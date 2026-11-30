@@ -31,6 +31,11 @@ T-101 built the generator side: `protocol/messages.py` now exports `ErrorCode`, 
 the `METHODS` registry as the actual SSOT (not just a stated intent), `tools/gen_protocol_docs.py` renders
 `docs/protocol/ipc.md` from it, and CI runs `--check` in the `backend` job so a stale doc fails the build.
 
+T-145 added the first backend event, `project.state`. It is declared in an `EVENTS` registry (`EventSpec`)
+beside `METHODS` and rendered in the same generated document. An event is sent only after the response
+of the request whose effects it reports, so a client that reads one reply per request must skip `evt`
+frames. The Godot client routes them to `Backend.event_received`.
+
 T-116 found that process supervision is platform-specific and was only implemented for Windows, which the
 `backend` job's Windows-only-passing / `client` job's Linux-only-failing split hid from local testing
 entirely. `client/ipc/process_supervisor.gd` now branches:
