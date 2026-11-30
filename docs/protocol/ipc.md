@@ -78,6 +78,25 @@ Every method declares how far a caller may rely on it (ADR 0010):
 | `INTERNAL` | `E_INTERNAL` |
 | `BUSY` | `E_BUSY` |
 
+## Events
+
+The server pushes an event as an `evt` envelope on the same connection, with the event's name in `method`. Events are not replies: a client routes them by `method` and never matches them to a request `id`.
+
+### `project.state`
+
+**Stability**: `experimental`  ·  **Sent by**: the server, never in reply to a request
+
+Sent after a request that changes state, and only when the project's `project_id`, `name`, `path` or `dirty` flag changed. It follows that request's response. The client updates the title and the unsaved-changes marker from it.
+
+**Payload** (the envelope's `result`; the envelope's `id` is empty)
+
+| Field | Type | Default |
+|---|---|---|
+| `project_id` | `str` | required |
+| `name` | `str` | required |
+| `path` | `str | None` | required |
+| `dirty` | `bool` | required |
+
 ## Methods
 
 ### `session.hello`
@@ -146,6 +165,9 @@ Open a new, empty project, optionally pinning its CRS and base point.
 | `crs` | `str | None` | required |
 | `base_point` | `BasePointDTO | None` | required |
 | `alignments` | `tuple[AlignmentSummary, ...]` | `()` |
+| `name` | `str` | `'Untitled'` |
+| `path` | `str | None` | `None` |
+| `dirty` | `bool` | `False` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`
 
@@ -167,8 +189,64 @@ None.
 | `crs` | `str | None` | required |
 | `base_point` | `BasePointDTO | None` | required |
 | `alignments` | `tuple[AlignmentSummary, ...]` | `()` |
+| `name` | `str` | `'Untitled'` |
+| `path` | `str | None` | `None` |
+| `dirty` | `bool` | `False` |
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`
+
+### `project.save`
+
+**Stability**: `experimental`  ·  **Changes state**: yes
+
+Save the current project to a `.coypub` file, atomically: a temporary file beside the target is written, fsynced and renamed over it, so a failed save leaves the old file as it was. `path` absent saves to the project's own file (`E_BAD_PARAMS` if it has none yet); a `path` is Save As. The path must be absolute, end in `.coypub`, lie in an existing folder and outside the repository. Afterwards the project is named after the file and is clean. Embedded source files are not written by this release.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `path` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `project_id` | `str` | required |
+| `crs` | `str | None` | required |
+| `base_point` | `BasePointDTO | None` | required |
+| `alignments` | `tuple[AlignmentSummary, ...]` | `()` |
+| `name` | `str` | `'Untitled'` |
+| `path` | `str | None` | `None` |
+| `dirty` | `bool` | `False` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_INTERNAL`, `E_BUSY`
+
+### `project.open`
+
+**Stability**: `experimental`  ·  **Changes state**: yes
+
+Open a `.coypub` file, replacing the current project only when the whole file has been read and checked. The file is opened read-only and is never modified by opening it. A file that is not SQLite, has no COYPU Builder `app`, fails SQLite's quick check, or was written by a newer schema is refused with `E_BAD_PARAMS` and the current project stays as it was. An older schema is upgraded in memory only. Sources whose files the file does not hold open unavailable, with a warning. Afterwards the project is named after the file and is clean.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `path` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `project_id` | `str` | required |
+| `crs` | `str | None` | required |
+| `base_point` | `BasePointDTO | None` | required |
+| `alignments` | `tuple[AlignmentSummary, ...]` | `()` |
+| `name` | `str` | `'Untitled'` |
+| `path` | `str | None` | `None` |
+| `dirty` | `bool` | `False` |
+| `warnings` | `tuple[str, ...]` | `()` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NOT_FOUND`, `E_INTERNAL`, `E_BUSY`
 
 ### `import.landxml`
 

@@ -1,6 +1,8 @@
+import json
 from pathlib import Path
 
 import pytest
+from websockets.asyncio.client import ClientConnection
 
 from coypu_builder.domain.crs import ProjectCRS
 from coypu_builder.io.coypu import read_coypu
@@ -8,6 +10,31 @@ from coypu_builder.io.landxml import read_landxml, to_alignment
 from fixtures.synthetic.tram_loop import build_tram_loop
 
 FIXTURES = Path(__file__).parent / "fixtures"
+
+
+def _is_event(frame: object) -> bool:
+    if not isinstance(frame, (bytes, bytearray)):
+        return False
+    header_len = int.from_bytes(frame[:4], "little")
+    return json.loads(bytes(frame[4 : 4 + header_len])).get("type") == "evt"
+
+
+@pytest.fixture(autouse=True)
+def skip_project_state_events(monkeypatch):
+    """The `project.state` event (T-145) is pushed between replies. The wire tests read one frame per
+    request, so the client's `recv` skips events for the length of each test. The unfiltered `recv` stays
+    available as `ClientConnection.recv_unfiltered` for a test that needs the events. `monkeypatch` undoes
+    both at teardown."""
+    unfiltered = ClientConnection.recv
+
+    async def recv(self, *args, **kwargs):
+        while True:
+            frame = await unfiltered(self, *args, **kwargs)
+            if not _is_event(frame):
+                return frame
+
+    monkeypatch.setattr(ClientConnection, "recv", recv)
+    monkeypatch.setattr(ClientConnection, "recv_unfiltered", unfiltered, raising=False)
 
 
 @pytest.fixture(scope="session")

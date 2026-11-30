@@ -18,7 +18,7 @@ from typing import Any
 import msgspec
 
 from coypu_builder import PROTOCOL_VERSION
-from coypu_builder.protocol.messages import METHODS, ErrorCode, MethodSpec
+from coypu_builder.protocol.messages import EVENTS, METHODS, ErrorCode, EventSpec, MethodSpec
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS_PATH = ROOT / "docs" / "protocol" / "ipc.md"
@@ -81,6 +81,12 @@ Every method declares how far a caller may rely on it (ADR 0010):
 | `experimental` | usable by external clients; may change with a release note |
 | `stable` | changes only with a `PROTOCOL_VERSION` bump and a deprecation period |
 """
+
+_EVENTS_INTRO = (
+    "The server pushes an event as an `evt` envelope on the same connection, with the event's name in "
+    "`method`. Events are not replies: a client routes them by `method` and never matches them to a "
+    "request `id`."
+)
 
 _BLOB_SECTION = """\
 ## Blob encoding
@@ -152,6 +158,22 @@ def _render_method(spec: MethodSpec) -> list[str]:
     return lines
 
 
+def _render_event(spec: EventSpec) -> list[str]:
+    lines = [
+        f"### `{spec.name}`",
+        "",
+        f"**Stability**: `{spec.stability.value}`  ·  **Sent by**: the server, never in reply to a request",
+        "",
+        spec.summary,
+        "",
+        "**Payload** (the envelope's `result`; the envelope's `id` is empty)",
+        "",
+    ]
+    lines.extend(_render_struct_table(spec.payload))
+    lines.append("")
+    return lines
+
+
 def render() -> str:
     lines: list[str] = [
         _GENERATED_BANNER,
@@ -171,7 +193,10 @@ def render() -> str:
         "|---|---|",
     ]
     lines.extend(f"| `{code.name}` | `{code.value}` |" for code in ErrorCode)
-    lines.extend(["", "## Methods", ""])
+    lines.extend(["", "## Events", "", _EVENTS_INTRO, ""])
+    for event in EVENTS:
+        lines.extend(_render_event(event))
+    lines.extend(["## Methods", ""])
     for spec in METHODS:
         lines.extend(_render_method(spec))
     text = "\n".join(lines)

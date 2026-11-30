@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import hmac
 import math
+import sqlite3
 import time
 from collections.abc import Awaitable, Callable
 from pathlib import Path
@@ -85,6 +86,7 @@ from coypu_builder.io.mesh.terrain_tiles import (
     tiles_for_coverage,
 )
 from coypu_builder.io.mesh.track import bake_track_mesh
+from coypu_builder.io.project import coypub
 from coypu_builder.io.providers import cache as provider_cache
 from coypu_builder.io.providers import register_builtin_providers
 from coypu_builder.io.sources.hints import ProductHints, product_hints
@@ -151,6 +153,10 @@ from coypu_builder.protocol.messages import (
     PluginsListResult,
     ProjectInfoResult,
     ProjectNewParams,
+    ProjectOpenParams,
+    ProjectOpenResult,
+    ProjectSaveParams,
+    ProjectStateEvent,
     ProviderOriginDTO,
     RunGetParams,
     RunGetResult,
@@ -262,6 +268,9 @@ def _project_info(project: ProjectState) -> ProjectInfoResult:
         crs=_crs_str(project.crs),
         base_point=_base_point_dto(project.base_point),
         alignments=summaries,
+        name=project.name,
+        path=project.path,
+        dirty=project.dirty,
     )
 
 
@@ -298,8 +307,11 @@ def release_provider_pins(project: ProjectState | None) -> None:
     for source_id, entry in project.sources.items():
         origin = entry.dataset.origin
         if isinstance(origin, ProviderOrigin):
-            cache = provider_cache.ProviderCache(provider_cache.provider_cache_dir(origin.provider_id))
-            cache.unpin(source_id)
+            try:
+                cache_dir = provider_cache.provider_cache_dir(origin.provider_id)
+            except ValueError:
+                continue  # an unusable id never had a cache folder, so nothing is pinned under it
+            provider_cache.ProviderCache(cache_dir).unpin(source_id)
 
 
 def handle_project_new(session: Session, params: dict[str, Any] | None) -> HandlerResult:
@@ -319,6 +331,204 @@ def handle_project_new(session: Session, params: dict[str, Any] | None) -> Handl
 def handle_project_get(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     project = _require_project(session)
     return msgspec.to_builtins(_project_info(project)), {}
+
+
+# --- the project file (T-145, Part A1): save, open and the dirty flag ------------------------------------
+
+UNMARKED_METHODS = frozenset({"session.hello", "project.new", "project.open", "project.save"})
+"""Mutating methods that leave the project clean: the hello changes only the session, and the other three
+replace the project or save it."""
+
+SOURCE_UNAVAILABLE_WARNING = "'{name}': its files are not in this project file"
+
+
+def mark_dirty(session: Session, method: str) -> None:
+    """Called after a successful mutating method: the project now differs from its file."""
+    if method not in UNMARKED_METHODS and session.project is not None:
+        session.project.dirty = True
+
+
+def content_snapshot(session: Session) -> tuple | None:
+    """The project's contents as the objects that hold them. A change replaces an object, so comparing the
+    objects with `is` finds it (see `mark_dirty_after_failure`)."""
+    project = session.project
+    if project is None:
+        return None
+    return (
+        dict(project.alignments),
+        dict(project.runs),
+        dict(project.trainsets),
+        project.stops,
+        dict(project.sources),
+        project.crs,
+        project.base_point,
+    )
+
+
+def mark_dirty_after_failure(session: Session, method: str, before: tuple | None) -> None:
+    """A mutating method that failed marks the project dirty only if its contents changed before it failed."""
+    if method in UNMARKED_METHODS or before is None or session.project is None:
+        return
+    for old, new in zip(before, content_snapshot(session) or (), strict=True):
+        if isinstance(old, dict):
+            if old.keys() != new.keys() or any(old[key] is not new[key] for key in old):
+                session.project.dirty = True
+                return
+        elif old is not new:
+            session.project.dirty = True
+            return
+
+
+def project_state_key(session: Session) -> tuple | None:
+    """What the `project.state` event reports: it changes when the project is replaced, renamed, moved or
+    dirtied."""
+    project = session.project
+    if project is None:
+        return None
+    return (project.project_id, project.name, project.path, project.dirty)
+
+
+def project_state_event(project: ProjectState) -> ProjectStateEvent:
+    return ProjectStateEvent(
+        project_id=project.project_id, name=project.name, path=project.path, dirty=project.dirty
+    )
+
+
+def _project_file_path(raw: str, *, suffix_rule: bool = True) -> Path:
+    """A save target: absolute and outside the repository (`_checked_output_path`), in a folder that exists
+    and is not itself the file. `suffix_rule` asks for the `.coypub` name too; a save to the stored path does
+    not, but every other check applies to it."""
+    path = _checked_output_path(raw)
+    if suffix_rule and path.suffix.lower() != coypub.SUFFIX:
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS, f"the project file must end in {coypub.SUFFIX}, got '{path.name}'"
+        )
+    if path.is_dir():
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"'{path}' is a folder; give a file name")
+    if not path.parent.is_dir():
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"no such folder: {path.parent}")
+    return path
+
+
+def _document_of(project: ProjectState, name: str) -> coypub.ProjectDocument:
+    """A snapshot of the project for the writer, taken on the event loop: the domain values are frozen, so
+    copying the dicts is enough."""
+    return coypub.ProjectDocument(
+        project_id=project.project_id,
+        name=name,
+        created_at=project.created_at,
+        saved_at=project.saved_at,
+        crs=project.crs,
+        base_point=project.base_point,
+        alignments={
+            alignment_id: coypub.StoredAlignment(entry.alignment, entry.warnings, entry.profile_idealised)
+            for alignment_id, entry in project.alignments.items()
+        },
+        runs={
+            run_id: coypub.StoredRun(entry.run, entry.source, entry.alignment_id, entry.trainset_id)
+            for run_id, entry in project.runs.items()
+        },
+        trainsets=dict(project.trainsets),
+        stops=project.stops,
+        sources={
+            source_id: coypub.StoredSource(entry.dataset, entry.warnings, entry.resolution_m)
+            for source_id, entry in project.sources.items()
+        },
+    )
+
+
+def _project_from_document(
+    document: coypub.ProjectDocument, path: Path
+) -> tuple[ProjectState, tuple[str, ...]]:
+    """The session state a file holds. Sources come back unavailable (A1: their files are not stored
+    yet), each with the warning that says so, kept once however often the file is saved and opened."""
+    warnings: list[str] = []
+    sources: dict[str, SourceEntry] = {}
+    for source_id, stored in document.sources.items():
+        notice = SOURCE_UNAVAILABLE_WARNING.format(name=stored.dataset.name)
+        source_warnings = stored.warnings if notice in stored.warnings else (*stored.warnings, notice)
+        sources[source_id] = SourceEntry(
+            dataset=stored.dataset,
+            payloads={},
+            warnings=source_warnings,
+            resolution_m=stored.resolution_m,
+            available=False,
+        )
+        warnings.append(notice)
+    project = ProjectState(
+        project_id=document.project_id,
+        crs=document.crs,
+        base_point=document.base_point,
+        alignments={
+            alignment_id: AlignmentEntry(stored.alignment, stored.warnings, stored.profile_idealised)
+            for alignment_id, stored in document.alignments.items()
+        },
+        runs={
+            run_id: RunEntry(stored.run, stored.source, stored.alignment_id, stored.trainset_id)
+            for run_id, stored in document.runs.items()
+        },
+        trainsets=dict(document.trainsets),
+        stops=document.stops,
+        sources=sources,
+        path=str(path),
+        name=path.stem,
+        dirty=False,
+        created_at=document.created_at,
+        saved_at=document.saved_at,
+    )
+    return project, tuple(warnings)
+
+
+async def handle_project_save(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """Writes off the event loop. The target is checked before anything is written; the snapshot is taken
+    on the loop; a failed write leaves the previous file in place (the writer removes its temporary file)."""
+    project = _require_project(session)
+    req = _convert(params, ProjectSaveParams)
+    if req.path is None:
+        if project.path is None:
+            raise ProtocolError(ErrorCode.BAD_PARAMS, "the project has not been saved yet; give a path")
+        target = _project_file_path(project.path, suffix_rule=False)
+    else:
+        target = _project_file_path(req.path)
+    document = _document_of(project, target.stem)
+    try:
+        saved_at = await _offload(session, coypub.write_document, target, document)
+    except coypub.ProjectFileError as exc:  # the target is in use by another program
+        raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
+    except (OSError, sqlite3.Error) as exc:
+        raise ProtocolError(ErrorCode.INTERNAL, f"could not save '{target.name}': {exc}") from exc
+    project.path = str(target)
+    project.name = target.stem
+    project.dirty = False
+    project.saved_at = saved_at
+    return msgspec.to_builtins(_project_info(project)), {}
+
+
+async def handle_project_open(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """Reads off the event loop. The current project is replaced only once the new one is complete; a
+    refused file leaves the session as it was."""
+    _require_hello(session)
+    req = _convert(params, ProjectOpenParams)
+    path = Path(req.path)
+    if not path.is_absolute():
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"path must be absolute, got '{req.path}'")
+    if not path.is_file():
+        raise ProtocolError(ErrorCode.NOT_FOUND, f"no such file: {path}")
+    try:
+        document = await _offload(session, coypub.read_document, path)
+    except coypub.ProjectFileError as exc:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
+    except OSError as exc:
+        raise ProtocolError(ErrorCode.INTERNAL, f"could not read '{path.name}': {exc}") from exc
+    project, warnings = _project_from_document(document, path)
+    release_provider_pins(session.project)
+    session.project = project
+    info = _project_info(project)
+    result = ProjectOpenResult(
+        **{field.name: getattr(info, field.name) for field in msgspec.structs.fields(ProjectInfoResult)},
+        warnings=warnings,
+    )
+    return msgspec.to_builtins(result), {}
 
 
 def _import_alignments(
@@ -1016,6 +1226,7 @@ def handle_source_list(session: Session, params: dict[str, Any] | None) -> Handl
             attribution=entry.dataset.attribution,
             licence=entry.dataset.licence,
             surface_model=entry.dataset.settings.surface_model,
+            available=entry.available,
         )
         for entry in project.sources.values()
     )
@@ -2021,6 +2232,8 @@ DISPATCH: dict[str, Handler] = {
     "session.ping": handle_session_ping,
     "project.new": handle_project_new,
     "project.get": handle_project_get,
+    "project.save": handle_project_save,
+    "project.open": handle_project_open,
     "import.landxml": handle_import_landxml,
     "import.coypu": handle_import_coypu,
     "import.kinematics": handle_import_kinematics,

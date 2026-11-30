@@ -14,9 +14,18 @@ from websockets.exceptions import ConnectionClosed
 
 from coypu_builder import PROTOCOL_VERSION
 from coypu_builder.io import crs_search
-from coypu_builder.protocol.messages import METHODS, Envelope, ErrorCode, ErrorInfo
+from coypu_builder.protocol.messages import METHODS, Envelope, ErrorCode, ErrorInfo, ProjectStateEvent
 from coypu_builder.server.codec import decode_frame, encode_frame, pack_blobs
-from coypu_builder.server.handlers import DISPATCH, ProtocolError, release_provider_pins
+from coypu_builder.server.handlers import (
+    DISPATCH,
+    ProtocolError,
+    content_snapshot,
+    mark_dirty,
+    mark_dirty_after_failure,
+    project_state_event,
+    project_state_key,
+    release_provider_pins,
+)
 from coypu_builder.server.session import MAX_EXECUTING, Session
 
 log = logging.getLogger(__name__)
@@ -41,23 +50,44 @@ async def _dispatch(session: Session, envelope: Envelope) -> bytes:
         return _error_frame(
             envelope.id, envelope.method, ErrorCode.UNKNOWN_METHOD, f"unknown method '{envelope.method}'"
         )
+    before = content_snapshot(session) if MUTATES.get(envelope.method) else None
     try:
         outcome = handler(session, envelope.params)
         if inspect.isawaitable(outcome):
             outcome = await outcome
         result, blobs = outcome
+        if MUTATES.get(envelope.method):
+            mark_dirty(session, envelope.method)
         refs, tail = pack_blobs(blobs)
         response = Envelope(
             v=PROTOCOL_VERSION, id=envelope.id, type="res", method=envelope.method, result=result, blobs=refs
         )
         return encode_frame(response, tail)
     except ProtocolError as exc:
+        mark_dirty_after_failure(session, envelope.method, before)  # a partial change still counts (T-145)
         return _error_frame(envelope.id, envelope.method, exc.code, exc.message)
     except Exception as exc:
+        mark_dirty_after_failure(session, envelope.method, before)
         log.error(
             "handler %s failed: %s: %s", envelope.method, type(exc).__name__, exc, exc_info=exc.__traceback__
         )
         return _error_frame(envelope.id, envelope.method, ErrorCode.INTERNAL, f"{type(exc).__name__}: {exc}")
+
+
+def _event_frame(event: ProjectStateEvent) -> bytes:
+    envelope = Envelope(
+        v=PROTOCOL_VERSION, id="", type="evt", method="project.state", result=msgspec.to_builtins(event)
+    )
+    return encode_frame(envelope)
+
+
+async def _reply(ws: ServerConnection, session: Session, envelope: Envelope) -> None:
+    """One request's reply. A request that changes state is followed by a `project.state` event if the
+    project's identity, name, path or dirty flag changed (ADR 0003, T-145)."""
+    before = project_state_key(session)
+    await ws.send(await _dispatch(session, envelope))
+    if MUTATES.get(envelope.method) and project_state_key(session) != before:
+        await ws.send(_event_frame(project_state_event(session.project)))
 
 
 async def _respond(
@@ -72,7 +102,7 @@ async def _respond(
     try:
         if after is not None:
             await after
-        await ws.send(await _dispatch(session, envelope))
+        await _reply(ws, session, envelope)
     except ConnectionClosed:
         pass
     finally:
@@ -115,7 +145,7 @@ async def _handle_connection(ws: ServerConnection, token: str | None) -> None:
             is_coroutine = inspect.iscoroutinefunction(handler)
             after = barrier if barrier is not None and not barrier.done() else None
             if after is None and not is_coroutine:
-                await ws.send(await _dispatch(session, envelope))
+                await _reply(ws, session, envelope)
                 continue
             if is_coroutine and len(coroutine_requests) >= MAX_EXECUTING + MAX_PENDING:
                 await ws.send(

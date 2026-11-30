@@ -29,6 +29,11 @@ cache/
 *.coypub-shm
 *.log
 
+# Project files (T-145): a file users keep elsewhere, and the temporary and journal files of a save
+*.coypub
+*.coypub.tmp-*
+*.coypub-journal
+
 # Private / proprietary reference data — never commit. Only synthetic or open (OSM/ODbL, ČÚZK) fixtures
 # are allowed in the repository; keep vendor or infrastructure-manager files outside it or under private/.
 private/

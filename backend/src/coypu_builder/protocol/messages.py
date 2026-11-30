@@ -110,6 +110,28 @@ class ProjectInfoResult(msgspec.Struct, frozen=True):
     crs: str | None
     base_point: BasePointDTO | None
     alignments: tuple[AlignmentSummary, ...] = ()
+    name: str = "Untitled"  # the file's stem once saved or opened (T-145)
+    path: str | None = None  # the project file, absolute; None until saved or opened
+    dirty: bool = False  # changed since the last save or open
+
+
+class ProjectSaveParams(msgspec.Struct, frozen=True):
+    path: str | None = None  # None saves to the project's own file; a path is Save As
+
+
+class ProjectOpenParams(msgspec.Struct, frozen=True):
+    path: str
+
+
+class ProjectOpenResult(ProjectInfoResult, frozen=True):
+    warnings: tuple[str, ...] = ()  # the opened file's warnings, e.g. a source whose files it does not hold
+
+
+class ProjectStateEvent(msgspec.Struct, frozen=True):
+    project_id: str
+    name: str
+    path: str | None
+    dirty: bool
 
 
 # --- import.* -----------------------------------------------------------------------------------------
@@ -220,6 +242,7 @@ class SourceSummary(msgspec.Struct, frozen=True):
     attribution: str
     licence: str = ""
     surface_model: bool = False  # the source is a surface model: its heights are display terrain only (F57)
+    available: bool = True  # False when the project file does not hold the source's files (T-145)
 
 
 class SourceListResult(msgspec.Struct, frozen=True):
@@ -732,6 +755,15 @@ class MethodSpec(msgspec.Struct, frozen=True):
     errors: tuple[ErrorCode, ...] = ()
 
 
+class EventSpec(msgspec.Struct, frozen=True):
+    """A server-pushed `evt` envelope: its `method` names it and its `result` is `payload`."""
+
+    name: str
+    summary: str
+    stability: Stability
+    payload: type
+
+
 METHODS: tuple[MethodSpec, ...] = (
     MethodSpec(
         name="session.hello",
@@ -768,6 +800,52 @@ METHODS: tuple[MethodSpec, ...] = (
         params=None,
         result=ProjectInfoResult,
         errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT),
+    ),
+    MethodSpec(
+        name="project.save",
+        summary=(
+            "Save the current project to a `.coypub` file, atomically: a temporary file beside the target is "
+            "written, fsynced and renamed over it, so a failed save leaves the old file as it was. `path` "
+            "absent saves to the project's own file (`E_BAD_PARAMS` if it has none yet); a `path` is Save "
+            "As. The path must be absolute, end in `.coypub`, lie in an existing folder and outside the "
+            "repository. "
+            "Afterwards the project is named after the file and is clean. Embedded source files are not "
+            "written by this release."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=ProjectSaveParams,
+        result=ProjectInfoResult,
+        errors=(
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.INTERNAL,
+            ErrorCode.BUSY,
+        ),
+    ),
+    MethodSpec(
+        name="project.open",
+        summary=(
+            "Open a `.coypub` file, replacing the current project only when the whole file has been read and "
+            "checked. The file is opened read-only and is never modified by opening it. A file that is not "
+            "SQLite, has no COYPU Builder `app`, fails SQLite's quick check, or was written by a newer "
+            "schema "
+            "is refused with `E_BAD_PARAMS` and the current project stays as it was. An older schema is "
+            "upgraded in memory only. Sources whose files the file does not hold open unavailable, with a "
+            "warning. Afterwards the project is named after the file and is clean."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=ProjectOpenParams,
+        result=ProjectOpenResult,
+        errors=(
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NO_SESSION,
+            ErrorCode.NOT_FOUND,
+            ErrorCode.INTERNAL,
+            ErrorCode.BUSY,
+        ),
     ),
     MethodSpec(
         name="import.landxml",
@@ -1338,5 +1416,24 @@ METHODS: tuple[MethodSpec, ...] = (
         params=TrainsetGetParams,
         result=TrainsetDTO,
         errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.NOT_FOUND),
+    ),
+)
+
+
+# --- event registry -------------------------------------------------------------------------------------
+# Server-pushed events (ADR 0003). Each is an `evt` envelope with an empty `id`, the event's `method` and its
+# payload in `result`. `tools/gen_protocol_docs.py` renders this table into `docs/protocol/ipc.md`.
+
+EVENTS: tuple[EventSpec, ...] = (
+    EventSpec(
+        name="project.state",
+        summary=(
+            "Sent after a request that changes state, and only when the project's `project_id`, `name`, "
+            "`path` or `dirty` flag changed. It follows that request's response. The client updates the "
+            "title and the "
+            "unsaved-changes marker from it."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        payload=ProjectStateEvent,
     ),
 )

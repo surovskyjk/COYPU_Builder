@@ -6,6 +6,7 @@ import asyncio
 import itertools
 from collections import OrderedDict
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from typing import Any
 
 from coypu_builder.domain.crs import BasePoint, ProjectCRS
@@ -47,6 +48,7 @@ class SourceEntry:
     warnings: tuple[str, ...] = ()
     coverage: object | None = None  # shapely Polygon / MultiPolygon of the import clip; None = no clip
     resolution_m: float | None = None  # declared resolution of a terrain source (T-133); None = not measured
+    available: bool = True  # False when a project file opened without the source's files (T-145, A1 stopgap)
 
 
 @dataclass
@@ -115,6 +117,10 @@ class ImageryCache:
             self.tiles.popitem(last=False)
 
 
+def _now_iso() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
+
 @dataclass
 class ProjectState:
     project_id: str
@@ -125,6 +131,11 @@ class ProjectState:
     trainsets: dict[str, Trainset] = field(default_factory=dict)
     stops: tuple[Stop, ...] = ()
     sources: dict[EntityId, SourceEntry] = field(default_factory=dict)
+    path: str | None = None  # the project file last saved to or opened from; None until then (T-145)
+    name: str = "Untitled"  # the file's stem once saved or opened
+    dirty: bool = False  # changed since the last save or open (T-145)
+    created_at: str = field(default_factory=_now_iso)
+    saved_at: str | None = None
     terrain: TerrainCache = field(default_factory=TerrainCache, repr=False)
     imagery: ImageryCache = field(default_factory=ImageryCache, repr=False)
     terrain_build_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)  # one Qhull at a time
