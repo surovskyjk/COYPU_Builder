@@ -340,6 +340,24 @@ fix.
    - **Coverage.** A2 restores `coverage`.
    - **Where to start.** A2's work begins at `_project_from_document` and `read_document`.
 
+## CI fix (2026-11-30): nesting depth that does not depend on the platform
+
+`1ed6a45` failed on the Ubuntu runner: 3 cases of `test_a_crafted_row_is_refused_with_a_plain_reason`.
+The reader relied on `json.loads` raising `RecursionError` on 5000-deep JSON. Python 3.13's C recursion
+limit differs by platform, so Windows raises and Linux parses the data. The decoder then refuses it later
+with another sentence.
+
+- **The limit.** `coypub.py` gains `MAX_JSON_DEPTH = 64`. Before `json.loads`, a scan of the text measures
+  the bracket depth, ignoring brackets inside JSON strings and their escapes, and stops as soon as the limit
+  is passed. A row deeper than 64 is refused with "the data nests too deeply".
+- **The backstop.** The `RecursionError` handler stays.
+- **Tests.**
+  - Depth 64 is accepted by the scan, and depth 65 is refused.
+  - A bracket inside a string, including after an escaped quote, does not count.
+  - The three crafted cases pass on any platform.
+  - The deepest row of the saved Kralupy test project is well under the limit. Assert that it is under 16,
+    and report the value.
+
 ## Invariants
 
 - `domain/` stays pure. The codec and the schema live in `io/project`, and only `server/` knows the wire.
