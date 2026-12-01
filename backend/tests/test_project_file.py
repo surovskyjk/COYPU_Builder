@@ -708,6 +708,99 @@ def test_a_crafted_row_never_escapes_the_reader_as_an_unexpected_exception(tmp_p
             coypub.read_document(crafted)
 
 
+# CI fix: the nesting limit is a scan of the text, so the refusal does not depend on the interpreter's
+# recursion limit (Python 3.13 raises RecursionError at different depths on Windows and Linux).
+
+
+def _nested(depth: int) -> str:
+    return "[" * depth + "]" * depth
+
+
+def _json_depth(value: Any) -> int:
+    if isinstance(value, dict):
+        return 1 + max((_json_depth(v) for v in value.values()), default=0)
+    if isinstance(value, list):
+        return 1 + max((_json_depth(v) for v in value), default=0)
+    return 0
+
+
+def test_a_depth_of_64_is_read_and_65_is_refused(tmp_path):
+    limit = coypub.MAX_JSON_DEPTH
+    assert limit == 64
+    assert not coypub._json_too_deep(_nested(limit))
+    assert coypub._json_too_deep(_nested(limit + 1))
+    mixed = '{"a":[' * 32 + "1" + "]}" * 32  # objects and arrays both count: 64 levels
+    assert not coypub._json_too_deep(mixed)
+    assert coypub._json_too_deep('{"a":[' * 33 + "1" + "]}" * 33)
+    assert _json_depth(coypub._parse_json("n", "entity", _nested(limit))) == limit
+    with pytest.raises(coypub.ProjectFileError) as refused:
+        coypub._parse_json("n", "entity", _nested(limit + 1))
+    assert str(refused.value) == "'n' is damaged in table 'entity': the data nests too deeply"
+
+
+def test_brackets_inside_strings_do_not_count():
+    assert not coypub._json_too_deep('{"a": "' + "[" * 200 + '"}')
+    assert not coypub._json_too_deep('{"a": "[[[\\"[[["}')  # the escaped quote does not end the string
+    escaped = '["\\"' + "[" * 70 + '"]'  # if the escaped quote ended the string, the 70 brackets would count
+    assert not coypub._json_too_deep(escaped)
+    assert isinstance(json.loads(escaped), list)
+    # the escaped backslash is followed by a real closing quote, so the 64 brackets after it are counted
+    closed_string = '["\\\\"' + "[" * 64 + "]" * 65
+    assert coypub._json_too_deep(closed_string)
+
+
+_DEEP_CASES = [case for case in _CRAFTED if case[2] == "nests too deeply"]
+
+
+@pytest.mark.parametrize(("label", "sql", "fragment"), _DEEP_CASES, ids=[c[0] for c in _DEEP_CASES])
+def test_deep_crafted_rows_are_refused_before_json_loads(tmp_path, monkeypatch, label, sql, fragment):
+    good = _doc_file(tmp_path, "good.coypub", **_with_source(FileOrigin(("terrain.xyz",), ("ab",))))
+    crafted = _edited(good, tmp_path / "deep.coypub", sql)
+    real_loads = json.loads
+    needle = "[" * (coypub.MAX_JSON_DEPTH + 1)
+
+    def guarded_loads(text, *args, **kwargs):
+        seen = text.decode() if isinstance(text, bytes | bytearray) else text
+        assert needle not in seen, "json.loads was given a row deeper than the limit"
+        return real_loads(text, *args, **kwargs)
+
+    monkeypatch.setattr(coypub.json, "loads", guarded_loads)
+    with pytest.raises(coypub.ProjectFileError) as refused:
+        coypub.read_document(crafted)
+    assert "is damaged in table '" in str(refused.value)
+    assert fragment in str(refused.value), str(refused.value)
+
+
+async def test_the_deepest_saved_row_is_well_under_the_limit(server_url, tmp_path):
+    target = tmp_path / "depth.coypub"
+    async with connect(server_url) as ws:
+        client = Client(ws)
+        await client.new_project()
+        await _kralupy(client, profile_idealised=True)
+        await client.ok("s", "project.save", {"path": str(target)})
+    deepest = 0
+    rows = 0
+    conn = sqlite3.connect(target)
+    try:
+        for table in coypub.REQUIRED_TABLES:
+            for values in conn.execute(f"SELECT * FROM {table}"):
+                for value in values:
+                    if isinstance(value, str) and value[:1] in ("[", "{"):
+                        try:
+                            parsed = json.loads(value)
+                        except ValueError:
+                            continue
+                        rows += 1
+                        deepest = max(deepest, _json_depth(parsed))
+    finally:
+        conn.close()
+    print(f"\ndeepest saved JSON row: depth {deepest} over {rows} rows")
+    assert rows > 0
+    assert deepest < 16
+    assert deepest < coypub.MAX_JSON_DEPTH
+    assert coypub.read_document(target).stops
+
+
 # S3: the registry check finds every element type of the domain, and every stored array dtype is in the set.
 
 

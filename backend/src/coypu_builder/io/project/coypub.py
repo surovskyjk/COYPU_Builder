@@ -40,6 +40,7 @@ APP_ID = "coypu-builder"
 SUFFIX = ".coypub"
 REQUIRED_TABLES = ("project", "entity", "blob", "source_dataset", "source_file")
 STOPS_ROW_ID = "stops"
+MAX_JSON_DEPTH = 64
 ClipRegion = CorridorClip | BBoxClip
 
 SCHEMA: tuple[str, ...] = (
@@ -313,7 +314,40 @@ def _refusing(name: str, table: str) -> Iterator[None]:
         raise _damaged(name, table, _plain_reason(exc)) from None
 
 
+def _json_too_deep(text: Any) -> bool:
+    """True when the brackets of a JSON text nest deeper than MAX_JSON_DEPTH. Brackets inside strings, escaped
+    quotes included, do not count. One pass, one counter, and it stops as soon as the limit is passed."""
+    if isinstance(text, str):
+        opens, closes, quote, escape = "[{", "]}", '"', "\\"
+    elif isinstance(text, (bytes, bytearray)):
+        opens, closes, quote, escape = b"[{", b"]}", 0x22, 0x5C
+    else:
+        return False
+    depth = 0
+    in_string = False
+    escaped = False
+    for char in text:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif char == escape:
+                escaped = True
+            elif char == quote:
+                in_string = False
+        elif char == quote:
+            in_string = True
+        elif char in opens:
+            depth += 1
+            if depth > MAX_JSON_DEPTH:
+                return True
+        elif char in closes:
+            depth -= 1
+    return False
+
+
 def _parse_json(name: str, table: str, text: Any) -> Any:
+    if _json_too_deep(text):
+        raise _damaged(name, table, "the data nests too deeply")
     try:
         return json.loads(text, parse_constant=_no_nan)
     except _NonFinite:
