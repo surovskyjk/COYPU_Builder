@@ -95,6 +95,7 @@ def _load_plugins() -> None:
 
 async def _serve(port: int) -> None:
     from coypu_builder.server import serve as ws_serve
+    from coypu_builder.server.app import shutdown_store_work
     from coypu_builder.server.discovery import DiscoveryRecord, live_records, remove_record, write_record
 
     loop = asyncio.get_running_loop()
@@ -150,6 +151,7 @@ async def _serve(port: int) -> None:
             discovery_failed(exc)
         server.close()
         await server.wait_closed()
+        shutdown_store_work()  # after the connections have ended, so their store deletions are queued
 
 
 def main(argv: list[str] | None = None) -> int:

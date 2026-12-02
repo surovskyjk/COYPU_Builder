@@ -1,15 +1,15 @@
 # The project file (`.coypub`)
 
-Status: schema version 1, Part A1 of T-145 (the backend half of save and open). ADR 0005 defines the document
-format and its 2026-11-27 addendum; this page is the contract the code follows. The sources' files and the
-working store come in Part A2.
+Status: schema version 1, Parts A1 and A2 of T-145 (the backend half of save and open). ADR 0005 defines the
+document format and its 2026-11-27 addendum; this page is the contract the code follows.
 
-## Scope of Part A1
+## Scope
 
 - **Stored:** the project row, alignments with their warnings and idealised flag, kinematics runs with their
-  source and trainset, trainsets, the stops, and the `source_dataset` record of every source.
-- **Not stored yet:** the files a source was imported from. A1 writes the `source_file` table with no rows.
-  A source opened from such a file comes back **unavailable** (see "Sources in Part A1" below).
+  source and trainset, trainsets, the stops, the `source_dataset` record of every source, and the bytes of every
+  file a file source imported, with the companion files its reader read beside them (`source_file`).
+- **Not stored:** the provider data of an online source. Its record keeps only its query, and it is fetched again
+  from the provider cache, or from the provider, when the file is opened.
 - **Not stored:** client state (camera, playback time, selected tab), undo history, autosave.
 
 ## Schema, version 1
@@ -22,7 +22,7 @@ One file is one SQLite database. Nothing else in it is read.
 | `entity` | `id` TEXT PK, `kind` TEXT, `parent` TEXT NULL, `data` TEXT (JSON) | `alignment`, `run`, `trainset`, `stops` |
 | `blob` | `id` TEXT PK, `dtype` TEXT, `shape` TEXT (JSON), `data` BLOB | arrays referenced from `entity.data` and `source_dataset.data` |
 | `source_dataset` | `id` TEXT PK, `data` TEXT (JSON) | a source's record |
-| `source_file` | `source_id` TEXT, `ordinal` INTEGER, `name` TEXT, `sha256` TEXT, `size` INTEGER, `data` BLOB, PK (`source_id`, `ordinal`) | the bytes of each file a file source imported (empty in A1) |
+| `source_file` | `source_id` TEXT, `ordinal` INTEGER, `name` TEXT, `sha256` TEXT, `size` INTEGER, `data` BLOB, `companion_of` INTEGER NULL, PK (`source_id`, `ordinal`) | the bytes of each file a file source imported, and of each companion its reader read beside it |
 
 Rows of each kind in `entity`:
 
@@ -38,8 +38,126 @@ null, "clip": <ClipRegion> | null}`. The clip is the one the import used, which 
 A reader refuses the row if the two differ, and refuses a `ProviderOrigin` whose provider id is not usable as a
 cache folder name.
 
+`source_file` rows: one per embedded file, and `ordinal` numbers them from 0 within the source. **Input rows come
+first** (`companion_of` NULL), in the order of the source's `FileOrigin.paths`. Then come the companions, each with
+`companion_of` set to the ordinal of the input it sits beside. A companion's `name` is its own file name. Its stored
+extension is what follows the input's stem, so GDAL finds it beside the copy. A file made before `companion_of`
+existed has no companions, and its reader treats the column as NULL. The `data` blob is streamed in and out in
+chunks, never read whole.
+
 Unknown tables and columns are ignored on read, so later schemas can add them. The file is written in
 rollback-journal mode (`journal_mode=DELETE`). WAL is for Phase 2's incremental saves.
+
+## Imported files: the working store (`io/project/store.py`)
+
+- **Location.** Each project that imports a file keeps its working copies in
+  `<cache root>/projects/<store id>/files/<group>/data<ext>`. The cache root is the folder beside the providers'
+  folder (`providers_cache_root().parent`), so it is never in the user's data folder or the repository. The
+  store id is a random id the backend generates (`uuid4().hex`), so two backends that open one project never
+  share a store. Nothing read from a file is ever part of a path.
+- **Groups.** `<group>` is the SHA-256 over each member's hash and its stored extension, in order. A file imported
+  twice is stored once. The same bytes under two extensions (`.tif` and `.tiff`, or a companion as `.jgw` and as
+  `.wld`) are two groups, so each keeps its own name. An input is stored as `data` plus its own extension,
+  lower-cased. A companion is stored as `data` plus what follows the input's stem in its name (`.jgw`,
+  `.tif.ovr`).
+- **Extensions.** An input's extension must be on `ALLOWED_SUFFIXES`, or among the suffixes its registered reader
+  declares. A file of any other type is refused on import, and a crafted file that names one is refused on open. A
+  companion's stored extension must come from `COMPANION_SUFFIXES`, the table for its input's extension. Within a
+  group no two files may share a stored extension, ignoring case. A file that breaks these rules is refused as
+  damage before any byte is extracted. A source whose reader is not installed, with an input off the allow-list,
+  is refused on open.
+- **What a reader sees.** A reader keys each object by the name of the file it reads, so it is given a folder of
+  its own for each input, holding the working copies under the names the source records, with the companions
+  beside them. The folders are made under the store's `read` folder, on the store's volume. The copies are linked
+  where the system allows and copied otherwise, and a copy never replaces an existing file. The folders are deleted
+  when the read ends. A name read from a project file must be one component: no separator, no drive, not hidden,
+  not empty, printable, not a Windows device name (`CON`, `NUL`, `COM1` and the like, with or without an
+  extension), and not ending in a dot or a space. A name that fails is refused as `a file name is not usable`. A
+  name from a file is the only part of its content that becomes part of a path, and only inside the store.
+- **Companions.** A raster reader declares its companions with `companions(path)`, and `runner.companions_beside`
+  gives them: the files GDAL itself lists for the dataset (`rasterio` `dataset.files`, which is `GDALGetFileList`),
+  less the input, read when the input is opened (third review item 1). No folder is listed. Staging checks each
+  listed file: it must sit in the input's folder, begin with the input's stem (ignoring case), and have a stored
+  type in `COMPANION_SUFFIXES`. A listed file that fails any of these refuses the import with `'<file>' beside
+  '<name>' changes how it is read, and a project file cannot hold it`, so a file GDAL reads is never left out
+  silently.
+  Which siblings GDAL lists, with valid content, in the build the guard test ran on (a GeoTIFF with no
+  georeference of its own, so its world file is read):
+  - `.tif`: `.tfw`, `.tifw`, `.wld`, `.tab`, `.tif.aux.xml`, `.tif.ovr`, `.tif.msk`;
+  - `.tiff`: `.tfw`, `.tiffw`, `.wld`, `.tab`, `.tiff.aux.xml`, `.tiff.ovr`, `.tiff.msk` (not `.tifw`);
+  - `.jpg`: `.jgw`, `.jpgw`, `.wld`, `.tab`, `.jpg.aux.xml`, `.jpg.ovr` (a JPEG wrote no `.msk` in the probe);
+  - `.jpeg`: `.jgw`, `.jpegw`, `.wld`, `.tab`, `.jpeg.aux.xml`, `.jpeg.ovr`;
+  - `.png`: `.pgw`, `.pngw`, `.wld`, `.png.aux.xml`, `.png.ovr`, `.png.msk`.
+  No `.prj` is listed, and no `.aux` made of the synthetic bytes was read: a real `.aux` was not produced in the
+  probe, so the table keeps `<stem>.aux` and `<name>.aux` as the spec asks, and the guard test lists what GDAL reads.
+  A GDAL upgrade that reads a new sibling fails the guard test (`test_every_sibling_gdal_lists_for_a_format_is_on_the_table`).
+  The companions each input extension may carry (`COMPANION_SUFFIXES`) are the world files, `<stem>.tab`,
+  `<stem>.aux`, `<name>.aux`, `<name>.aux.xml`, `<name>.ovr` and `<name>.msk`; `.tiffw` belongs to `.tiff` only.
+  `.prj` is not read, and is not a companion. The same names are on the allow-list. A reader without `companions`
+  has none. A raster's content hash, of an image or a terrain grid, covers every companion its reader declares.
+- **On import.** The inputs and their companions are copied before any reader runs, streamed and hashed as they
+  are copied, so the bytes the reader reads are the bytes stored. The import reads the copies. A copy that fails
+  (for example, the disk is full) fails the import with `E_BAD_PARAMS`, and the group folders the import made are
+  removed. A group that already existed is kept, because another source uses it.
+- **On save.** The `source_file` rows are streamed from the working copies. Each copy's size and SHA-256 must
+  still be the recorded ones, or the save is not written. The file's `FileOrigin.paths` keep each file's name
+  only, never its folder (the privacy rule below).
+- **On open.** The rows are extracted into a new store, one group per input, streamed and checked against their
+  recorded size and SHA-256. A new store is deleted when the open is refused at any step. The replaced project's
+  store is deleted only after the new project has replaced it.
+- **Rasters are read by their own driver.** A raster input is opened with the GDAL driver its extension
+  names: `GTiff` for `.tif` and `.tiff`, `JPEG` for `.jpg` and `.jpeg`, `PNG` for `.png`
+  (`runner.RASTER_DRIVERS`). With no driver GDAL picks one by content, so a stored file of another format,
+  such as a VRT that names other rasters, or a GeoTIFF under a `.png` name, would be read as that format.
+  A file the driver refuses is refused on import with the reader's `'<name>' is not a readable raster`
+  (or `image`) sentence, and opens unavailable. On open, GDAL's list for each working copy must hold only
+  the files the store holds beside it. Anything else opens the source unavailable, with `'<name>' lists a
+  file beside it that the project does not hold`, which names no path (fourth review, V1).
+- **Migrations.** A file that needs a migration is copied, with the SQLite backup API, to a temporary file in the
+  store (or in the system's temporary folder with no store), and the chain runs on that copy. The copy is deleted
+  when the read ends, whether it worked or not. The file on disk is never changed.
+- **Clean-up.** A store holds a `marker` file and a `lock` file. A backend holds an exclusive OS lock on `lock` for as
+  long as it holds the store: `msvcrt.locking` on Windows, `fcntl.flock` elsewhere (third review item 3). The OS
+  releases it when the process ends, even after a crash. Start-up deletes a store only when its lock can be taken,
+  whatever its marker says, and a suspended or hibernated backend's store is never taken. A store made less than
+  60 seconds ago is kept by start-up and by the sweep, since its backend may not have taken its lock yet (fourth
+  review, V3). When the lock cannot be
+  tried at all (a file system without locks), the store counts as live unless its marker is more than seven days old;
+  the marker and its hourly touch stay for that case only. `discard` releases and closes the lock before it renames.
+  A keeper thread touches the markers of the stores this process holds once an hour, and at the same tick deletes the
+  `.trash-*` folders of those stores and each `closed` store whose lock can now be taken. The keeper ends when
+  `stop_keeper()` is called. `keep_stores_fresh()` starts a keeper again after a stop, so a second `serve()`
+  in one process has one (fourth review, V4).
+  Deleting is a rename on the calling thread, then a deletion on the one deletion worker, which runs its queue in
+  order (re-review item 2; third review item 4). A store that is no longer used (`project.new`, `project.open`, the end
+  of a connection) is renamed to `<stores root>/.trash-<uuid>` before the request answers, and only that folder is
+  deleted in the background. A store a program still has open (Windows) cannot be renamed; it gets a `closed` marker
+  instead. After an import, each group that no source uses is renamed to `<store>/.trash-<uuid>` before the import
+  answers. So a re-import of the same bytes makes a new group, and never reuses one being deleted. Nothing is pruned
+  while another import of the same project runs. A group is reused only when each of its files is there at the
+  recorded size; a group with a file missing or short is replaced. Closing the server waits for nothing. Once the
+  server has closed (`wait_closed()` has returned, so each session's store is released and its deletion queued),
+  `shutdown_store_work()` stops the keeper and waits at most 2 s for the queued deletions (fourth review, V2).
+  Touches and sweeps never recreate a store folder that is gone. None of this ever fails a request.
+- **Size caps.** A source holds at most 1,000 files (companions included), at most 4 GiB of embedded bytes in all,
+  and no file over 1,000,000,000 bytes (SQLite's blob limit). An import of a source over a cap succeeds with the
+  warning `'<name>' is larger than a project file can hold (<limit>), so the project cannot be saved with it`. A
+  save with such a source is refused before anything is written. A file holds at most 256 sources: a save of 257
+  is refused with `could not save: a project file holds at most 256 sources`, before anything is written, and on
+  open the counts and sizes are checked with `COUNT` and `SUM` before any row's metadata is read, so a file with
+  more than 256 sources is refused too.
+- **Renames.** Moving a group's folder into place is retried three times over about one second when another
+  program holds it. After that the import fails with `could not copy into the project's working store: the folder
+  is in use by another program`.
+- **Names in messages.** A name or `format_id` read from a project file is shown in a message at most 80
+  characters long, with the non-printable characters removed (re-review item 5). A `format_id` over 80 characters,
+  or with a non-printable character, refuses the file as damage (third review item 2). A reason given on open is
+  printable and at most 300 characters. An alias path longer than 259 characters on Windows refuses the import,
+  with `'<name>' has too long a name for the project's working store`. An import refuses a file name that
+  cannot be held, with `'<name>' cannot be held in a project file: <reason>`, where the reason is `a hidden name`,
+  `a device name`, `a name ending in a dot or a space`, or `a name a file cannot have`. `import.inspect` applies the
+  same type check as `import.run`, with `'<name>' cannot be held in a project file: rename it to end in one of
+  <the reader's suffixes>`.
 
 ## Codec (`io/project/codec.py`)
 
@@ -88,7 +206,10 @@ rollback-journal mode (`journal_mode=DELETE`). WAL is for Phase 2's incremental 
   is untouched. These files are git-ignored and may be deleted by hand.
 - **Afterwards:** the project's path is the target, its name the file's stem, `dirty` is false and `saved_at`
   is recorded.
-- **Size.** SQLite cannot hold a blob over 1 GB. Part A2 adds the check for embedded files.
+- **Size.** A source over the caps (see "Size caps" under the working store) fails the save with `E_BAD_PARAMS`,
+  `could not save: '<name>' is larger than a project file can hold (<limit>)`. Nothing is written.
+- **Changed copies.** A working copy whose bytes or size changed since its import fails the save, naming the
+  file, and the old file on disk is untouched.
 
 ## Reading (open)
 
@@ -103,9 +224,15 @@ rollback-journal mode (`journal_mode=DELETE`). WAL is for Phase 2's incremental 
   5. `project` must hold one row whose `app` is `coypu-builder`;
   6. `schema_version` must be an integer of at least 1 and no newer than this version reads.
 - **Migrations.** A file of the current schema is decoded from the file itself. Only a file that needs a
-  migration (`version < CURRENT_SCHEMA_VERSION`) is copied into memory with the SQLite backup API, and the
+  migration (`version < CURRENT_SCHEMA_VERSION`) is copied to a temporary file (see "Imported files"), and the
   migration chain (`io/project/migrations.py`, `MIGRATIONS[v]` from version `v` to `v + 1`) runs on the copy.
   The file on disk changes only when the user saves.
+- **Files.** A source's `source_file` rows must be its origin's files, in its order (see "Sources").
+  Each input's name and SHA-256 must match its `FileOrigin`. Each input's type must be on the allow-list or
+  declared by its reader. Each companion must sit beside its input, come from `COMPANION_SUFFIXES`, and differ from
+  the other companions of its input, ignoring case. The counts and sizes are checked first, with `COUNT` and `SUM`
+  (see "Size caps"). All these checks run before any byte is extracted. Then each file is streamed into the store
+  and checked against its recorded size and SHA-256, while the bytes are written.
 - **Decode.** Every row is decoded and checked. A run's alignment and trainset must exist in the file. Any
   failure while decoding a row refuses the whole file: nothing is partly loaded. The reason is always a plain
   sentence, never the row's content. A type tag outside the registry is the one value quoted.
@@ -150,6 +277,36 @@ Every refusal is `E_BAD_PARAMS` with one of these messages, unless noted. `<name
 | open: data nested too deeply | `'<name>' is damaged in table '<table>': the data nests too deeply` |
 | open: a required field missing | `'<name>' is damaged in table '<table>': a required field is missing` |
 | open: no migration step | `'<name>' cannot be upgraded: no migration from schema <n>` |
+| open: a source's file rows do not match its origin (name, SHA-256 or count) | `'<name>' is damaged in table 'source_file': the files do not match the source's origin` |
+| open: a row's SHA-256 does not match the bytes stored | `'<name>' is damaged in table 'source_file': the stored bytes of file <n> do not match its SHA-256` |
+| open: a blob whose size differs from its row | `'<name>' is damaged in table 'source_file': file <n> is not the size its row records` |
+| open: a companion not beside its input, or of a type the project does not read | `'<name>' is damaged in table 'source_file': a companion file does not sit beside its input file, or has a type the project does not read` |
+| open: an input of a type the project does not read | `'<name>' is damaged in table 'source_file': a file has a type the project does not read` |
+| open: a file name that is not one component | `'<name>' is damaged in table 'source_file': a file name is not usable` |
+| open: more than 1,000 files in a source | `'<name>' is damaged in table 'source_file': a source holds more than 1000 files; refused` |
+| open: more than 4 GiB of files in a source | `'<name>' is damaged in table 'source_file': a source holds more than 4 GiB of embedded bytes; refused` |
+| open: more than 256 sources in a file | `'<name>' is damaged in table 'source_dataset': a project file holds at most 256 sources` |
+| open: an input of a type off the allow-list, whose reader is not installed | `'<name>' needs the reader '<format_id>', which is not installed` (the source's name) |
+| open: an input of a type off the allow-list and the reader's list | `'<name>' is damaged in table 'source_file': a file has a type the project does not read` |
+| open: two files beside one input of the same type | `'<name>' is damaged in table 'source_file': two files beside an input file have the same type` |
+| open: files for a provider source | `'<name>' is damaged in table 'source_file': a provider source holds files` |
+| open: files of a source the file does not hold | `'<name>' is damaged in table 'source_file': a file belongs to a source the file does not hold` |
+| open: file rows out of order, or a row not valid | `'<name>' is damaged in table 'source_file': the file rows are out of order` / `a file row is not valid` |
+| save: a source over the caps (1,000 files, 4 GiB, or a file over 1,000,000,000 bytes) | `E_BAD_PARAMS`, `could not save: '<name>' is larger than a project file can hold (<limit>)`; nothing is written |
+| save: more than 256 sources in the project | `E_BAD_PARAMS`, `could not save: a project file holds at most 256 sources`; nothing is written |
+| save: a working copy that changed since its import | `E_BAD_PARAMS`, `'<name>' changed in the working store since it was imported; the save was not written` |
+| import: a copy that fails (for example, a full disk) | `E_BAD_PARAMS`, `could not copy '<name>' into the project's working store: <reason>` |
+| import: an input whose extension is neither on the allow-list nor declared by its reader | `E_BAD_PARAMS`, `'<name>' is a type of file the project cannot hold, so it cannot be imported` |
+| import: two files beside one input of the same type | `E_BAD_PARAMS`, `two files beside '<name>' have the same type, so they cannot be imported` |
+| import: the group folder is held by another program | `E_BAD_PARAMS`, `could not copy into the project's working store: the folder is in use by another program` |
+| import: a source over the caps | a warning, not a refusal: `'<name>' is larger than a project file can hold (<limit>), so the project cannot be saved with it` |
+| import: a file GDAL lists beside an input that the table does not hold, or outside its folder | `E_BAD_PARAMS`, `'<file>' beside '<name>' changes how it is read, and a project file cannot hold it` |
+| import: a file the raster driver refuses (for example, a VRT under a `.tif` name, or a GeoTIFF under a `.png` name) | `E_BAD_PARAMS`, `'<name>' is not a readable raster: <the library's reason>` (`image` for an image) |
+| open: a working copy whose GDAL list holds a file the store does not hold beside it | a warning, the source unavailable: `'<name>' is not available: '<name>' lists a file beside it that the project does not hold` |
+| import: an alias path over 259 characters on Windows | `E_BAD_PARAMS`, `'<name>' has too long a name for the project's working store` |
+| open: a reader name over 80 characters or not printable | `'<name>' is damaged in table 'source_dataset': a reader name is not usable` |
+| import: a file name that cannot be held (hidden, a device name, ending in a dot or a space) | `E_BAD_PARAMS`, `'<name>' cannot be held in a project file: <reason>` |
+| inspect: a file whose type the project cannot hold | `E_BAD_PARAMS`, `'<name>' cannot be held in a project file: rename it to end in one of <the reader's suffixes>` |
 
 The plain reasons a row can give are: "a value has the wrong type", "a value is out of range" (a number too
 large for the reader), "a value is not valid", "a required field is missing", "the data nests too deeply", and
@@ -168,20 +325,61 @@ large for the reader), "a value is not valid", "a required field is missing", "t
   values changed. It is sent only after mutating requests, never after a read or a refused request. Its
   method name and payload are the `EVENTS` registry entry. `docs/protocol/ipc.md` documents it under "Events".
 
-## Sources in Part A1
+## Sources
 
-- A source is saved as its `source_dataset` row only.
-- On open, every source comes back with `available: false`, its payloads empty, and the warning
-  `'<name>': its files are not in this project file`. The warning is kept once however often the file is
-  saved and opened.
-- An unavailable source is left out of the terrain stack and the imagery stack, because it has no payloads. It
-  is listed by `source.list` with `available: false`, and it is kept on the next save.
-- Part A2 replaces this with the embedded files, re-reading and provider re-runs.
+- **A file source** is saved with its `source_dataset` record and its `source_file` rows. On open, its files are
+  extracted into the new store, and the reader runs again on the copies with the recorded settings, clip and
+  licence, reconciled against the recorded objects. Matched keys keep their GUIDs, the dataset keeps its id,
+  its `imported_at` and `tool_version` stay as recorded, and its `licence` and `attribution` are the recorded
+  ones. The origin's paths are the file names, not the folders the session had.
+- **A provider source** is saved with its record only, which holds its query. On open, the provider re-runs the
+  query through the provider cache, and downloads again when the cache is missing. The re-run reconciles on the
+  recorded objects, as a file source does.
+- **A source that cannot be re-read** opens unavailable, with its record and payloads empty: a provider that
+  cannot be reached, a reader that fails (for example, the `rasterio` extra is missing), or a clip naming an
+  alignment the file does not hold. Its warning is `'<name>' is not available: <reason>`. The reason is the
+  plain sentence the failure gave. An OS error gives its error text, and every working copy's path in the text is
+  replaced by the name its file was imported with, so no folder of the user's machine reaches a warning (review
+  decision 9). Such a source is listed by
+  `source.list` with `available: false`, is left out of the terrain stack and the imagery stack, and is kept on
+  the next save together with its files.
+- **A source with no `source_file` rows** (a file from before Part A2) opens unavailable with the warning
+  `'<name>': its files are not in this project file`. It is a warning, not a refusal.
+- **Warnings.** A source's saved warnings are those of its import. The warnings an open raises (the stopgap
+  above, "is not available", "the reader now reads N objects differently than when it was imported", and any
+  warning the re-read gives) are never saved. Each open raises them again, and a warning the import already
+  recorded is not repeated. `project.open` returns every warning the open raised, once.
+- **Names.** A source's name is saved as shown in the Data sources list. Its default name is the file's stem, or,
+  for several files from one folder, that folder's name (for example `DMR5G`). The user can change it, and a name
+  that is visible to the user is not a hidden path (review decision 5).
+- **Offline opening (F58).** A provider source is re-run when the file is opened. A file opened without the provider
+  reachable therefore opens with that source unavailable, and it is restored by a later open with the provider
+  reachable. Recorded as F58; not changed here.
+- **Coverage.** A source's clip footprint is rebuilt from the file's alignments on open, so a corridor clip
+  covers the same ground after a reopen.
+- **Re-read differs.** When the re-read yields objects that are added, changed or removed, the source opens with
+  them and the warning `'<name>': the reader now reads N objects differently than when it was imported`.
+
+## Privacy
+
+A project file is shared, so it names no folder on the user's machine. That covers `FileOrigin.paths` (names only),
+`source_file.name`, every saved warning and any setting holding a path. The session keeps the full paths.
+The privacy test imports from a folder with a distinctive name, saves, and checks that the file's bytes, as UTF-8
+and as UTF-16-LE, contain neither that folder's name, nor the temporary folder, nor the working store's folder.
+A reason given on open names each working copy by the file's recorded name, so neither the store's folder nor a
+copy's path appears in a warning, a refusal or a save error. The copy's path is replaced in each form a message can
+take: as written, with doubled backslashes (the form `OSError.__str__` gives), with forward slashes, in any letter
+case, and as its resolved form. The store's folder is replaced the same way. The import's reader failure, and the
+open's refusal, are scrubbed the same way (re-review item 4).
 
 ## Test seams
 
 - `coypub._insert` is a test seam: the atomic-save test replaces it to fail part way through a write. It is not
   part of the contract.
+- `store.stores_root` is replaced by the test suite's autouse fixture, so no test writes to the user's cache.
+- `store._remove_tree` is the one deletion a test holds or fails; `store.CHUNK` is set small where a test streams
+  many chunks; the caps (`store.MAX_FILES_PER_SOURCE`, `MAX_SOURCE_BYTES`, `MAX_EMBEDDED_BYTES`) are patched only
+  by tests that cannot wait for the real sizes.
 
 ## Security
 
@@ -190,3 +388,6 @@ large for the reader), "a value is not valid", "a required field is missing", "t
 - Blobs are restricted to the closed dtype set, their shapes are checked in Python integers, and their byte
   counts must match.
 - Opening a file never modifies it.
+- A file's embedded bytes are checked against their SHA-256 on open and on save, and the caps above bound how much
+  a crafted file can make the reader store.
+- A file import copies its inputs into the store, and reads only the copies.

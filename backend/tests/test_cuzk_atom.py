@@ -11,9 +11,9 @@ import json
 import os
 import threading
 import time
-from dataclasses import dataclass, field, replace
+from dataclasses import replace
 from datetime import UTC, datetime
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
@@ -37,6 +37,14 @@ from coypu_builder.io.gis.cuzk_atom import (
     select_sheets,
 )
 from coypu_builder.io.gis.envelope import EnvelopeOptions, corridor_envelope, export_corridor_envelope
+from fixtures.synthetic.cuzk_service import (
+    Handler,
+    Route,
+    State,
+    _dataset_feed,
+    _entry_xml,
+    _service_feed,
+)
 
 KROVAK = ProjectCRS("EPSG:5514")
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -49,136 +57,6 @@ GRID = {"TEST11": (0, 0), "TEST21": (1, 0), "TEST12": (0, 1), "TEST22": (1, 1)}
 
 
 # --- local test server --------------------------------------------------------------------------------------
-
-
-@dataclass
-class Route:
-    body: bytes
-    etag: str | None = '"v1"'
-    last_modified: str | None = "Mon, 19 Jan 2026 12:40:46 GMT"
-    content_type: str = "application/octet-stream"
-    get_body: bytes | None = None  # served on GET instead of `body` (HEAD still describes `body`)
-    redirect: str | None = None  # answer 302 with this Location
-    head_status: int | None = None  # answer HEAD with this status
-    get_status: int | None = None  # answer GET with this status (HEAD still succeeds)
-
-
-@dataclass
-class Seen:
-    method: str
-    path: str
-    headers: dict[str, str]
-    status: int = 0
-
-
-@dataclass
-class State:
-    routes: dict[str, Route] = field(default_factory=dict)
-    log: list[Seen] = field(default_factory=list)
-    lock: threading.Lock = field(default_factory=threading.Lock)
-    active: int = 0
-    max_active: int = 0
-    delay: float = 0.0
-    fail_next: dict[str, list[int]] = field(default_factory=dict)
-    cut_once: set[str] = field(default_factory=set)
-
-    def requests(self, method: str | None = None, path: str | None = None) -> list[Seen]:
-        return [r for r in self.log if (method is None or r.method == method) and path in (None, r.path)]
-
-
-class Handler(BaseHTTPRequestHandler):
-    protocol_version = "HTTP/1.0"
-
-    def log_message(self, *args) -> None:
-        pass
-
-    def do_GET(self) -> None:
-        self._handle()
-
-    def do_HEAD(self) -> None:
-        self._handle()
-
-    def _handle(self) -> None:
-        state: State = self.server.state
-        self._released = False
-        seen = Seen(self.command, self.path, {k.lower(): v for k, v in self.headers.items()})
-        with state.lock:
-            state.log.append(seen)
-            state.active += 1
-            state.max_active = max(state.max_active, state.active)
-        try:
-            seen.status = self._serve(state, seen)
-        except (BrokenPipeError, ConnectionResetError):
-            pass
-        finally:
-            self._release()
-
-    def _release(self) -> None:
-        """Count this request as finished just before its last byte leaves, so the client cannot start the
-        next one while the server still counts this one as active."""
-        if not self._released:
-            self._released = True
-            with self.server.state.lock:
-                self.server.state.active -= 1
-
-    def _reply(self, status: int, headers: dict[str, str], body: bytes = b"", cut: bool = False) -> int:
-        self.send_response(status)
-        for key, value in headers.items():
-            self.send_header(key, value)
-        if self.command == "HEAD" or not body:
-            self._release()
-            self.end_headers()
-            return status
-        self.end_headers()
-        state: State = self.server.state
-        limit = len(body) // 2 if cut else len(body)
-        for start in range(0, limit, 4096):
-            if start + 4096 >= limit:
-                self._release()
-            self.wfile.write(body[start : min(start + 4096, limit)])
-            self.wfile.flush()
-            if state.delay and start + 4096 < limit:
-                time.sleep(state.delay)
-        return status
-
-    def _serve(self, state: State, seen: Seen) -> int:
-        with state.lock:
-            queued = state.fail_next.get(self.path)
-            status = queued.pop(0) if queued else None
-        if status is not None:
-            return self._reply(status, {"Content-Length": "0"})
-        route = state.routes.get(self.path)
-        if route is None:
-            return self._reply(404, {"Content-Length": "0"})
-        if route.redirect:
-            return self._reply(302, {"Location": route.redirect, "Content-Length": "0"})
-        forced = route.head_status if self.command == "HEAD" else route.get_status
-        if forced:
-            return self._reply(forced, {"Content-Length": "0"})
-        base: dict[str, str] = {"Accept-Ranges": "bytes", "Content-Type": route.content_type}
-        if route.etag:
-            base["ETag"] = route.etag
-        if route.last_modified:
-            base["Last-Modified"] = route.last_modified
-        if route.etag and seen.headers.get("if-none-match") == route.etag:
-            return self._reply(304, base)
-        body = route.get_body if (route.get_body is not None and self.command == "GET") else route.body
-        total = len(body)
-        range_header = seen.headers.get("range")
-        if range_header and seen.headers.get("if-range", route.etag) == route.etag:
-            start = int(range_header.removeprefix("bytes=").split("-")[0])
-            if start >= total:
-                return self._reply(416, {**base, "Content-Range": f"bytes */{total}", "Content-Length": "0"})
-            headers = {
-                **base,
-                "Content-Range": f"bytes {start}-{total - 1}/{total}",
-                "Content-Length": str(total - start),
-            }
-            return self._reply(206, headers, body[start:])
-        cut = self.command == "GET" and self.path in state.cut_once
-        if cut:
-            state.cut_once.discard(self.path)
-        return self._reply(200, {**base, "Content-Length": str(total)}, body, cut=cut)
 
 
 @pytest.fixture
@@ -243,43 +121,6 @@ def _polygon_text(lon0: float, lat0: float, lon1: float, lat1: float) -> str:
 def _grid_bounds(code: str) -> tuple[float, float, float, float]:
     col, row = GRID[code]
     return LON0 + col * DLON, LAT0 + row * DLAT, LON0 + (col + 1) * DLON, LAT0 + (row + 1) * DLAT
-
-
-def _entry_xml(ident: str, title: str, feed_url: str, polygon: str, updated: str) -> str:
-    return f"""  <entry>
-    <id>{feed_url}</id>
-    <title>{title}</title>
-    <updated>{updated}</updated>
-    <link href="{feed_url}" rel="alternate" title="dataset feed" type="application/atom+xml" />
-    <inspire_dls:spatial_dataset_identifier_code>{ident}</inspire_dls:spatial_dataset_identifier_code>
-    <georss:polygon>{polygon}</georss:polygon>
-  </entry>
-"""
-
-
-def _service_feed(entries: list[str]) -> bytes:
-    return (
-        "<?xml version='1.0' encoding='UTF-8'?>\n"
-        '<feed xmlns:georss="http://www.georss.org/georss" '
-        'xmlns:inspire_dls="http://inspire.ec.europa.eu/schemas/inspire_dls/1.0" '
-        'xmlns="http://www.w3.org/2005/Atom">\n  <title>synthetic service</title>\n'
-        + "".join(entries)
-        + "</feed>\n"
-    ).encode()
-
-
-def _dataset_feed(file_url: str, length: int, polygon: str) -> bytes:
-    return f"""<?xml version='1.0' encoding='UTF-8'?>
-<feed xmlns:georss="http://www.georss.org/georss" xmlns="http://www.w3.org/2005/Atom">
-  <entry>
-    <id>{file_url}</id>
-    <title>synthetic</title>
-    <updated>2026-01-19T13:40:46+02:00</updated>
-    <link href="{file_url}" length="{length}" rel="alternate" type="application/vnd.laszip" />
-    <georss:polygon>{polygon}</georss:polygon>
-  </entry>
-</feed>
-""".encode()
 
 
 def _body(code: str, size: int = 9000) -> bytes:

@@ -24,7 +24,13 @@ from coypu_builder.domain.sources import ImportSettings, SourceKind
 from coypu_builder.domain.terrain import TerrainGrid
 from coypu_builder.io.gis.envelope import GisExtraMissing
 from coypu_builder.io.sources.registry import CrsTransform, ImportedObject, InspectReport
-from coypu_builder.io.sources.runner import cast_nodata, note, sha256_file
+from coypu_builder.io.sources.runner import (
+    cast_nodata,
+    companions_beside,
+    content_hash,
+    note,
+    raster_driver,
+)
 from coypu_builder.io.terrain.archive import open_source, peek
 
 FORMAT_ID = "geotiff"
@@ -71,6 +77,10 @@ class GeoTiffReader:
     suffixes = (*MEMBER_SUFFIXES, ".zip")
     native_order = "EN"
 
+    def companions(self, path: Path) -> tuple[Path, ...]:
+        """The files GDAL reads beside a GeoTIFF: see `runner.companions_beside`."""
+        return companions_beside(path)
+
     def sniff(self, path: Path) -> bool:
         try:
             _name, head = peek(path, MEMBER_SUFFIXES, 4)
@@ -83,7 +93,7 @@ class GeoTiffReader:
         warnings: list[str] = []
         with open_source(path, MEMBER_SUFFIXES) as source:
             try:
-                with rasterio.open(source.path) as ds:
+                with rasterio.open(source.path, driver=raster_driver(source.path)) as ds:
                     declared = _crs_string(ds.crs)
                     extent = tuple(float(v) for v in ds.bounds)
                     extent = (extent[0], extent[1], extent[2], extent[3])
@@ -126,9 +136,9 @@ class GeoTiffReader:
     ) -> Iterable[ImportedObject]:
         rasterio = _rasterio()
         with open_source(path, MEMBER_SUFFIXES) as source:
-            digest = sha256_file(source.path)
+            digest = content_hash(source.path)  # the companions it reads count too (re-review item 5)
             try:
-                with rasterio.open(source.path) as ds:
+                with rasterio.open(source.path, driver=raster_driver(source.path)) as ds:
                     grid = _read_grid(ds, source.stem, settings, transform, clip_polygon)
             except rasterio.errors.RasterioError as exc:
                 raise ValueError(f"'{Path(path).name}' is not a readable raster: {exc}") from exc

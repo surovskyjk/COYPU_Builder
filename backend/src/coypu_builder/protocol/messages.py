@@ -124,7 +124,7 @@ class ProjectOpenParams(msgspec.Struct, frozen=True):
 
 
 class ProjectOpenResult(ProjectInfoResult, frozen=True):
-    warnings: tuple[str, ...] = ()  # the opened file's warnings, e.g. a source whose files it does not hold
+    warnings: tuple[str, ...] = ()  # the open's warnings: a source unavailable, or re-read differently
 
 
 class ProjectStateEvent(msgspec.Struct, frozen=True):
@@ -242,7 +242,7 @@ class SourceSummary(msgspec.Struct, frozen=True):
     attribution: str
     licence: str = ""
     surface_model: bool = False  # the source is a surface model: its heights are display terrain only (F57)
-    available: bool = True  # False when the project file does not hold the source's files (T-145)
+    available: bool = True  # False when a project file opened without the source's data (T-145)
 
 
 class SourceListResult(msgspec.Struct, frozen=True):
@@ -254,7 +254,7 @@ class SourceGetParams(msgspec.Struct, frozen=True):
 
 
 class FileOriginDTO(msgspec.Struct, frozen=True, tag_field="type", tag="file"):
-    paths: tuple[str, ...]
+    paths: tuple[str, ...]  # the files' names in a project file; the full paths in the session
     sha256: tuple[str, ...]
 
 
@@ -809,8 +809,11 @@ METHODS: tuple[MethodSpec, ...] = (
             "absent saves to the project's own file (`E_BAD_PARAMS` if it has none yet); a `path` is Save "
             "As. The path must be absolute, end in `.coypub`, lie in an existing folder and outside the "
             "repository. "
-            "Afterwards the project is named after the file and is clean. Embedded source files are not "
-            "written by this release."
+            "Each imported file is written into the file from the project's working store, streamed, and "
+            "its SHA-256 is checked as it is written. A source too large for a project file (more than 1000 "
+            "files, more than 4 GiB, or a file over 1 GB), or a project of more than 256 sources, refuses "
+            "the save with `E_BAD_PARAMS`, and nothing is written. Afterwards the project is named after the "
+            "file and is clean."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=True,
@@ -832,8 +835,13 @@ METHODS: tuple[MethodSpec, ...] = (
             "SQLite, has no COYPU Builder `app`, fails SQLite's quick check, or was written by a newer "
             "schema "
             "is refused with `E_BAD_PARAMS` and the current project stays as it was. An older schema is "
-            "upgraded in memory only. Sources whose files the file does not hold open unavailable, with a "
-            "warning. Afterwards the project is named after the file and is clean."
+            "upgraded in a temporary copy only. Each file source's files are extracted into a new working "
+            "store, checked against their SHA-256, and read again with the recorded settings. A source "
+            "whose files the file does not hold, or whose reader or provider fails, opens unavailable with "
+            "a warning. The warnings of an open are raised again on each open, and are not saved. A file "
+            "with more than 256 sources is refused, and so is a file source whose input type the project "
+            "does not hold and whose reader is not installed. Afterwards the project is named after the file "
+            "and is clean."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=True,
@@ -955,7 +963,10 @@ METHODS: tuple[MethodSpec, ...] = (
             "source "
             ""
             "keeps its id. Without it the import is a new source with all-new GUIDs. Counts report added, "
-            "changed, unchanged and removed objects. For files, a non-empty `attribution` and `licence` are "
+            "changed, unchanged and removed objects. A file source too large for a project file "
+            "(see `project.save`) "
+            "imports with a warning, and the project then cannot be saved with it. "
+            "For files, a non-empty `attribution` and `licence` are "
             "recorded on the dataset; a re-import that sends neither keeps the previous source's values (the "
             "unknown placeholder is not kept, so the reader's hint applies). With `provider` either one is "
             "`E_BAD_PARAMS`: attribution and licence come from the provider. Give exactly one of "
@@ -985,7 +996,10 @@ METHODS: tuple[MethodSpec, ...] = (
     ),
     MethodSpec(
         name="source.list",
-        summary="List the context-data sources imported into the current project, one summary each.",
+        summary=(
+            "List the context-data sources imported into the current project, one summary each. `available` "
+            "is false for a source a project file opened without its data (see `project.open`)."
+        ),
         stability=Stability.EXPERIMENTAL,
         mutates=False,
         params=None,

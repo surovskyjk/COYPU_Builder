@@ -18,6 +18,7 @@ from coypu_builder.domain.sources import SourceDataset, SourceKind
 from coypu_builder.domain.terrain_surface import TerrainStack
 from coypu_builder.io.mesh.imagery_tiles import ImageryTile
 from coypu_builder.io.mesh.terrain_tiles import TerrainTile
+from coypu_builder.io.project.store import ProjectStore, StoredFile
 
 TILE_CACHE_SIZE = 512
 IMAGERY_TILE_CACHE_SIZE = 64
@@ -48,7 +49,12 @@ class SourceEntry:
     warnings: tuple[str, ...] = ()
     coverage: object | None = None  # shapely Polygon / MultiPolygon of the import clip; None = no clip
     resolution_m: float | None = None  # declared resolution of a terrain source (T-133); None = not measured
-    available: bool = True  # False when a project file opened without the source's files (T-145, A1 stopgap)
+    # False when a project file opened without the source's files, or its re-read failed (T-145, A1 and A2)
+    available: bool = True
+    # The working copies of a file source: inputs, then companions (T-145, A2).
+    files: tuple[StoredFile, ...] = ()
+    # The warnings this session raised on open; `warnings` ends with them.
+    raised_on_open: tuple[str, ...] = ()
 
 
 @dataclass
@@ -88,8 +94,8 @@ class ImageryCache:
 
     `layers` (precedence order), `attributions`, `notices` and `warnings` are filled from the sources as they
     are when the handlers first use the cache (`layers is None` until then); `heights_range` is the relief
-    ramp, built off the event loop with the terrain stack. The fingerprint is `(terrain revision, imagery
-    sources)`, so the revision changes when either changes."""
+    ramp, built off the event loop with the terrain stack.
+    The fingerprint is `(terrain revision, imagery sources)`, so the revision changes when either changes."""
 
     revision: int = field(default_factory=lambda: next(_REVISIONS))
     fingerprint: tuple | None = None
@@ -134,6 +140,8 @@ class ProjectState:
     path: str | None = None  # the project file last saved to or opened from; None until then (T-145)
     name: str = "Untitled"  # the file's stem once saved or opened
     dirty: bool = False  # changed since the last save or open (T-145)
+    # The working copies of imported files (T-145, A2).
+    store: ProjectStore | None = field(default=None, repr=False)
     created_at: str = field(default_factory=_now_iso)
     saved_at: str | None = None
     terrain: TerrainCache = field(default_factory=TerrainCache, repr=False)
@@ -166,16 +174,17 @@ class ProjectState:
         self.imagery = ImageryCache(fingerprint=self._imagery_fingerprint())
 
     def terrain_cache(self) -> TerrainCache:
-        """The terrain cache, replaced first if the terrain sources changed since it was built. The handlers
-        call `invalidate_terrain` on an import; the fingerprint also catches a source set directly."""
+        """The terrain cache, replaced first if the terrain sources changed since it was built.
+        The handlers call `invalidate_terrain` on an import; the fingerprint also catches a source set
+        directly."""
         fingerprint = self._terrain_fingerprint()
         if self.terrain.fingerprint != fingerprint:
             self.terrain = TerrainCache(fingerprint=fingerprint)
         return self.terrain
 
     def imagery_cache(self) -> ImageryCache:
-        """The imagery cache, replaced when the terrain revision or the imagery sources changed. An
-        imagery-only change keeps the terrain cache and its stack."""
+        """The imagery cache, replaced when the terrain revision or the imagery sources changed.
+        An imagery-only change keeps the terrain cache and its stack."""
         fingerprint = self._imagery_fingerprint()
         if self.imagery.fingerprint != fingerprint:
             self.imagery = ImageryCache(fingerprint=fingerprint)

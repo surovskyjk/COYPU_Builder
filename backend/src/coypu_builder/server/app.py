@@ -14,6 +14,7 @@ from websockets.exceptions import ConnectionClosed
 
 from coypu_builder import PROTOCOL_VERSION
 from coypu_builder.io import crs_search
+from coypu_builder.io.project import store as project_store
 from coypu_builder.protocol.messages import METHODS, Envelope, ErrorCode, ErrorInfo, ProjectStateEvent
 from coypu_builder.server.codec import decode_frame, encode_frame, pack_blobs
 from coypu_builder.server.handlers import (
@@ -24,7 +25,7 @@ from coypu_builder.server.handlers import (
     mark_dirty_after_failure,
     project_state_event,
     project_state_key,
-    release_provider_pins,
+    release_project,
 )
 from coypu_builder.server.session import MAX_EXECUTING, Session
 
@@ -42,9 +43,10 @@ def _error_frame(request_id: str, method: str, code: ErrorCode, message: str) ->
 
 
 async def _dispatch(session: Session, envelope: Envelope) -> bytes:
-    """One request to one reply frame. A handler's own refusals are `ProtocolError`s; anything else it raises
-    becomes `E_INTERNAL` for this request id and is logged (type and message, never the params, which can
-    hold a session token), so the connection stays up and the client is not left to time out."""
+    """One request to one reply frame.
+    A handler's own refusals are `ProtocolError`s; anything else it raises becomes `E_INTERNAL` for this
+    request id and is logged (type and message, never the params, which can hold a session token), so the
+    connection stays up and the client is not left to time out."""
     handler = DISPATCH.get(envelope.method)
     if handler is None:
         return _error_frame(
@@ -82,8 +84,9 @@ def _event_frame(event: ProjectStateEvent) -> bytes:
 
 
 async def _reply(ws: ServerConnection, session: Session, envelope: Envelope) -> None:
-    """One request's reply. A request that changes state is followed by a `project.state` event if the
-    project's identity, name, path or dirty flag changed (ADR 0003, T-145)."""
+    """One request's reply.
+    A request that changes state is followed by a `project.state` event if the project's identity, name, path
+    or dirty flag changed (ADR 0003, T-145)."""
     before = project_state_key(session)
     await ws.send(await _dispatch(session, envelope))
     if MUTATES.get(envelope.method) and project_state_key(session) != before:
@@ -114,17 +117,20 @@ async def _handle_connection(ws: ServerConnection, token: str | None) -> None:
     """Per-connection sequential consistency: a request sees every state change made by requests sent before
     it on this connection and none made by requests sent after it; `session.ping` is answered at once.
 
-    The dispatcher keeps a chain of write barriers. A request that changes state (`MethodSpec.mutates`) waits
-    for the previous barrier, runs, and becomes the new barrier; any other request waits for the latest
-    barrier that arrived before it and then takes its snapshot. Requests between two barriers may run
-    concurrently. Waiting happens inside the request's own task, never in the read loop.
+    The dispatcher keeps a chain of write barriers.
+    A request that changes state (`MethodSpec.mutates`) waits for the previous barrier, runs, and becomes the
+    new barrier; any other request waits for the latest barrier that arrived before it and then takes its
+    snapshot.
+    Requests between two barriers may run concurrently.
+    Waiting happens inside the request's own task, never in the read loop.
 
     A request that has to wait, or whose handler is a coroutine (blocking work runs off the event loop, ADR
     0003), is an *eager* task: it runs synchronously up to its first real suspension, so its session, project
-    and parameter checks and its snapshot happen now, before the next frame is read. Anything else runs
-    inline. At most `MAX_EXECUTING` + `MAX_PENDING` coroutine requests are in flight per connection
-    (`MAX_EXECUTING` of them in their blocking phase, see `Session.gate`, and up to `MAX_NETWORK` streamed
-    imagery compositions beside them, see `Session.net_gate`); more get `E_BUSY`."""
+    and parameter checks and its snapshot happen now, before the next frame is read.
+    Anything else runs inline.
+    At most `MAX_EXECUTING` + `MAX_PENDING` coroutine requests are in flight per connection (`MAX_EXECUTING`
+    of them in their blocking phase, see `Session.gate`, and up to `MAX_NETWORK` streamed imagery
+    compositions beside them, see `Session.net_gate`); more get `E_BUSY`."""
     session = Session(session_id=str(uuid.uuid4()), expected_token=token)
     running: set[asyncio.Task] = set()
     coroutine_requests: set[asyncio.Task] = set()
@@ -175,7 +181,8 @@ async def _handle_connection(ws: ServerConnection, token: str | None) -> None:
     finally:
         for task in list(running):
             task.cancel()
-        release_provider_pins(session.project)  # a closed connection's project keeps no provider pins (T-133)
+        # A closed connection's project keeps no provider pins (T-133) or store.
+        release_project(session.project)
 
 
 async def serve(
@@ -188,9 +195,11 @@ async def serve(
     """Start accepting connections; the returned `Server` is already listening (awaitable, use as a context
     manager or call `.close()` / `.wait_closed()` to stop).
 
-    `token` is required and non-empty. The only way to run without one is the Python test API
-    (`token=None, allow_no_token=True`); the command line cannot. A handshake carrying any `Origin` header
-    (a browser) is refused with HTTP 403 before a single message is read; one without it is accepted."""
+    `token` is required and non-empty.
+    The only way to run without one is the Python test API (`token=None, allow_no_token=True`); the command
+    line cannot.
+    A handshake carrying any `Origin` header (a browser) is refused with HTTP 403 before a single message is
+    read; one without it is accepted."""
     if token is None:
         if not allow_no_token:
             raise ValueError(
@@ -204,8 +213,23 @@ async def serve(
     # The EPSG list is read from PROJ once (about 0.1 s, holding the GIL), here and not on a client's first
     # `crs.search`, so that no request waits for it.
     crs_search.catalogue()
+    project_store.run_in_background(project_store.remove_stale)  # stores unused for seven days (T-145, A2)
+    project_store.keep_stores_fresh()  # the held stores stay fresh while it runs (review decision 11)
 
     async def connection_handler(ws: ServerConnection) -> None:
         await _handle_connection(ws, token)
 
     return await ws_serve(connection_handler, host, port, origins=[None])
+
+
+SHUTDOWN_DRAIN_S = 2.0  # the queued deletions get at most this long at shutdown (re-review item 4)
+
+
+def shutdown_store_work() -> None:
+    """Stop the store keeper, and wait at most `SHUTDOWN_DRAIN_S` for the queued deletions.
+
+    The caller runs it after the server's `wait_closed()`. A session's store is released when its connection
+    ends, so only then are the last deletions queued, and the drain must come after
+    them (fourth review, V2)."""
+    project_store.stop_keeper()
+    project_store.drain_deletions(SHUTDOWN_DRAIN_S)

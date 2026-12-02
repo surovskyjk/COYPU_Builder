@@ -1,4 +1,5 @@
 import json
+import shutil
 from pathlib import Path
 
 import pytest
@@ -7,6 +8,7 @@ from websockets.asyncio.client import ClientConnection
 from coypu_builder.domain.crs import ProjectCRS
 from coypu_builder.io.coypu import read_coypu
 from coypu_builder.io.landxml import read_landxml, to_alignment
+from coypu_builder.io.project import store as project_store
 from fixtures.synthetic.tram_loop import build_tram_loop
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -35,6 +37,18 @@ def skip_project_state_events(monkeypatch):
 
     monkeypatch.setattr(ClientConnection, "recv", recv)
     monkeypatch.setattr(ClientConnection, "recv_unfiltered", unfiltered, raising=False)
+
+
+@pytest.fixture(autouse=True)
+def project_stores_in_tmp(monkeypatch, tmp_path_factory):
+    """Every test's working stores of imported files go to a temporary folder, never to the user's cache
+    (T-145, A2 decision 2). Each test gets its own folder, so one test's stores never show in another's."""
+    root = tmp_path_factory.mktemp("project-stores")
+    monkeypatch.setattr(project_store, "stores_root", lambda: root)
+    yield root
+    project_store.drain_deletions(10)  # the test's discarded stores are deleted before its folder is left
+    for trash in root.glob(".trash-*"):  # a deletion that did not run in time is removed here
+        shutil.rmtree(trash, ignore_errors=True)
 
 
 @pytest.fixture(scope="session")

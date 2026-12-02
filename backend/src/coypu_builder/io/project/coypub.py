@@ -1,25 +1,32 @@
 """The `.coypub` project file: its SQLite schema, the atomic writer and the validating reader (ADR 0005
-addendum, T-145). One file is one SQLite database. This module writes whole files and reads them; the
-server decides what to save and what an opened file means for the session.
+addendum, T-145).
+One file is one SQLite database.
 
-Writes go to a temporary file beside the target, in rollback-journal mode, are fsynced, and replace the target
-with `os.replace`. A failure removes the temporary file and leaves the target as it was.
-
-Reads open the file read-only, check it before anything is decoded, and copy it into memory before
-migrating, so the file on disk changes only when the user saves.
-"""
+This module writes whole files and reads them; the server decides what to save and what an opened file means
+for the session.
+Writes go to a temporary file beside the target, in rollback-journal mode, are fsynced, and replace the
+target with `os.replace`.
+A failure removes the temporary file and leaves the target as it was.
+Reads open the file read-only and check it before anything is decoded.
+An older file is upgraded in a copy beside the working store (or in the system's temporary folder without
+one), so the file on disk changes only when the user saves.
+The files an import embedded are streamed into the working store on open, in chunks, and checked against
+their SHA-256 as they are written (A2 decisions 3 and 4)."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
+import re
 import sqlite3
+import tempfile
 import time
 import uuid
 from collections.abc import Iterator
-from contextlib import contextmanager
-from dataclasses import dataclass
+from contextlib import contextmanager, nullcontext
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -31,16 +38,27 @@ from coypu_builder.domain.crs import BasePoint, ProjectCRS
 from coypu_builder.domain.geometry.alignment import Alignment
 from coypu_builder.domain.kinematics.run import KinematicsRun, Stop
 from coypu_builder.domain.model.trainset import Trainset
-from coypu_builder.domain.sources import BBoxClip, CorridorClip, ProviderOrigin, SourceDataset
+from coypu_builder.domain.sources import (
+    BBoxClip,
+    CorridorClip,
+    FileOrigin,
+    ProviderOrigin,
+    SourceDataset,
+)
 from coypu_builder.io.project import codec, migrations
+from coypu_builder.io.project import store as project_store
 from coypu_builder.io.project.migrations import MigrationError
+from coypu_builder.io.project.store import DATA_STEM, ProjectStore, StoredFile, quoted
 from coypu_builder.io.providers import cache as provider_cache
+from coypu_builder.io.sources import registry
 
 APP_ID = "coypu-builder"
 SUFFIX = ".coypub"
 REQUIRED_TABLES = ("project", "entity", "blob", "source_dataset", "source_file")
 STOPS_ROW_ID = "stops"
 MAX_JSON_DEPTH = 64
+MAX_SOURCES = 256  # a file with more sources is refused, so a crafted file cannot cause many provider fetches
+_SHA256 = re.compile(r"[0-9a-f]{64}")
 ClipRegion = CorridorClip | BBoxClip
 
 SCHEMA: tuple[str, ...] = (
@@ -53,7 +71,8 @@ SCHEMA: tuple[str, ...] = (
     "CREATE TABLE source_dataset (id TEXT PRIMARY KEY, data TEXT NOT NULL)",
     "CREATE TABLE source_file ("
     " source_id TEXT NOT NULL, ordinal INTEGER NOT NULL, name TEXT NOT NULL, sha256 TEXT NOT NULL,"
-    " size INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY (source_id, ordinal))",
+    " size INTEGER NOT NULL, data BLOB NOT NULL, companion_of INTEGER NULL,"
+    " PRIMARY KEY (source_id, ordinal))",
 )
 
 
@@ -89,6 +108,7 @@ class StoredSource:
     dataset: SourceDataset
     warnings: tuple[str, ...] = ()
     resolution_m: float | None = None
+    files: tuple[StoredFile, ...] = ()  # a file source's inputs, then their companions (A2 decision 1)
 
 
 @dataclass(frozen=True)
@@ -123,6 +143,17 @@ def _insert(conn: sqlite3.Connection, sql: str, params: tuple[Any, ...]) -> None
     conn.execute(sql, params)
 
 
+def _names_only(dataset: SourceDataset) -> SourceDataset:
+    """The dataset as the file holds it: a file origin keeps each file's name, never its folder (A2 decision
+    7).
+    The session keeps the full paths."""
+    origin = dataset.origin
+    if not isinstance(origin, FileOrigin):
+        return dataset
+    names = tuple(project_store.base_name(path) for path in origin.paths)
+    return replace(dataset, origin=FileOrigin(paths=names, sha256=origin.sha256))
+
+
 def _entity_row(
     conn: sqlite3.Connection,
     row_id: str,
@@ -144,7 +175,36 @@ def _entity_row(
         )
 
 
+def _insert_file(conn: sqlite3.Connection, source_id: str, ordinal: int, file: StoredFile) -> None:
+    """One embedded file, streamed from its working copy into the row's blob (A2 decision 4).
+
+    The copy must still be the bytes that were imported, or the save is not written."""
+    if file.path is None:
+        raise ProjectFileError(f"'{file.name}' has no working copy to save")
+    limit = project_store.oversize(file.name, (file,))
+    if limit is not None:
+        raise ProjectFileError(f"could not save: {limit}")
+    cursor = conn.execute(
+        "INSERT INTO source_file (source_id, ordinal, name, sha256, size, data, companion_of)"
+        " VALUES (?, ?, ?, ?, ?, zeroblob(?), ?)",
+        (source_id, ordinal, file.name, file.sha256, file.size, file.size, file.companion_of),
+    )
+    digest = hashlib.sha256()
+    written = 0
+    with conn.blobopen("source_file", "data", cursor.lastrowid) as blob:
+        for chunk in project_store.file_chunks(file.path):
+            digest.update(chunk)
+            written += len(chunk)
+            blob.write(chunk)
+    if written != file.size or digest.hexdigest() != file.sha256:
+        raise ProjectFileError(
+            f"'{file.name}' changed in the working store since it was imported; the save was not written"
+        )
+
+
 def _insert_rows(conn: sqlite3.Connection, document: ProjectDocument, saved_at: str) -> None:
+    if len(document.sources) > MAX_SOURCES:  # refused before any row is written (re-review item 3)
+        raise ProjectFileError(f"could not save: a project file holds at most {MAX_SOURCES} sources")
     base = document.base_point
     base_json = (
         None if base is None else {"easting": base.easting, "northing": base.northing, "height": base.height}
@@ -184,8 +244,9 @@ def _insert_rows(conn: sqlite3.Connection, document: ProjectDocument, saved_at: 
     encoded_stops, stop_blobs = codec.encode(document.stops, prefix=f"{STOPS_ROW_ID}/")
     _entity_row(conn, STOPS_ROW_ID, "stops", None, encoded_stops, stop_blobs)
     for source_id, stored in document.sources.items():
-        dataset, dataset_blobs = codec.encode(stored.dataset, prefix=f"{source_id}/")
-        clip, clip_blobs = codec.encode(stored.dataset.settings.clip, prefix=f"{source_id}/clip/")
+        dataset_value = _names_only(stored.dataset)
+        dataset, dataset_blobs = codec.encode(dataset_value, prefix=f"{source_id}/")
+        clip, clip_blobs = codec.encode(dataset_value.settings.clip, prefix=f"{source_id}/clip/")
         if dataset_blobs or clip_blobs:
             raise TypeError("a source record holds no arrays")
         data = {"dataset": dataset, "warnings": list(stored.warnings), "resolution_m": stored.resolution_m}
@@ -195,6 +256,8 @@ def _insert_rows(conn: sqlite3.Connection, document: ProjectDocument, saved_at: 
             "INSERT INTO source_dataset (id, data) VALUES (?, ?)",
             (source_id, json.dumps(data, ensure_ascii=False)),
         )
+        for ordinal, file in enumerate(stored.files):
+            _insert_file(conn, source_id, ordinal, file)
 
 
 def _write_database(target: Path, document: ProjectDocument, saved_at: str) -> None:
@@ -228,8 +291,8 @@ def _sync(path: Path) -> None:
 
 
 def _replace(temporary: Path, path: Path) -> None:
-    """`os.replace`, retried while another program holds the target. The error names the target only, never
-    the temporary file."""
+    """`os.replace`, retried while another program holds the target.
+    The error names the target only, never the temporary file."""
     delays = list(_REPLACE_RETRY_DELAYS_S)
     while True:
         try:
@@ -244,9 +307,9 @@ def _replace(temporary: Path, path: Path) -> None:
 
 
 def write_document(path: Path, document: ProjectDocument) -> str:
-    """Write `document` to `path` atomically and return the `saved_at` time it records. `path` must be
-    absolute and its folder must exist (the caller checks both). On any failure the temporary file is
-    removed and the previous file at `path`, if any, is untouched."""
+    """Write `document` to `path` atomically and return the `saved_at` time it records.
+    `path` must be absolute and its folder must exist (the caller checks both).
+    On any failure the temporary file is removed and the previous file at `path`, if any, is untouched."""
     saved_at = now_iso()
     temporary = path.with_name(f"{path.name}.tmp-{uuid.uuid4().hex[:12]}")
     try:
@@ -315,8 +378,9 @@ def _refusing(name: str, table: str) -> Iterator[None]:
 
 
 def _json_too_deep(text: Any) -> bool:
-    """True when the brackets of a JSON text nest deeper than MAX_JSON_DEPTH. Brackets inside strings, escaped
-    quotes included, do not count. One pass, one counter, and it stops as soon as the limit is passed."""
+    """True when the brackets of a JSON text nest deeper than MAX_JSON_DEPTH.
+    Brackets inside strings, escaped quotes included, do not count.
+    One pass, one counter, and it stops as soon as the limit is passed."""
     if isinstance(text, str):
         opens, closes, quote, escape = "[{", "]}", '"', "\\"
     elif isinstance(text, (bytes, bytearray)):
@@ -433,8 +497,143 @@ def _decode_entities(conn: sqlite3.Connection, name: str, blobs: dict[str, np.nd
     return alignments, runs, trainsets, stops
 
 
+def _file_row(name: str, source_id: Any, ordinal: Any, file_name: Any, sha: Any, size: Any, companion: Any):
+    """One `source_file` row's metadata, checked before anything is extracted. The bytes are not read here."""
+    if (
+        not isinstance(source_id, str)
+        or type(ordinal) is not int
+        or ordinal < 0
+        or not isinstance(file_name, str)
+        or not isinstance(sha, str)
+        or not _SHA256.fullmatch(sha)
+        or type(size) is not int
+        or size < 0
+        or not (companion is None or (type(companion) is int and companion >= 0))
+    ):
+        raise _damaged(name, "source_file", "a file row is not valid")
+    return source_id, ordinal, StoredFile(file_name, sha, size, companion)
+
+
+def _decode_file_rows(conn: sqlite3.Connection, name: str) -> dict[str, tuple[StoredFile, ...]]:
+    """The metadata of every embedded file, by source.
+
+    A file made before `companion_of` existed has no companions, since the A1 writer embedded none."""
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(source_file)")}
+    companion = "companion_of" if "companion_of" in columns else "NULL"
+    rows = conn.execute(
+        f"SELECT source_id, ordinal, name, sha256, size, {companion} FROM source_file"
+        " ORDER BY source_id, ordinal"
+    ).fetchall()
+    grouped: dict[str, list[StoredFile]] = {}
+    for row in rows:
+        source_id, ordinal, stored = _file_row(name, *row)
+        files = grouped.setdefault(source_id, [])
+        if ordinal != len(files):
+            raise _damaged(name, "source_file", "the file rows are out of order")
+        files.append(stored)
+    return {source_id: tuple(files) for source_id, files in grouped.items()}
+
+
+def _reader_name_usable(format_id: str) -> bool:
+    """A reader's name is at most 80 printable characters (re-review item 2): anything longer is crafted
+    text."""
+    return len(format_id) <= 80 and format_id.isprintable()
+
+
+def _reader_named(format_id: str):
+    """The registered reader `format_id` names, or None when it is not installed."""
+    for reader in registry.readers():
+        if reader.format_id == format_id:
+            return reader
+    return None
+
+
+def _check_caps(conn: sqlite3.Connection, name: str) -> None:
+    """The caps of a crafted file, checked before any row's metadata is read (review decision 12).
+
+    A file holds at most 256 sources.
+    Each source holds at most the file and byte caps of a saved file (ADR 0010).
+    COUNT and SUM give the totals, so no metadata is read first."""
+    sources = conn.execute("SELECT COUNT(*) FROM source_dataset").fetchone()[0]
+    if sources > MAX_SOURCES:
+        raise _damaged(name, "source_dataset", f"a project file holds at most {MAX_SOURCES} sources")
+    for count, total in conn.execute(
+        "SELECT COUNT(*), SUM(size) FROM source_file GROUP BY source_id"
+    ).fetchall():
+        if count > project_store.MAX_FILES_PER_SOURCE:
+            raise _damaged(
+                name,
+                "source_file",
+                f"a source holds more than {project_store.MAX_FILES_PER_SOURCE} files; refused",
+            )
+        if total is not None and total > project_store.MAX_SOURCE_BYTES:
+            raise _damaged(name, "source_file", "a source holds more than 4 GiB of embedded bytes; refused")
+
+
+def _check_source_files(name: str, dataset: SourceDataset, files: tuple[StoredFile, ...]) -> None:
+    """The file rows of one source must be its origin's files, in its order.
+
+    Each companion lies beside its input.
+
+    An input's type must be on the allow-list or declared by its reader.
+    A companion's type must come from the table for its input (review decisions 4 and 6).
+    Checked before any byte is extracted (A2 decisions 1 and 3, and ADR 0010)."""
+    if not files:
+        return  # a source without rows opens unavailable, with a warning (A2 decision 6), not a refusal
+    origin = dataset.origin
+    if not isinstance(origin, FileOrigin):
+        raise _damaged(name, "source_file", "a provider source holds files")
+    inputs = len(origin.paths)
+    if len(files) < inputs or len(origin.sha256) != inputs:
+        raise _damaged(name, "source_file", "the files do not match the source's origin")
+    reader = _reader_named(dataset.format_id)
+    declared = () if reader is None else tuple(reader.suffixes)
+    input_suffixes: list[str] = []
+    beside: dict[int, list[str]] = {}
+    for index, file in enumerate(files):
+        if not project_store.safe_name(file.name):
+            raise _damaged(name, "source_file", "a file name is not usable")
+        if index < inputs:
+            matches = (
+                file.companion_of is None
+                and file.name == project_store.base_name(origin.paths[index])
+                and file.sha256 == origin.sha256[index]
+            )
+            if not matches:
+                raise _damaged(name, "source_file", "the files do not match the source's origin")
+            suffix = project_store.member_suffix(
+                file.name, file.name, is_input=True, reader_suffixes=declared
+            )
+            if suffix is None:
+                if reader is None:
+                    raise ProjectFileError(
+                        f"'{quoted(dataset.name)}' needs the reader '{quoted(dataset.format_id)}', "
+                        "which is not installed"
+                    )
+                raise _damaged(name, "source_file", "a file has a type the project does not read")
+            input_suffixes.append(suffix)
+        else:
+            if file.companion_of is None or not 0 <= file.companion_of < inputs:
+                raise _damaged(name, "source_file", "a companion file does not sit beside an input file")
+            suffix = project_store.member_suffix(files[file.companion_of].name, file.name, is_input=False)
+            if suffix is None:
+                raise _damaged(
+                    name,
+                    "source_file",
+                    "a companion file does not sit beside its input file, or has a type the project does not"
+                    " read",
+                )
+            beside.setdefault(file.companion_of, []).append(suffix)
+    for index, suffix in enumerate(input_suffixes):
+        if project_store.clashing([suffix, *beside.get(index, [])]):
+            raise _damaged(name, "source_file", "two files beside an input file have the same type")
+
+
 def _decode_sources(
-    conn: sqlite3.Connection, name: str, blobs: dict[str, np.ndarray]
+    conn: sqlite3.Connection,
+    name: str,
+    blobs: dict[str, np.ndarray],
+    file_rows: dict[str, tuple[StoredFile, ...]],
 ) -> dict[str, StoredSource]:
     sources: dict[str, StoredSource] = {}
     for source_id, text in conn.execute("SELECT id, data FROM source_dataset").fetchall():
@@ -447,12 +646,18 @@ def _decode_sources(
             warnings = _strings(data["warnings"])
         if dataset.id != source_id or dataset.settings.clip != clip:
             raise _damaged(name, "source_dataset", "a source record does not match its own settings")
+        if not _reader_name_usable(dataset.format_id):
+            raise _damaged(name, "source_dataset", "a reader name is not usable")
         if isinstance(dataset.origin, ProviderOrigin):
             try:
                 provider_cache.provider_cache_dir(dataset.origin.provider_id)
             except ValueError:
                 raise _damaged(name, "source_dataset", "a provider id is not usable") from None
-        sources[source_id] = StoredSource(dataset, warnings, resolution)
+        files = file_rows.get(source_id, ())
+        _check_source_files(name, dataset, files)
+        sources[source_id] = StoredSource(dataset, warnings, resolution, files)
+    if set(file_rows) - set(sources):
+        raise _damaged(name, "source_file", "a file belongs to a source the file does not hold")
     return sources
 
 
@@ -491,6 +696,7 @@ def _decode_base_point(name: str, text: Any) -> BasePoint | None:
 
 def _decode_document(conn: sqlite3.Connection, name: str) -> ProjectDocument:
     project_id, row_name, crs_text, base_text, created_at, saved_at = _project_row(conn, name)
+    _check_caps(conn, name)
     with _refusing(name, "project"):
         _text(project_id)
         _text(row_name)
@@ -501,7 +707,8 @@ def _decode_document(conn: sqlite3.Connection, name: str) -> ProjectDocument:
     base = _decode_base_point(name, base_text)
     blobs = _read_blobs(conn, name)
     alignments, runs, trainsets, stops = _decode_entities(conn, name, blobs)
-    sources = _decode_sources(conn, name, blobs)
+    file_rows = _decode_file_rows(conn, name)
+    sources = _decode_sources(conn, name, blobs, file_rows)
     return ProjectDocument(
         project_id=project_id,
         name=row_name,
@@ -555,30 +762,158 @@ def _check_file(conn: sqlite3.Connection, name: str) -> int:
     return version
 
 
-def _copy_to_memory(source: sqlite3.Connection) -> sqlite3.Connection:
-    """A copy of the file in memory, made only when the file needs a migration: the copy is upgraded and the
-    file on disk never is."""
-    memory = sqlite3.connect(":memory:")
-    configure_reader(memory)
-    source.backup(memory)
-    return memory
+@contextmanager
+def _migrated_copy(source: sqlite3.Connection, version: int, name: str, store: ProjectStore | None):
+    """A copy of the file, upgraded to the current schema, in a temporary file.
 
-
-def _read_migrated(source: sqlite3.Connection, version: int, name: str) -> ProjectDocument:
-    memory = _copy_to_memory(source)
-    try:
+    The copy lies beside the working store, or in the system's temporary folder when there is no store.
+    A2 decision 5 asks for a copy on disk.
+    It is deleted when the read ends, whether it worked or not, and the file on disk is never changed."""
+    holder = (
+        tempfile.TemporaryDirectory(prefix="coypub-migrate-") if store is None else nullcontext(store.root)
+    )
+    with holder as folder:
+        copy_path = Path(folder) / f"migrate-{uuid.uuid4().hex}.coypub"
         try:
-            migrations.upgrade(memory, version)
-        except MigrationError as exc:
-            raise ProjectFileError(f"'{name}' cannot be upgraded: {exc}") from None
-        return _decode_document(memory, name)
+            copy = sqlite3.connect(copy_path)
+            try:
+                configure_reader(copy)
+                source.backup(copy)
+                try:
+                    migrations.upgrade(copy, version)
+                except MigrationError as exc:
+                    raise ProjectFileError(f"'{name}' cannot be upgraded: {exc}") from None
+                yield copy
+            finally:
+                copy.close()
+        finally:
+            _remove_leftovers(copy_path)
+
+
+def _blob_chunks(blob: sqlite3.Blob) -> Iterator[bytes]:
+    while chunk := blob.read(project_store.CHUNK):
+        yield chunk
+
+
+def _extract_member(
+    conn: sqlite3.Connection,
+    name: str,
+    source_id: str,
+    position: int,
+    member: StoredFile,
+    target: Path,
+) -> tuple[str, int]:
+    """Stream one embedded file into `target`, hashing it.
+    It must be the size and the hash its row records."""
+    row = conn.execute(
+        "SELECT rowid FROM source_file WHERE source_id = ? AND ordinal = ?", (source_id, position)
+    ).fetchone()
+    if row is None:
+        raise _damaged(name, "source_file", "a file row is missing")
+    with conn.blobopen("source_file", "data", row[0], readonly=True) as blob:
+        if len(blob) != member.size:
+            raise _damaged(name, "source_file", f"file {position + 1} is not the size its row records")
+        try:
+            digest, size = project_store.write_hashed(_blob_chunks(blob), target)
+        except OSError as exc:
+            raise OSError(
+                f"could not copy '{quoted(member.name)}' into the project's working store: "
+                f"{exc.strerror or exc}"
+            ) from exc
+    if digest != member.sha256 or size != member.size:
+        raise _damaged(
+            name, "source_file", f"the stored bytes of file {position + 1} do not match its SHA-256"
+        )
+    return digest, size
+
+
+def _extract_group(
+    conn: sqlite3.Connection,
+    name: str,
+    source_id: str,
+    files: tuple[StoredFile, ...],
+    index: int,
+    members: list[int],
+    store: ProjectStore,
+    declared: tuple[str, ...],
+) -> tuple[Path, list[tuple[int, str]]]:
+    """Extract one input and its companions into one group.
+    Returns the group's folder and each member's position and stored extension."""
+    input_name = files[index].name
+    staging = store.new_staging()
+    pairs: list[tuple[int, str, str, int]] = []  # position, stored extension, SHA-256, size
+    try:
+        for position in members:
+            member = files[position]
+            is_input = position == index
+            suffix = project_store.member_suffix(
+                input_name, member.name, is_input=is_input, reader_suffixes=declared
+            )
+            if suffix is None:
+                raise _damaged(name, "source_file", "a file has a type the project does not read")
+            digest, size = _extract_member(
+                conn, name, source_id, position, member, staging / f"{DATA_STEM}{suffix}"
+            )
+            pairs.append((position, suffix, digest, size))
+        folder, _made = store.commit(staging, [(digest, suffix, size) for _p, suffix, digest, size in pairs])
     finally:
-        memory.close()
+        project_store.drop_folder(staging)
+    return folder, [(position, suffix) for position, suffix, _digest, _size in pairs]
 
 
-def read_document(path: Path) -> ProjectDocument:
-    """Read and validate the project file at `path` (absolute, existing). Raises `ProjectFileError` with
-    the reason when the file is not a readable COYPU Builder project; the file on disk is never modified."""
+def _extract_source(
+    conn: sqlite3.Connection,
+    name: str,
+    source_id: str,
+    files: tuple[StoredFile, ...],
+    store: ProjectStore,
+    declared: tuple[str, ...],
+) -> tuple[StoredFile, ...]:
+    """Extract one source's files into the store, one group per input with its companions (A2 decision 2)."""
+    placed: list[StoredFile | None] = [None] * len(files)
+    for index, input_file in enumerate(files):
+        if input_file.companion_of is not None:
+            continue
+        members = [index] + [p for p, f in enumerate(files) if f.companion_of == index]
+        folder, stored_members = _extract_group(conn, name, source_id, files, index, members, store, declared)
+        for position, suffix in stored_members:
+            path = folder / f"{DATA_STEM}{suffix}"
+            store.record(path, files[position].name)
+            placed[position] = replace(files[position], path=path)
+    if any(file is None for file in placed):
+        raise _damaged(name, "source_file", "a file has no group")
+    return tuple(file for file in placed if file is not None)
+
+
+def _extract_document(
+    conn: sqlite3.Connection, name: str, document: ProjectDocument, store: ProjectStore
+) -> ProjectDocument:
+    sources: dict[str, StoredSource] = {}
+    for source_id, stored in document.sources.items():
+        if stored.files:
+            reader = _reader_named(stored.dataset.format_id)
+            declared = () if reader is None else tuple(reader.suffixes)
+            files = _extract_source(conn, name, source_id, stored.files, store, declared)
+            stored = replace(stored, files=files)
+        sources[source_id] = stored
+    return replace(document, sources=sources)
+
+
+def _read_connection(conn: sqlite3.Connection, name: str, store: ProjectStore | None) -> ProjectDocument:
+    document = _decode_document(conn, name)
+    if store is None or not any(stored.files for stored in document.sources.values()):
+        return document
+    return _extract_document(conn, name, document, store)
+
+
+def read_document(path: Path, store: ProjectStore | None = None) -> ProjectDocument:
+    """Read and validate the project file at `path` (absolute, existing).
+
+    Raises `ProjectFileError` with the reason when the file is not a readable COYPU Builder project.
+    The file on disk is never modified.
+    With `store`, the files the project embeds are extracted into it.
+    Each file's `path` is then its working copy.
+    Without a store, the files keep only their metadata (`path` None)."""
     name = path.name
     try:
         source = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
@@ -588,8 +923,9 @@ def read_document(path: Path) -> ProjectDocument:
         configure_reader(source)
         version = _check_file(source, name)
         if version < migrations.CURRENT_SCHEMA_VERSION:
-            return _read_migrated(source, version, name)
-        return _decode_document(source, name)
+            with _migrated_copy(source, version, name, store) as copy:
+                return _read_connection(copy, name, store)
+        return _read_connection(source, name, store)
     except sqlite3.DatabaseError:
         raise ProjectFileError(f"'{name}' is damaged: SQLite could not read it") from None
     finally:

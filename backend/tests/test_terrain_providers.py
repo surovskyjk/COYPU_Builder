@@ -75,33 +75,26 @@ from coypu_builder.protocol.messages import METHODS, ErrorCode
 from coypu_builder.server import handlers, serve
 from coypu_builder.server.codec import unpack_blob
 from coypu_builder.server.session import ProjectState, SourceEntry
+from fixtures.synthetic.cuzk_service import (
+    BBOX_QUERY,
+    CLIP_BOX,
+    KROVAK,
+    SHEET_BOX,
+    SHEET_BOXES,
+    _file_gets,
+    _laz_zip,
+    _publish,
+)
 from fixtures.synthetic.terrain import sample_irregular, surface
 from test_cuzk_atom import (
     Handler as AtomHandler,
-)
-from test_cuzk_atom import (
-    Route,
-    _dataset_feed,
-    _entry_xml,
-    _service_feed,
 )
 from test_cuzk_atom import (
     State as AtomState,
 )
 from test_terrain_tiles import _call, _collect, _open, _ping_while, _send
 
-KROVAK = ProjectCRS("EPSG:5514")
 REPO_ROOT = Path(__file__).resolve().parents[2]
-SHEET_BOX = (-747100.0, -1025700.0, -745900.0, -1024300.0)
-HALF = (SHEET_BOX[0] + SHEET_BOX[2]) / 2.0
-SHEET_BOXES = {
-    "TESTA1": (SHEET_BOX[0], SHEET_BOX[1], HALF, SHEET_BOX[3]),
-    "TESTB1": (HALF, SHEET_BOX[1], SHEET_BOX[2], SHEET_BOX[3]),
-}
-CLIP_BOX = (-747000.0, -1025600.0, -746000.0, -1024400.0)  # across both sheets
-BBOX_QUERY = {
-    "clip": {"type": "bbox", **dict(zip(("min_e", "min_n", "max_e", "max_n"), CLIP_BOX, strict=True))}
-}
 SETTINGS_5514 = ImportSettings(horizontal_crs="EPSG:5514", vertical_crs="EPSG:5705")
 
 
@@ -131,34 +124,6 @@ def cache_root(tmp_path) -> Path:
 # --- synthetic ČÚZK service ---------------------------------------------------------------------------------
 
 
-def _write_laz(path: Path, points: np.ndarray) -> Path:
-    header = laspy.LasHeader(point_format=6, version="1.4")
-    header.scales = [1e-6] * 3
-    header.offsets = [float(np.round(points[:, 0].mean())), float(np.round(points[:, 1].mean())), 150.0]
-    las = laspy.LasData(header)
-    las.x, las.y, las.z = points[:, 0], points[:, 1], points[:, 2]
-    las.classification = np.full(len(points), 8, dtype=np.uint8)
-    las.write(path)
-    return path
-
-
-def _sheet_points(code: str, seed: int, bump: float = 0.0) -> np.ndarray:
-    box = SHEET_BOXES[code]
-    cloud = sample_irregular(box, 8.0, seed=seed)
-    cloud[:, 2] += bump
-    return cloud
-
-
-def _laz_zip(tmp: Path, code: str, seed: int = 1, bump: float = 0.0) -> bytes:
-    """A ČÚZK-style sheet: a ZIP holding `<code>.laz`."""
-    laz = _write_laz(tmp / f"{code}.laz", _sheet_points(code, seed, bump))
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_STORED) as archive:
-        archive.write(laz, arcname=f"{code}.laz")
-    laz.unlink()
-    return buffer.getvalue()
-
-
 def _tif_zip(tmp: Path, code: str, box, cell: float = 5.0, bump: float = 0.0) -> bytes:
     """A DMR 4G style sheet: a ZIP holding `<code>.tif`, a `cell` metre grid in EPSG:5514."""
     min_e, min_n, max_e, max_n = box
@@ -185,41 +150,6 @@ def _tif_zip(tmp: Path, code: str, box, cell: float = 5.0, bump: float = 0.0) ->
         archive.write(path, arcname=f"{code}.tif")
     path.unlink()
     return buffer.getvalue()
-
-
-def _outline(box) -> str:
-    """georss:polygon text (latitude first) of an S-JTSK box."""
-    min_e, min_n, max_e, max_n = box
-    e = np.array([min_e, max_e, max_e, min_e, min_e])
-    n = np.array([min_n, min_n, max_n, max_n, min_n])
-    lon, lat = KROVAK.to_wgs84(e, n)
-    return " ".join(f"{float(la)!r} {float(lo)!r}" for lo, la in zip(lon, lat, strict=True))
-
-
-def _publish(state: AtomState, bodies: dict[str, bytes], dataset: CuzkDataset = CuzkDataset.DMR5G) -> None:
-    entries = []
-    for code, body in bodies.items():
-        polygon = _outline(SHEET_BOXES[code])
-        feed_path, file_path = f"/{dataset.value}/feeds/{code}.xml", f"/{dataset.value}/files/{code}.zip"
-        entries.append(
-            _entry_xml(
-                f"CZ-00025712-CUZK_{dataset.value}_{code}",
-                f"Synthetic - mapový list: Sheet {code}",
-                state.base + feed_path,
-                polygon,
-                "2026-01-19T13:40:46+02:00",
-            )
-        )
-        state.routes[feed_path] = Route(
-            _dataset_feed(state.base + file_path, len(body), polygon),
-            etag=f'"feed-{code}-{hashlib.md5(body).hexdigest()[:8]}"',
-        )
-        state.routes[file_path] = Route(body, etag=f'"{code}-{hashlib.md5(body).hexdigest()[:8]}"')
-    state.routes[f"/{dataset.value}.xml"] = Route(_service_feed(entries), etag=f'"service-{dataset.value}"')
-
-
-def _file_gets(state: AtomState) -> list:
-    return [r for r in state.requests("GET") if "/files/" in r.path]
 
 
 @pytest.fixture

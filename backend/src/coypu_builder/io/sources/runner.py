@@ -1,14 +1,15 @@
 """Inspect and import orchestration: CRS resolution, clip geometry, hashing, reconciliation (ADR 0009).
 
 The flow is the one the ADR fixes: `inspect_source` reports what a source declares and proposes settings; the
-caller confirms or overrides them; `run_import` resolves the coordinate transform from exactly those settings,
-clips, reads, reconciles GUIDs against an earlier import when asked, and returns the `SourceDataset` record
-with the payloads. Nothing here touches the project or the wire format.
-"""
+caller confirms or overrides them; `run_import` resolves the coordinate transform from exactly those
+settings, clips, reads, reconciles GUIDs against an earlier import when asked, and returns the
+`SourceDataset` record with the payloads.
+Nothing here touches the project or the wire format."""
 
 from __future__ import annotations
 
 import hashlib
+import os
 from collections.abc import Callable, Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
@@ -40,6 +41,13 @@ from coypu_builder.domain.sources import (
 from coypu_builder.domain.terrain import TerrainGrid, TerrainPoints, TerrainTin
 from coypu_builder.domain.terrain_surface import source_resolution_m
 from coypu_builder.io.gis.envelope import EnvelopeOptions, GisExtraMissing, corridor_envelope
+from coypu_builder.io.project.store import (
+    ProjectStore,
+    StagedImport,
+    StoredFile,
+    aliased_inputs,
+    oversize,
+)
 from coypu_builder.io.providers import cache as provider_cache
 from coypu_builder.io.providers import canonical_query, clip_from_query
 from coypu_builder.io.sources.registry import (
@@ -61,6 +69,26 @@ _FETCH_NOTES: ContextVar[list[str] | None] = ContextVar("fetch_notes", default=N
 # resolved coordinates are then in the East-North twin of the declared CRS, which is what gets reprojected.
 _KROVAK_EAST_NORTH = {5513: 5514, 2065: 5221, 8352: 8353}
 UNKNOWN_LICENCE = "unknown"
+# The world-file extensions GDAL reads beside an image, by the image's extension. Checked against GDAL through
+# rasterio 1.5: `.jgw` and `.jpgw` apply to a `.jpg`, `.jpegw` only to a `.jpeg`, `.prj` is not read, and a
+# `.tiff` takes `.tiffw` where a `.tif` takes `.tifw` (fourth review, V5).
+WORLD_FILE_EXTENSIONS: dict[str, tuple[str, ...]] = {
+    ".jpg": ("jgw", "jpgw", "wld"),
+    ".jpeg": ("jgw", "jpgw", "wld", "jpegw"),
+    ".png": ("pgw", "pngw", "wld"),
+    ".tif": ("tfw", "tifw", "wld"),
+    ".tiff": ("tfw", "tiffw", "wld"),
+}
+# The GDAL driver each raster input is read with, by its lower-cased extension (fourth review, V1). With no
+# driver GDAL picks one by content, so a stored file of another format (a VRT naming other rasters, a GeoTIFF
+# in a `.png`) would be read as that format. A driver given by name refuses it instead.
+RASTER_DRIVERS: dict[str, str] = {
+    ".tif": "GTiff",
+    ".tiff": "GTiff",
+    ".jpg": "JPEG",
+    ".jpeg": "JPEG",
+    ".png": "PNG",
+}
 # The start of the warning `inspect_source` adds to a source with no declared CRS. Clients match this prefix,
 # not the whole sentence, so the wording after it can change.
 NO_CRS_WARNING_PREFIX = "the source declares no coordinate reference system"
@@ -86,11 +114,58 @@ class ImportOutcome:
     warnings: tuple[str, ...]
     resolution_m: float | None = None  # terrain: the finest declared resolution of the objects (T-133)
     cache_files: tuple[str, ...] = ()  # provider imports: the cache-relative files read (pinned when stored)
+    files: tuple[StoredFile, ...] = ()  # file imports: the working copies, inputs first (T-145, A2)
+
+
+def raster_driver(path: Path) -> str:
+    """The GDAL driver that reads the raster `path`: the one its extension names (`RASTER_DRIVERS`).
+
+    Raises `ValueError` for an extension no raster driver is named for."""
+    try:
+        return RASTER_DRIVERS[path.suffix.lower()]
+    except KeyError:
+        raise ValueError(f"'{path.name}' is not a raster the project reads") from None
+
+
+def companions_beside(path: Path) -> tuple[Path, ...]:
+    """The files GDAL lists for a raster, less the input (re-review item 1).
+
+    The list is GDAL's own, `rasterio` `dataset.files` (`GDALGetFileList`), read when the input is opened with
+    its own driver, so no folder is listed.
+    Staging checks each one: it must sit in the input's folder, begin with the input's stem, and have a stored
+    type in `COMPANION_SUFFIXES`, or the import is refused.
+    A file that is not a raster has none here: its reader reports that."""
+    if path.suffix.lower() not in WORLD_FILE_EXTENSIONS:
+        return ()
+    try:
+        import rasterio
+    except ImportError:
+        return ()
+    try:
+        with rasterio.open(path, driver=raster_driver(path)) as ds:
+            listed = list(ds.files or ())
+    except (OSError, rasterio.errors.RasterioError):
+        return ()
+    own = os.path.normcase(os.path.abspath(path))
+    return tuple(Path(name) for name in listed if os.path.normcase(os.path.abspath(name)) != own)
+
+
+def content_hash(path: Path) -> str:
+    """The SHA-256 of a file and of the companion files beside it, so a changed world file, overview or mask
+    counts as a changed object (review item 8 and re-review item 5)."""
+    files = [path, *companions_beside(path)]
+    return hashlib.sha256("".join(sha256_file(f) for f in files).encode("ascii")).hexdigest()
+
+
+def _companions_of(reader: SourceReader) -> Callable[[Path], tuple[Path, ...]]:
+    declared = getattr(reader, "companions", None)
+    return (lambda path: tuple(declared(path))) if declared is not None else (lambda path: ())
 
 
 def note(message: str) -> None:
     """Called by a reader while it reads: a warning for the import in progress, for example why a file
-    contributed no object. Ignored outside an import."""
+    contributed no object.
+    Ignored outside an import."""
     notes = _NOTES.get()
     if notes is not None and message not in notes:
         notes.append(message)
@@ -98,7 +173,9 @@ def note(message: str) -> None:
 
 def fetch_note(message: str) -> None:
     """Called by a provider while it fetches: a warning for the import in progress, for example a tile that
-    was skipped, or what the data is. It is stored with the source. Ignored outside a provider import."""
+    was skipped, or what the data is.
+    It is stored with the source.
+    Ignored outside a provider import."""
     notes = _FETCH_NOTES.get()
     if notes is not None and message not in notes:
         notes.append(message)
@@ -129,8 +206,8 @@ def as_paths(path: Path | str | Sequence[Path | str]) -> tuple[Path, ...]:
 def reader_for_all(
     paths: Sequence[Path], format_id: str | None = None, kind: SourceKind | None = None
 ) -> SourceReader:
-    """The one reader that fits every file; files that need different readers are refused. `kind` restricts
-    the choice to readers of that kind (see `registry.reader_for`)."""
+    """The one reader that fits every file; files that need different readers are refused.
+    `kind` restricts the choice to readers of that kind (see `registry.reader_for`)."""
     readers = {id(r): r for r in (reader_for(p, format_id, kind) for p in paths)}
     if len(readers) > 1:
         names = ", ".join(sorted(r.format_id for r in readers.values()))
@@ -141,10 +218,12 @@ def reader_for_all(
 def inspect_source(
     path: Path | str | Sequence[Path | str], format_id: str | None = None, kind: SourceKind | None = None
 ) -> tuple[SourceReader, InspectReport]:
-    """Pick the reader and ask it what the source holds. A source with no declared CRS gets a warning here,
-    whatever the reader says, because import will refuse it unless the settings supply one. Several paths
-    are one source: their counts are summed, their extents united, and files declaring different CRSs are
-    reported with no declared CRS and a warning. `kind` picks among the readers of that kind."""
+    """Pick the reader and ask it what the source holds.
+    A source with no declared CRS gets a warning here, whatever the reader says, because import will refuse
+    it unless the settings supply one.
+    Several paths are one source: their counts are summed, their extents united, and files declaring
+    different CRSs are reported with no declared CRS and a warning.
+    `kind` picks among the readers of that kind."""
     paths = as_paths(path)
     reader = reader_for_all(paths, format_id, kind)
     if kind is not None and kind not in reader.kinds:
@@ -255,8 +334,7 @@ def _operation(
     pyproj's `Transformer.description` stays "unavailable until proj_trans is called" whenever several
     operations compete, so the applied one is identified instead: the candidate in `TransformerGroup` that
     reproduces the result of `Transformer.from_crs` at `probe` (a point in the target CRS, normally where the
-    project lies), or failing that at the centre of the target CRS's area of use.
-    """
+    project lies), or failing that at the centre of the target CRS's area of use."""
     chosen = Transformer.from_crs(source, target, always_xy=True)
     candidates = TransformerGroup(source, target, always_xy=True).transformers
     point = None
@@ -291,11 +369,12 @@ def resolve_transform(
 
     The source CRS is `settings.horizontal_crs`, or failing that `declared_crs`; with neither, `CrsRequired`.
     `probe` is a project-CRS point where the project lies; the recorded operation is the one pyproj applies
-    there. `native_order` ("NE" or "EN") is what `coordinate_order="auto"` means for the reader: LandXML
-    is "NE", point-cloud and raster readers declare "EN" (a `native_order` attribute on the reader).
-    `coordinate_order` is applied through `io/landxml/dialects.py`, the unit through `linear_unit_m`. The
-    pyproj operation description and accuracy are recorded, and overriding a declared CRS is warned about.
-    """
+    there.
+    `native_order` ("NE" or "EN") is what `coordinate_order="auto"` means for the reader: LandXML is "NE",
+    point-cloud and raster readers declare "EN" (a `native_order` attribute on the reader).
+    `coordinate_order` is applied through `io/landxml/dialects.py`, the unit through `linear_unit_m`.
+    The pyproj operation description and accuracy are recorded.
+    Overriding a declared CRS is warned about."""
     chosen = settings.horizontal_crs or declared_crs
     if chosen is None:
         raise CrsRequired(
@@ -363,8 +442,9 @@ def _shapely():
 
 
 def clip_polygon(clip: ClipRegion | None, alignments: Mapping[str, Alignment]):
-    """The clip as a shapely Polygon or MultiPolygon in the project CRS, or `None` for no clip. A corridor
-    goes through the corridor envelope of T-138, so its geometry is the one the portal export shows."""
+    """The clip as a shapely Polygon or MultiPolygon in the project CRS, or `None` for no clip.
+    A corridor goes through the corridor envelope of T-138, so its geometry is the one the portal export
+    shows."""
     if clip is None:
         return None
     if isinstance(clip, BBoxClip):
@@ -406,10 +486,10 @@ def sha256_file(path: Path) -> str:
 
 
 def cast_nodata(value: float, dtype: str | None) -> float:
-    """A confirmed nodata as a floating-point raster's own type (F51). Godot reads a float32 nodata as the
-    neighbouring double and sends it back one ulp off, so it is cast to the file's sample type before it is
-    compared with the cells, and recorded as cast. Integer sample types, unknown types and a cast that is not
-    finite keep the value as confirmed."""
+    """A confirmed nodata as a floating-point raster's own type (F51).
+    Godot reads a float32 nodata as the neighbouring double and sends it back one ulp off, so it is cast to
+    the file's sample type before it is compared with the cells, and recorded as cast.
+    Integer sample types, unknown types and a cast that is not finite keep the value as confirmed."""
     if dtype is None:
         return float(value)
     try:
@@ -437,24 +517,36 @@ def run_import(
     provider: tuple[str, str] | None = None,
     licence: str | None = None,
     attribution: str = "",
+    store: ProjectStore | None = None,
+    staged: StagedImport | None = None,
 ) -> ImportOutcome:
     """Import one source, a file or a list of files read by the same reader, with the confirmed `settings`.
 
     With `previous`, objects are matched to that import on their own keys, so matched objects keep their GUID
-    and the dataset keeps its id; without it every GUID is new. `previous` must have the same kind and
-    format. `provider = (provider_id, canonical query JSON)` records a `ProviderOrigin` (with the file hashes)
+    and the dataset keeps its id; without it every GUID is new.
+    `previous` must have the same kind and format.
+    `provider = (provider_id, canonical query JSON)` records a `ProviderOrigin` (with the file hashes)
     instead of a `FileOrigin`, and `licence` / `attribution` are the provider's; see `run_provider_import`.
     A confirmed nodata of a floating-point raster is recorded as cast to its sample type when the files share
-    one sample type (F51). Otherwise each file is masked with the value cast to its own type, and the
-    confirmed value is recorded.
+    one sample type (F51).
+    Otherwise each file is masked with the value cast to its own type, and the confirmed value is recorded.
+
+    With `store`, a file import first copies its inputs and their companions into the store and reads the
+    copies; the outcome's `files` are the rows the project file keeps.
+    With `staged` (a project being opened), the readers read those working copies, and `paths` only give the
+    names and the origin.
     Raises `ValueError` for bad input, `CrsRequired`, `UnknownAlignment`, `NoAlignments`, `GisExtraMissing`,
-    `OSError` and `ReaderFailure`.
-    """
-    paths = as_paths(path)
-    for item in paths:
-        if not item.is_absolute():
-            raise ValueError(f"path must be absolute, got '{item}'")
-    reader = reader_for_all(paths, format_id, kind)
+    `OSError` and `ReaderFailure`."""
+    if staged is None:
+        paths = as_paths(path)
+        for item in paths:
+            if not item.is_absolute():
+                raise ValueError(f"path must be absolute, got '{item}'")
+        reader = reader_for_all(paths, format_id, kind)
+    else:
+        # The recorded names, never the working copies, since two identical files share one copy.
+        paths = tuple(Path(recorded) for recorded in staged.names)
+        reader = reader_for_all(list(staged.read_paths), format_id, kind)
     if kind not in reader.kinds:
         raise ValueError(f"reader '{reader.format_id}' does not read {kind.value} sources")
     if previous is not None and (previous.kind != kind or previous.format_id != reader.format_id):
@@ -462,10 +554,71 @@ def run_import(
             f"reimport_of is a {previous.kind.value} source read as '{previous.format_id}', "
             f"not {kind.value} as '{reader.format_id}'"
         )
+    if staged is None and store is not None and provider is None:
+        staged = store.stage(paths, _companions_of(reader), reader.suffixes)
+    try:
+        return _import_read(
+            paths,
+            reader,
+            kind,
+            settings,
+            project_crs,
+            alignments,
+            name=name,
+            make_id=make_id,
+            previous=previous,
+            provider=provider,
+            licence=licence,
+            attribution=attribution,
+            staged=staged,
+            store=store,
+        )
+    except BaseException:
+        if staged is not None:
+            staged.discard_created()  # a failed import leaves no copy that no source uses
+        raise
 
+
+def _check_listed_files(aliases: Sequence[Path], staged: StagedImport) -> None:
+    """Refuse a working copy whose GDAL list holds a file the project does not hold beside it (fourth review,
+    V1, defence in depth).
+
+    The driver pin refuses a file of another format, so this only catches a file a driver lists beside a copy
+    that the store does not hold. The message names the recorded file, never a path."""
+    for index, alias in enumerate(aliases):
+        held = {alias.name.lower(), *(row.name.lower() for row in staged.files if row.companion_of == index)}
+        folder = os.path.normcase(os.path.abspath(alias.parent))
+        for listed in companions_beside(alias):
+            in_folder = os.path.normcase(os.path.abspath(listed.parent)) == folder
+            if not in_folder or listed.name.lower() not in held:
+                raise ValueError(f"'{alias.name}' lists a file beside it that the project does not hold")
+
+
+def _import_read(
+    paths: tuple[Path, ...],
+    reader: SourceReader,
+    kind: SourceKind,
+    settings: ImportSettings,
+    project_crs: ProjectCRS,
+    alignments: Mapping[str, Alignment],
+    *,
+    name: str | None,
+    make_id: Callable[[], EntityId],
+    previous: SourceDataset | None,
+    provider: tuple[str, str] | None,
+    licence: str | None,
+    attribution: str,
+    staged: StagedImport | None,
+    store: ProjectStore | None,
+) -> ImportOutcome:
+    """The read, reconciliation and record of `run_import`, on the inputs or their working copies."""
     notes: list[str] = []
-    with extraction_scope():
-        report = _merge_reports(paths, [_inspect(reader, p) for p in paths])
+    shown = list(paths)  # for a staged import, the recorded names, never a folder
+    with extraction_scope(), aliased_inputs(staged, store) as aliases:
+        read_paths = list(aliases) if aliases is not None else list(paths)
+        if staged is not None and aliases is not None:
+            _check_listed_files(aliases, staged)
+        report = _merge_reports(shown, [_inspect(reader, p) for p in read_paths])
         if settings.nodata is not None:
             settings = replace(settings, nodata=cast_nodata(settings.nodata, report.nodata_dtype))
         polygon = clip_polygon(settings.clip, alignments)
@@ -476,11 +629,11 @@ def run_import(
             _probe(polygon, alignments),
             native_order=getattr(reader, "native_order", "NE"),
         )
-        digests = tuple(sha256_file(p) for p in paths)
+        digests = staged.digests if staged is not None else tuple(sha256_file(p) for p in paths)
 
         def read_all() -> list[ImportedObject]:
             found: list[ImportedObject] = []
-            for p in paths:
+            for p in read_paths:
                 found.extend(reader.read(p, settings, transform, polygon))
                 release(p)
             return found
@@ -536,9 +689,13 @@ def run_import(
             "the import produced no objects: every file was empty after the class filter, nodata handling "
             "and clip (see the warnings above)"
         )
+    files = staged.files if staged is not None else ()
+    limit = oversize(dataset.name, files) if files else None
+    if limit is not None:
+        warnings.append(f"{limit}, so the project cannot be saved with it")  # review decision 3
     terrain = [p for p in payloads_by_key.values() if isinstance(p, (TerrainPoints, TerrainGrid, TerrainTin))]
     resolution = source_resolution_m(terrain) if kind == SourceKind.TERRAIN and terrain else None
-    return ImportOutcome(dataset, payloads, reconciliation, tuple(warnings), resolution)
+    return ImportOutcome(dataset, payloads, reconciliation, tuple(warnings), resolution, files=files)
 
 
 def _default_name(paths: Sequence[Path]) -> str:
@@ -554,7 +711,8 @@ def _default_name(paths: Sequence[Path]) -> str:
 @dataclass(frozen=True)
 class ProviderContext:
     """What a built-in provider needs from the project to turn a query into ground: the project CRS and the
-    alignments a corridor clip is built around. Set for the duration of `inspect` and `fetch`."""
+    alignments a corridor clip is built around.
+    Set for the duration of `inspect` and `fetch`."""
 
     project_crs: ProjectCRS
     alignments: Mapping[str, Alignment]
@@ -587,8 +745,9 @@ def find_provider(provider_id: str) -> SourceProvider:
 
 
 def _normalised_query(provider: SourceProvider, query: Mapping[str, object]) -> dict[str, object]:
-    """The query with the provider's defaults written out, so the recorded request reproduces the import. A
-    provider without `normalise_query` keeps the query as given. It must be JSON."""
+    """The query with the provider's defaults written out, so the recorded request reproduces the import.
+    A provider without `normalise_query` keeps the query as given.
+    It must be JSON."""
     normalise = getattr(provider, "normalise_query", None)
     result = dict(normalise(query) if normalise is not None else query)
     try:
@@ -605,7 +764,8 @@ def inspect_provider(
     alignments: Mapping[str, Alignment],
 ) -> tuple[SourceProvider, InspectReport]:
     """Ask a provider what its `query` selects: sheets or tiles, sizes, extent, warnings and the settings it
-    proposes. Network access happens here (index files, never the data), so call it off the event loop."""
+    proposes.
+    Network access happens here (index files, never the data), so call it off the event loop."""
     provider = find_provider(provider_id)
     normal = _normalised_query(provider, query)
     token = _PROVIDER_CONTEXT.set(ProviderContext(project_crs, alignments))
@@ -636,12 +796,13 @@ def run_provider_import(
     and reconciliation of `run_import`.
 
     The dataset records a `ProviderOrigin` (provider id, canonical JSON of the query with its defaults
-    written out, and the SHA-256 of every fetched file) and the provider's licence and attribution. When
-    `settings.clip` is None the query's own clip is used, so the readers keep only what the query asked for.
+    written out, and the SHA-256 of every fetched file) and the provider's licence and attribution.
+    When `settings.clip` is None the query's own clip is used, so the readers keep only what the query asked
+    for.
     Re-importing with `previous` fetches again (the cache revalidates what it holds) and reconciles on the
-    objects' keys. The fetched files are pinned in the cache for the life of the source.
-    Raises what `run_import` does, and `ValueError` for an unknown provider, kind or query.
-    """
+    objects' keys.
+    The fetched files are pinned in the cache for the life of the source.
+    Raises what `run_import` does, and `ValueError` for an unknown provider, kind or query."""
     provider = find_provider(provider_id)
     if kind not in provider.kinds:
         raise ValueError(f"provider '{provider_id}' does not supply {kind.value} sources")

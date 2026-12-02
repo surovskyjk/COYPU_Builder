@@ -14,7 +14,6 @@ CRS with nearest-neighbour sampling. Bands: 1 is grey, 3 is RGB, 4 is RGBA with 
 
 from __future__ import annotations
 
-import hashlib
 import math
 import zipfile
 import zlib
@@ -31,7 +30,13 @@ from coypu_builder.io.gis.envelope import GisExtraMissing
 from coypu_builder.io.mesh.imagery_tiles import IMAGE_SIZE
 from coypu_builder.io.mesh.terrain_tiles import tile_edge
 from coypu_builder.io.sources.registry import CrsTransform, ImportedObject, InspectReport
-from coypu_builder.io.sources.runner import note, sha256_file
+from coypu_builder.io.sources.runner import (
+    WORLD_FILE_EXTENSIONS,
+    companions_beside,
+    content_hash,
+    note,
+    raster_driver,
+)
 from coypu_builder.io.terrain.archive import SourceFile, is_zip, open_source, peek
 from coypu_builder.io.terrain.raster import clip_window
 
@@ -43,13 +48,6 @@ ACCEPTED_BANDS = (1, 3, 4)
 _JPEG_MAGIC = b"\xff\xd8\xff"
 _PNG_MAGIC = b"\x89PNG"
 _TIFF_MAGICS = (b"II*\x00", b"MM\x00*", b"II+\x00", b"MM\x00+")
-_WORLD_FILE_EXTENSIONS = {
-    ".jpg": ("jgw", "jpgw", "wld"),
-    ".jpeg": ("jgw", "jpgw", "wld", "jpegw"),
-    ".png": ("pgw", "pngw", "wld"),
-    ".tif": ("tfw", "tifw", "wld"),
-    ".tiff": ("tfw", "tifw", "wld"),
-}
 _EDGE_POINTS = 21  # samples per side when a footprint is carried between CRSs
 _EPS = 1e-9
 
@@ -64,23 +62,6 @@ def _rasterio() -> Any:
         ) from exc
 
 
-def _sidecars(path: Path) -> list[Path]:
-    """The world files that exist beside `path`."""
-    extensions = _WORLD_FILE_EXTENSIONS.get(path.suffix.lower(), ())
-    found = []
-    for extension in extensions:
-        candidate = path.with_suffix(f".{extension}")
-        if candidate.is_file():
-            found.append(candidate)
-    return found
-
-
-def _content_hash(path: Path) -> str:
-    """The image's SHA-256 with its world files, so a changed world file counts as a changed object."""
-    files = [path, *_sidecars(path)]
-    return hashlib.sha256("".join(sha256_file(f) for f in files).encode("ascii")).hexdigest()
-
-
 WORLD_FILE_MAX_BYTES = 4096  # a world file is six numbers
 
 
@@ -89,7 +70,7 @@ def _restore_world_file(archive: Path, source: SourceFile) -> None:
     it next to the extracted image, under the name GDAL looks for."""
     if not is_zip(archive):
         return
-    extensions = _WORLD_FILE_EXTENSIONS.get(source.path.suffix.lower(), ())
+    extensions = WORLD_FILE_EXTENSIONS.get(source.path.suffix.lower(), ())
     stem = Path(source.name).stem.lower()
     try:
         with zipfile.ZipFile(archive) as bundle:
@@ -149,6 +130,10 @@ class RasterImageReader:
     suffixes = (*MEMBER_SUFFIXES, ".zip")
     native_order = "EN"
 
+    def companions(self, path: Path) -> tuple[Path, ...]:
+        """The world file and `.aux.xml` GDAL reads beside an image (see `runner.companions_beside`)."""
+        return companions_beside(path)
+
     def sniff(self, path: Path) -> bool:
         try:
             _name, head = peek(path, MEMBER_SUFFIXES, 4)
@@ -162,7 +147,7 @@ class RasterImageReader:
         with open_source(path, MEMBER_SUFFIXES) as source:
             _restore_world_file(Path(path), source)
             try:
-                with rasterio.open(source.path) as ds:
+                with rasterio.open(source.path, driver=raster_driver(source.path)) as ds:
                     _check_palette(ds)
                     declared = _crs_string(ds.crs)
                     extent = tuple(float(v) for v in ds.bounds)
@@ -205,9 +190,9 @@ class RasterImageReader:
         rasterio = _rasterio()
         with open_source(path, MEMBER_SUFFIXES) as source:
             _restore_world_file(Path(path), source)
-            digest = _content_hash(source.path)
+            digest = content_hash(source.path)
             try:
-                with rasterio.open(source.path) as ds:
+                with rasterio.open(source.path, driver=raster_driver(source.path)) as ds:
                     raster = _read_raster(ds, source.stem, settings, transform, clip_polygon)
             except rasterio.errors.RasterioError as exc:
                 raise ValueError(f"'{Path(path).name}' is not a readable image: {exc}") from exc

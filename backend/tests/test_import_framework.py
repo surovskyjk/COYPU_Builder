@@ -1109,7 +1109,7 @@ async def test_a_reader_bug_is_an_internal_error_and_the_server_keeps_serving(se
 
     register_reader(BrokenRead())
     register_reader(BrokenInspect())
-    path = _file(tmp_path)
+    path = _file(tmp_path, name="terrain.brk")  # the reader's own type (review decision 4)
     params = {"path": str(path), "kind": "terrain", "settings": _settings()}
     async with connect(server_url) as ws:
         await _session(ws)
@@ -1424,15 +1424,16 @@ async def test_a_raising_sniff_and_a_malformed_yield_keep_the_connection_alive(s
     unknown = tmp_path / "x.dat"
     unknown.write_text("unrecognised", encoding="utf-8")
     path = _file(tmp_path)
+    malformed = _file(tmp_path, name="terrain.mal")  # the readers' own type (review decision 4)
     run = {"kind": "terrain", "settings": _settings()}
     async with connect(server_url) as ws:
         await _session(ws)
         cases = [
             ("import.inspect", {"path": str(unknown)}),
             ("import.run", {"path": str(unknown), **run}),
-            ("import.run", {"path": str(path), **run, "format_id": "malformed"}),
-            ("import.inspect", {"path": str(path), "format_id": "no-report"}),
-            ("import.run", {"path": str(path), **run, "format_id": "no-report"}),
+            ("import.run", {"path": str(malformed), **run, "format_id": "malformed"}),
+            ("import.inspect", {"path": str(malformed), "format_id": "no-report"}),
+            ("import.run", {"path": str(malformed), **run, "format_id": "no-report"}),
         ]
         for index, (method, params) in enumerate(cases):
             reply = await _call(ws, f"c{index}", method, params)

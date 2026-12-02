@@ -5,9 +5,7 @@ never in the repository.
 
 from __future__ import annotations
 
-import asyncio
 import dataclasses
-import hashlib
 import importlib
 import inspect
 import json
@@ -21,13 +19,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-import laspy
 import msgspec
 import numpy as np
 import pytest
-from websockets.asyncio.client import ClientConnection, connect
+from websockets.asyncio.client import connect
 
-from coypu_builder import PROTOCOL_VERSION
 from coypu_builder.domain.crs import BasePoint, ProjectCRS
 from coypu_builder.domain.geometry import Alignment, HorizontalAlignment, Line
 from coypu_builder.domain.geometry.horizontal import HorizontalSegment
@@ -36,70 +32,37 @@ from coypu_builder.domain.lrs import frames
 from coypu_builder.domain.model.trainset import Trainset
 from coypu_builder.domain.sources import (
     FileOrigin,
-    ImportSettings,
-    ObjectRecord,
     ProviderOrigin,
-    SourceDataset,
-    SourceKind,
 )
 from coypu_builder.io.catalogue.vehicles import load_catalogue, resolve
 from coypu_builder.io.project import codec, coypub, migrations
-from coypu_builder.protocol.messages import EVENTS, Envelope, ErrorCode
+from coypu_builder.protocol.messages import EVENTS, ErrorCode
 from coypu_builder.server import app as server_app
 from coypu_builder.server import handlers, serve
-from coypu_builder.server.codec import decode_frame, encode_frame, unpack_blob
+from coypu_builder.server.codec import decode_frame
 from coypu_builder.server.handlers import _repository_root
 from coypu_builder.server.session import ProjectState, SourceEntry
 from fixtures.synthetic.kinematics import dwell_run, single_row_run
 from fixtures.synthetic.project_samples import assert_same, clothoid_alignment
+from fixtures.synthetic.project_wire import (
+    KRALUPY_COYPU,
+    LAS_BOX,
+    UNAVAILABLE,
+    Client,
+    _doc_file,
+    _kralupy,
+    _sha,
+    _snapshot,
+    _source_dataset,
+    _strip,
+    _with_source,
+    _write_las,
+)
 from fixtures.synthetic.terrain import sample_irregular
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = Path(__file__).parent / "fixtures"
-KRALUPY_COYPU = FIXTURES / "kralupy" / "kralupy_neratovice_092.coypu"
 GOLDEN_FRAMES = ROOT / "shared" / "golden" / "frame_eval.json"
-LAS_BOX = (-747000.0, -1026000.0, -745800.0, -1024400.0)
-UNAVAILABLE = "'{name}': its files are not in this project file"
-
-
-class Client:
-    """One connection. Events are kept apart, so a test reads each reply, then the events that follow."""
-
-    def __init__(self, ws):
-        self.ws = ws
-        self.events: list[Envelope] = []
-
-    async def call(self, request_id: str, method: str, params: dict[str, Any] | None = None):
-        envelope = Envelope(v=PROTOCOL_VERSION, id=request_id, type="req", method=method, params=params)
-        await self.ws.send(encode_frame(envelope))
-        while True:
-            reply, tail = await self._frame()
-            if reply.type == "evt":
-                self.events.append(reply)
-                continue
-            return reply, {ref.name: unpack_blob(tail, ref) for ref in reply.blobs}
-
-    async def event(self) -> Envelope:
-        """The next frame, which must be an event."""
-        reply, _ = await self._frame()
-        assert reply.type == "evt", reply
-        return reply
-
-    async def _frame(self):
-        async with asyncio.timeout(20):  # a missing reply fails the test, it does not hang it
-            return decode_frame(await ClientConnection.recv_unfiltered(self.ws))
-
-    async def new_project(self) -> None:
-        assert (await self.call("hello", "session.hello", {"client": "pytest", "client_version": "0"}))[
-            0
-        ].type == "res"
-        reply, _ = await self.call("new", "project.new", {"crs": "EPSG:5514"})
-        assert reply.type == "res", reply.error
-
-    async def ok(self, request_id: str, method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
-        reply, _ = await self.call(request_id, method, params)
-        assert reply.type == "res", reply.error
-        return reply.result
 
 
 @pytest.fixture
@@ -116,43 +79,6 @@ async def server():
 def server_url(server) -> str:
     port = server.sockets[0].getsockname()[1]
     return f"ws://127.0.0.1:{port}"
-
-
-def _sha(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def _strip(project: dict[str, Any]) -> dict[str, Any]:
-    return {k: v for k, v in project.items() if k not in ("dirty", "path", "name")}
-
-
-async def _snapshot(client: Client, alignment_id: str, run_ids: list[str], trainset_ids: list[str]) -> dict:
-    """Everything the file must bring back: the project, the alignment's frames, and each run and trainset."""
-    frame_reply, frame_blobs = await client.call(
-        "f", "alignment.frame_table", {"alignment_id": alignment_id, "spacing_m": 25.0}
-    )
-    assert frame_reply.type == "res", frame_reply.error
-    snapshot: dict[str, Any] = {
-        "project": _strip(await client.ok("g", "project.get")),
-        "frames": (frame_reply.result, {k: v.tobytes() for k, v in frame_blobs.items()}),
-        "runs": await client.ok("r", "run.list"),
-        "trainsets": {
-            tid: await client.ok("t", "trainset.get", {"trainset_id": tid}) for tid in trainset_ids
-        },
-    }
-    for run_id in run_ids:
-        reply, blobs = await client.call("rg", "run.get", {"run_id": run_id, "dt": 0.05})
-        assert reply.type == "res", reply.error
-        snapshot[f"run:{run_id}"] = (reply.result, {k: v.tobytes() for k, v in blobs.items()})
-    return snapshot
-
-
-async def _kralupy(client: Client, profile_idealised: bool = False) -> dict[str, Any]:
-    imported = await client.ok(
-        "i", "import.coypu", {"path": str(KRALUPY_COYPU), "profile_idealised": profile_idealised}
-    )
-    assert imported["warnings"] == []
-    return imported
 
 
 # --- the alignment itself (criterion 2) -----------------------------------------------------------------
@@ -528,20 +454,11 @@ def test_a_missing_migration_step_refuses_the_file(tmp_path, monkeypatch):
 # --- sources, the A1 stopgap -----------------------------------------------------------------------------
 
 
-def _write_las(path: Path, points: np.ndarray) -> Path:
-    header = laspy.LasHeader(point_format=6, version="1.4")
-    header.scales = [1e-6] * 3
-    header.offsets = [float(np.round(points[:, 0].mean())), float(np.round(points[:, 1].mean())), 150.0]
-    las = laspy.LasData(header)
-    las.x, las.y, las.z = points[:, 0], points[:, 1], points[:, 2]
-    las.write(path)
-    return path
-
-
-async def test_a_source_opens_unavailable_with_its_warning_and_is_kept(server_url, tmp_path):
+async def test_a_file_source_opens_with_its_files_and_keeps_its_guids(server_url, tmp_path):
+    """A2: the terrain's working copy travels in the file, so the source reopens available, with the objects
+    and GUIDs it had, and no warning."""
     las = _write_las(tmp_path / "terrain.las", sample_irregular(LAS_BOX, 8.0, seed=3))
     target = tmp_path / "with_terrain.coypub"
-    notice = UNAVAILABLE.format(name="terrain")
     async with connect(server_url) as ws:
         client = Client(ws)
         await client.new_project()
@@ -555,12 +472,32 @@ async def test_a_source_opens_unavailable_with_its_warning_and_is_kept(server_ur
                 "name": "terrain",
             },
         )
-        assert imported["source_id"]
-        listed = await client.ok("l", "source.list")
-        assert listed["sources"][0]["available"] is True
+        source_id = imported["source_id"]
+        before = await client.ok("sg0", "source.get", {"source_id": source_id})
         await client.ok("s", "project.save", {"path": str(target)})
 
         await client.ok("n", "project.new", {})
+        opened = await client.ok("o", "project.open", {"path": str(target)})
+        assert opened["warnings"] == []
+        listed = await client.ok("l2", "source.list")
+        assert [s["available"] for s in listed["sources"]] == [True]
+        after = await client.ok("sg", "source.get", {"source_id": source_id})
+        assert after["objects"] == before["objects"] and after["objects"]
+        assert after["warnings"] == before["warnings"]
+        assert after["origin"]["paths"] == ["terrain.las"]  # names only: the file keeps no folder
+        tiles = await client.ok("tiles", "terrain.tiles", {"level": 0})
+        assert tiles["tiles"] and tiles["source_ids"] == [source_id]
+
+
+async def test_a_source_without_stored_files_opens_unavailable_and_is_kept(server_url, tmp_path):
+    """A1 files hold a source's record and no files: it opens unavailable, with its warning, and a save keeps
+    the record. The warning is raised again on every open and never saved."""
+    origin = FileOrigin(paths=("terrain.las",), sha256=("0" * 64,))
+    target = _doc_file(tmp_path, "a1.coypub", **_with_source(origin))
+    notice = UNAVAILABLE.format(name="terrain")
+    async with connect(server_url) as ws:
+        client = Client(ws)
+        await client.new_project()
         opened = await client.ok("o", "project.open", {"path": str(target)})
         assert opened["warnings"] == [notice]
         listed = await client.ok("l2", "source.list")
@@ -576,57 +513,10 @@ async def test_a_source_opens_unavailable_with_its_warning_and_is_kept(server_ur
         assert reopened["warnings"] == [notice]
         record = await client.ok("sg2", "source.get", {"source_id": source_id})
         assert record["warnings"] == [notice]  # kept once, however often the file is saved and opened
+    assert coypub.read_document(target).sources["s1"].warnings == ()
 
 
 # --- review fixes (T-145, A1) ------------------------------------------------------------------------------
-
-
-def _document(**changes) -> coypub.ProjectDocument:
-    base = dict(
-        project_id="p-1",
-        name="sample",
-        created_at="2020-01-02T03:04:05+00:00",
-        saved_at=None,
-        crs=ProjectCRS("EPSG:5514"),
-        base_point=BasePoint(-733000.0, -1024800.0, 200.0),
-        alignments={"a1": coypub.StoredAlignment(clothoid_alignment(), ("a warning",), True)},
-        runs={},
-        trainsets={},
-        stops=(Stop(station_m=1200.0, dwell_s=20.0, name="Halt", stop_id="h1", patterns=("p1",)),),
-        sources={},
-    )
-    base.update(changes)
-    return coypub.ProjectDocument(**base)
-
-
-def _doc_file(folder: Path, name: str = "sample.coypub", **changes) -> Path:
-    path = folder / name
-    coypub.write_document(path, _document(**changes))
-    return path
-
-
-def _source_dataset(origin, name: str = "terrain") -> SourceDataset:
-    return SourceDataset(
-        id="s1",
-        kind=SourceKind.TERRAIN,
-        name=name,
-        format_id="synthetic",
-        origin=origin,
-        settings=ImportSettings(),
-        declared_crs="EPSG:5514",
-        effective_crs="EPSG:5514",
-        transformation="none",
-        transformation_accuracy_m=None,
-        licence="CC0",
-        attribution="test",
-        imported_at="2026-11-27T00:00:00+00:00",
-        tool_version="0.1.0",
-        objects=(ObjectRecord("k1", "o1", "h1"),),
-    )
-
-
-def _with_source(origin) -> dict:
-    return {"sources": {"s1": coypub.StoredSource(_source_dataset(origin))}}
 
 
 # S1: an unusable provider id is refused as damage, and never jams the session.
@@ -937,16 +827,16 @@ async def test_created_at_is_kept_across_a_reopen_and_a_save(server_url, tmp_pat
     assert coypub.read_document(target).created_at == "2020-01-02T03:04:05+00:00"
 
 
-# S5: the file is copied into memory only to migrate it, and every reader connection is configured.
+# S5: the file is copied to a temporary file only to migrate it, and every reader connection is configured.
 
 
 def test_a_current_file_is_read_without_a_copy(tmp_path, monkeypatch):
     target = _doc_file(tmp_path, "current.coypub")
 
-    def no_copy(source):
-        raise AssertionError("a current file is not copied into memory")
+    def no_copy(source, version, name, store):
+        raise AssertionError("a current file is not copied for a migration")
 
-    monkeypatch.setattr(coypub, "_copy_to_memory", no_copy)
+    monkeypatch.setattr(coypub, "_migrated_copy", no_copy)
     assert coypub.read_document(target).project_id == "p-1"
 
 

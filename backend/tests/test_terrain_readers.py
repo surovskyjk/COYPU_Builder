@@ -27,7 +27,7 @@ from coypu_builder.domain.terrain import TerrainGrid, TerrainPoints, TerrainTin,
 from coypu_builder.io.gis.envelope import EnvelopeOptions, corridor_envelope
 from coypu_builder.io.sources import registry
 from coypu_builder.io.sources.registry import reader_for
-from coypu_builder.io.sources.runner import CrsRequired, inspect_source, run_import
+from coypu_builder.io.sources.runner import CrsRequired, inspect_source, run_import, sha256_file
 from coypu_builder.io.terrain import archive as archive_module
 from coypu_builder.io.terrain import las as las_module
 from coypu_builder.io.terrain import raster as raster_module
@@ -1228,3 +1228,18 @@ async def test_paths_over_the_wire(server_url, tmp_path):
         assert (mixed.type, mixed.error.code) == ("err", "E_BAD_PARAMS")
         neither = await _call(ws, "7", "import.run", {"kind": "terrain", "settings": settings})
         assert neither.error.code == "E_BAD_PARAMS"
+
+
+def test_a_gdal_mask_beside_a_grid_is_part_of_its_content_hash(tmp_path):
+    """Re-review item 5: the terrain hash covers the companions the reader declares, as the imagery hash does,
+    so a changed mask counts as a changed object."""
+    grid, _sample, _heights = _surface_raster(tmp_path, "grid.tif")
+    with rasterio.Env(GDAL_TIFF_INTERNAL_MASK="NO"), rasterio.open(grid, "r+") as ds:
+        mask = np.full(ds.shape, 255, dtype=np.uint8)
+        mask[:2, :2] = 0
+        ds.write_mask(mask)
+    mask_file = tmp_path / "grid.tif.msk"
+    assert mask_file.is_file()
+    (record,) = _import(grid).dataset.objects
+    expected = hashlib.sha256(f"{sha256_file(grid)}{sha256_file(mask_file)}".encode("ascii")).hexdigest()
+    assert record.content_hash == expected

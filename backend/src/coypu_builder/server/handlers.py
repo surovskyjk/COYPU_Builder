@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import hmac
+import json
 import math
 import sqlite3
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -33,6 +35,7 @@ from coypu_builder.domain.earthworks import (
     section_line,
     station_grid,
 )
+from coypu_builder.domain.geometry.alignment import Alignment
 from coypu_builder.domain.geometry.cant import RotationPivot
 from coypu_builder.domain.imagery import ImageryLayer, bounds_meet
 from coypu_builder.domain.kinematics import Stop, bake_run_table
@@ -87,6 +90,15 @@ from coypu_builder.io.mesh.terrain_tiles import (
 )
 from coypu_builder.io.mesh.track import bake_track_mesh
 from coypu_builder.io.project import coypub
+from coypu_builder.io.project.store import (
+    ProjectStore,
+    base_name,
+    member_suffix,
+    oversize,
+    quoted,
+    staged_from_files,
+    unsafe_reason,
+)
 from coypu_builder.io.providers import cache as provider_cache
 from coypu_builder.io.providers import register_builtin_providers
 from coypu_builder.io.sources.hints import ProductHints, product_hints
@@ -96,6 +108,7 @@ from coypu_builder.io.sources.registry import readers as registered_readers
 from coypu_builder.io.sources.runner import (
     UNKNOWN_LICENCE,
     CrsRequired,
+    ImportOutcome,
     NoAlignments,
     ReaderFailure,
     UnknownAlignment,
@@ -300,8 +313,8 @@ def handle_session_ping(session: Session, params: dict[str, Any] | None) -> Hand
 
 
 def release_provider_pins(project: ProjectState | None) -> None:
-    """Unpin, in the provider caches, the files of every provider source of `project` (T-133). A replaced or
-    closed project keeps none of them: the cache may then evict those files again."""
+    """Unpin, in the provider caches, the files of every provider source of `project` (T-133).
+    A replaced or closed project keeps none of them: the cache may then evict those files again."""
     if project is None:
         return
     for source_id, entry in project.sources.items():
@@ -314,6 +327,33 @@ def release_provider_pins(project: ProjectState | None) -> None:
             provider_cache.ProviderCache(cache_dir).unpin(source_id)
 
 
+def release_project(project: ProjectState | None) -> None:
+    """Everything a closed project keeps outside the session: its provider pins, and its working store of
+    imported files (T-145, A2).
+    Never raises."""
+    release_provider_pins(project)
+    if project is not None and project.store is not None:
+        project.store.discard()
+        project.store = None
+
+
+def _replace_project(session: Session, project: ProjectState, pinned: tuple[ImportOutcome, ...] = ()) -> None:
+    """Put `project` in place of the session's project (review decision 10).
+
+    The old project's pins are released first, then the new project's sources are pinned, then the new
+    project is assigned, and the old store is discarded last.
+    An exception between these steps cannot leave the old project without its store, and source ids repeat
+    across Save As copies, so the old pins go before the new ones."""
+    old = session.project
+    release_provider_pins(old)
+    for outcome in pinned:
+        pin_provider_source(outcome)  # on the event loop: a connection that closed mid-open pins nothing
+    session.project = project
+    if old is not None and old.store is not None:
+        old.store.discard()
+        old.store = None
+
+
 def handle_project_new(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     _require_hello(session)
     req = _convert(params, ProjectNewParams)
@@ -323,8 +363,7 @@ def handle_project_new(session: Session, params: dict[str, Any] | None) -> Handl
         if req.base_point is not None
         else None
     )
-    release_provider_pins(session.project)
-    session.project = ProjectState(project_id=str(uuid4()), crs=crs, base_point=base)
+    _replace_project(session, ProjectState(project_id=str(uuid4()), crs=crs, base_point=base))
     return msgspec.to_builtins(_project_info(session.project)), {}
 
 
@@ -340,6 +379,12 @@ UNMARKED_METHODS = frozenset({"session.hello", "project.new", "project.open", "p
 replace the project or save it."""
 
 SOURCE_UNAVAILABLE_WARNING = "'{name}': its files are not in this project file"
+NOT_AVAILABLE_WARNING = "'{name}' is not available: {reason}"
+REASON_LIMIT = 300  # a reason given on open is at most this many characters (re-review item 2)
+REREAD_DIFFERS_WARNING = (
+    "'{name}': the reader now reads {count} objects differently than when it was imported"
+)
+"""Warnings a session raises on open (A2 decision 6). They are never saved, so each open raises them again."""
 
 
 def mark_dirty(session: Session, method: str) -> None:
@@ -349,8 +394,9 @@ def mark_dirty(session: Session, method: str) -> None:
 
 
 def content_snapshot(session: Session) -> tuple | None:
-    """The project's contents as the objects that hold them. A change replaces an object, so comparing the
-    objects with `is` finds it (see `mark_dirty_after_failure`)."""
+    """The project's contents as the objects that hold them.
+    A change replaces an object, so comparing the objects with `is` finds it.
+    See `mark_dirty_after_failure`."""
     project = session.project
     if project is None:
         return None
@@ -396,8 +442,9 @@ def project_state_event(project: ProjectState) -> ProjectStateEvent:
 
 def _project_file_path(raw: str, *, suffix_rule: bool = True) -> Path:
     """A save target: absolute and outside the repository (`_checked_output_path`), in a folder that exists
-    and is not itself the file. `suffix_rule` asks for the `.coypub` name too; a save to the stored path does
-    not, but every other check applies to it."""
+    and is not itself the file.
+    `suffix_rule` asks for the `.coypub` name too; a save to the stored path does not, but every other check
+    applies to it."""
     path = _checked_output_path(raw)
     if suffix_rule and path.suffix.lower() != coypub.SUFFIX:
         raise ProtocolError(
@@ -431,30 +478,236 @@ def _document_of(project: ProjectState, name: str) -> coypub.ProjectDocument:
         trainsets=dict(project.trainsets),
         stops=project.stops,
         sources={
-            source_id: coypub.StoredSource(entry.dataset, entry.warnings, entry.resolution_m)
+            source_id: coypub.StoredSource(
+                entry.dataset, _saved_warnings(entry), entry.resolution_m, entry.files
+            )
             for source_id, entry in project.sources.items()
         },
     )
 
 
-def _project_from_document(
-    document: coypub.ProjectDocument, path: Path
-) -> tuple[ProjectState, tuple[str, ...]]:
-    """The session state a file holds. Sources come back unavailable (A1: their files are not stored
-    yet), each with the warning that says so, kept once however often the file is saved and opened."""
-    warnings: list[str] = []
-    sources: dict[str, SourceEntry] = {}
-    for source_id, stored in document.sources.items():
-        notice = SOURCE_UNAVAILABLE_WARNING.format(name=stored.dataset.name)
-        source_warnings = stored.warnings if notice in stored.warnings else (*stored.warnings, notice)
-        sources[source_id] = SourceEntry(
-            dataset=stored.dataset,
-            payloads={},
-            warnings=source_warnings,
-            resolution_m=stored.resolution_m,
-            available=False,
+def _saved_warnings(entry: SourceEntry) -> tuple[str, ...]:
+    """The warnings a file keeps: those of the source's import.
+    What this session raised on open is not saved (A2 decision 6)."""
+    if not entry.raised_on_open:
+        return entry.warnings
+    return entry.warnings[: len(entry.warnings) - len(entry.raised_on_open)]
+
+
+def _regenerated(warning: str, name: str) -> bool:
+    """A warning an open raises again, so a file from an earlier version does not keep it."""
+    return (
+        warning == SOURCE_UNAVAILABLE_WARNING.format(name=name)
+        or warning.startswith(f"'{name}' is not available: ")
+        or warning.startswith(f"'{name}': the reader now reads ")
+    )
+
+
+def _failure_reason(exc: BaseException, store: ProjectStore) -> str:
+    """Why a source is not available, as a plain sentence.
+
+    An OS error's text can name a folder, so its errno text stands in for it.
+    Every working copy's path in the text is replaced by the name its file was imported with, so no folder of
+    the user's machine reaches a warning (review decision 9)."""
+    text = exc.strerror if isinstance(exc, OSError) and exc.strerror else str(exc) or type(exc).__name__
+    printable = "".join(character for character in text if character.isprintable())
+    return store.scrub(printable)[:REASON_LIMIT]  # a reason is bounded, so crafted text cannot fill a warning
+
+
+def _unavailable(stored: coypub.StoredSource, kept: tuple[str, ...], notice: str) -> SourceEntry:
+    """A source that opens without its payloads. It is kept on the next save, and left out of the stacks."""
+    return SourceEntry(
+        dataset=stored.dataset,
+        payloads={},
+        warnings=(*kept, notice),
+        coverage=None,
+        resolution_m=stored.resolution_m,
+        available=False,
+        files=stored.files,
+        raised_on_open=(notice,),
+    )
+
+
+def _reopen_source(
+    stored: coypub.StoredSource,
+    alignments: dict[str, Alignment],
+    crs: ProjectCRS | None,
+    store: ProjectStore,
+) -> tuple[SourceEntry, ImportOutcome | None]:
+    """Blocking: one source of an opened file.
+
+    The reader runs again on the extracted copies (or the provider re-runs from its query), with the recorded
+    settings, clip and licence.
+    It reconciles on the recorded objects, so their GUIDs stay.
+    A failure leaves the source unavailable with its record, and the file still opens."""
+    dataset = stored.dataset
+    name = quoted(dataset.name)  # a name read from the file is shown at most 80 characters (re-review item 5)
+    kept = tuple(w for w in stored.warnings if not _regenerated(w, name))
+    origin = dataset.origin
+    if isinstance(origin, FileOrigin) and not stored.files:
+        return _unavailable(stored, kept, SOURCE_UNAVAILABLE_WARNING.format(name=name)), None
+    try:
+        if crs is None:
+            raise CrsRequired("the project has no coordinate reference system")
+        if isinstance(origin, FileOrigin):
+            staged = staged_from_files(stored.files)
+            outcome = run_import(
+                list(staged.read_paths),
+                dataset.kind,
+                dataset.settings,
+                crs,
+                alignments,
+                format_id=dataset.format_id,
+                previous=dataset,
+                licence=dataset.licence,
+                attribution=dataset.attribution,
+                store=store,
+                staged=staged,
+            )
+            origin_record = FileOrigin(paths=tuple(staged.names), sha256=tuple(staged.digests))
+        else:
+            outcome = run_provider_import(
+                origin.provider_id,
+                json.loads(origin.query),
+                dataset.kind,
+                dataset.settings,
+                crs,
+                alignments,
+                format_id=dataset.format_id,
+                previous=dataset,
+            )
+            origin_record = outcome.dataset.origin
+        reread = replace(
+            outcome.dataset,
+            origin=origin_record,
+            imported_at=dataset.imported_at,
+            tool_version=dataset.tool_version,
         )
-        warnings.append(notice)
+        changed = len(outcome.reconciliation.added) + len(outcome.reconciliation.changed)
+        changed += len(outcome.reconciliation.removed)
+        raised = list(outcome.warnings)
+        if changed:
+            raised.append(REREAD_DIFFERS_WARNING.format(name=name, count=changed))
+        raised_now = tuple(w for w in dict.fromkeys(raised) if w not in kept)
+        coverage = clip_polygon(reread.settings.clip, alignments)
+    except Exception as exc:  # the file still opens: this source is kept, unavailable, with its reason
+        notice = NOT_AVAILABLE_WARNING.format(name=name, reason=_failure_reason(exc, store))
+        return _unavailable(stored, kept, notice), None
+    if coverage is not None:
+        import shapely
+
+        shapely.prepare(coverage)  # on the worker thread's result, before any other thread sees it
+    entry = SourceEntry(
+        dataset=reread,
+        payloads=outcome.payloads,
+        warnings=(*kept, *raised_now),
+        coverage=coverage,
+        resolution_m=stored.resolution_m if stored.resolution_m is not None else outcome.resolution_m,
+        available=True,
+        files=stored.files,
+        raised_on_open=raised_now,
+    )
+    return entry, outcome
+
+
+def _open_blocking(
+    path: Path, store: ProjectStore
+) -> tuple[coypub.ProjectDocument, dict[str, SourceEntry], tuple[ImportOutcome, ...]]:
+    """Blocking: read the file (its files extracted into `store`), and re-read each source.
+    The result is the session state the file holds, built on the worker thread and put in place on the event
+    loop."""
+    document = coypub.read_document(path, store)
+    alignments = {alignment_id: stored.alignment for alignment_id, stored in document.alignments.items()}
+    entries: dict[str, SourceEntry] = {}
+    outcomes: list[ImportOutcome] = []
+    for source_id, stored in document.sources.items():
+        entry, outcome = _reopen_source(stored, alignments, document.crs, store)
+        entries[source_id] = entry
+        if outcome is not None and entry.available and isinstance(stored.dataset.origin, ProviderOrigin):
+            outcomes.append(outcome)  # pinned on the event loop, once the project replaces the session's
+    return document, entries, tuple(outcomes)
+
+
+def _opened_warnings(entries: dict[str, SourceEntry]) -> tuple[str, ...]:
+    return tuple(warning for entry in entries.values() for warning in entry.raised_on_open)
+
+
+def _refuse_oversize(project: ProjectState) -> None:
+    """Refuse a save that holds a source too large for a project file, before anything is written (review
+    decision 3).
+    The import warned about it, so the user knows what to change.
+    The count of sources is checked by the writer, which writes nothing when it is over (re-review item 3)."""
+    for entry in project.sources.values():
+        limit = oversize(entry.dataset.name, entry.files)
+        if limit is not None:
+            raise ProtocolError(ErrorCode.BAD_PARAMS, f"could not save: {limit}")
+
+
+async def handle_project_save(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """Writes off the event loop.
+    The target is checked before anything is written; the snapshot is taken on the loop; a failed write
+    leaves the previous file in place (the writer removes its temporary file)."""
+    project = _require_project(session)
+    req = _convert(params, ProjectSaveParams)
+    if req.path is None:
+        if project.path is None:
+            raise ProtocolError(ErrorCode.BAD_PARAMS, "the project has not been saved yet; give a path")
+        target = _project_file_path(project.path, suffix_rule=False)
+    else:
+        target = _project_file_path(req.path)
+    _refuse_oversize(project)
+    document = _document_of(project, target.stem)
+    store = project.store
+    try:
+        saved_at = await _offload(session, _write_project, target, document, store)
+    except coypub.ProjectFileError as exc:  # the target is in use by another program
+        raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
+    except (OSError, sqlite3.Error) as exc:
+        reason = str(exc) if store is None else store.scrub(str(exc))  # a working copy's path is not shown
+        raise ProtocolError(ErrorCode.INTERNAL, f"could not save '{target.name}': {reason}") from exc
+    project.path = str(target)
+    project.name = target.stem
+    project.dirty = False
+    project.saved_at = saved_at
+    return msgspec.to_builtins(_project_info(project)), {}
+
+
+def _write_project(target: Path, document: coypub.ProjectDocument, store: ProjectStore | None) -> str:
+    """Blocking: touch the project's store, then write the file. The working copies it embeds are streamed."""
+    if store is not None:
+        store.touch()
+    return coypub.write_document(target, document)
+
+
+async def handle_project_open(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """Reads off the event loop.
+    The new project is built completely, in a new working store, and replaces the session's project only then.
+    A refused file, or a failure of the read, deletes that store and leaves the session as it was.
+    The replaced project's store and pins are released after the replacement."""
+    _require_hello(session)
+    req = _convert(params, ProjectOpenParams)
+    path = Path(req.path)
+    if not path.is_absolute():
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"path must be absolute, got '{req.path}'")
+    if not path.is_file():
+        raise ProtocolError(ErrorCode.NOT_FOUND, f"no such file: {path}")
+    plugin_report()  # allow-listed plugin readers must be registered before a source is read again
+    store = ProjectStore.create()
+    try:
+        document, entries, outcomes = await _offload(session, _open_blocking, path, store)
+    except BaseException as exc:
+        reason = store.scrub(str(exc))  # a working copy's path is never shown (review decision 9)
+        store.discard()
+        if isinstance(exc, coypub.ProjectFileError):
+            raise ProtocolError(ErrorCode.BAD_PARAMS, reason) from exc
+        if isinstance(exc, (OSError, sqlite3.Error)):
+            raise ProtocolError(ErrorCode.INTERNAL, f"could not read '{path.name}': {reason}") from exc
+        raise
+    for entry in entries.values():
+        if entry.coverage is not None:
+            import shapely
+
+            shapely.prepare(entry.coverage)
     project = ProjectState(
         project_id=document.project_id,
         crs=document.crs,
@@ -469,64 +722,23 @@ def _project_from_document(
         },
         trainsets=dict(document.trainsets),
         stops=document.stops,
-        sources=sources,
+        sources=entries,
         path=str(path),
         name=path.stem,
         dirty=False,
         created_at=document.created_at,
         saved_at=document.saved_at,
+        store=store,
     )
-    return project, tuple(warnings)
-
-
-async def handle_project_save(session: Session, params: dict[str, Any] | None) -> HandlerResult:
-    """Writes off the event loop. The target is checked before anything is written; the snapshot is taken
-    on the loop; a failed write leaves the previous file in place (the writer removes its temporary file)."""
-    project = _require_project(session)
-    req = _convert(params, ProjectSaveParams)
-    if req.path is None:
-        if project.path is None:
-            raise ProtocolError(ErrorCode.BAD_PARAMS, "the project has not been saved yet; give a path")
-        target = _project_file_path(project.path, suffix_rule=False)
-    else:
-        target = _project_file_path(req.path)
-    document = _document_of(project, target.stem)
     try:
-        saved_at = await _offload(session, coypub.write_document, target, document)
-    except coypub.ProjectFileError as exc:  # the target is in use by another program
-        raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
-    except (OSError, sqlite3.Error) as exc:
-        raise ProtocolError(ErrorCode.INTERNAL, f"could not save '{target.name}': {exc}") from exc
-    project.path = str(target)
-    project.name = target.stem
-    project.dirty = False
-    project.saved_at = saved_at
-    return msgspec.to_builtins(_project_info(project)), {}
-
-
-async def handle_project_open(session: Session, params: dict[str, Any] | None) -> HandlerResult:
-    """Reads off the event loop. The current project is replaced only once the new one is complete; a
-    refused file leaves the session as it was."""
-    _require_hello(session)
-    req = _convert(params, ProjectOpenParams)
-    path = Path(req.path)
-    if not path.is_absolute():
-        raise ProtocolError(ErrorCode.BAD_PARAMS, f"path must be absolute, got '{req.path}'")
-    if not path.is_file():
-        raise ProtocolError(ErrorCode.NOT_FOUND, f"no such file: {path}")
-    try:
-        document = await _offload(session, coypub.read_document, path)
-    except coypub.ProjectFileError as exc:
-        raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
-    except OSError as exc:
-        raise ProtocolError(ErrorCode.INTERNAL, f"could not read '{path.name}': {exc}") from exc
-    project, warnings = _project_from_document(document, path)
-    release_provider_pins(session.project)
-    session.project = project
+        _replace_project(session, project, outcomes)
+    except BaseException:
+        store.discard()  # the new project was not put in place, so its store goes with it
+        raise
     info = _project_info(project)
     result = ProjectOpenResult(
         **{field.name: getattr(info, field.name) for field in msgspec.structs.fields(ProjectInfoResult)},
-        warnings=warnings,
+        warnings=_opened_warnings(entries),
     )
     return msgspec.to_builtins(result), {}
 
@@ -538,9 +750,10 @@ def _import_alignments(
     profile_idealised: bool = False,
 ) -> tuple[list[AlignmentSummary], list[str]]:
     """Shared by `import.landxml` and `import.coypu`: resolve the CRS, convert each raw alignment, register
-    it on `project` and pick the project base point from the first one imported. `raws` must be non-empty;
-    callers raise `E_EMPTY` themselves so the message can name the file vs. the archive asset. The flag says
-    whether the vertical profile is idealised (T-137) and is stored on each alignment."""
+    it on `project` and pick the project base point from the first one imported.
+    `raws` must be non-empty; callers raise `E_EMPTY` themselves so the message can name the file vs. the
+    archive asset.
+    The flag says whether the vertical profile is idealised (T-137) and is stored on each alignment."""
     crs = ProjectCRS(crs_override) if crs_override else project.crs
     if crs is None:
         epsg = raws[0].epsg
@@ -597,9 +810,9 @@ def _line_dto(line: CoypuLine) -> CoypuLineDTO | None:
 
 def _stops_from_coypu(coypu_project: CoypuProject) -> tuple[Stop, ...]:
     """The archive's stops: every stop record of a format 2 archive with its pattern membership, otherwise
-    the legacy `[station_km, dwell_s, name]` rows of `trainStops`. The legacy rows are already decoded and
-    there is no `io/` converter for that shape (only for the standalone stops CSV), so it is done here; see
-    the T-114 closing report."""
+    the legacy `[station_km, dwell_s, name]` rows of `trainStops`.
+    The legacy rows are already decoded and there is no `io/` converter for that shape (only for the
+    standalone stops CSV), so it is done here; see the T-114 closing report."""
     if coypu_project.stop_records:
         return coypu_project.record_stops()
     stops = []
@@ -738,14 +951,15 @@ async def handle_import_landxml(session: Session, params: dict[str, Any] | None)
 
 
 def _read_coypu_bundle(path: Path):
-    """Blocking: everything `import.coypu` reads from the archive, with no project state touched. Returns the
-    LandXML alignments, the stops, per kinematics run its run, trainset and catalogue warning, and the
-    archive's format version, line and warnings only: the archive's raw assets and karto entry are released
-    on return. An archive that is not a COYPU project is a bad parameter.
+    """Blocking: everything `import.coypu` reads from the archive, with no project state touched.
+    Returns the LandXML alignments, the stops, per kinematics run its run, trainset and catalogue warning,
+    and the archive's format version, line and warnings only: the archive's raw assets and karto entry are
+    released on return.
+    An archive that is not a COYPU project is a bad parameter.
 
-    An optimised archive whose geometry passes the gates (T-129) imports COYPU's optimised alignment; its runs
-    stay on the active chainage and its stops are mapped onto it. Otherwise the original geometry is imported
-    and the runs are mapped back to it (T-128)."""
+    An optimised archive whose geometry passes the gates (T-129) imports COYPU's optimised alignment; its
+    runs stay on the active chainage and its stops are mapped onto it.
+    Otherwise the original geometry is imported and the runs are mapped back to it (T-128)."""
     try:
         coypu_project = read_coypu(path)
     except ValueError as exc:
@@ -972,8 +1186,9 @@ def _source_kind(raw: str) -> SourceKind:
 
 
 def _inspect_result(report: InspectReport, hints: ProductHints | None = None) -> ImportInspectResult:
-    """The wire answer. `hints` are the file-name guesses of F53: they fill `licence_hint` only where the
-    reader gave none, and they are the only source of `attribution_hint`."""
+    """The wire answer.
+    `hints` are the file-name guesses of F53: they fill `licence_hint` only where the reader gave none, and
+    they are the only source of `attribution_hint`."""
     licence_hint = report.licence_hint
     if licence_hint is None and hints is not None:
         licence_hint = hints.licence
@@ -1045,6 +1260,23 @@ async def _inspect_provider(session: Session, req: ImportInspectParams) -> Handl
     return msgspec.to_builtins(result), {}
 
 
+def _refuse_unholdable(paths: Sequence[Path | str], reader_suffixes: Sequence[str]) -> None:
+    """Refuse at inspect a file the project cannot hold, with the check `import.run` makes (re-review item 5).
+
+    The refusal names the file, and the suffixes the reader accepts."""
+    for path in paths:
+        name = base_name(str(path))
+        reason = unsafe_reason(name)
+        if reason is not None:
+            raise ProtocolError(ErrorCode.BAD_PARAMS, f"'{name}' cannot be held in a project file: {reason}")
+        if member_suffix(name, name, is_input=True, reader_suffixes=reader_suffixes) is None:
+            accepted = ", ".join(sorted(reader_suffixes))
+            raise ProtocolError(
+                ErrorCode.BAD_PARAMS,
+                f"'{name}' cannot be held in a project file: rename it to end in one of {accepted}",
+            )
+
+
 async def handle_import_inspect(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     _require_hello(session)
     req = _convert(params, ImportInspectParams)
@@ -1055,8 +1287,11 @@ async def handle_import_inspect(session: Session, params: dict[str, Any] | None)
     plugin_report()  # allow-listed plugin readers must be registered before one is looked up
     kind = None if req.kind is None else _source_kind(req.kind)
     try:
-        _reader, report = await _offload(session, inspect_source, paths, req.format_id, kind)
+        reader, report = await _offload(session, inspect_source, paths, req.format_id, kind)
+        _refuse_unholdable(paths, reader.suffixes)  # the dialog refuses at its first step (re-review item 5)
         result = _inspect_result(report, product_hints(paths, report.kind))
+    except ProtocolError:
+        raise
     except (GisExtraMissing, ReaderFailure) as exc:
         raise ProtocolError(ErrorCode.INTERNAL, str(exc)) from exc
     except (ValueError, OSError, ProjError) as exc:
@@ -1067,10 +1302,12 @@ async def handle_import_inspect(session: Session, params: dict[str, Any] | None)
 
 
 def _run_import_with_coverage(
-    paths, kind, settings, project_crs, alignments, name, format_id, previous, licence, attribution
+    paths, kind, settings, project_crs, alignments, name, format_id, previous, licence, attribution, store
 ):
     """Blocking: the import and the clip polygon it used (the source's coverage), from a snapshot of the
-    alignments. Touches no project state."""
+    alignments.
+    Touches no project state.
+    The inputs are copied into `store` before they are read."""
     outcome = run_import(
         paths,
         kind,
@@ -1082,6 +1319,7 @@ def _run_import_with_coverage(
         previous=previous,
         licence=licence,
         attribution=attribution,
+        store=store,
     )
     return outcome, clip_polygon(settings.clip, alignments)
 
@@ -1151,6 +1389,10 @@ async def handle_import_run(session: Session, params: dict[str, Any] | None) -> 
     # The unknown placeholder is not a licence to keep: the reader's hint applies again.
     kept_licence = None if previous_licence in (None, UNKNOWN_LICENCE) else previous_licence
     licence = sent_licence or kept_licence
+    if project.store is None:
+        project.store = ProjectStore.create()  # the working copies of this project's files (T-145, A2)
+    store = project.store
+    store.pending += 1  # a group an import is still writing is not pruned (see ProjectStore.prune)
     try:
         outcome, coverage = await _offload(
             session,
@@ -1165,6 +1407,7 @@ async def handle_import_run(session: Session, params: dict[str, Any] | None) -> 
             previous.dataset if previous is not None else None,
             licence,
             attribution,
+            store,
         )
     except CrsRequired as exc:
         raise ProtocolError(ErrorCode.CRS_REQUIRED, str(exc)) from exc
@@ -1173,12 +1416,21 @@ async def handle_import_run(session: Session, params: dict[str, Any] | None) -> 
     except NoAlignments as exc:
         raise ProtocolError(ErrorCode.EMPTY, str(exc)) from exc
     except (GisExtraMissing, ReaderFailure) as exc:
-        raise ProtocolError(ErrorCode.INTERNAL, str(exc)) from exc
+        raise ProtocolError(ErrorCode.INTERNAL, store.scrub(str(exc))) from exc
     except (ValueError, OSError, ProjError) as exc:
-        raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
+        raise ProtocolError(ErrorCode.BAD_PARAMS, store.scrub(str(exc))) from exc
     except Exception as exc:  # a plugin's malformed answer must not drop the connection
-        raise ProtocolError(ErrorCode.INTERNAL, f"import failed: {type(exc).__name__}: {exc}") from exc
+        raise ProtocolError(
+            ErrorCode.INTERNAL, f"import failed: {type(exc).__name__}: {store.scrub(str(exc))}"
+        ) from exc
+    finally:
+        store.pending -= 1
     return _store_import(project, outcome, coverage)
+
+
+def _used_groups(project: ProjectState) -> set[Path]:
+    """The group folders the project's sources read from."""
+    return {f.path.parent for entry in project.sources.values() for f in entry.files if f.path is not None}
 
 
 def _store_import(project: ProjectState, outcome, coverage) -> HandlerResult:
@@ -1189,8 +1441,11 @@ def _store_import(project: ProjectState, outcome, coverage) -> HandlerResult:
         shapely.prepare(coverage)  # here on the loop, so worker threads never prepare it concurrently
     dataset = outcome.dataset
     project.sources[dataset.id] = SourceEntry(
-        dataset, outcome.payloads, outcome.warnings, coverage, outcome.resolution_m
+        dataset, outcome.payloads, outcome.warnings, coverage, outcome.resolution_m, files=outcome.files
     )
+    if project.store is not None:
+        # A re-import leaves no earlier copy behind (review decision 12).
+        project.store.prune(_used_groups(project))
     if dataset.kind == SourceKind.IMAGERY:
         project.invalidate_imagery()  # an imagery-only import keeps the terrain stack (T-134)
     else:
@@ -1271,8 +1526,8 @@ def handle_crs_search(session: Session, params: dict[str, Any] | None) -> Handle
 
 
 def _default_query(provider: Any) -> dict[str, Any]:
-    """What `normalise_query({})` gives, as JSON; `{}` if it gives nothing usable. A provider needing an open
-    import raises `ValueError` outside one, so it has no default to show."""
+    """What `normalise_query({})` gives, as JSON; `{}` if it gives nothing usable.
+    A provider needing an open import raises `ValueError` outside one, so it has no default to show."""
     normalise = getattr(provider, "normalise_query", None)
     if normalise is None:
         return {}
@@ -1492,9 +1747,9 @@ FLAG_SURFACE_MODEL = 8  # bit 8 (F57): with flag 1, a surface model covers the c
 def _surface_model_marks(
     stack: TerrainStack, alignment, stations: np.ndarray, profile: GroundProfile
 ) -> tuple[np.ndarray, np.ndarray]:
-    """The profile's `source` and `flags`, with each flag-1 station under which a surface model answers at the
-    centreline given flag 8 and that surface model's index. The areas and volumes stay those of flag 1: the
-    earthworks sampled bare ground only (F57)."""
+    """The profile's `source` and `flags`, with each flag-1 station under which a surface model answers at
+    the centreline given flag 8 and that surface model's index.
+    The areas and volumes stay those of flag 1: the earthworks sampled bare ground only (F57)."""
     source = profile.source.copy()
     flags = profile.flags.copy()
     model = np.asarray(stack.surface_model, dtype=bool)
@@ -1512,10 +1767,12 @@ def _surface_model_marks(
 
 
 async def handle_alignment_ground_profile(session: Session, params: dict[str, Any] | None) -> HandlerResult:
-    """Read-only, off the event loop. The terrain stack is the analysis surface of the revision current when
-    the request was ordered (`_ensure_terrain`); the sampling runs in a worker thread (ADR 0003 addendum). The
-    work budget is checked before the terrain is built or queried. Earthworks sample bare ground only; a
-    station that only a surface model covers is flag 1 with flag 8 (F57)."""
+    """Read-only, off the event loop.
+    The terrain stack is the analysis surface of the revision current when the request was ordered
+    (`_ensure_terrain`); the sampling runs in a worker thread (ADR 0003 addendum).
+    The work budget is checked before the terrain is built or queried.
+    Earthworks sample bare ground only; a station that only a surface model covers is flag 1 with flag 8
+    (F57)."""
     project = _require_project(session)
     req = _convert(params, GroundProfileParams)
     entry = project.alignments.get(req.alignment_id)
@@ -1581,7 +1838,8 @@ MAX_LISTED_TILES = 5000  # about 140-170 bytes each as JSON: keeps a `terrain.ti
 
 def _source_coverage(coverage, bounds: tuple[float, float, float, float]):
     """The area a source is expected to cover: its clip polygon cut to the extent of its data, else that
-    extent. None when the clip and the data do not meet."""
+    extent.
+    None when the clip and the data do not meet."""
     if coverage is None:
         return bounds
     from shapely import box
@@ -1606,13 +1864,14 @@ def _clip_test(coverage):
 def _terrain_snapshot(project: ProjectState) -> tuple[tuple, ...]:
     """`(source_id, name, payloads, clip polygon, resolution_m, recency, from_provider, surface_model)` of
     each terrain source, oldest first: what a worker thread builds from, taken on the event loop so an import
-    cannot change the dicts under it. `recency` is the import order; precedence is decided from it, the
-    resolution and `from_provider` in `_build_terrain` (T-133, ADR 0009 decision 6). `surface_model` is the
-    dataset's setting (F57)."""
+    cannot change the dicts under it.
+    `recency` is the import order; precedence is decided from it, the resolution and `from_provider` in
+    `_build_terrain` (T-133, ADR 0009 decision 6).
+    `surface_model` is the dataset's setting (F57)."""
     snapshot = []
     for recency, (source_id, entry) in enumerate(project.sources.items()):
-        if entry.dataset.kind != SourceKind.TERRAIN:
-            continue
+        if entry.dataset.kind != SourceKind.TERRAIN or not entry.available:
+            continue  # a source a project file opened without its data stays out of the stack (T-145, A2)
         payloads = [
             entry.payloads[o.id]
             for o in entry.dataset.objects
@@ -1641,7 +1900,8 @@ MAX_SEAM_POINTS = 4000  # per source: a long boundary is sampled more sparsely, 
 
 def _seam_points(area, resolution_m: float | None) -> np.ndarray | None:
     """Points along the boundary of a source's coverage, a little inside it (twice its resolution, so the
-    source has data there): where it meets the sources below it. None when the coverage is too thin."""
+    source has data there): where it meets the sources below it.
+    None when the coverage is too thin."""
     import shapely
 
     geometry = shapely.box(*area) if isinstance(area, tuple) else area
@@ -1666,8 +1926,8 @@ def _seam_warnings(
     stack: TerrainStack, names: dict[str, str], resolutions: dict[str, float | None], areas
 ) -> list[str]:
     """For each source and each source below it: the height step along the boundary of the upper one's
-    coverage, where both have data (mean and 95th percentile of the absolute difference). The tiles are not
-    blended (Phase 1); this tells a user how large the step they will see is."""
+    coverage, where both have data (mean and 95th percentile of the absolute difference).
+    The tiles are not blended (Phase 1); this tells a user how large the step they will see is."""
     out: list[str] = []
     ids = stack.source_ids
     for upper, upper_id in enumerate(ids):
@@ -1691,12 +1951,13 @@ def _seam_warnings(
 
 
 def _build_terrain(snapshot) -> tuple[TerrainStack, tuple, tuple[str, ...]]:
-    """Blocking: the stack, per-source coverage and warnings. A source that cannot be triangulated is skipped
-    with a warning. A source's point triangles are cut to its import clip (centroid test) and to edges of at
-    most 30 m. The surfaces are ordered by declared resolution, finest first; within a resolution band a
-    user's own file comes before a provider, then the newest import (`stack_from_sources`). The height step
-    at each seam between two sources is reported. Runs in a worker thread (the triangulation releases the
-    GIL)."""
+    """Blocking: the stack, per-source coverage and warnings.
+    A source that cannot be triangulated is skipped with a warning.
+    A source's point triangles are cut to its import clip (centroid test) and to edges of at most 30 m.
+    The surfaces are ordered by declared resolution, finest first; within a resolution band a user's own file
+    comes before a provider, then the newest import (`stack_from_sources`).
+    The height step at each seam between two sources is reported.
+    Runs in a worker thread (the triangulation releases the GIL)."""
     sources: list[StackSource] = []
     coverage = []
     warnings = []
@@ -1738,10 +1999,10 @@ async def _build_into(session: Session, project: ProjectState, cache: TerrainCac
 
 
 async def _ensure_terrain(session: Session, project: ProjectState) -> TerrainCache:
-    """The terrain cache current when the request was ordered, with its stack built off the event loop. The
-    answer is for that revision even if an import supersedes it while it builds (the client then fetches with
-    the old revision, gets `E_NOT_FOUND` and lists again). Concurrent callers for one revision share one
-    build, and builds are serialised per project."""
+    """The terrain cache current when the request was ordered, with its stack built off the event loop.
+    The answer is for that revision even if an import supersedes it while it builds (the client then fetches
+    with the old revision, gets `E_NOT_FOUND` and lists again).
+    Concurrent callers for one revision share one build, and builds are serialised per project."""
     cache = project.terrain_cache()
     if cache.stack is None:
         if cache.build is None:
@@ -1760,8 +2021,8 @@ async def _ensure_terrain(session: Session, project: ProjectState) -> TerrainCac
 
 
 async def _bake(session: Session, cache: TerrainCache, level: int, ix: int, iy: int) -> TerrainTile:
-    """The tile, from the cache or baked in a worker thread. Concurrent requests for one tile of one
-    revision share one bake."""
+    """The tile, from the cache or baked in a worker thread.
+    Concurrent requests for one tile of one revision share one bake."""
     tile = cache.get_tile(level, ix, iy)
     if tile is not None:
         return tile
@@ -1899,9 +2160,9 @@ def _notices_for(origin: object) -> tuple[str, ...]:
 
 def _prepare_imagery(project: ProjectState) -> ImageryCache:
     """On the event loop, with no await: the imagery cache current now, with its layers, attributions and
-    notices read from the sources as they are now. The layers are in precedence order: finest declared
-    resolution first, the newest import first among equals (the sort is stable and the sources are read
-    newest first)."""
+    notices read from the sources as they are now.
+    The layers are in precedence order: finest declared resolution first, the newest import first among
+    equals (the sort is stable and the sources are read newest first)."""
     imagery = project.imagery_cache()
     if imagery.layers is not None:
         return imagery
@@ -1913,7 +2174,7 @@ def _prepare_imagery(project: ProjectState) -> ImageryCache:
             notices[source_id] = _notices_for(entry.dataset.origin)
     layers: list[ImageryLayer] = []
     for source_id, entry in reversed(list(project.sources.items())):
-        if entry.dataset.kind != SourceKind.IMAGERY:
+        if entry.dataset.kind != SourceKind.IMAGERY or not entry.available:
             continue
         for record in entry.dataset.objects:
             payload = entry.payloads.get(record.id)
@@ -1928,7 +2189,8 @@ def _prepare_imagery(project: ProjectState) -> ImageryCache:
 
 async def _ensure_imagery(session: Session, imagery: ImageryCache, terrain: TerrainCache) -> ImageryCache:
     """`imagery` with its relief ramp built off the event loop, from the stack of `terrain` (built by
-    `_ensure_terrain`). Concurrent callers for one revision share one build."""
+    `_ensure_terrain`).
+    Concurrent callers for one revision share one build."""
     if imagery.range_ready:
         return imagery
     if imagery.build is None:
@@ -1957,9 +2219,10 @@ async def _range_into(session: Session, imagery: ImageryCache, stack) -> None:
 async def _compose(
     session: Session, imagery: ImageryCache, terrain: TerrainCache, level: int, ix: int, iy: int
 ) -> tuple[ImageryTile, bool]:
-    """The imagery tile and whether it is complete, from the cache or composed in a worker thread. Concurrent
-    requests for one tile of one revision share one composition, as `_bake` does for terrain. A tile is
-    complete unless a streamed layer could not load one of its tiles; only complete tiles are cached."""
+    """The imagery tile and whether it is complete, from the cache or composed in a worker thread.
+    Concurrent requests for one tile of one revision share one composition, as `_bake` does for terrain.
+    A tile is complete unless a streamed layer could not load one of its tiles; only complete tiles are
+    cached."""
     tile = imagery.get_tile(level, ix, iy)
     if tile is not None:
         return tile, True
@@ -1982,8 +2245,9 @@ def _compose_blocking(
 
 
 def _gate_for(session: Session, layers: tuple[ImageryLayer, ...] | None) -> asyncio.Semaphore:
-    """The gate a composition of `layers` passes through: `net_gate` when a layer waits for the network (F50),
-    else `session.gate`. No layers, or none marked `network_bound`, means `session.gate`."""
+    """The gate a composition of `layers` passes through: `net_gate` when a layer waits for the network
+    (F50), else `session.gate`.
+    No layers, or none marked `network_bound`, means `session.gate`."""
     if any(getattr(layer, "network_bound", False) for layer in layers or ()):
         return session.net_gate
     return session.gate
@@ -2090,8 +2354,8 @@ def _repository_root() -> Path | None:
 
 
 def _checked_output_path(raw: str) -> Path:
-    """Envelope output must be an absolute path outside the repository: the server must not be steerable
-    into overwriting tracked files (golden data, editor settings) through a relative or in-tree path."""
+    """Envelope output must be an absolute path outside the repository: the server must not be steerable into
+    overwriting tracked files (golden data, editor settings) through a relative or in-tree path."""
     path = Path(raw)
     if not path.is_absolute():
         raise ProtocolError(ErrorCode.BAD_PARAMS, f"path must be absolute, got '{raw}'")
