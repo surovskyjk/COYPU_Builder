@@ -728,6 +728,229 @@ each with a test that fails without the fix. V-numbers are the fourth review's f
 The review accepted: companion types also admitted as input types (the driver pin is the real closure);
 the Linux `flock` branch as written; companion discovery at about 9 ms per tile.
 
+## Part B decisions (the architect, 2026-12-02)
+
+A2 is committed as `d7fdab9`. Today's client was written for one project per process. These decisions
+settle where that assumption breaks. They are binding for Part B.
+
+1. **One owner for the close request.**
+   - Today `Backend._notification` shuts the backend down on `NOTIFICATION_WM_CLOSE_REQUEST`, and so does
+     `main.gd`. With the prompt, a Cancel would leave a dead backend.
+   - From now on, `main.gd` alone handles the close request, with `get_tree().auto_accept_quit = false`. It
+     prompts when dirty. Only a confirmed close calls `Backend.shutdown()` and then `get_tree().quit()`.
+   - `Backend` no longer reacts to the close request. As a safety net, its `_exit_tree` still shuts a running
+     backend down; autoloads leave the tree only at quit.
+   - Test: Cancel on a close request keeps `Backend` READY and the window open.
+2. **A scene reload switches the project. It does not restart the app.** The reloaded `main.gd` must not:
+   - call `Backend.start()` again when the backend is already started (make the call idempotent, or guard
+     it);
+   - re-apply `--project`. The command-line project is consumed once per process, and the flag lives in an
+     autoload;
+   - set up `--capture` again (see 3).
+
+   It bootstraps from the backend's current project, through `project.get`, as `_bootstrap_session` does.
+3. **The capture driver survives a reload.** It is added under the tree root, not under `main`, and finds
+   the new main scene again after each switch. The project round-trip scenario depends on this.
+4. **The order of a switch:**
+   1. the unsaved-changes prompt;
+   2. the backend call: `project.new`, `project.open`, or `project.new` and then the run import for Open COYPU
+      run…;
+   3. on success: `Session` replaces `project_info` and `project_state`, clears its per-project caches,
+      stores the open warnings, and emits `project_changed`;
+   4. the reload.
+
+   On failure there is no reload, and the error sentence appears in the status bar.
+   - **The one exception:** Open COYPU run… whose import fails after `project.new` succeeded. The backend
+     now holds the new, empty project, so the client reloads to mirror it and then shows the error. Nothing
+     unsaved is lost, because the prompt came first.
+   - **While a switch is in flight,** the File commands and the prompt are disabled, so a double Ctrl+O
+     cannot start two switches.
+5. **The "Opening <name>…" modal** covers the `project.open` call, which is the slow part because it re-reads
+   the sources. It closes before the reload. The open warnings are kept in `Session`, set after the caches
+   are cleared, so they survive the reload. The reloaded shell shows them once in the status bar and in
+   the Data sources popover.
+6. **Recent files** live in `UserSettings` (`user://settings.cfg`), in their own section. They are absolute
+   OS paths. They are never written to a committed file. Tests use test-only settings paths, as
+   `test_user_settings.gd` does, and never the real file.
+7. **Shortcuts and tooltips.**
+   - Each tooltip names its shortcut, for example "Save (Ctrl+S)".
+   - The shortcuts do not fire while a text field has focus or a modal dialog is open.
+   - They follow the ribbon's existing pattern.
+8. **Save on a clean project** still saves. The user may want to rewrite the file. Save on a never-saved
+   project opens Save As. A cancelled Save As cancels the whole action, including a pending New, Open or
+   close.
+9. **Messages.** Backend refusals are already plain sentences without working paths (A2). The client shows
+   them as they are and adds no paths of its own, except the recent-file sentence "<path> no longer exists",
+   which names the user's own path.
+
+## Review decisions (Part B, 2026-12-02)
+
+The review passed the round trip: the before and after shots are identical, nothing loses data, and
+performance is unchanged (an A/B against HEAD gave a visible p50 of 0.51 ms against 0.54 ms). The worker's
+deviations are accepted:
+- the unlisted `backend.gd`, `project.godot`, icon and `test_ui_preset.gd` edits, and `ribbon.gd`, which the
+  report did not declare;
+- `Session.fetch_runs()` after every bootstrap;
+- the track-mesh cache clears;
+- an empty alignment list counting as built;
+- `round_trip.reopen_before`;
+- `UserSettings.shared_memory()`;
+- Recent on open and save only.
+
+`str_to_var` in `_load_recent` is accepted: only a quoted string reaches it, it prints nothing, and it
+cannot build an object. These must be fixed:
+
+1. **The ribbon at 1280 px (high).** The File group widened the Engineering ribbon from 840 to 1389 px, so at
+   1280 px wide Settings… is off the screen.
+   - **The Engineering File group labels** become "New", "Open…", "Save", "Save As…", "Open run…" and
+     "Recent". "New" has no ellipsis, because no dialog follows it. "Recent" drops its glyph, which made
+     the line 1 px taller and moved the whole shell.
+   - **The full names stay in the tooltips:** "Open a COYPU run…" and the rest.
+   - **1280 × 720 is the supported minimum.** `main.gd` sets `get_window().min_size` to it.
+   - **A unit test** asserts that the Engineering ribbon's `get_combined_minimum_size().x`, with its margins,
+     fits in 1280 px, and so does the Sandbox pill. If the labels alone do not fit, the Engineering File
+     group becomes icon-only, as in Sandbox.
+   - **The group id** becomes `&"file"`, and the node `FileGroup`, so that T-143 can add a real Project
+     group.
+2. **The "Opening <name>…" modal (high).**
+   - **Position.** It is centred in the app window, as every other dialog is. `parent.position`, the window's
+     position on the screen, is not added, because the modal is an embedded window.
+   - **Legibility.** It gets the dialogs' themed panel, for example an `AcceptDialog` with its button hidden
+     or a themed `PanelContainer`. Its text must reach a contrast of at least 4.5:1.
+   - **Capture.** The round-trip scenario adds a shot of it.
+3. **Timeouts and the save's feedback.**
+   - `project.new`, `project.save` and `project.open` wait as long as an open does (`OPEN_TIMEOUT_SEC`).
+     These requests are barriers, and can queue behind an import of up to 600 s.
+   - While a save runs, the status bar reads "Saving <name>…".
+   - **`E_TIMEOUT`, `E_BUSY` and `E_DISCONNECTED`** show as plain sentences, not method names or counts:
+     - "The backend did not answer in time."
+     - "The backend is busy with other work; try again when it finishes."
+     - "The backend is not connected."
+   - **After any failed `project.new`, `project.open` or `project.save`,** the client re-reads `project.get`.
+     If the backend's `project_id` differs from the client's, the client reloads to mirror it. That covers a
+     late `project.new`.
+   - **A failed Save, Open or Open run** also shows its whole sentence in a small message dialog, because the
+     status line cuts long sentences.
+4. **Closing while busy.**
+   - **During a New, Open or Open run,** a close request quits without a further prompt. The prompt was
+     already answered, and an open changes nothing until it replaces the project.
+   - **During a save,** the close waits for the save. The status bar reads "Closing when the save finishes".
+     A successful save then quits. A failed one keeps the window open and shows the failure.
+5. **No work for the new project in the old scene.** On the switch path, `Session` updates its mirror and
+   clears its caches without emitting:
+   - `project_changed`;
+   - `alignments_changed`;
+   - `runs_changed`;
+   - `data_sources_changed`.
+
+   Only `project_state_changed` fires before the reload, for the title. Open COYPU run does not call
+   `set_import_coypu_result`. The reloaded scene's bootstrap (`project.get`, `fetch_runs`) fills the mirror
+   and emits the signals. A test asserts that none of those signals fires between the backend's answer and
+   the reload.
+6. **Dead guards.** `main.gd`'s `is_queued_for_deletion()` checks become `is_inside_tree()`. After
+   `reload_current_scene()`, the old scene is out of the tree at once but is not queued for deletion.
+7. **A backend restart.**
+   - **The trigger:** READY arrives, `project.get` answers `E_NO_PROJECT`, and `Session` still holds a
+     project.
+   - **The client:**
+     - resets `Session` to no project;
+     - reloads;
+     - shows "The backend restarted, so the project was closed. Changes since the last save are lost."
+       When the project was clean, it shows "The backend restarted, so the project was closed." instead.
+   - **Reopening the saved file automatically** is F61 (roadmap).
+8. **Start-up warnings.** An open from `--project` shows the warnings sentence too. The sentence counts
+   correctly: "Opened with 1 warning — see Data sources" and "Opened with 2 warnings — …".
+9. **Tests that can fail.** Each of these removals must fail at least one test:
+   - the `_begin()` busy gate;
+   - the consume-once in `take_startup_project`. Seed `_startup_project` first, because the test command
+     line has no `--project`;
+   - the LineEdit and TextEdit focus gate;
+   - the track-mesh clears;
+   - the window title;
+   - `_add_project_warnings()`;
+   - `_show_notices_of_the_switch()`;
+   - `_remember` after a save;
+   - the key dispatch in `_unhandled_key_input`;
+   - the busy disabling of the File group;
+   - `confirm_close`.
+
+   **Add:**
+   - **`confirm_close` cases:** clean, discard, cancel, a failed save, a successful save, busy in a save, and
+     busy in an open. Give `main.gd` a quit seam, so a test asserts that Cancel neither shuts the backend
+     down nor quits.
+   - **`Backend._exit_tree`:** a second instance in READY, freed, emits DISCONNECTED.
+   - **`_pick`** with `use_native_dialog = false`, through `file_selected` and `canceled`.
+   - **Recent:** a backslash path and a damaged `[recent]` section.
+   - **Text:** the project-warnings popover, the "Opened with" sentence, and the status bar's project field
+     with its tooltip.
+   - **In-flight commands:** strengthen `test_a_command_in_flight_drops_the_next_one`. Assert one prompt and
+     no backend call for the dropped command.
+
+   The worker reruns the list above as mutations and reports each failing test.
+10. **Small items.**
+    - **The Recent shot.** The capture opens the Recent menu one frame after the preset change, so the menu
+      sits under its button.
+    - **The capture's temporary folder.** The driver removes `user://capture_round_trip` when it finishes.
+    - **Recent names.** When two Recent entries share a file name, each shows its parent folder in
+      parentheses.
+    - **Where the file dialogs start.** Save As starts in the project's folder when there is one. Open starts
+      in the folder of the top Recent entry. Otherwise both start in the user's Documents folder.
+    - **`client/assets/icons/LICENSE`** lists the six `file_*` icons.
+    - **`client/README.md`** documents `round_trip`, `recent_menu` and `unsaved_changes`.
+
+Accepted as they are: `Origin` keeps the previous base point until a project has one, because no position is
+shown before that; Open COYPU run… and Recent have no shortcut. Follow-ups in the roadmap:
+- **F60:** `source.list`'s `available` is not read by the client, and the project warnings stay after a
+  re-import repairs a source. This goes to T-156.
+- **F61:** after a backend restart, reopen the saved file automatically.
+
+## Re-review decisions (Part B, 2026-12-02)
+
+The re-review confirmed decisions 1–10 and all eleven mutations. The run measured 584/584, and the visible
+p50 was 0.54 ms against a hidden 0.49 ms. These remain:
+
+1. **The Opening modal can be dismissed.** Escape or its ✕ hides the modal while the open runs. The File
+   group stays disabled, and an Import started then lands in the newly opened project.
+   - **Fix:** `borderless = true` and `dialog_close_on_escape = false`.
+   - **Test:** a close request and `ui_cancel` leave the modal visible.
+2. **The failure dialog does not wrap.** A long sentence made it 2855 px wide, with OK off the screen.
+   - **Fix:** `dialog_autowrap = true`, set at construction, and `popup_centered(Vector2i(560, 0))`.
+   - **Test:** a 400-character sentence fits inside a 1280 px window.
+3. **The exit warning** ("2 resources still in use") comes from
+   `test_the_opening_modal_is_gone_before_the_reload`. Its reload lambda captures `files`, which makes a
+   reference cycle.
+   - **Fix:** capture a `WeakRef`.
+   - **The run must print** no orphaned lambdas, no leaked instances and no resource warning.
+4. **The Engineering File group gets its labels back.**
+   - **The icon-only fallback is withdrawn.** The Engineering preset is the labelled one, and Save should not
+     be found only through a tooltip.
+   - **The File labels** are "New", "Open…", "Save", "Save As…", "Open run…" and "Recent".
+   - **Two other Engineering labels shorten,** and their tooltips keep the full names:
+     - "Import terrain or imagery…" becomes "Import…";
+     - "Export corridor envelope…" becomes "Export envelope…".
+   - **`docked_icon_only`** goes, unless something else uses it.
+   - **The fit test still holds:** the Engineering ribbon fits in 1280 px with at least 24 px to spare.
+5. **The minimum window size** becomes 1280 × 680. On a 1366 × 768 laptop the client area is about 697 px
+   high with the taskbar.
+   - **A capture at 1280 × 680** shows the shell is still usable: nothing overlaps, and the bottom dock and
+     the status bar are visible.
+6. **Tests that still survive a removal.**
+   - **The dialog's start folder:** `_pick` sets `current_dir` from `start_folder(kind)`. Test it through
+     the signals.
+   - **The modal's position:** host the shell in a `Window` placed at (300, 200), and assert that the modal
+     is centred in it. This is the first review's exact regression.
+   - **Decision 8:** `ProjectFiles.open_at_startup` shows the start-up notices itself, so `main.gd` needs no
+     separate call and a unit test covers it.
+   - **Decision 7:** the trigger moves into a static, `ProjectFiles.restart_detected(got: IpcEnvelope,
+     project_id: String) -> bool`, which `main.gd` calls and a unit test covers.
+   - **Not tested, accepted:** `min_size` and `main.gd`'s `is_inside_tree()` guards. The re-review checked
+     both with probes.
+7. **The capture's exact match.** The driver clears the status message after its round-trip save, so the
+   before and after profile shots match exactly again.
+8. **Small items.**
+   - **"Saved <name>"** is cleared when the project turns dirty.
+   - **`stage_project_switch({})`** on the restart path also resets `project_state()`'s `project_id` to "".
+
 ## Invariants
 
 - `domain/` stays pure. The codec and the schema live in `io/project`, and only `server/` knows the wire.
