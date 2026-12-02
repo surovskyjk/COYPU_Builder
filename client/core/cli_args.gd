@@ -11,7 +11,8 @@ extends RefCounted
 ##
 ## `--capture <scenario.json>` and `--capture-out <dir>` (T-125) switch the app into scripted screenshot mode;
 ## see `tools/capture/capture_driver.gd`. `--profile-idealised` (T-137 B) is a switch: the project's vertical profile
-## is marked idealised when it is imported.
+## is marked idealised when it is imported. `--project` takes a `.coypub` (T-145 B), a `.coypu` run or a `.xml`
+## LandXML file; [method project_kind] says which one a path is.
 
 const _SWITCHES := {
 	"--attach": "attach",
@@ -54,6 +55,19 @@ static func parse(args: PackedStringArray) -> Dictionary:
 		result[_FLAGS[arg]] = args[i + 1]
 		i += 2
 	return result
+
+
+## The kind of project a `--project` path names: "coypub" (a project file), "coypu" (a COYPU run) or "xml" (LandXML),
+## by its extension, ignoring case; "" for anything else.
+static func project_kind(path: String) -> String:
+	var lower := path.to_lower()
+	if lower.ends_with(".coypub"):
+		return "coypub"
+	if lower.ends_with(".coypu"):
+		return "coypu"
+	if lower.ends_with(".xml"):
+		return "xml"
+	return ""
 
 
 static func from_cmdline() -> Dictionary:

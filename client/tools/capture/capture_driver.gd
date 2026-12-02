@@ -36,6 +36,9 @@ var _out_dir := ""
 var _scene_is_ready := false
 var _shell: UiShell
 var _background := Color.BLACK
+## T-145 B: the absolute path of the temporary `.coypub` a `round_trip` saves to and reopens (under `user://`, outside the
+## repository), removed when the run ends.
+var _round_trip_file := ""
 
 var _manifest_shots: Array[Dictionary] = []
 var _manifest_perf: Variant = null
@@ -122,7 +125,6 @@ func _capture_all() -> void:
 		return
 
 	var timeline: TimelineState = _main.timeline()
-	var playback: PlaybackController = _main.playback()
 	if timeline == null and not Session.runs().is_empty():
 		_errors.append("playback failed to wire although the project has a run (see the app log)")
 		return
@@ -140,16 +142,64 @@ func _capture_all() -> void:
 	_shell = _main.shell()
 	_shell.set_chrome_visible(false)
 	await _frames(2)
+	if _scenario.has_round_trip() and not await _save_round_trip():
+		return
 
 	# A perf block marked "first" runs before the shots: a shot that frames a whole terrain loads every tile it
 	# shows, and the perf block then has nothing left to stream (T-135 Part B).
 	var perf_first: bool = _scenario.has_perf() and bool(_scenario.perf.get("first", false))
 	if perf_first:
-		await _record_perf(_scenario.perf, timeline)
+		await _record_perf(_scenario.perf, _main.timeline())
 	for shot in _scenario.shots:
-		await _capture_shot(shot, timeline, playback)
+		if _scenario.round_trip_reopens_before(String(shot["name"])) and not await _reopen_round_trip():
+			return
+		await _capture_shot(shot)
 	if _scenario.has_perf() and not perf_first:
-		await _record_perf(_scenario.perf, timeline)
+		await _record_perf(_scenario.perf, _main.timeline())
+
+
+## T-145 B: saves the project to a temporary `.coypub` through the File group (no prompt, no picker), so the shots before
+## the reopen show the project that the reopen loads. Records a failure and returns false.
+func _save_round_trip() -> bool:
+	_round_trip_file = ProjectSettings.globalize_path("user://capture_round_trip/roundtrip.coypub")
+	DirAccess.make_dir_recursive_absolute(_round_trip_file.get_base_dir())
+	if not await _shell.project_files().save_to(_round_trip_file):
+		_errors.append("round trip: the project could not be saved before the reopen")
+		return false
+	# The save's "Saved <name>" line is not part of the project and does not survive the reopen, so the status bar is cleared here:
+	# the shots before and after the reopen then show the same chrome (review item 7).
+	_shell.show_message("")
+	return true
+
+
+## T-145 B: reopens the saved project the way a user does, New and then Open, each a switch that reloads the scene. The
+## driver waits for each reloaded scene before the next step, and the shots after it run on the new scene. Records a
+## failure and returns false.
+func _reopen_round_trip() -> bool:
+	var old := _main
+	await _shell.project_files().new_project()
+	if not await _await_reloaded_main(old):
+		return false
+	old = _main
+	await _shell.project_files().open_file(_round_trip_file)
+	return await _await_reloaded_main(old)
+
+
+## Waits until the scene that replaced `old` has shown its project (T-145 B), then makes it the scene the driver drives.
+## Records a failure after the scenario's ready timeout.
+func _await_reloaded_main(old: Node) -> bool:
+	var deadline_msec := Time.get_ticks_msec() + int(_scenario.ready_timeout_s * 1000.0)
+	while true:
+		var current := get_tree().current_scene
+		if current != null and current != old and current.has_method("is_scene_ready") and bool(current.call("is_scene_ready")):
+			_main = current
+			_shell = _main.shell()
+			return true
+		if Backend.state() == Backend.State.FAILED or Time.get_ticks_msec() > deadline_msec:
+			_errors.append("the reloaded scene did not show its project within ready_timeout_s")
+			return false
+		await get_tree().process_frame
+	return false
 
 
 ## T-135 Part B: the scenario's `imports`, each run through the calls the app itself makes: `import.inspect` for the
@@ -238,7 +288,9 @@ func _wait_for_scene() -> bool:
 	return true
 
 
-func _capture_shot(shot: Dictionary, timeline: TimelineState, playback: PlaybackController) -> void:
+func _capture_shot(shot: Dictionary) -> void:
+	var timeline: TimelineState = _main.timeline()
+	var playback: PlaybackController = _main.playback()
 	var camera_manager: CameraManager = _main.camera_manager()
 	await _pose_ui(shot, String(shot["name"]))
 	if shot.has("time_s"):
@@ -452,6 +504,9 @@ func _pose_ui(block: Dictionary, shot_name := "") -> void:
 	var preset_id := StringName(block["preset"])
 	_shell.apply_preset(preset_id, block.get("panel_opacity", UiPreset.builtin(preset_id).panel_opacity))
 	_shell.set_chrome_visible(true)
+	# The Recent menu opens one frame after the preset change, once the ribbon has laid out, so it sits under its button (T-145 B).
+	if block.get("dialog", "") == "recent_menu":
+		await _frames(1)
 	if block.has("dialog"):
 		var offset := Vector2i(block.get("dialog_offset_px", Vector2.ZERO))
 		if not _shell.show_dialog(StringName(block["dialog"]), offset):
@@ -624,6 +679,12 @@ func _finish() -> void:
 		"skipped": _skipped,
 		"errors": _errors,
 	}
+	if not _round_trip_file.is_empty():
+		if FileAccess.file_exists(_round_trip_file):
+			DirAccess.remove_absolute(_round_trip_file)
+		var folder := _round_trip_file.get_base_dir()
+		if DirAccess.dir_exists_absolute(folder):
+			DirAccess.remove_absolute(folder)
 	var path := _out_dir.path_join("manifest.json")
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file == null:

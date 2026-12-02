@@ -32,13 +32,17 @@ extends Node
 ##
 ## T-137 B: `--profile-idealised` marks the project's vertical profile as idealised when it is imported (the import
 ## params take it), and the playback is handed to the shell's Profile tab, so the cursor follows playback there too.
+##
+## T-145 B: a project switch (New, Open, Open COYPU run, a recent file) reloads this scene. The reloaded scene bootstraps from
+## the backend's project and never re-applies `--project`; the capture driver lives under the tree root and survives the
+## reload. This node also owns the window's close request: `auto_accept_quit` is off, and a confirmed close is the only thing
+## that shuts the backend down.
 
 ## Emitted once, when the corridor is built and -- if the project has a run -- playback is wired.
 signal scene_ready()
 
 @onready var _shell: UiShell = $UiShell
 
-var _project_path := ""
 var _profile_idealised := false
 var _world: Node
 
@@ -57,14 +61,23 @@ var _corridor_built := false
 var _playback_settled := false
 var _scene_ready_emitted := false
 
+## The smallest window the interface fits in (T-145 B, review item 5): 1280 × 680, the client area of a 1366 × 768 laptop screen with
+## the taskbar. The Engineering ribbon fits its width with its File group, and Settings… stays on the screen.
+const MIN_WINDOW_SIZE := Vector2i(1280, 680)
+## Test seam (T-145 B): replaces the quit, so a test sees that a Cancel does not quit. Empty in the application.
+var _quit_seam := Callable()
+
 
 func _ready() -> void:
 	var args := CliArgs.from_cmdline()
-	_project_path = args.get("project", "")
 	_profile_idealised = args.get("profile_idealised", false)
 
+	# The window's close request is this node's alone (T-145 B): it asks about unsaved changes first.
+	get_tree().auto_accept_quit = false
+	get_window().min_size = MIN_WINDOW_SIZE
+
 	var capture_scenario: String = args.get("capture", "")
-	_shell.use_settings(UserSettings.new() if not capture_scenario.is_empty() else UserSettings.for_user())
+	_shell.use_settings(UserSettings.shared_memory() if not capture_scenario.is_empty() else UserSettings.for_user())
 	_world = _shell.world_root()
 
 	Backend.state_changed.connect(_on_backend_state_changed)
@@ -85,12 +98,18 @@ func _ready() -> void:
 	_terrain.set_camera(_camera_manager.active_camera())
 	_camera_manager.mode_changed.connect(_on_camera_mode_changed)
 
-	Backend.start()
+	# A scene reload (T-145 B) finds the backend up already: it starts nothing, and bootstraps from the backend's project.
+	if Backend.state() == Backend.State.DISCONNECTED:
+		Backend.start()
+	elif Backend.state() == Backend.State.READY:
+		_bootstrap_session()
 
-	if not capture_scenario.is_empty():
+	# The capture driver lives under the tree root, so it survives the scene reloads of a project switch (T-145 B).
+	if not capture_scenario.is_empty() and get_tree().root.find_child("CaptureDriver", false, false) == null:
 		var driver := CaptureDriver.new()
-		add_child(driver)
-		driver.start(self, capture_scenario, args.get("capture_out", ""))
+		driver.name = "CaptureDriver"
+		get_tree().root.add_child.call_deferred(driver)
+		driver.start.call_deferred(self, capture_scenario, args.get("capture_out", ""))
 
 
 func camera_manager() -> CameraManager:
@@ -121,10 +140,32 @@ func shell() -> UiShell:
 	return _shell
 
 
+## The close request (T-145 B): the unsaved-changes prompt comes first, and only a confirmed close shuts the backend down and
+## quits. A Cancel keeps the window and the backend as they were.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
-		Backend.shutdown()
-		get_tree().quit()
+		_close_requested()
+
+
+func _close_requested() -> void:
+	if not await _shell.project_files().confirm_close():
+		return
+	if _quit_seam.is_valid():
+		_quit_seam.call()
+		return
+	Backend.shutdown()
+	get_tree().quit()
+
+
+## Test seam (T-145 B, decision 9): what a confirmed close calls instead of quitting.
+func set_quit_seam(seam: Callable) -> void:
+	_quit_seam = seam
+
+
+## Whether the scene has shown its project: the corridor is built and the run, if any, is wired. The capture driver waits
+## for it after a project switch.
+func is_scene_ready() -> bool:
+	return _scene_ready_emitted
 
 
 func _on_camera_mode_changed(_mode: CameraManager.Mode) -> void:
@@ -140,24 +181,35 @@ func _on_backend_state_changed(state: Backend.State) -> void:
 ## project and import it so the status bar has real alignment summaries to show; a `.coypu` archive additionally
 ## carries kinematics runs (T-123 needs one to wire playback), so it goes through `Session.import_coypu`
 ## instead. Otherwise just mirror whatever project the backend already has open (there may be none yet).
+## Runs on every READY of a fresh scene, and once on a reload that finds the backend up (T-145 B). The command-line project
+## is taken once per process ([method Session.take_startup_project]), so a reload or a reconnection never opens it again; what
+## follows mirrors the backend's open project, its runs included.
 func _bootstrap_session() -> void:
-	var lower_path := _project_path.to_lower()
-	if lower_path.ends_with(".xml"):
-		await Backend.request("project.new", {})
-		var landxml_params := {"path": _project_path}
-		if _profile_idealised:
-			landxml_params["profile_idealised"] = true
-		var imported := await Backend.request("import.landxml", landxml_params)
-		if imported.type != "res":
-			push_error("main: import.landxml failed: %s" % str(imported.error))
-	elif lower_path.ends_with(".coypu"):
-		await Backend.request("project.new", {})
-		var imported := await Session.import_coypu(_project_path, {"profile_idealised": true} if _profile_idealised else {})
-		if not imported:
-			push_error("main: import.coypu failed for '%s'" % _project_path)
+	var startup := Session.take_startup_project()
+	match CliArgs.project_kind(startup):
+		"xml":
+			await Backend.request("project.new", {})
+			var landxml_params := {"path": startup}
+			if _profile_idealised:
+				landxml_params["profile_idealised"] = true
+			var imported := await Backend.request("import.landxml", landxml_params)
+			if imported.type != "res":
+				push_error("main: import.landxml failed: %s" % str(imported.error))
+		"coypu":
+			await Backend.request("project.new", {})
+			var imported := await Session.import_coypu(startup, {"profile_idealised": true} if _profile_idealised else {})
+			if not imported:
+				push_error("main: import.coypu failed for '%s'" % startup)
+		"coypub":
+			await _shell.project_files().open_at_startup(startup)
 	var got := await Backend.request("project.get", {})
 	if got.type == "res":
 		Session.set_project_info(got.result)
+	elif ProjectFiles.restart_detected(got, Session.project_id()):
+		# The backend came back without the project the client still shows (T-145 B, decision 7): the scene reloads.
+		_shell.project_files().backend_restarted()
+		return
+	await Session.fetch_runs()
 
 
 ## Builds [TrackCorridor] for the first alignment Session knows about, once (T-121). A later
@@ -166,6 +218,9 @@ func _bootstrap_session() -> void:
 func _on_alignments_changed() -> void:
 	var alignments := Session.alignments()
 	if alignments.is_empty():
+		# Nothing to build: an empty project (a New one, for instance) is shown as soon as it is mirrored (T-145 B).
+		_corridor_built = true
+		_check_scene_ready()
 		return
 	var alignment_id: String = alignments[0].get("alignment_id", "")
 	if alignment_id.is_empty() or alignment_id == _corridor_alignment_id:
@@ -176,9 +231,11 @@ func _on_alignments_changed() -> void:
 
 func _build_track_corridor(alignment_id: String) -> void:
 	var table := await Session.fetch_alignment_table(alignment_id)
-	if table == null:
+	if table == null or not is_inside_tree():
 		return
 	await _corridor.build(alignment_id, table)
+	if not is_inside_tree():
+		return
 	_camera_manager.bind_corridor(_corridor, table)
 	_corridor_built = true
 	_check_scene_ready()
@@ -219,7 +276,7 @@ func _wire_playback(run_summary: Dictionary) -> void:
 	var table := await Session.fetch_alignment_table(alignment_id)
 	var run := await Session.fetch_run_table(run_id)
 	var trainset_dto: Variant = await Session.fetch_trainset(trainset_id)
-	if table == null or run == null or trainset_dto == null:
+	if table == null or run == null or trainset_dto == null or not is_inside_tree():
 		return
 
 	_trainset_node = TrainsetNode.build(trainset_dto as Dictionary)

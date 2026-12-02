@@ -267,10 +267,41 @@ T-140: the product frame around the 3D view. `scene/main.tscn` instances `ui/she
   panel exists once; a later task puts content into `DockPanel.body()` without caring where the panel sits.
   Translucency is the card's own fill alpha only (text and icons stay opaque), 0.4 to 1.0, adjustable live.
 - **`Ribbon`** (`ui/top_bar/ribbon.gd`) is built from one command list (`Ribbon.default_commands()`); a group
-  appears only when a task has put a command in it (Project is absent for now, there are no disabled
-  placeholders). Every command has a tooltip and a shortcut taken from an input action in `project.godot`
+  appears only when a task has put a command in it. Every command has a tooltip and a shortcut taken from an input
+  action in `project.godot`
   (`shell_export_envelope` Ctrl+E, `shell_open_settings` Ctrl+,, and the existing `camera_mode_*` keys 1/2/3). The
   camera buttons are a toggle group that follows `EventBus.camera_changed`, so a key press shows up there.
+- **File group (T-145 B)** comes first in both presets: New (Ctrl+N), Open… (Ctrl+O), Save (Ctrl+S), Save As…
+  (Ctrl+Shift+S), Open COYPU run… and Recent ▸ (up to eight files, most recent first). The shell routes the four
+  shortcuts (`UiShell.file_command_for_key`): they do not fire while a text field has the focus or a dialog or the
+  Recent menu is open. In the Sandbox pill each File command is an icon with its tooltip. In the Engineering ribbon the
+  labels are the short names (New, Open…, Save, Save As…, Open run…, Recent), and the Engineering ribbon fits 1280 px with
+  24 px to spare (the window's `min_size` is 1280 × 680, set by `main.gd`); each tooltip keeps the full name and the shortcut.
+  - `ProjectFiles` (`ui/shell/project_files.gd`) runs the commands. A switch (New, Open, a recent file, Open COYPU run)
+    asks first when the project is dirty (`UnsavedChangesDialog`, "Save changes to <name>?": Save, Don't Save,
+    Cancel; Save on a never-saved project opens Save As, and a cancelled Save As cancels the whole action). The
+    backend call comes next. On success `Session.stage_project_switch` takes the new project without any signal but
+    the title's, and the scene reloads; the reloaded scene bootstraps from `project.get`. On failure nothing reloads,
+    unless the backend holds another project (a late reply): then the client reloads to mirror it. A failed save, open
+    or run shows its whole sentence in the status bar and in a message dialog. `project.new`, `project.save` and
+    `project.open` wait `OPEN_TIMEOUT_SEC` (600 s); a timeout, a busy backend and a lost connection read as plain
+    sentences. Open shows a modal "Opening <name>…" with no cancel, centred in the window and themed like a dialog.
+  - Files: `*.coypub` for Open and Save As (Save As adds the extension when it is missing), `*.coypu` for Open COYPU
+    run. The dialogs are native, and open in the project's folder (Save As) or in the folder of the top Recent entry
+    (Open); otherwise in Documents. Recent entries are kept in `user://settings.cfg` under `[recent]` (`UserSettings`),
+    and two entries with one file name show their parent folder in the menu.
+  - Closing the window goes through `main.gd` alone (`confirm_close`). A dirty project asks first, and a Cancel keeps
+    the window. While a save runs the close waits for it ("Closing when the save finishes"): a saved project quits, a
+    failed save keeps the window. During a New, an Open or an Open run it quits without a prompt. During a prompt or a
+    file picker it is refused. `main.gd`'s `set_quit_seam` is the test seam of the quit; the backend shuts down only on a
+    confirmed close, and `Backend._exit_tree` is the safety net. A backend that comes back without the project closes
+    it: the scene reloads and says what was lost (`ProjectFiles.backend_restarted`).
+  - The window title reads "<name> — COYPU Builder", with "• " before the name when the project is dirty. The status
+    bar's project field shows the name, with the path as its tooltip. The Data sources popover lists the project's
+    warnings under "Project warnings"; a project opened with warnings says "Opened with 1 warning — see Data sources"
+    (or "Opened with N warnings …") once, after the switch.
+  - A scene reload keeps the backend and never reopens `--project`; the capture driver lives under the tree root so it
+    survives a reload. The test seams of `ProjectFiles` replace the backend call, the picker, the prompt and the reload.
 - **Input.** The ribbon and panels stop the mouse; the 3D view receives wheel, drag and the camera keys everywhere
   it is not covered. Typing in a field never reaches the camera.
 - **Status bar** shows the backend state, the project, the CRS and the alignment summary the T-103 overlay showed,
@@ -394,9 +425,15 @@ A scenario is JSON (`tools/capture/scenario.gd` is the parser, and lists every e
   (`p50`/`p95`/`p99`/`max` and counts over 16.7 ms and 33.3 ms). The run must be long enough for it.
 - By default the UI is hidden while capturing (and restored afterwards), so each PNG and its statistics show
   only the 3D render. T-140 adds, per shot, `"ui": "visible"` (default `"hidden"`), `"preset"` (`engineering` or
-  `sandbox`), `"panel_opacity"` (0.4 to 1.0) and `"dialog"` (`envelope_export`, `settings` or `import`, with an optional
-  `dialog_offset_px` `[dx, dy]` to move it) and `"overlay_text"` (a themed box of text at the centre of the 3D view, to
-  prove glyphs);
+  `sandbox`), `"panel_opacity"` (0.4 to 1.0) and `"dialog"` (`envelope_export`, `settings`, `import`, `data_sources`,
+  `recent_menu`, `unsaved_changes` or `opening`, with an optional `dialog_offset_px` `[dx, dy]` to move it) and
+  `"overlay_text"` (a themed box of text at the centre of the 3D view, to prove glyphs). `recent_menu` opens the Recent
+  menu one frame after the preset change, so it sits under its button; `unsaved_changes` poses the File group's prompt
+  and `opening` the modal "Opening <name>…";
+  - `"round_trip": {"reopen_before": "<shot name>"}` (T-145 B) saves the project to a temporary `.coypub` under
+    `user://capture_round_trip` after the imports, and reopens it (New, then Open) just before the named shot, which
+    must exist. The driver clears the status line after the save, which is not project state, then removes the file and its
+    folder when the run ends. The shots before and after the reopen show the same project and so must match;
   - `"import_dialog"` (T-136 Part C2) poses the import dialog, and needs `"ui": "visible"` and `"dialog": "import"`. It is
     an object: `"step"` is `online` (the provider list, no files), `report` (the inspect report), `settings` (Settings)
     or `result` (after the import); `"files"` is a non-empty array of paths for the other steps, and may name

@@ -62,12 +62,26 @@ var _ground_profile_override := Callable()
 var _entities := EntityRegistry.new()
 var _layers := LayerState.new()
 
+## The open project's `ProjectInfoResult` as last given (T-145 B), and its state: `project_id`, `name`, `path` (null
+## until the file is saved) and `dirty`. The state follows the `project.state` event.
+var _project_info: Dictionary = {}
+var _project_state: Dictionary = {"project_id": "", "name": UNTITLED_NAME, "path": null, "dirty": false}
+## The warnings of the last `project.open`: raised again on each open, never saved, kept across the reload (T-145 B).
+var _project_warnings := PackedStringArray()
+## A sentence to show on the next shell, once a reload has replaced the scene that failed to show it (T-145 B).
+var _pending_message := ""
+## The `--project` of the command line, taken once per process (T-145 B). Null until first asked.
+var _startup_project: Variant = null
+
+const UNTITLED_NAME := "Untitled"
+
 
 func _ready() -> void:
 	_layers.layer_changed.connect(_on_layer_changed)
-	EventBus.project_changed.connect(_clear_ground_profiles)
+	EventBus.project_changed.connect(_clear_project_caches)
 	EventBus.alignments_changed.connect(_clear_ground_profiles)
 	EventBus.sources_changed.connect(_on_ground_profile_sources_changed)
+	Backend.event_received.connect(_on_backend_event)
 
 
 func project_id() -> String:
@@ -87,9 +101,18 @@ func alignments() -> Array[Dictionary]:
 ## `result` is a `ProjectInfoResult` dictionary (project.new/project.get/import.landxml's enclosing
 ## project). Also updates Origin's base point and emits EventBus signals.
 func set_project_info(result: Dictionary) -> void:
+	_mirror_project(result)
+	EventBus.project_changed.emit()
+	EventBus.alignments_changed.emit()
+
+
+## The project mirror, without a signal but the project state's (T-145 B): the ids, the CRS, the alignments and the base point.
+## Shared by [method set_project_info] and [method stage_project_switch].
+func _mirror_project(result: Dictionary) -> void:
 	_project_id = result.get("project_id", "")
 	var crs_value: Variant = result.get("crs")
 	_crs = crs_value if crs_value is String else ""
+	_project_info = result.duplicate(true)
 
 	_alignments.clear()
 	for entry: Variant in result.get("alignments", []):
@@ -102,8 +125,99 @@ func set_project_info(result: Dictionary) -> void:
 			base.get("easting", 0.0), base.get("northing", 0.0), base.get("height", 0.0)
 		)
 
-	EventBus.project_changed.emit()
-	EventBus.alignments_changed.emit()
+	# A project that is not there has no id: the mirror's state says so, rather than keeping the old one (review item 8).
+	var state := result.duplicate()
+	state["project_id"] = String(result.get("project_id", ""))
+	set_project_state(state)
+
+
+## The open project's `ProjectInfoResult` as last given to [method set_project_info] or [method replace_project].
+func project_info() -> Dictionary:
+	return _project_info.duplicate(true)
+
+
+## The project's state: `project_id`, `name`, `path` (null until the project is saved) and `dirty`.
+func project_state() -> Dictionary:
+	return _project_state.duplicate()
+
+
+## The project's state from a `project.state` event, or from a `project.save`'s result. Emits
+## [signal EventBus.project_state_changed] only when something changed.
+func set_project_state(state: Dictionary) -> void:
+	var name_value: Variant = state.get("name", UNTITLED_NAME)
+	var next := {
+		"project_id": String(state.get("project_id", _project_state.get("project_id", ""))),
+		"name": String(name_value) if name_value is String and not String(name_value).is_empty() else UNTITLED_NAME,
+		"path": state.get("path"),
+		"dirty": bool(state.get("dirty", false)),
+	}
+	if next == _project_state:
+		return
+	_project_state = next
+	EventBus.project_state_changed.emit()
+
+
+## The project was replaced (`project.new`, `project.open`, or the start of Open COYPU run…, T-145 B). Its runs are
+## dropped (see [method fetch_runs]), the open warnings are stored for the new shell, and the new state is set: that clears
+## the per-project caches, through [signal EventBus.project_changed].
+func replace_project(result: Dictionary, warnings: PackedStringArray) -> void:
+	_runs.clear()
+	_project_warnings = PackedStringArray(warnings)
+	set_project_info(result)
+
+
+## The mirror of a project switch whose scene is about to be reloaded (T-145 B, decision 5): the same state as
+## [method replace_project], but no signal except [signal EventBus.project_state_changed] (for the title). The old scene
+## finds nothing new to react to, and the reloaded scene fills the mirror and emits when it bootstraps.
+func stage_project_switch(result: Dictionary, warnings: PackedStringArray) -> void:
+	_runs.clear()
+	_project_warnings = PackedStringArray(warnings)
+	_drop_project_caches()
+	_mirror_project(result)
+
+
+## The warnings of the last `project.open`, one sentence each; empty after a `project.new`.
+func project_warnings() -> PackedStringArray:
+	return PackedStringArray(_project_warnings)
+
+
+## A sentence the next shell shows, set when the scene is about to be replaced (T-145 B). Taken once.
+func set_pending_message(text: String) -> void:
+	_pending_message = text
+
+
+func take_pending_message() -> String:
+	var text := _pending_message
+	_pending_message = ""
+	return text
+
+
+## The `--project` of the command line, returned the first time only (T-145 B): a scene reload must not open it again.
+func take_startup_project() -> String:
+	if _startup_project == null:
+		_startup_project = String(CliArgs.from_cmdline().get("project", ""))
+	var path := String(_startup_project)
+	_startup_project = ""
+	return path
+
+
+## Coroutine. The runs of the current project (`run.list`) into [method runs]. Emits [signal EventBus.runs_changed] when
+## there are any. A project with no project open is not an error: the list is empty.
+func fetch_runs() -> bool:
+	var envelope := await Backend.request("run.list", {})
+	if envelope.type != "res":
+		if envelope.error.get("code", "") != "E_NO_PROJECT":
+			EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), envelope.error.get("message", ""))
+			return false
+		_runs.clear()
+		return true
+	_runs.clear()
+	for entry: Variant in envelope.result.get("runs", []):
+		if entry is Dictionary:
+			_runs.append(entry)
+	if not _runs.is_empty():
+		EventBus.runs_changed.emit()
+	return true
 
 
 ## `RunSummary` dictionaries (run_id, name, alignment_id, trainset_id, direction, station_start,
@@ -494,19 +608,50 @@ func import_coypu(path: String, params: Dictionary = {}) -> bool:
 	if envelope.type != "res":
 		EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), envelope.error.get("message", ""))
 		return false
+	set_import_coypu_result(envelope.result)
+	return true
 
+
+## Takes the alignments and runs of an `import.coypu` result (`ImportCoypuResult`) into the mirror and emits the signals
+## that wire them. Shared by [method import_coypu] and the File group's Open COYPU run (T-145 B).
+func set_import_coypu_result(result: Dictionary) -> void:
 	_alignments.clear()
-	for entry: Variant in envelope.result.get("alignments", []):
+	for entry: Variant in result.get("alignments", []):
 		if entry is Dictionary:
 			_alignments.append(entry)
 	_runs.clear()
-	for entry: Variant in envelope.result.get("runs", []):
+	for entry: Variant in result.get("runs", []):
 		if entry is Dictionary:
 			_runs.append(entry)
 
 	EventBus.alignments_changed.emit()
 	EventBus.runs_changed.emit()
-	return true
+
+
+## A `project.state` event from the backend (ADR 0003): the title and the unsaved-changes marker follow it.
+func _on_backend_event(envelope: IpcEnvelope) -> void:
+	if envelope.method == "project.state":
+		set_project_state(envelope.result)
+
+
+## Clears every cache that belongs to one project (T-145 B): the alignment, run and trainset tables, the ground profiles, the
+## data sources in view and the imagery warnings. The track-mesh pages go too. The project's warnings and runs are not caches:
+## see [method replace_project] and [method fetch_runs].
+func _clear_project_caches() -> void:
+	_drop_project_caches()
+	EventBus.data_sources_changed.emit()
+
+
+## The clearing of [method _clear_project_caches] without its signal (see [method stage_project_switch]).
+func _drop_project_caches() -> void:
+	_alignment_tables.clear()
+	_run_tables.clear()
+	_trainsets.clear()
+	_track_mesh_pages.clear()
+	_track_mesh_chunk_lists.clear()
+	_clear_ground_profiles()
+	_data_sources.clear()
+	_imagery_warnings = PackedStringArray()
 
 
 func _on_layer_changed(_layer_id: String) -> void:

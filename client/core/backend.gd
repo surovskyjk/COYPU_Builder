@@ -75,8 +75,10 @@ func _ready() -> void:
 	_reconnect_timer.timeout.connect(_on_reconnect_timeout)
 
 
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+## The close request is main.gd's alone (T-145 B): it prompts for unsaved changes, and only a confirmed close shuts the
+## backend down. This is the safety net for a quit that never went through main.gd.
+func _exit_tree() -> void:
+	if _state != State.DISCONNECTED:
 		shutdown()
 
 

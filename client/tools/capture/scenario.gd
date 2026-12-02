@@ -13,7 +13,7 @@ const CAMERAS: Array[String] = ["orbit", "wayside", "cab"]
 ## T-125 captured it) or "visible"; `preset` and `panel_opacity` pose the visible shell; `dialog` opens one.
 const UI_MODES: Array[String] = ["hidden", "visible"]
 const PRESETS: Array[String] = ["engineering", "sandbox"]
-const DIALOGS: Array[String] = ["envelope_export", "settings", "data_sources", "import"]
+const DIALOGS: Array[String] = ["envelope_export", "settings", "data_sources", "import", "recent_menu", "unsaved_changes", "opening"]
 ## T-137 B: the bottom slot's tabs a shot can select (`bottom_tab`), as [method UiShell.select_bottom_tab] names them.
 const BOTTOM_TABS: Array[String] = ["timeline", "profile"]
 ## T-136 Part C2: the steps of an `import_dialog` block, and the keys each part of it takes.
@@ -57,7 +57,9 @@ const LUMA_STD_MIN := 0.005
 const LUMA_MEAN_MIN := 0.05
 const LUMA_MEAN_MAX := 0.95
 
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "round_trip"]
+## The keys of a `round_trip` block (T-145 B).
+const _ROUND_TRIP_KEYS: Array[String] = ["reopen_before"]
 const _SHOT_KEYS: Array[String] = [
 	"name", "camera", "time_s", "focus_station_m", "settle_frames", "orbit_zoom_notches", "orbit_drag_px",
 	"ui", "preset", "panel_opacity", "dialog", "dialog_offset_px", "overlay_text", "source_boundaries",
@@ -88,6 +90,9 @@ var imports: Array[Dictionary] = []
 ## T-137 B: the project's vertical profile is idealised (`--profile-idealised`), which `capture.ps1` passes for a scenario that
 ## sets it. Read by the capture only; the Profile tab shows the note it marks.
 var profile_idealised := false
+## T-145 B: the `round_trip` block. When present the driver saves the project to a temporary `.coypub` after the imports,
+## and reopens it (New, then Open) just before the shot named `reopen_before`. Empty when the file has none.
+var round_trip: Dictionary = {}
 
 var _errors := PackedStringArray()
 
@@ -193,6 +198,15 @@ func _path_texts(entry: Dictionary) -> PackedStringArray:
 		for path: Variant in entry["paths"]:
 			texts.append(String(path))
 	return texts
+
+
+## T-145 B: whether the file asks for a save and reopen of the project, and before which shot.
+func has_round_trip() -> bool:
+	return not round_trip.is_empty()
+
+
+func round_trip_reopens_before(shot_name: String) -> bool:
+	return has_round_trip() and String(round_trip["reopen_before"]) == shot_name
 
 
 func has_perf() -> bool:
@@ -302,6 +316,27 @@ func _read(root: Dictionary) -> void:
 			_read_perf(root["perf"] as Dictionary)
 		else:
 			_errors.append("perf must be an object")
+
+	if root.has("round_trip"):
+		_read_round_trip(root["round_trip"])
+
+
+## T-145 B: the `round_trip` block names the shot before which the project is reopened, and that shot must exist.
+func _read_round_trip(value: Variant) -> void:
+	if not (value is Dictionary):
+		_errors.append("round_trip must be an object")
+		return
+	var block := value as Dictionary
+	_reject_unknown_keys("round_trip", block, _ROUND_TRIP_KEYS)
+	var before: Variant = block.get("reopen_before")
+	if not (before is String) or (before as String).is_empty():
+		_errors.append("round_trip needs reopen_before, the name of the shot it reopens the project before")
+		return
+	for shot in shots:
+		if shot.get("name") == before:
+			round_trip = {"reopen_before": before}
+			return
+	_errors.append("round_trip reopen_before names no shot: %s" % JSON.stringify(before))
 
 
 ## Each entry is one `import.run` parameter object; anything else is an error that names its position.

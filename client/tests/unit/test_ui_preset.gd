@@ -139,6 +139,8 @@ func test_ribbon_holds_only_commands_that_exist() -> void:
 	var ribbon := shell.ribbon()
 	var ids := ribbon.command_ids()
 	assert_array(ids).contains_exactly_in_any_order([
+		Ribbon.CMD_FILE_NEW, Ribbon.CMD_FILE_OPEN, Ribbon.CMD_FILE_SAVE, Ribbon.CMD_FILE_SAVE_AS,
+		Ribbon.CMD_FILE_OPEN_RUN, Ribbon.CMD_FILE_RECENT,
 		Ribbon.CMD_IMPORT_SOURCES, Ribbon.CMD_EXPORT_ENVELOPE, Ribbon.CMD_CAMERA_ORBIT, Ribbon.CMD_CAMERA_WAYSIDE,
 		Ribbon.CMD_CAMERA_CAB, Ribbon.CMD_SOURCE_BOUNDARIES, Ribbon.CMD_SETTINGS,
 	])
@@ -146,9 +148,11 @@ func test_ribbon_holds_only_commands_that_exist() -> void:
 		var command_button := ribbon.button(id)
 		assert_bool(command_button.disabled).is_false()
 		assert_str(command_button.tooltip_text).is_not_empty()
-		assert_object(command_button.shortcut).is_not_null()
+		# A File command's shortcut is routed by the shell (T-145 B), so its button carries none of its own.
+		if not String(id).begins_with("file."):
+			assert_object(command_button.shortcut).is_not_null()
 		assert_object(command_button.icon).is_not_null()
-	assert_object(ribbon.find_child("ProjectGroup", true, false)).is_null()
+	assert_object(ribbon.find_child("FileGroup", true, false)).is_not_null()
 	assert_object(ribbon.find_child("ImportGroup", true, false)).is_not_null()
 
 
@@ -347,8 +351,8 @@ func test_sandbox_timeline_is_a_real_pill_and_the_view_is_full_bleed() -> void:
 
 func test_export_result_reaches_the_status_bar() -> void:
 	var shell := await _make_shell()
-	var summary := "Envelope written: a.geojson (C:/o) | 12.50 km² | 321 vertices"
-	shell.export_dialog().exported.emit({"files": ["C:/o/a.geojson"]}, summary)
+	var summary := "Envelope written: a.geojson (/out) | 12.50 km² | 321 vertices"
+	shell.export_dialog().exported.emit({"files": ["/out/a.geojson"]}, summary)
 	assert_str(shell.status_message_text()).is_equal(summary)
 
 

@@ -44,6 +44,18 @@ const _STATE_OK_COLOR := Color("16A34A")
 const _STATE_BAD_COLOR := Color("DC2626")
 const _STATE_PENDING_COLOR := Color("D97706")
 
+## The Project warnings of a `project.open` (T-145 B): a heading in the popover, and the status line the reloaded shell shows once.
+const PROJECT_WARNINGS_TITLE := "Project warnings"
+const OPEN_WARNINGS_TEXT := "Opened with %d warnings — see Data sources"
+const OPEN_WARNING_TEXT := "Opened with 1 warning — see Data sources"
+## The File-group shortcuts (T-145 B): the input action each takes, and the command it runs.
+const FILE_SHORTCUTS := {
+	ProjectFiles.SHORTCUT_NEW: Ribbon.CMD_FILE_NEW,
+	ProjectFiles.SHORTCUT_OPEN: Ribbon.CMD_FILE_OPEN,
+	ProjectFiles.SHORTCUT_SAVE: Ribbon.CMD_FILE_SAVE,
+	ProjectFiles.SHORTCUT_SAVE_AS: Ribbon.CMD_FILE_SAVE_AS,
+}
+
 const DATA_POPOVER_SIZE := Vector2i(480, 300)
 ## The popover is as tall as its entries (T-135 Part C review), never taller than this share of the window; past that
 ## its list scrolls. The list is at least [constant POPOVER_LIST_MIN_PX] tall.
@@ -120,6 +132,8 @@ var popover_window_height := 0.0
 var _export_dialog: EnvelopeExportDialog
 var _import_dialog: ImportDialog
 var _settings_dialog: SettingsDialog
+var _project_files: ProjectFiles
+var _window_title := ""
 
 
 func _ready() -> void:
@@ -157,9 +171,15 @@ func _ready() -> void:
 	_settings_dialog.opacity_slider().drag_ended.connect(func(_changed: bool) -> void: _settings.save())
 	add_child(_settings_dialog)
 
+	_project_files = ProjectFiles.new()
+	_project_files.setup(self)
+	_project_files.settings = _settings
+	_project_files.busy_changed.connect(_on_file_busy_changed)
+
 	Backend.state_changed.connect(func(_state: Backend.State) -> void: _refresh_status())
 	EventBus.project_changed.connect(_refresh_status)
 	EventBus.alignments_changed.connect(_refresh_status)
+	EventBus.project_state_changed.connect(_on_project_state_changed)
 	EventBus.camera_changed.connect(_on_camera_changed)
 	EventBus.data_sources_changed.connect(_on_data_sources_changed)
 	EventBus.status_message.connect(show_message)
@@ -168,7 +188,8 @@ func _ready() -> void:
 	apply_preset(_settings.preset_id(), _settings.panel_opacity())
 	set_source_boundaries(_settings.terrain_source_boundaries())
 	_on_data_sources_changed()
-	_refresh_status()
+	_on_project_state_changed()
+	show_switch_notices()
 
 
 # --- accessors --------------------------------------------------------------------------------------------
@@ -239,6 +260,16 @@ func settings() -> UserSettings:
 	return _settings
 
 
+## The File group's workflow (T-145 B): New, Open, Save, Save As, Open COYPU run and Recent.
+func project_files() -> ProjectFiles:
+	return _project_files
+
+
+## The window title the shell last set, "<name> — COYPU Builder" with "• " when the project is dirty (T-145 B).
+func current_window_title() -> String:
+	return _window_title
+
+
 func export_dialog() -> EnvelopeExportDialog:
 	return _export_dialog
 
@@ -258,6 +289,8 @@ func is_chrome_visible() -> bool:
 ## Uses `settings` for the preference reads and writes, and applies what they say.
 func use_settings(settings: UserSettings) -> void:
 	_settings = settings
+	if _project_files != null:
+		_project_files.settings = settings
 	apply_preset(_settings.preset_id(), _settings.panel_opacity())
 	set_source_boundaries(_settings.terrain_source_boundaries())
 
@@ -394,6 +427,15 @@ func show_dialog(dialog_name: StringName, offset: Vector2i = Vector2i.ZERO) -> b
 		&"data_sources":
 			show_data_sources(offset)
 			return true
+		&"unsaved_changes":
+			_project_files.show_prompt_preview()
+			window = _project_files.prompt()
+		&"opening":
+			_project_files.show_opening_preview(String(Session.project_state().get("name", "Untitled")))
+			window = _project_files.opening_window()
+		&"recent_menu":
+			_project_files.open_recent_menu(_ribbon.button(Ribbon.CMD_FILE_RECENT))
+			return true
 		_:
 			return false
 	window.position += offset
@@ -404,12 +446,26 @@ func close_dialogs() -> void:
 	_export_dialog.hide()
 	_import_dialog.hide()
 	_settings_dialog.hide()
+	_project_files.dismiss_prompt()
+	_project_files.dismiss_failure()
+	_project_files.dismiss_opening()
+	_project_files.close_recent_menu()
 	close_data_sources()
 
 
 ## The Data sources popover (T-135 Part B): one entry per source in view with its full attribution and notices.
 func data_sources_popover() -> PopupPanel:
 	return _data_popover
+
+
+## The text of every label in the Data sources popover, in order (the tests read the entries through it).
+func popover_texts() -> PackedStringArray:
+	var texts := PackedStringArray()
+	if _popover_entries == null:
+		return texts
+	for child in _popover_entries.find_children("*", "Label", true, false):
+		texts.append((child as Label).text)
+	return texts
 
 
 ## Opens the popover above the right end of the status bar, moved by `offset` (capture use, as for the dialogs).
@@ -507,7 +563,9 @@ func chrome_rects() -> Array[Rect2]:
 			rects.append((_panels[panel_id] as Control).get_global_rect())
 	if _overlay != null:
 		rects.append(_overlay.get_global_rect())
-	for window: Window in [_export_dialog, _import_dialog, _settings_dialog]:
+	var windows: Array[Window] = [_export_dialog, _import_dialog, _settings_dialog, _project_files.recent_menu()]
+	windows.append_array(_project_files.windows())
+	for window: Window in windows:
 		if window.visible:
 			rects.append(Rect2(Vector2(window.position) - Vector2(1.0, 36.0), Vector2(window.size) + Vector2(2.0, 37.0)))
 	if _data_popover != null and _data_popover.visible:
@@ -648,8 +706,85 @@ func _set_rect(control: Control, rect: Rect2) -> void:
 	control.size = rect.size
 
 
+## The File-group shortcut for a key press, or &"" when the key is not one or may not fire now (T-145 B): a text field has the
+## focus, a dialog or the Recent menu is open, or a project switch is in flight.
+func file_command_for_key(event: InputEventKey) -> StringName:
+	var action := ProjectFiles.action_for_key(event)
+	if action.is_empty() or not _file_shortcuts_allowed():
+		return &""
+	return FILE_SHORTCUTS[action]
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not (event is InputEventKey):
+		return
+	var command := file_command_for_key(event as InputEventKey)
+	if command.is_empty():
+		return
+	get_viewport().set_input_as_handled()
+	_on_command(command)
+
+
+func _file_shortcuts_allowed() -> bool:
+	if _project_files.is_busy():
+		return false
+	var focus := get_viewport().gui_get_focus_owner()
+	if focus is LineEdit or focus is TextEdit:
+		return false
+	for window: Window in [_export_dialog, _import_dialog, _settings_dialog, _project_files.recent_menu()]:
+		if window.visible:
+			return false
+	for window: Window in _project_files.windows():
+		if window.visible:
+			return false
+	return not _data_popover.visible
+
+
+func _on_file_busy_changed(busy: bool) -> void:
+	_ribbon.set_group_enabled(Ribbon.FILE_GROUP, not busy)
+
+
+func _on_project_state_changed() -> void:
+	var state := Session.project_state()
+	_window_title = ProjectFiles.window_title(String(state.get("name", "")), bool(state.get("dirty", false)))
+	# The "Saved <name>" line does not outlive the change that makes the project dirty again (review item 8).
+	if bool(state.get("dirty", false)) and status_message_text() == ProjectFiles.SAVED_TEXT % String(state.get("name", "")):
+		show_message("")
+	get_window().title = _window_title
+	_refresh_status()
+
+
+## The status line of a project opened with `count` warnings: "Opened with 1 warning…", "Opened with 2 warnings…".
+static func open_warnings_text(count: int) -> String:
+	return OPEN_WARNING_TEXT if count == 1 else OPEN_WARNINGS_TEXT % count
+
+
+## What a shell says about the switch that made it (T-145 B): the warnings of an open, then a sentence that a failed open, run
+## import or restart left for it (decision 3). The sentence is the more important one, so it is shown last, in the status bar and
+## in the message dialog. A start-up open calls it once its project is open.
+func show_switch_notices() -> void:
+	var warnings := Session.project_warnings()
+	if not warnings.is_empty():
+		show_message(open_warnings_text(warnings.size()))
+	var pending := Session.take_pending_message()
+	if not pending.is_empty():
+		_project_files.show_failure(pending)
+
+
 func _on_command(id: StringName) -> void:
 	match id:
+		Ribbon.CMD_FILE_NEW:
+			_project_files.new_project()
+		Ribbon.CMD_FILE_OPEN:
+			_project_files.open_project()
+		Ribbon.CMD_FILE_SAVE:
+			_project_files.save_project()
+		Ribbon.CMD_FILE_SAVE_AS:
+			_project_files.save_project_as()
+		Ribbon.CMD_FILE_OPEN_RUN:
+			_project_files.open_coypu_run()
+		Ribbon.CMD_FILE_RECENT:
+			_project_files.open_recent_menu(_ribbon.button(Ribbon.CMD_FILE_RECENT))
 		Ribbon.CMD_IMPORT_SOURCES:
 			open_import_dialog()
 		Ribbon.CMD_EXPORT_ENVELOPE:
@@ -671,10 +806,10 @@ func _on_data_sources_changed() -> void:
 	if _status_sources == null:
 		return
 	var entries := Session.data_sources()
-	var warned := not Session.imagery_warnings().is_empty()
+	var warned := not Session.imagery_warnings().is_empty() or not Session.project_warnings().is_empty()
 	var summary := attribution_summary(entries)
 	if entries.is_empty() and warned:
-		summary = IMAGERY_WARNINGS_TITLE
+		summary = IMAGERY_WARNINGS_TITLE if not Session.imagery_warnings().is_empty() else PROJECT_WARNINGS_TITLE
 	var shown := not entries.is_empty() or warned
 	_status_sources_separator.visible = shown
 	_status_sources.visible = shown
@@ -766,7 +901,7 @@ func _refresh_data_popover() -> void:
 			inner.queue_free()
 		child.queue_free()
 	var entries := Session.data_sources()
-	if entries.is_empty() and Session.imagery_warnings().is_empty():
+	if entries.is_empty() and Session.imagery_warnings().is_empty() and Session.project_warnings().is_empty():
 		_popover_entries.add_child(_wrapped_label(POPOVER_EMPTY, &"HintLabel"))
 	for entry: Variant in entries:
 		var source := entry as Dictionary
@@ -784,6 +919,7 @@ func _refresh_data_popover() -> void:
 		var notices: PackedStringArray = source.get("notices", PackedStringArray())
 		for notice in notices:
 			_popover_entries.add_child(_wrapped_label(notice, &"HintLabel"))
+	_add_project_warnings()
 	_add_imagery_warnings()
 
 
@@ -819,6 +955,19 @@ static func licence_line(source: Dictionary) -> String:
 		if notice.contains(licence):
 			return ""
 	return LICENCE_PREFIX + licence
+
+
+## The warnings of the last project open (T-145 B), under their own heading: a source the file did not open with its data
+## is named here, with its reason.
+func _add_project_warnings() -> void:
+	var warnings := Session.project_warnings()
+	if warnings.is_empty():
+		return
+	if _popover_entries.get_child_count() > 0:
+		_popover_entries.add_child(HSeparator.new())
+	_popover_entries.add_child(_wrapped_label(PROJECT_WARNINGS_TITLE, &"HintLabel"))
+	for warning in warnings:
+		_popover_entries.add_child(_wrapped_label(warning, &""))
 
 
 ## The imagery warnings of the last listing, under one heading after the entries (also when no entry is shown). Each
@@ -967,8 +1116,12 @@ func _refresh_status() -> void:
 	_status_backend.add_theme_color_override(&"font_color", _state_color(state))
 	_status_backend.tooltip_text = "Server %s, protocol %d" % [Backend.server_version(), Backend.protocol_version()]
 
+	# The project field shows the project's name, and its path as the tooltip (T-145 B).
 	var project_id := Session.project_id()
-	_status_project.text = "Project: %s" % (project_id if not project_id.is_empty() else "none")
+	var project_now := Session.project_state()
+	_status_project.text = "Project: %s" % (String(project_now.get("name", "")) if not project_id.is_empty() else "none")
+	var path_value: Variant = project_now.get("path")
+	_status_project.tooltip_text = String(path_value) if path_value != null else "Not saved yet"
 	var crs := Session.crs()
 	_status_crs.text = "CRS: %s" % (crs if not crs.is_empty() else "none")
 

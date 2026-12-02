@@ -1,0 +1,687 @@
+class_name ProjectFiles
+extends RefCounted
+## The File group's behaviour (T-145 B): New, Open…, Save, Save As…, Open COYPU run… and the Recent list. [UiShell] owns
+## one, routes the ribbon's commands and the shortcuts to it, and passes it the recent-file settings.
+##
+## Every command that replaces the open project runs in one order (T-145 Part B, decision 4): the unsaved-changes prompt
+## (only when the project is dirty), the backend call, and on success [method Session.stage_project_switch], then a reload of
+## the main scene. The reloaded scene mirrors the backend's project. On failure nothing is reloaded, unless the backend holds a
+## different project than the client does (decision 3), and the backend's sentence goes to the status bar, and to a message
+## dialog for a save or an open. A command in flight disables the File group ([signal busy_changed]), and a command that
+## arrives meanwhile is dropped. A reload keeps the group disabled: the scene that holds this object is being replaced.
+##
+## Closing the window (decision 4) is asked through [method confirm_close]: while a save runs the close waits for it; during
+## a New, an Open or an Open run it is allowed at once; during a prompt or a file picker it is refused.
+##
+## Save on a project that was never saved opens Save As first, and a cancelled Save As cancels the whole action. Save on a
+## clean project still saves. Every path written to the recent list is one the user chose; a recent entry whose file has gone
+## is removed when it is chosen, with "<path> no longer exists".
+##
+## The seams below are for the tests: nothing in the application sets them. Each replaces one call (the backend request,
+## the file picker, the prompt, the reload) with a Callable of the same shape.
+
+signal busy_changed(busy: bool)
+## Emitted when a save ends, with whether it saved. A close request that arrives during a save waits for this.
+signal save_settled(saved: bool)
+
+const DEFAULT_TIMEOUT_SEC := 30.0
+## `project.new`, `project.save` and `project.open` are barriers and can queue behind an import of up to 600 s (decision 3).
+const OPEN_TIMEOUT_SEC := 600.0
+const IMPORT_TIMEOUT_SEC := 600.0
+const SAVE_EXTENSION := ".coypub"
+const OPENING_WIDTH_PX := 360
+const OPENING_HEIGHT_PX := 96
+## The width of the message dialog of a failure: a long sentence wraps inside it (review item 2).
+const FAILURE_WIDTH_PX := 560
+const OPENING_TEXT := "Opening %s…"
+const UNTITLED := "Untitled"
+const NO_RECENT_TEXT := "No recent files"
+const NO_LONGER_TEXT := "%s no longer exists"
+const SAVING_TEXT := "Saving %s…"
+const SAVED_TEXT := "Saved %s"
+const CLOSING_AFTER_SAVE_TEXT := "Closing when the save finishes"
+const RESTART_DIRTY_TEXT := "The backend restarted, so the project was closed. Changes since the last save are lost."
+const RESTART_CLEAN_TEXT := "The backend restarted, so the project was closed."
+const ERROR_CODE_FALLBACK := "E_INTERNAL"
+const TITLE_SUFFIX := " — COYPU Builder"
+const DIRTY_MARK := "• "
+## The plain sentences of the backend's local failures (decision 3): no method name and no count.
+const SENTENCE_BY_CODE := {
+	"E_TIMEOUT": "The backend did not answer in time.",
+	"E_BUSY": "The backend is busy with other work; try again when it finishes.",
+	"E_DISCONNECTED": "The backend is not connected.",
+}
+
+const PICK_OPEN := &"open"
+const PICK_SAVE := &"save"
+const PICK_RUN := &"run"
+
+## Shortcut action names (project.godot) to the action the File group takes. Used by the shell, which decides whether a
+## shortcut may fire at all (see [UiShell]).
+const SHORTCUT_NEW := &"shell_new"
+const SHORTCUT_OPEN := &"shell_open"
+const SHORTCUT_SAVE := &"shell_save"
+const SHORTCUT_SAVE_AS := &"shell_save_as"
+const SHORTCUT_ACTIONS: Array[StringName] = [SHORTCUT_NEW, SHORTCUT_OPEN, SHORTCUT_SAVE, SHORTCUT_SAVE_AS]
+
+## The settings the recent list is kept in. Set by [UiShell] when it takes its settings; empty means no list.
+var settings: UserSettings
+
+var _host: Node
+var _busy := false
+var _reloading := false
+var _prompting := false
+var _picking := false
+var _saving := false
+var _prompt: UnsavedChangesDialog
+var _failure: AcceptDialog
+var _open_dialog: FileDialog
+var _save_dialog: FileDialog
+var _run_dialog: FileDialog
+var _recent_menu: PopupMenu
+var _recent_paths := PackedStringArray()
+var _opening: AcceptDialog
+var _opening_rect := Rect2i()
+var _opening_wanted := false
+
+var _request_override := Callable()
+var _pick_override := Callable()
+var _prompt_override := Callable()
+var _reload_override := Callable()
+
+
+## The window title for a project: "<name> — COYPU Builder", with "• " before the name when the project is dirty.
+static func window_title(project_name: String, dirty: bool) -> String:
+	return "%s%s%s" % [DIRTY_MARK if dirty else "", project_name, TITLE_SUFFIX]
+
+
+## The File-group action of a shortcut key press, or &"" for any other key. Only the four File shortcuts match, and each
+## matches its exact modifiers, so Ctrl+S does not also fire Save As.
+static func action_for_key(event: InputEventKey) -> StringName:
+	if event == null or not event.pressed or event.echo:
+		return &""
+	for action: StringName in SHORTCUT_ACTIONS:
+		if event.is_action_pressed(action, false, true):
+			return action
+	return &""
+
+
+## The labels of the Recent menu (T-145 B): each path's file name, and where two entries share a file name, its parent
+## folder too, in parentheses. Backslashes count as separators.
+static func recent_labels(paths: PackedStringArray) -> PackedStringArray:
+	var counts := {}
+	for path in paths:
+		var name := _file_name(path)
+		counts[name] = int(counts.get(name, 0)) + 1
+	var labels := PackedStringArray()
+	for path in paths:
+		var name := _file_name(path)
+		var folder := _folder_name(path)
+		if int(counts[name]) > 1 and not folder.is_empty():
+			labels.append("%s (%s)" % [name, folder])
+		else:
+			labels.append(name)
+	return labels
+
+
+static func _normalised(path: String) -> String:
+	return path.replace("\\", "/")
+
+
+static func _file_name(path: String) -> String:
+	return _normalised(path).get_file()
+
+
+static func _folder_name(path: String) -> String:
+	return _normalised(path).get_base_dir().get_file()
+
+
+## Builds the dialogs as children of `host`, which must be in the tree (the shell does this in its own `_ready`).
+func setup(host: Node) -> void:
+	_host = host
+	_prompt = UnsavedChangesDialog.new()
+	host.add_child(_prompt)
+	_failure = AcceptDialog.new()
+	_failure.name = "FileFailure"
+	_failure.title = "COYPU Builder"
+	_failure.dialog_autowrap = true
+	# The window keeps the size popup_centered gives it; by default it shrinks to its content, which wraps to nothing (review item 2).
+	_failure.wrap_controls = false
+	_failure.min_size = Vector2i(FAILURE_WIDTH_PX, 0)
+	host.add_child(_failure)
+	_open_dialog = _file_dialog(FileDialog.FILE_MODE_OPEN_FILE, "Open a COYPU Builder project", "*.coypub", "COYPU Builder project")
+	_save_dialog = _file_dialog(FileDialog.FILE_MODE_SAVE_FILE, "Save the project as", "*.coypub", "COYPU Builder project")
+	_run_dialog = _file_dialog(FileDialog.FILE_MODE_OPEN_FILE, "Open a COYPU run", "*.coypu", "COYPU run")
+	_recent_menu = PopupMenu.new()
+	_recent_menu.name = "RecentFiles"
+	host.add_child(_recent_menu)
+	_recent_menu.id_pressed.connect(_on_recent_chosen)
+
+
+func is_busy() -> bool:
+	return _busy
+
+
+## The unsaved-changes prompt, for the capture driver and the tests.
+func prompt() -> UnsavedChangesDialog:
+	return _prompt
+
+
+## The message dialog of a failed save, open or run (decision 3), for the tests.
+func failure_dialog() -> AcceptDialog:
+	return _failure
+
+
+## The modal "Opening <name>…" while it is shown, else null (decision 2).
+func opening_window() -> AcceptDialog:
+	return _opening if _opening != null and is_instance_valid(_opening) and _opening.visible else null
+
+
+## The Recent menu, for the capture driver and the tests.
+func recent_menu() -> PopupMenu:
+	return _recent_menu
+
+
+## The file picker of one kind, for the tests.
+func picker(kind: StringName) -> FileDialog:
+	return _dialog_for(kind)
+
+
+## The windows this object holds that can be open, so the capture driver can mask them as chrome.
+func windows() -> Array[Window]:
+	var found: Array[Window] = [_prompt, _failure]
+	if opening_window() != null:
+		found.append(_opening)
+	return found
+
+
+## Shows the unsaved-changes prompt for the open project without waiting (a capture pose).
+func show_prompt_preview() -> void:
+	_prompt.show_prompt(_project_name())
+
+
+func dismiss_prompt() -> void:
+	_prompt.dismiss()
+
+
+func close_recent_menu() -> void:
+	_recent_menu.hide()
+
+
+func dismiss_failure() -> void:
+	_failure.hide()
+
+
+## Shows the modal "Opening <name>…" without a call behind it (a capture pose). [method dismiss_opening] takes it away.
+func show_opening_preview(stem: String) -> void:
+	_show_opening(stem)
+
+
+func dismiss_opening() -> void:
+	_hide_opening()
+
+
+## Shows a failure's whole sentence: in the status bar, and in the message dialog (decision 3).
+func show_failure(text: String) -> void:
+	EventBus.status_message.emit(text)
+	_failure.dialog_text = text
+	_failure.popup_centered(Vector2i(FAILURE_WIDTH_PX, 0))
+
+
+## Opens the Recent menu below `anchor`: up to eight entries, the file names (see [method recent_labels]), with the full path as
+## each tooltip.
+func open_recent_menu(anchor: Control) -> void:
+	_recent_menu.clear()
+	_recent_paths = settings.recent_files() if settings != null else PackedStringArray()
+	if _recent_paths.is_empty():
+		_recent_menu.add_item(NO_RECENT_TEXT, 0)
+		_recent_menu.set_item_disabled(0, true)
+	var labels := recent_labels(_recent_paths)
+	for index in _recent_paths.size():
+		_recent_menu.add_item(labels[index], index)
+		_recent_menu.set_item_tooltip(index, _recent_paths[index])
+	# An explicit rectangle: a plain popup() keeps the menu where it last was, not under the button (decision 10).
+	var rect := anchor.get_global_rect()
+	var at := Vector2i(int(rect.position.x), int(rect.end.y))
+	_recent_menu.popup(Rect2i(at, Vector2i(_recent_menu.get_contents_minimum_size())))
+
+
+## The folder a file dialog starts in (decision 10): Save As starts in the project's folder when there is one, Open and Open
+## COYPU run in the folder of the top Recent entry. Otherwise both start in the user's Documents folder.
+func start_folder(kind: StringName) -> String:
+	var candidate := ""
+	if kind == PICK_SAVE:
+		var stored: Variant = Session.project_state().get("path")
+		if stored != null and not String(stored).is_empty():
+			candidate = _normalised(String(stored)).get_base_dir()
+	elif settings != null and not settings.recent_files().is_empty():
+		candidate = _normalised(settings.recent_files()[0]).get_base_dir()
+	if not candidate.is_empty() and DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(candidate)):
+		return candidate
+	return OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)
+
+
+## Test seams (see the class comment).
+func set_request_override(override: Callable) -> void:
+	_request_override = override
+
+
+func set_pick_override(override: Callable) -> void:
+	_pick_override = override
+
+
+func set_prompt_override(override: Callable) -> void:
+	_prompt_override = override
+
+
+func set_reload_override(override: Callable) -> void:
+	_reload_override = override
+
+
+# --- commands ------------------------------------------------------------------------------------------------
+
+## New: the prompt, then `project.new`.
+func new_project() -> void:
+	if not _begin():
+		return
+	if await _confirm_discard():
+		var envelope := await _call("project.new", {}, OPEN_TIMEOUT_SEC)
+		if envelope.type == "res":
+			Session.stage_project_switch(envelope.result, PackedStringArray())
+			_reload()
+		else:
+			await _after_failure(envelope, true, false)
+	_end()
+
+
+## Open…: the prompt, the file picker, then the open.
+func open_project() -> void:
+	if not _begin():
+		return
+	if await _confirm_discard():
+		var path := await _pick(PICK_OPEN)
+		if not path.is_empty():
+			await _open_path(path, true)
+	_end()
+
+
+## One entry of the Recent menu. A file that has gone is removed from the list and reported, and nothing else happens.
+func open_recent(path: String) -> void:
+	if not FileAccess.file_exists(path):
+		_forget(path)
+		EventBus.status_message.emit(NO_LONGER_TEXT % path)
+		return
+	open_file(path)
+
+
+## Opens a `.coypub` at `path` with the prompt and no file picker: the path a recent entry or a test names.
+func open_file(path: String) -> void:
+	if not _begin():
+		return
+	if await _confirm_discard():
+		await _open_path(path, true)
+	_end()
+
+
+## Open COYPU run…: the prompt, the file picker, then a new project with the run imported into it.
+func open_coypu_run() -> void:
+	if not _begin():
+		return
+	if await _confirm_discard():
+		var path := await _pick(PICK_RUN)
+		if not path.is_empty():
+			await _open_run(path)
+	_end()
+
+
+## Save: a never-saved project opens Save As; any other project is saved to its file, clean or not.
+func save_project() -> void:
+	if not _begin():
+		return
+	await _save_current()
+	_end()
+
+
+func save_project_as() -> void:
+	if not _begin():
+		return
+	await _save_as()
+	_end()
+
+
+## Saves to `path` without a picker or a prompt (the capture driver's round trip).
+func save_to(path: String) -> bool:
+	if not _begin():
+		return false
+	var saved := await _save_to(path)
+	_end()
+	return saved
+
+
+## Asked when the window closes (decision 4). True when the app may quit now. During a save it waits for the save: a saved
+## project quits, a failed save keeps the window. During a New, an Open or an Open run it is true at once, because the prompt
+## was answered and the open changes nothing until it replaces the project. During a prompt or a file picker it is false.
+## When idle it asks the prompt as a save would: clean is true, Cancel and a failed save are false.
+func confirm_close() -> bool:
+	if _prompting or _picking:
+		return false
+	if _saving:
+		EventBus.status_message.emit(CLOSING_AFTER_SAVE_TEXT)
+		var saved: bool = await save_settled
+		return saved
+	if _busy:
+		return true
+	if not _begin():
+		return false
+	var allowed := await _confirm_discard()
+	_end()
+	return allowed
+
+
+## Opens the `.coypub` named on the command line, at start-up: no prompt (nothing is open yet), no reload (the scene is
+## already the one that shows it). The caller answers for the scene.
+## The notices of the open (the warnings, and a pending sentence) are shown here too, so the caller needs no call of its own.
+func open_at_startup(path: String) -> bool:
+	var opened := await _open_path(path, false)
+	if opened and _host.has_method("show_switch_notices"):
+		_host.call("show_switch_notices")
+	return opened
+
+
+## Whether a `project.get` answer means the backend came back without the project the client still holds (decision 7): an
+## `E_NO_PROJECT` error while `project_id` names a project.
+static func restart_detected(got: IpcEnvelope, project_id: String) -> bool:
+	return got.type == "err" and String(got.error.get("code", "")) == "E_NO_PROJECT" and not project_id.is_empty()
+
+
+## The backend came back without the project (decision 7): the client has no project, the scene reloads, and a sentence says
+## whether unsaved changes were lost.
+func backend_restarted() -> void:
+	var dirty := bool(Session.project_state().get("dirty", false))
+	Session.stage_project_switch({}, PackedStringArray())
+	Session.set_pending_message(RESTART_DIRTY_TEXT if dirty else RESTART_CLEAN_TEXT)
+	_reload()
+
+
+# --- the switch ----------------------------------------------------------------------------------------------
+
+func _begin() -> bool:
+	if _busy:
+		return false
+	_busy = true
+	busy_changed.emit(true)
+	return true
+
+
+## `_reloading` keeps the group disabled, because the scene that owns this object is being replaced.
+func _end() -> void:
+	if _reloading:
+		return
+	_busy = false
+	busy_changed.emit(false)
+
+
+func _confirm_discard() -> bool:
+	var state := Session.project_state()
+	if not bool(state.get("dirty", false)):
+		return true
+	var choice: StringName = await _ask_prompt(_project_name())
+	if choice == UnsavedChangesDialog.CHOICE_DISCARD:
+		return true
+	if choice == UnsavedChangesDialog.CHOICE_SAVE:
+		return await _save_current()
+	return false
+
+
+func _ask_prompt(project_name: String) -> StringName:
+	_prompting = true
+	var answer: StringName
+	if _prompt_override.is_valid():
+		var replaced: Variant = await _prompt_override.call(project_name)
+		answer = StringName(replaced)
+	else:
+		answer = await _prompt.ask(project_name)
+	_prompting = false
+	return answer
+
+
+## `project.open` and the switch it makes. Returns whether the project opened. A reload follows an open that replaces the scene.
+func _open_path(path: String, reload: bool) -> bool:
+	_show_opening(_stem(path))
+	var envelope := await _call("project.open", {"path": path}, OPEN_TIMEOUT_SEC)
+	_hide_opening()
+	if envelope.type != "res":
+		await _after_failure(envelope, reload, true)
+		return false
+	var warnings := PackedStringArray(envelope.result.get("warnings", []))
+	if reload:
+		Session.stage_project_switch(envelope.result, warnings)
+	else:
+		Session.replace_project(envelope.result, warnings)
+	_remember(String(envelope.result.get("path", path)))
+	if reload:
+		_reload()
+	return true
+
+
+## A COYPU run opens as a new project. The backend holds the new, empty project even when the import fails, so the scene is
+## reloaded in both cases, and a failure is shown after the reload (decision 4). The runs come from the reloaded scene's bootstrap.
+func _open_run(path: String) -> void:
+	_show_opening(_stem(path))
+	var created := await _call("project.new", {}, OPEN_TIMEOUT_SEC)
+	if created.type != "res":
+		_hide_opening()
+		await _after_failure(created, true, true)
+		return
+	Session.stage_project_switch(created.result, PackedStringArray())
+	var imported := await _call("import.coypu", {"path": path}, IMPORT_TIMEOUT_SEC)
+	_hide_opening()
+	if imported.type != "res":
+		Session.set_pending_message(_message(imported))
+	_reload()
+
+
+## Plain Save: a project that has a file saves to it (`project.save` without a path, which is the project's own file); one
+## that was never saved asks for a name first.
+func _save_current() -> bool:
+	var stored: Variant = Session.project_state().get("path")
+	if stored == null or String(stored).is_empty():
+		return await _save_as()
+	return await _save_to("")
+
+
+func _save_as() -> bool:
+	var picked := await _pick(PICK_SAVE)
+	if picked.is_empty():
+		return false
+	if not picked.to_lower().ends_with(SAVE_EXTENSION):
+		picked += SAVE_EXTENSION
+	return await _save_to(picked)
+
+
+## `path` is the file to save to; an empty path is the project's own file. Settles [signal save_settled] whatever the outcome.
+func _save_to(path: String) -> bool:
+	_saving = true
+	EventBus.status_message.emit(SAVING_TEXT % _project_name())
+	var params := {}
+	if not path.is_empty():
+		params["path"] = path
+	var envelope := await _call("project.save", params, OPEN_TIMEOUT_SEC)
+	_saving = false
+	if envelope.type != "res":
+		await _after_failure(envelope, true, true)
+		save_settled.emit(false)
+		return false
+	Session.set_project_state(envelope.result)
+	_remember(String(envelope.result.get("path", path)))
+	EventBus.status_message.emit(SAVED_TEXT % _project_name())
+	save_settled.emit(true)
+	return true
+
+
+## A failed `project.new`, `project.open` or `project.save` (decision 3): the client asks the backend which project it holds. A
+## different one means a late reply changed it, so the scene reloads to mirror it, and the sentence waits for the reload. The
+## sentence is shown in the message dialog when `as_dialog`, else in the status bar. `may_reload` is false at start-up.
+func _after_failure(envelope: IpcEnvelope, may_reload: bool, as_dialog: bool) -> void:
+	var sentence := _message(envelope)
+	if may_reload:
+		var got := await _call("project.get", {})
+		if got.type == "res" and String(got.result.get("project_id", "")) != Session.project_id():
+			Session.stage_project_switch(got.result, PackedStringArray())
+			Session.set_pending_message(sentence)
+			_reload()
+			return
+	if as_dialog:
+		show_failure(sentence)
+	else:
+		EventBus.status_message.emit(sentence)
+
+
+# --- the file picker, the opening window and the recent list ------------------------------------------------
+
+## The file the user picks, or "" when the picker is cancelled. The pickers are native in the application
+## (`use_native_dialog`, see [method _file_dialog]); the tests switch that off and emit `file_selected` or `canceled` themselves.
+func _pick(kind: StringName) -> String:
+	if _pick_override.is_valid():
+		var replaced: Variant = await _pick_override.call(kind)
+		return String(replaced)
+	_picking = true
+	var dialog := _dialog_for(kind)
+	# A native dialog takes an OS path, so the start folder is globalised (a user:// folder is not one).
+	dialog.current_dir = ProjectSettings.globalize_path(start_folder(kind))
+	if kind == PICK_SAVE:
+		dialog.current_file = _suggested_file_name()
+	var state := {"done": false, "path": ""}
+	var on_chosen := func(path: String) -> void:
+		state["path"] = path
+		state["done"] = true
+	var on_canceled := func() -> void:
+		state["done"] = true
+	dialog.file_selected.connect(on_chosen)
+	dialog.canceled.connect(on_canceled)
+	dialog.popup_file_dialog()
+	while not bool(state["done"]):
+		await _host.get_tree().process_frame
+	dialog.file_selected.disconnect(on_chosen)
+	dialog.canceled.disconnect(on_canceled)
+	dialog.hide()
+	_picking = false
+	return String(state["path"])
+
+
+func _dialog_for(kind: StringName) -> FileDialog:
+	match kind:
+		PICK_SAVE:
+			return _save_dialog
+		PICK_RUN:
+			return _run_dialog
+	return _open_dialog
+
+
+func _suggested_file_name() -> String:
+	return _project_name() + SAVE_EXTENSION
+
+
+func _project_name() -> String:
+	return String(Session.project_state().get("name", UNTITLED))
+
+
+func _file_dialog(mode: FileDialog.FileMode, title_text: String, filter: String, description: String) -> FileDialog:
+	var dialog := FileDialog.new()
+	dialog.access = FileDialog.ACCESS_FILESYSTEM
+	dialog.file_mode = mode
+	dialog.use_native_dialog = true
+	dialog.title = title_text
+	dialog.add_filter(filter, description)
+	_host.add_child(dialog)
+	return dialog
+
+
+## The modal "Opening <name>…" while `project.open` (or a run import) works (decision 2). It is centred in the window that holds the
+## shell. Its position is the viewport's, because the window is embedded; the window's own screen position is not added. It
+## has the dialogs' theme, so its text has the contrast of a dialog, and it has no button: the open cannot be cancelled.
+func _show_opening(stem: String) -> void:
+	if _opening == null or not is_instance_valid(_opening):
+		_opening = AcceptDialog.new()
+		_opening.title = "COYPU Builder"
+		_opening.get_ok_button().hide()
+		_opening.exclusive = true
+		_opening.unresizable = true
+		# No frame with a ✕, and Escape does not close it: the modal stays until the open ends (review item 1).
+		_opening.borderless = true
+		_opening.dialog_close_on_escape = false
+		_host.add_child(_opening)
+		# Connected after the dialog is in the tree, so this runs after the dialog's own close handler has hidden it.
+		_opening.close_requested.connect(_keep_opening_open)
+	_opening.dialog_text = OPENING_TEXT % stem
+	_opening_wanted = true
+	var parent := _host.get_window()
+	var size := Vector2i(OPENING_WIDTH_PX, OPENING_HEIGHT_PX)
+	var at := Vector2i(maxi(0, (parent.size.x - size.x) / 2), maxi(0, (parent.size.y - size.y) / 2))
+	_opening_rect = Rect2i(at, size)
+	_opening.popup(_opening_rect)
+
+
+## A close request of the opening modal shows it again while the open runs: an open cannot be cancelled (review item 1).
+func _keep_opening_open() -> void:
+	if _opening_wanted and not _opening.visible:
+		_opening.popup(_opening_rect)
+
+
+## Hides the modal and keeps the window for the next open: a window freed while its embedded updates are pending is an error.
+func _hide_opening() -> void:
+	_opening_wanted = false
+	if _opening != null and is_instance_valid(_opening):
+		_opening.hide()
+
+
+func _stem(path: String) -> String:
+	return _file_name(path).get_basename()
+
+
+func _on_recent_chosen(id: int) -> void:
+	if id >= 0 and id < _recent_paths.size():
+		open_recent(_recent_paths[id])
+
+
+func _remember(path: String) -> void:
+	if settings == null or path.is_empty():
+		return
+	settings.push_recent(path)
+	settings.save()
+
+
+func _forget(path: String) -> void:
+	if settings == null:
+		return
+	settings.remove_recent(path)
+	settings.save()
+
+
+func _reload() -> void:
+	_reloading = true
+	if _reload_override.is_valid():
+		_reload_override.call()
+		return
+	_host.get_tree().reload_current_scene()
+
+
+# --- the backend ----------------------------------------------------------------------------------------------
+
+func _call(method: String, params: Dictionary, timeout_sec: float = DEFAULT_TIMEOUT_SEC) -> IpcEnvelope:
+	if _request_override.is_valid():
+		var replaced: Variant = await _request_override.call(method, params, timeout_sec)
+		if replaced is IpcEnvelope:
+			return replaced
+	return await Backend.request(method, params, timeout_sec)
+
+
+## The sentence a failed envelope shows (decision 3): the backend's message, or a plain sentence for a local failure.
+func _message(envelope: IpcEnvelope) -> String:
+	var code := String(envelope.error.get("code", ""))
+	if SENTENCE_BY_CODE.has(code):
+		return String(SENTENCE_BY_CODE[code])
+	var message := String(envelope.error.get("message", ""))
+	if message.is_empty():
+		message = code if not code.is_empty() else ERROR_CODE_FALLBACK
+	return message
