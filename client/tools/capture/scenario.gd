@@ -67,7 +67,7 @@ const _SHOT_KEYS: Array[String] = [
 	"name", "camera", "time_s", "focus_station_m", "settle_frames", "orbit_zoom_notches", "orbit_drag_px",
 	"ui", "preset", "panel_opacity", "dialog", "dialog_offset_px", "overlay_text", "source_boundaries",
 	"scene_fraction_max", "import_dialog", "bottom_tab", "between_stops", "pointer", "select_source", "hidden_sources",
-	"select_alignment", "inspector_details", "view_mode", "msaa", "terrain_opacity",
+	"select_alignment", "inspector_details", "view_mode", "msaa", "terrain_opacity", "diagnostics_quantity", "diagnostics_scale",
 ]
 ## The keys of a shot's `pointer` block (T-141): one of them, which places the pointer on the timeline bar or the Profile tab.
 const _POINTER_KEYS: Array[String] = ["scrub_s", "stop_index", "profile_fraction"]
@@ -76,7 +76,7 @@ const _POINTER_KEYS: Array[String] = ["scrub_s", "stop_index", "profile_fraction
 ## `first: true` runs the perf block before the shots (T-135 Part B), so it can stream terrain the shots would load.
 const _PERF_KEYS: Array[String] = [
 	"camera", "time_s", "rate", "duration_s", "ui", "preset", "panel_opacity", "bottom_tab", "baseline", "first", "view_mode",
-	"terrain_opacity",
+	"terrain_opacity", "diagnostics_quantity", "diagnostics_scale",
 ]
 
 ## Basename of the scenario file; set by the caller (the text itself carries no name).
@@ -345,6 +345,21 @@ func _read_view_mode(label: String, raw: Dictionary, target: Dictionary) -> void
 			% [label, JSON.stringify(raw["view_mode"])])
 
 
+## The Diagnostics quantity and scale of a shot (T-144 C): curvature, cant or gradient, and ramp or limits, as the Mode menu sets them.
+func _read_diagnostics(label: String, raw: Dictionary, target: Dictionary) -> void:
+	if raw.has("diagnostics_quantity"):
+		if raw["diagnostics_quantity"] is String and ViewState.QUANTITIES.has(StringName(raw["diagnostics_quantity"])):
+			target["diagnostics_quantity"] = raw["diagnostics_quantity"]
+		else:
+			_errors.append("%s: diagnostics_quantity must be curvature, cant or gradient, got %s"
+				% [label, JSON.stringify(raw["diagnostics_quantity"])])
+	if raw.has("diagnostics_scale"):
+		if raw["diagnostics_scale"] is String and ViewState.SCALES.has(StringName(raw["diagnostics_scale"])):
+			target["diagnostics_scale"] = raw["diagnostics_scale"]
+		else:
+			_errors.append("%s: diagnostics_scale must be ramp or limits, got %s" % [label, JSON.stringify(raw["diagnostics_scale"])])
+
+
 ## The terrain opacity of a block (T-144 B): a whole percentage from 0 to 100 of the Terrain layer's opacity, as the Layers slider sets it.
 func _read_terrain_opacity(label: String, raw: Dictionary, target: Dictionary) -> void:
 	if not raw.has("terrain_opacity"):
@@ -456,6 +471,7 @@ func _read_shots(raw_shots: Array) -> void:
 				_errors.append("%s: source_boundaries must be true or false, got %s" % [label, JSON.stringify(raw["source_boundaries"])])
 		_read_view_mode(label, raw, shot)
 		_read_terrain_opacity(label, raw, shot)
+		_read_diagnostics(label, raw, shot)
 		if raw.has("msaa"):
 			var samples: Variant = _integer(label + ": msaa", raw["msaa"])
 			if samples != null:
@@ -708,6 +724,7 @@ func _read_perf(raw: Dictionary) -> void:
 	_read_ui("perf", raw, block, false)
 	_read_view_mode("perf", raw, block)
 	_read_terrain_opacity("perf", raw, block)
+	_read_diagnostics("perf", raw, block)
 	if raw.has("baseline"):
 		if raw["baseline"] is bool:
 			block["baseline"] = raw["baseline"]

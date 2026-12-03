@@ -9,6 +9,21 @@ signal opacity_changed(value: float)
 ## The user chose an anti-aliasing count (0, 2, 4 or 8), or switched temporal anti-aliasing on or off (T-144 A).
 signal msaa_selected(samples: int)
 signal taa_toggled(on: bool)
+## The user changed one Diagnostics limit (T-144 C): the mode, the key (see [constant UserSettings.DIAGNOSTIC_LIMIT_KEYS]) and the value.
+signal diagnostics_limit_changed(mode: String, key: String, value: float)
+
+const DIAGNOSTIC_MODE_NAMES := {
+	"heavy_rail": "Heavy rail",
+	"light_rail_tram": "Tram",
+	"trolleybus": "Trolleybus",
+	"road_service": "Service road",
+}
+const DIAGNOSTIC_COLUMN_LABELS := {
+	"cant_mm": "Max cant (mm)",
+	"min_radius_m": "Min radius (m)",
+	"gradient_permille": "Max gradient (‰)",
+}
+const DIAGNOSTIC_KEY_STEPS := {"cant_mm": 1.0, "min_radius_m": 1.0, "gradient_permille": 0.5}
 
 var _style: OptionButton
 var _style_note: Label
@@ -17,12 +32,15 @@ var _opacity_value: Label
 var _opacity_note: Label
 var _msaa: OptionButton
 var _taa: CheckBox
+var _limit_fields := {}  # "<mode>/<key>" -> NumberField (T-144 C)
+var _mode_labels := {}  # mode -> the row's name Label, marked "(in use)" for the drawn alignment (T-144 C)
+var _bold_font: FontVariation  # the bold of the marked row's name (T-144 C)
 
 
 func _init() -> void:
 	title = "Settings"
 	ok_button_text = "Close"
-	min_size = Vector2i(520, 0)
+	min_size = Vector2i(760, 0)
 	exclusive = true
 	_build()
 
@@ -44,6 +62,33 @@ func show_render(samples: int, taa: bool) -> void:
 	_taa.set_pressed_no_signal(taa)
 
 
+## Shows the Diagnostics limits of every mode without emitting anything (T-144 C). `limits` is mode -> {cant_mm, min_radius_m,
+## gradient_permille}, as [method UserSettings.diagnostics_limits_by_mode] gives it. The row of `in_use`, the drawn alignment's mode, is
+## marked bold, with "(in use)".
+func show_diagnostics_limits(limits: Dictionary, in_use := "") -> void:
+	for mode: String in UserSettings.DIAGNOSTIC_MODES:
+		var block: Dictionary = limits.get(mode, {})
+		for key: String in UserSettings.DIAGNOSTIC_LIMIT_KEYS:
+			(_limit_fields["%s/%s" % [mode, key]] as NumberField).set_value(float(block.get(key, 0.0)))
+		var name_label := _mode_labels[mode] as Label
+		var marked := mode == in_use
+		name_label.text = DIAGNOSTIC_MODE_NAMES[mode] + (" (in use)" if marked else "")
+		if marked:
+			name_label.add_theme_font_override(&"font", _bold_font)
+		else:
+			name_label.remove_theme_font_override(&"font")
+
+
+## The name Label of a mode's row in the limits table (T-144 C), for the dialog's tests.
+func mode_label(mode: String) -> Label:
+	return _mode_labels.get(mode) as Label
+
+
+## The Diagnostics limit field of one mode and key (T-144 C), for the dialog's tests.
+func limit_field(mode: String, key: String) -> NumberField:
+	return _limit_fields.get("%s/%s" % [mode, key]) as NumberField
+
+
 func msaa_choice() -> OptionButton:
 	return _msaa
 
@@ -62,13 +107,13 @@ func opacity_slider() -> HSlider:
 
 func _build() -> void:
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override(&"separation", 12)
+	column.add_theme_constant_override(&"separation", 8)
 	add_child(column)
 
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override(&"h_separation", 16)
-	grid.add_theme_constant_override(&"v_separation", 10)
+	grid.add_theme_constant_override(&"v_separation", 8)
 	column.add_child(grid)
 
 	var style_label := Label.new()
@@ -87,7 +132,7 @@ func _build() -> void:
 	_style_note = Label.new()
 	_style_note.theme_type_variation = &"HintLabel"
 	_style_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_style_note.custom_minimum_size = Vector2(300, 0)
+	_style_note.custom_minimum_size = Vector2(520, 0)
 	_style_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_child(_style_note)
 
@@ -117,11 +162,12 @@ func _build() -> void:
 	_opacity_note = Label.new()
 	_opacity_note.theme_type_variation = &"HintLabel"
 	_opacity_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_opacity_note.custom_minimum_size = Vector2(300, 0)
+	_opacity_note.custom_minimum_size = Vector2(520, 0)
 	_opacity_note.text = "How much of the 3D view shows through the floating panels of the Sandbox style (40 % to 100 % opaque)."
 	grid.add_child(_opacity_note)
 
 	_build_rendering(grid)
+	_build_diagnostics(column)
 
 
 ## The Rendering block (T-144 A), in the same grid as the rows above so the columns line up (review item 6): a section heading, then
@@ -148,7 +194,7 @@ func _build_rendering(grid: GridContainer) -> void:
 	var msaa_note := Label.new()
 	msaa_note.theme_type_variation = &"HintLabel"
 	msaa_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	msaa_note.custom_minimum_size = Vector2(300, 0)
+	msaa_note.custom_minimum_size = Vector2(520, 0)
 	msaa_note.text = ("Smooths jagged edges in the 3D view, such as far-away track. The panels and the ribbon are not affected. "
 		+ "Higher settings use more video memory.")
 	grid.add_child(Control.new())
@@ -164,10 +210,60 @@ func _build_rendering(grid: GridContainer) -> void:
 	var taa_note := Label.new()
 	taa_note.theme_type_variation = &"HintLabel"
 	taa_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	taa_note.custom_minimum_size = Vector2(300, 0)
+	taa_note.custom_minimum_size = Vector2(520, 0)
 	taa_note.text = "Smooths shimmering edges further. It can blur motion."
 	grid.add_child(Control.new())
 	grid.add_child(taa_note)
+
+
+## The Diagnostics limits (T-144 C), one block per alignment mode in the same grid: a mode heading, then the three limits. A value of 0
+## means no limit. The fields take focus like the other rows, as the dialog is outside the shell's focus guard.
+func _build_diagnostics(column: VBoxContainer) -> void:
+	var heading := Label.new()
+	heading.text = "Diagnostics limits"
+	heading.theme_type_variation = &"PanelTitle"
+	heading.tooltip_text = ("The limits Diagnostics colours against, for the mode of the drawn alignment. 0 sets no limit. "
+		+ "A value is kept on Enter or when its field loses focus.")
+	column.add_child(heading)
+	_bold_font = FontVariation.new()
+	_bold_font.base_font = ThemeDB.fallback_font
+	_bold_font.variation_embolden = 0.6
+	var table := GridContainer.new()
+	table.columns = 1 + UserSettings.DIAGNOSTIC_LIMIT_KEYS.size()
+	table.add_theme_constant_override(&"h_separation", 12)
+	table.add_theme_constant_override(&"v_separation", 4)
+	column.add_child(table)
+	table.add_child(_table_head("Mode"))
+	for key: String in UserSettings.DIAGNOSTIC_LIMIT_KEYS:
+		table.add_child(_table_head(DIAGNOSTIC_COLUMN_LABELS[key]))
+	for mode: String in UserSettings.DIAGNOSTIC_MODES:
+		var name_label := Label.new()
+		name_label.text = DIAGNOSTIC_MODE_NAMES[mode]
+		table.add_child(name_label)
+		_mode_labels[mode] = name_label
+		for key: String in UserSettings.DIAGNOSTIC_LIMIT_KEYS:
+			var field := NumberField.new()
+			field.minimum = 0.0
+			field.arrow_step = DIAGNOSTIC_KEY_STEPS[key]
+			field.custom_minimum_size = Vector2(120, 0)
+			field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			field.text_submitted.connect(func(_typed: String) -> void: _commit_limit(mode, key, field))
+			field.focus_exited.connect(func() -> void: _commit_limit(mode, key, field))
+			table.add_child(field)
+			_limit_fields["%s/%s" % [mode, key]] = field
+
+
+## A limit is kept when its field is confirmed (T-144 C review item 2): a value that is not valid is not kept, and the last valid one stays.
+func _commit_limit(mode: String, key: String, field: NumberField) -> void:
+	if field.is_valid():
+		diagnostics_limit_changed.emit(mode, key, field.value())
+
+
+func _table_head(text: String) -> Label:
+	var head := Label.new()
+	head.text = text
+	head.theme_type_variation = &"HintLabel"
+	return head
 
 
 static func _msaa_name(samples: int) -> String:

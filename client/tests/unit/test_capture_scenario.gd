@@ -996,3 +996,63 @@ func test_the_xray_kralupy_scenario_is_valid_and_keeps_the_variable() -> void:
 	assert_str(String(scenario.shots[2]["camera"])).is_equal("cab")
 	assert_str(String(scenario.shots[3]["view_mode"])).is_equal("xray")
 	assert_bool(scenario.path_variables().has("COYPU_DATA")).is_true()
+
+
+## T-144 C: a shot names its Diagnostics quantity and scale; an unknown one is an error that names the choices.
+func test_a_shot_names_its_diagnostics_quantity_and_scale() -> void:
+	var text := '{"project": "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu", "shots": [{"name": "a", "camera": "orbit", '
+	text += '"view_mode": "diagnostics", "diagnostics_quantity": "cant", "diagnostics_scale": "limits"}]}'
+	var scenario := Scenario.parse(text)
+	assert_bool(scenario.is_valid()).append_failure_message(str(scenario.errors())).is_true()
+	assert_str(String(scenario.shots[0]["diagnostics_quantity"])).is_equal("cant")
+	assert_str(String(scenario.shots[0]["diagnostics_scale"])).is_equal("limits")
+
+
+func test_an_unknown_diagnostics_quantity_or_scale_is_an_error() -> void:
+	var text := '{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit", "diagnostics_quantity": "speed", '
+	text += '"diagnostics_scale": "bands"}]}'
+	var scenario := Scenario.parse(text)
+	assert_bool(scenario.is_valid()).is_false()
+	assert_str(str(scenario.errors())).contains("diagnostics_quantity must be curvature, cant or gradient")
+	assert_str(str(scenario.errors())).contains("diagnostics_scale must be ramp or limits")
+
+
+## T-144 C: the Diagnostics scenario has six shots, curvature, cant and gradient in ramp and in limits, on the Kralupy project (the
+## coypu file), with the synthetic imports, and each shot is in Diagnostics. A seventh, a close oblique curvature shot, follows them.
+func test_the_diagnostics_scenario_has_six_diagnostics_shots_and_a_close_one() -> void:
+	var scenario := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/diagnostics.json"))
+	assert_bool(scenario.is_valid()).append_failure_message(str(scenario.errors())).is_true()
+	assert_int(scenario.shots.size()).is_equal(7)
+	var pairs := {}
+	for shot in scenario.shots:
+		assert_str(String(shot["view_mode"])).is_equal("diagnostics")
+		pairs["%s/%s" % [shot["diagnostics_quantity"], shot["diagnostics_scale"]]] = true
+	assert_int(pairs.size()).is_equal(6)
+
+
+## Review item 9: the first shot frames the top-down overview at about 1.9 km, the later six do not move, and the close shot is about 500 m.
+func test_the_diagnostics_framing_is_the_overview_then_still_then_a_close_oblique() -> void:
+	var scenario := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/diagnostics.json"))
+	var first: Dictionary = scenario.shots[0]
+	assert_float(float(first["time_s"])).is_equal(800.0)
+	assert_int(int(first["orbit_zoom_notches"])).is_equal(33)
+	assert_vector(first["orbit_drag_px"]).is_equal(Vector2(0.0, -300.0))
+	var overview := OrbitCamera.DEFAULT_DISTANCE_M * pow(1.0 / OrbitCamera.ZOOM_STEP_FACTOR, 33)
+	assert_float(overview).is_between(1800.0, 2000.0)
+	for index in range(1, 6):
+		var shot: Dictionary = scenario.shots[index]
+		assert_bool(shot.has("orbit_zoom_notches") or shot.has("orbit_drag_px") or shot.has("focus_station_m")).is_false()
+		assert_float(float(shot["time_s"])).is_equal(800.0)
+	var close: Dictionary = scenario.shots[6]
+	assert_int(int(close["orbit_zoom_notches"])).is_equal(-13)
+	assert_float(overview * pow(OrbitCamera.ZOOM_STEP_FACTOR, 13)).is_between(450.0, 550.0)
+
+
+## T-144 C review item 8: a perf block can set the Diagnostics quantity and scale, as a shot does.
+func test_a_perf_block_takes_the_diagnostics_quantity_and_scale() -> void:
+	var text := '{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "perf": {"camera": "orbit", "duration_s": 2.0, "view_mode": "diagnostics", '
+	text += '"diagnostics_quantity": "gradient", "diagnostics_scale": "limits"}}'
+	var scenario := Scenario.parse(text)
+	assert_bool(scenario.is_valid()).append_failure_message(str(scenario.errors())).is_true()
+	assert_str(String(scenario.perf["diagnostics_quantity"])).is_equal("gradient")
+	assert_str(String(scenario.perf["diagnostics_scale"])).is_equal("limits")

@@ -220,3 +220,57 @@ func test_msaa_samples_map_to_the_engine_modes() -> void:
 	assert_int(UserSettings.msaa_mode(4)).is_equal(Viewport.MSAA_4X)
 	assert_int(UserSettings.msaa_mode(8)).is_equal(Viewport.MSAA_8X)
 	assert_int(UserSettings.msaa_mode(3)).is_equal(Viewport.MSAA_DISABLED)
+
+
+## T-144 C: the Diagnostics limits start at the placeholder defaults, round-trip per mode, and refuse values that are not numbers or are negative.
+func test_diagnostics_limits_start_at_the_placeholder_defaults() -> void:
+	var settings := UserSettings.new(_temp_path())
+	assert_float(settings.diagnostics_limits("heavy_rail")["cant_mm"]).is_equal(150.0)
+	assert_float(settings.diagnostics_limits("heavy_rail")["min_radius_m"]).is_equal(300.0)
+	assert_float(settings.diagnostics_limits("heavy_rail")["gradient_permille"]).is_equal(12.5)
+	assert_float(settings.diagnostics_limits("light_rail_tram")["gradient_permille"]).is_equal(70.0)
+	assert_float(settings.diagnostics_limits("trolleybus")["cant_mm"]).is_equal(0.0)
+	assert_float(settings.diagnostics_limits("road_service")["gradient_permille"]).is_equal(120.0)
+	assert_bool(settings.diagnostics_limits("unknown_mode").is_empty()).is_true()
+
+
+func test_diagnostics_limits_round_trip_per_mode_and_keep_the_other_modes() -> void:
+	var path := _temp_path()
+	var settings := UserSettings.new(path)
+	settings.set_diagnostics_limit("heavy_rail", "cant_mm", 120.5)
+	settings.set_diagnostics_limit("trolleybus", "min_radius_m", 22.0)
+	settings.save()
+	var reloaded := UserSettings.new(path)
+	assert_float(reloaded.diagnostics_limits("heavy_rail")["cant_mm"]).is_equal(120.5)
+	assert_float(reloaded.diagnostics_limits("trolleybus")["min_radius_m"]).is_equal(22.0)
+	assert_float(reloaded.diagnostics_limits("heavy_rail")["min_radius_m"]).is_equal(300.0)
+
+
+func test_diagnostics_limits_refuse_unknown_keys_negative_and_non_finite_values() -> void:
+	var settings := UserSettings.new(_temp_path())
+	settings.set_diagnostics_limit("heavy_rail", "cant_mm", -5.0)
+	settings.set_diagnostics_limit("heavy_rail", "speed", 9.0)
+	settings.set_diagnostics_limit("metro", "cant_mm", 9.0)
+	settings.set_diagnostics_limit("heavy_rail", "cant_mm", INF)
+	settings.set_diagnostics_limit("heavy_rail", "cant_mm", NAN)
+	assert_float(settings.diagnostics_limits("heavy_rail")["cant_mm"]).is_equal(150.0)
+	assert_bool(settings.diagnostics_limits("heavy_rail").has("speed")).is_false()
+
+
+func test_a_damaged_diagnostics_line_is_skipped_and_zero_means_no_limit() -> void:
+	var path := _temp_path()
+	_write_raw(path, "[diagnostics]\nheavy_rail_cant_mm = nope\nheavy_rail_min_radius_m = -4\ntrolleybus_min_radius_m = 0\n")
+	var settings := UserSettings.new(path)
+	assert_float(settings.diagnostics_limits("heavy_rail")["cant_mm"]).is_equal(150.0)
+	assert_float(settings.diagnostics_limits("heavy_rail")["min_radius_m"]).is_equal(300.0)
+	assert_float(settings.diagnostics_limits("trolleybus")["min_radius_m"]).is_equal(0.0)
+
+
+func test_the_diagnostics_changed_signal_fires_once_per_real_change() -> void:
+	var settings := UserSettings.new(_temp_path())
+	var count := [0]
+	settings.changed.connect(func() -> void: count[0] += 1)
+	settings.set_diagnostics_limit("light_rail_tram", "cant_mm", 110.0)
+	settings.set_diagnostics_limit("light_rail_tram", "cant_mm", 110.0)
+	settings.set_diagnostics_limit("light_rail_tram", "cant_mm", 111.0)
+	assert_int(count[0]).is_equal(2)

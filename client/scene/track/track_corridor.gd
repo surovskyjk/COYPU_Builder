@@ -37,6 +37,8 @@ var _wrappers: Array[Node3D] = []
 var _sleeper_fields: Array[SleeperField] = []
 var _tile_origins := PackedVector3Array()
 var _total_vertex_count := 0
+var _table: AlignmentTable
+var _diagnostics_on := false
 
 
 func _ready() -> void:
@@ -46,6 +48,34 @@ func _ready() -> void:
 
 func alignment_id() -> String:
 	return _alignment_id
+
+
+## The frame table the corridor was built from, or null before the build (T-144 C).
+func table() -> AlignmentTable:
+	return _table
+
+
+## The range of one diagnostics quantity over the drawn alignment (T-144 C); (0, 0) before the build.
+func diagnostics_range(quantity: StringName) -> Vector2:
+	return TrackDiagnostics.range_of(_table, quantity) if _table != null else Vector2.ZERO
+
+
+## Shows the view's diagnostics on the rails and the ballast, and hides the sleepers, when the view is Diagnostics (T-144 C). Any other
+## mode gives every surface its own look back. `limits` is the drawn alignment's limits (see [method UserSettings.diagnostics_limits]).
+func apply_diagnostics(view: ViewState, limits: Dictionary) -> void:
+	_diagnostics_on = view.mode() == ViewState.DIAGNOSTICS and _table != null
+	var material: ShaderMaterial = null
+	if _diagnostics_on:
+		material = TrackDiagnostics.material_for(_table)
+		var extent := TrackDiagnostics.extent_of(TrackDiagnostics.range_of(_table, view.quantity()))
+		TrackDiagnostics.apply(material, view.quantity(), view.scale(), extent, TrackDiagnostics.limit_for(view.quantity(), limits))
+	for wrapper in _wrappers:
+		for child in wrapper.get_children():
+			if child is TrackChunk:
+				(child as TrackChunk).set_diagnostics(material)
+	if _diagnostics_on:
+		for field in _sleeper_fields:
+			field.visible = false
 
 
 func chunk_count() -> int:
@@ -79,6 +109,7 @@ func sleeper_instance_count() -> int:
 func build(alignment_id: String, table: AlignmentTable, chunk_length_m: float = CHUNK_LENGTH_M) -> void:
 	_clear()
 	_alignment_id = alignment_id
+	_table = table
 
 	var listed := await Session.fetch_track_mesh_chunks(alignment_id, chunk_length_m, FRAME_SPACING_M)
 	var chunk_indices: Array[int] = []
@@ -111,7 +142,7 @@ func update_lod(camera_position: Vector3) -> void:
 		var chunk_visible := distance <= CHUNK_LOD_FAR_M
 		_wrappers[i].visible = chunk_visible
 		if chunk_visible:
-			_sleeper_fields[i].visible = distance <= SLEEPER_LOD_NEAR_M
+			_sleeper_fields[i].visible = not _diagnostics_on and distance <= SLEEPER_LOD_NEAR_M
 
 
 func _on_layers_changed() -> void:

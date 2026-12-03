@@ -21,6 +21,9 @@ extends PanelContainer
 signal command_invoked(id: StringName)
 ## The Mode menu chose `mode` (a [ViewState] mode). The shell sets [Session.view] and keeps the user's choice (T-144 A).
 signal view_mode_chosen(mode: StringName)
+## The Mode menu chose a Diagnostics quantity or scale (T-144 C).
+signal view_quantity_chosen(quantity: StringName)
+signal view_scale_chosen(scale: StringName)
 
 const ICON_DIR := "res://assets/icons/"
 
@@ -46,8 +49,13 @@ const CMD_VIEW_MODE := &"view.mode"
 const CMD_SOURCE_BOUNDARIES := &"view.source_boundaries"
 const CMD_SETTINGS := &"app.settings"
 
-## The Mode menu's radio items, in order, which V cycles through too. Part A offers Realistic and Wireframe; Part B adds X-ray.
-const VIEW_MODE_ITEMS: Array[StringName] = [ViewState.REALISTIC, ViewState.WIREFRAME, ViewState.XRAY]
+## The Mode menu's mode items, in order, which V cycles through too (Realistic, Wireframe, X-ray, Diagnostics; T-144 A to C).
+const VIEW_MODE_ITEMS: Array[StringName] = [ViewState.REALISTIC, ViewState.WIREFRAME, ViewState.XRAY, ViewState.DIAGNOSTICS]
+## The Diagnostics radio groups (T-144 C), under a separator after the modes: what is drawn, then how it is coloured.
+const QUANTITY_ITEMS: Array[StringName] = [ViewState.CURVATURE, ViewState.CANT, ViewState.GRADIENT]
+const QUANTITY_LABELS := {ViewState.CURVATURE: "Curvature", ViewState.CANT: "Cant", ViewState.GRADIENT: "Gradient"}
+const SCALE_ITEMS: Array[StringName] = [ViewState.RAMP, ViewState.LIMITS]
+const SCALE_LABELS := {ViewState.RAMP: "Ramp", ViewState.LIMITS: "Limits"}
 ## What follows a Mode label on the button, to show that it opens a menu.
 const MENU_MARK := " ▾"
 
@@ -67,6 +75,8 @@ var _row: HBoxContainer
 var _compact := false
 var _icon_px := 18
 var _view_mode: StringName = ViewState.REALISTIC
+var _view_quantity: StringName = ViewState.CURVATURE
+var _view_scale: StringName = ViewState.RAMP
 
 
 ## The commands this task ships. `action` is the input action that gives the shortcut; `toggle` marks a
@@ -318,12 +328,30 @@ static func view_mode_label(mode: StringName) -> String:
 ## Shows `mode` as the Mode menu's current choice (its label and its checked radio item), without emitting anything.
 func set_view_mode(mode: StringName) -> void:
 	_view_mode = mode
-	var menu := _buttons.get(CMD_VIEW_MODE) as MenuButton
-	if menu != null:
-		var popup := menu.get_popup()
-		for index in popup.item_count:
-			popup.set_item_checked(index, popup.get_item_metadata(index) == mode)
+	_sync_view_checks()
 	_apply_compact()
+
+
+## Shows the Diagnostics quantity and scale as the menu's checked radio items, without emitting anything (T-144 C).
+func set_view_diagnostics(quantity: StringName, scale: StringName) -> void:
+	_view_quantity = quantity
+	_view_scale = scale
+	_sync_view_checks()
+
+
+## Checks the radio item of each current choice: the mode, the quantity and the scale. A value is in one group only, so one test does.
+func _sync_view_checks() -> void:
+	var popup := view_mode_popup()
+	if popup != null:
+		_check_view_items(popup)
+
+
+func _check_view_items(popup: PopupMenu) -> void:
+	for index in popup.item_count:
+		var value: Variant = popup.get_item_metadata(index)
+		if value == null:
+			continue
+		popup.set_item_checked(index, value == _view_mode or value == _view_quantity or value == _view_scale)
 
 
 ## The Mode menu's popup, for the shell's tests and the capture driver; null before the ribbon is built.
@@ -362,17 +390,36 @@ func _fit_view_mode_button() -> void:
 	menu.custom_minimum_size.x = widest
 
 
+## The Mode menu: the mode radio items, a separator, the Diagnostics quantity and scale radio groups (T-144 C), with a separator between
+## the two groups. Each radio item's id is its item index, and its metadata is the value it chooses.
 func _fill_view_mode_menu(menu: MenuButton) -> void:
 	var popup := menu.get_popup()
-	for index in VIEW_MODE_ITEMS.size():
-		popup.add_radio_check_item(view_mode_label(VIEW_MODE_ITEMS[index]), index)
-		popup.set_item_metadata(index, VIEW_MODE_ITEMS[index])
-		popup.set_item_checked(index, VIEW_MODE_ITEMS[index] == _view_mode)
-	popup.id_pressed.connect(_on_view_mode_pressed)
+	for mode in VIEW_MODE_ITEMS:
+		_add_view_radio(popup, view_mode_label(mode), mode)
+	popup.add_separator()
+	for quantity in QUANTITY_ITEMS:
+		_add_view_radio(popup, QUANTITY_LABELS[quantity], quantity)
+	popup.add_separator()
+	for scale in SCALE_ITEMS:
+		_add_view_radio(popup, SCALE_LABELS[scale], scale)
+	popup.id_pressed.connect(_on_view_menu_pressed)
+	_check_view_items(popup)
 
 
-func _on_view_mode_pressed(id: int) -> void:
-	view_mode_chosen.emit(VIEW_MODE_ITEMS[id])
+func _add_view_radio(popup: PopupMenu, label: String, value: StringName) -> void:
+	var index := popup.item_count
+	popup.add_radio_check_item(label, index)
+	popup.set_item_metadata(index, value)
+
+
+func _on_view_menu_pressed(id: int) -> void:
+	var value: StringName = view_mode_popup().get_item_metadata(view_mode_popup().get_item_index(id))
+	if QUANTITY_ITEMS.has(value):
+		view_quantity_chosen.emit(value)
+	elif SCALE_ITEMS.has(value):
+		view_scale_chosen.emit(value)
+	else:
+		view_mode_chosen.emit(value)
 
 
 func _build_button(command: Dictionary) -> Button:

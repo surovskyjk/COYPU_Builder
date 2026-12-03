@@ -39,6 +39,8 @@ const PALETTE_SIZE := 256
 ## The placeholder colour of the neutral tile material (see TerrainTile.neutral_material), for a tile whose
 ## boundaries show without imagery.
 const NEUTRAL_COLOUR := Color(0.46, 0.52, 0.44)
+## The terrain's grey in Diagnostics (T-144 C review item 4): its luminance times this. The shaders carry the same 0.45 literal.
+const DIAGNOSTICS_DIM := 0.45
 
 ## The see-through zone of X-ray (T-144 B), shared by every terrain shader and the sleepers. The four global uniforms are set by
 ## `main.gd` once a frame (`xray_on`, `xray_focus`, `xray_radius`) and on a change (`terrain_opacity`, declared by the terrain shaders). The
@@ -71,6 +73,7 @@ uniform float boundary_tint = 0.1;
 uniform vec3 line_colour = vec3(1.0, 1.0, 1.0);
 uniform sampler2D palette_tex : source_color, filter_nearest, repeat_disable;
 global uniform float terrain_opacity;
+global uniform bool diagnostics_on;
 """ + XRAY_CODE + """
 
 float index_at(vec2 uv) {
@@ -98,6 +101,9 @@ void fragment() {
 			colour = line_colour;
 		}
 	}
+	if (diagnostics_on) {
+		colour = vec3(dot(colour, vec3(0.2126, 0.7152, 0.0722)) * 0.45);
+	}
 	ALBEDO = colour;
 	ROUGHNESS = 1.0;
 	// Alpha hash, not blending (T-144 B, ADR 0011): the layer's opacity times the x-ray zone, dithered; depth is written as for an opaque surface.
@@ -114,10 +120,15 @@ render_mode depth_draw_opaque;
 
 uniform vec3 neutral_colour;
 global uniform float terrain_opacity;
+global uniform bool diagnostics_on;
 """ + XRAY_CODE + """
 
 void fragment() {
-	ALBEDO = neutral_colour;
+	vec3 base = neutral_colour;
+	if (diagnostics_on) {
+		base = vec3(dot(base, vec3(0.2126, 0.7152, 0.0722)) * 0.45);
+	}
+	ALBEDO = base;
 	ROUGHNESS = 1.0;
 	vec3 world = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	ALPHA = terrain_opacity * xray_zone(world);
@@ -162,6 +173,17 @@ static func coverage_on() -> bool:
 static func linear_vec3(colour: Color) -> Vector3:
 	var linear := colour.srgb_to_linear()
 	return Vector3(linear.r, linear.g, linear.b)
+
+
+## The luminance of a linear colour, the value both terrain shaders mix to when Diagnostics is on (T-144 C): Rec. 709 weights, one grey.
+static func luminance_of(linear: Vector3) -> float:
+	return linear.dot(Vector3(0.2126, 0.7152, 0.0722))
+
+
+## The grey the terrain takes in Diagnostics (T-144 C review item 4): the luminance times [constant DIAGNOSTICS_DIM], so the neutral band
+## of the overlay stands out against the ground.
+static func diagnostics_grey_of(linear: Vector3) -> float:
+	return luminance_of(linear) * DIAGNOSTICS_DIM
 
 
 ## The one shader resource every tile material shares.

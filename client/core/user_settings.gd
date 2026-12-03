@@ -29,6 +29,12 @@ const RENDER_SECTION := "render"
 const MSAA_CHOICES: Array[int] = [0, 2, 4, 8]
 const MSAA_DEFAULT := 4
 
+## The Diagnostics limits (T-144 C): one block per alignment mode, keyed by the backend's `Mode` values. The defaults are placeholders
+## pending the user's values; 0 means no limit.
+const DIAGNOSTICS_SECTION := "diagnostics"
+const DIAGNOSTIC_MODES: Array[String] = ["heavy_rail", "light_rail_tram", "trolleybus", "road_service"]
+const DIAGNOSTIC_LIMIT_KEYS: Array[String] = ["cant_mm", "min_radius_m", "gradient_permille"]
+
 signal changed()
 
 ## The one memory-only instance of a process, kept across scene reloads (see [method shared_memory]).
@@ -45,6 +51,17 @@ var _msaa := MSAA_DEFAULT
 var _taa := false
 var _source_boundaries := false  # View > Source boundaries (T-135 Part B)
 var _recent := PackedStringArray()
+var _limits := default_diagnostics_limits()  # T-144 C: mode -> {cant_mm, min_radius_m, gradient_permille}
+
+
+## The Diagnostics limits every mode starts with (T-144 C). Placeholders pending the user's values.
+static func default_diagnostics_limits() -> Dictionary:
+	return {
+		"heavy_rail": {"cant_mm": 150.0, "min_radius_m": 300.0, "gradient_permille": 12.5},
+		"light_rail_tram": {"cant_mm": 100.0, "min_radius_m": 25.0, "gradient_permille": 70.0},
+		"trolleybus": {"cant_mm": 0.0, "min_radius_m": 15.0, "gradient_permille": 80.0},
+		"road_service": {"cant_mm": 0.0, "min_radius_m": 15.0, "gradient_permille": 120.0},
+	}
 
 
 ## `path` is the file to read now and to write on [method save]; empty means memory-only.
@@ -163,6 +180,28 @@ func set_view_scale(scale: StringName) -> void:
 	changed.emit()
 
 
+## One mode's Diagnostics limits, as a copy: `cant_mm`, `min_radius_m` and `gradient_permille` (T-144 C).
+func diagnostics_limits(mode: String) -> Dictionary:
+	return (_limits.get(mode, {}) as Dictionary).duplicate()
+
+
+## Every mode's Diagnostics limits, as a copy, for the Settings dialog (T-144 C).
+func diagnostics_limits_by_mode() -> Dictionary:
+	return _limits.duplicate(true)
+
+
+## Sets one limit (T-144 C). An unknown mode or key, a negative value or a value that is not finite is ignored; emits [signal changed]
+## only on a real change.
+func set_diagnostics_limit(mode: String, key: String, value: float) -> void:
+	if not DIAGNOSTIC_MODES.has(mode) or not DIAGNOSTIC_LIMIT_KEYS.has(key) or not is_finite(value) or value < 0.0:
+		return
+	var block := _limits[mode] as Dictionary
+	if is_equal_approx(float(block[key]), value):
+		return
+	block[key] = value
+	changed.emit()
+
+
 ## The 3D view's MSAA samples: 0, 2, 4 or 8. 4 until chosen (T-144 A).
 func msaa() -> int:
 	return _msaa
@@ -259,6 +298,9 @@ func save() -> bool:
 	config.set_value(VIEW_SECTION, "terrain_opacity", _terrain_opacity)
 	config.set_value(RENDER_SECTION, "msaa", _msaa)
 	config.set_value(RENDER_SECTION, "taa", _taa)
+	for mode in DIAGNOSTIC_MODES:
+		for key in DIAGNOSTIC_LIMIT_KEYS:
+			config.set_value(DIAGNOSTICS_SECTION, "%s_%s" % [mode, key], float(_limits[mode][key]))
 	for index in _recent.size():
 		config.set_value(RECENT_SECTION, "%s%d" % [_RECENT_KEY_PREFIX, index], _recent[index])
 	var err := config.save(_path)
@@ -295,6 +337,9 @@ func _load() -> void:
 		if section == RENDER_SECTION:
 			_load_render(key, value)
 			continue
+		if section == DIAGNOSTICS_SECTION:
+			_load_diagnostics(key, value)
+			continue
 		if section != SECTION:
 			continue
 		if key == "preset" and value.length() >= 2 and value.begins_with("\"") and value.ends_with("\""):
@@ -328,6 +373,16 @@ func _load_render(key: String, value: String) -> void:
 		_msaa = value.to_int()
 	elif key == "taa" and (value == "true" or value == "false"):
 		_taa = value == "true"
+
+
+## One line of the `[diagnostics]` section (T-144 C): `<mode>_<key> = <number>`, a finite number that is not negative, or nothing.
+func _load_diagnostics(key: String, value: String) -> void:
+	if not value.is_valid_float() or not is_finite(value.to_float()) or value.to_float() < 0.0:
+		return
+	for mode in DIAGNOSTIC_MODES:
+		for limit_key in DIAGNOSTIC_LIMIT_KEYS:
+			if key == "%s_%s" % [mode, limit_key]:
+				_limits[mode][limit_key] = value.to_float()
 
 
 ## The text inside a pair of double quotes, or "" when `value` is not quoted.

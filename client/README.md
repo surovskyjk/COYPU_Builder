@@ -161,7 +161,7 @@ of `UiShell.world_root()` only, never the root window, so the UI stays crisp.
 - **`ViewState`** (`domain_mirror/view_state.gd`) is pure state, owned by `Session.view()`. Its `mode`
   (`realistic`, `wireframe`, `xray`, `diagnostics`), `quantity` and `scale` emit `changed`, which `Session` forwards as
   `EventBus.view_changed`. A mode no part has built yet is accepted, and the scene draws it as Realistic.
-- **The Mode menu** (`view.mode`, the ribbon's View group) lists Realistic, Wireframe and X-ray as radio items; its label shows
+- **The Mode menu** (`view.mode`, the ribbon's View group) lists Realistic, Wireframe, X-ray and Diagnostics as radio items, then the Diagnostics quantity and scale; its label shows
   the current mode and " ▾", and the button keeps the width of its widest label, of all four modes. Choosing an item sets
   `Session.view()` and is saved in `settings.cfg`, section `[view]`. **V** cycles the offered modes (`shell_view_mode`,
   routed through `UiShell`, so it is off in a text field, under an open dialog or while the menu is open). A saved mode the
@@ -189,6 +189,17 @@ of `UiShell.world_root()` only, never the root window, so the UI stays crisp.
   the scene builds a mesh. That call matters only to the Compatibility renderer: under Forward+ it does nothing and costs
   nothing, so it stays as insurance for a Compatibility build. In Wireframe the 3D viewport's `debug_draw` is
   `DEBUG_DRAW_WIREFRAME`; in every other mode it is `DEBUG_DRAW_DISABLED`. The root window is never touched.
+- **Diagnostics (T-144 C).** The Mode menu's Diagnostics colours the rails and the ballast by curvature, cant or gradient
+  (`scene/track/diagnostics.gd`, `TrackDiagnostics`), as a ramp over the line's own range (Ramp) or as bands against the
+  limits of the drawn alignment's mode (Limits). The baked frame table's three columns go into one `FORMAT_RGBAF` texture,
+  4096 texels to a row, the station in the alpha channel; the shader finds a station's row by a binary search over it,
+  because the table is not uniform (key stations and chord-refined curves add rows). `TrackDiagnostics.value_at` and
+  `row_at` are the CPU twins the tests check. The palette is one 256 × 3 texture made by `ramp_colour`, and the legend
+  (`ui/view/diagnostics_legend.gd`) reads the same function. Sleepers are hidden in Diagnostics, and the terrain is drawn in
+  greyscale through the global `diagnostics_on`. Settings, "Diagnostics limits", holds one block per mode in `[diagnostics]`
+  (`<mode>_cant_mm`, `<mode>_min_radius_m`, `<mode>_gradient_permille`); 0 means no limit. The curvature palette is blue
+  where κ < 0 and red where κ > 0. The legend names the sides by the coordinate docs (κ > 0 is a left turn).
+  The capture scenario `diagnostics.json` shoots the six quantity and scale pairs on the synthetic Kralupy imports.
 - **Wiring.** `main.gd`'s `wire_view(viewport, shell)` applies the view and the render settings to the 3D viewport at once,
   and again on each change, through a small `ViewWire` node that the viewport owns, so nothing stays connected to a freed
   viewport.

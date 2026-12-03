@@ -160,6 +160,21 @@ func positions() -> PackedVector3Array:
 	return _positions
 
 
+## Raw column access for the diagnostics texture (T-144 C). Do not mutate.
+func curvature_column() -> PackedFloat32Array:
+	return _curvature
+
+
+## Raw column access for the diagnostics texture (T-144 C). Do not mutate.
+func cant_mm_column() -> PackedFloat32Array:
+	return _cant_mm
+
+
+## Raw column access for the diagnostics texture (T-144 C). Do not mutate.
+func gradient_column() -> PackedFloat32Array:
+	return _gradient
+
+
 func _quat_at(i: int) -> Quaternion:
 	var base := i * 4
 	if base + 3 >= _rotations.size():

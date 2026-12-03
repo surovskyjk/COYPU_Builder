@@ -51,6 +51,8 @@ const XRAY_ON_PARAM := &"xray_on"
 const XRAY_FOCUS_PARAM := &"xray_focus"
 const XRAY_RADIUS_PARAM := &"xray_radius"
 const TERRAIN_OPACITY_PARAM := &"terrain_opacity"
+## Diagnostics (T-144 C): true only in the Diagnostics mode, which greys the terrain. Set every frame, from the view state.
+const DIAGNOSTICS_ON_PARAM := &"diagnostics_on"
 ## The zone's radius is this fraction of the camera's distance to its focus, clamped to these metres (the architect's decision, T-144 B).
 const XRAY_RADIUS_FACTOR := 0.6
 const XRAY_RADIUS_MIN_M := 40.0
@@ -113,6 +115,7 @@ static func register_view_globals() -> void:
 	RenderingServer.global_shader_parameter_add(XRAY_FOCUS_PARAM, RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ZERO)
 	RenderingServer.global_shader_parameter_add(XRAY_RADIUS_PARAM, RenderingServer.GLOBAL_VAR_TYPE_FLOAT, XRAY_RADIUS_MIN_M)
 	RenderingServer.global_shader_parameter_add(TERRAIN_OPACITY_PARAM, RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0)
+	RenderingServer.global_shader_parameter_add(DIAGNOSTICS_ON_PARAM, RenderingServer.GLOBAL_VAR_TYPE_BOOL, false)
 
 
 ## Test seam (T-144 B review item 4): what the global shader writes call instead of the renderer, given `(name, value)`, so a test reads what
@@ -144,6 +147,11 @@ static func apply_xray_globals(view: ViewState, camera_manager: CameraManager) -
 ## Sets the terrain's opacity global from the Terrain layer (T-144 B): the one write per change, not per frame.
 static func apply_terrain_opacity(layers: LayerState) -> void:
 	_set_global(TERRAIN_OPACITY_PARAM, layers.opacity(TerrainField.LAYER_ID))
+
+
+## Sets the Diagnostics global from the view (T-144 C): on only in the Diagnostics mode, so the terrain is drawn in greyscale there.
+static func apply_diagnostics_global(view: ViewState) -> void:
+	_set_global(DIAGNOSTICS_ON_PARAM, view.mode() == ViewState.DIAGNOSTICS)
 
 
 ## Defines the Terrain layer at the opacity the user saved (T-144 B), and sets the global to it, so a start or a scene reload restores it.
@@ -204,6 +212,7 @@ func _ready() -> void:
 	_terrain.set_camera(_camera_manager.active_camera())
 	_shell.bind_terrain_field(_terrain)
 	_camera_manager.mode_changed.connect(_on_camera_mode_changed)
+	wire_diagnostics(_corridor, _shell)
 
 	# A scene reload (T-145 B) finds the backend up already: it starts nothing, and bootstraps from the backend's project.
 	if Backend.state() == Backend.State.DISCONNECTED:
@@ -358,6 +367,62 @@ func _on_layers_opacity_changed() -> void:
 func _process(_delta: float) -> void:
 	if _camera_manager != null:
 		apply_xray_globals(Session.view(), _camera_manager)
+	apply_diagnostics_global(Session.view())
+
+
+## Wires the Diagnostics state of `corridor` to the view and to the shell's Diagnostics limits (T-144 C review item 5), and applies it
+## once. The wire is a child of the corridor, so a freed corridor takes its connections with it.
+static func wire_diagnostics(corridor: TrackCorridor, shell: UiShell) -> void:
+	var wire := DiagnosticsWire.new()
+	wire.corridor = corridor
+	wire.shell = shell
+	wire.refresh = refresh_diagnostics
+	corridor.add_child(wire)
+	refresh_diagnostics(corridor, shell)
+
+
+## The Diagnostics state of the drawn track (T-144 C): the corridor's rails and ballast, its sleepers, and the legend. It follows the view,
+## the Diagnostics limits of the drawn alignment's mode, and the corridor's build; it does nothing before the build. The shell is told the
+## drawn mode, so Settings marks its row.
+static func refresh_diagnostics(corridor: TrackCorridor, shell: UiShell) -> void:
+	if corridor == null or shell == null:
+		return
+	var view := Session.view()
+	var on := view.mode() == ViewState.DIAGNOSTICS and corridor.table() != null
+	var mode := _alignment_mode(corridor.alignment_id())
+	shell.set_drawn_mode(mode)
+	var limits := shell.settings().diagnostics_limits(mode)
+	corridor.apply_diagnostics(view, limits)
+	shell.show_diagnostics_legend(
+		on, view.quantity(), view.scale(), corridor.diagnostics_range(view.quantity()), TrackDiagnostics.limit_for(view.quantity(), limits)
+	)
+
+
+## The node that keeps one corridor's Diagnostics state in step with the view and the shell (T-144 C review item 5), as [ViewWire] does for
+## the viewport.
+class DiagnosticsWire extends Node:
+	var corridor: TrackCorridor
+	var shell: UiShell
+	## The static refresher of the outer script, `(corridor, shell)`.
+	var refresh := Callable()
+
+
+	func _ready() -> void:
+		EventBus.view_changed.connect(_on_changed)
+		shell.diagnostics_changed.connect(_on_changed)
+
+
+	func _on_changed() -> void:
+		if is_instance_valid(corridor):
+			refresh.call(corridor, shell)
+
+
+## The mode of one alignment as the backend names it (`heavy_rail`, `light_rail_tram`, `trolleybus`, `road_service`); heavy rail when unknown.
+static func _alignment_mode(alignment_id: String) -> String:
+	for alignment: Dictionary in Session.alignments():
+		if String(alignment.get("alignment_id", "")) == alignment_id:
+			return String(alignment.get("mode", "heavy_rail"))
+	return "heavy_rail"
 
 
 func _on_backend_state_changed(state: Backend.State) -> void:
@@ -427,6 +492,7 @@ func _build_track_corridor(alignment_id: String) -> void:
 	if not is_inside_tree():
 		return
 	_camera_manager.bind_corridor(_corridor, table)
+	refresh_diagnostics(_corridor, _shell)
 	_corridor_built = true
 	_check_scene_ready()
 

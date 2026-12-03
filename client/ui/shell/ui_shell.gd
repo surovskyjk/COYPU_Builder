@@ -19,6 +19,8 @@ extends Control
 signal preset_changed(id: StringName)
 ## The user changed the render settings (anti-aliasing or TAA, T-144 A): the scene applies them to its 3D viewport at once.
 signal render_changed()
+## The user changed a Diagnostics limit (T-144 C): the scene reapplies the diagnostics at once.
+signal diagnostics_changed()
 
 const PANEL_LAYERS := &"layers"
 const PANEL_INSPECTOR := &"inspector"
@@ -165,6 +167,8 @@ var popover_window_height := 0.0
 var _export_dialog: EnvelopeExportDialog
 var _import_dialog: ImportDialog
 var _settings_dialog: SettingsDialog
+var _diagnostics_legend: DiagnosticsLegend  # the Diagnostics card over the 3D view's lower-left corner (T-144 C)
+var _drawn_mode := "heavy_rail"  # the mode of the drawn alignment, whose limits Settings marks as in use (T-144 C)
 var _project_files: ProjectFiles
 var _layers_panel: LayersPanel        # the Layers dock's content (T-142)
 ## The save of the terrain opacity after the last change (T-144 B review item 6): one timer, 0.5 s.
@@ -186,7 +190,10 @@ func _ready() -> void:
 	_ribbon.name = "Ribbon"
 	_ribbon.command_invoked.connect(_on_command)
 	_ribbon.view_mode_chosen.connect(_on_view_mode_chosen)
+	_ribbon.view_quantity_chosen.connect(_on_view_quantity_chosen)
+	_ribbon.view_scale_chosen.connect(_on_view_scale_chosen)
 	_ribbon.set_view_mode(Session.view().mode())
+	_ribbon.set_view_diagnostics(Session.view().quantity(), Session.view().scale())
 	_ribbon.minimum_size_changed.connect(_queue_relayout)
 	_ribbon_slot.add_child(_ribbon)
 
@@ -220,8 +227,13 @@ func _ready() -> void:
 	_settings_dialog.visibility_changed.connect(_on_settings_visibility_changed)
 	_settings_dialog.msaa_selected.connect(_on_settings_msaa_selected)
 	_settings_dialog.taa_toggled.connect(_on_settings_taa_toggled)
+	_settings_dialog.diagnostics_limit_changed.connect(_on_settings_diagnostics_limit_changed)
 	_settings_dialog.opacity_slider().drag_ended.connect(func(_changed: bool) -> void: _settings.save())
 	add_child(_settings_dialog)
+
+	_diagnostics_legend = DiagnosticsLegend.new()
+	_diagnostics_legend.name = "DiagnosticsLegend"
+	add_child(_diagnostics_legend)
 
 	_project_files = ProjectFiles.new()
 	_project_files.setup(self)
@@ -429,9 +441,54 @@ func _on_view_mode_chosen(mode: StringName) -> void:
 	_settings.save()
 
 
+## The Diagnostics quantity the menu chose: the view changes to Diagnostics, so the choice is seen (T-144 C review item 6), and the
+## choice is kept for the next start.
+func _on_view_quantity_chosen(quantity: StringName) -> void:
+	Session.view().set_mode(ViewState.DIAGNOSTICS)
+	Session.view().set_quantity(quantity)
+	_settings.set_view_mode(ViewState.DIAGNOSTICS)
+	_settings.set_view_quantity(quantity)
+	_settings.save()
+
+
+## The Diagnostics scale the menu chose: the view changes to Diagnostics, so the choice is seen (T-144 C review item 6), and the choice is
+## kept for the next start.
+func _on_view_scale_chosen(scale: StringName) -> void:
+	Session.view().set_mode(ViewState.DIAGNOSTICS)
+	Session.view().set_scale(scale)
+	_settings.set_view_mode(ViewState.DIAGNOSTICS)
+	_settings.set_view_scale(scale)
+	_settings.save()
+
+
+## A Diagnostics limit changed in Settings (T-144 C): kept at once, and the diagnostics reapplied.
+func _on_settings_diagnostics_limit_changed(mode: String, key: String, value: float) -> void:
+	_settings.set_diagnostics_limit(mode, key, value)
+	_settings.save()
+	diagnostics_changed.emit()
+
+
 func _on_view_changed() -> void:
 	if _ribbon != null:
 		_ribbon.set_view_mode(Session.view().mode())
+		_ribbon.set_view_diagnostics(Session.view().quantity(), Session.view().scale())
+	_queue_relayout()
+
+
+## The Diagnostics legend (T-144 C): shown in Diagnostics only, with the quantity, the scale, the range of the drawn alignment and the
+## limit in use (0 for none). Its place follows the 3D view at the next relayout.
+func show_diagnostics_legend(on: bool, quantity: StringName, scale: StringName, value_range: Vector2, limit: float) -> void:
+	_diagnostics_legend.show_state(on, quantity, scale, value_range, limit)
+	_queue_relayout()
+
+
+func diagnostics_legend() -> DiagnosticsLegend:
+	return _diagnostics_legend
+
+
+## The mode of the drawn alignment (T-144 C): Settings marks its limits as in use. The scene sets it with each refresh.
+func set_drawn_mode(mode: String) -> void:
+	_drawn_mode = mode
 
 
 ## V (T-144 A): the next mode of the Mode menu's offered modes, wrapping round; a mode not offered goes to the first one.
@@ -556,6 +613,7 @@ func open_settings() -> void:
 		shown_opacity = _settings.panel_opacity()
 	_settings_dialog.show_values(_preset.id, shown_opacity)
 	_settings_dialog.show_render(_settings.msaa(), _settings.taa())
+	_settings_dialog.show_diagnostics_limits(_settings.diagnostics_limits_by_mode(), _drawn_mode)
 	_settings_dialog.popup_centered()
 
 
@@ -890,6 +948,7 @@ func _relayout() -> void:
 	var height := size.y
 	if not _chrome_visible:
 		_set_rect(_view_container, Rect2(0.0, 0.0, width, height))
+		_place_diagnostics_legend(FLOAT_MARGIN, height - FLOAT_MARGIN)
 		return
 
 	var status_h := _status_bar.get_combined_minimum_size().y
@@ -898,6 +957,8 @@ func _relayout() -> void:
 
 	var inner := Rect2()
 	var ribbon_bottom := 0.0
+	var legend_left := FLOAT_MARGIN
+	var legend_bottom := height - FLOAT_MARGIN
 	if _preset.panel_mode == UiPreset.PanelMode.DOCKED:
 		var ribbon_h := ribbon_min.y
 		var middle_h := height - ribbon_h - status_h
@@ -909,6 +970,8 @@ func _relayout() -> void:
 		_set_rect(_bottom_slot, Rect2(DOCK_LEFT_W, height - status_h - bottom_h, centre_w, bottom_h))
 		inner = Rect2(DOCK_LEFT_W, ribbon_h, centre_w, middle_h - bottom_h)
 		ribbon_bottom = ribbon_h
+		legend_left = inner.position.x + FLOAT_MARGIN
+		legend_bottom = inner.end.y - FLOAT_MARGIN
 	else:
 		var bar_w := minf(ribbon_min.x, width - 2.0 * FLOAT_MARGIN)
 		_set_rect(_ribbon, Rect2((width - bar_w) * 0.5, FLOAT_MARGIN, bar_w, ribbon_min.y))
@@ -921,8 +984,22 @@ func _relayout() -> void:
 		var pill_h := _bottom_height(true)
 		_set_rect(_panels[PANEL_TIMELINE], Rect2(pill_x, bottom - pill_h, width - 2.0 * pill_x, pill_h))
 		inner = Rect2(0.0, ribbon_bottom, width, height - ribbon_bottom - status_h)
+		# The floating Layers card fills the left column down to the timeline pill, so the legend sits right of it, above the pill.
+		legend_left = FLOAT_MARGIN + card_w + FLOAT_MARGIN
+		legend_bottom = bottom - pill_h - FLOAT_MARGIN
 	# Data-driven: the preset says whether the view fills the window; otherwise it takes what the docks leave.
-	_set_rect(_view_container, Rect2(0.0, 0.0, width, height) if _preset.viewport_full_bleed else inner)
+	var view_rect := Rect2(0.0, 0.0, width, height) if _preset.viewport_full_bleed else inner
+	_set_rect(_view_container, view_rect)
+	_place_diagnostics_legend(legend_left, legend_bottom)
+
+
+## The Diagnostics legend's card, with its left edge at `left` and its bottom edge at `bottom` (T-144 C). The anchor is the 3D view's lower-left
+## corner, moved clear of the floating Layers card in the floating style.
+func _place_diagnostics_legend(left: float, bottom: float) -> void:
+	if _diagnostics_legend == null:
+		return
+	var card := _diagnostics_legend.get_combined_minimum_size()
+	_set_rect(_diagnostics_legend, Rect2(left, bottom - card.y, card.x, card.y))
 
 
 ## The width of a floating card in a window `window_width` wide (T-141): [constant FLOAT_CARD_W] at and above

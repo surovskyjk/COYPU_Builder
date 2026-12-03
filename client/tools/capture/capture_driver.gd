@@ -346,6 +346,9 @@ func _capture_shot(shot: Dictionary) -> void:
 	entry["drawn_mode"] = String(_MAIN.drawn_mode(viewport))
 	entry["msaa_samples"] = UserSettings.msaa_samples(viewport.msaa_3d)
 	entry["terrain_opacity"] = roundi(Session.layers().opacity(TerrainField.LAYER_ID) * 100.0)
+	# T-144 C: the Diagnostics quantity and scale the view holds, whatever mode it is in.
+	entry["diagnostics_quantity"] = String(Session.view().quantity())
+	entry["diagnostics_scale"] = String(Session.view().scale())
 	var image := get_viewport().get_texture().get_image()
 	viewport.msaa_3d = msaa_before
 	_MAIN.sync_coverage(viewport)
@@ -634,6 +637,10 @@ func _pose_ui(block: Dictionary, shot_name := "") -> void:
 	_shell.set_source_boundaries(bool(block.get("source_boundaries", false)))
 	# T-144 A: every block states its view mode, so a shot never inherits the wireframe of the one before it.
 	Session.view().set_mode(StringName(block.get("view_mode", ViewState.REALISTIC)))
+	# T-144 C: a block states its Diagnostics quantity and scale, as the Mode menu's radio items do; one that omits them gets Curvature and Ramp,
+	# so a shot never inherits the quantity of the one before it (review item 8).
+	Session.view().set_quantity(StringName(block.get("diagnostics_quantity", ViewState.CURVATURE)))
+	Session.view().set_scale(StringName(block.get("diagnostics_scale", ViewState.RAMP)))
 	# T-144 B: every block states the terrain's opacity too, so a shot never inherits the transparency of the one before it.
 	Session.layers().set_opacity(TerrainField.LAYER_ID, float(block.get("terrain_opacity", 100)) / 100.0)
 	# T-137 B: every block states its bottom tab, so the Timeline is selected unless the block asks for the Profile.

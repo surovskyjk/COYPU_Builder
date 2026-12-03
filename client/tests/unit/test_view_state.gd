@@ -236,17 +236,89 @@ func test_wireframe_generation_is_switched_on_as_the_scene_enters_the_tree() -> 
 
 # --- The Mode menu, with real input ----------------------------------------------------------------------------------------------------
 
-func test_the_mode_menu_lists_realistic_wireframe_and_xray_as_radio_items() -> void:
+## T-144 C: four mode radio items, a separator, the Curvature, Cant and Gradient radios, a separator, and the Ramp and Limits radios.
+func test_the_mode_menu_lists_the_four_modes_then_the_diagnostics_groups() -> void:
 	var shell := await _make_shell()
 	var popup := _menu().get_popup()
-	assert_int(popup.item_count).is_equal(3)
+	assert_int(popup.item_count).is_equal(11)
 	assert_str(popup.get_item_text(0)).is_equal("Realistic")
 	assert_str(popup.get_item_text(1)).is_equal("Wireframe")
 	assert_str(popup.get_item_text(2)).is_equal("X-ray")
+	assert_str(popup.get_item_text(3)).is_equal("Diagnostics")
+	assert_bool(popup.is_item_separator(4)).is_true()
+	assert_str(popup.get_item_text(5)).is_equal("Curvature")
+	assert_str(popup.get_item_text(6)).is_equal("Cant")
+	assert_str(popup.get_item_text(7)).is_equal("Gradient")
+	assert_bool(popup.is_item_separator(8)).is_true()
+	assert_str(popup.get_item_text(9)).is_equal("Ramp")
+	assert_str(popup.get_item_text(10)).is_equal("Limits")
 	assert_bool(popup.is_item_radio_checkable(0)).is_true()
 	assert_bool(popup.is_item_checked(0)).is_true()
 	assert_bool(popup.is_item_checked(1)).is_false()
+	assert_bool(popup.is_item_checked(5)).is_true()
+	assert_bool(popup.is_item_checked(9)).is_true()
 	assert_object(shell.ribbon().view_mode_popup()).is_same(popup)
+
+
+## Opens the Mode menu with a real click, then picks item `index` with real arrow keys and Enter (T-144 C review item 7): Down until the
+## popup's focused item is `index`, then Enter. No `id_pressed` is emitted by hand.
+func _pick_menu_item(index: int) -> void:
+	var popup := _menu().get_popup()
+	await _click_at(_menu().get_global_rect().get_center())
+	var presses := 0
+	while popup.get_focused_item() != index and presses < 16:
+		await _tap_key(KEY_DOWN)
+		presses += 1
+	await _tap_key(KEY_ENTER)
+
+
+## A key pressed and released through Input.parse_input_event, as the keyboard does.
+func _tap_key(keycode: Key) -> void:
+	for pressed in [true, false]:
+		var key := InputEventKey.new()
+		key.keycode = keycode
+		key.physical_keycode = keycode
+		key.pressed = pressed
+		Input.parse_input_event(key)
+		await get_tree().process_frame
+	await _settle()
+
+
+## The quantity and scale radios set the view and are kept for the next start (T-144 C). They are chosen with real input (review item 7).
+func test_the_quantity_and_scale_radios_set_the_view_and_persist() -> void:
+	var path := _temp_path()
+	var shell := await _make_shell(Vector2(1600.0, 900.0), UserSettings.new(path))
+	var popup := _menu().get_popup()
+	await _pick_menu_item(6)
+	assert_str(String(Session.view().quantity())).is_equal("cant")
+	assert_bool(popup.is_item_checked(6)).is_true()
+	assert_bool(popup.is_item_checked(5)).is_false()
+	await _pick_menu_item(10)
+	assert_str(String(Session.view().scale())).is_equal("limits")
+	assert_bool(popup.is_item_checked(10)).is_true()
+	assert_bool(popup.is_item_checked(9)).is_false()
+	var saved := UserSettings.new(path)
+	assert_str(String(saved.view_quantity())).is_equal("cant")
+	assert_str(String(saved.view_scale())).is_equal("limits")
+	assert_object(shell).is_not_null()
+
+
+## A quantity or a scale chosen outside Diagnostics switches the view to Diagnostics, so the choice is seen (T-144 C review item 6). It is
+## saved with the mode too, so the next start shows the same view.
+func test_a_quantity_or_scale_chosen_outside_diagnostics_switches_the_view_to_diagnostics() -> void:
+	var path := _temp_path()
+	var shell := await _make_shell(Vector2(1600.0, 900.0), UserSettings.new(path))
+	assert_str(String(Session.view().mode())).is_equal("realistic")
+	await _pick_menu_item(7)
+	assert_str(String(Session.view().mode())).is_equal("diagnostics")
+	assert_str(String(Session.view().quantity())).is_equal("gradient")
+	assert_bool(_menu().get_popup().is_item_checked(3)).is_true()
+	assert_str(String(UserSettings.new(path).view_mode())).is_equal("diagnostics")
+	_reset_view()
+	await _pick_menu_item(10)
+	assert_str(String(Session.view().mode())).is_equal("diagnostics")
+	assert_str(String(Session.view().scale())).is_equal("limits")
+	assert_object(shell).is_not_null()
 
 
 func test_choosing_wireframe_with_real_clicks_sets_the_session_view() -> void:
@@ -345,6 +417,11 @@ func test_the_rendering_rows_share_the_grid_of_the_other_rows() -> void:
 		if child is Label and (child as Label).theme_type_variation == &"PanelTitle":
 			headings.append((child as Label).text)
 	assert_array(headings).is_equal(["Rendering"])
+	var section := grid.get_parent()
+	var limits_heading := false
+	for child in section.get_children():
+		limits_heading = limits_heading or (child is Label and (child as Label).text == "Diagnostics limits")
+	assert_bool(limits_heading).is_true()
 
 
 ## Clicking the anti-aliasing list picks 8x, which the viewport takes at once and the settings file keeps; then the TAA box is clicked.
@@ -423,6 +500,9 @@ func test_v_cycles_the_offered_modes_and_ctrl_v_does_not() -> void:
 	await _press_key(KEY_V)
 	assert_str(String(Session.view().mode())).is_equal("xray")
 	await _press_key(KEY_V)
+	assert_str(String(Session.view().mode())).is_equal("diagnostics")
+	assert_str(_menu().text).is_equal("Diagnostics ▾")
+	await _press_key(KEY_V)
 	assert_str(String(Session.view().mode())).is_equal("realistic")
 	assert_object(shell).is_not_null()
 
@@ -463,17 +543,18 @@ func test_the_mode_button_names_its_key_in_the_tooltip() -> void:
 	assert_object(shell).is_not_null()
 
 
-## A saved mode the menu does not offer yet is restored as Realistic, and the label and the radio item say so (review item 5). Diagnostics is
-## the mode no part has offered yet (Part C adds it), so it stands for one.
-func test_a_saved_mode_the_menu_does_not_offer_is_restored_as_realistic() -> void:
+## A saved mode is restored, and the label and the radio item say so (T-144 A, review item 5). Every mode is offered since Part C, so the
+## saved Diagnostics comes back as Diagnostics, with its radio checked.
+func test_a_saved_diagnostics_mode_is_restored_and_its_radio_is_checked() -> void:
 	var path := _temp_path()
 	var saved := UserSettings.new(path)
 	saved.set_view_mode(ViewState.DIAGNOSTICS)
 	saved.save()
 	var shell := await _make_shell(Vector2(1600.0, 900.0), UserSettings.new(path))
-	assert_str(String(Session.view().mode())).is_equal("realistic")
-	assert_str(_menu().text).is_equal("Realistic ▾")
-	assert_bool(_menu().get_popup().is_item_checked(0)).is_true()
+	assert_str(String(Session.view().mode())).is_equal("diagnostics")
+	assert_str(_menu().text).is_equal("Diagnostics ▾")
+	assert_bool(_menu().get_popup().is_item_checked(3)).is_true()
+	assert_bool(_menu().get_popup().is_item_checked(0)).is_false()
 	assert_object(shell).is_not_null()
 
 
@@ -501,3 +582,16 @@ func test_the_drawn_mode_is_wireframe_only_when_the_viewport_draws_it() -> void:
 	assert_str(String(_MAIN.drawn_mode(viewport))).is_equal("wireframe")
 	viewport.debug_draw = Viewport.DEBUG_DRAW_DISABLED
 	assert_str(String(_MAIN.drawn_mode(viewport))).is_equal("realistic")
+
+
+## T-144 C review item 8: the saved Diagnostics quantity and scale are restored into Session.view() through UiShell, as the saved mode is.
+func test_the_saved_quantity_and_scale_are_restored_into_the_view_through_the_shell() -> void:
+	var path := _temp_path()
+	var saved := UserSettings.new(path)
+	saved.set_view_quantity(ViewState.GRADIENT)
+	saved.set_view_scale(ViewState.LIMITS)
+	saved.save()
+	var shell := await _make_shell(Vector2(1600.0, 900.0), UserSettings.new(path))
+	assert_str(String(Session.view().quantity())).is_equal("gradient")
+	assert_str(String(Session.view().scale())).is_equal("limits")
+	assert_object(shell).is_not_null()

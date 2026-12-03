@@ -267,3 +267,15 @@ func test_slerp_gives_a_unit_quaternion_and_differs_from_the_normalised_linear_b
 		"slerp result matched the normalised linear blend too closely (diff=%s) — looks like lerp, not slerp"
 		% max_component_diff
 	).is_greater(1e-4)
+
+
+## T-144 C: the column accessors hand the baked columns out as stored. The golden has no gradient column, so its gradient is empty.
+func test_the_column_accessors_return_the_baked_columns() -> void:
+	var rows: Array = _golden["rows"]
+	var curvature := _table.curvature_column()
+	var cant := _table.cant_mm_column()
+	assert_int(curvature.size()).is_equal(rows.size())
+	assert_int(cant.size()).is_equal(rows.size())
+	assert_float(curvature[6]).is_equal_approx(float(rows[6]["curvature"]), 1e-9)
+	assert_float(cant[6]).is_equal_approx(float(rows[6]["cant_mm"]), 1e-9)
+	assert_int(_table.gradient_column().size()).is_equal(0)

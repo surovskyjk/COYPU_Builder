@@ -56,6 +56,14 @@ static func build(
 	return chunk
 
 
+## Diagnostics (T-144 C): draws this surface with `material` (a [TrackDiagnostics] material), or with its own look when null. The
+## diagnostics overlay casts no shadow, so the look and the shadow both go back to normal at null.
+func set_diagnostics(material: Material) -> void:
+	var mesh := get_node("Mesh") as MeshInstance3D
+	mesh.material_override = material
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if material != null else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+
 func station_start() -> float:
 	return _station_start
 
