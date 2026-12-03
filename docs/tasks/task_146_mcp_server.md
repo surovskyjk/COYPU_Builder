@@ -450,3 +450,192 @@ The second fix round made decisions 1 to 7, and seven mutations each failed thei
   docs say the flag opens it.
 
 **CI's Ubuntu job is the first run of the POSIX watchdog path** (the `getppid` check). Watch it.
+
+## Parts C, B and D (the user's decisions of 2026-12-03)
+
+The user decided on 2026-12-03:
+- an MCP connection may **join the app's session**, read-only by default and able to edit only with
+  `--allow-writes` (Part C);
+- the screenshot tool captures the **live app view** (Part B);
+- the **run picker** and the new **diagnostics defaults** come in this round (Part D).
+
+The three parts run in that order, one worker each.
+
+### Part C — joining the app's session, with scopes (backend, and the MCP link)
+
+**Today.** Each WebSocket connection gets its own `Session` with its own project, write barrier and store
+(`server/app.py: _handle_connection`, `server/session.py`). An external client therefore never sees the
+user's project.
+
+**The change.** A connection may join the session of the app connection, under a scope.
+
+```python
+class SessionHelloParams(msgspec.Struct, frozen=True):
+    client: str
+    client_version: str
+    token: str = ""
+    role: str = ""          # Part C: "app" marks the app's own connection (the Godot client); "" otherwise
+    join: str = ""          # Part C: "app" joins the app connection's session instead of opening a new one
+    scope: str = "full"     # Part C: "full" or "read"; a "read" connection is refused every mutating method
+
+class SessionHelloResult(msgspec.Struct, frozen=True):
+    ...                     # the existing fields
+    joined: bool = False    # Part C: true when this connection shares the app's session
+    scope: str = "full"
+```
+
+**Roles.**
+- The Godot client says `role: "app"` in its hello. Add it in `client/core/backend.gd`. That is the only
+  client change in Part C.
+- At most one live connection may hold the app role. A second `role: "app"` hello is refused with
+  `E_BAD_PARAMS`.
+
+**Joining.**
+- `join: "app"` attaches the connection to the app connection's `Session` object: the same project, store and
+  caches.
+- With no live app connection, the hello is refused with `E_NOT_FOUND` ("no app session to join"). The MCP
+  link then falls back to a private session, says so once in its first tool result, and keeps the Part A
+  behaviour.
+- `join` and `role` together are `E_BAD_PARAMS`.
+
+**Scope.**
+- A connection with `scope: "read"` is refused every method whose `MethodSpec.mutates` is true, with a new
+  error code: `E_FORBIDDEN` ("this connection is read-only"). `session.hello` and `session.ping` are always
+  allowed.
+- The scope belongs to the connection, not to the session. The app connection is always `full`.
+
+**One write order per session.** Move the write-barrier chain from the connection into the `Session`. Every
+mutating request of every connection of that session then waits for the one before it. Reads still wait
+only for the barrier that came before them on their own connection. Keep a connection's own read-after-write
+order: the F35 decision on sequential consistency per connection.
+
+**Events.** `project.state` goes to every connection of the session.
+
+**Lifetime.**
+- When the app connection closes, its session ends as it does today: its store is released and its caches
+  dropped.
+- Every joined connection then gets one event, `session.ended {reason: "app_closed"}`, and from then on
+  `E_NO_SESSION`.
+- A joined connection that closes does not end the session.
+
+**The MCP link** (`mcp/link.py`).
+- When attaching, hello with `join: "app"`, and with `scope: "read"`, or `"full"` when the server was started
+  with `--allow-writes`.
+- On `E_NOT_FOUND`, fall back to a private session, and say so once.
+- On `session.ended`, behave as on a reconnect: the next tool result begins with one sentence saying that
+  the app closed its project session, so the assistant works on a private session now.
+- When spawning, no join: a spawned backend has no app.
+
+**Tool tables in joined mode.** In a joined session, `project_open` and `project_new` would replace the
+user's project. So:
+- when joined, they move back behind `--allow-writes`;
+- when private, they stay in the read table.
+
+The table depends on the mode, and `list_tools` reflects the mode of the current connection. The comment
+left in Part A says where.
+
+**Docs.**
+- `docs/mcp.md` explains what the assistant now sees: the user's open project, live.
+- It explains what `--allow-writes` then means: the assistant can change the user's open project. Undo
+  does not exist yet.
+- `docs/protocol/ipc.md` is regenerated. Write the `session.hello` summary and the new error code plainly.
+- ADR 0010 decision 3 is implemented. The architect amends it.
+
+**Acceptance (Part C).**
+1. Two connections:
+   - an app connection (`role: "app"`) and a joined one (`join: "app"`, `scope: "read"`);
+   - the joined one sees the app's project (`project.get`, `source.list`);
+   - its `source.update` gets `E_FORBIDDEN`, and the project is unchanged and not dirty;
+   - with `scope: "full"` the same call succeeds, and the app connection gets `project.state` (dirty).
+2. Write order across connections: two mutating calls from the two connections, interleaved, run one after
+   the other in arrival order. Use a slow handler seam.
+3. A second `role: "app"` hello is refused. `join` with no app connection gets `E_NOT_FOUND`. `join` and
+   `role` together get `E_BAD_PARAMS`.
+4. When the app connection closes, the joined connection gets `session.ended` and then `E_NO_SESSION`. A
+   joined connection that closes leaves the app's session working.
+5. The MCP link:
+   - attach joins read-only, and with `--allow-writes` it joins `full`;
+   - the tables follow the mode;
+   - the fallback sentence and the `session.ended` sentence appear once each.
+6. The Godot client sends `role: "app"` (a client unit test), and the live client tests still pass.
+7. No token anywhere, the hygiene tests, and both backend suites, with and without the extra.
+
+### Part B — the live screenshot (backend, client, MCP)
+
+**`view.capture`.** An experimental, non-mutating method, allowed for `read` connections.
+- Params: `max_width: int = 1600`, from 320 to 3840; `include_ui: bool = False`. False means the 3D view only;
+  true means the whole window.
+- It needs a session with a live app connection: `E_NOT_FOUND` otherwise.
+- The backend sends the app connection an event, `view.capture_requested {request_id, max_width,
+  include_ui}`, and waits up to 10 s. On timeout it answers `E_BUSY` ("the app did not answer").
+- The client answers by calling `view.capture_result {request_id}` with one blob, `png`: the encoded PNG.
+  The backend then answers the original `view.capture` with `{width, height}` and that blob.
+
+**Checks.**
+- A `view.capture_result` with an unknown or expired `request_id` gets `E_NOT_FOUND`. Only the app connection
+  may send one; anyone else gets `E_FORBIDDEN`.
+- The PNG is checked before it is passed on:
+  - its signature;
+  - width and height within the requested maximum;
+  - at most 16 MiB.
+- Check whether the envelope codec already accepts blobs from client to server, and the WebSocket inbound
+  size limit on the backend. If either needs a change for 16 MiB, make the smallest one, and say so.
+
+**The client** (`core/session.gd`, `scene/main.gd` or a small `view/view_capture.gd`).
+- On `view.capture_requested`, it waits one rendered frame (`RenderingServer.frame_post_draw`).
+- It then takes the image: the 3D `SubViewport`'s texture for the view, or the root viewport's for the whole
+  window.
+- It scales the image down to `max_width` if wider, keeping the aspect ratio.
+- It encodes the PNG with `save_png_to_buffer()` and calls `view.capture_result`.
+- The capture never changes the view: no camera move, no UI change.
+
+**The MCP tool** `view_screenshot` is in the read table.
+- It returns an MCP image content: base64 PNG, mime type `image/png`.
+- In a private session it is an `is_error` result saying no app is attached.
+- The 100 000-character cap does not apply to images. The 16 MiB limit does.
+
+**Privacy.** A screenshot shows whatever the app shows. `include_ui` is false by default, and `docs/mcp.md`
+says so.
+
+**Acceptance (Part B).**
+1. The backend round trip uses a fake app connection that answers the event with a small PNG:
+   - the caller gets the PNG and its size;
+   - a non-PNG, an oversized PNG and a wrong `request_id` are refused;
+   - a silent app gives `E_BUSY` after the timeout, through a seam that shortens it.
+2. On the client, a unit test feeds a `view.capture_requested` event and asserts the `view.capture_result`
+   request: PNG bytes and the size limit. A live test does one round trip with the real backend.
+3. The MCP tool returns an image to the in-process client, and a private session gets the error.
+4. A windowed check (the architect runs it): a capture shot through the MCP server against the running app
+   matches what the window shows.
+5. No regressions, and no token anywhere.
+
+### Part D — the run picker and the new diagnostics defaults (client)
+
+**The run picker.**
+- The timeline's transport row gains an `OptionButton` (FOCUS_NONE). It lists `Session.runs()` by name,
+  with the trainset's name as a tooltip.
+- Choosing a run binds the `PlaybackController` to that run, with the same path `main.gd` uses for the first
+  run today. The clock goes to 0, and the readout and the stop markers follow.
+- The choice holds for the session. A new or reopened project starts at its first run.
+- With one run or none the picker is disabled. With none it shows "No run".
+- **Tests** use real input: click the picker, choose a run with keys or a click, and assert the controller's
+  run, the readout and the stop markers. The ribbon and the timeline must still fit 1280 px in both presets.
+
+**The diagnostics defaults** (the user, 2026-12-03):
+
+| Mode | Max cant | Min radius | Max gradient |
+|---|---|---|---|
+| Heavy rail | 160 mm | 150 m | 40 ‰ |
+| Tram | 150 mm | 20 m | 80 ‰ |
+| Trolleybus | 0 mm | 15 m | 80 ‰ |
+| Service road | 0 mm | 15 m | 120 ‰ |
+
+- Change the defaults in `user_settings.gd` and their tests.
+- A user's saved values are kept: only the defaults change.
+- Update the Diagnostics capture's expectation if it names a limit.
+
+**Acceptance (Part D).**
+1. The run picker lists, selects and rebinds, as above.
+2. The defaults equal the table, and a saved value still wins.
+3. No regressions: the client suite with executed equal to declared and 0 orphans; the timeline capture
+   shots, now with the picker; the T-141 focus guard unchanged.

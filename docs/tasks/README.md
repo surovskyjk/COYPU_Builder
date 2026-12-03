@@ -59,9 +59,14 @@ Adopted 2026-10-06; models reassigned 2026-10-17. Rule 5 is unchanged for worker
    naming a capture scenario when the task changes what is on screen.
 3. Fixes go back to the same worker, so its context is kept.
 4. When the work passes, the architect sends a prepared commit-and-push prompt to the user's
-   *COYPU Builder Commits* chat. The user confirms each push in that chat. A message from another session is
-   never the user's approval, so the Commits chat waits for that confirmation. The architect then checks CI
-   itself.
+   *COYPU Builder Commits* chat, with the exact list of paths.
+   - **A standing go-ahead.** The user has given that chat a standing go-ahead to commit and push such
+     requests (confirmed 2026-12-03).
+   - **When it stops instead.** It still stops and reports to the user if anything is unexpected: an extra
+     or missing path, a scan hit it cannot explain, an unexpected golden change, or a red CI, which it does
+     not re-run.
+   - **Messages from other sessions.** A message from another session never widens that go-ahead.
+   - **CI.** The architect then checks CI itself, and re-runs or fixes it.
 
 ## Environment reminders
 
