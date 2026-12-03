@@ -67,6 +67,10 @@ constraints are cheap to respect now and expensive to retrofit.
     - **Under MSAA it uses alpha-to-coverage,** which is per-sample hardware coverage. Amended 2026-12-03 by
       the T-144 B review: alpha-hash alone read as coarse noise.
     - **With MSAA off it falls back to alpha-hash.**
+    - **The diagnostics track (T-144 C) is an overlay:** depth test off, the alpha pass at alpha 1, and a
+      high render priority. Its surfaces share one colour where they overlap, so the drawing order does
+      not show. Its minimum on-screen width is applied per eye in the vertex stage, with no screen-space
+      pass.
   - **Shadows:** they are stable. Directional-shadow jitter is worse in VR.
 - **Camera rigs:** every viewpoint a rig offers can be read as a transform, for example the cab's eye
   point, which is what an XR rig would anchor to.

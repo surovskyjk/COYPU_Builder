@@ -645,3 +645,221 @@ F55 is closed by this part.
 **Observation, not a defect.** Inside the X-ray disc the thinned terrain lies over the dark clear colour, so
 the disc reads dark. A later polish could draw the buried track brighter in X-ray, or use a lighter clear
 colour.
+
+## Part C — deliverables and precise contract (the architect, 2026-12-03, before launch)
+
+| Path | Action |
+|---|---|
+| `client/domain_mirror/alignment_table.gd` | read-only column accessors: `cant_mm_column()`, `curvature_column()`, `gradient_column()`, and `spacing()` (the table's row spacing in metres) |
+| `client/scene/track/diagnostics.gd` (+ `.uid`) | new: `TrackDiagnostics`, which packs the columns, the palette, the bands, and the shader in code |
+| `client/scene/track/track_corridor.gd`, `track_chunk.gd` | rails and ballast take the diagnostics material in Diagnostics, and `TrackMaterials`' look otherwise |
+| `client/scene/track/sleeper_field.gd` | sleepers hidden in Diagnostics |
+| `client/scene/terrain/terrain_material.gd` | a global `diagnostics_on`: the terrain is drawn in greyscale while it is true |
+| `client/scene/main.gd` | registers and sets `diagnostics_on` with the other view globals |
+| `client/ui/view/diagnostics_legend.gd` (+ `.uid`) | new: `DiagnosticsLegend`, a floating card in the 3D view's lower-left corner, only in Diagnostics |
+| `client/ui/shell/ui_shell.gd` | mounts the legend; the Mode menu's Diagnostics items |
+| `client/ui/top_bar/ribbon.gd` | Diagnostics in the menu and in V's cycle; a separator; the radio groups Curvature, Cant, Gradient and Ramp, Limits |
+| `client/ui/dialogs/settings_dialog.gd`, `client/core/user_settings.gd` | "Diagnostics limits", one block per `Mode` |
+| `client/tools/capture/scenario.gd`, `capture_driver.gd`, `scenarios/diagnostics.json` | the shot keys `diagnostics_quantity` and `diagnostics_scale`; a scenario |
+| `client/tests/unit/test_diagnostics.gd` (+ `.uid`), additions to `test_view_state.gd`, `test_user_settings.gd`, `test_ui_preset.gd`, `test_capture_scenario.gd`, `test_alignment_table.gd` | tests |
+| `client/README.md` | diagnostics |
+
+**`TrackDiagnostics` (`client/scene/track/diagnostics.gd`).**
+
+```gdscript
+class_name TrackDiagnostics
+extends RefCounted
+
+const ROW_WIDTH := 4096
+
+static func pack(table: AlignmentTable) -> Image                  # FORMAT_RGBAF; R curvature, G cant_mm, B gradient, A 1
+static func texel_of(row: int) -> Vector2i                        # (row % 4096, row / 4096)
+static func row_at(station: float, station_start: float, spacing: float) -> float   # the shader's mapping, on the CPU
+static func value_at(image: Image, station: float, station_start: float, spacing: float, channel: int) -> float  # linear between rows, as the shader
+static func ramp_colour(quantity: StringName, value: float, extent: float) -> Color
+static func band_colour(ratio: float) -> Color                    # ratio = |value| / limit
+static func range_of(table: AlignmentTable, quantity: StringName) -> Vector2   # the column's min and max
+static func material_for(table: AlignmentTable) -> ShaderMaterial # one per alignment, cached
+```
+
+- The shader reads the station from `UV.y`. It finds `row = (station - station_start) / spacing`, clamped to the
+  table, and fetches the two neighbouring texels with `texelFetch`. It interpolates them linearly in the
+  shader, as `value_at` does on the CPU.
+- **Uniforms:** `data_tex`, `station_start`, `spacing`, `row_count`, `quantity` (0, 1 or 2), `scale` (0 ramp, 1
+  limits), `extent` (the ramp's half-range or range), `limit` (in the quantity's unit; curvature as `1/R`),
+  and the palette as a small texture made by `ramp_colour`, so the colours are defined once.
+- **The palette:**
+  - curvature diverges: blue for left curves (κ < 0), white at 0, red for right curves (κ > 0), at
+    ± `max(|min|, |max|)`;
+  - cant runs from light to dark over 0 to the column's maximum |cant|;
+  - gradient diverges, at ± the largest |gradient|, with green for falling and brown for rising.
+- **The bands,** on `ratio = |value| / limit`:
+  - below 0.8 is neutral grey;
+  - from 0.8 to 1.0 is amber;
+  - above 1.0 is red.
+
+  For curvature the limit is `1 / min_radius`.
+- **Sign convention.** Check the sign of `curvature` against `docs/data-contracts/coordinate-conventions.md`
+  and T-147, the curvature-side task, and state in the legend which colour is a left curve. A wrong sign is
+  a finding, not something to fix in the client.
+
+**Limits, in `UserSettings` section `diagnostics`.** Keys are `<mode>_cant_mm`, `<mode>_min_radius_m` and
+`<mode>_gradient_permille`. The defaults are placeholders, pending the user:
+
+| Mode | Max cant | Min radius | Max gradient |
+|---|---|---|---|
+| Heavy rail | 150 mm | 300 m | 12.5 ‰ |
+| Tram | 100 mm | 25 m | 70 ‰ |
+| Trolleybus | 0 mm | 15 m | 80 ‰ |
+| Service road | 0 mm | 15 m | 120 ‰ |
+
+- The limit set used is the drawn alignment's `mode`.
+- A limit of 0 means none is set, so that quantity shows grey in Limits.
+- Settings uses `NumberField` (T-136 B) for the values. The rows are inside the dialog, so they may take focus.
+
+**The legend** (`DiagnosticsLegend`, FOCUS_NONE, `mouse_filter` ignore):
+- a title, such as "Curvature" with its unit "1/m" and radius hints, "Cant (mm)" or "Gradient (‰)";
+- in Ramp, a horizontal colour bar with the minimum, 0 where it applies, and the maximum;
+- in Limits, three swatches: "within 80 %", "80–100 %" and "over the limit (<limit> <unit>)";
+- for curvature, it names the side: "left ← blue · red → right".
+
+It uses `InspectorPanel`-style theme tokens (`DiagnosticsLegend/colors/*`) in both themes.
+
+**The terrain in Diagnostics:** greyscale, by luminance mix, through the global `diagnostics_on`. Every
+terrain material honours it.
+
+**Capture:** `diagnostics.json` uses the Kralupy `.coypu` and the synthetic imports at 1280 × 680. It has six
+shots, curvature, cant and gradient each in ramp and in limits, over a view that shows several curves. The
+key `diagnostics_quantity` takes curvature, cant or gradient, and `diagnostics_scale` takes ramp or limits.
+
+**Acceptance criteria** (as Part C's list, made exact):
+1. `pack` equals the three columns as float32, row for row. The wrap at 4096 is tested with a synthetic table
+   of 10000 rows: rows 0, 4095, 4096 and 9999 land at the right texels.
+2. At the stations of `shared/golden/frame_eval.json`, curvature and cant read through
+   `value_at(pack(table), …)` equal the golden values to float32 precision. Gradient is checked as
+   `tan(pitch)`, to 1e-6.
+3. `ramp_colour` at chosen values (−extent, 0, +extent, and halfway) and `band_colour` at 0.79, 0.8, 1.0
+   and 1.01.
+4. The shader source holds the same mapping (a code check, as T-135's source-map test did), and the palette
+   texture equals `ramp_colour` at its texels.
+5. Settings: the limits round-trip per mode, show in the dialog, and take effect at once (the shader
+   uniform). 0 means none.
+6. The legend matches the quantity, the scale, the range and the limit, and is visible only in Diagnostics.
+7. Menu and V:
+   - Diagnostics joins the cycle;
+   - the quantity and scale radios set `ViewState`, by real input, and persist;
+   - the ribbon still fits 1280 px.
+8. Capture: the six shots run with no scenario errors and no engine `ERROR:` line. The Kralupy curves show
+   as coloured runs whose side alternates as the alignment does. Cant runs on the same curves. Limits shows
+   grey where the line is within 80 %.
+9. No regressions: every gdUnit test passes, executed equal to declared, with 0 orphans; the hygiene tests
+   pass; and the Realistic, X-ray and Wireframe looks are unchanged. Compare `view_modes.json`'s shots.
+
+## Part C — review decisions (the architect, 2026-12-03)
+
+The review failed Part C on two blockers. The kernel is right and tested: the pack, the station search, the
+palette, the bands, the limits and the legend text.
+- **The sign.** κ > 0 is a left turn, confirmed from the docs, the backend and the baked Kralupy table. Red
+  marks a left curve and blue a right curve.
+- **The search costs nothing measurable:** at most 0.2 % on p95, and Diagnostics is often faster, since the
+  sleepers are hidden. No CPU resample.
+- **The other looks are unchanged.** Realistic, Wireframe, MSAA and X-ray are pixel-identical to HEAD.
+
+**The worker's deviations, accepted:**
+- the station kept in alpha and the binary search, because the frame table is not uniform;
+- blue for κ < 0 and red for κ > 0, as the data has it;
+- two separators;
+- the legend as a child of `UiShell`;
+- the sleepers hidden in `TrackCorridor`;
+- the RGB8 palette with `source_color`;
+- `band_ratio`;
+- the four-mode test updates.
+
+**Rejected:** the missing theme tokens (decision 3), and the hand-emitted radio clicks (decision 7).
+
+The fix round makes these changes.
+
+1. **Blocker: the coloured track is readable** (`diagnostics.gd`).
+   - The diagnostics material is an overlay: `render_mode unshaded, blend_mix, depth_test_disabled;`,
+     `ALPHA = 1.0` at the end of `fragment()`, and `render_priority = 127`. The track then shows through the
+     terrain everywhere, in exactly the palette colours.
+   - A minimum on-screen width, in the vertex stage: widen each vertex along the horizontal part of its
+     normal, which the sweep makes lateral, by half of `min_width_px × metres per pixel at its depth`.
+     `min_width_px` is 2.5. It is per eye, with no post effect, so it is stereo-safe.
+   - Diagnostics chunks cast no shadow.
+   - The overlay may draw over the train in a top-down view. That is accepted for Diagnostics, and the
+     legend's card says nothing about it.
+   - ADR 0011 gains a line: the diagnostics overlay uses the alpha pass at alpha 1, so order does not show.
+2. **Blocker: the Settings dialog fits.**
+   - The limits become one table: a header row, then one row per mode (Heavy rail, Tram, Trolleybus,
+     Service road), and one column each for max cant, min radius and max gradient.
+   - The row of the drawn alignment's mode is marked: bold, with "(in use)".
+   - A test asserts that the dialog fits 1280 × 680 with its Close button on screen.
+   - The limits commit on Enter or a focus loss, not on every keystroke, so typing "300" never passes
+     through R = 3 m.
+3. **Theme tokens.** Add `DiagnosticsLegend/colors/{card,ink,caption}` to both themes, next to the
+   `InspectorPanel` entries, so the Sandbox legend is dark. A test asserts both themes have them.
+4. **The greyscale terrain is darker,** with luminance × 0.45 in every terrain material, so the neutral
+   "within 80 %" band stands out.
+5. **The scene wiring is tested.**
+   - Extract `main.gd: wire_diagnostics(corridor, shell, …)`, as `wire_view` was, and test the real wiring.
+     The reviewer's proof of concept is
+     `scratchpad/r144c/exp0/client/tests/unit/test_poc_refresh.gd`.
+   - The test covers:
+     - entering Diagnostics puts the override material on the ballast, hides the sleepers and shows the
+       legend;
+     - a limit edit reaches the material's `limit` uniform;
+     - leaving restores all three.
+   - Add shader string checks for `pick()`'s channels, the palette row, and the cant and diverging mappings
+     of `u`.
+6. **A quantity or scale chosen outside Diagnostics switches the view to Diagnostics,** so the choice is
+   seen.
+7. **The radio tests drive real input.** Open the Mode button by a real click, then use real `InputEventKey`
+   arrow keys and Enter, as the reviewer's `test_poc_popup.gd` does. No hand-emitted `id_pressed` is left.
+8. **The legend and the capture:**
+   - the ramp's "0" label sits where 0 falls on the bar, or is left out when 0 is outside the range;
+   - the curvature side text is "red = left curve · blue = right curve";
+   - when a quantity is zero all along the line, the legend says so, e.g. "This line has no cant.", and the
+     bar is not drawn;
+   - the capture's `diagnostics_quantity` and `diagnostics_scale` reset to Curvature and Ramp in a shot that
+     omits them, and a perf block can set them;
+   - a test restores the saved quantity and scale into `Session.view()` through `UiShell`.
+9. **The capture framing.** `diagnostics.json`'s first shot sets `time_s` 800, `orbit_zoom_notches` 33 and
+   `orbit_drag_px` [0, −300]: top-down, about 1.9 km, with the lead at about 12 994 m. The later shots do not
+   move. The view shows three curves of alternating side. Keep a close oblique shot at about 500 m as well.
+
+**Open, recorded in the roadmap:**
+- **No repository fixture has cant** (F68), so "cant runs on the same curves" cannot be shown yet.
+- **Kralupy's gradient** reaches −82 ‰ and +66 ‰ over stations 16 477 to 16 862 m. The ramp exposes it, which
+  is its job as a regression check. Whether it is an artefact of the idealised profile is a question for the
+  user.
+
+## Part C — fix round verified (the architect, 2026-12-03)
+
+The fix round made decisions 1 to 9, and the nine mutations each failed their tests.
+
+**The architect's own checks:**
+- the editor import is clean;
+- 978 of 978 gdUnit tests ran, with 0 failures and 0 orphans;
+- the hygiene tests pass;
+- no file has a CR or a hidden character.
+
+**What the shots show:**
+- the top-down overview at time 800 shows the coloured track clearly: red left curves and blue right curves,
+  alternating, with the transitions ramping through white;
+- the close oblique view reads the same;
+- the Settings dialog fits 1280 × 680 in both presets, with the limits table, "Heavy rail (in use)" in bold,
+  and the Close button on screen;
+- Realistic, Wireframe, MSAA and X-ray match HEAD's shots byte for byte, and only the Mode-menu shots differ
+  (more items).
+
+**The worker's deviations, accepted:**
+- the limits table's widths;
+- "0 sets no limit" moved into tooltips, so the dialog fits;
+- a seventh, close shot;
+- the overlay was already in place from round 1, so the ADR 0011 line covers it.
+
+**T-144 is done.** Its three parts give four view modes, anti-aliasing settings, compressed drapes, x-ray
+with terrain opacity, and diagnostics. The M4 exit criterion "the diagnostics view mode renders curvature,
+cant and gradient as colour ramps, doubling as a visual regression check on the kernel" is met for curvature
+and gradient. Cant waits for a fixture that has cant (F68).
