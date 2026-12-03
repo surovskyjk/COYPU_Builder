@@ -17,12 +17,14 @@ dependencies = [
 [project.optional-dependencies]
 gis = ["rasterio>=1.4", "OWSLib>=0.32", "shapely>=2.1", "pyshp>=3.1", "requests>=2.32", "pillow>=11", "defusedxml>=0.7.1", "laspy[lazrs]>=2.5"]
 ifc = ["ifcopenshell>=0.8"]
+mcp = ["mcp==2.3.0", "jsonschema>=4.23"]
 
 [dependency-groups]
 dev = ["pytest>=8.3", "pytest-asyncio>=0.25", "ruff>=0.9"]
 
 [project.scripts]
 coypu-builder-backend = "coypu_builder.__main__:main"
+coypu-builder-mcp = "coypu_builder.mcp.launcher:main"
 
 [build-system]
 requires = ["hatchling>=1.27"]

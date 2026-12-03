@@ -14,6 +14,16 @@ from datetime import UTC, datetime
 from coypu_builder import PROTOCOL_VERSION, __version__
 
 
+def _pid_argument(text: str) -> int:
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a process id: {text!r}") from None
+    if value <= 0:
+        raise argparse.ArgumentTypeError(f"not a process id: {text!r}")
+    return value
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="coypu-builder-backend")
     parser.add_argument(
@@ -61,6 +71,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     serve.add_argument("--port", type=int, default=0)
     serve.add_argument("--project", default=None)
+    serve.add_argument(
+        "--exit-with-parent",
+        type=_pid_argument,
+        default=None,
+        metavar="PID",
+        help="stop cleanly, removing the discovery record, once process PID is gone",
+    )
     return parser
 
 
@@ -93,7 +110,7 @@ def _load_plugins() -> None:
             print(f"warning: plugin '{info.name}' failed to load ({info.error})", file=sys.stderr, flush=True)
 
 
-async def _serve(port: int) -> None:
+async def _serve(port: int, parent_pid: int | None = None) -> None:
     from coypu_builder.server import serve as ws_serve
     from coypu_builder.server.app import shutdown_store_work
     from coypu_builder.server.discovery import DiscoveryRecord, live_records, remove_record, write_record
@@ -123,6 +140,7 @@ async def _serve(port: int) -> None:
             warned = True
             print(_discovery_warning(exc), file=sys.stderr, flush=True)
 
+    watchdog: asyncio.Task | None = None
     try:
         try:
             live_records()  # sweeps the records of backends that died without cleaning up
@@ -143,8 +161,14 @@ async def _serve(port: int) -> None:
             record_path = ""
             discovery_failed(exc)
         print(_startup_line(bound_port, pid, token, record_path), flush=True)
+        if parent_pid is not None:
+            from coypu_builder.server.watchdog import watch_parent
+
+            watchdog = asyncio.create_task(watch_parent(parent_pid, request_stop))
         await stop.wait()
     finally:
+        if watchdog is not None:
+            watchdog.cancel()
         try:
             remove_record(pid)
         except OSError as exc:
@@ -180,7 +204,7 @@ def main(argv: list[str] | None = None) -> int:
 
         return run_cuzk(args)
     if args.command == "serve":
-        asyncio.run(_serve(args.port))
+        asyncio.run(_serve(args.port, args.exit_with_parent))
         return 0
     return 1
 
