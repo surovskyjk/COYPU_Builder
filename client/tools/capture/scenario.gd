@@ -66,6 +66,7 @@ const _SHOT_KEYS: Array[String] = [
 	"name", "camera", "time_s", "focus_station_m", "settle_frames", "orbit_zoom_notches", "orbit_drag_px",
 	"ui", "preset", "panel_opacity", "dialog", "dialog_offset_px", "overlay_text", "source_boundaries",
 	"scene_fraction_max", "import_dialog", "bottom_tab", "between_stops", "pointer", "select_source", "hidden_sources",
+	"select_alignment", "inspector_details",
 ]
 ## The keys of a shot's `pointer` block (T-141): one of them, which places the pointer on the timeline bar or the Profile tab.
 const _POINTER_KEYS: Array[String] = ["scrub_s", "stop_index", "profile_fraction"]
@@ -501,7 +502,8 @@ func _read_ui(label: String, raw: Dictionary, target: Dictionary, allow_dialog: 
 		else:
 			_errors.append("%s: bottom_tab must be one of %s, got %s" % [label, ", ".join(BOTTOM_TABS), JSON.stringify(raw["bottom_tab"])])
 	if target.get("ui", DEFAULT_UI) == "hidden":
-		for key in ["preset", "panel_opacity", "dialog", "bottom_tab", "pointer", "select_source", "hidden_sources"]:
+		for key in ["preset", "panel_opacity", "dialog", "bottom_tab", "pointer", "select_source", "hidden_sources", "select_alignment",
+				"inspector_details"]:
 			if raw.has(key):
 				_errors.append("%s: %s needs \"ui\": \"visible\"" % [label, key])
 
@@ -509,7 +511,23 @@ func _read_ui(label: String, raw: Dictionary, target: Dictionary, allow_dialog: 
 ## T-142: the Layers panel's keys. `select_source` names a source the driver selects before the shot; `hidden_sources` names the sources
 ## the driver hides for the shot and shows again after it. A `dialog` of "remove_source" needs `select_source`, the source it asks about.
 ## The names are looked up in the project by the driver: an unknown name is reported there, naming the source.
+## T-143: `select_alignment` is an alignment's index (0 is the first) the driver selects for the Inspector; it excludes `select_source`.
+## `inspector_details: true` opens the Details of the shown subject before the shot and waits for a source's detail reply.
 func _read_source_keys(label: String, raw: Dictionary, target: Dictionary) -> void:
+	if raw.has("select_alignment"):
+		var index: Variant = _integer(label + ": select_alignment", raw["select_alignment"])
+		if index != null:
+			if index < 0:
+				_errors.append("%s: select_alignment must not be negative, got %s" % [label, JSON.stringify(raw["select_alignment"])])
+			else:
+				target["select_alignment"] = index
+		if raw.has("select_source"):
+			_errors.append("%s: select_alignment and select_source both select; give one" % label)
+	if raw.has("inspector_details"):
+		if raw["inspector_details"] is bool:
+			target["inspector_details"] = raw["inspector_details"]
+		else:
+			_errors.append("%s: inspector_details must be true or false, got %s" % [label, JSON.stringify(raw["inspector_details"])])
 	if raw.has("select_source"):
 		if raw["select_source"] is String and not (raw["select_source"] as String).strip_edges().is_empty():
 			target["select_source"] = raw["select_source"]

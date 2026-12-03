@@ -1,0 +1,988 @@
+class_name InspectorPanel
+extends VBoxContainer
+## The Inspector (T-143): the facts of the selected object (the project when nothing is selected), a few edits the backend keeps
+## (the names, the alignment's idealised flag, a source's attribution, licence and surface-model flag), and the Details of a source
+## or an alignment on demand. It is built in code, as [LayersPanel] is. It keeps no project state: it reads [Session] and
+## [SelectionState], and every edit goes through [method Session.update_alignment] or [method Session.update_source]. The rebuild
+## runs at the end of the frame, once however many triggers arrive, so it never runs inside the signal of the control it draws. A
+## text field that has the focus keeps its rebuild waiting until the focus leaves.
+
+## Emitted when the "Remove from project…" button is pressed. The shell asks for the confirmation.
+signal remove_requested(source_id: String)
+
+const SUBJECT_PROJECT := &"project"
+const SUBJECT_ALIGNMENT := &"alignment"
+const SUBJECT_SOURCE := &"source"
+
+const NO_VALUE := "—"
+const NOT_SET := "Not set"
+const NOT_SAVED := "Not saved yet"
+const UNTITLED := "Untitled"
+const UNNAMED_PLACEHOLDER := "Unnamed alignment"
+const LICENCE_PLACEHOLDER := "e.g. CC BY 4.0"
+const ATTRIBUTION_PLACEHOLDER := "Who to credit when the data is shown"
+const UNNAMED_SOURCE := "Unnamed source"
+const NAME_MAX := 120
+const ATTRIBUTION_MAX := 500
+const LICENCE_MAX := 120
+const NAME_ERROR := "A name needs 1 to 120 characters, with no line breaks or control characters."
+const NAME_VISIBLE_ERROR := "A name needs at least one visible character."
+const ATTRIBUTION_ERROR := "An attribution is at most 500 characters, with no line breaks or control characters."
+const LICENCE_ERROR := "A licence is at most 120 characters, with no line breaks or control characters."
+const FAILURE_FORMAT := "Could not change “%s”."
+const IDEALISED_TEXT := "Vertical profile is idealised"
+const IDEALISED_HINT := "The heights are a design approximation, not measured. The Profile tab says so."
+const SURFACE_MODEL_TEXT := "Surface model"
+const SURFACE_MODEL_HINT := "Treetops and rooftops, not bare ground. Earthworks ignore it."
+const REMOVE_TEXT := "Remove from project…"
+const DETAILS_CLOSED := "Details ▸"
+const DETAILS_OPEN := "Details ▾"
+const LOADING_TEXT := "Loading…"
+const DETAILS_FAILED := "Details could not be loaded."
+const READ_ONLY_PREFIX := "Set by the data provider: "
+const HIDDEN_STATE := "Hidden in the view"
+const UNAVAILABLE_STATE := "Its files are not in this project file"
+const ROW_GAP_FALLBACK_PX := 8
+const CAPTION_GAP_PX := 2
+const MODE_NAMES := {
+	"heavy_rail": "Heavy rail",
+	"light_rail_tram": "Tram",
+	"trolleybus": "Trolleybus",
+	"road_service": "Service road",
+}
+## The code points that do not make a visible character: Python's str.isspace() and the format characters (Cf) of Unicode 15.1, as
+## inclusive ranges. The backend's rule for a name (T-157) is the same: one character outside these ranges.
+const _BLANK_OR_FORMAT_RANGES := [
+	[0x9, 0xD], [0x1C, 0x20], [0x85, 0x85], [0xA0, 0xA0], [0x1680, 0x1680], [0x2000, 0x200A], [0x2028, 0x2029], [0x202F, 0x202F],
+	[0x205F, 0x205F], [0x3000, 0x3000], [0xAD, 0xAD], [0x600, 0x605], [0x61C, 0x61C], [0x6DD, 0x6DD], [0x70F, 0x70F],
+	[0x890, 0x891], [0x8E2, 0x8E2], [0x180E, 0x180E], [0x200B, 0x200F], [0x202A, 0x202E], [0x2060, 0x2064], [0x2066, 0x206F],
+	[0xFEFF, 0xFEFF], [0xFFF9, 0xFFFB], [0x110BD, 0x110BD], [0x110CD, 0x110CD], [0x13430, 0x1343F], [0x1BCA0, 0x1BCA3],
+	[0x1D173, 0x1D17A], [0xE0001, 0xE0001], [0xE0020, 0xE007F],
+]
+const KIND_NAMES := {"terrain": "Terrain", "imagery": "Imagery"}
+const HEADINGS := {"terrain": "Terrain source", "imagery": "Imagery source"}
+## The colours when the theme has no `InspectorPanel` token, so the panel reads the same without a theme.
+const FALLBACK_COLOURS := {
+	&"caption": Color(0.3569, 0.4039, 0.451, 1.0),
+	&"error": Color(0.7059, 0.1373, 0.0941, 1.0),
+	&"danger": Color(0.7059, 0.1373, 0.0941, 1.0),
+}
+
+var _heading: Label
+var _content: VBoxContainer
+var _details_button: Button
+var _remove_button: Button
+## The subject the panel shows now; the rebuild sets it.
+var _subject_kind: StringName = SUBJECT_PROJECT
+var _subject_id := ""
+## key -> the value control of each row of the shown subject (a Label, a LineEdit or a CheckBox).
+var _fields: Dictionary = {}
+## key -> the editable LineEdit of each text row of the shown subject.
+var _editors: Dictionary = {}
+## key -> the error Label under each row of the shown subject.
+var _errors: Dictionary = {}
+## key -> the text an editable row was built with: a field whose text is still this one has nothing to commit (T-143).
+var _baselines: Dictionary = {}
+## "kind|id|key" -> {"text": String} or {"flag": bool}: the edits sent and not answered yet.
+var _pending: Dictionary = {}
+## kind -> bool: whether that kind's Details are open. A kind the dictionary lacks is closed.
+var _details_open: Dictionary = {}
+## "kind|id" of the source whose detail was asked for last, and that detail's reply.
+var _detail_key := ""
+var _detail: Dictionary = {}
+var _detail_loading := false
+var _detail_failed := false
+var _last_error := ""
+var _rebuild_queued := false
+var _rebuild_waits_for_focus := false
+
+
+func _ready() -> void:
+	size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	size_flags_vertical = Control.SIZE_EXPAND_FILL
+
+	_heading = Label.new()
+	_heading.name = "Heading"
+	_heading.theme_type_variation = &"PanelTitle"
+	_heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(_heading)
+
+	_content = VBoxContainer.new()
+	_content.name = "Content"
+	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	add_child(_content)
+
+	EventBus.selection_changed.connect(_on_selection_changed)
+	EventBus.source_list_changed.connect(_queue_rebuild)
+	EventBus.alignments_changed.connect(_queue_rebuild)
+	EventBus.project_changed.connect(_on_project_changed)
+	EventBus.project_state_changed.connect(_queue_rebuild)
+	EventBus.runs_changed.connect(_queue_rebuild)
+	EventBus.backend_error.connect(_on_backend_error)
+	_rebuild()
+
+
+## The theme's colours and spacing are read at a rebuild, so a preset switch draws the panel again.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_THEME_CHANGED:
+		_queue_rebuild()
+
+
+## What the panel shows now: [constant SUBJECT_PROJECT], [constant SUBJECT_ALIGNMENT] or [constant SUBJECT_SOURCE].
+func subject() -> StringName:
+	return _subject_kind
+
+
+## The id of the shown alignment or source, or "" for the project.
+func subject_id() -> String:
+	return _subject_id
+
+
+func heading() -> Label:
+	return _heading
+
+
+## The value control of the row `key` (a Label, a LineEdit or a CheckBox), or null when the shown subject has no such row.
+func field(key: StringName) -> Control:
+	return _fields.get(key, null) as Control
+
+
+## The error Label under the row `key`, or null when the shown subject has no such row.
+func error_label(key: StringName) -> Label:
+	return _errors.get(key, null) as Label
+
+
+func details_toggle() -> Button:
+	return _details_button
+
+
+func details_open() -> bool:
+	return bool(_details_open.get(_subject_kind, false))
+
+
+## Opens or closes the Details of the shown subject. A source's Details ask for its detail at once, through the session cache.
+func set_details_open(open: bool) -> void:
+	_details_open[_subject_kind] = open
+	if open and _subject_kind == SUBJECT_SOURCE:
+		_request_detail(_subject_id)
+	_queue_rebuild()
+
+
+## Whether a source's Details are waiting for their reply.
+func is_loading_details() -> bool:
+	return _detail_loading
+
+
+## The "Remove from project…" button, or null unless a source is shown.
+func remove_button() -> Button:
+	return _remove_button
+
+
+## Whether an edit of the row `key` of the shown subject is in flight.
+func is_pending(key: StringName) -> bool:
+	return _pending.has(_pending_key(key, _subject_kind, _subject_id))
+
+
+## Draws the panel again at the end of the frame, once however many triggers arrive meanwhile.
+func _queue_rebuild() -> void:
+	if _rebuild_queued:
+		return
+	_rebuild_queued = true
+	_run_queued_rebuild.call_deferred()
+
+
+func _run_queued_rebuild() -> void:
+	_rebuild_queued = false
+	_rebuild()
+
+
+func _on_selection_changed() -> void:
+	var target := _resolve_subject()
+	var key := _focused_editor_key()
+	# A changed text in the field of the subject being left is committed as a focus loss would commit it (T-143 amendment 1).
+	if not key.is_empty() and not _is_current(target[0], target[1]):
+		var reason := _commit(key, _editors[key] as LineEdit, _subject_kind, _subject_id, String(_baselines.get(key, "")))
+		if not reason.is_empty():
+			EventBus.status_message.emit(_subject_status(_subject_kind, _subject_id, reason))
+	_queue_rebuild()
+
+
+func _on_project_changed() -> void:
+	_pending.clear()
+	_detail_key = ""
+	_detail = {}
+	_detail_loading = false
+	_detail_failed = false
+	_queue_rebuild()
+
+
+func _on_backend_error(_code: String, message: String) -> void:
+	_last_error = message
+
+
+## Draws the subject the selection names, or the project. A rebuild waits while a text field of the same subject has the focus.
+func _rebuild() -> void:
+	if _content == null:
+		return
+	var target := _resolve_subject()
+	var kind: StringName = target[0]
+	var id: String = target[1]
+	if kind == _subject_kind and id == _subject_id and not _focused_editor_key().is_empty():
+		_rebuild_waits_for_focus = true
+		return
+	_rebuild_waits_for_focus = false
+	_subject_kind = kind
+	_subject_id = id
+	# Freed at once: the rebuild runs at the end of a frame, never inside a signal of these controls, and a queued free would
+	# leave the old rows alive until the next frame.
+	for child: Node in _content.get_children():
+		_content.remove_child(child)
+		child.free()
+	_fields.clear()
+	_editors.clear()
+	_errors.clear()
+	_baselines.clear()
+	_remove_button = null
+	_heading.text = _heading_text()
+	_content.add_theme_constant_override(&"separation", _row_gap())
+	match kind:
+		SUBJECT_ALIGNMENT:
+			_build_alignment(id)
+		SUBJECT_SOURCE:
+			_build_source(id)
+		_:
+			_build_project()
+	_build_details(kind, id)
+	if kind == SUBJECT_SOURCE:
+		_remove_button = _make_remove_button()
+
+
+func _heading_text() -> String:
+	match _subject_kind:
+		SUBJECT_ALIGNMENT:
+			return "Alignment"
+		SUBJECT_SOURCE:
+			return HEADINGS.get(String(_source_by_id(_subject_id).get("kind", "")), "Source")
+	return "Project"
+
+
+# --- the rows --------------------------------------------------------------------------------------------------------
+
+func _build_project() -> void:
+	var state := Session.project_state()
+	_add_row(&"name", "Name", _value_label(String(state.get("name", UNTITLED))))
+	var path: Variant = state.get("path")
+	var file_label: Label
+	if path is String and not (path as String).is_empty():
+		file_label = _value_label((path as String).get_file())
+		file_label.tooltip_text = String(path)
+	else:
+		file_label = _value_label(NOT_SAVED)
+	_add_row(&"file", "File", file_label)
+	var crs := Session.crs()
+	_add_row(&"crs", "CRS", _value_label(crs if not crs.is_empty() else NOT_SET))
+	_add_row(&"base_point", "Base point", _value_label(_base_point_text()))
+	_add_row(&"contents", "Contents", _value_label(_contents_text()))
+	var warnings := Session.project_warnings()
+	if not warnings.is_empty():
+		_add_row(&"warnings", "Warnings", _value_label("\n".join(warnings)))
+
+
+func _build_alignment(id: String) -> void:
+	var alignment := _alignment_by_id(id)
+	_add_text_row(&"name", "Name", SUBJECT_ALIGNMENT, id, String(alignment.get("name", "")), true, UNNAMED_PLACEHOLDER)
+	_add_row(&"mode", "Mode", _value_label(_mode_text(String(alignment.get("mode", "")))))
+	var stations := "%s – %s" % [
+		ProfilePanel.format_km(float(alignment.get("station_start", 0.0))),
+		ProfilePanel.format_km(float(alignment.get("station_end", 0.0))),
+	]
+	_add_row(&"stations", "Stations", _value_label(stations))
+	_add_row(&"length", "Length", _value_label("%.2f m" % float(alignment.get("length", 0.0))))
+	_add_check_row(&"profile_idealised", "Profile", SUBJECT_ALIGNMENT, id, IDEALISED_TEXT,
+		bool(alignment.get("profile_idealised", false)), IDEALISED_HINT, true)
+	var warnings: Array = alignment.get("warnings", [])
+	if not warnings.is_empty():
+		_add_row(&"warnings", "Warnings", _value_label(_lines(warnings)))
+
+
+func _build_source(id: String) -> void:
+	var source := _source_by_id(id)
+	var kind := String(source.get("kind", ""))
+	var read_only: Array = source.get("read_only", [])
+	_add_text_row(&"name", "Name", SUBJECT_SOURCE, id, String(source.get("name", "")), true)
+	_add_row(&"kind", "Kind", _value_label(_kind_text(source)))
+	var state := _state_text(source)
+	if not state.is_empty():
+		_add_row(&"state", "State", _value_label(state))
+	if read_only.has("attribution"):
+		_add_row(&"attribution", "Attribution", _value_label(_text_or_dash(source.get("attribution", ""))))
+	else:
+		_add_text_row(&"attribution", "Attribution", SUBJECT_SOURCE, id, String(source.get("attribution", "")), true, ATTRIBUTION_PLACEHOLDER)
+	if read_only.has("licence"):
+		_add_row(&"licence", "Licence", _value_label(_text_or_dash(source.get("licence", ""))))
+	else:
+		_add_text_row(&"licence", "Licence", SUBJECT_SOURCE, id, String(source.get("licence", "")), true, LICENCE_PLACEHOLDER)
+	var surface_model := bool(source.get("surface_model", false))
+	if kind == "terrain":
+		if read_only.has("surface_model"):
+			_add_row(&"surface_model", "Heights", _value_label(SURFACE_MODEL_TEXT if surface_model else "Bare ground"))
+		else:
+			_add_check_row(&"surface_model", "Heights", SUBJECT_SOURCE, id, SURFACE_MODEL_TEXT, surface_model,
+				SURFACE_MODEL_HINT, true)
+	_add_row(&"imported", "Imported", _value_label(_imported_text(String(source.get("imported_at", "")))))
+	var named := PackedStringArray()
+	if read_only.has("attribution"):
+		named.append("attribution")
+	if read_only.has("licence"):
+		named.append("licence")
+	if kind == "terrain" and read_only.has("surface_model"):
+		named.append("surface model")
+	if not named.is_empty():
+		_add_row(&"read_only_note", "", _hint_label(READ_ONLY_PREFIX + ", ".join(named) + "."))
+
+
+## The Details below the rows: the toggle, then the rows of the shown subject's detail when they are open.
+func _build_details(kind: StringName, id: String) -> void:
+	_details_button = Button.new()
+	_details_button.name = "DetailsToggle"
+	_details_button.focus_mode = Control.FOCUS_NONE
+	_details_button.text = DETAILS_OPEN if details_open() else DETAILS_CLOSED
+	_details_button.pressed.connect(_on_details_pressed)
+	_content.add_child(_details_button)
+	if not details_open():
+		return
+	match kind:
+		SUBJECT_ALIGNMENT:
+			_add_alignment_details(id)
+		SUBJECT_SOURCE:
+			if _detail_key != _subject_key(kind, id):
+				_request_detail(id)
+			_add_source_details(id)
+		_:
+			_add_project_details()
+
+
+func _add_project_details() -> void:
+	_add_id_row(&"project_id", "Project id", Session.project_id())
+	_add_row(&"base_point_precise", "Base point, precise", _value_label(_base_point_precise_text()))
+
+
+func _add_alignment_details(id: String) -> void:
+	var alignment := _alignment_by_id(id)
+	_add_id_row(&"alignment_id", "Alignment id", id)
+	_add_row(&"station_start", "Station start", _value_label("%.3f m" % float(alignment.get("station_start", 0.0))))
+	_add_row(&"station_end", "Station end", _value_label("%.3f m" % float(alignment.get("station_end", 0.0))))
+
+
+func _add_source_details(id: String) -> void:
+	if _detail_loading and _detail.is_empty():
+		_add_row(&"details_loading", "", _value_label(LOADING_TEXT))
+		return
+	if _detail_failed:
+		_add_row(&"details_error", "", _value_label(DETAILS_FAILED))
+		return
+	if _detail.is_empty() or _detail_key != _subject_key(SUBJECT_SOURCE, id):
+		return
+	var detail := _detail
+	var settings: Dictionary = detail.get("settings", {})
+	_add_row(&"origin", "Origin", _origin_label(detail.get("origin", {})))
+	_add_row(&"declared_crs", "Declared CRS", _value_label(_text_or_dash(detail.get("declared_crs"))))
+	_add_row(&"effective_crs", "Effective CRS", _value_label(_text_or_dash(detail.get("effective_crs"))))
+	_add_row(&"transformation", "Transformation", _value_label(_transformation_text(detail)))
+	_add_row(&"coordinate_order", "Coordinate order", _value_label(_text_or_dash(settings.get("coordinate_order"))))
+	_add_row(&"linear_unit_m", "Linear unit", _value_label(_plain_number(settings.get("linear_unit_m"), " m")))
+	_add_row(&"clip", "Clip", _value_label(_clip_text(settings.get("clip"))))
+	_add_row(&"point_classes", "Point classes", _value_label(_classes_text(settings.get("point_classes"))))
+	_add_row(&"display_resolution_m", "Display resolution",
+		_value_label(_number_text(settings.get("display_resolution_m"), "%.2f m")))
+	_add_row(&"nodata", "No-data value", _value_label(_plain_number(settings.get("nodata"), "")))
+	if String(detail.get("kind", "")) == "terrain":
+		_add_row(&"resolution", "Resolution", _value_label(_number_text(detail.get("resolution_m"), "%.2f m")))
+	var objects: Array = detail.get("objects", [])
+	_add_row(&"objects", "Objects", _value_label(str(objects.size())))
+	_add_row(&"tool_version", "Tool version", _value_label(_text_or_dash(detail.get("tool_version"))))
+	_add_id_row(&"source_id", "Source id", id)
+	var warnings: Array = detail.get("warnings", [])
+	if not warnings.is_empty():
+		_add_row(&"warnings", "Warnings", _value_label(_lines(warnings)))
+
+
+func _add_row(key: StringName, caption: String, value: Control, hint: String = "") -> void:
+	var row := VBoxContainer.new()
+	row.name = "Row_%s" % String(key)
+	row.add_theme_constant_override(&"separation", CAPTION_GAP_PX)
+	if not caption.is_empty():
+		var caption_label := Label.new()
+		caption_label.name = "Caption"
+		caption_label.text = caption
+		caption_label.add_theme_color_override(&"font_color", _colour(&"caption"))
+		row.add_child(caption_label)
+	value.name = "Value"
+	row.add_child(value)
+	if not hint.is_empty():
+		row.add_child(_hint_label(hint))
+	var error := Label.new()
+	error.name = "Error"
+	error.visible = false
+	error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	error.add_theme_color_override(&"font_color", _colour(&"error"))
+	row.add_child(error)
+	_content.add_child(row)
+	_fields[key] = value
+	_errors[key] = error
+
+
+## An editable text row: a LineEdit, or the pending text, uneditable, while an edit of it is in flight.
+func _add_text_row(key: StringName, caption: String, kind: StringName, id: String, text: String, editable: bool,
+		placeholder: String = "") -> void:
+	var pending: Dictionary = _pending.get(_pending_key(key, kind, id), {})
+	var edit := LineEdit.new()
+	edit.name = "Edit_%s" % String(key)
+	edit.placeholder_text = placeholder
+	edit.text = String(pending["text"]) if pending.has("text") else text
+	edit.editable = editable and not pending.has("text")
+	edit.text_submitted.connect(_on_text_submitted.bind(key, edit, kind, id, edit.text))
+	edit.focus_exited.connect(_on_focus_exited.bind(key, edit, kind, id, edit.text))
+	edit.text_changed.connect(_on_text_changed.bind(key))
+	_add_row(key, caption, edit)
+	_editors[key] = edit
+	_baselines[key] = edit.text
+
+
+## A checkbox row: it sends its value at once, and is disabled while that is in flight.
+func _add_check_row(key: StringName, caption: String, kind: StringName, id: String, text: String, pressed: bool,
+		hint: String, enabled: bool) -> void:
+	var pending: Dictionary = _pending.get(_pending_key(key, kind, id), {})
+	var check := CheckBox.new()
+	check.name = "Check_%s" % String(key)
+	check.text = text
+	check.focus_mode = Control.FOCUS_NONE
+	check.button_pressed = bool(pending["flag"]) if pending.has("flag") else pressed
+	check.disabled = pending.has("flag") or not enabled
+	check.toggled.connect(_on_check_toggled.bind(key, kind, id, check))
+	_add_row(key, caption, check, hint)
+
+
+## A read-only id, in a LineEdit, so the user can copy it. A LineEdit may take the focus; this one never changes.
+func _add_id_row(key: StringName, caption: String, text: String) -> void:
+	var edit := LineEdit.new()
+	edit.name = "Id_%s" % String(key)
+	edit.text = text
+	edit.editable = false
+	_add_row(key, caption, edit)
+
+
+func _make_remove_button() -> Button:
+	var button := Button.new()
+	button.name = "RemoveButton"
+	button.text = REMOVE_TEXT
+	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_color_override(&"font_color", _colour(&"danger"))
+	button.pressed.connect(_on_remove_pressed)
+	_content.add_child(button)
+	return button
+
+
+func _value_label(text: String) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.mouse_filter = Control.MOUSE_FILTER_PASS
+	return label
+
+
+func _hint_label(text: String) -> Label:
+	var label := Label.new()
+	label.name = "Hint"
+	label.theme_type_variation = &"HintLabel"
+	label.text = text
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return label
+
+
+# --- the texts -------------------------------------------------------------------------------------------------------
+
+func _base_point_text() -> String:
+	var base: Variant = Session.project_info().get("base_point")
+	if not (base is Dictionary):
+		return NOT_SET
+	var point: Dictionary = base
+	return "E %.3f · N %.3f · H %.3f" % [
+		float(point.get("easting", 0.0)), float(point.get("northing", 0.0)), float(point.get("height", 0.0)),
+	]
+
+
+func _base_point_precise_text() -> String:
+	var base: Variant = Session.project_info().get("base_point")
+	if not (base is Dictionary):
+		return NOT_SET
+	var point: Dictionary = base
+	return "E %s · N %s · H %s" % [
+		str(point.get("easting", 0.0)), str(point.get("northing", 0.0)), str(point.get("height", 0.0)),
+	]
+
+
+func _contents_text() -> String:
+	return "%s · %s · %s" % [
+		_count(Session.alignments().size(), "alignment", "alignments"),
+		_count(Session.runs().size(), "run", "runs"),
+		_count(Session.sources().size(), "source", "sources"),
+	]
+
+
+static func _count(amount: int, one: String, many: String) -> String:
+	return "%d %s" % [amount, one if amount == 1 else many]
+
+
+static func _mode_text(mode: String) -> String:
+	if mode.is_empty():
+		return NO_VALUE
+	return String(MODE_NAMES.get(mode, mode))
+
+
+func _kind_text(source: Dictionary) -> String:
+	var kind := String(source.get("kind", ""))
+	return "%s · %s" % [String(KIND_NAMES.get(kind, kind.capitalize())), String(source.get("format_id", ""))]
+
+
+static func _state_text(source: Dictionary) -> String:
+	var lines := PackedStringArray()
+	if not bool(source.get("shown", true)):
+		lines.append(HIDDEN_STATE)
+	if not bool(source.get("available", true)):
+		lines.append(UNAVAILABLE_STATE)
+	return "\n".join(lines)
+
+
+## `imported_at` is ISO 8601 UTC: "2026-12-03 10:15 UTC".
+static func _imported_text(iso: String) -> String:
+	if iso.is_empty():
+		return NO_VALUE
+	return "%s UTC" % iso.replace("T", " ").substr(0, 16)
+
+
+static func _text_or_dash(value: Variant) -> String:
+	if value == null or String(value).is_empty():
+		return NO_VALUE
+	return String(value)
+
+
+## A number with no fixed decimals: 250 reads "250", 0.5 reads "0.5". String.num keeps a ".0" (1.0 reads "1.0"), which is dropped here.
+static func _plain(value: float) -> String:
+	var text := String.num(value)
+	if text.contains("."):
+		text = text.rstrip("0").rstrip(".")
+	return text
+
+
+static func _plain_number(value: Variant, suffix: String) -> String:
+	if value == null:
+		return NO_VALUE
+	return _plain(float(value)) + suffix
+
+
+static func _number_text(value: Variant, format: String) -> String:
+	if value == null:
+		return NO_VALUE
+	return format % float(value)
+
+
+static func _lines(items: Array) -> String:
+	var lines := PackedStringArray()
+	for item: Variant in items:
+		lines.append(String(item))
+	return "\n".join(lines)
+
+
+## The Origin row: a file's name per line, with the full paths as its tooltip, so a screenshot shows no folder of the user's (T-143).
+func _origin_label(origin: Variant) -> Label:
+	var label := _value_label(_origin_text(origin))
+	if origin is Dictionary and String((origin as Dictionary).get("type", "")) == "file":
+		var paths := PackedStringArray()
+		for path: Variant in (origin as Dictionary).get("paths", []):
+			paths.append(String(path))
+		label.tooltip_text = "\n".join(paths)
+	return label
+
+
+static func _file_name(path: String) -> String:
+	return path.replace("\\", "/").get_file()
+
+
+static func _origin_text(origin: Variant) -> String:
+	if not (origin is Dictionary):
+		return NO_VALUE
+	var dict: Dictionary = origin
+	var lines := PackedStringArray()
+	if String(dict.get("type", "")) == "file":
+		for path: Variant in dict.get("paths", []):
+			lines.append(_file_name(String(path)))
+	elif String(dict.get("type", "")) == "provider":
+		lines.append("Provider: %s" % String(dict.get("provider_id", "")))
+		var query: Variant = JSON.parse_string(String(dict.get("query", "")))
+		if query is Dictionary:
+			var params: Dictionary = query
+			for key: Variant in params.keys():
+				lines.append("%s: %s" % [String(key), JSON.stringify(params[key])])
+	if lines.is_empty():
+		return NO_VALUE
+	return "\n".join(lines)
+
+
+## The transformation, with its accuracy when it has one: "none" has no accuracy to show, nor has an accuracy of 0 (T-143 review decision 8).
+static func _transformation_text(detail: Dictionary) -> String:
+	var transformation := _text_or_dash(detail.get("transformation"))
+	var accuracy: Variant = detail.get("transformation_accuracy_m")
+	if transformation == "none" or accuracy == null or float(accuracy) == 0.0:
+		return transformation
+	return "%s ± %s m" % [transformation, _plain(float(accuracy))]
+
+
+static func _clip_text(clip: Variant) -> String:
+	if not (clip is Dictionary):
+		return NO_VALUE
+	var dict: Dictionary = clip
+	if String(dict.get("type", "")) == "corridor":
+		return "Corridor, %s m" % _plain(float(dict.get("buffer_m", 0.0)))
+	return "Box"
+
+
+static func _classes_text(classes: Variant) -> String:
+	if not (classes is Array) or (classes as Array).is_empty():
+		return NO_VALUE
+	var parts := PackedStringArray()
+	for item: Variant in classes:
+		parts.append(str(item))
+	return ", ".join(parts)
+
+
+# --- editing ---------------------------------------------------------------------------------------------------------
+
+func _on_text_submitted(_text: String, key: StringName, edit: LineEdit, kind: StringName, id: String, baseline: String) -> void:
+	var reason := _commit(key, edit, kind, id, baseline)
+	if not reason.is_empty():
+		_show_problem(kind, id, key, reason)
+		return
+	if is_instance_valid(edit) and edit.has_focus():
+		edit.release_focus()
+
+
+func _on_focus_exited(key: StringName, edit: LineEdit, kind: StringName, id: String, baseline: String) -> void:
+	var reason := _commit(key, edit, kind, id, baseline)
+	if not reason.is_empty():
+		if is_instance_valid(edit) and _is_current(kind, id):
+			edit.text = _stored_text(kind, id, key)
+		_show_problem(kind, id, key, reason)
+	if _rebuild_waits_for_focus:
+		_queue_rebuild()
+
+
+func _on_text_changed(_text: String, key: StringName) -> void:
+	_clear_error(key)
+
+
+func _on_check_toggled(pressed: bool, key: StringName, kind: StringName, id: String, check: CheckBox) -> void:
+	var pending_key := _pending_key(key, kind, id)
+	if _pending.has(pending_key):
+		return
+	_pending[pending_key] = {"flag": pressed}
+	check.disabled = true
+	_last_error = ""
+	_await_flag(pending_key, key, kind, id, pressed, check)
+
+
+func _on_details_pressed() -> void:
+	set_details_open(not details_open())
+
+
+func _on_remove_pressed() -> void:
+	remove_requested.emit(_subject_id)
+
+
+## The panel's text fields do not keep the focus past a click elsewhere (T-143 review decision 2). A left press outside the focused field
+## releases it, which commits the text through focus_exited; the press itself is not consumed. Esc restores the stored value of an
+## editable field, clears its error and releases the focus; on a read-only id row it only releases the focus. Both are taken before the
+## LineEdit sees them.
+func _input(event: InputEvent) -> void:
+	if not is_inside_tree():
+		return
+	var focused := get_viewport().gui_get_focus_owner() as LineEdit
+	if focused == null or not is_ancestor_of(focused):
+		return
+	var press := event as InputEventMouseButton
+	if press != null:
+		if press.pressed and press.button_index == MOUSE_BUTTON_LEFT and not focused.get_global_rect().has_point(press.global_position):
+			focused.release_focus()
+		return
+	var key_event := event as InputEventKey
+	if key_event == null or not key_event.pressed or key_event.echo or key_event.keycode != KEY_ESCAPE:
+		return
+	var key := _editor_key_of(focused)
+	if key.is_empty():
+		focused.release_focus()
+	else:
+		_cancel(key)
+	get_viewport().set_input_as_handled()
+
+
+func _cancel(key: StringName) -> void:
+	var value: Variant = _editors.get(key)
+	if not is_instance_valid(value):
+		return
+	var edit := value as LineEdit
+	_clear_error(key)
+	if not is_pending(key):
+		edit.text = _stored_text(_subject_kind, _subject_id, key)
+	edit.release_focus()
+
+
+## Commits a field's text: nothing when it equals the stored value or the text the row was built with, otherwise a request when it is
+## valid. Returns "" when the field may release the focus (sent, unchanged, or nothing to do), else the reason the text was refused.
+func _commit(key: StringName, edit: LineEdit, kind: StringName, id: String, baseline: String) -> String:
+	if not is_instance_valid(edit) or _is_pending_of(key, kind, id) or not _has_subject(kind, id):
+		return ""
+	var text := edit.text.strip_edges()
+	if text == _stored_text(kind, id, key) or text == baseline:
+		# Nothing is sent, so the field shows the stripped text (T-143 review decision 8).
+		if edit.editable:
+			edit.text = text
+		if _is_current(kind, id):
+			_clear_error(key)
+		return ""
+	var reason := _text_problem(key, text)
+	if not reason.is_empty():
+		return reason
+	_send_text(key, edit, kind, id, text)
+	return ""
+
+
+func _send_text(key: StringName, edit: LineEdit, kind: StringName, id: String, text: String) -> void:
+	var pending_key := _pending_key(key, kind, id)
+	_pending[pending_key] = {"text": text}
+	_last_error = ""
+	if _is_current(kind, id):
+		_clear_error(key)
+		if is_instance_valid(edit):
+			edit.editable = false
+	_await_text(pending_key, key, kind, id, text, edit)
+
+
+func _await_text(pending_key: String, key: StringName, kind: StringName, id: String, text: String, edit: LineEdit) -> void:
+	var result: Variant
+	if kind == SUBJECT_ALIGNMENT:
+		result = await Session.update_alignment(id, {String(key): text})
+	else:
+		result = await Session.update_source(id, {String(key): text})
+	_pending.erase(pending_key)
+	if result == null:
+		EventBus.status_message.emit(_failure_text(key))
+	if _is_current(kind, id) and is_instance_valid(edit):
+		edit.editable = _editable_row(kind, key)
+		edit.text = _stored_text(kind, id, key)
+	_queue_rebuild()
+
+
+func _await_flag(pending_key: String, key: StringName, kind: StringName, id: String, pressed: bool, check: CheckBox) -> void:
+	var result: Variant
+	if kind == SUBJECT_ALIGNMENT:
+		result = await Session.update_alignment(id, {String(key): pressed})
+	else:
+		result = await Session.update_source(id, {String(key): pressed})
+	_pending.erase(pending_key)
+	if result == null:
+		EventBus.status_message.emit(_failure_text(key))
+	if is_instance_valid(check):
+		check.disabled = false
+		if result == null:
+			check.set_pressed_no_signal(not pressed)
+	_queue_rebuild()
+
+
+func _failure_text(key: StringName) -> String:
+	if not _last_error.is_empty():
+		return _last_error
+	return FAILURE_FORMAT % String(key)
+
+
+## Shows a refused text under its row, when that row is shown; otherwise in the status bar, as the subject is no longer on screen.
+func _show_problem(kind: StringName, id: String, key: StringName, reason: String) -> void:
+	if _is_current(kind, id) and _errors.has(key):
+		var label := _errors[key] as Label
+		label.text = reason
+		label.visible = true
+	else:
+		EventBus.status_message.emit(_subject_status(kind, id, reason))
+
+
+## The status sentence for a refused text of a subject: prefixed with the subject's name, so the user knows which object it was.
+func _subject_status(kind: StringName, id: String, reason: String) -> String:
+	return "“%s”: %s" % [_subject_name(kind, id), reason]
+
+
+func _subject_name(kind: StringName, id: String) -> String:
+	var name := _stored_text(kind, id, &"name")
+	if not name.is_empty():
+		return name
+	return UNNAMED_PLACEHOLDER if kind == SUBJECT_ALIGNMENT else UNNAMED_SOURCE
+
+
+func _clear_error(key: StringName) -> void:
+	if not _errors.has(key):
+		return
+	var label := _errors[key] as Label
+	label.text = ""
+	label.visible = false
+
+
+static func _text_problem(key: StringName, text: String) -> String:
+	match key:
+		&"name":
+			if text.length() < 1 or text.length() > NAME_MAX or _has_refused_character(text):
+				return NAME_ERROR
+			if not _has_visible_character(text):
+				return NAME_VISIBLE_ERROR
+		&"attribution":
+			if text.length() > ATTRIBUTION_MAX or _has_refused_character(text):
+				return ATTRIBUTION_ERROR
+		&"licence":
+			if text.length() > LICENCE_MAX or _has_refused_character(text):
+				return LICENCE_ERROR
+	return ""
+
+
+## Whether one character of `text` is neither blank nor a format character: the backend's rule for a name (T-157).
+static func _has_visible_character(text: String) -> bool:
+	for index in text.length():
+		if not _is_blank_or_format(text.unicode_at(index)):
+			return true
+	return false
+
+
+static func _is_blank_or_format(code: int) -> bool:
+	for bounds: Array in _BLANK_OR_FORMAT_RANGES:
+		if code >= int(bounds[0]) and code <= int(bounds[1]):
+			return true
+	return false
+
+
+## Control characters (Cc), the line and paragraph separators (Zl, Zp) and the bidi controls: the backend refuses the same set.
+static func _has_refused_character(text: String) -> bool:
+	for index in text.length():
+		var code := text.unicode_at(index)
+		if code < 0x20 or (code >= 0x7F and code <= 0x9F):
+			return true
+		if code == 0x2028 or code == 0x2029 or (code >= 0x202A and code <= 0x202E) or (code >= 0x2066 and code <= 0x2069):
+			return true
+	return false
+
+
+# --- helpers ---------------------------------------------------------------------------------------------------------
+
+## The key of the focused text field among the shown subject's fields, or "" when the focus is not in one.
+func _focused_editor_key() -> StringName:
+	if not is_inside_tree():
+		return &""
+	return _editor_key_of(get_viewport().gui_get_focus_owner())
+
+
+func _editor_key_of(control: Control) -> StringName:
+	if control == null:
+		return &""
+	for key: Variant in _editors.keys():
+		if is_instance_valid(_editors[key]) and _editors[key] == control:
+			return key
+	return &""
+
+
+## Resolves the selection to the subject the panel shows: an alignment or a source that is listed, or else the project.
+func _resolve_subject() -> Array:
+	var selection := Session.selection()
+	if selection.kind() == SelectionState.KIND_ALIGNMENT and not _alignment_by_id(selection.id()).is_empty():
+		return [SUBJECT_ALIGNMENT, selection.id()]
+	if selection.kind() == SelectionState.KIND_SOURCE and not _source_by_id(selection.id()).is_empty():
+		return [SUBJECT_SOURCE, selection.id()]
+	return [SUBJECT_PROJECT, ""]
+
+
+func _is_current(kind: StringName, id: String) -> bool:
+	return kind == _subject_kind and id == _subject_id
+
+
+func _has_subject(kind: StringName, id: String) -> bool:
+	match kind:
+		SUBJECT_ALIGNMENT:
+			return not _alignment_by_id(id).is_empty()
+		SUBJECT_SOURCE:
+			return not _source_by_id(id).is_empty()
+	return true
+
+
+## The text a field's row stores for `key`: the name, attribution or licence in the session's mirror ("" when there is none).
+func _stored_text(kind: StringName, id: String, key: StringName) -> String:
+	if kind == SUBJECT_ALIGNMENT:
+		return String(_alignment_by_id(id).get(String(key), ""))
+	return String(_source_by_id(id).get(String(key), ""))
+
+
+func _editable_row(kind: StringName, key: StringName) -> bool:
+	if kind != SUBJECT_SOURCE:
+		return true
+	var source := _source_by_id(_subject_id)
+	var read_only: Array = source.get("read_only", [])
+	return not read_only.has(String(key))
+
+
+func _is_pending_of(key: StringName, kind: StringName, id: String) -> bool:
+	return _pending.has(_pending_key(key, kind, id))
+
+
+static func _pending_key(key: StringName, kind: StringName, id: String) -> String:
+	return "%s|%s|%s" % [String(kind), id, String(key)]
+
+
+static func _subject_key(kind: StringName, id: String) -> String:
+	return "%s|%s" % [String(kind), id]
+
+
+func _request_detail(source_id: String) -> void:
+	var key := _subject_key(SUBJECT_SOURCE, source_id)
+	if _detail_key != key:
+		_detail = {}
+		_detail_failed = false
+	_detail_key = key
+	_detail_loading = true
+	var detail: Dictionary = await Session.fetch_source_detail(source_id)
+	if _detail_key != key:
+		return
+	_detail_loading = false
+	_detail = detail
+	_detail_failed = detail.is_empty()
+	if _detail_failed:
+		EventBus.status_message.emit(_last_error if not _last_error.is_empty() else DETAILS_FAILED)
+	_queue_rebuild()
+
+
+func _alignment_by_id(id: String) -> Dictionary:
+	for alignment: Dictionary in Session.alignments():
+		if String(alignment.get("alignment_id", "")) == id:
+			return alignment
+	return {}
+
+
+func _source_by_id(id: String) -> Dictionary:
+	for source: Dictionary in Session.sources():
+		if String(source.get("id", "")) == id:
+			return source
+	return {}
+
+
+func _colour(token: StringName) -> Color:
+	if has_theme_color(token, &"InspectorPanel"):
+		return get_theme_color(token, &"InspectorPanel")
+	return FALLBACK_COLOURS[token]
+
+
+func _row_gap() -> int:
+	if has_theme_constant(&"row_gap", &"InspectorPanel"):
+		return get_theme_constant(&"row_gap", &"InspectorPanel")
+	return ROW_GAP_FALLBACK_PX

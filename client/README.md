@@ -312,6 +312,17 @@ T-140: the product frame around the 3D view. `scene/main.tscn` instances `ui/she
   button shows. `Session.sources()` is the `source.list` mirror, and `Session.selection()` holds the one selected object
   (`domain_mirror/selection_state.gd`), which the Inspector (T-143) reads. The panel is mouse-only: its controls take no
   keyboard focus.
+- **Inspector (T-143)** (`ui/inspector_panel/inspector_panel.gd`, in the Inspector dock, the right one). It shows the selected
+  object, or the project when nothing is selected: an alignment (name, mode, stations, length, the "vertical profile is
+  idealised" flag) or a source (name, kind, state, attribution, licence and, for terrain, the surface-model flag). The
+  name, attribution and licence are text fields: Enter or leaving the field sends the change through
+  `Session.update_source` or `Session.update_alignment`, a valid one only; Esc restores the stored value. A field that a
+  provider sets (`read_only` in `source.list`) is a label, with a note that names it. The check boxes send at once and
+  flip back on a refusal. Details is a closed section below the rows: a source's `source.get` (origin, coordinates,
+  settings, resolution, objects, tool version and id), an alignment's id and stations, the project's id and base point.
+  A subject change commits a changed field first. The rebuild waits while a field of the same subject has the focus.
+  "Remove from project…" asks through the shell's confirmation. Every control takes no keyboard focus, except the text
+  fields.
 - **Input.** The ribbon and panels stop the mouse; the 3D view receives wheel, drag and the camera keys everywhere
   it is not covered. Typing in a field never reaches the camera.
 - **Status bar** shows the backend state, the project, the CRS and the alignment summary the T-103 overlay showed,

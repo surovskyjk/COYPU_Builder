@@ -839,3 +839,52 @@ func test_the_layers_scenario_parses_with_its_six_shots() -> void:
 	assert_bool(scenario.shots[4].has("orbit_zoom_notches")).is_false()
 	assert_array(Array(scenario.shots[4]["hidden_sources"])).contains_exactly(["Synthetic cutting"])
 	assert_str(String(scenario.shots[5]["dialog"])).is_equal("remove_source")
+
+
+# --- T-143: the Inspector's shot keys -------------------------------------------------------------------------------------
+
+func test_select_alignment_and_inspector_details_are_read_with_the_visible_shell() -> void:
+	var scenario := _shot('{"name": "a", "camera": "orbit", "ui": "visible", "select_alignment": 0, "inspector_details": true}')
+	assert_bool(scenario.is_valid()).append_failure_message(str(scenario.errors())).is_true()
+	assert_int(int(scenario.shots[0]["select_alignment"])).is_equal(0)
+	assert_bool(bool(scenario.shots[0]["inspector_details"])).is_true()
+
+
+func test_the_inspector_keys_need_the_visible_shell() -> void:
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "select_alignment": 0}'), "select_alignment needs \"ui\": \"visible\"")
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "inspector_details": true}'), "inspector_details needs \"ui\": \"visible\"")
+
+
+func test_select_alignment_is_a_non_negative_whole_number() -> void:
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "ui": "visible", "select_alignment": -1}'),
+		"select_alignment must not be negative")
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "ui": "visible", "select_alignment": 1.5}'),
+		"select_alignment must be a whole number")
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "ui": "visible", "select_alignment": "first"}'),
+		"select_alignment must be a number")
+
+
+func test_select_alignment_and_select_source_exclude_each_other() -> void:
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "ui": "visible", "select_alignment": 0, "select_source": "Synthetic cutting"}'),
+		"select_alignment and select_source both select; give one")
+
+
+func test_inspector_details_is_true_or_false() -> void:
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "ui": "visible", "inspector_details": "yes"}'),
+		"inspector_details must be true or false")
+
+
+func test_the_inspector_scenarios_parse_with_their_shots() -> void:
+	var text := FileAccess.get_file_as_string("res://tools/capture/scenarios/inspector.json")
+	var scenario := Scenario.parse(text)
+	assert_bool(scenario.is_valid()).append_failure_message(str(scenario.errors())).is_true()
+	assert_int(scenario.shots.size()).is_equal(5)
+	assert_int(scenario.imports.size()).is_equal(3)
+	assert_int(int(scenario.shots[1]["select_alignment"])).is_equal(0)
+	assert_str(String(scenario.shots[3]["select_source"])).is_equal("Synthetic cutting")
+	assert_bool(bool(scenario.shots[3]["inspector_details"])).is_true()
+	assert_str(String(scenario.shots[4]["preset"])).is_equal("sandbox")
+	var wide := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/inspector_1600.json"))
+	assert_bool(wide.is_valid()).append_failure_message(str(wide.errors())).is_true()
+	assert_int(wide.shots.size()).is_equal(1)
+	assert_bool(bool(wide.shots[0]["inspector_details"])).is_true()

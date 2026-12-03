@@ -418,7 +418,16 @@ func _wait_for_terrain(shot_name: String) -> void:
 
 
 ## T-142: selects the source a shot names (`select_source`), or clears the selection. The Layers panel shows the row it selects.
+## T-143: `select_alignment` selects the alignment at that index, which the Inspector shows.
 func _select_for_shot(block: Dictionary, shot_name: String) -> void:
+	if block.has("select_alignment"):
+		var alignments := Session.alignments()
+		var index := int(block["select_alignment"])
+		if index >= alignments.size():
+			_errors.append("shot '%s': the project has no alignment %d" % [shot_name, index])
+			return
+		Session.selection().select(SelectionState.KIND_ALIGNMENT, String(alignments[index].get("alignment_id", "")))
+		return
 	if not block.has("select_source"):
 		Session.selection().clear()
 		return
@@ -615,6 +624,7 @@ func _pose_ui(block: Dictionary, shot_name := "") -> void:
 	var preset_id := StringName(block["preset"])
 	_shell.apply_preset(preset_id, block.get("panel_opacity", UiPreset.builtin(preset_id).panel_opacity))
 	_shell.set_chrome_visible(true)
+	await _pose_inspector(block, shot_name)
 	# The Recent menu opens one frame after the preset change, once the ribbon has laid out, so it sits under its button (T-145 B).
 	if block.get("dialog", "") == "recent_menu":
 		await _frames(1)
@@ -626,6 +636,24 @@ func _pose_ui(block: Dictionary, shot_name := "") -> void:
 		await _drive_import_dialog(shot_name, block["import_dialog"])
 	_shell.show_capture_text(block.get("overlay_text", ""))
 	await _frames(3)
+
+
+## T-143: the Details of the Inspector for a shot. They are open when the block asks for them, and closed otherwise, so a shot does not
+## inherit the Details of the one before it. The panel takes the selection at the end of a frame, so the pose waits two frames first;
+## an open Details is waited for until its reply has come.
+func _pose_inspector(block: Dictionary, shot_name: String) -> void:
+	await _frames(2)
+	var panel := _shell.inspector_panel()
+	var open := bool(block.get("inspector_details", false))
+	panel.set_details_open(open)
+	if not open:
+		return
+	var deadline := Time.get_ticks_msec() + int(TERRAIN_SETTLE_TIMEOUT_S * 1000.0)
+	while panel.is_loading_details():
+		if Time.get_ticks_msec() > deadline:
+			_errors.append("shot '%s': the source's details did not arrive within %.0f s" % [shot_name, TERRAIN_SETTLE_TIMEOUT_S])
+			return
+		await get_tree().process_frame
 
 
 ## T-136 Part C2: poses the import dialog of a shot the way a user reaches it. The online step only lists the sources. The

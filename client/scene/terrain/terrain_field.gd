@@ -101,6 +101,8 @@ func _ready() -> void:
 	EventBus.backend_state_changed.connect(_on_backend_state_changed)
 	EventBus.source_boundaries_changed.connect(_on_source_boundaries_changed)
 	EventBus.sources_changed.connect(_on_sources_changed)
+	# A renamed source or a new attribution (T-143) reaches the Data sources popover through a listing at the same revision.
+	EventBus.source_list_changed.connect(relist)
 	Session.layers().define(IMAGERY_LAYER_ID, "Imagery")
 	_boundaries = Session.source_boundaries()
 	_on_layers_changed()

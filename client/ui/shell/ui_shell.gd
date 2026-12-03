@@ -165,6 +165,7 @@ var _import_dialog: ImportDialog
 var _settings_dialog: SettingsDialog
 var _project_files: ProjectFiles
 var _layers_panel: LayersPanel        # the Layers dock's content (T-142)
+var _inspector_panel: InspectorPanel  # the Inspector dock's content (T-143)
 var _remove_dialog: RemoveSourceDialog
 ## The message of the last `backend_error`, which a refused removal gives the status bar (T-142).
 var _last_backend_error := ""
@@ -196,6 +197,7 @@ func _ready() -> void:
 	_bottom_slot.add_child(_panels[PANEL_TIMELINE])
 	_build_bottom_tabs()
 	_build_layers_dock()
+	_build_inspector_dock()
 
 	_export_dialog = EnvelopeExportDialog.new()
 	_export_dialog.exported.connect(_on_exported)
@@ -345,6 +347,11 @@ func settings_dialog() -> SettingsDialog:
 ## The Layers panel, in the left dock (T-142).
 func layers_panel() -> LayersPanel:
 	return _layers_panel
+
+
+## The Inspector, in the right dock (T-143).
+func inspector_panel() -> InspectorPanel:
+	return _inspector_panel
 
 
 ## The confirmation before a source leaves the project (T-142).
@@ -699,6 +706,17 @@ func _build_layers_dock() -> void:
 	_layers_panel.name = "LayersPanel"
 	_layers_panel.remove_requested.connect(request_remove_source)
 	layers.body().add_child(_layers_panel)
+
+
+## The Inspector dock holds the Inspector (T-143): the placeholder line goes, and the panel fills the dock. Its remove button asks
+## through [method request_remove_source], as the Layers panel's menu does.
+func _build_inspector_dock() -> void:
+	var inspector := _panels[PANEL_INSPECTOR] as DockPanel
+	inspector.placeholder_label().visible = false
+	_inspector_panel = InspectorPanel.new()
+	_inspector_panel.name = "InspectorPanel"
+	_inspector_panel.remove_requested.connect(request_remove_source)
+	inspector.body().add_child(_inspector_panel)
 
 
 ## The removal the user confirmed (T-142): the source leaves the project, and the status bar says so, or says why not. The sentence goes

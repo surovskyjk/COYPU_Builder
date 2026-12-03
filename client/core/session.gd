@@ -82,6 +82,10 @@ var _selection := SelectionState.new()
 ## Test seam (T-142): `(method: String, params: Dictionary) -> IpcEnvelope or null`, asked first for `source.list`,
 ## `source.update` and `source.remove`, as the terrain seam is. Nothing in the application sets it.
 var _source_request_override := Callable()
+## source_id -> the `SourceDatasetDTO` as `source.get` last gave it (T-143). Dropped by `source_list_changed` and by a project drop.
+var _source_details: Dictionary = {}
+## Bumped by every drop, so a `source.get` reply in flight across a drop is not stored (T-143).
+var _source_detail_generation := 0
 
 const UNTITLED_NAME := "Untitled"
 
@@ -94,6 +98,7 @@ func _ready() -> void:
 	EventBus.sources_changed.connect(_on_sources_changed_fetch)
 	EventBus.project_changed.connect(_on_project_changed_selection)
 	EventBus.alignments_changed.connect(_on_alignments_changed_selection)
+	EventBus.source_list_changed.connect(_clear_source_details)
 	_selection.changed.connect(_on_selection_changed)
 	Backend.state_changed.connect(_on_backend_state_changed)
 	Backend.event_received.connect(_on_backend_event)
@@ -670,6 +675,7 @@ func _drop_project_caches() -> void:
 	# A fetch in flight belongs to the project that was dropped, so its reply is dropped too (T-142).
 	_sources_generation += 1
 	_sources.clear()
+	_clear_source_details()
 	_selection.clear()
 
 
@@ -765,6 +771,46 @@ func remove_source(source_id: String) -> bool:
 	EventBus.source_list_changed.emit()
 	EventBus.sources_changed.emit(kind)
 	return true
+
+
+## Coroutine. `alignment.update` (T-143) with `fields`: `name` and `profile_idealised`. On success it replaces that entry of
+## [method alignments] with the returned summary and emits [signal EventBus.alignments_changed]. Returns the summary, or null on an
+## error, which goes to [signal EventBus.backend_error].
+func update_alignment(alignment_id: String, fields: Dictionary) -> Variant:
+	var params := fields.duplicate()
+	params["alignment_id"] = alignment_id
+	var envelope := await _source_request("alignment.update", params)
+	if envelope.type != "res":
+		EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), envelope.error.get("message", ""))
+		return null
+	var summary: Dictionary = envelope.result.duplicate(true)
+	for index in _alignments.size():
+		if String(_alignments[index].get("alignment_id", "")) == alignment_id:
+			_alignments[index] = summary
+			break
+	EventBus.alignments_changed.emit()
+	return summary
+
+
+## Coroutine. `source.get` (T-143): the `SourceDatasetDTO` as a Dictionary, cached per id until a `source_list_changed` or a
+## project drop. Returns an empty Dictionary on an error, which goes to [signal EventBus.backend_error].
+func fetch_source_detail(source_id: String) -> Dictionary:
+	if _source_details.has(source_id):
+		return _source_details[source_id]
+	var generation := _source_detail_generation
+	var envelope := await _source_request("source.get", {"source_id": source_id})
+	if envelope.type != "res":
+		EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), envelope.error.get("message", ""))
+		return {}
+	var detail: Dictionary = envelope.result.duplicate(true)
+	if generation == _source_detail_generation:
+		_source_details[source_id] = detail
+	return detail
+
+
+func _clear_source_details() -> void:
+	_source_details.clear()
+	_source_detail_generation += 1
 
 
 func _index_of_source(source_id: String) -> int:
