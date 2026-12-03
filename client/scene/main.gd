@@ -33,6 +33,10 @@ extends Node
 ## T-137 B: `--profile-idealised` marks the project's vertical profile as idealised when it is imported (the import
 ## params take it), and the playback is handed to the shell's Profile tab, so the cursor follows playback there too.
 ##
+## T-144 A: the view mode and the render settings apply to the 3D viewport only, never to the root window ([method wire_view]).
+## Wireframe generation is switched on in [method _enter_tree], before this scene's own nodes run and before any mesh is built;
+## it matters only to the Compatibility renderer and is insurance for such a build (Forward+ ignores it).
+##
 ## T-145 B: a project switch (New, Open, Open COYPU run, a recent file) reloads this scene. The reloaded scene bootstraps from
 ## the backend's project and never re-applies `--project`; the capture driver lives under the tree root and survives the
 ## reload. This node also owns the window's close request: `auto_accept_quit` is off, and a confirmed close is the only thing
@@ -61,11 +65,30 @@ var _corridor_built := false
 var _playback_settled := false
 var _scene_ready_emitted := false
 
+## Test seam (T-144 A): what the wireframe switch calls instead of the renderer, given `true`, so a test sees when it runs.
+## Empty in the application.
+var _wireframe_seam := Callable()
+
 ## The smallest window the interface fits in (T-145 B, review item 5): 1280 × 680, the client area of a 1366 × 768 laptop screen with
 ## the taskbar. The Engineering ribbon fits its width with its File group, and Settings… stays on the screen.
 const MIN_WINDOW_SIZE := Vector2i(1280, 680)
 ## Test seam (T-145 B): replaces the quit, so a test sees that a Cancel does not quit. Empty in the application.
 var _quit_seam := Callable()
+
+
+## Before any child's `_ready` and before any mesh exists (T-144 A): Godot builds the wireframe index buffers only for meshes created
+## after the call, and the scene builds its meshes from `_ready` on. The call does nothing under Forward+ and costs nothing there; it is
+## insurance for a Compatibility build, the only renderer it affects.
+func _enter_tree() -> void:
+	if _wireframe_seam.is_valid():
+		_wireframe_seam.call(true)
+	else:
+		RenderingServer.set_debug_generate_wireframes(true)
+
+
+## Test seam (T-144 A): see [member _wireframe_seam].
+func set_wireframe_seam(seam: Callable) -> void:
+	_wireframe_seam = seam
 
 
 func _ready() -> void:
@@ -79,6 +102,7 @@ func _ready() -> void:
 	var capture_scenario: String = args.get("capture", "")
 	_shell.use_settings(UserSettings.shared_memory() if not capture_scenario.is_empty() else UserSettings.for_user())
 	_world = _shell.world_root()
+	wire_view(_world as SubViewport, _shell)
 
 	Backend.state_changed.connect(_on_backend_state_changed)
 	EventBus.alignments_changed.connect(_on_alignments_changed)
@@ -139,6 +163,67 @@ func status_overlay() -> CanvasItem:
 ## The UI shell (T-140): the capture driver switches its style and chrome through it.
 func shell() -> UiShell:
 	return _shell
+
+
+## The 3D viewport the view mode and the render settings apply to (T-144 A): the view area's SubViewport, never the window.
+func world_viewport() -> SubViewport:
+	return _world as SubViewport
+
+
+## Applies the view mode to `viewport` (T-144 A): wireframe draws its wireframe, and every other mode draws the surfaces. The root
+## window is never touched.
+static func apply_view_to(viewport: SubViewport, view: ViewState) -> void:
+	viewport.debug_draw = Viewport.DEBUG_DRAW_WIREFRAME if view.mode() == ViewState.WIREFRAME else Viewport.DEBUG_DRAW_DISABLED
+
+
+## Applies the render settings to `viewport` (T-144 A): its MSAA and its TAA, at once.
+static func apply_render_to(viewport: SubViewport, settings: UserSettings) -> void:
+	viewport.msaa_3d = UserSettings.msaa_mode(settings.msaa())
+	viewport.use_taa = settings.taa()
+
+
+## The view mode `viewport` draws, for the capture manifest (T-144 A): wireframe when its debug draw is the wireframe, else realistic.
+## A mode no part has built yet is drawn as realistic, so it is reported as realistic.
+static func drawn_mode(viewport: SubViewport) -> StringName:
+	return ViewState.WIREFRAME if viewport.debug_draw == Viewport.DEBUG_DRAW_WIREFRAME else ViewState.REALISTIC
+
+
+## Wires `viewport` to the view state and the render settings of `shell` (T-144 A, review item 1): applies both now, then again on every
+## change ([signal EventBus.view_changed] and [signal UiShell.render_changed]). [method _ready] calls it for the scene's own 3D viewport,
+## and a test calls it for a viewport of its own. A viewport freed by then is left alone.
+static func wire_view(viewport: SubViewport, shell: UiShell) -> void:
+	apply_view_to(viewport, Session.view())
+	apply_render_to(viewport, shell.settings())
+	var wire := ViewWire.new()
+	wire.viewport = viewport
+	wire.shell = shell
+	wire.apply_view = apply_view_to
+	wire.apply_render = apply_render_to
+	viewport.add_child(wire)
+
+
+## The node that keeps one viewport in step with the view and the render settings (T-144 A, review item 1). It is a child of the
+## viewport, so it is freed with it, and Godot drops a connection whose target object is freed: nothing is left connected to a viewport
+## that no longer exists.
+class ViewWire extends Node:
+	var viewport: SubViewport
+	var shell: UiShell
+	## The static appliers of the outer script, `(viewport, view)` and `(viewport, settings)`.
+	var apply_view := Callable()
+	var apply_render := Callable()
+
+
+	func _ready() -> void:
+		EventBus.view_changed.connect(_on_view_changed)
+		shell.render_changed.connect(_on_render_changed)
+
+
+	func _on_view_changed() -> void:
+		apply_view.call(viewport, Session.view())
+
+
+	func _on_render_changed() -> void:
+		apply_render.call(viewport, shell.settings())
 
 
 ## The close request (T-145 B): the unsaved-changes prompt comes first, and only a confirmed close shuts the backend down and

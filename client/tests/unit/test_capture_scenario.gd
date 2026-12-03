@@ -888,3 +888,47 @@ func test_the_inspector_scenarios_parse_with_their_shots() -> void:
 	assert_bool(wide.is_valid()).append_failure_message(str(wide.errors())).is_true()
 	assert_int(wide.shots.size()).is_equal(1)
 	assert_bool(bool(wide.shots[0]["inspector_details"])).is_true()
+
+
+## T-144 A: the `view_mode` and `msaa` shot keys are read, and a value outside their sets is an error.
+func test_view_mode_and_msaa_shot_keys_are_read() -> void:
+	var text := '{"project": "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu", "shots": [{"name": "a", "camera": "orbit", "view_mode": "wireframe", "msaa": 2}]}'
+	var scenario := Scenario.parse(text)
+	assert_bool(scenario.is_valid()).append_failure_message(str(scenario.errors())).is_true()
+	assert_str(String(scenario.shots[0]["view_mode"])).is_equal("wireframe")
+	assert_int(int(scenario.shots[0]["msaa"])).is_equal(2)
+
+
+func test_a_view_mode_or_msaa_outside_its_set_is_an_error() -> void:
+	var text := '{"project": "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu", "shots": [{"name": "a", "camera": "orbit", "view_mode": "hologram", "msaa": 16}]}'
+	var scenario := Scenario.parse(text)
+	assert_bool(scenario.is_valid()).is_false()
+	assert_str(str(scenario.errors())).contains("view_mode must be a view mode")
+	assert_str(str(scenario.errors())).contains("msaa must be 0, 2, 4 or 8")
+
+
+## T-144 A: the view modes scenario writes six shots: the two modes, the anti-aliasing off and at 4x on the same far view, and the Mode
+## menu open in each preset (review item 8).
+func test_the_view_modes_scenario_has_its_six_shots() -> void:
+	var scenario := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/view_modes.json"))
+	assert_bool(scenario.is_valid()).append_failure_message(str(scenario.errors())).is_true()
+	assert_vector(Vector2(scenario.resolution)).is_equal(Vector2(1280.0, 680.0))
+	assert_int(scenario.imports.size()).is_equal(3)
+	assert_int(scenario.shots.size()).is_equal(6)
+	assert_str(String(scenario.shots[4]["name"])).is_equal("vm_menu_engineering")
+	assert_str(String(scenario.shots[4]["dialog"])).is_equal("view_mode_menu")
+	assert_str(String(scenario.shots[4]["preset"])).is_equal("engineering")
+	assert_str(String(scenario.shots[5]["name"])).is_equal("vm_menu_sandbox")
+	assert_str(String(scenario.shots[5]["dialog"])).is_equal("view_mode_menu")
+	assert_str(String(scenario.shots[5]["preset"])).is_equal("sandbox")
+	assert_str(String(scenario.shots[0]["name"])).is_equal("vm_realistic")
+	assert_str(String(scenario.shots[0]["view_mode"])).is_equal("realistic")
+	assert_str(String(scenario.shots[1]["name"])).is_equal("vm_wireframe")
+	assert_str(String(scenario.shots[1]["view_mode"])).is_equal("wireframe")
+	assert_str(String(scenario.shots[2]["name"])).is_equal("vm_msaa_off")
+	assert_int(int(scenario.shots[2]["msaa"])).is_equal(0)
+	assert_str(String(scenario.shots[3]["name"])).is_equal("vm_msaa_4")
+	assert_int(int(scenario.shots[3]["msaa"])).is_equal(4)
+	# Both anti-aliasing shots look at the same far view: neither moves the camera.
+	assert_bool(scenario.shots[2].has("orbit_zoom_notches")).is_false()
+	assert_bool(scenario.shots[3].has("orbit_zoom_notches")).is_false()

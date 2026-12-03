@@ -13,12 +13,20 @@ extends RefCounted
 ##
 ## The recent project files (T-145 B) are in their own `[recent]` section: absolute paths, most recent first, at most
 ## [constant RECENT_MAX], no duplicates. They are the user's own paths and never part of a project.
+##
+## The view (T-144 A) is in the `[view]` section: the mode, the diagnostics quantity and its scale, as [ViewState] names them. The
+## render settings are in `[render]`: the 3D view's anti-aliasing (MSAA samples, one of [constant MSAA_CHOICES]) and TAA.
 
 const DEFAULT_PATH := "user://settings.cfg"
 const SECTION := "interface"
 const RECENT_SECTION := "recent"
 const RECENT_MAX := 8
 const _RECENT_KEY_PREFIX := "file_"
+const VIEW_SECTION := "view"
+const RENDER_SECTION := "render"
+## The MSAA samples the Settings offer: 0 is off. The default is 4 (T-144 A).
+const MSAA_CHOICES: Array[int] = [0, 2, 4, 8]
+const MSAA_DEFAULT := 4
 
 signal changed()
 
@@ -28,6 +36,11 @@ static var _shared_memory: UserSettings
 var _path := ""
 var _preset_id: StringName = UiPreset.DEFAULT_ID
 var _opacity := -1.0  # < 0: not chosen
+var _view_mode: StringName = ViewState.REALISTIC
+var _view_quantity: StringName = ViewState.CURVATURE
+var _view_scale: StringName = ViewState.RAMP
+var _msaa := MSAA_DEFAULT
+var _taa := false
 var _source_boundaries := false  # View > Source boundaries (T-135 Part B)
 var _recent := PackedStringArray()
 
@@ -99,6 +112,90 @@ func set_terrain_source_boundaries(on: bool) -> void:
 	changed.emit()
 
 
+## The view's mode, quantity and scale (T-144 A), as [ViewState] keeps them. Realistic, curvature and ramp until chosen.
+func view_mode() -> StringName:
+	return _view_mode
+
+
+## An unknown mode is ignored.
+func set_view_mode(mode: StringName) -> void:
+	if not ViewState.MODES.has(mode) or mode == _view_mode:
+		return
+	_view_mode = mode
+	changed.emit()
+
+
+func view_quantity() -> StringName:
+	return _view_quantity
+
+
+func set_view_quantity(quantity: StringName) -> void:
+	if not ViewState.QUANTITIES.has(quantity) or quantity == _view_quantity:
+		return
+	_view_quantity = quantity
+	changed.emit()
+
+
+func view_scale() -> StringName:
+	return _view_scale
+
+
+func set_view_scale(scale: StringName) -> void:
+	if not ViewState.SCALES.has(scale) or scale == _view_scale:
+		return
+	_view_scale = scale
+	changed.emit()
+
+
+## The 3D view's MSAA samples: 0, 2, 4 or 8. 4 until chosen (T-144 A).
+func msaa() -> int:
+	return _msaa
+
+
+## A value that is not one of [constant MSAA_CHOICES] is ignored.
+func set_msaa(samples: int) -> void:
+	if not MSAA_CHOICES.has(samples) or samples == _msaa:
+		return
+	_msaa = samples
+	changed.emit()
+
+
+## Temporal anti-aliasing of the 3D view (T-144 A). Off until chosen; it is off in VR.
+func taa() -> bool:
+	return _taa
+
+
+func set_taa(on: bool) -> void:
+	if on == _taa:
+		return
+	_taa = on
+	changed.emit()
+
+
+## The engine's MSAA mode for `samples` (0, 2, 4 or 8; anything else is off).
+static func msaa_mode(samples: int) -> Viewport.MSAA:
+	match samples:
+		2:
+			return Viewport.MSAA_2X
+		4:
+			return Viewport.MSAA_4X
+		8:
+			return Viewport.MSAA_8X
+	return Viewport.MSAA_DISABLED
+
+
+## The sample count (0, 2, 4 or 8) of an engine MSAA mode, as the capture manifest records it (T-144 A).
+static func msaa_samples(mode: Viewport.MSAA) -> int:
+	match mode:
+		Viewport.MSAA_2X:
+			return 2
+		Viewport.MSAA_4X:
+			return 4
+		Viewport.MSAA_8X:
+			return 8
+	return 0
+
+
 ## The recent project files, most recent first (at most [constant RECENT_MAX]).
 func recent_files() -> PackedStringArray:
 	return PackedStringArray(_recent)
@@ -140,6 +237,11 @@ func save() -> bool:
 	if _opacity >= 0.0:
 		config.set_value(SECTION, "panel_opacity", _opacity)
 	config.set_value(SECTION, "terrain_source_boundaries", _source_boundaries)
+	config.set_value(VIEW_SECTION, "mode", String(_view_mode))
+	config.set_value(VIEW_SECTION, "quantity", String(_view_quantity))
+	config.set_value(VIEW_SECTION, "scale", String(_view_scale))
+	config.set_value(RENDER_SECTION, "msaa", _msaa)
+	config.set_value(RENDER_SECTION, "taa", _taa)
 	for index in _recent.size():
 		config.set_value(RECENT_SECTION, "%s%d" % [_RECENT_KEY_PREFIX, index], _recent[index])
 	var err := config.save(_path)
@@ -170,6 +272,12 @@ func _load() -> void:
 		if section == RECENT_SECTION:
 			_load_recent(key, value)
 			continue
+		if section == VIEW_SECTION:
+			_load_view(key, value)
+			continue
+		if section == RENDER_SECTION:
+			_load_render(key, value)
+			continue
 		if section != SECTION:
 			continue
 		if key == "preset" and value.length() >= 2 and value.begins_with("\"") and value.ends_with("\""):
@@ -182,6 +290,32 @@ func _load() -> void:
 				_opacity = UiPreset.clamp_opacity(number)
 		elif key == "terrain_source_boundaries" and (value == "true" or value == "false"):
 			_source_boundaries = value == "true"
+
+
+## One line of the `[view]` section: a quoted name that [ViewState] knows, or nothing.
+func _load_view(key: String, value: String) -> void:
+	var text := _unquoted(value)
+	if key == "mode" and ViewState.MODES.has(StringName(text)):
+		_view_mode = StringName(text)
+	elif key == "quantity" and ViewState.QUANTITIES.has(StringName(text)):
+		_view_quantity = StringName(text)
+	elif key == "scale" and ViewState.SCALES.has(StringName(text)):
+		_view_scale = StringName(text)
+
+
+## One line of the `[render]` section: an MSAA count from [constant MSAA_CHOICES], or `true` or `false` for TAA.
+func _load_render(key: String, value: String) -> void:
+	if key == "msaa" and value.is_valid_int() and MSAA_CHOICES.has(value.to_int()):
+		_msaa = value.to_int()
+	elif key == "taa" and (value == "true" or value == "false"):
+		_taa = value == "true"
+
+
+## The text inside a pair of double quotes, or "" when `value` is not quoted.
+static func _unquoted(value: String) -> String:
+	if value.length() >= 2 and value.begins_with("\"") and value.ends_with("\""):
+		return value.substr(1, value.length() - 2)
+	return ""
 
 
 ## One `file_<n>` line of the `[recent]` section: a quoted absolute path, kept once and up to [constant RECENT_MAX]. Anything

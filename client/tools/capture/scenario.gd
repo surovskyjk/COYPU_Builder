@@ -15,6 +15,7 @@ const UI_MODES: Array[String] = ["hidden", "visible"]
 const PRESETS: Array[String] = ["engineering", "sandbox"]
 const DIALOGS: Array[String] = [
 	"envelope_export", "settings", "data_sources", "import", "recent_menu", "unsaved_changes", "opening", "remove_source",
+	"view_mode_menu",
 ]
 ## T-137 B: the bottom slot's tabs a shot can select (`bottom_tab`), as [method UiShell.select_bottom_tab] names them.
 const BOTTOM_TABS: Array[String] = ["timeline", "profile"]
@@ -66,7 +67,7 @@ const _SHOT_KEYS: Array[String] = [
 	"name", "camera", "time_s", "focus_station_m", "settle_frames", "orbit_zoom_notches", "orbit_drag_px",
 	"ui", "preset", "panel_opacity", "dialog", "dialog_offset_px", "overlay_text", "source_boundaries",
 	"scene_fraction_max", "import_dialog", "bottom_tab", "between_stops", "pointer", "select_source", "hidden_sources",
-	"select_alignment", "inspector_details",
+	"select_alignment", "inspector_details", "view_mode", "msaa",
 ]
 ## The keys of a shot's `pointer` block (T-141): one of them, which places the pointer on the timeline bar or the Profile tab.
 const _POINTER_KEYS: Array[String] = ["scrub_s", "stop_index", "profile_fraction"]
@@ -428,6 +429,19 @@ func _read_shots(raw_shots: Array) -> void:
 				shot["source_boundaries"] = raw["source_boundaries"]
 			else:
 				_errors.append("%s: source_boundaries must be true or false, got %s" % [label, JSON.stringify(raw["source_boundaries"])])
+		if raw.has("view_mode"):
+			if raw["view_mode"] is String and ViewState.MODES.has(StringName(raw["view_mode"])):
+				shot["view_mode"] = raw["view_mode"]
+			else:
+				_errors.append("%s: view_mode must be a view mode (realistic, wireframe, xray or diagnostics), got %s"
+					% [label, JSON.stringify(raw["view_mode"])])
+		if raw.has("msaa"):
+			var samples: Variant = _integer(label + ": msaa", raw["msaa"])
+			if samples != null:
+				if UserSettings.MSAA_CHOICES.has(samples):
+					shot["msaa"] = samples
+				else:
+					_errors.append("%s: msaa must be 0, 2, 4 or 8, got %d" % [label, samples])
 		if raw.has("scene_fraction_max"):
 			var maximum: Variant = _fraction(label + ": scene_fraction_max", raw["scene_fraction_max"])
 			if maximum != null:

@@ -29,6 +29,7 @@ const _OVER_60HZ_MS := 16.7
 const _OVER_30HZ_MS := 33.3
 ## A shot of a scene that imports terrain waits this long at most for the terrain to settle (T-135 Part B).
 const TERRAIN_SETTLE_TIMEOUT_S := 60.0
+const _MAIN := preload("res://scene/main.gd")
 
 var _main: Node
 var _scenario: Scenario
@@ -295,6 +296,11 @@ func _capture_shot(shot: Dictionary) -> void:
 	var playback: PlaybackController = _main.playback()
 	var camera_manager: CameraManager = _main.camera_manager()
 	await _pose_ui(shot, String(shot["name"]))
+	# T-144 A: an `msaa` shot draws with its own count, and the settled count is put back once the picture is taken.
+	var viewport: SubViewport = _main.world_viewport()
+	var msaa_before := viewport.msaa_3d
+	if shot.has("msaa"):
+		viewport.msaa_3d = UserSettings.msaa_mode(int(shot["msaa"]))
 	var hidden: Array = shot.get("hidden_sources", [])
 	await _set_sources_shown(hidden, false, String(shot["name"]))
 	if shot.has("time_s"):
@@ -332,7 +338,11 @@ func _capture_shot(shot: Dictionary) -> void:
 		entry["bottom_tab"] = "profile"
 		entry["profile"] = _shell.profile_panel().summary()
 	entry["memory"] = _memory_stats()
+	# T-144 A: the manifest says what the picture shows: the mode the viewport draws, and the samples it was drawn with.
+	entry["view_mode"] = String(_MAIN.drawn_mode(viewport))
+	entry["msaa_samples"] = UserSettings.msaa_samples(viewport.msaa_3d)
 	var image := get_viewport().get_texture().get_image()
+	viewport.msaa_3d = msaa_before
 	await _set_sources_shown(hidden, true, String(shot["name"]))
 	var saved: int = ERR_CANT_CREATE if image == null else image.save_png(_out_dir.path_join(entry["file"]))
 	if saved != OK:
@@ -519,6 +529,7 @@ func _memory_stats() -> Dictionary:
 				draped[level] = int(draped.get(level, 0)) + 1
 	return {
 		"texture_mem_bytes": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED),
+		"buffer_mem_bytes": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED),
 		"video_mem_bytes": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED),
 		"tiles_per_level": tiles,
 		"draped_per_level": draped,
@@ -615,6 +626,8 @@ func _pose_ui(block: Dictionary, shot_name := "") -> void:
 	_select_for_shot(block, shot_name)
 	_shell.show_capture_text("")
 	_shell.set_source_boundaries(bool(block.get("source_boundaries", false)))
+	# T-144 A: every block states its view mode, so a shot never inherits the wireframe of the one before it.
+	Session.view().set_mode(StringName(block.get("view_mode", ViewState.REALISTIC)))
 	# T-137 B: every block states its bottom tab, so the Timeline is selected unless the block asks for the Profile.
 	_shell.select_bottom_tab(StringName(block.get("bottom_tab", UiShell.BOTTOM_TAB_TIMELINE)))
 	if block["ui"] != "visible":
@@ -626,7 +639,7 @@ func _pose_ui(block: Dictionary, shot_name := "") -> void:
 	_shell.set_chrome_visible(true)
 	await _pose_inspector(block, shot_name)
 	# The Recent menu opens one frame after the preset change, once the ribbon has laid out, so it sits under its button (T-145 B).
-	if block.get("dialog", "") == "recent_menu":
+	if block.get("dialog", "") in ["recent_menu", "view_mode_menu"]:
 		await _frames(1)
 	if block.has("dialog"):
 		var offset := Vector2i(block.get("dialog_offset_px", Vector2.ZERO))

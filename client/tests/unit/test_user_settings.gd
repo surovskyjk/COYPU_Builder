@@ -141,3 +141,82 @@ func test_a_damaged_boundary_value_falls_back_to_off() -> void:
 	var path := _temp_path()
 	_write_raw(path, "[interface]\nterrain_source_boundaries=yes please\n")
 	assert_bool(UserSettings.new(path).terrain_source_boundaries()).is_false()
+
+
+## T-144 A: the view's mode, quantity and scale, and the render settings, round trip through their sections.
+func test_view_and_render_defaults() -> void:
+	var settings := UserSettings.new()
+	assert_str(String(settings.view_mode())).is_equal("realistic")
+	assert_str(String(settings.view_quantity())).is_equal("curvature")
+	assert_str(String(settings.view_scale())).is_equal("ramp")
+	assert_int(settings.msaa()).is_equal(4)
+	assert_bool(settings.taa()).is_false()
+
+
+func test_view_and_render_choices_round_trip() -> void:
+	var path := _temp_path()
+	var settings := UserSettings.new(path)
+	settings.set_view_mode(&"wireframe")
+	settings.set_view_quantity(&"cant")
+	settings.set_view_scale(&"limits")
+	settings.set_msaa(0)
+	settings.set_taa(true)
+	assert_bool(settings.save()).is_true()
+	var restored := UserSettings.new(path)
+	assert_str(String(restored.view_mode())).is_equal("wireframe")
+	assert_str(String(restored.view_quantity())).is_equal("cant")
+	assert_str(String(restored.view_scale())).is_equal("limits")
+	assert_int(restored.msaa()).is_equal(0)
+	assert_bool(restored.taa()).is_true()
+
+
+func test_each_render_value_round_trips_through_the_file() -> void:
+	var path := _temp_path()
+	for samples in UserSettings.MSAA_CHOICES:
+		var settings := UserSettings.new(path)
+		settings.set_msaa(samples)
+		settings.save()
+		assert_int(UserSettings.new(path).msaa()).is_equal(samples)
+
+
+func test_unknown_view_and_render_values_are_ignored() -> void:
+	var settings := UserSettings.new()
+	settings.set_view_mode(&"hologram")
+	settings.set_view_quantity(&"speed")
+	settings.set_view_scale(&"log")
+	settings.set_msaa(16)
+	assert_str(String(settings.view_mode())).is_equal("realistic")
+	assert_str(String(settings.view_quantity())).is_equal("curvature")
+	assert_str(String(settings.view_scale())).is_equal("ramp")
+	assert_int(settings.msaa()).is_equal(4)
+
+
+func test_a_damaged_view_or_render_line_falls_back_to_its_default() -> void:
+	var path := _temp_path()
+	_write_raw(path, "[view]\nmode=\"hologram\"\nquantity=cant\nscale=\"limits\"\n[render]\nmsaa=16\ntaa=maybe\n")
+	var settings := UserSettings.new(path)
+	assert_str(String(settings.view_mode())).is_equal("realistic")
+	assert_str(String(settings.view_quantity())).is_equal("curvature")
+	assert_str(String(settings.view_scale())).is_equal("limits")
+	assert_int(settings.msaa()).is_equal(4)
+	assert_bool(settings.taa()).is_false()
+
+
+func test_a_view_or_render_change_emits_once() -> void:
+	var settings := UserSettings.new()
+	var count := [0]
+	settings.changed.connect(func() -> void: count[0] += 1)
+	settings.set_view_mode(&"wireframe")
+	settings.set_view_mode(&"wireframe")
+	settings.set_msaa(8)
+	settings.set_taa(true)
+	settings.set_taa(true)
+	assert_int(count[0]).is_equal(3)
+
+
+func test_msaa_samples_map_to_the_engine_modes() -> void:
+	assert_int(UserSettings.msaa_mode(0)).is_equal(Viewport.MSAA_DISABLED)
+	assert_int(UserSettings.msaa_mode(2)).is_equal(Viewport.MSAA_2X)
+	assert_int(UserSettings.msaa_mode(4)).is_equal(Viewport.MSAA_4X)
+	assert_int(UserSettings.msaa_mode(8)).is_equal(Viewport.MSAA_8X)
+	assert_int(UserSettings.msaa_mode(3)).is_equal(Viewport.MSAA_DISABLED)

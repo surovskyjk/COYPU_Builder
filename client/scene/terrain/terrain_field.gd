@@ -59,6 +59,7 @@ var _source_names: Dictionary = {}   # source id -> display name, from source.li
 var _source_licences: Dictionary = {}  # source id -> recorded licence ("" when none), from source.list
 var _imagery_warnings := PackedStringArray()  # the distinct warnings of the last imagery listing, in first-seen order
 var _decode_reported_revision := -1  # the imagery revision whose decode failure has been shown in the status bar
+var _uncompressed_reported := false  # the status bar has said once that draped imagery is not compressed (T-144 A, F48)
 var _tiles: Dictionary = {}          # Vector3i(level, ix, iy) -> TerrainTile, attached
 var _last_used: Dictionary = {}      # Vector3i -> frame number of the last selection that wanted it
 var _pending: Dictionary = {}        # Vector3i -> true from the terrain fetch start until attached or dropped
@@ -626,6 +627,7 @@ func _start_imagery_job(key: Vector3i, envelope: IpcEnvelope) -> void:
 		"alpha": envelope.blobs.get("alpha", PackedByteArray()) if has_alpha else PackedByteArray(),
 		"source_index": tile.source_index,
 		"decode_error": "",
+		"compressed": false,
 		"albedo": null,
 		"alpha_image": null,
 		"source_image": null,
@@ -705,6 +707,10 @@ func _attach_imagery(job: Dictionary) -> void:
 			push_warning("TerrainField: %s" % String(job["decode_error"]))
 			EventBus.status_message.emit("Some imagery could not be shown.")
 		return
+	# F48: a build that cannot compress the albedo still drapes it, uncompressed, and says so once.
+	if not bool(job["compressed"]) and not _uncompressed_reported:
+		_uncompressed_reported = true
+		EventBus.status_message.emit("Draped imagery is not compressed in this build.")
 	var material := TerrainMaterial.for_images(job["albedo"], job["alpha_image"], job["source_image"])
 	material.set_boundaries(_boundaries)
 	tile.set_imagery(material, _imagery_revision, PackedStringArray(job["source_ids"]), _imagery_visible())

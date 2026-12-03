@@ -17,6 +17,8 @@ extends Control
 ## on its own changes nothing on disk, so the capture driver can pose the shell without touching the user's choices.
 
 signal preset_changed(id: StringName)
+## The user changed the render settings (anti-aliasing or TAA, T-144 A): the scene applies them to its 3D viewport at once.
+signal render_changed()
 
 const PANEL_LAYERS := &"layers"
 const PANEL_INSPECTOR := &"inspector"
@@ -180,6 +182,8 @@ func _ready() -> void:
 	_ribbon = Ribbon.new()
 	_ribbon.name = "Ribbon"
 	_ribbon.command_invoked.connect(_on_command)
+	_ribbon.view_mode_chosen.connect(_on_view_mode_chosen)
+	_ribbon.set_view_mode(Session.view().mode())
 	_ribbon.minimum_size_changed.connect(_queue_relayout)
 	_ribbon_slot.add_child(_ribbon)
 
@@ -211,6 +215,8 @@ func _ready() -> void:
 	_settings_dialog.preset_selected.connect(_on_settings_preset_selected)
 	_settings_dialog.opacity_changed.connect(_on_settings_opacity_changed)
 	_settings_dialog.visibility_changed.connect(_on_settings_visibility_changed)
+	_settings_dialog.msaa_selected.connect(_on_settings_msaa_selected)
+	_settings_dialog.taa_toggled.connect(_on_settings_taa_toggled)
 	_settings_dialog.opacity_slider().drag_ended.connect(func(_changed: bool) -> void: _settings.save())
 	add_child(_settings_dialog)
 
@@ -224,6 +230,7 @@ func _ready() -> void:
 	EventBus.alignments_changed.connect(_refresh_status)
 	EventBus.project_state_changed.connect(_on_project_state_changed)
 	EventBus.camera_changed.connect(_on_camera_changed)
+	EventBus.view_changed.connect(_on_view_changed)
 	EventBus.data_sources_changed.connect(_on_data_sources_changed)
 	EventBus.status_message.connect(show_message)
 	EventBus.backend_error.connect(_on_backend_error)
@@ -383,6 +390,36 @@ func use_settings(settings: UserSettings) -> void:
 		_project_files.settings = settings
 	apply_preset(_settings.preset_id(), _settings.panel_opacity())
 	set_source_boundaries(_settings.terrain_source_boundaries())
+	apply_view_settings()
+
+
+## Restores the view's mode, quantity and scale from the user's settings into [Session.view] (T-144 A). Writes nothing.
+## A saved mode the Mode menu does not offer yet is restored as Realistic, so the label and the drawn view always agree (T-144 A).
+func apply_view_settings() -> void:
+	var view := Session.view()
+	var mode := _settings.view_mode()
+	view.set_mode(mode if Ribbon.VIEW_MODE_ITEMS.has(mode) else ViewState.REALISTIC)
+	view.set_quantity(_settings.view_quantity())
+	view.set_scale(_settings.view_scale())
+
+
+## The Mode menu chose `mode`: the view changes and the choice is kept for the next start (T-144 A).
+func _on_view_mode_chosen(mode: StringName) -> void:
+	Session.view().set_mode(mode)
+	_settings.set_view_mode(mode)
+	_settings.save()
+
+
+func _on_view_changed() -> void:
+	if _ribbon != null:
+		_ribbon.set_view_mode(Session.view().mode())
+
+
+## V (T-144 A): the next mode of the Mode menu's offered modes, wrapping round; a mode not offered goes to the first one.
+func cycle_view_mode() -> void:
+	var offered := Ribbon.VIEW_MODE_ITEMS
+	var index := offered.find(Session.view().mode())
+	_on_view_mode_chosen(offered[(index + 1) % offered.size()])
 
 
 ## Shows or hides the terrain's source boundaries (T-135 Part B) in the terrain scene and on the ribbon. Writes no
@@ -499,6 +536,7 @@ func open_settings() -> void:
 	elif _settings.has_panel_opacity():
 		shown_opacity = _settings.panel_opacity()
 	_settings_dialog.show_values(_preset.id, shown_opacity)
+	_settings_dialog.show_render(_settings.msaa(), _settings.taa())
 	_settings_dialog.popup_centered()
 
 
@@ -528,6 +566,9 @@ func show_dialog(dialog_name: StringName, offset: Vector2i = Vector2i.ZERO) -> b
 		&"recent_menu":
 			_project_files.open_recent_menu(_ribbon.button(Ribbon.CMD_FILE_RECENT))
 			return true
+		&"view_mode_menu":
+			_ribbon.open_view_mode_menu()
+			return true
 		&"remove_source":
 			var selected := Session.selection()
 			if selected.kind() != SelectionState.KIND_SOURCE:
@@ -551,6 +592,7 @@ func close_dialogs() -> void:
 	_project_files.dismiss_failure()
 	_project_files.dismiss_opening()
 	_project_files.close_recent_menu()
+	_ribbon.close_view_mode_menu()
 	close_data_sources()
 
 
@@ -934,6 +976,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if _source_key(key):
 		get_viewport().set_input_as_handled()
 		return
+	if _view_key(key):
+		get_viewport().set_input_as_handled()
+		return
 	var transport := transport_action_for_key(key)
 	if transport.is_empty() or not is_instance_valid(_playback) or not _playback.is_bound() or not shortcuts_allowed():
 		return
@@ -987,6 +1032,15 @@ func _source_key(key: InputEventKey) -> bool:
 	return false
 
 
+## The View key (T-144 A): V cycles the Mode menu's modes, as the Mode button's tooltip names it. Keeps to [method shortcuts_allowed].
+## Returns true when the key was taken.
+func _view_key(key: InputEventKey) -> bool:
+	if not key.is_action_pressed(&"shell_view_mode", false, true) or not shortcuts_allowed():
+		return false
+	cycle_view_mode()
+	return true
+
+
 ## Whether a keyboard shortcut may fire now (T-145 B): not while a text field has the focus, a dialog or the Recent menu or the Data
 ## sources popover is open, or a project switch is in flight. The File shortcuts, the transport keys and the source keys share this gate.
 ## The removal confirmation and the Layers panel's context menu count as dialogs (T-142).
@@ -999,6 +1053,8 @@ func shortcuts_allowed() -> bool:
 	for window: Window in [_export_dialog, _import_dialog, _settings_dialog, _project_files.recent_menu(), _remove_dialog, _layers_panel.context_menu()]:
 		if window.visible:
 			return false
+	if _ribbon.view_mode_popup().visible:
+		return false
 	for window: Window in _project_files.windows():
 		if window.visible:
 			return false
@@ -1266,6 +1322,19 @@ func _on_settings_preset_selected(id: StringName) -> void:
 func _on_settings_opacity_changed(value: float) -> void:
 	_settings.set_panel_opacity(value)
 	set_panel_opacity(value)
+
+
+## Anti-aliasing (T-144 A): stored at once, and the scene applies it at once.
+func _on_settings_msaa_selected(samples: int) -> void:
+	_settings.set_msaa(samples)
+	_settings.save()
+	render_changed.emit()
+
+
+func _on_settings_taa_toggled(on: bool) -> void:
+	_settings.set_taa(on)
+	_settings.save()
+	render_changed.emit()
 
 
 func _on_settings_visibility_changed() -> void:

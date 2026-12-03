@@ -6,12 +6,17 @@ extends AcceptDialog
 
 signal preset_selected(id: StringName)
 signal opacity_changed(value: float)
+## The user chose an anti-aliasing count (0, 2, 4 or 8), or switched temporal anti-aliasing on or off (T-144 A).
+signal msaa_selected(samples: int)
+signal taa_toggled(on: bool)
 
 var _style: OptionButton
 var _style_note: Label
 var _opacity: HSlider
 var _opacity_value: Label
 var _opacity_note: Label
+var _msaa: OptionButton
+var _taa: CheckBox
 
 
 func _init() -> void:
@@ -29,6 +34,22 @@ func show_values(preset_id: StringName, opacity: float) -> void:
 			_style.select(index)
 	_opacity.set_value_no_signal(UiPreset.clamp_opacity(opacity))
 	_refresh_labels()
+
+
+## Shows the render choices without emitting anything (T-144 A).
+func show_render(samples: int, taa: bool) -> void:
+	for index in _msaa.item_count:
+		if _msaa.get_item_metadata(index) == samples:
+			_msaa.select(index)
+	_taa.set_pressed_no_signal(taa)
+
+
+func msaa_choice() -> OptionButton:
+	return _msaa
+
+
+func taa_box() -> CheckBox:
+	return _taa
 
 
 func style_choice() -> OptionButton:
@@ -99,6 +120,68 @@ func _build() -> void:
 	_opacity_note.custom_minimum_size = Vector2(300, 0)
 	_opacity_note.text = "How much of the 3D view shows through the floating panels of the Sandbox style (40 % to 100 % opaque)."
 	grid.add_child(_opacity_note)
+
+	_build_rendering(grid)
+
+
+## The Rendering block (T-144 A), in the same grid as the rows above so the columns line up (review item 6): a section heading, then
+## anti-aliasing and temporal anti-aliasing, both for the 3D view only. Its rows take focus like the others, as a dialog is outside the
+## shell's focus guard.
+func _build_rendering(grid: GridContainer) -> void:
+	var heading := Label.new()
+	heading.text = "Rendering"
+	heading.theme_type_variation = &"PanelTitle"
+	grid.add_child(heading)
+	grid.add_child(Control.new())
+
+	var msaa_label := Label.new()
+	msaa_label.text = "Anti-aliasing"
+	grid.add_child(msaa_label)
+	_msaa = OptionButton.new()
+	_msaa.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for samples in UserSettings.MSAA_CHOICES:
+		_msaa.add_item(_msaa_name(samples))
+		_msaa.set_item_metadata(_msaa.item_count - 1, samples)
+	_msaa.item_selected.connect(_on_msaa_selected)
+	grid.add_child(_msaa)
+
+	var msaa_note := Label.new()
+	msaa_note.theme_type_variation = &"HintLabel"
+	msaa_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	msaa_note.custom_minimum_size = Vector2(300, 0)
+	msaa_note.text = ("Smooths jagged edges in the 3D view, such as far-away track. The panels and the ribbon are not affected. "
+		+ "Higher settings use more video memory.")
+	grid.add_child(Control.new())
+	grid.add_child(msaa_note)
+
+	var taa_label := Label.new()
+	taa_label.text = "Temporal anti-aliasing"
+	grid.add_child(taa_label)
+	_taa = CheckBox.new()
+	_taa.toggled.connect(_on_taa_toggled)
+	grid.add_child(_taa)
+
+	var taa_note := Label.new()
+	taa_note.theme_type_variation = &"HintLabel"
+	taa_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	taa_note.custom_minimum_size = Vector2(300, 0)
+	taa_note.text = "Smooths shimmering edges further. It can blur motion."
+	grid.add_child(Control.new())
+	grid.add_child(taa_note)
+
+
+static func _msaa_name(samples: int) -> String:
+	if samples == 0:
+		return "Off"
+	return "MSAA %d×" % samples
+
+
+func _on_msaa_selected(index: int) -> void:
+	msaa_selected.emit(_msaa.get_item_metadata(index))
+
+
+func _on_taa_toggled(on: bool) -> void:
+	taa_toggled.emit(on)
 
 
 func _on_style_selected(index: int) -> void:

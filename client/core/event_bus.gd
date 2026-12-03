@@ -25,3 +25,4 @@ signal project_state_changed()                    # Session.project_state: the n
 signal source_list_changed()                      # Session.sources() replaced, or one entry changed (T-142)
 signal selection_changed()                        # Session.selection() changed (T-142)
 signal terrain_listed(terrain_revision: int, imagery_revision: int)  # TerrainField finished a listing (T-142)
+signal view_changed()                            # Session.view(): the mode, quantity or scale moved (T-144)

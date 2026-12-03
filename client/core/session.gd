@@ -79,6 +79,8 @@ var _sources: Array[Dictionary] = []
 var _sources_generation := 0
 ## The one selected object of the client (T-142): written by the Layers panel, read by the Inspector.
 var _selection := SelectionState.new()
+## How the 3D view draws the scene (T-144): the ribbon's Mode menu writes it, the scene and Settings read it.
+var _view := ViewState.new()
 ## Test seam (T-142): `(method: String, params: Dictionary) -> IpcEnvelope or null`, asked first for `source.list`,
 ## `source.update` and `source.remove`, as the terrain seam is. Nothing in the application sets it.
 var _source_request_override := Callable()
@@ -97,6 +99,7 @@ func _ready() -> void:
 	EventBus.sources_changed.connect(_on_ground_profile_sources_changed)
 	EventBus.sources_changed.connect(_on_sources_changed_fetch)
 	EventBus.project_changed.connect(_on_project_changed_selection)
+	_view.changed.connect(_on_view_changed)
 	EventBus.alignments_changed.connect(_on_alignments_changed_selection)
 	EventBus.source_list_changed.connect(_clear_source_details)
 	_selection.changed.connect(_on_selection_changed)
@@ -694,6 +697,11 @@ func selection() -> SelectionState:
 	return _selection
 
 
+## The view's mode, quantity and scale (T-144). Emits `EventBus.view_changed` on every change.
+func view() -> ViewState:
+	return _view
+
+
 ## Test seam (T-142): see [member _source_request_override]. An invalid Callable restores the backend.
 func set_source_request_override(override: Callable) -> void:
 	_source_request_override = override
@@ -843,6 +851,10 @@ func _on_alignments_changed_selection() -> void:
 
 func _on_selection_changed() -> void:
 	EventBus.selection_changed.emit()
+
+
+func _on_view_changed() -> void:
+	EventBus.view_changed.emit()
 
 
 func _on_sources_changed_fetch(_kind: String) -> void:

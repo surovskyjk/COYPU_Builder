@@ -1,0 +1,33 @@
+{
+  "project": "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu",
+  "resolution": [1280, 680],
+  "ready_timeout_s": 120,
+  "imports": [
+    {
+      "kind": "terrain",
+      "path": "client/tests/fixtures/terrain/synthetic_tin_coarse.xml",
+      "name": "Synthetic coarse surface",
+      "settings": {"horizontal_crs": "EPSG:5514"}
+    },
+    {
+      "kind": "terrain",
+      "path": "client/tests/fixtures/terrain/synthetic_tin.xml",
+      "name": "Synthetic cutting",
+      "settings": {"horizontal_crs": "EPSG:5514"}
+    },
+    {
+      "kind": "imagery",
+      "path": "client/tests/fixtures/terrain/synthetic_ortho.png",
+      "name": "Synthetic orthophoto",
+      "settings": {"horizontal_crs": "EPSG:5514"}
+    }
+  ],
+  "shots": [
+    {"name": "vm_realistic", "camera": "orbit", "time_s": 900.0, "orbit_zoom_notches": 22, "orbit_drag_px": [0, -60], "settle_frames": 60, "view_mode": "realistic"},
+    {"name": "vm_wireframe", "camera": "orbit", "time_s": 900.0, "settle_frames": 60, "view_mode": "wireframe"},
+    {"name": "vm_msaa_off", "camera": "orbit", "time_s": 900.0, "settle_frames": 60, "view_mode": "realistic", "msaa": 0},
+    {"name": "vm_msaa_4", "camera": "orbit", "time_s": 900.0, "settle_frames": 60, "view_mode": "realistic", "msaa": 4},
+    {"name": "vm_menu_engineering", "camera": "orbit", "time_s": 900.0, "settle_frames": 60, "view_mode": "realistic", "ui": "visible", "preset": "engineering", "dialog": "view_mode_menu"},
+    {"name": "vm_menu_sandbox", "camera": "orbit", "time_s": 900.0, "settle_frames": 60, "view_mode": "realistic", "ui": "visible", "preset": "sandbox", "dialog": "view_mode_menu"}
+  ]
+}

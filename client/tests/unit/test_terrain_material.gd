@@ -45,13 +45,16 @@ func test_imagery_marker_lands_on_the_right_vertex() -> void:
 	assert_float(uvs[north_west].y).is_equal_approx(1.0 - 118.0 / 128.0, 1e-6)
 	var pixel := Vector2i(roundi(uvs[north_west].x * _IMAGE), roundi(uvs[north_west].y * _IMAGE))
 	assert_vector(Vector2(pixel)).is_equal(Vector2(40.0, 40.0))
-	var sample := albedo.get_pixelv(pixel)
+	# The albedo is BC1 now (F48), so its pixels are read from a decompressed copy: the colours a drape shows.
+	var pixels := albedo.duplicate() as Image
+	assert_int(pixels.decompress()).is_equal(OK)
+	var sample := pixels.get_pixelv(pixel)
 	assert_bool(sample.r > 0.8 and sample.g < 0.3).append_failure_message(
 		"the marker is not at the north-west vertex's UV: pixel %s is %s" % [str(pixel), str(sample)]
 	).is_true()
 	# The vertex the other way round, south-east (row 10, column 118), must read the field, not the marker.
 	var south_east := 10 * _SIDE + 118
-	var far := albedo.get_pixelv(Vector2i(roundi(uvs[south_east].x * _IMAGE), roundi(uvs[south_east].y * _IMAGE)))
+	var far := pixels.get_pixelv(Vector2i(roundi(uvs[south_east].x * _IMAGE), roundi(uvs[south_east].y * _IMAGE)))
 	assert_bool(far.r > 0.8).append_failure_message("the marker also lies at the south-east vertex").is_false()
 	# The vertex itself is north-west: west of the origin of the tile, and at the north edge (z = -r * edge / 128).
 	assert_float(vertices[north_west].x).is_equal_approx(10.0 * 512.0 / 128.0, 1e-4)
@@ -92,6 +95,136 @@ func test_source_index_texture_is_nearest_filtered_r8() -> void:
 	assert_int(roundi(source.get_pixel(_SIDE - 1, 0).r * 255.0)).is_equal(TerrainMaterial.NONE_INDEX)
 	# The shader samples the map with nearest filtering: the hint is part of the one declaration of the uniform.
 	assert_bool(TerrainMaterial.shared_shader().code.contains("uniform sampler2D source_tex : filter_nearest")).is_true()
+
+
+## T-144 A (F48): the albedo is BC1 with its mipmaps, where the build compresses it.
+func test_the_albedo_is_compressed_to_bc1_with_its_mipmaps() -> void:
+	var job := {"jpeg": _marked_jpeg(), "alpha": PackedByteArray(), "source_index": _zeros(_SAMPLES)}
+	TerrainMaterial.decode_job(job)
+	assert_str(String(job["decode_error"])).is_empty()
+	assert_bool(bool(job["compressed"])).is_true()
+	var albedo: Image = job["albedo"]
+	assert_bool(albedo.is_compressed()).is_true()
+	assert_int(albedo.get_format()).is_equal(Image.FORMAT_DXT1)
+	assert_bool(albedo.has_mipmaps()).is_true()
+	assert_int(albedo.get_width()).is_equal(_IMAGE)
+	var material := TerrainMaterial.for_images(albedo, null, job["source_image"])
+	assert_object(material.get_shader_parameter("albedo_tex")).is_not_null()
+
+
+## T-144 A (F48): a build that cannot compress keeps the albedo uncompressed and says so in the job, so the field can report it. The
+## seam forces that path.
+func test_a_build_without_the_compressor_keeps_the_albedo_and_flags_it() -> void:
+	TerrainMaterial.force_uncompressed = true
+	var job := {"jpeg": _marked_jpeg(), "alpha": PackedByteArray(), "source_index": _zeros(_SAMPLES)}
+	TerrainMaterial.decode_job(job)
+	TerrainMaterial.force_uncompressed = false
+	assert_str(String(job["decode_error"])).is_empty()
+	assert_bool(bool(job["compressed"])).is_false()
+	var albedo: Image = job["albedo"]
+	assert_bool(albedo.is_compressed()).is_false()
+	assert_int(albedo.get_format()).is_equal(Image.FORMAT_RGB8)
+	assert_bool(albedo.has_mipmaps()).is_true()
+	assert_object(TerrainMaterial.for_images(albedo, null, job["source_image"])).is_not_null()
+
+
+## A job that fails to decode is never compressed and never flagged as a compression failure: its error is the report.
+func test_a_failed_decode_is_not_reported_as_uncompressed() -> void:
+	var job := {"jpeg": PackedByteArray([1, 2, 3]), "alpha": PackedByteArray(), "source_index": _zeros(_SAMPLES)}
+	TerrainMaterial.decode_job(job)
+	assert_bool(bool(job["compressed"])).is_false()
+	assert_str(String(job["decode_error"])).is_not_empty()
+
+
+## T-144 A (review item 3): the first refusal is latched, so later tiles skip the compressor and the engine logs its error at most once.
+## The seam stands in for an export build's `ERR_UNAVAILABLE`.
+func test_a_refused_compressor_is_latched_so_later_tiles_skip_the_call() -> void:
+	var calls := [0]
+	TerrainMaterial.compress_seam = func(_albedo: Image) -> int:
+		calls[0] += 1
+		return ERR_UNAVAILABLE
+	for pass_index in 3:
+		var job := {"jpeg": _marked_jpeg(), "alpha": PackedByteArray(), "source_index": _zeros(_SAMPLES)}
+		TerrainMaterial.decode_job(job)
+		assert_str(String(job["decode_error"])).is_empty()
+		assert_bool(bool(job["compressed"])).is_false()
+		assert_bool((job["albedo"] as Image).is_compressed()).is_false()
+	assert_int(calls[0]).is_equal(1)
+	assert_bool(TerrainMaterial.compressor_refused).is_true()
+
+
+## T-144 A (review item 7): the albedo is compressed only after the blobs are validated, so a rejected job costs no compression.
+func test_a_rejected_job_is_not_compressed() -> void:
+	var calls := [0]
+	TerrainMaterial.compress_seam = func(_albedo: Image) -> int:
+		calls[0] += 1
+		return OK
+	var job := {"jpeg": _marked_jpeg(), "alpha": _zeros(10), "source_index": _zeros(_SAMPLES)}
+	TerrainMaterial.decode_job(job)
+	assert_str(String(job["decode_error"])).is_not_empty()
+	assert_int(calls[0]).is_equal(0)
+	assert_bool(bool(job["compressed"])).is_false()
+
+
+## The field says once, on the status bar, that its drapes are not compressed, however many tiles it drapes uncompressed. A compressed
+## drape never says so, wherever it falls in the sequence (review item 2).
+func test_the_field_reports_an_uncompressed_drape_once() -> void:
+	var statuses := PackedStringArray()
+	var record := func(text: String) -> void: statuses.append(text)
+	EventBus.status_message.connect(record)
+	var field := TerrainField.new()
+	add_child(field)
+	auto_free(field)
+	field._revision = 1
+	field._imagery_revision = 1
+	var key := Vector3i(0, 0, 0)
+	var tile := TerrainTile.new()
+	auto_free(tile)
+	tile.setup(key, Vector3.ZERO, 512.0, 1, _flat_heights())
+	field._tiles[key] = tile
+	for compressed in [true, false, false]:
+		var job := {"kind": "imagery", "key": key, "revision": 1, "terrain_revision": 1, "source_ids": PackedStringArray(),
+			"decode_error": "", "compressed": compressed, "albedo": Image.create_empty(_IMAGE, _IMAGE, false, Image.FORMAT_RGB8),
+			"alpha_image": null, "source_image": _source_index_image()}
+		field._attach_imagery(job)
+		if compressed:
+			assert_array(statuses).is_empty()
+	EventBus.status_message.disconnect(record)
+	assert_array(statuses).is_equal(["Draped imagery is not compressed in this build."])
+
+
+## A compressed drape is never reported, however many come (review item 2): the report is for the uncompressed ones only.
+func test_compressed_drapes_are_never_reported() -> void:
+	var statuses := PackedStringArray()
+	var record := func(text: String) -> void: statuses.append(text)
+	EventBus.status_message.connect(record)
+	var field := TerrainField.new()
+	add_child(field)
+	auto_free(field)
+	field._revision = 1
+	field._imagery_revision = 1
+	var key := Vector3i(0, 0, 0)
+	var tile := TerrainTile.new()
+	auto_free(tile)
+	tile.setup(key, Vector3.ZERO, 512.0, 1, _flat_heights())
+	field._tiles[key] = tile
+	for pass_index in 3:
+		var job := {"kind": "imagery", "key": key, "revision": 1, "terrain_revision": 1, "source_ids": PackedStringArray(),
+			"decode_error": "", "compressed": true, "albedo": Image.create_empty(_IMAGE, _IMAGE, false, Image.FORMAT_RGB8),
+			"alpha_image": null, "source_image": _source_index_image()}
+		field._attach_imagery(job)
+	EventBus.status_message.disconnect(record)
+	assert_array(statuses).is_empty()
+
+
+func _source_index_image() -> Image:
+	return Image.create_from_data(_SIDE, _SIDE, false, Image.FORMAT_R8, _zeros(_SAMPLES))
+
+
+func after_test() -> void:
+	TerrainMaterial.compress_seam = Callable()
+	TerrainMaterial.compressor_refused = false
+	TerrainMaterial.force_uncompressed = false
 
 
 func test_a_truncated_jpeg_is_reported_not_drawn() -> void:

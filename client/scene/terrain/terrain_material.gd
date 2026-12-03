@@ -113,11 +113,18 @@ static func palette_texture() -> ImageTexture:
 	return _palette
 
 
+## Test seam (T-144 A): when true, [method decode_job] leaves the albedo uncompressed, as a build without the compressor does, so a
+## test can reach the fallback. Nothing in the application sets it.
+static var force_uncompressed := false
+
+
 ## Worker entry point (`WorkerThreadPool`). `job` carries `jpeg` (PackedByteArray), `alpha` (the alpha blob, empty
 ## when the tile is opaque) and `source_index` (the 129 x 129 blob) in; it receives `albedo` (Image), `alpha_image`
-## (Image or null), `source_image` (Image) and `decode_error` (a sentence, or "" when all decoded).
+## (Image or null), `source_image` (Image), `compressed` (true when the albedo is BC1, F48; false when it stays RGB8, because
+## the build cannot compress it) and `decode_error` (a sentence, or "" when all decoded).
 static func decode_job(job: Dictionary) -> void:
 	job["decode_error"] = ""
+	job["compressed"] = false
 	job["alpha_image"] = null
 	var jpeg: PackedByteArray = job["jpeg"]
 	# The start-of-image marker is checked first: the engine decoder logs its own error for any other bytes.
@@ -139,8 +146,32 @@ static func decode_job(job: Dictionary) -> void:
 	if index_bytes.size() != SOURCE_SIZE * SOURCE_SIZE:
 		job["decode_error"] = "the source index blob has %d bytes, not %d" % [index_bytes.size(), SOURCE_SIZE * SOURCE_SIZE]
 		return
+	# The albedo is compressed only once every blob is known good (T-144 A, review item 7): a rejected job costs no compression.
+	job["compressed"] = _compress_albedo(albedo)
 	job["albedo"] = albedo
 	job["source_image"] = _source_image(index_bytes)
+
+
+## Test seam (T-144 A, review item 3): when valid, replaces the compressor call. It takes the albedo and returns the [enum Error] that
+## [method Image.compress] would. Nothing in the application sets it.
+static var compress_seam := Callable()
+
+## Latched by the first refusal (a failed call, or an image that stays uncompressed; T-144 A, review item 3). Later tiles then skip the
+## call, so a build without the compressor logs its engine error at most once per process. A test clears it.
+static var compressor_refused := false
+
+
+## The albedo as BC1 (F48), after its mipmaps are made: about 8:1 on video memory against RGB8. Returns whether it is compressed. A
+## refused call, or an image that stays uncompressed, is the fallback the field reports once. Worker thread: the latch is one bool, and
+## a race on it costs at most one more call.
+static func _compress_albedo(albedo: Image) -> bool:
+	if force_uncompressed or compressor_refused:
+		return false
+	var error: int = compress_seam.call(albedo) if compress_seam.is_valid() else albedo.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_SRGB)
+	var compressed := error == OK and albedo.is_compressed()
+	if not compressed:
+		compressor_refused = true
+	return compressed
 
 
 ## The source-index `Image` of a tile: the 129 x 129 blob, flipped once here. The heights are row 0 south and the image

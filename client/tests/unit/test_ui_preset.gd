@@ -142,14 +142,14 @@ func test_ribbon_holds_only_commands_that_exist() -> void:
 		Ribbon.CMD_FILE_NEW, Ribbon.CMD_FILE_OPEN, Ribbon.CMD_FILE_SAVE, Ribbon.CMD_FILE_SAVE_AS,
 		Ribbon.CMD_FILE_OPEN_RUN, Ribbon.CMD_FILE_RECENT,
 		Ribbon.CMD_IMPORT_SOURCES, Ribbon.CMD_EXPORT_ENVELOPE, Ribbon.CMD_CAMERA_ORBIT, Ribbon.CMD_CAMERA_WAYSIDE,
-		Ribbon.CMD_CAMERA_CAB, Ribbon.CMD_SOURCE_BOUNDARIES, Ribbon.CMD_SETTINGS,
+		Ribbon.CMD_CAMERA_CAB, Ribbon.CMD_VIEW_MODE, Ribbon.CMD_SOURCE_BOUNDARIES, Ribbon.CMD_SETTINGS,
 	])
 	for id in ids:
 		var command_button := ribbon.button(id)
 		assert_bool(command_button.disabled).is_false()
 		assert_str(command_button.tooltip_text).is_not_empty()
-		# A File command's shortcut is routed by the shell (T-145 B), so its button carries none of its own.
-		if not String(id).begins_with("file."):
+		# A command routed through the shell carries no shortcut of its own: the File commands (T-145 B) and the Mode menu's V (T-144 A).
+		if not Ribbon.routed_to_shell(id):
 			assert_object(command_button.shortcut).is_not_null()
 		assert_object(command_button.icon).is_not_null()
 	assert_object(ribbon.find_child("FileGroup", true, false)).is_not_null()
@@ -696,6 +696,49 @@ func test_popover_shows_the_licence_of_a_file_source() -> void:
 		texts.append((child as Label).text)
 	assert_array(texts).contains(["Licensed under CC BY 4.0"])
 	Session.set_data_sources([] as Array[Dictionary])
+
+
+## T-144 A: the Mode menu is routed through the shell, and V is its key (review item 5).
+func test_the_mode_menu_takes_v_through_the_shell() -> void:
+	assert_bool(Ribbon.routed_to_shell(Ribbon.CMD_VIEW_MODE)).is_true()
+	assert_bool(InputMap.has_action(&"shell_view_mode")).is_true()
+	assert_str(Ribbon.shortcut_text("shell_view_mode")).is_equal("V")
+
+
+## T-144 A: the Mode button keeps one width whichever of the four labels it shows, in both presets (review item 5). The ribbon fits
+## 1280 px: the Engineering ribbon keeps its 24 px to spare, and Settings stays on the screen.
+func test_the_mode_menu_keeps_the_ribbon_inside_1280_px() -> void:
+	var window_size := get_window().size
+	get_window().size = Vector2i(1280, 720)
+	var host := Control.new()
+	host.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	host.size = Vector2(1280.0, 720.0)
+	add_child(host)
+	auto_free(host)
+	var shell := (load(_SHELL_SCENE) as PackedScene).instantiate() as UiShell
+	host.add_child(shell)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var ribbon := shell.ribbon()
+	for preset in [&"engineering", &"sandbox"]:
+		shell.apply_preset(preset)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var limit := 1280.0 - 24.0 if preset == &"engineering" else 1280.0
+		assert_float(ribbon.get_combined_minimum_size().x).append_failure_message(
+			"the ribbon is %s px wide in %s" % [str(ribbon.get_combined_minimum_size().x), preset]).is_less_equal(limit)
+		assert_float(ribbon.button(Ribbon.CMD_SETTINGS).get_global_rect().end.x).is_less_equal(1280.0)
+		var menu := ribbon.button(Ribbon.CMD_VIEW_MODE)
+		var widths := PackedFloat32Array()
+		for mode in ViewState.MODES:
+			Session.view().set_mode(mode)
+			await get_tree().process_frame
+			widths.append(menu.get_combined_minimum_size().x)
+		for width in widths:
+			assert_float(width).append_failure_message("the Mode button changes width in %s: %s" % [preset, str(widths)]).is_equal(widths[0])
+		assert_float(menu.custom_minimum_size.x).is_equal(widths[0])
+	Session.view().set_mode(ViewState.REALISTIC)
+	get_window().size = window_size
 
 
 ## T-142 (F62): the Data sources popover's shortcut is named once, and the Sources button's tooltip ends with it.

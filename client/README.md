@@ -146,6 +146,38 @@ those heights into triangles; every ground *query* still goes to the backend's a
   Call `relist()` after a terrain import (T-136).
 - **`Session.fetch_terrain_tiles(level)` / `fetch_terrain_tile(level, ix, iy, revision)`** — return the
   `IpcEnvelope` as the backend answered it, with no cache; `E_BUSY` and `E_NOT_FOUND` are the caller's to handle.
+- **Draped imagery is BC1 (T-144 A, F48).** `TerrainMaterial.decode_job` compresses the albedo on the worker,
+  after its mipmaps are made and once its blobs are validated, to `COMPRESS_S3TC`; it measures about 1.17 MiB less per
+  draped 512 px tile than RGBA8 with mipmaps, about 8:1. When the build cannot compress it (a standard export template
+  returns `ERR_UNAVAILABLE`), the drape stays uncompressed, the first refusal is latched so later tiles skip the call,
+  and the field reports "Draped imagery is not compressed in this build." once on the status bar. The seams are
+  `TerrainMaterial.force_uncompressed` and `compress_seam`.
+
+## View modes and rendering (`domain_mirror/view_state.gd`, `scene/main.gd`)
+
+T-144 A: how the 3D view draws the scene, and its anti-aliasing. The view and its settings touch the 3D `SubViewport`
+of `UiShell.world_root()` only, never the root window, so the UI stays crisp.
+
+- **`ViewState`** (`domain_mirror/view_state.gd`) is pure state, owned by `Session.view()`. Its `mode`
+  (`realistic`, `wireframe`, `xray`, `diagnostics`), `quantity` and `scale` emit `changed`, which `Session` forwards as
+  `EventBus.view_changed`. A mode no part has built yet is accepted, and the scene draws it as Realistic.
+- **The Mode menu** (`view.mode`, the ribbon's View group) lists Realistic and Wireframe as radio items; its label shows
+  the current mode and " ▾", and the button keeps the width of its widest label, of all four modes. Choosing an item sets
+  `Session.view()` and is saved in `settings.cfg`, section `[view]`. **V** cycles the offered modes (`shell_view_mode`,
+  routed through `UiShell`, so it is off in a text field, under an open dialog or while the menu is open). A saved mode the
+  menu does not offer yet is restored as Realistic.
+- **Wireframe.** `main.gd`'s `_enter_tree` switches `RenderingServer.set_debug_generate_wireframes(true)` on before
+  the scene builds a mesh. That call matters only to the Compatibility renderer: under Forward+ it does nothing and costs
+  nothing, so it stays as insurance for a Compatibility build. In Wireframe the 3D viewport's `debug_draw` is
+  `DEBUG_DRAW_WIREFRAME`; in every other mode it is `DEBUG_DRAW_DISABLED`. The root window is never touched.
+- **Wiring.** `main.gd`'s `wire_view(viewport, shell)` applies the view and the render settings to the 3D viewport at once,
+  and again on each change, through a small `ViewWire` node that the viewport owns, so nothing stays connected to a freed
+  viewport.
+- **Anti-aliasing.** Settings, "Rendering": MSAA Off, 2×, 4× (the default) or 8× sets the 3D viewport's `msaa_3d`;
+  "Temporal anti-aliasing" (off by default, and off in VR) sets `use_taa`. Both are saved in `[render]` and applied at
+  once, through `main.gd`'s `apply_render_to`.
+- **Capture.** A shot may set `view_mode` (before the shot), `msaa` (for that shot only, then restored) and `dialog: "view_mode_menu"` (the Mode menu opened in code, with no OS input). The manifest records `view_mode` (the mode the
+  viewport draws), `msaa_samples` (0, 2, 4 or 8) and the texture, buffer and video memory of each shot.
 
 ## Vehicle scene (`scene/vehicles/`)
 

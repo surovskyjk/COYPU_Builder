@@ -19,6 +19,8 @@ extends PanelContainer
 ## up here too).
 
 signal command_invoked(id: StringName)
+## The Mode menu chose `mode` (a [ViewState] mode). The shell sets [Session.view] and keeps the user's choice (T-144 A).
+signal view_mode_chosen(mode: StringName)
 
 const ICON_DIR := "res://assets/icons/"
 
@@ -40,8 +42,14 @@ const CMD_EXPORT_ENVELOPE := &"corridor.export_envelope"
 const CMD_CAMERA_ORBIT := &"view.camera_orbit"
 const CMD_CAMERA_WAYSIDE := &"view.camera_wayside"
 const CMD_CAMERA_CAB := &"view.camera_cab"
+const CMD_VIEW_MODE := &"view.mode"
 const CMD_SOURCE_BOUNDARIES := &"view.source_boundaries"
 const CMD_SETTINGS := &"app.settings"
+
+## The Mode menu's radio items, in order, which V cycles through too. Part A offers Realistic and Wireframe.
+const VIEW_MODE_ITEMS: Array[StringName] = [ViewState.REALISTIC, ViewState.WIREFRAME]
+## What follows a Mode label on the button, to show that it opens a menu.
+const MENU_MARK := " ▾"
 
 ## camera command id -> CameraManager.Mode value
 const CAMERA_COMMANDS := {
@@ -58,6 +66,7 @@ var _camera_group := ButtonGroup.new()
 var _row: HBoxContainer
 var _compact := false
 var _icon_px := 18
+var _view_mode: StringName = ViewState.REALISTIC
 
 
 ## The commands this task ships. `action` is the input action that gives the shortcut; `toggle` marks a
@@ -122,6 +131,11 @@ static func default_commands() -> Array[Dictionary]:
 			"tip": "Cab camera: the driver's view from the lead car.",
 		},
 		{
+			"id": CMD_VIEW_MODE, "group": &"view", "label": "Realistic", "full": "View mode", "short": "Realistic",
+			"icon": "view_mode", "menu": true, "action": "shell_view_mode", "route": &"shell",
+			"tip": "How the 3D view draws the scene. The panels and the ribbon do not change.",
+		},
+		{
 			"id": CMD_SOURCE_BOUNDARIES, "group": &"view", "label": "Source boundaries", "short": "Sources",
 			"icon": "source_boundaries", "action": "shell_source_boundaries", "check": true,
 			"tip": "Tint each terrain source (ČÚZK DMR 5G, Copernicus, imported files) and draw its edges on the imagery.",
@@ -132,6 +146,15 @@ static func default_commands() -> Array[Dictionary]:
 			"tip": "Interface style and panel translucency.",
 		},
 	]
+
+
+## Whether the shell routes `id`'s shortcut (T-145 B for the File commands, T-144 A for the Mode menu): the button then carries none of
+## its own, and [UiShell] decides when the key may fire.
+static func routed_to_shell(id: StringName) -> bool:
+	for command in default_commands():
+		if command["id"] == id:
+			return command.get("route", &"") == &"shell"
+	return false
 
 
 static func load_icon(icon_name: String) -> Texture2D:
@@ -273,8 +296,87 @@ func _build_group(group: StringName, members: Array[Dictionary]) -> Control:
 	return column
 
 
+## The text a command's button shows: the view's current mode for the Mode menu, else its full or short label.
+func _text_of(command: Dictionary, short: bool) -> String:
+	if command.get("menu", false):
+		return view_mode_label(_view_mode) + MENU_MARK
+	return command["short"] if short else command["label"]
+
+
+## The name of a [ViewState] mode as the Mode menu and its button show it.
+static func view_mode_label(mode: StringName) -> String:
+	match mode:
+		ViewState.WIREFRAME:
+			return "Wireframe"
+		ViewState.XRAY:
+			return "X-ray"
+		ViewState.DIAGNOSTICS:
+			return "Diagnostics"
+	return "Realistic"
+
+
+## Shows `mode` as the Mode menu's current choice (its label and its checked radio item), without emitting anything.
+func set_view_mode(mode: StringName) -> void:
+	_view_mode = mode
+	var menu := _buttons.get(CMD_VIEW_MODE) as MenuButton
+	if menu != null:
+		var popup := menu.get_popup()
+		for index in popup.item_count:
+			popup.set_item_checked(index, popup.get_item_metadata(index) == mode)
+	_apply_compact()
+
+
+## The Mode menu's popup, for the shell's tests and the capture driver; null before the ribbon is built.
+func view_mode_popup() -> PopupMenu:
+	var menu := _buttons.get(CMD_VIEW_MODE) as MenuButton
+	return menu.get_popup() if menu != null else null
+
+
+## Opens the Mode menu under its button, as a click does (T-144 A). The capture driver uses it, with no OS input.
+func open_view_mode_menu() -> void:
+	var menu := _buttons.get(CMD_VIEW_MODE) as MenuButton
+	if menu != null:
+		menu.show_popup()
+
+
+## Closes the Mode menu if it is open (the capture driver closes it between shots).
+func close_view_mode_menu() -> void:
+	var popup := view_mode_popup()
+	if popup != null:
+		popup.hide()
+
+
+## Gives the Mode button one width: that of its widest label, of all four modes (T-144 A, review item 5). The labels are measured with
+## the button's own font, icon and padding, so the neighbouring buttons do not move when the mode changes.
+func _fit_view_mode_button() -> void:
+	var menu := _buttons.get(CMD_VIEW_MODE) as MenuButton
+	if menu == null:
+		return
+	menu.custom_minimum_size.x = 0.0
+	var shown := menu.text
+	var widest := 0.0
+	for mode in ViewState.MODES:
+		menu.text = view_mode_label(mode) + MENU_MARK
+		widest = maxf(widest, menu.get_combined_minimum_size().x)
+	menu.text = shown
+	menu.custom_minimum_size.x = widest
+
+
+func _fill_view_mode_menu(menu: MenuButton) -> void:
+	var popup := menu.get_popup()
+	for index in VIEW_MODE_ITEMS.size():
+		popup.add_radio_check_item(view_mode_label(VIEW_MODE_ITEMS[index]), index)
+		popup.set_item_metadata(index, VIEW_MODE_ITEMS[index])
+		popup.set_item_checked(index, VIEW_MODE_ITEMS[index] == _view_mode)
+	popup.id_pressed.connect(_on_view_mode_pressed)
+
+
+func _on_view_mode_pressed(id: int) -> void:
+	view_mode_chosen.emit(VIEW_MODE_ITEMS[id])
+
+
 func _build_button(command: Dictionary) -> Button:
-	var command_button := Button.new()
+	var command_button: Button = MenuButton.new() if command.get("menu", false) else Button.new()
 	command_button.name = String(command["id"]).replace(".", "_")
 	command_button.theme_type_variation = &"RibbonButton"
 	command_button.icon = load_icon(command.get("icon", ""))
@@ -293,7 +395,9 @@ func _build_button(command: Dictionary) -> Button:
 		command_button.shortcut = shortcut
 		command_button.shortcut_in_tooltip = false
 
-	if command.get("toggle", false):
+	if command.get("menu", false):
+		_fill_view_mode_menu(command_button as MenuButton)
+	elif command.get("toggle", false):
 		command_button.toggle_mode = true
 		command_button.button_group = _camera_group
 		command_button.toggled.connect(_on_toggled.bind(command["id"]))
@@ -336,10 +440,11 @@ func _apply_compact() -> void:
 		if command_button == null:
 			continue
 		if _compact:
-			command_button.text = "" if command.get("icon_only", false) else command["short"]
+			command_button.text = "" if command.get("icon_only", false) else _text_of(command, true)
 			command_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER if command.get("icon_only", false) else HORIZONTAL_ALIGNMENT_LEFT
 			command_button.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
 		else:
-			command_button.text = command["label"]
+			command_button.text = _text_of(command, false)
 			command_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			command_button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	_fit_view_mode_button()

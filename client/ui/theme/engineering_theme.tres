@@ -1,7 +1,9 @@
-[gd_resource type="Theme" load_steps=78 format=3]
+[gd_resource type="Theme" load_steps=80 format=3]
 
 [ext_resource type="Texture2D" path="res://assets/icons/check_on.svg" id="icon_on"]
 [ext_resource type="Texture2D" path="res://assets/icons/check_off.svg" id="icon_off"]
+[ext_resource type="Texture2D" path="res://assets/icons/radio_on_ink.svg" id="radio_on"]
+[ext_resource type="Texture2D" path="res://assets/icons/radio_off_ink.svg" id="radio_off"]
 
 [sub_resource type="StyleBoxFlat" id="sb_1"]
 bg_color = Color(1, 1, 1, 1)
@@ -1092,6 +1094,8 @@ PopupMenu/colors/font_color = Color(0.1216, 0.1608, 0.2, 1)
 PopupMenu/colors/font_hover_color = Color(0.1216, 0.1608, 0.2, 1)
 PopupMenu/colors/font_disabled_color = Color(0.3569, 0.4039, 0.451, 1)
 PopupMenu/colors/font_separator_color = Color(0.3569, 0.4039, 0.451, 1)
+PopupMenu/icons/radio_checked = ExtResource("radio_on")
+PopupMenu/icons/radio_unchecked = ExtResource("radio_off")
 PopupMenu/constants/v_separation = 6
 PopupPanel/styles/panel = SubResource("sb_65")
 TooltipPanel/styles/panel = SubResource("sb_66")
