@@ -40,6 +40,7 @@ func before_test() -> void:
 	Session.set_source_request_override(_seam)
 	Session.layers().define("track", "Track")
 	Session.layers().define("terrain", "Terrain")
+	Session.layers().set_opacity("terrain", 1.0)
 	Session.layers().define("imagery", "Imagery")
 	EventBus.status_message.connect(_record_status)
 
@@ -1098,3 +1099,117 @@ func test_a_real_right_click_on_the_selected_row_keeps_the_highlight_at_the_sele
 	assert_bool(panel.tree().get_selected() == _expected_highlight(panel)).is_true()
 	assert_object(panel.tree().get_selected()).is_equal(panel.row(LayersPanel.ROW_SOURCE, "i-ortho"))
 	panel.context_menu().hide()
+
+
+# --- T-144 B: the terrain opacity slider, with real input ---------------------------------------------------------------------------------
+
+## The slider sits under the tree, takes no focus, runs 0 to 100 in steps of 5, and shows the layer's opacity.
+func test_the_opacity_slider_sits_under_the_tree_and_takes_no_focus() -> void:
+	Session.layers().set_opacity("terrain", 0.5)
+	var panel: LayersPanel = await _make_panel()
+	var slider := panel.opacity_slider()
+	assert_int(slider.focus_mode).is_equal(Control.FOCUS_NONE)
+	assert_float(slider.min_value).is_equal_approx(0.0, 1e-6)
+	assert_float(slider.max_value).is_equal_approx(100.0, 1e-6)
+	assert_float(slider.step).is_equal_approx(5.0, 1e-6)
+	assert_float(slider.value).is_equal_approx(50.0, 1e-6)
+	assert_bool(slider.get_parent().get_index() > panel.tree().get_index()).is_true()
+	assert_str(slider.tooltip_text).is_equal("Terrain opacity")
+
+
+## A real drag along the slider writes the Terrain layer's opacity, and the drag's end saves it to the user's settings. Dragged to zero,
+## the terrain field is hidden; dragged back, it shows again. The field's own visibility is read after its layer changes.
+func test_dragging_the_opacity_slider_writes_the_layer_saves_it_and_hides_the_terrain_at_zero() -> void:
+	var path := "user://t144b_slider_%d.cfg" % Time.get_ticks_usec()
+	var shell := await _make_shell()
+	shell.use_settings(UserSettings.new(path))
+	var slider := shell.layers_panel().opacity_slider()
+	var rect := slider.get_global_rect()
+	var y := rect.get_center().y
+	await _drag_at(Vector2(rect.position.x + rect.size.x * 0.99, y), Vector2(rect.position.x + rect.size.x * 0.5, y))
+	assert_float(Session.layers().opacity("terrain")).is_equal_approx(0.5, 1e-6)
+	assert_float(slider.value).is_equal_approx(50.0, 1e-6)
+	assert_float(UserSettings.new(path).terrain_opacity()).is_equal_approx(0.5, 1e-6)
+
+	var field := TerrainField.new()
+	auto_free(field)
+	Session.layers().set_visible("terrain", true)
+	await _drag_at(Vector2(rect.position.x + rect.size.x * 0.5, y), Vector2(rect.position.x - 30.0, y))
+	assert_float(Session.layers().opacity("terrain")).is_equal_approx(0.0, 1e-6)
+	field._on_layers_changed()
+	assert_bool(field.visible).append_failure_message("the terrain is drawn at 0 %").is_false()
+	assert_float(UserSettings.new(path).terrain_opacity()).is_equal_approx(0.0, 1e-6)
+
+	await _drag_at(Vector2(rect.position.x + rect.size.x * 0.001, y), Vector2(rect.end.x + 30.0, y))
+	assert_float(Session.layers().opacity("terrain")).is_equal_approx(1.0, 1e-6)
+	field._on_layers_changed()
+	assert_bool(field.visible).is_true()
+	shell.close_dialogs()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+## Presses at `from`, moves to `to` with the button held, and releases there, through Input.parse_input_event (headless only).
+func _drag_at(from: Vector2, to: Vector2) -> void:
+	Input.warp_mouse(from)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.position = from
+	press.global_position = from
+	Input.parse_input_event(press)
+	await get_tree().process_frame
+	Input.warp_mouse(to)
+	var motion := InputEventMouseMotion.new()
+	motion.position = to
+	motion.global_position = to
+	motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+	Input.parse_input_event(motion)
+	await get_tree().process_frame
+	var release := InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT
+	release.pressed = false
+	release.position = to
+	release.global_position = to
+	Input.parse_input_event(release)
+	await _settle()
+
+
+## T-144 B review item 6: the readout is as wide as "100 %", and the row's gap is set, so the slider does not shift as the value changes.
+func test_the_opacity_readout_is_as_wide_as_its_widest_text_and_the_row_has_gaps() -> void:
+	Session.layers().set_opacity("terrain", 0.5)
+	var panel: LayersPanel = await _make_panel()
+	var readout := panel.find_child("TerrainOpacityValue", true, false) as Label
+	assert_object(readout).is_not_null()
+	assert_float(readout.custom_minimum_size.x).is_greater(0.0)
+	assert_float(readout.get_combined_minimum_size().x).is_less_equal(readout.custom_minimum_size.x + 0.5)
+	var row := panel.find_child("TerrainOpacityRow", true, false) as HBoxContainer
+	assert_int(row.get_theme_constant("separation")).is_equal(LayersPanel.OPACITY_GAP_PX)
+	assert_str(readout.text).is_equal("50 %")
+
+
+## T-144 B review item 6: a wheel change, which leaves no drag to end, is written to the settings file 0.5 s after the last change.
+func test_a_wheel_change_is_saved_half_a_second_after_the_last_change() -> void:
+	var path := "user://t144b_wheel_%d.cfg" % Time.get_ticks_usec()
+	var shell := await _make_shell()
+	shell.use_settings(UserSettings.new(path))
+	var slider := shell.layers_panel().opacity_slider()
+	slider.value = 50.0
+	var rect := slider.get_global_rect()
+	var at := rect.get_center()
+	Input.warp_mouse(at)
+	await get_tree().process_frame
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed = true
+	wheel.position = at
+	wheel.global_position = at
+	Input.parse_input_event(wheel)
+	await _settle()
+	assert_float(Session.layers().opacity("terrain")).is_equal_approx(slider.value / 100.0, 1e-6)
+	assert_bool(slider.value > 50.0).is_true()
+	await get_tree().create_timer(0.8).timeout
+	assert_float(UserSettings.new(path).terrain_opacity()).is_equal_approx(slider.value / 100.0, 1e-6)
+	shell.close_dialogs()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))

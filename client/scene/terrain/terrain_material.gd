@@ -40,8 +40,27 @@ const PALETTE_SIZE := 256
 ## boundaries show without imagery.
 const NEUTRAL_COLOUR := Color(0.46, 0.52, 0.44)
 
+## The see-through zone of X-ray (T-144 B), shared by every terrain shader and the sleepers. The four global uniforms are set by
+## `main.gd` once a frame (`xray_on`, `xray_focus`, `xray_radius`) and on a change (`terrain_opacity`, declared by the terrain shaders). The
+## zone is horizontal, in world space: outside 0.75 of the radius the terrain is whole, inside it is 0.25, and it rises across the outer
+## quarter. Off, it is 1 everywhere. The function returns 1 when `xray_on` is false, so a shot in any other mode is unchanged.
+const XRAY_CODE := """
+global uniform bool xray_on;
+global uniform vec3 xray_focus;
+global uniform float xray_radius;
+
+float xray_zone(vec3 world) {
+	if (!xray_on) {
+		return 1.0;
+	}
+	float d = length(world.xz - xray_focus.xz);
+	return mix(0.25, 1.0, smoothstep(0.75 * xray_radius, xray_radius, d));
+}
+"""
+
 const SHADER_CODE := """
 shader_type spatial;
+render_mode depth_draw_opaque;
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D alpha_tex : filter_linear, repeat_disable;
@@ -51,6 +70,8 @@ uniform bool show_boundaries = false;
 uniform float boundary_tint = 0.1;
 uniform vec3 line_colour = vec3(1.0, 1.0, 1.0);
 uniform sampler2D palette_tex : source_color, filter_nearest, repeat_disable;
+global uniform float terrain_opacity;
+""" + XRAY_CODE + """
 
 float index_at(vec2 uv) {
 	return floor(texture(source_tex, (uv * 128.0 + 0.5) / 129.0).r * 255.0 + 0.5);
@@ -79,19 +100,91 @@ void fragment() {
 	}
 	ALBEDO = colour;
 	ROUGHNESS = 1.0;
+	// Alpha hash, not blending (T-144 B, ADR 0011): the layer's opacity times the x-ray zone, dithered; depth is written as for an opaque surface.
+	vec3 world = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	ALPHA = terrain_opacity * xray_zone(world);
+	ALPHA_HASH_SCALE = 1.0;
+}
+"""
+
+## The undraped look (T-144 B): the neutral colour, with the same opacity and x-ray zone as the imagery, so every terrain material fades alike.
+const NEUTRAL_SHADER_CODE := """
+shader_type spatial;
+render_mode depth_draw_opaque;
+
+uniform vec3 neutral_colour;
+global uniform float terrain_opacity;
+""" + XRAY_CODE + """
+
+void fragment() {
+	ALBEDO = neutral_colour;
+	ROUGHNESS = 1.0;
+	vec3 world = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	ALPHA = terrain_opacity * xray_zone(world);
+	ALPHA_HASH_SCALE = 1.0;
 }
 """
 
 static var _shader: Shader
+static var _neutral_shader: Shader
 static var _palette: ImageTexture
+## Whether the see-through shaders take alpha-to-coverage (MSAA on) rather than alpha hash (MSAA off), T-144 B review item 3.
+static var _coverage := false
+
+
+## The shader code of one flavour (T-144 B review item 3, ADR 0011 amended). With `coverage` (MSAA on) the code draws depth as opaque with
+## alpha-to-coverage, and writes ALPHA only; without it, the code keeps its ALPHA_HASH_SCALE. Both flavours are alpha-tested, never blended.
+static func flavour(code: String, coverage: bool) -> String:
+	if not coverage:
+		return code
+	return code.replace("render_mode depth_draw_opaque;", "render_mode depth_draw_opaque, alpha_to_coverage;").replace("	ALPHA_HASH_SCALE = 1.0;
+", "")
+
+
+## Switches every see-through terrain shader to the flavour for MSAA on or off (T-144 B review item 3). Changing the code recompiles the
+## materials that use it once. Called from `main.gd`'s `apply_render_to`, so the flavour follows the 3D viewport's anti-aliasing.
+static func use_coverage(on: bool) -> void:
+	if _coverage == on:
+		return
+	_coverage = on
+	if _shader != null:
+		_shader.code = flavour(SHADER_CODE, on)
+	if _neutral_shader != null:
+		_neutral_shader.code = flavour(NEUTRAL_SHADER_CODE, on)
+
+
+static func coverage_on() -> bool:
+	return _coverage
+
+
+## A colour's linear RGB as a shader uniform (T-144 B review item 1): a `uniform vec3` takes linear values, and the materials this replaces
+## took sRGB, so the colours go through [method Color.srgb_to_linear] first.
+static func linear_vec3(colour: Color) -> Vector3:
+	var linear := colour.srgb_to_linear()
+	return Vector3(linear.r, linear.g, linear.b)
 
 
 ## The one shader resource every tile material shares.
 static func shared_shader() -> Shader:
 	if _shader == null:
 		_shader = Shader.new()
-		_shader.code = SHADER_CODE
+		_shader.code = flavour(SHADER_CODE, _coverage)
 	return _shader
+
+
+## The CPU twin of the shader's `xray_zone` (T-144 B), for the tests: the alpha of a point `distance_m` from the focus, for a zone of
+## `radius_m`. The GPU is not read back under the headless renderer, so the formula is tested here, and the shader text is tested to say the same.
+static func xray_zone_at(distance_m: float, radius_m: float) -> float:
+	var t := clampf((distance_m - 0.75 * radius_m) / (0.25 * radius_m), 0.0, 1.0)
+	return lerpf(0.25, 1.0, t * t * (3.0 - 2.0 * t))
+
+
+## The one shader resource of the undraped material (T-144 B), shared like [method shared_shader].
+static func neutral_shader() -> Shader:
+	if _neutral_shader == null:
+		_neutral_shader = Shader.new()
+		_neutral_shader.code = flavour(NEUTRAL_SHADER_CODE, _coverage)
+	return _neutral_shader
 
 
 ## The overlay colour of a source index (255 has none: see [constant NONE_INDEX]). The HSV colour is quantised to 8 bits

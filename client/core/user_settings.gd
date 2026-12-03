@@ -14,8 +14,9 @@ extends RefCounted
 ## The recent project files (T-145 B) are in their own `[recent]` section: absolute paths, most recent first, at most
 ## [constant RECENT_MAX], no duplicates. They are the user's own paths and never part of a project.
 ##
-## The view (T-144 A) is in the `[view]` section: the mode, the diagnostics quantity and its scale, as [ViewState] names them. The
-## render settings are in `[render]`: the 3D view's anti-aliasing (MSAA samples, one of [constant MSAA_CHOICES]) and TAA.
+## The view (T-144 A) is in the `[view]` section: the mode, the diagnostics quantity and its scale, as [ViewState] names them, and the
+## terrain's opacity (T-144 B). The render settings are in `[render]`: the 3D view's anti-aliasing (MSAA samples, one of
+## [constant MSAA_CHOICES]) and TAA.
 
 const DEFAULT_PATH := "user://settings.cfg"
 const SECTION := "interface"
@@ -39,6 +40,7 @@ var _opacity := -1.0  # < 0: not chosen
 var _view_mode: StringName = ViewState.REALISTIC
 var _view_quantity: StringName = ViewState.CURVATURE
 var _view_scale: StringName = ViewState.RAMP
+var _terrain_opacity := 1.0  # T-144 B: the Layers slider, 0 to 1
 var _msaa := MSAA_DEFAULT
 var _taa := false
 var _source_boundaries := false  # View > Source boundaries (T-135 Part B)
@@ -133,6 +135,20 @@ func set_view_quantity(quantity: StringName) -> void:
 	if not ViewState.QUANTITIES.has(quantity) or quantity == _view_quantity:
 		return
 	_view_quantity = quantity
+	changed.emit()
+
+
+## The terrain's opacity, 0 to 1 (T-144 B): the Layers slider's value, kept in `[view]`. Fully opaque until the user chooses.
+func terrain_opacity() -> float:
+	return _terrain_opacity
+
+
+## Clamped to 0 .. 1. Emits [signal changed] only on a real change.
+func set_terrain_opacity(x: float) -> void:
+	var clamped := clampf(x, 0.0, 1.0)
+	if clamped == _terrain_opacity:
+		return
+	_terrain_opacity = clamped
 	changed.emit()
 
 
@@ -240,6 +256,7 @@ func save() -> bool:
 	config.set_value(VIEW_SECTION, "mode", String(_view_mode))
 	config.set_value(VIEW_SECTION, "quantity", String(_view_quantity))
 	config.set_value(VIEW_SECTION, "scale", String(_view_scale))
+	config.set_value(VIEW_SECTION, "terrain_opacity", _terrain_opacity)
 	config.set_value(RENDER_SECTION, "msaa", _msaa)
 	config.set_value(RENDER_SECTION, "taa", _taa)
 	for index in _recent.size():
@@ -301,6 +318,8 @@ func _load_view(key: String, value: String) -> void:
 		_view_quantity = StringName(text)
 	elif key == "scale" and ViewState.SCALES.has(StringName(text)):
 		_view_scale = StringName(text)
+	elif key == "terrain_opacity" and value.is_valid_float() and is_finite(value.to_float()):
+		_terrain_opacity = clampf(value.to_float(), 0.0, 1.0)
 
 
 ## One line of the `[render]` section: an MSAA count from [constant MSAA_CHOICES], or `true` or `false` for TAA.

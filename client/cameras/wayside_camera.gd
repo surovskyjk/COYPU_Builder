@@ -61,6 +61,11 @@ func damped_look_at() -> Vector3:
 	return _damped_look_at
 
 
+## The point the camera looks at, which is [method damped_look_at] (T-144 B).
+func focus_point() -> Vector3:
+	return damped_look_at()
+
+
 func focus_station(s: float) -> void:
 	if _table == null:
 		return

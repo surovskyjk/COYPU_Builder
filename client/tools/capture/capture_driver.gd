@@ -301,6 +301,8 @@ func _capture_shot(shot: Dictionary) -> void:
 	var msaa_before := viewport.msaa_3d
 	if shot.has("msaa"):
 		viewport.msaa_3d = UserSettings.msaa_mode(int(shot["msaa"]))
+		# The see-through flavour follows the shot's own anti-aliasing (T-144 B review item 3), and the settled one is put back below.
+		_MAIN.sync_coverage(viewport)
 	var hidden: Array = shot.get("hidden_sources", [])
 	await _set_sources_shown(hidden, false, String(shot["name"]))
 	if shot.has("time_s"):
@@ -338,11 +340,15 @@ func _capture_shot(shot: Dictionary) -> void:
 		entry["bottom_tab"] = "profile"
 		entry["profile"] = _shell.profile_panel().summary()
 	entry["memory"] = _memory_stats()
-	# T-144 A: the manifest says what the picture shows: the mode the viewport draws, and the samples it was drawn with.
-	entry["view_mode"] = String(_MAIN.drawn_mode(viewport))
+	# T-144 A, B: the manifest says what the picture shows. `view_mode` is the view's mode, X-ray included (T-144 B review item 5, which
+	# T-146's screenshot tool reads); `drawn_mode` is what the viewport's debug draw shows (wireframe or realistic). The samples come too.
+	entry["view_mode"] = String(Session.view().mode())
+	entry["drawn_mode"] = String(_MAIN.drawn_mode(viewport))
 	entry["msaa_samples"] = UserSettings.msaa_samples(viewport.msaa_3d)
+	entry["terrain_opacity"] = roundi(Session.layers().opacity(TerrainField.LAYER_ID) * 100.0)
 	var image := get_viewport().get_texture().get_image()
 	viewport.msaa_3d = msaa_before
+	_MAIN.sync_coverage(viewport)
 	await _set_sources_shown(hidden, true, String(shot["name"]))
 	var saved: int = ERR_CANT_CREATE if image == null else image.save_png(_out_dir.path_join(entry["file"]))
 	if saved != OK:
@@ -628,6 +634,8 @@ func _pose_ui(block: Dictionary, shot_name := "") -> void:
 	_shell.set_source_boundaries(bool(block.get("source_boundaries", false)))
 	# T-144 A: every block states its view mode, so a shot never inherits the wireframe of the one before it.
 	Session.view().set_mode(StringName(block.get("view_mode", ViewState.REALISTIC)))
+	# T-144 B: every block states the terrain's opacity too, so a shot never inherits the transparency of the one before it.
+	Session.layers().set_opacity(TerrainField.LAYER_ID, float(block.get("terrain_opacity", 100)) / 100.0)
 	# T-137 B: every block states its bottom tab, so the Timeline is selected unless the block asks for the Profile.
 	_shell.select_bottom_tab(StringName(block.get("bottom_tab", UiShell.BOTTOM_TAB_TIMELINE)))
 	if block["ui"] != "visible":

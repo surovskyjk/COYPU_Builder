@@ -398,3 +398,56 @@ func test_bind_and_focus_station_do_not_crash_and_every_mode_stays_finite() -> v
 		assert_bool(is_finite(pos.x) and is_finite(pos.y) and is_finite(pos.z)).append_failure_message(
 			"mode %d produced a non-finite camera position" % mode
 		).is_true()
+
+
+# --- T-144 B: the focus each rig looks at, which the x-ray zone is centred on -------------------------------------------------------------
+
+## The base rig reports its camera's position: the cab rig keeps that, since its eye is its focus.
+func test_the_base_rig_and_the_cab_report_the_camera_position_as_their_focus() -> void:
+	var base: CameraRig = _in_tree(CameraRig.new())
+	base.camera().global_position = Vector3(4.0, 5.0, 6.0)
+	assert_bool(base.focus_point().is_equal_approx(Vector3(4.0, 5.0, 6.0))).is_true()
+	var cab: CabCamera = _in_tree(CabCamera.new())
+	cab.camera().global_position = Vector3(1.0, 2.0, 3.0)
+	assert_bool(cab.focus_point().is_equal_approx(Vector3(1.0, 2.0, 3.0))).is_true()
+
+
+## The orbit rig's focus is its look-at point, not its camera: with no subject yet, the origin, whatever the camera does.
+func test_the_orbit_focus_is_its_look_at_point_not_its_camera() -> void:
+	var orbit: OrbitCamera = _in_tree(OrbitCamera.new())
+	orbit.camera().global_position = Vector3(50.0, 0.0, 0.0)
+	assert_bool(orbit.focus_point().is_equal_approx(Vector3.ZERO)).is_true()
+
+
+## The wayside rig's focus is its damped look-at point, which is the origin before it has followed anything.
+func test_the_wayside_focus_is_its_damped_look_at_point() -> void:
+	var wayside: WaysideCamera = _in_tree(WaysideCamera.new())
+	wayside.camera().global_position = Vector3(50.0, 0.0, 0.0)
+	assert_bool(wayside.focus_point().is_equal_approx(wayside.damped_look_at())).is_true()
+	assert_bool(wayside.focus_point().is_equal_approx(Vector3.ZERO)).is_true()
+
+
+## The manager gives the focus of the active rig only: the orbit's and the cab's differ, so a delegation to the wrong rig fails.
+func test_the_manager_focus_is_the_active_rigs_focus() -> void:
+	var manager: CameraManager = _in_tree(CameraManager.new())
+	# Activating the cab rig resets its eye offset, so the cab's camera is placed after the switch.
+	manager.set_mode(CameraManager.Mode.ORBIT)
+	manager.camera_for(CameraManager.Mode.ORBIT).global_position = Vector3(50.0, 0.0, 0.0)
+	assert_bool(manager.focus_point().is_equal_approx(Vector3.ZERO)).is_true()
+	manager.set_mode(CameraManager.Mode.CAB)
+	manager.camera_for(CameraManager.Mode.CAB).global_position = Vector3(1.0, 2.0, 3.0)
+	assert_bool(manager.focus_point().is_equal_approx(Vector3(1.0, 2.0, 3.0))).is_true()
+
+
+## T-144 B review item 4: with a pan offset, the orbit's focus is the look-at point the camera is aimed at, because update() takes it from focus_point().
+func test_the_orbit_focus_with_a_pan_is_the_point_the_camera_looks_at() -> void:
+	var orbit: OrbitCamera = _in_tree(OrbitCamera.new())
+	orbit.set("_pan_offset", Vector3(10.0, 0.0, 5.0))
+	orbit.update(0.0)
+	var focus := orbit.focus_point()
+	assert_bool(focus.is_equal_approx(Vector3(10.0, 0.0, 5.0))).is_true()
+	var camera := orbit.camera()
+	var aim := -camera.global_transform.basis.z
+	var to_focus := (focus - camera.global_position).normalized()
+	assert_float(aim.dot(to_focus)).is_equal_approx(1.0, 1e-6)
+	assert_float(camera.global_position.distance_to(focus)).is_equal_approx(orbit.distance(), 1e-3)

@@ -20,14 +20,63 @@ const SLEEPER_SIZE := Vector3(2.6, 0.16, 0.26)  # length across track, height, w
 ## itself (ADR 0006 -- nothing here assumes a specific gauge or rail section).
 const RAIL_FOOT_DEPTH_M := 0.172
 
+## The body of the sleeper shader (T-144 B): the placeholder's look, and the x-ray zone as its alpha, dithered like the terrain's. The
+## zone is the terrain's (see [method TerrainMaterial.xray_zone]), so the sleepers fade with the ground in X-ray and in no other mode.
+const FADE_BODY := """
+uniform vec3 sleeper_albedo;
+uniform float sleeper_roughness;
+
+void fragment() {
+	ALBEDO = sleeper_albedo;
+	ROUGHNESS = sleeper_roughness;
+	METALLIC = 0.0;
+	vec3 world = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	ALPHA = xray_zone(world);
+	ALPHA_HASH_SCALE = 1.0;
+}
+"""
+
 static var _shared_mesh: BoxMesh
+static var _fade_material: ShaderMaterial
+static var _fade_shader: Shader
 
 
 func _init() -> void:
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.mesh = _sleeper_mesh()
-	material_override = TrackMaterials.sleeper_material()
+	material_override = fade_material()
+
+
+## The sleepers' material (T-144 B): one shared shader material whose look is [method TrackMaterials.sleeper_material]'s, and whose alpha is
+## the x-ray zone (1 in every other mode). Built once, like the placeholder it replaces.
+static func fade_material() -> ShaderMaterial:
+	if _fade_material == null:
+		var look := TrackMaterials.sleeper_material()
+		_fade_material = ShaderMaterial.new()
+		_fade_material.shader = fade_shader()
+		_fade_material.set_shader_parameter("sleeper_albedo", TerrainMaterial.linear_vec3(look.albedo_color))
+		_fade_material.set_shader_parameter("sleeper_roughness", look.roughness)
+	return _fade_material
+
+
+## The sleepers' shader resource (T-144 B), in the flavour of [method TerrainMaterial.flavour]: alpha-to-coverage under MSAA, alpha hash
+## otherwise (T-144 B review item 3). [method use_coverage] switches it.
+static func fade_shader() -> Shader:
+	if _fade_shader == null:
+		_fade_shader = Shader.new()
+		_fade_shader.code = _fade_code(TerrainMaterial.coverage_on())
+	return _fade_shader
+
+
+## Switches the sleepers' shader to the flavour for MSAA on or off. Called from `main.gd`'s `apply_render_to`, with the terrain's.
+static func use_coverage(on: bool) -> void:
+	if _fade_shader != null:
+		_fade_shader.code = _fade_code(on)
+
+
+static func _fade_code(coverage: bool) -> String:
+	return TerrainMaterial.flavour("shader_type spatial;\nrender_mode depth_draw_opaque;\n" + TerrainMaterial.XRAY_CODE + FADE_BODY, coverage)
 
 
 ## Places one instance per sleeper station across `[from_station, to_station]` (inclusive of

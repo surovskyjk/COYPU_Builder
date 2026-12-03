@@ -59,6 +59,11 @@ func active_camera() -> Camera3D:
 	return _rigs[_mode].camera()
 
 
+## The focus of the active rig, in world axes (T-144 B): the point the x-ray zone is centred on.
+func focus_point() -> Vector3:
+	return _rigs[_mode].focus_point()
+
+
 ## Testability accessor beyond the fixed contract above: lets a test confirm that switching modes leaves
 ## every *other* rig's `Camera3D.current` false, not just that the active one's is true.
 func camera_for(mode: Mode) -> Camera3D:

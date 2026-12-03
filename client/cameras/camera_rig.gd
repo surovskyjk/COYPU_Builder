@@ -7,11 +7,11 @@ extends Node3D
 ## display readout, and none of these rigs performs one. ADR 0007: [method update] is called once per
 ## frame by [CameraManager] and does local arithmetic only -- no RPC, no `await`, no per-frame allocation.
 ##
-## The `Camera3D` child is built in [method _init], not [method Node3D._ready] -- a rig's transform math
-## must be exercisable from a unit test without adding it to a live [SceneTree] first (gdUnit4's
-## `client/tests/unit/test_camera_rigs.gd`), and [Node3D.global_transform] resolves through the parent
-## chain regardless of tree membership, so nothing here needs the tree at all except the automatic
-## `_process`/`_unhandled_input` callbacks [CameraManager] itself uses.
+## The `Camera3D` child is built in [method _init], not [method Node3D._ready], so the rig's local structure exists
+## before any tree does. Godot 4 reads a global transform only inside a live [SceneTree] (outside one it returns the
+## identity), so a unit test that reads a rig's global position adds it to its tree first (`test_camera_rigs.gd`
+## does, with `_in_tree`). Nothing here needs the tree except the automatic `_process`/`_unhandled_input` callbacks
+## [CameraManager] itself uses.
 ##
 ## Near/far: 0.05 m lets the cab rig sit close to the car's own geometry without near-clipping; 20000 m
 ## covers the Kralupy corridor's full ~18 km span at the orbit camera's farthest zoom -- the same `far`
@@ -51,6 +51,12 @@ func bind_corridor(_corridor: TrackCorridor, _table: AlignmentTable) -> void:
 ## damped following [method update] performs every frame during playback.
 func focus_station(_s: float) -> void:
 	pass
+
+
+## The point this rig looks at or about, in world (Godot) axes (T-144 B): the x-ray zone is centred on it, and [member Node3D.global_position]
+## of the camera is the default, which the cab rig keeps (its eye is its focus). Every value is already in world space, so no geometry is added here.
+func focus_point() -> Vector3:
+	return _camera.global_position
 
 
 ## Recomputes this rig's `Camera3D` transform for one frame. Called explicitly by [CameraManager], not

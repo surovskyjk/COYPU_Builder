@@ -46,8 +46,8 @@ const CMD_VIEW_MODE := &"view.mode"
 const CMD_SOURCE_BOUNDARIES := &"view.source_boundaries"
 const CMD_SETTINGS := &"app.settings"
 
-## The Mode menu's radio items, in order, which V cycles through too. Part A offers Realistic and Wireframe.
-const VIEW_MODE_ITEMS: Array[StringName] = [ViewState.REALISTIC, ViewState.WIREFRAME]
+## The Mode menu's radio items, in order, which V cycles through too. Part A offers Realistic and Wireframe; Part B adds X-ray.
+const VIEW_MODE_ITEMS: Array[StringName] = [ViewState.REALISTIC, ViewState.WIREFRAME, ViewState.XRAY]
 ## What follows a Mode label on the button, to show that it opens a menu.
 const MENU_MARK := " ▾"
 

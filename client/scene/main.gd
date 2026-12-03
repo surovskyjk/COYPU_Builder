@@ -45,6 +45,17 @@ extends Node
 ## Emitted once, when the corridor is built and -- if the project has a run -- playback is wired.
 signal scene_ready()
 
+## The x-ray zone's global shader parameters (T-144 B), registered once per process by [method register_view_globals]. The terrain's
+## opacity is set on a change of its layer; the other three every frame, from the active rig and the view mode.
+const XRAY_ON_PARAM := &"xray_on"
+const XRAY_FOCUS_PARAM := &"xray_focus"
+const XRAY_RADIUS_PARAM := &"xray_radius"
+const TERRAIN_OPACITY_PARAM := &"terrain_opacity"
+## The zone's radius is this fraction of the camera's distance to its focus, clamped to these metres (the architect's decision, T-144 B).
+const XRAY_RADIUS_FACTOR := 0.6
+const XRAY_RADIUS_MIN_M := 40.0
+const XRAY_RADIUS_MAX_M := 1500.0
+
 @onready var _shell: UiShell = $UiShell
 
 var _profile_idealised := false
@@ -80,10 +91,80 @@ var _quit_seam := Callable()
 ## after the call, and the scene builds its meshes from `_ready` on. The call does nothing under Forward+ and costs nothing there; it is
 ## insurance for a Compatibility build, the only renderer it affects.
 func _enter_tree() -> void:
+	register_view_globals()
 	if _wireframe_seam.is_valid():
 		_wireframe_seam.call(true)
 	else:
 		RenderingServer.set_debug_generate_wireframes(true)
+
+
+## Whether the four global shader parameters are registered in this process (T-144 B review item 2). A static flag, not a query: the query
+## `RenderingServer.global_shader_parameter_get_list` logs an engine error outside the editor, and a scene reload keeps the flag.
+static var _globals_registered := false
+
+
+## Registers the global shader parameters of the x-ray zone and the terrain's opacity (T-144 B), once per process, at runtime (the project
+## file is not touched). A second call, and a scene reload, do nothing.
+static func register_view_globals() -> void:
+	if _globals_registered:
+		return
+	_globals_registered = true
+	RenderingServer.global_shader_parameter_add(XRAY_ON_PARAM, RenderingServer.GLOBAL_VAR_TYPE_BOOL, false)
+	RenderingServer.global_shader_parameter_add(XRAY_FOCUS_PARAM, RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ZERO)
+	RenderingServer.global_shader_parameter_add(XRAY_RADIUS_PARAM, RenderingServer.GLOBAL_VAR_TYPE_FLOAT, XRAY_RADIUS_MIN_M)
+	RenderingServer.global_shader_parameter_add(TERRAIN_OPACITY_PARAM, RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0)
+
+
+## Test seam (T-144 B review item 4): what the global shader writes call instead of the renderer, given `(name, value)`, so a test reads what
+## a frame sets. The headless renderer keeps no globals (its `global_shader_parameter_get` returns null), so the read-back is this one. Empty
+## in the application.
+static var _global_seam := Callable()
+
+
+## Test seam (T-144 B review item 4): see [member _global_seam].
+static func set_global_seam(seam: Callable) -> void:
+	_global_seam = seam
+
+
+static func _set_global(param: StringName, value: Variant) -> void:
+	if _global_seam.is_valid():
+		_global_seam.call(param, value)
+	else:
+		RenderingServer.global_shader_parameter_set(param, value)
+
+
+## Sets the x-ray globals for one frame (T-144 B): on only in X-ray, the active rig's focus, and the zone's radius for the camera's distance.
+static func apply_xray_globals(view: ViewState, camera_manager: CameraManager) -> void:
+	var camera := camera_manager.active_camera()
+	var globals := xray_globals(view, camera.global_position, camera_manager.focus_point())
+	for param: StringName in globals:
+		_set_global(param, globals[param])
+
+
+## Sets the terrain's opacity global from the Terrain layer (T-144 B): the one write per change, not per frame.
+static func apply_terrain_opacity(layers: LayerState) -> void:
+	_set_global(TERRAIN_OPACITY_PARAM, layers.opacity(TerrainField.LAYER_ID))
+
+
+## Defines the Terrain layer at the opacity the user saved (T-144 B), and sets the global to it, so a start or a scene reload restores it.
+static func define_terrain_layer(settings: UserSettings) -> void:
+	Session.layers().define(TerrainField.LAYER_ID, "Terrain", true, settings.terrain_opacity())
+	apply_terrain_opacity(Session.layers())
+
+
+## The values of the x-ray globals for one frame (T-144 B): on only in X-ray, the focus of the active rig, and the radius for the camera's
+## distance to that focus. Pure, so a test can run it for each rig with a camera of its own.
+static func xray_globals(view: ViewState, camera_position: Vector3, focus: Vector3) -> Dictionary:
+	return {
+		XRAY_ON_PARAM: view.mode() == ViewState.XRAY,
+		XRAY_FOCUS_PARAM: focus,
+		XRAY_RADIUS_PARAM: xray_radius(camera_position.distance_to(focus)),
+	}
+
+
+## The zone's radius for a camera `distance_m` from its focus (T-144 B): 0.6 of it, clamped to 40 m .. 1500 m.
+static func xray_radius(distance_m: float) -> float:
+	return clampf(XRAY_RADIUS_FACTOR * distance_m, XRAY_RADIUS_MIN_M, XRAY_RADIUS_MAX_M)
 
 
 ## Test seam (T-144 A): see [member _wireframe_seam].
@@ -101,6 +182,7 @@ func _ready() -> void:
 
 	var capture_scenario: String = args.get("capture", "")
 	_shell.use_settings(UserSettings.shared_memory() if not capture_scenario.is_empty() else UserSettings.for_user())
+	EventBus.layers_changed.connect(_on_layers_opacity_changed)
 	_world = _shell.world_root()
 	wire_view(_world as SubViewport, _shell)
 
@@ -118,7 +200,7 @@ func _ready() -> void:
 
 	_terrain = TerrainField.new()
 	_world.add_child(_terrain)
-	Session.layers().define(TerrainField.LAYER_ID, "Terrain")
+	define_terrain_layer(_shell.settings())
 	_terrain.set_camera(_camera_manager.active_camera())
 	_shell.bind_terrain_field(_terrain)
 	_camera_manager.mode_changed.connect(_on_camera_mode_changed)
@@ -180,6 +262,15 @@ static func apply_view_to(viewport: SubViewport, view: ViewState) -> void:
 static func apply_render_to(viewport: SubViewport, settings: UserSettings) -> void:
 	viewport.msaa_3d = UserSettings.msaa_mode(settings.msaa())
 	viewport.use_taa = settings.taa()
+	sync_coverage(viewport)
+
+
+## The see-through flavour follows the 3D viewport's anti-aliasing (T-144 B review item 3): alpha-to-coverage when MSAA is on, alpha hash
+## when it is off. The terrain and the sleepers recompile once when it changes. The capture driver calls it after a shot's own MSAA.
+static func sync_coverage(viewport: SubViewport) -> void:
+	var coverage := viewport.msaa_3d != Viewport.MSAA_DISABLED
+	TerrainMaterial.use_coverage(coverage)
+	SleeperField.use_coverage(coverage)
 
 
 ## The view mode `viewport` draws, for the capture manifest (T-144 A): wireframe when its debug draw is the wireframe, else realistic.
@@ -256,6 +347,17 @@ func is_scene_ready() -> bool:
 
 func _on_camera_mode_changed(_mode: CameraManager.Mode) -> void:
 	_terrain.set_camera(_camera_manager.active_camera())
+
+
+## The terrain's opacity reaches every terrain material through one global (T-144 B), written when its layer changes, not every frame.
+func _on_layers_opacity_changed() -> void:
+	apply_terrain_opacity(Session.layers())
+
+
+## The x-ray globals for this frame (T-144 B): the active rig's focus, the zone from its camera's distance, and whether the view is X-ray.
+func _process(_delta: float) -> void:
+	if _camera_manager != null:
+		apply_xray_globals(Session.view(), _camera_manager)
 
 
 func _on_backend_state_changed(state: Backend.State) -> void:

@@ -1,0 +1,50 @@
+{
+  "project": "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu",
+  "profile_idealised": true,
+  "resolution": [1600, 900],
+  "ready_timeout_s": 900,
+  "imports": [
+    {
+      "kind": "terrain",
+      "paths": [
+        "${COYPU_DATA}/Terrain_Samples/cuzk/DMR5G/KRAV31.zip",
+        "${COYPU_DATA}/Terrain_Samples/cuzk/DMR5G/KRAV32.zip",
+        "${COYPU_DATA}/Terrain_Samples/cuzk/DMR5G/KRAV41.zip",
+        "${COYPU_DATA}/Terrain_Samples/cuzk/DMR5G/KRAV42.zip",
+        "${COYPU_DATA}/Terrain_Samples/cuzk/DMR5G/KRAV51.zip",
+        "${COYPU_DATA}/Terrain_Samples/cuzk/DMR5G/KRAV52.zip",
+        "${COYPU_DATA}/Terrain_Samples/cuzk/DMR5G/KRAV61.zip",
+        "${COYPU_DATA}/Terrain_Samples/cuzk/DMR5G/KRAV62.zip",
+        "${COYPU_DATA}/Terrain_Samples/cuzk/DMR5G/KRAV71.zip",
+        "${COYPU_DATA}/Terrain_Samples/cuzk/DMR5G/KRAV72.zip",
+        "${COYPU_DATA}/Terrain_Samples/cuzk/DMR5G/KRAV81.zip",
+        "${COYPU_DATA}/Terrain_Samples/cuzk/DMR5G/KRAV82.zip",
+        "${COYPU_DATA}/Terrain_Samples/cuzk/DMR5G/KRAV83.zip",
+        "${COYPU_DATA}/Terrain_Samples/cuzk/DMR5G/KRAV92.zip",
+        "${COYPU_DATA}/Terrain_Samples/cuzk/DMR5G/KRAV93.zip"
+      ],
+      "name": "ČÚZK DMR 5G",
+      "attribution": "© ČÚZK",
+      "licence": "CC BY 4.0",
+      "settings": {"horizontal_crs": "EPSG:5514", "clip": {"type": "corridor", "buffer_m": 250}}
+    },
+    {
+      "kind": "terrain",
+      "provider": "copernicus-glo30",
+      "query": {"clip": {"type": "corridor", "buffer_m": 2000}},
+      "name": "Copernicus GLO-30"
+    },
+    {
+      "kind": "imagery",
+      "provider": "cuzk-ortho-wmts",
+      "query": {"clip": {"type": "corridor", "buffer_m": 2000}},
+      "name": "ČÚZK orthophoto"
+    }
+  ],
+  "shots": [
+    {"name": "real_orbit_far_realistic", "camera": "orbit", "time_s": 800.22, "focus_station_m": 13000.0, "orbit_zoom_notches": 21, "settle_frames": 90, "view_mode": "realistic"},
+    {"name": "real_orbit_far_xray", "camera": "orbit", "time_s": 800.22, "focus_station_m": 13000.0, "settle_frames": 90, "view_mode": "xray"},
+    {"name": "real_cab_realistic", "camera": "cab", "time_s": 800.22, "settle_frames": 90, "view_mode": "realistic"},
+    {"name": "real_cab_xray", "camera": "cab", "time_s": 800.22, "settle_frames": 90, "view_mode": "xray"}
+  ]
+}

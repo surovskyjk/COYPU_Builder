@@ -11,7 +11,8 @@
   Exit codes: 0 every shot written and every frame looks like a real scene, or the scenario was skipped because
   COYPU_DATA is not set (printed as "skipped: COYPU_DATA is not set"); 1 the capture failed (see the errors it
   prints); 2 it did not finish within -TimeoutS and the process tree was killed; 3 the capture finished but a
-  backend process it started was still alive (it is killed here).
+  backend process it started was still alive (it is killed here); 4 the capture finished but Godot wrote an ERROR: line to its
+  stderr (T-144 B review item 2), which the summary names.
   A scenario that names ${COYPU_DATA} gets a copy with the variable expanded from the environment, in a temporary
   folder that is deleted afterwards. A scenario that names ${COYPU_CAPTURE_SAMPLES} gets the synthetic import samples
   (tools/write_import_samples.py) written to a temporary folder, which is set as that variable for the run and deleted
@@ -201,6 +202,17 @@ if (-not $timedOut) { $proc.WaitForExit() }
 $exitCode = if ($timedOut) { 2 } else { $proc.ExitCode }
 if ($survivors.Count -gt 0 -and $exitCode -eq 0) { $exitCode = 3 }
 $elapsed = (Get-Date) - $started
+# Engine errors (T-144 B review item 2): an ERROR: line in Godot's stderr fails the capture, so a shot taken with an error is never filed as clean.
+$engineErrors = @()
+if (Test-Path -LiteralPath $stderrLog) {
+    $engineErrors = @(Select-String -LiteralPath $stderrLog -Pattern '^ERROR:' | ForEach-Object { $_.Line })
+}
+if ($engineErrors.Count -gt 0) {
+    Write-Host ("ENGINE ERRORS: {0} ERROR: line(s) in godot_stderr.log; first: {1}" -f $engineErrors.Count, $engineErrors[0])
+    if ($exitCode -eq 0) { $exitCode = 4 }
+} else {
+    Write-Host "no ERROR: line in godot_stderr.log"
+}
 
 $manifestPath = Join-Path $Out "manifest.json"
 if (Test-Path -LiteralPath $manifestPath) {

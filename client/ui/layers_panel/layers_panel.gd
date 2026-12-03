@@ -40,6 +40,12 @@ const ICON_OPEN := "eye_open"
 const ICON_CLOSED := "eye_closed"
 const TREE_MIN_HEIGHT_PX := 120.0
 const SEPARATION_PX := 6
+## The terrain opacity slider under the tree (T-144 B): 0 to 100 percent in steps of 5, and its label.
+const OPACITY_TEXT := "Terrain opacity"
+const OPACITY_STEP_PERCENT := 5.0
+## The space between the label, the slider and the readout (T-144 B review item 6), and the widest readout text, which sets its width.
+const OPACITY_GAP_PX := 10
+const OPACITY_WIDEST_TEXT := "100 %"
 ## The longest a shown change waits for the terrain field to list the new revision (T-142). A test shortens it.
 const PENDING_TIMEOUT_S := 120.0
 ## The colours when the theme has no `LayersPanel` token, so the rows read the same without a theme.
@@ -50,6 +56,8 @@ const FALLBACK_COLOURS := {
 
 var _hint: Label
 var _tree: Tree
+var _opacity_slider: HSlider
+var _opacity_readout: Label
 var _menu: PopupMenu
 var _field: TerrainField
 ## source_id -> {"kind": String, "phase": "call" or "listing", "before": int, "waited": float}: the shown changes not settled yet.
@@ -95,6 +103,8 @@ func _ready() -> void:
 		if child is Control:
 			(child as Control).focus_mode = Control.FOCUS_NONE
 
+	_add_opacity_row()
+
 	_menu = PopupMenu.new()
 	_menu.name = "ContextMenu"
 	_menu.add_item(REMOVE_ITEM_TEXT, 0)
@@ -102,6 +112,7 @@ func _ready() -> void:
 	add_child(_menu)
 
 	EventBus.layers_changed.connect(_queue_rebuild)
+	EventBus.layers_changed.connect(_sync_opacity_slider)
 	EventBus.alignments_changed.connect(_queue_rebuild)
 	EventBus.source_list_changed.connect(_queue_rebuild)
 	EventBus.selection_changed.connect(_queue_rebuild)
@@ -117,6 +128,56 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_THEME_CHANGED:
 		_queue_rebuild()
+
+
+## The terrain opacity slider, below the tree (T-144 B). It writes the Terrain layer's opacity, and takes no focus (every control here is
+## FOCUS_NONE, F63). The user's choice is kept by [UiShell], which listens to this slider.
+func opacity_slider() -> HSlider:
+	return _opacity_slider
+
+
+func _add_opacity_row() -> void:
+	var row := HBoxContainer.new()
+	row.name = "TerrainOpacityRow"
+	# Gaps between the label, the slider and the readout, so the knob never covers a word in either preset (T-144 B review item 6).
+	row.add_theme_constant_override(&"separation", OPACITY_GAP_PX)
+	add_child(row)
+	var label := Label.new()
+	label.name = "TerrainOpacityLabel"
+	label.text = OPACITY_TEXT
+	row.add_child(label)
+	_opacity_slider = HSlider.new()
+	_opacity_slider.name = "TerrainOpacity"
+	_opacity_slider.min_value = 0.0
+	_opacity_slider.max_value = 100.0
+	_opacity_slider.step = OPACITY_STEP_PERCENT
+	_opacity_slider.focus_mode = Control.FOCUS_NONE
+	_opacity_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_opacity_slider.tooltip_text = OPACITY_TEXT
+	_opacity_slider.value_changed.connect(_on_opacity_slider_changed)
+	row.add_child(_opacity_slider)
+	_opacity_readout = Label.new()
+	_opacity_readout.name = "TerrainOpacityValue"
+	# The readout is as wide as its widest text, "100 %", so the slider does not move as the value changes.
+	_opacity_readout.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	row.add_child(_opacity_readout)
+	# Measured once in the tree, so the panel's theme font is the one that sets the width.
+	_opacity_readout.text = OPACITY_WIDEST_TEXT
+	_opacity_readout.custom_minimum_size.x = _opacity_readout.get_combined_minimum_size().x
+	_sync_opacity_slider()
+
+
+## The slider's value is a percentage of the layer's opacity. Writing the layer reports a change, which sets the slider back without a signal.
+func _on_opacity_slider_changed(percent: float) -> void:
+	Session.layers().set_opacity(TerrainField.LAYER_ID, percent / 100.0)
+	_opacity_readout.text = "%d %%" % roundi(percent)
+
+
+## Shows the Terrain layer's opacity on the slider, whoever changed it (the slider, the restore at start, a test).
+func _sync_opacity_slider() -> void:
+	var percent := roundf(Session.layers().opacity(TerrainField.LAYER_ID) * 100.0)
+	_opacity_slider.set_value_no_signal(percent)
+	_opacity_readout.text = "%d %%" % roundi(percent)
 
 
 func tree() -> Tree:

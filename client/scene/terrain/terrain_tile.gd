@@ -15,7 +15,7 @@ extends Node3D
 const SKIRT_MIN_M := 0.5
 const SKIRT_DIVISOR := 64.0
 
-static var _neutral: StandardMaterial3D
+static var _neutral: ShaderMaterial
 
 var level := 0
 var ix := 0
@@ -33,6 +33,8 @@ var imagery_source_ids := PackedStringArray()
 var _terrain_sources := PackedStringArray()
 var _material: TerrainMaterial
 var _imagery_shown := true
+## Whether the tile casts a shadow (T-144 B review item 3): off in X-ray, so the terrain's full-coverage shadow does not darken the buried rail.
+var _casts_shadow := true
 ## Whether the source boundaries are drawn (T-135 Part B). A tile without shown imagery then gets its own
 ## boundary-only material, built from its source map (see [method _apply_material]).
 var _boundaries := false
@@ -45,12 +47,13 @@ static func skirt_for(edge: float) -> float:
 	return maxf(SKIRT_MIN_M, edge / SKIRT_DIVISOR)
 
 
-## The one shared placeholder material of Part A: grey-green, fully rough.
-static func neutral_material() -> StandardMaterial3D:
+## The one shared placeholder material (Part A): grey-green, fully rough. Since T-144 B it is a shader material, so the layer's opacity
+## and the x-ray zone reach it too (see [constant TerrainMaterial.NEUTRAL_SHADER_CODE]).
+static func neutral_material() -> ShaderMaterial:
 	if _neutral == null:
-		_neutral = StandardMaterial3D.new()
-		_neutral.albedo_color = TerrainMaterial.NEUTRAL_COLOUR
-		_neutral.roughness = 1.0
+		_neutral = ShaderMaterial.new()
+		_neutral.shader = TerrainMaterial.neutral_shader()
+		_neutral.set_shader_parameter("neutral_colour", TerrainMaterial.linear_vec3(TerrainMaterial.NEUTRAL_COLOUR))
 	return _neutral
 
 
@@ -110,8 +113,24 @@ func set_arrays(arrays: Dictionary) -> void:
 	_mesh_instance = MeshInstance3D.new()
 	_mesh_instance.name = "Surface"
 	_mesh_instance.mesh = mesh
+	_mesh_instance.cast_shadow = _shadow_setting()
 	add_child(_mesh_instance)
 	_apply_material()
+
+
+## Whether the tile casts a shadow (T-144 B review item 3). The mesh follows at once, and a mesh made later takes it on creation.
+func set_casts_shadow(on: bool) -> void:
+	_casts_shadow = on
+	if _mesh_instance != null:
+		_mesh_instance.cast_shadow = _shadow_setting()
+
+
+func casts_shadow() -> bool:
+	return _casts_shadow
+
+
+func _shadow_setting() -> GeometryInstance3D.ShadowCastingSetting:
+	return GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _casts_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func has_mesh() -> bool:

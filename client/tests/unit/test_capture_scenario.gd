@@ -932,3 +932,67 @@ func test_the_view_modes_scenario_has_its_six_shots() -> void:
 	# Both anti-aliasing shots look at the same far view: neither moves the camera.
 	assert_bool(scenario.shots[2].has("orbit_zoom_notches")).is_false()
 	assert_bool(scenario.shots[3].has("orbit_zoom_notches")).is_false()
+
+
+## T-144 B: the `terrain_opacity` shot key and the perf block's `view_mode` and `terrain_opacity` are read; the opacity is a whole percentage
+## from 0 to 100, and an X-ray shot names the mode "xray".
+func test_terrain_opacity_and_the_perf_view_keys_are_read() -> void:
+	var text := '{"project": "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu", "shots": [{"name": "a", "camera": "cab", '
+	text += '"view_mode": "xray", "terrain_opacity": 50}], "perf": {"camera": "cab", "time_s": 1.0, "duration_s": 2.0, '
+	text += '"view_mode": "xray", "terrain_opacity": 100}}'
+	var scenario := Scenario.parse(text)
+	assert_bool(scenario.is_valid()).append_failure_message(str(scenario.errors())).is_true()
+	assert_str(String(scenario.shots[0]["view_mode"])).is_equal("xray")
+	assert_int(int(scenario.shots[0]["terrain_opacity"])).is_equal(50)
+	assert_str(String(scenario.perf["view_mode"])).is_equal("xray")
+	assert_int(int(scenario.perf["terrain_opacity"])).is_equal(100)
+
+
+func test_a_terrain_opacity_outside_0_to_100_is_an_error() -> void:
+	var text := '{"project": "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu", "shots": [{"name": "a", "camera": "orbit", "terrain_opacity": 120}]}'
+	var scenario := Scenario.parse(text)
+	assert_bool(scenario.is_valid()).is_false()
+	assert_str(str(scenario.errors())).contains("terrain_opacity must be 0 to 100")
+
+
+## T-144 B: the X-ray scenario has its five shots (the cutting in Realistic and in X-ray, the cab in both, the terrain at 50 %) and a cab perf
+## block in X-ray; the Realistic perf block is a scenario of its own, since one scenario holds one perf block.
+func test_the_xray_scenario_has_its_shots_and_its_xray_perf_block() -> void:
+	var scenario := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/xray.json"))
+	assert_bool(scenario.is_valid()).append_failure_message(str(scenario.errors())).is_true()
+	assert_int(scenario.shots.size()).is_equal(5)
+	assert_str(String(scenario.shots[0]["name"])).is_equal("xray_cutting_realistic")
+	assert_str(String(scenario.shots[0]["view_mode"])).is_equal("realistic")
+	assert_str(String(scenario.shots[1]["view_mode"])).is_equal("xray")
+	assert_str(String(scenario.shots[2]["camera"])).is_equal("cab")
+	assert_str(String(scenario.shots[2]["view_mode"])).is_equal("xray")
+	assert_int(int(scenario.shots[4]["terrain_opacity"])).is_equal(50)
+	assert_bool(scenario.has_perf()).is_true()
+	assert_str(String(scenario.perf["camera"])).is_equal("cab")
+	assert_str(String(scenario.perf["view_mode"])).is_equal("xray")
+
+
+func test_the_realistic_perf_scenario_is_the_same_cab_block_in_realistic() -> void:
+	var scenario := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/xray_perf_realistic.json"))
+	assert_bool(scenario.is_valid()).append_failure_message(str(scenario.errors())).is_true()
+	assert_bool(scenario.has_perf()).is_true()
+	assert_str(String(scenario.perf["view_mode"])).is_equal("realistic")
+	assert_str(String(scenario.perf["camera"])).is_equal("cab")
+	assert_float(float(scenario.perf["time_s"])).is_equal_approx(873.0, 1e-6)
+
+
+## T-144 B review item 8: the real-data scenario loads, keeps the data folder as `${COYPU_DATA}` for tools/capture.ps1 to fill in, and holds the far orbit and cab shots in Realistic and X-ray.
+func test_the_xray_kralupy_scenario_is_valid_and_keeps_the_variable() -> void:
+	var text := FileAccess.get_file_as_string("res://tools/capture/scenarios/xray_kralupy.json")
+	assert_str(text).is_not_empty()
+	assert_bool(text.contains("${COYPU_DATA}")).is_true()
+	assert_bool(text.contains(":/") or text.contains(":\\")).is_false()
+	var scenario := Scenario.parse(text)
+	assert_array(scenario.errors()).is_empty()
+	assert_int(scenario.imports.size()).is_equal(3)
+	assert_int(scenario.shots.size()).is_equal(4)
+	assert_str(String(scenario.shots[0]["name"])).is_equal("real_orbit_far_realistic")
+	assert_str(String(scenario.shots[1]["view_mode"])).is_equal("xray")
+	assert_str(String(scenario.shots[2]["camera"])).is_equal("cab")
+	assert_str(String(scenario.shots[3]["view_mode"])).is_equal("xray")
+	assert_bool(scenario.path_variables().has("COYPU_DATA")).is_true()

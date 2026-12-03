@@ -161,11 +161,30 @@ of `UiShell.world_root()` only, never the root window, so the UI stays crisp.
 - **`ViewState`** (`domain_mirror/view_state.gd`) is pure state, owned by `Session.view()`. Its `mode`
   (`realistic`, `wireframe`, `xray`, `diagnostics`), `quantity` and `scale` emit `changed`, which `Session` forwards as
   `EventBus.view_changed`. A mode no part has built yet is accepted, and the scene draws it as Realistic.
-- **The Mode menu** (`view.mode`, the ribbon's View group) lists Realistic and Wireframe as radio items; its label shows
+- **The Mode menu** (`view.mode`, the ribbon's View group) lists Realistic, Wireframe and X-ray as radio items; its label shows
   the current mode and " ▾", and the button keeps the width of its widest label, of all four modes. Choosing an item sets
   `Session.view()` and is saved in `settings.cfg`, section `[view]`. **V** cycles the offered modes (`shell_view_mode`,
   routed through `UiShell`, so it is off in a text field, under an open dialog or while the menu is open). A saved mode the
   menu does not offer yet is restored as Realistic.
+- **X-ray and the terrain opacity (T-144 B, F55).** X-ray is see-through terrain around the view's focus. Every terrain
+  shader (the drape, the boundary material, the neutral placeholder) and the sleepers' shader are alpha-hash only: they
+  write `ALPHA` with `ALPHA_HASH_SCALE`, with `render_mode depth_draw_opaque` and no blend, so tiles and skirts overlap and
+  the track draws through the dither. `TerrainMaterial.XRAY_CODE` holds the zone: a vertical cylinder centred on the focus,
+  horizontal in world space, with radius `R = clamp(0.6 × camera-to-focus distance, 40 m, 1500 m)`. Inside `0.75 R` the alpha
+  is 0.25; it rises smoothly to 1 at `R`. Under MSAA the see-through shaders use alpha-to-coverage (`render_mode ..., alpha_to_coverage`, no `ALPHA_HASH_SCALE`); with MSAA off they use alpha hash. The flavour is switched by `main.gd`'s `apply_render_to` (T-144 B review item 3), and in X-ray the terrain tiles cast no shadow. The focus is the rig's `focus_point()`: the orbit's look-at point, the wayside's
+  damped look-at point, or the cab's eye (the camera's own position).
+- **Global shader parameters.** `main.gd` registers `xray_on`, `xray_focus`, `xray_radius` and `terrain_opacity` once per
+  process with `RenderingServer.global_shader_parameter_add` (at runtime, so the project file is not touched). It sets the
+  three x-ray values every frame from `CameraManager.focus_point()`, the active camera and `Session.view()`, and
+  `terrain_opacity` when the Terrain layer changes. No material is written per tile.
+- **The terrain opacity slider** is under the Layers tree (`layers_panel.gd`, 0 to 100 in steps of 5, FOCUS_NONE). It writes
+  `Session.layers().set_opacity("terrain", v / 100)`, is saved in `[view]` as `terrain_opacity` when the drag ends, and is
+  restored at start. At 0 % the terrain field is hidden (`visible = false`), so it draws nothing.
+- **The sleepers** fade with the ground in X-ray only, through `SleeperField.fade_material()`; the rails and the ballast keep
+  their look.
+- **Capture.** `xray.json` (synthetic Kralupy imports) has the cutting from above in Realistic and in X-ray, the cab in both,
+  the terrain at 50 %, and a cab perf block in X-ray; `xray_perf_realistic.json` is the Realistic perf block, since a scenario
+  holds one perf block. A shot or the perf block may set `terrain_opacity` (0 to 100; every block states it, default 100).
 - **Wireframe.** `main.gd`'s `_enter_tree` switches `RenderingServer.set_debug_generate_wireframes(true)` on before
   the scene builds a mesh. That call matters only to the Compatibility renderer: under Forward+ it does nothing and costs
   nothing, so it stays as insurance for a Compatibility build. In Wireframe the 3D viewport's `debug_draw` is

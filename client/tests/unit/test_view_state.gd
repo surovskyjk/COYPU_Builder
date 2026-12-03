@@ -236,12 +236,13 @@ func test_wireframe_generation_is_switched_on_as_the_scene_enters_the_tree() -> 
 
 # --- The Mode menu, with real input ----------------------------------------------------------------------------------------------------
 
-func test_the_mode_menu_lists_realistic_and_wireframe_as_radio_items() -> void:
+func test_the_mode_menu_lists_realistic_wireframe_and_xray_as_radio_items() -> void:
 	var shell := await _make_shell()
 	var popup := _menu().get_popup()
-	assert_int(popup.item_count).is_equal(2)
+	assert_int(popup.item_count).is_equal(3)
 	assert_str(popup.get_item_text(0)).is_equal("Realistic")
 	assert_str(popup.get_item_text(1)).is_equal("Wireframe")
+	assert_str(popup.get_item_text(2)).is_equal("X-ray")
 	assert_bool(popup.is_item_radio_checkable(0)).is_true()
 	assert_bool(popup.is_item_checked(0)).is_true()
 	assert_bool(popup.is_item_checked(1)).is_false()
@@ -420,6 +421,8 @@ func test_v_cycles_the_offered_modes_and_ctrl_v_does_not() -> void:
 	assert_str(String(Session.view().mode())).is_equal("wireframe")
 	assert_str(_menu().text).is_equal("Wireframe ▾")
 	await _press_key(KEY_V)
+	assert_str(String(Session.view().mode())).is_equal("xray")
+	await _press_key(KEY_V)
 	assert_str(String(Session.view().mode())).is_equal("realistic")
 	assert_object(shell).is_not_null()
 
@@ -460,11 +463,12 @@ func test_the_mode_button_names_its_key_in_the_tooltip() -> void:
 	assert_object(shell).is_not_null()
 
 
-## A saved mode the menu does not offer yet is restored as Realistic, and the label and the radio item say so (review item 5).
+## A saved mode the menu does not offer yet is restored as Realistic, and the label and the radio item say so (review item 5). Diagnostics is
+## the mode no part has offered yet (Part C adds it), so it stands for one.
 func test_a_saved_mode_the_menu_does_not_offer_is_restored_as_realistic() -> void:
 	var path := _temp_path()
 	var saved := UserSettings.new(path)
-	saved.set_view_mode(ViewState.XRAY)
+	saved.set_view_mode(ViewState.DIAGNOSTICS)
 	saved.save()
 	var shell := await _make_shell(Vector2(1600.0, 900.0), UserSettings.new(path))
 	assert_str(String(Session.view().mode())).is_equal("realistic")

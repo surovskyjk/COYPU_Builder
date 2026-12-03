@@ -67,7 +67,7 @@ const _SHOT_KEYS: Array[String] = [
 	"name", "camera", "time_s", "focus_station_m", "settle_frames", "orbit_zoom_notches", "orbit_drag_px",
 	"ui", "preset", "panel_opacity", "dialog", "dialog_offset_px", "overlay_text", "source_boundaries",
 	"scene_fraction_max", "import_dialog", "bottom_tab", "between_stops", "pointer", "select_source", "hidden_sources",
-	"select_alignment", "inspector_details", "view_mode", "msaa",
+	"select_alignment", "inspector_details", "view_mode", "msaa", "terrain_opacity",
 ]
 ## The keys of a shot's `pointer` block (T-141): one of them, which places the pointer on the timeline bar or the Profile tab.
 const _POINTER_KEYS: Array[String] = ["scrub_s", "stop_index", "profile_fraction"]
@@ -75,7 +75,8 @@ const _POINTER_KEYS: Array[String] = ["scrub_s", "stop_index", "profile_fraction
 ## so the cost of the visible shell is a difference within one run.
 ## `first: true` runs the perf block before the shots (T-135 Part B), so it can stream terrain the shots would load.
 const _PERF_KEYS: Array[String] = [
-	"camera", "time_s", "rate", "duration_s", "ui", "preset", "panel_opacity", "bottom_tab", "baseline", "first",
+	"camera", "time_s", "rate", "duration_s", "ui", "preset", "panel_opacity", "bottom_tab", "baseline", "first", "view_mode",
+	"terrain_opacity",
 ]
 
 ## Basename of the scenario file; set by the caller (the text itself carries no name).
@@ -333,6 +334,30 @@ func _read(root: Dictionary) -> void:
 		_read_round_trip(root["round_trip"])
 
 
+## The view mode of a block (a shot or the perf block, T-144 A, B): a view mode from [ViewState] (X-ray included), or none.
+func _read_view_mode(label: String, raw: Dictionary, target: Dictionary) -> void:
+	if not raw.has("view_mode"):
+		return
+	if raw["view_mode"] is String and ViewState.MODES.has(StringName(raw["view_mode"])):
+		target["view_mode"] = raw["view_mode"]
+	else:
+		_errors.append("%s: view_mode must be a view mode (realistic, wireframe, xray or diagnostics), got %s"
+			% [label, JSON.stringify(raw["view_mode"])])
+
+
+## The terrain opacity of a block (T-144 B): a whole percentage from 0 to 100 of the Terrain layer's opacity, as the Layers slider sets it.
+func _read_terrain_opacity(label: String, raw: Dictionary, target: Dictionary) -> void:
+	if not raw.has("terrain_opacity"):
+		return
+	var percent: Variant = _integer(label + ": terrain_opacity", raw["terrain_opacity"])
+	if percent == null:
+		return
+	if percent < 0 or percent > 100:
+		_errors.append("%s: terrain_opacity must be 0 to 100, got %d" % [label, percent])
+	else:
+		target["terrain_opacity"] = percent
+
+
 ## T-145 B: the `round_trip` block names the shot before which the project is reopened, and that shot must exist.
 func _read_round_trip(value: Variant) -> void:
 	if not (value is Dictionary):
@@ -429,12 +454,8 @@ func _read_shots(raw_shots: Array) -> void:
 				shot["source_boundaries"] = raw["source_boundaries"]
 			else:
 				_errors.append("%s: source_boundaries must be true or false, got %s" % [label, JSON.stringify(raw["source_boundaries"])])
-		if raw.has("view_mode"):
-			if raw["view_mode"] is String and ViewState.MODES.has(StringName(raw["view_mode"])):
-				shot["view_mode"] = raw["view_mode"]
-			else:
-				_errors.append("%s: view_mode must be a view mode (realistic, wireframe, xray or diagnostics), got %s"
-					% [label, JSON.stringify(raw["view_mode"])])
+		_read_view_mode(label, raw, shot)
+		_read_terrain_opacity(label, raw, shot)
 		if raw.has("msaa"):
 			var samples: Variant = _integer(label + ": msaa", raw["msaa"])
 			if samples != null:
@@ -685,6 +706,8 @@ func _read_perf(raw: Dictionary) -> void:
 	_reject_unknown_keys("perf", raw, _PERF_KEYS)
 	var block := {"time_s": 0.0, "rate": DEFAULT_PERF_RATE, "ui": DEFAULT_UI, "preset": DEFAULT_PRESET, "baseline": false}
 	_read_ui("perf", raw, block, false)
+	_read_view_mode("perf", raw, block)
+	_read_terrain_opacity("perf", raw, block)
 	if raw.has("baseline"):
 		if raw["baseline"] is bool:
 			block["baseline"] = raw["baseline"]

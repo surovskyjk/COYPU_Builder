@@ -1,0 +1,85 @@
+{
+  "project": "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu",
+  "resolution": [
+    1280,
+    680
+  ],
+  "ready_timeout_s": 120,
+  "imports": [
+    {
+      "kind": "terrain",
+      "path": "client/tests/fixtures/terrain/synthetic_tin_coarse.xml",
+      "name": "Synthetic coarse surface",
+      "settings": {
+        "horizontal_crs": "EPSG:5514"
+      }
+    },
+    {
+      "kind": "terrain",
+      "path": "client/tests/fixtures/terrain/synthetic_tin.xml",
+      "name": "Synthetic cutting",
+      "settings": {
+        "horizontal_crs": "EPSG:5514"
+      }
+    },
+    {
+      "kind": "imagery",
+      "path": "client/tests/fixtures/terrain/synthetic_ortho.png",
+      "name": "Synthetic orthophoto",
+      "settings": {
+        "horizontal_crs": "EPSG:5514"
+      }
+    }
+  ],
+  "shots": [
+    {
+      "name": "xray_cutting_realistic",
+      "camera": "orbit",
+      "time_s": 873.0,
+      "orbit_zoom_notches": -9,
+      "orbit_drag_px": [
+        0,
+        -300
+      ],
+      "settle_frames": 60,
+      "view_mode": "realistic"
+    },
+    {
+      "name": "xray_cutting_xray",
+      "camera": "orbit",
+      "time_s": 873.0,
+      "settle_frames": 60,
+      "view_mode": "xray"
+    },
+    {
+      "name": "xray_cab_xray",
+      "camera": "cab",
+      "time_s": 873.0,
+      "settle_frames": 60,
+      "view_mode": "xray"
+    },
+    {
+      "name": "xray_cab_realistic",
+      "camera": "cab",
+      "time_s": 873.0,
+      "settle_frames": 60,
+      "view_mode": "realistic"
+    },
+    {
+      "name": "xray_terrain_50",
+      "camera": "orbit",
+      "time_s": 873.0,
+      "settle_frames": 60,
+      "view_mode": "realistic",
+      "terrain_opacity": 50
+    }
+  ],
+  "perf": {
+    "camera": "cab",
+    "time_s": 873.0,
+    "rate": 4.0,
+    "duration_s": 30.0,
+    "first": true,
+    "view_mode": "xray"
+  }
+}

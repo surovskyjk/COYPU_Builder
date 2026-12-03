@@ -167,6 +167,9 @@ var _import_dialog: ImportDialog
 var _settings_dialog: SettingsDialog
 var _project_files: ProjectFiles
 var _layers_panel: LayersPanel        # the Layers dock's content (T-142)
+## The save of the terrain opacity after the last change (T-144 B review item 6): one timer, 0.5 s.
+var _opacity_save_timer: Timer
+const OPACITY_SAVE_DELAY_S := 0.5
 var _inspector_panel: InspectorPanel  # the Inspector dock's content (T-143)
 var _remove_dialog: RemoveSourceDialog
 ## The message of the last `backend_error`, which a refused removal gives the status bar (T-142).
@@ -401,6 +404,22 @@ func apply_view_settings() -> void:
 	view.set_mode(mode if Ribbon.VIEW_MODE_ITEMS.has(mode) else ViewState.REALISTIC)
 	view.set_quantity(_settings.view_quantity())
 	view.set_scale(_settings.view_scale())
+
+
+## The Layers slider moved to `percent` (T-144 B): the value is kept for the next start. The file is written 0.5 s after the last change
+## (a wheel or a click leaves no drag to end) and when a drag ends (review item 6).
+func _on_terrain_opacity_changed(percent: float) -> void:
+	_settings.set_terrain_opacity(percent / 100.0)
+	_opacity_save_timer.start()
+
+
+func _on_terrain_opacity_drag_ended(_changed: bool) -> void:
+	_opacity_save_timer.stop()
+	_settings.save()
+
+
+func _on_opacity_save_due() -> void:
+	_settings.save()
 
 
 ## The Mode menu chose `mode`: the view changes and the choice is kept for the next start (T-144 A).
@@ -748,6 +767,16 @@ func _build_layers_dock() -> void:
 	_layers_panel.name = "LayersPanel"
 	_layers_panel.remove_requested.connect(request_remove_source)
 	layers.body().add_child(_layers_panel)
+	# The terrain opacity slider (T-144 B): the value is kept as the user moves it, and written to the settings file 0.5 s after the last change
+	# and when the drag ends (review item 6). One timer serves both.
+	_opacity_save_timer = Timer.new()
+	_opacity_save_timer.name = "TerrainOpacitySave"
+	_opacity_save_timer.one_shot = true
+	_opacity_save_timer.wait_time = OPACITY_SAVE_DELAY_S
+	_opacity_save_timer.timeout.connect(_on_opacity_save_due)
+	add_child(_opacity_save_timer)
+	_layers_panel.opacity_slider().value_changed.connect(_on_terrain_opacity_changed)
+	_layers_panel.opacity_slider().drag_ended.connect(_on_terrain_opacity_drag_ended)
 
 
 ## The Inspector dock holds the Inspector (T-143): the placeholder line goes, and the panel fills the dock. Its remove button asks

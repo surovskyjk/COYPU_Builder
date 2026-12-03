@@ -83,13 +83,19 @@ func focus_station(s: float) -> void:
 	_damped_anchor = _anchor
 
 
+## The point the camera looks at: the damped anchor plus the pan offset (T-144 B), as [method update] computes it.
+func focus_point() -> Vector3:
+	return _damped_anchor + _pan_offset
+
+
 func activated() -> void:
 	_damped_anchor = _target_anchor()
 
 
 func update(delta: float) -> void:
 	_damped_anchor = CameraRig.damp_vector(_damped_anchor, _target_anchor(), delta, FOLLOW_TAU_SEC)
-	var focus := _damped_anchor + _pan_offset
+	# The look-at point is [method focus_point], so the x-ray zone and the camera cannot disagree about it (T-144 B review item 4).
+	var focus := focus_point()
 
 	var direction := Vector3(cos(_pitch) * sin(_yaw), sin(_pitch), cos(_pitch) * cos(_yaw))
 	_camera.global_position = focus + direction * _distance

@@ -47,6 +47,8 @@ const INCOMPLETE_RETRY_MAX_SEC := 300.0
 const RELIEF_SOURCE := "relief"
 
 var _camera: Camera3D
+## Whether the tiles cast a shadow (T-144 B review item 3): off in X-ray, on in every other view.
+var _casts_shadow := true
 var _lists: Dictionary = {}          # level -> {Vector2i(ix, iy) -> {edge_m, tile_origin, valid_fraction}}
 var _revision := -1
 var _source_ids := PackedStringArray()
@@ -98,6 +100,7 @@ static func busy_backoff_sec(streak: int) -> float:
 
 func _ready() -> void:
 	EventBus.layers_changed.connect(_on_layers_changed)
+	EventBus.view_changed.connect(_on_view_changed)
 	EventBus.project_changed.connect(relist)
 	EventBus.backend_state_changed.connect(_on_backend_state_changed)
 	EventBus.source_boundaries_changed.connect(_on_source_boundaries_changed)
@@ -248,8 +251,15 @@ func _process(_delta: float) -> void:
 		Session.set_data_sources(_data_source_entries())
 
 
+## The tiles cast no shadow in X-ray, and cast again when X-ray ends (T-144 B review item 3). The tiles made later take the setting on creation.
+func _on_view_changed() -> void:
+	_casts_shadow = Session.view().mode() != ViewState.XRAY
+	for key: Vector3i in _tiles.keys():
+		(_tiles[key] as TerrainTile).set_casts_shadow(_casts_shadow)
+
+
 func _on_layers_changed() -> void:
-	visible = Session.layers().is_visible(LAYER_ID)
+	visible = _terrain_shown()
 	var imagery_on := _imagery_visible()
 	for key: Vector3i in _tiles.keys():
 		(_tiles[key] as TerrainTile).show_imagery(imagery_on)
@@ -674,6 +684,7 @@ func _install(job: Dictionary) -> void:
 	fresh.setup(key, job["origin"], job["edge_m"], job["revision"], job["heights"])
 	fresh.set_sources(job["source_ids"], job["source_index"], job["used_sources"])
 	fresh.set_arrays(job["arrays"])
+	fresh.set_casts_shadow(_casts_shadow)
 	fresh.show_imagery(_imagery_visible())
 	fresh.set_boundaries(_boundaries)
 	add_child(fresh)
@@ -807,7 +818,7 @@ func _covered(key: Vector3i, wanted: Dictionary, below: Dictionary) -> bool:
 ## tiles. The tiles are read in key order, so the order does not depend on the order they arrived in.
 func _data_source_entries() -> Array[Dictionary]:
 	var entries: Array[Dictionary] = []
-	if not Session.layers().is_visible(LAYER_ID):
+	if not _terrain_shown():
 		return entries  # a hidden terrain shows nothing, so it credits nothing
 	var terrain := {}                   # source id -> true
 	var imagery := PackedStringArray()  # imagery source ids, first seen first
@@ -866,6 +877,12 @@ static func _precedes(a: String, b: String, precedence: PackedStringArray) -> bo
 static func _rank(source_id: String, precedence: PackedStringArray) -> int:
 	var rank := precedence.find(source_id)
 	return rank if rank >= 0 else precedence.size()
+
+
+## Whether the terrain is drawn at all: its layer is visible and its opacity is not 0 (T-144 B). At 0 % the field is hidden, so a fully
+## transparent terrain costs no draw.
+func _terrain_shown() -> bool:
+	return Session.layers().is_visible(LAYER_ID) and Session.layers().opacity(LAYER_ID) > 0.0
 
 
 func _imagery_visible() -> bool:
