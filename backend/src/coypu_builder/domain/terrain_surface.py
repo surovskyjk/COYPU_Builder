@@ -492,10 +492,17 @@ class StackSource:
     surface_model: bool = False  # a surface model: display terrain only, skipped by bare-ground queries (F57)
 
 
+def precedence_key(resolution_m: float | None, from_provider: bool, recency: int) -> tuple[float, bool, int]:
+    """The sort key of one terrain source, least first: its resolution band, then a user's own file before a
+    provider, then the most recently imported (`recency`: the larger, the later). `order_sources` and the
+    project's `source.list` both sort by it (T-157)."""
+    return (resolution_band(resolution_m), from_provider, -recency)
+
+
 def order_sources(sources: Sequence[StackSource]) -> list[StackSource]:
     """Precedence order: finest declared resolution first (by `resolution_band`); within a band a user's own
     file before a provider (`from_provider`); then the most recently imported first."""
-    return sorted(sources, key=lambda s: (resolution_band(s.resolution_m), s.from_provider, -s.recency))
+    return sorted(sources, key=lambda s: precedence_key(s.resolution_m, s.from_provider, s.recency))
 
 
 def stack_from_sources(sources: Sequence[StackSource]) -> TerrainStack:

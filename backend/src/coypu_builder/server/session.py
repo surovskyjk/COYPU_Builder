@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import itertools
 from collections import OrderedDict
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -42,6 +43,24 @@ class RunEntry:
     trainset_id: EntityId | None = None
 
 
+@dataclass(frozen=True)
+class SourceWarning:
+    """A warning that names terrain sources (T-157): its text is rendered with the sources' current names, so
+    a rename changes the text and rebuilds nothing."""
+
+    template: str  # str.format text: {0}, {1}, ... stand for the names of source_ids, in order
+    source_ids: tuple[str, ...]
+    built_names: tuple[str, ...] = ()  # the names the sources had when the warning was made
+
+    def render(self, names: Mapping[str, str]) -> str:
+        """The text with each id's current name; an id missing from `names` keeps its build-time name."""
+        values = tuple(
+            names.get(source_id, self.built_names[index] if index < len(self.built_names) else source_id)
+            for index, source_id in enumerate(self.source_ids)
+        )
+        return self.template.format(*values)
+
+
 @dataclass
 class SourceEntry:
     dataset: SourceDataset
@@ -55,6 +74,8 @@ class SourceEntry:
     files: tuple[StoredFile, ...] = ()
     # The warnings this session raised on open; `warnings` ends with them.
     raised_on_open: tuple[str, ...] = ()
+    # False while the user hides the source: it is then out of every terrain and imagery result (T-157)
+    shown: bool = True
 
 
 @dataclass
@@ -68,7 +89,7 @@ class TerrainCache:
     baking: dict[tuple[int, int, int], Any] = field(default_factory=dict)  # tile bakes in flight
     coverage: tuple = ()  # per source: a bounds box or a shapely geometry
     source_ids: tuple[str, ...] = ()  # the stack's sources in precedence order: what `source_index` indexes
-    warnings: tuple[str, ...] = ()
+    warnings: tuple[SourceWarning, ...] = ()
     level_keys: dict[int, tuple[tuple[int, int], ...]] = field(default_factory=dict)
     meta: dict[tuple[int, int, int], tuple[tuple[float, float, float], float]] = field(default_factory=dict)
     tiles: OrderedDict[tuple[int, int, int, int], TerrainTile] = field(default_factory=OrderedDict)
@@ -150,7 +171,13 @@ class ProjectState:
 
     def _terrain_fingerprint(self) -> tuple:
         return tuple(
-            (source_id, id(entry), id(entry.payloads))
+            (
+                source_id,
+                id(entry),
+                id(entry.payloads),
+                entry.shown,
+                entry.dataset.settings.surface_model,
+            )
             for source_id, entry in self.sources.items()
             if entry.dataset.kind == SourceKind.TERRAIN
         )
@@ -159,7 +186,7 @@ class ProjectState:
         return (
             self.terrain_cache().revision,
             tuple(
-                (source_id, id(entry), id(entry.payloads))
+                (source_id, id(entry), id(entry.payloads), entry.shown)
                 for source_id, entry in self.sources.items()
                 if entry.dataset.kind == SourceKind.IMAGERY
             ),

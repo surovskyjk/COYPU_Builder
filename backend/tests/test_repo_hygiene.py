@@ -40,7 +40,7 @@ _KEY = re.compile(r"""^\s*(?:"([^"]+)"|'([^']+)'|([A-Za-z][A-Za-z0-9_-]*))\s*:\s
 
 
 def _frontmatter(text: str) -> list[str]:
-    lines = text.lstrip("﻿").splitlines()
+    lines = text.lstrip("\ufeff").splitlines()
     while lines and not lines[0].strip():
         lines.pop(0)
     if not lines or lines[0].strip() != "---":

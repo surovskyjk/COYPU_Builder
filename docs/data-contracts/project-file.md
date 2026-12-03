@@ -34,9 +34,11 @@ Rows of each kind in `entity`:
 - **`stops`:** one row with `id` `"stops"`. `data` is the list of `Stop`.
 
 `source_dataset` rows: `data` is `{"dataset": <SourceDataset>, "warnings": [...], "resolution_m": number |
-null, "clip": <ClipRegion> | null}`. The clip is the one the import used, which is also `dataset.settings.clip`.
-A reader refuses the row if the two differ, and refuses a `ProviderOrigin` whose provider id is not usable as a
-cache folder name.
+null, "clip": <ClipRegion> | null, "shown": bool}`. The clip is the one the import used, which is also
+`dataset.settings.clip`. A reader refuses the row if the two differ, and refuses a `ProviderOrigin` whose
+provider id is not usable as a cache folder name. `shown` is `false` while the user hides the source (T-157);
+a row without the key, written before T-157, reads as `true`, and a `shown` that is not a JSON boolean refuses
+the file as damaged.
 
 `source_file` rows: one per embedded file, and `ordinal` numbers them from 0 within the source. **Input rows come
 first** (`companion_of` NULL), in the order of the source's `FileOrigin.paths`. Then come the companions, each with
@@ -327,6 +329,9 @@ large for the reader), "a value is not valid", "a required field is missing", "t
 
 ## Sources
 
+- **Edits.** A user may rename a source, and change a file source's attribution, licence and surface-model
+  flag, and hide or show it (T-157). Each edit is saved and restored on open, as is a removed source (it has no
+  rows). A provider source keeps the attribution, licence and surface-model flag its provider gives.
 - **A file source** is saved with its `source_dataset` record and its `source_file` rows. On open, its files are
   extracted into the new store, and the reader runs again on the copies with the recorded settings, clip and
   licence, reconciled against the recorded objects. Matched keys keep their GUIDs, the dataset keeps its id,

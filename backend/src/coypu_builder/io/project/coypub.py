@@ -109,6 +109,7 @@ class StoredSource:
     warnings: tuple[str, ...] = ()
     resolution_m: float | None = None
     files: tuple[StoredFile, ...] = ()  # a file source's inputs, then their companions (A2 decision 1)
+    shown: bool = True  # False while the user hides the source (T-157); a file without the key shows it
 
 
 @dataclass(frozen=True)
@@ -249,7 +250,12 @@ def _insert_rows(conn: sqlite3.Connection, document: ProjectDocument, saved_at: 
         clip, clip_blobs = codec.encode(dataset_value.settings.clip, prefix=f"{source_id}/clip/")
         if dataset_blobs or clip_blobs:
             raise TypeError("a source record holds no arrays")
-        data = {"dataset": dataset, "warnings": list(stored.warnings), "resolution_m": stored.resolution_m}
+        data = {
+            "dataset": dataset,
+            "warnings": list(stored.warnings),
+            "resolution_m": stored.resolution_m,
+            "shown": stored.shown,
+        }
         data["clip"] = clip
         _insert(
             conn,
@@ -644,6 +650,9 @@ def _decode_sources(
             resolution = data["resolution_m"]
             resolution = None if resolution is None else float(resolution)
             warnings = _strings(data["warnings"])
+            shown = data.get("shown", True)  # a file from before T-157 has no key: every source is shown
+        if not isinstance(shown, bool):
+            raise _damaged(name, "source_dataset", "a source's shown flag is not true or false")
         if dataset.id != source_id or dataset.settings.clip != clip:
             raise _damaged(name, "source_dataset", "a source record does not match its own settings")
         if not _reader_name_usable(dataset.format_id):
@@ -655,7 +664,7 @@ def _decode_sources(
                 raise _damaged(name, "source_dataset", "a provider id is not usable") from None
         files = file_rows.get(source_id, ())
         _check_source_files(name, dataset, files)
-        sources[source_id] = StoredSource(dataset, warnings, resolution, files)
+        sources[source_id] = StoredSource(dataset, warnings, resolution, files, shown)
     if set(file_rows) - set(sources):
         raise _damaged(name, "source_file", "a file belongs to a source the file does not hold")
     return sources

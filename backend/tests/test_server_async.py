@@ -370,6 +370,9 @@ def test_the_method_registry_says_what_changes_state_and_what_can_be_busy():
         "trainset.create",
         "project.save",
         "project.open",
+        "source.update",
+        "source.remove",
+        "alignment.update",
     }
     for spec in METHODS:
         if inspect.iscoroutinefunction(handlers.DISPATCH[spec.name]):

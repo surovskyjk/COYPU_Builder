@@ -46,4 +46,4 @@ target-version = "py313"
 src = ["src", "tests", "../tools"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B", "NPY"]
+select = ["E", "F", "W", "I", "UP", "B", "NPY", "PLE2502"]  # PLE2502: no bidi control

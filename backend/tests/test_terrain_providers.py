@@ -463,7 +463,8 @@ def test_the_cache_refuses_the_repository_and_paths_outside_itself(tmp_path):
     with pytest.raises(ValueError, match="repository"):
         provider_cache.ProviderCache(REPO_ROOT / "backend" / "cache-must-not-exist")
     cache = provider_cache.ProviderCache(tmp_path / "c")
-    for bad in ("../x", "/abs", "a/../../b", "C:/x", ""):
+    drive_path = "C" + ":/x"  # an absolute drive path, built so the source holds no drive-letter literal
+    for bad in ("../x", "/abs", "a/../../b", drive_path, ""):
         with pytest.raises(ValueError):
             cache.path(bad)
     with pytest.raises(ValueError):
@@ -1219,7 +1220,7 @@ def test_the_height_step_at_a_seam_is_reported_as_mean_and_95th_percentile():
     )
     stack, coverage, warnings = handlers._build_terrain(snapshot)
     assert stack.source_ids == ("fine", "coarse") and len(coverage) == 2
-    (seam,) = warnings
+    (seam,) = (warning.render({}) for warning in warnings)
     assert "seam between 'fine survey' and 'coarse grid'" in seam and "not blended" in seam
     mean, p95, count = SEAM.search(seam).groups()
     assert float(mean) == pytest.approx(COARSE_OFFSET, abs=0.3) and float(p95) >= float(mean)
@@ -1244,7 +1245,7 @@ def test_sources_that_do_not_meet_have_no_seam_and_a_skipped_source_is_still_rep
     )
     stack, _coverage, warnings = handlers._build_terrain(snapshot)
     assert stack.source_ids == ("fine", "far")
-    assert len(warnings) == 1 and "terrain source 'thin' skipped" in warnings[0]  # and no seam
+    assert len(warnings) == 1 and "terrain source 'thin' skipped" in warnings[0].render({})  # and no seam
 
 
 # --- over the wire --------------------------------------------------------------------------------

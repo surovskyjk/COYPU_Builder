@@ -124,6 +124,23 @@ its hash changed; a new key gets a fresh GUID; a key missing from the new import
 keeps the source's id, replaces its record and payloads, and leaves the old state untouched if it fails.
 `reimport_of` must name a source of the same kind and format.
 
+## Editing a source
+
+T-157 lets the user edit an imported source without re-importing it. `source.update` changes the name; a file
+source's attribution, licence and surface-model flag; and the `shown` flag. `source.remove` removes a source.
+`alignment.update` changes an alignment's name and its idealised flag. Nothing geometric is editable: not the
+settings an import used (other than `surface_model`), not the CRS, the clip or a station.
+
+- A provider source's attribution, licence and surface-model flag come from the provider, and `source.list`
+  names them in `read_only`. Each refused field is `E_BAD_PARAMS`, and the call changes nothing.
+- A name, attribution or licence gives no new terrain or imagery revision. The surface-model flag, and the
+  shown flag of a terrain source, give a new terrain revision; the shown flag of an imagery source gives a
+  new imagery revision. A hidden source is left out of the display tiles, the source map, the seam warnings,
+  every ground query, the imagery layers, and the attributions and notices of `imagery.tiles` (review 3).
+- A terrain warning names its sources by their current names: the build keeps each source's name when it
+  was made, and the answer renders the text with the names the project holds now.
+- Every edit marks the project unsaved. The project file on disk changes only at the next save.
+
 ## Readers and providers
 
 A `SourceReader` has `format_id`, `kinds`, `suffixes`, `sniff(path)`, `inspect(path)` and

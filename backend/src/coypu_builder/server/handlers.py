@@ -8,6 +8,7 @@ import json
 import math
 import sqlite3
 import time
+import unicodedata
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -54,6 +55,7 @@ from coypu_builder.domain.terrain import TerrainGrid, TerrainPoints, TerrainTin
 from coypu_builder.domain.terrain_surface import (
     StackSource,
     TerrainStack,
+    precedence_key,
     source_resolution_m,
     stack_from_sources,
     surface_for_source,
@@ -128,6 +130,7 @@ from coypu_builder.protocol.messages import (
     AlignmentSummary,
     AlignmentTrackMeshParams,
     AlignmentTrackMeshResult,
+    AlignmentUpdateParams,
     BasePointDTO,
     BBoxClipDTO,
     CarSpecDTO,
@@ -182,7 +185,10 @@ from coypu_builder.protocol.messages import (
     SourceDatasetDTO,
     SourceGetParams,
     SourceListResult,
+    SourceRemoveParams,
+    SourceRemoveResult,
     SourceSummary,
+    SourceUpdateParams,
     StopDTO,
     TerrainTileInfo,
     TerrainTileParams,
@@ -205,6 +211,7 @@ from coypu_builder.server.session import (
     RunEntry,
     Session,
     SourceEntry,
+    SourceWarning,
     TerrainCache,
 )
 
@@ -262,19 +269,22 @@ def _base_point_dto(base: BasePoint | None) -> BasePointDTO | None:
     return BasePointDTO(base.easting, base.northing, base.height) if base is not None else None
 
 
+def _alignment_summary(alignment_id: str, entry: AlignmentEntry) -> AlignmentSummary:
+    return AlignmentSummary(
+        alignment_id=alignment_id,
+        name=entry.alignment.name,
+        mode=entry.alignment.mode.value,
+        station_start=entry.alignment.station_start,
+        station_end=entry.alignment.station_end,
+        length=entry.alignment.length,
+        warnings=entry.warnings,
+        profile_idealised=entry.profile_idealised,
+    )
+
+
 def _project_info(project: ProjectState) -> ProjectInfoResult:
     summaries = tuple(
-        AlignmentSummary(
-            alignment_id=alignment_id,
-            name=entry.alignment.name,
-            mode=entry.alignment.mode.value,
-            station_start=entry.alignment.station_start,
-            station_end=entry.alignment.station_end,
-            length=entry.alignment.length,
-            warnings=entry.warnings,
-            profile_idealised=entry.profile_idealised,
-        )
-        for alignment_id, entry in project.alignments.items()
+        _alignment_summary(alignment_id, entry) for alignment_id, entry in project.alignments.items()
     )
     return ProjectInfoResult(
         project_id=project.project_id,
@@ -312,19 +322,24 @@ def handle_session_ping(session: Session, params: dict[str, Any] | None) -> Hand
     return msgspec.to_builtins(result), {}
 
 
+def _unpin_provider_source(source_id: str, entry: SourceEntry) -> None:
+    """Unpin, in its provider's cache, the file of one provider source (T-133)."""
+    origin = entry.dataset.origin
+    if isinstance(origin, ProviderOrigin):
+        try:
+            cache_dir = provider_cache.provider_cache_dir(origin.provider_id)
+        except ValueError:
+            return  # an unusable id never had a cache folder, so nothing is pinned under it
+        provider_cache.ProviderCache(cache_dir).unpin(source_id)
+
+
 def release_provider_pins(project: ProjectState | None) -> None:
     """Unpin, in the provider caches, the files of every provider source of `project` (T-133).
     A replaced or closed project keeps none of them: the cache may then evict those files again."""
     if project is None:
         return
     for source_id, entry in project.sources.items():
-        origin = entry.dataset.origin
-        if isinstance(origin, ProviderOrigin):
-            try:
-                cache_dir = provider_cache.provider_cache_dir(origin.provider_id)
-            except ValueError:
-                continue  # an unusable id never had a cache folder, so nothing is pinned under it
-            provider_cache.ProviderCache(cache_dir).unpin(source_id)
+        _unpin_provider_source(source_id, entry)
 
 
 def release_project(project: ProjectState | None) -> None:
@@ -396,7 +411,9 @@ def mark_dirty(session: Session, method: str) -> None:
 def content_snapshot(session: Session) -> tuple | None:
     """The project's contents as the objects that hold them.
     A change replaces an object, so comparing the objects with `is` finds it.
-    See `mark_dirty_after_failure`."""
+    `source.update` and `alignment.update` are the exception (T-157): they change an entry in place, so the
+    snapshot cannot see them. Both check every field before the first assignment, so a refused call changes
+    nothing and needs no dirty check after it. See `mark_dirty_after_failure`."""
     project = session.project
     if project is None:
         return None
@@ -479,7 +496,7 @@ def _document_of(project: ProjectState, name: str) -> coypub.ProjectDocument:
         stops=project.stops,
         sources={
             source_id: coypub.StoredSource(
-                entry.dataset, _saved_warnings(entry), entry.resolution_m, entry.files
+                entry.dataset, _saved_warnings(entry), entry.resolution_m, entry.files, entry.shown
             )
             for source_id, entry in project.sources.items()
         },
@@ -525,6 +542,7 @@ def _unavailable(stored: coypub.StoredSource, kept: tuple[str, ...], notice: str
         available=False,
         files=stored.files,
         raised_on_open=(notice,),
+        shown=stored.shown,
     )
 
 
@@ -577,11 +595,16 @@ def _reopen_source(
                 previous=dataset,
             )
             origin_record = outcome.dataset.origin
+        # The recorded name, attribution and licence are kept exactly, empty text included (review 1): the
+        # runner would turn an empty licence into the reader's hint or "unknown".
         reread = replace(
             outcome.dataset,
             origin=origin_record,
             imported_at=dataset.imported_at,
             tool_version=dataset.tool_version,
+            name=dataset.name,
+            attribution=dataset.attribution,
+            licence=dataset.licence,
         )
         changed = len(outcome.reconciliation.added) + len(outcome.reconciliation.changed)
         changed += len(outcome.reconciliation.removed)
@@ -606,6 +629,7 @@ def _reopen_source(
         available=True,
         files=stored.files,
         raised_on_open=raised_now,
+        shown=stored.shown,
     )
     return entry, outcome
 
@@ -1442,8 +1466,16 @@ def _store_import(project: ProjectState, outcome, coverage) -> HandlerResult:
 
         shapely.prepare(coverage)  # here on the loop, so worker threads never prepare it concurrently
     dataset = outcome.dataset
+    # A re-import replaces the entry, and the entry keeps the user's hiding (T-157).
+    earlier = project.sources.get(dataset.id)
     project.sources[dataset.id] = SourceEntry(
-        dataset, outcome.payloads, outcome.warnings, coverage, outcome.resolution_m, files=outcome.files
+        dataset,
+        outcome.payloads,
+        outcome.warnings,
+        coverage,
+        outcome.resolution_m,
+        files=outcome.files,
+        shown=True if earlier is None else earlier.shown,
     )
     if project.store is not None:
         # A re-import leaves no earlier copy behind (review decision 12).
@@ -1470,33 +1502,200 @@ def _store_import(project: ProjectState, outcome, coverage) -> HandlerResult:
     return msgspec.to_builtins(result), {}
 
 
+def _finest_layer_m(source_id: str, entry: SourceEntry) -> float:
+    """The finest declared resolution of an imagery source's layers; a source with no payload is the coarsest.
+    Reads no pixels: a layer only describes its payload."""
+    finest = math.inf
+    for record in entry.dataset.objects:
+        payload = entry.payloads.get(record.id)
+        if payload is None:
+            continue
+        try:
+            layer = layer_for_payload(source_id, payload)
+        except ValueError:
+            continue
+        finest = min(finest, float(layer.resolution_m))
+    return finest
+
+
+def _source_order(project: ProjectState) -> list[tuple[str, SourceEntry]]:
+    """The sources as `source.list` answers them (T-157): terrain in precedence order (`precedence_key`,
+    hidden and unavailable sources included), then imagery in composition order (the finest layer first, the
+    newest import first among equals), then every other kind in import order."""
+    terrain: list[tuple[tuple[float, bool, int], str, SourceEntry]] = []
+    imagery: list[tuple[tuple[float, int], str, SourceEntry]] = []
+    other: list[tuple[str, SourceEntry]] = []
+    for recency, (source_id, entry) in enumerate(project.sources.items()):
+        kind = entry.dataset.kind
+        if kind == SourceKind.TERRAIN:
+            from_provider = isinstance(entry.dataset.origin, ProviderOrigin)
+            key = precedence_key(entry.resolution_m, from_provider, recency)
+            terrain.append((key, source_id, entry))
+        elif kind == SourceKind.IMAGERY:
+            imagery.append(((_finest_layer_m(source_id, entry), -recency), source_id, entry))
+        else:
+            other.append((source_id, entry))
+    terrain.sort(key=lambda item: item[0])
+    imagery.sort(key=lambda item: item[0])
+    ordered = [(source_id, entry) for _, source_id, entry in terrain]
+    ordered += [(source_id, entry) for _, source_id, entry in imagery]
+    return ordered + other
+
+
+def _read_only(entry: SourceEntry) -> tuple[str, ...]:
+    """The fields `source.update` refuses for this source (T-157): a provider's attribution, licence and
+    surface-model flag come from the provider, and a surface-model flag applies to terrain only."""
+    provider = isinstance(entry.dataset.origin, ProviderOrigin)
+    fields: list[str] = []
+    if provider:
+        fields += ["attribution", "licence"]
+    if provider or entry.dataset.kind != SourceKind.TERRAIN:
+        fields.append("surface_model")
+    return tuple(fields)
+
+
+def _source_summary(entry: SourceEntry) -> SourceSummary:
+    dataset = entry.dataset
+    terrain = dataset.kind == SourceKind.TERRAIN
+    return SourceSummary(
+        id=dataset.id,
+        kind=dataset.kind.value,
+        name=dataset.name,
+        format_id=dataset.format_id,
+        object_count=len(dataset.objects),
+        imported_at=dataset.imported_at,
+        attribution=dataset.attribution,
+        licence=dataset.licence,
+        surface_model=dataset.settings.surface_model,
+        available=entry.available,
+        shown=entry.shown,
+        resolution_m=entry.resolution_m if terrain else None,
+        read_only=_read_only(entry),
+    )
+
+
 def handle_source_list(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     project = _require_project(session)
-    summaries = tuple(
-        SourceSummary(
-            id=entry.dataset.id,
-            kind=entry.dataset.kind.value,
-            name=entry.dataset.name,
-            format_id=entry.dataset.format_id,
-            object_count=len(entry.dataset.objects),
-            imported_at=entry.dataset.imported_at,
-            attribution=entry.dataset.attribution,
-            licence=entry.dataset.licence,
-            surface_model=entry.dataset.settings.surface_model,
-            available=entry.available,
-        )
-        for entry in project.sources.values()
-    )
+    summaries = tuple(_source_summary(entry) for _, entry in _source_order(project))
     return msgspec.to_builtins(SourceListResult(sources=summaries)), {}
+
+
+def _source_entry(project: ProjectState, source_id: str) -> SourceEntry:
+    entry = project.sources.get(source_id)
+    if entry is None:
+        raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown source_id '{source_id}'")
+    return entry
 
 
 def handle_source_get(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     project = _require_project(session)
     req = _convert(params, SourceGetParams)
-    entry = project.sources.get(req.source_id)
-    if entry is None:
-        raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown source_id '{req.source_id}'")
-    return msgspec.to_builtins(_dataset_dto(entry)), {}
+    return msgspec.to_builtins(_dataset_dto(_source_entry(project, req.source_id))), {}
+
+
+# Control, line and paragraph separators, and the bidi controls U+202A-U+202E and U+2066-U+2069 (review 5).
+REFUSED_CATEGORIES = frozenset({"Cc", "Zl", "Zp"})
+BIDI_CONTROLS = frozenset(range(0x202A, 0x202F)) | frozenset(range(0x2066, 0x206A))
+
+
+def _refused_character(character: str) -> bool:
+    return unicodedata.category(character) in REFUSED_CATEGORIES or ord(character) in BIDI_CONTROLS
+
+
+def _checked_text(raw: str, field: str, *, minimum: int, maximum: int, visible: bool = False) -> str:
+    """The stored form of a user's text (T-157): stripped, `minimum` to `maximum` characters, and none of
+    the refused characters (a control, a line or paragraph separator, a bidi control). A name (`visible`)
+    also needs one character that is neither whitespace nor a format character (Cf), so text of
+    zero-width characters is refused. Raises `E_BAD_PARAMS` otherwise."""
+    text = raw.strip()
+    if not minimum <= len(text) <= maximum:
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS, f"{field} must be {minimum} to {maximum} characters, got {len(text)}"
+        )
+    if any(_refused_character(character) for character in text):
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS,
+            f"{field} must not hold a control character, a line or paragraph separator, or a bidirectional "
+            "control character",
+        )
+    if visible and not any(not c.isspace() and unicodedata.category(c) != "Cf" for c in text):
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"{field} must hold at least one visible character")
+    return text
+
+
+READ_ONLY_WORDS = {"attribution": "attribution", "licence": "licence", "surface_model": "surface-model flag"}
+
+
+def _read_only_refusal(entry: SourceEntry, field_name: str) -> str:
+    """The sentence `source.update` gives for a field the source's `read_only` names (review decision 6).
+    A surface-model flag of a source that is not terrain is named as absent; any other field as the
+    provider's."""
+    name = entry.dataset.name
+    if field_name == "surface_model" and entry.dataset.kind != SourceKind.TERRAIN:
+        return f"'{name}' is not a terrain source, so it has no surface-model flag"
+    return f"'{name}': its {READ_ONLY_WORDS[field_name]} comes from its provider and cannot be changed"
+
+
+def handle_source_update(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """Every given field is checked before anything changes, so a refused call leaves the project as it was
+    (T-157). A name, attribution or licence replaces the dataset's record on the same entry and gives no new
+    revision; the surface-model flag and the shown flag give a new terrain revision (see `source.update`).
+    The entry is changed in place, which `content_snapshot` cannot see, so every check comes before the first
+    assignment (review decision 8)."""
+    project = _require_project(session)
+    req = _convert(params, SourceUpdateParams)
+    entry = _source_entry(project, req.source_id)
+    if all(value is None for value in (req.name, req.attribution, req.licence, req.surface_model, req.shown)):
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "nothing to change: give at least one field")
+    read_only = _read_only(entry)
+    given = (("attribution", req.attribution), ("licence", req.licence), ("surface_model", req.surface_model))
+    for field_name, value in given:
+        if value is not None and field_name in read_only:
+            raise ProtocolError(ErrorCode.BAD_PARAMS, _read_only_refusal(entry, field_name))
+    dataset = entry.dataset
+    changes: dict[str, Any] = {}
+    if req.name is not None:
+        changes["name"] = _checked_text(req.name, "name", minimum=1, maximum=120, visible=True)
+    if req.attribution is not None:
+        changes["attribution"] = _checked_text(req.attribution, "attribution", minimum=0, maximum=500)
+    if req.licence is not None:
+        changes["licence"] = _checked_text(req.licence, "licence", minimum=0, maximum=120)
+    surface_changed = req.surface_model is not None and req.surface_model != dataset.settings.surface_model
+    if surface_changed:
+        changes["settings"] = replace(dataset.settings, surface_model=req.surface_model)
+    shown_changed = req.shown is not None and req.shown != entry.shown
+
+    # The first change: every check above has passed, so nothing below can refuse (review decision 8).
+    if changes:
+        entry.dataset = replace(dataset, **changes)
+    filled = project.imagery.layers is not None
+    if "attribution" in changes and filled and req.source_id in project.imagery.attributions:
+        project.imagery.attributions[req.source_id] = changes["attribution"]  # the filled cache, in place
+    if shown_changed:
+        entry.shown = req.shown
+    if dataset.kind == SourceKind.TERRAIN and (surface_changed or shown_changed):
+        project.invalidate_terrain()
+    elif dataset.kind == SourceKind.IMAGERY and shown_changed:
+        project.invalidate_imagery()
+    return msgspec.to_builtins(_source_summary(entry)), {}
+
+
+def handle_source_remove(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """Removes the source from the project (T-157). The file on disk is untouched until the next save; the
+    working copies no source uses any more are discarded, as an import does."""
+    project = _require_project(session)
+    req = _convert(params, SourceRemoveParams)
+    entry = _source_entry(project, req.source_id)
+    kind = entry.dataset.kind
+    _unpin_provider_source(req.source_id, entry)
+    del project.sources[req.source_id]
+    if kind == SourceKind.TERRAIN:
+        project.invalidate_terrain()
+    elif kind == SourceKind.IMAGERY:
+        project.invalidate_imagery()
+    if project.store is not None:
+        project.store.prune(_used_groups(project))
+    return msgspec.to_builtins(SourceRemoveResult(source_id=req.source_id, kind=kind.value)), {}
 
 
 def handle_plugins_list(session: Session, params: dict[str, Any] | None) -> HandlerResult:
@@ -1798,6 +1997,7 @@ async def handle_alignment_ground_profile(session: Session, params: dict[str, An
         project.sources[source_id].dataset.name if source_id in project.sources else source_id
         for source_id in cache.source_ids
     )
+    warnings = _rendered_warnings(project, cache)
 
     def work() -> HandlerResult:
         profile = ground_profile(
@@ -1826,11 +2026,31 @@ async def handle_alignment_ground_profile(session: Session, params: dict[str, An
             source_ids=cache.source_ids,
             source_names=source_names,
             attributions=attributions,
-            warnings=cache.warnings,
+            warnings=warnings,
         )
         return msgspec.to_builtins(result), blobs
 
     return await _offload(session, work)
+
+
+def handle_alignment_update(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """A name or the idealised flag of an alignment (T-157). Nothing geometric changes: the alignment's
+    frames and track mesh are the same before and after. The entry is changed in place, so the name is checked
+    before the first assignment (review decision 8)."""
+    project = _require_project(session)
+    req = _convert(params, AlignmentUpdateParams)
+    entry = project.alignments.get(req.alignment_id)
+    if entry is None:
+        raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown alignment_id '{req.alignment_id}'")
+    if req.name is None and req.profile_idealised is None:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "nothing to change: give at least one field")
+    name = None if req.name is None else _checked_text(req.name, "name", minimum=1, maximum=120, visible=True)
+    # The first change: the name has passed its checks, so nothing below can refuse (review decision 8).
+    if name is not None:
+        entry.alignment = replace(entry.alignment, name=name)
+    if req.profile_idealised is not None:
+        entry.profile_idealised = req.profile_idealised
+    return msgspec.to_builtins(_alignment_summary(req.alignment_id, entry)), {}
 
 
 # --- terrain display tiles (T-132) -----------------------------------------------------------------------
@@ -1872,8 +2092,8 @@ def _terrain_snapshot(project: ProjectState) -> tuple[tuple, ...]:
     `surface_model` is the dataset's setting (F57)."""
     snapshot = []
     for recency, (source_id, entry) in enumerate(project.sources.items()):
-        if entry.dataset.kind != SourceKind.TERRAIN or not entry.available:
-            continue  # a source a project file opened without its data stays out of the stack (T-145, A2)
+        if entry.dataset.kind != SourceKind.TERRAIN or not entry.available or not entry.shown:
+            continue  # unavailable (T-145, A2) and hidden (T-157) sources stay out of the stack
         payloads = [
             entry.payloads[o.id]
             for o in entry.dataset.objects
@@ -1926,11 +2146,11 @@ def _seam_points(area, resolution_m: float | None) -> np.ndarray | None:
 
 def _seam_warnings(
     stack: TerrainStack, names: dict[str, str], resolutions: dict[str, float | None], areas
-) -> list[str]:
+) -> list[SourceWarning]:
     """For each source and each source below it: the height step along the boundary of the upper one's
     coverage, where both have data (mean and 95th percentile of the absolute difference).
     The tiles are not blended (Phase 1); this tells a user how large the step they will see is."""
-    out: list[str] = []
+    out: list[SourceWarning] = []
     ids = stack.source_ids
     for upper, upper_id in enumerate(ids):
         area = areas.get(upper_id)
@@ -1944,15 +2164,16 @@ def _seam_warnings(
             if not both.any():
                 continue
             step = np.abs(upper_h[both] - lower_h[both])
-            out.append(
-                f"seam between '{names[upper_id]}' and '{names[ids[lower]]}' (heights are not blended): "
-                f"|dH| mean {step.mean():.2f} m, 95th percentile {np.percentile(step, 95):.2f} m "
-                f"over {int(both.sum())} points along the boundary of '{names[upper_id]}'"
+            template = (
+                "seam between '{0}' and '{1}' (heights are not blended): |dH| mean "
+                f"{step.mean():.2f} m, 95th percentile {np.percentile(step, 95):.2f} m "
+                f"over {int(both.sum())} points along the boundary of '{{0}}'"
             )
+            out.append(SourceWarning(template, (upper_id, ids[lower]), (names[upper_id], names[ids[lower]])))
     return out
 
 
-def _build_terrain(snapshot) -> tuple[TerrainStack, tuple, tuple[str, ...]]:
+def _build_terrain(snapshot) -> tuple[TerrainStack, tuple, tuple[SourceWarning, ...]]:
     """Blocking: the stack, per-source coverage and warnings.
     A source that cannot be triangulated is skipped with a warning.
     A source's point triangles are cut to its import clip (centroid test) and to edges of at most 30 m.
@@ -1962,7 +2183,7 @@ def _build_terrain(snapshot) -> tuple[TerrainStack, tuple, tuple[str, ...]]:
     Runs in a worker thread (the triangulation releases the GIL)."""
     sources: list[StackSource] = []
     coverage = []
-    warnings = []
+    warnings: list[SourceWarning] = []
     names: dict[str, str] = {}
     resolutions: dict[str, float | None] = {}
     areas: dict[str, object | None] = {}
@@ -1970,7 +2191,8 @@ def _build_terrain(snapshot) -> tuple[TerrainStack, tuple, tuple[str, ...]]:
         try:
             surface = surface_for_source(payloads, inside=_clip_test(clip))
         except ValueError as exc:
-            warnings.append(f"terrain source '{name}' skipped: {exc}")
+            reason = str(exc).replace("{", "{{").replace("}", "}}")  # the reason is text, never a template
+            warnings.append(SourceWarning(f"terrain source '{{0}}' skipped: {reason}", (source_id,), (name,)))
             continue
         if resolution is None:
             resolution = source_resolution_m(payloads)  # a source that was set without an import
@@ -1998,6 +2220,13 @@ async def _build_into(session: Session, project: ProjectState, cache: TerrainCac
     # current cache, so filling it cannot make stale data current.
     cache.stack, cache.coverage, cache.warnings = stack, coverage, warnings
     cache.source_ids = stack.source_ids
+
+
+def _rendered_warnings(project: ProjectState, cache: TerrainCache) -> tuple[str, ...]:
+    """The terrain build's warnings with each source's current name (T-157): a rename shows at once, and the
+    text of an unchanged name is what the build wrote."""
+    names = {source_id: entry.dataset.name for source_id, entry in project.sources.items()}
+    return tuple(warning.render(names) for warning in cache.warnings)
 
 
 async def _ensure_terrain(session: Session, project: ProjectState) -> TerrainCache:
@@ -2109,7 +2338,7 @@ async def handle_terrain_tiles(session: Session, params: dict[str, Any] | None) 
         level=level,
         revision=cache.revision,
         tiles=tuple(infos),
-        warnings=cache.warnings,
+        warnings=_rendered_warnings(project, cache),
         source_ids=cache.source_ids,
     )
     return msgspec.to_builtins(result), {}
@@ -2171,13 +2400,14 @@ def _prepare_imagery(project: ProjectState) -> ImageryCache:
     attributions: dict[str, str] = {}
     notices: dict[str, tuple[str, ...]] = {}
     for source_id, entry in project.sources.items():
-        if entry.dataset.kind in (SourceKind.TERRAIN, SourceKind.IMAGERY):
+        if entry.dataset.kind in (SourceKind.TERRAIN, SourceKind.IMAGERY) and entry.shown:
+            # A hidden source shows nothing in the view, so it has no attribution or notice (review 3).
             attributions[source_id] = entry.dataset.attribution
             notices[source_id] = _notices_for(entry.dataset.origin)
     layers: list[ImageryLayer] = []
     for source_id, entry in reversed(list(project.sources.items())):
-        if entry.dataset.kind != SourceKind.IMAGERY or not entry.available:
-            continue
+        if entry.dataset.kind != SourceKind.IMAGERY or not entry.available or not entry.shown:
+            continue  # a hidden imagery source takes no part in draping (T-157)
         for record in entry.dataset.objects:
             payload = entry.payloads.get(record.id)
             if payload is not None:
@@ -2507,12 +2737,15 @@ DISPATCH: dict[str, Handler] = {
     "import.run": handle_import_run,
     "source.list": handle_source_list,
     "source.get": handle_source_get,
+    "source.update": handle_source_update,
+    "source.remove": handle_source_remove,
     "plugins.list": handle_plugins_list,
     "crs.search": handle_crs_search,
     "import.formats": handle_import_formats,
     "alignment.frame_table": handle_alignment_frame_table,
     "alignment.track_mesh": handle_alignment_track_mesh,
     "alignment.ground_profile": handle_alignment_ground_profile,
+    "alignment.update": handle_alignment_update,
     "terrain.tiles": handle_terrain_tiles,
     "terrain.tile": handle_terrain_tile,
     "imagery.tiles": handle_imagery_tiles,

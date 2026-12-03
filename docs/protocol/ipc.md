@@ -398,7 +398,7 @@ Import a context-data source with the confirmed `settings`, exactly as given exc
 
 **Stability**: `experimental`  ·  **Changes state**: no
 
-List the context-data sources imported into the current project, one summary each. `available` is false for a source a project file opened without its data (see `project.open`).
+List the context-data sources of the current project, one summary each, in this order: terrain sources in precedence order (the finest resolution band first, then a user's file before a provider's data, then the newest import first), imagery sources finest layer first (the newest import first among equals), and every other kind in import order. Hidden and unavailable sources keep their place. `shown` is false while the user hides the source; `resolution_m` is a terrain source's recorded resolution [m] and null for other kinds; `read_only` names the fields that `source.update` refuses for the source. `available` is false for a source a project file opened without its data (see `project.open`).
 
 **Params**
 
@@ -445,6 +445,64 @@ Fetch one source's full provenance record: origin with file hashes, the settings
 | `objects` | `tuple[ObjectRecordDTO, ...]` | required |
 | `warnings` | `tuple[str, ...]` | `()` |
 | `resolution_m` | `float | None` | `None` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
+
+### `source.update`
+
+**Stability**: `experimental`  ·  **Changes state**: yes
+
+Change one source's name, attribution, licence, surface-model flag or shown flag, and return its summary. A name, attribution or licence is metadata: it gives no new terrain or imagery revision and rebuilds nothing. The surface-model flag of a terrain source, and its shown flag, give a new terrain revision, and with it a new imagery revision; a hidden terrain source is left out of every terrain and imagery result. Hiding an imagery source gives a new imagery revision only. A field the source's `read_only` names, and an invalid value, is refused and changes nothing. The project becomes unsaved.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `source_id` | `str` | required |
+| `name` | `str | None` | `None` |
+| `attribution` | `str | None` | `None` |
+| `licence` | `str | None` | `None` |
+| `surface_model` | `bool | None` | `None` |
+| `shown` | `bool | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `kind` | `str` | required |
+| `name` | `str` | required |
+| `format_id` | `str` | required |
+| `object_count` | `int` | required |
+| `imported_at` | `str` | required |
+| `attribution` | `str` | required |
+| `licence` | `str` | `''` |
+| `surface_model` | `bool` | `False` |
+| `available` | `bool` | `True` |
+| `shown` | `bool` | `True` |
+| `resolution_m` | `float | None` | `None` |
+| `read_only` | `tuple[str, ...]` | `()` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
+
+### `source.remove`
+
+**Stability**: `experimental`  ·  **Changes state**: yes
+
+Remove one imported source from the project and return its id and kind. A terrain source gives a new terrain revision, an imagery source a new imagery revision, and the working copies that no other source uses are discarded. The project file on disk is unchanged until the next save, so reopening without saving brings the source back. The project becomes unsaved.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `source_id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `source_id` | `str` | required |
+| `kind` | `str` | required |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
 
@@ -786,6 +844,35 @@ Write the corridor envelope -- a buffer polygon of `buffer_m` half-width around 
 | `bounds` | `list[float]` | required |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_EMPTY`, `E_CRS_REQUIRED`, `E_INTERNAL`, `E_BUSY`
+
+### `alignment.update`
+
+**Stability**: `experimental`  ·  **Changes state**: yes
+
+Change an alignment's name or its profile_idealised flag, and return its summary. No geometry changes, so the frame table and the track mesh stay bit-identical, and no terrain or imagery revision changes. An invalid name is refused and changes nothing. The project becomes unsaved.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `alignment_id` | `str` | required |
+| `name` | `str | None` | `None` |
+| `profile_idealised` | `bool | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `alignment_id` | `str` | required |
+| `name` | `str` | required |
+| `mode` | `str` | required |
+| `station_start` | `float` | required |
+| `station_end` | `float` | required |
+| `length` | `float` | required |
+| `warnings` | `tuple[str, ...]` | `()` |
+| `profile_idealised` | `bool` | `False` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
 
 ### `run.list`
 

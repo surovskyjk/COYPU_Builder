@@ -866,6 +866,9 @@ async def test_inspect_run_list_get_over_the_wire(server_url, tmp_path):
             "licence": "synthetic (CC0)",
             "surface_model": False,
             "available": True,
+            "shown": True,
+            "resolution_m": None,
+            "read_only": [],
         }
 
         got = await _call(ws, "4", "source.get", {"source_id": run["source_id"]})

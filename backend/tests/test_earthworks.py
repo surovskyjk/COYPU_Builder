@@ -59,7 +59,7 @@ from coypu_builder.io.terrain import register_builtin_readers
 from coypu_builder.protocol.messages import Envelope, FormationTemplateDTO
 from coypu_builder.server import handlers, serve
 from coypu_builder.server.codec import decode_frame, encode_frame, unpack_blob
-from coypu_builder.server.session import ProjectState, SourceEntry, TerrainCache
+from coypu_builder.server.session import ProjectState, SourceEntry, SourceWarning, TerrainCache
 from fixtures.synthetic.terrain import sample_irregular, surface
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -444,7 +444,9 @@ def _use_stack(monkeypatch, stack: TerrainStack, source_ids=("level",), sources=
     """Stands in for the terrain build: `stack` is the current revision. `sources` (id, dataset name,
     attribution)
     are added to the project as an import would add them."""
-    cache = TerrainCache(stack=stack, source_ids=tuple(source_ids), warnings=("a test warning",))
+    cache = TerrainCache(
+        stack=stack, source_ids=tuple(source_ids), warnings=(SourceWarning("a test warning", ()),)
+    )
 
     async def ensure(session, project):
         for source_id, name, attribution in sources:
