@@ -77,3 +77,25 @@ Decision 5 holds, but its analysis surface is not one stack for every query.
 - **Earthworks.** Ground queries for earthworks use bare ground only: `TerrainStack.heights_and_source(...,
   bare_ground=True)`. A station that only a surface model covers has no ground for cut and fill, and is marked
   as such: `alignment.ground_profile` flags 1 + 8.
+
+## Addendum (2026-12-03, T-157): hidden sources, and what a user may edit
+
+Decisions 6 and 9 hold. The Layers and Inspector panels (T-142, T-143) need two more rules.
+
+- **A hidden source is out of every result, not only out of the picture.** A source keeps a `shown` flag,
+  saved in the project file and true by default. A hidden terrain source takes no part in the display tiles,
+  the source map, the seam warnings or any ground query (`alignment.ground_profile`, earthworks). The sources
+  below it answer instead, under decision 6's precedence. A hidden imagery source takes no part in draping.
+  So what the 3D view shows and what the Profile tab measures always come from the same sources. Under
+  decision 9, a hidden source contributes nothing to the view, so `imagery.tiles` lists no attribution or
+  notice for it. Hiding a source changes the project, so it marks the project unsaved, and a re-import keeps
+  the flag. It is never a reason to drop the source's data.
+- **A user may edit a source's name, a file source's attribution and licence, and a terrain file source's
+  surface-model flag.** For a source fetched from a provider, those three come from the provider: its licence terms set the
+  attribution and licence, and its data decides whether it is a surface model. The backend refuses to change
+  them, and `source.list` names them in each summary's `read_only`. Nothing geometric is editable: not the
+  settings an import used, not the CRS, not the clip.
+- **Edits are metadata unless they change what is measured.** A new name, attribution or licence gives no
+  new terrain or imagery revision, so nothing is rebuilt or streamed again. Hiding, showing or removing a
+  terrain source, or changing its surface-model flag, gives a new terrain revision and with it a new
+  imagery revision. Hiding, showing or removing an imagery source gives a new imagery revision only.
