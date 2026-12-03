@@ -12,10 +12,10 @@ func _error_envelope(code: String, message: String) -> IpcEnvelope:
 
 
 func test_params_default_to_the_whole_alignment_set() -> void:
-	var built := EnvelopeExportDialog.build_params({"path": "C:/out/a.geojson", "buffer_m": 250.0, "format": &"geojson"})
+	var built := EnvelopeExportDialog.build_params({"path": "/projects/out/a.geojson", "buffer_m": 250.0, "format": &"geojson"})
 	assert_bool(built["ok"]).is_true()
 	var params: Dictionary = built["params"]
-	assert_str(params["path"]).is_equal("C:/out/a.geojson")
+	assert_str(params["path"]).is_equal("/projects/out/a.geojson")
 	assert_float(params["buffer_m"]).is_equal(250.0)
 	assert_bool(params.has("alignment_ids")).is_false()
 	assert_bool(params.has("epsg")).is_false()
@@ -24,12 +24,12 @@ func test_params_default_to_the_whole_alignment_set() -> void:
 
 func test_params_carry_station_range_crs_and_format_suffix() -> void:
 	var built := EnvelopeExportDialog.build_params({
-		"path": "C:/out/a.geojson", "buffer_m": 100.0, "format": &"shapefile", "station_enabled": true,
+		"path": "/projects/out/a.geojson", "buffer_m": 100.0, "format": &"shapefile", "station_enabled": true,
 		"station_from": 500.0, "station_to": 4000.0, "epsg_text": " 5514 ", "alignment_id": "al-1",
 	})
 	assert_bool(built["ok"]).is_true()
 	var params: Dictionary = built["params"]
-	assert_str(params["path"]).is_equal("C:/out/a.shp")
+	assert_str(params["path"]).is_equal("/projects/out/a.shp")
 	assert_int(params["epsg"]).is_equal(5514)
 	assert_float(params["station_from"]).is_equal(500.0)
 	assert_float(params["station_to"]).is_equal(4000.0)
@@ -37,7 +37,7 @@ func test_params_carry_station_range_crs_and_format_suffix() -> void:
 
 
 func test_params_reject_bad_input_with_a_sentence() -> void:
-	var base := {"path": "C:/out/a.geojson", "buffer_m": 250.0, "format": &"geojson"}
+	var base := {"path": "/projects/out/a.geojson", "buffer_m": 250.0, "format": &"geojson"}
 	for bad: Dictionary in [
 		{"path": ""},
 		{"buffer_m": 0.5},
@@ -55,7 +55,7 @@ func test_params_reject_bad_input_with_a_sentence() -> void:
 
 func test_buffer_limits_are_inclusive() -> void:
 	for buffer_m in [1.0, 5000.0]:
-		var built := EnvelopeExportDialog.build_params({"path": "C:/o/a.geojson", "buffer_m": buffer_m})
+		var built := EnvelopeExportDialog.build_params({"path": "/projects/o/a.geojson", "buffer_m": buffer_m})
 		assert_bool(built["ok"]).is_true()
 
 
@@ -76,7 +76,7 @@ func test_backend_errors_become_plain_sentences() -> void:
 		assert_str(sentence).is_not_empty()
 		assert_bool(sentence.contains("E_")).is_false()
 		assert_bool(sentence.ends_with(".")).is_true()
-	assert_str(EnvelopeExportDialog.plain_error("E_BAD_PARAMS", "path must be outside the repository (D:/x): 'D:/x/a'")) \
+	assert_str(EnvelopeExportDialog.plain_error("E_BAD_PARAMS", "path must be outside the repository (/projects/x): '/projects/x/a'")) \
 		.contains("outside the project folder")
 	assert_str(EnvelopeExportDialog.plain_error("E_INTERNAL", "install it with uv sync --extra gis")).contains("uv sync")
 	assert_str(EnvelopeExportDialog.plain_error("E_BUSY", "")).contains("busy")
@@ -91,7 +91,7 @@ func test_overwrite_refusal_is_recognised() -> void:
 
 func test_summary_names_files_area_and_vertices() -> void:
 	var summary := EnvelopeExportDialog.summary_of({
-		"files": ["C:/o/a.geojson"], "area_m2": 12500000.0, "vertex_count": 321,
+		"files": ["/projects/o/a.geojson"], "area_m2": 12500000.0, "vertex_count": 321,
 	})
 	assert_str(summary).contains("a.geojson")
 	assert_str(summary).contains("12.50 km")

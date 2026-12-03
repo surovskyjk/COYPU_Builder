@@ -17,6 +17,7 @@ import re
 import shutil
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -52,10 +53,8 @@ def _frontmatter(text: str) -> list[str]:
 
 
 def tracked_files(root: Path = REPO_ROOT) -> list[str]:
-    out = subprocess.run(
-        ["git", "-C", str(root), "ls-files", "-z"], check=True, capture_output=True, text=True
-    ).stdout
-    return [name for name in out.split("\0") if name]
+    out = subprocess.run(["git", "-C", str(root), "ls-files", "-z"], check=True, capture_output=True).stdout
+    return [name for name in out.decode("utf-8").split("\0") if name]
 
 
 def claude_config_violations(root: Path, tracked: list[str]) -> list[str]:
@@ -295,3 +294,94 @@ def test_a_crlf_text_file_in_the_index_is_reported(tmp_path):
     _git(tmp_path, "update-index", "--add", "--cacheinfo", f"100644,{blob},bad.py")
     problems = index_eol_violations(tmp_path)
     assert len(problems) == 1 and problems[0].startswith("bad.py"), problems
+
+
+# F64 (T-142): a hidden character can make source read differently from how it runs (a bidi override, a
+# line separator, a zero-width character, a byte-order mark). The code points are written as escapes here.
+_HIDDEN_CODE_POINTS = frozenset(
+    {0x0085, 0x061C, 0x180E, 0x200B, 0x200C, 0x200D, 0x200E, 0x200F, 0x2028, 0x2029, 0x2060, 0xFEFF}
+    | set(range(0x202A, 0x202F))  # the bidi embeddings and overrides, U+202A to U+202E
+    | set(range(0x2061, 0x2065))  # the invisible operators, U+2061 to U+2064
+    | set(range(0x2066, 0x206A))  # the bidi isolates, U+2066 to U+2069
+)
+# The Godot addon is vendored third-party code, not ours to edit.
+_HIDDEN_EXCLUDED_PREFIXES = ("client/addons/",)
+
+
+def hidden_character_violations(root: Path, tracked: list[str]) -> list[str]:
+    """Every hidden character in the UTF-8 text files among `tracked`, as `file:line: U+XXXX`.
+
+    Empty when clean. Binary files (any NUL byte) and files that are not UTF-8 are skipped. A byte-order mark
+    is read as U+FEFF, so it is reported wherever it stands, at the start of a file included.
+    """
+    problems: list[str] = []
+    for name in tracked:
+        normalised = name.replace("\\", "/")
+        if normalised.startswith(_HIDDEN_EXCLUDED_PREFIXES):
+            continue
+        path = root / normalised
+        if not path.is_file():
+            continue
+        data = path.read_bytes()
+        if b"\0" in data:
+            continue
+        try:
+            text = data.decode("utf-8")
+        except UnicodeDecodeError:
+            continue
+        for number, line in enumerate(text.split("\n"), 1):
+            for char in line:
+                if ord(char) in _HIDDEN_CODE_POINTS:
+                    problems.append(f"{normalised}:{number}: U+{ord(char):04X}")
+    return problems
+
+
+def test_no_tracked_text_file_holds_a_hidden_character():
+    assert hidden_character_violations(REPO_ROOT, tracked_files()) == []
+
+
+@pytest.mark.parametrize(
+    "code_point",
+    [
+        "\u202e",
+        "\u2066",
+        "\u2028",
+        "\u2029",
+        "\u200b",
+        "\u200d",
+        "\u2060",
+        "\ufeff",
+        "\u061c",
+        "\u0085",
+        "\u180e",
+        "\u2061",
+        "\u2064",
+    ],
+)
+def test_a_planted_hidden_character_is_reported_with_file_line_and_code_point(tmp_path, code_point):
+    scratch = tmp_path / "sample.py"
+    scratch.write_text(f"ok = 1\nvalue = 'a{code_point}b'\n", encoding="utf-8")
+    assert hidden_character_violations(tmp_path, ["sample.py"]) == [f"sample.py:2: U+{ord(code_point):04X}"]
+
+
+def test_the_list_of_tracked_files_is_decoded_as_utf8(monkeypatch):
+    # The git output holds a non-ASCII name: a locale codepage would read it wrongly on Windows.
+    raw = "caf\u00e9.gd\0plain.gd\0".encode("utf-8")
+    monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: SimpleNamespace(stdout=raw))
+    assert tracked_files(REPO_ROOT) == ["caf\u00e9.gd", "plain.gd"]
+
+
+def test_a_byte_order_mark_at_the_start_of_a_file_is_reported(tmp_path):
+    (tmp_path / "sample.gd").write_bytes(b"\xef\xbb\xbfextends Node\n")
+    assert hidden_character_violations(tmp_path, ["sample.gd"]) == ["sample.gd:1: U+FEFF"]
+
+
+def test_binary_and_vendored_files_are_not_scanned(tmp_path):
+    (tmp_path / "picture.png").write_bytes(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\xe2\x80\xae")
+    (tmp_path / "invalid.txt").write_bytes(b"\xff\xfe\xe2\x80\xae not utf-8 text")
+    (tmp_path / "client" / "addons" / "vendor").mkdir(parents=True)
+    (tmp_path / "client" / "addons" / "vendor" / "x.gd").write_text("\u202e", encoding="utf-8")
+    assert (
+        hidden_character_violations(tmp_path, ["picture.png", "invalid.txt", "client/addons/vendor/x.gd"])
+        == []
+    )

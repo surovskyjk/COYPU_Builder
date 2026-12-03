@@ -4,10 +4,10 @@ extends GdUnitTestSuite
 
 func test_parses_all_known_flags() -> void:
 	var result := CliArgs.parse(
-		PackedStringArray(["--backend-url", "ws://127.0.0.1:8765", "--project", "C:/p.xml"])
+		PackedStringArray(["--backend-url", "ws://127.0.0.1:8765", "--project", "/projects/p.xml"])
 	)
 	assert_str(result.get("backend_url", "")).is_equal("ws://127.0.0.1:8765")
-	assert_str(result.get("project", "")).is_equal("C:/p.xml")
+	assert_str(result.get("project", "")).is_equal("/projects/p.xml")
 	assert_bool(result.has("attach")).is_false()
 
 
