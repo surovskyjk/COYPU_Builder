@@ -366,3 +366,87 @@ Compare the executed test count with the declared `func test_` count.
    literals. Write such characters only as escapes, and build a path from `/projects/…` or `user://`.
 5. **Mouse:** a test run never moves the user's real pointer. Real input belongs in headless runs only. The
    capture script drives no OS input.
+
+## Review decisions (the architect, 2026-12-03)
+
+Round 1 passed review with findings. All 50 panel tests pass, and the screenshots match the Contract except
+the Origin row.
+
+**The worker's deviations, accepted:**
+- the source-detail cache and its generation counter;
+- the panel's extra methods;
+- `_input` taking Esc only for the panel's own editors;
+- the wider set of rebuild triggers;
+- the status bar for a commit forced by a subject change;
+- the `text == baseline` rule;
+- the read-only note;
+- `free()` after `remove_child`. It is safe, because `_rebuild` runs only from `_ready` and the deferred
+  runner;
+- the detail error in the status bar;
+- the hand-emitted `confirmed`.
+
+**Not accepted:** full paths in the Origin row (decision 1).
+
+The amendment-1 gap is explained. Godot emits `focus_exited` when the rebuild removes the focused `LineEdit`,
+so the edit was committed anyway, one frame later. The explicit commit stays, because it is deterministic.
+
+The fix round makes these changes.
+
+1. **The Origin row shows file names.** Each line is `String(path).get_file()`, and the full path is the
+   label's tooltip. A user's screenshot then carries no local folder names, and the long path no longer
+   wraps. The test feeds `/projects/in/synthetic_cutting.xml` and asserts that only the name is shown.
+2. **No focus trap.**
+   - A left press anywhere outside the focused panel `LineEdit` releases its focus, which commits through
+     `focus_exited`. The press itself is not consumed.
+   - Esc releases a read-only Id row's focus too.
+   - Real-input tests: click the name field, click the 3D view area, then Space toggles the playback and
+     `shortcuts_allowed()` is true. Click an Id row, press Esc, and `shortcuts_allowed()` is true.
+3. **Tests for the additions that survived mutation:**
+   - in the focus-deferred rebuild test, assert that no `source.update` was sent;
+   - after a refused Enter, typing one character hides the error;
+   - a held `source.get`, then `source_list_changed`, then the release: a second fetch reaches the backend,
+     so the stale reply was not cached.
+4. **Check-box pending state.** Hold the reply, click, and assert `is_pending` and `disabled`. A second click
+   sends nothing. Release the reply, and the box is enabled again.
+5. **The live test goes through the Inspector.** It mounts an `InspectorPanel` and renames a source through a
+   real field, by typing and Enter. Each live edit asserts that the project became unsaved.
+6. **The theme change.** A test switches the host theme and asserts that the caption colour follows, as T-142
+   re-review decision 2 did for the Layers panel.
+7. **Amendment 1's test** asserts `_count("alignment.update") == 1` before its first await after
+   `Session.selection().select(...)`, so it proves the explicit commit.
+8. **Small fixes:**
+   - `_plain()` uses `String.num(value)`, not `%f`;
+   - "Transformation" omits "± … m" when the transformation is "none" or the accuracy is 0;
+   - the Attribution field gets the placeholder "Who to credit when the data is shown";
+   - a commit forced by a subject change prefixes its status sentence with the old subject's name;
+   - the client refuses a name with no visible character, as the backend does, so that error shows inline;
+   - an Enter that sends nothing still shows the stripped text;
+   - the test file's header comment names the one hand-emitted signal.
+
+**Left as they are:**
+- An unrelated `backend_error` during a pending edit can become that edit's status message.
+- A surface-model toggle shows no "Updating terrain…": the Layers panel's wait covers `shown` only. Revisit
+  with F63's panel model.
+- The 1280 × 680 Details shot shows only the first rows. The 1600 × 900 shot covers the rest.
+
+## Fix round verified (the architect, 2026-12-03)
+
+The fix round made decisions 1 to 8, each with a test, and the round's mutation checks failed those tests.
+
+**The architect's own checks:**
+- the editor import is clean;
+- 842 of 842 gdUnit tests ran, with 0 failures and 0 orphans;
+- the hygiene tests pass;
+- no file has a CR;
+- no mutation is left in the tree;
+- the Details shot at 1600 × 900 shows the Origin row as a file name, with no accuracy for "none".
+
+The click-away handler acts only while a `LineEdit` inside the panel has focus, and it never consumes the
+press. No second re-review was run, because every review finding has a test that fails under its mutation.
+
+**The worker's deviations, accepted:**
+- a separate message for a name with no visible character;
+- `_plain` strips a trailing ".0";
+- the stripped text is shown on a focus loss that sends nothing, as well as on Enter;
+- the status prefix also on a refused commit for a subject that is not on screen;
+- the live test types its own licence and attribution.
