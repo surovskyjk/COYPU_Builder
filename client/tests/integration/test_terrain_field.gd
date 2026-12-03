@@ -92,6 +92,32 @@ func after_test() -> void:
 	Session.set_imagery_warnings(PackedStringArray())
 
 
+## A completed listing emits EventBus.terrain_listed with the revisions the field now holds (T-142): the Layers panel waits for it. Its
+## last emission carries the field's final revisions, once the terrain and the imagery have both listed.
+func test_a_completed_listing_emits_terrain_listed_with_the_field_revisions() -> void:
+	if not _require_ready():
+		return
+	assert_bool(await _open_project_with_terrain(_FILE_A)).is_true()
+	var heard: Array = []
+	var record := func(terrain_revision: int, imagery_revision: int) -> void:
+		heard.append([terrain_revision, imagery_revision])
+	EventBus.terrain_listed.connect(record)
+	_field = _start_field(_CAMERA_A)
+	# The terrain lists first and the imagery after it: the last emission is the one that carries both revisions the field holds.
+	var matched := await _wait_until(
+		func() -> bool:
+			return not heard.is_empty() and _field.revision() >= 0 and _field.imagery_revision() >= 0 \
+				and heard.back() == [_field.revision(), _field.imagery_revision()],
+		_FIELD_TIMEOUT_SEC)
+	EventBus.terrain_listed.disconnect(record)
+	assert_bool(matched).append_failure_message("the last terrain_listed never carried the field's revisions").is_true()
+	if heard.is_empty():
+		return
+	assert_int(int(heard[0][0])).is_greater_equal(0)
+	# The first emission is the terrain listing's, before any imagery listing: its imagery revision is still -1.
+	assert_int(int(heard[0][1])).is_equal(-1)
+
+
 func test_field_shows_the_expected_tiles_at_a_fixed_camera() -> void:
 	if not _require_ready():
 		return

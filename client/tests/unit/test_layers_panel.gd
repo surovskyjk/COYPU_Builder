@@ -1,0 +1,1100 @@
+extends GdUnitTestSuite
+## The Layers panel (T-142): its rows, their texts, tooltips and colours, the eyes (a group's layer and a source's shown flag, with
+## the wait for the terrain's new revision), the selection, the context menu and the removal, the Delete and Ctrl+Shift+D keys, the
+## focus of the controls, and the empty state. The panel runs against a scripted source seam ([Session.set_source_request_override]);
+## the shell tests push their keys through the viewport, as the timeline tests do.
+
+const _SHELL_SCENE := "res://ui/shell/ui_shell.tscn"
+const _THEME := "res://ui/theme/engineering_theme.tres"
+const _SANDBOX_THEME := "res://ui/theme/sandbox_theme.tres"
+const _RUN_ID := "layers_panel_test_run"
+const _ALIGNMENT_1 := {"alignment_id": "al-1", "name": "Kralupy line", "mode": "heavy_rail", "station_start": 0.0,
+	"station_end": 18184.97, "length": 18184.97, "warnings": [], "profile_idealised": false}
+const _ALIGNMENT_2 := {"alignment_id": "al-2", "name": "", "mode": "tram", "station_start": 0.0,
+	"station_end": 500.0, "length": 500.0, "warnings": [], "profile_idealised": false}
+const _DIMMED_ALIGNMENT_TIP := "Unnamed alignment\nkm 0.000 – km 0.500 · 500.00 m\nNot drawn: the view draws the project's first alignment."
+const _UNAVAILABLE_TIP := "Its files are not in this project file. Import it again to use it."
+
+## The seam's answers by method, as in the selection tests; the methods asked, in order; the last params; and what the test records.
+var _replies: Dictionary = {}
+var _requests := PackedStringArray()
+## The params of each method's last request: a `source.list` made by the sources signal does not hide a `source.update`'s.
+var _params: Dictionary = {}
+var _statuses := PackedStringArray()
+var _removed := PackedStringArray()
+var _gate := [false]
+## The window size before a shell test changed it; the runner's window is 64 by 64 pixels, so the shell sets its own and restores it.
+var _window_size := Vector2i.ZERO
+## The shell the last shell test made: its dialogs are closed before the test's host is freed, so no popup outlives its window.
+var _shell: UiShell = null
+
+
+func before_test() -> void:
+	_replies = {}
+	_requests = PackedStringArray()
+	_params = {}
+	_statuses = PackedStringArray()
+	_removed = PackedStringArray()
+	_gate = [false]
+	_window_size = get_window().size
+	Session.set_source_request_override(_seam)
+	Session.layers().define("track", "Track")
+	Session.layers().define("terrain", "Terrain")
+	Session.layers().define("imagery", "Imagery")
+	EventBus.status_message.connect(_record_status)
+
+
+func after_test() -> void:
+	EventBus.status_message.disconnect(_record_status)
+	# A reply still held by a test is released, so its coroutine ends with the test.
+	_gate[0] = true
+	if is_instance_valid(_shell):
+		_shell.close_dialogs()
+	_shell = null
+	get_window().size = _window_size
+	Session.set_data_sources([] as Array[Dictionary])
+	Session.selection().clear()
+	Session.layers().define("imagery", "Imagery")
+	# The mirror is emptied through the seam, which is cleared only after the listing is answered.
+	_replies = {"source.list": _res({"sources": []})}
+	Session.fetch_sources()
+	Session.set_source_request_override(Callable())
+	Session.set_import_coypu_result({})
+
+
+func _record_status(text: String) -> void:
+	_statuses.append(text)
+
+
+func _record_removal(source_id: String) -> void:
+	_removed.append(source_id)
+
+
+func _seam(method: String, params: Dictionary) -> Variant:
+	_requests.append(method)
+	_params[method] = params
+	var reply: Variant = _replies.get(method)
+	if reply is Callable:
+		return await (reply as Callable).call(params)
+	return reply
+
+
+## Holds a reply until the test sets `_gate[0]`, then answers `reply` (a `source.update` that is still in flight).
+func _held(_params: Dictionary) -> IpcEnvelope:
+	while not _gate[0]:
+		await get_tree().process_frame
+	return _held_reply
+
+
+var _held_reply: IpcEnvelope
+
+
+func _res(result: Dictionary) -> IpcEnvelope:
+	var envelope := IpcEnvelope.new()
+	envelope.type = "res"
+	envelope.result = result
+	envelope.blobs = {}
+	return envelope
+
+
+func _err(code: String, message: String) -> IpcEnvelope:
+	var envelope := IpcEnvelope.new()
+	envelope.type = "err"
+	envelope.error = {"code": code, "message": message}
+	envelope.blobs = {}
+	return envelope
+
+
+func _source(source_id: String, kind: String, source_name: String, extra: Dictionary = {}) -> Dictionary:
+	var source := {
+		"id": source_id, "kind": kind, "name": source_name, "format_id": "test", "object_count": 0,
+		"imported_at": "", "attribution": "", "licence": "", "surface_model": false, "available": true,
+		"shown": true, "resolution_m": null, "read_only": [],
+	}
+	source.merge(extra, true)
+	return source
+
+
+## The fixture: two terrain sources (a surface model, and one whose files are not in the project), two imagery sources (one hidden) and
+## one of an unknown kind, in reply order; and two alignments, the second unnamed.
+func _fixture_sources() -> Array:
+	return [
+		_source("t-coarse", "terrain", "Synthetic coarse surface", {"surface_model": true, "resolution_m": 30.0}),
+		_source("t-cutting", "terrain", "Synthetic cutting", {"available": false, "resolution_m": 1.0}),
+		_source("i-ortho", "imagery", "Synthetic orthophoto"),
+		_source("i-hidden", "imagery", "Synthetic aerial", {"shown": false}),
+		_source("o-other", "other", "Other kind"),
+	]
+
+
+func _seed_fixture() -> void:
+	_replies["source.list"] = _res({"sources": _fixture_sources()})
+	Session.fetch_sources()
+	Session.set_import_coypu_result({"alignments": [_ALIGNMENT_1, _ALIGNMENT_2], "runs": []})
+
+
+func _settle() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
+## A panel in a host that takes the engineering theme, sized `size`.
+func _make_panel(size: Vector2 = Vector2(300.0, 480.0)) -> LayersPanel:
+	# The runner's window is 64 by 64 pixels: the panel must lie inside it for the real clicks of the tests (after_test restores it).
+	get_window().size = Vector2i(size)
+	var host := Control.new()
+	host.theme = load(_THEME) as Theme
+	host.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	host.size = size
+	add_child(host)
+	auto_free(host)
+	var panel := LayersPanel.new()
+	host.add_child(panel)
+	panel.position = Vector2.ZERO
+	panel.size = size
+	await _settle()
+	return panel
+
+
+func _top_items(panel: LayersPanel) -> Array[TreeItem]:
+	var items: Array[TreeItem] = []
+	for item: TreeItem in panel.tree().get_root().get_children():
+		items.append(item)
+	return items
+
+
+func _theme_colour(token: String) -> Color:
+	return (load(_THEME) as Theme).get_color(token, "LayersPanel")
+
+
+func _eye_tip(item: TreeItem) -> String:
+	return item.get_button_tooltip_text(0, 0)
+
+
+# --- the rows --------------------------------------------------------------------------------------------------------
+
+func test_groups_and_their_children_follow_the_inputs_in_order() -> void:
+	_seed_fixture()
+	var panel := await _make_panel()
+	var groups := _top_items(panel)
+	assert_int(groups.size()).is_equal(3)
+	assert_str(groups[0].get_text(0)).is_equal("Track")
+	assert_str(groups[1].get_text(0)).is_equal("Terrain")
+	assert_str(groups[2].get_text(0)).is_equal("Imagery")
+	var track := groups[0].get_children()
+	assert_int(track.size()).is_equal(2)
+	var terrain := groups[1].get_children()
+	assert_int(terrain.size()).is_equal(2)
+	assert_str(terrain[0].get_text(0)).is_equal("Synthetic coarse surface · surface model")
+	assert_str(terrain[1].get_text(0)).is_equal("Synthetic cutting")
+	var imagery := groups[2].get_children()
+	assert_int(imagery.size()).is_equal(2)
+	assert_str(imagery[0].get_text(0)).is_equal("Synthetic orthophoto")
+	assert_str(imagery[1].get_text(0)).is_equal("Synthetic aerial")
+
+
+func test_the_unknown_kind_has_no_row() -> void:
+	_seed_fixture()
+	var panel := await _make_panel()
+	assert_object(panel.row(LayersPanel.ROW_SOURCE, "o-other")).is_null()
+
+
+func test_a_group_whose_layer_is_not_defined_has_no_row() -> void:
+	# LayerState has no undefine: the imagery entry is taken out here, and after_test defines it again.
+	(Session.layers().get("_layers") as Dictionary).erase("imagery")
+	(Session.layers().get("_order") as Array).erase("imagery")
+	_seed_fixture()
+	var panel := await _make_panel()
+	var groups := _top_items(panel)
+	assert_int(groups.size()).is_equal(2)
+	assert_str(groups[0].get_text(0)).is_equal("Track")
+	assert_str(groups[1].get_text(0)).is_equal("Terrain")
+	assert_object(panel.row(LayersPanel.ROW_SOURCE, "i-ortho")).is_null()
+	assert_object(panel.row(LayersPanel.ROW_LAYER, "imagery")).is_null()
+
+
+func test_texts_tooltips_and_suffix_are_right() -> void:
+	_seed_fixture()
+	var panel := await _make_panel()
+	var first := panel.row(LayersPanel.ROW_ALIGNMENT, "al-1")
+	assert_str(first.get_text(0)).is_equal("Kralupy line")
+	assert_str(first.get_tooltip_text(0)).is_equal("Kralupy line\nkm 0.000 – km 18.185 · 18184.97 m")
+	var second := panel.row(LayersPanel.ROW_ALIGNMENT, "al-2")
+	assert_str(second.get_text(0)).is_equal("Unnamed alignment")
+	assert_str(second.get_tooltip_text(0)).is_equal(_DIMMED_ALIGNMENT_TIP)
+	var coarse := panel.row(LayersPanel.ROW_SOURCE, "t-coarse")
+	assert_str(coarse.get_text(0)).is_equal("Synthetic coarse surface · surface model")
+	var cutting := panel.row(LayersPanel.ROW_SOURCE, "t-cutting")
+	assert_str(cutting.get_tooltip_text(0)).is_equal("Synthetic cutting\nResolution 1.00 m\n" + _UNAVAILABLE_TIP)
+	assert_str(_top_items(panel)[1].get_tooltip_text(0)).is_equal(LayersPanel.GROUP_TOOLTIPS["terrain"])
+	assert_str(_top_items(panel)[2].get_tooltip_text(0)).is_equal(LayersPanel.GROUP_TOOLTIPS["imagery"])
+
+
+func test_dimmed_and_warning_colours_are_the_theme_tokens() -> void:
+	_seed_fixture()
+	var panel := await _make_panel()
+	var dimmed := _theme_colour("dimmed")
+	var warning := _theme_colour("warning")
+	assert_that(panel.row(LayersPanel.ROW_ALIGNMENT, "al-2").get_custom_color(0)).is_equal(dimmed)
+	assert_that(panel.row(LayersPanel.ROW_ALIGNMENT, "al-1").get_custom_color(0)).is_not_equal(dimmed)
+	assert_that(panel.row(LayersPanel.ROW_SOURCE, "i-hidden").get_custom_color(0)).is_equal(dimmed)
+	assert_that(panel.row(LayersPanel.ROW_SOURCE, "t-cutting").get_custom_color(0)).is_equal(warning)
+	assert_that(panel.row(LayersPanel.ROW_SOURCE, "t-coarse").get_custom_color(0)).is_not_equal(dimmed)
+
+
+func test_a_group_eye_flips_the_layer_and_dims_its_children() -> void:
+	_seed_fixture()
+	var panel := await _make_panel()
+	panel.press_eye(panel.row(LayersPanel.ROW_LAYER, "terrain"))
+	assert_bool(Session.layers().is_visible("terrain")).is_false()
+	# The change rebuilds the tree on the next frame, so the rows are read after it.
+	await _settle()
+	assert_str(_eye_tip(panel.row(LayersPanel.ROW_LAYER, "terrain"))).is_equal("Show")
+	var coarse := panel.row(LayersPanel.ROW_SOURCE, "t-coarse")
+	assert_that(coarse.get_custom_color(0)).is_equal(_theme_colour("dimmed"))
+	# The child's own eye keeps its own state: the coarse source is shown, so its eye still says Hide.
+	assert_str(_eye_tip(coarse)).is_equal("Hide")
+	panel.press_eye(panel.row(LayersPanel.ROW_LAYER, "terrain"))
+	await _settle()
+	assert_bool(Session.layers().is_visible("terrain")).is_true()
+	assert_that(panel.row(LayersPanel.ROW_SOURCE, "t-coarse").get_custom_color(0)).is_not_equal(_theme_colour("dimmed"))
+
+
+func test_a_hidden_source_shows_the_show_tooltip_and_its_text_is_dimmed() -> void:
+	_seed_fixture()
+	var panel := await _make_panel()
+	var hidden := panel.row(LayersPanel.ROW_SOURCE, "i-hidden")
+	assert_str(_eye_tip(hidden)).is_equal("Show")
+	assert_that(hidden.get_custom_color(0)).is_equal(_theme_colour("dimmed"))
+
+
+# --- the eyes of sources ----------------------------------------------------------------------------------------
+
+func test_a_source_eye_asks_for_the_flipped_flag_and_is_disabled_while_pending() -> void:
+	_seed_fixture()
+	var panel := await _make_panel()
+	var updated := _fixture_sources()
+	updated[0]["shown"] = false
+	_held_reply = _res(updated[0])
+	_replies["source.update"] = Callable(self, "_held")
+	panel.press_eye(panel.row(LayersPanel.ROW_SOURCE, "t-coarse"))
+	await _settle()
+	assert_str(String(_params["source.update"]["source_id"])).is_equal("t-coarse")
+	assert_bool(_params["source.update"]["shown"]).is_false()
+	assert_bool(panel.is_pending("t-coarse")).is_true()
+	var coarse_eye := panel.row(LayersPanel.ROW_SOURCE, "t-coarse")
+	assert_bool(coarse_eye.is_button_disabled(0, 0)).is_true()
+	# Every source eye of the terrain kind waits, the imagery eye does not.
+	assert_bool(panel.row(LayersPanel.ROW_SOURCE, "t-cutting").is_button_disabled(0, 0)).is_true()
+	assert_bool(panel.row(LayersPanel.ROW_SOURCE, "i-ortho").is_button_disabled(0, 0)).is_false()
+	# A press while blocked calls nothing.
+	var calls := _requests.count("source.update")
+	panel.press_eye(panel.row(LayersPanel.ROW_SOURCE, "t-coarse"))
+	assert_int(_requests.count("source.update")).is_equal(calls)
+	# The reply arrives; the list then shows the new flag. The terrain has not listed the new revision yet, so the eyes stay blocked.
+	_replies["source.list"] = _res({"sources": updated})
+	_gate[0] = true
+	await _settle()
+	assert_bool(panel.is_pending("t-coarse")).is_true()
+	assert_str(_eye_tip(panel.row(LayersPanel.ROW_SOURCE, "t-coarse"))).is_equal("Show")
+	assert_bool(panel.row(LayersPanel.ROW_SOURCE, "t-coarse").is_button_disabled(0, 0)).is_true()
+	assert_array(Array(_statuses)).contains(["Updating terrain…"])
+
+
+func test_a_terrain_listing_with_the_old_revision_does_not_settle_and_a_new_one_does() -> void:
+	_seed_fixture()
+	var panel := await _make_panel()
+	var updated := _fixture_sources()
+	updated[0]["shown"] = false
+	_held_reply = _res(updated[0])
+	_replies["source.update"] = Callable(self, "_held")
+	_replies["source.list"] = _res({"sources": updated})
+	panel.press_eye(panel.row(LayersPanel.ROW_SOURCE, "t-coarse"))
+	_gate[0] = true
+	await _settle()
+	assert_bool(panel.is_pending("t-coarse")).is_true()
+	# No field is bound, so the revision the eyes start from is -1: a listing that still says -1 leaves them blocked.
+	EventBus.terrain_listed.emit(-1, 0)
+	assert_bool(panel.is_pending("t-coarse")).is_true()
+	assert_bool(panel.row(LayersPanel.ROW_SOURCE, "t-coarse").is_button_disabled(0, 0)).is_true()
+	EventBus.terrain_listed.emit(4, 0)
+	assert_bool(panel.is_pending("t-coarse")).is_false()
+	await _settle()
+	assert_bool(panel.row(LayersPanel.ROW_SOURCE, "t-coarse").is_button_disabled(0, 0)).is_false()
+	assert_bool(panel.row(LayersPanel.ROW_SOURCE, "t-cutting").is_button_disabled(0, 0)).is_false()
+	assert_str(_statuses[_statuses.size() - 1]).is_equal("")
+
+
+func test_an_imagery_eye_settles_on_the_imagery_revision() -> void:
+	_seed_fixture()
+	var panel := await _make_panel()
+	var updated := _fixture_sources()
+	updated[2]["shown"] = false
+	_held_reply = _res(updated[2])
+	_replies["source.update"] = Callable(self, "_held")
+	_replies["source.list"] = _res({"sources": updated})
+	panel.press_eye(panel.row(LayersPanel.ROW_SOURCE, "i-ortho"))
+	_gate[0] = true
+	await _settle()
+	assert_array(Array(_statuses)).contains(["Updating imagery…"])
+	EventBus.terrain_listed.emit(9, -1)
+	assert_bool(panel.is_pending("i-ortho")).is_true()
+	EventBus.terrain_listed.emit(9, 2)
+	assert_bool(panel.is_pending("i-ortho")).is_false()
+
+
+func test_a_failed_update_keeps_the_row_and_says_why() -> void:
+	_seed_fixture()
+	var panel := await _make_panel()
+	_replies["source.update"] = _err("E_BAD_PARAMS", "source is read-only")
+	panel.press_eye(panel.row(LayersPanel.ROW_SOURCE, "i-ortho"))
+	await _settle()
+	assert_bool(panel.is_pending("i-ortho")).is_false()
+	assert_str(_eye_tip(panel.row(LayersPanel.ROW_SOURCE, "i-ortho"))).is_equal("Hide")
+	assert_bool(panel.row(LayersPanel.ROW_SOURCE, "i-ortho").is_button_disabled(0, 0)).is_false()
+	assert_array(Array(_statuses)).contains(["Could not change “Synthetic orthophoto”: source is read-only"])
+
+
+# --- the selection ----------------------------------------------------------------------------------------------
+
+func test_select_row_selects_an_alignment_or_a_source_and_a_group_clears_it() -> void:
+	_seed_fixture()
+	var panel := await _make_panel()
+	panel.select_row(panel.row(LayersPanel.ROW_ALIGNMENT, "al-1"))
+	assert_bool(Session.selection().is_selected(SelectionState.KIND_ALIGNMENT, "al-1")).is_true()
+	panel.select_row(panel.row(LayersPanel.ROW_SOURCE, "i-ortho"))
+	assert_bool(Session.selection().is_selected(SelectionState.KIND_SOURCE, "i-ortho")).is_true()
+	panel.select_row(_top_items(panel)[1])
+	assert_str(String(Session.selection().kind())).is_equal("")
+
+
+func test_a_selection_set_elsewhere_selects_the_row() -> void:
+	_seed_fixture()
+	var panel := await _make_panel()
+	Session.selection().select(SelectionState.KIND_SOURCE, "t-cutting")
+	await _settle()
+	assert_object(panel.tree().get_selected()).is_equal(panel.row(LayersPanel.ROW_SOURCE, "t-cutting"))
+	Session.selection().clear()
+	await _settle()
+	assert_object(panel.tree().get_selected()).is_null()
+
+
+func test_after_a_rebuild_the_row_stays_selected_and_the_scroll_position_is_kept() -> void:
+	var sources := _fixture_sources()
+	for index in 40:
+		sources.append(_source("i-extra-%d" % index, "imagery", "Extra aerial %d" % index))
+	_replies["source.list"] = _res({"sources": sources})
+	Session.fetch_sources()
+	Session.set_import_coypu_result({"alignments": [_ALIGNMENT_1], "runs": []})
+	var panel := await _make_panel(Vector2(300.0, 260.0))
+	Session.selection().select(SelectionState.KIND_SOURCE, "i-extra-30")
+	await _settle()
+	var scroll: VScrollBar = null
+	for child: Node in panel.tree().get_children(true):
+		if child is VScrollBar:
+			scroll = child
+	assert_object(scroll).is_not_null()
+	scroll.value = 120.0
+	await _settle()
+	var at := scroll.value
+	# A position clamped to 0 would survive a rebuild for the wrong reason, so the scroll is first shown to be away from the top.
+	assert_float(at).is_greater(0.0)
+	EventBus.layers_changed.emit()
+	await _settle()
+	assert_float(scroll.value).is_equal(at)
+	assert_object(panel.tree().get_selected()).is_equal(panel.row(LayersPanel.ROW_SOURCE, "i-extra-30"))
+
+
+# --- the context menu and the removal ----------------------------------------------------------------------------
+
+func test_the_context_menu_opens_for_a_source_row_only() -> void:
+	_seed_fixture()
+	var panel := await _make_panel()
+	var menu := panel.context_menu()
+	panel.open_context_menu(panel.row(LayersPanel.ROW_ALIGNMENT, "al-1"), Vector2(20.0, 20.0))
+	assert_bool(menu.visible).is_false()
+	panel.open_context_menu(_top_items(panel)[1], Vector2(20.0, 20.0))
+	assert_bool(menu.visible).is_false()
+	panel.open_context_menu(panel.row(LayersPanel.ROW_SOURCE, "t-coarse"), Vector2(20.0, 20.0))
+	assert_bool(menu.visible).is_true()
+	assert_int(menu.item_count).is_equal(1)
+	assert_str(menu.get_item_text(0)).is_equal("Remove from project…")
+	# The standalone menu does not activate an accelerator, so none is shown (Delete removes the row's source through the shell).
+	assert_int(menu.get_item_accelerator(0)).is_equal(0)
+	menu.hide()
+
+
+func test_choosing_the_remove_item_asks_for_that_source() -> void:
+	_seed_fixture()
+	var panel := await _make_panel()
+	panel.remove_requested.connect(_record_removal)
+	panel.open_context_menu(panel.row(LayersPanel.ROW_SOURCE, "i-ortho"), Vector2(20.0, 20.0))
+	panel.context_menu().id_pressed.emit(0)
+	panel.remove_requested.disconnect(_record_removal)
+	assert_array(Array(_removed)).contains_exactly(["i-ortho"])
+	panel.context_menu().hide()
+
+
+func test_the_empty_state_hint_shows_with_no_alignment_and_no_source() -> void:
+	_replies["source.list"] = _res({"sources": []})
+	Session.fetch_sources()
+	Session.set_import_coypu_result({"alignments": [], "runs": []})
+	var panel := await _make_panel()
+	assert_bool(panel.hint_label().visible).is_true()
+	assert_str(panel.hint_label().text).is_equal("Nothing to show yet. Open a COYPU run, or import terrain and imagery from the Import group.")
+	Session.set_import_coypu_result({"alignments": [_ALIGNMENT_1], "runs": []})
+	await _settle()
+	assert_bool(panel.hint_label().visible).is_false()
+	Session.set_import_coypu_result({"alignments": [], "runs": []})
+	_replies["source.list"] = _res({"sources": [_source("i-ortho", "imagery", "Synthetic orthophoto")]})
+	Session.fetch_sources()
+	await _settle()
+	assert_bool(panel.hint_label().visible).is_false()
+
+
+func test_the_tree_and_its_scroll_bars_take_no_keyboard_focus() -> void:
+	_seed_fixture()
+	var panel := await _make_panel()
+	assert_int(panel.tree().focus_mode).is_equal(Control.FOCUS_NONE)
+	for child: Node in panel.tree().get_children(true):
+		if child is Control:
+			assert_int((child as Control).focus_mode).append_failure_message("%s takes focus" % child.name).is_equal(Control.FOCUS_NONE)
+
+
+# --- the shell: removal, Delete, Ctrl+Shift+D, focus ------------------------------------------------------------
+
+## The shell in a host of `size`, the window the shell fills, as in the timeline tests.
+func _make_shell(size: Vector2 = Vector2(1600.0, 900.0)) -> UiShell:
+	get_window().size = Vector2i(size)
+	var host := Control.new()
+	host.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	host.size = size
+	add_child(host)
+	auto_free(host)
+	var shell := (load(_SHELL_SCENE) as PackedScene).instantiate() as UiShell
+	host.add_child(shell)
+	_shell = shell
+	await _settle()
+	return shell
+
+
+func _key(keycode: Key, shift: bool = false, ctrl: bool = false, pressed: bool = true, echo: bool = false) -> InputEventKey:
+	var event := InputEventKey.new()
+	event.keycode = keycode
+	event.physical_keycode = keycode
+	event.pressed = pressed
+	event.shift_pressed = shift
+	event.ctrl_pressed = ctrl
+	event.echo = echo
+	return event
+
+
+func _tap(keycode: Key, shift: bool = false, ctrl: bool = false) -> void:
+	get_viewport().push_input(_key(keycode, shift, ctrl))
+
+
+## Presses and releases `button` at `at` the way the OS delivers them: the pointer is warped there, then the motion, the press and the
+## release go through Input.parse_input_event. So the Tree itself emits its item_mouse_selected and button_clicked, at the point of the
+## press, and the focus and the signal path are the real ones. Nothing emits the Tree's signals by hand (T-142 review decision 1).
+func _click_at(at: Vector2, button: MouseButton = MOUSE_BUTTON_LEFT) -> void:
+	Input.warp_mouse(at)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var motion := InputEventMouseMotion.new()
+	motion.position = at
+	motion.global_position = at
+	Input.parse_input_event(motion)
+	await get_tree().process_frame
+	var press := InputEventMouseButton.new()
+	press.button_index = button
+	press.pressed = true
+	press.position = at
+	press.global_position = at
+	Input.parse_input_event(press)
+	await get_tree().process_frame
+	var release := InputEventMouseButton.new()
+	release.button_index = button
+	release.pressed = false
+	release.position = at
+	release.global_position = at
+	Input.parse_input_event(release)
+	await _settle()
+
+
+## Sends one key press and its release through Input.parse_input_event, as the keyboard does.
+func _send_key(keycode: Key) -> void:
+	var press := _key(keycode)
+	Input.parse_input_event(press)
+	await get_tree().process_frame
+	var release := _key(keycode)
+	release.pressed = false
+	Input.parse_input_event(release)
+	await _settle()
+
+
+## The centre of a row's text, in the tree's own coordinates.
+func _row_local(panel: LayersPanel, item: TreeItem) -> Vector2:
+	return panel.tree().get_item_area_rect(item, 0).get_center()
+
+
+## A point on a row's eye, in the tree's own coordinates: the first point from the right of the row's cell at which the tree itself
+## reports the eye button of this row. (-1, -1) when the row has no eye in view.
+func _eye_local(panel: LayersPanel, item: TreeItem) -> Vector2:
+	var tree := panel.tree()
+	var area := tree.get_item_area_rect(item, 0)
+	var y := int(area.get_center().y)
+	for x in range(int(area.end.x) - 1, int(area.position.x), -1):
+		var local := Vector2i(x, y)
+		if tree.get_item_at_position(local) == item and tree.get_button_id_at_position(local) == LayersPanel.EYE_BUTTON_ID:
+			return Vector2(local)
+	return Vector2(-1.0, -1.0)
+
+
+## A click on a row's text, with `button` (left by default), through [method _click_at].
+func _click_row(panel: LayersPanel, item: TreeItem, button: MouseButton = MOUSE_BUTTON_LEFT) -> void:
+	var local := _row_local(panel, item)
+	await _click_at(panel.tree().get_global_rect().position + local, button)
+
+
+## A left click on a row's eye, through [method _click_at]: the Tree reports the eye's button at the point of the press.
+func _click_eye(panel: LayersPanel, item: TreeItem) -> void:
+	var local := _eye_local(panel, item)
+	assert_bool(local.x >= 0.0).append_failure_message("the tree reports no eye at the row").is_true()
+	await _click_at(panel.tree().get_global_rect().position + local)
+
+
+## A run of the canned table, bound to a controller that is in the tree, paused at 0 s.
+func _bound_controller() -> PlaybackController:
+	var controller := PlaybackController.new()
+	add_child(controller)
+	auto_free(controller)
+	var node := TrainsetNode.build({"trainset_id": "layers_test_trainset", "cars": []})
+	auto_free(node)
+	var table_envelope := IpcEnvelope.new()
+	table_envelope.result = {"alignment_id": "layers_test_line", "row_count": 0, "station_start": 0.0, "station_end": 40.0}
+	table_envelope.blobs = {}
+	var run_envelope := IpcEnvelope.new()
+	run_envelope.result = {"run_id": _RUN_ID, "dt": 1.0, "row_count": 5, "duration_s": 4.0, "direction": 1, "stops": []}
+	run_envelope.blobs = {
+		"station": PackedFloat32Array([0.0, 10.0, 20.0, 30.0, 40.0]),
+		"speed": PackedFloat32Array([10.0, 10.0, 10.0, 10.0, 10.0]),
+		"accel": PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0]),
+	}
+	controller.bind(AlignmentTable.from_envelope(table_envelope), RunTable.from_envelope(run_envelope), node, TimelineState.new())
+	return controller
+
+
+func _entries_for_the_sources_button() -> Array[Dictionary]:
+	var entries: Array[Dictionary] = [{"source_id": "a", "kind": "terrain", "name": "T", "attribution": "A", "notices": PackedStringArray()}]
+	return entries
+
+
+func test_choosing_remove_from_the_menu_asks_with_the_source_name() -> void:
+	var shell := await _make_shell()
+	_seed_fixture()
+	await _settle()
+	var panel := shell.layers_panel()
+	panel.open_context_menu(panel.row(LayersPanel.ROW_SOURCE, "t-cutting"), Vector2(40.0, 40.0))
+	panel.context_menu().id_pressed.emit(0)
+	await _settle()
+	assert_bool(shell.remove_source_dialog().visible).is_true()
+	assert_str(shell.remove_source_dialog().dialog_text).contains("Remove “Synthetic cutting” from the project?")
+	assert_str(shell.remove_source_dialog().title).is_equal("Remove source")
+	assert_str(shell.remove_source_dialog().ok_button_text).is_equal("Remove")
+	shell.close_dialogs()
+
+
+func test_confirming_removes_the_source_and_the_status_says_so() -> void:
+	var shell := await _make_shell()
+	_seed_fixture()
+	await _settle()
+	_replies["source.remove"] = _res({"source_id": "t-cutting", "kind": "terrain"})
+	_replies["source.list"] = _res({"sources": [_source("t-coarse", "terrain", "Synthetic coarse surface", {"surface_model": true})]})
+	shell.request_remove_source("t-cutting")
+	shell.remove_source_dialog().confirmed.emit()
+	await _settle()
+	assert_array(Array(_requests)).contains(["source.remove"])
+	assert_str(shell.status_message_text()).is_equal("Removed “Synthetic cutting” from the project.")
+	var names := PackedStringArray()
+	for source: Dictionary in Session.sources():
+		names.append(String(source["name"]))
+	assert_array(Array(names)).is_equal(["Synthetic coarse surface"])
+
+
+func test_cancelling_the_removal_sends_nothing() -> void:
+	var shell := await _make_shell()
+	_seed_fixture()
+	await _settle()
+	shell.request_remove_source("t-cutting")
+	shell.remove_source_dialog().get_cancel_button().pressed.emit()
+	await _settle()
+	assert_bool(shell.remove_source_dialog().visible).is_false()
+	assert_array(Array(_requests)).not_contains(["source.remove"])
+	assert_int(Session.sources().size()).is_equal(5)
+
+
+func test_a_refused_removal_gives_the_backend_message() -> void:
+	var shell := await _make_shell()
+	_seed_fixture()
+	await _settle()
+	_replies["source.remove"] = _err("E_NOT_FOUND", "no source 't-cutting'")
+	shell.request_remove_source("t-cutting")
+	shell.remove_source_dialog().confirmed.emit()
+	await _settle()
+	assert_str(shell.status_message_text()).is_equal("no source 't-cutting'")
+
+
+func test_delete_with_a_source_selected_asks_to_remove_it() -> void:
+	var shell := await _make_shell()
+	_seed_fixture()
+	await _settle()
+	Session.selection().select(SelectionState.KIND_SOURCE, "i-ortho")
+	_tap(KEY_DELETE)
+	await _settle()
+	assert_bool(shell.remove_source_dialog().visible).is_true()
+	assert_str(shell.remove_source_dialog().source_id()).is_equal("i-ortho")
+	shell.close_dialogs()
+
+
+func test_delete_with_nothing_or_an_alignment_selected_does_nothing() -> void:
+	var shell := await _make_shell()
+	_seed_fixture()
+	await _settle()
+	Session.selection().clear()
+	_tap(KEY_DELETE)
+	await _settle()
+	assert_bool(shell.remove_source_dialog().visible).is_false()
+	Session.selection().select(SelectionState.KIND_ALIGNMENT, "al-1")
+	_tap(KEY_DELETE)
+	await _settle()
+	assert_bool(shell.remove_source_dialog().visible).is_false()
+
+
+func test_delete_inside_a_line_edit_does_nothing() -> void:
+	var shell := await _make_shell()
+	_seed_fixture()
+	var edit := LineEdit.new()
+	shell.add_child(edit)
+	auto_free(edit)
+	await _settle()
+	edit.grab_focus()
+	await _settle()
+	Session.selection().select(SelectionState.KIND_SOURCE, "i-ortho")
+	_tap(KEY_DELETE)
+	await _settle()
+	assert_bool(shell.remove_source_dialog().visible).is_false()
+
+
+func test_ctrl_shift_d_opens_the_data_sources_popover_and_the_button_says_so() -> void:
+	var shell := await _make_shell()
+	Session.set_data_sources(_entries_for_the_sources_button())
+	await _settle()
+	assert_bool(shell.attribution_button().visible).is_true()
+	assert_bool(shell.attribution_button().tooltip_text.ends_with("(Ctrl+Shift+D)")).is_true()
+	_tap(KEY_D, true, true)
+	await _settle()
+	assert_bool(shell.data_sources_popover().visible).is_true()
+
+
+func test_ctrl_shift_d_does_nothing_without_a_source_in_view_or_with_a_dialog_open() -> void:
+	var shell := await _make_shell()
+	Session.set_data_sources([] as Array[Dictionary])
+	await _settle()
+	_tap(KEY_D, true, true)
+	await _settle()
+	assert_bool(shell.data_sources_popover().visible).is_false()
+	Session.set_data_sources(_entries_for_the_sources_button())
+	await _settle()
+	shell.open_settings()
+	await _settle()
+	_tap(KEY_D, true, true)
+	await _settle()
+	assert_bool(shell.data_sources_popover().visible).is_false()
+	shell.close_dialogs()
+
+
+func _collect_focusable(node: Node, found: PackedStringArray) -> void:
+	if node is Window or node is LineEdit or node is TextEdit or node is SpinBox:
+		return
+	if node is Control and (node as Control).focus_mode != Control.FOCUS_NONE:
+		found.append(String(node.get_path()))
+	for child: Node in node.get_children(true):
+		_collect_focusable(child, found)
+
+
+## The T-141 focus guard (test_timeline_bar.gd) with the Layers panel populated, as T-142 needs it: no control in the shell takes keyboard
+## focus outside text fields and dialogs. The guard's own test runs with an empty panel, so this one walks the shell with the rows built.
+func test_the_focus_guard_holds_with_the_layers_panel_populated() -> void:
+	var shell := await _make_shell()
+	_seed_fixture()
+	Session.set_data_sources([{"source_id": "a", "kind": "terrain", "name": "T", "attribution": "A", "notices": PackedStringArray()}] as Array[Dictionary])
+	await _settle()
+	assert_int(_top_items(shell.layers_panel()).size()).is_equal(3)
+	assert_bool(shell.attribution_button().visible).is_true()
+	var found := PackedStringArray()
+	_collect_focusable(shell, found)
+	assert_array(Array(found)).append_failure_message("controls that take keyboard focus: %s" % ", ".join(found)).is_empty()
+	shell.close_dialogs()
+
+
+func test_the_layers_dock_holds_the_panel_and_hides_its_placeholder() -> void:
+	var shell := await _make_shell()
+	assert_bool(shell.panel(UiShell.PANEL_LAYERS).placeholder_label().visible).is_false()
+	assert_bool(shell.layers_panel().is_inside_tree()).is_true()
+	assert_bool(shell.panel(UiShell.PANEL_LAYERS).is_ancestor_of(shell.layers_panel())).is_true()
+
+
+func test_after_clicks_on_a_row_and_an_eye_the_transport_keys_still_reach_it() -> void:
+	var shell := await _make_shell()
+	var controller := _bound_controller()
+	shell.bind_playback(controller)
+	_seed_fixture()
+	var updated := _fixture_sources()
+	updated[0]["shown"] = false
+	_replies["source.update"] = _res(updated[0])
+	_replies["source.list"] = _res({"sources": updated})
+	await _settle()
+	var panel := shell.layers_panel()
+	await _click_row(panel, panel.row(LayersPanel.ROW_ALIGNMENT, "al-1"))
+	assert_bool(Session.selection().is_selected(SelectionState.KIND_ALIGNMENT, "al-1")).is_true()
+	_tap(KEY_SPACE)
+	await _settle()
+	assert_bool(controller.is_playing()).is_true()
+	var before_step := controller.time()
+	_tap(KEY_RIGHT)
+	await _settle()
+	assert_float(controller.time()).is_greater(before_step)
+	await _click_eye(panel, panel.row(LayersPanel.ROW_SOURCE, "t-coarse"))
+	assert_array(Array(_requests)).contains(["source.update"])
+	_tap(KEY_SPACE)
+	await _settle()
+	assert_bool(controller.is_playing()).is_false()
+	assert_bool(shell.data_sources_popover().visible).is_false()
+
+
+## Replies a `source.update` from the fixture: the source the params name, with the flag they ask for.
+func _echo_update(params: Dictionary) -> IpcEnvelope:
+	for source: Dictionary in _fixture_sources():
+		if String(source["id"]) == String(params["source_id"]):
+			source["shown"] = params["shown"]
+			return _res(source)
+	return _err("E_NOT_FOUND", "no source '%s'" % String(params["source_id"]))
+
+
+## Waits until the source's shown change is settled, for at most `timeout_ms`. True when it is settled.
+func _wait_until_clear(panel: LayersPanel, source_id: String, timeout_ms: int) -> bool:
+	var started := Time.get_ticks_msec()
+	while panel.is_pending(source_id):
+		if Time.get_ticks_msec() - started > timeout_ms:
+			return false
+		await get_tree().process_frame
+	return true
+
+
+# --- real input and the Tree's own signals (T-142 review decision 1) --------------------------------------------
+
+func test_real_clicks_select_a_source_an_alignment_and_a_group_and_the_highlight_follows() -> void:
+	# The run pushes no engine error: report/godot/push_error would fail it if a rebuild had refused to clear the tree in the click.
+	_seed_fixture()
+	var panel := await _make_panel()
+	await _click_row(panel, panel.row(LayersPanel.ROW_SOURCE, "i-ortho"))
+	assert_bool(Session.selection().is_selected(SelectionState.KIND_SOURCE, "i-ortho")).is_true()
+	assert_object(panel.tree().get_selected()).is_equal(panel.row(LayersPanel.ROW_SOURCE, "i-ortho"))
+	await _click_row(panel, panel.row(LayersPanel.ROW_ALIGNMENT, "al-1"))
+	assert_bool(Session.selection().is_selected(SelectionState.KIND_ALIGNMENT, "al-1")).is_true()
+	assert_object(panel.tree().get_selected()).is_equal(panel.row(LayersPanel.ROW_ALIGNMENT, "al-1"))
+	await _click_row(panel, panel.row(LayersPanel.ROW_LAYER, "terrain"))
+	assert_str(String(Session.selection().kind())).is_equal("")
+	assert_object(panel.tree().get_selected()).is_null()
+
+
+func test_real_clicks_on_the_eyes_flip_a_group_and_start_a_source_change() -> void:
+	_seed_fixture()
+	var panel := await _make_panel()
+	_replies["source.update"] = Callable(self, "_echo_update")
+	_replies["source.list"] = _res({"sources": _fixture_sources()})
+	await _click_eye(panel, panel.row(LayersPanel.ROW_LAYER, "terrain"))
+	assert_bool(Session.layers().is_visible("terrain")).is_false()
+	assert_str(_eye_tip(panel.row(LayersPanel.ROW_LAYER, "terrain"))).is_equal("Show")
+	await _click_eye(panel, panel.row(LayersPanel.ROW_SOURCE, "i-ortho"))
+	assert_array(Array(_requests)).contains(["source.update"])
+	assert_bool(bool(_params["source.update"]["shown"])).is_false()
+	assert_bool(panel.is_pending("i-ortho")).is_true()
+
+
+func test_a_real_right_click_selects_the_row_and_a_source_opens_the_menu() -> void:
+	_seed_fixture()
+	var panel := await _make_panel()
+	await _click_row(panel, panel.row(LayersPanel.ROW_SOURCE, "t-cutting"), MOUSE_BUTTON_RIGHT)
+	assert_bool(Session.selection().is_selected(SelectionState.KIND_SOURCE, "t-cutting")).is_true()
+	assert_object(panel.tree().get_selected()).is_equal(panel.row(LayersPanel.ROW_SOURCE, "t-cutting"))
+	assert_bool(panel.context_menu().visible).is_true()
+	panel.context_menu().hide()
+	await _click_row(panel, panel.row(LayersPanel.ROW_LAYER, "track"), MOUSE_BUTTON_RIGHT)
+	assert_str(String(Session.selection().kind())).is_equal("")
+	assert_object(panel.tree().get_selected()).is_null()
+	assert_bool(panel.context_menu().visible).is_false()
+
+
+# --- the theme and the polish (review decisions 2, 7 and 9) -----------------------------------------------------
+
+func test_a_theme_switch_redraws_the_eye_tint_and_the_dimmed_colour() -> void:
+	_seed_fixture()
+	var panel := await _make_panel()
+	var host := panel.get_parent() as Control
+	var sandbox := load(_SANDBOX_THEME) as Theme
+	host.theme = sandbox
+	await _settle()
+	assert_that(panel.row(LayersPanel.ROW_ALIGNMENT, "al-2").get_custom_color(0)).is_equal(sandbox.get_color("dimmed", "LayersPanel"))
+	assert_that(panel.row(LayersPanel.ROW_SOURCE, "t-coarse").get_button_color(0, 0)).is_equal(sandbox.get_color("font_color", "Tree"))
+	var engineering := load(_THEME) as Theme
+	host.theme = engineering
+	await _settle()
+	assert_that(panel.row(LayersPanel.ROW_ALIGNMENT, "al-2").get_custom_color(0)).is_equal(engineering.get_color("dimmed", "LayersPanel"))
+	assert_that(panel.row(LayersPanel.ROW_SOURCE, "t-coarse").get_button_color(0, 0)).is_equal(engineering.get_color("font_color", "Tree"))
+
+
+func test_the_group_rows_take_the_theme_font_and_the_tree_draws_no_guides() -> void:
+	_seed_fixture()
+	var panel := await _make_panel()
+	assert_object(panel.row(LayersPanel.ROW_LAYER, "track").get_custom_font(0)).is_not_null()
+	assert_int(panel.tree().get_theme_constant("draw_guides")).is_equal(0)
+
+
+func test_a_source_tooltip_carries_its_full_state_one_item_per_line() -> void:
+	_replies["source.list"] = _res({"sources": [
+		_source("t-coarse", "terrain", "Synthetic coarse surface", {"surface_model": true, "resolution_m": 30.0}),
+		_source("t-upper", "terrain", "Synthetic upper cut", {"shown": false, "resolution_m": 2.0}),
+		_source("i-ortho", "imagery", "Synthetic orthophoto"),
+		_source("i-aerial", "imagery", "Synthetic aerial", {"shown": false}),
+	]})
+	Session.fetch_sources()
+	Session.set_import_coypu_result({"alignments": [_ALIGNMENT_1], "runs": []})
+	var panel := await _make_panel()
+	assert_str(panel.row(LayersPanel.ROW_SOURCE, "t-coarse").get_tooltip_text(0)).is_equal(
+		"Synthetic coarse surface\nSurface model\nResolution 30.00 m")
+	assert_str(panel.row(LayersPanel.ROW_SOURCE, "t-upper").get_tooltip_text(0)).is_equal(
+		"Synthetic upper cut\nResolution 2.00 m\nHidden: left out of the terrain and the ground profile")
+	assert_str(panel.row(LayersPanel.ROW_SOURCE, "i-ortho").get_tooltip_text(0)).is_equal("Synthetic orthophoto")
+	assert_str(panel.row(LayersPanel.ROW_SOURCE, "i-aerial").get_tooltip_text(0)).is_equal(
+		"Synthetic aerial\nHidden: left out of the draping")
+	assert_str(panel.row(LayersPanel.ROW_ALIGNMENT, "al-1").get_tooltip_text(0)).is_equal(
+		"Kralupy line\nkm 0.000 – km 18.185 · 18184.97 m")
+
+
+# --- the pending logic (review decision 8) ------------------------------------------------------------------------
+
+func test_a_shown_change_the_backend_did_not_make_settles_at_once() -> void:
+	_seed_fixture()
+	var panel := await _make_panel()
+	# The reply says the flag is what it was before the click: no terrain was built, so there is no revision to wait for.
+	_replies["source.update"] = _res(_fixture_sources()[0])
+	_replies["source.list"] = _res({"sources": _fixture_sources()})
+	panel.press_eye(panel.row(LayersPanel.ROW_SOURCE, "t-coarse"))
+	await _settle()
+	assert_bool(panel.is_pending("t-coarse")).is_false()
+	assert_array(Array(_statuses)).not_contains(["Updating terrain…"])
+
+
+func test_an_entry_whose_call_is_in_flight_is_not_settled_by_a_listing() -> void:
+	_seed_fixture()
+	var panel := await _make_panel()
+	var updated := _fixture_sources()
+	updated[0]["shown"] = false
+	_held_reply = _res(updated[0])
+	_replies["source.update"] = Callable(self, "_held")
+	_replies["source.list"] = _res({"sources": updated})
+	panel.press_eye(panel.row(LayersPanel.ROW_SOURCE, "t-coarse"))
+	await _settle()
+	assert_bool(panel.is_pending("t-coarse")).is_true()
+	# A listing while the call is still in flight is not the change's revision: the entry keeps waiting.
+	EventBus.terrain_listed.emit(7, -1)
+	assert_bool(panel.is_pending("t-coarse")).is_true()
+	_gate[0] = true
+	await _settle()
+	assert_bool(panel.is_pending("t-coarse")).is_true()
+	EventBus.terrain_listed.emit(8, -1)
+	assert_bool(panel.is_pending("t-coarse")).is_false()
+
+
+func test_one_kind_settling_leaves_the_other_waiting_and_the_status_names_it() -> void:
+	_seed_fixture()
+	var panel := await _make_panel()
+	_replies["source.update"] = Callable(self, "_echo_update")
+	_replies["source.list"] = _res({"sources": _fixture_sources()})
+	panel.press_eye(panel.row(LayersPanel.ROW_SOURCE, "t-coarse"))
+	await _settle()
+	panel.press_eye(panel.row(LayersPanel.ROW_SOURCE, "i-ortho"))
+	await _settle()
+	assert_bool(panel.is_pending("t-coarse")).is_true()
+	assert_bool(panel.is_pending("i-ortho")).is_true()
+	EventBus.terrain_listed.emit(5, -1)
+	assert_bool(panel.is_pending("t-coarse")).is_false()
+	assert_bool(panel.is_pending("i-ortho")).is_true()
+	assert_str(_statuses[_statuses.size() - 1]).is_equal("Updating imagery…")
+
+
+func test_a_project_change_settles_the_pending_changes_and_clears_the_status() -> void:
+	_seed_fixture()
+	var panel := await _make_panel()
+	_replies["source.update"] = Callable(self, "_echo_update")
+	_replies["source.list"] = _res({"sources": _fixture_sources()})
+	panel.press_eye(panel.row(LayersPanel.ROW_SOURCE, "t-coarse"))
+	await _settle()
+	assert_bool(panel.is_pending("t-coarse")).is_true()
+	EventBus.project_changed.emit()
+	await _settle()
+	assert_bool(panel.is_pending("t-coarse")).is_false()
+	assert_str(_statuses[_statuses.size() - 1]).is_equal("")
+	assert_bool(panel.row(LayersPanel.ROW_SOURCE, "t-coarse").is_button_disabled(0, 0)).is_false()
+
+
+func test_a_pending_change_times_out_without_a_listing() -> void:
+	_seed_fixture()
+	var panel := await _make_panel()
+	panel.pending_timeout_s = 0.5
+	_replies["source.update"] = Callable(self, "_echo_update")
+	_replies["source.list"] = _res({"sources": _fixture_sources()})
+	panel.press_eye(panel.row(LayersPanel.ROW_SOURCE, "t-coarse"))
+	await _settle()
+	assert_bool(panel.is_pending("t-coarse")).is_true()
+	assert_bool(await _wait_until_clear(panel, "t-coarse", 10000)).is_true()
+	await _settle()
+	assert_bool(panel.row(LayersPanel.ROW_SOURCE, "t-coarse").is_button_disabled(0, 0)).is_false()
+
+
+func test_the_eyes_wait_for_the_bound_fields_own_revision() -> void:
+	_seed_fixture()
+	var panel := await _make_panel()
+	var field := TerrainField.new()
+	auto_free(field)
+	field.set("_revision", 4)
+	field.set("_imagery_revision", 2)
+	panel.bind_terrain_field(field)
+	_replies["source.update"] = Callable(self, "_echo_update")
+	_replies["source.list"] = _res({"sources": _fixture_sources()})
+	panel.press_eye(panel.row(LayersPanel.ROW_SOURCE, "t-coarse"))
+	await _settle()
+	assert_bool(panel.is_pending("t-coarse")).is_true()
+	# The revision the field started from: a listing that still says it leaves the eyes waiting.
+	EventBus.terrain_listed.emit(4, 2)
+	assert_bool(panel.is_pending("t-coarse")).is_true()
+	EventBus.terrain_listed.emit(5, 2)
+	assert_bool(panel.is_pending("t-coarse")).is_false()
+	panel.bind_terrain_field(null)
+
+
+func test_ctrl_shift_d_through_the_shell_key_path_opens_nothing_with_the_settings_dialog_open() -> void:
+	var shell := await _make_shell()
+	Session.set_data_sources(_entries_for_the_sources_button())
+	await _settle()
+	shell.open_settings()
+	await _settle()
+	assert_bool(shell.settings_dialog().visible).is_true()
+	# The modal dialog would swallow the synthetic key, so the shell's own key path is called directly.
+	shell._unhandled_key_input(_key(KEY_D, true, true))
+	await _settle()
+	assert_bool(shell.data_sources_popover().visible).is_false()
+	shell.close_dialogs()
+
+
+# --- the keys and the removal dialog (review decisions 4, 5 and 9) -----------------------------------------------
+
+func test_delete_while_the_remove_dialog_is_open_does_not_ask_again() -> void:
+	var shell := await _make_shell()
+	_seed_fixture()
+	await _settle()
+	shell.request_remove_source("t-cutting")
+	await _settle()
+	Session.selection().select(SelectionState.KIND_SOURCE, "i-ortho")
+	_tap(KEY_DELETE)
+	# A modal dialog takes the synthetic key before the shell sees it, so the shell's own key path is called as well.
+	shell._unhandled_key_input(_key(KEY_DELETE))
+	await _settle()
+	assert_str(shell.remove_source_dialog().source_id()).is_equal("t-cutting")
+	shell.close_dialogs()
+
+
+func test_delete_and_ctrl_shift_d_do_nothing_while_the_context_menu_is_open() -> void:
+	var shell := await _make_shell()
+	_seed_fixture()
+	Session.set_data_sources(_entries_for_the_sources_button())
+	await _settle()
+	var panel := shell.layers_panel()
+	panel.open_context_menu(panel.row(LayersPanel.ROW_SOURCE, "t-cutting"), Vector2(40.0, 40.0))
+	await _settle()
+	assert_bool(panel.context_menu().visible).is_true()
+	Session.selection().select(SelectionState.KIND_SOURCE, "i-ortho")
+	_tap(KEY_DELETE)
+	shell._unhandled_key_input(_key(KEY_DELETE))
+	await _settle()
+	assert_bool(shell.remove_source_dialog().visible).is_false()
+	_tap(KEY_D, true, true)
+	shell._unhandled_key_input(_key(KEY_D, true, true))
+	await _settle()
+	assert_bool(shell.data_sources_popover().visible).is_false()
+	panel.context_menu().hide()
+
+
+func test_the_removal_dialog_has_cancel_focused_and_enter_cancels_it() -> void:
+	var shell := await _make_shell()
+	_seed_fixture()
+	await _settle()
+	_replies["source.remove"] = _res({"source_id": "t-cutting", "kind": "terrain"})
+	shell.request_remove_source("t-cutting")
+	await _settle()
+	var dialog := shell.remove_source_dialog()
+	assert_bool(dialog.visible).is_true()
+	assert_bool(dialog.get_cancel_button().has_focus()).is_true()
+	await _send_key(KEY_ENTER)
+	assert_bool(dialog.visible).is_false()
+	assert_array(Array(_requests)).not_contains(["source.remove"])
+	assert_int(Session.sources().size()).is_equal(5)
+
+
+func test_delete_with_a_selected_source_that_is_not_listed_is_not_consumed() -> void:
+	var shell := await _make_shell()
+	_seed_fixture()
+	await _settle()
+	Session.selection().select(SelectionState.KIND_SOURCE, "gone-source")
+	assert_bool(shell._source_key(_key(KEY_DELETE))).is_false()
+	await _settle()
+	assert_bool(shell.remove_source_dialog().visible).is_false()
+	Session.selection().select(SelectionState.KIND_SOURCE, "i-ortho")
+	assert_bool(shell._source_key(_key(KEY_DELETE))).is_true()
+	assert_str(shell.remove_source_dialog().source_id()).is_equal("i-ortho")
+	shell.close_dialogs()
+
+
+## The highlight the Tree should show: the selected alignment's or source's row, or none (the selection is the truth, T-142 review).
+func _expected_highlight(panel: LayersPanel) -> TreeItem:
+	var selection := Session.selection()
+	if selection.kind() == SelectionState.KIND_ALIGNMENT:
+		return panel.row(LayersPanel.ROW_ALIGNMENT, selection.id())
+	if selection.kind() == SelectionState.KIND_SOURCE:
+		return panel.row(LayersPanel.ROW_SOURCE, selection.id())
+	return null
+
+
+func test_a_real_left_click_on_a_group_row_with_nothing_selected_leaves_no_highlight() -> void:
+	_seed_fixture()
+	var panel := await _make_panel()
+	Session.selection().clear()
+	await _settle()
+	# The Tree highlights the group row it selected itself; with no selection change, only the click's own rebuild takes it back.
+	await _click_row(panel, panel.row(LayersPanel.ROW_LAYER, "terrain"))
+	assert_str(String(Session.selection().kind())).is_equal("")
+	assert_bool(panel.tree().get_selected() == _expected_highlight(panel)).is_true()
+	assert_object(panel.tree().get_selected()).is_null()
+
+
+func test_a_real_right_click_on_the_selected_row_keeps_the_highlight_at_the_selection() -> void:
+	_seed_fixture()
+	var panel := await _make_panel()
+	Session.selection().select(SelectionState.KIND_SOURCE, "i-ortho")
+	await _settle()
+	await _click_row(panel, panel.row(LayersPanel.ROW_SOURCE, "i-ortho"), MOUSE_BUTTON_RIGHT)
+	assert_bool(Session.selection().is_selected(SelectionState.KIND_SOURCE, "i-ortho")).is_true()
+	assert_bool(panel.tree().get_selected() == _expected_highlight(panel)).is_true()
+	assert_object(panel.tree().get_selected()).is_equal(panel.row(LayersPanel.ROW_SOURCE, "i-ortho"))
+	panel.context_menu().hide()

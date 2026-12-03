@@ -791,3 +791,51 @@ func test_the_ui_shell_import_shots_are_valid() -> void:
 	assert_bool(names.has("import_online_engineering")).is_true()
 	assert_bool(names.has("import_online_sandbox")).is_true()
 	assert_bool(scenario.path_variables().has("COYPU_CAPTURE_SAMPLES")).is_true()
+
+
+# --- T-142: the Layers panel's shot keys ---------------------------------------------------------------------------
+
+func test_select_source_and_hidden_sources_are_read_with_the_visible_shell() -> void:
+	var scenario := _shot('{"name": "a", "camera": "orbit", "ui": "visible", "select_source": "Synthetic cutting", "hidden_sources": ["Synthetic cutting"]}')
+	assert_bool(scenario.is_valid()).append_failure_message(str(scenario.errors())).is_true()
+	assert_str(String(scenario.shots[0]["select_source"])).is_equal("Synthetic cutting")
+	assert_array(Array(scenario.shots[0]["hidden_sources"])).contains_exactly(["Synthetic cutting"])
+
+
+func test_the_source_keys_need_the_visible_shell() -> void:
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "select_source": "Synthetic cutting"}'), "select_source needs \"ui\": \"visible\"")
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "hidden_sources": ["Synthetic cutting"]}'), "hidden_sources needs \"ui\": \"visible\"")
+
+
+func test_remove_source_dialog_needs_a_source_to_select() -> void:
+	var scenario := _shot('{"name": "a", "camera": "orbit", "ui": "visible", "dialog": "remove_source"}')
+	_assert_error_mentions(scenario, 'dialog "remove_source" needs select_source')
+	var named := _shot('{"name": "b", "camera": "orbit", "ui": "visible", "dialog": "remove_source", "select_source": "Synthetic orthophoto"}')
+	assert_bool(named.is_valid()).append_failure_message(str(named.errors())).is_true()
+	assert_str(String(named.shots[0]["dialog"])).is_equal("remove_source")
+
+
+func test_bad_source_key_values_are_named_as_errors() -> void:
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "ui": "visible", "select_source": "  "}'), "select_source must be a non-empty source name")
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "ui": "visible", "hidden_sources": "Synthetic cutting"}'), "hidden_sources must be a non-empty list of source names")
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "ui": "visible", "hidden_sources": []}'), "hidden_sources must be a non-empty list of source names")
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "ui": "visible", "hidden_sources": [3]}'), "hidden_sources must be a non-empty list of source names")
+
+
+func test_the_layers_scenario_parses_with_its_six_shots() -> void:
+	var text := FileAccess.get_file_as_string("res://tools/capture/scenarios/layers.json")
+	var scenario := Scenario.parse(text)
+	assert_bool(scenario.is_valid()).append_failure_message(str(scenario.errors())).is_true()
+	assert_int(scenario.shots.size()).is_equal(6)
+	assert_int(scenario.imports.size()).is_equal(3)
+	assert_str(String(scenario.shots[2]["select_source"])).is_equal("Synthetic cutting")
+	# The cutting shots are at the cutting's own time; the shown one moves the camera from the state the selected shot left.
+	assert_str(String(scenario.shots[3]["name"])).is_equal("layers_cutting_shown")
+	assert_float(float(scenario.shots[3]["time_s"])).is_equal(873.0)
+	assert_int(int(scenario.shots[3]["orbit_zoom_notches"])).is_equal(-9)
+	assert_that(scenario.shots[3]["orbit_drag_px"]).is_equal(Vector2(0.0, -300.0))
+	assert_str(String(scenario.shots[4]["name"])).is_equal("layers_cutting_hidden")
+	assert_float(float(scenario.shots[4]["time_s"])).is_equal(873.0)
+	assert_bool(scenario.shots[4].has("orbit_zoom_notches")).is_false()
+	assert_array(Array(scenario.shots[4]["hidden_sources"])).contains_exactly(["Synthetic cutting"])
+	assert_str(String(scenario.shots[5]["dialog"])).is_equal("remove_source")

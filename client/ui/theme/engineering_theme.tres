@@ -1,4 +1,4 @@
-[gd_resource type="Theme" load_steps=75 format=3]
+[gd_resource type="Theme" load_steps=78 format=3]
 
 [ext_resource type="Texture2D" path="res://assets/icons/check_on.svg" id="icon_on"]
 [ext_resource type="Texture2D" path="res://assets/icons/check_off.svg" id="icon_off"]
@@ -897,6 +897,15 @@ content_margin_right = 10.0
 content_margin_bottom = 2.0
 anti_aliasing = true
 
+[sub_resource type="StyleBoxEmpty" id="tree_panel"]
+
+[sub_resource type="StyleBoxFlat" id="tree_selected"]
+bg_color = Color(0.8706, 0.9098, 0.9804, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
 [sub_resource type="StyleBoxFlat" id="tab_unselected"]
 bg_color = Color(0.9333, 0.9451, 0.9608, 1)
 content_margin_left = 10.0
@@ -904,6 +913,9 @@ content_margin_top = 2.0
 content_margin_right = 10.0
 content_margin_bottom = 2.0
 anti_aliasing = true
+
+[sub_resource type="FontVariation" id="font_group"]
+variation_embolden = 0.6
 
 [resource]
 default_font_size = 14
@@ -1111,6 +1123,16 @@ TimelineScrub/colors/marker = Color(0.8, 0.36, 0.1, 1)
 TimelineScrub/colors/axis = Color(0.5, 0.5, 0.5, 1)
 TimelineScrub/colors/label = Color(0.3569, 0.4039, 0.451, 1)
 TimelineScrub/colors/playhead = Color(0.1451, 0.3882, 0.9216, 1)
+LayersPanel/base_type = &"VBoxContainer"
+LayersPanel/colors/dimmed = Color(0.3569, 0.4039, 0.451, 1)
+LayersPanel/colors/warning = Color(0.7059, 0.1373, 0.0941, 1)
+LayersPanel/fonts/group = SubResource("font_group")
+Tree/styles/panel = SubResource("tree_panel")
+Tree/styles/selected = SubResource("tree_selected")
+Tree/styles/selected_focus = SubResource("tree_selected")
+Tree/colors/font_color = Color(0.1216, 0.1608, 0.2, 1)
+Tree/colors/font_selected_color = Color(0.1216, 0.1608, 0.2, 1)
+Tree/constants/draw_guides = 0
 TabContainer/colors/font_selected_color = Color(0.1216, 0.1608, 0.2, 1)
 TabContainer/colors/font_unselected_color = Color(0.3569, 0.4039, 0.451, 1)
 TabContainer/colors/font_hovered_color = Color(0.1216, 0.1608, 0.2, 1)

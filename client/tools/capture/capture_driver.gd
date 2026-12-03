@@ -123,6 +123,8 @@ func _capture_all() -> void:
 		return
 	if not await _wait_for_scene():
 		return
+	# The Layers panel and the shot-level source keys read the project's sources, so they are listed once before the shots (T-142).
+	await Session.fetch_sources()
 
 	var timeline: TimelineState = _main.timeline()
 	if timeline == null and not Session.runs().is_empty():
@@ -293,6 +295,8 @@ func _capture_shot(shot: Dictionary) -> void:
 	var playback: PlaybackController = _main.playback()
 	var camera_manager: CameraManager = _main.camera_manager()
 	await _pose_ui(shot, String(shot["name"]))
+	var hidden: Array = shot.get("hidden_sources", [])
+	await _set_sources_shown(hidden, false, String(shot["name"]))
 	if shot.has("time_s"):
 		playback.pause()
 		playback.seek(shot["time_s"])
@@ -329,6 +333,7 @@ func _capture_shot(shot: Dictionary) -> void:
 		entry["profile"] = _shell.profile_panel().summary()
 	entry["memory"] = _memory_stats()
 	var image := get_viewport().get_texture().get_image()
+	await _set_sources_shown(hidden, true, String(shot["name"]))
 	var saved: int = ERR_CANT_CREATE if image == null else image.save_png(_out_dir.path_join(entry["file"]))
 	if saved != OK:
 		_errors.append("shot '%s': could not save %s (%s)" % [shot["name"], entry["file"], error_string(saved)])
@@ -410,6 +415,63 @@ func _wait_for_terrain(shot_name: String) -> void:
 			return
 		await get_tree().process_frame
 	await _frames(3)
+
+
+## T-142: selects the source a shot names (`select_source`), or clears the selection. The Layers panel shows the row it selects.
+func _select_for_shot(block: Dictionary, shot_name: String) -> void:
+	if not block.has("select_source"):
+		Session.selection().clear()
+		return
+	var id := _source_id_named(String(block["select_source"]))
+	if id.is_empty():
+		_errors.append("shot '%s': no source named '%s' in the project" % [shot_name, String(block["select_source"])])
+		return
+	Session.selection().select(SelectionState.KIND_SOURCE, id)
+
+
+## T-142: the id of the project's source named `source_name`, or "" when no source has that name.
+func _source_id_named(source_name: String) -> String:
+	for source: Dictionary in Session.sources():
+		if String(source.get("name", "")) == source_name:
+			return String(source.get("id", ""))
+	return ""
+
+
+## T-142: shows or hides the named sources of a shot (`hidden_sources`) by pressing each row's eye in the Layers panel, as a user does,
+## and waits until the panel has settled the change (its terrain or imagery listed the new revision) and the terrain is settled, so the
+## shot shows it. A source already in the wanted state is left alone. An unknown name is an error that names the source.
+func _set_sources_shown(names: Array, shown: bool, shot_name: String) -> void:
+	var panel := _shell.layers_panel()
+	for source_name: Variant in names:
+		var id := _source_id_named(String(source_name))
+		if id.is_empty():
+			_errors.append("shot '%s': no source named '%s' in the project" % [shot_name, String(source_name)])
+			continue
+		var row := panel.row(LayersPanel.ROW_SOURCE, id)
+		if row == null:
+			_errors.append("shot '%s': the Layers panel has no row for '%s'" % [shot_name, String(source_name)])
+			continue
+		if bool(_source_by_id(id).get("shown", true)) == shown:
+			continue
+		await panel.press_eye(row)
+		var deadline := Time.get_ticks_msec() + int(TERRAIN_SETTLE_TIMEOUT_S * 1000.0)
+		while panel.is_pending(id):
+			if Time.get_ticks_msec() > deadline:
+				_errors.append("shot '%s': the terrain did not list the change of '%s' within %.0f s" % [shot_name, String(source_name), TERRAIN_SETTLE_TIMEOUT_S])
+				break
+			await get_tree().process_frame
+		if bool(_source_by_id(id).get("shown", true)) != shown:
+			_errors.append("shot '%s': the source '%s' did not change to shown=%s" % [shot_name, String(source_name), str(shown)])
+		await _frames(3)
+	await _frames(1)
+
+
+## The project's source with `source_id` as `source.list` last gave it, or {} when there is none (T-142).
+func _source_by_id(source_id: String) -> Dictionary:
+	for source: Dictionary in Session.sources():
+		if String(source.get("id", "")) == source_id:
+			return source
+	return {}
 
 
 ## T-137 B: a shot of the Profile tab waits until the panel has its profile, or has failed to get one (a failure is recorded). At
@@ -541,6 +603,7 @@ func _measure_perf(block: Dictionary, playback: PlaybackController, label: Strin
 ## source boundaries are set for every block: off unless its `source_boundaries` is true.
 func _pose_ui(block: Dictionary, shot_name := "") -> void:
 	_shell.close_dialogs()
+	_select_for_shot(block, shot_name)
 	_shell.show_capture_text("")
 	_shell.set_source_boundaries(bool(block.get("source_boundaries", false)))
 	# T-137 B: every block states its bottom tab, so the Timeline is selected unless the block asks for the Profile.

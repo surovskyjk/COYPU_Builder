@@ -1,0 +1,525 @@
+class_name LayersPanel
+extends VBoxContainer
+## The Layers panel (T-142): the Track, Terrain and Imagery groups, each with a visibility eye; one row per alignment under
+## Track; one row per imported terrain or imagery source under its group, in precedence order, each with its own eye; and the
+## right-click removal of a source. It is built in code, as [TimelineBar] is. It keeps no project state of its own: it reads
+## [Session], toggles a group in [LayerState], writes the selection to [SelectionState], and changes a source's `shown` flag
+## through [method Session.update_source]. A shown change rebuilds the terrain in the backend, so the eyes of that kind wait
+## for the terrain field's next listing (see [method _on_terrain_listed]). The panel is mouse-only: no control takes focus.
+
+## Emitted when the context menu's "Remove from project…" is chosen. The shell asks for the confirmation.
+signal remove_requested(source_id: String)
+
+const EYE_BUTTON_ID := 0
+const ROW_LAYER := &"layer"
+const ROW_ALIGNMENT := &"alignment"
+const ROW_SOURCE := &"source"
+## The group ids, top to bottom. A group whose layer is not defined has no row. A group's id is also the kind of the sources it lists.
+const GROUP_ORDER: Array[String] = ["track", "terrain", "imagery"]
+const GROUP_TOOLTIPS := {
+	"terrain": "Where terrain sources overlap, the upper one is used: the finest first, your own files before online services, then the newest.",
+	"imagery": "Where imagery sources overlap, the upper one is used: the finest first, then the newest.",
+}
+const HINT_TEXT := "Nothing to show yet. Open a COYPU run, or import terrain and imagery from the Import group."
+const UNNAMED_ALIGNMENT := "Unnamed alignment"
+const UNDRAWN_TOOLTIP := "Not drawn: the view draws the project's first alignment."
+const SURFACE_MODEL_SUFFIX := " · surface model"
+const UNAVAILABLE_TOOLTIP := "Its files are not in this project file. Import it again to use it."
+const REMOVE_ITEM_TEXT := "Remove from project…"
+const UPDATING_TEXT := {"terrain": "Updating terrain…", "imagery": "Updating imagery…"}
+const HIDDEN_TOOLTIP := {
+	"terrain": "Hidden: left out of the terrain and the ground profile",
+	"imagery": "Hidden: left out of the draping",
+}
+const SURFACE_MODEL_LINE := "Surface model"
+const RESOLUTION_FORMAT := "Resolution %.2f m"
+const GROUP_FONT_TOKEN := &"group"
+const HIDE_TEXT := "Hide"
+const SHOW_TEXT := "Show"
+const ICON_OPEN := "eye_open"
+const ICON_CLOSED := "eye_closed"
+const TREE_MIN_HEIGHT_PX := 120.0
+const SEPARATION_PX := 6
+## The longest a shown change waits for the terrain field to list the new revision (T-142). A test shortens it.
+const PENDING_TIMEOUT_S := 120.0
+## The colours when the theme has no `LayersPanel` token, so the rows read the same without a theme.
+const FALLBACK_COLOURS := {
+	&"dimmed": Color(0.3569, 0.4039, 0.451, 1.0),
+	&"warning": Color(0.7059, 0.1373, 0.0941, 1.0),
+}
+
+var _hint: Label
+var _tree: Tree
+var _menu: PopupMenu
+var _field: TerrainField
+## source_id -> {"kind": String, "phase": "call" or "listing", "before": int, "waited": float}: the shown changes not settled yet.
+var _pending: Dictionary = {}
+var _menu_source_id := ""
+## The status-bar sentence this panel set, while it is still the one on the bar ("" otherwise).
+var _status_text := ""
+## The message of the last `backend_error`, quoted when a shown change fails.
+var _last_error := ""
+## Whether a rebuild is already queued for the end of this frame (see [method _queue_rebuild]).
+var _rebuild_queued := false
+## Test seam: how long a shown change may wait for its listing, in seconds.
+var pending_timeout_s := PENDING_TIMEOUT_S
+
+
+func _ready() -> void:
+	size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_theme_constant_override(&"separation", SEPARATION_PX)
+
+	_hint = Label.new()
+	_hint.name = "Hint"
+	_hint.theme_type_variation = &"HintLabel"
+	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hint.text = HINT_TEXT
+	add_child(_hint)
+
+	_tree = Tree.new()
+	_tree.name = "Tree"
+	_tree.hide_root = true
+	_tree.hide_folding = true
+	_tree.columns = 1
+	_tree.select_mode = Tree.SELECT_ROW
+	_tree.allow_rmb_select = true
+	_tree.focus_mode = Control.FOCUS_NONE
+	_tree.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_tree.custom_minimum_size = Vector2(0.0, TREE_MIN_HEIGHT_PX)
+	_tree.button_clicked.connect(_on_button_clicked)
+	_tree.item_mouse_selected.connect(_on_item_mouse_selected)
+	add_child(_tree)
+	# The tree's scroll bars are internal children that take focus by default: none of the panel's controls takes it (F63).
+	for child: Node in _tree.get_children(true):
+		if child is Control:
+			(child as Control).focus_mode = Control.FOCUS_NONE
+
+	_menu = PopupMenu.new()
+	_menu.name = "ContextMenu"
+	_menu.add_item(REMOVE_ITEM_TEXT, 0)
+	_menu.id_pressed.connect(_on_menu_id_pressed)
+	add_child(_menu)
+
+	EventBus.layers_changed.connect(_queue_rebuild)
+	EventBus.alignments_changed.connect(_queue_rebuild)
+	EventBus.source_list_changed.connect(_queue_rebuild)
+	EventBus.selection_changed.connect(_queue_rebuild)
+	EventBus.project_changed.connect(_on_project_changed)
+	EventBus.terrain_listed.connect(_on_terrain_listed)
+	EventBus.backend_error.connect(_on_backend_error)
+	EventBus.status_message.connect(_on_status_message)
+	set_process(false)
+	_rebuild()
+
+
+## The theme's colours and fonts are read at a rebuild, so a theme change (a preset switch) draws the tree again (T-142).
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_THEME_CHANGED:
+		_queue_rebuild()
+
+
+func tree() -> Tree:
+	return _tree
+
+
+func hint_label() -> Label:
+	return _hint
+
+
+func context_menu() -> PopupMenu:
+	return _menu
+
+
+## Draws the tree again at the end of the frame, once however many triggers arrive meanwhile. A rebuild clears the tree, which the
+## Tree refuses while it is in its own mouse-selection signal, so every trigger (a click included) goes through this (T-142).
+func _queue_rebuild() -> void:
+	if _rebuild_queued:
+		return
+	_rebuild_queued = true
+	_run_queued_rebuild.call_deferred()
+
+
+func _run_queued_rebuild() -> void:
+	_rebuild_queued = false
+	_rebuild()
+
+
+func _on_project_changed() -> void:
+	_pending.clear()
+	_settled()
+
+
+## The terrain field whose listings the eyes wait for (T-142). Null unbinds it: the eyes then wait only for the timeout.
+func bind_terrain_field(field: TerrainField) -> void:
+	_field = field
+
+
+## Whether a shown change of this source is not settled yet: the call is in flight, or the terrain has not listed the new
+## revision.
+func is_pending(source_id: String) -> bool:
+	return _pending.has(source_id)
+
+
+## The row of `row_kind` for `id` (a group's layer id, an alignment's or a source's id), or null when there is none.
+func row(row_kind: StringName, id: String) -> TreeItem:
+	var root := _tree.get_root()
+	if root == null:
+		return null
+	return _find_row(root, row_kind, id)
+
+
+func _find_row(item: TreeItem, row_kind: StringName, id: String) -> TreeItem:
+	var meta := _meta(item)
+	if meta.get("kind", &"") == row_kind and String(meta.get("id", "")) == id:
+		return item
+	for child: TreeItem in item.get_children():
+		var found := _find_row(child, row_kind, id)
+		if found != null:
+			return found
+	return null
+
+
+## What a click on a row's eye does: a group's eye toggles its layer; a source's eye asks the backend to show or hide it, and
+## waits for the terrain to list the new revision. A blocked eye does nothing.
+func press_eye(item: TreeItem) -> void:
+	var meta := _meta(item)
+	var row_id := String(meta.get("id", ""))
+	match meta.get("kind", &""):
+		ROW_LAYER:
+			var layers := Session.layers()
+			layers.set_visible(row_id, not layers.is_visible(row_id))
+		ROW_SOURCE:
+			await _toggle_source(row_id)
+
+
+## What a left click on a row does: an alignment or a source becomes the selection, and a group clears it.
+func select_row(item: TreeItem) -> void:
+	var meta := _meta(item)
+	var row_id := String(meta.get("id", ""))
+	match meta.get("kind", &""):
+		ROW_ALIGNMENT:
+			Session.selection().select(SelectionState.KIND_ALIGNMENT, row_id)
+		ROW_SOURCE:
+			Session.selection().select(SelectionState.KIND_SOURCE, row_id)
+		_:
+			Session.selection().clear()
+
+
+## What a right click on a row does: a source row opens the context menu at `at`; any other row opens nothing.
+func open_context_menu(item: TreeItem, at: Vector2) -> void:
+	var meta := _meta(item)
+	if meta.get("kind", &"") != ROW_SOURCE:
+		return
+	_menu_source_id = String(meta.get("id", ""))
+	_menu.position = Vector2i(at)
+	_menu.popup()
+
+
+func _toggle_source(source_id: String) -> void:
+	var source := _source_by_id(source_id)
+	if source.is_empty():
+		return
+	var kind := String(source.get("kind", ""))
+	if _eye_blocked(kind):
+		return
+	var before_shown := bool(source.get("shown", true))
+	_pending[source_id] = {"kind": kind, "phase": "call", "before": _revision_of(kind), "waited": 0.0}
+	set_process(true)
+	_last_error = ""
+	_queue_rebuild()
+	var updated: Variant = await Session.update_source(source_id, {"shown": not before_shown})
+	if updated == null:
+		_pending.erase(source_id)
+		_settled()
+		EventBus.status_message.emit(_failure_sentence(String(source.get("name", ""))))
+		return
+	if not _pending.has(source_id):
+		# The project changed while the call was in flight, which cleared the entry: nothing is left to wait for.
+		_settled()
+		return
+	if bool((updated as Dictionary).get("shown", before_shown)) == before_shown:
+		# The flag did not change, so the backend built no new terrain: there is no revision to wait for.
+		_pending.erase(source_id)
+		_settled()
+		return
+	_pending[source_id]["phase"] = "listing"
+	_settled()
+
+
+## The terrain field listed: a pending change of that kind settles once its revision differs from the one it started from. An entry
+## whose call is still in flight is left alone: its revision is not the one the change makes.
+func _on_terrain_listed(terrain_revision: int, imagery_revision: int) -> void:
+	var settled := false
+	for source_id: Variant in _pending.keys():
+		var entry: Dictionary = _pending[source_id]
+		if String(entry["phase"]) != "listing":
+			continue
+		var listed := terrain_revision if String(entry["kind"]) == "terrain" else imagery_revision
+		if listed != int(entry["before"]):
+			_pending.erase(source_id)
+			settled = true
+	if settled:
+		_settled()
+
+
+func _process(delta: float) -> void:
+	var expired := false
+	for source_id: Variant in _pending.keys():
+		var entry: Dictionary = _pending[source_id]
+		entry["waited"] = float(entry["waited"]) + delta
+		if float(entry["waited"]) >= pending_timeout_s:
+			_pending.erase(source_id)
+			expired = true
+	if expired:
+		_settled()
+
+
+## After a pending change ends (or one of several): the eyes of the settled kind come back, the status line names the kind still
+## waiting for its listing, or clears when it was this panel's, and the tree is drawn again.
+func _settled() -> void:
+	var waiting := _listing_kind()
+	if waiting.is_empty():
+		_clear_status()
+	else:
+		_show_status(String(UPDATING_TEXT.get(waiting, "")))
+	set_process(not _pending.is_empty())
+	_queue_rebuild()
+
+
+## The kind of the first change whose listing it waits for ("" when none does).
+func _listing_kind() -> String:
+	for source_id: Variant in _pending.keys():
+		var entry: Dictionary = _pending[source_id]
+		if String(entry["phase"]) == "listing":
+			return String(entry["kind"])
+	return ""
+
+
+func _show_status(text: String) -> void:
+	if text.is_empty():
+		return
+	_status_text = text
+	EventBus.status_message.emit(text)
+
+
+func _clear_status() -> void:
+	if _status_text.is_empty():
+		return
+	_status_text = ""
+	EventBus.status_message.emit("")
+
+
+func _on_status_message(text: String) -> void:
+	if text != _status_text:
+		_status_text = ""
+
+
+func _on_backend_error(_code: String, message: String) -> void:
+	_last_error = message
+
+
+func _failure_sentence(source_name: String) -> String:
+	if _last_error.is_empty():
+		return "Could not change “%s”. Try again." % source_name
+	return "Could not change “%s”: %s" % [source_name, _last_error]
+
+
+## The revision the eyes of `kind` start from, read from the bound terrain field (-1 unbound).
+func _revision_of(kind: String) -> int:
+	if not is_instance_valid(_field):
+		return -1
+	return _field.imagery_revision() if kind == "imagery" else _field.revision()
+
+
+## Whether a source eye of `kind` is blocked: one of that kind has a change not settled yet (T-142).
+func _eye_blocked(kind: String) -> bool:
+	for source_id: Variant in _pending.keys():
+		if String(_pending[source_id]["kind"]) == kind:
+			return true
+	return false
+
+
+func _on_button_clicked(item: TreeItem, _column: int, button_id: int, mouse_button_index: int) -> void:
+	if button_id == EYE_BUTTON_ID and mouse_button_index == MOUSE_BUTTON_LEFT:
+		press_eye(item)
+
+
+## A left click selects the row (a group clears); a right click selects it too, then a source row opens the context menu. The highlight
+## is drawn again at the selection after the click, so the Tree's own highlight of the clicked row never stays.
+func _on_item_mouse_selected(at: Vector2, mouse_button_index: int) -> void:
+	var item := _tree.get_item_at_position(at)
+	if item == null:
+		return
+	if mouse_button_index == MOUSE_BUTTON_LEFT:
+		select_row(item)
+	elif mouse_button_index == MOUSE_BUTTON_RIGHT:
+		select_row(item)
+		open_context_menu(item, _tree.get_screen_position() + at)
+	_queue_rebuild()
+
+
+func _on_menu_id_pressed(id: int) -> void:
+	if id == 0:
+		remove_requested.emit(_menu_source_id)
+
+
+## Draws the tree again from the layers, the alignments, the sources, the selection and the pending changes. The scroll
+## position and the selected row are kept.
+func _rebuild() -> void:
+	if _tree == null:
+		return
+	var scroll := _vertical_scroll()
+	var scroll_at := scroll.value if scroll != null else 0.0
+	_tree.clear()
+	var root := _tree.create_item()
+	var alignments := Session.alignments()
+	var sources := Session.sources()
+	for group_id: String in GROUP_ORDER:
+		var layer := _layer_of(group_id)
+		if not layer.is_empty():
+			_add_group(root, layer, alignments, sources)
+	_hint.visible = alignments.is_empty() and sources.is_empty()
+	_sync_selection_highlight()
+	# Godot keeps the value across a same-frame clear() today; these lines guard a later change.
+	if scroll != null:
+		scroll.value = scroll_at
+
+
+## The tree's vertical scroll bar. Godot keeps it as an internal child and exposes no accessor, so the rebuild reads and sets
+## its value directly, to keep the scroll position.
+func _vertical_scroll() -> VScrollBar:
+	for child: Node in _tree.get_children(true):
+		if child is VScrollBar:
+			return child
+	return null
+
+
+func _add_group(root: TreeItem, layer: Dictionary, alignments: Array[Dictionary], sources: Array[Dictionary]) -> void:
+	var group_id := String(layer.get("layer_id", ""))
+	var shown := bool(layer.get("visible", true))
+	var group := _tree.create_item(root)
+	group.set_text(0, String(layer.get("name", group_id)))
+	group.set_metadata(0, {"kind": ROW_LAYER, "id": group_id})
+	group.set_selectable(0, true)
+	if GROUP_TOOLTIPS.has(group_id):
+		group.set_tooltip_text(0, String(GROUP_TOOLTIPS[group_id]))
+	if has_theme_font(GROUP_FONT_TOKEN, &"LayersPanel"):
+		group.set_custom_font(0, get_theme_font(GROUP_FONT_TOKEN, &"LayersPanel"))
+	_add_eye(group, shown, false)
+	if group_id == "track":
+		for index in alignments.size():
+			_add_alignment(group, alignments[index], index, not shown)
+		return
+	for source: Dictionary in sources:
+		if String(source.get("kind", "")) == group_id:
+			_add_source(group, source, not shown)
+
+
+func _add_alignment(group: TreeItem, alignment: Dictionary, index: int, group_hidden: bool) -> void:
+	var item := _tree.create_item(group)
+	var alignment_name := String(alignment.get("name", "")).strip_edges()
+	var text := alignment_name if not alignment_name.is_empty() else UNNAMED_ALIGNMENT
+	item.set_text(0, text)
+	item.set_metadata(0, {"kind": ROW_ALIGNMENT, "id": String(alignment.get("alignment_id", ""))})
+	item.set_selectable(0, true)
+	var span := "%s – %s · %.2f m" % [
+		ProfilePanel.format_km(float(alignment.get("station_start", 0.0))),
+		ProfilePanel.format_km(float(alignment.get("station_end", 0.0))),
+		float(alignment.get("length", 0.0)),
+	]
+	if index > 0:
+		item.set_tooltip_text(0, "\n".join([text, span, UNDRAWN_TOOLTIP]))
+		item.set_custom_color(0, _colour(&"dimmed"))
+	else:
+		item.set_tooltip_text(0, "\n".join([text, span]))
+		if group_hidden:
+			item.set_custom_color(0, _colour(&"dimmed"))
+
+
+func _add_source(group: TreeItem, source: Dictionary, group_hidden: bool) -> void:
+	var item := _tree.create_item(group)
+	var source_id := String(source.get("id", ""))
+	var kind := String(source.get("kind", ""))
+	var shown := bool(source.get("shown", true))
+	var available := bool(source.get("available", true))
+	var text := String(source.get("name", ""))
+	if bool(source.get("surface_model", false)):
+		text += SURFACE_MODEL_SUFFIX
+	item.set_text(0, text)
+	item.set_metadata(0, {"kind": ROW_SOURCE, "id": source_id})
+	item.set_selectable(0, true)
+	_add_eye(item, shown, _eye_blocked(kind))
+	item.set_tooltip_text(0, _source_tooltip(source))
+	if group_hidden:
+		item.set_custom_color(0, _colour(&"dimmed"))
+	elif not available:
+		item.set_custom_color(0, _colour(&"warning"))
+	elif not shown:
+		item.set_custom_color(0, _colour(&"dimmed"))
+
+
+## A source's tooltip, one item per line: its name; "Surface model" for a surface model; the resolution of a terrain source; the
+## hidden sentence of its kind when it is hidden; the unavailable sentence when its files are not in the project.
+func _source_tooltip(source: Dictionary) -> String:
+	var kind := String(source.get("kind", ""))
+	var lines := PackedStringArray([String(source.get("name", ""))])
+	if bool(source.get("surface_model", false)):
+		lines.append(SURFACE_MODEL_LINE)
+	var resolution: Variant = source.get("resolution_m")
+	if kind == "terrain" and resolution != null:
+		lines.append(RESOLUTION_FORMAT % float(resolution))
+	if not bool(source.get("shown", true)):
+		lines.append(String(HIDDEN_TOOLTIP.get(kind, "Hidden")))
+	if not bool(source.get("available", true)):
+		lines.append(UNAVAILABLE_TOOLTIP)
+	return "\n".join(lines)
+
+
+## The eye of a row: the open or closed icon for `shown`, tinted with the tree's text colour (dimmed when disabled).
+func _add_eye(item: TreeItem, shown: bool, disabled: bool) -> void:
+	var icon := Ribbon.load_icon(ICON_OPEN if shown else ICON_CLOSED)
+	item.add_button(0, icon, EYE_BUTTON_ID, disabled, HIDE_TEXT if shown else SHOW_TEXT)
+	var index := item.get_button_count(0) - 1
+	var tint := _colour(&"dimmed") if disabled else _tree.get_theme_color(&"font_color")
+	item.set_button_color(0, index, tint)
+
+
+func _sync_selection_highlight() -> void:
+	var selection := Session.selection()
+	var target: TreeItem = null
+	if selection.kind() == SelectionState.KIND_ALIGNMENT:
+		target = row(ROW_ALIGNMENT, selection.id())
+	elif selection.kind() == SelectionState.KIND_SOURCE:
+		target = row(ROW_SOURCE, selection.id())
+	if target == null:
+		_tree.deselect_all()
+	else:
+		_tree.set_selected(target, 0)
+
+
+func _colour(token: StringName) -> Color:
+	if has_theme_color(token, &"LayersPanel"):
+		return get_theme_color(token, &"LayersPanel")
+	return FALLBACK_COLOURS[token]
+
+
+func _meta(item: TreeItem) -> Dictionary:
+	if item == null:
+		return {}
+	var meta: Variant = item.get_metadata(0)
+	return meta if meta is Dictionary else {}
+
+
+func _layer_of(layer_id: String) -> Dictionary:
+	for layer: Dictionary in Session.layers().layers():
+		if String(layer.get("layer_id", "")) == layer_id:
+			return layer
+	return {}
+
+
+func _source_by_id(source_id: String) -> Dictionary:
+	for source: Dictionary in Session.sources():
+		if String(source.get("id", "")) == source_id:
+			return source
+	return {}

@@ -402,6 +402,8 @@ func _list_terrain() -> void:
 	_imagery_relist_wanted = true
 	if _is_empty(lists):
 		_free_all_tiles()
+	# The Layers panel waits for a new revision after it hides or shows a source (T-142).
+	EventBus.terrain_listed.emit(_revision, _imagery_revision)
 
 
 ## Reads `source.list` once per terrain or imagery listing, for the names and recorded licences the data sources are shown
@@ -488,6 +490,7 @@ func _list_imagery() -> void:
 	_publish_imagery_warnings(true)
 	if terrain_revision != _revision:
 		_relist_wanted = true
+	EventBus.terrain_listed.emit(_revision, _imagery_revision)
 
 
 ## Publishes the imagery warnings of the last listing to the Session: none while the Imagery layer is hidden, as no

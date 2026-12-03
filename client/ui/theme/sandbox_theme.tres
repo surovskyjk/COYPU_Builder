@@ -1,4 +1,4 @@
-[gd_resource type="Theme" load_steps=75 format=3]
+[gd_resource type="Theme" load_steps=78 format=3]
 
 [ext_resource type="Texture2D" path="res://assets/icons/check_on.svg" id="icon_on"]
 [ext_resource type="Texture2D" path="res://assets/icons/check_off.svg" id="icon_off"]
@@ -929,6 +929,18 @@ content_margin_right = 10.0
 content_margin_bottom = 2.0
 anti_aliasing = true
 
+[sub_resource type="StyleBoxEmpty" id="tree_panel"]
+
+[sub_resource type="StyleBoxFlat" id="tree_selected"]
+bg_color = Color(0.36, 0.6, 1, 0.3)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="FontVariation" id="font_group"]
+variation_embolden = 0.6
+
 [resource]
 default_font_size = 14
 Label/colors/font_color = Color(0.9098, 0.9294, 0.9529, 1)
@@ -1135,6 +1147,16 @@ TimelineScrub/colors/marker = Color(1, 0.55, 0.3, 1)
 TimelineScrub/colors/axis = Color(0.6039, 0.6549, 0.7098, 1)
 TimelineScrub/colors/label = Color(0.6039, 0.6549, 0.7098, 1)
 TimelineScrub/colors/playhead = Color(0.36, 0.6, 1, 1)
+LayersPanel/base_type = &"VBoxContainer"
+LayersPanel/colors/dimmed = Color(0.6039, 0.6549, 0.7098, 1)
+LayersPanel/colors/warning = Color(1, 0.5412, 0.502, 1)
+LayersPanel/fonts/group = SubResource("font_group")
+Tree/styles/panel = SubResource("tree_panel")
+Tree/styles/selected = SubResource("tree_selected")
+Tree/styles/selected_focus = SubResource("tree_selected")
+Tree/colors/font_color = Color(0.9098, 0.9294, 0.9529, 1)
+Tree/colors/font_selected_color = Color(1, 1, 1, 1)
+Tree/constants/draw_guides = 0
 TabContainer/colors/font_selected_color = Color(0.9098, 0.9294, 0.9529, 1)
 TabContainer/colors/font_unselected_color = Color(0.6039, 0.6549, 0.7098, 1)
 TabContainer/colors/font_hovered_color = Color(0.9098, 0.9294, 0.9529, 1)

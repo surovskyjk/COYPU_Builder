@@ -96,6 +96,7 @@ func _ready() -> void:
 	_world.add_child(_terrain)
 	Session.layers().define(TerrainField.LAYER_ID, "Terrain")
 	_terrain.set_camera(_camera_manager.active_camera())
+	_shell.bind_terrain_field(_terrain)
 	_camera_manager.mode_changed.connect(_on_camera_mode_changed)
 
 	# A scene reload (T-145 B) finds the backend up already: it starts nothing, and bootstraps from the backend's project.
@@ -210,6 +211,8 @@ func _bootstrap_session() -> void:
 		_shell.project_files().backend_restarted()
 		return
 	await Session.fetch_runs()
+	# A reloaded scene finds the sources dropped with its project (T-142), so it lists them itself.
+	await Session.fetch_sources()
 
 
 ## Builds [TrackCorridor] for the first alignment Session knows about, once (T-121). A later

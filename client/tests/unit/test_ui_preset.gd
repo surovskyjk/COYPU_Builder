@@ -472,7 +472,7 @@ func test_status_attribution_takes_no_focus_and_a_click_opens_the_popover() -> v
 	assert_bool(button.visible).is_true()
 	assert_bool(button.flat).is_true()
 	assert_int(button.focus_mode).is_equal(Control.FOCUS_NONE)
-	assert_str(button.tooltip_text).is_equal("Click to see where the terrain and imagery come from.")
+	assert_str(button.tooltip_text).is_equal("Click to see where the terrain and imagery come from. (Ctrl+Shift+D)")
 	assert_bool(button.has_focus()).append_failure_message("the attribution button has the focus").is_false()
 	button.pressed.emit()
 	await get_tree().process_frame
@@ -696,3 +696,8 @@ func test_popover_shows_the_licence_of_a_file_source() -> void:
 		texts.append((child as Label).text)
 	assert_array(texts).contains(["Licensed under CC BY 4.0"])
 	Session.set_data_sources([] as Array[Dictionary])
+
+
+## T-142 (F62): the Data sources popover's shortcut is named once, and the Sources button's tooltip ends with it.
+func test_the_data_sources_shortcut_is_the_text_the_tooltip_names() -> void:
+	assert_str(UiShell.DATA_SOURCES_SHORTCUT_TEXT).is_equal("Ctrl+Shift+D")

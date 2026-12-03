@@ -22,3 +22,6 @@ signal data_sources_changed()                     # Session.set_data_sources: th
 signal status_message(text: String)               # a plain sentence for the status bar, from any scene object (T-135 B)
 signal sources_changed(kind: String)              # ImportDialog: a source was imported; kind "terrain" | "imagery" (T-136 B)
 signal project_state_changed()                    # Session.project_state: the name, path, dirty flag or id moved (T-145 B)
+signal source_list_changed()                      # Session.sources() replaced, or one entry changed (T-142)
+signal selection_changed()                        # Session.selection() changed (T-142)
+signal terrain_listed(terrain_revision: int, imagery_revision: int)  # TerrainField finished a listing (T-142)

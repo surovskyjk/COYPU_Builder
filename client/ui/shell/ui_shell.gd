@@ -82,6 +82,9 @@ const FILE_SHORTCUTS := {
 	ProjectFiles.SHORTCUT_SAVE_AS: Ribbon.CMD_FILE_SAVE_AS,
 }
 
+## The keyboard shortcut of the Data sources popover (T-142, F62): the Sources button's tooltip ends with it.
+const DATA_SOURCES_SHORTCUT_TEXT := "Ctrl+Shift+D"
+
 const DATA_POPOVER_SIZE := Vector2i(480, 300)
 ## The popover is as tall as its entries (T-135 Part C review), never taller than this share of the window; past that
 ## its list scrolls. The list is at least [constant POPOVER_LIST_MIN_PX] tall.
@@ -161,6 +164,10 @@ var _export_dialog: EnvelopeExportDialog
 var _import_dialog: ImportDialog
 var _settings_dialog: SettingsDialog
 var _project_files: ProjectFiles
+var _layers_panel: LayersPanel        # the Layers dock's content (T-142)
+var _remove_dialog: RemoveSourceDialog
+## The message of the last `backend_error`, which a refused removal gives the status bar (T-142).
+var _last_backend_error := ""
 var _window_title := ""
 
 
@@ -188,12 +195,16 @@ func _ready() -> void:
 	_right_slot.add_child(_panels[PANEL_INSPECTOR])
 	_bottom_slot.add_child(_panels[PANEL_TIMELINE])
 	_build_bottom_tabs()
+	_build_layers_dock()
 
 	_export_dialog = EnvelopeExportDialog.new()
 	_export_dialog.exported.connect(_on_exported)
 	add_child(_export_dialog)
 	_import_dialog = ImportDialog.new()
 	add_child(_import_dialog)
+	_remove_dialog = RemoveSourceDialog.new()
+	_remove_dialog.removal_confirmed.connect(_on_removal_confirmed)
+	add_child(_remove_dialog)
 	_settings_dialog = SettingsDialog.new()
 	_settings_dialog.preset_selected.connect(_on_settings_preset_selected)
 	_settings_dialog.opacity_changed.connect(_on_settings_opacity_changed)
@@ -213,6 +224,7 @@ func _ready() -> void:
 	EventBus.camera_changed.connect(_on_camera_changed)
 	EventBus.data_sources_changed.connect(_on_data_sources_changed)
 	EventBus.status_message.connect(show_message)
+	EventBus.backend_error.connect(_on_backend_error)
 	resized.connect(_queue_relayout)
 
 	apply_preset(_settings.preset_id(), _settings.panel_opacity())
@@ -328,6 +340,29 @@ func import_dialog() -> ImportDialog:
 
 func settings_dialog() -> SettingsDialog:
 	return _settings_dialog
+
+
+## The Layers panel, in the left dock (T-142).
+func layers_panel() -> LayersPanel:
+	return _layers_panel
+
+
+## The confirmation before a source leaves the project (T-142).
+func remove_source_dialog() -> RemoveSourceDialog:
+	return _remove_dialog
+
+
+## Passes the terrain field to the Layers panel, whose eyes wait for its listings (T-142). Null unbinds it.
+func bind_terrain_field(field: TerrainField) -> void:
+	_layers_panel.bind_terrain_field(field)
+
+
+## Asks to remove a listed source from the project, after the confirmation (T-142). An id that no source has does nothing.
+func request_remove_source(source_id: String) -> void:
+	for source: Dictionary in Session.sources():
+		if String(source.get("id", "")) == source_id:
+			_remove_dialog.ask(source_id, String(source.get("name", "")))
+			return
 
 
 func is_chrome_visible() -> bool:
@@ -486,6 +521,14 @@ func show_dialog(dialog_name: StringName, offset: Vector2i = Vector2i.ZERO) -> b
 		&"recent_menu":
 			_project_files.open_recent_menu(_ribbon.button(Ribbon.CMD_FILE_RECENT))
 			return true
+		&"remove_source":
+			var selected := Session.selection()
+			if selected.kind() != SelectionState.KIND_SOURCE:
+				return false
+			request_remove_source(selected.id())
+			if not _remove_dialog.visible:
+				return false
+			window = _remove_dialog
 		_:
 			return false
 	window.position += offset
@@ -496,6 +539,7 @@ func close_dialogs() -> void:
 	_export_dialog.hide()
 	_import_dialog.hide()
 	_settings_dialog.hide()
+	_remove_dialog.hide()
 	_project_files.dismiss_prompt()
 	_project_files.dismiss_failure()
 	_project_files.dismiss_opening()
@@ -615,6 +659,8 @@ func chrome_rects() -> Array[Rect2]:
 		rects.append(_overlay.get_global_rect())
 	var windows: Array[Window] = [_export_dialog, _import_dialog, _settings_dialog, _project_files.recent_menu()]
 	windows.append_array(_project_files.windows())
+	windows.append(_remove_dialog)
+	windows.append(_layers_panel.context_menu())
 	for window: Window in windows:
 		if window.visible:
 			rects.append(Rect2(Vector2(window.position) - Vector2(1.0, 36.0), Vector2(window.size) + Vector2(2.0, 37.0)))
@@ -644,6 +690,44 @@ func show_capture_text(text: String) -> void:
 
 
 # --- internals --------------------------------------------------------------------------------------------
+
+## The Layers dock holds the Layers panel (T-142): the placeholder line goes, and the panel fills the dock.
+func _build_layers_dock() -> void:
+	var layers := _panels[PANEL_LAYERS] as DockPanel
+	layers.placeholder_label().visible = false
+	_layers_panel = LayersPanel.new()
+	_layers_panel.name = "LayersPanel"
+	_layers_panel.remove_requested.connect(request_remove_source)
+	layers.body().add_child(_layers_panel)
+
+
+## The removal the user confirmed (T-142): the source leaves the project, and the status bar says so, or says why not. The sentence goes
+## through [signal EventBus.status_message], so the Layers panel sees it as any other status line.
+func _on_removal_confirmed(source_id: String) -> void:
+	var source_name := ""
+	for source: Dictionary in Session.sources():
+		if String(source.get("id", "")) == source_id:
+			source_name = String(source.get("name", ""))
+	_last_backend_error = ""
+	if await Session.remove_source(source_id):
+		EventBus.status_message.emit("Removed “%s” from the project." % source_name)
+		return
+	EventBus.status_message.emit(
+		_last_backend_error if not _last_backend_error.is_empty() else "Could not remove “%s” from the project." % source_name
+	)
+
+
+## Whether a source of the project's listing has `source_id` (T-142).
+func _is_listed_source(source_id: String) -> bool:
+	for source: Dictionary in Session.sources():
+		if String(source.get("id", "")) == source_id:
+			return true
+	return false
+
+
+func _on_backend_error(_code: String, message: String) -> void:
+	_last_backend_error = message
+
 
 ## The timeline panel's body becomes a tab bar: Timeline (the timeline bar, T-141) and Profile (T-137 B). The title bar goes, because the
 ## tab bar names the panel; the timeline's scroll does not scroll, since the slot is sized to its tab. The tab bar takes no keyboard focus,
@@ -829,6 +913,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		_on_command(command)
 		return
+	if _source_key(key):
+		get_viewport().set_input_as_handled()
+		return
 	var transport := transport_action_for_key(key)
 	if transport.is_empty() or not is_instance_valid(_playback) or not _playback.is_bound() or not shortcuts_allowed():
 		return
@@ -863,15 +950,35 @@ func _run_transport(action: StringName) -> void:
 			_playback.faster()
 
 
+## The source keys (T-142). Delete removes the selected source, after the confirmation. Ctrl+Shift+D opens the Data sources popover, as
+## the Sources button does, while that button is shown. Both keep to [method shortcuts_allowed]. Returns true when the key was taken.
+func _source_key(key: InputEventKey) -> bool:
+	if not key.pressed or key.echo or not shortcuts_allowed():
+		return false
+	if key.keycode == KEY_DELETE and not (key.ctrl_pressed or key.shift_pressed or key.alt_pressed or key.meta_pressed):
+		var selected := Session.selection()
+		if selected.kind() != SelectionState.KIND_SOURCE or not _is_listed_source(selected.id()):
+			return false
+		request_remove_source(selected.id())
+		return true
+	if key.keycode == KEY_D and key.ctrl_pressed and key.shift_pressed and not (key.alt_pressed or key.meta_pressed):
+		if not _status_sources.visible:
+			return false
+		show_data_sources()
+		return true
+	return false
+
+
 ## Whether a keyboard shortcut may fire now (T-145 B): not while a text field has the focus, a dialog or the Recent menu or the Data
-## sources popover is open, or a project switch is in flight. The File shortcuts and the transport keys share this gate.
+## sources popover is open, or a project switch is in flight. The File shortcuts, the transport keys and the source keys share this gate.
+## The removal confirmation and the Layers panel's context menu count as dialogs (T-142).
 func shortcuts_allowed() -> bool:
 	if _project_files.is_busy():
 		return false
 	var focus := get_viewport().gui_get_focus_owner()
 	if focus is LineEdit or focus is TextEdit:
 		return false
-	for window: Window in [_export_dialog, _import_dialog, _settings_dialog, _project_files.recent_menu()]:
+	for window: Window in [_export_dialog, _import_dialog, _settings_dialog, _project_files.recent_menu(), _remove_dialog, _layers_panel.context_menu()]:
 		if window.visible:
 			return false
 	for window: Window in _project_files.windows():
@@ -954,7 +1061,7 @@ func _on_data_sources_changed() -> void:
 	_status_sources_separator.visible = shown
 	_status_sources.visible = shown
 	_status_sources.text = summary
-	_status_sources.tooltip_text = SOURCES_TOOLTIP
+	_status_sources.tooltip_text = SOURCES_TOOLTIP + " (%s)" % DATA_SOURCES_SHORTCUT_TEXT
 	_fit_attribution_button()
 	_refresh_data_popover()
 

@@ -13,7 +13,9 @@ const CAMERAS: Array[String] = ["orbit", "wayside", "cab"]
 ## T-125 captured it) or "visible"; `preset` and `panel_opacity` pose the visible shell; `dialog` opens one.
 const UI_MODES: Array[String] = ["hidden", "visible"]
 const PRESETS: Array[String] = ["engineering", "sandbox"]
-const DIALOGS: Array[String] = ["envelope_export", "settings", "data_sources", "import", "recent_menu", "unsaved_changes", "opening"]
+const DIALOGS: Array[String] = [
+	"envelope_export", "settings", "data_sources", "import", "recent_menu", "unsaved_changes", "opening", "remove_source",
+]
 ## T-137 B: the bottom slot's tabs a shot can select (`bottom_tab`), as [method UiShell.select_bottom_tab] names them.
 const BOTTOM_TABS: Array[String] = ["timeline", "profile"]
 ## T-136 Part C2: the steps of an `import_dialog` block, and the keys each part of it takes.
@@ -63,7 +65,7 @@ const _ROUND_TRIP_KEYS: Array[String] = ["reopen_before"]
 const _SHOT_KEYS: Array[String] = [
 	"name", "camera", "time_s", "focus_station_m", "settle_frames", "orbit_zoom_notches", "orbit_drag_px",
 	"ui", "preset", "panel_opacity", "dialog", "dialog_offset_px", "overlay_text", "source_boundaries",
-	"scene_fraction_max", "import_dialog", "bottom_tab", "between_stops", "pointer",
+	"scene_fraction_max", "import_dialog", "bottom_tab", "between_stops", "pointer", "select_source", "hidden_sources",
 ]
 ## The keys of a shot's `pointer` block (T-141): one of them, which places the pointer on the timeline bar or the Profile tab.
 const _POINTER_KEYS: Array[String] = ["scrub_s", "stop_index", "profile_fraction"]
@@ -419,6 +421,7 @@ func _read_shots(raw_shots: Array) -> void:
 				_errors.append("%s: between_stops and time_s both place the clock; give one" % label)
 		if raw.has("pointer"):
 			_read_pointer(label, raw["pointer"], shot)
+		_read_source_keys(label, raw, shot)
 		if raw.has("source_boundaries"):
 			if raw["source_boundaries"] is bool:
 				shot["source_boundaries"] = raw["source_boundaries"]
@@ -498,9 +501,35 @@ func _read_ui(label: String, raw: Dictionary, target: Dictionary, allow_dialog: 
 		else:
 			_errors.append("%s: bottom_tab must be one of %s, got %s" % [label, ", ".join(BOTTOM_TABS), JSON.stringify(raw["bottom_tab"])])
 	if target.get("ui", DEFAULT_UI) == "hidden":
-		for key in ["preset", "panel_opacity", "dialog", "bottom_tab", "pointer"]:
+		for key in ["preset", "panel_opacity", "dialog", "bottom_tab", "pointer", "select_source", "hidden_sources"]:
 			if raw.has(key):
 				_errors.append("%s: %s needs \"ui\": \"visible\"" % [label, key])
+
+
+## T-142: the Layers panel's keys. `select_source` names a source the driver selects before the shot; `hidden_sources` names the sources
+## the driver hides for the shot and shows again after it. A `dialog` of "remove_source" needs `select_source`, the source it asks about.
+## The names are looked up in the project by the driver: an unknown name is reported there, naming the source.
+func _read_source_keys(label: String, raw: Dictionary, target: Dictionary) -> void:
+	if raw.has("select_source"):
+		if raw["select_source"] is String and not (raw["select_source"] as String).strip_edges().is_empty():
+			target["select_source"] = raw["select_source"]
+		else:
+			_errors.append("%s: select_source must be a non-empty source name, got %s" % [label, JSON.stringify(raw["select_source"])])
+	if raw.has("hidden_sources"):
+		var names: Variant = raw["hidden_sources"]
+		if names is Array and not (names as Array).is_empty() and _are_source_names(names as Array):
+			target["hidden_sources"] = names
+		else:
+			_errors.append("%s: hidden_sources must be a non-empty list of source names, got %s" % [label, JSON.stringify(names)])
+	if String(target.get("dialog", "")) == "remove_source" and not target.has("select_source"):
+		_errors.append('%s: dialog "remove_source" needs select_source, the source to remove' % label)
+
+
+static func _are_source_names(names: Array) -> bool:
+	for name: Variant in names:
+		if not (name is String) or (name as String).strip_edges().is_empty():
+			return false
+	return true
 
 
 ## T-141: the `pointer` block of a shot. It names exactly one of `scrub_s` (a time in seconds on the scrub row), `stop_index` (a

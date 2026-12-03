@@ -73,6 +73,16 @@ var _pending_message := ""
 ## The `--project` of the command line, taken once per process (T-145 B). Null until first asked.
 var _startup_project: Variant = null
 
+## The project's sources as `source.list` last gave them, in its order (T-142): each `SourceSummary` as a Dictionary.
+var _sources: Array[Dictionary] = []
+## Bumped by every fetch and every project drop, so a `source.list` reply that is superseded is dropped (T-142).
+var _sources_generation := 0
+## The one selected object of the client (T-142): written by the Layers panel, read by the Inspector.
+var _selection := SelectionState.new()
+## Test seam (T-142): `(method: String, params: Dictionary) -> IpcEnvelope or null`, asked first for `source.list`,
+## `source.update` and `source.remove`, as the terrain seam is. Nothing in the application sets it.
+var _source_request_override := Callable()
+
 const UNTITLED_NAME := "Untitled"
 
 
@@ -81,6 +91,11 @@ func _ready() -> void:
 	EventBus.project_changed.connect(_clear_project_caches)
 	EventBus.alignments_changed.connect(_clear_ground_profiles)
 	EventBus.sources_changed.connect(_on_ground_profile_sources_changed)
+	EventBus.sources_changed.connect(_on_sources_changed_fetch)
+	EventBus.project_changed.connect(_on_project_changed_selection)
+	EventBus.alignments_changed.connect(_on_alignments_changed_selection)
+	_selection.changed.connect(_on_selection_changed)
+	Backend.state_changed.connect(_on_backend_state_changed)
 	Backend.event_received.connect(_on_backend_event)
 
 
@@ -652,7 +667,142 @@ func _drop_project_caches() -> void:
 	_clear_ground_profiles()
 	_data_sources.clear()
 	_imagery_warnings = PackedStringArray()
+	# A fetch in flight belongs to the project that was dropped, so its reply is dropped too (T-142).
+	_sources_generation += 1
+	_sources.clear()
+	_selection.clear()
 
 
 func _on_layer_changed(_layer_id: String) -> void:
 	EventBus.layers_changed.emit()
+
+
+## The project's sources (T-142) as `SourceSummary` dictionaries, in the order `source.list` gives them: terrain in precedence
+## order, imagery finest first, other kinds in import order. Hidden and unavailable sources are in the list.
+func sources() -> Array[Dictionary]:
+	return _sources
+
+
+## The one selected object of the client (T-142): the Layers panel writes it, the Inspector reads it.
+func selection() -> SelectionState:
+	return _selection
+
+
+## Test seam (T-142): see [member _source_request_override]. An invalid Callable restores the backend.
+func set_source_request_override(override: Callable) -> void:
+	_source_request_override = override
+
+
+func _source_request(method: String, params: Dictionary) -> IpcEnvelope:
+	if _source_request_override.is_valid():
+		var replaced: Variant = await _source_request_override.call(method, params)
+		if replaced is IpcEnvelope:
+			return replaced
+	return await Backend.request(method, params)
+
+
+## Coroutine. `source.list` (T-142) into [method sources], which it replaces, and emits [signal EventBus.source_list_changed].
+## A second fetch started while one is in flight supersedes it: the older reply is dropped. A project that is not open is not
+## an error, and the list is then empty. Returns false on an error, which goes to [signal EventBus.backend_error].
+func fetch_sources() -> bool:
+	_sources_generation += 1
+	var generation := _sources_generation
+	var envelope := await _source_request("source.list", {})
+	if generation != _sources_generation:
+		return true
+	if envelope.type != "res":
+		var code := String(envelope.error.get("code", "E_INTERNAL"))
+		if code == "E_NO_PROJECT" or code == "E_NO_SESSION":
+			_sources.clear()
+			_after_sources_replaced()
+			return true
+		EventBus.backend_error.emit(code, envelope.error.get("message", ""))
+		return false
+	_sources.clear()
+	for entry: Variant in envelope.result.get("sources", []):
+		if entry is Dictionary:
+			_sources.append(entry)
+	_after_sources_replaced()
+	return true
+
+
+## Coroutine. `source.update` (T-142) with `fields`: any of name, attribution, licence, surface_model and shown. On success it
+## replaces that source in [method sources] with the returned summary and emits [signal EventBus.source_list_changed]. When
+## `fields` holds `shown` or `surface_model`, it also emits [signal EventBus.sources_changed] with the source's kind, so the
+## terrain relists and the ground profiles clear. Returns the summary, or null on an error, which goes to
+## [signal EventBus.backend_error].
+func update_source(source_id: String, fields: Dictionary) -> Variant:
+	var params := fields.duplicate()
+	params["source_id"] = source_id
+	var envelope := await _source_request("source.update", params)
+	if envelope.type != "res":
+		EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), envelope.error.get("message", ""))
+		return null
+	var summary: Dictionary = envelope.result.duplicate(true)
+	var index := _index_of_source(source_id)
+	if index >= 0:
+		_sources[index] = summary
+	EventBus.source_list_changed.emit()
+	if fields.has("shown") or fields.has("surface_model"):
+		EventBus.sources_changed.emit(String(summary.get("kind", "")))
+	return summary
+
+
+## Coroutine. `source.remove` (T-142): drops the source from [method sources] and clears the selection when it named the
+## source. Then it emits [signal EventBus.source_list_changed] and [signal EventBus.sources_changed] with the removed source's
+## kind. Returns true, or false on an error, which goes to [signal EventBus.backend_error].
+func remove_source(source_id: String) -> bool:
+	var envelope := await _source_request("source.remove", {"source_id": source_id})
+	if envelope.type != "res":
+		EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), envelope.error.get("message", ""))
+		return false
+	var kind := String(envelope.result.get("kind", ""))
+	var index := _index_of_source(source_id)
+	if index >= 0:
+		_sources.remove_at(index)
+	if _selection.kind() == SelectionState.KIND_SOURCE and _selection.id() == source_id:
+		_selection.clear()
+	EventBus.source_list_changed.emit()
+	EventBus.sources_changed.emit(kind)
+	return true
+
+
+func _index_of_source(source_id: String) -> int:
+	for index in _sources.size():
+		if String(_sources[index].get("id", "")) == source_id:
+			return index
+	return -1
+
+
+## After a listing: a selected source that is no longer listed is cleared (T-142).
+func _after_sources_replaced() -> void:
+	if _selection.kind() == SelectionState.KIND_SOURCE and _index_of_source(_selection.id()) < 0:
+		_selection.clear()
+	EventBus.source_list_changed.emit()
+
+
+func _on_project_changed_selection() -> void:
+	_selection.clear()
+	fetch_sources()
+
+
+func _on_alignments_changed_selection() -> void:
+	if _selection.kind() != SelectionState.KIND_ALIGNMENT:
+		return
+	for alignment: Dictionary in _alignments:
+		if String(alignment.get("alignment_id", "")) == _selection.id():
+			return
+	_selection.clear()
+
+
+func _on_selection_changed() -> void:
+	EventBus.selection_changed.emit()
+
+
+func _on_sources_changed_fetch(_kind: String) -> void:
+	fetch_sources()
+
+
+func _on_backend_state_changed(state: Backend.State) -> void:
+	if state == Backend.State.READY:
+		fetch_sources()

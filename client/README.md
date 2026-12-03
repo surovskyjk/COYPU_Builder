@@ -302,6 +302,16 @@ T-140: the product frame around the 3D view. `scene/main.tscn` instances `ui/she
     (or "Opened with N warnings …") once, after the switch.
   - A scene reload keeps the backend and never reopens `--project`; the capture driver lives under the tree root so it
     survives a reload. The test seams of `ProjectFiles` replace the backend call, the picker, the prompt and the reload.
+- **Layers panel and the selection (T-142)** (`ui/layers_panel/layers_panel.gd`, in the Layers dock). Three groups, Track,
+  Terrain and Imagery, each with an eye: a group's eye toggles its `LayerState` layer and dims the rows under it. Track
+  lists one row per alignment (the first is drawn; the others are dimmed). Terrain and Imagery list their sources in
+  precedence order, each with its own eye, which calls `Session.update_source` with `shown`. The backend rebuilds the
+  terrain, so the eyes of that kind wait, with "Updating terrain…" on the status bar, until `EventBus.terrain_listed`
+  reports a new revision (120 s at most). Right-click a source for "Remove from project…", or select it and press Delete;
+  the removal asks first (`ui/dialogs/remove_source_dialog.gd`). Ctrl+Shift+D opens the Data sources popover while its
+  button shows. `Session.sources()` is the `source.list` mirror, and `Session.selection()` holds the one selected object
+  (`domain_mirror/selection_state.gd`), which the Inspector (T-143) reads. The panel is mouse-only: its controls take no
+  keyboard focus.
 - **Input.** The ribbon and panels stop the mouse; the 3D view receives wheel, drag and the camera keys everywhere
   it is not covered. Typing in a field never reaches the camera.
 - **Status bar** shows the backend state, the project, the CRS and the alignment summary the T-103 overlay showed,
