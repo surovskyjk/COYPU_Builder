@@ -62,8 +62,11 @@ constraints are cheap to respect now and expensive to retrofit.
     station column.
 - **T-144:**
   - **Anti-aliasing:** MSAA is the default. TAA is optional, because it smears in VR.
-  - **View modes:** they are stereo-safe. X-ray uses alpha-hash transparency, and no mode depends on a
-    screen-space effect that breaks with two views.
+  - **View modes:** they are stereo-safe, and no mode depends on a screen-space effect that breaks with two
+    views. See-through terrain (x-ray, terrain opacity) never blends or sorts.
+    - **Under MSAA it uses alpha-to-coverage,** which is per-sample hardware coverage. Amended 2026-12-03 by
+      the T-144 B review: alpha-hash alone read as coarse noise.
+    - **With MSAA off it falls back to alpha-hash.**
   - **Shadows:** they are stable. Directional-shadow jitter is worse in VR.
 - **Camera rigs:** every viewpoint a rig offers can be read as a transform, for example the cab's eye
   point, which is what an XR rig would anchor to.

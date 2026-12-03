@@ -482,3 +482,166 @@ The fix round made decisions 1 to 8, and the mutations of items 1, 2, 3 and 5 ea
 
 Nit, left as is: the Mode button's label uses the accent colour, which the Orbit toggle uses when on.
 Revisit if users read it as a toggle.
+
+## Part B — deliverables and precise contract (the architect, 2026-12-03, before launch)
+
+| Path | Action |
+|---|---|
+| `client/cameras/camera_rig.gd`, `orbit_camera.gd`, `wayside_camera.gd`, `cab_camera.gd`, `camera_manager.gd` | `focus_point()` |
+| `client/scene/terrain/terrain_material.gd`, `terrain_tile.gd` | the alpha-hash inputs; `neutral_material()` and the boundary material become shader materials with the same inputs |
+| `client/scene/terrain/terrain_field.gd` | follows `LayerState` "terrain" opacity; hides at 0 % |
+| `client/scene/track/sleeper_field.gd` | sleepers fade in X-ray |
+| `client/scene/main.gd` | registers the global shader parameters; updates them once per frame from the camera manager and `ViewState` |
+| `client/ui/layers_panel/layers_panel.gd` | the "Terrain opacity" slider below the tree |
+| `client/core/user_settings.gd` | the saved terrain opacity |
+| `client/ui/top_bar/ribbon.gd` | X-ray in the Mode menu and in V's cycle |
+| `client/tools/capture/scenario.gd`, `capture_driver.gd`, `scenarios/xray.json` | the shot key `terrain_opacity` (0 to 100); a scenario |
+| `client/tests/unit/test_xray.gd` (+ `.uid`), additions to `test_layers_panel.gd`, `test_terrain_material.gd`, `test_view_state.gd`, `test_capture_scenario.gd`, `test_camera_rigs.gd` | tests |
+| `client/README.md` | x-ray and terrain opacity |
+
+**`focus_point()`.**
+- `CameraRig.focus_point() -> Vector3` is virtual, and the base returns the camera's global position.
+  - `OrbitCamera` returns the point it calls `look_at` on: the damped anchor plus the pan offset.
+  - `WaysideCamera` returns `damped_look_at()`.
+  - `CabCamera` returns its camera's global position.
+- `CameraManager.focus_point()` delegates to the active rig.
+- All values are in world (Godot) axes. The client adds no geometry.
+
+**The global shader parameters,** registered once in `main.gd` with
+`RenderingServer.global_shader_parameter_add`:
+- `xray_on` (bool);
+- `xray_focus` (vec3);
+- `xray_radius` (float);
+- `terrain_opacity` (float, 0 to 1).
+
+`main.gd` sets them every frame from `CameraManager.focus_point()`, the active camera's distance to it, and
+`ViewState`:
+- `xray_on` is true only in X-ray;
+- `xray_radius = clamp(0.6 * distance, 40.0, 1500.0)`.
+
+`terrain_opacity` follows `LayerState` and is set on change, not every frame.
+
+**The terrain shader:**
+- `float a = terrain_opacity;`
+- when `xray_on`, the horizontal distance `d = length(world.xz - xray_focus.xz)`:
+  - inside `0.75 * r`, `a *= 0.15`;
+  - between `0.75 * r` and `r`, it rises smoothly to 1. That is,
+    `a *= mix(0.15, 1.0, smoothstep(0.75 * r, r, d))`;
+- `ALPHA = a; ALPHA_HASH_SCALE = 1.0;`, with no blend render mode, and depth drawn as opaque;
+- the drape's own alpha discard (the `alpha_tex` mask) stays as it is.
+
+**Sleepers** use the same rule through their own material in X-ray only, so they fade with the ground.
+Rails and ballast are unchanged.
+
+**Performance.**
+- A cab-view perf block (`perf`) in `xray.json`. Its p95 frame time in X-ray must be within 10 % of the same
+  block in Realistic.
+- Write the scenario with two perf runs, or two scenarios if the harness allows only one perf block.
+- Report both p50 and p95.
+
+## Part B — review decisions (the architect, 2026-12-03)
+
+The review failed Part B on two small blockers and answered the look question. The X-ray zone, the slider,
+the focus plumbing and the performance (+5 % p95) are right. On the real Kralupy data at km 13 the buried
+rail shows in X-ray, and in Realistic it is hidden.
+
+**Deviations accepted:**
+- the global `terrain_opacity`;
+- the shared `XRAY_CODE`;
+- the pure helpers;
+- the sleeper shader material, once decision 1 is done;
+- the slider wiring in `ui_shell.gd`;
+- `xray_perf_realistic.json`;
+- the `test_view_state` updates.
+
+The fix round makes these changes.
+
+1. **Blocker: the Realistic look is restored.**
+   - The neutral terrain and the sleepers moved from `StandardMaterial3D`, which converts its `albedo_color`
+     from sRGB, to shader materials whose `uniform vec3` took the same numbers as linear. The neutral terrain
+     came out washed out and the sleepers about twice as bright.
+   - Pass linear values: `NEUTRAL_COLOUR.srgb_to_linear()`, and the sleeper look's
+     `albedo_color.srgb_to_linear()`. Or declare the uniforms `source_color`, and say which.
+   - The two tests that pinned the raw sRGB numbers assert the right values, with a comment saying why.
+   - A capture at a fixed pose matches the committed HEAD's look, side by side and by median colour. The
+     reviewer measured HEAD's neutral terrain at (137, 153, 131).
+2. **Blocker: no engine error at start.**
+   - `register_view_globals` used `RenderingServer.global_shader_parameter_get_list()`, which logs "should
+     never be used outside the editor" on every start and every scene reload.
+   - Replace it with a `static var` flag that survives scene reloads.
+   - Add a check that the capture's stderr has no `ERROR:` line: a scenario error when it does, or at least
+     a line in the capture summary.
+3. **Alpha-to-coverage under MSAA** (ADR 0011, amended).
+   - The terrain shaders (drape, boundary, neutral) and the sleeper shader have two code flavours:
+     - with MSAA 2×, 4× or 8×: `render_mode depth_draw_opaque, alpha_to_coverage;`, writing `ALPHA`, with
+       no `ALPHA_HASH_SCALE`;
+     - with MSAA off: today's alpha-hash flavour.
+   - `ALPHA_HASH_SCALE` is a compile-time choice, so swap `Shader.code` on the shared shaders when the MSAA
+     setting changes. `main.apply_render_to` is the hook, and all materials recompile once.
+   - The zone's inner alpha becomes 0.25, one of four samples at MSAA 4×.
+   - In X-ray the terrain casts no shadow (`cast_shadow` off on the terrain tiles), so its full-coverage
+     shadow does not darken the buried rail. It casts again when X-ray ends.
+   - **Tests:**
+     - both flavours: no blend, depth opaque, the hash text only in the fallback, `alpha_to_coverage` only
+       in the MSAA flavour;
+     - the swap on an MSAA change;
+     - the shadow switch.
+   - **Captures:** X-ray and 50 % opacity at MSAA 4× and with MSAA off, judged side by side.
+4. **Test gaps:**
+   - the orbit focus with a non-zero pan offset (or have `update()` call `focus_point()`, so the two cannot
+     differ);
+   - `main.gd`'s per-frame update of the globals, read back with `global_shader_parameter_get` on a
+     `main.gd` script object, as `test_view_state` does for the wireframe seam;
+   - the start-up registration;
+   - `_on_layers_opacity_changed`;
+   - the restore of the saved terrain opacity at start.
+5. **The capture manifest** records `Session.view().mode()` for X-ray shots. Part B draws X-ray through
+   shaders, so `drawn_mode`, which reads only `debug_draw`, says "realistic". T-146's screenshot tool will
+   read this field.
+6. **The slider row:**
+   - the readout has a minimum width that fits "100 %", with gaps before the slider and after the label, so
+     the knob never covers text in either preset;
+   - a change by wheel or click is saved 0.5 s after the last change (one timer) as well as on drag end.
+7. **Housekeeping:**
+   - `scenario.gd`'s two functions move out of the constant block;
+   - the `camera_rig.gd` header stops claiming `global_transform` resolves outside the tree.
+8. **A real-data scenario.**
+   - Add `client/tools/capture/scenarios/xray_kralupy.json`, gated on `${COYPU_DATA}` as
+     `terrain_kralupy.json` is. It holds the far orbit and cab shots at km 13, in Realistic and X-ray.
+   - Start from the reviewer's scratch scenario, which the architect copied to
+     `scratchpad/arch144/real_km13_from_review.json`.
+   - The low and mid poses put the camera under the ground and are dropped.
+   - The scenario never contains the data folder's value, only `${COYPU_DATA}`. The architect runs it, with
+     the variable set inline.
+
+## Part B — fix round verified (the architect, 2026-12-03)
+
+The fix round made decisions 1 to 8, and the mutations of items 1, 2, 3 and 6 each failed their tests.
+
+**The architect's own checks:**
+- the editor import is clean;
+- 925 of 925 gdUnit tests ran, with 0 failures and 0 orphans;
+- the suite's stderr no longer has the "outside the editor" line;
+- the hygiene tests pass, and no file has a CR;
+- both colours go through `srgb_to_linear`, the approach the reviewer measured against HEAD to within one
+  8-bit unit;
+- the alpha-to-coverage X-ray is a smooth, dimmed disc, with faint rings at its edge under MSAA 4×, and the
+  hash fallback with MSAA off is unchanged.
+
+**The real data.** `xray_kralupy.json` was run by the architect, with `COYPU_DATA` set inline for that one
+command. It exited 0, and the capture now reports "no ERROR: line in godot_stderr.log".
+- At km 13 in Realistic, the rail and the train are hidden under the terrain (F55).
+- In X-ray, a soft disc around the train shows the red train and the buried rail line.
+- In the cab view in X-ray, the track ahead reads through the ground.
+
+F55 is closed by this part.
+
+**The worker's deviations, accepted:**
+- the global read-back seam (`set_global_seam`), because the headless renderer returns null;
+- `capture.ps1` exits 4 when Godot's stderr holds an `ERROR:` line;
+- the manifest's `view_mode`, now the state, with the debug-draw value in `drawn_mode`;
+- `sync_coverage` is called around a shot's own MSAA override.
+
+**Observation, not a defect.** Inside the X-ray disc the thinned terrain lies over the dark clear colour, so
+the disc reads dark. A later polish could draw the buried track brighter in X-ray, or use a lighter clear
+colour.
