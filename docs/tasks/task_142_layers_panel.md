@@ -392,7 +392,7 @@ Unknown names are scenario errors that name the source, as other bad values are.
       again restores them;
     - removing the image leaves two sources, and the imagery revision changes.
 11. **Capture:**
-    - `layers.json` runs with no scenario errors and writes the five shots;
+    - `layers.json` runs with no scenario errors and writes the six shots (review decision 3);
     - in `layers_cutting_hidden` the coarse surface shows where the cutting was;
     - the parser tests cover each new key and its errors.
 12. **No regressions:**
@@ -433,7 +433,7 @@ should not).
 - The files changed, with every edit outside the Deliverables marked.
 - Each acceptance criterion with its test name.
 - The executed and declared test counts, before and after.
-- The five shots' paths, and one sentence each on what they show.
+- The six shots' paths, and one sentence each on what they show.
 - A mutation list. For each item below, the removal and the test that fails:
   - the pending guard on the eye;
   - the stale-reply drop in `fetch_sources`;
@@ -442,3 +442,127 @@ should not).
   - the `FOCUS_NONE` on the tree.
 
   Restore each one, and show that the tree is back.
+
+## Round 1 (2026-12-03)
+
+Two workers wrote round 1: the first the code, the second the test fixes. Both handed back before the checks
+ran, and the architect ran them. The architect's own edits are the stale tooltip expectation in
+`test_ui_preset.gd` and the capture scenario's camera moves. Orbit moves are relative to the previous shot, so
+repeating one on every shot put the camera 20 km out.
+
+**Deviations accepted:**
+- `fetch_sources` treats `E_NO_PROJECT` and `E_NO_SESSION` as an empty list.
+- `main.gd` and the capture driver fetch the sources once at start.
+- The groups come in the fixed order Track, Terrain, Imagery. A group whose layer is undefined still has no
+  row.
+- The scroll position is restored through the Tree's internal `VScrollBar`.
+- Tree styles and `LayersPanel/base_type` are added to both themes.
+- The session seam tests live in `test_selection_state.gd`.
+
+**Rejected:** tests that emit the Tree's signals by hand. See review decision 1.
+
+## Review decisions (the architect, 2026-12-03)
+
+The review failed round 1 on one blocker. The fix round makes these changes.
+
+1. **Blocker: no rebuild inside the Tree's own signal.**
+   - A real click emits `item_mouse_selected` while the Tree is in its mouse-selection state, where
+     `clear()` and `create_item()` refuse to run. The selection change rebuilt the tree right there, and
+     every real click logged errors and left the highlight stale.
+   - **The fix:** every rebuild trigger goes through one coalesced, deferred rebuild: a `_queue_rebuild()` that
+     sets a flag and calls `_rebuild` deferred, at most once a frame. That covers `layers_changed`,
+     `alignments_changed`, `source_list_changed`, `selection_changed`, settling, and the theme change in
+     decision 2. Tests await a frame where they read the tree after a change.
+   - **Tests drive real input.**
+     1. `Input.warp_mouse(at)`;
+     2. two frames;
+     3. motion, press and release through `Input.parse_input_event` (not `get_viewport().push_input`);
+     4. no hand-emitted `item_mouse_selected` or `button_clicked`.
+
+     A test clicks a source row, an alignment row and a group row this way. It asserts the selection, the
+     highlight, and that no error was pushed: `report/godot/push_error` fails the test if one is.
+2. **Theme changes.** `NOTIFICATION_THEME_CHANGED` queues a rebuild, so the eye tint and the dimmed and warning
+   colours follow a preset switch. A test switches the host theme between the two presets and asserts
+   `get_button_color` and a dimmed row's `get_custom_color` equal the new theme's values.
+3. **Six shots.**
+   - `layers.json` has six shots. `layers_cutting_shown` and `layers_cutting_hidden` are at `time_s: 873.0`.
+     The first moves the camera with `orbit_zoom_notches: -9` and `orbit_drag_px: [0, -300]`, from the
+     state after `layers_source_selected`, as `synthetic_f_from_above` does. The second does not move.
+   - In the hidden shot the rails disappear under the coarse surface where the shown shot has them in the
+     cutting.
+   - `test_capture_scenario.gd` expects six shots.
+   - The driver hides a source by pressing its row's eye through the Layers panel (`press_eye`), not through
+     `Session`, so the capture runs the panel's path. It waits until `is_pending` is false.
+4. **Tests for the mutations that survived:**
+   - `shortcuts_allowed()` is false while the remove dialog is visible, and while the context menu is
+     visible;
+   - Delete and Ctrl+Shift+D do nothing then, tested through the shell's key path and not through a focused
+     control that eats the key;
+   - with a bound `TerrainField` (unattached, `_revision` and `_imagery_revision` set), `_revision_of` is read
+     and the old revision does not settle;
+   - `pending_timeout_s` set short settles a pending eye with no listing;
+   - `TerrainField` emits `terrain_listed` after a completed listing. Assert it in `test_terrain_field.gd` or
+     the live test.
+5. **The remove dialog's default button is Cancel.** After the dialog pops up, the Cancel button has the
+   focus, so Enter cancels. Removal has no undo, and Delete then Enter must not remove a source. A test
+   presses Enter on the open dialog and asserts nothing was sent.
+6. **A right click selects.** A right click on an alignment or source row selects it in `Session`, as a left
+   click does, and a source row then opens the menu. A right click on a group row clears the selection.
+   The highlight always equals `Session.selection()`.
+7. **Tooltips carry the full name.**
+   - **A source row's tooltip,** one item per line: its name; "Surface model" when it is one; "Resolution
+     1.00 m" for terrain with a resolution; "Hidden: left out of the terrain and the ground profile" (for
+     imagery: "…of the draping") when hidden; the unavailable sentence when unavailable.
+   - **An alignment row's tooltip** starts with its name, then the km line, then the undrawn sentence.
+8. **The pending logic:**
+   - **(a)** `_on_terrain_listed` ignores entries still in the call phase.
+   - **(b)** When the reply's `shown` equals the value before the click, the entry settles at once (the
+     backend gave no new revision).
+   - **(c)** When one kind settles and another still waits, the status text becomes the waiting kind's.
+   - **(d)** The shell posts "Removed …" through `EventBus.status_message`.
+   - **(g)** `project_changed` clears `_pending` and the panel's status text.
+   - **Unbound field.** With no bound field, `before` is -1 and the first listing after the reply settles the
+     entry. This replaces the Contract's "waits only for the 120 s".
+9. **Polish:**
+   - `Tree/constants/draw_guides = 0` in both themes, so every row's separator ends at the same place;
+   - group rows use a bold font from the theme (`LayersPanel/fonts/group`, falling back to the default font);
+   - the context menu item shows Delete as its accelerator;
+   - `_on_item_mouse_selected`'s `position` parameter becomes `at`;
+   - Delete with a selected id that is not listed is not consumed.
+10. **Hygiene test (F64):**
+    - the refused set also covers U+0085, U+180E and U+2061–U+2064;
+    - `git ls-files -z` output is decoded as UTF-8.
+
+Left as they are:
+- The eye glyph matches the Wayside camera icon. The two mean different things. Revisit with the ribbon's icons.
+- `GROUP_ORDER` lists three groups. T-155 extends it for context layers.
+- A failed `source.list` refresh is silent apart from `backend_error`, as other refreshes are.
+
+## Re-review decisions (the architect, 2026-12-03)
+
+The fix round passed re-review with findings:
+- the blocker is gone;
+- there are no new defects;
+- every review decision holds, each killed by its own mutation;
+- 47/47 panel tests pass in 7 runs in a row.
+
+The worker's deviations are accepted:
+- the `terrain_listed` test in `test_terrain_field.gd`;
+- every click queuing a rebuild;
+- `_is_listed_source`;
+- the driver hiding through `press_eye`;
+- the direct `_unhandled_key_input` calls in the two gate tests, which are the only way past a modal window, and which the reviewer showed really gate.
+
+A last small round makes these changes:
+
+1. **Clicks that do not change the selection.** Add real-click tests:
+   - a left click on a group row with nothing selected;
+   - a right click on the row that is already selected.
+
+   Each asserts `tree().get_selected()` matches `Session.selection()`. Without the click handler's trailing `_queue_rebuild()`, the Tree kept "Terrain" highlighted while the selection was empty.
+2. **The terrain-side `terrain_listed`.** In `test_a_completed_listing_emits_terrain_listed_with_the_field_revisions`, assert the first emission's imagery revision is -1, so removing the terrain listing's emit fails the test.
+3. **The group font is a `FontVariation`** with no `base_font` and `variation_embolden` about 0.6, in both themes. It is the body's own typeface (Open Sans) everywhere, and needs no system font. The `SystemFont` naming Segoe UI and Arial goes.
+4. **No accelerator on the context menu item.** A standalone `PopupMenu` swallows Delete and never activates the item, so the shown accelerator was false. Drop it. Delete still works from the panel through the shell once the menu is closed. Update or remove `test_the_context_menu_item_shows_delete_as_its_accelerator`.
+5. **The Settings dialog gate.** Add a test: with the Settings dialog open, Ctrl+Shift+D through `shell._unhandled_key_input` opens nothing.
+6. **The capture driver checks the flag.** After hiding or showing a source, the driver checks the source's `shown` in `Session.sources()` and records a scenario error when it did not change.
+7. **Tidy:** drop the redundant `_queue_rebuild()` in `open_context_menu`. Keep the scroll-restore lines, with a one-line comment: Godot keeps the value across a same-frame `clear()` today, and the lines guard a later change.

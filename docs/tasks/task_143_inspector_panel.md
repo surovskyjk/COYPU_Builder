@@ -343,3 +343,26 @@ Compare the executed test count with the declared `func test_` count.
   - the detail cache drop on `source_list_changed`.
 
   Restore each one, and show that the tree is back.
+
+## Amendments before launch (the architect, 2026-12-03, from T-142)
+
+1. **A subject change commits a pending edit.** The Layers tree takes no focus, so a click on another row leaves
+   the Inspector's `LineEdit` focused while the selection, and with it the subject, changes. Before the panel
+   rebuilds for a new subject, a field with changed text is committed exactly as a focus loss would commit it:
+   sent if valid, restored with the inline error if not. The text is never silently dropped. A test types a
+   new name, changes the selection through `Session.selection()` without touching the field, and asserts that
+   the old subject received the `update` and the new subject is shown.
+2. **Rebuilds are deferred and coalesced,** as T-142's are (`_queue_rebuild`). A rebuild never runs inside a
+   signal that the control being rebuilt is emitting.
+3. **Tests drive real input:**
+   - clicks through `Input.warp_mouse` plus `Input.parse_input_event` (two frames between the warp and the
+     events);
+   - typing and keys through `Input.parse_input_event` with `InputEventKey`;
+   - no hand-emitted `pressed`, `toggled`, `text_submitted` or `focus_exited`, except where a test proves the
+     handler's logic and a real-input test covers the same path.
+
+   `report/godot/push_error=true` fails a run on an engine error.
+4. **The hygiene tests now enforce two rules** (F64): no literal hidden characters and no drive-letter
+   literals. Write such characters only as escapes, and build a path from `/projects/…` or `user://`.
+5. **Mouse:** a test run never moves the user's real pointer. Real input belongs in headless runs only. The
+   capture script drives no OS input.
