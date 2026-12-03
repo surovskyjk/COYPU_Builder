@@ -60,6 +60,19 @@ to drive (imports, envelope export, terrain), and client mods need the M4 UI she
    (project summary, alignments, sources) and a screenshot tool built on the T-125 capture harness. It is
    read-only by default; tools that import or write files need the user's opt-in.
 
+   **Amended 2026-12-03 for T-146:**
+   - **Why the first wording does not work.** Only `session.hello` and `session.ping` are `stable`, so
+     "expose the stable methods" would expose nothing useful.
+   - **A curated allow-list instead.** The server exposes an allow-list from its own table: read-only methods
+     always, and methods that change the project or write files only when the server is started with
+     `--allow-writes`. That flag is the opt-in, and MCP clients start one server per session. Each tool's
+     description says when its method is `experimental`.
+   - **Methods are not promoted to `stable`** to serve the MCP server. A promotion is a separate decision.
+   - **What it never exposes:** binary display data (terrain and imagery tiles, frame tables, meshes). Blobs
+     are listed and never sent to the model.
+   - **The screenshot tool is Part B,** pending the user's choice between a live capture of the running
+     client and an offline capture through the T-125 harness.
+
 ## Consequences
 
 - T-126 implements 1–3 before anything external can attach.
