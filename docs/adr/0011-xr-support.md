@@ -51,6 +51,15 @@ constraints are cheap to respect now and expensive to retrofit.
 
 - **T-141:** the transport (play, pause, speed, seek) stays an API on `PlaybackController`. The timeline
   bar is one client of it.
+  - **The surface,** as built (2026-12-03): `play`, `pause`, `toggle`, `seek`, `seek_station`, `step`,
+    `set_rate` (snapped to `RATES`, 0.25× to 16×), `faster`, `slower`, `set_loop`, `next_stop`,
+    `previous_stop`; and the reads `is_bound`, `time`, `duration`, `rate`, `is_playing`, `loops`,
+    `stop_times`, `lead_station`, `current_speed`. T-146's MCP tools and a later XR panel call these and
+    nothing below them.
+  - **The end of a run.** Without loop, the clock pauses when it reaches the end. `play` or `toggle` from the
+    end starts again from 0.
+  - **Stop times** come from the backend (`run.get`, T-149). A client never derives an arrival from the
+    station column.
 - **T-144:**
   - **Anti-aliasing:** MSAA is the default. TAA is optional, because it smears in VR.
   - **View modes:** they are stereo-safe. X-ray uses alpha-hash transparency, and no mode depends on a
