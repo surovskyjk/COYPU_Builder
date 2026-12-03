@@ -517,7 +517,7 @@ func test_tabs_switch_and_profile_grows_the_bottom_slot() -> void:
 		await get_tree().process_frame
 		await get_tree().process_frame
 		var timeline_h := timeline.size.y
-		var expected_timeline := UiShell.DOCK_BOTTOM_H if preset_id == UiPreset.ENGINEERING else UiShell.FLOAT_PILL_H
+		var expected_timeline := UiShell.DOCK_BOTTOM_H if preset_id == UiPreset.ENGINEERING else UiShell.TIMELINE_PILL_H
 		assert_float(timeline_h).append_failure_message("%s: the timeline tab is %f px" % [preset_id, timeline_h]).is_equal_approx(expected_timeline, 0.5)
 		assert_bool(shell.profile_panel().is_visible_in_tree()).is_false()
 
@@ -1272,3 +1272,152 @@ func _entry(alignment_id: String) -> Dictionary:
 		"alignment_id": alignment_id, "name": alignment_id, "mode": "rail", "station_start": 13000.0,
 		"station_end": 13040.0, "length": 40.0, "warnings": [], "profile_idealised": false,
 	}
+
+
+# --- the pointer: hover, click-to-seek and the cursor that follows a seek (T-141) --------------------------------------------
+
+## A playback that records the seeks a click makes, and reports itself bound.
+class SeekSpy extends PlaybackController:
+	var seeks := PackedFloat64Array()
+	var station := 13005.0
+
+	func is_bound() -> bool:
+		return true
+
+	func lead_station() -> float:
+		return station
+
+	func alignment_id() -> String:
+		return "profile_test_line"
+
+	func seek_station(s: float) -> void:
+		seeks.append(s)
+
+
+## The pixel x of `fraction` of the plot's width, in the panel's coordinates (0 is the left edge of the plot, 1 the right edge).
+func _plot_x(panel: ProfilePanel, fraction: float) -> float:
+	var plot := panel.plot_rect()
+	return plot.position.x + plot.size.x * fraction
+
+
+func test_hover_changes_the_readout_and_adds_the_pointer_label() -> void:
+	var panel := _make_panel()
+	await get_tree().process_frame
+	panel.show_profile(_profile(), _ALIGNMENT)
+	panel.set_cursor(13005.0)
+	await get_tree().process_frame
+	assert_str(panel.readout_label("station").text).is_equal("km 13.005")
+
+	# A tenth of the way along the 13 000 m to 13 040 m line is 13 004 m, between two rows that both have ground at 192 m (the
+	# gap starts at 13 020 m, so 13 010 m would interpolate across it).
+	panel.pointer_hover(Vector2(_plot_x(panel, 0.1), panel.plot_rect().position.y + 5.0))
+	assert_bool(panel.is_hovering()).is_true()
+	assert_float(panel.hover_station()).is_equal_approx(13004.0, 0.01)
+	assert_str(panel.readout_label("station").text).is_equal("km 13.004 (pointer)")
+	assert_str(panel.readout_label("ground").text).is_equal("Ground 192.00 m")
+	assert_str(panel.readout_label("rail").text).is_equal("Rail 175.00 m")
+	# The cursor is still where it was: the pointer does not move it.
+	assert_float(panel.cursor_station()).is_equal_approx(13005.0, 1e-6)
+
+
+func test_leaving_the_plot_restores_the_cursor_readout() -> void:
+	var panel := _make_panel()
+	await get_tree().process_frame
+	panel.show_profile(_profile(), _ALIGNMENT)
+	panel.set_cursor(13005.0)
+	await get_tree().process_frame
+	panel.pointer_hover(Vector2(_plot_x(panel, 0.5), panel.plot_rect().position.y + 5.0))
+	assert_str(panel.readout_label("station").text).is_equal("km 13.020 (pointer)")
+
+	panel.pointer_leave()
+	assert_bool(panel.is_hovering()).is_false()
+	assert_str(panel.readout_label("station").text).is_equal("km 13.005")
+	assert_str(panel.readout_label("ground").text).is_equal("Ground 192.00 m")
+
+	# A pointer on the readout column, outside the plot, is not a hover either.
+	panel.pointer_hover(Vector2(_plot_x(panel, 0.5), panel.plot_rect().position.y + 5.0))
+	panel.pointer_hover(Vector2(panel.size.x - 2.0, panel.plot_rect().position.y + 5.0))
+	assert_bool(panel.is_hovering()).is_false()
+	assert_str(panel.readout_label("station").text).is_equal("km 13.005")
+
+
+func test_hover_causes_no_backend_request_and_no_profile_rebuild() -> void:
+	var panel := _make_panel()
+	await get_tree().process_frame
+	panel.show_profile(_profile(), _ALIGNMENT)
+	await get_tree().process_frame
+	var requests := _override_calls
+	var draws := panel.draw_count()
+	var computes := panel.vertical_computes()
+	for step in 20:
+		panel.pointer_hover(Vector2(_plot_x(panel, float(step) / 20.0), panel.plot_rect().position.y + 5.0))
+	panel.pointer_leave()
+	# Review decision 5: a redraw is deferred to the next frame, so the frames are awaited before the counts are read; a hover that asked for
+	# a redraw of the profile would then show in them.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_int(_override_calls).append_failure_message("a hover asked the backend").is_equal(requests)
+	assert_int(panel.draw_count()).append_failure_message("a hover redrew the profile").is_equal(draws)
+	assert_int(panel.vertical_computes()).append_failure_message("a hover recomputed the vertical range").is_equal(computes)
+
+
+func test_a_click_seeks_through_seek_station_when_a_playback_is_bound() -> void:
+	var panel := _make_panel()
+	await get_tree().process_frame
+	panel.show_profile(_profile(), _ALIGNMENT)
+	var spy := SeekSpy.new()
+	auto_free(spy)
+	panel.bind_playback(spy)
+	panel.pointer_click(Vector2(_plot_x(panel, 0.25), panel.plot_rect().position.y + 5.0))
+	assert_int(spy.seeks.size()).is_equal(1)
+	assert_float(spy.seeks[0]).is_equal_approx(13010.0, 0.01)
+	# The cursor takes the lead, where the playback now is.
+	assert_float(panel.cursor_station()).is_equal_approx(13005.0, 1e-6)
+	panel.bind_playback(null)
+
+
+func test_a_click_sets_the_cursor_when_no_playback_is_bound() -> void:
+	var panel := _make_panel()
+	await get_tree().process_frame
+	panel.show_profile(_profile(), _ALIGNMENT)
+	panel.pointer_click(Vector2(_plot_x(panel, 0.25), panel.plot_rect().position.y + 5.0))
+	assert_float(panel.cursor_station()).is_equal_approx(13010.0, 0.01)
+	assert_str(panel.readout_label("station").text).is_equal("km 13.010")
+
+
+## The readout is current in the call of a seek while paused: the playback's time signal brings the cursor at once, with no frame
+## between the seek and the readout (T-141).
+func test_a_seek_while_paused_moves_the_cursor_without_a_frame() -> void:
+	var panel := _make_panel()
+	await get_tree().process_frame
+	panel.show_profile(_profile(), _ALIGNMENT)
+	var controller := FakePlayback.new()
+	auto_free(controller)
+	controller.station = 13005.0
+	panel.bind_playback(controller)
+	await get_tree().process_frame
+	assert_str(panel.readout_label("station").text).is_equal("km 13.005")
+
+	controller.station = 13020.0
+	EventBus.playback_time_changed.emit(2.0)
+	assert_float(panel.cursor_station()).is_equal_approx(13020.0, 1e-6)
+	assert_str(panel.readout_label("station").text).is_equal("km 13.020")
+	panel.bind_playback(null)
+
+
+## Review decision 4: the Profile tab's selectors and its retry take no keyboard focus, so the transport keeps the keys after a click on them.
+func test_the_profile_selectors_and_retry_take_no_keyboard_focus() -> void:
+	var panel := _make_panel()
+	await get_tree().process_frame
+	assert_int(panel.window_choice().focus_mode).append_failure_message("the window selector").is_equal(Control.FOCUS_NONE)
+	assert_int(panel.exaggeration_choice().focus_mode).append_failure_message("the exaggeration selector").is_equal(Control.FOCUS_NONE)
+	assert_int(panel.retry_button().focus_mode).append_failure_message("the retry button").is_equal(Control.FOCUS_NONE)
+
+
+## Review decision 2: the hover line is a theme token, and reaches 3:1 against the profile background in both presets.
+func test_the_hover_line_is_a_theme_token_at_3_to_1_in_both_presets() -> void:
+	for path: String in ["res://ui/theme/engineering_theme.tres", "res://ui/theme/sandbox_theme.tres"]:
+		var theme := load(path) as Theme
+		assert_bool(theme.has_color(&"hover", &"ProfilePanel")).append_failure_message("%s has no hover colour" % path).is_true()
+		var ratio := _contrast(theme.get_color(&"hover", &"ProfilePanel"), theme.get_color(&"background", &"ProfilePanel"))
+		assert_float(ratio).append_failure_message("%s: the hover line is %.2f:1" % [path, ratio]).is_greater_equal(3.0)

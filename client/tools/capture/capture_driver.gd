@@ -149,13 +149,13 @@ func _capture_all() -> void:
 	# shows, and the perf block then has nothing left to stream (T-135 Part B).
 	var perf_first: bool = _scenario.has_perf() and bool(_scenario.perf.get("first", false))
 	if perf_first:
-		await _record_perf(_scenario.perf, _main.timeline())
+		await _record_perf(_scenario.perf, _main.playback())
 	for shot in _scenario.shots:
 		if _scenario.round_trip_reopens_before(String(shot["name"])) and not await _reopen_round_trip():
 			return
 		await _capture_shot(shot)
 	if _scenario.has_perf() and not perf_first:
-		await _record_perf(_scenario.perf, _main.timeline())
+		await _record_perf(_scenario.perf, _main.playback())
 
 
 ## T-145 B: saves the project to a temporary `.coypub` through the File group (no prompt, no picker), so the shots before
@@ -294,8 +294,12 @@ func _capture_shot(shot: Dictionary) -> void:
 	var camera_manager: CameraManager = _main.camera_manager()
 	await _pose_ui(shot, String(shot["name"]))
 	if shot.has("time_s"):
-		timeline.pause()
-		timeline.seek(shot["time_s"])
+		playback.pause()
+		playback.seek(shot["time_s"])
+		await _frames(2)
+	if shot.has("between_stops"):
+		playback.pause()
+		playback.seek(_between_stops_time(int(shot["between_stops"]), String(shot["name"])))
 		await _frames(2)
 	if shot.has("focus_station_m"):
 		camera_manager.focus_station(shot["focus_station_m"])
@@ -306,6 +310,8 @@ func _capture_shot(shot: Dictionary) -> void:
 	await _wait_for_terrain(shot["name"])
 	if shot.get("bottom_tab", "timeline") == "profile":
 		await _wait_for_profile(String(shot["name"]))
+	if shot.has("pointer"):
+		await _point_at(shot["pointer"])
 	await RenderingServer.frame_post_draw
 
 	var entry := {
@@ -369,16 +375,16 @@ func _capture_shot(shot: Dictionary) -> void:
 	)
 
 
-func _record_perf(block: Dictionary, timeline: TimelineState) -> void:
+func _record_perf(block: Dictionary, playback: PlaybackController) -> void:
 	if block["baseline"]:
 		await _pose_ui({"ui": "hidden"})
-		_manifest_perf_baseline = await _measure_perf(block, timeline, "perf baseline (ui hidden)")
+		_manifest_perf_baseline = await _measure_perf(block, playback, "perf baseline (ui hidden)")
 	await _pose_ui(block)
 	# T-137 B: a perf block on the Profile tab is timed once the panel has its profile, so the frames show the drawn profile.
 	var profile_tab: bool = block.get("bottom_tab", UiShell.BOTTOM_TAB_TIMELINE) == UiShell.BOTTOM_TAB_PROFILE
 	if profile_tab:
 		await _wait_for_profile("perf")
-	_manifest_perf = await _measure_perf(block, timeline, "perf")
+	_manifest_perf = await _measure_perf(block, playback, "perf")
 	if block["ui"] == "visible":
 		_manifest_perf["ui"] = "visible"
 		_manifest_perf["preset"] = block["preset"]
@@ -448,13 +454,55 @@ func _memory_stats() -> Dictionary:
 	}
 
 
+## T-141: the time halfway between stop `index`'s departure and the arrival at the next stop, so a shot is paused between two stops. An
+## index with no next stop is an error and the shot keeps the clock where it is. The scenario check has already required a run (see
+## [method Scenario.check_against_run]), so a playback is bound here.
+func _between_stops_time(index: int, shot_name: String) -> float:
+	var playback: PlaybackController = _main.playback()
+	var stops := playback.stop_times()
+	if index < 0 or index + 1 >= stops.size():
+		_errors.append("shot '%s': there is no pair of stops at %d to sit between" % [shot_name, index])
+		return playback.time()
+	var departure := float(stops[index]["depart_s"])
+	var arrival := float(stops[index + 1]["arrive_s"])
+	return (departure + arrival) * 0.5
+
+
+## T-141: points the pointer at a control of the timeline bar or the Profile tab, so the shot shows its hover tooltip or readout. The
+## key is one of `scrub_s` (a time on the scrub row), `stop_index` (a stop's marker) or `profile_fraction` (a share of the Profile
+## plot's width). A tooltip takes its delay to appear, so the frames wait for it.
+func _point_at(pointer: Dictionary) -> void:
+	if pointer.has("profile_fraction"):
+		var panel := _shell.profile_panel()
+		var plot := panel.plot_rect()
+		panel.pointer_hover(Vector2(plot.position.x + plot.size.x * float(pointer["profile_fraction"]), plot.position.y + plot.size.y * 0.5))
+		await _frames(2)
+		return
+	var scrub := _shell.timeline_bar().scrub()
+	var plot := scrub.plot_rect()
+	var seconds := float(pointer.get("scrub_s", 0.0))
+	if pointer.has("stop_index"):
+		var index := int(pointer["stop_index"])
+		if index >= scrub.stop_count():
+			_errors.append("pointer: the run has %d stops, so stop_index %d is not one of them" % [scrub.stop_count(), index])
+			return
+		seconds = scrub.arrival_s(index)
+	var local := Vector2(scrub.x_for_time(seconds), plot.position.y + plot.size.y * 0.5)
+	var at := scrub.get_global_rect().position + local
+	var motion := InputEventMouseMotion.new()
+	motion.position = at
+	motion.global_position = at
+	get_viewport().push_input(motion)
+	await _frames(40)
+
+
 ## Plays the perf block once and returns its frame-time statistics.
-func _measure_perf(block: Dictionary, timeline: TimelineState, label: String) -> Dictionary:
+func _measure_perf(block: Dictionary, playback: PlaybackController, label: String) -> Dictionary:
 	var camera_manager: CameraManager = _main.camera_manager()
 	camera_manager.set_mode(_mode_of(block["camera"]))
-	timeline.pause()
-	timeline.seek(block["time_s"])
-	timeline.set_rate(block["rate"])
+	playback.pause()
+	playback.seek(block["time_s"])
+	playback.set_rate(block["rate"])
 	await _frames(30)
 	var field := _terrain_field()
 	var builds_before := int(field.build_stats()["count"]) if field != null else 0
@@ -467,12 +515,12 @@ func _measure_perf(block: Dictionary, timeline: TimelineState, label: String) ->
 	_frame_ms.clear()
 	_last_frame_usec = 0
 	_recording_frames = true
-	timeline.play()
+	playback.play()
 	var end_msec := Time.get_ticks_msec() + int(float(block["duration_s"]) * 1000.0)
 	while Time.get_ticks_msec() < end_msec:
 		await get_tree().process_frame
 	_recording_frames = false
-	timeline.pause()
+	playback.pause()
 	DisplayServer.window_set_vsync_mode(vsync_before)
 
 	var stats := frame_stats(_frame_ms)

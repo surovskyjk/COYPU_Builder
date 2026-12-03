@@ -13,6 +13,7 @@ extends GdUnitTestSuite
 const _READY_TIMEOUT_SEC := 15.0
 const _POLL_STEP_SEC := 0.05
 const _COYPU_FIXTURE_RELATIVE_PATH := "../backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu"
+const _MAIN_SCENE_PATH := "res://scene/main.tscn"
 
 var _trainset_node: TrainsetNode
 var _playback: PlaybackController
@@ -150,3 +151,97 @@ func test_seeking_to_the_end_of_the_run_keeps_every_transform_finite() -> void:
 
 func _is_finite_v3(v: Vector3) -> bool:
 	return is_finite(v.x) and is_finite(v.y) and is_finite(v.z)
+
+
+## T-141 acceptance 6: the main scene binds the timeline bar to the playback once it is ready. `next_stop` puts the lead on the first
+## stop, and a scrub on the bar moves the trainset. The scene is the real `main.tscn`, so the shell, the bar and the wiring are all live.
+func test_the_timeline_bar_is_bound_after_scene_ready_and_the_transport_moves_the_trainset() -> void:
+	if not _require_ready():
+		return
+	var project := await Backend.request("project.new", {})
+	assert_str(project.type).is_equal("res")
+
+	var main := (load(_MAIN_SCENE_PATH) as PackedScene).instantiate()
+	get_tree().root.add_child(main)
+	auto_free(main)
+
+	var fixture_path := ProjectSettings.globalize_path("res://").path_join(_COYPU_FIXTURE_RELATIVE_PATH)
+	var imported := await Session.import_coypu(fixture_path)
+	assert_bool(imported).append_failure_message("Session.import_coypu failed").is_true()
+	if not imported:
+		return
+
+	var elapsed := 0.0
+	while not main.is_scene_ready() and elapsed < _READY_TIMEOUT_SEC * 4.0:
+		await get_tree().create_timer(_POLL_STEP_SEC).timeout
+		elapsed += _POLL_STEP_SEC
+	assert_bool(main.is_scene_ready()).append_failure_message("the scene never became ready").is_true()
+	if not main.is_scene_ready():
+		return
+
+	var bar: TimelineBar = main.shell().timeline_bar()
+	var controller: PlaybackController = main.playback()
+	assert_that(controller).is_not_null()
+	if controller == null:
+		return
+	assert_bool(bar.has_run()).is_true()
+	assert_bool(bar.controls_enabled()).is_true()
+	assert_bool(controller.is_bound()).is_true()
+
+	var stops := controller.stop_times()
+	assert_int(stops.size()).is_greater(0)
+	if stops.is_empty():
+		return
+	# Review decision 3 (T-141): each entry's arrival is the StopDTO's own wire arrival, not a value derived from the station.
+	for entry: Dictionary in stops:
+		var wire: Variant = (entry["stop"] as Dictionary).get("arrive_s")
+		assert_bool(wire is float).append_failure_message("%s carries no wire arrival" % str(entry["stop"])).is_true()
+		if wire is float:
+			assert_float(float(entry["arrive_s"])).append_failure_message("the arrival is not the wire's").is_equal_approx(float(wire), 1e-9)
+	controller.seek(0.0)
+	controller.next_stop()
+	var first_station := float((stops[0]["stop"] as Dictionary)["station_m"])
+	assert_float(controller.lead_station()).append_failure_message(
+		"next_stop should put the lead on the first stop's station (%.3f m)" % first_station
+	).is_equal_approx(first_station, 1.0)
+	# Review decision 9 (T-149): the baked stop times are the backend's, so next_stop lands on the arrival, not on the departure.
+	var first_arrive := float(stops[0]["arrive_s"])
+	var first_depart := float(stops[0]["depart_s"])
+	assert_float(controller.time()).append_failure_message("next_stop should land on arrive_s, not on the departure").is_equal_approx(
+		first_arrive, 1e-4
+	)
+	assert_bool(first_depart > first_arrive).append_failure_message("the first stop has a dwell").is_true()
+
+	# Review decision 9: halfway through the first dwell the lead is at the stop, within 1 cm, and the speed is zero.
+	var first_dwell := float((stops[0]["stop"] as Dictionary)["dwell_s"])
+	controller.seek(first_arrive + first_dwell * 0.5)
+	assert_float(absf(controller.lead_station() - first_station)).append_failure_message(
+		"during the first dwell the lead is %.4f m from the stop" % absf(controller.lead_station() - first_station)
+	).is_less_equal(0.01)
+	assert_float(controller.current_speed()).append_failure_message("the train stands in its dwell").is_equal_approx(0.0, 1e-6)
+
+	var trainset: TrainsetNode = null
+	for child: Node in main.shell().world_root().get_children():
+		if child is TrainsetNode:
+			trainset = child
+	assert_that(trainset).is_not_null()
+	if trainset == null:
+		return
+
+	# Let the bar lay out, so that its scrub row has its width.
+	for _frame in 3:
+		await get_tree().process_frame
+	var scrub := bar.scrub()
+	assert_float(scrub.size.x).is_greater(100.0)
+	controller.pause()
+	var origin_before := trainset.car(0).body().transform.origin
+	var lead_before := controller.lead_station()
+	var target := controller.duration() * 0.5
+	scrub.begin_drag_at(scrub.x_for_time(target))
+	scrub.end_drag()
+	await get_tree().process_frame
+	assert_float(controller.time()).is_equal_approx(target, 0.05)
+	assert_float(absf(controller.lead_station() - lead_before)).append_failure_message("the scrub did not move the lead").is_greater(1.0)
+	assert_bool(trainset.car(0).body().transform.origin.is_equal_approx(origin_before)).append_failure_message(
+		"a scrub seek did not move the trainset"
+	).is_false()

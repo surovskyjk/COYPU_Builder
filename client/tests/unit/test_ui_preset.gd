@@ -325,7 +325,8 @@ func test_sandbox_timeline_is_a_real_pill_and_the_view_is_full_bleed() -> void:
 	shell.apply_preset(UiPreset.SANDBOX)
 	await get_tree().process_frame
 	assert_bool(timeline.is_pill()).is_true()
-	assert_float(timeline.size.y).is_equal_approx(UiShell.FLOAT_PILL_H, 0.5)
+	# T-141: the timeline pill holds the transport and scrub rows, so it is taller than the 56 px placeholder pill.
+	assert_float(timeline.size.y).is_equal_approx(UiShell.TIMELINE_PILL_H, 0.5)
 	assert_float(UiShell.FLOAT_PILL_H).is_between(48.0, 64.0)
 	assert_int(UiShell.PILL_RADIUS_PX).is_equal(int(UiShell.FLOAT_PILL_H * 0.5))
 	assert_bool(timeline.get_node("Column/Header").visible).is_false()
@@ -458,8 +459,9 @@ func test_status_bar_keeps_its_height_with_the_attribution_button() -> void:
 	Session.set_data_sources([] as Array[Dictionary])
 
 
-## Part B: the attribution is a flat button that Tab reaches and Enter presses, which opens the popover.
-func test_status_attribution_is_keyboard_reachable() -> void:
+## The attribution is a flat button that a click opens the popover with. It takes no keyboard focus (T-141 re-review, which supersedes the
+## keyboard reach of T-135 Part B): a focused button took Space and re-opened the popover, so the transport never got the key.
+func test_status_attribution_takes_no_focus_and_a_click_opens_the_popover() -> void:
 	var shell := await _make_shell()
 	var entries: Array[Dictionary] = [{
 		"source_id": "a", "kind": "imagery", "name": "Ortho", "attribution": "Survey office", "notices": PackedStringArray(),
@@ -469,22 +471,13 @@ func test_status_attribution_is_keyboard_reachable() -> void:
 	var button := shell.attribution_button()
 	assert_bool(button.visible).is_true()
 	assert_bool(button.flat).is_true()
-	assert_int(button.focus_mode).is_equal(Control.FOCUS_ALL)
+	assert_int(button.focus_mode).is_equal(Control.FOCUS_NONE)
 	assert_str(button.tooltip_text).is_equal("Click to see where the terrain and imagery come from.")
-	button.grab_focus()
-	await get_tree().process_frame
-	assert_bool(button.has_focus()).append_failure_message("the attribution button cannot take the focus").is_true()
-	var enter := InputEventKey.new()
-	enter.keycode = KEY_ENTER
-	enter.physical_keycode = KEY_ENTER
-	enter.pressed = true
-	shell.get_viewport().push_input(enter)
-	var released := enter.duplicate() as InputEventKey
-	released.pressed = false
-	shell.get_viewport().push_input(released)
+	assert_bool(button.has_focus()).append_failure_message("the attribution button has the focus").is_false()
+	button.pressed.emit()
 	await get_tree().process_frame
 	await get_tree().process_frame
-	assert_bool(shell.data_sources_popover().visible).append_failure_message("Enter did not open the popover").is_true()
+	assert_bool(shell.data_sources_popover().visible).append_failure_message("the click did not open the popover").is_true()
 	shell.close_data_sources()
 
 
@@ -533,9 +526,8 @@ func test_status_summary_counts_sources_when_none_has_a_text() -> void:
 	assert_str(UiShell.attribution_summary(repeated)).is_equal("X · Y")
 
 
-## T-135 Part B, review round: the attribution button is a keyboard stop that shows focus in both presets: its effective
-## focus style is the theme's, not an empty one.
-func test_attribution_button_shows_keyboard_focus() -> void:
+## T-141 re-review: the attribution button takes no focus in either preset, so no focus style is shown on it (see the test above).
+func test_attribution_button_takes_no_focus_in_either_preset() -> void:
 	var shell := await _make_shell()
 	var entries: Array[Dictionary] = [{"source_id": "a", "kind": "terrain", "name": "T", "attribution": "A", "notices": PackedStringArray()}]
 	Session.set_data_sources(entries)
@@ -543,9 +535,7 @@ func test_attribution_button_shows_keyboard_focus() -> void:
 	for preset_id: StringName in [UiPreset.ENGINEERING, UiPreset.SANDBOX]:
 		shell.apply_preset(preset_id)
 		await get_tree().process_frame
-		var focus := shell.attribution_button().get_theme_stylebox(&"focus")
-		assert_bool(focus != null).append_failure_message("no focus style in %s" % preset_id).is_true()
-		assert_bool(focus is StyleBoxEmpty).append_failure_message("the focus style is empty in %s" % preset_id).is_false()
+		assert_int(shell.attribution_button().focus_mode).append_failure_message("the button takes focus in %s" % preset_id).is_equal(Control.FOCUS_NONE)
 	Session.set_data_sources([] as Array[Dictionary])
 
 

@@ -1,0 +1,1050 @@
+extends GdUnitTestSuite
+## The timeline bar (T-141): its readout formats, the markers and their tooltips, the scrub's drag, the no-run state, the focus of the
+## transport controls, the rebuild rule of the scrub during play, the fit at 1280 by 680, and the transport keys. The keys are pushed
+## through the viewport (review decision 4), so the GUI sees each one first; each reaches its transport call through a [UiShell] with a
+## spy playback, and the Space behaviour is tested with a real [PlaybackController].
+##
+## A canned table (five rows 1 s apart, 10 m/s flat) and canned stops stand in for the backend. Nodes are freed with [method auto_free];
+## the run's name is set with [method Session.set_import_coypu_result], which [method after_test] clears.
+
+const _SHELL_SCENE := "res://ui/shell/ui_shell.tscn"
+const _RUN_ID := "timeline_bar_test_run"
+const _RUN_NAME := "Test run for the bar"
+const _HINT := "Open a COYPU run to play it here"
+
+## Whether the test named the run: only then does [method after_test] clear the Session's runs (which emits signals).
+var _named := false
+
+## A stop at 10 m (arrives at 1 s, named), one at 30 m (arrives at 3 s, unnamed) and one at 500 m that the run never reaches.
+const _STOPS := [
+	{"station_m": 30.0, "dwell_s": 2.0, "name": "", "stop_id": "s2", "patterns": []},
+	{"station_m": 10.0, "dwell_s": 1.0, "name": "Kralupy nad Vltavou", "stop_id": "s1", "patterns": []},
+	{"station_m": 500.0, "dwell_s": 5.0, "name": "Never", "stop_id": "x", "patterns": []},
+]
+
+
+## Records the transport calls a shell makes, in place of a bound run. It reports itself bound, so the shell's keys reach it.
+class SpyPlayback extends PlaybackController:
+	var calls := PackedStringArray()
+
+	func is_bound() -> bool:
+		return true
+
+	func duration() -> float:
+		return 4.0
+
+	func toggle() -> void:
+		calls.append("toggle")
+
+	func step(seconds: float) -> void:
+		calls.append("step %s" % str(seconds))
+
+	func seek(t: float) -> void:
+		calls.append("seek %s" % str(t))
+
+	func previous_stop() -> void:
+		calls.append("previous_stop")
+
+	func next_stop() -> void:
+		calls.append("next_stop")
+
+	func slower() -> void:
+		calls.append("slower")
+
+	func faster() -> void:
+		calls.append("faster")
+
+
+## Counts the key presses that reach the end of the unhandled-input chain. It sits at the top of the tree, so Godot calls it last, and only
+## when no node below it handled the key (T-141 re-review: the test that proves a key was left unhandled).
+class KeyProbe extends Node:
+	var seen := 0
+
+	func _unhandled_key_input(_event: InputEvent) -> void:
+		seen += 1
+
+
+## The window the test runner gives is 64 by 64 pixels, so a click on the bar would land outside it: the shell sets the window to its own
+## size, and the runner's size is put back after each test.
+var _window_size := Vector2i.ZERO
+
+
+func before_test() -> void:
+	_named = false
+	_window_size = get_window().size
+
+
+func after_test() -> void:
+	get_window().size = _window_size
+	if _named:
+		Session.set_import_coypu_result({})
+
+
+func _alignment_table() -> AlignmentTable:
+	var envelope := IpcEnvelope.new()
+	envelope.result = {"alignment_id": "bar_test_line", "row_count": 0, "station_start": 0.0, "station_end": 40.0}
+	envelope.blobs = {}
+	return AlignmentTable.from_envelope(envelope)
+
+
+func _run_table() -> RunTable:
+	var envelope := IpcEnvelope.new()
+	envelope.result = {
+		"run_id": _RUN_ID,
+		"dt": 1.0,
+		"row_count": 5,
+		"duration_s": 4.0,
+		"direction": 1,
+		"stops": _STOPS,
+	}
+	envelope.blobs = {
+		"station": PackedFloat32Array([0.0, 10.0, 20.0, 30.0, 40.0]),
+		"speed": PackedFloat32Array([10.0, 10.0, 10.0, 10.0, 10.0]),
+		"accel": PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0]),
+	}
+	return RunTable.from_envelope(envelope)
+
+
+## A controller bound to the canned run, paused at 0 s. It is in the tree, so its `_process` runs with the frames.
+func _bound_controller() -> PlaybackController:
+	var controller := PlaybackController.new()
+	add_child(controller)
+	auto_free(controller)
+	var node := TrainsetNode.build({"trainset_id": "bar_test_trainset", "cars": []})
+	auto_free(node)
+	controller.bind(_alignment_table(), _run_table(), node, TimelineState.new())
+	return controller
+
+
+## A bar in the tree, sized as a timeline tab, with `controller` bound to it.
+func _make_bar(controller: PlaybackController) -> TimelineBar:
+	var bar := TimelineBar.new()
+	add_child(bar)
+	auto_free(bar)
+	bar.position = Vector2.ZERO
+	bar.size = Vector2(900.0, 140.0)
+	bar.bind_playback(controller)
+	return bar
+
+
+func _settle() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
+## The shell in a host of `size`, the window the shell fills. The default is the 1600 by 900 the default preset is tested at.
+func _make_shell(size: Vector2 = Vector2(1600.0, 900.0)) -> UiShell:
+	get_window().size = Vector2i(size)
+	var host := Control.new()
+	host.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	host.size = size
+	add_child(host)
+	auto_free(host)
+	var shell := (load(_SHELL_SCENE) as PackedScene).instantiate() as UiShell
+	host.add_child(shell)
+	await _settle()
+	return shell
+
+
+## A key event. `alt` and `unicode` are for the AltGr layouts: on the Czech layout `[` is AltGr+F, which arrives as F with Ctrl and Alt held
+## and the character `[` (91).
+func _key(keycode: Key, shift: bool = false, ctrl: bool = false, pressed: bool = true, echo: bool = false, alt: bool = false, unicode: int = 0) -> InputEventKey:
+	var event := InputEventKey.new()
+	event.keycode = keycode
+	event.physical_keycode = keycode
+	event.pressed = pressed
+	event.shift_pressed = shift
+	event.ctrl_pressed = ctrl
+	event.alt_pressed = alt
+	event.echo = echo
+	event.unicode = unicode
+	return event
+
+
+# --- the readout's formats ---------------------------------------------------------------------------------------------
+
+func test_time_formats_below_and_above_one_hour() -> void:
+	assert_str(TimelineBar.format_time(0.0)).is_equal("0:00.0")
+	assert_str(TimelineBar.format_time(2.5)).is_equal("0:02.5")
+	assert_str(TimelineBar.format_time(65.3)).is_equal("1:05.3")
+	assert_str(TimelineBar.format_time(599.9)).is_equal("9:59.9")
+	assert_str(TimelineBar.format_time(3599.9)).is_equal("59:59.9")
+	assert_str(TimelineBar.format_time(3600.0)).is_equal("1:00:00")
+	assert_str(TimelineBar.format_time(3723.4)).is_equal("1:02:03")
+
+
+func test_tick_labels_are_minutes_and_seconds() -> void:
+	assert_str(TimelineBar.format_tick(0.0)).is_equal("0:00")
+	assert_str(TimelineBar.format_tick(65.0)).is_equal("1:05")
+	assert_str(TimelineBar.format_tick(3725.0)).is_equal("1:02:05")
+
+
+func test_rates_read_as_the_menu_shows_them() -> void:
+	assert_str(TimelineBar.format_rate(0.25)).is_equal("0.25×")
+	assert_str(TimelineBar.format_rate(0.5)).is_equal("0.5×")
+	assert_str(TimelineBar.format_rate(1.0)).is_equal("1×")
+	assert_str(TimelineBar.format_rate(16.0)).is_equal("16×")
+
+
+func test_speed_is_shown_in_km_per_hour_with_one_decimal() -> void:
+	assert_str(TimelineBar.format_speed(20.11)).is_equal("72.4 km/h")
+	assert_str(TimelineBar.format_speed(0.0)).is_equal("0.0 km/h")
+
+
+func test_dwell_and_the_stop_tooltip() -> void:
+	assert_str(TimelineBar.format_dwell(30.0)).is_equal("30 s")
+	assert_str(TimelineBar.format_dwell(2.5)).is_equal("2.5 s")
+	var named := {"station_m": 13000.0, "dwell_s": 30.0, "name": "Kralupy nad Vltavou"}
+	assert_str(TimelineBar.stop_text(named)).is_equal("Kralupy nad Vltavou — km 13.000, dwell 30 s")
+	var unnamed := {"station_m": 13000.0, "dwell_s": 30.0, "name": ""}
+	assert_str(TimelineBar.stop_text(unnamed)).is_equal("Stop — km 13.000, dwell 30 s")
+
+
+func test_the_hover_text_gives_the_time_and_the_station() -> void:
+	assert_str(TimelineBar.hover_text(2.0, 20.0)).is_equal("0:02.0 · km 0.020")
+
+
+# --- the readout and the run's name -------------------------------------------------------------------------------------
+
+func test_the_readout_shows_time_station_speed_and_the_run_name() -> void:
+	_named = true
+	Session.set_import_coypu_result({"runs": [{"run_id": _RUN_ID, "name": _RUN_NAME}]})
+	var controller := _bound_controller()
+	var bar := _make_bar(controller)
+	await _settle()
+	assert_str(bar.time_label().text).is_equal("0:00.0 / 0:04.0")
+	assert_str(bar.station_label().text).is_equal("km 0.000")
+	assert_str(bar.speed_label().text).is_equal("36.0 km/h")
+	assert_str(bar.name_label().text).is_equal(_RUN_NAME)
+
+	controller.seek(2.5)
+	assert_str(bar.time_label().text).is_equal("0:02.5 / 0:04.0")
+	assert_str(bar.station_label().text).is_equal("km 0.025")
+
+
+func test_the_rate_menu_follows_the_controller() -> void:
+	var controller := _bound_controller()
+	var bar := _make_bar(controller)
+	await _settle()
+	assert_int(bar.rate_menu().get_item_count()).is_equal(7)
+	assert_str(bar.rate_menu().get_item_text(0)).is_equal("0.25×")
+	assert_str(bar.rate_menu().get_item_text(6)).is_equal("16×")
+	assert_int(bar.rate_menu().selected).is_equal(2)
+	controller.faster()
+	assert_int(bar.rate_menu().selected).is_equal(3)
+	controller.set_loop(true)
+	assert_bool(bar.loop_button().button_pressed).is_true()
+
+
+# --- the markers and their tooltips ---------------------------------------------------------------------------------------
+
+func test_markers_sit_at_the_arrivals_and_an_unreached_stop_has_none() -> void:
+	var controller := _bound_controller()
+	var bar := _make_bar(controller)
+	await _settle()
+	var scrub := bar.scrub()
+	assert_int(scrub.stop_count()).append_failure_message("the 500 m stop is never reached").is_equal(2)
+	if scrub.stop_count() != 2:
+		return
+	assert_float(scrub.arrival_s(0)).is_equal_approx(1.0, 1e-6)
+	assert_float(scrub.departure_s(0)).is_equal_approx(2.0, 1e-6)
+	assert_float(scrub.arrival_s(1)).is_equal_approx(3.0, 1e-6)
+	assert_float(scrub.departure_s(1)).is_equal_approx(4.0, 1e-6)
+	assert_float(scrub.x_for_time(1.0)).is_equal_approx(scrub.x_for_time(0.0) + (scrub.x_for_time(4.0) - scrub.x_for_time(0.0)) * 0.25, 1e-3)
+
+
+func test_the_marker_tooltip_names_the_stop_and_the_hover_gives_the_time() -> void:
+	var controller := _bound_controller()
+	var bar := _make_bar(controller)
+	await _settle()
+	var scrub := bar.scrub()
+	assert_float(scrub.size.x).is_greater(200.0)
+	assert_str(scrub.marker_tooltip(0)).is_equal("Kralupy nad Vltavou — km 0.010, dwell 1 s")
+	assert_str(scrub.marker_tooltip(1)).is_equal("Stop — km 0.030, dwell 2 s")
+	assert_str(scrub.tooltip_at(Vector2(scrub.x_for_time(1.0), 10.0))).is_equal(scrub.marker_tooltip(0))
+	assert_str(scrub.tooltip_at(Vector2(scrub.x_for_time(2.0), 10.0))).is_equal("0:02.0 · km 0.020")
+
+
+# --- the scrub ----------------------------------------------------------------------------------------------------------
+
+func test_a_drag_pauses_the_run_and_the_release_resumes_it() -> void:
+	var controller := _bound_controller()
+	var bar := _make_bar(controller)
+	await _settle()
+	var scrub := bar.scrub()
+	controller.play()
+	scrub.begin_drag_at(scrub.x_for_time(3.0))
+	assert_bool(controller.is_playing()).append_failure_message("a press pauses").is_false()
+	assert_float(controller.time()).is_equal_approx(3.0, 0.02)
+	scrub.drag_to(scrub.x_for_time(1.0))
+	assert_float(controller.time()).is_equal_approx(1.0, 0.02)
+	assert_bool(controller.is_playing()).is_false()
+	scrub.end_drag()
+	assert_bool(controller.is_playing()).append_failure_message("a release resumes a run that played").is_true()
+
+
+func test_a_drag_of_a_paused_run_leaves_it_paused() -> void:
+	var controller := _bound_controller()
+	var bar := _make_bar(controller)
+	await _settle()
+	var scrub := bar.scrub()
+	scrub.begin_drag_at(scrub.x_for_time(2.0))
+	scrub.end_drag()
+	assert_bool(controller.is_playing()).is_false()
+	assert_float(controller.time()).is_equal_approx(2.0, 0.02)
+
+
+# --- the no-run state ---------------------------------------------------------------------------------------------------
+
+func test_without_a_run_the_bar_shows_the_hint_and_disables_its_controls() -> void:
+	var bar := TimelineBar.new()
+	add_child(bar)
+	auto_free(bar)
+	await _settle()
+	assert_bool(bar.has_run()).is_false()
+	assert_bool(bar.hint_label().visible).is_true()
+	assert_str(bar.hint_label().text).is_equal(_HINT)
+	assert_bool(bar.scrub().visible).is_false()
+	assert_bool(bar.controls_enabled()).is_false()
+	for button: Button in bar.transport_buttons():
+		assert_bool(button.disabled).is_true()
+	assert_bool(bar.rate_menu().disabled).is_true()
+
+
+func test_binding_a_playback_enables_the_bar_and_hides_the_hint() -> void:
+	var bar := TimelineBar.new()
+	add_child(bar)
+	auto_free(bar)
+	await _settle()
+	var controller := _bound_controller()
+	bar.bind_playback(controller)
+	await _settle()
+	assert_bool(bar.has_run()).is_true()
+	assert_bool(bar.hint_label().visible).is_false()
+	assert_bool(bar.scrub().visible).is_true()
+	assert_bool(bar.controls_enabled()).is_true()
+	for button: Button in bar.transport_buttons():
+		assert_bool(button.disabled).is_false()
+	bar.bind_playback(null)
+	assert_bool(bar.controls_enabled()).is_false()
+	assert_bool(bar.hint_label().visible).is_true()
+
+
+func test_the_transport_controls_never_take_keyboard_focus() -> void:
+	var controller := _bound_controller()
+	var bar := _make_bar(controller)
+	await _settle()
+	for button: Button in bar.transport_buttons():
+		assert_int(button.focus_mode).append_failure_message("%s takes focus" % button.name).is_equal(Control.FOCUS_NONE)
+	assert_int(bar.rate_menu().focus_mode).is_equal(Control.FOCUS_NONE)
+	assert_int(bar.scrub().focus_mode).is_equal(Control.FOCUS_NONE)
+
+
+func test_the_transport_buttons_call_the_controller() -> void:
+	var controller := _bound_controller()
+	var bar := _make_bar(controller)
+	await _settle()
+	bar.play_button().pressed.emit()
+	assert_bool(controller.is_playing()).is_true()
+	assert_str(bar.play_button().tooltip_text).is_equal("Pause (Space)")
+	bar.play_button().pressed.emit()
+	assert_bool(controller.is_playing()).is_false()
+	bar.to_end_button().pressed.emit()
+	assert_float(controller.time()).is_equal_approx(4.0, 1e-6)
+	bar.to_start_button().pressed.emit()
+	assert_float(controller.time()).is_equal(0.0)
+	bar.next_button().pressed.emit()
+	assert_float(controller.time()).is_equal_approx(1.0, 1e-6)
+	bar.next_button().pressed.emit()
+	assert_float(controller.time()).is_equal_approx(3.0, 1e-6)
+	bar.previous_button().pressed.emit()
+	assert_float(controller.time()).is_equal_approx(1.0, 1e-6)
+
+
+# --- the transport keys ---------------------------------------------------------------------------------------------------
+
+func test_each_key_maps_to_its_transport_action() -> void:
+	assert_str(String(UiShell.transport_action_for_key(_key(KEY_SPACE)))).is_equal("toggle")
+	assert_str(String(UiShell.transport_action_for_key(_key(KEY_LEFT)))).is_equal("step_back")
+	assert_str(String(UiShell.transport_action_for_key(_key(KEY_RIGHT)))).is_equal("step_forward")
+	assert_str(String(UiShell.transport_action_for_key(_key(KEY_LEFT, true)))).is_equal("jump_back")
+	assert_str(String(UiShell.transport_action_for_key(_key(KEY_RIGHT, true)))).is_equal("jump_forward")
+	assert_str(String(UiShell.transport_action_for_key(_key(KEY_LEFT, false, true)))).is_equal("previous_stop")
+	assert_str(String(UiShell.transport_action_for_key(_key(KEY_RIGHT, false, true)))).is_equal("next_stop")
+	assert_str(String(UiShell.transport_action_for_key(_key(KEY_HOME)))).is_equal("start")
+	assert_str(String(UiShell.transport_action_for_key(_key(KEY_END)))).is_equal("end")
+	assert_str(String(UiShell.transport_action_for_key(_key(KEY_BRACKETLEFT)))).is_equal("slower")
+	assert_str(String(UiShell.transport_action_for_key(_key(KEY_BRACKETRIGHT)))).is_equal("faster")
+
+
+func test_a_key_with_other_modifiers_or_a_release_asks_for_nothing() -> void:
+	assert_str(String(UiShell.transport_action_for_key(_key(KEY_SPACE, true)))).is_equal("")
+	assert_str(String(UiShell.transport_action_for_key(_key(KEY_SPACE, false, true)))).is_equal("")
+	assert_str(String(UiShell.transport_action_for_key(_key(KEY_HOME, true)))).is_equal("")
+	assert_str(String(UiShell.transport_action_for_key(_key(KEY_SPACE, false, false, false)))).is_equal("")
+	assert_str(String(UiShell.transport_action_for_key(_key(KEY_SPACE, false, false, true, true)))).is_equal("")
+	assert_str(String(UiShell.transport_action_for_key(_key(KEY_A)))).is_equal("")
+
+
+func test_an_arrow_key_may_repeat_and_the_other_keys_do_not() -> void:
+	assert_str(String(UiShell.transport_action_for_key(_key(KEY_LEFT, false, false, true, true)))).is_equal("step_back")
+	assert_str(String(UiShell.transport_action_for_key(_key(KEY_HOME, false, false, true, true)))).is_equal("")
+
+
+## Review decision 7: `[` and `]` match the character typed. On the Czech layout they are AltGr+F and AltGr+G, which Godot reports as the
+## key with Ctrl and Alt held, so the modifiers do not rule them out. The keycode match stays for the layouts where they are plain keys.
+func test_the_brackets_match_the_character_whatever_the_modifiers() -> void:
+	assert_str(String(UiShell.transport_action_for_key(_key(KEY_F, false, true, true, false, true, 91)))).is_equal("slower")
+	assert_str(String(UiShell.transport_action_for_key(_key(KEY_G, false, true, true, false, true, 93)))).is_equal("faster")
+	# The same keycodes without the character are the letters, and do nothing.
+	assert_str(String(UiShell.transport_action_for_key(_key(KEY_F, false, true, true, false, true, 0)))).is_equal("")
+	assert_str(String(UiShell.transport_action_for_key(_key(KEY_G, false, true, true, false, true, 0)))).is_equal("")
+	# The bracket character with Alt alone counts, but a repeat of it does not.
+	assert_str(String(UiShell.transport_action_for_key(_key(KEY_BRACKETLEFT, false, false, true, false, true, 91)))).is_equal("slower")
+	assert_str(String(UiShell.transport_action_for_key(_key(KEY_BRACKETRIGHT, false, false, true, true, false, 93)))).is_equal("")
+	# Shift on the plain key still stops it: the character then is a brace.
+	assert_str(String(UiShell.transport_action_for_key(_key(KEY_BRACKETLEFT, true)))).is_equal("")
+
+
+## Review decision 4: a key goes through the viewport, as the platform delivers it, so the GUI sees it before the unhandled input.
+func _press(keycode: Key, shift: bool = false, ctrl: bool = false) -> void:
+	get_viewport().push_input(_key(keycode, shift, ctrl))
+
+
+## A key tap, the press and then the release as a keyboard sends them: a focused button acts on the release (T-141 re-review).
+func _tap(keycode: Key) -> void:
+	_press(keycode)
+	get_viewport().push_input(_key(keycode, false, false, false))
+
+
+## A left click at the global point `at`: the press and the release, pushed through the viewport.
+func _click_at(at: Vector2) -> void:
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.position = at
+	press.global_position = at
+	get_viewport().push_input(press)
+	var release := InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT
+	release.pressed = false
+	release.position = at
+	release.global_position = at
+	get_viewport().push_input(release)
+
+
+func _click(control: Control) -> void:
+	_click_at(control.get_global_rect().get_center())
+
+
+func test_each_key_reaches_its_transport_call() -> void:
+	var shell := await _make_shell()
+	var spy := SpyPlayback.new()
+	auto_free(spy)
+	shell.bind_playback(spy)
+	var cases := {
+		KEY_SPACE: "toggle",
+		KEY_LEFT: "step -1.0",
+		KEY_RIGHT: "step 1.0",
+		KEY_HOME: "seek 0.0",
+		KEY_END: "seek 4.0",
+		KEY_BRACKETLEFT: "slower",
+		KEY_BRACKETRIGHT: "faster",
+	}
+	for keycode: Key in cases:
+		spy.calls.clear()
+		_press(keycode)
+		assert_array(Array(spy.calls)).append_failure_message("key %d" % keycode).is_equal([cases[keycode]])
+	spy.calls.clear()
+	_press(KEY_LEFT, true)
+	_press(KEY_RIGHT, true)
+	_press(KEY_LEFT, false, true)
+	_press(KEY_RIGHT, false, true)
+	assert_array(Array(spy.calls)).is_equal(["step -10.0", "step 10.0", "previous_stop", "next_stop"])
+	shell.bind_playback(null)
+
+
+func test_no_transport_key_fires_with_a_text_field_focused() -> void:
+	var shell := await _make_shell()
+	var spy := SpyPlayback.new()
+	auto_free(spy)
+	shell.bind_playback(spy)
+	var edit := LineEdit.new()
+	shell.add_child(edit)
+	await _settle()
+	edit.grab_focus()
+	await get_tree().process_frame
+	assert_bool(shell.get_viewport().gui_get_focus_owner() == edit).is_true()
+	assert_bool(shell.shortcuts_allowed()).is_false()
+	_press(KEY_SPACE)
+	_press(KEY_LEFT)
+	_press(KEY_HOME)
+	_press(KEY_BRACKETLEFT)
+	assert_array(Array(spy.calls)).is_empty()
+	edit.queue_free()
+	shell.bind_playback(null)
+
+
+func test_no_transport_key_fires_under_an_open_dialog_or_popover() -> void:
+	var shell := await _make_shell()
+	var spy := SpyPlayback.new()
+	auto_free(spy)
+	shell.bind_playback(spy)
+	shell.show_dialog(&"settings")
+	await _settle()
+	_press(KEY_SPACE)
+	assert_array(Array(spy.calls)).append_failure_message("a dialog is open").is_empty()
+	shell.close_dialogs()
+	await _settle()
+
+	shell.data_sources_popover().popup()
+	await _settle()
+	_press(KEY_SPACE)
+	assert_array(Array(spy.calls)).append_failure_message("the popover is open").is_empty()
+	shell.close_data_sources()
+	await _settle()
+	_press(KEY_SPACE)
+	assert_array(Array(spy.calls)).append_failure_message("both are closed again").is_equal(["toggle"])
+	shell.bind_playback(null)
+
+
+func test_no_transport_key_fires_during_a_project_switch() -> void:
+	var shell := await _make_shell()
+	var spy := SpyPlayback.new()
+	auto_free(spy)
+	shell.bind_playback(spy)
+	shell.project_files().set(&"_busy", true)
+	_press(KEY_SPACE)
+	_press(KEY_END)
+	assert_array(Array(spy.calls)).append_failure_message("a switch is in flight").is_empty()
+	shell.project_files().set(&"_busy", false)
+	_press(KEY_SPACE)
+	assert_array(Array(spy.calls)).is_equal(["toggle"])
+	shell.bind_playback(null)
+
+
+## T-141 re-review: with no bound run the shell leaves Space unhandled, so it reaches the probe at the top of the tree; with a run it is
+## handled and the probe does not see it (review decision 4a).
+func test_without_a_bound_playback_the_keys_are_not_handled() -> void:
+	var shell := await _make_shell()
+	shell.bind_playback(null)
+	var probe := KeyProbe.new()
+	get_tree().root.add_child(probe)
+	get_tree().root.move_child(probe, 0)
+	auto_free(probe)
+	_press(KEY_SPACE)
+	assert_int(probe.seen).append_failure_message("Space was handled with no run").is_equal(1)
+	var controller := _bound_controller()
+	shell.bind_playback(controller)
+	_press(KEY_SPACE)
+	assert_int(probe.seen).append_failure_message("Space was not handled with a run").is_equal(1)
+	assert_bool(controller.is_playing()).is_true()
+	shell.bind_playback(null)
+
+
+## Space toggles exactly once after a transport button was the last thing clicked: the button does not take the focus, so the key reaches
+## the transport and not the button.
+func test_space_toggles_exactly_once_after_a_transport_button_was_clicked() -> void:
+	var shell := await _make_shell()
+	var controller := _bound_controller()
+	shell.bind_playback(controller)
+	await _settle()
+	_click(shell.timeline_bar().play_button())
+	assert_bool(controller.is_playing()).is_true()
+	assert_bool(shell.timeline_bar().play_button().has_focus()).is_false()
+	_press(KEY_SPACE)
+	assert_bool(controller.is_playing()).append_failure_message("Space did not pause the run once").is_false()
+	_press(KEY_SPACE)
+	assert_bool(controller.is_playing()).is_true()
+	shell.bind_playback(null)
+
+
+## Review decision 4: a click on the bottom tabs or on a Profile selector leaves the keys with the transport. Those controls take no focus,
+## so Space toggles once, and the arrows step, after each of them is clicked.
+func test_keys_reach_the_transport_after_a_click_on_a_tab_or_a_profile_selector() -> void:
+	var shell := await _make_shell()
+	var controller := _bound_controller()
+	shell.bind_playback(controller)
+	await _settle()
+	var tabs := shell.bottom_tabs().get_tab_bar()
+	assert_int(tabs.focus_mode).append_failure_message("the bottom tab bar takes focus").is_equal(Control.FOCUS_NONE)
+	_click_at(tabs.get_global_rect().position + tabs.get_tab_rect(1).get_center())
+	await _settle()
+	assert_str(String(shell.bottom_tab())).is_equal("profile")
+	assert_bool(tabs.has_focus()).is_false()
+	_press(KEY_SPACE)
+	assert_bool(controller.is_playing()).append_failure_message("Space after the Profile tab click").is_true()
+	_press(KEY_SPACE)
+	assert_bool(controller.is_playing()).is_false()
+	controller.seek(0.0)
+	_press(KEY_RIGHT)
+	assert_float(controller.time()).append_failure_message("Right after the tab click steps").is_equal_approx(1.0, 1e-6)
+
+	for choice: OptionButton in [shell.profile_panel().window_choice(), shell.profile_panel().exaggeration_choice()]:
+		assert_int(choice.focus_mode).append_failure_message("%s takes focus" % choice.name).is_equal(Control.FOCUS_NONE)
+		_click(choice)
+		choice.get_popup().hide()
+		await _settle()
+		assert_bool(choice.has_focus()).is_false()
+		controller.seek(0.0)
+		_press(KEY_SPACE)
+		assert_bool(controller.is_playing()).append_failure_message("Space after a click on %s" % choice.name).is_true()
+		controller.pause()
+	shell.bind_playback(null)
+
+
+# --- the focus (T-141 re-review, decision 1) ----------------------------------------------------------------------------
+
+## The controls the guard lets take focus, by node path, each with its reason. Empty: a later panel that needs one adds it here.
+const _FOCUS_EXCEPTIONS: Array = []
+
+
+func _collect_focusable(node: Node, found: PackedStringArray) -> void:
+	if node is Window or node is LineEdit or node is TextEdit or node is SpinBox:
+		return
+	if node is Control and (node as Control).focus_mode != Control.FOCUS_NONE and not _FOCUS_EXCEPTIONS.has(String(node.get_path())):
+		found.append(String(node.get_path()))
+	for child: Node in node.get_children(true):
+		_collect_focusable(child, found)
+
+
+## The guard: no control in the shell takes keyboard focus, except text fields and what a dialog or a popover holds. The Sources button
+## is shown here (a source in view), and the walk also covers the hidden controls, since a control can be shown later.
+func test_no_control_in_the_shell_takes_keyboard_focus_outside_text_fields_and_dialogs() -> void:
+	var shell := await _make_shell()
+	shell.bind_playback(_bound_controller())
+	var entries: Array[Dictionary] = [{"source_id": "a", "kind": "terrain", "name": "T", "attribution": "A", "notices": PackedStringArray()}]
+	Session.set_data_sources(entries)
+	await _settle()
+	assert_bool(shell.attribution_button().visible).is_true()
+	shell.select_bottom_tab(UiShell.BOTTOM_TAB_PROFILE)
+	await _settle()
+	var found := PackedStringArray()
+	_collect_focusable(shell, found)
+	assert_array(Array(found)).append_failure_message("controls that take keyboard focus: %s" % ", ".join(found)).is_empty()
+	Session.set_data_sources([] as Array[Dictionary])
+	shell.bind_playback(null)
+
+
+## The 3D view and the Sources button take no focus, so after a click on either the first Right steps, Space toggles once, and the
+## Data sources popover stays closed. The camera keys still work after a click in the view (review decision 1).
+func test_after_a_click_on_the_view_or_the_sources_button_the_keys_reach_the_transport() -> void:
+	var shell := await _make_shell()
+	var controller := _bound_controller()
+	shell.bind_playback(controller)
+	var manager := CameraManager.new()
+	shell.world_root().add_child(manager)
+	shell.bind_camera_manager(manager)
+	var entries: Array[Dictionary] = [{"source_id": "a", "kind": "terrain", "name": "T", "attribution": "A", "notices": PackedStringArray()}]
+	Session.set_data_sources(entries)
+	await _settle()
+
+	_click_at(shell.view_rect().get_center())
+	await _settle()
+	assert_bool(shell.view_container().has_focus()).is_false()
+	_press(KEY_RIGHT)
+	assert_float(controller.time()).append_failure_message("Right after a click in the view").is_equal_approx(1.0, 1e-6)
+	_tap(KEY_SPACE)
+	assert_bool(controller.is_playing()).append_failure_message("Space after a click in the view").is_true()
+	assert_bool(shell.data_sources_popover().visible).is_false()
+	_press(KEY_3)
+	assert_int(manager.mode()).append_failure_message("the camera key 3 after a click in the view").is_equal(CameraManager.Mode.CAB)
+	controller.pause()
+	controller.seek(0.0)
+
+	_click(shell.attribution_button())
+	await _settle()
+	await _settle()
+	assert_bool(shell.data_sources_popover().visible).append_failure_message("the click did not open the popover").is_true()
+	shell.close_data_sources()
+	# Past the reopen guard (200 ms after a hide), so a press that reaches the button can reopen the popover, as it did before this fix.
+	await get_tree().create_timer(0.25).timeout
+	_press(KEY_RIGHT)
+	assert_float(controller.time()).append_failure_message("Right after a click on the Sources button").is_equal_approx(1.0, 1e-6)
+	_tap(KEY_SPACE)
+	# The popover opens deferred, a frame after the button's press, so the frames pass before the popover is read.
+	await _settle()
+	assert_bool(controller.is_playing()).append_failure_message("Space did not toggle once after the Sources button").is_true()
+	assert_bool(shell.data_sources_popover().visible).append_failure_message("Space re-opened the popover").is_false()
+	controller.pause()
+	Session.set_data_sources([] as Array[Dictionary])
+	shell.bind_playback(null)
+
+
+# --- the cost of play ---------------------------------------------------------------------------------------------------
+
+## The static content (the trace, the markers and the axis) is built at bind, and the row is not repainted while the run plays: the
+## playhead moves as a child, and a readout value is formatted only when it changes. Counted over 100 frames of play (review decision 5:
+## the count is of the formatting calls, so a removed value guard fails it).
+func test_the_static_content_is_not_rebuilt_during_100_frames_of_play() -> void:
+	var controller := _bound_controller()
+	controller.set_rate(0.25)
+	controller.set_loop(true)
+	var bar := _make_bar(controller)
+	await _settle()
+	var scrub := bar.scrub()
+	var rebuilds := scrub.rebuild_count()
+	var draws := scrub.draw_count()
+	var writes := bar.writes()
+	var formats := bar.formats()
+	var playhead := scrub.playhead_x()
+
+	controller.play()
+	for _frame in 100:
+		await get_tree().process_frame
+
+	assert_bool(controller.is_playing()).is_true()
+	assert_float(controller.time()).append_failure_message("the clock must move").is_greater(0.0)
+	assert_float(scrub.playhead_x()).append_failure_message("the playhead must move").is_greater(playhead)
+	assert_int(scrub.rebuild_count()).append_failure_message("the static content was rebuilt during play").is_equal(rebuilds)
+	assert_int(scrub.draw_count()).append_failure_message("the scrub row was repainted during play").is_equal(draws)
+	# At most one write per tenth of a second and per metre the clock and the station have moved, and one for the first value.
+	var written := bar.writes() - writes
+	var bound := int(controller.time() * 10.0) + int(controller.lead_station()) + 2
+	assert_int(written).append_failure_message("the readout wrote %d texts, more than its %d changes" % [written, bound]).is_less_equal(bound)
+	# One format per value that changed: the time and station ticks, and the speed, which does not move at this rate. Removing the value
+	# guards formats three texts a frame, which is 300 here.
+	var formatted := bar.formats() - formats
+	var format_bound := int(controller.time() * 10.0) + int(controller.lead_station()) + 4
+	assert_int(formatted).append_failure_message("the readout formatted %d texts, more than its %d changes" % [formatted, format_bound]).is_less_equal(format_bound)
+	assert_int(formatted).append_failure_message("a played run must format its readout").is_greater(0)
+
+
+## Review decision 1: the readout's values sit 12 px apart, km and speed are right-aligned, and the separators are gone.
+func test_the_readout_spaces_its_values_and_drops_the_separators() -> void:
+	var bar := _make_bar(_bound_controller())
+	await _settle()
+	var readout := bar.find_child("Readout", true, false) as HBoxContainer
+	assert_object(readout).is_not_null()
+	if readout == null:
+		return
+	# T-141 re-review: the gap is measured between the values' rects, not read back from the separation constant.
+	var values: Array[Label] = [bar.time_label(), bar.station_label(), bar.speed_label()]
+	for k in range(values.size() - 1):
+		var gap := values[k + 1].get_global_rect().position.x - values[k].get_global_rect().end.x
+		assert_float(gap).append_failure_message("the gap after %s is %.2f px" % [values[k].name, gap]).is_greater_equal(12.0 - 0.01)
+	assert_int(bar.station_label().horizontal_alignment).is_equal(HORIZONTAL_ALIGNMENT_RIGHT)
+	assert_int(bar.speed_label().horizontal_alignment).is_equal(HORIZONTAL_ALIGNMENT_RIGHT)
+	assert_bool(bar.find_children("*", "VSeparator", true, false).is_empty()).is_true()
+
+
+## Review decision 1: the time cell is sized from the bound run's duration, as the readout writes it (here 4 s), not from 88:88.8.
+func test_the_time_cell_is_sized_from_the_runs_duration() -> void:
+	var bar := _make_bar(_bound_controller())
+	await _settle()
+	var font := bar.time_label().get_theme_font(&"font")
+	var font_size := bar.time_label().get_theme_font_size(&"font_size")
+	var duration_text := font.get_string_size("0:04.0 / 0:04.0", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var sample_text := font.get_string_size("88:88.8 / 88:88.8", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	assert_float(bar.time_label().custom_minimum_size.x).append_failure_message("the cell is the duration's width").is_equal(ceilf(duration_text))
+	assert_bool(bar.time_label().custom_minimum_size.x < sample_text).append_failure_message("the old 88:88.8 sample is wider").is_true()
+
+
+## The transport icons follow the preset's icon size (review decision 8), as the ribbon's do.
+func test_the_transport_icons_follow_the_icon_size() -> void:
+	var bar := _make_bar(_bound_controller())
+	await _settle()
+	bar.set_icon_size(20)
+	for button: Button in bar.transport_buttons():
+		assert_int(button.get_theme_constant(&"icon_max_width")).append_failure_message("%s" % button.name).is_equal(20)
+	bar.set_icon_size(18)
+	assert_int(bar.to_start_button().get_theme_constant(&"icon_max_width")).is_equal(18)
+
+
+## Review decision 8: with no run the rate menu shows the normal rate, 1x.
+func test_without_a_run_the_rate_menu_shows_1x() -> void:
+	var bar := TimelineBar.new()
+	add_child(bar)
+	auto_free(bar)
+	await _settle()
+	assert_int(bar.rate_menu().selected).is_equal(2)
+	assert_str(bar.rate_menu().get_item_text(bar.rate_menu().selected)).is_equal("1×")
+
+
+## Review decision 8: a hidden bar does not follow the clock, and catches up when it shows again.
+func test_a_hidden_bar_does_not_follow_the_clock_until_it_shows_again() -> void:
+	var controller := _bound_controller()
+	var bar := _make_bar(controller)
+	await _settle()
+	bar.visible = false
+	controller.seek(2.0)
+	var formats := bar.formats()
+	assert_str(bar.time_label().text).is_equal("0:00.0 / 0:04.0")
+	assert_int(bar.formats()).is_equal(formats)
+	bar.visible = true
+	await _settle()
+	assert_str(bar.time_label().text).is_equal("0:02.0 / 0:04.0")
+
+
+## Review decision 8: a run without a name of its own reads its trainset's name, and nothing when both are empty.
+func test_the_name_falls_back_to_the_trainset_and_then_to_nothing() -> void:
+	_named = true
+	Session.set_import_coypu_result({"runs": [{"run_id": _RUN_ID, "name": ""}]})
+	var cache: Variant = Session.get(&"_trainsets")
+	Session.set(&"_trainsets", {"bar_test_trainset": {"trainset_id": "bar_test_trainset", "name": "Consist A", "cars": []}})
+	var bar := _make_bar(_bound_controller())
+	await _settle()
+	assert_str(bar.name_label().text).is_equal("Consist A")
+	Session.set(&"_trainsets", {})
+	bar.bind_playback(_bound_controller())
+	await _settle()
+	assert_str(bar.name_label().text).is_equal("")
+	Session.set(&"_trainsets", cache)
+
+
+## The run's name is hidden, not cut to a letter, when the readout has no room for it, and it shows again when the bar is wide enough.
+func test_the_name_is_hidden_when_the_readout_has_no_room_for_it() -> void:
+	_named = true
+	Session.set_import_coypu_result({"runs": [{"run_id": _RUN_ID, "name": _RUN_NAME}]})
+	var bar := _make_bar(_bound_controller())
+	await _settle()
+	assert_bool(bar.name_label().visible).is_true()
+	bar.size = Vector2(300.0, 140.0)
+	await _settle()
+	assert_bool(bar.name_label().visible).append_failure_message("no room for the name at 300 px").is_false()
+	assert_str(bar.name_label().text).is_equal(_RUN_NAME)
+	bar.size = Vector2(900.0, 140.0)
+	await _settle()
+	assert_bool(bar.name_label().visible).is_true()
+
+
+## Review decision 8: a stop's tooltip shows over its shaded dwell span as well as over its tick.
+func test_a_stop_tooltip_shows_over_its_span_as_well_as_its_tick() -> void:
+	var bar := _make_bar(_bound_controller())
+	await _settle()
+	var scrub := bar.scrub()
+	# The first stop (Kralupy) dwells from 1 s to 2 s, so 1.5 s is inside its span and far from either tick.
+	assert_str(scrub.tooltip_at(Vector2(scrub.x_for_time(1.5), 10.0))).is_equal(scrub.marker_tooltip(0))
+	# The second stop dwells from 3 s to 4 s.
+	assert_str(scrub.tooltip_at(Vector2(scrub.x_for_time(3.5), 10.0))).is_equal(scrub.marker_tooltip(1))
+	assert_str(scrub.tooltip_at(Vector2(scrub.x_for_time(2.5), 10.0))).is_equal("0:02.5 · km 0.025")
+
+
+## Review decision 8: the axis ticks follow the time ladder, 1 to 30 s, then 1 to 30 min and 1 h, and past an hour a whole number of hours.
+func test_the_tick_step_takes_the_first_ladder_step_that_fits() -> void:
+	assert_array(Array(TimelineScrub.TICK_LADDER_S)).is_equal([1.0, 2.0, 5.0, 10.0, 15.0, 30.0, 60.0, 120.0, 300.0, 600.0, 900.0, 1800.0, 3600.0])
+	assert_float(_scrub_of_duration(1140.0).tick_step(800.0, 60.0)).is_equal(120.0)
+	assert_float(_scrub_of_duration(1140.0).tick_step(800.0, 10.0)).is_equal(15.0)
+	assert_float(_scrub_of_duration(4.0).tick_step(800.0, 60.0)).is_equal(1.0)
+	assert_float(_scrub_of_duration(10800.0).tick_step(800.0, 60.0)).is_equal(900.0)
+	assert_float(_scrub_of_duration(100000.0).tick_step(800.0, 60.0)).is_equal(10800.0)
+	assert_float(_scrub_of_duration(1140.0).tick_step(0.0, 60.0)).is_equal(0.0)
+
+
+## A scrub bound to a two-row run of `duration` seconds (not in the tree: the tick step needs no layout).
+func _scrub_of_duration(duration: float) -> TimelineScrub:
+	var envelope := IpcEnvelope.new()
+	envelope.result = {"run_id": "tick_test", "dt": duration, "row_count": 2, "duration_s": duration, "direction": 1, "stops": []}
+	envelope.blobs = {
+		"station": PackedFloat32Array([0.0, 10.0]),
+		"speed": PackedFloat32Array([10.0, 10.0]),
+		"accel": PackedFloat32Array([0.0, 0.0]),
+	}
+	var scrub := TimelineScrub.new()
+	auto_free(scrub)
+	scrub.bind_run(RunTable.from_envelope(envelope), [])
+	return scrub
+
+
+## Review decision 3: a resize while paused, and a preset switch, keep the playhead on its time.
+func test_the_playhead_follows_a_resize_and_a_preset_switch_while_paused() -> void:
+	var shell := await _make_shell()
+	var controller := _bound_controller()
+	shell.bind_playback(controller)
+	await _settle()
+	controller.seek(2.0)
+	await _settle()
+	var scrub := shell.timeline_bar().scrub()
+	assert_float(scrub.playhead_x()).is_equal_approx(scrub.x_for_time(2.0), 0.5)
+	(shell.get_parent() as Control).size = Vector2(1200.0, 680.0)
+	await _settle()
+	assert_float(scrub.playhead_x()).append_failure_message("after a resize").is_equal_approx(scrub.x_for_time(2.0), 0.5)
+	shell.apply_preset(UiPreset.SANDBOX)
+	await _settle()
+	assert_float(scrub.playhead_x()).append_failure_message("after the preset switch").is_equal_approx(scrub.x_for_time(2.0), 0.5)
+	shell.bind_playback(null)
+
+
+## Review decision 8: a drag ends at a motion when the left button is no longer down, even if its release went elsewhere.
+func test_a_drag_ends_at_a_motion_without_the_left_button() -> void:
+	var controller := _bound_controller()
+	var bar := _make_bar(controller)
+	await _settle()
+	var scrub := bar.scrub()
+	controller.play()
+	scrub.begin_drag_at(scrub.x_for_time(3.0))
+	assert_bool(scrub.is_dragging()).is_true()
+	var motion := InputEventMouseMotion.new()
+	motion.position = Vector2(scrub.x_for_time(1.0), scrub.plot_rect().position.y)
+	motion.button_mask = 0
+	scrub._gui_input(motion)
+	assert_bool(scrub.is_dragging()).append_failure_message("the drag went on without the button").is_false()
+	assert_bool(controller.is_playing()).append_failure_message("the run that played resumes at the end of the drag").is_true()
+
+
+## Review decision 8: a window that loses focus ends the drag.
+func test_a_drag_ends_when_the_window_loses_focus() -> void:
+	var controller := _bound_controller()
+	var bar := _make_bar(controller)
+	await _settle()
+	var scrub := bar.scrub()
+	scrub.begin_drag_at(scrub.x_for_time(2.0))
+	assert_bool(scrub.is_dragging()).is_true()
+	scrub.get_window().focus_exited.emit()
+	assert_bool(scrub.is_dragging()).is_false()
+
+
+## Review decision 8: a drag that ends at the end of the run leaves it there; the release does not start it again from 0.
+func test_a_drag_to_the_end_does_not_restart_the_run_on_release() -> void:
+	var controller := _bound_controller()
+	var bar := _make_bar(controller)
+	await _settle()
+	var scrub := bar.scrub()
+	controller.play()
+	scrub.begin_drag_at(scrub.x_for_time(4.0))
+	scrub.end_drag()
+	assert_float(controller.time()).is_equal_approx(4.0, 0.02)
+	assert_bool(controller.is_playing()).append_failure_message("a release at the end does not play again").is_false()
+
+
+## T-141 re-review: with loop on, a drag released at the end resumes a run that was playing, from 0, as the loop does.
+func test_a_drag_released_at_the_end_with_loop_on_resumes_the_run() -> void:
+	var controller := _bound_controller()
+	var bar := _make_bar(controller)
+	await _settle()
+	controller.set_loop(true)
+	var scrub := bar.scrub()
+	controller.play()
+	scrub.begin_drag_at(scrub.x_for_time(4.0))
+	scrub.end_drag()
+	assert_bool(controller.is_playing()).append_failure_message("a loop released at the end did not resume").is_true()
+	assert_float(controller.time()).append_failure_message("the run did not start again from 0").is_less(1.0)
+	controller.pause()
+
+
+## A bound run of no duration cannot play (T-141 re-review): the button stays on play and the clock stays at 0.
+func _zero_duration_controller() -> PlaybackController:
+	var envelope := IpcEnvelope.new()
+	envelope.result = {"run_id": "zero_duration_run", "dt": 0.05, "row_count": 1, "duration_s": 0.0, "direction": 1, "stops": []}
+	envelope.blobs = {"station": PackedFloat32Array([5.0]), "speed": PackedFloat32Array([0.0]), "accel": PackedFloat32Array([0.0])}
+	var controller := PlaybackController.new()
+	add_child(controller)
+	auto_free(controller)
+	var node := TrainsetNode.build({"trainset_id": "zero_duration_trainset", "cars": []})
+	auto_free(node)
+	controller.bind(_alignment_table(), RunTable.from_envelope(envelope), node, TimelineState.new())
+	return controller
+
+
+func test_play_on_a_run_of_zero_duration_keeps_the_button_on_play() -> void:
+	var controller := _zero_duration_controller()
+	var bar := _make_bar(controller)
+	await _settle()
+	_click(bar.play_button())
+	await _settle()
+	assert_bool(controller.is_playing()).is_false()
+	assert_str(bar.play_button().tooltip_text).is_equal("Play (Space)")
+	assert_float(controller.time()).is_equal(0.0)
+
+
+## T-141 re-review: the floating cards are 260 px at 1280, 280 px at 1360, and 300 px from 1440 up (the bar's pill keeps its room).
+func test_floating_card_width_is_260_at_1280_280_at_1360_and_300_from_1440() -> void:
+	assert_float(UiShell.floating_card_width(1280.0)).is_equal_approx(260.0, 1e-6)
+	assert_float(UiShell.floating_card_width(1360.0)).is_equal_approx(280.0, 1e-6)
+	assert_float(UiShell.floating_card_width(1440.0)).is_equal_approx(300.0, 1e-6)
+	assert_float(UiShell.floating_card_width(1920.0)).is_equal_approx(300.0, 1e-6)
+	assert_float(UiShell.floating_card_width(1000.0)).is_equal_approx(260.0, 1e-6)
+
+
+## T-141 re-review: `apply_preset` sets the transport icons to the preset's icon size, in both presets.
+func test_the_transport_icons_follow_each_presets_icon_size() -> void:
+	var shell := await _make_shell()
+	shell.bind_playback(_bound_controller())
+	await _settle()
+	for preset_id: StringName in [UiPreset.ENGINEERING, UiPreset.SANDBOX]:
+		shell.apply_preset(preset_id)
+		await _settle()
+		var expected := UiPreset.builtin(preset_id).icon_size_px
+		for button: Button in shell.timeline_bar().transport_buttons():
+			assert_int(button.get_theme_constant(&"icon_max_width")).append_failure_message("%s in %s" % [button.name, preset_id]).is_equal(expected)
+	shell.bind_playback(null)
+
+
+## Review decision 6: a run that plays past its end stops there, and the play button then shows play, not pause.
+func test_the_bar_shows_play_again_when_the_run_reaches_its_end() -> void:
+	var controller := _bound_controller()
+	var bar := _make_bar(controller)
+	await _settle()
+	controller.play()
+	controller.seek(3.99)
+	controller._process(1.0)
+	await _settle()
+	assert_bool(controller.is_playing()).is_false()
+	assert_str(bar.play_button().tooltip_text).is_equal("Play (Space)")
+
+
+## Review decision 1 (1280 by 680): the bar fits its slot in both presets, and the Timeline panel crosses neither side panel.
+func test_the_bar_fits_its_slot_at_1280_by_680_in_both_presets() -> void:
+	var shell := await _make_shell(Vector2(1280.0, 680.0))
+	shell.bind_playback(_bound_controller())
+	await _settle()
+	for preset_id: StringName in [UiPreset.ENGINEERING, UiPreset.SANDBOX]:
+		shell.apply_preset(preset_id)
+		await _settle()
+		var timeline := shell.panel(&"timeline").get_global_rect()
+		for side: StringName in [&"layers", &"inspector"]:
+			var card := shell.panel(side).get_global_rect()
+			assert_bool(timeline.intersects(card)).append_failure_message(
+				"%s: the timeline panel %s runs into %s %s" % [preset_id, str(timeline), str(side), str(card)]
+			).is_false()
+		var needs := shell.timeline_bar().get_combined_minimum_size().x
+		assert_float(needs).append_failure_message(
+			"%s: the bar needs %.1f px, the tabs give %.1f" % [preset_id, needs, shell.bottom_tabs().size.x]
+		).is_less_equal(shell.bottom_tabs().size.x)
+	shell.bind_playback(null)
+
+
+# --- the colours (review decision 2) ------------------------------------------------------------------------------------------
+
+const _ENGINEERING_THEME := "res://ui/theme/engineering_theme.tres"
+const _SANDBOX_THEME := "res://ui/theme/sandbox_theme.tres"
+## The 3D background of the main scene (scene/main.tscn), which a translucent Sandbox panel lets show through.
+const _SCENE_BACKGROUND := Color(0.09, 0.1, 0.12)
+
+
+func _luminance_of(c: Color) -> float:
+	return 0.2126 * _linear_of(c.r) + 0.7152 * _linear_of(c.g) + 0.0722 * _linear_of(c.b)
+
+
+func _linear_of(channel: float) -> float:
+	return channel / 12.92 if channel <= 0.03928 else pow((channel + 0.055) / 1.055, 2.4)
+
+
+func _contrast_of(a: Color, b: Color) -> float:
+	var la := _luminance_of(a)
+	var lb := _luminance_of(b)
+	return (maxf(la, lb) + 0.05) / (minf(la, lb) + 0.05)
+
+
+## The scrub's colours are theme tokens in both presets, so the Sandbox preset does not take the Engineering colours. Its axis labels reach
+## 4.5:1 on the bar's background: the Engineering panel's fill, and the Sandbox pill's fill at its opacity over the scene behind it.
+func test_the_scrub_colours_are_theme_tokens_and_its_labels_reach_4_5_to_1() -> void:
+	var engineering := load(_ENGINEERING_THEME) as Theme
+	var sandbox := load(_SANDBOX_THEME) as Theme
+	for theme: Theme in [engineering, sandbox]:
+		for item: String in ["trace", "span", "marker", "axis", "label", "playhead"]:
+			assert_bool(theme.has_color(StringName(item), &"TimelineScrub")).append_failure_message("no TimelineScrub/%s" % item).is_true()
+
+	var paper := (engineering.get_stylebox(&"panel", &"DockPanel") as StyleBoxFlat).bg_color
+	var ratio_engineering := _contrast_of(engineering.get_color(&"label", &"TimelineScrub"), paper)
+	assert_float(ratio_engineering).append_failure_message("Engineering labels are %.2f:1" % ratio_engineering).is_greater_equal(4.5)
+
+	var pill := (sandbox.get_stylebox(&"panel", &"DockPanel") as StyleBoxFlat).bg_color
+	var opacity := UiPreset.builtin(UiPreset.SANDBOX).panel_opacity
+	var behind := Color(
+		pill.r * opacity + _SCENE_BACKGROUND.r * (1.0 - opacity),
+		pill.g * opacity + _SCENE_BACKGROUND.g * (1.0 - opacity),
+		pill.b * opacity + _SCENE_BACKGROUND.b * (1.0 - opacity),
+	)
+	var ratio_sandbox := _contrast_of(sandbox.get_color(&"label", &"TimelineScrub"), behind)
+	assert_float(ratio_sandbox).append_failure_message("Sandbox labels are %.2f:1" % ratio_sandbox).is_greater_equal(4.5)

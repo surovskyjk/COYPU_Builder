@@ -52,11 +52,36 @@ func test_advance_moves_time_by_delta_times_rate_only_while_playing() -> void:
 	assert_float(_timeline.time()).is_equal_approx(2.0, 1e-6)
 
 
-func test_advance_clamps_at_the_end_when_not_looping() -> void:
+## Review decision 6: without loop, the clock stops at the end of the run and pauses there (ADR 0011), so the state reads paused.
+func test_advance_stops_the_clock_at_the_end_when_not_looping() -> void:
 	_timeline.set_duration(5.0)
 	_timeline.play()
 	_timeline.advance(100.0)
 	assert_float(_timeline.time()).is_equal(5.0)
+	assert_bool(_timeline.is_playing()).append_failure_message("the clock pauses at the end of the run").is_false()
+	_timeline.advance(1.0)
+	assert_float(_timeline.time()).append_failure_message("a paused clock stays at the end").is_equal(5.0)
+
+
+## The end of the run is one change: the mutation that pauses the clock also emits `changed` once, so the controller sees the flip.
+func test_reaching_the_end_emits_changed_once() -> void:
+	_timeline.set_duration(5.0)
+	_timeline.play()
+	var fired := [0]
+	var count := func() -> void: fired[0] += 1
+	_timeline.changed.connect(count)
+	_timeline.advance(100.0)
+	_timeline.changed.disconnect(count)
+	assert_int(fired[0]).is_equal(1)
+
+
+func test_looping_wraps_and_keeps_playing_past_the_end() -> void:
+	_timeline.set_duration(5.0)
+	_timeline.set_loop(true)
+	_timeline.play()
+	_timeline.advance(6.0)
+	assert_bool(_timeline.is_playing()).is_true()
+	assert_float(_timeline.time()).is_equal_approx(1.0, 1e-9)
 
 
 func test_advance_clamps_at_zero_for_a_non_positive_delta() -> void:

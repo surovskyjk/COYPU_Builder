@@ -10,8 +10,8 @@ extends Node
 ## T-123 adds one more: once a kinematics run is available (the `.coypu` import path -- a bare LandXML
 ## import carries no run), it fetches the run's trainset, builds a [TrainsetNode] and drives it with a
 ## [PlaybackController] from a paused [TimelineState]. Temporary keyboard bindings stand in for the
-## timeline UI (T-141): Space toggles play/pause, Home/End seek to the run's start/end, `[`/`]` halve or
-## double the rate.
+## timeline UI (T-141). The transport keys and the timeline bar drive that playback through [PlaybackController] (ADR 0011), and the
+## shell hands it to them ([method UiShell.bind_playback]); the temporary keys of T-123 are gone.
 ##
 ## T-124 replaces T-103's temporary free-look `Camera3D` with [CameraManager] -- three deliberate ways to
 ## watch the railway (orbit/wayside/cab) instead of the throwaway fly-cam. It is built here in code exactly
@@ -286,31 +286,7 @@ func _wire_playback(run_summary: Dictionary) -> void:
 	_playback = PlaybackController.new()
 	_world.add_child(_playback)
 	_playback.bind(table, run, _trainset_node, _timeline)
-	_timeline.pause()
+	_playback.pause()
 
 	_camera_manager.bind_subject(_trainset_node, _playback)
-	_shell.profile_panel().bind_playback(_playback)
-
-
-func _handle_playback_key(keycode: Key) -> void:
-	if _timeline == null:
-		return
-	match keycode:
-		KEY_SPACE:
-			if _timeline.is_playing():
-				_timeline.pause()
-			else:
-				_timeline.play()
-		KEY_HOME:
-			_timeline.seek(0.0)
-		KEY_END:
-			_timeline.seek(_timeline.duration())
-		KEY_BRACKETLEFT:
-			_timeline.set_rate(_timeline.rate() * 0.5)
-		KEY_BRACKETRIGHT:
-			_timeline.set_rate(_timeline.rate() * 2.0)
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo:
-		_handle_playback_key(event.keycode)
+	_shell.bind_playback(_playback)

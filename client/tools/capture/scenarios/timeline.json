@@ -1,0 +1,12 @@
+{
+  "project": "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu",
+  "resolution": [1280, 680],
+  "ready_timeout_s": 120,
+  "shots": [
+    {"name": "timeline_engineering_between_stops", "camera": "orbit", "between_stops": 0, "settle_frames": 90, "ui": "visible", "preset": "engineering"},
+    {"name": "timeline_sandbox_between_stops", "camera": "orbit", "between_stops": 0, "settle_frames": 90, "ui": "visible", "preset": "sandbox"},
+    {"name": "timeline_stop_marker_tooltip", "camera": "orbit", "between_stops": 0, "settle_frames": 60, "ui": "visible", "preset": "engineering", "pointer": {"stop_index": 0}},
+    {"name": "timeline_scrub_hover_tooltip", "camera": "orbit", "between_stops": 0, "settle_frames": 60, "ui": "visible", "preset": "engineering", "pointer": {"scrub_s": 600.0}},
+    {"name": "profile_pointer_readout", "camera": "orbit", "between_stops": 0, "settle_frames": 60, "ui": "visible", "preset": "engineering", "bottom_tab": "profile", "pointer": {"profile_fraction": 0.4}}
+  ]
+}

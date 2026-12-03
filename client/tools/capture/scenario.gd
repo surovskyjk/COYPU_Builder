@@ -63,8 +63,10 @@ const _ROUND_TRIP_KEYS: Array[String] = ["reopen_before"]
 const _SHOT_KEYS: Array[String] = [
 	"name", "camera", "time_s", "focus_station_m", "settle_frames", "orbit_zoom_notches", "orbit_drag_px",
 	"ui", "preset", "panel_opacity", "dialog", "dialog_offset_px", "overlay_text", "source_boundaries",
-	"scene_fraction_max", "import_dialog", "bottom_tab",
+	"scene_fraction_max", "import_dialog", "bottom_tab", "between_stops", "pointer",
 ]
+## The keys of a shot's `pointer` block (T-141): one of them, which places the pointer on the timeline bar or the Profile tab.
+const _POINTER_KEYS: Array[String] = ["scrub_s", "stop_index", "profile_fraction"]
 ## `baseline: true` makes the driver record the same run once with the UI hidden first (manifest `perf_baseline`),
 ## so the cost of the visible shell is a difference within one run.
 ## `first: true` runs the perf block before the shots (T-135 Part B), so it can stream terrain the shots would load.
@@ -214,7 +216,8 @@ func has_perf() -> bool:
 
 
 ## Checks that depend on what the project turned out to contain. Returns the new errors (also appended to
-## [method errors]): any `time_s` or the cab camera without a run, and any `time_s` beyond the run's duration.
+## [method errors]): any `time_s`, `between_stops` or timeline pointer, or the cab camera, without a run, and any `time_s` beyond the
+## run's duration. The driver stops before the first shot when there is one, so no shot touches a missing playback.
 func check_against_run(has_run: bool, duration_s: float) -> PackedStringArray:
 	var found := PackedStringArray()
 	for shot in shots:
@@ -269,6 +272,11 @@ func _run_problems(label: String, entry: Dictionary, has_run: bool, duration_s: 
 			found.append("%s: time_s %.3f is beyond the run's duration %.3f" % [label, t, duration_s])
 	if entry.get("camera", "") == "cab" and not has_run:
 		found.append("%s: the cab camera needs a run, but the project has none" % label)
+	# The stops and the scrub row exist only with a run; a pointer on the Profile tab does not need one (a click there sets the cursor).
+	if entry.has("between_stops") and not has_run:
+		found.append("%s: between_stops needs a run, but the project has none" % label)
+	if entry.has("pointer") and not has_run and not (entry["pointer"] as Dictionary).has("profile_fraction"):
+		found.append("%s: a pointer on the timeline needs a run, but the project has none" % label)
 	return found
 
 
@@ -400,6 +408,17 @@ func _read_shots(raw_shots: Array) -> void:
 			var time_s: Variant = _non_negative(label + ": time_s", raw["time_s"])
 			if time_s != null:
 				shot["time_s"] = time_s
+		if raw.has("between_stops"):
+			var between: Variant = _integer(label + ": between_stops", raw["between_stops"])
+			if between != null:
+				if between < 0:
+					_errors.append("%s: between_stops must not be negative" % label)
+				else:
+					shot["between_stops"] = between
+			if raw.has("time_s"):
+				_errors.append("%s: between_stops and time_s both place the clock; give one" % label)
+		if raw.has("pointer"):
+			_read_pointer(label, raw["pointer"], shot)
 		if raw.has("source_boundaries"):
 			if raw["source_boundaries"] is bool:
 				shot["source_boundaries"] = raw["source_boundaries"]
@@ -479,9 +498,44 @@ func _read_ui(label: String, raw: Dictionary, target: Dictionary, allow_dialog: 
 		else:
 			_errors.append("%s: bottom_tab must be one of %s, got %s" % [label, ", ".join(BOTTOM_TABS), JSON.stringify(raw["bottom_tab"])])
 	if target.get("ui", DEFAULT_UI) == "hidden":
-		for key in ["preset", "panel_opacity", "dialog", "bottom_tab"]:
+		for key in ["preset", "panel_opacity", "dialog", "bottom_tab", "pointer"]:
 			if raw.has(key):
 				_errors.append("%s: %s needs \"ui\": \"visible\"" % [label, key])
+
+
+## T-141: the `pointer` block of a shot. It names exactly one of `scrub_s` (a time in seconds on the scrub row), `stop_index` (a
+## stop's marker) and `profile_fraction` (a share of the Profile plot's width, above 0 and at most 1).
+func _read_pointer(label: String, value: Variant, target: Dictionary) -> void:
+	if not (value is Dictionary):
+		_errors.append("%s: pointer must be an object" % label)
+		return
+	var block: Dictionary = value
+	_reject_unknown_keys(label + ": pointer", block, _POINTER_KEYS)
+	var given := 0
+	for key: String in _POINTER_KEYS:
+		if block.has(key):
+			given += 1
+	if given != 1:
+		_errors.append("%s: pointer names one of %s" % [label, ", ".join(_POINTER_KEYS)])
+		return
+	if block.has("scrub_s"):
+		var seconds: Variant = _non_negative(label + ": pointer scrub_s", block["scrub_s"])
+		if seconds != null:
+			target["pointer"] = {"scrub_s": seconds}
+	elif block.has("stop_index"):
+		var index: Variant = _integer(label + ": pointer stop_index", block["stop_index"])
+		if index != null:
+			if index < 0:
+				_errors.append("%s: pointer stop_index must not be negative" % label)
+			else:
+				target["pointer"] = {"stop_index": index}
+	else:
+		var fraction: Variant = _fraction(label + ": pointer profile_fraction", block["profile_fraction"])
+		if fraction != null:
+			if fraction <= 0.0:
+				_errors.append("%s: pointer profile_fraction must be above 0" % label)
+			else:
+				target["pointer"] = {"profile_fraction": fraction}
 
 
 ## T-136 Part C2: the `import_dialog` block of a shot. It needs the visible shell with the `import` dialog, and a step. The

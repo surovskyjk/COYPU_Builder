@@ -10,10 +10,11 @@ extends Control
 ## Engineering style the container is the area left between the docks; in the Sandbox style it fills the window
 ## and the panels float over it. Placement is one function, [method _relayout], which sets every rectangle.
 ##
-## Panel *contents* belong to later tasks (layers T-142, inspector T-143, timeline T-141); here each slot holds
-## a placeholder that says what the panel will show. The one feature this task ships is "Export corridor
-## envelope...". Preferences live in [UserSettings] (`user://settings.cfg`); [method apply_preset] on its own
-## changes nothing on disk, so the capture driver can pose the shell without touching the user's choices.
+## Panel *contents* belong to later tasks (layers T-142, inspector T-143); here the layers and inspector slots hold a
+## placeholder that says what the panel will show. The bottom slot's Timeline tab holds the timeline bar (T-141), and the shell
+## routes the transport keys to the bound [PlaybackController] under the same gate as the File shortcuts. The one feature this
+## task ships is "Export corridor envelope...". Preferences live in [UserSettings] (`user://settings.cfg`); [method apply_preset]
+## on its own changes nothing on disk, so the capture driver can pose the shell without touching the user's choices.
 
 signal preset_changed(id: StringName)
 
@@ -26,7 +27,15 @@ const DOCK_RIGHT_W := 320.0
 const DOCK_BOTTOM_H := 150.0
 ## The bottom slot's height with the Profile tab selected (T-137 B), in both presets; the Timeline keeps its own height.
 const PROFILE_H := 260.0
+## The timeline pill's height when floating (T-141): the transport row and the scrub row need more than the 56 px pill the
+## placeholder had. The pill keeps its corner radius, half of [constant FLOAT_PILL_H].
+const TIMELINE_PILL_H := 124.0
 const FLOAT_CARD_W := 300.0
+## The floating cards narrow from [constant FLOAT_CARD_W] to this width as the window narrows from [constant FLOAT_CARD_WIDE_WINDOW_W] to
+## [constant FLOAT_CARD_MIN_WINDOW_W] (T-141): at 1280 px the timeline pill keeps the room its transport row needs between the cards.
+const FLOAT_CARD_NARROW_W := 260.0
+const FLOAT_CARD_MIN_WINDOW_W := 1280.0
+const FLOAT_CARD_WIDE_WINDOW_W := 1440.0
 const FLOAT_MARGIN := 12.0
 const FLOAT_PILL_H := 56.0
 const PILL_RADIUS_PX := 28
@@ -38,7 +47,24 @@ const _BOTTOM_TAB_INDEX := {BOTTOM_TAB_TIMELINE: 0, BOTTOM_TAB_PROFILE: 1}
 ## the page. The floating pill is 56 px high, so its margin is smaller.
 const _BOTTOM_MARGIN_PX := 8
 const _PILL_TABS_MARGIN_PX := 4
-const _TIMELINE_PLACEHOLDER := "Play, pause and scrub the run here, with stops and speed markers along the time axis."
+## The transport actions the keys ask for (T-141), and the PlaybackController call each one makes.
+const TRANSPORT_TOGGLE := &"toggle"
+const TRANSPORT_STEP_BACK := &"step_back"
+const TRANSPORT_STEP_FORWARD := &"step_forward"
+const TRANSPORT_JUMP_BACK := &"jump_back"
+const TRANSPORT_JUMP_FORWARD := &"jump_forward"
+const TRANSPORT_PREVIOUS_STOP := &"previous_stop"
+const TRANSPORT_NEXT_STOP := &"next_stop"
+const TRANSPORT_START := &"start"
+const TRANSPORT_END := &"end"
+const TRANSPORT_SLOWER := &"slower"
+const TRANSPORT_FASTER := &"faster"
+## The distance a Shift+arrow key steps, in seconds; a plain arrow steps by [constant STEP_S].
+const STEP_S := 1.0
+const JUMP_S := 10.0
+## The characters `[` and `]` (T-141): matched on the character typed, so an AltGr layout (Czech) still reaches them.
+const UNICODE_BRACKET_LEFT := 91
+const UNICODE_BRACKET_RIGHT := 93
 
 const _STATE_OK_COLOR := Color("16A34A")
 const _STATE_BAD_COLOR := Color("DC2626")
@@ -110,7 +136,9 @@ var _overlay: Control
 var _ribbon: Ribbon
 var _panels := {}                  # panel id -> DockPanel
 var _bottom_tabs: TabContainer     # the timeline panel's body: Timeline and Profile (T-137 B)
+var _timeline_bar: TimelineBar     # the Timeline tab's content (T-141)
 var _profile_panel: ProfilePanel
+var _playback: PlaybackController  # the bound transport: the bar, the Profile tab and the keys all drive it (T-141)
 var _camera_manager: CameraManager
 
 var _status_backend: Label
@@ -137,6 +165,8 @@ var _window_title := ""
 
 
 func _ready() -> void:
+	# A focused view lets Godot's focus navigation take the arrow keys, so the view takes no focus (T-141 re-review).
+	_view_container.focus_mode = Control.FOCUS_NONE
 	_build_status_bar()
 	_build_data_popover()
 	_ribbon = Ribbon.new()
@@ -153,7 +183,7 @@ func _ready() -> void:
 		PANEL_INSPECTOR, "Inspector",
 		"The properties of the selected object, such as an alignment, a station or a vehicle, will show here for review and editing."
 	)
-	_panels[PANEL_TIMELINE] = DockPanel.create(PANEL_TIMELINE, "Timeline", _TIMELINE_PLACEHOLDER)
+	_panels[PANEL_TIMELINE] = DockPanel.create(PANEL_TIMELINE, "Timeline", "")
 	_left_slot.add_child(_panels[PANEL_LAYERS])
 	_right_slot.add_child(_panels[PANEL_INSPECTOR])
 	_bottom_slot.add_child(_panels[PANEL_TIMELINE])
@@ -227,9 +257,27 @@ func profile_panel() -> ProfilePanel:
 	return _profile_panel
 
 
+## The Timeline tab of the bottom slot (T-141): the transport row and the scrub row.
+func timeline_bar() -> TimelineBar:
+	return _timeline_bar
+
+
 ## The bottom slot's tab bar: Timeline and Profile.
 func bottom_tabs() -> TabContainer:
 	return _bottom_tabs
+
+
+## Binds the transport to `controller` (T-141), or unbinds it with null. Every client of the transport in the shell follows it: the
+## timeline bar, the Profile tab, and the transport keys. The shell holds no clock of its own.
+func bind_playback(controller: PlaybackController) -> void:
+	_playback = controller
+	_timeline_bar.bind_playback(controller)
+	_profile_panel.bind_playback(controller)
+
+
+## The bound [PlaybackController], or null when no run is bound.
+func playback() -> PlaybackController:
+	return _playback
 
 
 ## The selected bottom tab, [constant BOTTOM_TAB_TIMELINE] or [constant BOTTOM_TAB_PROFILE]. Not saved: a new session
@@ -342,6 +390,8 @@ func apply_preset(id: StringName, opacity: float = -1.0) -> void:
 
 	_ribbon.set_compact(floating)
 	_ribbon.set_icon_size(_preset.icon_size_px)
+	if _timeline_bar != null:
+		_timeline_bar.set_icon_size(_preset.icon_size_px)
 	(_panels[PANEL_TIMELINE] as DockPanel).set_pill(floating)
 	_fit_bottom_tabs(floating)
 	for panel_id: StringName in _panels:
@@ -595,8 +645,9 @@ func show_capture_text(text: String) -> void:
 
 # --- internals --------------------------------------------------------------------------------------------
 
-## The timeline panel's body becomes a tab bar: Timeline (the placeholder moves into its page) and Profile. The title bar
-## goes, because the tab bar names the panel; the timeline's scroll does not scroll, since the slot is sized to its tab.
+## The timeline panel's body becomes a tab bar: Timeline (the timeline bar, T-141) and Profile (T-137 B). The title bar goes, because the
+## tab bar names the panel; the timeline's scroll does not scroll, since the slot is sized to its tab. The tab bar takes no keyboard focus,
+## so the transport keys still reach the playback after a click on a tab (T-141).
 func _build_bottom_tabs() -> void:
 	var timeline := _panels[PANEL_TIMELINE] as DockPanel
 	timeline.set_header_visible(false)
@@ -606,12 +657,12 @@ func _build_bottom_tabs() -> void:
 	_bottom_tabs.name = "BottomTabs"
 	_bottom_tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_bottom_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var timeline_page := VBoxContainer.new()
-	timeline_page.name = "Timeline"
-	var placeholder := timeline.placeholder_label()
-	placeholder.get_parent().remove_child(placeholder)
-	timeline_page.add_child(placeholder)
-	_bottom_tabs.add_child(timeline_page)
+	_bottom_tabs.get_tab_bar().focus_mode = Control.FOCUS_NONE
+	# The panel's own text line is not shown any more: the timeline bar is the Timeline tab's content (T-141).
+	timeline.placeholder_label().visible = false
+	_timeline_bar = TimelineBar.new()
+	_timeline_bar.name = "Timeline"
+	_bottom_tabs.add_child(_timeline_bar)
 	_profile_panel = ProfilePanel.new()
 	_profile_panel.name = "Profile"
 	_bottom_tabs.add_child(_profile_panel)
@@ -621,22 +672,22 @@ func _build_bottom_tabs() -> void:
 	_bottom_tabs.tab_changed.connect(_on_bottom_tab_changed)
 
 
-## The tabs' sizing for a style: the plain timeline text in both (the pill's title is the tab's now), and the margins the
-## tab bar and its page share.
+## The tabs' sizing for a style: the margins the tab bar and its page share.
 func _fit_bottom_tabs(floating: bool) -> void:
 	if _bottom_tabs == null:
 		return
 	var timeline := _panels[PANEL_TIMELINE] as DockPanel
-	timeline.placeholder_label().text = _TIMELINE_PLACEHOLDER
 	var margin := _PILL_TABS_MARGIN_PX if floating else _BOTTOM_MARGIN_PX
 	timeline.set_body_margins_px(margin, margin)
 
 
-## The height of the bottom slot (docked) or of the timeline pill (floating) for the selected tab (T-137 B).
+## The height of the bottom slot (docked) or of the timeline pill (floating) for the selected tab (T-137 B, T-141).
 func _bottom_height(floating: bool) -> float:
 	if _bottom_tabs != null and _bottom_tabs.current_tab == _BOTTOM_TAB_INDEX[BOTTOM_TAB_PROFILE]:
 		return PROFILE_H
-	return FLOAT_PILL_H if floating else DOCK_BOTTOM_H
+	if not floating:
+		return DOCK_BOTTOM_H
+	return TIMELINE_PILL_H
 
 
 func _on_bottom_tab_changed(_tab: int) -> void:
@@ -690,14 +741,24 @@ func _relayout() -> void:
 		_set_rect(_ribbon, Rect2((width - bar_w) * 0.5, FLOAT_MARGIN, bar_w, ribbon_min.y))
 		var top := FLOAT_MARGIN * 2.0 + ribbon_min.y
 		var bottom := height - status_h - FLOAT_MARGIN
-		_set_rect(_panels[PANEL_LAYERS], Rect2(FLOAT_MARGIN, top, FLOAT_CARD_W, bottom - top))
-		_set_rect(_panels[PANEL_INSPECTOR], Rect2(width - FLOAT_MARGIN - FLOAT_CARD_W, top, FLOAT_CARD_W, bottom - top))
-		var pill_x := FLOAT_MARGIN * 2.0 + FLOAT_CARD_W
+		var card_w := floating_card_width(width)
+		_set_rect(_panels[PANEL_LAYERS], Rect2(FLOAT_MARGIN, top, card_w, bottom - top))
+		_set_rect(_panels[PANEL_INSPECTOR], Rect2(width - FLOAT_MARGIN - card_w, top, card_w, bottom - top))
+		var pill_x := FLOAT_MARGIN * 2.0 + card_w
 		var pill_h := _bottom_height(true)
 		_set_rect(_panels[PANEL_TIMELINE], Rect2(pill_x, bottom - pill_h, width - 2.0 * pill_x, pill_h))
 		inner = Rect2(0.0, ribbon_bottom, width, height - ribbon_bottom - status_h)
 	# Data-driven: the preset says whether the view fills the window; otherwise it takes what the docks leave.
 	_set_rect(_view_container, Rect2(0.0, 0.0, width, height) if _preset.viewport_full_bleed else inner)
+
+
+## The width of a floating card in a window `window_width` wide (T-141): [constant FLOAT_CARD_W] at and above
+## [constant FLOAT_CARD_WIDE_WINDOW_W], [constant FLOAT_CARD_NARROW_W] at and below [constant FLOAT_CARD_MIN_WINDOW_W], linear between.
+static func floating_card_width(window_width: float) -> float:
+	var t := clampf(
+		(window_width - FLOAT_CARD_MIN_WINDOW_W) / (FLOAT_CARD_WIDE_WINDOW_W - FLOAT_CARD_MIN_WINDOW_W), 0.0, 1.0
+	)
+	return lerpf(FLOAT_CARD_NARROW_W, FLOAT_CARD_W, t)
 
 
 func _set_rect(control: Control, rect: Rect2) -> void:
@@ -710,22 +771,101 @@ func _set_rect(control: Control, rect: Rect2) -> void:
 ## focus, a dialog or the Recent menu is open, or a project switch is in flight.
 func file_command_for_key(event: InputEventKey) -> StringName:
 	var action := ProjectFiles.action_for_key(event)
-	if action.is_empty() or not _file_shortcuts_allowed():
+	if action.is_empty() or not shortcuts_allowed():
 		return &""
 	return FILE_SHORTCUTS[action]
 
 
+## The transport action a key press asks for (T-141), or &"" when it asks for none: Space toggles, the arrows step (Shift for ten
+## seconds, Ctrl for the previous and next stop), Home and End go to the ends, and `[` and `]` slow down and speed up. Only a press
+## counts, and an arrow key may repeat while it is held. `[` and `]` match the character typed, whatever modifiers made it: on the Czech
+## layout they are AltGr+F and AltGr+G, which Godot reports with Ctrl and Alt held.
+static func transport_action_for_key(event: InputEventKey) -> StringName:
+	if not event.pressed:
+		return &""
+	var arrow := event.keycode == KEY_LEFT or event.keycode == KEY_RIGHT
+	if event.echo and not arrow:
+		return &""
+	match event.unicode:
+		UNICODE_BRACKET_LEFT:
+			return TRANSPORT_SLOWER
+		UNICODE_BRACKET_RIGHT:
+			return TRANSPORT_FASTER
+	if event.alt_pressed or event.meta_pressed:
+		return &""
+	var shift := event.shift_pressed
+	var ctrl := event.ctrl_pressed
+	match event.keycode:
+		KEY_SPACE:
+			return TRANSPORT_TOGGLE if not (shift or ctrl) else &""
+		KEY_LEFT:
+			if ctrl:
+				return TRANSPORT_PREVIOUS_STOP if not shift else &""
+			return TRANSPORT_JUMP_BACK if shift else TRANSPORT_STEP_BACK
+		KEY_RIGHT:
+			if ctrl:
+				return TRANSPORT_NEXT_STOP if not shift else &""
+			return TRANSPORT_JUMP_FORWARD if shift else TRANSPORT_STEP_FORWARD
+		KEY_HOME:
+			return TRANSPORT_START if not (shift or ctrl) else &""
+		KEY_END:
+			return TRANSPORT_END if not (shift or ctrl) else &""
+		KEY_BRACKETLEFT:
+			return TRANSPORT_SLOWER if not (shift or ctrl) else &""
+		KEY_BRACKETRIGHT:
+			return TRANSPORT_FASTER if not (shift or ctrl) else &""
+	return &""
+
+
+## The File shortcuts and the transport keys (T-145 B, T-141). The File key is handled first; then a transport key goes to the bound
+## playback. Both keep to [method shortcuts_allowed], so neither fires in a text field, under an open dialog or popover, or during a
+## project switch. A key with no bound playback is left to the rest of the application.
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not (event is InputEventKey):
 		return
-	var command := file_command_for_key(event as InputEventKey)
-	if command.is_empty():
+	var key := event as InputEventKey
+	var command := file_command_for_key(key)
+	if not command.is_empty():
+		get_viewport().set_input_as_handled()
+		_on_command(command)
+		return
+	var transport := transport_action_for_key(key)
+	if transport.is_empty() or not is_instance_valid(_playback) or not _playback.is_bound() or not shortcuts_allowed():
 		return
 	get_viewport().set_input_as_handled()
-	_on_command(command)
+	_run_transport(transport)
 
 
-func _file_shortcuts_allowed() -> bool:
+## Makes the transport call of `action` (see [method transport_action_for_key]).
+func _run_transport(action: StringName) -> void:
+	match action:
+		TRANSPORT_TOGGLE:
+			_playback.toggle()
+		TRANSPORT_STEP_BACK:
+			_playback.step(-STEP_S)
+		TRANSPORT_STEP_FORWARD:
+			_playback.step(STEP_S)
+		TRANSPORT_JUMP_BACK:
+			_playback.step(-JUMP_S)
+		TRANSPORT_JUMP_FORWARD:
+			_playback.step(JUMP_S)
+		TRANSPORT_PREVIOUS_STOP:
+			_playback.previous_stop()
+		TRANSPORT_NEXT_STOP:
+			_playback.next_stop()
+		TRANSPORT_START:
+			_playback.seek(0.0)
+		TRANSPORT_END:
+			_playback.seek(_playback.duration())
+		TRANSPORT_SLOWER:
+			_playback.slower()
+		TRANSPORT_FASTER:
+			_playback.faster()
+
+
+## Whether a keyboard shortcut may fire now (T-145 B): not while a text field has the focus, a dialog or the Recent menu or the Data
+## sources popover is open, or a project switch is in flight. The File shortcuts and the transport keys share this gate.
+func shortcuts_allowed() -> bool:
 	if _project_files.is_busy():
 		return false
 	var focus := get_viewport().gui_get_focus_owner()
@@ -1032,7 +1172,8 @@ func _build_status_bar() -> void:
 	_segments.add_child(_status_sources_separator)
 	_status_sources = Button.new()
 	_status_sources.flat = true
-	_status_sources.focus_mode = Control.FOCUS_ALL
+	# No keyboard focus, as the ribbon's buttons: a focused button took Space and re-opened the popover (T-141 re-review).
+	_status_sources.focus_mode = Control.FOCUS_NONE
 	_status_sources.alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_status_sources.clip_text = true
 	_status_sources.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

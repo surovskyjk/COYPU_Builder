@@ -1,11 +1,21 @@
 class_name PlaybackController
 extends Node
-## Drives one [TrainsetNode] from one [TimelineState] and [RunTable] every frame (T-123, ADR 0007):
-## `_process` advances the timeline, reads the lead station off the run table's own time axis (never
-## re-integrates speed itself -- the backend already did that, stops included), poses the consist via
-## [TrainsetKinematics.pose] and writes the result straight into the [Car] nodes. No [method Backend.request]
-## and no `await` on this path, and the pose array is pre-sized once in [method bind] and reused every
-## frame after that.
+## Drives one [TrainsetNode] from one [TimelineState] and [RunTable] (T-123, ADR 0007). The transport (T-141, ADR 0011) is
+## the API every client drives playback through: the timeline bar, the keys, the Profile tab and, later, MCP and XR tools. None
+## of them touches [TimelineState] directly.
+##
+## Every change of the clock poses the consist at once: [method _on_timeline_changed] runs for each [signal TimelineState.changed],
+## so [method lead_station] and [method current_speed] are current in the same call as a seek, not from the next frame. `_process`
+## only advances the clock; the consist is posed from the run table's own time axis (never re-integrating speed itself, stops
+## included), via [TrainsetKinematics.pose] into the reused pose array, with no [method Backend.request] and no `await` on this path.
+
+## The playback rates the transport offers (T-141): a seek or a rate change snaps to the nearest of them.
+const RATES := [0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0]
+## A stop counts as next or previous only when it lies this far from the playhead, so a stop the playhead is at is not picked again.
+const STOP_EPS_S := 0.05
+
+## The rate or the loop changed (T-141). The bar reads them again only then, not on every tick of the clock.
+signal rate_or_loop_changed()
 
 var _table: AlignmentTable
 var _run: RunTable
@@ -14,26 +24,31 @@ var _timeline: TimelineState
 var _trainset: Dictionary
 var _direction := 1
 var _poses: Array = []
+var _stop_times: Array[Dictionary] = []
 
 var _lead_station := 0.0
 var _speed := 0.0
 var _bound := false
 var _was_playing := false
+var _shown_rate := 1.0
+var _shown_loop := false
 
 
-## `trainset_node`'s `TrainsetDTO` (with `cars`/`coupling_gap_m`, needed by [TrainsetKinematics.pose])
-## is read back from `Session.trainset(trainset_node.trainset_id())` -- the cache T-122's
-## `Session.fetch_trainset`/`create_trainset` already populated before the node was built -- since
-## [TrainsetNode] itself keeps no reference to the dictionary it was assembled from. Sets the timeline's
-## duration from `run.duration()` and pre-sizes the reused pose array to `trainset_node.car_count()`.
+## `trainset_node`'s `TrainsetDTO` (with `cars`/`coupling_gap_m`, needed by [TrainsetKinematics.pose]) is read back from
+## `Session.trainset(trainset_node.trainset_id())` -- the cache T-122's `Session.fetch_trainset`/`create_trainset` already populated
+## before the node was built -- since [TrainsetNode] itself keeps no reference to the dictionary it was assembled from. Sets the
+## timeline's duration from `run.duration()`, pre-sizes the reused pose array to `trainset_node.car_count()` and caches the run's
+## stop times (T-141). The clock starts where it was, and the consist is posed at that time.
 func bind(table: AlignmentTable, run: RunTable, trainset_node: TrainsetNode, timeline: TimelineState) -> void:
 	unbind()
+	if table == null or run == null or trainset_node == null or timeline == null:
+		return
 
 	_table = table
 	_run = run
 	_trainset_node = trainset_node
 	_timeline = timeline
-	_direction = run.direction() if run != null else 1
+	_direction = run.direction()
 
 	var dto: Variant = Session.trainset(trainset_node.trainset_id())
 	_trainset = dto if dto is Dictionary else {}
@@ -42,10 +57,14 @@ func bind(table: AlignmentTable, run: RunTable, trainset_node: TrainsetNode, tim
 	for i in trainset_node.car_count():
 		_poses.append(TrainsetKinematics.CarPose.new())
 
-	_timeline.set_duration(run.duration() if run != null else 0.0)
+	_timeline.set_duration(run.duration())
+	_stop_times = run.stop_times()
 	_was_playing = _timeline.is_playing()
+	_shown_rate = _timeline.rate()
+	_shown_loop = _timeline.is_looping()
 	_timeline.changed.connect(_on_timeline_changed)
 	_bound = true
+	_refresh_pose()
 
 
 func unbind() -> void:
@@ -59,8 +78,13 @@ func unbind() -> void:
 	_timeline = null
 	_trainset = {}
 	_poses.clear()
+	_stop_times = []
 	_lead_station = 0.0
 	_speed = 0.0
+
+
+func is_bound() -> bool:
+	return _bound
 
 
 func lead_station() -> float:
@@ -72,15 +96,166 @@ func alignment_id() -> String:
 	return _table.alignment_id() if _table != null else ""
 
 
+## The bound run table (T-141: the timeline bar draws its speed trace from it), or null when unbound.
+func run_table() -> RunTable:
+	return _run
+
+
 func current_speed() -> float:
 	return _speed
+
+
+## The clock's time in seconds, 0 when unbound.
+func time() -> float:
+	return _timeline.time() if _bound else 0.0
+
+
+## The bound run's duration in seconds, 0 when unbound.
+func duration() -> float:
+	return _timeline.duration() if _bound else 0.0
+
+
+func rate() -> float:
+	return _timeline.rate() if _bound else 1.0
+
+
+func is_playing() -> bool:
+	return _bound and _timeline.is_playing()
+
+
+func loops() -> bool:
+	return _bound and _timeline.is_looping()
+
+
+## The bound trainset's name, trimmed, or "" when unbound or unnamed. A run may carry no name of its own (T-141).
+func trainset_name() -> String:
+	return String(_trainset.get("name", "")).strip_edges() if _bound else ""
+
+
+## The bound run's stops that it reaches, in time order (see [method RunTable.stop_times]), cached at bind. Empty when unbound.
+func stop_times() -> Array[Dictionary]:
+	return _stop_times
+
+
+## Each transport method below is a no-op until [method bind] (T-141: "Unbound").
+
+## At the end of the run the clock stands still (ADR 0011), so a play from there starts again from 0. A run of no duration cannot play.
+func play() -> void:
+	if not _bound or _timeline.duration() <= 0.0:
+		return
+	if _timeline.time() >= _timeline.duration():
+		_timeline.seek(0.0)
+	_timeline.play()
+
+
+func pause() -> void:
+	if _bound:
+		_timeline.pause()
+
+
+func toggle() -> void:
+	if not _bound:
+		return
+	if _timeline.is_playing():
+		_timeline.pause()
+	else:
+		play()
+
+
+## Clamped to [0, duration].
+func seek(t: float) -> void:
+	if _bound:
+		_timeline.seek(t)
+
+
+## Seeks to the first time the lead reaches `s`. A station outside the run goes to the nearer end of the run.
+func seek_station(s: float) -> void:
+	if not _bound:
+		return
+	var t := _run.time_at_station(s)
+	if is_nan(t):
+		var start := _run.station_at(0.0)
+		var finish := _run.station_at(_run.duration())
+		t = 0.0 if absf(s - start) <= absf(s - finish) else _run.duration()
+	_timeline.seek(t)
+
+
+## Moves the clock by `seconds`, backwards for a negative value. Playing or paused stays as it is.
+func step(seconds: float) -> void:
+	if _bound:
+		_timeline.seek(_timeline.time() + seconds)
+
+
+## Snaps `x` to the nearest of [constant RATES].
+func set_rate(x: float) -> void:
+	if _bound:
+		_timeline.set_rate(RATES[_nearest_rate_index(x)])
+
+
+## The next rate up in [constant RATES], if there is one.
+func faster() -> void:
+	if not _bound:
+		return
+	var index := _nearest_rate_index(_timeline.rate())
+	if index < RATES.size() - 1:
+		_timeline.set_rate(RATES[index + 1])
+
+
+## The next rate down in [constant RATES], if there is one.
+func slower() -> void:
+	if not _bound:
+		return
+	var index := _nearest_rate_index(_timeline.rate())
+	if index > 0:
+		_timeline.set_rate(RATES[index - 1])
+
+
+func set_loop(enabled: bool) -> void:
+	if _bound:
+		_timeline.set_loop(enabled)
+
+
+## Seeks to the first stop whose arrival is more than [constant STOP_EPS_S] after the playhead. Nothing happens past the last stop.
+func next_stop() -> void:
+	if not _bound:
+		return
+	var now := _timeline.time()
+	for entry: Dictionary in _stop_times:
+		var arrive := float(entry["arrive_s"])
+		if arrive > now + STOP_EPS_S:
+			_timeline.seek(arrive)
+			return
+
+
+## Seeks to the last stop whose arrival is more than [constant STOP_EPS_S] before the playhead, or to 0 when there is none.
+func previous_stop() -> void:
+	if not _bound:
+		return
+	var now := _timeline.time()
+	var target := 0.0
+	for entry: Dictionary in _stop_times:
+		var arrive := float(entry["arrive_s"])
+		if arrive < now - STOP_EPS_S:
+			target = maxf(target, arrive)
+	_timeline.seek(target)
+
+
+func _nearest_rate_index(x: float) -> int:
+	var best := 0
+	for i in RATES.size():
+		if absf(float(RATES[i]) - x) < absf(float(RATES[best]) - x):
+			best = i
+	return best
 
 
 func _process(delta: float) -> void:
 	if not _bound:
 		return
-
 	_timeline.advance(delta)
+
+
+## Reads the lead station and the speed off the run table at the clock's time, and poses the consist there.
+func _refresh_pose() -> void:
 	var t := _timeline.time()
 	_lead_station = _run.station_at(t)
 	_speed = _run.speed_at(t)
@@ -91,13 +266,18 @@ func _process(delta: float) -> void:
 		_trainset_node.car(i).apply_pose(car_pose.body, car_pose.bogie_front, car_pose.bogie_rear)
 
 
-## `TimelineState.changed` fires on every mutation (time advancing, seek, play/pause, rate, loop) without
-## saying which -- `playback_time_changed` mirrors every one of those (a future scrub bar wants every tick);
-## `playback_state_changed` only fires when [method TimelineState.is_playing] actually flips, so a UI's
-## play/pause button doesn't get spurious signals for pure time movement.
+## `TimelineState.changed` fires on every mutation (time advancing, seek, play/pause, rate, loop) without saying which. The pose is
+## refreshed first, so a listener of `playback_time_changed` reads the new lead station. `playback_time_changed` mirrors every one of
+## those (the timeline bar and the Profile cursor want every tick); `playback_state_changed` only fires when
+## [method TimelineState.is_playing] actually flips, so a UI's play/pause button doesn't get spurious signals for pure time movement.
 func _on_timeline_changed() -> void:
+	_refresh_pose()
 	EventBus.playback_time_changed.emit(_timeline.time())
 	var playing := _timeline.is_playing()
 	if playing != _was_playing:
 		_was_playing = playing
 		EventBus.playback_state_changed.emit()
+	if _timeline.rate() != _shown_rate or _timeline.is_looping() != _shown_loop:
+		_shown_rate = _timeline.rate()
+		_shown_loop = _timeline.is_looping()
+		rate_or_loop_changed.emit()

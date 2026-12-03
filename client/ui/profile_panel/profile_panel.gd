@@ -78,6 +78,9 @@ const SURFACE_ONLY_TEXT := "Only a surface model covers this alignment (%s) — 
 const SURFACE_MODEL_FALLBACK_NAME := "surface model"
 const NO_GROUND_LABEL := "no ground data (e.g. water)"
 const NO_GROUND_READOUT := "no ground data"
+## The readout's first line names the station it shows: the cursor's, or the pointer's while the pointer is over the plot (T-141).
+const POINTER_SUFFIX := " (pointer)"
+const HOVER_DASH_PX := 4.0
 const LEGEND_CUT := "Cut"
 const LEGEND_FILL := "Fill"
 const LEGEND_NO_GROUND := "No ground data"
@@ -97,6 +100,7 @@ const _COLOURS := {
 	"no_ground": Color(0.3725, 0.4118, 0.4667),
 	"grid": Color(0.5, 0.5, 0.5, 0.22),
 	"cursor": Color(0.15, 0.39, 0.92),
+	"hover": Color(0.3725, 0.4118, 0.4667, 0.9),
 	"formation": Color(0.3, 0.55, 0.35),
 	"background": Color(1.0, 1.0, 1.0),
 }
@@ -140,6 +144,10 @@ var _readout_labels := {}
 var _idealised_note: Label
 var _status: Label
 var _retry: Button
+## The pointer over the plot (T-141): the station it is at, and the layer that draws its hover line (a child, so a hover repaints only that).
+var _hovering := false
+var _hover_station := 0.0
+var _hover_layer: Control
 
 
 func _ready() -> void:
@@ -163,6 +171,8 @@ func _enter_tree() -> void:
 		EventBus.alignments_changed.connect(_on_inputs_changed)
 	if not EventBus.sources_changed.is_connected(_on_sources_changed):
 		EventBus.sources_changed.connect(_on_sources_changed)
+	if not EventBus.playback_time_changed.is_connected(_on_playback_time_changed):
+		EventBus.playback_time_changed.connect(_on_playback_time_changed)
 
 
 func _exit_tree() -> void:
@@ -172,6 +182,8 @@ func _exit_tree() -> void:
 		EventBus.alignments_changed.disconnect(_on_inputs_changed)
 	if EventBus.sources_changed.is_connected(_on_sources_changed):
 		EventBus.sources_changed.disconnect(_on_sources_changed)
+	if EventBus.playback_time_changed.is_connected(_on_playback_time_changed):
+		EventBus.playback_time_changed.disconnect(_on_playback_time_changed)
 
 
 # --- binding and data -------------------------------------------------------------------------------------------
@@ -866,8 +878,11 @@ func _build() -> void:
 	_controls.add_theme_constant_override(&"v_separation", 4)
 	add_child(_controls)
 
+	# No keyboard focus (T-141): a focused OptionButton takes Space and the arrows, so a click on the Profile tab would keep the keys from
+	# the transport.
 	_window_choice = OptionButton.new()
 	_window_choice.name = "Window"
+	_window_choice.focus_mode = Control.FOCUS_NONE
 	_window_choice.tooltip_text = WINDOW_TOOLTIP
 	for i in WINDOW_LABELS.size():
 		_window_choice.add_item(WINDOW_LABELS[i], i)
@@ -877,6 +892,7 @@ func _build() -> void:
 
 	_exaggeration_choice = OptionButton.new()
 	_exaggeration_choice.name = "Exaggeration"
+	_exaggeration_choice.focus_mode = Control.FOCUS_NONE
 	_exaggeration_choice.tooltip_text = EXAGGERATION_TOOLTIP
 	for i in EXAGGERATION_LABELS.size():
 		_exaggeration_choice.add_item(EXAGGERATION_LABELS[i], i)
@@ -926,10 +942,16 @@ func _build() -> void:
 	add_child(_status)
 	_retry = Button.new()
 	_retry.name = "Retry"
+	_retry.focus_mode = Control.FOCUS_NONE
 	_retry.text = RETRY_TEXT
 	_retry.visible = false
 	_retry.pressed.connect(_on_retry_pressed)
 	add_child(_retry)
+	# The hover line is drawn by its own layer, above the profile, so a pointer move repaints the line and not the ground.
+	_hover_layer = _HoverLayer.new()
+	_hover_layer.name = "Hover"
+	_hover_layer.panel = self
+	add_child(_hover_layer)
 
 
 func _add_legend_item(key: String, text: String, tooltip: String) -> void:
@@ -957,6 +979,8 @@ func _notification(what: int) -> void:
 		for key: String in _legend_swatches.keys():
 			var swatch: ColorRect = _legend_swatches[key]
 			swatch.color = _colour(key)
+	elif what == NOTIFICATION_MOUSE_EXIT:
+		pointer_leave()
 
 
 func _on_controls_minimum_changed() -> void:
@@ -973,6 +997,7 @@ func _colour(item: String) -> Color:
 func _layout() -> void:
 	if not is_node_ready():
 		return
+	_hover_layer.size = size
 	# The controls take the plot's width first: their height is the height of the rows they wrap to at that width.
 	var width := maxf(size.x - AXIS_LEFT_PX - READOUT_WIDTH_PX - GAP_PX, 0.0)
 	_controls.position = Vector2(AXIS_LEFT_PX, 0.0)
@@ -1041,6 +1066,7 @@ func _refresh_alignment() -> void:
 		return
 	_generation += 1
 	_alignment_id = id
+	_hovering = false
 	_store_profile({})
 	_dirty = true
 	_state = State.NO_ALIGNMENT if id.is_empty() else State.LOADING
@@ -1167,16 +1193,22 @@ func _every_row_flagged() -> bool:
 	return true
 
 
+## The station the readout shows: the pointer's while it hovers the plot, else the cursor's.
+func _shown_station() -> float:
+	return _hover_station if _hovering else _cursor
+
+
 func _refresh_readout() -> void:
 	if _readout_labels.is_empty():
 		return
-	_set_readout("station", format_km(_cursor))
+	var shown := _shown_station()
+	_set_readout("station", format_km(shown) + (POINTER_SUFFIX if _hovering else ""))
 	if _state != State.READY:
 		for key: String in ["rail", "ground", "difference", "cut", "fill", "source"]:
 			_set_readout(key, "—")
 		_refresh_factor_label()
 		return
-	var readout := readout_at(_profile, _cursor)
+	var readout := readout_at(_profile, shown)
 	_set_readout("rail", "Rail %.2f m" % float(readout["rail_h"]))
 	if bool(readout["has_ground"]):
 		_set_readout("ground", "Ground %.2f m" % float(readout["ground_h"]))
@@ -1241,13 +1273,27 @@ func _view_vertical() -> Vector2:
 
 
 func _process(_delta: float) -> void:
+	_follow_playback(false)
+
+
+## The clock moved (T-141). While it plays, [method _process] follows it once a frame, so nothing is done here. While it stands still,
+## a seek is followed at once: the readout and the cursor are current in the same call, never a frame behind.
+func _on_playback_time_changed(_seconds: float) -> void:
+	if _controller != null and is_instance_valid(_controller) and not _controller.is_playing():
+		_follow_playback(true)
+
+
+## Takes the cursor from the bound controller. The readout and the redraw follow when the cursor has moved by a pixel of the plot, or,
+## with `force`, whenever it has moved at all.
+func _follow_playback(force: bool) -> void:
 	if not is_visible_in_tree():
 		return
 	if _controller != null and is_instance_valid(_controller):
 		_cursor = _controller.lead_station()
 	if _state != State.READY:
 		return
-	if absf(_cursor - _drawn_cursor) >= _metres_per_pixel():
+	var moved := _cursor != _drawn_cursor if force else absf(_cursor - _drawn_cursor) >= _metres_per_pixel()
+	if moved:
 		_drawn_cursor = _cursor
 		_refresh_readout()
 		queue_redraw()
@@ -1257,6 +1303,93 @@ func _request_draw() -> void:
 	_drawn_cursor = INF
 	_refresh_readout()
 	queue_redraw()
+
+
+# --- the pointer (T-141) --------------------------------------------------------------------------------------------------
+
+## Whether the pointer is over the plot, and the station under it (the readout then shows that station, with the pointer label).
+func is_hovering() -> bool:
+	return _hovering
+
+
+func hover_station() -> float:
+	return _hover_station
+
+
+## A pointer at `at` (the panel's own coordinates) over the plot: the hover line and the readout follow the station under it. Outside
+## the plot, or with no profile to read, the readout returns to the cursor. Nothing is fetched and the ground is not redrawn.
+func pointer_hover(at: Vector2) -> void:
+	var plot := plot_rect()
+	if _state != State.READY or not plot.has_point(at):
+		pointer_leave()
+		return
+	_hovering = true
+	_hover_station = _station_at_pixel(at)
+	_refresh_readout()
+	_hover_layer.queue_redraw()
+
+
+func pointer_leave() -> void:
+	if not _hovering:
+		return
+	_hovering = false
+	_refresh_readout()
+	_hover_layer.queue_redraw()
+
+
+## A click on the plot (T-141): with a bound playback, the playback seeks to the station clicked, and the cursor follows the lead. With
+## none, the cursor is set there, so the profile can be browsed without a run.
+func pointer_click(at: Vector2) -> void:
+	var plot := plot_rect()
+	if _state != State.READY or not plot.has_point(at):
+		return
+	var station := _station_at_pixel(at)
+	if _controller != null and is_instance_valid(_controller) and _controller.is_bound():
+		_controller.seek_station(station)
+		_follow_playback(true)
+	else:
+		set_cursor(station)
+
+
+func _station_at_pixel(at: Vector2) -> float:
+	var plot := plot_rect()
+	var window := _window_bounds()
+	var share := clampf((at.x - plot.position.x) / maxf(plot.size.x, 1e-9), 0.0, 1.0)
+	return window.x + share * (window.y - window.x)
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		pointer_hover((event as InputEventMouseMotion).position)
+	elif event is InputEventMouseButton:
+		var button := event as InputEventMouseButton
+		if button.button_index == MOUSE_BUTTON_LEFT and button.pressed:
+			pointer_click(button.position)
+			accept_event()
+
+
+## The hover line: a dashed line at the pointer's station, in the layer above the profile (see [member _hover_layer]).
+func _paint_hover(canvas: CanvasItem) -> void:
+	if not _hovering or _state != State.READY:
+		return
+	var plot := plot_rect()
+	if plot.size.x <= 0.0 or plot.size.y <= 0.0:
+		return
+	var window := _window_bounds()
+	var x := _x_of(_hover_station, plot, window)
+	canvas.draw_dashed_line(Vector2(x, plot.position.y), Vector2(x, plot.end.y), _colour("hover"), 1.0, HOVER_DASH_PX, true)
+
+
+## The layer that paints the hover line. It draws what [method _paint_hover] gives it, so only it is redrawn on a hover.
+class _HoverLayer extends Control:
+	var panel: ProfilePanel
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		if panel != null:
+			panel._paint_hover(self)
 
 
 ## Metres of the line per pixel of the drawing: a cursor that moves less than this does not need a redraw.

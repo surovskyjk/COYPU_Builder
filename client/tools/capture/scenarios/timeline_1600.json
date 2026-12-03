@@ -1,0 +1,9 @@
+{
+  "project": "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu",
+  "resolution": [1600, 900],
+  "ready_timeout_s": 120,
+  "shots": [
+    {"name": "timeline_1600_engineering_between_stops", "camera": "orbit", "between_stops": 0, "settle_frames": 90, "ui": "visible", "preset": "engineering"},
+    {"name": "timeline_1600_sandbox_between_stops", "camera": "orbit", "between_stops": 0, "settle_frames": 90, "ui": "visible", "preset": "sandbox"}
+  ]
+}

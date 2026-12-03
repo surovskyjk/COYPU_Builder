@@ -195,6 +195,81 @@ func test_shots_without_time_are_fine_without_a_run() -> void:
 	assert_int(scenario.check_against_run(false, 0.0).size()).is_equal(0)
 
 
+## T-141 fix round: a shot between two stops, and a pointer on the scrub row or a stop marker, need a run. A pointer on the Profile
+## tab does not (a click there sets the cursor), and neither does a run that is present.
+func test_between_stops_and_a_timeline_pointer_need_a_run() -> void:
+	var between := _shot('{"name": "a", "camera": "orbit", "between_stops": 0}')
+	between.check_against_run(false, 0.0)
+	_assert_error_mentions(between, "between_stops needs a run")
+
+	var scrub := _shot('{"name": "b", "camera": "orbit", "ui": "visible", "pointer": {"scrub_s": 10}}')
+	scrub.check_against_run(false, 0.0)
+	_assert_error_mentions(scrub, "a pointer on the timeline needs a run")
+
+	var marker := _shot('{"name": "c", "camera": "orbit", "ui": "visible", "pointer": {"stop_index": 0}}')
+	marker.check_against_run(false, 0.0)
+	_assert_error_mentions(marker, "a pointer on the timeline needs a run")
+
+	var profile := _shot('{"name": "d", "camera": "orbit", "ui": "visible", "bottom_tab": "profile", "pointer": {"profile_fraction": 0.4}}')
+	assert_int(profile.check_against_run(false, 0.0).size()).append_failure_message("a Profile pointer needs no run").is_equal(0)
+
+	var with_run := _shot('{"name": "e", "camera": "orbit", "ui": "visible", "between_stops": 0, "pointer": {"scrub_s": 10}}')
+	assert_int(with_run.check_against_run(true, 100.0).size()).append_failure_message("a run is present").is_equal(0)
+
+
+## T-141 fix round: the `pointer` block names exactly one target, and each target's value is checked.
+func test_the_pointer_block_names_exactly_one_target_and_checks_its_value() -> void:
+	var scrub := _shot('{"name": "a", "camera": "orbit", "ui": "visible", "pointer": {"scrub_s": 600.0}}')
+	assert_array(scrub.errors()).is_empty()
+	assert_float(float((scrub.shots[0]["pointer"] as Dictionary)["scrub_s"])).is_equal(600.0)
+
+	var index := _shot('{"name": "b", "camera": "orbit", "ui": "visible", "pointer": {"stop_index": 2}}')
+	assert_array(index.errors()).is_empty()
+	assert_int(int((index.shots[0]["pointer"] as Dictionary)["stop_index"])).is_equal(2)
+
+	var fraction := _shot('{"name": "c", "camera": "orbit", "ui": "visible", "pointer": {"profile_fraction": 0.4}}')
+	assert_array(fraction.errors()).is_empty()
+	assert_float(float((fraction.shots[0]["pointer"] as Dictionary)["profile_fraction"])).is_equal(0.4)
+
+	var two := _shot('{"name": "d", "camera": "orbit", "ui": "visible", "pointer": {"scrub_s": 1, "stop_index": 0}}')
+	_assert_error_mentions(two, "pointer names one of")
+
+	var none := _shot('{"name": "e", "camera": "orbit", "ui": "visible", "pointer": {}}')
+	_assert_error_mentions(none, "pointer names one of")
+
+	var negative := _shot('{"name": "f", "camera": "orbit", "ui": "visible", "pointer": {"stop_index": -1}}')
+	_assert_error_mentions(negative, "pointer stop_index must not be negative")
+
+	var zero := _shot('{"name": "g", "camera": "orbit", "ui": "visible", "pointer": {"profile_fraction": 0}}')
+	_assert_error_mentions(zero, "pointer profile_fraction must be above 0")
+
+	var beyond := _shot('{"name": "h", "camera": "orbit", "ui": "visible", "pointer": {"profile_fraction": 1.5}}')
+	_assert_error_mentions(beyond, "pointer profile_fraction must be between 0 and 1")
+
+	var unknown := _shot('{"name": "i", "camera": "orbit", "ui": "visible", "pointer": {"scrub": 1}}')
+	_assert_error_mentions(unknown, "unknown key 'scrub'")
+
+
+## T-141 fix round: the two timeline scenarios are valid. The 1280 by 680 one keeps its five shots; the 1600 by 900 one has the
+## Engineering and the Sandbox between-stops shots, so the default size is covered as well as the minimum.
+func test_the_timeline_scenarios_cover_the_minimum_and_the_default_size() -> void:
+	var small := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/timeline.json"))
+	assert_array(small.errors()).is_empty()
+	assert_int(small.resolution.x).is_equal(1280)
+	assert_int(small.resolution.y).is_equal(680)
+	assert_int(small.shots.size()).is_equal(5)
+
+	var large := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/timeline_1600.json"))
+	assert_array(large.errors()).is_empty()
+	assert_int(large.resolution.x).is_equal(1600)
+	assert_int(large.resolution.y).is_equal(900)
+	var presets := PackedStringArray()
+	for shot in large.shots:
+		assert_bool(shot.has("between_stops")).is_true()
+		presets.append(String(shot["preset"]))
+	assert_array(Array(presets)).is_equal(["engineering", "sandbox"])
+
+
 func test_perf_running_past_the_end_of_the_run_is_an_error() -> void:
 	var scenario := Scenario.parse(_VALID)
 	scenario.check_against_run(true, 1000.0)

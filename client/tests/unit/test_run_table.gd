@@ -195,3 +195,181 @@ func test_has_forces_true_when_force_blobs_are_present() -> void:
 
 	assert_bool(table.has_forces()).is_true()
 	assert_float(table.traction_at(0.05)).is_equal_approx(20.0, 1e-3)
+
+
+# --- time_at_station and stop_times (T-141): canned tables, no backend -------------------------------------------------
+
+## A table of `stations` (one row each, at `dt` apart) with a flat speed of 10 m/s, `stops` as StopDTO dictionaries.
+func _canned_run(stations: Array, dt: float, stops: Array, direction: int = 1) -> RunTable:
+	var station := PackedFloat32Array()
+	var speed := PackedFloat32Array()
+	var accel := PackedFloat32Array()
+	for s: float in stations:
+		station.append(s)
+		speed.append(10.0)
+		accel.append(0.0)
+	var envelope := IpcEnvelope.new()
+	envelope.result = {
+		"run_id": "time-at-station-test",
+		"dt": dt,
+		"row_count": stations.size(),
+		"duration_s": dt * float(stations.size() - 1),
+		"direction": direction,
+		"stops": stops,
+	}
+	envelope.blobs = {"station": station, "speed": speed, "accel": accel}
+	return RunTable.from_envelope(envelope)
+
+
+## A positive lookup: the result is first checked not to be NaN, since `is_equal_approx` passes on NaN (review decision 5).
+func _assert_time_at(table: RunTable, s: float, expected: float, label: String) -> void:
+	var got := table.time_at_station(s)
+	assert_bool(is_nan(got)).append_failure_message("%s: station %s is NaN" % [label, str(s)]).is_false()
+	assert_float(got).append_failure_message("%s: station %s" % [label, str(s)]).is_equal_approx(expected, 1e-9)
+
+
+func test_time_at_station_on_a_forward_run() -> void:
+	var table := _canned_run([0.0, 10.0, 20.0, 30.0, 40.0], 1.0, [])
+	_assert_time_at(table, 0.0, 0.0, "forward start")
+	_assert_time_at(table, 10.0, 1.0, "forward 10 m")
+	_assert_time_at(table, 40.0, 4.0, "forward end")
+
+
+func test_time_at_station_on_a_reverse_run() -> void:
+	var table := _canned_run([40.0, 30.0, 20.0, 10.0, 0.0], 1.0, [], -1)
+	_assert_time_at(table, 30.0, 1.0, "reverse 30 m")
+	_assert_time_at(table, 0.0, 4.0, "reverse end")
+	# 25 m lies between the 30 m row (1 s) and the 20 m row (2 s) of this reverse run.
+	_assert_time_at(table, 25.0, 1.5, "reverse between rows")
+
+
+func test_a_station_inside_a_dwell_plateau_gives_the_arrival() -> void:
+	var forward := _canned_run([0.0, 10.0, 10.0, 10.0, 20.0], 1.0, [])
+	_assert_time_at(forward, 10.0, 1.0, "forward plateau")
+	var reverse := _canned_run([20.0, 10.0, 10.0, 10.0, 0.0], 1.0, [], -1)
+	_assert_time_at(reverse, 10.0, 1.0, "reverse plateau")
+
+
+func test_time_at_station_interpolates_between_samples() -> void:
+	var table := _canned_run([0.0, 10.0], 0.5, [])
+	_assert_time_at(table, 5.0, 0.25, "half way")
+	_assert_time_at(table, 2.5, 0.125, "quarter way")
+
+
+## Review decision 5 and the T-149 amendment: the station column is float32, so a station can round just below the float64 `s` the
+## run is asked for. The lookup reaches it within [constant RunTable.STATION_TOL_M] (0.01 m), and not beyond.
+func test_a_float32_station_that_rounds_just_below_s_is_reached() -> void:
+	assert_float(RunTable.STATION_TOL_M).is_equal_approx(0.01, 1e-12)
+	var table := _canned_run([0.0, 10.0, 20.0, 30.0, 40.0], 1.0, [])
+	# The column holds 20.0; asked for 20.004, the row at 20 m is reached, and the time is that row's.
+	_assert_time_at(table, 20.0 + 0.004, 2.0, "column + 0.004 is reached")
+	# The end of the run plus half a centimetre is inside the tolerance: the duration, not NaN.
+	_assert_time_at(table, 40.0 + 0.005, 4.0, "end + 0.005 is reached")
+	# Past the tolerance it is outside the run.
+	assert_bool(is_nan(table.time_at_station(40.0 + 0.02))).append_failure_message("end + 0.02 is outside the run").is_true()
+	assert_bool(is_nan(table.time_at_station(-0.02))).append_failure_message("start - 0.02 is outside the run").is_true()
+	# Reverse: the same tolerance widens the far end.
+	var reverse := _canned_run([40.0, 30.0, 20.0, 10.0, 0.0], 1.0, [], -1)
+	_assert_time_at(reverse, 0.0 - 0.005, 4.0, "reverse end - 0.005 is reached")
+	assert_bool(is_nan(reverse.time_at_station(40.02))).append_failure_message("reverse start + 0.02 is outside the run").is_true()
+
+
+func test_the_tolerance_never_gives_a_time_outside_the_run() -> void:
+	var table := _canned_run([0.0, 10.0, 20.0, 30.0, 40.0], 1.0, [])
+	var before_start := table.time_at_station(-0.005)
+	assert_bool(is_nan(before_start)).is_false()
+	assert_float(before_start).is_equal_approx(0.0, 1e-9)
+	var past_end := table.time_at_station(40.005)
+	assert_bool(is_nan(past_end)).is_false()
+	assert_float(past_end).is_between(0.0, table.duration() + 1e-9)
+
+
+func test_time_at_station_is_nan_outside_the_run() -> void:
+	var forward := _canned_run([0.0, 10.0, 20.0, 30.0, 40.0], 1.0, [])
+	assert_bool(is_nan(forward.time_at_station(-1.0))).append_failure_message("before the start").is_true()
+	assert_bool(is_nan(forward.time_at_station(41.0))).append_failure_message("past the end").is_true()
+	var reverse := _canned_run([40.0, 30.0, 20.0, 10.0, 0.0], 1.0, [], -1)
+	assert_bool(is_nan(reverse.time_at_station(41.0))).is_true()
+	assert_bool(is_nan(reverse.time_at_station(-1.0))).is_true()
+
+
+func test_stop_times_leaves_out_an_unreached_stop_and_orders_by_time() -> void:
+	# Stops listed out of time order, with one at 500 m that the run never reaches. The run is 4 s long.
+	var stops := [
+		{"station_m": 35.0, "dwell_s": 10.0, "name": "Late", "stop_id": "c", "patterns": []},
+		{"station_m": 500.0, "dwell_s": 1.0, "name": "Never", "stop_id": "x", "patterns": []},
+		{"station_m": 10.0, "dwell_s": 2.0, "name": "Early", "stop_id": "a", "patterns": []},
+	]
+	var table := _canned_run([0.0, 10.0, 20.0, 30.0, 40.0], 1.0, stops)
+	var entries := table.stop_times()
+	assert_int(entries.size()).append_failure_message("the unreached stop is left out").is_equal(2)
+	if entries.size() != 2:
+		return
+	assert_str(String((entries[0]["stop"] as Dictionary)["name"])).is_equal("Early")
+	assert_str(String((entries[1]["stop"] as Dictionary)["name"])).is_equal("Late")
+	assert_float(entries[0]["arrive_s"]).is_equal_approx(1.0, 1e-9)
+	assert_float(entries[0]["depart_s"]).is_equal_approx(3.0, 1e-9)
+	assert_float(entries[1]["arrive_s"]).is_equal_approx(3.5, 1e-9)
+
+
+func test_stop_times_clamps_the_departure_to_the_duration() -> void:
+	# The stop at 35 m arrives at 3.5 s, and its 10 s dwell would end at 13.5 s: the departure is the 4 s duration.
+	var table := _canned_run([0.0, 10.0, 20.0, 30.0, 40.0], 1.0, [{"station_m": 35.0, "dwell_s": 10.0}])
+	var entries := table.stop_times()
+	assert_int(entries.size()).is_equal(1)
+	assert_float(entries[0]["depart_s"]).is_equal_approx(table.duration(), 1e-9)
+	assert_float(entries[0]["depart_s"]).is_equal_approx(4.0, 1e-9)
+	assert_bool(is_nan(float(entries[0]["arrive_s"]))).is_false()
+
+
+## T-149 amendment: a StopDTO that carries `arrive_s` and `depart_s` gives them as they are, not the times the station and the dwell
+## would give. The station gives an arrival of 1.0 s and the dwell would end the stop at 3 s; the wire says 1.25 s and 1.5 s, so a
+## derived time cannot pass for the wire's (T-141 re-review).
+func test_stop_times_take_the_wire_times_when_the_stop_carries_them() -> void:
+	var stop := {"station_m": 10.0, "dwell_s": 2.0, "name": "Wire", "stop_id": "w", "patterns": [], "arrive_s": 1.25, "depart_s": 1.5}
+	var table := _canned_run([0.0, 10.0, 20.0, 30.0, 40.0], 1.0, [stop])
+	assert_bool(is_nan(table.time_at_station(10.0))).is_false()
+	assert_float(table.time_at_station(10.0)).is_equal_approx(1.0, 1e-9)
+	var entries := table.stop_times()
+	assert_int(entries.size()).is_equal(1)
+	if entries.size() != 1:
+		return
+	assert_float(entries[0]["arrive_s"]).is_equal_approx(1.25, 1e-9)
+	assert_float(entries[0]["depart_s"]).is_equal_approx(1.5, 1e-9)
+
+
+## A terminal stop can lie up to 1.5 m past the run's last row (T-149 allows it). Its station finds no time, but its wire arrival is
+## still a time the run reaches, so the stop is kept; without a wire arrival it is left out (T-141 re-review).
+func test_a_wire_arrival_for_a_stop_past_the_run_end_is_kept() -> void:
+	var wire := {"station_m": 40.4, "dwell_s": 1.0, "name": "Terminal", "stop_id": "t", "patterns": [], "arrive_s": 3.5, "depart_s": 4.0}
+	var table := _canned_run([0.0, 10.0, 20.0, 30.0, 40.0], 1.0, [wire])
+	assert_bool(is_nan(table.time_at_station(40.4))).append_failure_message("40.4 m is 0.4 m past the end").is_true()
+	var entries := table.stop_times()
+	assert_int(entries.size()).append_failure_message("the wire-timed terminal stop is dropped").is_equal(1)
+	if entries.size() != 1:
+		return
+	assert_float(entries[0]["arrive_s"]).is_equal_approx(3.5, 1e-9)
+	assert_float(entries[0]["depart_s"]).is_equal_approx(4.0, 1e-9)
+
+
+func test_a_stop_past_the_run_end_without_a_wire_arrival_is_left_out() -> void:
+	var stop := {"station_m": 40.4, "dwell_s": 1.0, "name": "Past", "stop_id": "p", "patterns": []}
+	var table := _canned_run([0.0, 10.0, 20.0, 30.0, 40.0], 1.0, [stop])
+	assert_bool(is_nan(table.time_at_station(40.4))).is_true()
+	assert_int(table.stop_times().size()).is_equal(0)
+
+
+## An unset time arrives as JSON null. `is float` tells it from a set time, and each of the two falls back on its own: a stop with one
+## wire time takes the other from the station and the dwell.
+func test_a_null_wire_time_falls_back_to_the_station_and_the_dwell() -> void:
+	var both_null := {"station_m": 10.0, "dwell_s": 2.0, "name": "Null", "stop_id": "n", "patterns": [], "arrive_s": null, "depart_s": null}
+	var one_set := {"station_m": 30.0, "dwell_s": 2.0, "name": "Half", "stop_id": "h", "patterns": [], "arrive_s": null, "depart_s": 3.5}
+	var table := _canned_run([0.0, 10.0, 20.0, 30.0, 40.0], 1.0, [both_null, one_set])
+	var entries := table.stop_times()
+	assert_int(entries.size()).is_equal(2)
+	if entries.size() != 2:
+		return
+	assert_float(entries[0]["arrive_s"]).is_equal_approx(1.0, 1e-9)
+	assert_float(entries[0]["depart_s"]).is_equal_approx(3.0, 1e-9)
+	assert_float(entries[1]["arrive_s"]).is_equal_approx(3.0, 1e-9)
+	assert_float(entries[1]["depart_s"]).is_equal_approx(3.5, 1e-9)

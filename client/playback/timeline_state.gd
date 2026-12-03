@@ -73,15 +73,22 @@ func set_loop(enabled: bool) -> void:
 	changed.emit()
 
 
-## `time += delta * rate`; wraps modulo `duration` when looping, otherwise clamps to [0, duration]. A
-## no-op while paused or before [method set_duration] has given the timeline a positive span.
+func is_looping() -> bool:
+	return _loop
+
+
+## `time += delta * rate`; wraps modulo `duration` when looping. Without loop, the clock stops at the end of the run: it pauses there
+## (ADR 0011, "The end of a run"), so `playing` turns false in the same mutation. A no-op while paused or before [method set_duration]
+## has given the timeline a positive span.
 func advance(delta: float) -> void:
 	if not _playing or _duration <= 0.0:
 		return
 	var next := _time + delta * _rate
 	if _loop:
-		next = fposmod(next, _duration)
+		_time = fposmod(next, _duration)
+	elif next >= _duration:
+		_time = _duration
+		_playing = false
 	else:
-		next = clampf(next, 0.0, _duration)
-	_time = next
+		_time = maxf(next, 0.0)
 	changed.emit()

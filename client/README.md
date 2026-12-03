@@ -185,8 +185,8 @@ never a runtime dependency). `docs/data-contracts/trainset-chain.md` is the algo
 
 - **`TimelineState`** (`timeline_state.gd`) — pure playback clock: time, rate (`0.25`–`16.0`×), loop,
   play/pause, one `changed` signal fired on every mutation. Knows nothing about alignments, trainsets or the
-  scene tree, so it is unit-testable standalone; the timeline UI (T-141) will read/drive it directly, and for
-  now `scene/main.gd` stands in with temporary keyboard bindings.
+  scene tree, so it is unit-testable standalone. Since T-141 only `PlaybackController` drives it (the transport
+  below); the timeline bar, the keys and the Profile tab are clients of that transport.
 - **`TrainsetKinematics`** (`trainset_kinematics.gd`) — the chain itself: `pose(table, trainset,
   station_lead, direction, out_poses)` lays out every car's front/rear face and bogie pivots by station
   arithmetic (never chord distance), looks up each pivot's frame via `AlignmentTable.sample`, and chords the
@@ -371,6 +371,37 @@ T-140: the product frame around the 3D view. `scene/main.tscn` instances `ui/she
   The icons in `assets/icons/` are original line artwork drawn for this project (MIT, see the `LICENSE` beside
   them); no third-party asset is bundled.
 
+**Timeline bar (T-141).** The Timeline tab (`ui/timeline_bar/`) holds two rows in both styles: the transport row (to start,
+previous stop, play or pause, next stop, to end; a rate menu of 0.25× to 16×, which shows 1× with no run; a loop toggle; the
+readout of "m:ss.s / m:ss.s", the station as "km 13.482", the speed in km/h and the run's name, or the trainset's name when the run
+has none) and the scrub row (`timeline_scrub.gd`: the "m:ss" axis, whose ticks follow a time ladder of 1 to 30 s, 1 to 30 min and
+whole hours; the run's speed trace drawn faintly behind it; a tick and a shaded span for each stop the run reaches, from its
+`arrive_s` to its `depart_s`; and the playhead). The readout's values sit 12 px apart: the time cell is sized from the run's
+duration, km and speed are right-aligned, and the run's name is hidden, not cut to a letter, when the readout has no room for it.
+The stop tooltip names the stop, its station and its dwell, over the tick and over the span; the scrub's tooltip gives the time and
+the station under the pointer. The scrub's colours (`TimelineScrub/colors/...`) and the Profile hover line (`ProfilePanel/colors/hover`)
+are theme tokens in both presets. A press or a drag on the scrub row seeks, and pauses a run that plays until the release; a drag
+ends at the next motion without the left button, or when the window loses focus, and a release at the end of the run does not
+start it again. Without a run the bar shows one hint and disables its controls. The bar is one client of `PlaybackController`
+(ADR 0011): `is_bound`, `time`, `duration`, `rate`, `is_playing`, `loops`, `play`, `pause`, `toggle`, `seek`, `seek_station`,
+`step`, `set_rate` (snapped to `PlaybackController.RATES`), `faster`, `slower`, `set_loop`, `next_stop`, `previous_stop`,
+`stop_times` and `trainset_name` are the transport; `rate_or_loop_changed` tells the bar when the rate or the loop changed, so it
+does not read them on every tick. Without loop the run stops at its end (`play` or `toggle` there starts it again from 0). Its
+static content (the trace, the markers and the axis) is built once per bind; while the run plays only the playhead moves, and a
+readout value is formatted only when it changes. A hidden bar does not follow the clock, and catches up when it shows again. Its
+icons take the preset's `icon_size_px`. `RunTable.time_at_station` (with `STATION_TOL_M`, 0.01 m, for the float32 column) and
+`RunTable.stop_times` are the lookups it uses; a stop's `arrive_s` and `depart_s` from the backend are used as given.
+The transport keys are routed by `UiShell`, under the same gate as the File shortcuts (`UiShell.shortcuts_allowed`: not with a text
+field focused, a dialog or popover open, or a project switch in flight): Space toggles; Left and Right step 1 s; Shift+Left and
+Shift+Right step 10 s; Ctrl+Left and Ctrl+Right go to the previous and next stop; Home and End go to the start and the end; `[` and
+`]` slow down and speed up. `[` and `]` match the character typed, so an AltGr layout (Czech: AltGr+F and AltGr+G) reaches them
+too. The bottom tab bar and the Profile tab's selectors take no keyboard focus, so a click on them leaves the keys with the
+transport. The Profile tab follows the same transport: a hover over its plot shows a dashed hover line and reads the station under
+the pointer ("km 14.912 (pointer)"), and a left click seeks there (`seek_station`), or sets the cursor when no run is bound. The
+floating Timeline pill is `UiShell.TIMELINE_PILL_H` (124 px) tall, since two rows do not fit the 56 px pill; at 1280 px the
+floating cards are 260 px wide (300 px from 1440 px up, `UiShell.floating_card_width`), so the pill keeps the room its transport
+row needs between them.
+
 **Profile tab (T-137 B).** The bottom slot is a `TabContainer` of Timeline and Profile (`UiShell.select_bottom_tab`,
 `profile_panel()`); the tab bar replaces the timeline's title, and the Profile tab takes 260 px in both styles.
 `ui/profile_panel/profile_panel.gd` draws the rail, the ground line with its gaps, cut and fill, and the no-ground
@@ -418,6 +449,13 @@ A scenario is JSON (`tools/capture/scenario.gd` is the parser, and lists every e
   or `cab`). `time_s` seeks and pauses the timeline (it needs a run, and must not exceed the run's duration);
   `focus_station_m` calls `CameraManager.focus_station`; `settle_frames` (default 30) frames are rendered
   before the capture so damping, LOD and chunk paging finish.
+  T-141 adds two keys that need the visible shell (`"ui": "visible"`). `between_stops: N` pauses halfway between stop N
+  and stop N + 1 (it cannot be combined with `time_s`). `pointer` puts the pointer on exactly one of `scrub_s` (a time on
+  the scrub row), `stop_index` (the marker of a stop, so its tooltip shows) and `profile_fraction` (a share of the Profile
+  plot's width, above 0, so the hover line and the pointer readout show); a shot waits for the tooltip to appear.
+  `scenarios/timeline.json` is the Kralupy run at 1280 × 680, the smallest window the interface fits, with the Timeline tab in both
+  styles between two stops, a stop tooltip, a scrub tooltip and the Profile tab's hover. `scenarios/timeline_1600.json` is the
+  same two between-stops shots at 1600 × 900, the default size.
 - Orbit shots may also give `orbit_zoom_notches` (positive zooms out) and `orbit_drag_px` (`[dx, dy]`, a left
   drag that tilts the view). They are sent as mouse input, and the orbit rig keeps its distance and pitch
   between shots, so both are *relative to the previous orbit shot*.

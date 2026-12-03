@@ -9,6 +9,10 @@ extends RefCounted
 ##
 ## Pinned to `shared/golden/run_table.json` by `client/tests/unit/test_run_table.gd`.
 
+## The tolerance of [method time_at_station], in metres (T-141, architect 2026-12-03): the column is float32, whose step near 100 km is
+## about 8 mm.
+const STATION_TOL_M := 0.01
+
 var _run_id := ""
 var _dt := 0.0
 var _duration := 0.0
@@ -86,6 +90,64 @@ func speed_at(t: float) -> float:
 
 func accel_at(t: float) -> float:
 	return _sample(_accel, t)
+
+
+## The first time at which the lead station reaches `s` (T-141), interpolated between the two rows that bracket it. For
+## direction +1 "reaches" is `station >= s − STATION_TOL_M`, for −1 it is `station <= s + STATION_TOL_M`: the column is float32, so a
+## station can round just below a float64 `s`. NAN when `s` lies outside the run's station range, widened by the same tolerance. A
+## dwell plateau gives its arrival, since the station column is monotonic. A binary search over the column: O(log n).
+func time_at_station(s: float) -> float:
+	var n := _station.size()
+	if n == 0 or _dt <= 0.0:
+		return NAN
+	var first := _station[0]
+	var last := _station[n - 1]
+	if s < minf(first, last) - STATION_TOL_M or s > maxf(first, last) + STATION_TOL_M:
+		return NAN
+	var lo := 0
+	var hi := n - 1
+	while lo < hi:
+		var mid := (lo + hi) >> 1
+		if _reaches(_station[mid], s):
+			hi = mid
+		else:
+			lo = mid + 1
+	if lo == 0:
+		return 0.0
+	var before := _station[lo - 1]
+	var after := _station[lo]
+	var frac := clampf((s - before) / (after - before), 0.0, 1.0)
+	return (float(lo - 1) + frac) * _dt
+
+
+## One entry per stop the run reaches, in time order: `{stop, arrive_s, depart_s}`, where `stop` is the StopDTO dictionary. When the
+## StopDTO carries `arrive_s` and `depart_s` (T-149: `run.get` sets them from the source's dwell rows) they are used as given, and a wire
+## arrival is kept even when the station lies past the run's end: a terminal stop can sit up to 1.5 m beyond its last row (T-141 re-review).
+## Otherwise `arrive_s` is [method time_at_station] of the station, and a stop the run never reaches is left out. `depart_s` is the
+## arrival plus the dwell, clamped to the duration, unless the wire gives it. Each time is read on its own, so a stop with one wire time
+## and one null takes the other from here.
+func stop_times() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for stop: Dictionary in _stops:
+		var arrive := _wire_time(stop, "arrive_s", NAN)
+		if is_nan(arrive):
+			arrive = time_at_station(float(stop.get("station_m", 0.0)))
+			if is_nan(arrive):
+				continue
+		var depart := _wire_time(stop, "depart_s", minf(arrive + float(stop.get("dwell_s", 0.0)), _duration))
+		out.append({"stop": stop, "arrive_s": arrive, "depart_s": depart})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["arrive_s"]) < float(b["arrive_s"]))
+	return out
+
+
+## The time under `key` in the StopDTO, or `fallback` when it is absent or null: an unset time arrives as JSON null.
+static func _wire_time(stop: Dictionary, key: String, fallback: float) -> float:
+	var value: Variant = stop.get(key)
+	return float(value) if value is float else fallback
+
+
+func _reaches(station: float, s: float) -> bool:
+	return station <= s + STATION_TOL_M if _direction < 0 else station >= s - STATION_TOL_M
 
 
 ## 0.0 when the run carries no force data; check [method has_forces] first.
