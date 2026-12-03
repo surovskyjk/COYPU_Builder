@@ -7,7 +7,7 @@ from coypu_builder.domain.kinematics.run import (
     Stop,
     normalise_run,
 )
-from coypu_builder.domain.kinematics.table import RunTable, bake_run_table
+from coypu_builder.domain.kinematics.table import RunTable, StopTime, bake_run_table
 from coypu_builder.domain.kinematics.trainset import (
     BogiePose,
     CarPose,
@@ -26,6 +26,7 @@ __all__ = [
     "RunDirection",
     "RunTable",
     "Stop",
+    "StopTime",
     "TrainsetPose",
     "bake_run_table",
     "normalise_run",

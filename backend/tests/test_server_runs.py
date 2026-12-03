@@ -223,3 +223,62 @@ async def test_trainset_create_with_units_then_get_returns_doubled_consist(serve
         unknown_trainset, _ = await _call(ws, "5", "trainset.get", {"trainset_id": "no-such-id"})
         assert unknown_trainset.type == "err"
         assert unknown_trainset.error.code == "E_NOT_FOUND"
+
+
+# --- T-149: stop times on run.get, and None on the import results ------------------------------------------
+
+
+def _dwell_csv() -> str:
+    """Ten 1 m rows. The step into station 5 m takes 32 s: 2 s of creep-floor travel plus a 30 s dwell.
+
+    Not derived from any real project.
+    """
+    times = [0.0, 2.0, 4.0, 6.0, 8.0, 40.0, 42.0, 44.0, 46.0, 48.0, 50.0]
+    rows = (f"{float(i)},{times[i]},0.5,0.0,,,\n" for i in range(len(times)))
+    return _BATCH_HEADER + "".join(rows)
+
+
+async def test_run_get_stops_carry_arrive_and_depart_on_every_kralupy_stop(server_url):
+    async with connect(server_url) as ws:
+        await _hello_and_project(ws)
+        imported, _ = await _call(ws, "1", "import.coypu", {"path": str(KRALUPY_COYPU)})
+        assert imported.type == "res", imported.error
+        for stop in imported.result["stops"]:
+            assert stop["arrive_s"] is None and stop["depart_s"] is None
+
+        run_id = imported.result["runs"][0]["run_id"]
+        got, tail = await _call(ws, "2", "run.get", {"run_id": run_id})
+        assert got.type == "res", got.error
+        stops = got.result["stops"]
+        assert len(stops) == 6
+        arrivals = []
+        for stop in stops:
+            assert isinstance(stop["arrive_s"], float) and isinstance(stop["depart_s"], float)
+            assert stop["depart_s"] - stop["arrive_s"] == pytest.approx(stop["dwell_s"], abs=1e-9)
+            arrivals.append(stop["arrive_s"])
+        assert arrivals == sorted(arrivals)
+
+        neratovice = next(s for s in stops if s["station_m"] == pytest.approx(376.0))
+        assert neratovice["arrive_s"] == pytest.approx(48.32, abs=0.01)
+        assert neratovice["depart_s"] == pytest.approx(78.32, abs=0.01)
+
+
+async def test_run_get_stop_times_from_a_csv_run_and_import_kinematics_carries_none(server_url, tmp_path):
+    path = tmp_path / "dwell.csv"
+    path.write_text(_dwell_csv(), encoding="utf-8")
+
+    async with connect(server_url) as ws:
+        await _hello_and_project(ws)
+        imported, _ = await _call(ws, "1", "import.kinematics", {"path": str(path)})
+        assert imported.type == "res", imported.error
+        assert len(imported.result["stops"]) == 1
+        assert imported.result["stops"][0]["arrive_s"] is None
+        assert imported.result["stops"][0]["depart_s"] is None
+        run_id = imported.result["runs"][0]["run_id"]
+
+        got, _ = await _call(ws, "2", "run.get", {"run_id": run_id})
+        assert got.type == "res", got.error
+        (stop,) = got.result["stops"]
+        assert stop["station_m"] == pytest.approx(5.0)
+        assert stop["arrive_s"] == pytest.approx(10.0)
+        assert stop["depart_s"] == pytest.approx(40.0)

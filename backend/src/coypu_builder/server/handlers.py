@@ -38,7 +38,7 @@ from coypu_builder.domain.earthworks import (
 from coypu_builder.domain.geometry.alignment import Alignment
 from coypu_builder.domain.geometry.cant import RotationPivot
 from coypu_builder.domain.imagery import ImageryLayer, bounds_meet
-from coypu_builder.domain.kinematics import Stop, bake_run_table
+from coypu_builder.domain.kinematics import Stop, StopTime, bake_run_table
 from coypu_builder.domain.model.trainset import Trainset
 from coypu_builder.domain.model.vehicle import CarSpec, TractionBand, VehicleDynamics, VehicleSpec
 from coypu_builder.domain.sampling import bake_frame_table
@@ -792,13 +792,15 @@ def _import_alignments(
     return summaries, alignment_ids
 
 
-def _stop_dto(stop: Stop) -> StopDTO:
+def _stop_dto(stop: Stop, times: StopTime | None = None) -> StopDTO:
     return StopDTO(
         station_m=stop.station_m,
         dwell_s=stop.dwell_s,
         name=stop.name,
         stop_id=stop.stop_id,
         patterns=stop.patterns,
+        arrive_s=None if times is None else times.arrive_s,
+        depart_s=None if times is None else times.depart_s,
     )
 
 
@@ -2458,7 +2460,7 @@ def handle_run_get(session: Session, params: dict[str, Any] | None) -> HandlerRe
         row_count=len(table),
         duration_s=table.duration,
         direction=int(table.direction),
-        stops=tuple(_stop_dto(s) for s in table.stops),
+        stops=tuple(_stop_dto(s, t) for s, t in zip(table.stops, table.stop_times, strict=True)),
     )
     return msgspec.to_builtins(result), blobs
 

@@ -653,6 +653,8 @@ class StopDTO(msgspec.Struct, frozen=True):
     name: str = ""
     stop_id: str = ""
     patterns: tuple[str, ...] = ()
+    arrive_s: float | None = None  # T-149: set by run.get only, on the run's time axis
+    depart_s: float | None = None
 
 
 class RunSummary(msgspec.Struct, frozen=True):
@@ -1361,7 +1363,9 @@ METHODS: tuple[MethodSpec, ...] = (
         summary=(
             "Fetch a kinematics run resampled onto a uniform time grid, as float32 blobs. Called once per "
             "run (ADR 0007), never per frame. There is no `time` blob: the table is time-uniform, so the "
-            "client reconstructs t = i*dt from `dt` in the result."
+            "client reconstructs t = i*dt from `dt` in the result. Each stop carries `arrive_s` and "
+            "`depart_s`, the seconds on that time axis between which the train stands at it; both are null "
+            "when the stop has no stand (an import never fills them)."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=False,

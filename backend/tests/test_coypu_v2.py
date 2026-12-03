@@ -392,6 +392,8 @@ async def test_import_coypu_result_carries_version_and_line(server_url, tmp_path
             "name": "Delta",
             "stop_id": "s004",
             "patterns": ["Os", "Ex"],
+            "arrive_s": None,
+            "depart_s": None,
         }
         assert [run["stop_count"] for run in result["runs"]] == [5, 5]
 

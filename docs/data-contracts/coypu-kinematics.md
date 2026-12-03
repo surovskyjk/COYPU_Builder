@@ -66,9 +66,41 @@ lands within `STOP_NAME_MATCH_TOLERANCE_M` (5 m).
 collapsing any duplicate timestamps to their last sample. The grid step is the requested `dt` (default
 0.05 s) adjusted very slightly — `dt_actual = duration / round(duration / dt)` — so the whole table stays
 perfectly uniform (`i = t / dt_actual` needs no search, ever, not just for all-but-the-last row) and the
-final row still lands exactly on the source's last timestamp. A dwell falls out of this scheme automatically
-as a flat run of stations at ~0 speed, with no special-casing and no spike, because linear interpolation
-between two source samples can't overshoot them.
+final row still lands exactly on the source's last timestamp.
+
+**Dwell plateaus (T-149).** COYPU's stop row `i` is the one whose step `t[i] − t[i−1]` holds the dwell, so
+the train reaches the station at `t[i] − dwell` and leaves at `t[i]`. Before the grid is resampled, each stop
+with a dwell row gets a stand, so the table shows it standing still. A stop's dwell row is a source row `i ≥ 1`
+whose step `t[i] − t[i−1]` is at least the stop's dwell and whose station lies within `STATION_EPSILON_M_DEFAULT`
+(1.5 m) of the stop's. Stops are assigned in their order along the run (by station in the run's direction, ties in
+the order of `stops`). Each takes the nearest such row that comes after the previous stop's row in time, so a
+dwell row serves at most one stop, and a stop with no such row reports `None`. This is a greedy rule: with stops at
+100 m and 102 m and one dwell row at 101.4 m, the first stop takes the row, and the second reports `None` although
+the row is nearer to it. The order by station assumes that the run does not reverse. `RunDirection` has only forward and
+reverse, so an out-and-back run is out of scope. The stand is then:
+
+- `arrive_s = t[i] − dwell` and `depart_s = t[i]`. A stop with no dwell row, or a dwell of zero, has no stand.
+- On `[arrive_s, depart_s)`: station is the dwell row's station exactly; speed, accel and each force column
+  are 0.
+- On `[t[i−1], arrive_s)`: linear from row `i−1` to the arrival (station `i−1` to station `i`, speed to 0,
+  and the rest to 0). This is the creep-floor approach.
+- At `depart_s` the table takes row `i`'s own values, which are the departure's.
+
+A duplicate timestamp right after a dwell row collapses that row away, since the collapse keeps the last sample of
+a run of equal times; if the kept row then lies beyond the station tolerance, its stop reports `None`. When a dwell
+equals its step, the grid sample exactly at `arrive_s` still reads row `i−1`, because the arrival knot sits one
+float after `t[i−1]`. On the CSV path `arrive_s` assumes the creep floor over the last metre, `t[i−1] + ds / 0.5`,
+so it is later than the true arrival by `ds / 0.5 − ds / v` where the train moved at `v` on that metre; `depart_s`
+is exact.
+
+Outside `[t[i−1], t[i]]` of every dwell row the baked columns are unchanged, bit for bit. `run.get` returns
+the times on each stop as `arrive_s` and `depart_s` (`StopDTO`, float64 seconds on the table's axis, which
+starts at 0). `import.coypu` and `import.kinematics` return them as `null`.
+
+A dwell is not a flat run of stations at ~0 speed by interpolation alone. Linear interpolation between the
+COYPU source rows smears the dwell over the last grid metre: the row before the stop still moves, so the
+speed falls from 0.95 m/s to 0 through the 32 s step and the train departs at once. The synthetic `dwell_run`
+fixture has speed 0 on both sides of its dwell, which is why it never showed this.
 
 ## `.coypu` archive
 
