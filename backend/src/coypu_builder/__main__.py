@@ -4,14 +4,80 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
+import faulthandler
 import json
 import os
 import secrets
 import signal
 import sys
+import threading
+import time
+from collections.abc import Callable
 from datetime import UTC, datetime
 
 from coypu_builder import PROTOCOL_VERSION, __version__
+
+SHUTDOWN_DEADLINE_S = 15.0  # the shutdown after stop has this long; then the backend ends itself (T-158)
+EXECUTOR_WAIT_S = 10.0  # the default executor's bounded wait, inside the deadline (T-158)
+DEADLINE_EXIT_CODE = 3  # "stopped by the shutdown deadline"; a clean stop exits 0
+REPORT_WAIT_S = 2.0  # how long the deadline waits for its report (stderr may be a pipe nobody reads)
+
+
+class ShutdownDeadline:
+    """Ends the backend when the shutdown after stop takes longer than `seconds` (T-158).
+
+    The timer is a daemon thread, so it fires even while the event loop is blocked. Expiry writes one stderr
+    line, every thread's stack (frames only, never a local, so never the token), removes this backend's
+    discovery record and exits with `DEADLINE_EXIT_CODE`. A clean stop calls `cancel`."""
+
+    def __init__(
+        self, pid: int, seconds: float = SHUTDOWN_DEADLINE_S, *, exit_fn: Callable[[int], None] = os._exit
+    ) -> None:
+        self._pid = pid
+        self._seconds = seconds
+        self._exit = exit_fn
+        self._timer: threading.Timer | None = None
+        self._armed_at = 0.0
+        self._lock = threading.RLock()  # arm() may run in a signal handler on the thread that holds it
+
+    def arm(self) -> None:
+        """Start the timer once; later calls (a second signal, the parent watchdog) change nothing."""
+        with self._lock:
+            if self._timer is not None:
+                return
+            self._armed_at = time.monotonic()
+            self._timer = threading.Timer(self._seconds, self._expire)
+            self._timer.daemon = True
+            self._timer.start()
+
+    def remaining(self) -> float:
+        """Seconds left before the deadline; the full span when it is not armed."""
+        if self._timer is None:
+            return self._seconds
+        return max(0.0, self._seconds - (time.monotonic() - self._armed_at))
+
+    def cancel(self) -> None:
+        with self._lock:
+            if self._timer is not None:
+                self._timer.cancel()
+
+    def _expire(self) -> None:
+        # The report runs on its own thread: a stderr that nobody reads (a full pipe) must not keep the
+        # backend alive. The deadline waits at most REPORT_WAIT_S for it, then removes the record and exits.
+        reporter = threading.Thread(target=self._report, name="coypu-shutdown-report", daemon=True)
+        reporter.start()
+        reporter.join(REPORT_WAIT_S)
+        with contextlib.suppress(Exception):
+            from coypu_builder.server.discovery import remove_record
+
+            remove_record(self._pid)
+        self._exit(DEADLINE_EXIT_CODE)
+
+    def _report(self) -> None:
+        sys.stderr.write(f"shutdown took longer than {self._seconds:g} s; thread stacks follow\n")
+        sys.stderr.flush()
+        faulthandler.dump_traceback(file=sys.stderr, all_threads=True)
 
 
 def _pid_argument(text: str) -> int:
@@ -110,25 +176,31 @@ def _load_plugins() -> None:
             print(f"warning: plugin '{info.name}' failed to load ({info.error})", file=sys.stderr, flush=True)
 
 
-async def _serve(port: int, parent_pid: int | None = None) -> None:
+async def _serve(port: int, parent_pid: int | None = None, deadline: ShutdownDeadline | None = None) -> None:
     from coypu_builder.server import serve as ws_serve
     from coypu_builder.server.app import shutdown_store_work
     from coypu_builder.server.discovery import DiscoveryRecord, live_records, remove_record, write_record
 
     loop = asyncio.get_running_loop()
     stop = asyncio.Event()
+    pid = os.getpid()
+    if deadline is None:
+        deadline = ShutdownDeadline(pid)
 
     def request_stop(*_: object) -> None:
+        deadline.arm()  # starts the deadline's own thread, which runs even if the loop stays blocked
         loop.call_soon_threadsafe(stop.set)
 
     for name in ("SIGINT", "SIGTERM", "SIGBREAK"):
         number = getattr(signal, name, None)
         if number is not None:
             signal.signal(number, request_stop)
+    if sys.platform != "win32":
+        # `kill -USR1 <pid>` writes every thread's stack to stderr; the backend keeps serving (T-158).
+        faulthandler.register(signal.SIGUSR1, all_threads=True)
 
     _load_plugins()
     token = secrets.token_urlsafe(32)
-    pid = os.getpid()
     server = await ws_serve(port=port, token=token)
     warned = False
 
@@ -176,6 +248,9 @@ async def _serve(port: int, parent_pid: int | None = None) -> None:
         server.close()
         await server.wait_closed()
         shutdown_store_work()  # after the connections have ended, so their store deletions are queued
+        # A job still running after this bound is left to the deadline's dump; asyncio.run would otherwise
+        # wait up to five minutes for it (T-158).
+        await loop.shutdown_default_executor(min(EXECUTOR_WAIT_S, deadline.remaining()))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -204,7 +279,12 @@ def main(argv: list[str] | None = None) -> int:
 
         return run_cuzk(args)
     if args.command == "serve":
-        asyncio.run(_serve(args.port, args.exit_with_parent))
+        deadline = ShutdownDeadline(os.getpid())
+        try:
+            asyncio.run(_serve(args.port, args.exit_with_parent, deadline))
+        finally:
+            # asyncio.run also waits for the default executor, so the deadline covers that wait too.
+            deadline.cancel()
         return 0
     return 1
 

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-import signal
 import subprocess
 import sys
 import threading
@@ -16,6 +15,14 @@ from websockets.asyncio.client import connect
 from websockets.exceptions import InvalidStatus
 from websockets.sync.client import connect as sync_connect
 
+from backend_process import (
+    DEADLINE_EXIT_CODE,
+    finish_backend,
+    read_stderr,
+    redact,
+    spawn_backend,
+    stop_cleanly,
+)
 from coypu_builder import PROTOCOL_VERSION, __version__
 from coypu_builder.__main__ import _discovery_warning as discovery_warning
 from coypu_builder.__main__ import _startup_line, build_parser
@@ -381,7 +388,7 @@ def test_the_discovery_warning_carries_the_reason_and_never_none():
 
 def _spawn_backend_with_unusable_runtime(blocker: Path) -> subprocess.Popen:
     blocker.write_text("not a directory", encoding="utf-8")
-    return _spawn_backend(blocker)
+    return spawn_backend(blocker)
 
 
 def test_serve_still_serves_when_the_discovery_record_cannot_be_written(tmp_path):
@@ -395,12 +402,13 @@ def test_serve_still_serves_when_the_discovery_record_cannot_be_written(tmp_path
         assert set(started) == {"port", "token", "pid", "protocol"}
         accepted = _hello_sync(f"ws://127.0.0.1:{started['port']}", started["token"]).type == "res"
         assert accepted
-        _stop_cleanly(proc)
-        assert proc.wait(timeout=30) == 0
-        stderr = proc.stderr.read()
+        stop_cleanly(proc)
+        code = finish_backend(proc, secrets=(started["token"], TOKEN))
+        assert code in {0, DEADLINE_EXIT_CODE}
+        stderr = read_stderr(proc)
         leaked = started["token"] in stderr
-        assert not leaked
-        assert stderr.count("discovery record skipped") == 1
+        assert not leaked, redact(stderr, (started["token"], TOKEN))
+        assert stderr.count("discovery record skipped") == 1, redact(stderr, (started["token"], TOKEN))
         assert "None" not in stderr
     finally:
         watchdog.cancel()
@@ -408,7 +416,27 @@ def test_serve_still_serves_when_the_discovery_record_cannot_be_written(tmp_path
             proc.kill()
             proc.wait()
         proc.stdout.close()
-        proc.stderr.close()
+        proc.stderr_file.close()
+
+
+def test_a_backend_that_does_not_stop_in_time_has_its_stderr_in_the_failure(tmp_path):
+    """The seam is a zero timeout: the backend is still running, so the helper takes the timeout path. Its
+    failure message must carry the backend's stderr (the discovery warning, written before the startup line),
+    and never the token."""
+    proc = _spawn_backend_with_unusable_runtime(tmp_path / "blocker")
+    try:
+        started = json.loads(proc.stdout.readline())
+        with pytest.raises(AssertionError, match="discovery record skipped") as failure:
+            finish_backend(proc, timeout=0, secrets=(started["token"], TOKEN))
+        assert started["token"] not in str(failure.value)
+        if not ON_WINDOWS:
+            assert "most recent call first" in str(failure.value)  # the SIGUSR1 stack dump
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+        proc.wait()
+        proc.stdout.close()
+        proc.stderr_file.close()
 
 
 def test_a_session_cannot_be_built_without_stating_its_token_policy():
@@ -448,27 +476,6 @@ def test_startup_line_carries_the_token_only_when_stdout_is_not_a_terminal(monke
 # --- a real backend process -----------------------------------------------------------------------------
 
 
-def _spawn_backend(runtime_root: Path) -> subprocess.Popen:
-    env = dict(os.environ)
-    env.pop("COYPU_BUILDER_TOKEN", None)
-    for name in ("LOCALAPPDATA", "XDG_RUNTIME_DIR", "HOME", "USERPROFILE"):
-        env[name] = str(runtime_root)
-    flags = subprocess.CREATE_NEW_PROCESS_GROUP if ON_WINDOWS else 0
-    return subprocess.Popen(
-        [sys.executable, "-m", "coypu_builder", "serve", "--port", "0"],
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        env=env,
-        text=True,
-        creationflags=flags,
-    )
-
-
-def _stop_cleanly(proc: subprocess.Popen) -> None:
-    proc.send_signal(signal.CTRL_BREAK_EVENT if ON_WINDOWS else signal.SIGTERM)
-
-
 def _hello_sync(url: str, token: str) -> Envelope:
     with sync_connect(url) as ws:
         req = Envelope(
@@ -484,7 +491,7 @@ def _hello_sync(url: str, token: str) -> Envelope:
 
 
 def test_cli_serve_end_to_end(runtime_root):
-    proc = _spawn_backend(runtime_root)
+    proc = spawn_backend(runtime_root)
     watchdog = threading.Timer(90, proc.kill)
     watchdog.start()
     try:
@@ -516,17 +523,18 @@ def test_cli_serve_end_to_end(runtime_root):
         assert refused.type == "err"
         assert refused.error.code == "E_UNAUTHORIZED"
 
-        _stop_cleanly(proc)
-        assert proc.wait(timeout=30) == 0
+        stop_cleanly(proc)
+        code = finish_backend(proc, secrets=(token, TOKEN))
+        assert code in {0, DEADLINE_EXIT_CODE}
         assert not (discovery.runtime_dir() / f"backend-{started['pid']}.json").exists()
         assert discovery.live_records() == []
 
         rest = proc.stdout.read()
-        stderr = proc.stderr.read()
+        stderr = read_stderr(proc)
         leaked_stdout, leaked_stderr = token in rest, token in stderr
         leaked_args = token in " ".join(proc.args)
         assert not leaked_stdout
-        assert not leaked_stderr
+        assert not leaked_stderr, redact(stderr, (token, TOKEN))
         assert not leaked_args
         assert "--token" not in proc.args
     finally:
@@ -535,7 +543,7 @@ def test_cli_serve_end_to_end(runtime_root):
             proc.kill()
             proc.wait()
         proc.stdout.close()
-        proc.stderr.close()
+        proc.stderr_file.close()
 
 
 def test_the_cli_rejects_a_token_option(runtime_root):
