@@ -1,0 +1,93 @@
+# 2. Quick start
+
+[Contents](index.md) · [Česky](../cs/02-quick-start.md)
+
+This chapter is one complete first session: from the empty window to a saved project in which a train runs
+along a real line. It uses the sample that comes with the source code, the line Kralupy nad Vltavou –
+Neratovice:
+
+```text
+<checkout>\backend\tests\fixtures\kralupy\kralupy_neratovice_092.coypu
+```
+
+The file is a COYPU project. It contains the alignment (made by COYPU Feeder) and a simulated train run
+(computed by COYPU).
+
+Before you start, finish the set-up of [chapter 1](01-installation.md) and create a folder for your own
+data outside `<checkout>`, for example `${COYPU_DATA}\Projects`.
+
+## Open the sample run
+
+1. Start the application with `tools\run_dev.ps1`.
+2. Wait until the status bar reads **Backend: ready**.
+3. Click **Open run…** in the **File** group of the ribbon.
+4. In the file dialog **Open a COYPU run**, go to `<checkout>\backend\tests\fixtures\kralupy`.
+5. Select `kralupy_neratovice_092.coypu` and confirm.
+6. Wait while the window *Opening kralupy_neratovice_092…* is shown. Then the 3D view shows the track with
+   a train on it.
+
+![The COYPU Builder window with the sample run open: ribbon, Layers panel, 3D view with the train on the track, Inspector panel, timeline and status bar](../img/02-main-window.png)
+
+*The window after opening the sample run. The train is drawn as a simple red body: vehicles are generated
+from their dimensions, not from a detailed model.*
+
+Check what the window tells you:
+
+- The status bar shows **Project: Untitled**, **CRS: EPSG:5514** and **Alignment: Track 1, 18.18 km**.
+- The **Layers** panel lists **Track 1** under **Track**.
+- The **Inspector** panel shows the project: its name, its coordinate system, the **Base point** and the
+  **Contents** (*1 alignment · 2 runs · 0 sources*). The view plays the first run.
+- The **Timeline** tab under the 3D view shows the run: the speed curve, the stops as orange markers and
+  the total time (*19:19.1*).
+
+## Play the run
+
+1. Press **Space** (or click the play button in the **Timeline** tab). The train starts to move and the
+   readout shows the time, the station (*km …*) and the speed (*km/h*).
+2. Open the rate list beside the transport buttons (it reads **1×**) and choose **8×**. The run now plays
+   eight times faster.
+3. Click anywhere in the scrub row under the buttons to jump to that moment of the run.
+4. Press **Ctrl+Right** to jump to the next stop.
+5. Press **Space** again to pause.
+
+## Look around
+
+1. Drag with the left mouse button in the 3D view to rotate the camera around the train.
+2. Turn the mouse wheel to zoom in and out.
+3. Drag with the middle mouse button to move the view sideways.
+4. Click **Wayside** in the **View** group (or press **2**). You now stand beside the track and watch the
+   train pass.
+5. Click **Cab** (or press **3**) for the driver's view from the leading vehicle.
+6. Click **Orbit** (or press **1**) to return to the free camera.
+
+## See the geometry in colour
+
+1. Click the mode button in the **View** group; it shows the current mode, **Realistic ▾**.
+2. Choose **Diagnostics** in the list. The track is now coloured by curvature, and a legend appears in the
+   lower left corner of the 3D view.
+3. Open the list again and choose **Gradient** to colour the track by its gradient instead. (The sample line
+   has no cant, so **Cant** would only show the note *This line has no cant.*)
+4. Open the list once more and choose **Realistic** to return to the normal picture.
+
+## Save the project
+
+1. Click **Save As…** in the **File** group (or press **Ctrl+Shift+S**).
+2. In the dialog **Save the project as**, go to your data folder, for example `${COYPU_DATA}\Projects`.
+   Do not choose a folder inside `<checkout>`.
+3. Type a file name, for example `kralupy`, and confirm. The extension `.coypub` is added for you.
+4. Wait for the message **Saved kralupy** in the status bar.
+
+The result is the file `kralupy.coypub`. It holds the alignment, the run and the train, so you no longer
+need the `.coypu` file to continue. The window title and the status bar now show the project name
+*kralupy*. Next time, open the project with **Open…** (**Ctrl+O**) or from the **Recent** list.
+
+## Where to go next
+
+- Add the landscape around the line: [Terrain, imagery and the ground profile](06-terrain-and-imagery.md).
+- Open your own line: [Projects, alignments and the Project Base Point](03-projects-and-alignments.md).
+- Learn the playback controls: [Playing a train run](05-kinematic-playback.md).
+
+---
+
+Previous: [Getting it running from source](01-installation.md) · Next:
+[Projects, alignments and the Project Base Point](03-projects-and-alignments.md)

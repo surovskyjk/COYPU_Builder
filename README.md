@@ -9,6 +9,11 @@ open-source **COYPU** railway engineering suite:
 
 Builder bridges the fluid interaction of sandbox simulation games with the precision of infrastructure CAD/BIM.
 
+## Documentation / Dokumentace
+
+The user manual, in English and Czech, is in [docs/manual](docs/manual/README.md). /
+Uživatelská příručka v angličtině a češtině je v [docs/manual](docs/manual/README.md).
+
 ## Architecture in one paragraph
 
 A **Godot 4.7** client owns the UI, the 2D/3D viewports, cameras, snapping and (later) OpenXR. A **Python 3.13
