@@ -1,0 +1,180 @@
+# 1. Getting it running from source
+
+[Contents](index.md) · [Česky](../cs/01-installation.md)
+
+COYPU Builder has no installer and no published release yet (there is nothing to download from GitHub
+Releases). You run the development build from a copy of the source code. This chapter follows the commands
+of the repository's own scripts; all of them are for Windows PowerShell.
+
+Once COYPU Launcher is released, the application can also be installed and updated from there.
+
+## What you need
+
+| Requirement | Why |
+|---|---|
+| Windows with PowerShell 5.1 or newer | The helper scripts `tools\install_godot.ps1` and `tools\run_dev.ps1` are PowerShell scripts. |
+| `git` | To get the source code and to update it later. |
+| `uv` (the Python project tool) | It creates the backend's Python 3.13 environment and starts the backend. The scripts and the client look for `uv` on the `PATH` and in the winget install folders. |
+| Godot 4.7.2, standard build | The client runs in it. The script `tools\install_godot.ps1` downloads it for you. |
+| A graphics card and driver that run Godot's Forward+ renderer | The 3D view uses it. |
+| Internet access | For the first set-up (Python packages, Godot) and later for the online terrain and imagery sources. |
+
+The smallest window the application accepts is 1280 × 680 pixels.
+
+The scripts are written for Windows. The backend and the client also contain the Linux folder locations
+listed below, but the repository ships no Linux start script.
+
+## Set-up, step by step
+
+1. Get the source code: clone the COYPU Builder repository with `git clone` into a folder of your choice.
+   In this manual that folder is called `<checkout>`.
+2. Install `uv`:
+
+   ```powershell
+   winget install --id astral-sh.uv -e
+   ```
+
+3. Open a new PowerShell window, so that it knows the new `uv` command.
+4. Go to the backend folder and create its environment, with the GIS add-on:
+
+   ```powershell
+   cd <checkout>\backend
+   uv sync --extra gis
+   ```
+
+   This creates `<checkout>\backend\.venv`. The `gis` add-on brings the libraries that read terrain and
+   imagery, export the corridor envelope and talk to the ČÚZK services. Without it the alignment, the run
+   and the playback still work, but those functions stop with a message that names `uv sync --extra gis`.
+5. Download Godot into `<checkout>\tools\godot`:
+
+   ```powershell
+   ..\tools\install_godot.ps1
+   ```
+
+   The script prints `Installed: …` and the Godot version when it has finished. If Godot is already there,
+   it says so and does nothing.
+6. Check the backend (optional):
+
+   ```powershell
+   uv run coypu-builder-backend --version
+   ```
+
+   It answers with one line:
+
+   ```text
+   coypu-builder-backend 0.1.0 (protocol 2)
+   ```
+
+## First start
+
+1. Run the start script from the backend folder (or `tools\run_dev.ps1` from `<checkout>`):
+
+   ```powershell
+   ..\tools\run_dev.ps1
+   ```
+
+2. Wait for the two windows. The script first starts the backend in its own console window (it prints
+   `Starting backend on ws://127.0.0.1:8765`), waits until the backend is ready (at most 60 seconds), and
+   then opens the COYPU Builder window.
+3. Look at the left end of the status bar at the bottom of the window. When it reads **Backend: ready**,
+   the application is ready to use. The **Layers** panel shows the hint *Nothing to show yet. Open a COYPU
+   run, or import terrain and imagery from the Import group.*
+4. Continue with the [Quick start](02-quick-start.md).
+
+When you close the COYPU Builder window, the backend that the script started keeps running in its console
+window. Close that window to stop it.
+
+### Options of the start script
+
+| Option | Meaning |
+|---|---|
+| `-Port <number>` | The local port of the backend. The default is `8765`. |
+| `-NoBackend` | Do not start a backend; the client attaches to one that is already running. |
+| `-Editor` | Open the Godot editor instead of the application (for developers). |
+
+### Starting the client directly
+
+You can also start the client without the script. From `<checkout>`:
+
+```powershell
+tools\godot\Godot_v4.7.2-stable_win64.exe --path client
+```
+
+Started this way, the client finds `uv`, starts the backend itself on a free local port and stops it when
+you close the window. This form also accepts a file to open at start; everything after the lone `--`
+belongs to COYPU Builder:
+
+```powershell
+tools\godot\Godot_v4.7.2-stable_win64.exe --path client -- --project <full path to a file>
+```
+
+The file may be a COYPU Builder project (`.coypub`), a COYPU run (`.coypu`) or a LandXML alignment
+(`.xml`). Chapter 3 explains the three kinds.
+
+| Client option (after `--`) | Meaning |
+|---|---|
+| `--project <file>` | Open this `.coypub`, `.coypu` or `.xml` file at start. |
+| `--attach` | Do not start a backend; attach to one that is already running on this computer. |
+| `--backend-url ws://127.0.0.1:<port>` | With `--attach`: choose the backend on this port. Only the local address `127.0.0.1` is accepted. |
+| `--profile-idealised` | Mark the vertical profile of the alignment opened with `--project` as idealised (see chapter 3). |
+
+The client and the backend talk only over the local address `127.0.0.1`. The backend creates a session
+token at start and stores it in a small file that only your Windows account can read; the client reads it
+from there. No token appears on a command line.
+
+## Where settings and data live
+
+Nothing is written into `<checkout>` except the two folders the set-up creates (`backend\.venv` and
+`tools\godot`) and Godot's own import cache (`client\.godot`).
+
+| What | Windows | Linux |
+|---|---|---|
+| Client settings (interface style, rendering, diagnostics limits, the list of recent files) | `%APPDATA%\Godot\app_userdata\COYPU Builder\settings.cfg` | `~/.local/share/godot/app_userdata/COYPU Builder/settings.cfg` |
+| Backend configuration (optional, read only; lists allowed reader plug-ins) | `%APPDATA%\COYPU Builder\config.toml` | `$XDG_CONFIG_HOME/coypu-builder/config.toml`, by default `~/.config/coypu-builder/config.toml` |
+| Record of the running backend (port, process, session token) | `%LOCALAPPDATA%\COYPU Builder\runtime\backend-<pid>.json` | `$XDG_RUNTIME_DIR/coypu-builder/backend-<pid>.json`, else `~/.cache/coypu-builder/runtime/` |
+| Cache of downloaded online data, one folder per source | `%LOCALAPPDATA%\COYPU Builder\cache\providers\<source id>\` | `~/.cache/coypu-builder/providers/<source id>/` |
+| Cache of the ČÚZK sheet lists used by the command-line tools | `%LOCALAPPDATA%\COYPU Builder\cache\cuzk-atom\` | `~/.cache/coypu-builder/cuzk-atom/` |
+| Working copies of the files imported into the open project | `%LOCALAPPDATA%\COYPU Builder\cache\projects\` | `~/.cache/coypu-builder/projects/` |
+
+Your own projects (`.coypub`) are ordinary files that you save where you like. One rule applies: a project
+file and an exported envelope must be saved **outside** `<checkout>`; the backend refuses a path inside the
+source folder. Keep your data in a separate folder; this manual calls it `${COYPU_DATA}`.
+
+The cache of an online source holds at most 5 GB; when it is full, the files that were used longest ago are
+removed first. The cache folders can be deleted by hand while the application is not running; the data is
+downloaded again when it is needed.
+
+## Updating
+
+1. Close COYPU Builder and the backend console window.
+2. Update the source code:
+
+   ```powershell
+   cd <checkout>
+   git pull
+   ```
+
+3. Bring the backend environment up to date:
+
+   ```powershell
+   cd backend
+   uv sync --extra gis
+   ```
+
+4. Run `..\tools\install_godot.ps1` again. It downloads a newer Godot only when the script asks for a
+   version that is not in `tools\godot` yet.
+
+## Removing
+
+1. Close COYPU Builder and the backend console window.
+2. Delete the folder `<checkout>`. This removes the source code, the backend environment and Godot.
+3. Delete the settings and cache folders from the table above if you do not want to keep them:
+   `%APPDATA%\Godot\app_userdata\COYPU Builder`, `%APPDATA%\COYPU Builder` and
+   `%LOCALAPPDATA%\COYPU Builder`.
+
+Your `.coypub` project files and exported files are not touched; delete them yourself if you no longer
+need them.
+
+---
+
+Previous: [Contents](index.md) · Next: [Quick start](02-quick-start.md)

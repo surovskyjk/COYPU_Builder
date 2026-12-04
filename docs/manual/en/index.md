@@ -1,0 +1,58 @@
+# COYPU Builder — user manual
+
+[Česky](../cs/index.md) · [Language chooser](../README.md)
+
+## What COYPU Builder is
+
+COYPU Builder shows a railway alignment in 3D and plays a simulated train run along it. You open an
+alignment (LandXML) or a whole COYPU project with its run (`.coypu`), and Builder builds the track, puts a
+train on it and moves the train exactly as the simulation computed it: the right place at the right time,
+with cant and gradient applied. Around the track you can add terrain and aerial imagery from your own
+files or from online services, read the ground line under the track with cut and fill, and export the
+corridor around the line as a polygon for GIS work.
+
+The application has two parts that start together:
+
+- the **client**, a Godot 4.7 application: the window, the 3D view, the cameras and the panels;
+- the **backend**, a Python 3.13 service: it reads the files, computes the geometry and stores the project.
+  The backend also works alone, as a command-line program.
+
+> **Development build.** COYPU Builder is in early development. There is no installer and no published
+> release: you run it from its source code, as chapter 1 describes. This manual describes only what works
+> in the code today. The user interface is in English only, so the screenshots show English labels.
+
+Not available in this build: editing the track geometry and exporting to IFC.
+
+## Where it sits in the COYPU family
+
+| Step | Tool | What it hands over |
+|---|---|---|
+| 1 | **COYPU Feeder** | A LandXML 1.2 alignment made from OpenStreetMap railway lines. |
+| 2 | **COYPU** | Cant, the permissible speed profile and the train run simulation, saved as a `.coypu` project. |
+| 3 | **COYPU Builder** | Reads the LandXML alignment or the `.coypu` project and shows the line and the run in 3D. |
+
+COYPU Builder reads the LandXML written by COYPU Feeder and by COYPU, and the `.coypu` project file of
+COYPU. It does not change those files. Its own project file is `.coypub` (see
+[File formats](09-file-formats.md)).
+
+## Contents
+
+1. [Getting it running from source](01-installation.md) — requirements, first start, where settings and
+   data live, update, removal
+2. [Quick start](02-quick-start.md) — one complete first session with the sample run
+3. [Projects, alignments and the Project Base Point](03-projects-and-alignments.md) — opening `.coypub`,
+   `.coypu` and LandXML, coordinate systems, saving
+4. [The window, the cameras and the view modes](04-viewport-and-navigation.md) — ribbon, panels, status bar,
+   Orbit / Wayside / Cab, Realistic / Wireframe / X-ray / Diagnostics, settings
+5. [Playing a train run](05-kinematic-playback.md) — the timeline, stops, playback rate, shortcuts
+6. [Terrain, imagery and the ground profile](06-terrain-and-imagery.md) — importing files and online
+   sources, layers, attribution, the Profile tab
+7. [Corridor envelope and ČÚZK map sheets](07-corridor-envelope.md) — exporting the buffer polygon, finding
+   and downloading the sheets that cover a line
+8. [Backend command-line tools](08-command-line-tools.md) — `inspect`, `envelope`, `cuzk`, `serve`
+9. [File formats](09-file-formats.md) — every file the application reads and writes
+10. [Troubleshooting](10-troubleshooting.md) — error messages, timeouts, questions and answers
+
+---
+
+Next: [Getting it running from source](01-installation.md)

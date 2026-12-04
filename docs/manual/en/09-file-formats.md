@@ -1,0 +1,105 @@
+# 9. File formats
+
+[Contents](index.md) · [Česky](../cs/09-file-formats.md)
+
+This chapter lists every file COYPU Builder reads or writes.
+
+## Overview
+
+| Extension | What it is | Produced by | Read by Builder | Written by Builder |
+|---|---|---|---|---|
+| `.coypub` | COYPU Builder project | COYPU Builder | **Open…**, **Recent**, `--project` | **Save**, **Save As…** |
+| `.coypu` | COYPU project with alignment and simulated runs | COYPU | **Open run…**, `--project` | — |
+| `.xml` | LandXML 1.2 alignment | COYPU Feeder, COYPU, other design software | `--project`, `inspect`, `envelope`, `cuzk` | — |
+| `.tif`, `.tiff` | GeoTIFF height grid (terrain) or georeferenced image (imagery) | survey offices, GIS software, ČÚZK DMR 4G | **Import…** | — |
+| `.las`, `.laz` | LAS point cloud (terrain) | laser scanning, ČÚZK DMR 5G | **Import…** | — |
+| `.xml`, `.landxml` | LandXML surface (TIN terrain) | design software | **Import…** | — |
+| `.jpg`, `.jpeg`, `.png` + world file | georeferenced image (imagery) | GIS software, ČÚZK orthophoto | **Import…** | — |
+| `.zip` | any of the terrain files or images above, packed; ČÚZK map sheets | ČÚZK, you | **Import…** | `cuzk download` saves ČÚZK sheets |
+| `.wmts` | descriptor of the ČÚZK orthophoto service | COYPU Builder (in its cache) | **Import…** | the online source **ČÚZK ortofoto (WMTS)** |
+| `.geojson`, `.json` | corridor envelope | COYPU Builder | `cuzk --envelope` | **Export envelope…**, `envelope` |
+| `.shp` (+ `.shx`, `.dbf`, `.prj`, `.cpg`) | corridor envelope as a Shapefile | COYPU Builder | `cuzk --envelope` | **Export envelope…**, `envelope` |
+| `cuzk_manifest.json` | list of downloaded ČÚZK sheets with checksums | `cuzk download` | `cuzk download` | `cuzk download` |
+| `settings.cfg` | client settings | COYPU Builder | at start | when a setting changes |
+| `config.toml` | backend configuration (optional) | you | at start of the backend | — |
+| `backend-<pid>.json` | record of a running backend | the backend | the client, the start script | the backend |
+
+## `.coypub` — COYPU Builder project
+
+One file is one SQLite database. It holds:
+
+- the project's coordinate system and Project Base Point;
+- the alignments with their geometry, names, modes and the idealised-profile flag;
+- the runs with their stops, and the trains;
+- for every source imported from files: its settings, its provenance (file names, checksums, licence,
+  attribution) and a copy of the imported files themselves, so the project opens on another computer;
+- for every online source: its settings only. The data is fetched again when the project is opened (from the
+  cache when it is still there);
+- the visibility (eye) of each source.
+
+The file is written to a temporary file beside the target first and then replaces the target, so an
+interrupted save leaves the old file intact. A file written by a newer COYPU Builder is refused; a file from an
+older version is upgraded in a copy when it is opened, and the file on disk changes only when you save. One
+project file holds at most 256 sources.
+
+## `.coypu` — COYPU project
+
+A ZIP archive written by COYPU (format versions 1 and 2). Builder reads three kinds of entry from it: the project data
+(`project.json`), the dataset entry `karto/dataset.json` when it is present, and the embedded LandXML alignment
+(`assets/*.xml`). From these it takes the alignment (the optimised one when COYPU optimised
+it and the data passes the consistency checks), the simulated runs (time, station and speed), the stops with
+their dwell times and the vehicle of each run. Builder never writes `.coypu` files and does not change the
+file it opened.
+
+## LandXML alignment (`.xml`)
+
+LandXML 1.2 with `Alignment`, `CoordGeom` (`Line`, `Curve`, `Spiral`), `Profile` / `ProfAlign` and `Cant`.
+The rules for coordinates, stations, cant and the coordinate system are in
+[chapter 3](03-projects-and-alignments.md#what-builder-reads-from-landxml).
+
+## Terrain and imagery files
+
+| Format | Notes |
+|---|---|
+| GeoTIFF raster | The heights are read from band 1; a no-data value can be set at import. Several sheets form one source. |
+| LAS / LAZ point cloud | Classes of points can be chosen at import. The points are triangulated. |
+| LandXML surface | A TIN (`Surface` with points and faces). |
+| Georeferenced image | 1, 3 or 4 bands. The position comes from the GeoTIFF itself or from a world file (`.tfw`, `.tifw`, `.jgw`, `.jpgw`, `.pgw`, `.pngw`, `.wld`). |
+| ČÚZK orthophoto sheet | A `.zip` as ČÚZK distributes it (a JPEG with its world file), recognised by the sheet code at the start of its name. |
+
+The coordinate system of a file must either be declared in the file or chosen in the import dialog. Heights are
+never converted.
+
+## Corridor envelope (`.geojson`, `.shp`)
+
+One polygon around the alignment(s), with the attributes `name`, `buffer_m`, `sta_from`, `sta_to`, `crs_src`,
+`created` and `tool` ([chapter 7](07-corridor-envelope.md#what-is-in-the-file)).
+
+| | GeoJSON | Shapefile |
+|---|---|---|
+| Coordinate system by default | EPSG:4326 (WGS 84), as longitude, latitude | the project's system |
+| Other systems | possible with an EPSG code; the file then carries a `crs` member, which is outside the GeoJSON standard (RFC 7946) | the `.prj` file describes it |
+| Files | one | five: `.shp`, `.shx`, `.dbf`, `.prj`, `.cpg` (UTF-8) |
+
+## `settings.cfg` — client settings
+
+A small text file in Godot's configuration format, in
+`%APPDATA%\Godot\app_userdata\COYPU Builder\`. It keeps the interface style, the panel translucency, the view
+mode, the terrain opacity, the anti-aliasing choices, the **Source boundaries** switch, the Diagnostics limits
+and the list of recent project files (at most eight). It is never part of a project. Delete it to return to
+the defaults.
+
+## `config.toml` — backend configuration
+
+An optional file in `%APPDATA%\COYPU Builder\`. It is only read, never written, and it lists the reader and
+provider plug-ins you allow the backend to load. Without the file, no plug-ins are loaded.
+
+## The record of a running backend
+
+`%LOCALAPPDATA%\COYPU Builder\runtime\backend-<pid>.json` holds the port, the process number and the session
+token of a running backend, readable only by your user account. The backend removes it when it stops; the
+client and the start script read it to attach to the backend. Do not share this file.
+
+---
+
+Previous: [Backend command-line tools](08-command-line-tools.md) · Next: [Troubleshooting](10-troubleshooting.md)
