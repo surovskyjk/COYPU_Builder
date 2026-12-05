@@ -112,3 +112,13 @@ which do not wait for each reply before sending the next request.
   - A connection whose writer fails is closed with code 1011.
   - These bounds count frames, not bytes. A queue of terrain or imagery tiles can hold hundreds of MB
     before a bound is reached.
+- **Following changes (amended 2026-12-05, T-146 F70).**
+  - The session counts a `revision`. It rises once for each mutating request that completed, and once for
+    each failed request that changed the project before it failed.
+  - Each rise sends `project.state` to every member. The requester's copy has `by_you: true`; the others
+    have `by_you: false`.
+  - The app refreshes its panes on a change made by another member, and reloads when the project was
+    replaced.
+- **Unsaved work (amended 2026-12-05, T-146 F70).** A joined connection's `project.open` and `project.new`
+  are refused with `E_BUSY` while the project has unsaved changes. The check runs at the request's turn in the
+  write order, not when it arrives. Only the app's own connection may discard unsaved work, after its prompt.

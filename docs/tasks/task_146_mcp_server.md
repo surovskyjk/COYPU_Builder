@@ -1187,6 +1187,138 @@ when the project's identity, name, path or dirty flag changes (`handlers.py: pro
    - with `by_you: true`: neither.
 3. The note in `docs/mcp.md` about F70 is replaced by what the app now does.
 
+### F70 — review decisions (the architect and the user, 2026-12-05)
+
+**Status.** The F70 worker's round is green: backend 1452 and 1364, client 1010, and 10 of 10 mutants killed.
+The review found no blocker. The worker's design choices are accepted:
+- `_announce_change`;
+- the revision raised after the reply is encoded;
+- `_fetch_sources(emit_unchanged)`;
+- an event without `by_you` taken as the app's own;
+- `ProjectFiles.follow_switch()` with `_follow_pending`;
+- `EventBus.project_switched_elsewhere`;
+- the alignment and run tables kept on a refresh.
+
+**The user's decision (2026-12-05): status notes for all three.** This also closes F71. The app says in its
+status bar, outside any captured frame, when an assistant:
+- changed the project: "An assistant changed the project.";
+- opened a project: "An assistant opened <name>.";
+- created a project: "An assistant created a new project." (the replaced project has no path);
+- took a screenshot: "An assistant took a screenshot of the view." With `include_ui`, it says "of the window".
+
+**The fix round (one worker).**
+
+1. **Unsaved work.**
+   - **The rule.** The backend refuses `project.open` and `project.new` from a joined connection while the
+     session's project is dirty, with `E_BUSY`: "the app's project has unsaved changes; save it in the app,
+     then ask again". The app's own connection and private sessions are unchanged.
+   - **Where the check runs.** In `server/app.py`, at the request's turn in the write order, after the wait
+     and immediately before `_dispatch`, never on arrival. A refusal skips `_dispatch`: no revision, no
+     `mark_dirty_after_failure`, no `project.state`.
+   - **Tests:**
+     - over a dirty project, a refusal that leaves the project as it was;
+     - over a clean project, the replacement goes ahead, and the app gets `by_you: false` with another id;
+     - a joined `project.open` queued behind the app's own write that makes the project dirty is refused at
+       its turn.
+   - **Text to update:**
+     - `JOINED_SUMMARY` in `mcp/tools.py`;
+     - the method docs in `protocol/messages.py`;
+     - `docs/mcp.md`, which loses "a change … not saved is then lost".
+2. **A changed base point reloads** (review finding 1).
+   - **The defect.** The first alignment sets `project.base_point`, and terrain tiles are placed against it,
+     but the terrain revision does not change. A refresh then leaves terrain in the old frame.
+   - **The fix.** When `refresh_mirror` sees the base point differ from the mirror's, it takes the reload
+     path, `EventBus.project_switched_elsewhere`, instead of refreshing.
+   - **Test:** a refresh whose `project.get` brings a new base point asks for a reload.
+3. **A failed request that changed the project still counts** (finding 3).
+   - `mark_dirty_after_failure` returns whether the content changed. When it did, the failure path raises the
+     revision too, so the other members are told even when the project was already dirty.
+   - The text of `ProjectStateEvent` and `ipc.md` changes to "a change of the project".
+   - **Test:** a partial import into a dirty project tells the app. A failure with no change still raises
+     nothing.
+4. **The status notes** (the user's decision above).
+   - A refresh shows its note through `EventBus.status_message`, once per coalesced refresh.
+   - A reload's note must outlive the scene reload. `Session` keeps a pending status note, and the new shell
+     shows it once with `show_message`. This is not `set_pending_message`, which opens a modal failure
+     dialog.
+   - `ViewCapture` shows its note after the last part is accepted, and only on success.
+   - **Tests:** one per note, and none for a change with `by_you: true`.
+5. **A replacement with the same id** (finding 5).
+   - A `project.state` with `by_you: false` whose `path` differs from the mirror's is treated as a
+     replacement, even when the id is the same. Opening a copy of the same file is such a case.
+6. **The refresh re-checks its project after each await** (finding 6). It records `_project_id` at the start,
+   and returns when the id has changed after any await, before it writes the mirror.
+7. **`runs_changed` only when the runs changed** (finding 7), as for the alignments. Test it with a
+   non-empty run list.
+8. **Wiring and gaps (finding 2 and the untested behaviours).** Each item below gets a test:
+   - the shell's connection from `EventBus.project_switched_elsewhere` to one reload, through a built
+     `UiShell` with its request and reload overrides;
+   - three events with another id in one frame give one reload;
+   - the refresh's project-id guard;
+   - the refresh's error path;
+   - `follow_switch`'s failure branch;
+   - the reverse direction: the app writes, and the joined member gets `by_you: false`;
+   - no member gets the same event twice.
+9. **Docs and nits.**
+   - `docs/mcp.md`: the first alignment into an empty project moves the camera to the track start, as the
+     app's own first import does. Say so instead of "the camera stays".
+   - The stray `"project's "` fragment in `messages.py` near the `project.state` summary.
+   - The misaligned comment in `event_bus.gd`.
+   - `follow_switch` shows the open's warnings, as the app's own open does.
+
+**Accepted as they are.**
+- A joined `--allow-writes` connection may `project.save` the dirty project and then open another. The work is
+  saved, not lost, and file writes are what `--allow-writes` grants.
+- A reload discards client-side state that was never sent, such as a half-typed field or an open dialog. The
+  note explains why.
+- A `view.capture` that arrives while the scene reloads waits out its 10 s and gets `E_BUSY`.
+
+**Acceptance (the fix round).**
+1. Each item has a test that fails without it.
+2. Both backend suites, the client suite, ruff, the protocol-docs check and the goldens are clean.
+3. The architect runs a windowed check, with an assistant through the MCP server:
+   - an import refreshes the panes and shows the note;
+   - `project_new` over a dirty project is refused;
+   - after a save, `project_new` reloads the app with the note;
+   - a screenshot shows its note.
+
+### F70 — verified (the architect, 2026-12-05)
+
+**The fix round's deviations are accepted:**
+1. `ProjectInfoResult` gains `warnings`, derived from the sources' `raised_on_open`. This is an additive
+   contract change: a joined follower shows the open's warnings.
+2. `E_BUSY` is not in the `errors` of `project.open` and `project.new`. The refusal comes from `_reply`, not the
+   handler, and the registry's rule that sync handlers never list `E_BUSY` stays. The method summaries and
+   `ipc.md` describe it.
+3. A changed base point goes through the coalesced `_queue_switch()`.
+4. A reload's note is shown after the open's warnings.
+5. `fetch_runs` drops a reply that belongs to a replaced project.
+6. One equivalent mutant survives: the guard after `fetch_runs`, which the guard before it covers. 25 of 26
+   mutants were killed.
+
+**The architect's runs.**
+- Backend: 1460 passed and 5 skipped with the `mcp` extra; 1372 passed and 6 skipped without it.
+- Client: 1031 of 1031 declared tests executed, with 0 orphans.
+- ruff, the protocol-docs check and the goldens are clean; no golden changed.
+
+**The windowed check.** The app ran with the Kralupy fixture on an isolated runtime folder. An assistant
+started with `--allow-writes` drove it through the MCP server, and the window was grabbed after each step.
+- `view_screenshot`: the note "An assistant took a screenshot of the view.". The view did not change.
+- `alignment_update` rename:
+  - the Layers panel and the status bar show the new name;
+  - the note says "An assistant changed the project.";
+  - the 3D view is identical pixel for pixel.
+- `project_new` over the dirty project: `E_BUSY` with the unsaved-work message, in 0.01 s. Nothing in the
+  window changed.
+- `project_new` after a save: the app reloads, empty, with "An assistant created a new project.".
+- `project_open`: the app reloads with the project and "An assistant opened saved.".
+- `view_screenshot` with `include_ui`: "An assistant took a screenshot of the window.".
+- The token appeared in no output, log or saved file.
+
+**F72 (low), found by the check.** The assistant's `project_save` to a new path counts as a replacement under
+fix-round item 5: the same id with a new path. So the app reloads, resets its camera and says "An assistant
+opened saved.". Nothing is lost, but a save should not reload or say "opened". The fix is in `ROADMAP.md`.
+
 ### Part D — the run picker and the new diagnostics defaults (client)
 
 **The run picker.**
