@@ -221,11 +221,13 @@ DESTRUCTIVE_WRITES = frozenset({"source_remove"})
 JOINED_GATED = frozenset({"project_open", "project_new"})
 JOINED_SUMMARY: dict[str, str] = {
     "project_open": (
-        "Open a saved .coypub project file in the app, replacing the project open there, which loses its "
-        "unsaved changes. It reads the file and may fetch the project's online sources again."
+        "Open a saved .coypub project file in the app, replacing the project open there. It reads the file "
+        "and may fetch the project's online sources again. It is refused while the app's project has unsaved "
+        "changes: the user must save that project in the app first."
     ),
     "project_new": (
-        "Replace the project open in the app with an empty one, which loses its unsaved changes."
+        "Replace the project open in the app with an empty one. It is refused while the app's project has "
+        "unsaved changes: the user must save that project in the app first."
     ),
 }
 _JOINED_TOOLS = tuple(spec for spec in READ_TOOLS if spec.tool in JOINED_GATED)

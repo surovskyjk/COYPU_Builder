@@ -244,6 +244,7 @@ func _ready() -> void:
 	EventBus.project_changed.connect(_refresh_status)
 	EventBus.alignments_changed.connect(_refresh_status)
 	EventBus.project_state_changed.connect(_on_project_state_changed)
+	EventBus.project_switched_elsewhere.connect(_on_project_switched_elsewhere)
 	EventBus.camera_changed.connect(_on_camera_changed)
 	EventBus.view_changed.connect(_on_view_changed)
 	EventBus.data_sources_changed.connect(_on_data_sources_changed)
@@ -1171,6 +1172,11 @@ func _on_file_busy_changed(busy: bool) -> void:
 	_ribbon.set_group_enabled(Ribbon.FILE_GROUP, not busy)
 
 
+## A joined connection replaced the backend's project (F70): the File group reloads the scene to mirror it.
+func _on_project_switched_elsewhere() -> void:
+	_project_files.follow_switch()
+
+
 func _on_project_state_changed() -> void:
 	var state := Session.project_state()
 	_window_title = ProjectFiles.window_title(String(state.get("name", "")), bool(state.get("dirty", false)))
@@ -1186,13 +1192,17 @@ static func open_warnings_text(count: int) -> String:
 	return OPEN_WARNING_TEXT if count == 1 else OPEN_WARNINGS_TEXT % count
 
 
-## What a shell says about the switch that made it (T-145 B): the warnings of an open, then a sentence that a failed open, run
-## import or restart left for it (decision 3). The sentence is the more important one, so it is shown last, in the status bar and
-## in the message dialog. A start-up open calls it once its project is open.
+## What a shell says about the switch that made it (T-145 B): the warnings of an open, then the status note of an assistant's switch
+## (F70), then a sentence that a failed open, run import or restart left for it (decision 3). The later one is the more important,
+## so it is shown last, in the status bar, and a failed sentence also in the message dialog. A start-up open calls it once its
+## project is open.
 func show_switch_notices() -> void:
 	var warnings := Session.project_warnings()
 	if not warnings.is_empty():
 		show_message(open_warnings_text(warnings.size()))
+	var status := Session.take_pending_status()
+	if not status.is_empty():
+		show_message(status)
 	var pending := Session.take_pending_message()
 	if not pending.is_empty():
 		_project_files.show_failure(pending)

@@ -254,3 +254,51 @@ func _joined_png() -> PackedByteArray:
 	for sent: Array in _sent:
 		joined.append_array((sent[2] as Dictionary)["png"])
 	return joined
+
+
+## F70: a capture the backend took in full says so once in the status bar, of the view or of the window; a refused one says nothing.
+func _statuses_of(capture: ViewCapture) -> Array[String]:
+	var said: Array[String] = []
+	var record := func(text: String) -> void:
+		said.append(text)
+	EventBus.status_message.connect(record)
+	await capture.capture("note-1", 1600, false)
+	EventBus.status_message.disconnect(record)
+	return said
+
+
+func test_a_capture_the_backend_takes_in_full_says_it_took_a_screenshot_of_the_view() -> void:
+	_refused_part = -1
+	_image = _solid(64, 32)
+	var said := await _statuses_of(_capture_with_seams())
+	assert_int(said.size()).is_equal(1)
+	assert_str(said[0]).is_equal("An assistant took a screenshot of the view.")
+
+
+func test_a_capture_of_the_window_says_it_took_a_screenshot_of_the_window() -> void:
+	_refused_part = -1
+	_image = _solid(64, 32)
+	var said: Array[String] = []
+	var record := func(text: String) -> void:
+		said.append(text)
+	EventBus.status_message.connect(record)
+	assert_bool(await _capture_with_seams().capture("note-2", 1600, true)).is_true()
+	EventBus.status_message.disconnect(record)
+	assert_int(said.size()).is_equal(1)
+	assert_str(said[0]).is_equal("An assistant took a screenshot of the window.")
+
+
+func test_a_refused_part_says_nothing_in_the_status_bar() -> void:
+	_refused_part = 1
+	_image = _noise(1600, 800)
+	var said := await _statuses_of(_capture_with_seams())
+	_refused_part = -1
+	assert_bool(said.is_empty()).is_true()
+
+
+func test_a_capture_that_fails_at_once_says_nothing_in_the_status_bar() -> void:
+	_refused_part = -1
+	_drawable = false
+	var said := await _statuses_of(_capture_with_seams())
+	_drawable = true
+	assert_bool(said.is_empty()).is_true()

@@ -105,7 +105,7 @@ The server pushes an event as an `evt` envelope on the same connection, with the
 
 **Stability**: `experimental`  ·  **Sent by**: the server, never in reply to a request
 
-Sent after a request that changes state, and only when the project's `project_id`, `name`, `path` or `dirty` flag changed. It goes to every connection of the session, so a joined connection sees the app's project change. It follows that request's response on the connection that sent the request. The client updates the title and the unsaved-changes marker from it.
+Sent after a request that changes state, to every connection of the session: after each such request that completes without an error, and after a failed one that still made a change of the project (its `project_id`, `name`, `path` or `dirty` flag moved, or its contents changed). `revision` counts the requests that completed without an error, and the failed ones that made a change, across the session's connections. `by_you` is true in the copy sent to the connection whose request made the change, and false in the copies sent to the others, which then refresh what they show. The copy for the requesting connection follows that request's response on that connection.
 
 **Payload** (the envelope's `result`; the envelope's `id` is empty)
 
@@ -115,6 +115,8 @@ Sent after a request that changes state, and only when the project's `project_id
 | `name` | `str` | required |
 | `path` | `str | None` | required |
 | `dirty` | `bool` | required |
+| `revision` | `int` | required |
+| `by_you` | `bool` | required |
 
 ### `session.ended`
 
@@ -198,7 +200,7 @@ Liveness probe for the client heartbeat (ADR 0003, 2 s interval).
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
-Open a new, empty project, optionally pinning its CRS and base point.
+Open a new, empty project, optionally pinning its CRS and base point. A connection that joined the app's session is refused with `E_BUSY` while the project has unsaved changes: the app's project is then left as it was, so the app must save it first. The refusal is decided at the request's turn in the session's write order.
 
 **Params**
 
@@ -218,6 +220,7 @@ Open a new, empty project, optionally pinning its CRS and base point.
 | `name` | `str` | `'Untitled'` |
 | `path` | `str | None` | `None` |
 | `dirty` | `bool` | `False` |
+| `warnings` | `tuple[str, ...]` | `()` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_FORBIDDEN`
 
@@ -242,6 +245,7 @@ None.
 | `name` | `str` | `'Untitled'` |
 | `path` | `str | None` | `None` |
 | `dirty` | `bool` | `False` |
+| `warnings` | `tuple[str, ...]` | `()` |
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`
 
@@ -268,6 +272,7 @@ Save the current project to a `.coypub` file, atomically: a temporary file besid
 | `name` | `str` | `'Untitled'` |
 | `path` | `str | None` | `None` |
 | `dirty` | `bool` | `False` |
+| `warnings` | `tuple[str, ...]` | `()` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_INTERNAL`, `E_BUSY`, `E_FORBIDDEN`
 
@@ -275,7 +280,7 @@ Save the current project to a `.coypub` file, atomically: a temporary file besid
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
-Open a `.coypub` file, replacing the current project only when the whole file has been read and checked. The file is opened read-only and is never modified by opening it. A file that is not SQLite, has no COYPU Builder `app`, fails SQLite's quick check, or was written by a newer schema is refused with `E_BAD_PARAMS` and the current project stays as it was. An older schema is upgraded in a temporary copy only. Each file source's files are extracted into a new working store, checked against their SHA-256, and read again with the recorded settings. A source whose files the file does not hold, or whose reader or provider fails, opens unavailable with a warning. The warnings of an open are raised again on each open, and are not saved. A file with more than 256 sources is refused, and so is a file source whose input type the project does not hold and whose reader is not installed. Afterwards the project is named after the file and is clean.
+Open a `.coypub` file, replacing the current project only when the whole file has been read and checked. The file is opened read-only and is never modified by opening it. A file that is not SQLite, has no COYPU Builder `app`, fails SQLite's quick check, or was written by a newer schema is refused with `E_BAD_PARAMS` and the current project stays as it was. An older schema is upgraded in a temporary copy only. Each file source's files are extracted into a new working store, checked against their SHA-256, and read again with the recorded settings. A source whose files the file does not hold, or whose reader or provider fails, opens unavailable with a warning. The warnings of an open are raised again on each open, and are not saved. A file with more than 256 sources is refused, and so is a file source whose input type the project does not hold and whose reader is not installed. Afterwards the project is named after the file and is clean. A connection that joined the app's session is refused with `E_BUSY` while the project has unsaved changes, and the project stays as it was. The check is made at the request's turn in the session's write order.
 
 **Params**
 

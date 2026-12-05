@@ -173,7 +173,6 @@ from coypu_builder.protocol.messages import (
     ProjectInfoResult,
     ProjectNewParams,
     ProjectOpenParams,
-    ProjectOpenResult,
     ProjectSaveParams,
     ProjectStateEvent,
     ProviderOriginDTO,
@@ -303,6 +302,7 @@ def _project_info(project: ProjectState) -> ProjectInfoResult:
         name=project.name,
         path=project.path,
         dirty=project.dirty,
+        warnings=_opened_warnings(project.sources),
     )
 
 
@@ -476,32 +476,40 @@ def content_snapshot(session: Session) -> tuple | None:
     )
 
 
-def mark_dirty_after_failure(session: Session, method: str, before: tuple | None) -> None:
-    """A mutating method that failed marks the project dirty only if its contents changed before it failed."""
+def mark_dirty_after_failure(session: Session, method: str, before: tuple | None) -> bool:
+    """A mutating method that failed marks the project dirty only if its contents changed before it failed.
+    Returns whether the contents changed, so the failure path can raise the session's revision (F70)."""
     if method in UNMARKED_METHODS or before is None or session.project is None:
-        return
+        return False
     for old, new in zip(before, content_snapshot(session) or (), strict=True):
         if isinstance(old, dict):
             if old.keys() != new.keys() or any(old[key] is not new[key] for key in old):
                 session.project.dirty = True
-                return
+                return True
         elif old is not new:
             session.project.dirty = True
-            return
+            return True
+    return False
 
 
 def project_state_key(session: Session) -> tuple | None:
     """What the `project.state` event reports: it changes when the project is replaced, renamed, moved or
-    dirtied."""
+    dirtied, and when a completed request raises the session's revision (F70), so each completed change is
+    announced."""
     project = session.project
     if project is None:
         return None
-    return (project.project_id, project.name, project.path, project.dirty)
+    return (session.revision, project.project_id, project.name, project.path, project.dirty)
 
 
-def project_state_event(project: ProjectState) -> ProjectStateEvent:
+def project_state_event(project: ProjectState, *, revision: int, by_you: bool) -> ProjectStateEvent:
     return ProjectStateEvent(
-        project_id=project.project_id, name=project.name, path=project.path, dirty=project.dirty
+        project_id=project.project_id,
+        name=project.name,
+        path=project.path,
+        dirty=project.dirty,
+        revision=revision,
+        by_you=by_you,
     )
 
 
@@ -807,12 +815,7 @@ async def handle_project_open(session: Session, params: dict[str, Any] | None) -
     except BaseException:
         store.discard()  # the new project was not put in place, so its store goes with it
         raise
-    info = _project_info(project)
-    result = ProjectOpenResult(
-        **{field.name: getattr(info, field.name) for field in msgspec.structs.fields(ProjectInfoResult)},
-        warnings=_opened_warnings(entries),
-    )
-    return msgspec.to_builtins(result), {}
+    return msgspec.to_builtins(_project_info(project)), {}
 
 
 def _import_alignments(

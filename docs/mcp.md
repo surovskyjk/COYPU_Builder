@@ -124,9 +124,19 @@ the read-only join cannot write the project even when the table is bypassed. The
 tools need `--allow-writes`, and with it the assistant can change the project open in the app. Undo does not
 exist yet, so the change cannot be reverted from the app.
 
-For now the app follows the assistant's changes only in its title and its unsaved-changes marker. After the
-assistant opens, creates or imports a project, reopen the project in the app, or wait for the follow-up (F70),
-which refreshes the app's panes.
+The app follows the assistant's changes as it follows its own. Its title and unsaved-changes marker follow every
+change. A change inside the open project, such as an import, a rename or a source change, refreshes the app's
+alignments, runs and sources, and the terrain and imagery whose sources changed. Many changes in one frame make one
+refresh, and the status bar then says "An assistant changed the project." The first alignment into an empty project
+moves the camera to the track start, as the app's own first import does. Otherwise the view, the camera and the clock
+stay where they are.
+
+When the assistant opens or creates a project, the app reloads and shows it, as it does after its own open, with the
+open's warnings. The status bar then says "An assistant opened <name>." or, for a new project, "An assistant created
+a new project.". The assistant cannot replace a project that has unsaved changes in the app. `project_open` and
+`project_new` are refused with `E_BUSY` until the user saves that project in the app, so no unsaved work is lost to
+the assistant. The app's own open and new still ask first, as before. When the assistant takes a screenshot, the
+status bar says "An assistant took a screenshot of the view.", or "of the window" for one with the window's interface.
 
 **The private session (no app to join).** When the app is not running, an attached server connects to the
 backend's own session instead. It starts with no project, so the assistant begins with `project_open` (a

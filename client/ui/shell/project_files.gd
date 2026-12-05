@@ -39,6 +39,8 @@ const NO_RECENT_TEXT := "No recent files"
 const NO_LONGER_TEXT := "%s no longer exists"
 const SAVING_TEXT := "Saving %s…"
 const SAVED_TEXT := "Saved %s"
+const ASSISTANT_OPENED_NOTE := "An assistant opened %s."
+const ASSISTANT_CREATED_NOTE := "An assistant created a new project."
 const CLOSING_AFTER_SAVE_TEXT := "Closing when the save finishes"
 const RESTART_DIRTY_TEXT := "The backend restarted, so the project was closed. Changes since the last save are lost."
 const RESTART_CLEAN_TEXT := "The backend restarted, so the project was closed."
@@ -70,6 +72,7 @@ var settings: UserSettings
 var _host: Node
 var _busy := false
 var _reloading := false
+var _follow_pending := false  # a joined switch that waited for the command in flight (F70)
 var _prompting := false
 var _picking := false
 var _saving := false
@@ -403,6 +406,34 @@ func backend_restarted() -> void:
 	_reload()
 
 
+## A joined connection replaced the backend's project (F70): the scene reloads to mirror it, as after an open, with the open's
+## warnings. The project is read with `project.get` and staged with the same call as a failed open's (see [method _after_failure]).
+## The status bar of the reloaded shell says what the assistant did ([method assistant_switch_note]). A command in flight is waited
+## for: the switch is then made when it ends, so it never replaces a project that command is still opening.
+func follow_switch() -> void:
+	if not _begin():
+		_follow_pending = true
+		return
+	var got := await _call("project.get", {})
+	if got.type == "res":
+		var warnings := PackedStringArray(got.result.get("warnings", []))
+		Session.stage_project_switch(got.result, warnings)
+		Session.set_pending_status(assistant_switch_note(got.result))
+		_reload()
+	else:
+		await _after_failure(got, false, false)
+	_end()
+
+
+## The status note of a reload an assistant's switch made (F70): "An assistant created a new project." when the project has no file
+## yet, else "An assistant opened <name>.".
+static func assistant_switch_note(state: Dictionary) -> String:
+	var path: Variant = state.get("path")
+	if path == null or String(path).is_empty():
+		return ASSISTANT_CREATED_NOTE
+	return ASSISTANT_OPENED_NOTE % String(state.get("name", UNTITLED))
+
+
 # --- the switch ----------------------------------------------------------------------------------------------
 
 func _begin() -> bool:
@@ -419,6 +450,9 @@ func _end() -> void:
 		return
 	_busy = false
 	busy_changed.emit(false)
+	if _follow_pending:
+		_follow_pending = false
+		follow_switch.call_deferred()
 
 
 func _confirm_discard() -> bool:

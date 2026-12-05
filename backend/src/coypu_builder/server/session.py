@@ -297,6 +297,9 @@ class Session:
     # The last state change of any connection: every change of the session waits for it, in arrival order.
     write_tail: asyncio.Future | None = field(default=None, repr=False)
     ended: bool = False  # the app connection closed: joined connections are refused from then on
+    # The changes of the session, whichever connection made them: completed requests, and failed ones that
+    # changed the project (F70). `project.state` carries it.
+    revision: int = 0
     # How the app connection is sent a frame, while it holds this session (T-146, Part B). None when no app is
     # attached, so a capture has no one to ask.
     app_send: Callable[[bytes], None] | None = field(default=None, repr=False)

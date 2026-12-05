@@ -96,12 +96,18 @@ async def _dispatch(session: Session, envelope: Envelope) -> bytes:
         response = Envelope(
             v=PROTOCOL_VERSION, id=envelope.id, type="res", method=envelope.method, result=result, blobs=refs
         )
-        return encode_frame(response, tail)
+        frame = encode_frame(response, tail)
+        if MUTATES.get(envelope.method):
+            session.revision += 1  # F70: only a completed change counts; a failed one raises nothing
+        return frame
     except ProtocolError as exc:
-        mark_dirty_after_failure(session, envelope.method, before)  # a partial change still counts (T-145)
+        # a partial change still counts (T-145)
+        if mark_dirty_after_failure(session, envelope.method, before):
+            session.revision += 1  # F70: and so does its announcement, to the other members
         return _error_frame(envelope.id, envelope.method, exc.code, exc.message)
     except Exception as exc:
-        mark_dirty_after_failure(session, envelope.method, before)
+        if mark_dirty_after_failure(session, envelope.method, before):
+            session.revision += 1
         log.error(
             "handler %s failed: %s: %s", envelope.method, type(exc).__name__, exc, exc_info=exc.__traceback__
         )
@@ -187,20 +193,47 @@ async def _pause_reads(conn: Connection) -> None:
         await conn.drained.wait()
 
 
-def _broadcast(session: Session, frame: bytes) -> None:
-    """Queue an event on every connection of `session`. A connection that has closed is no longer a member."""
+def _announce_change(session: Session, requester: Connection) -> None:
+    """Queue the `project.state` event of a change that `requester` made (F70): `by_you` is true in its copy
+    and false in the copy of every other member of the session. Each copy is one frame, queued like any other.
+    A connection that has closed is no longer a member."""
+    project = session.project
+    own = _event_frame(project_state_event(project, revision=session.revision, by_you=True))
+    others = _event_frame(project_state_event(project, revision=session.revision, by_you=False))
     for member in list(session.members):
-        _send(member, frame)
+        _send(member, own if member is requester else others)
+
+
+UNSAVED_WORK_MESSAGE = "the app's project has unsaved changes; save it in the app, then ask again"
+# a joined connection may not discard unsaved work
+REPLACING_METHODS = frozenset({"project.open", "project.new"})
+
+
+def _refused_for_unsaved_work(conn: Connection, session: Session, method: str) -> bool:
+    """A joined connection's `project.open` or `project.new` is refused while the project is dirty (F70): only
+    the app's own connection may replace unsaved work, after its prompt."""
+    project = session.project
+    if not conn.join or method not in REPLACING_METHODS or project is None:
+        return False
+    return project.dirty
 
 
 async def _reply(conn: Connection, session: Session, envelope: Envelope) -> None:
     """One request's reply.
+    The refusal of `_refused_for_unsaved_work` is decided here, after the request's wait in the write order
+    and before `_dispatch`. Nothing awaits between the check and the dispatch. A write ahead of this one has
+    replied already, since its `finished` future is set after its `_reply`, so no change lands in between. A
+    refused request runs no handler: no revision, no dirty mark and no `project.state`.
     A request that changes state is followed by a `project.state` event, to every connection of the session,
-    if the project's identity, name, path or dirty flag changed (ADR 0003, T-145)."""
+    when its completed change or the project's identity, name, path or dirty flag moved (ADR 0003, T-145,
+    F70)."""
+    if _refused_for_unsaved_work(conn, session, envelope.method):
+        _send(conn, _error_frame(envelope.id, envelope.method, ErrorCode.BUSY, UNSAVED_WORK_MESSAGE))
+        return
     before = project_state_key(session)
     _send(conn, await _dispatch(session, envelope))
     if MUTATES.get(envelope.method) and project_state_key(session) != before and session.project is not None:
-        _broadcast(session, _event_frame(project_state_event(session.project)))
+        _announce_change(session, conn)
 
 
 def _set_done(future: asyncio.Future) -> None:

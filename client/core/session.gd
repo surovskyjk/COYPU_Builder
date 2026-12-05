@@ -70,6 +70,8 @@ var _project_state: Dictionary = {"project_id": "", "name": UNTITLED_NAME, "path
 var _project_warnings := PackedStringArray()
 ## A sentence to show on the next shell, once a reload has replaced the scene that failed to show it (T-145 B).
 var _pending_message := ""
+## A status note the next shell shows once, after a reload that an assistant's change made (F70). Not a failure: no dialog.
+var _pending_status := ""
 ## The `--project` of the command line, taken once per process (T-145 B). Null until first asked.
 var _startup_project: Variant = null
 
@@ -88,8 +90,17 @@ var _source_request_override := Callable()
 var _source_details: Dictionary = {}
 ## Bumped by every drop, so a `source.get` reply in flight across a drop is not stored (T-143).
 var _source_detail_generation := 0
+## Test seam (F70): `(method: String, params: Dictionary) -> IpcEnvelope or null`, asked first for `project.get` and `run.list`,
+## the requests of a refresh of the mirror. Nothing in the application sets it.
+var _mirror_request_override := Callable()
+## Whether a refresh of the mirror is queued for this frame (F70): every `project.state` of one frame makes one refresh.
+var _refresh_queued := false
+## Whether a switch to another project is announced this frame (F70): every replacing `project.state` of one frame makes one reload.
+var _switch_queued := false
 
 const UNTITLED_NAME := "Untitled"
+## The status note of a change an assistant made inside the open project (F70).
+const ASSISTANT_CHANGED_NOTE := "An assistant changed the project."
 
 
 func _ready() -> void:
@@ -215,6 +226,17 @@ func take_pending_message() -> String:
 	return text
 
 
+## A status note for the next shell, shown once with `show_message` (F70). Unlike [method set_pending_message] it opens no dialog.
+func set_pending_status(text: String) -> void:
+	_pending_status = text
+
+
+func take_pending_status() -> String:
+	var text := _pending_status
+	_pending_status = ""
+	return text
+
+
 ## The `--project` of the command line, returned the first time only (T-145 B): a scene reload must not open it again.
 func take_startup_project() -> String:
 	if _startup_project == null:
@@ -227,18 +249,21 @@ func take_startup_project() -> String:
 ## Coroutine. The runs of the current project (`run.list`) into [method runs]. Emits [signal EventBus.runs_changed] when
 ## there are any. A project with no project open is not an error: the list is empty.
 func fetch_runs() -> bool:
-	var envelope := await Backend.request("run.list", {})
+	var started := _project_id
+	var envelope := await _mirror_request("run.list", {})
+	if _project_id != started:
+		return true  # the project was replaced while the list was read: its reply is not stored (F70)
 	if envelope.type != "res":
 		if envelope.error.get("code", "") != "E_NO_PROJECT":
 			EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), envelope.error.get("message", ""))
 			return false
-		_runs.clear()
-		return true
+	var before := _runs.duplicate(true)
 	_runs.clear()
-	for entry: Variant in envelope.result.get("runs", []):
-		if entry is Dictionary:
-			_runs.append(entry)
-	if not _runs.is_empty():
+	if envelope.type == "res":
+		for entry: Variant in envelope.result.get("runs", []):
+			if entry is Dictionary:
+				_runs.append(entry)
+	if _runs != before:
 		EventBus.runs_changed.emit()
 	return true
 
@@ -651,10 +676,103 @@ func set_import_coypu_result(result: Dictionary) -> void:
 	EventBus.runs_changed.emit()
 
 
-## A `project.state` event from the backend (ADR 0003): the title and the unsaved-changes marker follow it.
+## A `project.state` event from the backend (ADR 0003): the title and the unsaved-changes marker follow it. A change another
+## connection made (`by_you` false, F70) also brings the panes up to date. Another project (another id, or the same id at another
+## path) is switched to, as on open; the same project is read again, once per frame. An event without `by_you` (an older backend)
+## is taken as this app's own.
 func _on_backend_event(envelope: IpcEnvelope) -> void:
-	if envelope.method == "project.state":
-		set_project_state(envelope.result)
+	if envelope.method != "project.state":
+		return
+	var replaced := _names_another_project(envelope.result)
+	set_project_state(envelope.result)
+	if bool(envelope.result.get("by_you", true)):
+		return
+	if replaced:
+		_queue_switch()
+	else:
+		_queue_refresh()
+
+
+## Whether a `project.state` names another project than the mirror's: another id, or the same id at another path, as a copy of the
+## same file opened is (F70). Read before the state is set, which replaces the mirror's path.
+func _names_another_project(state: Dictionary) -> bool:
+	return String(state.get("project_id", "")) != _project_id or state.get("path") != _project_state.get("path")
+
+
+func _queue_refresh() -> void:
+	if _refresh_queued:
+		return
+	_refresh_queued = true
+	_run_queued_refresh.call_deferred()
+
+
+func _run_queued_refresh() -> void:
+	_refresh_queued = false
+	await refresh_mirror()
+
+
+## Announces, once per frame, that another project replaced the backend's (F70): the File group reloads the scene to mirror it.
+func _queue_switch() -> void:
+	if _switch_queued:
+		return
+	_switch_queued = true
+	_run_queued_switch.call_deferred()
+
+
+func _run_queued_switch() -> void:
+	_switch_queued = false
+	EventBus.project_switched_elsewhere.emit()
+
+
+## Coroutine (F70). Reads the project again after a joined connection changed it, the project's id unchanged. The mirror takes
+## the new project state and alignments; each list that changed is told to its panes: the alignments
+## ([signal EventBus.alignments_changed]), the runs and the sources ([signal EventBus.source_list_changed], which the terrain
+## relists on). Ground profiles go when the sources changed. The view, the camera and the clock are left alone, and the selection
+## goes only when its object is gone. A base point that moved is a switch instead: the terrain is placed against it. Each await is
+## followed by a check that the project is still the one read, so a late reply never writes into another project. A refresh that
+## completes shows [constant ASSISTANT_CHANGED_NOTE] once.
+func refresh_mirror() -> void:
+	var started := _project_id
+	var got := await _mirror_request("project.get", {})
+	if _project_id != started:
+		return  # the project was replaced meanwhile: its own `project.state` reloads the shell
+	if got.type != "res":
+		var code := String(got.error.get("code", "E_INTERNAL"))
+		if code != "E_NO_PROJECT" and code != "E_NO_SESSION":
+			EventBus.backend_error.emit(code, String(got.error.get("message", "")))
+		return
+	if String(got.result.get("project_id", "")) != started:
+		return
+	if got.result.get("base_point") != _project_info.get("base_point"):
+		_queue_switch()
+		return
+	var alignments_before := _alignments.duplicate(true)
+	var sources_before := _sources.duplicate(true)
+	_mirror_project(got.result)
+	if _alignments != alignments_before:
+		EventBus.alignments_changed.emit()
+	await fetch_runs()
+	if _project_id != started:
+		return
+	await _fetch_sources(false)
+	if _project_id != started:
+		return
+	if _sources != sources_before:
+		_clear_ground_profiles()
+	EventBus.status_message.emit(ASSISTANT_CHANGED_NOTE)
+
+
+## Test seam (F70): see [member _mirror_request_override]. An invalid Callable restores the backend.
+func set_mirror_request_override(override: Callable) -> void:
+	_mirror_request_override = override
+
+
+func _mirror_request(method: String, params: Dictionary) -> IpcEnvelope:
+	if _mirror_request_override.is_valid():
+		var replaced: Variant = await _mirror_request_override.call(method, params)
+		if replaced is IpcEnvelope:
+			return replaced
+	return await Backend.request(method, params)
 
 
 ## Clears every cache that belongs to one project (T-145 B): the alignment, run and trainset tables, the ground profiles, the
@@ -719,6 +837,12 @@ func _source_request(method: String, params: Dictionary) -> IpcEnvelope:
 ## A second fetch started while one is in flight supersedes it: the older reply is dropped. A project that is not open is not
 ## an error, and the list is then empty. Returns false on an error, which goes to [signal EventBus.backend_error].
 func fetch_sources() -> bool:
+	return await _fetch_sources(true)
+
+
+## [method fetch_sources]. With `emit_unchanged` false, [signal EventBus.source_list_changed] is left out when the list is the
+## same as before (F70: a refresh tells the terrain only of a change).
+func _fetch_sources(emit_unchanged: bool) -> bool:
 	_sources_generation += 1
 	var generation := _sources_generation
 	var envelope := await _source_request("source.list", {})
@@ -732,11 +856,13 @@ func fetch_sources() -> bool:
 			return true
 		EventBus.backend_error.emit(code, envelope.error.get("message", ""))
 		return false
+	var before := _sources.duplicate(true)
 	_sources.clear()
 	for entry: Variant in envelope.result.get("sources", []):
 		if entry is Dictionary:
 			_sources.append(entry)
-	_after_sources_replaced()
+	if emit_unchanged or _sources != before:
+		_after_sources_replaced()
 	return true
 
 

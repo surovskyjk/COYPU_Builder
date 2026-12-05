@@ -9,6 +9,7 @@ connection of one session run in one order. When the app connection closes, its 
 from __future__ import annotations
 
 import asyncio
+import inspect
 import logging
 import secrets
 import threading
@@ -1106,3 +1107,270 @@ async def test_a_joined_outbox_holds_exactly_joined_send_queue_frames_and_the_ne
     assert conn.overflowed
     await conn.closing
     assert socket.closed == [server_app.OVERFLOW_CLOSE_CODE]
+
+
+# --- F70: the app is told of a joined connection's change, and the change raises the revision --------------
+
+
+async def _state_event(link: Link, *, by_you: bool, revision: int | None = None) -> Envelope:
+    """The next `project.state` with `by_you`, and with `revision` when one is named."""
+    while True:
+        event = await link.event("project.state")
+        if event.result["by_you"] is by_you and (revision is None or event.result["revision"] == revision):
+            return event
+
+
+async def test_a_joined_change_is_announced_by_you_false_to_the_app_and_true_to_its_writer(
+    server_url, tmp_path, project_stores_in_tmp
+):
+    stack: list = []
+    try:
+        app = await _app(server_url, stack)
+        assert (await _state_event(app, by_you=True, revision=1)).result["revision"] == 1
+        writer = await _connect(server_url, {"join": "app", "scope": "full"}, stack)
+
+        imported = await writer.call("import.landxml", {"path": str(KRALUPY_XML), "crs": "EPSG:5514"})
+        assert imported.type == "res", imported.error
+
+        seen_by_app = await _state_event(app, by_you=False, revision=2)
+        seen_by_writer = await _state_event(writer, by_you=True, revision=2)
+        assert seen_by_app.result["project_id"] == seen_by_writer.result["project_id"]
+        assert seen_by_app.result["dirty"] is True and seen_by_writer.result["dirty"] is True
+    finally:
+        await _close_all(stack)
+
+
+async def test_a_failed_change_raises_no_revision(server_url):
+    stack: list = []
+    try:
+        app = await _app(server_url, stack)
+        first = await _state_event(app, by_you=True, revision=1)
+        assert first.result["revision"] == 1
+
+        failed = await app.call("alignment.update", {"alignment_id": "no-such-alignment", "name": "x"})
+        assert failed.type == "err"
+
+        assert (await app.call("project.new", {"crs": "EPSG:5514"})).type == "res"
+        # The next event is the one of the change that completed: a new project, the second revision. A failed
+        # request that raised a revision would have sent an event first, for the old project.
+        after = await _state_event(app, by_you=True)
+        assert after.result["project_id"] != first.result["project_id"]
+        assert after.result["revision"] == 2
+    finally:
+        await _close_all(stack)
+
+
+# --- F70, fix round: a joined open or new is refused over unsaved work; a change reaches each member once ---
+
+UNSAVED_REFUSAL = "the app's project has unsaved changes; save it in the app, then ask again"
+
+
+def _import_request(request_id: str) -> bytes:
+    return _req(request_id, "import.landxml", {"path": str(KRALUPY_XML), "crs": "EPSG:5514"})
+
+
+async def _joined_changes(link: Link) -> list[Envelope]:
+    """The `project.state` events `link` has read. A ping reads every event queued before it."""
+    await link.call("session.ping", {})
+    return [envelope for envelope in link.events if envelope.method == "project.state"]
+
+
+async def test_a_joined_open_is_refused_while_the_app_project_has_unsaved_changes(server_url, tmp_path):
+    stack: list = []
+    try:
+        app = await _app(server_url, stack)
+        target = tmp_path / "kept.coypub"
+        assert (
+            await app.call("import.landxml", {"path": str(KRALUPY_XML), "crs": "EPSG:5514"})
+        ).type == "res"
+        assert (await app.call("project.save", {"path": str(target)})).type == "res"
+        assert (
+            await app.call("import.landxml", {"path": str(KRALUPY_XML), "crs": "EPSG:5514"})
+        ).type == "res"
+        before = (await app.call("project.get")).result
+        assert before["dirty"] is True
+        writer = await _connect(server_url, {"join": "app", "scope": "full"}, stack)
+        app.events.clear()
+        writer.events.clear()
+
+        refused = await writer.call("project.open", {"path": str(target)})
+
+        assert _code(refused) == ErrorCode.BUSY.value
+        assert refused.error.message == UNSAVED_REFUSAL
+        assert (await app.call("project.get")).result == before  # the project is as it was
+        assert await _joined_changes(app) == []  # a refusal sends no `project.state`, to either member
+        assert await _joined_changes(writer) == []
+    finally:
+        await _close_all(stack)
+
+
+async def test_a_joined_new_is_refused_while_the_app_project_has_unsaved_changes(server_url):
+    stack: list = []
+    try:
+        app = await _app(server_url, stack)
+        assert (
+            await app.call("import.landxml", {"path": str(KRALUPY_XML), "crs": "EPSG:5514"})
+        ).type == "res"
+        before = (await app.call("project.get")).result
+        writer = await _connect(server_url, {"join": "app", "scope": "full"}, stack)
+
+        refused = await writer.call("project.new", {"crs": "EPSG:4326"})
+
+        assert _code(refused) == ErrorCode.BUSY.value
+        assert (await app.call("project.get")).result == before
+    finally:
+        await _close_all(stack)
+
+
+async def test_a_joined_open_over_a_clean_project_goes_ahead_and_the_app_is_told_by_you_false(
+    server_url, tmp_path
+):
+    stack: list = []
+    try:
+        app = await _app(server_url, stack)
+        target = tmp_path / "other.coypub"
+        assert (
+            await app.call("import.landxml", {"path": str(KRALUPY_XML), "crs": "EPSG:5514"})
+        ).type == "res"
+        assert (await app.call("project.save", {"path": str(target)})).type == "res"
+        replaced = await app.call("project.new", {"crs": "EPSG:5514"})
+        assert replaced.type == "res" and (await app.call("project.get")).result["dirty"] is False
+        writer = await _connect(server_url, {"join": "app", "scope": "full"}, stack)
+
+        opened = await writer.call("project.open", {"path": str(target)})
+
+        assert opened.type == "res", opened.error
+        seen_by_app = await _state_event(app, by_you=False)
+        seen_by_writer = await _state_event(writer, by_you=True)
+        assert (
+            seen_by_app.result["project_id"] == opened.result["project_id"] != replaced.result["project_id"]
+        )
+        assert seen_by_app.result["dirty"] is False
+        assert seen_by_writer.result["project_id"] == opened.result["project_id"]
+    finally:
+        await _close_all(stack)
+
+
+async def test_a_joined_open_queued_behind_the_apps_write_that_dirties_the_project_is_refused_at_its_turn(
+    server_url, tmp_path, monkeypatch
+):
+    order: list[str] = []
+    real_import = handlers.DISPATCH["import.landxml"]
+
+    async def slow_import(session, params):
+        order.append("import")
+        await asyncio.sleep(0.3)
+        outcome = real_import(session, params)
+        return await outcome if inspect.isawaitable(outcome) else outcome
+
+    monkeypatch.setitem(handlers.DISPATCH, "import.landxml", slow_import)
+    stack: list = []
+    try:
+        app = await _app(server_url, stack)
+        writer = await _connect(server_url, {"join": "app", "scope": "full"}, stack)
+        await app.ws.send(_import_request("imp"))
+        await _until(lambda: order == ["import"])
+        # clean on arrival, dirty at its turn: a check made on arrival would let it reach the handler
+        await writer.ws.send(_req("open", "project.open", {"path": str(tmp_path / "never.coypub")}))
+
+        refused = await writer.reply("open")
+
+        assert _code(refused) == ErrorCode.BUSY.value
+        assert (await app.reply("imp")).type == "res"
+        assert (await app.call("project.get")).result["dirty"] is True
+    finally:
+        await _close_all(stack)
+
+
+async def test_a_failed_import_that_changed_a_dirty_project_tells_the_app(server_url, monkeypatch):
+    stack: list = []
+    try:
+        app = await _app(server_url, stack)
+        assert (
+            await app.call("import.landxml", {"path": str(KRALUPY_XML), "crs": "EPSG:5514"})
+        ).type == "res"
+        assert (await _state_event(app, by_you=True, revision=2)).result["dirty"] is True
+        real_import = handlers.DISPATCH["import.landxml"]
+
+        async def partial_import(session, params):
+            outcome = real_import(session, params)
+            if inspect.isawaitable(outcome):
+                await outcome
+            raise handlers.ProtocolError(ErrorCode.BAD_PARAMS, "the import stopped after its change")
+
+        monkeypatch.setitem(handlers.DISPATCH, "import.landxml", partial_import)
+        writer = await _connect(server_url, {"join": "app", "scope": "full"}, stack)
+
+        failed = await writer.call("import.landxml", {"path": str(KRALUPY_XML), "crs": "EPSG:5514"})
+
+        assert _code(failed) == ErrorCode.BAD_PARAMS.value
+        seen_by_app = await _state_event(app, by_you=False, revision=3)
+        assert seen_by_app.result["dirty"] is True
+    finally:
+        await _close_all(stack)
+
+
+async def test_a_failure_with_no_change_into_a_dirty_project_raises_no_revision(server_url):
+    stack: list = []
+    try:
+        app = await _app(server_url, stack)
+        assert (
+            await app.call("import.landxml", {"path": str(KRALUPY_XML), "crs": "EPSG:5514"})
+        ).type == "res"
+        first = await _state_event(app, by_you=True, revision=2)
+        writer = await _connect(server_url, {"join": "app", "scope": "full"}, stack)
+
+        failed = await writer.call("alignment.update", {"alignment_id": "no-such-alignment", "name": "x"})
+        assert failed.type == "err"
+
+        assert (await app.call("project.new", {"crs": "EPSG:5514"})).type == "res"
+        after = await _state_event(app, by_you=True)
+        assert after.result["project_id"] != first.result["project_id"]
+        assert after.result["revision"] == 3
+    finally:
+        await _close_all(stack)
+
+
+async def test_an_app_change_is_announced_by_you_false_to_a_joined_connection(server_url):
+    stack: list = []
+    try:
+        app = await _app(server_url, stack)
+        writer = await _connect(server_url, {"join": "app", "scope": "full"}, stack)
+        assert (
+            await app.call("import.landxml", {"path": str(KRALUPY_XML), "crs": "EPSG:5514"})
+        ).type == "res"
+
+        seen_by_writer = await _state_event(writer, by_you=False, revision=2)
+        assert seen_by_writer.result["dirty"] is True
+    finally:
+        await _close_all(stack)
+
+
+async def test_each_change_reaches_each_member_exactly_once(server_url, tmp_path):
+    stack: list = []
+    try:
+        app = await _app(server_url, stack)  # revision 1
+        writer = await _connect(server_url, {"join": "app", "scope": "full"}, stack)
+        assert (
+            await app.call("import.landxml", {"path": str(KRALUPY_XML), "crs": "EPSG:5514"})
+        ).type == "res"
+        assert (await writer.call("project.save", {"path": str(tmp_path / "once.coypub")})).type == "res"
+        assert (await app.call("project.new", {"crs": "EPSG:5514"})).type == "res"
+
+        app_changes = await _joined_changes(app)
+        writer_changes = await _joined_changes(writer)
+
+        # the app's changes are its `by_you` copies, and the writer's save is the app's `by_you` false copy
+        assert [(e.result["revision"], e.result["by_you"]) for e in app_changes] == [
+            (1, True),
+            (2, True),
+            (3, False),
+            (4, True),
+        ]
+        assert [(e.result["revision"], e.result["by_you"]) for e in writer_changes] == [
+            (2, False),
+            (3, True),
+            (4, False),
+        ]
+    finally:
+        await _close_all(stack)

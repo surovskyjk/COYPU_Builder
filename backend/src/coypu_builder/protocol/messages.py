@@ -127,6 +127,7 @@ class ProjectInfoResult(msgspec.Struct, frozen=True):
     name: str = "Untitled"  # the file's stem once saved or opened (T-145)
     path: str | None = None  # the project file, absolute; None until saved or opened
     dirty: bool = False  # changed since the last save or open
+    warnings: tuple[str, ...] = ()  # the warnings of the open that made the project, raised again (F70)
 
 
 class ProjectSaveParams(msgspec.Struct, frozen=True):
@@ -138,7 +139,7 @@ class ProjectOpenParams(msgspec.Struct, frozen=True):
 
 
 class ProjectOpenResult(ProjectInfoResult, frozen=True):
-    warnings: tuple[str, ...] = ()  # the open's warnings: a source unavailable, or re-read differently
+    """The result of `project.open`: the project's state, with the open's warnings."""
 
 
 class ProjectStateEvent(msgspec.Struct, frozen=True):
@@ -146,6 +147,8 @@ class ProjectStateEvent(msgspec.Struct, frozen=True):
     name: str
     path: str | None
     dirty: bool
+    revision: int  # the session's count of the changes made, completed or failed with a change (F70)
+    by_you: bool  # true in the copy for the connection whose request made the change (F70)
 
 
 # --- view.* (T-146, Part B: the live screenshot) ------------------------------------------------------------
@@ -870,7 +873,12 @@ METHODS: tuple[MethodSpec, ...] = (
     ),
     MethodSpec(
         name="project.new",
-        summary="Open a new, empty project, optionally pinning its CRS and base point.",
+        summary=(
+            "Open a new, empty project, optionally pinning its CRS and base point. A connection that joined "
+            "the app's session is refused with `E_BUSY` while the project has unsaved changes: the app's "
+            "project is then left as it was, so the app must save it first. The refusal is decided at the "
+            "request's turn in the session's write order."
+        ),
         stability=Stability.EXPERIMENTAL,
         mutates=True,
         params=ProjectNewParams,
@@ -928,7 +936,9 @@ METHODS: tuple[MethodSpec, ...] = (
             "a warning. The warnings of an open are raised again on each open, and are not saved. A file "
             "with more than 256 sources is refused, and so is a file source whose input type the project "
             "does not hold and whose reader is not installed. Afterwards the project is named after the file "
-            "and is clean."
+            "and is clean. A connection that joined the app's session is refused with `E_BUSY` while the "
+            "project has unsaved changes, and the project stays as it was. The check is made at the "
+            "request's turn in the session's write order."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=True,
@@ -1662,10 +1672,14 @@ EVENTS: tuple[EventSpec, ...] = (
     EventSpec(
         name="project.state",
         summary=(
-            "Sent after a request that changes state, and only when the project's `project_id`, `name`, "
-            "`path` or `dirty` flag changed. It goes to every connection of the session, so a joined "
-            "connection sees the app's project change. It follows that request's response on the connection "
-            "that sent the request. The client updates the title and the unsaved-changes marker from it."
+            "Sent after a request that changes state, to every connection of the session: after each such "
+            "request that completes without an error, and after a failed one that still made a change of the "
+            "project (its `project_id`, `name`, `path` or `dirty` flag moved, or its contents changed). "
+            "`revision` counts the requests that completed without an error, and the failed ones that made a "
+            "change, across the session's connections. "
+            "`by_you` is true in the copy sent to the connection whose request made the change, and false in "
+            "the copies sent to the others, which then refresh what they show. The copy for the requesting "
+            "connection follows that request's response on that connection."
         ),
         stability=Stability.EXPERIMENTAL,
         payload=ProjectStateEvent,

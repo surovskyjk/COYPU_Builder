@@ -195,7 +195,14 @@ async def test_project_state_event_is_sent_on_change(server_url, tmp_path):
         imported, _ = await client.call("i", "import.coypu", {"path": str(KRALUPY_COYPU)})
         assert imported.type == "res"
         changed = await client.event()  # after the import's response, and only then
-        assert changed.result == {"project_id": project_id, "name": "Untitled", "path": None, "dirty": True}
+        assert changed.result == {
+            "project_id": project_id,
+            "name": "Untitled",
+            "path": None,
+            "dirty": True,
+            "revision": 2,
+            "by_you": True,
+        }
 
         await client.call("s", "project.save", {"path": str(target)})
         saved = await client.event()
@@ -204,6 +211,8 @@ async def test_project_state_event_is_sent_on_change(server_url, tmp_path):
             "name": "event",
             "path": str(target),
             "dirty": False,
+            "revision": 3,
+            "by_you": True,
         }
 
         missing, _ = await client.call("bad", "import.coypu", {"path": str(tmp_path / "missing.coypu")})
@@ -500,6 +509,8 @@ async def test_a_source_without_stored_files_opens_unavailable_and_is_kept(serve
         await client.new_project()
         opened = await client.ok("o", "project.open", {"path": str(target)})
         assert opened["warnings"] == [notice]
+        # project.get reports the open's warnings too, so a joined connection can show them (F70)
+        assert (await client.ok("g", "project.get"))["warnings"] == [notice]
         listed = await client.ok("l2", "source.list")
         assert [s["available"] for s in listed["sources"]] == [False]
         source_id = listed["sources"][0]["id"]
@@ -1065,7 +1076,9 @@ def test_a_sqlite_file_without_the_project_table_is_not_a_project(tmp_path):
 
 
 def test_the_event_frame_is_the_registered_project_state_event():
-    event = handlers.project_state_event(ProjectState(project_id="p", name="x", path=None, dirty=True))
+    event = handlers.project_state_event(
+        ProjectState(project_id="p", name="x", path=None, dirty=True), revision=1, by_you=True
+    )
     envelope, _tail = decode_frame(server_app._event_frame(event))
     spec = EVENTS[0]
     assert (envelope.type, envelope.method, envelope.id) == ("evt", spec.name, "")
