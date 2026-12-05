@@ -1319,6 +1319,78 @@ started with `--allow-writes` drove it through the MCP server, and the window wa
 fix-round item 5: the same id with a new path. So the app reloads, resets its camera and says "An assistant
 opened saved.". Nothing is lost, but a save should not reload or say "opened". The fix is in `ROADMAP.md`.
 
+### F72 — a save is not a replacement (the architect, 2026-12-05)
+
+**Today.** The client takes a `project.state` with `by_you: false` as a replacement when the id **or the path**
+differs from its mirror's (F70 fix round, item 5). An assistant's `project_save` to a new path looks just like
+opening a copy of the file, so the app reloads, resets its camera and says "An assistant opened <name>.".
+
+**The change.**
+- **The backend.**
+  - `Session.epoch: int = 0` rises by one when a `project.open` or `project.new` completes, whichever
+    connection sent it. Nothing else raises it.
+  - `ProjectStateEvent` and `ProjectInfoResult` gain `epoch: int`. The mirror then knows the epoch from
+    `project.get` as well as from each event.
+- **The client.**
+  - A `project.state` with `by_you: false` is a replacement when its `project_id` or its `epoch` differs from
+    the mirror's. That replaces the path rule.
+  - With the same id and the same epoch, a new path is a save. The title and the mirror's path follow, nothing
+    reloads, and the status bar says "An assistant saved the project.".
+  - An event without `epoch` (an older backend) keeps the path rule.
+  - Any other change refreshes, as today.
+  - `by_you: true` behaves as today.
+
+**Acceptance (F72).**
+1. **Backend.**
+   - The epoch rises on a completed `project.open` and `project.new`, not on a failed one, and not on any
+     other method, `project.save` included.
+   - The event and `project.get` carry it.
+2. **Client unit tests.**
+   - A save: the same id and epoch with a new path gives no reload, a new title and the save note.
+   - A same-id open: a new epoch gives a reload and the opened note.
+   - The fallback without `epoch` still applies the path rule.
+3. **The windowed check** (the architect): an assistant's `project_save` to a new path leaves the 3D view
+   identical pixel for pixel and shows "An assistant saved the project.". Its `project_open` of that file
+   reloads with "An assistant opened <name>.".
+4. No regressions. `docs/protocol/ipc.md` is regenerated, and `docs/mcp.md` mentions the save note.
+
+### F72 — verified (the architect, 2026-12-05)
+
+**Deviations accepted.**
+- The epoch is raised in the handlers (`_replaced`), so the reply of `project.open` and `project.new` carries
+  the new epoch.
+- `project_wire._strip` drops `epoch`, which is session state, not file content.
+- `ProjectInfoResult.epoch` and `ProjectStateEvent.epoch` are required fields.
+- `_save_noted` keeps a refresh in the same frame from adding a "changed" note.
+
+**Added in the same round.** A save to the project's own path is also a save: same id, epoch and path, with
+`dirty` going from true to false.
+
+**Mutants.** 15 were killed. One equivalent mutant survives: `epoch` dropped from `project_state_key`, which is
+covered because an open always raises the revision.
+
+**The worker's rule incident.** Its first client run did not isolate `LOCALAPPDATA`, so a test backend wrote its
+record into the user's real runtime folder. That record may be stale after its forced stop. The question went to
+the user, and F73 records the fix.
+
+**The architect's runs.** The client suite ran isolated: `LOCALAPPDATA` pointed at a scratch folder, and no record
+was left.
+- Backend: 1465 passed and 5 skipped with the `mcp` extra; 1377 passed and 6 skipped without it.
+- Client: 1044 of 1044 executed, with 0 orphans.
+- ruff, the protocol-docs check and the goldens are clean.
+
+**The windowed check.** An assistant started with `--allow-writes` drove the app through the MCP server. Each step
+was checked against a Windows grab of the window.
+
+| Step | 3D view | Title | Status note |
+|---|---|---|---|
+| `project_save` to a new path | identical pixel for pixel | follows | "An assistant saved the project." |
+| a rename | identical pixel for pixel | — | "An assistant changed the project." |
+| `project_save` to its own file | identical pixel for pixel | — | "An assistant saved the project." |
+| `project_open` of the same file | reloads | — | "An assistant opened saved72." |
+
+The token appeared in no output or log.
+
 ### Part D — the run picker and the new diagnostics defaults (client)
 
 **The run picker.**
