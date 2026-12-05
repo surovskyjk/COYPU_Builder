@@ -1,0 +1,58 @@
+# COYPU Builder — uživatelská příručka
+
+[English](../en/index.md) · [Volba jazyka](../README.md)
+
+## Co je COYPU Builder
+
+COYPU Builder zobrazuje železniční trasu ve 3D a přehrává po ní simulovanou jízdu vlaku. Otevřete trasu
+(LandXML) nebo celý projekt programu COYPU s jízdou (`.coypu`) a Builder sestaví kolej, postaví na ni vlak a
+pohybuje jím přesně tak, jak jízdu vypočetla simulace: ve správný čas na správném místě, s převýšením a sklonem.
+Kolem trati můžete doplnit terén a letecké snímky z vlastních souborů nebo z online služeb, zobrazit podélný
+řez terénem pod tratí se zářezy a násypy a exportovat obálku koridoru kolem trati jako polygon pro práci v GIS.
+
+Aplikace má dvě části, které se spouštějí společně:
+
+- **klient** — aplikace v Godotu 4.7: okno, 3D pohled, kamery a panely;
+- **backend** — služba v Pythonu 3.13: čte soubory, počítá geometrii a uchovává projekt. Backend funguje
+  i samostatně jako program pro příkazový řádek.
+
+> **Vývojové sestavení.** COYPU Builder je v rané fázi vývoje. Nemá instalátor ani zveřejněné vydání:
+> spouští se ze zdrojového kódu, jak popisuje kapitola 1. Příručka popisuje jen to, co v kódu dnes funguje.
+> Uživatelské rozhraní je pouze anglické, proto i snímky obrazovky ukazují anglické popisky. V textu jsou
+> popisky uvedeny tučně v původním znění, při prvním výskytu s českým překladem v závorce.
+
+V tomto sestavení zatím není k dispozici úprava geometrie koleje ani export do IFC.
+
+## Místo v rodině COYPU
+
+| Krok | Nástroj | Co předává dál |
+|---|---|---|
+| 1 | **COYPU Feeder** | Trasu ve formátu LandXML 1.2 vytvořenou z železničních tratí OpenStreetMap. |
+| 2 | **COYPU** | Převýšení, průběh dovolené rychlosti a simulaci jízdy vlaku, uložené jako projekt `.coypu`. |
+| 3 | **COYPU Builder** | Čte trasu LandXML nebo projekt `.coypu` a zobrazuje trať a jízdu ve 3D. |
+
+COYPU Builder čte LandXML zapsané programy COYPU Feeder a COYPU a projektový soubor `.coypu` programu COYPU.
+Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` (viz
+[Formáty souborů](09-file-formats.md)).
+
+## Obsah
+
+1. [Zprovoznění ze zdrojového kódu](01-installation.md) — požadavky, první spuštění, kde jsou nastavení a
+   data, aktualizace, odstranění
+2. [Rychlý start](02-quick-start.md) — jedno celé první sezení s ukázkovou jízdou
+3. [Projekty, trasy a základní bod projektu](03-projects-and-alignments.md) — otevírání `.coypub`, `.coypu` a
+   LandXML, souřadnicové systémy, ukládání
+4. [Okno, kamery a režimy zobrazení](04-viewport-and-navigation.md) — pás karet, panely, stavový řádek,
+   Orbit / Wayside / Cab, Realistic / Wireframe / X-ray / Diagnostics, nastavení
+5. [Přehrávání jízdy vlaku](05-kinematic-playback.md) — časová osa, zastavení, rychlost přehrávání, klávesy
+6. [Terén, letecké snímky a podélný řez terénem](06-terrain-and-imagery.md) — import souborů a online
+   zdrojů, vrstvy, uvádění autorství dat, karta Profile
+7. [Obálka koridoru a mapové listy ČÚZK](07-corridor-envelope.md) — export obalového polygonu, vyhledání a
+   stažení mapových listů pokrývajících trať
+8. [Nástroje backendu pro příkazový řádek](08-command-line-tools.md) — `inspect`, `envelope`, `cuzk`, `serve`
+9. [Formáty souborů](09-file-formats.md) — všechny soubory, které aplikace čte a zapisuje
+10. [Řešení problémů](10-troubleshooting.md) — chybová hlášení, časové limity, otázky a odpovědi
+
+---
+
+Další: [Zprovoznění ze zdrojového kódu](01-installation.md)
