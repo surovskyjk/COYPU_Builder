@@ -201,6 +201,7 @@ async def test_project_state_event_is_sent_on_change(server_url, tmp_path):
             "path": None,
             "dirty": True,
             "revision": 2,
+            "epoch": 1,
             "by_you": True,
         }
 
@@ -212,6 +213,7 @@ async def test_project_state_event_is_sent_on_change(server_url, tmp_path):
             "path": str(target),
             "dirty": False,
             "revision": 3,
+            "epoch": 1,
             "by_you": True,
         }
 
@@ -1077,7 +1079,7 @@ def test_a_sqlite_file_without_the_project_table_is_not_a_project(tmp_path):
 
 def test_the_event_frame_is_the_registered_project_state_event():
     event = handlers.project_state_event(
-        ProjectState(project_id="p", name="x", path=None, dirty=True), revision=1, by_you=True
+        ProjectState(project_id="p", name="x", path=None, dirty=True), revision=1, epoch=1, by_you=True
     )
     envelope, _tail = decode_frame(server_app._event_frame(event))
     spec = EVENTS[0]

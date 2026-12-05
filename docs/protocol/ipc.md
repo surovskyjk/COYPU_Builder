@@ -105,7 +105,7 @@ The server pushes an event as an `evt` envelope on the same connection, with the
 
 **Stability**: `experimental`  ·  **Sent by**: the server, never in reply to a request
 
-Sent after a request that changes state, to every connection of the session: after each such request that completes without an error, and after a failed one that still made a change of the project (its `project_id`, `name`, `path` or `dirty` flag moved, or its contents changed). `revision` counts the requests that completed without an error, and the failed ones that made a change, across the session's connections. `by_you` is true in the copy sent to the connection whose request made the change, and false in the copies sent to the others, which then refresh what they show. The copy for the requesting connection follows that request's response on that connection.
+Sent after a request that changes state, to every connection of the session: after each such request that completes without an error, and after a failed one that still made a change of the project (its `project_id`, `name`, `path` or `dirty` flag moved, or its contents changed). `revision` counts the requests that completed without an error, and the failed ones that made a change, across the session's connections. `epoch` rises by one when a `project.open` or a `project.new` completes without an error, whichever connection sent it, and only then: a save keeps it. `by_you` is true in the copy sent to the connection whose request made the change, and false in the copies sent to the others, which then refresh what they show. The copy for the requesting connection follows that request's response on that connection.
 
 **Payload** (the envelope's `result`; the envelope's `id` is empty)
 
@@ -116,6 +116,7 @@ Sent after a request that changes state, to every connection of the session: aft
 | `path` | `str | None` | required |
 | `dirty` | `bool` | required |
 | `revision` | `int` | required |
+| `epoch` | `int` | required |
 | `by_you` | `bool` | required |
 
 ### `session.ended`
@@ -216,6 +217,7 @@ Open a new, empty project, optionally pinning its CRS and base point. A connecti
 | `project_id` | `str` | required |
 | `crs` | `str | None` | required |
 | `base_point` | `BasePointDTO | None` | required |
+| `epoch` | `int` | required |
 | `alignments` | `tuple[AlignmentSummary, ...]` | `()` |
 | `name` | `str` | `'Untitled'` |
 | `path` | `str | None` | `None` |
@@ -241,6 +243,7 @@ None.
 | `project_id` | `str` | required |
 | `crs` | `str | None` | required |
 | `base_point` | `BasePointDTO | None` | required |
+| `epoch` | `int` | required |
 | `alignments` | `tuple[AlignmentSummary, ...]` | `()` |
 | `name` | `str` | `'Untitled'` |
 | `path` | `str | None` | `None` |
@@ -268,6 +271,7 @@ Save the current project to a `.coypub` file, atomically: a temporary file besid
 | `project_id` | `str` | required |
 | `crs` | `str | None` | required |
 | `base_point` | `BasePointDTO | None` | required |
+| `epoch` | `int` | required |
 | `alignments` | `tuple[AlignmentSummary, ...]` | `()` |
 | `name` | `str` | `'Untitled'` |
 | `path` | `str | None` | `None` |
@@ -295,6 +299,7 @@ Open a `.coypub` file, replacing the current project only when the whole file ha
 | `project_id` | `str` | required |
 | `crs` | `str | None` | required |
 | `base_point` | `BasePointDTO | None` | required |
+| `epoch` | `int` | required |
 | `alignments` | `tuple[AlignmentSummary, ...]` | `()` |
 | `name` | `str` | `'Untitled'` |
 | `path` | `str | None` | `None` |

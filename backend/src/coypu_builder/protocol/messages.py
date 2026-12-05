@@ -123,6 +123,7 @@ class ProjectInfoResult(msgspec.Struct, frozen=True):
     project_id: str
     crs: str | None
     base_point: BasePointDTO | None
+    epoch: int  # the session's project epoch: rises when a project.open or project.new completes (F72)
     alignments: tuple[AlignmentSummary, ...] = ()
     name: str = "Untitled"  # the file's stem once saved or opened (T-145)
     path: str | None = None  # the project file, absolute; None until saved or opened
@@ -148,6 +149,7 @@ class ProjectStateEvent(msgspec.Struct, frozen=True):
     path: str | None
     dirty: bool
     revision: int  # the session's count of the changes made, completed or failed with a change (F70)
+    epoch: int  # the session's project epoch, as ProjectInfoResult carries it (F72)
     by_you: bool  # true in the copy for the connection whose request made the change (F70)
 
 
@@ -1677,6 +1679,8 @@ EVENTS: tuple[EventSpec, ...] = (
             "project (its `project_id`, `name`, `path` or `dirty` flag moved, or its contents changed). "
             "`revision` counts the requests that completed without an error, and the failed ones that made a "
             "change, across the session's connections. "
+            "`epoch` rises by one when a `project.open` or a `project.new` completes without an error, "
+            "whichever connection sent it, and only then: a save keeps it. "
             "`by_you` is true in the copy sent to the connection whose request made the change, and false in "
             "the copies sent to the others, which then refresh what they show. The copy for the requesting "
             "connection follows that request's response on that connection."

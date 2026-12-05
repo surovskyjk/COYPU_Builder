@@ -449,3 +449,172 @@ func test_the_shell_reloads_once_when_joined_changes_name_another_project() -> v
 	await _settle()
 	assert_int(_reloads).is_equal(1)
 	assert_str(Session.project_id()).is_equal("p-9")
+
+
+# --- F72: a save is not a replacement; the epoch tells a replacement from a save ---------------------------------
+
+
+func _project_at(project_id: String, epoch: int, alignment_ids: Array, path: Variant = null) -> Dictionary:
+	var result := _project(project_id, alignment_ids)
+	result["epoch"] = epoch
+	result["path"] = path
+	return result
+
+
+func _epoch_state(project_id: String, by_you: bool, revision: int, epoch: int, path: Variant) -> Dictionary:
+	var state := _state(project_id, by_you, revision)
+	state["epoch"] = epoch
+	state["path"] = path
+	return state
+
+
+func test_a_save_to_a_new_path_at_the_same_epoch_moves_the_title_and_path_and_reloads_nothing() -> void:
+	var project := _project_at("p-1", 1, ["a1"])
+	project["name"] = "Untitled"
+	Session.set_project_info(project)
+	_tallies = {}
+	Backend.event_received.emit(_event(_epoch_state("p-1", false, 2, 1, "Kralupy.coypub")))
+	await _settle()
+	assert_str(String(Session.project_state()["path"])).is_equal("Kralupy.coypub")
+	assert_str(String(Session.project_state()["name"])).is_equal("Kralupy")
+	assert_int(_project_gets).is_equal(0)
+	assert_int(_count("alignments")).is_equal(0)
+	assert_int(_count("sources")).is_equal(0)
+	assert_int(_count("switched")).is_equal(0)
+	assert_int(_statuses.size()).is_equal(1)
+	assert_str(_statuses[0]).is_equal("An assistant saved the project.")
+
+
+func test_a_save_says_only_the_save_note_when_a_refresh_runs_in_the_same_frame() -> void:
+	Session.set_project_info(_project_at("p-1", 1, ["a1"]))
+	_project_result = _project_at("p-1", 1, ["a1", "a2"], "Kralupy.coypub")
+	Backend.event_received.emit(_event(_epoch_state("p-1", false, 2, 1, null)))
+	Backend.event_received.emit(_event(_epoch_state("p-1", false, 3, 1, "Kralupy.coypub")))
+	await _settle()
+	assert_int(_project_gets).is_equal(1)
+	assert_bool(_statuses.has("An assistant changed the project.")).is_false()
+	assert_str(_statuses.back()).is_equal("An assistant saved the project.")
+
+
+func test_a_change_after_a_save_says_it_changed_the_project() -> void:
+	Session.set_project_info(_project_at("p-1", 1, ["a1"]))
+	Backend.event_received.emit(_event(_epoch_state("p-1", false, 2, 1, "Kralupy.coypub")))
+	await _settle()
+	_project_result = _project_at("p-1", 1, ["a1", "a2"], "Kralupy.coypub")
+	Backend.event_received.emit(_event(_epoch_state("p-1", false, 3, 1, "Kralupy.coypub")))
+	await _settle()
+	assert_int(_project_gets).is_equal(1)
+	assert_int(_statuses.size()).is_equal(2)
+	assert_str(_statuses.back()).is_equal("An assistant changed the project.")
+
+
+func test_the_same_id_and_epoch_at_the_same_path_is_a_refresh_not_a_save() -> void:
+	Session.set_project_info(_project_at("p-1", 1, ["a1"], "Kralupy.coypub"))
+	_project_result = _project_at("p-1", 1, ["a1", "a2"], "Kralupy.coypub")
+	Backend.event_received.emit(_event(_epoch_state("p-1", false, 2, 1, "Kralupy.coypub")))
+	await _settle()
+	assert_int(_project_gets).is_equal(1)
+	assert_int(_count("switched")).is_equal(0)
+	assert_str(_statuses.back()).is_equal("An assistant changed the project.")
+
+
+func test_a_new_epoch_of_the_same_id_is_a_replacement_even_at_the_same_path() -> void:
+	Session.set_project_info(_project_at("p-1", 1, ["a1"]))
+	Backend.event_received.emit(_event(_epoch_state("p-1", false, 2, 2, null)))
+	await _settle()
+	assert_int(_count("switched")).is_equal(1)
+	assert_int(_project_gets).is_equal(0)
+	assert_int(_statuses.size()).is_equal(0)
+
+
+func test_a_new_epoch_at_a_new_path_is_a_replacement_and_not_a_save() -> void:
+	Session.set_project_info(_project_at("p-1", 1, ["a1"]))
+	Backend.event_received.emit(_event(_epoch_state("p-1", false, 2, 2, "Kralupy copy.coypub")))
+	await _settle()
+	assert_int(_count("switched")).is_equal(1)
+	assert_int(_project_gets).is_equal(0)
+	assert_int(_statuses.size()).is_equal(0)
+
+
+func test_another_id_at_the_same_epoch_and_a_new_path_is_a_replacement_and_not_a_save() -> void:
+	Session.set_project_info(_project_at("p-1", 1, ["a1"]))
+	Backend.event_received.emit(_event(_epoch_state("p-9", false, 2, 1, "Kralupy.coypub")))
+	await _settle()
+	assert_int(_count("switched")).is_equal(1)
+	assert_int(_statuses.size()).is_equal(0)
+
+
+func test_an_event_without_epoch_keeps_the_path_rule_over_a_mirror_with_an_epoch() -> void:
+	Session.set_project_info(_project_at("p-1", 1, ["a1"]))
+	var state := _state("p-1", false, 2)
+	state["path"] = "Kralupy copy.coypub"
+	Backend.event_received.emit(_event(state))
+	await _settle()
+	assert_int(_count("switched")).is_equal(1)
+	assert_int(_project_gets).is_equal(0)
+	assert_int(_statuses.size()).is_equal(0)
+
+
+func test_the_mirror_takes_the_epoch_from_project_get() -> void:
+	Session.set_project_info(_project_at("p-1", 1, ["a1"]))
+	_project_result = _project_at("p-1", 4, ["a1", "a2"])
+	Backend.event_received.emit(_event(_epoch_state("p-1", false, 2, 1, null)))
+	await _settle()
+	assert_int(_project_gets).is_equal(1)
+	Backend.event_received.emit(_event(_epoch_state("p-1", false, 3, 4, "Kralupy.coypub")))
+	await _settle()
+	assert_int(_count("switched")).is_equal(0)
+	assert_str(_statuses.back()).is_equal("An assistant saved the project.")
+
+
+func test_the_mirror_takes_the_epoch_from_each_event_even_of_this_app() -> void:
+	Session.set_project_info(_project_at("p-1", 1, ["a1"]))
+	Backend.event_received.emit(_event(_epoch_state("p-1", true, 2, 5, null)))
+	await _settle()
+	Backend.event_received.emit(_event(_epoch_state("p-1", false, 3, 5, "Kralupy.coypub")))
+	await _settle()
+	assert_int(_count("switched")).is_equal(0)
+	assert_int(_project_gets).is_equal(0)
+	assert_str(_statuses.back()).is_equal("An assistant saved the project.")
+
+
+func test_a_change_of_this_app_at_a_new_epoch_and_path_moves_only_the_title_and_the_flag() -> void:
+	Session.set_project_info(_project_at("p-1", 1, ["a1"]))
+	Backend.event_received.emit(_event(_epoch_state("p-1", true, 2, 2, "Kralupy.coypub")))
+	await _settle()
+	assert_int(_count("switched")).is_equal(0)
+	assert_int(_project_gets).is_equal(0)
+	assert_int(_statuses.size()).is_equal(0)
+	assert_str(String(Session.project_state()["path"])).is_equal("Kralupy.coypub")
+
+
+func test_the_shell_shows_the_save_note_and_reloads_nothing_when_an_assistant_saves() -> void:
+	Session.set_project_info(_project_at("p-1", 1, ["a1"]))
+	var shell := await _built_shell()
+	var files := shell.project_files()
+	files.set_request_override(Callable(self, "_answer_switch"))
+	files.set_reload_override(Callable(self, "_count_reload"))
+	Backend.event_received.emit(_event(_epoch_state("p-1", false, 2, 1, "Kralupy.coypub")))
+	await _settle()
+	assert_int(_reloads).is_equal(0)
+	assert_str(shell.status_message_text()).is_equal("An assistant saved the project.")
+	assert_str(Session.project_id()).is_equal("p-1")
+
+
+func test_a_save_to_its_own_path_that_clears_the_flag_is_a_save_and_reloads_nothing() -> void:
+	var project := _project_at("p-1", 1, ["a1"], "Kralupy.coypub")
+	project["name"] = "Untitled"
+	Session.set_project_info(project)
+	_tallies = {}
+	var state := _epoch_state("p-1", false, 2, 1, "Kralupy.coypub")
+	state["dirty"] = false
+	Backend.event_received.emit(_event(state))
+	await _settle()
+	assert_str(String(Session.project_state()["name"])).is_equal("Kralupy")
+	assert_bool(bool(Session.project_state()["dirty"])).is_false()
+	assert_int(_project_gets).is_equal(0)
+	assert_int(_count("alignments")).is_equal(0)
+	assert_int(_count("sources")).is_equal(0)
+	assert_int(_count("switched")).is_equal(0)
+	assert_int(_statuses.size()).is_equal(1)
+	assert_str(_statuses[0]).is_equal("An assistant saved the project.")

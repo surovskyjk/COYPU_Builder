@@ -198,8 +198,12 @@ def _announce_change(session: Session, requester: Connection) -> None:
     and false in the copy of every other member of the session. Each copy is one frame, queued like any other.
     A connection that has closed is no longer a member."""
     project = session.project
-    own = _event_frame(project_state_event(project, revision=session.revision, by_you=True))
-    others = _event_frame(project_state_event(project, revision=session.revision, by_you=False))
+    own = _event_frame(
+        project_state_event(project, revision=session.revision, epoch=session.epoch, by_you=True)
+    )
+    others = _event_frame(
+        project_state_event(project, revision=session.revision, epoch=session.epoch, by_you=False)
+    )
     for member in list(session.members):
         _send(member, own if member is requester else others)
 

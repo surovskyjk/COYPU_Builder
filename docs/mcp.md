@@ -129,7 +129,9 @@ change. A change inside the open project, such as an import, a rename or a sourc
 alignments, runs and sources, and the terrain and imagery whose sources changed. Many changes in one frame make one
 refresh, and the status bar then says "An assistant changed the project." The first alignment into an empty project
 moves the camera to the track start, as the app's own first import does. Otherwise the view, the camera and the clock
-stay where they are.
+stay where they are. When the assistant saves the open project, to a new path or to its own, nothing reloads: the app's
+title and path follow the file, and the status bar says "An assistant saved the project.". A save changes nothing the
+panes show.
 
 When the assistant opens or creates a project, the app reloads and shows it, as it does after its own open, with the
 open's warnings. The status bar then says "An assistant opened <name>." or, for a new project, "An assistant created

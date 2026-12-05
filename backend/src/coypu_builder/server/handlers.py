@@ -290,7 +290,7 @@ def _alignment_summary(alignment_id: str, entry: AlignmentEntry) -> AlignmentSum
     )
 
 
-def _project_info(project: ProjectState) -> ProjectInfoResult:
+def _project_info(project: ProjectState, epoch: int) -> ProjectInfoResult:
     summaries = tuple(
         _alignment_summary(alignment_id, entry) for alignment_id, entry in project.alignments.items()
     )
@@ -298,6 +298,7 @@ def _project_info(project: ProjectState) -> ProjectInfoResult:
         project_id=project.project_id,
         crs=_crs_str(project.crs),
         base_point=_base_point_dto(project.base_point),
+        epoch=epoch,
         alignments=summaries,
         name=project.name,
         path=project.path,
@@ -427,12 +428,19 @@ def handle_project_new(session: Session, params: dict[str, Any] | None) -> Handl
         else None
     )
     _replace_project(session, ProjectState(project_id=str(uuid4()), crs=crs, base_point=base))
-    return msgspec.to_builtins(_project_info(session.project)), {}
+    return _replaced(session)
+
+
+def _replaced(session: Session) -> HandlerResult:
+    """The reply of a request that replaced the session's project (F72). The handler raises the epoch on its
+    success path, because the reply carries it: a request that fails before this point raises nothing."""
+    session.epoch += 1
+    return msgspec.to_builtins(_project_info(session.project, session.epoch)), {}
 
 
 def handle_project_get(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     project = _require_project(session)
-    return msgspec.to_builtins(_project_info(project)), {}
+    return msgspec.to_builtins(_project_info(project, session.epoch)), {}
 
 
 # --- the project file (T-145, Part A1): save, open and the dirty flag ------------------------------------
@@ -494,21 +502,24 @@ def mark_dirty_after_failure(session: Session, method: str, before: tuple | None
 
 def project_state_key(session: Session) -> tuple | None:
     """What the `project.state` event reports: it changes when the project is replaced, renamed, moved or
-    dirtied, and when a completed request raises the session's revision (F70), so each completed change is
-    announced."""
+    dirtied, and when a completed request raises the session's revision (F70) or its epoch (F72), so each
+    completed change is announced."""
     project = session.project
     if project is None:
         return None
-    return (session.revision, project.project_id, project.name, project.path, project.dirty)
+    return (session.revision, session.epoch, project.project_id, project.name, project.path, project.dirty)
 
 
-def project_state_event(project: ProjectState, *, revision: int, by_you: bool) -> ProjectStateEvent:
+def project_state_event(
+    project: ProjectState, *, revision: int, epoch: int, by_you: bool
+) -> ProjectStateEvent:
     return ProjectStateEvent(
         project_id=project.project_id,
         name=project.name,
         path=project.path,
         dirty=project.dirty,
         revision=revision,
+        epoch=epoch,
         by_you=by_you,
     )
 
@@ -749,7 +760,7 @@ async def handle_project_save(session: Session, params: dict[str, Any] | None) -
     project.name = target.stem
     project.dirty = False
     project.saved_at = saved_at
-    return msgspec.to_builtins(_project_info(project)), {}
+    return msgspec.to_builtins(_project_info(project, session.epoch)), {}
 
 
 def _write_project(target: Path, document: coypub.ProjectDocument, store: ProjectStore | None) -> str:
@@ -815,7 +826,7 @@ async def handle_project_open(session: Session, params: dict[str, Any] | None) -
     except BaseException:
         store.discard()  # the new project was not put in place, so its store goes with it
         raise
-    return msgspec.to_builtins(_project_info(project)), {}
+    return _replaced(session)
 
 
 def _import_alignments(

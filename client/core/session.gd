@@ -14,6 +14,9 @@ extends Node
 ## trip to the backend.
 
 var _project_id := ""
+## The mirror's project epoch (F72): the backend's count of the project.open and project.new that completed. -1 until a
+## project info or an event says it.
+var _epoch := -1
 var _crs := ""
 var _alignments: Array[Dictionary] = []
 var _runs: Array[Dictionary] = []
@@ -97,10 +100,14 @@ var _mirror_request_override := Callable()
 var _refresh_queued := false
 ## Whether a switch to another project is announced this frame (F70): every replacing `project.state` of one frame makes one reload.
 var _switch_queued := false
+## Whether the latest save of an assistant (F72) is the change that the next refresh's note names, rather than a change.
+var _save_noted := false
 
 const UNTITLED_NAME := "Untitled"
 ## The status note of a change an assistant made inside the open project (F70).
 const ASSISTANT_CHANGED_NOTE := "An assistant changed the project."
+## The status note of a save an assistant made to a new path of the open project (F72).
+const ASSISTANT_SAVED_NOTE := "An assistant saved the project."
 
 
 func _ready() -> void:
@@ -144,6 +151,7 @@ func set_project_info(result: Dictionary) -> void:
 ## Shared by [method set_project_info] and [method stage_project_switch].
 func _mirror_project(result: Dictionary) -> void:
 	_project_id = result.get("project_id", "")
+	_epoch = int(result.get("epoch", -1))
 	var crs_value: Variant = result.get("crs")
 	_crs = crs_value if crs_value is String else ""
 	_project_info = result.duplicate(true)
@@ -677,26 +685,51 @@ func set_import_coypu_result(result: Dictionary) -> void:
 
 
 ## A `project.state` event from the backend (ADR 0003): the title and the unsaved-changes marker follow it. A change another
-## connection made (`by_you` false, F70) also brings the panes up to date. Another project (another id, or the same id at another
-## path) is switched to, as on open; the same project is read again, once per frame. An event without `by_you` (an older backend)
-## is taken as this app's own.
+## connection made (`by_you` false, F70) also brings the panes up to date. Another project (another id, or another epoch) is
+## switched to, as on open; the same project is read again, once per frame. A save of the same project (F72) moves the title and
+## the path only, and shows [constant ASSISTANT_SAVED_NOTE]: to a new path, or to its own path when the unsaved flag clears. An event without `by_you` (an older backend) is taken as
+## this app's own. The epoch of each event is kept for the next one.
 func _on_backend_event(envelope: IpcEnvelope) -> void:
 	if envelope.method != "project.state":
 		return
-	var replaced := _names_another_project(envelope.result)
+	var replaced := _replaces_project(envelope.result)
+	var saved := _saves_project(envelope.result)
 	set_project_state(envelope.result)
+	if envelope.result.has("epoch"):
+		_epoch = int(envelope.result["epoch"])
 	if bool(envelope.result.get("by_you", true)):
 		return
 	if replaced:
+		_save_noted = false
 		_queue_switch()
+	elif saved:
+		_save_noted = true
+		EventBus.status_message.emit(ASSISTANT_SAVED_NOTE)
 	else:
+		_save_noted = false
 		_queue_refresh()
 
 
-## Whether a `project.state` names another project than the mirror's: another id, or the same id at another path, as a copy of the
-## same file opened is (F70). Read before the state is set, which replaces the mirror's path.
-func _names_another_project(state: Dictionary) -> bool:
-	return String(state.get("project_id", "")) != _project_id or state.get("path") != _project_state.get("path")
+## Whether a `project.state` names another project than the mirror's (F70, F72): another id, or another epoch, which a completed
+## `project.open` or `project.new` raises. An event without `epoch` (an older backend) is judged by its path, as a copy of the same
+## file opened is. Read before the state is set, which replaces the mirror's path.
+func _replaces_project(state: Dictionary) -> bool:
+	if String(state.get("project_id", "")) != _project_id:
+		return true
+	if state.has("epoch"):
+		return int(state["epoch"]) != _epoch
+	return state.get("path") != _project_state.get("path")
+
+
+## Whether a `project.state` is a save of the mirror's project (F72): the same id and epoch, at a new path, or at the same path
+## with the unsaved-changes flag cleared. Only `project.save` clears the flag without raising the epoch. Read before the state
+## is set.
+func _saves_project(state: Dictionary) -> bool:
+	if not state.has("epoch") or _replaces_project(state):
+		return false
+	var new_path: bool = state.get("path") != _project_state.get("path")
+	var cleared := bool(_project_state.get("dirty", false)) and not bool(state.get("dirty", false))
+	return new_path or cleared
 
 
 func _queue_refresh() -> void:
@@ -730,7 +763,7 @@ func _run_queued_switch() -> void:
 ## relists on). Ground profiles go when the sources changed. The view, the camera and the clock are left alone, and the selection
 ## goes only when its object is gone. A base point that moved is a switch instead: the terrain is placed against it. Each await is
 ## followed by a check that the project is still the one read, so a late reply never writes into another project. A refresh that
-## completes shows [constant ASSISTANT_CHANGED_NOTE] once.
+## completes shows [constant ASSISTANT_CHANGED_NOTE] once, or [constant ASSISTANT_SAVED_NOTE] when an assistant saved meanwhile (F72).
 func refresh_mirror() -> void:
 	var started := _project_id
 	var got := await _mirror_request("project.get", {})
@@ -759,7 +792,8 @@ func refresh_mirror() -> void:
 		return
 	if _sources != sources_before:
 		_clear_ground_profiles()
-	EventBus.status_message.emit(ASSISTANT_CHANGED_NOTE)
+	EventBus.status_message.emit(ASSISTANT_SAVED_NOTE if _save_noted else ASSISTANT_CHANGED_NOTE)
+	_save_noted = false
 
 
 ## Test seam (F70): see [member _mirror_request_override]. An invalid Callable restores the backend.

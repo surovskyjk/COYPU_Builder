@@ -300,6 +300,10 @@ class Session:
     # The changes of the session, whichever connection made them: completed requests, and failed ones that
     # changed the project (F70). `project.state` carries it.
     revision: int = 0
+    # The project's epoch (F72): it rises by one when a `project.open` or `project.new` completes, whichever
+    # connection sent it. A save or any other change keeps it, so a `project.state` at the same epoch is not a
+    # replacement.
+    epoch: int = 0
     # How the app connection is sent a frame, while it holds this session (T-146, Part B). None when no app is
     # attached, so a capture has no one to ask.
     app_send: Callable[[bytes], None] | None = field(default=None, repr=False)

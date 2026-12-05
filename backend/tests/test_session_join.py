@@ -1374,3 +1374,121 @@ async def test_each_change_reaches_each_member_exactly_once(server_url, tmp_path
         ]
     finally:
         await _close_all(stack)
+
+
+# --- F72: the epoch rises on a completed open or new, and on nothing else ---------------------------------
+
+
+async def _epoch_of(link: Link) -> int:
+    reply = await link.call("project.get")
+    assert reply.type == "res", reply.error
+    return reply.result["epoch"]
+
+
+async def test_the_epoch_rises_on_a_completed_new_and_open_and_on_nothing_else(server_url, tmp_path):
+    target = tmp_path / "epoch.coypub"
+    stack: list = []
+    try:
+        app = await _app(server_url, stack)  # project.new: the first epoch
+        assert await _epoch_of(app) == 1
+        assert (await _state_event(app, by_you=True)).result["epoch"] == 1
+
+        saved = await app.call("project.save", {"path": str(target)})
+        assert saved.type == "res" and saved.result["epoch"] == 1
+        assert await _epoch_of(app) == 1
+
+        imported = await app.call("import.landxml", {"path": str(KRALUPY_XML), "crs": "EPSG:5514"})
+        assert imported.type == "res", imported.error
+        assert await _epoch_of(app) == 1
+
+        not_a_project = tmp_path / "not-a-project.coypub"
+        not_a_project.write_bytes(b"not a SQLite file")
+        refused = await app.call("project.open", {"path": str(not_a_project)})
+        assert refused.type == "err"
+        missing = await app.call("project.open", {"path": str(tmp_path / "missing.coypub")})
+        assert missing.type == "err"
+        assert await _epoch_of(app) == 1
+
+        bad_new = await app.call("project.new", {"crs": 5})
+        assert bad_new.type == "err"
+        assert await _epoch_of(app) == 1
+
+        opened = await app.call("project.open", {"path": str(target)})
+        assert opened.type == "res" and opened.result["epoch"] == 2
+        assert await _epoch_of(app) == 2
+        announced = await _state_event(app, by_you=True, revision=4)
+        assert announced.result["epoch"] == 2 and announced.result["path"] == str(target)
+    finally:
+        await _close_all(stack)
+
+
+async def test_a_joined_new_raises_the_epoch_and_the_app_is_told_by_you_false(server_url):
+    stack: list = []
+    try:
+        app = await _app(server_url, stack)  # epoch 1
+        writer = await _connect(server_url, {"join": "app", "scope": "full"}, stack)
+        created = await writer.call("project.new", {"crs": "EPSG:5514"})
+        assert created.type == "res", created.error
+        assert created.result["epoch"] == 2
+        seen_by_app = await _state_event(app, by_you=False)
+        assert seen_by_app.result["epoch"] == 2
+        assert seen_by_app.result["project_id"] == created.result["project_id"]
+    finally:
+        await _close_all(stack)
+
+
+async def test_a_joined_open_of_the_same_project_raises_the_epoch_and_the_app_is_told(server_url, tmp_path):
+    target = tmp_path / "same-project.coypub"
+    stack: list = []
+    try:
+        app = await _app(server_url, stack)  # epoch 1
+        # the app's project is clean after the save, so the joined open may go ahead
+        assert (await app.call("project.save", {"path": str(target)})).type == "res"
+        writer = await _connect(server_url, {"join": "app", "scope": "full"}, stack)
+
+        opened = await writer.call("project.open", {"path": str(target)})
+        assert opened.type == "res", opened.error
+        assert opened.result["epoch"] == 2
+
+        seen_by_app = await _state_event(app, by_you=False)
+        assert seen_by_app.result["epoch"] == 2
+        assert seen_by_app.result["project_id"] == opened.result["project_id"]
+        assert seen_by_app.result["path"] == str(target)
+        seen_by_writer = await _state_event(writer, by_you=True)
+        assert seen_by_writer.result["epoch"] == 2
+    finally:
+        await _close_all(stack)
+
+
+async def test_a_refused_joined_open_raises_no_epoch(server_url, tmp_path):
+    target = tmp_path / "refused.coypub"
+    stack: list = []
+    try:
+        app = await _app(server_url, stack)  # epoch 1
+        assert (await app.call("project.save", {"path": str(target)})).type == "res"
+        assert (
+            await app.call("import.landxml", {"path": str(KRALUPY_XML), "crs": "EPSG:5514"})
+        ).type == "res"  # the app's project is unsaved now
+        writer = await _connect(server_url, {"join": "app", "scope": "full"}, stack)
+
+        refused = await writer.call("project.open", {"path": str(target)})
+        assert _code(refused) == ErrorCode.BUSY.value
+        assert await _epoch_of(app) == 1
+    finally:
+        await _close_all(stack)
+
+
+async def test_a_joined_save_to_a_new_path_keeps_the_epoch_and_the_app_is_told_at_it(server_url, tmp_path):
+    target = tmp_path / "joined-save.coypub"
+    stack: list = []
+    try:
+        app = await _app(server_url, stack)  # epoch 1
+        writer = await _connect(server_url, {"join": "app", "scope": "full"}, stack)
+        saved = await writer.call("project.save", {"path": str(target)})
+        assert saved.type == "res", saved.error
+        assert saved.result["epoch"] == 1
+        seen_by_app = await _state_event(app, by_you=False)
+        assert seen_by_app.result["epoch"] == 1
+        assert seen_by_app.result["path"] == str(target)
+    finally:
+        await _close_all(stack)
