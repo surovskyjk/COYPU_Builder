@@ -6,6 +6,7 @@ extends RefCounted
 ## place on the client that knows the wire shape.
 
 const PROTOCOL_VERSION := 2  # must match coypu_builder.PROTOCOL_VERSION
+const BLOB_DTYPE_BYTES := "<u1"  # one byte per value: the dtype [method encode] sends its blobs with
 const _HEADER_LEN_BYTES := 4
 
 var v: int
@@ -21,8 +22,21 @@ var error: Dictionary
 var blobs: Dictionary
 
 
-static func encode(id: String, type: String, method: String = "", params: Dictionary = {}) -> PackedByteArray:
+## [param blobs] sends each named [PackedByteArray] as a `<u1` blob (T-146, Part B): the bytes are laid out in the
+## tail in the order of the dictionary's keys, and the header's `blobs` describes each span, as `pack_blobs` in
+## server/codec.py does.
+static func encode(
+		id: String, type: String, method: String = "", params: Dictionary = {}, blobs: Dictionary = {}
+) -> PackedByteArray:
 	var header := {"v": PROTOCOL_VERSION, "id": id, "type": type, "method": method, "params": params}
+	var refs: Array = []
+	var tail := PackedByteArray()
+	for name: String in blobs:
+		var raw: PackedByteArray = blobs[name]
+		refs.append({"name": name, "dtype": BLOB_DTYPE_BYTES, "shape": [raw.size()], "offset": tail.size(), "length": raw.size()})
+		tail.append_array(raw)
+	if not refs.is_empty():
+		header["blobs"] = refs
 	# Full precision (F51): a header number is written as the shortest text that reads back to the same float64. Godot's
 	# default text for -FLT_MAX is a 39-digit decimal; the full-precision text is -3.4028234663852886e+38.
 	var header_bytes := JSON.stringify(header, "", true, true).to_utf8_buffer()
@@ -30,6 +44,7 @@ static func encode(id: String, type: String, method: String = "", params: Dictio
 	frame.resize(_HEADER_LEN_BYTES)
 	frame.encode_u32(0, header_bytes.size())
 	frame.append_array(header_bytes)
+	frame.append_array(tail)
 	return frame
 
 

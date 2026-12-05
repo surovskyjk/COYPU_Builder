@@ -28,6 +28,7 @@ app's project: there they are write tools (see below).
 | `import_formats` | `import.formats` | The file formats the importer reads, with readers and online providers |
 | `import_inspect` | `import.inspect` | A file's metadata, without importing it. Its `provider` and `query` arguments need `--allow-writes` |
 | `plugins_list` | `plugins.list` | The backend's reader and provider plugins, with their load state; the home folder shows as `~` |
+| `view_screenshot` | `view.capture` | A PNG image of the app's 3D view, or of the whole window with `include_ui`. It needs the app running (see below) |
 | `project_open` | `project.open` | Opens a saved `.coypub` file as the assistant's private working project; it never changes the app's open project or a file of yours. With the app running it needs `--allow-writes` and replaces the app's project |
 | `project_new` | `project.new` | Replaces the assistant's private working project with an empty one; it never changes the app's open project or a file of yours. With the app running it needs `--allow-writes` and replaces the app's project |
 
@@ -64,6 +65,31 @@ A tool returns its protocol result as JSON. Blobs (binary arrays) are never sent
 `blobs_omitted` with its name, data type, shape and size in bytes. A text over 100 000 characters is cut, and
 its last line says how many characters were left out and which argument narrows the result, where one
 exists.
+
+### The live screenshot: `view_screenshot`
+
+`view_screenshot` returns what the app shows as an image: the 3D view, or with `include_ui` the whole app
+window. It takes two arguments:
+
+- `max_width`, from 320 to 3840 (default 1600): a wider image is scaled down to it, keeping its proportions;
+- `include_ui`, false by default: false is the 3D view only, true is the whole window.
+
+The result is a PNG image, which the assistant can look at, and beside it the image's width and height as
+text. The app takes the picture on the user's screen, from the view as it is; the capture never moves the
+camera or changes the interface. The image is not cut by the 100 000-character limit: the backend limits a
+PNG to 16 MiB.
+
+**It needs the app.** The picture comes from the app, which the server reaches as a joined session. With no
+app attached (the app is not running, or the session is private), the tool returns an error that says no app
+is attached. A capture asks the app and waits up to 10 s; an app that does not answer in time gives an error,
+and so does a second capture while one is still running. When the app cannot draw its window, for example
+because it is minimized, or has no image of its view yet, the tool says so at once and does not wait.
+
+**What the picture can show.** A screenshot shows whatever the app shows, and the user's session decides it.
+`include_ui` is false by default, so the 3D view is what the assistant sees unless you ask for more. With
+`include_ui` the picture also shows the app's panels: the names of the sources, alignments and runs, the
+dialogs and the status texts as they are on screen. Ask for the window only when the assistant needs to see
+those.
 
 ## Allowing writes: `--allow-writes`
 
@@ -143,6 +169,10 @@ reference system, base point, alignment names and lengths, source names, licence
 summaries, stops, and the sizes of the arrays it does not receive. Paths of project files and data sources
 are included because they are fields of the project. The server adds nothing beyond the protocol results.
 `plugins_list` is the one exception that rewrites a path: the user's home folder is shown as `~`.
+
+With the app running, `view_screenshot` also sends the assistant a picture of the app's view: the 3D view by
+default, and the whole window, with the panels and their text, when `include_ui` is true. That is the one
+thing the assistant sees beyond the protocol results, and it is what the user has on screen.
 
 The server never sends the backend's session token, environment variables or the server's own paths to the
 assistant. Any text that would carry the token is redacted before it leaves the server, and the server writes

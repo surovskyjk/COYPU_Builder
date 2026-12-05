@@ -107,10 +107,13 @@ _BLOB_SECTION = """\
 ## Blob encoding
 
 A method result may carry zero or more named blobs instead of putting bulk numeric data in the JSON
-`result`. Each blob is one contiguous span of the frame's binary tail: little-endian, C-order, described by
-a `dtype` (numpy dtype string, e.g. `<f4`, `<i4`) and a documentation `shape` such as `(n,)` or `(n, 3)`,
-where `n` is the row count for that method call. Bulk static assets (terrain height tiles, ortho images) are
-written to a session cache directory and referenced by path in the JSON `result` instead of riding a blob.
+`result`, and a request may carry blobs too: `view.capture_result` sends the app's PNG that way. Each blob is
+one contiguous span of the frame's binary tail: little-endian, C-order, described by a `dtype` (numpy dtype
+string, e.g. `<f4`, `<i4`) and a documentation `shape` such as `(n,)` or `(n, 3)`, where `n` is the row count
+for that method call. The backend's inbound frame limit stays at websockets' default of 1 MiB for every
+connection, so a request that carries more splits its payload into parts, as `view.capture_result` does with
+512 KiB parts. Bulk static assets (terrain height tiles, ortho images) are written to a session cache
+directory and referenced by path in the JSON `result` instead of riding a blob.
 """
 
 
@@ -127,6 +130,8 @@ def _format_type(tp: Any) -> str:
         if len(args) == 2 and args[1] is Ellipsis:
             return f"tuple[{_format_type(args[0])}, ...]"
         return f"tuple[{', '.join(_format_type(arg) for arg in args)}]"
+    if origin is typing.Literal:
+        return f"Literal[{', '.join(repr(arg) for arg in typing.get_args(tp))}]"
     if origin is not None:
         args = typing.get_args(tp)
         name = getattr(origin, "__name__", str(origin))
@@ -143,8 +148,11 @@ def _format_default(field: msgspec.structs.FieldInfo) -> str:
 
 
 def _render_struct_table(struct_type: type) -> list[str]:
+    fields = msgspec.structs.fields(struct_type)
+    if not fields:
+        return ["No fields."]
     lines = ["| Field | Type | Default |", "|---|---|---|"]
-    for f in msgspec.structs.fields(struct_type):
+    for f in fields:
         lines.append(f"| `{f.name}` | `{_format_type(f.type)}` | {_format_default(f)} |")
     return lines
 

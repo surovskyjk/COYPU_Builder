@@ -67,6 +67,7 @@ var _corridor: TrackCorridor
 var _corridor_alignment_id := ""
 
 var _camera_manager: CameraManager
+var _view_capture: ViewCapture  # answers the backend's screenshot requests (T-146, Part B)
 var _terrain: TerrainField
 
 var _timeline: TimelineState
@@ -193,6 +194,9 @@ func _ready() -> void:
 	EventBus.layers_changed.connect(_on_layers_opacity_changed)
 	_world = _shell.world_root()
 	wire_view(_world as SubViewport, _shell)
+	_view_capture = ViewCapture.new()
+	add_child(_view_capture)
+	_view_capture.setup(_world as SubViewport)
 
 	Backend.state_changed.connect(_on_backend_state_changed)
 	EventBus.alignments_changed.connect(_on_alignments_changed)

@@ -485,6 +485,8 @@ async def test_a_joined_connection_that_never_reads_is_closed_with_1013_and_the_
 
 
 ALWAYS_ANSWERED = frozenset({"session.hello", "session.ping"})
+# Refused every connection but the app's, by its own rule (T-146, Part B): E_FORBIDDEN for a read one too.
+APP_ONLY = frozenset({"view.capture_result"})
 READ_SCOPE_ALLOWED = frozenset(
     {
         "session.hello",
@@ -507,6 +509,7 @@ READ_SCOPE_ALLOWED = frozenset(
         "catalogue.vehicles",
         "trainset.get",
         "import.inspect",
+        "view.capture",
     }
 )
 
@@ -514,6 +517,8 @@ READ_SCOPE_ALLOWED = frozenset(
 def _refused_to_read_by_the_rule(spec, params: dict[str, Any] | None) -> bool:
     if spec.name in ALWAYS_ANSWERED:
         return False
+    if spec.name in APP_ONLY:
+        return True
     if spec.mutates or "file_write" in spec.effects:
         return True
     return "network" in spec.effects and isinstance(params, dict) and params.get("provider") is not None
@@ -523,7 +528,8 @@ def test_every_method_has_a_read_scope_decision():
     refused = {
         spec.name
         for spec in METHODS
-        if (spec.mutates or "file_write" in spec.effects) and spec.name not in ALWAYS_ANSWERED
+        if ((spec.mutates or "file_write" in spec.effects) and spec.name not in ALWAYS_ANSWERED)
+        or spec.name in APP_ONLY
     }
     allowed = {spec.name for spec in METHODS} - refused
     assert allowed == READ_SCOPE_ALLOWED
@@ -531,6 +537,8 @@ def test_every_method_has_a_read_scope_decision():
 
 @pytest.mark.parametrize("spec", METHODS, ids=lambda spec: spec.name)
 async def test_a_read_connection_is_refused_each_method_exactly_as_the_rule_says(server_url, spec):
+    if spec.name == "view.capture":
+        pytest.skip("the app must answer it: test_view_capture.py covers a read connection's capture")
     stack: list = []
     try:
         await _app(server_url, stack)

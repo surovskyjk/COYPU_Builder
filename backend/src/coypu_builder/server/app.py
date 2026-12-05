@@ -8,6 +8,7 @@ and caches, and its state changes wait in the one write order of that session.
 from __future__ import annotations
 
 import asyncio
+import functools
 import inspect
 import logging
 import uuid
@@ -35,13 +36,18 @@ from coypu_builder.server.codec import decode_frame, encode_frame, pack_blobs
 from coypu_builder.server.handlers import (
     DISPATCH,
     ProtocolError,
+    abandon_capture,
+    accept_capture_part,
+    capture_awaits,
     check_session_token,
     content_snapshot,
+    fail_capture,
     mark_dirty,
     mark_dirty_after_failure,
     parse_session_hello,
     project_state_event,
     project_state_key,
+    read_capture_part,
     release_project,
     session_hello_result,
 )
@@ -280,7 +286,47 @@ def _bind_hello(conn: Connection, hub: SessionHub, params: dict | None) -> dict:
     target.members.add(conn)
     if req.role == "app":
         hub.app = conn
+        target.app_send = functools.partial(_send, conn)  # the app is asked for its view (T-146, Part B)
     return result
+
+
+CAPTURE_PART_DTYPE = "<u1"
+
+
+def _capture_part_reply(conn: Connection, hub: SessionHub, envelope: Envelope, tail: bytes) -> bytes:
+    """The answer to `view.capture_result` (T-146, Part B). It is answered at once, like `session.hello` and
+    `session.ping`: it is never ordered behind the app's own running work, or the capture would wait out its
+    timeout. Only the app connection may send it. A refusal of a part whose `request_id` names the pending
+    capture ends that capture with the same code and message; an unknown or expired id is refused alone."""
+    if hub.app is not conn:
+        return _error_frame(
+            envelope.id, envelope.method, ErrorCode.FORBIDDEN, "only the app connection may answer a capture"
+        )
+    request_id = envelope.params.get("request_id", "") if isinstance(envelope.params, dict) else ""
+    if not isinstance(request_id, str) or not capture_awaits(conn.session, request_id):
+        return _error_frame(
+            envelope.id, envelope.method, ErrorCode.NOT_FOUND, "no capture waits for this request_id"
+        )
+    try:
+        req = read_capture_part(envelope.params)
+        chunk = None if req.failure else _png_blob(envelope, tail)
+        accept_capture_part(conn.session, req, chunk)
+    except ProtocolError as exc:
+        fail_capture(conn.session, request_id, exc)
+        return _error_frame(envelope.id, envelope.method, exc.code, exc.message)
+    return encode_frame(
+        Envelope(v=PROTOCOL_VERSION, id=envelope.id, type="res", method=envelope.method, result={})
+    )
+
+
+def _png_blob(envelope: Envelope, tail: bytes) -> bytes:
+    """The one blob of a capture part: `png`, of bytes, lying inside the frame."""
+    ref = next((ref for ref in envelope.blobs if ref.name == "png"), None)
+    if ref is None or ref.dtype != CAPTURE_PART_DTYPE or len(ref.shape) != 1:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "view.capture_result needs one png blob of bytes")
+    if ref.offset < 0 or ref.length < 0 or ref.offset + ref.length > len(tail):
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "the png blob lies outside the frame")
+    return bytes(tail[ref.offset : ref.offset + ref.length])
 
 
 async def _route(conn: Connection, envelope: Envelope, handler) -> None:
@@ -330,6 +376,8 @@ def _end_session(session: Session) -> None:
     Then the joined connections are refused from then on, and the project's pins and store are released.
     Everything here is queued or cancelled, never awaited."""
     ended = _named_event_frame("session.ended", SessionEndedEvent(reason=SESSION_ENDED_REASON))
+    session.app_send = None
+    abandon_capture(session, SESSION_ENDED_MESSAGE)
     for member in list(session.members):
         _send(member, ended)
         for task, envelope in list(member.in_flight.items()):
@@ -431,12 +479,15 @@ async def _handle_connection(ws: ServerConnection, token: str | None, hub: Sessi
             if not isinstance(raw, (bytes, bytearray)):
                 continue
             try:
-                envelope, _tail = decode_frame(bytes(raw))
+                envelope, tail = decode_frame(bytes(raw))
             except (msgspec.DecodeError, ValueError) as exc:
                 _send(conn, _error_frame("", "", ErrorCode.BAD_FRAME, str(exc)))
                 continue
             if envelope.method == "session.hello":
                 _send(conn, _hello(conn, hub, envelope))
+                continue
+            if envelope.method == "view.capture_result":
+                _send(conn, _capture_part_reply(conn, hub, envelope, tail))
                 continue
             handler = DISPATCH.get(envelope.method)
             if handler is None or envelope.method == "session.ping":

@@ -10,6 +10,8 @@ signal envelope_received(envelope: IpcEnvelope)
 ## A frame table blob tail can run well past WebSocketPeer's 64 KiB default for a long or densely
 ## sampled corridor (ADR 0003); 16 MiB comfortably covers Phase 0/1 corridors.
 const INBOUND_BUFFER_SIZE := 16 * 1024 * 1024
+## A `view.capture_result` part is at most 512 KiB (T-146, Part B): the outbound buffer must hold one whole frame.
+const OUTBOUND_BUFFER_SIZE := 2 * 1024 * 1024
 
 var _peer := WebSocketPeer.new()
 var _was_open := false
@@ -27,6 +29,7 @@ func connect_to_url(url: String) -> Error:
 	_peer = WebSocketPeer.new()
 	_was_open = false
 	_peer.inbound_buffer_size = INBOUND_BUFFER_SIZE
+	_peer.outbound_buffer_size = OUTBOUND_BUFFER_SIZE
 	var err := _peer.connect_to_url(url)
 	if err != OK:
 		push_error("IPC: connect_to_url(%s) failed: %s" % [url, error_string(err)])
@@ -47,11 +50,11 @@ func next_request_id() -> String:
 	return str(_next_request_id)
 
 
-## Encodes and sends a `req` envelope; returns the request id so the caller can match the `res`/`err`
-## reply from [signal envelope_received].
-func send_request(method: String, params: Dictionary = {}) -> String:
+## Encodes and sends a `req` envelope, with its [param blobs] (see [method IpcEnvelope.encode]); returns the
+## request id so the caller can match the `res`/`err` reply from [signal envelope_received].
+func send_request(method: String, params: Dictionary = {}, blobs: Dictionary = {}) -> String:
 	var id := next_request_id()
-	var err := _peer.send(IpcEnvelope.encode(id, "req", method, params), WebSocketPeer.WRITE_MODE_BINARY)
+	var err := _peer.send(IpcEnvelope.encode(id, "req", method, params, blobs), WebSocketPeer.WRITE_MODE_BINARY)
 	if err != OK:
 		push_error("IPC: send(%s) failed: %s" % [method, error_string(err)])
 	return id

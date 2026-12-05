@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import itertools
 from collections import OrderedDict
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
@@ -264,6 +264,23 @@ class SessionHub:
         return self.app.session if self.app is not None else None
 
 
+@dataclass(eq=False)
+class PendingCapture:
+    """The one live capture of a session (T-146, Part B). The app's PNG arrives in parts, in order. `ready`
+    resolves when the last part has been checked, or when the capture is refused or abandoned; then `png` and
+    `size` are set, or `refusal` is."""
+
+    request_id: str  # from secrets.token_hex: only the app connection is told it
+    max_width: int
+    ready: asyncio.Future = field(repr=False)
+    parts: int = 0  # the count the first part declared; 0 until a part arrives
+    chunks: list[bytes] = field(default_factory=list, repr=False)
+    total: int = 0  # bytes received so far
+    png: bytes | None = field(default=None, repr=False)
+    size: tuple[int, int] = (0, 0)
+    refusal: Exception | None = None
+
+
 @dataclass
 class Session:
     session_id: str
@@ -280,3 +297,8 @@ class Session:
     # The last state change of any connection: every change of the session waits for it, in arrival order.
     write_tail: asyncio.Future | None = field(default=None, repr=False)
     ended: bool = False  # the app connection closed: joined connections are refused from then on
+    # How the app connection is sent a frame, while it holds this session (T-146, Part B). None when no app is
+    # attached, so a capture has no one to ask.
+    app_send: Callable[[bytes], None] | None = field(default=None, repr=False)
+    # The capture in progress, if any: at most one per session (T-146, Part B).
+    capture: PendingCapture | None = field(default=None, repr=False)

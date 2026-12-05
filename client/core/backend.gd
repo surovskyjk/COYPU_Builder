@@ -147,11 +147,14 @@ func shutdown() -> void:
 ## Coroutine. Awaits the matching 'res'/'err' envelope. On timeout or a dead connection it returns a
 ## locally synthesised 'err' envelope with code "E_TIMEOUT" / "E_DISCONNECTED" so that callers have
 ## exactly one failure shape to handle and never await forever. `timeout_sec` lets a long call (an import) wait longer.
-func request(method: String, params: Dictionary = {}, timeout_sec: float = REQUEST_TIMEOUT_SEC) -> IpcEnvelope:
+## [param blobs] are sent with the request as `<u1` blobs (T-146, Part B: a capture's parts).
+func request(
+		method: String, params: Dictionary = {}, timeout_sec: float = REQUEST_TIMEOUT_SEC, blobs: Dictionary = {}
+) -> IpcEnvelope:
 	if not _client.is_open():
 		return _error_envelope("", method, "E_DISCONNECTED", "not connected to backend")
 
-	var request_id := _client.send_request(method, params)
+	var request_id := _client.send_request(method, params, blobs)
 	var pending := {"resolved": false, "envelope": null}
 	_pending_requests[request_id] = pending
 

@@ -28,6 +28,12 @@ BLOBS_OMITTED = "blobs_omitted"
 HOME_MARK = "~"
 HOME_SCRUBBED = frozenset({"plugins_list"})  # results that name installed files: the home folder is hidden
 OPEN_WORLD_READS = frozenset({"project_open"})  # read tools that may reach beyond the server's own state
+# A tool whose name is not its method's: the screenshot, whose method is `view.capture` (T-146, Part B).
+IMAGE_TOOLS = frozenset({"view_screenshot"})
+IMAGE_MIME = "image/png"
+IMAGE_LIMIT_BYTES = 16 * 1024 * 1024  # the backend's limit on a PNG: an image is not cut as text is
+# Tools that need the app to be attached: they capture its view, which only the app has (T-146, Part B).
+APP_TOOLS = frozenset({"view_screenshot"})
 _DEFS = "$defs"
 _REF_PREFIX = "#/$defs/"
 _NOT_SCHEMA = frozenset({"$ref", _DEFS, "$schema"})
@@ -54,7 +60,7 @@ NARROWED_BY: dict[str, str] = {
 def _spec(tool: str, method: str, writes: bool, text: str) -> ToolSpec:
     protocol = _METHOD_BY_NAME[method]
     summary = text + (EXPERIMENTAL_SUFFIX if protocol.stability is Stability.EXPERIMENTAL else "")
-    if tool != method.replace(".", "_"):
+    if tool != method.replace(".", "_") and tool not in IMAGE_TOOLS:
         raise ValueError(f"tool '{tool}' must be named after its method '{method}'")
     return ToolSpec(tool=tool, method=method, writes=writes, summary=summary)
 
@@ -125,6 +131,14 @@ READ_TOOLS: tuple[ToolSpec, ...] = (
         "plugins.list",
         False,
         "List the backend's reader and provider plugins with their version and load state.",
+    ),
+    _spec(
+        "view_screenshot",
+        "view.capture",
+        False,
+        "Capture the 3D view of the app the user has open, as a PNG image you can look at. Without "
+        "include_ui it is the 3D view only; with it, the whole app window. It needs the app running: in a "
+        "private session, with no app attached, it fails. It never changes the view.",
     ),
     # In a private session these two replace only the assistant's private project. In a session joined to the
     # app's (Part C) they would replace the app's project, so visible_tools moves them behind --allow-writes.

@@ -125,6 +125,14 @@ class BackendError(Exception):
 class Reply:
     result: dict[str, Any]
     blobs: tuple[BlobRef, ...]
+    tail: bytes = field(default=b"", repr=False)  # the frame's binary tail: the blobs' bytes
+
+    def blob(self, name: str) -> bytes:
+        """The bytes of the blob named `name`, or b"" when the reply has none."""
+        ref = next((ref for ref in self.blobs if ref.name == name), None)
+        if ref is None:
+            return b""
+        return self.tail[ref.offset : ref.offset + ref.length]
 
 
 class BackendLink:
@@ -140,7 +148,7 @@ class BackendLink:
         self._lock = asyncio.Lock()
         self._next_id = 0
         self._broken = False
-        self._waiting: dict[str, asyncio.Future[Envelope]] = {}
+        self._waiting: dict[str, asyncio.Future[tuple[Envelope, bytes]]] = {}
         self._reader = asyncio.get_running_loop().create_task(self._read())
         self.requests = 0  # protocol requests sent through `request`; the handshake is not counted
         self.joined = False  # true when the backend joined this connection to the app's session
@@ -168,7 +176,7 @@ class BackendLink:
         if join:
             params.update(join="app", scope=scope)
         try:
-            hello = await link._call("session.hello", params, HELLO_TIMEOUT_S)
+            hello, _tail = await link._call("session.hello", params, HELLO_TIMEOUT_S)
         except TimeoutError:
             await link.close()
             raise BackendError(
@@ -184,12 +192,15 @@ class BackendLink:
         link.scope = str((hello.result or {}).get("scope", "full"))
         return link
 
-    async def _call(self, method: str, params: dict[str, Any] | None, limit_s: float) -> Envelope:
-        """Send one request and wait, at most `limit_s`, for its reply. The reader delivers the reply, or ends
-        the wait. A wait that ends early leaves its late reply to be skipped by the reader."""
+    async def _call(
+        self, method: str, params: dict[str, Any] | None, limit_s: float
+    ) -> tuple[Envelope, bytes]:
+        """Send one request and wait, at most `limit_s`, for its reply and the reply's binary tail. The reader
+        delivers the reply, or ends the wait. A wait that ends early leaves its late reply to be skipped by
+        the reader."""
         self._next_id += 1
         request_id = str(self._next_id)
-        waiter: asyncio.Future[Envelope] = asyncio.get_running_loop().create_future()
+        waiter: asyncio.Future[tuple[Envelope, bytes]] = asyncio.get_running_loop().create_future()
         self._waiting[request_id] = waiter
         try:
             envelope = Envelope(v=PROTOCOL_VERSION, id=request_id, type="req", method=method, params=params)
@@ -206,7 +217,7 @@ class BackendLink:
             # A CancelledError leaves the connection open: the request's reply arrives later, and the reader
             # skips it. Only a timeout, a broken socket or an out-of-turn reply closes the link.
             try:
-                reply = await self._call(method, params, self._timeout)
+                reply, tail = await self._call(method, params, self._timeout)
             except TimeoutError:
                 await self.close()
                 raise BackendError(
@@ -224,7 +235,7 @@ class BackendLink:
                 raise _error_of(reply)
             if reply.type != "res":
                 raise BackendError(f"the backend sent an unexpected {reply.type} frame for {method}")
-            return Reply(result=dict(reply.result or {}), blobs=tuple(reply.blobs))
+            return Reply(result=dict(reply.result or {}), blobs=tuple(reply.blobs), tail=tail)
 
     async def _read(self) -> None:
         """The connection's only reader. It ends with the connection, or with an out-of-turn reply; then every
@@ -250,7 +261,7 @@ class BackendLink:
 
     def _deliver(self, frame: bytes) -> BackendError | None:
         """Route one frame. Returns the reason the connection must end, or None when it may go on."""
-        reply, _tail = decode_frame(bytes(frame))
+        reply, tail = decode_frame(bytes(frame))
         if reply.type == "evt":
             if reply.method == SESSION_ENDED_EVENT:
                 self.app_ended = True
@@ -262,12 +273,12 @@ class BackendLink:
                 )
                 for waiter in self._waiting.values():
                     if not waiter.done():
-                        waiter.set_result(ended)
+                        waiter.set_result((ended, b""))
             return None
         waiter = self._waiting.get(reply.id)
         if waiter is not None:
             if not waiter.done():
-                waiter.set_result(reply)
+                waiter.set_result((reply, tail))
             return None
         if _was_sent(reply.id, self._next_id):
             log.debug("skipped a late reply to an earlier request")

@@ -9,7 +9,7 @@ sides of every method below.
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 import msgspec
 
@@ -146,6 +146,38 @@ class ProjectStateEvent(msgspec.Struct, frozen=True):
     name: str
     path: str | None
     dirty: bool
+
+
+# --- view.* (T-146, Part B: the live screenshot) ------------------------------------------------------------
+
+
+class ViewCaptureParams(msgspec.Struct, frozen=True):
+    max_width: Annotated[int, msgspec.Meta(ge=320, le=3840)] = 1600  # a wider image is scaled down to it
+    include_ui: bool = False  # false: the 3D view only; true: the whole app window
+
+
+class ViewCaptureResult(msgspec.Struct, frozen=True):
+    width: int
+    height: int
+
+
+class ViewCaptureRequestedEvent(msgspec.Struct, frozen=True):
+    request_id: str  # unguessable; the app answers with it in `view.capture_result`
+    max_width: int
+    include_ui: bool
+
+
+class ViewCaptureResultParams(msgspec.Struct, frozen=True):
+    request_id: str
+    part: int  # from 0, in order
+    parts: int  # from 1 to 32: the PNG is sent in this many parts, each one blob `png` of at most 512 KiB
+    # Set, the app cannot capture and says why: the part is part 0 of 1 and has no blob. The caller of
+    # `view.capture` gets the code and message of that reason at once.
+    failure: Literal["", "minimized", "no_image", "too_large"] = ""
+
+
+class ViewCaptureAck(msgspec.Struct, frozen=True):
+    """The empty answer to each part of a `view.capture_result`."""
 
 
 # --- import.* -----------------------------------------------------------------------------------------
@@ -1570,6 +1602,55 @@ METHODS: tuple[MethodSpec, ...] = (
         result=TrainsetDTO,
         errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.NOT_FOUND),
     ),
+    MethodSpec(
+        name="view.capture",
+        summary=(
+            "Capture the app's view as a PNG, scaled down to `max_width` with its aspect ratio kept: the 3D "
+            "view, or the whole window with `include_ui`. The app draws it, so it needs an app connection: a "
+            "joined connection of either scope may ask, and a private one gets E_NOT_FOUND. One capture runs "
+            "at a time (E_BUSY otherwise), and the app must answer within 10 s (E_BUSY). The app may say "
+            "it cannot capture: a minimized window or no image yet gives E_BUSY, a PNG over 16 MiB even at "
+            "the smallest width gives E_INTERNAL. The capture never moves the camera or changes the "
+            "interface."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=ViewCaptureParams,
+        result=ViewCaptureResult,
+        blobs=(
+            BlobSpec(
+                "png",
+                "<u1",
+                "(n,)",
+                "The encoded PNG, at most 16 MiB. Its width and height are in the result; the PNG's header "
+                "is checked before it is returned.",
+            ),
+        ),
+        errors=(
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NOT_FOUND,
+            ErrorCode.NO_SESSION,
+            ErrorCode.BUSY,
+            ErrorCode.INTERNAL,
+        ),
+    ),
+    MethodSpec(
+        name="view.capture_result",
+        summary=(
+            "The app's answer to `view.capture_requested`, one part at a time: part `part` of `parts`, each "
+            "one blob `png` of at most 512 KiB, in order. Only the app connection may send it, and it is "
+            "answered at once, whatever the app is running. A part out of order, repeated or too large fails "
+            "the capture (E_BAD_PARAMS), and so does a PNG that is not one, or is too wide or too big, once "
+            "its last part has arrived. A refused part fails the capture with the same code and message. A "
+            "part with `failure` set (part 0 of 1, no blob) fails it at once with that reason's code."
+        ),
+        stability=Stability.INTERNAL,
+        mutates=False,
+        params=ViewCaptureResultParams,
+        result=ViewCaptureAck,
+        blobs=(BlobSpec("png", "<u1", "(n,)", "One part of the PNG, at most 512 KiB."),),
+        errors=(ErrorCode.BAD_PARAMS, ErrorCode.FORBIDDEN, ErrorCode.NOT_FOUND),
+    ),
 )
 
 
@@ -1598,5 +1679,15 @@ EVENTS: tuple[EventSpec, ...] = (
         ),
         stability=Stability.EXPERIMENTAL,
         payload=SessionEndedEvent,
+    ),
+    EventSpec(
+        name="view.capture_requested",
+        summary=(
+            "Asks the app to capture its view for a pending `view.capture`. The app answers with "
+            "`view.capture_result`, one part at a time, under the same `request_id`. Only the app connection "
+            "receives it."
+        ),
+        stability=Stability.INTERNAL,
+        payload=ViewCaptureRequestedEvent,
     ),
 )

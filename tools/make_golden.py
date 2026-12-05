@@ -7,12 +7,15 @@ are pinned to the backend's float64 reference.
 
 from __future__ import annotations
 
+import base64
 import json
+import struct
 import sys
 from pathlib import Path
 
 import numpy as np
 
+from coypu_builder import PROTOCOL_VERSION
 from coypu_builder.domain.crs import (
     BasePoint,
     ProjectCRS,
@@ -27,6 +30,8 @@ from coypu_builder.io.catalogue.vehicles import load_catalogue
 from coypu_builder.io.coypu import read_coypu
 from coypu_builder.io.coypu.kinematics_csv import read_stops_csv
 from coypu_builder.io.landxml import read_landxml, to_alignment
+from coypu_builder.protocol.messages import Envelope
+from coypu_builder.server.codec import encode_frame, pack_blobs
 
 ROOT = Path(__file__).resolve().parents[1]
 GOLDEN = ROOT / "shared" / "golden"
@@ -353,6 +358,28 @@ def trainset_chain() -> dict:
     }
 
 
+def ipc_blob_frame() -> dict:
+    """One request frame with a binary blob, as the app's `view.capture_result` sends it (T-146, Part B). The
+    client's encoder is checked against the frame, and the backend's codec against both (ADR 0003)."""
+    png = bytes(range(256))  # every byte value, the high ones too
+    refs, tail = pack_blobs({"png": np.frombuffer(png, dtype=np.uint8)})
+    envelope = Envelope(
+        v=PROTOCOL_VERSION,
+        id="5",
+        type="req",
+        method="view.capture_result",
+        params={"request_id": "0123456789abcdef0123456789abcdef", "part": 0, "parts": 1},
+        blobs=refs,
+    )
+    frame = encode_frame(envelope, tail)
+    header_len = struct.unpack_from("<I", frame, 0)[0]
+    return {
+        "frame": base64.b64encode(frame).decode("ascii"),
+        "header_bytes": header_len,
+        "png": base64.b64encode(png).decode("ascii"),
+    }
+
+
 def main() -> None:
     GOLDEN.mkdir(parents=True, exist_ok=True)
     payloads = (
@@ -360,6 +387,7 @@ def main() -> None:
         ("frame_eval.json", frame_eval()),
         ("run_table.json", run_table()),
         ("trainset_chain.json", trainset_chain()),
+        ("ipc_blob_frame.json", ipc_blob_frame()),
     )
     for name, payload in payloads:
         (GOLDEN / name).write_text(json.dumps(payload, indent=2), encoding="utf-8", newline="\n")

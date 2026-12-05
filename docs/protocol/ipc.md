@@ -62,10 +62,13 @@ handler is answered `E_INTERNAL` for that request and the connection stays open.
 ## Blob encoding
 
 A method result may carry zero or more named blobs instead of putting bulk numeric data in the JSON
-`result`. Each blob is one contiguous span of the frame's binary tail: little-endian, C-order, described by
-a `dtype` (numpy dtype string, e.g. `<f4`, `<i4`) and a documentation `shape` such as `(n,)` or `(n, 3)`,
-where `n` is the row count for that method call. Bulk static assets (terrain height tiles, ortho images) are
-written to a session cache directory and referenced by path in the JSON `result` instead of riding a blob.
+`result`, and a request may carry blobs too: `view.capture_result` sends the app's PNG that way. Each blob is
+one contiguous span of the frame's binary tail: little-endian, C-order, described by a `dtype` (numpy dtype
+string, e.g. `<f4`, `<i4`) and a documentation `shape` such as `(n,)` or `(n, 3)`, where `n` is the row count
+for that method call. The backend's inbound frame limit stays at websockets' default of 1 MiB for every
+connection, so a request that carries more splits its payload into parts, as `view.capture_result` does with
+512 KiB parts. Bulk static assets (terrain height tiles, ortho images) are written to a session cache
+directory and referenced by path in the JSON `result` instead of riding a blob.
 
 ## Stability tiers
 
@@ -124,6 +127,20 @@ Sent to every connection that joined the app's session when the app connection c
 | Field | Type | Default |
 |---|---|---|
 | `reason` | `str` | required |
+
+### `view.capture_requested`
+
+**Stability**: `internal`  ·  **Sent by**: the server, never in reply to a request
+
+Asks the app to capture its view for a pending `view.capture`. The app answers with `view.capture_result`, one part at a time, under the same `request_id`. Only the app connection receives it.
+
+**Payload** (the envelope's `result`; the envelope's `id` is empty)
+
+| Field | Type | Default |
+|---|---|---|
+| `request_id` | `str` | required |
+| `max_width` | `int` | required |
+| `include_ui` | `bool` | required |
 
 ## Methods
 
@@ -1035,3 +1052,58 @@ Fetch an assembled consist by id, cars already resolved. No poses (ADR 0007).
 | `cars` | `tuple[CarSpecDTO, ...]` | required |
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
+
+### `view.capture`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+Capture the app's view as a PNG, scaled down to `max_width` with its aspect ratio kept: the 3D view, or the whole window with `include_ui`. The app draws it, so it needs an app connection: a joined connection of either scope may ask, and a private one gets E_NOT_FOUND. One capture runs at a time (E_BUSY otherwise), and the app must answer within 10 s (E_BUSY). The app may say it cannot capture: a minimized window or no image yet gives E_BUSY, a PNG over 16 MiB even at the smallest width gives E_INTERNAL. The capture never moves the camera or changes the interface.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `max_width` | `Annotated[int, msgspec.Meta(ge=320, le=3840)]` | `1600` |
+| `include_ui` | `bool` | `False` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `width` | `int` | required |
+| `height` | `int` | required |
+
+**Blobs**
+
+| Name | dtype | Shape | Description |
+|---|---|---|---|
+| `png` | `<u1` | `(n,)` | The encoded PNG, at most 16 MiB. Its width and height are in the result; the PNG's header is checked before it is returned. |
+
+**Errors**: `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_NO_SESSION`, `E_BUSY`, `E_INTERNAL`
+
+### `view.capture_result`
+
+**Stability**: `internal`  ·  **Changes state**: no  ·  **Effects**: none
+
+The app's answer to `view.capture_requested`, one part at a time: part `part` of `parts`, each one blob `png` of at most 512 KiB, in order. Only the app connection may send it, and it is answered at once, whatever the app is running. A part out of order, repeated or too large fails the capture (E_BAD_PARAMS), and so does a PNG that is not one, or is too wide or too big, once its last part has arrived. A refused part fails the capture with the same code and message. A part with `failure` set (part 0 of 1, no blob) fails it at once with that reason's code.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `request_id` | `str` | required |
+| `part` | `int` | required |
+| `parts` | `int` | required |
+| `failure` | `Literal['', 'minimized', 'no_image', 'too_large']` | `''` |
+
+**Result**
+
+No fields.
+
+**Blobs**
+
+| Name | dtype | Shape | Description |
+|---|---|---|---|
+| `png` | `<u1` | `(n,)` | One part of the PNG, at most 512 KiB. |
+
+**Errors**: `E_BAD_PARAMS`, `E_FORBIDDEN`, `E_NOT_FOUND`

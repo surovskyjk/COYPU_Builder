@@ -6,7 +6,9 @@ import asyncio
 import hmac
 import json
 import math
+import secrets
 import sqlite3
+import struct
 import time
 import unicodedata
 from collections.abc import Awaitable, Callable, Sequence
@@ -140,6 +142,7 @@ from coypu_builder.protocol.messages import (
     CrsSearchEntryDTO,
     CrsSearchParams,
     CrsSearchResult,
+    Envelope,
     ErrorCode,
     FileOriginDTO,
     FormationTemplateDTO,
@@ -203,10 +206,16 @@ from coypu_builder.protocol.messages import (
     TrainsetSummary,
     VehicleDynamicsDTO,
     VehicleSpecDTO,
+    ViewCaptureParams,
+    ViewCaptureRequestedEvent,
+    ViewCaptureResult,
+    ViewCaptureResultParams,
 )
+from coypu_builder.server.codec import encode_frame
 from coypu_builder.server.session import (
     AlignmentEntry,
     ImageryCache,
+    PendingCapture,
     ProjectState,
     RunEntry,
     Session,
@@ -2762,6 +2771,185 @@ def handle_trainset_get(session: Session, params: dict[str, Any] | None) -> Hand
     return msgspec.to_builtins(_trainset_dto(trainset)), {}
 
 
+# --- the live screenshot (T-146, Part B) -------------------------------------------------------------------
+
+CAPTURE_TIMEOUT_S = 10.0  # the app has this long to answer `view.capture_requested` (E_BUSY after it)
+CAPTURE_PART_BYTES = 512 * 1024  # one `view.capture_result` part: the backend's inbound frame limit is 1 MiB
+CAPTURE_MAX_PARTS = 32
+CAPTURE_MAX_BYTES = 16 * 1024 * 1024  # the whole PNG
+CAPTURE_MIN_WIDTH = 320
+CAPTURE_MAX_WIDTH = 3840
+CAPTURE_MAX_HEIGHT = (
+    16384  # a sane bound on the PNG's height; its width is bounded by the request's max_width
+)
+NO_APP_MESSAGE = "no app is attached to this session, so there is no view to capture"
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+_IHDR_HEAD = b"\x00\x00\x00\x0dIHDR"  # the length of the IHDR chunk, then its type
+_PNG_HEADER_LEN = 24  # the signature, the IHDR head, then the width and the height
+
+
+async def handle_view_capture(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """A joined or app connection asks for the app's view. The app is asked through its frame sender, and the
+    request waits for its parts: `accept_capture_part` resolves it. Its `finally` clears the capture however
+    the wait ends (answer, refusal, timeout, a closed caller or a closed app)."""
+    _require_hello(session)
+    req = _convert(params, ViewCaptureParams)
+    if not CAPTURE_MIN_WIDTH <= req.max_width <= CAPTURE_MAX_WIDTH:
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS,
+            f"max_width must be from {CAPTURE_MIN_WIDTH} to {CAPTURE_MAX_WIDTH}, got {req.max_width}",
+        )
+    if session.app_send is None or session.ended:
+        raise ProtocolError(ErrorCode.NOT_FOUND, NO_APP_MESSAGE)
+    if session.capture is not None:
+        raise ProtocolError(ErrorCode.BUSY, "a capture is already running; ask again when it has finished")
+    pending = PendingCapture(
+        request_id=secrets.token_hex(16),
+        max_width=req.max_width,
+        ready=asyncio.get_running_loop().create_future(),
+    )
+    session.capture = pending
+    try:
+        session.app_send(_capture_requested_frame(pending, req.include_ui))
+        async with asyncio.timeout(CAPTURE_TIMEOUT_S):
+            await pending.ready
+    except TimeoutError:
+        raise ProtocolError(ErrorCode.BUSY, "the app did not answer") from None
+    finally:
+        if session.capture is pending:
+            session.capture = None
+    if pending.refusal is not None:
+        raise pending.refusal
+    width, height = pending.size
+    result = ViewCaptureResult(width=width, height=height)
+    return msgspec.to_builtins(result), {"png": np.frombuffer(pending.png or b"", dtype=np.uint8)}
+
+
+def _capture_requested_frame(pending: PendingCapture, include_ui: bool) -> bytes:
+    event = ViewCaptureRequestedEvent(
+        request_id=pending.request_id, max_width=pending.max_width, include_ui=include_ui
+    )
+    envelope = Envelope(
+        v=PROTOCOL_VERSION,
+        id="",
+        type="evt",
+        method="view.capture_requested",
+        result=msgspec.to_builtins(event),
+    )
+    return encode_frame(envelope)
+
+
+def handle_view_capture_result(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """The registry entry of `view.capture_result`. The server answers that method itself (`app.py`), because
+    its part arrives as a blob, which a handler does not receive, so this entry only refuses a call that
+    reaches it another way."""
+    raise ProtocolError(
+        ErrorCode.FORBIDDEN, "view.capture_result is answered by the server's connection loop"
+    )
+
+
+# What the caller of `view.capture` gets when the app says it cannot capture (T-146, Part B).
+CAPTURE_FAILURES: dict[str, tuple[ErrorCode, str]] = {
+    "minimized": (
+        ErrorCode.BUSY,
+        "the app's window is minimized, so it draws nothing; restore it and ask again",
+    ),
+    "no_image": (ErrorCode.BUSY, "the app has no image of its view yet; ask again in a moment"),
+    "too_large": (ErrorCode.INTERNAL, "the app's PNG is over 16 MiB even at the smallest width"),
+}
+
+
+def capture_awaits(session: Session, request_id: str) -> bool:
+    """Whether the capture that is running names `request_id` and has not ended yet (T-146, Part B)."""
+    pending = session.capture
+    return pending is not None and not pending.ready.done() and pending.request_id == request_id
+
+
+def read_capture_part(params: dict[str, Any] | None) -> ViewCaptureResultParams:
+    return _convert(params, ViewCaptureResultParams)
+
+
+def fail_capture(session: Session, request_id: str, error: ProtocolError) -> None:
+    """Ends the capture that `request_id` names with `error`: its caller gets that code and message at once.
+    Any other id leaves the capture alone."""
+    pending = session.capture
+    if pending is None or pending.ready.done() or pending.request_id != request_id:
+        return
+    pending.refusal = error
+    pending.ready.set_result(None)
+    session.capture = None
+
+
+def accept_capture_part(session: Session, req: ViewCaptureResultParams, chunk: bytes | None) -> None:
+    """One part of the app's PNG (T-146, Part B). The parts come in order, each at most
+    `CAPTURE_PART_BYTES`, and the whole at most `CAPTURE_MAX_BYTES`. The last part runs the PNG checks on the
+    whole. A refusal raises; the caller of this function ends the capture with it. A failure part (`failure`
+    set) ends the capture at once with that reason's code and message, and is not an error for its sender."""
+    pending = session.capture
+    if pending is None or pending.ready.done() or pending.request_id != req.request_id:
+        raise ProtocolError(ErrorCode.NOT_FOUND, "no capture waits for this request_id")
+    if req.failure:
+        if (req.part, req.parts) != (0, 1) or chunk is not None:
+            raise ProtocolError(ErrorCode.BAD_PARAMS, "a capture failure is part 0 of 1, with no png blob")
+        code, message = CAPTURE_FAILURES[req.failure]
+        fail_capture(session, req.request_id, ProtocolError(code, message))
+        return
+    if chunk is None:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "view.capture_result needs one png blob of bytes")
+    _take_part(pending, req.part, req.parts, chunk)
+    if len(pending.chunks) == pending.parts:
+        png = b"".join(pending.chunks)
+        pending.size = _png_size(png, pending.max_width)
+        pending.png = png
+        pending.chunks = []
+        pending.ready.set_result(None)
+
+
+def _take_part(pending: PendingCapture, part: int, parts: int, chunk: bytes) -> None:
+    if not 1 <= parts <= CAPTURE_MAX_PARTS:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"parts must be from 1 to {CAPTURE_MAX_PARTS}, got {parts}")
+    if pending.parts == 0:
+        pending.parts = parts
+    elif parts != pending.parts:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"the parts were {pending.parts}, now they say {parts}")
+    expected = len(pending.chunks)
+    if part != expected:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"part {part} came out of order; part {expected} was due")
+    if len(chunk) > CAPTURE_PART_BYTES:
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS, f"part {part} is {len(chunk)} bytes; a part is at most {CAPTURE_PART_BYTES}"
+        )
+    if pending.total + len(chunk) > CAPTURE_MAX_BYTES:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"the PNG is over {CAPTURE_MAX_BYTES} bytes")
+    pending.chunks.append(chunk)
+    pending.total += len(chunk)
+
+
+def _png_size(png: bytes, max_width: int) -> tuple[int, int]:
+    """The width and the height of a PNG, read from its IHDR header, which is not decoded (T-146, Part B)."""
+    if len(png) > CAPTURE_MAX_BYTES:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"the PNG is over {CAPTURE_MAX_BYTES} bytes")
+    if len(png) < _PNG_HEADER_LEN or not png.startswith(PNG_SIGNATURE) or png[8:16] != _IHDR_HEAD:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "the app did not send a PNG")
+    width, height = struct.unpack(">II", png[16:_PNG_HEADER_LEN])
+    if not 1 <= width <= max_width:
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS, f"the PNG is {width} pixels wide; at most {max_width} were asked for"
+        )
+    if not 1 <= height <= CAPTURE_MAX_HEIGHT:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"the PNG is {height} pixels high; that is out of range")
+    return width, height
+
+
+def abandon_capture(session: Session, message: str) -> None:
+    """The app connection has closed, so the capture waiting on it fails with E_NO_SESSION (T-146, Part B)."""
+    pending = session.capture
+    session.capture = None
+    if pending is not None and not pending.ready.done():
+        pending.refusal = ProtocolError(ErrorCode.NO_SESSION, message)
+        pending.ready.set_result(None)
+
+
 DISPATCH: dict[str, Handler] = {
     "session.hello": handle_session_hello,
     "session.ping": handle_session_ping,
@@ -2795,4 +2983,6 @@ DISPATCH: dict[str, Handler] = {
     "catalogue.vehicles": handle_catalogue_vehicles,
     "trainset.create": handle_trainset_create,
     "trainset.get": handle_trainset_get,
+    "view.capture": handle_view_capture,
+    "view.capture_result": handle_view_capture_result,
 }

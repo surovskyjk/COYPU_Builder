@@ -167,3 +167,42 @@ func test_encoded_header_keeps_full_precision_for_one_third() -> void:
 
 	assert_str(_token_after(header, "linear_unit_m")).is_equal("0.3333333333333333")
 	assert_str(JSON.stringify({"value": third})).is_not_equal("{\"value\":0.3333333333333333}")
+
+
+## The frame `backend/tests/test_codec.py` pins and `tools/make_golden.py` writes (T-146, Part B): the client's encoder
+## must send the same tail, and its decoder must read the same blob back.
+func test_the_golden_blob_frame_decodes_and_the_encoder_sends_the_same_tail() -> void:
+	var golden := GoldenLoader.load_golden("ipc_blob_frame")
+	assert_that(golden).is_not_empty()
+	var frame := Marshalls.base64_to_raw(golden["frame"])
+	var png := Marshalls.base64_to_raw(golden["png"])
+
+	var decoded := IpcEnvelope.decode(frame)
+	assert_str(decoded.method).is_equal("view.capture_result")
+	assert_that(decoded.blobs["png"]).is_equal(png)
+
+	var params: Dictionary = decoded.params
+	var encoded := IpcEnvelope.encode("5", "req", "view.capture_result", params, {"png": png})
+	var golden_header := frame.decode_u32(0)
+	var encoded_header := encoded.decode_u32(0)
+	assert_that(encoded.slice(4 + encoded_header)).is_equal(frame.slice(4 + golden_header))
+	assert_that(IpcEnvelope.decode(encoded).blobs["png"]).is_equal(png)
+	var golden_blobs: Array = (JSON.parse_string(_header_text(frame)) as Dictionary)["blobs"]
+	var encoded_blobs: Array = (JSON.parse_string(_header_text(encoded)) as Dictionary)["blobs"]
+	assert_that(encoded_blobs).is_equal(golden_blobs)
+
+
+func test_blobs_are_described_in_the_header_in_order_and_read_back() -> void:
+	var first := PackedByteArray([1, 2, 3])
+	var second := PackedByteArray([250, 251])
+	var frame := IpcEnvelope.encode("9", "req", "view.capture_result", {}, {"a": first, "b": second})
+	var decoded := IpcEnvelope.decode(frame)
+	assert_that(decoded.blobs["a"]).is_equal(first)
+	assert_that(decoded.blobs["b"]).is_equal(second)
+	assert_bool(decoded.blobs.has("a") and decoded.blobs.has("b")).is_true()
+	assert_int(frame.size()).is_equal(frame.decode_u32(0) + 4 + first.size() + second.size())
+
+
+func test_a_frame_without_blobs_has_no_tail() -> void:
+	var frame := IpcEnvelope.encode("3", "req", "session.ping", {"client_time_ms": 1})
+	assert_int(frame.size()).is_equal(4 + frame.decode_u32(0))

@@ -15,9 +15,9 @@ class FakeSocket extends IpcWebSocketClient:
 	func is_open() -> bool:
 		return true
 
-	func send_request(method: String, params: Dictionary = {}) -> String:
+	func send_request(method: String, params: Dictionary = {}, blobs: Dictionary = {}) -> String:
 		var id := str(sent.size() + 1)
-		sent.append({"id": id, "method": method, "params": params})
+		sent.append({"id": id, "method": method, "params": params, "blobs": blobs})
 		if answer.is_valid():
 			answer.bind(id).call_deferred()
 		return id
@@ -53,4 +53,26 @@ func test_the_handshake_sends_the_app_role_in_its_hello() -> void:
 	assert_str(params.get("token")).is_equal("token-value")
 	assert_str(params.get("client")).is_equal("coypu-builder-client")
 	assert_bool(params.has("join")).is_false()
+	backend.free()
+
+
+func test_a_request_hands_its_blobs_to_the_socket() -> void:
+	var backend := _backend_with_fake_socket("token-value")
+	var socket: FakeSocket = backend._client
+	var png := PackedByteArray([137, 80, 78, 71, 0, 255])
+	socket.answer = func(id: String) -> void:
+		var reply := IpcEnvelope.new()
+		reply.id = id
+		reply.type = "res"
+		reply.result = {}
+		reply.blobs = {}
+		backend._on_envelope_received(reply)
+
+	var reply: IpcEnvelope = await backend.request(
+		"view.capture_result", {"request_id": "abc", "part": 0, "parts": 1}, 2.0, {"png": png}
+	)
+
+	assert_str(reply.type).is_equal("res")
+	assert_int(socket.sent.size()).is_equal(1)
+	assert_that(socket.sent[0]["blobs"]).is_equal({"png": png})
 	backend.free()

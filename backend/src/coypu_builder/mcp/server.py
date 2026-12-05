@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import base64
 import json
 import logging
 import os
@@ -34,6 +35,7 @@ from coypu_builder.mcp.link import (
     LinkOptions,
     Mode,
     RedactingFilter,
+    Reply,
     attachable,
 )
 
@@ -46,6 +48,10 @@ INSTRUCTIONS = (
     "the server runs with --allow-writes."
 )
 STOP_GRACE_S = 5.0  # a stop signal waits this long for the session to end before exiting
+NO_APP_REFUSAL = (
+    "no app is attached to this session, so there is no view to capture: start the COYPU Builder app, which "
+    "shares its open project with this session"
+)
 RESOURCE_MIME = "application/json"
 RESOURCE_CUT_MIME = "text/plain"  # a resource cut at the size limit is no longer JSON
 
@@ -115,7 +121,10 @@ async def call_tool(
 def _with_notices(result: types.CallToolResult, notices: Sequence[str]) -> types.CallToolResult:
     body = "".join(block.text for block in result.content if block.type == "text")
     text = REDACTOR.apply("\n".join((*notices, body)))
-    return types.CallToolResult(content=[types.TextContent(type="text", text=text)], is_error=result.is_error)
+    others = [block for block in result.content if block.type != "text"]  # an image stays as it is
+    return types.CallToolResult(
+        content=[types.TextContent(type="text", text=text), *others], is_error=result.is_error
+    )
 
 
 async def _joined(session: BackendSession) -> bool:
@@ -126,6 +135,18 @@ async def _joined(session: BackendSession) -> bool:
     except Exception:
         return False
     return session.joined
+
+
+async def _app_refusal(session: BackendSession) -> types.CallToolResult | None:
+    """The refusal of a tool that needs the app attached: the connection's own failure to connect, which keeps
+    its message, or the lack of an app. None when the app is attached."""
+    try:
+        await session.link()
+    except BackendError as exc:
+        return _refusal(exc.message)
+    except Exception as exc:
+        return _refusal(f"the backend call failed unexpectedly ({type(exc).__name__})")
+    return None if session.joined else _refusal(NO_APP_REFUSAL)
 
 
 async def _call_tool(
@@ -152,14 +173,34 @@ async def _call_tool(
     problem = tools.argument_problem(tools.params_schema(spec.method), args)
     if problem is not None:
         return _refusal(problem)
+    if spec.tool in tools.APP_TOOLS:
+        refusal = await _app_refusal(session)
+        if refusal is not None:
+            return refusal
     try:
         reply = await session.request(spec.method, args)
     except BackendError as exc:
         return _refusal(exc.message)
     except Exception as exc:
         return _refusal(f"the backend call failed unexpectedly ({type(exc).__name__})")
+    if spec.tool in tools.IMAGE_TOOLS:
+        return _screenshot(reply)
     text = tools.render_result(reply.result, reply.blobs, spec.tool, redact=REDACTOR.apply)
     return types.CallToolResult(content=[types.TextContent(type="text", text=text)], is_error=False)
+
+
+def _screenshot(reply: Reply) -> types.CallToolResult:
+    """The PNG as image content, base64 with its mime type, beside its width and height as text. The image is
+    not cut as text is: the backend has already limited it to 16 MiB, and the server checks that limit too."""
+    png = reply.blob("png")
+    if not png or len(png) > tools.IMAGE_LIMIT_BYTES:
+        return _refusal("the app's capture is missing or larger than 16 MiB")
+    size = {"width": reply.result.get("width"), "height": reply.result.get("height")}
+    text = REDACTOR.apply(json.dumps(size, sort_keys=True, indent=2))
+    image = types.ImageContent(
+        type="image", data=base64.b64encode(png).decode("ascii"), mime_type=tools.IMAGE_MIME
+    )
+    return types.CallToolResult(content=[types.TextContent(type="text", text=text), image], is_error=False)
 
 
 async def read_resource(session: BackendSession, uri: str) -> types.ReadResourceResult:

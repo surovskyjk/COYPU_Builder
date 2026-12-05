@@ -8,6 +8,7 @@ backend is never attached to. They skip when the `mcp` extra is not installed.
 from __future__ import annotations
 
 import asyncio
+import base64
 import io
 import json
 import logging
@@ -26,6 +27,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
 
 mcp = pytest.importorskip("mcp")
@@ -44,11 +46,12 @@ from coypu_builder.mcp.link import (  # noqa: E402
     LinkOptions,
     Mode,
     RedactingFilter,
+    Reply,
 )
-from coypu_builder.protocol.messages import METHODS, Envelope, Stability  # noqa: E402
+from coypu_builder.protocol.messages import METHODS, BlobRef, Envelope, Stability  # noqa: E402
 from coypu_builder.server import discovery  # noqa: E402
 from coypu_builder.server.app import serve  # noqa: E402
-from coypu_builder.server.codec import decode_frame, encode_frame  # noqa: E402
+from coypu_builder.server.codec import decode_frame, encode_frame, pack_blobs  # noqa: E402
 from coypu_builder.server.discovery import DiscoveryRecord  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -70,6 +73,7 @@ READ_NAMES = [
     "import_formats",
     "import_inspect",
     "plugins_list",
+    "view_screenshot",
     "project_open",
     "project_new",
 ]
@@ -239,7 +243,7 @@ def test_the_table_maps_to_the_protocol_and_says_when_a_method_is_experimental()
     assert not {name for name in exposed if name.startswith("session.")}
     for spec in tools.ALL_TOOLS:
         assert spec.method in by_method, spec.tool
-        assert spec.tool == spec.method.replace(".", "_")
+        assert spec.tool == spec.method.replace(".", "_") or spec.tool in tools.IMAGE_TOOLS, spec.tool
         assert by_method[spec.method].stability is Stability.EXPERIMENTAL, spec.tool
         assert spec.summary.endswith(tools.EXPERIMENTAL_SUFFIX), spec.tool
     assert [spec.tool for spec in tools.READ_TOOLS] == READ_NAMES
@@ -1442,3 +1446,110 @@ async def test_a_reconnect_closes_the_old_socket(monkeypatch):
 
 def test_the_default_link_scope_is_read_so_the_default_fails_closed():
     assert LinkOptions().scope == "read"
+
+
+# --- T-146, Part B: the live screenshot through the MCP server ---------------------------------------
+
+TINY_PNG = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+)
+
+
+async def _answer_capture(app: ClientConnection, png: bytes) -> dict[str, Any]:
+    """The app's side of a capture: it reads the capture request, answers it with one part, and returns the
+    request's fields."""
+    while True:
+        envelope, _tail = decode_frame(await asyncio.wait_for(app.recv_unfiltered(), 10))
+        if envelope.type == "evt" and envelope.method == "view.capture_requested":
+            break
+    refs, tail = pack_blobs({"png": np.frombuffer(png, dtype=np.uint8)})
+    params = {"request_id": envelope.result["request_id"], "part": 0, "parts": 1}
+    answer = Envelope(
+        v=PROTOCOL_VERSION, id="90", type="req", method="view.capture_result", params=params, blobs=refs
+    )
+    await app.send(encode_frame(answer, tail))
+    return envelope.result
+
+
+async def test_view_screenshot_without_an_app_is_an_error_that_says_so(runtime_root):
+    async with serving_backend(runtime_root):
+        async with mcp_client(mode=Mode.ATTACH) as (client, _session):
+            result = await call(client, "view_screenshot", {"max_width": 800})
+    assert result.is_error is True
+    assert "no app is attached" in text_of(result)
+
+
+async def test_view_screenshot_returns_the_apps_png_as_image_content(runtime_root):
+    async with running_app(runtime_root) as (app, _project_id):
+        async with mcp_client(mode=Mode.ATTACH) as (client, session):
+            answering = asyncio.ensure_future(_answer_capture(app, TINY_PNG))
+            result = await call(client, "view_screenshot", {"max_width": 800})
+            await answering
+    assert result.is_error is False
+    (image,) = [block for block in result.content if block.type == "image"]
+    assert image.mime_type == "image/png"
+    assert base64.b64decode(image.data) == TINY_PNG
+    assert body_of(result) == {"height": 1, "width": 1}
+
+
+async def test_view_screenshot_refuses_a_wrong_argument_before_the_app_is_asked(runtime_root, sent):
+    async with running_app(runtime_root) as (_app, _project_id):
+        async with mcp_client(mode=Mode.ATTACH) as (client, _session):
+            result = await call(client, "view_screenshot", {"max_width": "wide"})
+    assert result.is_error is True
+    assert "max_width" in text_of(result)
+    assert "view.capture" not in sent
+
+
+async def test_view_screenshot_passes_include_ui_on_to_the_app(runtime_root):
+    async with running_app(runtime_root) as (app, _project_id):
+        async with mcp_client(mode=Mode.ATTACH) as (client, _session):
+            answering = asyncio.ensure_future(_answer_capture(app, TINY_PNG))
+            result = await call(client, "view_screenshot", {"max_width": 800, "include_ui": True})
+            request_fields = await answering
+    assert result.is_error is False
+    assert request_fields["include_ui"] is True
+    assert request_fields["max_width"] == 800
+
+
+async def test_view_screenshot_says_why_the_backend_cannot_be_reached(runtime_root):
+    discovery.write_record(_record(os.getpid(), port=_closed_port()))
+    async with mcp_client(mode=Mode.ATTACH) as (client, _session):
+        result = await call(client, "view_screenshot", {"max_width": 800})
+    assert result.is_error is True
+    assert "no running backend" in text_of(result)
+    assert "no app is attached" not in text_of(result)
+
+
+def _screenshot_reply(size: int) -> Reply:
+    ref = BlobRef(name="png", dtype="<u1", shape=(size,), offset=0, length=size)
+    return Reply(result={"width": 1, "height": 1}, blobs=(ref,), tail=bytes(size))
+
+
+def test_a_screenshot_over_sixteen_mebibytes_is_an_error_result():
+    too_big = tools.IMAGE_LIMIT_BYTES + 1
+    result = server._screenshot(_screenshot_reply(too_big))
+    assert result.is_error is True
+
+
+def test_a_screenshot_of_exactly_sixteen_mebibytes_is_image_content():
+    result = server._screenshot(_screenshot_reply(tools.IMAGE_LIMIT_BYTES))
+    assert result.is_error is False
+    (image,) = [block for block in result.content if block.type == "image"]
+    assert len(base64.b64decode(image.data)) == tools.IMAGE_LIMIT_BYTES
+
+
+def test_the_screenshot_width_range_is_in_the_tool_schema():
+    width = tools.params_schema("view.capture")["properties"]["max_width"]
+    assert width["type"] == "integer"
+    assert width["minimum"] == 320
+    assert width["maximum"] == 3840
+
+
+async def test_view_screenshot_refuses_a_width_out_of_range_before_the_app_is_asked(runtime_root, sent):
+    async with running_app(runtime_root) as (_app, _project_id):
+        async with mcp_client(mode=Mode.ATTACH) as (client, _session):
+            result = await call(client, "view_screenshot", {"max_width": 4000})
+    assert result.is_error is True
+    assert "max_width" in text_of(result)
+    assert "view.capture" not in sent
