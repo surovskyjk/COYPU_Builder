@@ -560,6 +560,388 @@ left in Part A says where.
 6. The Godot client sends `role: "app"` (a client unit test), and the live client tests still pass.
 7. No token anywhere, the hygiene tests, and both backend suites, with and without the extra.
 
+### Part C — review decisions (the architect, 2026-12-03)
+
+The code review and the security review both passed Part C with findings. The access model holds:
+- nothing gets in without the token;
+- a read connection cannot raise its own scope;
+- two hellos racing for the app role are handled safely.
+
+The shared-session plumbing has four real defects, each reproduced by the reviewer, plus a gap in the read
+scope and gaps in the tests. A fix round, one fresh worker, makes these changes. Items 1 to 6 are required.
+Item 7 is the nits.
+
+**1. A cancelled queued write must not release the write order early.**
+- **Today.** A mutating request waits for its predecessor's `finished`, and sets its own in a `finally`
+  (`server/app.py`, `_respond`). If it is cancelled while still waiting, for example because its connection
+  closed, the `finally` sets `finished` at once. The next write then starts while the predecessor still
+  runs.
+- **Fix.** A request's `finished` is set only after both its predecessor's `finished` and its own work are
+  done, whether it ran, failed or was cancelled. A cancelled waiter hands its place on: for example, it chains
+  its `finished` to the predecessor's.
+- **Test.** Three writes on one session, from two connections, with a slow handler seam. Close the second
+  write's connection while that write is still queued. The third write must not start before the first ends.
+
+**2. A joined request in flight when the app closes gets an answer.**
+- **Backend.** When the app connection closes, each joined connection gets `session.ended` first. Then:
+  - each of its requests still in flight gets an `err` frame with `E_NO_SESSION`, under its own id;
+  - their handler tasks are cancelled.
+- **Link.** A `session.ended` that arrives while the link waits for a reply ends that wait at once with
+  `E_NO_SESSION`. It never waits out the 600 s request timeout.
+- **Tests.** One for each side. The link's test uses a fake backend that sends `session.ended` and never
+  answers.
+
+**3. A joined connection that stops reading never stalls the app.**
+- **Today.** `_broadcast` and `_reply` await `ws.send` on every member. A member that stops reading fills its
+  socket, so the app connection's handlers block, its heartbeat included.
+- **Fix.** Every connection gets an outgoing frame queue and one writer task, and every frame to that
+  connection goes through them, so the order of its frames is kept. Code that sends to a connection only
+  enqueues, and never awaits another connection's socket.
+- **Bounds.**
+  - The app connection's queue has no bound: its own backpressure stays as today.
+  - A joined connection's queue holds at most `JOINED_SEND_QUEUE = 64` frames.
+  - When that queue is full, the backend closes that connection with close code 1013 and logs one line
+    without the token. The connection is dropped from the session, and its in-flight requests are cancelled
+    as in item 2.
+- **Test.** A joined connection that never reads, while the app makes 200 changes, each broadcasting
+  `project.state`. The app's pings are still answered within 1 s. The silent connection is closed with code
+  1013, and the app's session keeps working.
+
+**4. An idle MCP link stays connected.**
+- **Today.** The link reads the socket only inside `_exchange`, with `max_queue=16`. Seventeen unread
+  `project.state` events close it.
+- **Fix.** One background reader task per link connection:
+  - it routes replies to their waiting calls by id;
+  - it drops `project.state`;
+  - it handles `session.ended` (items 2 and 5).
+  - It ends with the connection, and a reconnect starts a new one.
+  - No `max_queue=None`: keep a bound, and keep reading instead.
+- **Test.** A joined link stays connected while idle through 100 `project.state` events, and its next call
+  succeeds.
+
+**5. The read scope also refuses file writes and network access.**
+- **Today.** The read scope refuses only `mutates` methods, so it still allows two things:
+  - `alignment.envelope` writes a file;
+  - `import.inspect` with a `provider` fetches from the network.
+- **Fix.** `MethodSpec` gains a declared field:
+  ```python
+  effects: tuple[str, ...] = ()   # "file_write", "network": what a call can do outside the session
+  ```
+  - `alignment.envelope` and `project.save` get `("file_write",)`.
+  - `import.inspect` and `import.run` get `("network",)`.
+- **The rule.** A `read` connection is refused with `E_FORBIDDEN` when:
+  - the method `mutates`; or
+  - it lists `"file_write"`; or
+  - it lists `"network"` and the call uses the network. Today that is a non-null `provider` param, and the
+    check reads the decoded params.
+
+  `session.hello` and `session.ping` stay allowed.
+- **Docs.**
+  - `gen_protocol_docs` renders the effects beside `mutates`.
+  - `docs/protocol/ipc.md` states the rule.
+  - ADR 0010 decision 3 records it (the architect).
+- **Test.** Parametrise over every method in `METHODS`. A read connection's outcome must follow the rule
+  exactly: `E_FORBIDDEN`, or anything else for an allowed method. The test fails when a method is added
+  without a decision.
+
+**6. The tests pin the scope, and the surviving mutants are killed.** The reviewer's mutation run left these
+alive. Add a test that kills each one:
+- **M16:** the link joins `full` without `--allow-writes`. Assert the hello result's `scope` in both modes.
+  Assert that a write over a read-joined link gets `E_FORBIDDEN` from the backend itself, by calling the
+  method through the link and bypassing the tool table.
+- **M22:** the link sends no scope. Assert the scope in the hello the link sends.
+- **M17:** the `build_server` guard. Starting the server joined with writes refused, but a full scope
+  requested, raises.
+- **M10:** a repeat hello rebinds the scope. A second `session.hello` with `scope: "full"` on a read
+  connection gets `E_BAD_PARAMS`, and its writes stay `E_FORBIDDEN`.
+- **M13:** a closing joined connection releases the app's store. After it closes, the app's store is still
+  held, and a store-backed read such as `terrain.tile` still works.
+- **M15:** the project is not dropped when the app closes. Assert that the session's project is dropped.
+- **M21:** the joined connection is marked ended before `session.ended` is sent. Assert that the joined
+  connection receives `session.ended` before any `E_NO_SESSION`, including the in-flight answers of
+  item 2.
+- **The client:** `_do_handshake` stops using `hello_params`. Make the client test drive `_do_handshake`
+  through a fake socket, or assert the hello frame it sends.
+
+Also add:
+- `source.update` and `alignment.update` in the joined-write test;
+- the E_FORBIDDEN test parametrised over all methods (item 5).
+
+**7. Nits.**
+- **The private notice after a re-join.** It must come from the actual reconnect result
+  (`mcp/link.py: _open_attached`), not from the mode before the reconnect. When a reconnect joins again,
+  there is no private notice.
+- **`list_tools`** must not spawn a backend in spawn mode. It answers from the mode known so far, private
+  until the first call.
+- **`_reply`** guards a `None` `session.project`.
+- **`_broadcast(skip=)`** is unused: remove it.
+- **Docs:**
+  - ADR 0003 says the off-loop gate, the network gate and the write order are per session once joined. The
+    architect writes this.
+  - `docs/protocol/ipc.md` says `session.hello` is `mutates` but is never queued.
+  - `docs/protocol/attach.md` describes the joined mode.
+  - `docs/mcp.md` covers two cases:
+    - private until a reconnect, when the app starts after the assistant;
+    - the first call after the app closes fails, and the next works on a private session.
+- **One docstring rewrap.**
+
+**Threat model** (ADR 0010 decision 3). The read scope protects against a mistake in the MCP server's
+configuration. It is not a defence against a token holder: any client with the token can hello with
+`scope: "full"`, or claim the app role before the app does. The token and the loopback-only listener remain
+the security boundary.
+
+**Deliverables of the fix round.** Every path already changed in Part C, plus:
+- `docs/protocol/attach.md`;
+- the reviewer's probes, adapted, as tests in `backend/tests/test_session_join.py` and
+  `backend/tests/test_mcp_server.py`.
+
+The architect edits ADR 0003 and ADR 0010.
+
+**Acceptance of the fix round.**
+1. Items 1 to 6 each have the test named above, and it passes.
+2. A mutation list with SHA-256 restores. For each change below, remove it, name the test that then fails,
+   and restore it with a matching hash:
+   - the chained `finished`;
+   - the `session.ended` in-flight answer, in the backend and in the link;
+   - the per-connection queue bound;
+   - the link's reader task;
+   - the `effects` rule;
+   - each of M10, M13, M15, M16, M17, M21 and M22.
+3. No regressions:
+   - both backend suites, with and without the `mcp` extra;
+   - the client suite, with executed equal to declared and 0 orphans;
+   - ruff check and format on `.` and `../tools`;
+   - `gen_protocol_docs --check`;
+   - the hygiene tests.
+4. No token in any log, stderr, tool result or test output, and no literal hidden characters.
+
+### Part C — fix round 1 verified, and fix round 2 (the architect, 2026-12-04)
+
+**Round 1 verified.** The architect re-ran the checks on the round-1 tree:
+- the backend suite with the `mcp` extra;
+- ruff check and format;
+- `gen_protocol_docs --check`;
+- a scan for hidden characters, CR bytes, vendor names, drive paths and e-mail addresses.
+
+All are clean. The suite gave 1381 passed and 4 skipped, the worker's counts, and none of the new tests is among the 15 slowest.
+
+**Deviations accepted:**
+- one `await asyncio.sleep(0)` per frame read, so the writers run between the frames of a burst;
+- `asyncio.shield` on the barrier a queued request waits for;
+- `effects` declared after `errors` in `MethodSpec`;
+- `list_tools` answers from the mode known so far;
+- the test counts of items 3 and 4, chosen from measurements;
+- M21 counts as an equivalent mutant: marking and queueing happen in one step with no await between them, and M21b, the ordering that matters, is killed.
+
+Round 2 fixes the two points below.
+
+**1. A started write keeps the write order until its work has really ended.**
+- **Today.** A joined connection can close, or overflow and be closed with 1013, while one of its writes is
+  running. Its task is then cancelled, and `_respond`'s `finally` releases the session's write order at once.
+  A handler that was waiting for off-loop work, `asyncio.to_thread` behind `Session.gate`, leaves that
+  thread running and changing the project. The app's next write can then run at the same time. Before
+  Part C this could not happen: a closing connection ended its own session.
+- **Fix.**
+  - A joined connection that closes or overflows cancels only its writes that are still queued, as item 1
+    of round 1 already handles.
+  - A write that has started runs to its end, and its reply is dropped.
+  - The session's write order is released only when that write's handler has returned, including its
+    off-loop work.
+  - Reads of that connection are still cancelled.
+  - When the app connection closes, the session ends as today: every request, started or not, is cancelled.
+    That is the pre-existing behaviour, and T-158 covers the shutdown.
+- **Test.** A joined connection starts a write whose handler waits in a worker thread on an event the test
+  controls, using a seam. Close that connection, then send a write from the app. The app's write must not
+  start until the test releases the thread. Run the same test once with a close and once with an overflow.
+
+**2. The app's and private connections keep their backpressure.**
+- **Today.** Before round 1, a connection that stopped reading stopped the backend from reading its
+  requests, because `ws.send` was awaited inline. Now its outgoing queue has no bound, and a client that
+  sends without reading grows the backend's memory without limit.
+- **Fix.** For a connection with no send limit (the app and private connections), the read loop waits
+  before reading the next frame while that connection's outgoing queue holds `SEND_HIGH_WATER = 256` frames
+  or more. It goes on when the writer has drained the queue below `SEND_LOW_WATER = 64`.
+  - Only the read loop of that same connection waits. Code that queues frames for another connection never
+    waits: broadcasts and `session.ended` still use `put_nowait`.
+  - Joined connections keep their 64-frame bound and the 1013 close.
+- **Test.** A private connection that sends 2000 `session.ping` frames and never reads:
+  - the backend stops reading from it;
+  - its queue stays at or below `SEND_HIGH_WATER` plus one frame;
+  - once it reads again, every ping is answered, in order.
+
+**3. Small items.**
+- **Overflow.** The read loop stops reading an overflowed connection: it leaves the loop at once and does
+  not route the frames that arrive after the overflow.
+- **`_write_frames`** logs any exception other than `ConnectionClosed` at warning level, in one line, with
+  no frame content and no token.
+- **The link's `_read`** logs why it ended at debug level, again with no token and no frame content.
+
+**Acceptance of round 2.**
+1. The tests named above pass.
+2. Mutations, each restored with a matching SHA-256:
+   - releasing the order at cancel time instead of at the handler's real end;
+   - removing the high-water wait;
+   - removing the overflow stop in the read loop.
+
+   For each, name the test that fails.
+3. No regressions:
+   - both backend suites;
+   - the client suite, if any client file changes;
+   - ruff;
+   - `gen_protocol_docs --check`;
+   - hygiene;
+   - no token anywhere.
+
+### Part C — re-review after round 2, and fix round 3 (the architect, 2026-12-04)
+
+**The re-review: PASS WITH FINDINGS, no blocker and no security defect.** These held under the reviewer's
+stress runs:
+- the write order;
+- the started-write rule;
+- the backpressure;
+- the read scope.
+
+There were 40 seeds of random closes, `to_thread` handlers and `E_BUSY` pressure with four connections, and
+10 overflow seeds. In every seed, at most one write thread ran at a time, writes started in arrival order,
+and each connection read its own earlier writes. In a 60-mutant pass, 45 mutants were killed.
+
+Round 3 fixes what follows. The reviewer's probes are in the architect's scratch folder `r146e`.
+
+**1. A writer that dies closes its connection.**
+- **Today.** On an exception other than `ConnectionClosed`, `_write_frames` logs and ends, but the socket
+  stays open. `_pause_reads` stops waiting, and `_send` keeps queueing. The reviewer reproduced it: one
+  failing send, then 5000 pings, gave an open socket, 2 replies delivered and 4997 frames queued. Before
+  Part C, a failing send ended the handler and the socket closed with 1011.
+- **Fix.**
+  - In that branch, mark the connection closed, then close the socket with code 1011, ignoring errors on
+    the close.
+  - `_send` drops frames once the writer has ended.
+  - The read loop then ends on `ConnectionClosed`, and `_close` runs as usual.
+- **Test.** Extend the `RefusingSocket` case: after the writer ends with a `RuntimeError`, the socket is
+  closed with 1011, and `outbox` does not grow on later sends.
+
+**2. After `session.ended`, the MCP link no longer counts as joined.**
+- **Today.** `BackendSession.joined` stays true after the app has closed. So:
+  - `project_new` and `project_open` are refused with "would replace the project open in the app";
+  - `list_tools` hides them;
+  - the reconnect and its notice wait until the assistant calls some other tool.
+- **Fix.** `BackendSession.joined` is false once the link's `app_ended` is set. The next call then goes
+  through, and gets `E_NO_SESSION` with the notice, as `docs/mcp.md` says; the call after that works on a
+  private session.
+- **Test.** The app closes while no call is outstanding. The assistant then calls `project_new`: it gets the
+  app-ended notice, not the joined refusal. `list_tools` lists `project_new` again.
+
+**3. The notice after an app end follows the reconnect's result.**
+- **Today.** After an app end, the next call says "works on a private session now" even when the reconnect
+  joins a new app.
+- **Fix.** After an app end, the notice comes from the reconnect result, as item 7 of round 1 already does
+  for restarts:
+  - the private sentence only when the new link is private;
+  - otherwise a sentence that says it joined the app's session, without "again" when the session before was
+    private.
+- **Test.** The app closes, a new app connects, then the assistant calls a tool. The result says it joined
+  the app's session, and never says private.
+
+**4. The surviving mutants get tests.** Adapt the reviewer's probes:
+- **A7**, the read loop's `if conn.overflowed: break` after `recv()`.
+  - The case: an overflow caused by another connection's broadcast while this reader waits in `recv()`. A
+    frame already in flight must not be routed.
+  - Probe: `test_probe2_r146e.py::test_probe_a_frame_in_flight_when_another_connection_overflows_this_one_is_not_routed`.
+- **A19**, the writer's `finally: conn.drained.set()`.
+  - The case: a reader paused at the high-water mark ends when the writer ends because the peer is gone.
+  - Probe: `test_probe2_r146e.py::test_probe_a_reader_paused_at_the_high_water_mark_ends_when_the_writer_ends`.
+- **A18**, the boundary of the joined bound. A joined connection holds exactly `JOINED_SEND_QUEUE` frames,
+  and the next frame closes it.
+- **L3**, a reconnect closes the old link's socket, not only its reader.
+- **L11**, `LinkOptions().scope == "read"`: the default fails closed.
+
+**5. The socket-buffer tests stop depending on the OS's buffer sizes.** Two tests measured on this machine
+could behave differently on CI's Linux:
+- the loop of up to 20 000 changes in
+  `test_a_joined_connection_that_never_reads_is_closed_with_1013_and_the_app_keeps_working`;
+- `EVENTS = 8000` in `test_a_joined_link_stays_connected_while_idle_through_many_events`.
+
+Rewrite both with a held-send seam, as the round-2 tests do, or another deterministic seam. Each must still
+kill its mutant: MQ1 and MR1 of round 1. Keep a real-socket variant only if it is fast and its outcome does
+not depend on buffer sizes.
+
+**6. Docs.**
+- `docs/protocol/attach.md` makes three wrong claims:
+  - It says a client may hello again without `join` after `session.ended`. In fact a hello on an ended
+    connection gets `E_NO_SESSION`, so the client opens a new connection.
+  - It says a wrong token is checked before anything else. In fact the hello's own params are validated
+    first (`E_BAD_PARAMS`), then the token, then the server's state. Correct the `_bind_hello` docstring to
+    match.
+  - It says the read scope refuses "every network call". Use the generated `ipc.md` wording instead: a
+    method with the `network` effect, called with its `provider` param set.
+- `docs/mcp.md`, under `--allow-writes` when joined, must say:
+  - the app follows the assistant's changes only in its title and dirty flag for now;
+  - after the assistant opens, creates or imports, the user should reopen the project, or wait for the
+    follow-up (F70).
+- Remove the dead `Session.running`, which is written and never read. Remove `LinkOptions.join_app` if
+  nothing sets it to false; otherwise say why it stays.
+
+**Out of round 3, recorded:**
+- **F70:** the app does not refresh its panes after a joined connection's change. Planned with Part B's
+  client work.
+- **The bounds count frames, not bytes.** ADR 0003 says so.
+- **`imagery.tile` and `imagery.tiles`** may stream from the project's own imagery sources for a read
+  connection. That is accepted: the caller cannot steer the request, and it is not an MCP tool.
+
+**Acceptance of round 3.**
+1. Items 1 to 5 each have the test named above, and it passes.
+2. Mutations, each restored with a matching SHA-256, and for each the test that fails:
+   - the 1011 close on writer death;
+   - `_send` dropping after the writer has ended;
+   - `joined` after `app_ended`;
+   - the notice chosen from the reconnect;
+   - A7, A18, A19, L3, L11;
+   - MQ1 and MR1 against the rewritten tests.
+3. No regressions:
+   - both backend suites;
+   - ruff;
+   - `gen_protocol_docs --check`;
+   - the hygiene tests;
+   - no token anywhere.
+
+### Part C — verified (the architect, 2026-12-05)
+
+The round-3 worker was cut off when its session ended. By then it had finished:
+- the code;
+- the tests;
+- the mutation run;
+- the suite with the `mcp` extra.
+
+The architect checked the rest on the final files:
+- **Mutations.** The worker's round-3 mutation script was re-run against the final files. It applies each
+  mutant to a copy, never to the repository, and all 11 mutants were killed:
+  - W1, the 1011 close on writer death;
+  - W2, `_send` dropping after the writer ends;
+  - J1, `joined` after `app_ended`;
+  - N1, the notice chosen from the reconnect;
+  - A7, A18, A19, L3 and L11;
+  - MQ1 and MR1, against the rewritten tests that no longer depend on socket buffers.
+- **Backend:**
+  - with the `mcp` extra: 1399 passed, 4 skipped;
+  - without it: 1320 passed, 5 skipped;
+  - none of the new tests is among the 12 slowest.
+- **Client:** 979 executed of 979 declared, 0 errors, 0 failures, 0 orphans.
+- **Checks:**
+  - ruff check and format are clean;
+  - `gen_protocol_docs --check` is clean;
+  - a scan of the 21 changed files found no hidden characters, CR bytes, vendor names, drive paths, e-mail
+    addresses or `COYPU_DATA` values;
+  - none of the new files is git-ignored.
+- **One wording fix by the architect.** `JOINED_RESTART_NOTICE` no longer says "again". A backend restart can
+  take a private session to a joined one, so "again" was wrong there. Ruff formatting followed, and the
+  restart tests pass.
+
+**Out of Part C, recorded:**
+- F69: a write thread can outlive the app's close.
+- F70: the app does not refresh its panes after a joined connection's change. Planned with Part B.
+
+**Part C is done.** Part B, the live screenshot, comes next, with F70's client refresh, followed by Part D.
+
 ### Part B — the live screenshot (backend, client, MCP)
 
 **`view.capture`.** An experimental, non-mutating method, allowed for `read` connections.

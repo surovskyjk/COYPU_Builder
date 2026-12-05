@@ -35,11 +35,31 @@ to drive (imports, envelope export, terrain), and client mods need the M4 UI she
    token itself and reports it to the process that spawned it on its first stdout line (and, for external
    clients, in the discovery record), so no secret has to be handed in at all.
 3. **The listener stays local and refuses browsers.** It binds to loopback only and rejects WebSocket
-   handshakes that carry a browser `Origin` header. Sessions get scopes later (read, edit, import,
-   file-system write), so an AI client can be granted read-only access. Every method that writes a file takes
-   an absolute path, refuses a path inside the repository, and never overwrites an existing file unless the
-   caller sets `overwrite`. `alignment.envelope` (T-138) is the first such method. Without these rules, any
-   client holding the token could replace goldens or tool configuration such as `.claude/settings.json`.
+   handshakes that carry a browser `Origin` header. Every method that writes a file takes an absolute path,
+   refuses a path inside the repository, and never overwrites an existing file unless the caller sets
+   `overwrite`. `alignment.envelope` (T-138) is the first such method. Without these rules, any client
+   holding the token could replace goldens or tool configuration such as `.claude/settings.json`.
+
+   **Scopes and joining (amended 2026-12-03, T-146 Part C).**
+   - **Roles and joining.** The Godot client says `role: "app"` in its hello; at most one live connection
+     holds that role. Another connection may say `join: "app"` to share the app connection's session: the
+     same project, store, caches and write order.
+   - **Two scopes.** A connection is either `full` or `read`. A `read` connection is refused with
+     `E_FORBIDDEN` when:
+     - the method `mutates`;
+     - its `MethodSpec.effects` lists `file_write`;
+     - its effects list `network` and the call uses the network (today, a non-null `provider`).
+
+     The scope belongs to the connection and cannot be changed after the hello.
+   - **Who gets which scope.** The MCP server joins `read`, or `full` when started with `--allow-writes`.
+     With no app to join, it opens a private session.
+   - **Ending.** When the app connection closes, its session ends. Each joined connection gets
+     `session.ended`, then `E_NO_SESSION`.
+   - **Threat model.** The read scope protects against a mistake in the MCP server's configuration. It is not
+     a defence against a token holder: any client with the token can ask for `full`, or claim the app role
+     before the app does. The token, the loopback-only listener and the refusal of browser origins remain
+     the security boundary.
+   - **Finer scopes** (edit, import, file-system write) stay open until a client needs them.
 4. **Backend plugins are Python entry points loaded from an opt-in allow-list.** The user confirmed the
    reader and provider half on 2026-10-08; T-130 implements it.
    - **Discovery:** groups `coypu_builder.readers` and `coypu_builder.providers` are discovered at startup.

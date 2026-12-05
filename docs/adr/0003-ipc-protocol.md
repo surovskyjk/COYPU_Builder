@@ -89,3 +89,23 @@ Every method declares `mutates`. A mutating request is a barrier: it waits for t
 becomes the new one. Read-only requests wait for the latest barrier that arrived before them, and may run
 concurrently with each other. The rule keeps pipelining safe for scripts and for the MCP server (T-146),
 which do not wait for each reply before sending the next request.
+
+**Joined connections (amended 2026-12-03, T-146 Part C).** A connection may join the app connection's session
+(ADR 0010 decision 3). These rules then hold:
+- **Shared per session:** the write order, the off-loop gate of 4 slots and `session.net_gate`.
+  - Every mutating request of every member waits for the one before it.
+  - A cancelled request keeps its place in the order until its predecessor ends.
+  - A write that has started runs to its end, even when its joined connection closes, and its reply is
+    dropped. The order is released only when its handler has returned, off-loop work included.
+- **Per connection:**
+  - a read waits only for the barrier that came before it on its own connection, so sequential
+    consistency per connection still holds;
+  - the limit of 64 pending requests.
+- **Outgoing frames.** Each connection sends through its own outgoing queue and writer task.
+  - A joined connection that falls 64 frames behind is closed with code 1013, so it can never stall the
+    app's connection.
+  - The app's connection and a private one keep their backpressure. Their read loop pauses while 256
+    frames wait for their own socket.
+  - A connection whose writer fails is closed with code 1011.
+  - These bounds count frames, not bytes. A queue of terrain or imagery tiles can hold hundreds of MB
+    before a bound is reached.
