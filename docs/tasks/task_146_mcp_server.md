@@ -991,6 +991,202 @@ says so.
    matches what the window shows.
 5. No regressions, and no token anywhere.
 
+### Part B — notes after Part C (the architect, 2026-12-05)
+
+Part C is committed (`f4bf5e3`), so Part B builds on these:
+- `SessionHub.app`, the app connection;
+- `_send`, the per-connection outgoing queue;
+- `E_FORBIDDEN`;
+- `MethodSpec.effects`.
+
+Three decisions refine the Part B contract above.
+
+**1. The PNG is uploaded in parts.**
+- **Today.** The backend's inbound frame limit is websockets' default of 1 MiB, for every connection, from
+  before the hello on. The client's encoder (`client/ipc/envelope.gd: encode`) cannot send blobs yet.
+- **The global limit stays.** Raising it would let a process without the token send large frames.
+- **The change.** `view.capture_result` gains `part: int` (from 0) and `parts: int` (1 to 32). Each call
+  carries one `png` blob of at most 512 KiB.
+  - The backend reassembles the parts in order, up to 16 MiB in all.
+  - The checks then run on the whole PNG.
+  - Each part is acknowledged with an empty result.
+  - These are refused with `E_BAD_PARAMS`, and the pending capture fails:
+    - a part out of order;
+    - a repeated or missing part;
+    - a part over 512 KiB;
+    - a total over 16 MiB.
+- **The client's encoder** gains blobs: the envelope's `blobs` list and the binary tail. They mirror the
+  backend's codec (`server/codec.py`), and a golden or round-trip test pins them against it.
+
+**2. `view.capture_result` is answered at once.** It is never ordered behind the app connection's barrier,
+the same rule as `session.ping` and `session.hello`. Otherwise the app's running import would hold the
+capture until its 10 s timeout.
+- It is `mutates: false`, with no effects.
+- Only the app connection may send it: any other connection gets `E_FORBIDDEN`.
+
+**3. Who may call `view.capture`.**
+- The app connection and any joined connection may call it, `read` scope included.
+- A private connection, one that has not joined the app's session, gets `E_NOT_FOUND`, as the contract
+  above says.
+- At most one capture runs per session at a time; a second one gets `E_BUSY`.
+
+### Part B — review decisions (the architect, 2026-12-05)
+
+The architect's windowed check passed: through the MCP server, `include_ui` gave a 1600×900 PNG identical pixel
+for pixel to a Windows grab of the window, and the default gave the 3D view's 1000×634 rectangle of it, again
+identical. The review found no blocker.
+
+**The worker's deviations are all accepted:**
+1. `view.capture_result` is tier `INTERNAL`, like its event.
+2. `tools.IMAGE_TOOLS` exempts `view_screenshot` from the tool-name rule.
+3. `FakeSocket.send_request` takes `blobs`.
+4. `capture()` pushes no warning. Fix 2 below replaces the silence: the app now reports the failure.
+5. The live test asks `max_width` 320.
+6. The two mutant-killing tests.
+7. The three `.uid` files are committed.
+
+Also accepted: `CAPTURE_MAX_HEIGHT = 16384`, a bound the contract did not name.
+
+**The fix round (one worker).**
+
+1. **A test for each check that has none.** A mutation run showed each of these could break unnoticed.
+   - Backend:
+     - a PNG exactly `max_width` wide is accepted, at 320 and at 3840 (the client scales a wide window to
+       exactly that width);
+     - `max_width` 3840 and `parts` 32 are accepted;
+     - a valid signature followed by a wrong IHDR head is refused;
+     - a height of 0 is refused;
+     - `include_ui: true` reaches the `view.capture_requested` event, and the MCP tool passes it through.
+   - MCP: `_screenshot` with a blob of 16 MiB + 1 byte is an `is_error` result.
+2. **The app reports a capture it cannot take.** Today the caller waits the full 10 s and gets "the app did
+   not answer".
+   - `ViewCaptureResultParams` gains `failure: Literal["", "minimized", "no_image", "too_large"] = ""`.
+   - With a failure, the app sends part 0 of 1 with no blob. The backend acknowledges it with `{}` and fails
+     the capture at once:
+
+     | `failure` | The caller of `view.capture` gets |
+     |---|---|
+     | `minimized` | `E_BUSY`: the app's window is minimized, so it draws nothing; restore it and ask again |
+     | `no_image` | `E_BUSY`: the app has no image of its view yet |
+     | `too_large` | `E_INTERNAL`: the app's PNG is over 16 MiB even at the smallest width |
+
+   - **The client checks the window first.** When it cannot draw (`DisplayServer.window_can_draw()` is false,
+     as when minimized), it sends `minimized` at once. It does not wait for a frame that will never be drawn.
+     A seam stands in for the window state in tests.
+   - **No image:** it sends `no_image`.
+   - **A PNG over 16 MiB:** the client halves the width and encodes again, down to 320. Only past that does it
+     send `too_large`. The result's width and height say what was sent. Tests can lower the size limit.
+3. **A refused part fails its capture at once.** This applies to every refusal of a `view.capture_result`
+   whose `request_id` names the pending capture:
+   - a missing or malformed blob;
+   - a blob outside the frame;
+   - params that do not convert, in which case the `request_id` is read from the raw params.
+
+   The caller gets the same code and message, without waiting out the timeout. A part with an unknown or
+   expired `request_id` still gets `E_NOT_FOUND` and leaves the pending capture alone.
+4. **The client's pins.**
+   - The golden test also compares the header's `blobs` list from the client's encoder with the golden's,
+     both parsed as JSON. Today it compares only the tail.
+   - `FakeSocket` in `test_backend_hello.gd` records the blobs. A test asserts that
+     `Backend.request(..., blobs)` hands them to the socket.
+   - The live test gains a case with several parts: a noise image whose PNG is over 512 KiB. At least two
+     parts then cross the real Godot WebSocket into the real backend, which must return the PNG byte for byte.
+5. **The image.**
+   - Convert to `FORMAT_RGB8`, not RGBA8. A window grab has no meaningful alpha, and a pixel with alpha 0
+     would show as transparent in a viewer.
+   - Scale with `INTERPOLATE_LANCZOS`, not bilinear. Bilinear aliases when a 4K window is reduced to 1600.
+6. **The MCP server.**
+   - For the app tools, a failure to connect reports its own message. Today `_joined` masks it as "no app is
+     attached".
+   - The comment in `mcp/tools.py` about `project_open` and `project_new` goes back above that pair.
+   - `ViewCaptureParams.max_width` carries its range: `Annotated[int, msgspec.Meta(ge=320, le=3840)]`. The
+     tool schema and the docs then show it. The handler's own check stays.
+7. **The protocol docs.** The generated `docs/protocol/ipc.md` says that a request may carry blobs too, under
+   the 1 MiB inbound frame limit. ADR 0003 is amended to match. Change the prose in
+   `tools/gen_protocol_docs.py` and regenerate.
+
+**Not changed.**
+- The overlapping cleanup guards in `_end_session` stay, as defence in depth.
+- The main thread's cost of a 4K capture, about 0.4 s to encode, is accepted for a one-off capture.
+- Whether the app should show that an assistant took a picture is the user's decision: F71 in the roadmap.
+
+**Acceptance (the fix round).**
+1. Each item above has a test that fails without it.
+2. Both backend suites (with and without `mcp`), the client suite, the goldens, ruff and the protocol docs
+   check are clean.
+3. The architect re-runs the windowed check, a minimized window included.
+
+### Part B — verified (the architect, 2026-12-05)
+
+**The fix round's deviations are accepted:**
+- `view.capture` lists `E_NO_SESSION` and `E_INTERNAL` among its errors.
+- `_capture_part_reply` checks the `request_id` before the blob, so an unknown id with a bad blob gets
+  `E_NOT_FOUND`.
+- New internal helpers: `capture_awaits`, `read_capture_part`, `fail_capture` and `_app_refusal`.
+- The private-session screenshot test now runs against a real backend, since the connect failure is no longer
+  masked.
+- `use_seams` takes `can_draw`, and `png_limit` and `encode_within` are new.
+- The live test's connection cleanup moves to `after_test`.
+- `tools/gen_protocol_docs.py` renders `Literal` values, and "No fields." for an empty struct.
+- One sentence in `docs/mcp.md`.
+- One client mutant survives: removing `clear_mipmaps()` is invisible, because `save_png_to_buffer` writes only
+  the base level. The line stays as a guard.
+
+**The architect's runs.**
+- Backend: 1450 passed and 5 skipped with the `mcp` extra; 1362 passed and 6 skipped without it.
+- Client: 1002 test cases executed of 1002 declared, with 0 failures and 0 orphans.
+- `ruff check` and `ruff format --check` are clean, and so is `gen_protocol_docs.py --check`.
+- `make_golden.py` changes no golden. The new `shared/golden/ipc_blob_frame.json` regenerates byte for byte.
+- The worker killed 23 of 24 mutants. The survivor is the `clear_mipmaps()` line above.
+
+**The windowed check (acceptance 4), on an isolated runtime folder with the Kralupy fixture.**
+- `include_ui` gave 1600×900, identical pixel for pixel to a Windows grab of the window.
+- The default gave the 3D view's 1000×634 rectangle of the grab, again identical. A capture taken while the
+  opening camera move was still running showed that moment, as it should.
+- Both PNGs are RGB, colour type 2.
+- **Minimized window:** both captures failed in 0.01 s with `E_BUSY` and the minimized message.
+- **Restored window:** the next capture was byte-identical to the settled view.
+- The token appeared in no log or tool result.
+
+### Part B also carries F70: the app follows a joined connection's changes (the architect, 2026-12-05)
+
+**Today.** The client reads `project.state` only for the title and the dirty flag. The event also fires only
+when the project's identity, name, path or dirty flag changes (`handlers.py: project_state_key`). So:
+- an import, a rename or a source change made by a joined `--allow-writes` assistant into an already-dirty
+  project sends no event at all;
+- after `project_open` or `project_new` from the assistant, the app's panes show the old project.
+
+**The change.**
+- **The backend.**
+  - `ProjectStateEvent` gains two fields:
+    - `revision: int`: a per-session counter, raised by every mutating request that completed without an
+      error;
+    - `by_you: bool`: true in the copy sent to the connection whose request caused the event, false in the
+      copies sent to the other members.
+  - `project_state_key` includes the revision, so every completed change sends the event.
+  - `_reply` and `_broadcast` send two frames when needed: one for the requester, one for the others.
+- **The client.**
+  - On a `project.state` with `by_you: false`:
+    - if `project_id` differs from the mirror's, it reloads the project as on open;
+    - otherwise it refreshes its project mirror and the panes that read it: sources, alignments, runs, and the
+      terrain and imagery layers whose source list changed.
+  - The view, the camera and the clock stay where they are.
+  - A refresh is coalesced: many events in one frame give one refresh.
+  - With `by_you: true` it behaves as today: title and dirty flag only.
+- **Old clients** ignore the two fields, as msgspec and the client's dictionary reads do.
+
+**Acceptance (F70).**
+1. A backend test with two connections:
+   - a joined full connection imports into the app's project; the app connection gets `project.state` with
+     `by_you: false` and a higher revision, and the importing connection gets `by_you: true`;
+   - a mutating request that fails raises no revision.
+2. A client unit test feeds a `project.state` with `by_you: false`. Assert:
+   - with the same project id: one refresh of the mirror and the panes, coalesced over three events in one
+     frame;
+   - with another id: a reload as on open;
+   - with `by_you: true`: neither.
+3. The note in `docs/mcp.md` about F70 is replaced by what the app now does.
+
 ### Part D — the run picker and the new diagnostics defaults (client)
 
 **The run picker.**

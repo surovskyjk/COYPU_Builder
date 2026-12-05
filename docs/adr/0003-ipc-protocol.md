@@ -10,6 +10,9 @@ Status: accepted (2026-09-06)
   `v, id, type (req|res|evt|err), method, params|result|error` and a `blobs` list of
   `{name, dtype, shape, offset, length}` (little-endian, C-order). Godot decodes with
   `PackedByteArray.slice(...).to_float32_array()` etc.; Python with `np.frombuffer`.
+- Blobs travel both ways (amended 2026-12-05, T-146 Part B). The backend's inbound frame limit stays at
+  websockets' default of 1 MiB for every connection, from before the hello on, so a request that carries more
+  splits its payload into parts, as `view.capture_result` does with 512 KiB parts.
 - Bulk static assets (terrain height tiles, ortho images) are written to a session cache directory and referenced
   by path in the header.
 - Lifecycle: client spawns `coypu-builder-backend serve --port 0` via `OS.execute_with_pipe`, reads
