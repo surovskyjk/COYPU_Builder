@@ -276,10 +276,14 @@ func _on_client_disconnected(_code: int, _reason: String) -> void:
 	_handle_connection_lost()
 
 
+## The hello params of this client. `role: "app"` marks the app's own connection, the one whose session other
+## connections may join (ADR 0010, decision 3).
+static func hello_params(token: String) -> Dictionary:
+	return {"client": _CLIENT_NAME, "client_version": _CLIENT_VERSION, "token": token, "role": "app"}
+
+
 func _do_handshake() -> void:
-	var hello := await request(
-		"session.hello", {"client": _CLIENT_NAME, "client_version": _CLIENT_VERSION, "token": _token}
-	)
+	var hello := await request("session.hello", hello_params(_token))
 	if _shutting_down:
 		return
 	if hello.type != "res":

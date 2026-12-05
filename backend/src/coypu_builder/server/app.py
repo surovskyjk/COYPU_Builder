@@ -1,4 +1,9 @@
-"""Localhost WebSocket IPC server (ADR 0003): one `Session` per connection, envelopes dispatched by method."""
+"""Localhost WebSocket IPC server (ADR 0003): envelopes dispatched by method, one `Session` per app
+connection.
+
+A connection may join the app's session under a scope (T-146, Part C): it then shares the app's project, store
+and caches, and its state changes wait in the one write order of that session.
+"""
 
 from __future__ import annotations
 
@@ -6,6 +11,8 @@ import asyncio
 import inspect
 import logging
 import uuid
+from contextlib import suppress
+from typing import Any
 
 import msgspec
 from websockets.asyncio.server import Server, ServerConnection
@@ -15,24 +22,43 @@ from websockets.exceptions import ConnectionClosed
 from coypu_builder import PROTOCOL_VERSION
 from coypu_builder.io import crs_search
 from coypu_builder.io.project import store as project_store
-from coypu_builder.protocol.messages import METHODS, Envelope, ErrorCode, ErrorInfo, ProjectStateEvent
+from coypu_builder.protocol.messages import (
+    METHODS,
+    Envelope,
+    ErrorCode,
+    ErrorInfo,
+    MethodSpec,
+    ProjectStateEvent,
+    SessionEndedEvent,
+)
 from coypu_builder.server.codec import decode_frame, encode_frame, pack_blobs
 from coypu_builder.server.handlers import (
     DISPATCH,
     ProtocolError,
+    check_session_token,
     content_snapshot,
     mark_dirty,
     mark_dirty_after_failure,
+    parse_session_hello,
     project_state_event,
     project_state_key,
     release_project,
+    session_hello_result,
 )
-from coypu_builder.server.session import MAX_EXECUTING, Session
+from coypu_builder.server.session import MAX_EXECUTING, Connection, Session, SessionHub
 
 log = logging.getLogger(__name__)
 
+METHOD_SPECS = {spec.name: spec for spec in METHODS}
 MUTATES = {spec.name: spec.mutates for spec in METHODS}
 MAX_PENDING = 64  # coroutine requests of one connection waiting for an execution slot; more is E_BUSY
+JOINED_SEND_QUEUE = 64  # frames a joined connection may hold for its socket; more closes it (item 3)
+SEND_HIGH_WATER = 256  # an unbounded connection's reader waits while its outbox holds this many frames
+SEND_LOW_WATER = 64  # the writer releases that reader once the outbox holds fewer than this
+OVERFLOW_CLOSE_CODE = 1013  # "try again later": the connection did not keep up with the events of the session
+WRITER_FAILED_CLOSE_CODE = 1011  # "internal error": a frame could not be sent, so the connection is closed
+SESSION_ENDED_REASON = "app_closed"
+SESSION_ENDED_MESSAGE = "the app closed its project session"
 
 
 def _error_frame(request_id: str, method: str, code: ErrorCode, message: str) -> bytes:
@@ -77,50 +103,305 @@ async def _dispatch(session: Session, envelope: Envelope) -> bytes:
 
 
 def _event_frame(event: ProjectStateEvent) -> bytes:
+    return _named_event_frame("project.state", event)
+
+
+def _named_event_frame(method: str, payload: msgspec.Struct) -> bytes:
     envelope = Envelope(
-        v=PROTOCOL_VERSION, id="", type="evt", method="project.state", result=msgspec.to_builtins(event)
+        v=PROTOCOL_VERSION, id="", type="evt", method=method, result=msgspec.to_builtins(payload)
     )
     return encode_frame(envelope)
 
 
-async def _reply(ws: ServerConnection, session: Session, envelope: Envelope) -> None:
+def _send(conn: Connection, frame: bytes) -> None:
+    """Queue one frame for the connection's writer, which sends the queue in order. It never waits: a joined
+    connection whose queue is full is closed instead (T-146, Part C, item 3). A closed or overflowed
+    connection takes nothing: the reply of a write that ran on past its connection is dropped, and so is a
+    frame for a connection whose writer has ended (round 3, item 1)."""
+    if conn.overflowed or conn.closed or (conn.writer is not None and conn.writer.done()):
+        return
+    if conn.send_limit is not None and conn.outbox.qsize() >= conn.send_limit:
+        _overflow(conn)
+        return
+    conn.outbox.put_nowait(frame)
+
+
+def _overflow(conn: Connection) -> None:
+    """A joined connection stopped reading: it leaves the session, its reads and its queued writes are
+    cancelled, and it is closed with 1013. A write that has started runs to its end (`_respond`). The log line
+    names no token and no frame."""
+    conn.overflowed = True
+    conn.session.members.discard(conn)
+    for task in list(conn.running):
+        if task not in conn.started_writes:
+            task.cancel()
+    log.warning(
+        "a joined connection stopped reading: %d frames waited for it, so it is closed with %d",
+        JOINED_SEND_QUEUE,
+        OVERFLOW_CLOSE_CODE,
+    )
+    conn.closing = asyncio.ensure_future(
+        conn.ws.close(code=OVERFLOW_CLOSE_CODE, reason="outgoing queue full")
+    )
+
+
+async def _write_frames(conn: Connection) -> None:
+    """The connection's writer: it sends the frames of `outbox` one at a time, in order, and ends with the
+    socket. It releases a reader that waits for room (`_pause_reads`) once the outbox is below
+    `SEND_LOW_WATER`, and when it ends. A writer that fails for another reason marks the connection closed
+    and closes the socket with `WRITER_FAILED_CLOSE_CODE`, so the reader ends too (T-146, Part C, round 3)."""
+    try:
+        while True:
+            frame = await conn.outbox.get()
+            await conn.ws.send(frame)
+            if conn.outbox.qsize() < SEND_LOW_WATER:
+                conn.drained.set()
+    except ConnectionClosed:
+        return
+    except Exception as exc:
+        conn.closed = True
+        log.warning("sending a frame to a connection failed: %s: %s", type(exc).__name__, exc)
+        with suppress(Exception):
+            await conn.ws.close(code=WRITER_FAILED_CLOSE_CODE)
+    finally:
+        conn.drained.set()
+
+
+async def _pause_reads(conn: Connection) -> None:
+    """Waits while an unbounded connection's outbox holds `SEND_HIGH_WATER` frames, so a client that does not
+    read stops the backend from reading its requests (T-146, Part C, item 2). Only the reader of this
+    connection waits. The wait ends when the writer has drained the outbox, or when the writer has ended."""
+    while (
+        conn.send_limit is None
+        and conn.outbox.qsize() >= SEND_HIGH_WATER
+        and conn.writer is not None
+        and not conn.writer.done()
+    ):
+        conn.drained.clear()
+        await conn.drained.wait()
+
+
+def _broadcast(session: Session, frame: bytes) -> None:
+    """Queue an event on every connection of `session`. A connection that has closed is no longer a member."""
+    for member in list(session.members):
+        _send(member, frame)
+
+
+async def _reply(conn: Connection, session: Session, envelope: Envelope) -> None:
     """One request's reply.
-    A request that changes state is followed by a `project.state` event if the project's identity, name, path
-    or dirty flag changed (ADR 0003, T-145)."""
+    A request that changes state is followed by a `project.state` event, to every connection of the session,
+    if the project's identity, name, path or dirty flag changed (ADR 0003, T-145)."""
     before = project_state_key(session)
-    await ws.send(await _dispatch(session, envelope))
-    if MUTATES.get(envelope.method) and project_state_key(session) != before:
-        await ws.send(_event_frame(project_state_event(session.project)))
+    _send(conn, await _dispatch(session, envelope))
+    if MUTATES.get(envelope.method) and project_state_key(session) != before and session.project is not None:
+        _broadcast(session, _event_frame(project_state_event(session.project)))
+
+
+def _set_done(future: asyncio.Future) -> None:
+    if not future.done():
+        future.set_result(None)
+
+
+def _finish_after(finished: asyncio.Future, after: asyncio.Future | None) -> None:
+    """Set `finished` once the request this one waits for (`after`) has finished too. A request that was
+    cancelled while it waited hands its place in the write order to the next one only then (T-146, Part C,
+    item 1)."""
+    if finished.done():
+        return
+    if after is None or after.done():
+        finished.set_result(None)
+    else:
+        after.add_done_callback(lambda _done: _set_done(finished))
 
 
 async def _respond(
-    ws: ServerConnection,
+    conn: Connection,
     session: Session,
     envelope: Envelope,
     after: asyncio.Future | None,
     finished: asyncio.Future | None,
 ) -> None:
     """One request as a task: wait for the barrier it is ordered after (if still pending), run, and, if it
-    changes state, release the barrier it stands for."""
+    changes state, release the barrier it stands for once that one is released too. Past its wait, a write is
+    *started*: a joined connection's close does not cancel it (`_close`)."""
     try:
         if after is not None:
-            await after
-        await _reply(ws, session, envelope)
-    except ConnectionClosed:
-        pass
+            # shielded: cancelling this request must not cancel the barrier it waits for, which other requests
+            # wait for too (a task cancels the future it awaits)
+            await asyncio.shield(after)
+        if finished is not None:
+            conn.started_writes.add(asyncio.current_task())
+        await _reply(conn, session, envelope)
     finally:
-        if finished is not None and not finished.done():
-            finished.set_result(None)
+        if finished is not None:
+            _finish_after(finished, after)
 
 
-async def _handle_connection(ws: ServerConnection, token: str | None) -> None:
-    """Per-connection sequential consistency: a request sees every state change made by requests sent before
-    it on this connection and none made by requests sent after it; `session.ping` is answered at once.
+def _hello(conn: Connection, hub: SessionHub, envelope: Envelope) -> bytes:
+    """The connection's hello, answered at once. It reads no project, so it never waits behind a write."""
+    try:
+        result = _bind_hello(conn, hub, envelope.params)
+    except ProtocolError as exc:
+        return _error_frame(envelope.id, envelope.method, exc.code, exc.message)
+    return encode_frame(
+        Envelope(v=PROTOCOL_VERSION, id=envelope.id, type="res", method=envelope.method, result=result)
+    )
 
-    The dispatcher keeps a chain of write barriers.
-    A request that changes state (`MethodSpec.mutates`) waits for the previous barrier, runs, and becomes the
-    new barrier; any other request waits for the latest barrier that arrived before it and then takes its
-    snapshot.
+
+def _bind_hello(conn: Connection, hub: SessionHub, params: dict | None) -> dict:
+    """Bind the connection to its session: its own, the app's (`join: "app"`), or its own as the app (`role:
+    "app"`). The hello's params are validated first (`E_BAD_PARAMS`), then the token (`E_UNAUTHORIZED`), then
+    the connection's and the app's state."""
+    req = parse_session_hello(params)
+    check_session_token(conn.session.expected_token, req.token)
+    if conn.hello_done:
+        if conn.session.ended:
+            raise ProtocolError(ErrorCode.NO_SESSION, SESSION_ENDED_MESSAGE)
+        if (conn.role, conn.join, conn.scope) != (req.role, req.join, req.scope):
+            raise ProtocolError(
+                ErrorCode.BAD_PARAMS, "this connection said hello already, with another role, join or scope"
+            )
+        return session_hello_result(conn.session, req)
+    if req.join == "app":
+        target = hub.app_session()
+        if target is None:
+            raise ProtocolError(ErrorCode.NOT_FOUND, "no app session to join")
+    else:
+        if req.role == "app" and hub.app is not None:
+            raise ProtocolError(ErrorCode.BAD_PARAMS, "another connection already holds the app role")
+        target = conn.session
+    result = session_hello_result(target, req)
+    conn.session = target
+    conn.hello_done = True
+    conn.role = req.role
+    conn.join = req.join
+    conn.scope = req.scope
+    conn.send_limit = JOINED_SEND_QUEUE if req.join == "app" else None
+    target.members.add(conn)
+    if req.role == "app":
+        hub.app = conn
+    return result
+
+
+async def _route(conn: Connection, envelope: Envelope, handler) -> None:
+    """Order one request. A state change waits for the session's last state change, whichever connection sent
+    it; any other request waits for this connection's last state change, so a connection still reads its own
+    writes (F35). Requests with nothing to wait for run at once, or as tasks when their handler is a
+    coroutine.
+    The session and the scope are those of the connection at arrival."""
+    session = conn.session
+    mutates = MUTATES[envelope.method]
+    is_coroutine = inspect.iscoroutinefunction(handler)
+    pending = session.write_tail if mutates else conn.barrier
+    after = pending if pending is not None and not pending.done() else None
+    if after is None and not is_coroutine:
+        await _reply(conn, session, envelope)
+        return
+    if is_coroutine and len(conn.coroutine_requests) >= MAX_EXECUTING + MAX_PENDING:
+        _send(
+            conn,
+            _error_frame(
+                envelope.id,
+                envelope.method,
+                ErrorCode.BUSY,
+                f"{len(conn.coroutine_requests)} long requests are already running or waiting here",
+            ),
+        )
+        return
+    loop = asyncio.get_running_loop()
+    finished = loop.create_future() if mutates else None
+    task = asyncio.Task(_respond(conn, session, envelope, after, finished), loop=loop, eager_start=True)
+    conn.running.add(task)
+    conn.in_flight[task] = envelope
+    task.add_done_callback(conn.running.discard)
+    task.add_done_callback(conn.started_writes.discard)
+    task.add_done_callback(lambda done: conn.in_flight.pop(done, None))
+    if is_coroutine:
+        conn.coroutine_requests.add(task)
+        task.add_done_callback(conn.coroutine_requests.discard)
+    if finished is not None:
+        session.write_tail = finished
+        conn.barrier = finished
+
+
+def _end_session(session: Session) -> None:
+    """The app connection closed, so its session ends. Each joined connection gets `session.ended`, then an
+    `E_NO_SESSION` answer under the id of each of its requests still in flight, whose handler is cancelled.
+    Then the joined connections are refused from then on, and the project's pins and store are released.
+    Everything here is queued or cancelled, never awaited."""
+    ended = _named_event_frame("session.ended", SessionEndedEvent(reason=SESSION_ENDED_REASON))
+    for member in list(session.members):
+        _send(member, ended)
+        for task, envelope in list(member.in_flight.items()):
+            if task.done():
+                continue
+            _send(
+                member,
+                _error_frame(envelope.id, envelope.method, ErrorCode.NO_SESSION, SESSION_ENDED_MESSAGE),
+            )
+            task.cancel()
+    session.ended = True
+    release_project(session.project)
+    session.project = None  # the project's caches go with it; a joined connection can no longer reach them
+
+
+async def _close(conn: Connection, hub: SessionHub) -> None:
+    """A connection that closes stops its own requests and waits for them to end. The app's closing ends its
+    session. A joined connection leaves the session running. Its writes that have started run to their
+    end, and this waits for them; their replies are dropped (T-146, Part C, round 2). A private connection's
+    project is released."""
+    conn.closed = True
+    tasks = list(conn.running)
+    for task in tasks:
+        if not (conn.join and task in conn.started_writes):
+            task.cancel()
+    session = conn.session
+    session.members.discard(conn)
+    if not conn.join:
+        if conn.role == "app" and hub.app is conn:
+            hub.app = None
+            _end_session(session)
+        elif not conn.role:
+            release_project(session.project)
+    if tasks:
+        await asyncio.wait(tasks)
+
+
+async def _stop_writer(conn: Connection) -> None:
+    """The writer ends with its connection: cancelled, and waited for, so no task of it is left pending."""
+    if conn.writer is not None:
+        conn.writer.cancel()
+    pending = [task for task in (conn.writer, conn.closing) if task is not None]
+    if pending:
+        await asyncio.wait(pending)
+
+
+def _refused_to_read(spec: MethodSpec, params: dict[str, Any] | None) -> ProtocolError | None:
+    """The refusal of a read-scope connection's call, or None when it may proceed. A read connection may not
+    change state, write a file, or fetch from the network: a network call is one whose `provider` is set
+    (T-146, Part C, item 5; ADR 0010, decision 3). `session.hello` and `session.ping` are never refused."""
+    if spec.mutates:
+        return ProtocolError(
+            ErrorCode.FORBIDDEN, f"this connection is read-only; '{spec.name}' changes state"
+        )
+    if "file_write" in spec.effects:
+        return ProtocolError(
+            ErrorCode.FORBIDDEN, f"this connection is read-only; '{spec.name}' writes a file"
+        )
+    if "network" in spec.effects and isinstance(params, dict) and params.get("provider") is not None:
+        return ProtocolError(
+            ErrorCode.FORBIDDEN, f"this connection is read-only; '{spec.name}' fetches from the network"
+        )
+    return None
+
+
+async def _handle_connection(ws: ServerConnection, token: str | None, hub: SessionHub | None = None) -> None:
+    """Sequential consistency per connection, and one write order per session (ADR 0003, T-146 Part C).
+
+    A request that changes state (`MethodSpec.mutates`) of any connection of a session waits for the session's
+    last state change, runs, and becomes that change. Any other request waits for this connection's last state
+    change, so a connection sees its own writes and none sent after it; `session.ping` and `session.hello` are
+    answered at once.
     Requests between two barriers may run concurrently.
     Waiting happens inside the request's own task, never in the read loop.
 
@@ -130,59 +411,53 @@ async def _handle_connection(ws: ServerConnection, token: str | None) -> None:
     Anything else runs inline.
     At most `MAX_EXECUTING` + `MAX_PENDING` coroutine requests are in flight per connection (`MAX_EXECUTING`
     of them in their blocking phase, see `Session.gate`, and up to `MAX_NETWORK` streamed imagery
-    compositions beside them, see `Session.net_gate`); more get `E_BUSY`."""
-    session = Session(session_id=str(uuid.uuid4()), expected_token=token)
-    running: set[asyncio.Task] = set()
-    coroutine_requests: set[asyncio.Task] = set()
-    barrier: asyncio.Future | None = None
+    compositions beside them, see `Session.net_gate`); more get `E_BUSY`.
+
+    Every frame to a connection goes through its outgoing queue and its writer task, in order. A connection of
+    scope "read" is refused every method that changes state, writes a file, or fetches from the network, with
+    `E_FORBIDDEN` (`_refused_to_read`)."""
+    hub = SessionHub() if hub is None else hub
+    conn = Connection(ws=ws, session=Session(session_id=str(uuid.uuid4()), expected_token=token))
+    conn.writer = asyncio.ensure_future(_write_frames(conn))
     try:
-        async for raw in ws:
+        while not conn.overflowed:
+            await _pause_reads(conn)
+            raw = await ws.recv()
+            # A burst of frames is read without a suspension, so its events would queue up before any writer
+            # ran: this yields, and the writers send what is queued before the next frame is handled.
+            await asyncio.sleep(0)
+            if conn.overflowed:
+                break  # the frame that came after the overflow is not routed (T-146, Part C, round 2)
             if not isinstance(raw, (bytes, bytearray)):
                 continue
             try:
                 envelope, _tail = decode_frame(bytes(raw))
             except (msgspec.DecodeError, ValueError) as exc:
-                await ws.send(_error_frame("", "", ErrorCode.BAD_FRAME, str(exc)))
+                _send(conn, _error_frame("", "", ErrorCode.BAD_FRAME, str(exc)))
+                continue
+            if envelope.method == "session.hello":
+                _send(conn, _hello(conn, hub, envelope))
                 continue
             handler = DISPATCH.get(envelope.method)
             if handler is None or envelope.method == "session.ping":
-                await ws.send(await _dispatch(session, envelope))
+                _send(conn, await _dispatch(conn.session, envelope))
                 continue
-            is_coroutine = inspect.iscoroutinefunction(handler)
-            after = barrier if barrier is not None and not barrier.done() else None
-            if after is None and not is_coroutine:
-                await _reply(ws, session, envelope)
-                continue
-            if is_coroutine and len(coroutine_requests) >= MAX_EXECUTING + MAX_PENDING:
-                await ws.send(
-                    _error_frame(
-                        envelope.id,
-                        envelope.method,
-                        ErrorCode.BUSY,
-                        f"{len(coroutine_requests)} long requests are already running or waiting here",
-                    )
+            if conn.session.ended:
+                _send(
+                    conn,
+                    _error_frame(envelope.id, envelope.method, ErrorCode.NO_SESSION, SESSION_ENDED_MESSAGE),
                 )
                 continue
-            finished = asyncio.get_running_loop().create_future() if MUTATES[envelope.method] else None
-            task = asyncio.Task(
-                _respond(ws, session, envelope, after, finished),
-                loop=asyncio.get_running_loop(),
-                eager_start=True,
-            )
-            running.add(task)
-            task.add_done_callback(running.discard)
-            if is_coroutine:
-                coroutine_requests.add(task)
-                task.add_done_callback(coroutine_requests.discard)
-            if finished is not None:
-                barrier = finished
+            refusal = _refused_to_read(METHOD_SPECS[envelope.method], envelope.params)
+            if conn.scope == "read" and refusal is not None:
+                _send(conn, _error_frame(envelope.id, envelope.method, refusal.code, refusal.message))
+                continue
+            await _route(conn, envelope, handler)
     except ConnectionClosed:
         pass
     finally:
-        for task in list(running):
-            task.cancel()
-        # A closed connection's project keeps no provider pins (T-133) or store.
-        release_project(session.project)
+        await _close(conn, hub)
+        await _stop_writer(conn)
 
 
 async def serve(
@@ -215,9 +490,10 @@ async def serve(
     crs_search.catalogue()
     project_store.run_in_background(project_store.remove_stale)  # stores unused for seven days (T-145, A2)
     project_store.keep_stores_fresh()  # the held stores stay fresh while it runs (review decision 11)
+    hub = SessionHub()
 
     async def connection_handler(ws: ServerConnection) -> None:
-        await _handle_connection(ws, token)
+        await _handle_connection(ws, token, hub)
 
     return await ws_serve(connection_handler, host, port, origins=[None])
 

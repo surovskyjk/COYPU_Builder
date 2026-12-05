@@ -12,7 +12,8 @@ when the server starts with `--allow-writes`.
 
 ### Read-only tools
 
-These are always listed.
+These are listed in every session. The exception is `project_open` and `project_new` in a session joined to the
+app's project: there they are write tools (see below).
 
 | Tool | Method | What it returns |
 |---|---|---|
@@ -27,8 +28,8 @@ These are always listed.
 | `import_formats` | `import.formats` | The file formats the importer reads, with readers and online providers |
 | `import_inspect` | `import.inspect` | A file's metadata, without importing it. Its `provider` and `query` arguments need `--allow-writes` |
 | `plugins_list` | `plugins.list` | The backend's reader and provider plugins, with their load state; the home folder shows as `~` |
-| `project_open` | `project.open` | Opens a saved `.coypub` file as the assistant's private working project; it never changes the app's open project or a file of yours |
-| `project_new` | `project.new` | Replaces the assistant's private working project with an empty one; it never changes the app's open project or a file of yours |
+| `project_open` | `project.open` | Opens a saved `.coypub` file as the assistant's private working project; it never changes the app's open project or a file of yours. With the app running it needs `--allow-writes` and replaces the app's project |
+| `project_new` | `project.new` | Replaces the assistant's private working project with an empty one; it never changes the app's open project or a file of yours. With the app running it needs `--allow-writes` and replaces the app's project |
 
 ### Write tools (need `--allow-writes`)
 
@@ -69,7 +70,9 @@ exists.
 Start the server with `--allow-writes` to list and allow the write tools, and to allow the online-provider
 arguments of `import_inspect`. MCP clients start one server process per session, so this is the opt-in for
 that session. Without the flag the write tools are not listed, and a call to one returns an error that names
-the flag. Enable it only when the assistant should change the project or write files.
+the flag. Enable it only when the assistant should change the project or write files. With the app running,
+the flag also lets the assistant change the project open in the app, through the write tools and through
+`project_open` and `project_new`.
 
 ## Attach or spawn
 
@@ -86,14 +89,39 @@ A spawned backend stops with the server. It is started with the server's process
 when that process is gone, even if the server was killed hard, and removes its discovery record. Stopping
 takes about a second.
 
-**The isolated-session model.** Each MCP server process works in its own backend session with a private
-project. The session starts empty, so the assistant begins with `project_open` (a saved `.coypub` file) or
-`project_new`. The project open in the COYPU Builder app is not visible to the assistant, and no tool changes
-it. A reconnect to the backend starts a new session: the first tool result after it says so, and the private
-project must be opened again.
+**The joined session (the app is running).** An attached server joins the backend session that the app
+holds, so the assistant sees the project open in the app, live: its edits show up in the app's title and
+unsaved-changes marker, and the read tools answer from the same project. Without `--allow-writes` the join is
+read-only. Every write tool is refused, and so are `project_open` and `project_new`, which would replace the
+project the user has open. The backend refuses a change over that join too, whatever the tool table lists, so
+the read-only join cannot write the project even when the table is bypassed. The write tools and those two
+tools need `--allow-writes`, and with it the assistant can change the project open in the app. Undo does not
+exist yet, so the change cannot be reverted from the app.
 
-**The read-only workflow.** Open a saved `.coypub` file with `project_open`, which needs no flag, and then
-query it with the read tools: `project_get`, `source_list`, `run_list`, and the others above.
+For now the app follows the assistant's changes only in its title and its unsaved-changes marker. After the
+assistant opens, creates or imports a project, reopen the project in the app, or wait for the follow-up (F70),
+which refreshes the app's panes.
+
+**The private session (no app to join).** When the app is not running, an attached server connects to the
+backend's own session instead. It starts with no project, so the assistant begins with `project_open` (a
+saved `.coypub` file) or `project_new`; these two then change only that private project, and never the
+project of the app or a file of yours. The first tool result says so once.
+
+Two cases end a joined session, and each has one visible step:
+- **The app starts after the server.** The server stays private: it does not look for the app while its
+  connection is up. It joins the app's session at its next reconnect, and the first tool result after that
+  says so. A reconnect happens when the connection breaks, for example when the backend restarts.
+- **The app closes while the server is joined to it.** The first tool call after that fails with
+  `E_NO_SESSION`, and its result says that the app closed its session. The next call reconnects: if a new app
+  is running, the server joins that app's session, and its result says so; otherwise it works on a private
+  session, which begins with no project.
+
+A spawned backend always gives a private session: it has no app. A reconnect to the backend starts a new
+session: the first tool result after it says so.
+
+**The read-only workflow.** With the app running, query the open project with the read tools: `project_get`,
+`source_list`, `run_list`, and the others above. Without it, open a saved `.coypub` file with `project_open`,
+which needs no flag, and then query it the same way.
 
 ## What a read-only session can still do
 
@@ -109,7 +137,8 @@ happen in a session without `--allow-writes`:
 
 ## What the assistant can see
 
-The assistant sees the project's names, paths and data summaries: what the tools and resources return, namely the open project's name, file path, coordinate
+The assistant sees the project's names, paths and data summaries: what the tools and resources return. With
+the app running, that is the project open in the app. Namely: the project's name, file path, coordinate
 reference system, base point, alignment names and lengths, source names, licences and attributions, run
 summaries, stops, and the sizes of the arrays it does not receive. Paths of project files and data sources
 are included because they are fields of the project. The server adds nothing beyond the protocol results.

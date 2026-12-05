@@ -26,15 +26,30 @@ and restarts the backend on connection loss. An external client finds a running 
 discovery record instead; see [attach.md](attach.md). A WebSocket handshake that carries an `Origin` header
 is refused with HTTP 403.
 
-**Ordering.** Within one connection, every request observes all state changes made by the requests sent
-before it, and none made by requests sent after it; `session.ping` is the exception and is always answered
-at once. Each method says whether it **changes state** (`session.hello`, `project.new`, the imports,
-`trainset.create`). The server keeps a chain of barriers per connection: a request that changes state waits
-for the previous barrier, then runs and becomes the new barrier; any other request waits for the latest
-barrier that arrived before it, then takes its snapshot. Requests between two barriers may run concurrently,
-so replies need not come back in request order; they carry the `id` of their request. A request is always
-refused or answered against the state it is ordered after: a request pipelined before `session.hello` gets
-`E_NO_SESSION`, one before `project.new` gets `E_NO_PROJECT`.
+**Ordering.** Within one connection, every request observes all state changes made by the requests sent before
+it, and none made by requests sent after it. Each method says whether it **changes state** (`session.hello`,
+`project.new`, the imports, `trainset.create`). `session.hello` and `session.ping` are never queued: each is
+answered at once, whatever the requests before it. The server keeps one chain of write barriers per session: a
+request that changes state waits for the session's previous change, whichever connection sent it, then runs
+and becomes the new barrier. Any other request waits for the latest change its own connection sent, then takes
+its snapshot. Requests between two barriers may run concurrently, so replies need not come back in request
+order; they carry the `id` of their request. A request is always refused or answered against the state it is
+ordered after: a request pipelined before `session.hello` gets `E_NO_SESSION`, one before `project.new` gets
+`E_NO_PROJECT`.
+
+**Sessions and scopes.** The app's own connection says `role: "app"` in its hello and owns a session. Another
+connection may join that session with `join: "app"`: it then shares the app's project, and every change it
+makes is seen by the app and by the other connections, which get `project.state`. Its `scope` is `"read"` or
+`"full"`. A `"read"` connection is refused with `E_FORBIDDEN` every method that changes state, every method
+that writes a file (its `effects` lists `file_write`), and every call to the network: a method whose `effects`
+lists `network`, with its `provider` param set. Its reads still work. `session.hello` and `session.ping` are
+never refused. The write order, the off-loop gate and the imagery gate are shared by all the connections of
+one session. When the app connection closes, each joined connection gets `session.ended`, then `E_NO_SESSION`
+under the id of each of its requests still in flight, and `E_NO_SESSION` for every later request except
+`session.ping`. A joined connection that closes ends nothing. A connection that joins with no app connection
+open is refused with `E_NOT_FOUND`. Every frame to a connection is sent by that connection's writer, in order.
+A joined connection that holds 64 frames it has not received is closed with code 1013, and its requests are
+cancelled; the other connections are not affected.
 
 **Long requests.** A request whose handler can run for more than about 100 ms (imports, inspection, frame and
 track-mesh baking, the envelope export, terrain builds and bakes) does its blocking work off the server's
@@ -77,6 +92,7 @@ Every method declares how far a caller may rely on it (ADR 0010):
 | `CRS_REQUIRED` | `E_CRS_REQUIRED` |
 | `INTERNAL` | `E_INTERNAL` |
 | `BUSY` | `E_BUSY` |
+| `FORBIDDEN` | `E_FORBIDDEN` |
 
 ## Events
 
@@ -86,7 +102,7 @@ The server pushes an event as an `evt` envelope on the same connection, with the
 
 **Stability**: `experimental`  ·  **Sent by**: the server, never in reply to a request
 
-Sent after a request that changes state, and only when the project's `project_id`, `name`, `path` or `dirty` flag changed. It follows that request's response. The client updates the title and the unsaved-changes marker from it.
+Sent after a request that changes state, and only when the project's `project_id`, `name`, `path` or `dirty` flag changed. It goes to every connection of the session, so a joined connection sees the app's project change. It follows that request's response on the connection that sent the request. The client updates the title and the unsaved-changes marker from it.
 
 **Payload** (the envelope's `result`; the envelope's `id` is empty)
 
@@ -97,13 +113,25 @@ Sent after a request that changes state, and only when the project's `project_id
 | `path` | `str | None` | required |
 | `dirty` | `bool` | required |
 
+### `session.ended`
+
+**Stability**: `experimental`  ·  **Sent by**: the server, never in reply to a request
+
+Sent to every connection that joined the app's session when the app connection closes. The session is then over: each later request of those connections, except `session.ping`, is refused with E_NO_SESSION. Closing a joined connection does not send it.
+
+**Payload** (the envelope's `result`; the envelope's `id` is empty)
+
+| Field | Type | Default |
+|---|---|---|
+| `reason` | `str` | required |
+
 ## Methods
 
 ### `session.hello`
 
-**Stability**: `stable`  ·  **Changes state**: yes
+**Stability**: `stable`  ·  **Changes state**: yes  ·  **Effects**: none
 
-Authenticate the connection and negotiate the protocol version.
+Authenticate the connection and negotiate the protocol version. `role: "app"` marks the app's own connection (one at a time). `join: "app"` shares the app connection's session, with `scope` "read" (no change of state) or "full". The app's session ends when its connection closes: the joined connections then get `session.ended` and E_NO_SESSION.
 
 **Params**
 
@@ -112,6 +140,9 @@ Authenticate the connection and negotiate the protocol version.
 | `client` | `str` | required |
 | `client_version` | `str` | required |
 | `token` | `str` | `''` |
+| `role` | `str` | `''` |
+| `join` | `str` | `''` |
+| `scope` | `str` | `'full'` |
 
 **Result**
 
@@ -120,12 +151,14 @@ Authenticate the connection and negotiate the protocol version.
 | `session_id` | `str` | required |
 | `protocol_version` | `int` | required |
 | `server_version` | `str` | required |
+| `joined` | `bool` | `False` |
+| `scope` | `str` | `'full'` |
 
-**Errors**: `E_BAD_PARAMS`, `E_UNAUTHORIZED`
+**Errors**: `E_BAD_PARAMS`, `E_UNAUTHORIZED`, `E_NOT_FOUND`
 
 ### `session.ping`
 
-**Stability**: `stable`  ·  **Changes state**: no
+**Stability**: `stable`  ·  **Changes state**: no  ·  **Effects**: none
 
 Liveness probe for the client heartbeat (ADR 0003, 2 s interval).
 
@@ -146,7 +179,7 @@ Liveness probe for the client heartbeat (ADR 0003, 2 s interval).
 
 ### `project.new`
 
-**Stability**: `experimental`  ·  **Changes state**: yes
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
 Open a new, empty project, optionally pinning its CRS and base point.
 
@@ -169,11 +202,11 @@ Open a new, empty project, optionally pinning its CRS and base point.
 | `path` | `str | None` | `None` |
 | `dirty` | `bool` | `False` |
 
-**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_FORBIDDEN`
 
 ### `project.get`
 
-**Stability**: `experimental`  ·  **Changes state**: no
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
 Return the current project's state.
 
@@ -197,7 +230,7 @@ None.
 
 ### `project.save`
 
-**Stability**: `experimental`  ·  **Changes state**: yes
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: `file_write`
 
 Save the current project to a `.coypub` file, atomically: a temporary file beside the target is written, fsynced and renamed over it, so a failed save leaves the old file as it was. `path` absent saves to the project's own file (`E_BAD_PARAMS` if it has none yet); a `path` is Save As. The path must be absolute, end in `.coypub`, lie in an existing folder and outside the repository. Each imported file is written into the file from the project's working store, streamed, and its SHA-256 is checked as it is written. A source too large for a project file (more than 1000 files, more than 4 GiB, or a file over 1 GB), or a project of more than 256 sources, refuses the save with `E_BAD_PARAMS`, and nothing is written. Afterwards the project is named after the file and is clean.
 
@@ -219,11 +252,11 @@ Save the current project to a `.coypub` file, atomically: a temporary file besid
 | `path` | `str | None` | `None` |
 | `dirty` | `bool` | `False` |
 
-**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_INTERNAL`, `E_BUSY`
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_INTERNAL`, `E_BUSY`, `E_FORBIDDEN`
 
 ### `project.open`
 
-**Stability**: `experimental`  ·  **Changes state**: yes
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
 Open a `.coypub` file, replacing the current project only when the whole file has been read and checked. The file is opened read-only and is never modified by opening it. A file that is not SQLite, has no COYPU Builder `app`, fails SQLite's quick check, or was written by a newer schema is refused with `E_BAD_PARAMS` and the current project stays as it was. An older schema is upgraded in a temporary copy only. Each file source's files are extracted into a new working store, checked against their SHA-256, and read again with the recorded settings. A source whose files the file does not hold, or whose reader or provider fails, opens unavailable with a warning. The warnings of an open are raised again on each open, and are not saved. A file with more than 256 sources is refused, and so is a file source whose input type the project does not hold and whose reader is not installed. Afterwards the project is named after the file and is clean.
 
@@ -246,11 +279,11 @@ Open a `.coypub` file, replacing the current project only when the whole file ha
 | `dirty` | `bool` | `False` |
 | `warnings` | `tuple[str, ...]` | `()` |
 
-**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NOT_FOUND`, `E_INTERNAL`, `E_BUSY`
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NOT_FOUND`, `E_INTERNAL`, `E_BUSY`, `E_FORBIDDEN`
 
 ### `import.landxml`
 
-**Stability**: `experimental`  ·  **Changes state**: yes
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
 Import alignments from a LandXML file into the current project.
 
@@ -268,11 +301,11 @@ Import alignments from a LandXML file into the current project.
 |---|---|---|
 | `alignments` | `tuple[AlignmentSummary, ...]` | required |
 
-**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_EMPTY`, `E_CRS_REQUIRED`, `E_BUSY`
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_EMPTY`, `E_CRS_REQUIRED`, `E_BUSY`, `E_FORBIDDEN`
 
 ### `import.coypu`
 
-**Stability**: `experimental`  ·  **Changes state**: yes
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
 Import a .coypu archive: its embedded LandXML alignment(s), every kinematics run normalised and attached to a trainset where the vehicle name matches a catalogue entry, and its stops.
 
@@ -296,11 +329,11 @@ Import a .coypu archive: its embedded LandXML alignment(s), every kinematics run
 | `line` | `CoypuLineDTO | None` | required |
 | `warnings` | `tuple[str, ...]` | `()` |
 
-**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_EMPTY`, `E_CRS_REQUIRED`, `E_BUSY`
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_EMPTY`, `E_CRS_REQUIRED`, `E_BUSY`, `E_FORBIDDEN`
 
 ### `import.kinematics`
 
-**Stability**: `experimental`  ·  **Changes state**: yes
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
 Import a standalone kinematics CSV (either dialect) attached to an already-imported alignment.
 
@@ -320,11 +353,11 @@ Import a standalone kinematics CSV (either dialect) attached to an already-impor
 | `stops` | `tuple[StopDTO, ...]` | required |
 | `warnings` | `tuple[str, ...]` | `()` |
 
-**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`, `E_FORBIDDEN`
 
 ### `import.inspect`
 
-**Stability**: `experimental`  ·  **Changes state**: no
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: `network`
 
 Read a context-data source cheaply (terrain, imagery, later buildings, vegetation, water) and report its format, declared CRS (null when it has none, with a warning), extent, counts and proposed import settings. For files whose names are ČÚZK SM5 map-sheet codes (for example `KRAV82.zip`), it also returns `attribution_hint` (`© ČÚZK`) and fills `licence_hint` where the reader gave none (`CC BY 4.0`): a guess that the client shows prefilled and editable, recorded only if `import.run` sends it back. Providers get no hint. Step one of ADR 0009's inspect, confirm, import. Give exactly one of `path` and `paths` (several files of one format, e.g. the sheets of one survey, are one source: counts are summed, extents united, and differing declared CRSs are warned about and reported as null); every path must be absolute. `format_id` picks a reader instead of sniffing; a ZIP holding a single supported file reads like the bare file. Needs no project. Instead of files, `provider` (with an optional `query`) inspects an online source: the report counts the sheets or tiles the query's clip selects, their size, and proposes the settings (including the clip); it fetches index files only, never the data, and needs a project with a CRS (`E_NO_PROJECT`, `E_CRS_REQUIRED`). An unknown provider or a bad query is `E_BAD_PARAMS`; a service that cannot be reached is `E_BAD_PARAMS` with the reason.
 
@@ -357,7 +390,7 @@ Read a context-data source cheaply (terrain, imagery, later buildings, vegetatio
 
 ### `import.run`
 
-**Stability**: `experimental`  ·  **Changes state**: yes
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: `network`
 
 Import a context-data source with the confirmed `settings`, exactly as given except that a raster nodata is recorded as cast to the raster's sample type (F51), and record it as a `SourceDataset` with licence, attribution and provenance. A source with no declared CRS and no `settings.horizontal_crs` is refused with `E_CRS_REQUIRED`, never guessed; the project must have a CRS. Every object gets a GUID. `reimport_of` names an earlier source of the same kind and format: objects are matched on their own source key, matched ones keep their GUID, and the source keeps its id. Without it the import is a new source with all-new GUIDs. Counts report added, changed, unchanged and removed objects. A file source too large for a project file (see `project.save`) imports with a warning, and the project then cannot be saved with it. For files, a non-empty `attribution` and `licence` are recorded on the dataset; a re-import that sends neither keeps the previous source's values (the unknown placeholder is not kept, so the reader's hint applies). With `provider` either one is `E_BAD_PARAMS`: attribution and licence come from the provider. Give exactly one of `path` and `paths`; every path must be absolute. With `paths` all files must resolve to the same reader (mixed formats are `E_BAD_PARAMS`) and each file yields its own objects. `provider` (with `query`) is the third alternative: exactly one of `path`, `paths` and `provider`. The provider's files are fetched into its per-user cache (never the repository or the data folder), read by the ordinary readers, and the source records a provider origin (provider id, canonical query, file hashes), the provider's licence and attribution. A clip left out of `settings` defaults to the query's. `reimport_of` fetches again, reconciles on the object keys (sheet codes, tile names) and keeps the GUIDs. The result shape is the same.
 
@@ -392,11 +425,11 @@ Import a context-data source with the confirmed `settings`, exactly as given exc
 | `removed` | `int` | required |
 | `warnings` | `tuple[str, ...]` | `()` |
 
-**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_EMPTY`, `E_CRS_REQUIRED`, `E_INTERNAL`, `E_BUSY`
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_EMPTY`, `E_CRS_REQUIRED`, `E_INTERNAL`, `E_BUSY`, `E_FORBIDDEN`
 
 ### `source.list`
 
-**Stability**: `experimental`  ·  **Changes state**: no
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
 List the context-data sources of the current project, one summary each, in this order: terrain sources in precedence order (the finest resolution band first, then a user's file before a provider's data, then the newest import first), imagery sources finest layer first (the newest import first among equals), and every other kind in import order. Hidden and unavailable sources keep their place. `shown` is false while the user hides the source; `resolution_m` is a terrain source's recorded resolution [m] and null for other kinds; `read_only` names the fields that `source.update` refuses for the source. `available` is false for a source a project file opened without its data (see `project.open`).
 
@@ -414,7 +447,7 @@ None.
 
 ### `source.get`
 
-**Stability**: `experimental`  ·  **Changes state**: no
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
 Fetch one source's full provenance record: origin with file hashes, the settings as confirmed, declared and effective CRS, the transformation used, licence, attribution, import time, tool version, every object's key and GUID, and for terrain the declared resolution [m] that orders the sources (finest first).
 
@@ -450,7 +483,7 @@ Fetch one source's full provenance record: origin with file hashes, the settings
 
 ### `source.update`
 
-**Stability**: `experimental`  ·  **Changes state**: yes
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
 Change one source's name, attribution, licence, surface-model flag or shown flag, and return its summary. A name, attribution or licence is metadata: it gives no new terrain or imagery revision and rebuilds nothing. The surface-model flag of a terrain source, and its shown flag, give a new terrain revision, and with it a new imagery revision; a hidden terrain source is left out of every terrain and imagery result. Hiding an imagery source gives a new imagery revision only. A field the source's `read_only` names, and an invalid value, is refused and changes nothing. The project becomes unsaved.
 
@@ -483,11 +516,11 @@ Change one source's name, attribution, licence, surface-model flag or shown flag
 | `resolution_m` | `float | None` | `None` |
 | `read_only` | `tuple[str, ...]` | `()` |
 
-**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`
 
 ### `source.remove`
 
-**Stability**: `experimental`  ·  **Changes state**: yes
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
 Remove one imported source from the project and return its id and kind. A terrain source gives a new terrain revision, an imagery source a new imagery revision, and the working copies that no other source uses are discarded. The project file on disk is unchanged until the next save, so reopening without saving brings the source back. The project becomes unsaved.
 
@@ -504,11 +537,11 @@ Remove one imported source from the project and return its id and kind. A terrai
 | `source_id` | `str` | required |
 | `kind` | `str` | required |
 
-**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`
 
 ### `plugins.list`
 
-**Stability**: `experimental`  ·  **Changes state**: no
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
 List the reader and provider plugins found as entry points, with their state: `loaded` (allow-listed and imported), `available` (found but not in the user's allow-list, never imported) or `failed` (allow-listed but raised on load, with the error). Also reports problems with the per-user `config.toml`.
 
@@ -527,7 +560,7 @@ None.
 
 ### `crs.search`
 
-**Stability**: `experimental`  ·  **Changes state**: no
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
 Search the EPSG coordinate reference systems by code or by the words of their name, ignoring case, diacritics, spaces and hyphens (`krovak` finds `Křovák`, `sjtsk` finds `S-JTSK`); each word matches a code by prefix or a name by substring. `kind` is one of `projected`, `geographic` (2D and 3D), `vertical`, `compound`, or `horizontal` (projected plus 2D geographic, the CRSs `import.run` takes as `horizontal_crs`); an empty string or no `kind` means any. Any other value is `E_BAD_PARAMS`. Read-only; needs no project.
 
@@ -549,7 +582,7 @@ Search the EPSG coordinate reference systems by code or by the words of their na
 
 ### `import.formats`
 
-**Stability**: `experimental`  ·  **Changes state**: no
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
 List the registered source readers (format, kinds, suffixes) and context-data providers (title, description, kinds, licence, attribution, notices, default query) that `import.inspect` and `import.run` accept. Read-only; needs no project.
 
@@ -568,7 +601,7 @@ None.
 
 ### `alignment.frame_table`
 
-**Stability**: `experimental`  ·  **Changes state**: no
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
 Bake a dense, render-ready frame table for one alignment.
 
@@ -608,7 +641,7 @@ Bake a dense, render-ready frame table for one alignment.
 
 ### `alignment.track_mesh`
 
-**Stability**: `experimental`  ·  **Changes state**: no
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
 Bake two swept rails plus one default ballast prism for one alignment, chunked and tile-local (ADR 0004): every vertex is relative to its own chunk's tile_origin, never in absolute project coordinates. `metadata_only` returns every chunk's info and no blobs, so a client can learn the chunk count before paging by `chunk_index`.
 
@@ -642,7 +675,7 @@ Bake two swept rails plus one default ballast prism for one alignment, chunked a
 
 ### `alignment.ground_profile`
 
-**Stability**: `experimental`  ·  **Changes state**: no
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
 Sample the terrain analysis surface, bare ground only, under one alignment: the ground line under the centreline beside the rail profile, and the cut and fill area per station from a formation template (level across, 1.5:1 slopes by default). Stations are `station_from`, every round chainage (a multiple of `spacing_m`) strictly between, and `station_to` (the extent by default); they must lie inside the alignment. A request over the work budget (12 000 000 terrain samples or 100 000 stations) is `E_BAD_PARAMS`. Volumes are by average end area and never bridge a station with no ground; `no_ground_spans` reports the first and last such station of each run (water, a bridge). Read-only, and it runs off the event loop.
 
@@ -690,7 +723,7 @@ Sample the terrain analysis surface, bare ground only, under one alignment: the 
 
 ### `terrain.tiles`
 
-**Stability**: `experimental`  ·  **Changes state**: no
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
 List the terrain display tiles of one level (0 to 4; edge 512 m * 2**level) that cover the project's terrain sources, metadata only: `level`, `ix`, `iy`, `edge_m`, `tile_origin` (Godot axes relative to the base point; its y is the tile's minimum valid height) and `valid_fraction`, plus the `revision` that changes whenever the sources change. Tiles are regular 129 x 129 heightfields derived from the analysis surface, for display only. A project without terrain returns an empty list. Page by calling `terrain.tile` for each listed tile. `source_ids` names the terrain sources in precedence order (finest declared resolution first, the newest import first among equals): the index into it is what each tile's `source_index` blob holds. `warnings` also report the height step along each seam between two sources, as mean and 95th percentile of the absolute difference.
 
@@ -714,7 +747,7 @@ List the terrain display tiles of one level (0 to 4; edge 512 m * 2**level) that
 
 ### `terrain.tile`
 
-**Stability**: `experimental`  ·  **Changes state**: no
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
 Fetch one terrain display tile listed by `terrain.tiles`: its metadata plus the `heights` and `source_index` blobs. `revision` must be the one the list returned; a stale revision, or a tile not in the list, is `E_NOT_FOUND`, and the client re-lists instead of mixing old and new tiles. `source_ids` is the ordered source list of that revision.
 
@@ -751,7 +784,7 @@ Fetch one terrain display tile listed by `terrain.tiles`: its metadata plus the 
 
 ### `imagery.tiles`
 
-**Stability**: `experimental`  ·  **Changes state**: no
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
 List the imagery display tiles of one level (0 to 4): one entry per terrain tile of that level, with the `source_ids` of the imagery sources that cover it, nothing composed. `revision` changes when the imagery or the terrain sources change, `terrain_revision` when the terrain sources do. `attributions` maps every imagery and terrain source to its attribution, and `notices` to the licence notices that must be shown with it. A project with no terrain lists no tiles.
 
@@ -777,7 +810,7 @@ List the imagery display tiles of one level (0 to 4): one entry per terrain tile
 
 ### `imagery.tile`
 
-**Stability**: `experimental`  ·  **Changes state**: no
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
 Fetch one imagery display tile listed by `imagery.tiles`: a 512 x 512 RGB JPEG of the imagery, with shaded relief where no imagery is, plus an `alpha` blob when some pixel is transparent. `revision` must be the one the list returned; a stale revision, or a tile that is not a terrain tile, is `E_NOT_FOUND`. Composition runs off the event loop.
 
@@ -816,7 +849,7 @@ Fetch one imagery display tile listed by `imagery.tiles`: a 512 x 512 RGB JPEG o
 
 ### `alignment.envelope`
 
-**Stability**: `experimental`  ·  **Changes state**: no
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: `file_write`
 
 Write the corridor envelope -- a buffer polygon of `buffer_m` half-width around the plan centreline of the chosen alignments -- as GeoJSON (.geojson, .json) or Shapefile (.shp), and return its metadata. `path` must be absolute and outside the repository, `buffer_m` at most 5000 m, `epsg` a projected or geographic 2D CRS, and an existing file is only replaced when `overwrite` is true. A station range needs exactly one alignment. Requires the backend's `gis` extra; without it the call fails with an error that names `uv sync --extra gis`.
 
@@ -847,7 +880,7 @@ Write the corridor envelope -- a buffer polygon of `buffer_m` half-width around 
 
 ### `alignment.update`
 
-**Stability**: `experimental`  ·  **Changes state**: yes
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
 Change an alignment's name or its profile_idealised flag, and return its summary. No geometry changes, so the frame table and the track mesh stay bit-identical, and no terrain or imagery revision changes. An invalid name is refused and changes nothing. The project becomes unsaved.
 
@@ -872,11 +905,11 @@ Change an alignment's name or its profile_idealised flag, and return its summary
 | `warnings` | `tuple[str, ...]` | `()` |
 | `profile_idealised` | `bool` | `False` |
 
-**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`
 
 ### `run.list`
 
-**Stability**: `experimental`  ·  **Changes state**: no
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
 List the kinematics runs attached to the current project, without their baked tables.
 
@@ -894,7 +927,7 @@ None.
 
 ### `run.get`
 
-**Stability**: `experimental`  ·  **Changes state**: no
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
 Fetch a kinematics run resampled onto a uniform time grid, as float32 blobs. Called once per run (ADR 0007), never per frame. There is no `time` blob: the table is time-uniform, so the client reconstructs t = i*dt from `dt` in the result. Each stop carries `arrive_s` and `depart_s`, the seconds on that time axis between which the train stands at it; both are null when the stop has no stand (an import never fills them).
 
@@ -931,7 +964,7 @@ Fetch a kinematics run resampled onto a uniform time grid, as float32 blobs. Cal
 
 ### `catalogue.vehicles`
 
-**Stability**: `experimental`  ·  **Changes state**: no
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
 Return the process-wide vehicle catalogue as a flat JSON projection (cars and dynamics, no blobs).
 
@@ -949,7 +982,7 @@ None.
 
 ### `trainset.create`
 
-**Stability**: `experimental`  ·  **Changes state**: yes
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
 Assemble a consist from a catalogue key and attach it to the current project.
 
@@ -974,11 +1007,11 @@ Assemble a consist from a catalogue key and attach it to the current project.
 | `length_m` | `float` | required |
 | `cars` | `tuple[CarSpecDTO, ...]` | required |
 
-**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`
 
 ### `trainset.get`
 
-**Stability**: `experimental`  ·  **Changes state**: no
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
 Fetch an assembled consist by id, cars already resolved. No poses (ADR 0007).
 

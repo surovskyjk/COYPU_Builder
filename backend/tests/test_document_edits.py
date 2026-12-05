@@ -38,7 +38,14 @@ from coypu_builder.io.providers.copernicus import LIABILITY_NOTICE
 from coypu_builder.protocol.messages import Envelope
 from coypu_builder.server import app as server_app
 from coypu_builder.server.codec import decode_frame, unpack_blob
-from coypu_builder.server.session import AlignmentEntry, ProjectState, Session, SourceEntry, SourceWarning
+from coypu_builder.server.session import (
+    AlignmentEntry,
+    Connection,
+    ProjectState,
+    Session,
+    SourceEntry,
+    SourceWarning,
+)
 from fixtures.synthetic.project_samples import clothoid_alignment
 from fixtures.synthetic.project_wire import LAS_BOX, _write_las
 from fixtures.synthetic.terrain import sample_irregular
@@ -79,10 +86,14 @@ class Wire:
 
     async def call(self, method: str, params: dict[str, Any] | None = None):
         socket = _Socket()
+        conn = Connection(ws=socket, session=self.session)
+        self.session.members = {conn}  # the one connection of this session: it gets the project.state event
         request = Envelope(
             v=PROTOCOL_VERSION, id=str(next(self._ids)), type="req", method=method, params=params
         )
-        await server_app._reply(socket, self.session, request)
+        await server_app._reply(conn, self.session, request)
+        while not conn.outbox.empty():  # the writer task sends the queue in order; here it is drained by hand
+            socket.sent.append(decode_frame(conn.outbox.get_nowait()))
         (reply, tail), *events = socket.sent
         blobs = {ref.name: unpack_blob(tail, ref) for ref in reply.blobs}
         return reply, blobs, [event for event, _ in events]

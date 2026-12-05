@@ -126,8 +126,8 @@ READ_TOOLS: tuple[ToolSpec, ...] = (
         False,
         "List the backend's reader and provider plugins with their version and load state.",
     ),
-    # Every MCP session is isolated, so these two replace only the assistant's private project. Joining the
-    # app's session (a later part) moves them back behind --allow-writes.
+    # In a private session these two replace only the assistant's private project. In a session joined to the
+    # app's (Part C) they would replace the app's project, so visible_tools moves them behind --allow-writes.
     _spec(
         "project_open",
         "project.open",
@@ -202,14 +202,40 @@ WRITE_TOOLS: tuple[ToolSpec, ...] = (
 
 ALL_TOOLS: tuple[ToolSpec, ...] = READ_TOOLS + WRITE_TOOLS
 DESTRUCTIVE_WRITES = frozenset({"source_remove"})
+# Tools that replace the project: harmless in a private session, but in a session joined to the app's they
+# replace the project the user has open, so they need --allow-writes there (T-146, Part C).
+JOINED_GATED = frozenset({"project_open", "project_new"})
+JOINED_SUMMARY: dict[str, str] = {
+    "project_open": (
+        "Open a saved .coypub project file in the app, replacing the project open there, which loses its "
+        "unsaved changes. It reads the file and may fetch the project's online sources again."
+    ),
+    "project_new": (
+        "Replace the project open in the app with an empty one, which loses its unsaved changes."
+    ),
+}
+_JOINED_TOOLS = tuple(spec for spec in READ_TOOLS if spec.tool in JOINED_GATED)
 
 
-def visible_tools(allow_writes: bool) -> tuple[ToolSpec, ...]:
-    return ALL_TOOLS if allow_writes else READ_TOOLS
+def visible_tools(allow_writes: bool, joined: bool = False) -> tuple[ToolSpec, ...]:
+    """The tools listed for a session: in a private session the read table, plus the write table with
+    --allow-writes; in a session joined to the app's, the project-replacing tools are write tools."""
+    if not joined:
+        return ALL_TOOLS if allow_writes else READ_TOOLS
+    base = tuple(spec for spec in READ_TOOLS if spec.tool not in JOINED_GATED)
+    if not allow_writes:
+        return base
+    return base + _JOINED_TOOLS + WRITE_TOOLS
 
 
 def tool_named(name: str) -> ToolSpec | None:
     return next((spec for spec in ALL_TOOLS if spec.tool == name), None)
+
+
+def needs_writes(spec: ToolSpec, joined: bool) -> bool:
+    """True when calling `spec` in this session changes the app's project or files, so --allow-writes is
+    needed."""
+    return spec.writes or (joined and spec.tool in JOINED_GATED)
 
 
 # A read tool's arguments that reach beyond the server's own state: an online provider is fetched over the
@@ -303,14 +329,16 @@ def argument_problem(schema: Mapping[str, Any], arguments: Mapping[str, Any]) ->
     return "invalid arguments: " + "; ".join(parts)
 
 
-def describe(spec: ToolSpec) -> Tool:
+def describe(spec: ToolSpec, joined: bool = False) -> Tool:
     protocol = _METHOD_BY_NAME[spec.method]
-    description = f"{spec.summary}\nBackend method {spec.method}: {protocol.summary}"
-    if spec.writes:
-        annotations = ToolAnnotations(
-            read_only_hint=False,
-            destructive_hint=True if spec.tool in DESTRUCTIVE_WRITES else None,
-        )
+    summary = spec.summary
+    if joined and spec.tool in JOINED_GATED:
+        suffix = EXPERIMENTAL_SUFFIX if protocol.stability is Stability.EXPERIMENTAL else ""
+        summary = JOINED_SUMMARY[spec.tool] + suffix
+    description = f"{summary}\nBackend method {spec.method}: {protocol.summary}"
+    if needs_writes(spec, joined):
+        destructive = spec.tool in DESTRUCTIVE_WRITES or (joined and spec.tool in JOINED_GATED)
+        annotations = ToolAnnotations(read_only_hint=False, destructive_hint=True if destructive else None)
     else:
         annotations = ToolAnnotations(read_only_hint=True, open_world_hint=spec.tool in OPEN_WORLD_READS)
     return Tool(

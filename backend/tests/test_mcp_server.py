@@ -32,6 +32,8 @@ mcp = pytest.importorskip("mcp")
 jsonschema = pytest.importorskip("jsonschema")
 
 from mcp.shared.exceptions import MCPError  # noqa: E402
+from websockets.asyncio.client import ClientConnection  # noqa: E402
+from websockets.asyncio.client import connect as ws_connect  # noqa: E402
 
 from coypu_builder import PROTOCOL_VERSION, __version__  # noqa: E402
 from coypu_builder.mcp import launcher, link, server, tools  # noqa: E402
@@ -93,8 +95,8 @@ NOT_EXPOSED = {
 RUN_GET_BLOBS = {"station", "speed", "accel", "f_traction", "f_braking", "f_resistance"}
 
 
-def _options(mode: Mode = Mode.SPAWN) -> LinkOptions:
-    return LinkOptions(mode=mode, startup_timeout_s=60, request_timeout_s=120, stop_grace_s=10)
+def _options(mode: Mode = Mode.SPAWN, scope: str = "read") -> LinkOptions:
+    return LinkOptions(mode=mode, startup_timeout_s=60, request_timeout_s=120, stop_grace_s=10, scope=scope)
 
 
 @pytest.fixture
@@ -137,7 +139,7 @@ def restore_root_logging():
 async def mcp_client(
     *, allow_writes: bool = False, mode: Mode = Mode.SPAWN
 ) -> AsyncIterator[tuple[mcp.Client, BackendSession]]:
-    session = BackendSession(_options(mode))
+    session = BackendSession(_options(mode, scope="full" if allow_writes else "read"))
     app = server.build_server(allow_writes=allow_writes, session=session)
     async with mcp.Client(app, raise_exceptions=True) as client:
         yield client, session
@@ -446,7 +448,10 @@ async def test_attach_reads_the_discovery_record_and_connects_with_its_token(run
             assert session.owner == "attached"
             assert session.spawned_pid() is None
             result = await call(client, "project_get")
-        assert body_of(result)["project_id"] == created["project_id"]
+        # no app is open, so the attached backend gives a private session, and the first result says so
+        text = text_of(result)
+        assert text.startswith(link.FALLBACK_NOTICE + "\n")
+        assert json.loads(text[len(link.FALLBACK_NOTICE) + 1 :])["project_id"] == created["project_id"]
     finally:
         srv.close()
         await srv.wait_closed()
@@ -1081,3 +1086,359 @@ def test_without_the_extra_the_console_script_prints_one_line_and_exits_two():
     assert done.stdout == ""
     assert done.stderr.strip() == launcher.MISSING_EXTRA_LINE
     assert "Traceback" not in done.stderr
+
+
+# --- T-146, Part C: the MCP link joins the app's session ---------------------------------------------
+
+
+@asynccontextmanager
+async def serving_backend(runtime_root: Path) -> AsyncIterator[tuple[int, str]]:
+    """An in-process backend with a token, named by a discovery record, so an attached session finds it."""
+    token = secrets.token_urlsafe(32)
+    srv = await serve(host="127.0.0.1", port=0, token=token)
+    port = srv.sockets[0].getsockname()[1]
+    discovery.write_record(
+        DiscoveryRecord(
+            port=port,
+            pid=os.getpid(),
+            protocol=str(PROTOCOL_VERSION),
+            backend_version=__version__,
+            token=token,
+            started_at=datetime.now(UTC).isoformat(),
+        )
+    )
+    try:
+        yield port, token
+    finally:
+        srv.close()
+        await srv.wait_closed()
+        discovery.remove_record(os.getpid())
+
+
+async def _app_call(ws, request_id: str, method: str, params: dict[str, Any] | None = None) -> Envelope:
+    await ws.send(
+        encode_frame(Envelope(v=PROTOCOL_VERSION, id=request_id, type="req", method=method, params=params))
+    )
+    envelope, _tail = decode_frame(await asyncio.wait_for(ws.recv(), 10))
+    return envelope
+
+
+@asynccontextmanager
+async def running_app(runtime_root: Path) -> AsyncIterator[tuple[ClientConnection, str]]:
+    """A backend, and the app's own connection to it, which holds a new project. Yields the connection and the
+    project's id."""
+    async with serving_backend(runtime_root) as (port, token):
+        app = await ws_connect(f"ws://127.0.0.1:{port}", max_size=None)
+        try:
+            hello = await _app_call(
+                app,
+                "1",
+                "session.hello",
+                {"client": "app-test", "client_version": "0", "token": token, "role": "app"},
+            )
+            assert hello.type == "res", hello.error
+            created = await _app_call(app, "2", "project.new", {"crs": CRS})
+            yield app, created.result["project_id"]
+        finally:
+            await app.close()
+
+
+async def test_an_attached_session_joins_the_app_read_only(runtime_root):
+    async with running_app(runtime_root) as (_app, project_id):
+        async with mcp_client(mode=Mode.ATTACH) as (client, session):
+            await call(client, "project_get")  # the first call joins the app's session
+            assert session.joined is True
+            assert body_of(await call(client, "project_get"))["project_id"] == project_id
+            listed = {tool.name for tool in (await client.list_tools()).tools}
+            assert session.joined is True
+            assert listed == {spec.tool for spec in tools.visible_tools(False, joined=True)}
+            assert "project_open" not in listed and "project_new" not in listed
+            assert body_of(await call(client, "project_get"))["project_id"] == project_id
+
+
+async def test_with_allow_writes_a_joined_session_replaces_the_app_project_through_the_tools(runtime_root):
+    async with running_app(runtime_root) as (app, project_id):
+        async with mcp_client(mode=Mode.ATTACH, allow_writes=True) as (client, session):
+            await call(client, "project_get")  # the first call joins the app's session; the table follows it
+            listed = {tool.name: tool for tool in (await client.list_tools()).tools}
+            assert {"project_open", "project_new", "project_save", "import_run"} <= set(listed)
+            assert listed["project_new"].annotations.read_only_hint is False
+            replaced = await call(client, "project_new", {"crs": CRS})
+            assert not replaced.is_error
+            new_id = body_of(replaced)["project_id"]
+            assert new_id != project_id
+            assert session.joined is True
+            assert (await _app_call(app, "3", "project.get")).result["project_id"] == new_id
+
+
+async def test_a_joined_session_refuses_the_project_replacing_tools_without_the_flag(runtime_root, sent):
+    async with running_app(runtime_root) as (app, project_id):
+        async with mcp_client(mode=Mode.ATTACH) as (client, _session):
+            refused = await call(client, "project_new", {"crs": CRS})
+            assert refused.is_error
+            assert "--allow-writes" in text_of(refused)
+            assert "project.new" not in sent
+            assert (await _app_call(app, "3", "project.get")).result["project_id"] == project_id
+
+
+async def test_the_fallback_to_a_private_session_is_said_once(runtime_root):
+    async with serving_backend(runtime_root):
+        async with mcp_client(mode=Mode.ATTACH) as (client, session):
+            first = await call(client, "project_new", {"crs": CRS})
+            second = await call(client, "project_get")
+            assert session.joined is False
+            assert text_of(first).startswith(link.FALLBACK_NOTICE + "\n")
+            created = json.loads(text_of(first)[len(link.FALLBACK_NOTICE) + 1 :])
+            assert not text_of(second).startswith(link.FALLBACK_NOTICE)
+            assert body_of(second)["project_id"] == created["project_id"]
+
+
+async def _open_app(port: int, token: str) -> tuple[ClientConnection, str]:
+    """The app's own connection to a backend, holding a new project: the connection and the project's id."""
+    app = await ws_connect(f"ws://127.0.0.1:{port}", max_size=None)
+    try:
+        hello = await _app_call(
+            app,
+            "1",
+            "session.hello",
+            {"client": "app-test", "client_version": "0", "token": token, "role": "app"},
+        )
+        assert hello.type == "res", hello.error
+        created = await _app_call(app, "2", "project.new", {"crs": CRS})
+        assert created.type == "res", created.error
+    except BaseException:
+        await app.close()
+        raise
+    return app, created.result["project_id"]
+
+
+async def test_the_app_closing_its_session_is_said_once_and_the_session_goes_private(
+    runtime_root, monkeypatch
+):
+    # The suite's `recv` hides events; this test needs the server's `session.ended`, so it reads them too.
+    monkeypatch.setattr(ClientConnection, "recv", ClientConnection.recv_unfiltered)
+    async with running_app(runtime_root) as (app, project_id):
+        async with mcp_client(mode=Mode.ATTACH) as (client, session):
+            assert body_of(await call(client, "project_get"))["project_id"] == project_id
+            assert session.joined is True
+            await app.close()
+            await _until(lambda: not session.joined)
+            failed = await call(client, "project_get")
+            assert failed.is_error and "E_NO_SESSION" in text_of(failed)
+            assert text_of(failed).startswith(link.APP_CLOSED_NOTICE + "\n")
+            private = await call(client, "project_get")
+            assert text_of(private).startswith(link.APP_ENDED_PRIVATE_NOTICE + "\n")
+            assert session.joined is False
+            later = await call(client, "project_get")
+            for notice in (link.APP_CLOSED_NOTICE, link.APP_ENDED_PRIVATE_NOTICE, link.FALLBACK_NOTICE):
+                assert not text_of(later).startswith(notice)
+
+
+async def test_after_the_app_closes_project_new_is_not_refused_as_a_joined_session(runtime_root, monkeypatch):
+    monkeypatch.setattr(ClientConnection, "recv", ClientConnection.recv_unfiltered)
+    async with running_app(runtime_root) as (app, _project_id):
+        async with mcp_client(mode=Mode.ATTACH) as (client, session):
+            await call(client, "project_get")
+            assert session.joined is True
+            await app.close()
+            await _until(lambda: not session.joined)
+            listed = {tool.name for tool in (await client.list_tools()).tools}
+            assert "project_new" in listed
+            first = await call(client, "project_new", {"crs": CRS})
+            assert first.is_error and "E_NO_SESSION" in text_of(first)
+            assert "--allow-writes" not in text_of(first)
+            assert text_of(first).startswith(link.APP_CLOSED_NOTICE + "\n")
+            second = await call(client, "project_new", {"crs": CRS})
+            assert not second.is_error
+            assert text_of(second).startswith(link.APP_ENDED_PRIVATE_NOTICE + "\n")
+
+
+async def test_after_the_app_closes_a_new_app_is_joined_and_the_notice_never_says_private(
+    runtime_root, monkeypatch
+):
+    monkeypatch.setattr(ClientConnection, "recv", ClientConnection.recv_unfiltered)
+    async with serving_backend(runtime_root) as (port, token):
+        first_app, _first_id = await _open_app(port, token)
+        async with mcp_client(mode=Mode.ATTACH) as (client, session):
+            await call(client, "project_get")
+            assert session.joined is True
+            await first_app.close()
+            await _until(lambda: not session.joined)
+            second_app, second_id = await _open_app(port, token)
+            try:
+                failed = await call(client, "project_get")
+                assert failed.is_error and text_of(failed).startswith(link.APP_CLOSED_NOTICE + "\n")
+                joined = await call(client, "project_get")
+                notice, body = text_of(joined).split("\n", 1)
+                assert notice == link.APP_ENDED_JOINED_NOTICE
+                assert "private" not in notice
+                assert json.loads(body)["project_id"] == second_id
+                assert session.joined is True
+            finally:
+                await second_app.close()
+
+
+# --- T-146, Part C fix round: the link's reader, the session's end, the scopes, the notices ---------------
+
+
+def _event(method: str, result: dict[str, Any]) -> bytes:
+    return encode_frame(Envelope(v=PROTOCOL_VERSION, id="", type="evt", method=method, result=result))
+
+
+async def test_a_session_ended_ends_a_waiting_request_at_once_with_no_session(monkeypatch):
+    socket = ScriptedSocket()
+    backend_link = link.BackendLink(socket, request_timeout_s=600)
+    pending = asyncio.ensure_future(backend_link.request("project.get"))
+    await _until(lambda: len(socket.sent) == 1)
+    socket.inbox.put_nowait(_event("session.ended", {"reason": "app_closed"}))
+    with pytest.raises(BackendError) as ended:
+        await asyncio.wait_for(pending, 5)
+    assert ended.value.code == "E_NO_SESSION"
+    assert backend_link.app_ended is True
+    assert backend_link.broken
+
+
+async def test_a_joined_link_reads_its_events_while_idle_so_it_stays_connected():
+    """The reader takes each `project.state` as it comes, while no request waits. The check is on the drain
+    itself, through a scripted socket, so no socket buffer or machine speed decides the outcome."""
+    socket = ScriptedSocket()
+    backend_link = link.BackendLink(socket, request_timeout_s=30)
+    for index in range(100):
+        socket.inbox.put_nowait(_event("project.state", {"dirty": True, "sequence": index}))
+    await _until(lambda: socket.inbox.empty())
+    assert backend_link.broken is False
+    pending = asyncio.ensure_future(backend_link.request("project.get"))
+    await _until(lambda: len(socket.sent) == 1)
+    socket.inbox.put_nowait(_reply_frame(socket.sent[0].id, {"project_id": "after-the-events"}))
+    reply = await asyncio.wait_for(pending, 5)
+    assert reply.result == {"project_id": "after-the-events"}
+    assert backend_link.broken is False
+    await backend_link.close()
+
+
+async def test_a_read_joined_link_is_refused_a_write_by_the_backend_itself(runtime_root):
+    async with running_app(runtime_root) as (_app, project_id):
+        async with mcp_client(mode=Mode.ATTACH) as (client, session):
+            await call(client, "project_get")
+            joined = await session.link()
+            assert joined.joined is True
+            assert joined.scope == "read"  # the scope the link asked for, as the backend gave it back
+            with pytest.raises(BackendError) as refused:
+                await session.request("project.new", {"crs": CRS})
+            assert refused.value.code == "E_FORBIDDEN"
+            assert body_of(await call(client, "project_get"))["project_id"] == project_id
+
+
+async def test_a_full_joined_link_is_allowed_a_write_when_the_server_allows_writes(runtime_root):
+    async with running_app(runtime_root) as (_app, project_id):
+        async with mcp_client(mode=Mode.ATTACH, allow_writes=True) as (client, session):
+            await call(client, "project_get")
+            assert (await session.link()).scope == "full"
+            created = await session.request("project.new", {"crs": CRS})
+            assert created.result["project_id"] != project_id
+
+
+def test_build_server_refuses_a_session_whose_scope_is_not_the_flag():
+    with pytest.raises(ValueError, match="scope"):
+        server.build_server(allow_writes=True, session=BackendSession(_options(Mode.ATTACH, scope="read")))
+    with pytest.raises(ValueError, match="scope"):
+        server.build_server(allow_writes=False, session=BackendSession(_options(Mode.ATTACH, scope="full")))
+    server.build_server(allow_writes=True, session=BackendSession(_options(Mode.ATTACH, scope="full")))
+
+
+async def test_listing_tools_in_spawn_mode_starts_no_backend(runtime_root):
+    async with mcp_client(mode=Mode.SPAWN) as (client, session):
+        listed = await client.list_tools()
+        assert {tool.name for tool in listed.tools} == {
+            spec.tool for spec in tools.visible_tools(False, False)
+        }
+        assert session.owner is None
+        assert session.spawned_pid() is None
+
+
+async def test_a_reconnect_that_joins_again_says_so_and_never_says_private(runtime_root, monkeypatch):
+    monkeypatch.setattr(ClientConnection, "recv", ClientConnection.recv_unfiltered)
+    async with serving_backend(runtime_root) as (port, token):
+        async with mcp_client(mode=Mode.ATTACH) as (client, session):
+            first = await call(client, "project_get")
+            assert text_of(first).startswith(link.FALLBACK_NOTICE + "\n")
+            app = await ws_connect(f"ws://127.0.0.1:{port}", max_size=None)
+            try:
+                await _app_call(
+                    app,
+                    "1",
+                    "session.hello",
+                    {"client": "app-test", "client_version": "0", "token": token, "role": "app"},
+                )
+                assert (await _app_call(app, "2", "project.new", {"crs": CRS})).type == "res"
+                await (await session.link()).close()  # the connection breaks: the next call reconnects
+                second = await call(client, "project_get")
+                text = text_of(second)
+                assert text.startswith(link.JOINED_RESTART_NOTICE + "\n")
+                assert link.FALLBACK_NOTICE not in text and link.RESTART_NOTICE not in text
+                third = await call(client, "project_get")
+                assert not text_of(third).startswith(link.JOINED_RESTART_NOTICE)
+                assert not text_of(third).startswith(link.FALLBACK_NOTICE)
+            finally:
+                await app.close()
+
+
+async def test_a_reconnect_leaves_the_old_reader_ended_and_starts_a_new_one(monkeypatch):
+    opened: list[ScriptedSocket] = []
+
+    async def fake_connect(self):
+        socket = ScriptedSocket()
+        opened.append(socket)
+        return link.BackendLink(socket, request_timeout_s=30)
+
+    monkeypatch.setattr(BackendSession, "_connect", fake_connect)
+    session = BackendSession(_options())
+    old = await session.link()
+    old_reader = old._reader
+    opened[0].inbox.put_nowait(_reply_frame("99"))  # out of turn: the connection ends
+    await _until(lambda: old.broken)
+    new = await session.link()
+    assert new is not old
+    assert old_reader.done()
+    assert not new._reader.done()
+    await session.close()
+    assert new._reader.done()
+
+
+async def test_the_link_logs_why_its_reader_ended_at_debug_and_never_the_frame(caplog):
+    socket = ScriptedSocket()
+    backend_link = link.BackendLink(socket, request_timeout_s=30)
+    with caplog.at_level(logging.DEBUG, logger=link.log.name):
+        pending = asyncio.ensure_future(backend_link.request("project.get"))
+        await _until(lambda: len(socket.sent) == 1)
+        socket.inbox.put_nowait(_reply_frame("99", {"marker": "LINK-MARKER-QQ"}))
+        with pytest.raises(BackendError, match="out of turn"):
+            await asyncio.wait_for(pending, 5)
+    ended = [record.getMessage() for record in caplog.records if "reader ended" in record.getMessage()]
+    assert len(ended) == 1
+    assert "BackendError" in ended[0] and "out of turn" in ended[0]
+    assert "LINK-MARKER-QQ" not in "".join(record.getMessage() for record in caplog.records)
+
+
+async def test_a_reconnect_closes_the_old_socket(monkeypatch):
+    opened: list[ScriptedSocket] = []
+
+    async def fake_connect(self):
+        socket = ScriptedSocket()
+        opened.append(socket)
+        return link.BackendLink(socket, request_timeout_s=30)
+
+    monkeypatch.setattr(BackendSession, "_connect", fake_connect)
+    session = BackendSession(_options())
+    old = await session.link()
+    opened[0].inbox.put_nowait(_reply_frame("99"))  # out of turn: the connection ends
+    await _until(lambda: old.broken)
+    assert opened[0].closed is False
+    await session.link()
+    assert opened[0].closed is True
+    assert len(opened) == 2
+    await session.close()
+
+
+def test_the_default_link_scope_is_read_so_the_default_fails_closed():
+    assert LinkOptions().scope == "read"

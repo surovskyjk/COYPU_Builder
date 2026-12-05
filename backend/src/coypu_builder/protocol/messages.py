@@ -30,6 +30,7 @@ class ErrorCode(StrEnum):
     CRS_REQUIRED = "E_CRS_REQUIRED"
     INTERNAL = "E_INTERNAL"
     BUSY = "E_BUSY"  # too many long requests in flight on this connection; retry later
+    FORBIDDEN = "E_FORBIDDEN"  # the connection's scope is "read" and the method changes state (Part C)
 
 
 class BlobRef(msgspec.Struct, frozen=True):
@@ -63,12 +64,25 @@ class SessionHelloParams(msgspec.Struct, frozen=True):
     client: str
     client_version: str
     token: str = ""
+    # The app's own connection says "app" (the Godot client); at most one live connection may. Not
+    # with `join`.
+    role: str = ""
+    # "app" attaches this connection to the app connection's session: the same project, store and caches.
+    join: str = ""
+    # "full" or "read". A "read" connection is refused every method that changes state (E_FORBIDDEN).
+    scope: str = "full"
 
 
 class SessionHelloResult(msgspec.Struct, frozen=True):
     session_id: str
     protocol_version: int
     server_version: str
+    joined: bool = False  # true when this connection shares the app's session
+    scope: str = "full"
+
+
+class SessionEndedEvent(msgspec.Struct, frozen=True):
+    reason: str  # "app_closed": the app connection closed, so the session it held has ended
 
 
 class SessionPingParams(msgspec.Struct, frozen=True):
@@ -782,6 +796,10 @@ class MethodSpec(msgspec.Struct, frozen=True):
     result: type | None
     blobs: tuple[BlobSpec, ...] = ()
     errors: tuple[ErrorCode, ...] = ()
+    # What a call can do outside the session (T-146, Part C): "file_write" writes a file the user named;
+    # "network" fetches from the network when its `provider` param is set. A read-scope connection is refused
+    # such a call (ADR 0010, decision 3).
+    effects: tuple[str, ...] = ()
 
 
 class EventSpec(msgspec.Struct, frozen=True):
@@ -796,12 +814,18 @@ class EventSpec(msgspec.Struct, frozen=True):
 METHODS: tuple[MethodSpec, ...] = (
     MethodSpec(
         name="session.hello",
-        summary="Authenticate the connection and negotiate the protocol version.",
+        summary=(
+            "Authenticate the connection and negotiate the protocol version. "
+            '`role: "app"` marks the app\'s own connection (one at a time). '
+            '`join: "app"` shares the app connection\'s session, with `scope` '
+            '"read" (no change of state) or "full". The app\'s session ends when its connection closes: the '
+            "joined connections then get `session.ended` and E_NO_SESSION."
+        ),
         stability=Stability.STABLE,
         mutates=True,
         params=SessionHelloParams,
         result=SessionHelloResult,
-        errors=(ErrorCode.BAD_PARAMS, ErrorCode.UNAUTHORIZED),
+        errors=(ErrorCode.BAD_PARAMS, ErrorCode.UNAUTHORIZED, ErrorCode.NOT_FOUND),
     ),
     MethodSpec(
         name="session.ping",
@@ -819,7 +843,7 @@ METHODS: tuple[MethodSpec, ...] = (
         mutates=True,
         params=ProjectNewParams,
         result=ProjectInfoResult,
-        errors=(ErrorCode.BAD_PARAMS, ErrorCode.NO_SESSION),
+        errors=(ErrorCode.BAD_PARAMS, ErrorCode.NO_SESSION, ErrorCode.FORBIDDEN),
     ),
     MethodSpec(
         name="project.get",
@@ -854,7 +878,9 @@ METHODS: tuple[MethodSpec, ...] = (
             ErrorCode.NO_PROJECT,
             ErrorCode.INTERNAL,
             ErrorCode.BUSY,
+            ErrorCode.FORBIDDEN,
         ),
+        effects=("file_write",),
     ),
     MethodSpec(
         name="project.open",
@@ -882,6 +908,7 @@ METHODS: tuple[MethodSpec, ...] = (
             ErrorCode.NOT_FOUND,
             ErrorCode.INTERNAL,
             ErrorCode.BUSY,
+            ErrorCode.FORBIDDEN,
         ),
     ),
     MethodSpec(
@@ -899,6 +926,7 @@ METHODS: tuple[MethodSpec, ...] = (
             ErrorCode.EMPTY,
             ErrorCode.CRS_REQUIRED,
             ErrorCode.BUSY,
+            ErrorCode.FORBIDDEN,
         ),
     ),
     MethodSpec(
@@ -919,6 +947,7 @@ METHODS: tuple[MethodSpec, ...] = (
             ErrorCode.EMPTY,
             ErrorCode.CRS_REQUIRED,
             ErrorCode.BUSY,
+            ErrorCode.FORBIDDEN,
         ),
     ),
     MethodSpec(
@@ -936,6 +965,7 @@ METHODS: tuple[MethodSpec, ...] = (
             ErrorCode.NO_PROJECT,
             ErrorCode.NOT_FOUND,
             ErrorCode.BUSY,
+            ErrorCode.FORBIDDEN,
         ),
     ),
     MethodSpec(
@@ -973,6 +1003,7 @@ METHODS: tuple[MethodSpec, ...] = (
             ErrorCode.CRS_REQUIRED,
             ErrorCode.EMPTY,
         ),
+        effects=("network",),
     ),
     MethodSpec(
         name="import.run",
@@ -1021,7 +1052,9 @@ METHODS: tuple[MethodSpec, ...] = (
             ErrorCode.CRS_REQUIRED,
             ErrorCode.INTERNAL,
             ErrorCode.BUSY,
+            ErrorCode.FORBIDDEN,
         ),
+        effects=("network",),
     ),
     MethodSpec(
         name="source.list",
@@ -1070,7 +1103,13 @@ METHODS: tuple[MethodSpec, ...] = (
         mutates=True,
         params=SourceUpdateParams,
         result=SourceSummary,
-        errors=(ErrorCode.BAD_PARAMS, ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.NOT_FOUND),
+        errors=(
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.NOT_FOUND,
+            ErrorCode.FORBIDDEN,
+        ),
     ),
     MethodSpec(
         name="source.remove",
@@ -1084,7 +1123,13 @@ METHODS: tuple[MethodSpec, ...] = (
         mutates=True,
         params=SourceRemoveParams,
         result=SourceRemoveResult,
-        errors=(ErrorCode.BAD_PARAMS, ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.NOT_FOUND),
+        errors=(
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.NOT_FOUND,
+            ErrorCode.FORBIDDEN,
+        ),
     ),
     MethodSpec(
         name="plugins.list",
@@ -1412,6 +1457,7 @@ METHODS: tuple[MethodSpec, ...] = (
             ErrorCode.INTERNAL,
             ErrorCode.BUSY,
         ),
+        effects=("file_write",),
     ),
     MethodSpec(
         name="alignment.update",
@@ -1429,6 +1475,7 @@ METHODS: tuple[MethodSpec, ...] = (
             ErrorCode.NO_SESSION,
             ErrorCode.NO_PROJECT,
             ErrorCode.NOT_FOUND,
+            ErrorCode.FORBIDDEN,
         ),
     ),
     MethodSpec(
@@ -1506,7 +1553,13 @@ METHODS: tuple[MethodSpec, ...] = (
         mutates=True,
         params=TrainsetCreateParams,
         result=TrainsetDTO,
-        errors=(ErrorCode.BAD_PARAMS, ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.NOT_FOUND),
+        errors=(
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.NOT_FOUND,
+            ErrorCode.FORBIDDEN,
+        ),
     ),
     MethodSpec(
         name="trainset.get",
@@ -1529,11 +1582,21 @@ EVENTS: tuple[EventSpec, ...] = (
         name="project.state",
         summary=(
             "Sent after a request that changes state, and only when the project's `project_id`, `name`, "
-            "`path` or `dirty` flag changed. It follows that request's response. The client updates the "
-            "title and the "
-            "unsaved-changes marker from it."
+            "`path` or `dirty` flag changed. It goes to every connection of the session, so a joined "
+            "connection sees the app's project change. It follows that request's response on the connection "
+            "that sent the request. The client updates the title and the unsaved-changes marker from it."
         ),
         stability=Stability.EXPERIMENTAL,
         payload=ProjectStateEvent,
+    ),
+    EventSpec(
+        name="session.ended",
+        summary=(
+            "Sent to every connection that joined the app's session when the app connection closes. The "
+            "session is then over: each later request of those connections, except `session.ping`, is "
+            "refused with E_NO_SESSION. Closing a joined connection does not send it."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        payload=SessionEndedEvent,
     ),
 )

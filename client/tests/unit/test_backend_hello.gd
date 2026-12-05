@@ -1,0 +1,56 @@
+extends GdUnitTestSuite
+## The app's own connection says `role: "app"` in its `session.hello` (ADR 0010, decision 3), so an MCP link may
+## join the session it holds. The test drives `_do_handshake` itself through a fake socket and checks the hello it
+## sends. No backend and no network.
+
+const _BACKEND := preload("res://core/backend.gd")
+
+
+## A socket that records each request instead of sending it. Each request is answered later, with the reply
+## the test gives: `request` registers its wait only after `send_request` returns.
+class FakeSocket extends IpcWebSocketClient:
+	var sent: Array[Dictionary] = []
+	var answer: Callable
+
+	func is_open() -> bool:
+		return true
+
+	func send_request(method: String, params: Dictionary = {}) -> String:
+		var id := str(sent.size() + 1)
+		sent.append({"id": id, "method": method, "params": params})
+		if answer.is_valid():
+			answer.bind(id).call_deferred()
+		return id
+
+
+func _backend_with_fake_socket(token: String) -> Node:
+	var backend = _BACKEND.new()
+	add_child(backend)
+	backend._client.free()
+	backend._client = FakeSocket.new()
+	backend.add_child(backend._client)
+	backend._token = token
+	return backend
+
+
+func test_the_handshake_sends_the_app_role_in_its_hello() -> void:
+	var backend := _backend_with_fake_socket("token-value")
+	var socket: FakeSocket = backend._client
+	socket.answer = func(id: String) -> void:
+		var reply := IpcEnvelope.new()
+		reply.id = id
+		reply.type = "res"
+		reply.result = {"server_version": "0.0.0", "protocol_version": 2}
+		reply.blobs = {}
+		backend._on_envelope_received(reply)
+
+	await backend._do_handshake()
+
+	assert_int(socket.sent.size()).is_equal(1)
+	assert_str(socket.sent[0]["method"]).is_equal("session.hello")
+	var params: Dictionary = socket.sent[0]["params"]
+	assert_str(params.get("role")).is_equal("app")
+	assert_str(params.get("token")).is_equal("token-value")
+	assert_str(params.get("client")).is_equal("coypu-builder-client")
+	assert_bool(params.has("join")).is_false()
+	backend.free()

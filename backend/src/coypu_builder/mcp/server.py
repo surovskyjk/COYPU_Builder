@@ -29,7 +29,6 @@ from coypu_builder import __version__
 from coypu_builder.mcp import tools
 from coypu_builder.mcp.link import (
     REDACTOR,
-    RESTART_NOTICE,
     BackendError,
     BackendSession,
     LinkOptions,
@@ -40,10 +39,11 @@ from coypu_builder.mcp.link import (
 
 SERVER_NAME = "coypu-builder-mcp"
 INSTRUCTIONS = (
-    "Access to a COYPU Builder backend's private working project: its alignments, runs and data sources. "
-    "This session starts with no project and does not see the project open in the app, so begin with "
-    "project_open (a saved .coypub file) or project_new. Every tool wraps an experimental IPC method. "
-    "Write tools exist only when the server runs with --allow-writes."
+    "Access to a COYPU Builder backend's project: its alignments, runs and data sources. When the app is "
+    "running, this session shares the project open in the app, read-only unless the server runs with "
+    "--allow-writes. Otherwise it is a private session with no project: begin with project_open (a saved "
+    ".coypub file) or project_new. Every tool wraps an experimental IPC method. Write tools exist only when "
+    "the server runs with --allow-writes."
 )
 STOP_GRACE_S = 5.0  # a stop signal waits this long for the session to end before exiting
 RESOURCE_MIME = "application/json"
@@ -105,17 +105,27 @@ def _refusal(text: str) -> types.CallToolResult:
 async def call_tool(
     session: BackendSession, allow_writes: bool, name: str, arguments: Mapping[str, Any] | None
 ) -> types.CallToolResult:
-    """One tool call. The first result after a reconnect begins with the restart sentence."""
+    """One tool call. The first result after a change of backend session begins with the sentences that
+    say so."""
     result = await _call_tool(session, allow_writes, name, arguments)
-    if session.take_restart_notice():
-        return _with_notice(result, RESTART_NOTICE)
-    return result
+    notices = session.take_notices()
+    return _with_notices(result, notices) if notices else result
 
 
-def _with_notice(result: types.CallToolResult, notice: str) -> types.CallToolResult:
+def _with_notices(result: types.CallToolResult, notices: Sequence[str]) -> types.CallToolResult:
     body = "".join(block.text for block in result.content if block.type == "text")
-    text = REDACTOR.apply(f"{notice}\n{body}")
+    text = REDACTOR.apply("\n".join((*notices, body)))
     return types.CallToolResult(content=[types.TextContent(type="text", text=text)], is_error=result.is_error)
+
+
+async def _joined(session: BackendSession) -> bool:
+    """Whether the session shares the app's project. It connects first if it has not yet; when it cannot
+    connect, the answer is no, so the private table is listed and the call reports the failure."""
+    try:
+        await session.link()
+    except Exception:
+        return False
+    return session.joined
 
 
 async def _call_tool(
@@ -128,6 +138,12 @@ async def _call_tool(
         return _refusal(
             f"'{name}' writes the project or its files; start coypu-builder-mcp with --allow-writes to "
             "enable the write tools for this session"
+        )
+    if spec.tool in tools.JOINED_GATED and not allow_writes and await _joined(session):
+        return _refusal(
+            f"'{name}' would replace the project open in the app; start coypu-builder-mcp with "
+            "--allow-writes "
+            "to enable it for this session"
         )
     args = dict(arguments or {})
     gate = tools.gated_argument_refusal(spec.tool, args, allow_writes)
@@ -164,7 +180,11 @@ async def read_resource(session: BackendSession, uri: str) -> types.ReadResource
 
 
 def build_server(*, allow_writes: bool, session: BackendSession) -> Server[BackendSession]:
-    """The MCP server. `session` is the backend it talks to; the server's lifespan closes it on exit."""
+    """The MCP server. `session` is the backend it talks to; the server's lifespan closes it on exit.
+    Its join scope must match the flag: "full" with --allow-writes, else "read"."""
+    scope = "full" if allow_writes else "read"
+    if session.options.scope != scope:
+        raise ValueError(f"the backend session's scope is '{session.options.scope}', not '{scope}'")
 
     @asynccontextmanager
     async def lifespan(_server: Server[BackendSession]) -> AsyncIterator[BackendSession]:
@@ -174,7 +194,8 @@ def build_server(*, allow_writes: bool, session: BackendSession) -> Server[Backe
             await session.close()
 
     async def on_list_tools(ctx: Any, params: Any) -> types.ListToolsResult:
-        described = [tools.describe(spec) for spec in tools.visible_tools(allow_writes)]
+        joined = session.joined  # the mode known so far: listing never connects, or spawns a backend
+        described = [tools.describe(spec, joined) for spec in tools.visible_tools(allow_writes, joined)]
         return types.ListToolsResult(tools=described)
 
     async def on_call_tool(ctx: Any, params: types.CallToolRequestParams) -> types.CallToolResult:
@@ -281,7 +302,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 2
-    anyio.run(serve, bool(args.allow_writes), LinkOptions(mode=mode))
+    scope = "full" if args.allow_writes else "read"
+    anyio.run(serve, bool(args.allow_writes), LinkOptions(mode=mode, scope=scope))
     return 0
 
 

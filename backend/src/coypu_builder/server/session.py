@@ -8,7 +8,7 @@ from collections import OrderedDict
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from coypu_builder.domain.crs import BasePoint, ProjectCRS
 from coypu_builder.domain.geometry.alignment import Alignment
@@ -20,6 +20,9 @@ from coypu_builder.domain.terrain_surface import TerrainStack
 from coypu_builder.io.mesh.imagery_tiles import ImageryTile
 from coypu_builder.io.mesh.terrain_tiles import TerrainTile
 from coypu_builder.io.project.store import ProjectStore, StoredFile
+
+if TYPE_CHECKING:
+    from websockets.asyncio.server import ServerConnection
 
 TILE_CACHE_SIZE = 512
 IMAGERY_TILE_CACHE_SIZE = 64
@@ -218,6 +221,49 @@ class ProjectState:
         return self.imagery
 
 
+@dataclass(eq=False)
+class Connection:
+    """One WebSocket of a session (T-146, Part C). `session` is the session it talks to: its own, or the app's
+    when it joined. Its `scope` and its read-after-write `barrier` are its own."""
+
+    ws: ServerConnection
+    session: Session
+    scope: str = "full"  # "full", or "read": a read connection is refused every method that changes state
+    role: str = ""  # "app" for the app's own connection
+    join: str = ""  # "app" when this connection joined the app's session
+    hello_done: bool = False
+    # The latest state change this connection sent: its reads wait for it (sequential consistency, F35).
+    barrier: asyncio.Future | None = field(default=None, repr=False)
+    running: set = field(default_factory=set, repr=False)  # its tasks
+    coroutine_requests: set = field(default_factory=set, repr=False)  # its long requests (MAX_EXECUTING)
+    # Every frame to this connection, in order, sent by its writer task (T-146, Part C). Code that sends to a
+    # connection only enqueues; it never awaits the socket of another connection.
+    outbox: asyncio.Queue = field(default_factory=asyncio.Queue, repr=False)
+    send_limit: int | None = None  # the most frames `outbox` holds; None is unbounded (the app's connection)
+    overflowed: bool = False  # the outbox was full: the connection is being closed with 1013
+    closed: bool = False  # the connection is ending: nothing more is queued for it (T-146, Part C, item 1)
+    # The writes of this connection that have passed their wait for the write order. A joined connection that
+    # closes or overflows cancels its other tasks only: a started write runs to its end (T-146, round 2).
+    started_writes: set = field(default_factory=set, repr=False)
+    # Set by the writer when the outbox drops below SEND_LOW_WATER, and when the writer ends; the reader of a
+    # connection without a send limit waits on it while the outbox holds SEND_HIGH_WATER frames (item 2).
+    drained: asyncio.Event = field(default_factory=asyncio.Event, repr=False)
+    writer: asyncio.Task | None = field(default=None, repr=False)
+    closing: asyncio.Future | None = field(default=None, repr=False)
+    # The requests of this connection that have not answered yet, with the envelope they answer.
+    in_flight: dict = field(default_factory=dict, repr=False)
+
+
+@dataclass(eq=False)
+class SessionHub:
+    """The sessions of one server: the app's session while the app connection is live (T-146, Part C)."""
+
+    app: Connection | None = None
+
+    def app_session(self) -> Session | None:
+        return self.app.session if self.app is not None else None
+
+
 @dataclass
 class Session:
     session_id: str
@@ -229,3 +275,8 @@ class Session:
     gate: asyncio.Semaphore = field(default_factory=lambda: asyncio.Semaphore(MAX_EXECUTING), repr=False)
     # Imagery compositions that wait for a streamed service pass through `net_gate`, not `gate` (F50).
     net_gate: asyncio.Semaphore = field(default_factory=lambda: asyncio.Semaphore(MAX_NETWORK), repr=False)
+    # The connections attached to this session: its own, and any that joined it (T-146, Part C).
+    members: set = field(default_factory=set, repr=False)
+    # The last state change of any connection: every change of the session waits for it, in arrival order.
+    write_tail: asyncio.Future | None = field(default=None, repr=False)
+    ended: bool = False  # the app connection closed: joined connections are refused from then on

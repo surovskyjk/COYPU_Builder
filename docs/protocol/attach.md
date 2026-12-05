@@ -69,6 +69,35 @@ on screen.
 The listener binds to `127.0.0.1` only, and a WebSocket handshake carrying any `Origin` header is answered
 with HTTP 403 before a message is read. Non-browser clients send no `Origin` header.
 
+## Joining the app's session
+
+The app's own connection (the Godot client) says `role: "app"` in its `session.hello`, and at most one live
+connection may hold that role. Another client may then join the app's session with `join: "app"` in its hello,
+and a `scope` of `"read"` or `"full"` (the default is `"full"`):
+
+- **Joined** (`joined: true` in the hello result) means the connection shares the app's project, store and
+  caches. Its reads answer from the project the user has open, and its changes are seen by the app.
+- **Scope.** A `"read"` connection is refused with `E_FORBIDDEN` every method that changes state, every method
+  that writes a file, and every call to the network: a method with the `network` effect, called with its
+  `provider` param set. Its reads still work.
+  The scope belongs to the connection: a repeat hello cannot change it (`E_BAD_PARAMS`).
+- **Refusals of the hello.** `join: "app"` with no app connection is `E_NOT_FOUND`, so a client that
+  wants a private session falls back to a hello without `join`. `join` and `role` together are `E_BAD_PARAMS`,
+  and so is a second `role: "app"`. The hello's own params are checked first (`E_BAD_PARAMS`), then the token
+  (`E_UNAUTHORIZED`), and only then the connection's and the app's state.
+- **The app closes.** Each joined connection gets `session.ended` with `reason: "app_closed"`. A request that
+  is still in flight then gets `E_NO_SESSION` under its own id, and every later request except `session.ping`
+  gets `E_NO_SESSION`. A hello on that connection gets `E_NO_SESSION` too, with or without `join`, so the
+  client opens a new connection and hellos on it without `join` for a private session.
+- **A joined connection closes.** It leaves the session, which keeps running for the app and the others.
+- **A slow joined connection.** Each connection has its own outgoing queue. A joined connection that holds 64
+  frames it has not received is closed with close code 1013 and its requests are cancelled; the app and the
+  other connections are not affected.
+
+The threat model is the token. Any client that holds the token can join, and can hello with `scope: "full"`
+or claim the app role before the app does. The read scope guards against a mistake in a client's
+configuration, not against the holder of the token. The token and the loopback-only listener are the boundary.
+
 ## Client launch flags
 
 `godot --path client -- --attach` attaches to the newest live backend; `--attach --backend-url

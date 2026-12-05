@@ -304,15 +304,54 @@ def _token_matches(expected: str, supplied: str) -> bool:
     return hmac.compare_digest(expected.encode("utf-8"), supplied.encode("utf-8"))
 
 
-def handle_session_hello(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+SESSION_ROLES = ("", "app")
+SESSION_JOINS = ("", "app")
+SESSION_SCOPES = ("full", "read")
+
+
+def parse_session_hello(params: dict[str, Any] | None) -> SessionHelloParams:
+    """The hello's params, checked: the shape, the values of `role`, `join` and `scope`, and the pairs that
+    cannot be combined (T-146, Part C). A refusal here is `E_BAD_PARAMS`, before the token is looked at."""
     req = _convert(params, SessionHelloParams)
-    if session.expected_token is not None and not _token_matches(session.expected_token, req.token):
+    if req.role not in SESSION_ROLES:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"role must be '' or 'app', got '{req.role}'")
+    if req.join not in SESSION_JOINS:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"join must be '' or 'app', got '{req.join}'")
+    if req.scope not in SESSION_SCOPES:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"scope must be 'full' or 'read', got '{req.scope}'")
+    if req.role and req.join:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "role and join cannot both be given")
+    if req.role == "app" and req.scope != "full":
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "the app connection is always full scope")
+    return req
+
+
+def check_session_token(expected_token: str | None, supplied: str) -> None:
+    """Refuses a hello whose token is not the server's (`E_UNAUTHORIZED`). `None` is the test-only
+    no-token mode."""
+    if expected_token is not None and not _token_matches(expected_token, supplied):
         raise ProtocolError(ErrorCode.UNAUTHORIZED, "unauthorized")
+
+
+def session_hello_result(session: Session, req: SessionHelloParams) -> dict[str, Any]:
+    """A hello that has passed its checks: the session is ready for this connection. The result says whether
+    the connection shares the app's session and with what scope."""
     session.hello_received = True
     result = SessionHelloResult(
-        session_id=session.session_id, protocol_version=PROTOCOL_VERSION, server_version=__version__
+        session_id=session.session_id,
+        protocol_version=PROTOCOL_VERSION,
+        server_version=__version__,
+        joined=req.join == "app",
+        scope=req.scope,
     )
-    return msgspec.to_builtins(result), {}
+    return msgspec.to_builtins(result)
+
+
+def handle_session_hello(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """The hello of a connection bound to `session`: the token, then the session is ready."""
+    req = parse_session_hello(params)
+    check_session_token(session.expected_token, req.token)
+    return session_hello_result(session, req), {}
 
 
 def handle_session_ping(session: Session, params: dict[str, Any] | None) -> HandlerResult:

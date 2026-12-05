@@ -51,15 +51,30 @@ and restarts the backend on connection loss. An external client finds a running 
 discovery record instead; see [attach.md](attach.md). A WebSocket handshake that carries an `Origin` header
 is refused with HTTP 403.
 
-**Ordering.** Within one connection, every request observes all state changes made by the requests sent
-before it, and none made by requests sent after it; `session.ping` is the exception and is always answered
-at once. Each method says whether it **changes state** (`session.hello`, `project.new`, the imports,
-`trainset.create`). The server keeps a chain of barriers per connection: a request that changes state waits
-for the previous barrier, then runs and becomes the new barrier; any other request waits for the latest
-barrier that arrived before it, then takes its snapshot. Requests between two barriers may run concurrently,
-so replies need not come back in request order; they carry the `id` of their request. A request is always
-refused or answered against the state it is ordered after: a request pipelined before `session.hello` gets
-`E_NO_SESSION`, one before `project.new` gets `E_NO_PROJECT`.
+**Ordering.** Within one connection, every request observes all state changes made by the requests sent before
+it, and none made by requests sent after it. Each method says whether it **changes state** (`session.hello`,
+`project.new`, the imports, `trainset.create`). `session.hello` and `session.ping` are never queued: each is
+answered at once, whatever the requests before it. The server keeps one chain of write barriers per session: a
+request that changes state waits for the session's previous change, whichever connection sent it, then runs
+and becomes the new barrier. Any other request waits for the latest change its own connection sent, then takes
+its snapshot. Requests between two barriers may run concurrently, so replies need not come back in request
+order; they carry the `id` of their request. A request is always refused or answered against the state it is
+ordered after: a request pipelined before `session.hello` gets `E_NO_SESSION`, one before `project.new` gets
+`E_NO_PROJECT`.
+
+**Sessions and scopes.** The app's own connection says `role: "app"` in its hello and owns a session. Another
+connection may join that session with `join: "app"`: it then shares the app's project, and every change it
+makes is seen by the app and by the other connections, which get `project.state`. Its `scope` is `"read"` or
+`"full"`. A `"read"` connection is refused with `E_FORBIDDEN` every method that changes state, every method
+that writes a file (its `effects` lists `file_write`), and every call to the network: a method whose `effects`
+lists `network`, with its `provider` param set. Its reads still work. `session.hello` and `session.ping` are
+never refused. The write order, the off-loop gate and the imagery gate are shared by all the connections of
+one session. When the app connection closes, each joined connection gets `session.ended`, then `E_NO_SESSION`
+under the id of each of its requests still in flight, and `E_NO_SESSION` for every later request except
+`session.ping`. A joined connection that closes ends nothing. A connection that joins with no app connection
+open is refused with `E_NOT_FOUND`. Every frame to a connection is sent by that connection's writer, in order.
+A joined connection that holds 64 frames it has not received is closed with code 1013, and its requests are
+cancelled; the other connections are not affected.
 
 **Long requests.** A request whose handler can run for more than about 100 ms (imports, inspection, frame and
 track-mesh baking, the envelope export, terrain builds and bakes) does its blocking work off the server's
@@ -136,10 +151,12 @@ def _render_struct_table(struct_type: type) -> list[str]:
 
 def _render_method(spec: MethodSpec) -> list[str]:
     changes = "yes" if spec.mutates else "no"
+    effects = ", ".join(f"`{effect}`" for effect in spec.effects) if spec.effects else "none"
     lines = [
         f"### `{spec.name}`",
         "",
-        f"**Stability**: `{spec.stability.value}`  ·  **Changes state**: {changes}",
+        f"**Stability**: `{spec.stability.value}`  ·  **Changes state**: {changes}  ·  "
+        f"**Effects**: {effects}",
         "",
         spec.summary,
         "",
