@@ -29,8 +29,8 @@ const RENDER_SECTION := "render"
 const MSAA_CHOICES: Array[int] = [0, 2, 4, 8]
 const MSAA_DEFAULT := 4
 
-## The Diagnostics limits (T-144 C): one block per alignment mode, keyed by the backend's `Mode` values. The defaults are placeholders
-## pending the user's values; 0 means no limit.
+## The Diagnostics limits (T-144 C): one block per alignment mode, keyed by the backend's `Mode` values. The defaults are the user's
+## values (2026-12-03); 0 means no limit.
 const DIAGNOSTICS_SECTION := "diagnostics"
 const DIAGNOSTIC_MODES: Array[String] = ["heavy_rail", "light_rail_tram", "trolleybus", "road_service"]
 const DIAGNOSTIC_LIMIT_KEYS: Array[String] = ["cant_mm", "min_radius_m", "gradient_permille"]
@@ -54,11 +54,11 @@ var _recent := PackedStringArray()
 var _limits := default_diagnostics_limits()  # T-144 C: mode -> {cant_mm, min_radius_m, gradient_permille}
 
 
-## The Diagnostics limits every mode starts with (T-144 C). Placeholders pending the user's values.
+## The Diagnostics limits every mode starts with (T-144 C, the user's values of 2026-12-03). A user's saved values still win.
 static func default_diagnostics_limits() -> Dictionary:
 	return {
-		"heavy_rail": {"cant_mm": 150.0, "min_radius_m": 300.0, "gradient_permille": 12.5},
-		"light_rail_tram": {"cant_mm": 100.0, "min_radius_m": 25.0, "gradient_permille": 70.0},
+		"heavy_rail": {"cant_mm": 160.0, "min_radius_m": 150.0, "gradient_permille": 40.0},
+		"light_rail_tram": {"cant_mm": 150.0, "min_radius_m": 20.0, "gradient_permille": 80.0},
 		"trolleybus": {"cant_mm": 0.0, "min_radius_m": 15.0, "gradient_permille": 80.0},
 		"road_service": {"cant_mm": 0.0, "min_radius_m": 15.0, "gradient_permille": 120.0},
 	}

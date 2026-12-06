@@ -1018,11 +1018,12 @@ func test_an_unknown_diagnostics_quantity_or_scale_is_an_error() -> void:
 
 
 ## T-144 C: the Diagnostics scenario has six shots, curvature, cant and gradient in ramp and in limits, on the Kralupy project (the
-## coypu file), with the synthetic imports, and each shot is in Diagnostics. A seventh, a close oblique curvature shot, follows them.
+## coypu file), with the synthetic imports, and each shot is in Diagnostics. A seventh, a close oblique curvature shot, follows them; an eighth,
+## the gradient on the steep stretch of the run (T-146 D review F4), closes the scenario.
 func test_the_diagnostics_scenario_has_six_diagnostics_shots_and_a_close_one() -> void:
 	var scenario := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/diagnostics.json"))
 	assert_bool(scenario.is_valid()).append_failure_message(str(scenario.errors())).is_true()
-	assert_int(scenario.shots.size()).is_equal(7)
+	assert_int(scenario.shots.size()).is_equal(8)
 	var pairs := {}
 	for shot in scenario.shots:
 		assert_str(String(shot["view_mode"])).is_equal("diagnostics")
@@ -1046,6 +1047,17 @@ func test_the_diagnostics_framing_is_the_overview_then_still_then_a_close_obliqu
 	var close: Dictionary = scenario.shots[6]
 	assert_int(int(close["orbit_zoom_notches"])).is_equal(-13)
 	assert_float(overview * pow(OrbitCamera.ZOOM_STEP_FACTOR, 13)).is_between(450.0, 550.0)
+
+
+## T-146 D review F4: the eighth shot is the gradient on the limits scale, at the time the first run's lead is on the steepest station of the
+## Kralupy alignment (16551.5 m, minus 82 per mille, t = 1017.07 s).
+func test_the_steep_shot_is_the_gradient_limits_at_the_steepest_station() -> void:
+	var scenario := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/diagnostics.json"))
+	var steep: Dictionary = scenario.shots[7]
+	assert_str(String(steep["name"])).is_equal("diagnostics_gradient_limits_steep")
+	assert_str(String(steep["diagnostics_quantity"])).is_equal("gradient")
+	assert_str(String(steep["diagnostics_scale"])).is_equal("limits")
+	assert_float(float(steep["time_s"])).is_equal_approx(1017.07, 0.005)
 
 
 ## T-144 C review item 8: a perf block can set the Diagnostics quantity and scale, as a shot does.

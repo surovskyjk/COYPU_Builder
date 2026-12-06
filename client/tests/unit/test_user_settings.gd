@@ -222,16 +222,46 @@ func test_msaa_samples_map_to_the_engine_modes() -> void:
 	assert_int(UserSettings.msaa_mode(3)).is_equal(Viewport.MSAA_DISABLED)
 
 
-## T-144 C: the Diagnostics limits start at the placeholder defaults, round-trip per mode, and refuse values that are not numbers or are negative.
-func test_diagnostics_limits_start_at_the_placeholder_defaults() -> void:
+## T-144 C: the Diagnostics limits start at the user's defaults (2026-12-03), round-trip per mode, and refuse values that are not numbers or are negative.
+func test_diagnostics_limits_start_at_the_users_defaults() -> void:
 	var settings := UserSettings.new(_temp_path())
+	var expected := {
+		"heavy_rail": [160.0, 150.0, 40.0],
+		"light_rail_tram": [150.0, 20.0, 80.0],
+		"trolleybus": [0.0, 15.0, 80.0],
+		"road_service": [0.0, 15.0, 120.0],
+	}
+	for mode: String in expected:
+		var want: Array = expected[mode]
+		assert_float(settings.diagnostics_limits(mode)["cant_mm"]).append_failure_message("%s cant" % mode).is_equal(float(want[0]))
+		assert_float(settings.diagnostics_limits(mode)["min_radius_m"]).append_failure_message("%s radius" % mode).is_equal(float(want[1]))
+		assert_float(settings.diagnostics_limits(mode)["gradient_permille"]).append_failure_message("%s gradient" % mode).is_equal(float(want[2]))
+	assert_bool(settings.diagnostics_limits("unknown_mode").is_empty()).is_true()
+
+
+## Only the defaults change: a value the user saved wins over the new default.
+func test_a_saved_diagnostics_limit_wins_over_the_default() -> void:
+	var path := _temp_path()
+	_write_raw(path, "[diagnostics]\nheavy_rail_cant_mm = 125\nlight_rail_tram_gradient_permille = 65.5\n")
+	var settings := UserSettings.new(path)
+	assert_float(settings.diagnostics_limits("heavy_rail")["cant_mm"]).is_equal(125.0)
+	assert_float(settings.diagnostics_limits("light_rail_tram")["gradient_permille"]).is_equal(65.5)
+	assert_float(settings.diagnostics_limits("heavy_rail")["min_radius_m"]).is_equal(150.0)
+
+
+## Only the defaults change, and a file that holds exactly the old defaults is not migrated: those values are the user's own.
+func test_a_file_holding_the_old_defaults_keeps_them_as_the_users_values() -> void:
+	var path := _temp_path()
+	var old := "[diagnostics]\nheavy_rail_cant_mm = 150\nheavy_rail_min_radius_m = 300\nheavy_rail_gradient_permille = 12.5\n"
+	old += "light_rail_tram_cant_mm = 100\nlight_rail_tram_min_radius_m = 25\nlight_rail_tram_gradient_permille = 70\n"
+	_write_raw(path, old)
+	var settings := UserSettings.new(path)
 	assert_float(settings.diagnostics_limits("heavy_rail")["cant_mm"]).is_equal(150.0)
 	assert_float(settings.diagnostics_limits("heavy_rail")["min_radius_m"]).is_equal(300.0)
 	assert_float(settings.diagnostics_limits("heavy_rail")["gradient_permille"]).is_equal(12.5)
+	assert_float(settings.diagnostics_limits("light_rail_tram")["cant_mm"]).is_equal(100.0)
+	assert_float(settings.diagnostics_limits("light_rail_tram")["min_radius_m"]).is_equal(25.0)
 	assert_float(settings.diagnostics_limits("light_rail_tram")["gradient_permille"]).is_equal(70.0)
-	assert_float(settings.diagnostics_limits("trolleybus")["cant_mm"]).is_equal(0.0)
-	assert_float(settings.diagnostics_limits("road_service")["gradient_permille"]).is_equal(120.0)
-	assert_bool(settings.diagnostics_limits("unknown_mode").is_empty()).is_true()
 
 
 func test_diagnostics_limits_round_trip_per_mode_and_keep_the_other_modes() -> void:
@@ -243,7 +273,7 @@ func test_diagnostics_limits_round_trip_per_mode_and_keep_the_other_modes() -> v
 	var reloaded := UserSettings.new(path)
 	assert_float(reloaded.diagnostics_limits("heavy_rail")["cant_mm"]).is_equal(120.5)
 	assert_float(reloaded.diagnostics_limits("trolleybus")["min_radius_m"]).is_equal(22.0)
-	assert_float(reloaded.diagnostics_limits("heavy_rail")["min_radius_m"]).is_equal(300.0)
+	assert_float(reloaded.diagnostics_limits("heavy_rail")["min_radius_m"]).is_equal(150.0)
 
 
 func test_diagnostics_limits_refuse_unknown_keys_negative_and_non_finite_values() -> void:
@@ -253,7 +283,7 @@ func test_diagnostics_limits_refuse_unknown_keys_negative_and_non_finite_values(
 	settings.set_diagnostics_limit("metro", "cant_mm", 9.0)
 	settings.set_diagnostics_limit("heavy_rail", "cant_mm", INF)
 	settings.set_diagnostics_limit("heavy_rail", "cant_mm", NAN)
-	assert_float(settings.diagnostics_limits("heavy_rail")["cant_mm"]).is_equal(150.0)
+	assert_float(settings.diagnostics_limits("heavy_rail")["cant_mm"]).is_equal(160.0)
 	assert_bool(settings.diagnostics_limits("heavy_rail").has("speed")).is_false()
 
 
@@ -261,8 +291,8 @@ func test_a_damaged_diagnostics_line_is_skipped_and_zero_means_no_limit() -> voi
 	var path := _temp_path()
 	_write_raw(path, "[diagnostics]\nheavy_rail_cant_mm = nope\nheavy_rail_min_radius_m = -4\ntrolleybus_min_radius_m = 0\n")
 	var settings := UserSettings.new(path)
-	assert_float(settings.diagnostics_limits("heavy_rail")["cant_mm"]).is_equal(150.0)
-	assert_float(settings.diagnostics_limits("heavy_rail")["min_radius_m"]).is_equal(300.0)
+	assert_float(settings.diagnostics_limits("heavy_rail")["cant_mm"]).is_equal(160.0)
+	assert_float(settings.diagnostics_limits("heavy_rail")["min_radius_m"]).is_equal(150.0)
 	assert_float(settings.diagnostics_limits("trolleybus")["min_radius_m"]).is_equal(0.0)
 
 

@@ -73,7 +73,11 @@ var _terrain: TerrainField
 var _timeline: TimelineState
 var _playback: PlaybackController
 var _trainset_node: TrainsetNode
-var _playback_wired := false
+var _requested_run_id := ""  # the run the playback is bound to, or is being bound to (T-146 D)
+var _run_choice := ""  # the run the user picked on the run picker, while the project is the same (T-146 D)
+var _run_choice_project := ""
+var _refused_key := ""  # the key of the run the playback refused last; it is tried again only when the key changes (T-146 D review)
+var _backend_failure := ""  # the message of the last backend error, read when a run's fetches fail (T-146 D)
 
 var _corridor_built := false
 var _playback_settled := false
@@ -201,6 +205,8 @@ func _ready() -> void:
 	Backend.state_changed.connect(_on_backend_state_changed)
 	EventBus.alignments_changed.connect(_on_alignments_changed)
 	EventBus.runs_changed.connect(_on_runs_changed)
+	EventBus.backend_error.connect(_on_backend_error)
+	_shell.run_chosen.connect(_on_run_chosen)
 
 	_corridor = TrackCorridor.new()
 	_world.add_child(_corridor)
@@ -501,18 +507,86 @@ func _build_track_corridor(alignment_id: String) -> void:
 	_check_scene_ready()
 
 
-## Wires the first run Session knows about, once (T-123) -- `import_coypu`'s `RunSummary` carries the
-## `trainset_id` `handle_import_coypu` created for it, so no separate `trainset.create` call is needed.
+## Binds the playback to the run the user has chosen, or to the first run that can play (T-123, T-146 D). `import_coypu`'s `RunSummary`
+## carries the `trainset_id` `handle_import_coypu` created for it, so no separate `trainset.create` call is needed. A runs change that leaves
+## the bound run listed does not rebind, so the clock keeps its place. A run the playback refused is not tried again until its key changes.
 func _on_runs_changed() -> void:
-	if _playback_wired:
-		return
+	var wanted := _wanted_run()
+	if not wanted.is_empty():
+		var run_id := _text_of(wanted, "run_id")
+		var key := _run_key(wanted)
+		if run_id != _requested_run_id and key != _refused_key:
+			_requested_run_id = run_id
+			var reason := await _wire_playback(wanted)
+			_refused_key = key if not reason.is_empty() else ""
+			if not reason.is_empty():
+				_refuse_run(reason)
+			_playback_settled = true
+			_check_scene_ready()
+	await _name_trainsets()
+
+
+## The run picker chose `run_id` (T-146 D): the playback is bound to it at 0, as the first run is. A choice is always tried, even a run
+## refused before.
+func _on_run_chosen(run_id: String) -> void:
+	_run_choice = run_id
+	_run_choice_project = Session.project_id()
+	_refused_key = ""
+	await _on_runs_changed()
+
+
+## The run the playback should show (T-146 D): the chosen run while the project is the same and the run is still listed. Without a choice it is
+## the first run that names an alignment and a trainset (T-146 D review F1), so a first run the app cannot play does not hide the others; only
+## when no run can play is the first run taken, so the status bar still says why. A run that has gone drops the choice.
+func _wanted_run() -> Dictionary:
 	var runs := Session.runs()
 	if runs.is_empty():
-		return
-	_playback_wired = true
-	await _wire_playback(runs[0])
-	_playback_settled = true
-	_check_scene_ready()
+		return {}
+	if _run_choice_project != Session.project_id():
+		_run_choice = ""
+	for summary: Dictionary in runs:
+		if not _run_choice.is_empty() and _text_of(summary, "run_id") == _run_choice:
+			return summary
+	_run_choice = ""
+	for summary: Dictionary in runs:
+		if _playable(summary):
+			return summary
+	return runs[0]
+
+
+## Whether a run names the alignment and the trainset the playback needs (T-146 D review F1). The picker lists a run that does not as disabled.
+static func _playable(summary: Dictionary) -> bool:
+	return not _text_of(summary, "alignment_id").is_empty() and not _text_of(summary, "trainset_id").is_empty()
+
+
+## The identity of a run for the retry rule (T-146 D review F1): the project, the run's id, and the alignment and trainset it names. A refused
+## run is tried again only when this key changes, so a runs change that leaves it as it was does not repeat the status line.
+static func _run_key(summary: Dictionary) -> String:
+	return "%s|%s|%s|%s" % [
+		Session.project_id(),
+		_text_of(summary, "run_id"),
+		_text_of(summary, "alignment_id"),
+		_text_of(summary, "trainset_id"),
+	]
+
+
+## A text field of a wire dictionary, or "" when it is absent or null (a `RunSummary`'s `alignment_id` and `trainset_id` may be null).
+static func _text_of(dict: Dictionary, key: String) -> String:
+	var value: Variant = dict.get(key)
+	return String(value) if value is String else ""
+
+
+## Fetches the trainset of each listed run, so the picker's tooltips can name them (T-146 D). `Session` keeps each one, and
+## [signal EventBus.trainset_ready] refreshes the picker.
+func _name_trainsets() -> void:
+	var started := Session.project_id()
+	for summary: Dictionary in Session.runs().duplicate():
+		var trainset_id := _text_of(summary, "trainset_id")
+		if trainset_id.is_empty() or Session.trainset(trainset_id) != null:
+			continue
+		await Session.fetch_trainset(trainset_id)
+		if not is_inside_tree() or Session.project_id() != started:
+			return
 
 
 ## A run's trainset is only wired after `Session.runs()` is populated, which happens before the corridor
@@ -526,25 +600,69 @@ func _check_scene_ready() -> void:
 	scene_ready.emit()
 
 
-func _wire_playback(run_summary: Dictionary) -> void:
-	var alignment_id: String = run_summary.get("alignment_id", "")
-	var run_id: String = run_summary.get("run_id", "")
-	var trainset_id: String = run_summary.get("trainset_id", "")
+## Fetches one run's tables and trainset, then binds the playback to it (T-123). The first run and every run the picker chooses come through
+## here. Returns "" when the playback is bound, or when a later request took it meanwhile; otherwise the reason the run could not be bound.
+func _wire_playback(run_summary: Dictionary) -> String:
+	var alignment_id := _text_of(run_summary, "alignment_id")
+	var run_id := _text_of(run_summary, "run_id")
+	var trainset_id := _text_of(run_summary, "trainset_id")
 	if alignment_id.is_empty() or run_id.is_empty() or trainset_id.is_empty():
-		return
+		return "the run names no alignment or trainset"
 
+	_backend_failure = ""
 	var table := await Session.fetch_alignment_table(alignment_id)
-	var run := await Session.fetch_run_table(run_id)
-	var trainset_dto: Variant = await Session.fetch_trainset(trainset_id)
-	if table == null or run == null or trainset_dto == null or not is_inside_tree():
-		return
+	var run: RunTable = null
+	if table != null:
+		run = await Session.fetch_run_table(run_id)
+	var trainset_dto: Variant = null
+	if table != null and run != null:
+		trainset_dto = await Session.fetch_trainset(trainset_id)
+	if not is_inside_tree() or run_id != _requested_run_id:
+		return ""
+	if table == null or run == null or trainset_dto == null:
+		return _backend_failure if not _backend_failure.is_empty() else "the run could not be read"
+	_bind_run(table, run, trainset_dto as Dictionary)
+	return ""
 
-	_trainset_node = TrainsetNode.build(trainset_dto as Dictionary)
+
+## A run the playback could not take (T-146 D): the playback keeps the run it has, the picker goes back to that run, and the status bar says
+## why.
+func _refuse_run(reason: String) -> void:
+	_requested_run_id = _bound_run_id()
+	if not _requested_run_id.is_empty():
+		_run_choice = _requested_run_id
+	_shell.refresh_run_picker()
+	EventBus.status_message.emit("The run could not be loaded: %s" % reason)
+
+
+## The run the playback is bound to, or "" when none is (T-146 D).
+func _bound_run_id() -> String:
+	if _playback == null or not _playback.is_bound():
+		return ""
+	return _playback.run_table().run_id()
+
+
+## Keeps the message of the last backend error, which is the reason a run's fetch gives when it fails (T-146 D).
+func _on_backend_error(code: String, message: String) -> void:
+	_backend_failure = message if not message.is_empty() else code
+
+
+## The one place the playback is bound to a run (T-146 D): the trainset node of the run before is freed, and the controller takes the new
+## run and trainset at 0 and paused. The rate and the loop of the run before carry over; a reload of the project starts them again.
+func _bind_run(table: AlignmentTable, run: RunTable, trainset_dto: Dictionary) -> void:
+	if _trainset_node != null:
+		_trainset_node.queue_free()
+	_trainset_node = TrainsetNode.build(trainset_dto)
 	_world.add_child(_trainset_node)
 
-	_timeline = TimelineState.new()
-	_playback = PlaybackController.new()
-	_world.add_child(_playback)
+	if _playback == null:
+		_playback = PlaybackController.new()
+		_world.add_child(_playback)
+	var timeline := TimelineState.new()
+	if _timeline != null:
+		timeline.set_rate(_timeline.rate())
+		timeline.set_loop(_timeline.is_looping())
+	_timeline = timeline
 	_playback.bind(table, run, _trainset_node, _timeline)
 	_playback.pause()
 

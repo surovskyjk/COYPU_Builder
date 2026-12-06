@@ -300,9 +300,12 @@ func test_the_settings_dialog_shows_the_limits_per_mode_and_reports_an_edit() ->
 	var reported := []
 	dialog.diagnostics_limit_changed.connect(func(mode: String, key: String, value: float) -> void: reported.append([mode, key, value]))
 	dialog.show_diagnostics_limits(UserSettings.default_diagnostics_limits())
-	assert_str(dialog.limit_field("heavy_rail", "cant_mm").text).is_equal("150")
-	assert_str(dialog.limit_field("heavy_rail", "min_radius_m").text).is_equal("300")
-	assert_str(dialog.limit_field("heavy_rail", "gradient_permille").text).is_equal("12.5")
+	assert_str(dialog.limit_field("heavy_rail", "cant_mm").text).is_equal("160")
+	assert_str(dialog.limit_field("heavy_rail", "min_radius_m").text).is_equal("150")
+	assert_str(dialog.limit_field("heavy_rail", "gradient_permille").text).is_equal("40")
+	assert_str(dialog.limit_field("light_rail_tram", "cant_mm").text).is_equal("150")
+	assert_str(dialog.limit_field("light_rail_tram", "min_radius_m").text).is_equal("20")
+	assert_str(dialog.limit_field("light_rail_tram", "gradient_permille").text).is_equal("80")
 	assert_str(dialog.limit_field("road_service", "gradient_permille").text).is_equal("120")
 	assert_int(reported.size()).is_equal(0)
 	var field := dialog.limit_field("trolleybus", "min_radius_m")
@@ -387,7 +390,7 @@ func test_a_changed_radius_limit_is_the_next_curvature_limit() -> void:
 	var after := TrackDiagnostics.limit_for(ViewState.CURVATURE, settings.diagnostics_limits("trolleybus"))
 	assert_float(before).is_equal_approx(1.0 / 15.0, 1e-12)
 	assert_float(after).is_equal_approx(1.0 / 40.0, 1e-12)
-	assert_float(TrackDiagnostics.limit_for(ViewState.CURVATURE, settings.diagnostics_limits("heavy_rail"))).is_equal_approx(1.0 / 300.0, 1e-12)
+	assert_float(TrackDiagnostics.limit_for(ViewState.CURVATURE, settings.diagnostics_limits("heavy_rail"))).is_equal_approx(1.0 / 150.0, 1e-12)
 
 
 ## AC 6: the legend shows in Diagnostics only, and names the quantity, the unit and the range of the ramp.
@@ -677,11 +680,11 @@ func test_a_limit_edit_reaches_the_limit_uniform_at_once() -> void:
 	Session.view().set_mode(ViewState.DIAGNOSTICS)
 	Session.view().set_scale(ViewState.LIMITS)
 	var material := (_chunks_of(corridor)[0] as TrackChunk).get_node("Mesh").material_override as ShaderMaterial
-	assert_float(float(material.get_shader_parameter(&"limit_value"))).is_equal_approx(1.0 / 300.0, 1e-9)
+	assert_float(float(material.get_shader_parameter(&"limit_value"))).is_equal_approx(1.0 / 150.0, 1e-9)
 	shell.settings_dialog().diagnostics_limit_changed.emit("heavy_rail", "min_radius_m", 40.0)
 	assert_float(float(material.get_shader_parameter(&"limit_value"))).is_equal_approx(1.0 / 40.0, 1e-9)
 	Session.view().set_quantity(ViewState.CANT)
-	assert_float(float(material.get_shader_parameter(&"limit_value"))).is_equal_approx(150.0, 1e-9)
+	assert_float(float(material.get_shader_parameter(&"limit_value"))).is_equal_approx(160.0, 1e-9)
 	shell.settings_dialog().diagnostics_limit_changed.emit("heavy_rail", "cant_mm", 90.0)
 	assert_float(float(material.get_shader_parameter(&"limit_value"))).is_equal_approx(90.0, 1e-9)
 	assert_int(int(material.get_shader_parameter(&"quantity"))).is_equal(1)

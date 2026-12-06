@@ -1,14 +1,28 @@
 class_name TimelineBar
 extends VBoxContainer
 ## The Timeline tab's content (T-141): the transport row (to start, previous stop, play or pause, next stop, to end; the rate menu; the
-## loop toggle; the readout of time, station, speed and the run's name) above the scrub row ([TimelineScrub]).
+## loop toggle; the readout of time, station and speed) above the scrub row ([TimelineScrub]), which the run picker heads.
 ##
 ## The bar is one client of [PlaybackController] (ADR 0011): every change goes through the controller's transport, and the bar holds
 ## no clock of its own. It follows the controller's time and state through the EventBus, and writes a readout only when its displayed
 ## value changes, so a frame of play rewrites at most one text per value and repaints nothing but the playhead. Without a bound run it
 ## shows one hint and disables its controls; it enables itself when a playback is bound.
+##
+## The run picker (T-146 D) heads the scrub row: it sits at the row's left, as wide as the five transport buttons above it and never
+## narrower than its own minimum. It lists the project's runs and says [signal run_chosen] when one is picked; the scene rebinds the
+## playback to that run, and the bar follows the bound run when it is bound. With one run it is flat, shows the name, and is disabled.
+## With none the scrub row, and the picker with it, is hidden.
+
+## The user picked a run on the picker (T-146 D). The scene binds the playback to it; the bar does not change the clock itself.
+signal run_chosen(run_id: String)
 
 const HINT_TEXT := "Open a COYPU run to play it here"
+## The picker's least width is its frame and its arrow, and this many digits of its font (T-146 D).
+const PICKER_SAMPLE := "888888"
+const _PICKER_STATES: Array[StringName] = [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled", &"focus"]
+const _PICKER_TEXT_COLOURS: Array[StringName] = [
+	&"font_color", &"font_hover_color", &"font_pressed_color", &"font_hover_pressed_color", &"font_focus_color", &"font_disabled_color",
+]
 const UNNAMED_STOP := "Stop"
 const EMPTY_READOUT := "—"
 const HOVER_SEPARATOR := " · "
@@ -18,8 +32,6 @@ const ROW_GAP_PX := 6
 const GROUP_GAP_PX := 4
 ## The gap between two readout values (T-141): at least 12 px between them, even when a value fills its cell.
 const READOUT_GAP_PX := 12
-## The least room the run's name gets in the readout; less, and it is hidden (see [method _fit_name]).
-const NAME_MIN_PX := 60.0
 ## The widest readout of each value, measured for the fixed widths: tabular figures are not in the font, so a width keeps the row from
 ## moving while the digits change. The time cell is sized from the bound run's duration, as the readout writes it (see [method _time_sample]).
 const STATION_SAMPLE := "km 888.888"
@@ -33,6 +45,7 @@ const _TIP_PLAY := "Play (Space)"
 const _TIP_PAUSE := "Pause (Space)"
 const _TIP_RATE := "Playback rate ([ and ] step through them)"
 const _TIP_LOOP := "Loop the run"
+const _TIP_PICKER := "Run to play"
 
 var _controller: PlaybackController
 var _has_run := false
@@ -44,12 +57,14 @@ var _next: Button
 var _to_end: Button
 var _rate: OptionButton
 var _loop: Button
-var _readout: HBoxContainer
+var _picker: OptionButton
+var _picker_run_ids := PackedStringArray()  # the run of each picker item, in item order
+var _blank_arrow: Texture2D  # a picker with one run has no arrow: this transparent texture stands in for it
 var _time_label: Label
 var _station_label: Label
 var _speed_label: Label
-var _name_label: Label
 var _hint: Label
+var _scrub_row: HBoxContainer
 var _scrub: TimelineScrub
 
 var _writes := 0
@@ -79,6 +94,11 @@ func _enter_tree() -> void:
 		EventBus.playback_time_changed.connect(_on_playback_moved)
 	if not EventBus.playback_state_changed.is_connected(_on_playback_state_changed):
 		EventBus.playback_state_changed.connect(_on_playback_state_changed)
+	if not EventBus.runs_changed.is_connected(refresh_picker):
+		EventBus.runs_changed.connect(refresh_picker)
+	if not EventBus.trainset_ready.is_connected(_on_trainset_ready):
+		EventBus.trainset_ready.connect(_on_trainset_ready)
+	refresh_picker()
 
 
 func _exit_tree() -> void:
@@ -86,6 +106,10 @@ func _exit_tree() -> void:
 		EventBus.playback_time_changed.disconnect(_on_playback_moved)
 	if EventBus.playback_state_changed.is_connected(_on_playback_state_changed):
 		EventBus.playback_state_changed.disconnect(_on_playback_state_changed)
+	if EventBus.runs_changed.is_connected(refresh_picker):
+		EventBus.runs_changed.disconnect(refresh_picker)
+	if EventBus.trainset_ready.is_connected(_on_trainset_ready):
+		EventBus.trainset_ready.disconnect(_on_trainset_ready)
 
 
 func _notification(what: int) -> void:
@@ -108,7 +132,7 @@ func bind_playback(controller: PlaybackController) -> void:
 		run = controller.run_table()
 	_has_run = run != null
 	_hint.visible = not _has_run
-	_scrub.visible = _has_run
+	_scrub_row.visible = _has_run
 	_set_enabled(_has_run)
 	_time_key = -1
 	_station_key = -1
@@ -116,12 +140,10 @@ func bind_playback(controller: PlaybackController) -> void:
 	_apply_widths()
 	if _has_run:
 		_scrub.bind_run(run, controller.stop_times())
-		_show_name(_display_name(run.run_id()))
 		_read_rate_and_loop()
 		_sync()
 	else:
 		_scrub.unbind_run()
-		_show_name("")
 		for label: Label in [_time_label, _station_label, _speed_label]:
 			_set_text(label, EMPTY_READOUT)
 		_playing_shown = false
@@ -129,6 +151,7 @@ func bind_playback(controller: PlaybackController) -> void:
 		# With no run the menu shows the normal rate, and the loop is off.
 		_rate.select(_nearest_rate_index(1.0))
 		_loop.set_pressed_no_signal(false)
+	refresh_picker()
 
 
 func has_run() -> bool:
@@ -222,20 +245,6 @@ func formats() -> int:
 	return _formats
 
 
-## The run's name in the readout: the name of the run, else the name of its trainset, and nothing when both are empty (T-141).
-func _display_name(run_id: String) -> String:
-	var name := _run_name(run_id)
-	if name.is_empty() and _controller != null:
-		name = _controller.trainset_name()
-	return name
-
-
-## Shows the run's name, with the full name as its tooltip, since a long name is clipped.
-func _show_name(name: String) -> void:
-	_set_text(_name_label, name)
-	_name_label.tooltip_text = name
-
-
 ## The play button shows pause while the run plays, and play otherwise.
 func _show_play_state() -> void:
 	_play.icon = Ribbon.load_icon("pause" if _playing_shown else "play")
@@ -249,11 +258,146 @@ func _set_enabled(on: bool) -> void:
 	_loop.disabled = not on
 
 
-func _run_name(run_id: String) -> String:
-	for summary: Variant in Session.runs():
-		if summary is Dictionary and String((summary as Dictionary).get("run_id", "")) == run_id:
-			return String((summary as Dictionary).get("name", "")).strip_edges()
+## Rebuilds the picker from the project's runs, while a run is bound (T-146 D): each item is a run's name, else its trainset's name, else
+## "Run n", and its tooltip is the trainset's name. A run that names no alignment or trainset is listed disabled, with the reason as its
+## tooltip (T-146 D review F1). The bound run is the selected item. Without a bound run the picker is empty. It is disabled unless two or more
+## runs are listed, and it has its frame and arrow only then. Rebuilding does not emit [signal run_chosen].
+func refresh_picker() -> void:
+	if _picker == null:
+		return
+	_picker.clear()
+	_picker_run_ids = PackedStringArray()
+	var bound := _controller.run_table().run_id() if _has_run else ""
+	var selected := -1
+	if _has_run:
+		var runs := Session.runs()
+		for i in runs.size():
+			var summary: Dictionary = runs[i]
+			var run_id := _text_of(summary, "run_id")
+			var trainset_name := _trainset_name(_text_of(summary, "trainset_id"))
+			var label := _text_of(summary, "name").strip_edges()
+			if label.is_empty():
+				label = trainset_name if not trainset_name.is_empty() else "Run %d" % (i + 1)
+			var refusal := _unplayable_reason(summary)
+			_picker.add_item(label)
+			_picker.get_popup().set_item_disabled(i, not refusal.is_empty())
+			_picker.get_popup().set_item_tooltip(i, refusal if not refusal.is_empty() else trainset_name)
+			_picker_run_ids.append(run_id)
+			if not bound.is_empty() and run_id == bound:
+				selected = i
+	_picker.select(selected)
+	_picker.disabled = _picker.item_count < 2
+	_style_picker()
+
+
+## The picker's look (T-146 D). With fewer than two items it is flat: empty frames that start under the first transport icon, no arrow, and the
+## readout's text colour in every state, so disabling it does not grey it. With two or more it is the theme's OptionButton, frame and arrow,
+## with no override.
+func _style_picker() -> void:
+	if _picker == null:
+		return
+	var flat := _picker.item_count < 2
+	# The readout's colour is the theme's Label colour, which the readout labels take with no override. It is read from the bar's own theme,
+	# not from a label, since a theme change reaches this bar before its labels have taken the new theme.
+	var readout_colour := get_theme_color(&"font_color", &"Label")
+	for state: StringName in _PICKER_STATES:
+		_picker.remove_theme_stylebox_override(state)
+		if flat:
+			_picker.add_theme_stylebox_override(state, _flat_frame())
+	for colour: StringName in _PICKER_TEXT_COLOURS:
+		if flat:
+			_picker.add_theme_color_override(colour, readout_colour)
+		else:
+			_picker.remove_theme_color_override(colour)
+	if flat:
+		_picker.add_theme_icon_override(&"arrow", _blank_arrow)
+		_picker.add_theme_constant_override(&"arrow_margin", 0)
+	else:
+		_picker.remove_theme_icon_override(&"arrow")
+		_picker.remove_theme_constant_override(&"arrow_margin")
+	_size_picker()
+
+
+## An empty frame whose left margin is the first transport icon's inset (T-146 D review): the flat name's first glyph starts where the icon does.
+func _flat_frame() -> StyleBoxEmpty:
+	var frame := StyleBoxEmpty.new()
+	frame.content_margin_left = _icon_inset()
+	frame.content_margin_right = 0.0
+	frame.content_margin_top = 0.0
+	frame.content_margin_bottom = 0.0
+	return frame
+
+
+## The x of the first transport button's icon from the button's left edge (T-146 D review). The transport icons are left-aligned (the
+## Button's `icon_alignment` default, which [method _transport_button] keeps), so the icon sits at the left edge of the button's content box:
+## the left margin of the button's own normal frame.
+func _icon_inset() -> float:
+	return _to_start.get_theme_stylebox(&"normal").get_content_margin(SIDE_LEFT)
+
+
+## The picker's width (T-146 D): the width of the five transport buttons above it, gaps included, or its least width if that is wider. The
+## least width is the widest of its frames, its arrow with the arrow's margin, and [constant PICKER_SAMPLE] in its font: its text clips
+## below the column, but the picker stays visible and usable. The frames and the arrow are read from the theme, not from the control's
+## minimum size, which Godot caches until its next update.
+func _size_picker() -> void:
+	if _picker == null:
+		return
+	var frame := 0.0
+	for state: StringName in _PICKER_STATES:
+		frame = maxf(frame, _picker.get_theme_stylebox(state).get_minimum_size().x)
+	var arrow := _picker.get_theme_icon(&"arrow").get_width() + _picker.get_theme_constant(&"arrow_margin")
+	var least := frame + arrow + _text_width(PICKER_SAMPLE, _picker)
+	_picker.custom_minimum_size.x = maxf(least, _transport_column_width())
+
+
+## The width of the five transport buttons above the picker, with the gaps between them (T-146 D). The rate menu and the loop toggle are not
+## in it: the picker sits under the transport buttons only.
+func _transport_column_width() -> float:
+	var buttons := _transport_column()
+	var width := float(GROUP_GAP_PX * (buttons.size() - 1))
+	for button: Button in buttons:
+		width += button.get_combined_minimum_size().x
+	return width
+
+
+## The five transport buttons in their order, from to-start to to-end (T-146 D). The loop toggle is not one of them.
+func _transport_column() -> Array[Button]:
+	return [_to_start, _previous, _play, _next, _to_end]
+
+
+## The name of a cached trainset, or "" when it is not cached yet (the scene fetches it, and [signal EventBus.trainset_ready] refreshes).
+func _trainset_name(trainset_id: String) -> String:
+	if trainset_id.is_empty():
+		return ""
+	var dto: Variant = Session.trainset(trainset_id)
+	if dto is Dictionary:
+		return _text_of(dto as Dictionary, "name").strip_edges()
 	return ""
+
+
+## Why a run cannot be played, or "" when it can (T-146 D review F1): it names no alignment, or no trainset. The picker lists such a run disabled,
+## with this as its tooltip.
+static func _unplayable_reason(summary: Dictionary) -> String:
+	if _text_of(summary, "alignment_id").is_empty():
+		return "This run has no alignment."
+	if _text_of(summary, "trainset_id").is_empty():
+		return "This run has no trainset."
+	return ""
+
+
+## A text field of a wire dictionary, or "" when it is absent or null (a `RunSummary`'s `trainset_id` may be null).
+static func _text_of(dict: Dictionary, key: String) -> String:
+	var value: Variant = dict.get(key)
+	return String(value) if value is String else ""
+
+
+func _on_trainset_ready(_trainset_id: String) -> void:
+	refresh_picker()
+
+
+func _on_picker_selected(index: int) -> void:
+	if index >= 0 and index < _picker_run_ids.size():
+		run_chosen.emit(_picker_run_ids[index])
 
 
 # --- the transport calls ----------------------------------------------------------------------------------------------
@@ -345,28 +489,39 @@ func _build() -> void:
 	_loop.toggled.connect(_on_loop_toggled)
 	transport.add_child(_loop)
 
-	# The readout: its values sit READOUT_GAP_PX apart, and the run's name takes what the row has left.
+	# The readout: its values sit READOUT_GAP_PX apart.
 	var readout := HBoxContainer.new()
 	readout.name = "Readout"
 	readout.add_theme_constant_override(&"separation", READOUT_GAP_PX)
 	readout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	readout.resized.connect(_fit_name)
 	transport.add_child(readout)
-	_readout = readout
 	_time_label = _readout_label("Time")
 	_station_label = _readout_label("Station")
 	_speed_label = _readout_label("Speed")
 	_station_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_speed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_name_label = _readout_label("RunName")
-	_name_label.clip_text = true
-	_name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_name_label.custom_minimum_size.x = 0.0
 	for label: Label in [_time_label, _station_label, _speed_label]:
 		label.text = EMPTY_READOUT
-	for label: Label in [_time_label, _station_label, _speed_label, _name_label]:
 		readout.add_child(label)
+
+	# The scrub row: the run picker heads it, and the scrub takes the rest of its width.
+	_scrub_row = HBoxContainer.new()
+	_scrub_row.name = "ScrubRow"
+	_scrub_row.add_theme_constant_override(&"separation", ROW_GAP_PX)
+	add_child(_scrub_row)
+
+	_picker = OptionButton.new()
+	_picker.name = "RunPicker"
+	_picker.focus_mode = Control.FOCUS_NONE
+	_picker.tooltip_text = _TIP_PICKER
+	_picker.fit_to_longest_item = false
+	_picker.clip_text = true
+	_picker.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_picker.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_picker.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_picker.item_selected.connect(_on_picker_selected)
+	_blank_arrow = ImageTexture.create_from_image(Image.create_empty(1, 1, false, Image.FORMAT_RGBA8))
+	_scrub_row.add_child(_picker)
 	_show_play_state()
 
 	_scrub = TimelineScrub.new()
@@ -375,7 +530,7 @@ func _build() -> void:
 	_scrub.drag_started.connect(_on_drag_started)
 	_scrub.scrubbed.connect(_on_scrubbed)
 	_scrub.drag_ended.connect(_on_drag_ended)
-	add_child(_scrub)
+	_scrub_row.add_child(_scrub)
 
 	_hint = Label.new()
 	_hint.name = "Hint"
@@ -385,7 +540,7 @@ func _build() -> void:
 	_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_hint.visible = true
 	add_child(_hint)
-	_scrub.visible = false
+	_scrub_row.visible = false
 
 
 ## A transport button: an icon with a tooltip, no keyboard focus (so Space is never taken by a focused button), and the ribbon's look.
@@ -419,19 +574,7 @@ func _apply_widths() -> void:
 	_time_label.custom_minimum_size.x = _text_width(_time_sample(), _time_label)
 	_station_label.custom_minimum_size.x = _text_width(STATION_SAMPLE, _station_label)
 	_speed_label.custom_minimum_size.x = _text_width(SPEED_SAMPLE, _speed_label)
-	_fit_name()
-
-
-## The run's name shows in what the readout has left after the three values, and is hidden when that is less than [constant NAME_MIN_PX]:
-## a name cut to one letter reads as an error. The text is kept, so the name is back when the window is wide enough (T-141).
-func _fit_name() -> void:
-	if _readout == null or _name_label == null:
-		return
-	var values := 0.0
-	for label: Label in [_time_label, _station_label, _speed_label]:
-		values += label.get_combined_minimum_size().x
-	var free := _readout.size.x - values - READOUT_GAP_PX * 3.0
-	_name_label.visible = free >= NAME_MIN_PX
+	_style_picker()
 
 
 ## The widest time readout the bound run can show: its duration, written as the readout writes it, twice. The no-run dash without a run.
@@ -447,11 +590,12 @@ func set_icon_size(px: int) -> void:
 	_icon_px = px
 	for button: Button in _transport_buttons:
 		button.add_theme_constant_override(&"icon_max_width", px)
+	_style_picker()
 
 
-func _text_width(sample: String, label: Label) -> float:
-	var font := label.get_theme_font(&"font")
-	var font_size := label.get_theme_font_size(&"font_size")
+func _text_width(sample: String, control: Control) -> float:
+	var font := control.get_theme_font(&"font")
+	var font_size := control.get_theme_font_size(&"font_size")
 	return ceilf(font.get_string_size(sample, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
 
 
@@ -467,6 +611,11 @@ func _nearest_rate_index(x: float) -> int:
 
 func scrub() -> TimelineScrub:
 	return _scrub
+
+
+## The scrub row: the run picker, then the scrub (T-146 D). Hidden with the run.
+func scrub_row() -> HBoxContainer:
+	return _scrub_row
 
 
 func hint_label() -> Label:
@@ -497,6 +646,11 @@ func rate_menu() -> OptionButton:
 	return _rate
 
 
+## The run picker (T-146 D).
+func run_picker() -> OptionButton:
+	return _picker
+
+
 func loop_button() -> Button:
 	return _loop
 
@@ -511,10 +665,6 @@ func station_label() -> Label:
 
 func speed_label() -> Label:
 	return _speed_label
-
-
-func name_label() -> Label:
-	return _name_label
 
 
 ## Whether the transport controls take input: false without a run.

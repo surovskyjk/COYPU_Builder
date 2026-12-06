@@ -15,9 +15,15 @@ const _POLL_STEP_SEC := 0.05
 const _COYPU_FIXTURE_RELATIVE_PATH := "../backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu"
 const _MAIN_SCENE_PATH := "res://scene/main.tscn"
 
+const _VEHICLE_NAME := "DMU BR 650 (CD 840)"
+const _UNLISTED_VEHICLE_NAME := "Unlisted test vehicle"
+## How long a runs change that should not retry a refused run is watched before the test asserts that it did not (T-146 D review F1).
+const _NO_RETRY_WAIT_SEC := 1.0
+
 var _trainset_node: TrainsetNode
 var _playback: PlaybackController
 var _timeline: TimelineState
+var _temp_dirs: Array[String] = []
 
 
 func before() -> void:
@@ -26,12 +32,17 @@ func before() -> void:
 
 
 func after() -> void:
+	_restore_window()
 	if _playback != null:
 		_playback.unbind()
 		_playback.queue_free()
 	if _trainset_node != null:
 		_trainset_node.queue_free()
 	Backend.shutdown()
+	for dir in _temp_dirs:
+		for file in DirAccess.get_files_at(dir):
+			DirAccess.remove_absolute(dir.path_join(file))
+		DirAccess.remove_absolute(dir)
 
 
 func _await_state(target: Backend.State, timeout_sec: float) -> bool:
@@ -245,3 +256,414 @@ func test_the_timeline_bar_is_bound_after_scene_ready_and_the_transport_moves_th
 	assert_bool(trainset.car(0).body().transform.origin.is_equal_approx(origin_before)).append_failure_message(
 		"a scrub seek did not move the trainset"
 	).is_false()
+
+
+## T-146 D: the run picker, clicked and chosen with real input, rebinds the playback to the run at 0, with the readout and the stop
+## markers following. A reloaded scene (a project switch starts one) starts again at the first run.
+func test_the_run_picker_rebinds_the_playback_at_zero_and_a_reload_starts_at_the_first_run() -> void:
+	if not _require_ready():
+		return
+	var main = await _open_main_with_two_runs()
+	if main == null:
+		return
+	var listed := Session.runs().duplicate()
+	var bar: TimelineBar = main.shell().timeline_bar()
+	var controller: PlaybackController = main.playback()
+	assert_str(controller.run_table().run_id()).is_equal(String(listed[0]["run_id"]))
+	assert_bool(bar.run_picker().disabled).append_failure_message("two runs: the picker is enabled").is_false()
+	var second_trainset: Dictionary = Session.trainset(String(listed[1]["trainset_id"]))
+	assert_str(bar.run_picker().get_popup().get_item_tooltip(1)).append_failure_message("the second run's tooltip names no trainset").is_equal(
+		String(second_trainset.get("name", "")).strip_edges()
+	)
+
+	controller.seek(controller.duration() * 0.5)
+	assert_float(controller.time()).is_greater(0.0)
+	await _choose_second_run(bar)
+	assert_bool(await _await_run(main, String(listed[1]["run_id"]))).append_failure_message("the choice did not rebind the playback").is_true()
+	assert_int(bar.run_picker().selected).is_equal(1)
+	assert_float(controller.time()).append_failure_message("the choice did not put the clock at 0").is_equal(0.0)
+	assert_bool(controller.is_playing()).is_false()
+	assert_str(controller.trainset_name()).is_equal(String((Session.trainset(String(listed[1]["trainset_id"])) as Dictionary).get("name", "")).strip_edges())
+	var second_stops := await _run_stop_count(String(listed[1]["run_id"]))
+	assert_int(controller.stop_times().size()).is_equal(second_stops)
+	assert_int(bar.scrub().stop_count()).append_failure_message("the stop markers are not the new run's").is_equal(second_stops)
+	assert_bool(bar.time_label().text.begins_with("0:00.0 /")).append_failure_message(bar.time_label().text).is_true()
+	await get_tree().process_frame
+	assert_int(_trainset_nodes(main)).append_failure_message("the previous run's consist is still in the world").is_equal(1)
+
+	main.queue_free()
+	await get_tree().process_frame
+	Session.set_import_coypu_result({"alignments": Session.alignments().duplicate(), "runs": []})
+	var reloaded = _instantiate_main()
+	assert_bool(await _await_run(reloaded, String(listed[0]["run_id"]))).append_failure_message("a reloaded scene did not start at the first run").is_true()
+	assert_float(reloaded.playback().time()).is_equal(0.0)
+	_restore_window()
+
+
+## T-146 D: a chosen run that is no longer listed falls back to the first run.
+func test_a_chosen_run_that_disappears_falls_back_to_the_first_run() -> void:
+	if not _require_ready():
+		return
+	var main = await _open_main_with_two_runs()
+	if main == null:
+		return
+	var listed := Session.runs().duplicate()
+	var bar: TimelineBar = main.shell().timeline_bar()
+	await _choose_second_run(bar)
+	assert_bool(await _await_run(main, String(listed[1]["run_id"]))).is_true()
+
+	Session.set_import_coypu_result({"alignments": Session.alignments().duplicate(), "runs": [listed[0]]})
+	assert_bool(await _await_run(main, String(listed[0]["run_id"]))).append_failure_message("the first run did not come back").is_true()
+	assert_int(bar.run_picker().item_count).is_equal(1)
+	assert_bool(bar.run_picker().disabled).is_true()
+	_restore_window()
+
+
+## A project with the Kralupy `.coypu` fixture's two runs, and a main scene that has shown them. The window is 1600 by 900, so the picker
+## is on the screen; [method _restore_window] puts the window back.
+func _open_main_with_two_runs() -> Variant:
+	return await _open_main_with(ProjectSettings.globalize_path("res://").path_join(_COYPU_FIXTURE_RELATIVE_PATH))
+
+
+## A project imported from the `.coypu` at `coypu_path`, with two runs, and a main scene that has shown them (see [method _open_main_with_two_runs]).
+func _open_main_with(coypu_path: String) -> Variant:
+	var project := await Backend.request("project.new", {})
+	assert_str(project.type).is_equal("res")
+	_previous_window = get_window().size
+	get_window().size = Vector2i(1600, 900)
+	var main = _instantiate_main()
+	var imported := await Session.import_coypu(coypu_path)
+	assert_bool(imported).append_failure_message("Session.import_coypu failed").is_true()
+	if not imported:
+		return null
+	var elapsed := 0.0
+	while not main.is_scene_ready() and elapsed < _READY_TIMEOUT_SEC * 4.0:
+		await get_tree().create_timer(_POLL_STEP_SEC).timeout
+		elapsed += _POLL_STEP_SEC
+	assert_bool(main.is_scene_ready()).append_failure_message("the scene never became ready").is_true()
+	assert_int(Session.runs().size()).is_equal(2)
+	return main if main.is_scene_ready() and Session.runs().size() == 2 else null
+
+
+func _instantiate_main() -> Variant:
+	var main := (load(_MAIN_SCENE_PATH) as PackedScene).instantiate()
+	get_tree().root.add_child(main)
+	auto_free(main)
+	return main
+
+
+var _previous_window := Vector2i.ZERO
+
+
+func _restore_window() -> void:
+	if _previous_window != Vector2i.ZERO:
+		get_window().size = _previous_window
+		_previous_window = Vector2i.ZERO
+
+
+## A left click at the global point `at`, pushed through the viewport as the platform delivers it.
+func _click_at(at: Vector2) -> void:
+	for pressed in [true, false]:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = pressed
+		click.position = at
+		click.global_position = at
+		get_viewport().push_input(click)
+
+
+## Opens the picker with a click and chooses its second item with a click on the open list.
+func _choose_second_run(bar: TimelineBar) -> void:
+	await _choose_run(bar, 1)
+
+
+## Opens the picker with a click and chooses item `index` with a click on the open list. The list's items share its height, so the click
+## lands on the middle of the item.
+func _choose_run(bar: TimelineBar, index: int) -> void:
+	var picker := bar.run_picker()
+	_click_at(picker.get_global_rect().get_center())
+	for _frame in 2:
+		await get_tree().process_frame
+	assert_bool(picker.get_popup().visible).append_failure_message("a click did not open the picker").is_true()
+	var popup := picker.get_popup()
+	var fraction := (index + 0.5) / float(picker.item_count)
+	_click_at(Vector2(popup.position) + Vector2(popup.size) * Vector2(0.5, fraction))
+	for _frame in 2:
+		await get_tree().process_frame
+
+
+## Waits until `main`'s status bar says a sentence that starts with `prefix`, or the timeout passes.
+func _await_status(main: Variant, prefix: String) -> bool:
+	var elapsed := 0.0
+	while not String(main.shell().status_message_text()).begins_with(prefix):
+		if elapsed >= _READY_TIMEOUT_SEC:
+			return false
+		await get_tree().create_timer(_POLL_STEP_SEC).timeout
+		elapsed += _POLL_STEP_SEC
+	return true
+
+
+## Waits until `refusals` holds `count` entries, or the timeout passes (T-146 D review F1).
+func _await_count(refusals: Array[String], count: int) -> bool:
+	var elapsed := 0.0
+	while refusals.size() < count:
+		if elapsed >= _READY_TIMEOUT_SEC:
+			return false
+		await get_tree().create_timer(_POLL_STEP_SEC).timeout
+		elapsed += _POLL_STEP_SEC
+	return true
+
+
+## Waits until `main`'s playback is bound to `run_id`, or the timeout passes.
+func _await_run(main: Variant, run_id: String) -> bool:
+	var elapsed := 0.0
+	while _bound_run_id(main) != run_id:
+		if elapsed >= _READY_TIMEOUT_SEC:
+			return false
+		await get_tree().create_timer(_POLL_STEP_SEC).timeout
+		elapsed += _POLL_STEP_SEC
+	return true
+
+
+func _bound_run_id(main: Variant) -> String:
+	var controller: PlaybackController = main.playback()
+	if controller == null or controller.run_table() == null:
+		return ""
+	return controller.run_table().run_id()
+
+
+func _run_stop_count(run_id: String) -> int:
+	var run := await Session.fetch_run_table(run_id)
+	return run.stop_times().size() if run != null else -1
+
+
+func _trainset_nodes(main: Variant) -> int:
+	var count := 0
+	for child: Node in main.shell().world_root().get_children():
+		if child is TrainsetNode:
+			count += 1
+	return count
+
+
+## T-146 D: a project that is replaced without a reload drops the choice: the new project starts at its first run.
+func test_a_new_project_starts_at_its_first_run_and_drops_the_choice() -> void:
+	if not _require_ready():
+		return
+	var main = await _open_main_with_two_runs()
+	if main == null:
+		return
+	var listed := Session.runs().duplicate()
+	var bar: TimelineBar = main.shell().timeline_bar()
+	await _choose_second_run(bar)
+	assert_bool(await _await_run(main, String(listed[1]["run_id"]))).is_true()
+
+	Session.set_project_info({"project_id": "pick_replaced_project", "epoch": 1})
+	Session.set_import_coypu_result({"alignments": Session.alignments().duplicate(), "runs": listed.duplicate()})
+	assert_bool(await _await_run(main, String(listed[0]["run_id"]))).append_failure_message("the replaced project did not start at its first run").is_true()
+	_restore_window()
+
+
+## T-146 D: a choice keeps the rate and the loop the user set. The clock still goes to 0, paused. A reloaded project starts them again.
+func test_a_run_choice_keeps_the_rate_and_the_loop_and_a_reload_resets_them() -> void:
+	if not _require_ready():
+		return
+	var main = await _open_main_with_two_runs()
+	if main == null:
+		return
+	var listed := Session.runs().duplicate()
+	var bar: TimelineBar = main.shell().timeline_bar()
+	var controller: PlaybackController = main.playback()
+	controller.set_rate(4.0)
+	controller.set_loop(true)
+	await _choose_second_run(bar)
+	assert_bool(await _await_run(main, String(listed[1]["run_id"]))).append_failure_message("the choice did not rebind the playback").is_true()
+	assert_float(controller.rate()).append_failure_message("the choice reset the rate").is_equal(4.0)
+	assert_bool(controller.loops()).append_failure_message("the choice reset the loop").is_true()
+	assert_bool(bar.loop_button().button_pressed).is_true()
+	assert_int(bar.rate_menu().selected).is_equal(PlaybackController.RATES.find(4.0))
+	assert_float(controller.time()).is_equal(0.0)
+	assert_bool(controller.is_playing()).is_false()
+
+	main.queue_free()
+	await get_tree().process_frame
+	Session.set_import_coypu_result({"alignments": Session.alignments().duplicate(), "runs": []})
+	var reloaded = _instantiate_main()
+	assert_bool(await _await_run(reloaded, String(listed[0]["run_id"]))).is_true()
+	assert_float(reloaded.playback().rate()).append_failure_message("a reload kept the rate").is_equal(1.0)
+	assert_bool(reloaded.playback().loops()).append_failure_message("a reload kept the loop").is_false()
+	_restore_window()
+
+
+## T-146 D: a run the playback cannot load leaves the playback on the run it has, puts the picker back on that run, and says why on the
+## status bar. The run here has no trainset the backend knows, so its fetch fails.
+func test_a_run_that_cannot_be_loaded_keeps_the_bound_run_and_says_why() -> void:
+	if not _require_ready():
+		return
+	var main = await _open_main_with_two_runs()
+	if main == null:
+		return
+	var listed := Session.runs().duplicate()
+	var bar: TimelineBar = main.shell().timeline_bar()
+	var broken := {
+		"run_id": "pick_missing_run_for_test",
+		"name": "Broken run",
+		"alignment_id": listed[0]["alignment_id"],
+		"trainset_id": listed[0]["trainset_id"],
+	}
+	Session.set_import_coypu_result({"alignments": Session.alignments().duplicate(), "runs": [listed[0], listed[1], broken]})
+	for _frame in 2:
+		await get_tree().process_frame
+	assert_int(bar.run_picker().item_count).is_equal(3)
+	await _choose_run(bar, 2)
+	assert_bool(await _await_status(main, "The run could not be loaded: ")).append_failure_message("no status line says why").is_true()
+	assert_str(String(main.shell().status_message_text())).append_failure_message("the status line is not the backend's reason").is_equal(
+		"The run could not be loaded: unknown run_id 'pick_missing_run_for_test'"
+	)
+	assert_str(_bound_run_id(main)).append_failure_message("the playback left the run it had").is_equal(String(listed[0]["run_id"]))
+	assert_int(bar.run_picker().selected).append_failure_message("the picker did not go back to the bound run").is_equal(0)
+	assert_float(main.playback().time()).is_equal(0.0)
+	_restore_window()
+
+
+## T-146 D: a runs change that still lists the chosen run keeps the playback on it.
+func test_a_runs_refresh_that_keeps_the_chosen_run_keeps_it() -> void:
+	if not _require_ready():
+		return
+	var main = await _open_main_with_two_runs()
+	if main == null:
+		return
+	var listed := Session.runs().duplicate()
+	var bar: TimelineBar = main.shell().timeline_bar()
+	await _choose_second_run(bar)
+	assert_bool(await _await_run(main, String(listed[1]["run_id"]))).is_true()
+
+	Session.set_import_coypu_result({"alignments": Session.alignments().duplicate(), "runs": listed.duplicate()})
+	for _frame in 4:
+		await get_tree().process_frame
+	assert_str(_bound_run_id(main)).append_failure_message("a refresh dropped the choice").is_equal(String(listed[1]["run_id"]))
+	assert_int(bar.run_picker().selected).is_equal(1)
+	_restore_window()
+
+
+## T-146 D review F1: a project whose first run names no trainset binds the first run that can play, and lists both: the first disabled, with
+## the reason as its tooltip. A click on the disabled item chooses nothing.
+func test_a_first_run_that_cannot_play_does_not_hide_the_playable_one() -> void:
+	if not _require_ready():
+		return
+	var main = await _open_main_with(_coypu_with_unlisted_first_vehicle())
+	if main == null:
+		return
+	var listed := Session.runs().duplicate()
+	assert_str(_run_field(listed[0], "trainset_id")).append_failure_message("the first run still names a trainset").is_empty()
+	assert_str(_run_field(listed[1], "trainset_id")).is_not_empty()
+	var bar: TimelineBar = main.shell().timeline_bar()
+	assert_bool(await _await_run(main, String(listed[1]["run_id"]))).append_failure_message("the playable run is not bound").is_true()
+	var picker := bar.run_picker()
+	assert_int(picker.item_count).is_equal(2)
+	assert_bool(picker.disabled).is_false()
+	assert_bool(picker.get_popup().is_item_disabled(0)).append_failure_message("the run with no trainset is enabled").is_true()
+	assert_str(picker.get_popup().get_item_tooltip(0)).is_equal("This run has no trainset.")
+	assert_int(picker.selected).is_equal(1)
+	var chosen: Array = []
+	main.shell().run_chosen.connect(func(run_id: String) -> void: chosen.append(run_id))
+	await _choose_run(bar, 0)
+	assert_array(chosen).append_failure_message("the disabled run was chosen").is_empty()
+	assert_str(_bound_run_id(main)).is_equal(String(listed[1]["run_id"]))
+	_restore_window()
+
+
+## T-146 D review F1: a run the playback refused is not tried again on a runs change that leaves its key as it was, so its status line is not
+## repeated. A new trainset is a new key, and the run is tried again.
+func test_a_refused_run_is_not_tried_again_until_its_summary_changes() -> void:
+	if not _require_ready():
+		return
+	var main = await _open_main_with_two_runs()
+	if main == null:
+		return
+	var listed := Session.runs().duplicate()
+	var refusals: Array[String] = []
+	var count_refusal := func(text: String) -> void:
+		if text.begins_with("The run could not be loaded: "):
+			refusals.append(text)
+	EventBus.status_message.connect(count_refusal)
+	var broken := {
+		"run_id": "pick_missing_run_for_test",
+		"name": "Broken run",
+		"alignment_id": listed[0]["alignment_id"],
+		"trainset_id": listed[0]["trainset_id"],
+	}
+	Session.set_import_coypu_result({"alignments": Session.alignments().duplicate(), "runs": [broken]})
+	assert_bool(await _await_count(refusals, 1)).append_failure_message("the first attempt did not refuse the run").is_true()
+
+	Session.set_import_coypu_result({"alignments": Session.alignments().duplicate(), "runs": [broken.duplicate()]})
+	await get_tree().create_timer(_NO_RETRY_WAIT_SEC).timeout
+	assert_int(refusals.size()).append_failure_message("a runs change that left the refused run as it was tried it again").is_equal(1)
+
+	var moved := broken.duplicate()
+	moved["trainset_id"] = listed[1]["trainset_id"]
+	Session.set_import_coypu_result({"alignments": Session.alignments().duplicate(), "runs": [moved]})
+	assert_bool(await _await_count(refusals, 2)).append_failure_message("a new trainset did not bring the run back").is_true()
+	EventBus.status_message.disconnect(count_refusal)
+	_restore_window()
+
+
+## T-146 D review F1: a choice is always tried, even a run the playback refused before, so choosing it again says why again.
+func test_choosing_a_refused_run_again_says_why_again() -> void:
+	if not _require_ready():
+		return
+	var main = await _open_main_with_two_runs()
+	if main == null:
+		return
+	var listed := Session.runs().duplicate()
+	var bar: TimelineBar = main.shell().timeline_bar()
+	var refusals: Array[String] = []
+	var count_refusal := func(text: String) -> void:
+		if text.begins_with("The run could not be loaded: "):
+			refusals.append(text)
+	EventBus.status_message.connect(count_refusal)
+	var broken := {
+		"run_id": "pick_missing_run_for_test",
+		"name": "Broken run",
+		"alignment_id": listed[0]["alignment_id"],
+		"trainset_id": listed[0]["trainset_id"],
+	}
+	Session.set_import_coypu_result({"alignments": Session.alignments().duplicate(), "runs": [listed[0], listed[1], broken]})
+	for _frame in 2:
+		await get_tree().process_frame
+	assert_int(bar.run_picker().item_count).is_equal(3)
+	await _choose_run(bar, 2)
+	assert_bool(await _await_count(refusals, 1)).append_failure_message("the first choice did not say why").is_true()
+	await _choose_run(bar, 2)
+	assert_bool(await _await_count(refusals, 2)).append_failure_message("the second choice of the same run was not tried").is_true()
+	assert_str(_bound_run_id(main)).is_equal(String(listed[0]["run_id"]))
+	EventBus.status_message.disconnect(count_refusal)
+	_restore_window()
+
+
+## A copy of the Kralupy `.coypu` whose first vehicle is in no catalogue (T-146 D review F1): its first run has no trainset, and its second run
+## is unchanged. The copy is written to a temporary folder outside the repository, which [method after] removes; the fixture is only read.
+func _coypu_with_unlisted_first_vehicle() -> String:
+	var dir := OS.get_temp_dir().path_join("coypu_t146_d_%d" % Time.get_ticks_usec())
+	DirAccess.make_dir_recursive_absolute(dir)
+	_temp_dirs.append(dir)
+	var reader := ZIPReader.new()
+	assert_int(reader.open(ProjectSettings.globalize_path("res://").path_join(_COYPU_FIXTURE_RELATIVE_PATH))).is_equal(OK)
+	var target := dir.path_join("kralupy_unlisted_first_vehicle.coypu")
+	var packer := ZIPPacker.new()
+	assert_int(packer.open(target)).is_equal(OK)
+	for file in reader.get_files():
+		var data := reader.read_file(file)
+		if file == "project.json":
+			data = data.get_string_from_utf8().replace(_VEHICLE_NAME, _UNLISTED_VEHICLE_NAME).to_utf8_buffer()
+		packer.start_file(file)
+		packer.write_file(data)
+		packer.close_file()
+	packer.close()
+	reader.close()
+	return target
+
+
+## A text field of a run summary, or "" when it is absent or null.
+func _run_field(summary: Dictionary, key: String) -> String:
+	var value: Variant = summary.get(key)
+	return String(value) if value is String else ""

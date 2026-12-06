@@ -21,6 +21,8 @@ signal preset_changed(id: StringName)
 signal render_changed()
 ## The user changed a Diagnostics limit (T-144 C): the scene reapplies the diagnostics at once.
 signal diagnostics_changed()
+## The user picked a run on the timeline's run picker (T-146 D): the scene binds the playback to it.
+signal run_chosen(run_id: String)
 
 const PANEL_LAYERS := &"layers"
 const PANEL_INSPECTOR := &"inspector"
@@ -315,6 +317,15 @@ func bind_playback(controller: PlaybackController) -> void:
 ## The bound [PlaybackController], or null when no run is bound.
 func playback() -> PlaybackController:
 	return _playback
+
+
+func _on_run_chosen(run_id: String) -> void:
+	run_chosen.emit(run_id)
+
+
+## Shows the bound run on the run picker again (T-146 D), after a choice the playback could not take.
+func refresh_run_picker() -> void:
+	_timeline_bar.refresh_picker()
 
 
 ## The selected bottom tab, [constant BOTTOM_TAB_TIMELINE] or [constant BOTTOM_TAB_PROFILE]. Not saved: a new session
@@ -894,6 +905,7 @@ func _build_bottom_tabs() -> void:
 	timeline.placeholder_label().visible = false
 	_timeline_bar = TimelineBar.new()
 	_timeline_bar.name = "Timeline"
+	_timeline_bar.run_chosen.connect(_on_run_chosen)
 	_bottom_tabs.add_child(_timeline_bar)
 	_profile_panel = ProfilePanel.new()
 	_profile_panel.name = "Profile"

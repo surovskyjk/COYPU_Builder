@@ -456,11 +456,20 @@ T-140: the product frame around the 3D view. `scene/main.tscn` instances `ui/she
 
 **Timeline bar (T-141).** The Timeline tab (`ui/timeline_bar/`) holds two rows in both styles: the transport row (to start,
 previous stop, play or pause, next stop, to end; a rate menu of 0.25× to 16×, which shows 1× with no run; a loop toggle; the
-readout of "m:ss.s / m:ss.s", the station as "km 13.482", the speed in km/h and the run's name, or the trainset's name when the run
-has none) and the scrub row (`timeline_scrub.gd`: the "m:ss" axis, whose ticks follow a time ladder of 1 to 30 s, 1 to 30 min and
-whole hours; the run's speed trace drawn faintly behind it; a tick and a shaded span for each stop the run reaches, from its
-`arrive_s` to its `depart_s`; and the playhead). The readout's values sit 12 px apart: the time cell is sized from the run's
-duration, km and speed are right-aligned, and the run's name is hidden, not cut to a letter, when the readout has no room for it.
+readout of "m:ss.s / m:ss.s", the station as "km 13.482", and the speed in km/h) and the scrub row (`timeline_scrub.gd`: the "m:ss"
+axis, whose ticks follow a time ladder of 1 to 30 s, 1 to 30 min and whole hours; the run's speed trace drawn faintly behind it; a
+tick and a shaded span for each stop the run reaches, from its `arrive_s` to its `depart_s`; and the playhead). The readout's values
+sit 12 px apart: the time cell is sized from the run's duration, and km and speed are right-aligned.
+
+The run picker (`TimelineBar.run_picker()`, T-146 D) heads the scrub row, as a track header heads its lane. It sits at the row's left,
+as wide as the five transport buttons above it and never narrower than its least width (its arrow and six digits, from the theme), and
+its left edge is the first transport button's. Its items are the runs' names, else the trainset's name, else "Run n"; each tooltip gives
+the trainset's name, and a run that names no alignment or trainset is listed disabled, with the reason as its tooltip. A choice binds
+the playback to that run at 0, keeping the rate and the loop; a failed choice puts the picker back on the run still bound, and the status
+bar says why. A longer name clips with an ellipsis, and the open list shows each name in full. With two or more runs the picker is the
+theme's OptionButton; with one it is flat, its name starts under the first transport icon, and it is disabled, so a single-run project
+reads as the readout did before the picker; with no run the scrub row, and the picker with it, is hidden.
+
 The stop tooltip names the stop, its station and its dwell, over the tick and over the span; the scrub's tooltip gives the time and
 the station under the pointer. The scrub's colours (`TimelineScrub/colors/...`) and the Profile hover line (`ProfilePanel/colors/hover`)
 are theme tokens in both presets. A press or a drag on the scrub row seeks, and pauses a run that plays until the release; a drag

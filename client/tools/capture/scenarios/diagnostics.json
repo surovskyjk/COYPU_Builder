@@ -104,6 +104,15 @@
         0,
         170
       ]
+    },
+    {
+      "name": "diagnostics_gradient_limits_steep",
+      "camera": "orbit",
+      "time_s": 1017.07,
+      "settle_frames": 90,
+      "view_mode": "diagnostics",
+      "diagnostics_quantity": "gradient",
+      "diagnostics_scale": "limits"
     }
   ]
 }
