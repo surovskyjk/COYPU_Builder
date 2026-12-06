@@ -414,6 +414,14 @@ The review of Part C (Sonnet, 2026-12-06) passed it with findings and no blocker
 7. **The tooltip wording.** The tooltip says "Not shown in the 3D view yet". A task number does not belong in
    the UI.
 
+**Re-review of fix round 1** (Sonnet, 2026-12-06): passed with findings, 19 of 20 mutations killed.
+Fix round 2:
+- The Inspect step shows the kind alone. The sentence about vector files is its own note under the grid,
+  shown only when the kind was left to Detect.
+- The tint test also checks each pixel's alpha against the source icon.
+- A missing icon gives a row without one.
+- The live test settles the window before it reads a click position.
+
 ## Part B — review decisions (architect, 2026-12-06)
 
 The review of Part B (Sonnet, 2026-12-06) passed it with findings and no blocker. The readers behave

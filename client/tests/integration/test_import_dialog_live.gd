@@ -11,9 +11,38 @@ const _TERRAIN_NOCRS := "sample_terrain_nocrs.tif"
 const _NOCRS_NOTICE := "No coordinate system declared — choose one in Settings"
 const _SCRIPT_RELATIVE_PATH := "../tools/write_import_samples.py"
 const _BACKEND_RELATIVE_PATH := "../backend"
+const _FIXTURES_RELATIVE_PATH := "../backend/tests/fixtures/synthetic"
+const _GPKG_NAME := "layers_two_tables.gpkg"
+const _GPKG_SCRIPT_NAME := "write_layers_gpkg.py"
+const _GPKG_SOURCE_NAME := "C150 layers"
+const _GPKG_KIND := "vegetation"
+const _WINDOW_SIZE := Vector2i(1280, 720)
+## The script the test runs to write its GeoPackage: the backend's own fixture builder, with two feature tables.
+const _GPKG_SCRIPT := """import sys
+from pathlib import Path
+
+import shapely
+
+sys.path.insert(0, sys.argv[1])
+from vector import write_gpkg
+
+write_gpkg(
+    Path(sys.argv[2]),
+    {
+        "roads": [
+            (shapely.LineString([(14.20, 50.24), (14.21, 50.25)]), {"name": "first"}),
+            (shapely.LineString([(14.21, 50.25), (14.22, 50.26)]), {"name": "second"}),
+        ],
+        "buildings": [
+            (shapely.Polygon([(14.20, 50.24), (14.201, 50.24), (14.201, 50.241), (14.20, 50.241)]), {"name": "block"}),
+        ],
+    },
+)
+"""
 
 var _temp_dir := ""
 var _samples_written := false
+var _window_before := Vector2i.ZERO
 
 
 func before() -> void:
@@ -31,6 +60,14 @@ func before() -> void:
 		var opened := await Backend.request("project.get", {})
 		if opened.type == "res":
 			Session.set_project_info(opened.result)
+
+
+func before_test() -> void:
+	_window_before = get_window().size
+
+
+func after_test() -> void:
+	get_window().size = _window_before
 
 
 func after() -> void:
@@ -195,3 +232,153 @@ func test_the_online_step_lists_the_live_providers() -> void:
 	assert_str(dialog.kind()).is_equal(String((chosen["kinds"] as Array)[0]))
 	assert_dict(dialog.provider_query()).is_equal(chosen["default_query"])
 	assert_int(dialog.step()).is_equal(ImportDialog.STEP_SOURCE)
+
+
+## Runs the GeoPackage writer through the backend's environment; the file lands in the temporary folder. "" when it fails.
+func _write_gpkg() -> String:
+	var uv := UvLocator.find_uv()
+	if uv.is_empty():
+		return ""
+	var script_path := _temp_dir.path_join(_GPKG_SCRIPT_NAME)
+	var file := FileAccess.open(script_path, FileAccess.WRITE)
+	if file == null:
+		return ""
+	file.store_string(_GPKG_SCRIPT)
+	file.close()
+	var root := ProjectSettings.globalize_path("res://")
+	var backend_dir := root.path_join(_BACKEND_RELATIVE_PATH).simplify_path()
+	var fixtures := root.path_join(_FIXTURES_RELATIVE_PATH).simplify_path()
+	var gpkg_path := _temp_dir.path_join(_GPKG_NAME)
+	var output: Array = []
+	var code := OS.execute(uv, ["run", "--directory", backend_dir, "python", "-X", "utf8", script_path, fixtures, gpkg_path], output, true)
+	return gpkg_path if code == 0 and FileAccess.file_exists(gpkg_path) else ""
+
+
+## One frame, then another: the Tree and the controls take the layout of a change.
+func _settle() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
+## Presses and releases the left button at the centre of `control`, the way the OS delivers it: the pointer is warped there, then
+## the motion, the press and the release go through Input.parse_input_event. The dialog is a window, so the centre is taken in
+## screen coordinates, which is where the pointer is. A disabled control does not react.
+func _click(control: Control) -> void:
+	await _settle()
+	await _click_point(control.get_screen_position() + control.size / 2.0)
+
+
+## Presses and releases the left button at the screen point `at` (see [method _click]).
+func _click_point(at: Vector2) -> void:
+	Input.warp_mouse(at)
+	await _settle()
+	var motion := InputEventMouseMotion.new()
+	motion.position = at
+	motion.global_position = at
+	Input.parse_input_event(motion)
+	await get_tree().process_frame
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.position = at
+	press.global_position = at
+	Input.parse_input_event(press)
+	await get_tree().process_frame
+	var release := press.duplicate() as InputEventMouseButton
+	release.pressed = false
+	Input.parse_input_event(release)
+	await _settle()
+
+
+## Scrolls the page part that holds `control` until the control shows, so that a click lands on it.
+func _show(control: Control) -> void:
+	var node: Node = control.get_parent()
+	while node != null and not node is ScrollContainer:
+		node = node.get_parent()
+	if node is ScrollContainer:
+		(node as ScrollContainer).ensure_control_visible(control)
+	await _settle()
+
+
+## Waits until `dialog` shows `step_number` with no request in flight, then until its window is fitted to the new page, so
+## that a click on the page lands where the button is. False when that takes longer than the live timeout.
+func _wait_for_step(dialog: ImportDialog, step_number: int) -> bool:
+	var deadline := Time.get_ticks_msec() + int(_READY_TIMEOUT_SEC * 1000.0)
+	while Time.get_ticks_msec() < deadline:
+		if dialog.step() == step_number and not dialog.is_busy():
+			await _settle()
+			return true
+		await get_tree().process_frame
+	return false
+
+
+## The layer checkbox whose text starts with `layer_name`, or null.
+func _layer_check(dialog: ImportDialog, layer_name: String) -> CheckBox:
+	for check: CheckBox in dialog.layer_checks():
+		if check.text.begins_with(layer_name):
+			return check
+	return null
+
+
+## The import the user makes with the mouse: a two-table GeoPackage, the kind chosen from Import as, one layer unticked, Import
+## clicked. Only the ticked layer is imported, and the source has the kind chosen.
+func test_a_two_table_geopackage_imports_only_the_layers_ticked_by_mouse() -> void:
+	var gpkg := _write_gpkg()
+	if gpkg.is_empty():
+		fail("the GeoPackage could not be written by the backend's fixture builder")
+		return
+	get_window().size = _WINDOW_SIZE
+	var dialog := _dialog()
+	dialog.prepare([])
+	dialog.screen_rect = Rect2i(Vector2i.ZERO, _WINDOW_SIZE)
+	dialog.set_files(PackedStringArray([gpkg]))
+	dialog.popup_centered()
+	await _settle()
+
+	# The kind: a click opens the Import as list, and a click on its Vegetation item chooses it, as the user does.
+	await _click(dialog.import_as_choice())
+	var popup := dialog.import_as_choice().get_popup()
+	assert_bool(popup.visible).append_failure_message("the Import as list did not open").is_true()
+	var fraction := (4 + 0.5) / float(dialog.import_as_choice().item_count)
+	await _click_point(Vector2(popup.position) + Vector2(popup.size) * Vector2(0.5, fraction))
+	assert_bool(popup.visible).append_failure_message("the Import as list stayed open after the click on its item").is_false()
+	assert_str(dialog.import_as_choice().get_item_text(dialog.import_as_choice().selected)).is_equal("Vegetation")
+
+	await _click(dialog.primary_button())
+	assert_bool(await _wait_for_step(dialog, ImportDialog.STEP_INSPECT)).is_true()
+	assert_bool(dialog.layers_row().visible).is_true()
+
+	await _click(dialog.primary_button())
+	assert_bool(await _wait_for_step(dialog, ImportDialog.STEP_SETTINGS)).is_true()
+	assert_int(dialog.layer_checks().size()).is_equal(2)
+	var buildings := _layer_check(dialog, "buildings")
+	var roads := _layer_check(dialog, "roads")
+	assert_object(buildings).is_not_null()
+	assert_object(roads).is_not_null()
+	assert_str(roads.text).is_equal("roads (2)")
+	assert_str(buildings.text).is_equal("buildings (1)")
+	assert_bool(roads.button_pressed and buildings.button_pressed).is_true()
+
+	await _show(buildings)
+	await _click(buildings)
+	assert_bool(buildings.button_pressed).is_false()
+	assert_array(Array(dialog.settings_snapshot()["layers"])).contains_exactly(["roads"])
+	assert_bool(dialog.primary_button().disabled).is_false()
+
+	dialog.name_field().text = _GPKG_SOURCE_NAME
+	await _click(dialog.primary_button())
+	assert_bool(await _wait_for_step(dialog, ImportDialog.STEP_RESULT)).is_true()
+	var texts := dialog.result_texts()
+	assert_int(texts.find("Added")).is_greater_equal(0)
+	assert_str(texts[texts.find("Added") + 1]).is_equal("2")
+
+	var source_id := await _source_id_named(_GPKG_SOURCE_NAME)
+	assert_str(source_id).is_not_empty()
+	var sources := await _source_list()
+	var imported := {}
+	for entry: Variant in sources:
+		if String((entry as Dictionary)["id"]) == source_id:
+			imported = entry as Dictionary
+	assert_str(String(imported.get("kind", ""))).is_equal(_GPKG_KIND)
+	assert_int((await _object_ids(source_id)).size()).is_equal(2)
+	dialog.hide()

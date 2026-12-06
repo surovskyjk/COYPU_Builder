@@ -1,6 +1,6 @@
 class_name ImportDialog
 extends ConfirmationDialog
-## "Import terrain or imagery..." (T-136 Part B): the five steps of ADR 0009, source, inspect, settings, import and
+## "Import data..." (T-136 Part B; the context kinds are T-150 C): the five steps of ADR 0009, source, inspect, settings, import and
 ## result. The backend reads and checks each file (`import.inspect`) and imports it with exactly the settings the user
 ## confirmed (`import.run`); the client only shows the reports and sends what was entered. It never parses a data file.
 ##
@@ -31,13 +31,22 @@ const CLIP_CORRIDOR := 0
 const CLIP_BBOX := 1
 const CLIP_NONE := 2
 const CLIP_TITLES: Array[String] = ["Corridor", "Bounding box", "None"]
-const KIND_CHOICES: Array[String] = ["terrain", "imagery"]
-const KIND_TITLES: Array[String] = ["Terrain", "Imagery"]
+const KIND_CHOICES: Array[String] = ["terrain", "imagery", "buildings", "vegetation", "water"]
+const KIND_TITLES: Array[String] = ["Terrain", "Imagery", "Buildings", "Vegetation", "Water"]
+## The context kinds (T-150): vector data, whose settings are the vector ones (no resolution, no no-data value).
+const VECTOR_KINDS: Array[String] = ["buildings", "vegetation", "water"]
 ## "Import as" on step 1: the empty kind is Detect, which sends no `kind` to `import.inspect`.
-const IMPORT_AS_CHOICES: Array[String] = ["", "terrain", "imagery"]
-const IMPORT_AS_TITLES: Array[String] = ["Detect from the files", "Terrain (heights)", "Imagery (orthophoto)"]
+const IMPORT_AS_CHOICES: Array[String] = ["", "terrain", "imagery", "buildings", "vegetation", "water"]
+const IMPORT_AS_TITLES: Array[String] = [
+	"Detect from the files", "Terrain (heights)", "Imagery (orthophoto)", "Buildings", "Vegetation", "Water",
+]
 const IMPORT_AS_NOTE := "Detect reads the files and finds their kind. Choose a kind only when that is wrong."
 const KIND_ONE_READER_NOTE := "This reader takes only one kind. To import these files as the other kind, go back to the Source step."
+const KIND_SEVERAL_READERS_NOTE := "This reader takes several kinds. To import these files as another kind, go back to the Source step and choose it under Import as."
+## The counts of a multi-table file (a GeoPackage) are `layer:<name>`; a file with one table shows no layer checklist.
+const LAYER_COUNT_PREFIX := "layer:"
+const LAYERS_NOTE := "Every layer is read unless you untick it."
+const LAYERS_REASON := "Keep at least one layer"
 
 const MAX_BUSY_RETRIES := 8
 const BUSY_BACKOFF_START_SEC := 0.5
@@ -99,6 +108,9 @@ const UNKNOWN_LICENCE := "unknown"
 const NO_RE_IMPORT := "— none —"
 const RE_IMPORT_NOTE := "Choose a source to refresh it: objects that match keep their identifiers, and the source keeps its id."
 const PROVIDER_KIND_NOTE := "The online source supplies this kind of data."
+const KIND_DEFINITION_NOTE := "Terrain is a height surface; imagery is a picture laid on it."
+const VECTOR_KIND_SENTENCE := "A vector file does not say what it holds. Change this under Import as on the Source step."
+const RE_IMPORT_FEATURES_NOTE := "Choose a source to refresh it: features that match keep their identifiers, and the source keeps its id."
 const PROVIDER_CLIP_NOTE := "An online source is always clipped: a corridor or a box, not the whole file."
 const DOWNLOAD_NONE_NOTE := "The inspection did not count the download."
 const NODATA_NOTE := "Rasters only: cells that hold this value have no height."
@@ -110,6 +122,10 @@ const FORMAT_LABELS := {
 	"raster-image": "Georeferenced image",
 	"wmts-descriptor": "ČÚZK orthophoto service (.wmts)",
 	"cuzk-ortho-sheet": "ČÚZK orthophoto sheet",
+	"gpkg": "GeoPackage",
+	"geojson": "GeoJSON",
+	"shapefile": "Shapefile",
+	"osm-xml": "OSM XML",
 }
 ## The standard classification names of the LAS 1.4 specification (ASPRS). These are display labels only. Codes 8 and 12
 ## are reserved in LAS 1.4 and have no name, so they show only their number.
@@ -229,12 +245,16 @@ var _class_checks: Array[CheckBox] = []
 var _row_resolution: HBoxContainer
 var _resolution_check: CheckBox
 var _resolution: NumberField
+var _row_layers: HBoxContainer
+var _layer_box: VBoxContainer
+var _layer_checks: Array[CheckBox] = []
 var _row_nodata: HBoxContainer
 var _nodata_check: CheckBox
 var _nodata: NumberField
 var _kind_choice: OptionButton
 var _kind_text: Label
 var _kind_note: Label
+var _kind_definition_note: Label
 var _name_field: LineEdit
 var _import_as_row: HBoxContainer
 var _provider_scroll: ScrollContainer
@@ -258,7 +278,7 @@ var _licence_note: Label
 
 
 func _init() -> void:
-	title = "Import terrain or imagery"
+	title = "Import data"
 	ok_button_text = "Next"
 	cancel_button_text = "Cancel"
 	dialog_hide_on_ok = false
@@ -483,6 +503,15 @@ func classes_row() -> Control:
 	return _row_classes
 
 
+## The layer checklist of a file with more than one table (empty for one table or none), one box per `layer:<name>`.
+func layer_checks() -> Array[CheckBox]:
+	return _layer_checks
+
+
+func layers_row() -> Control:
+	return _row_layers
+
+
 func resolution_row() -> Control:
 	return _row_resolution
 
@@ -515,6 +544,16 @@ func kind_choice() -> OptionButton:
 ## The kind as text, shown in place of the choice where the reader takes only one kind.
 func kind_text() -> Label:
 	return _kind_text
+
+
+## The note under the kind: why the kind is fixed, or how to choose another one.
+func kind_note() -> Label:
+	return _kind_note
+
+
+## The static note under the kind, which says what terrain and imagery are: shown only beside the terrain and imagery choice.
+func kind_definition_note() -> Label:
+	return _kind_definition_note
 
 
 func name_field() -> LineEdit:
@@ -776,6 +815,8 @@ func reason_for_step(step_number: int) -> String:
 				return "Choose a coordinate system for this data"
 			if not _class_checks.is_empty() and _checked_classes().is_empty():
 				return "Keep at least one point class"
+			if not _layer_checks.is_empty() and _checked_layer_names().is_empty():
+				return LAYERS_REASON
 			var blocked := _number_reason()
 			if not blocked.is_empty():
 				return blocked
@@ -991,10 +1032,21 @@ func _load_sources() -> void:
 	_reimport.add_item(NO_RE_IMPORT)
 	for source in _sources:
 		var objects := int(source.get("object_count", 0))
-		_reimport.add_item("%s · %d %s" % [String(source.get("name", "")), objects, "object" if objects == 1 else "objects"])
+		_reimport.add_item("%s · %d %s" % [String(source.get("name", "")), objects, _unit_word(objects, _kind)])
 	_reimport.select(0)
 	_reimport.disabled = _sources.is_empty()
-	_reimport_note.text = NO_EARLIER_SOURCE_REASON if _sources.is_empty() else RE_IMPORT_NOTE
+	_reimport_note.text = NO_EARLIER_SOURCE_REASON if _sources.is_empty() else _re_import_note()
+
+
+## The word for `count` of what a source of `kind` holds: "feature" for a context kind (T-150 C), "object" for terrain and imagery.
+func _unit_word(count: int, kind: String) -> String:
+	if VECTOR_KINDS.has(kind):
+		return "feature" if count == 1 else "features"
+	return "object" if count == 1 else "objects"
+
+
+func _re_import_note() -> String:
+	return RE_IMPORT_FEATURES_NOTE if VECTOR_KINDS.has(_kind) else RE_IMPORT_NOTE
 
 
 ## Whether a listed source can be re-imported by this import: the same kind and the same format.
@@ -1532,6 +1584,56 @@ func _checked_classes() -> Array[int]:
 	return checked
 
 
+## Fills the layer checklist from the report's `layer:<name>` counts, every layer ticked. A file with one table or none has no
+## checklist, and its settings carry no `layers` at all, so the backend reads what it reads.
+func _populate_layers() -> void:
+	_clear(_layer_box)
+	_layer_checks.clear()
+	var layers := _layer_counts()
+	_row_layers.visible = layers.size() > 1
+	if layers.size() <= 1:
+		return
+	for layer: Dictionary in layers:
+		var check := CheckBox.new()
+		check.text = "%s (%d)" % [String(layer["name"]), int(layer["count"])]
+		# A long name is cut with an ellipsis, so the dialog keeps its width; the tooltip gives the whole name and count.
+		check.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		check.tooltip_text = check.text
+		check.set_meta(&"layer_name", String(layer["name"]))
+		check.button_pressed = true
+		check.toggled.connect(_on_layer_toggled)
+		_layer_box.add_child(check)
+		_layer_checks.append(check)
+	_settings["layers"] = _checked_layer_names()
+
+
+## The layers the report counts, in the order it lists them: each as {name, count}.
+func _layer_counts() -> Array[Dictionary]:
+	var counts: Dictionary = _report.get("counts", {})
+	var layers: Array[Dictionary] = []
+	for key: Variant in counts.keys():
+		var key_name := String(key)
+		if key_name.begins_with(LAYER_COUNT_PREFIX):
+			layers.append({"name": key_name.trim_prefix(LAYER_COUNT_PREFIX), "count": int(counts[key])})
+	return layers
+
+
+## The names of the ticked layers, in the checklist's order: what `settings.layers` holds.
+func _checked_layer_names() -> Array:
+	var names: Array = []
+	for check in _layer_checks:
+		if check.button_pressed:
+			names.append(String(check.get_meta(&"layer_name")))
+	return names
+
+
+func _on_layer_toggled(_on: bool) -> void:
+	if _populating:
+		return
+	_settings["layers"] = _checked_layer_names()
+	_refresh_buttons()
+
+
 func _clip_for(index: int) -> Variant:
 	match index:
 		CLIP_CORRIDOR:
@@ -1596,6 +1698,7 @@ func _populate_settings() -> void:
 	_attribution_row.visible = _provider_id.is_empty()
 	_licence_row.visible = _provider_id.is_empty()
 	_populate_classes()
+	_populate_layers()
 	_populate_raster()
 	_populate_kind()
 	_name_edited = false
@@ -1812,8 +1915,9 @@ func _populate_kind() -> void:
 	_kind_choice.disabled = not both
 	_kind_text.text = KIND_TITLES[shown]
 	_kind_text.visible = not both
-	_kind_note.text = PROVIDER_KIND_NOTE if fixed else KIND_ONE_READER_NOTE
+	_kind_note.text = PROVIDER_KIND_NOTE if fixed else (KIND_ONE_READER_NOTE if kinds.size() <= 1 else KIND_SEVERAL_READERS_NOTE)
 	_kind_note.visible = not both
+	_kind_definition_note.visible = both
 
 
 func _reader_kinds(format_id: String) -> PackedStringArray:
@@ -1876,6 +1980,8 @@ func _fill_report() -> void:
 	_add_pair(grid, "Counts", _counts_text())
 	_add_pair(grid, "Licence", _text_or_default(_report.get("licence_hint"), NOT_STATED))
 	_report_box.add_child(grid)
+	if VECTOR_KINDS.has(_kind) and _import_as_kind().is_empty():
+		_report_box.add_child(_note(VECTOR_KIND_SENTENCE))
 	for notice: Variant in _provider_info(_provider_id).get("notices", []):
 		_report_box.add_child(_note(String(notice)))
 	if declared == null:
@@ -1934,6 +2040,9 @@ func _counts_text() -> String:
 	if counts.has("tiles"):
 		var tiles := int(counts["tiles"])
 		return "%d %s" % [tiles, "tile" if tiles == 1 else "tiles"]
+	if counts.has("point") or counts.has("line") or counts.has("polygon"):
+		var features := int(counts.get("point", 0)) + int(counts.get("line", 0)) + int(counts.get("polygon", 0))
+		return "%d %s" % [features, "feature" if features == 1 else "features"]
 	return "Not counted"
 
 
@@ -2096,6 +2205,7 @@ func _build_settings_page() -> Control:
 	_unit = _number_field("LinearUnit", 0.0, true, 0.01)
 	_unit.value_edited.connect(_on_unit_changed)
 	form.add_child(_row("Linear unit", _with_unit(_unit, UNIT_SUFFIX), [_note("Metres per source unit: 1 for metres, 0.3048 for feet.")]))
+	form.add_child(_build_layers_row())
 
 	form.add_child(_build_clip_row())
 	form.add_child(_build_download_row())
@@ -2172,7 +2282,8 @@ func _build_kind_row() -> Control:
 	field.add_child(_kind_text)
 	_kind_note = _note(KIND_ONE_READER_NOTE)
 	field.add_child(_kind_note)
-	return _row("Kind", field, [_note("Terrain is a height surface; imagery is a picture laid on it.")])
+	_kind_definition_note = _note(KIND_DEFINITION_NOTE)
+	return _row("Kind", field, [_kind_definition_note])
 
 
 func _build_clip_row() -> Control:
@@ -2245,6 +2356,16 @@ func _build_classes_row() -> Control:
 	_class_box.add_theme_constant_override(&"separation", 4)
 	_row_classes = _row("Point classes", _class_box, [_note("Every class is kept unless you untick it. Shares come from a sample of the points.")])
 	return _row_classes
+
+
+## The layer checklist of a file with several tables (T-150 C). Hidden until the report counts two or more layers.
+func _build_layers_row() -> Control:
+	_layer_box = VBoxContainer.new()
+	_layer_box.name = "Layers"
+	_layer_box.add_theme_constant_override(&"separation", 4)
+	_row_layers = _row("Layers", _layer_box, [_note(LAYERS_NOTE)])
+	_row_layers.visible = false
+	return _row_layers
 
 
 func _build_raster_rows() -> Control:

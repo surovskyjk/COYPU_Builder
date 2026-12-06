@@ -2,8 +2,9 @@ class_name LayersPanel
 extends VBoxContainer
 ## The Layers panel (T-142): the Track, Terrain and Imagery groups, each with a visibility eye; one row per alignment under
 ## Track; one row per imported terrain or imagery source under its group, in precedence order, each with its own eye; and the
-## right-click removal of a source. It is built in code, as [TimelineBar] is. It keeps no project state of its own: it reads
-## [Session], toggles a group in [LayerState], writes the selection to [SelectionState], and changes a source's `shown` flag
+## right-click removal of a source. The context sources (T-150 C) sit under Buildings, Vegetation or Water, with their feature
+## count and a disabled eye until the 3D view draws them (T-155). It is built in code, as [TimelineBar] is. It keeps no project
+## state of its own: it reads [Session], toggles a group in [LayerState], writes the selection to [SelectionState], and changes a source's `shown` flag
 ## through [method Session.update_source]. A shown change rebuilds the terrain in the backend, so the eyes of that kind wait
 ## for the terrain field's next listing (see [method _on_terrain_listed]). The panel is mouse-only: no control takes focus.
 
@@ -15,7 +16,12 @@ const ROW_LAYER := &"layer"
 const ROW_ALIGNMENT := &"alignment"
 const ROW_SOURCE := &"source"
 ## The group ids, top to bottom. A group whose layer is not defined has no row. A group's id is also the kind of the sources it lists.
-const GROUP_ORDER: Array[String] = ["track", "terrain", "imagery"]
+## The context kinds (T-150 C) have no layer of their own: their group has a row when the project holds a source of that kind.
+const GROUP_ORDER: Array[String] = ["track", "terrain", "imagery", "buildings", "vegetation", "water"]
+const CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water"]
+const CONTEXT_TITLES := {"buildings": "Buildings", "vegetation": "Vegetation", "water": "Water"}
+## The eye of a context row, disabled until the 3D view draws context objects (T-155).
+const CONTEXT_SHOW_TOOLTIP := "Not shown in the 3D view yet"
 const GROUP_TOOLTIPS := {
 	"terrain": "Where terrain sources overlap, the upper one is used: the finest first, your own files before online services, then the newest.",
 	"imagery": "Where imagery sources overlap, the upper one is used: the finest first, then the newest.",
@@ -63,6 +69,8 @@ var _field: TerrainField
 ## source_id -> {"kind": String, "phase": "call" or "listing", "before": int, "waited": float}: the shown changes not settled yet.
 var _pending: Dictionary = {}
 var _menu_source_id := ""
+## The eye icons drawn dimmed, by icon name and colour: a disabled eye is tinted once per colour, not on every row.
+var _dimmed_icons: Dictionary = {}
 ## The status-bar sentence this panel set, while it is still the one on the bar ("" otherwise).
 var _status_text := ""
 ## The message of the last `backend_error`, quoted when a shown change fails.
@@ -248,6 +256,8 @@ func press_eye(item: TreeItem) -> void:
 	var row_id := String(meta.get("id", ""))
 	match meta.get("kind", &""):
 		ROW_LAYER:
+			if CONTEXT_KINDS.has(row_id):
+				return
 			var layers := Session.layers()
 			layers.set_visible(row_id, not layers.is_visible(row_id))
 		ROW_SOURCE:
@@ -282,7 +292,8 @@ func _toggle_source(source_id: String) -> void:
 	if source.is_empty():
 		return
 	var kind := String(source.get("kind", ""))
-	if _eye_blocked(kind):
+	# A context source's eye is disabled until the 3D view draws it (T-155): nothing to show or hide yet.
+	if CONTEXT_KINDS.has(kind) or _eye_blocked(kind):
 		return
 	var before_shown := bool(source.get("shown", true))
 	_pending[source_id] = {"kind": kind, "phase": "call", "before": _revision_of(kind), "waited": 0.0}
@@ -438,6 +449,8 @@ func _rebuild() -> void:
 	var sources := Session.sources()
 	for group_id: String in GROUP_ORDER:
 		var layer := _layer_of(group_id)
+		if layer.is_empty():
+			layer = _context_layer_of(group_id, sources)
 		if not layer.is_empty():
 			_add_group(root, layer, alignments, sources)
 	_hint.visible = alignments.is_empty() and sources.is_empty()
@@ -467,7 +480,8 @@ func _add_group(root: TreeItem, layer: Dictionary, alignments: Array[Dictionary]
 		group.set_tooltip_text(0, String(GROUP_TOOLTIPS[group_id]))
 	if has_theme_font(GROUP_FONT_TOKEN, &"LayersPanel"):
 		group.set_custom_font(0, get_theme_font(GROUP_FONT_TOKEN, &"LayersPanel"))
-	_add_eye(group, shown, false)
+	var context := CONTEXT_KINDS.has(group_id)
+	_add_eye(group, shown, context, CONTEXT_SHOW_TOOLTIP if context else "")
 	if group_id == "track":
 		for index in alignments.size():
 			_add_alignment(group, alignments[index], index, not shown)
@@ -504,13 +518,16 @@ func _add_source(group: TreeItem, source: Dictionary, group_hidden: bool) -> voi
 	var kind := String(source.get("kind", ""))
 	var shown := bool(source.get("shown", true))
 	var available := bool(source.get("available", true))
+	var context := CONTEXT_KINDS.has(kind)
 	var text := String(source.get("name", ""))
-	if bool(source.get("surface_model", false)):
+	if context:
+		text = "%s · %s" % [text, _feature_count_text(int(source.get("object_count", 0)))]
+	elif bool(source.get("surface_model", false)):
 		text += SURFACE_MODEL_SUFFIX
 	item.set_text(0, text)
 	item.set_metadata(0, {"kind": ROW_SOURCE, "id": source_id})
 	item.set_selectable(0, true)
-	_add_eye(item, shown, _eye_blocked(kind))
+	_add_eye(item, shown, context or _eye_blocked(kind), CONTEXT_SHOW_TOOLTIP if context else "")
 	item.set_tooltip_text(0, _source_tooltip(source))
 	if group_hidden:
 		item.set_custom_color(0, _colour(&"dimmed"))
@@ -520,11 +537,14 @@ func _add_source(group: TreeItem, source: Dictionary, group_hidden: bool) -> voi
 		item.set_custom_color(0, _colour(&"dimmed"))
 
 
-## A source's tooltip, one item per line: its name; "Surface model" for a surface model; the resolution of a terrain source; the
-## hidden sentence of its kind when it is hidden; the unavailable sentence when its files are not in the project.
+## A source's tooltip, one item per line: its name; the feature count of a context source, which the row text may cut short;
+## "Surface model" for a surface model; the resolution of a terrain source; the hidden sentence of its kind when it is hidden; the
+## unavailable sentence when its files are not in the project.
 func _source_tooltip(source: Dictionary) -> String:
 	var kind := String(source.get("kind", ""))
 	var lines := PackedStringArray([String(source.get("name", ""))])
+	if CONTEXT_KINDS.has(kind):
+		lines.append(_feature_count_text(int(source.get("object_count", 0))))
 	if bool(source.get("surface_model", false)):
 		lines.append(SURFACE_MODEL_LINE)
 	var resolution: Variant = source.get("resolution_m")
@@ -537,13 +557,54 @@ func _source_tooltip(source: Dictionary) -> String:
 	return "\n".join(lines)
 
 
-## The eye of a row: the open or closed icon for `shown`, tinted with the tree's text colour (dimmed when disabled).
-func _add_eye(item: TreeItem, shown: bool, disabled: bool) -> void:
-	var icon := Ribbon.load_icon(ICON_OPEN if shown else ICON_CLOSED)
-	item.add_button(0, icon, EYE_BUTTON_ID, disabled, HIDE_TEXT if shown else SHOW_TEXT)
-	var index := item.get_button_count(0) - 1
-	var tint := _colour(&"dimmed") if disabled else _tree.get_theme_color(&"font_color")
-	item.set_button_color(0, index, tint)
+## A context kind's group row, shown when the project holds a source of that kind (T-150 C). Empty for any other id, and for a kind
+## with no source.
+func _context_layer_of(group_id: String, sources: Array[Dictionary]) -> Dictionary:
+	if not CONTEXT_KINDS.has(group_id):
+		return {}
+	for source: Dictionary in sources:
+		if String(source.get("kind", "")) == group_id:
+			return {"layer_id": group_id, "name": String(CONTEXT_TITLES[group_id]), "visible": true}
+	return {}
+
+
+## A feature count, singular for one feature: "1 feature", "3 features".
+func _feature_count_text(features: int) -> String:
+	return "%d %s" % [features, "feature" if features == 1 else "features"]
+
+
+## The eye of a row: the open or closed icon for `shown`, in the tree's text colour when enabled. A disabled eye draws its icon
+## dimmed, because the Tree draws a disabled button in its own colour whatever the button colour is. A disabled eye shows
+## `tooltip` when one is given, and otherwise the Hide or Show text.
+func _add_eye(item: TreeItem, shown: bool, disabled: bool, tooltip: String = "") -> void:
+	var icon_name := ICON_OPEN if shown else ICON_CLOSED
+	var hint := tooltip if not tooltip.is_empty() else (HIDE_TEXT if shown else SHOW_TEXT)
+	if disabled:
+		item.add_button(0, _dimmed_icon(icon_name, _colour(&"dimmed")), EYE_BUTTON_ID, true, hint)
+		return
+	item.add_button(0, Ribbon.load_icon(icon_name), EYE_BUTTON_ID, false, hint)
+	item.set_button_color(0, item.get_button_count(0) - 1, _tree.get_theme_color(&"font_color"))
+
+
+## The icon `icon_name` drawn in `colour`, tinted once per icon and colour and kept: a preset switch brings a new colour, and so
+## a new entry. Null when the icon is missing, so the row has no icon.
+func _dimmed_icon(icon_name: String, colour: Color) -> Texture2D:
+	var key := "%s/%s" % [icon_name, colour.to_html()]
+	if not _dimmed_icons.has(key):
+		var icon := Ribbon.load_icon(icon_name)
+		if icon == null:
+			return null
+		_dimmed_icons[key] = _tinted(icon, colour)
+	return _dimmed_icons[key]
+
+
+## A copy of `icon` with its colour replaced by `tint`, and its alpha kept, so the shape is the same.
+func _tinted(icon: Texture2D, tint: Color) -> Texture2D:
+	var image := icon.get_image()
+	for y in image.get_height():
+		for x in image.get_width():
+			image.set_pixel(x, y, Color(tint.r, tint.g, tint.b, image.get_pixel(x, y).a))
+	return ImageTexture.create_from_image(image)
 
 
 func _sync_selection_highlight() -> void:

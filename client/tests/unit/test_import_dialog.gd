@@ -1943,3 +1943,289 @@ func test_the_result_says_none_needed_without_a_transformation() -> void:
 	var index := texts.find("Transformation")
 	assert_int(index).is_greater_equal(0)
 	assert_str(String(texts[index + 1])).is_equal("None needed")
+
+
+# --- the context kinds and the layer checklist (T-150 C) ----------------------------------------------------------------
+
+const _FILE_GPKG := "/tmp/coypu_test/layers.gpkg"
+const _LAYERS_REASON := "Keep at least one layer"
+
+
+static func _formats_with_vector() -> IpcEnvelope:
+	return _res({
+		"readers": [
+			{"format_id": "las", "kinds": ["terrain"], "suffixes": [".las", ".laz", ".zip"]},
+			{"format_id": "gpkg", "kinds": ["buildings", "vegetation", "water"], "suffixes": [".gpkg"]},
+		],
+		"providers": [],
+	})
+
+
+## A GeoPackage report with the given counts (the `layer:<name>` keys among them) and kind.
+static func _gpkg_report(counts: Dictionary, kind: String = "buildings") -> IpcEnvelope:
+	return _res({
+		"format_id": "gpkg",
+		"kind": kind,
+		"declared_crs": "EPSG:4326",
+		"extent": [14.2, 50.2, 14.3, 50.3],
+		"counts": counts,
+		"suggested_settings": {
+			"horizontal_crs": "EPSG:4326", "vertical_crs": null, "coordinate_order": "auto", "linear_unit_m": 1.0,
+			"clip": null, "point_classes": null, "display_resolution_m": null, "nodata": null, "layers": null,
+		},
+		"licence_hint": null,
+		"warnings": [],
+	})
+
+
+func _vector_backend(report: IpcEnvelope) -> FakeBackend:
+	var backend := _backend()
+	backend.reply("import.formats", [_formats_with_vector()])
+	backend.reply("import.inspect", [report])
+	return backend
+
+
+func test_the_three_context_kinds_are_offered_as_kinds_and_as_import_choices() -> void:
+	assert_array(Array(ImportDialog.KIND_CHOICES)).contains_exactly(["terrain", "imagery", "buildings", "vegetation", "water"])
+	assert_array(Array(ImportDialog.KIND_TITLES)).contains_exactly(["Terrain", "Imagery", "Buildings", "Vegetation", "Water"])
+	assert_array(Array(ImportDialog.IMPORT_AS_CHOICES)).contains_exactly(["", "terrain", "imagery", "buildings", "vegetation", "water"])
+	var backend := _backend()
+	var dialog := _dialog(backend)
+	dialog.prepare([])
+	var choice := dialog.import_as_choice()
+	assert_int(choice.item_count).is_equal(6)
+	assert_str(choice.get_item_text(3)).is_equal("Buildings")
+	assert_str(choice.get_item_text(4)).is_equal("Vegetation")
+	assert_str(choice.get_item_text(5)).is_equal("Water")
+
+
+func test_a_geopackage_with_two_tables_shows_a_layer_checklist_with_every_layer_ticked() -> void:
+	var backend := _vector_backend(_gpkg_report({"polygon": 5, "layer:roads": 3, "layer:buildings": 2}))
+	var dialog := _dialog(backend)
+	await _to_settings(dialog, PackedStringArray([_FILE_GPKG]))
+	assert_bool(dialog.layers_row().visible).is_true()
+	var checks := dialog.layer_checks()
+	assert_int(checks.size()).is_equal(2)
+	assert_str(checks[0].text).is_equal("roads (3)")
+	assert_str(checks[1].text).is_equal("buildings (2)")
+	assert_bool(checks[0].button_pressed and checks[1].button_pressed).is_true()
+	assert_array(Array(dialog.settings_snapshot()["layers"])).contains_exactly(["roads", "buildings"])
+	assert_bool(dialog.primary_button().disabled).is_false()
+
+
+func test_the_checked_layers_are_the_layers_sent_to_import_run() -> void:
+	var backend := _vector_backend(_gpkg_report({"polygon": 5, "layer:roads": 3, "layer:buildings": 2}))
+	backend.reply("import.run", [_run_ok()])
+	var dialog := _dialog(backend)
+	await _to_settings(dialog, PackedStringArray([_FILE_GPKG]))
+	dialog.layer_checks()[0].button_pressed = false
+	assert_array(Array(dialog.settings_snapshot()["layers"])).contains_exactly(["buildings"])
+	await dialog.go_next()
+	var run := backend.params_of("import.run")[0] as Dictionary
+	assert_array(Array((run["settings"] as Dictionary)["layers"])).contains_exactly(["buildings"])
+	assert_str(String(run["kind"])).is_equal("buildings")
+
+
+func test_a_file_with_one_table_shows_no_checklist_and_sends_no_layers() -> void:
+	var backend := _vector_backend(_gpkg_report({"polygon": 2, "layer:roads": 2}))
+	backend.reply("import.run", [_run_ok()])
+	var dialog := _dialog(backend)
+	await _to_settings(dialog, PackedStringArray([_FILE_GPKG]))
+	assert_bool(dialog.layers_row().visible).is_false()
+	assert_int(dialog.layer_checks().size()).is_equal(0)
+	assert_bool(dialog.settings_snapshot().has("layers")).append_failure_message("a one-table file sent layers").is_false()
+	await dialog.go_next()
+	var run := backend.params_of("import.run")[0] as Dictionary
+	assert_bool((run["settings"] as Dictionary).has("layers")).append_failure_message("import.run sent layers").is_false()
+
+
+func test_unticking_every_layer_disables_import_with_a_reason_until_one_is_ticked_again() -> void:
+	var backend := _vector_backend(_gpkg_report({"polygon": 5, "layer:roads": 3, "layer:buildings": 2}))
+	var dialog := _dialog(backend)
+	await _to_settings(dialog, PackedStringArray([_FILE_GPKG]))
+	dialog.layer_checks()[0].button_pressed = false
+	dialog.layer_checks()[1].button_pressed = false
+	_assert_disabled_with_reason(dialog, _LAYERS_REASON)
+	assert_array(Array(dialog.settings_snapshot()["layers"])).is_empty()
+	dialog.layer_checks()[1].button_pressed = true
+	assert_bool(dialog.primary_button().disabled).is_false()
+	assert_array(Array(dialog.settings_snapshot()["layers"])).contains_exactly(["buildings"])
+
+
+func test_a_vector_report_hides_the_raster_settings_and_counts_its_features() -> void:
+	var backend := _vector_backend(_gpkg_report({"point": 1, "line": 2, "polygon": 3, "layer:roads": 6}))
+	var dialog := _dialog(backend)
+	await _to_settings(dialog, PackedStringArray([_FILE_GPKG]))
+	assert_bool(dialog.resolution_row().visible).is_false()
+	assert_bool(dialog.nodata_row().visible).is_false()
+	assert_bool(dialog.layers_row().visible).is_false()
+	assert_array(Array(dialog.report_texts())).contains(["6 features"])
+
+
+func test_a_reader_of_several_kinds_shows_its_kind_as_text_and_says_where_to_change_it() -> void:
+	var backend := _vector_backend(_gpkg_report({"polygon": 1, "layer:roads": 1}, "water"))
+	var dialog := _dialog(backend)
+	await _to_settings(dialog, PackedStringArray([_FILE_GPKG]))
+	assert_bool(dialog.kind_choice().visible).is_false()
+	assert_str(dialog.kind_text().text).is_equal("Water")
+	assert_bool(dialog.kind_text().visible).is_true()
+	assert_str(dialog.kind_note().text).is_equal(ImportDialog.KIND_SEVERAL_READERS_NOTE)
+	assert_bool(dialog.kind_note().visible).is_true()
+
+
+func test_import_as_sends_a_context_kind_to_inspect() -> void:
+	var backend := _vector_backend(_gpkg_report({"polygon": 1}, "vegetation"))
+	var dialog := _dialog(backend)
+	dialog.prepare([])
+	dialog.import_as_choice().select(4)
+	dialog.import_as_choice().item_selected.emit(4)
+	dialog.set_files(PackedStringArray([_FILE_GPKG]))
+	await dialog.go_next()
+	var first := backend.params_of("import.inspect")[0] as Dictionary
+	assert_str(String(first.get("kind", ""))).is_equal("vegetation")
+	assert_str(dialog.kind_text().text).is_equal("Vegetation")
+
+
+# --- the wording and the layer checklist (T-150 C review fixes) -----------------------------------------------------------
+
+
+static func _long_layer() -> String:
+	return "layer_" + "n".repeat(114)
+
+
+static func _two_table_counts(layer_name: String = "roads") -> Dictionary:
+	return {"polygon": 5, "layer:" + layer_name: 3, "layer:buildings": 2}
+
+
+func test_the_dialog_is_titled_import_data() -> void:
+	var dialog := _dialog(_backend())
+	assert_str(dialog.title).is_equal("Import data")
+
+
+func test_format_labels_name_geopackage_geojson_shapefile_and_osm_xml() -> void:
+	assert_str(ImportDialog.format_label("gpkg")).is_equal("GeoPackage")
+	assert_str(ImportDialog.format_label("geojson")).is_equal("GeoJSON")
+	assert_str(ImportDialog.format_label("shapefile")).is_equal("Shapefile")
+	assert_str(ImportDialog.format_label("osm-xml")).is_equal("OSM XML")
+
+
+func test_the_terrain_and_imagery_note_shows_only_beside_the_kind_choice() -> void:
+	var las_backend := _backend()
+	las_backend.reply("import.inspect", [_las_report("EPSG:5514")])
+	var las_dialog := _dialog(las_backend)
+	await _to_settings(las_dialog)
+	assert_bool(las_dialog.kind_choice().visible).is_false()
+	assert_bool(las_dialog.kind_definition_note().visible).append_failure_message("the terrain and imagery note shows beside a one-kind file").is_false()
+
+	var tif_backend := _backend()
+	tif_backend.reply("import.inspect", [_geotiff_report(null)])
+	var tif_dialog := _dialog(tif_backend)
+	await _to_settings(tif_dialog, PackedStringArray([_FILE_TIF]))
+	assert_bool(tif_dialog.kind_choice().visible).is_true()
+	assert_bool(tif_dialog.kind_definition_note().visible).append_failure_message("the terrain and imagery note is hidden beside the choice").is_true()
+	assert_str(tif_dialog.kind_definition_note().text).is_equal("Terrain is a height surface; imagery is a picture laid on it.")
+
+
+func test_a_vector_inspect_says_it_does_not_know_what_the_file_holds() -> void:
+	var backend := _vector_backend(_gpkg_report(_two_table_counts()))
+	var dialog := _dialog(backend)
+	await _to_settings(dialog, PackedStringArray([_FILE_GPKG]))
+	assert_array(Array(dialog.report_texts())).contains([
+		"A vector file does not say what it holds. Change this under Import as on the Source step.",
+	])
+
+
+func test_the_kind_value_of_a_vector_file_is_the_kind_name_alone() -> void:
+	var backend := _vector_backend(_gpkg_report(_two_table_counts()))
+	var dialog := _dialog(backend)
+	await _to_settings(dialog, PackedStringArray([_FILE_GPKG]))
+	assert_array(Array(dialog.report_texts())).contains(["Buildings"])
+
+
+func test_a_vector_kind_chosen_under_import_as_shows_no_detection_sentence() -> void:
+	var backend := _vector_backend(_gpkg_report(_two_table_counts(), "buildings"))
+	var dialog := _dialog(backend)
+	dialog.prepare([])
+	dialog.import_as_choice().select(3)
+	dialog.import_as_choice().item_selected.emit(3)
+	dialog.set_files(PackedStringArray([_FILE_GPKG]))
+	await dialog.go_next()
+	var texts := dialog.report_texts()
+	assert_bool(texts.has("Buildings")).is_true()
+	assert_bool(texts.has("A vector file does not say what it holds. Change this under Import as on the Source step.")).append_failure_message("a chosen kind shows the detection sentence").is_false()
+
+
+func test_a_single_feature_is_counted_in_the_singular() -> void:
+	var backend := _vector_backend(_gpkg_report({"polygon": 1, "layer:roads": 1}))
+	var dialog := _dialog(backend)
+	await _to_settings(dialog, PackedStringArray([_FILE_GPKG]))
+	assert_array(Array(dialog.report_texts())).contains(["1 feature"])
+	assert_array(Array(dialog.report_texts())).not_contains(["1 features"])
+
+
+func test_a_reimport_of_a_context_source_counts_features_and_says_so() -> void:
+	var backend := _vector_backend(_gpkg_report({"polygon": 3}))
+	var harbour := _source("src-1", "Harbour", "", "unknown")
+	harbour["kind"] = "buildings"
+	harbour["format_id"] = "gpkg"
+	harbour["object_count"] = 3
+	var one := harbour.duplicate()
+	one["id"] = "src-2"
+	one["name"] = "Single"
+	one["object_count"] = 1
+	backend.reply("source.list", [_res({"sources": [harbour, one]})])
+	var dialog := _dialog(backend)
+	await _to_settings(dialog, PackedStringArray([_FILE_GPKG]))
+	assert_str(dialog.reimport_choice().get_item_text(1)).is_equal("Harbour · 3 features")
+	assert_str(dialog.reimport_choice().get_item_text(2)).is_equal("Single · 1 feature")
+	assert_str(dialog.reimport_note().text).is_equal("Choose a source to refresh it: features that match keep their identifiers, and the source keeps its id.")
+
+
+func test_a_two_table_file_then_a_one_table_file_sends_no_layers() -> void:
+	var backend := _backend()
+	backend.reply("import.formats", [_formats_with_vector()])
+	backend.reply("import.inspect", [_gpkg_report(_two_table_counts()), _gpkg_report({"polygon": 2, "layer:roads": 2})])
+	backend.reply("import.run", [_run_ok()])
+	var dialog := _dialog(backend)
+	await _to_settings(dialog, PackedStringArray([_FILE_GPKG]))
+	assert_bool(dialog.layers_row().visible).is_true()
+	dialog.go_back()
+	dialog.go_back()
+	dialog.set_files(PackedStringArray([_FILE_GPKG.replace("layers", "roads")]))
+	await dialog.go_next()
+	await dialog.go_next()
+	assert_bool(dialog.layers_row().visible).is_false()
+	assert_bool(dialog.settings_snapshot().has("layers")).append_failure_message("the one-table file kept the layers of the last one").is_false()
+	await dialog.go_next()
+	var run := backend.params_of("import.run")[0] as Dictionary
+	assert_bool((run["settings"] as Dictionary).has("layers")).append_failure_message("import.run sent layers").is_false()
+
+
+func test_a_long_layer_name_is_cut_with_an_ellipsis_and_its_tooltip_has_the_whole_name() -> void:
+	var backend := _vector_backend(_gpkg_report(_two_table_counts(_long_layer())))
+	var dialog := _dialog(backend)
+	await _to_settings(dialog, PackedStringArray([_FILE_GPKG]))
+	var check := dialog.layer_checks()[0]
+	assert_int(check.text_overrun_behavior).is_equal(TextServer.OVERRUN_TRIM_ELLIPSIS)
+	assert_str(check.tooltip_text).is_equal("%s (3)" % _long_layer())
+	assert_str(check.text).is_equal("%s (3)" % _long_layer())
+
+
+func test_a_120_character_layer_name_is_cut_and_keeps_the_dialog_width() -> void:
+	assert_int(_long_layer().length()).is_equal(120)
+	var short_width := await _settings_width(_two_table_counts("roads"))
+	var long_width := await _settings_width(_two_table_counts(_long_layer()))
+	assert_int(long_width).append_failure_message("a 120-character layer name widened the dialog").is_equal(short_width)
+
+
+## The width of the window on Settings for a two-table file with `counts`, on a 1280 by 720 screen.
+func _settings_width(counts: Dictionary) -> int:
+	var backend := _vector_backend(_gpkg_report(counts))
+	var dialog := _dialog(backend)
+	dialog.screen_rect = Rect2i(0, 0, 1280, 720)
+	dialog.popup_centered()
+	await _to_settings(dialog, PackedStringArray([_FILE_GPKG]))
+	await _frames(3)
+	var width := dialog.size.x
+	dialog.hide()
+	return width

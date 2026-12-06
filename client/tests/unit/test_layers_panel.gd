@@ -172,6 +172,40 @@ func _eye_tip(item: TreeItem) -> String:
 	return item.get_button_tooltip_text(0, 0)
 
 
+## Every opaque pixel of `texture` has the RGB of `colour` (a byte's rounding allowed), and there is at least one.
+func _assert_pixels_in(texture: Texture2D, colour: Color, where: String) -> void:
+	var image := texture.get_image()
+	var opaque := 0
+	for y in image.get_height():
+		for x in image.get_width():
+			var pixel := image.get_pixel(x, y)
+			if pixel.a < 0.5:
+				continue
+			opaque += 1
+			var same := absf(pixel.r - colour.r) < 0.01 and absf(pixel.g - colour.g) < 0.01 and absf(pixel.b - colour.b) < 0.01
+			assert_bool(same).append_failure_message("%s: pixel %s is not the dimmed colour %s" % [where, pixel, colour]).is_true()
+			if not same:
+				return
+	assert_int(opaque).append_failure_message("%s: the icon has no opaque pixel" % where).is_greater(0)
+
+
+## Every pixel of `texture` has the alpha of `source` within a byte's rounding, so the tint kept the icon's shape: a transparent
+## pixel that became opaque shows up here even when its colour is right.
+func _assert_alpha_of(texture: Texture2D, source: Texture2D, where: String) -> void:
+	var tinted := texture.get_image()
+	var plain := source.get_image()
+	assert_bool(tinted.get_size() == plain.get_size()).append_failure_message("%s: the tinted icon is not the source's size" % where).is_true()
+	if tinted.get_size() != plain.get_size():
+		return
+	for y in plain.get_height():
+		for x in plain.get_width():
+			var difference := absf(tinted.get_pixel(x, y).a - plain.get_pixel(x, y).a)
+			var same := difference <= 1.0 / 255.0 + 0.001
+			assert_bool(same).append_failure_message("%s: pixel %d,%d has alpha %s, the source %s" % [where, x, y, tinted.get_pixel(x, y).a, plain.get_pixel(x, y).a]).is_true()
+			if not same:
+				return
+
+
 # --- the rows --------------------------------------------------------------------------------------------------------
 
 func test_groups_and_their_children_follow_the_inputs_in_order() -> void:
@@ -1213,3 +1247,118 @@ func test_a_wheel_change_is_saved_half_a_second_after_the_last_change() -> void:
 	assert_float(UserSettings.new(path).terrain_opacity()).is_equal_approx(slider.value / 100.0, 1e-6)
 	shell.close_dialogs()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+# --- the context sources (T-150 C) -----------------------------------------------------------------------------------
+
+func _seed_context_sources() -> void:
+	_replies["source.list"] = _res({"sources": [
+		_source("b-harbour", "buildings", "Harbour blocks", {"object_count": 3}),
+		_source("w-river", "water", "Vltava", {"object_count": 1}),
+	]})
+	Session.fetch_sources()
+
+
+func test_context_sources_sit_under_their_kind_with_their_feature_counts() -> void:
+	_seed_context_sources()
+	var panel := await _make_panel()
+	var groups := _top_items(panel)
+	# Track, Terrain and Imagery come first; the context groups follow, Buildings then Water (Vegetation has no source).
+	assert_int(groups.size()).is_equal(5)
+	assert_str(groups[3].get_text(0)).is_equal("Buildings")
+	assert_str(groups[4].get_text(0)).is_equal("Water")
+	assert_int(groups[3].get_children().size()).is_equal(1)
+	assert_str(panel.row(LayersPanel.ROW_SOURCE, "b-harbour").get_text(0)).is_equal("Harbour blocks · 3 features")
+	assert_str(panel.row(LayersPanel.ROW_SOURCE, "w-river").get_text(0)).is_equal("Vltava · 1 feature")
+
+
+func test_a_context_group_has_no_row_without_a_source_of_its_kind() -> void:
+	_seed_fixture()
+	var panel := await _make_panel()
+	assert_object(panel.row(LayersPanel.ROW_LAYER, "buildings")).is_null()
+	assert_object(panel.row(LayersPanel.ROW_LAYER, "vegetation")).is_null()
+	assert_object(panel.row(LayersPanel.ROW_LAYER, "water")).is_null()
+
+
+func test_the_context_eyes_are_disabled_with_the_not_shown_tooltip() -> void:
+	_seed_context_sources()
+	var panel := await _make_panel()
+	var harbour := panel.row(LayersPanel.ROW_SOURCE, "b-harbour")
+	assert_bool(harbour.is_button_disabled(0, 0)).is_true()
+	assert_str(_eye_tip(harbour)).is_equal("Not shown in the 3D view yet")
+	var group := _top_items(panel)[3]
+	assert_bool(group.is_button_disabled(0, 0)).is_true()
+	assert_str(_eye_tip(group)).is_equal("Not shown in the 3D view yet")
+
+
+func test_a_context_tooltip_gives_its_feature_count_in_the_singular_and_the_plural() -> void:
+	_seed_context_sources()
+	var panel := await _make_panel()
+	assert_str(panel.row(LayersPanel.ROW_SOURCE, "b-harbour").get_tooltip_text(0)).is_equal("Harbour blocks\n3 features")
+	assert_str(panel.row(LayersPanel.ROW_SOURCE, "w-river").get_tooltip_text(0)).is_equal("Vltava\n1 feature")
+
+
+func test_a_disabled_context_eye_draws_its_icon_in_the_dimmed_colour_on_both_presets() -> void:
+	_seed_context_sources()
+	var panel := await _make_panel()
+	var host := panel.get_parent() as Control
+	for theme_path in [_THEME, _SANDBOX_THEME]:
+		host.theme = load(theme_path) as Theme
+		await _settle()
+		var texture := panel.row(LayersPanel.ROW_SOURCE, "b-harbour").get_button(0, 0)
+		assert_object(texture).append_failure_message("%s: the disabled eye draws the plain icon" % theme_path).is_not_same(Ribbon.load_icon("eye_open"))
+		var dimmed := (load(theme_path) as Theme).get_color("dimmed", "LayersPanel")
+		_assert_pixels_in(texture, dimmed, theme_path)
+		_assert_alpha_of(texture, Ribbon.load_icon("eye_open"), theme_path)
+
+
+func test_a_missing_eye_icon_is_dimmed_to_no_icon() -> void:
+	var panel := await _make_panel()
+	assert_object(panel._dimmed_icon("no_such_eye_icon", Color.RED)).is_null()
+	assert_object(panel._dimmed_icon("no_such_eye_icon", Color.RED)).is_null()
+
+
+func test_the_dimmed_eye_icon_is_tinted_once_and_shared_by_the_rows_of_its_colour() -> void:
+	_seed_context_sources()
+	var panel := await _make_panel()
+	var harbour := panel.row(LayersPanel.ROW_SOURCE, "b-harbour").get_button(0, 0)
+	assert_object(panel.row(LayersPanel.ROW_SOURCE, "w-river").get_button(0, 0)).is_same(harbour)
+	assert_object(_top_items(panel)[3].get_button(0, 0)).is_same(harbour)
+	EventBus.source_list_changed.emit()
+	await _settle()
+	assert_object(panel.row(LayersPanel.ROW_SOURCE, "b-harbour").get_button(0, 0)).is_same(harbour)
+
+
+func test_an_enabled_eye_keeps_the_plain_icon() -> void:
+	_seed_fixture()
+	var panel := await _make_panel()
+	assert_object(panel.row(LayersPanel.ROW_SOURCE, "t-coarse").get_button(0, 0)).is_same(Ribbon.load_icon("eye_open"))
+
+
+func test_a_press_on_a_context_group_eye_changes_no_layer() -> void:
+	_seed_context_sources()
+	Session.layers().define("buildings", "Buildings")
+	var panel := await _make_panel()
+	var before := Session.layers().layers()
+	await panel.press_eye(panel.row(LayersPanel.ROW_LAYER, "buildings"))
+	assert_bool(Session.layers().is_visible("buildings")).append_failure_message("the press hid the context layer").is_true()
+	assert_array(before).is_equal(Session.layers().layers())
+
+
+func test_a_press_on_a_context_eye_sends_nothing() -> void:
+	_seed_context_sources()
+	var panel := await _make_panel()
+	await panel.press_eye(panel.row(LayersPanel.ROW_SOURCE, "b-harbour"))
+	assert_bool(_requests.has("source.update")).is_false()
+	assert_bool(Session.sources()[0].get("shown", false)).is_true()
+
+
+func test_removing_a_context_source_asks_for_it_like_a_terrain_source() -> void:
+	_seed_context_sources()
+	var panel := await _make_panel()
+	panel.remove_requested.connect(_record_removal)
+	panel.open_context_menu(panel.row(LayersPanel.ROW_SOURCE, "w-river"), Vector2(20.0, 20.0))
+	panel.context_menu().id_pressed.emit(0)
+	panel.remove_requested.disconnect(_record_removal)
+	assert_array(Array(_removed)).contains_exactly(["w-river"])
+	panel.context_menu().hide()
