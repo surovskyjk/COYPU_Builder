@@ -334,7 +334,7 @@ kernel.
 
 **M4 run order:** T-145 → T-141 (with T-149 first, 2026-12-03) → T-157 → T-142 → T-143 → T-144 → T-146 A → T-158 → T-146 B and C (with the run picker and the new diagnostics defaults) → M5. T-157 carries the backend edits both panels need; the panels run one after the other because both change the shell, `Session` and `EventBus` (2026-12-03).
 
-### P1.M5 — Context models · `planned`
+### P1.M5 — Context models · `in progress` (2026-12-06)
 
 *Goal:* the corridor sits among its surroundings. Buildings, vegetation and water bodies import from a file or
 from an open-data source, through M3's import framework, and every object keeps its GUID through re-import
@@ -356,15 +356,26 @@ and save (ADR 0009).
 - **Order:** buildings first. T-150 (the vector-import core) → T-151 (buildings) → T-152 (vegetation) and T-153
   (water) → T-154 (both open-data providers) → T-155 (the client scene) → T-156 (re-import and lifecycle).
 
+**Decision (the user, 2026-12-06):** the OSM source is the public Overpass server, used gently. The default is
+`overpass-api.de`, which is queried only when the user asks, in 3 km boxes one at a time, cached, with the app
+identified, and with backoff on 429 and 504. The server can be changed in Settings (T-154 C).
+
+**Parallel plan (architect, 2026-12-06):** parts that touch different layers run at once, in git worktrees,
+and land one at a time after verification and review:
+1. T-150 A;
+2. T-150 B ∥ T-150 C ∥ T-151 A;
+3. T-151 B ∥ T-152 ∥ T-153 ∥ T-154 A/B ∥ T-155 A;
+4. T-154 C, T-155 B/C and T-156.
+
 | Task | Title | Status | Depends on |
 |---|---|---|---|
 | T-150 | Vector import core: GeoPackage, GeoJSON, Shapefile and OSM XML readers into GUID-tagged context features, classified by kind (an OSM tag table), draped on the bare-ground terrain and served per 512 m tile (`context.tiles`, `context.tile`); the import dialog and the Layers panel learn the three kinds — [task_150](docs/tasks/task_150_vector_import_core.md) | `specified` (2026-12-05; Parts A, B, C) | T-130, T-132 |
-| T-151 | Buildings: footprints → LOD1 extrusion, the height by the fallback chain of 2026-12-04 (attribute → DMP 1G − DMR 5G inside the footprint → floors × 3 m → 9 m), with the rule recorded per building; CityGML / CityJSON LOD1–2 files | `planned` | T-150, T-139 |
-| T-152 | Vegetation: woodland polygons → a canopy volume at a distance (height from the surface model when there is one) and instanced low-poly trees near the track (the user, 2026-12-04); single trees from points | `planned` | T-150 |
-| T-153 | Water bodies: polygons → water surfaces at a terrain-derived level; streams and rivers from lines | `planned` | T-150 |
-| T-154 | Open-data providers for context: ČÚZK ZABAGED / RÚIAN and OpenStreetMap together, behind one provider interface (the user, 2026-12-04); cached, bounded, licence-tagged | `planned` | T-150 |
-| T-155 | Client context scene: one layer per class, instancing, distance culling, attribution | `planned` | T-142, T-151, T-152, T-153 |
-| T-156 | Re-import and lifecycle: match on source keys, keep GUIDs, added/changed/removed report; context features in `.coypub` | `planned` | T-145, T-150 |
+| T-151 | Buildings: footprints → LOD1 extrusion, the height by the fallback chain of 2026-12-04 (attribute → DMP 1G − DMR 5G inside the footprint → floors × 3 m → 9 m), with the rule recorded per building; CityGML / CityJSON LOD1–2 files; the shared `context.mesh` — [task_151](docs/tasks/task_151_buildings.md) | `specified` (2026-12-06; Parts A, B) | T-150, T-139 |
+| T-152 | Vegetation: woodland polygons → a canopy volume at a distance (height from the surface model when there is one) and instanced low-poly trees near the track (the user, 2026-12-04); single trees from points — [task_152](docs/tasks/task_152_vegetation.md) | `specified` (2026-12-06) | T-150 |
+| T-153 | Water bodies: polygons → water surfaces at a terrain-derived level; streams and rivers from lines — [task_153](docs/tasks/task_153_water.md) | `specified` (2026-12-06) | T-150 |
+| T-154 | Open-data providers for context: ČÚZK ZABAGED / RÚIAN and OpenStreetMap together, behind one provider interface (the user, 2026-12-04); cached, bounded, licence-tagged; the public Overpass server, used gently (the user, 2026-12-06); the shared HTTP helpers (F49) — [task_154](docs/tasks/task_154_providers.md) | `specified` (2026-12-06; Parts A, B, C) | T-150 |
+| T-155 | Client context scene: one layer per class, instancing, distance culling, attribution, picking into the Inspector with the height rule in words — [task_155](docs/tasks/task_155_context_scene.md) | `specified` (2026-12-06; Parts A, B, C) | T-142, T-143, T-150, T-151, T-152, T-153 |
+| T-156 | Re-import and lifecycle: match on source keys, keep GUIDs, added/changed/removed report; context features in `.coypub`; provider snapshots and offline open (F58); an open never changes the model silently; per-object overrides (hide, building height) that survive a re-import; unavailable sources listed (F60) — [task_156](docs/tasks/task_156_reimport_lifecycle.md) | `specified` (2026-12-06; Parts A, B) | T-145, T-150, T-154, T-155 A |
 
 **Exit criteria.** Around the Kralupy corridor, buildings, vegetation and water bodies import both from a
 file and from an open-data source, and render at 60 fps with per-class layer toggles · every object's GUID
