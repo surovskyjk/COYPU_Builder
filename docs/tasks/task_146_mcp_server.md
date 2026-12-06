@@ -1421,3 +1421,186 @@ The token appeared in no output or log.
 2. The defaults equal the table, and a saved value still wins.
 3. No regressions: the client suite with executed equal to declared and 0 orphans; the timeline capture
    shots, now with the picker; the T-141 focus guard unchanged.
+
+### Part D — decisions after the first round (the architect, 2026-12-05)
+
+The first round is green: client 1054/1054, and every mutant but one equivalent mutant was killed. The
+defaults, the single bind path (`_bind_run` for the first run and for every choice), the choice's lifetime and
+its fallback are accepted.
+
+**The layout is not.** At 1280×680 the picker sits beside the readout, and it gets 42 px in Engineering and
+38 px in Sandbox: little more than its arrow. The readout already shows the run's name (`_name_label`), the
+same text the picker shows, so the picker duplicates it.
+
+**The fix round (one worker).**
+1. **The picker takes the place of the readout's run-name label.**
+   - It shows the bound run's name with the same fallbacks: the run's name, then the trainset's, then
+     "Run n".
+   - It gets the name label's share of the row and its fitting rules. Below the room the name needed, it
+     clips its text but stays visible and usable, at the least room for its arrow and a few characters.
+   - `_name_label` and its hiding rule go.
+   - With one run, the picker shows the name in the readout's own text style: flat, with no frame and no
+     arrow, and disabled. A single-run project then looks as it did before Part D.
+   - With none, the readout shows no name, as before Part D, not "No run".
+   - With two or more, it shows its frame and arrow.
+2. **The rate and the loop survive a run change.** A rebind keeps the controller's rate and loop setting,
+   and only the clock goes to 0, paused. A reload of the project resets them, as today.
+3. **A failed rebind** leaves the picker on the run that is still bound, and the status bar says why
+   ("The run could not be loaded: …"). Add a test for it.
+4. **A refresh that keeps the chosen run keeps it.** Add a test that kills a mutant which drops the choice on
+   every `runs_changed`.
+5. **Layout tests.**
+   - At 1280×680, in both presets, the picker gets at least the width of its arrow plus about six characters
+     (state the number), and nothing overflows.
+   - The T-141 tests for the readout's spacing still pass, rewritten for the picker in place of the name.
+
+**Accepted as they are.**
+- One cached `trainset.get` per run, for the tooltips.
+- Choice tests by click, because keys do not reach an open popup in a headless run.
+- The stale-request guard in `_wire_playback`.
+- The Diagnostics capture, which names no limit.
+
+**Acceptance (the fix round).**
+1. Each item has a test that fails without it.
+2. The client suite runs isolated, with executed equal to declared and 0 orphans.
+3. The reviewer judges the `timeline` and `timeline_1600` captures, the `diagnostics` capture, and a capture
+   with the two-run Kralupy `.coypu` at 1280 and 1600 wide.
+
+### Part D — the picker's place, second round (the architect, 2026-12-05)
+
+The fix round is done except for item 5. Items 2–4 each have a test that kills its mutant, and the client suite
+runs isolated: 1061 of 1061 executed, 0 orphans. The only failures are the two fit cases.
+
+**Measured: the readout has no room for the picker.**
+- At 1280×680, the transport row before the name takes about 610 px of the 680 px slot in Engineering, and
+  about 634 px in Sandbox.
+  - The five transport buttons are 38 px wide (40 px in Sandbox): the ribbon's button frame around a 28 px
+    minimum.
+  - The rate menu is 84 px wide.
+  - Then come the loop button and the three fixed-width values.
+- The picker needs at least 80 px: its arrow and six characters. The bar would overflow by 46 px in
+  Engineering and by 38 px in Sandbox.
+- **Rejected: shrinking the transport buttons.** They would stop matching the ribbon, and the larger
+  targets that Sandbox exists for would be lost.
+
+**Decision: the picker is the scrub row's header, like a track header beside its lane.**
+1. **The row.** The bar's second row becomes `[picker][scrub]`. The picker sits at the left, at the top of
+   the row. The scrub takes the rest.
+   - The bar's own spacing is unchanged.
+   - The scrub keeps its own coordinates, so stop markers, hover and drag work as before.
+2. **The width.** The picker is exactly as wide as the five transport buttons above it, gaps included, but
+   never narrower than its minimum: the arrow and six characters, computed from the theme.
+   - It is measured whenever the theme or the icon size changes.
+   - Its left edge lines up with the first transport button's.
+   - A longer name clips with an ellipsis; the popup shows each name in full.
+3. **The look.**
+   - With two or more runs, it uses the theme's own OptionButton frame, like the rate menu: `PICKER_PAD_PX` goes.
+   - With one run, it is flat, as this round made it.
+   - With no run, it is hidden along with the scrub, and the hint shows as before.
+4. **The readout goes back to T-141:** time, station and speed, with no name cell.
+5. **Kept from this round:** items 2–4 and their tests, the minimum computed from the theme, the public
+   `refresh_picker()` with `UiShell.refresh_run_picker()`, and the rate and loop carried over in `_bind_run`.
+   - **The refusal of a run that names no alignment or trainset:** a run the app cannot play now says so.
+   - **The failure reason taken from `EventBus.backend_error`:** the reviewer checks whether an unrelated
+     error can stand in for it.
+
+**Acceptance.**
+1. **The fit, at 1280×680 and at 1600×900, in both presets.**
+   - The bar fits its slot.
+   - The picker's width equals the transport buttons' column, or its minimum if that is larger.
+   - Its left edge lines up with the first button's.
+   - The scrub keeps at least 60 % of the row's width.
+   - Nothing overflows.
+2. **The readout:** the T-141 spacing tests pass as they did before Part D.
+3. **Mutant tests:**
+   - one that kills a picker that does not follow the column (for example, one at its minimum);
+   - one that kills a picker shown with no run.
+4. **The client suite** runs isolated, with executed equal to declared, no failures and 0 orphans.
+5. **The reviewer** judges the `timeline`, `timeline_1600` and `diagnostics` captures.
+
+### Part D — review decisions (the architect, 2026-12-05)
+
+The second round is green: client 1064 of 1064 executed, 0 orphans, in the architect's isolated run. Ten
+mutants were killed. The review passed it with findings, no blocker. The picker lines up under the five
+transport buttons at 1280 and 1600, in both presets. With one run it reads as the run's name, and the defaults
+match the table.
+
+**The fix round (one worker).**
+1. **A first run the app cannot play no longer hides the others** (review F1, should-fix).
+   - Today `_wanted_run()` falls back to `runs[0]`. A `.coypu` whose first vehicle is not in the catalogue
+     therefore leaves nothing bound and the picker hidden, although run 2 can be played.
+   - **The change:** without a valid choice, `_wanted_run()` takes the first run that names an alignment and
+     a trainset. Only when none does is the first run tried, so the status bar still says why.
+   - In the picker, a run that names no alignment or trainset is a disabled item. Its tooltip says why:
+     "This run has no trainset." or "This run has no alignment."
+   - A refused run is not tried again on each `runs_changed`. It is tried again only when its summary's
+     `alignment_id` or `trainset_id` changes, so the status line is not repeated.
+   - **Tests:**
+     - a project whose run 0 has no trainset binds run 1 and lists both, with run 0 disabled;
+     - a refused run is not retried on a `runs_changed` that leaves it unchanged.
+2. **The flat name starts under the first icon** (review UI note 5). With one run, the picker's left content
+   margin is the first transport button's icon inset, read from the button. The name's first glyph then starts
+   where the icon does, ±1 px, in both presets. Test it.
+3. **The tests the review asked for** (F5):
+   - **The floor:** a test in which the picker's least width binds (for example, a small icon size), so that
+     a mutant with a floor of 0 is killed.
+   - **The failed rebind:** the test pins the backend's own reason after "The run could not be loaded: ".
+   - **The preset switch:** a test that the flat picker takes the new preset's readout colour.
+   - **Names and spacing:** rename `test_a_click_on_the_picker_and_a_key_choice_say_which_run_to_bind` (it
+     uses a click), and fix the single blank line in `test_playback.gd`.
+4. **`client/README.md`** describes the picker as the scrub row's header and no longer describes the name
+   cell (F3).
+5. **The Diagnostics capture shows the limits again** (F4). Under the new defaults no shot colours the track.
+   - Add one shot, gradient on the limits scale, at the time the train is on the steepest stretch (about km
+     16.5, where the gradient is beyond 40 ‰). Find that time from the run table with a script in scratch.
+   - The architect runs the capture.
+
+**Accepted as they are.**
+- The failure reason taken from `EventBus.backend_error` (F2). It is emitted in the failing fetch's own call
+  stack, and a superseded wiring is dropped first.
+- `_text_of` in two files (F6).
+- No caption on the picker, and no busy state during a rebind, which is shorter than a second.
+- The scrub is about a third narrower at 1280: the trade-off decided in the second round.
+
+**Recorded:** F74. The picker has no keyboard path, because the T-141 focus guard keeps it `FOCUS_NONE`. A
+shortcut belongs in a later task.
+
+**Acceptance.**
+1. Each item has a test that fails without it, proven by a scripted mutation.
+2. The client suite runs isolated, with executed equal to declared and 0 orphans.
+3. The architect's `diagnostics` capture shows red or amber on the steep stretch. A one-run timeline capture
+   shows the name starting under the first icon.
+
+### Part D — verified (the architect, 2026-12-06)
+
+The review fix round is done, and the architect verified it.
+- **The client suite** runs isolated: 1073 of 1073 executed, 0 failures, 0 orphans. The backend is
+  unchanged.
+- **Each review item has a test that kills its mutant:**
+  - the fallback to the first playable run;
+  - the retry guard, and its reset by a choice;
+  - the disabled items;
+  - the flat name's inset;
+  - the least-width floor;
+  - the restyle on a theme change;
+  - the backend's own reason in the status line.
+
+  One mutant survives, and it is equivalent: the icon inset re-measured by size only, which gives the same
+  result while the icons are left-aligned.
+- **The windowed checks** (the architect's captures, isolated runtime folder, no record left behind):
+  - **`diagnostics_gradient_limits_steep`:** the track is red, with amber either side, on the stretch beyond
+    40 ‰ near km 16.5. The legend reads "over the limit (40.0 ‰)".
+  - **A one-run project, Sandbox:** the run's name is flat and starts under the first transport icon.
+  - **A copy of the Kralupy project whose first vehicle is not in the catalogue:** the app binds the second
+    run ("Generic BEMU"), and the picker lists both. Before the fix this capture aborted.
+- **The reviewer's captures** at 1280×680 and 1600×900, in both presets: the picker spans the five
+  transport buttons exactly.
+- **Found on the way:**
+  - The flat picker took its colour from the time label, which is stale while a theme change reaches the
+    bar. It now reads the bar's own theme.
+  - `test_capture_scenario.gd` counts the Diagnostics shots, so it moved from 7 to 8 shots. It now pins the
+    new shot.
+
+**Done** as `02fcb1d` (2026-12-06), after a fast-forward onto the user's `7f6a88a`.
+- **CI is green on all three jobs:** client 1073 of 1073; backend 1461 on Ubuntu and 1465 on Windows.
+- **With Part D, T-146 is complete.**
