@@ -499,3 +499,47 @@ Decisions on the open points:
 3. **Hole and containment tests probe a ring's first vertex,** not its representative point. The
    representative point of an enclosing ring can fall inside a ring it encloses, which gave the wrong depth.
    A nested-exteriors test pins it.
+
+### Fix round 1, re-review (Sonnet, 2026-12-06): FAIL, and decisions for fix round 2
+
+Round 1 is committed (c0457ed): the hold arrived after the commit. The re-review confirmed that every
+first-review probe is now refused fast. It failed the round on two crash-class holes and one correctness bug,
+each reproduced by a probe:
+
+- **A relation's expansion is unbounded.** A 0.5 MB file whose relation repeats one 5 000-node way 4 000
+  times took 22 s and 2 GB before the vertex limit fired.
+- **Ring nesting is quadratic.** 8 000 concentric rings in one Shapefile record, a 672 KB file, took 94 s and
+  3.4 GB.
+- **Touching rings.** A valid hole or nested ring that touches its parent at its own first vertex gets the
+  wrong host or depth.
+
+Decisions for fix round 2:
+
+1. **Relations.** Repeated member references are de-duplicated. The member ways' node references are then
+   summed before any expansion and refused over `MAX_FEATURE_VERTICES`.
+2. **Nesting.**
+   - Envelope candidates are counted first and refused over `MAX_NESTING_PAIRS = 1 000 000`.
+   - The predicate runs vectorised on the candidate arrays.
+   - The Shapefile per-feature vertex check runs before any ring is built.
+   - Refusals keep their limit's name and value.
+3. **Touching rings.** A candidate pair is `intersects`. A probe `within` the shell is inside; a probe on the
+   shell's boundary is decided by `covers(shell, ring)`. Tests cover the touching hole, island and nested
+   ring in both readers.
+4. **OSM memory.**
+   - A way with fewer than two references is not stored.
+   - Each stored way and relation counts at least 1 against `MAX_VERTICES`.
+   - A way keeps only the tag keys its classification reads, plus at most 32 others.
+5. **Ids and order.** A repeated node, way or relation id is refused. A way that names an unseen node adds the
+   hint that OSM XML must list nodes before ways and relations; T-154 C asks Overpass for one sorted output.
+6. **Same-kind outer ways** are consumed, so a lake relation does not import its outer way again. Inner ways
+   keep round 1's rule.
+7. **Smaller fixes.**
+   - The `.shx` and `.shp` walks stop at `min(shapes, records)`.
+   - `signed_area` is computed once per ring.
+   - The dead backward join branch goes.
+   - pyshp's warning capture runs under a lock.
+   - An unknown shape type is named.
+   - The unused `_landuse_subclass` goes.
+8. **Tests.** Each of the re-review's 16 surviving mutations gets a killing test, among them a privacy test
+   that the pyshp note carries no part of the temp folder. The 20 000-way timing test becomes a linearity
+   ratio, because it ran at 4.4–4.8 s against a 5 s bound under load.

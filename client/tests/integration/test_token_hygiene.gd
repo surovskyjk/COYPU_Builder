@@ -2,8 +2,8 @@ extends GdUnitTestSuite
 ## T-126 acceptance 6-8: the session token reaches the client through the backend's startup line or its
 ## discovery record only, never appears in the client's output, and attach mode works through the discovery
 ## record. Real backends are spawned; the tokens are the real, generated ones. The backend's stderr is
-## checked by `backend/tests/test_ipc_security.py::test_cli_serve_end_to_end`: a pipe read in Godot blocks
-## when the backend has written nothing, so the client cannot drain it safely.
+## checked by `backend/tests/test_ipc_security.py::test_cli_serve_end_to_end`. The supervisor drains both pipes
+## without blocking (T-159), and a failure log replaces the token with `<token>`: see `test_supervisor_pipes.gd`.
 
 const _READY_TIMEOUT_SEC := 20.0
 const _POLL_STEP_SEC := 0.05

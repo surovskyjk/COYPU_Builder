@@ -20,6 +20,10 @@ Status: accepted (2026-09-06)
   ADR 0010), sends `session.hello` with it, heartbeats every 2 s, restarts on loss. `--attach` (optionally with
   `--backend-url`) attaches to an externally started backend through its discovery record
   (`docs/protocol/attach.md`).
+- Pipes (amended 2026-12-06, T-159, F77): the supervisor drains both of the backend's pipes, stdout and stderr,
+  without blocking, every frame, into a 64 KiB ring. An unread pipe blocks the child after about 4 KiB. The ring
+  is kept as a log, with the token scrubbed, when the backend dies, fails to start or stops answering. The
+  backend writes nothing to stderr per request.
 - `protocol/messages.py` (msgspec Structs) is the single source of truth; `tools/gen_protocol_docs.py` renders
   `docs/protocol/ipc.md` and CI fails when it is stale.
 

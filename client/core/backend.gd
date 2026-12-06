@@ -331,7 +331,7 @@ func _handle_connection_lost() -> void:
 	_fail_all_pending()
 
 	if not _attach_mode and _supervisor != null:
-		_supervisor.stop()
+		_supervisor.stop(_supervisor.is_running())
 
 	if not _attach_mode and _reconnect_attempt >= _RECONNECT_BACKOFF_SEC.size():
 		_set_state(State.FAILED)

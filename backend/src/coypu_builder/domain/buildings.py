@@ -228,8 +228,7 @@ def suggested_attribute_names(names: Iterable[str]) -> tuple[str | None, str | N
 
 def building_levels(vertex_heights: np.ndarray, height_m: float) -> tuple[float, float]:
     """`(foot, roof)`: the block's base at the lowest draped vertex of its footprint, and its roof at the
-    median
-    vertex height plus `height_m`."""
+    median vertex height plus `height_m`."""
     heights = np.asarray(vertex_heights, dtype=np.float64)
     heights = heights[np.isfinite(heights)]
     if heights.size == 0:

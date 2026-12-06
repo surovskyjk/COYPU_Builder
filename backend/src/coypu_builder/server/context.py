@@ -33,11 +33,16 @@ MAX_FRAME_BYTES = 15 * 1024 * 1024  # a frame over this is refused: the client's
 FEATURE_HEADER_BYTES = 256  # an estimate of one feature's share of the JSON header, checked before the drape
 INDEX_OFF_LOOP_FEATURES = 5_000  # an index of more features is built in a worker thread
 # Upper bounds for the frame of `context.mesh`, per vertex and per feature, before anything is built. A wall
-# takes 4 vertices (24 bytes each) and 6 indices (4 bytes each) per edge, one edge per vertex at most: 120
-# bytes. A roof takes 3 vertices and 3 indices per triangle, one triangle per vertex at most: 84 bytes. The
+# takes 4 vertices (24 bytes each: a position and a normal) and 6 indices (4 bytes each) per edge, one edge
+# per vertex at most: 120 bytes. A roof takes 3 vertices (24 bytes) and 3 indices (12 bytes) per triangle,
+# and a repaired ring can give about 2 triangles per vertex: 168 bytes. The total is 288 bytes per vertex. The
 # object summary is well under 512 bytes of JSON.
-MESH_BYTES_PER_VERTEX = 204
+MESH_BYTES_PER_VERTEX = 288
 MESH_BYTES_PER_FEATURE = 512
+# The memory of one object summary in a baked mesh, which the cache holds: measured on 5 000 synthetic
+# buildings with 36-character GUIDs, by the deep size of their dicts, as 655 bytes for an ATTRIBUTE rule, 613
+# for FLOORS and 469 for DEFAULT. The constant takes the largest, rounded up.
+OBJECT_SUMMARY_BYTES = 700
 MESH_BAKE_DEADLINE_S = 20  # a tile's mesh bake is refused past this, checked between buildings
 CONTEXT_ORDER = tuple(sorted(kind.value for kind in CONTEXT_KINDS))
 _GEOMETRY_RANK = {GeometryType.POLYGON: 0, GeometryType.LINE: 1, GeometryType.POINT: 2}
@@ -242,21 +247,23 @@ def drape_tile(
 
 @dataclass(frozen=True, eq=False)
 class BakedMesh:
-    """A baked `context.mesh` answer: its JSON body and its blobs. Its size is its blobs' bytes, so the draped
-    tiles' byte cap counts the meshes too (T-151, Part A)."""
+    """A baked `context.mesh` answer: its JSON body and its blobs. Its size is its blobs' bytes and its object
+    summaries' memory, so the draped tiles' byte cap counts the meshes too (T-151, Part A and fix 2)."""
 
     body: dict[str, Any]
     blobs: dict[str, np.ndarray]
 
     @property
     def nbytes(self) -> int:
-        return sum(int(array.nbytes) for array in self.blobs.values())
+        summaries = len(self.body.get("objects", ()))
+        return sum(int(array.nbytes) for array in self.blobs.values()) + OBJECT_SUMMARY_BYTES * summaries
 
 
 @dataclass(frozen=True, eq=False)
 class MeshRefusal:
-    """A tile whose bake overran MESH_BAKE_DEADLINE_S. It is cached under the context fingerprint, so a
-    repeated request is refused without baking again; a new fingerprint clears it."""
+    """A tile whose bake overran MESH_BAKE_DEADLINE_S, or whose frame is over MAX_FRAME_BYTES. It is cached
+    under the context fingerprint, so a repeated request is refused without baking again; a new fingerprint
+    clears it."""
 
     message: str
 

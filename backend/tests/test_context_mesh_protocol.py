@@ -6,7 +6,9 @@ source with its height settings. Synthetic footprints only, written by the test.
 from __future__ import annotations
 
 import asyncio
+import re
 import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -15,16 +17,24 @@ import pytest
 from websockets.asyncio.client import connect
 
 from coypu_builder import PROTOCOL_VERSION
+from coypu_builder.domain.context import ContextFeature, GeometryType
 from coypu_builder.domain.crs import BasePoint
 from coypu_builder.domain.sources import SourceKind
+from coypu_builder.domain.terrain_surface import TerrainStack
 from coypu_builder.io.mesh.context_mesh import MESH_BUILDERS
 from coypu_builder.io.sources import registry
 from coypu_builder.io.terrain import register_builtin_readers
 from coypu_builder.io.vector import register_vector_readers
 from coypu_builder.protocol.messages import METHODS, Envelope, Stability
 from coypu_builder.server import handlers, serve
-from coypu_builder.server.codec import decode_frame, encode_frame, unpack_blob
-from coypu_builder.server.context import MAX_FRAME_BYTES, BakedMesh
+from coypu_builder.server.codec import decode_frame, encode_frame, frame_size, unpack_blob
+from coypu_builder.server.context import (
+    MAX_FRAME_BYTES,
+    OBJECT_SUMMARY_BYTES,
+    BakedMesh,
+    ContextItem,
+    drape_features,
+)
 from coypu_builder.server.session import ContextCache, ProjectState
 from fixtures.synthetic.vector import write_geojson
 from test_context_tiles import _call, _import, _open
@@ -335,6 +345,16 @@ async def _wait_until(predicate, seconds: float = 10.0) -> None:
     raise AssertionError("the condition was not reached in time")
 
 
+async def _hide_then_request(ws, source_id: str) -> None:
+    """Hides a source and asks for a mesh while it is hidden. The cache then moves to the hidden
+    fingerprint, so that showing the source again is a new fingerprint: a toggle with no request in
+    between gives back the same fingerprint, and the cache of the shown state still holds."""
+    hidden, _ = await _call(ws, "h", "source.update", {"source_id": source_id, "shown": False})
+    assert hidden.type == "res", hidden.error
+    reply, _ = await _mesh(ws, "hidden")
+    assert reply.type == "res", reply.error
+
+
 # --- the shared bake, the re-check and the deadline (T-151 A, decision 4 and 5) -----------------------------
 
 
@@ -567,3 +587,166 @@ async def test_the_largest_synthetic_tile_fits_the_frame_cap(server_url, tmp_pat
     assert len(reply.result["objects"]) == 5000
     assert len(tail) < MAX_FRAME_BYTES
     assert {o["height_rule"] for o in reply.result["objects"]} == {"attribute"}
+
+
+# --- fix round 2: the deadline, the frame size, the refusals and the drape (T-151 A, items 2 to 4) ---
+
+
+async def test_the_builder_starts_with_twenty_seconds_of_deadline_to_spend(server_url, tmp_path, monkeypatch):
+    scene = _mixed_scene(tmp_path)
+    seen: list[float] = []
+    real = MESH_BUILDERS[SourceKind.BUILDINGS]
+
+    def spy(draped, context):
+        seen.append(context.deadline - time.monotonic())
+        return real(draped, context)
+
+    monkeypatch.setitem(MESH_BUILDERS, SourceKind.BUILDINGS, spy)
+    async with _connect(server_url) as ws:
+        await _open(ws)
+        await _import(ws, "i1", "buildings", scene)
+        reply, _ = await _mesh(ws, "m")
+    assert reply.type == "res", reply.error
+    assert len(seen) == 1 and 19.0 < seen[0] <= 20.0
+
+
+async def test_the_frame_size_the_server_checks_is_the_real_frame_less_the_request_id(
+    server_url, tmp_path, monkeypatch
+):
+    scene = _mixed_scene(tmp_path)
+    async with _connect(server_url) as ws:
+        await _open(ws)
+        imported = await _import(ws, "i1", "buildings", scene)
+        await _send_mesh(ws, "m")
+        raw = await asyncio.wait_for(ws.recv(), 10.0)
+        await _hide_then_request(ws, imported["source_id"])  # the cache moves to the hidden fingerprint
+        monkeypatch.setattr(handlers, "MAX_FRAME_BYTES", 1000)
+        monkeypatch.setattr(handlers, "mesh_bytes_estimate", lambda features: 0)
+        shown = {"source_id": imported["source_id"], "shown": True}
+        toggled, _ = await _call(ws, "h", "source.update", shown)
+        assert toggled.type == "res", toggled.error
+        refused, _ = await _mesh(ws, "m")  # a new shown fingerprint: baked, and over the small limit
+    envelope, tail = decode_frame(raw)
+    assert envelope.type == "res"
+    blobs = {blob.name: unpack_blob(tail, blob) for blob in envelope.blobs}
+    real_size = frame_size(envelope.result, blobs, method="context.mesh") + len("m")
+    assert len(raw) == real_size
+    assert refused.type == "err", refused.error
+    checked = int(re.search(r"would need (\d+) bytes", refused.error.message).group(1))
+    assert checked + len("m") == len(raw)
+
+
+async def test_two_requests_sharing_a_bake_that_is_refused_both_get_bad_params(
+    server_url, tmp_path, monkeypatch
+):
+    scene = _mixed_scene(tmp_path)
+    counter: list[int] = []
+    release = threading.Event()
+    started = threading.Event()
+    _spy(monkeypatch, counter, release=release, started=started)
+    monkeypatch.setattr(handlers, "MESH_BAKE_DEADLINE_S", 0)
+    async with _connect(server_url) as ws:
+        await _open(ws)
+        await _import(ws, "i1", "buildings", scene)
+        await _send_mesh(ws, "a")
+        await _wait_until(started.is_set)
+        await _send_mesh(ws, "b")
+        await asyncio.sleep(0.3)  # the second request waits on the first's bake
+        release.set()
+        first, _ = await _reply_for(ws, "a")
+        second, _ = await _reply_for(ws, "b")
+    for reply in (first, second):
+        assert (reply.type, reply.error.code) == ("err", "E_BAD_PARAMS")
+    assert counter == [1]
+
+
+async def test_a_bake_that_fails_once_is_released_and_the_next_request_bakes_again(
+    server_url, tmp_path, monkeypatch
+):
+    scene = _mixed_scene(tmp_path)
+    real = MESH_BUILDERS[SourceKind.BUILDINGS]
+    calls: list[int] = []
+
+    def flaky(draped, context):
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("the first bake fails")
+        return real(draped, context)
+
+    monkeypatch.setitem(MESH_BUILDERS, SourceKind.BUILDINGS, flaky)
+    async with _connect(server_url) as ws:
+        await _open(ws)
+        await _import(ws, "i1", "buildings", scene)
+        first, _ = await _mesh(ws, "a")
+        second, _ = await _mesh(ws, "b")
+    assert (first.type, first.error.code) == ("err", "E_INTERNAL")
+    assert second.type == "res", second.error
+    assert calls == [1, 1]
+
+
+async def test_an_oversize_frame_is_refused_and_the_refusal_is_cached(server_url, tmp_path, monkeypatch):
+    scene = _mixed_scene(tmp_path)
+    counter: list[int] = []
+    _spy(monkeypatch, counter)
+    monkeypatch.setattr(handlers, "mesh_bytes_estimate", lambda features: 0)
+    monkeypatch.setattr(handlers, "MAX_FRAME_BYTES", 1000)
+    async with _connect(server_url) as ws:
+        await _open(ws)
+        await _import(ws, "i1", "buildings", scene)
+        first, _ = await _mesh(ws, "a")
+        second, _ = await _mesh(ws, "b")
+    for reply in (first, second):
+        assert (reply.type, reply.error.code) == ("err", "E_BAD_PARAMS")
+        assert "would need" in reply.error.message
+    assert counter == [1]
+
+
+async def test_a_cached_refusal_is_cleared_by_a_new_fingerprint(server_url, tmp_path, monkeypatch):
+    scene = _mixed_scene(tmp_path)
+    counter: list[int] = []
+    _spy(monkeypatch, counter)
+    monkeypatch.setattr(handlers, "MESH_BAKE_DEADLINE_S", 0)
+    async with _connect(server_url) as ws:
+        await _open(ws)
+        imported = await _import(ws, "i1", "buildings", scene)
+        refused, _ = await _mesh(ws, "a")
+        assert (refused.type, refused.error.code) == ("err", "E_BAD_PARAMS")
+        monkeypatch.setattr(handlers, "MESH_BAKE_DEADLINE_S", 20)
+        await _hide_then_request(ws, imported["source_id"])
+        shown = {"source_id": imported["source_id"], "shown": True}
+        toggled, _ = await _call(ws, "h", "source.update", shown)
+        assert toggled.type == "res", toggled.error
+        again, _ = await _mesh(ws, "b")
+    assert again.type == "res", again.error
+    assert counter == [1, 1, 1]  # the refused bake, the hidden one, and the shown one, which bakes again
+
+
+def test_a_baked_mesh_counts_the_memory_of_its_object_summaries():
+    # The largest summary measured is 655 bytes (an ATTRIBUTE rule), see server/context.py.
+    assert OBJECT_SUMMARY_BYTES >= 655
+    baked = BakedMesh({"objects": [{}] * 3}, {"walls.positions": np.zeros(75, dtype=np.float64)})
+    assert baked.nbytes == 600 + 3 * OBJECT_SUMMARY_BYTES
+
+
+class _Ground:
+    def __init__(self, height: float):
+        self.height = height
+
+    def heights(self, e, n):
+        return np.full(np.asarray(e).shape, self.height, dtype=np.float64)
+
+    def bounds(self):
+        return (-1e9, -1e9, 1e9, 1e9)
+
+
+def test_the_drape_of_a_mesh_is_on_the_bare_ground_under_a_surface_model():
+    stack = TerrainStack((_Ground(115.0), _Ground(100.0)), surface_model=(True, False))
+    coords = np.array([[10.0, 10.0], [20.0, 10.0], [20.0, 20.0], [10.0, 20.0], [10.0, 10.0]])
+    feature = ContextFeature(
+        "b", GeometryType.POLYGON, coords, np.array([0], np.int32), np.array([0], np.int32), {},
+        (10.0, 10.0), "building",
+    )  # fmt: skip
+    draped = drape_features(
+        [ContextItem(SourceKind.BUILDINGS, "b", "s", feature)], stack, BasePoint(0.0, 0.0, 100.0)
+    )
+    assert np.allclose(draped[0].heights, 100.0)

@@ -39,7 +39,8 @@ allowed below.
     use.
   - **Limits:** a request waits up to 15 s for a slot. A rate refusal is HTTP 429, and too few resources is
     HTTP 504. `/api/status` shows the free slots.
-  - **The output:** `[out:xml]` with `out body; >; out skel qt;` gives a complete OSM XML graph.
+  - **The output:** `[out:xml]` with `(._; >;); out body qt;` gives a complete OSM XML graph in one output,
+    nodes first, then ways, then relations.
   - **The editing API** (`api.openstreetmap.org`) must not be used for this.
 
 ## Preconditions
@@ -59,7 +60,7 @@ allowed below.
 
 | Path | Part | Action |
 |---|---|---|
-| `backend/src/coypu_builder/io/providers/http.py` | A | new: one polite HTTP session, the User-Agent, timeouts, retry and backoff, a byte cap per response; the copies in the ČÚZK and Copernicus providers move here (F49) |
+| `backend/src/coypu_builder/io/providers/fetch.py` | A | new: one polite HTTP session, the User-Agent, timeouts, retry and backoff, a byte cap per response; the copies in the ČÚZK and Copernicus providers move here (F49) |
 | `backend/src/coypu_builder/io/providers/tiling.py` | A | new: splitting a clip region into request boxes, halving a box on demand |
 | `backend/src/coypu_builder/io/providers/wfs.py` | A | new: WFS 2.0 GetFeature with BBOX, paging, the GeoJSON or GML output into the cache |
 | `backend/src/coypu_builder/io/providers/cuzk_zabaged.py` | A | new: the ZABAGED provider, for vegetation and water |
@@ -76,9 +77,9 @@ allowed below.
 
 ### The shared fetch layer (Part A)
 
-- **The HTTP session** (`http.py`):
-  - **Identification:** `User-Agent: COYPU-Builder/<version> (+<the repository's public URL>)`. It
-    carries no user name, path or e-mail.
+- **The HTTP session** (`fetch.py`; a file name never contains "http", see Part A outcome):
+  - **Identification:** `User-Agent: COYPU-Builder/<version> (<provider> client)`. It carries no user
+    name, account, URL, path or e-mail (amended after Part A).
   - **Timeouts:** connect 10 s, read 60 s.
   - **The byte cap:** a response is refused above its cap (default 64 MiB), counted while it streams.
   - **Retries:** HTTP 429 and 503 are retried after 10 s, 30 s, then 60 s (or the `Retry-After` value when
@@ -175,13 +176,15 @@ allowed below.
   ```
   [out:xml][timeout:120][maxsize:268435456][bbox:S,W,N,E];
   ( <one nwr[...] clause per tag rule of T-150's osm table for the kind> );
-  out body; >; out skel qt;
+  (._; >;);
+  out body qt;
   ```
 
   The bbox is in WGS 84, from the box's corners through pyproj, widened to contain the box.
 - **The merge.** The box responses are merged into one `.osm` file, with elements deduplicated by type and
-  id. The merge is streaming, with the same defusedxml rules. That one file goes through T-150's OSM XML
-  reader, so no way is counted twice.
+  id. The merge is streaming, with the same defusedxml rules, and writes all nodes first, then ways, then
+  relations: T-150's reader refuses repeated ids and needs each node before the ways that name it (T-150 B,
+  fix round 2). That one file goes through the OSM XML reader, so no way is counted twice.
 
 ### The client (Part C)
 
@@ -285,3 +288,47 @@ allowed below.
   - the scheme table;
   - the merge;
   - the ODbL note.
+
+## Part A outcome and fix round 1 (architect, 2026-12-06)
+
+The worker's report: 69 new tests, 1930 passed with both extras and 1842 with `gis` only, six of six
+mutations killed. The live probe made 5 requests to `ags.cuzk.gov.cz` and confirmed:
+
+- **Type names** carry the prefix `ZABAGED_POLOHOPIS:`. The provider sends the prefixed name; `zabaged_type`
+  keeps the local name.
+- **Axis order:** positions are (E, N) with negative values, the EPSG:5514 authority order. So
+  `coordinate_order = "EN"` and no sign flip.
+- **Attribute names** differ in case between types (`FID_ZBG`, `fid_zbg`). The provider upper-cases every
+  name before writing.
+- **`TYP_VP`** is `TYP_VP_K` (a code) plus `TYP_VP_P` (text). Lakes, ponds and reservoirs are matched on the
+  text; the rest stays `water`. Only code 9 was observed.
+- **`TYPVEG`** is `TYPVEG_K`; `S` is a tree row.
+- **`VYSKA_K`** holds a height class, 1 to 4, not metres. The classes map to the middle of their ranges:
+  1 → 2 m (inferred, not observed), 2 → 5 m, 3 → 14 m, 4 → 24 m. `DRUH_K`: `L` broadleaf, `J` conifer,
+  `S` mixed.
+- **Feature ids** are `zabaged:<type>:<FID_ZBG>`, de-duplicated per type across boxes.
+
+Accepted deviations: `ProviderContext` gains `kind` and `attribute_scheme`, so the import uses the provider's
+scheme; the ČÚZK ATOM and Copernicus clients moved onto the shared layer with their names, timeouts and
+retry policies kept (F49); `test_terrain_providers` expects five providers.
+
+Fix round 1 decisions, binding:
+
+1. **No file name contains "http".** One of the privacy rules in `.gitignore` matches it on Windows, where
+   git ignores case, and the privacy rules stay absolute. So `io/providers/http.py` becomes `fetch.py` and
+   `tests/test_provider_http.py` becomes `test_provider_fetch.py`. No file is added with `-f`, and every
+   delta path passes `git check-ignore`.
+2. **The User-Agent** names the application and the provider, not the repository: the repository URL holds
+   the owner's account name. `COYPU-Builder/<version> (<provider> client)`, as the ATOM, WMTS and
+   Copernicus clients already send. A test asserts that it holds no `/` after the version, no `@` and no
+   `github`. Adding a contact URL later is the user's decision.
+3. **Paging is not confirmed.** In the probe, `startIndex=2` with `count=2` returned no features from a box
+   that holds 3. Re-probe with at most 8 requests, one at a time and at least 2 s apart, in the same box:
+   - `resultType=hits`;
+   - `count=2` with `startIndex` 0, 1 and 2;
+   - the same with `sortBy` on the id field.
+
+   Keep paging only if the pages are disjoint and together give every feature. Otherwise drop paging: a
+   box whose answer reaches `count` is halved, at most 3 times, and a box still full at the last level fails
+   the import with a message naming the type and the box. Report what the probe showed and which design
+   the code now uses.

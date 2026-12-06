@@ -6,6 +6,12 @@ extends Node
 ## restart it. The backend creates its own session token (ADR 0010); the token never goes on a command
 ## line, into a log line or to disk here: it is read from that line and kept in memory only, behind
 ## [method session_token].
+##
+## Both pipes are non-blocking and drained every frame (T-159): a backend that writes a lot to stderr or to
+## stdout cannot block on a full pipe, and a backend that prints nothing cannot freeze the frame loop. The
+## last [constant OUTPUT_RING_BYTES] of its output are kept. When it crashes, fails to start or is stopped
+## while it is wedged, they go to `backend-<stamp>-<pid>.log` in [member log_dir], with the session token
+## replaced by `<token>`.
 
 signal backend_ready(url: String)
 signal backend_failed(reason: String)
@@ -13,28 +19,52 @@ signal backend_crashed
 
 @export var host: String = "127.0.0.1"
 @export var port_wait_timeout_sec: float = 10.0
+## The folder failure logs are written to. Empty means [method default_log_dir]; tests point it at `user://`.
+## Never the runtime folder, which holds the token records.
+var log_dir := ""
 
 ## How long to wait after SIGTERM before escalating to SIGKILL on POSIX (see [method _kill_process_tree]).
 const _POSIX_KILL_GRACE_MSEC := 200
+## The most bytes one pipe gives up to the drain in one frame.
+const DRAIN_BYTES_PER_FRAME := 65536
+## The output a failure log and [method last_output] keep: the newest bytes, raw, both pipes interleaved.
+const OUTPUT_RING_BYTES := 65536
+## The tail of that output a failure reason carries.
+const REASON_TAIL_BYTES := 2048
+## How far past a cut the ring looks for a line boundary, so that a cut leaves no fragment of a line.
+const LINE_CUT_WINDOW_BYTES := 4096
+## How many failure logs are kept; the oldest go first.
+const KEPT_LOGS := 5
+const _LOG_PREFIX := "backend-"
+const _LOG_SUFFIX := ".log"
+
+static var _last_log_stamp_ms := 0
 
 var _pid: int = -1
 var _stdio: FileAccess
+var _stderr: FileAccess
 var _waiting_for_port := false
 var _wait_deadline_msec: int = 0
 var _confirmed_running := false
 var _token := ""
+var _output_token := ""  # the token the output is scrubbed of; kept after stop() until the next start()
 var _backend_pid: int = -1  # the backend interpreter's own pid from its startup line (not uv's)
+var _startup_pending := PackedByteArray()  # stdout bytes not yet ending in a newline, before the startup line
+var _output := PackedByteArray()  # the ring: the newest OUTPUT_RING_BYTES of what the backend wrote
 
 
 ## `executable` + `args` are the process to launch (e.g. `uv`, ["run", "--project", "<backend dir>",
 ## "coypu-builder-backend", "serve"]); `--port 0` is appended automatically.
 func start(executable: String, args: PackedStringArray) -> void:
 	stop()
-	var spawned := OS.execute_with_pipe(executable, build_args(args))
+	_output = PackedByteArray()
+	_output_token = ""
+	var spawned := OS.execute_with_pipe(executable, build_args(args), false)
 	if spawned.is_empty():
 		backend_failed.emit("failed to spawn '%s'" % executable)
 		return
 	_stdio = spawned["stdio"]
+	_stderr = spawned["stderr"]
 	_pid = spawned["pid"]
 	_waiting_for_port = true
 	_confirmed_running = false
@@ -65,6 +95,71 @@ static func parse_startup_line(line: String) -> Dictionary:
 	}
 
 
+## The first complete line of [param pending], up to and including its `\n`, and the bytes after it. `found`
+## is false while no newline has arrived; the bytes then stay pending.
+static func split_first_line(pending: PackedByteArray) -> Dictionary:
+	var end := pending.find(10)
+	if end == -1:
+		return {"found": false, "line": PackedByteArray(), "rest": pending}
+	return {"found": true, "line": pending.slice(0, end + 1), "rest": pending.slice(end + 1)}
+
+
+## [param ring] with [param bytes] appended, keeping only its last [param limit] bytes.
+static func bounded_ring(ring: PackedByteArray, bytes: PackedByteArray, limit: int) -> PackedByteArray:
+	var joined: PackedByteArray = ring.duplicate()
+	joined.append_array(bytes)
+	if joined.size() <= limit:
+		return joined
+	return tail_bytes(joined, limit)
+
+
+## The last [param count] bytes of [param bytes]. The cut moves past the first line boundary within
+## [constant LINE_CUT_WINDOW_BYTES] of it, so a cut leaves no fragment of a line; without one, it moves past any
+## UTF-8 continuation bytes, so it never begins inside a character.
+static func tail_bytes(bytes: PackedByteArray, count: int) -> PackedByteArray:
+	if bytes.size() <= count:
+		return bytes
+	var first := bytes.size() - count
+	var window_end := mini(bytes.size(), first + LINE_CUT_WINDOW_BYTES)
+	for index in range(first, window_end):
+		if bytes[index] == 10:
+			return bytes.slice(index + 1)
+	while first < bytes.size() and (bytes[first] & 0xC0) == 0x80:
+		first += 1
+	return bytes.slice(first)
+
+
+## [param bytes] with every occurrence of [param token] replaced by `<token>`. An empty token changes nothing.
+## Done on bytes, so a log holds exactly what the backend wrote, scrubbed.
+static func scrub_bytes(bytes: PackedByteArray, token: String) -> PackedByteArray:
+	var needle := token.to_utf8_buffer()
+	if needle.is_empty():
+		return bytes
+	var replacement := "<token>".to_utf8_buffer()
+	var scrubbed := PackedByteArray()
+	var index := 0
+	while index < bytes.size():
+		if _matches_at(bytes, index, needle):
+			scrubbed.append_array(replacement)
+			index += needle.size()
+		else:
+			scrubbed.append(bytes[index])
+			index += 1
+	return scrubbed
+
+
+## The backend's output as text: its last [constant OUTPUT_RING_BYTES], with the session token replaced by
+## `<token>`. For tests and diagnostics.
+func last_output() -> String:
+	return _text_of(scrub_bytes(_output, _output_token))
+
+
+## Test-only (T-159 `test_supervisor_pipes.gd`): appends [param bytes] to the output as if the backend had
+## written them.
+func append_output_for_test(bytes: PackedByteArray) -> void:
+	_append_output(bytes)
+
+
 ## The pid the backend reported in its startup line (the Python process, not the `uv` wrapper [member _pid]
 ## holds), or -1. Not a secret.
 func backend_pid() -> int:
@@ -84,7 +179,14 @@ func session_token() -> String:
 	return _token
 
 
-func stop() -> void:
+## Stops the backend, after one more drain of its output. With [param keep_log] the output is first written to
+## a log (a backend that stopped answering keeps its log); a plain stop writes none.
+func stop(keep_log: bool = false) -> void:
+	if _stdio != null:
+		_drain_stderr()
+		_read_stdout()
+	if keep_log:
+		write_output_log(_log_pid())
 	if is_running():
 		_kill_process_tree(_pid)
 	_remove_backend_record()
@@ -92,6 +194,8 @@ func stop() -> void:
 	_backend_pid = -1
 	_pid = -1
 	_stdio = null
+	_stderr = null
+	_startup_pending = PackedByteArray()
 	_waiting_for_port = false
 	_confirmed_running = false
 
@@ -133,21 +237,21 @@ func _posix_child_pids(pid: int) -> Array[int]:
 	return result
 
 
+## Whether the backend process we spawned is alive. [method OS.is_process_running] is used on every platform:
+## it reaps the child when it has exited, whereas a `/proc` entry of an exited, unreaped child (a zombie) would
+## still look alive (T-159).
 func is_running() -> bool:
 	if _pid == -1:
 		return false
-	if OS.get_name() == "Windows":
-		return OS.is_process_running(_pid)
-	return _is_posix_pid_alive(_pid)
+	return OS.is_process_running(_pid)
 
 
-## [method OS.is_process_running] / [method OS.kill] log an engine-level "does not exist or is not a
-## child of the calling process" ERROR for a PID that is not (or is no longer) a direct child of Godot —
-## which happens routinely here once a POSIX kill above has reaped it, or for a grandchild we discovered
-## via [method _posix_child_pids]. Checking for `/proc/<pid>` directly never errors that way. Note this
-## is a plain existence check, not a `stat`-field read: [FileAccess] sizes its buffer from the file's
-## reported length, which procfs pseudo-files report as 0, so `get_as_text()` on `/proc/<pid>/stat` reads
-## back empty every time regardless of the real content — that cannot be used here.
+## Whether a POSIX pid that Godot did not spawn itself (a grandchild found by [method _posix_child_pids]) still
+## exists. Checking for `/proc/<pid>` directly never triggers [method OS.is_process_running]'s "not a child"
+## ERROR, which is why it is used here and not for [member _pid]. Note this is a plain existence check, not a
+## `stat`-field read: [FileAccess] sizes its buffer from the file's reported length, which procfs pseudo-files
+## report as 0, so `get_as_text()` on `/proc/<pid>/stat` reads back empty every time regardless of the real
+## content — that cannot be used here.
 func _is_posix_pid_alive(pid: int) -> bool:
 	if DirAccess.dir_exists_absolute("/proc"):
 		return DirAccess.dir_exists_absolute("/proc/%d" % pid)
@@ -175,35 +279,234 @@ func debug_kill() -> void:
 
 
 func _process(_delta: float) -> void:
+	if _stdio == null:
+		return
+	var alive := is_running()
+	_drain_stderr()
+	var startup := _read_stdout()
+	if not startup.is_empty():
+		_accept_startup(startup)
 	if _waiting_for_port:
-		_poll_for_port()
-	elif _confirmed_running and not is_running():
+		_check_startup(alive)
+	elif _confirmed_running and not alive:
 		_confirmed_running = false
+		_stdio = null
+		_stderr = null
+		write_output_log(_log_pid())
 		backend_crashed.emit()
 
 
-func _poll_for_port() -> void:
-	if not is_running():
-		_waiting_for_port = false
-		backend_failed.emit("backend process exited before printing its port")
-		return
-	if Time.get_ticks_msec() > _wait_deadline_msec:
-		_waiting_for_port = false
-		stop()
-		backend_failed.emit("timed out waiting for the backend to report its port")
-		return
-	var line := _stdio.get_line()
-	if line.is_empty():
-		return
-	var startup := parse_startup_line(line)
-	if startup.is_empty():
-		return
+## Reads what the backend has written to stderr since the last frame into the ring.
+func _drain_stderr() -> void:
+	_append_output(_read_pipe(_stderr))
+
+
+## Reads stdout. Until the startup line is in, the bytes go to the startup accumulator and the completed startup
+## line is returned; after it, they are output.
+func _read_stdout() -> Dictionary:
+	if _stdio == null:
+		return {}
+	var bytes := _read_pipe(_stdio)
+	if not _waiting_for_port:
+		_append_output(bytes)
+		return {}
+	return _take_startup_lines(bytes)
+
+
+## One frame's read of a non-blocking pipe: reads until a read returns nothing, or the frame's budget is spent.
+## On Windows an idle non-blocking read returns nothing at once; an error is read as nothing too, and a short
+## read is simply followed by the next one.
+static func _read_pipe(pipe: FileAccess) -> PackedByteArray:
+	var bytes := PackedByteArray()
+	if pipe == null:
+		return bytes
+	while bytes.size() < DRAIN_BYTES_PER_FRAME:
+		var chunk := pipe.get_buffer(DRAIN_BYTES_PER_FRAME - bytes.size())
+		if chunk.is_empty():
+			break
+		bytes.append_array(chunk)
+	return bytes
+
+
+## Adds stdout bytes to the startup accumulator and takes every complete line out of it. The first line that
+## parses as the startup line is returned, and the bytes after it are output; other complete lines are output
+## too. A line still unfinished is never output: past [constant OUTPUT_RING_BYTES] it is dropped.
+func _take_startup_lines(bytes: PackedByteArray) -> Dictionary:
+	_startup_pending.append_array(bytes)
+	while true:
+		var split := split_first_line(_startup_pending)
+		if not split["found"]:
+			if _startup_pending.size() > OUTPUT_RING_BYTES:
+				_startup_pending = PackedByteArray()
+			return {}
+		var line: PackedByteArray = split["line"]
+		var rest: PackedByteArray = split["rest"]
+		var startup := parse_startup_line(_text_of(line).strip_edges())
+		if startup.is_empty():
+			_append_output(line)
+			_startup_pending = rest
+			continue
+		_startup_pending = PackedByteArray()
+		_output_token = String(startup["token"])
+		_append_output(rest)
+		return startup
+	return {}
+
+
+func _accept_startup(startup: Dictionary) -> void:
 	_waiting_for_port = false
 	_backend_pid = int(startup["pid"])
 	if String(startup["token"]).is_empty():
-		stop()
-		backend_failed.emit("the backend did not report a session token")
+		_fail_startup("the backend did not report a session token")
 		return
 	_token = startup["token"]
 	_confirmed_running = true
 	backend_ready.emit("ws://%s:%d" % [host, int(startup["port"])])
+
+
+func _check_startup(alive: bool) -> void:
+	if not alive:
+		_fail_startup("backend process exited before printing its port")
+	elif Time.get_ticks_msec() > _wait_deadline_msec:
+		_fail_startup("timed out waiting for the backend to report its port")
+
+
+## A startup that failed: the process is ended (the final drain goes through [method stop] while the startup is
+## still awaited, so a startup line that arrived late is consumed, never output), the output is logged, and the
+## reason carries the output's tail.
+func _fail_startup(reason: String) -> void:
+	var pid := _log_pid()
+	stop()
+	write_output_log(pid)
+	backend_failed.emit(_with_output_tail(reason))
+
+
+func _with_output_tail(reason: String) -> String:
+	var tail := _text_of(scrub_bytes(tail_bytes(_output, REASON_TAIL_BYTES), _output_token))
+	tail = tail.strip_edges(false, true)
+	if tail.is_empty():
+		return reason
+	return "%s; the backend's last output:\n%s" % [reason, tail]
+
+
+func _log_pid() -> int:
+	return _backend_pid if _backend_pid > 0 else _pid
+
+
+func _append_output(bytes: PackedByteArray) -> void:
+	if bytes.is_empty():
+		return
+	_output = bounded_ring(_output, bytes, OUTPUT_RING_BYTES)
+
+
+static func _matches_at(bytes: PackedByteArray, index: int, needle: PackedByteArray) -> bool:
+	if index + needle.size() > bytes.size():
+		return false
+	for offset in range(needle.size()):
+		if bytes[index + offset] != needle[offset]:
+			return false
+	return true
+
+
+## Text for output bytes. Bytes that are not UTF-8 (Python writes its stderr in the ANSI code page on Windows)
+## are shown as `?`, so decoding never raises an engine error.
+static func _text_of(bytes: PackedByteArray) -> String:
+	if _is_utf8(bytes):
+		return bytes.get_string_from_utf8()
+	var ascii := bytes.duplicate()
+	for index in range(ascii.size()):
+		if ascii[index] > 127:
+			ascii[index] = 63
+	return ascii.get_string_from_ascii()
+
+
+static func _is_utf8(bytes: PackedByteArray) -> bool:
+	var index := 0
+	while index < bytes.size():
+		var lead := bytes[index]
+		var extra := 0
+		if lead < 0x80:
+			extra = 0
+		elif (lead & 0xE0) == 0xC0 and lead >= 0xC2:
+			extra = 1
+		elif (lead & 0xF0) == 0xE0:
+			extra = 2
+		elif (lead & 0xF8) == 0xF0 and lead <= 0xF4:
+			extra = 3
+		else:
+			return false
+		if index + extra >= bytes.size():
+			return false
+		for offset in range(1, extra + 1):
+			if (bytes[index + offset] & 0xC0) != 0x80:
+				return false
+		index += extra + 1
+	return true
+
+
+## Writes the output ring to `backend-<stamp>-<pid>.log` in [member log_dir] (or the default folder), scrubbed of
+## the session token as bytes, keeps the newest [constant KEPT_LOGS] logs, and returns the path. Returns "" when
+## there is no folder, no output, or the file cannot be written. Called on a failure and by a stop that keeps its
+## log; tests call it directly.
+func write_output_log(pid: int) -> String:
+	var folder := _log_folder()
+	if folder.is_empty() or pid <= 0 or _output.is_empty():
+		return ""
+	DirAccess.make_dir_recursive_absolute(folder)
+	var path := folder.path_join("%s%013d-%d%s" % [_LOG_PREFIX, _next_log_stamp(), pid, _LOG_SUFFIX])
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		push_warning("the backend's output could not be written to its log folder")
+		return ""
+	file.store_buffer(scrub_bytes(_output, _output_token))
+	file.close()
+	_prune_logs(folder)
+	return path
+
+
+## The folder failure logs are written to: [member log_dir] when set, else [method default_log_dir].
+func _log_folder() -> String:
+	if not log_dir.is_empty():
+		return log_dir
+	return default_log_dir()
+
+
+## The per-user folder for failure logs (T-159): `COYPU Builder/logs` under `LOCALAPPDATA` on Windows, and
+## `coypu-builder/logs` under `XDG_STATE_HOME` (or `~/.local/state`) elsewhere. Empty when the environment does
+## not say where the user's profile is. Never the runtime folder, which holds the token records.
+static func default_log_dir() -> String:
+	if OS.get_name() == "Windows":
+		var local_app_data := OS.get_environment("LOCALAPPDATA")
+		if local_app_data.is_empty():
+			return ""
+		return local_app_data.path_join("COYPU Builder").path_join("logs")
+	var state := OS.get_environment("XDG_STATE_HOME")
+	if state.is_empty():
+		var home := OS.get_environment("HOME")
+		if home.is_empty():
+			return ""
+		state = home.path_join(".local").path_join("state")
+	return state.path_join("coypu-builder").path_join("logs")
+
+
+## A log stamp in Unix milliseconds that never repeats or goes back within this process, so the names of one
+## process's logs sort in the order they were written.
+static func _next_log_stamp() -> int:
+	var stamp := maxi(int(Time.get_unix_time_from_system() * 1000.0), _last_log_stamp_ms + 1)
+	_last_log_stamp_ms = stamp
+	return stamp
+
+
+## Deletes all but the newest [constant KEPT_LOGS] backend logs in [param folder]. The names sort by their
+## 13-digit stamp, so the order is the write order.
+static func _prune_logs(folder: String) -> void:
+	var dir := DirAccess.open(folder)
+	if dir == null:
+		return
+	var names: Array[String] = []
+	for name: String in dir.get_files():
+		if name.begins_with(_LOG_PREFIX) and name.ends_with(_LOG_SUFFIX):
+			names.append(name)
+	names.sort()
+	for name: String in names.slice(0, maxi(0, names.size() - KEPT_LOGS)):
+		dir.remove(name)

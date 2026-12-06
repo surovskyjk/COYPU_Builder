@@ -465,3 +465,16 @@ and the new CityJSON.
   through `io/jobs.py`.
 - **Later use.** The same facility can bound GEOS repair with a hard timeout (F79). That is not part of
   Part B.
+
+### Fix round 2: outcome (2026-12-06)
+
+- **The cap is 3 000.** The worker set `MAX_TRIANGULATE_VERTICES` to 3 000, not 5 000. At 5 000 a square
+  with 990 holes took 1.24 s, over the 1 s bound. At 3 000 the worst shape takes 0.67 s.
+- **`thin_rings`** brings a 30 000-vertex circle to 3 000 vertices at a 1 m tolerance, and a 77 000-vertex
+  ring to 1 540 at 2 m in 0.08 s.
+- **The size estimates.** An object summary is counted as 700 bytes (655 measured at most), and
+  `MESH_BYTES_PER_VERTEX` is 288.
+- **Mutations.** All 12 of the round's mutations are killed.
+- **A cached refusal survives hiding and re-showing a source** when no request comes in between, because
+  the fingerprint is the same. That is accepted: a refusal is deterministic for the same data. A deadline
+  refusal under heavy load is the one exception; T-156's re-import clears it.

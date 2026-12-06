@@ -8,6 +8,7 @@ test surface.
 from __future__ import annotations
 
 import logging
+import math
 import time
 
 import numpy as np
@@ -23,10 +24,13 @@ from coypu_builder.io.mesh import buildings as building_mesh
 from coypu_builder.io.mesh.buildings import build_buildings, footprint_samples, wall_quads
 from coypu_builder.io.mesh.context_mesh import (
     MAX_REPAIR_VERTICES,
+    MAX_TRIANGULATE_VERTICES,
     MESH_BUILDERS,
+    THIN_TOLERANCES_M,
     DrapedFeature,
     MeshBakeTimeout,
     footprint_geometry,
+    thin_rings,
     triangulate_footprint,
 )
 from coypu_builder.server.context import mesh_context
@@ -499,3 +503,151 @@ def test_a_huge_number_in_an_attribute_falls_through_instead_of_failing_the_tile
     feature = _square((10.0, 10.0, 20.0, 20.0), attributes={"height": 10**400, "building:levels": "4"})
     summary = _build([_draped(feature)]).objects[0]
     assert summary["height_rule"] == "floors" and summary["height_m"] == pytest.approx(4 * STOREY_M)
+
+
+# --- the repair cap's value and the deadline (T-151 A, fix round 2, items 1, 4) ---
+
+
+def test_the_repair_cap_is_at_most_200_and_the_worst_star_at_it_repairs_in_under_half_a_second():
+    assert MAX_REPAIR_VERTICES <= 200
+    start = time.perf_counter()
+    footprint_geometry([[_star(MAX_REPAIR_VERTICES)]])
+    assert time.perf_counter() - start < 0.5
+
+
+def test_the_deadline_is_checked_before_each_footprint_is_sampled(monkeypatch):
+    calls: list[int] = []
+    sampled: list[int] = []
+    real_samples = building_mesh.footprint_samples
+
+    def expire_on_the_second_check(context):
+        calls.append(1)
+        if len(calls) >= 2:
+            raise MeshBakeTimeout()
+
+    def spy_samples(*args, **kwargs):
+        sampled.append(1)
+        return real_samples(*args, **kwargs)
+
+    monkeypatch.setattr(building_mesh, "check_deadline", expire_on_the_second_check)
+    monkeypatch.setattr(building_mesh, "footprint_samples", spy_samples)
+    stack = TerrainStack((Flat(115.0), Flat(100.0)), surface_model=(True, False))
+    with pytest.raises(MeshBakeTimeout):
+        build_buildings([_draped(_square((10.0, 10.0, 20.0, 20.0), attributes={}))], _context(stack=stack))
+    assert len(calls) == 2 and sampled == []
+
+
+# --- the triangulation cap and the thinning of large areas (T-151 A, fix round 2, item 1) ---
+
+
+def _comb(teeth: int, per_side: int) -> np.ndarray:
+    """A valid comb of `teeth` teeth, 1 m wide and 50 m tall, 1 m apart, each vertical edge split into
+    `per_side + 1` points: 2 * teeth * (per_side + 1) + 2 open vertices on one simple outline."""
+    ring = [(0.0, -5.0)]
+    for index in range(teeth):
+        x = 2.0 * index
+        ring += [(x, 50.0 * step / per_side) for step in range(per_side + 1)]
+        ring += [(x + 1.0, 50.0 * step / per_side) for step in range(per_side, -1, -1)]
+    ring.append((2.0 * teeth - 1.0, -5.0))
+    return np.array(ring, dtype=np.float64)
+
+
+def _circle(count: int, radius: float) -> np.ndarray:
+    angles = np.arange(count) * 2.0 * np.pi / count
+    return np.column_stack([radius * np.cos(angles), radius * np.sin(angles)])
+
+
+def _holed_square(count: int) -> list[np.ndarray]:
+    """A square with `count` small square holes on a grid: 5 + 5 * count closed coordinates, all valid."""
+    side = math.ceil(math.sqrt(count))
+    outer = np.array([(-1.0, -1.0), (side + 1.0, -1.0), (side + 1.0, side + 1.0), (-1.0, side + 1.0)])
+    holes = []
+    for index in range(count):
+        x, y = float(index % side), float(index // side)
+        holes.append(np.array([(x, y), (x + 0.4, y), (x + 0.4, y + 0.4), (x, y + 0.4)]))
+    return [outer, *holes]
+
+
+def _ring_area(ring: np.ndarray) -> float:
+    x, y = ring[:, 0], ring[:, 1]
+    return abs(0.5 * float(np.sum(x * np.roll(y, -1) - np.roll(x, -1) * y)))
+
+
+def _vertices(polygons) -> int:
+    return sum(len(ring) for rings in polygons for ring in rings)
+
+
+def test_a_valid_footprint_over_the_triangulation_cap_gives_walls_and_no_roof():
+    ring = _circle(MAX_TRIANGULATE_VERTICES + 10, 20.0)
+    mesh = _build([_draped(_polygon([ring]))])
+    walls, roofs = mesh.surfaces
+    assert len(walls.indices) > 0 and len(roofs.indices) == 0
+    assert mesh.roofless == 1
+    assert triangulate_footprint(footprint_geometry([[ring]])) is None
+
+
+def test_the_triangulation_cap_is_counted_before_any_geos_triangulation(monkeypatch):
+    def refuse(*_args, **_kwargs):
+        raise AssertionError("an over-cap footprint is not triangulated")
+
+    monkeypatch.setattr("shapely.constrained_delaunay_triangles", refuse)
+    assert triangulate_footprint(footprint_geometry([[_circle(MAX_TRIANGULATE_VERTICES + 10, 20.0)]])) is None
+
+
+def test_a_valid_40000_vertex_comb_bakes_in_under_two_seconds_with_its_roof_skipped():
+    feature = _polygon([_comb(200, 99)])
+    start = time.perf_counter()
+    mesh = _build([_draped(feature)])
+    assert time.perf_counter() - start < 2.0
+    walls, roofs = mesh.surfaces
+    assert mesh.roofless == 1 and len(walls.indices) > 0 and len(roofs.indices) == 0
+
+
+def test_the_worst_valid_shape_at_the_cap_triangulates_in_under_a_second():
+    rings = _holed_square((MAX_TRIANGULATE_VERTICES - 5) // 5)
+    start = time.perf_counter()
+    triangles = triangulate_footprint(footprint_geometry([rings]))
+    assert time.perf_counter() - start < 1.0
+    assert triangles is not None and len(triangles) > 0
+
+
+def test_a_30000_vertex_circle_of_radius_500_thins_to_the_cap_and_keeps_its_area_within_one_per_cent():
+    circle = _circle(30_000, 500.0)
+    thinned, tolerance = thin_rings([[circle]])
+    assert _vertices(thinned) <= MAX_TRIANGULATE_VERTICES and tolerance in THIN_TOLERANCES_M
+    assert _ring_area(thinned[0][0]) == pytest.approx(_ring_area(circle), rel=0.01)
+
+
+def test_a_40000_vertex_comb_ends_under_the_cap():
+    thinned, tolerance = thin_rings([[_comb(200, 99)]])
+    assert _vertices(thinned) <= MAX_TRIANGULATE_VERTICES and tolerance in THIN_TOLERANCES_M
+
+
+def test_input_within_the_cap_comes_back_unchanged_with_zero_tolerance():
+    polygons = [[_circle(100, 5.0)], [_circle(50, 2.0), _circle(40, 1.0)]]
+    result, tolerance = thin_rings(polygons)
+    assert result is polygons and tolerance == 0.0
+
+
+def test_a_hole_that_collapses_under_the_tolerance_is_dropped():
+    exterior = _circle(4000, 500.0)
+    hole = np.array([(0.0, 0.0), (0.3, 0.0), (0.3, 0.3), (0.0, 0.3)])
+    thinned, _tolerance = thin_rings([[exterior, hole]])
+    assert len(thinned) == 1 and len(thinned[0]) == 1
+    assert len(thinned[0][0]) <= MAX_TRIANGULATE_VERTICES
+
+
+def test_an_exterior_that_collapses_keeps_three_vertices_evenly_spaced_by_index():
+    tiny = _circle(30_000, 0.05)
+    thinned, tolerance = thin_rings([[tiny]])
+    ring = thinned[0][0]
+    expected = tiny[np.linspace(0, len(tiny) - 1, 3).round().astype(np.intp)]
+    assert tolerance == THIN_TOLERANCES_M[0]
+    assert np.array_equal(ring, expected)
+
+
+def test_a_77000_vertex_ring_is_thinned_in_linear_time():
+    ring = _circle(77_000, 500.0)
+    start = time.perf_counter()
+    thin_rings([[ring]])
+    assert time.perf_counter() - start < 0.2

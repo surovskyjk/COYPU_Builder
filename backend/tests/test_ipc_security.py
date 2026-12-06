@@ -560,6 +560,119 @@ def test_the_cli_rejects_a_token_option(runtime_root):
     assert not list(discovery.runtime_dir().glob("backend-*.json"))
 
 
+# --- stderr of a normal session (T-159) -----------------------------------------------------------------
+
+
+def _call_sync(ws, request_id: str, method: str, params: dict[str, Any] | None = None):
+    ws.send(
+        encode_frame(Envelope(v=PROTOCOL_VERSION, id=request_id, type="req", method=method, params=params))
+    )
+    while True:
+        reply, tail = decode_frame(ws.recv())
+        if reply.type != "evt":
+            assert reply.id == request_id
+            return reply, tail
+
+
+def _terrain_las(path: Path) -> Path:
+    import laspy
+    import numpy as np
+
+    from fixtures.synthetic.terrain import sample_irregular
+
+    points = sample_irregular((-747100.0, -1025700.0, -745900.0, -1024300.0), 8.0, seed=7)
+    header = laspy.LasHeader(point_format=6, version="1.4")
+    header.scales = [1e-6] * 3
+    header.offsets = [float(np.round(points[:, 0].mean())), float(np.round(points[:, 1].mean())), 150.0]
+    las = laspy.LasData(header)
+    las.x, las.y, las.z = points[:, 0], points[:, 1], points[:, 2]
+    las.write(path)
+    return path
+
+
+def test_a_normal_session_writes_nothing_to_stderr(runtime_root, tmp_path):
+    """T-159 item 6: hello, a project, a terrain import and tile, a context import and tile. Nothing on
+    stderr: the startup lines are the only lines a backend may print there, and a healthy one prints none."""
+    from fixtures.synthetic.vector import write_geojson
+
+    terrain = _terrain_las(tmp_path / "terrain.las")
+    buildings = write_geojson(
+        tmp_path / "buildings.geojson",
+        {
+            "type": "FeatureCollection",
+            "features": [
+                {
+                    "type": "Feature",
+                    "id": "b0",
+                    "geometry": {"type": "Point", "coordinates": [-746000.0, -1025000.0]},
+                    "properties": {"name": "b0"},
+                }
+            ],
+        },
+    )
+    proc = spawn_backend(runtime_root)
+    watchdog = threading.Timer(90, proc.kill)
+    watchdog.start()
+    try:
+        started = json.loads(proc.stdout.readline())
+        token = started["token"]
+        with sync_connect(f"ws://127.0.0.1:{started['port']}") as ws:
+            hello, _ = _call_sync(
+                ws, "1", "session.hello", {"client": "pytest", "client_version": "0", "token": token}
+            )
+            assert hello.type == "res"
+            opened, _ = _call_sync(ws, "2", "project.new", {"crs": "EPSG:5514"})
+            assert opened.type == "res", opened.error
+            imported, _ = _call_sync(
+                ws,
+                "3",
+                "import.run",
+                {"paths": [str(terrain)], "kind": "terrain", "settings": {"horizontal_crs": "EPSG:5514"}},
+            )
+            assert imported.type == "res", imported.error
+            listed, _ = _call_sync(ws, "4", "terrain.tiles", {"level": 0})
+            assert listed.type == "res", listed.error
+            tile = listed.result["tiles"][0]
+            fetched, _ = _call_sync(
+                ws,
+                "5",
+                "terrain.tile",
+                {
+                    "level": tile["level"],
+                    "ix": tile["ix"],
+                    "iy": tile["iy"],
+                    "revision": listed.result["revision"],
+                },
+            )
+            assert fetched.type == "res", fetched.error
+            context, _ = _call_sync(
+                ws,
+                "6",
+                "import.run",
+                {"path": str(buildings), "kind": "buildings", "settings": {"horizontal_crs": "EPSG:5514"}},
+            )
+            assert context.type == "res", context.error
+            tiles, _ = _call_sync(ws, "7", "context.tiles", {})
+            assert tiles.type == "res", tiles.error
+            info = tiles.result["tiles"][0]
+            drawn, _ = _call_sync(
+                ws, "8", "context.tile", {"kind": info["kind"], "tx": info["tx"], "ty": info["ty"]}
+            )
+            assert drawn.type == "res", drawn.error
+
+        stop_cleanly(proc)
+        finish_backend(proc, secrets=(token, TOKEN))
+        stderr = read_stderr(proc)
+        assert stderr == "", redact(stderr, (token, TOKEN))
+    finally:
+        watchdog.cancel()
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+        proc.stdout.close()
+        proc.stderr_file.close()
+
+
 # --- no legacy token flags anywhere the client and tools live ------------------------------------------
 
 

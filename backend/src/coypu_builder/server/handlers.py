@@ -2640,10 +2640,11 @@ def _bake_mesh(
     ty: int,
     alignments: list[Alignment],
     settings: dict[str, ImportSettings],
-) -> BakedMesh:
+) -> BakedMesh | MeshRefusal:
     """The mesh of one kind on one tile, as `context.mesh` answers it. Runs in a worker thread: the drape, the
     surface sampling and the extrusion are all in the builder, which stops past MESH_BAKE_DEADLINE_S (the
-    deadline starts here). Refused when the whole frame is over the limit."""
+    deadline starts here, and its MeshBakeTimeout propagates). A whole frame over the limit is a refusal,
+    not an error, so that it is cached like a deadline refusal."""
     deadline = time.monotonic() + MESH_BAKE_DEADLINE_S
     context = mesh_context(stack, base, tx, ty, alignments, settings, deadline=deadline)
     mesh = builder(drape_features(items, stack, base), context)
@@ -2685,10 +2686,9 @@ def _bake_mesh(
     body = msgspec.to_builtins(result)
     size = frame_size(body, blobs, method="context.mesh")
     if size > MAX_FRAME_BYTES:
-        raise ProtocolError(
-            ErrorCode.BAD_PARAMS,
+        return MeshRefusal(
             f"context mesh {kind.value} {tx}/{ty} would need {size} bytes, more than the limit of "
-            f"{MAX_FRAME_BYTES} bytes (15 MiB); the tile is too dense",
+            f"{MAX_FRAME_BYTES} bytes (15 MiB); the tile is too dense"
         )
     return BakedMesh(body, blobs)
 
@@ -2698,47 +2698,48 @@ def _refused(refusal: MeshRefusal) -> ProtocolError:
 
 
 async def _mesh_baked(
-    session: Session, cache, key: tuple[str, int, int], name: str, bake: Callable[[], BakedMesh]
+    session: Session, cache, key: tuple[str, int, int], name: str, bake: Callable[[], BakedMesh | MeshRefusal]
 ) -> BakedMesh:
     """The baked mesh, from the cache or baked in a worker thread. Concurrent requests for one mesh share one
-    bake. A tile whose bake overran its deadline is refused, and the refusal is cached under the
-    fingerprint."""
+    bake, and each of them takes its answer through the refusal check below, so a refusal of a shared bake is
+    `E_BAD_PARAMS` for every request."""
     built = cache.get_tile(key)
-    if built is not None:
-        if isinstance(built, MeshRefusal):
-            raise _refused(built)
-        return built
-    future = cache.baking.get(key)
-    if future is None:
-        future = asyncio.ensure_future(_mesh_bake_into(session, cache, key, name, bake))
-        cache.baking[key] = future
-        future.add_done_callback(lambda f: f.cancelled() or f.exception())
-    try:
-        return await asyncio.shield(future)
-    except asyncio.CancelledError:
-        raise
-    except ProtocolError:
-        raise
-    except Exception as exc:
-        raise ProtocolError(ErrorCode.INTERNAL, f"context mesh failed: {type(exc).__name__}: {exc}") from exc
+    if built is None:
+        future = cache.baking.get(key)
+        if future is None:
+            future = asyncio.ensure_future(_mesh_bake_into(session, cache, key, name, bake))
+            cache.baking[key] = future
+            future.add_done_callback(lambda f: f.cancelled() or f.exception())
+        try:
+            built = await asyncio.shield(future)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            raise ProtocolError(
+                ErrorCode.INTERNAL, f"context mesh failed: {type(exc).__name__}: {exc}"
+            ) from exc
+    if isinstance(built, MeshRefusal):
+        raise _refused(built)
+    return built
 
 
 async def _mesh_bake_into(
-    session: Session, cache, key: tuple[str, int, int], name: str, bake: Callable[[], BakedMesh]
-) -> BakedMesh:
+    session: Session, cache, key: tuple[str, int, int], name: str, bake: Callable[[], BakedMesh | MeshRefusal]
+) -> BakedMesh | MeshRefusal:
+    """Bakes the mesh and caches the answer: the mesh, or the refusal of a bake that overran its deadline. Any
+    other failure is not cached; the baking entry is released either way, so the next request bakes again."""
     try:
         async with session.gate:
-            built = await asyncio.to_thread(bake)
-    except MeshBakeTimeout as exc:
-        refusal = MeshRefusal(
-            f"{name} took longer than {MESH_BAKE_DEADLINE_S} s to build; the file may be crafted"
-        )
-        cache.put_tile(key, refusal)
-        raise _refused(refusal) from exc
+            try:
+                built = await asyncio.to_thread(bake)
+            except MeshBakeTimeout:
+                built = MeshRefusal(
+                    f"{name} took longer than {MESH_BAKE_DEADLINE_S} s to build; the file may be crafted"
+                )
+        cache.put_tile(key, built)
+        return built
     finally:
         cache.baking.pop(key, None)
-    cache.put_tile(key, built)
-    return built
 
 
 async def handle_context_mesh(session: Session, params: dict[str, Any] | None) -> HandlerResult:

@@ -1,9 +1,10 @@
 """The ČÚZK terrain providers over T-139: `cuzk-dmr5g` (ground points), `cuzk-dmr4g` (5 m grid) and
 `cuzk-dmp1g` (ČÚZK DMP 1G, a surface model: buildings and vegetation included, suggested as one).
 
-Both select the SM5 map sheets that the query's clip touches (`select_sheets` over the clip polygon), download
-them into the provider cache and hand the ZIPs to the LAS or GeoTIFF reader of T-131. The object key of every
-imported object is the sheet code. Heights are Bpv (EPSG:5705); they are recorded, not transformed (ADR 0009).
+All three select the SM5 map sheets that the query's clip touches (`select_sheets` over the clip polygon),
+download them into the provider cache and hand the ZIPs to the LAS or GeoTIFF reader of T-131. The object key
+of every imported object is the sheet code. Heights are Bpv (EPSG:5705); they are recorded, not transformed
+(ADR 0009).
 
 Only this module and `io/gis/cuzk_atom.py` talk to ČÚZK: the https scheme, the host allow-list and the
 `defusedxml` parsing of every feed are `cuzk_atom`'s. The ČÚZK data is CC BY 4.0, attributed "© ČÚZK".

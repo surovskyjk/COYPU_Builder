@@ -202,3 +202,59 @@ architect, never by a worker.
   - the height-rule wording;
   - the visibility ranges;
   - the attribution entry.
+
+## Part A review (Sonnet, 2026-12-06): PASS WITH FINDINGS, and the fix-round decisions
+
+The review found no blocker. Streaming, refusals, the LRU order, picking, the height wording and the eyes
+work, and the GPU capture shows correct winding, materials, placement and shadows (p95 2.31 ms). Of 27
+mutations, 19 were killed. The decisions below are binding for the fix round.
+
+1. **View modes.** Context surfaces use a small `ShaderMaterial` from `context_materials.gd`, not a
+   `StandardMaterial3D`. It reads the global uniforms the terrain reads (`xray_on`, `xray_focus`,
+   `xray_radius`, `diagnostics_on`):
+   - x-ray fades the surfaces around the focus as the terrain fades;
+   - diagnostics draws them at 40 % opacity;
+   - the lit colours stay as they are now.
+
+   Add a test in the style of `test_xray.gd`.
+2. **Acceptance criterion 4 is amended.** Hiding one source survives a save and open, because the backend
+   stores the source's `shown` (T-157). Round-trip it in a test. The kind eyes are session-only, as the
+   terrain and imagery layer eyes are (T-142). Persisting every layer eye is a later, separate change.
+3. **The tile cap is per kind.** At most `MAX_CONTEXT_TILES = 96` attached tiles **per kind**: a 2.5 km
+   disc over the 512 m grid holds about 75 to 90 tiles. `_select` cuts each kind's selection to its 96
+   nearest, so the cap always holds. Test it with `max_tiles = 1` and two tiles in range.
+4. **The surviving mutations get killing tests:** M08 (a stale-revision job is dropped), M09 (an `E_BUSY`
+   then a result attaches the tile), M10 (at most 2 attaches in one frame), M11 (at most 2 requests in
+   flight), M15 (a hidden kind is not picked), M19 (the eye sends `shown == false`), M20 (the refusal status
+   once per revision), M24 (a cached tile out of range is not visible).
+5. **Refetch only changed tiles.** This needs a backend change; the client must not guess what changed.
+   - `ContextTileInfo` gains three fields:
+     - `digest: str`, which changes whenever the tile's mesh would: its feature ids, their sources'
+       generations, the terrain revision or the base point. It is computed once per index, not per listing.
+     - `origin: tuple[float, float, float]`, the same value `context.mesh` sends;
+     - `edge_m: float`.
+   - The client keeps each attached tile's digest and refetches only when it differs. It uses `origin` and
+     `edge_m` for the range test and drops its 512 m constant.
+   - Regenerate the protocol docs and add a backend test: hiding one source changes only the digests of its
+     tiles.
+   - The source eye gets a pending guard like `_toggle_source`: no second request until the reply.
+6. **Absolute elevations.** The rows become "Foot elevation" and "Roof elevation", in metres above the
+   height datum: the summary's base-point-relative value plus the base height, through `Origin`.
+7. **Selection feedback.** The picked object is tinted in the 3D view. Each surface vertex carries its
+   object index (`UV2.x` or `CUSTOM0`), and the context shader tints the fragments whose index equals an
+   instance uniform `selected_object` (−1 for none). Only the picked tile's instance is set, and a
+   deselection clears it. No extra mesh, no z-fighting.
+8. **Decoding.** `envelope.gd` decodes vector blobs with `raw.to_vector3_array()`, not a GDScript loop.
+   Test it on a blob with a known value.
+9. **Smaller fixes.**
+   - Commit the Godot-generated `.gd.uid` files of the new test scripts.
+   - Picking moves out of `context_field.gd` into `context_picker.gd`, so each script has one concern.
+   - `_pressed` cannot go stale when a panel consumes the release.
+   - The card heading names the subclass and the Kind row stays. A truncated Source row gets the full name as
+     its tooltip.
+   - The refusal message gives the number of refused tiles, and it clears on a listing with none.
+   - Correct the "12 footprints" comment.
+
+Accepted as they are: the `<u4` decoder (exact below 2^31, and larger values are dropped safely), and
+picking that ignores terrain occlusion, until Part C. The capture driver actions the reviewer added in
+scratch (`click_building`, `hide_layer`, `wait_context`, `click_empty`) join Part C's capture scenario.

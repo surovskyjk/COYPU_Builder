@@ -11,6 +11,7 @@ Pure apart from the shapely triangulation, which is imported when first used.
 
 from __future__ import annotations
 
+import math
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -30,6 +31,15 @@ _TRIANGLE_MIN_AREA = 1e-9  # m^2: a triangle smaller than this is a sliver of th
 # Every star polygon {n/(n//2 - 1)} with n up to this repairs in under 0.5 s (the worst is 0.30 s, at
 # n = 143). The first one over 0.5 s has 188 vertices. Values 500, 1 000 and 2 000 take 5 s, 24 s and 120 s.
 MAX_REPAIR_VERTICES = 150
+# A footprint with more coordinates than this is triangulated by no one: the constrained Delaunay
+# triangulation is super-linear on a valid ring too (a valid 48 002-vertex comb held a bake for 57 s).
+# Its roof is skipped and its walls kept, or, for an area, it is thinned first by `thin_rings`.
+# The cap is 3 000, not 5 000: at 5 000 a valid square with 990 holes took 1.24 s and a zigzag 1.16 s to
+# triangulate, and at 4 000 the holed square took 0.8 to 1.1 s. At 3 000 the worst valid shape took 0.67 s
+# (the holed square; circle 0.41 s, zigzag 0.51 s, comb 0.23 s), measured on a loaded machine.
+MAX_TRIANGULATE_VERTICES = 3_000
+# The tolerances (m) that `thin_rings` tries in turn: the first whose result fits the cap wins.
+THIN_TOLERANCES_M = (0.5, 1.0, 2.0, 4.0, 8.0, 16.0)
 
 
 class MeshBakeTimeout(Exception):
@@ -108,7 +118,7 @@ def footprint_geometry(polygons: Sequence[Sequence[np.ndarray]]) -> Any | None:
     `polygons` holds, per polygon, its rings (exterior first, each an open (k, 2) array of at least 3
     vertices). An invalid footprint is repaired with `make_valid(method="structure")`, which stays fast on
     self-crossing rings; one with more than MAX_REPAIR_VERTICES vertices is not repaired (None). A valid
-    footprint is never capped."""
+    footprint is not repaired, so only `triangulate_footprint`'s cap applies to it."""
     shapely = import_module("shapely")
     geometries = [shapely.Polygon(rings[0], rings[1:]) for rings in polygons if len(rings)]
     if not geometries:
@@ -123,15 +133,74 @@ def footprint_geometry(polygons: Sequence[Sequence[np.ndarray]]) -> Any | None:
     return footprint
 
 
+def _vertex_count(polygons: Sequence[Sequence[np.ndarray]]) -> int:
+    return sum(len(ring) for rings in polygons for ring in rings)
+
+
+def _sweep(ring: np.ndarray, tolerance: float) -> np.ndarray:
+    """The vertices of an open ring that one pass keeps: its first vertex, then each vertex at least
+    `tolerance` from the last vertex kept. Each choice depends on the one before, so the sweep is a plain loop
+    over floats, linear in the ring's length."""
+    xs = ring[:, 0].tolist()
+    ys = ring[:, 1].tolist()
+    kept = [0]
+    last_x, last_y = xs[0], ys[0]
+    for index in range(1, len(xs)):
+        if math.hypot(xs[index] - last_x, ys[index] - last_y) >= tolerance:
+            kept.append(index)
+            last_x, last_y = xs[index], ys[index]
+    return ring[kept]
+
+
+def _thin_at(polygons: Sequence[Sequence[np.ndarray]], tolerance: float) -> list[list[np.ndarray]]:
+    """One pass of `thin_rings` at one tolerance. An exterior keeps at least 3 vertices, evenly spaced by
+    index when the sweep leaves fewer; a hole with fewer than 3 is dropped."""
+    thinned: list[list[np.ndarray]] = []
+    for rings in polygons:
+        kept_rings: list[np.ndarray] = []
+        for position, ring in enumerate(rings):
+            kept = _sweep(ring, tolerance)
+            if len(kept) < 3:
+                if position > 0 or len(ring) < 3:
+                    continue
+                kept = ring[np.linspace(0, len(ring) - 1, 3).round().astype(np.intp)]
+            kept_rings.append(kept)
+        thinned.append(kept_rings)
+    return thinned
+
+
+def thin_rings(
+    polygons: Sequence[Sequence[np.ndarray]], max_vertices: int = MAX_TRIANGULATE_VERTICES
+) -> tuple[list[list[np.ndarray]], float]:
+    """The rings of an area, thinned to at most `max_vertices` vertices, and the tolerance (m) that did it.
+
+    `polygons` has the shape of `footprint_geometry`'s input: per polygon, its rings, exterior first, each an
+    open (k, 2) float64 array. Within the cap it comes back unchanged with 0.0. Otherwise the tolerances of
+    THIN_TOLERANCES_M are tried in turn, each on the original rings, and the first whose total fits is used.
+    An area still over the cap at the last tolerance gives that result: the caller checks the count and skips
+    it."""
+    if _vertex_count(polygons) <= max_vertices:
+        return polygons, 0.0
+    thinned: list[list[np.ndarray]] = []
+    for tolerance in THIN_TOLERANCES_M:
+        thinned = _thin_at(polygons, tolerance)
+        if _vertex_count(thinned) <= max_vertices:
+            break
+    return thinned, tolerance
+
+
 def triangulate_footprint(footprint: Any | None) -> np.ndarray | None:
     """The triangles covering a footprint (its `footprint_geometry`, or None) with its holes, as float64
     (m, 3, 2), each clockwise in plan.
 
     Shapely's constrained Delaunay triangulation keeps the holes open. A footprint with no valid polygonal
-    form gives None: its roof is skipped and its walls are kept."""
+    form gives None: its roof is skipped and its walls are kept. So does a footprint with more than
+    MAX_TRIANGULATE_VERTICES coordinates, valid or not, which is counted before any GEOS work."""
     if footprint is None:
         return None
     shapely = import_module("shapely")
+    if shapely.get_num_coordinates(footprint) > MAX_TRIANGULATE_VERTICES:
+        return None
     corners: list[np.ndarray] = []
     for triangle in shapely.constrained_delaunay_triangles(footprint).geoms:
         ring = np.asarray(triangle.exterior.coords, dtype=np.float64)[:3]
