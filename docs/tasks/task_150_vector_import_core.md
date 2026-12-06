@@ -217,7 +217,8 @@ No new table. A context source is a `SourceDataset` with its files embedded, as 
   - a GeoPackage with more than one feature table shows a layer checklist, filled from the inspect report's
     `"layer:<name>"` counts and sent as `settings.layers`.
 - **The Layers panel** lists context sources under their kind, with their feature count. It has no 3D layer
-  yet, and its show toggle is disabled with the tooltip "Shown in the 3D view from T-155".
+  yet, and its show toggle is disabled with the tooltip "Not shown in the 3D view yet" (the architect,
+  2026-12-06: no task number in the UI).
 
 ## Invariants
 
@@ -325,3 +326,143 @@ From the repo root (Part C):
   - the GP-header check;
   - the depth cap.
 - The largest synthetic tile's blob size, and the time to drape and serve it.
+
+## Part A — review decisions (architect, 2026-12-06)
+
+The review of Part A (Sonnet, 2026-12-06) returned FAIL. It found three blockers and six majors, all
+reproduced by probes. The architect's verification had passed both suites (1540 pytest with the `mcp` extra,
+1452 without), ruff, the protocol docs and the golden files. Decisions, all for fix round 1:
+
+1. **Nested WKB (blocker).** A GeometryCollection or multi-geometry nested 10 000 deep crashes the backend in
+   GEOS with a stack overflow that no `except` catches.
+   - An iterative WKB header walker runs before `shapely.from_wkb`.
+   - It refuses a depth over `MAX_WKB_DEPTH = 8`, counts that overrun the blob, and a vertex total over
+     `MAX_FEATURE_VERTICES`.
+   - Rule for every later reader: no recursion on untrusted nesting depth.
+2. **The base point (blocker).** The draped-tile cache ignored the Project Base Point, so a tile cached before
+   an alignment import set the base point kept a wrong origin and wrong heights. `base_point` joins the
+   context fingerprint.
+3. **`polygon_offsets` (blocker).** A polygon feature followed by a line or a point gave a polygon span that
+   swallowed the other feature's parts.
+   - Within a tile, features are now ordered polygons first, then lines, then points.
+   - Polygons are therefore contiguous: polygon j spans `[polygon_offsets[j], polygon_offsets[j+1])`, and
+     `polygon_offsets[q]` is the first part after the last polygon.
+4. **The frame size.** The client's websocket inbound buffer is 16 MiB, and a message over it closes the
+   connection. The whole frame (header, JSON result and blobs) is now capped at `MAX_FRAME_BYTES = 15 MiB`,
+   and the exact size comes from `server/codec.py: frame_size`. `context.mesh` (T-151) uses the same rule.
+5. **Crafted GeoPackage schemas.**
+   - Every `gpkg_*` table read must be a real table, never a view: a view over a recursive CTE hung an inspect
+     for good.
+   - A progress handler stops any read after 60 s.
+   - `SQLITE_LIMIT_LENGTH` is 64 MiB.
+   - `configure_reader` (no trusted schema, defensive mode) applies.
+6. **Event-loop work.** Each request scanned every feature of the project on the loop: 1.2–1.6 s at 250 000
+   features. `ContextCache` now holds a per-tile index, built once per fingerprint, and off the loop above
+   5 000 features.
+7. **Memory before the limits.**
+   - A GeoPackage's row count is checked against `MAX_FEATURES` before any geometry is read.
+   - Running totals stop a read at the limits.
+8. **GeoJSON.**
+   - The size cap falls from 512 MiB to 128 MiB, about 5 M vertices, which `MAX_VERTICES` would refuse anyway.
+     A 131 MB file peaked at 1.7 GB.
+   - The depth scan visits containers only.
+   - One `import.run` parses the file once.
+   - The GIL stall of that one parse is F75, to be moved to a worker process with CityJSON in T-151 B.
+9. **Cache fingerprints.** Fingerprints now use a monotonic `generation` per source entry, not `id()`, which
+   CPython reuses (shown in 1 993 of 2 000 model trials). This applies to terrain, imagery and context.
+10. **Compression.** The server turns websocket compression off. A default Python client (the MCP link, the
+    tests) negotiated permessage-deflate, which cost about 1 s of loop time for a 12 MB frame. Godot never
+    negotiates it.
+11. **Tests.** 17 of the reviewer's 35 mutations survived. Each gets a killing test, except `immutable=1`.
+12. **Bad features.** One malformed feature no longer aborts an import. A degenerate polygon, a non-finite or
+    overflowing coordinate, or a wrong-typed coordinate is skipped with a counted warning.
+13. **Nits:**
+    - docstrings that wrapped mid-sentence;
+    - the 64-character wording;
+    - `ContextCache` capped at 256 MiB;
+    - a misnamed constant.
+
+**Part B, told mid-task.** OSM tags are classified before attributes are cut to 32. Relation-type members are
+not followed.
+
+**Part C needs no change.**
+
+## Part C — review decisions (architect, 2026-12-06)
+
+The review of Part C (Sonnet, 2026-12-06) passed it with findings and no blocker. It used captures at
+1280 × 680 and 1600 × 900, and ran 20 mutations, 16 of them killed. Decisions for fix round 1:
+
+1. **The disabled eye was invisible on the Engineering preset.**
+   - **Cause:** a Godot `Tree` draws a disabled button in its own white and ignores `set_button_color`, and
+     the eye icon is a white stroke.
+   - **Fix:** the icon itself is tinted to the theme's dimmed colour, and cached per icon and colour.
+2. **The feature count.** A long source name hid its feature count, so the source's tooltip carries the count
+   too.
+3. **Wording in the dialog:**
+   - The dialog's title becomes "Import data".
+   - The terrain-and-imagery note shows only beside that choice.
+   - The format labels name GeoPackage, GeoJSON, Shapefile and OSM XML.
+   - For a vector file, the Inspect step says it does not tell what it holds, and where to change the kind.
+   - The re-import note says "features" for the context kinds.
+4. **Detect keeps choosing Buildings for a vector file**, with that sentence. No question is added.
+5. **Tests.**
+   - Dead code is removed, and the two unpinned rules are asserted.
+   - The live test picks the Import-as item by a real click, which the reviewer proved works, instead of
+     emitting the popup's signal.
+6. **Long layer names.** A long layer name is cut with an ellipsis, with the full name in its tooltip, so
+   the dialog keeps its width.
+7. **The tooltip wording.** The tooltip says "Not shown in the 3D view yet". A task number does not belong in
+   the UI.
+
+## Part B — review decisions (architect, 2026-12-06)
+
+The review of Part B (Sonnet, 2026-12-06) passed it with findings and no blocker. The readers behave
+correctly on honest files; every gap is in crafted or extreme ones, all reproduced by probes. 16 of the
+reviewer's 34 mutations survived. Decisions for fix round 1, which runs on top of Part A's fixed helpers:
+
+1. **Bounded OSM elements.**
+   - `nd`, `tag` and `member` are read on their own `end` events and cleared at once.
+   - Nesting deeper than `OSM_MAX_DEPTH = 4` is refused.
+   - Caps per element: node references per way at `MAX_FEATURE_VERTICES`, members per relation at
+     `OSM_MAX_MEMBERS = 20 000`, tags per element at `OSM_MAX_TAGS = 1 000`.
+   - Way node references are stored in `array('q')`, and every way's references, tagged or not, count
+     against `MAX_VERTICES`.
+2. **No quadratic assembly.** OSM rings are joined through an endpoint map and a deque, linear in the member
+   ways. Holes in both readers are assigned through an STRtree of the exteriors, to the smallest one that
+   contains them. Timed tests cover 30 000 shuffled ways, 2 000 outer and 2 000 inner rings, and a Shapefile
+   record of 12 000 exterior–hole pairs.
+3. **Shapefile headers are untrusted.** The `.shx` size and every record's declared length are checked
+   against the files before pyshp reads anything: a 400-byte file made pyshp allocate 4 GB. Any other pyshp
+   exception becomes "'<file>' is not a readable shapefile". Our own `ValueError` passes through, and
+   `MemoryError` is never caught.
+4. **No leaked file handles.** The reader opens `.shp`, `.shx` and `.dbf` itself and closes them, so a
+   refused file can be deleted at once on Windows.
+5. **OSM relation semantics.**
+   - A relation inherits its outer way's tags only when it has no tags besides `type`.
+   - A member way is consumed only when it is untagged, when its classifications are a subset of the
+     relation's, or when the relation took its tags from it. A pond inside a forest stays water.
+   - The limits count per kind: an import counts only the features of its kind, which the runner passes in a
+     context variable; inspect refuses only when one kind exceeds them, and names it.
+6. **`.cpg` and `.prj`.**
+   - A non-text codec is refused cleanly.
+   - `ANSI <n>` maps to `cp<n>`; an unknown code page falls back to detection with a warning.
+   - `.cpg` is capped at 64 bytes and `.prj` at 64 KiB.
+   - A `.prj` must start with a WKT keyword before pyproj sees it.
+7. **Tests.** Each surviving mutation gets a killing test. Vacuous assertions are removed, and the
+   streaming-limit tests prove the early stop for each limit.
+8. **Merging with Part A.**
+   - `signed_area` stays, made translation-invariant for S-JTSK magnitudes.
+   - `screen_finite` and the way-level zero-area skip go, in favour of `build_features(..., skipped)`.
+   - Each reader parses a file once per import through `parsed_once`.
+9. **Shapefile edge cases.**
+   - Shape and record counts that disagree: the shorter is read, with a warning.
+   - Rings nest by containment, not by orientation, so OGC-oriented files read correctly.
+   - DBF dates become ISO text.
+   - pyshp's warnings become notes without the path.
+10. **Wording and classification.**
+    - A closed way is a polygon only when its tags imply an area; a closed waterway or tree row is a closed
+      line.
+    - An unclosed building way is skipped with a counted warning.
+    - `OsmRule` gains `reads`, the tag keys a rule looks at, and the reader's priority keys derive from it.
+    - Messages: "names over 64 characters", "1 inner ring skipped", and a way whose node "does not come
+      before it in the file".

@@ -809,6 +809,61 @@ Fetch one terrain display tile listed by `terrain.tiles`: its metadata plus the 
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`
 
+### `context.tiles`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+List the context tiles that hold features: one entry per tile of the level-0 grid (512 m) and kind, counting the features whose anchor point lies in it and their vertices. `kind` limits the answer to one kind. Features of hidden or unavailable sources are left out. A project with no context sources lists nothing. Page by calling `context.tile` for each listed tile.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `kind` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `tiles` | `tuple[ContextTileInfo, ...]` | `()` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_BUSY`
+
+### `context.tile`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+Fetch the features of one context tile and kind, draped on the bare-ground terrain: the tile's origin, one entry per feature, and the blobs `xyz`, `part_offsets`, `polygon_offsets` and `feature_offsets`. The features are ordered polygons first, then lines, then points. Every vertex's height is the bare-ground terrain height at it (surface models are ignored); where no terrain covers a vertex its height is the base point's and the feature is not `draped`. A tile whose frame would pass 15 MiB is refused with `E_BAD_PARAMS`. The draped tile is cached until the terrain, the base point or the context sources change. The work runs off the event loop.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `kind` | `str` | required |
+| `tx` | `int` | required |
+| `ty` | `int` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `kind` | `str` | required |
+| `tx` | `int` | required |
+| `ty` | `int` | required |
+| `origin` | `tuple[float, float, float]` | required |
+| `features` | `tuple[ContextFeatureInfo, ...]` | `()` |
+
+**Blobs**
+
+| Name | dtype | Shape | Description |
+|---|---|---|---|
+| `xyz` | `<f4` | `(n, 3)` | Vertices of the tile's features, in order, in Godot axes relative to the tile's origin (x = E - E_tile, y = H - H0, z = -(N - N_tile)), float32. Parts, polygons and features index into them through the offsets below. |
+| `part_offsets` | `<i4` | `(p + 1,)` | The vertex index where each part starts in `xyz`; the last entry is n. Part i spans [part_offsets[i], part_offsets[i + 1]). |
+| `polygon_offsets` | `<i4` | `(q + 1,)` | The part index where each polygon starts, followed by one last entry: the first part after the last polygon. The polygons come first in the tile, so their parts are contiguous, and polygon j spans the parts [polygon_offsets[j], polygon_offsets[j + 1]). Its first part is its exterior ring and the rest are its holes. With no polygon the only entry is 0. |
+| `feature_offsets` | `<i4` | `(f + 1,)` | The part index where each feature starts; the last entry is p. Feature k spans the parts [feature_offsets[k], feature_offsets[k + 1]) in the order of `features`. |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_BUSY`, `E_INTERNAL`
+
 ### `imagery.tiles`
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none

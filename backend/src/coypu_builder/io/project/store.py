@@ -109,6 +109,8 @@ ALLOWED_SUFFIXES = frozenset(
         ".landxml",
         ".wmts",
         ".json",
+        ".geojson",
+        ".gpkg",
         ".png",
         ".jpg",
         ".jpeg",

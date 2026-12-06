@@ -85,7 +85,7 @@ The client computes no geometry: it draws what the backend baked (CLAUDE.md, ADR
   - Hiding a kind hides its nodes at once and stops its fetches.
   - Hiding a source hides its objects: the field keeps per-source node groups, or re-requests without it.
     Pick the simpler and say which.
-- **The tooltip** "Shown in the 3D view from T-155" goes.
+- **The tooltip** "Not shown in the 3D view yet" goes.
 
 ### Picking and the Inspector (Part A)
 

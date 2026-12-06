@@ -583,7 +583,8 @@ async def serve(
     async def connection_handler(ws: ServerConnection) -> None:
         await _handle_connection(ws, token, hub)
 
-    return await ws_serve(connection_handler, host, port, origins=[None])
+    # no permessage-deflate: the client never negotiates it, so compression would only cost time (T-150, F10)
+    return await ws_serve(connection_handler, host, port, origins=[None], compression=None)
 
 
 SHUTDOWN_DRAIN_S = 2.0  # the queued deletions get at most this long at shutdown (re-review item 4)

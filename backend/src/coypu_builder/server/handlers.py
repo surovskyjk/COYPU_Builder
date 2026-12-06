@@ -22,6 +22,7 @@ import numpy as np
 from pyproj.exceptions import ProjError
 
 from coypu_builder import PROTOCOL_VERSION, __version__
+from coypu_builder.domain.context import CONTEXT_KINDS, ContextFeature
 from coypu_builder.domain.crs import (
     BasePoint,
     ProjectCRS,
@@ -124,6 +125,7 @@ from coypu_builder.io.sources.runner import (
     run_provider_import,
 )
 from coypu_builder.io.terrain import register_builtin_readers
+from coypu_builder.io.vector import register_vector_readers
 from coypu_builder.protocol.messages import (
     AlignmentEnvelopeParams,
     AlignmentEnvelopeResult,
@@ -137,6 +139,12 @@ from coypu_builder.protocol.messages import (
     BBoxClipDTO,
     CarSpecDTO,
     CatalogueVehiclesResult,
+    ContextFeatureInfo,
+    ContextTileInfo,
+    ContextTileParams,
+    ContextTileResult,
+    ContextTilesParams,
+    ContextTilesResult,
     CorridorClipDTO,
     CoypuLineDTO,
     CrsSearchEntryDTO,
@@ -210,9 +218,18 @@ from coypu_builder.protocol.messages import (
     ViewCaptureResult,
     ViewCaptureResultParams,
 )
-from coypu_builder.server.codec import encode_frame
+from coypu_builder.server.codec import encode_frame, frame_size
+from coypu_builder.server.context import (
+    INDEX_OFF_LOOP_FEATURES,
+    MAX_FRAME_BYTES,
+    ContextIndex,
+    DrapedTile,
+    build_index,
+    drape_tile,
+)
 from coypu_builder.server.session import (
     AlignmentEntry,
+    ContextCache,
     ImageryCache,
     PendingCapture,
     ProjectState,
@@ -224,6 +241,7 @@ from coypu_builder.server.session import (
 )
 
 register_builtin_readers()
+register_vector_readers()
 register_imagery_readers()
 register_builtin_providers()
 
@@ -1196,6 +1214,7 @@ def _settings_from_dto(dto: ImportSettingsDTO) -> ImportSettings:
             display_resolution_m=dto.display_resolution_m,
             nodata=dto.nodata,
             surface_model=dto.surface_model,
+            layers=None if dto.layers is None else tuple(dto.layers),
         )
     except ValueError as exc:
         raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
@@ -1212,6 +1231,7 @@ def _settings_to_dto(settings: ImportSettings) -> ImportSettingsDTO:
         display_resolution_m=settings.display_resolution_m,
         nodata=settings.nodata,
         surface_model=settings.surface_model,
+        layers=settings.layers,
     )
 
 
@@ -1544,8 +1564,8 @@ def _store_import(project: ProjectState, outcome, coverage) -> HandlerResult:
         project.store.prune(_used_groups(project))
     if dataset.kind == SourceKind.IMAGERY:
         project.invalidate_imagery()  # an imagery-only import keeps the terrain stack (T-134)
-    else:
-        project.invalidate_terrain()
+    elif dataset.kind == SourceKind.TERRAIN:
+        project.invalidate_terrain()  # context features change no terrain; their cache follows their entries
     pin_provider_source(outcome)  # on the loop: a connection that closed mid-import pins nothing
 
     recon = outcome.reconciliation
@@ -2435,6 +2455,160 @@ async def handle_terrain_tile(session: Session, params: dict[str, Any] | None) -
     return msgspec.to_builtins(result), {"heights": tile.heights, "source_index": tile.source_index}
 
 
+# --- context tiles (T-150, Part A) ------------------------------------------------------------------------
+
+
+def _context_kind(raw: str) -> SourceKind:
+    kind = _source_kind(raw)
+    if kind not in CONTEXT_KINDS:
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS, f"'{raw}' is not a context kind (buildings, vegetation or water)"
+        )
+    return kind
+
+
+async def _context_index(session: Session, project: ProjectState, cache: ContextCache) -> ContextIndex:
+    """The tile index of the project's fingerprint, built once. A large index is built in a worker thread, and
+    concurrent requests share that build (T-150, F6)."""
+    if cache.index is not None:
+        return cache.index
+    if cache.indexing is None:
+        entries = list(project.sources.items())
+        features = sum(
+            len(entry.dataset.objects) for _, entry in entries if entry.dataset.kind in CONTEXT_KINDS
+        )
+        if features <= INDEX_OFF_LOOP_FEATURES:
+            cache.index = build_index(entries)
+            return cache.index
+        cache.indexing = asyncio.ensure_future(_build_index(session, cache, entries))
+        cache.indexing.add_done_callback(lambda f: f.cancelled() or f.exception())
+    try:
+        return await asyncio.shield(cache.indexing)
+    except asyncio.CancelledError:
+        raise
+    except Exception as exc:
+        raise ProtocolError(ErrorCode.INTERNAL, f"context index failed: {type(exc).__name__}: {exc}") from exc
+
+
+async def _build_index(session: Session, cache: ContextCache, entries: list) -> ContextIndex:
+    try:
+        async with session.gate:
+            index = await asyncio.to_thread(build_index, entries)
+        cache.index = index
+        return index
+    finally:
+        cache.indexing = None
+
+
+async def handle_context_tiles(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = _require_project(session)
+    req = _convert(params, ContextTilesParams)
+    kind = None if req.kind is None else _context_kind(req.kind)
+    index = await _context_index(session, project, project.context_cache())
+    tiles = tuple(
+        ContextTileInfo(
+            tx=tx,
+            ty=ty,
+            kind=item_kind,
+            features=len(index.tiles[(item_kind, tx, ty)].features),
+            vertices=index.tiles[(item_kind, tx, ty)].vertices,
+        )
+        for item_kind, tx, ty in index.listed(None if kind is None else kind.value)
+    )
+    return msgspec.to_builtins(ContextTilesResult(tiles=tiles)), {}
+
+
+async def _drape(
+    session: Session,
+    cache,
+    key: tuple[str, int, int],
+    features: list[ContextFeature],
+    stack,
+    base: BasePoint,
+) -> DrapedTile:
+    """The draped tile, from the cache or draped in a worker thread. Concurrent requests for one tile share
+    one drape."""
+    tile = cache.get_tile(key)
+    if tile is not None:
+        return tile
+    future = cache.baking.get(key)
+    if future is None:
+        future = asyncio.ensure_future(_drape_into(session, cache, key, features, stack, base))
+        cache.baking[key] = future
+        future.add_done_callback(lambda f: f.cancelled() or f.exception())
+    try:
+        return await asyncio.shield(future)
+    except asyncio.CancelledError:
+        raise
+    except Exception as exc:
+        raise ProtocolError(ErrorCode.INTERNAL, f"context drape failed: {type(exc).__name__}: {exc}") from exc
+
+
+async def _drape_into(
+    session: Session, cache, key: tuple[str, int, int], features: list[ContextFeature], stack, base: BasePoint
+) -> DrapedTile:
+    try:
+        async with session.gate:
+            tile = await asyncio.to_thread(drape_tile, features, stack, base, key[1], key[2])
+        cache.put_tile(key, tile)
+        return tile
+    finally:
+        cache.baking.pop(key, None)
+
+
+async def handle_context_tile(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = _require_project(session)
+    req = _convert(params, ContextTileParams)
+    kind = _context_kind(req.kind)
+    base = project.base_point or BasePoint(0.0, 0.0, 0.0)  # as of this request's place in the order
+    cache = project.context_cache()
+    index = await _context_index(session, project, cache)
+    key = (kind.value, req.tx, req.ty)
+    entry = index.tiles.get(key)
+    features = entry.features if entry is not None else ()
+    name = f"context tile {kind.value} {req.tx}/{req.ty}"
+    estimate = entry.estimate if entry is not None else 0
+    if estimate > MAX_FRAME_BYTES:
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS,
+            f"{name} would need {estimate} bytes, more than the limit of {MAX_FRAME_BYTES} bytes (15 MiB); "
+            "the source is too dense for one tile",
+        )
+    tile = cache.get_tile(key)
+    if tile is None:
+        terrain = await _ensure_terrain(session, project)
+        tile = await _drape(session, cache, key, list(features), terrain.stack, base)
+    infos = tuple(
+        ContextFeatureInfo(
+            id=entry.ids[index],
+            source_id=entry.source_ids[index],
+            subclass=feature.subclass,
+            geometry=feature.geometry.value,
+            parts=len(feature.parts),
+            polygons=len(feature.polygons),
+            draped=tile.draped[index],
+        )
+        for index, feature in enumerate(features)
+    )
+    result = msgspec.to_builtins(
+        ContextTileResult(kind=kind.value, tx=req.tx, ty=req.ty, origin=tile.origin, features=infos)
+    )
+    blobs = {
+        "xyz": tile.xyz,
+        "part_offsets": tile.part_offsets,
+        "polygon_offsets": tile.polygon_offsets,
+        "feature_offsets": tile.feature_offsets,
+    }
+    size = frame_size(result, blobs)
+    if size > MAX_FRAME_BYTES:
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS,
+            f"{name} would need {size} bytes, more than the limit of {MAX_FRAME_BYTES} bytes (15 MiB); "
+            "the source is too dense for one tile",
+        )
+    return result, blobs
+
+
 # --- imagery display tiles (T-134, Part A) -----------------------------------------------------------------
 
 
@@ -2989,6 +3163,8 @@ DISPATCH: dict[str, Handler] = {
     "alignment.update": handle_alignment_update,
     "terrain.tiles": handle_terrain_tiles,
     "terrain.tile": handle_terrain_tile,
+    "context.tiles": handle_context_tiles,
+    "context.tile": handle_context_tile,
     "imagery.tiles": handle_imagery_tiles,
     "imagery.tile": handle_imagery_tile,
     "alignment.envelope": handle_alignment_envelope,

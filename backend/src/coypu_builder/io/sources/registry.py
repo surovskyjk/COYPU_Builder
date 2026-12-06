@@ -8,7 +8,9 @@ code, but a plugin that fails to load is recorded and never stops the backend.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from importlib.metadata import entry_points
 from pathlib import Path
@@ -23,6 +25,28 @@ from coypu_builder.io.landxml.dialects import resolve_coordinates
 
 READER_GROUP = "coypu_builder.readers"
 PROVIDER_GROUP = "coypu_builder.providers"
+_PARSED: ContextVar[dict[tuple, Any] | None] = ContextVar("parsed_once", default=None)
+
+
+@contextmanager
+def parse_scope() -> Iterator[None]:
+    """One import run: a file that its reader is asked about twice, the inspect and the read, is parsed once
+    inside the scope (T-150, F8). Outside a scope every call parses again."""
+    token = _PARSED.set({})
+    try:
+        yield
+    finally:
+        _PARSED.reset(token)
+
+
+def parsed_once[T](key: tuple, parse: Callable[[], T]) -> T:
+    """The result of `parse`, computed once per `key` inside the current `parse_scope`."""
+    memo = _PARSED.get()
+    if memo is None:
+        return parse()
+    if key not in memo:
+        memo[key] = parse()
+    return memo[key]
 
 
 class ReaderFailure(Exception):

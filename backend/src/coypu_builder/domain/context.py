@@ -1,0 +1,265 @@
+"""Context features: the vector model of buildings, vegetation and water bodies (ADR 0009, T-150).
+
+A feature is a point, a line or a polygon with attributes, in the project CRS. Pure: numpy only. Geometry that
+needs shapely (WKB, the clip test, the anchor point) is done in `io/vector`, and file access in the readers.
+
+Polygons store each ring open (no repeated closing vertex); the first ring of a polygon is its exterior, the
+rings after it are holes. `parts` holds the start of each part (a line, a point, or a ring) in `coords`, and
+`polygons` the start of each polygon in `parts`.
+
+`classify` turns a feature into the subclass of a source kind under an attribute scheme: "none" for files
+whose user chose the layer, "osm" for OpenStreetMap tags. `feature_hash` is the content hash that re-import
+reports use to tell changed features from unchanged ones (T-156).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from enum import StrEnum
+
+import numpy as np
+
+from coypu_builder.domain.sources import SourceKind
+
+MAX_FEATURES = 250_000  # per source, counted after classification
+MAX_VERTICES = 5_000_000  # per source, counted after classification
+MAX_FEATURE_VERTICES = 100_000  # per feature
+MAX_ATTRIBUTES = 32
+MAX_ATTRIBUTE_NAME = 64
+MAX_ATTRIBUTE_TEXT = 256
+CONTEXT_KINDS = frozenset({SourceKind.BUILDINGS, SourceKind.VEGETATION, SourceKind.WATER})
+
+NO_SCHEME = "none"
+OSM_SCHEME = "osm"
+ATTRIBUTE_SCHEMES = (NO_SCHEME, OSM_SCHEME)
+HASH_MM = 1000.0  # coordinates are hashed rounded to 1 mm
+
+
+class GeometryType(StrEnum):
+    POINT = "point"
+    LINE = "line"
+    POLYGON = "polygon"
+
+
+Attribute = str | int | float | bool
+
+
+@dataclass(frozen=True)
+class ContextFeature:
+    key: str  # the source's own stable key
+    geometry: GeometryType
+    coords: np.ndarray  # float64 (n, 2): E, N in the project CRS
+    parts: np.ndarray  # int32: the start of each part (a line, a point, or a ring) in `coords`
+    polygons: np.ndarray  # int32: the start of each polygon in `parts`; empty unless POLYGON
+    attributes: Mapping[str, Attribute]
+    anchor: tuple[float, float]  # E, N of the point that places the feature in one tile
+    subclass: str = ""
+
+    def __post_init__(self) -> None:
+        coords = np.asarray(self.coords, dtype=np.float64)
+        parts = np.asarray(self.parts, dtype=np.int32)
+        polygons = np.asarray(self.polygons, dtype=np.int32)
+        object.__setattr__(self, "coords", coords)
+        object.__setattr__(self, "parts", parts)
+        object.__setattr__(self, "polygons", polygons)
+        if not isinstance(self.geometry, GeometryType):
+            raise ValueError(f"geometry must be a GeometryType, got {self.geometry!r}")
+        if coords.ndim != 2 or coords.shape[1] != 2 or len(coords) == 0:
+            raise ValueError("coords must be a non-empty (n, 2) array")
+        if parts.ndim != 1 or len(parts) == 0 or parts[0] != 0 or np.any(np.diff(parts) <= 0):
+            raise ValueError("parts must start at 0 and increase strictly")
+        if parts[-1] >= len(coords):
+            raise ValueError("a part starts beyond the last vertex")
+        if self.geometry is GeometryType.POLYGON:
+            if polygons.ndim != 1 or len(polygons) == 0 or polygons[0] != 0 or np.any(np.diff(polygons) <= 0):
+                raise ValueError("a polygon feature needs polygons that start at 0 and increase strictly")
+            if polygons[-1] >= len(parts):
+                raise ValueError("a polygon starts beyond the last part")
+        elif len(polygons):
+            raise ValueError("only a polygon feature has polygons")
+        if len(self.anchor) != 2 or not all(math.isfinite(v) for v in self.anchor):
+            raise ValueError("the anchor must be a finite (E, N) pair")
+        if len(self.attributes) > MAX_ATTRIBUTES:
+            raise ValueError(f"a feature holds at most {MAX_ATTRIBUTES} attributes")
+
+    @property
+    def vertex_count(self) -> int:
+        return len(self.coords)
+
+
+@dataclass(frozen=True)
+class OsmRule:
+    """One row of the OSM table: a source kind, the tag that must be present, and what it classifies as."""
+
+    kind: SourceKind
+    tag: str
+    values: frozenset[str] | None  # the accepted values; None = any value outside `excluded`
+    excluded: frozenset[str] = frozenset()
+    geometry: GeometryType | None = None  # None = any geometry
+    subclass: Callable[[Mapping[str, Attribute]], str] = lambda tags: ""
+
+    def matches(self, feature: ContextFeature) -> bool:
+        if self.geometry is not None and feature.geometry is not self.geometry:
+            return False
+        if self.tag not in feature.attributes:
+            return False
+        value = str(feature.attributes[self.tag])
+        if self.values is not None:
+            return value in self.values
+        return value not in self.excluded
+
+
+def _fixed(subclass: str) -> Callable[[Mapping[str, Attribute]], str]:
+    return lambda tags: subclass
+
+
+def _building_subclass(tags: Mapping[str, Attribute]) -> str:
+    value = str(tags["building"])
+    return "building" if value in ("", "yes") else value
+
+
+def _water_body_subclass(tags: Mapping[str, Attribute]) -> str:
+    return str(tags.get("water", "")) or "water"
+
+
+def _waterway_subclass(tags: Mapping[str, Attribute]) -> str:
+    return str(tags["waterway"])
+
+
+def _landuse_subclass(tags: Mapping[str, Attribute]) -> str:
+    return str(tags["landuse"])
+
+
+# The OSM classification table (T-150, the user's rules). Each row names its kind, so T-152 and T-153 extend
+# the table here and nowhere else.
+OSM_RULES: tuple[OsmRule, ...] = (
+    OsmRule(SourceKind.BUILDINGS, "building", None, excluded=frozenset({"no"}), subclass=_building_subclass),
+    OsmRule(SourceKind.VEGETATION, "landuse", frozenset({"forest"}), subclass=_fixed("wood")),
+    OsmRule(SourceKind.VEGETATION, "natural", frozenset({"wood"}), subclass=_fixed("wood")),
+    OsmRule(SourceKind.VEGETATION, "natural", frozenset({"scrub"}), subclass=_fixed("scrub")),
+    OsmRule(
+        SourceKind.VEGETATION,
+        "natural",
+        frozenset({"tree"}),
+        geometry=GeometryType.POINT,
+        subclass=_fixed("tree"),
+    ),
+    OsmRule(
+        SourceKind.VEGETATION,
+        "natural",
+        frozenset({"tree_row"}),
+        geometry=GeometryType.LINE,
+        subclass=_fixed("tree_row"),
+    ),
+    OsmRule(SourceKind.WATER, "natural", frozenset({"water"}), subclass=_water_body_subclass),
+    OsmRule(
+        SourceKind.WATER,
+        "waterway",
+        frozenset({"river", "stream", "canal", "ditch", "drain"}),
+        geometry=GeometryType.LINE,
+        subclass=_waterway_subclass,
+    ),
+    OsmRule(SourceKind.WATER, "landuse", frozenset({"reservoir", "basin"}), subclass=_fixed("reservoir")),
+)
+
+
+def classify(kind: SourceKind, feature: ContextFeature, scheme: str) -> str | None:
+    """The feature's subclass when it belongs to `kind` under `scheme`, else None (the feature is skipped).
+
+    Scheme "none" keeps every feature with subclass "". Scheme "osm" applies `OSM_RULES` in order to the
+    feature's tags, and only the rules of `kind` count."""
+    if scheme == NO_SCHEME:
+        return "" if kind in CONTEXT_KINDS else None
+    if scheme != OSM_SCHEME:
+        raise ValueError(f"unknown attribute scheme '{scheme}' (one of: {', '.join(ATTRIBUTE_SCHEMES)})")
+    for rule in OSM_RULES:
+        if rule.kind is kind and rule.matches(feature):
+            return rule.subclass(feature.attributes)
+    return None
+
+
+def clean_attributes(raw: Mapping[str, object]) -> tuple[dict[str, Attribute], int]:
+    """The attributes a feature keeps, and how many of the raw ones were dropped.
+
+    A value that is null is dropped silently. Nested values, non-finite numbers, names over 64 characters
+    and every attribute past the first 32 are dropped and counted. Text is cut to 256 characters."""
+    kept: dict[str, Attribute] = {}
+    dropped = 0
+    for name, value in raw.items():
+        if value is None:
+            continue
+        if not isinstance(name, str) or not name or len(name) > MAX_ATTRIBUTE_NAME:
+            dropped += 1
+            continue
+        if len(kept) >= MAX_ATTRIBUTES:
+            dropped += 1
+            continue
+        if isinstance(value, bool):
+            kept[name] = value
+        elif isinstance(value, int):
+            kept[name] = value
+        elif isinstance(value, float):
+            if math.isfinite(value):
+                kept[name] = value
+            else:
+                dropped += 1
+        elif isinstance(value, str):
+            kept[name] = value[:MAX_ATTRIBUTE_TEXT]
+        else:
+            dropped += 1
+    return kept, dropped
+
+
+def feature_hash(feature: ContextFeature) -> str:
+    """SHA-256 of the geometry type, the coordinates rounded to 1 mm, the part and polygon offsets, the
+    subclass and the attributes in sorted order (T-150: the `content_hash` that T-156 compares)."""
+    digest = hashlib.sha256()
+
+    def field(data: bytes) -> None:
+        digest.update(len(data).to_bytes(8, "little"))
+        digest.update(data)
+
+    field(feature.geometry.value.encode("utf-8"))
+    field(np.rint(feature.coords * HASH_MM).astype("<i8").tobytes())
+    field(feature.parts.astype("<i4").tobytes())
+    field(feature.polygons.astype("<i4").tobytes())
+    field(feature.subclass.encode("utf-8"))
+    attributes = sorted(feature.attributes.items(), key=lambda item: item[0])
+    field(json.dumps(attributes, ensure_ascii=True, sort_keys=True, allow_nan=False).encode("ascii"))
+    return digest.hexdigest()
+
+
+def check_totals(features: int, vertices: int) -> None:
+    """Refuse a source whose feature or vertex total is over its limit; the message names the limit. The
+    limits are read when the function runs, so a test can lower them."""
+    if features > MAX_FEATURES:
+        raise ValueError(
+            f"the source has {features} features, more than the limit MAX_FEATURES = {MAX_FEATURES}"
+        )
+    if vertices > MAX_VERTICES:
+        raise ValueError(
+            f"the source has {vertices} vertices, more than the limit MAX_VERTICES = {MAX_VERTICES}"
+        )
+
+
+def check_feature_vertices(count: int) -> None:
+    """Refuse a feature with more vertices than `MAX_FEATURE_VERTICES`, naming the limit."""
+    if count > MAX_FEATURE_VERTICES:
+        raise ValueError(
+            f"a feature has {count} vertices, more than the limit MAX_FEATURE_VERTICES = "
+            f"{MAX_FEATURE_VERTICES}"
+        )
+
+
+def check_limits(features: Sequence[ContextFeature]) -> None:
+    """Refuse a source over the limits; each message names the limit it breaks."""
+    check_totals(len(features), 0)
+    vertices = 0
+    for feature in features:
+        check_feature_vertices(feature.vertex_count)
+        vertices += feature.vertex_count
+    check_totals(0, vertices)

@@ -227,6 +227,7 @@ class ImportSettingsDTO(msgspec.Struct, frozen=True):
     display_resolution_m: float | None = None
     nodata: float | None = None
     surface_model: bool = False  # a surface model (vegetation and buildings included), not bare ground (F57)
+    layers: tuple[str, ...] | None = None  # GeoPackage only: the feature tables to read; None = every one
 
 
 class ImportInspectParams(msgspec.Struct, frozen=True):
@@ -560,6 +561,52 @@ class TerrainTileResult(msgspec.Struct, frozen=True):
     valid_fraction: float
     revision: int
     source_ids: tuple[str, ...] = ()  # the sources in precedence order for this revision
+
+
+# --- context.tiles / context.tile ------------------------------------------------------------------------
+# Context features (T-150): buildings, vegetation and water bodies, grouped on the level-0 tile grid (512 m)
+# by the anchor point of each feature, and draped on the bare-ground terrain.
+
+
+class ContextTilesParams(msgspec.Struct, frozen=True):
+    kind: str | None = None  # "buildings" | "vegetation" | "water"; None = every context kind
+
+
+class ContextTileInfo(msgspec.Struct, frozen=True):
+    tx: int
+    ty: int
+    kind: str
+    features: int  # the features whose anchor lies in this tile
+    vertices: int  # their vertices
+
+
+class ContextTilesResult(msgspec.Struct, frozen=True):
+    tiles: tuple[ContextTileInfo, ...] = ()
+
+
+class ContextTileParams(msgspec.Struct, frozen=True):
+    kind: str  # "buildings" | "vegetation" | "water"
+    tx: int
+    ty: int
+
+
+class ContextFeatureInfo(msgspec.Struct, frozen=True):
+    id: str  # the feature's GUID
+    source_id: str
+    subclass: str  # e.g. "building", "wood", "river"; "" for a file layer the user chose
+    geometry: str  # "point" | "line" | "polygon"
+    parts: int  # the parts (lines, points, or rings) of the feature
+    polygons: int  # the polygons of a polygon feature, 0 otherwise
+    draped: bool  # false when some vertex lies outside the terrain: its height is the base point's
+
+
+class ContextTileResult(msgspec.Struct, frozen=True):
+    kind: str
+    tx: int
+    ty: int
+    origin: tuple[float, float, float]  # Godot axes relative to the base point: the tile's south-west corner
+    # the features in the order of the blobs: polygons first, then lines, then points, each group in its order
+    features: tuple[ContextFeatureInfo, ...] = ()
 
 
 # --- imagery.tiles / imagery.tile ------------------------------------------------------------------------
@@ -1423,6 +1470,77 @@ METHODS: tuple[MethodSpec, ...] = (
             ErrorCode.NO_PROJECT,
             ErrorCode.NOT_FOUND,
             ErrorCode.BUSY,
+        ),
+    ),
+    MethodSpec(
+        name="context.tiles",
+        summary=(
+            "List the context tiles that hold features: one entry per tile of the level-0 grid (512 m) and "
+            "kind, counting the features whose anchor point lies in it and their vertices. `kind` limits the "
+            "answer to one kind. Features of hidden or unavailable sources are left out. A project with no "
+            "context sources lists nothing. Page by calling `context.tile` for each listed tile."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=ContextTilesParams,
+        result=ContextTilesResult,
+        errors=(ErrorCode.BAD_PARAMS, ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.BUSY),
+    ),
+    MethodSpec(
+        name="context.tile",
+        summary=(
+            "Fetch the features of one context tile and kind, draped on the bare-ground terrain: the tile's "
+            "origin, one entry per feature, and the blobs `xyz`, `part_offsets`, `polygon_offsets` and "
+            "`feature_offsets`. The features are ordered polygons first, then lines, then points. Every "
+            "vertex's height is the bare-ground terrain height at it (surface models are ignored); where no "
+            "terrain covers a vertex its height is the base point's and the feature is not `draped`. A tile "
+            "whose frame would pass 15 MiB is refused with `E_BAD_PARAMS`. The draped tile is cached until "
+            "the terrain, the base point or the context sources change. The work runs off the event loop."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=ContextTileParams,
+        result=ContextTileResult,
+        blobs=(
+            BlobSpec(
+                "xyz",
+                "<f4",
+                "(n, 3)",
+                "Vertices of the tile's features, in order, in Godot axes relative to the tile's origin "
+                "(x = E - E_tile, y = H - H0, z = -(N - N_tile)), float32. Parts, polygons and features "
+                "index "
+                "into them through the offsets below.",
+            ),
+            BlobSpec(
+                "part_offsets",
+                "<i4",
+                "(p + 1,)",
+                "The vertex index where each part starts in `xyz`; the last entry is n. Part i spans "
+                "[part_offsets[i], part_offsets[i + 1]).",
+            ),
+            BlobSpec(
+                "polygon_offsets",
+                "<i4",
+                "(q + 1,)",
+                "The part index where each polygon starts, followed by one last entry: the first part after "
+                "the last polygon. The polygons come first in the tile, so their parts are contiguous, and "
+                "polygon j spans the parts [polygon_offsets[j], polygon_offsets[j + 1]). Its first part is "
+                "its exterior ring and the rest are its holes. With no polygon the only entry is 0.",
+            ),
+            BlobSpec(
+                "feature_offsets",
+                "<i4",
+                "(f + 1,)",
+                "The part index where each feature starts; the last entry is p. Feature k spans the parts "
+                "[feature_offsets[k], feature_offsets[k + 1]) in the order of `features`.",
+            ),
+        ),
+        errors=(
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.BUSY,
+            ErrorCode.INTERNAL,
         ),
     ),
     MethodSpec(

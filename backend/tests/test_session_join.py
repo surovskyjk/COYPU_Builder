@@ -492,6 +492,8 @@ READ_SCOPE_ALLOWED = frozenset(
     {
         "session.hello",
         "session.ping",
+        "context.tile",
+        "context.tiles",
         "project.get",
         "source.list",
         "source.get",

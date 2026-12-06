@@ -85,12 +85,19 @@ class ImportSettings:
     # A surface model (vegetation and buildings included), not bare ground: display terrain only. Earthworks
     # sample bare-ground surfaces (F57). A provider declares it for its data (`surface_model` on the class).
     surface_model: bool = False
+    # GeoPackage only (T-150): the feature tables to read; None reads every one.
+    layers: tuple[str, ...] | None = None
 
     def __post_init__(self) -> None:
         if self.coordinate_order not in COORDINATE_ORDERS:
             raise ValueError(
                 f"coordinate_order must be one of {COORDINATE_ORDERS}, got '{self.coordinate_order}'"
             )
+        if self.layers is not None:
+            if not self.layers or any(not isinstance(name, str) or not name for name in self.layers):
+                raise ValueError("layers must name at least one layer, each one a non-empty string")
+            if len(set(self.layers)) != len(self.layers):
+                raise ValueError("layers names a layer twice")
         if not (math.isfinite(self.linear_unit_m) and self.linear_unit_m > 0.0):
             raise ValueError(f"linear_unit_m must be finite and > 0, got {self.linear_unit_m}")
         resolution = self.display_resolution_m

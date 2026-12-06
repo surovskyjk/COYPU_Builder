@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
+from coypu_builder.domain.context import CONTEXT_KINDS
 from coypu_builder.domain.crs import BasePoint, ProjectCRS
 from coypu_builder.domain.geometry.alignment import Alignment
 from coypu_builder.domain.kinematics import KinematicsRun, Stop
@@ -26,9 +27,18 @@ if TYPE_CHECKING:
 
 TILE_CACHE_SIZE = 512
 IMAGERY_TILE_CACHE_SIZE = 64
+CONTEXT_TILE_CACHE_SIZE = 64
+CONTEXT_CACHE_BYTES = 256 * 1024 * 1024  # the draped tiles of one project, by their arrays' size (T-150)
 MAX_EXECUTING = 4  # coroutine requests of one connection that do their blocking work at once
 MAX_NETWORK = 4  # compositions of one connection that wait for a streamed imagery service at once (F50)
 _REVISIONS = itertools.count(1)  # process-wide, so a revision is never reused across projects
+_GENERATIONS = itertools.count(1)  # process-wide: a source entry's generation is never reused (T-150, F9)
+
+
+def next_generation() -> int:
+    """A generation no source entry has had before in this process. Every new entry takes one, so a cache
+    fingerprint keyed by it never matches a replaced entry, whatever the garbage collector does with ids."""
+    return next(_GENERATIONS)
 
 
 @dataclass
@@ -79,6 +89,8 @@ class SourceEntry:
     raised_on_open: tuple[str, ...] = ()
     # False while the user hides the source: it is then out of every terrain and imagery result (T-157)
     shown: bool = True
+    # Fresh for every entry, so the cache fingerprints can tell a replaced entry or payload apart (T-150, F9)
+    generation: int = field(default_factory=next_generation)
 
 
 @dataclass
@@ -110,6 +122,42 @@ class TerrainCache:
         self.meta[(tile.level, tile.ix, tile.iy)] = (tile.origin, tile.valid_fraction)
         while len(self.tiles) > self.max_tiles:
             self.tiles.popitem(last=False)
+
+
+@dataclass
+class ContextCache:
+    """What is derived from a project's context sources, valid for one fingerprint (T-150): the terrain
+    revision, the base point and each context source's entry. It holds the draped tiles, keyed by kind and
+    tile, capped by count and by bytes, and the tile index that `context.tiles` and `context.tile` read."""
+
+    fingerprint: tuple | None = None
+    tiles: OrderedDict[tuple[str, int, int], Any] = field(default_factory=OrderedDict)
+    baking: dict[tuple[str, int, int], Any] = field(default_factory=dict)  # drapes in flight
+    max_tiles: int = CONTEXT_TILE_CACHE_SIZE
+    max_bytes: int = CONTEXT_CACHE_BYTES
+    size: int = 0  # bytes held by the draped tiles
+    index: Any = None  # the tile index of this fingerprint, built once
+    indexing: Any = None  # the index build in flight, shared by concurrent requests
+
+    def get_tile(self, key: tuple[str, int, int]) -> Any | None:
+        tile = self.tiles.get(key)
+        if tile is not None:
+            self.tiles.move_to_end(key)
+        return tile
+
+    def put_tile(self, key: tuple[str, int, int], tile: Any) -> None:
+        previous = self.tiles.pop(key, None)
+        if previous is not None:
+            self.size -= _tile_size(previous)
+        self.tiles[key] = tile
+        self.size += _tile_size(tile)
+        while len(self.tiles) > 1 and (len(self.tiles) > self.max_tiles or self.size > self.max_bytes):
+            _, evicted = self.tiles.popitem(last=False)
+            self.size -= _tile_size(evicted)
+
+
+def _tile_size(tile: Any) -> int:
+    return int(getattr(tile, "nbytes", 0))
 
 
 @dataclass
@@ -170,14 +218,14 @@ class ProjectState:
     saved_at: str | None = None
     terrain: TerrainCache = field(default_factory=TerrainCache, repr=False)
     imagery: ImageryCache = field(default_factory=ImageryCache, repr=False)
+    context: ContextCache = field(default_factory=ContextCache, repr=False)
     terrain_build_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)  # one Qhull at a time
 
     def _terrain_fingerprint(self) -> tuple:
         return tuple(
             (
                 source_id,
-                id(entry),
-                id(entry.payloads),
+                entry.generation,
                 entry.shown,
                 entry.dataset.settings.surface_model,
             )
@@ -189,11 +237,29 @@ class ProjectState:
         return (
             self.terrain_cache().revision,
             tuple(
-                (source_id, id(entry), id(entry.payloads), entry.shown)
+                (source_id, entry.generation, entry.shown)
                 for source_id, entry in self.sources.items()
                 if entry.dataset.kind == SourceKind.IMAGERY
             ),
         )
+
+    def _context_fingerprint(self) -> tuple:
+        return (
+            self.terrain_cache().revision,
+            self.base_point,
+            tuple(
+                (source_id, entry.generation, entry.shown, entry.available)
+                for source_id, entry in self.sources.items()
+                if entry.dataset.kind in CONTEXT_KINDS
+            ),
+        )
+
+    def context_cache(self) -> ContextCache:
+        """The context cache, replaced when the terrain or a context source changed since it was built."""
+        fingerprint = self._context_fingerprint()
+        if self.context.fingerprint != fingerprint:
+            self.context = ContextCache(fingerprint=fingerprint)
+        return self.context
 
     def invalidate_terrain(self) -> None:
         """Drop everything derived from the sources; the next terrain call gets a new revision."""

@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import struct
+from typing import Any
 
 import msgspec
 import numpy as np
 
+from coypu_builder import PROTOCOL_VERSION
 from coypu_builder.protocol.messages import BlobRef, Envelope
 
 _HEADER_LEN = struct.Struct("<I")
@@ -28,23 +30,42 @@ def decode_frame(frame: bytes) -> tuple[Envelope, bytes]:
     return envelope, frame[start + header_len :]
 
 
-def pack_blobs(named_arrays: dict[str, np.ndarray]) -> tuple[tuple[BlobRef, ...], bytes]:
-    """Concatenate arrays into one tail buffer, little-endian C-order, and describe each as a `BlobRef`."""
+def _describe(named_arrays: dict[str, np.ndarray]) -> tuple[tuple[BlobRef, ...], list[np.ndarray]]:
+    """The `BlobRef` of each array, in order, and the contiguous arrays themselves."""
     refs: list[BlobRef] = []
-    chunks: list[bytes] = []
+    arrays: list[np.ndarray] = []
     offset = 0
     for name, array in named_arrays.items():
         array = np.ascontiguousarray(array)
-        data = array.tobytes()
         dtype = array.dtype.str
         if dtype.startswith("|"):  # one-byte types: numpy says `|`, the contract says `<` (T-133)
             dtype = "<" + dtype[1:]
         refs.append(
-            BlobRef(name=name, dtype=dtype, shape=tuple(array.shape), offset=offset, length=len(data))
+            BlobRef(name=name, dtype=dtype, shape=tuple(array.shape), offset=offset, length=array.nbytes)
         )
-        chunks.append(data)
-        offset += len(data)
-    return tuple(refs), b"".join(chunks)
+        arrays.append(array)
+        offset += array.nbytes
+    return tuple(refs), arrays
+
+
+def pack_blobs(named_arrays: dict[str, np.ndarray]) -> tuple[tuple[BlobRef, ...], bytes]:
+    """Concatenate arrays into one tail buffer, little-endian C-order, and describe each as a `BlobRef`."""
+    refs, arrays = _describe(named_arrays)
+    return refs, b"".join(array.tobytes() for array in arrays)
+
+
+def frame_size(
+    result: dict[str, Any], blobs: dict[str, np.ndarray], *, request_id: str = "", method: str = ""
+) -> int:
+    """The exact size of the reply frame that `result` and `blobs` make, without building it: the same
+    envelope and `BlobRef` header as the real frame, and the blobs' bytes. The request id and method are part
+    of the header, so they are given when they are known. By default they are empty, which is a few bytes
+    short of a real frame and well inside the slack under the cap."""
+    refs, arrays = _describe(blobs)
+    envelope = Envelope(
+        v=PROTOCOL_VERSION, id=request_id, type="res", method=method, result=result, blobs=refs
+    )
+    return _HEADER_LEN.size + len(_encoder.encode(envelope)) + sum(array.nbytes for array in arrays)
 
 
 def unpack_blob(tail: bytes, ref: BlobRef) -> np.ndarray:

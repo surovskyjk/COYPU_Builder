@@ -24,6 +24,7 @@ from pyproj.exceptions import CRSError, ProjError
 from pyproj.transformer import TransformerGroup
 
 from coypu_builder import __version__
+from coypu_builder.domain.context import ContextFeature, check_limits, classify, feature_hash
 from coypu_builder.domain.crs import ProjectCRS
 from coypu_builder.domain.geometry.alignment import Alignment
 from coypu_builder.domain.model.ids import EntityId, new_id
@@ -57,6 +58,7 @@ from coypu_builder.io.sources.registry import (
     ReaderFailure,
     SourceProvider,
     SourceReader,
+    parse_scope,
     providers,
     reader_for,
 )
@@ -230,6 +232,9 @@ def inspect_source(
         raise ValueError(f"reader '{reader.format_id}' does not read {kind.value} sources")
     with extraction_scope():
         report = _merge_reports(paths, [_inspect(reader, p) for p in paths])
+    # a reader of several kinds reports the kind asked for (T-150)
+    if kind is not None and len(reader.kinds) > 1:
+        report = replace(report, kind=kind)
     if report.declared_crs is None:
         warning = f"{NO_CRS_WARNING_PREFIX}; choose one in the import settings, it will not be guessed"
         if warning not in report.warnings:
@@ -549,6 +554,8 @@ def run_import(
         reader = reader_for_all(list(staged.read_paths), format_id, kind)
     if kind not in reader.kinds:
         raise ValueError(f"reader '{reader.format_id}' does not read {kind.value} sources")
+    if settings.layers is not None and not getattr(reader, "has_layers", False):
+        raise ValueError(f"layers applies to GeoPackage files only, not to '{reader.format_id}'")
     if previous is not None and (previous.kind != kind or previous.format_id != reader.format_id):
         raise ValueError(
             f"reimport_of is a {previous.kind.value} source read as '{previous.format_id}', "
@@ -614,7 +621,7 @@ def _import_read(
     """The read, reconciliation and record of `run_import`, on the inputs or their working copies."""
     notes: list[str] = []
     shown = list(paths)  # for a staged import, the recorded names, never a folder
-    with extraction_scope(), aliased_inputs(staged, store) as aliases:
+    with extraction_scope(), aliased_inputs(staged, store) as aliases, parse_scope():
         read_paths = list(aliases) if aliases is not None else list(paths)
         if staged is not None and aliases is not None:
             _check_listed_files(aliases, staged)
@@ -643,6 +650,11 @@ def _import_read(
             objects = _call_reader(f"reader '{reader.format_id}'", read_all)
         finally:
             _NOTES.reset(token)
+    objects, dropped = _classified(objects, kind, getattr(reader, "attribute_scheme", None))
+    if dropped:
+        notes.append(
+            f"{dropped} feature(s) do not belong to {kind.value} under the rules of the file and were skipped"
+        )
     hashes: dict[str, str] = {}
     payloads_by_key: dict[str, object] = {}
     for item in objects:
@@ -696,6 +708,31 @@ def _import_read(
     terrain = [p for p in payloads_by_key.values() if isinstance(p, (TerrainPoints, TerrainGrid, TerrainTin))]
     resolution = source_resolution_m(terrain) if kind == SourceKind.TERRAIN and terrain else None
     return ImportOutcome(dataset, payloads, reconciliation, tuple(warnings), resolution, files=files)
+
+
+def _classified(objects: list, kind: SourceKind, scheme: str | None) -> tuple[list, int]:
+    """Context features (T-150): the reader's attribute scheme gives each feature its subclass, and a feature
+    the scheme does not place in `kind` is dropped and counted. The limits of `domain/context.py` are checked
+    on what is left. A reader without a scheme, or an object that is no context feature, is kept as it is."""
+    if scheme is None:
+        return objects, 0
+    kept: list = []
+    dropped = 0
+    for item in objects:
+        payload = getattr(item, "payload", None)
+        if not isinstance(payload, ContextFeature):
+            kept.append(item)
+            continue
+        subclass = classify(kind, payload, scheme)
+        if subclass is None:
+            dropped += 1
+            continue
+        feature = replace(payload, subclass=subclass)
+        kept.append(ImportedObject(item.key, feature_hash(feature), feature))
+    check_limits(
+        [item.payload for item in kept if isinstance(getattr(item, "payload", None), ContextFeature)]
+    )
+    return kept, dropped
 
 
 def _default_name(paths: Sequence[Path]) -> str:

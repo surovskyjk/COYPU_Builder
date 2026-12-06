@@ -114,8 +114,12 @@ def building_height(attributes, *, height_attribute: str | None, floors_attribut
    inside the footprint.
    - It applies only when at least `max(5, 25 %)` of the samples are valid.
    - The height is their 90th percentile, if it lies within the bounds.
-3. **FLOORS:** the parsed count × `STOREY_M`.
+3. **FLOORS:** the parsed count × `STOREY_M`, if it lies within the bounds. A count over 133 gives more
+   than 400 m, so it falls through to DEFAULT.
 4. **DEFAULT:** `DEFAULT_HEIGHT_M`.
+
+**Huge numbers.** A number too large for a float, such as an integer of 400 digits, gives None, never an
+exception (Part A review decision 2).
 
 **Levels.** The block's foot sits at the lowest draped height of its footprint vertices, so it never floats on
 a slope. Its roof sits at the median draped height plus the building's height.
@@ -126,10 +130,12 @@ a slope. Its roof sits at the median draped height plus the building's height.
   - Spacing: 1 m, widened so that one footprint never takes more than 400 samples.
   - The anchor point is added when the grid gives no sample.
 - **What counts.** A sample is valid only where both of these hold:
-  - the terrain stack's top surface at the point is a surface model;
-  - a bare-ground surface lies under it.
+  - a surface-model source covers the point;
+  - a bare-ground source covers the point.
 
-  Its value is the surface height minus the bare-ground height.
+  Its value is the height of the highest-ranked surface-model source there minus the height of the
+  highest-ranked bare-ground source there, whatever the order of the two in the stack (Part A review
+  decision 3).
 - **No surface model.** When the project has none, the SURFACE rule is skipped for every building, at no cost.
 
 ### LOD1 meshes (`io/mesh/buildings.py`)
@@ -142,8 +148,10 @@ a slope. Its roof sits at the median draped height plus the building's height.
   - The footprint triangulated with `shapely.constrained_delaunay_triangles`, holes respected, at the
     roof's height.
   - Normals point up.
-  - A footprint the triangulation cannot handle (invalid after `make_valid`) skips its roof, with a warning
-    count. Its walls are kept.
+  - An invalid footprint is repaired with `shapely.make_valid(..., method="structure")`, and only up to
+    `MAX_REPAIR_VERTICES` vertices (Part A review decision 1).
+  - A footprint the triangulation cannot handle (invalid after the repair, or too large to repair) skips its
+    roof, with a warning count. Its walls are kept.
 - **Footprints only.** Point and line features of kind `buildings` are not extruded. `context.mesh` counts
   them as `skipped`.
 
@@ -191,12 +199,13 @@ MESH_BUILDERS: dict[SourceKind, ContextMeshBuilder]   # BUILDINGS registered her
     `<instances>.transforms` and `<instances>.object_index`.
 - **A building's object summary:** `{id, source_id, subclass, height_m, height_rule, foot_y, roof_y}`, where
   `id` is the feature's GUID.
-- **An unknown kind,** or a kind with no builder: `E_INVALID_PARAMS`.
+- **An unknown kind,** or a kind with no builder: `E_BAD_PARAMS`.
 - **Limits:**
   - **Off the event loop.** The bake runs off the event loop (ADR 0003 addendum), and a test shows
     `session.ping` answering during a large bake.
   - **Caching.** Results are cached per tile and kind, beside `context.tile`'s cache, and dropped with it.
-  - **Size.** The blobs are capped at 16 MiB, with the same refusal as `context.tile`.
+  - **Size.** The whole frame (header, JSON result and blobs) is capped at `MAX_FRAME_BYTES = 15 MiB`,
+    with the same refusal as `context.tile` (T-150 A review decision 4).
 
 ### The DMP 1G provider (`io/providers/cuzk_terrain.py`)
 
@@ -336,3 +345,45 @@ From `backend/`:
 - **Measurements:**
   - the bake time and blob size of the largest synthetic tile (5 000 footprints);
   - the time to sample the surface model for 1 000 footprints.
+
+## Part A — review decisions (architect, 2026-12-06)
+
+The review of Part A (Sonnet, 2026-12-06) passed it with findings and no blocker. The geometry, the winding,
+the height chain and the `context.mesh` contract were verified numerically; 20 of the reviewer's 25
+mutations were killed. The client test that failed in the worker's run passed three times in isolation and
+does not touch the delta (see the roadmap's F77). Decisions for fix round 1, which also merges Part A with
+T-150 A's fix round:
+
+1. **Crafted footprints.** `make_valid`'s default method is cubic on self-crossing rings: a 121-vertex star
+   took 26 s, and 201 vertices did not finish in a minute, while the bake held a gate slot that the client's
+   timeout cannot free.
+   - Repair with `method="structure"`, computed once per building and shared by the roof and the sampler.
+   - An invalid footprint over `MAX_REPAIR_VERTICES` is not repaired: its roof is skipped and its walls kept,
+     counted with the other roofless buildings. The worker measures the worst case and sets the constant.
+   - A tile's bake stops at `MESH_BAKE_DEADLINE_S = 20`, checked between buildings. The tile is refused
+     with `E_BAD_PARAMS` and a message naming the limit, and the refusal is cached under the context
+     fingerprint, so a repeated request does not bake again.
+2. **Huge numbers.** `parse_length_m(10**400)` raised `OverflowError`, and one such attribute made the whole
+   tile fail. A number too large for a float gives None, like any other garbage.
+3. **The SURFACE rule with a bare-ground source ranked first.** With the stack's top surface required to be a
+   surface model, a finer bare-ground source ranked above the surface model made the rule never fire, without
+   a word. The rule now takes each surface from its own kind of source (the sampling rule above).
+4. **Loop work and the merge with T-150 A's fix round.**
+   - `context.mesh` checks its cache first, before any scan of the features or the size estimate; the
+     re-check after the terrain wait stays.
+   - It adopts T-150 A's fixed helpers: the per-tile index, `codec.frame_size` for the exact frame size, the
+     byte size of cache entries under the 256 MiB cap, and the base point already in the fingerprint.
+5. **Tests.** Each surviving mutation gets a killing test: the SURFACE `inputs`, the surface-model
+   requirement, SURFACE before FLOORS, concurrent requests sharing one bake, and the re-check after the
+   terrain wait. Also: a concave L-shape, a hole that crosses its shell, a terrain change that moves the
+   feet, and regressions for decisions 1–3. The frame-cap test compares the constant with a literal.
+6. **`inputs` for T-155.** The FLOORS rule's `inputs` gain `storey_m`, so that the client builds "4 × 3 m"
+   from data. The protocol text documents `source_id`, `subclass` and each rule's `inputs` keys.
+7. **Nits.**
+   - Docstrings with stray quotes or wraps mid-sentence.
+   - The DMR provider module's docstring names DMP 1G.
+   - `MAX_ATTRIBUTE_NAME_LEN` is defined once.
+   - Number patterns use `[0-9]`, not `\d`.
+   - A floor count whose height passes 400 m falls through to the next rule, and this spec says so (Contract,
+     the height chain).
+8. **The track's winding** is outside T-151 and recorded as the roadmap's F76.
