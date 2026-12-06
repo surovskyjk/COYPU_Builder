@@ -76,7 +76,8 @@ MAX_TREES_PER_TILE = 60_000
 
 ### Canopy surfaces
 
-- **`canopy_top`** (material `canopy`): the polygon's outside-band part, triangulated with T-151's helper.
+- **`canopy_top`** (material `canopy`): the polygon's outside-band part, thinned with T-151's `thin_rings`
+  and triangulated with its helper (T-151 A, decisions of fix round 2).
   Each vertex sits at its own draped ground height plus the canopy height, so the top follows the terrain.
 - **`canopy_edge`** (material `canopy_edge`): a skirt of quads along every ring of that part, from the ground to
   the canopy top. Its normals face out of the polygon.

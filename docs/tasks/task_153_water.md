@@ -38,7 +38,8 @@ become ribbons that follow the ground. The client draws them in T-155.
   - When fewer than 3 shore samples are draped, the level is the anchor's draped height, else 0: `level_rule`
     is `"anchor"` or `"none"`.
 - **The surface** (material `water`):
-  - the polygon, holes included, triangulated with T-151's helper;
+  - the polygon, holes included, thinned with T-151's `thin_rings` and triangulated with its helper (T-151 A,
+    decisions of fix round 2);
   - flat at the level plus `WATER_LIFT_M = 0.05`;
   - normals up.
 - **The object summary:** `{id, source_id, subclass, level_y, level_rule, area_m2}`.

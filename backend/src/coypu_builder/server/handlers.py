@@ -13,6 +13,7 @@ import time
 import unicodedata
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -84,6 +85,8 @@ from coypu_builder.io.gis.envelope import (
 )
 from coypu_builder.io.imagery import layer_for_payload, register_imagery_readers, tile_report
 from coypu_builder.io.landxml import LandXmlAlignment, read_landxml, to_alignment
+from coypu_builder.io.mesh import buildings as mesh_buildings  # noqa: F401 (registers the BUILDINGS builder)
+from coypu_builder.io.mesh.context_mesh import MESH_BUILDERS, MeshBakeTimeout
 from coypu_builder.io.mesh.imagery_tiles import ImageryTile, compose_tile, height_range
 from coypu_builder.io.mesh.terrain_tiles import (
     TerrainTile,
@@ -140,6 +143,8 @@ from coypu_builder.protocol.messages import (
     CarSpecDTO,
     CatalogueVehiclesResult,
     ContextFeatureInfo,
+    ContextMeshParams,
+    ContextMeshResult,
     ContextTileInfo,
     ContextTileParams,
     ContextTileResult,
@@ -175,6 +180,8 @@ from coypu_builder.protocol.messages import (
     ImportRunParams,
     ImportRunResult,
     ImportSettingsDTO,
+    InstanceSetInfo,
+    MeshSurfaceInfo,
     ObjectRecordDTO,
     PluginInfoDTO,
     PluginsListResult,
@@ -222,10 +229,17 @@ from coypu_builder.server.codec import encode_frame, frame_size
 from coypu_builder.server.context import (
     INDEX_OFF_LOOP_FEATURES,
     MAX_FRAME_BYTES,
+    MESH_BAKE_DEADLINE_S,
+    BakedMesh,
     ContextIndex,
+    ContextItem,
     DrapedTile,
+    MeshRefusal,
     build_index,
+    drape_features,
     drape_tile,
+    mesh_bytes_estimate,
+    mesh_context,
 )
 from coypu_builder.server.session import (
     AlignmentEntry,
@@ -1215,6 +1229,8 @@ def _settings_from_dto(dto: ImportSettingsDTO) -> ImportSettings:
             nodata=dto.nodata,
             surface_model=dto.surface_model,
             layers=None if dto.layers is None else tuple(dto.layers),
+            height_attribute=dto.height_attribute,
+            floors_attribute=dto.floors_attribute,
         )
     except ValueError as exc:
         raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
@@ -1232,6 +1248,8 @@ def _settings_to_dto(settings: ImportSettings) -> ImportSettingsDTO:
         nodata=settings.nodata,
         surface_model=settings.surface_model,
         layers=settings.layers,
+        height_attribute=settings.height_attribute,
+        floors_attribute=settings.floors_attribute,
     )
 
 
@@ -2609,6 +2627,155 @@ async def handle_context_tile(session: Session, params: dict[str, Any] | None) -
     return result, blobs
 
 
+# --- context mesh (T-151, Part A) ---------------------------------------------------------------------------
+
+
+def _bake_mesh(
+    kind: SourceKind,
+    builder: Any,
+    items: list[ContextItem],
+    stack: TerrainStack,
+    base: BasePoint,
+    tx: int,
+    ty: int,
+    alignments: list[Alignment],
+    settings: dict[str, ImportSettings],
+) -> BakedMesh:
+    """The mesh of one kind on one tile, as `context.mesh` answers it. Runs in a worker thread: the drape, the
+    surface sampling and the extrusion are all in the builder, which stops past MESH_BAKE_DEADLINE_S (the
+    deadline starts here). Refused when the whole frame is over the limit."""
+    deadline = time.monotonic() + MESH_BAKE_DEADLINE_S
+    context = mesh_context(stack, base, tx, ty, alignments, settings, deadline=deadline)
+    mesh = builder(drape_features(items, stack, base), context)
+    blobs: dict[str, np.ndarray] = {}
+    surfaces = []
+    for surface in mesh.surfaces:
+        surfaces.append(
+            MeshSurfaceInfo(
+                name=surface.name,
+                material=surface.material,
+                vertices=len(surface.positions),
+                triangles=len(surface.indices) // 3,
+            )
+        )
+        blobs[f"{surface.name}.positions"] = surface.positions
+        blobs[f"{surface.name}.normals"] = surface.normals
+        blobs[f"{surface.name}.indices"] = surface.indices
+        blobs[f"{surface.name}.object_ranges"] = surface.object_ranges
+    instances = []
+    for instance_set in mesh.instances:
+        instances.append(
+            InstanceSetInfo(
+                name=instance_set.name, model=instance_set.model, count=len(instance_set.transforms)
+            )
+        )
+        blobs[f"{instance_set.name}.transforms"] = instance_set.transforms
+        blobs[f"{instance_set.name}.object_index"] = instance_set.object_index
+    result = ContextMeshResult(
+        kind=kind.value,
+        tx=tx,
+        ty=ty,
+        origin=context.origin,
+        surfaces=tuple(surfaces),
+        instances=tuple(instances),
+        objects=tuple(dict(summary) for summary in mesh.objects),
+        skipped=mesh.skipped,
+        roofless=mesh.roofless,
+    )
+    body = msgspec.to_builtins(result)
+    size = frame_size(body, blobs, method="context.mesh")
+    if size > MAX_FRAME_BYTES:
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS,
+            f"context mesh {kind.value} {tx}/{ty} would need {size} bytes, more than the limit of "
+            f"{MAX_FRAME_BYTES} bytes (15 MiB); the tile is too dense",
+        )
+    return BakedMesh(body, blobs)
+
+
+def _refused(refusal: MeshRefusal) -> ProtocolError:
+    return ProtocolError(ErrorCode.BAD_PARAMS, refusal.message)
+
+
+async def _mesh_baked(
+    session: Session, cache, key: tuple[str, int, int], name: str, bake: Callable[[], BakedMesh]
+) -> BakedMesh:
+    """The baked mesh, from the cache or baked in a worker thread. Concurrent requests for one mesh share one
+    bake. A tile whose bake overran its deadline is refused, and the refusal is cached under the
+    fingerprint."""
+    built = cache.get_tile(key)
+    if built is not None:
+        if isinstance(built, MeshRefusal):
+            raise _refused(built)
+        return built
+    future = cache.baking.get(key)
+    if future is None:
+        future = asyncio.ensure_future(_mesh_bake_into(session, cache, key, name, bake))
+        cache.baking[key] = future
+        future.add_done_callback(lambda f: f.cancelled() or f.exception())
+    try:
+        return await asyncio.shield(future)
+    except asyncio.CancelledError:
+        raise
+    except ProtocolError:
+        raise
+    except Exception as exc:
+        raise ProtocolError(ErrorCode.INTERNAL, f"context mesh failed: {type(exc).__name__}: {exc}") from exc
+
+
+async def _mesh_bake_into(
+    session: Session, cache, key: tuple[str, int, int], name: str, bake: Callable[[], BakedMesh]
+) -> BakedMesh:
+    try:
+        async with session.gate:
+            built = await asyncio.to_thread(bake)
+    except MeshBakeTimeout as exc:
+        refusal = MeshRefusal(
+            f"{name} took longer than {MESH_BAKE_DEADLINE_S} s to build; the file may be crafted"
+        )
+        cache.put_tile(key, refusal)
+        raise _refused(refusal) from exc
+    finally:
+        cache.baking.pop(key, None)
+    cache.put_tile(key, built)
+    return built
+
+
+async def handle_context_mesh(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = _require_project(session)
+    req = _convert(params, ContextMeshParams)
+    kind = _context_kind(req.kind)
+    builder = MESH_BUILDERS.get(kind)
+    if builder is None:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"'{kind.value}' has no mesh builder yet")
+    base = project.base_point or BasePoint(0.0, 0.0, 0.0)  # as of this request's place in the order
+    cache = project.context_cache()
+    key = (f"mesh.{kind.value}", req.tx, req.ty)
+    name = f"context mesh {kind.value} {req.tx}/{req.ty}"
+    built = cache.get_tile(key)  # the cache first: a warm answer looks up no feature and sizes nothing
+    if isinstance(built, MeshRefusal):
+        raise _refused(built)
+    if built is None:
+        index = await _context_index(session, project, cache)
+        entry = index.tiles.get((kind.value, req.tx, req.ty))
+        items = list(entry.items(kind)) if entry is not None else []
+        estimate = mesh_bytes_estimate([item.feature for item in items])
+        if estimate > MAX_FRAME_BYTES:
+            raise ProtocolError(
+                ErrorCode.BAD_PARAMS,
+                f"{name} could need {estimate} bytes, more than the limit of {MAX_FRAME_BYTES} bytes "
+                "(15 MiB); the tile is too dense",
+            )
+        terrain = await _ensure_terrain(session, project)
+        alignments = [entry.alignment for entry in project.alignments.values()]
+        settings = {source_id: entry.dataset.settings for source_id, entry in project.sources.items()}
+        bake = partial(
+            _bake_mesh, kind, builder, items, terrain.stack, base, req.tx, req.ty, alignments, settings
+        )
+        built = await _mesh_baked(session, cache, key, name, bake)
+    return built.body, built.blobs
+
+
 # --- imagery display tiles (T-134, Part A) -----------------------------------------------------------------
 
 
@@ -3165,6 +3332,7 @@ DISPATCH: dict[str, Handler] = {
     "terrain.tile": handle_terrain_tile,
     "context.tiles": handle_context_tiles,
     "context.tile": handle_context_tile,
+    "context.mesh": handle_context_mesh,
     "imagery.tiles": handle_imagery_tiles,
     "imagery.tile": handle_imagery_tile,
     "alignment.envelope": handle_alignment_envelope,

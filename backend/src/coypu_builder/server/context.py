@@ -14,21 +14,31 @@ the handlers pass in.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from math import floor
+from typing import Any
 
 import numpy as np
 
 from coypu_builder.domain.context import CONTEXT_KINDS, ContextFeature, GeometryType
 from coypu_builder.domain.crs import BasePoint, points_to_godot
-from coypu_builder.domain.sources import SourceKind
+from coypu_builder.domain.geometry.alignment import Alignment
+from coypu_builder.domain.sources import ImportSettings, SourceKind
 from coypu_builder.domain.terrain_surface import TerrainStack
-from coypu_builder.io.mesh.terrain_tiles import tile_edge
+from coypu_builder.io.mesh.context_mesh import DrapedFeature, MeshContext
+from coypu_builder.io.mesh.terrain_tiles import tile_bounds, tile_edge
 
 MAX_FRAME_BYTES = 15 * 1024 * 1024  # a frame over this is refused: the client's receive buffer is 16 MiB
 FEATURE_HEADER_BYTES = 256  # an estimate of one feature's share of the JSON header, checked before the drape
 INDEX_OFF_LOOP_FEATURES = 5_000  # an index of more features is built in a worker thread
+# Upper bounds for the frame of `context.mesh`, per vertex and per feature, before anything is built. A wall
+# takes 4 vertices (24 bytes each) and 6 indices (4 bytes each) per edge, one edge per vertex at most: 120
+# bytes. A roof takes 3 vertices and 3 indices per triangle, one triangle per vertex at most: 84 bytes. The
+# object summary is well under 512 bytes of JSON.
+MESH_BYTES_PER_VERTEX = 204
+MESH_BYTES_PER_FEATURE = 512
+MESH_BAKE_DEADLINE_S = 20  # a tile's mesh bake is refused past this, checked between buildings
 CONTEXT_ORDER = tuple(sorted(kind.value for kind in CONTEXT_KINDS))
 _GEOMETRY_RANK = {GeometryType.POLYGON: 0, GeometryType.LINE: 1, GeometryType.POINT: 2}
 
@@ -227,4 +237,73 @@ def drape_tile(
         polygon_offsets=np.asarray(polygon_offsets, dtype="<i4"),
         feature_offsets=np.asarray(feature_offsets, dtype="<i4"),
         draped=tuple(draped),
+    )
+
+
+@dataclass(frozen=True, eq=False)
+class BakedMesh:
+    """A baked `context.mesh` answer: its JSON body and its blobs. Its size is its blobs' bytes, so the draped
+    tiles' byte cap counts the meshes too (T-151, Part A)."""
+
+    body: dict[str, Any]
+    blobs: dict[str, np.ndarray]
+
+    @property
+    def nbytes(self) -> int:
+        return sum(int(array.nbytes) for array in self.blobs.values())
+
+
+@dataclass(frozen=True, eq=False)
+class MeshRefusal:
+    """A tile whose bake overran MESH_BAKE_DEADLINE_S. It is cached under the context fingerprint, so a
+    repeated request is refused without baking again; a new fingerprint clears it."""
+
+    message: str
+
+
+def mesh_bytes_estimate(features: Sequence[ContextFeature]) -> int:
+    """An upper bound of the frame of `context.mesh` for these features, computed before anything is built."""
+    vertices = sum(feature.vertex_count for feature in features)
+    return MESH_BYTES_PER_VERTEX * vertices + MESH_BYTES_PER_FEATURE * len(features)
+
+
+def drape_features(items: Sequence[ContextItem], stack: TerrainStack, base: BasePoint) -> list[DrapedFeature]:
+    """The features with the bare-ground height under each vertex, base height where no terrain covers it."""
+    if not items:
+        return []
+    xy = np.vstack([item.feature.coords for item in items])
+    found, _source = stack.heights_and_source(xy[:, 0], xy[:, 1], bare_ground=True)
+    heights = np.where(np.isfinite(found), found, base.height)
+    draped: list[DrapedFeature] = []
+    offset = 0
+    for item in items:
+        count = item.feature.vertex_count
+        draped.append(DrapedFeature(item.id, item.source_id, item.feature, heights[offset : offset + count]))
+        offset += count
+    return draped
+
+
+def mesh_context(
+    stack: TerrainStack,
+    base: BasePoint,
+    tx: int,
+    ty: int,
+    alignments: Sequence[Alignment],
+    settings: Mapping[str, ImportSettings],
+    deadline: float | None = None,
+) -> MeshContext:
+    """What a mesh builder gets for tile (tx, ty): the stack, the base point, the tile's origin and bounds,
+    and the monotonic time after which it stops (None for no limit)."""
+    edge = tile_edge(0)
+    origin = points_to_godot(
+        np.array([[tx * edge, ty * edge, base.height]], dtype=np.float64), base, dtype=np.float64
+    )[0]
+    return MeshContext(
+        stack=stack,
+        base=base,
+        origin=(float(origin[0]), float(origin[1]), float(origin[2])),
+        bounds=tile_bounds(0, tx, ty),
+        alignments=tuple(alignments),
+        settings=settings,
+        deadline=deadline,
     )

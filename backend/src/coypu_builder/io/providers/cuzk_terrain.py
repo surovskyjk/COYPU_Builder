@@ -1,4 +1,5 @@
-"""The ČÚZK terrain providers, `cuzk-dmr5g` (ground points) and `cuzk-dmr4g` (5 m grid), over T-139.
+"""The ČÚZK terrain providers over T-139: `cuzk-dmr5g` (ground points), `cuzk-dmr4g` (5 m grid) and
+`cuzk-dmp1g` (ČÚZK DMP 1G, a surface model: buildings and vegetation included, suggested as one).
 
 Both select the SM5 map sheets that the query's clip touches (`select_sheets` over the clip polygon), download
 them into the provider cache and hand the ZIPs to the LAS or GeoTIFF reader of T-131. The object key of every
@@ -71,6 +72,7 @@ class CuzkTerrainProvider:
         dataset: CuzkDataset,
         format_id: str,
         note: str,
+        surface_model: bool = False,
     ):
         self.provider_id = provider_id
         self.title = title
@@ -78,6 +80,8 @@ class CuzkTerrainProvider:
         self.format_id = format_id
         self._dataset = dataset
         self._note = note
+        # The flag describes the data: the runner records it whatever the request sent (F57, T-151).
+        self.surface_model = surface_model
 
     # -- query ---------------------------------------------------------------------------------------------
 
@@ -134,7 +138,11 @@ class CuzkTerrainProvider:
             extent=extent,
             counts={"sheets": len(sheets), "bytes": total},
             suggested=ImportSettings(
-                horizontal_crs=HORIZONTAL_CRS, vertical_crs=VERTICAL_CRS, clip=clip, point_classes=None
+                horizontal_crs=HORIZONTAL_CRS,
+                vertical_crs=VERTICAL_CRS,
+                clip=clip,
+                point_classes=None,
+                surface_model=self.surface_model,
             ),
             licence_hint=self.licence,
             warnings=tuple(warnings),
@@ -191,6 +199,20 @@ def cuzk_dmr5g_provider() -> CuzkTerrainProvider:
         "las",
         "DMR 5G is a point cloud of ground key points, all of LAS class 8: keep every class (no filter is "
         "suggested). Heights are Bpv (EPSG:5705) and are not transformed",
+    )
+
+
+def cuzk_dmp1g_provider() -> CuzkTerrainProvider:
+    return CuzkTerrainProvider(
+        "cuzk-dmp1g",
+        "ČÚZK DMP 1G",
+        "A surface model: buildings and vegetation included. It gives building and canopy heights, and "
+        "bare-ground queries skip it. Czech Republic only.",
+        CuzkDataset.DMP1G,
+        "las",
+        "DMP 1G is a point cloud of the surface, buildings and vegetation included, as LAS. Heights are Bpv "
+        "(EPSG:5705) and are not transformed",
+        surface_model=True,
     )
 
 

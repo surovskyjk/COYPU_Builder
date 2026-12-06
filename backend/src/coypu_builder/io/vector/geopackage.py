@@ -25,6 +25,7 @@ from typing import Any
 from pyproj import CRS
 from pyproj.exceptions import CRSError
 
+from coypu_builder.domain.buildings import suggested_attribute_names
 from coypu_builder.domain.context import (
     CONTEXT_KINDS,
     check_totals,
@@ -390,13 +391,14 @@ class GeoPackageReader:
             )
         if not read.raws:
             messages.append("no feature of the file can be read")
+        height, floors = suggested_attribute_names(key for raw in read.raws for key in raw.attributes)
         return InspectReport(
             format_id=FORMAT_ID,
             kind=SourceKind.BUILDINGS,
             declared_crs=crs,
             extent=extent_of(read.raws),
             counts=read.counts,
-            suggested=ImportSettings(horizontal_crs=crs),
+            suggested=ImportSettings(horizontal_crs=crs, height_attribute=height, floors_attribute=floors),
             licence_hint=None,
             warnings=tuple(messages),
         )

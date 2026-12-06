@@ -244,6 +244,7 @@ class ProjectState:
         )
 
     def _context_fingerprint(self) -> tuple:
+        # The base point is part of it: every context tile and mesh is in base-point-relative Godot axes.
         return (
             self.terrain_cache().revision,
             self.base_point,

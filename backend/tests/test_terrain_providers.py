@@ -198,12 +198,12 @@ def _import_cuzk(query=None, *, previous=None, provider="cuzk-dmr5g", settings=S
 
 def test_the_builtin_providers_are_registered_with_their_licences():
     found = {p.provider_id: p for p in registry.providers()}
-    assert set(found) == {"cuzk-dmr5g", "cuzk-dmr4g", "copernicus-glo30"}
+    assert set(found) == {"cuzk-dmr5g", "cuzk-dmr4g", "cuzk-dmp1g", "copernicus-glo30"}
     assert found["cuzk-dmr5g"].licence == found["cuzk-dmr4g"].licence == "CC BY 4.0"
     assert found["cuzk-dmr5g"].attribution == "© ČÚZK"
     assert all(SourceKind.TERRAIN in p.kinds for p in found.values())
     register_builtin_providers()  # idempotent
-    assert len(registry.providers()) == 3
+    assert len(registry.providers()) == 4
 
 
 def test_a_provider_import_is_one_source_with_one_object_per_sheet_and_full_provenance(cuzk):

@@ -387,3 +387,44 @@ T-150 A's fix round:
    - A floor count whose height passes 400 m falls through to the next rule, and this spec says so (Contract,
      the height chain).
 8. **The track's winding** is outside T-151 and recorded as the roadmap's F76.
+
+### Fix round 1, re-review (Sonnet, 2026-12-06), and decisions for fix round 2
+
+The re-review passed fix round 1 with findings and no blocker. Decisions 1 to 4 held over the wire: 400
+crafted stars were refused after 20.1 s while `session.ping` stayed under 5 ms, a repeat was refused in about
+1 ms, and a new fingerprint cleared the refusal. Fix round 1 is committed. Decisions for fix round 2:
+
+1. **Triangulation is capped, valid or not.** Shapely's constrained Delaunay triangulation is super-linear on a
+   valid ring: a valid 48 002-vertex comb held a bake for 57 s, past the deadline, which is checked only
+   between buildings.
+   - `MAX_TRIANGULATE_VERTICES = 5_000` (in `io/mesh/context_mesh.py`). `triangulate_footprint`, the one entry
+     point for every triangulation, gives None above it. A building's roof is then skipped and its walls kept,
+     counted as `roofless`. The worker measures the worst shape it can find at the cap; it must stay under 1 s.
+   - **Large areas (T-152's canopy, T-153's water)** are thinned first, not dropped. A shared helper
+     `thin_rings(polygons, max_vertices=MAX_TRIANGULATE_VERTICES) -> tuple[polygons, float]` drops each vertex
+     closer than a tolerance to the last vertex kept in its ring, with tolerances 0.5, 1, 2, 4, 8 and 16 m in
+     turn, until the total fits. Each pass is one linear numpy sweep. An exterior ring keeps at least 3
+     vertices; a hole that falls below 3 is dropped. It returns the rings and the tolerance used (0.0 when
+     nothing was thinned). An area still over the cap at 16 m is skipped. Thinned rings then go through
+     `footprint_geometry` and `triangulate_footprint` as usual. Buildings are not thinned.
+   - The comments and docstrings that say a valid footprint is never capped are corrected.
+2. **An oversize frame is a cached refusal** too, like a deadline refusal, so a repeat does not bake again. The
+   estimate's comment allows about 2 roof triangles per vertex, which a repaired ring can reach.
+3. **`BakedMesh.nbytes`** also counts the object summaries, about 600 bytes each as measured, so the 256 MiB
+   cap holds what it says.
+4. **Tests.** Each of the seven surviving mutations gets a killing test:
+   - the deadline check inside the surface-sampling loop (a stack with a surface model);
+   - the deadline's value (the builder sees a deadline 19 to 20 s ahead);
+   - the drape on bare ground under a surface model (the feet at the ground, not on the model);
+   - the repair cap's value (a literal bound, and the worst star at the cap repairs in under 0.5 s);
+   - the frame size against a real frame;
+   - the refusal check after a shared bake;
+   - the release of the baking entry after a failed bake.
+
+   Also: a cached refusal cleared by a new fingerprint, and a valid 40 000-vertex comb that bakes in under
+   2 s with `roofless == 1`.
+5. **Nits:** the `building_levels` docstring wrap, and the provider module's docstring that still counts two
+   providers.
+6. **Large invalid areas** (over `MAX_REPAIR_VERTICES` and invalid) still get no roof, canopy or water
+   surface. A killable worker process is the principled bound for GEOS repair; it is recorded as the
+   roadmap's F79, to revisit with real data.

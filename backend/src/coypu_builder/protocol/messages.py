@@ -228,6 +228,8 @@ class ImportSettingsDTO(msgspec.Struct, frozen=True):
     nodata: float | None = None
     surface_model: bool = False  # a surface model (vegetation and buildings included), not bare ground (F57)
     layers: tuple[str, ...] | None = None  # GeoPackage only: the feature tables to read; None = every one
+    height_attribute: str | None = None  # buildings (T-151): the height attribute; None = the usual names
+    floors_attribute: str | None = None  # buildings (T-151): the storeys attribute; None = the usual names
 
 
 class ImportInspectParams(msgspec.Struct, frozen=True):
@@ -607,6 +609,42 @@ class ContextTileResult(msgspec.Struct, frozen=True):
     origin: tuple[float, float, float]  # Godot axes relative to the base point: the tile's south-west corner
     # the features in the order of the blobs: polygons first, then lines, then points, each group in its order
     features: tuple[ContextFeatureInfo, ...] = ()
+
+
+# --- context.mesh -------------------------------------------------------------------------------------------
+# The baked geometry of one context kind on one tile (T-151, Part A): the kind's builder turns the draped
+# features into surfaces, instance sets and one summary per object. A kind with no builder is refused.
+
+
+class ContextMeshParams(msgspec.Struct, frozen=True):
+    kind: str  # "buildings" | "vegetation" | "water"
+    tx: int
+    ty: int
+
+
+class MeshSurfaceInfo(msgspec.Struct, frozen=True):
+    name: str  # e.g. "walls", "roofs"
+    material: str  # e.g. "building_wall"; the client maps it to a material
+    vertices: int
+    triangles: int
+
+
+class InstanceSetInfo(msgspec.Struct, frozen=True):
+    name: str
+    model: str  # e.g. "tree_broadleaf"; the client maps it to a mesh
+    count: int  # the instances
+
+
+class ContextMeshResult(msgspec.Struct, frozen=True):
+    kind: str
+    tx: int
+    ty: int
+    origin: tuple[float, float, float]  # Godot axes relative to the base point: the tile's south-west corner
+    surfaces: tuple[MeshSurfaceInfo, ...] = ()
+    instances: tuple[InstanceSetInfo, ...] = ()
+    objects: tuple[dict[str, Any], ...] = ()  # one summary per object, in the order of each surface's ranges
+    skipped: int = 0  # the features the builder did not turn into geometry
+    roofless: int = 0  # the objects whose roof could not be made; their walls are kept
 
 
 # --- imagery.tiles / imagery.tile ------------------------------------------------------------------------
@@ -1533,6 +1571,89 @@ METHODS: tuple[MethodSpec, ...] = (
                 "(f + 1,)",
                 "The part index where each feature starts; the last entry is p. Feature k spans the parts "
                 "[feature_offsets[k], feature_offsets[k + 1]) in the order of `features`.",
+            ),
+        ),
+        errors=(
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.BUSY,
+            ErrorCode.INTERNAL,
+        ),
+    ),
+    MethodSpec(
+        name="context.mesh",
+        summary=(
+            "Bake the geometry of one context kind on one 512 m tile: its surfaces (one per material, with "
+            "`vertices` and `triangles` counts), its instance sets, one summary per object, the count of "
+            "`skipped` features (points and lines of a footprint kind) and the count of `roofless` objects "
+            "(whose roof could not be made; their walls are kept). An object summary holds `id` (the "
+            "feature's GUID), `source_id`, `subclass`, `height_m`, `height_rule` (`attribute`, `surface`, "
+            "`floors` or `default`), `inputs` (the evidence of that rule: `attribute` and `value` for "
+            "`attribute`; `samples` and `valid_samples` for `surface`; `floors`, `storey_m`, `attribute` and "
+            "`value` for `floors`; none for `default`), and the `foot_y` and `roof_y` levels. Blobs are "
+            "named `<surface>.positions`, `<surface>.normals`, `<surface>.indices` and "
+            "`<surface>.object_ranges`, and `<instances>.transforms` and `<instances>.object_index`. "
+            "Buildings (`buildings`) are the first kind: walls and roofs of LOD1 blocks. A kind with no "
+            "builder is refused with `E_BAD_PARAMS`, and so is a frame over 15 MiB, and a bake that runs "
+            "past 20 s (the refusal is cached, so a repeat is refused without baking). The bake runs off the "
+            "event loop and is cached until the terrain or the context sources change."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=ContextMeshParams,
+        result=ContextMeshResult,
+        blobs=(
+            BlobSpec(
+                "walls.positions",
+                "<f4",
+                "(n, 3)",
+                "Wall vertices in Godot axes relative to the tile's origin, float32; four per edge, not "
+                "shared.",
+            ),
+            BlobSpec(
+                "walls.normals",
+                "<f4",
+                "(n, 3)",
+                "The flat outward normal of each wall vertex, float32; holes face into their courtyard.",
+            ),
+            BlobSpec(
+                "walls.indices",
+                "<u4",
+                "(m,)",
+                "Triangle indices into `walls.positions`, clockwise seen from outside (Godot's front face).",
+            ),
+            BlobSpec(
+                "walls.object_ranges",
+                "<i4",
+                "(objects + 1,)",
+                "Each building's start into `walls.indices`; the last entry is m. Building i spans "
+                "[object_ranges[i], object_ranges[i + 1]) in the order of `objects`.",
+            ),
+            BlobSpec(
+                "roofs.positions",
+                "<f4",
+                "(n, 3)",
+                "Roof vertices in Godot axes relative to the tile's origin, float32; three per triangle.",
+            ),
+            BlobSpec(
+                "roofs.normals",
+                "<f4",
+                "(n, 3)",
+                "Up for every roof vertex, float32.",
+            ),
+            BlobSpec(
+                "roofs.indices",
+                "<u4",
+                "(m,)",
+                "Triangle indices into `roofs.positions`, clockwise seen from outside.",
+            ),
+            BlobSpec(
+                "roofs.object_ranges",
+                "<i4",
+                "(objects + 1,)",
+                "Each building's start into `roofs.indices`; a building whose roof could not be triangulated "
+                "has an empty range.",
             ),
         ),
         errors=(

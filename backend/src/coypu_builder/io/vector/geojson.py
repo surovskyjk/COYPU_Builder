@@ -21,6 +21,7 @@ import numpy as np
 from pyproj import CRS
 from pyproj.exceptions import CRSError
 
+from coypu_builder.domain.buildings import suggested_attribute_names
 from coypu_builder.domain.context import (
     CONTEXT_KINDS,
     GeometryType,
@@ -290,13 +291,16 @@ class GeoJsonReader:
         warnings = tuple(parsed.messages)
         if not parsed.raws:
             warnings = (*warnings, "no feature of the file can be read")
+        height, floors = suggested_attribute_names(key for raw in parsed.raws for key in raw.attributes)
         return InspectReport(
             format_id=FORMAT_ID,
             kind=SourceKind.BUILDINGS,
             declared_crs=parsed.declared_crs,
             extent=extent_of(parsed.raws),
             counts=parsed.counts,
-            suggested=ImportSettings(horizontal_crs=parsed.declared_crs),
+            suggested=ImportSettings(
+                horizontal_crs=parsed.declared_crs, height_attribute=height, floors_attribute=floors
+            ),
             licence_hint=None,
             warnings=warnings,
         )

@@ -23,13 +23,12 @@ from enum import StrEnum
 
 import numpy as np
 
-from coypu_builder.domain.sources import SourceKind
+from coypu_builder.domain.sources import MAX_ATTRIBUTE_NAME_LEN, SourceKind
 
 MAX_FEATURES = 250_000  # per source, counted after classification
 MAX_VERTICES = 5_000_000  # per source, counted after classification
 MAX_FEATURE_VERTICES = 100_000  # per feature
 MAX_ATTRIBUTES = 32
-MAX_ATTRIBUTE_NAME = 64
 MAX_ATTRIBUTE_TEXT = 256
 CONTEXT_KINDS = frozenset({SourceKind.BUILDINGS, SourceKind.VEGETATION, SourceKind.WATER})
 
@@ -192,7 +191,7 @@ def clean_attributes(raw: Mapping[str, object]) -> tuple[dict[str, Attribute], i
     for name, value in raw.items():
         if value is None:
             continue
-        if not isinstance(name, str) or not name or len(name) > MAX_ATTRIBUTE_NAME:
+        if not isinstance(name, str) or not name or len(name) > MAX_ATTRIBUTE_NAME_LEN:
             dropped += 1
             continue
         if len(kept) >= MAX_ATTRIBUTES:

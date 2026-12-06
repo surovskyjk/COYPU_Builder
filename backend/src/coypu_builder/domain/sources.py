@@ -17,6 +17,7 @@ from coypu_builder.domain.model.ids import EntityId, new_id
 
 COORDINATE_ORDERS = ("auto", "EN", "NE")
 MAX_CORRIDOR_BUFFER_M = 5000.0
+MAX_ATTRIBUTE_NAME_LEN = 64  # the longest attribute name a source may name (buildings, `domain/context.py`)
 
 
 class SourceKind(StrEnum):
@@ -87,12 +88,25 @@ class ImportSettings:
     surface_model: bool = False
     # GeoPackage only (T-150): the feature tables to read; None reads every one.
     layers: tuple[str, ...] | None = None
+    # Buildings (T-151): the attribute that holds a building's height or its storeys. None = the names of
+    # `domain/buildings.py` are tried in order.
+    height_attribute: str | None = None
+    floors_attribute: str | None = None
 
     def __post_init__(self) -> None:
         if self.coordinate_order not in COORDINATE_ORDERS:
             raise ValueError(
                 f"coordinate_order must be one of {COORDINATE_ORDERS}, got '{self.coordinate_order}'"
             )
+        for name in ("height_attribute", "floors_attribute"):
+            value = getattr(self, name)
+            if value is None:
+                continue
+            if not isinstance(value, str) or not value.strip() or len(value) > MAX_ATTRIBUTE_NAME_LEN:
+                raise ValueError(
+                    f"{name} must name one attribute: a non-empty string of at most "
+                    f"{MAX_ATTRIBUTE_NAME_LEN} characters, got {value!r}"
+                )
         if self.layers is not None:
             if not self.layers or any(not isinstance(name, str) or not name for name in self.layers):
                 raise ValueError("layers must name at least one layer, each one a non-empty string")

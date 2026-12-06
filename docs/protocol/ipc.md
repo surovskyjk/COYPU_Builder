@@ -864,6 +864,49 @@ Fetch the features of one context tile and kind, draped on the bare-ground terra
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_BUSY`, `E_INTERNAL`
 
+### `context.mesh`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+Bake the geometry of one context kind on one 512 m tile: its surfaces (one per material, with `vertices` and `triangles` counts), its instance sets, one summary per object, the count of `skipped` features (points and lines of a footprint kind) and the count of `roofless` objects (whose roof could not be made; their walls are kept). An object summary holds `id` (the feature's GUID), `source_id`, `subclass`, `height_m`, `height_rule` (`attribute`, `surface`, `floors` or `default`), `inputs` (the evidence of that rule: `attribute` and `value` for `attribute`; `samples` and `valid_samples` for `surface`; `floors`, `storey_m`, `attribute` and `value` for `floors`; none for `default`), and the `foot_y` and `roof_y` levels. Blobs are named `<surface>.positions`, `<surface>.normals`, `<surface>.indices` and `<surface>.object_ranges`, and `<instances>.transforms` and `<instances>.object_index`. Buildings (`buildings`) are the first kind: walls and roofs of LOD1 blocks. A kind with no builder is refused with `E_BAD_PARAMS`, and so is a frame over 15 MiB, and a bake that runs past 20 s (the refusal is cached, so a repeat is refused without baking). The bake runs off the event loop and is cached until the terrain or the context sources change.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `kind` | `str` | required |
+| `tx` | `int` | required |
+| `ty` | `int` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `kind` | `str` | required |
+| `tx` | `int` | required |
+| `ty` | `int` | required |
+| `origin` | `tuple[float, float, float]` | required |
+| `surfaces` | `tuple[MeshSurfaceInfo, ...]` | `()` |
+| `instances` | `tuple[InstanceSetInfo, ...]` | `()` |
+| `objects` | `tuple[dict[str, Any], ...]` | `()` |
+| `skipped` | `int` | `0` |
+| `roofless` | `int` | `0` |
+
+**Blobs**
+
+| Name | dtype | Shape | Description |
+|---|---|---|---|
+| `walls.positions` | `<f4` | `(n, 3)` | Wall vertices in Godot axes relative to the tile's origin, float32; four per edge, not shared. |
+| `walls.normals` | `<f4` | `(n, 3)` | The flat outward normal of each wall vertex, float32; holes face into their courtyard. |
+| `walls.indices` | `<u4` | `(m,)` | Triangle indices into `walls.positions`, clockwise seen from outside (Godot's front face). |
+| `walls.object_ranges` | `<i4` | `(objects + 1,)` | Each building's start into `walls.indices`; the last entry is m. Building i spans [object_ranges[i], object_ranges[i + 1]) in the order of `objects`. |
+| `roofs.positions` | `<f4` | `(n, 3)` | Roof vertices in Godot axes relative to the tile's origin, float32; three per triangle. |
+| `roofs.normals` | `<f4` | `(n, 3)` | Up for every roof vertex, float32. |
+| `roofs.indices` | `<u4` | `(m,)` | Triangle indices into `roofs.positions`, clockwise seen from outside. |
+| `roofs.object_ranges` | `<i4` | `(objects + 1,)` | Each building's start into `roofs.indices`; a building whose roof could not be triangulated has an empty range. |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_BUSY`, `E_INTERNAL`
+
 ### `imagery.tiles`
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none

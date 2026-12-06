@@ -133,3 +133,51 @@ today's supervisor:
 - The counts.
 - The mutation table.
 - What a dump looks like, from a fake crash, with the token scrubbed.
+
+## Review decisions (architect, 2026-12-06)
+
+The review (Sonnet, 2026-12-06) passed T-159 with findings and no blocker on Windows. The reviewer re-ran the F77
+experiment against the patched supervisor: 1 MiB on either pipe, or on both, drained with frame gaps of 16 ms or
+less, and a silent backend failed at its timeout without a frame stall. Decisions for fix round 1:
+
+1. **POSIX liveness (should fix, unverified on Linux).** Godot reaps a child only inside
+   `OS.is_process_running`, `OS.get_process_exit_code` and `OS.kill`. A `/proc/<pid>` test sees an exited,
+   unreaped child (a zombie) as alive, so a backend that exits by itself might never be noticed. On POSIX,
+   `is_running()` uses `OS.is_process_running(_pid)` for the direct child; `/proc` stays for the grandchildren
+   in `_kill_process_tree`. CI's Linux client job proves it. The flood tests write at least 256 KiB, because a
+   Linux pipe holds 64 KiB and a 64 KiB flood passes there with no drain at all.
+2. **A wedged backend keeps its log too.** The F77 case is a backend that stops answering, not one that dies:
+   `Backend._handle_connection_lost` stops it, and `stop()` wrote no log. `stop()` takes a flag that dumps the
+   ring first. `_handle_connection_lost` sets it when the process is still running; `shutdown()` never does.
+   This edits `client/core/backend.gd`, which the Deliverables did not list.
+3. **The token on the startup-failure path (verified leak).** `_fail_startup` cleared `_waiting_for_port`
+   before `stop()`. The final drain then put a just-arrived startup line, with the live token, into the ring,
+   the log and the failure reason. `_fail_startup` no longer clears the flag, because `stop()` does it. An
+   unfinished first line is never kept, even past 64 KiB: it is dropped.
+4. **Deterministic log names.** The prune test failed because file times have 1 s resolution, and ties sorted
+   arbitrarily.
+   - Logs are named `backend-<13-digit Unix ms>-<pid>.log`. The stamp is the larger of now and the last stamp
+     plus 1, so the names from one process stay in order.
+   - The prune sorts by name and keeps the newest 5. The test needs no sleeps.
+5. **Smaller fixes.**
+   - The ring is cut at a line boundary within its last 4 KiB when there is one, so a cut leaves no tail of a
+     token. Otherwise it is cut at a UTF-8 boundary.
+   - `_process` checks `is_running()` first, then drains, then emits, so no output written just before an exit
+     is lost.
+   - The log file holds the raw bytes, scrubbed as bytes; Python's stderr into a Windows pipe is in the ANSI
+     code page. Text for `last_output()` and the failure reason is decoded without engine errors.
+   - A crash with no output writes no log.
+   - The pipes test removes its fake backend script from `user://` afterwards.
+6. **Tests.** Each surviving mutation gets a killing test:
+   - the scrub at dump time, by a fake that writes half the token, waits, then writes the rest;
+   - the final drain in `stop()`;
+   - the UTF-8 cut, at an odd offset;
+   - the drain budget per frame, both too small and none;
+   - the output tail in the failure reason;
+   - the bytes after the startup newline.
+
+   Also: the startup-failure leak (decision 3), the wedged-backend log (decision 2) and the line-boundary cut.
+7. **Accepted as they are.**
+   - `backend_crashed` carries no reason.
+   - The token scrub in the failure reason's tail stays as defence in depth.
+   - The backend test's long `--basetemp` limit is not a defect.

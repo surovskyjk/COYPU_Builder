@@ -106,9 +106,18 @@ def max_total_mb(query: Mapping[str, Any], default: float) -> float:
 def register_builtin_providers() -> None:
     """Register the built-in providers that are not registered yet."""
     from coypu_builder.io.providers.copernicus import CopernicusGlo30Provider
-    from coypu_builder.io.providers.cuzk_terrain import cuzk_dmr4g_provider, cuzk_dmr5g_provider
+    from coypu_builder.io.providers.cuzk_terrain import (
+        cuzk_dmp1g_provider,
+        cuzk_dmr4g_provider,
+        cuzk_dmr5g_provider,
+    )
 
     known = {p.provider_id for p in registry.providers()}
-    for provider in (cuzk_dmr5g_provider(), cuzk_dmr4g_provider(), CopernicusGlo30Provider()):
+    for provider in (
+        cuzk_dmr5g_provider(),
+        cuzk_dmr4g_provider(),
+        cuzk_dmp1g_provider(),
+        CopernicusGlo30Provider(),
+    ):
         if provider.provider_id not in known:
             registry.register_provider(provider)
