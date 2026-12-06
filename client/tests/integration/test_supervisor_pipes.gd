@@ -105,6 +105,8 @@ var _events: Array[String] = []
 var _log_dir := ""
 var _progress := ""
 var _supervisors: Array[IpcProcessSupervisor] = []
+var _virtual_env_was_set := false
+var _saved_virtual_env := ""
 
 
 func before_test() -> void:
@@ -112,6 +114,9 @@ func before_test() -> void:
 	var stamp := str(Time.get_ticks_usec())
 	_log_dir = "%s/%s" % [_LOG_ROOT, stamp]
 	_progress = "user://t159_progress_%s.txt" % stamp
+	_virtual_env_was_set = OS.has_environment("VIRTUAL_ENV")
+	_saved_virtual_env = OS.get_environment("VIRTUAL_ENV")
+	OS.unset_environment("VIRTUAL_ENV")
 
 
 func after_test() -> void:
@@ -119,6 +124,10 @@ func after_test() -> void:
 		supervisor.stop()
 		supervisor.queue_free()
 	_supervisors.clear()
+	if _virtual_env_was_set:
+		OS.set_environment("VIRTUAL_ENV", _saved_virtual_env)
+	else:
+		OS.unset_environment("VIRTUAL_ENV")
 	_remove_folder(_log_dir)
 	_remove_file(_progress)
 	_remove_file(_FAKE_SCRIPT)
@@ -379,6 +388,7 @@ func test_a_crash_with_no_output_writes_no_log() -> void:
 	_start_fake(supervisor, "exit_after_startup")
 	assert_bool(await _await(func() -> bool: return _has_event("crashed"))).is_true()
 	assert_bool(_has_event("failed ")).is_false()
+	assert_str(supervisor.last_output()).is_empty()
 	assert_int(_log_files().size()).is_equal(0)
 
 
