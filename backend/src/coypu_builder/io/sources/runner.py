@@ -10,7 +10,8 @@ from __future__ import annotations
 
 import hashlib
 import os
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
@@ -67,6 +68,7 @@ from coypu_builder.io.terrain.archive import extraction_scope, release
 _HASH_CHUNK = 1 << 20
 _NOTES: ContextVar[list[str] | None] = ContextVar("import_notes", default=None)
 _FETCH_NOTES: ContextVar[list[str] | None] = ContextVar("fetch_notes", default=None)
+_IMPORT_KIND: ContextVar[SourceKind | None] = ContextVar("import_kind", default=None)
 # The Krovak variants whose positive-valued X/Y axes `resolve_coordinates` turns into East-North values; the
 # resolved coordinates are then in the East-North twin of the declared CRS, which is what gets reprojected.
 _KROVAK_EAST_NORTH = {5513: 5514, 2065: 5221, 8352: 8353}
@@ -171,6 +173,22 @@ def note(message: str) -> None:
     notes = _NOTES.get()
     if notes is not None and message not in notes:
         notes.append(message)
+
+
+def import_kind() -> SourceKind | None:
+    """The kind of the import in progress, or None outside one. A reader whose limits depend on the kind, such
+    as OSM XML's, reads it here; the inspect of an import and its read both run under the same kind (T-150
+    B)."""
+    return _IMPORT_KIND.get()
+
+
+@contextmanager
+def _import_kind_scope(kind: SourceKind) -> Iterator[None]:
+    token = _IMPORT_KIND.set(kind)
+    try:
+        yield
+    finally:
+        _IMPORT_KIND.reset(token)
 
 
 def fetch_note(message: str) -> None:
@@ -621,7 +639,12 @@ def _import_read(
     """The read, reconciliation and record of `run_import`, on the inputs or their working copies."""
     notes: list[str] = []
     shown = list(paths)  # for a staged import, the recorded names, never a folder
-    with extraction_scope(), aliased_inputs(staged, store) as aliases, parse_scope():
+    with (
+        extraction_scope(),
+        aliased_inputs(staged, store) as aliases,
+        parse_scope(),
+        _import_kind_scope(kind),
+    ):
         read_paths = list(aliases) if aliases is not None else list(paths)
         if staged is not None and aliases is not None:
             _check_listed_files(aliases, staged)

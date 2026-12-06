@@ -211,3 +211,58 @@ def anchor_of(
         else:
             e, n = point.x, point.y
     return float(e), float(n)
+
+
+def signed_area(ring: np.ndarray) -> float:
+    """The shoelace area of an open ring, negative when it runs clockwise. The ring is first moved to its
+    first vertex, so the area does not depend on how far the ring lies from the origin: S-JTSK coordinates are
+    of the order of a million metres (T-150 B)."""
+    if len(ring) < 3:
+        return 0.0
+    shifted = np.asarray(ring, dtype=np.float64) - ring[0]
+    x, y = shifted[:, 0], shifted[:, 1]
+    return 0.5 * float(np.dot(x, np.roll(y, -1)) - np.dot(np.roll(x, -1), y))
+
+
+def containers(rings: Sequence[np.ndarray]) -> list[list[int]]:
+    """For each ring, the indices of the other rings whose area holds its first vertex (T-150 B). A ring's own
+    representative point can lie inside a ring it encloses, so the first vertex is the probe. An STRtree finds
+    the candidates, so the cost stays near linear in the number of rings."""
+    shp = shapely()
+    shells = [shp.Polygon(ring) for ring in rings]
+    found: list[list[int]] = [[] for _ in rings]
+    if len(shells) < 2:
+        return found
+    points = [shp.Point(float(ring[0, 0]), float(ring[0, 1])) for ring in rings]
+    pairs = shp.STRtree(shells).query(points, predicate="within")
+    for point, shell in zip(pairs[0].tolist(), pairs[1].tolist(), strict=True):
+        if point != shell:
+            found[point].append(shell)
+    return found
+
+
+def host_of_holes(
+    exteriors: Sequence[np.ndarray], holes: Sequence[np.ndarray]
+) -> tuple[list[list[int]], list[int]]:
+    """The holes each exterior ring hosts, and the holes that lie in no exterior (T-150 B). A hole belongs to
+    the smallest exterior that contains its first vertex, found through an STRtree of the
+    exteriors."""
+    shp = shapely()
+    hosts: list[list[int]] = [[] for _ in exteriors]
+    if not exteriors or not holes:
+        return hosts, list(range(len(holes)))
+    shells = [shp.Polygon(ring) for ring in exteriors]
+    areas = [shell.area for shell in shells]
+    points = [shp.Point(float(hole[0, 0]), float(hole[0, 1])) for hole in holes]
+    pairs = shp.STRtree(shells).query(points, predicate="within")
+    best: dict[int, int] = {}
+    for hole, exterior in zip(pairs[0].tolist(), pairs[1].tolist(), strict=True):
+        if hole not in best or areas[exterior] < areas[best[hole]]:
+            best[hole] = exterior
+    orphans: list[int] = []
+    for hole in range(len(holes)):
+        if hole in best:
+            hosts[best[hole]].append(hole)
+        else:
+            orphans.append(hole)
+    return hosts, orphans

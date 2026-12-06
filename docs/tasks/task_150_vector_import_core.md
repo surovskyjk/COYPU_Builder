@@ -474,3 +474,28 @@ reviewer's 34 mutations survived. Decisions for fix round 1, which runs on top o
     - `OsmRule` gains `reads`, the tag keys a rule looks at, and the reader's priority keys derive from it.
     - Messages: "names over 64 characters", "1 inner ring skipped", and a way whose node "does not come
       before it in the file".
+
+### Fix round 1 (2026-12-06): what the worker reported and the architect decided
+
+The worker implemented decisions 1 to 10 and Part A's three leftovers:
+- The deadline test now fails by assertion (in 140 s on a loaded machine) instead of hanging.
+- A test proves that a client offering `permessage-deflate` gets no extension.
+- Overlong lines are rewrapped.
+
+28 of 29 mutations are killed. The probes improved as follows:
+
+| File | Before | After |
+|---|---|---|
+| 3 M node references | 18.7 s, 1.4 GB | 5.7 s, 88 MB, refused |
+| 3 M members | 24.8 s, 1.9 GB | 5.0 s, 89 MB, refused |
+| 400-byte header bomb | 2.2 GB | 86 MB, refused |
+| 2 000 outer and 2 000 inner rings | 17.8 s | 5.7 s |
+
+Decisions on the open points:
+1. **`OSM_MAX_MEMBERS` stays 20 000.** Decision 2's timed test is resized to 20 000 shuffled ways (3.1 s). A
+   relation that a corridor query returns stays far below the cap.
+2. **The backward branch of the ring join stays.** A fuzz of 20 000 random way sets found no input where it
+   changes a result, because a ring always closes on a forward step. The mutation is recorded as equivalent.
+3. **Hole and containment tests probe a ring's first vertex,** not its representative point. The
+   representative point of an enclosing ring can fall inside a ring it encloses, which gave the wrong depth.
+   A nested-exteriors test pins it.

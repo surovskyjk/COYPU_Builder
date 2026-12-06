@@ -92,7 +92,10 @@ class ContextFeature:
 
 @dataclass(frozen=True)
 class OsmRule:
-    """One row of the OSM table: a source kind, the tag that must be present, and what it classifies as."""
+    """One row of the OSM table: a source kind, the tag that must be present, and what it classifies as.
+
+    `reads` holds every tag key the rule looks at, its own `tag` and the keys its subclass reads. The reader's
+    priority keys are derived from it, so a rule that reads a key the reader does not know would be a bug."""
 
     kind: SourceKind
     tag: str
@@ -100,6 +103,11 @@ class OsmRule:
     excluded: frozenset[str] = frozenset()
     geometry: GeometryType | None = None  # None = any geometry
     subclass: Callable[[Mapping[str, Attribute]], str] = lambda tags: ""
+    reads: frozenset[str] = frozenset()
+
+    def __post_init__(self) -> None:
+        if self.tag not in self.reads:
+            raise ValueError(f"an OSM rule reads its tag '{self.tag}', so the tag must be in its reads")
 
     def matches(self, feature: ContextFeature) -> bool:
         if self.geometry is not None and feature.geometry is not self.geometry:
@@ -136,16 +144,42 @@ def _landuse_subclass(tags: Mapping[str, Attribute]) -> str:
 # The OSM classification table (T-150, the user's rules). Each row names its kind, so T-152 and T-153 extend
 # the table here and nowhere else.
 OSM_RULES: tuple[OsmRule, ...] = (
-    OsmRule(SourceKind.BUILDINGS, "building", None, excluded=frozenset({"no"}), subclass=_building_subclass),
-    OsmRule(SourceKind.VEGETATION, "landuse", frozenset({"forest"}), subclass=_fixed("wood")),
-    OsmRule(SourceKind.VEGETATION, "natural", frozenset({"wood"}), subclass=_fixed("wood")),
-    OsmRule(SourceKind.VEGETATION, "natural", frozenset({"scrub"}), subclass=_fixed("scrub")),
+    OsmRule(
+        SourceKind.BUILDINGS,
+        "building",
+        None,
+        excluded=frozenset({"no"}),
+        subclass=_building_subclass,
+        reads=frozenset({"building"}),
+    ),
+    OsmRule(
+        SourceKind.VEGETATION,
+        "landuse",
+        frozenset({"forest"}),
+        subclass=_fixed("wood"),
+        reads=frozenset({"landuse"}),
+    ),
+    OsmRule(
+        SourceKind.VEGETATION,
+        "natural",
+        frozenset({"wood"}),
+        subclass=_fixed("wood"),
+        reads=frozenset({"natural"}),
+    ),
+    OsmRule(
+        SourceKind.VEGETATION,
+        "natural",
+        frozenset({"scrub"}),
+        subclass=_fixed("scrub"),
+        reads=frozenset({"natural"}),
+    ),
     OsmRule(
         SourceKind.VEGETATION,
         "natural",
         frozenset({"tree"}),
         geometry=GeometryType.POINT,
         subclass=_fixed("tree"),
+        reads=frozenset({"natural"}),
     ),
     OsmRule(
         SourceKind.VEGETATION,
@@ -153,16 +187,30 @@ OSM_RULES: tuple[OsmRule, ...] = (
         frozenset({"tree_row"}),
         geometry=GeometryType.LINE,
         subclass=_fixed("tree_row"),
+        reads=frozenset({"natural"}),
     ),
-    OsmRule(SourceKind.WATER, "natural", frozenset({"water"}), subclass=_water_body_subclass),
+    OsmRule(
+        SourceKind.WATER,
+        "natural",
+        frozenset({"water"}),
+        subclass=_water_body_subclass,
+        reads=frozenset({"natural", "water"}),
+    ),
     OsmRule(
         SourceKind.WATER,
         "waterway",
         frozenset({"river", "stream", "canal", "ditch", "drain"}),
         geometry=GeometryType.LINE,
         subclass=_waterway_subclass,
+        reads=frozenset({"waterway"}),
     ),
-    OsmRule(SourceKind.WATER, "landuse", frozenset({"reservoir", "basin"}), subclass=_fixed("reservoir")),
+    OsmRule(
+        SourceKind.WATER,
+        "landuse",
+        frozenset({"reservoir", "basin"}),
+        subclass=_fixed("reservoir"),
+        reads=frozenset({"landuse"}),
+    ),
 )
 
 

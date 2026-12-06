@@ -428,3 +428,40 @@ crafted stars were refused after 20.1 s while `session.ping` stayed under 5 ms, 
 6. **Large invalid areas** (over `MAX_REPAIR_VERTICES` and invalid) still get no roof, canopy or water
    surface. A killable worker process is the principled bound for GEOS repair; it is recorded as the
    roadmap's F79, to revisit with real data.
+
+## Part B — decisions before the work (architect, 2026-12-06)
+
+**F75: JSON-based files are parsed in a worker process.** One `msgspec` call holds the GIL for its whole run.
+After T-150 A's fix round, a 67 MB GeoJSON still stalled the event loop for up to 1.6 s. ADR 0003 puts work
+that holds the GIL in a worker process. Part B adds that facility, and its two JSON readers use it: GeoJSON,
+and the new CityJSON.
+
+- **`io/jobs.py`** (new): `run_job(target: str, args: tuple, deadline_s: float) -> object`.
+  - `target` is a `"module:function"` path inside `coypu_builder`. The function runs in a fresh child
+    process: `multiprocessing.get_context("spawn")`, with a one-way `Pipe` back.
+  - The child sends its result, or the text of its exception. The parent waits up to `deadline_s`. On
+    timeout it terminates the child (then kills it), and raises `ValueError` naming the limit
+    ("'<file>' took longer than <n> s to read").
+  - The parent always joins the child: no child outlives a job.
+  - The child gets only its arguments: no token and no session state. It opens no network connection.
+- **Only a few objects cross the pipe.** The child returns a few large numpy arrays (coordinates and offsets)
+  and one `bytes` blob of encoded attributes with an offsets array. Unpickling in the parent is then a few
+  memory copies, not one Python object per feature, which would stall the loop again. The parent decodes
+  each feature's attributes as it builds that feature.
+- **When.**
+  - A JSON file over `PROCESS_PARSE_BYTES = 8 MiB` is parsed through `run_job`, with
+    `PARSE_DEADLINE_S = 120`.
+  - A smaller file is parsed in the worker thread as today, so small imports and most tests pay no process
+    start.
+  - `parsed_once` caches either result for the import run.
+- **Tests:**
+  - `session.ping` answers with a p99 under 50 ms during the import of a 70 MB synthetic GeoJSON;
+  - a parse past its deadline is refused naming the limit, and its child is gone;
+  - an exception in the child becomes a clean refusal;
+  - a small file never starts a process;
+  - an autouse fixture asserts that `multiprocessing.active_children()` is empty after every test;
+  - the results of a process parse and a thread parse of the same file are identical, feature for feature.
+- **ADR 0003** gains one line when Part B lands, written by the architect: JSON parsing runs in a child process
+  through `io/jobs.py`.
+- **Later use.** The same facility can bound GEOS repair with a hard timeout (F79). That is not part of
+  Part B.

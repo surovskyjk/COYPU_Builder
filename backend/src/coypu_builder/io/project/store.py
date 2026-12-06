@@ -91,13 +91,16 @@ COMPANION_SUFFIXES: dict[str, frozenset[str]] = {
     ".tiff": frozenset(
         {".tfw", ".tiffw", ".wld", ".tab", ".aux", ".tiff.aux", ".tiff.aux.xml", ".tiff.ovr", ".tiff.msk"}
     ),
+    ".shp": frozenset({".dbf", ".shx", ".prj", ".cpg"}),
 }
 """The files a reader may read beside an input, by the input's extension (review decisions 6 and 8).
 
 The world files, `<name>.aux.xml`, `<name>.ovr` and `<name>.msk` are the ones GDAL reads for these formats.
 GDAL writes a GeoTIFF's or a PNG's mask as `<name>.msk`, the input's whole name with `.msk` added (re-review
 item 1), and the mask changes `read(masked=True)`.
-A JPEG's mask wrote no sibling file in the probe, so its entries only admit one that is present."""
+A JPEG's mask wrote no sibling file in the probe, so its entries only admit one that is present.
+A Shapefile's `.dbf`, `.shx`, `.prj` and `.cpg` are the companions its format reads beside the `.shp`
+(T-150 B)."""
 ALLOWED_SUFFIXES = frozenset(
     {
         ".las",
@@ -111,6 +114,8 @@ ALLOWED_SUFFIXES = frozenset(
         ".json",
         ".geojson",
         ".gpkg",
+        ".shp",
+        ".osm",
         ".png",
         ".jpg",
         ".jpeg",

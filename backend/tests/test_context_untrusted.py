@@ -196,9 +196,12 @@ def test_a_slow_crafted_query_is_stopped_by_the_deadline(tmp_path, monkeypatch):
     started = time.monotonic()
     with pytest.raises(ValueError, match="took longer than 1 s to read; the file may be crafted"):
         with geopackage_module._open(path) as db:
+            # bounded at 300 million rows, and aggregated, so without the progress handler the query returns
+            # and the test fails by assertion with flat memory, instead of hanging (T-150 A1)
             db.all(
-                "WITH RECURSIVE counter(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM counter) "
-                "SELECT n FROM counter"
+                "WITH RECURSIVE counter(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM counter "
+                "WHERE n < 300000000) "
+                "SELECT count(*) FROM counter"
             )
     assert time.monotonic() - started < 10.0
 
