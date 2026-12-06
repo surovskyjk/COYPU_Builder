@@ -174,31 +174,6 @@ def test_a_ring_of_fewer_than_three_nodes_is_refused():
     assert osm_module._rings([[1, 2], [2, 1]]) is None
 
 
-def test_twenty_thousand_shuffled_member_ways_join_in_under_five_seconds(tmp_path):
-    import random
-
-    count = osm_module.OSM_MAX_MEMBERS
-    random.seed(3)
-    nodes = [_node(i + 1, 14 + 0.1 * (i % 500) / 500, 50 + 0.1 * (i // 500) / 60) for i in range(count)]
-    ways = []
-    for i in range(count):
-        a, b = i + 1, (i + 1) % count + 1
-        if random.random() < 0.5:
-            a, b = b, a
-        ways.append(_way(count + i + 1, [a, b]))
-    random.shuffle(ways)
-    members = [_member("outer", count + i + 1) for i in range(count)]
-    path = _write_osm(
-        tmp_path, _document(*nodes, *ways, _relation(1, members, type="multipolygon", building="yes"))
-    )
-    started = time.perf_counter()
-    report = OsmXmlReader().inspect(path)
-    elapsed = time.perf_counter() - started
-    print(f"{count} shuffled ways joined in {elapsed:.2f} s")
-    assert elapsed < 5.0
-    assert report.counts == {"polygon": 1}
-
-
 def test_two_thousand_outer_and_two_thousand_inner_rings_finish_in_under_five_seconds(tmp_path):
     elements, members = [], []
     node_id = way_id = 0
@@ -225,7 +200,6 @@ def test_two_thousand_outer_and_two_thousand_inner_rings_finish_in_under_five_se
     started = time.perf_counter()
     report = OsmXmlReader().inspect(path)
     elapsed = time.perf_counter() - started
-    print(f"2000 outer and 2000 inner rings in {elapsed:.2f} s")
     assert elapsed < 5.0
     assert report.counts == {"polygon": 1}
 
@@ -252,7 +226,6 @@ def test_a_shapefile_record_of_twelve_thousand_pairs_finishes_in_under_ten_secon
     started = time.perf_counter()
     report = ShapefileReader().inspect(tmp_path / "pairs.shp")
     elapsed = time.perf_counter() - started
-    print(f"12000 exterior-hole pairs in {elapsed:.2f} s")
     assert elapsed < 10.0
     assert report.counts == {"polygon": 1}
 
@@ -464,17 +437,6 @@ def test_dbf_dates_become_iso_text(tmp_path):
     _finish(writer, tmp_path, "dated", prj=False)
     feature = _by_key(_import(tmp_path / "dated.shp", crs="EPSG:4326"))["record:0"]
     assert feature.attributes["surveyed"] == "2020-01-02"
-
-
-def test_a_pyshp_warning_is_a_note_without_the_folder_and_is_not_printed(tmp_path, capsys):
-    shp = _point_shapefile(tmp_path, "warned")
-    data = bytearray(shp.read_bytes())
-    data[24:28] = struct.pack(">i", 60)  # the .shp header declares a size the file does not have
-    shp.write_bytes(bytes(data))
-    report = ShapefileReader().inspect(shp)
-    captured = capsys.readouterr()
-    assert str(tmp_path) not in captured.err and str(tmp_path) not in captured.out
-    assert any("reported" in warning and str(tmp_path) not in warning for warning in report.warnings)
 
 
 def test_a_broken_part_is_skipped_with_a_reason_and_the_record_is_not_a_feature(tmp_path):

@@ -12,17 +12,20 @@ read before it. A closed way is an area only when its tags imply one (see `_area
 tree row is a closed line. An unclosed building way is skipped with a counted warning unless a relation takes
 it.
 
-A `type=multipolygon` relation joins its outer and inner member ways end to end into rings, with a deque and
-an endpoint map, so the cost is linear in the member ways. Its outer ways' tags are inherited only when the
-relation has no tags besides `type`. A member way is consumed, and so not a feature of its own, when its
-classification is within the relation's, or when the relation inherited its tags from it. A relation whose
-rings cannot be closed is skipped, with a warning count, and its member ways stay features.
+A `type=multipolygon` relation joins its outer and inner member ways end to end into rings, with an endpoint
+map, so the cost is linear in the member ways. Its outer ways' tags are inherited only when the relation has
+no tags besides `type`. A member way is consumed, and so not a feature of its own, when the relation inherited
+its tags from it, when it is an outer way of the relation's own kind, or when an inner way's classification
+is within the relation's. A relation whose rings cannot be closed is skipped, with a warning count, and its
+member ways stay features. A repeated member is taken once, with its first role, and a relation whose member
+ways hold more than `MAX_FEATURE_VERTICES` node references is refused before its rings are joined.
 
 Features and vertices are counted per context kind as the file streams. An import counts only the features of
 its kind, which the runner passes as `import_kind`. An inspect, with no kind, refuses a file only when one
-kind exceeds a limit, and names that kind. The node references of every way count against `MAX_VERTICES`,
-tagged or not, because the ways are kept in memory to resolve the relations. Coordinates are longitude and
-latitude in EPSG:4326, in the native order EN.
+kind exceeds a limit, and names that kind. The node references of every way, and one unit per way and per
+relation, count against `MAX_VERTICES`, tagged or not, because the ways are kept in memory to resolve the
+relations. An element keeps the tags its rules read and the first `MAX_ATTRIBUTES` others. A repeated node,
+way or relation id is refused. Coordinates are longitude and latitude in EPSG:4326, in the native order EN.
 """
 
 from __future__ import annotations
@@ -30,7 +33,6 @@ from __future__ import annotations
 import math
 import re
 from array import array
-from collections import deque
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from importlib import import_module
@@ -58,6 +60,7 @@ from coypu_builder.io.gis.envelope import GisExtraMissing
 from coypu_builder.io.sources.registry import CrsTransform, ImportedObject, InspectReport, parsed_once
 from coypu_builder.io.sources.runner import import_kind, note
 from coypu_builder.io.vector.features import (
+    MAX_NESTING_PAIRS,
     RawFeature,
     build_features,
     extent_of,
@@ -158,9 +161,9 @@ def _position(attrib: Mapping[str, str]) -> tuple[float, float] | None:
 def _rings(ways: Sequence[Sequence[int]]) -> list[list[int]] | None:
     """The ways joined end to end into closed rings of node ids, each closing on its first id.
 
-    The ways are indexed by their end nodes, and a ring grows from either end through a deque, so the cost is
-    linear in the number of ways (T-150 B). A way is reversed at most once. None when a way is too short, a
-    ring cannot be closed, or a ring has fewer than three nodes."""
+    The ways are indexed by their end nodes, and a ring grows from its last node, so the cost is linear in the
+    number of ways (T-150 B). A way is taken at most once. None when a way is too short, a ring cannot be
+    closed, or a ring has fewer than three nodes."""
     if any(len(way) < 2 for way in ways):
         return None
     ends: dict[int, list[int]] = {}
@@ -184,35 +187,43 @@ def _rings(ways: Sequence[Sequence[int]]) -> list[list[int]] | None:
         if used[index]:
             continue
         used[index] = True
-        ring: deque[int] = deque(way)  # a closed way is a ring on its own, and the loop below does nothing
+        ring = list(way)  # a closed way is a ring on its own, and the loop below does nothing
         while ring[0] != ring[-1]:
             after = take(ring[-1])
-            if after is not None:
-                other = ways[after]
-                ring.extend(other[1:] if other[0] == ring[-1] else reversed(other[:-1]))
-                continue
-            before = take(ring[0])
-            if before is None:
+            if after is None:
                 return None
-            other = ways[before]
-            ring.extendleft(other[1:] if other[0] == ring[0] else reversed(other[:-1]))
+            other = ways[after]
+            ring.extend(other[1:] if other[0] == ring[-1] else reversed(other[:-1]))
         if len(set(ring)) < 3:
             return None
-        rings.append(list(ring))
+        rings.append(ring)
     return rings
 
 
 class _Element:
     """An open top-level element (a node, a way or a relation), with what its children have added so far."""
 
-    __slots__ = ("tag", "attrib", "refs", "refs_valid", "tags", "tag_count", "members", "members_valid")
+    __slots__ = (
+        "tag",
+        "attrib",
+        "refs",
+        "refs_valid",
+        "tags",
+        "others",
+        "overflow",
+        "tag_count",
+        "members",
+        "members_valid",
+    )
 
     def __init__(self, tag: str, attrib: dict[str, str]) -> None:
         self.tag = tag
         self.attrib = attrib
         self.refs: array = array("q")
         self.refs_valid = True
-        self.tags: dict[str, str] = {}
+        self.tags: dict[str, str] = {}  # the tags the rules read, and the first MAX_ATTRIBUTES others
+        self.others = 0
+        self.overflow = 0  # the other tags past that cut, counted for the warning
         self.tag_count = 0
         self.members: list[tuple[str, int, str]] = []
         self.members_valid = True
@@ -246,8 +257,16 @@ class _Element:
             if self.tag_count > OSM_MAX_TAGS:
                 raise ValueError(f"an element has more than the limit OSM_MAX_TAGS = {OSM_MAX_TAGS} tags")
             key = child.get("k")
-            if key:
-                self.tags[key] = child.get("v", "")
+            if not key:
+                return
+            value = child.get("v", "")
+            if key in _RULE_TAGS or key in self.tags:
+                self.tags[key] = value
+            elif self.others < context.MAX_ATTRIBUTES:
+                self.tags[key] = value
+                self.others += 1
+            else:
+                self.overflow += 1
 
 
 @dataclass
@@ -271,9 +290,10 @@ class _Stream:
     def __init__(self, name: str, kind: SourceKind | None) -> None:
         self.name = name
         self.kind = kind  # the import's kind, or None for an inspect of every kind
-        self.nodes: dict[int, tuple[float, float]] = {}
-        self.ways: dict[int, tuple[array, dict[str, str]]] = {}
-        self.ref_total = 0
+        self.nodes: dict[int, tuple[float, float] | None] = {}  # None for a node whose position is not valid
+        self.ways: dict[int, tuple[array, dict[str, str]]] = {}  # the ways with two or more node references
+        self.way_ids: set[int] = set()
+        self.ref_total = 0  # node references, ways and relations, against MAX_VERTICES
         self.relation_ids: set[int] = set()
         self.pending: dict[str, _Pending] = {}
         self.open_buildings: set[str] = set()  # unclosed building ways, kept only until a relation takes them
@@ -293,6 +313,16 @@ class _Stream:
     def ignore(self, count: int, reason: str) -> None:
         """Elements the reader reads past without making them features or skips, counted for the warning."""
         self.ignored[reason] = self.ignored.get(reason, 0) + count
+
+    def _count(self, units: int) -> None:
+        """Counts node references, ways and relations as the file streams. A way or a relation counts at least
+        one unit, so that a file of empty elements is bounded too (T-150 B)."""
+        self.ref_total += units
+        if self.ref_total > context.MAX_VERTICES:
+            raise ValueError(
+                f"the file has more than the limit MAX_VERTICES = {context.MAX_VERTICES} node references, "
+                "ways and relations"
+            )
 
     def _scope(self, classes: _Classes) -> set[SourceKind]:
         """The kinds an element counts for: its own kinds, or only the import's kind."""
@@ -336,6 +366,7 @@ class _Stream:
             self.vertices[kind] -= taken.vertices
 
     def element(self, elem: _Element) -> None:
+        self.dropped += elem.overflow
         if elem.tag == "node":
             self.node(elem)
         elif elem.tag == "way":
@@ -348,19 +379,18 @@ class _Stream:
         if ident is None:
             self.skip("a node with no valid id")
             return
-        position = _position(elem.attrib)
-        if position is None:
-            self.skip("a node whose position is not a finite number in longitude and latitude range")
-            return
         if ident in self.nodes:
-            self.skip("a node whose id is repeated")
-            return
+            raise ValueError(f"'{self.name}' repeats the node id {ident}: OSM XML must list each id once")
         if len(self.nodes) >= context.MAX_VERTICES:
             raise ValueError(
                 f"the file has more than the limit MAX_VERTICES = {context.MAX_VERTICES} nodes, "
                 "and its nodes are kept in memory"
             )
+        position = _position(elem.attrib)
         self.nodes[ident] = position
+        if position is None:
+            self.skip("a node whose position is not a finite number in longitude and latitude range")
+            return
         if not elem.tags:
             return
         attributes, lost = _kept_tags(elem.tags)
@@ -377,20 +407,15 @@ class _Stream:
         if ident is None or not elem.refs_valid:
             self.skip("a way with no valid id or node reference")
             return
-        if ident in self.ways:
-            self.skip("a way whose id is repeated")
-            return
+        if ident in self.way_ids:
+            raise ValueError(f"'{self.name}' repeats the way id {ident}: OSM XML must list each id once")
+        self.way_ids.add(ident)
         refs = elem.refs
-        self.ref_total += len(refs)
-        if self.ref_total > context.MAX_VERTICES:
-            raise ValueError(
-                f"the file has more than the limit MAX_VERTICES = {context.MAX_VERTICES} node references in "
-                "its ways"
-            )
-        self.ways[ident] = (refs, elem.tags)
+        self._count(max(1, len(refs)))
         if len(refs) < 2:
             self.skip("a way with fewer than two nodes")
             return
+        self.ways[ident] = (refs, elem.tags)
         attributes, lost = _kept_tags(elem.tags)
         self.dropped += lost
         key = f"way/{ident}"
@@ -403,8 +428,11 @@ class _Stream:
         classes = _classes(attributes, geometry)
         if not classes:
             return
-        if any(ref not in self.nodes for ref in refs):
-            self.skip("a way that names a node that does not come before it in the file")
+        if any(self.nodes.get(ref) is None for ref in refs):
+            self.skip(
+                "a way that names a node that does not come before it in the file: OSM XML must list nodes "
+                "before ways and relations"
+            )
             return
         coords = np.array([self.nodes[ref] for ref in refs], dtype=np.float64)
         if geometry is GeometryType.POLYGON:
@@ -416,30 +444,41 @@ class _Stream:
 
     def relation(self, elem: _Element) -> None:
         ident = _identity(elem.attrib)
-        if ident is None or ident in self.relation_ids:
-            self.skip("a relation with no valid id, or a repeated id")
+        if ident is None:
+            self.skip("a relation with no valid id")
             return
+        if ident in self.relation_ids:
+            raise ValueError(f"'{self.name}' repeats the relation id {ident}: OSM XML must list each id once")
         self.relation_ids.add(ident)
+        self._count(1)
         tags = elem.tags
         if tags.get("type") != "multipolygon":
             return
         if not elem.members_valid:
             self.skip("a multipolygon relation with a member that has no valid reference")
             return
-        members = elem.members
-        nested = sum(1 for kind, _, _ in members if kind == "relation")
+        first: dict[tuple[str, int], str] = {}  # a repeated member is taken once, with its first role
+        for kind, ref, role in elem.members:
+            first.setdefault((kind, ref), role)
+        nested = sum(1 for kind, _ in first if kind == "relation")
         if nested:
             self.ignore(nested, "relation members of a multipolygon relation (not followed)")
-        outers = [ref for kind, ref, role in members if kind == "way" and role in _OUTER_ROLES]
-        inners = [ref for kind, ref, role in members if kind == "way" and role == "inner"]
+        outers = [ref for (kind, ref), role in first.items() if kind == "way" and role in _OUTER_ROLES]
+        inners = [ref for (kind, ref), role in first.items() if kind == "way" and role == "inner"]
         if not outers:
             self.skip("a multipolygon relation with no outer way")
             return
         if any(ref not in self.ways for ref in (*outers, *inners)):
             self.skip("a multipolygon relation with a member way the file does not hold")
             return
-        member_nodes = [node for way in (*outers, *inners) for node in self.ways[way][0]]
-        if any(node not in self.nodes for node in member_nodes):
+        expanded = sum(len(self.ways[ref][0]) for ref in {*outers, *inners})
+        if expanded > context.MAX_FEATURE_VERTICES:  # before any ring is joined, so the joins stay bounded
+            raise ValueError(
+                f"a feature has {expanded} vertices, more than the limit MAX_FEATURE_VERTICES = "
+                f"{context.MAX_FEATURE_VERTICES}"
+            )
+        member_nodes = [node for ref in {*outers, *inners} for node in self.ways[ref][0]]
+        if any(self.nodes.get(node) is None for node in member_nodes):
             self.skip("a multipolygon relation that names a node the file does not hold")
             return
         outer_rings = _rings([self.ways[ref][0] for ref in outers])
@@ -448,14 +487,22 @@ class _Stream:
             self.skip("a multipolygon relation whose ring cannot be closed")
             return
         outer_coords = [self._coords(ring) for ring in outer_rings]
-        if any(signed_area(coords) == 0.0 for coords in outer_coords):
+        outer_areas = [signed_area(coords) for coords in outer_coords]
+        if any(area == 0.0 for area in outer_areas):
             self.skip("a multipolygon relation with an outer ring of zero area")
             return
         inner_coords = [self._coords(ring) for ring in inner_rings]
-        holes = [coords for coords in inner_coords if signed_area(coords) != 0.0]
+        inner_areas = [signed_area(coords) for coords in inner_coords]
+        holes = [coords for coords, area in zip(inner_coords, inner_areas, strict=True) if area != 0.0]
         if len(holes) < len(inner_coords):
             self.skip_rings(len(inner_coords) - len(holes), "it has zero area")
-        hosts, orphans = host_of_holes(outer_coords, holes)
+        found = host_of_holes(outer_coords, outer_areas, holes)
+        if found is None:
+            raise ValueError(
+                f"the rings of relation/{ident} nest in more candidate pairs than the limit "
+                f"MAX_NESTING_PAIRS = {MAX_NESTING_PAIRS}"
+            )
+        hosts, orphans = found
         if orphans:
             self.skip_rings(len(orphans), "it lies outside every outer ring")
         polygons = [
@@ -473,10 +520,16 @@ class _Stream:
         attributes, lost = _kept_tags(combined)
         self.dropped += lost
         relation_classes = _classes(attributes, GeometryType.POLYGON)
+        relation_kinds = {kind for kind, _ in relation_classes}
         outer_set = set(outers)
         for ref in (*outers, *inners):
             member_classes = _way_classes(self.ways[ref][0], self.ways[ref][1])
-            if (inherited and ref in outer_set) or member_classes <= relation_classes:
+            if ref in outer_set:  # an outer way of the relation's own kind is consumed, whatever its subclass
+                member_kinds = {kind for kind, _ in member_classes}
+                taken = inherited or bool(member_kinds & relation_kinds)
+            else:
+                taken = member_classes <= relation_classes
+            if taken:
                 self._consume(f"way/{ref}")
         if not relation_classes:
             return

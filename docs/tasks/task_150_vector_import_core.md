@@ -543,3 +543,64 @@ Decisions for fix round 2:
 8. **Tests.** Each of the re-review's 16 surviving mutations gets a killing test, among them a privacy test
    that the pyshp note carries no part of the temp folder. The 20 000-way timing test becomes a linearity
    ratio, because it ran at 4.4–4.8 s against a 5 s bound under load.
+
+### Fix round 2, re-review (Sonnet, 2026-12-06): PASS WITH FINDINGS, and decisions for fix round 3
+
+Every round-2 decision is met. The Windows CI failure is fixed in mechanism, and the memory bombs are gone: a
+way repeated 4 000 times now takes 0.22 s and 86 MB, against 24.8 s and 1 950 MB before. Round 2 is
+committed, because it is clearly better than round 1. Round 2 also brought three regressions of its own
+(F1–F3) and left one amplification open (F4). Fix round 3 covers them.
+
+1. **F1. Bound the boundary `covers` work.**
+   - `_inside_pairs` runs `covers` on every candidate pair whose probe vertex lies on the shell's boundary.
+     Each call costs the vertices of both rings.
+   - Evidence: 1 000 rings of 100 vertices sharing one corner, a 1.6 MB Shapefile, take 162 s. The OSM path
+     shows the same.
+   - Add `MAX_TOUCHING_VERTICES = 1_000_000` next to `MAX_NESTING_PAIRS`. It bounds the sum, over those
+     pairs, of both rings' vertex counts.
+   - Over it, `_inside_pairs` returns `None`, and the callers' named refusal follows.
+   - Test: about 300 rings sharing a corner are refused naming the limit, in under 2 s.
+2. **F2. Coincident rings.**
+   - A ring that equals another covers it and is covered by it, so each made the other a hole.
+   - A pair on the boundary is inside only if the shell covers the probe and the probe does not cover the
+     shell (the reviewer's verified fix). That second `covers` counts against the same budget.
+   - This restores round 1's results:
+     - a square repeated in one Shapefile record is one polygon;
+     - an OSM inner way identical to its outer way is skipped with its warning.
+   - Tests for both readers, and for a duplicate pair beside a third ring.
+3. **F3. No `.shx`, more shapes than records.** In that branch, walk `limit + 1` shapes. A file with more
+   shapes than records warns: "more than N shape(s)". Take the reviewer's proposed test (`proposed/test_gaps.py`).
+4. **F4. Charge each relation's expansion.**
+   - The summed member vertices of a relation go to the same running count as nodes and ways, right after
+     the per-relation check and before any join.
+   - So one long way named by many relations reaches `MAX_VERTICES` instead of taking hours.
+   - Test: lower `MAX_VERTICES` with `monkeypatch`, and refuse naming it.
+5. **F5. Zero area by rule, not by rounding.**
+   - "An outer ring of zero area" means `abs(area) <= ZERO_AREA_RELATIVE * sum(abs(terms))`, with
+     `ZERO_AREA_RELATIVE = 1e-9`. The terms are the shoelace terms after the translation to the first vertex.
+   - One function in `features.py` decides it. The OSM and Shapefile readers call it instead of `== 0.0`.
+   - The CI ring crosses itself and its true area is 0, so it is now skipped by the rule.
+   - Its test asserts that the same verdict comes from every rotation and reversal of the ring: different
+     summation orders, which stand in for different platforms.
+   - Diagonal and axis-aligned collinear holes get the same verdict.
+   - A 100 m × 1 mm sliver in metres is kept.
+6. **F6. Tests for the survivors:**
+   - X25, the warning lock;
+   - X26 and X27, the walk bounds of `.shx` and `.shp`;
+   - X24, inner ways keep round 1's rule;
+   - X03 and X04, the `_polygon_area` read threshold;
+   - X08 and X10, the boundaries of the summed-member limit and of `MAX_NESTING_PAIRS`, at the limit and
+     at the limit plus one.
+7. **F7.** Delete the unreachable Shapefile host-stage refusal. The OSM one is reachable and stays.
+8. **M61.**
+   - Replace the whole-file linearity ratio test with the reviewer's deterministic tests on the pure
+     `osm_xml._rings` (`proposed/test_join_linear.py`):
+     - a counting list that bounds how many times each way is read (kills X31 in 3.9 s);
+     - a ratio test on the function alone (kills X32).
+   - Run both on the unmutated code first.
+9. **The cost found in round 2's answers.**
+   - `signed_area` uses slices, not `np.roll`.
+   - `nesting_depths` builds one polygon array when its probes and shells are the same rings.
+   - The targets are now honest:
+     - B1: the refusal adds under 0.2 s over a parse-only run of the same file;
+     - B2: 8 000 concentric rings are refused in under 2 s, unloaded.

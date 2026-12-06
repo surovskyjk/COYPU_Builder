@@ -22,6 +22,7 @@ from __future__ import annotations
 import codecs
 import re
 import struct
+import threading
 import warnings
 from collections.abc import Iterable, Iterator
 from contextlib import ExitStack, contextmanager
@@ -44,11 +45,12 @@ from coypu_builder.io.gis.envelope import GisExtraMissing
 from coypu_builder.io.sources.registry import CrsTransform, ImportedObject, InspectReport, parsed_once
 from coypu_builder.io.sources.runner import note
 from coypu_builder.io.vector.features import (
+    MAX_NESTING_PAIRS,
     RawFeature,
     build_features,
-    containers,
     extent_of,
     host_of_holes,
+    nesting_depths,
     open_ring,
     signed_area,
 )
@@ -75,6 +77,10 @@ _NONFINITE = "a record with a non-finite coordinate"
 _BROKEN_PART = "a part with fewer than two vertices, or part starts that do not run from 0"
 _DEGENERATE_RING = "a ring with fewer than three vertices, or with zero area"
 _ORPHAN_HOLE = "a hole that lies in no exterior ring"
+_NESTING_REFUSAL = (
+    f"the rings of a record nest in more candidate pairs than the limit "
+    f"MAX_NESTING_PAIRS = {MAX_NESTING_PAIRS}"
+)
 # ESRI's shape type codes: the 2D, Z and M variants of each family read the same x and y.
 _GEOMETRY_OF_SHAPE: dict[int, GeometryType] = {
     1: GeometryType.POINT,
@@ -90,6 +96,9 @@ _GEOMETRY_OF_SHAPE: dict[int, GeometryType] = {
     15: GeometryType.POLYGON,
     25: GeometryType.POLYGON,
 }
+
+
+_WARNINGS_LOCK = threading.Lock()
 
 
 class _Refusal(ValueError):
@@ -197,13 +206,27 @@ def _size(handle: BinaryIO) -> int:
     return size
 
 
-def _walk_shp(shp: BinaryIO, name: str) -> int:
-    """The records of a `.shp` without a `.shx`, walked from their headers; a length that overruns is
-    refused."""
+def _check_record(shp: BinaryIO, name: str, start: int, words: int) -> None:
+    """Refuse a record that is multipatch, that holds a shape type the reader does not know, or that is too
+    short to hold one. The type is the first four bytes of the record's content. pyshp would fail on an
+    unknown type with a message that names no record, so the walk refuses it first (T-150 B)."""
+    if words < 2:
+        raise _Refusal(f"'{name}' has a record at byte {start} too short to hold a shape type")
+    shp.seek(start + _RECORD_HEADER_BYTES)
+    code = struct.unpack("<i", shp.read(4))[0]
+    if code == _MULTIPATCH:
+        raise _Refusal(f"'{name}' holds multipatch shapes, which are 3D solids and are not read")
+    if code != _NULL and code not in _GEOMETRY_OF_SHAPE:
+        raise _Refusal(f"'{name}' has a record of unknown shape type {code}")
+
+
+def _walk_shp(shp: BinaryIO, name: str, limit: int) -> int:
+    """The records of a `.shp` without a `.shx`, walked from their headers up to `limit`; a length that
+    overruns is refused."""
     size = _size(shp)
     count = 0
     position = _HEADER_BYTES
-    while position < size:
+    while position < size and count < limit:
         shp.seek(position)
         head = shp.read(_RECORD_HEADER_BYTES)
         if len(head) < _RECORD_HEADER_BYTES:
@@ -214,6 +237,7 @@ def _walk_shp(shp: BinaryIO, name: str) -> int:
             raise _Refusal(
                 f"'{name}' has a record at byte {position} whose declared length overruns the file"
             )
+        _check_record(shp, name, position, words)
         position = end
         count += 1
     return count
@@ -234,17 +258,19 @@ def _shx_shapes(shx: BinaryIO, name: str) -> int:
     return (shx_size - _HEADER_BYTES) // 8
 
 
-def _walk_shx(shp: BinaryIO, shx: BinaryIO, name: str) -> int:
-    """The records of a `.shp` listed by its `.shx`, each of whose declared length must fit in the `.shp`. The
-    record headers are read here, from the offsets the `.shx` gives (T-150, B3)."""
+def _walk_shx(shp: BinaryIO, shx: BinaryIO, name: str, count: int) -> None:
+    """The first `count` records of a `.shp` listed by its `.shx`: each offset must lie past the file header,
+    and each declared length must fit in the `.shp`. The record headers are read here, from the offsets the
+    `.shx` gives (T-150, B3)."""
     shp_size = _size(shp)
-    count = _shx_shapes(shx, name)
     shx.seek(_HEADER_BYTES)
     entries = np.frombuffer(shx.read(8 * count), dtype=">i4").reshape(count, 2).tolist()
     for offset_words, length_words in entries:
         start = 2 * offset_words
         length = 2 * length_words
-        if start < _HEADER_BYTES or length < 0 or start + _RECORD_HEADER_BYTES + length > shp_size:
+        if start < _HEADER_BYTES:
+            raise _Refusal(f"'{name}' has a record at byte {start}, inside the .shp header")
+        if length < 0 or start + _RECORD_HEADER_BYTES + length > shp_size:
             raise _Refusal(f"'{name}' has a record at byte {start} whose declared length overruns the file")
         shp.seek(start)
         head = shp.read(_RECORD_HEADER_BYTES)
@@ -253,7 +279,7 @@ def _walk_shx(shp: BinaryIO, shx: BinaryIO, name: str) -> int:
         _, header_words = struct.unpack(">ii", head)
         if header_words < 0 or start + _RECORD_HEADER_BYTES + 2 * header_words > shp_size:
             raise _Refusal(f"'{name}' has a record at byte {start} whose declared length overruns the file")
-    return count
+        _check_record(shp, name, start, header_words)
 
 
 def _dbf_records(dbf: BinaryIO, name: str) -> int:
@@ -271,19 +297,29 @@ def _polygons(rings: list[np.ndarray]) -> tuple[list[list[np.ndarray]], list[str
     clockwise)."""
     reasons: list[str] = []
     valid: list[np.ndarray] = []
+    areas: list[float] = []
     for ring in (open_ring(ring)[0] for ring in rings):
-        if len(ring) < 3 or signed_area(ring) == 0.0:
+        area = signed_area(ring)
+        if len(ring) < 3 or area == 0.0:
             reasons.append(_DEGENERATE_RING)
         else:
             valid.append(ring)
+            areas.append(area)
     if not valid:
         return [], reasons, False
-    areas = [signed_area(ring) for ring in valid]
-    depth = [len(found) for found in containers(valid)]
-    disagreed = any((area > 0) == (level % 2 == 0) for area, level in zip(areas, depth, strict=True))
-    exteriors = [ring for ring, level in zip(valid, depth, strict=True) if level % 2 == 0]
-    holes = [ring for ring, level in zip(valid, depth, strict=True) if level % 2 == 1]
-    hosts, orphans = host_of_holes(exteriors, holes)
+    depth = nesting_depths(valid)
+    if depth is None:
+        raise _Refusal(_NESTING_REFUSAL)
+    levels = depth.tolist()
+    disagreed = any((area > 0) == (level % 2 == 0) for area, level in zip(areas, levels, strict=True))
+    exterior_ids = [index for index, level in enumerate(levels) if level % 2 == 0]
+    hole_ids = [index for index, level in enumerate(levels) if level % 2 == 1]
+    exteriors = [valid[index] for index in exterior_ids]
+    holes = [valid[index] for index in hole_ids]
+    found = host_of_holes(exteriors, [areas[index] for index in exterior_ids], holes)
+    if found is None:
+        raise _Refusal(_NESTING_REFUSAL)
+    hosts, orphans = found
     reasons.extend([_ORPHAN_HOLE] * len(orphans))
     polygons = [[ring, *(holes[hole] for hole in hosts[index])] for index, ring in enumerate(exteriors)]
     return polygons, reasons, disagreed
@@ -331,12 +367,6 @@ def _feature(
     return feature, reasons, disagreed
 
 
-def _pieces(raw: RawFeature) -> list[np.ndarray]:
-    if raw.geometry is GeometryType.POLYGON:
-        return [ring for polygon in raw.polygons for ring in polygon]
-    return list(raw.lines)
-
-
 def _tally(skips: dict[str, int], reasons: Iterable[str]) -> None:
     for reason in reasons:
         skips[reason] = skips.get(reason, 0) + 1
@@ -348,14 +378,12 @@ def _attribute(value: Any) -> Any:
 
 
 def _records(reader: Any, shp: Path, count: int, declared: str | None, messages: list[str]) -> _Parsed:
-    """The features of the first `count` records of an open reader."""
-    code = reader.shapeType
-    if code == _MULTIPATCH:
+    """The features of the first `count` records of an open reader. Each record's vertices are counted against
+    the limits before its rings are built; the closing vertices of rings do not count (T-150 B)."""
+    if reader.shapeType == _MULTIPATCH:  # the file header's type, before any shape is read
         raise _Refusal(f"'{shp.name}' holds multipatch shapes, which are 3D solids and are not read")
-    if code != _NULL and code not in _GEOMETRY_OF_SHAPE:
-        raise _Refusal(f"'{shp.name}' holds shapes of type {code}, which the reader does not know")
     parsed = _Parsed(declared_crs=declared, messages=messages)
-    nulls = deleted = unsupported = dropped = orientation = 0
+    nulls = deleted = dropped = orientation = 0
     skips: dict[str, int] = {}
     vertices = 0
     shapes: Iterator[Any] = islice(reader.iterShapes(), count)
@@ -367,10 +395,7 @@ def _records(reader: Any, shp: Path, count: int, declared: str | None, messages:
         if shape is None or shape.shapeType == _NULL:
             nulls += 1
             continue
-        geometry = _GEOMETRY_OF_SHAPE.get(shape.shapeType)
-        if geometry is None:
-            unsupported += 1
-            continue
+        geometry = _GEOMETRY_OF_SHAPE[shape.shapeType]
         points = np.asarray(shape.points, dtype=np.float64)
         if points.ndim != 2 or len(points) == 0:
             _tally(skips, [_NO_VERTICES])
@@ -378,12 +403,12 @@ def _records(reader: Any, shp: Path, count: int, declared: str | None, messages:
         if not np.isfinite(points[:, :2]).all():
             _tally(skips, [_NONFINITE])
             continue
+        vertices = _check_vertices(max(0, len(points) - len(shape.parts)), vertices)
         raw, reasons, disagreed = _feature(f"record:{index}", geometry, points[:, :2], list(shape.parts))
         _tally(skips, reasons)
         orientation += disagreed
         if raw is None:
             continue
-        vertices = _check_vertices(sum(len(piece) for piece in _pieces(raw)), vertices)
         attributes, lost = clean_attributes({k: _attribute(v) for k, v in record.as_dict().items()})
         dropped += lost
         raw.attributes = attributes
@@ -393,8 +418,6 @@ def _records(reader: Any, shp: Path, count: int, declared: str | None, messages:
         parsed.messages.append(f"{nulls} null shape(s) skipped")
     if deleted:
         parsed.messages.append(f"{deleted} deleted record(s) skipped")
-    if unsupported:
-        parsed.messages.append(f"{unsupported} shape(s) of a type the readers do not keep skipped")
     for reason, number in skips.items():
         parsed.messages.append(f"{number} skipped: {reason}")
     if orientation:
@@ -412,8 +435,9 @@ def _records(reader: Any, shp: Path, count: int, declared: str | None, messages:
 
 @contextmanager
 def _captured(messages: list[str], shp: Path) -> Iterator[None]:
-    """Warnings from pyshp, recorded as notes without the folder of the file, and not printed."""
-    with warnings.catch_warnings(record=True) as caught:
+    """Warnings from pyshp, recorded as notes without the folder of the file, and not printed. The capture is
+    process-wide, and imports run in worker threads, so it holds a lock (T-150 B)."""
+    with _WARNINGS_LOCK, warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         yield
     for item in caught:
@@ -437,19 +461,21 @@ def _read(shp: Path, encoding: str, declared: str | None, messages: list[str]) -
                 f"'{shp.name}' has no .dbf beside it, and a shapefile needs one for its attributes"
             )
         records = _dbf_records(dbf_file, shp.name)
-        declared_count = min(_shx_shapes(shx_file, shp.name), records) if shx_file is not None else records
-        if declared_count > context.MAX_FEATURES:  # counted from the headers, before any record is walked
+        shx_shapes = _shx_shapes(shx_file, shp.name) if shx_file is not None else None
+        limit = records if shx_shapes is None else min(shx_shapes, records)
+        if limit > context.MAX_FEATURES:  # counted from the headers, before any record is walked
             raise _Refusal(
-                f"'{shp.name}' has {declared_count} records, more than the limit MAX_FEATURES = "
-                f"{context.MAX_FEATURES}"
+                f"'{shp.name}' has {limit} records, more than the limit MAX_FEATURES = {context.MAX_FEATURES}"
             )
-        shapes = (
-            _walk_shx(shp_file, shx_file, shp.name) if shx_file is not None else _walk_shp(shp_file, shp.name)
-        )
-        count = min(shapes, records)
-        if shapes != records:
+        if shx_shapes is None:
+            found = _walk_shp(shp_file, shp.name, limit)
+        else:
+            _walk_shx(shp_file, shx_file, shp.name, limit)
+            found = shx_shapes
+        count = min(found, records)
+        if found != records:
             messages.append(
-                f"the .shp holds {shapes} shape(s) and the .dbf {records} record(s): "
+                f"the .shp holds {found} shape(s) and the .dbf {records} record(s): "
                 f"the first {count} are read"
             )
         with _captured(messages, shp):

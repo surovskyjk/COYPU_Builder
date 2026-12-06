@@ -137,10 +137,6 @@ def _waterway_subclass(tags: Mapping[str, Attribute]) -> str:
     return str(tags["waterway"])
 
 
-def _landuse_subclass(tags: Mapping[str, Attribute]) -> str:
-    return str(tags["landuse"])
-
-
 # The OSM classification table (T-150, the user's rules). Each row names its kind, so T-152 and T-153 extend
 # the table here and nowhere else.
 OSM_RULES: tuple[OsmRule, ...] = (

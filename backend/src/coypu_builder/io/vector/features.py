@@ -11,6 +11,7 @@ a plain import of this module needs no GIS extra.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from importlib import import_module
@@ -158,7 +159,7 @@ def _feature(raw: RawFeature, coords: np.ndarray, sizes: list[int], shp: Any) ->
         polygons = np.concatenate([[0], np.cumsum(ring_counts)[:-1]]).astype(np.int32)
     coords = np.ascontiguousarray(coords, dtype=np.float64)
     if raw.geometry is GeometryType.POLYGON:
-        if min(sizes) < 3 or _geometry(raw.geometry, coords, parts, polygons, shp).area < MIN_POLYGON_AREA_M2:
+        if min(sizes) < 3 or _polygon_area(coords, parts, polygons) < MIN_POLYGON_AREA_M2:
             return ZERO_AREA_REASON
     anchor = anchor_of(raw.geometry, coords, parts, polygons, shp)
     return ContextFeature(
@@ -216,49 +217,107 @@ def anchor_of(
 def signed_area(ring: np.ndarray) -> float:
     """The shoelace area of an open ring, negative when it runs clockwise. The ring is first moved to its
     first vertex, so the area does not depend on how far the ring lies from the origin: S-JTSK coordinates are
-    of the order of a million metres (T-150 B)."""
+    of the order of a million metres (T-150 B). The terms are summed with `math.fsum`, so the sum is the same
+    whatever order a platform adds in. A self-intersecting ring has no area, and its rounding residue is
+    otherwise decided by the BLAS summation order, so the zero test flipped between machines (T-150 B, CI)."""
     if len(ring) < 3:
         return 0.0
     shifted = np.asarray(ring, dtype=np.float64) - ring[0]
     x, y = shifted[:, 0], shifted[:, 1]
-    return 0.5 * float(np.dot(x, np.roll(y, -1)) - np.dot(np.roll(x, -1), y))
+    terms = 0.5 * (x * np.roll(y, -1) - np.roll(x, -1) * y)
+    return math.fsum(terms.tolist())
 
 
-def containers(rings: Sequence[np.ndarray]) -> list[list[int]]:
-    """For each ring, the indices of the other rings whose area holds its first vertex (T-150 B). A ring's own
-    representative point can lie inside a ring it encloses, so the first vertex is the probe. An STRtree finds
-    the candidates, so the cost stays near linear in the number of rings."""
+def _polygon_area(coords: np.ndarray, parts: np.ndarray, polygons: np.ndarray) -> float:
+    """The area of a polygon feature in its own coordinates: each exterior less its holes, summed exactly. It
+    is not shapely's area, which is computed in the absolute project coordinates (T-150 B)."""
+    pieces = np.split(coords, parts[1:])
+    groups = np.split(np.arange(len(pieces)), polygons[1:])
+    areas: list[float] = []
+    for group in groups:
+        areas.append(abs(signed_area(pieces[group[0]])))
+        areas.extend(-abs(signed_area(pieces[index])) for index in group[1:])
+    return math.fsum(areas)
+
+
+MAX_NESTING_PAIRS = 1_000_000  # candidate pairs of rings a file may need to find what nests (T-150 B)
+_PROBE_CHUNK = 128  # probes per STRtree query, so that the candidate pairs are counted before they pile up
+
+
+def _candidate_pairs(tree: Any, points: np.ndarray) -> tuple[np.ndarray, np.ndarray] | None:
+    """The envelope pairs (probe, shell) of the STRtree, found in chunks of probes. None as soon as the pairs
+    pass MAX_NESTING_PAIRS, so a file of concentric rings is refused before its pairs are all built."""
+    probes: list[np.ndarray] = []
+    shells: list[np.ndarray] = []
+    total = 0
+    for start in range(0, len(points), _PROBE_CHUNK):
+        found = tree.query(points[start : start + _PROBE_CHUNK])
+        total += found.shape[1]
+        if total > MAX_NESTING_PAIRS:
+            return None
+        probes.append(found[0] + start)
+        shells.append(found[1])
+    if not probes:
+        empty = np.zeros(0, dtype=np.intp)
+        return empty, empty
+    return np.concatenate(probes), np.concatenate(shells)
+
+
+def _inside_pairs(
+    probes: Sequence[np.ndarray], shells: Sequence[np.ndarray], *, distinct: bool
+) -> tuple[np.ndarray, np.ndarray] | None:
+    """The pairs (i, j) where ring probes[i] lies inside ring shells[j], or None over MAX_NESTING_PAIRS
+    (T-150 B). A ring lies inside when its first vertex is within the shell, or lies on the shell's boundary
+    and the whole ring is covered by the shell, so a ring that touches its parent at its first vertex still
+    nests. With `distinct`, a ring is never paired with itself: its first vertex lies on its own boundary."""
     shp = shapely()
-    shells = [shp.Polygon(ring) for ring in rings]
-    found: list[list[int]] = [[] for _ in rings]
-    if len(shells) < 2:
-        return found
-    points = [shp.Point(float(ring[0, 0]), float(ring[0, 1])) for ring in rings]
-    pairs = shp.STRtree(shells).query(points, predicate="within")
-    for point, shell in zip(pairs[0].tolist(), pairs[1].tolist(), strict=True):
-        if point != shell:
-            found[point].append(shell)
-    return found
+    if not probes or not shells:
+        empty = np.zeros(0, dtype=np.intp)
+        return empty, empty
+    probe_polygons = np.array([shp.Polygon(ring) for ring in probes], dtype=object)
+    shell_polygons = np.array([shp.Polygon(ring) for ring in shells], dtype=object)
+    points = np.array([shp.Point(float(ring[0, 0]), float(ring[0, 1])) for ring in probes], dtype=object)
+    candidates = _candidate_pairs(shp.STRtree(shell_polygons), points)
+    if candidates is None:
+        return None
+    i, j = candidates
+    if distinct:
+        keep = i != j
+        i, j = i[keep], j[keep]
+    inside = shp.within(points[i], shell_polygons[j])
+    on_edge = shp.intersects(points[i], shell_polygons[j]) & ~inside
+    if on_edge.any():
+        inside[on_edge] = shp.covers(shell_polygons[j[on_edge]], probe_polygons[i[on_edge]])
+    return i[inside], j[inside]
+
+
+def nesting_depths(rings: Sequence[np.ndarray]) -> np.ndarray | None:
+    """For each ring, how many other rings contain it (T-150 B). None when the rings nest in more than
+    MAX_NESTING_PAIRS candidate pairs."""
+    pairs = _inside_pairs(rings, rings, distinct=True)
+    if pairs is None:
+        return None
+    return np.bincount(pairs[0], minlength=len(rings))
 
 
 def host_of_holes(
-    exteriors: Sequence[np.ndarray], holes: Sequence[np.ndarray]
-) -> tuple[list[list[int]], list[int]]:
-    """The holes each exterior ring hosts, and the holes that lie in no exterior (T-150 B). A hole belongs to
-    the smallest exterior that contains its first vertex, found through an STRtree of the
-    exteriors."""
-    shp = shapely()
+    exteriors: Sequence[np.ndarray], areas: Sequence[float], holes: Sequence[np.ndarray]
+) -> tuple[list[list[int]], list[int]] | None:
+    """The holes each exterior ring hosts, and the holes that lie in no exterior (T-150 B). `areas` are the
+    signed areas of the exteriors, computed once by the caller. A hole belongs to the smallest exterior that
+    contains it. None when the holes and exteriors form more than MAX_NESTING_PAIRS candidate pairs."""
     hosts: list[list[int]] = [[] for _ in exteriors]
     if not exteriors or not holes:
         return hosts, list(range(len(holes)))
-    shells = [shp.Polygon(ring) for ring in exteriors]
-    areas = [shell.area for shell in shells]
-    points = [shp.Point(float(hole[0, 0]), float(hole[0, 1])) for hole in holes]
-    pairs = shp.STRtree(shells).query(points, predicate="within")
-    best: dict[int, int] = {}
-    for hole, exterior in zip(pairs[0].tolist(), pairs[1].tolist(), strict=True):
-        if hole not in best or areas[exterior] < areas[best[hole]]:
-            best[hole] = exterior
+    pairs = _inside_pairs(holes, exteriors, distinct=False)
+    if pairs is None:
+        return None
+    hole_ids, exterior_ids = pairs
+    order = np.lexsort((np.abs(np.asarray(areas, dtype=np.float64))[exterior_ids], hole_ids))
+    hole_sorted, exterior_sorted = hole_ids[order], exterior_ids[order]
+    first = np.ones(len(hole_sorted), dtype=bool)
+    first[1:] = hole_sorted[1:] != hole_sorted[:-1]
+    best = dict(zip(hole_sorted[first].tolist(), exterior_sorted[first].tolist(), strict=True))
     orphans: list[int] = []
     for hole in range(len(holes)):
         if hole in best:
