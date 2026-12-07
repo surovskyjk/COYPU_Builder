@@ -604,3 +604,63 @@ committed, because it is clearly better than round 1. Round 2 also brought three
    - The targets are now honest:
      - B1: the refusal adds under 0.2 s over a parse-only run of the same file;
      - B2: 8 000 concentric rings are refused in under 2 s, unloaded.
+
+### Fix round 3, re-review (Sonnet, 2026-12-07): PASS WITH FINDINGS, and the decisions for fix round 4
+
+All nine round-3 decisions are met.
+- F1 falls from 162 s to 3.2 s on the reviewer's nested-ring probe.
+- The OSM case falls from 12.9 s to 1.2 s.
+- The zero-area rule skips the CI ring for every start and direction.
+- 26 of 36 mutants are killed.
+
+Round 4 is small.
+
+1. **G2: prepare the shells.**
+   - The pair cap bounds how many pairs there are, and `MAX_TOUCHING_VERTICES` bounds the `covers` work.
+     Neither bounds `within` and `intersects`, which cost the shell's vertex count per pair.
+   - So one record with a 50 000-vertex shell and 16 000 islands takes 21.6 s. That is a legitimate lake,
+     so it must be read, not refused.
+   - **The fix:** call `shapely.prepare` on the shell polygons once, after they are built. Then test with the
+     shell first: `contains(shell, point)` and `intersects(shell, point)`.
+     - Do this in the shared nesting and host code, so both readers benefit.
+     - The reviewer measured 21.6 s → 2.5 s, and 23.5 s → 4.6 s for a 20 000-vertex shell with 26 000 islands.
+   - **The test is deterministic:**
+     - wrap the predicates with a monkeypatch;
+     - assert that every call's first argument is a prepared shell;
+     - the existing corpus gives identical results.
+   - Report the reviewer's probe before and after, and an OSM relation of the same shape.
+2. **G1: the X32 join-ratio test retries.**
+   - It passes if any of 3 attempts meets `best(16_000) < 9 * best(4_000)`.
+   - A quadratic join fails all three, so the test still kills Y35.
+3. **G3: tests for the survivors.**
+   - A collinear diagonal hole, read through the Shapefile reader and through the OSM reader, is skipped as
+     zero area. This kills Y24 and Y26.
+   - The dedupe key:
+     - a record with a square and with its rotation, its reverse, and its reversed rotation gives 1 polygon;
+     - a hole that is repeated gives one hole.
+     - This kills Y17 and Y18.
+   - The `MAX_TOUCHING_VERTICES` boundary.
+     - Monkeypatch the limit to exactly a record's touching count: the record is read. One less: it is refused.
+     - The record is chosen so that the factor 2, and counting both rings of each pair, decide the count.
+     - This kills Y02, Y03 and Y06.
+   - The upper end of the zero-area rule, with rotated slivers:
+     - a 100 m × 1 mm sliver rotated 30° is kept;
+     - a 100 m × 10 nm sliver rotated 30° is zero.
+     - This kills Y11 without relying on the F1 test.
+4. **G4: a dropped duplicate ring is reported.**
+   - The Shapefile reader names the reason "a ring that repeats another ring of its record".
+   - The OSM reader drops outer ways whose node sequence repeats another outer way of the same feature, in any
+     rotation or direction. It uses the same key and the same reason.
+   - Add a test for each reader.
+5. **G5: accepted.**
+   - Without a `.shx`, a damaged shape just past the `.dbf` records refuses the import. The file is damaged.
+   - With a `.shx`, shapes past the records are not walked.
+6. **G6: small points.**
+   - `signed_area` runs once per ring. `zero_area` takes the area that was already computed, or returns it.
+     The readers keep calling the one shared function.
+   - `typing.cast` is replaced with an explicit check. If the host stage ever returns `None`, it raises the
+     named budget refusal, not a `TypeError`.
+   - Refusal messages format their limits when they are raised, not at import time.
+7. **X03: a note, no code.** The read threshold by shapely's area equals the exact area for every physically
+   meaningful ring. It differs only on slivers that are kilometres long and picometres wide, within 1 % of the
+   1e-6 m² threshold. The earlier claim "in every case" is withdrawn.

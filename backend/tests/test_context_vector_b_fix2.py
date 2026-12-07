@@ -4,12 +4,10 @@ of the brief)."""
 
 from __future__ import annotations
 
-import math
 import random
 import struct
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 import pytest
@@ -451,34 +449,10 @@ def test_d4_each_empty_way_counts_at_least_one_unit_against_max_vertices(monkeyp
         stream.element(_Element("way", {"id": "3"}))
 
 
-def _shuffled_member_document(folder: Path, count: int, name: str) -> Path:
-    random.seed(3)
-    # The nodes lie on a circle, so the ring the ways join is a simple, valid polygon.
-    nodes = [
-        _node(
-            i + 1,
-            14.4 + 0.05 * math.cos(2 * math.pi * i / count),
-            50.1 + 0.05 * math.sin(2 * math.pi * i / count),
-        )
-        for i in range(count)
-    ]
-    ways = []
-    for i in range(count):
-        a, b = i + 1, (i + 1) % count + 1
-        if random.random() < 0.5:
-            a, b = b, a
-        ways.append(_way(count + i + 1, [a, b]))
-    random.shuffle(ways)
-    members = [_member("outer", count + i + 1) for i in range(count)]
-    return _write_osm(
-        folder, _document(*nodes, *ways, _relation(1, members, type="multipolygon", building="yes")), name
-    )
-
-
-def test_a_self_crossing_ring_is_kept_the_same_on_every_platform(tmp_path):
+def test_a_self_crossing_ring_is_skipped_by_the_zero_area_rule_on_every_platform(tmp_path):
     """Regression for the CI failure on Windows: the ring of 20 000 shuffled ways crosses itself over a grid,
-    so its true area is zero, and its rounding residue used to decide whether the relation was kept. The
-    area is now an exact sum, so the relation is kept on every platform."""
+    so its true area is zero. The zero-area rule (T-150 B, round 3) decides that from the terms of the sum,
+    not from a rounding residue, so the relation is skipped with its warning on every platform."""
     count = osm_module.OSM_MAX_MEMBERS
     random.seed(3)
     nodes = [_node(i + 1, 14 + 0.1 * (i % 500) / 500, 50 + 0.1 * (i // 500) / 60) for i in range(count)]
@@ -495,24 +469,9 @@ def test_a_self_crossing_ring_is_kept_the_same_on_every_platform(tmp_path):
         _document(*nodes, *ways, _relation(1, members, type="multipolygon", building="yes")),
         "grid.osm",
     )
-    assert OsmXmlReader().inspect(path).counts == {"polygon": 1}
-
-
-def _best_time(path: Path) -> float:
-    best = float("inf")
-    for _ in range(2):
-        started = time.perf_counter()
-        OsmXmlReader().inspect(path)
-        best = min(best, time.perf_counter() - started)
-    return best
-
-
-def test_twenty_thousand_shuffled_member_ways_take_under_six_times_five_thousand(tmp_path):
-    """Linearity, not an absolute time: the join of 20 000 ways must cost under six times that of 5 000."""
-    small = _shuffled_member_document(tmp_path, 5000, "small.osm")
-    large = _shuffled_member_document(tmp_path, osm_module.OSM_MAX_MEMBERS, "large.osm")
-    assert OsmXmlReader().inspect(large).counts == {"polygon": 1}
-    assert _best_time(large) < 6 * _best_time(small)
+    report = OsmXmlReader().inspect(path)
+    assert report.counts == {}
+    assert any("a multipolygon relation with an outer ring of zero area" in w for w in report.warnings)
 
 
 # --- decision 5, decision 6: the lake outer way and the shared kind -------------------------------

@@ -214,18 +214,58 @@ def anchor_of(
     return float(e), float(n)
 
 
-def signed_area(ring: np.ndarray) -> float:
-    """The shoelace area of an open ring, negative when it runs clockwise. The ring is first moved to its
-    first vertex, so the area does not depend on how far the ring lies from the origin: S-JTSK coordinates are
-    of the order of a million metres (T-150 B). The terms are summed with `math.fsum`, so the sum is the same
-    whatever order a platform adds in. A self-intersecting ring has no area, and its rounding residue is
-    otherwise decided by the BLAS summation order, so the zero test flipped between machines (T-150 B, CI)."""
-    if len(ring) < 3:
-        return 0.0
+ZERO_AREA_RELATIVE = 1e-9  # zero area: the signed area is this small against the shoelace products
+
+
+def _shoelace_products(ring: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The two products of each edge of an open ring, from consecutive vertices: x_i * y_(i+1) and
+    x_(i+1) * y_i. The ring is first moved to its first vertex, so the edge that closes the ring has zero
+    products and is left out, and the area does not depend on how far the ring lies from the origin:
+    S-JTSK coordinates are of the order of a million metres (T-150 B)."""
     shifted = np.asarray(ring, dtype=np.float64) - ring[0]
     x, y = shifted[:, 0], shifted[:, 1]
-    terms = 0.5 * (x * np.roll(y, -1) - np.roll(x, -1) * y)
-    return math.fsum(terms.tolist())
+    return x[:-1] * y[1:], x[1:] * y[:-1]
+
+
+def signed_area(ring: np.ndarray) -> float:
+    """The shoelace area of an open ring, negative when it runs clockwise. The terms are summed with
+    `math.fsum`, so the sum is the same whatever order a platform adds in (T-150 B, CI)."""
+    if len(ring) < 3:
+        return 0.0
+    forward, backward = _shoelace_products(ring)
+    return math.fsum((0.5 * (forward - backward)).tolist())
+
+
+def zero_area(ring: np.ndarray, area: float | None = None) -> bool:
+    """Whether an open ring has zero area, by rule and not by rounding (T-150 B, round 3). The rule compares
+    the signed area with the magnitudes of the shoelace products, the scale at which the products cancel: a
+    self-intersecting ring and a collinear ring both cancel to a residue far below ZERO_AREA_RELATIVE of that
+    scale, wherever they lie and however they run, so the verdict does not turn on the platform's rounding.
+    `area` is the ring's `signed_area` when the caller has computed it already, so that it is computed once
+    (T-150 B, round 4)."""
+    if len(ring) < 3:
+        return True
+    if area is None:
+        area = signed_area(ring)
+    forward, backward = _shoelace_products(ring)
+    scale = 0.5 * math.fsum(np.abs(forward).tolist() + np.abs(backward).tolist())
+    return abs(area) <= ZERO_AREA_RELATIVE * scale
+
+
+REPEATED_RING_REASON = "a ring that repeats another ring of its record"
+
+
+def canonical_ring(ring: np.ndarray) -> tuple[tuple[float, float], ...]:
+    """The vertices of an open ring from its least vertex, in whichever direction gives the smaller sequence,
+    so that a ring and its rotations or its reverse have one key (T-150 B, round 3; shared by both readers,
+    T-150 B round 4)."""
+
+    def from_least(points: list[tuple[float, float]]) -> tuple[tuple[float, float], ...]:
+        start = points.index(min(points))
+        return tuple(points[start:] + points[:start])
+
+    points = [(float(x), float(y)) for x, y in np.asarray(ring, dtype=np.float64).tolist()]
+    return min(from_least(points), from_least(points[::-1]))
 
 
 def _polygon_area(coords: np.ndarray, parts: np.ndarray, polygons: np.ndarray) -> float:
@@ -241,7 +281,17 @@ def _polygon_area(coords: np.ndarray, parts: np.ndarray, polygons: np.ndarray) -
 
 
 MAX_NESTING_PAIRS = 1_000_000  # candidate pairs of rings a file may need to find what nests (T-150 B)
+MAX_TOUCHING_VERTICES = 1_000_000  # vertices that boundary contacts between rings may cost (T-150 B, round 3)
 _PROBE_CHUNK = 128  # probes per STRtree query, so that the candidate pairs are counted before they pile up
+
+
+def nesting_limits() -> str:
+    """The text of a refusal for rings that nest or touch past a limit, with the limits' values as they are
+    when the refusal is raised, so that a limit changed at run time is the one named (T-150 B, round 4)."""
+    return (
+        f"nest in more candidate pairs than the limit MAX_NESTING_PAIRS = {MAX_NESTING_PAIRS}, "
+        f"or touch in more vertices than the limit MAX_TOUCHING_VERTICES = {MAX_TOUCHING_VERTICES}"
+    )
 
 
 def _candidate_pairs(tree: Any, points: np.ndarray) -> tuple[np.ndarray, np.ndarray] | None:
@@ -266,16 +316,21 @@ def _candidate_pairs(tree: Any, points: np.ndarray) -> tuple[np.ndarray, np.ndar
 def _inside_pairs(
     probes: Sequence[np.ndarray], shells: Sequence[np.ndarray], *, distinct: bool
 ) -> tuple[np.ndarray, np.ndarray] | None:
-    """The pairs (i, j) where ring probes[i] lies inside ring shells[j], or None over MAX_NESTING_PAIRS
-    (T-150 B). A ring lies inside when its first vertex is within the shell, or lies on the shell's boundary
-    and the whole ring is covered by the shell, so a ring that touches its parent at its first vertex still
-    nests. With `distinct`, a ring is never paired with itself: its first vertex lies on its own boundary."""
+    """The pairs (i, j) where ring probes[i] lies inside ring shells[j], or None over MAX_NESTING_PAIRS or
+    MAX_TOUCHING_VERTICES (T-150 B). A ring lies inside when its first vertex is within the shell. A first
+    vertex on the shell's boundary decides by the whole ring: the shell must cover the ring, and the ring must
+    not cover the shell, so that a ring that touches its parent still nests, while two coincident rings, each
+    covering the other, do not nest in each other. Each such contact costs both rings' vertices twice, for
+    its two `covers` calls, and the total is held to MAX_TOUCHING_VERTICES. With `distinct`, a ring is never
+    paired with itself: its first vertex lies on its own boundary. `probes` and `shells` may be one list."""
     shp = shapely()
     if not probes or not shells:
         empty = np.zeros(0, dtype=np.intp)
         return empty, empty
     probe_polygons = np.array([shp.Polygon(ring) for ring in probes], dtype=object)
-    shell_polygons = np.array([shp.Polygon(ring) for ring in shells], dtype=object)
+    shell_polygons = (
+        probe_polygons if shells is probes else np.array([shp.Polygon(ring) for ring in shells], dtype=object)
+    )
     points = np.array([shp.Point(float(ring[0, 0]), float(ring[0, 1])) for ring in probes], dtype=object)
     candidates = _candidate_pairs(shp.STRtree(shell_polygons), points)
     if candidates is None:
@@ -284,10 +339,22 @@ def _inside_pairs(
     if distinct:
         keep = i != j
         i, j = i[keep], j[keep]
-    inside = shp.within(points[i], shell_polygons[j])
-    on_edge = shp.intersects(points[i], shell_polygons[j]) & ~inside
+    # A shell is prepared once and is the first argument of each predicate, so GEOS indexes its edges once,
+    # not once per point; the cost of a big shell with many islands is then its size, not size times islands
+    # (T-150 B, round 4).
+    shp.prepare(shell_polygons)
+    inside = shp.contains(shell_polygons[j], points[i])
+    on_edge = shp.intersects(shell_polygons[j], points[i]) & ~inside
     if on_edge.any():
-        inside[on_edge] = shp.covers(shell_polygons[j[on_edge]], probe_polygons[i[on_edge]])
+        contact_i, contact_j = i[on_edge], j[on_edge]
+        probe_sizes = np.array([len(ring) for ring in probes], dtype=np.int64)
+        shell_sizes = np.array([len(ring) for ring in shells], dtype=np.int64)
+        touching = 2 * int((probe_sizes[contact_i] + shell_sizes[contact_j]).sum())
+        if touching > MAX_TOUCHING_VERTICES:
+            return None
+        shell_covers = shp.covers(shell_polygons[contact_j], probe_polygons[contact_i])
+        probe_covers = shp.covers(probe_polygons[contact_i], shell_polygons[contact_j])
+        inside[on_edge] = shell_covers & ~probe_covers
     return i[inside], j[inside]
 
 

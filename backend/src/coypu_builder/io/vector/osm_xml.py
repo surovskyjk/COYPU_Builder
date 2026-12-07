@@ -60,12 +60,15 @@ from coypu_builder.io.gis.envelope import GisExtraMissing
 from coypu_builder.io.sources.registry import CrsTransform, ImportedObject, InspectReport, parsed_once
 from coypu_builder.io.sources.runner import import_kind, note
 from coypu_builder.io.vector.features import (
-    MAX_NESTING_PAIRS,
+    REPEATED_RING_REASON,
     RawFeature,
     build_features,
+    canonical_ring,
     extent_of,
     host_of_holes,
+    nesting_limits,
     signed_area,
+    zero_area,
 )
 
 FORMAT_ID = "osm-xml"
@@ -300,15 +303,15 @@ class _Stream:
         self.features: dict[SourceKind, int] = {}
         self.vertices: dict[SourceKind, int] = {}
         self.skipped: dict[str, int] = {}
-        self.ring_skips: dict[str, int] = {}
+        self.ring_skips: dict[tuple[str, str], int] = {}  # (role, reason) of each ring skipped, counted
         self.ignored: dict[str, int] = {}
         self.dropped = 0
 
     def skip(self, reason: str) -> None:
         self.skipped[reason] = self.skipped.get(reason, 0) + 1
 
-    def skip_rings(self, count: int, reason: str) -> None:
-        self.ring_skips[reason] = self.ring_skips.get(reason, 0) + count
+    def skip_rings(self, count: int, reason: str, role: str = "inner") -> None:
+        self.ring_skips[(role, reason)] = self.ring_skips.get((role, reason), 0) + count
 
     def ignore(self, count: int, reason: str) -> None:
         """Elements the reader reads past without making them features or skips, counted for the warning."""
@@ -477,6 +480,7 @@ class _Stream:
                 f"a feature has {expanded} vertices, more than the limit MAX_FEATURE_VERTICES = "
                 f"{context.MAX_FEATURE_VERTICES}"
             )
+        self._count(expanded)  # each relation expands its member ways again, so it pays for them (T-150 B)
         member_nodes = [node for ref in {*outers, *inners} for node in self.ways[ref][0]]
         if any(self.nodes.get(node) is None for node in member_nodes):
             self.skip("a multipolygon relation that names a node the file does not hold")
@@ -486,22 +490,31 @@ class _Stream:
         if outer_rings is None or inner_rings is None:
             self.skip("a multipolygon relation whose ring cannot be closed")
             return
-        outer_coords = [self._coords(ring) for ring in outer_rings]
-        outer_areas = [signed_area(coords) for coords in outer_coords]
-        if any(area == 0.0 for area in outer_areas):
+        outer_all = [self._coords(ring) for ring in outer_rings]
+        outer_areas = [signed_area(coords) for coords in outer_all]  # once per ring (T-150 B, round 4)
+        if any(zero_area(coords, area) for coords, area in zip(outer_all, outer_areas, strict=True)):
             self.skip("a multipolygon relation with an outer ring of zero area")
             return
+        # An outer way that repeats an earlier outer way, in any rotation or direction, is one ring: it is
+        # skipped with its reason, as a repeated ring of a Shapefile record is (T-150 B, round 4).
+        seen: set[tuple[tuple[float, float], ...]] = set()
+        outer_coords: list[np.ndarray] = []
+        kept_areas: list[float] = []
+        for coords, area in zip(outer_all, outer_areas, strict=True):
+            key = canonical_ring(coords)
+            if key in seen:
+                self.skip_rings(1, REPEATED_RING_REASON, role="outer")
+                continue
+            seen.add(key)
+            outer_coords.append(coords)
+            kept_areas.append(area)
         inner_coords = [self._coords(ring) for ring in inner_rings]
-        inner_areas = [signed_area(coords) for coords in inner_coords]
-        holes = [coords for coords, area in zip(inner_coords, inner_areas, strict=True) if area != 0.0]
+        holes = [coords for coords in inner_coords if not zero_area(coords)]
         if len(holes) < len(inner_coords):
             self.skip_rings(len(inner_coords) - len(holes), "it has zero area")
-        found = host_of_holes(outer_coords, outer_areas, holes)
+        found = host_of_holes(outer_coords, kept_areas, holes)
         if found is None:
-            raise ValueError(
-                f"the rings of relation/{ident} nest in more candidate pairs than the limit "
-                f"MAX_NESTING_PAIRS = {MAX_NESTING_PAIRS}"
-            )
+            raise ValueError(f"the rings of relation/{ident} {nesting_limits()}")
         hosts, orphans = found
         if orphans:
             self.skip_rings(len(orphans), "it lies outside every outer ring")
@@ -552,9 +565,9 @@ class _Stream:
             self.skipped[reason] = self.skipped.get(reason, 0) + len(self.open_buildings)
         for reason, count in self.skipped.items():
             parsed.messages.append(f"{count} feature(s) skipped: {reason}")
-        for reason, count in self.ring_skips.items():
+        for (role, reason), count in self.ring_skips.items():
             plural = "" if count == 1 else "s"
-            parsed.messages.append(f"{count} inner ring{plural} skipped: {reason}")
+            parsed.messages.append(f"{count} {role} ring{plural} skipped: {reason}")
         for reason, count in self.ignored.items():
             parsed.messages.append(f"{count} element(s) ignored: {reason}")
         if self.dropped:

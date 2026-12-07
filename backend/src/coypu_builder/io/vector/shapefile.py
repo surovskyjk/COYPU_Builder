@@ -45,14 +45,17 @@ from coypu_builder.io.gis.envelope import GisExtraMissing
 from coypu_builder.io.sources.registry import CrsTransform, ImportedObject, InspectReport, parsed_once
 from coypu_builder.io.sources.runner import note
 from coypu_builder.io.vector.features import (
-    MAX_NESTING_PAIRS,
+    REPEATED_RING_REASON,
     RawFeature,
     build_features,
+    canonical_ring,
     extent_of,
     host_of_holes,
     nesting_depths,
+    nesting_limits,
     open_ring,
     signed_area,
+    zero_area,
 )
 
 FORMAT_ID = "shapefile"
@@ -77,10 +80,6 @@ _NONFINITE = "a record with a non-finite coordinate"
 _BROKEN_PART = "a part with fewer than two vertices, or part starts that do not run from 0"
 _DEGENERATE_RING = "a ring with fewer than three vertices, or with zero area"
 _ORPHAN_HOLE = "a hole that lies in no exterior ring"
-_NESTING_REFUSAL = (
-    f"the rings of a record nest in more candidate pairs than the limit "
-    f"MAX_NESTING_PAIRS = {MAX_NESTING_PAIRS}"
-)
 # ESRI's shape type codes: the 2D, Z and M variants of each family read the same x and y.
 _GEOMETRY_OF_SHAPE: dict[int, GeometryType] = {
     1: GeometryType.POINT,
@@ -294,31 +293,44 @@ def _polygons(rings: list[np.ndarray]) -> tuple[list[list[np.ndarray]], list[str
     """The polygons of one record: a ring inside an even number of rings is an exterior, one inside an odd
     number is a hole of the smallest exterior around it. Returns the polygons, one reason for each ring
     skipped, and whether a ring's orientation disagreed with its role under the ESRI convention (exteriors
-    clockwise)."""
+    clockwise). A ring that repeats an earlier ring of the record, in any rotation or direction, is skipped
+    with its reason (T-150 B, round 3 and 4)."""
     reasons: list[str] = []
     valid: list[np.ndarray] = []
     areas: list[float] = []
+    seen: set[tuple[tuple[float, float], ...]] = set()
     for ring in (open_ring(ring)[0] for ring in rings):
-        area = signed_area(ring)
-        if len(ring) < 3 or area == 0.0:
+        if len(ring) < 3:
             reasons.append(_DEGENERATE_RING)
-        else:
-            valid.append(ring)
-            areas.append(area)
+            continue
+        area = signed_area(ring)  # computed once per ring, and shared with the zero-area test below
+        if zero_area(ring, area):
+            reasons.append(_DEGENERATE_RING)
+            continue
+        key = canonical_ring(ring)
+        if key in seen:
+            reasons.append(REPEATED_RING_REASON)
+            continue
+        seen.add(key)
+        valid.append(ring)
+        areas.append(area)
     if not valid:
         return [], reasons, False
     depth = nesting_depths(valid)
     if depth is None:
-        raise _Refusal(_NESTING_REFUSAL)
+        raise _Refusal(f"the rings of a record {nesting_limits()}")
     levels = depth.tolist()
     disagreed = any((area > 0) == (level % 2 == 0) for area, level in zip(areas, levels, strict=True))
     exterior_ids = [index for index, level in enumerate(levels) if level % 2 == 0]
     hole_ids = [index for index, level in enumerate(levels) if level % 2 == 1]
     exteriors = [valid[index] for index in exterior_ids]
     holes = [valid[index] for index in hole_ids]
+    # The holes and exteriors are a subset of the rings whose nesting was just counted, so their candidate
+    # pairs and contacts are a subset of its pairs, and the host stage cannot pass a limit. A None is still
+    # the named refusal, never an unpacking error (T-150 B, round 3 and 4).
     found = host_of_holes(exteriors, [areas[index] for index in exterior_ids], holes)
     if found is None:
-        raise _Refusal(_NESTING_REFUSAL)
+        raise _Refusal(f"the rings of a record {nesting_limits()}")
     hosts, orphans = found
     reasons.extend([_ORPHAN_HOLE] * len(orphans))
     polygons = [[ring, *(holes[hole] for hole in hosts[index])] for index, ring in enumerate(exteriors)]
@@ -468,12 +480,18 @@ def _read(shp: Path, encoding: str, declared: str | None, messages: list[str]) -
                 f"'{shp.name}' has {limit} records, more than the limit MAX_FEATURES = {context.MAX_FEATURES}"
             )
         if shx_shapes is None:
-            found = _walk_shp(shp_file, shp.name, limit)
+            # one shape past the records is walked, so a .shp with more shapes than records is seen (T-150 B)
+            found = _walk_shp(shp_file, shp.name, limit + 1)
         else:
             _walk_shx(shp_file, shx_file, shp.name, limit)
             found = shx_shapes
         count = min(found, records)
-        if found != records:
+        if shx_shapes is None and found > records:
+            messages.append(
+                f"the .shp holds more than {records} shape(s) and the .dbf {records} record(s): "
+                f"the first {count} are read"
+            )
+        elif found != records:
             messages.append(
                 f"the .shp holds {found} shape(s) and the .dbf {records} record(s): "
                 f"the first {count} are read"
