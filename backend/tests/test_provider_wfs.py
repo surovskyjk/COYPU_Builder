@@ -10,6 +10,7 @@ import re
 import threading
 from collections import defaultdict
 from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qsl, urlsplit
@@ -20,6 +21,7 @@ from coypu_builder import __version__
 from coypu_builder.io.providers import cache as provider_cache
 from coypu_builder.io.providers import fetch, wfs
 from coypu_builder.io.providers.tiling import Box
+from test_provider_fetch import FakeRaw
 
 SRS = "urn:ogc:def:crs:EPSG::5514"
 PROVIDER = "test-wfs"
@@ -257,18 +259,13 @@ def test_the_user_agent_of_the_wfs_session_is_the_versioned_provider_label():
 
 
 class _Chunked:
-    """A response whose body is `chunks` blocks of `size` bytes, each one counted when it is read."""
+    """A response of `total` bytes whose raw body records the size of every short read."""
 
     status_code = 200
     headers: dict[str, str] = {}
 
-    def __init__(self, chunks: int, size: int, read: list[int]):
-        self.chunks, self.size, self.read = chunks, size, read
-
-    def iter_content(self, _size: int):
-        for index in range(self.chunks):
-            self.read.append(index)
-            yield b"x" * self.size
+    def __init__(self, total: int, read: list[int]):
+        self.raw = FakeRaw(total=total, reads=read)
 
     def close(self) -> None:
         pass
@@ -287,7 +284,7 @@ class _StreamSession:
 def test_a_wfs_answer_is_streamed_and_a_lowered_cap_stops_the_read(monkeypatch, tmp_path):
     monkeypatch.setattr(fetch, "DEFAULT_CAP_BYTES", 2 * 1024 * 1024)
     read: list[int] = []
-    session = _StreamSession(_Chunked(chunks=3, size=1024 * 1024, read=read))
+    session = _StreamSession(_Chunked(total=3 * 1024 * 1024, read=read))
     with pytest.raises(fetch.HttpError, match="over 2097152 bytes"):
         wfs.fetch_page(
             session,
@@ -299,8 +296,8 @@ def test_a_wfs_answer_is_streamed_and_a_lowered_cap_stops_the_read(monkeypatch, 
             server="test WFS",
             sleep=lambda s: None,
         )
-    assert session.streams == [True]  # the body is read in chunks, not all at once
-    assert read == [0, 1, 2]  # the third chunk passes the cap, so no fourth is read
+    assert session.streams == [True]  # the body is read in short reads, not all at once
+    assert sum(read) == 2 * 1024 * 1024 + fetch.READ_CHUNK  # the read that passes the cap is the last one
 
 
 def test_a_wfs_answer_is_counted_against_the_byte_budget(wfs_server, tmp_path):
@@ -319,8 +316,9 @@ def test_a_wfs_answer_is_counted_against_the_byte_budget(wfs_server, tmp_path):
         ),  # fmt: skip
         (b'{"type":"FeatureCollection","features":[],"bbox":[Infinity,0,1,1]}', "non-finite number (Inf"),
         (b"[" * 200_000 + b"]" * 200_000, "nested too deeply"),
+        (b'{"type":"FeatureCollection","features":[],"bbox":[1e999,0,1,1]}', "non-finite number (1e999)"),
     ],
-    ids=["nan", "infinity", "deep-nest"],
+    ids=["nan", "infinity", "deep-nest", "exponent"],
 )
 def test_a_page_with_a_non_finite_number_or_too_deep_a_nest_is_refused_before_it_is_cached(
     wfs_server, tmp_path, body, reason
@@ -329,7 +327,7 @@ def test_a_page_with_a_non_finite_number_or_too_deep_a_nest_is_refused_before_it
     cache = _cache(tmp_path)
     with pytest.raises(fetch.HttpError, match=re.escape(reason)):
         _fetch(wfs_server, cache)
-    assert not list((tmp_path / "cache").rglob("*.geojson"))  # nothing was written
+    assert not [p for p in tmp_path.rglob("*") if p.is_file()]  # no file of any kind reached the cache folder
 
 
 def test_a_cached_page_older_than_thirty_days_is_fetched_again(wfs_server, tmp_path):
@@ -353,3 +351,85 @@ def test_a_refresh_fetches_every_page_again_even_when_it_is_fresh(wfs_server, tm
     _fetch(wfs_server, cache)
     _fetch(wfs_server, cache, refresh=True)
     assert len(wfs_server.requests) == 2
+
+
+def _set_fetched_at(cache: provider_cache.ProviderCache, value: str) -> None:
+    """Write `value` as the fetched time of every page in the cache index, which is plain JSON."""
+    data = json.loads(cache.index_path.read_text(encoding="utf-8"))
+    for item in data["files"]:
+        item["fetched_at"] = value
+    cache.index_path.write_text(json.dumps(data), encoding="utf-8")
+
+
+def _days_ago(days: float) -> str:
+    return (datetime.now(UTC) - timedelta(days=days)).isoformat(timespec="seconds")
+
+
+@pytest.mark.parametrize(
+    ("days", "requests"), [(29, 1), (31, 2)], ids=["twenty-nine-days", "thirty-one-days"]
+)
+def test_a_cached_page_at_twenty_nine_or_thirty_one_days_is_read_back_or_fetched_again(
+    wfs_server, tmp_path, days, requests
+):
+    wfs_server.add("Vodní_tok", "P1", -749_000.0, -1_025_000.0, -748_990.0, -1_024_990.0)
+    cache = _cache(tmp_path)
+    _fetch(wfs_server, cache)
+    _set_fetched_at(cache, _days_ago(days))
+    _fetch(wfs_server, cache)
+    assert len(wfs_server.requests) == requests
+
+
+@pytest.mark.parametrize(
+    ("fetched_at", "requests"),
+    [
+        (
+            (datetime.now(UTC) - timedelta(hours=1)).replace(tzinfo=None).isoformat(timespec="seconds"),
+            1,
+        ),  # a time without a zone is UTC, and an hour ago is fresh
+        (
+            (datetime.now(UTC) + timedelta(hours=1)).isoformat(timespec="seconds"),
+            1,
+        ),  # a day ahead is accepted
+        (
+            (datetime.now(UTC) + timedelta(days=2)).isoformat(timespec="seconds"),
+            2,
+        ),  # more than a day ahead is stale
+        ("yesterday, roughly", 2),  # a time that cannot be read is stale
+    ],
+    ids=["naive-hour-ago", "hour-ahead", "two-days-ahead", "unreadable"],
+)
+def test_a_fetched_time_is_fresh_or_stale_by_the_rules_of_the_cache(
+    wfs_server, tmp_path, fetched_at, requests
+):
+    wfs_server.add("Vodní_tok", "F1", -749_000.0, -1_025_000.0, -748_990.0, -1_024_990.0)
+    cache = _cache(tmp_path)
+    _fetch(wfs_server, cache)
+    _set_fetched_at(cache, fetched_at)
+    _fetch(wfs_server, cache)
+    assert len(wfs_server.requests) == requests
+
+
+def test_a_failed_refresh_keeps_the_old_page_for_the_next_attempt(wfs_server, tmp_path):
+    wfs_server.add("Vodní_tok", "K1", -749_000.0, -1_025_000.0, -748_990.0, -1_024_990.0)
+    cache = _cache(tmp_path)
+    before = _fetch(wfs_server, cache)
+    wfs_server.raw[TYPE.split(":")[-1]] = b'{"type":"FeatureCollection","features":[],"bbox":[NaN]}'
+    with pytest.raises(fetch.HttpError, match="non-finite"):
+        _fetch(wfs_server, cache, refresh=True)
+    assert len(list((tmp_path / "cache").rglob("*.geojson"))) == 1  # the old page is still on disk
+    assert _fetch(wfs_server, cache) == before  # read back: fresh and verified, so no request
+    assert len(wfs_server.requests) == 2
+
+
+def test_a_failed_replace_leaves_no_temp_file_and_the_old_page_intact(tmp_path, monkeypatch):
+    path = tmp_path / "pages" / "a.geojson"
+    wfs.write_atomic(path, b"old")
+
+    def refuse(source, target):
+        raise OSError("replace refused")
+
+    monkeypatch.setattr(wfs.os, "replace", refuse)
+    with pytest.raises(OSError, match="replace refused"):
+        wfs.write_atomic(path, b"new")
+    assert path.read_bytes() == b"old"
+    assert [p.name for p in path.parent.iterdir()] == ["a.geojson"]

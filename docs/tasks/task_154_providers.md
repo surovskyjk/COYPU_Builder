@@ -434,3 +434,531 @@ open.
      sources with the same clip share it. T-156's offline open must know this.
    - An import that waits for the provider lock holds a worker thread and a gate slot, with no status. That
      is accepted for Phase 1.
+
+## Part A fix round 3, outcome (architect, 2026-12-07), and the decisions for fix round 4
+
+Round 3 meets items 1 to 8, the 7 mutations are killed, and the full suite passes: 2 346 passed. The architect
+checked the delta. It changes no allow-list, no scheme and not the User-Agent.
+
+The round left three loose ends, all in the same area: a slow body read holds the provider lock. Round 4 closes
+them.
+
+1. **The deadline is checked per raw read, also for compressed bodies.**
+   - `read1(decode_content=True)` loops inside urllib3 until it has decoded output. A gzip body that trickles
+     in without yielding output therefore blocks inside one call, and the deadline is never checked.
+   - **The fix:**
+     - send `Accept-Encoding: gzip, deflate` explicitly;
+     - read the raw bytes with `read1(READ_CHUNK, decode_content=False)`;
+     - inflate them yourself with `zlib.decompressobj(wbits=47)`, which detects gzip or zlib;
+     - pass `max_length`, so that one step never inflates past the remaining byte cap;
+     - refuse any other `Content-Encoding` with an `HttpError` that names it.
+   - The deadline is checked after every raw read, and the cap after every inflate step.
+   - **Tests:**
+     - a gzip body trickled one raw byte every 0.1 s is refused by the deadline within 2 s;
+     - a gzip bomb is still refused at the cap, with peak memory as in round 2;
+     - an unknown `Content-Encoding` is refused by name;
+     - a normal gzip page and a normal identity page read back unchanged.
+2. **Copernicus reads through the same function.**
+   - Its own 64 KiB `iter_content` loop has no read deadline, so it can hold the provider lock on a trickle.
+   - Its body goes through `read_capped`, or a shared helper, with the same deadline and byte cap.
+   - **The test:** a trickled Copernicus tile is refused within 2 s, with the deadline lowered.
+3. **The trickle tests must catch the old code.**
+   - On this Windows loopback, the real-process chunked test passes with `iter_content` restored (M1).
+   - Show that the in-process `Content-Length` test fails under M1. If it does not, make it fail: for example,
+     a body shorter than `READ_CHUNK` that trickles, which `iter_content` waits on to the end.
+   - Keep the real-process chunked test as an end-to-end check.
+4. **Mutation-check the tests that were not:**
+   - K2: `import.inspect` ignores the kind;
+   - T8: the box limit is checked after the boxes are built;
+   - L3: the Copernicus lock is removed.
+   Report each as killed. If one survives, strengthen its test.
+5. **Recorded, not changed:** the features file is keyed by the boxes (round 3, item 8).
+
+## Part B launch notes (architect, 2026-12-07)
+
+The binding spec is `docs/tasks/task_154_providers.md` in the main tree:
+- the Context bullet on the INSPIRE BU WFS;
+- the Contract section "Buildings (Part B)";
+- the Invariants (the one live probe);
+- the Part B acceptance criteria 1–4;
+- the Report back section.
+
+These notes add what Part A and T-151 B taught.
+
+1. **Reuse, do not copy.**
+   - INSPIRE BU is GML 3.2.1, the same GML as CityGML. The reader `io/vector/inspire_bu.py` reuses T-151 B's
+     GML machinery from `citygml.py` and `packed.py`: the `srsName` forms and the axis order, `posList` and
+     `pos`, the per-feature and total vertex budgets counted before expansion, the degenerate-ring rule, the
+     cooperative deadline, and the streaming clear (`del parent[:]` when no building is open).
+   - If a helper is private, make it shared with the smallest change, and name it in the report.
+2. **The footprint limits are T-151 B's:** `MAX_FOOTPRINT_PARTS = 700`, and `MAX_TRIANGULATE_VERTICES = 3 000`
+   closed coordinates. A building over either is skipped and counted, with the file named in the warning.
+3. **Parsing goes through `parse_once` and `run_parse`,** as CityGML does. A response over 8 MiB is parsed in
+   the child process (F75).
+4. **The fetch goes through `fetch.py`:**
+   - the session and the User-Agent;
+   - `iter_capped` and `read_capped`, with the read deadline and the inflate cap;
+   - the 429/503 backoff;
+   - one request at a time;
+   - the page cache with `write_atomic`.
+   No module or file name contains "http": a privacy rule in `.gitignore` matches it.
+5. **The host.** The provider allows exactly `https://services.cuzk.gov.cz` (`ALLOWED_SCHEMES = ("https",)` and
+   `ALLOWED_HOSTS = ("services.cuzk.gov.cz",)`), checked with `fetch.check_url` before every request. That is
+   a new allow-list entry: the report names it.
+6. **The requests.**
+   - The boxes are 2 km, on the `tiling.py` lattice.
+   - One GetFeature per box for `bu:Building` and `bu:BuildingPart`, in EPSG:5514, as GML 3.2.1.
+   - A response that holds 30 000 features is taken as cut off: the box is halved with `halve`, within
+     `MAX_REQUESTS_PER_FETCH`.
+   - Each response is one cached file.
+7. **The one live probe,** run by hand before the tests:
+   - at most 5 requests in all;
+   - a small box, at most 500 m, around the public Kralupy fixture's area;
+   - with the provider's User-Agent.
+   - **Confirm:**
+     - the floor-count element;
+     - the footprint geometry's element and form;
+     - how a `BuildingPart` refers to its `Building`;
+     - the axis order;
+     - whether the server sends gzip.
+   - Write no response into the repository or the scratch tests. The synthetic fixtures are modelled on the
+     schema with the confirmed names.
+8. **Keys and duplicates.** The key is `cuzk-buildings:<gml:id>`, deduplicated across boxes.
+9. **Inspect** reports the box count and the request estimate before any download, as ZABAGED's does.
+10. **Tests:**
+    - each Part B acceptance criterion;
+    - the mutations in Report back: the box halving, the duplicate removal, the floors attribute, the parts
+      union and the highest floor count, the point-only skip, the DTD refusal, and the host check;
+    - a hostile response: a DTD; an entity; a 1e6-vertex `posList`; a building with 701 parts; a response
+      that trickles in. Each is refused or skipped with a named reason.
+
+## Part B round 0, decisions (architect, 2026-12-07)
+
+1. **Parts replace their building (amends AC1).** A building with parts was drawn twice: each `bu:BuildingPart`
+   with its own polygon, and also the union of those parts under the Building's key. The two shapes coincide, and
+   the union at the highest floor count hides the lower parts inside one block. The rule is now:
+   - A BuildingPart with its own footprint is a feature, keyed by its own `gml:id`, with its own floor count.
+     A part with no floor count takes the floor count of the Building whose `parts` link names it (the highest,
+     if several Buildings name it). The part's attributes carry `building`, the naming Building's `gml:id`, when
+     one is known.
+   - A Building is a feature only when none of the parts its links name was drawn from the same answer: with
+     its own footprint, it is drawn as before. If one of its named parts was drawn, the Building is not drawn,
+     whether or not it has a footprint of its own. The parts carry the stepped heights; the block hides nothing.
+   - A Building with no footprint of its own and no drawn part is skipped and counted, as before.
+   - The union path goes. AC1's "two-part building assembled from its parts with the highest floor count"
+     becomes: "a building of two parts is drawn as its two parts, each at its own floor count; a part with none
+     takes its building's; the building itself is not drawn".
+   - Box edges: a Building that intersects a box is returned with the parts that intersect the same box, so
+     each answer decides alone. The remaining edge is a Building whose own footprint reaches into a box that
+     none of its parts reaches. That happens only when the parts do not tile the building. It is documented in
+     the reader's docstring, not resolved across answers.
+
+2. **One more probe, at most 3 requests.** Round 0 found 0 of 332 `parts` links naming a BuildingPart `gml:id`
+   in the same answer. The cause was a flaw in the probe's own analysis (its keys were lowercased), not
+   confirmed data. Rule 1 depends on the links resolving, so the fix round confirms them:
+   - Host: `https://services.cuzk.gov.cz` only, with the provider's User-Agent and generic parameters.
+   - Requests: at most 3, sequential, each a box of 500 m or less. Use the same area as before, or the centre
+     of the same town, where buildings with parts are likelier.
+   - Report counts only:
+     - Buildings with links, and links that resolve to a BuildingPart `gml:id` in the same answer;
+     - the exact form of the link (which query key or fragment carries the id, and how it maps to `gml:id`),
+       described generically, with no copied identifiers;
+     - Buildings with a polygon, and point-only ones;
+     - features with a non-nil `numberOfFloorsAboveGround`.
+   - If the observed form differs from what the reader parses, adapt the reader to it. Cover the form with a
+     synthetic fixture that has invented ids.
+   - No answer body goes into the repo or the report. Delete the scratch copies when the round ends.
+
+3. **Floors are mostly nil.** Every sampled building of round 0 had no floor count. That is a property of the
+   data, not a defect. The height chain (T-151) then falls back to DMP 1G − DMR 5G, then to 9 m. The provider's
+   description and the task notes say so. ČÚZK's value here is its footprints.
+
+4. **One dedup mechanism.** `_fetch` keeps a building seen in two boxes once, first seen wins, through one
+   mechanism, documented. The redundant `if key not in features` guard and the dict keying are not both kept,
+   so that the duplicate-removal mutation (M2) targets that one line.
+
+5. **Docstrings reflowed.** The module docstrings of `cuzk_buildings.py` and `inspire_bu.py`, and some
+   comments in other new or changed files, were wrapped mid-sentence: a line of 100 or more characters, then a
+   line of one to three words, then the next line. Reflow them to the 110-character limit. Check every file of
+   the round.
+
+## Part B review (Sonnet, 2026-12-07): FAIL, and the decisions for fix round 1
+
+The review found the acceptance criteria met and the host gate sound on every request. The `gml.py` refactor
+is identical to the originals, ZABAGED is unchanged, and the full suite is green (2 460 passed).
+
+It fails on one blocker: **an answer the reader would refuse is cached** (B1). It also found seven should-fix
+issues. Of the reviewer's 36 mutations, 22 survive; 2 of those are equivalent.
+
+Fix round 1 carries:
+- the round-0 decisions (`t154b_r0_decisions.md`), amended below;
+- these findings.
+
+### The round-0 decisions, amended
+
+1. **Parts replace their building.**
+   - **The remainder.**
+     - When a Building's named parts are drawn, the Building is drawn as its own footprint minus the union of
+       those parts, if the remainder is over 1 m² and over 5 % of the footprint. Otherwise it is not drawn.
+     - So a building with one annex keeps its main body, and a building tiled by parts disappears behind
+       them.
+     - The difference runs on footprints already within the T-151 B limits, and is guarded like `_shape`: a
+       GEOS failure skips the remainder and counts it.
+   - **The attribute is `building_id`,** not `building`. `building` is the OSM tag that the `osm` scheme reads
+     as the subclass.
+   - **Not skipped.** A Building that its drawn parts represent is not counted as skipped, whether it is
+     point-only or has a footprint. One line in the messages counts "N buildings drawn as their parts".
+   - **Resolve at the end of the answer.**
+     - A Building can come before or after its parts. Test both orders.
+     - The reader keeps the links of every Building and the set of drawn part keys.
+     - `_Pending`, `_Shape.polygons` and the union path go.
+   - **Box edges.** A building drawn whole in one answer and by its parts in another stays a documented edge,
+     for buildings whose parts do not tile them. It is not resolved across answers in this round. The probe
+     (item 2) tells whether the edge matters.
+   - **Tests:**
+     - a part takes its Building's floors;
+     - the highest floor count wins when two Buildings name one part;
+     - a Building whose only named part was skipped as degenerate is drawn whole;
+     - a link to an absent part leaves the Building drawn whole;
+     - a Building with one annex part keeps its remainder.
+2. **The probe, at most 3 requests**, to `https://services.cuzk.gov.cz`, with the provider's User-Agent and
+   generic parameters, sequential:
+   1. **A dense box of 500 m or less, with no `count`.** Confirm:
+      - that the links resolve, and their exact form;
+      - whether `posList` carries `srsDimension`;
+      - whether a footprint is `gml:Polygon`, or `gml:Surface` with `gml:PolygonPatch`;
+      - whether the parts tile their Buildings.
+   2. **A box of 500 m or less over open land or water.** Show what an empty answer looks like, and whether
+      it names a CRS.
+   3. **A dense box with `count=1`.** Do `numberMatched` and `numberReturned` show the cut-off? If they do, use
+      them as the "full" test, with the feature count as the fallback.
+
+   Report counts and forms only, with no copied identifiers. Keep no answer body, and delete the scratch copies.
+   If a footprint can be a `gml:Surface` of `PolygonPatch`es, read it.
+3. **Floors are mostly nil.**
+   - `DESCRIPTION` no longer promises storey counts.
+   - Inspect adds one line: where the data has no floor count, the height comes from DMP 1G − DMR 5G, else 9 m.
+4. **First seen wins, in one line.**
+   - Use `if key in features: continue`, or `setdefault`.
+   - The test: two answers carry the same id with different floors, and the first answer's floors are kept.
+5. **Docstrings reflowed.** Every place the review lists (N-a):
+   - `cuzk_buildings.py`, `inspire_bu.py`, `providers/__init__.py`, `wfs.py` and `gml.py`;
+   - `citygml.py`'s module docstring, `_measured_height` and `parse_file`.
+
+### The findings
+
+6. **B1, a refused answer is cached.** The staging hook runs the reader's full parse, through
+   `jobs.run_parse(PARSE_TARGET, tmp, MAX_INSPIRE_BYTES)`, before `os.replace`. The hook:
+   - refuses a root that is not a `wfs:FeatureCollection`;
+     - for an `ows:ExceptionReport`, the error names the server and the report's `exceptionCode`, cut to 80
+       characters;
+   - applies the CRS and axis rule (item 7);
+   - keeps the `ParsedFile`, so the provider merges what was already parsed: each answer is parsed once per
+     fetch, the cached ones included.
+
+   `count_file` goes if nothing else uses it. A cached file that the parse refuses is fetched again. Fix the
+   `wfs.py` docstring so it says what the code does.
+
+   **Tests:**
+   - an ExceptionReport, a DTD, a depth bomb and a vertex bomb each leave no `.gml` in the cache;
+   - after the server recovers, the next import succeeds with one request per box;
+   - the mutation "`os.replace` before the parse" is killed.
+7. **S1, an empty box.** The CRS rule applies only to an answer that has features. An empty answer with no
+   `srsName` is accepted. The probe's empty box confirms the form.
+8. **S2, the vertex budget before expansion** (in `gml.py`, so CityGML gains it too).
+   - Before `numbers()` runs, bound the value count by the text length.
+   - Where the bound could pass the limit, count the tokens with `re.finditer(r"\S+", text)`, and refuse as soon
+     as the limit is passed.
+   - **The test:** a 1e6-vertex `posList` is refused, with the time and the peak memory reported.
+9. **S3, the dimension.** A `posList` with no `srsDimension` takes the nearest one declared on its ancestors
+   within the feature. With none, it takes the reader's default: 2 for INSPIRE BU, 3 for CityGML (unchanged).
+   Add a fixture without the attribute: the pentagon of the review.
+10. **S4, the gate and the request through the provider.**
+    - **The redirect test:** lower `FULL_AT` to 2, and answer the quarters with a redirect to another host.
+      The redirect is refused.
+    - **The request parameters,** asserted on `requests[0]`:
+      - `typeNames=bu:Building,bu:BuildingPart`;
+      - `srsName`;
+      - `BBOX` with its CRS;
+      - `count=30000`;
+      - no `outputFormat`.
+11. **S5, a floor count of 5 000 digits.**
+    - `domain/buildings.py: parse_count` returns None for a string over 16 characters, before `int()`. That
+      covers every source, not only INSPIRE.
+    - Pin the floor rule with a table test: "4", "4.0" and "4,0" give 4; "3.5", "-3", "0", "201" and "1e2"
+      give None; "200" gives 200; 5 000 digits give None.
+12. **S6, the `gml:id` length.**
+    - `gml.id_of` treats an id over 256 characters as unusable. The feature is skipped and counted under its
+      own reason.
+    - This applies to CityGML as well.
+13. **S7, the survivors.** Add a killing test for each:
+    - N4a and N4b, the `run_parse` cap: superseded by item 6, so test the parse's cap;
+    - N5, the CRS rule on a non-first answer;
+    - N7, the floors (item 11);
+    - N12, first seen wins (item 4);
+    - N13 and N14, the own-footprint limits;
+    - N19, a refused cached file is fetched again;
+    - N20, the byte cap in `fetch_file`;
+    - N22, the bytes charged to the budget;
+    - N23, `refresh`;
+    - N36, the request budget;
+    - N24, the `crs` member of the written GeoJSON.
+
+    `fetch_file`, `_stage` and `leaves` each get a direct test.
+14. **The nits:**
+    - **N-b:** covered by item 6.
+    - **N-c:** repeated `gml:id`s give one counted message, not one per id.
+    - **N-d:**
+      - The reader's messages name no cache file and no path.
+      - The launch note's "the file named in the warning" applies to a user's own file import, where the
+        runner already names the source.
+    - **N-e:**
+      - An answer over the byte cap halves its box, as a 413 does, within `MAX_SPLITS`.
+      - A box still over the cap at the last level fails, naming the box.
+    - **N-f:** the shared rule admits the host and its subdomains, by design (Part A; `cuzk_atom` relies on
+      it). Correct the comments "this host only" in `cuzk_buildings.py` and `cuzk_zabaged.py` to say "this host
+      and its subdomains". The behaviour is unchanged.
+    - **N-g:** the provider counts the distinct features as each answer is parsed. It fails as soon as the count
+      passes `MAX_FEATURES`, naming the limit and asking for a narrower clip.
+15. **Shared files.** T-154 C runs in parallel and changes `fetch.py`'s messages: every URL in them goes through
+    one function.
+    - Keep your `fetch.py` edits to what item 14 (N-e) needs, in small hunks.
+    - Do not reword its messages.
+
+## Part B fix round 1, re-review (Sonnet, 2026-12-07): PASS WITH FINDINGS, and the decisions for fix round 2
+
+**What the round fixed:**
+- **B1 is fixed:** a refused answer leaves no cached file, and a cached file that the parse refuses is fetched
+  again.
+- **The live probe** (3 requests, one run) confirmed three things:
+  - footprints are `gml:Polygon`s with no `srsDimension` on the `posList`;
+  - BuildingParts are point-only, so the parts rule is inactive on real data;
+  - an empty box names no CRS.
+- **The suites:** the gis-only suite passes with 2 433, and the suite with both extras with 2 521.
+- **Mutations:** 36 of the reviewer's 43 are killed.
+
+**Accepted** (both changes outside the round's list):
+- halving on `BodyTooLong`, for ZABAGED pages too;
+- the 16-character guard in `parse_count`.
+
+**Fix round 2 carries:**
+
+1. **The root check belongs to the provider.**
+   - `inspire_bu.parse_file` serves the user's own file imports too, so it checks no root. An INSPIRE download
+     rooted at `base:SpatialDataSet` must import.
+   - A new job target, `inspire_bu.parse_answer`, does the root check (a `wfs:FeatureCollection` only; an
+     `ows:ExceptionReport` is refused with its code), then calls `parse_file`. The provider's staging hook uses
+     `parse_answer`.
+   - **Tests:**
+     - a `base:SpatialDataSet` file imports through the reader;
+     - the provider still refuses an ExceptionReport;
+     - the `exceptionCode` is cut to 80 characters (F14).
+2. **Skip counts are totals.**
+   - The reader puts each skip count into `ParsedFile.counts`, under the key `skipped: <reason>`, and builds its
+     messages from them.
+   - The provider sums the counts across answers, and writes one line per reason with the total.
+   - **The test:** four boxes holding 1, 2, 3 and 4 point-only parts give one line, "10 feature(s) skipped: …".
+3. **Tests that cannot fail today:**
+   - **F19:** the remainder test gets two parts, and the remainder subtracts both.
+   - **F17:** assert that a Building its drawn parts represent produces no "skipped" message at all.
+   - **F34:** `DESCRIPTION` no longer contains the height sentence; the inspect line alone says it. Assert the
+     inspect line exactly, and that the sentence appears once.
+4. **A refused over-cap body is charged.** The bytes read before the cap refused the body are charged to the
+   fetch budget before the box is halved.
+   - **The test:** a small `max_bytes` stops a fetch whose answers are all over the cap, with the budget's
+     error.
+5. **`MAX_FEATURES` early (N-g).**
+   - The provider counts the distinct features as each answer is parsed in the staging hook.
+   - It stops before the next request once the count passes the limit.
+   - **The test:** the refusal comes before the remaining boxes are requested, so assert the request count.
+6. **Untested rules:**
+   - **F11:** the CityGML id limit, with its message.
+   - **F29:** keep one link cap, not two, so the shadowed one goes.
+   - **The ids:** move the 256-character check into one helper in `gml.py`, which both readers call.
+7. **`finish()`:**
+   - cache the union of a set of parts, keyed by the frozen set of part keys;
+   - call `jobs.check_deadline` in the Building loop.
+   - **The test:** 60 Buildings naming the same 700 parts finish in under 5 s.
+8. **Stale text:**
+   - `wfs.py:40`, `:245` and `:291` say a box halves on a 413 or on a body over the byte cap.
+   - Add a ZABAGED test of the byte-cap halving.
+9. **Test prose:** reflow the wrapped lines at `tests/test_provider_buildings.py:3`, `:33`, `:77-79` and
+   `:489-491`, and at `tests/test_buildings_height.py:2`.
+10. **Messages name no cache file (N-d).**
+    - `jobs.run_parse` and `jobs.check_deadline` take an optional `label`, which defaults to the file name.
+    - The provider passes the box, as `_box_text` writes it.
+    - **The test:** a provider answer refused for its size, or for its deadline, names the box, not a hash or a
+      `~….part` name.
+11. **The message for a Building whose parts were skipped:** "building has no footprint, and none of the parts
+    its links name was drawn".
+12. **Shared files.** T-154 C changes `fetch.py` and `runner.py` in parallel. Keep your edits there small. This
+    round needs none in `fetch.py`.
+
+## Part C launch notes (architect, 2026-12-07)
+
+The binding spec is `docs/tasks/task_154_providers.md` :
+- the Context bullet on Overpass;
+- the Contract sections "OpenStreetMap (Part C)" and "The client (Part C)";
+- the Invariants;
+- the Part C acceptance criteria 1–5;
+- Report back;
+- the Part A decisions that name Part C (the import dialog's kind choice for ZABAGED).
+
+These notes add what Parts A and B taught. They are binding too.
+
+### 1. The endpoint, a privacy rule
+
+A user may enter a keyed Overpass URL, with the key in its path or its query.
+
+- **Not stored.** The query's `endpoint` never reaches the stored query, the dataset record or the project
+  file. `normalise_query` drops it. The client sends it with every import, and T-156 will send it with every
+  re-import.
+- **Not shown.** No message, warning, error, log line or stderr line names more of the server than its scheme
+  and host (`https://overpass-api.de`). Never its path, never its query.
+- **Not in the cache key.** The key of an answer is the provider id plus the Overpass query text (the box and
+  the kind). The cache's file names and records hold no part of the endpoint.
+- **Not in `fetch.py`'s errors.**
+  - The shared errors name the URL today: for example `f"{url}: more than {MAX_REDIRECTS} redirects"`, the
+    `HttpError` texts, and the deadline and cap messages.
+  - Route every URL that `fetch.py` puts into a message through one function. A provider can set that function;
+    the Overpass provider shows the scheme and host only.
+  - A re-raise in the provider is not enough: the original exception with the full URL stays reachable as
+    `__cause__` or `__context__`.
+  - The ČÚZK and Copernicus messages stay as they are. Their URLs carry no secret.
+  - Check what the server layer and the job runner write about a failed import. Neither may print the URL.
+- **The test.** Import through a loopback endpoint that carries a marker (`?key=<marker>`), then save the
+  project. The marker must appear in no saved file, dataset record, cache file name or cache record, reply
+  message or stderr line.
+- **The client** stores the setting in the user's settings file only, never in the project file. It never
+  prints it.
+
+### 2. The endpoint, the gate
+
+- **Allowed:**
+  - `https` with any host;
+  - `http` only with the host exactly `127.0.0.1`, any port.
+- **Refused:**
+  - userinfo (`user:pass@`);
+  - a fragment;
+  - a URL over 2 048 characters;
+  - any other scheme.
+- **Where it is checked:** in the backend, before every request, the status read included. The client checks
+  the same rule on entry, so the message comes at once. The backend stays the authority.
+- **The status URL** is the endpoint with a final path segment `interpreter` replaced by `status`. If the path
+  does not end in `interpreter`, the status read is skipped.
+- **Redirects.** State what `fetch.py` does with a redirect. A redirect must never reach a host the gate would
+  refuse.
+- **This is a new allow-list rule:** "any https host, loopback http" for this one provider. Name it in your
+  report as an allow-list change.
+
+### 3. Being gentle
+
+- **The status read.** Before the first request of a fetch:
+  - read the status with a 64 KiB cap;
+  - parse its free-slot and "available after … in N seconds" lines;
+  - wait for a slot, at most 60 s in all, on the injectable clock.
+
+  If the status cannot be read or parsed, go on without waiting.
+- **One request at a time** in the process: a module lock, as the buildings provider has.
+- **The boxes** are 3 km on the `tiling.py` lattice, requested one at a time.
+- **The query** is sent as a POST of the form field `data`. If `fetch.py` has no POST, add the smallest one
+  there; do not copy the session code.
+- **On a 504, or an Overpass error remark** in a 200 answer (a runtime error, out of memory, a timeout):
+  - the box is halved, at most twice, so one box becomes at most 16;
+  - a box that still fails fails the fetch, naming the box and asking for a narrower clip or a later retry.
+- **An answer with an error remark is never cached.** It may hold partial output.
+- **A 429** goes through the shared backoff.
+- **Inspect** estimates the requests (the boxes, plus one status read) before any download, and refuses an
+  estimate above `MAX_REQUESTS_PER_FETCH`, with the count.
+- **The User-Agent** is the shared one, unchanged.
+
+### 4. The query
+
+- **The tag clauses** come only from T-150's `osm` table for the kind: no user text enters the query. Escape
+  `"` and `\` in the values anyway.
+- **The bbox:**
+  - the box's edges densified (8 points per edge);
+  - transformed to WGS 84 with `always_xy`;
+  - widened by 1e-6°;
+  - written with 7 decimals.
+
+  The bbox contains the box: test it.
+
+### 5. The merge
+
+- **Read each box answer** with defusedxml, DTDs and entities forbidden, and check it before it is cached.
+- **The merged file** is written in three streaming passes over the cached answers: nodes, then ways, then
+  relations.
+  - Deduplicate by type and id; the first seen wins.
+  - Bound the element count and the merged size by the OSM XML reader's own limits. Over a limit, the fetch
+    fails and asks for a narrower clip.
+  - Write it atomically into the cache. Its `<osm>` root names no server.
+- **The read.** The merged file goes through T-150's OSM XML reader on the runner's normal path. State whether
+  a large file is parsed in the child process (F75).
+
+### 6. The licence
+
+- Licence `ODbL 1.0`.
+- Attribution "© OpenStreetMap contributors", with `https://www.openstreetmap.org/copyright`.
+
+### 7. The client
+
+- **The import dialog's online list:**
+  - the three providers, each with its licence and attribution, under the kinds they offer;
+  - ZABAGED lets the user choose vegetation or water.
+- **Settings** gains "OpenStreetMap server (Overpass)":
+  - the URL field;
+  - Reset;
+  - the one line about gentle use;
+  - the gate's message when an entry is refused.
+
+  If the client has no Settings dialog yet, add the smallest one, reachable from the menu, and report it as a
+  deviation.
+- **The ODbL notes:**
+  - Save and Save As show the note once per session when the project holds an `osm-overpass` source.
+  - An envelope export shows it once per session when the envelope's project holds one.
+- **Tests** drive real input: click, type, save.
+
+### 8. The one live probe
+
+- **At most 5 requests,** all to `https://overpass-api.de`, sequential, with the provider's User-Agent:
+  - one status read;
+  - at most 3 queries, one per kind, each a box of 500 m or less around the public Kralupy fixture's area.
+- **Confirm:**
+  - the status text's form;
+  - the output order: nodes, ways, relations;
+  - whether the server sends gzip;
+  - the form of a remark, if one appears.
+- **Never** provoke an error or a timeout on the public server.
+- **Keep nothing:**
+  - no answer goes into the repo or into a test fixture;
+  - report counts and forms only;
+  - delete your scratch copies at the end.
+
+### 9. The rest
+
+- **File names.** No module or file name contains "http", because a privacy rule in `.gitignore` matches it.
+  Run `git check-ignore -v` on every new path.
+- **MCP.** Add no MCP tool. The MCP surface has no source import; keep it so.
+- **F80.** A reviewer runs windowed GPU captures in this session, and `tools\capture.ps1` force-kills every
+  backend process started during its run.
+  - Before each full suite, check with `Get-CimInstance Win32_Process` that no `capture.ps1` and no windowed
+    Godot run is active. If one is, wait.
+  - If a test that spawns a backend process fails, rerun it alone before you call it a failure.
+- **Mutations.** The spec's list, adapted:
+  - the backoff;
+  - the byte cap;
+  - the halving stop at two levels;
+  - the merge's duplicate removal;
+  - the box halving;
+  - the query's use of the `osm` table;
+  - the merge order;
+  - the ODbL note.
+
+  Add four:
+  - the endpoint kept in the stored query;
+  - the loopback-only `http` rule;
+  - an error-remark answer cached;
+  - the status wait cap.
+
+  Each one is applied by script, restored, and checked by SHA-256.

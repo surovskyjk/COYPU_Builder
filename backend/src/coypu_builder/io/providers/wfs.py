@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime, timedelta
@@ -42,6 +43,14 @@ class _NonFinite(ValueError):
 
 def _refuse_non_finite(token: str) -> None:
     raise _NonFinite(f"a non-finite number ({token})")
+
+
+def _finite_float(text: str) -> float:
+    """A JSON number with a fraction or an exponent. `1e999` reads as infinity, so it is refused here."""
+    value = float(text)
+    if not math.isfinite(value):
+        raise _NonFinite(f"a non-finite number ({text})")
+    return value
 
 
 def feature_url(endpoint: str, type_name: str, srs: str, box: Box, *, count: int = PAGE_FEATURES) -> str:
@@ -79,7 +88,7 @@ def write_atomic(path: Path, data: bytes) -> None:
 
 def _features(body: bytes, server: str) -> list[Mapping[str, Any]]:
     try:
-        document = json.loads(body, parse_constant=_refuse_non_finite)
+        document = json.loads(body, parse_constant=_refuse_non_finite, parse_float=_finite_float)
     except _NonFinite as exc:
         raise fetch.HttpError(f"{server}: the response holds {exc}; refused") from exc
     except RecursionError as exc:
@@ -93,7 +102,8 @@ def _features(body: bytes, server: str) -> list[Mapping[str, Any]]:
 
 
 def _fresh(cache: ProviderCache, name: str) -> bool:
-    """True while the index entry of `name` says it was fetched less than `PAGE_MAX_AGE_DAYS` ago."""
+    """True while the index entry of `name` says it was fetched less than `PAGE_MAX_AGE_DAYS` ago. A time
+    without a zone is read as UTC; a time more than a day ahead, or one that cannot be read, is stale."""
     entry = cache.get(name)
     if entry is None:
         return False
@@ -101,7 +111,12 @@ def _fresh(cache: ProviderCache, name: str) -> bool:
         fetched = datetime.fromisoformat(entry.fetched_at)
     except (TypeError, ValueError):
         return False
-    return datetime.now(UTC) - fetched < timedelta(days=PAGE_MAX_AGE_DAYS)
+    if fetched.tzinfo is None:
+        fetched = fetched.replace(tzinfo=UTC)
+    now = datetime.now(UTC)
+    if fetched - now > timedelta(days=1):
+        return False
+    return now - fetched < timedelta(days=PAGE_MAX_AGE_DAYS)
 
 
 def fetch_page(
@@ -122,7 +137,7 @@ def fetch_page(
     if not refresh and cache.verify(name) and _fresh(cache, name):
         cache.touch([name])
         return _features(cache.path(name).read_bytes(), server)
-    cache.path(name).unlink(missing_ok=True)  # missing, changed, stale, or to be fetched again
+    # The old page stays until a new one replaces it atomically, so a failed fetch leaves it for the next try.
     response = fetch.busy_server_get(
         session, url, check=check, server=server, before_each=budget.count_request, sleep=sleep, stream=True
     )

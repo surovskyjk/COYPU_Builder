@@ -1,5 +1,5 @@
-"""Built-in context-data providers: ČÚZK DMR 5G, DMR 4G and DMP 1G (T-133), the Copernicus DEM GLO-30 (T-133)
-and ČÚZK ZABAGED vegetation and water (T-154).
+"""Built-in context-data providers: ČÚZK DMR 5G and DMR 4G (T-133), ČÚZK DMP 1G (T-151), the Copernicus DEM
+GLO-30 (T-133) and ČÚZK ZABAGED vegetation and water (T-154).
 
 A provider sits behind the same seam as a file reader (`io/sources/registry.py: SourceProvider`): `inspect`
 answers from the service's index or, for a WFS, from the request plan; `fetch` downloads into the provider

@@ -4,7 +4,15 @@ records the request headers. Each acceptance test names the behaviour it proves.
 
 from __future__ import annotations
 
+import gzip
+import random
+import subprocess
+import sys
 import threading
+import time
+import tracemalloc
+import zlib
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -14,6 +22,22 @@ from coypu_builder import __version__
 from coypu_builder.io.providers import fetch
 
 
+class FakeRaw:
+    """A urllib3-like raw body: `read1` hands out at most `amt` bytes of `data` per call and b"" at the end,
+    and `reads` records the size of every call."""
+
+    def __init__(self, data: bytes = b"", *, total: int = 0, reads: list[int] | None = None):
+        self.data = data or b"x" * total
+        self.pos = 0
+        self.reads: list[int] = [] if reads is None else reads
+
+    def read1(self, amt: int | None = None, decode_content: bool | None = None) -> bytes:
+        piece = self.data[self.pos : self.pos + (amt or len(self.data))]
+        self.pos += len(piece)
+        self.reads.append(len(piece))
+        return piece
+
+
 @dataclass
 class FakeResponse:
     status_code: int
@@ -21,13 +45,27 @@ class FakeResponse:
     body: bytes = b""
     url: str = ""
     closed: bool = False
+    raw: FakeRaw = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.raw = FakeRaw(self.body)
+
+    def iter_content(self, chunk_size: int):
+        """As requests does: each piece waits until it holds `chunk_size` bytes or the body has ended, so a
+        trickling body is not handed out one byte at a time."""
+        while True:
+            piece = bytearray()
+            while len(piece) < chunk_size:
+                part = self.raw.read1(chunk_size - len(piece), decode_content=True)
+                if not part:
+                    break
+                piece += part
+            if not piece:
+                return
+            yield bytes(piece)
 
     def close(self) -> None:
         self.closed = True
-
-    def iter_content(self, size: int):
-        for start in range(0, len(self.body), size):
-            yield self.body[start : start + size]
 
 
 class FakeSession:
@@ -217,17 +255,13 @@ def test_the_retry_helper_retries_on_its_delays_and_names_the_attempts():
 
 
 def test_the_byte_cap_stops_a_stream_while_it_is_read():
-    consumed: list[int] = []
-
-    class Streamed(FakeResponse):
-        def iter_content(self, size: int):
-            for index in range(10):
-                consumed.append(index)
-                yield b"x" * (1024 * 1024)
-
+    reads: list[int] = []
+    response = FakeResponse(200)
+    response.raw = FakeRaw(total=10 * 1024 * 1024, reads=reads)
     with pytest.raises(fetch.HttpError, match="over 3145728 bytes"):
-        fetch.read_capped(Streamed(200), 3 * 1024 * 1024, what="a feed")
-    assert len(consumed) == 4  # three megabytes fit, the fourth chunk passes the cap
+        fetch.read_capped(response, 3 * 1024 * 1024, what="a feed")
+    # three megabytes fit in reads of one chunk each; the read that passes the cap is the last one
+    assert sum(reads) == 3 * 1024 * 1024 + fetch.READ_CHUNK
 
 
 def test_a_body_within_the_cap_is_returned_whole():
@@ -361,3 +395,230 @@ def test_a_response_read_past_the_total_deadline_is_refused(monkeypatch):
     monkeypatch.setattr(fetch, "READ_DEADLINE_S", -1.0)  # every read is past it after its first chunk
     with pytest.raises(fetch.HttpError, match="took longer than -1 s to read; refused"):
         fetch.read_capped(FakeResponse(200, body=b"abc" * 100), 10**6, what="x")
+
+
+# A chunked loopback server that runs in its own process and sends one byte every 0.1 s. It is only ever
+# bound to 127.0.0.1, on a port the OS picks, and it is killed in `finally`. On this Windows loopback a
+# Content-Length body is held by the stack until the sender returns (reproduced with a raw socket server, so
+# it is not `http.server`), so the Content-Length case is tested with a raw body that waits 0.1 s per byte.
+_TRICKLE_SERVER = """
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *args):
+        pass
+
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header("Transfer-Encoding", "chunked")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        try:
+            for _ in range(200):
+                self.wfile.write(b"1\\r\\nx\\r\\n")
+                self.wfile.flush()
+                time.sleep(0.1)
+        except OSError:
+            pass
+
+
+server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+server.daemon_threads = True
+print(server.server_address[1], flush=True)
+server.serve_forever()
+"""
+
+
+@contextmanager
+def _trickling_server():
+    child = subprocess.Popen([sys.executable, "-c", _TRICKLE_SERVER], stdout=subprocess.PIPE, text=True)
+    try:
+        port = int(child.stdout.readline())  # the server prints its port once it is listening
+        yield f"http://127.0.0.1:{port}/"
+    finally:
+        child.kill()
+        child.wait()
+        child.stdout.close()
+
+
+def test_a_chunked_body_that_trickles_in_is_refused_by_the_deadline_within_two_seconds(monkeypatch):
+    monkeypatch.setattr(fetch, "READ_DEADLINE_S", 1.0)
+    session = fetch.new_session(fetch.user_agent("test"))
+    try:
+        with _trickling_server() as url:
+            response = session.get(url, stream=True, timeout=fetch.TIMEOUT_S)
+            try:
+                started = time.monotonic()
+                with pytest.raises(fetch.HttpError, match="took longer than 1 s to read; refused"):
+                    fetch.read_capped(response, fetch.DEFAULT_CAP_BYTES, what="trickle")
+                assert time.monotonic() - started < 2.0
+            finally:
+                response.close()
+    finally:
+        session.close()
+
+
+class Trickle(FakeRaw):
+    """A body that sends one byte every 0.1 s, as a server that trickles would."""
+
+    def read1(self, amt: int | None = None, decode_content: bool | None = None) -> bytes:
+        time.sleep(0.1)
+        return super().read1(1, decode_content)
+
+
+def test_a_content_length_body_that_trickles_in_is_refused_by_the_deadline_within_two_seconds(monkeypatch):
+    monkeypatch.setattr(fetch, "READ_DEADLINE_S", 1.0)
+    response = FakeResponse(200)
+    response.raw = Trickle(
+        total=200
+    )  # shorter than READ_CHUNK: a blocking iter_content would hold it for 20 s
+    started = time.monotonic()
+    with pytest.raises(fetch.HttpError, match="took longer than 1 s to read; refused"):
+        fetch.read_capped(response, fetch.DEFAULT_CAP_BYTES, what="trickle")
+    assert time.monotonic() - started < 2.0
+
+
+def test_a_retry_after_longer_than_three_characters_is_none_without_being_parsed():
+    assert fetch.retry_after_s(FakeResponse(429, {"Retry-After": "0060"})) is None  # 60 if it were parsed
+    assert fetch.retry_after_s(FakeResponse(429, {"Retry-After": "9" * 4301})) is None  # int() refuses it
+
+
+# --- compressed bodies: inflated by `iter_capped`, the deadline checked after every raw read ----------------
+
+
+def _payload() -> bytes:
+    return random.Random(7).randbytes(4000)  # hard to compress, so the compressed stream is long
+
+
+def test_a_gzip_body_that_trickles_in_is_refused_by_the_deadline_within_two_seconds(monkeypatch):
+    monkeypatch.setattr(fetch, "READ_DEADLINE_S", 1.0)
+    response = FakeResponse(200, headers={"Content-Encoding": "gzip"})
+    response.raw = Trickle(gzip.compress(_payload(), mtime=0))  # about 4 kB at 0.1 s a byte: far past 1 s
+    started = time.monotonic()
+    with pytest.raises(fetch.HttpError, match="took longer than 1 s to read; refused"):
+        fetch.read_capped(response, fetch.DEFAULT_CAP_BYTES, what="trickle")
+    assert time.monotonic() - started < 2.0
+
+
+def test_a_gzip_bomb_is_refused_at_the_cap_and_never_held_whole(monkeypatch):
+    bomb = gzip.compress(bytes(100 * 1024 * 1024), mtime=0)  # 100 MiB of zeros, built before measuring
+    response = FakeResponse(200, headers={"Content-Encoding": "gzip"})
+    response.raw = FakeRaw(bomb)
+    tracemalloc.start()
+    try:
+        with pytest.raises(fetch.HttpError, match="over 67108864 bytes"):
+            fetch.read_capped(response, fetch.DEFAULT_CAP_BYTES, what="bomb")
+        _current, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert peak < 128 * 1024 * 1024  # the cap is 64 MiB; the whole 100 MiB is never allocated
+
+
+def test_an_unknown_content_encoding_is_refused_by_name():
+    response = FakeResponse(200, headers={"Content-Encoding": "br"}, body=b"x")
+    with pytest.raises(fetch.HttpError, match="Content-Encoding 'br' is not read; refused"):
+        fetch.read_capped(response, 100, what="x")
+
+
+def test_a_gzip_header_on_a_body_that_is_not_gzip_is_refused():
+    response = FakeResponse(200, headers={"Content-Encoding": "gzip"}, body=b"plain text, not gzip")
+    with pytest.raises(fetch.HttpError, match="is not valid gzip; refused"):
+        fetch.read_capped(response, 1000, what="x")
+
+
+def test_a_gzip_stream_cut_short_is_refused():
+    whole = gzip.compress(_payload(), mtime=0)
+    response = FakeResponse(200, headers={"Content-Encoding": "gzip"}, body=whole[:-20])
+    with pytest.raises(fetch.HttpError, match="ends before its end; refused"):
+        fetch.read_capped(response, 10**6, what="x")
+
+
+def test_bytes_after_the_end_of_a_gzip_stream_are_refused():
+    response = FakeResponse(
+        200, headers={"Content-Encoding": "gzip"}, body=gzip.compress(b"a", mtime=0) + b"junk"
+    )
+    with pytest.raises(fetch.HttpError, match="data follows the end of the gzip stream; refused"):
+        fetch.read_capped(response, 1000, what="x")
+
+
+@pytest.mark.parametrize(
+    ("coding", "pack"),
+    [
+        ("gzip", lambda data: gzip.compress(data, mtime=0)),
+        ("x-gzip", lambda data: gzip.compress(data, mtime=0)),
+        ("deflate", zlib.compress),
+    ],
+)
+def test_a_compressed_page_reads_back_unchanged(coding, pack):
+    payload = _payload()
+    response = FakeResponse(200, headers={"Content-Encoding": coding}, body=pack(payload))
+    assert fetch.read_capped(response, 10**6, what="x") == payload
+
+
+@pytest.mark.parametrize("coding", ["", "identity"])
+def test_an_identity_page_reads_back_unchanged(coding):
+    payload = _payload()
+    response = FakeResponse(200, headers={"Content-Encoding": coding}, body=payload)
+    assert fetch.read_capped(response, 10**6, what="x") == payload
+
+
+def test_the_cap_of_a_compressed_body_counts_the_decoded_bytes():
+    data = bytes(5000)  # compresses to a few dozen bytes, so only the decoded size can exceed the cap
+    response = FakeResponse(200, headers={"Content-Encoding": "gzip"}, body=gzip.compress(data, mtime=0))
+    assert fetch.read_capped(response, 5000, what="x") == data
+    response = FakeResponse(200, headers={"Content-Encoding": "gzip"}, body=gzip.compress(data, mtime=0))
+    with pytest.raises(fetch.HttpError, match="over 4999 bytes"):
+        fetch.read_capped(response, 4999, what="x")
+
+
+def test_a_session_asks_for_gzip_or_deflate_and_an_identity_session_asks_for_identity():
+    session = fetch.new_session(fetch.user_agent("test"))
+    identity = fetch.new_session(fetch.user_agent("test"), identity_encoding=True)
+    try:
+        assert session.headers["Accept-Encoding"] == "gzip, deflate"
+        assert identity.headers["Accept-Encoding"] == "identity"
+    finally:
+        session.close()
+        identity.close()
+
+
+class _GzipPage(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.0"
+
+    def log_message(self, *args) -> None:
+        pass
+
+    def do_GET(self) -> None:
+        self.server.accept_encodings.append(self.headers.get("Accept-Encoding"))
+        body = gzip.compress(self.server.payload, mtime=0)
+        self.send_response(200)
+        self.send_header("Content-Encoding", "gzip")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+def test_a_real_session_asks_for_gzip_and_reads_a_gzip_page_back():
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _GzipPage)
+    server.accept_encodings = []
+    server.payload = _payload()
+    thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
+    thread.start()
+    session = fetch.new_session(fetch.user_agent("test"))
+    try:
+        url = f"http://127.0.0.1:{server.server_address[1]}/page"
+        response = session.get(url, stream=True, timeout=fetch.TIMEOUT_S)
+        try:
+            body = fetch.read_capped(response, fetch.DEFAULT_CAP_BYTES, what="page")
+        finally:
+            response.close()
+    finally:
+        session.close()
+        server.shutdown()
+        server.server_close()
+    assert server.accept_encodings == ["gzip, deflate"]
+    assert body == server.payload

@@ -12,7 +12,8 @@ behaviour does not change when it moves onto this module. The module imports `re
 from __future__ import annotations
 
 import time
-from collections.abc import Callable, Mapping, Sequence
+import zlib
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from typing import Any
 from urllib.parse import urljoin, urlsplit
 
@@ -25,7 +26,9 @@ MAX_REDIRECTS = 5
 REDIRECT_STATUSES = (301, 302, 303, 307, 308)
 MAX_REQUESTS_PER_FETCH = 400  # every request of one fetch, retries included
 MAX_FETCH_BYTES = 1024**3  # every response byte of one fetch
-READ_CHUNK = 1 << 13  # small, so a compressed chunk inflates to a bounded size before the cap is checked
+READ_CHUNK = 1 << 13  # the size of one raw read in `iter_capped`: small, so the deadline is checked often
+ACCEPT_ENCODING = "gzip, deflate"  # what every session asks for; the bodies are decoded by `iter_capped`
+DECODED_CODINGS = ("gzip", "x-gzip", "deflate")  # the codings `iter_capped` inflates; any other is refused
 SERVER_BUSY_STATUSES = (429, 503)  # retried after the schedule of `SERVER_BUSY_DELAYS_S`
 SERVER_BUSY_DELAYS_S = (10.0, 30.0, 60.0)  # a fourth refusal fails the fetch
 RETRY_AFTER_MIN_S = 2.0  # a Retry-After replaces the scheduled delay only within [MIN, LIMIT) seconds
@@ -56,8 +59,7 @@ def new_session(agent: str, *, identity_encoding: bool = False):
     requests = require("requests")
     session = requests.Session()
     session.headers["User-Agent"] = agent
-    if identity_encoding:
-        session.headers["Accept-Encoding"] = "identity"  # the bytes must be the file's own
+    session.headers["Accept-Encoding"] = "identity" if identity_encoding else ACCEPT_ENCODING
     return session
 
 
@@ -153,7 +155,7 @@ def retry_after_s(response: Any) -> float | None:
     if value is None:
         return None
     text = value.strip()
-    if not (text.isascii() and text.isdigit()):
+    if len(text) > 3 or not (text.isascii() and text.isdigit()):
         return None
     seconds = int(text)
     return float(seconds) if RETRY_AFTER_MIN_S <= seconds < RETRY_AFTER_LIMIT_S else None
@@ -195,17 +197,66 @@ def busy_server_get(
     raise AssertionError("unreachable: the loop returns or raises")
 
 
-def read_capped(response: Any, cap: int, *, what: str) -> bytes:
-    """The body of a streamed response, read in chunks and refused as soon as it passes `cap` bytes or the
-    whole read passes `READ_DEADLINE_S`."""
-    body = bytearray()
+def iter_capped(response: Any, cap: int, *, what: str, too_long: str | None = None) -> Iterator[bytes]:
+    """The decoded body of a streamed response, in pieces. The raw bytes are read in short reads of
+    `READ_CHUNK` with `decode_content` off. A gzip, x-gzip or deflate body is inflated here: `zlib` detects
+    which from the header (`wbits` 47), and each inflate step yields no more than the bytes left under `cap`,
+    so a bomb is refused without being decoded whole. The read is refused as soon as the decoded body passes
+    `cap` (`too_long` is the message when given) or the whole read passes `READ_DEADLINE_S`. The deadline is
+    checked after every raw read, so a body that trickles in is refused on time, compressed or not. Any other
+    Content-Encoding is refused by name."""
+    coding = str(response.headers.get("Content-Encoding", "")).strip().lower()
+    if coding not in ("", "identity", *DECODED_CODINGS):
+        raise HttpError(f"{what}: Content-Encoding {coding!r} is not read; refused")
+    decoder = None if coding in ("", "identity") else zlib.decompressobj(zlib.MAX_WBITS | 32)
+    over = too_long or f"{what}: the response is over {cap} bytes; refused"
     deadline = time.monotonic() + READ_DEADLINE_S
-    for chunk in response.iter_content(READ_CHUNK):
-        if len(body) + len(chunk) > cap:
-            raise HttpError(f"{what}: the response is over {cap} bytes; refused")
-        body += chunk
+    produced = 0
+    seen = 0
+    while True:
+        raw = response.raw.read1(READ_CHUNK, decode_content=False)
         if time.monotonic() > deadline:
             raise HttpError(f"{what}: the response took longer than {READ_DEADLINE_S:g} s to read; refused")
+        if not raw:
+            break
+        seen += len(raw)
+        pending = raw
+        while True:
+            if decoder is None:
+                piece, pending = pending, b""
+            else:
+                try:
+                    piece = decoder.decompress(pending, cap - produced + 1)  # one byte over shows an overrun
+                except zlib.error as exc:
+                    raise HttpError(f"{what}: the response is not valid {coding}; refused") from exc
+                pending = decoder.unconsumed_tail
+                if decoder.eof and decoder.unused_data:
+                    raise HttpError(f"{what}: data follows the end of the {coding} stream; refused")
+            if produced + len(piece) > cap:
+                raise HttpError(over)
+            produced += len(piece)
+            if piece:
+                yield piece
+            if not pending:
+                break
+    if decoder is not None and seen:
+        try:
+            tail = decoder.flush()
+        except zlib.error as exc:
+            raise HttpError(f"{what}: the response is not valid {coding}; refused") from exc
+        if not decoder.eof:
+            raise HttpError(f"{what}: the {coding} stream ends before its end; refused")
+        if produced + len(tail) > cap:
+            raise HttpError(over)
+        if tail:
+            yield tail
+
+
+def read_capped(response: Any, cap: int, *, what: str) -> bytes:
+    """The decoded body of a streamed response, refused as `iter_capped` refuses it."""
+    body = bytearray()
+    for piece in iter_capped(response, cap, what=what):
+        body += piece
     return bytes(body)
 
 

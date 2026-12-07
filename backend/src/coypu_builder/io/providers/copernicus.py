@@ -74,7 +74,6 @@ MAX_RESPONSE_BYTES = 16 * 1024 * 1024  # one range response, which is read into 
 MAX_FETCH_BYTES = 1_000_000_000  # what one fetch may receive, in all
 MAX_FETCH_REQUESTS = 5000  # what one fetch may send, redirect hops included
 MAX_FILE_BYTES = 256 * 1024 * 1024  # the largest remote file a range response may describe
-READ_CHUNK = 65536
 CLIP_SEGMENT_M = 100.0  # the clip's edges are cut to this length before they are transformed to lon/lat
 STALE_PART_S = 3600.0  # a partial window older than this was left by a fetch that did not finish
 _CONTENT_RANGE = re.compile(r"bytes (\d+)-(\d+)/(\d+)\Z")
@@ -226,17 +225,21 @@ class _Http:
             response.close()
 
     def _read_body(self, response, url: str, limit: int) -> bytearray:
-        """The body in chunks, refusing as soon as it passes `limit` or the fetch's byte budget."""
+        """The body through the shared reader (`fetch.iter_capped`): refused as soon as it passes `limit`, as
+        the read passes the deadline, or when it passes the fetch's byte budget."""
         body = bytearray()
         try:
-            for chunk in response.iter_content(READ_CHUNK):
-                if len(body) + len(chunk) > limit:
-                    raise OSError(f"Copernicus DEM: {url}: the body is longer than the {limit} bytes asked")
-                if self.bytes_received + len(body) + len(chunk) > MAX_FETCH_BYTES:
+            for piece in fetch.iter_capped(
+                response,
+                limit,
+                what=f"Copernicus DEM: {url}",
+                too_long=f"Copernicus DEM: {url}: the body is longer than the {limit} bytes asked",
+            ):
+                if self.bytes_received + len(body) + len(piece) > MAX_FETCH_BYTES:
                     raise OSError(
                         f"Copernicus: byte limit of {MAX_FETCH_BYTES} bytes reached; the fetch is refused"
                     )
-                body += chunk
+                body += piece
         except self._requests.RequestException as exc:
             raise _Transient(f"{type(exc).__name__}: {exc}") from exc
         self.bytes_received += len(body)

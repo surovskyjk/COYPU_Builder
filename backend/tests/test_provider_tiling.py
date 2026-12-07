@@ -82,3 +82,16 @@ def test_a_plan_over_the_box_limit_is_refused_before_any_box_is_built():
     assert len(tiling.grid((0.0, 0.0, 400_000.0, 400_000.0), 4000.0)) == tiling.MAX_GRID_BOXES
     with pytest.raises(ValueError, match="limit of 10000"):
         tiling.grid((0.0, 0.0, 404_000.0, 400_000.0), 4000.0)
+
+
+def test_the_box_limit_is_checked_before_the_clip_is_used(monkeypatch):
+    used: list[tuple] = []
+
+    def spy(box, clip):  # every box of the lattice would reach this call if the limit came after the loop
+        used.append((box, clip))
+        return False
+
+    monkeypatch.setattr(shapely, "intersects", spy)
+    with pytest.raises(ValueError, match="limit of 10000"):
+        tiling.grid((0.0, 0.0, 404_000.0, 400_000.0), 4000.0, clip=object())
+    assert used == []  # the limit is refused before any box is built or tested against the clip

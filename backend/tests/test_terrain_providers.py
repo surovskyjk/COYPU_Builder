@@ -92,6 +92,7 @@ from test_cuzk_atom import (
 from test_cuzk_atom import (
     State as AtomState,
 )
+from test_provider_fetch import FakeResponse, Trickle
 from test_terrain_tiles import _call, _collect, _open, _ping_while, _send
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -894,6 +895,21 @@ def test_an_oversized_range_body_is_refused_without_reading_it(cog):
     assert peak < 8 * 1024 * 1024, peak
 
 
+def test_a_copernicus_range_that_trickles_in_is_refused_by_the_deadline_within_two_seconds(monkeypatch):
+    monkeypatch.setattr(cop.fetch, "READ_DEADLINE_S", 1.0)
+    http = cop._Http()
+    response = FakeResponse(206, headers={"Content-Range": "bytes 0-199/1000"})
+    response.raw = Trickle(total=200)  # one byte every 0.1 s: the 200 asked would take 20 s
+    monkeypatch.setattr(http, "_once", lambda url, headers: response)
+    started = time.monotonic()
+    try:
+        with pytest.raises(OSError, match="took longer than 1 s to read; refused"):
+            http.get_range("https://example.test/tile.tif", 0, 199)
+    finally:
+        http.close()
+    assert time.monotonic() - started < 2.0
+
+
 def test_a_body_without_content_length_is_cut_off_at_the_requested_length(cog):
     cog.unbounded_body = 60_000_000
     tracemalloc.start()
@@ -1027,6 +1043,18 @@ def test_copernicus_import_is_always_a_surface_model(cog):
     assert outcome.dataset.settings.horizontal_crs == "EPSG:4326"
     _, report = inspect_provider("copernicus-glo30", BBOX_QUERY, KROVAK, {})
     assert report.suggested.surface_model is True
+
+
+def test_one_copernicus_fetch_at_a_time_holds_the_provider_lock(monkeypatch, tmp_path):
+    seen: list[bool] = []
+
+    def spy(self, query, cache_dir):
+        seen.append(cop._FETCH_LOCK.locked())
+        return []
+
+    monkeypatch.setattr(cop.CopernicusGlo30Provider, "_fetch", spy)
+    cop.CopernicusGlo30Provider().fetch({}, tmp_path)
+    assert seen == [True]
 
 
 async def test_copernicus_surface_model_is_recorded_and_listed_over_the_wire(server_url, cog):

@@ -5,7 +5,9 @@ probe's answers are not copied here."""
 from __future__ import annotations
 
 import pytest
+from websockets.asyncio.client import connect
 
+import test_import_framework as framework
 from coypu_builder import __version__
 from coypu_builder.domain.crs import ProjectCRS
 from coypu_builder.domain.sources import ImportSettings, SourceKind
@@ -13,7 +15,11 @@ from coypu_builder.io.providers import cuzk_zabaged, fetch, register_builtin_pro
 from coypu_builder.io.sources.registry import providers
 from coypu_builder.io.sources.runner import inspect_provider, run_provider_import
 from coypu_builder.io.vector import register_vector_readers
+from test_import_framework import _call, _session
 from test_provider_wfs import WfsState, _cluster, wfs_server  # noqa: F401  (the loopback WFS fixture)
+
+isolated_registry = framework.isolated_registry  # the framework's autouse private registry
+server_url = framework.server_url  # the live server of the framework, as its own fixture
 
 KROVAK = ProjectCRS("EPSG:5514")
 SETTINGS = ImportSettings(horizontal_crs="EPSG:5514", coordinate_order="EN")
@@ -248,6 +254,18 @@ def test_the_default_settings_read_the_crs_the_written_file_names(zabaged, tmp_p
     coords = _by_key(outcome)["zabaged:Lesní_půda_se_stromy:2001"].coords
     assert coords[:, 0].min() == pytest.approx(-748_050.0)
     assert coords[:, 0].max() == pytest.approx(-747_950.0)
+
+
+async def test_import_inspect_with_a_provider_and_a_kind_estimates_that_kind_over_the_wire(
+    zabaged, server_url
+):
+    async with connect(server_url) as ws:
+        await _session(ws)
+        reply = await _call(
+            ws, "1", "import.inspect", {"provider": cuzk_zabaged.PROVIDER_ID, "query": CLIP, "kind": "water"}
+        )
+        assert reply.type == "res", reply.error
+        assert reply.result["counts"] == {"boxes": BOXES, "requests": BOXES * WATER_TYPES}
 
 
 def test_one_fetch_at_a_time_holds_the_provider_lock(monkeypatch, tmp_path):
