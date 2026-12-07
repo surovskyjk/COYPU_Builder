@@ -12,30 +12,38 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable
-from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import msgspec
 import numpy as np
 from pyproj import CRS
 from pyproj.exceptions import CRSError
 
-from coypu_builder.domain.buildings import suggested_attribute_names
 from coypu_builder.domain.context import (
     CONTEXT_KINDS,
     GeometryType,
     check_feature_vertices,
     check_totals,
     clean_attributes,
-    feature_hash,
 )
-from coypu_builder.domain.sources import ImportSettings, SourceKind
-from coypu_builder.io.sources.registry import CrsTransform, ImportedObject, InspectReport, parsed_once
-from coypu_builder.io.sources.runner import note
-from coypu_builder.io.vector.features import RawFeature, build_features, extent_of, open_ring, raw_pieces
+from coypu_builder.domain.sources import ImportSettings
+from coypu_builder.io.vector.features import RawFeature, open_ring, raw_pieces
+from coypu_builder.io.vector.packed import (
+    ParsedFile,
+    inspect_parsed,
+    nesting_depth,
+    pack_raws,
+    parse_once,
+    raws_once,
+    read_parsed,
+)
+
+if TYPE_CHECKING:
+    from coypu_builder.io.sources.registry import CrsTransform, ImportedObject, InspectReport
 
 FORMAT_ID = "geojson"
+PARSE_TARGET = "coypu_builder.io.vector.geojson:parse_file"
 MAX_GEOJSON_BYTES = 128 * 1024 * 1024
 MAX_NESTING = 64  # the deepest a value may nest: the root object is level 1
 _HEAD = 1 << 16
@@ -53,32 +61,6 @@ class _Skip(Exception):
         self.reason = reason
 
 
-@dataclass
-class _Parsed:
-    declared_crs: str | None
-    raws: list[RawFeature] = field(default_factory=list)
-    messages: list[str] = field(default_factory=list)
-    counts: dict[str, int] = field(default_factory=dict)
-
-
-def _nesting(document: Any) -> int:
-    """The deepest container in `document`, iteratively, so a deep file cannot exhaust the stack. Only
-    containers are pushed: a scalar has no children to count."""
-    deepest = 0
-    stack: list[tuple[Any, int]] = [(document, 1)]
-    while stack:
-        item, depth = stack.pop()
-        if isinstance(item, dict):
-            children: Iterable[Any] = item.values()
-        elif isinstance(item, list):
-            children = item
-        else:
-            continue
-        deepest = max(deepest, depth)
-        stack.extend((child, depth + 1) for child in children if isinstance(child, (dict, list)))
-    return deepest
-
-
 def _load(path: Path) -> Any:
     name = Path(path).name
     size = Path(path).stat().st_size
@@ -90,7 +72,7 @@ def _load(path: Path) -> Any:
         raise ValueError(f"'{name}' is nested deeper than {MAX_NESTING} levels") from None
     except msgspec.DecodeError as exc:
         raise ValueError(f"'{name}' is not valid JSON: {exc}") from None
-    if _nesting(document) > MAX_NESTING:
+    if nesting_depth(document) > MAX_NESTING:
         raise ValueError(f"'{name}' is nested deeper than {MAX_NESTING} levels")
     return document
 
@@ -202,7 +184,9 @@ def _rings(rings: list[Any], unclosed: list[int]) -> list[np.ndarray]:
     return found
 
 
-def _parse_document(path: Path) -> _Parsed:
+def parse_file(path: Path) -> ParsedFile:
+    """The file's features and warnings. A module-level function, so a large file is parsed in a child process
+    (`io/jobs.py`)."""
     document = _load(path)
     if not isinstance(document, dict):
         raise ValueError(f"'{Path(path).name}' is not a GeoJSON object")
@@ -216,7 +200,8 @@ def _parse_document(path: Path) -> _Parsed:
     else:
         raise ValueError(f"'{Path(path).name}' is not a GeoJSON FeatureCollection or Feature")
     messages: list[str] = []
-    parsed = _Parsed(declared_crs=_declared_crs(document, messages), messages=messages)
+    declared_crs = _declared_crs(document, messages)
+    raws: list[RawFeature] = []
     ids = [feature.get("id") if isinstance(feature, dict) else None for feature in features]
     own_ids = all(isinstance(i, (str, int)) and not isinstance(i, bool) for i in ids)
     own_ids = own_ids and len({str(i) for i in ids}) == len(ids)
@@ -241,31 +226,28 @@ def _parse_document(path: Path) -> _Parsed:
         raw.attributes = attributes
         vertex_count = sum(len(piece) for piece in raw_pieces(raw))
         check_feature_vertices(vertex_count)
-        parsed.raws.append(raw)
+        raws.append(raw)
         counts[geometry.value] = counts.get(geometry.value, 0) + 1
         vertices += vertex_count
-        check_totals(len(parsed.raws), vertices)
+        check_totals(len(raws), vertices)
     for reason, count in skipped.items():
-        parsed.messages.append(f"{count} feature(s) skipped: a feature {reason}")
+        messages.append(f"{count} feature(s) skipped: a feature {reason}")
     if unclosed[0]:
-        parsed.messages.append(
-            f"{unclosed[0]} polygon ring(s) are not closed in the file; they are read as closed"
-        )
+        messages.append(f"{unclosed[0]} polygon ring(s) are not closed in the file; they are read as closed")
     if dropped_attributes:
-        parsed.messages.append(
+        messages.append(
             f"{dropped_attributes} attribute value(s) dropped: nested or non-finite values, names over 64 "
             "characters, or attributes past the first 32 of a feature"
         )
-    parsed.counts = counts
-    return parsed
+    return ParsedFile(
+        declared_crs=declared_crs, packed=pack_raws(raws), messages=tuple(messages), counts=counts
+    )
 
 
-def _parse(path: Path) -> _Parsed:
+def _parse(path: Path) -> ParsedFile:
     """The parsed file. Inside an import run the file is parsed once, though both its inspect and its read
-    ask for it (T-150, F8)."""
-    stat = Path(path).stat()
-    key = (FORMAT_ID, str(Path(path).absolute()), stat.st_size, stat.st_mtime_ns)
-    return parsed_once(key, lambda: _parse_document(path))
+    ask for it (T-150, F8); a large one is parsed in a child process (T-151 B, F75)."""
+    return parse_once(FORMAT_ID, Path(path), PARSE_TARGET, MAX_GEOJSON_BYTES)
 
 
 class GeoJsonReader:
@@ -288,29 +270,13 @@ class GeoJsonReader:
 
     def inspect(self, path: Path) -> InspectReport:
         parsed = _parse(path)
-        warnings = tuple(parsed.messages)
-        if not parsed.raws:
-            warnings = (*warnings, "no feature of the file can be read")
-        height, floors = suggested_attribute_names(key for raw in parsed.raws for key in raw.attributes)
-        return InspectReport(
-            format_id=FORMAT_ID,
-            kind=SourceKind.BUILDINGS,
-            declared_crs=parsed.declared_crs,
-            extent=extent_of(parsed.raws),
-            counts=parsed.counts,
-            suggested=ImportSettings(
-                horizontal_crs=parsed.declared_crs, height_attribute=height, floors_attribute=floors
-            ),
-            licence_hint=None,
-            warnings=warnings,
+        return inspect_parsed(
+            FORMAT_ID, parsed, raws_once(FORMAT_ID, Path(path), PARSE_TARGET, MAX_GEOJSON_BYTES)
         )
 
     def read(
         self, path: Path, settings: ImportSettings, transform: CrsTransform, clip_polygon: object | None
     ) -> Iterable[ImportedObject]:
-        parsed = _parse(path)
-        skipped: dict[str, int] = {}
-        features = build_features(parsed.raws, transform, clip_polygon, skipped)
-        for reason, count in skipped.items():
-            note(f"{count} feature(s) skipped: a feature {reason}")
-        return [ImportedObject(feature.key, feature_hash(feature), feature) for feature in features]
+        return read_parsed(
+            raws_once(FORMAT_ID, Path(path), PARSE_TARGET, MAX_GEOJSON_BYTES), transform, clip_polygon
+        )

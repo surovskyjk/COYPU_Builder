@@ -3,7 +3,7 @@ extends VBoxContainer
 ## The Layers panel (T-142): the Track, Terrain and Imagery groups, each with a visibility eye; one row per alignment under
 ## Track; one row per imported terrain or imagery source under its group, in precedence order, each with its own eye; and the
 ## right-click removal of a source. The context sources (T-150 C) sit under Buildings, Vegetation or Water, with their feature
-## count and a disabled eye until the 3D view draws them (T-155). It is built in code, as [TimelineBar] is. It keeps no project
+## count and their own eye, which hides the source in the 3D view (T-155). It is built in code, as [TimelineBar] is. It keeps no project
 ## state of its own: it reads [Session], toggles a group in [LayerState], writes the selection to [SelectionState], and changes a source's `shown` flag
 ## through [method Session.update_source]. A shown change rebuilds the terrain in the backend, so the eyes of that kind wait
 ## for the terrain field's next listing (see [method _on_terrain_listed]). The panel is mouse-only: no control takes focus.
@@ -16,12 +16,11 @@ const ROW_LAYER := &"layer"
 const ROW_ALIGNMENT := &"alignment"
 const ROW_SOURCE := &"source"
 ## The group ids, top to bottom. A group whose layer is not defined has no row. A group's id is also the kind of the sources it lists.
-## The context kinds (T-150 C) have no layer of their own: their group has a row when the project holds a source of that kind.
+## The context kinds (T-155): their layers are defined by the context field, and their group has a row when the project holds a source
+## of that kind.
 const GROUP_ORDER: Array[String] = ["track", "terrain", "imagery", "buildings", "vegetation", "water"]
 const CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water"]
 const CONTEXT_TITLES := {"buildings": "Buildings", "vegetation": "Vegetation", "water": "Water"}
-## The eye of a context row, disabled until the 3D view draws context objects (T-155).
-const CONTEXT_SHOW_TOOLTIP := "Not shown in the 3D view yet"
 const GROUP_TOOLTIPS := {
 	"terrain": "Where terrain sources overlap, the upper one is used: the finest first, your own files before online services, then the newest.",
 	"imagery": "Where imagery sources overlap, the upper one is used: the finest first, then the newest.",
@@ -36,6 +35,9 @@ const UPDATING_TEXT := {"terrain": "Updating terrain…", "imagery": "Updating i
 const HIDDEN_TOOLTIP := {
 	"terrain": "Hidden: left out of the terrain and the ground profile",
 	"imagery": "Hidden: left out of the draping",
+	"buildings": "Hidden: left out of the 3D view",
+	"vegetation": "Hidden: left out of the 3D view",
+	"water": "Hidden: left out of the 3D view",
 }
 const SURFACE_MODEL_LINE := "Surface model"
 const RESOLUTION_FORMAT := "Resolution %.2f m"
@@ -68,6 +70,8 @@ var _menu: PopupMenu
 var _field: TerrainField
 ## source_id -> {"kind": String, "phase": "call" or "listing", "before": int, "waited": float}: the shown changes not settled yet.
 var _pending: Dictionary = {}
+## The context sources whose eye waits for the backend's reply: no second request goes out until it returns (T-155 decision 2).
+var _context_eye_pending: Dictionary = {}
 var _menu_source_id := ""
 ## The eye icons drawn dimmed, by icon name and colour: a disabled eye is tinted once per colour, not on every row.
 var _dimmed_icons: Dictionary = {}
@@ -256,8 +260,6 @@ func press_eye(item: TreeItem) -> void:
 	var row_id := String(meta.get("id", ""))
 	match meta.get("kind", &""):
 		ROW_LAYER:
-			if CONTEXT_KINDS.has(row_id):
-				return
 			var layers := Session.layers()
 			layers.set_visible(row_id, not layers.is_visible(row_id))
 		ROW_SOURCE:
@@ -292,8 +294,10 @@ func _toggle_source(source_id: String) -> void:
 	if source.is_empty():
 		return
 	var kind := String(source.get("kind", ""))
-	# A context source's eye is disabled until the 3D view draws it (T-155): nothing to show or hide yet.
-	if CONTEXT_KINDS.has(kind) or _eye_blocked(kind):
+	if CONTEXT_KINDS.has(kind):
+		await _toggle_context_source(source)
+		return
+	if _eye_blocked(kind):
 		return
 	var before_shown := bool(source.get("shown", true))
 	_pending[source_id] = {"kind": kind, "phase": "call", "before": _revision_of(kind), "waited": 0.0}
@@ -317,6 +321,24 @@ func _toggle_source(source_id: String) -> void:
 		return
 	_pending[source_id]["phase"] = "listing"
 	_settled()
+
+
+## A context source's eye (T-155): the backend's `shown` flag is set, and the context field lists again from the source change. No
+## terrain listing is waited for, because a context source does not move the terrain revision. While the reply is pending the eye is
+## disabled and dimmed, as a blocked terrain eye is, and it returns to its state with the reply.
+func _toggle_context_source(source: Dictionary) -> void:
+	var source_id := String(source.get("id", ""))
+	if _context_eye_pending.has(source_id):
+		return
+	_context_eye_pending[source_id] = true
+	var before_shown := bool(source.get("shown", true))
+	_last_error = ""
+	_queue_rebuild()
+	var updated: Variant = await Session.update_source(source_id, {"shown": not before_shown})
+	_context_eye_pending.erase(source_id)
+	if updated == null:
+		EventBus.status_message.emit(_failure_sentence(String(source.get("name", ""))))
+	_queue_rebuild()
 
 
 ## The terrain field listed: a pending change of that kind settles once its revision differs from the one it started from. An entry
@@ -448,9 +470,7 @@ func _rebuild() -> void:
 	var alignments := Session.alignments()
 	var sources := Session.sources()
 	for group_id: String in GROUP_ORDER:
-		var layer := _layer_of(group_id)
-		if layer.is_empty():
-			layer = _context_layer_of(group_id, sources)
+		var layer := _context_layer_of(group_id, sources) if CONTEXT_KINDS.has(group_id) else _layer_of(group_id)
 		if not layer.is_empty():
 			_add_group(root, layer, alignments, sources)
 	_hint.visible = alignments.is_empty() and sources.is_empty()
@@ -480,8 +500,7 @@ func _add_group(root: TreeItem, layer: Dictionary, alignments: Array[Dictionary]
 		group.set_tooltip_text(0, String(GROUP_TOOLTIPS[group_id]))
 	if has_theme_font(GROUP_FONT_TOKEN, &"LayersPanel"):
 		group.set_custom_font(0, get_theme_font(GROUP_FONT_TOKEN, &"LayersPanel"))
-	var context := CONTEXT_KINDS.has(group_id)
-	_add_eye(group, shown, context, CONTEXT_SHOW_TOOLTIP if context else "")
+	_add_eye(group, shown, false)
 	if group_id == "track":
 		for index in alignments.size():
 			_add_alignment(group, alignments[index], index, not shown)
@@ -527,7 +546,7 @@ func _add_source(group: TreeItem, source: Dictionary, group_hidden: bool) -> voi
 	item.set_text(0, text)
 	item.set_metadata(0, {"kind": ROW_SOURCE, "id": source_id})
 	item.set_selectable(0, true)
-	_add_eye(item, shown, context or _eye_blocked(kind), CONTEXT_SHOW_TOOLTIP if context else "")
+	_add_eye(item, shown, _eye_blocked(kind) or _context_eye_pending.has(source_id))
 	item.set_tooltip_text(0, _source_tooltip(source))
 	if group_hidden:
 		item.set_custom_color(0, _colour(&"dimmed"))
@@ -557,14 +576,14 @@ func _source_tooltip(source: Dictionary) -> String:
 	return "\n".join(lines)
 
 
-## A context kind's group row, shown when the project holds a source of that kind (T-150 C). Empty for any other id, and for a kind
-## with no source.
+## A context kind's group row, shown when the project holds a source of that kind (T-150 C), with the visibility of its layer (T-155).
+## Empty for any other id, and for a kind with no source.
 func _context_layer_of(group_id: String, sources: Array[Dictionary]) -> Dictionary:
 	if not CONTEXT_KINDS.has(group_id):
 		return {}
 	for source: Dictionary in sources:
 		if String(source.get("kind", "")) == group_id:
-			return {"layer_id": group_id, "name": String(CONTEXT_TITLES[group_id]), "visible": true}
+			return {"layer_id": group_id, "name": String(CONTEXT_TITLES[group_id]), "visible": Session.layers().is_visible(group_id)}
 	return {}
 
 

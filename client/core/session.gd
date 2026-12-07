@@ -43,6 +43,12 @@ var _trainsets: Dictionary = {}
 ## a reply until a test releases it, and then return the envelope or `null`. A plain function keeps working. Nothing
 ## in the application sets it.
 var _terrain_request_override := Callable()
+## Test seam (T-155): `(method: String, params: Dictionary) -> IpcEnvelope or null`, asked first for `context.tiles` and
+## `context.mesh`, as the terrain seam is. Nothing in the application sets it.
+var _context_request_override := Callable()
+## The summary of the context object selected in the 3D view (T-155), kept while its selection lasts: `id`, `kind`, `source_name`
+## and the `context.mesh` object summary. Empty when no context object is selected.
+var _context_object: Dictionary = {}
 
 ## Whether the terrain's source boundaries are drawn (T-135 Part B): set by the shell from the user's setting, read
 ## by [TerrainField].
@@ -488,6 +494,59 @@ func fetch_imagery_tile(level: int, ix: int, iy: int, revision: int) -> IpcEnvel
 	var envelope := await _terrain_request("imagery.tile", params)
 	_report_terrain_failure(envelope)
 	return envelope
+
+
+## Coroutine. `context.tiles` for every context kind (T-155): the `IpcEnvelope` as the backend answered it, so the caller
+## reads `result.tiles` on `res`. `E_BUSY`, `E_NOT_FOUND`, `E_NO_PROJECT` and `E_NO_SESSION` are the caller's to handle and are
+## not reported; any other failure emits [signal EventBus.backend_error]. Always resolves.
+func fetch_context_tiles() -> IpcEnvelope:
+	var envelope := await _context_request("context.tiles", {})
+	_report_context_failure(envelope)
+	return envelope
+
+
+## Coroutine. `context.mesh` for one listed tile (T-155): on `res`, `result` holds the surfaces, the objects and the origin, and
+## `blobs` the arrays. A tile the backend refuses (`E_BAD_PARAMS`) is the caller's to mark, and is not reported. The other
+## errors are as for [method fetch_context_tiles].
+func fetch_context_mesh(kind: String, tx: int, ty: int) -> IpcEnvelope:
+	var envelope := await _context_request("context.mesh", {"kind": kind, "tx": tx, "ty": ty})
+	_report_context_failure(envelope)
+	return envelope
+
+
+## Test seam (T-155): see [member _context_request_override]. An invalid Callable restores the backend.
+func set_context_request_override(override: Callable) -> void:
+	_context_request_override = override
+
+
+func _context_request(method: String, params: Dictionary) -> IpcEnvelope:
+	if _context_request_override.is_valid():
+		var replaced: Variant = await _context_request_override.call(method, params)
+		if replaced is IpcEnvelope:
+			return replaced
+	return await Backend.request(method, params)
+
+
+func _report_context_failure(envelope: IpcEnvelope) -> void:
+	if envelope.type == "res":
+		return
+	var code := String(envelope.error.get("code", "E_INTERNAL"))
+	if code == "E_BUSY" or code == "E_NOT_FOUND" or code == "E_NO_PROJECT" or code == "E_NO_SESSION":
+		return
+	if code == "E_BAD_PARAMS" and envelope.method == "context.mesh":
+		return
+	EventBus.backend_error.emit(code, envelope.error.get("message", ""))
+
+
+## The context object selected in the 3D view (T-155), or an empty Dictionary. Its `id` is the selection's id.
+func context_object() -> Dictionary:
+	return _context_object
+
+
+## Selects a context object picked in the 3D view (T-155): keeps its summary and selects it as [constant SelectionState.KIND_CONTEXT].
+func select_context_object(info: Dictionary) -> void:
+	_context_object = info.duplicate(true)
+	_selection.select(SelectionState.KIND_CONTEXT, String(info.get("id", "")))
 
 
 ## Whether the terrain's source boundaries are drawn (T-135 Part B).
@@ -1010,6 +1069,8 @@ func _on_alignments_changed_selection() -> void:
 
 
 func _on_selection_changed() -> void:
+	if _selection.kind() != SelectionState.KIND_CONTEXT or _selection.id() != String(_context_object.get("id", "")):
+		_context_object = {}
 	EventBus.selection_changed.emit()
 
 

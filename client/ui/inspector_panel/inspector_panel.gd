@@ -13,6 +13,12 @@ signal remove_requested(source_id: String)
 const SUBJECT_PROJECT := &"project"
 const SUBJECT_ALIGNMENT := &"alignment"
 const SUBJECT_SOURCE := &"source"
+const SUBJECT_CONTEXT := &"context"
+const CONTEXT_HEADINGS := {"buildings": "Building", "vegetation": "Vegetation", "water": "Water"}
+const CONTEXT_KIND_NAMES := {"buildings": "Buildings", "vegetation": "Vegetation", "water": "Water"}
+const FOOT_CAPTION := "Foot elevation"
+const ROOF_CAPTION := "Roof elevation"
+const GUID_CAPTION := "GUID"
 
 const NO_VALUE := "—"
 const NOT_SET := "Not set"
@@ -250,6 +256,8 @@ func _rebuild() -> void:
 			_build_alignment(id)
 		SUBJECT_SOURCE:
 			_build_source(id)
+		SUBJECT_CONTEXT:
+			_build_context()
 		_:
 			_build_project()
 	_build_details(kind, id)
@@ -263,6 +271,12 @@ func _heading_text() -> String:
 			return "Alignment"
 		SUBJECT_SOURCE:
 			return HEADINGS.get(String(_source_by_id(_subject_id).get("kind", "")), "Source")
+		SUBJECT_CONTEXT:
+			var info := Session.context_object()
+			var subclass := String(info.get("subclass", ""))
+			if not subclass.is_empty():
+				return subclass.capitalize()
+			return CONTEXT_HEADINGS.get(String(info.get("kind", "")), "Context object")
 	return "Project"
 
 
@@ -341,8 +355,67 @@ func _build_source(id: String) -> void:
 		_add_row(&"read_only_note", "", _hint_label(READ_ONLY_PREFIX + ", ".join(named) + "."))
 
 
+## The card of a context object picked in the 3D view (T-155): its kind, subclass, source, the height in words for a building, its
+## levels and its GUID. A context object has no Details.
+func _build_context() -> void:
+	var info := Session.context_object()
+	var kind := String(info.get("kind", ""))
+	_add_row(&"kind", "Kind", _value_label(CONTEXT_KIND_NAMES.get(kind, kind)))
+	var subclass := String(info.get("subclass", ""))
+	if not subclass.is_empty():
+		_add_row(&"subclass", "Subclass", _value_label(subclass))
+	var source_name := String(info.get("source_name", ""))
+	var source_value := _value_label(source_name if not source_name.is_empty() else UNNAMED_SOURCE)
+	source_value.tooltip_text = source_name
+	_add_row(&"source", "Source", source_value)
+	if kind == "buildings":
+		_add_row(&"height", "", _value_label(height_text(info)))
+		_add_row(&"foot_y", FOOT_CAPTION, _value_label(_number_text(_elevation(info.get("foot_y")), "%.2f m")))
+		_add_row(&"roof_y", ROOF_CAPTION, _value_label(_number_text(_elevation(info.get("roof_y")), "%.2f m")))
+	_add_id_row(&"guid", GUID_CAPTION, String(info.get("id", "")))
+
+
+## A height above the base point, as the elevation above the height datum the card shows (T-155 decision 6): the base point's
+## height is added. A missing height stays missing.
+static func _elevation(relative: Variant) -> Variant:
+	if relative == null:
+		return null
+	return float(relative) + Origin.base_point().z
+
+
+## A building's height in words (T-155): the rule and its evidence. A plain text, as the Inspector shows its other values.
+static func height_text(info: Dictionary) -> String:
+	var height := "Height %.1f m" % float(info.get("height_m", 0.0))
+	var inputs: Dictionary = info.get("inputs", {})
+	match String(info.get("height_rule", "")):
+		"attribute":
+			return "%s: from the source's height attribute (%s = %s)" % [height, inputs.get("attribute", ""), _value_text(inputs.get("value"))]
+		"surface":
+			return "%s: measured from the surface model (%d of %d samples)" % [
+				height, int(inputs.get("valid_samples", 0)), int(inputs.get("samples", 0)),
+			]
+		"floors":
+			return "%s: from the number of floors (%d × %s m)" % [
+				height, int(inputs.get("floors", 0)), _value_text(inputs.get("storey_m", 0.0)),
+			]
+		"default":
+			return "%s: a default; the source gives no height" % height
+	return height
+
+
+## A value of a height rule as the card shows it: a number without the zeros after its point, and a text as it is.
+static func _value_text(value: Variant) -> String:
+	if value == null:
+		return NO_VALUE
+	if value is float or value is int:
+		return _plain(float(value))
+	return String(value)
+
+
 ## The Details below the rows: the toggle, then the rows of the shown subject's detail when they are open.
 func _build_details(kind: StringName, id: String) -> void:
+	if kind == SUBJECT_CONTEXT:
+		return
 	_details_button = Button.new()
 	_details_button.name = "DetailsToggle"
 	_details_button.focus_mode = Control.FOCUS_NONE
@@ -901,6 +974,9 @@ func _resolve_subject() -> Array:
 		return [SUBJECT_ALIGNMENT, selection.id()]
 	if selection.kind() == SelectionState.KIND_SOURCE and not _source_by_id(selection.id()).is_empty():
 		return [SUBJECT_SOURCE, selection.id()]
+	var context_id := String(Session.context_object().get("id", ""))
+	if selection.kind() == SelectionState.KIND_CONTEXT and not context_id.is_empty() and context_id == selection.id():
+		return [SUBJECT_CONTEXT, context_id]
 	return [SUBJECT_PROJECT, ""]
 
 

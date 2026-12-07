@@ -1338,3 +1338,34 @@ func test_the_shell_mounts_the_inspector_in_the_right_dock_and_hides_its_placeho
 	assert_object(panel).is_not_null()
 	assert_bool(panel.is_inside_tree()).is_true()
 	assert_str(panel.heading().text).is_equal("Project")
+
+
+func test_a_picked_building_shows_its_card_with_its_height_in_words_and_no_details() -> void:
+	var before := Origin.base_point()
+	Origin.set_base_point(-746250.0, -1025000.0, 178.5)
+	var panel := await _make_panel()
+	Session.select_context_object({
+		"id": "b-1", "kind": "buildings", "subclass": "house", "source_id": "b-harbour", "source_name": "Harbour blocks",
+		"height_m": 12.0, "height_rule": "floors", "foot_y": 0.5, "roof_y": 12.5,
+		"inputs": {"floors": 4, "storey_m": 3.0, "attribute": "building:levels", "value": "4"},
+	})
+	await _settle()
+	assert_str(String(panel.subject())).is_equal("context")
+	assert_str(panel.subject_id()).is_equal("b-1")
+	# The heading names the subclass; the Kind row keeps the kind.
+	assert_str(panel.heading().text).is_equal("House")
+	assert_str(_label_text(panel, &"kind")).is_equal("Buildings")
+	assert_str(_label_text(panel, &"subclass")).is_equal("house")
+	assert_str(_label_text(panel, &"source")).is_equal("Harbour blocks")
+	assert_str((panel.field(&"source") as Label).tooltip_text).is_equal("Harbour blocks")
+	assert_str(_label_text(panel, &"height")).is_equal("Height 12.0 m: from the number of floors (4 × 3 m)")
+	# The rows give elevations above the height datum: the card's relative heights plus the base point's height (T-155 decision 6).
+	assert_str(InspectorPanel.FOOT_CAPTION).is_equal("Foot elevation")
+	assert_str(_label_text(panel, &"foot_y")).is_equal("179.00 m")
+	assert_str(_label_text(panel, &"roof_y")).is_equal("191.00 m")
+	assert_str(_line_text(panel, &"guid")).is_equal("b-1")
+	Session.selection().clear()
+	await _settle()
+	assert_str(String(panel.subject())).is_equal("project")
+	assert_dict(Session.context_object()).is_empty()
+	Origin.set_base_point(before.x, before.y, before.z)

@@ -1,4 +1,5 @@
 import json
+import multiprocessing
 import shutil
 from pathlib import Path
 
@@ -37,6 +38,18 @@ def skip_project_state_events(monkeypatch):
 
     monkeypatch.setattr(ClientConnection, "recv", recv)
     monkeypatch.setattr(ClientConnection, "recv_unfiltered", unfiltered, raising=False)
+
+
+@pytest.fixture(autouse=True)
+def no_child_process_outlives_its_test():
+    """A job child (`io/jobs.py`, T-151 B) is joined before its call returns. A child still alive after a test
+    is killed here, and the test fails."""
+    yield
+    leftover = multiprocessing.active_children()
+    for child in leftover:
+        child.kill()
+        child.join(5)
+    assert not leftover, f"child processes outlived their test: {[child.pid for child in leftover]}"
 
 
 @pytest.fixture(autouse=True)

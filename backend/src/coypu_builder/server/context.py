@@ -14,6 +14,7 @@ the handlers pass in.
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from math import floor
@@ -32,6 +33,9 @@ from coypu_builder.io.mesh.terrain_tiles import tile_bounds, tile_edge
 MAX_FRAME_BYTES = 15 * 1024 * 1024  # a frame over this is refused: the client's receive buffer is 16 MiB
 FEATURE_HEADER_BYTES = 256  # an estimate of one feature's share of the JSON header, checked before the drape
 INDEX_OFF_LOOP_FEATURES = 5_000  # an index of more features is built in a worker thread
+ALIGNMENT_KINDS = frozenset(
+    {SourceKind.VEGETATION.value}
+)  # the kinds whose meshes follow the alignments (T-152)
 # Upper bounds for the frame of `context.mesh`, per vertex and per feature, before anything is built. A wall
 # takes 4 vertices (24 bytes each: a position and a normal) and 6 indices (4 bytes each) per edge, one edge
 # per vertex at most: 120 bytes. A roof takes 3 vertices (24 bytes) and 3 indices (12 bytes) per triangle,
@@ -69,6 +73,8 @@ class TileEntry:
     features: tuple[ContextFeature, ...]
     vertices: int
     estimate: int  # the arrays and the header share of the frame, before the drape
+    digest: str  # what `context.tiles` reports for the tile; see `_tile_digest`
+    origin: tuple[float, float, float]  # the tile's origin in Godot axes; see `tile_origin`
 
     def items(self, kind: SourceKind) -> tuple[ContextItem, ...]:
         return tuple(
@@ -160,9 +166,14 @@ def frame_estimate(features: Sequence[ContextFeature]) -> int:
     return tile_bytes(features) + FEATURE_HEADER_BYTES * len(features)
 
 
-def build_index(entries: Sequence[tuple[str, object]]) -> ContextIndex:
+def build_index(entries: Sequence[tuple[str, object]], stamp: tuple) -> ContextIndex:
     """The tile index of the context sources among `entries`. It reads the entries it is given and nothing
-    else, so it may run in a worker thread. A hidden or unavailable source takes no part (T-157)."""
+    else, so it may run in a worker thread. A hidden or unavailable source takes no part (T-157). `stamp` is
+    the terrain revision and the base point, which every tile's digest covers (see `_tile_digest`). The base
+    point also places each tile's origin, which is computed here once per index and not per listing."""
+    _terrain_revision, base = stamp
+    base = base or BasePoint(0.0, 0.0, 0.0)
+    generations = {str(source_id): entry.generation for source_id, entry in entries}
     buckets: dict[tuple[str, int, int], tuple[list[str], list[str], list[ContextFeature]]] = {}
     for source_id, entry in entries:
         source_kind = entry.dataset.kind
@@ -184,15 +195,61 @@ def build_index(entries: Sequence[tuple[str, object]]) -> ContextIndex:
         order = sorted(range(len(features)), key=lambda index: _GEOMETRY_RANK[features[index].geometry])
         served = tuple(features[index] for index in order)
         vertices = sum(feature.vertex_count for feature in served)
+        served_ids = tuple(str(ids[index]) for index in order)
+        served_sources = tuple(str(sources[index]) for index in order)
         tiles[key] = TileEntry(
-            ids=tuple(str(ids[index]) for index in order),
-            source_ids=tuple(str(sources[index]) for index in order),
+            ids=served_ids,
+            source_ids=served_sources,
             features=served,
             vertices=vertices,
             estimate=frame_estimate(served),
+            digest=_tile_digest(key, stamp, served_ids, served_sources, generations),
+            origin=tile_origin(base, key[1], key[2]),
         )
     listed = sorted(tiles, key=lambda key: (CONTEXT_ORDER.index(key[0]), key[2], key[1]))
     return ContextIndex(tiles=tiles, ordered=tuple(listed))
+
+
+def _tile_digest(
+    key: tuple[str, int, int],
+    stamp: tuple,
+    ids: tuple[str, ...],
+    source_ids: tuple[str, ...],
+    generations: Mapping[str, int],
+) -> str:
+    """The digest of one tile: what its mesh depends on. It covers the tile, the terrain revision and the base
+    point of `stamp`, and each of its features with its source and that source's generation. A hidden source
+    takes its features out of their tiles, so only the tiles that held them change (T-155, decision 5)."""
+    members = tuple(
+        (identifier, source_id, generations[source_id])
+        for identifier, source_id in zip(ids, source_ids, strict=True)
+    )
+    return hashlib.sha256(repr((key, stamp, members)).encode("utf-8")).hexdigest()
+
+
+def alignment_token(stamp: tuple) -> str:
+    """A short digest of the alignments' stamp (`ProjectState.alignment_stamp`). It changes when an alignment
+    is added, removed or replaced, and not when one is renamed (a rename keeps its generation)."""
+    return hashlib.sha256(repr(stamp).encode("utf-8")).hexdigest()[:16]
+
+
+def listed_digest(digest: str, kind: str, token: str) -> str:
+    """The digest a client sees for a tile listed by `context.tiles`. For a kind whose mesh follows the
+    alignments (`ALIGNMENT_KINDS`) it also covers the alignments' token, so a changed alignment changes the
+    digest a client compares; the other kinds keep the tile's own digest."""
+    if kind not in ALIGNMENT_KINDS:
+        return digest
+    return hashlib.sha256((digest + token).encode("utf-8")).hexdigest()
+
+
+def tile_origin(base: BasePoint, tx: int, ty: int) -> tuple[float, float, float]:
+    """The south-west corner of tile (tx, ty), in Godot axes relative to the base point: the origin of the
+    tile's node, of its draped arrays and of its mesh (`context.tiles`, `context.tile`, `context.mesh`)."""
+    edge = tile_edge(0)
+    origin = points_to_godot(
+        np.array([[tx * edge, ty * edge, base.height]], dtype=np.float64), base, dtype=np.float64
+    )[0]
+    return (float(origin[0]), float(origin[1]), float(origin[2]))
 
 
 def drape_tile(
@@ -301,14 +358,10 @@ def mesh_context(
 ) -> MeshContext:
     """What a mesh builder gets for tile (tx, ty): the stack, the base point, the tile's origin and bounds,
     and the monotonic time after which it stops (None for no limit)."""
-    edge = tile_edge(0)
-    origin = points_to_godot(
-        np.array([[tx * edge, ty * edge, base.height]], dtype=np.float64), base, dtype=np.float64
-    )[0]
     return MeshContext(
         stack=stack,
         base=base,
-        origin=(float(origin[0]), float(origin[1]), float(origin[2])),
+        origin=tile_origin(base, tx, ty),
         bounds=tile_bounds(0, tx, ty),
         alignments=tuple(alignments),
         settings=settings,

@@ -97,7 +97,7 @@ class InspectReport:
     format_id: str
     kind: SourceKind
     declared_crs: str | None
-    extent: tuple[float, float, float, float] | None  # in the declared CRS, or raw coordinates if none
+    extent: tuple[float, float, float, float] | None  # east first, in the declared CRS, or raw if none
     counts: Mapping[str, int]  # e.g. {"points": 433396}
     suggested: ImportSettings
     licence_hint: str | None

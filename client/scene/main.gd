@@ -69,6 +69,7 @@ var _corridor_alignment_id := ""
 var _camera_manager: CameraManager
 var _view_capture: ViewCapture  # answers the backend's screenshot requests (T-146, Part B)
 var _terrain: TerrainField
+var _context: ContextField
 
 var _timeline: TimelineState
 var _playback: PlaybackController
@@ -221,6 +222,9 @@ func _ready() -> void:
 	define_terrain_layer(_shell.settings())
 	_terrain.set_camera(_camera_manager.active_camera())
 	_shell.bind_terrain_field(_terrain)
+	_context = ContextField.new()
+	_world.add_child(_context)
+	_context.set_camera(_camera_manager.active_camera())
 	_camera_manager.mode_changed.connect(_on_camera_mode_changed)
 	wire_diagnostics(_corridor, _shell)
 
@@ -285,11 +289,12 @@ static func apply_render_to(viewport: SubViewport, settings: UserSettings) -> vo
 
 
 ## The see-through flavour follows the 3D viewport's anti-aliasing (T-144 B review item 3): alpha-to-coverage when MSAA is on, alpha hash
-## when it is off. The terrain and the sleepers recompile once when it changes. The capture driver calls it after a shot's own MSAA.
+## when it is off. The terrain, the sleepers and the context objects recompile once when it changes. The capture driver calls it after a shot's own MSAA.
 static func sync_coverage(viewport: SubViewport) -> void:
 	var coverage := viewport.msaa_3d != Viewport.MSAA_DISABLED
 	TerrainMaterial.use_coverage(coverage)
 	SleeperField.use_coverage(coverage)
+	ContextMaterials.use_coverage(coverage)
 
 
 ## The view mode `viewport` draws, for the capture manifest (T-144 A): wireframe when its debug draw is the wireframe, else realistic.
@@ -366,6 +371,7 @@ func is_scene_ready() -> bool:
 
 func _on_camera_mode_changed(_mode: CameraManager.Mode) -> void:
 	_terrain.set_camera(_camera_manager.active_camera())
+	_context.set_camera(_camera_manager.active_camera())
 
 
 ## The terrain's opacity reaches every terrain material through one global (T-144 B), written when its layer changes, not every frame.

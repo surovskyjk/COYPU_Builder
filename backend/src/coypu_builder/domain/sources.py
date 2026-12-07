@@ -14,10 +14,13 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from coypu_builder.domain.model.ids import EntityId, new_id
+from coypu_builder.domain.vegetation import NEAR_BAND_M, TREE_SPACING_M
 
 COORDINATE_ORDERS = ("auto", "EN", "NE")
 MAX_CORRIDOR_BUFFER_M = 5000.0
 MAX_ATTRIBUTE_NAME_LEN = 64  # the longest attribute name a source may name (buildings, `domain/context.py`)
+MAX_NEAR_BAND_M = 1000.0  # vegetation (T-152): the band near the track, 0 to this
+TREE_SPACING_RANGE_M = (3.0, 30.0)  # vegetation (T-152): the spacing of the trees in a woodland
 
 
 class SourceKind(StrEnum):
@@ -92,11 +95,23 @@ class ImportSettings:
     # `domain/buildings.py` are tried in order.
     height_attribute: str | None = None
     floors_attribute: str | None = None
+    # Vegetation (T-152): the band of the track where woodland becomes trees, and the tree spacing in it.
+    near_band_m: float = NEAR_BAND_M
+    tree_spacing_m: float = TREE_SPACING_M
 
     def __post_init__(self) -> None:
         if self.coordinate_order not in COORDINATE_ORDERS:
             raise ValueError(
                 f"coordinate_order must be one of {COORDINATE_ORDERS}, got '{self.coordinate_order}'"
+            )
+        if not (math.isfinite(self.near_band_m) and 0.0 <= self.near_band_m <= MAX_NEAR_BAND_M):
+            raise ValueError(
+                f"near_band_m must be between 0 and {MAX_NEAR_BAND_M:g} m, got {self.near_band_m}"
+            )
+        low, high = TREE_SPACING_RANGE_M
+        if not (math.isfinite(self.tree_spacing_m) and low <= self.tree_spacing_m <= high):
+            raise ValueError(
+                f"tree_spacing_m must be between {low:g} and {high:g} m, got {self.tree_spacing_m}"
             )
         for name in ("height_attribute", "floors_attribute"):
             value = getattr(self, name)

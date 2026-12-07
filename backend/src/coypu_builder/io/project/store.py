@@ -108,6 +108,7 @@ ALLOWED_SUFFIXES = frozenset(
         ".tif",
         ".tiff",
         ".xml",
+        ".gml",
         ".zip",
         ".landxml",
         ".wmts",

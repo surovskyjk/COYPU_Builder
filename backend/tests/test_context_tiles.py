@@ -489,6 +489,37 @@ async def test_a_read_scope_connection_may_call_both_context_methods(server_url,
         assert tile.type == "res", tile.error
 
 
+async def test_a_hidden_context_source_stays_hidden_after_save_and_open(server_url, tmp_path):
+    """T-155 review, decision 2: a hidden source survives a save and open (the backend stores its `shown`)."""
+    buildings, water = _scene(tmp_path)
+    target = tmp_path / "project.coypub"
+    async with connect(server_url) as ws:
+        await _open(ws)
+        imported = await _import(ws, "i1", "buildings", buildings)
+        await _import(ws, "i2", "water", water)
+        hidden, _ = await _call(
+            ws, "h", "source.update", {"source_id": imported["source_id"], "shown": False}
+        )
+        assert hidden.type == "res", hidden.error
+        saved, _ = await _call(ws, "s", "project.save", {"path": str(target)})
+        assert saved.type == "res", saved.error
+        opened, _ = await _call(ws, "o", "project.open", {"path": str(target)})
+        assert opened.type == "res", opened.error
+        listed, _ = await _call(ws, "t", "context.tiles", {})
+        keys = {(tile["kind"], tile["tx"], tile["ty"]) for tile in listed.result["tiles"]}
+        assert not any(kind == "buildings" for kind, _tx, _ty in keys)
+        assert ("water", -1457, -2004) in keys
+        sources, _ = await _call(ws, "l", "source.list", {})
+        shown = {source["id"]: source["shown"] for source in sources.result["sources"]}
+        assert shown[imported["source_id"]] is False
+
+
+def _without_digest(tiles: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The listed tiles without their digests. A reopen renews the sources' generations, which the digest
+    covers: the tiles, origins and counts must still match, and the client refetches each tile once."""
+    return [{key: value for key, value in tile.items() if key != "digest"} for tile in tiles]
+
+
 async def test_a_context_source_survives_save_and_open_with_its_guids_and_tiles(server_url, tmp_path):
     buildings, water = _scene(tmp_path)
     target = tmp_path / "project.coypub"
@@ -513,7 +544,7 @@ async def test_a_context_source_survives_save_and_open_with_its_guids_and_tiles(
         opened, _ = await _call(ws, "o", "project.open", {"path": str(target)})
         assert opened.type == "res", opened.error
         listed_after, _ = await _call(ws, "t2", "context.tiles", {})
-        assert listed_after.result == listed.result
+        assert _without_digest(listed_after.result["tiles"]) == _without_digest(listed.result["tiles"])
         for info in listed_after.result["tiles"]:
             reply, tail = await _call(
                 ws, f"g{info['kind']}{info['tx']}{info['ty']}", "context.tile",
@@ -995,3 +1026,162 @@ async def test_a_large_index_is_built_off_the_loop_and_warm_calls_stay_fast(monk
     assert warm_tiles < 0.05, f"a warm context.tiles took {warm_tiles:.3f} s"
     assert warm_tile < 0.05, f"a warm context.tile took {warm_tile:.3f} s"
     assert handlers.DISPATCH["session.ping"] is handlers.handle_session_ping
+
+
+def test_a_tile_digest_changes_with_its_stamp_or_its_sources_generation_and_not_otherwise():
+    project = _context_project([_point(TILE_E + 5.0, TILE_N + 5.0)])
+    key = ("buildings", -1458, -2002)
+    entries = list(project.sources.items())
+    digest = context_module.build_index(entries, (1, BASE)).tiles[key].digest
+    assert context_module.build_index(entries, (1, BASE)).tiles[key].digest == digest
+    assert context_module.build_index(entries, (2, BASE)).tiles[key].digest != digest
+    moved = BasePoint(BASE.easting + 1.0, BASE.northing, BASE.height)
+    assert context_module.build_index(entries, (1, moved)).tiles[key].digest != digest
+    entry = project.sources["src"]
+    project.sources["src"] = SourceEntry(entry.dataset, dict(entry.payloads))
+    renewed = list(project.sources.items())
+    assert context_module.build_index(renewed, (1, BASE)).tiles[key].digest != digest
+
+
+def _named_points(label: str, *rows: tuple[float, float]) -> dict[str, Any]:
+    return _collection(
+        [
+            {
+                "type": "Feature",
+                "id": f"{label}{i}",
+                "geometry": {"type": "Point", "coordinates": [e, n]},
+                "properties": {"name": f"{label}{i}"},
+            }
+            for i, (e, n) in enumerate(rows)
+        ]
+    )
+
+
+async def _listing(ws) -> dict[tuple[str, int, int], dict[str, Any]]:
+    reply, _ = await _call(ws, "t", "context.tiles", {})
+    assert reply.type == "res", reply.error
+    return {(tile["kind"], tile["tx"], tile["ty"]): tile for tile in reply.result["tiles"]}
+
+
+async def test_a_warm_listing_computes_no_tile_origin_and_no_point_transform(monkeypatch):
+    project = _context_project([_point(TILE_E + 5.0, TILE_N + 5.0), _point(TILE_E + 600.0, TILE_N + 5.0)])
+    project.base_point = BASE
+    session = _session(project)
+    await handlers.handle_context_tiles(session, {})  # the cold listing builds the index and its origins
+    calls = {"tile_origin": 0, "points_to_godot": 0}
+    real_tile_origin = context_module.tile_origin
+    real_points_to_godot = context_module.points_to_godot
+
+    def counted_tile_origin(base: BasePoint, tx: int, ty: int) -> tuple[float, float, float]:
+        calls["tile_origin"] += 1
+        return real_tile_origin(base, tx, ty)
+
+    def counted_points_to_godot(*args: Any, **kwargs: Any) -> Any:
+        calls["points_to_godot"] += 1
+        return real_points_to_godot(*args, **kwargs)
+
+    monkeypatch.setattr(context_module, "tile_origin", counted_tile_origin)
+    monkeypatch.setattr(context_module, "points_to_godot", counted_points_to_godot)
+    monkeypatch.setattr(handlers, "points_to_godot", counted_points_to_godot)
+    context_module.build_index(list(project.sources.items()), (0, BASE))
+    assert calls["tile_origin"] >= 2, "the counters must see an index build, or the warm check proves nothing"
+    calls.update(tile_origin=0, points_to_godot=0)
+    reply, _ = await handlers.handle_context_tiles(session, {})
+    assert len(reply["tiles"]) == 2
+    assert calls == {"tile_origin": 0, "points_to_godot": 0}
+
+
+async def test_a_new_terrain_revision_changes_every_digest_and_keeps_every_origin():
+    project = _context_project([_point(TILE_E + 5.0, TILE_N + 5.0), _point(TILE_E + 600.0, TILE_N + 5.0)])
+    project.base_point = BASE
+    session = _session(project)
+    first, _ = await handlers.handle_context_tiles(session, {})
+    revision = project.terrain_cache().revision
+    project.invalidate_terrain()
+    assert project.terrain_cache().revision != revision
+    second, _ = await handlers.handle_context_tiles(session, {})
+    before = {(tile["kind"], tile["tx"], tile["ty"]): tile for tile in first["tiles"]}
+    after = {(tile["kind"], tile["tx"], tile["ty"]): tile for tile in second["tiles"]}
+    assert before.keys() == after.keys()
+    assert len(before) == 2
+    for key, tile in before.items():
+        assert after[key]["digest"] != tile["digest"], (
+            f"tile {key}: a new terrain revision must change its digest"
+        )
+        assert after[key]["origin"] == tile["origin"]
+
+
+async def test_with_a_base_point_the_listed_origin_is_the_context_mesh_origin(server_url, tmp_path):
+    e0, n0 = 512.0 * -1458, 512.0 * -2004
+    alpha = write_geojson(
+        tmp_path / "alpha.geojson",
+        _named_points("a", (e0 + 40.0, n0 + 40.0), (e0 + 512.0 + 40.0, n0 + 40.0)),
+    )
+    tile = ("buildings", -1458, -2004)
+    neighbour = ("buildings", -1457, -2004)
+    async with connect(server_url) as ws:
+        await _open(ws)
+        # A base point 100 m north-east of the corner: the origins must follow it.
+        reply, _ = await _call(
+            ws,
+            "b",
+            "project.new",
+            {
+                "crs": "EPSG:5514",
+                "base_point": {"easting": e0 + 100.0, "northing": n0 + 100.0, "height": 150.0},
+            },
+        )
+        assert reply.type == "res", reply.error
+        await _import(ws, "i1", "buildings", alpha)
+        listing = await _listing(ws)
+        assert {tile, neighbour} <= set(listing)
+        assert list(listing[tile]["origin"]) == pytest.approx([-100.0, 0.0, 100.0])
+        for key in (tile, neighbour):
+            mesh, _ = await _call(ws, "m", "context.mesh", {"kind": "buildings", "tx": key[1], "ty": key[2]})
+            assert mesh.type == "res", mesh.error
+            assert list(mesh.result["origin"]) == list(listing[key]["origin"]), (
+                f"tile {key}: origins disagree"
+            )
+
+
+async def test_hiding_one_source_changes_only_the_digests_of_its_tiles(server_url, tmp_path):
+    e0, n0 = 512.0 * -1458, 512.0 * -2004
+    only_alpha = ("buildings", -1458, -2004)  # alpha's features alone
+    shared = ("buildings", -1457, -2004)  # one feature of alpha and one of beta
+    only_beta = ("buildings", -1458, -2003)  # beta's features alone
+    alpha = write_geojson(
+        tmp_path / "alpha.geojson",
+        _named_points("a", (e0 + 40.0, n0 + 40.0), (e0 + 300.0, n0 + 60.0), (e0 + 512.0 + 40.0, n0 + 40.0)),
+    )
+    beta = write_geojson(
+        tmp_path / "beta.geojson",
+        _named_points("b", (e0 + 512.0 + 100.0, n0 + 40.0), (e0 + 40.0, n0 + 512.0 + 40.0)),
+    )
+    async with connect(server_url) as ws:
+        await _open(ws)
+        source_alpha = (await _import(ws, "i1", "buildings", alpha))["source_id"]
+        await _import(ws, "i2", "buildings", beta)
+        before = await _listing(ws)
+        assert {only_alpha, shared, only_beta} <= set(before)
+        for key in (only_alpha, shared):
+            origin = tuple(before[key]["origin"])
+            mesh, _ = await _call(ws, "m", "context.mesh", {"kind": "buildings", "tx": key[1], "ty": key[2]})
+            assert mesh.type == "res", mesh.error
+            assert tuple(mesh.result["origin"]) == origin, f"tile {key}: the listing and the mesh disagree"
+        assert all(tile["edge_m"] == 512.0 for tile in before.values())
+
+        hidden, _ = await _call(ws, "h", "source.update", {"source_id": source_alpha, "shown": False})
+        assert hidden.type == "res", hidden.error
+        after = await _listing(ws)
+        assert only_alpha not in after, "a tile with no visible feature is not listed"
+        assert after[only_beta]["digest"] == before[only_beta]["digest"]
+        assert after[shared]["digest"] != before[shared]["digest"]
+        changed = {key for key in before if key in after and after[key]["digest"] != before[key]["digest"]}
+        assert changed == {shared}
+
+        shown, _ = await _call(ws, "s", "source.update", {"source_id": source_alpha, "shown": True})
+        assert shown.type == "res", shown.error
+        restored = await _listing(ws)
+        assert {key: tile["digest"] for key, tile in restored.items()} == {
+            key: tile["digest"] for key, tile in before.items()
+        }

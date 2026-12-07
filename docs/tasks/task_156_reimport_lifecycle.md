@@ -269,3 +269,25 @@ class ObjectOverride:
   - each crafted-row check;
   - (Part B) the fly-to target;
   - (Part B) the warning clearing.
+
+## Notes from T-154 (architect, 2026-12-07)
+
+1. **The Overpass endpoint is never stored** (T-154 C, launch note 1). A user's Overpass URL may carry a key, so:
+   - the stored query of an `osm-overpass` source holds no endpoint;
+   - re-running a provider source on open (T-145 A2) and every re-import take the endpoint from the client,
+     out of the user's Settings.
+
+   T-156 A therefore needs a way for the client to give the backend the endpoint before the backend re-runs
+   the provider queries on open:
+   - either a session-level setting the client sends after `hello`;
+   - or a parameter of the open and re-import methods.
+
+   Whichever is chosen, the same privacy rule holds: never stored, never logged, and messages show the scheme
+   and host only.
+2. **A building with parts** (T-154 B decisions): its parts are the features, keyed by their own `gml:id`s.
+   - If ČÚZK later remodels a building into parts, the re-import reports the building as removed and the
+     parts as added.
+   - The change report should make that readable, for example by grouping the parts under the `building`
+     attribute.
+   - An override the user made on the building is then reported as orphaned, as T-156 already specifies for a
+     removed object.

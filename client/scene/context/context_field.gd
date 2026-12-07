@@ -1,0 +1,508 @@
+class_name ContextField
+extends Node3D
+## The context scene (T-155, Part A and the review's decisions): streams the backend's context tiles around the active camera
+## (`context.tiles` and `context.mesh`), draws them as one layer per kind, and tints the object the picker selected.
+##
+## Division of labour, as in [TerrainField] (ADR 0007: no RPC from `_process`):
+## - `_process` selects the listed tiles within [constant CONTEXT_RANGE_M] of the camera, nearest first, at most [constant
+##   MAX_CONTEXT_TILES] of each kind. It queues the ones it lacks, never for a hidden kind, attaches up to [constant ATTACH_PER_FRAME]
+##   finished jobs, frees the least recently used tiles of a kind beyond the cap and shows the selected tiles of the shown kinds. It
+##   sends no request.
+## - A listing coroutine lists `context.tiles` when asked. Two fetch lanes request `context.mesh` for the queue, so at most
+##   [constant MAX_REQUESTS] are in flight. `E_BUSY` and `E_TIMEOUT` wait out an exponential backoff.
+## - A finished reply goes to a `WorkerThreadPool` task ([method ContextTile.build_job]); the `ArrayMesh`es and the nodes are made
+##   on the main thread when the field attaches the tile.
+##
+## The listing gives each tile its origin, edge and digest (`ContextTileInfo`, the backend's fingerprint of the tile's mesh). A tile is
+## refetched only when its digest differs from the one it was drawn with, so a re-list that changes one source fetches only the tiles
+## of that source. A tile of an older revision stays on screen until its replacement attaches. A (tile, kind) the backend refuses
+## (`E_BAD_PARAMS`) is marked refused and is not requested again until the next listing.
+##
+## Picking is in [ContextPicker]: it selects the object under a click, and the field tints the selected object's tile.
+##
+## Layers: one layer per kind in `Session.layers()` ([constant KINDS]), defined here. A hidden kind's tiles are not drawn and are
+## not requested.
+
+const KINDS: Array[String] = ["buildings", "vegetation", "water"]
+const CONTEXT_TITLES := {"buildings": "Buildings", "vegetation": "Vegetation", "water": "Water"}
+const CONTEXT_RANGE_M := 2500.0
+const ATTACH_PER_FRAME := 2
+const MAX_CONTEXT_TILES := 96
+const MAX_REQUESTS := 2
+const BUSY_BACKOFF_START_SEC := 0.1
+const BUSY_BACKOFF_MAX_SEC := 2.0
+const IDLE_POLL_SEC := 0.05
+
+## The tiles the field may attach at once, per kind (a test lowers it).
+var max_tiles := MAX_CONTEXT_TILES
+## The range of the selection in metres (a test changes it).
+var range_m := CONTEXT_RANGE_M
+
+var _camera: Camera3D
+var _listed: Dictionary = {}          # key Vector3i(kind index, tx, ty) -> {origin, edge_m, digest}, from the last listing
+var _revision := -1                   # the listing revision, -1 before the first listing
+var _terrain_revision := -1           # the terrain revision the context was last listed against
+var _tiles: Dictionary = {}           # key -> ContextTile, attached
+var _last_used: Dictionary = {}       # key -> frame of the last selection that wanted it; the keys are the attached tiles
+var _selected: Dictionary = {}        # key -> true for the tiles the selection wants this frame
+var _pending: Dictionary = {}         # key -> true from the request until attached or dropped
+var _refused: Dictionary = {}         # key -> true after a refusal or a failure, until the next listing
+var _refusal_shown := 0               # the refused building tiles the status bar's refusal message counts
+var _request_queue: Array[Vector3i] = []
+var _ready_queue: Array = []          # finished jobs, in completion order, waiting to attach
+var _jobs: Dictionary = {}            # WorkerThreadPool task id -> job, until the task completes
+var _highlighted := false             # a picked object's tile is tinted
+var _highlight_key := Vector3i.ZERO
+var _highlight_object := -1
+var _relist_wanted := true
+var _listing := false
+var _busy_streak := 0
+var _frame := 0
+var _closing := false
+var _picker: ContextPicker
+
+
+## Backoff before the retry after the `streak`-th consecutive `E_BUSY`: 0.1 s, doubling, capped at 2 s.
+static func busy_backoff_sec(streak: int) -> float:
+	return minf(BUSY_BACKOFF_MAX_SEC, BUSY_BACKOFF_START_SEC * pow(2.0, streak))
+
+
+## The key of a tile: its kind's index in [constant KINDS], then its grid indices.
+static func key_of(kind: String, tx: int, ty: int) -> Vector3i:
+	return Vector3i(KINDS.find(kind), tx, ty)
+
+
+static func kind_of(key: Vector3i) -> String:
+	return KINDS[key.x]
+
+
+## The status-bar sentence for `count` refused building tiles (T-155 review, decision 9).
+static func refusal_message(count: int) -> String:
+	var noun := "tile is" if count == 1 else "tiles are"
+	return ("Some buildings could not be shown: %d %s too dense or took too long to build. "
+			+ "Import a smaller area or fewer sources.") % [count, noun]
+
+
+## The tiles of `listed` (key -> {origin, edge_m, digest}) within `limit_m` metres of `camera`, nearest first, ties by key. The
+## distance is to the tile's own square, of the edge the listing gives.
+static func select_tiles(camera: Vector3, listed: Dictionary, limit_m: float) -> Array[Vector3i]:
+	var found: Array = []
+	for key: Vector3i in listed.keys():
+		var tile: Dictionary = listed[key]
+		var distance := TerrainLod.distance_to_tile(camera, float(tile["edge_m"]), tile["origin"])
+		if distance <= limit_m:
+			found.append([distance, key])
+	found.sort_custom(func(a: Array, b: Array) -> bool: return _before(a, b))
+	var selected: Array[Vector3i] = []
+	for entry: Array in found:
+		selected.append(entry[1])
+	return selected
+
+
+## The `count` least recently used keys of `last_used` (key -> frame) that `keep` does not hold, oldest first, ties by key.
+static func lru_victims(last_used: Dictionary, keep: Dictionary, count: int) -> Array[Vector3i]:
+	var victims: Array[Vector3i] = []
+	if count <= 0:
+		return victims
+	var candidates: Array = []
+	for key: Vector3i in last_used.keys():
+		if not keep.has(key):
+			candidates.append([int(last_used[key]), key])
+	candidates.sort_custom(func(a: Array, b: Array) -> bool: return _lru_before(a, b))
+	for entry: Array in candidates:
+		if victims.size() >= count:
+			break
+		victims.append(entry[1])
+	return victims
+
+
+static func _before(a: Array, b: Array) -> bool:
+	var da: float = a[0]
+	var db: float = b[0]
+	if da != db:
+		return da < db
+	return _key_before(a[1], b[1])
+
+
+static func _lru_before(a: Array, b: Array) -> bool:
+	if a[0] != b[0]:
+		return a[0] < b[0]
+	return _key_before(a[1], b[1])
+
+
+static func _key_before(a: Vector3i, b: Vector3i) -> bool:
+	if a.x != b.x:
+		return a.x < b.x
+	if a.y != b.y:
+		return a.y < b.y
+	return a.z < b.z
+
+
+func _ready() -> void:
+	for kind: String in KINDS:
+		Session.layers().define(kind, CONTEXT_TITLES[kind])
+	_picker = ContextPicker.new()
+	_picker.setup(self)
+	add_child(_picker)
+	EventBus.project_changed.connect(relist)
+	EventBus.backend_state_changed.connect(_on_backend_state_changed)
+	EventBus.sources_changed.connect(_on_sources_changed)
+	EventBus.terrain_listed.connect(_on_terrain_listed)
+	_run_listing()
+	_run_fetch_lane()
+	_run_fetch_lane()
+
+
+func _exit_tree() -> void:
+	_closing = true
+	for task_id: int in _jobs.keys():
+		WorkerThreadPool.wait_for_task_completion(task_id)
+	_jobs.clear()
+	_ready_queue.clear()
+
+
+## The camera whose position drives the selection and whose rays pick. The scene passes the active rig's camera.
+func set_camera(camera: Camera3D) -> void:
+	_camera = camera
+
+
+## The camera the picker rays come from, or null.
+func pick_camera() -> Camera3D:
+	return _camera
+
+
+## Asks for a new listing before the next tile request.
+func relist() -> void:
+	_relist_wanted = true
+
+
+## The revision of the listing the field works from, or -1 before the first listing.
+func revision() -> int:
+	return _revision
+
+
+## The number of tiles the last listing named.
+func listed_count() -> int:
+	return _listed.size()
+
+
+## The attached tile for `key`, or null.
+func tile_at(key: Vector3i) -> ContextTile:
+	return _tiles.get(key)
+
+
+## The attached tiles by key. A copy: the picker reads it, and does not change the field.
+func attached_tiles() -> Dictionary:
+	return _tiles.duplicate()
+
+
+func attached_count() -> int:
+	return _tiles.size()
+
+
+func attached_keys() -> Array[Vector3i]:
+	var keys: Array[Vector3i] = []
+	for key: Vector3i in _tiles.keys():
+		keys.append(key)
+	return keys
+
+
+## The keys of the tiles marked refused, until the next listing.
+func refused_keys() -> Array[Vector3i]:
+	var keys: Array[Vector3i] = []
+	for key: Vector3i in _refused.keys():
+		keys.append(key)
+	return keys
+
+
+## Tints object `object` of the tile `key` (decision 7). The tint moves with the tile when the tile is replaced.
+func set_highlight(key: Vector3i, object: int) -> void:
+	clear_highlight()
+	_highlighted = true
+	_highlight_key = key
+	_highlight_object = object
+	if _tiles.has(key):
+		(_tiles[key] as ContextTile).set_selected_object(object)
+
+
+## Clears the tint of the picked object. Its tile's instances are set back to no object; no other tile is touched.
+func clear_highlight() -> void:
+	if _highlighted and _tiles.has(_highlight_key):
+		(_tiles[_highlight_key] as ContextTile).set_selected_object(-1)
+	_highlighted = false
+
+
+func _process(_delta: float) -> void:
+	_frame += 1
+	_poll_jobs()
+	_attach_ready()
+	_select()
+	_apply_visibility()
+	if _highlighted and Session.context_object().is_empty():
+		clear_highlight()
+
+
+## The selection of this frame: the listed tiles in range, nearest first, at most [member max_tiles] of each kind. A tile the field
+## lacks is queued, unless its kind is hidden.
+func _select() -> void:
+	_selected = {}
+	_request_queue.clear()
+	if _camera == null or not is_instance_valid(_camera) or not Origin.has_base_point():
+		return
+	var nearest := select_tiles(_camera.global_position, _listed, range_m)
+	var per_kind := {}
+	for key: Vector3i in nearest:
+		var taken: int = per_kind.get(key.x, 0)
+		if taken >= max_tiles:
+			continue
+		per_kind[key.x] = taken + 1
+		_selected[key] = true
+		if _tiles.has(key):
+			_last_used[key] = _frame
+		if _kind_shown(key) and _needs_fetch(key):
+			_request_queue.append(key)
+	_evict()
+	_report_refusals()
+
+
+## A tile is wanted when it is listed, not pending and not refused, and it is not attached with the digest the listing gives.
+func _needs_fetch(key: Vector3i) -> bool:
+	if _pending.has(key) or _refused.has(key) or not _listed.has(key):
+		return false
+	if not _tiles.has(key):
+		return true
+	return (_tiles[key] as ContextTile).digest != String(_listed[key]["digest"])
+
+
+func _kind_shown(key: Vector3i) -> bool:
+	return Session.layers().is_visible(kind_of(key))
+
+
+## Shows the selected tiles of the shown kinds, and hides the rest at once.
+func _apply_visibility() -> void:
+	for key: Vector3i in _tiles.keys():
+		(_tiles[key] as ContextTile).visible = _selected.has(key) and _kind_shown(key)
+
+
+## Frees the least recently used tiles beyond the cap of each kind. A tile the selection wants is never freed.
+func _evict() -> void:
+	for kind_index in KINDS.size():
+		var held := {}
+		for key: Vector3i in _tiles.keys():
+			if key.x == kind_index:
+				held[key] = int(_last_used.get(key, 0))
+		var excess: int = held.size() - max_tiles
+		if excess <= 0:
+			continue
+		for key: Vector3i in lru_victims(held, _selected, excess):
+			_free_tile(key)
+
+
+func _free_tile(key: Vector3i) -> void:
+	if _tiles.has(key):
+		(_tiles[key] as ContextTile).queue_free()
+	_tiles.erase(key)
+	_last_used.erase(key)
+
+
+func _on_backend_state_changed(state: int) -> void:
+	if state == Backend.State.READY:
+		relist()
+
+
+func _on_sources_changed(_kind: String) -> void:
+	relist()
+
+
+## The terrain's revision moves the context meshes too (the bare-ground heights they are draped on), so a new terrain revision lists again.
+func _on_terrain_listed(terrain_revision: int, _imagery_revision: int) -> void:
+	if terrain_revision != _terrain_revision:
+		_terrain_revision = terrain_revision
+		relist()
+
+
+## The listing coroutine: lists `context.tiles` when asked, once the backend is ready, and idles otherwise.
+func _run_listing() -> void:
+	while not _closing and is_inside_tree():
+		if _relist_wanted and Backend.state() == Backend.State.READY:
+			_relist_wanted = false
+			_listing = true
+			await _list()
+			_listing = false
+		else:
+			await get_tree().create_timer(IDLE_POLL_SEC).timeout
+
+
+## One fetch lane: takes the first queued tile and requests it, or idles. Two lanes make at most two requests in flight. No request
+## goes out while a listing is wanted or running.
+func _run_fetch_lane() -> void:
+	while not _closing and is_inside_tree():
+		if _listing or _relist_wanted or _request_queue.is_empty() or Backend.state() != Backend.State.READY:
+			await get_tree().create_timer(IDLE_POLL_SEC).timeout
+		else:
+			var key: Vector3i = _request_queue.pop_front()
+			await _fetch(key)
+
+
+func _list() -> void:
+	var envelope := await Session.fetch_context_tiles()
+	if _closing or not is_inside_tree():
+		return
+	if envelope.type != "res":
+		var code := String(envelope.error.get("code", ""))
+		if code == "E_NO_PROJECT" or code == "E_NO_SESSION":
+			_apply_listing({})
+		elif code == "E_BUSY" or code == "E_TIMEOUT":
+			_relist_wanted = true
+			await get_tree().create_timer(busy_backoff_sec(_busy_streak)).timeout
+			_busy_streak += 1
+		return
+	_busy_streak = 0
+	var listed := {}
+	for entry: Variant in envelope.result.get("tiles", []):
+		var info: Dictionary = entry
+		var kind := String(info.get("kind", ""))
+		var edge := float(info.get("edge_m", 0.0))
+		if not KINDS.has(kind) or edge <= 0.0:
+			continue
+		var key := key_of(kind, int(info.get("tx", 0)), int(info.get("ty", 0)))
+		listed[key] = {
+			"origin": _vector3_of(info.get("origin", [0.0, 0.0, 0.0])),
+			"edge_m": edge,
+			"digest": String(info.get("digest", "")),
+		}
+	_apply_listing(listed)
+
+
+## A new listing: a new revision, refusals cleared (and the refusal message with them), and the attached tiles it no longer names
+## are freed at once.
+func _apply_listing(listed: Dictionary) -> void:
+	_listed = listed
+	_revision += 1
+	_refused.clear()
+	if _refusal_shown > 0:
+		_refusal_shown = 0
+		EventBus.status_message.emit("")
+	for key: Vector3i in _tiles.keys():
+		if not _listed.has(key):
+			_free_tile(key)
+
+
+func _fetch(key: Vector3i) -> void:
+	if _pending.has(key):
+		return
+	_pending[key] = true
+	var revision := _revision
+	var envelope := await Session.fetch_context_mesh(kind_of(key), key.y, key.z)
+	if _closing or not is_inside_tree():
+		return
+	var code := String(envelope.error.get("code", ""))
+	if envelope.type == "res":
+		_pending.erase(key)
+		_busy_streak = 0
+		if revision == _revision:
+			_start_job(key, envelope, revision)
+	elif code == "E_BUSY" or code == "E_TIMEOUT":
+		var delay := busy_backoff_sec(_busy_streak)
+		_busy_streak += 1
+		await get_tree().create_timer(delay).timeout
+		_pending.erase(key)
+	else:
+		_pending.erase(key)
+		if code == "E_NOT_FOUND":
+			relist()
+		elif code == "E_BAD_PARAMS":
+			_refuse(key)
+		else:
+			_refused[key] = true
+
+
+## The refusal of a tile: marked, not requested again until the next listing. The building tiles refused in a listing are counted on
+## the status bar; the kinds with no builder yet are refused silently, as they are expected to be.
+func _refuse(key: Vector3i) -> void:
+	_refused[key] = true
+	if kind_of(key) == "buildings":
+		_report_refusals()
+
+
+## The refused building tiles of a shown kind, on the status bar. Hiding the buildings clears the message, and so does a count of none.
+func _report_refusals() -> void:
+	var count := 0
+	for refused: Vector3i in _refused.keys():
+		if kind_of(refused) == "buildings" and _kind_shown(refused):
+			count += 1
+	if count == _refusal_shown:
+		return
+	_refusal_shown = count
+	EventBus.status_message.emit(refusal_message(count) if count > 0 else "")
+
+
+func _start_job(key: Vector3i, envelope: IpcEnvelope, revision: int) -> void:
+	var specs: Array = []
+	for surface: Variant in envelope.result.get("surfaces", []):
+		var info: Dictionary = surface
+		var surface_name := String(info.get("name", ""))
+		specs.append({
+			"name": surface_name,
+			"material": String(info.get("material", "")),
+			"positions": envelope.blobs.get("%s.positions" % surface_name, PackedVector3Array()),
+			"normals": envelope.blobs.get("%s.normals" % surface_name, PackedVector3Array()),
+			"indices": envelope.blobs.get("%s.indices" % surface_name, PackedInt32Array()),
+			"object_ranges": envelope.blobs.get("%s.object_ranges" % surface_name, PackedInt32Array()),
+		})
+	var job := {
+		"key": key,
+		"revision": revision,
+		"digest": String(_listed[key]["digest"]) if _listed.has(key) else "",
+		"origin": _vector3_of(envelope.result.get("origin", [0.0, 0.0, 0.0])),
+		"objects": envelope.result.get("objects", []),
+		"surfaces": specs,
+		"built": [],
+	}
+	_pending[key] = true
+	var task_id := WorkerThreadPool.add_task(ContextTile.build_job.bind(job))
+	_jobs[task_id] = job
+
+
+func _poll_jobs() -> void:
+	for task_id: int in _jobs.keys():
+		if WorkerThreadPool.is_task_completed(task_id):
+			WorkerThreadPool.wait_for_task_completion(task_id)
+			_ready_queue.append(_jobs[task_id])
+			_jobs.erase(task_id)
+
+
+func _attach_ready() -> void:
+	var attached := 0
+	while attached < ATTACH_PER_FRAME and not _ready_queue.is_empty():
+		var job: Dictionary = _ready_queue.pop_front()
+		var key: Vector3i = job["key"]
+		_pending.erase(key)
+		if int(job["revision"]) != _revision or not _listed.has(key):
+			continue
+		if String(job["digest"]) != String(_listed[key]["digest"]):
+			continue
+		_install(job)
+		attached += 1
+
+
+## Makes the tile's nodes on the main thread and replaces the tile it stands for. A tile of the highlighted object gets its tint.
+func _install(job: Dictionary) -> void:
+	var key: Vector3i = job["key"]
+	var fresh := ContextTile.new()
+	var objects: Array = job["objects"]
+	fresh.setup(kind_of(key), key.y, key.z, int(job["revision"]), job["origin"], objects)
+	fresh.digest = String(job["digest"])
+	fresh.set_built(job["built"])
+	add_child(fresh)
+	if _tiles.has(key):
+		(_tiles[key] as ContextTile).queue_free()
+	_tiles[key] = fresh
+	_last_used[key] = _frame
+	if _highlighted and key == _highlight_key:
+		fresh.set_selected_object(_highlight_object)
+
+
+static func _vector3_of(value: Variant) -> Vector3:
+	var components: Array = value
+	return Vector3(float(components[0]), float(components[1]), float(components[2]))

@@ -1280,15 +1280,15 @@ func test_a_context_group_has_no_row_without_a_source_of_its_kind() -> void:
 	assert_object(panel.row(LayersPanel.ROW_LAYER, "water")).is_null()
 
 
-func test_the_context_eyes_are_disabled_with_the_not_shown_tooltip() -> void:
+func test_the_context_eyes_are_enabled_and_say_hide_while_shown() -> void:
 	_seed_context_sources()
 	var panel := await _make_panel()
 	var harbour := panel.row(LayersPanel.ROW_SOURCE, "b-harbour")
-	assert_bool(harbour.is_button_disabled(0, 0)).is_true()
-	assert_str(_eye_tip(harbour)).is_equal("Not shown in the 3D view yet")
+	assert_bool(harbour.is_button_disabled(0, 0)).is_false()
+	assert_str(_eye_tip(harbour)).is_equal("Hide")
 	var group := _top_items(panel)[3]
-	assert_bool(group.is_button_disabled(0, 0)).is_true()
-	assert_str(_eye_tip(group)).is_equal("Not shown in the 3D view yet")
+	assert_bool(group.is_button_disabled(0, 0)).is_false()
+	assert_str(_eye_tip(group)).is_equal("Hide")
 
 
 func test_a_context_tooltip_gives_its_feature_count_in_the_singular_and_the_plural() -> void:
@@ -1298,7 +1298,7 @@ func test_a_context_tooltip_gives_its_feature_count_in_the_singular_and_the_plur
 	assert_str(panel.row(LayersPanel.ROW_SOURCE, "w-river").get_tooltip_text(0)).is_equal("Vltava\n1 feature")
 
 
-func test_a_disabled_context_eye_draws_its_icon_in_the_dimmed_colour_on_both_presets() -> void:
+func test_a_context_eye_draws_the_plain_icon_on_both_presets() -> void:
 	_seed_context_sources()
 	var panel := await _make_panel()
 	var host := panel.get_parent() as Control
@@ -1306,10 +1306,7 @@ func test_a_disabled_context_eye_draws_its_icon_in_the_dimmed_colour_on_both_pre
 		host.theme = load(theme_path) as Theme
 		await _settle()
 		var texture := panel.row(LayersPanel.ROW_SOURCE, "b-harbour").get_button(0, 0)
-		assert_object(texture).append_failure_message("%s: the disabled eye draws the plain icon" % theme_path).is_not_same(Ribbon.load_icon("eye_open"))
-		var dimmed := (load(theme_path) as Theme).get_color("dimmed", "LayersPanel")
-		_assert_pixels_in(texture, dimmed, theme_path)
-		_assert_alpha_of(texture, Ribbon.load_icon("eye_open"), theme_path)
+		assert_object(texture).append_failure_message("%s: the enabled eye draws the plain icon" % theme_path).is_same(Ribbon.load_icon("eye_open"))
 
 
 func test_a_missing_eye_icon_is_dimmed_to_no_icon() -> void:
@@ -1318,10 +1315,11 @@ func test_a_missing_eye_icon_is_dimmed_to_no_icon() -> void:
 	assert_object(panel._dimmed_icon("no_such_eye_icon", Color.RED)).is_null()
 
 
-func test_the_dimmed_eye_icon_is_tinted_once_and_shared_by_the_rows_of_its_colour() -> void:
+func test_the_context_eyes_share_the_plain_open_icon() -> void:
 	_seed_context_sources()
 	var panel := await _make_panel()
 	var harbour := panel.row(LayersPanel.ROW_SOURCE, "b-harbour").get_button(0, 0)
+	assert_object(harbour).is_same(Ribbon.load_icon("eye_open"))
 	assert_object(panel.row(LayersPanel.ROW_SOURCE, "w-river").get_button(0, 0)).is_same(harbour)
 	assert_object(_top_items(panel)[3].get_button(0, 0)).is_same(harbour)
 	EventBus.source_list_changed.emit()
@@ -1335,22 +1333,52 @@ func test_an_enabled_eye_keeps_the_plain_icon() -> void:
 	assert_object(panel.row(LayersPanel.ROW_SOURCE, "t-coarse").get_button(0, 0)).is_same(Ribbon.load_icon("eye_open"))
 
 
-func test_a_press_on_a_context_group_eye_changes_no_layer() -> void:
+func test_a_press_on_a_context_group_eye_hides_and_shows_its_layer() -> void:
 	_seed_context_sources()
 	Session.layers().define("buildings", "Buildings")
 	var panel := await _make_panel()
-	var before := Session.layers().layers()
 	await panel.press_eye(panel.row(LayersPanel.ROW_LAYER, "buildings"))
-	assert_bool(Session.layers().is_visible("buildings")).append_failure_message("the press hid the context layer").is_true()
-	assert_array(before).is_equal(Session.layers().layers())
+	assert_bool(Session.layers().is_visible("buildings")).append_failure_message("the press did not hide the context layer").is_false()
+	await _settle()
+	await panel.press_eye(panel.row(LayersPanel.ROW_LAYER, "buildings"))
+	assert_bool(Session.layers().is_visible("buildings")).append_failure_message("the second press did not show it").is_true()
 
 
-func test_a_press_on_a_context_eye_sends_nothing() -> void:
+func test_a_press_on_a_context_eye_asks_for_the_flipped_flag() -> void:
 	_seed_context_sources()
+	_replies["source.update"] = Callable(self, "_echo_context_update")
 	var panel := await _make_panel()
 	await panel.press_eye(panel.row(LayersPanel.ROW_SOURCE, "b-harbour"))
-	assert_bool(_requests.has("source.update")).is_false()
-	assert_bool(Session.sources()[0].get("shown", false)).is_true()
+	assert_bool(_requests.has("source.update")).is_true()
+	assert_str(String(_params["source.update"]["source_id"])).is_equal("b-harbour")
+	# The source was shown, so the eye asks to hide it: the flag sent is false, not the flag it had.
+	assert_bool(_params["source.update"]["shown"]).is_false()
+	assert_bool(_statuses.has("Could not change “Harbour blocks”. Try again.")).is_false()
+
+
+func test_a_context_eye_waits_for_its_reply_and_sends_no_second_request() -> void:
+	_seed_context_sources()
+	_held_reply = _res(_source("b-harbour", "buildings", "Harbour blocks", {"object_count": 3, "shown": false}))
+	_replies["source.update"] = Callable(self, "_held")
+	var panel := await _make_panel()
+	panel.press_eye(panel.row(LayersPanel.ROW_SOURCE, "b-harbour"))
+	await _settle()
+	var calls := _requests.count("source.update")
+	assert_int(calls).is_equal(1)
+	# While the reply is pending the eye is disabled and dimmed, as a blocked terrain eye is.
+	assert_bool(panel.row(LayersPanel.ROW_SOURCE, "b-harbour").is_button_disabled(0, 0)).is_true()
+	panel.press_eye(panel.row(LayersPanel.ROW_SOURCE, "b-harbour"))
+	await _settle()
+	assert_int(_requests.count("source.update")).is_equal(calls)
+	_gate[0] = true
+	await _settle()
+	await _settle()
+	assert_bool(panel.row(LayersPanel.ROW_SOURCE, "b-harbour").is_button_disabled(0, 0)).is_false()
+
+
+## The `source.update` answer for a context source: the source as the backend would send it, with the flag asked for.
+func _echo_context_update(params: Dictionary) -> IpcEnvelope:
+	return _res(_source(String(params["source_id"]), "buildings", "Harbour blocks", {"object_count": 3, "shown": params["shown"]}))
 
 
 func test_removing_a_context_source_asks_for_it_like_a_terrain_source() -> void:

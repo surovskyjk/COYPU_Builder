@@ -46,6 +46,8 @@ class AlignmentEntry:
     alignment: Alignment
     warnings: tuple[str, ...] = ()
     profile_idealised: bool = False  # the import marked the vertical profile as idealised (T-137)
+    # A new entry takes a new generation: a cache keyed on the alignments (the vegetation mesh) follows them.
+    generation: int = field(default_factory=next_generation)
 
 
 @dataclass
@@ -254,6 +256,11 @@ class ProjectState:
                 if entry.dataset.kind in CONTEXT_KINDS
             ),
         )
+
+    def alignment_stamp(self) -> tuple[tuple[str, int], ...]:
+        """Each alignment's id and generation. Only the vegetation mesh follows the alignments (T-152, F1):
+        the context cache does not, so an alignment added does not drop the tiles of the other kinds."""
+        return tuple((alignment_id, entry.generation) for alignment_id, entry in self.alignments.items())
 
     def context_cache(self) -> ContextCache:
         """The context cache, replaced when the terrain or a context source changed since it was built."""

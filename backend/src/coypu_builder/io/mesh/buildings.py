@@ -14,26 +14,26 @@ without a surface model.
 
 from __future__ import annotations
 
-import math
 from collections.abc import Sequence
-from importlib import import_module
 from typing import Any
 
 import numpy as np
 
 from coypu_builder.domain.buildings import attribute_height, building_height, building_levels
-from coypu_builder.domain.context import ContextFeature, GeometryType
-from coypu_builder.domain.crs import BasePoint, points_to_godot, vector_to_godot
+from coypu_builder.domain.context import GeometryType
 from coypu_builder.domain.sources import ImportSettings, SourceKind
 from coypu_builder.domain.terrain_surface import TerrainStack
 from coypu_builder.io.mesh.context_mesh import (
     ContextMesh,
     DrapedFeature,
     MeshContext,
-    MeshSurface,
+    SurfaceAccumulator,
     check_deadline,
+    feature_polygons,
     footprint_geometry,
+    footprint_samples,
     register_builder,
+    surface_values,
     triangulate_footprint,
 )
 
@@ -41,24 +41,7 @@ WALLS = "walls"
 ROOFS = "roofs"
 WALL_MATERIAL = "building_wall"
 ROOF_MATERIAL = "building_roof"
-MAX_SAMPLES = 400  # the surface samples of one footprint, at most
-MAX_GRID_NODES = 250_000  # the grid of one footprint's sampling, at most, before its spacing is widened
 _EDGE_MIN_M = 1e-9  # an edge shorter than this has no direction, and makes no wall
-
-
-def feature_polygons(feature: ContextFeature) -> list[list[np.ndarray]]:
-    """Per polygon of a polygon feature, its rings as open (k, 2) arrays: the exterior first, then the holes.
-    A ring with fewer than three vertices, and a polygon with no ring left, are dropped."""
-    coords, parts, polygons = feature.coords, feature.parts, feature.polygons
-    part_ends = np.append(parts[1:], len(coords))
-    polygon_ends = np.append(polygons[1:], len(parts))
-    found: list[list[np.ndarray]] = []
-    for first, last in zip(polygons, polygon_ends, strict=True):
-        rings = [coords[parts[p] : part_ends[p]] for p in range(int(first), int(last))]
-        rings = [ring for ring in rings if len(ring) >= 3]
-        if rings:
-            found.append(rings)
-    return found
 
 
 def _signed_area(ring: np.ndarray) -> float:
@@ -66,7 +49,7 @@ def _signed_area(ring: np.ndarray) -> float:
     return 0.5 * float(np.sum(x * np.roll(y, -1) - np.roll(x, -1) * y))
 
 
-def _solid_on_left(ring: np.ndarray, exterior: bool) -> np.ndarray:
+def solid_on_left(ring: np.ndarray, exterior: bool) -> np.ndarray:
     """The ring oriented so that the solid lies on its left: counter-clockwise for an exterior ring, clockwise
     for a hole. Then the right-hand side of every edge is the outside of the solid, for holes too."""
     counter_clockwise = _signed_area(ring) > 0.0
@@ -94,103 +77,6 @@ def wall_quads(ring: np.ndarray, foot: float, roof: float) -> tuple[np.ndarray, 
         axis=1,
     )
     return corners, normals
-
-
-class _Surface:
-    """One surface accumulated in project coordinates, with an object range per building."""
-
-    def __init__(self) -> None:
-        self._xyz: list[np.ndarray] = []
-        self._normals: list[np.ndarray] = []
-        self._triangles: list[np.ndarray] = []
-        self._vertices = 0
-        self._indices = 0
-        self._starts: list[int] = []
-
-    def begin_object(self) -> None:
-        self._starts.append(self._indices)
-
-    def add(self, xyz: np.ndarray, normals: np.ndarray, triangles: np.ndarray) -> None:
-        """Append vertices and the triangles that index them (local to this call)."""
-        if len(triangles) == 0:
-            return
-        self._xyz.append(xyz)
-        self._normals.append(normals)
-        self._triangles.append(triangles + self._vertices)
-        self._vertices += len(xyz)
-        self._indices += 3 * len(triangles)
-
-    def build(self, name: str, material: str, base: BasePoint, origin: np.ndarray) -> MeshSurface:
-        """The surface in tile-local Godot axes, float32, with the object ranges."""
-        ranges = np.array([*self._starts, self._indices], dtype=np.int32)
-        if not self._triangles:
-            return MeshSurface(
-                name,
-                material,
-                np.zeros((0, 3), dtype=np.float32),
-                np.zeros((0, 3), dtype=np.float32),
-                np.zeros(0, dtype=np.uint32),
-                ranges,
-            )
-        godot = points_to_godot(np.vstack(self._xyz), base, dtype=np.float64) - origin
-        return MeshSurface(
-            name,
-            material,
-            np.ascontiguousarray(godot, dtype=np.float32),
-            np.ascontiguousarray(vector_to_godot(np.vstack(self._normals), dtype=np.float32)),
-            np.ascontiguousarray(np.vstack(self._triangles).ravel(), dtype=np.uint32),
-            ranges,
-        )
-
-
-def footprint_samples(geometry: Any, anchor: tuple[float, float]) -> np.ndarray:
-    """The sample points of a footprint: a regular grid of whole metres inside it, holes excluded. The spacing
-    is 1 m, widened (to a whole number of metres) so that the footprint takes at most MAX_SAMPLES points. The
-    anchor stands in when the grid gives none."""
-    shapely = import_module("shapely")
-    if geometry is None:
-        return np.array([anchor], dtype=np.float64)
-    min_e, min_n, max_e, max_n = geometry.bounds
-    spacing = max(
-        1,
-        math.ceil(math.sqrt(geometry.area / MAX_SAMPLES)),
-        math.ceil(math.sqrt((max_e - min_e) * (max_n - min_n) / MAX_GRID_NODES)),
-    )
-    while True:
-        xs = np.arange(math.floor(min_e / spacing) * spacing, max_e + spacing, spacing, dtype=np.float64)
-        ys = np.arange(math.floor(min_n / spacing) * spacing, max_n + spacing, spacing, dtype=np.float64)
-        grid_e, grid_n = np.meshgrid(xs, ys)
-        grid_e, grid_n = grid_e.ravel(), grid_n.ravel()
-        inside = shapely.contains_xy(geometry, grid_e, grid_n)
-        if int(inside.sum()) <= MAX_SAMPLES:
-            break
-        spacing += 1
-    points = np.column_stack([grid_e[inside], grid_n[inside]])
-    return points if len(points) else np.array([anchor], dtype=np.float64)
-
-
-def _sub_stack(stack: TerrainStack, surface_model: bool) -> TerrainStack | None:
-    """The surfaces of `stack` that are surface models (`surface_model` True) or that are not, in their
-    precedence order; None when there are none of that kind."""
-    keep = [number for number, flag in enumerate(stack.surface_model) if bool(flag) is surface_model]
-    if not keep:
-        return None
-    return TerrainStack(tuple(stack.surfaces[number] for number in keep))
-
-
-def surface_values(points: np.ndarray, stack: TerrainStack) -> np.ndarray:
-    """The surface model's height above the bare ground at each point, NaN where the point is not valid: where
-    a surface model and a bare-ground source both cover it (ADR 0009, F57). Each comes from its own kind of
-    source, the highest-ranked of each, whatever their order in the stack (T-151 A, decision 3)."""
-    east, north = points[:, 0], points[:, 1]
-    models = _sub_stack(stack, surface_model=True)
-    grounds = _sub_stack(stack, surface_model=False)
-    if models is None or grounds is None:
-        return np.full(len(east), np.nan)
-    top = models.heights(east, north)
-    bare = grounds.heights(east, north)
-    valid = np.isfinite(top) & np.isfinite(bare)
-    return np.where(valid, top - bare, np.nan)
 
 
 def _surface_samples(
@@ -232,7 +118,7 @@ def build_buildings(draped: Sequence[DrapedFeature], context: MeshContext) -> Co
         setting = context.settings.get(item.source_id, ImportSettings())
         prepared.append((item, polygons, geometry, setting))
     samples = _surface_samples(prepared, context.stack, context)
-    walls, roofs = _Surface(), _Surface()
+    walls, roofs = SurfaceAccumulator(), SurfaceAccumulator()
     objects: list[dict[str, Any]] = []
     roofless = 0
     for index, (item, polygons, geometry, setting) in enumerate(prepared):
@@ -251,7 +137,7 @@ def build_buildings(draped: Sequence[DrapedFeature], context: MeshContext) -> Co
         roofs.begin_object()
         for rings in polygons:
             for position, ring in enumerate(rings):
-                corners, normals = wall_quads(_solid_on_left(ring, exterior=position == 0), foot, roof)
+                corners, normals = wall_quads(solid_on_left(ring, exterior=position == 0), foot, roof)
                 _add_walls(walls, corners, normals)
         triangles = triangulate_footprint(geometry)
         if triangles is None:
@@ -286,7 +172,7 @@ def build_buildings(draped: Sequence[DrapedFeature], context: MeshContext) -> Co
     )
 
 
-def _add_walls(surface: _Surface, corners: np.ndarray, normals: np.ndarray) -> None:
+def _add_walls(surface: SurfaceAccumulator, corners: np.ndarray, normals: np.ndarray) -> None:
     count = len(corners)
     if count == 0:
         return
@@ -300,7 +186,7 @@ def _add_walls(surface: _Surface, corners: np.ndarray, normals: np.ndarray) -> N
     surface.add(xyz, flat, triangles)
 
 
-def _add_roof(surface: _Surface, triangles: np.ndarray, roof: float) -> None:
+def _add_roof(surface: SurfaceAccumulator, triangles: np.ndarray, roof: float) -> None:
     count = len(triangles)
     if count == 0:
         return

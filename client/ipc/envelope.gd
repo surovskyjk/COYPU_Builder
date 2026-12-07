@@ -87,17 +87,15 @@ static func _decode_array(raw: PackedByteArray, dtype: String, shape: Array) -> 
 	var cols: int = shape[1] if shape.size() > 1 else 1
 	match dtype:
 		"<f4":
-			var flat := raw.to_float32_array()
 			if cols != 3:
-				return flat
-			var vectors := PackedVector3Array()
-			vectors.resize(flat.size() / 3)
-			for i in vectors.size():
-				vectors[i] = Vector3(flat[i * 3], flat[i * 3 + 1], flat[i * 3 + 2])
-			return vectors
+				return raw.to_float32_array()
+			return raw.to_vector3_array()
 		"<f8":
 			return raw.to_float64_array()
 		"<i4":
+			return raw.to_int32_array()
+		"<u4":
+			# Triangle indices of a context mesh (T-155): a tile holds far fewer than 2**31 vertices, so the int32 view is exact.
 			return raw.to_int32_array()
 		"<u1":
 			return raw  # one byte per value, so a PackedByteArray is the whole array (T-133 source_index)

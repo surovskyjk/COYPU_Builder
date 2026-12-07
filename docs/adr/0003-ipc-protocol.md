@@ -78,6 +78,28 @@ connection, so the 100 ms rule stands.
 The first case was the TIN build in T-132 (ROADMAP F34): about 8.8 s for the Kralupy corridor, with one
 remaining 0.6 s GIL stall at the end of Qhull.
 
+**Parses (amended 2026-12-06, T-151 Part B, F75).**
+- **The rule.** A JSON parse holds the GIL for its whole C call, and a large XML parse holds it for long
+  stretches. So a source over `PROCESS_PARSE_BYTES` (8 MiB) is parsed in a child process through
+  `io/jobs.py`, under `PARSE_DEADLINE_S` (120 s). Today that means GeoJSON, CityJSON and CityGML.
+- **The CityGML reader** streams with `iterparse` and checks the deadline every 10 000 events, in the child and
+  in the thread alike.
+- **The child.**
+  - It is a `spawn` child that gets only its arguments: no token, no session state, no network.
+  - It returns a few large arrays over a one-way pipe.
+  - It exits when its parent dies.
+  - The parent always joins it.
+- **The reply is never unpickled (2026-12-07).** The child parses untrusted bytes, so the parent treats what
+  the child sends as untrusted too.
+  - The reply has a fixed binary form: a magic, a JSON header, then raw array sections.
+  - Before building anything, the parent checks every length, dtype, shape and offset against the fields of
+    `PackedRaws`.
+  - The parent's arguments still reach the child through multiprocessing's own pickling. That is the trusted
+    direction.
+- **The thread path.** A smaller file is parsed in the worker thread and checks the same deadline between
+  features.
+- **The measurement.** During a 70 MB import, the `session.ping` p99 fell from 111 ms to 5 ms.
+
 **Sharing and limits.** Concurrent requests for the same result share one computation. A result computed for
 a superseded state is discarded rather than cached. Each connection runs at most 4 off-loop jobs at once, plus
 at most 4 streamed imagery compositions (below), and holds at most 64 pending requests; beyond that it answers

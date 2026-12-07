@@ -201,7 +201,7 @@ async def test_an_empty_tile_answers_an_empty_mesh_of_both_surfaces(server_url, 
 # --- refusals -----------------------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("kind", ["terrain", "vegetation", "water", "nonsense"])
+@pytest.mark.parametrize("kind", ["terrain", "nonsense"])
 async def test_a_kind_with_no_builder_or_no_such_kind_is_refused_with_bad_params(server_url, kind):
     async with _connect(server_url) as ws:
         await _open(ws)

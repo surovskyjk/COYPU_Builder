@@ -15,13 +15,14 @@ import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from importlib import import_module
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
 from coypu_builder.domain.context import ContextFeature, GeometryType
-from coypu_builder.io.gis.envelope import GisExtraMissing
-from coypu_builder.io.sources.registry import CrsTransform
+
+if TYPE_CHECKING:
+    from coypu_builder.io.sources.registry import CrsTransform
 
 NON_FINITE_REASON = "has coordinates that are not finite after the transform"
 ZERO_AREA_REASON = "has a degenerate or zero-area polygon"
@@ -29,6 +30,8 @@ MIN_POLYGON_AREA_M2 = 1e-6  # a square millimetre: a polygon of less is flat onc
 
 
 def shapely() -> Any:
+    from coypu_builder.io.gis.envelope import GisExtraMissing
+
     try:
         return import_module("shapely")
     except ImportError as exc:
@@ -66,6 +69,26 @@ def open_ring(ring: np.ndarray) -> tuple[np.ndarray, bool]:
     """The ring without its repeated closing vertex, and whether the source closed it."""
     closed = len(ring) >= 2 and bool(np.array_equal(ring[0], ring[-1]))
     return (ring[:-1] if closed else ring), closed
+
+
+def usable_polygons(polygons: Sequence[Sequence[np.ndarray]]) -> tuple[list[list[np.ndarray]], int]:
+    """The polygons shapely can build from, and the number it cannot. A polygon shapely refuses is dropped on
+    its
+    own, so that no shapely or GEOS error escapes a vector reader (T-151 B, S2)."""
+    shp = shapely()
+    kept: list[list[np.ndarray]] = []
+    dropped = 0
+    for rings in polygons:
+        if not len(rings):
+            dropped += 1
+            continue
+        try:
+            shp.Polygon(rings[0], rings[1:])
+        except Exception:  # a ring shapely cannot build: this polygon alone is skipped and counted
+            dropped += 1
+            continue
+        kept.append(list(rings))
+    return kept, dropped
 
 
 def raw_from_shapely(key: str, geometry: Any, attributes: Mapping[str, Any]) -> RawFeature | None:

@@ -813,7 +813,7 @@ Fetch one terrain display tile listed by `terrain.tiles`: its metadata plus the 
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
-List the context tiles that hold features: one entry per tile of the level-0 grid (512 m) and kind, counting the features whose anchor point lies in it and their vertices. `kind` limits the answer to one kind. Features of hidden or unavailable sources are left out. A project with no context sources lists nothing. Page by calling `context.tile` for each listed tile.
+List the context tiles that hold features: one entry per tile of the level-0 grid (512 m) and kind, counting the features whose anchor point lies in it and their vertices. `kind` limits the answer to one kind. Features of hidden or unavailable sources are left out. A project with no context sources lists nothing. Each tile carries its `digest`, the `origin` of its mesh and its `edge_m`. Page by calling `context.tile` for each listed tile.
 
 **Params**
 
@@ -868,7 +868,7 @@ Fetch the features of one context tile and kind, draped on the bare-ground terra
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
-Bake the geometry of one context kind on one 512 m tile: its surfaces (one per material, with `vertices` and `triangles` counts), its instance sets, one summary per object, the count of `skipped` features (points and lines of a footprint kind) and the count of `roofless` objects (whose roof could not be made; their walls are kept). An object summary holds `id` (the feature's GUID), `source_id`, `subclass`, `height_m`, `height_rule` (`attribute`, `surface`, `floors` or `default`), `inputs` (the evidence of that rule: `attribute` and `value` for `attribute`; `samples` and `valid_samples` for `surface`; `floors`, `storey_m`, `attribute` and `value` for `floors`; none for `default`), and the `foot_y` and `roof_y` levels. Blobs are named `<surface>.positions`, `<surface>.normals`, `<surface>.indices` and `<surface>.object_ranges`, and `<instances>.transforms` and `<instances>.object_index`. Buildings (`buildings`) are the first kind: walls and roofs of LOD1 blocks. A kind with no builder is refused with `E_BAD_PARAMS`, and so is a frame over 15 MiB, and a bake that runs past 20 s (the refusal is cached, so a repeat is refused without baking). The bake runs off the event loop and is cached until the terrain or the context sources change.
+Bake the geometry of one context kind on one 512 m tile: its surfaces (one per material, with `vertices` and `triangles` counts), its instance sets, one summary per object, the count of `skipped` features (points and lines of a footprint kind, and water points; water lines past the tile's ribbon budget, with no stretch on the terrain, or of more than 1 000 parts; water areas with no surface) and the count of `roofless` objects (whose roof could not be made; their walls are kept). An object summary holds `id` (the feature's GUID), `source_id`, `subclass`, `height_m`, `height_rule` (`attribute`, `surface`, `floors` or `default`), `inputs` (the evidence of that rule: `attribute` and `value` for `attribute`; `samples` and `valid_samples` for `surface`; `floors`, `storey_m`, `attribute` and `value` for `floors`; none for `default`), and the `foot_y` and `roof_y` levels. Blobs are named `<surface>.positions`, `<surface>.normals`, `<surface>.indices` and `<surface>.object_ranges`, and `<instances>.transforms` and `<instances>.object_index`. Buildings (`buildings`): walls and roofs of LOD1 blocks. Vegetation (`vegetation`): the canopy of each woodland outside the band near the track (`canopy_top` and `canopy_edge`; `roofless` counts a canopy top that could not be made, and each canopy part left out past 1 000 parts of a woodland) and its trees inside the band, less 6 m either side of the track: single trees from points (one per point; a MultiPoint is one object) and tree rows from lines, as the instance sets `tree_broadleaf`, `tree_conifer` and `shrub`. An object is a woodland, a tree or a row, and `object_index` names it. A tree's transform carries its height on the y axis and its crown radius on the x and z axes. The summary of a woodland adds `height_m`, `height_rule`, `inputs`, `area_m2` and `trees`; of a tree, `height_m`, `height_rule`, `crown_m` and `trees` (taken from its first point); of a row, `length_m` and `trees`. A A point or a row refused at the cap keeps its object with `trees` 0; a refused point has `height_m` 0.0 and `height_rule` "", and a row has no height keys. A woodland with no valid footprint has no object and counts in `skipped`, as do the points and rows refused at the cap. `thinned` is true when the tile's candidates were widened or cut by a stride, or when an authored tree was refused at the cap of 60,000 (MAX_TREES_PER_TILE). Water (`water`) is a `water` surface of flat areas, at `level_y` (the level without its 5 cm lift; `level_rule` `shore`, `anchor` or `none`, which is the project base height), with `inputs` (`terrain` `bare` or `surface`, the terrain that gave the shore or the anchor; empty for `none`) and `area_m2`, and a `watercourse` surface of ribbons, cut where they leave the terrain (flat at the base height with no terrain), with `width_m` (`width_rule` `attribute` or `default`) and `length_m`; each object is in the ranges of both surfaces, empty where it is not drawn. A kind with no builder is refused with `E_BAD_PARAMS`, and so is a frame over 15 MiB, and a bake that runs past 20 s (the refusal is cached, so a repeat is refused without baking). The bake runs off the event loop and is cached until the terrain, the context sources or the alignments change.
 
 **Params**
 
@@ -891,6 +891,7 @@ Bake the geometry of one context kind on one 512 m tile: its surfaces (one per m
 | `objects` | `tuple[dict[str, Any], ...]` | `()` |
 | `skipped` | `int` | `0` |
 | `roofless` | `int` | `0` |
+| `thinned` | `bool` | `False` |
 
 **Blobs**
 
@@ -904,6 +905,20 @@ Bake the geometry of one context kind on one 512 m tile: its surfaces (one per m
 | `roofs.normals` | `<f4` | `(n, 3)` | Up for every roof vertex, float32. |
 | `roofs.indices` | `<u4` | `(m,)` | Triangle indices into `roofs.positions`, clockwise seen from outside. |
 | `roofs.object_ranges` | `<i4` | `(objects + 1,)` | Each building's start into `roofs.indices`; a building whose roof could not be triangulated has an empty range. |
+| `canopy_top.positions` | `<f4` | `(n, 3)` | Canopy top vertices in Godot axes relative to the tile's origin, float32; three per triangle, each at its own ground height plus the woodland's canopy height. |
+| `canopy_top.normals` | `<f4` | `(n, 3)` | The upward normal of each canopy top triangle, float32, repeated for its three vertices. |
+| `canopy_top.indices` | `<u4` | `(m,)` | Triangle indices into `canopy_top.positions`, clockwise seen from outside. |
+| `canopy_top.object_ranges` | `<i4` | `(objects + 1,)` | Each object's start into `canopy_top.indices`; a tree or a row has an empty range. |
+| `canopy_edge.positions` | `<f4` | `(n, 3)` | Skirt vertices from the ground to the canopy top, float32; four per edge, not shared. |
+| `canopy_edge.normals` | `<f4` | `(n, 3)` | The flat outward normal of each skirt vertex, float32. |
+| `canopy_edge.indices` | `<u4` | `(m,)` | Triangle indices into `canopy_edge.positions`, clockwise seen from outside. |
+| `canopy_edge.object_ranges` | `<i4` | `(objects + 1,)` | Each object's start into `canopy_edge.indices`; a tree or a row has an empty range. |
+| `tree_broadleaf.transforms` | `<f4` | `(k, 12)` | One 3x4 transform per instance of the broadleaf model, float32: its basis columns, then its origin, tile-local in Godot axes. The basis is the tree's height times a rotation about the vertical; the origin is at its ground. |
+| `tree_broadleaf.object_index` | `<i4` | `(k,)` | The object each instance belongs to: its woodland, its tree or its row. |
+| `tree_conifer.transforms` | `<f4` | `(k, 12)` | One 3x4 transform per instance of the conifer model, as `tree_broadleaf.transforms`. |
+| `tree_conifer.object_index` | `<i4` | `(k,)` | The object each conifer instance belongs to, as `tree_broadleaf.object_index`. |
+| `shrub.transforms` | `<f4` | `(k, 12)` | One 3x4 transform per instance of the shrub model, as `tree_broadleaf.transforms`. |
+| `shrub.object_index` | `<i4` | `(k,)` | The object each shrub instance belongs to, as `tree_broadleaf.object_index`. |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_BUSY`, `E_INTERNAL`
 

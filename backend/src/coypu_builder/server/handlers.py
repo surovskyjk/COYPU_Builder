@@ -86,6 +86,10 @@ from coypu_builder.io.gis.envelope import (
 from coypu_builder.io.imagery import layer_for_payload, register_imagery_readers, tile_report
 from coypu_builder.io.landxml import LandXmlAlignment, read_landxml, to_alignment
 from coypu_builder.io.mesh import buildings as mesh_buildings  # noqa: F401 (registers the BUILDINGS builder)
+from coypu_builder.io.mesh import (
+    vegetation as mesh_vegetation,  # noqa: F401 (registers the VEGETATION builder)
+)
+from coypu_builder.io.mesh import water as mesh_water  # noqa: F401 (registers the WATER builder)
 from coypu_builder.io.mesh.context_mesh import MESH_BUILDERS, MeshBakeTimeout
 from coypu_builder.io.mesh.imagery_tiles import ImageryTile, compose_tile, height_range
 from coypu_builder.io.mesh.terrain_tiles import (
@@ -227,6 +231,7 @@ from coypu_builder.protocol.messages import (
 )
 from coypu_builder.server.codec import encode_frame, frame_size
 from coypu_builder.server.context import (
+    ALIGNMENT_KINDS,
     INDEX_OFF_LOOP_FEATURES,
     MAX_FRAME_BYTES,
     MESH_BAKE_DEADLINE_S,
@@ -235,9 +240,11 @@ from coypu_builder.server.context import (
     ContextItem,
     DrapedTile,
     MeshRefusal,
+    alignment_token,
     build_index,
     drape_features,
     drape_tile,
+    listed_digest,
     mesh_bytes_estimate,
     mesh_context,
 )
@@ -1231,6 +1238,8 @@ def _settings_from_dto(dto: ImportSettingsDTO) -> ImportSettings:
             layers=None if dto.layers is None else tuple(dto.layers),
             height_attribute=dto.height_attribute,
             floors_attribute=dto.floors_attribute,
+            near_band_m=dto.near_band_m,
+            tree_spacing_m=dto.tree_spacing_m,
         )
     except ValueError as exc:
         raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
@@ -1250,6 +1259,8 @@ def _settings_to_dto(settings: ImportSettings) -> ImportSettingsDTO:
         layers=settings.layers,
         height_attribute=settings.height_attribute,
         floors_attribute=settings.floors_attribute,
+        near_band_m=settings.near_band_m,
+        tree_spacing_m=settings.tree_spacing_m,
     )
 
 
@@ -2492,6 +2503,13 @@ def _context_kind(raw: str) -> SourceKind:
     return kind
 
 
+def _index_stamp(cache: ContextCache) -> tuple:
+    """The terrain revision and the base point of the cache's fingerprint: what every tile's digest covers
+    besides its own features (T-155, decision 5). The rest of the fingerprint is per source, and each tile
+    covers its own."""
+    return cache.fingerprint[:2]
+
+
 async def _context_index(session: Session, project: ProjectState, cache: ContextCache) -> ContextIndex:
     """The tile index of the project's fingerprint, built once. A large index is built in a worker thread, and
     concurrent requests share that build (T-150, F6)."""
@@ -2503,7 +2521,7 @@ async def _context_index(session: Session, project: ProjectState, cache: Context
             len(entry.dataset.objects) for _, entry in entries if entry.dataset.kind in CONTEXT_KINDS
         )
         if features <= INDEX_OFF_LOOP_FEATURES:
-            cache.index = build_index(entries)
+            cache.index = build_index(entries, _index_stamp(cache))
             return cache.index
         cache.indexing = asyncio.ensure_future(_build_index(session, cache, entries))
         cache.indexing.add_done_callback(lambda f: f.cancelled() or f.exception())
@@ -2518,7 +2536,7 @@ async def _context_index(session: Session, project: ProjectState, cache: Context
 async def _build_index(session: Session, cache: ContextCache, entries: list) -> ContextIndex:
     try:
         async with session.gate:
-            index = await asyncio.to_thread(build_index, entries)
+            index = await asyncio.to_thread(build_index, entries, _index_stamp(cache))
         cache.index = index
         return index
     finally:
@@ -2529,7 +2547,11 @@ async def handle_context_tiles(session: Session, params: dict[str, Any] | None) 
     project = _require_project(session)
     req = _convert(params, ContextTilesParams)
     kind = None if req.kind is None else _context_kind(req.kind)
-    index = await _context_index(session, project, project.context_cache())
+    cache = project.context_cache()
+    index = await _context_index(session, project, cache)
+    token = alignment_token(
+        project.alignment_stamp()
+    )  # read after the index, with no await before the listing
     tiles = tuple(
         ContextTileInfo(
             tx=tx,
@@ -2537,6 +2559,9 @@ async def handle_context_tiles(session: Session, params: dict[str, Any] | None) 
             kind=item_kind,
             features=len(index.tiles[(item_kind, tx, ty)].features),
             vertices=index.tiles[(item_kind, tx, ty)].vertices,
+            digest=listed_digest(index.tiles[(item_kind, tx, ty)].digest, item_kind, token),
+            origin=index.tiles[(item_kind, tx, ty)].origin,
+            edge_m=tile_edge(0),
         )
         for item_kind, tx, ty in index.listed(None if kind is None else kind.value)
     )
@@ -2689,6 +2714,7 @@ def _bake_mesh(
         objects=tuple(dict(summary) for summary in mesh.objects),
         skipped=mesh.skipped,
         roofless=mesh.roofless,
+        thinned=mesh.thinned,
     )
     body = msgspec.to_builtins(result)
     size = frame_size(body, blobs, method="context.mesh")
@@ -2758,7 +2784,13 @@ async def handle_context_mesh(session: Session, params: dict[str, Any] | None) -
         raise ProtocolError(ErrorCode.BAD_PARAMS, f"'{kind.value}' has no mesh builder yet")
     base = project.base_point or BasePoint(0.0, 0.0, 0.0)  # as of this request's place in the order
     cache = project.context_cache()
-    key = (f"mesh.{kind.value}", req.tx, req.ty)
+    # The alignments and their stamp are read together, before the cache is consulted. A kind whose mesh
+    # follows the alignments (vegetation) keys its tiles by the stamp's token, so a tile baked before an
+    # alignment changed is not served after it (T-152, F1). The other kinds keep their keys.
+    alignments = [entry.alignment for entry in project.alignments.values()]
+    token = alignment_token(project.alignment_stamp())
+    mesh_name = f"mesh.{kind.value}@{token}" if kind.value in ALIGNMENT_KINDS else f"mesh.{kind.value}"
+    key = (mesh_name, req.tx, req.ty)
     name = f"context mesh {kind.value} {req.tx}/{req.ty}"
     built = cache.get_tile(key)  # the cache first: a warm answer looks up no feature and sizes nothing
     if isinstance(built, MeshRefusal):
@@ -2775,7 +2807,6 @@ async def handle_context_mesh(session: Session, params: dict[str, Any] | None) -
                 "(15 MiB); the tile is too dense",
             )
         terrain = await _ensure_terrain(session, project)
-        alignments = [entry.alignment for entry in project.alignments.values()]
         settings = {source_id: entry.dataset.settings for source_id, entry in project.sources.items()}
         bake = partial(
             _bake_mesh, kind, builder, items, terrain.stack, base, req.tx, req.ty, alignments, settings

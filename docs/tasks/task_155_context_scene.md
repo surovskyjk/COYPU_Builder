@@ -258,3 +258,361 @@ mutations, 19 were killed. The decisions below are binding for the fix round.
 Accepted as they are: the `<u4` decoder (exact below 2^31, and larger values are dropped safely), and
 picking that ignores terrain occlusion, until Part C. The capture driver actions the reviewer added in
 scratch (`click_building`, `hide_layer`, `wait_context`, `click_empty`) join Part C's capture scenario.
+
+## Additions to Part B from the T-152 review (architect, 2026-12-07)
+
+- **The tile listing carries the content extent.**
+  - A wood, a row, a lake or a river is baked whole in the tile that holds its anchor, so a tile's content can
+    reach far past the tile's 512 m.
+  - `ContextTileInfo` gains the extent of the tile's members: the union of their bounds, in the listing's
+    local coordinates, computed once per index with the digest.
+  - The client's tile selection measures the camera's distance to that extent, not to the tile square. A
+    long forest whose anchor tile is out of range is still drawn while its near end is in range.
+  - **The test.** A wood anchored 3 km away whose edge is 200 m from the camera is selected.
+- **Tree instances** use the T-152 transform. The `y` column is the height, and the `x` and `z` columns are
+  the crown radius, so the unit tree models are 1 m tall with a crown radius of 1 m. The client never sizes a
+  tree.
+- **The import dialog** gets fields for vegetation's `near_band_m` (0 to 1 000 m) and `tree_spacing_m` (3 to
+  30 m).
+  - It shows them only for the `vegetation` kind, with the backend's defaults.
+  - A refusal names the field.
+- **Picking** a tree selects its object: its woodland, its tree or its row, as `object_index` gives it.
+
+## Part A fix round 1, re-review (Sonnet, 2026-12-07): PASS WITH FINDINGS, and the decisions for fix round 2
+
+The windowed GPU capture confirms decisions 1–9:
+- x-ray fades the buildings with the terrain;
+- diagnostics dims them to about 40 %;
+- a clicked building is tinted and its neighbours are not;
+- the card shows absolute elevations;
+- hiding one source refetches only the tiles whose digest changed.
+
+The capture ran 11 238 frames at p99 2.85 ms. 37 of 48 mutations were killed. Round 2 fixes one
+performance regression and pins what the survivors showed.
+
+1. **Tile origins are computed once per index.**
+   - `handle_context_tiles` called `tile_origin` (a numpy `points_to_godot`) for every tile on every call. A
+     warm listing of 1 000 tiles took 26 ms, against 1.7 ms on master. That is why the 50 ms timing test
+     failed under load.
+   - Compute each tile's origin in `build_index`, where the stamp already holds the base point, and store it
+     on the tile entry beside the digest. The handler only reads it.
+   - Keep the 50 ms bound.
+   - Add a deterministic test: a warm `context.tiles` calls neither `tile_origin` nor `points_to_godot`.
+     Count them with a monkeypatch.
+2. **The shader is tested by behaviour, not by its text.**
+   - Follow `test_xray.gd`: drive the global uniforms (`xray`, the focus and `diagnostics_on`) and check the
+     context material's resulting alpha.
+   - If a headless render cannot read it back, pin the three lines the mutants changed:
+     `float alpha = xray_zone(world);`, `if (diagnostics_on) {` and `ALPHA = alpha;`.
+3. **Tests for the survivors:**
+   - C1, C4 and N1: take the reviewer's three unit tests from
+     the reviewer's scratch test `test_scratch_perkind.gd` into the field tests. They cover the cap
+     per kind, eviction per kind, and an attached tile whose listed digest changes.
+   - S3: the tint survives when the selected object's tile is replaced by a new digest.
+   - S5: a non-zero object index is tinted, and object 0 is not.
+   - P2: a release reaches the picker through `_input`. Push a real `InputEventMouseButton` through the
+     viewport, and do not call `release` directly.
+   - B5: a new terrain revision gives a new digest.
+   - B6: with a base point set, the listing's `origin` equals `context.mesh`'s origin.
+4. **MSAA.**
+   - `TerrainMaterial.use_coverage` also rebuilds the context shader in its alpha-to-coverage flavour, as it
+     does for the sleepers (ADR 0011).
+   - `test_xray.gd` covers the context shader too.
+5. **The protocol text.** The `context.tiles` summary names `digest`, `origin` and `edge_m` in one sentence.
+   Regenerate `ipc.md` with the tool.
+6. **One constant.** The shader code formats `DIAGNOSTICS_ALPHA` in; there is no literal `0.4`.
+7. **The eye's pending state.**
+   - While a context eye waits for its reply, it shows the dimmed, disabled icon that the terrain eye uses
+     when it is blocked.
+   - It returns to its state when the reply comes.
+   - **The test:** the icon is disabled while the reply is pending.
+8. **The refusal message.**
+   - It clears when the Buildings kind is hidden, or when every source of that kind is hidden.
+   - It names what helps: "Some buildings could not be shown: 1 tile is too dense or took too long to build.
+     Import a smaller area or fewer sources."
+   - The count and the plural stay as they are.
+9. **Accepted as they are:** the row truncation, because the tooltip carries the full name and count.
+
+## Part B launch notes (architect, 2026-12-07)
+
+These notes add to the Part B contract and to "Additions to Part B from the T-152 review". They follow from the
+T-152 and T-153 fix rounds.
+
+1. **Vegetation follows the alignments.**
+   - `context.tiles` lists a vegetation digest that also changes when an alignment is added or replaced.
+     Buildings and water digests do not change then.
+   - The field already refetches by digest.
+   - **The test:** a listing where only the vegetation digests changed refetches only the vegetation tiles.
+2. **The import dialog's vegetation fields.**
+   - `near_band_m` goes from 0 to 1 000 m, and its default is the backend's. The hint reads: "0 turns the
+     near band off. A value below 6 m is widened to the 6 m track clearance."
+   - `tree_spacing_m` goes from 3 to 30 m.
+   - Both show only for the `vegetation` kind. A refusal names the field.
+3. **The Inspector card in words.** Read the summary keys from `protocol/messages.py`'s `context.mesh` text.
+   - **A wood or tree:** its canopy height and rule, as buildings do, and its tree count.
+   - **A point or row refused at the cap** (`trees` 0; a point also has `height_rule` ""): "Not drawn: this
+     tile's tree budget is full."
+   - **A lake.** It shows its level and rule, plus `inputs.terrain` where present:
+     - `shore`: "Level 201.3 m: from its shore on the bare ground", or "… on the surface model";
+     - `anchor`: "… from the terrain at its anchor point";
+     - `none`: "… at the project's base height: no terrain lies under it".
+     - `inputs` may be missing or `{}`; the card handles both.
+   - **A watercourse:** its width and its rule in words, from the source's width attribute or the default for
+     its subclass, and its length.
+4. **The thinned notice.**
+   - When an attached vegetation tile reports `thinned`, one status message says: "Some woods are drawn
+     with fewer trees: a tile's tree budget is full."
+   - It clears when Vegetation is hidden, or when no attached tile is thinned, as the buildings' refusal
+     message does.
+5. **The content extent is a backend change in this part.**
+   - `build_index` computes the extent of each (tile, kind) once, beside the digest, in the listing's local
+     coordinates.
+   - `ContextTileInfo` carries it.
+   - Regenerate `ipc.md` with the tool.
+   - Backend tests:
+     - the extent covers a wood that reaches past its tile;
+     - a warm listing computes no extent.
+6. **T-153 fix round 2 runs in parallel.** It changes when `inputs.terrain` says `surface`, and draws rivers
+   flat in a project with no terrain. Part B's card depends only on the keys above.
+
+## Part B review (Sonnet, 2026-12-07): PASS WITH FINDINGS, and the decisions for fix round 1
+
+The review found no blocker.
+- The three cameras, the view modes, hiding, the import dialog and the thinned notice behave as specified in
+  the windowed GPU capture.
+- A MultiMesh readback in the real renderer matched every sampled transform and its custom data.
+- The heavy tile (72 335 instances) runs at p95 7.2 ms and p99 7.6 ms.
+
+Four should-fix findings remain:
+- the tree card prints a placeholder;
+- selected trees and water show nothing in the 3D view;
+- a tree cannot be picked from above;
+- 28 of the reviewer's 52 mutants survive.
+
+Fix round 1 carries:
+
+1. **The tree card** (`inspector_panel.gd: height_text`). A tree's summary has no `inputs` (ipc.md).
+   - With no `inputs`, the attribute rule reads "…: from the source's height attribute", and the surface rule
+     reads "…: measured from the surface model". No parenthesis, no "( = —)", and no "0 of 0 samples".
+   - Guard a JSON null for `inputs`, as `level_text` does.
+   - The unit test uses the backend's real tree shape, with no `inputs` key. It kills X28, X41 and X42.
+2. **The selection is visible for trees and water.** Take the reviewer's design:
+   - **The owner index** goes into the unused `.g` of each instance's custom data: `Color(variation, owner, 0, 0)`.
+     Float32 holds every index up to 2^24 exactly.
+   - **`TREE_CODE`** gains `instance uniform int selected_object = -1;`. When
+     `int(INSTANCE_CUSTOM.g + 0.5) == selected_object`, it mixes `ALBEDO` toward the existing selection yellow.
+   - **`set_selected_object`** sets the uniform on every node of `_instance_nodes` as well as on the surfaces. A
+     selection writes no instance data.
+   - **The water shader** gains the same uniform and tests `UV2.x`, which already holds the object index.
+   - **Tests:**
+     - selecting a tree, a row and a lake sets the uniform on the right nodes;
+     - deselecting resets it to −1;
+     - a unit test reads back the custom data's `.g`, where the dummy renderer allows. Otherwise the tile's own
+       copy, as `instance_transform` does.
+3. **A tree picked from above.**
+   - Before the wall loop, `_cylinder_hit` tests the top cap:
+     `t = (origin.y + height − from.y) / direction.y`, accepted when `t ≥ 0` and the horizontal distance from the
+     axis is at most the radius.
+   - **Tests:**
+     - a ray straight down through a crown picks it;
+     - a ray from above beside the crown does not;
+     - a hit behind the ray is refused (X05);
+     - a hit below the ground is refused (X06).
+4. **The surviving mutants get killing tests:**
+   - **Extent:**
+     - X01 and X02: the camera outside the box on the z side, both signs;
+     - X03: the listing's `extent` is read;
+     - B03: in the backend, two woods in one tile give the union of their extents.
+   - **Pick:**
+     - X04: two instance owners, the second picked;
+     - X32: the last owner index is accepted, one past it is refused.
+   - **Thinned plumbing:**
+     - X20: an unthinned vegetation tile leaves the status empty;
+     - X23 and X24: a reply with `thinned` true reaches the tile and the notice, without a hand-set flag.
+   - **Water:**
+     - X12: the water's alpha is 1, or its blend is opaque;
+     - X13: the normal depends on `TIME`;
+     - X34: the shader may not declare `hint_screen_texture` or `hint_depth_texture`, nor use `SCREEN_TEXTURE` or
+       `DEPTH_TEXTURE`.
+   - **The MSAA flavour,** X47 and X48: both shaders get the flavour call under MSAA. Assert what
+     `ContextMaterials` produces.
+   - **The dialog,** X17 and X19: the near band's lower bound and the spacing's upper bound.
+   - **The notice's wording,** X39: assert the new sentence of item 9.
+   - **X37 and X07,** the MultiMesh content: no unit test can read the MultiMesh headless. The windowed readback
+     joins the capture driver in T-155 C (recorded there). Reword the docstring of `instance_transform`, which
+     claims more than it checks.
+   - **The shader constants** X09, X10, X11 and X40 are left to the capture.
+5. **The extent contract.** The `context.tiles` method text and the Struct comment say it plainly:
+   - "four numbers: min x, min z, max x, max z";
+   - "in metres, in Godot axes relative to the base point (z = −(N − N0))";
+   - "the frame of `origin`".
+
+   Regenerate `ipc.md` with the tool.
+6. **Install and pick cost** (nit, taken):
+   - fill `multimesh.buffer` from a `PackedFloat32Array` built in the worker job, not by per-instance calls on
+     the main thread;
+   - prefilter `pick` with each instance set's AABB, as the surfaces do.
+
+   Report the install time of the reviewer's 58 848-instance tile and one pick's time, before and after.
+7. **The water comment** (`water_material.gd:7`): the water keeps Godot's default back-face culling. Say so.
+8. **The canopy slab's flat top** is left as it is. Within-slab variation is roadmap item F84.
+9. **The thinned notice:** "Some trees are not drawn: a tile's tree budget is full. A wider tree spacing at
+   import draws more of them." It is true for refused woods, points and rows, and it names the remedy.
+10. **The import dialog:**
+    - the Near band and Tree spacing rows go below the Kind row;
+    - at 1 600 × 900, Name and Licence stay visible without scrolling;
+    - capture or unit-test the spacing-only refusal message.
+11. **The `.gd.uid` files** of `test_tree_models.gd` and `test_water_material.gd`.
+    - Run one isolated `--headless --path client --import`, under F73/F78, and add the two new sidecars with
+      `git add -N`.
+    - Check that no other `.uid` changes.
+12. **Declare** the two out-of-scope items: the "A A" typo fix and `test_a_hidden_kind_is_selected_but_not_requested`.
+    Both are accepted.
+13. **The full client suite in the worktree.** The reviewer's scratch copy failed
+    `test_envelope_export_live.gd:109-111`, probably because the copy has no `.git`. Run the full suite (`-a tests`)
+    in the worktree, and report that test.
+
+## Notes for Part C, from the Part B review (architect, 2026-12-07)
+
+1. **F80, the capture's process kill.**
+   - `tools\capture.ps1` force-kills every backend process started during its run. That kills the backends of
+     other agents' test suites that run at the same time.
+   - The T-155 B reviewer used a path-scoped copy that killed only the backend its own run started, and it
+     worked.
+   - Part C makes the repository's script do the same: kill only the processes the capture itself started,
+     identified by their parent chain or by the scratch path on their command line, never by name alone.
+2. **The MultiMesh readback joins the capture driver** permanently.
+   - Sample about 50 instances per set, and compare their transforms and custom data with the blob. The
+     tolerances are the ones the review measured: 0 on transforms, 0 on custom data.
+   - It is the only check of mutants X07 and X37: headless, the dummy renderer reads back identity.
+3. **F6:** buffer each centreline, then union (recorded earlier).
+4. **The roadmap gains F84,** the canopy slab's within-slab variation, which the T-155 B review found flat.
+
+## Part B fix round 1, re-review (Sonnet, 2026-12-07): PASS WITH FINDINGS, and the decisions for fix round 2
+
+The windowed capture (RTX 4060, 1600×900) confirms most of round 1:
+- **The MultiMesh layout:** a rotated, non-uniformly scaled basis reads back with 0 deviation in the real renderer,
+  and so do sampled instances of every set.
+- **The selection tint:** each kind turns yellow with a matching Inspector card (row, wood, canopy, scrub, lake,
+  river, stream), and a click on empty ground clears both.
+- **The top-cap pick:** a steep pick at the crown selects the tree.
+- **Install time:** the 58 800-instance tile installs in 8 ms instead of 37 ms.
+- **The tree card and the extent contract** are met.
+- **Mutants:** 26 of 35 killed.
+
+Round 2 covers what is left.
+
+1. **The dialog at 1600×900 (F1, decision 10 not met).** With vegetation, Name is below the fold and Licence is
+   cut by the footer. The two vegetation rows add about 120 px.
+   - **Near band and Tree spacing share one row,** as two labelled fields side by side, each with its range hint
+     under it.
+   - **If Name and Licence still do not both fit,** Name moves directly below Kind, for every kind. The relative
+     order of the other rows stays.
+   - **The test is a layout test, headless:**
+     - the dialog runs in a 1600×900 window, with the vegetation kind chosen;
+     - the Name and Licence inputs, and their hints, lie fully inside the visible rect of the form's scroll
+       container;
+     - the same holds for water, buildings and terrain.
+   - Report the pixel margins you measured.
+2. **The thinned notice's remedy (F2).** A wider spacing draws fewer trees, not more. The notice reads: "Some trees
+   are not drawn: a tile's tree budget is full. A wider tree spacing at import uses fewer trees, so all of them
+   fit."
+3. **A camera inside a crown (F3).** `_cylinder_hit` returns the exit root when the ray starts inside the cylinder,
+   so a camera within a crown's radius selects that tree for almost any click.
+   - **A ray that starts inside a tree's pick volume does not hit that tree,** neither its wall nor its cap.
+   - Test: a camera inside one tree's crown, aimed at a second tree 100 m away, picks the second tree.
+4. **Tests for the survivors (F4).** Each test must fail on its mutant.
+   - **N02:** pack a rotated, non-uniformly scaled basis, and compare the buffer with the expected row-major
+     values one by one.
+   - **C05 and C06:** a tree whose ground is at y = −16 m, picked through its cap and through its wall.
+   - **C02:** a camera outside the radius and below the crown top, whose ray meets the cap's plane only behind
+     the camera. It must not hit.
+   - **C04:** a steep ray that enters through the cap, where the wall's root is farther. The hit distance is the
+     cap's.
+   - **T01, T02, W02 and W03 (the tree and water tint):** they cannot fail headless. They move to Part C's
+     capture driver, which checks the selected object's pixel colour (see the Part C notes).
+5. **The pick cost on a heavy tile (F5).** A click on the 58 800-instance tile still takes 78–89 ms, about five
+   frames. The tile's AABB is crossed by almost every ray, so the per-instance loop still runs.
+   - **The worker job clusters each instance set** by a 32 m grid of cells in x and z. Each cluster gets its own
+     AABB, crown radius and height included.
+   - **`pick` tests the set's AABB, then the clusters' AABBs, then only the instances of the clusters it
+     crosses,** nearest cluster first. Stop once a cluster's entry distance is beyond the best hit.
+   - **Target:** a click on the heavy tile within 5 ms. Report the reviewer's heavy tile before and after,
+     measured headless with the same tile.
+   - Test: on a two-cluster set, a ray that crosses only one cluster tests none of the other cluster's
+     instances. Count the instances tested.
+6. **The first install's 84 ms frame (F6)** is accepted. It is first-use resource creation, measured under load.
+7. **The refusal text's colour (F7).** The footer's refusal uses the theme's error colour, the same as the inspect
+   error. Check both presets.
+8. **The scrub card (F8).** A scrub card counts "Shrubs", not "Trees". Every other vegetation subclass keeps
+   "Trees".
+9. **Suites.** The full client suite runs in the worktree, isolated:
+   - LOCALAPPDATA and APPDATA in short scratch folders;
+   - UV_CACHE_DIR from `uv cache dir`;
+   - uv first on PATH.
+
+   It must report executed equal to declared, and 0 orphans. Run the backend tests you touch, with
+   `gen_protocol_docs --check`. No capture this round; the re-review runs one.
+
+### Fix round 2: outcome and one amended requirement (architect, 2026-12-07)
+
+- **Item 1 is amended.** The settings form is taller than the window at 1600×900 for every kind: Licence ends
+  about 204 px below the visible rect, or 315 px with the vegetation rows, whatever the order of the rows. So:
+  - Name sits directly below Kind for every kind;
+  - Name, with its hint, is visible without scrolling for every kind;
+  - Attribution and Licence are reached by scrolling, and the scroll bar shows whenever the form is taller than
+    its rect.
+
+  The real risk was importing under a name the user never saw, and this order removes it.
+- **The pick clusters.** On a 58 848-tree stand-in tile, a pick takes about 2.4 ms instead of 94 ms (about 920
+  instances tested). Building the clusters adds about 125 ms to the worker job, off the main thread.
+- **The early stop uses `>=`.** A cluster entered at the best distance cannot hold a nearer hit, since a pick
+  accepts only a strictly nearer one.
+
+## Part B fix round 2, re-review (Sonnet, 2026-12-07): PASS WITH FINDINGS, and the decisions for fix round 3
+
+**Every behaviour change works in the real renderer at 1600×900.**
+- **Name** sits directly below Kind and is visible for every kind.
+  - Water, buildings and terrain fit whole, Licence included.
+  - Only vegetation overflows. It shows the scroll bar.
+- **Picks** on the reviewer's 58 800-instance tile take 0.2–0.9 ms instead of 65–75 ms. Across 500 rays they agree
+  with brute force, with no mismatch.
+- **A camera inside a crown** picks the shrubs beyond it.
+- **The words.** The notice and "Shrubs" read as decided, and the refusal is in the error colour in both presets.
+- **The layout read-back** is still 0 deviation. Frame times are as before.
+- **The flake** in `test_backend_roundtrip.gd` did not recur. The likely cause is a concurrent capture's process
+  sweep, now path-scoped (F80).
+
+**The headless layout test is an approximation.** The headless margins differ from the real window's. It is kept
+as a guard, and the capture is the proof.
+
+**Round 3 adds tests only, with no change in behaviour.** Each test must fail on its mutant.
+1. **C06, the cylinder's ground height lost in `_cylinders_of`.** Two pick-level tests through `build_job`,
+   `set_instance_sets` and `pick`, for a tree of radius 2 and height 8 standing at y = −16:
+   - a horizontal ray at y = −12, from x = −10 along +x, hits at t = 8;
+   - a ray straight down from (0, 10, 0) takes the cap at t = 18.
+2. **K06, the cluster sort removed.** On a ray along +x at z = −5, y = 1, from x = −10, the trees are listed in the
+   order x = 70, 130, 5. The pick is the tree at x = 5, at t = 14.
+3. **I04, the inside test doubled.** A crown of radius 1 m and height 2 m stands at (10, 0, −10), and a camera at
+   (11.5, 1, −10) looks along −x. The camera is outside the crown, so it hits at t = 0.5.
+4. **K10, the box without "− radius".** For a tree of radius 1 at (10, 0, −10), a ray along +x at z = −10.5, y = 1
+   hits at t = 10 − √0.75.
+5. **D04b, Name placed above Kind.** Assert `name_row().get_index() == kind_row.get_index() + 1`.
+6. **Accepted as they are:**
+   - K02 (clusters as strips): it only costs speed;
+   - K12 (the counter is read only by tests);
+   - K04 (`>`): it is equivalent;
+   - I02 (a camera under the tree's foot);
+   - the vegetation pair's captions above its fields;
+   - the T-140 leftover file in a scratch layout.
+7. **Suites.**
+   - Run the four mutations of items 1–4 and the one of item 5, each restored with a matching SHA-256.
+   - Run `test_context_tile.gd` and `test_import_dialog.gd`.
+   - Run the full client suite, isolated, with executed equal to declared and 0 orphans.
+
+### Fix round 3: outcome (architect, 2026-12-07)
+
+The five tests (six functions) kill C06, K06, I04, K10 and D04b. Each mutant was restored with a matching SHA-256,
+and the diff changes test files only. The full client suite passes: 1 282 of 1 282, 0 orphans. The architect
+accepted the round on reading the diff. **Part B is done.** It merges into main after T-151 B's commit, regenerating
+`docs/protocol/ipc.md`.

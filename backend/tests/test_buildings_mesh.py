@@ -8,7 +8,6 @@ test surface.
 from __future__ import annotations
 
 import logging
-import math
 import time
 
 import numpy as np
@@ -23,6 +22,7 @@ from coypu_builder.domain.terrain_surface import TerrainStack
 from coypu_builder.io.mesh import buildings as building_mesh
 from coypu_builder.io.mesh.buildings import build_buildings, footprint_samples, wall_quads
 from coypu_builder.io.mesh.context_mesh import (
+    MAX_FOOTPRINT_PARTS,
     MAX_REPAIR_VERTICES,
     MAX_TRIANGULATE_VERTICES,
     MESH_BUILDERS,
@@ -33,41 +33,13 @@ from coypu_builder.io.mesh.context_mesh import (
     thin_rings,
     triangulate_footprint,
 )
+from coypu_builder.io.mesh.vegetation import build_vegetation
+from coypu_builder.io.mesh.water import build_water
 from coypu_builder.server.context import mesh_context
+from mesh_fixtures import Flat, Ramp, _circle, _comb, _holed_square, _ring_area, _star, _vertices
 
 CENTRE = (15.0, 15.0)
 BASE = BasePoint(CENTRE[0], CENTRE[1], 100.0)  # at the building, so float32 keeps the areas exact
-
-
-class Flat:
-    """A height surface over the whole plane, or over a box (NaN elsewhere)."""
-
-    def __init__(self, height: float, box: tuple[float, float, float, float] | None = None):
-        self.height = height
-        self.box = box
-
-    def heights(self, e, n):
-        e = np.asarray(e, dtype=np.float64)
-        n = np.asarray(n, dtype=np.float64)
-        out = np.full(e.shape, self.height, dtype=np.float64)
-        if self.box is not None:
-            min_e, min_n, max_e, max_n = self.box
-            outside = (e < min_e) | (e > max_e) | (n < min_n) | (n > max_n)
-            out[outside] = np.nan
-        return out
-
-    def bounds(self):
-        return (-1e9, -1e9, 1e9, 1e9)
-
-
-class Ramp:
-    """Ground that rises 10 cm per metre eastwards."""
-
-    def heights(self, e, n):
-        return 100.0 + 0.1 * np.asarray(e, dtype=np.float64)
-
-    def bounds(self):
-        return (-1e9, -1e9, 1e9, 1e9)
 
 
 def _polygon(rings: list[list[tuple[float, float]]], key: str = "b", attributes=None, subclass="building"):
@@ -192,7 +164,7 @@ def test_every_index_is_in_range_and_the_object_ranges_are_whole_triangles():
 
 def test_a_wall_quad_is_flat_along_its_edge_with_its_normal_outward_for_a_clockwise_ring():
     ring = np.array([[0.0, 0.0], [0.0, 5.0], [5.0, 5.0], [5.0, 0.0]])  # clockwise: the solid lies outside it
-    corners, normals = wall_quads(building_mesh._solid_on_left(ring, exterior=True), 0.0, 3.0)
+    corners, normals = wall_quads(building_mesh.solid_on_left(ring, exterior=True), 0.0, 3.0)
     assert len(corners) == 4
     midpoint = corners[:, :2, :2].mean(axis=1)
     for edge in range(4):
@@ -366,20 +338,13 @@ def test_the_triangulation_helper_gives_clockwise_triangles_that_cover_the_footp
 # --- the registry -------------------------------------------------------------------------------------------
 
 
-def test_the_buildings_builder_is_the_only_one_registered_and_it_is_dispatched_by_kind():
-    assert set(MESH_BUILDERS) == {SourceKind.BUILDINGS}
+def test_each_kind_is_registered_with_its_own_builder():
     assert MESH_BUILDERS[SourceKind.BUILDINGS] is build_buildings
-    assert SourceKind.VEGETATION not in MESH_BUILDERS and SourceKind.WATER not in MESH_BUILDERS
+    assert MESH_BUILDERS[SourceKind.VEGETATION] is build_vegetation
+    assert MESH_BUILDERS[SourceKind.WATER] is build_water
 
 
 # --- crafted and large footprints (decision 1) --------------------------------------------------------------
-
-
-def _star(n: int, radius: float = 50.0) -> np.ndarray:
-    """The star polygon {n/(n//2 - 1)} as an open (n, 2) ring: self-crossing, so invalid."""
-    k = n // 2 - 1
-    angle = 2.0 * np.pi * (np.arange(n) * k % n) / n
-    return np.column_stack([CENTRE[0] + radius * np.cos(angle), CENTRE[1] + radius * np.sin(angle)])
 
 
 def _plan_area(surface) -> float:
@@ -540,43 +505,6 @@ def test_the_deadline_is_checked_before_each_footprint_is_sampled(monkeypatch):
 # --- the triangulation cap and the thinning of large areas (T-151 A, fix round 2, item 1) ---
 
 
-def _comb(teeth: int, per_side: int) -> np.ndarray:
-    """A valid comb of `teeth` teeth, 1 m wide and 50 m tall, 1 m apart, each vertical edge split into
-    `per_side + 1` points: 2 * teeth * (per_side + 1) + 2 open vertices on one simple outline."""
-    ring = [(0.0, -5.0)]
-    for index in range(teeth):
-        x = 2.0 * index
-        ring += [(x, 50.0 * step / per_side) for step in range(per_side + 1)]
-        ring += [(x + 1.0, 50.0 * step / per_side) for step in range(per_side, -1, -1)]
-    ring.append((2.0 * teeth - 1.0, -5.0))
-    return np.array(ring, dtype=np.float64)
-
-
-def _circle(count: int, radius: float) -> np.ndarray:
-    angles = np.arange(count) * 2.0 * np.pi / count
-    return np.column_stack([radius * np.cos(angles), radius * np.sin(angles)])
-
-
-def _holed_square(count: int) -> list[np.ndarray]:
-    """A square with `count` small square holes on a grid: 5 + 5 * count closed coordinates, all valid."""
-    side = math.ceil(math.sqrt(count))
-    outer = np.array([(-1.0, -1.0), (side + 1.0, -1.0), (side + 1.0, side + 1.0), (-1.0, side + 1.0)])
-    holes = []
-    for index in range(count):
-        x, y = float(index % side), float(index // side)
-        holes.append(np.array([(x, y), (x + 0.4, y), (x + 0.4, y + 0.4), (x, y + 0.4)]))
-    return [outer, *holes]
-
-
-def _ring_area(ring: np.ndarray) -> float:
-    x, y = ring[:, 0], ring[:, 1]
-    return abs(0.5 * float(np.sum(x * np.roll(y, -1) - np.roll(x, -1) * y)))
-
-
-def _vertices(polygons) -> int:
-    return sum(len(ring) for rings in polygons for ring in rings)
-
-
 def test_a_valid_footprint_over_the_triangulation_cap_gives_walls_and_no_roof():
     ring = _circle(MAX_TRIANGULATE_VERTICES + 10, 20.0)
     mesh = _build([_draped(_polygon([ring]))])
@@ -651,3 +579,73 @@ def test_a_77000_vertex_ring_is_thinned_in_linear_time():
     start = time.perf_counter()
     thin_rings([[ring]])
     assert time.perf_counter() - start < 0.2
+
+
+def _strip(x0: float, x1: float, half: int) -> np.ndarray:
+    """A rectangle from x0 to x1 and 0 to 1 with `half` + 1 vertices along each long side, so its
+    vertical edges are shared with a neighbour's (T-151 B, S7)."""
+    bottom = [(x0 + (x1 - x0) * k / half, 0.0) for k in range(half + 1)]
+    top = [(x1 - (x1 - x0) * k / half, 1.0) for k in range(half + 1)]
+    return np.array(bottom + top, dtype=np.float64)
+
+
+def test_five_parts_sharing_edges_with_about_160_vertices_give_one_footprint():
+    parts = [[_strip(float(i), float(i + 1), 15)] for i in range(5)]
+    assert sum(len(rings[0]) for rings in parts) == 160
+    footprint = footprint_geometry(parts)
+    assert footprint.geom_type == "Polygon"
+    assert len(footprint.interiors) == 0
+    assert footprint.area == pytest.approx(5.0, rel=1e-12)
+
+
+def test_a_grid_of_ten_by_ten_ground_squares_gives_one_footprint_of_their_area():
+    squares = [
+        [np.array([(float(x), float(y)), (x + 1.0, float(y)), (x + 1.0, y + 1.0), (float(x), y + 1.0)])]
+        for x in range(10)
+        for y in range(10)
+    ]
+    footprint = footprint_geometry(squares)
+    assert footprint.geom_type == "Polygon"
+    assert len(footprint.interiors) == 0
+    assert footprint.area == pytest.approx(100.0, rel=1e-12)
+
+
+def _best_seconds(polygons) -> float:
+    """The best of three runs of `footprint_geometry`: GEOS's union is superlinear, so the best run is the one
+    that shows its cost without a scheduling hiccup (T-151 B, S1)."""
+    times = []
+    for _ in range(3):
+        start = time.perf_counter()
+        assert footprint_geometry(polygons) is not None
+        times.append(time.perf_counter() - start)
+    return min(times)
+
+
+def test_the_worst_shapes_at_the_footprint_limits_union_in_under_a_quarter_second():
+    slivers = [
+        [np.array([(2.0 * i, 0.0), (2.0 * i + 1.0, 0.0), (2.0 * i + 0.5, 1e-3 * (1 + i % 7))])]
+        for i in range(MAX_FOOTPRINT_PARTS)
+    ]
+    strips = []
+    for i in range(MAX_FOOTPRINT_PARTS):
+        ring = [(float(i), 0.0), (float(i + 1), 0.0), (float(i + 1), 1.0), (float(i), 1.0)]
+        if i < 200:
+            ring.insert(
+                1, (i + 0.5, 0.0)
+            )  # 200 strips take a vertex on their bottom edge: 3 000 vertices in all
+        strips.append([np.array(ring)])
+    holed = [_holed_square(599)]  # 3 000 closed coordinates: the triangulation cap
+    footprint_geometry(
+        [[np.array([(0.0, 0.0), (1.0, 0.0), (0.0, 1.0)])]]
+    )  # the first GEOS call pays a start-up cost
+    assert len(slivers) == len(strips) == MAX_FOOTPRINT_PARTS
+    for polygons in (slivers, strips, holed):
+        assert _best_seconds(polygons) < 0.25
+
+
+def test_an_invalid_bow_tie_is_repaired_into_its_two_triangles():
+    bow_tie = np.array([(0.0, 0.0), (2.0, 2.0), (2.0, 0.0), (0.0, 2.0)])
+    footprint = footprint_geometry([[bow_tie]])
+    assert footprint is not None
+    assert footprint.is_valid
+    assert footprint.area == pytest.approx(2.0, rel=1e-12)

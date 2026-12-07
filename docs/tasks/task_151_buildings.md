@@ -478,3 +478,340 @@ and the new CityJSON.
 - **A cached refusal survives hiding and re-showing a source** when no request comes in between, because
   the fingerprint is the same. That is accepted: a refusal is deterministic for the same data. A deadline
   refusal under heavy load is the one exception; T-156's re-import clears it.
+
+## Part B review (Sonnet, 2026-12-06): PASS WITH FINDINGS, and the fix-round decisions
+
+The review found no blocker. F75 works from both entry points: during a 70 MB GeoJSON import, `session.ping`
+had a p99 of 5.2 ms on the process path, against 111 ms on the thread path. A clean stop leaves no child.
+It found eight should-fix items and 15 surviving mutations out of 42. The decisions follow, numbered as the
+review numbers them.
+
+**S1. The T-150 limits come before any expansion, and the thread path gets a deadline.**
+- **CityJSON.**
+  - Check `len(vertices)` against `MAX_VERTICES` right after `_vertices`.
+  - Sum each building's referenced ring vertices, over all its geometries and parts, and call
+    `check_feature_vertices` on that sum before any shapely object is built.
+- **CityGML.** Keep a running per-building vertex sum as each `posList` or `pos` run is read. Call
+  `check_feature_vertices` as soon as the sum passes the limit, not after the building closes.
+- **A footprint-input cap.**
+  - `MAX_FOOTPRINT_INPUT_VERTICES = 20_000` lives in `io/mesh/context_mesh.py`, next to `footprint_geometry`.
+  - The two Part B readers apply it to the polygons they would pass to `footprint_geometry`. A building over
+    it is skipped and counted in one warning, which names the cap.
+  - `footprint_geometry` itself does not change for T-151 A's readers.
+  - Measure the worst input under the cap with the S7 code: identical overlapping triangles, a comb, and
+    many disjoint slivers. One building must take under 0.25 s. If it does not, lower the cap and report the
+    value.
+- **A cooperative deadline on the thread path.**
+  - A parse that runs in the worker thread checks `time.monotonic()` against `PARSE_DEADLINE_S`: between
+    buildings in both readers, and every 10 000 iterparse events in CityGML.
+  - It refuses with the same message as the process path: `'<file>' took longer than <n> s to read`.
+  - So no parse can hold the import slot for longer than the deadline plus one building.
+
+**S2. A degenerate ring skips its polygon, not the file.**
+- Open the ring first (`open_ring`), then require at least 3 vertices. GeoJSON already does this.
+- A degenerate exterior skips the whole polygon, holes included. A hole is never promoted to an exterior.
+- No shapely or GEOS exception escapes a reader. Building one polygon catches it, skips that polygon and
+  counts it.
+- Every refusal and warning names the file by its file name, as T-150's messages do, never by its full path.
+
+**S3. A job child dies with its parent.**
+- At the top of `_child`, start a daemon thread that runs `multiprocessing.parent_process().join()` and then
+  `os._exit(3)`.
+- A failed send on a broken pipe exits quietly, with no traceback on the shared stderr.
+- **The test.**
+  - A spawn process runs `run_job` on a probe that sleeps for 60 s, and reports the job child's pid.
+  - The test hard-kills that process. The job child must be gone within 3 s.
+  - Check whether the pid is alive with a method that cannot kill it. On Windows, `os.kill(pid, 0)`
+    terminates the process, so it must not be used.
+  - The test cleans up anything it started: the autouse fixture sees only the test process's own children.
+
+**S4. The process path stops importing what it does not use.**
+- Make the heavy imports lazy, as the review prototyped:
+  - the registry in `io/vector/__init__`;
+  - in `features.py`, the registry type under `TYPE_CHECKING`, and a lazy `GisExtraMissing`;
+  - the registry, runner and jobs imports in `packed.py`;
+  - the readers' registry imports under `TYPE_CHECKING`;
+  - a lazy `GisExtraMissing` in `citygml.py`.
+- **Do not move `footprint_geometry` to another module.** T-152 and T-153 are editing the mesh modules in
+  parallel. CityJSON's child needs shapely anyway.
+- **The test.** A fresh interpreter (`sys.executable`, a subprocess, not `run_job`) imports the GeoJSON
+  reader module and `packed.py`. Neither `scipy` nor `shapely` may then be in `sys.modules`.
+- **Size first.** `run_parse` checks `st_size` against the reader's byte cap before it spawns a child. An
+  oversized file is refused at once.
+- **Deferred.** The import dialog parses a large file twice, once for `inspect` and once for `run`. Sharing
+  one parse goes to the roadmap as a finding.
+
+**S5. The CRS: the authority axis order where the srsName asks for it, and a warning instead of a silent
+offset.**
+- **The srsName forms, in both readers:**
+  - `urn:ogc:def:crs:EPSG::<n>`, a versioned `urn:ogc:def:crs:EPSG:<version>:<n>`, and
+    `http://www.opengis.net/def/crs/EPSG/0/<n>`;
+  - a compound `urn:ogc:def:crs,crs:EPSG::<h>,crs:EPSG::<v>` takes its first EPSG code;
+  - a compound EPSG code takes its horizontal part;
+  - two spellings of the same code are one CRS. Two different codes are still refused ("more than one
+    CRS").
+- **The order, in CityGML.**
+  - A URN or URI srsName means the authority order. Ask pyproj for the CRS's first axis. If that axis is
+    north, south or latitude, the native order is `NE`, otherwise `EN`.
+  - The legacy `EPSG:<n>` form is `EN`.
+  - The user's explicit `EN` or `NE` always wins.
+- **The order, in CityJSON.** It stays `EN`.
+- **The area-of-use check, in both readers, only when the order is `auto`.**
+  - Take the centre of the file's raw extent. Read it in the chosen order and in the swapped order, and
+    transform both to longitude and latitude.
+  - If the chosen order lies outside the CRS's area of use and the swapped order lies inside it, add one
+    warning. The warning names the file and the CRS, and says which order to choose in the import dialog.
+  - There is no automatic swap: the rule stays predictable, and the user decides.
+
+**S6. CityGML memory stays bounded.**
+- Clear every element at its end event, unless it belongs to a Building that is still open. Remove it from
+  its parent, so the retained tree is the open ancestors plus the current Building.
+- The S1 deadline bounds the time, so there is no separate element cap.
+- **The test.** A flat file of about 2 million empty elements is read with a `tracemalloc` peak under 64 MB.
+
+**S7. `footprint_geometry` unions valid parts first.**
+- Union the parts that are valid as given with `shapely.union_all`.
+- Only invalid parts go through `make_valid` and the `MAX_REPAIR_VERTICES` cap.
+- T-151 A's GeoJSON and Shapefile footprints then keep adjoining parts too. Name every existing T-151 A
+  test whose result changes, and why.
+- **The tests:**
+  - a 5-part building of about 160 vertices with shared edges gives one footprint;
+  - the 10 × 10 ground-square grid gives one footprint;
+  - an invalid bow-tie part is still repaired, or skipped over the cap, as before.
+
+**S8. A malformed number skips its polygon.** A `ValueError` from `float()` in a `posList` or `pos` skips that
+polygon and is counted in one warning that names the file.
+
+**S9. The tests that are missing.**
+- **The F75 property, made deterministic.** The specified 70 MB ping test is too slow and too sensitive to
+  load for the suite, so it is replaced. The review measured the property itself, as recorded above.
+  - **Pin the constants:** `PROCESS_PARSE_BYTES == 8 * 2**20` and `PARSE_DEADLINE_S == 120`.
+  - **A GIL test.**
+    - A probe holds the GIL in one C call for at least 0.5 s: a `msgspec` decode of a JSON blob the probe
+      generates, sized for that.
+    - Through `run_job`, the parent's asyncio ticker sees a largest gap under 0.2 s.
+    - Check by mutation that the test fails when `run_job` runs the target in a thread.
+    - Replace the ticker test at `tests/test_jobs.py:169` with it.
+- **J7.** A child that calls `os._exit(1)` gives a `ReaderFailure` saying that it ended without a result.
+- **The probes.** `child_clock` and the new probes leave `jobs.py` for a small `io/job_probes.py`. Its
+  docstring says that it exists for the tests. The package-only target rule stays as it is.
+- **D2.** A CityJSON document nested past `MAX_NESTING` is refused.
+- **G2–G5.**
+  - An L-shaped `GroundSurface`, so that the convex fallback gives a different answer;
+  - a CityJSON LOD0 test;
+  - LOD0 wins over `GroundSurface`, in both readers.
+- **L1–L5.** Lower the T-150 limits and the 1 GiB caps with `monkeypatch` to keep the fixtures small, and pin
+  their real values in a separate test:
+  - the per-feature vertex limit and the totals, in both readers;
+  - the byte cap, in both readers.
+- **R5.** Two different srsNames in one CityGML file are refused. The same code in two spellings is accepted.
+- **Index.** A negative vertex index is skipped and counted.
+- **The srsName forms.**
+  - Every form in S5.
+  - A lat/lon CityGML file with the `EPSG::4326` URN lands within 1 cm of pyproj.
+  - The legacy `EPSG:<n>` form reads `EN`.
+  - A wrong-order file gets the area-of-use warning.
+
+**Nits.**
+- **D3.**
+  - The unknown-`uom` warning is counted once per file, not once per building.
+  - These all mean metres: `m`, `metre`, `meter`, `#m`, `urn:ogc:def:uom:UCUM::m`, `urn:adv:uom:m` and
+    `urn:ogc:def:uom:EPSG::9001`.
+- **D9.** A malformed `semantics.values` ignores the semantics and takes the convex fallback with its count.
+  It does not skip the building.
+- **D10.** An `lod` of `0`, `0.0` or `"0"` is LOD0.
+- **D11.** A ground surface given by `xlink:href` gets its own message: "ground surfaces given by xlink:href
+  are not resolved". The reader's docstring states the limitation.
+- **The pipe.** `recv_bytes` takes `maxlength = MAX_RESULT_BYTES = 1 << 30`. A larger result is a clean
+  refusal.
+- **Versions.** A CityJSON version `major.minor.patch` within 1.0 to 2.0, such as `2.0.1`, is accepted.
+- **Docstrings.** Re-wrap the `jobs.py` and `conftest.py` docstrings that break mid-sentence.
+
+**Accepted as they are.**
+- **D12.** The per-building cost: about 250 000 simple buildings fit in the deadline.
+- **D13.** The CityJSON decode memory. A child that runs out of memory ends without a result, and J7 covers
+  that message.
+- **`_resolve`.** Its targets are our own constants, never user input.
+
+## Part B fix round 1, re-review (Sonnet, 2026-12-07): PASS WITH FINDINGS, and the decisions for fix round 2
+
+S1–S9 and the nits are met in behaviour, and every round-0 probe now gives the right result:
+- the 3.3 MB triangle file is refused in 1.3 s (round 0 did not finish in 240 s);
+- a hard-killed parent takes its child with it in 0.2–0.3 s, and nothing is written to stderr;
+- the GeoJSON child no longer imports scipy, and starts in 1.1 s;
+- the flat CityGML file peaks at 87 MB, against 273 MB.
+
+The clearing (`del parent[:]`) is proven correct on 300 generated files, 6 190 features, with no difference
+from a whole-tree read. 56 of 71 mutants are killed. Round 2 closes the test gaps and three behaviours.
+
+1. **F4: the footprint cap counts parts, and one polygon goes up to the triangulation cap.**
+   - `MAX_FOOTPRINT_INPUT_VERTICES = 1 500` skips real single-polygon buildings: 1 501, 2 000 and 2 900
+     vertices were skipped by both readers, although they cost 0.015 s to union.
+   - The slow case is `shapely.union_all` over many disjoint parts. It is superlinear: 6 667 slivers take 5.8 s.
+   - **The new caps:**
+     - one building's footprint input may hold at most `MAX_FOOTPRINT_PARTS = 700` polygons;
+     - and at most `MAX_TRIANGULATE_VERTICES` (3 000) vertices, the cap the bake already applies.
+     - `MAX_FOOTPRINT_INPUT_VERTICES` goes. A footprint the bake would refuse is refused at import, under one
+       constant.
+   - **Measure the worst case at the limits:** 700 disjoint slivers; 700 adjoining strips with 3 000 vertices in
+     all; one polygon of 3 000 vertices with many holes.
+     - Report `footprint_geometry` and `triangulate_footprint` for each.
+     - If `footprint_geometry` exceeds 0.25 s, lower the part cap and report the value.
+   - **Tests, in both readers:**
+     - a single polygon of 2 900 vertices is kept;
+     - 701 parts are skipped and counted, and 700 are kept;
+     - the cap is pinned by its literal.
+2. **F1: the missing tests.** Each one kills the named mutant.
+   - **G5:** a CityGML building with both a `lod0FootPrint` and a differently shaped `GroundSurface` takes the
+     LOD0 shape.
+   - **X3:** the CityGML twin of the CityJSON footprint-cap test, with the cap monkeypatched small.
+   - **L2g:** the CityGML running totals refuse a file whose buildings together pass the limit.
+   - **X43:** `<gml:pos>`-form rings count in the vertex budget. A `pos` ring past the limit is refused by the
+     limit, not skipped by the cap.
+   - **X42:** a Solid with `semantics.values: [0, 1]`, so the inner `try/except _Skip` is reached.
+   - **X15:** the parent closes the pipe before the result is sent. The child exits with nothing on stderr.
+   - **X21:** a file in EPSG:5513, whose axes are south and west, is read in the right order.
+   - **X27, X28, X29:** the area-of-use warning.
+     - A point outside both orders gives no warning.
+     - The NE branch names EN as the choice, and swaps the right pair.
+   - **The clearing:** the reviewer's 6-building file, with bare Buildings each following `<gml:x/>`, gives
+     6 features. Its generator is in the reviewer's scratch folder; copy it, and inline the file as a
+     test fixture.
+3. **F2: D11, the linked ground in its usual form.**
+   - The message "the ground surface is given by reference" also fires when the `xlink:href` is on a
+     descendant of the `GroundSurface`. That is the common CityGML 2.0 form:
+     `<GroundSurface><lod2MultiSurface><MultiSurface><surfaceMember xlink:href="#poly1"/>`.
+   - Add a test with that form.
+4. **F3: the GIL test has margin.**
+   - Raise `GIL_COUNT` until the thread mutant's largest gap is about 0.9 s. Bound the test at 0.5 s.
+   - Measure 5 runs of the correct code and 5 runs of the mutant, under the current load, and report them.
+   - Fix the comment.
+5. **The S6 memory test** reads 300 000 elements under `tracemalloc`, with a 12 MiB bound. The reviewer measured
+   4.2 MB with the clearing, and 24.9 MB without it.
+6. **The S1 timing test** takes the best of 3 repetitions per shape. The property is GEOS's superlinear union,
+   which a work count cannot see.
+7. **N1: each Polygon is visited once per building,** however many `lod` elements nest. The test: 40 nested
+   `lod` elements over one Polygon count it once.
+8. **N4:** only the length refusal from `recv_bytes` says "returned a result over N bytes". Any other `OSError`
+   says that the job's pipe failed.
+9. **N5:** CityJSON's warnings name the file, as CityGML's do.
+10. **N6 and N9:** the docstrings in the reviewer's list no longer wrap a single word onto a line of its own.
+11. **N7:** the `inspect` extent is reported after the axis swap, east first. The registry comment says so.
+12. **Accepted, or moved elsewhere:**
+    - **N2 moves to the roadmap (F83).** A source whose transformed extent lies far from the project base
+      point warns, for every context import. A world-extent CRS cannot carry an area-of-use warning, so this
+      is the general guard.
+    - **N3 is accepted:** the CityJSON and CityGML children import scipy through `context_mesh`.
+    - **N8 is the architect's:** the ADR 0003 "Parses" line names CityGML, and its check every 10 000 events.
+
+## Part B fix round 3: no pickle from the child (architect, 2026-12-07)
+
+**The finding.** The Commits session raised it, and the user held the commit for it.
+- `run_job` reads the child's reply with `pickle.loads` in the backend.
+- The child is the process that parses the untrusted file. If a crafted file takes the child over, for example
+  through a memory-safety bug in a native parser, the child can send a pickle that runs code in the backend. The
+  backend holds the session token and the project.
+- Giving the child no token and no network does not protect the parent from what the child sends back.
+
+**The decision:** nothing the child sends is ever unpickled. The reply crosses the pipe in a fixed binary form,
+and the parent checks it in full before it builds anything from it.
+
+1. **The reply format** (`io/jobs.py`, with the `ParsedFile` part in `io/vector/packed.py`):
+   - **The reply:** a 4-byte magic `CBJ1`, a 4-byte little-endian header length, a UTF-8 JSON header, then the
+     raw data sections in the header's order.
+   - **The header** is a JSON object with:
+     - `state`: `ok`, `value` or `error`;
+     - `text`: for `value` and `error`;
+     - `type`: for `ok`, one of `parsed`, `none`, `bool`, `int`, `float`, `str` or `bytes`.
+   - **A `parsed` header** carries:
+     - `declared_crs`: a string or null;
+     - `messages`: a list of strings;
+     - `counts`: an object of non-negative integers;
+     - `axis_order`: `EN` or `NE`;
+     - `arrays`: one entry per `PackedRaws` field, in its declared order, with `name`, `dtype`, `shape` and
+       `nbytes`;
+     - `records_nbytes`.
+   - **A `bytes` result** is one section. The `int`, `float`, `bool`, `str` and `none` results live in the header,
+     under `value`.
+   - **What the child may return:** a `ParsedFile`, or None, a bool, an int, a float, a str or bytes. Any other
+     type is the child's `error` reply, "the job returned a <type>, which cannot cross the pipe". The probes in
+     `job_probes.py` keep working.
+2. **The parent's checks.** Any check that fails raises
+   `ReaderFailure("the job for '<name>' returned a malformed result")`, without the child's bytes in the message.
+   - **The frame:**
+     - the magic;
+     - the header length, at most 16 MiB, and within the reply;
+     - the JSON: decoded with the standard library, refusing NaN and Infinity, and the top level must be an
+       object.
+   - **The header:** only the known keys, each of its expected type.
+   - **The arrays:**
+     - the names are exactly the `PackedRaws` fields, in order;
+     - each dtype is the field's own: `|u1` for `geometry`, `<f8` for `coords`, `<i8` for every other array;
+     - `ndim` is 1, except `coords`, which is `(v, 2)`;
+     - `nbytes` equals the product of the shape times the item size;
+     - the sections add up to exactly the reply's length.
+   - **The arrays are built** with `np.frombuffer` on the received bytes (copy them, so no view keeps the whole
+     reply alive).
+   - **Then `PackedRaws`' own invariants:**
+     - each offset array starts at 0, never decreases, and ends at the length of what it indexes;
+     - `feature_pieces`, `feature_polygons` and `record_offsets` have n + 1 entries;
+     - `geometry` codes are 0, 1 or 2;
+     - `polygon_start + polygon_rings` stays within the pieces;
+     - `record_offsets` stays within `records`.
+
+     Put these in one `check_packed` function in `packed.py`. The thread path does not need it, but its tests
+     run it on every `pack_raws` result, so the checks cannot drift from the packer.
+3. **No `pickle` in `io/jobs.py`.**
+   - Drop the import.
+   - Add a test that parses `jobs.py` with `ast` and finds no `pickle`, `marshal`, `shelve` or `dill` import.
+   - The parent's arguments still reach the child through multiprocessing's own pickling. That direction is the
+     trusted one. Say so in the module docstring, and correct `packed.py`'s docstring, which says the result
+     "is pickled through a pipe".
+4. **Tests.** Each check must have one, and each test must fail without its check.
+   - **A hostile reply:**
+     - a pickle whose REDUCE would call `os.system`, sent as the whole reply;
+     - and the same pickle placed where the header should be.
+
+     Both raise `ReaderFailure`, and nothing runs. Use a marker file the payload would create, and assert that
+     it does not exist.
+   - **Each frame check:**
+     - a wrong magic;
+     - a header length over the reply, and over 16 MiB;
+     - a non-object header;
+     - NaN in the header;
+     - an unknown key.
+   - **Each array check:**
+     - a wrong name;
+     - a wrong order;
+     - a wrong dtype, for example `<f8` for an offset array, or `|O`;
+     - a wrong ndim;
+     - an `nbytes` that does not match its shape;
+     - sections short of the reply, and sections beyond it.
+   - **Each invariant:**
+     - an offset that does not start at 0;
+     - an offset that decreases;
+     - an end that does not match;
+     - a geometry code of 3;
+     - a polygon beyond the pieces;
+     - a record offset beyond `records`.
+   - **The round trip:** a reply built from a real parse decodes to a `ParsedFile` equal to the thread parse,
+     array for array. Use the existing process-against-thread test, which must still pass.
+   - **The tests drive the parent's decoder directly** with crafted bytes. Expose it as `decode_reply(payload,
+     name)`. One test sends a crafted reply through a real child, using a probe target that writes raw bytes to
+     the pipe in place of `_child`'s encoder, so the real `run_job` path is covered too.
+   - **Mutations to run:**
+     - each check removed in turn;
+     - `copy()` dropped;
+     - the NaN refusal dropped.
+
+     Report each one restored with a matching SHA-256.
+5. **The cost.** Measure the parent's decode for the existing 70 MB GeoJSON probe, `big70.geojson`, regenerated
+   in your scratch, never in the repository. Compare it with `pickle.loads` before. It must stay within a few
+   hundred milliseconds. Report both numbers and the event-loop stall during the import.
+6. **Scope.** Only `io/jobs.py`, `io/job_probes.py`, `io/vector/packed.py` and the tests. The ADR 0003 sentence is
+   the architect's. No change to the readers' output or to any protocol message.
+7. **Suites:**
+   - both backend suites, with and without the `mcp` extra;
+   - ruff;
+   - `gen_protocol_docs --check`;
+   - `make_golden`, with no change.

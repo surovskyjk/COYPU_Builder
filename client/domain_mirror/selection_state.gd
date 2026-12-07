@@ -9,6 +9,8 @@ signal changed()
 const KIND_NONE := &""
 const KIND_ALIGNMENT := &"alignment"
 const KIND_SOURCE := &"source"
+## A context object (T-155): its id is the feature's GUID, and [method Session.context_object] holds its summary.
+const KIND_CONTEXT := &"context"
 
 var _kind: StringName = KIND_NONE
 var _id := ""

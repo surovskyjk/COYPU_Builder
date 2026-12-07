@@ -22,6 +22,7 @@ func before_test() -> void:
 	# The flavour is alpha hash unless a test asks for coverage: other suites set MSAA, and that switches the shared shaders (review item 3).
 	TerrainMaterial.use_coverage(false)
 	SleeperField.use_coverage(false)
+	ContextMaterials.use_coverage(false)
 	_window_size = get_window().size
 	Session.view().set_mode(ViewState.REALISTIC)
 
@@ -30,6 +31,7 @@ func after_test() -> void:
 	_MAIN.set_global_seam(Callable())
 	TerrainMaterial.use_coverage(false)
 	SleeperField.use_coverage(false)
+	ContextMaterials.use_coverage(false)
 	if is_instance_valid(_shell):
 		_shell.close_dialogs()
 	_shell = null
@@ -43,12 +45,14 @@ func after_test() -> void:
 
 # --- Alpha hash only (AC1) ---------------------------------------------------------------------------------------------------------------
 
-## Every terrain shader and the sleepers' shader write ALPHA with ALPHA_HASH_SCALE, draw depth as opaque, and never blend.
-func test_every_terrain_and_sleeper_shader_is_alpha_hash_with_no_blend() -> void:
+## Every terrain shader, the sleepers' shader and the context objects' shader write ALPHA with ALPHA_HASH_SCALE, draw depth as opaque, and
+## never blend.
+func test_every_see_through_shader_is_alpha_hash_with_no_blend() -> void:
 	var codes := {
 		"drape": TerrainMaterial.shared_shader().code,
 		"neutral": TerrainTile.neutral_material().shader.code,
 		"sleepers": SleeperField.fade_material().shader.code,
+		"context": ContextMaterials.SHADER_CODE,
 	}
 	for name: String in codes:
 		var code: String = codes[name]
@@ -332,7 +336,9 @@ func _press_key(keycode: Key) -> void:
 
 ## Both flavours are alpha-tested and never blend; depth is drawn as opaque; only the fallback carries the hash (review item 3).
 func test_both_flavours_are_alpha_tested_and_never_blend() -> void:
-	var codes: Array[String] = [TerrainMaterial.SHADER_CODE, TerrainMaterial.NEUTRAL_SHADER_CODE, SleeperField._fade_code(false)]
+	var codes: Array[String] = [
+		TerrainMaterial.SHADER_CODE, TerrainMaterial.NEUTRAL_SHADER_CODE, SleeperField._fade_code(false), ContextMaterials.SHADER_CODE,
+	]
 	for code: String in codes:
 		var fallback := TerrainMaterial.flavour(code, false)
 		assert_bool(fallback.contains("ALPHA_HASH_SCALE = 1.0;")).is_true()
@@ -355,6 +361,8 @@ func test_the_shared_shaders_swap_when_the_msaa_setting_changes() -> void:
 	assert_bool(TerrainMaterial.shared_shader().code.contains("alpha_to_coverage")).is_true()
 	assert_bool(TerrainTile.neutral_material().shader.code.contains("alpha_to_coverage")).is_true()
 	assert_bool(SleeperField.fade_shader().code.contains("alpha_to_coverage")).is_true()
+	var context := (ContextMaterials.for_key("building_wall") as ShaderMaterial).shader
+	assert_bool(context.code.contains("alpha_to_coverage")).is_true()
 	viewport.msaa_3d = Viewport.MSAA_DISABLED
 	_MAIN.sync_coverage(viewport)
 	assert_bool(TerrainMaterial.coverage_on()).is_false()
@@ -362,6 +370,8 @@ func test_the_shared_shaders_swap_when_the_msaa_setting_changes() -> void:
 	assert_bool(TerrainTile.neutral_material().shader.code.contains("ALPHA_HASH_SCALE = 1.0;")).is_true()
 	assert_bool(SleeperField.fade_shader().code.contains("ALPHA_HASH_SCALE = 1.0;")).is_true()
 	assert_bool(SleeperField.fade_shader().code.contains("alpha_to_coverage")).is_false()
+	assert_bool(context.code.contains("ALPHA_HASH_SCALE = 1.0;")).is_true()
+	assert_bool(context.code.contains("alpha_to_coverage")).is_false()
 	viewport.msaa_3d = Viewport.MSAA_8X
 	_MAIN.sync_coverage(viewport)
 	assert_bool(TerrainMaterial.coverage_on()).is_true()

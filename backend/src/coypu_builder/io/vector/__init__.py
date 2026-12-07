@@ -7,17 +7,26 @@ imports what it needs when it is used.
 
 from __future__ import annotations
 
-from coypu_builder.io.sources import registry
-
 
 def register_vector_readers() -> None:
     """Register the built-in vector readers that are not registered yet."""
+    from coypu_builder.io.sources import registry
+    from coypu_builder.io.vector.citygml import CityGmlReader
+    from coypu_builder.io.vector.cityjson import CityJsonReader
     from coypu_builder.io.vector.geojson import GeoJsonReader
     from coypu_builder.io.vector.geopackage import GeoPackageReader
     from coypu_builder.io.vector.osm_xml import OsmXmlReader
     from coypu_builder.io.vector.shapefile import ShapefileReader
 
     known = {reader.format_id for reader in registry.readers()}
-    for reader in (GeoJsonReader(), GeoPackageReader(), ShapefileReader(), OsmXmlReader()):
+    readers = (
+        GeoJsonReader(),
+        GeoPackageReader(),
+        ShapefileReader(),
+        OsmXmlReader(),
+        CityJsonReader(),
+        CityGmlReader(),
+    )
+    for reader in readers:
         if reader.format_id not in known:
             registry.register_reader(reader)

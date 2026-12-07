@@ -72,12 +72,15 @@ def _as_float(value: int | float) -> float | None:
     return number if math.isfinite(number) else None
 
 
-def parse_length_m(value: str | int | float) -> float | None:
+def parse_length_m(
+    value: str | int | float, *, min_m: float = MIN_HEIGHT_M, max_m: float = MAX_HEIGHT_M
+) -> float | None:
     """A length in metres, or None when the value is not one in range.
 
     Accepted: a number; a number followed by `m`, ` m`, `ft` or `'` (a foot is 0.3048 m); a decimal comma; and
     a list such as `12;15`, of which the first value counts. Refused: anything else, a negative value, NaN, a
-    number too large for a float, and a height outside [MIN_HEIGHT_M, MAX_HEIGHT_M]."""
+    number too large for a float, and a value outside [min_m, max_m] (by default the height range
+    [MIN_HEIGHT_M, MAX_HEIGHT_M])."""
     if isinstance(value, bool):
         return None
     if isinstance(value, str):
@@ -95,7 +98,7 @@ def parse_length_m(value: str | int | float) -> float | None:
         metres = number
     else:
         return None
-    return metres if MIN_HEIGHT_M <= metres <= MAX_HEIGHT_M else None
+    return metres if min_m <= metres <= max_m else None
 
 
 def parse_count(value: str | int | float) -> int | None:
