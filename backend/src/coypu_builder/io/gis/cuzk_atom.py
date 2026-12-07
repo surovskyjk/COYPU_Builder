@@ -25,13 +25,13 @@ from enum import StrEnum
 from io import BytesIO
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
-from urllib.parse import urljoin, urlsplit
 from uuid import uuid4
 
 import numpy as np
 
-from coypu_builder import __version__
+from coypu_builder import __version__  # noqa: F401  (the version the client names, re-exported)
 from coypu_builder.io.gis.envelope import require
+from coypu_builder.io.providers import fetch
 
 if TYPE_CHECKING:
     from coypu_builder.domain.crs import ProjectCRS
@@ -48,8 +48,7 @@ _GEORSS = "{http://www.georss.org/georss}"
 _DLS = "{http://inspire.ec.europa.eu/schemas/inspire_dls/1.0}"
 _SAFE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 _CONTENT_RANGE = re.compile(r"bytes (\d+)-(\d+)/(\d+|\*)\Z")
-_MAX_REDIRECTS = 5
-_REDIRECT_STATUSES = (301, 302, 303, 307, 308)
+_MAX_REDIRECTS = fetch.MAX_REDIRECTS
 _sleep = time.sleep
 
 # Every URL named by a feed, and every redirect hop, must pass `_check_url`: feeds carry no checksum, so TLS
@@ -159,17 +158,16 @@ def default_cache_dir() -> Path:
 
 
 def user_agent() -> str:
-    return f"COYPU-Builder/{__version__} (CUZK ATOM client)"
+    return fetch.user_agent("CUZK ATOM")
 
 
 # --- HTTP ---------------------------------------------------------------------------------------------------
+# The session, the redirects and the retry are the shared layer's (`io/providers/fetch.py`, F49); this module
+# keeps its own allow-list, timeouts and error types.
 
 
 def _session():
-    requests = require("requests")
-    session = requests.Session()
-    session.headers["User-Agent"] = user_agent()
-    return session
+    return fetch.new_session(user_agent())
 
 
 def _request(session, method: str, url: str, *, headers=None, stream: bool = False, ok=(200,)):
@@ -182,39 +180,38 @@ def _request(session, method: str, url: str, *, headers=None, stream: bool = Fal
         requests.exceptions.ChunkedEncodingError,
         requests.exceptions.ContentDecodingError,
     )
-    current = url
-    for _hop in range(_MAX_REDIRECTS + 1):
-        _check_url(current, "request URL")
-        try:
-            response = session.request(
-                method, current, headers=headers, stream=stream, timeout=_TIMEOUT_S, allow_redirects=False
-            )
-        except transient as exc:
-            raise _Retryable(f"{type(exc).__name__}: {exc}") from exc
-        status = response.status_code
-        if status in ok:
-            return response
-        location = response.headers.get("Location")
-        response.close()
-        if status in _REDIRECT_STATUSES and location:
-            current = urljoin(current, location)
-            continue
-        if status >= 500:
-            raise _Retryable(f"HTTP {status}")
-        raise CuzkHTTPError(current, status)
-    raise CuzkError(f"{url}: more than {_MAX_REDIRECTS} redirects")
+    try:
+        response = fetch.follow(
+            session,
+            method,
+            url,
+            check=lambda hop: _check_url(hop, "request URL"),
+            headers=headers,
+            stream=stream,
+            timeout=_TIMEOUT_S,
+        )
+    except transient as exc:
+        raise _Retryable(f"{type(exc).__name__}: {exc}") from exc
+    except fetch.RedirectLimitError as exc:
+        raise CuzkError(str(exc)) from exc
+    status = response.status_code
+    if status in ok:
+        return response
+    response.close()
+    if status >= 500:
+        raise _Retryable(f"HTTP {status}")
+    raise CuzkHTTPError(response.url, status)
 
 
 def _retrying(call: Callable[[], Any], what: str) -> Any:
-    last: _Retryable | None = None
-    for attempt in range(1, _MAX_ATTEMPTS + 1):
-        try:
-            return call()
-        except _Retryable as exc:
-            last = exc
-            if attempt < _MAX_ATTEMPTS:
-                _sleep(_BACKOFF_BASE_S * 2 ** (attempt - 1))
-    raise CuzkError(f"{what}: giving up after {_MAX_ATTEMPTS} attempts ({last})")
+    return fetch.retry_call(
+        call,
+        what,
+        delays=tuple(_BACKOFF_BASE_S * 2**n for n in range(_MAX_ATTEMPTS - 1)),
+        retry=_Retryable,
+        error=CuzkError,
+        sleep=_sleep,
+    )
 
 
 def _get(session, url: str, headers=None, ok=(200,)):
@@ -225,24 +222,14 @@ def _check_url(url: str, what: str) -> str:
     """Accept only an https URL (see `ALLOWED_SCHEMES`) on a ČÚZK host (see `ALLOWED_HOSTS`), without
     userinfo. The host must be an allowed name itself or end with `.` plus one, so `cuzk.gov.cz.evil.com`
     and `cuzk.gov.cz@evil.com` fail."""
-
-    def refuse(reason: str) -> CuzkFeedError:
-        return CuzkFeedError(f"{what}: refused URL {url[:80]!r} ({reason})")
-
-    if not url.isascii() or any(ch.isspace() or ch == "\\" for ch in url):
-        raise refuse("unexpected characters")
-    try:
-        parts = urlsplit(url)
-        host = (parts.hostname or "").lower()
-    except ValueError as exc:
-        raise refuse("unparsable") from exc
-    if parts.scheme not in ALLOWED_SCHEMES:
-        raise refuse(f"scheme must be {' or '.join(ALLOWED_SCHEMES)}")
-    if "@" in parts.netloc or parts.username is not None or parts.password is not None:
-        raise refuse("userinfo is not allowed")
-    if not any(host == allowed or host.endswith("." + allowed) for allowed in ALLOWED_HOSTS):
-        raise refuse("not a ČÚZK host")
-    return url
+    return fetch.check_url(
+        url,
+        schemes=ALLOWED_SCHEMES,
+        hosts=ALLOWED_HOSTS,
+        what=what,
+        host_reason="not a ČÚZK host",
+        error=CuzkFeedError,
+    )
 
 
 def _atomic_write(path: Path, data: str | bytes) -> None:

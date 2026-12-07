@@ -1376,9 +1376,16 @@ async def _inspect_provider(session: Session, req: ImportInspectParams) -> Handl
     project = _project_with_crs(session)
     plugin_report()
     alignments = {alignment_id: entry.alignment for alignment_id, entry in project.alignments.items()}
+    kind = None if req.kind is None else _source_kind(req.kind)
     try:
         _provider, report = await _offload(
-            session, inspect_provider, req.provider, _provider_query(req.query), project.crs, alignments
+            session,
+            inspect_provider,
+            req.provider,
+            _provider_query(req.query),
+            project.crs,
+            alignments,
+            kind,
         )
         result = _inspect_result(report)
     except Exception as exc:  # mapped to a wire error, never a dropped connection

@@ -34,7 +34,8 @@ CONTEXT_KINDS = frozenset({SourceKind.BUILDINGS, SourceKind.VEGETATION, SourceKi
 
 NO_SCHEME = "none"
 OSM_SCHEME = "osm"
-ATTRIBUTE_SCHEMES = (NO_SCHEME, OSM_SCHEME)
+ZABAGED_SCHEME = "zabaged"
+ATTRIBUTE_SCHEMES = (NO_SCHEME, OSM_SCHEME, ZABAGED_SCHEME)
 HASH_MM = 1000.0  # coordinates are hashed rounded to 1 mm
 
 
@@ -210,16 +211,119 @@ OSM_RULES: tuple[OsmRule, ...] = (
 )
 
 
+ZABAGED_TYPE = "zabaged_type"  # the WFS type a provider writes into each feature (T-154)
+ZABAGED_FID = (
+    "FID_ZBG"  # the ZABAGED feature id; the provider upper-cases attribute names before it writes them
+)
+ZABAGED_CATEGORISED_WOOD = "Lesní_půda_se_stromy_kategorizovaná__plocha_"
+_TREE_ROW_CODES = frozenset({"S", "Z"})  # TYPVEG_K: S = a tree row, Z = a hedge
+_WATER_AREA_CODES = {"2": "pond", "3": "lake"}  # TYP_VP_K: the code decides; the text below is the fallback
+_WATER_BODY_WORDS = (
+    ("sedimentační nádrž", "water"),  # a settling basin is water, not a reservoir
+    ("jezero", "lake"),
+    ("rybník", "pond"),
+    ("nádrž", "reservoir"),
+    ("přehrad", "reservoir"),
+)
+# VYSKA_K's class, to the middle of its range; class 1 ("do 2,5 m") is observed in the data, so 2 m stands
+ZABAGED_HEIGHT_M = {"1": 2.0, "2": 5.0, "3": 14.0, "4": 24.0}
+ZABAGED_LEAF_TYPES = {"L": "broadleaved", "J": "needleleaved", "S": "mixed"}  # DRUH_K (OSM values, T-152)
+
+
+@dataclass(frozen=True)
+class ZabagedRule:
+    """One row of the ZABAGED table (T-154): the WFS type a feature came from, the subclass it classifies as,
+    and the attributes the row reads. `condition` narrows a type to the rows the table names."""
+
+    kind: SourceKind
+    zabaged_type: str
+    subclass: Callable[[Mapping[str, Attribute]], str]
+    reads: frozenset[str] = frozenset({ZABAGED_TYPE})
+    condition: Callable[[Mapping[str, Attribute]], bool] = lambda attributes: True
+
+    def __post_init__(self) -> None:
+        if ZABAGED_TYPE not in self.reads:
+            raise ValueError(f"a ZABAGED rule reads '{ZABAGED_TYPE}', so it must be in its reads")
+
+    def matches(self, feature: ContextFeature) -> bool:
+        return feature.attributes.get(ZABAGED_TYPE) == self.zabaged_type and self.condition(
+            feature.attributes
+        )
+
+
+def _water_area_subclass(tags: Mapping[str, Attribute]) -> str:
+    code = str(tags.get("TYP_VP_K", "")).strip()
+    if code in _WATER_AREA_CODES:
+        return _WATER_AREA_CODES[code]
+    text = str(tags.get("TYP_VP_P", "")).casefold()
+    for word, subclass in _WATER_BODY_WORDS:
+        if word in text:
+            return subclass
+    return "water"
+
+
+def _tree_row_condition(tags: Mapping[str, Attribute]) -> bool:
+    return str(tags.get("TYPVEG_K", "")).strip() in _TREE_ROW_CODES
+
+
+# The ZABAGED classification table (T-154, ČÚZK ZABAGED, CC BY 4.0). Each row names its kind.
+ZABAGED_RULES: tuple[ZabagedRule, ...] = (
+    ZabagedRule(SourceKind.VEGETATION, "Lesní_půda_se_stromy", _fixed("wood")),
+    ZabagedRule(
+        SourceKind.VEGETATION,
+        ZABAGED_CATEGORISED_WOOD,
+        _fixed("wood"),
+        reads=frozenset({ZABAGED_TYPE, "VYSKA_K", "DRUH_K"}),
+    ),
+    ZabagedRule(SourceKind.VEGETATION, "Lesní_půda_s_křovinatým_porostem", _fixed("scrub")),
+    ZabagedRule(SourceKind.VEGETATION, "Významný_nebo_osamělý_strom__lesík", _fixed("tree")),
+    ZabagedRule(
+        SourceKind.VEGETATION,
+        "Liniová_vegetace",
+        _fixed("tree_row"),
+        reads=frozenset({ZABAGED_TYPE, "TYPVEG_K"}),
+        condition=_tree_row_condition,
+    ),
+    ZabagedRule(
+        SourceKind.WATER,
+        "Vodní_plocha",
+        _water_area_subclass,
+        reads=frozenset({ZABAGED_TYPE, "TYP_VP_K", "TYP_VP_P"}),
+    ),
+    ZabagedRule(SourceKind.WATER, "Vodní_tok", _fixed("stream")),
+)
+
+
+def zabaged_attributes(zabaged_type: str, attributes: Mapping[str, Attribute]) -> dict[str, Attribute]:
+    """The attributes the table derives from a ZABAGED feature's own (T-154): for a categorised wood, `height`
+    from VYSKA_K's class and `leaf_type` from DRUH_K. Nothing else is derived."""
+    if zabaged_type != ZABAGED_CATEGORISED_WOOD:
+        return {}
+    derived: dict[str, Attribute] = {}
+    height = ZABAGED_HEIGHT_M.get(str(attributes.get("VYSKA_K", "")).strip())
+    if height is not None:
+        derived["height"] = height
+    leaf_type = ZABAGED_LEAF_TYPES.get(str(attributes.get("DRUH_K", "")).strip())
+    if leaf_type is not None:
+        derived["leaf_type"] = leaf_type
+    return derived
+
+
 def classify(kind: SourceKind, feature: ContextFeature, scheme: str) -> str | None:
     """The feature's subclass when it belongs to `kind` under `scheme`, else None (the feature is skipped).
 
     Scheme "none" keeps every feature with subclass "". Scheme "osm" applies `OSM_RULES` in order to the
-    feature's tags, and only the rules of `kind` count."""
+    feature's tags, and scheme "zabaged" applies `ZABAGED_RULES` to its WFS type; only the rules of `kind`
+    count."""
     if scheme == NO_SCHEME:
         return "" if kind in CONTEXT_KINDS else None
-    if scheme != OSM_SCHEME:
+    if scheme == OSM_SCHEME:
+        rules: tuple = OSM_RULES
+    elif scheme == ZABAGED_SCHEME:
+        rules = ZABAGED_RULES
+    else:
         raise ValueError(f"unknown attribute scheme '{scheme}' (one of: {', '.join(ATTRIBUTE_SCHEMES)})")
-    for rule in OSM_RULES:
+    for rule in rules:
         if rule.kind is kind and rule.matches(feature):
             return rule.subclass(feature.attributes)
     return None

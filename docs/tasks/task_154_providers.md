@@ -332,3 +332,105 @@ Fix round 1 decisions, binding:
    box whose answer reaches `count` is halved, at most 3 times, and a box still full at the last level fails
    the import with a message naming the type and the box. Report what the probe showed and which design
    the code now uses.
+
+## Part A review (Sonnet, 2026-12-06): FAIL, and the decisions for fix round 2
+
+The review confirmed the design. Halving a full box is right: the server returns exactly the requested
+1 000 features when there are more, paging has no stable sort, and features that straddle box edges are
+de-duplicated. The gates are moved verbatim and none is wider. 39 of 49 mutations were killed. One live
+request was made. The decisions below are binding.
+
+1. **B1, the byte cap (blocker).** The WFS answer is read with `stream=False`, so the whole body, inflated
+   from gzip, is in memory before the cap is checked. `busy_server_get` gains `stream`, and `wfs.fetch_page`
+   passes `stream=True`. A test with a fake session asserts that `stream` is true and that a lowered cap
+   stops the read.
+2. **S1, `leaf_type`.** `DRUH_K` `J` gives `needleleaved`, the OSM value T-152 reads; `L` gives
+   `broadleaved` and `S` gives `mixed`.
+3. **S2, the kind at inspect.** For a provider, `import.inspect`'s `kind` is no longer ignored. It reaches
+   `ProviderContext.kind`, and the request estimate and the budget check are for that kind.
+   `InspectReport.kind` echoes it.
+   - Without a kind, inspect estimates each kind separately. It refuses only when no kind fits, and its
+     warning gives the request count of each.
+   - Update the parameter's comment and regenerate the protocol docs.
+   - Part C's import dialog lets the user choose between vegetation and water for this provider, and sends
+     the kind.
+4. **S3, empty types.** A type with no features writes no file, unless every type is empty. A routine
+   import shows no hash-named warning.
+5. **S4, refreshing.**
+   - A cached page records when it was fetched.
+   - A new import reuses pages younger than `PAGE_MAX_AGE_DAYS = 30`.
+   - An explicit re-import (the runner's `previous`) fetches every page again and replaces it.
+   - `ProviderContext` gains `refresh: bool`.
+6. **S5, the grid bound.** `tiling.grid` counts `columns × rows` before it loops. Above
+   `MAX_GRID_BOXES = 10_000`, it refuses with a message that names the limit. No plan that large could fit
+   the request budget.
+7. **S6, test gaps.** Each of the ten surviving mutations gets a killing test:
+   - a real `requests` session does not follow redirects itself;
+   - the timeout reaches `session.request`;
+   - the byte cap and the byte budget on the WFS path;
+   - `Retry-After` at exactly 120 s;
+   - the inspect boundary at exactly 400;
+   - the provider's request budget;
+   - `přehrad`;
+   - an import with default `ImportSettings()` that relies on the written `crs` member;
+   - the provider's User-Agent on the wire.
+8. **Smaller fixes.**
+   - `Retry-After` is read only when it is ASCII decimal. It replaces the scheduled delay only within
+     [2, 120) s; any other value keeps the schedule.
+   - A page with `NaN` or `Infinity` is refused before it is cached.
+   - One fetch at a time per provider: a module lock around the provider's fetch, since imports run in
+     worker threads.
+   - A response read has a total deadline, `READ_DEADLINE_S = 300`, as well as the 60 s read timeout.
+   - The "still full" refusal adds its remedy: "import a narrower clip".
+   - Boxes lie on a fixed lattice in EPSG:5514, at multiples of the box edge from 0, so similar clips share
+     cached pages.
+   - Water areas: `TYP_VP_K` 2 gives `pond` and 3 gives `lake`. The text rules stay as the fallback. A
+     settling basin (`sedimentační nádrž`) is `water`, not `reservoir`.
+   - The `providers/__init__.py` docstring is corrected.
+   - `VYSKA_K` class 1 is now observed ("do 2,5 m"): its mapping to 2 m stands.
+
+Out of this round: the WMTS client keeps its own URL check, so F49 is not finished for imagery. It moves to
+the shared check in a later change.
+
+## Part A fix round 2, re-review (Sonnet, 2026-12-07): PASS WITH FINDINGS, and the decisions for fix round 3
+
+B1 is fixed and decisions 1 to 8 are met. The client's peak memory now stays at about 123 MiB for a 200 MiB
+body and for a 600 MiB gzip bomb; before, it grew with the body to 1.2 GiB. All ten earlier survivors are
+killed. Rounds 0 to 2 are committed. Round 3 fixes three small defects and pins what the mutations left
+open.
+
+1. **The read deadline stops a trickle.**
+   - `read_capped` reads with `response.raw.read1(READ_CHUNK, decode_content=True)`, not `iter_content`, so
+     the deadline is checked after every partial read.
+   - Before, a body with a `Content-Length` that dripped one byte at a time blocked inside one 8 KiB yield,
+     while holding the provider lock.
+   - **The test.** A loopback server in a separate process drips one byte every 0.1 s. With
+     `READ_DEADLINE_S` lowered to 1 s, both the `Content-Length` body and the chunked body are refused within
+     2 s.
+2. **`Retry-After`.** A value longer than 3 characters is `None` before `int()` is called, so 4 301 digits no
+   longer raise.
+3. **Non-finite numbers.**
+   - A `parse_float` hook, or a check after parsing, refuses any non-finite coordinate or number: `1e999`
+     as well as the `NaN` and `Infinity` tokens.
+   - The refusal is an `HttpError`, raised before `write_atomic`, so a poisoned page is never cached.
+4. **Freshness.**
+   - A `fetched_at` without a time zone is read as UTC.
+   - A `fetched_at` more than one day in the future is stale.
+   - A date the code cannot parse is stale.
+5. **A failed refresh keeps the old page.** Do not unlink before the request. `write_atomic` already replaces
+   the page atomically, so a failed refresh leaves the previous page for the next attempt, and the import
+   still fails with its error.
+6. **Tests for the survivors:**
+   - R4 and R5: pages at 29 and at 31 days;
+   - K2: `import.inspect` with a provider and a kind, through the handler;
+   - T8: the grid bound comes before any box is built (`clip=object()` with bounds over the limit);
+   - L3: the Copernicus lock allows one fetch at a time;
+   - R7: an `os.replace` that fails leaves no temp file and the old page intact.
+7. **Comments.**
+   - The `READ_CHUNK` comment no longer says it bounds gzip inflation. The streaming byte cap does that.
+   - The `providers/__init__.py` docstring credits DMP 1G to T-151.
+8. **Recorded, not changed:**
+   - The features file is keyed by the boxes, not by their content. A refresh rewrites it in place, and two
+     sources with the same clip share it. T-156's offline open must know this.
+   - An import that waits for the provider lock holds a worker thread and a gate slot, with no status. That
+     is accepted for Phase 1.

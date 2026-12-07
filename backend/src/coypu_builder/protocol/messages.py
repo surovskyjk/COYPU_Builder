@@ -238,8 +238,8 @@ class ImportInspectParams(msgspec.Struct, frozen=True):
     paths: tuple[str, ...] | None = None  # absolute; several files of one format are one source
     provider: str | None = None  # an online provider id, e.g. "cuzk-dmr5g"; needs a project with a CRS
     query: dict[str, Any] | None = None  # the provider's request: `clip`, limits (see terrain-providers.md)
-    # "terrain" | "imagery" | ...: with no format_id, only that kind's readers are tried.
-    # Ignored when `provider` is given.
+    # "terrain" | "imagery" | ...: with no format_id, only that kind's readers are tried. With `provider`, the
+    # kind the estimate is for; None estimates each kind the provider supplies (T-154).
     kind: str | None = None
 
 

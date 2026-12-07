@@ -1,10 +1,12 @@
-"""Built-in context-data providers (T-133): ČÚZK DMR 5G and DMR 4G, and the Copernicus DEM GLO-30.
+"""Built-in context-data providers: ČÚZK DMR 5G, DMR 4G and DMP 1G (T-133), the Copernicus DEM GLO-30 (T-133)
+and ČÚZK ZABAGED vegetation and water (T-154).
 
 A provider sits behind the same seam as a file reader (`io/sources/registry.py: SourceProvider`): `inspect`
-answers from the service's index, `fetch` downloads into the provider cache (`cache.py`), and the files then
-go through the ordinary readers. `register_builtin_providers()` puts the three on the provider registry; it is
-idempotent and the server calls it at start-up. Importing this package imports none of the network or GIS
-libraries: each provider module imports its own when it is first used.
+answers from the service's index or, for a WFS, from the request plan; `fetch` downloads into the provider
+cache (`cache.py`), and the files then go through the ordinary readers. `register_builtin_providers()` puts
+the five on the provider registry; it is idempotent and the server calls it at start-up. Importing this
+package imports none of the network or GIS libraries: each provider module imports its own when it is first
+used.
 
 The helpers here read a provider `query`, the JSON object a client sends with `provider`: a `clip` in the wire
 form of `ImportSettings.clip` and provider-specific limits.
@@ -111,6 +113,7 @@ def register_builtin_providers() -> None:
         cuzk_dmr4g_provider,
         cuzk_dmr5g_provider,
     )
+    from coypu_builder.io.providers.cuzk_zabaged import cuzk_zabaged_provider
 
     known = {p.provider_id for p in registry.providers()}
     for provider in (
@@ -118,6 +121,7 @@ def register_builtin_providers() -> None:
         cuzk_dmr4g_provider(),
         cuzk_dmp1g_provider(),
         CopernicusGlo30Provider(),
+        cuzk_zabaged_provider(),
     ):
         if provider.provider_id not in known:
             registry.register_provider(provider)

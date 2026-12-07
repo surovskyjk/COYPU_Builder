@@ -23,17 +23,16 @@ import io
 import math
 import os
 import re
+import threading
 import time
 from collections import OrderedDict
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
-from urllib.parse import urljoin, urlsplit
 from uuid import uuid4
 
 import numpy as np
 
-from coypu_builder import __version__
 from coypu_builder.domain.sources import ImportSettings, SourceKind
 from coypu_builder.io.gis.envelope import require
 from coypu_builder.io.providers import cache as provider_cache
@@ -41,6 +40,7 @@ from coypu_builder.io.providers import (
     check_keys,
     clip_from_query,
     clip_to_query,
+    fetch,
 )
 from coypu_builder.io.sources.registry import InspectReport
 from coypu_builder.io.sources.runner import fetch_note, provider_context
@@ -68,8 +68,6 @@ MAX_CACHED_BLOCKS = 64
 _TIMEOUT_S = (10.0, 60.0)
 _MAX_ATTEMPTS = 3
 _BACKOFF_BASE_S = 1.0
-_MAX_REDIRECTS = 5
-_REDIRECT_STATUSES = (301, 302, 303, 307, 308)
 _sleep = time.sleep
 _FILE_NAME = "tile.tif"  # what GDAL is told it is opening; the opener serves only this name
 MAX_RESPONSE_BYTES = 16 * 1024 * 1024  # one range response, which is read into memory
@@ -114,27 +112,20 @@ def tile_url(name: str) -> str:
 def _check_url(url: str) -> str:
     """Only an https URL (see `ALLOWED_SCHEMES`) on an allowed host (see `ALLOWED_HOSTS`), without userinfo.
     The host must be an allowed name itself or end with `.` plus one. Raises `ValueError`."""
-
-    def refuse(reason: str) -> ValueError:
-        return ValueError(f"Copernicus DEM: refused URL {url[:80]!r} ({reason})")
-
-    if not url.isascii() or any(ch.isspace() or ch == "\\" for ch in url):
-        raise refuse("unexpected characters")
-    try:
-        parts = urlsplit(url)
-        host = (parts.hostname or "").lower()
-    except ValueError as exc:
-        raise refuse("unparsable") from exc
-    if parts.scheme not in ALLOWED_SCHEMES:
-        raise refuse(f"scheme must be {' or '.join(ALLOWED_SCHEMES)}")
-    if "@" in parts.netloc or parts.username is not None or parts.password is not None:
-        raise refuse("userinfo is not allowed")
-    if not any(host == allowed or host.endswith("." + allowed) for allowed in ALLOWED_HOSTS):
-        raise refuse("not a Copernicus DEM host")
-    return url
+    return fetch.check_url(
+        url,
+        schemes=ALLOWED_SCHEMES,
+        hosts=ALLOWED_HOSTS,
+        what="Copernicus DEM",
+        host_reason="not a Copernicus DEM host",
+        error=ValueError,
+    )
 
 
 # --- HTTP  -----------------------------------------------------------------------------------------------
+
+
+_FETCH_LOCK = threading.Lock()  # one fetch at a time, for every import of this provider (T-154)
 
 
 class _Missing(Exception):
@@ -152,39 +143,36 @@ class _Http:
     def __init__(self) -> None:
         requests = require("requests")
         self._requests = requests
-        self._session = requests.Session()
-        self._session.headers["User-Agent"] = f"COYPU-Builder/{__version__} (Copernicus DEM client)"
-        self._session.headers["Accept-Encoding"] = "identity"  # the bytes must be the file's own
+        self._session = fetch.new_session(fetch.user_agent("Copernicus DEM"), identity_encoding=True)
         self.requests_made = 0
         self.bytes_received = 0
 
     def close(self) -> None:
         self._session.close()
 
+    def _count_request(self) -> None:
+        if self.requests_made >= MAX_FETCH_REQUESTS:
+            raise OSError(
+                f"Copernicus: request limit of {MAX_FETCH_REQUESTS} requests reached; fetch refused"
+            )
+        self.requests_made += 1
+
     def _once(self, url: str, headers: dict[str, str]):
-        requests = self._requests
-        current = url
-        for _hop in range(_MAX_REDIRECTS + 1):
-            _check_url(current)
-            if self.requests_made >= MAX_FETCH_REQUESTS:
-                raise OSError(
-                    f"Copernicus: request limit of {MAX_FETCH_REQUESTS} requests reached; fetch refused"
-                )
-            self.requests_made += 1
-            try:
-                response = self._session.request(
-                    "GET", current, headers=headers, stream=True, timeout=_TIMEOUT_S, allow_redirects=False
-                )
-            except (requests.Timeout, requests.ConnectionError) as exc:
-                raise _Transient(f"{type(exc).__name__}: {exc}") from exc
-            status = response.status_code
-            location = response.headers.get("Location")
-            if status in _REDIRECT_STATUSES and location:
-                response.close()
-                current = urljoin(current, location)
-                continue
-            return response
-        raise OSError(f"Copernicus DEM: {url}: more than {_MAX_REDIRECTS} redirects")
+        try:
+            return fetch.follow(
+                self._session,
+                "GET",
+                url,
+                check=_check_url,
+                headers=headers,
+                stream=True,
+                timeout=_TIMEOUT_S,
+                before_each=self._count_request,
+            )
+        except (self._requests.Timeout, self._requests.ConnectionError) as exc:
+            raise _Transient(f"{type(exc).__name__}: {exc}") from exc
+        except fetch.RedirectLimitError as exc:
+            raise OSError(f"Copernicus DEM: {exc}") from exc
 
     def get_range(self, url: str, start: int, end: int) -> tuple[bytes, int]:
         """Bytes `start..end` (inclusive) of `url` and the size of the whole file; retries 5xx and drops."""
@@ -455,6 +443,10 @@ class CopernicusGlo30Provider:
         )
 
     def fetch(self, query: Mapping[str, Any], cache_dir: Path) -> list[Path]:
+        with _FETCH_LOCK:  # one fetch at a time: the imports run in worker threads (T-154)
+            return self._fetch(query, cache_dir)
+
+    def _fetch(self, query: Mapping[str, Any], cache_dir: Path) -> list[Path]:
         _clip, bounds, tiles = self._plan(query)
         directory = Path(cache_dir)
         _remove_stale_parts(directory)

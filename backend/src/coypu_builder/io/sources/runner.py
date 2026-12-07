@@ -673,7 +673,7 @@ def _import_read(
             objects = _call_reader(f"reader '{reader.format_id}'", read_all)
         finally:
             _NOTES.reset(token)
-    objects, dropped = _classified(objects, kind, getattr(reader, "attribute_scheme", None))
+    objects, dropped = _classified(objects, kind, _attribute_scheme(reader))
     if dropped:
         notes.append(
             f"{dropped} feature(s) do not belong to {kind.value} under the rules of the file and were skipped"
@@ -733,6 +733,15 @@ def _import_read(
     return ImportOutcome(dataset, payloads, reconciliation, tuple(warnings), resolution, files=files)
 
 
+def _attribute_scheme(reader: SourceReader) -> str | None:
+    """The scheme that classifies what `reader` read: a provider's own when it names one (T-154, ZABAGED),
+    else the reader's."""
+    context = _PROVIDER_CONTEXT.get()
+    if context is not None and context.attribute_scheme is not None:
+        return context.attribute_scheme
+    return getattr(reader, "attribute_scheme", None)
+
+
 def _classified(objects: list, kind: SourceKind, scheme: str | None) -> tuple[list, int]:
     """Context features (T-150): the reader's attribute scheme gives each feature its subclass, and a feature
     the scheme does not place in `kind` is dropped and counted. The limits of `domain/context.py` are checked
@@ -776,6 +785,9 @@ class ProviderContext:
 
     project_crs: ProjectCRS
     alignments: Mapping[str, Alignment]
+    kind: SourceKind | None = None  # the kind being imported or inspected; None = each kind (T-154)
+    attribute_scheme: str | None = None  # the provider's own scheme for its features (T-154)
+    refresh: bool = False  # a re-import: every cached page is fetched again (T-154)
 
     def clip_polygon(self, clip: ClipRegion):
         """The clip as a shapely geometry in the project CRS (see `clip_polygon`)."""
@@ -822,13 +834,14 @@ def inspect_provider(
     query: Mapping[str, object],
     project_crs: ProjectCRS,
     alignments: Mapping[str, Alignment],
+    kind: SourceKind | None = None,
 ) -> tuple[SourceProvider, InspectReport]:
     """Ask a provider what its `query` selects: sheets or tiles, sizes, extent, warnings and the settings it
-    proposes.
+    proposes. With `kind`, the estimate is for that kind; without, for each kind the provider supplies.
     Network access happens here (index files, never the data), so call it off the event loop."""
     provider = find_provider(provider_id)
     normal = _normalised_query(provider, query)
-    token = _PROVIDER_CONTEXT.set(ProviderContext(project_crs, alignments))
+    token = _PROVIDER_CONTEXT.set(ProviderContext(project_crs, alignments, kind))
     try:
         report = _call_reader(f"provider '{provider_id}'", lambda: provider.inspect(normal))
     finally:
@@ -859,7 +872,7 @@ def run_provider_import(
     written out, and the SHA-256 of every fetched file) and the provider's licence and attribution.
     When `settings.clip` is None the query's own clip is used, so the readers keep only what the query asked
     for.
-    Re-importing with `previous` fetches again (the cache revalidates what it holds) and reconciles on the
+    Re-importing with `previous` fetches every page again, replacing the cached ones, and reconciles on the
     objects' keys.
     The fetched files are pinned in the cache for the life of the source.
     Raises what `run_import` does, and `ValueError` for an unknown provider, kind or query."""
@@ -874,7 +887,14 @@ def run_provider_import(
     directory = Path(cache_dir) if cache_dir is not None else provider_cache.provider_cache_dir(provider_id)
     cache = provider_cache.ProviderCache(directory)
     pending = f"pending:{uuid4().hex}"
-    token = _PROVIDER_CONTEXT.set(ProviderContext(project_crs, alignments))
+    context = ProviderContext(
+        project_crs,
+        alignments,
+        kind,
+        getattr(provider, "attribute_scheme", None),
+        refresh=previous is not None,
+    )
+    token = _PROVIDER_CONTEXT.set(context)
     fetch_notes: list[str] = []
     note_token = _FETCH_NOTES.set(fetch_notes)
     try:
