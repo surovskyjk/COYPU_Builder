@@ -230,6 +230,7 @@ func _ready() -> void:
 	_settings_dialog.msaa_selected.connect(_on_settings_msaa_selected)
 	_settings_dialog.taa_toggled.connect(_on_settings_taa_toggled)
 	_settings_dialog.diagnostics_limit_changed.connect(_on_settings_diagnostics_limit_changed)
+	_settings_dialog.overpass_endpoint_changed.connect(_on_settings_overpass_endpoint_changed)
 	_settings_dialog.opacity_slider().drag_ended.connect(func(_changed: bool) -> void: _settings.save())
 	add_child(_settings_dialog)
 
@@ -614,6 +615,7 @@ func open_envelope_export() -> void:
 
 
 func open_import_dialog() -> void:
+	_import_dialog.overpass_endpoint = _settings.overpass_endpoint()
 	_import_dialog.open(Session.alignments())
 
 
@@ -626,6 +628,7 @@ func open_settings() -> void:
 	_settings_dialog.show_values(_preset.id, shown_opacity)
 	_settings_dialog.show_render(_settings.msaa(), _settings.taa())
 	_settings_dialog.show_diagnostics_limits(_settings.diagnostics_limits_by_mode(), _drawn_mode)
+	_settings_dialog.show_overpass(_settings.overpass_endpoint())
 	_settings_dialog.popup_centered()
 
 
@@ -1437,8 +1440,18 @@ func _on_camera_changed(mode: int) -> void:
 		_ribbon.set_camera_mode(mode)
 
 
+## An export's summary in the status line. The ODbL note, once per session when the project holds an OpenStreetMap source,
+## is given in its message dialog and never in the status line (T-154 C).
 func _on_exported(_result: Dictionary, summary: String) -> void:
 	show_message(summary)
+	if await Session.odbl_note_due():
+		_project_files.show_odbl_notice(Session.ODBL_NOTE)
+
+
+## A kept Overpass address is stored in the user's settings file, which is never part of a project (T-154 C).
+func _on_settings_overpass_endpoint_changed(endpoint: String) -> void:
+	_settings.set_overpass_endpoint(endpoint)
+	_settings.save()
 
 
 func _on_settings_preset_selected(id: StringName) -> void:

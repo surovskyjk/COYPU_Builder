@@ -24,7 +24,6 @@ import json
 import math
 import os
 from collections.abc import Callable, Mapping
-from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlencode
@@ -112,24 +111,6 @@ def _features(body: bytes, server: str) -> list[Mapping[str, Any]]:
     return features
 
 
-def _fresh(cache: ProviderCache, name: str) -> bool:
-    """True while the index entry of `name` says it was fetched less than `PAGE_MAX_AGE_DAYS` ago. A time
-    without a zone is read as UTC; a time more than a day ahead, or one that cannot be read, is stale."""
-    entry = cache.get(name)
-    if entry is None:
-        return False
-    try:
-        fetched = datetime.fromisoformat(entry.fetched_at)
-    except (TypeError, ValueError):
-        return False
-    if fetched.tzinfo is None:
-        fetched = fetched.replace(tzinfo=UTC)
-    now = datetime.now(UTC)
-    if fetched - now > timedelta(days=1):
-        return False
-    return now - fetched < timedelta(days=PAGE_MAX_AGE_DAYS)
-
-
 def _read_body(response: Any, budget: fetch.FetchBudget, server: str) -> bytes:
     """The body of one answer within the byte cap. A body over the cap is charged to the fetch's byte budget
     at the cap before it is refused, so the refused answer still counts toward the fetch's byte limit."""
@@ -155,7 +136,7 @@ def fetch_page(
     """The features of one answer: from the cache when it is verified and fresh (and `refresh` is off), else
     fetched, read within the byte cap, checked, and cached."""
     name = page_name(provider_id, url)
-    if not refresh and cache.verify(name) and _fresh(cache, name):
+    if not refresh and cache.verify(name) and fetch.fresh(cache, name, PAGE_MAX_AGE_DAYS):
         cache.touch([name])
         return _features(cache.path(name).read_bytes(), server)
     # The old page stays until a new one replaces it atomically, so a failed fetch leaves it for the next try.
@@ -197,7 +178,7 @@ def fetch_file(
     the answer counts (its features) and its parse. Returns the file, the count and the parse."""
     name = page_name(provider_id, url, suffix)
     path = cache.path(name)
-    if not refresh and cache.verify(name) and _fresh(cache, name):
+    if not refresh and cache.verify(name) and fetch.fresh(cache, name, PAGE_MAX_AGE_DAYS):
         try:
             count, value = inspect(path)
         except ValueError:

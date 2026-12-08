@@ -206,13 +206,16 @@ def test_the_builtin_providers_are_registered_with_their_licences():
         "copernicus-glo30",
         "cuzk-zabaged",
         "cuzk-buildings",
+        "osm-overpass",
     }
     assert found["cuzk-dmr5g"].licence == found["cuzk-dmr4g"].licence == "CC BY 4.0"
     assert found["cuzk-dmr5g"].attribution == "© ČÚZK"
-    terrain = [p for p in found.values() if p.provider_id not in ("cuzk-zabaged", "cuzk-buildings")]
+    terrain = [
+        p for p in found.values() if p.provider_id not in ("cuzk-zabaged", "cuzk-buildings", "osm-overpass")
+    ]
     assert all(SourceKind.TERRAIN in p.kinds for p in terrain)
     register_builtin_providers()  # idempotent
-    assert len(registry.providers()) == 6
+    assert len(registry.providers()) == 7
 
 
 def test_a_provider_import_is_one_source_with_one_object_per_sheet_and_full_provenance(cuzk):

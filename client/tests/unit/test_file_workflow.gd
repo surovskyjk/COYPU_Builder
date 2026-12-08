@@ -1125,22 +1125,48 @@ func test_a_switch_to_no_project_clears_the_project_id() -> void:
 
 
 ## Review item 2: a 400-character sentence wraps inside a 560 px dialog, and the dialog fits the 1280 px window.
+## T-154 C fix 2 (blocker 1): the window is at least as tall as its contents and at least 60 px, after the fit.
 func test_a_long_failure_sentence_wraps_inside_the_window() -> void:
 	var shell := await _make_shell()
 	var files := shell.project_files()
 	var sentence := ""
 	while sentence.length() < 400:
 		sentence += "The project file could not be saved because the disk is full. "
-	files.show_failure(sentence)
-	for index in 3:
-		await get_tree().process_frame
+	await files.show_failure(sentence)
 	var dialog := files.failure_dialog()
 	assert_bool(dialog.visible).is_true()
 	assert_bool(dialog.dialog_autowrap).is_true()
 	assert_float(float(dialog.size.x)).is_less_equal(1280.0)
 	assert_float(float(dialog.size.x)).is_equal(float(ProjectFiles.FAILURE_WIDTH_PX))
-	assert_float(float(dialog.size.y)).is_less(400.0)
+	assert_float(float(dialog.size.y)).append_failure_message("the failure window (%d px) is shorter than its contents (%d px)" % [dialog.size.y, dialog.get_contents_minimum_size().y]).is_greater_equal(dialog.get_contents_minimum_size().y)
+	assert_int(dialog.size.y).append_failure_message("the failure window is %d px tall" % dialog.size.y).is_greater_equal(60)
+	assert_int(dialog.size.y).append_failure_message("the 400-character window is %d px tall" % dialog.size.y).is_equal(201)
 	files.dismiss_failure()
+
+
+## T-154 C fix 3 (F2): the host leaves the tree while the dialog is still fitting. The fit stops with no error, and
+## the freed host and its dialogs leave no orphan node behind. The callback runs before the fit's own wait resumes.
+func test_the_fit_stops_quietly_when_the_host_leaves_the_tree_mid_fit() -> void:
+	var host := Node.new()
+	add_child(host)
+	var files := ProjectFiles.new()
+	files.setup(host)
+	get_tree().process_frame.connect(func() -> void: host.free(), CONNECT_ONE_SHOT)
+	await files.show_failure("The project file could not be saved because the disk is full.")
+	assert_bool(is_instance_valid(host)).is_false()
+
+
+## T-154 C fix 2 (blocker 1): the ODbL note dialog fits its text the same way, at the same width.
+func test_the_odbl_note_dialog_fits_its_text() -> void:
+	var shell := await _make_shell()
+	var files := shell.project_files()
+	await files.show_odbl_notice(Session.ODBL_NOTE)
+	var dialog := files.odbl_dialog()
+	assert_bool(dialog.visible).is_true()
+	assert_int(dialog.size.x).is_equal(ProjectFiles.FAILURE_WIDTH_PX)
+	assert_float(float(dialog.size.y)).append_failure_message("the ODbL window (%d px) is shorter than its contents (%d px)" % [dialog.size.y, dialog.get_contents_minimum_size().y]).is_greater_equal(dialog.get_contents_minimum_size().y)
+	assert_int(dialog.size.y).append_failure_message("the ODbL window is %d px tall" % dialog.size.y).is_greater_equal(60)
+	dialog.hide()
 
 
 # --- the command line and the settings --------------------------------------------------------------------------

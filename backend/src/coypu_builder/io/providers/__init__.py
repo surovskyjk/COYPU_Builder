@@ -1,15 +1,16 @@
 """Built-in context-data providers: ČÚZK DMR 5G and DMR 4G (T-133), ČÚZK DMP 1G (T-151), the Copernicus DEM
-GLO-30 (T-133), ČÚZK ZABAGED vegetation and water (T-154) and ČÚZK buildings with floors (T-154 B).
+GLO-30 (T-133), ČÚZK ZABAGED vegetation and water (T-154), ČÚZK buildings with floors (T-154 B) and
+OpenStreetMap through Overpass (T-154 C).
 
 A provider sits behind the same seam as a file reader (`io/sources/registry.py: SourceProvider`): `inspect`
 answers from the service's index or, for a WFS, from the request plan; `fetch` downloads into the provider
 cache (`cache.py`), and the files then go through the ordinary readers. `register_builtin_providers()` puts
-the six on the provider registry; it is idempotent and the server calls it at start-up. Importing this
+the seven on the provider registry; it is idempotent and the server calls it at start-up. Importing this
 package imports none of the network or GIS libraries: each provider module imports its own when it is first
 used.
 
-The helpers here read a provider `query`, the JSON object a client sends with `provider`: a `clip` in the wire
-form of `ImportSettings.clip` and provider-specific limits.
+The helpers here read a provider `query`, the JSON object a client sends with `provider`: a `clip` in the
+wire form of `ImportSettings.clip` and provider-specific limits.
 """
 
 from __future__ import annotations
@@ -135,6 +136,7 @@ def register_builtin_providers() -> None:
         cuzk_dmr5g_provider,
     )
     from coypu_builder.io.providers.cuzk_zabaged import cuzk_zabaged_provider
+    from coypu_builder.io.providers.osm_overpass import osm_overpass_provider
 
     known = {p.provider_id for p in registry.providers()}
     for provider in (
@@ -144,6 +146,7 @@ def register_builtin_providers() -> None:
         CopernicusGlo30Provider(),
         cuzk_zabaged_provider(),
         cuzk_buildings_provider(),
+        osm_overpass_provider(),
     ):
         if provider.provider_id not in known:
             registry.register_provider(provider)

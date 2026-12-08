@@ -372,6 +372,9 @@ func test_the_settings_dialog_fits_1280_by_680_with_its_close_button_on_screen()
 		"dialog %s at %s" % [dialog.size, dialog.position]).is_true()
 	var close := dialog.get_ok_button()
 	assert_bool(screen.encloses(_on_screen(dialog, close))).append_failure_message("close at %s" % close.get_global_rect()).is_true()
+	dialog.show_limit("road_service", "gradient_permille")
+	for _frame in 2:
+		await get_tree().process_frame
 	assert_bool(screen.encloses(_on_screen(dialog, dialog.limit_field("road_service", "gradient_permille")))).is_true()
 	get_window().size = window_size
 

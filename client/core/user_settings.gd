@@ -35,6 +35,13 @@ const DIAGNOSTICS_SECTION := "diagnostics"
 const DIAGNOSTIC_MODES: Array[String] = ["heavy_rail", "light_rail_tram", "trolleybus", "road_service"]
 const DIAGNOSTIC_LIMIT_KEYS: Array[String] = ["cant_mm", "min_radius_m", "gradient_permille"]
 
+## The OpenStreetMap server (T-154 C): the Overpass API the OSM provider queries. The default is the public server; a keyed URL the
+## user enters is kept here, in the user's own file, never in a project. [constant OVERPASS_MAX_CHARS] is the backend's limit.
+const OVERPASS_SECTION := "overpass"
+const OVERPASS_DEFAULT_ENDPOINT := "https://overpass-api.de/api/interpreter"
+const OVERPASS_MAX_CHARS := 2048
+const OVERPASS_LOOPBACK := "http://127.0.0.1"
+
 signal changed()
 
 ## The one memory-only instance of a process, kept across scene reloads (see [method shared_memory]).
@@ -52,6 +59,7 @@ var _taa := false
 var _source_boundaries := false  # View > Source boundaries (T-135 Part B)
 var _recent := PackedStringArray()
 var _limits := default_diagnostics_limits()  # T-144 C: mode -> {cant_mm, min_radius_m, gradient_permille}
+var _overpass_endpoint := OVERPASS_DEFAULT_ENDPOINT  # T-154 C: the Overpass server the OSM provider queries
 
 
 ## The Diagnostics limits every mode starts with (T-144 C, the user's values of 2026-12-03). A user's saved values still win.
@@ -227,6 +235,51 @@ func set_taa(on: bool) -> void:
 	changed.emit()
 
 
+## The Overpass server the OpenStreetMap provider queries (T-154 C). The default until the user sets one.
+func overpass_endpoint() -> String:
+	return _overpass_endpoint
+
+
+## Sets the Overpass server. An empty address restores the default. An address [method overpass_refusal] refuses is
+## ignored, so the setting only ever holds a usable address.
+func set_overpass_endpoint(url: String) -> void:
+	var next := url.strip_edges()
+	if next.is_empty():
+		next = OVERPASS_DEFAULT_ENDPOINT
+	if next == _overpass_endpoint or not overpass_refusal(next).is_empty():
+		return
+	_overpass_endpoint = next
+	changed.emit()
+
+
+## The reason an Overpass address cannot be used, or "" when it can. The same rules as the backend's gate: https to any
+## host, or http to 127.0.0.1 alone; no user information, no fragment, no spaces, no quotes or backslashes, at most
+## [constant OVERPASS_MAX_CHARS] characters. The reason never repeats the address, since a keyed address must not show.
+static func overpass_refusal(url: String) -> String:
+	if url.length() > OVERPASS_MAX_CHARS:
+		return "The server address is longer than %d characters." % OVERPASS_MAX_CHARS
+	for index in url.length():
+		if url.unicode_at(index) > 127:
+			return "The server address holds a character that is not allowed."
+	if url.contains(" ") or url.contains("\t") or url.contains("\n") or url.contains("\r") \
+			or url.contains("\\") or url.contains("\""):
+		return "The server address holds a character that is not allowed."
+	if url.contains("#"):
+		return "The server address holds a fragment."
+	var authority := ""
+	if url.begins_with("https://"):
+		authority = url.substr(8).split("/")[0]
+	elif url == OVERPASS_LOOPBACK or url.begins_with(OVERPASS_LOOPBACK + "/") or url.begins_with(OVERPASS_LOOPBACK + ":"):
+		authority = url.substr(7).split("/")[0]
+	else:
+		return "The server address must be https, or http on 127.0.0.1 for tests and self-hosting."
+	if authority.contains("@"):
+		return "The server address holds user information."
+	if url.begins_with("https://") and authority.is_empty():
+		return "The server address has no host."
+	return ""
+
+
 ## The engine's MSAA mode for `samples` (0, 2, 4 or 8; anything else is off).
 static func msaa_mode(samples: int) -> Viewport.MSAA:
 	match samples:
@@ -303,6 +356,7 @@ func save() -> bool:
 			config.set_value(DIAGNOSTICS_SECTION, "%s_%s" % [mode, key], float(_limits[mode][key]))
 	for index in _recent.size():
 		config.set_value(RECENT_SECTION, "%s%d" % [_RECENT_KEY_PREFIX, index], _recent[index])
+	config.set_value(OVERPASS_SECTION, "endpoint", _overpass_endpoint)
 	var err := config.save(_path)
 	if err != OK:
 		push_warning("UserSettings: could not write %s (%s)" % [_path, error_string(err)])
@@ -339,6 +393,9 @@ func _load() -> void:
 			continue
 		if section == DIAGNOSTICS_SECTION:
 			_load_diagnostics(key, value)
+			continue
+		if section == OVERPASS_SECTION:
+			_load_overpass(key, value)
 			continue
 		if section != SECTION:
 			continue
@@ -383,6 +440,15 @@ func _load_diagnostics(key: String, value: String) -> void:
 		for limit_key in DIAGNOSTIC_LIMIT_KEYS:
 			if key == "%s_%s" % [mode, limit_key]:
 				_limits[mode][limit_key] = value.to_float()
+
+
+## One line of the `[overpass]` section (T-154 C): `endpoint = "<address>"`, kept only when [method overpass_refusal] accepts it.
+func _load_overpass(key: String, value: String) -> void:
+	if key != "endpoint":
+		return
+	var url := _unquoted(value)
+	if not url.is_empty() and overpass_refusal(url).is_empty():
+		_overpass_endpoint = url
 
 
 ## The text inside a pair of double quotes, or "" when `value` is not quoted.

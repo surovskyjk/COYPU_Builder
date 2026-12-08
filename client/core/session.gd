@@ -108,12 +108,20 @@ var _refresh_queued := false
 var _switch_queued := false
 ## Whether the latest save of an assistant (F72) is the change that the next refresh's note names, rather than a change.
 var _save_noted := false
+## Whether the ODbL note (T-154 C) has been said this session: once per session, on the first save or export of a project that holds
+## an OpenStreetMap source.
+var _odbl_noted := false
+var _odbl_checking := false  # an odbl_note_due call is awaiting its source details; an overlapping call says false
 
 const UNTITLED_NAME := "Untitled"
 ## The status note of a change an assistant made inside the open project (F70).
 const ASSISTANT_CHANGED_NOTE := "An assistant changed the project."
 ## The status note of a save an assistant made to a new path of the open project (F72).
 const ASSISTANT_SAVED_NOTE := "An assistant saved the project."
+## The provider id of OpenStreetMap through Overpass (T-154 C), and the note its data carries when a project holding it is saved or
+## exported. The licence is ODbL 1.0: data derived from it stays under it.
+const OSM_PROVIDER_ID := "osm-overpass"
+const ODBL_NOTE := "This project holds OpenStreetMap data (ODbL 1.0): if you share it, that part stays under the ODbL."
 
 
 func _ready() -> void:
@@ -1033,6 +1041,24 @@ func fetch_source_detail(source_id: String) -> Dictionary:
 	if generation == _source_detail_generation:
 		_source_details[source_id] = detail
 	return detail
+
+
+## Coroutine (T-154 C): true once per session, the first time the project holds an OpenStreetMap source, so a save or an export
+## says the ODbL note once. The sources' provenance comes from [method fetch_source_detail], cached per id. A project with no such
+## source is not marked, so a later save that holds one still says it.
+func odbl_note_due() -> bool:
+	if _odbl_noted or _odbl_checking:
+		return false
+	_odbl_checking = true
+	for source in sources():
+		var detail := await fetch_source_detail(String(source.get("id", "")))
+		var origin: Variant = detail.get("origin")
+		if origin is Dictionary and String((origin as Dictionary).get("provider_id", "")) == OSM_PROVIDER_ID:
+			_odbl_checking = false
+			_odbl_noted = true
+			return true
+	_odbl_checking = false
+	return false
 
 
 func _clear_source_details() -> void:

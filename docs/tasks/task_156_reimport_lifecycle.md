@@ -349,3 +349,131 @@ The snapshot rule settles the open case, so no session-level setting is needed.
   - a re-import whose query carries an endpoint stores a source whose saved query, last report, warnings and
     `source.list` entry contain neither the endpoint's path nor its query;
   - an open with the network disabled reads the snapshot and makes no request.
+
+## Part A1 review (Sonnet, 2026-12-08): PASS WITH FINDINGS, and the decisions for fix round 1
+
+The behaviour is correct and the contract is met:
+- the change report, the open-time reconcile and the overrides;
+- GUID stability through re-import, save, open and re-import again;
+- every golden byte-identical, and the summary byte-identical without an override;
+- the hidden filter before any builder;
+- the float32 wire and the Godot axes for anchors.
+
+Two findings break the rule that a crafted override row can never fail the open and that the rows read are
+bounded. The rest are weak tests, stale documents and nits. Suites: 2 654 passed with both extras, 2 566
+gis-only.
+
+1. **The override warnings are bounded (F1).** 100 000 crafted rows that name no object gave a 23.1 MB
+   `project.open` reply. That is over the client's 16 MiB receive buffer.
+   - **Where:** in `coypub._decode_overrides`, and for `UNKNOWN_OVERRIDE_WARNING` in `handlers.py`.
+   - **The rule:** keep the first 20 warnings for each reason, then add one summary line per reason, for
+     example "and 99 980 more context overrides are dropped: its source is not in the project".
+   - **The same bounded list** feeds `project.open`, `project.save` and `project.get` (`open_warnings`).
+   - **Tests:**
+     - 100 000 rows that name no object give at most 22 override warnings;
+     - the encoded `project.open` reply is under 1 MiB;
+     - 25 rows dropped for one reason give 20 lines naming objects, plus one line naming the 5 more.
+2. **A damaged override row never fails the open, and the read is bounded (F2).**
+   - **`_decode_entities`** selects `WHERE kind <> 'context_override'`, so it never reads an override row.
+   - **`_decode_overrides`:**
+     - reads `substr(CAST(x AS BLOB), 1, N)` for each column;
+     - reads `data` up to `MAX_OVERRIDE_ROW_BYTES + 1`;
+     - reads `id` and `parent` up to 256 bytes + 1. If the project already has a source-id length rule, use
+       that bound for `parent` instead;
+     - iterates the cursor instead of calling `fetchall()`;
+     - keeps `LIMIT MAX_OVERRIDE_ROWS + 1`.
+   - **Decoding:**
+     - decode each column as strict UTF-8;
+     - a row that is not valid UTF-8 is dropped with the reason "the row is not valid text";
+     - a column at its bound + 1 is dropped as too large;
+     - the warning names the object with `shown_id` of the id decoded with `errors="replace"`.
+   - **Tests:**
+     - one override row with an invalid UTF-8 byte in `id`, then in `parent`, then in `data`: each file opens,
+       with exactly one warning for that row, and every other entity is intact;
+     - 40 rows with 5 MB of `data` each open, with every row dropped as too large.
+   - **Report** the peak working set of opening the reviewer's 1 000 000-row file (197 MB): 517 MB before, and
+     the prototype reached 171 MB. Yours must not exceed the prototype's.
+3. **The writer has the reader's cap (F3).**
+   - `context.override` refuses an override for an object that has none when the project already holds
+     `MAX_OVERRIDE_ROWS`. The refusal is E_BAD_PARAMS, and the message names the limit.
+   - Updating or clearing an existing override is still allowed at the cap.
+   - **Test:** with the cap monkeypatched to 2: a third new override is refused, a change to the second is
+     accepted, a clear is accepted, and then a new one is accepted.
+4. **A removed terrain object's anchor height comes from its own previous payload (F4).** Take it from the
+   object's own surface (`surface_for_source([previous payload])`) at the centre, not from the new stack.
+   - **Test:** end to end through `import.run`, re-import a terrain source with sheet_a replaced by sheet_b.
+     The reviewer's case gives a removed anchor y of 107.0 (local, Godot axes), and the added anchor is still
+     exact.
+5. **`changes_of` describes at most 2 000 objects per list (F5).**
+   - Describe only the first 2 000 keys of each list (added, changed, removed, orphaned) in the report's
+     order. Count the rest by number.
+   - Keep the counts and `truncated` as they are.
+   - **Test:** a spy on the per-object describe function. 2 500 changed objects give at most 2 000 calls for
+     that list. No timing test.
+6. **Killing tests for every surviving mutant (F6).**
+   - **The survivors:** A2, A2b, A2c, A3, A4, A5, A6, A7, B1b, B9b, B12b, D5, B14, B14b, C4, C5, C6, D3, D6,
+     D7, D8 and E1, as the reviewer described them.
+   - **The test-only helpers:**
+     - `server/context.py` `items_of` and `context_items` are used only by tests. Remove them from production
+       code.
+     - If a test still needs a helper, it lives in the tests, holds no filter logic, and the tests reach the
+       hidden filter through the production path. This kills B1b for real.
+   - **The cuts:** 2 001 entries in each of `changed`, `removed` and `orphaned_overrides` each give 2 000
+     listed, `truncated` true and a count of 2 001 (A2, A2b, A2c, A3).
+   - **The anchors:**
+     - the z sign, the terrain height under a context object, and the terrain centre, pinned through
+       `import.run` with a non-zero base point (A5, A6, A7);
+     - the removed anchor end to end (A4, together with item 4).
+   - **E1:** the roof is built from the override height. Assert the mesh's roof vertices, 9 → 20 in the
+     reviewer's case, not only the summary.
+   - **D7:** `context.override` marks the project changed.
+   - **C4, C5, C6:** the open-time path is taken by embedded context files only. Terrain and provider sources
+     keep the old path, and the old REREAD warning is not raised for context files.
+   - **D3, D5, D6, D8, B9b, B12b, B14, B14b:** as the reviewer described them.
+   - **Report** a mutation table: each mutant, the test that kills it, and SHA-256 restores.
+7. **The wire and file documents match the code (F7).**
+   - **In `protocol/messages.py`:**
+     - the `context.mesh` summary text gains the `user` rule, `computed_height_m` and `computed_rule`;
+     - the `import.run` summary gains `changes`.
+   - **Regenerate** `docs/protocol/ipc.md` with `gen_protocol_docs`.
+   - **In `docs/data-contracts/project-file.md`**, document:
+     - the `context_override` entity kind (id = object GUID, parent = source id, data = the three fields);
+     - the `changes` key of the `source_dataset` row, with the count fields and `truncated`;
+     - the reader's limits.
+8. **A stored change report is checked (F8).**
+   - **The checks:**
+     - anchors have three finite numbers;
+     - counts are non-negative ints no larger than 10**9;
+     - list lengths are within `MAX_REPORTED_CHANGES`;
+     - ids and subclasses are strings.
+   - **A report that fails** is dropped with one warning naming the source. The source then has no last
+     report, and the open succeeds. This replaces today's refusal of an over-long list.
+   - **Test:** an `Infinity` anchor, a negative count and a 10**30 count each open with one warning, and
+     `source.changes` returns no report.
+9. **A note read from a file gets the handler's check (F9).** Control, bidi and line-break characters are
+   refused. Use one shared function for both, and drop a failing row with a warning.
+10. **F10 (the 80-character `shown_id` echo)** is accepted as the launch note asked.
+11. **An all-defaults row read from a file is skipped silently (F11)**, as the API clears such an override.
+12. **Overrides are grouped by source once on open (F12):** O(sources + overrides). The uncached terrain stack
+    in `_settle_open` is accepted. It runs only when a context file re-reads differently, and the degenerate
+    terrains open fine.
+13. **An out-of-range number is E_BAD_PARAMS (F13).**
+    - In `handlers._convert`, map the `SystemError` and `OverflowError` that `msgspec.convert` raises to
+      E_BAD_PARAMS.
+    - **Test:** `height_m` = 10**400 gives E_BAD_PARAMS.
+    - Replace `getattr` in `_override()` with typed access if that is the only reason for it.
+
+**Contract amendments, recorded by the architect:**
+- The change report carries `added_count`, `changed_count`, `removed_count` and `orphaned_count`.
+- `truncated` is true when any list is cut.
+- An object found removed on open has `subclass` and `anchor` None, because `ObjectRecord` holds only the key,
+  the GUID and the hash. Part B treats both as nullable.
+- These fields are part of the saved file and the wire from now on.
+- The source files changed outside the Deliverables table are necessary and accepted:
+  `domain/buildings.py` (`HeightRule.USER`), `io/mesh/buildings.py`, `io/mesh/context_mesh.py` and
+  `server/session.py`.
+
+**Recorded for later parts, not changed here:**
+- Provider context sources keep "ghost" overrides until A2 makes them snapshots.
+- The report carries no per-object override marker, so Part B joins it with `context.overrides`.
+- `context.override` replaces an object's whole override, so Part B sends the full state each time.

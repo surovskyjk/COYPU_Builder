@@ -1,8 +1,8 @@
 """The shared HTTP layer of the context providers (T-154 A, F49).
 
-One place for what every provider does the same way: the User-Agent, the session, the https-only host check of
-every URL and redirect hop, the redirects followed by hand, the retry with backoff, the status-driven backoff
-of a WFS server (429 and 503), the byte cap of a streamed body and the per-fetch budget.
+One place for what every provider does the same way: the User-Agent, the session, the https-only host check
+of every URL and redirect hop, the redirects followed by hand, the retry with backoff, the status-driven
+backoff of a WFS server (429 and 503), the byte cap of a streamed body and the per-fetch budget.
 
 Each provider keeps its own allow-list, timeouts and retry policy, and passes them in, so a provider's
 behaviour does not change when it moves onto this module. The module imports `requests` lazily, through
@@ -11,9 +11,12 @@ behaviour does not change when it moves onto this module. The module imports `re
 
 from __future__ import annotations
 
+import logging
+import re
 import time
 import zlib
 from collections.abc import Callable, Iterator, Mapping, Sequence
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urljoin, urlsplit
 
@@ -57,10 +60,19 @@ class RedirectLimitError(OSError):
 
 def new_session(agent: str, *, identity_encoding: bool = False):
     requests = require("requests")
+    install_url_filter()
     session = requests.Session()
     session.headers["User-Agent"] = agent
     session.headers["Accept-Encoding"] = "identity" if identity_encoding else ACCEPT_ENCODING
     return session
+
+
+def url_text(url: str) -> str:
+    """A URL as a message shows it: its first 80 characters. Every message of this module that names a URL
+    goes through `url_text` or through the `shown` a caller passes, so a provider whose URL carries a
+    secret (the Overpass key) can show its scheme and host only.
+    """
+    return repr(url[:80])
 
 
 def check_url(
@@ -71,12 +83,13 @@ def check_url(
     what: str,
     host_reason: str,
     error: Callable[[str], Exception] = ValueError,
+    shown: Callable[[str], str] = url_text,
 ) -> str:
     """Only a URL with one of `schemes`, on one of `hosts` (the name itself or a subdomain), without userinfo.
     `cuzk.gov.cz.evil.com` and `cuzk.gov.cz@evil.com` fail. Raises `error` with the reason named."""
 
     def refuse(reason: str) -> Exception:
-        return error(f"{what}: refused URL {url[:80]!r} ({reason})")
+        return error(f"{what}: refused URL {shown(url)} ({reason})")
 
     if not url.isascii() or any(ch.isspace() or ch == "\\" for ch in url):
         raise refuse("unexpected characters")
@@ -104,17 +117,21 @@ def follow(
     stream: bool = False,
     timeout: tuple[float, float] = TIMEOUT_S,
     before_each: Callable[[], None] | None = None,
+    data: Mapping[str, str] | None = None,
+    shown: Callable[[str], str] = url_text,
 ):
     """One request with redirects followed by hand: every hop passes `check` and `before_each` before it is
-    sent. Returns the final response, of any status (its `url` is the last hop). Transport errors are the
-    session's own exceptions, for the caller to map."""
+    sent, and each hop resends the same method and form `data` (the Overpass query is a POST). Returns the
+    final response, of any status (its `url` is the last hop). Transport errors are the session's own
+    exceptions, for the caller to map."""
     current = url
+    form = {} if data is None else {"data": data}
     for _hop in range(MAX_REDIRECTS + 1):
         check(current)
         if before_each is not None:
             before_each()
         response = session.request(
-            method, current, headers=headers, stream=stream, timeout=timeout, allow_redirects=False
+            method, current, headers=headers, stream=stream, timeout=timeout, allow_redirects=False, **form
         )
         location = response.headers.get("Location")
         if response.status_code in REDIRECT_STATUSES and location:
@@ -122,7 +139,7 @@ def follow(
             current = urljoin(current, location)
             continue
         return response
-    raise RedirectLimitError(f"{url}: more than {MAX_REDIRECTS} redirects")
+    raise RedirectLimitError(f"{shown(url)}: more than {MAX_REDIRECTS} redirects")
 
 
 def retry_call[T](
@@ -175,19 +192,34 @@ def busy_server_get(
     before_each: Callable[[], None] | None = None,
     sleep: Callable[[float], None] | None = None,
     stream: bool = False,
+    method: str = "GET",
+    data: Mapping[str, str] | None = None,
+    shown: Callable[[str], str] = url_text,
+    busy: Sequence[int] = SERVER_BUSY_STATUSES,
 ):
-    """A GET that waits out a server's 429 or 503: after each refusal it sleeps for the Retry-After of the
-    response when that is within `RETRY_AFTER_MIN_S` and `RETRY_AFTER_LIMIT_S`, else for the next of
-    `SERVER_BUSY_DELAYS_S`. The fourth refusal raises `HttpError` naming `server` and the status. Any other
-    status is returned for the caller. With `stream`, the body is left unread for `read_capped`."""
+    """A GET (or, with `method` and `data`, a form POST) that waits out a server's busy statuses, `busy` (the
+    shared 429 and 503 by default): after each refusal it sleeps for the Retry-After of the response when
+    that is within `RETRY_AFTER_MIN_S` and `RETRY_AFTER_LIMIT_S`, else for the next of
+    `SERVER_BUSY_DELAYS_S`. Every attempt is a request of `before_each` and a hop checked by `check`.
+    The fourth refusal raises `HttpError` naming `server` and the status. Any other status is returned
+    for the caller. With `stream`, the body is left unread for `read_capped`.
+    """
     wait = pause if sleep is None else sleep
     attempts = len(SERVER_BUSY_DELAYS_S) + 1
     for attempt in range(attempts):
         response = follow(
-            session, "GET", url, check=check, headers=headers, stream=stream, before_each=before_each
+            session,
+            method,
+            url,
+            check=check,
+            headers=headers,
+            stream=stream,
+            before_each=before_each,
+            data=data,
+            shown=shown,
         )
         status = response.status_code
-        if status not in SERVER_BUSY_STATUSES:
+        if status not in busy:
             return response
         response.close()
         if attempt == attempts - 1:
@@ -285,3 +317,77 @@ class FetchBudget:
         self.bytes += size
         if self.bytes > self.max_bytes:
             raise HttpError(f"the fetch has received {self.bytes} bytes, over the limit of {self.max_bytes}")
+
+
+def fresh(cache: Any, name: str, max_age_days: int) -> bool:
+    """True while the index entry of `name` says it was fetched less than `max_age_days` ago. A time without a
+    zone is read as UTC; a time more than a day ahead, or one that cannot be read, is stale. Shared by the
+    providers that read their cached answers back (WFS, T-154 B; OpenStreetMap, T-154 C).
+    """
+    entry = cache.get(name)
+    if entry is None:
+        return False
+    try:
+        fetched = datetime.fromisoformat(entry.fetched_at)
+    except (TypeError, ValueError):
+        return False
+    if fetched.tzinfo is None:
+        fetched = fetched.replace(tzinfo=UTC)
+    now = datetime.now(UTC)
+    if fetched - now > timedelta(days=1):
+        return False
+    return now - fetched < timedelta(days=max_age_days)
+
+
+# A URL in a log message or argument. The filter keeps its scheme and host and drops the rest: a provider's
+# endpoint may carry a key in its path or query (T-154 C).
+_URL_TEXT = re.compile(r"[A-Za-z][A-Za-z0-9+.\-]*://[^\s'\"<>]+")
+
+
+def _scheme_and_host(url: str) -> str:
+    try:
+        parts = urlsplit(url)
+        netloc = parts.netloc.rpartition("@")[2]
+    except ValueError:
+        return "a URL"
+    return f"{parts.scheme}://{netloc}" if netloc else f"{parts.scheme}://"
+
+
+def _scrub(text: str) -> str:
+    return _URL_TEXT.sub(lambda found: _scheme_and_host(found.group(0)), text)
+
+
+def _scrub_argument(value: Any) -> Any:
+    if not isinstance(value, str):
+        return value
+    if value.startswith("/"):  # a request path, with or without its query: none of it is kept
+        return "/"
+    return _scrub(value)
+
+
+class UrlScrubFilter(logging.Filter):
+    """Keeps the scheme and host of every URL a urllib3 record names: the message, its arguments and its
+    traceback (T-154 C)."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.msg, str):
+            record.msg = _scrub(record.msg)
+        if isinstance(record.args, Mapping):
+            record.args = {key: _scrub_argument(value) for key, value in record.args.items()}
+        elif isinstance(record.args, tuple):
+            record.args = tuple(_scrub_argument(value) for value in record.args)
+        if record.exc_info and not record.exc_text:
+            record.exc_text = _scrub(logging.Formatter().formatException(record.exc_info))
+        return True
+
+
+_URL_FILTER = UrlScrubFilter()
+
+
+def install_url_filter() -> None:
+    """Puts the URL filter on the urllib3 logger and on each of its child loggers, which pass their records on
+    without running the parent's filters. Idempotent: a logger holds the filter once.
+    """
+    names = ["urllib3", *(name for name in logging.root.manager.loggerDict if name.startswith("urllib3."))]
+    for name in names:
+        logging.getLogger(name).addFilter(_URL_FILTER)

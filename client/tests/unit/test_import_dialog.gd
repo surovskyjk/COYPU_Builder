@@ -2296,7 +2296,7 @@ func test_the_vegetation_settings_sit_below_the_kind_row_of_the_settings_form() 
 	await _to_settings(dialog)
 	var form := dialog.find_child("Form", true, false)
 	var group := dialog.find_child("VegetationSettings", true, false)
-	var kind_row: Node = dialog.find_child("Kind", true, false)
+	var kind_row: Node = form.find_child("Kind", true, false)  # the source page has a "Kind" row too (T-154 C)
 	while kind_row.get_parent() != form:
 		kind_row = kind_row.get_parent()
 	assert_bool(group.get_parent() == form).is_true()
@@ -2453,3 +2453,186 @@ func _backend_with_inspect(report: IpcEnvelope) -> FakeBackend:
 	var backend := _backend()
 	backend.reply("import.inspect", [report])
 	return backend
+
+
+## The OpenStreetMap source (T-154 C) as `import.formats` lists it: three kinds, under ODbL 1.0 with its attribution.
+static func _osm_formats() -> IpcEnvelope:
+	return _res({
+		"readers": [{"format_id": "las", "kinds": ["terrain"], "suffixes": [".las"]}],
+		"providers": [{
+			"provider_id": "osm-overpass",
+			"title": "OpenStreetMap (Overpass)",
+			"description": "Buildings, woodland and water from OpenStreetMap.",
+			"kinds": ["buildings", "vegetation", "water"],
+			"licence": "ODbL 1.0",
+			"attribution": "© OpenStreetMap contributors",
+			"notices": [],
+			"default_query": {"clip": _DMR_CLIP.duplicate(true)},
+		}],
+	})
+
+
+func _osm_backend() -> FakeBackend:
+	var backend := _backend()
+	backend.reply("import.formats", [_osm_formats()])
+	return backend
+
+
+func test_the_osm_row_shows_its_licence_attribution_and_the_kinds_it_offers() -> void:
+	var backend := _osm_backend()
+	var dialog := _dialog(backend)
+	dialog.prepare(_one_alignment(0.0, 1000.0))
+	dialog.show_online_sources()
+	assert_array(Array(dialog.provider_list_texts())).contains(
+		["Licence: ODbL 1.0", "Attribution: © OpenStreetMap contributors", "Kinds: Buildings, Vegetation, Water"])
+
+
+func test_an_osm_source_lets_the_user_choose_the_kind_it_imports() -> void:
+	var backend := _osm_backend()
+	backend.reply("import.inspect", [_provider_report("las", "water", {"sheets": 1, "bytes": 90000}, [])])
+	backend.reply("import.run", [_run_ok()])
+	var dialog := _dialog(backend)
+	dialog.prepare(_one_alignment(0.0, 1000.0))
+	dialog.show_online_sources()
+	dialog.choose_provider("osm-overpass")
+	assert_bool(dialog.provider_kind_row().visible).is_true()
+	assert_int(dialog.provider_kind_choice().item_count).is_equal(3)
+	dialog.provider_kind_choice().select(2)
+	dialog.provider_kind_choice().item_selected.emit(2)
+	assert_str(dialog.kind()).is_equal("water")
+	await dialog.go_next()
+	await dialog.go_next()
+	await dialog.go_next()
+	var run: Dictionary = backend.params_of("import.run")[0]
+	assert_str(String(run["kind"])).is_equal("water")
+
+
+func test_the_overpass_server_is_sent_with_the_osm_inspect_and_run() -> void:
+	var backend := _osm_backend()
+	backend.reply("import.inspect", [_provider_report("las", "buildings", {"sheets": 1, "bytes": 90000}, [])])
+	backend.reply("import.run", [_run_ok()])
+	var dialog := _dialog(backend)
+	dialog.overpass_endpoint = "http://127.0.0.1:8080/api/interpreter"
+	dialog.prepare(_one_alignment(0.0, 1000.0))
+	dialog.show_online_sources()
+	dialog.choose_provider("osm-overpass")
+	await dialog.go_next()
+	var inspect: Dictionary = backend.params_of("import.inspect")[0]
+	assert_str(String(inspect["query"]["endpoint"])).is_equal("http://127.0.0.1:8080/api/interpreter")
+	await dialog.go_next()
+	await dialog.go_next()
+	var run: Dictionary = backend.params_of("import.run")[0]
+	assert_str(String(run["query"]["endpoint"])).is_equal("http://127.0.0.1:8080/api/interpreter")
+
+
+## The kind the user chose is the one that is sent and imported, even when the backend's reply names another (the reply
+## answers for a file only): choosing Water imports Water, not the buildings the fake reply names.
+func test_a_chosen_kind_is_sent_and_kept_when_the_inspect_reply_names_another() -> void:
+	var backend := _osm_backend()
+	backend.reply("import.inspect", [_provider_report("las", "buildings", {"sheets": 1, "bytes": 90000}, [])])
+	backend.reply("import.run", [_run_ok()])
+	var dialog := _dialog(backend)
+	dialog.prepare(_one_alignment(0.0, 1000.0))
+	dialog.show_online_sources()
+	dialog.choose_provider("osm-overpass")
+	dialog.provider_kind_choice().select(2)
+	dialog.provider_kind_choice().item_selected.emit(2)
+	await dialog.go_next()
+	var inspect: Dictionary = backend.params_of("import.inspect")[0]
+	assert_str(String(inspect["kind"])).is_equal("water")
+	assert_str(dialog.kind()).is_equal("water")
+	await dialog.go_next()
+	await dialog.go_next()
+	var run: Dictionary = backend.params_of("import.run")[0]
+	assert_str(String(run["kind"])).is_equal("water")
+
+
+## An online source says what it holds by its own kind, so the vector file sentence ("does not say what it holds") is not shown.
+func test_an_online_source_report_gives_no_vector_file_sentence() -> void:
+	var backend := _osm_backend()
+	backend.reply("import.inspect", [_provider_report("las", "water", {"sheets": 1, "bytes": 90000}, [])])
+	var dialog := _dialog(backend)
+	dialog.prepare(_one_alignment(0.0, 1000.0))
+	dialog.show_online_sources()
+	dialog.choose_provider("osm-overpass")
+	dialog.provider_kind_choice().select(2)
+	dialog.provider_kind_choice().item_selected.emit(2)
+	await dialog.go_next()
+	assert_bool(dialog.report_texts().has(ImportDialog.VECTOR_KIND_SENTENCE)).is_false()
+
+
+## A failed OpenStreetMap request points at the Settings server, the one thing the user can change.
+func test_an_osm_failure_points_to_the_server_in_settings() -> void:
+	var backend := _osm_backend()
+	backend.reply("import.inspect", [_err("E_PROVIDER", "the server did not answer")])
+	var dialog := _dialog(backend)
+	dialog.prepare(_one_alignment(0.0, 1000.0))
+	dialog.show_online_sources()
+	dialog.choose_provider("osm-overpass")
+	await dialog.go_next()
+	assert_str(dialog.error_text()).contains("Check the server in Settings, under OpenStreetMap server.")
+
+
+## T-154 C fix 2 (N11): a failed import of the OpenStreetMap source, on the Settings page, points at the server too.
+func test_an_osm_run_failure_on_the_settings_page_points_to_the_server() -> void:
+	var backend := _osm_backend()
+	backend.reply("import.inspect", [_provider_report("las", "buildings", {"sheets": 1, "bytes": 90000}, [])])
+	backend.reply("import.run", [_err("E_PROVIDER", "the server did not answer")])
+	var dialog := _dialog(backend)
+	dialog.prepare(_one_alignment(0.0, 1000.0))
+	dialog.show_online_sources()
+	dialog.choose_provider("osm-overpass")
+	await dialog.go_next()
+	await dialog.go_next()
+	await dialog.go_next()
+	assert_bool(dialog.settings_error_shown()).append_failure_message("the run failure did not reach the Settings page").is_true()
+	assert_str(dialog.error_text()).contains(ImportDialog.OSM_SERVER_HINT)
+
+
+## T-154 C fix 2, nit 7: the hint follows the error with a full stop, unless the error already ends with one.
+func test_the_server_hint_follows_a_sentence_with_a_full_stop_unless_it_has_one() -> void:
+	var backend := _osm_backend()
+	var dialog := _dialog(backend)
+	dialog.prepare(_one_alignment(0.0, 1000.0))
+	dialog.show_online_sources()
+	dialog.choose_provider("osm-overpass")
+	assert_str(dialog._with_server_hint("the request was refused")).is_equal("the request was refused. " + ImportDialog.OSM_SERVER_HINT)
+	assert_str(dialog._with_server_hint("the request was refused!")).is_equal("the request was refused! " + ImportDialog.OSM_SERVER_HINT)
+	assert_str(dialog._with_server_hint("the request was refused?")).is_equal("the request was refused? " + ImportDialog.OSM_SERVER_HINT)
+
+
+## T-154 C fix 3 (N2): a message that already names Settings gets no second hint, so the Settings pointer is not said twice.
+func test_a_message_that_already_names_settings_gets_no_second_hint() -> void:
+	var backend := _osm_backend()
+	var dialog := _dialog(backend)
+	dialog.prepare(_one_alignment(0.0, 1000.0))
+	dialog.show_online_sources()
+	dialog.choose_provider("osm-overpass")
+	var sentence := "Choose another server in Settings."
+	assert_str(dialog._with_server_hint(sentence)).is_equal(sentence)
+	assert_str(dialog._with_server_hint("")).is_equal(ImportDialog.OSM_SERVER_HINT)
+
+
+## T-154 C fix 2 (N3): the inspect sends the clip the user chose on the Source page, and the run sends the same clip. The
+## clip is a bounding box, so the provider's default corridor could not stand in for it.
+func test_the_inspect_sends_the_clip_the_user_chose_and_the_run_sends_it() -> void:
+	var backend := _osm_backend()
+	backend.reply("import.inspect", [_provider_report("las", "buildings", {"sheets": 1, "bytes": 90000}, [])])
+	backend.reply("import.run", [_run_ok()])
+	var dialog := _dialog(backend)
+	dialog.prepare(_one_alignment(0.0, 1000.0))
+	dialog.show_online_sources()
+	dialog.choose_provider("osm-overpass")
+	dialog.choose_clip(ImportDialog.CLIP_BBOX)
+	var bounds := [-745000.0, -1040000.0, -744000.0, -1039000.0]
+	var fields := dialog.bbox_fields()
+	for index in bounds.size():
+		fields[index].text = str(bounds[index])
+		fields[index].text_changed.emit(fields[index].text)
+	await dialog.go_next()
+	var inspect_clip: Dictionary = backend.params_of("import.inspect")[0]["query"]["clip"]
+	assert_str(String(inspect_clip["type"])).append_failure_message("the inspect did not send the chosen bounding box").is_equal("bbox")
+	await dialog.go_next()
+	await dialog.go_next()
+	var run_clip: Dictionary = backend.params_of("import.run")[0]["query"]["clip"]
+	assert_dict(inspect_clip).append_failure_message("the inspect and the run sent different clips").is_equal(run_clip)

@@ -1219,3 +1219,81 @@ Full client suite: 1270 of 1270, 0 orphans. The reviewer killed 28 of 34 mutants
 10. **ADR 0009 section 7** is the architect's: it gains the endpoint rule (any https host; http only to
     exactly `127.0.0.1`; no userinfo or fragment; at most 2 048 characters; never stored or logged beyond
     scheme and host).
+
+## Part C fix round 2, re-review (Sonnet, 2026-12-08): PASS WITH FINDINGS, and the decisions for fix round 3
+
+The blocker is fixed, and the fix is confirmed in the real renderer at 1280 × 680 with real input.
+- **The dialogs:** the ODbL note is 560 × 109 with its text and a working OK, shown once per session. The
+  failure dialogs fit their sentences (132, 155 and 201 px high).
+- **Decision items 1–8** are met.
+- **The caps:** the 10 million-child answers are refused in under 0.4 s at about 90 MiB.
+- **A 502** is waited out on the shared schedule, Overpass only, and never halves the box.
+- **Privacy:** no trace of a keyed address anywhere.
+- **Counts:** full client suite 1 278 of 1 278; backend 2 550 passed with both extras.
+
+Fix round 3 is small.
+
+1. **Attributes and long runs are capped (F1).** One element with a million attribute names costs 343 MiB, and
+   a full answer would cost several GiB.
+   - **In `stage()`**, refuse an answer in which more than `MAX_MARKUP_RUN_BYTES` = 65 536 bytes pass without a
+     `<`. Count the run across chunk boundaries. No legitimate tag or text in an Overpass answer comes near
+     it. The refusal names the box.
+   - **In the scan**, refuse an element with more than `MAX_ELEMENT_ATTRIBUTES` = 100 attributes.
+   - **Tests:**
+     - a run of exactly 65 536 bytes passes, and 65 537 is refused;
+     - a one-million-attribute element is refused while staging, before any parse;
+     - a 64 MiB `remark` is refused;
+     - an element with 101 short attributes is refused in the scan;
+     - a normal answer passes.
+   - **Report** the peak working set of the reviewer's 2 million-attribute probe, before and after: 622 MiB
+     before. Use a bounded scratch run and stop it above 1 GiB.
+2. **The fit coroutine survives a freed host (F2).** Add the reviewer's guards to `_show_fitted`, verified in
+   its scratch copy:
+   - after each frame wait: `if not is_instance_valid(_host) or not _host.is_inside_tree(): return`;
+   - before sizing: `if not is_instance_valid(_host) or not is_instance_valid(dialog) or not dialog.visible:
+     return`.
+   - **Test:** the host leaves the tree during the fit, with no error and 0 orphans.
+3. **The all-children cap leaves room for tags (N1).**
+   - The cap is `MAX_RELATION_MEMBERS + MAX_ELEMENT_TAGS`, so a relation at OpenStreetMap's own limit of
+     32 000 members still passes with its tags.
+   - **Tests:** exact-boundary tests (at the cap passes, one over is refused) for the all-children cap and for
+     each named cap.
+4. **No double hint (N2).** Skip the server hint when the message already names Settings.
+5. **The displaced assertion (N3).** Put the `Session.ODBL_NOTE` assertion back at the end of
+   `test_an_osm_source_makes_the_note_due_once_per_session`, and give the overlap test its own.
+6. **A time bound for the scan and the merge (N4).**
+   - Both check the parse deadline every 10 000 events, through `jobs.check_deadline` with the box label. This
+     is the rule of T-154 B's INSPIRE reader.
+   - The scan and the merge of one box together have `PARSE_DEADLINE_S`.
+   - **Test:** with the deadline in the past, the refusal names the box and no cache-file name, for the scan
+     and for the merge.
+7. **No 1-pixel flash (N5).** Pop the dialog up at 560 × 120, then fit it to its content. The fit tests still
+   apply. The 400-character case must still reach 201 px.
+8. **Retry-After on a 502 at the Overpass level (N6).** One test: a 502 with `Retry-After: 5` sleeps 5 s.
+9. **Recorded for the roadmap, not changed here:**
+   - the uninterruptible backoff sleeps, and Cancel closing the dialog while the backend job continues
+     (pre-existing);
+   - the wall-clock test `test_the_worst_shapes_at_the_footprint_limits_union_in_under_a_quarter_second`,
+     which flakes under load.
+
+### Part C fix round 3 and the merge (architect, 2026-12-08)
+
+- **Fix round 3 is accepted without a fourth review.** Every item is pinned by a test, and the worker's
+  mutants are all killed: the caps off by one, the deadline checks removed, the freed-host guards removed,
+  and the Settings hint skip removed.
+  - The 2 million-attribute answer is refused while it streams in. It peaks at 76 MiB, against 593 MiB before.
+- **Accepted deviations:**
+  - the dialog pops up with `popup_centered_clamped`, so a window smaller than the dialog gives no negative
+    position;
+  - the scan reads each box answer under its own `PARSE_DEADLINE_S`, and the merge reads all boxes under one;
+  - the all-children cap is named `MAX_OWNER_CHILDREN` (33 000).
+- **The merge onto main** came after T-154 B, which had changed the same files:
+  - `providers/__init__.py` kept main's docstring wrap;
+  - `wfs.py` dropped its `_fresh` for the identical `fetch.fresh` and kept T-154 B's `_read_body`.
+- **A test fixed in the merge:** T-155 B's `test_the_vegetation_settings_sit_below_the_kind_row_of_the_settings_form`
+  looked up the first node named `Kind` in the dialog. That is now Part C's provider kind row on the source
+  page, so the test looks it up inside the settings form.
+- **Verified on the merged tree:**
+  - the backend gate: ruff, format, protocol docs, 2 735 tests passed with both extras, the goldens unchanged;
+  - the full isolated client suite: 1 322 test cases, with the one fixed test, and its file 114 of 114 on the
+    re-run.

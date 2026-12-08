@@ -119,6 +119,9 @@ const UNKNOWN_LICENCE := "unknown"
 const NO_RE_IMPORT := "— none —"
 const RE_IMPORT_NOTE := "Choose a source to refresh it: objects that match keep their identifiers, and the source keeps its id."
 const PROVIDER_KIND_NOTE := "The online source supplies this kind of data."
+const PROVIDER_KIND_CHOICE_NOTE := "The online source supplies several kinds of data. Choose the one to import."
+const OSM_PROVIDER_ID := "osm-overpass"
+const OSM_SERVER_HINT := "Check the server in Settings, under OpenStreetMap server."
 const KIND_DEFINITION_NOTE := "Terrain is a height surface; imagery is a picture laid on it."
 const VECTOR_KIND_SENTENCE := "A vector file does not say what it holds. Change this under Import as on the Source step."
 const RE_IMPORT_FEATURES_NOTE := "Choose a source to refresh it: features that match keep their identifiers, and the source keeps its id."
@@ -207,6 +210,8 @@ var _providers: Array[Dictionary] = []
 var _provider_id := ""
 var _provider_title := ""
 var _provider_query: Dictionary = {}
+## The Overpass server an OpenStreetMap source is queried from (T-154 C): the Settings value, sent with its query.
+var overpass_endpoint := UserSettings.OVERPASS_DEFAULT_ENDPOINT
 ## The existing sources of this kind and format (`source.list`), and the re-import chosen from them ("" for none).
 var _sources: Array[Dictionary] = []
 var _reimport_of := ""
@@ -271,6 +276,8 @@ var _name_row: HBoxContainer
 var _import_as_row: HBoxContainer
 var _provider_scroll: ScrollContainer
 var _provider_box: VBoxContainer
+var _provider_kind_row: HBoxContainer
+var _provider_kind: OptionButton
 ## Provider id -> its toggle button, and -> the notices shown while it is the chosen one.
 var _provider_rows: Dictionary = {}
 var _provider_notices: Dictionary = {}
@@ -607,6 +614,15 @@ func provider_scroll() -> Control:
 	return _provider_scroll
 
 
+## The kind choice of an online source that supplies several kinds (T-154 C), and its row, for the dialog's tests.
+func provider_kind_choice() -> OptionButton:
+	return _provider_kind
+
+
+func provider_kind_row() -> Control:
+	return _provider_kind_row
+
+
 ## How many online sources `import.formats` listed. Zero when the list failed or was empty.
 func provider_count() -> int:
 	return _providers.size()
@@ -753,6 +769,7 @@ func set_files(paths: PackedStringArray) -> void:
 	_provider_id = ""
 	_provider_title = ""
 	_provider_query = {}
+	_refresh_provider_kinds()
 	_files = paths.duplicate()
 	_source_error = ""
 	_source_error_label.text = ""
@@ -779,6 +796,7 @@ func choose_provider(provider_id_text: String) -> void:
 	_source_error = ""
 	_source_error_label.text = ""
 	_source_error_label.visible = false
+	_refresh_provider_kinds()
 	_refresh_source_page()
 
 
@@ -1012,12 +1030,14 @@ func _inspect() -> void:
 	if reply.type != "res":
 		_set_busy(false, "")
 		_report = {}
-		_inspect_error = _error_sentence(_code_of(reply), _message_of(reply))
+		_inspect_error = _with_server_hint(_error_sentence(_code_of(reply), _message_of(reply)))
 		_render_report()
 		_refresh_buttons()
 		return
 	_format_id = String(reply.result.get("format_id", ""))
-	_kind = String(reply.result.get("kind", "terrain"))
+	# An online source imports the kind the user chose: the reply's kind is the backend's answer for a file only.
+	if _provider_id.is_empty():
+		_kind = String(reply.result.get("kind", "terrain"))
 	# The existing sources are listed while the dialog still counts as busy, so Next cannot pass them by.
 	await _load_sources()
 	_set_busy(false, "")
@@ -1027,7 +1047,11 @@ func _inspect() -> void:
 	_attribution_edited = false
 	_licence_edited = false
 	var suggested: Dictionary = reply.result.get("suggested_settings", {})
+	# A clip the user chose for an online source survives the inspect: the run and the inspect both send it (T-154 C fix 2).
+	var chosen_clip: Variant = _settings.get("clip") if not _provider_id.is_empty() else null
 	_settings = normalised_settings(suggested)
+	if chosen_clip is Dictionary:
+		_settings["clip"] = (chosen_clip as Dictionary).duplicate(true)
 	_suggested_classes = _settings["point_classes"]
 	_populate_settings()
 	_render_report()
@@ -1037,7 +1061,7 @@ func _inspect() -> void:
 ## What `import.inspect` is asked: the online source and its query, or the files, with the kind when the user chose one.
 func _inspect_params() -> Dictionary:
 	if not _provider_id.is_empty():
-		return {"provider": _provider_id, "query": _provider_query.duplicate(true)}
+		return {"provider": _provider_id, "query": _run_query(), "kind": _kind}
 	var params := {"paths": _path_list()}
 	var kind := _import_as_kind()
 	if not kind.is_empty():
@@ -1131,6 +1155,7 @@ func _fail_import(reply: IpcEnvelope) -> void:
 		_source_error_label.visible = true
 		_enter_step(STEP_SOURCE)
 	else:
+		sentence = _with_server_hint(sentence)
 		_settings_error = sentence
 		_settings_error_label.text = sentence
 		_settings_error_label.visible = true
@@ -1177,6 +1202,19 @@ func _error_sentence(code: String, message: String) -> String:
 	return NO_CRS_PROJECT_TEXT if _is_project_crs_error(code) else plain_error(code, message)
 
 
+## A failure of the OpenStreetMap source names the one thing Settings can change: the Overpass server it asks. The hint is
+## joined with a full stop unless the sentence already ends with one (T-154 C fix 2, nit 7).
+func _with_server_hint(sentence: String) -> String:
+	if _provider_id != OSM_PROVIDER_ID:
+		return sentence
+	if sentence.contains("Settings"):
+		return sentence  # the message already points to Settings: a second hint would say it twice
+	if sentence.is_empty():
+		return OSM_SERVER_HINT
+	var ends_with_stop := sentence.ends_with(".") or sentence.ends_with("!") or sentence.ends_with("?")
+	return "%s%s%s" % [sentence, " " if ends_with_stop else ". ", OSM_SERVER_HINT]
+
+
 ## Whether `code` is `E_CRS_REQUIRED` about the project: the project has no coordinate system, or a horizontal CRS is already
 ## chosen, so Settings cannot change the answer. Only a file with no CRS and no choice sends the user to Settings.
 func _is_project_crs_error(code: String) -> bool:
@@ -1215,6 +1253,14 @@ func _run_query() -> Dictionary:
 	var clip: Variant = _settings.get("clip")
 	if clip is Dictionary:
 		query["clip"] = (clip as Dictionary).duplicate(true)
+	return _wire_query(query)
+
+
+## The query as it is sent (T-154 C): an OpenStreetMap source names the Overpass server the Settings hold, and every other source's
+## query goes unchanged.
+func _wire_query(query: Dictionary) -> Dictionary:
+	if _provider_id == OSM_PROVIDER_ID and not overpass_endpoint.is_empty():
+		query["endpoint"] = overpass_endpoint
 	return query
 
 
@@ -1388,6 +1434,15 @@ func _rebuild_provider_rows() -> void:
 		row.add_child(_wrapped_label(String(info.get("description", "")), &"MutedLabel"))
 		var licence := String(info.get("licence", "")).strip_edges()
 		row.add_child(_wrapped_label("Licence: %s" % (licence if not licence.is_empty() else NOT_STATED), &"MutedLabel"))
+		var attribution := String(info.get("attribution", "")).strip_edges()
+		if not attribution.is_empty():
+			row.add_child(_wrapped_label("Attribution: %s" % attribution, &"MutedLabel"))
+		var kind_titles := PackedStringArray()
+		for kind: Variant in info.get("kinds", []):
+			var kind_index := KIND_CHOICES.find(String(kind))
+			kind_titles.append(KIND_TITLES[kind_index] if kind_index >= 0 else String(kind))
+		if not kind_titles.is_empty():
+			row.add_child(_wrapped_label("Kinds: %s" % ", ".join(kind_titles), &"MutedLabel"))
 		var notice_texts: Array = info.get("notices", [])
 		if not notice_texts.is_empty():
 			var notices := PanelContainer.new()
@@ -1424,6 +1479,29 @@ func _refresh_provider_rows() -> void:
 		(_provider_rows[provider_key] as CheckBox).set_pressed_no_signal(chosen)
 		if _provider_notices.has(provider_key):
 			(_provider_notices[provider_key] as Control).visible = chosen
+	_refresh_provider_kinds()
+
+
+## The kind of an online source that supplies several (T-154 C): a choice among its kinds, shown only then. The chosen kind is the
+## one the import takes; with no source chosen the row is hidden.
+func _refresh_provider_kinds() -> void:
+	var kinds: Array = _provider_info(_provider_id).get("kinds", [])
+	_provider_kind.clear()
+	for kind: Variant in kinds:
+		var index := KIND_CHOICES.find(String(kind))
+		_provider_kind.add_item(KIND_TITLES[index] if index >= 0 else String(kind))
+	if kinds.size() > 0:
+		_provider_kind.select(clampi(kinds.find(_kind), 0, kinds.size() - 1))
+	_provider_kind_row.visible = kinds.size() > 1
+
+
+func _on_provider_kind_selected(index: int) -> void:
+	var kinds: Array = _provider_info(_provider_id).get("kinds", [])
+	if index < 0 or index >= kinds.size():
+		return
+	_kind = String(kinds[index])
+	_populate_kind()
+	_refresh_buttons()
 
 
 # --- window size -----------------------------------------------------------------------------------------------------
@@ -2022,7 +2100,7 @@ func _fill_report() -> void:
 	_add_pair(grid, "Counts", _counts_text())
 	_add_pair(grid, "Licence", _text_or_default(_report.get("licence_hint"), NOT_STATED))
 	_report_box.add_child(grid)
-	if VECTOR_KINDS.has(_kind) and _import_as_kind().is_empty():
+	if _provider_id.is_empty() and VECTOR_KINDS.has(_kind) and _import_as_kind().is_empty():
 		_report_box.add_child(_note(VECTOR_KIND_SENTENCE))
 	for notice: Variant in _provider_info(_provider_id).get("notices", []):
 		_report_box.add_child(_note(String(notice)))
@@ -2182,6 +2260,12 @@ func _build_source_page() -> Control:
 	_provider_scroll = _capped_scroll(_provider_box, "ProviderScroll")
 	_provider_scroll.visible = false
 	page.add_child(_provider_scroll)
+	_provider_kind = OptionButton.new()
+	_provider_kind.name = "ProviderKind"
+	_provider_kind.item_selected.connect(_on_provider_kind_selected)
+	_provider_kind_row = _row("Kind", _provider_kind, [_note(PROVIDER_KIND_CHOICE_NOTE)])
+	_provider_kind_row.visible = false
+	page.add_child(_provider_kind_row)
 	_source_error_label = _wrapped_label("", &"ErrorLabel")
 	_source_error_label.visible = false
 	page.add_child(_source_error_label)

@@ -246,6 +246,16 @@ def test_a_fourth_refusal_fails_the_fetch_naming_the_server_and_status(wfs_serve
         _fetch(wfs_server, _cache(tmp_path), sleeps=[])
 
 
+def test_a_502_from_wfs_is_not_retried_and_fails_the_fetch(wfs_server, tmp_path):
+    # T-154 C fix 2: the Overpass provider alone retries a 502; the shared busy statuses stay 429 and 503.
+    wfs_server.busy["Vodní_tok"] = [(502, None)]
+    sleeps: list[float] = []
+    with pytest.raises(OSError, match="502"):
+        _fetch(wfs_server, _cache(tmp_path), sleeps=sleeps)
+    assert sleeps == []
+    assert wfs_server.busy["Vodní_tok"] == []
+
+
 def test_the_page_name_is_the_sha256_of_the_provider_and_the_url():
     url = "https://example.test/x?BBOX=1,2,3,4"
     name = wfs.page_name("cuzk-zabaged", url)

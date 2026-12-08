@@ -33,12 +33,15 @@ const OPENING_WIDTH_PX := 360
 const OPENING_HEIGHT_PX := 96
 ## The width of the message dialog of a failure: a long sentence wraps inside it (review item 2).
 const FAILURE_WIDTH_PX := 560
+const FIT_FRAMES := 3
+const FIT_START_HEIGHT_PX := 120  # the height a dialog pops up at, before its text is measured (no 1 px flash)
 const OPENING_TEXT := "Opening %s…"
 const UNTITLED := "Untitled"
 const NO_RECENT_TEXT := "No recent files"
 const NO_LONGER_TEXT := "%s no longer exists"
 const SAVING_TEXT := "Saving %s…"
 const SAVED_TEXT := "Saved %s"
+const ODBL_TITLE := "OpenStreetMap data"
 const ASSISTANT_OPENED_NOTE := "An assistant opened %s."
 const ASSISTANT_CREATED_NOTE := "An assistant created a new project."
 const CLOSING_AFTER_SAVE_TEXT := "Closing when the save finishes"
@@ -78,6 +81,7 @@ var _picking := false
 var _saving := false
 var _prompt: UnsavedChangesDialog
 var _failure: AcceptDialog
+var _odbl: AcceptDialog
 var _open_dialog: FileDialog
 var _save_dialog: FileDialog
 var _run_dialog: FileDialog
@@ -152,6 +156,13 @@ func setup(host: Node) -> void:
 	_failure.wrap_controls = false
 	_failure.min_size = Vector2i(FAILURE_WIDTH_PX, 0)
 	host.add_child(_failure)
+	_odbl = AcceptDialog.new()
+	_odbl.name = "OpenStreetMapNotice"
+	_odbl.title = ODBL_TITLE
+	_odbl.dialog_autowrap = true
+	_odbl.wrap_controls = false
+	_odbl.min_size = Vector2i(FAILURE_WIDTH_PX, 0)
+	host.add_child(_odbl)
 	_open_dialog = _file_dialog(FileDialog.FILE_MODE_OPEN_FILE, "Open a COYPU Builder project", "*.coypub", "COYPU Builder project")
 	_save_dialog = _file_dialog(FileDialog.FILE_MODE_SAVE_FILE, "Save the project as", "*.coypub", "COYPU Builder project")
 	_run_dialog = _file_dialog(FileDialog.FILE_MODE_OPEN_FILE, "Open a COYPU run", "*.coypu", "COYPU run")
@@ -175,6 +186,11 @@ func failure_dialog() -> AcceptDialog:
 	return _failure
 
 
+## The message dialog that gives the ODbL note of a project with OpenStreetMap data (T-154 C), for the tests.
+func odbl_dialog() -> AcceptDialog:
+	return _odbl
+
+
 ## The modal "Opening <name>…" while it is shown, else null (decision 2).
 func opening_window() -> AcceptDialog:
 	return _opening if _opening != null and is_instance_valid(_opening) and _opening.visible else null
@@ -192,7 +208,7 @@ func picker(kind: StringName) -> FileDialog:
 
 ## The windows this object holds that can be open, so the capture driver can mask them as chrome.
 func windows() -> Array[Window]:
-	var found: Array[Window] = [_prompt, _failure]
+	var found: Array[Window] = [_prompt, _failure, _odbl]
 	if opening_window() != null:
 		found.append(_opening)
 	return found
@@ -227,8 +243,31 @@ func dismiss_opening() -> void:
 ## Shows a failure's whole sentence: in the status bar, and in the message dialog (decision 3).
 func show_failure(text: String) -> void:
 	EventBus.status_message.emit(text)
-	_failure.dialog_text = text
-	_failure.popup_centered(Vector2i(FAILURE_WIDTH_PX, 0))
+	await _show_fitted(_failure, text)
+
+
+## Shows the ODbL note of a project with OpenStreetMap data in its message dialog (T-154 C). The caller asks
+## `Session.odbl_note_due` first, so the note comes once per session; the status line never carries it.
+func show_odbl_notice(text: String) -> void:
+	await _show_fitted(_odbl, text)
+
+
+## Opens `dialog` at the fixed width and [constant FIT_START_HEIGHT_PX], then fits its height to its text: the
+## content's minimum size is only known after [constant FIT_FRAMES] frames (T-154 C fix 2, blocker 1). A popup
+## opened at zero height flashed as a 1 px window (T-154 C fix 3, N5). The host may leave the tree during the
+## wait, so each wait is followed by a check, and the fit stops quietly once the host or the dialog is gone.
+func _show_fitted(dialog: AcceptDialog, text: String) -> void:
+	dialog.dialog_text = text
+	# Clamped, so a window smaller than the dialog (the headless test window) gives a non-negative position.
+	dialog.popup_centered_clamped(Vector2i(FAILURE_WIDTH_PX, FIT_START_HEIGHT_PX))
+	for _frame in FIT_FRAMES:
+		await _host.get_tree().process_frame
+		if not is_instance_valid(_host) or not _host.is_inside_tree():
+			return
+	if not is_instance_valid(_host) or not is_instance_valid(dialog) or not dialog.visible:
+		return
+	dialog.size = Vector2i(FAILURE_WIDTH_PX, int(dialog.get_contents_minimum_size().y))
+	dialog.move_to_center()
 
 
 ## Opens the Recent menu below `anchor`: up to eight entries, the file names (see [method recent_labels]), with the full path as
@@ -549,6 +588,8 @@ func _save_to(path: String) -> bool:
 	Session.set_project_state(envelope.result)
 	_remember(String(envelope.result.get("path", path)))
 	EventBus.status_message.emit(SAVED_TEXT % _project_name())
+	if await Session.odbl_note_due():
+		show_odbl_notice(Session.ODBL_NOTE)
 	save_settled.emit(true)
 	return true
 

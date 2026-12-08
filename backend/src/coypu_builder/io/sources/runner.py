@@ -13,10 +13,11 @@ import os
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from importlib import import_module
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 import numpy as np
@@ -788,6 +789,9 @@ class ProviderContext:
     kind: SourceKind | None = None  # the kind being imported or inspected; None = each kind (T-154)
     attribute_scheme: str | None = None  # the provider's own scheme for its features (T-154)
     refresh: bool = False  # a re-import: every cached page is fetched again (T-154)
+    # The query as the client sent it, before `normalise_query`: a value the record must not keep (the
+    # Overpass endpoint, T-154 C) reaches the provider here. Never in `repr`, so no log line prints it.
+    sent_query: Mapping[str, Any] = field(default_factory=dict, repr=False)
 
     def clip_polygon(self, clip: ClipRegion):
         """The clip as a shapely geometry in the project CRS (see `clip_polygon`)."""
@@ -841,7 +845,7 @@ def inspect_provider(
     Network access happens here (index files, never the data), so call it off the event loop."""
     provider = find_provider(provider_id)
     normal = _normalised_query(provider, query)
-    token = _PROVIDER_CONTEXT.set(ProviderContext(project_crs, alignments, kind))
+    token = _PROVIDER_CONTEXT.set(ProviderContext(project_crs, alignments, kind, sent_query=query))
     try:
         report = _call_reader(f"provider '{provider_id}'", lambda: provider.inspect(normal))
     finally:
@@ -893,6 +897,7 @@ def run_provider_import(
         kind,
         getattr(provider, "attribute_scheme", None),
         refresh=previous is not None,
+        sent_query=query,
     )
     token = _PROVIDER_CONTEXT.set(context)
     fetch_notes: list[str] = []

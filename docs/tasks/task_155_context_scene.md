@@ -746,3 +746,95 @@ earlier "Notes for Part C, from the Part B review" are binding too.
   - the removal on freeing a tile;
   - the per-line buffer.
 - **Install times:** the cell split's cost on the reviewer's 58 848-instance tile, before and after.
+
+## Part C review (Sonnet, 2026-12-08): FAIL, and the decisions for fix round 1
+
+What is sound:
+- **Culling:** the 256 m cells, the ranges, the hysteresis and the long-surface rule.
+- **Attribution logic:** the fixed OSM link reachable only through the constant, the credit withdrawn when a
+  tile or source goes.
+- **F80** (the capture kills only its own process tree, proven beside a running suite) and **F6**.
+- **Performance:** p95 at most 5.2 ms in every camera, about a third of the 16.7 ms limit.
+- **The MultiMesh read-back** is exact in every run, and it fails on a reordered buffer.
+- **Suites:** the full client suite 1 317 of 1 317; backend 2 647 with both extras.
+
+The FAIL is criterion 3:
+- the shipped `context_kralupy` capture exits 1 on its own scenario;
+- it shows no water;
+- its selection-tint check cannot pass reliably.
+
+The popover also has three UI defects.
+
+1. **The capture scenario shows what criterion 3 asks for (B1).**
+   - `_wait_for_terrain` waits only when the scenario imports terrain or imagery. A context-only scenario
+     never waits on a field that cannot settle.
+   - `context_kralupy` imports the synthetic terrain as `terrain_synthetic.json` does. Buildings, woods and
+     water then sit on the ground.
+   - **Every shot shows water** (orbit, wayside and cab), together with buildings and trees near the track.
+   - **The synthetic lake lies where the synthetic terrain stays below its surface.** Move or reshape it in
+     `tools/write_import_samples.py` so its interior shows as water, not as rings. Do not change the
+     synthetic terrain, which other scenarios use. Do not change the water geometry rule of T-153.
+   - **The run passes:** it exits 0 with no error line. The reviewer judges the images.
+2. **The tint check is deterministic (B2).**
+   - **The order:** the context checks run before the frame timing. They start only after the camera's
+     global transform has been unchanged for 10 consecutive frames. A 10 s timeout is an error.
+   - **The poses:** each target has its own camera pose in the scenario, aimed at a known synthetic object
+     within its visibility range. A target is found by that pose, not by whatever the shot happens to frame.
+   - **The candidates:**
+     - collect every grid pixel whose pick hits the target, nearest first;
+     - skip a pixel whose colour equals the clear colour;
+     - try up to 8 candidates.
+     - A target passes when one candidate's margin is at least 0.05. It fails when none does or none is found.
+   - **Every target is required:** `wood_tree`, `row_tree`, `lake` and `river`, plus a building if no other
+     check already covers the building tint.
+   - **Report** the margins of three consecutive runs of the shipped scenario. Each target must pass in all
+     three.
+3. **`wood_tree` is a tree instance (S1).**
+   - The target accepts only a pick that hits a tree instance, never the canopy slab.
+   - **Report** the windowed mutant that sets the tree shader's tint to 0.0 (`context_materials.gd`, the tree
+     tint). It must now fail the check.
+4. **The OSM link is readable in both presets (S2).**
+   - Give `LinkButton` explicit font colours in both themes, `engineering_theme.tres` and
+     `sandbox_theme.tres`: normal, hover, pressed, focus and hover-pressed. Do not put per-control overrides
+     in `ui_shell.gd`.
+   - **Test:** for each preset, the link's resolved font colour has a contrast ratio of at least 4.5:1
+     against the popover panel's background colour.
+   - **Report** a popover capture in each preset.
+5. **The popover agrees with the status bar (S3).** An entry that has the OSM link and no attribution text of
+   its own shows `ContextField.OSM_ATTRIBUTION` as its text, not "No attribution recorded for this file".
+6. **The popover texts cover every kind, in a fixed order (S4).**
+   - **The new texts:**
+     - `POPOVER_INTRO`: "Where the terrain, imagery, buildings, vegetation and water on screen come from."
+     - `POPOVER_EMPTY`: "Nothing imported is shown, so there are no sources to list."
+     - `SOURCES_TOOLTIP`: "Click to see where the terrain, imagery, buildings, vegetation and water come
+       from."
+   - **The order:** the popover lists terrain, imagery, buildings, vegetation, then water, and by name
+     (case-insensitive) within a kind. `Session.data_sources` keeps its accepted order; only the popover sorts.
+7. **Picking matches what is drawn (N1).**
+   - The picker skips a cell, tile or node that the renderer culls. The rule: the distance from the camera to
+     the node's AABB centre lies outside its visibility range, with the hysteresis margin as the renderer
+     applies it.
+   - **Test:** a tree cell beyond 1 200 m and a building beyond 2 500 m are not picked; the same objects within
+     range are.
+8. **Tests for the surviving mutants (S5).**
+   - **F08:** pin the literal status text "© OpenStreetMap contributors", not the constant.
+   - **F04 / F04i:** a source renamed while its tiles are attached updates the credit, through
+     `EventBus.source_list_changed`, at unit and integration level.
+   - **C04:** a wood that spans more than one cell along z splits along z, and the cell keys use x and z.
+   - **C02:** the cell size is exactly 256 m. Pin the cell count of a known extent.
+   - **M08:** the long-surface rule at exactly a third (`>`, not `>=`).
+   - **U04:** the popover shows the link only for the constant, never for another link value.
+   - **V05:** test the clearance the band uses, read from the band itself, not from `_buffered()` called
+     separately.
+   - **V02:** accepted. The spec asks only for equality, and the speed-up is recorded below.
+   - **Report** the mutation table with SHA-256 restores.
+
+**Recorded by the architect:**
+- **F6:** the deviation is accepted. Buffering per chord meets the 1e-6 equality the spec sets. Buffering per
+  centreline does not, at 150 m: rel 8.8e-6. On a quiet machine, the per-chord band takes 0.78 s on the 20 km
+  loop, against 3.52 s before. This note amends launch note 4: the band buffers each chord of each
+  centreline, then unions the buffers.
+- **The worker's deviations 1 to 6** are accepted as judged.
+- **The flaky timing test** is F85.
+- **The isolated frames over 16.7 ms** (1 to 4 per shot, at most 62 ms) are accepted as hitches. The p95 limit
+  holds by a factor of three.

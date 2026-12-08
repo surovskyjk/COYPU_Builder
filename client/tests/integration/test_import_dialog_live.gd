@@ -234,6 +234,41 @@ func test_the_online_step_lists_the_live_providers() -> void:
 	assert_int(dialog.step()).is_equal(ImportDialog.STEP_SOURCE)
 
 
+## An OpenStreetMap source with Water chosen from its kind row, and a bounding box clip, inspected by the live backend: the report
+## and the Settings step say Water, not the kind the backend answers for when it is not told (T-154 C). The inspect makes no
+## network request; the box is fetched only by Import.
+func test_an_osm_source_inspected_live_says_the_water_the_user_chose() -> void:
+	var dialog := _dialog()
+	# An online source needs an alignment to be offered (the Source step); the box clip then bounds what is inspected.
+	var alignments: Array[Dictionary] = [{"alignment_id": "al-1", "name": "Track", "station_start": 0.0, "station_end": 1000.0}]
+	dialog.prepare(alignments)
+	dialog.show_online_sources()
+	var deadline := Time.get_ticks_msec() + int(_READY_TIMEOUT_SEC * 1000.0)
+	while dialog.provider_button("osm-overpass") == null and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	assert_object(dialog.provider_button("osm-overpass")).is_not_null()
+	dialog.choose_provider("osm-overpass")
+	# The kind is set with select and item_selected, not by a click: in a headless run a click on the Kind drop-down does
+	# not open its popup, even when it is sent through the root viewport (T-154 C fix 2 tried both). The ODbL dialog's
+	# click and Escape are real input in test_overpass_client.gd.
+	dialog.provider_kind_choice().select(2)
+	dialog.provider_kind_choice().item_selected.emit(2)
+	dialog.choose_clip(ImportDialog.CLIP_BBOX)
+	var bounds := [-745000.0, -1040000.0, -744000.0, -1039000.0]
+	var fields := dialog.bbox_fields()
+	for index in bounds.size():
+		fields[index].text = str(bounds[index])
+		fields[index].text_changed.emit(fields[index].text)
+	await dialog.go_next()
+	assert_bool(await _wait_for_step(dialog, ImportDialog.STEP_INSPECT)).is_true()
+	assert_str(dialog.error_text()).is_empty()
+	assert_str(dialog.kind()).is_equal("water")
+	assert_bool(dialog.report_texts().has("Water")).is_true()
+	await dialog.go_next()
+	assert_bool(await _wait_for_step(dialog, ImportDialog.STEP_SETTINGS)).is_true()
+	assert_str(dialog.kind_text().text).is_equal("Water")
+
+
 ## Runs the GeoPackage writer through the backend's environment; the file lands in the temporary folder. "" when it fails.
 func _write_gpkg() -> String:
 	var uv := UvLocator.find_uv()

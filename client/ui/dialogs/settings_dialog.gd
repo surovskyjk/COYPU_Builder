@@ -11,6 +11,9 @@ signal msaa_selected(samples: int)
 signal taa_toggled(on: bool)
 ## The user changed one Diagnostics limit (T-144 C): the mode, the key (see [constant UserSettings.DIAGNOSTIC_LIMIT_KEYS]) and the value.
 signal diagnostics_limit_changed(mode: String, key: String, value: float)
+## The user kept an OpenStreetMap (Overpass) server address that [method UserSettings.overpass_refusal] accepts (T-154 C). An empty
+## address is the default server.
+signal overpass_endpoint_changed(endpoint: String)
 
 const DIAGNOSTIC_MODE_NAMES := {
 	"heavy_rail": "Heavy rail",
@@ -24,6 +27,8 @@ const DIAGNOSTIC_COLUMN_LABELS := {
 	"gradient_permille": "Max gradient (‰)",
 }
 const DIAGNOSTIC_KEY_STEPS := {"cant_mm": 1.0, "min_radius_m": 1.0, "gradient_permille": 0.5}
+## The visible part of the settings body: the rest scrolls, so the dialog fits a 1280 by 680 window (T-154 C).
+const SETTINGS_BODY_SIZE := Vector2(760, 520)
 
 var _style: OptionButton
 var _style_note: Label
@@ -35,6 +40,9 @@ var _taa: CheckBox
 var _limit_fields := {}  # "<mode>/<key>" -> NumberField (T-144 C)
 var _mode_labels := {}  # mode -> the row's name Label, marked "(in use)" for the drawn alignment (T-144 C)
 var _bold_font: FontVariation  # the bold of the marked row's name (T-144 C)
+var _body: ScrollContainer  # the settings, scrolled when the window is short (T-154 C)
+var _overpass_field: LineEdit  # the Overpass server address (T-154 C)
+var _overpass_refusal: Label  # why a typed address is not kept; it never repeats the address
 
 
 func _init() -> void:
@@ -79,6 +87,23 @@ func show_diagnostics_limits(limits: Dictionary, in_use := "") -> void:
 			name_label.remove_theme_font_override(&"font")
 
 
+## Shows the Overpass server address without emitting anything (T-154 C). An empty `endpoint` shows the default.
+func show_overpass(endpoint: String) -> void:
+	_overpass_field.text = endpoint
+	_overpass_refusal.text = ""
+	_overpass_refusal.visible = false
+
+
+## The Overpass server address field (T-154 C), for the dialog's tests.
+func overpass_field() -> LineEdit:
+	return _overpass_field
+
+
+## The Label that says why a typed Overpass address is not kept (T-154 C), for the dialog's tests.
+func overpass_refusal_label() -> Label:
+	return _overpass_refusal
+
+
 ## The name Label of a mode's row in the limits table (T-144 C), for the dialog's tests.
 func mode_label(mode: String) -> Label:
 	return _mode_labels.get(mode) as Label
@@ -87,6 +112,11 @@ func mode_label(mode: String) -> Label:
 ## The Diagnostics limit field of one mode and key (T-144 C), for the dialog's tests.
 func limit_field(mode: String, key: String) -> NumberField:
 	return _limit_fields.get("%s/%s" % [mode, key]) as NumberField
+
+
+## Scrolls the Diagnostics limit field of one mode and key into view of the body (T-144 C, T-154 C): the body scrolls on a short screen.
+func show_limit(mode: String, key: String) -> void:
+	_body.ensure_control_visible(limit_field(mode, key))
 
 
 func msaa_choice() -> OptionButton:
@@ -106,9 +136,17 @@ func opacity_slider() -> HSlider:
 
 
 func _build() -> void:
+	# The body scrolls, so the window keeps its size on a short screen (1280 by 680) and its Close button stays on screen (T-154 C).
+	_body = ScrollContainer.new()
+	_body.name = "SettingsBody"
+	_body.custom_minimum_size = SETTINGS_BODY_SIZE
+	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_body.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(_body)
 	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override(&"separation", 8)
-	add_child(column)
+	_body.add_child(column)
 
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -168,6 +206,74 @@ func _build() -> void:
 
 	_build_rendering(grid)
 	_build_diagnostics(column)
+	_build_overpass(column)
+
+
+## The OpenStreetMap server block (T-154 C): a heading, the address with a Reset button, one line saying the public server is shared,
+## and the reason a typed address is refused. An address is kept on Enter or when its field loses focus.
+func _build_overpass(column: VBoxContainer) -> void:
+	var heading := Label.new()
+	heading.text = "OpenStreetMap server (Overpass)"
+	heading.theme_type_variation = &"PanelTitle"
+	column.add_child(heading)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override(&"separation", 8)
+	column.add_child(row)
+	_overpass_field = LineEdit.new()
+	_overpass_field.name = "OverpassServer"
+	_overpass_field.placeholder_text = UserSettings.OVERPASS_DEFAULT_ENDPOINT
+	_overpass_field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# Enter keeps the field focused, so a refused address can be retyped and submitted again (T-154 C fix 2).
+	_overpass_field.keep_editing_on_text_submit = true
+	_overpass_field.text_submitted.connect(func(_typed: String) -> void: _commit_overpass(_overpass_field.text))
+	_overpass_field.focus_exited.connect(func() -> void: _commit_overpass(_overpass_field.text))
+	row.add_child(_overpass_field)
+	var reset := Button.new()
+	reset.name = "OverpassReset"
+	reset.text = "Reset"
+	reset.pressed.connect(func() -> void: _reset_overpass())
+	row.add_child(reset)
+	_overpass_refusal = Label.new()
+	_overpass_refusal.name = "OverpassRefusal"
+	_overpass_refusal.theme_type_variation = &"ErrorLabel"
+	_overpass_refusal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_overpass_refusal.custom_minimum_size = Vector2(520, 0)
+	_overpass_refusal.visible = false
+	column.add_child(_overpass_refusal)
+	var gentle := Label.new()
+	gentle.theme_type_variation = &"HintLabel"
+	gentle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	gentle.custom_minimum_size = Vector2(520, 0)
+	gentle.text = "The public server is shared by everyone: use it gently, and keep to a few imports at a time."
+	column.add_child(gentle)
+	var kept := Label.new()
+	kept.name = "OverpassKept"
+	kept.theme_type_variation = &"HintLabel"
+	kept.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	kept.custom_minimum_size = Vector2(520, 0)
+	kept.text = "Kept in this computer's settings, never in a project. A key in the address is stored as typed."
+	column.add_child(kept)
+
+
+## Keeps a typed Overpass address when it is usable, and says why when it is not (the last usable address stays). An empty field is
+## the default server.
+func _commit_overpass(typed: String) -> void:
+	var url := typed.strip_edges()
+	if url.is_empty():
+		url = UserSettings.OVERPASS_DEFAULT_ENDPOINT
+	var reason := UserSettings.overpass_refusal(url)
+	_overpass_refusal.text = reason
+	_overpass_refusal.visible = not reason.is_empty()
+	if not reason.is_empty():
+		_body.ensure_control_visible.call_deferred(_overpass_refusal)
+	else:
+		overpass_endpoint_changed.emit(url)
+
+
+## Restores the default Overpass server and keeps it (the Reset button).
+func _reset_overpass() -> void:
+	_overpass_field.text = UserSettings.OVERPASS_DEFAULT_ENDPOINT
+	_commit_overpass(_overpass_field.text)
 
 
 ## The Rendering block (T-144 A), in the same grid as the rows above so the columns line up (review item 6): a section heading, then
