@@ -99,3 +99,27 @@ Decisions 6 and 9 hold. The Layers and Inspector panels (T-142, T-143) need two 
   new terrain or imagery revision, so nothing is rebuilt or streamed again. Hiding, showing or removing a
   terrain source, or changing its surface-model flag, gives a new terrain revision and with it a new
   imagery revision. Hiding, showing or removing an imagery source gives a new imagery revision only.
+
+## Addendum (2026-12-07, T-154 C): a provider whose server the user chooses
+
+Decision 7 gives each provider a fixed https-only host allow-list. The OpenStreetMap provider cannot have one:
+the user may point it at any Overpass server (the user, 2026-12-06), and the public default is
+`https://overpass-api.de/api/interpreter`. For that provider, the allow-list becomes a rule on the address.
+
+- **The address rule.** Any https host is accepted. Plain http is accepted only for exactly `127.0.0.1`, a
+  server on the user's own machine.
+  - The address has no user information and no fragment, and is at most 2 048 characters long.
+  - The rule is checked before every request and on every redirect hop. A redirect to another host must
+    pass the same rule.
+- **The address is a secret.** A server's address may carry a key, so:
+  - it is kept in the user's settings on this computer, never in a project file, a source's saved query, a
+    report, a cache index or a log;
+  - messages and logs name it by scheme and host only;
+  - the HTTP library's own debug logging is filtered so it cannot print the full address.
+- **Being gentle with a public server.**
+  - The provider asks the server's status before it queries.
+  - It waits for a free slot, and retries 429, 502 and 503 on the shared schedule, honouring `Retry-After`.
+  - It counts every request against the import's request budget.
+- **Bounded reading.** The answers are untrusted XML: they are read with `defusedxml`, under the shared byte
+  cap, with every element and every child counted against a cap.
+- **The other providers keep their fixed allow-lists.**

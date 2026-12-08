@@ -291,3 +291,61 @@ class ObjectOverride:
      attribute.
    - An override the user made on the building is then reported as orphaned, as T-156 already specifies for a
      removed object.
+
+## Part A launch notes (architect, 2026-12-07)
+
+Part A is built in two rounds, so that the work that does not need T-154 C can start now.
+
+### Part A1, now: the change report, the open-time reconcile and object overrides
+
+- **Contract sections:** "The change report", "Open never changes the model silently" and "Object overrides".
+- **Acceptance criteria:** 1, 2, 5 and 6 of Part A.
+- **Mutations:** the truncation, the removed anchor, the open-time warning, the hidden filter, the override's
+  orphaning, and each crafted-row check.
+- **The open-time reconcile in A1** covers context sources read from their embedded files: the file sources
+  of T-150 to T-153.
+  - Provider context sources (`cuzk-zabaged`, `cuzk-buildings`) keep their current open behaviour, which
+    re-runs the query (T-145 A2), until A2 makes them snapshots.
+  - A1 adds no new fetch and no new host.
+- **The report's contract is unchanged.** Grouping a building's parts under their building (note 2 of "Notes
+  from T-154") is a Part B display question. A1 adds no field for it.
+- **`HeightRule.USER = "user"`** joins `HeightRule`.
+  - `computed_height_m` and `computed_rule` are added to the building summary only when an override applies.
+  - A summary without an override is unchanged, so the golden files and the existing blobs do not move.
+- **The hidden filter** applies where the tile's features are chosen for `context.mesh`, before any builder
+  runs. A hidden object costs no triangulation.
+  - The tile's digest changes when an override changes, so the client refetches the tile.
+- **Untrusted rows.** A `context_override` row is read with the project's existing capped JSON reading:
+  - it must decode to exactly the `ObjectOverride` fields;
+  - a non-finite or out-of-range height, a note over 200 characters, an unknown object or source, or a
+    height on a non-building is dropped, with one warning per row that names the object id, never the row's
+    text;
+  - at most 100 000 override rows per project are read; the rest are dropped with one warning.
+
+### Part A2, after T-154 C lands: provider snapshots, F58 and the Overpass endpoint
+
+- **Contract sections:** "Provider snapshots" and "Offline open for the other providers (F58)".
+- **Acceptance criteria:** 3 and 4.
+- **Mutations:** the snapshot's fetch on open, and the cache-only hash check.
+- **Also:** the endpoint decision below, and `SourceSummary.unavailable_reason`.
+
+### Decision on note 1: the Overpass endpoint on open and re-import (architect, 2026-12-07)
+
+The snapshot rule settles the open case, so no session-level setting is needed.
+- **Open.** `osm-overpass` is a snapshot provider. An open reads its embedded files and never fetches, so the
+  backend never needs the endpoint on open.
+- **Re-import.**
+  - A re-import of an `osm-overpass` source goes through `import.run` with `reimport_of`, like the first
+    import.
+  - The client fills the endpoint from Settings into the provider query it sends, exactly as T-154 C does for
+    a new import.
+  - The endpoint travels as `ProviderContext.sent_query`. It is never stored, logged or shown beyond scheme
+    and host.
+- **The confirmation** of Part B ("Fetch today's data for '<name>' from <server>?") names the server by scheme
+  and host only.
+- **If Settings holds no endpoint** (for example, the user cleared it), the re-import uses the default server,
+  and the confirmation names it.
+- **Test (A2):**
+  - a re-import whose query carries an endpoint stores a source whose saved query, last report, warnings and
+    `source.list` entry contain neither the endpoint's path nor its query;
+  - an open with the network disabled reads the snapshot and makes no request.

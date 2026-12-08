@@ -1030,3 +1030,192 @@ on reading the diff, without another review.
 
 **Part B is done** and merged into main after T-151 B's pickle-free reply, with `io/jobs.py` joined by hand: Part B
 adds the `label` argument, and T-151 B fix round 3 replaces the reply format.
+
+## Part C review (Sonnet, 2026-12-07): FAIL, and the decisions for fix round 1
+
+What holds:
+- **The provider.** The queries per kind match the `osm` table, and the boxes contain their area (0 failures in
+  600 lattice boxes). 504 halving, 429 backoff and the status read work.
+- **Data handling.** The merge, the licence and the attribution are right.
+- **The endpoint gate** holds on every request, redirect hops and the status read included.
+- **Privacy.** The endpoint is in no reply, project, cache file or stored query.
+- **Suites.** The full backend suite passes, and the client suite passes in a scratch layout.
+- **Mutants:** 31 of 38 killed.
+
+The blocker is in the client. The kind a user picks for an online source is dropped at Inspect, so choosing Water
+imports buildings.
+
+1. **The kind travels (blocker).**
+   - For a provider, `_inspect_params` sends `kind`, and the dialog never overwrites the user's `_kind` from the
+     inspect reply.
+   - This applies to every provider with a kind choice, ZABAGED included.
+   - **Tests:**
+     - a unit test whose fake inspect answers `buildings` while the user chose `water` asserts `kind: water` in
+       both the inspect and the run parameters (this kills C16);
+     - an integration test against the real backend picks OpenStreetMap, chooses Water by real input, and
+       inspects. Inspect makes no request, so no network is needed. The reply and the Settings step say Water.
+2. **The Settings refusal is visible (F2).**
+   - The refusal label sits directly under the address field.
+   - When a refusal appears, the form calls `ensure_control_visible` on the field.
+   - **Test:** real input types an `http` address to another host and presses Enter. The refusal is inside the
+     scroll container's visible rect at 1280×680 and at 1600×900.
+3. **The ODbL note is shown whole, once per session (F3, F4).**
+   - The first save, save-as or export in a session whose project holds OpenStreetMap features opens the
+     shell's message dialog, titled "OpenStreetMap data", with `Session.ODBL_NOTE` in full.
+   - The status line stays "Saved <name>" or "Exported <name>", with no note in it. That also removes the stale
+     line of F4.
+   - **Tests:**
+     - the dialog opens on the first save and on the first export, not on the second;
+     - the status line equals `SAVED_TEXT % name`;
+     - an edit after a save clears the status line.
+4. **`parse_status` is bounded (F5).**
+   - Read at most 4 KiB of the status body.
+   - Parse it line by line, ignoring any line over 200 characters.
+   - Match numbers with at most 9 digits.
+   - Keep the whole parse inside the guarded block, so an unreadable status means "status unreadable, go on",
+     never a failed fetch.
+   - **Tests:**
+     - a 64 KiB digit run parses in under 50 ms and does not fail the fetch;
+     - a 4 301-digit number does not raise.
+5. **No URL detail reaches a log (F6).**
+   - `fetch.py` installs, once, a filter on the `urllib3` logger. Every record keeps at most the scheme and host
+     of any URL in its message and arguments; the path, query, userinfo and fragment are dropped.
+   - The filter's tests come from the reviewer's two cases:
+     - a reply with a malformed header (the WARNING);
+     - DEBUG logging.
+   - With a marker in the endpoint's query, `caplog` and `capfd` hold no marker, and the scheme and host are
+     still there.
+   - **Security note for the commit:** `fetch.py` changes logging for every provider.
+6. **Memory is bounded per element (F7).**
+   - `has_error_remark` and `merge_answers` stream with `iterparse` and clear each element after use.
+   - **Caps per element, applied while streaming:** at most 2 000 `nd` per way and 32 000 members per relation
+     (OpenStreetMap's own limits), and at most 1 000 tags per element.
+   - An element over a cap fails the fetch, naming the box and the cap.
+   - **Test:** the reviewer's hostile cases are refused, with a peak memory under 4 times the answer's size.
+     Measure it with `tracemalloc` and report the numbers.
+7. **Tests for the survivors (F8 and the table).** Each must fail on its mutant.
+   - **B1:** a status read that redirects to `http://127.0.0.2` is refused.
+   - **B2:** `http://127.0.0.1.evil.example` is refused.
+   - **B11:** an answer older than `PAGE_MAX_AGE_DAYS` is fetched again.
+   - **B12:** the status read is charged to the request budget.
+   - **B19:** a contract test that `ANSWER_CAP_BYTES` is 256 MiB.
+   - B15 is equivalent over the Czech extent. It needs no test.
+8. **Real input in the client tests (F9).** Rewrite `test_overpass_client.gd` to drive the UI by `InputEvent`s,
+   as other tests in the repository do: clicks, typing, Enter, Esc and a focus loss. Add the kind flow of item 1.
+9. **Docs (F10).**
+   - The providers' docstring says "seven".
+   - The architect updates ADR 0009 section 7 with the endpoint rule. The worker does not edit the ADR.
+10. **The Settings hint (F11).** Under the field: "Kept in this computer's settings, never in a project. A key in
+    the address is stored as typed."
+11. **Nits, all in this round:**
+    - **The remark check.** `has_error_remark` matches only "runtime error:". A "runtime remark:" is not an
+      error.
+    - **The Inspect page** does not show the vector-file note ("A vector file does not say what it holds…") for
+      an online source.
+    - **Freshness.** One shared freshness helper in `fetch.py`, used by `wfs` and `osm_overpass`. Delete the
+      duplicate `_fresh`.
+    - **Docstrings.** Revert the unrelated docstring reflows in `fetch.py` and `providers/__init__.py`.
+    - **Non-finite numbers.** `bbox_of` refuses non-finite input with a ValueError.
+    - **The failed fetch.** A failed fetch from `osm-overpass` adds, in the client's banner: "Check the server
+      in Settings, under OpenStreetMap server."
+    - **Accepted as they are:** the cramped online list at 1280×680, and Esc keeping a valid typed address.
+12. **A gentle live probe** of at most 3 requests to the default server, `overpass-api.de`.
+    - The requests are one status read and one buildings query over a box of about 300 m in a public place,
+      with the app's User-Agent.
+    - It confirms the status text form, whether the answer is compressed, and that the parse reads it.
+    - Keep only the shapes in your report. No answer goes into the repository or a test fixture.
+    - If the server answers 429 or 504, stop and report.
+13. **Suites:**
+    - both backend suites;
+    - ruff;
+    - `gen_protocol_docs --check`;
+    - `make_golden` with no change;
+    - the full client suite, isolated, with executed equal to declared and 0 orphans.
+
+## Part C fix round 1, re-review (Sonnet, 2026-12-07): FAIL, and the decisions for fix round 2
+
+Round 0's blocker (the kind choice) is met, and so are 9 of its 10 should-fix items. The new blocker is a
+defect the round introduced: the ODbL note dialog opens at 560 × 1 px, so its text and its OK button cannot be
+seen. The same defect affects the existing failure dialog (T-145).
+
+The windowed capture used real input against a loopback fake server, and it shows the rest working:
+- the kind is sent and kept;
+- the refusal under the Overpass field is in view at 1280 × 680 and 1600 × 900;
+- the stale "Saved" line clears after an edit;
+- the endpoint never reaches a log, stderr, the manifest or the saved project.
+
+Full client suite: 1270 of 1270, 0 orphans. The reviewer killed 28 of 34 mutants.
+
+1. **The dialogs fit their text (blocker).**
+   - **The helper.** One helper in `project_files.gd` shows both `show_failure` and `show_odbl_notice`:
+     - `popup_centered(Vector2i(FAILURE_WIDTH_PX, 0))`;
+     - then wait 3 process frames;
+     - then set `size = Vector2i(FAILURE_WIDTH_PX, int(dialog.get_contents_minimum_size().y))` and call
+       `move_to_center()`.
+   - The reviewer verified this in the real renderer: the ODbL note becomes 560 × 109 with its text and OK,
+     and a 400-character failure sentence becomes 560 × 201.
+   - A fixed height is refused: it cannot fit a long failure sentence.
+   - **Test:**
+     - for both dialogs, after 3 frames, `size.y >= get_contents_minimum_size().y` and `size.y >= 60`, with a
+       400-character sentence for the failure dialog;
+     - report whether the as-shipped code fails this test headless. If it does not, say so: the reviewer's
+       windowed capture is then the check.
+   - **Replace the assertion** `size.y < 400` in `test_file_workflow.gd`, which a 1 px dialog satisfies.
+2. **Every element is capped, whatever its name.**
+   - In `osm_overpass.py`'s scan, refuse any element that starts at depth 4 or deeper. In OSM XML, `tag`, `nd`
+     and `member` are leaves.
+   - Count every depth-3 child per owner against one cap, `MAX_RELATION_MEMBERS` (32 000), whatever its name.
+     This is in addition to the named caps (2 000 `nd` in a way, 1 000 tags).
+   - The counts reset per owner.
+   - **Tests:**
+     - `node`/`nd`, `way`/`member`, `way`/`x` and `tag`/`y` are refused, each before reading the rest of the
+       answer;
+     - a reset test: two ways, each just under the cap, pass. This kills M10.
+   - **Report** the peak working set of the reviewer's 10 000 000-child `node`/`nd` answer, before and after:
+     3 079 MiB before. Measure it on your own scratch copy with a bounded run, and stop it if it passes
+     1 GiB.
+3. **The Overpass field keeps editing after Enter.**
+   - Set `_overpass_field.keep_editing_on_text_submit = true`. The reviewer verified it: a second Enter
+     re-submits and scrolls the refusal into view, and typing after a refusal works.
+   - **Test by real keys** (`push_input`): a refused address, Enter, retype a good loopback address, Enter.
+     The address is accepted and the refusal clears.
+4. **The earliest slot wins.**
+   - `parse_status` takes the smallest "Slot available after" time: `after = value if after is None else
+     min(after, value)`.
+   - **Test:** two lines, in both orders.
+5. **The 502 retry, for Overpass only.**
+   - The Overpass call passes its own busy statuses, `(429, 502, 503)`. The shared `SERVER_BUSY_STATUSES`
+     stays `(429, 503)`, so WFS and ČÚZK do not change.
+   - It keeps the shared schedule (10, 30, 60 s; the fourth refusal fails).
+   - It honours `Retry-After`.
+   - Every retry is counted against the request budget, and the endpoint gate runs on every hop.
+   - A 502 never halves the box. Halving stays for 504.
+   - After the schedule, the failure names the status: "HTTP 502 from the Overpass server: try later, or
+     choose another server in Settings."
+   - **Tests:**
+     - 502, 502, 200 succeeds, with sleeps of 10 and 30 recorded;
+     - four 502s fail with "502" in the message;
+     - `check_endpoint` is called on each retry;
+     - a 502 on the WFS provider is still not retried.
+6. **The surviving mutants get killing tests:**
+   - **B11:** the freshness rule without patching the constant (a fake clock);
+   - **M13:** a status body over 4 KiB;
+   - **M20:** the box is named in the cap failure;
+   - **N3:** inspect sends the clip;
+   - **N11:** the OSM hint on a settings-page failure;
+   - **Real input:**
+     - the live kind test picks the kind by real input (a click on the drop-down, then keys), where the
+       headless popup takes it. If it does not, say so and keep `select` with a comment;
+     - the ODbL dialog's OK is pressed by a mouse click in one test;
+     - Escape closes it in another.
+7. **The hint's full stop (nit).** Join the error and the OSM hint with ". " when the error has no final
+   punctuation, and with " " when it has.
+8. **The ODbL note once per session (nit).** `Session.odbl_note_due` claims the note before it awaits, so two
+   overlapping calls cannot both return true. Test it with two calls started together.
+9. **Accepted as they are, not changed:**
+   - the Overpass block below the fold of Settings;
+   - the online-source list without the licence lines;
+   - the hint on errors that are not about the server.
+10. **ADR 0009 section 7** is the architect's: it gains the endpoint rule (any https host; http only to
+    exactly `127.0.0.1`; no userinfo or fragment; at most 2 048 characters; never stored or logged beyond
+    scheme and host).
