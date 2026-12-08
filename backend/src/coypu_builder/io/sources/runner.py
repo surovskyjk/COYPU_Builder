@@ -9,8 +9,9 @@ Nothing here touches the project or the wire format."""
 from __future__ import annotations
 
 import hashlib
+import math
 import os
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
@@ -31,7 +32,10 @@ from coypu_builder.domain.crs import ProjectCRS
 from coypu_builder.domain.geometry.alignment import Alignment
 from coypu_builder.domain.model.ids import EntityId, new_id
 from coypu_builder.domain.sources import (
+    MAX_REPORTED_CHANGES,
+    Anchor,
     BBoxClip,
+    ChangeReport,
     ClipRegion,
     FileOrigin,
     ImportSettings,
@@ -39,6 +43,7 @@ from coypu_builder.domain.sources import (
     Reconciliation,
     SourceDataset,
     SourceKind,
+    change_report,
     reconcile,
 )
 from coypu_builder.domain.terrain import TerrainGrid, TerrainPoints, TerrainTin
@@ -939,3 +944,190 @@ def pin_provider_source(outcome: ImportOutcome) -> None:
     if isinstance(origin, ProviderOrigin) and outcome.cache_files:
         directory = provider_cache.provider_cache_dir(origin.provider_id)
         provider_cache.ProviderCache(directory).pin(outcome.dataset.id, list(outcome.cache_files))
+
+
+# --- change reports (T-156) ---------------------------------------------------------------------------
+
+HeightAt = Callable[[np.ndarray, np.ndarray], np.ndarray]
+"""The draped height at each (E, N) of two arrays, with NaN or the base height where no terrain covers it."""
+
+
+def _centre(payload: object) -> tuple[float, float] | None:
+    """The centre of a terrain object's extent in the project CRS; None for a payload with no extent."""
+    if isinstance(payload, TerrainGrid):
+        min_e, min_n, max_e, max_n = payload.bounds
+    elif isinstance(payload, (TerrainPoints, TerrainTin)) and len(payload.points):
+        low = payload.points[:, :2].min(axis=0)
+        high = payload.points[:, :2].max(axis=0)
+        min_e, min_n, max_e, max_n = float(low[0]), float(low[1]), float(high[0]), float(high[1])
+    else:
+        return None
+    return (min_e + max_e) / 2.0, (min_n + max_n) / 2.0
+
+
+OWN_SAMPLES = 16  # the samples whose median is a removed terrain object's height (round 2, finding 1)
+
+
+def _place_of(payload: object) -> tuple[str | None, tuple[float, float] | None]:
+    """One object's subclass and planar anchor: a context feature's anchor point, a terrain object's extent
+    centre, (None, None) for a missing payload. It is called once for each object a report describes."""
+    if payload is None:
+        return None, None
+    if isinstance(payload, ContextFeature):
+        return payload.subclass, payload.anchor
+    return "", _centre(payload)
+
+
+_WINDOW_START = 2  # the first window around a grid's centre cell, in cells from it; each growth doubles it
+
+
+def _point_median(points: np.ndarray, east: float, north: float) -> float:
+    """The median height of the OWN_SAMPLES nearest points in plan that hold a finite height; NaN when none
+    does. A point sheet or a TIN keeps its own array: nothing is copied, and a point without a height is
+    skipped rather than taking a place among the nearest."""
+    finite = np.isfinite(points[:, 2])
+    usable = int(np.count_nonzero(finite))
+    if usable == 0:
+        return math.nan
+    squared = (points[:, 0] - east) ** 2 + (points[:, 1] - north) ** 2
+    if usable < len(points):
+        squared = np.where(finite, squared, np.inf)
+    count = min(OWN_SAMPLES, usable)
+    nearest = np.argpartition(squared, count - 1)[:count]
+    return float(np.nanmedian(points[nearest, 2]))
+
+
+def _grid_median(grid: TerrainGrid, east: float, north: float) -> float:
+    """The median height of the OWN_SAMPLES nearest finite cells of a grid, read from a window around the
+    query point's cell and not from the whole grid. The window grows (radius 2, 4, 8, ... cells, clamped to
+    the grid) until it holds at least OWN_SAMPLES finite cells whose OWN_SAMPLES-th nearest distance is no
+    more than the distance from the query to the window's nearest edge that lies inside the grid: then no
+    cell outside the window is nearer, and the answer is exact. A window that covers the grid is exact at
+    once. NaN when the grid holds no finite cell, which is reached in O(log) steps."""
+    if not (math.isfinite(east) and math.isfinite(north)):
+        return math.nan
+    rows, cols = grid.heights.shape
+    column = min(max(math.floor((east - grid.origin_e) / grid.cell_e), 0), cols - 1)
+    row = min(max(math.floor((grid.origin_n - north) / grid.cell_n), 0), rows - 1)
+    half = _WINDOW_START
+    while True:
+        r0, r1 = max(0, row - half), min(rows - 1, row + half)
+        c0, c1 = max(0, column - half), min(cols - 1, column + half)
+        whole = (r0, r1, c0, c1) == (0, rows - 1, 0, cols - 1)
+        found_rows, found_cols = np.nonzero(np.isfinite(grid.heights[r0 : r1 + 1, c0 : c1 + 1]))
+        found = found_rows.size
+        if found and not whole and found < OWN_SAMPLES:
+            half *= 2
+            continue
+        if not found:
+            if whole:
+                return math.nan
+            half *= 2
+            continue
+        cell_east = grid.origin_e + (found_cols + (c0 + 0.5)) * grid.cell_e
+        cell_north = grid.origin_n - (found_rows + (r0 + 0.5)) * grid.cell_n
+        squared = (cell_east - east) ** 2 + (cell_north - north) ** 2
+        count = min(OWN_SAMPLES, found)
+        if not whole:
+            sixteenth = float(np.partition(squared, count - 1)[count - 1])
+            sides = []
+            if c0 > 0:
+                sides.append(east - (grid.origin_e + c0 * grid.cell_e))
+            if c1 < cols - 1:
+                sides.append(grid.origin_e + (c1 + 1) * grid.cell_e - east)
+            if r0 > 0:
+                sides.append(grid.origin_n - r0 * grid.cell_n - north)
+            if r1 < rows - 1:
+                sides.append(north - (grid.origin_n - (r1 + 1) * grid.cell_n))
+            if not math.sqrt(sixteenth) <= min(sides):
+                half *= 2
+                continue
+        nearest = np.argpartition(squared, count - 1)[:count]
+        return float(np.nanmedian(grid.heights[found_rows[nearest] + r0, found_cols[nearest] + c0]))
+
+
+def _own_height_at(payload: object, height_at: HeightAt | None) -> HeightAt | None:
+    """The height function of a removed object's anchor (F4, round 3). A removed terrain object's height is
+    the median of its own OWN_SAMPLES nearest samples in plan, found inside the height function, so that
+    nothing of the object is kept once its anchor is read. Where it holds no finite sample, the given function
+    answers; where that is not finite either, the anchor is not known. Every other payload takes the given
+    function."""
+    if isinstance(payload, TerrainGrid):
+
+        def own_median(east: float, north: float) -> float:
+            return _grid_median(payload, east, north)
+
+    elif isinstance(payload, (TerrainPoints, TerrainTin)):
+        points = payload.points
+
+        def own_median(east: float, north: float) -> float:
+            return _point_median(points, east, north)
+
+    else:
+        return height_at
+
+    def own_height(east: np.ndarray, north: np.ndarray) -> np.ndarray:
+        east = np.asarray(east, dtype=np.float64)
+        north = np.asarray(north, dtype=np.float64)
+        if height_at is None:
+            heights = np.full(east.shape, np.nan)
+        else:
+            heights = np.array(height_at(east, north), dtype=np.float64)  # a copy the loop may fill
+        for index in range(len(east)):
+            own = own_median(float(east[index]), float(north[index]))
+            if math.isfinite(own):
+                heights[index] = own
+        return heights
+
+    return own_height
+
+
+def _described_objects(
+    pending: Sequence[tuple[str, object, HeightAt | None]],
+) -> dict[str, tuple[str | None, Anchor | None]]:
+    """Each object's subclass and anchor. Each pending entry is the key, its payload, and the height function
+    its anchor takes its height from. An anchor is the planar place at the height that function gives there;
+    an object with no place, or no height function, gets no anchor. A missing payload gives (None, None)."""
+    described: dict[str, tuple[str | None, Anchor | None]] = {}
+    groups: dict[int, tuple[HeightAt, list[tuple[str, str | None, tuple[float, float]]]]] = {}
+    for key, payload, height_at in pending:
+        subclass, place = _place_of(payload)
+        described[key] = (subclass, None)
+        if place is not None and height_at is not None:
+            groups.setdefault(id(height_at), (height_at, []))[1].append((key, subclass, place))
+    for height_at, members in groups.values():
+        east = np.array([place[0] for _key, _subclass, place in members], dtype=np.float64)
+        north = np.array([place[1] for _key, _subclass, place in members], dtype=np.float64)
+        heights = np.asarray(height_at(east, north), dtype=np.float64)
+        for (key, subclass, _place), e, n, h in zip(members, east, north, heights, strict=True):
+            if np.isfinite(h):  # a height that is not known leaves the object without an anchor
+                described[key] = (subclass, (float(e), float(n), float(h)))
+    return described
+
+
+def changes_of(
+    outcome: ImportOutcome,
+    previous: SourceDataset,
+    previous_payloads: Mapping[EntityId, object],
+    overrides: Iterable[EntityId],
+    height_at: HeightAt | None = None,
+) -> ChangeReport:
+    """The change report of an import read against `previous` (T-156).
+
+    `previous_payloads` are the previous import's payloads by GUID. A session that does not hold them (an
+    open of a project file) passes none, and its removed objects then have no subclass or anchor.
+    `overrides` are the GUIDs of the user's overrides on the source; those whose object is no longer in
+    the new object list are orphaned."""
+    reconciliation = outcome.reconciliation
+    current = {record.key: record for record in outcome.dataset.objects}
+    earlier = {record.key: record for record in previous.objects}
+    # Only the listed entries are described (F5); `change_report` takes the counts from the whole lists.
+    listed = MAX_REPORTED_CHANGES
+    pending: list[tuple[str, object, HeightAt | None]] = [
+        (key, outcome.payloads.get(current[key].id), height_at)
+        for key in (*reconciliation.added[:listed], *reconciliation.changed[:listed])
+    ]
+    for key in reconciliation.removed[:listed]:
+        payload = previous_payloads.get(earlier[key].id)
+        pending.append((key, payload, _own_height_at(payload, height_at)))
+    return change_report(reconciliation, previous.objects, _described_objects(pending), overrides)

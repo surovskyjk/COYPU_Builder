@@ -419,7 +419,7 @@ Read a context-data source cheaply (terrain, imagery, later buildings, vegetatio
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: `network`
 
-Import a context-data source with the confirmed `settings`, exactly as given except that a raster nodata is recorded as cast to the raster's sample type (F51), and record it as a `SourceDataset` with licence, attribution and provenance. A source with no declared CRS and no `settings.horizontal_crs` is refused with `E_CRS_REQUIRED`, never guessed; the project must have a CRS. Every object gets a GUID. `reimport_of` names an earlier source of the same kind and format: objects are matched on their own source key, matched ones keep their GUID, and the source keeps its id. Without it the import is a new source with all-new GUIDs. Counts report added, changed, unchanged and removed objects. A file source too large for a project file (see `project.save`) imports with a warning, and the project then cannot be saved with it. For files, a non-empty `attribution` and `licence` are recorded on the dataset; a re-import that sends neither keeps the previous source's values (the unknown placeholder is not kept, so the reader's hint applies). With `provider` either one is `E_BAD_PARAMS`: attribution and licence come from the provider. Give exactly one of `path` and `paths`; every path must be absolute. With `paths` all files must resolve to the same reader (mixed formats are `E_BAD_PARAMS`) and each file yields its own objects. `provider` (with `query`) is the third alternative: exactly one of `path`, `paths` and `provider`. The provider's files are fetched into its per-user cache (never the repository or the data folder), read by the ordinary readers, and the source records a provider origin (provider id, canonical query, file hashes), the provider's licence and attribution. A clip left out of `settings` defaults to the query's. `reimport_of` fetches again, reconciles on the object keys (sheet codes, tile names) and keeps the GUIDs. The result shape is the same.
+Import a context-data source with the confirmed `settings`, exactly as given except that a raster nodata is recorded as cast to the raster's sample type (F51), and record it as a `SourceDataset` with licence, attribution and provenance. A source with no declared CRS and no `settings.horizontal_crs` is refused with `E_CRS_REQUIRED`, never guessed; the project must have a CRS. Every object gets a GUID. `reimport_of` names an earlier source of the same kind and format: objects are matched on their own source key, matched ones keep their GUID, and the source keeps its id. Without it the import is a new source with all-new GUIDs. Counts report added, changed, unchanged and removed objects, and `changes`, the change report of a re-import (null for a new import). A file source too large for a project file (see `project.save`) imports with a warning, and the project then cannot be saved with it. For files, a non-empty `attribution` and `licence` are recorded on the dataset; a re-import that sends neither keeps the previous source's values (the unknown placeholder is not kept, so the reader's hint applies). With `provider` either one is `E_BAD_PARAMS`: attribution and licence come from the provider. Give exactly one of `path` and `paths`; every path must be absolute. With `paths` all files must resolve to the same reader (mixed formats are `E_BAD_PARAMS`) and each file yields its own objects. `provider` (with `query`) is the third alternative: exactly one of `path`, `paths` and `provider`. The provider's files are fetched into its per-user cache (never the repository or the data folder), read by the ordinary readers, and the source records a provider origin (provider id, canonical query, file hashes), the provider's licence and attribution. A clip left out of `settings` defaults to the query's. `reimport_of` fetches again, reconciles on the object keys (sheet codes, tile names) and keeps the GUIDs. The result shape is the same.
 
 **Params**
 
@@ -451,6 +451,7 @@ Import a context-data source with the confirmed `settings`, exactly as given exc
 | `unchanged` | `int` | required |
 | `removed` | `int` | required |
 | `warnings` | `tuple[str, ...]` | `()` |
+| `changes` | `ChangeReportWire | None` | `None` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_EMPTY`, `E_CRS_REQUIRED`, `E_INTERNAL`, `E_BUSY`, `E_FORBIDDEN`
 
@@ -565,6 +566,69 @@ Remove one imported source from the project and return its id and kind. A terrai
 | `kind` | `str` | required |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`
+
+### `source.changes`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+Fetch a source's last change report: the objects added, changed and removed by its last re-import, or by its last open that read it differently, each with its key, GUID, subclass and anchor, the unchanged count, and the overrides dropped because their object is gone (listed in `orphaned_overrides`, counted by `orphaned_count`). Each list holds at most 2 000 entries; `truncated` says one was cut and the counts stay exact. `changes` is null when the source has no report. An anchor is in Godot axes relative to the base point, float32.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `source_id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `changes` | `ChangeReportWire | None` | required |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
+
+### `context.override`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Set or clear the user's decision about one context object: `hidden` takes it out of every context tile and mesh, `height_m` replaces a building's height (between 2 and 400 m, the computed height is kept beside it), and `note` is free text of at most 200 characters. All three at their defaults remove the object's override, and the call answers null. The source's tiles change revision, and the project becomes unsaved. A height on a non-building, a note that is not plain text, an object of a terrain or imagery source, and a new override once the project holds 100 000 of them (changing or clearing one is still allowed) are refused with `E_BAD_PARAMS`; an unknown object is refused with `E_NOT_FOUND`. Overrides are saved with the project, and a re-import keeps the ones whose object it matches.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `object_id` | `str` | required |
+| `hidden` | `bool` | `False` |
+| `height_m` | `float | None` | `None` |
+| `note` | `str` | `''` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `override` | `ContextOverrideDTO | None` | required |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`
+
+### `context.overrides`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+List the user's object overrides, of one source or of every source in source order. Each carries its object GUID, source, hidden flag, height and note.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `source_id` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `overrides` | `tuple[ContextOverrideDTO, ...]` | `()` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
 
 ### `plugins.list`
 
@@ -868,7 +932,7 @@ Fetch the features of one context tile and kind, draped on the bare-ground terra
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
-Bake the geometry of one context kind on one 512 m tile: its surfaces (one per material, with `vertices` and `triangles` counts), its instance sets, one summary per object, the count of `skipped` features (points and lines of a footprint kind, and water points; water lines past the tile's ribbon budget, with no stretch on the terrain, or of more than 1 000 parts; water areas with no surface) and the count of `roofless` objects (whose roof could not be made; their walls are kept). An object summary holds `id` (the feature's GUID), `source_id`, `subclass`, `height_m`, `height_rule` (`attribute`, `surface`, `floors` or `default`), `inputs` (the evidence of that rule: `attribute` and `value` for `attribute`; `samples` and `valid_samples` for `surface`; `floors`, `storey_m`, `attribute` and `value` for `floors`; none for `default`), and the `foot_y` and `roof_y` levels. Blobs are named `<surface>.positions`, `<surface>.normals`, `<surface>.indices` and `<surface>.object_ranges`, and `<instances>.transforms` and `<instances>.object_index`. Buildings (`buildings`): walls and roofs of LOD1 blocks. Vegetation (`vegetation`): the canopy of each woodland outside the band near the track (`canopy_top` and `canopy_edge`; `roofless` counts a canopy top that could not be made, and each canopy part left out past 1 000 parts of a woodland) and its trees inside the band, less 6 m either side of the track: single trees from points (one per point; a MultiPoint is one object) and tree rows from lines, as the instance sets `tree_broadleaf`, `tree_conifer` and `shrub`. An object is a woodland, a tree or a row, and `object_index` names it. A tree's transform carries its height on the y axis and its crown radius on the x and z axes. The summary of a woodland adds `height_m`, `height_rule`, `inputs`, `area_m2` and `trees`; of a tree, `height_m`, `height_rule`, `crown_m` and `trees` (taken from its first point); of a row, `length_m` and `trees`. A point or a row refused at the cap keeps its object with `trees` 0; a refused point has `height_m` 0.0 and `height_rule` "", and a row has no height keys. A woodland with no valid footprint has no object and counts in `skipped`, as do the points and rows refused at the cap. `thinned` is true when the tile's candidates were widened or cut by a stride, or when an authored tree was refused at the cap of 60,000 (MAX_TREES_PER_TILE). Water (`water`) is a `water` surface of flat areas, at `level_y` (the level without its 5 cm lift; `level_rule` `shore`, `anchor` or `none`, which is the project base height), with `inputs` (`terrain` `bare` or `surface`, the terrain that gave the shore or the anchor; empty for `none`) and `area_m2`, and a `watercourse` surface of ribbons, cut where they leave the terrain (flat at the base height with no terrain), with `width_m` (`width_rule` `attribute` or `default`) and `length_m`; each object is in the ranges of both surfaces, empty where it is not drawn. A kind with no builder is refused with `E_BAD_PARAMS`, and so is a frame over 15 MiB, and a bake that runs past 20 s (the refusal is cached, so a repeat is refused without baking). The bake runs off the event loop and is cached until the terrain, the context sources or the alignments change.
+Bake the geometry of one context kind on one 512 m tile: its surfaces (one per material, with `vertices` and `triangles` counts), its instance sets, one summary per object, the count of `skipped` features (points and lines of a footprint kind, and water points; water lines past the tile's ribbon budget, with no stretch on the terrain, or of more than 1 000 parts; water areas with no surface) and the count of `roofless` objects (whose roof could not be made; their walls are kept). An object summary holds `id` (the feature's GUID), `source_id`, `subclass`, `height_m`, `height_rule` (`attribute`, `surface`, `floors`, `default` or `user`, the user's own height from an override), `inputs` (the evidence of that rule: `attribute` and `value` for `attribute`; `samples` and `valid_samples` for `surface`; `floors`, `storey_m`, `attribute` and `value` for `floors`; none for `default` and `user`), and the `foot_y` and `roof_y` levels. An object with an override also holds `computed_height_m` and `computed_rule`, the height and rule the building has without it. Blobs are named `<surface>.positions`, `<surface>.normals`, `<surface>.indices` and `<surface>.object_ranges`, and `<instances>.transforms` and `<instances>.object_index`. Buildings (`buildings`): walls and roofs of LOD1 blocks. Vegetation (`vegetation`): the canopy of each woodland outside the band near the track (`canopy_top` and `canopy_edge`; `roofless` counts a canopy top that could not be made, and each canopy part left out past 1 000 parts of a woodland) and its trees inside the band, less 6 m either side of the track: single trees from points (one per point; a MultiPoint is one object) and tree rows from lines, as the instance sets `tree_broadleaf`, `tree_conifer` and `shrub`. An object is a woodland, a tree or a row, and `object_index` names it. A tree's transform carries its height on the y axis and its crown radius on the x and z axes. The summary of a woodland adds `height_m`, `height_rule`, `inputs`, `area_m2` and `trees`; of a tree, `height_m`, `height_rule`, `crown_m` and `trees` (taken from its first point); of a row, `length_m` and `trees`. A point or a row refused at the cap keeps its object with `trees` 0; a refused point has `height_m` 0.0 and `height_rule` "", and a row has no height keys. A woodland with no valid footprint has no object and counts in `skipped`, as do the points and rows refused at the cap. `thinned` is true when the tile's candidates were widened or cut by a stride, or when an authored tree was refused at the cap of 60,000 (MAX_TREES_PER_TILE). Water (`water`) is a `water` surface of flat areas, at `level_y` (the level without its 5 cm lift; `level_rule` `shore`, `anchor` or `none`, which is the project base height), with `inputs` (`terrain` `bare` or `surface`, the terrain that gave the shore or the anchor; empty for `none`) and `area_m2`, and a `watercourse` surface of ribbons, cut where they leave the terrain (flat at the base height with no terrain), with `width_m` (`width_rule` `attribute` or `default`) and `length_m`; each object is in the ranges of both surfaces, empty where it is not drawn. A kind with no builder is refused with `E_BAD_PARAMS`, and so is a frame over 15 MiB, and a bake that runs past 20 s (the refusal is cached, so a repeat is refused without baking). The bake runs off the event loop and is cached until the terrain, the context sources or the alignments change.
 
 **Params**
 

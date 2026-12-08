@@ -10,13 +10,13 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
-from coypu_builder.domain.context import CONTEXT_KINDS
+from coypu_builder.domain.context import CONTEXT_KINDS, ObjectOverride
 from coypu_builder.domain.crs import BasePoint, ProjectCRS
 from coypu_builder.domain.geometry.alignment import Alignment
 from coypu_builder.domain.kinematics import KinematicsRun, Stop
 from coypu_builder.domain.model.ids import EntityId
 from coypu_builder.domain.model.trainset import Trainset
-from coypu_builder.domain.sources import SourceDataset, SourceKind
+from coypu_builder.domain.sources import ChangeReport, SourceDataset, SourceKind
 from coypu_builder.domain.terrain_surface import TerrainStack
 from coypu_builder.io.mesh.imagery_tiles import ImageryTile
 from coypu_builder.io.mesh.terrain_tiles import TerrainTile
@@ -91,6 +91,10 @@ class SourceEntry:
     raised_on_open: tuple[str, ...] = ()
     # False while the user hides the source: it is then out of every terrain and imagery result (T-157)
     shown: bool = True
+    # The user's per-object decisions about this source's context objects, by object GUID (T-156)
+    overrides: dict[EntityId, ObjectOverride] = field(default_factory=dict)
+    # The last change report of this source: from its last re-import, or its last open that found changes
+    changes: ChangeReport | None = None
     # Fresh for every entry, so the cache fingerprints can tell a replaced entry or payload apart (T-150, F9)
     generation: int = field(default_factory=next_generation)
 
@@ -214,6 +218,8 @@ class ProjectState:
     path: str | None = None  # the project file last saved to or opened from; None until then (T-145)
     name: str = "Untitled"  # the file's stem once saved or opened
     dirty: bool = False  # changed since the last save or open (T-145)
+    # The warnings the open raised for the project as a whole (T-156): overrides that were dropped on read.
+    open_warnings: tuple[str, ...] = ()
     # The working copies of imported files (T-145, A2).
     store: ProjectStore | None = field(default=None, repr=False)
     created_at: str = field(default_factory=_now_iso)

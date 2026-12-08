@@ -27,7 +27,14 @@ from websockets.asyncio.client import connect
 
 from coypu_builder import config
 from coypu_builder.domain.crs import ProjectCRS
-from coypu_builder.domain.sources import FileOrigin, ImportSettings, ObjectRecord, SourceDataset, SourceKind
+from coypu_builder.domain.sources import (
+    FileOrigin,
+    ImportSettings,
+    ObjectRecord,
+    Reconciliation,
+    SourceDataset,
+    SourceKind,
+)
 from coypu_builder.io.gis import cuzk_atom
 from coypu_builder.io.gis.cuzk_atom import CuzkDataset
 from coypu_builder.io.project import coypub, migrations
@@ -68,6 +75,8 @@ from fixtures.synthetic.project_wire import (
     _write_las,
 )
 from fixtures.synthetic.terrain import sample_irregular
+from test_provider_buildings import CLIP as BUILDINGS_CLIP
+from test_provider_buildings import _place_four, buildings, gml_server  # noqa: F401 (the loopback stub)
 
 PROVIDER_PARAMS = {
     "provider": "cuzk-dmr5g",
@@ -658,6 +667,102 @@ async def test_a_provider_source_reopens_by_downloading_when_the_cache_is_gone(s
         assert len(_file_gets(cuzk)) == downloads + 2  # the two sheets came again, from the service
         after = await client.ok("g1", "source.get", {"source_id": imported["source_id"]})
         assert after["objects"] == before["objects"]  # the same keys, so the same GUIDs
+
+
+def _reads_one_more_object(monkeypatch, name: str, kind_index: int, kind: SourceKind) -> None:
+    """The open re-reads a source of `kind` and finds one object more than it held (round 2, item 2): the
+    reconciliation says so, and the open warns as it does for every source that reads differently."""
+    original = getattr(handlers, name)
+
+    def reading(*args, **kwargs):
+        outcome = original(*args, **kwargs)
+        if args[kind_index] is kind:
+            recon = outcome.reconciliation
+            more = Reconciliation(
+                added=("extra",), changed=(), unchanged=(), removed=(), objects=recon.objects
+            )
+            outcome = replace(outcome, reconciliation=more)
+        return outcome
+
+    monkeypatch.setattr(handlers, name, reading)
+
+
+async def test_a_terrain_source_that_reads_differently_on_open_warns_and_keeps_no_change_report(
+    server_url, tmp_path, monkeypatch
+):
+    target = tmp_path / "terrain.coypub"
+    las = _write_las(tmp_path / "terrain.las", sample_irregular(LAS_BOX, 8.0, seed=3))
+    async with connect(server_url) as ws:
+        client = Client(ws)
+        await client.new_project()
+        imported = await client.ok("i", "import.run", _file_import(las))
+        await client.ok("s", "project.save", {"path": str(target)})
+        await client.ok("n", "project.new", {})
+        _reads_one_more_object(monkeypatch, "run_import", 1, SourceKind.TERRAIN)
+        opened = await client.ok("o", "project.open", {"path": str(target)})
+        assert any(
+            "the reader now reads 1 objects differently than when it was imported" in text
+            for text in opened["warnings"]
+        ), opened["warnings"]
+        assert not any("was read differently by this version" in text for text in opened["warnings"])
+        assert opened["dirty"] is False
+        changes = await client.ok("c", "source.changes", {"source_id": imported["source_id"]})
+        assert changes["changes"] is None
+
+
+async def test_a_provider_source_that_reads_differently_on_open_warns_and_keeps_no_change_report(
+    server_url, cuzk, tmp_path, monkeypatch
+):
+    target = tmp_path / "provider.coypub"
+    async with connect(server_url) as ws:
+        client = Client(ws)
+        await client.new_project()
+        imported = await client.ok("i", "import.run", PROVIDER_PARAMS)
+        await client.ok("s", "project.save", {"path": str(target)})
+        await client.ok("n", "project.new", {})
+        _reads_one_more_object(monkeypatch, "run_provider_import", 2, SourceKind.TERRAIN)
+        opened = await client.ok("o", "project.open", {"path": str(target)})
+        assert any(
+            "the reader now reads 1 objects differently than when it was imported" in text
+            for text in opened["warnings"]
+        ), opened["warnings"]
+        assert opened["dirty"] is False
+        changes = await client.ok("c", "source.changes", {"source_id": imported["source_id"]})
+        assert changes["changes"] is None
+
+
+async def test_a_buildings_provider_source_that_reads_differently_on_open_keeps_no_change_report(
+    server_url,
+    buildings,  # noqa: F811 (the loopback stub fixture imported above)
+    tmp_path,
+    monkeypatch,
+):
+    """A context kind from a provider is not a context file: its open re-read warns and keeps no change
+    report, and the project is not made unsaved (round 3, finding 3). The stub is the loopback ČÚZK
+    buildings service of test_provider_buildings: no network."""
+    target = tmp_path / "buildings-provider.coypub"
+    _place_four(buildings)
+    params = {
+        "provider": "cuzk-buildings",
+        "query": BUILDINGS_CLIP,
+        "kind": "buildings",
+        "settings": {"horizontal_crs": "EPSG:5514"},
+    }
+    async with connect(server_url) as ws:
+        client = Client(ws)
+        await client.new_project()
+        imported = await client.ok("i", "import.run", params)
+        await client.ok("s", "project.save", {"path": str(target)})
+        await client.ok("n", "project.new", {})
+        _reads_one_more_object(monkeypatch, "run_provider_import", 2, SourceKind.BUILDINGS)
+        opened = await client.ok("o", "project.open", {"path": str(target)})
+        assert any(
+            "the reader now reads 1 objects differently than when it was imported" in text
+            for text in opened["warnings"]
+        ), opened["warnings"]
+        assert opened["dirty"] is False
+        changes = await client.ok("c", "source.changes", {"source_id": imported["source_id"]})
+        assert changes["changes"] is None
 
 
 async def test_an_unreachable_provider_source_opens_unavailable_and_is_kept(server_url, cuzk, tmp_path):

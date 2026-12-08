@@ -838,3 +838,148 @@ The popover also has three UI defects.
 - **The flaky timing test** is F85.
 - **The isolated frames over 16.7 ms** (1 to 4 per shot, at most 62 ms) are accepted as hitches. The p95 limit
   holds by a factor of three.
+
+## Part C fix round 1 (worker report, 2026-12-08), and the decisions for fix round 2
+
+**Fixed in round 1:**
+- the context-only wait;
+- the link colours in both themes;
+- the popover texts and their order;
+- picking only what is drawn;
+- most of the surviving mutants;
+- a driver bug: a passing target was recorded as failed, because `merge` kept `passed: false`.
+
+**Suites:** the full client suite passes 1 331 of 1 331, and the backend 2 650.
+
+**Criterion 3 still fails.** In every windowed run, the selection-tint check fails on its own scenario:
+- `wood_tree` and `building` pass;
+- a tree row's margin is exactly 0.0 on all 8 candidates;
+- no lake and no river is found.
+
+1. **The tree-row tint is a real defect. Find its root cause and fix it.** A selected tree row is not tinted.
+   - **Test this first:** the GPU may hold MultiMesh custom data as 16-bit floats in this renderer. A 16-bit
+     float holds every integer only up to 2 048, so an owner index above that can no longer be matched within
+     0.5 by `abs(owner - float(selected_object)) < 0.5`. The CPU read-back stays exact either way, which is why
+     it passes.
+   - **Report** the owner indices of the failing tree-row candidates.
+   - **If this is the cause:**
+     - encode the owner in two custom-data channels that each stay exactly representable, for example
+       `g = floor(owner / 1024)` and `b = owner % 1024`;
+     - match both channels in the tree shader;
+     - update `expected_row` and the read-back.
+     - **Unit test:** owners 0, 2 047, 2 049, 4 097 and 65 535 round-trip through a simulated 16-bit rounding and
+       select only their own instances.
+   - **If it is not the cause,** find the real one and report the evidence.
+   - **Windowed:** the `row_tree` margin is at least 0.05.
+2. **Tint-check poses are free camera poses.**
+   - **Defined from the baked frame table:** a station, a signed lateral offset in metres, a height above the
+     track, and the target's lateral offset. Interpolating the frame table is view work, as the client does
+     everywhere.
+   - **A check camera of its own:** the driver places a dedicated `Camera3D` directly, with no damping and no
+     train following. It makes it current only for the check, and returns to the shot's camera afterwards.
+   - **Before picking,** it waits until the context field has no pending tile request for that camera and the
+     transform has been still for 10 frames.
+   - This replaces "seek the station, then wait for a still orbit camera", which is where the run-to-run
+     difference came from.
+   - **The lake pose** aims at a flat lake 56–80 m from the track. T-153's flatness rule stays as it is.
+   - **The generator change** (lakes at 20–80 m from the centreline) is accepted. **Report** which water each of
+     the three shots shows. Every shot must show water.
+3. **Determinism.**
+   - Three consecutive windowed runs of the shipped `context_kralupy` must pass, with exit 0.
+   - For each target, report the candidate count, the margins tried and the margin chosen.
+   - The candidate counts must be the same in all three runs, or you must explain the difference.
+4. **`tools/capture.ps1` never re-syncs the environment.** Use `uv run --no-sync` for the sample writer. A plain
+   `uv run` drops the `gis` extra from the developer's environment, so the `UV_NO_SYNC` workaround must no
+   longer be needed.
+5. **Still owed from round 1:**
+   - the windowed tree-tint mutant, which must now fail the check (item 3 of round 1);
+   - the popover captures in both presets, with contrast ratios against the panel colour read from each theme
+     (item 4);
+   - the mutation table with SHA-256 restores (item 8);
+   - `gen_protocol_docs --check` and `make_golden`;
+   - the full backend suite after the generator change.
+6. **Accepted as reported:**
+   - the driver's `merge(..., true)` fix;
+   - the recorded `margins`;
+   - the two stale expectations fixed in `test_ui_preset.gd`;
+   - the station change, which item 2 now supersedes.
+
+## Part C fix round 2 (worker report, 2026-12-08), and the decisions for fix round 3
+
+The diagnosis of the row-tree tint failure (fix round 2) points to the pick model, not the tint path.
+
+- **The cause, by the code.** `ContextTile.pick` treats a tree as a vertical cylinder of the crown radius and the full height.
+  `TreeModels` draws something else:
+  - a broadleaf crown is an ellipsoid with centre y 0.62 and radii (1, 0.38, 1) in the unit model, so it spans y 0.24 to 1.0;
+  - below the crown there is only a trunk of radius 0.08, up to y 0.45;
+  - a conifer is a cone from y 0.2 to the apex;
+  - a shrub is an ellipsoid with centre y 0.5 and radii (1, 0.5, 1).
+
+  About 40 % of a broadleaf cylinder's side silhouette is therefore not tree. A check camera aimed at the foot of a tree row
+  takes its candidates nearest the picture centre, which are the empty lower corners of the cylinders, so the drawn pixel is
+  ground and the margin is exactly 0. The x-ray zone is ruled out: `xray_on` is true only in the X-ray view mode. The 16-bit
+  owner hypothesis was refuted in round 2.
+- **The decision: the pick tests the drawn shape.** What the user sees is what a click selects.
+  - The cylinder and the cluster boxes stay as the coarse bound.
+  - An instance whose cylinder the ray crosses is then tested against its model's own proxies, in the unit model space:
+    the ray goes through the affine inverse of the instance transform, and the hit point is mapped back.
+  - Broadleaf: the crown ellipsoid and the trunk cylinder. Conifer: the cone (its side and its base cap) and the trunk.
+    Shrub: the ellipsoid.
+  - `t` stays the tile-local distance along the original ray.
+  - The proxy dimensions are constants in `TreeModels`, used by both `_build` and the pick, with no duplicated numbers.
+- **Confirm before the fix.** A temporary diagnostic logs, for each tried row-tree candidate, the hit point in unit model
+  space (y, radial distance) and whether it lies inside the drawn model. It is removed after the fix.
+- **Pass/fail must be stable across the three runs.** Candidate counts may vary with the animated parts of the scene; record them.
+- **Still owed:** the windowed tree-tint mutant; the popover link contrast ratios computed from the theme colours in both
+  presets; the mutation table with SHA-256 restores; one full client run; and a look at the water in the three shot PNGs.
+- **Correction (from the worker, accepted).** F3 stays as the spec fixed it: a ray that starts inside a tree does not hit
+  that tree. My round-3 message said "returns its exit point"; that repeated the old bug.
+- **Confirmed by the diagnostic.** All nine tried row-tree hits lay outside the drawn broadleaf model, on the cylinder's top cap
+  at y = 1.0 (radial 0.68–0.98) or on its wall above the crown. With the proxies, the pick on the 58 848-tree stand-in tile
+  costs 0.72 ms p50 and 1.26 ms p95, against 0.58 and 1.08 ms for the cylinder alone.
+- **Result.** Three windowed runs in a row pass all five targets (row tree 0.48–0.62). The tree-tint mutant fails the wood and
+  the row. The client suite runs 1 346 of 1 346.
+- **A second cause, found by the worker.** Trees and water write ALPHA, so under MSAA (the alpha-to-coverage flavour) they
+  draw in the transparent pass. With `depth_draw_opaque` they wrote no depth there, and water drawn after a tree covered it.
+  Both now use `depth_draw_always`, and `TerrainMaterial.flavour` adds `alpha_to_coverage` to that render mode too.
+- **Accepted.** The proxies follow the analytic shapes, which reach up to about 7.6 % of the crown radius past the faceted mesh.
+- **For the re-review.**
+  - The effect of the depth mode in the X-ray and Diagnostics modes, with MSAA on and off.
+  - The F04 mutant (the `source_list_changed` connect) survives: it needs a test that emits the signal.
+  - None of the three shots shows water. Decide whether the lake and river check frames are evidence enough.
+
+## Part C re-review after fix rounds 1 to 3 (Sonnet, 2026-12-08): PASS WITH FINDINGS, and the decisions for fix round 4
+
+The re-review after fix rounds 1 to 3 passed with findings.
+- Three of three windowed runs exit 0, with all five tint targets passing, and the tree-tint mutant fails both trees.
+- `depth_draw_always` is right for trees and water: without it, the river is painted over the crowns that stand in it.
+- X-ray keeps the train and the track visible through faded crowns.
+- Every round-0 finding is closed except water in the shots and the F04 test.
+
+**Decisions**
+
+1. **Context surfaces write depth too.**
+   - The defect: under MSAA (the default, 4×), the A2C flavour draws every shader that writes ALPHA in the transparent pass. The building and canopy surface shader still writes no depth there, so a farther roof is painted over a nearer wall.
+   - The reviewer's scratch variant with `depth_draw_always` made MSAA 4 match MSAA 0.
+   - Decision: the surface shader uses `depth_draw_always`, as the trees and water now do.
+   - `test_xray.gd`, which pinned `depth_draw_opaque` for the context shader, follows the new rule. `task_144_view_modes.md` gains a dated note: the "depth drawn as opaque" rule does not hold under A2C for a shader that writes ALPHA, and the context shaders write depth.
+   - The terrain, drape and sleeper shaders are not changed in this task. Whether they show the same defect is roadmap finding F87.
+2. **Water in the shots.** Criterion 3 is amended: water shows in the orbit and the wayside shots. The cab shot keeps buildings and trees ahead; its placeholder body hides the ground.
+   - The orbit shot may name its orbit view: yaw, pitch and distance, validated like the tint poses.
+   - The wayside shot picks its time and focus station so that water is in frame. The watercourses cross the track at about 14 701–14 773 m, and the lakes lie 57–75 m right of the track at about 16 000 m.
+   - The lake and river check frames are saved as PNGs beside the shots.
+3. **The pick from inside a tree's cylinder.**
+   - A ray that starts inside the bounding cylinder but outside every drawn proxy goes on to the proxies, so a camera under a crown can pick the trunk beside it.
+   - `TreeModels.proxy_hit` returns no hit only when the ray starts inside any proxy of the model, trunk included (F3).
+   - Tests:
+     - the reviewer's case: a tree of radius 4 m and height 10 m, the camera at (2.0, 1.7, −10.0) aimed along −x, the trunk hit at t ≈ 1.68;
+     - a start inside the crown aimed at the trunk gives no hit;
+     - a start inside the trunk gives no hit.
+4. **F04.** A unit test and the integration test emit `EventBus.source_list_changed` and check that the credit follows a renamed source.
+5. **The conifer trunk** gets a test: a ray at y 0.1 through the trunk wall (mutant TM6).
+6. **The capture checks the dialog it names.**
+   - After its frames, a `data_sources` block requires `data_sources_popover().visible`.
+   - If the popover is not visible, the block opens it once more and records a warning.
+   - If it is still not visible, the block records an error.
+7. **The synthetic woods.** The spec reads "at least 30 %", and the test gains an upper bound of 70 %. The generator is not changed, so the passing captures stay as they are.
+8. **Accepted.** The Sandbox popover's 0.97 panel alpha is the preset's popup style.

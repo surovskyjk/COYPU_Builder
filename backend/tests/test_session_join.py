@@ -498,6 +498,8 @@ READ_SCOPE_ALLOWED = frozenset(
         "project.get",
         "source.list",
         "source.get",
+        "source.changes",
+        "context.overrides",
         "plugins.list",
         "crs.search",
         "import.formats",

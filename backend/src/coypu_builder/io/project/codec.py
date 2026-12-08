@@ -30,6 +30,8 @@ from coypu_builder.domain.model.trainset import Trainset
 from coypu_builder.domain.model.vehicle import CarSpec
 from coypu_builder.domain.sources import (
     BBoxClip,
+    ChangedObject,
+    ChangeReport,
     CorridorClip,
     FileOrigin,
     ImportSettings,
@@ -61,6 +63,8 @@ REGISTRY: dict[str, type] = {
     "FileOrigin": FileOrigin,
     "ProviderOrigin": ProviderOrigin,
     "ObjectRecord": ObjectRecord,
+    "ChangedObject": ChangedObject,
+    "ChangeReport": ChangeReport,
 }
 """Every class a project file may hold. A tag names one of these keys and nothing else is ever imported."""
 

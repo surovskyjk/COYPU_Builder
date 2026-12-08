@@ -9,7 +9,7 @@ re-import. GUIDs are never derived from keys.
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -177,6 +177,10 @@ class SourceDataset:
     objects: tuple[ObjectRecord, ...]
 
 
+MAX_REPORTED_CHANGES = 2_000  # per list of a change report; the counts stay exact (T-156)
+Anchor = tuple[float, float, float]  # E, N, H in the project CRS: where an object is shown (T-156)
+
+
 @dataclass(frozen=True)
 class Reconciliation:
     added: tuple[str, ...]
@@ -184,6 +188,78 @@ class Reconciliation:
     unchanged: tuple[str, ...]
     removed: tuple[str, ...]
     objects: tuple[ObjectRecord, ...]  # the new list: matched keys keep their GUID
+
+
+@dataclass(frozen=True)
+class ChangedObject:
+    key: str
+    id: EntityId
+    subclass: str | None  # None when the object's previous payload is not held (a removed object on open)
+    anchor: Anchor | None  # None when not known
+
+
+@dataclass(frozen=True)
+class ChangeReport:
+    """What a re-import, or an open that read a source differently, changed (T-156, ADR 0009 decision 4).
+
+    Each list holds at most MAX_REPORTED_CHANGES entries, and `truncated` says that one was cut; the counts
+    are exact. `orphaned_overrides` are the user's overrides whose object is gone (at most the limit listed,
+    `orphaned_count` exact): they are dropped."""
+
+    added: tuple[ChangedObject, ...]
+    changed: tuple[ChangedObject, ...]
+    removed: tuple[ChangedObject, ...]  # with the previous import's subclass and anchor
+    added_count: int
+    changed_count: int
+    removed_count: int
+    unchanged_count: int
+    orphaned_count: int
+    orphaned_overrides: tuple[EntityId, ...]
+    truncated: bool
+
+
+def change_report(
+    reconciliation: Reconciliation,
+    previous: Sequence[ObjectRecord],
+    details: Mapping[str, tuple[str | None, Anchor | None]],
+    overrides: Iterable[EntityId] = (),
+) -> ChangeReport:
+    """The change report of a reconciliation.
+
+    `details` maps each added, changed and removed key to its `(subclass, anchor)`; a key it does not
+    name gets `(None, None)`. A removed key takes its GUID from `previous`. An override is orphaned when
+    its object is not in the new object list."""
+    current = {record.key: record for record in reconciliation.objects}
+    earlier = {record.key: record for record in previous}
+    current_ids = {record.id for record in reconciliation.objects}
+
+    def described(key: str, record: ObjectRecord) -> ChangedObject:
+        subclass, anchor = details.get(key, (None, None))
+        return ChangedObject(key, record.id, subclass, anchor)
+
+    # Only the listed entries are described: the counts come from the whole lists, which are not copied.
+    added = [described(key, current[key]) for key in reconciliation.added[:MAX_REPORTED_CHANGES]]
+    changed = [described(key, current[key]) for key in reconciliation.changed[:MAX_REPORTED_CHANGES]]
+    removed = [described(key, earlier[key]) for key in reconciliation.removed[:MAX_REPORTED_CHANGES]]
+    orphaned = [identifier for identifier in dict.fromkeys(overrides) if identifier not in current_ids]
+    longest = max(
+        len(reconciliation.added),
+        len(reconciliation.changed),
+        len(reconciliation.removed),
+        len(orphaned),
+    )
+    return ChangeReport(
+        added=tuple(added),
+        changed=tuple(changed),
+        removed=tuple(removed),
+        added_count=len(reconciliation.added),
+        changed_count=len(reconciliation.changed),
+        removed_count=len(reconciliation.removed),
+        unchanged_count=len(reconciliation.unchanged),
+        orphaned_count=len(orphaned),
+        orphaned_overrides=tuple(orphaned[:MAX_REPORTED_CHANGES]),
+        truncated=longest > MAX_REPORTED_CHANGES,
+    )
 
 
 def reconcile(

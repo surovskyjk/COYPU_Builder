@@ -54,12 +54,14 @@ _GEOMETRY_RANK = {GeometryType.POLYGON: 0, GeometryType.LINE: 1, GeometryType.PO
 
 @dataclass(frozen=True, eq=False)
 class ContextItem:
-    """One feature of a context source, with the GUID and the source it came from."""
+    """One feature of a context source, with the GUID and the source it came from. `height_override` is the
+    user's building height (T-156), None where there is none."""
 
     kind: SourceKind
     id: str
     source_id: str
     feature: ContextFeature
+    height_override: float | None = None
 
 
 @dataclass(frozen=True, eq=False)
@@ -76,11 +78,15 @@ class TileEntry:
     digest: str  # what `context.tiles` reports for the tile; see `_tile_digest`
     origin: tuple[float, float, float]  # the tile's origin in Godot axes; see `tile_origin`
     extent: tuple[float, float, float, float]  # the members' horizontal bounds; see `tile_extent`
+    height_overrides: tuple[float | None, ...] = ()  # per member: the user's height, None where there is none
 
     def items(self, kind: SourceKind) -> tuple[ContextItem, ...]:
+        heights = self.height_overrides or (None,) * len(self.ids)
         return tuple(
-            ContextItem(kind, identifier, source_id, feature)
-            for identifier, source_id, feature in zip(self.ids, self.source_ids, self.features, strict=True)
+            ContextItem(kind, identifier, source_id, feature, height)
+            for identifier, source_id, feature, height in zip(
+                self.ids, self.source_ids, self.features, heights, strict=True
+            )
         )
 
 
@@ -115,26 +121,9 @@ class DrapedTile:
         )
 
 
-def items_of(entries: Sequence[tuple[str, object]], kind: SourceKind | None = None) -> list[ContextItem]:
-    """The features of the context sources among `entries` (source id and entry pairs), in source order then
-    object order. A hidden or unavailable source takes no part (T-157)."""
-    items: list[ContextItem] = []
-    for source_id, entry in entries:
-        source_kind = entry.dataset.kind
-        if source_kind not in CONTEXT_KINDS or (kind is not None and source_kind is not kind):
-            continue
-        if not entry.available or not entry.shown:
-            continue
-        for record in entry.dataset.objects:
-            payload = entry.payloads.get(record.id)
-            if isinstance(payload, ContextFeature):
-                items.append(ContextItem(source_kind, str(record.id), str(source_id), payload))
-    return items
-
-
-def context_items(project, kind: SourceKind | None = None) -> list[ContextItem]:
-    """The features of the project's context sources, in source order then object order."""
-    return items_of(list(project.sources.items()), kind)
+def _override(entry: Any, object_id: str):
+    """The user's override of one object of a source entry (T-156), or None."""
+    return entry.overrides.get(object_id)
 
 
 def tile_of(anchor: tuple[float, float]) -> tuple[int, int]:
@@ -176,7 +165,7 @@ def build_index(entries: Sequence[tuple[str, object]], stamp: tuple) -> ContextI
     _terrain_revision, base = stamp
     base = base or BasePoint(0.0, 0.0, 0.0)
     generations = {str(source_id): entry.generation for source_id, entry in entries}
-    buckets: dict[tuple[str, int, int], tuple[list[str], list[str], list[ContextFeature]]] = {}
+    buckets: dict[tuple[str, int, int], tuple[list[str], list[str], list[ContextFeature], list]] = {}
     for source_id, entry in entries:
         source_kind = entry.dataset.kind
         if source_kind not in CONTEXT_KINDS or not entry.available or not entry.shown:
@@ -185,15 +174,19 @@ def build_index(entries: Sequence[tuple[str, object]], stamp: tuple) -> ContextI
             feature = entry.payloads.get(record.id)
             if not isinstance(feature, ContextFeature):
                 continue
+            override = _override(entry, str(record.id))
+            if override is not None and override.hidden:
+                continue  # left out of its tile before any builder runs (T-156)
             tx, ty = tile_of(feature.anchor)
             found = buckets.get((source_kind.value, tx, ty))
             if found is None:
-                found = buckets[(source_kind.value, tx, ty)] = ([], [], [])
+                found = buckets[(source_kind.value, tx, ty)] = ([], [], [], [])
             found[0].append(record.id)
             found[1].append(source_id)
             found[2].append(feature)
+            found[3].append(None if override is None else override.height_m)
     tiles: dict[tuple[str, int, int], TileEntry] = {}
-    for key, (ids, sources, features) in buckets.items():
+    for key, (ids, sources, features, heights) in buckets.items():
         order = sorted(range(len(features)), key=lambda index: _GEOMETRY_RANK[features[index].geometry])
         served = tuple(features[index] for index in order)
         vertices = sum(feature.vertex_count for feature in served)
@@ -208,6 +201,7 @@ def build_index(entries: Sequence[tuple[str, object]], stamp: tuple) -> ContextI
             digest=_tile_digest(key, stamp, served_ids, served_sources, generations),
             origin=tile_origin(base, key[1], key[2]),
             extent=tile_extent(served, base),
+            height_overrides=tuple(heights[index] for index in order),
         )
     listed = sorted(tiles, key=lambda key: (CONTEXT_ORDER.index(key[0]), key[2], key[1]))
     return ContextIndex(tiles=tiles, ordered=tuple(listed))
@@ -361,7 +355,15 @@ def drape_features(items: Sequence[ContextItem], stack: TerrainStack, base: Base
     offset = 0
     for item in items:
         count = item.feature.vertex_count
-        draped.append(DrapedFeature(item.id, item.source_id, item.feature, heights[offset : offset + count]))
+        draped.append(
+            DrapedFeature(
+                item.id,
+                item.source_id,
+                item.feature,
+                heights[offset : offset + count],
+                item.height_override,
+            )
+        )
         offset += count
     return draped
 

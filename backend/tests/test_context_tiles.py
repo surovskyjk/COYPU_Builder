@@ -32,7 +32,7 @@ from coypu_builder.protocol.messages import METHODS, Envelope
 from coypu_builder.server import context as context_module
 from coypu_builder.server import handlers, serve
 from coypu_builder.server.codec import decode_frame, encode_frame, frame_size, pack_blobs, unpack_blob
-from coypu_builder.server.context import context_items, drape_tile, tile_of
+from coypu_builder.server.context import drape_tile, tile_of
 from coypu_builder.server.session import ContextCache, ProjectState, Session, SourceEntry
 from fixtures.synthetic.terrain import sample_irregular
 from fixtures.synthetic.vector import write_geojson, write_gpkg
@@ -189,14 +189,24 @@ def test_a_feature_on_a_tile_border_belongs_to_the_tile_holding_its_anchor():
     assert tile_of(polygon.anchor) == tuple(int(np.floor(v / 512.0)) for v in polygon.anchor)
 
 
+def _indexed_features(project, kind: SourceKind | None = None) -> int:
+    """The features the production tile index holds for the project's context sources, of one kind or all."""
+    index = context_module.build_index(list(project.sources.items()), (0, None))
+    return sum(
+        len(entry.ids)
+        for (key_kind, _tx, _ty), entry in index.tiles.items()
+        if kind is None or key_kind == kind.value
+    )
+
+
 def test_a_context_item_list_follows_the_source_kind_and_shown_state():
     project = ProjectState("p")
     dataset = _FakeDataset(SourceKind.BUILDINGS, "src")
     project.sources["src"] = SourceEntry(dataset, {dataset.objects[0].id: _square(0.0, 0.0, 5.0)})
-    assert len(context_items(project)) == 1
-    assert context_items(project, SourceKind.WATER) == []
+    assert _indexed_features(project) == 1
+    assert _indexed_features(project, SourceKind.WATER) == 0
     project.sources["src"].shown = False
-    assert context_items(project) == []
+    assert _indexed_features(project) == 0
 
 
 class _FakeRecord:
@@ -892,13 +902,13 @@ def test_the_context_fingerprint_covers_the_shown_and_available_flags():
     assert visible is not hidden
     project.sources["src"].available = False
     assert project.context_cache() is not visible
-    assert context_items(project) == []
+    assert _indexed_features(project) == 0
 
 
 def test_an_unavailable_context_source_takes_no_part_in_the_tiles():
     project = _context_project([_point(TILE_E + 5.0, TILE_N + 5.0)])
     project.sources["src"].available = False
-    assert context_items(project) == []
+    assert _indexed_features(project) == 0
 
 
 def test_a_change_of_the_base_point_gives_a_new_cache_and_new_local_positions():

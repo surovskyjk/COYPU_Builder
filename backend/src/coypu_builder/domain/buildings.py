@@ -25,6 +25,7 @@ class HeightRule(StrEnum):
     SURFACE = "surface"
     FLOORS = "floors"
     DEFAULT = "default"
+    USER = "user"  # the user's own height, set in the Inspector (T-156); the computed rule is kept beside it
 
 
 STOREY_M = 3.0

@@ -372,6 +372,7 @@ def test_the_method_registry_says_what_changes_state_and_what_can_be_busy():
         "project.open",
         "source.update",
         "source.remove",
+        "context.override",
         "alignment.update",
     }
     for spec in METHODS:

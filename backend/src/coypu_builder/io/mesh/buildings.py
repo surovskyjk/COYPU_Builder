@@ -19,7 +19,13 @@ from typing import Any
 
 import numpy as np
 
-from coypu_builder.domain.buildings import attribute_height, building_height, building_levels
+from coypu_builder.domain.buildings import (
+    BuildingHeight,
+    HeightRule,
+    attribute_height,
+    building_height,
+    building_levels,
+)
 from coypu_builder.domain.context import GeometryType
 from coypu_builder.domain.sources import ImportSettings, SourceKind
 from coypu_builder.domain.terrain_surface import TerrainStack
@@ -126,12 +132,15 @@ def build_buildings(draped: Sequence[DrapedFeature], context: MeshContext) -> Co
         if not polygons:
             continue
         feature = item.feature
-        height = building_height(
+        computed = building_height(
             feature.attributes,
             height_attribute=setting.height_attribute,
             floors_attribute=setting.floors_attribute,
             surface_heights_m=samples.get(index),
         )
+        height = computed
+        if item.height_override is not None:  # the user's height replaces the computed one (T-156)
+            height = BuildingHeight(item.height_override, HeightRule.USER)
         foot, roof = building_levels(item.heights, height.height_m)
         walls.begin_object()
         roofs.begin_object()
@@ -144,18 +153,20 @@ def build_buildings(draped: Sequence[DrapedFeature], context: MeshContext) -> Co
             roofless += 1
         else:
             _add_roof(roofs, triangles, roof)
-        objects.append(
-            {
-                "id": item.id,
-                "source_id": item.source_id,
-                "subclass": feature.subclass,
-                "height_m": height.height_m,
-                "height_rule": height.rule.value,
-                "foot_y": foot - context.base.height,
-                "roof_y": roof - context.base.height,
-                "inputs": dict(height.inputs),
-            }
-        )
+        summary: dict[str, Any] = {
+            "id": item.id,
+            "source_id": item.source_id,
+            "subclass": feature.subclass,
+            "height_m": height.height_m,
+            "height_rule": height.rule.value,
+            "foot_y": foot - context.base.height,
+            "roof_y": roof - context.base.height,
+            "inputs": dict(height.inputs),
+        }
+        if item.height_override is not None:  # what the override replaced, for the Inspector's sentence
+            summary["computed_height_m"] = computed.height_m
+            summary["computed_rule"] = computed.rule.value
+        objects.append(summary)
     check_deadline(context)
     origin = np.asarray(context.origin, dtype=np.float64)
     surfaces = (

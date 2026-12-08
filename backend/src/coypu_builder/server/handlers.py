@@ -11,7 +11,7 @@ import sqlite3
 import struct
 import time
 import unicodedata
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -23,7 +23,13 @@ import numpy as np
 from pyproj.exceptions import ProjError
 
 from coypu_builder import PROTOCOL_VERSION, __version__
-from coypu_builder.domain.context import CONTEXT_KINDS, ContextFeature
+from coypu_builder.domain.context import (
+    CONTEXT_KINDS,
+    NOTE_MAX,
+    ContextFeature,
+    ObjectOverride,
+    refused_character,
+)
 from coypu_builder.domain.crs import (
     BasePoint,
     ProjectCRS,
@@ -48,7 +54,10 @@ from coypu_builder.domain.model.trainset import Trainset
 from coypu_builder.domain.model.vehicle import CarSpec, TractionBand, VehicleDynamics, VehicleSpec
 from coypu_builder.domain.sampling import bake_frame_table
 from coypu_builder.domain.sources import (
+    Anchor,
     BBoxClip,
+    ChangedObject,
+    ChangeReport,
     CorridorClip,
     FileOrigin,
     ImportSettings,
@@ -120,10 +129,12 @@ from coypu_builder.io.sources.registry import readers as registered_readers
 from coypu_builder.io.sources.runner import (
     UNKNOWN_LICENCE,
     CrsRequired,
+    HeightAt,
     ImportOutcome,
     NoAlignments,
     ReaderFailure,
     UnknownAlignment,
+    changes_of,
     clip_polygon,
     inspect_provider,
     inspect_source,
@@ -146,9 +157,16 @@ from coypu_builder.protocol.messages import (
     BBoxClipDTO,
     CarSpecDTO,
     CatalogueVehiclesResult,
+    ChangedObjectDTO,
+    ChangeReportWire,
     ContextFeatureInfo,
     ContextMeshParams,
     ContextMeshResult,
+    ContextOverrideDTO,
+    ContextOverrideParams,
+    ContextOverrideResult,
+    ContextOverridesParams,
+    ContextOverridesResult,
     ContextTileInfo,
     ContextTileParams,
     ContextTileResult,
@@ -203,6 +221,8 @@ from coypu_builder.protocol.messages import (
     SessionHelloResult,
     SessionPingParams,
     SessionPingResult,
+    SourceChangesParams,
+    SourceChangesResult,
     SourceDatasetDTO,
     SourceGetParams,
     SourceListResult,
@@ -259,6 +279,7 @@ from coypu_builder.server.session import (
     SourceEntry,
     SourceWarning,
     TerrainCache,
+    next_generation,
 )
 
 register_builtin_readers()
@@ -291,6 +312,8 @@ def _convert(params: dict[str, Any] | None, kind: type) -> Any:
         return msgspec.convert(params or {}, type=kind)
     except msgspec.ValidationError as exc:
         raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
+    except (SystemError, OverflowError) as exc:  # msgspec refuses an integer too large for a float (F13)
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "a number is out of range") from exc
 
 
 def _require_hello(session: Session) -> None:
@@ -342,7 +365,7 @@ def _project_info(project: ProjectState, epoch: int) -> ProjectInfoResult:
         name=project.name,
         path=project.path,
         dirty=project.dirty,
-        warnings=_opened_warnings(project.sources),
+        warnings=(*project.open_warnings, *_opened_warnings(project.sources)),
     )
 
 
@@ -495,6 +518,14 @@ REREAD_DIFFERS_WARNING = (
     "'{name}': the reader now reads {count} objects differently than when it was imported"
 )
 """Warnings a session raises on open (A2 decision 6). They are never saved, so each open raises them again."""
+CHANGED_ON_OPEN_WARNING = (
+    "'{name}' was read differently by this version: {added} added, {changed} changed, {removed} removed. "
+    "See its changes in the Layers panel."
+)
+"""The warning an open raises for a context file it read differently (T-156). Never saved, like the others."""
+UNKNOWN_OVERRIDE_WARNING = (
+    "a context override of object '{object_id}' names no object of '{name}' and is dropped"
+)
 
 
 def mark_dirty(session: Session, method: str) -> None:
@@ -602,9 +633,19 @@ def _document_of(project: ProjectState, name: str) -> coypub.ProjectDocument:
         stops=project.stops,
         sources={
             source_id: coypub.StoredSource(
-                entry.dataset, _saved_warnings(entry), entry.resolution_m, entry.files, entry.shown
+                entry.dataset,
+                _saved_warnings(entry),
+                entry.resolution_m,
+                entry.files,
+                entry.shown,
+                entry.changes,
             )
             for source_id, entry in project.sources.items()
+        },
+        overrides={
+            object_id: override
+            for entry in project.sources.values()
+            for object_id, override in entry.overrides.items()
         },
     )
 
@@ -623,6 +664,7 @@ def _regenerated(warning: str, name: str) -> bool:
         warning == SOURCE_UNAVAILABLE_WARNING.format(name=name)
         or warning.startswith(f"'{name}' is not available: ")
         or warning.startswith(f"'{name}': the reader now reads ")
+        or warning.startswith(f"'{name}' was read differently by this version: ")
     )
 
 
@@ -715,7 +757,8 @@ def _reopen_source(
         changed = len(outcome.reconciliation.added) + len(outcome.reconciliation.changed)
         changed += len(outcome.reconciliation.removed)
         raised = list(outcome.warnings)
-        if changed:
+        context_file = isinstance(origin, FileOrigin) and dataset.kind in CONTEXT_KINDS
+        if changed and not context_file:  # a context file's change is settled by `_settle_open` (T-156)
             raised.append(REREAD_DIFFERS_WARNING.format(name=name, count=changed))
         raised_now = tuple(w for w in dict.fromkeys(raised) if w not in kept)
         coverage = clip_polygon(reread.settings.clip, alignments)
@@ -740,22 +783,119 @@ def _reopen_source(
     return entry, outcome
 
 
+def _reads_differently(stored: coypub.StoredSource, outcome: ImportOutcome | None) -> bool:
+    """Whether a context file's re-read found a change (T-156). Terrain, imagery and every provider keep the
+    behaviour of T-145, so they are not in this set."""
+    if outcome is None or not isinstance(stored.dataset.origin, FileOrigin):
+        return False
+    if stored.dataset.kind not in CONTEXT_KINDS:
+        return False
+    recon = outcome.reconciliation
+    return bool(recon.added or recon.changed or recon.removed)
+
+
+def _height_at(stack: TerrainStack | None, base: BasePoint) -> HeightAt:
+    """The draped height at each point of two arrays: the bare ground under it, or the base height where no
+    terrain covers it, as `drape_tile` gives it (T-156)."""
+
+    def height_at(east: np.ndarray, north: np.ndarray) -> np.ndarray:
+        if stack is None:
+            return np.full(len(east), base.height)
+        found, _source = stack.heights_and_source(east, north, bare_ground=True)
+        return np.where(np.isfinite(found), found, base.height)
+
+    return height_at
+
+
+def _settle_open(
+    document: coypub.ProjectDocument, entries: dict[str, SourceEntry], outcomes: dict[str, ImportOutcome]
+) -> tuple[tuple[str, ...], bool]:
+    """Blocking, once every source is open: what the re-reads changed and what becomes of the user's overrides
+    (T-156, A1).
+
+    A context file that was read differently gets its change report, its warning, and the project becomes
+    unsaved so the user decides whether to keep the change. Its overrides on objects that are gone are dropped
+    and listed in the report. An override naming an object the file never held is dropped with a warning. An
+    unavailable source, and a provider source, keep their overrides on objects the file held.
+    Returns the project's open warnings and whether a report changed."""
+    base = document.base_point or BasePoint(0.0, 0.0, 0.0)
+    reread = {
+        source_id
+        for source_id, outcome in outcomes.items()
+        if _reads_differently(document.sources[source_id], outcome)
+    }
+    stack = _build_terrain(_terrain_snapshot_of(entries))[0] if reread else None
+    height_at = _height_at(stack, base)
+    dropped = coypub.BoundedWarnings(
+        "context overrides"
+    )  # bounded: a crafted file cannot flood the reply (F1)
+    warnings: list[str] = [*document.override_warnings, *document.report_warnings]
+    grouped: dict[str, dict[str, ObjectOverride]] = {}  # the overrides by source, grouped once (F12)
+    for object_id, ov in document.overrides.items():
+        grouped.setdefault(ov.source_id, {})[object_id] = ov
+    changed = False
+    for source_id, stored in document.sources.items():
+        entry = entries[source_id]
+        name = quoted(stored.dataset.name)
+        known = {record.id for record in stored.dataset.objects}
+        wanted = grouped.get(source_id, {})
+        for object_id in wanted:
+            if object_id not in known:
+                dropped.add(
+                    f"names no object of '{name}'",
+                    UNKNOWN_OVERRIDE_WARNING.format(object_id=coypub.shown_id(object_id), name=name),
+                )
+        entry.changes = stored.changes
+        if source_id in reread:
+            report = changes_of(
+                outcomes[source_id],
+                stored.dataset,
+                {},
+                [object_id for object_id in wanted if object_id in known],
+                height_at,
+            )
+            entry.changes = report
+            text = CHANGED_ON_OPEN_WARNING.format(
+                name=name,
+                added=report.added_count,
+                changed=report.changed_count,
+                removed=report.removed_count,
+            )
+            entry.warnings = (*entry.warnings, text)
+            entry.raised_on_open = (*entry.raised_on_open, text)
+            changed = True
+        current = {record.id for record in entry.dataset.objects}
+        entry.overrides = {
+            object_id: ov
+            for object_id, ov in wanted.items()
+            if object_id in known and (source_id not in reread or object_id in current)
+        }
+    return (*warnings, *dropped.lines()), changed
+
+
 def _open_blocking(
     path: Path, store: ProjectStore
-) -> tuple[coypub.ProjectDocument, dict[str, SourceEntry], tuple[ImportOutcome, ...]]:
-    """Blocking: read the file (its files extracted into `store`), and re-read each source.
-    The result is the session state the file holds, built on the worker thread and put in place on the event
-    loop."""
+) -> tuple[coypub.ProjectDocument, dict[str, SourceEntry], tuple[ImportOutcome, ...], tuple[str, ...], bool]:
+    """Blocking: read the file (its files extracted into `store`), re-read each source, and settle what the
+    re-reads changed (T-156). The result is the session state the file holds, built on the worker thread and
+    put in place on the event loop."""
     document = coypub.read_document(path, store)
     alignments = {alignment_id: stored.alignment for alignment_id, stored in document.alignments.items()}
     entries: dict[str, SourceEntry] = {}
-    outcomes: list[ImportOutcome] = []
+    outcomes: dict[str, ImportOutcome] = {}
     for source_id, stored in document.sources.items():
         entry, outcome = _reopen_source(stored, alignments, document.crs, store)
         entries[source_id] = entry
-        if outcome is not None and entry.available and isinstance(stored.dataset.origin, ProviderOrigin):
-            outcomes.append(outcome)  # pinned on the event loop, once the project replaces the session's
-    return document, entries, tuple(outcomes)
+        if outcome is not None:
+            outcomes[source_id] = outcome
+    open_warnings, changed = _settle_open(document, entries, outcomes)
+    pinned = tuple(
+        outcome
+        for source_id, outcome in outcomes.items()
+        if entries[source_id].available
+        and isinstance(document.sources[source_id].dataset.origin, ProviderOrigin)
+    )  # pinned on the event loop, once the project replaces the session's
+    return document, entries, pinned, open_warnings, changed
 
 
 def _opened_warnings(entries: dict[str, SourceEntry]) -> tuple[str, ...]:
@@ -824,7 +964,9 @@ async def handle_project_open(session: Session, params: dict[str, Any] | None) -
     plugin_report()  # allow-listed plugin readers must be registered before a source is read again
     store = ProjectStore.create()
     try:
-        document, entries, outcomes = await _offload(session, _open_blocking, path, store)
+        document, entries, outcomes, open_warnings, changed = await _offload(
+            session, _open_blocking, path, store
+        )
     except BaseException as exc:
         reason = store.scrub(str(exc))  # a working copy's path is never shown (review decision 9)
         store.discard()
@@ -855,7 +997,8 @@ async def handle_project_open(session: Session, params: dict[str, Any] | None) -
         sources=entries,
         path=str(path),
         name=path.stem,
-        dirty=False,
+        dirty=changed,  # a report of a context file read differently leaves the project unsaved (T-156)
+        open_warnings=open_warnings,
         created_at=document.created_at,
         saved_at=document.saved_at,
         store=store,
@@ -1524,7 +1667,7 @@ async def handle_import_run(session: Session, params: dict[str, Any] | None) -> 
             )
         except Exception as exc:  # mapped to a wire error, never a dropped connection
             raise _provider_error(exc) from exc
-        return _store_import(project, outcome, coverage)
+        return await _import_answer(session, project, outcome, coverage, previous)
     # F53: a file's confirmed values are recorded; a re-import without them keeps the previous dataset's.
     sent_attribution = (req.attribution or "").strip()
     sent_licence = (req.licence or "").strip()
@@ -1569,7 +1712,7 @@ async def handle_import_run(session: Session, params: dict[str, Any] | None) -> 
         ) from exc
     finally:
         store.pending -= 1
-    return _store_import(project, outcome, coverage)
+    return await _import_answer(session, project, outcome, coverage, previous)
 
 
 def _used_groups(project: ProjectState) -> set[Path]:
@@ -1577,16 +1720,19 @@ def _used_groups(project: ProjectState) -> set[Path]:
     return {f.path.parent for entry in project.sources.values() for f in entry.files if f.path is not None}
 
 
-def _store_import(project: ProjectState, outcome, coverage) -> HandlerResult:
-    """On the event loop: put an import into the project and answer."""
+def _store_import(project: ProjectState, outcome, coverage) -> SourceEntry:
+    """On the event loop: put an import into the project. A re-import replaces the entry; the entry keeps the
+    user's hiding (T-157) and each override whose object the import still has (T-156). The others are orphaned
+    and dropped: `changes_of` reports them."""
     if coverage is not None:
         import shapely
 
         shapely.prepare(coverage)  # here on the loop, so worker threads never prepare it concurrently
     dataset = outcome.dataset
-    # A re-import replaces the entry, and the entry keeps the user's hiding (T-157).
     earlier = project.sources.get(dataset.id)
-    project.sources[dataset.id] = SourceEntry(
+    current = {record.id for record in dataset.objects}
+    overrides = {} if earlier is None else {i: ov for i, ov in earlier.overrides.items() if i in current}
+    entry = SourceEntry(
         dataset,
         outcome.payloads,
         outcome.warnings,
@@ -1594,7 +1740,9 @@ def _store_import(project: ProjectState, outcome, coverage) -> HandlerResult:
         outcome.resolution_m,
         files=outcome.files,
         shown=True if earlier is None else earlier.shown,
+        overrides=overrides,
     )
+    project.sources[dataset.id] = entry
     if project.store is not None:
         # A re-import leaves no earlier copy behind (review decision 12).
         project.store.prune(_used_groups(project))
@@ -1603,8 +1751,29 @@ def _store_import(project: ProjectState, outcome, coverage) -> HandlerResult:
     elif dataset.kind == SourceKind.TERRAIN:
         project.invalidate_terrain()  # context features change no terrain; their cache follows their entries
     pin_provider_source(outcome)  # on the loop: a connection that closed mid-import pins nothing
+    return entry
 
+
+async def _import_answer(
+    session: Session, project: ProjectState, outcome, coverage, previous: SourceEntry | None
+) -> HandlerResult:
+    """The answer to an import (T-156). It stores the import; a re-import also reports what changed against
+    `previous`, with each anchor at the height the project's terrain now gives. A new import has no report."""
+    entry = _store_import(project, outcome, coverage)
+    base = project.base_point or BasePoint(0.0, 0.0, 0.0)
+    changes = None
+    if previous is not None:
+        try:
+            stack = (await _ensure_terrain(session, project)).stack
+        except ProtocolError:
+            stack = None  # the anchors then sit at the base height; the import itself stands
+        report = changes_of(
+            outcome, previous.dataset, previous.payloads, previous.overrides, _height_at(stack, base)
+        )
+        entry.changes = report
+        changes = _changes_wire(report, base)
     recon = outcome.reconciliation
+    dataset = outcome.dataset
     result = ImportRunResult(
         source_id=dataset.id,
         name=dataset.name,
@@ -1616,6 +1785,7 @@ def _store_import(project: ProjectState, outcome, coverage) -> HandlerResult:
         unchanged=len(recon.unchanged),
         removed=len(recon.removed),
         warnings=outcome.warnings,
+        changes=changes,
     )
     return msgspec.to_builtins(result), {}
 
@@ -1711,15 +1881,6 @@ def handle_source_get(session: Session, params: dict[str, Any] | None) -> Handle
     return msgspec.to_builtins(_dataset_dto(_source_entry(project, req.source_id))), {}
 
 
-# Control, line and paragraph separators, and the bidi controls U+202A-U+202E and U+2066-U+2069 (review 5).
-REFUSED_CATEGORIES = frozenset({"Cc", "Zl", "Zp"})
-BIDI_CONTROLS = frozenset(range(0x202A, 0x202F)) | frozenset(range(0x2066, 0x206A))
-
-
-def _refused_character(character: str) -> bool:
-    return unicodedata.category(character) in REFUSED_CATEGORIES or ord(character) in BIDI_CONTROLS
-
-
 def _checked_text(raw: str, field: str, *, minimum: int, maximum: int, visible: bool = False) -> str:
     """The stored form of a user's text (T-157): stripped, `minimum` to `maximum` characters, and none of
     the refused characters (a control, a line or paragraph separator, a bidi control). A name (`visible`)
@@ -1730,7 +1891,7 @@ def _checked_text(raw: str, field: str, *, minimum: int, maximum: int, visible: 
         raise ProtocolError(
             ErrorCode.BAD_PARAMS, f"{field} must be {minimum} to {maximum} characters, got {len(text)}"
         )
-    if any(_refused_character(character) for character in text):
+    if any(refused_character(character) for character in text):
         raise ProtocolError(
             ErrorCode.BAD_PARAMS,
             f"{field} must not hold a control character, a line or paragraph separator, or a bidirectional "
@@ -1814,6 +1975,112 @@ def handle_source_remove(session: Session, params: dict[str, Any] | None) -> Han
     if project.store is not None:
         project.store.prune(_used_groups(project))
     return msgspec.to_builtins(SourceRemoveResult(source_id=req.source_id, kind=kind.value)), {}
+
+
+def _godot_anchor(anchor: Anchor | None, base: BasePoint) -> tuple[float, float, float] | None:
+    """An anchor (E, N, H) as the wire has it: Godot axes relative to the base point, float32 (T-156)."""
+    if anchor is None:
+        return None
+    x, y, z = points_to_godot(np.array([anchor], dtype=np.float64), base, dtype=np.float32)[0]
+    return (float(x), float(y), float(z))
+
+
+def _changed_wire(item: ChangedObject, base: BasePoint) -> ChangedObjectDTO:
+    return ChangedObjectDTO(
+        key=item.key, id=item.id, subclass=item.subclass, anchor=_godot_anchor(item.anchor, base)
+    )
+
+
+def _changes_wire(report: ChangeReport, base: BasePoint) -> ChangeReportWire:
+    return ChangeReportWire(
+        added=tuple(_changed_wire(item, base) for item in report.added),
+        changed=tuple(_changed_wire(item, base) for item in report.changed),
+        removed=tuple(_changed_wire(item, base) for item in report.removed),
+        added_count=report.added_count,
+        changed_count=report.changed_count,
+        removed_count=report.removed_count,
+        unchanged_count=report.unchanged_count,
+        orphaned_count=report.orphaned_count,
+        orphaned_overrides=report.orphaned_overrides,
+        truncated=report.truncated,
+    )
+
+
+def handle_source_changes(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """A source's last change report (T-156): its last re-import, or its last open that read it
+    differently."""
+    project = _require_project(session)
+    req = _convert(params, SourceChangesParams)
+    entry = _source_entry(project, req.source_id)
+    base = project.base_point or BasePoint(0.0, 0.0, 0.0)
+    changes = None if entry.changes is None else _changes_wire(entry.changes, base)
+    return msgspec.to_builtins(SourceChangesResult(changes=changes)), {}
+
+
+def _owner_of(project: ProjectState, object_id: str) -> tuple[str, SourceEntry]:
+    """The source that holds object `object_id` (T-156); E_NOT_FOUND when no source does."""
+    for source_id, entry in project.sources.items():
+        if any(record.id == object_id for record in entry.dataset.objects):
+            return source_id, entry
+    raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown object_id '{object_id}'")
+
+
+def _override_dto(override: ObjectOverride) -> ContextOverrideDTO:
+    return ContextOverrideDTO(
+        object_id=override.object_id,
+        source_id=override.source_id,
+        hidden=override.hidden,
+        height_m=override.height_m,
+        note=override.note,
+    )
+
+
+def handle_context_override(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """Set or clear the user's decision about one context object (T-156). All three fields at their defaults
+    remove it. The source's tiles change revision, so every cached tile and mesh of it is built again."""
+    project = _require_project(session)
+    req = _convert(params, ContextOverrideParams)
+    source_id, entry = _owner_of(project, req.object_id)
+    kind = entry.dataset.kind
+    if kind not in CONTEXT_KINDS:
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS,
+            f"'{req.object_id}' is an object of a {kind.value} source, which takes no override",
+        )
+    if req.height_m is not None and kind != SourceKind.BUILDINGS:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "only a building has a height to override")
+    note = _checked_text(req.note, "note", minimum=0, maximum=NOTE_MAX)
+    try:
+        override = ObjectOverride(req.object_id, source_id, req.hidden, req.height_m, note)
+    except ValueError as exc:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
+    # The writer keeps no more than the reader reads (F3): a new override past the limit is refused.
+    held = sum(len(source.overrides) for source in project.sources.values())
+    if not override.is_default and req.object_id not in entry.overrides and held >= coypub.MAX_OVERRIDE_ROWS:
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS,
+            f"the project holds {coypub.MAX_OVERRIDE_ROWS} context overrides, the most it keeps; "
+            "clear one first",
+        )
+    # Every check has passed: the change comes last, and it is one new dict and one new generation.
+    overrides = {object_id: ov for object_id, ov in entry.overrides.items() if object_id != req.object_id}
+    if not override.is_default:
+        overrides[req.object_id] = override
+    entry.overrides = overrides
+    entry.generation = next_generation()
+    answer = None if override.is_default else _override_dto(override)
+    return msgspec.to_builtins(ContextOverrideResult(override=answer)), {}
+
+
+def handle_context_overrides(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = _require_project(session)
+    req = _convert(params, ContextOverridesParams)
+    if req.source_id is not None:
+        entries = [_source_entry(project, req.source_id)]
+    else:
+        entries = list(project.sources.values())
+    listed = tuple(_override_dto(ov) for entry in entries for ov in entry.overrides.values())
+    return msgspec.to_builtins(ContextOverridesResult(overrides=listed)), {}
 
 
 def handle_plugins_list(session: Session, params: dict[str, Any] | None) -> HandlerResult:
@@ -2202,6 +2469,10 @@ def _clip_test(coverage):
 
 
 def _terrain_snapshot(project: ProjectState) -> tuple[tuple, ...]:
+    return _terrain_snapshot_of(project.sources)
+
+
+def _terrain_snapshot_of(sources: Mapping[str, SourceEntry]) -> tuple[tuple, ...]:
     """`(source_id, name, payloads, clip polygon, resolution_m, recency, from_provider, surface_model)` of
     each terrain source, oldest first: what a worker thread builds from, taken on the event loop so an import
     cannot change the dicts under it.
@@ -2209,7 +2480,7 @@ def _terrain_snapshot(project: ProjectState) -> tuple[tuple, ...]:
     `_build_terrain` (T-133, ADR 0009 decision 6).
     `surface_model` is the dataset's setting (F57)."""
     snapshot = []
-    for recency, (source_id, entry) in enumerate(project.sources.items()):
+    for recency, (source_id, entry) in enumerate(sources.items()):
         if entry.dataset.kind != SourceKind.TERRAIN or not entry.available or not entry.shown:
             continue  # unavailable (T-145, A2) and hidden (T-157) sources stay out of the stack
         payloads = [
@@ -3361,6 +3632,9 @@ DISPATCH: dict[str, Handler] = {
     "source.get": handle_source_get,
     "source.update": handle_source_update,
     "source.remove": handle_source_remove,
+    "source.changes": handle_source_changes,
+    "context.override": handle_context_override,
+    "context.overrides": handle_context_overrides,
     "plugins.list": handle_plugins_list,
     "crs.search": handle_crs_search,
     "import.formats": handle_import_formats,

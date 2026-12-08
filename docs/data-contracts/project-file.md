@@ -19,7 +19,7 @@ One file is one SQLite database. Nothing else in it is read.
 | Table | Columns | Holds |
 |---|---|---|
 | `project` | one row: `id` TEXT, `name` TEXT, `schema_version` INTEGER, `app` TEXT (`"coypu-builder"`), `tool_version` TEXT, `crs` TEXT NULL, `base_point` TEXT NULL (JSON), `created_at` TEXT, `saved_at` TEXT | the project |
-| `entity` | `id` TEXT PK, `kind` TEXT, `parent` TEXT NULL, `data` TEXT (JSON) | `alignment`, `run`, `trainset`, `stops` |
+| `entity` | `id` TEXT PK, `kind` TEXT, `parent` TEXT NULL, `data` TEXT (JSON) | `alignment`, `run`, `trainset`, `stops`, `context_override` |
 | `blob` | `id` TEXT PK, `dtype` TEXT, `shape` TEXT (JSON), `data` BLOB | arrays referenced from `entity.data` and `source_dataset.data` |
 | `source_dataset` | `id` TEXT PK, `data` TEXT (JSON) | a source's record |
 | `source_file` | `source_id` TEXT, `ordinal` INTEGER, `name` TEXT, `sha256` TEXT, `size` INTEGER, `data` BLOB, `companion_of` INTEGER NULL, PK (`source_id`, `ordinal`) | the bytes of each file a file source imported, and of each companion its reader read beside it |
@@ -32,6 +32,10 @@ Rows of each kind in `entity`:
   "source": "coypu" | "csv", "trainset_id": id | null}`.
 - **`trainset`:** `id` is the trainset id. `data` is the encoded `Trainset`.
 - **`stops`:** one row with `id` `"stops"`. `data` is the list of `Stop`.
+- **`context_override`** (T-156): `id` is the GUID of a context object (a building, vegetation or water feature)
+  and `parent` its source id. `data` is `{"hidden": bool, "height_m": number | null, "note": string}`. An
+  override whose three fields are at their defaults is not written. A row read from a file with those values is
+  skipped without a warning.
 
 `source_dataset` rows: `data` is `{"dataset": <SourceDataset>, "warnings": [...], "resolution_m": number |
 null, "clip": <ClipRegion> | null, "shown": bool}`. The clip is the one the import used, which is also
@@ -39,6 +43,13 @@ null, "clip": <ClipRegion> | null, "shown": bool}`. The clip is the one the impo
 provider id is not usable as a cache folder name. `shown` is `false` while the user hides the source (T-157);
 a row without the key, written before T-157, reads as `true`, and a `shown` that is not a JSON boolean refuses
 the file as damaged.
+
+`source_dataset.data.changes` (T-156) is the source's last change report, or null. It is
+`{"added": [...], "changed": [...], "removed": [...], "added_count", "changed_count", "removed_count",
+"unchanged_count", "orphaned_count", "orphaned_overrides": [...], "truncated": bool}`. Each listed object is
+`{"key", "id", "subclass", "anchor"}`, and `subclass` and `anchor` are null for an object found removed on open.
+Each list holds at most 2 000 entries, the counts are whole numbers and count every entry, and `truncated` is
+true when any list is cut. A row without the key, written before T-156, reads as null.
 
 `source_file` rows: one per embedded file, and `ordinal` numbers them from 0 within the source. **Input rows come
 first** (`companion_of` NULL), in the order of the source's `FileOrigin.paths`. Then come the companions, each with
@@ -238,6 +249,39 @@ rollback-journal mode (`journal_mode=DELETE`). WAL is for Phase 2's incremental 
 - **Decode.** Every row is decoded and checked. A run's alignment and trainset must exist in the file. Any
   failure while decoding a row refuses the whole file: nothing is partly loaded. The reason is always a plain
   sentence, never the row's content. A type tag outside the registry is the one value quoted.
+- **Context overrides (T-156).** The `context_override` rows are read by one pass over the entity table, with
+  `kind` as the only filter, so no other entity row is read by it. At most `MAX_OVERRIDE_ROWS` (100 000) rows
+  are read. A row's `id` and `parent` are read up to `OVERRIDE_ID_BYTES` (256) bytes, and its `data` up to
+  `MAX_OVERRIDE_ROW_BYTES` (2 048) bytes, so a longer column is not read past its bound. Each column is strict
+  UTF-8. A row that is refused gives one warning, `a context override of object '<id>' is dropped: <reason>`,
+  where `<id>` is the object id shown at most 80 printable characters (a row whose id is not valid text shows the
+  replacement text, and a non-printable id shows `(not printable)`). The reasons are:
+  - `the row is not a valid override`, when a column is not text;
+  - `the row is not valid text`, when a column is not strict UTF-8;
+  - `its object id is too large`, `its source id is too large` and `its data is too large`, when a column is
+    longer than its bound;
+  - `its data nests too deeply` and `its data is not valid JSON`;
+  - `a number is not finite`, for a NaN token;
+  - `its fields are not the override's fields`;
+  - `its source is not in the project`, and `its source is not a context source`;
+  - `only a building takes a height`;
+  - `its note holds a control, line or bidirectional control character`;
+  - `a value is out of range`, including an infinite value (`Infinity`, `-Infinity`, `1e999`);
+  - `not valid`, when a check raises an error the reader did not expect.
+
+  A row whose fields are all at their defaults is skipped without a warning. A row that names an object the source
+  does not hold gives `a context override of object '<id>' names no object of '<name>' and is dropped` when the
+  file opens, and the file's other rows are unaffected. A damaged row never fails the open. The warnings are
+  bounded: each reason gets `WARNINGS_PER_REASON` (20) lines, then one line
+  `and N more context overrides are dropped: <reason>` counts the rest. A file that holds more than
+  `MAX_OVERRIDE_ROWS` rows gives one line, `the file holds more than 100000 context overrides; the rest are
+  dropped`, and its rows past the cap are not read.
+- **Stored change report (T-156).** A report that fails its checks is dropped, with the warning `the change report
+  of '<name>' is dropped: <reason>`, and its source keeps no last report. The checks are: a list longer than
+  `MAX_REPORTED_CHANGES` (2 000) entries; a count that is not a whole number from 0 to `REPORT_COUNT_MAX` (10^9);
+  an anchor that is not three finite numbers, or has a coordinate of more than `ANCHOR_MAX_M` (10^8 m) in
+  magnitude, so that its float32 wire value stays finite; an id, key or subclass that is not text. A NaN token
+  anywhere in the file refuses the whole file, as the reader does for every row.
 - **Shapes.** A blob's shape is a list of non-negative integers, never booleans. Its byte count is computed
   with Python integers before anything is reshaped, so a shape cannot overflow or wrap.
 - **Replacement.** The new project is built completely and replaces the session's project only then. A refused
@@ -303,6 +347,7 @@ Every refusal is `E_BAD_PARAMS` with one of these messages, unless noted. `<name
 | import: the group folder is held by another program | `E_BAD_PARAMS`, `could not copy into the project's working store: the folder is in use by another program` |
 | import: a source over the caps | a warning, not a refusal: `'<name>' is larger than a project file can hold (<limit>), so the project cannot be saved with it` |
 | import: a file GDAL lists beside an input that the table does not hold, or outside its folder | `E_BAD_PARAMS`, `'<file>' beside '<name>' changes how it is read, and a project file cannot hold it` |
+| `context.override` for an object with no override, when the project already holds `MAX_OVERRIDE_ROWS` (100 000) | `E_BAD_PARAMS`, `the project holds 100000 context overrides, the most it keeps; clear one first`; nothing changes (T-156) |
 | import: a file the raster driver refuses (for example, a VRT under a `.tif` name, or a GeoTIFF under a `.png` name) | `E_BAD_PARAMS`, `'<name>' is not a readable raster: <the library's reason>` (`image` for an image) |
 | open: a working copy whose GDAL list holds a file the store does not hold beside it | a warning, the source unavailable: `'<name>' is not available: '<name>' lists a file beside it that the project does not hold` |
 | import: an alias path over 259 characters on Windows | `E_BAD_PARAMS`, `'<name>' has too long a name for the project's working store` |
@@ -364,6 +409,11 @@ large for the reader), "a value is not valid", "a required field is missing", "t
   covers the same ground after a reopen.
 - **Re-read differs.** When the re-read yields objects that are added, changed or removed, the source opens with
   them and the warning `'<name>': the reader now reads N objects differently than when it was imported`.
+- **Context files re-read differently (T-156).** A context source (buildings, vegetation, water) whose re-read
+  changes objects raises instead `'<name>' was read differently by this version: N added, N changed, N removed.
+  See its changes in the Layers panel.` Its change report is stored and the project opens unsaved. An override on
+  an object that is gone is dropped, and the report lists it as orphaned. Terrain, imagery and provider sources keep
+  the warning above.
 
 ## Privacy
 

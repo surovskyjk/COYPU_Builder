@@ -17,12 +17,15 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import unicodedata
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
 import numpy as np
 
+from coypu_builder.domain.buildings import MAX_HEIGHT_M, MIN_HEIGHT_M
+from coypu_builder.domain.model.ids import EntityId
 from coypu_builder.domain.sources import MAX_ATTRIBUTE_NAME_LEN, SourceKind
 
 MAX_FEATURES = 250_000  # per source, counted after classification
@@ -89,6 +92,49 @@ class ContextFeature:
     @property
     def vertex_count(self) -> int:
         return len(self.coords)
+
+
+NOTE_MAX = 200  # an override's note, in characters (T-156)
+REFUSED_CATEGORIES = frozenset({"Cc", "Zl", "Zp"})  # a control, a line or a paragraph separator
+BIDI_CONTROLS = frozenset(range(0x202A, 0x202F)) | frozenset(range(0x2066, 0x206A))
+
+
+def refused_character(character: str) -> bool:
+    """True for a character no user text may hold: a control, a line or paragraph separator, or a bidi
+    control. The handler's text check and the file reader's note check both use this one function (F9)."""
+    return unicodedata.category(character) in REFUSED_CATEGORIES or ord(character) in BIDI_CONTROLS
+
+
+@dataclass(frozen=True)
+class ObjectOverride:
+    """The user's decision about one context object (T-156): hidden, or a height for a building, and a note.
+    All three at their defaults is no override at all; the project holds none for such an object."""
+
+    object_id: EntityId
+    source_id: str
+    hidden: bool = False
+    height_m: float | None = None  # buildings only; MIN_HEIGHT_M <= h <= MAX_HEIGHT_M
+    note: str = ""
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.hidden, bool):
+            raise ValueError("hidden must be true or false")
+        if self.height_m is not None:
+            height = self.height_m
+            if isinstance(height, bool) or not isinstance(height, (int, float)):
+                raise ValueError("height_m must be a number")
+            if not (math.isfinite(height) and MIN_HEIGHT_M <= height <= MAX_HEIGHT_M):
+                raise ValueError(
+                    f"height_m must be between {MIN_HEIGHT_M:g} and {MAX_HEIGHT_M:g} metres, got {height}"
+                )
+        if not isinstance(self.note, str) or len(self.note) > NOTE_MAX:
+            raise ValueError(f"the note must be text of at most {NOTE_MAX} characters")
+        if any(refused_character(character) for character in self.note):
+            raise ValueError("the note must not hold a control, line or bidirectional control character")
+
+    @property
+    def is_default(self) -> bool:
+        return not self.hidden and self.height_m is None and self.note == ""
 
 
 @dataclass(frozen=True)

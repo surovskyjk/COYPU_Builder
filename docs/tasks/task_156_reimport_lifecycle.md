@@ -477,3 +477,305 @@ gis-only.
 - Provider context sources keep "ghost" overrides until A2 makes them snapshots.
 - The report carries no per-object override marker, so Part B joins it with `context.overrides`.
 - `context.override` replaces an object's whole override, so Part B sends the full state each time.
+
+## Part B launch notes (architect, 2026-12-08): B1 now, B2 after A2
+
+Part B is split in two, like Part A:
+- **B1, now:** the client side of A1. It covers re-import of file sources, the report dialog, the Inspector's
+  override controls, the hidden-objects list and the status line. Its acceptance criteria are B1, B2 and B4.
+- **B2, after A2:** re-import of provider sources (the confirmation that names the server), unavailable
+  sources in the Layers panel (F60, criterion B3) and the snapshot date ("OSM data of …").
+
+**B1's base** is main `c3d43be` (T-154 done) plus A1's backend as it stands after its fix round 1. A1's wire
+contract is final, with the amendments recorded under its fix round. If A1's re-review leads to another fix
+round, the architect relays any change that reaches the wire.
+
+### B1 decisions
+
+1. **Re-import… in the Layers panel.**
+   - **Which rows:** a context or terrain source whose origin is files. Provider sources get the action in B2.
+     Imagery is out of scope.
+   - **The flow:**
+     - a native file dialog, filtered to the source's format (the extensions from `import.formats`);
+     - then the import dialog in re-import mode: the existing re-import choice is set to that source and
+       locked, and the kind and settings are filled from `source.get`.
+   - **The row actions** live where the row's existing actions are, by the same mechanism.
+2. **The overrides before a re-import.**
+   - Before the run, the client reads `context.overrides {source_id}` and keeps the result for that run.
+   - The report shows each orphaned override with what it was: "hidden", "height 15.0 m", and its note.
+   - **"Changes…" later** has only the ids, so it shows one line: "<n> of your changes were on removed objects
+     and were dropped with them."
+3. **The report dialog** (`change_report_dialog.gd`).
+   - **The window:** a window that does not block the rest of the app, so it can stay open while the user
+     flies from item to item. It is sized to its content and capped at 80 % of the window.
+   - **The summary line:** "12 added, 3 changed, 1 removed, 2 140 unchanged". Group thousands the way the rest
+     of the UI does. If no helper exists, use a space.
+   - **The tabs:** Added, Changed and Removed, each with its count in its title.
+   - **Each item:** "<subclass> · <key>". A key longer than 40 characters is cut with "…", and the full key is
+     in the tooltip.
+   - **Changed items that carry an override** end with "· your change". This is plain text, with no icon
+     glyph.
+   - **"List truncated at 2 000"** shows under the tabs when `truncated` is true.
+   - **"Your changes to removed objects"** comes after the tabs (decision 2).
+   - **Fly-to:**
+     - A double-click on an item, or Enter on the focused item, flies to it (decision 4).
+     - An item whose anchor is `None` (an object found removed when the project was opened) cannot be flown
+       to. Its tooltip says "Its position is not known: it was found removed when the project was opened."
+   - **"Changes…"** in the Layers panel opens the dialog from `source.changes`. It is enabled only when a
+     report exists. Find that out when the menu opens, never per frame.
+   - **After a re-import:**
+     - with changes, the dialog opens on its own, and the status line reads "'<name>' re-imported: 12 added,
+       3 changed, 1 removed.";
+     - without changes, no dialog opens, and the status line reads "'<name>' re-imported: no changes."
+4. **Flying to an anchor.** The orbit camera follows the train today, so a fly-to holds it instead.
+   - **`OrbitCamera` gains a held focus:**
+     - fly-to switches to the orbit camera and sets the held focus to the anchor;
+     - the existing damping eases the camera there, which is the flight;
+     - the distance is the current one, clamped to 80–400 m.
+   - **Following resumes** on `focus_station`, on a camera mode change, or with a new input action
+     `camera_follow_train`. Bind it to F if F is free in `project.godot`; otherwise report the key you chose.
+   - **The status line** says "Camera held at the object. Press F to follow the train again." Name the key the
+     action is bound to.
+   - **Added and changed items** are then selected as if picked. The object is found by id in the loaded
+     tiles. If its tile is still streaming, select it once the tile arrives, waiting at most 10 s. After that,
+     the status line says the object is not in a loaded tile.
+   - **A removed item** shows a marker at its anchor for 5 s: a simple unshaded vertical pin, built from the
+     anchor alone.
+   - The client computes no geometry: every position comes from the backend's anchor.
+5. **The Inspector's context card.**
+   - **"Hide this object"** is a toggle.
+     - The object stays selected while hidden, so the user can show it again straight away.
+     - The card says "Hidden by you."
+   - **"Override height…"** is for buildings only. It opens a small dialog with:
+     - a metres field, validated against client constants that mirror `MIN_HEIGHT_M` = 2.0 and
+       `MAX_HEIGHT_M` = 400.0 of `domain/buildings.py`, with a comment naming them;
+     - a note field of at most 200 characters, which refuses control, line-break and bidirectional
+       characters as the backend does;
+     - if the backend still refuses, its message is shown as it is.
+   - **The card's sentence:** "Height 15.0 m: set by you (computed 12.0 m from the number of floors)." Phrase
+     the computed rule the way the card already words the rules.
+   - **"Reset"** clears the height and keeps `hidden` and the note. `context.override` replaces the whole
+     override, so the client always sends all three fields.
+6. **"Hidden objects…" in the Layers panel.**
+   - It is enabled for a context source while it has hidden objects. It lists them from
+     `context.overrides {source_id}`.
+   - **Each entry:** the note, or "Object <first 8 characters of the id>" when there is none, with a "Show
+     again" button.
+   - There is no fly-to here: overrides carry no anchor.
+7. **Parallel work.** T-155 C is changing `context_field.gd`, `context_tile.gd`, `session.gd`, `main.gd` and
+   `ui_shell.gd` at the same time. Keep your edits there small and additive: new functions and signals, no
+   moved or reformatted code. The architect merges the two.
+8. **Tests.**
+   - **Unit:**
+     - the dialog's lists, tab counts, cut keys, the "· your change" marker, the truncation line and the
+       orphaned list;
+     - items without an anchor;
+     - the held focus and its release;
+     - the height validation;
+     - the full-state override sends.
+   - **Integration** against the real backend with synthetic files:
+     - criterion B1: re-import a changed buildings file, get the right counts and lists, and double-click to
+       fly to an added building and select it;
+     - criterion B2: through real input events, hide a building and check its mesh is gone; override a height
+       and check the Inspector's sentence; then reset it.
+   - **The full isolated client suite:** executed equals declared, with 0 orphans.
+   - **Report screenshots** of the report dialog and the Inspector card in both presets, taken windowed, for
+     the reviewer.
+
+## Part A1 fix round 1 re-review (Sonnet, 2026-12-08): PASS WITH FINDINGS, and the decisions for fix round 2
+
+Decision items 1 to 13 are met, measured on the real `project.open` and `import.run` paths. Every earlier
+surviving mutant is killed.
+
+| Case | Round 0 | Round 1 |
+|---|---|---|
+| A 1 000 000-row file opens with | 100 001 warnings, an 11.3 MB reply, a 518 MB peak | 22 warnings, a 2.8 KB reply, a 145 MB peak |
+| `project.get` and `project.save` carry | 11.3 MB (`project.get`) | about 2.8 KB each |
+| 250 000 changed objects are described in | 1.83 s | 0.33 s |
+
+**Suites:** 2 696 passed with gis and mcp, and 2 608 gis-only.
+
+One new defect comes from the F4 fix, and the rest are test gaps.
+
+1. **A removed terrain object's height is read cheaply from its own samples (finding 1).**
+   - **The problem:** `_own_height_at` builds the removed sheet's whole surface, a Delaunay triangulation for
+     points, on the event loop. Dropping 4 LAS sheets of 200 000 points took 12.8 s, against 0.09 s in round 0.
+   - **The rule now:** the height is the median height of the 16 samples nearest the object's centre in plan,
+     from the object's own payload:
+     - the points of a point sheet;
+     - the vertices of a TIN;
+     - the cells of a grid, leaving out nodata.
+     - One `argpartition` pass, O(n), with no surface and no triangulation.
+   - **The fallback** when no sample is finite: the new stack's height at the centre, as in round 0. If that is
+     not finite either, the anchor is `None`, because the contract says "None when not known". Never use a
+     height of 0.
+   - **Tests:**
+     - a spy shows that `surface_for_source` is never called for a removed object;
+     - the reviewer's sheet still gives y = 107.0;
+     - a grid with nodata at its centre takes the stack's height;
+     - with no height from either, the anchor is `None` (this kills F4b).
+   - **Report** the reviewer's 4 × 200 000-point case (`changes_of` and the whole re-import) and a single
+     1 000 000-point sheet. `changes_of` must come within twice round 0's time.
+2. **The "context files only" rule is pinned end to end (finding 2).** Add one `project.open` test each for a
+   terrain source and a provider source that re-read differently: the old REREAD warning, no stored report, and
+   `dirty` false. This kills C7.
+3. **Close the test gaps in the new bounds (finding 3).**
+   - **N2d2 and N2d3:** pin the bounded read of `id` and `parent`. Use sqlite3's trace callback to check that
+     each column is read through `substr` with its bound. A long value is refused either way, so a test on the
+     result cannot see the difference.
+   - **N2a:**
+     - a 256-byte id is not refused as too large (it then names no object);
+     - a 2 048-byte `data` is read.
+   - **N3d:** the writer cap counts the overrides of every source. Test it with two sources.
+   - **N3c:** an all-defaults call for an object without an override is accepted at the cap and creates
+     nothing.
+   - **N4c:** a count of exactly 10**9 is accepted.
+   - **N4f2:** 2 001 orphaned entries drop the report.
+   - **N4l:** a report the codec refuses gives exactly one warning.
+   - **N5b:** a note holding U+2066 to U+2069 is refused.
+   - **N9:** a row whose check raises an unexpected error is dropped as "not valid", and the open succeeds.
+     Monkeypatch the check.
+   - **N10:** the label of an id that is not valid text shows the replaced text.
+   - **F5a and F5c:** the describe spy covers `added` and `removed` too.
+   - **Report** the mutation table again for these, with SHA-256 restores.
+4. **A stored anchor stays within float32 (finding 4).**
+   - `_checked_report` refuses an anchor component whose magnitude is over 1e8 m, so the wire value stays
+     finite. Test it with 1e300.
+   - A `NaN` token refuses the whole file. That is the reader's global rule for non-finite tokens, and it stays.
+5. **Column types (finding 5):** accepted. An integer id names no object, and valid JSON stored as a BLOB is a
+   valid override.
+6. **The documents (finding 6).**
+   - In the `context.override` MethodSpec: the refusal at 100 000 overrides.
+   - In the `source.changes` summary: name `orphaned_count`.
+   - In `project-file.md`:
+     - the wording of the dropped-row line;
+     - the "and N more context overrides are dropped: <reason>" line;
+     - the "names no object" line;
+     - the more-than-100 000 line;
+     - the full list of dropped-row reasons, including "nests too deeply" and "a number is not finite".
+   - Regenerate `ipc.md`.
+7. **Accepted as they are:**
+   - the bound is per source, so 256 sources give at most about 1.3 MB of warnings (finding 7);
+   - the redundant type checks in `_checked_report` stay as a second guard, and their mutants are equivalent
+     (finding 8).
+
+## Part A1 fix round 2 re-review (Sonnet, 2026-12-08): PASS WITH FINDINGS, and the decisions for fix round 3
+
+The re-review of fix round 2 passed with findings.
+- Every fix-1 finding is closed or accepted.
+- The LAS path costs 1.25–1.3 × round 0.
+- 41 of the reviewer's 47 mutants were killed.
+
+One new defect needs a short third round before the merge.
+
+1. **A removed grid's anchor reads a window, not the whole grid.**
+   - **The defect.** `_own_samples` materialises every finite cell of a removed `TerrainGrid`, and each closure keeps its array until the whole report is described. Six removed 1 500 × 1 500 sheets add 395 MB and stall the loop for 1.09 s. The importer allows 100 M cells per object, so nothing bounds the total.
+   - **The rule.** The query point's cell is found by index arithmetic. Square windows around it grow (radius 2, 4, 8, …, clamped to the grid) until they hold at least 16 finite cells whose 16th nearest distance is no more than the window's inscribed radius. The answer is then exactly the 16 nearest finite cells.
+   - **Lifetime.** The samples are built inside the height function and released after each object. Point sheets and TINs keep the payload's own array by reference.
+   - **An all-nodata grid.** It reaches the whole grid in O(log) steps and falls back to the stack's height, then to no anchor.
+   - **Prove it.** Remeasure the reviewer's case (one and six removed 1 500 × 1 500 sheets): time and working-set growth.
+2. **NaN heights in samples.** The median skips them (`np.nanmedian` over the finite ones), and a sample set with no finite height falls back as an empty one does.
+3. **The provider split is pinned at the call site.** A test opens a BUILDINGS provider source, a stub of the CUZK buildings provider with no network, through the real open, and asserts no change report and `dirty` false. The reviewer's mutant C7p must be killed.
+4. **Boundary tests.**
+   - A removed point sheet with fewer than 16 samples (R2j).
+   - A removed TIN (R2m).
+   - Anchors at -1e300, exactly 1e8 (kept) and just above 1e8 (dropped) (R2n, R2o).
+   - The e2e anchor test's tolerance is tightened, or its data is made tie-free.
+   - The vacuous first assertion of the 256-byte id test goes.
+5. **Docs.** project-file.md: "a number is not finite" is given for a NaN token only. Infinite values give "a value is out of range".
+
+## Part B1 review (Sonnet, 2026-12-08): FAIL, and the decisions for fix round 1
+
+The review returned FAIL with small fixes.
+- The code follows the A1 wire shapes, every new script has its `.uid`, and the shared files were edited small and additively.
+- The two new windows take no preset theme, and the tests that guard most of the new behaviour cannot fail.
+
+**Decisions**
+
+1. **The change report and Hidden objects windows are themed.**
+   - Both become `AcceptDialog`s, like the other dialogs, with OK as "Close".
+   - The report stays non-blocking (`exclusive = false`), so the user can fly from item to item.
+   - Both preset themes gain the styling of every control the two windows use (`ItemList`, `TabBar`/`TabContainer`), so no surface keeps Godot's default look.
+   - A test checks, in both presets, that each window draws on the preset's dialog panel, and that its text meets 4.5:1 against that panel. The ratio is computed from the theme colours.
+2. **Keyboard.**
+   - Esc closes both windows.
+   - The `camera_follow_train` action (F) works while the report has focus. The window forwards it to the same path the 3D view uses.
+   - Enter confirms the height dialog: `register_text_enter` on both fields.
+3. **The selection tint follows the object, not its index.**
+   - When a tile is replaced, the highlight is resolved again by the object's id.
+   - When the object is no longer drawn (for example, just hidden), no other object is tinted.
+4. **No double import.** `_run_import` sets `_import_running` and disables the buttons before it awaits the overrides. A second activation during that wait sends nothing.
+5. **The height dialog keeps its OK button on screen.**
+   - The error label gets a minimum width, so the dialog does not grow off screen.
+   - A windowed screenshot after an error shows the button.
+6. **The Layers menu has no async race.** A request token drops a stale resume. The menu, and every action it offers, carry the source id they were built for.
+7. **The report window does not cover the object.**
+   - It sits at the right edge of the 3D view, inset 16 px, about 420 px wide.
+   - Its height is its content's, capped at 60 % of the view.
+   - The view's centre, where a fly-to puts the object, stays clear.
+8. **The tests guard the behaviour.** Each of the reviewer's surviving mutants must be killed by a fast unit test, not only by the live test: R1–R6, R11, R12.
+   - The unit tests drive the real controls (the buttons, the height dialog, the Hidden objects list) and assert the requests sent through the Session request override.
+   - The 10 s wait and the 5 s pin are tested through an injectable clock, not by reading the constants.
+9. **The re-import says what it is.**
+   - The dialog title is "Re-import “<name>”" and the primary button is "Re-import".
+   - "Import as" is locked with the source.
+   - The settings help text speaks of a re-import.
+   - `begin_reimport` refuses while a run is in flight.
+10. **Wording on the card.**
+    - "Reset" becomes "Reset height", because it keeps hidden and the note.
+    - A note the user wrote shows on the card.
+    - The Inspector buttons keep the docked panels' `FOCUS_NONE` convention.
+11. **Small items.**
+    - Revert the unrelated reformatting of `THINNED_MESSAGE`.
+    - Reuse the picker's source-name helper rather than duplicating it.
+    - The removed-object pin keeps at least about 6 px of width on screen at the held distance (its width scales with the camera distance; the client sizes a marker, not geometry the backend owns).
+    - The per-frame scans stay for now. Note them in the code as O(objects) with no index.
+
+## Part A1 fix round 3 re-review (Sonnet, 2026-12-09): PASS WITH FINDINGS; A1 accepted by the architect
+
+- **The window rule is exact.** Fuzzing gave 0 mismatches over about 101 000 tie-free queries (strips, holes, corner-only and all-nodata grids, infinities).
+- **The cost is real and bounded.** The reviewer's own probe gives 0.00 s and +0 MB for one and for six removed 1 500 × 1 500 sheets (round 2: 0.19 s and +137 MB, then 1.09 s and +395 MB), and the whole re-import fell by the same amount.
+- **The extremes.** A 100 M-cell grid with a single finite cell in a corner takes 1.43 s and +96 MB. An all-nodata one takes 1.28 s and falls back to the stack's height.
+- **The other claims hold.** C7p is killed, and so are R2j, R2m, R2n and R2o. The docs are right, and the LAS path is unchanged.
+- **Mutants.** The reviewer ran 45: 36 were killed and 9 survived, 3 of them equivalent.
+- **Suites.** The full suite passed, 2 734 green.
+
+**Carried into Part A2** (test and memory items, with no wrong answer in the code):
+1. **Pin the window rule's east side and the short grids.** Mirror the constructed west-edge case to the east edge (x = 20 − 9.02). Add a removed grid with 1 to 15 finite cells, and a thin strip grid. These kill W4, W7 and W18.
+2. **Keep the window's memory constant.** Keep a running top 16 over row bands instead of collecting every finite cell of the final window. Today a 6 000 × 6 000 grid with a nodata hole of radius 1 500 around its centre costs 0.85 s and +512 MB.
+3. **Pin the window's locality.** A test counts the window steps: 2 on a dense grid, and about 11 for an all-nodata 4 096 × 4 096 grid.
+
+## Part B1 re-review after fix round 1 (Sonnet, 2026-12-09): FAIL, and the decisions for fix round 2
+
+The re-review after fix round 1 returned a narrow FAIL.
+- **Closed:** theming (5.10:1 at the lowest), Esc and F, the tint by id, the import guard, the menu token, the height dialog, the re-import title and lock, "Reset height" with the note, the pin width, and all 17 claimed mutants.
+- **New:** the switch to `AcceptDialog` added one layout blocker.
+
+1. **The report is laid out right at first open.**
+   - The cause: autowrap labels with no width report an inflated minimum height on the first pass, and `wrap_controls = false` keeps it. The margin ends up 1 527 px tall in a 380 px window, the Close button covers the list, and lines are clipped.
+   - Every autowrap label in both windows gets a minimum width of about 300 px.
+   - `LIST_MIN_HEIGHT_PX` drops to about 60.
+   - The orphaned block sits in a capped ScrollContainer.
+   - The Hidden objects dialog gets the same treatment.
+   - A headless test opens each window with a realistic set, waits two frames, and asserts that the margin is no taller than its combined minimum plus 4 px. A second test asserts that an 80-item list scrolls inside the window.
+   - Windowed first-open shots, without any resize, in both presets.
+2. **The report docks in the free area of the view.**
+   - It docks between the docked and floating panels (the shell's `chrome_rects`), never over the Inspector or the ribbon.
+   - In Sandbox the 3D view is full-bleed, so `view_rect()` alone is not enough.
+   - A test covers each preset's layout.
+3. **A locked file re-import offers only files.**
+   - "Online source" is hidden.
+   - The Source intro and the Import-as note speak of the re-import.
+   - A provider re-import is Part B2.
+4. **The wiring is tested.** These mutants must be killed by tests:
+   - F6: a rebuilt tile tinted by a stale index in `_install`;
+   - F8b: Import's button not disabled while the run goes;
+   - F12: the report centred instead of placed;
+   - F13: the shell not passing the view;
+   - F16: the pin not scaling.
+5. **Small items.**
+   - The height dialog refuses a non-finite value such as `1e999` before range checks.
+   - Its note placeholder fits the dialog.
+   - Both themes give ItemList a visible focus and cursor style, with at least 3:1 against the list panel.
+   - The report opens with focus on its list, not on Close, so a stray Enter does not dismiss it.
+   - The linear `_index_of_highlight` scan is accepted for this task.

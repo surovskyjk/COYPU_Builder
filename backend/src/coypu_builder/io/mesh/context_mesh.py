@@ -93,6 +93,7 @@ class DrapedFeature:
     source_id: str
     feature: ContextFeature
     heights: np.ndarray  # float64 (n,), one per vertex of `feature.coords`
+    height_override: float | None = None  # the user's building height (T-156); None = the computed one
 
 
 @dataclass(frozen=True, eq=False)

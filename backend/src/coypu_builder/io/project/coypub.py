@@ -26,7 +26,7 @@ import time
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager, nullcontext
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -34,16 +34,20 @@ from typing import Any
 import numpy as np
 
 from coypu_builder import __version__
+from coypu_builder.domain.context import CONTEXT_KINDS, ObjectOverride, refused_character
 from coypu_builder.domain.crs import BasePoint, ProjectCRS
 from coypu_builder.domain.geometry.alignment import Alignment
 from coypu_builder.domain.kinematics.run import KinematicsRun, Stop
 from coypu_builder.domain.model.trainset import Trainset
 from coypu_builder.domain.sources import (
+    MAX_REPORTED_CHANGES,
     BBoxClip,
+    ChangeReport,
     CorridorClip,
     FileOrigin,
     ProviderOrigin,
     SourceDataset,
+    SourceKind,
 )
 from coypu_builder.io.project import codec, migrations
 from coypu_builder.io.project import store as project_store
@@ -58,6 +62,20 @@ REQUIRED_TABLES = ("project", "entity", "blob", "source_dataset", "source_file")
 STOPS_ROW_ID = "stops"
 MAX_JSON_DEPTH = 64
 MAX_SOURCES = 256  # a file with more sources is refused, so a crafted file cannot cause many provider fetches
+OVERRIDE_KIND = (
+    "context_override"  # the entity kind of an object override: its id is the object's GUID (T-156)
+)
+MAX_OVERRIDE_ROWS = 100_000  # the rest of a file's override rows are dropped with one warning
+MAX_OVERRIDE_ROW_BYTES = (
+    2_048  # a row's JSON; a valid one is a few hundred bytes (its note is 200 characters)
+)
+OVERRIDE_FIELDS = frozenset({"hidden", "height_m", "note"})
+OVERRIDE_ID_BYTES = 256  # an override's object id and source id are read up to this many bytes (F2)
+WARNINGS_PER_REASON = 20  # the lines a reason gets in a warning list; the rest become one summary line (F1)
+REPORT_COUNT_MAX = 10**9  # the largest count a stored change report may hold (F8)
+ANCHOR_MAX_M = (
+    1e8  # the largest coordinate an anchor may hold: a float32 wire value stays finite (round 2, item 4)
+)
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 ClipRegion = CorridorClip | BBoxClip
 
@@ -110,11 +128,13 @@ class StoredSource:
     resolution_m: float | None = None
     files: tuple[StoredFile, ...] = ()  # a file source's inputs, then their companions (A2 decision 1)
     shown: bool = True  # False while the user hides the source (T-157); a file without the key shows it
+    changes: ChangeReport | None = None  # the source's last change report (T-156); None when it has none
 
 
 @dataclass(frozen=True)
 class ProjectDocument:
-    """A project as the file holds it: plain domain values, keyed by their ids."""
+    """A project as the file holds it: plain domain values, keyed by their ids. `overrides` are the object
+    overrides by object GUID; `override_warnings` name the rows that were dropped on read (T-156)."""
 
     project_id: str
     name: str
@@ -127,6 +147,9 @@ class ProjectDocument:
     trainsets: dict[str, Trainset]
     stops: tuple[Stop, ...]
     sources: dict[str, StoredSource]
+    overrides: dict[str, ObjectOverride] = field(default_factory=dict)
+    override_warnings: tuple[str, ...] = ()
+    report_warnings: tuple[str, ...] = ()  # the stored change reports the reader dropped (F8)
 
 
 def now_iso() -> str:
@@ -248,7 +271,8 @@ def _insert_rows(conn: sqlite3.Connection, document: ProjectDocument, saved_at: 
         dataset_value = _names_only(stored.dataset)
         dataset, dataset_blobs = codec.encode(dataset_value, prefix=f"{source_id}/")
         clip, clip_blobs = codec.encode(dataset_value.settings.clip, prefix=f"{source_id}/clip/")
-        if dataset_blobs or clip_blobs:
+        changes, changes_blobs = codec.encode(stored.changes, prefix=f"{source_id}/changes/")
+        if dataset_blobs or clip_blobs or changes_blobs:
             raise TypeError("a source record holds no arrays")
         data = {
             "dataset": dataset,
@@ -257,6 +281,7 @@ def _insert_rows(conn: sqlite3.Connection, document: ProjectDocument, saved_at: 
             "shown": stored.shown,
         }
         data["clip"] = clip
+        data["changes"] = changes
         _insert(
             conn,
             "INSERT INTO source_dataset (id, data) VALUES (?, ?)",
@@ -264,6 +289,9 @@ def _insert_rows(conn: sqlite3.Connection, document: ProjectDocument, saved_at: 
         )
         for ordinal, file in enumerate(stored.files):
             _insert_file(conn, source_id, ordinal, file)
+    for object_id, override in document.overrides.items():
+        data = {"hidden": override.hidden, "height_m": override.height_m, "note": override.note}
+        _entity_row(conn, object_id, OVERRIDE_KIND, override.source_id, data, {})
 
 
 def _write_database(target: Path, document: ProjectDocument, saved_at: str) -> None:
@@ -472,7 +500,9 @@ def _decode_entities(conn: sqlite3.Connection, name: str, blobs: dict[str, np.nd
     runs_raw: list[tuple[str, str | None, Any]] = []
     trainsets: dict[str, Trainset] = {}
     stops: tuple[Stop, ...] = ()
-    for row_id, kind, parent, text in conn.execute("SELECT id, kind, parent, data FROM entity").fetchall():
+    # The override rows are not read here: `_decode_overrides` reads them, and drops a damaged row (F2).
+    rows = conn.execute("SELECT id, kind, parent, data FROM entity WHERE kind <> ?", (OVERRIDE_KIND,))
+    for row_id, kind, parent, text in rows.fetchall():
         data = _parse_json(name, "entity", text)
         with _refusing(name, "entity"):
             if kind == "alignment":
@@ -635,13 +665,185 @@ def _check_source_files(name: str, dataset: SourceDataset, files: tuple[StoredFi
             raise _damaged(name, "source_file", "two files beside an input file have the same type")
 
 
+class _ReportRefused(Exception):
+    """A stored change report the reader drops. Its message is the reason."""
+
+
+def _checked_report(raw: Any) -> ChangeReport:
+    """A stored change report, checked before it is kept (F8): lists within the limit, counts whole numbers
+    from 0 to REPORT_COUNT_MAX, anchors of three finite numbers, and text ids and subclasses."""
+    try:
+        report = codec.decode(ChangeReport, raw)
+    except Exception:  # the codec's own refusal is not shown: its text may echo the file
+        raise _ReportRefused("it does not read as a change report") from None
+    lists = (report.added, report.changed, report.removed)
+    if any(len(items) > MAX_REPORTED_CHANGES for items in (*lists, report.orphaned_overrides)):
+        raise _ReportRefused("a list is longer than the limit")
+    counts = (report.added_count, report.changed_count, report.removed_count, report.unchanged_count)
+    if not all(
+        type(count) is int and 0 <= count <= REPORT_COUNT_MAX for count in (*counts, report.orphaned_count)
+    ):
+        raise _ReportRefused(f"a count is not a whole number from 0 to {REPORT_COUNT_MAX}")
+    if type(report.truncated) is not bool:
+        raise _ReportRefused("its truncated flag is not true or false")
+    for item in (*report.added, *report.changed, *report.removed):
+        if not isinstance(item.key, str) or not isinstance(item.id, str):
+            raise _ReportRefused("an object's key or id is not text")
+        if item.subclass is not None and not isinstance(item.subclass, str):
+            raise _ReportRefused("an object's subclass is not text")
+        if item.anchor is not None and not all(
+            math.isfinite(value) and abs(value) <= ANCHOR_MAX_M for value in item.anchor
+        ):
+            raise _ReportRefused(f"an anchor is not three finite numbers of at most {ANCHOR_MAX_M:g} m")
+    if not all(isinstance(identifier, str) for identifier in report.orphaned_overrides):
+        raise _ReportRefused("an orphaned override is not text")
+    return report
+
+
+class _OverrideRow(Exception):
+    """A `context_override` row the reader drops. Its message is the reason, never the row's text."""
+
+
+def shown_id(object_id: Any) -> str:
+    """An object's GUID as a warning names it: at most 80 printable characters."""
+    text = object_id if isinstance(object_id, str) else ""
+    return text[:80] if text.isprintable() else "(not printable)"
+
+
+class BoundedWarnings:
+    """Warnings with at most WARNINGS_PER_REASON lines for each reason. A further row with the same reason is
+    counted, and one summary line closes that reason: a crafted file cannot make the warnings of an open large
+    (F1). `noun` names what was dropped, in the summary line."""
+
+    def __init__(self, noun: str) -> None:
+        self._noun = noun
+        self._lines: list[str] = []
+        self._kept: dict[str, int] = {}
+        self._more: dict[str, int] = {}
+
+    def add(self, reason: str, line: str) -> None:
+        kept = self._kept.get(reason, 0)
+        if kept < WARNINGS_PER_REASON:
+            self._kept[reason] = kept + 1
+            self._lines.append(line)
+        else:
+            self._more[reason] = self._more.get(reason, 0) + 1
+
+    def lines(self) -> tuple[str, ...]:
+        summaries = tuple(
+            f"and {count} more {self._noun} are dropped: {reason}" for reason, count in self._more.items()
+        )
+        return (*self._lines, *summaries)
+
+
+def _column(raw: Any, limit: int, what: str) -> str:
+    """One column of an override row, as strict UTF-8 and at most `limit` bytes (F2). A longer value is not
+    read past its bound, and a value that is not text makes the row a damaged one."""
+    if not isinstance(raw, (bytes, bytearray)):
+        raise _OverrideRow("the row is not a valid override")
+    if len(raw) > limit:
+        raise _OverrideRow(f"its {what} is too large")
+    try:
+        return bytes(raw).decode("utf-8")
+    except UnicodeDecodeError:
+        raise _OverrideRow("the row is not valid text") from None
+
+
+def _shown_raw_id(raw: Any) -> str:
+    """An override's object id as a warning names it, decoded with replacement for bytes that are not text."""
+    if not isinstance(raw, (bytes, bytearray)):
+        return "(not printable)"
+    return shown_id(bytes(raw[: OVERRIDE_ID_BYTES + 1]).decode("utf-8", errors="replace"))
+
+
+def _override_row(object_id: str, parent: str, text: str, sources: dict[str, StoredSource]) -> ObjectOverride:
+    """One override row, checked as `ObjectOverride` checks it: the exact fields, a context source, a height
+    only for a building, a note of plain text, and the value ranges. The JSON has the file's own limits."""
+    if _json_too_deep(text):
+        raise _OverrideRow("its data nests too deeply")
+    try:
+        value = json.loads(text, parse_constant=_no_nan)
+    except _NonFinite:
+        raise _OverrideRow("a number is not finite") from None
+    except (TypeError, ValueError, RecursionError):
+        raise _OverrideRow("its data is not valid JSON") from None
+    if not isinstance(value, dict) or set(value) != OVERRIDE_FIELDS:
+        raise _OverrideRow("its fields are not the override's fields")
+    if not isinstance(parent, str) or parent not in sources:
+        raise _OverrideRow("its source is not in the project")
+    kind = sources[parent].dataset.kind
+    if kind not in CONTEXT_KINDS:
+        raise _OverrideRow("its source is not a context source")
+    height = value["height_m"]
+    if height is not None and kind is not SourceKind.BUILDINGS:
+        raise _OverrideRow("only a building takes a height")
+    note = value["note"]
+    if isinstance(note, str) and any(refused_character(character) for character in note):
+        raise _OverrideRow("its note holds a control, line or bidirectional control character")
+    try:
+        return ObjectOverride(object_id, parent, value["hidden"], height, note)
+    except (TypeError, ValueError, OverflowError):
+        raise _OverrideRow("a value is out of range") from None
+
+
+def _decode_overrides(
+    conn: sqlite3.Connection, sources: dict[str, StoredSource]
+) -> tuple[dict[str, ObjectOverride], tuple[str, ...]]:
+    """The object overrides of the file, by object GUID, and the warnings for the rows dropped (T-156).
+
+    At most MAX_OVERRIDE_ROWS rows are read, one at a time, and each column only up to its bound (F2): a
+    damaged row costs its own warning and nothing more, and never fails the open. A row that sets every field
+    to its default is no override, so it is skipped without a warning (F11). The warnings are bounded (F1)."""
+    cursor = conn.execute(
+        "SELECT substr(CAST(id AS BLOB), 1, ?), substr(CAST(parent AS BLOB), 1, ?), "
+        "substr(CAST(data AS BLOB), 1, ?) FROM entity WHERE kind = ? LIMIT ?",
+        (
+            OVERRIDE_ID_BYTES + 1,
+            OVERRIDE_ID_BYTES + 1,
+            MAX_OVERRIDE_ROW_BYTES + 1,
+            OVERRIDE_KIND,
+            MAX_OVERRIDE_ROWS + 1,
+        ),
+    )
+    dropped = BoundedWarnings("context overrides")
+    notes: list[str] = []
+    overrides: dict[str, ObjectOverride] = {}
+    read = 0
+    for raw_id, raw_parent, raw_text in cursor:
+        read += 1
+        if read > MAX_OVERRIDE_ROWS:
+            notes.append(
+                f"the file holds more than {MAX_OVERRIDE_ROWS} context overrides; the rest are dropped"
+            )
+            break
+        label = _shown_raw_id(raw_id)
+        try:
+            object_id = _column(raw_id, OVERRIDE_ID_BYTES, "object id")
+            parent = _column(raw_parent, OVERRIDE_ID_BYTES, "source id")
+            text = _column(raw_text, MAX_OVERRIDE_ROW_BYTES, "data")
+            override = _override_row(object_id, parent, text, sources)
+        except _OverrideRow as exc:
+            reason = str(exc)
+            dropped.add(reason, f"a context override of object '{label}' is dropped: {reason}")
+            continue
+        except Exception:  # a crafted row must never fail the open, whatever it makes the checks raise
+            dropped.add("not valid", f"a context override of object '{label}' is dropped: not valid")
+            continue
+        if not override.is_default:
+            overrides[override.object_id] = override
+    return overrides, (*notes, *dropped.lines())
+
+
 def _decode_sources(
     conn: sqlite3.Connection,
     name: str,
     blobs: dict[str, np.ndarray],
     file_rows: dict[str, tuple[StoredFile, ...]],
-) -> dict[str, StoredSource]:
+) -> tuple[dict[str, StoredSource], tuple[str, ...]]:
+    """The sources of the file, and the warnings for each stored change report that is dropped (F8). A dropped
+    report leaves its source with no last report, and the open goes on."""
     sources: dict[str, StoredSource] = {}
+    report_warnings: list[str] = []
     for source_id, text in conn.execute("SELECT id, data FROM source_dataset").fetchall():
         data = _parse_json(name, "source_dataset", text)
         with _refusing(name, "source_dataset"):
@@ -651,6 +853,13 @@ def _decode_sources(
             resolution = None if resolution is None else float(resolution)
             warnings = _strings(data["warnings"])
             shown = data.get("shown", True)  # a file from before T-157 has no key: every source is shown
+        raw_report = data.get("changes")  # a file from before T-156 has no key: no report
+        changes: ChangeReport | None = None
+        if raw_report is not None:
+            try:
+                changes = _checked_report(raw_report)
+            except _ReportRefused as exc:
+                report_warnings.append(f"the change report of '{quoted(dataset.name)}' is dropped: {exc}")
         if not isinstance(shown, bool):
             raise _damaged(name, "source_dataset", "a source's shown flag is not true or false")
         if dataset.id != source_id or dataset.settings.clip != clip:
@@ -664,10 +873,10 @@ def _decode_sources(
                 raise _damaged(name, "source_dataset", "a provider id is not usable") from None
         files = file_rows.get(source_id, ())
         _check_source_files(name, dataset, files)
-        sources[source_id] = StoredSource(dataset, warnings, resolution, files, shown)
+        sources[source_id] = StoredSource(dataset, warnings, resolution, files, shown, changes)
     if set(file_rows) - set(sources):
         raise _damaged(name, "source_file", "a file belongs to a source the file does not hold")
-    return sources
+    return sources, tuple(report_warnings)
 
 
 def _project_row(conn: sqlite3.Connection, name: str) -> tuple:
@@ -717,7 +926,8 @@ def _decode_document(conn: sqlite3.Connection, name: str) -> ProjectDocument:
     blobs = _read_blobs(conn, name)
     alignments, runs, trainsets, stops = _decode_entities(conn, name, blobs)
     file_rows = _decode_file_rows(conn, name)
-    sources = _decode_sources(conn, name, blobs, file_rows)
+    sources, report_warnings = _decode_sources(conn, name, blobs, file_rows)
+    overrides, override_warnings = _decode_overrides(conn, sources)
     return ProjectDocument(
         project_id=project_id,
         name=row_name,
@@ -730,6 +940,9 @@ def _decode_document(conn: sqlite3.Connection, name: str) -> ProjectDocument:
         trainsets=trainsets,
         stops=stops,
         sources=sources,
+        overrides=overrides,
+        override_warnings=override_warnings,
+        report_warnings=report_warnings,
     )
 
 

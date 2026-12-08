@@ -281,6 +281,30 @@ class ImportRunParams(msgspec.Struct, frozen=True, kw_only=True):
     licence: str | None = None
 
 
+class ChangedObjectDTO(msgspec.Struct, frozen=True):
+    key: str  # the object's own source key
+    id: str  # its GUID
+    subclass: (
+        str | None
+    )  # a context object's subclass; "" for a terrain or imagery object; null when not known
+    # Godot axes relative to the base point (x = E - E0, y = H - H0, z = -(N - N0)), float32;
+    # null when not known
+    anchor: tuple[float, float, float] | None
+
+
+class ChangeReportWire(msgspec.Struct, frozen=True):
+    added: tuple[ChangedObjectDTO, ...]  # at most 2 000 of each list; `truncated` says one was cut
+    changed: tuple[ChangedObjectDTO, ...]
+    removed: tuple[ChangedObjectDTO, ...]  # with the previous import's subclass and anchor
+    added_count: int  # the counts are exact
+    changed_count: int
+    removed_count: int
+    unchanged_count: int
+    orphaned_count: int  # every override whose object is gone; they are dropped
+    orphaned_overrides: tuple[str, ...]  # the GUIDs of at most 2 000 of them
+    truncated: bool
+
+
 class ImportRunResult(msgspec.Struct, frozen=True):
     source_id: str
     name: str
@@ -292,6 +316,42 @@ class ImportRunResult(msgspec.Struct, frozen=True):
     unchanged: int
     removed: int
     warnings: tuple[str, ...] = ()
+    changes: ChangeReportWire | None = None  # a re-import's change report; null for a new import (T-156)
+
+
+class SourceChangesParams(msgspec.Struct, frozen=True):
+    source_id: str
+
+
+class SourceChangesResult(msgspec.Struct, frozen=True):
+    changes: ChangeReportWire | None  # the source's last report; null when it has none
+
+
+class ContextOverrideParams(msgspec.Struct, frozen=True):
+    object_id: str  # the GUID of a context object
+    hidden: bool = False
+    height_m: float | None = None  # buildings only
+    note: str = ""  # at most 200 characters
+
+
+class ContextOverrideDTO(msgspec.Struct, frozen=True):
+    object_id: str
+    source_id: str
+    hidden: bool
+    height_m: float | None
+    note: str
+
+
+class ContextOverrideResult(msgspec.Struct, frozen=True):
+    override: ContextOverrideDTO | None  # null when the call removed the object's override
+
+
+class ContextOverridesParams(msgspec.Struct, frozen=True):
+    source_id: str | None = None  # None lists every source's overrides
+
+
+class ContextOverridesResult(msgspec.Struct, frozen=True):
+    overrides: tuple[ContextOverrideDTO, ...] = ()
 
 
 class SourceSummary(msgspec.Struct, frozen=True):
@@ -1171,7 +1231,8 @@ METHODS: tuple[MethodSpec, ...] = (
             "source "
             ""
             "keeps its id. Without it the import is a new source with all-new GUIDs. Counts report added, "
-            "changed, unchanged and removed objects. A file source too large for a project file "
+            "changed, unchanged and removed objects, and `changes`, the change report of a re-import (null "
+            "for a new import). A file source too large for a project file "
             "(see `project.save`) "
             "imports with a warning, and the project then cannot be saved with it. "
             "For files, a non-empty `attribution` and `licence` are "
@@ -1278,6 +1339,60 @@ METHODS: tuple[MethodSpec, ...] = (
             ErrorCode.NOT_FOUND,
             ErrorCode.FORBIDDEN,
         ),
+    ),
+    MethodSpec(
+        name="source.changes",
+        summary=(
+            "Fetch a source's last change report: the objects added, changed and removed by its last "
+            "re-import, or by its last open that read it differently, each with its key, GUID, subclass and "
+            "anchor, the unchanged count, and the overrides dropped because their object is gone (listed in "
+            "`orphaned_overrides`, counted by `orphaned_count`). Each list "
+            "holds at most 2 000 entries; `truncated` says one was cut and the counts stay exact. `changes` "
+            "is null when the source has no report. An anchor is in Godot axes relative to the base point, "
+            "float32."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=SourceChangesParams,
+        result=SourceChangesResult,
+        errors=(ErrorCode.BAD_PARAMS, ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.NOT_FOUND),
+    ),
+    MethodSpec(
+        name="context.override",
+        summary=(
+            "Set or clear the user's decision about one context object: `hidden` takes it out of every "
+            "context tile and mesh, `height_m` replaces a building's height (between 2 and 400 m, the "
+            "computed height is kept beside it), and `note` is free text of at most 200 characters. All "
+            "three at their defaults remove the object's override, and the call answers null. The source's "
+            "tiles change revision, and the project becomes unsaved. A height on a non-building, a note that "
+            "is not plain text, an object of a terrain or imagery source, and a new override once the "
+            "project holds 100 000 of them (changing or clearing one is still allowed) are refused with "
+            "`E_BAD_PARAMS`; an unknown object is refused with `E_NOT_FOUND`. Overrides are saved with the "
+            "project, and a re-import keeps the ones whose object it matches."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=ContextOverrideParams,
+        result=ContextOverrideResult,
+        errors=(
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.NOT_FOUND,
+            ErrorCode.FORBIDDEN,
+        ),
+    ),
+    MethodSpec(
+        name="context.overrides",
+        summary=(
+            "List the user's object overrides, of one source or of every source in source order. Each "
+            "carries its object GUID, source, hidden flag, height and note."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=ContextOverridesParams,
+        result=ContextOverridesResult,
+        errors=(ErrorCode.BAD_PARAMS, ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.NOT_FOUND),
     ),
     MethodSpec(
         name="plugins.list",
@@ -1615,10 +1730,12 @@ METHODS: tuple[MethodSpec, ...] = (
             "`roofless` objects "
             "(whose roof could not be made; their walls are kept). An object summary holds `id` (the "
             "feature's GUID), `source_id`, `subclass`, `height_m`, `height_rule` (`attribute`, `surface`, "
-            "`floors` or `default`), `inputs` (the evidence of that rule: `attribute` and `value` for "
-            "`attribute`; `samples` and `valid_samples` for `surface`; `floors`, `storey_m`, `attribute` and "
-            "`value` for `floors`; none for `default`), and the `foot_y` and `roof_y` levels. Blobs are "
-            "named `<surface>.positions`, `<surface>.normals`, `<surface>.indices` and "
+            "`floors`, `default` or `user`, the user's own height from an override), `inputs` (the evidence "
+            "of that rule: `attribute` and `value` for `attribute`; `samples` and `valid_samples` for "
+            "`surface`; `floors`, `storey_m`, `attribute` and `value` for `floors`; none for `default` and "
+            "`user`), and the `foot_y` and `roof_y` levels. An object with an override also holds "
+            "`computed_height_m` and `computed_rule`, the height and rule the building has without it. Blobs "
+            "are named `<surface>.positions`, `<surface>.normals`, `<surface>.indices` and "
             "`<surface>.object_ranges`, and `<instances>.transforms` and `<instances>.object_index`. "
             "Buildings (`buildings`): walls and roofs of LOD1 blocks. Vegetation (`vegetation`): the canopy "
             "of each woodland outside the band near the track (`canopy_top` and `canopy_edge`; `roofless` "
