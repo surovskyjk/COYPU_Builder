@@ -315,12 +315,12 @@ def too_slow(name: str, deadline_s: float) -> ValueError:
     return ValueError(f"'{name}' took longer than {deadline_s:g} s to read")
 
 
-def check_deadline(deadline: float, name: str) -> None:
+def check_deadline(deadline: float, name: str, label: str | None = None) -> None:
     """Refuses a parse in this process once `time.monotonic()` has passed `deadline`, with the same refusal
     the child gives (T-151 B, S1): a parse on the thread path checks it between buildings, so it cannot hold
-    the import slot for long."""
+    the import slot for long. The refusal names `label` when one is given, else `name` (the file's name)."""
     if time.monotonic() > deadline:
-        raise too_slow(name, PARSE_DEADLINE_S)
+        raise too_slow(name if label is None else label, PARSE_DEADLINE_S)
 
 
 def _child(target: str, args: tuple, sender: Any) -> None:
@@ -357,16 +357,17 @@ def _reap(process: Any, *, force: bool) -> None:
         process.join()
 
 
-def run_job(target: str, args: tuple, deadline_s: float) -> object:
+def run_job(target: str, args: tuple, deadline_s: float, label: str | None = None) -> object:
     """The result of `target(*args)`, computed in a child process that is joined before this returns.
 
     A `ValueError` raised by the child is raised here with its text. Any other failure of the child, a child
     that ends without a result, a result over `MAX_RESULT_BYTES`, or a reply that fails its checks raises
     `ReaderFailure`. A child still running after `deadline_s` seconds is terminated, and the call raises
-    `ValueError` naming the limit."""
+    `ValueError` naming the limit. The messages name `label` when one is given, else the file's name."""
     # imported here, not at module level: the child only needs this module, and the registry pulls in SciPy
     from coypu_builder.io.sources.registry import ReaderFailure
 
+    shown = _name_of(args) if label is None else label
     _resolve(target)  # refuses a bad target before a process starts
     context = multiprocessing.get_context("spawn")
     receiver, sender = context.Pipe(duplex=False)
@@ -377,32 +378,37 @@ def run_job(target: str, args: tuple, deadline_s: float) -> object:
         sender.close()
         if not receiver.poll(deadline_s):
             timed_out = True
-            raise too_slow(_name_of(args), deadline_s)
+            raise too_slow(shown, deadline_s)
         try:
             payload = receiver.recv_bytes(MAX_RESULT_BYTES)
         except OSError as exc:
             # recv_bytes raises this text, and only this, for a message over MAX_RESULT_BYTES
             if str(exc) == _TOO_LONG:
                 raise ReaderFailure(
-                    f"the job for '{_name_of(args)}' returned a result over {MAX_RESULT_BYTES} bytes"
+                    f"the job for '{shown}' returned a result over {MAX_RESULT_BYTES} bytes"
                 ) from None
-            raise ReaderFailure(f"the job for '{_name_of(args)}' failed on its pipe: {exc}") from None
+            raise ReaderFailure(f"the job for '{shown}' failed on its pipe: {exc}") from None
     except EOFError:
-        raise ReaderFailure(f"the job for '{_name_of(args)}' ended without a result") from None
+        raise ReaderFailure(f"the job for '{shown}' ended without a result") from None
     finally:
         receiver.close()
         _reap(process, force=timed_out)
-    return decode_reply(payload, _name_of(args))
+    return decode_reply(payload, shown)
 
 
-def run_parse(target: str, path: Path, limit_bytes: int | None = None) -> object:
-    """`target(path)`: in a child process when the file is over `PROCESS_PARSE_BYTES`, else in this thread.
+def run_parse(target: str, path: Path, limit_bytes: int | None = None, label: str | None = None) -> object:
+    """`target(path)` (or `target(path, label)` when a label is given): in a child process when the file is
+    over `PROCESS_PARSE_BYTES`, else in this thread.
 
-    A file over `limit_bytes`, the reader's byte cap, is refused before any child starts (T-151 B, S4)."""
+    A file over `limit_bytes`, the reader's byte cap, is refused before any child starts (T-151 B, S4). The
+    refusals name `label` when one is given, else the file's name, so a caller can keep a cache file's name
+    out of a message the user reads."""
     path = Path(path)
     size = path.stat().st_size
+    shown = path.name if label is None else label
     if limit_bytes is not None and size > limit_bytes:
-        raise ValueError(f"'{path.name}' is {size} bytes, more than the limit of {limit_bytes} bytes")
+        raise ValueError(f"'{shown}' is {size} bytes, more than the limit of {limit_bytes} bytes")
+    args = (path,) if label is None else (path, label)
     if size > PROCESS_PARSE_BYTES:
-        return run_job(target, (path,), PARSE_DEADLINE_S)
-    return _resolve(target)(path)
+        return run_job(target, args, PARSE_DEADLINE_S, label)
+    return _resolve(target)(*args)

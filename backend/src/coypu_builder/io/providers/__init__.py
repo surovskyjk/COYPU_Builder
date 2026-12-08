@@ -1,10 +1,10 @@
 """Built-in context-data providers: ČÚZK DMR 5G and DMR 4G (T-133), ČÚZK DMP 1G (T-151), the Copernicus DEM
-GLO-30 (T-133) and ČÚZK ZABAGED vegetation and water (T-154).
+GLO-30 (T-133), ČÚZK ZABAGED vegetation and water (T-154) and ČÚZK buildings with floors (T-154 B).
 
 A provider sits behind the same seam as a file reader (`io/sources/registry.py: SourceProvider`): `inspect`
 answers from the service's index or, for a WFS, from the request plan; `fetch` downloads into the provider
 cache (`cache.py`), and the files then go through the ordinary readers. `register_builtin_providers()` puts
-the five on the provider registry; it is idempotent and the server calls it at start-up. Importing this
+the six on the provider registry; it is idempotent and the server calls it at start-up. Importing this
 package imports none of the network or GIS libraries: each provider module imports its own when it is first
 used.
 
@@ -86,6 +86,26 @@ def clip_to_query(clip: ClipRegion) -> dict[str, Any]:
     return out
 
 
+def clip_in_crs(polygon: Any, project_crs: Any, horizontal_crs: str) -> Any:
+    """The clip polygon in `horizontal_crs`, the CRS a WFS answers in; the polygon itself when the project is
+    in that CRS already. `project_crs` is the project's `ProjectCRS`. shapely, numpy and pyproj load here,
+    not when this package is imported."""
+    import numpy as np
+    import shapely
+
+    from coypu_builder.domain.crs import ProjectCRS
+
+    target = ProjectCRS(horizontal_crs)
+    if project_crs == target:
+        return polygon
+
+    def convert(coords: np.ndarray) -> np.ndarray:
+        e, n = target.from_crs(project_crs.crs, coords[:, 0], coords[:, 1])
+        return np.column_stack([e, n])
+
+    return shapely.transform(polygon, convert)
+
+
 def check_keys(query: Mapping[str, Any], allowed: tuple[str, ...]) -> None:
     unknown = sorted(set(query) - set(allowed))
     if unknown:
@@ -108,6 +128,7 @@ def max_total_mb(query: Mapping[str, Any], default: float) -> float:
 def register_builtin_providers() -> None:
     """Register the built-in providers that are not registered yet."""
     from coypu_builder.io.providers.copernicus import CopernicusGlo30Provider
+    from coypu_builder.io.providers.cuzk_buildings import cuzk_buildings_provider
     from coypu_builder.io.providers.cuzk_terrain import (
         cuzk_dmp1g_provider,
         cuzk_dmr4g_provider,
@@ -122,6 +143,7 @@ def register_builtin_providers() -> None:
         cuzk_dmp1g_provider(),
         CopernicusGlo30Provider(),
         cuzk_zabaged_provider(),
+        cuzk_buildings_provider(),
     ):
         if provider.provider_id not in known:
             registry.register_provider(provider)

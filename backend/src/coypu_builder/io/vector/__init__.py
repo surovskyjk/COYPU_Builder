@@ -15,6 +15,7 @@ def register_vector_readers() -> None:
     from coypu_builder.io.vector.cityjson import CityJsonReader
     from coypu_builder.io.vector.geojson import GeoJsonReader
     from coypu_builder.io.vector.geopackage import GeoPackageReader
+    from coypu_builder.io.vector.inspire_bu import InspireBuReader
     from coypu_builder.io.vector.osm_xml import OsmXmlReader
     from coypu_builder.io.vector.shapefile import ShapefileReader
 
@@ -26,6 +27,7 @@ def register_vector_readers() -> None:
         OsmXmlReader(),
         CityJsonReader(),
         CityGmlReader(),
+        InspireBuReader(),
     )
     for reader in readers:
         if reader.format_id not in known:

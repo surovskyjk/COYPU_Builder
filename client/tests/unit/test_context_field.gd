@@ -129,6 +129,23 @@ func test_the_cap_counts_each_kind_alone() -> void:
 	assert_bool(field._selected.has(water_near)).is_true()
 
 
+## A hidden kind is selected in range but never requested: its tiles wait until the kind is shown (T-155 Part B).
+func test_a_hidden_kind_is_selected_but_not_requested() -> void:
+	Session.layers().define("buildings", "Buildings")
+	Session.layers().define("vegetation", "Vegetation")
+	Session.layers().set_visible("buildings", true)
+	Session.layers().set_visible("vegetation", false)
+	var field := _field_at_camera(1)
+	var wood := ContextField.key_of("vegetation", 0, 0)
+	var house := ContextField.key_of("buildings", 0, 0)
+	field._listed = {wood: _entry(Vector3(0, 0, 0)), house: _entry(Vector3(0, 0, 0))}
+	field._select()
+	assert_bool(field._selected.has(wood)).is_true()
+	assert_bool(field._request_queue.has(wood)).is_false()
+	assert_bool(field._request_queue.has(house)).is_true()
+	Session.layers().set_visible("vegetation", true)
+
+
 ## Eviction counts each kind alone: a cached tile of one kind is kept when another kind is at its cap.
 func test_a_cached_tile_of_one_kind_is_not_evicted_for_the_cap_of_another() -> void:
 	var field := _field_at_camera(1)
@@ -218,3 +235,220 @@ func test_a_height_rule_value_keeps_a_fraction_and_drops_the_zeros() -> void:
 	assert_str(InspectorPanel.height_text(info)).is_equal("Height 7.5 m: from the source's height attribute (height = 7.5)")
 	var text_value := {"height_m": 6.0, "height_rule": "attribute", "inputs": {"attribute": "height", "value": "6 m"}}
 	assert_str(InspectorPanel.height_text(text_value)).is_equal("Height 6.0 m: from the source's height attribute (height = 6 m)")
+
+
+# --- Part B: the extent of a tile, the refetch of a vegetation listing and the thinned notice ----------------------
+
+## A listing entry with the extent of its members, as `context.tiles` gives it: min x, min z, max x, max z.
+static func _extended(origin: Vector3, extent: Array, digest: String = "d") -> Dictionary:
+	return {"origin": origin, "edge_m": 512.0, "digest": digest, "extent": extent}
+
+
+func test_a_wood_anchored_far_away_is_selected_by_its_extent_not_by_its_anchor_square() -> void:
+	# The wood's anchor tile lies 3 km east of the camera, but its members reach to 200 m from it.
+	var near_wood := ContextField.key_of("vegetation", 6, 0)
+	var far_wood := ContextField.key_of("vegetation", 20, 0)
+	var listed := {
+		near_wood: _extended(Vector3(3000.0, 0.0, 0.0), [200.0, -300.0, 700.0, -100.0]),
+		far_wood: _extended(Vector3(10240.0, 0.0, 0.0), [10240.0, -512.0, 10752.0, 0.0]),
+	}
+	assert_array(ContextField.select_tiles(Vector3.ZERO, listed, 2500.0)).contains_exactly([near_wood])
+
+
+func test_the_distance_to_an_extent_is_zero_inside_it_and_a_listing_without_one_keeps_the_tile_square() -> void:
+	assert_float(ContextField.distance_to_extent(Vector3(10.0, 0.0, -10.0), [0.0, -50.0, 50.0, 0.0])).is_equal(0.0)
+	var square := {"origin": Vector3(1000.0, 0.0, 0.0), "edge_m": 512.0, "digest": "d", "extent": []}
+	assert_float(ContextField.distance_of(Vector3.ZERO, square)).is_equal_approx(1000.0, 0.001)
+
+
+func test_a_listing_where_only_the_vegetation_digests_changed_refetches_only_the_vegetation_tiles() -> void:
+	var field: ContextField = auto_free(ContextField.new())
+	var buildings := ContextField.key_of("buildings", 1, 1)
+	var wood := ContextField.key_of("vegetation", 1, 1)
+	var water := ContextField.key_of("water", 1, 1)
+	field._apply_listing({
+		buildings: _extended(Vector3.ZERO, [], "b1"),
+		wood: _extended(Vector3.ZERO, [], "v1"),
+		water: _extended(Vector3.ZERO, [], "w1"),
+	})
+	for key: Vector3i in [buildings, wood, water]:
+		var attached: ContextTile = auto_free(ContextTile.new())
+		attached.digest = String(field._listed[key]["digest"])
+		field._tiles[key] = attached
+	field._apply_listing({
+		buildings: _extended(Vector3.ZERO, [], "b1"),
+		wood: _extended(Vector3.ZERO, [], "v2"),
+		water: _extended(Vector3.ZERO, [], "w1"),
+	})
+	assert_bool(field._needs_fetch(wood)).is_true()
+	assert_bool(field._needs_fetch(buildings)).is_false()
+	assert_bool(field._needs_fetch(water)).is_false()
+
+
+func test_a_thinned_woodland_shows_the_notice_until_vegetation_is_hidden_and_a_refused_building_outranks_it() -> void:
+	var messages: Array[String] = []
+	var capture := func(text: String) -> void: messages.append(text)
+	EventBus.status_message.connect(capture)
+	Session.layers().define("buildings", "Buildings")
+	Session.layers().define("vegetation", "Vegetation")
+	Session.layers().set_visible("buildings", true)
+	Session.layers().set_visible("vegetation", true)
+	var field: ContextField = auto_free(ContextField.new())
+	var wood: ContextTile = auto_free(ContextTile.new())
+	wood.thinned = true
+	field._tiles[ContextField.key_of("vegetation", 0, 0)] = wood
+	field._report_status()
+	assert_str(messages[messages.size() - 1]).is_equal(ContextField.THINNED_MESSAGE)
+	field._refused[ContextField.key_of("buildings", 0, 0)] = true
+	field._report_status()
+	assert_str(messages[messages.size() - 1]).is_equal(ContextField.refusal_message(1))
+	field._refused.clear()
+	Session.layers().set_visible("vegetation", false)
+	field._report_status()
+	assert_str(messages[messages.size() - 1]).is_equal("")
+	Session.layers().set_visible("vegetation", true)
+	EventBus.status_message.disconnect(capture)
+
+
+func test_a_woodland_names_its_canopy_height_and_rule_in_words() -> void:
+	var info := {"height_m": 9.0, "height_rule": "default", "trees": 14}
+	assert_str(InspectorPanel.height_text(info, InspectorPanel.CANOPY_CAPTION)).is_equal(
+		"Canopy height 9.0 m: a default; the source gives no height")
+	assert_bool(InspectorPanel.budget_refused(info)).is_false()
+
+
+func test_a_lake_names_its_level_and_rule_in_words_for_each_rule_and_terrain() -> void:
+	assert_str(InspectorPanel.level_text({"level_y": 201.3, "level_rule": "shore", "inputs": {"terrain": "bare"}}, 0.0)).is_equal(
+		"Level 201.3 m: from its shore on the bare ground")
+	assert_str(InspectorPanel.level_text({"level_y": 201.3, "level_rule": "shore", "inputs": {"terrain": "surface"}}, 0.0)).is_equal(
+		"Level 201.3 m: from its shore on the surface model")
+	assert_str(InspectorPanel.level_text({"level_y": 201.3, "level_rule": "anchor", "inputs": {}}, 0.0)).is_equal(
+		"Level 201.3 m: from the terrain at its anchor point")
+	assert_str(InspectorPanel.level_text({"level_y": 0.0, "level_rule": "none", "inputs": {}}, 201.3)).is_equal(
+		"Level 201.3 m: at the project's base height: no terrain lies under it")
+
+
+func test_a_lake_card_handles_missing_or_null_inputs() -> void:
+	assert_str(InspectorPanel.level_text({"level_y": 201.3, "level_rule": "shore"}, 0.0)).is_equal("Level 201.3 m: from its shore")
+	assert_str(InspectorPanel.level_text({"level_y": 201.3, "level_rule": "shore", "inputs": null}, 0.0)).is_equal(
+		"Level 201.3 m: from its shore")
+
+
+func test_a_watercourse_names_its_width_rule_in_words() -> void:
+	assert_str(InspectorPanel.width_text({"width_m": 3.0, "width_rule": "attribute"})).is_equal(
+		"Width 3.0 m: from the source's width attribute")
+	assert_str(InspectorPanel.width_text({"width_m": 1.5, "width_rule": "default"})).is_equal(
+		"Width 1.5 m: the default for its subclass")
+
+
+func test_a_point_or_row_the_tree_budget_refused_says_so_and_a_tree_or_a_woodland_with_none_does_not() -> void:
+	assert_bool(InspectorPanel.budget_refused({"crown_m": 0.0, "height_rule": "", "trees": 0})).is_true()
+	assert_bool(InspectorPanel.budget_refused({"length_m": 40.0, "trees": 0})).is_true()
+	assert_bool(InspectorPanel.budget_refused({"crown_m": 4.0, "height_rule": "default", "trees": 1})).is_false()
+	assert_bool(InspectorPanel.budget_refused({"length_m": 40.0, "trees": 12})).is_false()
+	assert_str(InspectorPanel.BUDGET_TEXT).is_equal("Not drawn: this tile's tree budget is full.")
+
+
+# --- Part B fix round 1: the extent's axes, the listing's extent, the thinned path and the tree card --------------------
+
+func test_the_distance_to_an_extent_counts_the_z_axis_on_both_sides() -> void:
+	# A box wider than it is deep, so the x and z maxima differ and a swapped term shows.
+	var extent := [0.0, 0.0, 20.0, 10.0]
+	# North of the box (z past its max of 10), inside it on x: five metres.
+	assert_float(ContextField.distance_to_extent(Vector3(5.0, 0.0, 15.0), extent)).is_equal_approx(5.0, 0.0001)
+	# South of the box (z before its min), inside it on x: four metres.
+	assert_float(ContextField.distance_to_extent(Vector3(5.0, 0.0, -4.0), extent)).is_equal_approx(4.0, 0.0001)
+	# Past the north-east corner (x past 20, z past 10): a 3-4-5 triangle.
+	assert_float(ContextField.distance_to_extent(Vector3(23.0, 0.0, 14.0), extent)).is_equal_approx(5.0, 0.0001)
+
+
+func test_the_listing_reads_the_extent_each_tile_gives() -> void:
+	var listed := ContextField.listing_of({"tiles": [
+		{"kind": "vegetation", "tx": 1, "ty": 2, "edge_m": 512.0, "origin": [0.0, 0.0, 0.0], "digest": "d", "extent": [1.0, 2.0, 3.0, 4.0]},
+		{"kind": "water", "tx": 1, "ty": 2, "edge_m": 512.0, "origin": [0.0, 0.0, 0.0], "digest": "w"},
+	]})
+	assert_array(listed[ContextField.key_of("vegetation", 1, 2)]["extent"]).is_equal([1.0, 2.0, 3.0, 4.0])
+	assert_array(listed[ContextField.key_of("water", 1, 2)]["extent"]).is_empty()
+
+
+func test_the_thinned_notice_wording_is_the_one_the_task_gives() -> void:
+	assert_str(ContextField.THINNED_MESSAGE).is_equal(
+		"Some trees are not drawn: a tile's tree budget is full. A wider tree spacing at import uses fewer trees, so all of them fit.")
+
+
+func test_an_unthinned_vegetation_tile_shows_no_notice() -> void:
+	var messages: Array[String] = []
+	var capture := func(text: String) -> void: messages.append(text)
+	EventBus.status_message.connect(capture)
+	Session.layers().define("vegetation", "Vegetation")
+	Session.layers().set_visible("vegetation", true)
+	var field: ContextField = auto_free(ContextField.new())
+	field._tiles[ContextField.key_of("vegetation", 0, 0)] = auto_free(ContextTile.new())
+	field._report_status()
+	assert_array(messages).is_empty()
+	EventBus.status_message.disconnect(capture)
+
+
+func test_a_reply_that_says_thinned_reaches_the_tile_and_its_notice_without_a_hand_set_flag() -> void:
+	var messages: Array[String] = []
+	var capture := func(text: String) -> void: messages.append(text)
+	EventBus.status_message.connect(capture)
+	Session.layers().define("vegetation", "Vegetation")
+	Session.layers().set_visible("vegetation", true)
+	var field := _field_at_camera(1)
+	var key := ContextField.key_of("vegetation", 0, 0)
+	field._listed = {key: _entry(Vector3.ZERO)}
+	var envelope := IpcEnvelope.new()
+	envelope.result = {"origin": [0.0, 0.0, 0.0], "objects": [], "surfaces": [], "instances": [], "thinned": true}
+	field._start_job(key, envelope, 1)
+	var task_id: int = field._jobs.keys()[0]
+	WorkerThreadPool.wait_for_task_completion(task_id)
+	var job: Dictionary = field._jobs[task_id]
+	field._jobs.erase(task_id)
+	field._install(job)
+	var tile := field.tile_at(key)
+	assert_bool(tile.thinned).is_true()
+	field._report_status()
+	assert_str(messages[messages.size() - 1]).is_equal(ContextField.THINNED_MESSAGE)
+	EventBus.status_message.disconnect(capture)
+
+
+func test_a_tree_card_names_its_height_rule_in_words_with_no_brackets_and_its_count() -> void:
+	# A tree's summary has no `inputs` (ipc.md, context.mesh): its rule is named alone, never with "( = )" or "0 of 0".
+	var tree := {"height_m": 9.0, "height_rule": "attribute", "crown_m": 2.0, "trees": 1}
+	var rows := InspectorPanel.vegetation_rows(tree)
+	assert_int(rows.size()).is_equal(2)
+	assert_str(rows[0]["text"]).is_equal("Height 9.0 m: from the source's height attribute")
+	assert_str(rows[0]["caption"]).is_equal("")
+	assert_str(rows[1]["text"]).is_equal("1")
+	assert_str(rows[1]["caption"]).is_equal(InspectorPanel.TREES_CAPTION)
+	var surfaced := {"height_m": 6.5, "height_rule": "surface", "crown_m": 1.5, "trees": 1}
+	assert_str(InspectorPanel.vegetation_rows(surfaced)[0]["text"]).is_equal("Height 6.5 m: measured from the surface model")
+
+
+func test_a_woodland_card_keeps_its_canopy_caption_and_its_inputs_and_a_null_inputs_does_not_raise() -> void:
+	var wood := {"height_m": 22.0, "height_rule": "attribute", "inputs": {"attribute": "height", "value": "22 m"}, "trees": 783}
+	var rows := InspectorPanel.vegetation_rows(wood)
+	assert_str(rows[0]["text"]).is_equal("Canopy height 22.0 m: from the source's height attribute (height = 22 m)")
+	assert_str(InspectorPanel.height_text({"height_m": 3.0, "height_rule": "attribute", "inputs": null})).is_equal(
+		"Height 3.0 m: from the source's height attribute")
+
+
+## Review fix 2 (F8): a scrub card counts "Shrubs"; every other vegetation subclass keeps "Trees".
+func test_a_scrub_card_counts_shrubs_and_every_other_subclass_counts_trees() -> void:
+	var scrub := {"subclass": "scrub", "height_m": 3.0, "height_rule": "default", "inputs": {}, "trees": 40}
+	var scrub_rows := InspectorPanel.vegetation_rows(scrub)
+	assert_str(String(scrub_rows[scrub_rows.size() - 1]["caption"])).is_equal("Shrubs")
+	assert_str(scrub_rows[scrub_rows.size() - 1]["text"]).is_equal("40")
+	for subclass: String in ["wood", "tree", ""]:
+		var other := {"subclass": subclass, "height_m": 18.0, "height_rule": "default", "inputs": {}, "trees": 40}
+		var other_rows := InspectorPanel.vegetation_rows(other)
+		assert_str(String(other_rows[other_rows.size() - 1]["caption"])).is_equal("Trees")
+
+
+func test_a_tree_the_budget_refused_says_so_in_place_of_its_height_and_count() -> void:
+	var refused := {"height_m": 0.0, "height_rule": "", "crown_m": 1.0, "trees": 0}
+	var rows := InspectorPanel.vegetation_rows(refused)
+	assert_int(rows.size()).is_equal(1)
+	assert_str(String(rows[0]["key"])).is_equal("budget")
+	assert_str(rows[0]["text"]).is_equal(InspectorPanel.BUDGET_TEXT)

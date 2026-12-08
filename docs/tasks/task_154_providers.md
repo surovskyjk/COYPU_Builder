@@ -962,3 +962,71 @@ A user may enter a keyed Overpass URL, with the key in its path or its query.
   - the status wait cap.
 
   Each one is applied by script, restored, and checked by SHA-256.
+
+## Part B fix round 2, re-review (Sonnet, 2026-12-07): PASS WITH FINDINGS, and the decisions for fix round 3
+
+Decisions 1–12 are met in code, with no blocker and no breach of an invariant. 2 534 tests passed with both extras,
+and 24 of the reviewer's 30 mutants were killed. Round 3 is small.
+
+1. **The box label through the provider (R21).** Add a provider-level test: an import with
+   `jobs.PARSE_DEADLINE_S = -1` gives a message that holds the box text and no `.part` cache-file name.
+2. **Tests for the three rules that can break undetected.**
+   - **R5 and R5b:** spy on `inspire_bu.jobs.check_deadline` so it records the label and raises on its second
+     call. On a one-Building answer, `parse_file(path, LABEL)` gives `calls == [LABEL, LABEL]`. The second call
+     is the one in `finish()`.
+   - **R4:** with `_EVENTS_PER_DEADLINE_CHECK = 1`, every call carries the label.
+   - **R7:** two Buildings name different part sets of equal size, and each remainder is its own.
+3. **The union cache is bounded (F3).**
+   - Keep at most 8 unions, least recently used evicted first. Also keep at most 2 000 000 vertices across the
+     cached unions: evict until the new one fits, and do not cache a union that alone exceeds the cap.
+   - Test: 30 Buildings that name 30 different part sets never hold more than 8 unions. Count the unions held
+     at each step through a test seam. The 60 × 700 test still makes exactly one union.
+   - Report the reviewer's probe (30 distinct sets of 700 parts) for peak memory, before and after.
+4. **The timing test (F4).**
+   - Lay the 700 parts edge to edge, so no remainder is emitted.
+   - Keep the bound at 10 s, and report the time.
+   - The call count still carries the proof.
+5. **Every counted line is summed (F5).** Carry these in `ParsedFile.counts` and sum them across answers, as
+   decision 2 did for the skip reasons, with one line each:
+   - "building(s) drawn as their parts, not whole";
+   - "ring(s) are degenerate and were skipped";
+   - "polygon(s) with a malformed number".
+
+   Test: the four boxes with 1, 2, 3 and 4 of each give one line per kind.
+6. **The head read's DTD (R1).** A `parse_answer` test with `<!DOCTYPE osm []><osm/>` gives the DTD refusal.
+7. **Text.**
+   - `inspire_bu.py`'s module docstring says the root check is in `parse_answer`.
+   - Reflow the `leaves` docstring in `wfs.py`.
+8. **The cached branch of MAX_FEATURES.** Add the reviewer's probe as a test:
+   - import once, so all answers are cached;
+   - lower `MAX_FEATURES`;
+   - import again: the refusal comes, and the request count does not grow.
+
+   `HttpError` stays; no subclass.
+9. **`wfs._box_text` becomes `box_text`,** since the provider and the tests use it.
+10. **An oversize remainder skips its Building (note 10).** A Building whose remainder exceeds
+    `MAX_FEATURE_VERTICES` is skipped, with the reason "building's remainder beyond its parts has more than
+    <limit> vertices". The rest of the answer is still read. Test it with the reviewer's case of 700 holes of 200
+    vertices.
+11. **Suites:**
+    - both backend suites;
+    - ruff;
+    - `gen_protocol_docs --check`;
+    - `make_golden` with no change.
+
+    Run the mutations of items 1, 2, 3, 6 and 10, each restored with a matching SHA-256.
+
+### Fix round 3: outcome (architect, 2026-12-07)
+
+All eleven items are met, each with a test, and every listed mutation is killed. The architect accepted the round
+on reading the diff, without another review.
+- **The union cache** is a least-recently-used map of at most 8 unions and 2 000 000 vertices. A union over the
+  cap is used once and never held.
+- **The 60 × 700 test** lays the parts edge to edge and runs in 2.85 s, against a bound of 10 s.
+- **Every counted line is summed** across answers, one line each.
+- **An oversize remainder** skips its Building, with its reason, and the rest of the answer is read.
+- **Counts:** 2 545 passed with both extras, 2 457 with gis only. Ruff, the protocol docs and the golden files
+  are clean.
+
+**Part B is done** and merged into main after T-151 B's pickle-free reply, with `io/jobs.py` joined by hand: Part B
+adds the `label` argument, and T-151 B fix round 3 replaces the reply format.

@@ -18,6 +18,10 @@ const CONTEXT_HEADINGS := {"buildings": "Building", "vegetation": "Vegetation", 
 const CONTEXT_KIND_NAMES := {"buildings": "Buildings", "vegetation": "Vegetation", "water": "Water"}
 const FOOT_CAPTION := "Foot elevation"
 const ROOF_CAPTION := "Roof elevation"
+const CANOPY_CAPTION := "Canopy height"
+const TREES_CAPTION := "Trees"
+const SHRUBS_CAPTION := "Shrubs"
+const BUDGET_TEXT := "Not drawn: this tile's tree budget is full."
 const GUID_CAPTION := "GUID"
 
 const NO_VALUE := "—"
@@ -372,7 +376,86 @@ func _build_context() -> void:
 		_add_row(&"height", "", _value_label(height_text(info)))
 		_add_row(&"foot_y", FOOT_CAPTION, _value_label(_number_text(_elevation(info.get("foot_y")), "%.2f m")))
 		_add_row(&"roof_y", ROOF_CAPTION, _value_label(_number_text(_elevation(info.get("roof_y")), "%.2f m")))
+	elif kind == "vegetation":
+		_build_vegetation_card(info)
+	elif kind == "water":
+		_build_water_card(info)
 	_add_id_row(&"guid", GUID_CAPTION, String(info.get("id", "")))
+
+
+## The rows of a vegetation object (T-155 Part B): a woodland's canopy height and rule and its tree count; a tree's height and rule; a
+## row's length. A point or a row the tree budget refused says so instead of its tree count.
+func _build_vegetation_card(info: Dictionary) -> void:
+	for row: Dictionary in vegetation_rows(info):
+		_add_row(row["key"], row["caption"], _value_label(row["text"]))
+
+
+## The rows of a vegetation object's card as `{key, caption, text}`, in order: the length of a row, or the height of a tree or a
+## woodland with its rule (a woodland's is "Canopy height"), then the tree budget's words or the count: "Shrubs" for a scrub, else "Trees".
+static func vegetation_rows(info: Dictionary) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	if info.has("length_m"):
+		rows.append({"key": &"length", "caption": "Length", "text": "%.1f m" % float(info.get("length_m", 0.0))})
+	elif info.has("crown_m"):
+		if not budget_refused(info):
+			rows.append({"key": &"height", "caption": "", "text": height_text(info)})
+	else:
+		rows.append({"key": &"height", "caption": "", "text": height_text(info, CANOPY_CAPTION)})
+	if budget_refused(info):
+		rows.append({"key": &"budget", "caption": "", "text": BUDGET_TEXT})
+	else:
+		var count_caption := SHRUBS_CAPTION if String(info.get("subclass", "")) == "scrub" else TREES_CAPTION
+		rows.append({"key": &"trees", "caption": count_caption, "text": str(int(info.get("trees", 0)))})
+	return rows
+
+
+## The rows of a water object (T-155 Part B): a lake's level and its rule, or a watercourse's width and rule and its length.
+func _build_water_card(info: Dictionary) -> void:
+	if info.has("level_y"):
+		_add_row(&"level", "", _value_label(level_text(info, Origin.base_point().z)))
+	else:
+		_add_row(&"width", "", _value_label(width_text(info)))
+		_add_row(&"length", "Length", _value_label("%.1f m" % float(info.get("length_m", 0.0))))
+
+
+## Whether the tree budget of the tile refused this object: a point with no tree (its height rule is empty), or a row with no tree.
+static func budget_refused(info: Dictionary) -> bool:
+	if int(info.get("trees", 0)) != 0:
+		return false
+	return info.has("length_m") or (info.has("crown_m") and String(info.get("height_rule", "")).is_empty())
+
+
+## A lake's level in words (T-155 Part B, launch note 3): the level above the height datum, and the rule that gave it, with the terrain
+## the rule read where the summary names one.
+static func level_text(info: Dictionary, base_height_m: float) -> String:
+	var level := "Level %.1f m" % (float(info.get("level_y", 0.0)) + base_height_m)
+	var raw_inputs: Variant = info.get("inputs", {})
+	var inputs: Dictionary = raw_inputs if raw_inputs is Dictionary else {}
+	var terrain := String(inputs.get("terrain", ""))
+	match String(info.get("level_rule", "")):
+		"shore":
+			if terrain == "bare":
+				return "%s: from its shore on the bare ground" % level
+			if terrain == "surface":
+				return "%s: from its shore on the surface model" % level
+			return "%s: from its shore" % level
+		"anchor":
+			return "%s: from the terrain at its anchor point" % level
+		"none":
+			return "%s: at the project's base height: no terrain lies under it" % level
+	return level
+
+
+## A watercourse's width in words (T-155 Part B): its width and the rule that gave it, from the source's width attribute or the default
+## for its subclass.
+static func width_text(info: Dictionary) -> String:
+	var width := "Width %.1f m" % float(info.get("width_m", 0.0))
+	match String(info.get("width_rule", "")):
+		"attribute":
+			return "%s: from the source's width attribute" % width
+		"default":
+			return "%s: the default for its subclass" % width
+	return width
 
 
 ## A height above the base point, as the elevation above the height datum the card shows (T-155 decision 6): the base point's
@@ -384,17 +467,25 @@ static func _elevation(relative: Variant) -> Variant:
 
 
 ## A building's height in words (T-155): the rule and its evidence. A plain text, as the Inspector shows its other values.
-static func height_text(info: Dictionary) -> String:
-	var height := "Height %.1f m" % float(info.get("height_m", 0.0))
-	var inputs: Dictionary = info.get("inputs", {})
+static func height_text(info: Dictionary, caption: String = "Height") -> String:
+	var height := "%s %.1f m" % [caption, float(info.get("height_m", 0.0))]
+	var raw_inputs: Variant = info.get("inputs", {})
+	var inputs: Dictionary = raw_inputs if raw_inputs is Dictionary else {}
+	# A tree's summary gives no inputs (ipc.md, context.mesh): its rule is then named without evidence in brackets.
 	match String(info.get("height_rule", "")):
 		"attribute":
+			if inputs.is_empty():
+				return "%s: from the source's height attribute" % height
 			return "%s: from the source's height attribute (%s = %s)" % [height, inputs.get("attribute", ""), _value_text(inputs.get("value"))]
 		"surface":
+			if inputs.is_empty():
+				return "%s: measured from the surface model" % height
 			return "%s: measured from the surface model (%d of %d samples)" % [
 				height, int(inputs.get("valid_samples", 0)), int(inputs.get("samples", 0)),
 			]
 		"floors":
+			if inputs.is_empty():
+				return "%s: from the number of floors" % height
 			return "%s: from the number of floors (%d × %s m)" % [
 				height, int(inputs.get("floors", 0)), _value_text(inputs.get("storey_m", 0.0)),
 			]

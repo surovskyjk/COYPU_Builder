@@ -197,6 +197,10 @@ def busy_server_get(
     raise AssertionError("unreachable: the loop returns or raises")
 
 
+class BodyTooLong(HttpError):
+    """A body over its byte cap: refused as a size, so a GML answer is halved as a 413 is (wfs.leaves)."""
+
+
 def iter_capped(response: Any, cap: int, *, what: str, too_long: str | None = None) -> Iterator[bytes]:
     """The decoded body of a streamed response, in pieces. The raw bytes are read in short reads of
     `READ_CHUNK` with `decode_content` off. A gzip, x-gzip or deflate body is inflated here: `zlib` detects
@@ -233,7 +237,7 @@ def iter_capped(response: Any, cap: int, *, what: str, too_long: str | None = No
                 if decoder.eof and decoder.unused_data:
                     raise HttpError(f"{what}: data follows the end of the {coding} stream; refused")
             if produced + len(piece) > cap:
-                raise HttpError(over)
+                raise BodyTooLong(over)
             produced += len(piece)
             if piece:
                 yield piece
@@ -247,7 +251,7 @@ def iter_capped(response: Any, cap: int, *, what: str, too_long: str | None = No
         if not decoder.eof:
             raise HttpError(f"{what}: the {coding} stream ends before its end; refused")
         if produced + len(tail) > cap:
-            raise HttpError(over)
+            raise BodyTooLong(over)
         if tail:
             yield tail
 

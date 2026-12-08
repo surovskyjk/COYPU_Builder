@@ -98,6 +98,17 @@ const BUFFER_MAX_M := 5000.0
 const BUFFER_MAX_REASON := "The buffer must be at most 5000 m"
 const RESOLUTION_REASON := "The display resolution must be above 0"
 const MAX_TOTAL_REASON := "The download limit must be above 0 MB"
+## The vegetation settings (T-155 Part B, launch note 2): the backend's defaults and the bounds of each. The notes and the reasons
+## are the words the dialog shows.
+const NEAR_BAND_DEFAULT_M := 150.0
+const NEAR_BAND_MAX_M := 1000.0
+const TREE_SPACING_DEFAULT_M := 7.0
+const TREE_SPACING_MIN_M := 3.0
+const TREE_SPACING_MAX_M := 30.0
+const NEAR_BAND_NOTE := "0 turns the near band off. A value below 6 m is widened to the 6 m track clearance."
+const TREE_SPACING_NOTE := "The spacing of the trees in a woodland, from 3 to 30 m."
+const NEAR_BAND_REASON := "The near band must be from 0 to 1000 m"
+const TREE_SPACING_REASON := "The tree spacing must be from 3 to 30 m"
 const ATTRIBUTION_HINT := "Suggested from the file names; check it."
 const ATTRIBUTION_NOTE := "Shown in Data sources."
 const LICENCE_NOTE := "The terms the data is shared under."
@@ -256,6 +267,7 @@ var _kind_text: Label
 var _kind_note: Label
 var _kind_definition_note: Label
 var _name_field: LineEdit
+var _name_row: HBoxContainer
 var _import_as_row: HBoxContainer
 var _provider_scroll: ScrollContainer
 var _provider_box: VBoxContainer
@@ -268,6 +280,10 @@ var _attribution: LineEdit
 var _attribution_row: HBoxContainer
 var _licence: LineEdit
 var _licence_row: HBoxContainer
+var _near_band: NumberField
+var _row_near_band: VBoxContainer
+var _tree_spacing: NumberField
+var _row_tree_spacing: VBoxContainer
 var _max_total: NumberField
 var _row_max_total: HBoxContainer
 var _max_total_note: Label
@@ -382,6 +398,8 @@ static func normalised_settings(raw: Dictionary) -> Dictionary:
 		"point_classes": _whole_numbers_or_null(raw.get("point_classes")),
 		"display_resolution_m": _number_or_null(raw.get("display_resolution_m")),
 		"nodata": _number_or_null(raw.get("nodata")),
+		"near_band_m": float(raw.get("near_band_m", NEAR_BAND_DEFAULT_M)),
+		"tree_spacing_m": float(raw.get("tree_spacing_m", TREE_SPACING_DEFAULT_M)),
 	}
 
 
@@ -653,6 +671,11 @@ func licence_row() -> Control:
 	return _licence_row
 
 
+## The row of the Name field, with its hint: where it sits in the settings form depends on the fit (review fix 2, F1).
+func name_row() -> Control:
+	return _name_row
+
+
 ## The download limit of an online source (`max_total_mb`), in MB.
 func max_total_field() -> NumberField:
 	return _max_total
@@ -851,6 +874,10 @@ func _number_reason() -> String:
 		reason = number_reason(_nodata, "no data", NODATA_REASON)
 	if reason.is_empty() and _row_max_total.visible:
 		reason = number_reason(_max_total, "the download limit", MAX_TOTAL_REASON)
+	if reason.is_empty() and _row_near_band.visible:
+		reason = number_reason(_near_band, "the near band", NEAR_BAND_REASON)
+	if reason.is_empty() and _row_tree_spacing.visible:
+		reason = number_reason(_tree_spacing, "the tree spacing", TREE_SPACING_REASON)
 	return reason
 
 
@@ -1495,6 +1522,20 @@ func _on_unit_changed(value: float) -> void:
 	_settings["linear_unit_m"] = value
 
 
+## The near band the vegetation import sends (`near_band_m`), as typed. Only a vegetation import shows the field.
+func _on_near_band_changed(value: float) -> void:
+	if _populating:
+		return
+	_settings["near_band_m"] = value
+
+
+## The tree spacing the vegetation import sends (`tree_spacing_m`), as typed.
+func _on_tree_spacing_changed(value: float) -> void:
+	if _populating:
+		return
+	_settings["tree_spacing_m"] = value
+
+
 func _on_clip_selected(index: int) -> void:
 	if _populating:
 		return
@@ -1700,6 +1741,7 @@ func _populate_settings() -> void:
 	_populate_classes()
 	_populate_layers()
 	_populate_raster()
+	_populate_vegetation()
 	_populate_kind()
 	_name_edited = false
 	_prefill_name()
@@ -2077,7 +2119,8 @@ func _build() -> void:
 	_pages = [_build_source_page(), _build_inspect_page(), _build_settings_page(), _build_import_page(), _build_result_page()]
 	for page in _pages:
 		_column.add_child(page)
-	_hint = _wrapped_label("", &"HintLabel")
+	# The footer shows only a refusal, so it takes the theme's error colour, as the inspect error does.
+	_hint = _wrapped_label("", &"ErrorLabel")
 	_hint.name = "Hint"
 	_hint.visible = false
 	_column.add_child(_hint)
@@ -2212,16 +2255,88 @@ func _build_settings_page() -> Control:
 	form.add_child(_build_classes_row())
 	form.add_child(_build_raster_rows())
 	form.add_child(_build_kind_row())
+	# The Name row sits directly below Kind, for every kind (review fix 2, F1): with it at the foot of the form, the window at
+	# 1600 x 900 shows neither Name nor Licence.
+	form.add_child(_build_name_row())
+	form.add_child(_build_vegetation_rows())
 	form.add_child(_build_reimport_row())
 	form.add_child(_build_attribution_rows())
+	return page
 
+
+func _build_name_row() -> Control:
 	_name_field = LineEdit.new()
 	_name_field.name = "SourceName"
 	_name_field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_name_field.text_submitted.connect(_on_field_submitted)
 	_name_field.text_changed.connect(_on_name_typed)
-	form.add_child(_row("Name", _name_field, [_note("The name the source has in the project. Leave it empty for no name.")]))
-	return page
+	_name_row = _row("Name", _name_field, [_note("The name the source has in the project. Leave it empty for no name.")])
+	return _name_row
+
+
+## The vegetation settings (T-155 Part B): the near band and the tree spacing, shown only for a vegetation import, with the backend's
+## defaults. A refusal of the backend names the field in its own message, which the dialog shows as it is.
+func _build_vegetation_rows() -> Control:
+	var group := VBoxContainer.new()
+	group.name = "VegetationSettings"
+	group.add_theme_constant_override(&"separation", 8)
+	_near_band = _number_field("NearBand", 0.0, false, 10.0)
+	_near_band.maximum = NEAR_BAND_MAX_M
+	_near_band.value_edited.connect(_on_near_band_changed)
+	_tree_spacing = _number_field("TreeSpacing", TREE_SPACING_MIN_M, false, 1.0)
+	_tree_spacing.maximum = TREE_SPACING_MAX_M
+	_tree_spacing.value_edited.connect(_on_tree_spacing_changed)
+	# The two fields share one row (review fix 2, F1): each is a labelled column with its range hint under it.
+	var pair := HBoxContainer.new()
+	pair.name = "VegetationPair"
+	pair.add_theme_constant_override(&"separation", 24)
+	_row_near_band = _field_column("NearBandField", "Near band", _with_unit(_near_band, UNIT_SUFFIX), [_note(NEAR_BAND_NOTE)])
+	_row_tree_spacing = _field_column("TreeSpacingField", "Tree spacing", _with_unit(_tree_spacing, UNIT_SUFFIX), [_note(TREE_SPACING_NOTE)])
+	pair.add_child(_row_near_band)
+	pair.add_child(_row_tree_spacing)
+	group.add_child(pair)
+	return group
+
+
+## One labelled field of a shared row: its caption above the field, and its hints under it.
+func _field_column(column_name: String, caption_text: String, field: Control, notes: Array) -> VBoxContainer:
+	var column := VBoxContainer.new()
+	column.name = column_name
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.add_theme_constant_override(&"separation", 4)
+	column.add_child(_caption(caption_text))
+	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.add_child(field)
+	for note: Variant in notes:
+		column.add_child(note as Control)
+	return column
+
+
+## The vegetation settings of the settings page, from `_settings`: shown only when the import is a vegetation import.
+func _populate_vegetation() -> void:
+	var vegetation := _kind == "vegetation"
+	_row_near_band.visible = vegetation
+	_row_tree_spacing.visible = vegetation
+	_near_band.set_value(float(_settings.get("near_band_m", NEAR_BAND_DEFAULT_M)))
+	_tree_spacing.set_value(float(_settings.get("tree_spacing_m", TREE_SPACING_DEFAULT_M)))
+
+
+## The near band field of the settings page (T-155 Part B).
+func near_band_field() -> NumberField:
+	return _near_band
+
+
+func near_band_row() -> Control:
+	return _row_near_band
+
+
+## The tree spacing field of the settings page (T-155 Part B).
+func tree_spacing_field() -> NumberField:
+	return _tree_spacing
+
+
+func tree_spacing_row() -> Control:
+	return _row_tree_spacing
 
 
 ## The download limit of an online source (`max_total_mb`): a number in MB, with the download the inspection counted.

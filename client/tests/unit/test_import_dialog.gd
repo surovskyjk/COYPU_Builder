@@ -310,6 +310,8 @@ func test_suggested_settings_prefill_every_field() -> void:
 		"point_classes": [2, 9],
 		"display_resolution_m": null,
 		"nodata": null,
+		"near_band_m": 150.0,
+		"tree_spacing_m": 7.0,
 	}).is_true()
 
 
@@ -353,6 +355,8 @@ func test_edits_are_sent_verbatim() -> void:
 		"point_classes": null,
 		"display_resolution_m": 0.125,
 		"nodata": _NODATA_FLOAT32,
+		"near_band_m": 150.0,
+		"tree_spacing_m": 7.0,
 	}).append_failure_message("the raster settings sent differ from the settings entered: %s" % str(raster_sent["settings"])).is_true()
 	assert_str(String(raster_sent["name"])).is_equal("dem")
 
@@ -386,6 +390,8 @@ func test_edits_are_sent_verbatim() -> void:
 		"point_classes": [2, 9],
 		"display_resolution_m": null,
 		"nodata": null,
+		"near_band_m": 150.0,
+		"tree_spacing_m": 7.0,
 	}).append_failure_message("the LAS settings sent differ from the settings entered: %s" % str(las_sent["settings"])).is_true()
 	assert_array(las_sent["paths"]).contains_exactly([_FILE_LAS])
 	assert_str(String(las_sent["name"])).is_equal("Kralupy DMR")
@@ -2229,3 +2235,221 @@ func _settings_width(counts: Dictionary) -> int:
 	var width := dialog.size.x
 	dialog.hide()
 	return width
+
+
+# --- Part B: the vegetation settings (T-155, launch note 2) ----------------------------------------------------------
+
+## A vegetation report: the LAS fixture's counts and CRS, with the vegetation kind and the backend's two suggestions.
+static func _vegetation_report() -> IpcEnvelope:
+	return _res({
+		"format_id": "las",
+		"kind": "vegetation",
+		"declared_crs": "EPSG:5514",
+		"extent": [-746900.0, -1025200.0, -746500.0, -1025000.0],
+		"counts": {"points": 1200, "sample_points": 1000, "sample_class_2": 600, "sample_class_6": 300, "sample_class_9": 100},
+		"suggested_settings": {
+			"horizontal_crs": "EPSG:5514", "vertical_crs": null, "coordinate_order": "auto", "linear_unit_m": 1.0,
+			"clip": null, "point_classes": null, "display_resolution_m": null, "nodata": null,
+			"near_band_m": 150.0, "tree_spacing_m": 7.0,
+		},
+		"licence_hint": "",
+		"warnings": [],
+	})
+
+
+func test_the_vegetation_fields_show_only_for_a_vegetation_import_with_the_backend_defaults() -> void:
+	var backend := _backend()
+	backend.reply("import.inspect", [_vegetation_report()])
+	var dialog := _dialog(backend)
+	await _to_settings(dialog)
+	assert_bool(dialog.near_band_row().visible).is_true()
+	assert_bool(dialog.tree_spacing_row().visible).is_true()
+	assert_float(dialog.near_band_field().value()).is_equal(150.0)
+	assert_float(dialog.tree_spacing_field().value()).is_equal(7.0)
+
+	var terrain_backend := _backend_with_inspect(_las_report())
+	var terrain := _dialog(terrain_backend)
+	await _to_settings(terrain)
+	assert_bool(terrain.near_band_row().visible).is_false()
+	assert_bool(terrain.tree_spacing_row().visible).is_false()
+
+
+func test_a_near_band_or_tree_spacing_out_of_range_blocks_import_with_its_reason() -> void:
+	var backend := _backend()
+	backend.reply("import.inspect", [_vegetation_report()])
+	var dialog := _dialog(backend)
+	await _to_settings(dialog)
+	_type(dialog.near_band_field(), "1200")
+	_assert_disabled_with_reason(dialog, ImportDialog.NEAR_BAND_REASON)
+	_type(dialog.near_band_field(), "0")
+	_type(dialog.tree_spacing_field(), "2")
+	_assert_disabled_with_reason(dialog, ImportDialog.TREE_SPACING_REASON)
+	_type(dialog.tree_spacing_field(), "12")
+	assert_float(dialog.settings_snapshot()["near_band_m"]).is_equal(0.0)
+	assert_float(dialog.settings_snapshot()["tree_spacing_m"]).is_equal(12.0)
+
+
+func test_the_vegetation_settings_sit_below_the_kind_row_of_the_settings_form() -> void:
+	var backend := _backend()
+	backend.reply("import.inspect", [_vegetation_report()])
+	var dialog := _dialog(backend)
+	await _to_settings(dialog)
+	var form := dialog.find_child("Form", true, false)
+	var group := dialog.find_child("VegetationSettings", true, false)
+	var kind_row: Node = dialog.find_child("Kind", true, false)
+	while kind_row.get_parent() != form:
+		kind_row = kind_row.get_parent()
+	assert_bool(group.get_parent() == form).is_true()
+	assert_int(group.get_index()).is_greater(kind_row.get_index())
+
+
+func test_the_near_band_below_zero_and_the_tree_spacing_above_thirty_block_import_with_their_reasons() -> void:
+	var backend := _backend()
+	backend.reply("import.inspect", [_vegetation_report()])
+	var dialog := _dialog(backend)
+	await _to_settings(dialog)
+	_type(dialog.near_band_field(), "-1")
+	_assert_disabled_with_reason(dialog, ImportDialog.NEAR_BAND_REASON)
+	_type(dialog.near_band_field(), "0")
+	_type(dialog.tree_spacing_field(), "31")
+	_assert_disabled_with_reason(dialog, ImportDialog.TREE_SPACING_REASON)
+	_type(dialog.tree_spacing_field(), "30")
+	assert_float(dialog.settings_snapshot()["tree_spacing_m"]).is_equal(30.0)
+
+
+func test_the_backend_refusal_names_the_field_and_is_shown_as_it_is() -> void:
+	var message := "tree_spacing_m must be between 3 and 30 m, got 40.0"
+	assert_str(ImportDialog.plain_error("E_BAD_PARAMS", message)).is_equal(message)
+
+
+func test_the_suggested_vegetation_settings_are_kept_and_the_defaults_are_the_backends() -> void:
+	var settings := ImportDialog.normalised_settings({})
+	assert_float(settings["near_band_m"]).is_equal(150.0)
+	assert_float(settings["tree_spacing_m"]).is_equal(7.0)
+	var edited := ImportDialog.normalised_settings({"near_band_m": 0.0, "tree_spacing_m": 30.0})
+	assert_float(edited["near_band_m"]).is_equal(0.0)
+	assert_float(edited["tree_spacing_m"]).is_equal(30.0)
+
+
+func test_the_near_band_hint_is_the_one_the_launch_note_gives() -> void:
+	assert_str(ImportDialog.NEAR_BAND_NOTE).is_equal(
+		"0 turns the near band off. A value below 6 m is widened to the 6 m track clearance.")
+
+
+## Review fix 2 (F1): the near band and the tree spacing share one row of the settings form, side by side, each with its hint under it.
+func test_the_near_band_and_the_tree_spacing_share_one_row_side_by_side() -> void:
+	var backend := _backend()
+	backend.reply("import.inspect", [_vegetation_report()])
+	var dialog := _dialog(backend)
+	dialog.screen_rect = Rect2i(0, 0, 1600, 900)
+	dialog.popup_centered()
+	await _to_settings(dialog)
+	await _frames(3)
+	var pair := dialog.near_band_row().get_parent()
+	assert_bool(pair is HBoxContainer).append_failure_message("the vegetation fields are not in one row").is_true()
+	assert_bool(pair == dialog.tree_spacing_row().get_parent()).is_true()
+	assert_float(dialog.near_band_row().global_position.y).is_equal_approx(dialog.tree_spacing_row().global_position.y, 0.5)
+	assert_float(dialog.near_band_row().global_position.x).is_less(dialog.tree_spacing_row().global_position.x)
+
+
+## D04b (round 3): the Name row sits directly below the Kind row, in the settings form.
+func test_the_name_row_sits_directly_below_the_kind_row() -> void:
+	var backend := _backend()
+	backend.reply("import.inspect", [_vegetation_report()])
+	var dialog := _dialog(backend)
+	await _to_settings(dialog)
+	var form := dialog.find_child("Form", true, false)
+	# The Kind row is the form's child that holds the Kind choice.
+	var kind_row: Node = dialog.kind_choice()
+	while kind_row.get_parent() != form:
+		kind_row = kind_row.get_parent()
+	assert_bool(dialog.name_row().get_parent() == form).is_true()
+	assert_int(dialog.name_row().get_index()).append_failure_message("the Name row is at %d, not directly below Kind at %d" % [dialog.name_row().get_index(), kind_row.get_index()]) \
+		.is_equal(kind_row.get_index() + 1)
+
+
+## Review fix 2 (F1): at 1600 x 900, with each kind chosen, the Name row, hint included, lies fully inside the visible rect of the settings
+## form's scroll, and that scroll does not scroll. The Licence row is reached by scrolling, so it is not asserted to be visible; when
+## the form is taller than the scroll, the scroll's vertical bar shows that there is more below.
+func test_name_lies_inside_the_settings_scroll_at_1600_by_900_for_every_kind() -> void:
+	var reports := {
+		"vegetation": _vegetation_report(),
+		"water": _kind_report("water"),
+		"buildings": _kind_report("buildings"),
+		"terrain": _kind_report("terrain"),
+	}
+	for kind: String in reports:
+		var report: IpcEnvelope = reports[kind]
+		var backend := _backend_with_inspect(report)
+		var dialog := _dialog(backend)
+		dialog.screen_rect = Rect2i(0, 0, 1600, 900)
+		dialog.popup_centered()
+		await _to_settings(dialog)
+		await _frames(3)
+		var scroll := dialog.find_child("SettingsScroll", true, false) as ScrollContainer
+		_assert_inside_scroll(scroll, dialog.name_row(), "%s, the Name row" % kind)
+		var form := scroll.get_child(0) as Control
+		var overflows := form.size.y > scroll.size.y
+		assert_bool(not overflows or scroll.get_v_scroll_bar().visible) \
+			.append_failure_message("%s: the form is %s px tall in a %s px scroll, and its vertical bar is hidden" % [kind, form.size.y, scroll.size.y]) \
+			.is_true()
+		# One popup at a time: a window still open would make the next one's exclusive child window an error.
+		dialog.hide()
+		await _frames(1)
+
+
+## The margins of a row inside the visible rect of a scroll are measured and reported with a failure.
+func _assert_inside_scroll(scroll: ScrollContainer, row: Control, where: String) -> void:
+	var box := row.get_global_rect()
+	var view := scroll.get_global_rect()
+	var margins := "top %d, bottom %d, left %d, right %d" % [
+		box.position.y - view.position.y, view.end.y - box.end.y, box.position.x - view.position.x, view.end.x - box.end.x,
+	]
+	assert_bool(view.encloses(box)).append_failure_message("%s is not fully inside the settings scroll (margins: %s)" % [where, margins]).is_true()
+	assert_int(scroll.scroll_vertical).append_failure_message("%s: the settings scroll is scrolled by %s px" % [where, scroll.scroll_vertical]).is_equal(0)
+
+
+## Review fix 2 (F7): the footer's refusal takes the error colour of each theme preset, as the inspect error does.
+func test_the_footer_refusal_uses_the_error_colour_of_each_preset() -> void:
+	for path: String in ["res://ui/theme/engineering_theme.tres", "res://ui/theme/sandbox_theme.tres"]:
+		var theme := load(path) as Theme
+		var backend := _backend_with_inspect(_las_report("EPSG:5514"))
+		var dialog := _dialog(backend)
+		dialog.theme = theme
+		dialog.prepare([])
+		dialog.set_files(PackedStringArray([_FILE_LAS]))
+		await dialog.go_next()
+		await dialog.go_next()
+		await _frames(2)
+		var field := dialog.horizontal_picker().line_edit()
+		field.text = ""
+		field.text_changed.emit("")
+		await _frames(2)
+		assert_bool(dialog.hint_label().visible).is_true()
+		assert_str(dialog.hint_label().theme_type_variation).append_failure_message("%s: the footer refusal is not the error style" % path) \
+			.is_equal("ErrorLabel")
+		var shown := dialog.hint_label().get_theme_color(&"font_color")
+		assert_bool(shown == theme.get_color(&"font_color", &"ErrorLabel")) \
+			.append_failure_message("%s: the footer refusal is %s, not the theme's error colour" % [path, shown]).is_true()
+
+
+static func _kind_report(kind: String) -> IpcEnvelope:
+	return _res({
+		"format_id": "las",
+		"kind": kind,
+		"declared_crs": "EPSG:5514",
+		"extent": [-746900.0, -1025200.0, -746500.0, -1025000.0],
+		"counts": {"points": 1200, "sample_points": 1000, "sample_class_2": 600, "sample_class_6": 300, "sample_class_9": 100},
+		"suggested_settings": {
+			"horizontal_crs": "EPSG:5514", "vertical_crs": null, "coordinate_order": "auto", "linear_unit_m": 1.0,
+			"clip": null, "point_classes": null, "display_resolution_m": null, "nodata": null,
+		},
+		"licence_hint": "",
+		"warnings": [],
+	})
+
+
+func _backend_with_inspect(report: IpcEnvelope) -> FakeBackend:
+	var backend := _backend()
+	backend.reply("import.inspect", [report])
+	return backend

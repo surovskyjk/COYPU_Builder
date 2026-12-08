@@ -1,6 +1,5 @@
 """T-151, Part A: the height chain, the parsing of lengths and storey counts, the levels, and the settings
-fields
-(`domain/buildings.py`, `domain/sources.py`). Pure: no shapely, no files.
+fields (`domain/buildings.py`, `domain/sources.py`). Pure: no shapely, no files.
 """
 
 from __future__ import annotations
@@ -256,6 +255,22 @@ def test_numpy_integer_extremes_are_refused_and_never_raise(value):
 def test_a_text_number_of_400_digits_is_refused_and_never_raises():
     assert parse_length_m("9" * 400) is None
     assert parse_count("9" * 400) is None
+
+
+@pytest.mark.parametrize(("text", "count"), [("4", 4), ("4.0", 4), ("4,0", 4), (" 4 ", 4), ("200", 200)])
+def test_a_storey_count_text_with_an_empty_or_zero_fraction_is_read(text, count):
+    assert parse_count(text) == count
+
+
+@pytest.mark.parametrize("text", ["3.5", "-3", "0", "201", "1e2", "4.5", "4..0", "4 4"])
+def test_a_storey_count_text_that_is_not_a_whole_count_in_range_is_refused(text):
+    assert parse_count(text) is None
+
+
+def test_a_storey_count_text_over_sixteen_characters_is_refused_without_being_read():
+    assert parse_count("4" + "0" * 15) is None  # sixteen characters: read, and out of range
+    assert parse_count("4" + "0" * 16) is None  # seventeen characters: refused by the length guard
+    assert parse_count("9" * 5000) is None  # longer than CPython's int text limit, so no int() may see it
 
 
 def test_the_floors_rule_records_the_storey_height_it_used():

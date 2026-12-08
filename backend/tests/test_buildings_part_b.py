@@ -446,6 +446,19 @@ def test_citygml_with_a_doctype_is_refused_cleanly(tmp_path):
         CityGmlReader().inspect(path)
 
 
+def test_citygml_building_id_at_the_key_limit_is_kept_and_one_over_is_skipped_with_its_reason(tmp_path):
+    kept, refused = "a" * 256, "b" * 257
+    body = _member(_lod0_building(kept, 14.400, 50.000, 14.401, 50.001, "5")) + _member(
+        _lod0_building(refused, 14.402, 50.000, 14.403, 50.001, "6")
+    )
+    path = tmp_path / "long.gml"
+    path.write_text(_citygml(body), encoding="utf-8")
+    outcome = _import(path)
+    assert sorted(_by_key(outcome)) == [kept]
+    reason = "1 building(s) skipped: building gml:id of more than 256 characters; the building is skipped"
+    assert reason in outcome.warnings
+
+
 def test_citygml_declared_crs_is_honoured_and_its_absence_is_refused_without_a_setting(tmp_path):
     body = _member(_lod0_building("A", 14.410, 50.010, 14.411, 50.011, "6"))
     path = tmp_path / "srs.gml"

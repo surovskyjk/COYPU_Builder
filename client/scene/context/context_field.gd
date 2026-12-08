@@ -25,6 +25,8 @@ extends Node3D
 
 const KINDS: Array[String] = ["buildings", "vegetation", "water"]
 const CONTEXT_TITLES := {"buildings": "Buildings", "vegetation": "Vegetation", "water": "Water"}
+## The status-bar sentence while an attached woodland is drawn with fewer trees than it has (T-155 Part B, launch note 4).
+const THINNED_MESSAGE := "Some trees are not drawn: a tile's tree budget is full. A wider tree spacing at import uses fewer trees, so all of them fit."
 const CONTEXT_RANGE_M := 2500.0
 const ATTACH_PER_FRAME := 2
 const MAX_CONTEXT_TILES := 96
@@ -47,7 +49,7 @@ var _last_used: Dictionary = {}       # key -> frame of the last selection that 
 var _selected: Dictionary = {}        # key -> true for the tiles the selection wants this frame
 var _pending: Dictionary = {}         # key -> true from the request until attached or dropped
 var _refused: Dictionary = {}         # key -> true after a refusal or a failure, until the next listing
-var _refusal_shown := 0               # the refused building tiles the status bar's refusal message counts
+var _status_shown := ""               # the status-bar message the field last sent: the refusals, the thinned woods, or "" for none
 var _request_queue: Array[Vector3i] = []
 var _ready_queue: Array = []          # finished jobs, in completion order, waiting to attach
 var _jobs: Dictionary = {}            # WorkerThreadPool task id -> job, until the task completes
@@ -83,13 +85,13 @@ static func refusal_message(count: int) -> String:
 			+ "Import a smaller area or fewer sources.") % [count, noun]
 
 
-## The tiles of `listed` (key -> {origin, edge_m, digest}) within `limit_m` metres of `camera`, nearest first, ties by key. The
-## distance is to the tile's own square, of the edge the listing gives.
+## The tiles of `listed` (key -> {origin, edge_m, digest, extent}) within `limit_m` metres of `camera`, nearest first, ties by key. The
+## distance is to the tile's extent, the bounds of its members (T-155 Part B), or to its square when the listing gives none.
 static func select_tiles(camera: Vector3, listed: Dictionary, limit_m: float) -> Array[Vector3i]:
 	var found: Array = []
 	for key: Vector3i in listed.keys():
 		var tile: Dictionary = listed[key]
-		var distance := TerrainLod.distance_to_tile(camera, float(tile["edge_m"]), tile["origin"])
+		var distance := distance_of(camera, tile)
 		if distance <= limit_m:
 			found.append([distance, key])
 	found.sort_custom(func(a: Array, b: Array) -> bool: return _before(a, b))
@@ -97,6 +99,21 @@ static func select_tiles(camera: Vector3, listed: Dictionary, limit_m: float) ->
 	for entry: Array in found:
 		selected.append(entry[1])
 	return selected
+
+
+## The horizontal distance from `camera` to a listed tile: to its extent when the listing gives one, else to its square.
+static func distance_of(camera: Vector3, tile: Dictionary) -> float:
+	var extent: Array = tile.get("extent", [])
+	if extent.size() == 4:
+		return distance_to_extent(camera, extent)
+	return TerrainLod.distance_to_tile(camera, float(tile["edge_m"]), tile["origin"])
+
+
+## The horizontal distance from `camera` to the rectangle `extent` (min x, min z, max x, max z), zero inside it.
+static func distance_to_extent(camera: Vector3, extent: Array) -> float:
+	var dx := maxf(0.0, maxf(float(extent[0]) - camera.x, camera.x - float(extent[2])))
+	var dz := maxf(0.0, maxf(float(extent[1]) - camera.z, camera.z - float(extent[3])))
+	return sqrt(dx * dx + dz * dz)
 
 
 ## The `count` least recently used keys of `last_used` (key -> frame) that `keep` does not hold, oldest first, ties by key.
@@ -262,7 +279,7 @@ func _select() -> void:
 		if _kind_shown(key) and _needs_fetch(key):
 			_request_queue.append(key)
 	_evict()
-	_report_refusals()
+	_report_status()
 
 
 ## A tile is wanted when it is listed, not pending and not refused, and it is not attached with the digest the listing gives.
@@ -358,8 +375,13 @@ func _list() -> void:
 			_busy_streak += 1
 		return
 	_busy_streak = 0
+	_apply_listing(listing_of(envelope.result))
+
+
+## The listed tiles of a `context.tiles` reply: key -> {origin, edge_m, digest, extent}. A tile of an unknown kind or with no edge is left out.
+static func listing_of(result: Dictionary) -> Dictionary:
 	var listed := {}
-	for entry: Variant in envelope.result.get("tiles", []):
+	for entry: Variant in result.get("tiles", []):
 		var info: Dictionary = entry
 		var kind := String(info.get("kind", ""))
 		var edge := float(info.get("edge_m", 0.0))
@@ -370,8 +392,9 @@ func _list() -> void:
 			"origin": _vector3_of(info.get("origin", [0.0, 0.0, 0.0])),
 			"edge_m": edge,
 			"digest": String(info.get("digest", "")),
+			"extent": _extent_of(info.get("extent", [])),
 		}
-	_apply_listing(listed)
+	return listed
 
 
 ## A new listing: a new revision, refusals cleared (and the refusal message with them), and the attached tiles it no longer names
@@ -380,8 +403,8 @@ func _apply_listing(listed: Dictionary) -> void:
 	_listed = listed
 	_revision += 1
 	_refused.clear()
-	if _refusal_shown > 0:
-		_refusal_shown = 0
+	if _status_shown != "":
+		_status_shown = ""
 		EventBus.status_message.emit("")
 	for key: Vector3i in _tiles.keys():
 		if not _listed.has(key):
@@ -422,19 +445,30 @@ func _fetch(key: Vector3i) -> void:
 func _refuse(key: Vector3i) -> void:
 	_refused[key] = true
 	if kind_of(key) == "buildings":
-		_report_refusals()
+		_report_status()
 
 
-## The refused building tiles of a shown kind, on the status bar. Hiding the buildings clears the message, and so does a count of none.
-func _report_refusals() -> void:
-	var count := 0
-	for refused: Vector3i in _refused.keys():
-		if kind_of(refused) == "buildings" and _kind_shown(refused):
-			count += 1
-	if count == _refusal_shown:
+## The status-bar message of the field, sent when it changes: the refused building tiles of a shown kind if there are any (their count,
+## T-155 review decision 9), else the thinned woods of a shown kind (launch note 4), else nothing. Hiding a kind clears its message, and so
+## does a count of none.
+func _report_status() -> void:
+	var refused := 0
+	for refused_key: Vector3i in _refused.keys():
+		if kind_of(refused_key) == "buildings" and _kind_shown(refused_key):
+			refused += 1
+	var thinned := 0
+	for key: Vector3i in _tiles.keys():
+		if kind_of(key) == "vegetation" and _kind_shown(key) and (_tiles[key] as ContextTile).thinned:
+			thinned += 1
+	var message := ""
+	if refused > 0:
+		message = refusal_message(refused)
+	elif thinned > 0:
+		message = THINNED_MESSAGE
+	if message == _status_shown:
 		return
-	_refusal_shown = count
-	EventBus.status_message.emit(refusal_message(count) if count > 0 else "")
+	_status_shown = message
+	EventBus.status_message.emit(message)
 
 
 func _start_job(key: Vector3i, envelope: IpcEnvelope, revision: int) -> void:
@@ -450,13 +484,26 @@ func _start_job(key: Vector3i, envelope: IpcEnvelope, revision: int) -> void:
 			"indices": envelope.blobs.get("%s.indices" % surface_name, PackedInt32Array()),
 			"object_ranges": envelope.blobs.get("%s.object_ranges" % surface_name, PackedInt32Array()),
 		})
+	var instance_specs: Array = []
+	for instance_set: Variant in envelope.result.get("instances", []):
+		var set_info: Dictionary = instance_set
+		var set_name := String(set_info.get("name", ""))
+		instance_specs.append({
+			"name": set_name,
+			"model": String(set_info.get("model", "")),
+			"transforms": envelope.blobs.get("%s.transforms" % set_name, PackedFloat32Array()),
+			"object_index": envelope.blobs.get("%s.object_index" % set_name, PackedInt32Array()),
+		})
 	var job := {
 		"key": key,
 		"revision": revision,
 		"digest": String(_listed[key]["digest"]) if _listed.has(key) else "",
 		"origin": _vector3_of(envelope.result.get("origin", [0.0, 0.0, 0.0])),
 		"objects": envelope.result.get("objects", []),
+		"object_count": (envelope.result.get("objects", []) as Array).size(),
 		"surfaces": specs,
+		"instance_specs": instance_specs,
+		"thinned": bool(envelope.result.get("thinned", false)),
 		"built": [],
 	}
 	_pending[key] = true
@@ -493,7 +540,9 @@ func _install(job: Dictionary) -> void:
 	var objects: Array = job["objects"]
 	fresh.setup(kind_of(key), key.y, key.z, int(job["revision"]), job["origin"], objects)
 	fresh.digest = String(job["digest"])
+	fresh.thinned = bool(job.get("thinned", false))
 	fresh.set_built(job["built"])
+	fresh.set_instance_sets(job.get("instances", []))
 	add_child(fresh)
 	if _tiles.has(key):
 		(_tiles[key] as ContextTile).queue_free()
@@ -506,3 +555,11 @@ func _install(job: Dictionary) -> void:
 static func _vector3_of(value: Variant) -> Vector3:
 	var components: Array = value
 	return Vector3(float(components[0]), float(components[1]), float(components[2]))
+
+
+## The extent of a listed tile as four numbers (min x, min z, max x, max z), or an empty Array when the listing gives none.
+static func _extent_of(value: Variant) -> Array:
+	var bounds: Array = value
+	if bounds.size() != 4:
+		return []
+	return [float(bounds[0]), float(bounds[1]), float(bounds[2]), float(bounds[3])]

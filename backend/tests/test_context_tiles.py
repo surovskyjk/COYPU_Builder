@@ -1185,3 +1185,75 @@ async def test_hiding_one_source_changes_only_the_digests_of_its_tiles(server_ur
         assert {key: tile["digest"] for key, tile in restored.items()} == {
             key: tile["digest"] for key, tile in before.items()
         }
+
+
+async def test_the_extent_covers_a_wood_that_reaches_past_its_tile():
+    # An 800 m wood anchored in tile (-1458, -2002), reaching 200 m west of it and past its north edge: the
+    # listed extent is the bounds of the wood, not of the tile (T-155 Part B).
+    wood = _square(TILE_E - 200.0, TILE_N + 100.0, 800.0)
+    project = _context_project([wood], SourceKind.VEGETATION)
+    project.base_point = BASE
+    reply, _ = await handlers.handle_context_tiles(_session(project), {})
+    (tile,) = reply["tiles"]
+    assert (tile["tx"], tile["ty"]) == (-1458, -2002)
+    corners = points_to_godot(
+        np.array([[TILE_E - 200.0, TILE_N + 100.0, 0.0], [TILE_E + 600.0, TILE_N + 900.0, 0.0]]),
+        BASE,
+        dtype=np.float64,
+    )
+    # z is the negated northing, so the north corner holds the smaller z: take the bounds of both corners.
+    expected = (
+        float(corners[:, 0].min()),
+        float(corners[:, 2].min()),
+        float(corners[:, 0].max()),
+        float(corners[:, 2].max()),
+    )
+    assert tile["extent"] == pytest.approx(expected, abs=1e-6)
+    origin = tile["origin"]
+    assert tile["extent"][0] < origin[0] and tile["extent"][2] > origin[0] + 512.0
+
+
+async def test_a_tile_extent_is_the_union_of_all_its_members_not_of_the_first():
+    # Two members anchored in the same tile: the second reaches further north-east than the first, so the
+    # listed extent is the bounds of both, not of the first member alone (T-155 Part B).
+    first = _square(TILE_E + 100.0, TILE_N + 100.0, 50.0)
+    second = _square(TILE_E + 300.0, TILE_N + 400.0, 80.0)
+    project = _context_project([first, second], SourceKind.VEGETATION)
+    project.base_point = BASE
+    reply, _ = await handlers.handle_context_tiles(_session(project), {})
+    (tile,) = reply["tiles"]
+    assert (tile["tx"], tile["ty"]) == (-1458, -2002)
+
+    def corners(e: float, n: float, size: float) -> list[list[float]]:
+        return [[e, n, 0.0], [e + size, n, 0.0], [e + size, n + size, 0.0], [e, n + size, 0.0]]
+
+    members = corners(TILE_E + 100.0, TILE_N + 100.0, 50.0) + corners(TILE_E + 300.0, TILE_N + 400.0, 80.0)
+    both = points_to_godot(np.array(members), BASE, dtype=np.float64)
+    expected = (
+        float(both[:, 0].min()),
+        float(both[:, 2].min()),
+        float(both[:, 0].max()),
+        float(both[:, 2].max()),
+    )
+    assert tile["extent"] == pytest.approx(expected, abs=1e-6)
+
+
+async def test_a_warm_listing_computes_no_tile_extent(monkeypatch):
+    project = _context_project([_point(TILE_E + 5.0, TILE_N + 5.0), _point(TILE_E + 600.0, TILE_N + 5.0)])
+    project.base_point = BASE
+    session = _session(project)
+    await handlers.handle_context_tiles(session, {})  # the cold listing builds the index and its extents
+    calls = {"tile_extent": 0}
+    real_tile_extent = context_module.tile_extent
+
+    def counted_tile_extent(features, base):
+        calls["tile_extent"] += 1
+        return real_tile_extent(features, base)
+
+    monkeypatch.setattr(context_module, "tile_extent", counted_tile_extent)
+    context_module.build_index(list(project.sources.items()), (0, BASE))
+    assert calls["tile_extent"] >= 2, "the counter must see an index build, or the warm check proves nothing"
+    calls["tile_extent"] = 0
+    reply, _ = await handlers.handle_context_tiles(session, {})
+    assert len(reply["tiles"]) == 2
+    assert calls["tile_extent"] == 0

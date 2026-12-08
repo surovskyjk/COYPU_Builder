@@ -75,6 +75,7 @@ class TileEntry:
     estimate: int  # the arrays and the header share of the frame, before the drape
     digest: str  # what `context.tiles` reports for the tile; see `_tile_digest`
     origin: tuple[float, float, float]  # the tile's origin in Godot axes; see `tile_origin`
+    extent: tuple[float, float, float, float]  # the members' horizontal bounds; see `tile_extent`
 
     def items(self, kind: SourceKind) -> tuple[ContextItem, ...]:
         return tuple(
@@ -170,7 +171,8 @@ def build_index(entries: Sequence[tuple[str, object]], stamp: tuple) -> ContextI
     """The tile index of the context sources among `entries`. It reads the entries it is given and nothing
     else, so it may run in a worker thread. A hidden or unavailable source takes no part (T-157). `stamp` is
     the terrain revision and the base point, which every tile's digest covers (see `_tile_digest`). The base
-    point also places each tile's origin, which is computed here once per index and not per listing."""
+    point also places each tile's origin and extent, which are computed here once per index and not per
+    listing."""
     _terrain_revision, base = stamp
     base = base or BasePoint(0.0, 0.0, 0.0)
     generations = {str(source_id): entry.generation for source_id, entry in entries}
@@ -205,6 +207,7 @@ def build_index(entries: Sequence[tuple[str, object]], stamp: tuple) -> ContextI
             estimate=frame_estimate(served),
             digest=_tile_digest(key, stamp, served_ids, served_sources, generations),
             origin=tile_origin(base, key[1], key[2]),
+            extent=tile_extent(served, base),
         )
     listed = sorted(tiles, key=lambda key: (CONTEXT_ORDER.index(key[0]), key[2], key[1]))
     return ContextIndex(tiles=tiles, ordered=tuple(listed))
@@ -250,6 +253,22 @@ def tile_origin(base: BasePoint, tx: int, ty: int) -> tuple[float, float, float]
         np.array([[tx * edge, ty * edge, base.height]], dtype=np.float64), base, dtype=np.float64
     )[0]
     return (float(origin[0]), float(origin[1]), float(origin[2]))
+
+
+def tile_extent(features: Sequence[ContextFeature], base: BasePoint) -> tuple[float, float, float, float]:
+    """The horizontal bounds of a tile's members: the union of their vertices, as (min x, min z, max x, max z)
+    in Godot axes relative to the base point, the frame of `origin`. A wood, a row or a lake is baked whole in
+    the tile that holds its anchor, so its bounds can reach far past the tile's 512 m square; the client
+    measures the camera's distance to these bounds (T-155 Part B). Computed once per index, beside the digest.
+    """
+    coords = np.vstack([feature.coords for feature in features])
+    godot = points_to_godot(np.column_stack([coords, np.zeros(len(coords))]), base, dtype=np.float64)
+    return (
+        float(godot[:, 0].min()),
+        float(godot[:, 2].min()),
+        float(godot[:, 0].max()),
+        float(godot[:, 2].max()),
+    )
 
 
 def drape_tile(

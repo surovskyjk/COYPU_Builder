@@ -216,6 +216,21 @@ def test_a_413_still_refused_at_the_last_level_fails_naming_the_refusal(wfs_serv
     assert TYPE in str(info.value)
 
 
+def test_an_answer_over_the_byte_cap_is_halved_as_a_413_is(wfs_server, monkeypatch, tmp_path):
+    _cluster(wfs_server, "SW", -751_000.0, -1_027_000.0, 10)
+    _cluster(wfs_server, "SE", -749_000.0, -1_027_000.0, 10)
+    _cluster(wfs_server, "NW", -751_000.0, -1_025_000.0, 10)
+    _cluster(wfs_server, "NE", -749_000.0, -1_025_000.0, 10)
+    # the whole box is forty features and each quarter ten: the cap lies between the two bodies
+    crs = {"type": "name", "properties": {"name": "EPSG:5514"}}
+    empty = len(json.dumps({"type": "FeatureCollection", "crs": crs, "features": []}).encode("utf-8"))
+    per_feature = len(json.dumps(wfs_server.features["Vodní_tok"][0]["feature"]).encode("utf-8")) + 2
+    monkeypatch.setattr(fetch, "DEFAULT_CAP_BYTES", empty + 20 * per_feature)
+    features = _fetch(wfs_server, _cache(tmp_path))
+    assert len({f["properties"]["FID_ZBG"] for f in features}) == 40
+    assert len(wfs_server.requests) == 5  # the full box, refused by its size, then its four quarters
+
+
 def test_a_busy_server_is_waited_out_and_its_retry_after_is_the_delay(wfs_server, tmp_path):
     wfs_server.busy["Vodní_tok"] = [(429, "2")]
     wfs_server.add("Vodní_tok", "X1", -749_000.0, -1_025_000.0, -748_990.0, -1_024_990.0)

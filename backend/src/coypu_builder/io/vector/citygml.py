@@ -3,33 +3,26 @@
 The file streams through `defusedxml`'s iterparse with DTDs, entities and external references forbidden, so a
 file with a DTD is refused with a plain message. A file over `MAX_CITYGML_BYTES` is refused before it is read,
 and elements nested deeper than `MAX_DEPTH` refuse it too. An element is dropped as soon as it closes, unless
-it
-belongs to a `Building` that is still open, and a `Building` is dropped when it closes, so a file holds about
-one
-building at a time (T-151 B, S6).
+it belongs to a `Building` that is still open, and a `Building` is dropped when it closes, so a file holds
+about one building at a time (T-151 B, S6).
 
 A building's footprint is the union of its parts' `lod0FootPrint` polygons, else of their `GroundSurface`
 polygons, made valid by `footprint_geometry` (with its repair cap). Its height is its `measuredHeight`,
-converted
-from feet when its unit is `ft`, and for any other unit, or none, the z range of its LOD1 to LOD4 geometry.
-The
-key is the `gml:id`. A `GroundSurface` given only by an `xlink:href` is not resolved; the reader says so.
+converted from feet when its unit is `ft`, and for any other unit, or none, the z range of its LOD1 to LOD4
+geometry. The key is the `gml:id`. A `GroundSurface` given only by an `xlink:href` is not resolved; the reader
+says so.
 
 The CRS is the one the file names in its `srsName`s, by its EPSG code: a compound name takes its horizontal
 part, and two spellings of one code are one CRS. A file that names two different CRSs, or none, declares none.
 Its coordinates are read in the order the CRS's authority gives when the name is a URN or a URI, which is
-north
-first for a geographic CRS, and in the order "EN" when the name is the legacy `EPSG:<n>` form. The import
-settings can change the order; an explicit choice always wins.
-"""
+north first for a geographic CRS, and in the order "EN" when the name is the legacy `EPSG:<n>` form. The
+import settings can change the order; an explicit choice always wins."""
 
 from __future__ import annotations
 
 import re
 import time
-from importlib import import_module
 from pathlib import Path
-from types import ModuleType
 from typing import TYPE_CHECKING, Any
 from xml.etree.ElementTree import ParseError
 
@@ -40,12 +33,22 @@ from coypu_builder.domain.sources import ImportSettings, SourceKind
 from coypu_builder.io import jobs
 from coypu_builder.io.mesh import context_mesh
 from coypu_builder.io.mesh.context_mesh import footprint_geometry
-from coypu_builder.io.vector.features import RawFeature, open_ring, raw_from_shapely, usable_polygons
+from coypu_builder.io.vector.features import RawFeature, raw_from_shapely, usable_polygons
+from coypu_builder.io.vector.gml import (
+    ID_LIMIT,
+    Budget,
+    declared_crs,
+    id_of,
+    id_over_limit,
+    linked,
+    local_name,
+    polygons,
+    refusal,
+    xml_modules,
+)
 from coypu_builder.io.vector.packed import (
     ParsedFile,
-    epsg_code,
     inspect_parsed,
-    north_first,
     pack_raws,
     parse_once,
     raws_once,
@@ -80,125 +83,11 @@ _FEET_UNITS = frozenset({"ft", "[ft_i]"})
 _SHOWN = 80
 
 
-def _xml() -> tuple[ModuleType, ModuleType]:
-    from coypu_builder.io.gis.envelope import GisExtraMissing
-
-    try:
-        return import_module("defusedxml.ElementTree"), import_module("defusedxml.common")
-    except ImportError as exc:
-        raise GisExtraMissing(
-            "the 'defusedxml' package is not installed; install the optional GIS dependencies with "
-            "`uv sync --extra gis`"
-        ) from exc
-
-
-def _local(tag: Any) -> str:
-    return tag.rsplit("}", 1)[-1] if isinstance(tag, str) else ""
-
-
-class _Malformed(Exception):
-    """A coordinate that is not a number: the polygon it is in is skipped and counted (T-151 B, S8)."""
-
-
-class _Budget:
-    """The vertices one building has read so far. Each run of coordinates adds to the sum, and the
-    feature limit is checked as soon as the sum passes it, so a building with too many vertices is refused
-    while it is read (T-151 B, S1), not after it closes."""
-
-    def __init__(self) -> None:
-        self.total = 0
-
-    def add(self, count: int) -> None:
-        self.total += count
-        check_feature_vertices(self.total)
-
-
-def _numbers(text: str | None) -> list[float]:
-    try:
-        return [float(v) for v in (text or "").split()]
-    except ValueError:
-        raise _Malformed from None
-
-
-def _positions(ring: Any, budget: _Budget) -> np.ndarray | None:
-    """The vertices of a ring element (its posList, or its pos elements), as (n, 3) with z zero for 2D.
-    None when the element's coordinates do not form vertices."""
-    rows: list[list[float]] = []
-    for element in ring.iter():
-        name = _local(element.tag)
-        if name == "posList":
-            declared = element.get("srsDimension", "3")
-            dimension = int(declared) if declared in ("2", "3") else 3
-            values = _numbers(element.text)
-            if len(values) % dimension:
-                return None
-            for start in range(0, len(values), dimension):
-                chunk = values[start : start + dimension]
-                rows.append([chunk[0], chunk[1], chunk[2] if dimension == 3 else 0.0])
-            budget.add(len(values) // dimension)
-        elif name == "pos":
-            values = _numbers(element.text)
-            if len(values) not in (2, 3):
-                return None
-            rows.append([values[0], values[1], values[2] if len(values) == 3 else 0.0])
-            budget.add(1)
-    if not rows:
-        return None
-    array = np.asarray(rows, dtype=np.float64)
-    return array if bool(np.isfinite(array).all()) else None
-
-
-def _rings_of(element: Any, budget: _Budget) -> tuple[list[np.ndarray] | None, int]:
-    """One polygon's rings, each opened and with at least three vertices, exterior first. A degenerate
-    exterior gives None, so that the polygon is skipped whole and a hole is never promoted to exterior
-    (T-151 B, S2). A degenerate hole is dropped, and counted."""
-    rings: list[np.ndarray] = []
-    holes_dropped = 0
-    for ring_group in element:
-        if _local(ring_group.tag) not in ("exterior", "interior"):
-            continue
-        ring = _positions(ring_group, budget)
-        opened = open_ring(ring)[0] if ring is not None else np.empty((0, 3), dtype=np.float64)
-        if len(opened) < 3:
-            if not rings:
-                return None, 0
-            holes_dropped += 1
-            continue
-        rings.append(opened)
-    if not rings:
-        return None, 0
-    return rings, holes_dropped
-
-
-def _polygons(root: Any, budget: _Budget, seen: set[int]) -> tuple[list[list[np.ndarray]], int, int]:
-    """The polygons under an element, each as its rings with the exterior first, in the file's coordinates.
-    Also the number of polygons with a malformed number, and the number of degenerate rings that were skipped.
-    A polygon already in `seen` is not read again, so nested `lod` elements over one polygon count it once."""
-    found: list[list[np.ndarray]] = []
-    malformed = 0
-    degenerate = 0
-    for element in root.iter():
-        if _local(element.tag) != "Polygon" or id(element) in seen:
-            continue
-        seen.add(id(element))
-        try:
-            rings, holes_dropped = _rings_of(element, budget)
-        except _Malformed:
-            malformed += 1
-            continue
-        degenerate += holes_dropped
-        if rings is None:
-            degenerate += 1
-            continue
-        found.append(rings)
-    return found, malformed, degenerate
-
-
 def _measured_height(building: Any) -> tuple[float | None, str | None]:
-    """The measured height in metres, or None, and the unit that could not be read, if that is why there
-    is none."""
+    """The measured height in metres, or None, and the unit that could not be read, if that is why there is
+    none."""
     for child in building:
-        if _local(child.tag) != "measuredHeight":
+        if local_name(child.tag) != "measuredHeight":
             continue
         try:
             value = float((child.text or "").strip())
@@ -211,18 +100,6 @@ def _measured_height(building: Any) -> tuple[float | None, str | None]:
             return None, unit
         return (value if np.isfinite(value) and value > 0 else None), None
     return None, None
-
-
-def _id_of(element: Any) -> str | None:
-    for name, value in element.attrib.items():
-        if name.rsplit("}", 1)[-1] == "id" and value:
-            return value
-    return None
-
-
-def _linked(element: Any) -> bool:
-    """True when the element refers to its geometry by an xlink:href, which the reader does not resolve."""
-    return any(name.rsplit("}", 1)[-1] == "href" and bool(value) for name, value in element.attrib.items())
 
 
 class _Stream:
@@ -246,7 +123,7 @@ class _Stream:
 
     def building(self, element: Any) -> RawFeature | None:
         self.serial += 1
-        budget = _Budget()
+        budget = Budget()
         lod0: list[list[np.ndarray]] = []
         ground: list[list[np.ndarray]] = []
         zs: list[float] = []
@@ -254,18 +131,18 @@ class _Stream:
         footprint_seen: set[int] = set()
         lod_seen: set[int] = set()
         for child in element.iter():
-            name = _local(child.tag)
+            name = local_name(child.tag)
             if name == "lod0FootPrint":
-                found, malformed, degenerate = _polygons(child, budget, footprint_seen)
+                found, malformed, degenerate = polygons(child, budget, footprint_seen)
                 lod0.extend(found)
                 self._count(malformed, degenerate)
             elif name == "GroundSurface":
-                found, malformed, degenerate = _polygons(child, budget, footprint_seen)
+                found, malformed, degenerate = polygons(child, budget, footprint_seen)
                 ground.extend(found)
                 self._count(malformed, degenerate)
-                linked_ground = linked_ground or (not found and any(_linked(d) for d in child.iter()))
+                linked_ground = linked_ground or (not found and any(linked(d) for d in child.iter()))
             elif _LOD_SURFACE.match(name):
-                found, malformed, degenerate = _polygons(child, budget, lod_seen)
+                found, malformed, degenerate = polygons(child, budget, lod_seen)
                 self._count(malformed, degenerate)
                 for polygon in found:
                     zs.extend(float(z) for z in polygon[0][:, 2])
@@ -303,9 +180,12 @@ class _Stream:
         if shape is None:
             self._skip("building has no footprint that is a valid polygon")
             return None
-        key = _id_of(element) or f"building:{self.serial}"
+        key = id_of(element) or f"building:{self.serial}"
+        if id_over_limit(key):
+            self._skip(f"building gml:id of more than {ID_LIMIT} characters; the building is skipped")
+            return None
         if key in self.ids:
-            self._skip(f"building id '{key[:_SHOWN]}' is used twice; the later building is skipped")
+            self._skip("building id is used twice; the later building is skipped")
             return None
         self.ids.add(key)
         height, unit = _measured_height(element)
@@ -354,24 +234,7 @@ class _Stream:
                 f"{self.unknown_units} measuredHeight(s) in '{self.name}' have a unit that is not read "
                 f"('{self.first_unknown_unit}'); their height is the z range"
             )
-        declared: str | None = None
-        axis_order = "EN"
-        if not self.srs_names:
-            messages.append("the file declares no coordinate reference system; none is assumed")
-        else:
-            codes = {epsg_code(name) for name in self.srs_names}
-            if len(codes) > 1:
-                messages.append("the file names more than one coordinate reference system; none is assumed")
-            elif None in codes:
-                name = sorted(self.srs_names)[0]
-                messages.append(
-                    f"the file names '{name[:_SHOWN]}', which is not an EPSG code; none is assumed"
-                )
-            else:
-                declared = next(iter(codes))
-                authority = any(name.lower().startswith(("urn:", "http")) for name in self.srs_names)
-                if authority and declared is not None and north_first(declared):
-                    axis_order = "NE"
+        declared, axis_order = declared_crs(self.srs_names, messages)
         counts = {"polygon": len(self.raws)} if self.raws else {}
         return ParsedFile(
             declared_crs=declared,
@@ -380,12 +243,6 @@ class _Stream:
             counts=counts,
             axis_order=axis_order,
         )
-
-
-def _refusal(exc: Exception, common: ModuleType) -> str:
-    if isinstance(exc, common.DTDForbidden):
-        return "has a DTD, which is refused"
-    return "is refused by the XML safety checks"
 
 
 def parse_file(path: Path) -> ParsedFile:
@@ -397,7 +254,7 @@ def parse_file(path: Path) -> ParsedFile:
     if size > MAX_CITYGML_BYTES:
         raise ValueError(f"'{name}' is {size} bytes, more than the limit of {MAX_CITYGML_BYTES} bytes")
     deadline = time.monotonic() + jobs.PARSE_DEADLINE_S
-    etree, common = _xml()
+    etree, common = xml_modules()
     stream = _Stream(name)
     open_elements: list[Any] = []
     building_depth = 0
@@ -414,7 +271,7 @@ def parse_file(path: Path) -> ParsedFile:
                 events += 1
                 if events % _EVENTS_PER_DEADLINE_CHECK == 0:
                     jobs.check_deadline(deadline, name)
-                local = _local(element.tag)
+                local = local_name(element.tag)
                 if event == "start":
                     open_elements.append(element)
                     if len(open_elements) > MAX_DEPTH:
@@ -442,7 +299,7 @@ def parse_file(path: Path) -> ParsedFile:
                     # been seen, so the parent's children can all go (no building is open here).
                     del parent[:]
     except common.DefusedXmlException as exc:
-        raise ValueError(f"'{name}' {_refusal(exc, common)}") from None
+        raise ValueError(f"'{name}' {refusal(exc, common)}") from None
     except ParseError as exc:
         raise ValueError(f"'{name}' is not well-formed XML: {exc}") from None
     return stream.finish()

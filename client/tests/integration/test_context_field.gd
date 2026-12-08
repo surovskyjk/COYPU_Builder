@@ -11,6 +11,7 @@ const _WAIT_SEC := 30.0
 const _FILE_A := "user://coypu_context_field_a.geojson"
 const _FILE_B := "user://coypu_context_field_b.geojson"
 const _FILE_C := "user://coypu_context_field_c.geojson"
+const _FILE_TREE := "user://coypu_context_field_tree.geojson"
 const _TILE_EDGE_M := 512.0
 ## The synthetic base point: the south-west corner of tile (-1458, -2002) is 246 m west and 24 m north of it.
 const _BASE_E := -746250.0
@@ -47,7 +48,7 @@ func before() -> void:
 
 func after() -> void:
 	Backend.shutdown()
-	for path in [_FILE_A, _FILE_B, _FILE_C]:
+	for path in [_FILE_A, _FILE_B, _FILE_C, _FILE_TREE]:
 		DirAccess.remove_absolute(_global(path))
 
 
@@ -147,6 +148,34 @@ func test_a_click_on_a_building_selects_it_and_its_card_names_the_height_rule() 
 	assert_str(String(info.get("kind", ""))).is_equal("buildings")
 	assert_str(Session.selection().id()).is_equal(String(info.get("id", "?")))
 	assert_bool(String(info.get("id", "")).is_empty()).is_false()
+	assert_bool(InspectorPanel.height_text(info).begins_with("Height ")).is_true()
+
+
+## Part B: a tree is picked by a real press and release through the viewport, and its object is the tree's summary.
+func test_a_click_on_a_tree_selects_the_tree_object_and_its_card_names_its_height() -> void:
+	await _open_project()
+	# One tree, 80 m north of the base point's west edge: clear of the footprints, in tile (-1458, -2002).
+	_write_file(_FILE_TREE, JSON.stringify({"type": "FeatureCollection", "features": [{
+		"type": "Feature", "id": "t0",
+		"geometry": {"type": "Point", "coordinates": [_BASE_E, _BASE_N + 80.0]},
+		"properties": {"natural": "tree"},
+	}]}))
+	var imported := await Backend.request("import.run", {
+		"path": _global(_FILE_TREE), "kind": "vegetation", "settings": {"horizontal_crs": "EPSG:5514"}, "name": "trees",
+	})
+	assert_str(imported.type).is_equal("res")
+	await _start_field()
+	var key := ContextField.key_of("vegetation", -1458, -2002)
+	assert_bool(await _wait_until(func() -> bool: return _field.tile_at(key) != null)).is_true()
+	var tile := _field.tile_at(key)
+	assert_int(tile.instance_count("tree_broadleaf")).is_equal(1)
+	var placed := tile.instance_transform("tree_broadleaf", 0)
+	var crown := tile.position + placed.origin + Vector3(0.0, placed.basis.y.length() * 0.5, 0.0)
+	_click(_camera.unproject_position(crown))
+	assert_str(String(Session.selection().kind())).is_equal(String(SelectionState.KIND_CONTEXT))
+	var info := Session.context_object()
+	assert_str(String(info.get("kind", ""))).is_equal("vegetation")
+	assert_bool(info.has("crown_m")).is_true()
 	assert_bool(InspectorPanel.height_text(info).begins_with("Height ")).is_true()
 
 

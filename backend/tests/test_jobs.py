@@ -191,9 +191,9 @@ def test_a_file_over_the_threshold_goes_through_a_process(tmp_path, monkeypatch)
     seen: list[tuple] = []
     real = jobs.run_job
 
-    def spy(target, args, deadline_s):
+    def spy(target, args, deadline_s, label=None):
         seen.append((target, deadline_s))
-        return real(target, args, deadline_s)
+        return real(target, args, deadline_s, label)
 
     monkeypatch.setattr(jobs, "PROCESS_PARSE_BYTES", 1)
     monkeypatch.setattr(jobs, "run_job", spy)

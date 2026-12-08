@@ -593,6 +593,10 @@ class ContextTileInfo(msgspec.Struct, frozen=True):
     # (T-155, decision 5)
     digest: str
     origin: tuple[float, float, float]  # the origin `context.mesh` and `context.tile` send, Godot axes
+    # The horizontal bounds of the tile's members: four numbers, min x, min z, max x, max z, in metres, in
+    # Godot axes relative to the base point (z = -(N - N0)), the frame of `origin`. The members of a wood, a
+    # row or a lake can reach past the tile's square (T-155 Part B).
+    extent: tuple[float, float, float, float]
     edge_m: float  # the tile's edge in metres
 
 
@@ -1531,8 +1535,11 @@ METHODS: tuple[MethodSpec, ...] = (
             "List the context tiles that hold features: one entry per tile of the level-0 grid (512 m) and "
             "kind, counting the features whose anchor point lies in it and their vertices. `kind` limits the "
             "answer to one kind. Features of hidden or unavailable sources are left out. A project with no "
-            "context sources lists nothing. Each tile carries its `digest`, the `origin` of its mesh and its "
-            "`edge_m`. Page by calling `context.tile` for each listed tile."
+            "context sources lists nothing. Each tile carries its `digest`, the `origin` of its mesh, the "
+            "`extent` of its members and its `edge_m`. The `extent` is four numbers, min x, min z, max x, "
+            "max z, in metres, in Godot axes relative to the base point (z = -(N - N0)), the frame of "
+            "`origin`; the members can reach past the tile's square. Page by calling `context.tile` for each "
+            "listed tile."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=False,
@@ -1622,7 +1629,7 @@ METHODS: tuple[MethodSpec, ...] = (
             "or a row, and `object_index` names it. A tree's transform carries its height on the y axis "
             "and its crown radius on the x and z axes. The summary of a woodland adds `height_m`, "
             "`height_rule`, `inputs`, `area_m2` and `trees`; of a tree, `height_m`, `height_rule`, "
-            "`crown_m` and `trees` (taken from its first point); of a row, `length_m` and `trees`. A "
+            "`crown_m` and `trees` (taken from its first point); of a row, `length_m` and `trees`. "
             "A point or a row refused at the cap keeps its object with `trees` 0; a refused point has "
             '`height_m` 0.0 and `height_rule` "", and a row has no height keys. A woodland with no valid '
             "footprint has no object and counts in `skipped`, as do the points and rows refused at the cap. "

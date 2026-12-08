@@ -616,3 +616,133 @@ The five tests (six functions) kill C06, K06, I04, K10 and D04b. Each mutant was
 and the diff changes test files only. The full client suite passes: 1 282 of 1 282, 0 orphans. The architect
 accepted the round on reading the diff. **Part B is done.** It merges into main after T-151 B's commit, regenerating
 `docs/protocol/ipc.md`.
+
+## Part C launch notes (architect, 2026-12-07)
+
+Part C builds on Parts A and B as merged into main. The contract above stands, with the amendments below. The
+earlier "Notes for Part C, from the Part B review" are binding too.
+
+### 1. Distance culling
+
+- **How Godot measures a range.** The Godot 4.7 documentation (the visibility-ranges tutorial) measures the
+  distance from the camera to the centre of the node's AABB. A `MultiMeshInstance3D` is one node, so its
+  instances are never culled one by one.
+- **Fade mode.** Fade mode Self forces transparent rendering while an object fades, which costs frame time.
+  - Every context node uses `VISIBILITY_RANGE_FADE_DISABLED`.
+  - Its `visibility_range_end_margin` is 10 % of its range, as hysteresis. That is this task's "fade margin".
+  - If the capture shows popping that the reviewer judges jarring, Self can be tried later as a measured
+    change. It is not part of this round.
+- **The ranges** are the table's. They are constants in one place, and the unit test reads them from the
+  nodes, not from the constants.
+- **Trees by cell.**
+  - A tile's instance sets are split into cells of 256 m on the tile's grid. A cell holds the instances whose
+    position lies in it, and each cell is its own `MultiMeshInstance3D`. The node's AABB centre is then within
+    about 181 m of every tree it draws.
+  - The split is made in the worker job that already builds the 32 m pick clusters, from the blob's own
+    positions. Bucketing positions is view work, not geometry. No transform changes, and the node stays at
+    the tile's origin.
+  - Picking, the owner index in the custom data, the selection uniform and the thinned notice work across
+    cells.
+  - `set_selected_object` reaches every cell node.
+  - **Test:** a wood whose trees span 3 km in one tile becomes at least 12 cell nodes, and each node's AABB is
+    at most 256 m on a side, plus the crown radius.
+- **Long surfaces.** A canopy, water, wall or roof surface whose AABB half-diagonal, measured horizontally, is
+  more than a third of its range gets no end range. It is drawn while its tile is attached, and streaming
+  bounds it.
+  - Count such surfaces in the field's statistics.
+  - This is F82's case, a whole wood baked in one tile. Real data will say whether it matters.
+  - **Test:** a 5 km lake has range 0, and a 400 m lake has the water range.
+
+### 2. Attribution
+
+- **The entries.**
+  - `Session` gains `set_context_data_sources(entries)`.
+  - `data_sources()` returns the terrain entries and the context entries together, merged by `source_id` and
+    sorted by it. A terrain entry wins over a context entry for the same id.
+  - `EventBus.data_sources_changed` is emitted once per real change, as now.
+  - `TerrainField` keeps calling `set_data_sources` unchanged.
+- **The sources in view.**
+  - `ContextField` derives the attached sources from the `source_id` of the features in its attached tiles
+    (`context.tile`).
+  - It maps them to the session's source list for `attribution` and `licence`.
+  - It recomputes them when a tile attaches or is freed, and when the sources change.
+  - A source with no attached tile is not listed.
+- **OpenStreetMap.**
+  - A context source is OpenStreetMap when its `format_id` is `osm-xml`. That covers both a `.osm` file and
+    the Overpass provider of T-154 C.
+  - Its entry gains `link`, which is always the client constant `https://www.openstreetmap.org/copyright`.
+  - **Privacy and safety rule:** a link never comes from source data, a licence string or the backend. The
+    popover shows it as a `LinkButton` whose press opens the constant through `OS.shell_open`. The call goes
+    through a seam, so no test opens a browser.
+  - The status bar's attribution text adds "© OpenStreetMap contributors" whenever an OSM source has an
+    attached tile.
+- **Tests:**
+  - attaching an OSM tile adds the entry, the link and the status text;
+  - freeing the tile, or removing the source, removes them;
+  - a terrain entry and a context entry for different ids are both listed, and the terrain entry wins on a
+    shared id;
+  - a non-OSM source has no link, even when its licence or attribution contains a URL.
+
+### 3. The capture scenario `context_kralupy`
+
+- **`tools/write_import_samples.py`** writes the scenario's synthetic sources around the public Kralupy
+  fixture. The data is seeded and deterministic, and no real data is used.
+  - About 3 000 building footprints, as GeoJSON.
+  - Woods covering about 30 % of the corridor buffer, as GeoJSON. Some reach into the 150 m band, so trees
+    show near the track.
+  - 40 water areas and lines, written as OpenStreetMap XML (`.osm`), so the capture also shows the OSM
+    attribution.
+  - The corridor buffer is built line by line, then unioned (see item 4).
+  - Record the generator's seed and the counts in the scenario file's comment field, if it has one, or in the
+    script's docstring.
+- **The scenario** imports them through `${COYPU_CAPTURE_SAMPLES}`, as the existing scenarios do.
+  - The shots: orbit, wayside and cab, each long enough for frame-time statistics.
+  - The scenario needs no `${COYPU_DATA}`.
+- **The capture driver** gains two permanent checks, each writing a PASS or FAIL line and its numbers into
+  the manifest:
+  1. **The MultiMesh readback** (Notes for Part C, item 2). Sample about 50 instances per set (per cell
+     node now), and compare the transforms and custom data with the blob. The tolerance is 0. It covers
+     mutants X07 and X37.
+  2. **The selection tint** (T01, T02, W02 and W03 of the Part B fix-round-2 notes).
+     - Select a tree of a wood, a row tree, a lake and a river in turn.
+     - Read the viewport pixel at each object's projected position, selected and not selected.
+     - Require the selected pixel to move toward the selection yellow by a stated margin.
+     - Report the margins measured.
+- **F80, `tools/capture.ps1`.**
+  - The script kills only the processes it started itself: the Godot process tree it launched, found by its
+    parent chain, or by the scratch path on the command line. Never by image name alone.
+  - Exit code 3 keeps its meaning for a backend the capture started that is still alive.
+  - The reviewer checks it by running a capture beside a running client suite. The suite's backend must
+    survive.
+- **Workers never run the capture.** The reviewer runs it on the user's GPU and reports p95 and p99 per
+  camera. The worker makes sure the scenario parses: `test_capture_scenario.gd` covers the new file.
+
+### 4. F6 from T-152: the band's buffer
+
+- In the vegetation builder, the near band no longer buffers the union of the centrelines. It buffers each
+  centreline on its own, then unions the buffers.
+- **Test:** a 20 km self-overlapping loop. Its band equals the old band to a relative symmetric-difference
+  area of 1e-6.
+- **Report:** the band's time on that loop, before and after. T-152 measured 3.5 to 6.9 s before.
+- The golden files must not change. A change is a finding.
+
+### 5. Out of scope for this round
+
+- Within-slab canopy variation (F84).
+- Per-tile spanning (F82).
+- The real-data counts of F79 and F82. The reviewer may take them with `${COYPU_DATA}` if it is set, and
+  nothing in CI needs them.
+
+### 6. Report back, in addition to the list above
+
+- **The mutation list adds:**
+  - each range constant;
+  - the cell size;
+  - the long-surface rule;
+  - the terrain-over-context merge;
+  - the OSM rule (`format_id`);
+  - the link constant;
+  - the status text;
+  - the removal on freeing a tile;
+  - the per-line buffer.
+- **Install times:** the cell split's cost on the reviewer's 58 848-instance tile, before and after.

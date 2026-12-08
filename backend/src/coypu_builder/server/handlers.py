@@ -2561,6 +2561,7 @@ async def handle_context_tiles(session: Session, params: dict[str, Any] | None) 
             vertices=index.tiles[(item_kind, tx, ty)].vertices,
             digest=listed_digest(index.tiles[(item_kind, tx, ty)].digest, item_kind, token),
             origin=index.tiles[(item_kind, tx, ty)].origin,
+            extent=index.tiles[(item_kind, tx, ty)].extent,
             edge_m=tile_edge(0),
         )
         for item_kind, tx, ty in index.listed(None if kind is None else kind.value)

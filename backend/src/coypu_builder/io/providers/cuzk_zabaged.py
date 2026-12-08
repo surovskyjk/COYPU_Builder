@@ -22,13 +22,18 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-import numpy as np
-
 from coypu_builder.domain.context import ZABAGED_FID, ZABAGED_SCHEME, ZABAGED_TYPE, zabaged_attributes
-from coypu_builder.domain.crs import ProjectCRS
 from coypu_builder.domain.sources import ImportSettings, SourceKind
 from coypu_builder.io.providers import cache as provider_cache
-from coypu_builder.io.providers import check_keys, clip_from_query, clip_to_query, fetch, tiling, wfs
+from coypu_builder.io.providers import (
+    check_keys,
+    clip_from_query,
+    clip_in_crs,
+    clip_to_query,
+    fetch,
+    tiling,
+    wfs,
+)
 from coypu_builder.io.sources.registry import InspectReport
 from coypu_builder.io.sources.runner import fetch_note, provider_context
 
@@ -40,7 +45,7 @@ DESCRIPTION = (
 )
 ENDPOINT = "https://ags.cuzk.gov.cz/arcgis/services/ZABAGED_POLOHOPIS/MapServer/WFSServer"
 ALLOWED_SCHEMES: tuple[str, ...] = ("https",)
-ALLOWED_HOSTS: tuple[str, ...] = ("ags.cuzk.gov.cz",)  # this host only: the ZABAGED WFS (T-154)
+ALLOWED_HOSTS: tuple[str, ...] = ("ags.cuzk.gov.cz",)  # this host and its subdomains: the ZABAGED WFS (T-154)
 SERVER = "ČÚZK ZABAGED WFS"
 SRS = "urn:ogc:def:crs:EPSG::5514"
 HORIZONTAL_CRS = "EPSG:5514"
@@ -83,21 +88,6 @@ def _types_for(kind: SourceKind | None) -> tuple[str, ...]:
     if kind is SourceKind.WATER:
         return WATER_TYPES
     return (*VEGETATION_TYPES, *WATER_TYPES)
-
-
-def _in_zabaged_crs(polygon: Any, project: ProjectCRS) -> Any:
-    """The clip polygon in EPSG:5514, the CRS the service answers in."""
-    import shapely
-
-    target = ProjectCRS(HORIZONTAL_CRS)
-    if project == target:
-        return polygon
-
-    def convert(coords: np.ndarray) -> np.ndarray:
-        e, n = target.from_crs(project.crs, coords[:, 0], coords[:, 1])
-        return np.column_stack([e, n])
-
-    return shapely.transform(polygon, convert)
 
 
 def _check_requests(boxes: list, types: tuple[str, ...]) -> int:
@@ -170,7 +160,7 @@ class CuzkZabagedProvider:
     def _plan(self, query: Mapping[str, Any]):
         context = provider_context()
         clip = clip_from_query(query, DEFAULT_BUFFER_M)
-        polygon = _in_zabaged_crs(context.clip_polygon(clip), context.project_crs)
+        polygon = clip_in_crs(context.clip_polygon(clip), context.project_crs, HORIZONTAL_CRS)
         boxes = tiling.grid(polygon.bounds, BOX_EDGE_M, polygon)
         return clip, polygon, boxes
 

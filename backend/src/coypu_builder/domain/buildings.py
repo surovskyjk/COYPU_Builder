@@ -105,11 +105,15 @@ def parse_count(value: str | int | float) -> int | None:
     """A storey count: an integer from MIN_FLOORS to MAX_FLOORS, or a float or text with no fraction; else
     None.
 
-    A number too large for a float gives None, as `parse_length_m` does."""
+    A number too large for a float gives None, as `parse_length_m` does. Text longer than 16 characters is
+    not read at all, so a count of thousands of digits cannot reach `int`."""
     if isinstance(value, bool):
         return None
     if isinstance(value, str):
-        match = _COUNT.fullmatch(value.strip())
+        text = value.strip()
+        if len(text) > 16:
+            return None
+        match = _COUNT.fullmatch(text)
         if match is None:
             return None
         count = int(match[1])
