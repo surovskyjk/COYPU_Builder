@@ -10,6 +10,12 @@ extends VBoxContainer
 
 ## Emitted when the context menu's "Remove from project…" is chosen. The shell asks for the confirmation.
 signal remove_requested(source_id: String)
+## Emitted when the context menu's "Re-import…" is chosen for a file source (T-156 B1). The shell opens the import dialog in re-import mode.
+signal reimport_requested(source_id: String)
+## Emitted when "Changes…" is chosen: the shell shows the source's last change report.
+signal changes_requested(source_id: String)
+## Emitted when "Hidden objects…" is chosen for a context source: the shell lists the objects the user hid in it.
+signal hidden_objects_requested(source_id: String)
 
 const EYE_BUTTON_ID := 0
 const ROW_LAYER := &"layer"
@@ -31,6 +37,13 @@ const UNDRAWN_TOOLTIP := "Not drawn: the view draws the project's first alignmen
 const SURFACE_MODEL_SUFFIX := " · surface model"
 const UNAVAILABLE_TOOLTIP := "Its files are not in this project file. Import it again to use it."
 const REMOVE_ITEM_TEXT := "Remove from project…"
+const REMOVE_ID := 0
+const REIMPORT_ID := 1
+const CHANGES_ID := 2
+const HIDDEN_ID := 3
+const REIMPORT_ITEM_TEXT := "Re-import…"
+const CHANGES_ITEM_TEXT := "Changes…"
+const HIDDEN_ITEM_TEXT := "Hidden objects…"
 const UPDATING_TEXT := {"terrain": "Updating terrain…", "imagery": "Updating imagery…"}
 const HIDDEN_TOOLTIP := {
 	"terrain": "Hidden: left out of the terrain and the ground profile",
@@ -73,6 +86,8 @@ var _pending: Dictionary = {}
 ## The context sources whose eye waits for the backend's reply: no second request goes out until it returns (T-155 decision 2).
 var _context_eye_pending: Dictionary = {}
 var _menu_source_id := ""
+## Counts each right click on a source row; an answer read for an earlier click is dropped (T-156 B1, D6).
+var _menu_request := 0
 ## The eye icons drawn dimmed, by icon name and colour: a disabled eye is tinted once per colour, not on every row.
 var _dimmed_icons: Dictionary = {}
 ## The status-bar sentence this panel set, while it is still the one on the bar ("" otherwise).
@@ -279,14 +294,55 @@ func select_row(item: TreeItem) -> void:
 			Session.selection().clear()
 
 
-## What a right click on a row does: a source row opens the context menu at `at`; any other row opens nothing.
+## What a right click on a row does: a source row opens the context menu at `at`, once the backend has said what the menu may do (T-156 B1):
+## the source's detail and its last change report are read here, not per frame. Any other row opens nothing.
 func open_context_menu(item: TreeItem, at: Vector2) -> void:
 	var meta := _meta(item)
 	if meta.get("kind", &"") != ROW_SOURCE:
 		return
-	_menu_source_id = String(meta.get("id", ""))
+	var source_id := String(meta.get("id", ""))
+	var source := _source_by_id(source_id)
+	if source.is_empty():
+		return
+	_menu_request += 1
+	var request := _menu_request
+	var detail: Dictionary = await Session.fetch_source_detail(source_id)
+	var changes: Dictionary = await Session.fetch_source_changes(source_id)
+	# A later right click took over the menu while these reads were pending: this answer is stale and is dropped (T-156 B1, D6).
+	if request != _menu_request:
+		return
+	# The source is set together with the items it belongs to, so every action of the menu acts on the source it lists.
+	_menu_source_id = source_id
+	_fill_menu(source, detail, changes)
 	_menu.position = Vector2i(at)
 	_menu.popup()
+
+
+## The context menu's items for `source` (T-156 B1): "Re-import…" for a file source of a terrain or a context kind, "Changes…" (disabled when
+## no report exists), and for a context source "Hidden objects…" (disabled while it hides no object). "Remove from project…" is always first.
+func _fill_menu(source: Dictionary, detail: Dictionary, changes: Dictionary) -> void:
+	var kind := String(source.get("kind", ""))
+	var source_id := String(source.get("id", ""))
+	var origin: Variant = detail.get("origin")
+	var from_files := origin is Dictionary and not (origin as Dictionary).has("provider_id")
+	_menu.clear()
+	_menu.add_item(REMOVE_ITEM_TEXT, REMOVE_ID)
+	if kind != "imagery" and from_files and not detail.is_empty():
+		_menu.add_item(REIMPORT_ITEM_TEXT, REIMPORT_ID)
+	_menu.add_item(CHANGES_ITEM_TEXT, CHANGES_ID)
+	_menu.set_item_disabled(_menu.get_item_index(CHANGES_ID), changes.is_empty())
+	if CONTEXT_KINDS.has(kind):
+		_menu.add_item(HIDDEN_ITEM_TEXT, HIDDEN_ID)
+		_menu.set_item_disabled(_menu.get_item_index(HIDDEN_ID), _hidden_count(source_id) == 0)
+
+
+## How many objects of the source the user hides (T-156 B1), from the cached overrides.
+func _hidden_count(source_id: String) -> int:
+	var count := 0
+	for entry: Dictionary in Session.overrides_of_source(source_id):
+		if bool(entry.get("hidden", false)):
+			count += 1
+	return count
 
 
 func _toggle_source(source_id: String) -> void:
@@ -454,8 +510,15 @@ func _on_item_mouse_selected(at: Vector2, mouse_button_index: int) -> void:
 
 
 func _on_menu_id_pressed(id: int) -> void:
-	if id == 0:
-		remove_requested.emit(_menu_source_id)
+	match id:
+		REMOVE_ID:
+			remove_requested.emit(_menu_source_id)
+		REIMPORT_ID:
+			reimport_requested.emit(_menu_source_id)
+		CHANGES_ID:
+			changes_requested.emit(_menu_source_id)
+		HIDDEN_ID:
+			hidden_objects_requested.emit(_menu_source_id)
 
 
 ## Draws the tree again from the layers, the alignments, the sources, the selection and the pending changes. The scroll

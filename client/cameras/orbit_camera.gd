@@ -36,6 +36,10 @@ const MIN_ELEVATION := 0.02
 
 const DEFAULT_PITCH := 0.35
 
+## The distance a fly-to keeps, clamped to these metres (T-156 B1): an object is neither lost in the view nor filling it.
+const HOLD_MIN_DISTANCE_M := 80.0
+const HOLD_MAX_DISTANCE_M := 400.0
+
 ## A few degrees short of PI/2: beyond that the view direction and the `Vector3.UP` hint `look_at` uses
 ## become parallel and the resulting basis degenerates (AC2's "no gimbal flip at the pole").
 const MAX_PITCH := 1.45
@@ -53,6 +57,10 @@ var _distance := DEFAULT_DISTANCE_M
 
 var _rotating := false
 var _panning := false
+
+## The held focus (T-156 B1): while held, the camera eases to this point instead of following the train, until following resumes.
+var _held := false
+var _held_point := Vector3.ZERO
 
 
 func distance() -> float:
@@ -88,11 +96,31 @@ func bind_corridor(_corridor: TrackCorridor, table: AlignmentTable) -> void:
 
 
 func focus_station(s: float) -> void:
+	_held = false
 	if _table == null:
 		return
 	_anchor = _table.position_at(s)
 	_pan_offset = Vector3.ZERO
 	_damped_anchor = _anchor
+
+
+## Holds the focus at `point` (T-156 B1): the camera eases there, at its current distance clamped to 80 to 400 m, and stays, until
+## following resumes ([method resume_follow], a focus_station, or a mode change). `point` is in the rig's world axes.
+func hold_at(point: Vector3) -> void:
+	_held = true
+	_held_point = point
+	_pan_offset = Vector3.ZERO
+	_distance = clampf(_distance, HOLD_MIN_DISTANCE_M, HOLD_MAX_DISTANCE_M)
+
+
+## Whether the focus is held at a point rather than following the train (T-156 B1).
+func is_held() -> bool:
+	return _held
+
+
+## The camera follows the train again (T-156 B1): the damped anchor eases back to it.
+func resume_follow() -> void:
+	_held = false
 
 
 ## The point the camera looks at: the damped anchor plus the pan offset (T-144 B), as [method update] computes it.
@@ -101,6 +129,7 @@ func focus_point() -> Vector3:
 
 
 func activated() -> void:
+	_held = false
 	_damped_anchor = _target_anchor()
 
 
@@ -118,7 +147,9 @@ func update(delta: float) -> void:
 ## `camera_zoom_in`/`camera_zoom_out`) -- so M4 can rebind mouse-drag rotate/pan and wheel zoom without
 ## touching this file.
 func handle_input(event: InputEvent) -> void:
-	if event.is_action_pressed("camera_orbit_rotate"):
+	if event.is_action_pressed("camera_follow_train"):
+		resume_follow()
+	elif event.is_action_pressed("camera_orbit_rotate"):
 		_rotating = true
 	elif event.is_action_released("camera_orbit_rotate"):
 		_rotating = false
@@ -148,6 +179,8 @@ func _zoom(factor: float) -> void:
 
 
 func _target_anchor() -> Vector3:
+	if _held:
+		return _held_point
 	if _trainset != null and _trainset.car_count() > 0:
 		return _trainset.car(0).body().global_position
 	return _anchor

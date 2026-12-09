@@ -1,4 +1,4 @@
-[gd_resource type="Theme" load_steps=80 format=3]
+[gd_resource type="Theme" load_steps=81 format=3]
 
 [ext_resource type="Texture2D" path="res://assets/icons/check_on.svg" id="icon_on"]
 [ext_resource type="Texture2D" path="res://assets/icons/check_off.svg" id="icon_off"]
@@ -916,6 +916,42 @@ content_margin_right = 10.0
 content_margin_bottom = 2.0
 anti_aliasing = true
 
+[sub_resource type="StyleBoxFlat" id="list_panel"]
+bg_color = Color(1, 1, 1, 1)
+content_margin_left = 8
+content_margin_top = 4
+content_margin_right = 8
+content_margin_bottom = 4
+anti_aliasing = true
+
+[sub_resource type="StyleBoxFlat" id="list_selected"]
+bg_color = Color(0.8706, 0.9098, 0.9804, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="list_hovered"]
+bg_color = Color(0.9412, 0.9608, 0.9882, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="list_focus"]
+draw_center = false
+border_width_left = 2
+border_width_right = 2
+border_width_top = 2
+border_width_bottom = 2
+border_color = Color(0.1451, 0.3882, 0.9216, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxEmpty" id="list_empty"]
+
 [sub_resource type="FontVariation" id="font_group"]
 variation_embolden = 0.6
 
@@ -1159,3 +1195,17 @@ TabContainer/styles/tab_selected = SubResource("tab_selected")
 TabContainer/styles/tab_unselected = SubResource("tab_unselected")
 TabContainer/styles/tab_hovered = SubResource("tab_unselected")
 TabContainer/styles/tab_disabled = SubResource("tab_unselected")
+ItemList/colors/font_color = Color(0.1216, 0.1608, 0.2, 1)
+ItemList/colors/font_selected_color = Color(0.1216, 0.1608, 0.2, 1)
+ItemList/colors/font_hovered_color = Color(0.1216, 0.1608, 0.2, 1)
+ItemList/colors/font_hovered_selected_color = Color(0.1216, 0.1608, 0.2, 1)
+ItemList/colors/font_disabled_color = Color(0.3569, 0.4039, 0.451, 1)
+ItemList/styles/panel = SubResource("list_panel")
+ItemList/styles/focus = SubResource("list_focus")
+ItemList/styles/selected = SubResource("list_selected")
+ItemList/styles/selected_focus = SubResource("list_selected")
+ItemList/styles/hovered = SubResource("list_hovered")
+ItemList/styles/hovered_selected = SubResource("list_selected")
+ItemList/styles/hovered_selected_focus = SubResource("list_selected")
+ItemList/styles/cursor = SubResource("list_focus")
+ItemList/styles/cursor_unfocused = SubResource("list_empty")

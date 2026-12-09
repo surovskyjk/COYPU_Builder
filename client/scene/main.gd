@@ -225,6 +225,7 @@ func _ready() -> void:
 	_context = ContextField.new()
 	_world.add_child(_context)
 	_context.set_camera(_camera_manager.active_camera())
+	_shell.bind_context_field(_context)
 	_camera_manager.mode_changed.connect(_on_camera_mode_changed)
 	wire_diagnostics(_corridor, _shell)
 

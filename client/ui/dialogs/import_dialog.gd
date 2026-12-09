@@ -18,6 +18,10 @@ extends ConfirmationDialog
 ## - A closed window does not stop an import: its outcome is reported in the status bar ([signal EventBus.status_message]).
 ## - Every failure is one plain sentence ([method plain_error]); raw backend codes never reach the user.
 
+## A re-import finished (T-156 B1): the `import.run` result (with its `changes` report) and the source's overrides as they stood before the
+## run, so the report can name each one the re-import dropped.
+signal reimported(result: Dictionary, overrides: Array)
+
 const STEP_SOURCE := 1
 const STEP_INSPECT := 2
 const STEP_SETTINGS := 3
@@ -117,6 +121,15 @@ const CLIP_NOTE := "The part of the file that is imported. None imports everythi
 ## shown as an empty field, so it is never sent back as a licence.
 const UNKNOWN_LICENCE := "unknown"
 const NO_RE_IMPORT := "— none —"
+const IMPORT_TITLE := "Import data"
+const REIMPORT_TITLE_FORMAT := "Re-import “%s”"
+const REIMPORT_BUTTON_TEXT := "Re-import"
+const SETTINGS_RE_IMPORT_NOTE := "A re-import keeps the settings of its source. Change them here only if the files now need it."
+## The Source step of a locked re-import (T-156 B1, fix round 2): the files refresh the source, which keeps its kind and format, and
+## an online source is not offered (a provider re-import is a later task).
+const SOURCE_INTRO := "Choose files to import, or an online source. Several files of one format, such as the sheets of one survey, form one source."
+const RE_IMPORT_INTRO := "Choose the files that refresh this source. They keep its kind and format, such as the sheets of one survey."
+const RE_IMPORT_AS_NOTE := "A re-import keeps the kind of its source, so Import as cannot change it."
 const RE_IMPORT_NOTE := "Choose a source to refresh it: objects that match keep their identifiers, and the source keeps its id."
 const PROVIDER_KIND_NOTE := "The online source supplies this kind of data."
 const PROVIDER_KIND_CHOICE_NOTE := "The online source supplies several kinds of data. Choose the one to import."
@@ -215,6 +228,12 @@ var overpass_endpoint := UserSettings.OVERPASS_DEFAULT_ENDPOINT
 ## The existing sources of this kind and format (`source.list`), and the re-import chosen from them ("" for none).
 var _sources: Array[Dictionary] = []
 var _reimport_of := ""
+## Re-import of a file source (T-156 B1): the re-import is locked to `_reimport_of`; the source whose files the native dialog is choosing
+## ("" when none); and the settings `source.get` gave, which the inspection keeps in place of the suggestion.
+var _reimport_locked := false
+var _reimport_pending := ""
+var _reimport_settings: Dictionary = {}
+var _reimport_name := ""
 ## Set when the user types in a field: a typed value wins over the prefill of a re-import or a hint.
 var _attribution_edited := false
 var _licence_edited := false
@@ -296,12 +315,15 @@ var _row_max_total: HBoxContainer
 var _max_total_note: Label
 var _clip_note: Label
 var _reimport_note: Label
+var _source_intro: Label
+var _import_as_note: Label
+var _settings_reimport_note: Label
 var _attribution_note: Label
 var _licence_note: Label
 
 
 func _init() -> void:
-	title = "Import data"
+	title = IMPORT_TITLE
 	ok_button_text = "Next"
 	cancel_button_text = "Cancel"
 	dialog_hide_on_ok = false
@@ -743,10 +765,12 @@ func settings_snapshot() -> Dictionary:
 
 
 ## The file filters of the native dialog: one per reader, then "All supported", from `import.formats`.
-func file_filters() -> PackedStringArray:
+func file_filters(only_format_id: String = "") -> PackedStringArray:
 	var filters := PackedStringArray()
 	var every := PackedStringArray()
 	for reader in _readers:
+		if not only_format_id.is_empty() and String(reader.get("format_id", "")) != only_format_id:
+			continue
 		var patterns := PackedStringArray()
 		var suffixes: Array = reader.get("suffixes", [])
 		for suffix: Variant in suffixes:
@@ -775,6 +799,8 @@ func set_files(paths: PackedStringArray) -> void:
 	_source_error_label.text = ""
 	_source_error_label.visible = false
 	_refresh_source_page()
+	if not _reimport_pending.is_empty():
+		_adopt_reimport(_reimport_pending)
 
 
 ## Chooses online source `provider_id` from `import.formats` (the toggle of its row does the same). Its kind and default
@@ -934,6 +960,7 @@ func prepare(alignments: Array[Dictionary]) -> void:
 	elif _outcome_unseen:
 		_outcome_unseen = false
 	else:
+		_unlock_reimport()
 		_enter_step(STEP_SOURCE)
 	_refresh_buttons()
 
@@ -1019,6 +1046,96 @@ func _load_formats() -> void:
 	_rebuild_provider_rows()
 
 
+## Coroutine (T-156 B1): the re-import of file source `source_id`. The native file dialog opens, filtered to the source's own format; the
+## files it gives open this dialog in re-import mode (see [method _adopt_reimport]). The window stays closed until then.
+func begin_reimport(source_id: String, alignments: Array[Dictionary]) -> void:
+	# A run in flight owns the dialog: a re-import asked meanwhile is refused, not queued (T-156 B1, D9).
+	if is_busy():
+		return
+	_unlock_reimport()
+	_alignments = alignments
+	_reimport_pending = source_id
+	await _load_formats()
+	var detail: Dictionary = await Session.fetch_source_detail(source_id)
+	if detail.is_empty():
+		_reimport_pending = ""
+		return
+	_file_dialog.filters = file_filters(String(detail.get("format_id", "")))
+	_file_dialog.popup_centered_ratio(0.6)
+
+
+## The files of a re-import are chosen (T-156 B1): the source becomes the locked re-import, its kind and format come from `source.get`, its
+## settings are kept for the inspection, and the dialog opens at the Source step with the files set.
+func _adopt_reimport(source_id: String) -> void:
+	_reimport_pending = ""
+	var detail: Dictionary = await Session.fetch_source_detail(source_id)
+	if detail.is_empty():
+		return
+	_reimport_of = source_id
+	_reimport_locked = true
+	_reimport_name = String(detail.get("name", ""))
+	_kind = String(detail.get("kind", _kind))
+	_format_id = String(detail.get("format_id", _format_id))
+	var stored: Variant = detail.get("settings", {})
+	_reimport_settings = (stored as Dictionary).duplicate(true) if stored is Dictionary else {}
+	_refresh_reimport_state()
+	# The selector lists the sources of the kind and format just taken from the source, so it is listed again (T-156 B1).
+	await _load_sources()
+	_enter_step(STEP_SOURCE)
+	popup_centered()
+	_fit_later()
+	_refresh_buttons()
+
+
+## The file dialog was cancelled: a re-import that waited for its files is dropped (T-156 B1).
+func _on_files_canceled() -> void:
+	_reimport_pending = ""
+
+
+## Ends the re-import lock, so the next import is a plain one (T-156 B1). The source choice is free again.
+func _unlock_reimport() -> void:
+	var was_locked := _reimport_locked
+	_reimport_locked = false
+	_reimport_pending = ""
+	_reimport_settings = {}
+	_reimport_of = ""
+	_reimport_name = ""
+	# The files a re-import chose belong to that re-import: they do not carry into the next plain import (T-156 B1, fix round 4).
+	if was_locked:
+		_files = PackedStringArray()
+		_source_error = ""
+		_source_error_label.text = ""
+		_source_error_label.visible = false
+		_refresh_source_page()
+	if _reimport != null:
+		_reimport.clear()
+		_reimport.add_item(NO_RE_IMPORT)
+		_reimport.select(0)
+		_reimport.disabled = _sources.is_empty()
+	_refresh_reimport_state()
+
+
+## The window says it is a re-import while one is locked: its title names the source, "Import as" stays on the source's kind and cannot
+## be changed, and the settings page says the settings are the source's (T-156 B1, D9).
+func _refresh_reimport_state() -> void:
+	title = REIMPORT_TITLE_FORMAT % _reimport_name if _reimport_locked else IMPORT_TITLE
+	if _import_as != null:
+		_import_as.disabled = _reimport_locked
+		if _reimport_locked:
+			_import_as.select(maxi(IMPORT_AS_CHOICES.find(_kind), 0))
+	if _import_as_note != null:
+		_import_as_note.text = RE_IMPORT_AS_NOTE if _reimport_locked else IMPORT_AS_NOTE
+	if _source_intro != null:
+		_source_intro.text = RE_IMPORT_INTRO if _reimport_locked else SOURCE_INTRO
+	# A locked re-import takes files only: an online source is not offered while it is locked (T-156 B1, fix round 2).
+	if _online != null:
+		_online.visible = not _reimport_locked
+	if _reimport_locked and _provider_scroll != null:
+		_provider_scroll.visible = false
+	if _settings_reimport_note != null:
+		_settings_reimport_note.visible = _reimport_locked
+
+
 ## Coroutine: `import.inspect` for the chosen files, with a busy indicator, retries and the report. Inspecting clears the
 ## Settings error of an earlier import.
 func _inspect() -> void:
@@ -1036,7 +1153,7 @@ func _inspect() -> void:
 		return
 	_format_id = String(reply.result.get("format_id", ""))
 	# An online source imports the kind the user chose: the reply's kind is the backend's answer for a file only.
-	if _provider_id.is_empty():
+	if _provider_id.is_empty() and not _reimport_locked:
 		_kind = String(reply.result.get("kind", "terrain"))
 	# The existing sources are listed while the dialog still counts as busy, so Next cannot pass them by.
 	await _load_sources()
@@ -1050,6 +1167,9 @@ func _inspect() -> void:
 	# A clip the user chose for an online source survives the inspect: the run and the inspect both send it (T-154 C fix 2).
 	var chosen_clip: Variant = _settings.get("clip") if not _provider_id.is_empty() else null
 	_settings = normalised_settings(suggested)
+	# A re-import keeps the settings its source was imported with (T-156 B1): `source.get` gives them, not the suggestion.
+	if _reimport_locked and not _reimport_settings.is_empty():
+		_settings = normalised_settings(_reimport_settings)
 	if chosen_clip is Dictionary:
 		_settings["clip"] = (chosen_clip as Dictionary).duplicate(true)
 	_suggested_classes = _settings["point_classes"]
@@ -1064,6 +1184,8 @@ func _inspect_params() -> Dictionary:
 		return {"provider": _provider_id, "query": _run_query(), "kind": _kind}
 	var params := {"paths": _path_list()}
 	var kind := _import_as_kind()
+	if _reimport_locked:
+		kind = _kind
 	if not kind.is_empty():
 		params["kind"] = kind
 	return params
@@ -1077,15 +1199,18 @@ func _load_sources() -> void:
 	if reply.type == "res":
 		for entry: Variant in reply.result.get("sources", []):
 			if entry is Dictionary and _is_reimport_candidate(entry as Dictionary):
-				_sources.append(entry as Dictionary)
-	_reimport_of = ""
+				if not _reimport_locked or String((entry as Dictionary).get("id", "")) == _reimport_of:
+					_sources.append(entry as Dictionary)
+	if not _reimport_locked:
+		_reimport_of = ""
 	_reimport.clear()
 	_reimport.add_item(NO_RE_IMPORT)
 	for source in _sources:
 		var objects := int(source.get("object_count", 0))
 		_reimport.add_item("%s · %d %s" % [String(source.get("name", "")), objects, _unit_word(objects, _kind)])
-	_reimport.select(0)
-	_reimport.disabled = _sources.is_empty()
+	_reimport.select(1 if _reimport_locked and not _sources.is_empty() else 0)
+	# A locked re-import names its source and cannot be changed (T-156 B1): the choice is set and disabled.
+	_reimport.disabled = _reimport_locked or _sources.is_empty()
 	_reimport_note.text = NO_EARLIER_SOURCE_REASON if _sources.is_empty() else _re_import_note()
 
 
@@ -1107,9 +1232,18 @@ func _is_reimport_candidate(source: Dictionary) -> bool:
 
 ## Coroutine: `import.run` with the settings exactly as they stand, then the outcome.
 func _run_import() -> void:
-	var params := _import_params()
-	_clear_settings_error()
+	# The flag goes up before the first await, so a second activation meanwhile sends no second import.run (T-156 B1, D4).
+	if _import_running:
+		return
 	_import_running = true
+	_refresh_buttons()
+	var params := _import_params()
+	var reimport := not _reimport_of.is_empty()
+	# A re-import keeps the overrides as they stand before the run (T-156 B1): the report names the ones the run drops.
+	var overrides_before: Array[Dictionary] = []
+	if reimport:
+		overrides_before = await Session.fetch_overrides(_reimport_of)
+	_clear_settings_error()
 	_enter_step(STEP_IMPORT)
 	_set_busy(true, "Importing…")
 	var reply: IpcEnvelope = await _request_with_retry("import.run", params, "Importing…")
@@ -1119,6 +1253,8 @@ func _run_import() -> void:
 		_fail_import(reply)
 	else:
 		await _finish_import(reply.result)
+		if reimport:
+			reimported.emit(reply.result, overrides_before)
 	_import_running = false
 	_refresh_buttons()
 
@@ -1293,12 +1429,12 @@ func _refresh_buttons() -> void:
 	var reason := reason_for_step(_step)
 	match _step:
 		STEP_SETTINGS, STEP_IMPORT:
-			primary.text = "Import"
+			primary.text = REIMPORT_BUTTON_TEXT if _reimport_locked else "Import"
 		STEP_RESULT:
 			primary.text = "Close"
 		_:
 			primary.text = "Next"
-	primary.disabled = not reason.is_empty()
+	primary.disabled = _import_running or not reason.is_empty()
 	primary.tooltip_text = reason
 	var hint_shown := _hint.visible
 	var hint_text := _hint.text
@@ -2209,6 +2345,7 @@ func _build() -> void:
 	_file_dialog.use_native_dialog = true
 	_file_dialog.title = "Choose files to import"
 	_file_dialog.files_selected.connect(set_files)
+	_file_dialog.canceled.connect(_on_files_canceled)
 	add_child(_file_dialog)
 
 	_back = add_button("Back", false, "back")
@@ -2236,7 +2373,8 @@ func _build_steps() -> Control:
 
 func _build_source_page() -> Control:
 	var page := _page("SourcePage")
-	page.add_child(_wrapped_label("Choose files to import, or an online source. Several files of one format, such as the sheets of one survey, form one source."))
+	_source_intro = _wrapped_label(SOURCE_INTRO)
+	page.add_child(_source_intro)
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override(&"separation", 8)
 	var files := Button.new()
@@ -2269,7 +2407,8 @@ func _build_source_page() -> Control:
 	_source_error_label = _wrapped_label("", &"ErrorLabel")
 	_source_error_label.visible = false
 	page.add_child(_source_error_label)
-	_import_as_row = _row("Import as", _build_import_as(), [_note(IMPORT_AS_NOTE)])
+	_import_as_note = _note(IMPORT_AS_NOTE)
+	_import_as_row = _row("Import as", _build_import_as(), [_import_as_note])
 	page.add_child(_import_as_row)
 	return page
 
@@ -2300,6 +2439,10 @@ func _build_settings_page() -> Control:
 	_settings_error_label = _wrapped_label("", &"ErrorLabel")
 	_settings_error_label.visible = false
 	page.add_child(_settings_error_label)
+	_settings_reimport_note = _wrapped_label(SETTINGS_RE_IMPORT_NOTE, &"MutedLabel")
+	_settings_reimport_note.name = "ReimportSettingsNote"
+	_settings_reimport_note.visible = false
+	page.add_child(_settings_reimport_note)
 
 	var form := VBoxContainer.new()
 	form.name = "Form"

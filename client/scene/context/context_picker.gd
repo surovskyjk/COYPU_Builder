@@ -79,7 +79,7 @@ func hit_at(screen: Vector2) -> Dictionary:
 		return {}
 	var info := summary.duplicate(true)
 	info["kind"] = picked.kind
-	info["source_name"] = _source_name(String(summary.get("source_id", "")))
+	info["source_name"] = source_name_of(String(summary.get("source_id", "")))
 	return {"info": info, "key": best["key"], "object": best["object"], "instance": best["instance"]}
 
 
@@ -90,10 +90,11 @@ func _click(screen: Vector2) -> void:
 		_field.clear_highlight()
 		return
 	Session.select_context_object(found["info"])
-	_field.set_highlight(found["key"], int(found["object"]))
+	_field.set_highlight(found["key"], String(found["info"].get("id", "")))
 
 
-func _source_name(source_id: String) -> String:
+## The name of the source `source_id` (T-156 B1), shared by the picker and the field; empty when the source is not listed.
+static func source_name_of(source_id: String) -> String:
 	for source: Dictionary in Session.sources():
 		if String(source.get("id", "")) == source_id:
 			return String(source.get("name", ""))

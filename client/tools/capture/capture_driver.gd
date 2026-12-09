@@ -622,7 +622,7 @@ func _select_target(target: Dictionary, field: ContextField, viewport: SubViewpo
 			continue
 		result["tried"] = int(result["tried"]) + 1
 		Session.select_context_object(spot["info"])
-		field.set_highlight(spot["key"], int(spot["object"]))
+		field.set_highlight(spot["key"], String(spot["info"].get("id", "")))
 		var selected: Color = await _colour_at(viewport, point)
 		field.clear_highlight()
 		Session.selection().clear()

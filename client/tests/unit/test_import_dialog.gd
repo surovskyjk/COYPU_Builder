@@ -172,6 +172,7 @@ func before_test() -> void:
 
 
 func after_test() -> void:
+	Session.set_source_request_override(Callable())
 	Session.set_project_info({})
 
 
@@ -2636,3 +2637,42 @@ func test_the_inspect_sends_the_clip_the_user_chose_and_the_run_sends_it() -> vo
 	await dialog.go_next()
 	var run_clip: Dictionary = backend.params_of("import.run")[0]["query"]["clip"]
 	assert_dict(inspect_clip).append_failure_message("the inspect and the run sent different clips").is_equal(run_clip)
+
+
+## Re-import lock (T-156 B1): choosing files for a re-import locks the source choice on that source, takes its kind and format from
+## `source.get`, inspects and runs with them and with the settings it was imported with, and a fresh open of the dialog lifts the lock.
+func test_a_reimport_locks_the_source_and_takes_kind_format_and_settings_from_source_get() -> void:
+	var backend := FakeBackend.new()
+	backend.reply("import.formats", [_formats()])
+	backend.reply("source.list", [_res({"sources": [_source("src-lock", "Kralupy DMR", "", "")]})])
+	backend.reply("source.get", [_res({
+		"id": "src-lock", "kind": "terrain", "format_id": "las", "name": "Kralupy DMR",
+		"settings": {"horizontal_crs": "EPSG:4326"},
+	})])
+	backend.reply("import.inspect", [_las_report("EPSG:5514")])
+	backend.reply("import.run", [_run_ok()])
+	Session.set_source_request_override(backend.request)
+	var dialog := _dialog(backend)
+	dialog.prepare([])
+	await dialog.begin_reimport("src-lock", [])
+	dialog.set_files(PackedStringArray([_FILE_LAS]))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_bool(dialog.reimport_choice().disabled).append_failure_message("the source choice is not locked").is_true()
+	assert_int(dialog.reimport_choice().selected).is_equal(1)
+	assert_str(dialog.reimport_choice().get_item_text(1)).is_equal("Kralupy DMR · 12 objects")
+	assert_str(dialog.kind()).append_failure_message("the kind is not the source's").is_equal("terrain")
+	await dialog.go_next()
+	var inspect: Dictionary = backend.params_of("import.inspect")[0]
+	assert_str(String(inspect["kind"])).append_failure_message("the inspect did not send the source's kind").is_equal("terrain")
+	await dialog.go_next()
+	await dialog.go_next()
+	var run: Dictionary = backend.params_of("import.run")[0]
+	assert_str(String(run["reimport_of"])).is_equal("src-lock")
+	assert_str(String((run["settings"] as Dictionary)["horizontal_crs"])) \
+		.append_failure_message("the run did not keep the source's settings").is_equal("EPSG:4326")
+	dialog.prepare([])
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_bool(dialog.reimport_choice().disabled).append_failure_message("a fresh open kept the lock").is_false()
+	assert_int(dialog.reimport_choice().selected).is_equal(0)

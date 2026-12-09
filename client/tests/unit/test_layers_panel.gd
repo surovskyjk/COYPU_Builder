@@ -452,8 +452,11 @@ func test_the_context_menu_opens_for_a_source_row_only() -> void:
 	assert_bool(menu.visible).is_false()
 	panel.open_context_menu(panel.row(LayersPanel.ROW_SOURCE, "t-coarse"), Vector2(20.0, 20.0))
 	assert_bool(menu.visible).is_true()
-	assert_int(menu.item_count).is_equal(1)
+	# "Changes…" is listed (T-156 B1) but disabled while the source has no change report; a terrain source has no Re-import… of its files.
+	assert_int(menu.item_count).is_equal(2)
 	assert_str(menu.get_item_text(0)).is_equal("Remove from project…")
+	assert_str(menu.get_item_text(1)).is_equal("Changes…")
+	assert_bool(menu.is_item_disabled(1)).is_true()
 	# The standalone menu does not activate an accelerator, so none is shown (Delete removes the row's source through the shell).
 	assert_int(menu.get_item_accelerator(0)).is_equal(0)
 	menu.hide()

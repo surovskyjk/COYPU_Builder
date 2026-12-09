@@ -101,6 +101,8 @@ var _source_request_override := Callable()
 var _source_details: Dictionary = {}
 ## Bumped by every drop, so a `source.get` reply in flight across a drop is not stored (T-143).
 var _source_detail_generation := 0
+## Object GUID -> the `ContextOverrideDTO` as `context.overrides` last gave it (T-156 B1). Replaced per source by [method fetch_overrides].
+var _overrides: Dictionary = {}
 ## Test seam (F70): `(method: String, params: Dictionary) -> IpcEnvelope or null`, asked first for `project.get` and `run.list`,
 ## the requests of a refresh of the mirror. Nothing in the application sets it.
 var _mirror_request_override := Callable()
@@ -554,9 +556,15 @@ func context_object() -> Dictionary:
 
 
 ## Selects a context object picked in the 3D view (T-155): keeps its summary and selects it as [constant SelectionState.KIND_CONTEXT].
+## A summary that changed for the object already selected (a refreshed card, T-156 B1) is announced too, since the selection itself
+## does not change then.
 func select_context_object(info: Dictionary) -> void:
+	var object_id := String(info.get("id", ""))
+	var refreshed := _selection.kind() == SelectionState.KIND_CONTEXT and _selection.id() == object_id and _context_object != info
 	_context_object = info.duplicate(true)
-	_selection.select(SelectionState.KIND_CONTEXT, String(info.get("id", "")))
+	_selection.select(SelectionState.KIND_CONTEXT, object_id)
+	if refreshed:
+		EventBus.selection_changed.emit()
 
 
 ## Whether the terrain's source boundaries are drawn (T-135 Part B).
@@ -1076,6 +1084,74 @@ func fetch_source_detail(source_id: String) -> Dictionary:
 	return detail
 
 
+## Coroutine (T-156 B1): `source.changes` for `source_id`: the source's last change report (the wire's `ChangeReportWire`) as a
+## Dictionary, or an empty Dictionary when it has none. An error goes to [signal EventBus.backend_error] and gives an empty one.
+func fetch_source_changes(source_id: String) -> Dictionary:
+	var envelope := await _source_request("source.changes", {"source_id": source_id})
+	if envelope.type != "res":
+		EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), envelope.error.get("message", ""))
+		return {}
+	var changes: Variant = envelope.result.get("changes")
+	return (changes as Dictionary).duplicate(true) if changes is Dictionary else {}
+
+
+## Coroutine (T-156 B1): `context.overrides` for `source_id`, or for every source when it is "". The cache keeps them: the overrides of
+## that source are replaced, or all of them are when `source_id` is empty. Returns the overrides the reply listed, or an empty array when
+## the call fails (the failure is not reported: a project that is not open has none).
+func fetch_overrides(source_id: String = "") -> Array[Dictionary]:
+	var params := {} if source_id.is_empty() else {"source_id": source_id}
+	var envelope := await _context_request("context.overrides", params)
+	var listed: Array[Dictionary] = []
+	if envelope.type != "res":
+		if source_id.is_empty():
+			_overrides.clear()
+		return listed
+	if source_id.is_empty():
+		_overrides.clear()
+	else:
+		for object_id: Variant in _overrides.keys():
+			if String((_overrides[object_id] as Dictionary).get("source_id", "")) == source_id:
+				_overrides.erase(object_id)
+	for entry: Variant in envelope.result.get("overrides", []):
+		if entry is Dictionary:
+			listed.append((entry as Dictionary).duplicate(true))
+			_overrides[String((entry as Dictionary).get("object_id", ""))] = (entry as Dictionary).duplicate(true)
+	return listed
+
+
+## The user's override of one context object (T-156 B1), as the cache holds it: a Dictionary with `object_id`, `source_id`, `hidden`,
+## `height_m` and `note`, or an empty Dictionary when the object has none.
+func override_of(object_id: String) -> Dictionary:
+	return _overrides.get(object_id, {})
+
+
+## The cached overrides of one source (T-156 B1), in no particular order.
+func overrides_of_source(source_id: String) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for entry: Variant in _overrides.values():
+		if String((entry as Dictionary).get("source_id", "")) == source_id:
+			found.append(entry)
+	return found
+
+
+## Coroutine (T-156 B1): `context.override` with the object's whole state, so every field is sent: `hidden`, `height_m` (null for none)
+## and `note`. The defaults of all three clear the override. On success the cache takes the answer, and a `sources_changed` of the
+## object's `kind` relists its tiles; the result is `{"override": <the DTO or null>}`. A failure is `{"error": code, "message": text}`, and
+## the caller shows the message: it is not sent to [signal EventBus.backend_error].
+func set_context_override(object_id: String, kind: String, hidden: bool, height_m: Variant, note: String) -> Dictionary:
+	var params := {"object_id": object_id, "hidden": hidden, "height_m": null if height_m == null else float(height_m), "note": note}
+	var envelope := await _context_request("context.override", params)
+	if envelope.type != "res":
+		return {"error": envelope.error.get("code", "E_INTERNAL"), "message": envelope.error.get("message", "")}
+	var override: Variant = envelope.result.get("override")
+	if override is Dictionary:
+		_overrides[object_id] = (override as Dictionary).duplicate(true)
+	else:
+		_overrides.erase(object_id)
+	EventBus.sources_changed.emit(kind)
+	return {"override": (override as Dictionary).duplicate(true) if override is Dictionary else null}
+
+
 ## Coroutine (T-154 C): true once per session, the first time the project holds an OpenStreetMap source, so a save or an export
 ## says the ODbL note once. The sources' provenance comes from [method fetch_source_detail], cached per id. A project with no such
 ## source is not marked, so a later save that holds one still says it.
@@ -1116,6 +1192,7 @@ func _after_sources_replaced() -> void:
 func _on_project_changed_selection() -> void:
 	_selection.clear()
 	fetch_sources()
+	fetch_overrides()
 
 
 func _on_alignments_changed_selection() -> void:

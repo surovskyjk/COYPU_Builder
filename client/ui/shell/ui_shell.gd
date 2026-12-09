@@ -187,6 +187,18 @@ var _opacity_save_timer: Timer
 const OPACITY_SAVE_DELAY_S := 0.5
 var _inspector_panel: InspectorPanel  # the Inspector dock's content (T-143)
 var _remove_dialog: RemoveSourceDialog
+## The re-import's change report, the hidden objects and the height override (T-156 B1), and the context field a fly-to selects through.
+var _change_report: ChangeReportDialog
+var _hidden_dialog: HiddenObjectsDialog
+var _height_dialog: ObjectHeightDialog
+var _context_field: ContextField
+const REPORT_PIN_S := 5.0
+const SELECT_WAIT_S := 10.0
+const REIMPORTED_FORMAT := "'%s' re-imported: %s added, %s changed, %s removed."
+const REIMPORTED_NO_CHANGES_FORMAT := "'%s' re-imported: no changes."
+const HELD_FORMAT := "Camera held at the object. Press %s to follow the train again."
+const FOLLOW_ACTION := &"camera_follow_train"
+const FOLLOW_FALLBACK_KEY := "F"
 ## The message of the last `backend_error`, which a refused removal gives the status bar (T-142).
 var _last_backend_error := ""
 var _window_title := ""
@@ -232,6 +244,19 @@ func _ready() -> void:
 	_remove_dialog = RemoveSourceDialog.new()
 	_remove_dialog.removal_confirmed.connect(_on_removal_confirmed)
 	add_child(_remove_dialog)
+	_change_report = ChangeReportDialog.new()
+	_change_report.fly_to_requested.connect(_on_fly_to_requested)
+	_change_report.follow_requested.connect(_on_report_follow_requested)
+	add_child(_change_report)
+	_hidden_dialog = HiddenObjectsDialog.new()
+	_hidden_dialog.show_again_requested.connect(_on_show_again_requested)
+	add_child(_hidden_dialog)
+	_height_dialog = ObjectHeightDialog.new()
+	_height_dialog.height_confirmed.connect(_on_height_confirmed)
+	add_child(_height_dialog)
+	_import_dialog.reimported.connect(_on_reimported)
+	for stacked: Window in [_import_dialog, _change_report, _hidden_dialog, _height_dialog]:
+		stacked.visibility_changed.connect(_on_stacked_window_visibility.bind(stacked))
 	_settings_dialog = SettingsDialog.new()
 	_settings_dialog.preset_selected.connect(_on_settings_preset_selected)
 	_settings_dialog.opacity_changed.connect(_on_settings_opacity_changed)
@@ -538,6 +563,11 @@ func bind_camera_manager(manager: CameraManager) -> void:
 	_ribbon.set_camera_mode(manager.mode())
 
 
+## Passes the context field to the shell: a fly-to from the change report selects and marks objects through it (T-156 B1).
+func bind_context_field(field: ContextField) -> void:
+	_context_field = field
+
+
 # --- presets ----------------------------------------------------------------------------------------------
 
 ## Switches the interface style: sets the theme, moves the panels and the ribbon between the dock slots and the
@@ -689,6 +719,9 @@ func close_dialogs() -> void:
 	_import_dialog.hide()
 	_settings_dialog.hide()
 	_remove_dialog.hide()
+	_change_report.hide()
+	_hidden_dialog.hide()
+	_height_dialog.hide()
 	_project_files.dismiss_prompt()
 	_project_files.dismiss_failure()
 	_project_files.dismiss_opening()
@@ -826,7 +859,23 @@ static func source_heading(entry: Dictionary) -> String:
 ## Window rectangles (in window coordinates) of everything that is chrome: the visible ribbon, panels, status
 ## bar and open dialogs, the latter including their title bar. The capture driver masks them out of the frame
 ## statistics so that only the 3D render decides whether a shot is empty.
+## Every chrome rectangle that is drawn: the docked chrome, then each open window's frame (title bar included).
 func chrome_rects() -> Array[Rect2]:
+	var rects := docked_chrome_rects()
+	var windows: Array[Window] = [_export_dialog, _import_dialog, _settings_dialog, _project_files.recent_menu()]
+	windows.append_array(_project_files.windows())
+	windows.append(_remove_dialog)
+	windows.append_array([_change_report, _hidden_dialog, _height_dialog])
+	windows.append(_layers_panel.context_menu())
+	for window: Window in windows:
+		if window.visible:
+			rects.append(Rect2(Vector2(window.position) - Vector2(1.0, 36.0), Vector2(window.size) + Vector2(2.0, 37.0)))
+	return rects
+
+
+## The docked chrome: the status bar, the ribbon, the panels, the overlay and the data popover. The change report keeps clear of these, and
+## of no other window: a window open on the Result step may lie under it (T-156 B1, fix round 3).
+func docked_chrome_rects() -> Array[Rect2]:
 	var rects: Array[Rect2] = []
 	if _chrome_visible:
 		rects.append(_status_bar.get_global_rect())
@@ -835,13 +884,6 @@ func chrome_rects() -> Array[Rect2]:
 			rects.append((_panels[panel_id] as Control).get_global_rect())
 	if _overlay != null:
 		rects.append(_overlay.get_global_rect())
-	var windows: Array[Window] = [_export_dialog, _import_dialog, _settings_dialog, _project_files.recent_menu()]
-	windows.append_array(_project_files.windows())
-	windows.append(_remove_dialog)
-	windows.append(_layers_panel.context_menu())
-	for window: Window in windows:
-		if window.visible:
-			rects.append(Rect2(Vector2(window.position) - Vector2(1.0, 36.0), Vector2(window.size) + Vector2(2.0, 37.0)))
 	if _data_popover != null and _data_popover.visible:
 		rects.append(Rect2(Vector2(_data_popover.position), Vector2(_data_popover.size)))
 	return rects
@@ -876,6 +918,9 @@ func _build_layers_dock() -> void:
 	_layers_panel = LayersPanel.new()
 	_layers_panel.name = "LayersPanel"
 	_layers_panel.remove_requested.connect(request_remove_source)
+	_layers_panel.reimport_requested.connect(_on_reimport_requested)
+	_layers_panel.changes_requested.connect(_on_changes_requested)
+	_layers_panel.hidden_objects_requested.connect(_on_hidden_objects_requested)
 	layers.body().add_child(_layers_panel)
 	# The terrain opacity slider (T-144 B): the value is kept as the user moves it, and written to the settings file 0.5 s after the last change
 	# and when the drag ends (review item 6). One timer serves both.
@@ -897,6 +942,7 @@ func _build_inspector_dock() -> void:
 	_inspector_panel = InspectorPanel.new()
 	_inspector_panel.name = "InspectorPanel"
 	_inspector_panel.remove_requested.connect(request_remove_source)
+	_inspector_panel.height_requested.connect(_on_height_requested)
 	inspector.body().add_child(_inspector_panel)
 
 
@@ -914,6 +960,152 @@ func _on_removal_confirmed(source_id: String) -> void:
 	EventBus.status_message.emit(
 		_last_backend_error if not _last_backend_error.is_empty() else "Could not remove “%s” from the project." % source_name
 	)
+
+
+## "Re-import…" of a file source (T-156 B1): the import dialog takes the files and opens in re-import mode.
+func _on_reimport_requested(source_id: String) -> void:
+	_import_dialog.overpass_endpoint = _settings.overpass_endpoint()
+	await _import_dialog.begin_reimport(source_id, Session.alignments())
+
+
+## A re-import finished (T-156 B1). With changes, the report opens and the status line counts them; without, the status line says there
+## were none. The overrides are read again, since the re-import dropped the ones whose object is gone.
+func _on_reimported(result: Dictionary, overrides: Array) -> void:
+	var source_name := String(result.get("name", ""))
+	await Session.fetch_overrides()
+	var changes: Variant = result.get("changes")
+	if not changes is Dictionary or not _has_changes(changes):
+		EventBus.status_message.emit(REIMPORTED_NO_CHANGES_FORMAT % source_name)
+		return
+	var report: Dictionary = changes
+	_show_change_report(source_name, report, _typed_overrides(overrides), true)
+	EventBus.status_message.emit(REIMPORTED_FORMAT % [
+		source_name,
+		ChangeReportDialog.grouped(int(report.get("added_count", 0))),
+		ChangeReportDialog.grouped(int(report.get("changed_count", 0))),
+		ChangeReportDialog.grouped(int(report.get("removed_count", 0))),
+	])
+
+
+## "Changes…" (T-156 B1): the source's last report. Its dropped overrides are no longer known, so the report only counts them.
+func _on_changes_requested(source_id: String) -> void:
+	var changes := await Session.fetch_source_changes(source_id)
+	if changes.is_empty():
+		return
+	_show_change_report(_name_of_source(source_id), changes, _typed_overrides(Session.overrides_of_source(source_id)), false)
+
+
+## Opens the change report at the right edge of the 3D view (T-156 B1, D7), so the view's centre stays clear for the fly-to. The report
+## takes the free area the chrome leaves: in Sandbox the view is full-bleed under the floating panels (T-156 B1, fix round 2).
+func _show_change_report(source_name: String, report: Dictionary, overrides: Array[Dictionary], overrides_known: bool) -> void:
+	_change_report.set_view(view_rect(), docked_chrome_rects())
+	_change_report.show_report(source_name, report, overrides, overrides_known)
+
+
+## The follow key pressed in the change report (T-156 B1, D2): the camera manager gets the event, as the 3D view gives it its own keys.
+func _on_report_follow_requested(event: InputEvent) -> void:
+	if _camera_manager != null:
+		_camera_manager.forward_input(event)
+
+
+## A stacked window hid: the next visible one takes the keyboard, so Esc keeps working in the window the user still sees (T-156 B1, fix round 4).
+func _on_stacked_window_visibility(window: Window) -> void:
+	if window.visible:
+		return
+	for other: Window in [_height_dialog, _hidden_dialog, _change_report, _import_dialog]:
+		if other != window and other.visible:
+			other.grab_focus()
+			return
+
+
+## "Hidden objects…" (T-156 B1): the objects the user hid in the source, each with its note and "Show again".
+func _on_hidden_objects_requested(source_id: String) -> void:
+	_hidden_dialog.show_for(_name_of_source(source_id), Session.overrides_of_source(source_id))
+
+
+## "Show again" (T-156 B1): the object's hidden flag is cleared, and its height and note are kept.
+func _on_show_again_requested(object_id: String) -> void:
+	var override := Session.override_of(object_id)
+	if override.is_empty():
+		return
+	var source_id := String(override.get("source_id", ""))
+	var reply: Dictionary = await Session.set_context_override(
+		object_id, _kind_of_source(source_id), false, override.get("height_m"), String(override.get("note", ""))
+	)
+	if reply.has("error"):
+		EventBus.status_message.emit("Could not show the object: %s" % String(reply.get("message", "")))
+		return
+	_hidden_dialog.show_for(_name_of_source(source_id), Session.overrides_of_source(source_id))
+
+
+## "Override height…" (T-156 B1): the dialog opens with the building's height and the note the user had.
+func _on_height_requested(info: Dictionary) -> void:
+	var object_id := String(info.get("id", ""))
+	var override := Session.override_of(object_id)
+	_height_dialog.show_for(object_id, float(info.get("height_m", 0.0)), String(override.get("note", "")))
+
+
+## The height the dialog checked (T-156 B1): the building's whole override is sent, its hidden flag kept. A refusal stays in the dialog.
+func _on_height_confirmed(object_id: String, height_m: float, note: String) -> void:
+	var override := Session.override_of(object_id)
+	var reply: Dictionary = await Session.set_context_override(
+		object_id, "buildings", bool(override.get("hidden", false)), height_m, note
+	)
+	if reply.has("error"):
+		_height_dialog.show_error(String(reply.get("message", "")))
+		return
+	_height_dialog.hide()
+
+
+## A fly-to from the change report (T-156 B1): the orbit camera flies to the anchor and holds it. An added or changed object is selected
+## once its tile loads; a removed one is marked where it stood for 5 s, and the selection is cleared (T-156 B1, fix round 6). The status
+## line says how to follow the train again.
+func _on_fly_to_requested(target: Dictionary) -> void:
+	if _camera_manager == null:
+		return
+	var anchor: Vector3 = target["anchor"]
+	_camera_manager.fly_to(anchor)
+	EventBus.status_message.emit(HELD_FORMAT % _follow_key_text())
+	if String(target["mode"]) == "removed":
+		Session.selection().clear()
+		if _context_field != null:
+			_context_field.clear_selection()
+			_context_field.show_pin(anchor, REPORT_PIN_S)
+	elif _context_field != null:
+		_context_field.request_select(String(target["id"]), SELECT_WAIT_S)
+
+
+func _follow_key_text() -> String:
+	for event: InputEvent in InputMap.action_get_events(FOLLOW_ACTION):
+		if event is InputEventKey:
+			return (event as InputEventKey).as_text_keycode()
+	return FOLLOW_FALLBACK_KEY
+
+
+func _has_changes(report: Dictionary) -> bool:
+	return int(report.get("added_count", 0)) + int(report.get("changed_count", 0)) + int(report.get("removed_count", 0)) > 0
+
+
+func _typed_overrides(entries: Array) -> Array[Dictionary]:
+	var typed: Array[Dictionary] = []
+	for entry: Variant in entries:
+		if entry is Dictionary:
+			typed.append(entry)
+	return typed
+
+
+func _name_of_source(source_id: String) -> String:
+	for source: Dictionary in Session.sources():
+		if String(source.get("id", "")) == source_id:
+			return String(source.get("name", ""))
+	return ""
+
+
+func _kind_of_source(source_id: String) -> String:
+	for source: Dictionary in Session.sources():
+		if String(source.get("id", "")) == source_id:
+			return String(source.get("kind", ""))
+	return ""
 
 
 ## Whether a source of the project's listing has `source_id` (T-142).

@@ -88,6 +88,22 @@ func focus_station(s: float) -> void:
 		rig.focus_station(s)
 
 
+## Flies the orbit camera to `point` and holds it there (T-156 B1): the view switches to the orbit camera, which eases to the point
+## and stays until following resumes. The point is in world axes (the rig's own frame).
+func fly_to(point: Vector3) -> void:
+	set_mode(Mode.ORBIT)
+	_orbit().hold_at(point)
+
+
+## Whether the orbit camera holds a point instead of following the train (T-156 B1).
+func is_held() -> bool:
+	return _orbit().is_held()
+
+
+func _orbit() -> OrbitCamera:
+	return _rigs[Mode.ORBIT] as OrbitCamera
+
+
 func _activate(mode: Mode) -> void:
 	_mode = mode
 	for i in _rigs.size():
@@ -96,6 +112,12 @@ func _activate(mode: Mode) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	forward_input(event)
+
+
+## Hands `event` to the camera the view shows (T-156 B1, D2). The 3D view calls it for its own input; a window that holds the focus, such
+## as the change report, passes its F key here, so F means the same in both.
+func forward_input(event: InputEvent) -> void:
 	if event.is_action_pressed("camera_mode_orbit"):
 		set_mode(Mode.ORBIT)
 	elif event.is_action_pressed("camera_mode_wayside"):

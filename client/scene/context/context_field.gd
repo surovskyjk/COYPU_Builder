@@ -25,6 +25,8 @@ extends Node3D
 
 const KINDS: Array[String] = ["buildings", "vegetation", "water"]
 const CONTEXT_TITLES := {"buildings": "Buildings", "vegetation": "Vegetation", "water": "Water"}
+## The status-bar sentence of a fly-to whose object is not in a loaded tile (T-156 B1).
+const NOT_LOADED_TEXT := "The object is not in a loaded tile, so it cannot be selected yet."
 ## The status-bar sentence while an attached woodland is drawn with fewer trees than it has (T-155 Part B, launch note 4).
 const THINNED_MESSAGE := "Some trees are not drawn: a tile's tree budget is full. A wider tree spacing at import uses fewer trees, so all of them fit."
 ## The attribution of an OpenStreetMap source (T-155 Part C). A source is OpenStreetMap when its `format_id` is [constant OSM_FORMAT_ID]. The
@@ -60,7 +62,7 @@ var _ready_queue: Array = []          # finished jobs, in completion order, wait
 var _jobs: Dictionary = {}            # WorkerThreadPool task id -> job, until the task completes
 var _highlighted := false             # a picked object's tile is tinted
 var _highlight_key := Vector3i.ZERO
-var _highlight_object := -1
+var _highlight_id := ""               # the picked object's id: a replaced tile is tinted by it, not by a row index (T-156 B1, D3)
 var _relist_wanted := true
 var _listing := false
 var _busy_streak := 0
@@ -68,6 +70,10 @@ var _frame := 0
 var _closing := false
 var _picker: ContextPicker
 var _sources_dirty := false           # the attached sources changed: the attribution is published again on the next frame
+## The object a fly-to selects once its tile loads (T-156 B1): {"id", "waited", "timeout"}, or empty when nothing waits.
+var _select_wait: Dictionary = {}
+var _refresh_elapsed_s := 0.0
+const SELECTION_REFRESH_S := 0.25
 
 
 ## Backoff before the retry after the `streak`-th consecutive `E_BUSY`: 0.1 s, doubling, capped at 2 s.
@@ -315,14 +321,28 @@ static func source_entries(ids: Array, sources: Array[Dictionary]) -> Array[Dict
 	return entries
 
 
-## Tints object `object` of the tile `key` (decision 7). The tint moves with the tile when the tile is replaced.
-func set_highlight(key: Vector3i, object: int) -> void:
+## Tints object `object_id` of the tile `key` (decision 7). The tint moves with the tile when the tile is replaced, and follows the object's
+## id, so a hidden or vanished object tints nothing.
+func set_highlight(key: Vector3i, object_id: String) -> void:
 	clear_highlight()
 	_highlighted = true
 	_highlight_key = key
-	_highlight_object = object
+	_highlight_id = object_id
 	if _tiles.has(key):
-		(_tiles[key] as ContextTile).set_selected_object(object)
+		_tint(_tiles[key] as ContextTile)
+
+
+func _tint(tile: ContextTile) -> void:
+	tile.set_selected_object(_index_of_highlight(tile))
+
+
+## The index of the highlighted object in `tile`, or -1 when the tile no longer holds it. A linear scan of the tile's objects: O(objects),
+## with no index kept, and run once per tile change or pick.
+func _index_of_highlight(tile: ContextTile) -> int:
+	for index in tile.objects.size():
+		if String(tile.objects[index].get("id", "")) == _highlight_id:
+			return index
+	return -1
 
 
 ## Clears the tint of the picked object. Its tile's instances are set back to no object; no other tile is touched.
@@ -332,10 +352,99 @@ func clear_highlight() -> void:
 	_highlighted = false
 
 
+## The loaded object `object_id` (T-156 B1): `{"key", "index", "tile"}`, or an empty Dictionary when no attached tile holds it. A scan of
+## every attached tile's objects: O(objects), with no index kept.
+func find_object(object_id: String) -> Dictionary:
+	for key: Vector3i in _tiles.keys():
+		var tile: ContextTile = _tiles[key]
+		for index in tile.objects.size():
+			if String(tile.objects[index].get("id", "")) == object_id:
+				return {"key": key, "index": index, "tile": tile}
+	return {}
+
+
+## Selects the loaded object `object_id` as a pick would (T-156 B1): the Inspector shows its card and the object is tinted. False when no
+## attached tile holds it.
+func select_object(object_id: String) -> bool:
+	var found := find_object(object_id)
+	if found.is_empty():
+		return false
+	var tile: ContextTile = found["tile"]
+	var info := tile.object_summary(int(found["index"])).duplicate(true)
+	info["kind"] = tile.kind
+	info["source_name"] = ContextPicker.source_name_of(String(info.get("source_id", "")))
+	Session.select_context_object(info)
+	set_highlight(found["key"], String(info.get("id", "")))
+	return true
+
+
+## Selects `object_id` now if its tile is loaded, else once its tile arrives, for at most `timeout_s` seconds (T-156 B1). After that the
+## status line says the object is not in a loaded tile.
+func request_select(object_id: String, timeout_s: float) -> void:
+	_select_wait.clear()
+	if select_object(object_id):
+		return
+	_select_wait = {"id": object_id, "waited": 0.0, "timeout": timeout_s}
+
+
+## Drops a fly-to that still waits for its tile and the tint of the picked object (T-156 B1, fix round 6): a removed object has no card, so
+## nothing of the previous selection may be selected or tinted after it.
+func clear_selection() -> void:
+	_select_wait.clear()
+	clear_highlight()
+
+
+## A removed object's marker: a pin at its anchor for `seconds` (T-156 B1). The anchor is the backend's, in the field's own axes.
+func show_pin(anchor: Vector3, seconds: float) -> void:
+	add_child(ObjectPin.new(anchor, seconds))
+
+
+## One frame's timing (T-156 B1): the pending selection's wait and the card's refresh, each advanced by `delta` seconds. `_process` passes
+## the frame's time; the tests pass fixed steps, so the 10 s wait and the card's 0.25 s throttle need no wall clock.
+func advance(delta: float) -> void:
+	_select_pending_object(delta)
+	_refresh_selected_object(delta)
+
+
+## Runs every frame while a fly-to waits (at most its timeout): each frame scans the attached tiles, O(objects) with no index kept.
+func _select_pending_object(delta: float) -> void:
+	if _select_wait.is_empty():
+		return
+	if select_object(String(_select_wait["id"])):
+		_select_wait.clear()
+		return
+	_select_wait["waited"] = float(_select_wait["waited"]) + delta
+	if float(_select_wait["waited"]) >= float(_select_wait["timeout"]):
+		_select_wait.clear()
+		EventBus.status_message.emit(NOT_LOADED_TEXT)
+
+
+## The selected object's card follows its tile (T-156 B1): a relisted tile can carry a new summary (an override changed its height), and the
+## selection is then taken again from it. Checked every [constant SELECTION_REFRESH_S], so no frame pays for the search.
+func _refresh_selected_object(delta: float) -> void:
+	if Session.selection().kind() != SelectionState.KIND_CONTEXT or Session.context_object().is_empty():
+		return
+	_refresh_elapsed_s += delta
+	if _refresh_elapsed_s < SELECTION_REFRESH_S:
+		return
+	_refresh_elapsed_s = 0.0
+	var object_id := Session.selection().id()
+	var found := find_object(object_id)
+	if found.is_empty():
+		return
+	var summary := (found["tile"] as ContextTile).object_summary(int(found["index"]))
+	var info := Session.context_object()
+	for key: Variant in summary.keys():
+		if info.get(key) != summary[key]:
+			select_object(object_id)
+			return
+
+
 func _process(_delta: float) -> void:
 	_frame += 1
 	_poll_jobs()
 	_attach_ready()
+	advance(get_process_delta_time())
 	_select()
 	_apply_visibility()
 	if _highlighted and Session.context_object().is_empty():
@@ -647,7 +756,7 @@ func _install(job: Dictionary) -> void:
 	_last_used[key] = _frame
 	_sources_dirty = true
 	if _highlighted and key == _highlight_key:
-		fresh.set_selected_object(_highlight_object)
+		_tint(fresh)
 
 
 static func _vector3_of(value: Variant) -> Vector3:

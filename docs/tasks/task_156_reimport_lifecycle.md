@@ -117,8 +117,15 @@ MAX_REPORTED_CHANGES = 2_000                 # per list; the counts stay exact
   source only when neither has a body with the recorded hash. (Amended 2026-12-09 by A2 fix round 1: reading
   the cache alone made a project opened from its snapshot on another machine impossible to save.)
   - A2's caps apply unchanged: closed types, 1 000 files and 4 GiB per source.
-- **Open.** A snapshot source is read from its embedded files. It never fetches on open, so the model is the
-  one the user saved, online or not.
+  - A source that is unavailable is written back as it was read (records, origin and any embedded bodies,
+    byte for byte), with one warning naming it; it never makes the save fail. (Amended 2026-12-09 by A2 fix
+    round 2.)
+- **Open.** A snapshot source is read from its embedded files, with the reader its provider declares, never a
+  reader named in the file. It never fetches on open, so the model is the one the user saved, online or not.
+  - A snapshot source saved before A2 (recorded digests, no embedded files) is read from the provider cache by
+    digest, with no request, and is kept in the project from the next save; without cache copies it is
+    unavailable and names the re-import.
+  - A source whose provider this build does not know is unavailable ("made by a newer version").
 - **Re-import.** Only a re-import (`reimport_of`) fetches again. The cache is bypassed for that query, so the
   user gets today's data, and the result is reconciled against the snapshot.
 - **The source summary** shows `fetched_at`, the time of the snapshot's newest response, so the Layers panel
@@ -896,3 +903,240 @@ The worker's points:
    - The likely levers go to the roadmap:
      - a faster bounded reader;
      - a reader-version stamp per source, so an open whose reader is unchanged trusts the stored features and parses nothing.
+
+## Part B1 re-review after fix round 3 (Sonnet, 2026-12-09): PASS WITH FINDINGS, and the decisions for fix round 4
+
+**Closed:**
+- the report keeps 188 px beside the open Import dialog in all four windows and presets, after it closes, and after a reopen;
+- no horizontal or vertical overflow at 1280 × 720 or 1280 × 680;
+- both overlapping windows work by mouse;
+- the matrix test is real;
+- G3 to G21 are killed.
+
+Fix round 4 closes three should-fix items and the test gaps.
+
+1. **Keyboard focus passes between the stacked windows.**
+   - When the report hides while the Import dialog is visible, the Import dialog takes focus.
+   - When the Import dialog hides while the report is visible, the report takes focus.
+   - The same rule applies to the Hidden objects and height windows over the report.
+   - A test with real key events: Esc closes one window, and a second Esc closes the other, in both orders.
+2. **The Hidden objects window fits its rows.**
+   - After `popup_centered`, wait one frame, size the window again from the laid-out rows, and re-centre once unless the user has moved it.
+   - Expected sizes: 160, 160, 185, 263, 380 and 396 px for 1, 2, 3, 5, 8 and 25 rows (the reviewer's measurement).
+   - A test asserts the height for 1 and 5 rows after two frames.
+   - Remove the first-pass `size` line if it has no effect (mutant A18).
+3. **The report's lists show their rows whole.**
+   - A list's wanted height adds its panel style's vertical margins.
+   - The literals in `test_reimport_windows.gd` follow.
+   - A test shows that 3 to 10 items have no scrollbar.
+4. **The surviving mutants are killed:**
+   - A3 and A5: the orphan block shrinks to two lines before the cap rises, asserted on a case where the difference shows;
+   - A9: orphan lines respect the panel's content area;
+   - A11c;
+   - A13 and A14: a test names the rects `docked_chrome_rects` returns, with the status bar and the visible popover;
+   - A30: the 60 px list floor.
+
+   Rename `test_the_report_opens_beside_an_open_import_dialog…` to say it may overlap.
+5. **A re-import leaves nothing behind.**
+   - When a re-import ends, by Result or by cancel, the dialog clears its chosen files and locked settings. The next normal Import starts empty, and does not offer the re-import's file.
+   - The "what was entered is kept" rule applies between normal imports only.
+   - Add a test.
+6. **Accepted.** At 1280 × 680 in Engineering, an 80-item report with orphans shows two list rows and one orphan line, all scrollable, with Close clear.
+
+## Part A2 review (Sonnet, 2026-12-09): PASS WITH FINDINGS, and the decisions for fix round 2
+
+**The security behaviour held under the reviewer's probes:**
+- entity bombs, XXE, truncation, ZIP bombs, path tricks, oversized counts and bad digests are refused;
+- a hash or parse failure makes only its source unavailable, and no body text reaches a reason;
+- no request is made on a snapshot open;
+- F58 falls back on 5xx and unreachable, and never on a 4xx;
+- the endpoint never appears beyond scheme and host;
+- no host or allow-list changed.
+
+The A1 carry-overs are sound. Three should-fix findings remain.
+
+1. **A source saved before snapshots, or by a newer build, never blocks the project.**
+   - **A snapshot source with recorded digests and no embedded bodies** (a project saved at 6a1da2f or earlier):
+     - It resolves its bodies from the provider cache by digest, with no request and every hash verified. It then opens available, with the warning "'<name>' was saved before its data was kept in the project; it was read from the download cache and is kept from the next save". The project is marked changed.
+     - When the cache lacks them, it opens unavailable with the reason "saved before its data was kept in the project; re-import it to fetch and keep its data".
+   - **A source whose provider this build does not know** opens unavailable with the reason "made by a newer version: the provider '<id>' is unknown". It is not treated as a snapshot.
+   - **Save never fails the whole project because of a source that is unavailable.** Such a source is written back as it was read: its records, its origin, and any embedded bodies it had, byte for byte. The save gives one warning naming it.
+     - The "in neither the project file nor the provider cache" error stays only for an available source. Its message names the remedy (re-import or remove the source).
+   - **A re-import whose digests are unchanged carries the earlier embedded bodies forward.** Cache eviction then cannot make the next save fail (the reviewer's R5 probe).
+   - **Tests:** a project written by the 6a1da2f code (a fixture built in the test, or a hand-built row set equal to it) for `cuzk-buildings` and `osm-overpass`, with and without the bodies in the cache; an unknown provider id; save then reopen in each case; R5 under cache loss.
+2. **The reader is the provider's.**
+   - An open of a snapshot source parses its bodies with the reader its provider declares, never the `format_id` stored in the file.
+   - A stored `format_id` that differs from the provider's is an unavailable reason ("the project file names another reader for this source"). Test it.
+3. **The surviving mutants are killed:** S2, S9, S11, S13, S14, S15, S16, S17 and S17b.
+   - Wire open tests for `osm-overpass` and `cuzk-zabaged` snapshots, as for buildings.
+   - A suite test of criterion 3: tile blobs byte-equal before save and after reopen, with sockets blocked.
+   - The Copernicus `cached()` path gets its own tests (digest and verify).
+4. **Nits to fix.**
+   - **`fetched_at` is validated:**
+     - ASCII digits only (`re.ASCII`);
+     - parsed with `datetime.fromisoformat`;
+     - UTC;
+     - not more than one day in the future.
+   - **`fetched_at` is the newest fetch time of the service responses** that fed the snapshot, taken from the provider cache entries at import, not the write time of a derived body. A re-import served from 20-day-old cached pages says so.
+   - **Body names match exactly** `body<N>` plus a closed lower-case suffix, in ASCII.
+   - **A duplicate-key error** while reading a body goes through the same per-body reason.
+   - **Copernicus `unavailable_reason`** names the first tile the import recorded that the cache lacks.
+5. **Accepted.**
+   - W_growth_x3: the cost changes, not the answer.
+   - Reader warnings that quote capped fragments of a body: existing reader behaviour, never in `unavailable_reason`.
+6. **To the roadmap, not this round.**
+   - **F90:** memoise `osm_xml._classes`, estimated at about 25 % of an open. Opening snapshot sources off the `project.open` critical path is the larger lever.
+   - **F91 (new):** the OSM parse has no wall-clock deadline and cannot be cancelled. A crafted 1 GiB body inside the caps could hold an open for about 14 minutes. A parse deadline and a cancellable open, for fetch and open alike.
+
+## Part B1 re-review after fix round 4 (Sonnet, 2026-12-09): PASS WITH FINDINGS; B1 accepted by the architect
+
+**Checked live in both presets, with real key events and the real backend:**
+- Esc hands the keyboard to the next window in the stack, verified with four windows open;
+- the Hidden objects window settles one frame after it opens: 160, 160, 185, 263, 380 and 396 px for 1, 2, 3, 5, 8 and 25 rows;
+- after Show again it is re-centred, unless the user moved it;
+- report lists of 1 to 10 items show whole;
+- a normal Import after any re-import starts empty.
+
+**Mutants:** 21 of 23 are killed. The two focus-order survivors (three windows open) were killed in fix round 5, which also moved a displaced doc comment back to its function.
+
+**Accepted as they are:**
+- at 1280 × 720 Engineering, a 3-item report with many orphans shows two and a half rows and scrolls;
+- the Sandbox glass shows the window behind it through a title bar.
+
+**Full-suite failures under load** were backend starts missing the 10 s port wait, each passing alone: F92.
+
+**Merge onto main.** B1 was built on main at `c3d43be` plus A1. The merge onto `acd4fe2` (T-155 C) had three textual conflicts in `context_field.gd` and `context_picker.gd`, where both sides added code, and one semantic one: the T-155 C capture driver tinted by object index, and B1's `set_highlight` takes the object's id. A test's hand-built tile also lacked the `aabb` that T-155 C's tiles carry.
+
+## Part A2 re-review after fix round 2 (Sonnet, 2026-12-09): PASS WITH FINDINGS, and the decisions for fix round 3
+
+**What held:**
+- every round-2 claim:
+  - legacy sources resolve from the cache or name the re-import;
+  - unknown providers are unavailable;
+  - an unavailable source saves as read and is never parsed;
+  - the reader is the provider's;
+  - `fetched_at` is the service's time, and is validated;
+  - strict body names;
+  - R5 under cache loss;
+- the security re-checks: no request on open, F58's status classes, the endpoint shown as scheme and host, and no allow-list change;
+- backend: 2 915 passed.
+
+1. **A legacy digest list is bounded, and each cached body is verified once.**
+   - **Structural refusal.** A source origin listing more than `MAX_FILES_PER_SOURCE` digests is damaged: the reader refuses the project file with a message naming the source, as it does for more than 1 000 rows. A valid writer cannot produce such a list.
+   - **One verify per digest.** Adoption verifies and copies each distinct digest once per open, across all sources: a memo keyed by digest. Rows keep their positions.
+   - **Size check before copying.** The sizes of a source's distinct cached bodies are summed from the cache index. If the sum exceeds `MAX_SOURCE_BYTES`, the source is unavailable ("its data in the download cache is larger than a source may hold"), and nothing is copied.
+   - **Tests:**
+     - 1 001 digests: refused;
+     - 1 000 repeats of one digest: one verify and one copy, counted by a spy, and the open succeeds;
+     - an oversized sum: unavailable;
+     - a tampered cache copy (one byte flipped, same size, same index entry): unavailable with the re-import reason, no request, not dirty.
+2. **The surviving mutants are killed.**
+   - **N21:** an Overpass re-import served from cached answers reports their fetch time (a test like the WFS one).
+   - **N3:** body names out of order are refused.
+   - **N6 and N7:** they are a redundant pair, and both checks stay. The tampered-cache test from item 1 covers the behaviour.
+3. **Nits to fix.**
+   - **`fetched_at` after adoption:** a legacy source adopted from the cache takes `fetched_at` from the cache index, the newest fetch time of the adopted entries, and keeps it after the save.
+   - **The stale warning:** the save that keeps an adopted source does not repeat "…kept from the next save".
+   - **S14:** remove the dead `if snapshot else` branch in `handlers.py` (~870).
+   - **Copernicus:** the unavailable reason no longer names a tile it cannot be sure of. It says how many recorded tiles the cache lacks. It names a tile only when the import recorded that tile.
+   - **The unknown provider id** is quoted only when it matches the provider-id form (lower-case ASCII letters, digits and hyphens, at most 64 characters). Otherwise the reason says "an unknown provider".
+4. **Accepted.**
+   - A source saved as read gains `"fetched_at": null` in its dataset JSON, while its values, bodies and origin are unchanged.
+   - Extra suffixes for a reader that decides by content.
+
+**Correction from the worker, accepted.** A legacy origin repeating one digest cannot open available, because the repeated bodies repeat object keys, so the reader refuses the second one. The point of decision 1 is that such an open is quick and bounded, and that holds: one verify and one copy, then the source is unavailable.
+
+## T-156 Part B1 merge check (Sonnet, 2026-12-09): PASS WITH FINDINGS, and the decisions for fix round 6
+
+**The merge onto `acd4fe2` is correct:**
+- every file equals git's own three-way merge, apart from the two hand resolutions and the test's `aabb`;
+- the T-155 C capture passes its five tint targets in two runs, with p95 at most 3.5 ms;
+- the B1 flows work on the merged tree with the real backend: re-import, report, fly-to with the tint on tree rows, canopy and buildings, hide, Show again, and the height override;
+- 559 cases in the 18 affected suites pass.
+
+One defect, present in B1 before the merge, must be fixed before the commit.
+
+1. **A selected report row stays legible under the pointer, in both presets.**
+   - The report's `ItemList` theme items in `engineering_theme.tres` and `sandbox_theme.tres` define `font_selected_color` and `selected`. The colour `font_hovered_selected_color` and the styles `hovered`, `hovered_selected` and `hovered_selected_focus` fall back to the engine's defaults. In Engineering a double-clicked row is then white text on a white band, and the list looks empty for as long as the pointer rests on it.
+   - **The fix:**
+     - `font_hovered_selected_color` is the preset's selected text colour;
+     - `hovered_selected` and `hovered_selected_focus` are the preset's selected styles;
+     - `hovered` is a light preset tint that keeps the normal text legible.
+   - **A test:** in both presets, every text and band pair of the list meets 4.5:1. The pairs are normal, hovered, selected, hovered and selected, and selected with focus.
+2. **A Removed row clears the selection.**
+   - A fly-to from a Removed row shows the pin and holds the camera. Until now it left the previous object's card in the Inspector.
+   - It now clears the selection and the highlight, so the Inspector shows no card while the pin marks where the object was.
+   - **A test.**
+3. **The truncation notice belongs to its tab.**
+   - "List truncated at 2 000" shows only on a tab whose list was cut.
+   - **A test** with one cut tab and one whole tab.
+4. **A doc comment is back on its constant.**
+   - In `context_field.gd`, the status-bar sentence's comment sits above `THINNED_MESSAGE` again.
+   - `NOT_LOADED_TEXT` gets its own one-line comment.
+
+## T-156 Part A2 re-review after fix round 3 (Sonnet, 2026-12-09): PASS WITH FINDINGS, and the decisions for fix round 4
+
+**What held:**
+- the 1 000-digest cap;
+- one verify and one copy per distinct digest, across sources;
+- the tampered cache copy is unavailable;
+- the adopted `fetched_at` is kept;
+- the Copernicus count;
+- the provider-id form;
+- every worker mutant is killed;
+- backend 2 923.
+
+Two should-fix findings and test gaps remain.
+
+1. **Work at open is bounded by the bytes a saved file may hold, and a repeated body is parsed once.**
+   - **Match the writer.** The legacy size check sums the listed bodies, repeats included, against `MAX_SOURCE_BYTES`, as the writer does when it saves rows. A legacy source is then never more work than a project file the app could have written.
+   - **One parse per distinct body.** The source runner inspects and reads each distinct body digest once.
+     - A repeated digest whose body yields at least one object is refused at once with the duplicate-key reason it gets today. Identical bytes give identical keys.
+     - A repeated body that yields no objects, such as an empty page, is accepted, as today.
+     - This applies to every import path, fresh or snapshot.
+   - **Tests:**
+     - a spy shows one inspect and one parse for n = 20 repeats of a valid body with objects, and the source is unavailable with the duplicate reason;
+     - n repeats of an empty body open available;
+     - the listed-sum check refuses repeats whose total exceeds the cap, while their distinct sum does not.
+   - **Out of scope.** The parse of up to 4 GiB of distinct bodies remains the general cost of any project file. That is F91 (a parse deadline and a cancellable open), not this round.
+2. **The save writes only what the open accepts.**
+   - Every `fetched_at`, whether it comes from the provider cache index, a fetch or a stored source, goes through the reader's own check (`_fetched_at_ok`) before it is kept. A value that fails, whether naive, malformed or more than a day ahead, becomes null.
+   - The writer asserts the same check, so it can never write a time the reader refuses.
+   - **Audit.** For every field the reader validates in the tables A2 touches (`source_dataset`, `source_file`, the provider origin), list the check on the write side. Fix any field where the writer can emit a value the reader refuses.
+   - **Tests:** a naive, a future and a garbage time in the cache index, both for a fresh import and for legacy adoption. Each saves and reopens, with `fetched_at` null.
+3. **The surviving mutants are killed:**
+   - **X1:** the newest of several adopted times;
+   - **X2:** the listed sum, not the distinct sum;
+   - **X8 and X7:** a prefix-valid id such as `abc'x`, and a 65-character id, are not quoted;
+   - **X12:** a legacy source with a repeated empty body stays available, and its rows are named in order (`body1…`, `body2…`) and reopen;
+   - **X14:** the per-source warnings after a save no longer carry the legacy notice;
+   - **X5:** the Copernicus "not in the order" reason.
+4. **Nits to fix.**
+   - **The Copernicus count** counts occurrences, so recorded [A, A] with one copy cached says "lacks 1 of the 2".
+   - **The digest cap** is checked from the stored text's length in `_check_caps` before the list is decoded, as the row caps are.
+   - **Re-wrap** `docs/data-contracts/project-file.md:87`.
+
+## T-156 Part B1 check of fix round 6 on the merged tree (Sonnet, 2026-12-09): PASS WITH FINDINGS, and the decisions for fix round 7
+
+**Fix round 6 works in the real flow, in both presets:**
+- a double-clicked row under the pointer reads at 12.0:1 in Engineering and 8.0:1 in Sandbox;
+- a Removed-row fly-to clears the selection, the tint and the wait, and keeps the pin;
+- the truncation notice follows its tab;
+- 535 cases in 18 suites pass, and three of the reviewer's mutants are killed.
+
+One defect, present in B1 since the report gained tabs, must be fixed before the commit.
+
+1. **The report fits its tallest tab, and switching tabs never changes the window.**
+   - **The defect.** The window was sized for the tab in front when it opened. A report that opens on a short tab and is switched to a long one puts Close over the list and clips the rows and the notice. This happens in the default flow: Added 0, Changed 2 993, Removed 1.
+   - **The fix.**
+     - The tabs measure all their pages (`use_hidden_tabs_for_min_size`), so the window is fitted once, for the tallest page.
+     - While any tab is cut, the notice's line is reserved on every tab, blank where the tab is whole. The window does not jump when the user switches tabs.
+     - The docking, the minimum size and the small-window steps of fix rounds 3 and 4 stay as they are, now applied to the tallest page.
+   - **A test.** Open a report on a short tab, with one cut tab and one whole tab. Switch through every tab and assert on each:
+     - the window keeps its size;
+     - the list's bottom is above Close;
+     - Close is inside the window;
+     - the notice is visible exactly on the cut tab.
+
+     Run it at 1600 × 900 and 1280 × 720, in both presets.
+2. **Accepted.** The hovered band is faint (`#f0f5fc` in Engineering), but legible and the weakest of three cues by design.

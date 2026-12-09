@@ -9,6 +9,8 @@ extends VBoxContainer
 
 ## Emitted when the "Remove from project…" button is pressed. The shell asks for the confirmation.
 signal remove_requested(source_id: String)
+## Emitted when "Override height…" is pressed on a building's card (T-156 B1): the shell opens the height dialog for the object `info`.
+signal height_requested(info: Dictionary)
 
 const SUBJECT_PROJECT := &"project"
 const SUBJECT_ALIGNMENT := &"alignment"
@@ -45,6 +47,19 @@ const IDEALISED_HINT := "The heights are a design approximation, not measured. T
 const SURFACE_MODEL_TEXT := "Surface model"
 const SURFACE_MODEL_HINT := "Treetops and rooftops, not bare ground. Earthworks ignore it."
 const REMOVE_TEXT := "Remove from project…"
+const HIDE_TEXT := "Hide this object"
+const HIDDEN_BY_YOU_TEXT := "Hidden by you."
+const HEIGHT_BUTTON_TEXT := "Override height…"
+const RESET_TEXT := "Reset height"
+const NOTE_CAPTION := "Your note"
+const OVERRIDE_FAILED_FORMAT := "Could not change this object: %s"
+## What a computed height's rule adds after "computed 12.0 m" in the card's sentence (T-156 B1), worded as the rules are elsewhere on the card.
+const COMPUTED_SUFFIXES := {
+	"attribute": " from the source's height attribute",
+	"surface": " measured from the surface model",
+	"floors": " from the number of floors",
+	"default": ", a default",
+}
 const DETAILS_CLOSED := "Details ▸"
 const DETAILS_OPEN := "Details ▾"
 const LOADING_TEXT := "Loading…"
@@ -380,7 +395,40 @@ func _build_context() -> void:
 		_build_vegetation_card(info)
 	elif kind == "water":
 		_build_water_card(info)
+	_add_override_rows(info, kind)
 	_add_id_row(&"guid", GUID_CAPTION, String(info.get("id", "")))
+
+
+## The override rows of a context object (T-156 B1): "Hidden by you." while it is hidden, the toggle that hides it, and for a building its
+## "Override height…" button, with "Reset height" once the user set a height, and the user's note under the toggle. The state is the cached
+## override, which every change refreshes.
+func _add_override_rows(info: Dictionary, kind: String) -> void:
+	var override := Session.override_of(String(info.get("id", "")))
+	var hidden := bool(override.get("hidden", false))
+	if hidden:
+		_add_row(&"hidden", "", _value_label(HIDDEN_BY_YOU_TEXT))
+	var toggle := CheckBox.new()
+	toggle.text = HIDE_TEXT
+	toggle.focus_mode = Control.FOCUS_NONE
+	toggle.button_pressed = hidden
+	toggle.toggled.connect(_on_hide_toggled)
+	_add_row(&"hide", "", toggle)
+	var note := String(override.get("note", "")).strip_edges()
+	if not note.is_empty():
+		_add_row(&"note", NOTE_CAPTION, _value_label(note))
+	if kind != "buildings":
+		return
+	var height_button := Button.new()
+	height_button.text = HEIGHT_BUTTON_TEXT
+	height_button.focus_mode = Control.FOCUS_NONE
+	height_button.pressed.connect(_on_height_pressed)
+	_add_row(&"override_height", "", height_button)
+	if override.get("height_m") != null:
+		var reset := Button.new()
+		reset.text = RESET_TEXT
+		reset.focus_mode = Control.FOCUS_NONE
+		reset.pressed.connect(_on_reset_pressed)
+		_add_row(&"reset_height", "", reset)
 
 
 ## The rows of a vegetation object (T-155 Part B): a woodland's canopy height and rule and its tree count; a tree's height and rule; a
@@ -491,7 +539,15 @@ static func height_text(info: Dictionary, caption: String = "Height") -> String:
 			]
 		"default":
 			return "%s: a default; the source gives no height" % height
+		"user":
+			var computed := "computed %.1f m%s" % [float(info.get("computed_height_m", 0.0)), _computed_suffix(String(info.get("computed_rule", "")))]
+			return "%s: set by you (%s)" % [height, computed]
 	return height
+
+
+## The words after a computed height in the card's sentence (T-156 B1): the rule that gave it, or "" for a rule the card does not name.
+static func _computed_suffix(rule: String) -> String:
+	return String(COMPUTED_SUFFIXES.get(rule, ""))
 
 
 ## A value of a height rule as the card shows it: a number without the zeros after its point, and a text as it is.
@@ -857,6 +913,36 @@ func _on_check_toggled(pressed: bool, key: StringName, kind: StringName, id: Str
 
 func _on_details_pressed() -> void:
 	set_details_open(not details_open())
+
+
+## The toggle "Hide this object" (T-156 B1): the object's override is sent whole, with its height and note kept. The object stays selected.
+func _on_hide_toggled(pressed: bool) -> void:
+	var override := Session.override_of(String(Session.context_object().get("id", "")))
+	await _send_override(pressed, override.get("height_m"), String(override.get("note", "")))
+
+
+func _on_height_pressed() -> void:
+	height_requested.emit(Session.context_object())
+
+
+## "Reset" clears the height and keeps the object hidden and its note (T-156 B1).
+func _on_reset_pressed() -> void:
+	var override := Session.override_of(String(Session.context_object().get("id", "")))
+	await _send_override(bool(override.get("hidden", false)), null, String(override.get("note", "")))
+
+
+## Sends the selected context object's whole override (T-156 B1). A refusal is said in the status line, and the card is drawn again from
+## the cache, so its toggle returns to the object's real state.
+func _send_override(hidden: bool, height_m: Variant, note: String) -> void:
+	var info := Session.context_object()
+	if info.is_empty():
+		return
+	var reply: Dictionary = await Session.set_context_override(
+		String(info.get("id", "")), String(info.get("kind", "")), hidden, height_m, note
+	)
+	if reply.has("error"):
+		EventBus.status_message.emit(OVERRIDE_FAILED_FORMAT % String(reply.get("message", "")))
+	_queue_rebuild()
 
 
 func _on_remove_pressed() -> void:

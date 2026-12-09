@@ -1,4 +1,4 @@
-[gd_resource type="Theme" load_steps=80 format=3]
+[gd_resource type="Theme" load_steps=81 format=3]
 
 [ext_resource type="Texture2D" path="res://assets/icons/check_on.svg" id="icon_on"]
 [ext_resource type="Texture2D" path="res://assets/icons/check_off.svg" id="icon_off"]
@@ -940,6 +940,42 @@ corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
+[sub_resource type="StyleBoxFlat" id="list_panel"]
+bg_color = Color(0.1059, 0.1333, 0.1686, 1)
+content_margin_left = 8
+content_margin_top = 4
+content_margin_right = 8
+content_margin_bottom = 4
+anti_aliasing = true
+
+[sub_resource type="StyleBoxFlat" id="list_selected"]
+bg_color = Color(0.1822, 0.28, 0.4179, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="list_hovered"]
+bg_color = Color(0.1490, 0.1843, 0.2510, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="list_focus"]
+draw_center = false
+border_width_left = 2
+border_width_right = 2
+border_width_top = 2
+border_width_bottom = 2
+border_color = Color(0.302, 0.6392, 1, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxEmpty" id="list_empty"]
+
 [sub_resource type="FontVariation" id="font_group"]
 variation_embolden = 0.6
 
@@ -1183,3 +1219,17 @@ TabContainer/styles/tab_selected = SubResource("tab_selected")
 TabContainer/styles/tab_unselected = SubResource("tab_unselected")
 TabContainer/styles/tab_hovered = SubResource("tab_unselected")
 TabContainer/styles/tab_disabled = SubResource("tab_unselected")
+ItemList/colors/font_color = Color(0.9098, 0.9294, 0.9529, 1)
+ItemList/colors/font_selected_color = Color(0.9098, 0.9294, 0.9529, 1)
+ItemList/colors/font_hovered_color = Color(0.9098, 0.9294, 0.9529, 1)
+ItemList/colors/font_hovered_selected_color = Color(0.9098, 0.9294, 0.9529, 1)
+ItemList/colors/font_disabled_color = Color(0.6039, 0.6549, 0.7098, 1)
+ItemList/styles/panel = SubResource("list_panel")
+ItemList/styles/focus = SubResource("list_focus")
+ItemList/styles/selected = SubResource("list_selected")
+ItemList/styles/selected_focus = SubResource("list_selected")
+ItemList/styles/hovered = SubResource("list_hovered")
+ItemList/styles/hovered_selected = SubResource("list_selected")
+ItemList/styles/hovered_selected_focus = SubResource("list_selected")
+ItemList/styles/cursor = SubResource("list_focus")
+ItemList/styles/cursor_unfocused = SubResource("list_empty")
