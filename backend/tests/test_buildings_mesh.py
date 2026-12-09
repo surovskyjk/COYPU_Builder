@@ -12,6 +12,7 @@ import time
 
 import numpy as np
 import pytest
+import shapely
 from shapely import Polygon, contains_xy
 
 from coypu_builder.domain.buildings import STOREY_M
@@ -610,18 +611,63 @@ def test_a_grid_of_ten_by_ten_ground_squares_gives_one_footprint_of_their_area()
     assert footprint.area == pytest.approx(100.0, rel=1e-12)
 
 
-def _best_seconds(polygons) -> float:
-    """The best of three runs of `footprint_geometry`: GEOS's union is superlinear, so the best run is the one
-    that shows its cost without a scheduling hiccup (T-151 B, S1)."""
-    times = []
-    for _ in range(3):
-        start = time.perf_counter()
-        assert footprint_geometry(polygons) is not None
-        times.append(time.perf_counter() - start)
-    return min(times)
+def _footprint_with_work(monkeypatch, polygons):
+    """`footprint_geometry(polygons)` and the GEOS work it does: the calls to shapely's union and validity
+    functions and the coordinates each call is handed. Wall-clock time is not used, because it moves with the
+    machine's load and GEOS's union cost is not a bound the test can read off a clock (T-151 B, S1; F85)."""
+    work = {"union_calls": 0, "union_coords": 0, "valid_calls": 0, "valid_coords": 0}
+    real_union, real_union_all, real_is_valid = shapely.union, shapely.union_all, shapely.is_valid
+
+    def counted_union(a, b, *args, **kwargs):
+        work["union_calls"] += 1
+        work["union_coords"] += int(shapely.get_num_coordinates(a)) + int(shapely.get_num_coordinates(b))
+        return real_union(a, b, *args, **kwargs)
+
+    def counted_union_all(geometries, *args, **kwargs):
+        geometries = list(geometries)
+        work["union_calls"] += 1
+        work["union_coords"] += int(np.sum(shapely.get_num_coordinates(geometries)))
+        return real_union_all(geometries, *args, **kwargs)
+
+    def counted_is_valid(geometry, *args, **kwargs):
+        work["valid_calls"] += 1
+        work["valid_coords"] += int(shapely.get_num_coordinates(geometry))
+        return real_is_valid(geometry, *args, **kwargs)
+
+    monkeypatch.setattr(shapely, "union", counted_union)
+    monkeypatch.setattr(shapely, "union_all", counted_union_all)
+    monkeypatch.setattr(shapely, "is_valid", counted_is_valid)
+    return footprint_geometry(polygons), work
 
 
-def test_the_worst_shapes_at_the_footprint_limits_union_in_under_a_quarter_second():
+def _assert_linear_work(work: dict[str, int], polygons, unions: int) -> None:
+    """One union over the parts, and each coordinate checked a bounded number of times.
+    The current code makes one union call over 1x the input coordinates, and validity checks
+    over 2.4x to 3x them (each part is checked twice, the footprint once). Merging the parts
+    one by one hands GEOS 350x the input coordinates over 699 calls at the part cap (T-151 B, S1)."""
+    input_coords = sum(len(ring) + 1 for rings in polygons for ring in rings)  # shapely closes each ring
+    # Exact, not an upper bound: a bound of <= 1 passes with 0 calls, so a union path the wrapper does not see
+    # would leave this test checking nothing. A different union path must be counted here too.
+    calls = work["union_calls"]
+    if calls == 0 and unions:
+        message = "no counted union call: a union path the test does not count was taken; count it here"
+    elif unions == 1:
+        message = f"the parts are unioned in {calls} calls, not one"
+    else:
+        message = f"the polygon is unioned in {calls} calls, not none"
+    assert calls == unions, message
+    assert work["valid_calls"] >= 1, (
+        "no validity call was counted, so the counter does not see footprint_geometry"
+    )
+    assert work["union_coords"] <= 2 * input_coords, (
+        f"the union is handed {work['union_coords']} coordinates for {input_coords} in the input"
+    )
+    assert work["valid_coords"] <= 4 * input_coords, (
+        f"the validity checks handle {work['valid_coords']} coordinates for {input_coords} in the input"
+    )
+
+
+def test_the_worst_shapes_at_the_footprint_limits_union_in_one_pass_over_their_coordinates(monkeypatch):
     slivers = [
         [np.array([(2.0 * i, 0.0), (2.0 * i + 1.0, 0.0), (2.0 * i + 0.5, 1e-3 * (1 + i % 7))])]
         for i in range(MAX_FOOTPRINT_PARTS)
@@ -635,12 +681,21 @@ def test_the_worst_shapes_at_the_footprint_limits_union_in_under_a_quarter_secon
             )  # 200 strips take a vertex on their bottom edge: 3 000 vertices in all
         strips.append([np.array(ring)])
     holed = [_holed_square(599)]  # 3 000 closed coordinates: the triangulation cap
-    footprint_geometry(
-        [[np.array([(0.0, 0.0), (1.0, 0.0), (0.0, 1.0)])]]
-    )  # the first GEOS call pays a start-up cost
     assert len(slivers) == len(strips) == MAX_FOOTPRINT_PARTS
-    for polygons in (slivers, strips, holed):
-        assert _best_seconds(polygons) < 0.25
+
+    footprint, work = _footprint_with_work(monkeypatch, slivers)
+    assert footprint is not None and footprint.geom_type == "MultiPolygon"
+    assert len(footprint.geoms) == MAX_FOOTPRINT_PARTS
+    _assert_linear_work(work, slivers, unions=1)
+
+    footprint, work = _footprint_with_work(monkeypatch, strips)
+    assert footprint is not None and footprint.geom_type == "Polygon"
+    assert footprint.area == pytest.approx(float(MAX_FOOTPRINT_PARTS), rel=1e-12)
+    _assert_linear_work(work, strips, unions=1)
+
+    footprint, work = _footprint_with_work(monkeypatch, holed)
+    assert footprint is not None and len(footprint.interiors) == 599
+    _assert_linear_work(work, holed, unions=0)  # one valid polygon is not unioned
 
 
 def test_an_invalid_bow_tie_is_repaired_into_its_two_triangles():

@@ -982,7 +982,7 @@ async def test_the_server_does_not_negotiate_permessage_deflate(server_url):
         assert "permessage-deflate" not in (ws.response.headers.get("Sec-WebSocket-Extensions") or "")
 
 
-async def test_a_large_index_is_built_off_the_loop_and_warm_calls_stay_fast(monkeypatch):
+async def test_a_large_index_is_built_once_off_the_loop_and_warm_calls_do_not_rebuild_it(monkeypatch):
     tiles_across, per_tile = 40, 250
     features: list[ContextFeature] = []
     coords = np.empty((1, 2))
@@ -1005,36 +1005,58 @@ async def test_a_large_index_is_built_off_the_loop_and_warm_calls_stay_fast(monk
         dataset, {record.id: f for record, f in zip(dataset.objects, features, strict=True)}
     )
     session = _session(project)
-    gaps: list[float] = []
+    loop_thread = threading.get_ident()
+    beats: list[float] = []
+    builds: list[int] = []  # the thread each build ran on
+    ticks_in_build: list[int] = []  # loop ticks between the build's start and its return
+    ticks_after_wait: list[int] = []  # loop ticks once the handshake below has ended
+    real_build = handlers.build_index
+
+    def counted_build(entries, stamp):
+        before = len(beats)
+        builds.append(threading.get_ident())
+        index = real_build(entries, stamp)
+        ticks_in_build.append(len(beats) - before)
+        # The handshake: wait until the loop has ticked three times since the build began, for at most 10 s.
+        # ticks_in_build is one sample taken when the build returns, so a loop that ticked once and
+        # then blocked would pass it; the handshake needs three ticks in all, so it fails that case too.
+        deadline = time.monotonic() + 10.0
+        while len(beats) - before < 3 and time.monotonic() < deadline:
+            time.sleep(0.001)
+        ticks_after_wait.append(len(beats) - before)
+        return index
+
+    monkeypatch.setattr(handlers, "build_index", counted_build)
 
     async def ticker() -> None:
-        last = time.perf_counter()
         while True:
             await asyncio.sleep(0.005)
-            now = time.perf_counter()
-            gaps.append(now - last - 0.005)
-            last = now
+            beats.append(time.perf_counter())
 
     beat = asyncio.ensure_future(ticker())
     try:
-        started = time.perf_counter()
         listed = await handlers.handle_context_tiles(session, {})
-        cold = time.perf_counter() - started
         assert len(listed[0]["tiles"]) == tiles_across * 25
-        assert max(gaps) < 0.1, f"the event loop stalled for {max(gaps):.3f} s during the index build"
-        assert cold > 0.0
-        started = time.perf_counter()
+        assert len(builds) == 1, "the cold call builds the index once"
+        assert builds[0] != loop_thread, "the index is built in a worker thread, not on the event loop"
+        # Two progress checks, neither a stall bound. A tick during the build proves the loop ran while the
+        # index was built, but one sample alone can be met by a loop that ticks once and then blocks; the
+        # handshake needs three ticks since the build began, so it covers that case. A build that blocks the
+        # loop, or holds the GIL for its whole run, gives no tick during the build.
+        assert ticks_in_build[0] >= 1, (
+            f"the event loop did not tick while the index was built ({ticks_in_build[0]} ticks)"
+        )
+        assert ticks_after_wait[0] >= 3, (
+            f"the loop ticked {ticks_after_wait[0]} times in all after the build began; the handshake "
+            "gave up after 10 s, so the loop was blocked"
+        )
         await handlers.handle_context_tiles(session, {"kind": "buildings"})
-        warm_tiles = time.perf_counter() - started
         request = {"kind": "buildings", "tx": -1458, "ty": -2002}
         await handlers.handle_context_tile(session, request)
-        started = time.perf_counter()
         await handlers.handle_context_tile(session, request)
-        warm_tile = time.perf_counter() - started
     finally:
         beat.cancel()
-    assert warm_tiles < 0.05, f"a warm context.tiles took {warm_tiles:.3f} s"
-    assert warm_tile < 0.05, f"a warm context.tile took {warm_tile:.3f} s"
+    assert len(builds) == 1, f"warm calls rebuilt the index: {len(builds)} builds in all"
     assert handlers.DISPATCH["session.ping"] is handlers.handle_session_ping
 
 

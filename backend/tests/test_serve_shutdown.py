@@ -29,6 +29,7 @@ from backend_process import (
     stop_cleanly,
 )
 from coypu_builder import PROTOCOL_VERSION
+from coypu_builder import __main__ as main_module
 from coypu_builder.__main__ import EXECUTOR_WAIT_S, SHUTDOWN_DEADLINE_S, ShutdownDeadline
 from coypu_builder.protocol.messages import Envelope
 from coypu_builder.server import discovery
@@ -101,12 +102,40 @@ def test_a_cancelled_deadline_never_exits(runtime_root, capfd):
     assert HEADER not in capfd.readouterr().err
 
 
-def test_arming_twice_starts_one_timer(runtime_root):
+class _ThreadingRecorder:
+    """Stands in for the `threading` name in `coypu_builder.__main__`: each Timer it makes is recorded,
+    and every other name is the real module's."""
+
+    def __init__(self) -> None:
+        self.timers: list[threading.Timer] = []
+
+    def Timer(self, interval: float, function) -> threading.Timer:
+        timer = threading.Timer(interval, function)
+        self.timers.append(timer)
+        return timer
+
+    def __getattr__(self, name: str):
+        return getattr(threading, name)
+
+
+def test_arming_twice_starts_one_timer(runtime_root, monkeypatch):
+    recorder = _ThreadingRecorder()
+    monkeypatch.setattr(main_module, "threading", recorder)
+    exited = threading.Event()
     codes: list[int] = []
-    deadline = ShutdownDeadline(1, seconds=0.05, exit_fn=codes.append)
+
+    def fake_exit(code: int) -> None:
+        codes.append(code)
+        exited.set()
+
+    deadline = ShutdownDeadline(1, seconds=0.05, exit_fn=fake_exit)
     deadline.arm()
     deadline.arm()
-    time.sleep(0.4)
+    assert len(recorder.timers) == 1, "a second arm must not start a second timer"
+    assert exited.wait(10), "the one timer must fire"
+    for timer in recorder.timers:
+        timer.join(10)
+        assert not timer.is_alive()
     assert codes == [DEADLINE_EXIT_CODE]
 
 
