@@ -4,6 +4,7 @@ battery."""
 
 from __future__ import annotations
 
+import gc
 import math
 import random
 import struct
@@ -364,26 +365,90 @@ def test_x31_each_way_of_the_ring_join_is_read_a_bounded_number_of_times():
 
 
 def test_x32_the_ring_join_time_grows_linearly_in_the_member_ways():
-    def best(count: int) -> float:
-        ways = _shuffled_chain(count)
-        timings = []
-        for _ in range(5):
-            started = time.perf_counter()
-            osm_module._rings(ways)
-            timings.append(time.perf_counter() - started)
-        return min(timings)
-
-    # a linear join takes 4 times as long for 4 times the ways, a quadratic one 16 times as long. Wall-clock
-    # time is noisy under load, so the bound passes when any of three attempts meets it: a quadratic join
-    # fails all three (T-150 B, round 4).
-    ratios = []
+    small, large = _shuffled_chain(2_000), _shuffled_chain(32_000)
+    assert _reference_join(small) == osm_module._rings(small), (
+        "the reference walk must give the join's rings, or it times another algorithm"
+    )
+    # A linear join gives a normalised value of about 1 and a quadratic one about 16, the 32 000 over 2 000
+    # size ratio, so the bound is 3. Three attempts are allowed because wall-clock time is noisy, and the
+    # reference walk (the linear join written as test code) is timed beside the join so that memory effects
+    # cancel in the quotient.
+    attempts = []
     for _ in range(3):
-        small = best(4_000)
-        large = best(16_000)
-        ratios.append(large / small)
-        if large < 9 * small:
+        join_small = _best_seconds(lambda: osm_module._rings(small))
+        join_large = _best_seconds(lambda: osm_module._rings(large))
+        reference_small = _best_seconds(lambda: _reference_join(small))
+        reference_large = _best_seconds(lambda: _reference_join(large))
+        join_ratio = join_large / join_small
+        reference_ratio = reference_large / reference_small
+        normalised = join_ratio / reference_ratio
+        attempts.append((join_ratio, reference_ratio, normalised))
+        if normalised < 3:
             return
-    pytest.fail(f"the ring join took {ratios} times as long for 16 000 ways as for 4 000, in three attempts")
+        if normalised >= 30:
+            break
+    pytest.fail(
+        "the ring join does not grow linearly against the reference walk (ratios are 32 000 ways over 2 000; "
+        "bound 3): "
+        + "; ".join(
+            f"join ratio {join:.2f}, reference ratio {reference:.2f}, normalised {norm:.2f}"
+            for join, reference, norm in attempts
+        )
+    )
+
+
+def _best_seconds(work) -> float:
+    """The fastest of five timed runs, each after a collection and with the collector off during the run. The
+    repeats stop once the runs add up to more than 3 seconds, so a slow join fails in minutes."""
+    timings = []
+    for _ in range(5):
+        gc.collect()
+        collector_on = gc.isenabled()
+        gc.disable()
+        try:
+            started = time.perf_counter()
+            work()
+            timings.append(time.perf_counter() - started)
+        finally:
+            if collector_on:
+                gc.enable()
+        if sum(timings) > 3:
+            break
+    return min(timings)
+
+
+def _reference_join(ways: list[list[int]]) -> list[list[int]]:
+    """The linear ring join of `osm_xml._rings`, written as test code for the chains timed here: the same
+    end-node index, the same take, and each ring grown in place with extend."""
+    ends: dict[int, list[int]] = {}
+    for index, way in enumerate(ways):
+        if way[0] != way[-1]:
+            ends.setdefault(way[0], []).append(index)
+            ends.setdefault(way[-1], []).append(index)
+    used = [False] * len(ways)
+
+    def take(node: int) -> int | None:
+        candidates = ends.get(node, [])
+        while candidates:
+            index = candidates.pop()
+            if not used[index]:
+                used[index] = True
+                return index
+        return None
+
+    rings = []
+    for index, way in enumerate(ways):
+        if used[index]:
+            continue
+        used[index] = True
+        ring = list(way)
+        while ring[0] != ring[-1]:
+            after = take(ring[-1])
+            assert after is not None, "a chain of ways always closes"
+            other = ways[after]
+            ring.extend(other[1:] if other[0] == ring[-1] else reversed(other[:-1]))
+        rings.append(ring)
+    return rings
 
 
 class _CountingWays(list):
