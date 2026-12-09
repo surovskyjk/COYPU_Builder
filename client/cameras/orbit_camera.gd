@@ -8,7 +8,7 @@ extends CameraRig
 ##
 ## Pitch convention: `_pitch` (and [method pitch]) is the camera's *elevation above the horizontal plane
 ## through the focus*, in radians. Positive is above, so the camera's height over the focus is
-## `distance * sin(pitch)`. It is clamped to `[MIN_ELEVATION, _PITCH_LIMIT]`: the camera never drops below
+## `distance * sin(pitch)`. It is clamped to `[MIN_ELEVATION, MAX_PITCH]`: the camera never drops below
 ## the focus plane (once M3 adds terrain, a view from below the ground shows nothing). Dragging the mouse
 ## up (negative `relative.y`) raises the elevation, so the view becomes more top-down.
 ##
@@ -38,7 +38,7 @@ const DEFAULT_PITCH := 0.35
 
 ## A few degrees short of PI/2: beyond that the view direction and the `Vector3.UP` hint `look_at` uses
 ## become parallel and the resulting basis degenerates (AC2's "no gimbal flip at the pole").
-const _PITCH_LIMIT := 1.45
+const MAX_PITCH := 1.45
 
 var _trainset: TrainsetNode
 var _table: AlignmentTable
@@ -61,6 +61,18 @@ func distance() -> float:
 
 func pitch() -> float:
 	return _pitch
+
+
+func yaw() -> float:
+	return _yaw
+
+
+## Sets the view the rig looks from: the yaw in radians, and the pitch and the distance clamped as the mouse input clamps them (T-155 C
+## fix 4: a capture shot names its orbit view through this). The focus and the pan are left as they are.
+func set_view(yaw_rad: float, pitch_rad: float, distance_m: float) -> void:
+	_yaw = yaw_rad
+	_pitch = clampf(pitch_rad, MIN_ELEVATION, MAX_PITCH)
+	_distance = clampf(distance_m, MIN_DISTANCE_M, MAX_DISTANCE_M)
 
 
 func bind_subject(trainset: TrainsetNode, _controller: PlaybackController) -> void:
@@ -122,7 +134,7 @@ func handle_input(event: InputEvent) -> void:
 		var motion := (event as InputEventMouseMotion).relative
 		if _rotating:
 			_yaw -= motion.x * ROTATE_SPEED
-			_pitch = clampf(_pitch - motion.y * ROTATE_SPEED, MIN_ELEVATION, _PITCH_LIMIT)
+			_pitch = clampf(_pitch - motion.y * ROTATE_SPEED, MIN_ELEVATION, MAX_PITCH)
 		if _panning:
 			var right := _camera.global_transform.basis.x
 			var up := _camera.global_transform.basis.y

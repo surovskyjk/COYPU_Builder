@@ -56,13 +56,14 @@ func test_every_see_through_shader_is_alpha_hash_with_no_blend() -> void:
 	}
 	for name: String in codes:
 		var code: String = codes[name]
+		# The context surfaces write depth (T-155 C fix 4): under A2C a shader that writes ALPHA draws in the transparent pass, so
+		# a farther roof would be painted over a nearer wall. The terrain, drape and sleeper shaders keep the opaque mode.
+		var depth_mode := "render_mode depth_draw_always;" if name == "context" else "render_mode depth_draw_opaque;"
 		assert_bool(code.contains("ALPHA_HASH_SCALE = 1.0;")).append_failure_message("%s: no ALPHA_HASH_SCALE" % name).is_true()
 		assert_bool(code.contains("ALPHA = ")).append_failure_message("%s: no ALPHA" % name).is_true()
-		assert_bool(code.contains("render_mode depth_draw_opaque;")).append_failure_message("%s: depth is not drawn as opaque" % name).is_true()
+		assert_bool(code.contains(depth_mode)).append_failure_message("%s: depth is not drawn as %s" % [name, depth_mode]).is_true()
 		assert_bool(code.contains("blend_")).append_failure_message("%s: a blend mode is set" % name).is_false()
-		assert_bool(code.contains("depth_draw_never") or code.contains("depth_draw_always")).append_failure_message(
-			"%s: depth is not written as for an opaque surface" % name
-		).is_false()
+		assert_int(code.count("depth_draw_")).append_failure_message("%s: more than one depth mode" % name).is_equal(1)
 
 
 ## The drape's boundary material shares the drape's shader, so it is covered by the same text.
@@ -334,22 +335,59 @@ func _press_key(keycode: Key) -> void:
 
 # --- T-144 B review fixes: the two flavours, the shadow switch, the per-frame globals, the start-up restore -------------------------------
 
-## Both flavours are alpha-tested and never blend; depth is drawn as opaque; only the fallback carries the hash (review item 3).
+## Both flavours are alpha-tested and never blend. Under coverage every see-through shader draws depth always (F87, T-144 B
+## review item 3): the fallback keeps each shader's own depth mode, and only the fallback carries the hash.
 func test_both_flavours_are_alpha_tested_and_never_blend() -> void:
-	var codes: Array[String] = [
-		TerrainMaterial.SHADER_CODE, TerrainMaterial.NEUTRAL_SHADER_CODE, SleeperField._fade_code(false), ContextMaterials.SHADER_CODE,
-	]
-	for code: String in codes:
+	var codes := _every_see_through_code()
+	for name: String in codes:
+		var code: String = codes[name]
 		var fallback := TerrainMaterial.flavour(code, false)
 		assert_bool(fallback.contains("ALPHA_HASH_SCALE = 1.0;")).is_true()
 		assert_bool(fallback.contains("alpha_to_coverage")).is_false()
 		var coverage := TerrainMaterial.flavour(code, true)
-		assert_bool(coverage.contains("render_mode depth_draw_opaque, alpha_to_coverage;")).is_true()
+		assert_bool(coverage.contains("render_mode depth_draw_always, alpha_to_coverage;")).append_failure_message(name).is_true()
 		assert_bool(coverage.contains("ALPHA_HASH_SCALE")).is_false()
 		assert_bool(coverage.contains("ALPHA = ")).is_true()
 		for text: String in [fallback, coverage]:
 			assert_bool(text.contains("blend_")).is_false()
-			assert_bool(text.contains("depth_draw_never") or text.contains("depth_draw_always")).is_false()
+			assert_int(text.count("depth_draw_")).append_failure_message(name).is_equal(1)
+
+
+## F87: under MSAA every see-through shader, the terrain, the drape, the sleepers, the context surfaces, the trees and the water, writes
+## depth on its covered samples, so the water cannot hide the sleepers behind it. The coverage flavour of each is `depth_draw_always`.
+func test_every_see_through_shader_draws_depth_always_under_coverage() -> void:
+	var codes := _every_see_through_code()
+	assert_int(codes.size()).is_equal(6)
+	for name: String in codes:
+		var coverage := TerrainMaterial.flavour(codes[name], true)
+		assert_bool(coverage.contains("render_mode depth_draw_opaque")).append_failure_message(name).is_false()
+		assert_bool(coverage.contains("render_mode depth_draw_always, alpha_to_coverage;")).append_failure_message(name).is_true()
+
+
+## The water and the sleepers are the two that hid behind each other at MSAA 4 (F87): the coverage code of each is the always one.
+func test_the_water_and_the_sleepers_draw_depth_always_under_coverage() -> void:
+	assert_bool(WaterMaterial.shader_code(true).contains("render_mode depth_draw_always, alpha_to_coverage;")).is_true()
+	assert_bool(SleeperField._fade_code(true).contains("render_mode depth_draw_always, alpha_to_coverage;")).is_true()
+	assert_bool(SleeperField._fade_code(false).contains("render_mode depth_draw_opaque;")).is_true()
+
+
+## The tree shader keeps its always mode in both flavours (T-155 C fix 5): a tree in front of the water is not hidden by it.
+func test_the_tree_shader_pins_depth_always_in_both_flavours() -> void:
+	assert_bool(ContextMaterials.TREE_CODE.contains("render_mode depth_draw_always;")).is_true()
+	assert_bool(TerrainMaterial.flavour(ContextMaterials.TREE_CODE, false).contains("render_mode depth_draw_always;")).is_true()
+	assert_bool(TerrainMaterial.flavour(ContextMaterials.TREE_CODE, true).contains("render_mode depth_draw_always, alpha_to_coverage;")).is_true()
+
+
+## Every see-through shader's code, by name: the drape, the neutral terrain, the sleepers, the context surfaces, the trees and the water.
+func _every_see_through_code() -> Dictionary:
+	return {
+		"drape": TerrainMaterial.SHADER_CODE,
+		"neutral": TerrainMaterial.NEUTRAL_SHADER_CODE,
+		"sleepers": SleeperField._fade_code(false),
+		"context": ContextMaterials.SHADER_CODE,
+		"tree": ContextMaterials.TREE_CODE,
+		"water": WaterMaterial.SHADER_CODE,
+	}
 
 
 ## The shared shaders and the materials that use them swap flavour when the MSAA setting changes, through `apply_render_to` (review item 3).

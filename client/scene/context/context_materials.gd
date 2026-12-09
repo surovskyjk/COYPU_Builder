@@ -34,10 +34,21 @@ const DIAGNOSTICS_ALPHA := 0.4
 ## The tint of a picked object's surfaces (decision 7): a warm yellow, mixed half way over the lit colour.
 const SELECT_COLOUR := Color(1.0, 0.85, 0.2)
 
+## The visibility end of each context node, in metres (T-155 Part C): the tree cells, the canopy, the buildings and the water. A node
+## fades nothing (`VISIBILITY_RANGE_FADE_DISABLED`); its end margin is [constant RANGE_MARGIN] of its range, as hysteresis.
+const RANGE_TREES_M := 1200.0
+const RANGE_CANOPY_M := 3000.0
+const RANGE_BUILDINGS_M := 2500.0
+const RANGE_WATER_M := 3000.0
+const RANGE_MARGIN := 0.1
+## A surface whose horizontal half-diagonal is more than this share of its range gets no end range: a whole wood or lake baked in one
+## tile would otherwise pop as its centre crosses the range (the long-surface rule, F82's case).
+const LONG_SURFACE_SHARE := 1.0 / 3.0
+
 ## The base code, in the alpha hash flavour; [method TerrainMaterial.flavour] makes the alpha-to-coverage one under MSAA.
 const SHADER_CODE := """
 shader_type spatial;
-render_mode depth_draw_opaque;
+render_mode depth_draw_always;
 
 uniform vec4 albedo_colour : source_color = vec4(0.8, 0.8, 0.8, 1.0);
 uniform float roughness = 0.9;
@@ -67,10 +78,11 @@ void fragment() {
 
 ## The tree models' code: the colour of each instance varies by its custom data (`INSTANCE_CUSTOM.r`, in [0, 1)), so a woodland's trees
 ## do not share one shade. Its owner index is `INSTANCE_CUSTOM.g`: the trees of the selected object (`selected_object`, an instance
-## uniform of the node) are tinted. The view state is the same as the surfaces'.
+## uniform of the node) are tinted. The view state is the same as the surfaces'. It writes depth (`depth_draw_always`), as the water does:
+## both write ALPHA and so sort with the transparent surfaces, and without depth the water drawn after a tree covers it (T-155 C fix 3).
 const TREE_CODE := """
 shader_type spatial;
-render_mode depth_draw_opaque;
+render_mode depth_draw_always;
 
 uniform vec4 albedo_colour : source_color = vec4(0.22, 0.44, 0.18, 1.0);
 uniform float roughness = 0.9;
@@ -138,6 +150,26 @@ static func _make(key: String) -> Material:
 	material.set_shader_parameter("select_colour", SELECT_COLOUR)
 	material.set_shader_parameter("variation", CANOPY_VARIATION if key == CANOPY or key == CANOPY_EDGE else 0.0)
 	return material
+
+
+## The end range in metres of a node drawn with material key `key` (a tree model's key counts too), or 0 for a key with no range.
+static func range_of(key: String) -> float:
+	if TREE_KEYS.has(key):
+		return RANGE_TREES_M
+	if key == BUILDING_WALL or key == BUILDING_ROOF:
+		return RANGE_BUILDINGS_M
+	if key == CANOPY or key == CANOPY_EDGE:
+		return RANGE_CANOPY_M
+	if key == WaterMaterial.WATER or key == WaterMaterial.WATERCOURSE:
+		return RANGE_WATER_M
+	return 0.0
+
+
+## Whether a surface of bounding size `size` is too long for an end range of `range_m` metres: its horizontal half-diagonal is more than
+## [constant LONG_SURFACE_SHARE] of the range. Such a surface gets no end range.
+static func is_long_surface(size: Vector3, range_m: float) -> bool:
+	var half_diagonal := Vector2(size.x, size.z).length() * 0.5
+	return half_diagonal > range_m * LONG_SURFACE_SHARE
 
 
 static func _shared_shader() -> Shader:

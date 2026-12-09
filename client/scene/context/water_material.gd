@@ -4,7 +4,8 @@ extends RefCounted
 ## `watercourse` ribbons, which is a little darker. A simple water shader: an opaque colour that hides the terrain under it, a
 ## Fresnel tint that brightens the grazing angles, and a scrolling normal from a noise texture built in code.
 ##
-## It reads no screen or depth texture, and keeps Godot's default back-face culling: its render mode does not disable it. It obeys
+## It reads no screen or depth texture, and keeps Godot's default back-face culling: its render mode does not disable it. It writes depth
+## (`depth_draw_always`), as the trees do, so a tree in front of it is not covered by it (see [ContextMaterials]). It obeys
 ## the same view state as the context surfaces: the x-ray zone fades it, and diagnostics dims it to [constant DIAGNOSTICS_ALPHA].
 ## A selected water object is tinted by its index in UV2.x, as the surfaces are (see [ContextMaterials]).
 
@@ -23,7 +24,7 @@ const WAVE_SPEED := 0.03
 ## The base code, in the alpha hash flavour; [method TerrainMaterial.flavour] makes the alpha-to-coverage one under MSAA.
 const SHADER_CODE := """
 shader_type spatial;
-render_mode depth_draw_opaque;
+render_mode depth_draw_always;
 
 uniform vec4 albedo_colour : source_color = vec4(0.2, 0.42, 0.55, 1.0);
 uniform vec4 fresnel_colour : source_color = vec4(0.75, 0.9, 1.0, 1.0);

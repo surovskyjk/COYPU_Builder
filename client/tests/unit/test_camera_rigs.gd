@@ -162,7 +162,7 @@ func test_orbit_zoom_out_clamps_at_the_maximum_distance() -> void:
 
 
 ## AC2: no gimbal flip at the pole, and (F29) never below the focus plane -- the elevation is clamped to
-## [constant OrbitCamera.MIN_ELEVATION] .. [constant OrbitCamera._PITCH_LIMIT] no matter how much drag input
+## [constant OrbitCamera.MIN_ELEVATION] .. [constant OrbitCamera.MAX_PITCH] no matter how much drag input
 ## arrives.
 func test_orbit_rotate_clamps_elevation_between_the_horizon_and_the_pole() -> void:
 	var orbit: OrbitCamera = auto_free(OrbitCamera.new())
@@ -177,7 +177,7 @@ func test_orbit_rotate_clamps_elevation_between_the_horizon_and_the_pole() -> vo
 		orbit.handle_input(_mouse_motion(Vector2(0.0, -1000.0)))
 	assert_float(orbit.pitch()).append_failure_message(
 		"elevation must stay short of +PI/2 or look_at's up hint degenerates"
-	).is_between(OrbitCamera._PITCH_LIMIT - 1e-6, 1.5)
+	).is_between(OrbitCamera.MAX_PITCH - 1e-6, 1.5)
 
 
 ## F29 AC1: on activation with default settings the camera sits above the focus, by `distance * sin(0.35)`.
@@ -247,6 +247,22 @@ func test_orbit_holds_precision_at_maximum_distance() -> void:
 # ---------------------------------------------------------------------------------------------------
 # WaysideCamera
 # ---------------------------------------------------------------------------------------------------
+
+
+## T-155 C fix 4: a capture shot names its orbit view through `set_view`, which sets the yaw and clamps the pitch and the distance as the
+## mouse input clamps them.
+func test_orbit_set_view_sets_the_yaw_and_clamps_the_pitch_and_the_distance() -> void:
+	var orbit: OrbitCamera = auto_free(OrbitCamera.new())
+	orbit.set_view(0.5, 0.35, 90.0)
+	assert_float(orbit.yaw()).is_equal(0.5)
+	assert_float(orbit.pitch()).is_equal(0.35)
+	assert_float(orbit.distance()).is_equal(90.0)
+	orbit.set_view(0.0, 5.0, 1e6)
+	assert_float(orbit.pitch()).is_equal(OrbitCamera.MAX_PITCH)
+	assert_float(orbit.distance()).is_equal(OrbitCamera.MAX_DISTANCE_M)
+	orbit.set_view(0.0, -1.0, 0.0)
+	assert_float(orbit.pitch()).is_equal(OrbitCamera.MIN_ELEVATION)
+	assert_float(orbit.distance()).is_equal(OrbitCamera.MIN_DISTANCE_M)
 
 
 func test_wayside_places_the_observer_offset_from_the_alignment_frame() -> void:

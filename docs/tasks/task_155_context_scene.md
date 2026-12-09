@@ -90,8 +90,10 @@ The client computes no geometry: it draws what the backend baked (CLAUDE.md, ADR
 ### Picking and the Inspector (Part A)
 
 - **Picking.** A click on a building, canopy, tree or water surface selects its object.
-  - A ray against the tile's surfaces uses their `object_ranges`. Trees use their instance transforms,
-    tested as bounding cylinders.
+  - A ray against the tile's surfaces uses their `object_ranges`. Trees use their instance transforms: each is bounded by
+    a cylinder, and a ray that meets it is tested against the drawn proxies of its model (T-155 C fix 3). A ray that starts
+    inside the cylinder but outside every proxy goes on to the proxies, so a camera under a crown picks the trunk beside it;
+    a start inside any proxy, trunk included, hits none of that tree (T-155 C fix 4).
   - The Inspector shows a card: its kind, subclass, source name, GUID, and the summary fields of
     `context.mesh`.
   - **For a building:** "Height 12.0 m: from the number of floors (4 × 3 m)". The text names each rule
@@ -133,7 +135,8 @@ The client computes no geometry: it draws what the backend baked (CLAUDE.md, ADR
 - **Performance.** On the user's desktop GPU, 60 fps (p95 frame time ≤ 16.7 ms) on the
   `context_kralupy` capture scenario. The scenario:
   - **Synthetic context sources** written by `tools/write_import_samples.py` around the public Kralupy
-    fixture: about 3 000 building footprints, woods covering 30 % of the corridor buffer, and 40 water
+    fixture: about 3 000 building footprints, woods covering at least 30 % of the corridor buffer (about 50 % as
+    generated), and 40 water
     areas and lines. It is extended for this, and synthetic only.
   - **Cameras:** orbit, wayside and cab.
   - **Measured:** the frame-time statistics of `tools/capture.ps1`.
@@ -174,7 +177,10 @@ The client computes no geometry: it draws what the backend baked (CLAUDE.md, ADR
 2. **Attribution.** An attached OSM tile adds its attribution and link to the Data sources popover, and
    removing the source removes it.
 3. **The capture.** The reviewer's `context_kralupy` capture shows buildings, woods with trees near the
-   track, and water, in all three cameras, with p95 ≤ 16.7 ms on the user's GPU. The numbers go in the report.
+   track, and water, with p95 ≤ 16.7 ms on the user's GPU. The numbers go in the report. Amended in fix round 4
+   (2026-12-08): water is shown in the orbit and the wayside shots, and the orbit shot names its view (yaw, pitch and
+   distance) and the wayside shot its focus station, so the water is in frame. The cab shot keeps the buildings and
+   trees ahead; its placeholder body hides the ground, so it is exempt from the water requirement.
 
 ## Out of scope
 
@@ -688,7 +694,7 @@ earlier "Notes for Part C, from the Part B review" are binding too.
 - **`tools/write_import_samples.py`** writes the scenario's synthetic sources around the public Kralupy
   fixture. The data is seeded and deterministic, and no real data is used.
   - About 3 000 building footprints, as GeoJSON.
-  - Woods covering about 30 % of the corridor buffer, as GeoJSON. Some reach into the 150 m band, so trees
+  - Woods covering at least 30 % of the corridor buffer (about 50 % as generated), as GeoJSON. Some reach into the 150 m band, so trees
     show near the track.
   - 40 water areas and lines, written as OpenStreetMap XML (`.osm`), so the capture also shows the OSM
     attribution.
@@ -983,3 +989,53 @@ The re-review after fix rounds 1 to 3 passed with findings.
    - If it is still not visible, the block records an error.
 7. **The synthetic woods.** The spec reads "at least 30 %", and the test gains an upper bound of 70 %. The generator is not changed, so the passing captures stay as they are.
 8. **Accepted.** The Sandbox popover's 0.97 panel alpha is the preset's popup style.
+
+## Part C re-review after fix round 4 (Sonnet, 2026-12-09): PASS WITH FINDINGS, and the decisions for fix round 5
+
+The re-review of fix round 4 passed with findings.
+- The depth fix, the pick rule, the capture views and the popover guard work.
+- The lake margin fell from 0.57 to 0.14 because the old pixel showed lake water painted over buildings. Round 4 fixed that, so the same pixel is now a lake edge behind walls. The render is correct.
+
+1. **F87 is fixed here, once, in `TerrainMaterial.flavour`.**
+   - The alpha-to-coverage flavour turns `depth_draw_opaque;` into `depth_draw_always, alpha_to_coverage;`. Under MSAA every see-through shader (terrain, drape, sleepers, context surfaces, trees, water) then writes depth on its covered samples, as the hash flavour does at MSAA 0.
+   - This is needed now: the shipped wayside shot shows water hiding the sleepers at MSAA 4.
+   - The reviewer's scratch fix brought the sleepers back, with about 1 % of pixels changing elsewhere.
+   - The doc comment of `flavour()` and the T-144 note say so.
+   - A test pins the flavour of every shader.
+   - The shots show the track and the water together at MSAA 4.
+2. **The lake check is aimed at the lake.**
+   - The lake pose is re-aimed. The reviewer's variant A (height 60, lateral −20, target lateral −66) gives 0.739 on 36 candidates.
+   - The sample generator places no building whose footprint meets a lake or a watercourse, with a test.
+   - The check frame shows a selected lake.
+3. **Small items.**
+   - The popover is checked again just before the image is grabbed.
+   - Two tests pin the trunk term of the inside rule (a start at (0.02, 0.1, 0) going up gives no hit, for a broadleaf and for a conifer).
+   - `orbit_view`:
+     - tests for the distance upper bound and the pitch lower bound;
+     - a public constant instead of `_PITCH_LIMIT`;
+     - an error when it is given on a shot that is not an orbit shot.
+   - A test pins the tree shader's depth mode.
+   - The woods' cover is stated the same way in the spec, the generator and the test: at least 30 %, about 60 % as generated.
+4. **Accepted.** F04's wiring is covered by the integration test only.
+5. **New finding F88 (pre-existing, outside T-155 C).** The Data sources popover is sized before its wrapped labels know their heights, so it opens with about 2.5 of 6 entries visible.
+
+## Part C re-review after fix round 5 (Sonnet, 2026-12-09): PASS WITH FINDINGS, and the decisions for fix round 6
+
+The re-review of fix round 5 passed with four nits and no blocker or should-fix.
+- F87's central fix holds at MSAA 0, 2, 4 and 8. The terrain, drape and X-ray stay within 0.8 % of pixels.
+- The lake check selects a real lake (margin 0.73).
+- Every round-4 finding is closed, and 18 GDScript mutants are killed.
+- The woods share of 0.494 (rings clipped to the corridor, over the corridor area) is the right measure, and "about 50 %" is honest.
+
+This tiny round closes the generator nits.
+
+1. **Buildings stay off the drawn water.**
+   - `off_water` tests each footprint against each lake, and against each watercourse buffered by half its drawn width plus 1 m.
+   - The widths come from the backend's own table (`coypu_builder.domain.water.DEFAULT_WIDTHS_M`, keyed by the waterway's subclass), with a mitred join (`MITRE_LIMIT`), as the backend draws the ribbon. The generator already runs in the backend's venv, and `domain` is pure.
+   - Today 130 buildings stand on drawn rivers.
+2. **The test has its own oracle.**
+   - The off-water test builds the lakes and the buffered watercourses from the written items and the width table itself, never through `water_shapes`.
+   - It asserts that the footprints are pairwise distinct. The same-seed mutant gives 318 duplicates.
+   - Mutants to kill: watercourses skipped, and the top-up stream seeded `SAMPLE_SEED`.
+3. **The docstring is true.** `woods()` says that the written rings are not clipped and that only the coverage measure clips them. The scene is unchanged.
+4. **The stale doc text is fixed by the architect on main:** task_124's `_PITCH_LIMIT`, ADR 0011's "never blends or sorts", and the F55 note that MSAA 4 now hides the buried rail as MSAA 0 does.

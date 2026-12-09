@@ -51,8 +51,8 @@ func release(screen: Vector2) -> void:
 		clicked.emit(screen)
 
 
-## The object under the screen point `screen`, as `{info, key, object}`: its summary with `kind` and `source_name`, the key of its
-## tile and its object index. Empty when nothing visible is under the point. The nearest hit counts; a surface whose material
+## The object under the screen point `screen`, as `{info, key, object, instance}`: its summary with `kind` and `source_name`, the key of
+## its tile, its object index, and whether it is a tree (`instance`) rather than a surface. Empty when nothing visible is under the point. The nearest hit counts; a surface whose material
 ## has no key is picked too.
 func hit_at(screen: Vector2) -> Dictionary:
 	var camera := _field.pick_camera()
@@ -70,7 +70,7 @@ func hit_at(screen: Vector2) -> Dictionary:
 		var hit := tile.pick(from, direction)
 		if not hit.is_empty() and float(hit["t"]) < best_t:
 			best_t = float(hit["t"])
-			best = {"tile": tile, "key": key, "object": int(hit["object"])}
+			best = {"tile": tile, "key": key, "object": int(hit["object"]), "instance": bool(hit.get("instance", false))}
 	if best.is_empty():
 		return {}
 	var picked: ContextTile = best["tile"]
@@ -80,7 +80,7 @@ func hit_at(screen: Vector2) -> Dictionary:
 	var info := summary.duplicate(true)
 	info["kind"] = picked.kind
 	info["source_name"] = _source_name(String(summary.get("source_id", "")))
-	return {"info": info, "key": best["key"], "object": best["object"]}
+	return {"info": info, "key": best["key"], "object": best["object"], "instance": best["instance"]}
 
 
 func _click(screen: Vector2) -> void:

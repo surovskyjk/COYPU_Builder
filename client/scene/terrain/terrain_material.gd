@@ -143,12 +143,17 @@ static var _palette: ImageTexture
 static var _coverage := false
 
 
-## The shader code of one flavour (T-144 B review item 3, ADR 0011 amended). With `coverage` (MSAA on) the code draws depth as opaque with
-## alpha-to-coverage, and writes ALPHA only; without it, the code keeps its ALPHA_HASH_SCALE. Both flavours are alpha-tested, never blended.
+## The shader code of one flavour (T-144 B review item 3, ADR 0011 amended, F87). With `coverage` (MSAA on) every see-through
+## shader draws depth always, with alpha-to-coverage, and writes ALPHA only; without it, the code keeps its ALPHA_HASH_SCALE and its
+## own depth mode. Under coverage a see-through shader that kept `depth_draw_opaque` lost depth on the covered samples, so water in
+## front of the sleepers hid them at MSAA 4 (F87); `depth_draw_always` makes the covered samples write depth, whatever the code's mode.
+## Both flavours are alpha-tested, never blended.
 static func flavour(code: String, coverage: bool) -> String:
 	if not coverage:
 		return code
-	return code.replace("render_mode depth_draw_opaque;", "render_mode depth_draw_opaque, alpha_to_coverage;").replace("	ALPHA_HASH_SCALE = 1.0;
+	var out := code.replace("render_mode depth_draw_opaque;", "render_mode depth_draw_always, alpha_to_coverage;")
+	out = out.replace("render_mode depth_draw_always;", "render_mode depth_draw_always, alpha_to_coverage;")
+	return out.replace("	ALPHA_HASH_SCALE = 1.0;
 ", "")
 
 

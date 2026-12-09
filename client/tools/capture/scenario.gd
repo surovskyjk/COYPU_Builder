@@ -68,6 +68,7 @@ const _SHOT_KEYS: Array[String] = [
 	"ui", "preset", "panel_opacity", "dialog", "dialog_offset_px", "overlay_text", "source_boundaries",
 	"scene_fraction_max", "import_dialog", "bottom_tab", "between_stops", "pointer", "select_source", "hidden_sources",
 	"select_alignment", "inspector_details", "view_mode", "msaa", "terrain_opacity", "diagnostics_quantity", "diagnostics_scale",
+	"context_checks", "frame_s", "tint_poses", "orbit_view",
 ]
 ## The keys of a shot's `pointer` block (T-141): one of them, which places the pointer on the timeline bar or the Profile tab.
 const _POINTER_KEYS: Array[String] = ["scrub_s", "stop_index", "profile_fraction"]
@@ -469,6 +470,23 @@ func _read_shots(raw_shots: Array) -> void:
 				shot["source_boundaries"] = raw["source_boundaries"]
 			else:
 				_errors.append("%s: source_boundaries must be true or false, got %s" % [label, JSON.stringify(raw["source_boundaries"])])
+		if raw.has("context_checks"):
+			if raw["context_checks"] is bool:
+				shot["context_checks"] = raw["context_checks"]
+			else:
+				_errors.append("%s: context_checks must be true or false, got %s" % [label, JSON.stringify(raw["context_checks"])])
+		if raw.has("frame_s"):
+			var frame_s: Variant = _non_negative(label + ": frame_s", raw["frame_s"])
+			if frame_s != null:
+				shot["frame_s"] = frame_s
+		if raw.has("tint_poses"):
+			_read_tint_poses(label, raw["tint_poses"], shot)
+		if raw.has("orbit_view"):
+			# T-155 C fix 5: only an orbit shot has an orbit view; on a wayside or cab shot it would be silently ignored, so it is an error.
+			if raw.get("camera") != "orbit":
+				_errors.append("%s: orbit_view is only for an orbit shot, and this shot's camera is %s" % [label, JSON.stringify(raw.get("camera"))])
+			else:
+				_read_orbit_view(label, raw["orbit_view"], shot)
 		_read_view_mode(label, raw, shot)
 		_read_terrain_opacity(label, raw, shot)
 		_read_diagnostics(label, raw, shot)
@@ -798,6 +816,69 @@ func _non_negative(label: String, value: Variant) -> Variant:
 		_errors.append("%s must not be negative, got %s" % [label, str(value)])
 		return null
 	return number
+
+
+## T-155 C fix 4: a shot's `orbit_view`, the view an orbit shot is taken from: `yaw` in radians (any number), `pitch` in radians from the rig's
+## minimum elevation to its limit, and `distance_m` from the rig's minimum to its maximum. Recorded as `orbit_view` in the shot, as
+## `{yaw, pitch, distance_m}`; out of range is an error, not a clamp, so a scenario states the view it gets.
+func _read_orbit_view(label: String, value: Variant, shot: Dictionary) -> void:
+	if not (value is Dictionary):
+		_errors.append("%s: orbit_view must be an object with yaw, pitch and distance_m" % label)
+		return
+	var raw: Dictionary = value
+	var yaw: Variant = _number("%s: orbit_view yaw" % label, raw.get("yaw"))
+	var pitch: Variant = _number("%s: orbit_view pitch" % label, raw.get("pitch"))
+	var distance: Variant = _number("%s: orbit_view distance_m" % label, raw.get("distance_m"))
+	if yaw == null or pitch == null or distance == null:
+		return
+	if pitch < OrbitCamera.MIN_ELEVATION or pitch > OrbitCamera.MAX_PITCH:
+		_errors.append("%s: orbit_view pitch %s is outside %s to %s" % [label, str(pitch), str(OrbitCamera.MIN_ELEVATION), str(OrbitCamera.MAX_PITCH)])
+		return
+	if distance < OrbitCamera.MIN_DISTANCE_M or distance > OrbitCamera.MAX_DISTANCE_M:
+		_errors.append("%s: orbit_view distance_m %s is outside %s to %s" % [label, str(distance), str(OrbitCamera.MIN_DISTANCE_M), str(OrbitCamera.MAX_DISTANCE_M)])
+		return
+	shot["orbit_view"] = {"yaw": yaw, "pitch": pitch, "distance_m": distance}
+
+
+## T-155 Part C (round 2): a shot's `tint_poses`, an object with one free check-camera pose per tint target by its label. A pose is
+## `{station_m, lateral_m, height_m, target_station_m, target_lateral_m, target_height_m}`: the check camera stands at `station_m` on
+## the track, `lateral_m` to the left of travel (negative: right) and `height_m` above the track, and looks at the point
+## `target_lateral_m` and `target_height_m` from the track at `target_station_m`. The stations are absolute metres; the heights are
+## optional and default to 0. A bad pose is recorded and left out.
+func _read_tint_poses(label: String, value: Variant, shot: Dictionary) -> void:
+	if not (value is Dictionary):
+		_errors.append("%s: tint_poses must be an object of poses, one per tint target" % label)
+		return
+	var raw: Dictionary = value
+	var poses := {}
+	for key: Variant in raw.keys():
+		var pose := _read_tint_pose("%s: tint_poses %s" % [label, str(key)], raw[key])
+		if not pose.is_empty():
+			poses[str(key)] = pose
+	shot["tint_poses"] = poses
+
+
+## One check-camera pose (see [method _read_tint_poses]); empty after recording why it is not one.
+func _read_tint_pose(label: String, value: Variant) -> Dictionary:
+	if not (value is Dictionary):
+		_errors.append("%s must be an object" % label)
+		return {}
+	var raw: Dictionary = value
+	var pose := {}
+	for key: String in ["station_m", "target_station_m"]:
+		var station: Variant = _non_negative("%s %s" % [label, key], raw.get(key))
+		if station == null:
+			return {}
+		pose[key] = station
+	for key: String in ["lateral_m", "target_lateral_m", "height_m", "target_height_m"]:
+		if not raw.has(key) and key.ends_with("height_m") and key.begins_with("target"):
+			pose[key] = 0.0
+			continue
+		var number: Variant = _number("%s %s" % [label, key], raw.get(key))
+		if number == null:
+			return {}
+		pose[key] = number
+	return pose
 
 
 ## A number from 0 to 1 inclusive, or null after recording why it is not one.

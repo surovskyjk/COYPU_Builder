@@ -27,6 +27,11 @@ const KINDS: Array[String] = ["buildings", "vegetation", "water"]
 const CONTEXT_TITLES := {"buildings": "Buildings", "vegetation": "Vegetation", "water": "Water"}
 ## The status-bar sentence while an attached woodland is drawn with fewer trees than it has (T-155 Part B, launch note 4).
 const THINNED_MESSAGE := "Some trees are not drawn: a tile's tree budget is full. A wider tree spacing at import uses fewer trees, so all of them fit."
+## The attribution of an OpenStreetMap source (T-155 Part C). A source is OpenStreetMap when its `format_id` is [constant OSM_FORMAT_ID]. The
+## link is this constant and nothing else: a link never comes from source data, a licence or the backend.
+const OSM_FORMAT_ID := "osm-xml"
+const OSM_ATTRIBUTION := "© OpenStreetMap contributors"
+const OSM_COPYRIGHT_URL := "https://www.openstreetmap.org/copyright"
 const CONTEXT_RANGE_M := 2500.0
 const ATTACH_PER_FRAME := 2
 const MAX_CONTEXT_TILES := 96
@@ -62,6 +67,7 @@ var _busy_streak := 0
 var _frame := 0
 var _closing := false
 var _picker: ContextPicker
+var _sources_dirty := false           # the attached sources changed: the attribution is published again on the next frame
 
 
 ## Backoff before the retry after the `streak`-th consecutive `E_BUSY`: 0.1 s, doubling, capped at 2 s.
@@ -164,6 +170,7 @@ func _ready() -> void:
 	EventBus.project_changed.connect(relist)
 	EventBus.backend_state_changed.connect(_on_backend_state_changed)
 	EventBus.sources_changed.connect(_on_sources_changed)
+	EventBus.source_list_changed.connect(_on_source_list_changed)
 	EventBus.terrain_listed.connect(_on_terrain_listed)
 	_run_listing()
 	_run_fetch_lane()
@@ -176,6 +183,7 @@ func _exit_tree() -> void:
 		WorkerThreadPool.wait_for_task_completion(task_id)
 	_jobs.clear()
 	_ready_queue.clear()
+	Session.set_context_data_sources([] as Array[Dictionary])
 
 
 ## The camera whose position drives the selection and whose rays pick. The scene passes the active rig's camera.
@@ -232,6 +240,81 @@ func refused_keys() -> Array[Vector3i]:
 	return keys
 
 
+## True when the field has nothing in flight and every tile of a shown kind that the selection wants is attached or refused. The
+## capture waits for it before its shots (T-155 Part C).
+func settled() -> bool:
+	if _listing or _relist_wanted or not _pending.is_empty() or not _jobs.is_empty() or not _ready_queue.is_empty():
+		return false
+	for key: Vector3i in _selected.keys():
+		if _kind_shown(key) and _needs_fetch(key):
+			return false
+	return true
+
+
+## The object under the screen point `screen`, as the picker finds it ([method ContextPicker.hit_at]): `{info, key, object}`, or empty.
+## The capture driver uses it to choose the objects of the selection check (T-155 Part C).
+func pick_at(screen: Vector2) -> Dictionary:
+	return _picker.hit_at(screen) if _picker != null else {}
+
+
+## The MultiMesh readback of every attached tile (T-155 Part C): `{checked, mismatches}` summed over the tiles, sampling up to `samples`
+## instances of each cell node. See [method ContextTile.readback_check].
+func readback_check(samples: int) -> Dictionary:
+	var checked := 0
+	var mismatches := 0
+	for tile: ContextTile in _tiles.values():
+		var result := tile.readback_check(samples)
+		checked += int(result["checked"])
+		mismatches += int(result["mismatches"])
+	return {"checked": checked, "mismatches": mismatches}
+
+
+## The counts of the field (T-155 Part C): the attached tiles, the tree cell nodes they draw, and the surfaces too long for their end
+## range (drawn while their tile is attached).
+func statistics() -> Dictionary:
+	var cells := 0
+	var long_surfaces := 0
+	for tile: ContextTile in _tiles.values():
+		cells += tile.cell_count()
+		long_surfaces += tile.long_surfaces
+	return {"tiles": _tiles.size(), "cells": cells, "long_surfaces": long_surfaces}
+
+
+## The sources the attached tiles' objects name, each once, in the order the tiles hold them (T-155 Part C).
+func attached_source_ids() -> Array[String]:
+	var ids: Array[String] = []
+	for tile: ContextTile in _tiles.values():
+		for id: String in tile.source_ids:
+			if not ids.has(id):
+				ids.append(id)
+	return ids
+
+
+## The data-source entries of the context sources in `ids` (T-155 Part C): one per id that `sources` (`Session.sources()`, the
+## `SourceSummary` dictionaries) names with a context kind. Each entry has the source's name, attribution and licence, and no swatch
+## (`overlay_index` -1). An OpenStreetMap source (`format_id` [constant OSM_FORMAT_ID]) also carries [constant OSM_COPYRIGHT_URL].
+static func source_entries(ids: Array, sources: Array[Dictionary]) -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
+	for source: Dictionary in sources:
+		var source_id := String(source.get("id", ""))
+		var kind := String(source.get("kind", ""))
+		if not ids.has(source_id) or not KINDS.has(kind):
+			continue
+		var entry := {
+			"source_id": source_id,
+			"kind": kind,
+			"name": String(source.get("name", "")),
+			"attribution": String(source.get("attribution", "")),
+			"notices": PackedStringArray(),
+			"licence": String(source.get("licence", "")),
+			"overlay_index": -1,
+		}
+		if String(source.get("format_id", "")) == OSM_FORMAT_ID:
+			entry["link"] = OSM_COPYRIGHT_URL
+		entries.append(entry)
+	return entries
+
+
 ## Tints object `object` of the tile `key` (decision 7). The tint moves with the tile when the tile is replaced.
 func set_highlight(key: Vector3i, object: int) -> void:
 	clear_highlight()
@@ -257,6 +340,14 @@ func _process(_delta: float) -> void:
 	_apply_visibility()
 	if _highlighted and Session.context_object().is_empty():
 		clear_highlight()
+	if _sources_dirty:
+		_sources_dirty = false
+		_publish_sources()
+
+
+## Publishes the attached sources' credit to the Session: their names and attributions as the source list gives them now (F04).
+func _publish_sources() -> void:
+	Session.set_context_data_sources(source_entries(attached_source_ids(), Session.sources()))
 
 
 ## The selection of this frame: the listed tiles in range, nearest first, at most [member max_tiles] of each kind. A tile the field
@@ -320,6 +411,12 @@ func _free_tile(key: Vector3i) -> void:
 		(_tiles[key] as ContextTile).queue_free()
 	_tiles.erase(key)
 	_last_used.erase(key)
+	_sources_dirty = true
+
+
+## The project's sources changed (a name, an attribution or a removal): the attribution in view is published again.
+func _on_source_list_changed() -> void:
+	_sources_dirty = true
 
 
 func _on_backend_state_changed(state: int) -> void:
@@ -548,6 +645,7 @@ func _install(job: Dictionary) -> void:
 		(_tiles[key] as ContextTile).queue_free()
 	_tiles[key] = fresh
 	_last_used[key] = _frame
+	_sources_dirty = true
 	if _highlighted and key == _highlight_key:
 		fresh.set_selected_object(_highlight_object)
 

@@ -472,7 +472,7 @@ func test_status_attribution_takes_no_focus_and_a_click_opens_the_popover() -> v
 	assert_bool(button.visible).is_true()
 	assert_bool(button.flat).is_true()
 	assert_int(button.focus_mode).is_equal(Control.FOCUS_NONE)
-	assert_str(button.tooltip_text).is_equal("Click to see where the terrain and imagery come from. (Ctrl+Shift+D)")
+	assert_str(button.tooltip_text).is_equal("Click to see where the terrain, imagery, buildings, vegetation and water come from. (Ctrl+Shift+D)")
 	assert_bool(button.has_focus()).append_failure_message("the attribution button has the focus").is_false()
 	button.pressed.emit()
 	await get_tree().process_frame
@@ -609,16 +609,24 @@ func test_swatch_colour_matches_the_overlay() -> void:
 	if swatches.size() != 2:
 		Session.set_data_sources([] as Array[Dictionary])
 		return
+	# The popover lists entries in its own order (S4: by name within a kind), so each swatch is matched to its index by colour.
+	var by_colour := {
+		TerrainMaterial.overlay_colour(0).to_rgba32(): 0,
+		TerrainMaterial.overlay_colour(3).to_rgba32(): 3,
+	}
+	var matched: Array[int] = []
+	for swatch: Node in swatches:
+		var rgba := (swatch as ColorRect).color.to_rgba32()
+		assert_bool(by_colour.has(rgba)).append_failure_message("a swatch is no overlay colour").is_true()
+		if by_colour.has(rgba):
+			matched.append(int(by_colour[rgba]))
+	matched.sort()
+	assert_array(matched).append_failure_message("the swatches are not those of indexes 0 and 3").is_equal([0, 3])
 	var palette := TerrainMaterial.palette_texture().get_image()
-	for pair: Array in [[0, swatches[0]], [3, swatches[1]]]:
-		var index: int = pair[0]
-		var colour := (pair[1] as ColorRect).color
-		assert_int(colour.to_rgba32()).append_failure_message(
-			"the swatch of index %d is not overlay_colour(%d)" % [index, index]
+	for index: int in [0, 3]:
+		assert_int(palette.get_pixel(index, 0).to_rgba32()).append_failure_message(
+			"the palette's pixel %d is not overlay_colour(%d)" % [index, index]
 		).is_equal(TerrainMaterial.overlay_colour(index).to_rgba32())
-		assert_int(colour.to_rgba32()).append_failure_message(
-			"the swatch of index %d is not the palette's pixel" % index
-		).is_equal(palette.get_pixel(index, 0).to_rgba32())
 	Session.set_data_sources([] as Array[Dictionary])
 
 

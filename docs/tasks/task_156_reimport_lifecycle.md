@@ -111,9 +111,11 @@ MAX_REPORTED_CHANGES = 2_000                 # per list; the counts stay exact
 
 - **`SourceProvider` gains `snapshot: bool`,** default `False`.
 - **The T-154 context providers set it `True`:** `cuzk-zabaged`, `cuzk-buildings` and `osm-overpass`.
-- **Save.** A snapshot provider source's fetched files are written to `source_file`, read from the provider
-  cache and checked against the SHA-256 recorded in its `ProviderOrigin`. A file missing from the cache or
-  with a different hash fails the save with a message naming the source.
+- **Save.** A snapshot provider source's fetched files are written to `source_file`, each checked against the
+  SHA-256 recorded in its `ProviderOrigin`. A body is read from the source's embedded files in the open
+  project when they are there, and from the provider cache otherwise. The save fails with a message naming the
+  source only when neither has a body with the recorded hash. (Amended 2026-12-09 by A2 fix round 1: reading
+  the cache alone made a project opened from its snapshot on another machine impossible to save.)
   - A2's caps apply unchanged: closed types, 1 000 files and 4 GiB per source.
 - **Open.** A snapshot source is read from its embedded files. It never fetches on open, so the model is the
   one the user saved, online or not.
@@ -779,3 +781,118 @@ The re-review after fix round 1 returned a narrow FAIL.
    - Both themes give ItemList a visible focus and cursor style, with at least 3:1 against the list panel.
    - The report opens with focus on its list, not on Close, so a stray Enter does not dismiss it.
    - The linear `_index_of_highlight` scan is accepted for this task.
+
+## Part A2 launch notes (architect, 2026-12-09)
+
+**Base.** Part A2 starts on main with A1 committed. It is backend only: the client side of snapshots and unavailable sources is Part B2.
+
+**Scope**
+- **Contract sections:**
+  - "Provider snapshots";
+  - "Offline open for the other providers (F58)";
+  - `SourceSummary.unavailable_reason`;
+  - the decision on note 1 (the Overpass endpoint on open and re-import).
+- **Acceptance criteria:** Part A 3, 4 and 6.
+- **The A1 carry-overs** (the last section of the A1 notes):
+  - the window rule's east-side, short-grid and strip tests;
+  - a running top 16, so the window's memory is constant;
+  - the step-count test.
+
+**Decisions for A2**
+1. **What a snapshot holds.** A snapshot provider source embeds exactly the response bodies its `ProviderOrigin` records, with their SHA-256. The provider cache is the source of the bytes at save.
+   - Nothing that is not a recorded response goes into the project file.
+   - A cache file whose hash differs fails the save, naming the source.
+   - The caps of the embedded-file store apply unchanged: closed types, 1 000 files and 4 GiB per source.
+2. **Open reads the embedded bodies through the provider's own parser,** the same function a fetch feeds, under the same caps and parse deadlines.
+   - An embedded body is untrusted input, exactly like a response.
+   - A body that fails its hash or its parse makes the source open unavailable, with a reason that names the body by its index and kind. The reason never includes the body's text or a URL path.
+3. **Open never makes a request for a snapshot source.**
+   - The test transport raises on any request, and the open must still give the same features, GUIDs and tile blobs.
+   - A re-import (`reimport_of`) bypasses the cache for that query and reconciles against the snapshot.
+4. **F58 for non-snapshot providers.** Only a connection error, a DNS failure, a timeout or HTTP 5xx falls back to the cache.
+   - A 4xx does not: it is the service's answer.
+   - The cache resolution makes no request. Every file must match its recorded hash.
+   - `unavailable_reason` names the first missing sheet by its sheet id. It contains no path and no URL.
+5. **The endpoint.**
+   - A re-import of an `osm-overpass` source takes the endpoint from the query the client sends (Part B2 fills it from Settings).
+   - The endpoint is never stored, logged or shown beyond scheme and host.
+   - The test from the decision on note 1 is binding.
+6. **`fetched_at`** is the time of the newest recorded response, in UTC, ISO 8601, to the second.
+7. **No new host and no new allow-list entry.** If the work seems to need one, stop and report.
+
+**Security notes for the commit request**
+- The project file now carries third-party response bodies. Name the caps and the hash check.
+- Open parses them as untrusted input.
+- The F58 fallback adds no request.
+- The endpoint is redacted to scheme and host.
+
+**Report back:** as the task's "Report back" asks, plus each A1 carry-over with its test name, and a timing of an open of a project holding a 50 MB Overpass snapshot.
+
+## Part B1 re-review after fix round 2 (Sonnet, 2026-12-09): FAIL, and the decisions for fix round 3
+
+The re-review after fix round 2 returned a narrow FAIL.
+- **Closed:**
+  - first-open layout with no other window open;
+  - docking clear of the panels and the ribbon;
+  - the locked file re-import, driven end to end;
+  - the exponent guard and the placeholder;
+  - the list focus style (5.17:1 and 6.10:1);
+  - focus on the active list;
+  - keyboard use: the Tab order, the arrow keys, and Enter and Esc;
+  - the five named mutants.
+- **New:** the obstacle logic.
+
+1. **Only docked chrome is an obstacle.**
+   - The report docks clear of the panels, the ribbon and the floating panels, and no other window. Dialogs and other windows are not obstacles: the report may overlap the Import dialog on the Result step, and the user closes that dialog.
+   - After any shortening, the frame is at least `MIN_SIZE.y` plus the title bar. When that cannot fit beside the chrome, it overlaps the chrome rather than shrinking.
+   - The doc comment says what the code does.
+   - Tests:
+     - `placement_for` with the reviewer's obstacle frames never gives a content height below `MIN_SIZE.y`;
+     - a shell test opens the report while the Import dialog is visible, at 1600×900 and 1280×720 in both presets, and asserts its height.
+2. **The content fits the window's width.**
+   - Minimum widths come from the window's width minus the dialog panel's content margins, read from the theme, and minus the scrollbar width where a scroll container is present. There are no fixed 24 px assumptions.
+   - The Hidden objects rows and their scrollbar are inside the window.
+   - A test asserts, for both windows and both presets, that the content's right edge is inside the window, and that a visible scrollbar is inside it too.
+3. **The smallest supported window fits.**
+   - At 1280×680 and 1280×720 the report fits its content in both presets: `_fit_lists` may also shrink the orphan block, down to two lines.
+   - When the minimum still does not fit, the cap rises from 60 % to 85 % of the view.
+   - Close never covers content.
+   - The reviewer's 126-case matrix (window sizes × presets × report shapes, with real chrome rects) becomes a project test, extended with 1280×680 and an open Import dialog.
+4. **The surviving mutants are killed:** G3, G7, G8b, G12, G16, G20 and G21.
+   - G13: if `margin.offset_bottom = -OK_ROW_RESERVE_PX` has no effect under AcceptDialog, delete it and its constant.
+   - G6b, the `is_finite` guard behind the exponent guard, is an accepted equivalent.
+5. **Accepted.** At 1280 wide the report covers the centre of the view. It is a movable window, and the status line names F to follow the train. This goes on record for B2's polish pass.
+
+## T-156 Part A2, fix round 1 decisions (architect, 2026-12-09)
+
+Round 0 is done:
+- the gis+mcp suite passed apart from one wire-shape test, since fixed;
+- all nine mutants are killed;
+- the A1 carry-overs are tested;
+- the endpoint needed no code;
+- no new host.
+
+The worker's points:
+- **Its first runs used the main checkout's venv with PYTHONPATH on its own src.** That was valid, but the worktree now has its own venv.
+- **It once ran a bare `python3`.** That is a rule break, reported to the user.
+- **Its "tension" note shows a defect in the architect's decision 1 and in the contract's "read from the provider cache".** A project opened from its snapshot on a machine with no provider cache could not be saved again.
+
+1. **Contract amendment: where save takes a snapshot's bytes.**
+   - A body is taken from the source's embedded files in the open project when they are there, and from the provider cache otherwise.
+   - Either way, it is checked against the SHA-256 recorded in the `ProviderOrigin`.
+   - Save fails, naming the source, only when neither place has a body with the recorded hash.
+   - A re-import replaces the embedded bodies with the fresh fetch.
+   - Tests:
+     - open a snapshot project with the provider cache gone, save it, and open the result again, with the network disabled;
+     - a damaged embedded body with a good cache copy saves the good copy;
+     - neither available fails the save, naming the source.
+2. **The open order stands as built.**
+   - A non-snapshot open tries the service, and falls back to the cache only when the service cannot be reached (F58's wording).
+   - An unknown provider id opens unavailable, with the registry's reason.
+3. **Suites.** Both backend suites run in full on the final tree: gis+mcp, and gis only in a second venv or with the mcp extra uninstalled from a scratch venv, never the main checkout's. Plus ruff, format, protocol check and golden.
+4. **F90 (new): open time.** Opening a project with a 50 MB Overpass snapshot takes about 42 s, and the import about 92 s.
+   - This is not a regression from A2: any open of an OSM source parsed the same bytes through the cache before.
+   - The reviewer profiles where the time goes (XML read, reconcile, tiles).
+   - The likely levers go to the roadmap:
+     - a faster bounded reader;
+     - a reader-version stamp per source, so an open whose reader is unchanged trusts the stored features and parses nothing.

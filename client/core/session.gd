@@ -55,6 +55,8 @@ var _context_object: Dictionary = {}
 var _source_boundaries := false
 ## The data sources of the terrain and imagery in view, published by [TerrainField] (T-135 Part B).
 var _data_sources: Array[Dictionary] = []
+## The data sources of the context sources with an attached tile, published by [ContextField] (T-155 Part C).
+var _context_data_sources: Array[Dictionary] = []
 ## The imagery warnings of the last listing, published by [TerrainField] (T-136 Part C3); empty while none apply.
 var _imagery_warnings := PackedStringArray()
 
@@ -570,10 +572,28 @@ func set_source_boundaries(on: bool) -> void:
 	EventBus.source_boundaries_changed.emit(on)
 
 
-## The data sources of the terrain and imagery in view: dictionaries of `source_id`, `attribution` (which may be
-## empty) and `notices`, sorted by source id.
+## The data sources in view: dictionaries of `source_id`, `attribution` (which may be empty) and `notices`. The terrain sources
+## come first, in the order the terrain field gave them, then the context ones (T-155 Part C) sorted by source id, each one that
+## no terrain entry shares an id with (a terrain entry wins over a context entry for the same id), then the imagery sources, so
+## no terrain source is listed after an imagery one. A context entry may carry a `link` (an OpenStreetMap copyright page).
 func data_sources() -> Array[Dictionary]:
-	return _data_sources
+	var terrain: Array[Dictionary] = []
+	var imagery: Array[Dictionary] = []
+	var terrain_ids := {}
+	for entry: Dictionary in _data_sources:
+		terrain_ids[String(entry.get("source_id", ""))] = true
+		if String(entry.get("kind", "")) == "imagery":
+			imagery.append(entry)
+		else:
+			terrain.append(entry)
+	var context: Array[Dictionary] = []
+	for entry: Dictionary in _context_data_sources:
+		if not terrain_ids.has(String(entry.get("source_id", ""))):
+			context.append(entry)
+	context.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return String(a.get("source_id", "")) < String(b.get("source_id", "")))
+	terrain.append_array(context)
+	terrain.append_array(imagery)
+	return terrain
 
 
 ## Replaces the data sources in view (called by [TerrainField]) and emits [signal EventBus.data_sources_changed]
@@ -585,6 +605,18 @@ func set_data_sources(entries: Array[Dictionary]) -> void:
 	for entry: Dictionary in entries:
 		copy.append(entry.duplicate(true))
 	_data_sources = copy
+	EventBus.data_sources_changed.emit()
+
+
+## Replaces the context data sources in view (called by [ContextField], T-155 Part C) and emits [signal EventBus.data_sources_changed]
+## when they differ from the ones held. [method data_sources] merges them with the terrain's.
+func set_context_data_sources(entries: Array[Dictionary]) -> void:
+	if entries == _context_data_sources:
+		return
+	var copy: Array[Dictionary] = []
+	for entry: Dictionary in entries:
+		copy.append(entry.duplicate(true))
+	_context_data_sources = copy
 	EventBus.data_sources_changed.emit()
 
 
@@ -893,6 +925,7 @@ func _drop_project_caches() -> void:
 	_track_mesh_chunk_lists.clear()
 	_clear_ground_profiles()
 	_data_sources.clear()
+	_context_data_sources.clear()
 	_imagery_warnings = PackedStringArray()
 	# A fetch in flight belongs to the project that was dropped, so its reply is dropped too (T-142).
 	_sources_generation += 1

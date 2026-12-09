@@ -9,7 +9,8 @@ extends Node3D
 ## The tile keeps each surface's arrays, its instance transforms and its object summaries, so [method pick] can find the object under a
 ## ray without reading the renderer. Every triangle of an object lies in its `object_ranges` span of the surface's indices. Each vertex
 ## carries the index of its object in UV2.x (-1 for a vertex no object owns), so [method set_selected_object] can tint one object. A tree
-## is picked as a vertical cylinder of its transform: the crown radius and the height its basis gives.
+## is bounded by a vertical cylinder of its transform, and a ray that meets the cylinder is tested against the drawn shape of its model
+## ([method TreeModels.proxy_hit]).
 
 ## The margin the quick reject box of a surface is grown by: a flat wall or roof must not make its box zero-thick.
 const AABB_MARGIN_M := 0.5
@@ -17,6 +18,10 @@ const AABB_MARGIN_M := 0.5
 ## The side of a pick cluster: the instances of an instance set are grouped by their ground position in 32 m cells of x and z, so a
 ## pick tests only the clusters its ray crosses (review fix 2, F5).
 const CLUSTER_CELL_M := 32.0
+
+## The side of a tree cell (T-155 Part C): an instance set is drawn as one `MultiMeshInstance3D` per 256 m cell of the tile's grid, so
+## each node's bounds stay small and its distance culling is per cell. A cell's centre is within about 181 m of every tree it draws.
+const CELL_M := 256.0
 
 var kind := ""
 var tx := 0
@@ -26,10 +31,17 @@ var digest := ""
 ## Whether the backend cut this tile's trees to its budget (`context.mesh` `thinned`): a woodland drawn with fewer trees than it has.
 var thinned := false
 var objects: Array[Dictionary] = []
+## The source ids of the tile's objects, each once (T-155 Part C): the sources the tile puts on screen, for the attribution.
+var source_ids := PackedStringArray()
+## The surfaces whose end range was dropped because they are too long for their range (T-155 Part C, the long-surface rule).
+var long_surfaces := 0
 var _surfaces: Array[Dictionary] = []   # name, material, positions, normals, indices, object_ranges, aabb, object_of_vertex
 var _instances: Dictionary = {}         # surface name -> MeshInstance3D, for the surfaces drawn
 var _instance_sets: Array[Dictionary] = []  # name, model, transforms (Array of Transform3D), object_index (PackedInt32Array)
-var _instance_nodes: Dictionary = {}    # instance set name -> MultiMeshInstance3D, for the sets drawn
+var _instance_nodes: Dictionary = {}    # instance set name -> Array of MultiMeshInstance3D, one per tree cell, for the sets drawn
+var _cell_members: Dictionary = {}      # instance set name -> Array (per cell node, in order) of the cell's instance indices (T-155 C)
+var _cell_of: Dictionary = {}           # instance set name -> PackedInt32Array: each instance index's cell node, in _instance_nodes order
+var _cell_centres: Dictionary = {}      # instance set name -> Array of Vector3: each cell node's centre, tile-local (for the range culling)
 var _tested_instances := 0              # instances the last pick tested against its ray
 
 
@@ -106,11 +118,34 @@ static func _checked_instances(spec: Dictionary, object_count: int) -> Dictionar
 		"model": model,
 		"transforms": transforms,
 		"object_index": owners,
-		"buffer": _buffer_of(flat, owners),
+		"cells": _cells_of(flat, owners, _buffer_of(flat, owners)),
 		"cylinders": cylinders,
 		"aabb": _aabb_of(cylinders),
 		"clusters": _clusters_of(cylinders),
 	}
+
+
+## The tree cells of an instance set (T-155 Part C): its instances grouped by the [constant CELL_M] cell of their position on the tile's
+## grid, in cell order. Each cell carries its own `MultiMesh` buffer (as [method _buffer_of]) for its instances, in the set's order.
+## Built on the worker, with the pick clusters, so the main thread only makes the nodes.
+static func _cells_of(flat: PackedFloat32Array, owners: PackedInt32Array, buffer: PackedFloat32Array) -> Array[Dictionary]:
+	var members := {}  # cell -> Array of instance indices (an Array, which is shared by reference: a PackedInt32Array in a Dictionary is copied)
+	for i in owners.size():
+		var at := 12 * i
+		var cell := Vector2i(floori(flat[at + 9] / CELL_M), floori(flat[at + 11] / CELL_M))
+		if not members.has(cell):
+			members[cell] = []
+		(members[cell] as Array).append(i)
+	var keys: Array = members.keys()
+	keys.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.x < b.x or (a.x == b.x and a.y < b.y))
+	var cells: Array[Dictionary] = []
+	for key: Vector2i in keys:
+		var indices: Array = members[key]
+		var cell_buffer := PackedFloat32Array()
+		for i: int in indices:
+			cell_buffer.append_array(buffer.slice(16 * i, 16 * i + 16))
+		cells.append({"key": key, "count": indices.size(), "buffer": cell_buffer, "members": indices})
+	return cells
 
 
 ## The pick clusters of an instance set: its instances grouped by the 32 m cell of their ground position, each with the box of its
@@ -221,10 +256,15 @@ func setup(tile_kind: String, tile_x: int, tile_y: int, tile_revision: int, tile
 	revision = tile_revision
 	position = tile_origin
 	objects.assign(summaries)
+	source_ids = PackedStringArray()
+	for summary: Dictionary in objects:
+		var id := String(summary.get("source_id", ""))
+		if not id.is_empty() and not source_ids.has(id):
+			source_ids.append(id)
 
 
 ## Main thread only. `built` is the list [method build_job] left in `job["built"]`. A surface whose material has no key is kept for
-## picking, and not drawn.
+## picking, and not drawn. A surface gets its material's end range (T-155 Part C), or none when it is too long for it.
 func set_built(built: Array) -> void:
 	for surface: Dictionary in built:
 		_surfaces.append(surface)
@@ -249,33 +289,89 @@ func set_built(built: Array) -> void:
 		instance.mesh = mesh
 		instance.material_override = material
 		instance.set_instance_shader_parameter("selected_object", -1)
+		var range_m := ContextMaterials.range_of(String(surface["material"]))
+		var size: Vector3 = (surface["aabb"] as AABB).size
+		if range_m > 0.0 and ContextMaterials.is_long_surface(size, range_m):
+			range_m = 0.0
+			long_surfaces += 1
+		apply_range(instance, range_m)
 		add_child(instance)
 		_instances[String(surface["name"])] = instance
 
 
-## Main thread only. Makes one `MultiMeshInstance3D` per instance set [method build_job] checked: its model's mesh, one transform per
-## instance, and a colour variation per instance in its custom data (`INSTANCE_CUSTOM.r`, a value in [0, 1) seeded by the index). The
-## sets are kept for picking, drawn or not.
+## Sets the visibility range of a context node (T-155 Part C): its end at `range_m` metres, with the hysteresis margin of
+## [constant ContextMaterials.RANGE_MARGIN] of it and no fade. A `range_m` of 0 is no end range.
+static func apply_range(node: GeometryInstance3D, range_m: float) -> void:
+	node.visibility_range_begin = 0.0
+	node.visibility_range_end = range_m
+	node.visibility_range_end_margin = range_m * ContextMaterials.RANGE_MARGIN
+	node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+
+
+## Whether the renderer culls a node whose AABB centre is `centre` (tile-local) for a ray origin `from` (tile-local, as the pick's): the
+## centre lies beyond the end of its range plus the hysteresis margin, the distance at which the renderer hides it. A node with no
+## end range is never culled (N1).
+static func range_culls(end_m: float, margin_m: float, centre: Vector3, from: Vector3) -> bool:
+	if end_m <= 0.0:
+		return false
+	return centre.distance_to(from) > end_m + margin_m
+
+
+## The centre of the box that holds the origins of one tree cell's instances, tile-local. The MultiMesh's own AABB is not set until a draw,
+## so the range culling takes its centre from the instances the cell holds.
+static func _cell_centre(buffer: PackedFloat32Array, count: int) -> Vector3:
+	var low := Vector3(INF, INF, INF)
+	var high := Vector3(-INF, -INF, -INF)
+	for i in count:
+		var at := 16 * i
+		var origin := Vector3(buffer[at + 3], buffer[at + 7], buffer[at + 11])
+		low = low.min(origin)
+		high = high.max(origin)
+	return (low + high) * 0.5
+
+
+## Main thread only. Makes one `MultiMeshInstance3D` per tree cell of each instance set [method build_job] checked (see
+## [method _cells_of]): its model's mesh, one transform per instance, and a colour variation and the owner per instance in its custom
+## data. The sets are kept for picking, drawn or not. A cell node has the range of its tree model.
 func set_instance_sets(sets: Array) -> void:
 	for entry: Dictionary in sets:
 		_instance_sets.append(entry)
 		var mesh := TreeModels.mesh_of(String(entry["model"]))
 		if mesh == null:
 			continue
-		var transforms: Array[Transform3D] = entry["transforms"]
-		var multimesh := MultiMesh.new()
-		multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		multimesh.use_custom_data = true
-		multimesh.instance_count = transforms.size()
-		multimesh.mesh = mesh
-		multimesh.buffer = entry["buffer"]
-		var node := MultiMeshInstance3D.new()
-		node.name = String(entry["name"]).capitalize()
-		node.multimesh = multimesh
-		node.material_override = ContextMaterials.for_key(String(entry["model"]))
-		node.set_instance_shader_parameter("selected_object", -1)
-		add_child(node)
-		_instance_nodes[String(entry["name"])] = node
+		var nodes: Array = []
+		var members: Array = []
+		var centres: Array = []
+		for cell: Dictionary in entry["cells"]:
+			members.append(cell["members"])
+			centres.append(_cell_centre(cell["buffer"], int(cell["count"])))
+			var key: Vector2i = cell["key"]
+			var multimesh := MultiMesh.new()
+			multimesh.transform_format = MultiMesh.TRANSFORM_3D
+			multimesh.use_custom_data = true
+			multimesh.instance_count = int(cell["count"])
+			multimesh.mesh = mesh
+			multimesh.buffer = cell["buffer"]
+			var node := MultiMeshInstance3D.new()
+			node.name = "%s_%d_%d" % [String(entry["name"]).capitalize(), key.x, key.y]
+			node.multimesh = multimesh
+			node.material_override = ContextMaterials.for_key(String(entry["model"]))
+			node.set_instance_shader_parameter("selected_object", -1)
+			apply_range(node, ContextMaterials.range_of(String(entry["model"])))
+			add_child(node)
+			nodes.append(node)
+		_instance_nodes[String(entry["name"])] = nodes
+		_cell_members[String(entry["name"])] = members
+		_cell_centres[String(entry["name"])] = centres
+		var total := 0
+		for cell: Dictionary in entry["cells"]:
+			total += (cell["members"] as Array).size()
+		var cell_of := PackedInt32Array()
+		cell_of.resize(total)
+		for index: int in (entry["cells"] as Array).size():
+			for i: int in (entry["cells"][index]["members"] as Array):
+				cell_of[i] = index
+		_cell_of[String(entry["name"])] = cell_of
 
 
 ## The colour variation of instance `index`: a deterministic value in [0, 1), so a woodland's trees keep one shade each.
@@ -289,9 +385,71 @@ func mesh_instance(surface_name: String) -> MeshInstance3D:
 	return _instances.get(surface_name)
 
 
-## The `MultiMeshInstance3D` drawn for the instance set `set_name` ("tree_broadleaf", "shrub"), or null when it is not drawn.
+## The first tree cell's `MultiMeshInstance3D` drawn for the instance set `set_name` ("tree_broadleaf", "shrub"), or null when it is not
+## drawn. A set with several cells has one node each: [method multimesh_instances] gives them all.
 func multimesh_instance(set_name: String) -> MultiMeshInstance3D:
-	return _instance_nodes.get(set_name)
+	var nodes := multimesh_instances(set_name)
+	return nodes[0] if not nodes.is_empty() else null
+
+
+## The `MultiMeshInstance3D` nodes of the instance set `set_name`, one per tree cell in cell order; empty when it is not drawn.
+func multimesh_instances(set_name: String) -> Array[MultiMeshInstance3D]:
+	var nodes: Array[MultiMeshInstance3D] = []
+	for node: MultiMeshInstance3D in _instance_nodes.get(set_name, []):
+		nodes.append(node)
+	return nodes
+
+
+## The number of tree cell nodes the tile draws, over every instance set.
+func cell_count() -> int:
+	var count := 0
+	for nodes: Array in _instance_nodes.values():
+		count += nodes.size()
+	return count
+
+
+## The 16 floats a cell's `MultiMesh` buffer holds for one instance, as the tile's own data gives them: the three rows of the transform
+## (basis row r, then the origin's component r) and the colour variation and object index of the instance. [method _buffer_of] writes the
+## same layout from the blob, so a test can check the two agree.
+static func expected_row(placed: Transform3D, variation: float, owner: int) -> PackedFloat32Array:
+	var row := PackedFloat32Array()
+	row.resize(16)
+	for r in 3:
+		row[4 * r] = placed.basis.x[r]
+		row[4 * r + 1] = placed.basis.y[r]
+		row[4 * r + 2] = placed.basis.z[r]
+		row[4 * r + 3] = placed.origin[r]
+	row[12] = variation
+	row[13] = float(owner)
+	return row
+
+
+## The MultiMesh readback (T-155 Part C, Notes for Part C item 2): reads the renderer's own copy of each cell node's buffer and compares up
+## to `samples` evenly spaced instances of every cell with the tile's data, exactly (tolerance 0). Returns `{checked, mismatches}`. Only a
+## windowed run reads the renderer's copy: a headless renderer reads back the identity, so the capture driver is the check.
+func readback_check(samples: int) -> Dictionary:
+	var checked := 0
+	var mismatches := 0
+	for set_name: String in _instance_nodes.keys():
+		var nodes: Array = _instance_nodes[set_name]
+		var member_lists: Array = _cell_members.get(set_name, [])
+		var owners := instance_owners(set_name)
+		for n in nodes.size():
+			var node: MultiMeshInstance3D = nodes[n]
+			var members: Array = member_lists[n]
+			var count := mini(samples, members.size())
+			if count <= 0:
+				continue
+			var renderer := RenderingServer.multimesh_get_buffer(node.multimesh.get_rid())
+			for s in count:
+				var j := (s * members.size()) / count
+				var g: int = members[j]
+				var expected := expected_row(instance_transform(set_name, g), variation_of(g), int(owners[g]))
+				var actual := renderer.slice(16 * j, 16 * j + 16)
+				checked += 1
+				if actual != expected:
+					mismatches += 1
+	return {"checked": checked, "mismatches": mismatches}
 
 
 ## The number of instances of the instance set `set_name`, drawn or not; 0 for a set the tile does not hold.
@@ -326,8 +484,9 @@ func instance_owners(set_name: String) -> PackedInt32Array:
 func set_selected_object(index: int) -> void:
 	for instance: MeshInstance3D in _instances.values():
 		instance.set_instance_shader_parameter("selected_object", index)
-	for node: MultiMeshInstance3D in _instance_nodes.values():
-		node.set_instance_shader_parameter("selected_object", index)
+	for nodes: Array in _instance_nodes.values():
+		for node: MultiMeshInstance3D in nodes:
+			node.set_instance_shader_parameter("selected_object", index)
 
 
 ## The index the tint of the picked object is set to (-1 when none), as the first drawn surface reports it.
@@ -357,9 +516,11 @@ func object_summary(index: int) -> Dictionary:
 	return objects[index]
 
 
-## The nearest triangle or tree of this tile that the ray `from` + `t * direction`, `t >= 0`, hits, as `{t, object, surface}`, or an empty
-## Dictionary. `from` is in Godot axes relative to the base point, as the camera's ray is. The tile's node is not rotated, so the
-## ray is moved into tile-local axes by its position alone. A tree is a vertical cylinder of its transform's crown radius and height.
+## The nearest triangle or tree of this tile that the ray `from` + `t * direction`, `t >= 0`, hits, as `{t, object, surface, instance}`
+## (`instance` true for a tree, false for a surface), or an empty Dictionary. A surface or a tree cell the renderer culls at its
+## distance is not hit (N1: see [method range_culls]). `from` is in Godot axes relative to the base point, as the camera's ray is.
+## The tile's node is not rotated, so the ray is moved into tile-local axes by its position alone. A tree is bounded by a vertical
+## cylinder of its transform's crown radius and height, and hit where its drawn proxies are (the crown, the cone, the trunk).
 func pick(from: Vector3, direction: Vector3) -> Dictionary:
 	var local_from := from - position
 	var best := {}
@@ -368,6 +529,9 @@ func pick(from: Vector3, direction: Vector3) -> Dictionary:
 	for entry: Dictionary in _surfaces:
 		var aabb: AABB = entry["aabb"]
 		if aabb.intersects_ray(local_from, direction) == null:
+			continue
+		var drawn := _instances.get(String(entry["name"])) as MeshInstance3D
+		if drawn != null and range_culls(drawn.visibility_range_end, drawn.visibility_range_end_margin, drawn.transform * drawn.get_aabb().get_center(), local_from):
 			continue
 		var positions: PackedVector3Array = entry["positions"]
 		var indices: PackedInt32Array = entry["indices"]
@@ -382,7 +546,7 @@ func pick(from: Vector3, direction: Vector3) -> Dictionary:
 				var distance := (hit as Vector3 - local_from).dot(direction)
 				if distance >= 0.0 and distance < best_t:
 					best_t = distance
-					best = {"t": distance, "object": object, "surface": String(entry["name"])}
+					best = {"t": distance, "object": object, "surface": String(entry["name"]), "instance": false}
 	for entry: Dictionary in _instance_sets:
 		var box: AABB = entry["aabb"]
 		if box.intersects_ray(local_from, direction) == null:
@@ -390,6 +554,13 @@ func pick(from: Vector3, direction: Vector3) -> Dictionary:
 		var cylinders: PackedFloat32Array = entry["cylinders"]
 		var owners: PackedInt32Array = entry["object_index"]
 		var clusters: Array[Dictionary] = entry["clusters"]
+		var nodes: Array = _instance_nodes.get(String(entry["name"]), [])
+		var centres: Array = _cell_centres.get(String(entry["name"]), [])
+		var culled: Array[bool] = []
+		for index: int in nodes.size():
+			var node := nodes[index] as MultiMeshInstance3D
+			culled.append(range_culls(node.visibility_range_end, node.visibility_range_end_margin, centres[index], local_from))
+		var cell_of: PackedInt32Array = _cell_of.get(String(entry["name"]), PackedInt32Array())
 		# The clusters the ray crosses, nearest first. A cluster's box is a lower bound for its trees, and a hit counts only when nearer
 		# than the best, so a cluster entered at or beyond the best hit so far holds no hit that counts, and the loop stops there.
 		var order: Array[Vector2] = []
@@ -405,12 +576,21 @@ func pick(from: Vector3, direction: Vector3) -> Dictionary:
 			var members: PackedInt32Array = clusters[int(crossed.y)]["members"]
 			for i: int in members:
 				_tested_instances += 1
+				var cell: int = cell_of[i] if i < cell_of.size() else -1
+				if cell >= 0 and cell < culled.size() and culled[cell]:
+					continue
 				var at := 5 * i
 				var origin := Vector3(cylinders[at], cylinders[at + 1], cylinders[at + 2])
 				var distance := _cylinder_hit(local_from, direction, origin, cylinders[at + 3], cylinders[at + 4])
+				if distance >= best_t:
+					continue
+				# The cylinder bounds the tree; the tree is hit where its drawn shape is. The ray goes into the instance's unit model
+				# space through the inverse transform, which keeps `t` (an affine map of the ray).
+				var inverse := (entry["transforms"][i] as Transform3D).affine_inverse()
+				distance = TreeModels.proxy_hit(String(entry["model"]), inverse * local_from, inverse.basis * direction)
 				if distance < best_t:
 					best_t = distance
-					best = {"t": distance, "object": int(owners[i]), "surface": String(entry["name"])}
+					best = {"t": distance, "object": int(owners[i]), "surface": String(entry["name"]), "instance": true}
 	return best
 
 
@@ -422,11 +602,12 @@ func tested_instances() -> int:
 ## The nearest distance `t >= 0` at which the ray meets the tree's cylinder, or INF: its foot at `origin` (the ground), its crown
 ## `radius` and its `height`. A ray from above meets the top cap, which is the crown seen from above; a ray meeting the wall meets it
 ## at a height between the ground and the top. A hit behind the ray, or below the ground, is refused. A ray that starts inside the
-## cylinder meets neither its wall nor its cap as a hit: the camera inside a crown does not select that tree (review fix 2, F3).
+## cylinder returns 0: the cylinder is only a bound, so such a ray goes on to the drawn proxies, which refuse a start inside a proxy
+## (F3) and otherwise take the nearer hit (a camera under a crown picks the trunk beside it).
 static func _cylinder_hit(from: Vector3, direction: Vector3, origin: Vector3, radius: float, height: float) -> float:
 	var inside := Vector2(from.x - origin.x, from.z - origin.z).length() <= radius and from.y >= origin.y and from.y <= origin.y + height
 	if inside:
-		return INF
+		return 0.0
 	var best := INF
 	if direction.y < 0.0:
 		var t_top := (origin.y + height - from.y) / direction.y

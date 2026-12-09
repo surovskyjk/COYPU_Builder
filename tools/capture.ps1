@@ -7,6 +7,8 @@
   driver (client/tools/capture/capture_driver.gd) to write one PNG per shot plus manifest.json, and prints
   the output folder with one summary line per shot and for the frame-time statistics. Needs a desktop GPU
   and an interactive desktop session; it never runs on CI.
+  It kills only what it started: the Godot process tree it launched, and the backend processes that tree held while the run went on
+  (found by parent chain, with their creation dates). Other sessions' backends are never touched, and nothing is killed by image name.
 
   Exit codes: 0 every shot written and every frame looks like a real scene, or the scenario was skipped because
   COYPU_DATA is not set (printed as "skipped: COYPU_DATA is not set"); 1 the capture failed (see the errors it
@@ -76,10 +78,45 @@ if (-not $Out) {
 $Out = [System.IO.Path]::GetFullPath($(if ([System.IO.Path]::IsPathRooted($Out)) { $Out } else { Join-Path (Get-Location) $Out }))
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 
-function Get-BackendProcesses {
-    # Matches the uv wrapper and the Python interpreter the client spawns; callers print ids only.
-    Get-CimInstance Win32_Process |
-        Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -match "coypu-builder-backend" }
+# Every process by its parent: ProcessId -> the Win32_Process objects whose parent it is. One snapshot per call.
+function Get-ProcessChildren {
+    $children = @{}
+    foreach ($process in @(Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, CreationDate, CommandLine, Name)) {
+        $parent = [int]$process.ParentProcessId
+        if (-not $children.ContainsKey($parent)) { $children[$parent] = New-Object System.Collections.ArrayList }
+        [void]$children[$parent].Add($process)
+    }
+    return $children
+}
+
+# Walks the Godot tree this run launched, by parent chain, and records each backend process in it in $Owned (process id -> creation
+# date). A backend another session starts is not under this tree, so it is never recorded and never killed. Matching is by parent
+# chain and command line, never by image name alone.
+function Add-RunBackends([int]$RootId, [hashtable]$Owned) {
+    $children = Get-ProcessChildren
+    $seen = @{ $RootId = $true }
+    $queue = New-Object System.Collections.Queue
+    $queue.Enqueue($RootId)
+    while ($queue.Count -gt 0) {
+        $id = [int]$queue.Dequeue()
+        if (-not $children.ContainsKey($id)) { continue }
+        foreach ($child in $children[$id]) {
+            $childId = [int]$child.ProcessId
+            if ($seen.ContainsKey($childId)) { continue }
+            $seen[$childId] = $true
+            if ($child.CommandLine -match "coypu-builder-backend") { $Owned[$childId] = $child.CreationDate.ToString("o") }
+            $queue.Enqueue($childId)
+        }
+    }
+}
+
+# The backends this run recorded that are still alive. A process id another process has since taken does not count: the creation date
+# must match.
+function Get-RunSurvivors([hashtable]$Owned) {
+    foreach ($id in @($Owned.Keys)) {
+        $process = Get-CimInstance Win32_Process -Filter "ProcessId = $id" -ErrorAction SilentlyContinue
+        if ($process -and $process.CreationDate.ToString("o") -eq $Owned[$id]) { $process }
+    }
 }
 
 function Quote([string]$value) { '"' + $value + '"' }
@@ -121,7 +158,8 @@ function Stop-ProcessTree([int]$ProcessId) {
 $env:COYPU_CAPTURE_COMMIT = Get-GitCommit $root
 $gitCommit = $env:COYPU_CAPTURE_COMMIT
 
-$before = @(Get-BackendProcesses | ForEach-Object { $_.ProcessId })
+# The backend processes this run's Godot tree has held, by process id -> creation date (see Add-RunBackends).
+$owned = @{}
 
 # The scenario Godot reads. With ${COYPU_DATA} in it, a copy with the folder written in (forward slashes, so the JSON
 # strings stay valid) goes to a temporary folder outside the repository; it is deleted when the run ends.
@@ -144,7 +182,7 @@ if ($scenarioText.Contains('${COYPU_CAPTURE_SAMPLES}')) {
     New-Item -ItemType Directory -Path $samplesDir | Out-Null
     try {
         $uv = Find-Uv
-        & $uv run --directory (Join-Path $root "backend") python -X utf8 (Join-Path $root "tools\write_import_samples.py") $samplesDir
+        & $uv run --no-sync --directory (Join-Path $root "backend") python -X utf8 (Join-Path $root "tools\write_import_samples.py") $samplesDir
         if ($LASTEXITCODE -ne 0) { throw "write_import_samples.py failed (exit $LASTEXITCODE)" }
     } catch {
         Remove-Item -LiteralPath $samplesDir -Recurse -Force -ErrorAction SilentlyContinue
@@ -173,11 +211,18 @@ try {
         -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog
     $null = $proc.Handle   # keeps the handle open so ExitCode is readable after the process ends
 
-    $timedOut = -not $proc.WaitForExit($TimeoutS * 1000)
+    # Polls the tree while the app runs, so the backends it starts are recorded before it can exit and orphan them.
+    $deadline = (Get-Date).AddSeconds($TimeoutS)
+    while (-not $proc.HasExited -and (Get-Date) -lt $deadline) {
+        Add-RunBackends $proc.Id $owned
+        $null = $proc.WaitForExit(500)
+    }
+    $timedOut = -not $proc.HasExited
     if ($timedOut) { Write-Host "TIMEOUT after $TimeoutS s; killing the process tree" }
 } finally {
     # Runs on a timeout, an exception and Ctrl+C alike: never leave the app or its backend behind.
     if ($proc -and -not $proc.HasExited) {
+        Add-RunBackends $proc.Id $owned
         Stop-ProcessTree $proc.Id
         $null = $proc.WaitForExit(10000)
     }
@@ -187,10 +232,10 @@ try {
         Remove-Item Env:COYPU_CAPTURE_SAMPLES -ErrorAction SilentlyContinue
     }
 
-    # Backend processes that appeared during this run and are still alive: the driver quits through
-    # Backend.shutdown(), so there must be none. Give the OS a moment to reap a just-killed tree first.
+    # Backend processes this run's tree held that are still alive: the driver quits through Backend.shutdown(), so there must be none.
+    # Give the OS a moment to reap a just-killed tree first.
     Start-Sleep -Milliseconds 500
-    $survivors = @(Get-BackendProcesses | Where-Object { $before -notcontains $_.ProcessId })
+    $survivors = @(Get-RunSurvivors $owned)
     if ($survivors.Count -gt 0) {
         Write-Host ("LEAK: {0} backend process(es) survived the capture: {1}" -f $survivors.Count, (($survivors | ForEach-Object { "$($_.Name)#$($_.ProcessId)" }) -join ", "))
         foreach ($survivor in $survivors) { Stop-ProcessTree $survivor.ProcessId }
@@ -242,6 +287,22 @@ if (Test-Path -LiteralPath $manifestPath) {
             "L{0} {1}/{2}" -f $_.Name, $_.Value, $(if ($drape) { $drape.Value } else { 0 })
         })
         Write-Host ("  memory {0,-24} texture {1:N1} MiB  video {2:N1} MiB  tiles/draped {3}" -f $shot.file, ($m.texture_mem_bytes / 1MB), ($m.video_mem_bytes / 1MB), ($levels -join "  "))
+    }
+    # Frame times per camera: each shot that asked for frame_s has its own statistics (T-155 Part C).
+    foreach ($shot in $manifest.shots) {
+        if ($null -eq $shot.frame_stats) { continue }
+        $f = $shot.frame_stats
+        Write-Host ("  frames {0,-24} {1,-8} {2} frames  p50 {3:N2}  p95 {4:N2}  p99 {5:N2}  max {6:N2} ms  >16.7 ms: {7}" -f $shot.name, $shot.camera, $f.frames, $f.p50_ms, $f.p95_ms, $f.p99_ms, $f.max_ms, $f.over_16_7_ms)
+    }
+    foreach ($check in $manifest.checks) {
+        $detail = if ($null -ne $check.checked) {
+            "checked {0}, mismatches {1}" -f $check.checked, $check.mismatches
+        } else {
+            (@($check.targets) | ForEach-Object {
+                if ($_.found) { "{0} margin {1:N3}" -f $_.label, $_.margin } else { "{0} not found" -f $_.label }
+            }) -join "; "
+        }
+        Write-Host ("  check {0,-18} {1}  shot {2}: {3}" -f $check.name, $check.status, $check.shot, $detail)
     }
     foreach ($skip in $manifest.skipped) { Write-Host "  skipped: $skip" }
     foreach ($problem in $manifest.errors) { Write-Host "  ERROR: $problem" }

@@ -110,11 +110,20 @@ const SWATCH_PX := 12
 const SWATCH_GAP_PX := 6
 const SWATCH_TOOLTIP := "Its colour in the source boundaries overlay"
 const IMAGERY_WARNINGS_TITLE := "Imagery warnings"
-const POPOVER_INTRO := "Where the terrain and imagery on screen come from."
-const POPOVER_EMPTY := "No terrain or imagery is shown, so there are no sources to list."
-const SOURCES_TOOLTIP := "Click to see where the terrain and imagery come from."
-## The heading of each entry of the popover, by the kind of source [TerrainField] reports.
-const KIND_TITLES := {"terrain": "Terrain", "imagery": "Imagery"}
+const POPOVER_INTRO := "Where the terrain, imagery, buildings, vegetation and water on screen come from."
+const POPOVER_EMPTY := "Nothing imported is shown, so there are no sources to list."
+const SOURCES_TOOLTIP := "Click to see where the terrain, imagery, buildings, vegetation and water come from."
+## The order of the popover's entries by kind (S4): the terrain's and imagery's first, then the context kinds. Within a kind the entries
+## sort by name, case-insensitively. Only the popover sorts: `Session.data_sources()` keeps its own order.
+const POPOVER_KIND_ORDER := ["terrain", "imagery", "buildings", "vegetation", "water"]
+## The heading of each entry of the popover, by the kind of source: the terrain's and imagery's, and the context kinds' (T-155 Part C).
+const KIND_TITLES := {"terrain": "Terrain", "imagery": "Imagery", "buildings": "Buildings", "vegetation": "Vegetation", "water": "Water"}
+## The link an OpenStreetMap entry of the popover shows (T-155 Part C). Its press opens the client's copyright constant, never a link
+## from the entry.
+const OSM_LINK_TEXT := "OpenStreetMap copyright and licence"
+## The seam of the popover's link buttons (T-155 Part C): a press hands its URL to this Callable when one is set, else to
+## `OS.shell_open`. A test sets it, so no browser opens. Nothing in the application sets it.
+static var open_url_seam := Callable()
 ## The attribution button is as wide as its text plus this padding, within [constant ATTRIBUTION_MIN_PX] and
 ## [constant ATTRIBUTION_MAX_SHARE] of the status bar, so the status message keeps the rest of the bar.
 const ATTRIBUTION_PAD_PX := 8.0
@@ -764,8 +773,9 @@ func attribution_button() -> Button:
 
 
 ## What the status bar shows for `entries` (dictionaries of `source_id`, `attribution` and `notices`, as
-## `Session.data_sources()` holds them): each distinct real attribution text once, joined with " · ". When sources
-## are in view but none has a text, "N data sources" (or "1 data source"). Empty when there are no entries.
+## `Session.data_sources()` holds them): each distinct real attribution text once, joined with " · ". An OpenStreetMap entry in view adds
+## "© OpenStreetMap contributors" (T-155 Part C). When sources are in view but none has a text, "N data sources" (or "1 data source").
+## Empty when there are no entries.
 static func attribution_summary(entries: Array) -> String:
 	if entries.is_empty():
 		return ""
@@ -774,9 +784,36 @@ static func attribution_summary(entries: Array) -> String:
 		var text := String((entry as Dictionary).get("attribution", "")).strip_edges()
 		if not text.is_empty() and not lines.has(text):
 			lines.append(text)
+	if has_osm_source(entries) and not lines.has(ContextField.OSM_ATTRIBUTION):
+		lines.append(ContextField.OSM_ATTRIBUTION)
 	if lines.is_empty():
 		return "%d data source%s" % [entries.size(), "" if entries.size() == 1 else "s"]
 	return ATTRIBUTION_JOIN.join(lines)
+
+
+## Whether one of `entries` is an OpenStreetMap source, which carries the client's copyright link (T-155 Part C).
+static func has_osm_source(entries: Array) -> bool:
+	for entry: Variant in entries:
+		if String((entry as Dictionary).get("link", "")) == ContextField.OSM_COPYRIGHT_URL:
+			return true
+	return false
+
+
+## Opens `url` in the browser through [member open_url_seam], or with `OS.shell_open` when no seam is set (T-155 Part C).
+static func open_url(url: String) -> void:
+	if open_url_seam.is_valid():
+		open_url_seam.call(url)
+	else:
+		OS.shell_open(url)
+
+
+## The popover's OpenStreetMap link: its press opens the client's copyright constant (T-155 Part C).
+func _copyright_link() -> LinkButton:
+	var link := LinkButton.new()
+	link.text = OSM_LINK_TEXT
+	link.tooltip_text = ContextField.OSM_COPYRIGHT_URL
+	link.pressed.connect(open_url.bind(ContextField.OSM_COPYRIGHT_URL))
+	return link
 
 
 ## The popover's heading for one entry: "Kind · name", or the kind alone when the source has no name.
@@ -1341,6 +1378,39 @@ func _wrapped_label(text: String, variation: StringName) -> Label:
 	return label
 
 
+## The popover's order of `entries` (S4): by kind in POPOVER_KIND_ORDER, then by name case-insensitively, then by source id. A copy.
+static func popover_order(entries: Array[Dictionary]) -> Array[Dictionary]:
+	var ordered: Array[Dictionary] = entries.duplicate()
+	ordered.sort_custom(_popover_before)
+	return ordered
+
+
+static func _popover_before(a: Dictionary, b: Dictionary) -> bool:
+	var rank_a := _kind_rank(String(a.get("kind", "")))
+	var rank_b := _kind_rank(String(b.get("kind", "")))
+	if rank_a != rank_b:
+		return rank_a < rank_b
+	var name_a := String(a.get("name", "")).to_lower()
+	var name_b := String(b.get("name", "")).to_lower()
+	if name_a != name_b:
+		return name_a < name_b
+	return String(a.get("source_id", "")) < String(b.get("source_id", ""))
+
+
+static func _kind_rank(kind: String) -> int:
+	var index := POPOVER_KIND_ORDER.find(kind)
+	return index if index >= 0 else POPOVER_KIND_ORDER.size()
+
+
+## The text an entry shows in the popover (S3): its own attribution, or for an OpenStreetMap entry with none, the attribution
+## the status bar names it by. Empty when the entry has neither.
+static func popover_text(entry: Dictionary) -> String:
+	var text := String(entry.get("attribution", "")).strip_edges()
+	if text.is_empty() and String(entry.get("link", "")) == ContextField.OSM_COPYRIGHT_URL:
+		return ContextField.OSM_ATTRIBUTION
+	return text
+
+
 ## Rebuilds the popover's entries from `Session.data_sources()`: each source's heading and swatch, its full attribution,
 ## its licence line, then its notices; the imagery warnings of `Session.imagery_warnings()` come last.
 func _refresh_data_popover() -> void:
@@ -1355,12 +1425,11 @@ func _refresh_data_popover() -> void:
 	var entries := Session.data_sources()
 	if entries.is_empty() and Session.imagery_warnings().is_empty() and Session.project_warnings().is_empty():
 		_popover_entries.add_child(_wrapped_label(POPOVER_EMPTY, &"HintLabel"))
-	for entry: Variant in entries:
-		var source := entry as Dictionary
+	for source: Dictionary in popover_order(entries):
 		if _popover_entries.get_child_count() > 0:
 			_popover_entries.add_child(HSeparator.new())
 		_popover_entries.add_child(_heading_row(source))
-		var text := String(source.get("attribution", "")).strip_edges()
+		var text := popover_text(source)
 		if text.is_empty():
 			_popover_entries.add_child(_wrapped_label(NO_ATTRIBUTION_TEXT, &"HintLabel"))
 		else:
@@ -1368,6 +1437,8 @@ func _refresh_data_popover() -> void:
 		var licence := licence_line(source)
 		if not licence.is_empty():
 			_popover_entries.add_child(_wrapped_label(licence, &"HintLabel"))
+		if String(source.get("link", "")) == ContextField.OSM_COPYRIGHT_URL:
+			_popover_entries.add_child(_copyright_link())
 		var notices: PackedStringArray = source.get("notices", PackedStringArray())
 		for notice in notices:
 			_popover_entries.add_child(_wrapped_label(notice, &"HintLabel"))

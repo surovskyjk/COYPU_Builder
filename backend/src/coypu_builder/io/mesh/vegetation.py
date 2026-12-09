@@ -122,6 +122,8 @@ class _Bake:
         self.edge = SurfaceAccumulator()
         self.centre: Any | None = None
         self.centre_read = False
+        self.chords: Any | None = None
+        self.chords_read = False
         self.bands: dict[float, Any] = {}
         self.clearance: Any | None = None
         self.woodlands: list[_Woodland] = []
@@ -420,16 +422,42 @@ class _Bake:
                 self.centre = shapely.union_all(lines)
         return self.centre
 
+    def _chords(self) -> Any | None:
+        """The centrelines cut into chords, one LineString each, or None without an alignment.
+
+        Read once per bake.
+
+        The band and the clearance are unions of the chords' buffers (F6, T-155 Part C). Buffering a whole
+        self-overlapping centreline, or the union of the centrelines, takes seconds on a 20 km loop, and the
+        union of the chords' buffers is the same band (its symmetric difference is below 1e-6 of its area).
+        """
+        if not self.chords_read:
+            self.chords_read = True
+            if self.context.alignments:
+                shapely = import_module("shapely")
+                chords: list[Any] = []
+                for alignment in self.context.alignments:
+                    points = np.asarray(plan_centreline(alignment), dtype=np.float64)
+                    if len(points) >= 2:
+                        chords.append(shapely.linestrings(np.stack([points[:-1], points[1:]], axis=1)))
+                self.chords = np.concatenate(chords) if chords else None
+        return self.chords
+
+    def _buffered(self, width: float) -> Any:
+        """The union of the chords' buffers at `width` metres: the centreline's band, no union of lines."""
+        shapely = import_module("shapely")
+        # 16 quadrant segments, as Geometry.buffer gives the band it replaces (shapely's default is 8).
+        return shapely.union_all(shapely.buffer(self._chords(), width, quad_segs=16))
+
     def _band(self, near_band_m: float) -> Any | None:
         """The band near the track, or None when there is none (no alignment, or 0 m). The band is never
         narrower than TRACK_CLEARANCE_M, so canopy never starts inside the clearance (T-152, round 2). It is
         clipped per wood in `_split`."""
-        centre = self._centreline()
-        if near_band_m <= 0.0 or centre is None:
+        if near_band_m <= 0.0 or self._chords() is None:
             return None
         width = max(near_band_m, veg.TRACK_CLEARANCE_M)
         if width not in self.bands:
-            self.bands[width] = centre.buffer(width)
+            self.bands[width] = self._buffered(width)
         return self.bands[width]
 
     def _split(self, geometry: Any, near_band_m: float) -> tuple[Any | None, Any | None]:
@@ -451,11 +479,10 @@ class _Bake:
     def _clear_of_track(self, inside: Any | None) -> Any | None:
         """The inside-band part less TRACK_CLEARANCE_M either side of every centreline: no tree stands on the
         track."""
-        centre = self._centreline()
-        if inside is None or centre is None:
+        if inside is None or self._chords() is None:
             return inside
         if self.clearance is None:
-            self.clearance = centre.buffer(veg.TRACK_CLEARANCE_M)
+            self.clearance = self._buffered(veg.TRACK_CLEARANCE_M)
         return _polygonal(inside.difference(self.clearance))
 
     def _track_distances(self, anchors: Sequence[tuple[float, float]]) -> np.ndarray:

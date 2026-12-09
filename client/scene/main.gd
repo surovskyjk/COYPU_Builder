@@ -275,6 +275,11 @@ func world_viewport() -> SubViewport:
 	return _world as SubViewport
 
 
+## The context field (T-155 Part C): the capture driver reads its readback and its picks through it.
+func context_field() -> ContextField:
+	return _context
+
+
 ## Applies the view mode to `viewport` (T-144 A): wireframe draws its wireframe, and every other mode draws the surfaces. The root
 ## window is never touched.
 static func apply_view_to(viewport: SubViewport, view: ViewState) -> void:

@@ -28,7 +28,7 @@ func test_the_water_shader_reads_no_screen_or_depth_texture_in_godot_3_or_4_form
 func test_the_water_keeps_godot_default_back_face_culling() -> void:
 	var code := _code_of(WaterMaterial.WATER)
 	assert_bool(code.contains("cull_disabled")).is_false()
-	assert_bool(code.contains("render_mode depth_draw_opaque;")).is_true()
+	assert_bool(code.contains("render_mode depth_draw_always;")).is_true()
 
 
 func test_the_water_is_opaque_its_alpha_is_the_x_ray_zone_alone() -> void:

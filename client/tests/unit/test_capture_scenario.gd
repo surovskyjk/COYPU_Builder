@@ -1068,3 +1068,145 @@ func test_a_perf_block_takes_the_diagnostics_quantity_and_scale() -> void:
 	assert_bool(scenario.is_valid()).append_failure_message(str(scenario.errors())).is_true()
 	assert_str(String(scenario.perf["diagnostics_quantity"])).is_equal("gradient")
 	assert_str(String(scenario.perf["diagnostics_scale"])).is_equal("limits")
+
+
+## T-155 Part C: the context scenario parses, names its samples through ${COYPU_CAPTURE_SAMPLES} and never ${COYPU_DATA}, and gives each
+## of its orbit, wayside and cab shots frame-time statistics. The orbit shot carries the two context checks.
+func test_the_context_kralupy_scenario_is_valid_and_needs_the_samples_not_the_data_folder() -> void:
+	var text := FileAccess.get_file_as_string("res://tools/capture/scenarios/context_kralupy.json")
+	assert_bool(text.contains("${COYPU_DATA}")).is_false()
+	var scenario := Scenario.parse(text)
+	assert_array(scenario.errors()).append_failure_message(str(scenario.errors())).is_empty()
+	assert_bool(scenario.path_variables().has("COYPU_CAPTURE_SAMPLES")).is_true()
+	assert_bool(scenario.path_variables().has("COYPU_DATA")).is_false()
+	assert_int(scenario.unset_variables({"COYPU_CAPTURE_SAMPLES": "/tmp/samples"}).size()).is_equal(0)
+	# The synthetic cutting is imported as terrain, as the terrain scenarios import it, so the context sits on the ground (B1).
+	assert_int(scenario.imports.size()).is_equal(6)
+	assert_str(String(scenario.imports[0]["kind"])).is_equal("terrain")
+	assert_int(scenario.shots.size()).is_equal(5)
+	var cameras: Array[String] = []
+	for shot: Dictionary in scenario.shots.slice(0, 3):
+		cameras.append(String(shot["camera"]))
+		assert_float(float(shot["frame_s"])).is_greater(0.0)
+		assert_bool(shot.has("context_checks")).is_equal(String(shot["camera"]) == "orbit")
+	assert_array(cameras).is_equal(["orbit", "wayside", "cab"])
+	assert_bool(scenario.shots[0]["context_checks"]).is_true()
+	# Each tint target has its own station on the cutting (B2), and the two popover shots show the data sources in both presets.
+	var poses: Dictionary = scenario.shots[0]["tint_poses"]
+	assert_array(poses.keys()).is_equal(["wood_tree", "building", "row_tree", "lake", "river"])
+	assert_bool(scenario.shots[3].has("tint_poses")).is_false()
+	assert_array([scenario.shots[3]["preset"], scenario.shots[4]["preset"]]).is_equal(["engineering", "sandbox"])
+	assert_array([scenario.shots[3]["dialog"], scenario.shots[4]["dialog"]]).is_equal(["data_sources", "data_sources"])
+
+
+## Round 2: a check pose is placed from the frame table. On a straight track along -Z with identity rotation, left of travel is -X, so
+## `lateral_m` 10 puts the eye at x = -10, `height_m` above the track puts it at y, and the aim is the target station's point.
+func test_a_tint_pose_places_its_eye_and_aim_on_the_frame() -> void:
+	var table := _straight_table()
+	var pose := {
+		"station_m": 0.0, "lateral_m": 10.0, "height_m": 5.0,
+		"target_station_m": 50.0, "target_lateral_m": -4.0, "target_height_m": 1.0,
+	}
+	var points := CaptureDriver.tint_pose_points(table, pose)
+	assert_vector(points[0]).is_equal_approx(Vector3(-10.0, 5.0, 0.0), Vector3(0.001, 0.001, 0.001))
+	assert_vector(points[1]).is_equal_approx(Vector3(4.0, 1.0, -50.0), Vector3(0.001, 0.001, 0.001))
+	var default_height := CaptureDriver.tint_pose_points(table, {
+		"station_m": 0.0, "lateral_m": 0.0, "height_m": 0.0, "target_station_m": 100.0, "target_lateral_m": 0.0, "target_height_m": 0.0,
+	})
+	assert_vector(default_height[1]).is_equal_approx(Vector3(0.0, 0.0, -100.0), Vector3(0.001, 0.001, 0.001))
+
+
+## A two-row alignment along -Z from station 0 to 100 with identity rotation, for the frame-table tests.
+func _straight_table() -> AlignmentTable:
+	var envelope := IpcEnvelope.new()
+	envelope.result = {"alignment_id": "straight", "row_count": 2, "station_start": 0.0, "station_end": 100.0}
+	envelope.blobs = {
+		"station": PackedFloat32Array([0.0, 100.0]),
+		"position": PackedVector3Array([Vector3.ZERO, Vector3(0.0, 0.0, -100.0)]),
+		"rotation": PackedFloat32Array([0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]),
+		"roll": PackedFloat32Array([0.0, 0.0]),
+		"pitch": PackedFloat32Array([0.0, 0.0]),
+		"cant_mm": PackedFloat32Array([0.0, 0.0]),
+		"curvature": PackedFloat32Array([0.0, 0.0]),
+	}
+	return AlignmentTable.from_envelope(envelope)
+
+
+## Round 2: `tint_poses` is an object of check-camera poses, one per target label. A pose has a camera station and a target station
+## that are not negative, and lateral and height offsets; the target's height defaults to 0.
+func test_the_tint_poses_are_validated() -> void:
+	var fine := _shot('{"name": "a", "camera": "orbit", "context_checks": true, "tint_poses": {"lake": {"station_m": 16006.0, "lateral_m": -28.0, "height_m": 18.0, "target_station_m": 16021.6, "target_lateral_m": -56.8}}}')
+	assert_array(fine.errors()).is_empty()
+	var pose: Dictionary = fine.shots[0]["tint_poses"]["lake"]
+	assert_float(float(pose["target_lateral_m"])).is_equal(-56.8)
+	assert_float(float(pose["target_height_m"])).is_equal(0.0)
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "tint_poses": [1]}'), "tint_poses must be an object")
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "tint_poses": {"lake": {"station_m": -1, "lateral_m": 0, "height_m": 1, "target_station_m": 1, "target_lateral_m": 0}}}'), "tint_poses lake station_m")
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "tint_poses": {"lake": {"station_m": 1, "lateral_m": 0, "height_m": 1, "target_station_m": 1}}}'), "target_lateral_m must be a number")
+
+
+## T-155 C fix 4: an orbit shot names its view with `orbit_view`: a yaw, a pitch within the rig's range and a distance within its range.
+func test_an_orbit_view_is_validated_and_out_of_range_is_an_error() -> void:
+	var fine := _shot('{"name": "a", "camera": "orbit", "orbit_view": {"yaw": 0.0, "pitch": 0.35, "distance_m": 90.0}}')
+	assert_array(fine.errors()).is_empty()
+	var view: Dictionary = fine.shots[0]["orbit_view"]
+	assert_float(float(view["yaw"])).is_equal(0.0)
+	assert_float(float(view["pitch"])).is_equal(0.35)
+	assert_float(float(view["distance_m"])).is_equal(90.0)
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "orbit_view": [1]}'), "orbit_view must be an object")
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "orbit_view": {"yaw": 0.0, "pitch": 2.0, "distance_m": 90.0}}'), "orbit_view pitch")
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "orbit_view": {"yaw": 0.0, "pitch": 0.35, "distance_m": 0.5}}'), "orbit_view distance_m")
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "orbit_view": {"pitch": 0.35, "distance_m": 90.0}}'), "orbit_view yaw must be a number")
+
+
+## T-155 C fix 5: the orbit view's bounds are inclusive (the rig's minimum and maximum pitch and distance are valid), one step beyond them is
+## an error, and an orbit view on a shot that is not an orbit shot is an error, since it would be ignored.
+func test_the_orbit_view_bounds_are_inclusive_and_an_orbit_view_is_for_an_orbit_shot_only() -> void:
+	var at_bounds := '{"name": "a", "camera": "orbit", "orbit_view": {"yaw": 0.0, "pitch": %s, "distance_m": %s}}'
+	assert_array(_shot(at_bounds % ["0.02", "20000"]).errors()).is_empty()
+	assert_array(_shot(at_bounds % ["1.45", "1"]).errors()).is_empty()
+	_assert_error_mentions(_shot(at_bounds % ["0.01", "90"]), "orbit_view pitch")
+	_assert_error_mentions(_shot(at_bounds % ["1.46", "90"]), "orbit_view pitch")
+	_assert_error_mentions(_shot(at_bounds % ["0.35", "20000.5"]), "orbit_view distance_m")
+	_assert_error_mentions(_shot(at_bounds % ["0.35", "0.9"]), "orbit_view distance_m")
+	_assert_error_mentions(
+		_shot('{"name": "a", "camera": "wayside", "orbit_view": {"yaw": 0.0, "pitch": 0.35, "distance_m": 90.0}}'),
+		"orbit_view is only for an orbit shot"
+	)
+	_assert_error_mentions(
+		_shot('{"name": "a", "camera": "cab", "orbit_view": {"yaw": 0.0, "pitch": 0.35, "distance_m": 90.0}}'),
+		"orbit_view is only for an orbit shot"
+	)
+
+
+## T-155 Part C: `context_checks` is true or false, and `frame_s` is a time that is not negative.
+func test_the_context_checks_and_frame_time_keys_are_validated() -> void:
+	var fine := _shot('{"name": "a", "camera": "orbit", "context_checks": true, "frame_s": 4.5}')
+	assert_array(fine.errors()).is_empty()
+	assert_bool(fine.shots[0]["context_checks"]).is_true()
+	assert_float(float(fine.shots[0]["frame_s"])).is_equal_approx(4.5, 1e-9)
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "context_checks": "yes"}'), "context_checks must be true or false")
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "frame_s": -1}'), "frame_s must not be negative")
+
+
+## T-155 Part C: a picked object matches a target by each key the target names, and a key it does not name is not checked.
+func test_a_picked_object_matches_a_tint_target_by_the_keys_the_target_names() -> void:
+	var tree_row := {"kind": "vegetation", "subclass": "tree_row", "source_name": "Synthetic tree rows"}
+	assert_bool(CaptureDriver.matches_target(tree_row, {"kind": "vegetation", "subclass": "tree_row"})).is_true()
+	assert_bool(CaptureDriver.matches_target(tree_row, {"kind": "water", "subclass": "tree_row"})).is_false()
+	var wood := {"kind": "vegetation", "subclass": "", "source_name": "Synthetic woods"}
+	var wood_target := {"kind": "vegetation", "source_name": "Synthetic woods"}
+	assert_bool(CaptureDriver.matches_target(wood, wood_target)).is_true()
+	assert_bool(CaptureDriver.matches_target({"kind": "vegetation", "subclass": "", "source_name": "Other"}, wood_target)).is_false()
+	assert_bool(CaptureDriver.matches_target({"kind": "water", "subclass": "lake"}, {"kind": "water", "subclass": "river"})).is_false()
+
+
+## T-155 Part C: the selection check's margin is positive when the selection moves a pixel toward the selection colour, zero when it does
+## not move it, and negative when it moves it away.
+func test_the_selection_margin_is_positive_toward_the_selection_colour_and_zero_when_unchanged() -> void:
+	var plain := Color(0.2, 0.4, 0.2)
+	var toward := plain.lerp(ContextMaterials.SELECT_COLOUR, 0.5)
+	assert_float(CaptureDriver.tint_margin(plain, toward)).is_greater(0.05)
+	assert_float(CaptureDriver.tint_margin(plain, plain)).is_equal_approx(0.0, 1e-9)
+	var away := plain.lerp(Color(0.0, 0.0, 1.0), 0.5)
+	assert_float(CaptureDriver.tint_margin(plain, away)).is_less(0.0)

@@ -587,6 +587,15 @@ The fix round makes these changes.
      - the swap on an MSAA change;
      - the shadow switch.
    - **Captures:** X-ray and 50 % opacity at MSAA 4× and with MSAA off, judged side by side.
+   - **Dated note, 2026-12-08 (T-155 C fix 4):** the "depth drawn as opaque" rule above does not hold under A2C for a shader
+     that writes ALPHA. Under MSAA, A2C draws such a shader in the transparent pass, where it writes no depth unless it asks
+     for it, so a farther surface is painted over a nearer one. The context shaders (surfaces, trees and water) therefore use
+     `render_mode depth_draw_always;`. The terrain, drape and sleeper shaders keep the opaque mode in the source.
+   - **Dated note, 2026-12-09 (T-155 C fix 5, F87 fixed):** the terrain, drape and sleeper shaders had the same defect,
+     so under MSAA the water in front of the sleepers hid them at MSAA 4. `TerrainMaterial.flavour` now rewrites
+     `render_mode depth_draw_opaque;` to `render_mode depth_draw_always, alpha_to_coverage;` in the MSAA flavour, so every
+     see-through shader (terrain, drape, sleepers, context surfaces, trees, water) writes depth on its covered samples.
+     The fallback flavour keeps each shader's own mode. Pinned in `test_xray.gd` for every shader.
 4. **Test gaps:**
    - the orbit focus with a non-zero pan offset (or have `update()` call `focus_point()`, so the two cannot
      differ);

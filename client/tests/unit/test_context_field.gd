@@ -108,6 +108,19 @@ func _field_at_camera(max_tiles: int) -> ContextField:
 func after_test() -> void:
 	if _had_base:
 		Origin.set_base_point(_saved_base.x, _saved_base.y, _saved_base.z)
+	Session.set_context_data_sources([] as Array[Dictionary])
+
+
+## Leaving the tree withdraws the field's sources from the Session, so a freed field credits nothing.
+func test_leaving_the_tree_withdraws_the_context_sources_from_the_session() -> void:
+	var field: ContextField = ContextField.new()
+	add_child(field)
+	var entry := {"source_id": "withdrawn", "kind": "water", "name": "Withdrawn", "attribution": "", "notices": PackedStringArray(), "licence": "", "overlay_index": -1}
+	Session.set_context_data_sources([entry] as Array[Dictionary])
+	assert_int(Session.data_sources().size()).is_equal(1)
+	remove_child(field)
+	field.free()
+	assert_array(Session.data_sources()).is_empty()
 
 
 ## The cap counts each kind alone: one building and one water tile are both selected at a cap of one per kind.
@@ -452,3 +465,105 @@ func test_a_tree_the_budget_refused_says_so_in_place_of_its_height_and_count() -
 	assert_int(rows.size()).is_equal(1)
 	assert_str(String(rows[0]["key"])).is_equal("budget")
 	assert_str(rows[0]["text"]).is_equal(InspectorPanel.BUDGET_TEXT)
+
+
+# --- Part C: the attribution entries, the attached sources, the statistics and the settled state ----------------------------------
+
+static func _source(id: String, kind: String, format: String, licence: String = "", attribution: String = "") -> Dictionary:
+	return {"id": id, "kind": kind, "name": "Source " + id, "format_id": format, "attribution": attribution, "licence": licence}
+
+
+func test_the_entry_of_an_osm_source_carries_the_client_copyright_link_and_no_other_source_does() -> void:
+	var sources: Array[Dictionary] = [
+		_source("osm", "buildings", "osm-xml", "ODbL", "Synthetic sample"),
+		_source("zab", "vegetation", "geojson", "CC BY 4.0", "ČÚZK"),
+	]
+	var entries := ContextField.source_entries(["osm", "zab"], sources)
+	assert_int(entries.size()).is_equal(2)
+	assert_str(String(entries[0]["link"])).is_equal("https://www.openstreetmap.org/copyright")
+	assert_str(String(entries[0]["name"])).is_equal("Source osm")
+	assert_str(String(entries[0]["licence"])).is_equal("ODbL")
+	assert_bool(entries[1].has("link")).is_false()
+
+
+func test_a_source_that_is_not_osm_has_no_link_even_when_its_licence_or_attribution_names_a_url() -> void:
+	var sources: Array[Dictionary] = [_source("other", "water", "geojson", "see https://www.openstreetmap.org/copyright", "https://example.invalid/credit")]
+	var entries := ContextField.source_entries(["other"], sources)
+	assert_int(entries.size()).is_equal(1)
+	assert_bool(entries[0].has("link")).is_false()
+	assert_int(int(entries[0]["overlay_index"])).is_equal(-1)
+
+
+func test_a_terrain_or_imagery_source_is_not_a_context_entry_and_an_unattached_one_is_left_out() -> void:
+	var sources: Array[Dictionary] = [_source("t", "terrain", "landxml-surface"), _source("i", "imagery", "geotiff"), _source("b", "buildings", "geojson")]
+	var entries := ContextField.source_entries(["t", "i", "b"], sources)
+	assert_int(entries.size()).is_equal(1)
+	assert_str(String(entries[0]["source_id"])).is_equal("b")
+	assert_array(ContextField.source_entries([], sources)).is_empty()
+
+
+func test_the_attached_source_ids_are_those_of_the_attached_tiles_each_once() -> void:
+	var field := _field_at_camera(4)
+	var one: ContextTile = auto_free(ContextTile.new())
+	one.setup("buildings", 0, 0, 1, Vector3.ZERO, [{"source_id": "a"}, {"source_id": "b"}])
+	var two: ContextTile = auto_free(ContextTile.new())
+	two.setup("water", 1, 0, 1, Vector3.ZERO, [{"source_id": "b"}, {"source_id": "w"}])
+	field._tiles[ContextField.key_of("buildings", 0, 0)] = one
+	field._tiles[ContextField.key_of("water", 1, 0)] = two
+	assert_array(field.attached_source_ids()).is_equal(["a", "b", "w"])
+
+
+func test_the_statistics_count_the_tiles_their_cells_and_their_long_surfaces() -> void:
+	var field := _field_at_camera(4)
+	var tile: ContextTile = auto_free(ContextTile.new())
+	tile.long_surfaces = 2
+	field._tiles[ContextField.key_of("vegetation", 0, 0)] = tile
+	var stats := field.statistics()
+	assert_int(int(stats["tiles"])).is_equal(1)
+	assert_int(int(stats["cells"])).is_equal(0)
+	assert_int(int(stats["long_surfaces"])).is_equal(2)
+
+
+func test_a_field_not_yet_listed_is_not_settled_and_one_with_nothing_wanted_is_settled() -> void:
+	var field := _field_at_camera(4)
+	assert_bool(field.settled()).is_false()
+	field._relist_wanted = false
+	assert_bool(field.settled()).is_true()
+	var key := ContextField.key_of("buildings", 0, 0)
+	field._listed = {key: _entry(Vector3(0, 0, 0))}
+	field._selected = {key: true}
+	assert_bool(field.settled()).is_false()
+	field._pending[key] = true
+	assert_bool(field.settled()).is_false()
+	field._pending = {}
+	var attached: ContextTile = auto_free(ContextTile.new())
+	attached.digest = "d"
+	field._tiles[key] = attached
+	assert_bool(field.settled()).is_true()
+	attached.digest = "old"
+	assert_bool(field.settled()).is_false()
+
+
+static func _named_source(id: String, name: String) -> Dictionary:
+	return {"id": id, "name": name, "kind": "buildings", "attribution": "", "licence": "", "format_id": ""}
+
+
+## F04: a source renamed while its tiles are attached is credited under its new name on the next publish of the source list change.
+func test_a_source_renamed_while_its_tiles_are_attached_is_credited_under_its_new_name() -> void:
+	var field: ContextField = auto_free(ContextField.new())
+	var tile: ContextTile = auto_free(ContextTile.new())
+	tile.setup("buildings", 0, 0, 1, Vector3.ZERO, [{"source_id": "src-a"}])
+	field._tiles[ContextField.key_of("buildings", 0, 0)] = tile
+	# The field is not in the tree, so its _ready does not connect it: the test connects the handler and emits the bus signal.
+	EventBus.source_list_changed.connect(field._on_source_list_changed)
+	Session._sources.assign([_named_source("src-a", "Old name")])
+	EventBus.source_list_changed.emit()
+	assert_bool(field._sources_dirty).is_true()
+	field._publish_sources()
+	assert_str(String(Session.data_sources()[0]["name"])).is_equal("Old name")
+	Session._sources.assign([_named_source("src-a", "New name")])
+	EventBus.source_list_changed.emit()
+	field._publish_sources()
+	assert_str(String(Session.data_sources()[0]["name"])).is_equal("New name")
+	EventBus.source_list_changed.disconnect(field._on_source_list_changed)
+	Session._sources.clear()

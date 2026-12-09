@@ -513,6 +513,48 @@ func test_the_refusal_message_clears_when_every_source_of_the_kind_is_hidden() -
 	assert_bool(await _wait_until(func() -> bool: return _statuses.back() == "")).is_true()
 
 
+## T-155 Part C: the attached tiles credit their sources in the Session list, each once and with no OpenStreetMap link (the sources are
+## GeoJSON), and freeing the tiles drops the credit.
+func test_the_attached_sources_are_credited_in_the_session_list_and_the_credit_goes_when_the_tiles_are_freed() -> void:
+	await _open_project()
+	assert_bool(await Session.fetch_sources()).is_true()
+	await _start_field()
+	assert_bool(await _wait_until(func() -> bool: return _field.attached_count() == 2)).is_true()
+	assert_bool(await _wait_until(func() -> bool: return Session.data_sources().size() == 2)).is_true()
+	var expected := Array(_source_ids)
+	expected.sort()
+	var ids: Array = []
+	for entry: Dictionary in Session.data_sources():
+		ids.append(String(entry["source_id"]))
+		assert_str(String(entry["kind"])).is_equal("buildings")
+		assert_bool(entry.has("link")).is_false()
+	assert_array(ids).is_equal(expected)
+	assert_array(_field.attached_source_ids()).contains_exactly_in_any_order(expected)
+	_field._apply_listing({})
+	assert_bool(await _wait_until(func() -> bool: return Session.data_sources().is_empty())).is_true()
+
+
+## F04: a source renamed while its tiles are attached is credited under its new name once the source list change is emitted on the bus.
+func test_a_renamed_source_is_credited_under_its_new_name_once_the_source_list_changes() -> void:
+	await _open_project()
+	assert_bool(await Session.fetch_sources()).is_true()
+	await _start_field()
+	assert_bool(await _wait_until(func() -> bool: return Session.data_sources().size() == 2)).is_true()
+	var renamed := String(Session.data_sources()[0]["source_id"])
+	for source: Dictionary in Session._sources:
+		if String(source.get("id", "")) == renamed:
+			source["name"] = "Renamed credit"
+	EventBus.source_list_changed.emit()
+	assert_bool(await _wait_until(func() -> bool: return _credit_name(renamed) == "Renamed credit")).is_true()
+
+
+func _credit_name(source_id: String) -> String:
+	for entry: Dictionary in Session.data_sources():
+		if String(entry["source_id"]) == source_id:
+			return String(entry["name"])
+	return ""
+
+
 func _replaced(tile: Vector3i, digest: String) -> bool:
 	var current := _field.tile_at(tile)
 	return current != null and current.digest != digest

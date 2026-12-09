@@ -29,6 +29,32 @@ const _OVER_60HZ_MS := 16.7
 const _OVER_30HZ_MS := 33.3
 ## A shot of a scene that imports terrain waits this long at most for the terrain to settle (T-135 Part B).
 const TERRAIN_SETTLE_TIMEOUT_S := 60.0
+## The MultiMesh readback compares this many instances of each cell node with the tile's data, exactly (T-155 Part C).
+const READBACK_SAMPLES := 50
+## The selection check passes when the selected pixel is at least this much nearer the selection colour, in RGB distance (0..1 units).
+const TINT_MARGIN := 0.05
+## The grid, in pixels, on which the selection check looks for the objects of a target.
+const TINT_STEP_PX := 24
+## A target tries at most this many candidate pixels, nearest the picture's centre first, before it fails.
+const TINT_CANDIDATES := 8
+## The camera of a target's pose is still when its global transform has not changed for this many frames ...
+const TINT_STILL_FRAMES := 10
+## ... and the wait for that is at most this long, in seconds, before it is an error.
+const TINT_STILL_TIMEOUT_S := 10.0
+## The context field must settle for a check camera within this many seconds, or the check fails.
+const TINT_SETTLE_TIMEOUT_S := 20.0
+## The objects the selection check selects, by what the picker reports for them: the tile kind and, where the source gives one, the subclass
+## (a GeoJSON source has none, so a woodland is named by its source). `instance` true is a tree, never a surface (S1). Each target's free
+## check-camera pose is its shot's `tint_poses` entry. Names match the scenario's imports (T-155 Part C).
+const TINT_TARGETS: Array[Dictionary] = [
+	{"label": "wood_tree", "kind": "vegetation", "source_name": "Synthetic woods", "instance": true},
+	{"label": "building", "kind": "buildings", "source_name": "Synthetic buildings"},
+	{"label": "row_tree", "kind": "vegetation", "subclass": "tree_row"},
+	{"label": "lake", "kind": "water", "subclass": "lake"},
+	{"label": "river", "kind": "water", "subclass": "river"},
+]
+## The water checks whose passing frame is saved beside the shot as `<shot>_check_<label>.png` (T-155 C fix 4).
+const WATER_CHECK_FRAMES: Array[String] = ["lake", "river"]
 const _MAIN := preload("res://scene/main.gd")
 
 var _main: Node
@@ -37,6 +63,8 @@ var _out_dir := ""
 var _scene_is_ready := false
 var _shell: UiShell
 var _background := Color.BLACK
+## The frame the last [method _colour_at] read came from (T-155 C fix 4), kept for the water checks' PNGs.
+var _last_frame: Image = null
 ## T-145 B: the absolute path of the temporary `.coypub` a `round_trip` saves to and reopens (under `user://`, outside the
 ## repository), removed when the run ends.
 var _round_trip_file := ""
@@ -44,7 +72,11 @@ var _round_trip_file := ""
 var _manifest_shots: Array[Dictionary] = []
 var _manifest_perf: Variant = null
 var _manifest_perf_baseline: Variant = null
+## The PASS or FAIL lines of the context checks (T-155 Part C), one per check and context shot.
+var _manifest_checks: Array[Dictionary] = []
 var _errors: Array[String] = []
+## Things the run recovered from, which do not fail it (T-155 C fix 4): printed as `capture: WARNING` and listed in the manifest.
+var _warnings: Array[String] = []
 ## Reasons the run did not do something it was asked for, without failing: an unset variable, or an import whose
 ## provider could not be reached (T-135 Part C). Printed as `skipped: ...` and listed in the manifest.
 var _skipped: Array[String] = []
@@ -316,14 +348,23 @@ func _capture_shot(shot: Dictionary) -> void:
 	if shot.has("focus_station_m"):
 		camera_manager.focus_station(shot["focus_station_m"])
 	_activate_afresh(camera_manager, _mode_of(shot["camera"]))
+	# T-155 C fix 4: an orbit shot may name its view (yaw, pitch, distance) through the rig's own setter, before any drag is applied.
+	if shot.has("orbit_view"):
+		var view: Dictionary = shot["orbit_view"]
+		var rig := camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
+		rig.set_view(float(view["yaw"]), float(view["pitch"]), float(view["distance_m"]))
 	if shot.has("orbit_zoom_notches") or shot.has("orbit_drag_px"):
 		await _drive_orbit(shot.get("orbit_zoom_notches", 0), shot.get("orbit_drag_px", Vector2.ZERO))
 	await _frames(shot["settle_frames"])
 	await _wait_for_terrain(shot["name"])
+	await _wait_for_context(String(shot["name"]))
 	if shot.get("bottom_tab", "timeline") == "profile":
 		await _wait_for_profile(String(shot["name"]))
 	if shot.has("pointer"):
 		await _point_at(shot["pointer"])
+	# T-155 C fix 5: the settle frames and the waits after the pose can close the popover, so it is checked again just before the grab.
+	if shot.get("dialog", "") == "data_sources":
+		await _ensure_data_sources_popover(String(shot["name"]), Vector2i(shot.get("dialog_offset_px", Vector2.ZERO)))
 	await RenderingServer.frame_post_draw
 
 	var entry := {
@@ -380,10 +421,16 @@ func _capture_shot(shot: Dictionary) -> void:
 	entry["image_size"] = [image.get_width(), image.get_height()]
 	if shot["camera"] == "orbit":
 		var orbit := camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
+		entry["orbit_yaw"] = orbit.yaw()
 		entry["orbit_pitch"] = orbit.pitch()
 		entry["orbit_distance_m"] = orbit.distance()
 		# The camera looks at the focus, so it is above it when its view direction points downward.
 		entry["camera_above_focus"] = -orbit.camera().global_transform.basis.z.y < 0.0
+	# The checks move the camera to each target's pose and back, so they run before the frame timing, which then times the shot's own pose.
+	if shot.get("context_checks", false):
+		await _run_context_checks(shot, viewport)
+	if shot.has("frame_s"):
+		entry["frame_stats"] = await _time_frames(float(shot["frame_s"]), String(shot["name"]))
 	_manifest_shots.append(entry)
 	var problem := Scenario.frame_problem(stats.x, stats.y, fraction)
 	if not problem.is_empty():
@@ -397,6 +444,289 @@ func _capture_shot(shot: Dictionary) -> void:
 		"capture: %s  scene_fraction=%.4f luma_mean=%.3f luma_std=%.3f"
 		% [entry["file"], fraction, stats.x, stats.y]
 	)
+
+
+## T-155 Part C: a shot of a scene that imports sources waits until the context field has settled: every tile the selection wants is
+## attached or refused, and nothing is in flight. Records a failure after [constant TERRAIN_SETTLE_TIMEOUT_S].
+func _wait_for_context(shot_name: String) -> void:
+	if _scenario.imports.is_empty():
+		return
+	var field: ContextField = _main.context_field()
+	var deadline := Time.get_ticks_msec() + int(TERRAIN_SETTLE_TIMEOUT_S * 1000.0)
+	while not field.settled():
+		if Time.get_ticks_msec() > deadline:
+			_errors.append("shot '%s': the context did not settle within %.0f s" % [shot_name, TERRAIN_SETTLE_TIMEOUT_S])
+			return
+		await get_tree().process_frame
+	await _frames(3)
+
+
+## T-155 Part C: plays the timeline for `seconds` and returns the frame-time statistics of those frames, timed with vsync off as a perf
+## block is. Taken after a shot's picture is saved, so each camera reports its own frame times beside its PNG.
+func _time_frames(seconds: float, shot_name: String) -> Dictionary:
+	var playback: PlaybackController = _main.playback()
+	playback.set_rate(Scenario.DEFAULT_PERF_RATE)
+	playback.play()
+	var vsync_before := DisplayServer.window_get_vsync_mode()
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	await _frames(10)
+	_frame_ms.clear()
+	_last_frame_usec = 0
+	_recording_frames = true
+	var end_msec := Time.get_ticks_msec() + int(seconds * 1000.0)
+	while Time.get_ticks_msec() < end_msec:
+		await get_tree().process_frame
+	_recording_frames = false
+	playback.pause()
+	DisplayServer.window_set_vsync_mode(vsync_before)
+	var stats := frame_stats(_frame_ms)
+	print(
+		"capture: %s frames %d  p50=%.2f p95=%.2f p99=%.2f max=%.2f ms"
+		% [shot_name, stats["frames"], stats["p50_ms"], stats["p95_ms"], stats["p99_ms"], stats["max_ms"]]
+	)
+	if int(stats["frames"]) == 0:
+		_errors.append("shot '%s': no frames were timed" % shot_name)
+	return stats
+
+
+## T-155 Part C: the two permanent checks of a context shot, taken after its picture is saved so the selection they make does not reach
+## the picture: the MultiMesh readback, then the selection tint. Each writes a PASS or FAIL line into the manifest.
+func _run_context_checks(shot: Dictionary, viewport: SubViewport) -> void:
+	var shot_name := String(shot["name"])
+	var field: ContextField = _main.context_field()
+	var playback: PlaybackController = _main.playback()
+	var time_before := playback.time()
+	var readback := field.readback_check(READBACK_SAMPLES)
+	_record_check("multimesh_readback", shot_name, int(readback["checked"]) > 0 and int(readback["mismatches"]) == 0, readback)
+	var tint: Dictionary = await _check_tint(shot, field, viewport)
+	_record_check("selection_tint", shot_name, bool(tint["passed"]), {"targets": tint["targets"]})
+	# Back to the shot's own time, so the frame timing that follows times the shot's pose.
+	playback.pause()
+	playback.seek(time_before)
+	await _wait_for_still(field, shot_name)
+
+
+## Writes one check into the manifest and prints it. A failed check is an error, so the capture exits 1.
+func _record_check(check: String, shot_name: String, passed: bool, details: Dictionary) -> void:
+	var entry := details.duplicate(true)
+	entry["name"] = check
+	entry["shot"] = shot_name
+	entry["status"] = "PASS" if passed else "FAIL"
+	_manifest_checks.append(entry)
+	print("capture: check %s %s %s" % [check, entry["status"], JSON.stringify(details)])
+	if not passed:
+		_errors.append("shot '%s': check %s failed" % [shot_name, check])
+
+
+## T-155 Part C, the selection tint: for each target, the first pixel on the grid whose pick is that object is read unselected, then with the
+## object selected as the Inspector selects it. Returns `{passed, targets}`; a target no pixel of the grid picks fails.
+func _check_tint(shot: Dictionary, field: ContextField, viewport: SubViewport) -> Dictionary:
+	var shot_name := String(shot["name"])
+	var poses: Dictionary = shot.get("tint_poses", {})
+	var table: AlignmentTable = await Session.fetch_alignment_table(_main.playback().alignment_id())
+	var shot_camera := field.pick_camera()
+	var targets: Array[Dictionary] = []
+	var passed := true
+	for target: Dictionary in TINT_TARGETS:
+		var label := String(target["label"])
+		if not poses.has(label) or table == null or shot_camera == null:
+			var missing := "a tint pose for %s (poses named: %s)" % [label, str(poses.keys())]
+			if table == null:
+				missing = "frame table for alignment %s" % _main.playback().alignment_id()
+			elif shot_camera == null:
+				missing = "the shot camera"
+			_errors.append("shot '%s': no %s" % [shot_name, missing])
+			targets.append({"label": label, "passed": false, "error": missing})
+			passed = false
+			continue
+		var pose: Dictionary = poses[label]
+		var check := _check_camera(pose, table, viewport)
+		field.set_camera(check)
+		check.make_current()
+		# The field must be settled for this camera, and the camera still, before the grid is read.
+		var still: bool = await _wait_for_still(field, shot_name)
+		var settled := false
+		if still:
+			settled = await _wait_for_settled(field, shot_name)
+		var result := {"label": label, "pose": pose.duplicate(), "settled": settled}
+		if settled:
+			result.merge(await _select_target(target, field, viewport))
+			if bool(result["passed"]) and WATER_CHECK_FRAMES.has(label):
+				_save_check_frame(shot_name, label)
+		else:
+			result["passed"] = false
+		field.set_camera(shot_camera)
+		shot_camera.make_current()
+		check.queue_free()
+		targets.append(result)
+		passed = passed and bool(result["passed"])
+	return {"passed": passed, "targets": targets}
+
+
+## A dedicated check camera for `pose`, placed in the viewport's world with the shot camera's lens. Its transform comes from the
+## frame table alone ([method tint_pose_points]), so it does not follow the train and is not damped.
+func _check_camera(pose: Dictionary, table: AlignmentTable, viewport: SubViewport) -> Camera3D:
+	var camera := Camera3D.new()
+	camera.fov = _main.context_field().pick_camera().fov
+	viewport.add_child(camera)
+	var points := tint_pose_points(table, pose)
+	camera.global_position = points[0]
+	camera.look_at(points[1], Vector3.UP)
+	return camera
+
+
+## The eye and the aim point of a check pose, in the project's world coordinates: the eye at the pose's station, `lateral_m` to the
+## left of travel and `height_m` above the track; the aim at the target station, `target_lateral_m` and `target_height_m`. The
+## track's own frame (position and rotation, from the frame table) gives the left and up directions.
+static func tint_pose_points(table: AlignmentTable, pose: Dictionary) -> Array[Vector3]:
+	var eye := _frame_point(table, float(pose["station_m"]), float(pose["lateral_m"]), float(pose["height_m"]))
+	var aim := _frame_point(table, float(pose["target_station_m"]), float(pose["target_lateral_m"]), float(pose["target_height_m"]))
+	return [eye, aim]
+
+
+## A point at `station`, `lateral` metres to the left of the track's travel and `height` metres above it, from the frame's rotation
+## (the body's X is to the right, Y up).
+static func _frame_point(table: AlignmentTable, station: float, lateral: float, height: float) -> Vector3:
+	var sample := table.sample(station)
+	var left := sample.rotation * Vector3(-1.0, 0.0, 0.0)
+	var up := sample.rotation * Vector3.UP
+	return sample.position + left * lateral + up * height
+
+
+## Waits until the context field has nothing in flight for the camera it is set to: no listing, no tile request, no job, no ready
+## tile, and every tile the selection wants attached or refused. True when it settles; false after TINT_SETTLE_TIMEOUT_S, which
+## records an error.
+func _wait_for_settled(field: ContextField, shot_name: String) -> bool:
+	var deadline := Time.get_ticks_msec() + int(TINT_SETTLE_TIMEOUT_S * 1000.0)
+	while not field.settled():
+		if Time.get_ticks_msec() > deadline:
+			_errors.append("shot '%s': the context field did not settle within %.0f s" % [shot_name, TINT_SETTLE_TIMEOUT_S])
+			return false
+		await get_tree().process_frame
+	return true
+
+
+## One target's selection at the current pose: its candidate pixels nearest the picture's centre first, each read unselected and
+## selected, up to TINT_CANDIDATES that are not the clear colour. The target passes at the first candidate whose margin is at least
+## TINT_MARGIN. Returns `{passed, candidates, tried, found, margins, margin, screen, plain, selected}`: `margins` is the margin of each
+## candidate tried, and the last four are only there when it passes.
+func _select_target(target: Dictionary, field: ContextField, viewport: SubViewport) -> Dictionary:
+	var candidates := _tint_candidates(target, field, viewport.size)
+	var result := {"candidates": candidates.size(), "tried": 0, "found": not candidates.is_empty(), "passed": false, "margins": []}
+	for spot: Dictionary in candidates:
+		if int(result["tried"]) >= TINT_CANDIDATES or bool(result["passed"]):
+			break
+		var point: Vector2 = spot["screen"]
+		var plain: Color = await _colour_at(viewport, point)
+		if _is_clear(plain):
+			continue
+		result["tried"] = int(result["tried"]) + 1
+		Session.select_context_object(spot["info"])
+		field.set_highlight(spot["key"], int(spot["object"]))
+		var selected: Color = await _colour_at(viewport, point)
+		field.clear_highlight()
+		Session.selection().clear()
+		var margin := tint_margin(plain, selected)
+		result["margins"].append(snappedf(margin, 0.001))
+		if margin >= TINT_MARGIN:
+			# Overwrite: `passed` is already false here, and merge keeps existing keys unless told otherwise.
+			result.merge({
+				"passed": true, "margin": margin, "screen": [point.x, point.y],
+				"plain": [plain.r, plain.g, plain.b], "selected": [selected.r, selected.g, selected.b],
+			}, true)
+	return result
+
+
+## The grid points (every TINT_STEP_PX pixels) whose pick is the target's object, nearest the picture's centre first. Each is
+## `{screen, key, object, info, distance}`. A target that names an instance takes only a tree (S1).
+func _tint_candidates(target: Dictionary, field: ContextField, size: Vector2i) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	var centre := Vector2(size) * 0.5
+	var y := TINT_STEP_PX
+	while y < size.y:
+		var x := TINT_STEP_PX
+		while x < size.x:
+			var hit := field.pick_at(Vector2(x, y))
+			if not hit.is_empty() and _hit_is_target(hit, target):
+				var point := Vector2(x, y)
+				found.append({
+					"screen": point, "key": hit["key"], "object": hit["object"], "info": hit["info"],
+					"distance": point.distance_to(centre),
+				})
+			x += TINT_STEP_PX
+		y += TINT_STEP_PX
+	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["distance"]) < float(b["distance"]))
+	return found
+
+
+## Whether a pick `hit` is the target's object: its summary matches, and an instance target takes a tree only.
+static func _hit_is_target(hit: Dictionary, target: Dictionary) -> bool:
+	if bool(target.get("instance", false)) and not bool(hit.get("instance", false)):
+		return false
+	return matches_target(hit["info"], target)
+
+
+## Whether a pixel is the clear colour of the scene (the background of its environment).
+func _is_clear(colour: Color) -> bool:
+	return absf(colour.r - _background.r) + absf(colour.g - _background.g) + absf(colour.b - _background.b) < 0.01
+
+
+## Waits until the camera's global transform has not changed for TINT_STILL_FRAMES frames: true when it has, false after
+## TINT_STILL_TIMEOUT_S, which records an error.
+func _wait_for_still(field: ContextField, shot_name: String) -> bool:
+	var camera := field.pick_camera()
+	if camera == null or not is_instance_valid(camera):
+		_errors.append("shot '%s': no camera to wait on for the selection check" % shot_name)
+		return false
+	var deadline := Time.get_ticks_msec() + int(TINT_STILL_TIMEOUT_S * 1000.0)
+	var last := camera.global_transform
+	var still := 0
+	while still < TINT_STILL_FRAMES:
+		if Time.get_ticks_msec() > deadline:
+			_errors.append("shot '%s': the camera did not settle within %.0f s" % [shot_name, TINT_STILL_TIMEOUT_S])
+			return false
+		await get_tree().process_frame
+		var now := camera.global_transform
+		still = still + 1 if now.is_equal_approx(last) else 0
+		last = now
+	return true
+
+
+## The colour of the rendered pixel at `point` in the world viewport, after two frames so a selection has been drawn.
+func _colour_at(viewport: SubViewport, point: Vector2) -> Color:
+	await _frames(2)
+	await RenderingServer.frame_post_draw
+	var image := viewport.get_texture().get_image()
+	_last_frame = image
+	if image == null:
+		return Color.BLACK
+	return image.get_pixelv(Vector2i(point))
+
+
+## T-155 C fix 4: writes the frame the last pixel read came from, as `<shot>_check_<label>.png` beside the shot. A water check's passing
+## frame is the one its selected pixel was read from, so the picture shows the selected water.
+func _save_check_frame(shot_name: String, label: String) -> void:
+	var path := _out_dir.path_join("%s_check_%s.png" % [shot_name, label])
+	if _last_frame == null or _last_frame.save_png(path) != OK:
+		_errors.append("shot '%s': could not save the %s check frame to %s" % [shot_name, label, path])
+
+
+## True when a picked object's `info` (the picker's summary, with `kind` and `source_name`) is the kind, subclass or source a target names.
+## A key the target does not name is not checked.
+static func matches_target(info: Dictionary, target: Dictionary) -> bool:
+	for key: String in ["kind", "subclass", "source_name"]:
+		if target.has(key) and String(info.get(key, "")) != String(target[key]):
+			return false
+	return true
+
+
+## How much nearer `selected` is to the selection colour than `plain`, in RGB distance (0..1 units): positive when the selection moves the
+## pixel toward [constant ContextMaterials.SELECT_COLOUR].
+static func tint_margin(plain: Color, selected: Color) -> float:
+	var target := Vector3(ContextMaterials.SELECT_COLOUR.r, ContextMaterials.SELECT_COLOUR.g, ContextMaterials.SELECT_COLOUR.b)
+	var before := Vector3(plain.r, plain.g, plain.b).distance_to(target)
+	var after := Vector3(selected.r, selected.g, selected.b).distance_to(target)
+	return before - after
 
 
 func _record_perf(block: Dictionary, playback: PlaybackController) -> void:
@@ -418,10 +748,19 @@ func _record_perf(block: Dictionary, playback: PlaybackController) -> void:
 		_manifest_perf["profile_window_m"] = _shell.profile_panel().window_width_m()
 
 
+## Whether the scenario imports terrain or imagery, the sources a terrain field shows. A scenario that imports only context sources
+## (buildings, vegetation, water) has no terrain field to settle, so its shots do not wait on one (B1).
+func _imports_terrain() -> bool:
+	for item: Dictionary in _scenario.imports:
+		if String(item.get("kind", "")) in ["terrain", "imagery"]:
+			return true
+	return false
+
+
 ## T-135 Part B: a shot of a scene that imports terrain waits until the terrain field has settled, every selected tile
 ## attached and draped with the current imagery. Records a failure after [constant TERRAIN_SETTLE_TIMEOUT_S].
 func _wait_for_terrain(shot_name: String) -> void:
-	if _scenario.imports.is_empty():
+	if not _imports_terrain():
 		return
 	var field := _terrain_field()
 	if field == null:
@@ -664,6 +1003,20 @@ func _pose_ui(block: Dictionary, shot_name := "") -> void:
 		await _drive_import_dialog(shot_name, block["import_dialog"])
 	_shell.show_capture_text(block.get("overlay_text", ""))
 	await _frames(3)
+	if block.get("dialog", "") == "data_sources":
+		await _ensure_data_sources_popover(shot_name, Vector2i(block.get("dialog_offset_px", Vector2.ZERO)))
+
+
+## T-155 C fix 4: a `data_sources` block is the Data sources popover, so its picture needs the popover visible after its frames. When it is
+## not, it is opened once more, and that is a warning; when it is still not visible, the block is an error.
+func _ensure_data_sources_popover(shot_name: String, offset: Vector2i) -> void:
+	if _shell.data_sources_popover().visible:
+		return
+	_warnings.append("shot '%s': the Data sources popover was not visible after its frames; it was opened again" % shot_name)
+	_shell.show_dialog(&"data_sources", offset)
+	await _frames(3)
+	if not _shell.data_sources_popover().visible:
+		_errors.append("shot '%s': the Data sources popover is not visible" % shot_name)
 
 
 ## T-143: the Details of the Inspector for a shot. They are open when the block asks for them, and closed otherwise, so a shot does not
@@ -834,6 +1187,8 @@ func _finish() -> void:
 		_shell.set_chrome_visible(true)
 	for problem in _errors:
 		printerr("capture: ERROR %s" % problem)
+	for warning in _warnings:
+		print("capture: WARNING %s" % warning)
 	var manifest := {
 		"scenario": _scenario.scenario_name if _scenario != null else "",
 		"godot": _godot_version(),
@@ -843,7 +1198,9 @@ func _finish() -> void:
 		"shots": _manifest_shots,
 		"perf": _manifest_perf,
 		"perf_baseline": _manifest_perf_baseline,
+		"checks": _manifest_checks,
 		"skipped": _skipped,
+		"warnings": _warnings,
 		"errors": _errors,
 	}
 	if not _round_trip_file.is_empty():

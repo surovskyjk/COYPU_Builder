@@ -207,7 +207,7 @@ currently compensates with an `orbit_drag_px` of `[0, -300]` on its first orbit 
 
 - `_pitch` is the camera's **elevation above the horizontal plane through the focus**: positive means
   above. The default is `+0.35` rad.
-- The elevation is clamped to `[0.02, _PITCH_LIMIT]`, so the camera never drops below the focus plane. Once
+- The elevation is clamped to `[0.02, MAX_PITCH]`, so the camera never drops below the focus plane. Once
   M3 adds terrain, a view from below the ground shows nothing.
 - Dragging the mouse up still increases elevation, so the view becomes more top-down; keep today's drag
   direction. State the convention in the class doc comment.

@@ -63,7 +63,9 @@ constraints are cheap to respect now and expensive to retrofit.
 - **T-144:**
   - **Anti-aliasing:** MSAA is the default. TAA is optional, because it smears in VR.
   - **View modes:** they are stereo-safe, and no mode depends on a screen-space effect that breaks with two
-    views. See-through terrain (x-ray, terrain opacity) never blends or sorts.
+    views. See-through terrain (x-ray, terrain opacity) never blends, and its picture never depends on
+    draw order: every see-through shader writes depth on the samples it covers (`depth_draw_always`).
+    Amended 2026-12-09 by T-155 C (F87): under MSAA, opaque-only depth let water hide the sleepers.
     - **Under MSAA it uses alpha-to-coverage,** which is per-sample hardware coverage. Amended 2026-12-03 by
       the T-144 B review: alpha-hash alone read as coarse noise.
     - **With MSAA off it falls back to alpha-hash.**

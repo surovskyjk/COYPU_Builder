@@ -109,7 +109,7 @@ func after_test() -> void:
 func test_the_context_shader_takes_the_alpha_to_coverage_flavour_under_msaa_like_the_terrain() -> void:
 	var material := ContextMaterials.for_key("building_wall") as ShaderMaterial
 	ContextMaterials.use_coverage(true)
-	assert_bool(material.shader.code.contains("render_mode depth_draw_opaque, alpha_to_coverage;")).is_true()
+	assert_bool(material.shader.code.contains("render_mode depth_draw_always, alpha_to_coverage;")).is_true()
 	assert_bool(material.shader.code.contains("ALPHA_HASH_SCALE")).is_false()
 	assert_bool(material.shader.code.contains("ALPHA = alpha;")).is_true()
 	ContextMaterials.use_coverage(false)
@@ -299,7 +299,8 @@ func test_a_tree_is_picked_as_its_object_by_a_ray_through_its_crown() -> void:
 	var hit := tile.pick(Vector3(110.0, 1.0, 0.0), Vector3(0.0, 0.0, -1.0))
 	assert_int(int(hit["object"])).is_equal(1)
 	assert_str(String(hit["surface"])).is_equal("tree_broadleaf")
-	assert_float(float(hit["t"])).is_equal_approx(9.0, 0.0001)
+	# The ray at 1 m is at unit y 0.5, where the drawn crown's section has radius sqrt(1 - (0.12 / 0.38)^2), not the cylinder's 1 m.
+	assert_float(float(hit["t"])).is_equal_approx(10.0 - sqrt(1.0 - pow(0.12 / 0.38, 2.0)), 0.0001)
 
 
 func test_a_ray_beside_the_crown_picks_no_tree() -> void:
@@ -465,8 +466,42 @@ func test_a_camera_inside_one_crown_picks_the_second_tree_a_hundred_metres_on() 
 	# 0.2 m from the first trunk, at 1 m of height: inside its crown, so that tree is not hit.
 	var hit := tile.pick(Vector3(10.2, 1.0, -10.0), Vector3(1.0, 0.0, 0.0))
 	assert_int(int(hit["object"])).is_equal(1)
-	assert_float(float(hit["t"])).is_equal_approx(98.8, 0.0001)
-	assert_bool(is_inf(ContextTile._cylinder_hit(Vector3(10.2, 1.0, -10.0), Vector3(1.0, 0.0, 0.0), Vector3(10.0, 0.0, -10.0), 1.0, 2.0))).is_true()
+	assert_float(float(hit["t"])).is_equal_approx(110.0 - sqrt(1.0 - pow(0.12 / 0.38, 2.0)) - 10.2, 0.0001)
+	# The cylinder is only a bound: a start inside it gives 0, and the crown refuses that start (F3).
+	assert_float(ContextTile._cylinder_hit(Vector3(10.2, 1.0, -10.0), Vector3(1.0, 0.0, 0.0), Vector3(10.0, 0.0, -10.0), 1.0, 2.0)).is_equal(0.0)
+
+
+## The camera inside a tree's cylinder but outside its crown picks the trunk beside it: the reviewer's case (radius 4 m, height 10 m,
+## the camera at (2.0, 1.7, -10.0) aimed along -x). The trunk's wall at x = 0.32 m is met at t = 1.68.
+func test_a_camera_inside_a_tree_cylinder_outside_its_crown_picks_the_trunk_beside_it() -> void:
+	var tile: ContextTile = auto_free(ContextTile.new())
+	tile.setup("vegetation", 0, 0, 1, Vector3.ZERO, [{"id": "tree"}])
+	var job := _built_with_trees([_tree_set("tree_broadleaf", [_tree_row(4.0, 10.0, Vector3(0.0, 0.0, -10.0))], [0])], 1)
+	tile.set_instance_sets(job["instances"])
+	var hit := tile.pick(Vector3(2.0, 1.7, -10.0), Vector3(-1.0, 0.0, 0.0))
+	assert_int(int(hit["object"])).is_equal(0)
+	assert_bool(bool(hit["instance"])).is_true()
+	assert_float(float(hit["t"])).is_equal_approx(1.68, 0.0001)
+
+
+## F3: a camera inside a crown, aimed at the trunk beside it, picks nothing: the trunk's wall ahead does not count from inside the crown.
+func test_a_camera_inside_a_crown_aimed_at_its_own_trunk_picks_nothing() -> void:
+	var tile: ContextTile = auto_free(ContextTile.new())
+	tile.setup("vegetation", 0, 0, 1, Vector3.ZERO, [{"id": "tree"}])
+	var job := _built_with_trees([_tree_set("tree_broadleaf", [_tree_row(4.0, 10.0, Vector3(0.0, 0.0, -10.0))], [0])], 1)
+	tile.set_instance_sets(job["instances"])
+	# (1.2, 3.0, -10) is unit (0.3, 0.3, 0): inside the crown, with the trunk wall 0.88 m ahead at that height.
+	assert_dict(tile.pick(Vector3(1.2, 3.0, -10.0), Vector3(-1.0, 0.0, 0.0))).is_empty()
+
+
+## F3: a camera inside a trunk picks nothing, even with the trunk's far wall ahead.
+func test_a_camera_inside_a_trunk_picks_nothing() -> void:
+	var tile: ContextTile = auto_free(ContextTile.new())
+	tile.setup("vegetation", 0, 0, 1, Vector3.ZERO, [{"id": "tree"}])
+	var job := _built_with_trees([_tree_set("tree_broadleaf", [_tree_row(4.0, 10.0, Vector3(0.0, 0.0, -10.0))], [0])], 1)
+	tile.set_instance_sets(job["instances"])
+	# (0.1, 1.0, -10) is unit (0.025, 0.1, 0): inside the trunk (radius 0.32 m), outside the crown.
+	assert_dict(tile.pick(Vector3(0.1, 1.0, -10.0), Vector3(1.0, 0.0, 0.0))).is_empty()
 
 
 ## N02: a rotated, non-uniformly scaled basis packs into the MultiMesh buffer row by row, every one of its twelve values in place.
@@ -540,7 +575,8 @@ func test_a_ray_that_crosses_one_cluster_tests_none_of_the_other_clusters_instan
 	tile.set_instance_sets(job["instances"])
 	var hit := tile.pick(Vector3(-10.0, 1.0, -5.0), Vector3(1.0, 0.0, 0.0))
 	assert_int(int(hit["object"])).is_equal(1)
-	assert_float(float(hit["t"])).is_equal_approx(14.0, 0.0001)
+	# The crown of the tree at x = 5 m, met at its unit y 0.5 section: 15 m less that section's radius.
+	assert_float(float(hit["t"])).is_equal_approx(15.0 - sqrt(1.0 - pow(0.12 / 0.38, 2.0)), 0.0001)
 	# Three members in the crossed cluster; the two trees of the other cluster, a hundred metres off the ray, are not tested.
 	assert_int(tile.tested_instances()).append_failure_message("the pick tested %d instances, not the crossed cluster's 3" % tile.tested_instances()) \
 		.is_equal(3)
@@ -575,7 +611,8 @@ func test_a_tree_on_ground_at_minus_16_is_hit_on_its_wall_through_build_job_and_
 	tile.set_instance_sets(job["instances"])
 	var hit := tile.pick(Vector3(-10.0, -12.0, 0.0), Vector3(1.0, 0.0, 0.0))
 	assert_int(int(hit["object"])).is_equal(0)
-	assert_float(float(hit["t"])).is_equal_approx(8.0, 0.0001)
+	# At unit y 0.5 the crown's section has radius sqrt(1 - (0.12 / 0.38)^2) in unit space, 2 m in this tree's scale.
+	assert_float(float(hit["t"])).is_equal_approx(10.0 - 2.0 * sqrt(1.0 - pow(0.12 / 0.38, 2.0)), 0.0001)
 
 
 ## C06 (round 3): the same tree, straight down from (0, 10, 0): its top cap at y = -8 is met at t = 18.
@@ -601,29 +638,63 @@ func test_the_near_tree_is_picked_when_the_crossed_clusters_are_listed_far_farth
 	tile.set_instance_sets(job["instances"])
 	var hit := tile.pick(Vector3(-10.0, 1.0, -5.0), Vector3(1.0, 0.0, 0.0))
 	assert_int(int(hit["object"])).is_equal(2)
-	assert_float(float(hit["t"])).is_equal_approx(14.0, 0.0001)
+	assert_float(float(hit["t"])).is_equal_approx(15.0 - sqrt(1.0 - pow(0.12 / 0.38, 2.0)), 0.0001)
 
 
-## I04 (round 3): a camera 0.5 m outside a crown of radius 1 (1.5 m from its axis) meets its wall at t = 0.5.
-func test_a_camera_just_outside_a_crown_hits_its_wall_at_half_a_metre() -> void:
+## I04 (round 3): a camera 1.5 m from a crown's axis meets the drawn crown at its section, not the cylinder's wall at t = 0.5.
+func test_a_camera_just_outside_a_crown_hits_its_drawn_crown_at_its_section() -> void:
 	var tile: ContextTile = auto_free(ContextTile.new())
 	tile.setup("vegetation", 0, 0, 1, Vector3.ZERO, [{"id": "tree"}])
 	var job := _built_with_trees([_tree_set("tree_broadleaf", [_tree_row(1.0, 2.0, Vector3(10.0, 0.0, -10.0))], [0])], 1)
 	tile.set_instance_sets(job["instances"])
 	var hit := tile.pick(Vector3(11.5, 1.0, -10.0), Vector3(-1.0, 0.0, 0.0))
 	assert_int(int(hit["object"])).is_equal(0)
-	assert_float(float(hit["t"])).is_equal_approx(0.5, 0.0001)
+	assert_float(float(hit["t"])).is_equal_approx(1.5 - sqrt(1.0 - pow(0.12 / 0.38, 2.0)), 0.0001)
 
 
-## K10 (round 3): an off-axis ray along +x at z = -10.5 meets the crown of radius 1 at (10, 0, -10) at t = 10 - sqrt(0.75).
-func test_an_off_axis_ray_meets_a_crown_at_ten_minus_root_three_quarters() -> void:
+## K10 (round 3): an off-axis ray along +x at z = -10.5 meets the drawn crown at unit y 0.5, where the section's x half-width is
+## sqrt(section^2 - 0.5^2) with section = sqrt(1 - (0.12 / 0.38)^2).
+func test_an_off_axis_ray_meets_the_drawn_crown_section_at_its_analytic_distance() -> void:
 	var tile: ContextTile = auto_free(ContextTile.new())
 	tile.setup("vegetation", 0, 0, 1, Vector3.ZERO, [{"id": "tree"}])
 	var job := _built_with_trees([_tree_set("tree_broadleaf", [_tree_row(1.0, 2.0, Vector3(10.0, 0.0, -10.0))], [0])], 1)
 	tile.set_instance_sets(job["instances"])
 	var hit := tile.pick(Vector3(0.0, 1.0, -10.5), Vector3(1.0, 0.0, 0.0))
 	assert_int(int(hit["object"])).is_equal(0)
-	assert_float(float(hit["t"])).is_equal_approx(10.0 - sqrt(0.75), 0.0001)
+	var section := 1.0 - pow(0.12 / 0.38, 2.0)
+	assert_float(float(hit["t"])).is_equal_approx(10.0 - sqrt(section - 0.25), 0.0001)
+
+
+## F-fix3: a ray through the empty lower corner of a broadleaf's cylinder, below its crown's foot, picks no tree.
+func test_a_ray_through_the_empty_lower_corner_of_a_crown_cylinder_picks_no_tree() -> void:
+	var tile: ContextTile = auto_free(ContextTile.new())
+	tile.setup("vegetation", 0, 0, 1, Vector3.ZERO, [{"id": "tree"}])
+	var job := _built_with_trees([_tree_set("tree_broadleaf", [_tree_row(1.0, 2.0, Vector3(10.0, 0.0, -10.0))], [0])], 1)
+	tile.set_instance_sets(job["instances"])
+	# 0.2 m of height is unit y 0.1, below the crown's foot at 0.24; 0.9 m off the axis, outside the trunk. The cylinder is crossed.
+	assert_dict(tile.pick(Vector3(0.0, 0.2, -9.1), Vector3(1.0, 0.0, 0.0))).is_empty()
+	assert_int(tile.tested_instances()).is_equal(1)
+
+
+## F-fix3: a crown of radius 3 m and height 12 m is hit on its own drawn section: at 10.8 m (unit y 0.9) the section is 3 m x 0.676.
+func test_a_tree_of_radius_three_and_height_twelve_is_hit_on_its_drawn_crown() -> void:
+	var tile: ContextTile = auto_free(ContextTile.new())
+	tile.setup("vegetation", 0, 0, 1, Vector3.ZERO, [{"id": "tree"}])
+	var job := _built_with_trees([_tree_set("tree_broadleaf", [_tree_row(3.0, 12.0, Vector3(10.0, 0.0, -10.0))], [0])], 1)
+	tile.set_instance_sets(job["instances"])
+	var hit := tile.pick(Vector3(0.0, 10.8, -10.0), Vector3(1.0, 0.0, 0.0))
+	assert_int(int(hit["object"])).is_equal(0)
+	assert_float(float(hit["t"])).is_equal_approx(10.0 - 3.0 * sqrt(1.0 - pow(0.28 / 0.38, 2.0)), 0.0001)
+
+
+## F-fix3: a conifer is picked on its cone, not on its cylinder's corner near the apex.
+func test_a_ray_near_a_conifer_apex_in_its_cylinder_corner_picks_no_tree() -> void:
+	var tile: ContextTile = auto_free(ContextTile.new())
+	tile.setup("vegetation", 0, 0, 1, Vector3.ZERO, [{"id": "tree"}])
+	var job := _built_with_trees([_tree_set("tree_conifer", [_tree_row(1.0, 4.0, Vector3(10.0, 0.0, -10.0))], [0])], 1)
+	tile.set_instance_sets(job["instances"])
+	# At 3.8 m (unit y 0.95) the cone's radius is 0.0625 m; the ray is 0.7 m off the axis.
+	assert_dict(tile.pick(Vector3(0.0, 3.8, -9.3), Vector3(1.0, 0.0, 0.0))).is_empty()
 
 
 func test_the_context_tree_and_water_shaders_all_take_the_msaa_flavour_together() -> void:
@@ -638,3 +709,218 @@ func test_the_context_tree_and_water_shaders_all_take_the_msaa_flavour_together(
 	assert_bool(wall.shader.code.contains("alpha_to_coverage")).is_false()
 	assert_bool(tree.shader.code.contains("alpha_to_coverage")).is_false()
 	assert_bool(water.shader.code.contains("alpha_to_coverage")).is_false()
+
+
+# --- Part C: visibility ranges, tree cells, the long-surface rule, and the picks and tints across cells ----------------------------
+
+## A square of `side` metres on the ground at the tile's origin, as a surface of the wire.
+static func _square_spec(name: String, material: String, side: float) -> Dictionary:
+	var positions := PackedVector3Array([Vector3(0.0, 0.0, 0.0), Vector3(side, 0.0, 0.0), Vector3(side, 0.0, side), Vector3(0.0, 0.0, side)])
+	var normals := PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
+	return _spec(name, material, positions, normals, PackedInt32Array([0, 1, 2, 0, 2, 3]), PackedInt32Array([0, 6]))
+
+
+## A wood of 61 trees every 50 m along x, from the tile's origin to 3 000 m, all owned by object 0.
+static func _long_wood_set() -> Dictionary:
+	var rows: Array = []
+	var owners: Array = []
+	for k in 61:
+		rows.append(_tree_row(2.0, 6.0, Vector3(50.0 * k, 0.0, 0.0)))
+		owners.append(0)
+	return _tree_set("tree_broadleaf", rows, owners)
+
+
+func test_each_context_node_carries_its_range_with_a_tenth_as_hysteresis_and_no_fade() -> void:
+	var tile: ContextTile = auto_free(ContextTile.new())
+	tile.set_built(_built([
+		_quad_spec("walls", "building_wall"),
+		_quad_spec("roofs", "building_roof"),
+		_quad_spec("canopy_top", "canopy"),
+		_quad_spec("water", "water"),
+	]))
+	tile.set_instance_sets(_built_with_trees([_tree_set("tree_broadleaf", [_tree_row(1.0, 2.0, Vector3(5.0, 0.0, 5.0))], [0])], 1)["instances"])
+	var expected := {"walls": 2500.0, "roofs": 2500.0, "canopy_top": 3000.0, "water": 3000.0}
+	for surface_name: String in expected.keys():
+		var node := tile.mesh_instance(surface_name)
+		assert_float(node.visibility_range_end).append_failure_message(surface_name).is_equal(float(expected[surface_name]))
+		assert_float(node.visibility_range_end_margin).is_equal_approx(float(expected[surface_name]) * 0.1, 0.0001)
+		assert_float(node.visibility_range_begin).is_equal(0.0)
+		assert_int(node.visibility_range_fade_mode).is_equal(GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED)
+	var trees := tile.multimesh_instance("tree_broadleaf")
+	assert_float(trees.visibility_range_end).is_equal(1200.0)
+	assert_float(trees.visibility_range_end_margin).is_equal_approx(120.0, 0.0001)
+	assert_int(trees.visibility_range_fade_mode).is_equal(GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED)
+
+
+func test_the_range_of_each_key_is_the_table_range_and_an_unknown_key_has_none() -> void:
+	assert_float(ContextMaterials.range_of("tree_broadleaf")).is_equal(1200.0)
+	assert_float(ContextMaterials.range_of("tree_conifer")).is_equal(1200.0)
+	assert_float(ContextMaterials.range_of("shrub")).is_equal(1200.0)
+	assert_float(ContextMaterials.range_of("canopy")).is_equal(3000.0)
+	assert_float(ContextMaterials.range_of("canopy_edge")).is_equal(3000.0)
+	assert_float(ContextMaterials.range_of("building_wall")).is_equal(2500.0)
+	assert_float(ContextMaterials.range_of("building_roof")).is_equal(2500.0)
+	assert_float(ContextMaterials.range_of("water")).is_equal(3000.0)
+	assert_float(ContextMaterials.range_of("watercourse")).is_equal(3000.0)
+	assert_float(ContextMaterials.range_of("unmapped")).is_equal(0.0)
+
+
+func test_a_surface_too_long_for_its_range_has_no_end_range_and_is_counted() -> void:
+	var tile: ContextTile = auto_free(ContextTile.new())
+	tile.set_built(_built([_square_spec("lake", "water", 5000.0), _square_spec("pond", "water", 400.0)]))
+	assert_float(tile.mesh_instance("lake").visibility_range_end).is_equal(0.0)
+	assert_float(tile.mesh_instance("lake").visibility_range_end_margin).is_equal(0.0)
+	assert_float(tile.mesh_instance("pond").visibility_range_end).is_equal(3000.0)
+	assert_int(tile.long_surfaces).is_equal(1)
+
+
+func test_the_long_surface_rule_is_half_a_third_of_the_range_on_the_horizontal_half_diagonal() -> void:
+	# Half the diagonal of 1 400 m by 1 400 m is 990 m, under a third of 3 000 m; of 1 500 m by 1 500 m it is 1 060 m, over it.
+	assert_bool(ContextMaterials.is_long_surface(Vector3(1400.0, 40.0, 1400.0), 3000.0)).is_false()
+	assert_bool(ContextMaterials.is_long_surface(Vector3(1500.0, 0.0, 1500.0), 3000.0)).is_true()
+
+
+func test_a_wood_of_3_km_in_one_tile_becomes_at_least_twelve_cell_nodes_each_within_256_m() -> void:
+	var tile: ContextTile = auto_free(ContextTile.new())
+	tile.set_instance_sets(_built_with_trees([_long_wood_set()], 1)["instances"])
+	var nodes := tile.multimesh_instances("tree_broadleaf")
+	assert_int(nodes.size()).is_greater_equal(12)
+	assert_int(tile.cell_count()).is_equal(nodes.size())
+	var trees := 0
+	for node: MultiMeshInstance3D in nodes:
+		var low := Vector2(INF, INF)
+		var high := Vector2(-INF, -INF)
+		for i in node.multimesh.instance_count:
+			var at := 16 * i
+			var origin := Vector2(node.multimesh.buffer[at + 3], node.multimesh.buffer[at + 11])
+			low = Vector2(minf(low.x, origin.x), minf(low.y, origin.y))
+			high = Vector2(maxf(high.x, origin.x), maxf(high.y, origin.y))
+		trees += node.multimesh.instance_count
+		assert_bool(high.x - low.x < 256.0 and high.y - low.y < 256.0).append_failure_message("%s spans %s to %s" % [node.name, low, high]).is_true()
+	assert_int(trees).is_equal(61)
+
+
+func test_the_cells_keep_the_range_of_their_model_and_are_named_by_their_cell() -> void:
+	var tile: ContextTile = auto_free(ContextTile.new())
+	tile.set_instance_sets(_built_with_trees([_long_wood_set()], 1)["instances"])
+	var nodes := tile.multimesh_instances("tree_broadleaf")
+	assert_str(String(nodes[0].name)).is_equal("Tree Broadleaf_0_0")
+	for node: MultiMeshInstance3D in nodes:
+		assert_float(node.visibility_range_end).is_equal(1200.0)
+
+
+func test_a_selected_object_tints_the_trees_of_every_cell_of_its_wood() -> void:
+	var tile: ContextTile = auto_free(ContextTile.new())
+	tile.set_instance_sets(_built_with_trees([_long_wood_set()], 1)["instances"])
+	tile.set_selected_object(0)
+	for node: MultiMeshInstance3D in tile.multimesh_instances("tree_broadleaf"):
+		assert_int(int(node.get_instance_shader_parameter("selected_object"))).is_equal(0)
+	tile.set_selected_object(-1)
+	for node: MultiMeshInstance3D in tile.multimesh_instances("tree_broadleaf"):
+		assert_int(int(node.get_instance_shader_parameter("selected_object"))).is_equal(-1)
+
+
+func test_a_tree_in_a_later_cell_is_picked_as_its_object() -> void:
+	var tile: ContextTile = auto_free(ContextTile.new())
+	tile.setup("vegetation", 0, 0, 1, Vector3.ZERO, [{"id": "near"}, {"id": "far"}])
+	var job := _built_with_trees([_tree_set("tree_broadleaf", [_tree_row(1.0, 2.0, Vector3(10.0, 0.0, 10.0)), _tree_row(1.0, 2.0, Vector3(600.0, 0.0, 10.0))], [0, 1])], 2)
+	tile.set_instance_sets(job["instances"])
+	assert_int(tile.multimesh_instances("tree_broadleaf").size()).is_equal(2)
+	var far := tile.pick(Vector3(600.0, 10.0, 10.0), Vector3(0.0, -1.0, 0.0))
+	assert_int(int(far["object"])).is_equal(1)
+	assert_float(float(far["t"])).is_equal_approx(8.0, 0.0001)
+	assert_int(int(tile.pick(Vector3(10.0, 10.0, 10.0), Vector3(0.0, -1.0, 0.0))["object"])).is_equal(0)
+
+
+func test_the_tile_lists_the_source_ids_of_its_objects_once_each() -> void:
+	var tile: ContextTile = auto_free(ContextTile.new())
+	tile.setup("buildings", 0, 0, 1, Vector3.ZERO, [{"source_id": "a"}, {"source_id": "a"}, {"source_id": "b"}, {"id": "x"}])
+	assert_array(Array(tile.source_ids)).is_equal(["a", "b"])
+
+
+## T-155 Part C, the MultiMesh readback: the row a readback expects for one instance is the 16 floats `_buffer_of` writes for it, so a
+## renderer copy that matches the tile's data matches the blob too.
+func test_the_expected_readback_row_of_an_instance_is_its_buffer_layout_with_the_variation_and_owner() -> void:
+	var flat := PackedFloat32Array([1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0])
+	var buffer := ContextTile._buffer_of(flat, PackedInt32Array([3]))
+	var placed := Transform3D(Basis(Vector3(1.0, 2.0, 3.0), Vector3(4.0, 5.0, 6.0), Vector3(7.0, 8.0, 9.0)), Vector3(10.0, 11.0, 12.0))
+	var row := ContextTile.expected_row(placed, ContextTile.variation_of(0), 3)
+	assert_bool(row == buffer.slice(0, 16)).append_failure_message("row %s, buffer %s" % [str(row), str(buffer.slice(0, 16))]).is_true()
+	assert_float(row[12]).is_equal_approx(ContextTile.variation_of(0), 1e-6)
+	assert_float(row[13]).is_equal(3.0)
+
+
+## T-155 Part C: each cell keeps the indices of its own instances, in the set's order, and its buffer holds exactly those instances, so the
+## readback compares every sampled instance with its own transform.
+## N1: a tree cell beyond its range and the margin is not picked, as the renderer does not draw it; the same tree within it is.
+func test_a_tree_cell_beyond_its_range_plus_the_margin_is_not_picked_and_a_nearer_view_of_it_is() -> void:
+	var tile: ContextTile = auto_free(ContextTile.new())
+	tile.setup("vegetation", 0, 0, 1, Vector3.ZERO, [{"id": "wood"}])
+	tile.set_instance_sets(_built_with_trees([_tree_set("tree_broadleaf", [_tree_row(1.0, 2.0, Vector3(1400.0, 0.0, 0.0))], [0])], 1)["instances"])
+	assert_bool(tile.pick(Vector3(1400.0, 1.0, 1500.0), Vector3(0.0, 0.0, -1.0)).is_empty()).is_true()
+	var near := tile.pick(Vector3(1400.0, 1.0, 1000.0), Vector3(0.0, 0.0, -1.0))
+	assert_int(int(near["object"])).is_equal(0)
+
+
+## N1: a building surface beyond its range and the margin is not picked; the same surface within it is.
+func test_a_surface_beyond_its_range_plus_the_margin_is_not_picked_and_the_same_surface_within_it_is() -> void:
+	var tile: ContextTile = auto_free(ContextTile.new())
+	var spec := _square_spec("walls", ContextMaterials.BUILDING_WALL, 10.0)
+	var moved := PackedVector3Array()
+	for point: Vector3 in spec["positions"]:
+		moved.append(point + Vector3(3000.0, 0.0, 0.0))
+	spec["positions"] = moved
+	tile.set_built(_built([spec]))
+	assert_bool(tile.pick(Vector3(3005.0, 3000.0, 5.0), Vector3.DOWN).is_empty()).is_true()
+	var near := tile.pick(Vector3(3005.0, 50.0, 5.0), Vector3.DOWN)
+	assert_str(String(near["surface"])).is_equal("walls")
+
+
+## S1: a tree hit is an instance and a surface hit is not, so a target can name the tree and refuse the canopy slab.
+func test_a_tree_hit_is_an_instance_and_a_surface_hit_is_not() -> void:
+	var tile: ContextTile = auto_free(ContextTile.new())
+	tile.setup("vegetation", 0, 0, 1, Vector3.ZERO, [{"id": "wood"}])
+	tile.set_instance_sets(_built_with_trees([_tree_set("tree_broadleaf", [_tree_row(1.0, 2.0, Vector3(10.0, 0.0, -10.0))], [0])], 1)["instances"])
+	assert_bool(bool(tile.pick(Vector3(10.0, 50.0, -10.0), Vector3.DOWN)["instance"])).is_true()
+	tile.set_built(_built([_square_spec("canopy", ContextMaterials.CANOPY, 400.0)]))
+	assert_bool(bool(tile.pick(Vector3(200.0, 50.0, 200.0), Vector3.DOWN)["instance"])).is_false()
+
+
+## C04: a wood that spans more than one cell along z splits along z, its cells keyed by x and z.
+func test_a_wood_spanning_two_cells_along_z_splits_along_z() -> void:
+	var tile: ContextTile = auto_free(ContextTile.new())
+	tile.set_instance_sets(_built_with_trees([_tree_set("tree_broadleaf", [_tree_row(1.0, 2.0, Vector3(10.0, 0.0, 10.0)), _tree_row(1.0, 2.0, Vector3(10.0, 0.0, 300.0))], [0, 0])], 1)["instances"])
+	var names: Array = []
+	for node: MultiMeshInstance3D in tile.multimesh_instances("tree_broadleaf"):
+		names.append(String(node.name))
+	assert_array(names).is_equal(["Tree Broadleaf_0_0", "Tree Broadleaf_0_1"])
+
+
+## C02: the cells are 256 m across, pinned by the cell count of a known extent: trees at 0, 255 and 256 m along x make two cells.
+func test_the_cells_are_256_metres_across_by_the_count_of_a_known_extent() -> void:
+	assert_float(ContextTile.CELL_M).is_equal(256.0)
+	var tile: ContextTile = auto_free(ContextTile.new())
+	var rows := [_tree_row(1.0, 2.0, Vector3(0.0, 0.0, 10.0)), _tree_row(1.0, 2.0, Vector3(255.0, 0.0, 10.0)), _tree_row(1.0, 2.0, Vector3(256.0, 0.0, 10.0))]
+	tile.set_instance_sets(_built_with_trees([_tree_set("tree_broadleaf", rows, [0, 0, 0])], 1)["instances"])
+	assert_int(tile.multimesh_instances("tree_broadleaf").size()).is_equal(2)
+
+
+## M08: a surface of exactly a third of its range is not long: the rule is strictly more than a third.
+func test_a_surface_of_exactly_a_third_of_its_range_is_not_long() -> void:
+	assert_bool(ContextMaterials.is_long_surface(Vector3(2000.0, 0.0, 0.0), 3000.0)).is_false()
+	assert_bool(ContextMaterials.is_long_surface(Vector3(2000.5, 0.0, 0.0), 3000.0)).is_true()
+
+
+func test_each_cell_keeps_the_indices_of_its_own_instances_in_order() -> void:
+	var flat := PackedFloat32Array()
+	var owners := PackedInt32Array()
+	for i in 6:
+		var x := 10.0 if i % 2 == 0 else 400.0  # two cells: x below 256 m and x from 256 m
+		flat.append_array(PackedFloat32Array([1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, x, 0.0, 5.0]))
+		owners.append(i)
+	var cells := ContextTile._cells_of(flat, owners, ContextTile._buffer_of(flat, owners))
+	assert_int(cells.size()).is_equal(2)
+	assert_array(Array(cells[0]["members"])).is_equal([0, 2, 4])
+	assert_array(Array(cells[1]["members"])).is_equal([1, 3, 5])
+	assert_int(int(cells[1]["count"])).is_equal(3)
+	assert_float((cells[1]["buffer"] as PackedFloat32Array)[3]).is_equal(400.0)

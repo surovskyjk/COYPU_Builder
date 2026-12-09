@@ -1,0 +1,61 @@
+{
+  "project": "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu",
+  "resolution": [1600, 900],
+  "ready_timeout_s": 300,
+  "imports": [
+    {
+      "kind": "terrain",
+      "path": "client/tests/fixtures/terrain/synthetic_tin_coarse.xml",
+      "name": "Synthetic coarse surface",
+      "settings": {"horizontal_crs": "EPSG:5514"}
+    },
+    {
+      "kind": "terrain",
+      "path": "client/tests/fixtures/terrain/synthetic_tin.xml",
+      "name": "Synthetic cutting",
+      "settings": {"horizontal_crs": "EPSG:5514"}
+    },
+    {
+      "kind": "buildings",
+      "path": "${COYPU_CAPTURE_SAMPLES}/context_buildings.geojson",
+      "name": "Synthetic buildings"
+    },
+    {
+      "kind": "vegetation",
+      "path": "${COYPU_CAPTURE_SAMPLES}/context_woods.geojson",
+      "name": "Synthetic woods"
+    },
+    {
+      "kind": "vegetation",
+      "path": "${COYPU_CAPTURE_SAMPLES}/context_tree_rows.osm",
+      "name": "Synthetic tree rows"
+    },
+    {
+      "kind": "water",
+      "path": "${COYPU_CAPTURE_SAMPLES}/context_water.osm",
+      "name": "Synthetic water"
+    }
+  ],
+  "shots": [
+    {
+      "name": "context_orbit",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 60,
+      "context_checks": true,
+      "orbit_view": {"yaw": 0.0, "pitch": 0.35, "distance_m": 90.0},
+      "tint_poses": {
+        "wood_tree": {"station_m": 14940.0, "lateral_m": 0.0, "height_m": 40.0, "target_station_m": 15000.0, "target_lateral_m": 0.0},
+        "building": {"station_m": 15020.0, "lateral_m": 0.0, "height_m": 25.0, "target_station_m": 15050.0, "target_lateral_m": 0.0},
+        "row_tree": {"station_m": 14660.0, "lateral_m": 0.0, "height_m": 30.0, "target_station_m": 14700.9, "target_lateral_m": 9.0},
+        "lake": {"station_m": 16006.0, "lateral_m": -20.0, "height_m": 60.0, "target_station_m": 16021.6, "target_lateral_m": -66.0},
+        "river": {"station_m": 14747.0, "lateral_m": 0.0, "height_m": 15.0, "target_station_m": 14777.5, "target_lateral_m": 0.0}
+      },
+      "frame_s": 10.0
+    },
+    {"name": "context_wayside", "camera": "wayside", "time_s": 870.0, "focus_station_m": 14720.0, "settle_frames": 60, "frame_s": 10.0},
+    {"name": "context_cab", "camera": "cab", "time_s": 900.0, "settle_frames": 60, "frame_s": 10.0},
+    {"name": "context_popover_engineering", "camera": "orbit", "time_s": 900.0, "settle_frames": 60, "ui": "visible", "preset": "engineering", "dialog": "data_sources"},
+    {"name": "context_popover_sandbox", "camera": "orbit", "time_s": 900.0, "settle_frames": 60, "ui": "visible", "preset": "sandbox", "dialog": "data_sources"}
+  ]
+}
