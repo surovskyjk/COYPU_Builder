@@ -131,6 +131,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     add_cuzk_parser(sub)
 
+    from coypu_builder.cli.landxml import add_landxml_parser
+
+    add_landxml_parser(sub)
+
     serve = sub.add_parser(
         "serve",
         help="run the IPC server (creates its own session token; see docs/protocol/attach.md)",
@@ -278,6 +282,10 @@ def main(argv: list[str] | None = None) -> int:
         from coypu_builder.cli.cuzk import run_cuzk
 
         return run_cuzk(args)
+    if args.command == "landxml":
+        from coypu_builder.cli.landxml import run_landxml_export
+
+        return run_landxml_export(args)
     if args.command == "serve":
         deadline = ShutdownDeadline(os.getpid())
         try:

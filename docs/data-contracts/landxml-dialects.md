@@ -47,6 +47,116 @@ few detected parameters.
   at the same station collapse to one PVI with a curve.
 - Cant: `appliedCant` as |mm|; gauge/superelevation base auto-detected as metres when < 10; `rotationPoint`
   → `RotationPivot`.
+- Cant `transitionType` (T-169): the value on a `CantStation` applies to the interval that starts at that
+  station. `bloss` gives a Bloss ramp; an empty value or `linear` gives a linear ramp; any other value warns
+  (`cant transitionType '<value>' is not modelled`) and reads as linear. The ramp shapes are kept only when some
+  interval is Bloss and the stations are strictly increasing; otherwise they are dropped with a warning (for
+  unsorted stations) or read as linear (no Bloss interval). A `transitionType` on the last station has no
+  interval and is ignored.
 - The conversion report records max end-point closure, max heading jump and spiral PI mismatch; the Kralupy
   fixture closes to < 2 mm and matches COYPU's dense polyline within 2 cm (COYPU discretises from the
   approximate PI).
+
+## Builder writes (T-169)
+
+`write_landxml` (`backend/src/coypu_builder/io/landxml/writer.py`; CLI `coypu-builder-backend landxml export`)
+is the inverse of the reader above. It writes LandXML 1.2 in the reader's own convention, indented by two
+spaces per level.
+
+- Root: `Application name="COYPU Builder" version=<package version>`, `Units/Metric` (`linearUnit="meter"`),
+  `CoordinateSystem epsgCode=<n> desc="EPSG:<n>"` for an EPSG CRS, else `CoordinateSystem name=<CRS name>`.
+- `Alignments/Alignment` with `name`, `length`, `staStart` (absolute station, metres). Names are XML-escaped
+  (`& < > "`), and a name with a control character (code below 0x20, which includes tab and newline) is refused,
+  since such a character cannot be carried unchanged.
+- `CoordGeom` children, each with `staStart`, Start and the other points as text `"N E"`:
+  - `Line`: `length`, Start, End.
+  - `Curve`: `crvType="arc"`, `rot` (ccw/cw), `radius` (the positive radius), `length`, Start, Center, PI, End.
+    The PI is the tangent intersection; the PI of an arc is informational, since the reader takes the arc from
+    Center. A parallel pair of tangents places it at the chord midpoint.
+  - `Spiral`: `spiType` (`clothoid`, `bloss` or `cubicParabola`), `rot`, `radiusStart`, `radiusEnd` (`INF`
+    where the curvature is zero), `length`, Start, PI, End. The reader takes the spiral's heading from Start to
+    PI, so a spiral whose PI does not lie ahead of its Start is refused (see below).
+- `Profile/ProfAlign name=<alignment>`: `PVI` (station and elevation), `ParaCurve length` and
+  `CircCurve length radius` (radius only when given).
+- `Cant name=<alignment>`: `gauge` and `superelevationBase` in metres, `rotationPoint="insideRail"` for the low
+  rail pivot and `"centerline"` for the centreline pivot. One `CantStation` per cant station: `station` (metres),
+  `appliedCant` (the magnitude in mm, since `CantProfile` stores magnitudes; the direction is carried by
+  `curvature`), `curvature` (`ccw` or `cw`: the sign of the horizontal curvature at that station, so a cant on a
+  left-hand curve and on a right-hand curve differ in sign) and `transitionType="bloss"` on a Bloss ramp.
+  The `Cant` element is omitted when the cant is zero and the gauge, base and pivot are the reader's defaults
+  (1435 mm, 1500 mm, low rail); the reader rebuilds those defaults.
+- Numbers: every float is `repr`, the shortest text that reads back to the same float. A non-finite value raises
+  `ValueError` naming the element and is never written. `INF` appears only as a radius.
+- Coordinates: LandXML order is N then E. For EPSG:5514 the default `krovak_tokens="positive"` writes the
+  engineering values (−N, −E), and `"negative"` writes the true (N, E). An element whose tokens the reader would
+  take with the wrong sign raises `ValueError` naming the element rather than being written.
+- Clothoid through zero curvature: a `Spiral` has one `rot`, so a clothoid whose curvature changes sign is split
+  at its zero-curvature point into two clothoids, the first from k0 to 0 and the second from 0 to k1, each with
+  its own `Spiral` element. **The element count of such an alignment therefore grows by one per split.** The
+  second part's `staStart` is the zero-curvature station.
+- Refused with `ValueError` naming the element:
+  - a Bloss whose curvature changes sign (no split is written for a Bloss);
+  - a spiral whose PI does not lie ahead of its Start on the start tangent (`t <= 0`), or whose tangents are
+    parallel (a turn of pi, as `Clothoid(1000, 2000, 0.3, 400, 0, 1/50)` has, or more);
+  - a name with a control character;
+  - an application name the reader reads as a dialect (`COYPU`, anything containing `feeder`, `Rail`), since the
+    reader keys dialects on that name. The default `COYPU Builder` is accepted.
+- Not written: `Mode` (LandXML carries no mode), and the cant stations of a zero cant with default parameters.
+- CLI (`landxml export`): refuses a geographic CRS (EPSG:4326 and the like) with one sentence; refuses an
+  output that is the source file, even with `--force`; refuses an existing output unless `--force`, using the
+  same `check_overwrite` as `envelope`.
+
+### Round-trip precision and tolerances
+
+The reader rebuilds a curvature as sign / radius, and a span as end minus start, so a few values are not
+bit-equal after a round trip. The writer writes the plain `repr` values and does not search for a neighbouring
+float: that search was removed because it never changed an output. Every tolerance below is the one the test
+asserts, with the measured figure beside it.
+
+| Round trip | Compared | Asserted | Measured |
+|---|---|---|---|
+| Kralupy XML | kinds, stations, lengths, starts, curvatures, radii, headings, dense positions | exact (`==`) | all exact; dense 0 m |
+| Kralupy COYPU archive | the same | exact (`==`) | all exact |
+| T-165 goldens (8 elements; 2 Bloss refused) | parameters | exact | exact; dense positions up to 4.3e-14 m |
+| T-165 goldens, dense positions | positions | 1e-13 m | up to 4.3e-14 m |
+| Tram loop, EPSG:32633 | heading, curvature, radius | heading 2e-15 rad, relative 1e-15 | heading 1.8e-15 rad (one arc one ulp off in radius) |
+| Tram loop, dense positions | positions | 1e-13 m | up to 6.7e-14 m |
+| Chain, EPSG:32633 (small coordinates) | headings | 1e-12 rad | 4.4e-16 rad |
+| Chain, EPSG:32633, dense positions | positions | 1e-9 m | 1.6e-13 m |
+| Chain at Křovák (−732000, −1024000) | headings | 1e-12 rad | 6.1e-13 rad |
+| Chain at Křovák | radius | relative 1e-12 | 2.1e-13 |
+| Chain at Křovák | dense positions | 1e-9 m | 1.6e-10 m |
+| Clothoid split at zero curvature | dense positions, headings | 1e-9 m, 1e-12 rad | passes |
+| Kralupy, second generation | the written bytes | byte-identical | byte-identical |
+| Chain, second generation (UTM) | dense positions, headings | 1e-12 m, 1e-12 rad | 0 m, 0 rad |
+
+Measured, not asserted, facts about the precision:
+
+- Random curvatures: `sign / (sign / k)` differs from `k` for 12.1% of 200 000 samples drawn uniformly from
+  1e-4 to 5e-2 with random sign. On the test fixtures 0 of the 32 Kralupy spiral curvatures differ.
+- Arc radius: read from `Center`, so it can differ from the written radius by about 3e-10 m at 5.5e6 m
+  coordinates (the chain at Křovák coordinates reads back at 2.1e-13 relative).
+- Headings: within 1e-12 rad for test coordinates of a few hundred metres; 3.4e-12 rad at 5.5e6 m.
+- Limitation: a spiral that the reader cannot place from its PI is refused (above), so no file is written that
+  the reader would read backwards.
+
+### COYPU and the written files
+
+Measured on 2026-12-10 against a read-only COYPU checkout, with COYPU's own `ParseLandXML` and its internal
+Křovák positions (E = −y, N = −x). The test asserts 1 mm.
+
+- Kralupy fixture: largest difference 0.66 mm over 18.2 km, length difference 0 m. The original Feeder file gives
+  0.33 mm at the same stations, so most of the 0.66 mm is COYPU's spiral model, not the writer.
+- Synthetic clothoid alignment: 1.6e-10 m.
+- Through WGS84 and pyproj twice, both files show about 1.3 to 1.4 mm; that is pyproj's own round-trip error on the
+  Křovák path, not geometry. It is reported, not asserted.
+- PIs against the Kralupy source: the 32 spirals that carry a PI in the source agree with the written PIs to a
+  largest difference of 0.73 mm (mean 0.27 mm); the source carries no PI on its curves.
+- Bloss and cubic parabola elements are not read as written. COYPU's `discretizeSpiral` always uses its clothoid
+  model; `spiType` is parsed and stored but not used. A 180 m Bloss entry therefore deviates by 1.8 m, and a
+  120 m cubic entry by up to 4 cm.
+- COYPU negates Křovák values unconditionally for EPSG:5514 (`readfile.py`, `transformToLatLon`). By that code, a
+  file written with `krovak_tokens="negative"` would be read with the wrong sign; this was not run. The writer's
+  default (positive) is the form COYPU reads.
+- The interop test reads COYPU without writing bytecode into its checkout (`python -B`, with
+  `PYTHONDONTWRITEBYTECODE=1`), and asserts that no `.pyc` file appears there.

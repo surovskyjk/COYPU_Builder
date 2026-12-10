@@ -28,7 +28,7 @@ from coypu_builder.domain.crs import ProjectCRS
 from coypu_builder.domain.geometry.alignment import Alignment
 from coypu_builder.domain.geometry.arc import CircularArc
 from coypu_builder.domain.geometry.bloss import BlossCurve
-from coypu_builder.domain.geometry.cant import CantProfile, RotationPivot
+from coypu_builder.domain.geometry.cant import CantProfile, RampShape, RotationPivot
 from coypu_builder.domain.geometry.clothoid import Clothoid
 from coypu_builder.domain.geometry.cubic_parabola import DEFLECTION_LIMIT_Q, CubicParabola
 from coypu_builder.domain.geometry.horizontal import HorizontalAlignment, HorizontalSegment
@@ -73,6 +73,8 @@ class RawCant:
     superelevation_base: float | None = None
     rotation_point: str | None = None
     station_type: str | None = None
+    transitions: list[str] = field(default_factory=list)
+    """`transitionType` of each CantStation, lower case, '' when absent; parallel to `stations`."""
 
 
 @dataclass
@@ -207,6 +209,7 @@ def read_landxml(source: str | Path | bytes) -> list[LandXmlAlignment]:
                         if station is not None and value is not None:
                             cant.stations.append(station)
                             cant.values.append(value)
+                            cant.transitions.append((st.get("transitionType") or "").strip().lower())
         out.append(
             LandXmlAlignment(
                 aln.get("name", ""),
@@ -430,7 +433,29 @@ def _vertical(raw: LandXmlAlignment, station_start: float, station_end: float) -
     return VerticalAlignment(np.array(stations), np.array(elevations), tuple(curves))
 
 
-def _cant(raw: LandXmlAlignment, station_start: float, station_end: float, dialect: Dialect) -> CantProfile:
+def _ramp_shapes(cant: RawCant, report: ConversionReport) -> tuple[RampShape, ...] | None:
+    """One shape per interval from the `transitionType` of the station that starts it. None unless some
+    interval is a Bloss: a file without Bloss ramps reads as before, all linear."""
+    kinds = cant.transitions
+    if len(kinds) != len(cant.stations) or len(kinds) < 2:
+        return None  # the stations were replaced after reading (COYPU's calculated cant), so no mapping
+    for kind in sorted({k for k in kinds if k not in ("", "linear", "bloss")}):
+        report.warnings.append(f"cant transitionType '{kind}' is not modelled; the ramp is read as linear")
+    if not any(k == "bloss" for k in kinds[:-1]):
+        return None
+    if not np.all(np.diff(np.asarray(cant.stations, dtype=np.float64)) > 0):
+        report.warnings.append("cant stations are not strictly increasing; transitionType is ignored")
+        return None
+    return tuple(RampShape.BLOSS if k == "bloss" else RampShape.LINEAR for k in kinds[:-1])
+
+
+def _cant(
+    raw: LandXmlAlignment,
+    station_start: float,
+    station_end: float,
+    dialect: Dialect,
+    report: ConversionReport,
+) -> CantProfile:
     c = raw.cant
     if c is None or not c.stations:
         return CantProfile.zero(station_start, station_end)
@@ -442,6 +467,7 @@ def _cant(raw: LandXmlAlignment, station_start: float, station_end: float, diale
         gauge_mm=gauge_mm,
         superelevation_base_mm=base_mm,
         pivot=RotationPivot.from_landxml(c.rotation_point),
+        ramp_shapes=_ramp_shapes(c, report),
     )
 
 
@@ -454,5 +480,5 @@ def to_alignment(
     horizontal = _horizontal(raw, crs, order, report)
     s0, s1 = float(horizontal.stations[0]), horizontal.station_end
     vertical = _vertical(raw, s0, s1)
-    cant = _cant(raw, s0, s1, dialect)
+    cant = _cant(raw, s0, s1, dialect, report)
     return ConversionResult(Alignment(horizontal, vertical, cant, name=raw.name, mode=mode), report)

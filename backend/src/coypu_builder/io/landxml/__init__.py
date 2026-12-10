@@ -6,6 +6,7 @@ from coypu_builder.io.landxml.reader import (
     read_landxml,
     to_alignment,
 )
+from coypu_builder.io.landxml.writer import write_landxml
 
 __all__ = [
     "ConversionReport",
@@ -15,4 +16,5 @@ __all__ = [
     "detect_dialect",
     "read_landxml",
     "to_alignment",
+    "write_landxml",
 ]
