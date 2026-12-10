@@ -12,7 +12,11 @@ dependencies = [
   "networkx>=3.4",
   "msgspec>=0.19",
   "websockets>=14",
+  "coypu-params",
 ]
+
+[tool.uv.sources]
+coypu-params = { path = "packages/params", editable = true }
 
 [project.optional-dependencies]
 gis = ["rasterio>=1.4", "OWSLib>=0.32", "shapely>=2.1", "pyshp>=3.1", "requests>=2.32", "pillow>=11", "defusedxml>=0.7.1", "laspy[lazrs]>=2.5"]
