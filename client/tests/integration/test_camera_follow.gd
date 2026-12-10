@@ -15,7 +15,7 @@ extends GdUnitTestSuite
 ## (same convention as the other integration suites). `after()` always tears everything down, even when a
 ## test above failed or timed out, so this suite cannot leak a backend process.
 
-const _READY_TIMEOUT_SEC := 15.0
+var _READY_TIMEOUT_SEC := IpcProcessSupervisor.startup_timeout_sec()
 const _POLL_STEP_SEC := 0.05
 const _COYPU_FIXTURE_RELATIVE_PATH := "../backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu"
 const _STALL_BUDGET_MS := 500.0  # generous: guards against a hang, not a strict frame-time SLA

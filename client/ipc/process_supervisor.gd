@@ -18,11 +18,18 @@ signal backend_failed(reason: String)
 signal backend_crashed
 
 @export var host: String = "127.0.0.1"
+## The port wait of an instance is 10 s, or the value of `COYPU_BUILDER_PORT_WAIT_SEC` when that holds a number
+## from 1 to 3600 when the instance is made (T-160). Assigning this property overrides either.
 @export var port_wait_timeout_sec: float = 10.0
 ## The folder failure logs are written to. Empty means [method default_log_dir]; tests point it at `user://`.
 ## Never the runtime folder, which holds the token records.
 var log_dir := ""
 
+const PORT_WAIT_ENV := "COYPU_BUILDER_PORT_WAIT_SEC"
+## The range a port-wait value must lie in; anything outside it, or not a finite number, is ignored (T-160).
+const PORT_WAIT_MIN_SEC := 1.0
+const PORT_WAIT_MAX_SEC := 3600.0
+const STARTUP_MARGIN_SEC := 5.0
 ## How long to wait after SIGTERM before escalating to SIGKILL on POSIX (see [method _kill_process_tree]).
 const _POSIX_KILL_GRACE_MSEC := 200
 ## The most bytes one pipe gives up to the drain in one frame.
@@ -51,6 +58,38 @@ var _output_token := ""  # the token the output is scrubbed of; kept after stop(
 var _backend_pid: int = -1  # the backend interpreter's own pid from its startup line (not uv's)
 var _startup_pending := PackedByteArray()  # stdout bytes not yet ending in a newline, before the startup line
 var _output := PackedByteArray()  # the ring: the newest OUTPUT_RING_BYTES of what the backend wrote
+var _port_wait_sec := 10.0  # the wait the current start uses, named in its timeout message
+
+
+func _init() -> void:
+	port_wait_timeout_sec = port_wait_from_environment(port_wait_timeout_sec)
+
+
+## Seconds as the port-wait message shows them: a whole number without ".0" (60, not 60.0), else the number as is
+## (2.5). Godot's own float text always keeps the ".0".
+static func wait_text(seconds: float) -> String:
+	if is_equal_approx(seconds, roundf(seconds)):
+		return str(int(roundf(seconds)))
+	return str(seconds)
+
+
+## [param default_sec] unless `COYPU_BUILDER_PORT_WAIT_SEC` holds a number from 1 to 3600, which is then the wait
+## (T-160: the runner gives every run 60 s, so a loaded machine's slow start does not fail it).
+static func port_wait_from_environment(default_sec: float) -> float:
+	var raw := OS.get_environment(PORT_WAIT_ENV).strip_edges()
+	if not raw.is_valid_float():
+		return default_sec
+	var seconds := raw.to_float()
+	if not is_finite(seconds) or seconds < PORT_WAIT_MIN_SEC or seconds > PORT_WAIT_MAX_SEC:
+		return default_sec
+	return seconds
+
+
+## How long a test waits for a backend to be ready: the port wait plus [constant STARTUP_MARGIN_SEC], so the
+## supervisor's own timeout (which names the wait) fires first when a start is too slow (T-160). Its default is
+## 15 s, and 65 s under the runner.
+static func startup_timeout_sec() -> float:
+	return port_wait_from_environment(10.0) + STARTUP_MARGIN_SEC
 
 
 ## `executable` + `args` are the process to launch (e.g. `uv`, ["run", "--project", "<backend dir>",
@@ -68,7 +107,8 @@ func start(executable: String, args: PackedStringArray) -> void:
 	_pid = spawned["pid"]
 	_waiting_for_port = true
 	_confirmed_running = false
-	_wait_deadline_msec = Time.get_ticks_msec() + int(port_wait_timeout_sec * 1000)
+	_port_wait_sec = port_wait_timeout_sec
+	_wait_deadline_msec = Time.get_ticks_msec() + int(_port_wait_sec * 1000)
 
 
 ## The arguments the backend is spawned with: the caller's, plus `--port 0`. Static so a unit test can
@@ -368,7 +408,7 @@ func _check_startup(alive: bool) -> void:
 	if not alive:
 		_fail_startup("backend process exited before printing its port")
 	elif Time.get_ticks_msec() > _wait_deadline_msec:
-		_fail_startup("timed out waiting for the backend to report its port")
+		_fail_startup("timed out waiting for the backend to report its port (waited %s s)" % wait_text(_port_wait_sec))
 
 
 ## A startup that failed: the process is ended (the final drain goes through [method stop] while the startup is
@@ -472,9 +512,13 @@ func _log_folder() -> String:
 
 
 ## The per-user folder for failure logs (T-159): `COYPU Builder/logs` under `LOCALAPPDATA` on Windows, and
-## `coypu-builder/logs` under `XDG_STATE_HOME` (or `~/.local/state`) elsewhere. Empty when the environment does
-## not say where the user's profile is. Never the runtime folder, which holds the token records.
+## `coypu-builder/logs` under `XDG_STATE_HOME` (or `~/.local/state`) elsewhere. With `COYPU_BUILDER_HOME` set
+## (T-160) it is `logs` under that folder. Empty when the environment does not say where the user's profile is.
+## Never the runtime folder, which holds the token records.
 static func default_log_dir() -> String:
+	var override := IpcDiscovery.coypu_home()
+	if not override.is_empty():
+		return override.path_join("logs")
 	if OS.get_name() == "Windows":
 		var local_app_data := OS.get_environment("LOCALAPPDATA")
 		if local_app_data.is_empty():

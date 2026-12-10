@@ -41,6 +41,7 @@ time.sleep(600)
 
 @pytest.fixture
 def runtime_root(tmp_path, monkeypatch) -> Iterator[object]:
+    monkeypatch.delenv("COYPU_BUILDER_HOME", raising=False)
     for name in ("LOCALAPPDATA", "XDG_RUNTIME_DIR", "HOME", "USERPROFILE"):
         monkeypatch.setenv(name, str(tmp_path))
     yield tmp_path

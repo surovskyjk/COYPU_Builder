@@ -10,7 +10,7 @@ extends GdUnitTestSuite
 ## nodes this suite added to the tree, even when a test above failed or timed out, so it cannot leak a
 ## backend process or a dangling [PlaybackController] still ticking `_process`.
 
-const _READY_TIMEOUT_SEC := 15.0
+var _READY_TIMEOUT_SEC := IpcProcessSupervisor.startup_timeout_sec()
 const _POLL_STEP_SEC := 0.05
 const _COYPU_FIXTURE_RELATIVE_PATH := "../backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu"
 const _MAIN_SCENE_PATH := "res://scene/main.tscn"

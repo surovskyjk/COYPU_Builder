@@ -39,6 +39,7 @@ def spawn_backend(runtime_root: Path, command: Sequence[str] | None = None) -> s
     `read_stderr`."""
     env = dict(os.environ)
     env.pop("COYPU_BUILDER_TOKEN", None)
+    env.pop("COYPU_BUILDER_HOME", None)  # the folders below are this test's own, not the session's home
     for name in ("LOCALAPPDATA", "XDG_RUNTIME_DIR", "HOME", "USERPROFILE"):
         env[name] = str(runtime_root)
     flags = subprocess.CREATE_NEW_PROCESS_GROUP if ON_WINDOWS else 0

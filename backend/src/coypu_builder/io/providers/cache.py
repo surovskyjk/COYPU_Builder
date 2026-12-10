@@ -17,7 +17,6 @@ import hashlib
 import json
 import os
 import re
-import sys
 import threading
 import time
 from collections.abc import Sequence
@@ -26,6 +25,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path, PurePosixPath
 from typing import Any
 from uuid import uuid4
+
+from coypu_builder import paths
 
 DEFAULT_CAP_BYTES = 5 * 10**9
 INDEX_NAME = "index.json"
@@ -53,11 +54,7 @@ _PINS: dict[Path, dict[str, frozenset[str]]] = {}  # cache directory -> owner ->
 
 def providers_cache_root() -> Path:
     """The folder that holds one sub-folder per provider."""
-    if sys.platform == "win32":
-        base = os.environ.get("LOCALAPPDATA")
-        root = Path(base) if base else Path.home() / "AppData" / "Local"
-        return root / "COYPU Builder" / "cache" / "providers"
-    return Path.home() / ".cache" / "coypu-builder" / "providers"
+    return paths.cache_dir() / "providers"
 
 
 def provider_cache_dir(provider_id: str) -> Path:

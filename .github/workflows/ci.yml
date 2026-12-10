@@ -28,8 +28,11 @@ jobs:
       - run: uv run python ../tools/gen_protocol_docs.py --check
 
   client:
-    name: client (Godot headless gdUnit4 tests)
-    runs-on: ubuntu-latest
+    name: client (Godot headless gdUnit4 tests, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
@@ -44,17 +47,18 @@ jobs:
       # scripts referencing cross-file `class_name` types (IpcEnvelope, IpcWebSocketClient, ...) fail
       # to parse with "Could not find type X in the current scope".
       - run: godot --headless --editor --path client --quit
-      # gdUnit4's CLI tool refuses to run headless without this flag regardless of CI having no
-      # display (the check only matters for suites simulating UI input, which ours never do); its own
-      # exit code fails the job on any test failure.
+      # T-160: the suites run through tools/run_client_tests.py, which gives this run its own user:// and
+      # per-user folders (COYPU_BUILDER_HOME), and a 60 s backend port wait. gdUnit4's exit code, passed through
+      # by the runner, fails the job on any test failure; the runner adds the headless flag gdUnit4 requires.
       #
       # T-116: process-supervision engine errors (a leaked backend process, a socket reused before it
       # closed) can print without failing a single assertion — that's exactly how this class of bug hid
       # from CI before. Tee the output and grep it so those strings fail the build even when every test
       # happens to pass.
-      - run: |
+      - shell: bash
+        run: |
           set -euo pipefail
-          godot --headless --path client -s addons/gdUnit4/bin/GdUnitCmdTool.gd -a tests --ignoreHeadlessMode 2>&1 | tee gdunit-output.log
+          uv run --no-sync --project backend python tools/run_client_tests.py -a tests 2>&1 | tee gdunit-output.log
           if grep -q "is not a child of the calling process" gdunit-output.log || grep -q "ERR_ALREADY_IN_USE" gdunit-output.log; then
             echo "::error::process-supervision error found in gdUnit4 output (T-116 guard)"
             exit 1

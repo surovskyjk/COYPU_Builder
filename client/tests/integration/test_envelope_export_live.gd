@@ -5,7 +5,7 @@ extends GdUnitTestSuite
 ##
 ## `after()` always shuts the backend down and removes the temporary folder.
 
-const _READY_TIMEOUT_SEC := 15.0
+var _READY_TIMEOUT_SEC := IpcProcessSupervisor.startup_timeout_sec()
 const _POLL_STEP_SEC := 0.05
 const _XML_RELATIVE_PATH := "../backend/tests/fixtures/kralupy/kralupy_neratovice_092.xml"
 

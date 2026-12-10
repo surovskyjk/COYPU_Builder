@@ -176,6 +176,7 @@ async def test_a_handshake_without_an_origin_header_is_accepted(token_server):
 
 @pytest.fixture
 def runtime_root(tmp_path, monkeypatch) -> Path:
+    monkeypatch.delenv("COYPU_BUILDER_HOME", raising=False)
     for name in ("LOCALAPPDATA", "XDG_RUNTIME_DIR", "HOME", "USERPROFILE"):
         monkeypatch.setenv(name, str(tmp_path))
     return tmp_path

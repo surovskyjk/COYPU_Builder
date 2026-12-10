@@ -10,7 +10,7 @@ extends GdUnitTestSuite
 ## `after()` always calls `Backend.shutdown()`, even when a test above failed or timed out, so this
 ## suite cannot leak a backend/uv/python process into the rest of the run (acceptance criterion 8).
 
-const _READY_TIMEOUT_SEC := 15.0
+var _READY_TIMEOUT_SEC := IpcProcessSupervisor.startup_timeout_sec()
 const _RECONNECT_TIMEOUT_SEC := 20.0
 const _POLL_STEP_SEC := 0.05
 

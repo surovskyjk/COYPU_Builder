@@ -6,7 +6,7 @@ extends GdUnitTestSuite
 ## around the synthetic base point below. Some tests add a third source in the tile to the east of B. Every test starts its own field
 ## and camera; `after_test` frees them and clears the Session seam. Picking is tested with real mouse events pushed into the viewport.
 
-const _READY_TIMEOUT_SEC := 15.0
+var _READY_TIMEOUT_SEC := IpcProcessSupervisor.startup_timeout_sec()
 const _WAIT_SEC := 30.0
 const _FILE_A := "user://coypu_context_field_a.geojson"
 const _FILE_B := "user://coypu_context_field_b.geojson"

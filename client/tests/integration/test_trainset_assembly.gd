@@ -9,7 +9,7 @@ extends GdUnitTestSuite
 ## other integration suites). `after()` always calls `Backend.shutdown()`, even when a test above failed or
 ## timed out, so this suite cannot leak a backend process.
 
-const _READY_TIMEOUT_SEC := 15.0
+var _READY_TIMEOUT_SEC := IpcProcessSupervisor.startup_timeout_sec()
 const _POLL_STEP_SEC := 0.05
 const _DMU_KEY := "dmu_br650_cd840"
 const _TRAM_KEY := "tram_generic"

@@ -6,7 +6,7 @@ extends GdUnitTestSuite
 ##
 ## Tests run in declaration order and share the backend. Each one opens its own project with `project.new`.
 
-const _READY_TIMEOUT_SEC := 15.0
+var _READY_TIMEOUT_SEC := IpcProcessSupervisor.startup_timeout_sec()
 const _REPLY_TIMEOUT_SEC := 90.0
 const _POLL_STEP_SEC := 0.05
 const _FIXTURE_COARSE := "res://tests/fixtures/terrain/synthetic_tin_coarse.xml"

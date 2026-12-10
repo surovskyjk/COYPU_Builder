@@ -626,15 +626,55 @@ client/tests/
   helpers/       shared test utilities (BackendFixture, GoldenLoader, UvLocator) — not test suites
 ```
 
-gdUnit4's CLI tool always requires `--ignoreHeadlessMode` when run with `--headless`, even though none
-of our suites do anything UI-dependent — otherwise it refuses to start:
+Run the suites through `tools/run_client_tests.py` (T-160), as CI does. It gives every run its own short
+root, so runs can go side by side, even with the full backend suite beside them, and no run touches the
+user's own folders:
+
+- `user://` (the project's settings and test files) goes under the root (`APPDATA` on Windows,
+  `XDG_DATA_HOME` elsewhere);
+- the discovery folder and the failure logs of the client and of the backend it spawns go under
+  `COYPU_BUILDER_HOME` (unset for the interactive app, which keeps its folders);
+- `LOCALAPPDATA` is left alone, so `uv` is still found; the backend's port wait is 60 s;
+- gdUnit4's reports go to `reports` under the root, so runs do not share `client/reports`.
+
+The root is removed after the run unless `--keep` is given; `--root DIR` puts it inside DIR (for example on
+a drive with room). The runner prints gdUnit4's Overall Summary and the wall time, and exits with gdUnit4's
+exit code, or with 2 when gdUnit4 ran no tests (no Overall Summary, or 0 test cases), so an empty run never passes.
+The Godot binary is `$GODOT`, else `tools/godot/Godot_v4.7.2-stable_win64_console.exe`, else
+`godot` on PATH.
+
+A direct gdUnit4 call (below) does not do any of this: its `user://` is the real one and, unless
+`COYPU_BUILDER_HOME` is set in the shell, the backend's folders are the real ones. Use the runner when runs
+overlap or when a run must not touch your folders.
+
+Startup waits: the integration suites wait for the backend up to the port wait plus 5 s, so 15 s by default and
+65 s under the runner (`COYPU_BUILDER_PORT_WAIT_SEC` sets the port wait, 1 to 3600 s). A start slower than that
+fails with the supervisor's own message, which names the wait.
+
+Some tests still time themselves against the wall clock and can fail on a loaded machine. If one fails, run it
+again on a quiet one before reading it as a regression:
+
+- `backend/tests/test_buildings_mesh.py`: bounds of 0.2 to 2 s on the mesh timings;
+- `client/tests/integration/test_supervisor_pipes.gd`: a 10 s bound on the port wait;
+- `client/tests/integration/test_terrain_field.gd`: timer gaps against the expected step plus 250 ms.
 
 ```powershell
 # fast local iteration: unit tests only, no backend spawned
-tools\godot\Godot_v4.7.2-stable_win64_console.exe --headless --path client -s addons/gdUnit4/bin/GdUnitCmdTool.gd -a tests/unit --ignoreHeadlessMode
+uv run --no-sync --project backend python tools/run_client_tests.py -a tests/unit
 
 # full suite (unit + integration), same as CI
-tools\godot\Godot_v4.7.2-stable_win64_console.exe --headless --path client -s addons/gdUnit4/bin/GdUnitCmdTool.gd -a tests --ignoreHeadlessMode
+uv run --no-sync --project backend python tools/run_client_tests.py -a tests
+
+# the same suite, its root on another drive, kept afterwards for inspection
+uv run --no-sync --project backend python tools/run_client_tests.py --root <folder> --keep -a tests
+```
+
+gdUnit4's CLI tool always requires `--ignoreHeadlessMode` when run with `--headless`, even though none
+of our suites do anything UI-dependent — otherwise it refuses to start; the runner adds it. Run the
+gdUnit4 command line directly only when a runner is not wanted, and then with `--ignoreHeadlessMode`:
+
+```powershell
+tools\godot\Godot_v4.7.2-stable_win64_console.exe --headless --path client -s addons/gdUnit4/bin/GdUnitCmdTool.gd -a tests/unit --ignoreHeadlessMode
 ```
 
 Run the editor-import step first (`--headless --path client --editor --quit`) after any change that adds

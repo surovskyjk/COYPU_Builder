@@ -1,0 +1,259 @@
+"""The client test runner, `tools/run_client_tests.py` (T-160).
+
+One fresh root per run, the per-user folders and `user://` under it, `LOCALAPPDATA` untouched, a 60 s port
+wait, gdUnit4's exit code, and the root removed unless `--keep`. Godot itself is replaced by a fake, so these
+tests run without it; one test runs the real process starter against a stub child that prints its environment.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import sys
+from pathlib import Path
+
+import pytest
+
+RUNNER_PATH = Path(__file__).resolve().parents[2] / "tools" / "run_client_tests.py"
+
+
+def _load_runner():
+    spec = importlib.util.spec_from_file_location("run_client_tests", RUNNER_PATH)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    return module
+
+
+runner = _load_runner()
+
+BASE_ENV = {
+    "PATH": "/usr/bin",
+    "LOCALAPPDATA": "/real/local",
+    "APPDATA": "/real/roaming",
+    "XDG_DATA_HOME": "/real/xdg",
+    "HOME": "/real/home",
+}
+
+SUMMARY_OUTPUT = (
+    b"Statistics:\n 4 test cases | 0 errors | 0 failures | 0 flaky | 0 skipped | 0 orphans |\n"
+    b"\x1b[38;2;30;144;255mOverall Summary:\x1b[0m\n"
+    b" 4 test cases | 0 errors | 0 failures | 0 flaky | 0 skipped | 0 orphans |\n"
+    b"Exit code: 0\n"
+)
+
+
+def test_the_windows_run_points_user_data_and_the_home_under_the_root(monkeypatch, tmp_path):
+    monkeypatch.setattr(runner.sys, "platform", "win32")
+    env = runner.environment_for(BASE_ENV, tmp_path)
+    assert env["APPDATA"] == str(tmp_path / "appdata")
+    assert env["COYPU_BUILDER_HOME"] == str(tmp_path / "home")
+    assert env["COYPU_BUILDER_PORT_WAIT_SEC"] == "60"
+
+
+def test_the_posix_run_points_user_data_under_the_root(monkeypatch, tmp_path):
+    monkeypatch.setattr(runner.sys, "platform", "linux")
+    env = runner.environment_for(BASE_ENV, tmp_path)
+    assert env["XDG_DATA_HOME"] == str(tmp_path / "xdg-data")
+    assert env["APPDATA"] == "/real/roaming"
+    assert env["COYPU_BUILDER_HOME"] == str(tmp_path / "home")
+
+
+@pytest.mark.parametrize("platform", ["win32", "linux"])
+def test_local_app_data_and_the_rest_of_the_environment_are_left_alone(monkeypatch, tmp_path, platform):
+    monkeypatch.setattr(runner.sys, "platform", platform)
+    env = runner.environment_for(BASE_ENV, tmp_path)
+    assert env["LOCALAPPDATA"] == "/real/local"
+    assert env["PATH"] == "/usr/bin"
+    assert env["HOME"] == "/real/home"
+    assert BASE_ENV["APPDATA"] == "/real/roaming"  # the base mapping is not changed
+
+
+def test_the_gdunit_command_adds_the_headless_flag_once(tmp_path):
+    command = runner.gdunit_command("godot", ["-a", "tests/unit"])
+    assert command[:6] == ["godot", "--headless", "--path", str(runner.CLIENT), "-s", runner.GDUNIT_TOOL]
+    assert command[6:] == ["-a", "tests/unit", "--ignoreHeadlessMode"]
+    again = runner.gdunit_command("godot", ["-a", "tests", "--ignoreHeadlessMode"])
+    assert again.count("--ignoreHeadlessMode") == 1
+
+
+def test_the_gdunit_reports_go_to_the_given_folder_under_the_root(tmp_path):
+    command = runner.gdunit_command("godot", ["-a", "tests"], tmp_path / "reports")
+    assert command[-3:] == ["-rd", str(tmp_path / "reports"), "--ignoreHeadlessMode"]
+
+
+def test_a_run_points_gdunit_reports_under_its_own_root(monkeypatch, tmp_path):
+    monkeypatch.setenv("GODOT", "fake-godot")
+    calls: list = []
+    monkeypatch.setattr(runner, "run_suite", _fake_suite(calls, 0))
+    runner.main(["--keep", "--root", str(tmp_path), "-a", "tests"])
+    command, env = calls[0]
+    report_dir = Path(command[command.index("-rd") + 1])
+    assert report_dir == Path(env["COYPU_BUILDER_HOME"]).parent / "reports"
+    runner.remove_root(report_dir.parent)
+
+
+def test_the_overall_summary_is_read_past_its_colour_codes():
+    assert runner.overall_summary(SUMMARY_OUTPUT) == [
+        "Overall Summary:",
+        "4 test cases | 0 errors | 0 failures | 0 flaky | 0 skipped | 0 orphans |",
+    ]
+    assert runner.overall_summary(b"no summary here\n") == []
+
+
+def test_the_summary_on_the_header_line_is_read_whole():
+    output = (
+        b"\x1b[38;2;30;144;255mOverall Summary:\x1b[0m\x1b[38;2;255;255;255m 40 test cases | 0 errors | "
+        b"0 failures | 0 flaky | 0 skipped | 0 orphans |\x1b[0m\n"
+        b"\x1b[38;2;233;150;122mExecuted test suites: (3/3)\x1b[0m\n"
+    )
+    assert runner.overall_summary(output) == [
+        "Overall Summary: 40 test cases | 0 errors | 0 failures | 0 flaky | 0 skipped | 0 orphans |",
+        "Executed test suites: (3/3)",
+    ]
+
+
+def test_a_fresh_root_is_short_and_unique_under_the_parent(tmp_path):
+    first = runner.make_root(str(tmp_path))
+    second = runner.make_root(str(tmp_path))
+    assert first != second
+    assert first.parent == tmp_path and first.name.startswith("coypu-t-")
+    assert len(str(first)) < len(str(tmp_path)) + 24
+    assert runner.remove_root(first) and not first.exists()
+    assert runner.remove_root(second)
+
+
+def test_no_godot_binary_exits_with_the_not_started_code(monkeypatch, capsys):
+    monkeypatch.setenv("GODOT", "")
+    monkeypatch.setattr(runner, "BUNDLED_GODOT", Path("/no/such/godot"))
+    monkeypatch.setattr(runner.shutil, "which", lambda name: None)
+    assert runner.main([]) == runner.EXIT_NOT_STARTED
+    assert "no Godot binary" in capsys.readouterr().out
+
+
+def _fake_suite(calls, code, output=SUMMARY_OUTPUT):
+    def fake(command, env):
+        calls.append((list(command), dict(env)))
+        return code, output
+
+    return fake
+
+
+def test_the_run_returns_gdunits_exit_code_and_removes_its_root(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("GODOT", "fake-godot")
+    calls: list = []
+    monkeypatch.setattr(runner, "run_suite", _fake_suite(calls, 0))
+    assert runner.main(["--root", str(tmp_path), "-a", "tests"]) == 0
+    command, env = calls[0]
+    assert command[0] == "fake-godot" and "-a" in command and command[-1] == "--ignoreHeadlessMode"
+    root = Path(env["COYPU_BUILDER_HOME"]).parent
+    assert root.parent == tmp_path and root.name.startswith("coypu-t-")
+    assert not root.exists()
+    out = capsys.readouterr().out
+    assert "Overall Summary:" in out and "exit 0" in out and "removed" in out
+
+
+def test_a_failing_suite_gives_its_exit_code(monkeypatch, tmp_path):
+    monkeypatch.setenv("GODOT", "fake-godot")
+    calls: list = []
+    monkeypatch.setattr(runner, "run_suite", _fake_suite(calls, 1, b"Overall Summary:\n 1 test cases\n"))
+    assert runner.main(["--root", str(tmp_path), "-a", "tests/unit"]) == 1
+
+
+def test_keep_leaves_the_root_in_place(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("GODOT", "fake-godot")
+    calls: list = []
+    monkeypatch.setattr(runner, "run_suite", _fake_suite(calls, 0))
+    assert runner.main(["--keep", "--root", str(tmp_path), "-a", "tests"]) == 0
+    root = Path(calls[0][1]["COYPU_BUILDER_HOME"]).parent
+    assert root.is_dir()
+    assert "kept at" in capsys.readouterr().out
+    runner.remove_root(root)
+
+
+def test_the_port_wait_and_the_folders_reach_the_suite_environment(monkeypatch, tmp_path):
+    monkeypatch.setenv("GODOT", "fake-godot")
+    calls: list = []
+    monkeypatch.setattr(runner, "run_suite", _fake_suite(calls, 0))
+    runner.main(["--keep", "--root", str(tmp_path), "-a", "tests"])
+    env = calls[0][1]
+    assert env["COYPU_BUILDER_PORT_WAIT_SEC"] == "60"
+    assert env["COYPU_BUILDER_HOME"].startswith(str(tmp_path))
+    assert env.get("LOCALAPPDATA") == os.environ.get("LOCALAPPDATA")
+    runner.remove_root(Path(env["COYPU_BUILDER_HOME"]).parent)
+
+
+def test_a_godot_that_cannot_start_gives_the_not_started_code(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("GODOT", "fake-godot")
+
+    def refuse(command, env):
+        raise OSError("no such file")
+
+    monkeypatch.setattr(runner, "run_suite", refuse)
+    assert runner.main(["--root", str(tmp_path), "-a", "tests"]) == runner.EXIT_NOT_STARTED
+    assert "could not start Godot" in capsys.readouterr().out
+    assert not any(tmp_path.iterdir())
+
+
+def test_no_summary_means_gdunit_ran_no_tests_and_the_run_fails(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("GODOT", "fake-godot")
+    calls: list = []
+    monkeypatch.setattr(runner, "run_suite", _fake_suite(calls, 0, b"Usage: GdUnitCmdTool [options]\n"))
+    assert runner.main(["--root", str(tmp_path), "--", "--no-such-flag"]) == runner.EXIT_NOT_STARTED
+    assert "gdUnit4 ran no tests (exit 0)" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("code", [0, 100])
+def test_a_summary_with_zero_cases_means_no_tests_ran_whatever_gdunit_returned(monkeypatch, tmp_path, code):
+    monkeypatch.setenv("GODOT", "fake-godot")
+    calls: list = []
+    zero = b"Overall Summary: 0 test cases | 0 errors | 0 failures | 0 flaky | 0 skipped | 0 orphans |\n"
+    monkeypatch.setattr(runner, "run_suite", _fake_suite(calls, code, zero))
+    assert runner.main(["--root", str(tmp_path), "-a", "tests/unit"]) == runner.EXIT_NOT_STARTED
+
+
+def test_a_leading_double_dash_is_dropped_before_gdunit(monkeypatch, tmp_path):
+    monkeypatch.setenv("GODOT", "fake-godot")
+    calls: list = []
+    monkeypatch.setattr(runner, "run_suite", _fake_suite(calls, 0))
+    runner.main(["--root", str(tmp_path), "--", "-a", "tests/unit"])
+    command = calls[0][0]
+    assert "--" not in command
+    assert command[6:8] == ["-a", "tests/unit"]
+
+
+def test_a_gdunit_failure_with_cases_passes_its_exit_code_through(monkeypatch, tmp_path):
+    monkeypatch.setenv("GODOT", "fake-godot")
+    calls: list = []
+    failed = b"Overall Summary: 4 test cases | 0 errors | 2 failures | 0 flaky | 0 skipped | 0 orphans |\n"
+    monkeypatch.setattr(runner, "run_suite", _fake_suite(calls, 100, failed))
+    assert runner.main(["--root", str(tmp_path), "-a", "tests/unit"]) == 100
+
+
+STUB_CHILD = """import json, os
+keys = ("COYPU_BUILDER_HOME", "APPDATA", "XDG_DATA_HOME", "COYPU_BUILDER_PORT_WAIT_SEC")
+print(json.dumps({key: os.environ.get(key) for key in keys}))
+"""
+
+
+def test_the_real_run_suite_hands_the_run_environment_to_its_child(tmp_path):
+    # Not faked: a real child process reports the environment it was started with. Dropping `env=` from the
+    # Popen call would give it the test's own environment, whose COYPU_BUILDER_HOME is the session's, not
+    # the root's.
+    stub = tmp_path / "stub_child.py"
+    stub.write_bytes(STUB_CHILD.encode("utf-8"))
+    root = tmp_path / "root"
+    code, output = runner.run_suite([sys.executable, str(stub)], runner.environment_for(os.environ, root))
+    assert code == 0
+    seen = json.loads(output.decode("utf-8").strip().splitlines()[-1])
+    assert seen["COYPU_BUILDER_HOME"] == str(root / "home")
+    assert seen["COYPU_BUILDER_PORT_WAIT_SEC"] == "60"
+    if sys.platform == "win32":
+        assert seen["APPDATA"] == str(root / "appdata")
+    else:
+        assert seen["XDG_DATA_HOME"] == str(root / "xdg-data")
+
+
+def test_the_runner_file_is_lf_only():
+    assert b"\r\n" not in RUNNER_PATH.read_bytes()

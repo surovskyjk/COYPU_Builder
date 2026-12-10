@@ -4,7 +4,7 @@ extends GdUnitTestSuite
 ## fetches `alignment.ground_profile` at 10 m through [Session]. The synthetic surface covers only part of the line, so the
 ## profile has ground on some rows and no ground on the rest. Nothing here reads the user's data folder.
 
-const _READY_TIMEOUT_SEC := 15.0
+var _READY_TIMEOUT_SEC := IpcProcessSupervisor.startup_timeout_sec()
 const _POLL_STEP_SEC := 0.05
 const _COYPU := "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu"
 const _TIN := "client/tests/fixtures/terrain/synthetic_tin.xml"

@@ -4,7 +4,7 @@ extends GdUnitTestSuite
 ## tile's heights and the ground profile are equal to what they were before. The temporary file is under `user://` and is
 ## removed afterwards. Also: a Cancel on the window's close request keeps the backend READY (decision 1).
 
-const _READY_TIMEOUT_SEC := 15.0
+var _READY_TIMEOUT_SEC := IpcProcessSupervisor.startup_timeout_sec()
 const _POLL_STEP_SEC := 0.05
 const _LONG_TIMEOUT_SEC := 180.0
 const _CRS := "EPSG:5514"

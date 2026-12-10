@@ -106,6 +106,7 @@ def _options(mode: Mode = Mode.SPAWN, scope: str = "read") -> LinkOptions:
 @pytest.fixture
 def runtime_root(tmp_path, monkeypatch) -> Path:
     """The per-user runtime directory is a temporary one; spawned backends inherit the environment."""
+    monkeypatch.delenv("COYPU_BUILDER_HOME", raising=False)
     for name in ("LOCALAPPDATA", "XDG_RUNTIME_DIR", "HOME", "USERPROFILE"):
         monkeypatch.setenv(name, str(tmp_path))
     return tmp_path

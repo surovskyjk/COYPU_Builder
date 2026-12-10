@@ -1,11 +1,13 @@
 import json
 import multiprocessing
 import shutil
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 from websockets.asyncio.client import ClientConnection
 
+from coypu_builder import paths
 from coypu_builder.domain.crs import ProjectCRS
 from coypu_builder.io.coypu import read_coypu
 from coypu_builder.io.landxml import read_landxml, to_alignment
@@ -20,6 +22,16 @@ def _is_event(frame: object) -> bool:
         return False
     header_len = int.from_bytes(frame[:4], "little")
     return json.loads(bytes(frame[4 : 4 + header_len])).get("type") == "evt"
+
+
+@pytest.fixture(autouse=True, scope="session")
+def coypu_builder_home(tmp_path_factory) -> Iterator[Path]:
+    """Every per-user folder of the backend (config, runtime, caches, logs) lies under pytest's basetemp
+    for the whole session, so no test writes to the user's own folders (T-160). Subprocesses inherit it."""
+    home = tmp_path_factory.mktemp("coypu-home")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv(paths.HOME_ENV, str(home))
+        yield home
 
 
 @pytest.fixture(autouse=True)

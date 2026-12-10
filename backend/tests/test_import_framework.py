@@ -24,7 +24,7 @@ import pytest
 import shapely
 from websockets.asyncio.client import connect
 
-from coypu_builder import PROTOCOL_VERSION, __version__, config
+from coypu_builder import PROTOCOL_VERSION, __version__, config, paths
 from coypu_builder.config import UserConfig, config_path, load_user_config
 from coypu_builder.domain.crs import ProjectCRS
 from coypu_builder.domain.model.ids import new_id
@@ -609,10 +609,11 @@ def test_resolve_transform_directly():
 
 
 def test_config_path_per_platform(monkeypatch, tmp_path):
-    monkeypatch.setattr(config, "_is_windows", lambda: True)
+    monkeypatch.delenv("COYPU_BUILDER_HOME", raising=False)
+    monkeypatch.setattr(paths, "_is_windows", lambda: True)
     monkeypatch.setenv("APPDATA", str(tmp_path / "roaming"))
     assert config_path() == tmp_path / "roaming" / "COYPU Builder" / "config.toml"
-    monkeypatch.setattr(config, "_is_windows", lambda: False)
+    monkeypatch.setattr(paths, "_is_windows", lambda: False)
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
     assert config_path() == tmp_path / "xdg" / "coypu-builder" / "config.toml"
     monkeypatch.delenv("XDG_CONFIG_HOME")

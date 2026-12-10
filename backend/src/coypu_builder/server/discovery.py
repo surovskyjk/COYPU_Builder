@@ -22,6 +22,8 @@ import tempfile
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+from coypu_builder import paths
+
 _PREFIX = "backend-"
 _SUFFIX = ".json"
 
@@ -37,14 +39,7 @@ class DiscoveryRecord:
 
 
 def _base_dir() -> Path:
-    if sys.platform == "win32":
-        local = os.environ.get("LOCALAPPDATA")
-        base = Path(local) if local else Path.home() / "AppData" / "Local"
-        return base / "COYPU Builder" / "runtime"
-    xdg = os.environ.get("XDG_RUNTIME_DIR")
-    if xdg:
-        return Path(xdg) / "coypu-builder"
-    return Path.home() / ".cache" / "coypu-builder" / "runtime"
+    return paths.runtime_dir()
 
 
 _acl_verified: set[Path] = set()

@@ -10,7 +10,7 @@ extends GdUnitTestSuite
 ## Tests run in declaration order and share the backend. Each one starts its own project and field; the
 ## `after_test` hook frees the field and camera and clears the Session seam.
 
-const _READY_TIMEOUT_SEC := 15.0
+var _READY_TIMEOUT_SEC := IpcProcessSupervisor.startup_timeout_sec()
 const _FIELD_TIMEOUT_SEC := 90.0
 const _POLL_STEP_SEC := 0.05
 const _SPACING_M := 20.0

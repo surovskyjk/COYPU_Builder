@@ -4,7 +4,7 @@ extends GdUnitTestSuite
 ## report, shown by the real shell, flies the orbit camera to an added building on a double-click and selects it. The Inspector's own
 ## controls hide a building (the mesh loses it), set and reset a height (the card's sentence follows), and show it again.
 
-const _READY_TIMEOUT_SEC := 15.0
+var _READY_TIMEOUT_SEC := IpcProcessSupervisor.startup_timeout_sec()
 const _WAIT_SEC := 30.0
 const _SHELL_SCENE := "res://ui/shell/ui_shell.tscn"
 const _FILE_A := "user://coypu_reimport_a.geojson"

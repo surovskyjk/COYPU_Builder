@@ -4,7 +4,7 @@ extends GdUnitTestSuite
 ## down and removes that folder. The online step stops before an inspect, which would reach the network (Part C2
 ## clarification 2): the provider flow is covered by the unit tests and by the Kralupy capture.
 
-const _READY_TIMEOUT_SEC := 15.0
+var _READY_TIMEOUT_SEC := IpcProcessSupervisor.startup_timeout_sec()
 const _POLL_STEP_SEC := 0.05
 const _TERRAIN_5514 := "sample_terrain_5514.tif"
 const _TERRAIN_NOCRS := "sample_terrain_nocrs.tif"

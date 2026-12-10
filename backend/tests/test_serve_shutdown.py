@@ -43,6 +43,7 @@ DEADLINE_MARGIN_S = 10.0  # the test's allowance beyond the deadline for the chi
 
 @pytest.fixture
 def runtime_root(tmp_path, monkeypatch) -> Iterator[Path]:
+    monkeypatch.delenv("COYPU_BUILDER_HOME", raising=False)
     for name in ("LOCALAPPDATA", "XDG_RUNTIME_DIR", "HOME", "USERPROFILE"):
         monkeypatch.setenv(name, str(tmp_path))
     yield tmp_path

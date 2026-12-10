@@ -14,7 +14,6 @@ import hashlib
 import json
 import os
 import re
-import sys
 import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -29,7 +28,7 @@ from uuid import uuid4
 
 import numpy as np
 
-from coypu_builder import __version__  # noqa: F401  (the version the client names, re-exported)
+from coypu_builder import __version__, paths  # noqa: F401  (the version the client names, re-exported)
 from coypu_builder.io.gis.envelope import require
 from coypu_builder.io.providers import fetch
 
@@ -154,11 +153,7 @@ class DownloadRecord:  # one manifest entry
 
 
 def default_cache_dir() -> Path:
-    if sys.platform == "win32":
-        base = os.environ.get("LOCALAPPDATA")
-        root = Path(base) if base else Path.home() / "AppData" / "Local"
-        return root / "COYPU Builder" / "cache" / "cuzk-atom"
-    return Path.home() / ".cache" / "coypu-builder" / "cuzk-atom"
+    return paths.cache_dir() / "cuzk-atom"
 
 
 def user_agent() -> str:

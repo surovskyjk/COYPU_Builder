@@ -10,6 +10,11 @@
   It kills only what it started: the Godot process tree it launched, and the backend processes that tree held while the run went on
   (found by parent chain, with their creation dates). Other sessions' backends are never touched, and nothing is killed by image name.
 
+  Isolation (T-160): unless -RealFolders is given, the app and the backend it starts run with their per-user
+  folders under a fresh, short temporary root: user:// (APPDATA) and COYPU_BUILDER_HOME, the port wait at 60 s,
+  as tools/run_client_tests.py does. The root is deleted when the run ends, unless -KeepRoot is given. LOCALAPPDATA
+  is left alone, so uv is still found. A capture therefore never writes into the user's own folders.
+
   Exit codes: 0 every shot written and every frame looks like a real scene, or the scenario was skipped because
   COYPU_DATA is not set (printed as "skipped: COYPU_DATA is not set"); 1 the capture failed (see the errors it
   prints); 2 it did not finish within -TimeoutS and the process tree was killed; 3 the capture finished but a
@@ -25,11 +30,18 @@
   Output folder. Default: captures\<yyyyMMdd-HHmmss>-<scenario>\ at the repository root (git-ignored).
 .PARAMETER TimeoutS
   Wall-clock limit for the whole run, in seconds.
+.PARAMETER RealFolders
+  Use the user's own folders (APPDATA, COYPU_BUILDER_HOME as set) instead of a temporary root. Only for a capture
+  that needs the user's own settings; the default isolates the run (see Isolation above).
+.PARAMETER KeepRoot
+  Keep the temporary root after the run and print its path, for inspection. Ignored with -RealFolders.
 #>
 param(
     [string]$Scenario = "kralupy_m2",
     [string]$Out = "",
-    [int]$TimeoutS = 300
+    [int]$TimeoutS = 300,
+    [switch]$RealFolders,
+    [switch]$KeepRoot
 )
 
 $ErrorActionPreference = "Stop"
@@ -201,6 +213,25 @@ $argList += @("--capture", (Quote $captureScenarioPath), "--capture-out", (Quote
 
 $stdoutLog = Join-Path $Out "godot_stdout.log"
 $stderrLog = Join-Path $Out "godot_stderr.log"
+
+# T-160: the run's own user:// (APPDATA) and per-user folders (COYPU_BUILDER_HOME) under a fresh, short root. The
+# variables are restored in the finally block, and the root is removed there after the backend survivor check.
+$isolatedRoot = $null
+$savedEnv = @{}
+if (-not $RealFolders) {
+    $isolatedRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("coypu-t-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
+    New-Item -ItemType Directory -Path $isolatedRoot | Out-Null
+    foreach ($name in @("APPDATA", "COYPU_BUILDER_HOME", "COYPU_BUILDER_PORT_WAIT_SEC")) {
+        $savedEnv[$name] = [Environment]::GetEnvironmentVariable($name)
+    }
+    [Environment]::SetEnvironmentVariable("APPDATA", (Join-Path $isolatedRoot "appdata"))
+    [Environment]::SetEnvironmentVariable("COYPU_BUILDER_HOME", (Join-Path $isolatedRoot "home"))
+    [Environment]::SetEnvironmentVariable("COYPU_BUILDER_PORT_WAIT_SEC", "60")
+    Write-Host "isolated root: $isolatedRoot (user:// and COYPU_BUILDER_HOME under it)"
+} else {
+    Write-Host "real folders: APPDATA and COYPU_BUILDER_HOME as they are set for this session"
+}
+
 $started = Get-Date
 Write-Host "capturing '$scenarioName' -> $Out"
 $proc = $null
@@ -241,6 +272,17 @@ try {
         foreach ($survivor in $survivors) { Stop-ProcessTree $survivor.ProcessId }
     } else {
         Write-Host "no backend process survived the run"
+    }
+
+    foreach ($name in $savedEnv.Keys) { [Environment]::SetEnvironmentVariable($name, $savedEnv[$name]) }
+    if ($isolatedRoot) {
+        if ($KeepRoot) {
+            Write-Host "isolated root kept: $isolatedRoot"
+        } else {
+            Remove-Item -LiteralPath $isolatedRoot -Recurse -Force -ErrorAction SilentlyContinue
+            if (Test-Path -LiteralPath $isolatedRoot) { Write-Host "isolated root not fully removed: $isolatedRoot" }
+            else { Write-Host "isolated root removed" }
+        }
     }
 }
 if (-not $timedOut) { $proc.WaitForExit() }

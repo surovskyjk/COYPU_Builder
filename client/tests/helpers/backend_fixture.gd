@@ -6,7 +6,6 @@ extends RefCounted
 ## `after_test()` cannot leak a backend process even when the test that called [method start] or
 ## [method request] failed or timed out first.
 
-const _CONNECT_TIMEOUT_SEC := 10.0
 const _REQUEST_TIMEOUT_SEC := 10.0
 const _POLL_STEP_SEC := 0.02
 
@@ -48,7 +47,9 @@ static func start() -> BackendFixture:
 	fixture._tree.root.add_child(fixture._client)
 	fixture._client.connect_to_url(ready_url)
 
-	var connected := await fixture._await_signal_bool(fixture._client.connected, _CONNECT_TIMEOUT_SEC)
+	var connected := await fixture._await_signal_bool(
+		fixture._client.connected, IpcProcessSupervisor.startup_timeout_sec()
+	)
 	if not connected:
 		fixture.stop()
 		return null
@@ -136,8 +137,9 @@ func _await_backend_ready(uv: String, backend_dir: String) -> String:
 
 	_supervisor.start(uv, args)
 
+	var timeout_sec := IpcProcessSupervisor.startup_timeout_sec()
 	var elapsed := 0.0
-	while url_box[0].is_empty() and not failed_box[0] and elapsed < _CONNECT_TIMEOUT_SEC:
+	while url_box[0].is_empty() and not failed_box[0] and elapsed < timeout_sec:
 		await _tree.create_timer(_POLL_STEP_SEC).timeout
 		elapsed += _POLL_STEP_SEC
 

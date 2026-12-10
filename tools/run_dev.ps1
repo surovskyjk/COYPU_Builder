@@ -42,7 +42,13 @@ if (-not $NoBackend) {
 
     # Wait until the backend has published its discovery record (the record is read here only to compare
     # its port and pid; the token in it is never printed).
-    $runtime = Join-Path $env:LOCALAPPDATA "COYPU Builder\runtime"
+    # The backend writes its record under COYPU_BUILDER_HOME\runtime when that is set (T-160), else under LOCALAPPDATA.
+    $coypuHome = $env:COYPU_BUILDER_HOME
+    if ($coypuHome) {
+        $runtime = Join-Path $coypuHome "runtime"
+    } else {
+        $runtime = Join-Path $env:LOCALAPPDATA "COYPU Builder\runtime"
+    }
     $deadline = (Get-Date).AddSeconds(60)
     $published = $false
     while (-not $published -and (Get-Date) -lt $deadline) {

@@ -13,11 +13,21 @@ const _PREFIX := "backend-"
 const _SUFFIX := ".json"
 const _REQUIRED_KEYS: Array[String] = ["port", "pid", "protocol", "backend_version", "token", "started_at"]
 const _ATTACH_URL_PREFIX := "ws://127.0.0.1:"
+const HOME_ENV := "COYPU_BUILDER_HOME"
+
+
+## The per-user folder `COYPU_BUILDER_HOME` names (T-160), or "" when it is unset or empty. When it is set, the
+## runtime and log folders of the client and of every backend it spawns lie under it (`coypu_builder/paths.py`).
+static func coypu_home() -> String:
+	return OS.get_environment(HOME_ENV)
 
 
 ## The runtime directory the backend writes to (the same rule as `server/discovery.py`), or "" if the
 ## environment does not say where the user's profile is.
 static func runtime_dir() -> String:
+	var override := coypu_home()
+	if not override.is_empty():
+		return override.path_join("runtime")
 	if OS.get_name() == "Windows":
 		var local_app_data := OS.get_environment("LOCALAPPDATA")
 		if local_app_data.is_empty():

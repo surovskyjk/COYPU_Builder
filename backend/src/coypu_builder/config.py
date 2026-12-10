@@ -9,14 +9,12 @@ warning, never an exception.
 
 from __future__ import annotations
 
-import os
-import sys
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
-APP_DIR_WINDOWS = "COYPU Builder"
-APP_DIR_POSIX = "coypu-builder"
+from coypu_builder import paths
+
 CONFIG_FILE = "config.toml"
 
 
@@ -25,20 +23,9 @@ class UserConfig:
     plugins_allow: tuple[str, ...] = ()
 
 
-def _is_windows() -> bool:
-    return sys.platform == "win32"
-
-
 def config_path() -> Path:
-    """Windows: `%APPDATA%\\COYPU Builder\\config.toml`; elsewhere
-    `$XDG_CONFIG_HOME/coypu-builder/config.toml`, defaulting to `~/.config/...`."""
-    if _is_windows():
-        base = os.environ.get("APPDATA")
-        root = Path(base) if base else Path.home() / "AppData" / "Roaming"
-        return root / APP_DIR_WINDOWS / CONFIG_FILE
-    xdg = os.environ.get("XDG_CONFIG_HOME")
-    root = Path(xdg) if xdg and Path(xdg).is_absolute() else Path.home() / ".config"
-    return root / APP_DIR_POSIX / CONFIG_FILE
+    """`config.toml` in the per-user config folder (`coypu_builder.paths.config_dir`)."""
+    return paths.config_dir() / CONFIG_FILE
 
 
 def load_user_config(path: Path | None = None) -> tuple[UserConfig, tuple[str, ...]]:

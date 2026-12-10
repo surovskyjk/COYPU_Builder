@@ -20,6 +20,7 @@ import pytest
 import shapely
 from shapely.geometry import box
 
+from coypu_builder import paths
 from coypu_builder.__main__ import main
 from coypu_builder.domain.crs import ProjectCRS
 from coypu_builder.io.gis import cuzk_atom
@@ -589,11 +590,12 @@ def test_download_refuses_a_directory_inside_the_repository(world):
 
 
 def test_default_cache_dir_per_platform(monkeypatch, tmp_path):
-    monkeypatch.setattr(cuzk_atom.sys, "platform", "win32")
+    monkeypatch.delenv("COYPU_BUILDER_HOME", raising=False)
+    monkeypatch.setattr(paths, "_is_windows", lambda: True)
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
     assert cuzk_atom.default_cache_dir().parts[-3:] == ("COYPU Builder", "cache", "cuzk-atom")
     assert cuzk_atom.default_cache_dir().parts[: len(tmp_path.parts)] == tmp_path.parts
-    monkeypatch.setattr(cuzk_atom.sys, "platform", "linux")
+    monkeypatch.setattr(paths, "_is_windows", lambda: False)
     assert cuzk_atom.default_cache_dir() == Path.home() / ".cache" / "coypu-builder" / "cuzk-atom"
 
 

@@ -5,7 +5,7 @@ extends GdUnitTestSuite
 ## checked by `backend/tests/test_ipc_security.py::test_cli_serve_end_to_end`. The supervisor drains both pipes
 ## without blocking (T-159), and a failure log replaces the token with `<token>`: see `test_supervisor_pipes.gd`.
 
-const _READY_TIMEOUT_SEC := 20.0
+var _READY_TIMEOUT_SEC := maxf(20.0, IpcProcessSupervisor.startup_timeout_sec())
 const _POLL_STEP_SEC := 0.05
 
 var _fixture: BackendFixture

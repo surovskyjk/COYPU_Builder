@@ -270,6 +270,7 @@ func test_a_backend_that_prints_nothing_fails_after_port_wait_timeout_without_fr
 	var elapsed := Time.get_ticks_msec() - started
 	assert_bool(_has_event("failed ")).is_true()
 	assert_str(_failure_reason()).contains("timed out waiting for the backend to report its port")
+	assert_str(_failure_reason()).contains("(waited 1 s)")
 	assert_int(elapsed).is_less(10000)
 	assert_int(frames).is_greater(10)
 	assert_bool(_has_event("ready ")).is_false()
