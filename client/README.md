@@ -311,6 +311,13 @@ a live `SceneTree` -- `CameraRig`/`CameraManager` both build their node structur
   eye offset entirely on the child -- is the whole XR-readiness claim: Phase 4 retargets the parent to
   `XROrigin3D` and replaces the child with the headset's own pose, with no change to the line that copies
   the body transform. No OpenXR dependency, XR interface, or `xr_` setting is added now (ADR 0002).
+  The eye offset is computed from the lead car's own spec (`Car.spec()`), not from the Session cache, so a
+  cache drop cannot move the eye to rail level (T-161 G2).
+  The lead car's own body is not drawn in the cab: every car's `CarBody` sits on `Car.BODY_LAYER` (visual
+  layer 20, `1 << 19`), and the cab's `cull_mask` is `1048575 & ~Car.BODY_LAYER`, set on the `camera()` child
+  in `_init`. The orbit and wayside cameras keep Godot's default mask (1048575) and draw every car. **The
+  XR camera (Phase 4, ADR 0011) must re-apply that cull mask** when it replaces the child, or the driver
+  sees its own car's box from inside.
 
 ## UI shell (`ui/`)
 

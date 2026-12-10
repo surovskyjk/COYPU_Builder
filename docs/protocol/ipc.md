@@ -762,7 +762,7 @@ Bake two swept rails plus one default ballast prism for one alignment, chunked a
 | `vertices_<i>_<surface>` | `<f4` | `(n, 3)` | Naming scheme, one quadruplet of blobs per (chunk_index, surface) pair actually present in `chunks`: `<i>` is that entry's `chunk_index`, `<surface>` its `surface` ('rail_left' | 'rail_right' | 'ballast'), e.g. `vertices_3_ballast`. Positions in Godot axes, relative to that entry's `tile_origin` -- never absolute. |
 | `normals_<i>_<surface>` | `<f4` | `(n, 3)` | Same naming scheme as `vertices_<i>_<surface>`; unit outward normals in Godot axes. |
 | `uvs_<i>_<surface>` | `<f4` | `(n, 2)` | Same naming scheme. `u` is accumulated perimeter distance around the profile; `v` is absolute station [m], so it matches exactly across a shared chunk boundary. |
-| `indices_<i>_<surface>` | `<i4` | `(m,)` | Same naming scheme. Triangle indices into that same blob's vertices, wound counter-clockwise as seen from outside. |
+| `indices_<i>_<surface>` | `<i4` | `(m,)` | Same naming scheme. Triangle indices into that same blob's vertices, wound clockwise as seen from outside (Godot's front face). |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`
 

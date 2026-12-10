@@ -38,7 +38,17 @@ const CAB_LATERAL_INSET_M := 0.3
 ## closing report as an assumption, the same way `CarMeshBuilder`'s own header flags its schema gaps.
 const CAB_SIDE_SIGN := 1.0
 
+## Godot's default cull mask: every one of the twenty visual layers, the orbit and wayside cameras' mask (T-161).
+const ALL_LAYERS := (1 << 20) - 1
+
 var _trainset: TrainsetNode
+
+
+## The cab never draws the lead car's own body (T-161, F66): the body is on [constant Car.BODY_LAYER] and this mask leaves that layer out.
+## Built in `_init` with the rig, so the mask holds before any subject binds.
+func _init() -> void:
+	super()
+	camera().cull_mask = ALL_LAYERS & ~Car.BODY_LAYER
 
 
 func bind_subject(trainset: TrainsetNode, _controller: PlaybackController) -> void:
@@ -67,16 +77,12 @@ func _apply_eye_offset() -> void:
 	_camera.rotation = Vector3.ZERO
 
 
+## The lead car's own spec, as the car was built from it (T-161 G2): never a Session lookup, which is empty after a cache drop and would put the
+## eye at rail level.
 func _eye_offset_for_lead_car() -> Vector3:
 	if _trainset == null or _trainset.car_count() == 0:
 		return Vector3.ZERO
-	var dto: Variant = Session.trainset(_trainset.trainset_id())
-	if not (dto is Dictionary):
-		return Vector3.ZERO
-	var cars: Array = (dto as Dictionary).get("cars", [])
-	if cars.is_empty():
-		return Vector3.ZERO
-	return eye_offset(cars[0] as Dictionary)
+	return eye_offset(_trainset.car(0).spec())
 
 
 ## Pure and testable without a bound trainset or a live [Session] cache: `spec` is one `CarSpecDTO`

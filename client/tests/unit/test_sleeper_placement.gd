@@ -63,7 +63,7 @@ func _build_synthetic_table() -> AlignmentTable:
 func _expected_transform(station: float, tile_origin: Vector3) -> Transform3D:
 	var sample := _table.sample(station)
 	var basis := Basis(sample.rotation)
-	var drop := SleeperField.SLEEPER_SIZE.y * 0.5 + SleeperField.RAIL_FOOT_DEPTH_M
+	var drop := SleeperField.sleeper_drop_m()
 	var local_position := (sample.position - tile_origin) - basis.y * drop
 	return Transform3D(basis, local_position)
 
@@ -111,7 +111,7 @@ func test_sleeper_sits_below_the_track_plane_by_the_documented_rail_foot_depth()
 
 	var sample := _table.sample(0.0)
 	var basis := Basis(sample.rotation)
-	var drop := SleeperField.SLEEPER_SIZE.y * 0.5 + SleeperField.RAIL_FOOT_DEPTH_M
+	var drop := SleeperField.sleeper_drop_m()
 	var delta := xform.origin - (sample.position - tile_origin)
 
 	assert_float(delta.dot(basis.x)).append_failure_message("lateral drift").is_equal_approx(0.0, _POS_TOL)
@@ -149,8 +149,28 @@ func test_transform_is_tile_local_not_world_absolute() -> void:
 	var tile_origin := Vector3(0.0, 0.0, -50.0)
 	var xform := SleeperField.transform_for_station(_table, 50.0, tile_origin)
 
-	var drop := SleeperField.SLEEPER_SIZE.y * 0.5 + SleeperField.RAIL_FOOT_DEPTH_M
+	var drop := SleeperField.sleeper_drop_m()
 	assert_float(xform.origin.length()).append_failure_message(
 		"instance origin=%s -- looks like tile_origin leaked into (or out of) the instance transform"
 		% xform.origin
 	).is_less(drop + _POS_TOL)
+
+
+## T-161 G1: the ballast top is drawn at -RAIL_FOOT_DEPTH_M (backend `profiles.py`), so a sleeper top at that height z-fights with it. The
+## sleeper top sits SLEEPER_TOP_ABOVE_BALLAST_M above the ballast top, and the rail foot (at -RAIL_FOOT_DEPTH_M) lies inside the sleeper.
+func test_sleeper_top_sits_the_documented_distance_above_the_ballast_top_with_the_rail_foot_inside() -> void:
+	var xform := SleeperField.transform_for_station(_table, 0.0, Vector3.ZERO)
+	var sample := _table.sample(0.0)
+	var basis := Basis(sample.rotation)
+
+	var sleeper_top := (xform.origin + basis.y * (SleeperField.SLEEPER_SIZE.y * 0.5) - sample.position).dot(basis.y)
+	var sleeper_bottom := sleeper_top - SleeperField.SLEEPER_SIZE.y
+	var ballast_top := -SleeperField.RAIL_FOOT_DEPTH_M
+	var rail_foot := -SleeperField.RAIL_FOOT_DEPTH_M
+
+	assert_float(sleeper_top - ballast_top).append_failure_message(
+		"the sleeper top should sit %s above the ballast top" % SleeperField.SLEEPER_TOP_ABOVE_BALLAST_M
+	).is_equal_approx(SleeperField.SLEEPER_TOP_ABOVE_BALLAST_M, _POS_TOL)
+	assert_bool(rail_foot < sleeper_top and rail_foot > sleeper_bottom).append_failure_message(
+		"the rail foot should lie inside the sleeper, between its bottom and its top"
+	).is_true()

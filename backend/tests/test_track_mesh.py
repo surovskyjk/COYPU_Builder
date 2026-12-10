@@ -18,7 +18,7 @@ from coypu_builder import PROTOCOL_VERSION
 from coypu_builder.domain.crs import vector_from_godot
 from coypu_builder.domain.lrs import frames
 from coypu_builder.io.mesh.profiles import RAIL_HEAD_WIDTH_M, ballast_profile, rail_profile
-from coypu_builder.io.mesh.sweep import sweep_profile
+from coypu_builder.io.mesh.sweep import sweep_profile, tube_indices
 from coypu_builder.io.mesh.track import bake_track_mesh
 from coypu_builder.protocol.messages import Envelope
 from coypu_builder.server import serve
@@ -33,6 +33,10 @@ SURFACES = ("rail_left", "rail_right", "ballast")
 def _profiles(gauge_mm: float) -> dict[str, Any]:
     left, right = rail_profile(gauge_mm)
     return {"rail_left": left, "rail_right": right, "ballast": ballast_profile(gauge_mm)}
+
+
+def _profile_points(alignment, surface: str) -> int:
+    return _profiles(alignment.cant.gauge_mm)[surface].points.shape[0]
 
 
 def _by_surface(chunks, surface: str):
@@ -124,7 +128,9 @@ def test_gauge_mm_override_changes_rail_spacing(kralupy):
 # --- triangle winding and degeneracy -------------------------------------------------------------------
 
 
-def test_triangles_wind_ccw_outward_with_no_degenerates(kralupy):
+def test_triangles_wind_clockwise_outward_with_no_degenerates(kralupy):
+    """Godot's front face is clockwise seen from outside, so the right-hand cross product of a front face
+    points into the solid, opposite to its outward normal (the convention `test_buildings_mesh.py` pins)."""
     aln = kralupy.alignment
     chunks = bake_track_mesh(aln, chunk_length_m=6000.0, spacing_m=25.0)
     assert len(chunks) > 0
@@ -137,10 +143,21 @@ def test_triangles_wind_ccw_outward_with_no_degenerates(kralupy):
         face_normal = np.cross(e1, e2)
         area = 0.5 * np.linalg.norm(face_normal, axis=1)
         assert np.all(area > 1e-12), (c.chunk_index, c.surface, float(area.min()))
-        # CCW as seen from outside <=> the face normal (right-hand rule) agrees with the outward vertex
-        # normal `sweep_profile` computed for that same corner.
         agreement = np.sum(face_normal * n[tri[:, 0]], axis=1)
-        assert np.all(agreement > 0.0), (c.chunk_index, c.surface, float(agreement.min()))
+        assert np.all(agreement < 0.0), (c.chunk_index, c.surface, float(agreement.max()))
+
+
+def test_track_indices_are_tube_indices_with_the_last_two_corners_of_each_triangle_swapped(kralupy):
+    """Only the index order changes: each surface's triangles are `tube_indices` for its own ring and profile
+    point counts, with (a, b, c) written as (a, c, b)."""
+    chunks = bake_track_mesh(kralupy.alignment, chunk_length_m=6000.0, spacing_m=25.0)
+    for c in chunks:
+        k = _profile_points(kralupy.alignment, c.surface)
+        rings = len(c.vertices) // k
+        assert rings * k == len(c.vertices)
+        expected = tube_indices(rings, k).reshape(-1, 3)[:, [0, 2, 1]].reshape(-1)
+        assert c.indices.dtype == np.int32
+        assert np.array_equal(c.indices, expected), (c.chunk_index, c.surface)
 
 
 # --- UVs -----------------------------------------------------------------------------------------------

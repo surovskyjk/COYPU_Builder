@@ -3,7 +3,8 @@ extends MultiMeshInstance3D
 ## One chunk's sleepers, placed directly from [AlignmentTable] (ADR 0007: per-instance placement is
 ## evaluation, and evaluation belongs in the client, never the backend). Each instance's transform is
 ## [method AlignmentTable.sample]'s `position`/`rotation` at that sleeper's station, offset downward along
-## the frame's own up axis so the sleeper top meets the rail foot -- sleepers therefore inherit cant roll
+## the frame's own up axis so the sleeper top sits [constant SLEEPER_TOP_ABOVE_BALLAST_M] above the ballast top, clear of its z-fight (T-161 G1)
+## -- sleepers therefore inherit cant roll
 ## and gradient pitch exactly as the rails do, by construction, with no separate roll/pitch math here.
 ##
 ## **ADR 0004**: like a [TrackChunk], a sleeper field is tile-local -- [method populate] subtracts
@@ -19,6 +20,11 @@ const SLEEPER_SIZE := Vector3(2.6, 0.16, 0.26)  # length across track, height, w
 ## placeholder: the frame table carries no rail-profile data for this to read back from the alignment
 ## itself (ADR 0006 -- nothing here assumes a specific gauge or rail section).
 const RAIL_FOOT_DEPTH_M := 0.172
+
+## How far the sleeper top sits above the ballast top (T-161 G1). The ballast top is drawn at `-RAIL_FOOT_DEPTH_M` (backend
+## `io/mesh/profiles.py: ballast_profile`), so a sleeper top at that same height is coplanar with it and z-fights into fragments. The
+## 15 mm is the rail pad's place: the rail foot sits 15 mm into the sleeper, where it cannot be seen.
+const SLEEPER_TOP_ABOVE_BALLAST_M := 0.015
 
 ## The body of the sleeper shader (T-144 B): the placeholder's look, and the x-ray zone as its alpha, dithered like the terrain's. The
 ## zone is the terrain's (see [method TerrainMaterial.xray_zone]), so the sleepers fade with the ground in X-ray and in no other mode.
@@ -111,9 +117,14 @@ func populate(
 static func transform_for_station(table: AlignmentTable, station: float, tile_origin: Vector3) -> Transform3D:
 	var sample := table.sample(station)
 	var basis := Basis(sample.rotation)
-	var drop := SLEEPER_SIZE.y * 0.5 + RAIL_FOOT_DEPTH_M
-	var local_position := (sample.position - tile_origin) - basis.y * drop
+	var local_position := (sample.position - tile_origin) - basis.y * sleeper_drop_m()
 	return Transform3D(basis, local_position)
+
+
+## How far below the rail-head datum a sleeper's centre sits (T-161 G1): its half height plus the rail foot depth, less the lift that keeps
+## its top clear of the ballast top. [method transform_for_station] applies it along the frame's own up axis.
+static func sleeper_drop_m() -> float:
+	return SLEEPER_SIZE.y * 0.5 + RAIL_FOOT_DEPTH_M - SLEEPER_TOP_ABOVE_BALLAST_M
 
 
 static func _sleeper_mesh() -> BoxMesh:

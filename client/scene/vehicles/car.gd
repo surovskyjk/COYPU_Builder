@@ -11,7 +11,12 @@ extends Node3D
 
 const _SCENE := preload("res://scene/vehicles/car.tscn")
 
+## The visual layer (bit 20) every car's body mesh is on, and only that layer (T-161, F66). The cab camera's cull mask leaves it out,
+## so the cab never draws the lead car's own box; the orbit and wayside cameras keep the default mask, which includes it.
+const BODY_LAYER := 1 << 19
+
 var _index := 0
+var _spec: Dictionary = {}
 var _length_m := 0.0
 var _pivot_distance_m := 0.0
 var _body: MeshInstance3D
@@ -26,6 +31,7 @@ static func from_spec(spec: Dictionary, index: int) -> Car:
 	var car := _SCENE.instantiate() as Car
 	car.name = "Car%d" % index
 	car._index = index
+	car._spec = spec.duplicate()
 	car._length_m = float(spec.get("length_m", 0.0))
 	car._pivot_distance_m = float(spec.get("bogie_pivot_distance_m", 0.0))
 
@@ -38,6 +44,7 @@ static func from_spec(spec: Dictionary, index: int) -> Car:
 	# wholesale every frame and a position set here would be silently lost the first time that happens.
 	car._body.mesh = CarMeshBuilder.body_mesh(spec)
 	car._body.set_surface_override_material(0, CarMeshBuilder.body_material(spec))
+	car._body.layers = BODY_LAYER
 
 	car._bogie_front.build(spec)
 	car._bogie_rear.build(spec)
@@ -51,6 +58,12 @@ func index() -> int:
 
 func length() -> float:
 	return _length_m
+
+
+## The `CarSpecDTO` dictionary this car was built from (T-161 G2): what the cab's eye offset is computed from, so the view never looks the
+## spec up again in a cache that can be dropped.
+func spec() -> Dictionary:
+	return _spec
 
 
 func pivot_distance() -> float:

@@ -31,8 +31,14 @@ class MeshChunk:
     vertices: np.ndarray  # (n, 3) float32, RELATIVE TO tile_origin, in Godot axes
     normals: np.ndarray  # (n, 3) float32
     uvs: np.ndarray  # (n, 2) float32
-    indices: np.ndarray  # (m,) int32, triangles, counter-clockwise when seen from outside
+    indices: np.ndarray  # (m,) int32, triangles, clockwise when seen from outside (Godot's front face)
     surface: str  # "rail_left" | "rail_right" | "ballast"
+
+
+def _clockwise(indices: np.ndarray) -> np.ndarray:
+    """`tube_indices` emits counter-clockwise triangles (see `sweep.py`); Godot's front face is clockwise, so
+    each triangle's last two corners are swapped. The vertices and the normals are untouched."""
+    return indices.reshape(-1, 3)[:, [0, 2, 1]].reshape(-1)
 
 
 def _chunk_boundaries(alignment: Alignment, chunk_length_m: float) -> np.ndarray:
@@ -100,7 +106,7 @@ def bake_track_mesh(
                     vertices=vector_to_godot(local, dtype=np.float32),
                     normals=vector_to_godot(normals, dtype=np.float32),
                     uvs=uvs.astype(np.float32),
-                    indices=tube_indices(len(chunk_frames), profile.points.shape[0]),
+                    indices=_clockwise(tube_indices(len(chunk_frames), profile.points.shape[0])),
                     surface=surface,
                 )
             )

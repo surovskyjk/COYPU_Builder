@@ -77,8 +77,9 @@ one place vertex positions are computed, and it calls `lrs.frames()` for the geo
 curvature/cant/gradient math.
 
 **Normals** are the profile's own outward 2-D normal (per-vertex, averaged from its two adjacent edges, sign
-picked automatically from the profile's shoelace winding — a `Profile` author never has to pre-orient point
-order) rotated into `(left, up)`, with **no tangential component**. This is an accepted simplification: a
+picked automatically from the profile's shoelace winding, so the normals are right for either point order) rotated
+into `(left, up)`, with **no tangential component**. The triangle order does not correct itself: see the
+winding paragraph below. This is an accepted simplification: a
 true swept-surface normal picks up a small tangential term from curvature/torsion between stations, but at
 the station spacing this baker uses (`bake_stations`' chord-error refinement, ≤2 mm by default) the faces are
 already near-planar, so the omitted term is negligible for shading and not worth the extra derivative math.
@@ -93,9 +94,13 @@ about 1 mm — fine for a texture coordinate, not a claim of positional precisio
 
 `tube_indices` triangulates each `(ring_i, ring_i+1)` quad as `(a, b, c)` + `(b, d, c)` for
 `a=(i,j) b=(i,j+1) c=(i+1,j) d=(i+1,j+1)` (indices mod `k` on the profile axis). This winding is
-counter-clockwise as seen from outside for *any* simple (non-self-intersecting) closed profile, derived once
-algebraically from the right-handed `(tangent, left, up)` frame and reused for every profile — no per-surface
-special-casing.
+counter-clockwise as seen from outside only for a **counter-clockwise-authored** simple (non-self-intersecting)
+closed profile: it is derived once algebraically from the right-handed `(tangent, left, up)` frame, and a
+clockwise profile reverses it. `profiles.py` authors every profile counter-clockwise, and the baker relies on
+that. `bake_track_mesh` then swaps the last two corners of every triangle, so the chunks that leave the backend
+are **clockwise as seen from outside**, Godot's front face (T-161, F76). That holds only for a
+counter-clockwise-authored profile: a future clockwise profile would come out inside-out. The vertices, normals
+and UVs are not changed by that swap.
 
 ## Chunking and tile origins: `io/mesh/track.py`
 
@@ -140,7 +145,7 @@ class MeshChunk:
     vertices: np.ndarray      # (n, 3) float32, Godot axes, relative to tile_origin
     normals: np.ndarray       # (n, 3) float32, Godot axes, unit
     uvs: np.ndarray           # (n, 2) float32
-    indices: np.ndarray       # (m,) int32, CCW from outside
+    indices: np.ndarray       # (m,) int32, clockwise from outside (Godot's front face)
     surface: str              # "rail_left" | "rail_right" | "ballast"
 ```
 

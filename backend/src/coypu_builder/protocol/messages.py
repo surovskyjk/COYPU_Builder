@@ -1522,7 +1522,7 @@ METHODS: tuple[MethodSpec, ...] = (
                 "<i4",
                 "(m,)",
                 "Same naming scheme. Triangle indices into that same blob's vertices, wound "
-                "counter-clockwise as seen from outside.",
+                "clockwise as seen from outside (Godot's front face).",
             ),
         ),
         errors=(
