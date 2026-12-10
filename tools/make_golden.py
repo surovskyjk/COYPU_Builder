@@ -23,6 +23,16 @@ from coypu_builder.domain.crs import (
     points_to_godot,
     quaternion_from_matrix,
 )
+from coypu_builder.domain.design import (
+    PI,
+    VPI,
+    AlignmentDesign,
+    CurveCant,
+    TransitionSpec,
+    derive,
+    evaluate,
+)
+from coypu_builder.domain.design.edits import move_pi
 from coypu_builder.domain.geometry.bloss import BlossCurve
 from coypu_builder.domain.geometry.cubic_parabola import (
     CubicParabola,
@@ -32,6 +42,7 @@ from coypu_builder.domain.geometry.cubic_parabola import (
 from coypu_builder.domain.kinematics import bake_run_table, pose_trainset
 from coypu_builder.domain.lrs import frames
 from coypu_builder.domain.model import Trainset, new_id
+from coypu_builder.domain.model.modes import Mode
 from coypu_builder.io.catalogue.vehicles import load_catalogue
 from coypu_builder.io.coypu import read_coypu
 from coypu_builder.io.coypu.kinematics_csv import read_stops_csv
@@ -485,6 +496,140 @@ def transitions() -> dict:
     }
 
 
+def _design_pis(design: AlignmentDesign) -> list[dict]:
+    return [
+        {
+            "e": pi.e,
+            "n": pi.n,
+            "radius": pi.radius,
+            "entry": {"kind": pi.entry.kind, "length": pi.entry.length},
+            "exit": {"kind": pi.exit.kind, "length": pi.exit.length},
+        }
+        for pi in design.pis
+    ]
+
+
+def _design_vpis(design: AlignmentDesign) -> list[dict]:
+    return [{"station": v.station, "height": v.height, "radius": v.radius} for v in design.vpis]
+
+
+def _design_samples(aln, stations) -> list[dict]:
+    fr = frames(aln, np.asarray(stations, dtype=np.float64))
+    return [
+        {
+            "station": float(s),
+            "origin": fr.origin[i].tolist(),
+            "heading": float(fr.heading[i]),
+            "curvature": float(fr.curvature[i]),
+            "elevation": float(fr.elevation[i]),
+            "roll": float(fr.roll[i]),
+        }
+        for i, s in enumerate(stations)
+    ]
+
+
+def _kralupy_derivation() -> dict:
+    raw = read_landxml(KRALUPY)[0]
+    crs = ProjectCRS(f"EPSG:{raw.epsg}")
+    aln = to_alignment(raw, crs).alignment
+    result = derive(aln)
+    payload = {
+        "source": KRALUPY.name,
+        "tolerances": {"position_m": 1e-3, "station_m": 1e-3, "height_m": 1e-4},
+        "within_tolerance": result.design is not None,
+        "max_deviation": {
+            "position_m": result.max_deviation.position_m,
+            "station_m": result.max_deviation.station_m,
+            "height_m": result.max_deviation.height_m,
+        },
+        "unrepresented": list(result.unrepresented),
+        "element_report": list(result.element_report),
+    }
+    if result.design is not None:
+        payload["pis"] = _design_pis(result.design)
+        payload["vpis"] = _design_vpis(result.design)
+        payload["curve_cant_count"] = len(result.design.cant)
+    return payload
+
+
+def _synthetic_symmetric() -> AlignmentDesign:
+    clo = lambda length: TransitionSpec("clothoid", length)  # noqa: E731
+    return AlignmentDesign(
+        id="golden-symmetric",
+        name="synthetic symmetric",
+        mode=Mode.HEAVY_RAIL,
+        station_start=0.0,
+        pis=(
+            PI(0.0, 0.0, None),
+            PI(1000.0, 0.0, 300.0, clo(80.0), clo(80.0)),
+            PI(1000.0, 1000.0, 400.0, clo(60.0), clo(60.0)),
+            PI(0.0, 1000.0, None),
+        ),
+        vpis=(VPI(0.0, 100.0), VPI(1500.0, 100.0, 4000.0), VPI(2600.0, 100.0)),
+        cant=(CurveCant(1, 60.0),),
+    )
+
+
+def _synthetic_asymmetric() -> AlignmentDesign:
+    clo = lambda length: TransitionSpec("clothoid", length)  # noqa: E731
+    return AlignmentDesign(
+        id="golden-asymmetric",
+        name="synthetic asymmetric",
+        mode=Mode.HEAVY_RAIL,
+        station_start=500.0,
+        pis=(
+            PI(0.0, 0.0, None),
+            PI(900.0, 0.0, 250.0, clo(90.0), clo(30.0)),
+            PI(1400.0, 600.0, None),
+            PI(1400.0, 1500.0, 500.0, clo(40.0), clo(110.0)),
+            PI(200.0, 1500.0, None),
+        ),
+        vpis=(VPI(500.0, 150.0), VPI(1800.0, 152.0, 6000.0), VPI(3200.0, 150.0)),
+        cant=(CurveCant(1, 80.0, (60.0, None), (None, None)), CurveCant(3, 45.0)),
+    )
+
+
+def _synthetic_payload(design: AlignmentDesign) -> dict:
+    aln = evaluate(design)
+    h = aln.horizontal
+    stations = np.linspace(aln.station_start, aln.station_end, 41)
+    samples = _design_samples(aln, stations)
+    edit = move_pi(design, 1, design.pis[1].e + 25.0, design.pis[1].n - 10.0)
+    span_design, span = edit.design, edit.span
+    span_aln = evaluate(span_design)
+    return {
+        "name": design.name,
+        "station_start": design.station_start,
+        "pis": _design_pis(design),
+        "vpis": _design_vpis(design),
+        "length": aln.length,
+        "station_end": aln.station_end,
+        "segment_kinds": [seg.kind for seg in h.segments],
+        "stations": h.stations.tolist(),
+        "samples": samples,
+        "edit": {
+            "move_pi": 1,
+            "before": list(span.before),
+            "after": list(span.after),
+            "delta": span.delta,
+            "length_after": span_aln.length,
+        },
+    }
+
+
+def alignment_design() -> dict:
+    """ADR 0015: the Kralupy derivation (within tolerance, pinned PIs and VPIs) and two synthetic designs, one
+    symmetric and one asymmetric with cant, each with a move_pi span."""
+    return {
+        "source_note": "Derived from the Kralupy LandXML; re-evaluated and compared at dense stations.",
+        "kralupy": _kralupy_derivation(),
+        "synthetic": [
+            _synthetic_payload(_synthetic_symmetric()),
+            _synthetic_payload(_synthetic_asymmetric()),
+        ],
+    }
+
+
 def main() -> None:
     GOLDEN.mkdir(parents=True, exist_ok=True)
     payloads = (
@@ -494,6 +639,7 @@ def main() -> None:
         ("trainset_chain.json", trainset_chain()),
         ("ipc_blob_frame.json", ipc_blob_frame()),
         ("transitions.json", transitions()),
+        ("alignment_design.json", alignment_design()),
     )
     for name, payload in payloads:
         (GOLDEN / name).write_text(json.dumps(payload, indent=2), encoding="utf-8", newline="\n")
