@@ -22,21 +22,30 @@ should be shareable with the other COYPU tools (I1). Mods are out of the MVP (D3
 
      | Package | Holds | May depend on |
      |---|---|---|
-     | `kernel` | crs; geometry elements; evaluated `Alignment`, LRS, frames, sampling, chainage mapping; TIN and grid surfaces and their queries | numpy, scipy, pyproj |
-     | `params` | the definition language (ADR to come): schema, safe expressions, units, loading | — (third-party parsers only) |
-     | `kinematics` | runs, run tables, trainsets, and later the engine shared with COYPU (D13) | `kernel` |
-     | `model` | entities, ids, the common design fields, network and topology, anchors, assets, layers, WBS, sources and context features | `kernel` |
+     | `kernel` | crs; ids and modes; geometry elements; evaluated `Alignment`, LRS, frames, sampling, chainage mapping; TIN and grid surfaces and their queries | numpy, scipy, pyproj |
+     | `params` | the definition language (ADR 0016): schema, safe expressions, units, loading | — (third-party parsers only: ruamel.yaml, jsonschema) |
+     | `kinematics` | runs, run tables, trainsets and vehicle definitions | `kernel` |
+     | `engines` | COYPU's vehicle engine and permissible-speed and cant design, vendored byte-identical (D13, D55, T-170); a foreign member the restructure never edits | numpy, pyclothoids |
+     | `model` | entities, the common design fields, network and topology, anchors, assets, layers, WBS, sources and context features | `kernel` |
      | `design` | alignment design, sections and assemblies, corridors and earthworks, analysis, junction families, structures, placement and the rule engine, checks | `kernel`, `model`, `params`, `kinematics` |
-     | `document` | the `.coypub` repository, codec, migrations, history journal, variants, embedded definitions | `kernel`, `model`, `design` |
-     | `io-<family>` | one package per format family: `landxml`, `coypu`, `gis` (rasters, vectors, providers, imagery), `mesh`, `ifc`, and later `dxf`, `bcf`, `drawings`, `reports`, `render` | the layers above, plus their heavy optional dependencies, imported lazily |
-     | `imports` | the import framework (registry, runner, staging, change reports) | the layers above and the `io-*` interfaces |
+     | `document` | the `.coypub` repository and store, codec, migrations, history journal, variants, embedded definitions | `kernel`, `model`, `kinematics`, `design` |
+     | `io-<family>` | one package per format family: `landxml`, `coypu`, `gis` (rasters, vectors, providers, imagery, and for now the import framework), `mesh`, `ifc`, and later `dxf`, `bcf`, `drawings`, `reports`, `render` | the layers above, other `io-*` packages below it that the restructure map lists, plus their heavy optional dependencies, imported lazily |
+     | `imports` | the import framework (registry, runner, jobs, staging, change reports). **Deferred** (amended 2026-12-10, T-164 review): the io-gis readers use the framework's helpers throughout, and the runner orchestrates providers, envelopes and archives, so a package above `io-*` would form a cycle. The framework stays in io-gis until a second reader family (DXF) arrives. Then its contract (registry, terms, hints, jobs and the reader helpers) moves to a package below `io-*`, and the orchestration stays above. Until then the registry's import path, which plugins use (ADR 0010), is not stable | — |
      | `protocol` | the msgspec wire messages | `kernel`, `model` (types only) |
      | `server` | IPC transport, sessions, command dispatch, handlers | everything above |
      | `cli` | the console entry points, and later the headless build (D36) | `server` or the layers directly |
      | `mcp` | the MCP server | `protocol` and its client only |
 
    - Pure packages (`kernel`, `params`, `kinematics`, `model`, `design`) do no I/O and never import
-     `protocol`.
+     `protocol`. `tools/check_deps.py` enforces it: no stdlib I/O module, no file reads or writes, and only
+     the third-party packages the architect's table allows for that package.
+   - The tier and the pure flag of each package are pinned in an architect-owned table in
+     `tools/check_deps.py`. A package's own `pyproject.toml` must agree with it, so a package cannot promote
+     itself.
+   - `mcp` reads the product version from the installed metadata, so it depends on `protocol` alone. The
+     shareable packages (`kernel`, `kinematics`, `params`, `engines`) declare no upper Python bound.
+   - Process jobs may run only targets inside an explicit set of packages (`JOB_PACKAGES` in the job runner),
+     never a name prefix.
 2. **A package may import only what its `pyproject.toml` declares.** `tools/check_deps.py` (standard library,
    `ast`) checks every import in every package against its declared workspace dependencies and the layer order
    above. CI fails on a violation. The `pyproject` files are the one place the rules live.

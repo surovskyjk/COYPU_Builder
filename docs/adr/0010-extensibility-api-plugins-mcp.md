@@ -69,6 +69,10 @@ to drive (imports, envelope export, terrain), and client mods need the M4 UI she
    - **Failures:** a plugin that fails to load is reported with its error and never stops the backend.
    - **Visibility:** `plugins.list` shows every plugin, its version and its state.
    - **Trust:** plugins are trusted code.
+   - **Import path (amended 2026-12-10, ADR 0012):** the group names stay `coypu_builder.readers` and
+     `coypu_builder.providers`. The workspace restructure (T-164) moves the reader contract a plugin imports
+     from `coypu_builder.io.sources.registry` to `coypu_io_gis.sources.registry`. It moves once more when the
+     import framework gets its own package, so the path is not stable until then.
    - *Still proposed, for Phase 2:* a `coypu_builder.methods` group that adds protocol methods, only under the
      namespaced prefix `x.<plugin>.<name>`.
 5. *Proposed:* **Client mods are Godot resource packs** loaded from a per-user mods folder at startup. They

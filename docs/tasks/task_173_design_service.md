@@ -65,6 +65,9 @@ budgets in process and over IPC.
      They serve its evaluated `Alignment`, with `mode`, `name` and the design flag in the summary.
    - An imported alignment with a derived design stays listed as the source. The design is listed separately,
      and the summary names its source.
+   - `alignment.frame_table` gains optional `station_from` and `station_to` (added 2026-12-10 for T-174's
+     span patching). The rows are those of the whole table that fall in the range, the same rows at the same
+     spacing, bit-identical to the full table's. A range outside the alignment is refused.
 4. **Commands** (ADR 0013; each is one history entry, labelled for the history list):
    - `design.create {name, mode, pis, vpis, cant?}`: a new design in the current variant. It is refused,
      with the feasibility sentence, if it is infeasible.
@@ -95,6 +98,15 @@ budgets in process and over IPC.
      for the same design has superseded, if it has not started, and answers it with `superseded`.
    - **Budget.** 16 ms of backend time for a 2 km span. Measure it from receipt to reply on the
      Kralupy-derived design, with `step_m` at its default of 1 m.
+5a. **`design.get {design_id}`** (read-only, added 2026-12-10 for T-174's handles). It returns `revision`,
+   `status`, `keep_chainage_default`, the design itself (`pis`, `vpis`, `cant`, `base_mm`, `mode`, `name`) and
+   these derived values, from the cached evaluation:
+   - Per PI: its position relative to the Project Base Point in Godot axes (float32), the deflection, T1 and
+     T2, and the stations of TS, SC, CS and ST. The first and last PIs are the alignment's ends.
+   - Per VPI: its station and height, the grades either side, and the vertical curve's start and end
+     stations.
+   - The feasibility issues, if any, as `(kind, index, sentence)`.
+   A reply for 50 PIs fits in one frame, and is answered within 5 ms in process.
 6. **`design.export_landxml {design_ids, path, krovak_tokens?}`**:
    - It writes the designs' evaluated alignments with T-169's writer, plus their chainage breaks as
      `StaEquation`.
@@ -140,6 +152,21 @@ budgets in process and over IPC.
    - `keep_chainage` ignored;
    - the status left `existing` after an edit;
    - superseded previews still evaluated.
+
+## Carried over from T-172
+
+- `alignment_design.py` words a transition of kind "none" with a length as "the none entry transition at PI 3
+  has length 12 m". Reword it, because the user will read it in the preview: "PI 3 has no entry transition,
+  but a transition length of 12 m". Check T-172's other sentences the same way, since this task is where
+  they first reach the user.
+
+## Carried over from T-169 (F99, F100)
+
+- COYPU reads every `Spiral` as a clothoid. When `design.export_landxml` writes a Bloss or cubic-parabola
+  transition, its result carries one warning per file: "COYPU reads the N Bloss and cubic-parabola
+  transitions in this file as clothoids, up to about 2 m off". Test it with one Bloss PI.
+- Positive Křovák tokens stay the default. When the caller asks for negative tokens, the result warns that
+  COYPU reads only positive tokens.
 
 ## Out of scope
 
