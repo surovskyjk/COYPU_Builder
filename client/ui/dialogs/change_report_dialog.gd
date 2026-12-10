@@ -485,6 +485,12 @@ func _frame_rect() -> Rect2:
 	return Rect2(Vector2(position) - Vector2(1.0, TITLE_BAR_PX), Vector2(size) + Vector2(2.0, TITLE_BAR_PX + 1.0))
 
 
+## The rectangle the open window covers, in the root's coordinates and its title bar included (T-156 B2): the part of the view it leaves
+## free is what a fly-to frames its target in. Empty while the window is hidden.
+func covered_rect() -> Rect2:
+	return _frame_rect() if visible else Rect2()
+
+
 func _view_area() -> Rect2:
 	if _view.size != Vector2.ZERO:
 		return _view

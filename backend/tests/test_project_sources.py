@@ -739,7 +739,8 @@ async def test_a_buildings_provider_source_that_reads_differently_on_open_keeps_
 ):
     """A context kind from a provider is not a context file: its open re-read warns and keeps no change
     report, and the project is not made unsaved (round 3, finding 3). The stub is the loopback ČÚZK
-    buildings service of test_provider_buildings: no network."""
+    buildings service of test_provider_buildings: no network. The buildings provider is a snapshot (T-156
+    A2), so its open reads the embedded bodies through `run_snapshot_import`, the read patched here."""
     target = tmp_path / "buildings-provider.coypub"
     _place_four(buildings)
     params = {
@@ -754,7 +755,7 @@ async def test_a_buildings_provider_source_that_reads_differently_on_open_keeps_
         imported = await client.ok("i", "import.run", params)
         await client.ok("s", "project.save", {"path": str(target)})
         await client.ok("n", "project.new", {})
-        _reads_one_more_object(monkeypatch, "run_provider_import", 2, SourceKind.BUILDINGS)
+        _reads_one_more_object(monkeypatch, "run_snapshot_import", 2, SourceKind.BUILDINGS)
         opened = await client.ok("o", "project.open", {"path": str(target)})
         assert any(
             "the reader now reads 1 objects differently than when it was imported" in text

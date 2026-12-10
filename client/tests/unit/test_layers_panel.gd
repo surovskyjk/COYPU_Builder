@@ -222,6 +222,7 @@ func test_groups_and_their_children_follow_the_inputs_in_order() -> void:
 	assert_int(terrain.size()).is_equal(2)
 	assert_str(terrain[0].get_text(0)).is_equal("Synthetic coarse surface · surface model")
 	assert_str(terrain[1].get_text(0)).is_equal("Synthetic cutting")
+	assert_str(terrain[1].get_text(1)).is_equal("unavailable")
 	var imagery := groups[2].get_children()
 	assert_int(imagery.size()).is_equal(2)
 	assert_str(imagery[0].get_text(0)).is_equal("Synthetic orthophoto")
@@ -265,15 +266,18 @@ func test_texts_tooltips_and_suffix_are_right() -> void:
 	assert_str(_top_items(panel)[2].get_tooltip_text(0)).is_equal(LayersPanel.GROUP_TOOLTIPS["imagery"])
 
 
-func test_dimmed_and_warning_colours_are_the_theme_tokens() -> void:
+## T-156 B2 (F60): an unavailable source is greyed in the dimmed token, not in the warning colour, and says so after its name.
+func test_dimmed_colour_is_the_theme_token_and_marks_an_unavailable_source() -> void:
 	_seed_fixture()
 	var panel := await _make_panel()
 	var dimmed := _theme_colour("dimmed")
-	var warning := _theme_colour("warning")
 	assert_that(panel.row(LayersPanel.ROW_ALIGNMENT, "al-2").get_custom_color(0)).is_equal(dimmed)
 	assert_that(panel.row(LayersPanel.ROW_ALIGNMENT, "al-1").get_custom_color(0)).is_not_equal(dimmed)
 	assert_that(panel.row(LayersPanel.ROW_SOURCE, "i-hidden").get_custom_color(0)).is_equal(dimmed)
-	assert_that(panel.row(LayersPanel.ROW_SOURCE, "t-cutting").get_custom_color(0)).is_equal(warning)
+	var cutting := panel.row(LayersPanel.ROW_SOURCE, "t-cutting")
+	assert_that(cutting.get_custom_color(0)).is_equal(dimmed)
+	assert_str(cutting.get_text(0)).is_equal("Synthetic cutting")
+	assert_str(cutting.get_text(1)).is_equal("unavailable")
 	assert_that(panel.row(LayersPanel.ROW_SOURCE, "t-coarse").get_custom_color(0)).is_not_equal(dimmed)
 
 
@@ -356,7 +360,8 @@ func test_a_terrain_listing_with_the_old_revision_does_not_settle_and_a_new_one_
 	assert_bool(panel.is_pending("t-coarse")).is_false()
 	await _settle()
 	assert_bool(panel.row(LayersPanel.ROW_SOURCE, "t-coarse").is_button_disabled(0, 0)).is_false()
-	assert_bool(panel.row(LayersPanel.ROW_SOURCE, "t-cutting").is_button_disabled(0, 0)).is_false()
+	# t-cutting is unavailable, so its eye stays disabled while the terrain settles (T-156 B2, F60).
+	assert_bool(panel.row(LayersPanel.ROW_SOURCE, "t-cutting").is_button_disabled(0, 0)).is_true()
 	assert_str(_statuses[_statuses.size() - 1]).is_equal("")
 
 

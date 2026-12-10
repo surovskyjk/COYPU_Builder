@@ -168,6 +168,7 @@ var _status_sources_separator: VSeparator
 var _status_sources: Button
 var _data_popover: PopupPanel
 var _popover_entries: VBoxContainer
+var _popover_request := 0
 var _popover_close: Button
 var _popover_column: VBoxContainer
 var _popover_scroll: ScrollContainer
@@ -191,11 +192,17 @@ var _remove_dialog: RemoveSourceDialog
 var _change_report: ChangeReportDialog
 var _hidden_dialog: HiddenObjectsDialog
 var _height_dialog: ObjectHeightDialog
+## The confirmation before an online source is fetched again (T-156 B2).
+## What the backend said about a provider's server (T-156 B2, fix round 2): the server it fetches from, the provider the list answered without,
+## or no answer at all (the provider list call failed or timed out). See [method _provider_server].
+enum ProviderAnswer { SERVER, UNKNOWN_PROVIDER, NO_ANSWER }
+var _provider_fetch: ProviderReimportDialog
 var _context_field: ContextField
 const REPORT_PIN_S := 5.0
 const SELECT_WAIT_S := 10.0
 const REIMPORTED_FORMAT := "'%s' re-imported: %s added, %s changed, %s removed."
 const REIMPORTED_NO_CHANGES_FORMAT := "'%s' re-imported: no changes."
+const UNREADABLE_REQUEST_FORMAT := "“%s” cannot be fetched again: its stored request cannot be read. Nothing was changed."
 const HELD_FORMAT := "Camera held at the object. Press %s to follow the train again."
 const FOLLOW_ACTION := &"camera_follow_train"
 const FOLLOW_FALLBACK_KEY := "F"
@@ -254,6 +261,12 @@ func _ready() -> void:
 	_height_dialog = ObjectHeightDialog.new()
 	_height_dialog.height_confirmed.connect(_on_height_confirmed)
 	add_child(_height_dialog)
+	_provider_fetch = ProviderReimportDialog.new()
+	_provider_fetch.name = "ProviderReimportDialog"
+	_provider_fetch.fetch_confirmed.connect(_on_provider_fetch_confirmed)
+	_provider_fetch.settings_requested.connect(open_settings)
+	_provider_fetch.retry_requested.connect(_on_reimport_requested)
+	add_child(_provider_fetch)
 	_import_dialog.reimported.connect(_on_reimported)
 	for stacked: Window in [_import_dialog, _change_report, _hidden_dialog, _height_dialog]:
 		stacked.visibility_changed.connect(_on_stacked_window_visibility.bind(stacked))
@@ -305,6 +318,11 @@ func world_root() -> Node:
 
 func view_container() -> SubViewportContainer:
 	return _view_container
+
+
+## The id of the preset in effect (T-156 B2, fix round 1): the one [method apply_preset] last set, which a test asserts rather than the theme.
+func active_preset_id() -> StringName:
+	return _preset.id if _preset != null else UiPreset.DEFAULT_ID
 
 
 ## Rectangle of the 3D view in window coordinates (the whole window when it is full-bleed or the chrome is hidden).
@@ -747,17 +765,26 @@ func popover_texts() -> PackedStringArray:
 
 ## Opens the popover above the right end of the status bar, moved by `offset` (capture use, as for the dialogs).
 func show_data_sources(offset: Vector2i = Vector2i.ZERO) -> void:
-	# Deferred: a popover closed in the same frame (see close_dialogs) would otherwise be hidden again. The size is
-	# worked out when it opens, once the entries have their layout.
-	_open_popover.call_deferred(offset)
+	# Deferred: a popover closed in the same frame (see close_dialogs) would otherwise be hidden again.
+	_popover_request += 1
+	_open_popover.call_deferred(offset, _popover_request)
 
 
-func _open_popover(offset: Vector2i) -> void:
+## The popover is sized while it is still hidden and then shown once, at its final height and position (T-156 B2, F88, fix
+## round 1), so it is never visible at any other size. The height comes from its parts' minimum sizes, which need no layout
+## frame. A request that a close or a newer open has overtaken is dropped.
+func _open_popover(offset: Vector2i, request: int) -> void:
+	if request != _popover_request:
+		return
 	var box := Vector2i(DATA_POPOVER_SIZE.x, _fit_data_popover())
-	var anchor := _status_bar.get_global_rect()
-	var at := Vector2i(int(anchor.end.x) - box.x - int(FLOAT_MARGIN), int(anchor.position.y) - box.y - 8) + offset
-	_data_popover.popup(Rect2i(at, box))
+	_data_popover.popup(Rect2i(_popover_at(box.y, offset), box))
 	_popover_close.grab_focus()
+
+
+## Where the popover's window goes for a height: its right edge at the status bar's, its bottom above the bar, moved by `offset`.
+func _popover_at(height: int, offset: Vector2i) -> Vector2i:
+	var anchor := _status_bar.get_global_rect()
+	return Vector2i(int(anchor.end.x) - DATA_POPOVER_SIZE.x - int(FLOAT_MARGIN), int(anchor.position.y) - height - 8) + offset
 
 
 func _popover_cap() -> int:
@@ -791,6 +818,7 @@ func _popover_frame_px() -> float:
 
 
 func close_data_sources() -> void:
+	_popover_request += 1
 	if _data_popover != null:
 		_data_popover.hide()
 
@@ -962,16 +990,86 @@ func _on_removal_confirmed(source_id: String) -> void:
 	)
 
 
-## "Re-import…" of a file source (T-156 B1): the import dialog takes the files and opens in re-import mode.
+## "Re-import…" (T-156 B1, B2). A file source opens the import dialog for its files. An online source is fetched again only after the
+## confirmation names its server and area (T-156 B2).
 func _on_reimport_requested(source_id: String) -> void:
+	var detail: Dictionary = await Session.fetch_source_detail(source_id)
+	var origin: Variant = detail.get("origin")
+	if origin is Dictionary and (origin as Dictionary).has("provider_id"):
+		await _ask_provider_fetch(source_id, detail, origin as Dictionary)
+		return
 	_import_dialog.overpass_endpoint = _settings.overpass_endpoint()
 	await _import_dialog.begin_reimport(source_id, Session.alignments())
 
 
+## Coroutine (T-156 B2): the confirmation for an online source's re-import. Its server is the provider's own (from `import.formats`), or for
+## Overpass the one Settings holds. With no valid server the confirmation offers Open Settings… instead of Fetch. A stored request that
+## cannot be read is not sent: the status line says so. A provider the list does not know, and a list that did not answer, are told apart
+## (fix round 2): the first gets Cancel only and names the provider, the second gets Retry, and neither gets Fetch.
+func _ask_provider_fetch(source_id: String, detail: Dictionary, origin: Dictionary) -> void:
+	var name := String(detail.get("name", ""))
+	var stored := ImportDialog.stored_query(String(origin.get("query", "")))
+	if stored.is_empty():
+		EventBus.status_message.emit(UNREADABLE_REQUEST_FORMAT % name)
+		return
+	var provider_id := String(origin.get("provider_id", ""))
+	var area := ProviderReimportDialog.area_text(stored, Session.alignments())
+	var answer := await _provider_server(provider_id)
+	# An import in progress offers no Fetch, and says why (T-156 B2, fix round 1): the import's own wording.
+	if _import_dialog.is_busy():
+		_provider_fetch.ask(source_id, name, "", area, ProviderReimportDialog.Offer.BUSY)
+		return
+	var server := String(answer["server"])
+	match int(answer["answer"]):
+		ProviderAnswer.SERVER:
+			if server.is_empty():
+				# Overpass with an address Settings refuse: Settings is the one place that changes it (fix round 1, item 6).
+				_provider_fetch.ask(source_id, name, "", area, ProviderReimportDialog.Offer.OPEN_SETTINGS)
+			else:
+				_provider_fetch.ask(source_id, name, server, area, ProviderReimportDialog.Offer.FETCH)
+		ProviderAnswer.UNKNOWN_PROVIDER:
+			# Retry would ask the same list again and get the same answer, so the confirmation offers Cancel only (fix round 2, S2).
+			_provider_fetch.ask(source_id, name, "", area, ProviderReimportDialog.Offer.UNKNOWN, provider_id)
+		_:
+			_provider_fetch.ask(source_id, name, "", area, ProviderReimportDialog.Offer.RETRY)
+
+
+## Coroutine (T-156 B2, fix rounds 1 and 2): what the backend says about the server of `provider_id`. Overpass takes its server from Settings:
+## SERVER with "" when that address is refused. Any other provider names its server in `import.formats`: SERVER with it; UNKNOWN_PROVIDER when
+## the list answered without the provider, or with no server for it; NO_ANSWER when the list did not answer (the call failed or timed out).
+## Returns `{"answer": ProviderAnswer, "server": String}`.
+func _provider_server(provider_id: String) -> Dictionary:
+	if provider_id == ImportDialog.OSM_PROVIDER_ID:
+		var endpoint := _settings.overpass_endpoint()
+		if not UserSettings.overpass_refusal(endpoint).is_empty():
+			return {"answer": ProviderAnswer.SERVER, "server": ""}
+		return {"answer": ProviderAnswer.SERVER, "server": ProviderReimportDialog.scheme_and_host(endpoint)}
+	var catalogue := await Session.read_provider_catalogue()
+	if not bool(catalogue["answered"]):
+		return {"answer": ProviderAnswer.NO_ANSWER, "server": ""}
+	for info: Dictionary in catalogue["providers"]:
+		if String(info.get("provider_id", "")) == provider_id and not String(info.get("server", "")).is_empty():
+			return {"answer": ProviderAnswer.SERVER, "server": String(info["server"])}
+	return {"answer": ProviderAnswer.UNKNOWN_PROVIDER, "server": ""}
+
+
+## The operator confirmed the fetch (T-156 B2, fix round 1): the import dialog runs the source's stored request straight away, with no
+## wizard steps. Only Overpass is given the Settings address; no other provider's run carries an endpoint. When an import started since
+## the confirmation was shown, the import dialog says so on the status line.
+func _on_provider_fetch_confirmed(source_id: String) -> void:
+	var detail: Dictionary = await Session.fetch_source_detail(source_id)
+	var origin: Variant = detail.get("origin")
+	var provider_id := String((origin as Dictionary).get("provider_id", "")) if origin is Dictionary else ""
+	_import_dialog.overpass_endpoint = _settings.overpass_endpoint() if provider_id == ImportDialog.OSM_PROVIDER_ID else ""
+	await _import_dialog.begin_provider_fetch(source_id, Session.alignments())
+
+
 ## A re-import finished (T-156 B1). With changes, the report opens and the status line counts them; without, the status line says there
-## were none. The overrides are read again, since the re-import dropped the ones whose object is gone.
+## were none. The overrides are read again, since the re-import dropped the ones whose object is gone. The project's warnings are read
+## again too (T-156 B2): a re-import that repairs an unavailable source drops the warning that named it.
 func _on_reimported(result: Dictionary, overrides: Array) -> void:
 	var source_name := String(result.get("name", ""))
+	await Session.refresh_project_warnings()
 	await Session.fetch_overrides()
 	var changes: Variant = result.get("changes")
 	if not changes is Dictionary or not _has_changes(changes):
@@ -1064,7 +1162,7 @@ func _on_fly_to_requested(target: Dictionary) -> void:
 	if _camera_manager == null:
 		return
 	var anchor: Vector3 = target["anchor"]
-	_camera_manager.fly_to(anchor)
+	_camera_manager.fly_to(anchor, _framing_offset_px())
 	EventBus.status_message.emit(HELD_FORMAT % _follow_key_text())
 	if String(target["mode"]) == "removed":
 		Session.selection().clear()
@@ -1073,6 +1171,44 @@ func _on_fly_to_requested(target: Dictionary) -> void:
 			_context_field.show_pin(anchor, REPORT_PIN_S)
 	elif _context_field != null:
 		_context_field.request_select(String(target["id"]), SELECT_WAIT_S)
+
+
+## The screen offset, in pixels right of the view's centre (T-156 B2, fix round 1), that puts a fly-to's target at the centre of the widest
+## horizontal band of the view that no chrome and no open report covers. The target sits at the view's centre height, so the band is
+## measured on that line. Zero when nothing covers the view there.
+func _framing_offset_px() -> float:
+	var blocked := docked_chrome_rects()
+	var covered := _change_report.covered_rect()
+	if covered.size != Vector2.ZERO:
+		blocked.append(covered)
+	var view := view_rect()
+	var band := widest_free_span(view, blocked, view.get_center().y)
+	if band == Vector2.ZERO:
+		return 0.0
+	return (band.x + band.y) * 0.5 - view.get_center().x
+
+
+## The widest horizontal interval (left, right) of `view` on the line `y` that no rectangle of `blocked` covers. Rectangles that miss the
+## line or the view are ignored. Zero when everything is covered.
+static func widest_free_span(view: Rect2, blocked: Array[Rect2], y: float) -> Vector2:
+	var cuts: Array[Vector2] = []
+	for rect: Rect2 in blocked:
+		if y < rect.position.y or y >= rect.end.y:
+			continue
+		var left := clampf(rect.position.x, view.position.x, view.end.x)
+		var right := clampf(rect.end.x, view.position.x, view.end.x)
+		if right > left:
+			cuts.append(Vector2(left, right))
+	cuts.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+	var best := Vector2.ZERO
+	var cursor := view.position.x
+	for cut: Vector2 in cuts:
+		if cut.x > cursor and cut.x - cursor > best.y - best.x:
+			best = Vector2(cursor, cut.x)
+		cursor = maxf(cursor, cut.y)
+	if view.end.x - cursor > best.y - best.x:
+		best = Vector2(cursor, view.end.x)
+	return best
 
 
 func _follow_key_text() -> String:

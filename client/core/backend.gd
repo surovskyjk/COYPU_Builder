@@ -146,7 +146,9 @@ func shutdown() -> void:
 
 ## Coroutine. Awaits the matching 'res'/'err' envelope. On timeout or a dead connection it returns a
 ## locally synthesised 'err' envelope with code "E_TIMEOUT" / "E_DISCONNECTED" so that callers have
-## exactly one failure shape to handle and never await forever. `timeout_sec` lets a long call (an import) wait longer.
+## exactly one failure shape to handle and never await forever. The envelope's id tells whether the request left the client: an
+## "E_DISCONNECTED" with an empty id was never sent (not connected); one lost after it went out carries the request's id (T-156 B2, fix round 2).
+## `timeout_sec` lets a long call (an import) wait longer.
 ## [param blobs] are sent with the request as `<u1` blobs (T-146, Part B: a capture's parts).
 func request(
 		method: String, params: Dictionary = {}, timeout_sec: float = REQUEST_TIMEOUT_SEC, blobs: Dictionary = {}

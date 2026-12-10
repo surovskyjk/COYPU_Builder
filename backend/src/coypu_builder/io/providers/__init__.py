@@ -107,6 +107,27 @@ def clip_in_crs(polygon: Any, project_crs: Any, horizontal_crs: str) -> Any:
     return shapely.transform(polygon, convert)
 
 
+def is_snapshot(provider: Any) -> bool:
+    """True for a snapshot provider: its source embeds the fetched bytes and an open never fetches (T-156 A2).
+    A provider without the `snapshot` attribute is not one."""
+    return bool(getattr(provider, "snapshot", False))
+
+
+def provider_known(provider_id: str) -> bool:
+    """Whether a registered provider has this id: a newer build may write one that is not."""
+    return any(provider.provider_id == provider_id for provider in registry.providers())
+
+
+def provider_reader(provider_id: str) -> str | None:
+    """The reader format a registered provider declares for its bodies (its `format_id`), or None when no
+    registered provider has the id. A snapshot is read with this reader, never with the format the file names
+    (T-156 A2, fix round 2)."""
+    for provider in registry.providers():
+        if provider.provider_id == provider_id:
+            return getattr(provider, "format_id", None)
+    return None
+
+
 def check_keys(query: Mapping[str, Any], allowed: tuple[str, ...]) -> None:
     unknown = sorted(set(query) - set(allowed))
     if unknown:

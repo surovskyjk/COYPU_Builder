@@ -908,6 +908,13 @@ corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
+[sub_resource type="StyleBoxFlat" id="tree_hovered"]
+bg_color = Color(0.9098, 0.9294, 0.9529, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
 [sub_resource type="StyleBoxFlat" id="tab_unselected"]
 bg_color = Color(0.9333, 0.9451, 0.9608, 1)
 content_margin_left = 10.0
@@ -1169,7 +1176,7 @@ TimelineScrub/colors/axis = Color(0.5, 0.5, 0.5, 1)
 TimelineScrub/colors/label = Color(0.3569, 0.4039, 0.451, 1)
 TimelineScrub/colors/playhead = Color(0.1451, 0.3882, 0.9216, 1)
 LayersPanel/base_type = &"VBoxContainer"
-LayersPanel/colors/dimmed = Color(0.3569, 0.4039, 0.451, 1)
+LayersPanel/colors/dimmed = Color(0.3098, 0.3608, 0.4, 1)
 LayersPanel/colors/warning = Color(0.7059, 0.1373, 0.0941, 1)
 LayersPanel/fonts/group = SubResource("font_group")
 InspectorPanel/colors/caption = Color(0.3569, 0.4039, 0.451, 1)
@@ -1182,6 +1189,8 @@ DiagnosticsLegend/colors/caption = Color(0.3569, 0.4039, 0.451, 1)
 Tree/styles/panel = SubResource("tree_panel")
 Tree/styles/selected = SubResource("tree_selected")
 Tree/styles/selected_focus = SubResource("tree_selected")
+Tree/styles/hovered = SubResource("tree_hovered")
+Tree/styles/hovered_selected = SubResource("tree_selected")
 Tree/colors/font_color = Color(0.1216, 0.1608, 0.2, 1)
 Tree/colors/font_selected_color = Color(0.1216, 0.1608, 0.2, 1)
 Tree/constants/draw_guides = 0

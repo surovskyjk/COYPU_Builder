@@ -139,7 +139,8 @@ func test_changes_is_enabled_while_a_report_exists() -> void:
 	menu.hide()
 
 
-func test_an_online_source_and_imagery_offer_no_reimport() -> void:
+## T-156 B2: an online source is fetched again after its confirmation, so it offers Re-import; imagery is still never re-imported.
+func test_an_online_source_offers_reimport_and_imagery_does_not() -> void:
 	_origins["b-osm"] = _PROVIDER_OBJECT
 	_seed([
 		_source("b-osm", "buildings", "OpenStreetMap", {"object_count": 2}),
@@ -150,12 +151,28 @@ func test_an_online_source_and_imagery_offer_no_reimport() -> void:
 	await _settle()
 	panel.open_context_menu(panel.row(LayersPanel.ROW_SOURCE, "b-osm"), Vector2(20.0, 20.0))
 	await _settle()
-	assert_bool(panel.context_menu().get_item_text(1) == "Re-import…").is_false()
+	assert_bool(_item_texts(panel.context_menu()).has("Re-import…")).is_true()
 	panel.context_menu().hide()
 	panel.open_context_menu(panel.row(LayersPanel.ROW_SOURCE, "i-ortho"), Vector2(20.0, 20.0))
 	await _settle()
 	assert_bool(_item_texts(panel.context_menu()).has("Re-import…")).is_false()
 	panel.context_menu().hide()
+
+
+## T-156 B2 (F60): an unavailable online source is still fetched again, so its Re-import… is enabled.
+func test_an_unavailable_online_source_keeps_reimport_enabled() -> void:
+	_origins["b-osm"] = _PROVIDER_OBJECT
+	_seed([_source("b-osm", "buildings", "OpenStreetMap", {"available": false, "unavailable_reason": "The server could not be reached."})])
+	await _settle()
+	var panel := _panel()
+	await _settle()
+	panel.open_context_menu(panel.row(LayersPanel.ROW_SOURCE, "b-osm"), Vector2(20.0, 20.0))
+	await _settle()
+	var menu := panel.context_menu()
+	var index := menu.get_item_index(LayersPanel.REIMPORT_ID)
+	assert_int(index).is_greater_equal(0)
+	assert_bool(menu.is_item_disabled(index)).is_false()
+	menu.hide()
 
 
 func test_a_file_terrain_source_offers_reimport_but_no_hidden_objects() -> void:

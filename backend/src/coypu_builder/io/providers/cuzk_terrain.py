@@ -12,16 +12,17 @@ Only this module and `io/gis/cuzk_atom.py` talk to ČÚZK: the https scheme, the
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import numpy as np
 
 from coypu_builder.domain.sources import ImportSettings, SourceKind
 from coypu_builder.io.gis import cuzk_atom
-from coypu_builder.io.gis.cuzk_atom import CuzkDataset, CuzkError, CuzkSizeLimitError
+from coypu_builder.io.gis.cuzk_atom import CuzkDataset, CuzkError, CuzkSizeLimitError, CuzkUnreachable
 from coypu_builder.io.providers import cache as provider_cache
 from coypu_builder.io.providers import (
     check_keys,
@@ -29,6 +30,7 @@ from coypu_builder.io.providers import (
     clip_to_query,
     max_total_mb,
 )
+from coypu_builder.io.providers.fetch import CacheMiss, ServiceUnreachable
 from coypu_builder.io.sources.registry import InspectReport
 from coypu_builder.io.sources.runner import provider_context, sha256_file
 from coypu_builder.io.sources.terms import CUZK_ATTRIBUTION, CUZK_LICENCE
@@ -42,19 +44,37 @@ CONCURRENCY = 2
 MAX_SHEETS = 200  # a clip that selects more sheets is refused before any sheet is looked up
 
 
+UNREACHABLE_TEXT = "ČÚZK download service: the service could not be reached"  # no URL: it may reach a reason
+
+
+def _unreachable(error: BaseException) -> bool:
+    """True when the ATOM client's error, or one it was raised from, is a service that stayed unreachable."""
+    current: BaseException | None = error
+    while current is not None:
+        if isinstance(current, CuzkUnreachable):
+            return True
+        current = current.__cause__
+    return False
+
+
 @contextmanager
 def service_errors() -> Iterator[None]:
     """What the ATOM client raises, as the exceptions the import handlers know: a limit the user can raise is
-    a `ValueError`, a service or network failure an `OSError`."""
+    a `ValueError`, a service that cannot be reached a `ServiceUnreachable` (F58), any other service or
+    network failure an `OSError`."""
     try:
         yield
     except CuzkSizeLimitError as exc:
         raise ValueError(str(exc)) from exc
     except CuzkError as exc:
+        if _unreachable(exc):
+            raise ServiceUnreachable(UNREACHABLE_TEXT) from exc
         raise OSError(f"ČÚZK download service: {exc}") from exc
     except Exception as exc:
         import requests
 
+        if isinstance(exc, (requests.ConnectionError, requests.Timeout)):
+            raise ServiceUnreachable(UNREACHABLE_TEXT) from exc
         if isinstance(exc, requests.RequestException):
             raise OSError(f"ČÚZK download service: {type(exc).__name__}: {exc}") from exc
         raise
@@ -64,6 +84,7 @@ class CuzkTerrainProvider:
     kinds = frozenset({SourceKind.TERRAIN})
     licence = CUZK_LICENCE
     attribution = CUZK_ATTRIBUTION
+    snapshot = False  # the open of a DMR source re-reads its query, and falls back to the cache (F58)
 
     def __init__(
         self,
@@ -76,6 +97,9 @@ class CuzkTerrainProvider:
         surface_model: bool = False,
     ):
         self.provider_id = provider_id
+        # T-156 B2: the scheme and host of the first request the dataset's fetch makes (its ATOM feed).
+        feed = urlsplit(cuzk_atom.SERVICE_FEEDS[dataset])
+        self.server = f"{feed.scheme}://{feed.netloc}"
         self.title = title
         self.description = description
         self.format_id = format_id
@@ -148,6 +172,32 @@ class CuzkTerrainProvider:
             licence_hint=self.licence,
             warnings=tuple(warnings),
         )
+
+    def cached(self, query: Mapping[str, Any], cache_dir: Path, recorded: Sequence[str]) -> list[Path]:
+        """The files of `query` from the cache alone, with no request (F58): the sheet index the cache holds,
+        the sheets it selects, and each sheet's ZIP. Every ZIP must be in the cache, and its digest must be
+        the one the import recorded, in the same order. Raises `CacheMiss` naming the first failing sheet."""
+        directory = Path(cache_dir)
+        context = provider_context()
+        polygon = context.clip_polygon(clip_from_query(query, DEFAULT_BUFFER_M))
+        index = cuzk_atom.cached_sheet_index(self._dataset, directory)
+        if index is None:
+            raise CacheMiss("the service's sheet index is not in the cache")
+        sheets = cuzk_atom.select_sheets(index, polygon, context.project_crs)
+        cache = provider_cache.ProviderCache(directory)
+        names: list[str] = []
+        for sheet in sheets:
+            name = f"{sheet.dataset.value}/{sheet.stem}.zip"
+            if not cache.verify(name):
+                raise CacheMiss(f"sheet {sheet.code} is not in the cache")
+            names.append(name)
+        if len(names) != len(recorded):
+            raise CacheMiss(f"the cached index selects {len(names)} sheets, the import read {len(recorded)}")
+        for sheet, name, digest in zip(sheets, names, recorded, strict=True):
+            entry = cache.get(name)
+            if entry is None or entry.sha256 != digest:
+                raise CacheMiss(f"sheet {sheet.code} in the cache is not the one the import read")
+        return [cache.path(name) for name in names]
 
     def fetch(self, query: Mapping[str, Any], cache_dir: Path) -> list[Path]:
         directory = Path(cache_dir)

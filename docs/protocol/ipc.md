@@ -543,6 +543,8 @@ Change one source's name, attribution, licence, surface-model flag or shown flag
 | `shown` | `bool` | `True` |
 | `resolution_m` | `float | None` | `None` |
 | `read_only` | `tuple[str, ...]` | `()` |
+| `unavailable_reason` | `str | None` | `None` |
+| `fetched_at` | `str | None` | `None` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`
 

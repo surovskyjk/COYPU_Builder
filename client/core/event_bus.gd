@@ -24,6 +24,7 @@ signal sources_changed(kind: String)              # ImportDialog: a source was i
 signal project_state_changed()                    # Session.project_state: the name, path, dirty flag or id moved (T-145 B)
 signal project_switched_elsewhere()               # Session: a joined connection replaced the project (F70); the shell reloads it
 signal source_list_changed()                      # Session.sources() replaced, or one entry changed (T-142)
+signal project_warnings_changed()                # Session.refresh_project_warnings: the project's warnings were read again (fix round 1, N3)
 signal selection_changed()                        # Session.selection() changed (T-142)
 signal terrain_listed(terrain_revision: int, imagery_revision: int)  # TerrainField finished a listing (T-142)
 signal view_changed()                            # Session.view(): the mode, quantity or scale moved (T-144)

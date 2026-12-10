@@ -24,7 +24,7 @@ import sqlite3
 import tempfile
 import time
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
@@ -40,20 +40,24 @@ from coypu_builder.domain.geometry.alignment import Alignment
 from coypu_builder.domain.kinematics.run import KinematicsRun, Stop
 from coypu_builder.domain.model.trainset import Trainset
 from coypu_builder.domain.sources import (
+    ANCHOR_MAX_M,
     MAX_REPORTED_CHANGES,
     BBoxClip,
+    ChangedObject,
     ChangeReport,
     CorridorClip,
     FileOrigin,
     ProviderOrigin,
     SourceDataset,
     SourceKind,
+    anchor_or_none,
 )
 from coypu_builder.io.project import codec, migrations
 from coypu_builder.io.project import store as project_store
 from coypu_builder.io.project.migrations import MigrationError
 from coypu_builder.io.project.store import DATA_STEM, ProjectStore, StoredFile, quoted
 from coypu_builder.io.providers import cache as provider_cache
+from coypu_builder.io.providers import provider_reader
 from coypu_builder.io.sources import registry
 
 APP_ID = "coypu-builder"
@@ -72,10 +76,9 @@ MAX_OVERRIDE_ROW_BYTES = (
 OVERRIDE_FIELDS = frozenset({"hidden", "height_m", "note"})
 OVERRIDE_ID_BYTES = 256  # an override's object id and source id are read up to this many bytes (F2)
 WARNINGS_PER_REASON = 20  # the lines a reason gets in a warning list; the rest become one summary line (F1)
+FETCHED_AT_SLACK = provider_cache.FETCHED_AT_SLACK  # a fetch time may run this far ahead of the clock
+_BODY_NAME = re.compile(r"body([1-9][0-9]{0,5})(\.[a-z0-9]{1,16})", re.ASCII)  # a snapshot's body, exactly
 REPORT_COUNT_MAX = 10**9  # the largest count a stored change report may hold (F8)
-ANCHOR_MAX_M = (
-    1e8  # the largest coordinate an anchor may hold: a float32 wire value stays finite (round 2, item 4)
-)
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 ClipRegion = CorridorClip | BBoxClip
 
@@ -129,6 +132,10 @@ class StoredSource:
     files: tuple[StoredFile, ...] = ()  # a file source's inputs, then their companions (A2 decision 1)
     shown: bool = True  # False while the user hides the source (T-157); a file without the key shows it
     changes: ChangeReport | None = None  # the source's last change report (T-156); None when it has none
+    fetched_at: str | None = None  # a snapshot source: the newest response time of its bodies, UTC (T-156 A2)
+    damage: str | None = None  # a snapshot source whose embedded body does not match its digest, on read (A2)
+    # True when the save writes the source as it was read: its records, origin and bodies, unchecked (fix 2)
+    as_read: bool = False
 
 
 @dataclass(frozen=True)
@@ -199,10 +206,15 @@ def _entity_row(
         )
 
 
-def _insert_file(conn: sqlite3.Connection, source_id: str, ordinal: int, file: StoredFile) -> None:
+def _insert_file(
+    conn: sqlite3.Connection, source_id: str, ordinal: int, file: StoredFile, *, as_read: bool = False
+) -> None:
     """One embedded file, streamed from its working copy into the row's blob (A2 decision 4).
 
-    The copy must still be the bytes that were imported, or the save is not written."""
+    The copy must still be the bytes that were imported, or the save is not written. A snapshot source written
+    as it was read (`as_read`) keeps a body whose bytes differ from its digest: its row keeps the recorded
+    digest,
+    so the next open reports it again (T-156 A2, fix round 2). Its size must still be the recorded one."""
     if file.path is None:
         raise ProjectFileError(f"'{file.name}' has no working copy to save")
     limit = project_store.oversize(file.name, (file,))
@@ -220,10 +232,142 @@ def _insert_file(conn: sqlite3.Connection, source_id: str, ordinal: int, file: S
             digest.update(chunk)
             written += len(chunk)
             blob.write(chunk)
-    if written != file.size or digest.hexdigest() != file.sha256:
+    if written != file.size or (not as_read and digest.hexdigest() != file.sha256):
         raise ProjectFileError(
             f"'{file.name}' changed in the working store since it was imported; the save was not written"
         )
+
+
+def body_name(index: int, suffix: str) -> str:
+    """The name a snapshot's body is saved under: its place in the read order and its type (T-156 A2)."""
+    return f"body{index + 1}{suffix}"
+
+
+def _body_kind(name: str) -> str:
+    return Path(name).suffix.lower().lstrip(".") or "file"
+
+
+def _fetched_at_ok(value: Any) -> bool:
+    """A provider source's fetch time, by the check every intake and the writer share (T-156 A2, fix 4)."""
+    return provider_cache.fetched_at_ok(value)
+
+
+def adopt_bodies(
+    store: ProjectStore, source_name: str, files: tuple[StoredFile, ...], declared: tuple[str, ...]
+) -> tuple[StoredFile, ...]:
+    """Copies the bodies of a snapshot saved before its bodies were kept (T-156 A2, fix round 2) from the
+    provider cache into the project's own working store, one group each. Each copy must have the digest its
+    body was read under; a copy that does not raises ProjectFileError, and the source stays unavailable."""
+    placed: list[StoredFile] = []
+    for file in files:
+        suffix = project_store.member_suffix(file.name, file.name, is_input=True, reader_suffixes=declared)
+        if suffix is None or file.path is None:
+            raise ProjectFileError(f"'{quoted(source_name)}' has a body of a type the project cannot keep")
+        staging = store.new_staging()
+        try:
+            digest, size = project_store.write_hashed(
+                project_store.file_chunks(file.path), staging / f"{DATA_STEM}{suffix}"
+            )
+            if digest != file.sha256 or size != file.size:
+                raise ProjectFileError(
+                    f"'{quoted(source_name)}': a cached body is not the one it was read as"
+                )
+            folder, _made = store.commit(staging, [(digest, suffix, size)])
+        finally:
+            project_store.drop_folder(staging)
+        path = folder / f"{DATA_STEM}{suffix}"
+        store.record(path, file.name)
+        placed.append(replace(file, path=path))
+    return tuple(placed)
+
+
+def embed_provider_bodies(document: ProjectDocument, is_snapshot: Callable[[str], bool]) -> ProjectDocument:
+    """The bodies of each snapshot source, for the save (T-156 A2, decision 1 as amended by fix round 1).
+
+    A snapshot holds exactly the recorded response bodies, one per digest of its ProviderOrigin, in the order
+    they were read. Each body is taken from the open project's own embedded copy when that copy is on disk
+    and has the recorded digest, else from the provider cache's copy with that digest. Either is checked
+    against the digest before it is used. A body that neither place holds fails the save, naming the source.
+    Other providers' sources are left as they are."""
+    sources: dict[str, StoredSource] = {}
+    for source_id, stored in document.sources.items():
+        origin = stored.dataset.origin
+        if isinstance(origin, ProviderOrigin) and is_snapshot(origin.provider_id) and not stored.as_read:
+            declared = declared_suffixes(origin.provider_id)
+            files = _snapshot_bodies(stored.dataset.name, origin, stored.files, declared)
+            stored = replace(stored, files=files, damage=None)
+        sources[source_id] = stored
+    return replace(document, sources=sources)
+
+
+def declared_suffixes(provider_id: str) -> tuple[str, ...]:
+    """The suffixes the provider's own reader declares for its bodies (T-156 A2, fix round 2: never the format
+    the file names). Empty when no registered provider has the id."""
+    reader = _reader_named(provider_reader(provider_id) or "")
+    return () if reader is None else tuple(reader.suffixes)
+
+
+def _held(path: Path, digest: str, size: int) -> bool:
+    """True when the file at `path` is `size` bytes long and has SHA-256 `digest`, read to check it."""
+    try:
+        if path.stat().st_size != size:
+            return False
+        sink = hashlib.sha256()
+        for chunk in project_store.file_chunks(path):
+            sink.update(chunk)
+    except OSError:
+        return False
+    return sink.hexdigest() == digest
+
+
+def _body_copy(
+    source_name: str,
+    index: int,
+    digest: str,
+    embedded: tuple[StoredFile, ...],
+    cache: provider_cache.ProviderCache,
+) -> StoredFile:
+    """The copy of body `index` the save writes: the open project's own copy when it is on disk with the
+    recorded digest, else the provider cache's copy with that digest when the cache verifies it. Neither: the
+    save fails, naming the source and the body by its place only."""
+    for file in embedded:
+        if (
+            file.companion_of is None
+            and file.sha256 == digest
+            and file.path is not None
+            and _held(file.path, digest, file.size)
+        ):
+            return file
+    found = cache.by_sha256([digest])
+    if found is not None and cache.verify(found[0].file):
+        entry = found[0]
+        return StoredFile(entry.file, digest, entry.size, None, cache.path(entry.file))
+    raise ProjectFileError(
+        f"could not save: '{quoted(source_name)}' has body {index + 1} in neither the project file"
+        " nor the provider cache; re-import or remove the source"
+    )
+
+
+def _snapshot_bodies(
+    source_name: str,
+    origin: ProviderOrigin,
+    embedded: tuple[StoredFile, ...],
+    declared: tuple[str, ...],
+) -> tuple[StoredFile, ...]:
+    cache = provider_cache.ProviderCache(provider_cache.provider_cache_dir(origin.provider_id))
+    files: list[StoredFile] = []
+    for index, digest in enumerate(origin.sha256):
+        copy = _body_copy(source_name, index, digest, embedded, cache)
+        name = body_name(index, Path(copy.name).suffix.lower())
+        if project_store.member_suffix(name, name, is_input=True, reader_suffixes=declared) is None:
+            raise ProjectFileError(
+                f"could not save: a body of '{quoted(source_name)}' has a type it cannot keep"
+            )
+        files.append(StoredFile(name, digest, copy.size, None, copy.path))
+    limit = project_store.oversize(source_name, files)
+    if limit is not None:
+        raise ProjectFileError(f"could not save: {limit}")
+    return tuple(files)
 
 
 def _insert_rows(conn: sqlite3.Connection, document: ProjectDocument, saved_at: str) -> None:
@@ -268,27 +412,36 @@ def _insert_rows(conn: sqlite3.Connection, document: ProjectDocument, saved_at: 
     encoded_stops, stop_blobs = codec.encode(document.stops, prefix=f"{STOPS_ROW_ID}/")
     _entity_row(conn, STOPS_ROW_ID, "stops", None, encoded_stops, stop_blobs)
     for source_id, stored in document.sources.items():
-        dataset_value = _names_only(stored.dataset)
+        dataset_value, resolution = _storable_numbers(_names_only(stored.dataset), stored.resolution_m)
+        _check_storable_source(source_id, dataset_value, stored)
         dataset, dataset_blobs = codec.encode(dataset_value, prefix=f"{source_id}/")
         clip, clip_blobs = codec.encode(dataset_value.settings.clip, prefix=f"{source_id}/clip/")
-        changes, changes_blobs = codec.encode(stored.changes, prefix=f"{source_id}/changes/")
+        changes, changes_blobs = codec.encode(
+            _storable_report(stored.changes), prefix=f"{source_id}/changes/"
+        )
         if dataset_blobs or clip_blobs or changes_blobs:
             raise TypeError("a source record holds no arrays")
         data = {
             "dataset": dataset,
             "warnings": list(stored.warnings),
-            "resolution_m": stored.resolution_m,
+            "resolution_m": resolution,
             "shown": stored.shown,
         }
         data["clip"] = clip
         data["changes"] = changes
+        # advisory (fix round 5): a time the reader would not accept is written as null, never refused
+        kept = (
+            stored.fetched_at if stored.fetched_at is not None and _fetched_at_ok(stored.fetched_at) else None
+        )
+        data["fetched_at"] = kept  # a file from before T-156 A2 has no key: no time
         _insert(
             conn,
             "INSERT INTO source_dataset (id, data) VALUES (?, ?)",
             (source_id, json.dumps(data, ensure_ascii=False)),
         )
+        as_read = stored.as_read and isinstance(stored.dataset.origin, ProviderOrigin)
         for ordinal, file in enumerate(stored.files):
-            _insert_file(conn, source_id, ordinal, file)
+            _insert_file(conn, source_id, ordinal, file, as_read=as_read)
     for object_id, override in document.overrides.items():
         data = {"hidden": override.hidden, "height_m": override.height_m, "note": override.note}
         _entity_row(conn, object_id, OVERRIDE_KIND, override.source_id, data, {})
@@ -350,10 +503,96 @@ def write_document(path: Path, document: ProjectDocument) -> str:
         _write_database(temporary, document, saved_at)
         _sync(temporary)
         _replace(temporary, path)
+    except UnicodeEncodeError as exc:  # a lone surrogate the file cannot store: the backstop of the intake
+        _remove_leftovers(temporary)
+        raise ProjectFileError(
+            f"could not save: {_unstorable_field(document)} holds a character the file cannot store"
+        ) from exc
     except BaseException:
         _remove_leftovers(temporary)
         raise
     return saved_at
+
+
+def _lone_surrogate(text: object) -> bool:
+    return isinstance(text, str) and any(0xD800 <= ord(ch) <= 0xDFFF for ch in text)
+
+
+def _unstorable_field(document: ProjectDocument) -> str:
+    """Names the first field of the document that holds a lone surrogate. The text itself is never shown."""
+    if _lone_surrogate(document.name):
+        return "the project name"
+    for stored in document.sources.values():
+        dataset = stored.dataset
+        if _lone_surrogate(dataset.name):
+            return "a source's name"
+        if _lone_surrogate(dataset.attribution) or _lone_surrogate(dataset.licence):
+            return "a source's attribution or licence"
+        if any(_lone_surrogate(record.key) for record in dataset.objects):
+            return "an object's key"
+        if any(_lone_surrogate(path) for path in getattr(dataset.origin, "paths", ())):
+            return "a file name"
+        if any(_lone_surrogate(warning) for warning in stored.warnings):
+            return "a source's warning"
+        if any(_lone_surrogate(file.name) for file in stored.files):
+            return "a file name"
+    for override in document.overrides.values():
+        if _lone_surrogate(override.note):
+            return "an override's note"
+    return "a text field"
+
+
+def _check_storable_source(source_id: str, dataset: SourceDataset, stored: StoredSource) -> None:
+    """Refuses, before any row of the source is written, what the reader would refuse on open: a record held
+    under another id, or more digests than a source may list (round 5 audit). A non-finite optional number is
+    not refused: it is written as null (round 5b), see `_storable_numbers`."""
+    name = quoted(dataset.name)
+    if dataset.id != source_id:
+        raise ProjectFileError(f"could not save: '{name}' is not stored under its own id")
+    # a file source's digests are its files, counted by the save's own refusal and the reader's row count; a
+    # provider source with no rows is the case the writer alone can see (round 5 audit)
+    if (
+        isinstance(dataset.origin, ProviderOrigin)
+        and len(dataset.origin.sha256) > project_store.MAX_FILES_PER_SOURCE
+    ):
+        raise ProjectFileError(
+            f"could not save: '{name}' lists more than {project_store.MAX_FILES_PER_SOURCE} digests"
+        )
+
+
+def _storable_object(item: ChangedObject) -> ChangedObject:
+    """An object of a change report as the file holds it: an anchor the reader would refuse is written as
+    none, by the rule the import applies (`anchor_or_none`, round 6)."""
+    if item.anchor is None:
+        return item
+    anchor = anchor_or_none(*item.anchor)
+    return item if anchor == item.anchor else replace(item, anchor=anchor)
+
+
+def _storable_report(report: ChangeReport | None) -> ChangeReport | None:
+    """The change report as the file holds it: each anchor the reader would refuse is written as none, so the
+    report is kept and the file still opens (round 6)."""
+    if report is None:
+        return None
+    return replace(
+        report,
+        added=tuple(_storable_object(item) for item in report.added),
+        changed=tuple(_storable_object(item) for item in report.changed),
+        removed=tuple(_storable_object(item) for item in report.removed),
+    )
+
+
+def _finite_or_none(number: float | None) -> float | None:
+    return number if number is None or math.isfinite(number) else None
+
+
+def _storable_numbers(dataset: SourceDataset, resolution: float | None) -> tuple[SourceDataset, float | None]:
+    """The dataset and resolution as the file holds them. A non-finite optional number is written as null,
+    because the reader reads it as none and warns, and a save must never fail for it (T-156 A2, round 5b)."""
+    accuracy = dataset.transformation_accuracy_m
+    if accuracy is not None and not math.isfinite(accuracy):
+        dataset = replace(dataset, transformation_accuracy_m=None)
+    return dataset, _finite_or_none(resolution)
 
 
 def _not_a_project(name: str, reason: str) -> ProjectFileError:
@@ -454,6 +693,85 @@ def _parse_json(name: str, table: str, text: Any) -> Any:
         raise _damaged(name, table, "the data nests too deeply") from None
     except (TypeError, ValueError):
         raise _damaged(name, table, "a row is not valid JSON") from None
+
+
+_OPTIONAL_NUMBERS = ("resolution_m", "transformation_accuracy_m")
+
+
+def _overflows(value: Any) -> bool:
+    """Whether `value` is an integer too large for a float, such as a 400-digit number: json reads it, and
+    float() refuses it (round 6)."""
+    if type(value) is not int:
+        return False
+    try:
+        float(value)
+    except OverflowError:
+        return True
+    return False
+
+
+class _NanToken:
+    """A NaN token in a source row, held until the row's optional numbers are known."""
+
+    __slots__ = ()
+
+
+_NAN_TOKEN = _NanToken()
+
+
+def _source_constant(token: str) -> object:
+    return _NAN_TOKEN if token == "NaN" else float(token)
+
+
+def _refuse_nan_tokens(value: object) -> None:
+    """Refuses a NaN token that is still in the row: one that is not the value of an optional number."""
+    stack = [value]
+    while stack:
+        item = stack.pop()
+        if item is _NAN_TOKEN:
+            raise _NonFinite("NaN")
+        if isinstance(item, dict):
+            stack.extend(item.values())
+        elif isinstance(item, list):
+            stack.extend(item)
+
+
+def _parse_source_row(name: str, text: Any) -> tuple[Any, tuple[str, ...]]:
+    """A source row's JSON, and the names of its optional numbers that are not finite (T-156 A2, round 5b).
+
+    A NaN or ±Infinity value of `resolution_m` or `transformation_accuracy_m` reads as None, and its name is
+    returned so the open can warn. A NaN anywhere else refuses the row, as every other row does."""
+    if _json_too_deep(text):
+        raise _damaged(name, "source_dataset", "the data nests too deeply")
+    cleared: list[str] = []
+
+    def keep_finite(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        row: dict[str, Any] = {}
+        for key, value in pairs:
+            if key in _OPTIONAL_NUMBERS and (
+                value is _NAN_TOKEN
+                or (type(value) is float and not math.isfinite(value))
+                or _overflows(value)
+            ):
+                cleared.append(key)
+                value = None
+            elif key == "fetched_at" and value is not None and not isinstance(value, str):
+                value = (
+                    math.nan
+                )  # any value that is not a time: read as none with the fetch-time warning (round 6)
+            row[key] = value
+        return row
+
+    try:
+        data = json.loads(text, parse_constant=_source_constant, object_pairs_hook=keep_finite)
+        _refuse_nan_tokens(data)
+    except _NonFinite:
+        raise _damaged(name, "source_dataset", "a number is not finite") from None
+    except RecursionError:
+        raise _damaged(name, "source_dataset", "the data nests too deeply") from None
+    except (TypeError, ValueError):
+        raise _damaged(name, "source_dataset", "a row is not valid JSON") from None
+    return data, tuple(cleared)
 
 
 def _text(value: Any) -> str:
@@ -571,9 +889,8 @@ def _decode_file_rows(conn: sqlite3.Connection, name: str) -> dict[str, tuple[St
 
 
 def _reader_name_usable(format_id: str) -> bool:
-    """A reader's name is at most 80 printable characters (re-review item 2): anything longer is crafted
-    text."""
-    return len(format_id) <= 80 and format_id.isprintable()
+    """A reader's name is at most 80 printable characters (re-review item 2), the rule registration keeps."""
+    return registry.reader_name_usable(format_id)
 
 
 def _reader_named(format_id: str):
@@ -606,6 +923,27 @@ def _check_caps(conn: sqlite3.Connection, name: str) -> None:
             raise _damaged(name, "source_file", "a source holds more than 4 GiB of embedded bytes; refused")
 
 
+def _check_body_files(
+    name: str, dataset: SourceDataset, origin: ProviderOrigin, files: tuple[StoredFile, ...]
+) -> None:
+    """The rows of a snapshot source are its recorded bodies, one per digest, in the order they were read,
+    with no companions (T-156 A2). Each row's SHA-256 is the digest it was read under; its bytes are checked
+    when they are extracted."""
+    if len(files) != len(origin.sha256):
+        raise _damaged(name, "source_file", "the bodies do not match the source's origin")
+    declared = declared_suffixes(origin.provider_id)  # the provider's reader, not the one the file names
+    for index, file in enumerate(files):
+        if not project_store.safe_name(file.name) or file.companion_of is not None:
+            raise _damaged(name, "source_file", "a body is not usable")
+        if file.sha256 != origin.sha256[index]:
+            raise _damaged(name, "source_file", "the bodies do not match the source's origin")
+        match = _BODY_NAME.fullmatch(file.name)
+        if match is None or int(match.group(1)) != index + 1:
+            raise _damaged(name, "source_file", "a body is not named for its place in the read order")
+        if project_store.member_suffix(file.name, file.name, is_input=True, reader_suffixes=declared) is None:
+            raise _damaged(name, "source_file", "a body has a type the project does not read")
+
+
 def _check_source_files(name: str, dataset: SourceDataset, files: tuple[StoredFile, ...]) -> None:
     """The file rows of one source must be its origin's files, in its order.
 
@@ -617,8 +955,11 @@ def _check_source_files(name: str, dataset: SourceDataset, files: tuple[StoredFi
     if not files:
         return  # a source without rows opens unavailable, with a warning (A2 decision 6), not a refusal
     origin = dataset.origin
+    if isinstance(origin, ProviderOrigin):
+        _check_body_files(name, dataset, origin, files)
+        return
     if not isinstance(origin, FileOrigin):
-        raise _damaged(name, "source_file", "a provider source holds files")
+        raise _damaged(name, "source_file", "a source holds files its origin does not name")
     inputs = len(origin.paths)
     if len(files) < inputs or len(origin.sha256) != inputs:
         raise _damaged(name, "source_file", "the files do not match the source's origin")
@@ -844,8 +1185,9 @@ def _decode_sources(
     report leaves its source with no last report, and the open goes on."""
     sources: dict[str, StoredSource] = {}
     report_warnings: list[str] = []
+    advisory = BoundedWarnings("source warnings")  # the advisory numbers and times, bounded (round 6)
     for source_id, text in conn.execute("SELECT id, data FROM source_dataset").fetchall():
-        data = _parse_json(name, "source_dataset", text)
+        data, cleared = _parse_source_row(name, text)
         with _refusing(name, "source_dataset"):
             dataset = codec.decode(SourceDataset, data["dataset"], blobs)
             clip = None if data["clip"] is None else codec.decode(ClipRegion, data["clip"], blobs)
@@ -853,6 +1195,11 @@ def _decode_sources(
             resolution = None if resolution is None else float(resolution)
             warnings = _strings(data["warnings"])
             shown = data.get("shown", True)  # a file from before T-157 has no key: every source is shown
+        for field_name in cleared:  # advisory (round 5b): a non-finite optional number is read as none
+            advisory.add(
+                "a number is not finite",
+                f"the {field_name} of '{quoted(dataset.name)}' is not kept: it is not a finite number",
+            )
         raw_report = data.get("changes")  # a file from before T-156 has no key: no report
         changes: ChangeReport | None = None
         if raw_report is not None:
@@ -862,6 +1209,22 @@ def _decode_sources(
                 report_warnings.append(f"the change report of '{quoted(dataset.name)}' is dropped: {exc}")
         if not isinstance(shown, bool):
             raise _damaged(name, "source_dataset", "a source's shown flag is not true or false")
+        if len(dataset.origin.sha256) > project_store.MAX_FILES_PER_SOURCE:
+            # the digest list is bounded after the decode, before any digest is used (fix round 5)
+            raise _damaged(
+                name,
+                "source_dataset",
+                f"a source lists more than {project_store.MAX_FILES_PER_SOURCE} digests",
+            )
+        fetched_at = data.get("fetched_at")
+        if fetched_at is not None and not _fetched_at_ok(fetched_at):
+            # advisory: a time this build does not accept (naive, malformed, not text, or ahead of the clock)
+            advisory.add(
+                "a fetch time is not kept",
+                f"the fetch time of '{quoted(dataset.name)}' is not kept: it is not a time this build "
+                "accepts",
+            )
+            fetched_at = None
         if dataset.id != source_id or dataset.settings.clip != clip:
             raise _damaged(name, "source_dataset", "a source record does not match its own settings")
         if not _reader_name_usable(dataset.format_id):
@@ -873,9 +1236,10 @@ def _decode_sources(
                 raise _damaged(name, "source_dataset", "a provider id is not usable") from None
         files = file_rows.get(source_id, ())
         _check_source_files(name, dataset, files)
-        sources[source_id] = StoredSource(dataset, warnings, resolution, files, shown, changes)
+        sources[source_id] = StoredSource(dataset, warnings, resolution, files, shown, changes, fetched_at)
     if set(file_rows) - set(sources):
         raise _damaged(name, "source_file", "a file belongs to a source the file does not hold")
+    report_warnings.extend(advisory.lines())
     return sources, tuple(report_warnings)
 
 
@@ -1024,9 +1388,13 @@ def _extract_member(
     position: int,
     member: StoredFile,
     target: Path,
-) -> tuple[str, int]:
-    """Stream one embedded file into `target`, hashing it.
-    It must be the size and the hash its row records."""
+    snapshot: bool = False,
+) -> tuple[str, int, bool]:
+    """Stream one embedded file into `target`, hashing it. It must be the size its row records.
+    Its hash must be the one its row records, or the file is refused. A snapshot body whose hash differs is
+    kept as it was read instead: the caller reports its source as damaged (T-156 A2, fix round 2). Returns
+    the digest,
+    the size and whether the hash matched."""
     row = conn.execute(
         "SELECT rowid FROM source_file WHERE source_id = ? AND ordinal = ?", (source_id, position)
     ).fetchone()
@@ -1042,11 +1410,12 @@ def _extract_member(
                 f"could not copy '{quoted(member.name)}' into the project's working store: "
                 f"{exc.strerror or exc}"
             ) from exc
-    if digest != member.sha256 or size != member.size:
+    matches = digest == member.sha256 and size == member.size
+    if not matches and not snapshot:
         raise _damaged(
             name, "source_file", f"the stored bytes of file {position + 1} do not match its SHA-256"
         )
-    return digest, size
+    return digest, size, matches
 
 
 def _extract_group(
@@ -1058,12 +1427,14 @@ def _extract_group(
     members: list[int],
     store: ProjectStore,
     declared: tuple[str, ...],
-) -> tuple[Path, list[tuple[int, str]]]:
-    """Extract one input and its companions into one group.
-    Returns the group's folder and each member's position and stored extension."""
+    snapshot: bool = False,
+) -> tuple[Path, list[tuple[int, str]], bool]:
+    """Extract one input and its companions into one group. Returns the group's folder, each member's position
+    and stored extension, and whether every member's hash matched its row."""
     input_name = files[index].name
     staging = store.new_staging()
     pairs: list[tuple[int, str, str, int]] = []  # position, stored extension, SHA-256, size
+    intact = True
     try:
         for position in members:
             member = files[position]
@@ -1073,14 +1444,15 @@ def _extract_group(
             )
             if suffix is None:
                 raise _damaged(name, "source_file", "a file has a type the project does not read")
-            digest, size = _extract_member(
-                conn, name, source_id, position, member, staging / f"{DATA_STEM}{suffix}"
+            digest, size, matches = _extract_member(
+                conn, name, source_id, position, member, staging / f"{DATA_STEM}{suffix}", snapshot
             )
             pairs.append((position, suffix, digest, size))
+            intact = intact and matches
         folder, _made = store.commit(staging, [(digest, suffix, size) for _p, suffix, digest, size in pairs])
     finally:
         project_store.drop_folder(staging)
-    return folder, [(position, suffix) for position, suffix, _digest, _size in pairs]
+    return folder, [(position, suffix) for position, suffix, _digest, _size in pairs], intact
 
 
 def _extract_source(
@@ -1090,21 +1462,31 @@ def _extract_source(
     files: tuple[StoredFile, ...],
     store: ProjectStore,
     declared: tuple[str, ...],
-) -> tuple[StoredFile, ...]:
-    """Extract one source's files into the store, one group per input with its companions (A2 decision 2)."""
+    snapshot: bool = False,
+) -> tuple[tuple[StoredFile, ...], str | None]:
+    """Extract one source's files into the store, one group per input with its companions (A2 decision 2).
+    For a snapshot, a body whose bytes are not its digest is kept in the store as it was read, so the source
+    can be written back as it was read, and the reason of the first such body is returned, naming it by its
+    place and
+    type (T-156 A2, fix round 2). The reader is not run on it: the source opens unavailable."""
     placed: list[StoredFile | None] = [None] * len(files)
+    damage: str | None = None
     for index, input_file in enumerate(files):
         if input_file.companion_of is not None:
             continue
         members = [index] + [p for p, f in enumerate(files) if f.companion_of == index]
-        folder, stored_members = _extract_group(conn, name, source_id, files, index, members, store, declared)
+        folder, stored_members, intact = _extract_group(
+            conn, name, source_id, files, index, members, store, declared, snapshot
+        )
+        if not intact and damage is None:
+            damage = f"embedded body {index + 1} ({_body_kind(input_file.name)}) does not match its SHA-256"
         for position, suffix in stored_members:
             path = folder / f"{DATA_STEM}{suffix}"
             store.record(path, files[position].name)
             placed[position] = replace(files[position], path=path)
     if any(file is None for file in placed):
         raise _damaged(name, "source_file", "a file has no group")
-    return tuple(file for file in placed if file is not None)
+    return tuple(file for file in placed if file is not None), damage
 
 
 def _extract_document(
@@ -1115,8 +1497,9 @@ def _extract_document(
         if stored.files:
             reader = _reader_named(stored.dataset.format_id)
             declared = () if reader is None else tuple(reader.suffixes)
-            files = _extract_source(conn, name, source_id, stored.files, store, declared)
-            stored = replace(stored, files=files)
+            snapshot = isinstance(stored.dataset.origin, ProviderOrigin)
+            files, damage = _extract_source(conn, name, source_id, stored.files, store, declared, snapshot)
+            stored = replace(stored, files=files, damage=damage)
         sources[source_id] = stored
     return replace(document, sources=sources)
 

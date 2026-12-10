@@ -122,7 +122,9 @@ Each `ObjectRecord` is `(key, id, content_hash)`:
 its hash changed; a new key gets a fresh GUID; a key missing from the new import is `removed`. Only
 `reimport_of` reconciles. Two separate imports of one file are two sources with disjoint GUIDs. A re-import
 keeps the source's id, replaces its record and payloads, and leaves the old state untouched if it fails.
-`reimport_of` must name a source of the same kind and format.
+`reimport_of` must name a source of the same kind and format, and it keeps its origin: a provider source re-imports
+only from its own provider, and a file source only from files. Any other combination is refused before anything is
+read or fetched, with `E_BAD_PARAMS` naming both kinds, and the project is unchanged.
 
 ## Editing a source
 

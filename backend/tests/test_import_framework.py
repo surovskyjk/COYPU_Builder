@@ -869,6 +869,8 @@ async def test_inspect_run_list_get_over_the_wire(server_url, tmp_path):
             "shown": True,
             "resolution_m": None,
             "read_only": [],
+            "unavailable_reason": None,
+            "fetched_at": None,
         }
 
         got = await _call(ws, "4", "source.get", {"source_id": run["source_id"]})

@@ -144,6 +144,8 @@ def _write_features(cache: provider_cache.ProviderCache, local: str, boxes: list
 
 class CuzkZabagedProvider:
     provider_id = PROVIDER_ID
+    # T-156 B2: the scheme and the one allow-listed host, for the client's re-import confirmation.
+    server = f"{ALLOWED_SCHEMES[0]}://{ALLOWED_HOSTS[0]}"
     title = TITLE
     description = DESCRIPTION
     kinds = frozenset({SourceKind.VEGETATION, SourceKind.WATER})
@@ -151,6 +153,7 @@ class CuzkZabagedProvider:
     attribution = ATTRIBUTION
     format_id = FORMAT_ID
     attribute_scheme = ZABAGED_SCHEME  # the reader's features are classified by the ZABAGED table
+    snapshot = True  # the source embeds the pages it fetched: an open reads them and never fetches (T-156 A2)
     surface_model = False
 
     def normalise_query(self, query: Mapping[str, Any]) -> dict[str, Any]:

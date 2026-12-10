@@ -7,9 +7,10 @@ document format and its 2026-11-27 addendum; this page is the contract the code 
 
 - **Stored:** the project row, alignments with their warnings and idealised flag, kinematics runs with their
   source and trainset, trainsets, the stops, the `source_dataset` record of every source, and the bytes of every
-  file a file source imported, with the companion files its reader read beside them (`source_file`).
-- **Not stored:** the provider data of an online source. Its record keeps only its query, and it is fetched again
-  from the provider cache, or from the provider, when the file is opened.
+  file a file source imported, with the companion files its reader read beside them (`source_file`), and the
+  bodies of a snapshot provider source (T-156 A2; see below).
+- **Not stored:** the provider data of an online source that is not a snapshot. Its record keeps only its query,
+  and it is fetched again from the provider cache, or from the provider, when the file is opened.
 - **Not stored:** client state (camera, playback time, selected tab), undo history, autosave.
 
 ## Schema, version 1
@@ -38,18 +39,72 @@ Rows of each kind in `entity`:
   skipped without a warning.
 
 `source_dataset` rows: `data` is `{"dataset": <SourceDataset>, "warnings": [...], "resolution_m": number |
-null, "clip": <ClipRegion> | null, "shown": bool}`. The clip is the one the import used, which is also
+null, "clip": <ClipRegion> | null, "shown": bool, "fetched_at": string | null}`. The clip is the one the import used, which is also
 `dataset.settings.clip`. A reader refuses the row if the two differ, and refuses a `ProviderOrigin` whose
-provider id is not usable as a cache folder name. `shown` is `false` while the user hides the source (T-157);
+provider id is not usable as a cache folder name. Registration accepts only provider ids of the form `[a-z0-9-]{1,64}`;
+the reader checks the cache folder name only, so it stays lenient about ids a build would not register. `shown` is `false` while the user hides the source (T-157);
 a row without the key, written before T-157, reads as `true`, and a `shown` that is not a JSON boolean refuses
 the file as damaged.
+A `resolution_m` or `transformation_accuracy_m` that is NaN or ±Infinity reads as null, with one warning,
+`the <field> of '<name>' is not kept: it is not a finite number`, and the file still opens (round 5b: the number is
+derived, and a time is advisory the same way). The writer writes null for a non-finite value of either, and a save
+never fails for it. On open, a source that reads again takes the re-read `transformation_accuracy_m`; its `resolution_m` keeps a
+finite stored value and takes the re-read one only when none is stored. A source that does not read keeps both
+stored values, as the file holds them.
 
 `source_dataset.data.changes` (T-156) is the source's last change report, or null. It is
 `{"added": [...], "changed": [...], "removed": [...], "added_count", "changed_count", "removed_count",
 "unchanged_count", "orphaned_count", "orphaned_overrides": [...], "truncated": bool}`. Each listed object is
-`{"key", "id", "subclass", "anchor"}`, and `subclass` and `anchor` are null for an object found removed on open.
+`{"key", "id", "subclass", "anchor"}`, and `subclass` and `anchor` are null for an object found removed on open. The import keeps an anchor only when its
+three numbers are finite and within 10^8 m, and the writer applies the same rule: any other anchor is written as
+null, and its object is kept, so the file reopens.
 Each list holds at most 2 000 entries, the counts are whole numbers and count every entry, and `truncated` is
 true when any list is cut. A row without the key, written before T-156, reads as null.
+
+`source_dataset.data.fetched_at` (T-156 A2) is the newest response time of a provider source's recorded
+responses (the cache entries its fetch read; the file the import derives from them does not stand for a
+response), UTC, ISO 8601 to the second with `+00:00` (for example `2026-12-09T10:00:00+00:00`), ASCII digits
+only, parsed by `fromisoformat`, at most one day ahead of the clock, or null. A value of any other form
+reads as null, with one warning naming the source, and the file still opens (a fetch time is advisory). This holds
+for any value that is not text, a NaN or Infinity token included. An integer too large for a float in
+`resolution_m` or `transformation_accuracy_m` reads as null, as a non-finite number does. The advisory warnings of one
+open are bounded: 20 lines per reason, then one summary line. A writer
+keeps only a time this check accepts: any other time, from the provider cache index or a fetch, is saved as null.
+A row without the key reads as null.
+
+**Snapshot bodies (T-156 A2).** A snapshot provider (`SourceProvider.snapshot`: `cuzk-zabaged`,
+`cuzk-buildings`, `osm-overpass`) keeps exactly the bodies it recorded, one `source_file` row per recorded
+SHA-256 in the order the provider read them. Each row is named `body<N><suffix>` (N from 1, the suffix a
+closed lower-case ASCII extension), has no companion, and its `sha256` is the recorded digest. The reader of
+a snapshot is the provider's own reader (`provider.format_id`), never the format the file names; a mismatch
+makes the source unavailable with `the project file names another reader for this source`. A duplicate
+object key within or across bodies makes the body that repeats it unreadable.
+
+On save, a source that is available is written from the open project's own embedded copy when that copy is on
+disk and matches the recorded digest, else from the provider cache's copy with that digest, which must verify.
+A source that is available and has a body neither place holds fails the save with
+`could not save: '<source>' has body <N> in neither the project file nor the provider cache`, and nothing is
+written. A source that is unavailable is saved as it was read: its records, origin and any bodies are written
+byte for byte, a body that does not match its digest included, and the save gives one warning naming it. A
+re-import whose digests are unchanged keeps the earlier embedded bodies; otherwise it replaces them with the
+fresh fetch. On open, a snapshot with recorded digests and no embedded rows (saved before A2) resolves its
+bodies from the provider cache by digest, all verified, with no request; the project is then marked changed
+and the source warns that its data is kept from the next save (the next save clears that warning, and the
+source takes the newest fetch time of the cache copies it adopted). If the cache lacks them, the source is
+unavailable with `saved before its data was kept in the project; re-import it to fetch and keep its data`.
+The digest list of such a source is bounded: a file whose origin lists more than 1 000 digests is refused as
+damaged (the count is taken once the row is decoded, before any digest is used). The sizes of the listed cached
+bodies, repeats included and summed from the cache index, must not exceed the 4 GiB source cap, else the
+source is unavailable with `its data in the download cache is larger than a source may hold` and nothing is
+copied. Each distinct digest is verified and copied once per open, however often it repeats, and
+each distinct body is inspected and parsed once per import: a repeat that holds objects is refused with the
+duplicate-key reason of its position, and a repeat with no objects is accepted.
+An unknown provider id opens unavailable with `made by a newer version: the provider '<id>' is unknown` when
+it is lower-case ASCII letters, digits and hyphens of at most 64 characters, and with
+`made by a newer version: an unknown provider` otherwise; it is not treated as a snapshot. On open a snapshot
+is otherwise read without any request. A body whose stored bytes do not match its row's SHA-256 makes only
+its source unavailable, with the reason
+`embedded body <N> (<kind>) does not match its SHA-256`; the file still opens.
 
 `source_file` rows: one per embedded file, and `ordinal` numbers them from 0 within the source. **Input rows come
 first** (`companion_of` NULL), in the order of the source's `FileOrigin.paths`. Then come the companions, each with
@@ -197,7 +252,9 @@ rollback-journal mode (`journal_mode=DELETE`). WAL is for Phase 2's incremental 
 
 ## Non-finite values
 
-- **NaN is refused wherever it is stored:** in a JSON row, in the base point, and in a float array.
+- **NaN is refused wherever it is stored:** in a JSON row, in the base point, and in a float array. The one
+  exception is the optional numbers `resolution_m` and `transformation_accuracy_m` of a source row, which read as
+  null (see the source row rule above).
 - **±Infinity is refused in the project row** (the base point). Elsewhere it is a domain value, the encoder
   writes it, and the reader accepts it.
 
@@ -335,11 +392,15 @@ Every refusal is `E_BAD_PARAMS` with one of these messages, unless noted. `<name
 | open: an input of a type off the allow-list, whose reader is not installed | `'<name>' needs the reader '<format_id>', which is not installed` (the source's name) |
 | open: an input of a type off the allow-list and the reader's list | `'<name>' is damaged in table 'source_file': a file has a type the project does not read` |
 | open: two files beside one input of the same type | `'<name>' is damaged in table 'source_file': two files beside an input file have the same type` |
-| open: files for a provider source | `'<name>' is damaged in table 'source_file': a provider source holds files` |
+| open: a snapshot's rows that are not its recorded bodies (count, order, digest or companion) | `'<name>' is damaged in table 'source_file': the bodies do not match the source's origin` |
+| open: a fetch time this build does not accept (not text, not ISO 8601 UTC, naive, or more than a day ahead of the clock) | a warning, not a refusal: `the fetch time of '<name>' is not kept: it is not a time this build accepts`; the time reads as null |
 | open: files of a source the file does not hold | `'<name>' is damaged in table 'source_file': a file belongs to a source the file does not hold` |
 | open: file rows out of order, or a row not valid | `'<name>' is damaged in table 'source_file': the file rows are out of order` / `a file row is not valid` |
 | save: a source over the caps (1,000 files, 4 GiB, or a file over 1,000,000,000 bytes) | `E_BAD_PARAMS`, `could not save: '<name>' is larger than a project file can hold (<limit>)`; nothing is written |
 | save: more than 256 sources in the project | `E_BAD_PARAMS`, `could not save: a project file holds at most 256 sources`; nothing is written |
+| save: a source listing more than 1,000 digests, or a source stored under another id | `E_BAD_PARAMS`, `could not save: '<name>' lists more than 1000 digests` / `could not save: '<name>' is not stored under its own id`; nothing is written |
+| save: a non-finite `resolution_m` or `transformation_accuracy_m` | no error: the value is written as null |
+| save: a lone surrogate in a name, key, note or file name | `E_BAD_PARAMS`, `could not save: <field> holds a character the file cannot store` (the field, for example `a source's name`); nothing is written, and the project stays open |
 | save: a working copy that changed since its import | `E_BAD_PARAMS`, `'<name>' changed in the working store since it was imported; the save was not written` |
 | import: a copy that fails (for example, a full disk) | `E_BAD_PARAMS`, `could not copy '<name>' into the project's working store: <reason>` |
 | import: an input whose extension is neither on the allow-list nor declared by its reader | `E_BAD_PARAMS`, `'<name>' is a type of file the project cannot hold, so it cannot be imported` |

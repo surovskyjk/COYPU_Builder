@@ -16,6 +16,8 @@ import re
 import time
 import zlib
 from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urljoin, urlsplit
@@ -56,6 +58,17 @@ class HttpError(OSError):
 
 class RedirectLimitError(OSError):
     """More redirects than `MAX_REDIRECTS`."""
+
+
+class ServiceUnreachable(OSError):
+    """The service could not be reached: a connection error, a DNS failure, a timeout or HTTP 5xx, after its
+    retries. Only this failure lets a non-snapshot provider fall back to its cache on an open (F58); a 4xx is
+    the service's answer and is never one."""
+
+
+class CacheMiss(ValueError):
+    """A provider's cache does not hold what the import recorded: the open that fell back to the cache cannot
+    read the source. The message names the first missing sheet or tile by its id, never a path or a URL."""
 
 
 def new_session(agent: str, *, identity_encoding: bool = False):
@@ -317,6 +330,29 @@ class FetchBudget:
         self.bytes += size
         if self.bytes > self.max_bytes:
             raise HttpError(f"the fetch has received {self.bytes} bytes, over the limit of {self.max_bytes}")
+
+
+_RESPONSES: ContextVar[list[str] | None] = ContextVar("fetch_responses", default=None)
+
+
+@contextmanager
+def responses_read() -> Iterator[list[str]]:
+    """Collects the cache names of the service responses one provider fetch reads, from the cache or the
+    service. A source's fetch time is the newest of them (T-156 A2, fix round 2): a page reused from the cache
+    keeps the time it was fetched, not the time of this import."""
+    seen: list[str] = []
+    token = _RESPONSES.set(seen)
+    try:
+        yield seen
+    finally:
+        _RESPONSES.reset(token)
+
+
+def note_response(name: str) -> None:
+    """Records the cache name of a response this fetch read. Outside a provider fetch it does nothing."""
+    seen = _RESPONSES.get()
+    if seen is not None:
+        seen.append(name)
 
 
 def fresh(cache: Any, name: str, max_age_days: int) -> bool:

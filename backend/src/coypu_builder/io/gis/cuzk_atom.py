@@ -98,6 +98,10 @@ class CuzkHTTPError(CuzkError):
         self.status = status
 
 
+class CuzkUnreachable(CuzkError):
+    """A transient failure that stayed after every retry: the service could not be reached (T-156 A2, F58)."""
+
+
 class CuzkDownloadError(CuzkError):
     """A download failed or did not match its expected size."""
 
@@ -209,7 +213,7 @@ def _retrying(call: Callable[[], Any], what: str) -> Any:
         what,
         delays=tuple(_BACKOFF_BASE_S * 2**n for n in range(_MAX_ATTEMPTS - 1)),
         retry=_Retryable,
-        error=CuzkError,
+        error=CuzkUnreachable,
         sleep=_sleep,
     )
 
@@ -432,6 +436,13 @@ def load_sheet_index(dataset: CuzkDataset, cache_dir: Path, *, refresh: bool = F
     }
     _atomic_write(cache_path, json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
     return entries
+
+
+def cached_sheet_index(dataset: CuzkDataset, cache_dir: Path) -> list[SheetEntry] | None:
+    """The sheet index of `dataset` as `cache_dir` holds it for the current feed, read with no request (T-156
+    A2, F58). None when the cache holds no index for that feed."""
+    cached = _read_index_cache(Path(cache_dir) / f"{dataset.value}.index.json", SERVICE_FEEDS[dataset])
+    return None if cached is None else cached["parsed"]
 
 
 def select_sheets(index: Sequence[SheetEntry], envelope, project_crs: ProjectCRS) -> list[SheetEntry]:

@@ -111,8 +111,10 @@ from coypu_builder.io.mesh.terrain_tiles import (
 )
 from coypu_builder.io.mesh.track import bake_track_mesh
 from coypu_builder.io.project import coypub
+from coypu_builder.io.project import store as project_store
 from coypu_builder.io.project.store import (
     ProjectStore,
+    StoredFile,
     base_name,
     member_suffix,
     oversize,
@@ -121,9 +123,14 @@ from coypu_builder.io.project.store import (
     unsafe_reason,
 )
 from coypu_builder.io.providers import cache as provider_cache
-from coypu_builder.io.providers import register_builtin_providers
+from coypu_builder.io.providers import (
+    is_snapshot,
+    provider_known,
+    provider_reader,
+    register_builtin_providers,
+)
 from coypu_builder.io.sources.hints import ProductHints, product_hints
-from coypu_builder.io.sources.registry import InspectReport, plugin_report
+from coypu_builder.io.sources.registry import PROVIDER_ID_FORM, InspectReport, plugin_report
 from coypu_builder.io.sources.registry import providers as registered_providers
 from coypu_builder.io.sources.registry import readers as registered_readers
 from coypu_builder.io.sources.runner import (
@@ -136,11 +143,13 @@ from coypu_builder.io.sources.runner import (
     UnknownAlignment,
     changes_of,
     clip_polygon,
+    find_provider,
     inspect_provider,
     inspect_source,
     pin_provider_source,
     run_import,
     run_provider_import,
+    run_snapshot_import,
 )
 from coypu_builder.io.terrain import register_builtin_readers
 from coypu_builder.io.vector import register_vector_readers
@@ -512,6 +521,23 @@ UNMARKED_METHODS = frozenset({"session.hello", "project.new", "project.open", "p
 replace the project or save it."""
 
 SOURCE_UNAVAILABLE_WARNING = "'{name}': its files are not in this project file"
+_NO_FILES = "its files are not in this project file"  # the reason a source with no files shows (T-156 A2)
+UNKNOWN_PROVIDER_REASON = "made by a newer version: the provider '{provider}' is unknown"
+UNKNOWN_PROVIDER_ANY_REASON = "made by a newer version: an unknown provider"  # an id in no provider-id form
+_PROVIDER_ID_FORM = PROVIDER_ID_FORM  # the form the registry and the project reader share
+CACHED_TOO_LARGE_REASON = "its data in the download cache is larger than a source may hold"
+LEGACY_REASON = "saved before its data was kept in the project; re-import it to fetch and keep its data"
+LEGACY_WARNING = (
+    "'{name}' was saved before its data was kept in the project; it was read from the download cache and is "
+    "kept from the next save"
+)
+"""A snapshot saved before its bodies were kept, read from the cache: it stays changed until saved."""
+FORMAT_MISMATCH_REASON = "the project file names another reader for this source"
+KEPT_AS_READ_WARNING = (
+    "'{name}' is not available, so it was saved as it was read: its records, origin and any bodies are kept; "
+    "re-import or remove it"
+)
+"""The one warning a save gives for an unavailable source it wrote back as it was read (T-156 A2, fix 2)."""
 NOT_AVAILABLE_WARNING = "'{name}' is not available: {reason}"
 REASON_LIMIT = 300  # a reason given on open is at most this many characters (re-review item 2)
 REREAD_DIFFERS_WARNING = (
@@ -639,6 +665,9 @@ def _document_of(project: ProjectState, name: str) -> coypub.ProjectDocument:
                 entry.files,
                 entry.shown,
                 entry.changes,
+                # a time the reader would refuse is saved as null (fix round 4)
+                entry.fetched_at,  # the writer keeps only a time the reader accepts, else null (round 5)
+                as_read=not entry.available,  # an unavailable source is saved as it was read (fix round 2)
             )
             for source_id, entry in project.sources.items()
         },
@@ -663,6 +692,8 @@ def _regenerated(warning: str, name: str) -> bool:
     return (
         warning == SOURCE_UNAVAILABLE_WARNING.format(name=name)
         or warning.startswith(f"'{name}' is not available: ")
+        or warning.startswith(f"'{name}' opened from the cache")
+        or warning.startswith(f"'{name}' was saved before its data was kept")
         or warning.startswith(f"'{name}': the reader now reads ")
         or warning.startswith(f"'{name}' was read differently by this version: ")
     )
@@ -679,8 +710,9 @@ def _failure_reason(exc: BaseException, store: ProjectStore) -> str:
     return store.scrub(printable)[:REASON_LIMIT]  # a reason is bounded, so crafted text cannot fill a warning
 
 
-def _unavailable(stored: coypub.StoredSource, kept: tuple[str, ...], notice: str) -> SourceEntry:
-    """A source that opens without its payloads. It is kept on the next save, and left out of the stacks."""
+def _unavailable(stored: coypub.StoredSource, kept: tuple[str, ...], notice: str, reason: str) -> SourceEntry:
+    """A source that opens without its payloads. It is kept on the next save, and left out of the stacks.
+    `reason` is the plain-words reason the summary shows (T-156 A2)."""
     return SourceEntry(
         dataset=stored.dataset,
         payloads={},
@@ -691,7 +723,21 @@ def _unavailable(stored: coypub.StoredSource, kept: tuple[str, ...], notice: str
         files=stored.files,
         raised_on_open=(notice,),
         shown=stored.shown,
+        fetched_at=stored.fetched_at,
+        unavailable_reason=reason,
     )
+
+
+def _is_snapshot(provider_id: str) -> bool:
+    """Whether a provider's source embeds its bodies (T-156 A2). A provider id no registered provider holds is
+    not a snapshot: its source opens unavailable with the reason that it is unknown (fix round 2)."""
+    try:
+        return is_snapshot(find_provider(provider_id))
+    except ValueError:
+        return False
+
+
+_FROM_CACHE_WARNING = "'{name}' opened from the cache; the service could not be reached."
 
 
 def _reopen_source(
@@ -699,6 +745,7 @@ def _reopen_source(
     alignments: dict[str, Alignment],
     crs: ProjectCRS | None,
     store: ProjectStore,
+    memo: dict[str, StoredFile],
 ) -> tuple[SourceEntry, ImportOutcome | None]:
     """Blocking: one source of an opened file.
 
@@ -710,8 +757,40 @@ def _reopen_source(
     name = quoted(dataset.name)  # a name read from the file is shown at most 80 characters (re-review item 5)
     kept = tuple(w for w in stored.warnings if not _regenerated(w, name))
     origin = dataset.origin
+    if isinstance(origin, ProviderOrigin) and not provider_known(origin.provider_id):
+        # a project from a newer build: its source is kept, unavailable, and is not read as a snapshot (fix 2)
+        if _PROVIDER_ID_FORM.fullmatch(origin.provider_id):
+            reason = UNKNOWN_PROVIDER_REASON.format(provider=origin.provider_id)
+        else:  # an id the file wrote in another form is not shown
+            reason = UNKNOWN_PROVIDER_ANY_REASON
+        return _unavailable(
+            stored, kept, NOT_AVAILABLE_WARNING.format(name=name, reason=reason), reason
+        ), None
+    snapshot = isinstance(origin, ProviderOrigin) and _is_snapshot(origin.provider_id)
     if isinstance(origin, FileOrigin) and not stored.files:
-        return _unavailable(stored, kept, SOURCE_UNAVAILABLE_WARNING.format(name=name)), None
+        return _unavailable(stored, kept, SOURCE_UNAVAILABLE_WARNING.format(name=name), _NO_FILES), None
+    if snapshot and not stored.files and not origin.sha256:
+        return _unavailable(stored, kept, SOURCE_UNAVAILABLE_WARNING.format(name=name), _NO_FILES), None
+    if stored.damage is not None:  # a body that does not match its digest: only this source is unavailable
+        notice = NOT_AVAILABLE_WARNING.format(name=name, reason=stored.damage)
+        return _unavailable(stored, kept, notice, stored.damage), None
+    if snapshot and dataset.format_id != provider_reader(origin.provider_id):
+        # the reader is the provider's, never the one the file names (T-156 A2, fix round 2)
+        notice = NOT_AVAILABLE_WARNING.format(name=name, reason=FORMAT_MISMATCH_REASON)
+        return _unavailable(stored, kept, notice, FORMAT_MISMATCH_REASON), None
+    legacy = snapshot and not stored.files  # saved before its bodies were kept: read from the cache, once
+    bodies = stored.files
+    fetched_at = stored.fetched_at
+    if legacy:
+        try:
+            found = _cached_bodies(origin, store, memo)
+        except _CachedTooLarge:  # nothing was copied: the distinct bodies are over the source cap
+            notice = NOT_AVAILABLE_WARNING.format(name=name, reason=CACHED_TOO_LARGE_REASON)
+            return _unavailable(stored, kept, notice, CACHED_TOO_LARGE_REASON), None
+        if found is None:
+            notice = NOT_AVAILABLE_WARNING.format(name=name, reason=LEGACY_REASON)
+            return _unavailable(stored, kept, notice, LEGACY_REASON), None
+        bodies, fetched_at = found
     try:
         if crs is None:
             raise CrsRequired("the project has no coordinate reference system")
@@ -731,7 +810,23 @@ def _reopen_source(
                 staged=staged,
             )
             origin_record = FileOrigin(paths=tuple(staged.names), sha256=tuple(staged.digests))
-        else:
+        elif snapshot:  # the bodies are read, never fetched (T-156 A2)
+            staged = staged_from_files(bodies)
+            outcome = run_snapshot_import(
+                origin.provider_id,
+                json.loads(origin.query),
+                dataset.kind,
+                dataset.settings,
+                crs,
+                alignments,
+                staged=staged,
+                format_id=dataset.format_id,
+                previous=dataset,
+                store=store,
+                fetched_at=fetched_at,
+            )
+            origin_record = outcome.dataset.origin
+        else:  # an open asks the service, and falls back to the cache only when it cannot be reached (F58)
             outcome = run_provider_import(
                 origin.provider_id,
                 json.loads(origin.query),
@@ -741,6 +836,7 @@ def _reopen_source(
                 alignments,
                 format_id=dataset.format_id,
                 previous=dataset,
+                offline_sha256=origin.sha256,
             )
             origin_record = outcome.dataset.origin
         # The recorded name, attribution and licence are kept exactly, empty text included (review 1): the
@@ -757,14 +853,19 @@ def _reopen_source(
         changed = len(outcome.reconciliation.added) + len(outcome.reconciliation.changed)
         changed += len(outcome.reconciliation.removed)
         raised = list(outcome.warnings)
+        if outcome.from_cache:
+            raised.append(_FROM_CACHE_WARNING.format(name=name))
+        if legacy:
+            raised.append(LEGACY_WARNING.format(name=name))
         context_file = isinstance(origin, FileOrigin) and dataset.kind in CONTEXT_KINDS
         if changed and not context_file:  # a context file's change is settled by `_settle_open` (T-156)
             raised.append(REREAD_DIFFERS_WARNING.format(name=name, count=changed))
         raised_now = tuple(w for w in dict.fromkeys(raised) if w not in kept)
         coverage = clip_polygon(reread.settings.clip, alignments)
     except Exception as exc:  # the file still opens: this source is kept, unavailable, with its reason
-        notice = NOT_AVAILABLE_WARNING.format(name=name, reason=_failure_reason(exc, store))
-        return _unavailable(stored, kept, notice), None
+        reason = _failure_reason(exc, store)
+        notice = NOT_AVAILABLE_WARNING.format(name=name, reason=reason)
+        return _unavailable(stored, kept, notice, reason), None
     if coverage is not None:
         import shapely
 
@@ -776,11 +877,61 @@ def _reopen_source(
         coverage=coverage,
         resolution_m=stored.resolution_m if stored.resolution_m is not None else outcome.resolution_m,
         available=True,
-        files=stored.files,
+        files=bodies,
         raised_on_open=raised_now,
         shown=stored.shown,
+        fetched_at=outcome.fetched_at,  # a snapshot's run returns the time it was given, so this is the same
+        legacy=legacy,
     )
     return entry, outcome
+
+
+class _CachedTooLarge(Exception):
+    """The distinct cached bodies of a legacy snapshot are larger than a source may hold."""
+
+
+def _cached_bodies(
+    origin: ProviderOrigin, store: ProjectStore, memo: dict[str, StoredFile]
+) -> tuple[tuple[StoredFile, ...], str | None] | None:
+    """The bodies of a snapshot saved before its bodies were kept (T-156 A2, fix rounds 2 and 3), read from
+    the cache by digest, and the newest fetch time of the cached responses (None when none is recorded).
+
+    The distinct bodies' sizes are summed from the cache index first: over `MAX_SOURCE_BYTES`, nothing is
+    copied and `_CachedTooLarge` is raised. Each distinct digest is verified and copied once per open, through
+    `memo` (shared by every source of the open); a repeated digest takes the copy already made, under its own
+    row name. None when the cache does not hold them all, or a copy is not the body it was read as. No request
+    is made."""
+    cache = provider_cache.ProviderCache(provider_cache.provider_cache_dir(origin.provider_id))
+    entries = cache.by_sha256(origin.sha256)
+    if entries is None:
+        return None
+    # the listed bodies, repeats included, as the writer counts the rows it saves (fix round 4)
+    if sum(entry.size for entry in entries) > project_store.MAX_SOURCE_BYTES:
+        raise _CachedTooLarge()
+    declared = coypub.declared_suffixes(origin.provider_id)
+    files: list[StoredFile] = []
+    for index, (digest, entry) in enumerate(zip(origin.sha256, entries, strict=True)):
+        name = coypub.body_name(index, Path(entry.file).suffix.lower())
+        placed = memo.get(digest)
+        if placed is None:
+            if not cache.verify(entry.file):
+                return None
+            try:
+                (placed,) = coypub.adopt_bodies(
+                    store,
+                    origin.provider_id,
+                    (StoredFile(name, digest, entry.size, None, cache.path(entry.file)),),
+                    declared,
+                )
+            except (coypub.ProjectFileError, OSError):
+                return None
+            memo[digest] = placed
+        files.append(replace(placed, name=name))
+    newest = max(
+        (entry.fetched_at for entry in entries if provider_cache.fetched_at_ok(entry.fetched_at)),
+        default=None,
+    )
+    return tuple(files), newest
 
 
 def _reads_differently(stored: coypub.StoredSource, outcome: ImportOutcome | None) -> bool:
@@ -883,12 +1034,14 @@ def _open_blocking(
     alignments = {alignment_id: stored.alignment for alignment_id, stored in document.alignments.items()}
     entries: dict[str, SourceEntry] = {}
     outcomes: dict[str, ImportOutcome] = {}
+    memo: dict[str, StoredFile] = {}  # each cached body is verified and copied once per open (fix round 3)
     for source_id, stored in document.sources.items():
-        entry, outcome = _reopen_source(stored, alignments, document.crs, store)
+        entry, outcome = _reopen_source(stored, alignments, document.crs, store, memo)
         entries[source_id] = entry
         if outcome is not None:
             outcomes[source_id] = outcome
     open_warnings, changed = _settle_open(document, entries, outcomes)
+    changed = changed or any(entry.legacy for entry in entries.values())  # unsaved until its bodies are kept
     pinned = tuple(
         outcome
         for source_id, outcome in outcomes.items()
@@ -939,13 +1092,38 @@ async def handle_project_save(session: Session, params: dict[str, Any] | None) -
     project.name = target.stem
     project.dirty = False
     project.saved_at = saved_at
-    return msgspec.to_builtins(_project_info(project, session.epoch)), {}
+    _settle_saved(project)
+    info = msgspec.to_builtins(_project_info(project, session.epoch))
+    info["warnings"] = [*info["warnings"], *_kept_as_read_warnings(project)]  # an unavailable source is named
+    return info, {}
+
+
+def _settle_saved(project: ProjectState) -> None:
+    """After a save, a legacy source's bodies are kept in the file: its open notice is no longer owed, so the
+    save's reply and the session do not repeat it (T-156 A2, fix round 3)."""
+    for entry in project.sources.values():
+        if entry.legacy:
+            notice = LEGACY_WARNING.format(name=quoted(entry.dataset.name))
+            entry.raised_on_open = tuple(w for w in entry.raised_on_open if w != notice)
+            entry.warnings = tuple(w for w in entry.warnings if w != notice)
+            entry.legacy = False
+
+
+def _kept_as_read_warnings(project: ProjectState) -> list[str]:
+    """One warning per unavailable source the save wrote back as it was read (T-156 A2, fix round 2). The save
+    itself succeeds: an unavailable source never fails the whole project."""
+    return [
+        KEPT_AS_READ_WARNING.format(name=quoted(entry.dataset.name))
+        for entry in project.sources.values()
+        if not entry.available
+    ]
 
 
 def _write_project(target: Path, document: coypub.ProjectDocument, store: ProjectStore | None) -> str:
     """Blocking: touch the project's store, then write the file. The working copies it embeds are streamed."""
     if store is not None:
         store.touch()
+    document = coypub.embed_provider_bodies(document, _is_snapshot)  # snapshot bodies: project, else cache
     return coypub.write_document(target, document)
 
 
@@ -1632,6 +1810,9 @@ def _run_provider_with_coverage(
 async def handle_import_run(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     project = _require_project(session)
     req = _convert(params, ImportRunParams)
+    for field, sent in (("name", req.name), ("attribution", req.attribution), ("licence", req.licence)):
+        if sent is not None:  # the names the client sends are stored as they are: a lone surrogate is refused
+            _refuse_lone_surrogate(sent, field)
     _check_source_choice(req.path, req.paths, req.provider, req.query)
     if req.provider is not None and (req.attribution is not None or req.licence is not None):
         raise ProtocolError(ErrorCode.BAD_PARAMS, "attribution and licence come from the provider")
@@ -1720,6 +1901,23 @@ def _used_groups(project: ProjectState) -> set[Path]:
     return {f.path.parent for entry in project.sources.values() for f in entry.files if f.path is not None}
 
 
+def _bodies_kept(earlier: SourceEntry | None, outcome) -> tuple[StoredFile, ...]:
+    """The embedded bodies a re-import keeps (T-156 A2, fix round 2). A provider re-import fetches its bodies
+    into the cache, so the new entry takes them from there at save. When the digests are unchanged, the
+    earlier intact copies are carried forward, so a cache eviction cannot fail the next save. A damaged or
+    unavailable earlier copy is never carried: the fresh fetch replaces it."""
+    if outcome.files or earlier is None or not earlier.available or not earlier.files:
+        return outcome.files
+    if not (
+        isinstance(earlier.dataset.origin, ProviderOrigin)
+        and isinstance(outcome.dataset.origin, ProviderOrigin)
+    ):
+        return outcome.files
+    if earlier.dataset.origin.sha256 != outcome.dataset.origin.sha256:
+        return outcome.files
+    return earlier.files
+
+
 def _store_import(project: ProjectState, outcome, coverage) -> SourceEntry:
     """On the event loop: put an import into the project. A re-import replaces the entry; the entry keeps the
     user's hiding (T-157) and each override whose object the import still has (T-156). The others are orphaned
@@ -1738,9 +1936,10 @@ def _store_import(project: ProjectState, outcome, coverage) -> SourceEntry:
         outcome.warnings,
         coverage,
         outcome.resolution_m,
-        files=outcome.files,
+        files=_bodies_kept(earlier, outcome),
         shown=True if earlier is None else earlier.shown,
         overrides=overrides,
+        fetched_at=outcome.fetched_at,
     )
     project.sources[dataset.id] = entry
     if project.store is not None:
@@ -1859,6 +2058,8 @@ def _source_summary(entry: SourceEntry) -> SourceSummary:
         shown=entry.shown,
         resolution_m=entry.resolution_m if terrain else None,
         read_only=_read_only(entry),
+        unavailable_reason=entry.unavailable_reason,
+        fetched_at=entry.fetched_at,
     )
 
 
@@ -1881,6 +2082,12 @@ def handle_source_get(session: Session, params: dict[str, Any] | None) -> Handle
     return msgspec.to_builtins(_dataset_dto(_source_entry(project, req.source_id))), {}
 
 
+def _refuse_lone_surrogate(text: str, field: str) -> None:
+    """A lone surrogate cannot be stored in a project file, so the intake refuses it (T-156 A2, round 5)."""
+    if any(unicodedata.category(character) == "Cs" for character in text):
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"{field} must not hold a lone surrogate")
+
+
 def _checked_text(raw: str, field: str, *, minimum: int, maximum: int, visible: bool = False) -> str:
     """The stored form of a user's text (T-157): stripped, `minimum` to `maximum` characters, and none of
     the refused characters (a control, a line or paragraph separator, a bidi control). A name (`visible`)
@@ -1891,6 +2098,7 @@ def _checked_text(raw: str, field: str, *, minimum: int, maximum: int, visible: 
         raise ProtocolError(
             ErrorCode.BAD_PARAMS, f"{field} must be {minimum} to {maximum} characters, got {len(text)}"
         )
+    _refuse_lone_surrogate(text, field)
     if any(refused_character(character) for character in text):
         raise ProtocolError(
             ErrorCode.BAD_PARAMS,
@@ -2139,6 +2347,7 @@ def _provider_dto(provider: Any) -> ImportFormatProviderDTO | None:
             attribution=str(provider.attribution),
             notices=tuple(str(notice) for notice in notices),
             default_query=_default_query(provider),
+            server=str(getattr(provider, "server", "")),  # T-156 B2: its allow-listed host; "" for Overpass
         )
     except Exception:
         # Plugin boundary: a provider with broken attributes is left out; plugin_report says why.

@@ -413,7 +413,7 @@ func test_a_hidden_or_unavailable_source_shows_its_state() -> void:
 	var panel := await _make_panel()
 	Session.selection().select(SelectionState.KIND_SOURCE, "t-file")
 	await _settle()
-	assert_str(_label_text(panel, &"state")).is_equal("Hidden in the view\nIts files are not in this project file")
+	assert_str(_label_text(panel, &"state")).is_equal("Hidden in the view\nUnavailable")
 
 
 func test_clearing_the_selection_returns_to_the_project() -> void:

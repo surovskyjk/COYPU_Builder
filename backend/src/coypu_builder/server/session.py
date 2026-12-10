@@ -95,6 +95,13 @@ class SourceEntry:
     overrides: dict[EntityId, ObjectOverride] = field(default_factory=dict)
     # The last change report of this source: from its last re-import, or its last open that found changes
     changes: ChangeReport | None = None
+    # A provider source: the newest response time of its recorded bodies, UTC, ISO 8601 (T-156 A2)
+    fetched_at: str | None = None
+    # Why the source is not available, in plain words; None while it is (T-156 A2)
+    unavailable_reason: str | None = None
+    # True when the open read a snapshot saved before its bodies were kept, from the cache: the project
+    # is then unsaved, so the next save keeps the bodies (T-156 A2, fix round 2)
+    legacy: bool = False
     # Fresh for every entry, so the cache fingerprints can tell a replaced entry or payload apart (T-150, F9)
     generation: int = field(default_factory=next_generation)
 

@@ -26,7 +26,7 @@ import re
 import threading
 import time
 from collections import OrderedDict
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -42,6 +42,7 @@ from coypu_builder.io.providers import (
     clip_to_query,
     fetch,
 )
+from coypu_builder.io.providers.fetch import CacheMiss
 from coypu_builder.io.sources.registry import InspectReport
 from coypu_builder.io.sources.runner import fetch_note, provider_context
 
@@ -183,7 +184,7 @@ class _Http:
                 last = exc
                 if attempt < _MAX_ATTEMPTS:
                     _sleep(_BACKOFF_BASE_S * 2 ** (attempt - 1))
-        raise OSError(f"Copernicus DEM: {url}: giving up after {_MAX_ATTEMPTS} attempts ({last})")
+        raise fetch.ServiceUnreachable(f"Copernicus DEM: giving up after {_MAX_ATTEMPTS} attempts") from last
 
     def _get_range(self, url: str, start: int, end: int) -> tuple[bytes, int]:
         requested = end - start + 1
@@ -384,6 +385,8 @@ def _remove_stale_parts(directory: Path) -> None:
 
 class CopernicusGlo30Provider:
     provider_id = PROVIDER_ID
+    # T-156 B2: the scheme and the one allow-listed host, for the client's re-import confirmation.
+    server = f"{ALLOWED_SCHEMES[0]}://{ALLOWED_HOSTS[0]}"
     title = "Copernicus DEM GLO-30"
     description = (
         "Free worldwide heights on a grid of about 30 m. They follow treetops and rooftops, not bare ground, "
@@ -395,6 +398,7 @@ class CopernicusGlo30Provider:
     notices = (LIABILITY_NOTICE,)  # shown with the attribution wherever this source's data is (T-134)
     format_id = "geotiff"
     surface_model = True  # the import records it so whatever the request sent (F57)
+    snapshot = False  # an open re-reads its clip, and falls back to the cache when unreachable (F58)
 
     def __init__(self) -> None:
         self.last_stats: dict[str, Any] = {}  # of the latest fetch: requests, bytes, windows, cache hits
@@ -444,6 +448,39 @@ class CopernicusGlo30Provider:
             licence_hint=self.licence,
             warnings=tuple(warnings),
         )
+
+    def cached(self, query: Mapping[str, Any], cache_dir: Path, recorded: Sequence[str]) -> list[Path]:
+        """The windows of `query` from the cache alone, with no request (F58). A tile whose window the cache
+        lacks is skipped, as a fetch skips a tile that has no raster (open water). The windows the cache
+        holds, taken in tile order, must be the `recorded` digests in order, each one verified. Otherwise
+        raises `CacheMiss`, counting the recorded windows the cache lacks. No tile is named: the import
+        records digests, not tiles, so a tile could only be guessed."""
+        _clip, bounds, tiles = self._plan(query)
+        cache = provider_cache.ProviderCache(Path(cache_dir))
+        listed = cache.entries()
+        chosen: list[str] = []  # the windows in the recorded order, when every recorded digest is in order
+        held: dict[str, int] = {}  # the verified windows the cache holds, counted by digest, in any order
+        wanted = set(recorded)
+        for lat0, lon0 in tiles:
+            name = tile_name(lat0, lon0)
+            key = _window_key(name, _wanted(bounds, lat0, lon0))
+            entry = listed.get(key)
+            if entry is None or entry.sha256 not in wanted or not cache.verify(key):
+                continue
+            held[entry.sha256] = held.get(entry.sha256, 0) + 1
+            if len(chosen) < len(recorded) and entry.sha256 == recorded[len(chosen)]:
+                chosen.append(key)
+        if len(chosen) == len(recorded):
+            return [cache.path(key) for key in chosen]
+        matched = 0  # each recorded occurrence takes one cached window with its digest
+        for digest in recorded:
+            if held.get(digest, 0) > 0:
+                held[digest] -= 1
+                matched += 1
+        missing = len(recorded) - matched
+        if missing:
+            raise CacheMiss(f"the cache lacks {missing} of the {len(recorded)} windows the import read")
+        raise CacheMiss("the cache holds the windows the import read, but not in the order it read them")
 
     def fetch(self, query: Mapping[str, Any], cache_dir: Path) -> list[Path]:
         with _FETCH_LOCK:  # one fetch at a time: the imports run in worker threads (T-154)

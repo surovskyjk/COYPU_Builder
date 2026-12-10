@@ -138,6 +138,7 @@ def fetch_page(
     name = page_name(provider_id, url)
     if not refresh and cache.verify(name) and fetch.fresh(cache, name, PAGE_MAX_AGE_DAYS):
         cache.touch([name])
+        fetch.note_response(name)
         return _features(cache.path(name).read_bytes(), server)
     # The old page stays until a new one replaces it atomically, so a failed fetch leaves it for the next try.
     response = fetch.busy_server_get(
@@ -155,6 +156,7 @@ def fetch_page(
     features = _features(body, server)
     write_atomic(cache.path(name), body)
     cache.record(name, url=url)
+    fetch.note_response(name)
     return features
 
 
@@ -185,6 +187,7 @@ def fetch_file(
             pass  # a cached file its reader refuses is fetched again
         else:
             cache.touch([name])
+            fetch.note_response(name)
             return path, count, value
     response = fetch.busy_server_get(
         session, url, check=check, server=server, before_each=budget.count_request, sleep=sleep, stream=True
@@ -200,6 +203,7 @@ def fetch_file(
     budget.count_bytes(len(body))
     count, value = _stage(path, body, inspect)
     cache.record(name, url=url)
+    fetch.note_response(name)
     return path, count, value
 
 

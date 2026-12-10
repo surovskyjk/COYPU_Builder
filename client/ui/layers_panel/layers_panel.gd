@@ -36,6 +36,9 @@ const UNNAMED_ALIGNMENT := "Unnamed alignment"
 const UNDRAWN_TOOLTIP := "Not drawn: the view draws the project's first alignment."
 const SURFACE_MODEL_SUFFIX := " · surface model"
 const UNAVAILABLE_TOOLTIP := "Its files are not in this project file. Import it again to use it."
+## The word after the name of an unavailable source, which is greyed out with its reason as the tooltip (T-156 B2).
+const UNAVAILABLE_WORD := "unavailable"
+const UNAVAILABLE_WORD_PAD_PX := 12
 const REMOVE_ITEM_TEXT := "Remove from project…"
 const REMOVE_ID := 0
 const REIMPORT_ID := 1
@@ -71,7 +74,7 @@ const OPACITY_WIDEST_TEXT := "100 %"
 const PENDING_TIMEOUT_S := 120.0
 ## The colours when the theme has no `LayersPanel` token, so the rows read the same without a theme.
 const FALLBACK_COLOURS := {
-	&"dimmed": Color(0.3569, 0.4039, 0.451, 1.0),
+	&"dimmed": Color(0.3098, 0.3608, 0.4, 1.0),
 	&"warning": Color(0.7059, 0.1373, 0.0941, 1.0),
 }
 
@@ -116,7 +119,11 @@ func _ready() -> void:
 	_tree.name = "Tree"
 	_tree.hide_root = true
 	_tree.hide_folding = true
-	_tree.columns = 1
+	# Column 0 holds the name and truncates first; column 1 holds only the word "unavailable", which never truncates (fix round 1, item 8).
+	_tree.columns = 2
+	_tree.set_column_expand(0, true)
+	_tree.set_column_clip_content(0, true)
+	_tree.set_column_expand(1, false)
 	_tree.select_mode = Tree.SELECT_ROW
 	_tree.allow_rmb_select = true
 	_tree.focus_mode = Control.FOCUS_NONE
@@ -318,16 +325,15 @@ func open_context_menu(item: TreeItem, at: Vector2) -> void:
 	_menu.popup()
 
 
-## The context menu's items for `source` (T-156 B1): "Re-import…" for a file source of a terrain or a context kind, "Changes…" (disabled when
-## no report exists), and for a context source "Hidden objects…" (disabled while it hides no object). "Remove from project…" is always first.
+## The context menu's items for `source` (T-156 B1, B2): "Re-import…" for a terrain or a context source, file or online (an online source is
+## fetched again, after its confirmation), "Changes…" (disabled when no report exists), and for a context source "Hidden objects…" (disabled
+## while it hides no object). "Remove from project…" is always first.
 func _fill_menu(source: Dictionary, detail: Dictionary, changes: Dictionary) -> void:
 	var kind := String(source.get("kind", ""))
 	var source_id := String(source.get("id", ""))
-	var origin: Variant = detail.get("origin")
-	var from_files := origin is Dictionary and not (origin as Dictionary).has("provider_id")
 	_menu.clear()
 	_menu.add_item(REMOVE_ITEM_TEXT, REMOVE_ID)
-	if kind != "imagery" and from_files and not detail.is_empty():
+	if kind != "imagery" and not detail.is_empty():
 		_menu.add_item(REIMPORT_ITEM_TEXT, REIMPORT_ID)
 	_menu.add_item(CHANGES_ITEM_TEXT, CHANGES_ID)
 	_menu.set_item_disabled(_menu.get_item_index(CHANGES_ID), changes.is_empty())
@@ -347,7 +353,8 @@ func _hidden_count(source_id: String) -> int:
 
 func _toggle_source(source_id: String) -> void:
 	var source := _source_by_id(source_id)
-	if source.is_empty():
+	# An unavailable source has no data to show or hide: its eye does nothing (T-156 B2).
+	if source.is_empty() or not bool(source.get("available", true)):
 		return
 	var kind := String(source.get("kind", ""))
 	if CONTEXT_KINDS.has(kind):
@@ -529,6 +536,10 @@ func _rebuild() -> void:
 	var scroll := _vertical_scroll()
 	var scroll_at := scroll.value if scroll != null else 0.0
 	_tree.clear()
+	# The word column takes its width only while an unavailable row is drawn (T-156 B2, fix round 2, S1): a rebuild gives the columns back, so
+	# after the last unavailable source is repaired the rows look as they did before any source was unavailable.
+	_tree.set_column_expand(0, true)
+	_tree.set_column_custom_minimum_width(1, 0)
 	var root := _tree.create_item()
 	var alignments := Session.alignments()
 	var sources := Session.sources()
@@ -602,26 +613,33 @@ func _add_source(group: TreeItem, source: Dictionary, group_hidden: bool) -> voi
 	var available := bool(source.get("available", true))
 	var context := CONTEXT_KINDS.has(kind)
 	var text := String(source.get("name", ""))
-	if context:
+	# An unavailable source shows the word in place of its feature count, in column 1, so the name is the part that truncates (fix round 1).
+	if not available:
+		item.set_text(1, UNAVAILABLE_WORD)
+		item.set_custom_color(1, _colour(&"dimmed"))
+		_tree.set_column_custom_minimum_width(1, _unavailable_word_width())
+	if context and available:
 		text = "%s · %s" % [text, _feature_count_text(int(source.get("object_count", 0)))]
 	elif bool(source.get("surface_model", false)):
 		text += SURFACE_MODEL_SUFFIX
 	item.set_text(0, text)
 	item.set_metadata(0, {"kind": ROW_SOURCE, "id": source_id})
 	item.set_selectable(0, true)
-	_add_eye(item, shown, _eye_blocked(kind) or _context_eye_pending.has(source_id))
+	# An unavailable source has no data to show or hide, so its eye is disabled (T-156 B2, F60).
+	_add_eye(item, shown, _eye_blocked(kind) or _context_eye_pending.has(source_id) or not available)
 	item.set_tooltip_text(0, _source_tooltip(source))
-	if group_hidden:
-		item.set_custom_color(0, _colour(&"dimmed"))
-	elif not available:
-		item.set_custom_color(0, _colour(&"warning"))
-	elif not shown:
+	# The word carries the same tooltip as the name, so the reason shows wherever the row is pointed at (T-156 B2, fix round 2, S9).
+	if not available:
+		item.set_tooltip_text(1, _source_tooltip(source))
+	# Greyed in the preset's secondary text, as a hidden row is, when its group is hidden, it is hidden itself, or it is unavailable.
+	if group_hidden or not shown or not available:
 		item.set_custom_color(0, _colour(&"dimmed"))
 
 
 ## A source's tooltip, one item per line: its name; the feature count of a context source, which the row text may cut short;
-## "Surface model" for a surface model; the resolution of a terrain source; the hidden sentence of its kind when it is hidden; the
-## unavailable sentence when its files are not in the project.
+## "Surface model" for a surface model; the resolution of a terrain source; the snapshot line of a provider source ("OSM data of 2026-12-06,
+## fetched at 14:03 UTC", T-156 B2); the hidden sentence of its kind when it is hidden; and, when it is unavailable, the backend's reason
+## (T-156 B2), or the sentence about its files when the reason is not known.
 func _source_tooltip(source: Dictionary) -> String:
 	var kind := String(source.get("kind", ""))
 	var lines := PackedStringArray([String(source.get("name", ""))])
@@ -632,10 +650,14 @@ func _source_tooltip(source: Dictionary) -> String:
 	var resolution: Variant = source.get("resolution_m")
 	if kind == "terrain" and resolution != null:
 		lines.append(RESOLUTION_FORMAT % float(resolution))
+	var snapshot := Session.snapshot_date_text(source)
+	if not snapshot.is_empty():
+		lines.append("%s (%s)" % [snapshot, Session.snapshot_time_text(source)])
 	if not bool(source.get("shown", true)):
 		lines.append(String(HIDDEN_TOOLTIP.get(kind, "Hidden")))
 	if not bool(source.get("available", true)):
-		lines.append(UNAVAILABLE_TOOLTIP)
+		var reason: Variant = source.get("unavailable_reason")
+		lines.append(String(reason) if reason is String and not String(reason).is_empty() else UNAVAILABLE_TOOLTIP)
 	return "\n".join(lines)
 
 
@@ -700,6 +722,14 @@ func _sync_selection_highlight() -> void:
 		_tree.deselect_all()
 	else:
 		_tree.set_selected(target, 0)
+
+
+## The width column 1 needs for the word "unavailable" in the tree's font, with the row's padding (fix round 1, item 8). A column that does not
+## expand keeps at least this width, so the word is never cut short and the name in column 0 takes the truncation.
+func _unavailable_word_width() -> int:
+	var font := _tree.get_theme_font(&"font")
+	var font_size := _tree.get_theme_font_size(&"font_size")
+	return ceili(font.get_string_size(UNAVAILABLE_WORD, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x) + UNAVAILABLE_WORD_PAD_PX
 
 
 func _colour(token: StringName) -> Color:

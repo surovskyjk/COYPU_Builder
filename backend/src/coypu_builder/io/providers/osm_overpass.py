@@ -585,6 +585,7 @@ class _Fetch:
         path = self.cache.path(name)
         if not self.refresh and self.cache.verify(name) and fetch.fresh(self.cache, name, PAGE_MAX_AGE_DAYS):
             self.cache.touch([name])
+            fetch.note_response(name)
             return path
         if not self.waited:
             self.waited = True
@@ -622,6 +623,7 @@ class _Fetch:
         finally:
             staged.unlink(missing_ok=True)
         self.cache.record(name, url=query)
+        fetch.note_response(name)
         return path
 
     def stage(self, response: Any, where: str) -> Path:
@@ -647,6 +649,7 @@ class _Fetch:
 
 class OsmOverpassProvider:
     provider_id = PROVIDER_ID
+    server = ""  # T-156 B2: the Overpass server is the user's choice in Settings, so the provider names none
     title = TITLE
     description = DESCRIPTION
     kinds = frozenset(KINDS)
@@ -655,6 +658,7 @@ class OsmOverpassProvider:
     format_id = FORMAT_ID
     attribute_scheme = OSM_SCHEME  # the reader classifies by the `osm` table
     surface_model = False
+    snapshot = True  # the source embeds the merged answer: an open reads it and never fetches (T-156 A2)
 
     def normalise_query(self, query: Mapping[str, Any]) -> dict[str, Any]:
         """The clip only. The endpoint is checked here, so a refused one comes at once, and is then dropped:

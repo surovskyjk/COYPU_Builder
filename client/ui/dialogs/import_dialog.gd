@@ -125,6 +125,19 @@ const IMPORT_TITLE := "Import data"
 const REIMPORT_TITLE_FORMAT := "Re-import “%s”"
 const REIMPORT_BUTTON_TEXT := "Re-import"
 const SETTINGS_RE_IMPORT_NOTE := "A re-import keeps the settings of its source. Change them here only if the files now need it."
+## The online source's re-import (T-156 B2): its stored request goes back unchanged, so the clip and the download limit are locked.
+const PROVIDER_RE_IMPORT_INTRO := "The online source is fetched again with the request it was made with, so its area and download limit stay as they were."
+const REIMPORT_FAILED_NOTE := "Nothing was changed: the source is as it was."
+## After a time-out or a lost connection the backend may still finish the import, so nothing is claimed about the source (T-156 B2, fix round 1).
+const REIMPORT_UNCERTAIN_NOTE := "The import may still finish. The source list is read again at the next project change."
+## A request that never left the client (the backend was not connected) changed nothing, so nothing is said to be pending (T-156 B2, fix round 2, S11).
+const REIMPORT_NOT_SENT_NOTE := "Nothing was sent to the backend, so the project is unchanged."
+const IMPORT_RUNNING_TEXT := "The import is running"
+const NOT_FETCHABLE_FORMAT := "“%s” cannot be fetched: its stored request cannot be read"
+## The failures after which the backend may still finish a run it was given (a time-out, a lost connection).
+const UNCERTAIN_CODES: Array[String] = ["E_TIMEOUT", "E_DISCONNECTED"]
+## The longest stored request a re-import reads (T-156 B2): the request is untrusted input, and a larger one is not offered.
+const STORED_QUERY_LIMIT := 16384
 ## The Source step of a locked re-import (T-156 B1, fix round 2): the files refresh the source, which keeps its kind and format, and
 ## an online source is not offered (a provider re-import is a later task).
 const SOURCE_INTRO := "Choose files to import, or an online source. Several files of one format, such as the sheets of one survey, form one source."
@@ -247,6 +260,8 @@ var _provider_group := ButtonGroup.new()
 var _column: VBoxContainer
 var _pages: Array[Control] = []
 var _step_labels: Array[Label] = []
+## The row of step names above the pages. An online source's re-import shows no steps, only its run and its result (T-156 B2, fix round 1).
+var _steps_row: Control = null
 var _hint: Label
 var _back: Button
 var _online: Button
@@ -892,7 +907,7 @@ func reason_for_step(step_number: int) -> String:
 			if _station_range_active() and _station_from.value() >= _station_to.value():
 				return "Enter a station range whose From is smaller than To"
 		STEP_IMPORT:
-			return "The import is running"
+			return IMPORT_RUNNING_TEXT
 	return ""
 
 
@@ -1049,8 +1064,10 @@ func _load_formats() -> void:
 ## Coroutine (T-156 B1): the re-import of file source `source_id`. The native file dialog opens, filtered to the source's own format; the
 ## files it gives open this dialog in re-import mode (see [method _adopt_reimport]). The window stays closed until then.
 func begin_reimport(source_id: String, alignments: Array[Dictionary]) -> void:
-	# A run in flight owns the dialog: a re-import asked meanwhile is refused, not queued (T-156 B1, D9).
+	# A run in flight owns the dialog: a re-import asked meanwhile is refused, not queued (T-156 B1, D9). The refusal says so, as the online
+	# source's re-import does (T-156 B2, fix round 2, S13).
 	if is_busy():
+		EventBus.status_message.emit(IMPORT_RUNNING_TEXT)
 		return
 	_unlock_reimport()
 	_alignments = alignments
@@ -1062,6 +1079,58 @@ func begin_reimport(source_id: String, alignments: Array[Dictionary]) -> void:
 		return
 	_file_dialog.filters = file_filters(String(detail.get("format_id", "")))
 	_file_dialog.popup_centered_ratio(0.6)
+
+
+## Coroutine (T-156 B2, fix round 1): the fetch of online source `source_id`, run at once. Its stored request is the query the run sends,
+## unchanged, and its clip and download limit are locked. The dialog opens on the progress step and ends on the result: there are no
+## source, inspect or settings steps, and no files to choose. An import already running is not interrupted: the status line says so and
+## nothing is sent. A source whose stored request cannot be read is not fetched. Returns whether the run started.
+func begin_provider_fetch(source_id: String, alignments: Array[Dictionary]) -> bool:
+	if is_busy():
+		EventBus.status_message.emit(IMPORT_RUNNING_TEXT)
+		return false
+	_unlock_reimport()
+	_alignments = alignments
+	await _load_formats()
+	var detail: Dictionary = await Session.fetch_source_detail(source_id)
+	var origin: Variant = detail.get("origin")
+	var provider_id := String((origin as Dictionary).get("provider_id", "")) if origin is Dictionary else ""
+	var stored := stored_query(String((origin as Dictionary).get("query", ""))) if origin is Dictionary else {}
+	if detail.is_empty() or provider_id.is_empty() or stored.is_empty():
+		EventBus.status_message.emit(NOT_FETCHABLE_FORMAT % String(detail.get("name", "")))
+		return false
+	_reimport_of = source_id
+	_reimport_locked = true
+	_reimport_name = String(detail.get("name", ""))
+	_provider_id = provider_id
+	_provider_title = String(_provider_info(provider_id).get("title", provider_id))
+	_provider_query = stored
+	_kind = String(detail.get("kind", _kind))
+	_format_id = String(detail.get("format_id", _format_id))
+	var stored_settings: Variant = detail.get("settings", {})
+	_reimport_settings = (stored_settings as Dictionary).duplicate(true) if stored_settings is Dictionary else {}
+	_settings = normalised_settings(_reimport_settings)
+	_files = PackedStringArray()
+	_refresh_reimport_state()
+	# The window opens on the progress step, so no earlier step shows while the overrides are read (T-156 B2, fix round 1, item 9).
+	_enter_step(STEP_IMPORT)
+	popup_centered()
+	_fit_later()
+	await _run_import()
+	return true
+
+
+## The request a re-import sends back (T-156 B2): the stored query text, read as untrusted input. It must be a JSON object of at most
+## [constant STORED_QUERY_LIMIT] characters. Anything else gives {}, and the re-import is not offered.
+static func stored_query(text: String) -> Dictionary:
+	if text.is_empty() or text.length() > STORED_QUERY_LIMIT:
+		return {}
+	# JSON.new().parse answers with an error code and logs nothing, so a damaged stored request is refused quietly.
+	var json := JSON.new()
+	if json.parse(text) != OK:
+		return {}
+	var parsed: Variant = json.data
+	return (parsed as Dictionary).duplicate(true) if parsed is Dictionary else {}
 
 
 ## The files of a re-import are chosen (T-156 B1): the source becomes the locked re-import, its kind and format come from `source.get`, its
@@ -1103,6 +1172,10 @@ func _unlock_reimport() -> void:
 	# The files a re-import chose belong to that re-import: they do not carry into the next plain import (T-156 B1, fix round 4).
 	if was_locked:
 		_files = PackedStringArray()
+		# An online source's re-import leaves its provider with it (T-156 B2): the next import chooses its own source.
+		_provider_id = ""
+		_provider_title = ""
+		_provider_query = {}
 		_source_error = ""
 		_source_error_label.text = ""
 		_source_error_label.visible = false
@@ -1125,8 +1198,10 @@ func _refresh_reimport_state() -> void:
 			_import_as.select(maxi(IMPORT_AS_CHOICES.find(_kind), 0))
 	if _import_as_note != null:
 		_import_as_note.text = RE_IMPORT_AS_NOTE if _reimport_locked else IMPORT_AS_NOTE
+	# An online source's re-import keeps its stored request, so its clip, its download limit and its kind are locked (T-156 B2).
+	var online_reimport := _reimport_locked and not _provider_id.is_empty()
 	if _source_intro != null:
-		_source_intro.text = RE_IMPORT_INTRO if _reimport_locked else SOURCE_INTRO
+		_source_intro.text = PROVIDER_RE_IMPORT_INTRO if online_reimport else (RE_IMPORT_INTRO if _reimport_locked else SOURCE_INTRO)
 	# A locked re-import takes files only: an online source is not offered while it is locked (T-156 B1, fix round 2).
 	if _online != null:
 		_online.visible = not _reimport_locked
@@ -1134,6 +1209,15 @@ func _refresh_reimport_state() -> void:
 		_provider_scroll.visible = false
 	if _settings_reimport_note != null:
 		_settings_reimport_note.visible = _reimport_locked
+	# An online source's re-import shows no Source, Inspect or Settings step, so the step names are left out (T-156 B2, fix round 1, item 9).
+	if _steps_row != null:
+		_steps_row.visible = not online_reimport
+	if _clip != null:
+		_clip.disabled = online_reimport
+	if _max_total != null:
+		_max_total.editable = not online_reimport
+	if _provider_kind != null:
+		_provider_kind.disabled = online_reimport
 
 
 ## Coroutine: `import.inspect` for the chosen files, with a busy indicator, retries and the report. Inspecting clears the
@@ -1282,6 +1366,18 @@ func _fail_import(reply: IpcEnvelope) -> void:
 		# The backend may still be importing: the sources may change, so the terrain lists them again.
 		sentence = TIMEOUT_IMPORT_TEXT
 		EventBus.sources_changed.emit(_kind)
+	if _reimport_locked and not _provider_id.is_empty():
+		# An online source's re-import failed (T-156 B2): the Result step shows the answer. Only a failure the backend reported says the
+		# source is as it was; after a time-out or a lost connection the import may still finish (fix round 1, item 4). A request that
+		# was never sent says so (fix round 2, S11).
+		if _never_sent(reply):
+			_show_failed_reimport(_with_server_hint(sentence), REIMPORT_NOT_SENT_NOTE)
+		elif UNCERTAIN_CODES.has(code):
+			_read_source_list_at_next_change()
+			_show_failed_reimport(_with_server_hint(sentence), REIMPORT_UNCERTAIN_NOTE)
+		else:
+			_show_failed_reimport(_with_server_hint(sentence), REIMPORT_FAILED_NOTE)
+		return
 	if code == "E_NOT_FOUND" or _is_project_crs_error(code):
 		# Neither is fixed in Settings: a file that is gone is chosen again, and a project without a CRS needs an alignment.
 		if code == "E_NOT_FOUND":
@@ -1301,6 +1397,30 @@ func _fail_import(reply: IpcEnvelope) -> void:
 	_outcome_unseen = not visible
 	if not visible:
 		EventBus.status_message.emit(sentence)
+
+
+## The Result step of a failed re-import of an online source (T-156 B2): the service's sentence and `note`, which says whether the source
+## is as it was. It has the one button, Close, as a finished import does; the status line carries the sentence while the window is hidden.
+func _show_failed_reimport(sentence: String, note: String) -> void:
+	_clear(_result_box)
+	_result_box.add_child(_wrapped_label("“%s” was not re-imported" % _reimport_name, &"PanelTitle"))
+	_result_box.add_child(_wrapped_label(sentence))
+	_result_box.add_child(_wrapped_label(note))
+	_outcome_unseen = not visible
+	_enter_step(STEP_RESULT)
+	_fit_later()
+	if not visible:
+		EventBus.status_message.emit(sentence)
+
+
+## After an uncertain failure the source list may be out of date (T-156 B2, fix round 1): it is read again at the next project change.
+func _read_source_list_at_next_change() -> void:
+	if not EventBus.project_changed.is_connected(_on_project_changed_after_uncertain_import):
+		EventBus.project_changed.connect(_on_project_changed_after_uncertain_import, CONNECT_ONE_SHOT)
+
+
+func _on_project_changed_after_uncertain_import() -> void:
+	Session.fetch_sources()
 
 
 func _finish_import(result: Dictionary) -> void:
@@ -1323,6 +1443,13 @@ func _finish_import(result: Dictionary) -> void:
 
 func _is_busy_reply(reply: IpcEnvelope) -> bool:
 	return reply.type != "res" and _code_of(reply) == "E_BUSY"
+
+
+## Whether a failure came before the request left the client (T-156 B2, fix round 2, S11). The backend's own reply carries the request's id,
+## and so does a request lost after it went out; a request it could not send (not connected) is answered with an E_DISCONNECTED envelope with
+## no id (see Backend.request).
+func _never_sent(reply: IpcEnvelope) -> bool:
+	return _code_of(reply) == "E_DISCONNECTED" and reply.id.is_empty()
 
 
 func _code_of(reply: IpcEnvelope) -> String:
@@ -1385,6 +1512,9 @@ func _import_params() -> Dictionary:
 ## The online source's query for the import: its default query and download limit, with the clip the settings hold, so the
 ## fetch selects what the settings say.
 func _run_query() -> Dictionary:
+	# A re-import of an online source sends its stored request back unchanged (T-156 B2): the clip is the one it was made with.
+	if _reimport_locked and not _provider_id.is_empty():
+		return _wire_query(_provider_query.duplicate(true))
 	var query := _provider_query.duplicate(true)
 	var clip: Variant = _settings.get("clip")
 	if clip is Dictionary:
@@ -1436,17 +1566,27 @@ func _refresh_buttons() -> void:
 			primary.text = "Next"
 	primary.disabled = _import_running or not reason.is_empty()
 	primary.tooltip_text = reason
+	# A direct fetch has no step to go back to and nothing to confirm while it runs: Back and the primary button are hidden, and Cancel stays
+	# (T-156 B2, fix round 2, S10). Its progress line, the reason, is ordinary text, not an error.
+	var direct_run := _direct_fetch_running()
+	primary.visible = not direct_run
 	var hint_shown := _hint.visible
 	var hint_text := _hint.text
 	_hint.text = reason
 	_hint.visible = not reason.is_empty()
+	_hint.theme_type_variation = &"" if direct_run else &"ErrorLabel"
 	# A hint line that appears or changes makes the window taller, so the window is fitted again.
 	if _hint.visible != hint_shown or _hint.text != hint_text:
 		_fit_later()
 	_back.disabled = _busy or _import_running or _step == STEP_SOURCE or _step == STEP_RESULT
 	# The Result step has one button, Close: Back and Cancel would both only close the window.
-	_back.visible = _step != STEP_RESULT
+	_back.visible = _step != STEP_RESULT and not direct_run
 	get_cancel_button().visible = _step != STEP_RESULT
+
+
+## Whether the progress step of a direct fetch of an online source is running (T-156 B2, fix round 2, S10).
+func _direct_fetch_running() -> bool:
+	return _import_running and _step == STEP_IMPORT and _reimport_locked and not _provider_id.is_empty()
 
 
 func _set_busy(on: bool, text: String) -> void:
@@ -2329,7 +2469,8 @@ func _build() -> void:
 	_column = VBoxContainer.new()
 	_column.add_theme_constant_override(&"separation", 12)
 	add_child(_column)
-	_column.add_child(_build_steps())
+	_steps_row = _build_steps()
+	_column.add_child(_steps_row)
 	_pages = [_build_source_page(), _build_inspect_page(), _build_settings_page(), _build_import_page(), _build_result_page()]
 	for page in _pages:
 		_column.add_child(page)

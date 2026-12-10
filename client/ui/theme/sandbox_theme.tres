@@ -842,7 +842,7 @@ corner_detail = 6
 anti_aliasing = true
 
 [sub_resource type="StyleBoxFlat" id="sb_65"]
-bg_color = Color(0.0824, 0.1059, 0.1373, 0.97)
+bg_color = Color(0.0824, 0.1059, 0.1373, 1)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
@@ -1193,7 +1193,7 @@ TimelineScrub/colors/axis = Color(0.6039, 0.6549, 0.7098, 1)
 TimelineScrub/colors/label = Color(0.6039, 0.6549, 0.7098, 1)
 TimelineScrub/colors/playhead = Color(0.36, 0.6, 1, 1)
 LayersPanel/base_type = &"VBoxContainer"
-LayersPanel/colors/dimmed = Color(0.6039, 0.6549, 0.7098, 1)
+LayersPanel/colors/dimmed = Color(0.6588, 0.7059, 0.7647, 1)
 LayersPanel/colors/warning = Color(1, 0.5412, 0.502, 1)
 LayersPanel/fonts/group = SubResource("font_group")
 InspectorPanel/colors/caption = Color(0.6039, 0.6549, 0.7098, 1)
@@ -1206,6 +1206,7 @@ DiagnosticsLegend/colors/caption = Color(0.6039, 0.6549, 0.7098, 1)
 Tree/styles/panel = SubResource("tree_panel")
 Tree/styles/selected = SubResource("tree_selected")
 Tree/styles/selected_focus = SubResource("tree_selected")
+Tree/styles/hovered_selected = SubResource("tree_selected")
 Tree/colors/font_color = Color(0.9098, 0.9294, 0.9529, 1)
 Tree/colors/font_selected_color = Color(1, 1, 1, 1)
 Tree/constants/draw_guides = 0

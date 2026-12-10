@@ -66,7 +66,7 @@ const LOADING_TEXT := "Loading…"
 const DETAILS_FAILED := "Details could not be loaded."
 const READ_ONLY_PREFIX := "Set by the data provider: "
 const HIDDEN_STATE := "Hidden in the view"
-const UNAVAILABLE_STATE := "Its files are not in this project file"
+const UNAVAILABLE_STATE := "Unavailable"
 const ROW_GAP_FALLBACK_PX := 8
 const CAPTION_GAP_PX := 2
 const MODE_NAMES := {
@@ -139,6 +139,7 @@ func _ready() -> void:
 
 	EventBus.selection_changed.connect(_on_selection_changed)
 	EventBus.source_list_changed.connect(_queue_rebuild)
+	EventBus.project_warnings_changed.connect(_queue_rebuild)
 	EventBus.alignments_changed.connect(_queue_rebuild)
 	EventBus.project_changed.connect(_on_project_changed)
 	EventBus.project_state_changed.connect(_queue_rebuild)
@@ -347,6 +348,10 @@ func _build_source(id: String) -> void:
 	var state := _state_text(source)
 	if not state.is_empty():
 		_add_row(&"state", "State", _value_label(state))
+	# An unavailable source's reason, in full, so the card reaches it without a pointer (T-156 B2, F60).
+	var reason := _unavailable_reason(source)
+	if not reason.is_empty():
+		_add_row(&"reason", "Reason", _value_label(reason))
 	if read_only.has("attribution"):
 		_add_row(&"attribution", "Attribution", _value_label(_text_or_dash(source.get("attribution", ""))))
 	else:
@@ -363,6 +368,12 @@ func _build_source(id: String) -> void:
 			_add_check_row(&"surface_model", "Heights", SUBJECT_SOURCE, id, SURFACE_MODEL_TEXT, surface_model,
 				SURFACE_MODEL_HINT, true)
 	_add_row(&"imported", "Imported", _value_label(_imported_text(String(source.get("imported_at", "")))))
+	# A provider snapshot's date, with its time in the tooltip (T-156 B2): "OSM data of 2026-12-06".
+	var snapshot := Session.snapshot_date_text(source)
+	if not snapshot.is_empty():
+		var snapshot_value := _value_label(snapshot)
+		snapshot_value.tooltip_text = Session.snapshot_time_text(source)
+		_add_row(&"snapshot", "Data", snapshot_value)
 	var named := PackedStringArray()
 	if read_only.has("attribution"):
 		named.append("attribution")
@@ -772,6 +783,14 @@ static func _state_text(source: Dictionary) -> String:
 	if not bool(source.get("available", true)):
 		lines.append(UNAVAILABLE_STATE)
 	return "\n".join(lines)
+
+
+## The backend's reason a source is unavailable (T-156 B2), or "" when it is available or the reason is not known.
+static func _unavailable_reason(source: Dictionary) -> String:
+	if bool(source.get("available", true)):
+		return ""
+	var reason: Variant = source.get("unavailable_reason")
+	return String(reason) if reason is String else ""
 
 
 ## `imported_at` is ISO 8601 UTC: "2026-12-03 10:15 UTC".

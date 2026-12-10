@@ -43,6 +43,7 @@ from coypu_builder.domain.sources import (
     Reconciliation,
     SourceDataset,
     SourceKind,
+    anchor_or_none,
     change_report,
     reconcile,
 )
@@ -57,7 +58,8 @@ from coypu_builder.io.project.store import (
     oversize,
 )
 from coypu_builder.io.providers import cache as provider_cache
-from coypu_builder.io.providers import canonical_query, clip_from_query
+from coypu_builder.io.providers import canonical_query, clip_from_query, fetch
+from coypu_builder.io.providers.fetch import ServiceUnreachable
 from coypu_builder.io.sources.registry import (
     CrsTransform,
     ImportedObject,
@@ -75,6 +77,8 @@ _HASH_CHUNK = 1 << 20
 _NOTES: ContextVar[list[str] | None] = ContextVar("import_notes", default=None)
 _FETCH_NOTES: ContextVar[list[str] | None] = ContextVar("fetch_notes", default=None)
 _IMPORT_KIND: ContextVar[SourceKind | None] = ContextVar("import_kind", default=None)
+# The label of each embedded body of a snapshot read (T-156 A2), or None for a read that has no snapshot.
+_BODY_LABELS: ContextVar[tuple[str, ...] | None] = ContextVar("snapshot_bodies", default=None)
 # The Krovak variants whose positive-valued X/Y axes `resolve_coordinates` turns into East-North values; the
 # resolved coordinates are then in the East-North twin of the declared CRS, which is what gets reprojected.
 _KROVAK_EAST_NORTH = {5513: 5514, 2065: 5221, 8352: 8353}
@@ -116,6 +120,11 @@ class NoAlignments(ValueError):
     """A corridor clip needs at least one alignment and the project has none."""
 
 
+class SnapshotBodyUnreadable(ValueError):
+    """An embedded body of a snapshot source that its reader cannot read. The message names the body by its
+    index and kind only, never its text or a path (T-156 A2)."""
+
+
 @dataclass(frozen=True)
 class ImportOutcome:
     dataset: SourceDataset
@@ -125,6 +134,8 @@ class ImportOutcome:
     resolution_m: float | None = None  # terrain: the finest declared resolution of the objects (T-133)
     cache_files: tuple[str, ...] = ()  # provider imports: the cache-relative files read (pinned when stored)
     files: tuple[StoredFile, ...] = ()  # file imports: the working copies, inputs first (T-145, A2)
+    fetched_at: str | None = None  # provider imports: the newest recorded response time, UTC (T-156 A2)
+    from_cache: bool = False  # a provider open read the cache alone, the service being unreachable (F58)
 
 
 def raster_driver(path: Path) -> str:
@@ -214,6 +225,34 @@ def _call_reader[T](label: str, call: Callable[[], T]) -> T:
         raise
     except Exception as exc:
         raise ReaderFailure(f"{label} failed: {type(exc).__name__}: {exc}") from exc
+
+
+def _per_body[T](labels: tuple[str, ...] | None, index: int, call: Callable[[], T]) -> T:
+    """`call`, which reads the embedded body `index` of a snapshot (T-156 A2). Any failure but a missing
+    dependency becomes `SnapshotBodyUnreadable`, which names the body and never the exception's text, since a
+    reader's message may quote the body. Outside a snapshot read, `call` runs as it is."""
+    if labels is None:
+        return call()
+    try:
+        return call()
+    except GisExtraMissing:
+        raise
+    except Exception:
+        raise SnapshotBodyUnreadable(f"{labels[index]} could not be read") from None
+
+
+def _unique_keys(labels: tuple[str, ...] | None, index: int, body: list, keys: set[str]) -> None:
+    """Refuses a snapshot body whose object key an earlier object already has: that body's failure, so it
+    gets the same reason as any other unreadable body (T-156 A2 review, finding 7). Outside a snapshot read
+    nothing is checked here: the import checks its keys whole."""
+    if labels is None:
+        return
+    for item in body:
+        key = getattr(item, "key", None)
+        if isinstance(key, str):
+            if key in keys:
+                raise SnapshotBodyUnreadable(f"{labels[index]} could not be read")
+            keys.add(key)
 
 
 def as_paths(path: Path | str | Sequence[Path | str]) -> tuple[Path, ...]:
@@ -532,6 +571,35 @@ def cast_nodata(value: float, dtype: str | None) -> float:
     return cast if np.isfinite(cast) else float(value)
 
 
+def _origin_refusal(previous: SourceDataset | None, provider_id: str | None) -> str | None:
+    """Why a re-import of `previous` from this origin is refused, or None (T-156 A2, round 5b).
+
+    A provider source re-imports only from its own provider, and a file source only from files. `provider_id`
+    is None for a file import. The message names both kinds, and is refused before anything is read or
+    staged."""
+    if previous is None:
+        return None
+    origin = previous.origin
+    if provider_id is None:
+        if isinstance(origin, ProviderOrigin):
+            return (
+                f"reimport_of is a provider source ('{origin.provider_id}'); a file import cannot "
+                "re-import it, since a provider source re-imports only from its provider"
+            )
+        return None
+    if not isinstance(origin, ProviderOrigin):
+        return (
+            f"reimport_of is a file source; a provider import ('{provider_id}') cannot re-import it, "
+            "since a file source re-imports only from files"
+        )
+    if origin.provider_id != provider_id:
+        return (
+            f"reimport_of is a provider source from '{origin.provider_id}'; it re-imports only from that "
+            f"provider, not from '{provider_id}'"
+        )
+    return None
+
+
 def run_import(
     path: Path | str | Sequence[Path | str],
     kind: SourceKind,
@@ -566,6 +634,9 @@ def run_import(
     names and the origin.
     Raises `ValueError` for bad input, `CrsRequired`, `UnknownAlignment`, `NoAlignments`, `GisExtraMissing`,
     `OSError` and `ReaderFailure`."""
+    refusal = _origin_refusal(previous, None if provider is None else provider[0])
+    if refusal is not None:
+        raise ValueError(refusal)
     if staged is None:
         paths = as_paths(path)
         for item in paths:
@@ -625,6 +696,25 @@ def _check_listed_files(aliases: Sequence[Path], staged: StagedImport) -> None:
                 raise ValueError(f"'{alias.name}' lists a file beside it that the project does not hold")
 
 
+def _listing_keys(
+    paths: Sequence[Path], digests: Sequence[str], staged: StagedImport | None, reader: SourceReader
+) -> list[tuple[str, tuple[str, ...]]]:
+    """The dedupe key of each listed position: its main file's digest, and the sorted digests of its companion
+    files (T-156 A2, round 6). Two positions share one inspection and report only when both are equal, so a
+    byte-identical GeoTIFF with a `.tfw` beside it is not taken for the one without. A staged import reads its
+    companions from the staged rows; otherwise they are the reader's companions beside each path."""
+    if staged is not None:
+        beside: dict[int, list[str]] = {}
+        for row in staged.files:
+            if row.companion_of is not None:
+                beside.setdefault(row.companion_of, []).append(row.sha256)
+        companions = [tuple(sorted(beside.get(index, ()))) for index in range(len(digests))]
+    else:
+        declared = _companions_of(reader)
+        companions = [tuple(sorted(sha256_file(companion) for companion in declared(path))) for path in paths]
+    return list(zip(digests, companions, strict=True))
+
+
 def _import_read(
     paths: tuple[Path, ...],
     reader: SourceReader,
@@ -645,6 +735,7 @@ def _import_read(
     """The read, reconciliation and record of `run_import`, on the inputs or their working copies."""
     notes: list[str] = []
     shown = list(paths)  # for a staged import, the recorded names, never a folder
+    labels = _BODY_LABELS.get()
     with (
         extraction_scope(),
         aliased_inputs(staged, store) as aliases,
@@ -654,7 +745,17 @@ def _import_read(
         read_paths = list(aliases) if aliases is not None else list(paths)
         if staged is not None and aliases is not None:
             _check_listed_files(aliases, staged)
-        report = _merge_reports(shown, [_inspect(reader, p) for p in read_paths])
+        digests = staged.digests if staged is not None else tuple(sha256_file(p) for p in paths)
+        keys = _listing_keys(paths, digests, staged, reader)
+        firsts: dict[tuple[str, tuple[str, ...]], int] = {}  # the first position of each distinct listing
+        for index, key in enumerate(keys):
+            firsts.setdefault(key, index)
+        inspected = {
+            key: _per_body(labels, index, lambda i=index: _inspect(reader, read_paths[i]))
+            for key, index in firsts.items()
+        }  # each distinct listing is inspected once: the same bytes and companions give the same report
+        # one report per listed position, as the merge has always taken them: a repeat repeats its report
+        report = _merge_reports(shown, [inspected[key] for key in keys])
         if settings.nodata is not None:
             settings = replace(settings, nodata=cast_nodata(settings.nodata, report.nodata_dtype))
         polygon = clip_polygon(settings.clip, alignments)
@@ -665,12 +766,24 @@ def _import_read(
             _probe(polygon, alignments),
             native_order=getattr(reader, "native_order", "NE"),
         )
-        digests = staged.digests if staged is not None else tuple(sha256_file(p) for p in paths)
 
         def read_all() -> list[ImportedObject]:
             found: list[ImportedObject] = []
-            for p in read_paths:
-                found.extend(reader.read(p, settings, transform, polygon))
+            keys: set[str] = set()
+            parsed: dict[str, list[ImportedObject]] = {}  # the first parse of each distinct snapshot body
+            for index, p in enumerate(read_paths):
+                digest = digests[index]
+                repeat = labels is not None and digest in parsed  # a snapshot repeat: _unique_keys refuses it
+                if repeat:
+                    body = parsed[digest]
+                else:
+                    body = _per_body(
+                        labels, index, lambda p=p: list(reader.read(p, settings, transform, polygon))
+                    )
+                    if labels is not None:  # outside a snapshot each file's objects take its own name
+                        parsed[digest] = body
+                _unique_keys(labels, index, body, keys)
+                found.extend(body)
                 release(p)
             return found
 
@@ -873,6 +986,7 @@ def run_provider_import(
     previous: SourceDataset | None = None,
     make_id: Callable[[], EntityId] = new_id,
     cache_dir: Path | None = None,
+    offline_sha256: tuple[str, ...] | None = None,
 ) -> ImportOutcome:
     """Import what a provider's `query` selects: `fetch` into the provider cache, then the ordinary readers
     and reconciliation of `run_import`.
@@ -884,7 +998,11 @@ def run_provider_import(
     Re-importing with `previous` fetches every page again, replacing the cached ones, and reconciles on the
     objects' keys.
     The fetched files are pinned in the cache for the life of the source.
-    Raises what `run_import` does, and `ValueError` for an unknown provider, kind or query."""
+    Raises what `run_import` does, and `ValueError` for an unknown provider, kind or query, and for a
+    `previous` whose origin is not this provider's (refused before anything is fetched)."""
+    refusal = _origin_refusal(previous, provider_id)
+    if refusal is not None:
+        raise ValueError(refusal)
     provider = find_provider(provider_id)
     if kind not in provider.kinds:
         raise ValueError(f"provider '{provider_id}' does not supply {kind.value} sources")
@@ -909,7 +1027,8 @@ def run_provider_import(
     note_token = _FETCH_NOTES.set(fetch_notes)
     try:
         try:
-            fetched = _call_reader(f"provider '{provider_id}'", lambda: provider.fetch(normal, directory))
+            with fetch.responses_read() as responses:
+                fetched, from_cache = _fetched(provider, provider_id, normal, directory, offline_sha256)
         finally:
             _FETCH_NOTES.reset(note_token)
         if not isinstance(fetched, (list, tuple)) or not fetched:
@@ -931,10 +1050,109 @@ def run_provider_import(
             licence=provider.licence,
             attribution=provider.attribution,
         )
-        return replace(outcome, warnings=(*fetch_notes, *outcome.warnings), cache_files=tuple(files))
+        return replace(
+            outcome,
+            warnings=(*fetch_notes, *outcome.warnings),
+            cache_files=tuple(files),
+            fetched_at=_newest_fetch(cache, responses or files),
+            from_cache=from_cache,
+        )
     finally:
         _PROVIDER_CONTEXT.reset(token)
         cache.unpin(pending)
+
+
+def _fetched(
+    provider: SourceProvider,
+    provider_id: str,
+    normal: Mapping[str, object],
+    directory: Path,
+    offline_sha256: tuple[str, ...] | None,
+) -> tuple[Sequence[Path], bool]:
+    """The files of a provider import, and whether they came from the cache alone. The service is asked first.
+    Only an unreachable service (`ServiceUnreachable`: a connection error, a DNS failure, a timeout or a 5xx)
+    falls back to the cache, and only for an open that recorded the digests to check (`offline_sha256`, F58).
+    A provider without `cached` has no fallback. A 4xx is never a fallback: it is raised as it is."""
+    try:
+        return _call_reader(f"provider '{provider_id}'", lambda: provider.fetch(normal, directory)), False
+    except ServiceUnreachable:
+        cached = getattr(provider, "cached", None)
+        if offline_sha256 is None or cached is None:
+            raise
+        read = _call_reader(f"provider '{provider_id}'", lambda: cached(normal, directory, offline_sha256))
+        return read, True
+
+
+def _newest_fetch(cache: provider_cache.ProviderCache, names: Sequence[str]) -> str | None:
+    """The newest recorded fetch time of the cache entries `names`, as the cache's index records it (UTC, ISO
+    8601, to the second), or None when none is recorded (T-156 A2). A provider import passes the responses
+    its fetch read, or its files when it read none: a page reused from the cache keeps its own time, and the
+    derived file the import rewrites does not stand for the responses."""
+    listed = cache.entries()
+    # a time the project reader would refuse (naive, another zone, malformed, or a day ahead) is not kept
+    times = [
+        listed[name].fetched_at
+        for name in names
+        if name in listed and provider_cache.fetched_at_ok(listed[name].fetched_at)
+    ]
+    return max(times) if times else None
+
+
+def run_snapshot_import(
+    provider_id: str,
+    query: Mapping[str, object],
+    kind: SourceKind,
+    settings: ImportSettings,
+    project_crs: ProjectCRS,
+    alignments: Mapping[str, Alignment],
+    *,
+    staged: StagedImport,
+    format_id: str,
+    previous: SourceDataset,
+    store: ProjectStore,
+    fetched_at: str | None,
+) -> ImportOutcome:
+    """Read a snapshot source from its embedded bodies (T-156 A2): the provider's own reader, under the
+    provider's context, on the working copies `staged` holds. Nothing is fetched. A body the reader cannot
+    read fails with `SnapshotBodyUnreadable`, which names the body by index and kind. The objects are
+    reconciled against `previous`, so their GUIDs stay. The outcome's cache files are the entries that hold
+    the recorded digests, so the open can pin them."""
+    provider = find_provider(provider_id)
+    if kind not in provider.kinds:
+        raise ValueError(f"provider '{provider_id}' does not supply {kind.value} sources")
+    normal = _normalised_query(provider, query)
+    labels = tuple(f"embedded body {index + 1} ({_kind_of(name)})" for index, name in enumerate(staged.names))
+    context = ProviderContext(project_crs, alignments, kind, getattr(provider, "attribute_scheme", None))
+    token = _PROVIDER_CONTEXT.set(context)
+    labels_token = _BODY_LABELS.set(labels)
+    try:
+        outcome = run_import(
+            list(staged.read_paths),
+            kind,
+            settings,
+            project_crs,
+            alignments,
+            format_id=format_id,
+            previous=previous,
+            provider=(provider_id, canonical_query(normal)),
+            licence=provider.licence,
+            attribution=provider.attribution,
+            store=store,
+            staged=staged,
+        )
+    finally:
+        _BODY_LABELS.reset(labels_token)
+        _PROVIDER_CONTEXT.reset(token)
+    cache = provider_cache.ProviderCache(provider_cache.provider_cache_dir(provider_id))
+    entries = cache.by_sha256(outcome.dataset.origin.sha256)
+    files = () if entries is None else tuple(entry.file for entry in entries)
+    return replace(outcome, cache_files=files, fetched_at=fetched_at)
+
+
+def _kind_of(name: str) -> str:
+    """A body's kind for a message: its extension without the dot, or "file" when it has none."""
+    suffix = Path(name).suffix.lower().lstrip(".")
+    return suffix or "file"
 
 
 def pin_provider_source(outcome: ImportOutcome) -> None:
@@ -997,39 +1215,45 @@ def _point_median(points: np.ndarray, east: float, north: float) -> float:
     return float(np.nanmedian(points[nearest, 2]))
 
 
+_BAND_CELLS = 1 << 20  # the cells of a window read at a time: bounds the memory of a grid read (T-156 A2)
+
+
 def _grid_median(grid: TerrainGrid, east: float, north: float) -> float:
+    return _grid_median_steps(grid, east, north)[0]
+
+
+def _grid_median_steps(grid: TerrainGrid, east: float, north: float) -> tuple[float, int]:
     """The median height of the OWN_SAMPLES nearest finite cells of a grid, read from a window around the
-    query point's cell and not from the whole grid. The window grows (radius 2, 4, 8, ... cells, clamped to
-    the grid) until it holds at least OWN_SAMPLES finite cells whose OWN_SAMPLES-th nearest distance is no
-    more than the distance from the query to the window's nearest edge that lies inside the grid: then no
-    cell outside the window is nearer, and the answer is exact. A window that covers the grid is exact at
-    once. NaN when the grid holds no finite cell, which is reached in O(log) steps."""
+    query point's cell and not from the whole grid, with the number of windows read. The window grows (radius
+    2, 4, 8, ... cells, clamped to the grid) until it holds at least OWN_SAMPLES finite cells whose
+    OWN_SAMPLES-th nearest distance is no more than the distance from the query to the window's nearest edge
+    that lies inside the grid: then no cell outside the window is nearer, and the answer is exact. A window
+    that covers the grid is exact at once. NaN when the grid holds no finite cell, which is reached in
+    O(log) steps. The window is scanned in row bands, keeping only the OWN_SAMPLES nearest cells so far."""
     if not (math.isfinite(east) and math.isfinite(north)):
-        return math.nan
+        return math.nan, 0
     rows, cols = grid.heights.shape
     column = min(max(math.floor((east - grid.origin_e) / grid.cell_e), 0), cols - 1)
     row = min(max(math.floor((grid.origin_n - north) / grid.cell_n), 0), rows - 1)
     half = _WINDOW_START
+    steps = 0
     while True:
+        steps += 1
         r0, r1 = max(0, row - half), min(rows - 1, row + half)
         c0, c1 = max(0, column - half), min(cols - 1, column + half)
         whole = (r0, r1, c0, c1) == (0, rows - 1, 0, cols - 1)
-        found_rows, found_cols = np.nonzero(np.isfinite(grid.heights[r0 : r1 + 1, c0 : c1 + 1]))
-        found = found_rows.size
+        squared, heights = _nearest_finite(grid, (r0, r1, c0, c1), east, north)
+        found = squared.size
         if found and not whole and found < OWN_SAMPLES:
             half *= 2
             continue
         if not found:
             if whole:
-                return math.nan
+                return math.nan, steps
             half *= 2
             continue
-        cell_east = grid.origin_e + (found_cols + (c0 + 0.5)) * grid.cell_e
-        cell_north = grid.origin_n - (found_rows + (r0 + 0.5)) * grid.cell_n
-        squared = (cell_east - east) ** 2 + (cell_north - north) ** 2
-        count = min(OWN_SAMPLES, found)
         if not whole:
-            sixteenth = float(np.partition(squared, count - 1)[count - 1])
+            sixteenth = float(squared.max())
             sides = []
             if c0 > 0:
                 sides.append(east - (grid.origin_e + c0 * grid.cell_e))
@@ -1042,8 +1266,34 @@ def _grid_median(grid: TerrainGrid, east: float, north: float) -> float:
             if not math.sqrt(sixteenth) <= min(sides):
                 half *= 2
                 continue
-        nearest = np.argpartition(squared, count - 1)[:count]
-        return float(np.nanmedian(grid.heights[found_rows[nearest] + r0, found_cols[nearest] + c0]))
+        return float(np.nanmedian(heights)), steps
+
+
+def _nearest_finite(
+    grid: TerrainGrid, bounds: tuple[int, int, int, int], east: float, north: float
+) -> tuple[np.ndarray, np.ndarray]:
+    """The squared plan distances and the heights of the OWN_SAMPLES finite cells of `bounds` (rows r0..r1,
+    columns c0..c1, inclusive) nearest to the query, found by scanning the window in row bands. Only the
+    nearest so far are kept between bands, so the memory is bounded by the band, not by the window."""
+    r0, r1, c0, c1 = bounds
+    band = max(1, _BAND_CELLS // (c1 - c0 + 1))
+    cell_east = grid.origin_e + (np.arange(c0, c1 + 1) + 0.5) * grid.cell_e
+    best_squared = np.empty(0)
+    best_heights = np.empty(0)
+    for top in range(r0, r1 + 1, band):
+        block = grid.heights[top : min(r1, top + band - 1) + 1, c0 : c1 + 1]
+        found_rows, found_cols = np.nonzero(np.isfinite(block))
+        if found_rows.size == 0:
+            continue
+        cell_north = grid.origin_n - (found_rows + (top + 0.5)) * grid.cell_n
+        squared = (cell_east[found_cols] - east) ** 2 + (cell_north - north) ** 2
+        squared = np.concatenate((best_squared, squared))
+        heights = np.concatenate((best_heights, block[found_rows, found_cols]))
+        if squared.size > OWN_SAMPLES:
+            keep = np.argpartition(squared, OWN_SAMPLES - 1)[:OWN_SAMPLES]
+            squared, heights = squared[keep], heights[keep]
+        best_squared, best_heights = squared, heights
+    return best_squared, best_heights
 
 
 def _own_height_at(payload: object, height_at: HeightAt | None) -> HeightAt | None:
@@ -1101,7 +1351,7 @@ def _described_objects(
         heights = np.asarray(height_at(east, north), dtype=np.float64)
         for (key, subclass, _place), e, n, h in zip(members, east, north, heights, strict=True):
             if np.isfinite(h):  # a height that is not known leaves the object without an anchor
-                described[key] = (subclass, (float(e), float(n), float(h)))
+                described[key] = (subclass, anchor_or_none(float(e), float(n), float(h)))
     return described
 
 

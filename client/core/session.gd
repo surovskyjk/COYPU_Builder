@@ -79,6 +79,8 @@ var _project_info: Dictionary = {}
 var _project_state: Dictionary = {"project_id": "", "name": UNTITLED_NAME, "path": null, "dirty": false}
 ## The warnings of the last `project.open`: raised again on each open, never saved, kept across the reload (T-145 B).
 var _project_warnings := PackedStringArray()
+## The title each provider has in `import.formats`, by provider id (T-156 B2, fix round 1, N2): read once, and used to name a snapshot.
+var _provider_titles: Dictionary = {}
 ## A sentence to show on the next shell, once a reload has replaced the scene that failed to show it (T-145 B).
 var _pending_message := ""
 ## A status note the next shell shows once, after a reload that an assistant's change made (F70). Not a failure: no dialog.
@@ -126,6 +128,10 @@ const ASSISTANT_SAVED_NOTE := "An assistant saved the project."
 ## exported. The licence is ODbL 1.0: data derived from it stays under it.
 const OSM_PROVIDER_ID := "osm-overpass"
 const ODBL_NOTE := "This project holds OpenStreetMap data (ODbL 1.0): if you share it, that part stays under the ODbL."
+## An ISO 8601 UTC time to the second, with a fraction or a "+00:00" offset allowed: the form the backend writes, and the only one read.
+const SNAPSHOT_TIME_PATTERN := "^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.\\d+)?(?:Z|\\+00:00)$"
+const SNAPSHOT_DATE_FORMAT := "%s data of %s"
+const SNAPSHOT_TIME_FORMAT := "fetched at %s UTC"
 
 
 func _ready() -> void:
@@ -1003,9 +1009,43 @@ func _fetch_sources(emit_unchanged: bool) -> bool:
 	for entry: Variant in envelope.result.get("sources", []):
 		if entry is Dictionary:
 			_sources.append(entry)
+	await _name_snapshot_providers()
+	if generation != _sources_generation:
+		return true
 	if emit_unchanged or _sources != before:
 		_after_sources_replaced()
 	return true
+
+
+## Coroutine (T-156 B2): each snapshot source (one with a `fetched_at`) gets the `provider_id` of its origin, so its row and the
+## Inspector can name the provider its data came from. The origin is read through the detail cache; a source that is not a snapshot
+## gets no key, and a source whose detail cannot be read keeps none.
+func _name_snapshot_providers() -> void:
+	var snapshots := PackedStringArray()
+	for summary: Dictionary in _sources:
+		if is_snapshot_summary(summary):
+			snapshots.append(String(summary.get("id", "")))
+	if snapshots.is_empty():
+		return
+	# The titles come from the catalogue, read once; a provider it does not list is named by its id (fix round 1, N2).
+	if _provider_titles.is_empty():
+		for info: Dictionary in await fetch_provider_catalogue():
+			_provider_titles[String(info.get("provider_id", ""))] = String(info.get("title", ""))
+	for source_id: String in snapshots:
+		var detail: Dictionary = await fetch_source_detail(source_id)
+		var origin: Variant = detail.get("origin")
+		var index := _index_of_source(source_id)
+		if index >= 0 and origin is Dictionary and (origin as Dictionary).has("provider_id"):
+			var provider_id := String((origin as Dictionary).get("provider_id", ""))
+			_sources[index]["provider_id"] = provider_id
+			var title := String(_provider_titles.get(provider_id, ""))
+			_sources[index]["provider_name"] = title if not title.is_empty() else provider_id
+
+
+## Whether a source summary is a provider snapshot: it carries a `fetched_at` time (T-156 A2).
+static func is_snapshot_summary(summary: Dictionary) -> bool:
+	var fetched: Variant = summary.get("fetched_at")
+	return fetched is String and not String(fetched).is_empty()
 
 
 ## Coroutine. `source.update` (T-142) with `fields`: any of name, attribution, licence, surface_model and shown. On success it
@@ -1093,6 +1133,99 @@ func fetch_source_changes(source_id: String) -> Dictionary:
 		return {}
 	var changes: Variant = envelope.result.get("changes")
 	return (changes as Dictionary).duplicate(true) if changes is Dictionary else {}
+
+
+## Coroutine (T-156 B2): `project.get` again, so [method project_warnings] holds the warnings the project has now. A re-import that repairs
+## an unavailable source drops the warning that named it. [signal EventBus.project_warnings_changed] is emitted, so the Inspector is drawn
+## again; the sources are not listed again (fix round 1, N3), so the terrain and the context fields do not re-read them. A failure keeps
+## the warnings there were.
+func refresh_project_warnings() -> void:
+	var envelope := await _source_request("project.get", {})
+	if envelope.type != "res":
+		return
+	var warnings := PackedStringArray()
+	for warning: Variant in envelope.result.get("warnings", []):
+		warnings.append(String(warning))
+	_project_warnings = warnings
+	EventBus.project_warnings_changed.emit()
+
+
+## Coroutine (T-156 B2): the context and terrain providers `import.formats` lists, each with its `server` (the scheme and host it
+## fetches from, "" for Overpass). An error goes to [signal EventBus.backend_error] and gives an empty list.
+func fetch_provider_catalogue() -> Array[Dictionary]:
+	var listed: Array[Dictionary] = []
+	for entry: Dictionary in (await read_provider_catalogue())["providers"]:
+		listed.append(entry)
+	return listed
+
+
+## Coroutine (T-156 B2, fix round 2): the provider catalogue and whether the backend answered it. `answered` is false when the call failed
+## or timed out, so a provider missing from the list is told apart from a catalogue nobody could read. Returns
+## `{"answered": bool, "providers": Array of Dictionary}`.
+func read_provider_catalogue() -> Dictionary:
+	var listed: Array = []
+	var envelope := await _source_request("import.formats", {})
+	if envelope.type != "res":
+		EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), envelope.error.get("message", ""))
+		return {"answered": false, "providers": listed}
+	for entry: Variant in envelope.result.get("providers", []):
+		if entry is Dictionary:
+			listed.append((entry as Dictionary).duplicate(true))
+	return {"answered": true, "providers": listed}
+
+
+## The snapshot date of a provider source (T-156 B2): `{"name": "OSM", "date": "2026-12-06", "time": "14:03"}`, the provider's short name,
+## and the UTC date and time its newest response was fetched at. Empty when the source is not a snapshot, or its `fetched_at` is not an
+## ISO 8601 UTC time the client can read: the time is untrusted input, and a bad one shows nothing.
+static func snapshot_parts(source: Dictionary) -> Dictionary:
+	var provider_id := String(source.get("provider_id", ""))
+	var fetched: Variant = source.get("fetched_at")
+	if provider_id.is_empty() or not fetched is String:
+		return {}
+	var found := RegEx.create_from_string(SNAPSHOT_TIME_PATTERN).search(String(fetched))
+	if found == null:
+		return {}
+	var parts := [int(found.get_string(1)), int(found.get_string(2)), int(found.get_string(3)),
+		int(found.get_string(4)), int(found.get_string(5)), int(found.get_string(6))]
+	# A day that does not exist (the 30th of February) is refused rather than rolled over, before the engine's time conversion sees it.
+	if not _is_calendar_time(parts):
+		return {}
+	return {
+		"name": String(source.get("provider_name", provider_id)),
+		"date": "%04d-%02d-%02d" % [parts[0], parts[1], parts[2]],
+		"time": "%02d:%02d" % [parts[3], parts[4]],
+	}
+
+
+## Whether year, month, day, hour, minute and second form a real UTC time (T-156 B2): a month of 1 to 12, a day that month has (leap years
+## included), and a time of day with no leap second.
+static func _is_calendar_time(parts: Array) -> bool:
+	var year: int = parts[0]
+	var month: int = parts[1]
+	var day: int = parts[2]
+	if month < 1 or month > 12 or day < 1:
+		return false
+	var leap := (year % 4 == 0 and year % 100 != 0) or year % 400 == 0
+	var days := [31, 29 if leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+	if day > int(days[month - 1]):
+		return false
+	return int(parts[3]) <= 23 and int(parts[4]) <= 59 and int(parts[5]) <= 59
+
+
+## The line a snapshot source's row and card show: "OSM data of 2026-12-06". Empty when [method snapshot_parts] gives nothing.
+static func snapshot_date_text(source: Dictionary) -> String:
+	var parts := snapshot_parts(source)
+	if parts.is_empty():
+		return ""
+	return SNAPSHOT_DATE_FORMAT % [String(parts["name"]), String(parts["date"])]
+
+
+## The time of a snapshot, for a tooltip: "fetched at 14:03 UTC". Empty when [method snapshot_parts] gives nothing.
+static func snapshot_time_text(source: Dictionary) -> String:
+	var parts := snapshot_parts(source)
+	if parts.is_empty():
+		return ""
+	return SNAPSHOT_TIME_FORMAT % String(parts["time"])
 
 
 ## Coroutine (T-156 B1): `context.overrides` for `source_id`, or for every source when it is "". The cache keeps them: the overrides of

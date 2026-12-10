@@ -106,11 +106,25 @@ func focus_station(s: float) -> void:
 
 ## Holds the focus at `point` (T-156 B1): the camera eases there, at its current distance clamped to 80 to 400 m, and stays, until
 ## following resumes ([method resume_follow], a focus_station, or a mode change). `point` is in the rig's world axes.
-func hold_at(point: Vector3) -> void:
+## `offset_px` (T-156 B2) puts `point` that many pixels right of the view's centre (left when negative), so a fly-to can frame its target in
+## the part of the view a window leaves free. The focus moves by the same distance along the camera's right, at the held distance.
+func hold_at(point: Vector3, offset_px: float = 0.0) -> void:
 	_held = true
-	_held_point = point
 	_pan_offset = Vector3.ZERO
 	_distance = clampf(_distance, HOLD_MIN_DISTANCE_M, HOLD_MAX_DISTANCE_M)
+	_held_point = point - Vector3(cos(_yaw), 0.0, -sin(_yaw)) * _shift_m(offset_px)
+
+
+## The distance along the camera's right, in metres, that moves a point `offset_px` pixels across the view at the held distance: the
+## vertical field of view spans the view's height in pixels (the camera keeps the height). Zero when the rig is not in a viewport.
+func _shift_m(offset_px: float) -> float:
+	if offset_px == 0.0 or not _camera.is_inside_tree():
+		return 0.0
+	var viewport := _camera.get_viewport()
+	var height := viewport.get_visible_rect().size.y if viewport != null else 0.0
+	if height <= 0.0:
+		return 0.0
+	return offset_px * 2.0 * _distance * tan(deg_to_rad(_camera.fov) * 0.5) / height
 
 
 ## Whether the focus is held at a point rather than following the train (T-156 B1).

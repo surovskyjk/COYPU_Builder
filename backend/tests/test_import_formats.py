@@ -90,7 +90,10 @@ async def test_import_formats_lists_every_reader_and_provider(server_url):
             "attribution",
             "notices",
             "default_query",
+            "server",
         }
+        assert by_id["copernicus-glo30"]["server"] == "https://copernicus-dem-30m.s3.amazonaws.com"
+        assert by_id["osm-overpass"]["server"] == ""
         assert LIABILITY_NOTICE in by_id["copernicus-glo30"]["notices"]
         assert by_id["cuzk-dmr5g"]["notices"] == []
         assert by_id["cuzk-dmr5g"]["kinds"] == ["terrain"]

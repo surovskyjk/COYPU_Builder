@@ -172,6 +172,8 @@ def _inspector(box: tiling.Box, seen: set[str]) -> Callable[[Path], tuple[int, P
 
 class CuzkBuildingsProvider:
     provider_id = PROVIDER_ID
+    # T-156 B2: the scheme and the one allow-listed host, for the client's re-import confirmation.
+    server = f"{ALLOWED_SCHEMES[0]}://{ALLOWED_HOSTS[0]}"
     title = TITLE
     description = DESCRIPTION
     kinds = frozenset({SourceKind.BUILDINGS})
@@ -180,6 +182,7 @@ class CuzkBuildingsProvider:
     format_id = FORMAT_ID
     attribute_scheme = "none"  # the buildings need no subclass scheme: the storeys are an attribute
     surface_model = False
+    snapshot = True  # the source embeds the features it fetched: an open reads them, never fetches (T-156 A2)
 
     def normalise_query(self, query: Mapping[str, Any]) -> dict[str, Any]:
         check_keys(query, QUERY_FIELDS)

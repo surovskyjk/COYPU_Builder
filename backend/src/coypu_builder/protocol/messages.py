@@ -368,6 +368,8 @@ class SourceSummary(msgspec.Struct, frozen=True):
     shown: bool = True  # T-157: false while the source is hidden
     resolution_m: float | None = None  # T-157: a terrain source's recorded resolution [m]; None otherwise
     read_only: tuple[str, ...] = ()  # T-157: the fields source.update refuses for this source
+    unavailable_reason: str | None = None  # T-156 A2: why the source is not available; None while it is
+    fetched_at: str | None = None  # T-156 A2: a provider source's newest response time, UTC, ISO 8601
 
 
 class SourceListResult(msgspec.Struct, frozen=True):
@@ -491,6 +493,9 @@ class ImportFormatProviderDTO(msgspec.Struct, frozen=True):
     attribution: str
     notices: tuple[str, ...]  # the licence's notices that go with the data; empty when there are none
     default_query: dict[str, Any]  # the query with its defaults written out; {} if it needs a project
+    # T-156 B2: the scheme and host the provider fetches from, its own allow-listed host; "" for osm-overpass,
+    # whose server the user chooses in Settings.
+    server: str
 
 
 class ImportFormatsResult(msgspec.Struct, frozen=True):

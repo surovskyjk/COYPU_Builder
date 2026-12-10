@@ -179,6 +179,18 @@ class SourceDataset:
 
 MAX_REPORTED_CHANGES = 2_000  # per list of a change report; the counts stay exact (T-156)
 Anchor = tuple[float, float, float]  # E, N, H in the project CRS: where an object is shown (T-156)
+ANCHOR_MAX_M = 1e8  # the largest coordinate an anchor may hold: a float32 wire value stays finite (T-156 A2)
+
+
+def anchor_or_none(east: float, north: float, height: float) -> Anchor | None:
+    """The anchor of an object, or None when its place is not one a project file keeps: each of the three
+    numbers must be finite and within ANCHOR_MAX_M, since a report holding any other anchor is refused on open
+    (T-156 A2 round 5). The import makes it, and the writer applies it to what it writes (round 6), so the
+    object is kept, with no anchor."""
+    values = (east, north, height)
+    if all(math.isfinite(value) and abs(value) <= ANCHOR_MAX_M for value in values):
+        return values
+    return None
 
 
 @dataclass(frozen=True)

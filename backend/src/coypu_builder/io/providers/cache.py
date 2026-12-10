@@ -16,17 +16,36 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import sys
 import threading
 import time
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path, PurePosixPath
+from typing import Any
 from uuid import uuid4
 
 DEFAULT_CAP_BYTES = 5 * 10**9
 INDEX_NAME = "index.json"
 INDEX_VERSION = 1
+FETCHED_AT_FORM = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\+00:00", re.ASCII)
+FETCHED_AT_SLACK = timedelta(days=1)  # a fetch time may run this far ahead of the clock, and no further
+
+
+def fetched_at_ok(value: Any) -> bool:
+    """Whether a provider fetch time is one the project reader accepts: ASCII digits, UTC to the second, not
+    more than a day ahead of the clock (T-156 A2). The writer and every intake of a fetch time use this same
+    check, so a time it refuses is never kept."""
+    if not (isinstance(value, str) and FETCHED_AT_FORM.fullmatch(value)):
+        return False
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError:
+        return False
+    return parsed.utcoffset() == timedelta(0) and parsed <= datetime.now(UTC) + FETCHED_AT_SLACK
+
 
 _LOCK = threading.RLock()  # index read-modify-write, and the pin table
 _PINS: dict[Path, dict[str, frozenset[str]]] = {}  # cache directory -> owner -> pinned files (this process)
@@ -197,6 +216,17 @@ class ProviderCache:
             return path.stat().st_size == entry.size and _sha256(path) == entry.sha256
         except OSError:
             return False  # the file vanished between the index and the read
+
+    def by_sha256(self, digests: Sequence[str]) -> list[CacheEntry] | None:
+        """The indexed entry that holds each digest, in order, for the files on the disk. None when any digest
+        has no entry. Two entries with one digest hold the same bytes, so the first by name is taken. Nothing
+        is read but the index: `verify` checks the bytes."""
+        present = self.entries()
+        by_digest: dict[str, CacheEntry] = {}
+        for entry in sorted(present.values(), key=lambda e: e.file):
+            by_digest.setdefault(entry.sha256, entry)
+        found = [by_digest.get(digest) for digest in digests]
+        return None if any(entry is None for entry in found) else found
 
     def record(
         self,
