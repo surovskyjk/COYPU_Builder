@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+from coypu_builder.domain.design import cant_design
 from coypu_builder.domain.geometry.alignment import Alignment
 from coypu_builder.domain.geometry.bloss import BlossCurve
 from coypu_builder.domain.geometry.cant import CantProfile, RampShape, RotationPivot
@@ -137,3 +138,42 @@ def test_new_transition_elements_survive_a_codec_round_trip():
         encoded, blobs = codec.encode(value)
         decoded = codec.decode(cls, encoded, blobs)
         assert decoded == value
+
+
+def _windows(count: int, shape: str):
+    """`count` curves 1000 m apart, each with a 100 m entry ramp, a 100 m exit ramp and a 40 mm cant."""
+    windows, shapes = [], {}
+    for i in range(count):
+        base = 1000.0 * i
+        windows.append((i, 40.0, base + 100.0, base + 200.0, base + 500.0, base + 600.0))
+        shapes[i] = (shape, shape)
+    return windows, shapes
+
+
+def test_no_bloss_ramp_needs_no_interval_work_and_leaves_the_profile_all_linear():
+    windows, shapes = _windows(600, "linear")
+    stations = sorted({s for w in windows for s in w[2:6]} | {0.0, 600000.0})
+    assert cant_design._interval_shapes(stations, windows, shapes) == (None, 0)
+    profile, issues = cant_design.build_cant(
+        windows, 0.0, 600000.0, 1435.0, 1500.0, RotationPivot.LOW_RAIL, shapes
+    )
+    assert issues == [] and profile.ramp_shapes is None
+
+
+@pytest.mark.parametrize("count", [200, 600])
+def test_marking_bloss_intervals_visits_each_interval_once_not_once_per_window(count):
+    windows, shapes = _windows(count, "bloss")
+    stations = sorted({s for w in windows for s in w[2:6]} | {0.0, 1000.0 * count + 100.0})
+    marked, visits = cant_design._interval_shapes(stations, windows, shapes)
+    intervals = len(stations) - 1
+    bloss_intervals = 2 * count
+    assert marked.count("bloss") == bloss_intervals
+    assert visits == intervals + bloss_intervals
+    assert visits < intervals * count / 10
+
+
+def test_a_bloss_ramp_marks_exactly_the_intervals_whose_midpoints_lie_in_it():
+    windows = [(1, 50.0, 0.0, 100.0, 200.0, 300.0)]
+    stations = [0.0, 50.0, 100.0, 150.0, 200.0, 250.0, 300.0]
+    marked, _ = cant_design._interval_shapes(stations, windows, {1: ("bloss", "linear")})
+    assert marked == ["bloss", "bloss", "linear", "linear", "linear", "linear"]

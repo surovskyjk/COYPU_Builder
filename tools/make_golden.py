@@ -589,6 +589,25 @@ def _synthetic_asymmetric() -> AlignmentDesign:
     )
 
 
+def _synthetic_transitions() -> AlignmentDesign:
+    bloss = lambda length: TransitionSpec("bloss", length)  # noqa: E731
+    cubic = lambda length: TransitionSpec("cubic_parabola", length)  # noqa: E731
+    return AlignmentDesign(
+        id="golden-transitions",
+        name="synthetic transitions",
+        mode=Mode.HEAVY_RAIL,
+        station_start=0.0,
+        pis=(
+            PI(0.0, 0.0, None),
+            PI(1000.0, 0.0, 300.0, bloss(80.0), bloss(60.0)),
+            PI(1000.0, 1000.0, 400.0, cubic(70.0), cubic(50.0)),
+            PI(0.0, 1000.0, None),
+        ),
+        vpis=(VPI(0.0, 100.0), VPI(1500.0, 100.0, 4000.0), VPI(2600.0, 100.0)),
+        cant=(CurveCant(1, 60.0, (None, "bloss"), (None, "bloss")), CurveCant(2, 40.0)),
+    )
+
+
 def _synthetic_payload(design: AlignmentDesign) -> dict:
     aln = evaluate(design)
     h = aln.horizontal
@@ -618,14 +637,16 @@ def _synthetic_payload(design: AlignmentDesign) -> dict:
 
 
 def alignment_design() -> dict:
-    """ADR 0015: the Kralupy derivation (within tolerance, pinned PIs and VPIs) and two synthetic designs, one
-    symmetric and one asymmetric with cant, each with a move_pi span."""
+    """ADR 0015: the Kralupy derivation (within tolerance, pinned PIs and VPIs) and three synthetic designs:
+    one symmetric and one asymmetric with cant, and one with Bloss and cubic-parabola transitions and a
+    Bloss cant ramp (T-177). Each synthetic design has a move_pi span."""
     return {
         "source_note": "Derived from the Kralupy LandXML; re-evaluated and compared at dense stations.",
         "kralupy": _kralupy_derivation(),
         "synthetic": [
             _synthetic_payload(_synthetic_symmetric()),
             _synthetic_payload(_synthetic_asymmetric()),
+            _synthetic_payload(_synthetic_transitions()),
         ],
     }
 

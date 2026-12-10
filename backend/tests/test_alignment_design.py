@@ -17,7 +17,7 @@ from coypu_builder.domain.design import (
     pi_solver,
 )
 from coypu_builder.domain.design.alignment_design import curve_stations
-from coypu_builder.domain.geometry.cant import RotationPivot
+from coypu_builder.domain.geometry.cant import RampShape, RotationPivot
 from coypu_builder.domain.lrs import frames
 from coypu_builder.domain.model.modes import Mode
 
@@ -229,17 +229,15 @@ def test_two_pis_at_one_point_are_reported_with_the_index():
     assert "at one point" in info.value.items[0].sentence
 
 
-def test_an_unavailable_transition_is_reported_not_raised_as_a_crash():
+def test_a_cubic_transition_past_the_deflection_limit_is_a_warning_at_its_pi_not_a_refusal():
     p = [
         PI(0.0, 0.0, None),
-        PI(1000.0, 0.0, 300.0, TransitionSpec("cubic_parabola", 60.0), NONE),
+        PI(1000.0, 0.0, 300.0, TransitionSpec("cubic_parabola", 600.0), NONE),
         PI(1000.0, 1000.0, None),
     ]
-    with pytest.raises(Infeasible) as info:
-        evaluate(_design(p, [VPI(0.0, 0.0), VPI(1000.0, 0.0)]))
-    item = info.value.items[0]
-    assert (item.element, item.index) == ("PI", 1)
-    assert "T-165" in item.sentence
+    ev = evaluate_full(_design(p, [VPI(0.0, 0.0), VPI(1000.0, 0.0)]))
+    assert [(w.element, w.index, w.severity) for w in ev.warnings] == [("PI", 1, "warning")]
+    assert "PI 1" in ev.warnings[0].sentence and "past the 24.09 degrees" in ev.warnings[0].sentence
 
 
 def test_a_vpi_ordering_fault_and_a_curve_on_an_endpoint_are_reported():
@@ -372,16 +370,14 @@ def test_explicit_ramp_length_is_honoured():
     assert float(aln.cant.cant(np.array([ts + 10.0]))[0]) == pytest.approx(0.0, abs=1e-9)
 
 
-def test_cant_on_an_angle_point_or_with_a_bloss_ramp_is_reported():
+def test_cant_on_an_angle_point_is_reported_and_a_bloss_ramp_is_built():
     design = _two_tangent_design(math.radians(40), 1.0, 400.0, 90.0, 60.0)
     on_corner = _design(design.pis, design.vpis, cant=[CurveCant(0, 50.0)])
     with pytest.raises(Infeasible) as info:
         evaluate(on_corner)
     assert info.value.items[0].element == "CANT" and info.value.items[0].index == 0
     bloss = _design(design.pis, design.vpis, cant=[CurveCant(1, 50.0, ramp_in=(None, "bloss"))])
-    with pytest.raises(Infeasible) as info:
-        evaluate(bloss)
-    assert "T-165" in info.value.items[0].sentence
+    assert RampShape.BLOSS in evaluate(bloss).cant.ramp_shapes
 
 
 def test_a_road_design_evaluates_with_crossfall_read_as_cant():

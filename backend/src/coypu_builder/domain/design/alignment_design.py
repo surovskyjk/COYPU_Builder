@@ -137,11 +137,16 @@ class AlignmentDesign:
             raise ValueError("a design needs a start PI and an end PI")
 
 
+Severity = Literal["error", "warning"]
+
+
 @dataclass(frozen=True)
 class Issue:
     element: Element
     index: int
     sentence: str
+    severity: Severity = "error"
+    """An "error" refuses the design. A "warning" is built as designed and carried by the evaluation."""
 
 
 class Infeasible(Exception):
@@ -203,6 +208,7 @@ class _Horizontal:
     offsets: tuple[int, ...]
     issues: tuple[Issue, ...]
     horizontal: HorizontalAlignment | None
+    warnings: tuple[Issue, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -211,6 +217,12 @@ class Evaluation:
     horizontal: _Horizontal
     alignment: Alignment
     cant_windows: tuple[cant_design.CantWindow, ...] = field(default=())
+
+    @property
+    def warnings(self) -> tuple[Issue, ...]:
+        """What the evaluation builds past its errors: each warning names its PI (a cubic parabola past its
+        end-deflection limit). An infeasible design raises `Infeasible` instead, so it has no evaluation."""
+        return self.horizontal.warnings
 
 
 @dataclass(frozen=True)
@@ -246,6 +258,13 @@ def _length_issue(k: int, label: str, spec: TransitionSpec) -> Issue | None:
     return None
 
 
+def _transition(spec: TransitionSpec) -> tuple[str, float]:
+    """(kind, length) of a transition that is built; a transition of zero length is none."""
+    if spec.kind == "none" or spec.length <= 0.0:
+        return "none", 0.0
+    return spec.kind, spec.length
+
+
 def _solve(k: int, points: np.ndarray, pis: tuple[PI, ...]) -> _Solve:
     m = len(pis)
     pi = pis[k]
@@ -272,39 +291,31 @@ def _solve(k: int, points: np.ndarray, pis: tuple[PI, ...]) -> _Solve:
         bad = _length_issue(k, label, spec)
         if bad is not None:
             issues.append(bad)
-            continue
-        if spec.kind not in pi_solver.AVAILABLE_TRANSITIONS:
-            issues.append(
-                Issue("PI", k, f"the {spec.kind} {label} transition at PI {k} {pi_solver.UNAVAILABLE_NOTE}")
-            )
         elif spec.kind == "none" and spec.length != 0.0:
             issues.append(
                 Issue("PI", k, f"the none {label} transition at PI {k} has length {spec.length:g} m")
             )
     if issues:
         return _Solve(pi.radius, 0.0, 0.0, sigma, turn, "none", "none", 0.0, 0.0, 0.0, False, tuple(issues))
-    l1 = pi.entry.length if pi.entry.kind == "clothoid" else 0.0
-    l2 = pi.exit.length if pi.exit.kind == "clothoid" else 0.0
-    problem = pi_solver.curve_problem(f"PI {k}", pi.radius, l1, l2, turn)
+    entry_kind, l1 = _transition(pi.entry)
+    exit_kind, l2 = _transition(pi.exit)
+    problem = pi_solver.curve_problem(
+        f"PI {k}", pi.radius, l1, l2, turn, entry_kind=entry_kind, exit_kind=exit_kind
+    )
     if problem is not None:
         return _Solve(
             pi.radius, 0.0, 0.0, sigma, turn, "none", "none", 0.0, 0.0, 0.0, False, (Issue("PI", k, problem),)
         )
-    t1, t2 = pi_solver.tangent_lengths(pi.radius, l1, l2, turn)
-    arc = pi_solver.arc_length(pi.radius, l1, l2, turn)
-    return _Solve(
-        pi.radius,
-        t1,
-        t2,
-        sigma,
-        turn,
-        "clothoid" if l1 > 0.0 else "none",
-        "clothoid" if l2 > 0.0 else "none",
-        l1,
-        l2,
-        arc,
-        True,
-    )
+    t1, t2 = pi_solver.tangent_lengths(pi.radius, l1, l2, turn, entry_kind, exit_kind)
+    arc = pi_solver.arc_length(pi.radius, l1, l2, turn, entry_kind=entry_kind, exit_kind=exit_kind)
+    warnings: list[Issue] = []
+    for label, kind, length in (("entry", entry_kind, l1), ("exit", exit_kind, l2)):
+        text = (
+            pi_solver.cubic_warning(f"PI {k}", label, length, pi.radius) if kind == "cubic_parabola" else None
+        )
+        if text is not None:
+            warnings.append(Issue("PI", k, text, "warning"))
+    return _Solve(pi.radius, t1, t2, sigma, turn, entry_kind, exit_kind, l1, l2, arc, True, tuple(warnings))
 
 
 def _unit(k: int, points: np.ndarray, solves: tuple[_Solve, ...] | list[_Solve], m: int) -> _Unit:
@@ -386,19 +397,21 @@ def _build_horizontal(
         units[k] = _Unit() if k == 0 else _unit(k, points, final_solves, m)
     final_units = tuple(units)  # type: ignore[arg-type]
 
-    issues = [i for s in final_solves for i in s.issues]
-    issues.extend(i for u in final_units for i in u.issues)
+    found = [i for s in final_solves for i in s.issues]
+    found.extend(i for u in final_units for i in u.issues)
+    errors = tuple(i for i in found if i.severity == "error")
+    warnings = tuple(i for i in found if i.severity == "warning")
     offsets = [0] * (m + 1)
     total = 0
     for k in range(m):
         offsets[k] = total
         total += len(final_units[k].segments)
     offsets[m] = total
-    if issues:
-        return _Horizontal(final_solves, final_units, tuple(offsets), tuple(issues), None)
+    if errors:
+        return _Horizontal(final_solves, final_units, tuple(offsets), errors, None)
     segments = tuple(seg for unit in final_units for seg in unit.segments)
     horizontal = HorizontalAlignment(segments, station_start=design.station_start)
-    return _Horizontal(final_solves, final_units, tuple(offsets), (), horizontal)
+    return _Horizontal(final_solves, final_units, tuple(offsets), (), horizontal, warnings)
 
 
 def _cant_windows(
@@ -455,11 +468,27 @@ def _cant_windows(
         if length_in < 0.0 or length_out < 0.0:
             issues.append(Issue("CANT", k, f"the cant ramps at PI {k} have negative length"))
             continue
-        if c.ramp_in[1] == "bloss" or c.ramp_out[1] == "bloss":
-            issues.append(Issue("CANT", k, f"a bloss cant ramp at PI {k} {pi_solver.UNAVAILABLE_NOTE}"))
-            continue
         windows.append((k, c.cant_mm, sc - length_in, sc, cs, cs + length_out))
     return windows, issues
+
+
+def _ramp_shapes(h: _Horizontal, cants: tuple[CurveCant, ...]) -> dict[int, tuple[str, str]]:
+    """Each cant setting's ramp shapes with None resolved (ADR 0015): a ramp follows the transition at its
+    end, so a Bloss transition takes a Bloss ramp and clothoid, cubic parabola or none take a linear one. An
+    explicit "linear" or "bloss" overrides the transition."""
+
+    def resolved(shape: str | None, kind: str) -> str:
+        if shape is not None:
+            return shape
+        return "bloss" if kind == "bloss" else "linear"
+
+    shapes: dict[int, tuple[str, str]] = {}
+    for c in cants:
+        k = c.pi_index
+        if 0 <= k < len(h.solves):
+            entry, exit_ = h.solves[k].entry_kind, h.solves[k].exit_kind
+            shapes[k] = (resolved(c.ramp_in[1], entry), resolved(c.ramp_out[1], exit_))
+    return shapes
 
 
 def _finish(design: AlignmentDesign, h: _Horizontal) -> Evaluation:
@@ -482,6 +511,7 @@ def _finish(design: AlignmentDesign, h: _Horizontal) -> Evaluation:
             design.gauge_mm,
             design.base_mm,
             design.pivot,
+            ramp_shapes=_ramp_shapes(h, design.cant),
         )
         issues.extend(Issue("CANT", i, text) for i, text in profile_issues)
     if issues or h.horizontal is None or vertical is None or cant_profile is None:
@@ -680,8 +710,14 @@ def apply_horizontal(
     old_cant = {c.pi_index: c for c in design.cant}
     new_cant = {c.pi_index: c for c in trial.cant}
     cant_pis = {k for k in set(old_cant) | set(new_cant) if old_cant.get(k) != new_cant.get(k)}
-    old_points += [(w[2], w[5]) for w in old.cant_windows if w[0] in cant_pis]
-    new_points += [(w[2], w[5]) for w in new_windows if w[0] in cant_pis]
+    old_shapes = _ramp_shapes(old_h, old.design.cant)
+    new_shapes = _ramp_shapes(new_h, trial.cant)
+    shape_pis = {k for k in set(old_shapes) | set(new_shapes) if old_shapes.get(k) != new_shapes.get(k)}
+    # A PI whose unit changed moves its cant ramps, even when its cant setting is the same and its explicit
+    # ramps are longer than its transitions; so does a PI whose default ramp shape changed (a kind change).
+    window_pis = cant_pis | set(range_old) | set(range_new) | shape_pis
+    old_points += [(w[2], w[5]) for w in old.cant_windows if w[0] in window_pis]
+    new_points += [(w[2], w[5]) for w in new_windows if w[0] in window_pis]
     if not old_points and not new_points:
         final = trial
         evaluation = _finish(final, new_h)

@@ -9,6 +9,7 @@ import pytest
 
 from coypu_builder.domain.design import pi_solver
 from coypu_builder.domain.geometry.clothoid import Clothoid
+from coypu_builder.domain.geometry.cubic_parabola import projected_length_from_arc
 
 
 def _chain_from_origin(radius, sigma, l1, l2, deflection):
@@ -153,9 +154,29 @@ def test_spiral_element_is_clothoid_with_requested_curvature_ends():
 
 
 @pytest.mark.parametrize("kind", ["cubic_parabola", "bloss"])
-def test_unavailable_transitions_refuse_geometry(kind):
-    with pytest.raises(pi_solver.TransitionUnavailable):
-        pi_solver.spiral(kind, 0.0, 0.0, 0.0, 60.0, 0.0, 1.0 / 300.0)
+def test_spiral_builds_the_element_of_its_kind(kind):
+    element = pi_solver.spiral(kind, 10.0, 20.0, 0.3, 60.0, 0.0, 1.0 / 300.0)
+    assert element.kind == kind
+    assert element.length == pytest.approx(60.0)
+    assert element.start == pytest.approx(np.array([10.0, 20.0]))
+
+
+def test_a_cubic_parabola_spiral_takes_its_radius_and_side_from_the_curvature():
+    entry = pi_solver.spiral("cubic_parabola", 0.0, 0.0, 0.0, 60.0, 0.0, -1.0 / 300.0)
+    assert (entry.radius, entry.curvature_sign, entry.is_exit) == pytest.approx((300.0, -1.0, False))
+    exit_ = pi_solver.spiral("cubic_parabola", 0.0, 0.0, 0.0, 60.0, 1.0 / 300.0, 0.0)
+    assert (exit_.radius, exit_.curvature_sign, exit_.is_exit) == pytest.approx((300.0, 1.0, True))
+
+
+@pytest.mark.parametrize("k0, k1", [(0.0, 0.0), (1.0 / 300.0, -1.0 / 300.0)])
+def test_a_cubic_parabola_needs_exactly_one_end_at_zero_curvature(k0, k1):
+    with pytest.raises(ValueError, match="zero curvature"):
+        pi_solver.spiral("cubic_parabola", 0.0, 0.0, 0.0, 60.0, k0, k1)
+
+
+def test_an_unknown_transition_kind_is_refused():
+    with pytest.raises(ValueError, match="unknown transition kind"):
+        pi_solver.spiral("parabola", 0.0, 0.0, 0.0, 60.0, 0.0, 1.0 / 300.0)
 
 
 def test_curve_problem_reports_the_radius_need_and_the_negative_arc():
@@ -180,9 +201,14 @@ def test_deflection_gives_sign_and_magnitude():
 
 def test_the_turn_of_a_transition_comes_from_its_kind_and_unknown_kinds_are_refused():
     assert pi_solver.turn_of("clothoid", 60.0, 400.0) == 60.0 / (2.0 * 400.0)
+    assert pi_solver.turn_of("bloss", 60.0, 400.0) == 60.0 / (2.0 * 400.0)
     assert pi_solver.turn_of("none", 0.0, 400.0) == 0.0
-    with pytest.raises(pi_solver.TransitionUnavailable):
-        pi_solver.turn_of("cubic_parabola", 60.0, 400.0)
+    projected = projected_length_from_arc(60.0, 400.0)
+    assert pi_solver.turn_of("cubic_parabola", 60.0, 400.0) == pytest.approx(
+        math.atan(projected / (2.0 * 400.0)), abs=1e-15
+    )
+    with pytest.raises(ValueError, match="unknown transition kind"):
+        pi_solver.turn_of("parabola", 60.0, 400.0)
 
 
 def _dsin(x):
@@ -246,3 +272,17 @@ def test_tangent_lengths_match_a_60_digit_reference_within_a_nanometre(radius, d
     r1, r2 = _reference_tangents(radius, l1, l2, deflection)
     assert abs(t1 - r1) <= 1e-9
     assert abs(t2 - r2) <= 1e-9
+
+
+def test_a_cubic_turn_that_is_not_finite_is_refused_with_a_sentence_not_evaluated():
+    problem = pi_solver.curve_problem(
+        "PI 1",
+        400.0,
+        1e200,
+        1.0,
+        math.radians(175.0),
+        entry_kind="cubic_parabola",
+        exit_kind="clothoid",
+    )
+    assert problem is not None and "no finite turn" in problem and "nan" not in problem
+    assert pi_solver.cubic_warning("PI 1", "entry", 1e200, 400.0) is None

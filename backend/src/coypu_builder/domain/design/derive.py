@@ -5,7 +5,7 @@ arc gives R, its spirals give the entry and exit transition lengths, and the PI 
 meet. Two straights that continue in one direction with no curve between them are one tangent, so no PI is
 made for them. VPIs come from the profile's grade lines and curve lengths (R = L / |Δg|), and a first or last
 VPI within tolerance of the alignment's end is snapped to it. Cant comes from the curve cants, with explicit
-ramp lengths measured from the source profile.
+ramp lengths and shapes measured from the source profile.
 
 The derived design is then evaluated and compared with the import at dense stations. It is returned only when
 every element converts and every deviation is inside its tolerance; otherwise the alignment stays
@@ -29,11 +29,13 @@ from coypu_builder.domain.design.alignment_design import (
     Infeasible,
     TransitionSpec,
     _build_horizontal,
-    evaluate_full,
+    evaluate,
 )
-from coypu_builder.domain.design.pi_solver import unit
+from coypu_builder.domain.design.pi_solver import CUBIC_LIMIT_DEG, turn_of, unit
 from coypu_builder.domain.geometry._common import CURVATURE_EPS
 from coypu_builder.domain.geometry.alignment import Alignment
+from coypu_builder.domain.geometry.cant import RampShape
+from coypu_builder.domain.geometry.cubic_parabola import DEFLECTION_LIMIT_Q, projected_length_from_arc
 from coypu_builder.domain.lrs import project_xy
 from coypu_builder.domain.model.ids import new_id
 
@@ -41,6 +43,7 @@ SAMPLE_STEP_M = 5.0
 PROJECTION_CHUNK = 400
 CANT_EPS_MM = 1e-9
 RAMP_BISECTIONS = 60
+SPIRAL_KINDS = ("clothoid", "bloss", "cubic_parabola")
 
 
 @dataclass(frozen=True)
@@ -60,6 +63,8 @@ class Derivation:
     """Elements whose re-evaluation is outside tolerance, with their deviation and station-basis cause."""
     station_drift: float = 0.0
     """The rebuilt design's end station minus the source's (m): the length gained or lost in derivation."""
+    notes: tuple[str, ...] = ()
+    """Advisories that do not stop the derivation: an imported cubic parabola past its deflection limit."""
 
 
 UNKNOWN = Deviation(math.inf, math.inf, math.inf, math.inf)
@@ -109,8 +114,12 @@ def _turns_both_ways(group) -> bool:
     return len({math.copysign(1.0, seg.curvature) for seg in group if seg.kind == "arc"}) > 1
 
 
-def _curve_of(group) -> tuple[float, float, float] | str:
-    """(R, L1, L2) for one run of curve elements, or the reason it cannot be a PI."""
+def _transition_of(element) -> TransitionSpec:
+    return TransitionSpec(element.kind, float(element.length)) if element is not None else NO_TRANSITION
+
+
+def _curve_of(group) -> tuple[float, TransitionSpec, TransitionSpec] | str:
+    """(R, entry, exit) for one run of curve elements, or the reason it cannot be a PI."""
     if sum(1 for seg in group if seg.kind == "arc") > 1:
         return (
             "two arcs meet with no spiral between them (a compound or reverse curve), "
@@ -120,7 +129,7 @@ def _curve_of(group) -> tuple[float, float, float] | str:
     i = 0
     if (
         i < len(group)
-        and group[i].kind == "clothoid"
+        and group[i].kind in SPIRAL_KINDS
         and abs(group[i].curvature_start) < CURVATURE_EPS
         and abs(group[i].curvature_end) > CURVATURE_EPS
     ):
@@ -131,7 +140,7 @@ def _curve_of(group) -> tuple[float, float, float] | str:
         i += 1
     if (
         i < len(group)
-        and group[i].kind == "clothoid"
+        and group[i].kind in SPIRAL_KINDS
         and abs(group[i].curvature_end) < CURVATURE_EPS
         and abs(group[i].curvature_start) > CURVATURE_EPS
     ):
@@ -148,15 +157,17 @@ def _curve_of(group) -> tuple[float, float, float] | str:
     if exit_ is not None and math.copysign(1.0, exit_.curvature_start) != sigma:
         return "the exit spiral turns against its arc"
     radius = 1.0 / abs(arc.curvature)
-    l1 = float(entry.length) if entry is not None else 0.0
-    l2 = float(exit_.length) if exit_ is not None else 0.0
-    turn = arc.length / radius + l1 / (2.0 * radius) + l2 / (2.0 * radius)
+    entry_spec = _transition_of(entry)
+    exit_spec = _transition_of(exit_)
+    turn1 = turn_of(entry_spec.kind, entry_spec.length, radius) if entry is not None else 0.0
+    turn2 = turn_of(exit_spec.kind, exit_spec.length, radius) if exit_ is not None else 0.0
+    turn = arc.length / radius + turn1 + turn2
     if turn >= math.pi - CURVATURE_EPS:
         return (
             f"the curve turns {math.degrees(turn):.1f} degrees, which is 180 degrees or more; "
             "one PI cannot represent it"
         )
-    return radius, l1, l2
+    return radius, entry_spec, exit_spec
 
 
 def _pis_from(alignment: Alignment) -> tuple[list[PI], list[tuple[int, int]], list[str]]:
@@ -193,17 +204,9 @@ def _pis_from(alignment: Alignment) -> tuple[list[PI], list[tuple[int, int]], li
         parsed = _curve_of(group)
         if isinstance(parsed, str):
             return [], [], [f"PI {len(pis)}: {parsed}"]
-        radius, l1, l2 = parsed
+        radius, entry_spec, exit_spec = parsed
         arc_at = lo + next(i for i, seg in enumerate(group) if seg.kind == "arc")
-        pis.append(
-            PI(
-                float(point[0]),
-                float(point[1]),
-                radius,
-                TransitionSpec("clothoid", l1) if l1 > 0.0 else NO_TRANSITION,
-                TransitionSpec("clothoid", l2) if l2 > 0.0 else NO_TRANSITION,
-            )
-        )
+        pis.append(PI(float(point[0]), float(point[1]), radius, entry_spec, exit_spec))
         curves.append((len(pis) - 1, arc_at))
     pis.append(PI(float(end[0]), float(end[1]), None))
     return pis, curves, []
@@ -223,8 +226,44 @@ def _cant_at(alignment: Alignment, s: float) -> float:
     return float(alignment.cant.cant(s)[0])
 
 
+def _knot_before(alignment: Alignment, sc: float) -> float | None:
+    """The station where the cant ramp ending at `sc` starts: the nearest station of the source profile before
+    `sc` with no cant. The profile's own knots give it exactly; None when there is no such station."""
+    stations, cant = alignment.cant.stations, alignment.cant.cant_mm
+    k = int(np.searchsorted(stations, sc, side="left")) - 1
+    while k >= 0 and cant[k] > CANT_EPS_MM:
+        k -= 1
+    return float(stations[k]) if k >= 0 else None
+
+
+def _knot_after(alignment: Alignment, cs: float) -> float | None:
+    """The station where the cant ramp starting at `cs` ends: the nearest station of the source profile after
+    `cs` with no cant. None when there is no such station."""
+    stations, cant = alignment.cant.stations, alignment.cant.cant_mm
+    k = int(np.searchsorted(stations, cs, side="right"))
+    while k < len(stations) and cant[k] > CANT_EPS_MM:
+        k += 1
+    return float(stations[k]) if k < len(stations) else None
+
+
+def _shape_between(alignment: Alignment, a: float, b: float) -> str:
+    """The source profile's shape for the interval covering the midpoint of [a, b], as "linear" or "bloss". A
+    profile without ramp shapes is all linear."""
+    shapes = alignment.cant.ramp_shapes
+    if shapes is None:
+        return "linear"
+    k = int(np.searchsorted(alignment.cant.stations, 0.5 * (a + b), side="right")) - 1
+    if not 0 <= k < len(shapes):
+        return "linear"
+    return RampShape(shapes[k]).value
+
+
 def _ramp_in(alignment: Alignment, sc: float, longest: float) -> float | None:
-    """Length of the cant ramp ending at station `sc`: sc minus the start of the zero-cant run before it."""
+    """Length of the cant ramp ending at station `sc`: sc minus the start of the zero-cant run before it, read
+    from the profile's knots. Bisected only when the profile has no such knot within `longest`."""
+    knot = _knot_before(alignment, sc)
+    if knot is not None and sc - knot <= longest:
+        return sc - knot
     lo, hi = sc - longest, sc
     if _cant_at(alignment, lo) > CANT_EPS_MM:
         return None
@@ -238,7 +277,11 @@ def _ramp_in(alignment: Alignment, sc: float, longest: float) -> float | None:
 
 
 def _ramp_out(alignment: Alignment, cs: float, longest: float) -> float | None:
-    """Length of the cant ramp starting at station `cs`: the end of the zero-cant run after it, minus cs."""
+    """Length of the cant ramp starting at station `cs`: the end of the zero-cant run after it, minus cs, read
+    from the profile's knots. Bisected only when the profile has no such knot within `longest`."""
+    knot = _knot_after(alignment, cs)
+    if knot is not None and knot - cs <= longest:
+        return knot - cs
     lo, hi = cs, cs + longest
     if _cant_at(alignment, hi) > CANT_EPS_MM:
         return None
@@ -264,7 +307,9 @@ def _cants(alignment: Alignment, curves: list[tuple[int, int]]) -> list[CurveCan
         longest = max(1000.0, 4.0 * (cs - sc))
         ramp_in = _ramp_in(alignment, sc, longest)
         ramp_out = _ramp_out(alignment, cs, longest)
-        out.append(CurveCant(pi_index, value, (ramp_in, None), (ramp_out, None)))
+        shape_in = _shape_between(alignment, sc - ramp_in, sc) if ramp_in is not None else "linear"
+        shape_out = _shape_between(alignment, cs, cs + ramp_out) if ramp_out is not None else "linear"
+        out.append(CurveCant(pi_index, value, (ramp_in, shape_in), (ramp_out, shape_out)))
     return out
 
 
@@ -317,11 +362,32 @@ def derive(
         ),
     )
     try:
-        rebuilt = evaluate_full(design).alignment
+        rebuilt = evaluate(design)
     except Infeasible as exc:
         return Derivation(None, UNKNOWN, [item.sentence for item in exc.items])
 
-    return _compare(alignment, rebuilt, design, pos_tol, sta_tol, sta_rel, h_tol)
+    result = _compare(alignment, rebuilt, design, pos_tol, sta_tol, sta_rel, h_tol)
+    return replace(result, notes=tuple(_cubic_limit_notes(design)))
+
+
+def _cubic_limit_notes(design: AlignmentDesign) -> list[str]:
+    """One note per cubic parabola transition past the deflection limit. The import reported it already; the
+    derivation keeps it so that the design reproduces the source."""
+    notes: list[str] = []
+    for k, pi in enumerate(design.pis):
+        if pi.radius is None:
+            continue
+        for label, spec in (("entry", pi.entry), ("exit", pi.exit)):
+            if spec.kind != "cubic_parabola" or spec.length <= 0.0:
+                continue
+            q = projected_length_from_arc(spec.length, pi.radius) / (2.0 * pi.radius)
+            if q > DEFLECTION_LIMIT_Q:
+                deg = math.degrees(math.atan(q))
+                notes.append(
+                    f"PI {k} has a cubic parabola {label} transition that ends at a deflection of {deg:.2f} "
+                    f"degrees, above the {CUBIC_LIMIT_DEG:.2f} degree limit; derived as imported"
+                )
+    return notes
 
 
 def _compare(

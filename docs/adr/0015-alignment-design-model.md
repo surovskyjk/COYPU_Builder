@@ -37,10 +37,26 @@ it.
      - locks: the position, R, and the transition lengths.
    - Evaluation builds tangent → transition → arc → transition → tangent per PI with the exact elements of
      the kernel. It solves each PI's tangent lengths in closed form from each transition's end vector and end
-     heading, so one formula serves every transition type. The heading a transition turns comes from the
-     element, never from L/(2R), which holds only for the clothoid and Bloss.
+     heading, so one formula serves every transition type. The heading a transition turns is set by its kind
+     (`pi_solver.turn_of`): 0 for none; L/(2R) for a clothoid and for a Bloss, whose curvature averages
+     (κ0 + κ1)/2 over the element, so its turn equals the clothoid's (a test pins it against the element's
+     own end heading); atan(X/(2R)) for a cubic parabola, X being its projected length
+     (`projected_length_from_arc`), which is the element's own end heading. The arc between the two
+     transitions then has length R(D − τ1 − τ2), each τ from its own kind. A cubic parabola whose turn
+     passes the PI's deflection is infeasible, named at its PI. A cubic parabola whose end deflection
+     atan(X/(2R)) passes the 24.09 degree limit is a warning, not a refusal (see severities below). A
+     cubic parabola's curvature at its free end is (1/R)(1+q²)^(-3/2), q = X/(2R), not 1/R, so at each junction
+     with the arc it steps the curvature by (1/R)(1 − (1+q²)^(-3/2)), positive at the entry and negative at the
+     exit; `HorizontalAlignment.discontinuities` reports it, and the other junctions are continuous. A turn
+     that is not finite (a length too large for its radius) is infeasible. `tangent_lengths` takes its
+     symmetric closed form only when the entry and exit lengths are equal and their kinds are equal; any other
+     pair uses the general chain.
    - Non-finite or negative lengths, non-finite coordinates, heights or cant, and an applied cant not below
      the base width are infeasible, never evaluated.
+   - Severities: each reason is an error or a warning. An error is infeasible; a warning is built as drawn
+     and carried by the evaluation (`Evaluation.warnings`), named at its PI. Feasibility refuses on errors
+     alone, so an edit or a derivation that only adds warnings is accepted and shows them. The one warning
+     is a cubic parabola past its 24.09 degree limit, where its curvature stops rising monotonically.
    - A PI whose curve and transitions do not fit between its neighbours' curves is **infeasible**:
      - the evaluation reports it and draws nothing past it in a ghost;
      - a commit that would leave it infeasible is refused with the reason ("the curves at PI 4 and PI 5
@@ -57,8 +73,10 @@ it.
    - Overlapping vertical curves are infeasible, like the horizontal case.
 4. **Cant and crossfall.**
    - Per horizontal curve: the applied cant D (mm), or crossfall (%) for a road.
-   - Its ramps follow the curve's transitions by default: the same length, with the shape matching the
-     transition (linear for clothoid and cubic parabola, Bloss for Bloss).
+   - Its ramps follow the curve's transitions by default: the same length. A ramp's shape of None follows
+     the transition at that end: clothoid → linear, Bloss → Bloss, cubic parabola → linear, none → linear.
+     An explicit "linear" or "bloss" overrides the transition. A design whose ramps are all linear keeps no
+     ramp shapes.
    - A ramp may be set explicitly: its length and its shape. An entry ramp starts where the entry transition
      starts, and an exit ramp ends where the exit transition ends. An offset from the transition is not
      modelled in the MVP.
@@ -134,7 +152,9 @@ it.
          about 1e-6 rad between elements, and re-solving each chain exactly changes arc lengths by
          millimetres that accumulate. The cumulative drift is reported separately.
        - A first or last VPI within the station tolerance of the rebuilt start or end snaps to it.
-       - Cant ramps that differ from their transitions are derived as explicit ramps. Collinear lines merge.
+       - Cant ramps that differ from their transitions are derived as explicit ramps. Every derived ramp is written
+  with an explicit shape ("linear" or "bloss", never None), read from the source profile's shape for its
+  interval, and its length is read from the profile's own stations, so it is exact. Collinear lines merge.
        - Inexpressible runs get a direct sentence, such as an arc of 180° or more, a reverse curve with no
          tangent, or two arcs back to back.
      - **Outside it**, for example an element sequence a PI design cannot express: the alignment stays
