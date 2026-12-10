@@ -343,3 +343,20 @@ T-128 map-back warning follows it. The one-alignment gate uses the same format.
    copies only the keys the optimiser returns, so the imported `spiralType` stays. `spiralConst` is read from the
    attribute name `consant` (`readfile.py:412`), which the file does not use, so the array is NaN in the fixture, and
    `curveType` (`readfile.py:427`) is not used by the reader. Neither is needed to rebuild an element.
+
+## Shared engines package (T-170)
+
+`backend/packages/engines` (distribution `coypu-engines`, import `coypu_engines`) holds the two COYPU engine modules:
+`coypu_engines/vehicle_engine.py` (`VehicleCalculator`) and `coypu_engines/geometry_engine.py`
+(`GeometryCalculator`, `AlignmentOptimizer`). They are COYPU v0.4.0 (tag `v0.4.0`, commit `4b295ff`) byte for byte, and
+`backend/tests/test_coypu_engines.py` pins their SHA-256 as the git blobs have it (LF line endings) and hashes the
+files the imported package loads.
+
+- **Inputs and outputs** are the dictionaries the engines already read and write: `LandXML` arrays with two samples per
+  element (start and end), `settingsData` and the per-vehicle settings. Stations are kilometres in `LandXML`, speeds km/h,
+  cant and cant deficiency millimetres, curvature 1/m. The `stationSpeed*` and `speedLimits*` keys carry the
+  permissible-speed profiles, and the `kinematics*_<vehicle>` arrays the eight `KINEMATICS_RESULT_KEYS`.
+- **Builder's domain does not import the package** in T-170 A. T-170 B decides where the adapter from `Alignment`,
+  catalogue and stops to these dictionaries lives, and back to `KinematicsRun`.
+- **A change to either module** needs the COYPU equivalence gate to show zero differences on the same inputs, and the
+  pinned hashes change in the same commit (see the package README).

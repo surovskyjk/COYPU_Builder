@@ -13,10 +13,12 @@ dependencies = [
   "msgspec>=0.19",
   "websockets>=14",
   "coypu-params",
+  "coypu-engines",
 ]
 
 [tool.uv.sources]
 coypu-params = { path = "packages/params", editable = true }
+coypu-engines = { path = "packages/engines", editable = true }
 
 [project.optional-dependencies]
 gis = ["rasterio>=1.4", "OWSLib>=0.32", "shapely>=2.1", "pyshp>=3.1", "requests>=2.32", "pillow>=11", "defusedxml>=0.7.1", "laspy[lazrs]>=2.5"]
@@ -50,6 +52,8 @@ filterwarnings = ["error::DeprecationWarning:coypu_builder.*"]
 line-length = 110
 target-version = "py313"
 src = ["src", "tests", "../tools"]
+# The two COYPU engine modules are byte-identical to COYPU v0.4.0 and change only with a proven-equal result
+extend-exclude = ["packages/engines/src/coypu_engines/vehicle_engine.py", "packages/engines/src/coypu_engines/geometry_engine.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "NPY", "PLE2502"]  # PLE2502: no bidi control

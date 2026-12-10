@@ -1,0 +1,18 @@
+[project]
+name = "coypu-engines"
+version = "0.4.0"
+description = "COYPU's vehicle engine and permissible-speed and cant design, shared by COYPU and COYPU Builder."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.13"
+dependencies = [
+  "numpy>=2.4.2,<3",
+  "pyclothoids>=0.2.0,<0.3",
+]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/coypu_engines"]

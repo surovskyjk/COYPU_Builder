@@ -148,6 +148,7 @@ name = "coypu-builder-backend"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "coypu-engines" },
     { name = "coypu-params" },
     { name = "msgspec" },
     { name = "networkx" },
@@ -185,6 +186,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "coypu-engines", editable = "packages/engines" },
     { name = "coypu-params", editable = "packages/params" },
     { name = "defusedxml", marker = "extra == 'gis'", specifier = ">=0.7.1" },
     { name = "ifcopenshell", marker = "extra == 'ifc'", specifier = ">=0.8" },
@@ -211,6 +213,21 @@ dev = [
     { name = "pytest", specifier = ">=8.3" },
     { name = "pytest-asyncio", specifier = ">=0.25" },
     { name = "ruff", specifier = ">=0.9" },
+]
+
+[[package]]
+name = "coypu-engines"
+version = "0.4.0"
+source = { editable = "packages/engines" }
+dependencies = [
+    { name = "numpy" },
+    { name = "pyclothoids" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "numpy", specifier = ">=2.4.2,<3" },
+    { name = "pyclothoids", specifier = ">=0.2.0,<0.3" },
 ]
 
 [[package]]
@@ -634,6 +651,33 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/f9/e2/3e91f31a7d2b083fe6ef3fa267035b518369d9511ffab804f839851d2779/pluggy-1.6.0.tar.gz", hash = "sha256:7dcc130b76258d33b90f61b658791dede3486c3e6bfb003ee5c9bfb396dd22f3", size = 69412, upload-time = "2025-05-15T12:30:07.975Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/54/20/4d324d65cc6d9205fabedc306948156824eb9f0ee1633355a8f7ec5c66bf/pluggy-1.6.0-py3-none-any.whl", hash = "sha256:e920276dd6813095e9377c0bc5566d94c932c33b27a3e3945d8389c374dd4746", size = 20538, upload-time = "2025-05-15T12:30:06.134Z" },
+]
+
+[[package]]
+name = "pybind11"
+version = "3.1.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/76/f3/95b0f40b31df41dbfe6bb0857419c9442c15839cbac4796f1c26ae0b6081/pybind11-3.1.0.tar.gz", hash = "sha256:a1cc06b524ab3edca51f8ad3895f9c4fa20b8b19283173dff4ae781449dc9639", size = 603746, upload-time = "2026-08-06T23:33:00.675Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/33/fd/8762f7ee3e4e4be6d1d846cffb4916dd9bb02b2f800d3603718a0efe494c/pybind11-3.1.0-py3-none-any.whl", hash = "sha256:b8488090f8acffbcb6b5d6a85571a6827a0a2981ffb75e5a0b27b87c4a6b7dd0", size = 319402, upload-time = "2026-08-06T23:32:59.047Z" },
+]
+
+[[package]]
+name = "pyclothoids"
+version = "0.2.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pybind11" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/66/ea/90db9100deb73e2c6a822071fc47853a7da92cc6ee2e15768c9983b76443/pyclothoids-0.2.0.tar.gz", hash = "sha256:47abbd123e14120c199078b760e51b633f8c067ad8189619bf97884608a3d08a", size = 134716, upload-time = "2025-04-08T01:20:08.036Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/04/d4/533921e07ede21e5345bc2dea3f46e276e19897e683ea61723709a2614fa/pyclothoids-0.2.0-cp313-cp313-macosx_10_13_x86_64.whl", hash = "sha256:927c34e2fb2a09c7b710b17ec03c5813ed00fd2ba09cf4850f843da40e14b427", size = 266931, upload-time = "2025-05-11T16:59:53.431Z" },
+    { url = "https://files.pythonhosted.org/packages/c3/25/84f427c79d5e611a6c429c779e95b330b83038ef5fbce1891bc9f9e6fc60/pyclothoids-0.2.0-cp313-cp313-manylinux_2_17_i686.manylinux2014_i686.whl", hash = "sha256:122e815e15620b7303a7ff4185e88c6fb4b3d1592873dce612a0f0f394df636c", size = 3555224, upload-time = "2025-05-11T16:59:55.462Z" },
+    { url = "https://files.pythonhosted.org/packages/90/16/bd14790e858a4f1646eb8bae2f13aff7e655b47d61454d15d272e21bae96/pyclothoids-0.2.0-cp313-cp313-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:0fbfb84d700e65be6d73bc6abc6329dfddcba7d11b60725dcf632daed4e6fa42", size = 3705848, upload-time = "2025-05-11T16:59:57.751Z" },
+    { url = "https://files.pythonhosted.org/packages/78/da/7adc1b5b23d5946e3512e3775d165b490ecb9b053636e8e56222be3f59a5/pyclothoids-0.2.0-cp313-cp313-musllinux_1_2_i686.whl", hash = "sha256:0e904f3011cebc47e4972dcec09a60fb5148512480f00f7d07f4e1a08049c026", size = 4573155, upload-time = "2025-05-11T16:59:59.578Z" },
+    { url = "https://files.pythonhosted.org/packages/78/84/a58ab5ca4a27bf877db59f5f79493204340e9f43a387cb109817f82d83f4/pyclothoids-0.2.0-cp313-cp313-musllinux_1_2_x86_64.whl", hash = "sha256:9cae4d667b5be4835ba7eee01dbdc89292f3c00140e1790e0f32e1d909e0d7f0", size = 4557334, upload-time = "2025-05-11T17:00:01.906Z" },
+    { url = "https://files.pythonhosted.org/packages/ca/69/fa147e70cefe79ec3fd935530a300db21738ae19c53f8cb00eac36315241/pyclothoids-0.2.0-cp313-cp313-win32.whl", hash = "sha256:e55bd5fbbd7da8cb78709a6ac8d34b66a15af5f34b142a7e6600abc88d5e73a6", size = 112806, upload-time = "2025-05-11T17:00:03.064Z" },
+    { url = "https://files.pythonhosted.org/packages/01/a6/318f5bbdc55b9b449579f2ebc0bf44370aa565d77807539c05f44d0c690d/pyclothoids-0.2.0-cp313-cp313-win_amd64.whl", hash = "sha256:5e133a4d1a959e3288ca28689c3fba47f00fef92bc3a913ce7499300f5d0b1d8", size = 125356, upload-time = "2025-05-11T17:00:04.339Z" },
 ]
 
 [[package]]
