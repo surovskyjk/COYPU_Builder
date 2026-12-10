@@ -1,0 +1,179 @@
+# ADR 0015 — Alignment design by PI and VPI
+
+Status: accepted (2026-12-10). It follows the Phase 2 definition's D3, D4, D12, D23, D34, D35, D42 and D43, and
+ADR 0013's editing model.
+
+## Context
+
+Builder authors alignments itself (D3). The user chose:
+- PI-based horizontal design (D12): a tangent polygon whose PIs carry a radius and its transitions;
+- VPIs with circular vertical curves by radius;
+- cant designed per curve, with ramps;
+- the three transition and ramp types of D23;
+- one alignment per track (D4).
+
+The domain's LRS stays continuous absolute metres, and chainage breaks are a labelling layer (D42). An
+imported alignment stays recorded, and editing it creates a derived design (D43). The same tools serve roads,
+with crossfall in place of cant (D35).
+
+Today an `Alignment(H, V, cant)` is an evaluated element chain. `lrs`, frames, meshes and goldens build on
+it.
+
+## Decision
+
+1. **`AlignmentDesign` is the source of truth for an authored alignment, and it evaluates to the existing
+   `Alignment`.**
+   - Nothing downstream of `Alignment` changes: `lrs`, `frames()`, frame tables, meshes, goldens.
+   - It lives in the `design` package.
+   - Evaluation is pure and deterministic: the same design always gives a bit-identical `Alignment`.
+2. **Horizontal: an ordered list of PIs.**
+   - The first and last PIs are the start and end points.
+   - Each inner PI holds:
+     - its position (E, N);
+     - a radius R. The evaluator accepts an angle point with no radius; refusing one for rail modes, or
+       allowing it for service roads, is the rule pack's check;
+     - an entry and an exit transition, each with a type (none, clothoid, cubic parabola, Bloss) and a
+       length;
+     - locks: the position, R, and the transition lengths.
+   - Evaluation builds tangent → transition → arc → transition → tangent per PI with the exact elements of
+     the kernel. It solves each PI's tangent lengths in closed form from each transition's end vector and end
+     heading, so one formula serves every transition type. The heading a transition turns comes from the
+     element, never from L/(2R), which holds only for the clothoid and Bloss.
+   - Non-finite or negative lengths, non-finite coordinates, heights or cant, and an applied cant not below
+     the base width are infeasible, never evaluated.
+   - A PI whose curve and transitions do not fit between its neighbours' curves is **infeasible**:
+     - the evaluation reports it and draws nothing past it in a ghost;
+     - a commit that would leave it infeasible is refused with the reason ("the curves at PI 4 and PI 5
+       overlap by 23.4 m").
+3. **Vertical: VPIs.**
+   - Each VPI holds its station and height, with a vertical curve by radius at each inner VPI.
+   - The curve is the kernel's vertical curve: the parabola of length L = R·|g2 − g1| tangent to both
+     grades. That is LandXML's and the importer's convention, so design and import agree exactly. Against a
+     true circle it differs by at most 0.8 mm in height and 0.11 m in extent, for |g| ≤ 6 % and R ≥ 500 m.
+     A true circle would need the kernel, the importer and the goldens to change together.
+   - A VPI keeps a kind label (circular or parabolic) for exchange; evaluation is the same for both.
+   - VPI stations are absolute metres on the design's own horizontal. When the horizontal's length changes,
+     a VPI is kept at its station or by proportional mapping inside the changed span (decision 6).
+   - Overlapping vertical curves are infeasible, like the horizontal case.
+4. **Cant and crossfall.**
+   - Per horizontal curve: the applied cant D (mm), or crossfall (%) for a road.
+   - Its ramps follow the curve's transitions by default: the same length, with the shape matching the
+     transition (linear for clothoid and cubic parabola, Bloss for Bloss).
+   - A ramp may be set explicitly: its length and its shape. An entry ramp starts where the entry transition
+     starts, and an exit ramp ends where the exit transition ends. An offset from the transition is not
+     modelled in the MVP.
+   - The pivot follows ADR 0006 and CLAUDE.md: `lrs.frames` stays the one place the roll is applied.
+   - Cant is a magnitude, tilting towards the inside of the curve, as `CantProfile` stores it. Negative
+     cant is refused. Reverse cant (turnouts in canted track, Phase 3) will need a signed value in
+     `CantProfile` and in `lrs.frames` first, for example positive towards the inside and
+     roll = −sign(κ)·sign(D)·asin(|D|/base). That change belongs to ADR 0006 and this ADR together, and
+     the design layer follows it, never the other way round.
+   - A road's rotation axis comes from its rule pack (open question O10).
+5. **Chainage breaks** are a list of (absolute station, back value, ahead value) on the design.
+   - They map absolute metres to displayed km for every label, readout, drawing and export (D42).
+   - LandXML and IFC carry them.
+   - Inside the domain, stations stay absolute.
+6. **An edit is span-local, with a station shift beyond.**
+   - The changed span [s0, s1] is tight: from the earliest to the latest curve start and curve end, before and
+     after the edit, of the curves that actually change.
+     - A radius or transition change at PI k spans only PI k's curve.
+     - Moving a VPI changes the grades on both sides of it, so the span runs from the previous VPI's curve
+       start to the next VPI's curve end.
+     - A vertical-radius change at VPI k spans only that vertical curve, the wider of its old and new extent.
+   - **The ends.** The first straight runs from the alignment start to the first curve, and the last straight
+     from the last curve to the end. The profile extrapolates its first and last grades beyond the first and
+     last VPI.
+     - An edit that turns the first straight spans from the alignment start: moving PI 0 or PI 1, or
+       inserting or deleting at index 1.
+     - An edit that turns the last straight spans to the alignment end, the same way.
+     - An edit that changes the first grade (VPI 0 or VPI 1) spans from the alignment start when VPI 0 lies
+       after it.
+     - An edit that changes the last grade spans to the alignment end when the last VPI lies before it.
+   - The span includes the profile's consequences. When a horizontal edit moves VPIs inside the span, the span
+     reaches back to the curve start of the last VPI before s0, and on to the curve end of the first VPI
+     beyond s1. The end rules above then apply to the VPIs it reaches.
+   - The span is topological, not a comparison of values: it may include stations whose values happen to be
+     unchanged, as on a flat profile, but it never excludes a station whose value changes.
+   - Outside the span, everything keeps its geometry: position, height and cant at stations shifted by Δ,
+     the change in length.
+   - A commit result (ADR 0013) reports, per alignment:
+     - the changed span before and after;
+     - Δ.
+
+     The client replaces the span of its frame table and shifts the tail's stations by Δ, rather than
+     refetching the tail.
+   - **Downstream LRS anchors** (D29), such as VPIs, objects and junctions beyond s1, have Δ added to their
+     stations, so they stay where they are on the ground.
+   - **Anchors inside the span**, including an anchor exactly at s1 such as the end VPI, map
+     proportionally: s′ = s0 + (s − s0)·(s1′ − s0)/(s1 − s0).
+     - The mapping keeps the order, is continuous with the tail's shift, and moves no anchor by more than
+       |Δ|, so it never refuses a feasible edit. Keeping stations and clamping was rejected: clamped anchors
+       can coincide.
+     - An anchor that the edit moved by more than its tolerance is flagged as an issue for review (the
+       session's check, from the stations before and after).
+   - Chainage breaks follow the same rules: beyond s1 they shift by Δ, and inside the span they map
+     proportionally.
+   - **Displayed km downstream** can be kept: the edit may add a chainage break at s1′, whose back value is
+     the displayed chainage there and whose ahead value is the displayed chainage s1 had before the edit.
+     It is an option on the tool, on by default for an edit of an existing line and off for a new design.
+     This is the familiar station equation.
+   - An edit takes the committed evaluation as its base and returns the new evaluation with the design and
+     the span, so a preview costs one span evaluation.
+7. **Derived designs from imports (D34, D43).**
+   - An imported `Alignment` (LandXML, IFC, COYPU) stays recorded as its source. Editing it first derives
+     an `AlignmentDesign`:
+     - the tangents from its line elements;
+     - each curve's R and transitions from its arc and spiral elements;
+     - the PIs from intersecting the tangents;
+     - the VPIs from the profile's grade lines;
+     - the cant from its cant rows.
+   - The derivation re-evaluates and compares the result with the import at dense samples.
+     - **Within tolerance** (1 mm in position; 0.1 mm in height; in station, 1 mm plus 1e-7 of the distance
+       from the start): the design is exact for practical purposes, and editing proceeds.
+       - The station allowance grows with length because imported files are rarely consistent to better than
+         about 1e-6 rad between elements, and re-solving each chain exactly changes arc lengths by
+         millimetres that accumulate. The cumulative drift is reported separately.
+       - A first or last VPI within the station tolerance of the rebuilt start or end snaps to it.
+       - Cant ramps that differ from their transitions are derived as explicit ramps. Collinear lines merge.
+       - Inexpressible runs get a direct sentence, such as an arc of 180° or more, a reverse curve with no
+         tangent, or two arcs back to back.
+     - **Outside it**, for example an element sequence a PI design cannot express: the alignment stays
+       source-driven. The tool says which elements could not be represented, and a later element-chain
+       editor (Phase 5) handles it.
+   - A golden pins the Kralupy derivation.
+   - A re-import of the source gives a change report against the design: accept per element, or ignore.
+8. **Derived tracks (D4).** A track derived from a reference keeps the reference's id and a spacing rule:
+   - a constant offset;
+   - widening in curves from the rule pack;
+   - local overrides by station range.
+
+   It is regenerated when the reference changes, and it is an `AlignmentDesign` of its own with its own
+   LRS.
+9. **Ghost readouts (I2)** are computed by the preview, not by kinematics:
+   - length, angle, R, A, gradient;
+   - the permitted speed: from R, the applied cant and the rule pack's cant deficiency limit,
+     v = sqrt(R · (D + I) / 11.8) in km/h with D and I in mm;
+   - and its conflicts with the rule pack.
+
+   COYPU's exact speeds come from the background run (D13, D55).
+10. **Exchange.** The writer of LandXML (T-169) and later IFC 4.3 export the evaluated elements, plus the PI
+    and VPI design where the format can carry it: LandXML's `<CoordGeom>` elements with `<PI>` data, and
+    `<ProfAlign>` `<PVI>` with `<CircCurve>`.
+
+## Alternatives rejected
+
+- **An element-chain editor first.** It is precise, but slow to design with. The user chose PIs (D12). It
+  stays the Phase 5 fallback for imports a PI design cannot express.
+- **Downstream objects keep their absolute stations** after an edit. They would slide along the track by Δ,
+  so a platform 5 km away would move because of a curve near the start.
+- **Restationing the whole alignment** after every edit, with no Δ. Every downstream frame table and anchor
+  would be rebuilt, which breaks the 300 ms commit (D32).
+
+## Consequences
+
+- `design` gains `AlignmentDesign`, its evaluator, its feasibility checks and its derivation from an
+  `Alignment`.
+- The protocol gains the span-and-Δ delta, the preview and the design commands, and `document` gains its
+  table.
+- The kernel needs a fast PI solver for each transition type. The Bloss solver is the slowest, and must fit
+  the 16 ms preview budget for a 2 km span.

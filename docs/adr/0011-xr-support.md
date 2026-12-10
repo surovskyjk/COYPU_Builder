@@ -4,6 +4,12 @@ Status: decisions 1–5 accepted for Phase 4 by the user (2026-11-27). The targe
 as PC VR (Quest Link, Air Link, or Virtual Desktop), and XR stays in Phase 4. The seams under "Now" are
 adopted for M4.
 
+**Amended 2026-12-10 (the Phase 2 definition, D16 and D49):**
+- VR is review-only in the advanced MVP: cab ride, walkthrough with teleport, a table-top model, measuring,
+  and markups that become BCF issues.
+- It lands in P4.M4, together with the floating origin and ADR 0004's base-point rebasing.
+- Decisions 1–5 stand. Editing in VR and a standalone headset are Phase 5 backlog.
+
 ## Context
 
 The user asked for VR support to be considered. The roadmap already names it as Phase 4, "Immersion":

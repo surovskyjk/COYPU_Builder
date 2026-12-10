@@ -1140,3 +1140,85 @@ One defect, present in B1 since the report gained tabs, must be fixed before the
 
      Run it at 1600 × 900 and 1280 × 720, in both presets.
 2. **Accepted.** The hovered band is faint (`#f0f5fc` in Engineering), but legible and the weakest of three cues by design.
+
+## Part B2 launch notes (architect, 2026-12-09)
+
+**Base.** Part B2 starts on main `2ad1069` (B1 landed), plus A2's backend as it stands after A2's fix round 4.
+- A2's wire contract is final: `SourceSummary.unavailable_reason` and `SourceSummary.fetched_at`.
+- If A2's re-review leads to another fix round, the architect relays any change that reaches the wire.
+
+**Scope**
+- **The Part B contract items:**
+  - Re-import… for provider sources;
+  - unavailable sources (F60);
+  - the snapshot date.
+- **Acceptance criteria:**
+  - Part B 3 and 4;
+  - Part B 1 for a provider source, through unit tests with a fake `Backend`. No test reaches the network.
+- **The B1 note** for the 1280 polish pass (decision 5).
+- **F88**, the Data sources popover's sizing (decision 6).
+
+**Decisions for B2**
+1. **The provider's server on the wire.** This is a minimal backend edit, the only one B2 makes beyond decision 3.
+   - `ImportFormatProviderDTO` gains `server: str`: the scheme and host of the service the provider fetches from, taken from the provider's own allow-listed host.
+   - It is `""` for `osm-overpass`, whose server is the user's Settings choice.
+   - No host or allow-list entry is added, and nothing else is exposed. Regenerate `docs/protocol/ipc.md`.
+2. **Re-import… for a provider source.**
+   - **Which rows.** Every source whose origin is a provider gets "Re-import…" in Layers: the context providers and the terrain providers.
+   - **The confirmation.** A preset-themed confirmation says "Fetch today's data for '<name>' from <server>?". It also shows a line naming the area as the stored query states it, for example the corridor envelope and its buffer, and the sentence "The project keeps its current data until the new data arrives."
+     - The buttons are Fetch and Cancel. Escape cancels.
+     - For `osm-overpass`, <server> is the scheme and host of the Overpass server in Settings.
+     - If Settings has no valid Overpass server, the confirmation says so and offers "Open Settings…" in place of Fetch.
+   - **The query.**
+     - The query is the source's stored query, from `source.get` (`origin.query`, canonical JSON). It is parsed as untrusted input: a size cap, and it must be an object.
+     - It is sent back unchanged. The only addition is the Overpass endpoint from Settings, which is never logged or stored, and shown only as scheme and host.
+     - The client never edits the area.
+   - **The run.** The import dialog then runs in re-import mode, as for files in B1, ending in the result, the change report and the status line.
+     - A service error (a 4xx, a 5xx or a timeout) shows in the result step with the provider's message, and the source stays as it was.
+     - B1's guard against a second import applies.
+3. **Unavailable sources (F60).**
+   - **The Layers row** of an unavailable source:
+     - its text is greyed with the preset's secondary text colour, still at least 4.5:1 on the panel;
+     - "unavailable" follows the name;
+     - its reason is the row's tooltip;
+     - its eye toggle is disabled;
+     - Re-import… stays enabled;
+     - Changes… follows `source.changes`.
+   - **The Inspector's source card** shows the reason in full, so it can be reached without a pointer.
+   - **After every re-import** the client reads `project.info` again and replaces the project warnings, so a repaired source's warning is gone.
+     - Check where the backend keeps that warning. If it is in the source's own open warnings (`SourceEntry.raised_on_open`), the re-import already drops it.
+     - If it is in the project's (`open_warnings`), make the minimal backend change that ties it to the source, and report it. In either case add a backend test: a re-import that repairs an unavailable source drops the warning from `project.info`.
+4. **The snapshot date.**
+   - A provider source with `fetched_at` shows "<provider> data of <date>" in its Layers row's tooltip and in the Inspector's source card, for example "OSM data of 2026-12-06".
+   - The date is the UTC date. The tooltip adds the time with "UTC".
+   - A `fetched_at` the client cannot parse shows no date. It is untrusted input.
+5. **The 1280 polish.** A fly-to from the report frames its target in the part of the view the report leaves free, not under the report.
+   - After a fly-to, at 1280 × 720 and 1600 × 900 in both presets, the target's screen position lies outside the report window and inside the view.
+   - The camera hold of B1 is unchanged.
+6. **F88.** The Data sources popover is sized after a layout pass, as B1's windows are, and opens with all its entries showing up to the view's share.
+   - A test with six entries, in both presets.
+
+**Tests and evidence**
+- **Unit tests,** with a fake `Backend`:
+  - the provider confirmation, including the Overpass and no-server cases;
+  - the query sent unchanged, with the endpoint added only for Overpass;
+  - the service-error path;
+  - the unavailable row's look, tooltip and toggles;
+  - the warning refresh;
+  - the date, including a bad `fetched_at`;
+  - the fly-to framing;
+  - the popover.
+- **One real-backend integration test,** with no network: a project holding a provider source saved before A2, with no cache copies, opens with the source greyed out with its reason. The test builds the file through the backend's own writer from the worktree's venv, outside the repository.
+- **Windowed shots, viewed:**
+  - the confirmation in both presets, an ordinary provider and Overpass;
+  - an unavailable source in Layers and in the Inspector;
+  - a snapshot date;
+  - the fly-to framing at 1280 × 720;
+  - the popover.
+- **Mutants** for the query passthrough, the endpoint, the greyed row, the warning refresh, the date parse and the framing.
+
+**Security notes for the commit request**
+- The client sends back a query it read from the backend, unchanged.
+- The Overpass endpoint comes only from Settings, is never logged or stored, and is shown as scheme and host.
+- `server` exposes only the provider's existing allow-listed host.
+- No new host, and no allow-list change.
