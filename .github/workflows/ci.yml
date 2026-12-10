@@ -10,6 +10,7 @@ jobs:
     name: backend (pytest, ruff)
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest]
     defaults:
@@ -31,6 +32,8 @@ jobs:
     name: client (Godot headless gdUnit4 tests, ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
+      # Each OS reports its own verdict: a failure on one must not cancel the other.
+      fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest]
     steps:
@@ -46,7 +49,14 @@ jobs:
       # Builds client/.godot/global_script_class_cache.cfg (editor-only step). Without it, headless
       # scripts referencing cross-file `class_name` types (IpcEnvelope, IpcWebSocketClient, ...) fail
       # to parse with "Could not find type X in the current scope".
-      - run: godot --headless --editor --path client --quit
+      #
+      # bash on every OS: setup-godot links `godot` without an extension, which PowerShell treats as a document
+      # and returns from at once, so the cache was never built on Windows. The check fails this step, not the
+      # suites, when the cache is missing.
+      - shell: bash
+        run: |
+          godot --headless --editor --path client --quit
+          test -s client/.godot/global_script_class_cache.cfg
       # T-160: the suites run through tools/run_client_tests.py, which gives this run its own user:// and
       # per-user folders (COYPU_BUILDER_HOME), and a 60 s backend port wait. gdUnit4's exit code, passed through
       # by the runner, fails the job on any test failure; the runner adds the headless flag gdUnit4 requires.
