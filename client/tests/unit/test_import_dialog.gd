@@ -2412,7 +2412,7 @@ func _assert_inside_scroll(scroll: ScrollContainer, row: Control, where: String)
 
 ## Review fix 2 (F7): the footer's refusal takes the error colour of each theme preset, as the inspect error does.
 func test_the_footer_refusal_uses_the_error_colour_of_each_preset() -> void:
-	for path: String in ["res://ui/theme/engineering_theme.tres", "res://ui/theme/sandbox_theme.tres"]:
+	for path: String in ["res://addons/coypu_shell/ui/theme/engineering_theme.tres", "res://addons/coypu_shell/ui/theme/sandbox_theme.tres"]:
 		var theme := load(path) as Theme
 		var backend := _backend_with_inspect(_las_report("EPSG:5514"))
 		var dialog := _dialog(backend)

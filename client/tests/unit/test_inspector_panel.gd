@@ -5,9 +5,9 @@ extends GdUnitTestSuite
 ## goes through Input.parse_input_event (T-143 amendment 3). The one signal emitted by hand is the removal dialog's `confirmed`, which
 ## the test emits in place of its OK button, so the dialog's own handler runs; the cancel and the remove paths reach the dialog by input.
 
-const _SHELL_SCENE := "res://ui/shell/ui_shell.tscn"
-const _THEME := "res://ui/theme/engineering_theme.tres"
-const _SANDBOX_THEME := "res://ui/theme/sandbox_theme.tres"
+const _SHELL_SCENE := "res://addons/coypu_shell/ui/shell/ui_shell.tscn"
+const _THEME := "res://addons/coypu_shell/ui/theme/engineering_theme.tres"
+const _SANDBOX_THEME := "res://addons/coypu_shell/ui/theme/sandbox_theme.tres"
 const _ALIGNMENT_1 := {"alignment_id": "al-1", "name": "Kralupy line", "mode": "heavy_rail", "station_start": 0.0,
 	"station_end": 18184.97, "length": 18184.97, "warnings": [], "profile_idealised": false}
 const _ALIGNMENT_2 := {"alignment_id": "al-2", "name": "", "mode": "light_rail_tram", "station_start": 0.0,

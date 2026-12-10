@@ -4,7 +4,7 @@ extends GdUnitTestSuite
 ## which runs in the scene's [method Node._enter_tree]; and the Rendering rows of Settings, clicked with real input. The root window's
 ## own draw mode is never changed.
 
-const _SHELL_SCENE := "res://ui/shell/ui_shell.tscn"
+const _SHELL_SCENE := "res://addons/coypu_shell/ui/shell/ui_shell.tscn"
 const _MAIN := preload("res://scene/main.gd")
 const _SETTINGS_PATH := "user://t144a_view_%d_%d.cfg"
 

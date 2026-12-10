@@ -15,7 +15,7 @@ const _POLL_STEP_SEC := 0.05
 const _COYPU_FIXTURE_RELATIVE_PATH := "../backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu"
 const _MAX_RESPONSE_BYTES := 8 * 1024 * 1024  # task_121 AC8 / F17
 const _MAX_METADATA_BYTES := 64 * 1024  # task_121 F18 AC1
-const _CORRIDOR_SCRIPT_PATH := "res://scene/track/track_corridor.gd"
+const _CORRIDOR_SCRIPT_PATH := "res://addons/coypu_viewport/scene/track/track_corridor.gd"
 ## A chunk length at which the retired `ceil(span / 250)` client formula would stop 18 chunks short (F18).
 const _TRUNCATION_PROOF_CHUNK_LENGTH_M := 200.0
 const _KRALUPY_CHUNKS := 73

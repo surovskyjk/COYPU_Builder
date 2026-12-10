@@ -4,7 +4,7 @@ extends GdUnitTestSuite
 ## seam (no process is started), the pickers and the reload are replaced (the reload is never the real one), and every settings
 ## file goes to a test-only path under `user://`, removed afterwards.
 
-const _SHELL_SCENE := "res://ui/shell/ui_shell.tscn"
+const _SHELL_SCENE := "res://addons/coypu_shell/ui/shell/ui_shell.tscn"
 const _MAIN_SCRIPT := "res://scene/main.gd"
 const _ABSOLUTE_PROJECT := "user://t145_unit_project.coypub"
 const _ENGINEERING_LABEL_WIDTH := 1280.0
@@ -1250,7 +1250,7 @@ func test_removing_a_recent_entry_persists() -> void:
 
 ## The backend's instance leaves the tree while READY: it reports DISCONNECTED (decision 1, the safety net).
 func test_a_backend_that_leaves_the_tree_while_ready_reports_disconnected() -> void:
-	var second: Node = load("res://core/backend.gd").new()
+	var second: Node = load("res://addons/coypu_core/core/backend.gd").new()
 	add_child(second)
 	second.set("_state", Backend.State.READY)
 	var states: Array[int] = []

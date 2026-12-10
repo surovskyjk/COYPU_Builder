@@ -4,9 +4,9 @@ extends GdUnitTestSuite
 ## focus of the controls, and the empty state. The panel runs against a scripted source seam ([Session.set_source_request_override]);
 ## the shell tests push their keys through the viewport, as the timeline tests do.
 
-const _SHELL_SCENE := "res://ui/shell/ui_shell.tscn"
-const _THEME := "res://ui/theme/engineering_theme.tres"
-const _SANDBOX_THEME := "res://ui/theme/sandbox_theme.tres"
+const _SHELL_SCENE := "res://addons/coypu_shell/ui/shell/ui_shell.tscn"
+const _THEME := "res://addons/coypu_shell/ui/theme/engineering_theme.tres"
+const _SANDBOX_THEME := "res://addons/coypu_shell/ui/theme/sandbox_theme.tres"
 const _RUN_ID := "layers_panel_test_run"
 const _ALIGNMENT_1 := {"alignment_id": "al-1", "name": "Kralupy line", "mode": "heavy_rail", "station_start": 0.0,
 	"station_end": 18184.97, "length": 18184.97, "warnings": [], "profile_idealised": false}

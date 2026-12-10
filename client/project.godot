@@ -18,10 +18,10 @@ config/features=PackedStringArray("4.7", "Forward Plus")
 
 [autoload]
 
-Origin="*res://core/origin.gd"
-EventBus="*res://core/event_bus.gd"
-Backend="*res://core/backend.gd"
-Session="*res://core/session.gd"
+Origin="*res://addons/coypu_core/core/origin.gd"
+EventBus="*res://addons/coypu_core/core/event_bus.gd"
+Backend="*res://addons/coypu_core/core/backend.gd"
+Session="*res://addons/coypu_core/core/session.gd"
 
 [display]
 

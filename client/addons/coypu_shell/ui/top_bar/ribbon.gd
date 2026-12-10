@@ -1,0 +1,497 @@
+class_name Ribbon
+extends PanelContainer
+## The command strip of the shell (T-140): a ribbon in the Engineering style, one floating top bar in the
+## Sandbox style. Both are this one node built from one command list ([method default_commands]); only
+## [method set_compact] differs (icon beside a short label, no group captions).
+##
+## A group appears only once a task has put a command in it. The File group (T-145 B) is the first: New, Open, Save, Save As,
+## Open run and Recent, labelled in the Engineering ribbon, which must fit 1280 px with 24 px to spare. A label's tooltip carries
+## its full name (`full`). Adding a command is adding one dictionary to the list.
+##
+## A command with `"route": &"shell"` takes its shortcut from [UiShell], which decides when it may fire (not while a text
+## field or a dialog has the focus); its button carries no [Shortcut] of its own. `"icon_only"` commands show only their icon
+## in the compact (Sandbox) style, with the tooltip.
+##
+## Every command carries a tooltip and a keyboard shortcut taken from an input action in `project.godot`
+## (rebindable there); the tooltip prints the key. The ribbon owns no behaviour: pressing a button emits
+## [signal command_invoked] and [UiShell] routes it. The camera buttons are a toggle group that follows
+## [method set_camera_mode] (the shell calls it from [signal EventBus.camera_changed], so a key press shows
+## up here too).
+
+signal command_invoked(id: StringName)
+## The Mode menu chose `mode` (a [ViewState] mode). The shell sets [Session.view] and keeps the user's choice (T-144 A).
+signal view_mode_chosen(mode: StringName)
+## The Mode menu chose a Diagnostics quantity or scale (T-144 C).
+signal view_quantity_chosen(quantity: StringName)
+signal view_scale_chosen(scale: StringName)
+
+const ICON_DIR := "res://addons/coypu_shell/assets/icons/"
+
+## The File group (T-145 B) is the first group. Its id is [constant FILE_GROUP], so that T-143 can add a Project group.
+const FILE_GROUP := &"file"
+const GROUP_ORDER: Array[StringName] = [FILE_GROUP, &"import", &"corridor", &"view", &"app"]
+const GROUP_TITLES := {
+	FILE_GROUP: "File", &"import": "Import", &"corridor": "Corridor", &"view": "View", &"app": "Application",
+}
+
+const CMD_FILE_NEW := &"file.new"
+const CMD_FILE_OPEN := &"file.open"
+const CMD_FILE_SAVE := &"file.save"
+const CMD_FILE_SAVE_AS := &"file.save_as"
+const CMD_FILE_OPEN_RUN := &"file.open_run"
+const CMD_FILE_RECENT := &"file.recent"
+const CMD_IMPORT_SOURCES := &"import.sources"
+const CMD_EXPORT_ENVELOPE := &"corridor.export_envelope"
+const CMD_CAMERA_ORBIT := &"view.camera_orbit"
+const CMD_CAMERA_WAYSIDE := &"view.camera_wayside"
+const CMD_CAMERA_CAB := &"view.camera_cab"
+const CMD_VIEW_MODE := &"view.mode"
+const CMD_SOURCE_BOUNDARIES := &"view.source_boundaries"
+const CMD_SETTINGS := &"app.settings"
+
+## The Mode menu's mode items, in order, which V cycles through too (Realistic, Wireframe, X-ray, Diagnostics; T-144 A to C).
+const VIEW_MODE_ITEMS: Array[StringName] = [ViewState.REALISTIC, ViewState.WIREFRAME, ViewState.XRAY, ViewState.DIAGNOSTICS]
+## The Diagnostics radio groups (T-144 C), under a separator after the modes: what is drawn, then how it is coloured.
+const QUANTITY_ITEMS: Array[StringName] = [ViewState.CURVATURE, ViewState.CANT, ViewState.GRADIENT]
+const QUANTITY_LABELS := {ViewState.CURVATURE: "Curvature", ViewState.CANT: "Cant", ViewState.GRADIENT: "Gradient"}
+const SCALE_ITEMS: Array[StringName] = [ViewState.RAMP, ViewState.LIMITS]
+const SCALE_LABELS := {ViewState.RAMP: "Ramp", ViewState.LIMITS: "Limits"}
+## What follows a Mode label on the button, to show that it opens a menu.
+const MENU_MARK := " ▾"
+
+## camera command id -> CameraManager.Mode value
+const CAMERA_COMMANDS := {
+	CMD_CAMERA_ORBIT: CameraManager.Mode.ORBIT,
+	CMD_CAMERA_WAYSIDE: CameraManager.Mode.WAYSIDE,
+	CMD_CAMERA_CAB: CameraManager.Mode.CAB,
+}
+
+var _commands: Array[Dictionary] = []
+var _buttons := {}                  # command id -> Button
+var _captions: Array[Label] = []
+var _separators: Array[Control] = []
+var _camera_group := ButtonGroup.new()
+var _row: HBoxContainer
+var _compact := false
+var _icon_px := 18
+var _view_mode: StringName = ViewState.REALISTIC
+var _view_quantity: StringName = ViewState.CURVATURE
+var _view_scale: StringName = ViewState.RAMP
+
+
+## The commands this task ships. `action` is the input action that gives the shortcut; `toggle` marks a
+## state button. Later tasks append their own (Open/Save in `file`, and the rest of the groups, ...).
+static func default_commands() -> Array[Dictionary]:
+	return [
+		{
+			"id": CMD_FILE_NEW, "group": FILE_GROUP, "label": "New", "full": "New project…", "short": "New", "icon": "file_new",
+			"action": "shell_new", "route": &"shell", "icon_only": true,
+			"tip": "Close the open project and start an empty one. Unsaved changes are asked about first.",
+		},
+		{
+			"id": CMD_FILE_OPEN, "group": FILE_GROUP, "label": "Open…", "short": "Open", "icon": "file_open",
+			"action": "shell_open", "route": &"shell", "icon_only": true,
+			"tip": "Open a COYPU Builder project file (.coypub). Unsaved changes are asked about first.",
+		},
+		{
+			"id": CMD_FILE_SAVE, "group": FILE_GROUP, "label": "Save", "short": "Save", "icon": "file_save",
+			"action": "shell_save", "route": &"shell", "icon_only": true,
+			"tip": "Save the project to its file. A project never saved asks for a name first.",
+		},
+		{
+			"id": CMD_FILE_SAVE_AS, "group": FILE_GROUP, "label": "Save As…", "short": "Save As", "icon": "file_save_as",
+			"action": "shell_save_as", "route": &"shell", "icon_only": true,
+			"tip": "Save the project to a new .coypub file, which then becomes the project's file.",
+		},
+		{
+			"id": CMD_FILE_OPEN_RUN, "group": FILE_GROUP, "label": "Open run…", "full": "Open a COYPU run…", "short": "Run",
+			"icon": "file_run",
+			"route": &"shell", "icon_only": true,
+			"tip": "Open a COYPU run (.coypu) as a new project and import it. Unsaved changes are asked about first.",
+		},
+		{
+			"id": CMD_FILE_RECENT, "group": FILE_GROUP, "label": "Recent", "full": "Recent files ▸", "short": "Recent",
+			"icon": "file_recent",
+			"route": &"shell", "icon_only": true,
+			"tip": "Reopen one of the last eight project files.",
+		},
+		{
+			"id": CMD_IMPORT_SOURCES, "group": &"import", "label": "Import…", "full": "Import terrain or imagery…", "short": "Import",
+			"icon": "import_sources", "action": "shell_import_sources",
+			"tip": "Import terrain or imagery from files: inspect them, confirm the settings, then import.",
+		},
+		{
+			"id": CMD_EXPORT_ENVELOPE, "group": &"corridor", "label": "Export envelope…", "full": "Export corridor envelope…",
+			"short": "Envelope", "icon": "export_envelope", "action": "shell_export_envelope",
+			"tip": "Write the corridor buffer as GeoJSON or Shapefile, to find terrain and imagery sheets.",
+		},
+		{
+			"id": CMD_CAMERA_ORBIT, "group": &"view", "label": "Orbit", "short": "Orbit", "icon": "camera_orbit",
+			"action": "camera_mode_orbit", "toggle": true,
+			"tip": "Orbit camera: drag to rotate, wheel to zoom, middle-drag to pan.",
+		},
+		{
+			"id": CMD_CAMERA_WAYSIDE, "group": &"view", "label": "Wayside", "short": "Wayside",
+			"icon": "camera_wayside", "action": "camera_mode_wayside", "toggle": true,
+			"tip": "Wayside camera: a fixed observer beside the track that watches the train pass.",
+		},
+		{
+			"id": CMD_CAMERA_CAB, "group": &"view", "label": "Cab", "short": "Cab", "icon": "camera_cab",
+			"action": "camera_mode_cab", "toggle": true,
+			"tip": "Cab camera: the driver's view from the lead car.",
+		},
+		{
+			"id": CMD_VIEW_MODE, "group": &"view", "label": "Realistic", "full": "View mode", "short": "Realistic",
+			"icon": "view_mode", "menu": true, "action": "shell_view_mode", "route": &"shell",
+			"tip": "How the 3D view draws the scene. The panels and the ribbon do not change.",
+		},
+		{
+			"id": CMD_SOURCE_BOUNDARIES, "group": &"view", "label": "Source boundaries", "short": "Sources",
+			"icon": "source_boundaries", "action": "shell_source_boundaries", "check": true,
+			"tip": "Tint each terrain source (ČÚZK DMR 5G, Copernicus, imported files) and draw its edges on the imagery.",
+		},
+		{
+			"id": CMD_SETTINGS, "group": &"app", "label": "Settings…", "short": "Settings", "icon": "settings",
+			"action": "shell_open_settings",
+			"tip": "Interface style and panel translucency.",
+		},
+	]
+
+
+## Whether the shell routes `id`'s shortcut (T-145 B for the File commands, T-144 A for the Mode menu): the button then carries none of
+## its own, and [UiShell] decides when the key may fire.
+static func routed_to_shell(id: StringName) -> bool:
+	for command in default_commands():
+		if command["id"] == id:
+			return command.get("route", &"") == &"shell"
+	return false
+
+
+static func load_icon(icon_name: String) -> Texture2D:
+	var path := ICON_DIR + icon_name + ".svg"
+	if not ResourceLoader.exists(path):
+		return null
+	return load(path) as Texture2D
+
+
+## "Ctrl+E" style text of the first key bound to `action`, or "" when it has none.
+static func shortcut_text(action: String) -> String:
+	if not InputMap.has_action(action):
+		return ""
+	for event in InputMap.action_get_events(action):
+		if event is InputEventKey:
+			var key := event as InputEventKey
+			return key.as_text_keycode() if key.keycode != KEY_NONE else key.as_text_physical_keycode()
+	return ""
+
+
+func _init() -> void:
+	theme_type_variation = &"RibbonBar"
+	mouse_filter = Control.MOUSE_FILTER_STOP
+
+
+func _ready() -> void:
+	if _commands.is_empty():
+		build(default_commands())
+
+
+## (Re)builds the groups from `commands`. Groups with no command are not created.
+func build(commands: Array[Dictionary]) -> void:
+	for child in get_children():
+		child.queue_free()
+	_buttons.clear()
+	_captions.clear()
+	_separators.clear()
+	_commands = commands
+
+	_row = HBoxContainer.new()
+	_row.name = "Groups"
+	_row.add_theme_constant_override(&"separation", 6)
+	add_child(_row)
+
+	var first := true
+	for group in GROUP_ORDER:
+		var members: Array[Dictionary] = []
+		for command in commands:
+			if command["group"] == group:
+				members.append(command)
+		if members.is_empty():
+			continue
+		if not first:
+			var divider := VSeparator.new()
+			_row.add_child(divider)
+			_separators.append(divider)
+		first = false
+		_row.add_child(_build_group(group, members))
+	_apply_compact()
+
+
+func button(id: StringName) -> Button:
+	return _buttons.get(id)
+
+
+func command_ids() -> Array[StringName]:
+	var ids: Array[StringName] = []
+	for command in _commands:
+		ids.append(command["id"])
+	return ids
+
+
+## The `Mode` value of the camera button that is pressed, or -1.
+func pressed_camera_mode() -> int:
+	for id: StringName in CAMERA_COMMANDS:
+		if _buttons.has(id) and (_buttons[id] as Button).button_pressed:
+			return CAMERA_COMMANDS[id]
+	return -1
+
+
+## Shows `mode` (a [enum CameraManager.Mode] value) as the pressed camera button without emitting a command.
+func set_camera_mode(mode: int) -> void:
+	for id: StringName in CAMERA_COMMANDS:
+		if _buttons.has(id):
+			(_buttons[id] as Button).set_pressed_no_signal(CAMERA_COMMANDS[id] == mode)
+
+
+## Shows a check command (such as [constant CMD_SOURCE_BOUNDARIES]) as on or off, without emitting a command.
+func set_checked(id: StringName, on: bool) -> void:
+	if _buttons.has(id):
+		(_buttons[id] as Button).set_pressed_no_signal(on)
+
+
+## Whether a check command is shown as on.
+func is_checked(id: StringName) -> bool:
+	return _buttons.has(id) and (_buttons[id] as Button).button_pressed
+
+
+## Compact: one row of icon and short label, no group captions (the Sandbox top bar).
+func set_compact(compact: bool) -> void:
+	_compact = compact
+	_apply_compact()
+
+
+func set_icon_size(px: int) -> void:
+	_icon_px = px
+	for id: StringName in _buttons:
+		(_buttons[id] as Button).add_theme_constant_override(&"icon_max_width", px)
+
+
+func is_compact() -> bool:
+	return _compact
+
+
+func _build_group(group: StringName, members: Array[Dictionary]) -> Control:
+	var column := VBoxContainer.new()
+	column.name = String(group).capitalize() + "Group"
+	column.add_theme_constant_override(&"separation", 0)
+
+	var row := HBoxContainer.new()
+	row.name = "Commands"
+	row.add_theme_constant_override(&"separation", 2)
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(row)
+
+	for command in members:
+		var command_button := _build_button(command)
+		row.add_child(command_button)
+		_buttons[command["id"]] = command_button
+
+	var caption := Label.new()
+	caption.name = "Caption"
+	caption.text = GROUP_TITLES.get(group, String(group).capitalize())
+	caption.theme_type_variation = &"GroupCaption"
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(caption)
+	_captions.append(caption)
+	return column
+
+
+## The text a command's button shows: the view's current mode for the Mode menu, else its full or short label.
+func _text_of(command: Dictionary, short: bool) -> String:
+	if command.get("menu", false):
+		return view_mode_label(_view_mode) + MENU_MARK
+	return command["short"] if short else command["label"]
+
+
+## The name of a [ViewState] mode as the Mode menu and its button show it.
+static func view_mode_label(mode: StringName) -> String:
+	match mode:
+		ViewState.WIREFRAME:
+			return "Wireframe"
+		ViewState.XRAY:
+			return "X-ray"
+		ViewState.DIAGNOSTICS:
+			return "Diagnostics"
+	return "Realistic"
+
+
+## Shows `mode` as the Mode menu's current choice (its label and its checked radio item), without emitting anything.
+func set_view_mode(mode: StringName) -> void:
+	_view_mode = mode
+	_sync_view_checks()
+	_apply_compact()
+
+
+## Shows the Diagnostics quantity and scale as the menu's checked radio items, without emitting anything (T-144 C).
+func set_view_diagnostics(quantity: StringName, scale: StringName) -> void:
+	_view_quantity = quantity
+	_view_scale = scale
+	_sync_view_checks()
+
+
+## Checks the radio item of each current choice: the mode, the quantity and the scale. A value is in one group only, so one test does.
+func _sync_view_checks() -> void:
+	var popup := view_mode_popup()
+	if popup != null:
+		_check_view_items(popup)
+
+
+func _check_view_items(popup: PopupMenu) -> void:
+	for index in popup.item_count:
+		var value: Variant = popup.get_item_metadata(index)
+		if value == null:
+			continue
+		popup.set_item_checked(index, value == _view_mode or value == _view_quantity or value == _view_scale)
+
+
+## The Mode menu's popup, for the shell's tests and the capture driver; null before the ribbon is built.
+func view_mode_popup() -> PopupMenu:
+	var menu := _buttons.get(CMD_VIEW_MODE) as MenuButton
+	return menu.get_popup() if menu != null else null
+
+
+## Opens the Mode menu under its button, as a click does (T-144 A). The capture driver uses it, with no OS input.
+func open_view_mode_menu() -> void:
+	var menu := _buttons.get(CMD_VIEW_MODE) as MenuButton
+	if menu != null:
+		menu.show_popup()
+
+
+## Closes the Mode menu if it is open (the capture driver closes it between shots).
+func close_view_mode_menu() -> void:
+	var popup := view_mode_popup()
+	if popup != null:
+		popup.hide()
+
+
+## Gives the Mode button one width: that of its widest label, of all four modes (T-144 A, review item 5). The labels are measured with
+## the button's own font, icon and padding, so the neighbouring buttons do not move when the mode changes.
+func _fit_view_mode_button() -> void:
+	var menu := _buttons.get(CMD_VIEW_MODE) as MenuButton
+	if menu == null:
+		return
+	menu.custom_minimum_size.x = 0.0
+	var shown := menu.text
+	var widest := 0.0
+	for mode in ViewState.MODES:
+		menu.text = view_mode_label(mode) + MENU_MARK
+		widest = maxf(widest, menu.get_combined_minimum_size().x)
+	menu.text = shown
+	menu.custom_minimum_size.x = widest
+
+
+## The Mode menu: the mode radio items, a separator, the Diagnostics quantity and scale radio groups (T-144 C), with a separator between
+## the two groups. Each radio item's id is its item index, and its metadata is the value it chooses.
+func _fill_view_mode_menu(menu: MenuButton) -> void:
+	var popup := menu.get_popup()
+	for mode in VIEW_MODE_ITEMS:
+		_add_view_radio(popup, view_mode_label(mode), mode)
+	popup.add_separator()
+	for quantity in QUANTITY_ITEMS:
+		_add_view_radio(popup, QUANTITY_LABELS[quantity], quantity)
+	popup.add_separator()
+	for scale in SCALE_ITEMS:
+		_add_view_radio(popup, SCALE_LABELS[scale], scale)
+	popup.id_pressed.connect(_on_view_menu_pressed)
+	_check_view_items(popup)
+
+
+func _add_view_radio(popup: PopupMenu, label: String, value: StringName) -> void:
+	var index := popup.item_count
+	popup.add_radio_check_item(label, index)
+	popup.set_item_metadata(index, value)
+
+
+func _on_view_menu_pressed(id: int) -> void:
+	var value: StringName = view_mode_popup().get_item_metadata(view_mode_popup().get_item_index(id))
+	if QUANTITY_ITEMS.has(value):
+		view_quantity_chosen.emit(value)
+	elif SCALE_ITEMS.has(value):
+		view_scale_chosen.emit(value)
+	else:
+		view_mode_chosen.emit(value)
+
+
+func _build_button(command: Dictionary) -> Button:
+	var command_button: Button = MenuButton.new() if command.get("menu", false) else Button.new()
+	command_button.name = String(command["id"]).replace(".", "_")
+	command_button.theme_type_variation = &"RibbonButton"
+	command_button.icon = load_icon(command.get("icon", ""))
+	command_button.focus_mode = Control.FOCUS_NONE
+	command_button.add_theme_constant_override(&"icon_max_width", _icon_px)
+	command_button.set_meta(&"command", command["id"])
+
+	var action: String = command.get("action", "")
+	var key_text := shortcut_text(action)
+	var tip: String = command.get("tip", "")
+	var heading: String = command.get("full", command["label"])
+	command_button.tooltip_text = "%s%s\n%s" % [heading, "  (%s)" % key_text if not key_text.is_empty() else "", tip]
+	if InputMap.has_action(action) and command.get("route", &"") != &"shell":
+		var shortcut := Shortcut.new()
+		shortcut.events = InputMap.action_get_events(action)
+		command_button.shortcut = shortcut
+		command_button.shortcut_in_tooltip = false
+
+	if command.get("menu", false):
+		_fill_view_mode_menu(command_button as MenuButton)
+	elif command.get("toggle", false):
+		command_button.toggle_mode = true
+		command_button.button_group = _camera_group
+		command_button.toggled.connect(_on_toggled.bind(command["id"]))
+	elif command.get("check", false):
+		command_button.toggle_mode = true
+		command_button.toggled.connect(_on_checked.bind(command["id"]))
+	else:
+		command_button.pressed.connect(_on_pressed.bind(command["id"]))
+	return command_button
+
+
+func _on_pressed(id: StringName) -> void:
+	command_invoked.emit(id)
+
+
+func _on_toggled(is_pressed: bool, id: StringName) -> void:
+	if is_pressed:
+		command_invoked.emit(id)
+
+
+## A check button (not in the camera group) reports both states: the shell flips its setting on each press.
+func _on_checked(_is_pressed: bool, id: StringName) -> void:
+	command_invoked.emit(id)
+
+
+## Enables or disables the buttons of one group (the File group, while a project switch is in flight).
+func set_group_enabled(group: StringName, enabled: bool) -> void:
+	for command in _commands:
+		if command["group"] == group and _buttons.has(command["id"]):
+			(_buttons[command["id"]] as Button).disabled = not enabled
+
+
+func _apply_compact() -> void:
+	for caption in _captions:
+		caption.visible = not _compact
+	for divider in _separators:
+		divider.visible = true
+	for command in _commands:
+		var command_button: Button = _buttons.get(command["id"])
+		if command_button == null:
+			continue
+		if _compact:
+			command_button.text = "" if command.get("icon_only", false) else _text_of(command, true)
+			command_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER if command.get("icon_only", false) else HORIZONTAL_ALIGNMENT_LEFT
+			command_button.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
+		else:
+			command_button.text = _text_of(command, false)
+			command_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			command_button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	_fit_view_mode_button()

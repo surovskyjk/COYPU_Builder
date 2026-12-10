@@ -297,7 +297,7 @@ func test_the_direct_fetch_progress_view_hides_back_and_the_primary_button_and_k
 	_sources["b-osm"] = _provider_source("osm-overpass", _query_text())
 	var dialog := _dialog()
 	# The preset's theme decides the colours: without it the error variation is not defined and the test would prove nothing.
-	var theme := load("res://ui/theme/engineering_theme.tres") as Theme
+	var theme := load("res://addons/coypu_shell/ui/theme/engineering_theme.tres") as Theme
 	dialog.theme = theme
 	var snap: Dictionary = {}
 	dialog.requester = func(method: String, params: Dictionary) -> IpcEnvelope:

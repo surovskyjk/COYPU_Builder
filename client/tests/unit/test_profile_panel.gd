@@ -4,7 +4,7 @@ extends GdUnitTestSuite
 ## in for `alignment.ground_profile` (see [method _canned]), so no test reaches a backend. Nodes are freed with
 ## [method auto_free]; the Session override and the project state are restored in [method after_test].
 
-const _SHELL_SCENE := "res://ui/shell/ui_shell.tscn"
+const _SHELL_SCENE := "res://addons/coypu_shell/ui/shell/ui_shell.tscn"
 const _ALIGNMENT := "profile_test_line"
 
 ## Which canned reply the override gives: "ok", "err" or "all_no_ground".
@@ -920,7 +920,7 @@ func test_the_difference_reads_with_a_true_minus() -> void:
 
 ## Decision 9: the no-ground colour reaches 4.5:1 on the Engineering panel background.
 func test_the_no_ground_colour_reaches_4_5_to_1_on_the_engineering_background() -> void:
-	var theme := load("res://ui/theme/engineering_theme.tres") as Theme
+	var theme := load("res://addons/coypu_shell/ui/theme/engineering_theme.tres") as Theme
 	assert_bool(theme.has_color(&"no_ground", &"ProfilePanel")).is_true()
 	var ink := theme.get_color(&"no_ground", &"ProfilePanel")
 	var paper := theme.get_color(&"background", &"ProfilePanel")
@@ -1416,7 +1416,7 @@ func test_the_profile_selectors_and_retry_take_no_keyboard_focus() -> void:
 
 ## Review decision 2: the hover line is a theme token, and reaches 3:1 against the profile background in both presets.
 func test_the_hover_line_is_a_theme_token_at_3_to_1_in_both_presets() -> void:
-	for path: String in ["res://ui/theme/engineering_theme.tres", "res://ui/theme/sandbox_theme.tres"]:
+	for path: String in ["res://addons/coypu_shell/ui/theme/engineering_theme.tres", "res://addons/coypu_shell/ui/theme/sandbox_theme.tres"]:
 		var theme := load(path) as Theme
 		assert_bool(theme.has_color(&"hover", &"ProfilePanel")).append_failure_message("%s has no hover colour" % path).is_true()
 		var ratio := _contrast(theme.get_color(&"hover", &"ProfilePanel"), theme.get_color(&"background", &"ProfilePanel"))

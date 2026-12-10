@@ -7,7 +7,7 @@ extends GdUnitTestSuite
 const _ENGINEERING := &"engineering"
 const _SANDBOX := &"sandbox"
 const _MIN_RATIO := 4.5
-const _SHELL_SCENE := "res://ui/shell/ui_shell.tscn"
+const _SHELL_SCENE := "res://addons/coypu_shell/ui/shell/ui_shell.tscn"
 
 var _report: ChangeReportDialog
 var _hidden: HiddenObjectsDialog

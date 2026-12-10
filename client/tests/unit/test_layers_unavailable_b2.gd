@@ -4,8 +4,8 @@ extends GdUnitTestSuite
 ## its eye is disabled and does nothing; its tooltip gives the backend's reason. A provider snapshot's tooltip gives its date and time (UTC).
 ## The backend answers through the source seam.
 
-const _ENGINEERING := "res://ui/theme/engineering_theme.tres"
-const _SANDBOX := "res://ui/theme/sandbox_theme.tres"
+const _ENGINEERING := "res://addons/coypu_shell/ui/theme/engineering_theme.tres"
+const _SANDBOX := "res://addons/coypu_shell/ui/theme/sandbox_theme.tres"
 ## The sandbox window's background, which the translucent panels lie over.
 const _BACKDROP := Color(0.0667, 0.0863, 0.1137, 1.0)
 ## The Engineering left dock's fixed width (UiShell DOCK_LEFT_W), the narrowest the Layers panel has there (fix round 1, item 8).

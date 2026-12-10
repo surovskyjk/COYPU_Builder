@@ -5,7 +5,7 @@ extends GdUnitTestSuite
 ## offers Retry, never Fetch; a confirmed Fetch runs straight away. A fly-to frames its target in the widest free band of the view. The
 ## Data sources popover is opaque and sized after a layout pass in both presets. The backend answers through the source and context seams.
 
-const _SHELL_SCENE := "res://ui/shell/ui_shell.tscn"
+const _SHELL_SCENE := "res://addons/coypu_shell/ui/shell/ui_shell.tscn"
 const _ENGINEERING := &"engineering"
 const _SANDBOX := &"sandbox"
 const _PRESETS := [&"engineering", &"sandbox"]
@@ -278,7 +278,7 @@ func test_a_re_import_reads_the_project_warnings_again() -> void:
 func test_the_preset_chosen_in_settings_is_applied_with_its_own_theme() -> void:
 	for preset_id: StringName in _PRESETS:
 		await _shell_in(Vector2i(1280, 720), preset_id)
-		var expected := "res://ui/theme/sandbox_theme.tres" if preset_id == _SANDBOX else "res://ui/theme/engineering_theme.tres"
+		var expected := "res://addons/coypu_shell/ui/theme/sandbox_theme.tres" if preset_id == _SANDBOX else "res://addons/coypu_shell/ui/theme/engineering_theme.tres"
 		assert_str(_shell.theme.resource_path).is_equal(expected)
 		_shell.close_dialogs()
 		_shell = null

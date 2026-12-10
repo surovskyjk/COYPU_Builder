@@ -3,7 +3,7 @@ extends GdUnitTestSuite
 ## it embeds the root window to place the shell in a window at (300, 200), and the root's embedding cannot be restored cleanly
 ## while the suite that shares it still runs (Godot's deferred window updates then fail on a freed window).
 
-const _SHELL_SCENE := "res://ui/shell/ui_shell.tscn"
+const _SHELL_SCENE := "res://addons/coypu_shell/ui/shell/ui_shell.tscn"
 
 var _window_size_before := Vector2i.ZERO
 var _embed_before := false

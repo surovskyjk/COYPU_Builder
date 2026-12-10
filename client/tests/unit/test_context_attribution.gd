@@ -2,7 +2,7 @@ extends GdUnitTestSuite
 ## The attribution of the context sources in the shell (T-155 Part C): the status text names OpenStreetMap, only an OpenStreetMap
 ## source carries the copyright link, and its press opens the client's constant through the seam. The shell is the real scene.
 
-const _SHELL_SCENE := "res://ui/shell/ui_shell.tscn"
+const _SHELL_SCENE := "res://addons/coypu_shell/ui/shell/ui_shell.tscn"
 
 var _opened: Array = []
 
@@ -168,7 +168,7 @@ static func _contrast(a: Color, b: Color) -> float:
 
 ## S2: in each preset the link's resolved font colour, in every state, has a contrast of at least 4.5 against the popover's panel.
 func test_the_link_reads_on_the_popover_panel_in_both_presets() -> void:
-	for path: String in ["res://ui/theme/engineering_theme.tres", "res://ui/theme/sandbox_theme.tres"]:
+	for path: String in ["res://addons/coypu_shell/ui/theme/engineering_theme.tres", "res://addons/coypu_shell/ui/theme/sandbox_theme.tres"]:
 		var theme := load(path) as Theme
 		assert_object(theme).append_failure_message("the theme %s loads" % path).is_not_null()
 		var popup := PopupPanel.new()

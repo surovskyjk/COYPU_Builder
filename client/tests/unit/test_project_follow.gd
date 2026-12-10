@@ -271,7 +271,7 @@ func _built_shell() -> UiShell:
 	host.size = Vector2(1600.0, 900.0)
 	add_child(host)
 	auto_free(host)
-	var shell := (load("res://ui/shell/ui_shell.tscn") as PackedScene).instantiate() as UiShell
+	var shell := (load("res://addons/coypu_shell/ui/shell/ui_shell.tscn") as PackedScene).instantiate() as UiShell
 	host.add_child(shell)
 	await get_tree().process_frame
 	await get_tree().process_frame
