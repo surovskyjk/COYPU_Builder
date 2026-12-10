@@ -20,8 +20,10 @@ import numpy as np
 
 from coypu_builder.domain.geometry.alignment import Alignment
 from coypu_builder.domain.geometry.arc import CircularArc
+from coypu_builder.domain.geometry.bloss import BlossCurve
 from coypu_builder.domain.geometry.cant import CantProfile
 from coypu_builder.domain.geometry.clothoid import Clothoid
+from coypu_builder.domain.geometry.cubic_parabola import CubicParabola
 from coypu_builder.domain.geometry.horizontal import HorizontalAlignment, HorizontalSegment
 from coypu_builder.domain.geometry.line import Line
 from coypu_builder.domain.geometry.vertical import VerticalAlignment, VerticalCurve
@@ -49,6 +51,8 @@ REGISTRY: dict[str, type] = {
     "Line": Line,
     "CircularArc": CircularArc,
     "Clothoid": Clothoid,
+    "BlossCurve": BlossCurve,
+    "CubicParabola": CubicParabola,
     "VerticalAlignment": VerticalAlignment,
     "VerticalCurve": VerticalCurve,
     "CantProfile": CantProfile,
@@ -68,7 +72,9 @@ REGISTRY: dict[str, type] = {
 }
 """Every class a project file may hold. A tag names one of these keys and nothing else is ever imported."""
 
-PROTOCOLS: dict[type, tuple[type, ...]] = {HorizontalSegment: (Line, CircularArc, Clothoid)}
+PROTOCOLS: dict[type, tuple[type, ...]] = {
+    HorizontalSegment: (Line, CircularArc, Clothoid, BlossCurve, CubicParabola),
+}
 """Protocol-typed fields and the registered classes that satisfy them."""
 
 ARRAY_DTYPES: frozenset[str] = frozenset({"<f8", "<f4", "<i8", "<i4", "|u1", "|b1"})

@@ -23,6 +23,12 @@ from coypu_builder.domain.crs import (
     points_to_godot,
     quaternion_from_matrix,
 )
+from coypu_builder.domain.geometry.bloss import BlossCurve
+from coypu_builder.domain.geometry.cubic_parabola import (
+    CubicParabola,
+    arc_length_from_projected,
+    projected_length_from_arc,
+)
 from coypu_builder.domain.kinematics import bake_run_table, pose_trainset
 from coypu_builder.domain.lrs import frames
 from coypu_builder.domain.model import Trainset, new_id
@@ -380,6 +386,105 @@ def ipc_blob_frame() -> dict:
     }
 
 
+TRANSITION_FRACTIONS = (0.0, 0.1, 0.25, 0.5, 0.75, 0.9, 1.0)
+"""Where each transition is sampled, as a fraction of its arc length."""
+
+TRANSITION_BLOSS = (
+    ("bloss_entry_left", BlossCurve(120.0, -40.0, 0.25, 180.0, 0.0, 1 / 300)),
+    ("bloss_exit_right", BlossCurve(-30.0, 15.0, -0.6, 150.0, -1 / 250, 0.0)),
+    ("bloss_compound_same_sign", BlossCurve(0.0, 0.0, 0.0, 240.0, 1 / 700, 1 / 200)),
+    ("bloss_compound_reversed", BlossCurve(10.0, 5.0, 1.1, 260.0, 1 / 400, -1 / 180)),
+)
+TRANSITION_CUBIC = (
+    ("cubic_entry_left", CubicParabola(50.0, 20.0, 0.3, 120.0, 300.0, 1.0, False)),
+    ("cubic_entry_right", CubicParabola(0.0, 0.0, 0.0, 90.0, 220.0, -1.0, False)),
+    ("cubic_exit_left", CubicParabola(-40.0, 10.0, -0.2, 110.0, 260.0, 1.0, True)),
+    ("cubic_exit_right", CubicParabola(0.0, 0.0, 0.5, 100.0, 180.0, -1.0, True)),
+)
+TRANSITION_PROJECTED = ((80.0, 300.0), (120.0, 150.0), (300.0, 30.0), (1000.0, 600.0))
+"""(arc length, radius) pairs for the cubic parabola's X ↔ length relation."""
+
+
+def _segment_golden(name: str, seg: BlossCurve | CubicParabola, fields: dict) -> dict:
+    samples = []
+    for fraction in TRANSITION_FRACTIONS:
+        s = fraction * seg.length
+        p = seg.point(s)[0]
+        samples.append(
+            {
+                "fraction": fraction,
+                "s": float(s),
+                "point": [float(p[0]), float(p[1])],
+                "heading": float(seg.heading(s)[0]),
+                "curvature": float(seg.curvature(s)[0]),
+            }
+        )
+    end = seg.point(seg.length)[0]
+    return {
+        "name": name,
+        **fields,
+        "samples": samples,
+        "end": {"point": [float(end[0]), float(end[1])], "heading": float(seg.heading_end)},
+    }
+
+
+def transitions() -> dict:
+    """T-165: the Bloss and cubic parabola elements, sampled at fixed fractions of their length, plus the
+    cubic parabola's X ↔ arc length relation. The test suite rebuilds each element from its parameters and
+    compares it with these values."""
+    bloss = [
+        _segment_golden(
+            name,
+            seg,
+            {
+                "start_x": seg.start_x,
+                "start_y": seg.start_y,
+                "heading_start": seg.heading_start,
+                "length": seg.length,
+                "curvature_start": seg.curvature_start,
+                "curvature_end": seg.curvature_end,
+            },
+        )
+        for name, seg in TRANSITION_BLOSS
+    ]
+    cubic = [
+        _segment_golden(
+            name,
+            seg,
+            {
+                "start_x": seg.start_x,
+                "start_y": seg.start_y,
+                "heading_start": seg.heading_start,
+                "length": seg.length,
+                "radius": seg.radius,
+                "curvature_sign": seg.curvature_sign,
+                "is_exit": seg.is_exit,
+                "projected_length": seg.projected_length,
+                "arc_end_curvature": seg.arc_end_curvature,
+            },
+        )
+        for name, seg in TRANSITION_CUBIC
+    ]
+    relation = []
+    for length, radius in TRANSITION_PROJECTED:
+        projected = projected_length_from_arc(length, radius)
+        relation.append(
+            {
+                "length": length,
+                "radius": radius,
+                "projected_length": projected,
+                "length_from_projected": arc_length_from_projected(projected, radius),
+            }
+        )
+    return {
+        "source": "tools/make_golden.py:transitions (synthetic parameters, no survey data)",
+        "fractions": list(TRANSITION_FRACTIONS),
+        "bloss": bloss,
+        "cubic_parabola": cubic,
+        "projected_length": relation,
+    }
+
+
 def main() -> None:
     GOLDEN.mkdir(parents=True, exist_ok=True)
     payloads = (
@@ -388,6 +493,7 @@ def main() -> None:
         ("run_table.json", run_table()),
         ("trainset_chain.json", trainset_chain()),
         ("ipc_blob_frame.json", ipc_blob_frame()),
+        ("transitions.json", transitions()),
     )
     for name, payload in payloads:
         (GOLDEN / name).write_text(json.dumps(payload, indent=2), encoding="utf-8", newline="\n")

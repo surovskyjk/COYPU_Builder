@@ -87,7 +87,9 @@ Rules that matter when you prepare a file:
   Y, X notation with Y to the west and X to the south), Builder reads `E = −second value`,
   `N = −first value`. If they are negative, they are already East and North and are used as written.
 - **Stations** are absolute metres, counted from the alignment's `staStart`.
-- **Transition curves** are computed as clothoids from their length and end radii. Each element is placed at
+- **Transition curves** are clothoids, Bloss curves or cubic parabolas, chosen by the file's `spiType`. A
+  transition with a type the import does not know, or a cubic parabola the import cannot place, is computed as
+  a clothoid, and the import reports it as a warning. Each element is placed at
   its own start point; where the end that Builder computes for an element is more than 0.01 m from the end
   point written in the file, the import adds a warning.
 - **Vertical curves.** `ParaCurve` and `CircCurve` are both evaluated as a symmetric parabola.

@@ -11,7 +11,7 @@ few detected parameters.
 | `CoordinateSystem` | absent | `epsgCode="5514"` | `desc="EPSG:5514"`, name/datums |
 | Decimals | 6 | 6 | 4 |
 | `Line` | Start/End | Start/End | + `length` attr |
-| `Spiral` | `length radiusStart radiusEnd rot spiType constant` + PI | same (PI approximate, chord relation) | same, no `constant` |
+| `Spiral` | `length radiusStart radiusEnd rot spiType constant` + PI; `spiType` clothoid, bloss, revBloss or cubicParabola | same (PI approximate, chord relation) | same, no `constant` |
 | `Curve` | `radius rot crvType` + Center | same | + `length` attr |
 | Vertical | `PVI`, `CircCurve length radius(signed)` | `PVI` + `ParaCurve length` at the same station | `PVI`, `CircCurve length radius` |
 | Cant | `gauge="1.435" superelevationBase="1.5" rotationPoint="insideRail" stationType="centreline"` | same, `appliedCant="0"` placeholders | `gauge="1435" rotationPoint="insideRail" equilibriumConstant speed`; `appliedCant` = |mm|, per-station `speed` |

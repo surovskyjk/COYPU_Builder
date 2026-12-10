@@ -21,6 +21,17 @@ import numpy as np
 from coypu_builder.domain.geometry._common import s_array
 
 
+class RampShape(StrEnum):
+    """Shape of the cant ramp across one interval: linear in station (default) or a Bloss smoothstep.
+
+    The Bloss ramp is c(t) = c0 + (c1 − c0)·(3t² − 2t³) with t the fraction of the interval, so its slope is
+    zero at both stations of the interval.
+    """
+
+    LINEAR = "linear"
+    BLOSS = "bloss"
+
+
 class RotationPivot(StrEnum):
     LOW_RAIL = "low_rail"
     CENTERLINE = "centerline"
@@ -42,12 +53,21 @@ class CantProfile:
     gauge_mm: float = 1435.0
     superelevation_base_mm: float = 1500.0
     pivot: RotationPivot = RotationPivot.LOW_RAIL
+    ramp_shapes: tuple[RampShape, ...] | None = None
+    """One shape per interval between consecutive stations, in station order; None means all linear."""
 
     def __post_init__(self):
         st = np.asarray(self.stations, dtype=np.float64)
         d = np.abs(np.asarray(self.cant_mm, dtype=np.float64))
         if st.shape != d.shape or st.ndim != 1 or len(st) == 0:
             raise ValueError("stations and cant_mm must be equal-length non-empty 1-D arrays")
+        if self.ramp_shapes is not None:
+            if not np.all(np.diff(st) > 0):
+                raise ValueError("ramp_shapes needs strictly increasing stations")
+            shapes = tuple(RampShape(shape) for shape in self.ramp_shapes)
+            if len(shapes) != len(st) - 1:
+                raise ValueError("ramp_shapes needs one shape per interval between stations")
+            object.__setattr__(self, "ramp_shapes", shapes)
         order = np.argsort(st, kind="stable")
         object.__setattr__(self, "stations", st[order])
         object.__setattr__(self, "cant_mm", d[order])
@@ -57,8 +77,20 @@ class CantProfile:
         return cls(np.array([station_start, station_end]), np.zeros(2), **kwargs)
 
     def cant(self, s) -> np.ndarray:
-        """Linear interpolation between cant stations, clamped outside."""
-        return np.interp(s_array(s), self.stations, self.cant_mm)
+        """Interpolation between cant stations, clamped outside: linear, or a Bloss smoothstep where the
+        interval's ramp shape says so."""
+        s = s_array(s)
+        values = np.interp(s, self.stations, self.cant_mm)
+        if self.ramp_shapes is None or RampShape.BLOSS not in self.ramp_shapes:
+            return values
+        for i, shape in enumerate(self.ramp_shapes):
+            if shape is not RampShape.BLOSS:
+                continue
+            c0, c1 = self.cant_mm[i], self.cant_mm[i + 1]
+            inside = (s >= self.stations[i]) & (s <= self.stations[i + 1])
+            t = (s[inside] - self.stations[i]) / (self.stations[i + 1] - self.stations[i])
+            values[inside] = c0 + (c1 - c0) * (3.0 * t * t - 2.0 * t * t * t)
+        return values
 
     def roll(self, s, curvature_sign) -> np.ndarray:
         """Signed roll angle [rad] for the given curvature sign(s)."""

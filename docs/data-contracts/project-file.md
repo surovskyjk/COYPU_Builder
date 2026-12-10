@@ -239,13 +239,14 @@ rollback-journal mode (`journal_mode=DELETE`). WAL is for Phase 2's incremental 
   little-endian and C-order. The dtypes the file may hold are `<f8`, `<f4`, `<i8`, `<i4`, `|u1` and `|b1`.
 - **Objects** carry a tag: `{"$type": "<name>", …}`. The name is looked up in the closed `REGISTRY`.
 - **Closed registry.** `REGISTRY` lists the classes a file may hold: `Alignment`, `HorizontalAlignment`,
-  `Line`, `CircularArc`, `Clothoid`, `VerticalAlignment`, `VerticalCurve`, `CantProfile`, `KinematicsRun`,
-  `Stop`, `Trainset`, `CarSpec`, `SourceDataset`, `ImportSettings`, `CorridorClip`, `BBoxClip`,
-  `FileOrigin`, `ProviderOrigin`, `ObjectRecord`. No class or module name is ever read from a file and
-  imported. The encoder refuses any other class, so a subclass of a registered class cannot be saved.
+  `Line`, `CircularArc`, `Clothoid`, `BlossCurve`, `CubicParabola`, `VerticalAlignment`, `VerticalCurve`,
+  `CantProfile`, `KinematicsRun`, `Stop`, `Trainset`, `CarSpec`, `SourceDataset`, `ImportSettings`,
+  `CorridorClip`, `BBoxClip`, `FileOrigin`, `ProviderOrigin`, `ObjectRecord`. No class or module name is ever
+  read from a file and imported. The encoder refuses any other class, so a subclass of a registered class
+  cannot be saved.
 - **Protocol-typed fields.** `HorizontalAlignment.segments` is typed as the `HorizontalSegment` protocol. Its
-  allowed members are `Line`, `CircularArc` and `Clothoid`. Tests check that every dataclass in
-  `domain/geometry/` that implements the protocol is one of these.
+  allowed members are `Line`, `CircularArc`, `Clothoid`, `BlossCurve` and `CubicParabola`. Tests check that
+  every dataclass in `domain/geometry/` that implements the protocol is one of these.
 - **Coverage.** A test walks the type hints of `Alignment`, `KinematicsRun`, `Trainset`, `Stop` and
   `SourceDataset` and fails on any type that is not a scalar, a container, an enumeration, a numpy array, a
   protocol with registered members, or a registered dataclass.

@@ -55,6 +55,14 @@ SIMULATED_STOPS_COUNT_WARNING = (
 
 ELEMENT_KINDS = ("Line", "Spiral", "Curve")
 
+CLOTHOID = "clothoid"
+"""Every spiral is rebuilt as a clothoid, whatever `spiralType` the archive stores: COYPU computes every
+spiral as a clothoid (its `discretizeSpiral`), so the geometry it simulated is the clothoid one."""
+SPIRAL_TYPE_NOTE = (
+    "COYPU computes every spiral as a clothoid, so the archive's spiralType {types} is not used: the spirals "
+    "are built as clothoids, the geometry COYPU simulated"
+)
+
 # Point children of each element kind, as (LandXML name, archive X key, archive Y key)
 POINT_ARRAYS: dict[str, tuple[tuple[str, str, str], ...]] = {
     "Line": (("Start", "lineStartX", "lineStartY"), ("End", "lineEndX", "lineEndY")),
@@ -102,7 +110,7 @@ def _element_attributes(kind: str, index: int, arrays: dict[str, np.ndarray]) ->
             "radiusStart": _attribute_text(arrays["spiralRadiusStart"][index]),
             "radiusEnd": _attribute_text(arrays["spiralRadiusEnd"][index]),
             "rot": str(arrays["spiralRot"][index]),
-            "spiType": str(arrays["spiralType"][index]),
+            "spiType": CLOTHOID,
         }
     if kind == "Curve":
         return {
@@ -372,4 +380,17 @@ def optimised_alignment(
     )
     cant_label = CALCULATED_CANT_LABEL if _calculated_cant(project) is not None else RESTATIONED_CANT_LABEL
     notice = OPTIMISED_WARNING.format(n=len(rebuilt.elements), d=deviation_m * 1000.0, cant=cant_label)
-    return alignment, (notice,)
+    notes = (notice,)
+    stored = stored_spiral_types(project)
+    if stored:
+        notes += (SPIRAL_TYPE_NOTE.format(types=", ".join(f"'{name}'" for name in stored)),)
+    return alignment, notes
+
+
+def stored_spiral_types(project: CoypuProject) -> tuple[str, ...]:
+    """The `spiralType` values the archive stores that are not clothoids, sorted; empty when all are."""
+    values = project.landxml.get("spiralType")
+    if values is None:
+        return ()
+    names = {str(value).strip() for value in np.asarray(values)}
+    return tuple(sorted(name for name in names if name and name.lower() != CLOTHOID))

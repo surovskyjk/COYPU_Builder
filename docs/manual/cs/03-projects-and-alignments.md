@@ -90,7 +90,9 @@ Pravidla, na kterých záleží při přípravě souboru:
   hodnota, N je záporná první hodnota). Jsou-li záporné, jde už o východní a severní souřadnici a použijí
   se tak, jak jsou zapsány.
 - **Staničení** je v absolutních metrech, počítaných od atributu `staStart` trasy.
-- **Přechodnice** se počítají jako klotoidy z délky a koncových poloměrů. Každý prvek se umístí do svého
+- **Přechodnice** jsou klotoidy, Blossovy křivky nebo kubické paraboly, podle atributu `spiType` v souboru.
+  Přechodnice neznámého typu, nebo kubická parabola, kterou import nedokáže umístit, se počítá jako klotoida,
+  a import to uvede jako varování. Každý prvek se umístí do svého
   vlastního počátečního bodu; kde se konec prvku vypočtený aplikací Builder liší od koncového bodu
   zapsaného v souboru o více než 0,01 m, přidá import varování.
 - **Zakružovací oblouky.** `ParaCurve` i `CircCurve` se vyhodnocují jako symetrická parabola.

@@ -7,6 +7,11 @@ Conversion rules
   is only approximate).
 - Element length: `length` attribute if present, else Line chord / arc sweep / spiral `length`; the
   alignment's stations follow `staStart` attributes when present, else run cumulatively.
+- Spiral `spiType` (lower-case match): `bloss` and `revBloss` give a `BlossCurve`; `cubicParabola` a
+  `CubicParabola`, whose `length` is the arc length and whose radius is the non-straight `radiusStart` or
+  `radiusEnd` (a negative radius turns the other way, as for a clothoid). A cubic that is compound, has a
+  straight at both ends, or cannot be built is read as a `Clothoid` with a `ConversionReport` warning.
+  Every other `spiType` is read as a `Clothoid` with a warning that names the type. Never fails the file.
 - Cant `appliedCant` is taken as |mm|; gauge unit is auto-detected (< 10 → metres).
 """
 
@@ -22,9 +27,11 @@ import numpy as np
 from coypu_builder.domain.crs import ProjectCRS
 from coypu_builder.domain.geometry.alignment import Alignment
 from coypu_builder.domain.geometry.arc import CircularArc
+from coypu_builder.domain.geometry.bloss import BlossCurve
 from coypu_builder.domain.geometry.cant import CantProfile, RotationPivot
 from coypu_builder.domain.geometry.clothoid import Clothoid
-from coypu_builder.domain.geometry.horizontal import HorizontalAlignment
+from coypu_builder.domain.geometry.cubic_parabola import DEFLECTION_LIMIT_Q, CubicParabola
+from coypu_builder.domain.geometry.horizontal import HorizontalAlignment, HorizontalSegment
 from coypu_builder.domain.geometry.line import Line
 from coypu_builder.domain.geometry.vertical import VerticalAlignment, VerticalCurve
 from coypu_builder.domain.model.modes import Mode
@@ -217,6 +224,73 @@ def read_landxml(source: str | Path | bytes) -> list[LandXmlAlignment]:
     return out
 
 
+MODELLED_SPI_TYPES = frozenset({"clothoid", "bloss", "revbloss", "cubicparabola"})
+"""`spiType` values the reader models, compared in lower case. Any other value is read as a clothoid, with a
+warning. A Bloss is its own reverse (traversed backwards it is a Bloss with its end curvatures swapped), so
+`revBloss` takes the same geometry as `bloss`."""
+
+
+def _cubic_parabola(
+    index: int,
+    start: np.ndarray,
+    heading: float,
+    length: float,
+    radius_start: float | None,
+    radius_end: float | None,
+    sign: float,
+    report: ConversionReport,
+) -> HorizontalSegment:
+    """A cubic parabola between a straight and an arc. A spiral the model does not cover, a compound one or
+    one with a straight at both ends, is read as a clothoid with a warning, so it never fails the file."""
+    straight_at_start = radius_start in (None, math.inf) or radius_start == 0
+    straight_at_end = radius_end in (None, math.inf) or radius_end == 0
+    if straight_at_start == straight_at_end:
+        reason = "both radii are finite (compound)" if not straight_at_start else "both ends are straight"
+        report.warnings.append(
+            f"Spiral {index} is a cubicParabola but {reason}, which the reader does not model; "
+            "it is read as a clothoid"
+        )
+        return _clothoid(start, heading, length, radius_start, radius_end, sign)
+    radius = radius_end if straight_at_start else radius_start
+    try:
+        cubic = CubicParabola(
+            float(start[0]),
+            float(start[1]),
+            float(heading),
+            float(length),
+            float(abs(radius)),
+            sign * math.copysign(1.0, radius),
+            is_exit=not straight_at_start,
+        )
+    except ValueError as exc:
+        report.warnings.append(
+            f"Spiral {index} is a cubicParabola the reader cannot build ({exc}); it is read as a clothoid"
+        )
+        return _clothoid(start, heading, length, radius_start, radius_end, sign)
+    q = cubic.projected_length / (2.0 * cubic.radius)
+    if q > DEFLECTION_LIMIT_Q:
+        deflection = math.degrees(math.atan(q))
+        report.warnings.append(
+            f"Spiral {index} is a cubicParabola with an end deflection of {deflection:.2f} degrees, past the "
+            f"{math.degrees(math.atan(DEFLECTION_LIMIT_Q)):.2f} degree limit of the cubic parabola: its "
+            "curvature peaks inside the element"
+        )
+    return cubic
+
+
+def _clothoid(
+    start: np.ndarray,
+    heading: float,
+    length: float,
+    radius_start: float | None,
+    radius_end: float | None,
+    sign: float,
+) -> Clothoid:
+    k0 = 0.0 if radius_start in (None, math.inf) or radius_start == 0 else sign / radius_start
+    k1 = 0.0 if radius_end in (None, math.inf) or radius_end == 0 else sign / radius_end
+    return Clothoid(float(start[0]), float(start[1]), float(heading), float(length), k0, k1)
+
+
 def _horizontal(
     raw: LandXmlAlignment, crs: ProjectCRS, coordinate_order: str, report: ConversionReport
 ) -> HorizontalAlignment:
@@ -273,7 +347,18 @@ def _horizontal(
                 raise ValueError(
                     f"Spiral {i} has neither a PI nor a continuous predecessor to take its heading from"
                 )
-            seg = Clothoid(float(start[0]), float(start[1]), float(heading), float(length), k0, k1)
+            spi_type = (el.attrs.get("spiType") or "").strip()
+            if spi_type.lower() in ("bloss", "revbloss"):
+                seg = BlossCurve(float(start[0]), float(start[1]), float(heading), float(length), k0, k1)
+            elif spi_type.lower() == "cubicparabola":
+                seg = _cubic_parabola(i, start, heading, length, r0, r1, sign, report)
+            else:
+                if spi_type and spi_type.lower() not in MODELLED_SPI_TYPES:
+                    report.warnings.append(
+                        f"Spiral {i} has spiType '{spi_type}', which the reader does not model; "
+                        "it is read as a clothoid"
+                    )
+                seg = Clothoid(float(start[0]), float(start[1]), float(heading), float(length), k0, k1)
 
         if "End" in pts:
             dev = float(np.hypot(*(seg.end - pts["End"])))

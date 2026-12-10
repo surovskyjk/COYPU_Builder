@@ -564,3 +564,30 @@ def test_non_finite_dense_points_fall_back(tmp_path):
         _landxml(payload)["denseAlignment"][100][1] = float("nan")
 
     _assert_falls_back(make_optimised_archive(tmp_path, mutate=nan_point), GATE_DENSE)
+
+
+def test_an_archive_spiral_stored_as_bloss_plays_back_as_a_clothoid(tmp_path):
+    def stored_as_bloss(payload):
+        spirals = _landxml(payload)["spiralType"]
+        spirals["values"] = ["bloss" if value == "clothoid" else value for value in spirals["values"]]
+
+    stored = make_optimised_archive(tmp_path, name="stored_bloss.coypu", mutate=stored_as_bloss)
+    reference = make_optimised_archive(tmp_path, name="stored_clothoid.coypu")
+    crs = ProjectCRS("EPSG:5514")
+
+    raws, _stops, _runs, (_version, _line, warnings) = _read_coypu_bundle(stored)
+    reference_raws, _ref_stops, _ref_runs, (_rv, _rl, reference_warnings) = _read_coypu_bundle(reference)
+    played = to_alignment(raws[0], crs).alignment.horizontal
+    expected = to_alignment(reference_raws[0], crs).alignment.horizontal
+
+    assert [seg.kind for seg in played.segments] == [seg.kind for seg in expected.segments]
+    assert all(seg.kind != "bloss" for seg in played.segments)
+    assert "clothoid" in {seg.kind for seg in played.segments}
+    s = np.linspace(played.station_start, played.station_end, 257)
+    np.testing.assert_allclose(played.point(s), expected.point(s), rtol=0.0, atol=1e-9)
+
+    note = [w for w in warnings if w.startswith("COYPU computes every spiral as a clothoid")]
+    assert len(note) == 1 and "'bloss'" in note[0]
+    assert not any(w.startswith("COYPU computes every spiral as a clothoid") for w in reference_warnings)
+    assert _optimised_notice(warnings)
+    assert not any(warning.startswith(MAP_BACK_WARNING_PREFIX) for warning in warnings)
