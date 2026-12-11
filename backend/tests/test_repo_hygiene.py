@@ -57,6 +57,16 @@ def tracked_files(root: Path = REPO_ROOT) -> list[str]:
     return [name for name in out.decode("utf-8").split("\0") if name]
 
 
+# COYPU installs the engines package from this repository through a `git+https` requirement, and pip and uv
+# check out the whole tree under a temporary or cache folder whose own path takes about 80 characters. Windows
+# refuses a path past 260 characters unless long paths are switched on, so every tracked path stays short.
+MAX_TRACKED_PATH = 110
+
+
+def long_path_violations(tracked: list[str], limit: int = MAX_TRACKED_PATH) -> list[str]:
+    return [f"{name} is {len(name)} characters, over {limit}" for name in tracked if len(name) > limit]
+
+
 def claude_config_violations(root: Path, tracked: list[str]) -> list[str]:
     """Every way the Claude Code configuration under `root` breaks the rules; empty when it is clean."""
     problems: list[str] = []
@@ -385,3 +395,12 @@ def test_binary_and_vendored_files_are_not_scanned(tmp_path):
         hidden_character_violations(tmp_path, ["picture.png", "invalid.txt", "client/addons/vendor/x.gd"])
         == []
     )
+
+
+def test_every_tracked_path_is_short_enough_for_a_git_install_on_windows():
+    assert long_path_violations(tracked_files()) == []
+
+
+def test_a_tracked_path_over_the_limit_is_reported_with_its_length():
+    name = "a/" * 60 + "x.gd"
+    assert long_path_violations([name, "short.gd"]) == [f"{name} is 124 characters, over 110"]

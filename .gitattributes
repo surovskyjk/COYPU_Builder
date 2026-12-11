@@ -14,5 +14,4 @@
 *.tiff binary
 *.scn binary
 *.coypu binary
-client/addons/gdUnit4/test/core/resources/GdUnitRunner_old_format.cfg binary
 backend/packages/engines/src/coypu_engines/*_engine.py -whitespace
