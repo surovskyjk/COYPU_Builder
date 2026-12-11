@@ -243,8 +243,8 @@ def isolated(monkeypatch, tmp_path):
     register_builtin_readers()
     register_imagery_readers()
     monkeypatch.setattr("coypu_document.locations.providers_cache_root", lambda: tmp_path / "provider-cache")
-    monkeypatch.setattr(cuzk_wmts, "_sleep", lambda seconds: None)
-    monkeypatch.setattr(cuzk_atom, "_sleep", lambda seconds: None)
+    monkeypatch.setattr(cuzk_wmts, "_sleep", lambda seconds, token=None: None)
+    monkeypatch.setattr(cuzk_atom, "_sleep", lambda seconds, token=None: None)
     monkeypatch.setattr(
         cuzk_wmts, "_BREAKERS", {}
     )  # each test starts with closed breakers and no cache total
@@ -1201,7 +1201,7 @@ def test_breaker_open_makes_no_request(wmts, clock, monkeypatch):
     layer.render(L0_WINDOW, IMAGE_SIZE)
     assert _breaker_for_test().state == "open"
     sleeps: list[float] = []
-    monkeypatch.setattr(cuzk_wmts, "_sleep", sleeps.append)
+    monkeypatch.setattr(cuzk_wmts, "_sleep", lambda seconds, token=None: sleeps.append(seconds))
     before = len(wmts.tile_requests())
     rgb, valid = layer.render(OTHER_WINDOW, IMAGE_SIZE)
     assert len(wmts.tile_requests()) == before  # no request while the breaker is open
@@ -1519,7 +1519,7 @@ def test_the_breaker_stops_a_worker_between_retries(wmts, monkeypatch):
     wmts.status[path] = 503
     breaker = _breaker_for_test()
 
-    def trip_while_backing_off(_seconds: float) -> None:
+    def trip_while_backing_off(_seconds: float, _token=None) -> None:
         for _ in range(cuzk_wmts.BREAKER_TRIP_AFTER):
             breaker.failed("HTTP 503", probe=False)
 
@@ -1550,7 +1550,7 @@ def test_a_probe_abandoned_at_the_deadline_does_not_leave_the_breaker_half_open(
 def test_the_deadline_is_checked_between_retries(wmts, monkeypatch):
     path = tile_path(L0_MATRIX, 0, 0)
     wmts.status[path] = 503
-    monkeypatch.setattr(cuzk_wmts, "_sleep", lambda _seconds: time.sleep(0.3))
+    monkeypatch.setattr(cuzk_wmts, "_sleep", lambda _seconds, _token=None: time.sleep(0.3))
     with cuzk_wmts._Client() as client:
         with pytest.raises(cuzk_wmts._Deadline):
             client.get(wmts.base + path, limit=cuzk_wmts.MAX_TILE_BYTES, deadline=time.monotonic() + 0.2)

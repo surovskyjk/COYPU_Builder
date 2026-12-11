@@ -467,13 +467,13 @@ def test_a_tile_within_the_cap_is_not_thinned():
 # --- AC2 extension: the wood's shape and the invalid woods (decisions 1 and 2) ---
 
 
-def test_an_invalid_wood_over_the_repair_limit_is_skipped_and_counted():
+def test_an_invalid_wood_over_the_repair_limit_is_repaired_by_the_worker_not_skipped():
     star = [tuple(p) for p in _star(200)]
     mesh = _build(
         [_draped(_ring_feature([star], "star"), "star")], _context(alignments=[_straight_alignment()])
     )
-    assert mesh.skipped == 1
-    assert mesh.objects == ()
+    assert mesh.skipped == 0  # the repair worker makes the valid form (T-163, F79)
+    assert len(mesh.objects) == 1
 
 
 def test_a_dense_valid_wood_is_thinned_for_its_canopy_and_is_not_dropped():

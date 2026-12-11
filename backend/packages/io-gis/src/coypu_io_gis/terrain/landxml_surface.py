@@ -22,16 +22,19 @@ from pyproj import CRS
 from pyproj.exceptions import CRSError
 
 from coypu_io_gis.envelope import GisExtraMissing
+from coypu_io_gis.jobs import check_deadline, default_token
 from coypu_io_gis.sources.registry import CrsTransform, ImportedObject, InspectReport
 from coypu_io_gis.sources.runner import note, sha256_file
 from coypu_io_gis.terrain.archive import open_source, peek
 from coypu_io_landxml.dialects import resolve_coordinates
+from coypu_kernel.cancel import CancelToken
 from coypu_kernel.crs import ProjectCRS
 from coypu_kernel.terrain import TerrainTin, triangle_areas2
 from coypu_model.sources import ImportSettings, SourceKind
 
 FORMAT_ID = "landxml-surface"
 MEMBER_SUFFIXES = (".xml", ".landxml")
+_EVENTS_PER_DEADLINE_CHECK = 64  # parser events between two checks of the token (T-163)
 _SNIFF_HEAD = 4 << 20  # how much of the file sniffing looks at: the LandXML root and a <Surface> within it
 _ROOT_HEAD = 8192
 
@@ -113,14 +116,21 @@ def _declared_crs(attributes: dict[str, str]) -> tuple[str | None, str | None]:
     return None, None
 
 
-def _parse(path: Path) -> _Document:
+def _parse(path: Path, token: CancelToken) -> _Document:
+    """The surfaces of a LandXML file, streamed. The token is checked every `_EVENTS_PER_DEADLINE_CHECK`
+    parser
+    events (T-163)."""
     safe_et = _defused()
     document = _Document()
     stack: list[str] = []
     current: _Surface | None = None
     container: Any = None  # the open <Pnts> or <Faces>, emptied as its children are read
+    events_seen = 0
     try:
         for event, element in safe_et.iterparse(str(path), events=("start", "end"), forbid_dtd=True):
+            events_seen += 1
+            if events_seen % _EVENTS_PER_DEADLINE_CHECK == 0:
+                check_deadline(token)
             tag = _local(element.tag)
             if event == "start":
                 stack.append(tag)
@@ -250,8 +260,9 @@ class LandXmlSurfaceReader:
         return b"<landxml" in head[:_ROOT_HEAD].lower() and _SURFACE_TAG.search(head) is not None
 
     def inspect(self, path: Path) -> InspectReport:
+        token = default_token(Path(path).name)
         with open_source(path, MEMBER_SUFFIXES) as source:
-            document = _parse(source.path)
+            document = _parse(source.path, token)
         warnings: list[str] = list(document.warnings)
         if not document.surfaces:
             raise ValueError(f"'{Path(path).name}' holds no <Surface> element")
@@ -301,11 +312,14 @@ class LandXmlSurfaceReader:
     def read(
         self, path: Path, settings: ImportSettings, transform: CrsTransform, clip_polygon: object | None
     ) -> Iterable[ImportedObject]:
+        token = default_token(Path(path).name)
+        check_deadline(token)  # the start of the read: an expired deadline refuses before the file opens
         with open_source(path, MEMBER_SUFFIXES) as source:
             digest = sha256_file(source.path)
-            document = _parse(source.path)
+            document = _parse(source.path, token)
             stem = source.stem
         for surface in document.surfaces:
+            check_deadline(token)
             tin = _build(f"{stem}/{surface.key}", surface, settings, transform, clip_polygon)
             if tin is not None:
                 yield ImportedObject(f"{stem}/{surface.key}", digest, tin)

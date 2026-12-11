@@ -148,9 +148,9 @@ func test_ribbon_holds_only_commands_that_exist() -> void:
 		var command_button := ribbon.button(id)
 		assert_bool(command_button.disabled).is_false()
 		assert_str(command_button.tooltip_text).is_not_empty()
-		# A command routed through the shell carries no shortcut of its own: the File commands (T-145 B) and the Mode menu's V (T-144 A).
-		if not Ribbon.routed_to_shell(id):
-			assert_object(command_button.shortcut).is_not_null()
+		# T-162: no button carries a Godot Shortcut: the shell's one gate matches every ribbon key (UiShell._ribbon_key), so each key
+		# is decided in one place. The tooltip still prints the key.
+		assert_object(command_button.shortcut).append_failure_message("%s carries a Shortcut" % id).is_null()
 		assert_object(command_button.icon).is_not_null()
 	assert_object(ribbon.find_child("FileGroup", true, false)).is_not_null()
 	assert_object(ribbon.find_child("ImportGroup", true, false)).is_not_null()

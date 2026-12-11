@@ -28,7 +28,6 @@ import multiprocessing
 import os
 import struct
 import threading
-import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from importlib import import_module
@@ -37,11 +36,13 @@ from typing import Any
 
 import numpy as np
 
+from coypu_kernel.cancel import PARSE_DEADLINE_S, CancelToken, DeadlineExceeded
+
 PROCESS_PARSE_BYTES = 8 * 1024 * 1024
-PARSE_DEADLINE_S = 120.0
 MAX_RESULT_BYTES = 1 << 30
 MAX_HEADER_BYTES = 16 * 1024 * 1024
 JOB_PACKAGES = frozenset({"coypu_io_gis"})
+_POLL_S = 0.05  # how often a parent waiting for its child looks at the token (T-163: a cancel within 1 s)
 _EXIT_GRACE_S = 5.0
 _PARENT_GONE_EXIT = 3
 _OK, _VALUE, _ERROR = "ok", "value", "error"
@@ -310,18 +311,20 @@ def _name_of(args: tuple) -> str:
     return "the file"
 
 
-def too_slow(name: str, deadline_s: float) -> ValueError:
-    """The refusal of a parse that ran past its deadline. The process path and the thread path give the same
-    one."""
-    return ValueError(f"'{name}' took longer than {deadline_s:g} s to read")
+def default_token(name: str) -> CancelToken:
+    """The token a parse takes when its caller gives none: `PARSE_DEADLINE_S` from now, named for the file
+    (T-163 contract 2). The limit is read when the token is made, so a test may shorten it."""
+    return CancelToken(PARSE_DEADLINE_S, name)
 
 
-def check_deadline(deadline: float, name: str, label: str | None = None) -> None:
-    """Refuses a parse in this process once `time.monotonic()` has passed `deadline`, with the same refusal
-    the child gives (T-151 B, S1): a parse on the thread path checks it between buildings, so it cannot hold
-    the import slot for long. The refusal names `label` when one is given, else `name` (the file's name)."""
-    if time.monotonic() > deadline:
-        raise too_slow(name if label is None else label, PARSE_DEADLINE_S)
+def check_deadline(token: CancelToken) -> None:
+    """Refuses a parse in this process once its token has passed its deadline, with the same refusal the child
+    gives (T-151 B, S1): a parse on the thread path checks it between buildings, so it cannot hold the import
+    slot for long. A cancel is not a refusal: it raises `Cancelled`, which the caller maps to its own code."""
+    try:
+        token.check()
+    except DeadlineExceeded as exc:
+        raise ValueError(str(exc)) from None
 
 
 def _child(target: str, args: tuple, sender: Any) -> None:
@@ -358,28 +361,46 @@ def _reap(process: Any, *, force: bool) -> None:
         process.join()
 
 
-def run_job(target: str, args: tuple, deadline_s: float, label: str | None = None) -> object:
+def _await_reply(receiver: Any, token: CancelToken) -> None:
+    """Waits until the child has a reply or has ended. The token is checked before each wait, so an expired
+    deadline or a cancel is seen within `_POLL_S`, whether or not the child has answered yet."""
+    while True:
+        check_deadline(token)
+        if receiver.poll(_POLL_S):
+            return
+
+
+def run_job(
+    target: str,
+    args: tuple,
+    deadline_s: float,
+    label: str | None = None,
+    token: CancelToken | None = None,
+) -> object:
     """The result of `target(*args)`, computed in a child process that is joined before this returns.
 
     A `ValueError` raised by the child is raised here with its text. Any other failure of the child, a child
     that ends without a result, a result over `MAX_RESULT_BYTES`, or a reply that fails its checks raises
     `ReaderFailure`. A child still running after `deadline_s` seconds is terminated, and the call raises
-    `ValueError` naming the limit. The messages name `label` when one is given, else the file's name."""
+    `ValueError` naming the limit. With `token` (the caller's, T-163), a cancel terminates the child within
+    `_POLL_S` and raises `Cancelled`. The messages name `label` when one is given, else the file's name."""
     # imported here, not at module level: the child only needs this module, and the registry pulls in SciPy
     from coypu_io_gis.sources.registry import ReaderFailure
 
     shown = _name_of(args) if label is None else label
     _resolve(target)  # refuses a bad target before a process starts
+    token = CancelToken(deadline_s, shown) if token is None else token.child(deadline_s, shown)
+    check_deadline(token)  # a cancelled or expired parse never starts a process (T-163)
     context = multiprocessing.get_context("spawn")
     receiver, sender = context.Pipe(duplex=False)
-    process = context.Process(target=_child, args=(target, args, sender), daemon=True)
-    timed_out = False
+    # not a daemon: a daemonic process may not start children, and the readers of a large file start the
+    # repair worker (T-163). The child ends with its parent through its own watch (`_watch_parent`).
+    process = context.Process(target=_child, args=(target, args, sender), daemon=False)
+    answered = False
     try:
         process.start()
         sender.close()
-        if not receiver.poll(deadline_s):
-            timed_out = True
-            raise too_slow(shown, deadline_s)
+        _await_reply(receiver, token)
         try:
             payload = receiver.recv_bytes(MAX_RESULT_BYTES)
         except OSError as exc:
@@ -389,18 +410,28 @@ def run_job(target: str, args: tuple, deadline_s: float, label: str | None = Non
                     f"the job for '{shown}' returned a result over {MAX_RESULT_BYTES} bytes"
                 ) from None
             raise ReaderFailure(f"the job for '{shown}' failed on its pipe: {exc}") from None
+        answered = True
     except EOFError:
         raise ReaderFailure(f"the job for '{shown}' ended without a result") from None
     finally:
         receiver.close()
-        _reap(process, force=timed_out)
+        _reap(process, force=not answered)
     return decode_reply(payload, shown)
 
 
-def run_parse(target: str, path: Path, limit_bytes: int | None = None, label: str | None = None) -> object:
-    """`target(path)` (or `target(path, label)` when a label is given): in a child process when the file is
-    over `PROCESS_PARSE_BYTES`, else in this thread.
-
+def run_parse(
+    target: str,
+    path: Path,
+    limit_bytes: int | None = None,
+    label: str | None = None,
+    token: CancelToken | None = None,
+) -> object:
+    """`target(*args, token=...)` for `args` = `(path)` or `(path, label)`: in a child process when the file
+    is over `PROCESS_PARSE_BYTES`, else in this thread.
+    The parse takes a token (T-163 contract 2): the caller's, or `default_token`, and in both cases its
+    deadline is at most `PARSE_DEADLINE_S` from now. The thread path hands the token to the target, which
+    checks it as it reads. The child path ends the child on the token instead, and the child makes its own
+    default token.
     A file over `limit_bytes`, the reader's byte cap, is refused before any child starts (T-151 B, S4). The
     refusals name `label` when one is given, else the file's name, so a caller can keep a cache file's name
     out of a message the user reads."""
@@ -411,5 +442,11 @@ def run_parse(target: str, path: Path, limit_bytes: int | None = None, label: st
         raise ValueError(f"'{shown}' is {size} bytes, more than the limit of {limit_bytes} bytes")
     args = (path,) if label is None else (path, label)
     if size > PROCESS_PARSE_BYTES:
-        return run_job(target, args, PARSE_DEADLINE_S, label)
-    return _resolve(target)(*args)
+        if token is None:
+            return run_job(target, args, PARSE_DEADLINE_S, label)
+        return run_job(target, args, PARSE_DEADLINE_S, label, token)
+    if token is None:
+        token = default_token(shown)
+    else:
+        token = token.child(PARSE_DEADLINE_S, shown)
+    return _resolve(target)(*args, token=token)

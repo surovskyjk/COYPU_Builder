@@ -6,7 +6,7 @@ extends VBoxContainer
 ## count and their own eye, which hides the source in the 3D view (T-155). It is built in code, as [TimelineBar] is. It keeps no project
 ## state of its own: it reads [Session], toggles a group in [LayerState], writes the selection to [SelectionState], and changes a source's `shown` flag
 ## through [method Session.update_source]. A shown change rebuilds the terrain in the backend, so the eyes of that kind wait
-## for the terrain field's next listing (see [method _on_terrain_listed]). The panel is mouse-only: no control takes focus.
+## for the terrain field's next listing (see [method _on_terrain_listed]). The tree and the opacity slider take the keyboard focus (T-162).
 
 ## Emitted when the context menu's "Remove from project…" is chosen. The shell asks for the confirmation.
 signal remove_requested(source_id: String)
@@ -16,6 +16,8 @@ signal reimport_requested(source_id: String)
 signal changes_requested(source_id: String)
 ## Emitted when "Hidden objects…" is chosen for a context source: the shell lists the objects the user hid in it.
 signal hidden_objects_requested(source_id: String)
+## Emitted when an alignment row is activated: Enter on it, or a double-click (T-162). The shell flies the camera to the alignment's start.
+signal fly_to_requested(alignment_id: String)
 
 const EYE_BUTTON_ID := 0
 const ROW_LAYER := &"layer"
@@ -80,6 +82,15 @@ const FALLBACK_COLOURS := {
 
 var _hint: Label
 var _tree: Tree
+## True while the panel moves the tree's selection itself (T-162), so the tree's item_selected is not taken for the user's choice.
+var _syncing_selection := false
+## The row the user last chose in the tree (T-162): a layer or group row clears the Session selection, and the highlight stays on this row
+## through the rebuild that the clear triggers, so the next Down moves on from it.
+var _chosen_row := {}
+## The group rows the user folded, by group id (T-162): a rebuild draws each group folded or unfolded as it was left.
+var _collapsed := {}
+## True when the last press on the tree was a click, not a key (T-162): the next item_selected is then the pointer's choice.
+var _pointer_choice := false
 var _opacity_slider: HSlider
 var _opacity_readout: Label
 var _menu: PopupMenu
@@ -126,13 +137,17 @@ func _ready() -> void:
 	_tree.set_column_expand(1, false)
 	_tree.select_mode = Tree.SELECT_ROW
 	_tree.allow_rmb_select = true
-	_tree.focus_mode = Control.FOCUS_NONE
+	_tree.focus_mode = Control.FOCUS_ALL
 	_tree.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_tree.custom_minimum_size = Vector2(0.0, TREE_MIN_HEIGHT_PX)
 	_tree.button_clicked.connect(_on_button_clicked)
 	_tree.item_mouse_selected.connect(_on_item_mouse_selected)
+	# The keys of the focused tree (T-162): Up and Down select (item_selected), Space toggles a row's eye, Left and Right fold and unfold.
+	_tree.item_selected.connect(_on_item_keyboard_selected)
+	_tree.item_activated.connect(_on_item_activated)
+	_tree.gui_input.connect(_on_tree_key_input)
 	add_child(_tree)
-	# The tree's scroll bars are internal children that take focus by default: none of the panel's controls takes it (F63).
+	# The tree's scroll bars are internal children and take no focus of their own (F63): only the tree is in the Tab order.
 	for child: Node in _tree.get_children(true):
 		if child is Control:
 			(child as Control).focus_mode = Control.FOCUS_NONE
@@ -149,7 +164,7 @@ func _ready() -> void:
 	EventBus.layers_changed.connect(_sync_opacity_slider)
 	EventBus.alignments_changed.connect(_queue_rebuild)
 	EventBus.source_list_changed.connect(_queue_rebuild)
-	EventBus.selection_changed.connect(_queue_rebuild)
+	EventBus.selection_changed.connect(_on_selection_changed)
 	EventBus.project_changed.connect(_on_project_changed)
 	EventBus.terrain_listed.connect(_on_terrain_listed)
 	EventBus.backend_error.connect(_on_backend_error)
@@ -164,8 +179,8 @@ func _notification(what: int) -> void:
 		_queue_rebuild()
 
 
-## The terrain opacity slider, below the tree (T-144 B). It writes the Terrain layer's opacity, and takes no focus (every control here is
-## FOCUS_NONE, F63). The user's choice is kept by [UiShell], which listens to this slider.
+## The terrain opacity slider, below the tree (T-144 B). It writes the Terrain layer's opacity, and takes the keyboard focus for Tab (T-162).
+## The user's choice is kept by [UiShell], which listens to this slider.
 func opacity_slider() -> HSlider:
 	return _opacity_slider
 
@@ -185,7 +200,7 @@ func _add_opacity_row() -> void:
 	_opacity_slider.min_value = 0.0
 	_opacity_slider.max_value = 100.0
 	_opacity_slider.step = OPACITY_STEP_PERCENT
-	_opacity_slider.focus_mode = Control.FOCUS_NONE
+	_opacity_slider.focus_mode = Control.FOCUS_ALL
 	_opacity_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_opacity_slider.tooltip_text = OPACITY_TEXT
 	_opacity_slider.value_changed.connect(_on_opacity_slider_changed)
@@ -516,6 +531,93 @@ func _on_item_mouse_selected(at: Vector2, mouse_button_index: int) -> void:
 	_queue_rebuild()
 
 
+## A row chosen by the keyboard (Up or Down, T-162): it becomes the selection as a click makes it, and the Inspector follows.
+func _on_item_keyboard_selected() -> void:
+	var item := _tree.get_selected()
+	if item == null or _syncing_selection:
+		return
+	var pointer := _pointer_choice
+	_pointer_choice = false
+	select_row(item)
+	# A click keeps its old meaning: a layer or group row clears the highlight. Only a key's choice keeps it, so the next Down moves on (T-162).
+	# It is set after the selection, which clears it for a group row.
+	_chosen_row = {} if pointer else _meta(item).duplicate()
+	_queue_rebuild()
+
+
+## The Session selection changed. A selection cleared by another control (the view, a removal) ends the key's choice of a row too, so no
+## stale highlight stays on a group (T-162).
+func _on_selection_changed() -> void:
+	if Session.selection().kind() == SelectionState.KIND_NONE:
+		_chosen_row = {}
+	_queue_rebuild()
+
+
+## Highlights the first row when the Layers region takes the keyboard focus with no row highlighted (T-162). The highlight is a choice of
+## the keys, so the next Down moves on from it. The Session selection and the Inspector do not change.
+func highlight_entry() -> void:
+	if _tree.get_selected() != null:
+		return
+	var root := _tree.get_root()
+	var first := root.get_first_child() if root != null else null
+	if first == null:
+		return
+	_chosen_row = _meta(first).duplicate()
+	_syncing_selection = true
+	_tree.set_selected(first, 0)
+	_syncing_selection = false
+
+
+## Enter, or a double-click, on a row (T-162): an alignment flies the camera to its start. A source row does nothing yet: the backend will
+## give a source its extent.
+func _on_item_activated() -> void:
+	var meta := _meta(_tree.get_selected())
+	if meta.get("kind", &"") == ROW_ALIGNMENT:
+		fly_to_requested.emit(String(meta.get("id", "")))
+
+
+## The keys of the focused tree (T-162): Space toggles the eye of the selected row, Left and Right fold and unfold it. Enter is not taken
+## here, so the tree's own item activation (which nothing connects) is all it does. A key the panel takes is handled, so the shell's gate
+## never sees it.
+func _on_tree_key_input(event: InputEvent) -> void:
+	# The tree's gui_input comes before its item_selected for a click, so a press tells the next choice apart from a key's (T-162).
+	if event is InputEventMouseButton:
+		_pointer_choice = true
+		return
+	var key := event as InputEventKey
+	if key != null:
+		_pointer_choice = false
+	if key == null or not key.pressed or key.echo or key.shift_pressed or key.ctrl_pressed or key.alt_pressed or key.meta_pressed:
+		return
+	var item := _tree.get_selected()
+	match key.keycode:
+		KEY_SPACE:
+			if item == null:
+				return
+			press_eye(item)
+		KEY_LEFT:
+			# Left folds an open group; on a row under a group it selects that group, as a tree does. The arrows never move the focus out of the
+			# Layers region (T-162), so the key is taken on every row.
+			if item == null:
+				return
+			if item.get_child_count() > 0 and not item.collapsed:
+				_set_collapsed(item, true)
+			elif item.get_parent() != null and item.get_parent() != _tree.get_root():
+				_tree.set_selected(item.get_parent(), 0)
+		KEY_RIGHT:
+			if item != null and item.collapsed:
+				_set_collapsed(item, false)
+		_:
+			return
+	get_viewport().set_input_as_handled()
+
+
+## Folds or unfolds a group, and keeps the state by group id for the next rebuild (T-162).
+func _set_collapsed(item: TreeItem, collapsed: bool) -> void:
+	item.collapsed = collapsed
+	_collapsed[String(_meta(item).get("id", ""))] = collapsed
+
+
 func _on_menu_id_pressed(id: int) -> void:
 	match id:
 		REMOVE_ID:
@@ -570,6 +672,7 @@ func _add_group(root: TreeItem, layer: Dictionary, alignments: Array[Dictionary]
 	group.set_text(0, String(layer.get("name", group_id)))
 	group.set_metadata(0, {"kind": ROW_LAYER, "id": group_id})
 	group.set_selectable(0, true)
+	group.collapsed = bool(_collapsed.get(group_id, false))
 	if GROUP_TOOLTIPS.has(group_id):
 		group.set_tooltip_text(0, String(GROUP_TOOLTIPS[group_id]))
 	if has_theme_font(GROUP_FONT_TOKEN, &"LayersPanel"):
@@ -718,10 +821,15 @@ func _sync_selection_highlight() -> void:
 		target = row(ROW_ALIGNMENT, selection.id())
 	elif selection.kind() == SelectionState.KIND_SOURCE:
 		target = row(ROW_SOURCE, selection.id())
+	elif not _chosen_row.is_empty():
+		target = row(StringName(_chosen_row.get("kind", &"")), String(_chosen_row.get("id", "")))
+	# Tree.set_selected emits item_selected, which is for the user's choice (T-162): this change is the panel's own.
+	_syncing_selection = true
 	if target == null:
 		_tree.deselect_all()
 	else:
 		_tree.set_selected(target, 0)
+	_syncing_selection = false
 
 
 ## The width column 1 needs for the word "unavailable" in the tree's font, with the row's padding (fix round 1, item 8). A column that does not

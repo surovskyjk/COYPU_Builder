@@ -178,15 +178,16 @@ func test_reset_height_keeps_a_hidden_building_hidden_and_its_note() -> void:
 	assert_str(String(_params["context.override"]["note"])).is_equal("kept from the survey")
 
 
-func test_the_card_shows_the_users_note_and_its_buttons_do_not_take_focus() -> void:
+## T-162: the card's buttons take the keyboard focus, so Tab reaches them in the Inspector.
+func test_the_card_shows_the_users_note_and_its_buttons_are_reachable_by_tab() -> void:
 	await _held(false, 15.0, "kept from the survey")
 	var panel := await _make_panel()
 	Session.select_context_object(_BUILDING)
 	await _settle()
 	var note := panel.field(&"note") as Label
 	assert_str(note.text).is_equal("kept from the survey")
-	assert_int((panel.field(&"override_height") as Button).focus_mode).is_equal(Control.FOCUS_NONE)
-	assert_int((panel.field(&"reset_height") as Button).focus_mode).is_equal(Control.FOCUS_NONE)
+	assert_int((panel.field(&"override_height") as Button).focus_mode).is_equal(Control.FOCUS_ALL)
+	assert_int((panel.field(&"reset_height") as Button).focus_mode).is_equal(Control.FOCUS_ALL)
 
 
 # --- Show again clears the hidden flag and keeps the rest (R12) -----------------------------------------------------------------

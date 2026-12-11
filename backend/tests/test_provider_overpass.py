@@ -27,6 +27,7 @@ from coypu_document import cache as provider_cache
 from coypu_io_gis.providers import clip_to_query, fetch, osm_overpass
 from coypu_io_gis.sources import registry, runner
 from coypu_io_gis.vector import osm_xml
+from coypu_kernel.cancel import CancelToken
 from coypu_kernel.crs import ProjectCRS
 from coypu_model.context import OSM_RULES
 from coypu_model.sources import BBoxClip, SourceKind
@@ -143,7 +144,7 @@ def overpass(monkeypatch):
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     sleeps: list[float] = []
-    monkeypatch.setattr(osm_overpass, "_sleep", sleeps.append)
+    monkeypatch.setattr(osm_overpass, "_sleep", lambda seconds, token=None: sleeps.append(seconds))
     base = f"http://127.0.0.1:{server.server_address[1]}"
     try:
         yield base, script, sleeps
@@ -1149,16 +1150,18 @@ def _many_events(count: int) -> bytes:
 def test_a_scan_past_its_deadline_names_the_box_and_no_file(tmp_path):
     source = tmp_path / "late-answer.osm"
     source.write_bytes(_many_events(6000))
-    with pytest.raises(ValueError, match="'test box' took longer than 120 s to read") as info:
-        osm_overpass.has_error_remark(source, "test box", deadline=0.0)
+    expired = CancelToken(0.0, "test box")  # a deadline that has passed when the scan starts (T-163)
+    with pytest.raises(ValueError, match="'test box' took longer than 0 s to read") as info:
+        osm_overpass.has_error_remark(source, "test box", token=expired)
     assert "late-answer" not in str(info.value)
 
 
 def test_a_merge_past_its_deadline_names_the_box_and_no_file(tmp_path):
     source = tmp_path / "late-answer.osm"
     source.write_bytes(_many_events(6000))
-    with pytest.raises(ValueError, match="'test box' took longer than 120 s to read") as info:
-        osm_overpass.merge_answers([(source, "test box")], tmp_path / "merged.osm", deadline=0.0)
+    expired = CancelToken(0.0, "test box")
+    with pytest.raises(ValueError, match="'test box' took longer than 0 s to read") as info:
+        osm_overpass.merge_answers([(source, "test box")], tmp_path / "merged.osm", token=expired)
     assert "late-answer" not in str(info.value)
     assert "merged" not in str(info.value)
 

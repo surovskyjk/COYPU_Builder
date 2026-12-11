@@ -495,13 +495,33 @@ func test_the_empty_state_hint_shows_with_no_alignment_and_no_source() -> void:
 	assert_bool(panel.hint_label().visible).is_false()
 
 
-func test_the_tree_and_its_scroll_bars_take_no_keyboard_focus() -> void:
+## T-162: the tree takes the keyboard focus (Tab reaches it, and the arrows select rows); its scroll bars, internal children, take none.
+func test_the_tree_is_reachable_by_tab_and_its_scroll_bars_take_no_keyboard_focus() -> void:
 	_seed_fixture()
 	var panel := await _make_panel()
-	assert_int(panel.tree().focus_mode).is_equal(Control.FOCUS_NONE)
+	assert_int(panel.tree().focus_mode).is_equal(Control.FOCUS_ALL)
 	for child: Node in panel.tree().get_children(true):
 		if child is Control:
 			assert_int((child as Control).focus_mode).append_failure_message("%s takes focus" % child.name).is_equal(Control.FOCUS_NONE)
+
+
+## T-162 (a live walkthrough found it): a choice of a layer row clears the selection, and the rebuild that follows keeps the highlight on
+## that row, so the next Down moves on from it instead of starting again at the first row.
+func test_a_choice_of_a_layer_row_keeps_the_highlight_and_the_next_down_moves_on() -> void:
+	_seed_fixture()
+	var panel := await _make_panel()
+	panel.tree().grab_focus()
+	await _settle()
+	panel.tree().set_selected(panel.row(LayersPanel.ROW_LAYER, "terrain"), 0)
+	await _settle()
+	var chosen := panel.tree().get_selected()
+	assert_object(chosen).append_failure_message("the layer row lost its highlight").is_not_null()
+	assert_str(String(chosen.get_metadata(0).get("id", ""))).is_equal("terrain")
+	_tap(KEY_DOWN)
+	await _settle()
+	var moved := panel.tree().get_selected()
+	assert_object(moved).append_failure_message("Down after a layer row selected nothing").is_not_null()
+	assert_str(String(moved.get_metadata(0).get("id", ""))).append_failure_message("Down did not move on from the layer row").is_not_equal("terrain")
 
 
 # --- the shell: removal, Delete, Ctrl+Shift+D, focus ------------------------------------------------------------
@@ -756,17 +776,27 @@ func test_ctrl_shift_d_does_nothing_without_a_source_in_view_or_with_a_dialog_op
 	shell.close_dialogs()
 
 
-func _collect_focusable(node: Node, found: PackedStringArray) -> void:
+## T-162 guard, with the Layers panel populated: every focusable control of the shell lies in a focus region (text fields and windows are
+## not walked), and each region's Tab cycle reaches each of its focusable controls.
+func _focusable_outside_regions(node: Node, regions: FocusRegions, found: PackedStringArray) -> void:
 	if node is Window or node is LineEdit or node is TextEdit or node is SpinBox:
 		return
-	if node is Control and (node as Control).focus_mode != Control.FOCUS_NONE:
+	if node is Control and (node as Control).focus_mode != Control.FOCUS_NONE and not _in_a_region(node, regions):
 		found.append(String(node.get_path()))
 	for child: Node in node.get_children(true):
-		_collect_focusable(child, found)
+		_focusable_outside_regions(child, regions, found)
 
 
-## The T-141 focus guard (test_timeline_bar.gd) with the Layers panel populated, as T-142 needs it: no control in the shell takes keyboard
-## focus outside text fields and dialogs. The guard's own test runs with an empty panel, so this one walks the shell with the rows built.
+func _in_a_region(node: Node, regions: FocusRegions) -> bool:
+	for region: StringName in regions.names():
+		var region_root := regions.root(region)
+		if node == region_root or region_root.is_ancestor_of(node):
+			return true
+	return false
+
+
+## The T-162 guard with the Layers panel populated: no focusable control outside the regions, and Tab reaches each control of the Layers
+## region once (the tree, the opacity slider, and the rows' controls the tree holds).
 func test_the_focus_guard_holds_with_the_layers_panel_populated() -> void:
 	var shell := await _make_shell()
 	_seed_fixture()
@@ -774,9 +804,21 @@ func test_the_focus_guard_holds_with_the_layers_panel_populated() -> void:
 	await _settle()
 	assert_int(_top_items(shell.layers_panel()).size()).is_equal(3)
 	assert_bool(shell.attribution_button().visible).is_true()
+	var regions := shell.focus_regions()
 	var found := PackedStringArray()
-	_collect_focusable(shell, found)
-	assert_array(Array(found)).append_failure_message("controls that take keyboard focus: %s" % ", ".join(found)).is_empty()
+	_focusable_outside_regions(shell, regions, found)
+	assert_array(Array(found)).append_failure_message("focusable controls outside a region: %s" % ", ".join(found)).is_empty()
+	var controls := regions.focusables(&"layers")
+	assert_bool(controls.has(shell.layers_panel().tree())).is_true()
+	assert_bool(controls.has(shell.layers_panel().opacity_slider())).is_true()
+	regions.focus(&"layers")
+	var reached: Array[Control] = []
+	for step in controls.size():
+		var owner := get_viewport().gui_get_focus_owner()
+		if not reached.has(owner):
+			reached.append(owner)
+		regions.cycle(true)
+	assert_int(reached.size()).append_failure_message("Tab reaches each Layers control once").is_equal(controls.size())
 	shell.close_dialogs()
 
 
@@ -787,7 +829,8 @@ func test_the_layers_dock_holds_the_panel_and_hides_its_placeholder() -> void:
 	assert_bool(shell.panel(UiShell.PANEL_LAYERS).is_ancestor_of(shell.layers_panel())).is_true()
 
 
-func test_after_clicks_on_a_row_and_an_eye_the_transport_keys_still_reach_it() -> void:
+## T-162: a click on a row or an eye focuses the Layers region, so the transport keys wait there; a click on the view gives them back.
+func test_after_clicks_on_a_row_and_an_eye_the_transport_keys_wait_until_the_view_is_clicked() -> void:
 	var shell := await _make_shell()
 	var controller := _bound_controller()
 	shell.bind_playback(controller)
@@ -800,6 +843,12 @@ func test_after_clicks_on_a_row_and_an_eye_the_transport_keys_still_reach_it() -
 	var panel := shell.layers_panel()
 	await _click_row(panel, panel.row(LayersPanel.ROW_ALIGNMENT, "al-1"))
 	assert_bool(Session.selection().is_selected(SelectionState.KIND_ALIGNMENT, "al-1")).is_true()
+	assert_str(String(shell.focus_regions().current())).is_equal("layers")
+	_tap(KEY_SPACE)
+	await _settle()
+	assert_bool(controller.is_playing()).append_failure_message("Space with Layers focused").is_false()
+	_click_view(shell)
+	await _settle()
 	_tap(KEY_SPACE)
 	await _settle()
 	assert_bool(controller.is_playing()).is_true()
@@ -807,12 +856,34 @@ func test_after_clicks_on_a_row_and_an_eye_the_transport_keys_still_reach_it() -
 	_tap(KEY_RIGHT)
 	await _settle()
 	assert_float(controller.time()).is_greater(before_step)
+	controller.pause()
 	await _click_eye(panel, panel.row(LayersPanel.ROW_SOURCE, "t-coarse"))
 	assert_array(Array(_requests)).contains(["source.update"])
+	assert_str(String(shell.focus_regions().current())).is_equal("layers")
+	_click_view(shell)
+	await _settle()
 	_tap(KEY_SPACE)
 	await _settle()
-	assert_bool(controller.is_playing()).is_false()
+	assert_bool(controller.is_playing()).is_true()
+	controller.pause()
 	assert_bool(shell.data_sources_popover().visible).is_false()
+
+
+## A left click at the centre of the 3D view, as the pointer makes it (T-162).
+func _click_view(shell: UiShell) -> void:
+	var at := shell.view_rect().get_center()
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.position = at
+	press.global_position = at
+	get_viewport().push_input(press)
+	var release := InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT
+	release.pressed = false
+	release.position = at
+	release.global_position = at
+	get_viewport().push_input(release)
 
 
 ## Replies a `source.update` from the fixture: the source the params name, with the flag they ask for.
@@ -1145,12 +1216,12 @@ func test_a_real_right_click_on_the_selected_row_keeps_the_highlight_at_the_sele
 
 # --- T-144 B: the terrain opacity slider, with real input ---------------------------------------------------------------------------------
 
-## The slider sits under the tree, takes no focus, runs 0 to 100 in steps of 5, and shows the layer's opacity.
-func test_the_opacity_slider_sits_under_the_tree_and_takes_no_focus() -> void:
+## The slider sits under the tree, takes the keyboard focus for Tab (T-162), runs 0 to 100 in steps of 5, and shows the layer's opacity.
+func test_the_opacity_slider_sits_under_the_tree_and_is_reachable_by_tab() -> void:
 	Session.layers().set_opacity("terrain", 0.5)
 	var panel: LayersPanel = await _make_panel()
 	var slider := panel.opacity_slider()
-	assert_int(slider.focus_mode).is_equal(Control.FOCUS_NONE)
+	assert_int(slider.focus_mode).is_equal(Control.FOCUS_ALL)
 	assert_float(slider.min_value).is_equal_approx(0.0, 1e-6)
 	assert_float(slider.max_value).is_equal_approx(100.0, 1e-6)
 	assert_float(slider.step).is_equal_approx(5.0, 1e-6)
@@ -1398,3 +1469,242 @@ func test_removing_a_context_source_asks_for_it_like_a_terrain_source() -> void:
 	panel.remove_requested.disconnect(_record_removal)
 	assert_array(Array(_removed)).contains_exactly(["w-river"])
 	panel.context_menu().hide()
+
+
+# --- the round-3 keys of the Layers panel (T-162) ----------------------------------------------------------------------
+
+## A camera that records the points it is flown to, and does not move (T-162, item 11).
+class SpyCamera extends CameraManager:
+	var flown: Array[Vector3] = []
+
+	func fly_to(point: Vector3, _offset_px: float = 0.0) -> void:
+		flown.append(point)
+
+
+## A baked table of `alignment_id` whose start is at (1, 2, 3), for the Enter that flies to an alignment (T-162, item 11).
+func _table_of(alignment_id: String) -> AlignmentTable:
+	var envelope := IpcEnvelope.new()
+	envelope.result = {"alignment_id": alignment_id, "row_count": 3, "station_start": 0.0, "station_end": 20.0}
+	envelope.blobs = {
+		"station": PackedFloat32Array([0.0, 10.0, 20.0]),
+		"position": PackedVector3Array([Vector3(1.0, 2.0, 3.0), Vector3(4.0, 5.0, 6.0), Vector3(7.0, 8.0, 9.0)]),
+	}
+	return AlignmentTable.from_envelope(envelope)
+
+
+func _char_key(character: String, keycode: Key) -> void:
+	var event := InputEventKey.new()
+	event.keycode = keycode
+	event.physical_keycode = keycode
+	event.unicode = character.unicode_at(0)
+	event.pressed = true
+	get_viewport().push_input(event)
+
+
+## T-162 (round 3, item 12): Left folds an open group, and a rebuild draws the group folded as it was left; Right unfolds it.
+func test_left_folds_a_group_and_a_rebuild_keeps_it_folded() -> void:
+	_seed_fixture()
+	var panel := await _make_panel()
+	panel.tree().grab_focus()
+	await _settle()
+	panel.tree().set_selected(panel.row(LayersPanel.ROW_LAYER, "track"), 0)
+	await _settle()
+	_tap(KEY_LEFT)
+	await _settle()
+	assert_bool(panel.row(LayersPanel.ROW_LAYER, "track").collapsed).append_failure_message("Left did not fold the group").is_true()
+	EventBus.alignments_changed.emit()
+	await _settle()
+	await _settle()
+	assert_bool(panel.row(LayersPanel.ROW_LAYER, "track").collapsed).append_failure_message("the rebuild unfolded the group").is_true()
+	_tap(KEY_RIGHT)
+	await _settle()
+	assert_bool(panel.row(LayersPanel.ROW_LAYER, "track").collapsed).append_failure_message("Right did not unfold the group").is_false()
+
+
+## T-162 (round 3, item 12): Left on a row under a group selects that group, as a tree does; the group selection clears the Session selection.
+func test_left_on_a_child_row_selects_its_group() -> void:
+	_seed_fixture()
+	var panel := await _make_panel()
+	panel.tree().grab_focus()
+	await _settle()
+	panel.tree().set_selected(panel.row(LayersPanel.ROW_ALIGNMENT, "al-1"), 0)
+	await _settle()
+	assert_bool(Session.selection().is_selected(SelectionState.KIND_ALIGNMENT, "al-1")).is_true()
+	_tap(KEY_LEFT)
+	await _settle()
+	var chosen := panel.tree().get_selected()
+	assert_object(chosen).append_failure_message("Left on a child row selected nothing").is_not_null()
+	assert_str(String(chosen.get_metadata(0).get("id", ""))).is_equal("track")
+	assert_str(String(Session.selection().kind())).is_empty()
+
+
+## T-162 (round 3, item 11): Enter on an alignment row flies the camera to the alignment's start, from its baked table; Enter on a source row
+## does nothing. A double-click on the alignment row flies too.
+func test_enter_on_an_alignment_row_flies_to_its_start_and_a_source_row_does_not() -> void:
+	var shell := await _make_shell()
+	_seed_fixture()
+	await _settle()
+	var camera := SpyCamera.new()
+	shell.world_root().add_child(camera)
+	auto_free(camera)
+	shell.bind_camera_manager(camera)
+	var table := _table_of("al-1")
+	Session.set(&"_alignment_tables", {"al-1": {"spacing_m": 1.0, "table": table}})
+	shell.focus_regions().focus(&"layers")
+	await _settle()
+	var panel := shell.layers_panel()
+	panel.tree().set_selected(panel.row(LayersPanel.ROW_ALIGNMENT, "al-1"), 0)
+	await _settle()
+	_tap(KEY_ENTER)
+	await _settle()
+	assert_int(camera.flown.size()).append_failure_message("Enter on an alignment row did not fly").is_equal(1)
+	assert_bool(camera.flown[0].is_equal_approx(table.position_at(table.station_start()))).append_failure_message("the point is not the alignment's start: %s" % camera.flown[0]).is_true()
+	panel.tree().set_selected(panel.row(LayersPanel.ROW_SOURCE, "i-ortho"), 0)
+	await _settle()
+	_tap(KEY_ENTER)
+	await _settle()
+	assert_int(camera.flown.size()).append_failure_message("Enter on a source row flew the camera").is_equal(1)
+	await _click_row(panel, panel.row(LayersPanel.ROW_ALIGNMENT, "al-1"))
+	var at := panel.tree().get_global_rect().position + _row_local(panel, panel.row(LayersPanel.ROW_ALIGNMENT, "al-1"))
+	var double := InputEventMouseButton.new()
+	double.button_index = MOUSE_BUTTON_LEFT
+	double.pressed = true
+	double.double_click = true
+	double.position = at
+	double.global_position = at
+	get_viewport().push_input(double)
+	await _settle()
+	assert_int(camera.flown.size()).append_failure_message("a double-click on the alignment row did not fly").is_equal(2)
+	Session.set(&"_alignment_tables", {})
+
+
+## T-162 (round 3, item 12): F6 into Layers highlights the first row when none is highlighted, and leaves the Session selection and the
+## Inspector alone. A highlighted alignment stays the one the user selected.
+func test_f6_into_layers_highlights_the_first_row_and_leaves_the_selection_alone() -> void:
+	var shell := await _make_shell()
+	_seed_fixture()
+	await _settle()
+	Session.selection().clear()
+	await _settle()
+	shell.focus_regions().focus(&"view")
+	await _settle()
+	_tap(KEY_F6)
+	await _settle()
+	assert_str(String(shell.focus_regions().current())).is_equal("layers")
+	var first := shell.layers_panel().tree().get_selected()
+	assert_object(first).append_failure_message("F6 highlighted no row").is_not_null()
+	assert_str(String(first.get_metadata(0).get("id", ""))).is_equal("track")
+	assert_str(String(Session.selection().kind())).append_failure_message("F6 changed the Session selection").is_empty()
+	assert_str(String(shell.inspector_panel().subject())).is_equal("project")
+	shell.focus_regions().focus(&"view")
+	await _settle()
+	Session.selection().select(SelectionState.KIND_ALIGNMENT, "al-2")
+	await _settle()
+	_tap(KEY_F6, true)
+	await _settle()
+	var kept := shell.layers_panel().tree().get_selected()
+	assert_str(String(kept.get_metadata(0).get("id", ""))).append_failure_message("F6 moved the highlight off the selected row").is_equal("al-2")
+	assert_bool(Session.selection().is_selected(SelectionState.KIND_ALIGNMENT, "al-2")).is_true()
+
+
+## T-162 (round 3, item 12): a selection cleared by another control (the view's click, a removal) ends the key's choice of a row, so no stale
+## highlight stays on it.
+func test_a_selection_cleared_elsewhere_ends_the_key_choice() -> void:
+	var shell := await _make_shell()
+	_seed_fixture()
+	await _settle()
+	shell.focus_regions().focus(&"layers")
+	await _settle()
+	var panel := shell.layers_panel()
+	panel.tree().set_selected(panel.row(LayersPanel.ROW_ALIGNMENT, "al-1"), 0)
+	await _settle()
+	assert_bool(Session.selection().is_selected(SelectionState.KIND_ALIGNMENT, "al-1")).is_true()
+	Session.selection().clear()
+	await _settle()
+	await _settle()
+	assert_object(panel.tree().get_selected()).append_failure_message("a row stayed highlighted after the selection was cleared").is_null()
+
+
+## T-162 (round 3, item 9): Delete with the Layers panel focused and a source row selected asks before removing it.
+func test_delete_from_layers_asks_before_removing_the_selected_source() -> void:
+	var shell := await _make_shell()
+	_seed_fixture()
+	await _settle()
+	shell.focus_regions().focus(&"layers")
+	await _settle()
+	Session.selection().select(SelectionState.KIND_SOURCE, "i-ortho")
+	await _settle()
+	_tap(KEY_DELETE)
+	await _settle()
+	assert_bool(shell.remove_source_dialog().visible).append_failure_message("Delete from Layers did not ask").is_true()
+	assert_str(shell.remove_source_dialog().source_id()).is_equal("i-ortho")
+	shell.close_dialogs()
+
+
+## T-162 (round 3, item 9): Ctrl+Shift+D with the Layers panel focused opens the Data sources popover, as from the view.
+func test_ctrl_shift_d_from_layers_opens_the_data_sources_popover() -> void:
+	var shell := await _make_shell()
+	Session.set_data_sources(_entries_for_the_sources_button())
+	await _settle()
+	shell.focus_regions().focus(&"layers")
+	await _settle()
+	_tap(KEY_D, true, true)
+	await _settle()
+	assert_bool(shell.data_sources_popover().visible).append_failure_message("Ctrl+Shift+D from Layers did not open the popover").is_true()
+	shell.close_data_sources()
+	Session.set_data_sources([] as Array[Dictionary])
+
+
+## T-162 (round 3, item 9): Delete does not act from the Inspector, which is not a source key's region.
+func test_delete_from_the_inspector_does_nothing() -> void:
+	var shell := await _make_shell()
+	_seed_fixture()
+	await _settle()
+	Session.selection().select(SelectionState.KIND_SOURCE, "i-ortho")
+	await _settle()
+	shell.focus_regions().focus(&"inspector")
+	await _settle()
+	_tap(KEY_DELETE)
+	await _settle()
+	assert_bool(shell.remove_source_dialog().visible).is_false()
+
+
+## T-162 (round 3, item 12): the type-ahead of the Tree takes a letter with Layers focused, and B, a view key, does nothing there.
+func test_type_ahead_takes_the_letter_and_b_is_a_view_key() -> void:
+	var shell := await _make_shell()
+	_seed_fixture()
+	await _settle()
+	var before := shell.source_boundaries()
+	shell.focus_regions().focus(&"layers")
+	await _settle()
+	_char_key("i", KEY_I)
+	await _settle()
+	var chosen := shell.layers_panel().tree().get_selected()
+	assert_object(chosen).append_failure_message("the type-ahead of Layers selected no row").is_not_null()
+	assert_str(String(chosen.get_metadata(0).get("id", ""))).append_failure_message("the letter i did not reach the tree").is_equal("imagery")
+	_char_key("b", KEY_B)
+	await _settle()
+	assert_bool(shell.source_boundaries()).append_failure_message("B acted with Layers focused").is_equal(before)
+	shell.focus_regions().focus(&"view")
+	await _settle()
+	_char_key("b", KEY_B)
+	await _settle()
+	assert_bool(shell.source_boundaries()).append_failure_message("B did not act with the view focused").is_not_equal(before)
+	shell.set_source_boundaries(before)
+
+
+## T-162 (round 3, item 7): the Tree's own focus box and its focused selection border are in both presets' themes, and so are the focus
+## boxes of the slider and the tab bar.
+func test_the_focus_boxes_of_the_tree_the_slider_and_the_tab_bar_are_in_both_presets() -> void:
+	for path: String in [_THEME, _SANDBOX_THEME]:
+		var theme := load(path) as Theme
+		var focus := theme.get_stylebox(&"focus", &"Tree") as StyleBoxFlat
+		assert_object(focus).append_failure_message("%s: Tree focus" % path).is_not_null()
+		assert_int(focus.border_width_left).is_equal(2)
+		assert_bool(focus.draw_center).is_false()
+		var selected := theme.get_stylebox(&"selected_focus", &"Tree") as StyleBoxFlat
+		assert_object(selected).append_failure_message("%s: Tree selected_focus" % path).is_not_null()
+		assert_int(selected.border_width_left).is_equal(2)
+		assert_bool(selected.border_color.is_equal_approx(focus.border_color)).append_failure_message("%s: the selected focus border is not the accent" % path).is_true()
+		assert_object(theme.get_stylebox(&"focus", &"HSlider")).append_failure_message("%s: slider focus" % path).is_not_null()
+		assert_object(theme.get_stylebox(&"tab_focus", &"TabBar")).append_failure_message("%s: tab bar focus" % path).is_not_null()

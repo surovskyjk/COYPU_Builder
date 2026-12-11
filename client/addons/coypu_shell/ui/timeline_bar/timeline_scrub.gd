@@ -13,6 +13,8 @@ signal drag_started()
 signal scrubbed(seconds: float)
 ## The press is released, so the bar resumes if it was playing.
 signal drag_ended()
+## Left (-1) or Right (+1) on the focused row (T-162): the bar makes the step, as the transport's arrows do.
+signal key_stepped(direction: int)
 
 const MARGIN_PX := 16.0
 const TRACE_TOP_PX := 4.0
@@ -57,7 +59,12 @@ var _playhead: ColorRect
 func _init() -> void:
 	custom_minimum_size = Vector2(0.0, MIN_HEIGHT_PX)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	focus_mode = Control.FOCUS_NONE
+	# The row takes the focus for Tab and for Left and Right (T-162). A click on it keeps the view's focus when the view had it (UiShell).
+	focus_mode = Control.FOCUS_ALL
+	set_meta(UiShell.KEEPS_VIEW_FOCUS_META, true)
+	# The focus box is drawn by the row itself (T-162), so a change of focus draws it again.
+	focus_entered.connect(queue_redraw)
+	focus_exited.connect(queue_redraw)
 	_playhead = ColorRect.new()
 	_playhead.name = "Playhead"
 	_playhead.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -229,6 +236,14 @@ func end_drag() -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key != null:
+		# Left and Right on the focused row step the run, as the transport's arrows do (T-162).
+		if key.pressed and not (key.shift_pressed or key.ctrl_pressed or key.alt_pressed or key.meta_pressed):
+			if key.keycode == KEY_LEFT or key.keycode == KEY_RIGHT:
+				key_stepped.emit(-1 if key.keycode == KEY_LEFT else 1)
+				accept_event()
+		return
 	if event is InputEventMouseButton:
 		var button := event as InputEventMouseButton
 		if button.button_index != MOUSE_BUTTON_LEFT:
@@ -313,6 +328,7 @@ func _layout_playhead() -> void:
 
 func _draw() -> void:
 	_draws += 1
+	_draw_focus_box()
 	if _run == null or _duration <= 0.0:
 		return
 	var plot := plot_rect()
@@ -353,6 +369,15 @@ func _draw_axis_labels(plot: Rect2, axis_y: float) -> void:
 		var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 		var baseline := Vector2(x - width * 0.5, axis_y + TICK_LEN_PX + font.get_ascent(font_size))
 		draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, _colour("label"))
+
+
+## The row's focus box (T-162): the theme's accent box that the other controls draw when they have the focus.
+func _draw_focus_box() -> void:
+	if not has_focus():
+		return
+	var box := get_theme_stylebox(&"focus", &"Button") as StyleBoxFlat
+	if box != null:
+		draw_style_box(box, Rect2(Vector2.ZERO, size))
 
 
 func _colour(item: String) -> Color:

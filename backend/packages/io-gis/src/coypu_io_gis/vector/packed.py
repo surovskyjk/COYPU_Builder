@@ -264,27 +264,39 @@ def unpack_raws(packed: PackedRaws) -> list[RawFeature]:
     return features
 
 
+def _parse_key(format_id: str, path: Path, target: str, limit_bytes: int | None) -> tuple:
+    """The key of one parse, on the file's content (T-163 contract 5, F81): the reader's id, the SHA-256 of
+    the bytes, the size, the parse target and the byte cap that decides whether the file is refused. The path
+    and the mtime are not in it, so the inspect's copy of a file and the import's working copy share one
+    parse, and a file whose bytes changed, even at the same size and mtime, is parsed again."""
+    from coypu_io_gis.sources.registry import content_digest
+
+    return (format_id, content_digest(path), path.stat().st_size, target, limit_bytes)
+
+
 def parse_once(format_id: str, path: Path, target: str, limit_bytes: int | None = None) -> ParsedFile:
     """The parse of `path` by the module-level function `target`, computed once per import run (T-150, F8).
     A large file is parsed in a child process (`coypu_io_gis/jobs.py`). A file over `limit_bytes`, the
-    reader's byte
-    cap, is refused before any child starts."""
+    reader's byte cap, is refused before any child starts. Inside a parse scope the parse is kept by content
+    (`_parse_key`)."""
     from coypu_io_gis.jobs import run_parse
-    from coypu_io_gis.sources.registry import parsed_once
+    from coypu_io_gis.sources.registry import in_parse_scope, parsed_once
 
     path = Path(path)
-    stat = path.stat()
-    key = (format_id, str(path.absolute()), stat.st_size, stat.st_mtime_ns)
+    if not in_parse_scope():
+        return run_parse(target, path, limit_bytes)
+    key = _parse_key(format_id, path, target, limit_bytes)
     return parsed_once(key, lambda: run_parse(target, path, limit_bytes))
 
 
 def raws_once(format_id: str, path: Path, target: str, limit_bytes: int | None = None) -> list[RawFeature]:
     """The features of `parse_once`, unpacked once per import run as well."""
-    from coypu_io_gis.sources.registry import parsed_once
+    from coypu_io_gis.sources.registry import in_parse_scope, parsed_once
 
     path = Path(path)
-    stat = path.stat()
-    key = (format_id, str(path.absolute()), stat.st_size, stat.st_mtime_ns, "raws")
+    if not in_parse_scope():
+        return unpack_raws(parse_once(format_id, path, target, limit_bytes).packed)
+    key = (*_parse_key(format_id, path, target, limit_bytes), "raws")
     return parsed_once(key, lambda: unpack_raws(parse_once(format_id, path, target, limit_bytes).packed))
 
 

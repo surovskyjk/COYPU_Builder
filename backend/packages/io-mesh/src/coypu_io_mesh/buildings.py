@@ -121,7 +121,7 @@ def build_buildings(draped: Sequence[DrapedFeature], context: MeshContext) -> Co
     for item in polygons_features:
         check_deadline(context)
         polygons = feature_polygons(item.feature)
-        geometry = footprint_geometry(polygons) if polygons else None
+        geometry = footprint_geometry(polygons, context.token) if polygons else None
         setting = context.settings.get(item.source_id, ImportSettings())
         prepared.append((item, polygons, geometry, setting))
     samples = _surface_samples(prepared, context.stack, context)

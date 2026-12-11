@@ -21,23 +21,32 @@ from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 from pyproj import CRS
 from pyproj.exceptions import CRSError
 
 from coypu_document.coypub import configure_reader
-from coypu_io_gis.sources.registry import CrsTransform, ImportedObject, InspectReport, parsed_once
+from coypu_io_gis.jobs import check_deadline, default_token
+from coypu_io_gis.sources.registry import (
+    CrsTransform,
+    ImportedObject,
+    InspectReport,
+    content_digest,
+    parsed_once,
+)
 from coypu_io_gis.sources.runner import note
 from coypu_io_gis.vector.features import (
     RawFeature,
     build_features,
     extent_of,
+    raw_features_nbytes,
     raw_from_shapely,
     raw_pieces,
     shapely,
 )
 from coypu_io_gis.vector.wkb import check_wkb
+from coypu_kernel.cancel import CancelToken, DeadlineExceeded
 from coypu_model.buildings import suggested_attribute_names
 from coypu_model.context import CONTEXT_KINDS, check_totals, clean_attributes, feature_hash
 from coypu_model.sources import ImportSettings, SourceKind
@@ -65,10 +74,13 @@ class _Layer:
 
 class _Guard:
     """The deadline of one step of SQLite work: armed before each statement and each fetched row, so the time
-    spent between two rows in Python is not counted."""
+    spent between two rows in Python is not counted. The read's token (T-163) stops SQLite too: its deadline
+    or a cancel ends the statement at the next progress check, and the rows are checked against it as they
+    come."""
 
-    def __init__(self, name: str) -> None:
+    def __init__(self, name: str, token: CancelToken) -> None:
         self.name = name
+        self.token = token
         self.started: float | None = None
         self.expired = False
 
@@ -76,7 +88,8 @@ class _Guard:
         self.started = time.monotonic()
 
     def handler(self) -> int:
-        if self.started is not None and time.monotonic() - self.started > GPKG_DEADLINE_S:
+        stepped_too_long = self.started is not None and time.monotonic() - self.started > GPKG_DEADLINE_S
+        if stepped_too_long or self.token.cancelled or self.token.expired():
             self.expired = True
             return 1
         return 0
@@ -97,6 +110,7 @@ class _Db:
         self._guard.arm()
         cursor = self._connection.execute(sql, params)
         while True:
+            check_deadline(self._guard.token)
             self._guard.arm()
             row = cursor.fetchone()
             if row is None:
@@ -135,12 +149,29 @@ def _connect(path: Path) -> sqlite3.Connection:
     return sqlite3.connect(uri, uri=True)
 
 
+def _refuse_expired(guard: _Guard) -> NoReturn:
+    """The refusal of a read that the guard stopped: a cancel raises `Cancelled`, the read's own deadline its
+    message, and a statement that ran past `GPKG_DEADLINE_S` the step's."""
+    if guard.token.cancelled:
+        guard.token.check()
+    try:
+        guard.token.check()
+    except DeadlineExceeded as exc:
+        raise ValueError(f"{exc}; the file may be crafted") from None
+    raise ValueError(
+        f"'{guard.name}' took longer than {GPKG_DEADLINE_S:g} s to read; the file may be crafted"
+    )
+
+
 @contextmanager
-def _open(path: Path) -> Iterator[_Db]:
-    """A read-only connection to the file, with the deadline, the cell limit and the reader's settings. A
-    SQLite failure is a `ValueError` that names the file; a deadline that expires says so."""
+def _open(path: Path, token: CancelToken | None = None) -> Iterator[_Db]:
+    """A read-only connection to the file, with the deadline, the cell limit and the reader's settings.
+    The read takes `token` (T-163), by default `PARSE_DEADLINE_S` from the call. A SQLite failure is a
+    `ValueError` that names the file; a deadline that expires says so, and a cancel raises `Cancelled`."""
     name = Path(path).name
-    guard = _Guard(name)
+    token = default_token(name) if token is None else token
+    check_deadline(token)  # the start: refused before SQLite runs
+    guard = _Guard(name, token)
     connection = _connect(path)
     try:
         connection.set_progress_handler(guard.handler, _PROGRESS_STEPS)
@@ -149,9 +180,7 @@ def _open(path: Path) -> Iterator[_Db]:
         yield _Db(connection, guard)
     except sqlite3.Error as exc:
         if guard.expired:
-            raise ValueError(
-                f"'{name}' took longer than {GPKG_DEADLINE_S:g} s to read; the file may be crafted"
-            ) from None
+            _refuse_expired(guard)
         if "too big" in str(exc):
             raise ValueError(
                 f"'{name}' holds a cell larger than the limit of {GPKG_CELL_LIMIT} bytes (64 MiB)"
@@ -243,6 +272,10 @@ class _LayerRead:
     dropped: int = 0
     vertices: int = 0
 
+    def cache_nbytes(self) -> int:
+        """The size estimate of this parse for the parse cache (T-163, F81)."""
+        return raw_features_nbytes(self.raws)
+
 
 @dataclass
 class _Read:
@@ -320,7 +353,9 @@ def _features(db: _Db, path: Path, layers: list[_Layer], messages: list[str]) ->
     chosen layer are counted first, and the total is refused over `MAX_FEATURES` before any is read."""
     readable = [layer for layer in layers if layer.geometry_column is not None]
     check_totals(sum(_layer_count(db, layer) for layer in readable), 0)
-    stat = Path(path).stat()
+    digest = content_digest(Path(path))
+    wal = Path(f"{path}-wal")  # the reader's SQLite reads a write-ahead log beside the file, if there is one
+    wal_digest = content_digest(wal) if wal.exists() else None
     raws: list[RawFeature] = []
     counts: dict[str, int] = {}
     empty = 0
@@ -328,7 +363,7 @@ def _features(db: _Db, path: Path, layers: list[_Layer], messages: list[str]) ->
     vertices = 0
     no_geometry: list[str] = [layer.name for layer in layers if layer.geometry_column is None]
     for layer in readable:
-        key = (FORMAT_ID, str(Path(path).absolute()), stat.st_size, stat.st_mtime_ns, layer.name)
+        key = (FORMAT_ID, digest, wal_digest, layer.name)
         try:
             found = parsed_once(key, lambda layer=layer: _read_layer(db, layer))
         except _NoGeometry:

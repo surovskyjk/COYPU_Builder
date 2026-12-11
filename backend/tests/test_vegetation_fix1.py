@@ -171,7 +171,7 @@ def test_a_canopy_keeps_its_largest_parts_up_to_the_part_cap_and_counts_the_rest
 
 
 def test_a_canopy_top_that_cannot_be_made_keeps_its_skirt_and_is_counted(monkeypatch):
-    monkeypatch.setattr(vegetation_mesh, "area_surface", lambda rings: (None, None))
+    monkeypatch.setattr(vegetation_mesh, "area_surface", lambda rings, token=None: (None, None))
     mesh = _build([_draped(_square(WOOD, "w"), "w")], _context(alignments=[]))
     assert len(_surface(mesh, "canopy_edge").indices) > 0
     assert len(_surface(mesh, "canopy_top").indices) == 0

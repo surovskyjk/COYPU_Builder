@@ -1,0 +1,19 @@
+{
+  "project": "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu",
+  "resolution": [1280, 680],
+  "ready_timeout_s": 120,
+  "shots": [
+    {"name": "keyboard_engineering_view", "camera": "orbit", "settle_frames": 60, "ui": "visible", "preset": "engineering", "focus": "view"},
+    {"name": "keyboard_engineering_layers", "camera": "orbit", "settle_frames": 60, "ui": "visible", "preset": "engineering", "focus": "layers"},
+    {"name": "keyboard_engineering_inspector", "camera": "orbit", "settle_frames": 60, "ui": "visible", "preset": "engineering", "select_alignment": 0, "focus": "inspector"},
+    {"name": "keyboard_engineering_bottom", "camera": "orbit", "settle_frames": 60, "ui": "visible", "preset": "engineering", "focus": "bottom"},
+    {"name": "keyboard_sandbox_view", "camera": "orbit", "settle_frames": 60, "ui": "visible", "preset": "sandbox", "focus": "view"},
+    {"name": "keyboard_sandbox_layers", "camera": "orbit", "settle_frames": 60, "ui": "visible", "preset": "sandbox", "focus": "layers"},
+    {"name": "keyboard_sandbox_inspector", "camera": "orbit", "settle_frames": 60, "ui": "visible", "preset": "sandbox", "select_alignment": 0, "focus": "inspector"},
+    {"name": "keyboard_sandbox_bottom", "camera": "orbit", "settle_frames": 60, "ui": "visible", "preset": "sandbox", "focus": "bottom"},
+    {"name": "keyboard_engineering_layers_selected", "camera": "orbit", "settle_frames": 60, "ui": "visible", "preset": "engineering", "select_alignment": 0, "focus": "layers"},
+    {"name": "keyboard_sandbox_layers_selected", "camera": "orbit", "settle_frames": 60, "ui": "visible", "preset": "sandbox", "select_alignment": 0, "focus": "layers"},
+    {"name": "keyboard_engineering_bottom_profile", "camera": "orbit", "settle_frames": 60, "ui": "visible", "preset": "engineering", "bottom_tab": "profile", "focus": "bottom"},
+    {"name": "keyboard_sandbox_bottom_profile", "camera": "orbit", "settle_frames": 60, "ui": "visible", "preset": "sandbox", "bottom_tab": "profile", "focus": "bottom"}
+  ]
+}

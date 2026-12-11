@@ -19,11 +19,13 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from typing import Any
 from urllib.parse import urljoin, urlsplit
 
 from coypu_io_gis.envelope import require
 from coypu_kernel import __version__
+from coypu_kernel.cancel import CancelToken
 
 TIMEOUT_S = (10.0, 60.0)  # connect, read
 DEFAULT_CAP_BYTES = 64 * 1024 * 1024  # one response, counted while it streams
@@ -162,19 +164,24 @@ def retry_call[T](
     delays: Sequence[float],
     retry: type[BaseException] | tuple[type[BaseException], ...],
     error: Callable[[str], Exception],
-    sleep: Callable[[float], None],
+    sleep: Callable[[float], None] | None = None,
+    token: CancelToken | None = None,
 ) -> T:
-    """`call`, retried on `retry` after each delay of `delays`: one attempt per delay plus the first. The
-    last failure is raised as `error`, naming `what` and the attempt count."""
+    """`call`, retried on `retry` after each delay of `delays`: one attempt per delay plus the first. The last
+    failure is raised as `error`, naming `what` and the attempt count. Each delay is a wait on `token` (T-163,
+    F86), so a cancel ends it at once; `sleep`, when given, replaces the wait and is for tests."""
+    wait: Callable[[float], None] = partial(pause, token=token) if sleep is None else sleep
     attempts = len(delays) + 1
     last: BaseException | None = None
     for attempt in range(attempts):
+        if token is not None:
+            token.check()
         try:
             return call()
         except retry as exc:
             last = exc
             if attempt < len(delays):
-                sleep(delays[attempt])
+                wait(delays[attempt])
     raise error(f"{what}: giving up after {attempts} attempts ({last})")
 
 
@@ -191,8 +198,12 @@ def retry_after_s(response: Any) -> float | None:
     return float(seconds) if RETRY_AFTER_MIN_S <= seconds < RETRY_AFTER_LIMIT_S else None
 
 
-def pause(seconds: float) -> None:
-    time.sleep(seconds)
+def pause(seconds: float, token: CancelToken | None = None) -> None:
+    """Waits `seconds` on `token` (T-163, F86). A cancel, or the token's deadline, ends the wait at once and
+    raises. With no token the wait cannot be cancelled, as before."""
+    waiter = CancelToken() if token is None else token
+    if waiter.wait(seconds):
+        waiter.check()
 
 
 def busy_server_get(
@@ -209,17 +220,25 @@ def busy_server_get(
     data: Mapping[str, str] | None = None,
     shown: Callable[[str], str] = url_text,
     busy: Sequence[int] = SERVER_BUSY_STATUSES,
+    token: CancelToken | None = None,
 ):
     """A GET (or, with `method` and `data`, a form POST) that waits out a server's busy statuses, `busy` (the
-    shared 429 and 503 by default): after each refusal it sleeps for the Retry-After of the response when
+    shared 429 and 503 by default): after each refusal it waits for the Retry-After of the response when
     that is within `RETRY_AFTER_MIN_S` and `RETRY_AFTER_LIMIT_S`, else for the next of
-    `SERVER_BUSY_DELAYS_S`. Every attempt is a request of `before_each` and a hop checked by `check`.
+    `SERVER_BUSY_DELAYS_S`. The wait is on `token` (T-163, F86): a cancel ends it within the token's poll, and
+    the token is checked before each attempt. `sleep`, when given, replaces the wait and is for tests.
+    Every attempt is a request of `before_each` and a hop checked by `check`.
     The fourth refusal raises `HttpError` naming `server` and the status. Any other status is returned
     for the caller. With `stream`, the body is left unread for `read_capped`.
     """
-    wait = pause if sleep is None else sleep
+    if sleep is None:
+        wait: Callable[[float], None] = partial(pause, token=token)
+    else:
+        wait = sleep
     attempts = len(SERVER_BUSY_DELAYS_S) + 1
     for attempt in range(attempts):
+        if token is not None:
+            token.check()
         response = follow(
             session,
             method,

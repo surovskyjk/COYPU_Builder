@@ -25,6 +25,7 @@ from pathlib import Path
 import numpy as np
 
 from coypu_io_landxml.dialects import GENERIC, Dialect, detect_dialect, gauge_to_mm, resolve_coordinates
+from coypu_kernel.cancel import PARSE_DEADLINE_S, CancelToken, DeadlineExceeded
 from coypu_kernel.crs import ProjectCRS
 from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.geometry.arc import CircularArc
@@ -38,6 +39,8 @@ from coypu_kernel.geometry.vertical import VerticalAlignment, VerticalCurve
 from coypu_kernel.modes import Mode
 
 CHAIN_TOLERANCE_M = 0.05
+# parser elements between two checks of the token inside one alignment (T-163, item 9)
+_ELEMENTS_PER_DEADLINE_CHECK = 256
 """A spiral starting within this distance of the previous element's computed End inherits its heading."""
 
 
@@ -135,8 +138,40 @@ def _parse_epsg(root: ET.Element) -> int | None:
     return None
 
 
-def read_landxml(source: str | Path | bytes) -> list[LandXmlAlignment]:
+def _check(token: CancelToken) -> None:
+    """Refuses a read whose deadline has passed, with the refusal of a parse that ran too long. A cancel stays
+    `Cancelled`, which the caller maps to its own code (T-163)."""
+    try:
+        token.check()
+    except DeadlineExceeded as exc:
+        raise ValueError(str(exc)) from None
+
+
+class _Stride:
+    """Checks the token once per `_ELEMENTS_PER_DEADLINE_CHECK` elements of the read, so one alignment with
+    many elements cannot hold a parse past its deadline (T-163)."""
+
+    def __init__(self, token: CancelToken) -> None:
+        self.token = token
+        self.count = 0
+
+    def tick(self) -> None:
+        self.count += 1
+        if self.count % _ELEMENTS_PER_DEADLINE_CHECK == 0:
+            _check(self.token)
+
+
+def read_landxml(source: str | Path | bytes, *, token: CancelToken | None = None) -> list[LandXmlAlignment]:
+    """The raw alignments of a LandXML file. The standard parser reads the whole file in one call, so the
+    token is checked before that call, after it, before each alignment and every
+    `_ELEMENTS_PER_DEADLINE_CHECK` elements of one (T-163). With no token the read has
+    `PARSE_DEADLINE_S` from the call."""
+    if token is None:
+        label = Path(source).name if isinstance(source, str | Path) else "the LandXML file"
+        token = CancelToken(PARSE_DEADLINE_S, label)
+    _check(token)
     root = ET.fromstring(source) if isinstance(source, bytes) else ET.parse(str(source)).getroot()
+    _check(token)
     app_name = app_version = None
     for el in root:
         if _local(el.tag) == "Application":
@@ -146,9 +181,11 @@ def read_landxml(source: str | Path | bytes) -> list[LandXmlAlignment]:
     epsg = _parse_epsg(root)
 
     out: list[LandXmlAlignment] = []
+    stride = _Stride(token)
     for aln in root.iter():
         if _local(aln.tag) != "Alignment":
             continue
+        _check(token)
         elements: list[RawElement] = []
         profile: list[RawProfileItem] = []
         cant: RawCant | None = None
@@ -156,6 +193,7 @@ def read_landxml(source: str | Path | bytes) -> list[LandXmlAlignment]:
             tag = _local(child.tag)
             if tag == "CoordGeom":
                 for geom in child:
+                    stride.tick()
                     kind = _local(geom.tag)
                     if kind not in ("Line", "Curve", "Spiral"):
                         continue
@@ -178,6 +216,7 @@ def read_landxml(source: str | Path | bytes) -> list[LandXmlAlignment]:
                     if _local(prof_align.tag) != "ProfAlign":
                         continue
                     for item in prof_align:
+                        stride.tick()
                         kind = _local(item.tag)
                         pair = _pair(item.text)
                         if kind in ("PVI", "ParaCurve", "CircCurve") and pair is not None:
@@ -198,6 +237,7 @@ def read_landxml(source: str | Path | bytes) -> list[LandXmlAlignment]:
                     station_type=child.get("stationType"),
                 )
                 for st in child:
+                    stride.tick()
                     if _local(st.tag) == "CantStation":
                         station, value = _float(st.get("station")), _float(st.get("appliedCant"))
                         if station is not None and value is not None:

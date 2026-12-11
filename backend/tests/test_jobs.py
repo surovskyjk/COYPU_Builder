@@ -39,6 +39,7 @@ from coypu_io_gis.vector.packed import (
     raws_once,
     unpack_raws,
 )
+from coypu_io_mesh import repair
 from coypu_model.context import GeometryType
 
 GEOJSON_PARSE = "coypu_io_gis.vector.geojson:parse_file"
@@ -56,6 +57,12 @@ GIL_COUNT = (
 def vector_readers(monkeypatch):
     monkeypatch.setattr(registry, "_READERS", {})
     register_vector_readers()
+
+
+def _job_children() -> list:
+    """The live children that are not the repair worker, which is one long-lived child by design (T-163)."""
+    worker = repair.worker_pid()
+    return [child for child in multiprocessing.active_children() if child.pid != worker]
 
 
 def _collection(count: int, vertices: int = 4) -> dict:
@@ -137,7 +144,7 @@ def test_no_child_survives_a_deadline_refusal_and_it_is_terminated_not_left_to_i
         jobs.run_job(GEOJSON_PARSE, (path,), 0.001)
     # a terminated child is joined at once; one left to its 5 s grace period would hold the call past it
     assert time.perf_counter() - started < 4.5
-    assert multiprocessing.active_children() == []
+    assert _job_children() == []
 
 
 def test_an_exception_in_the_child_becomes_a_clean_refusal(tmp_path):
@@ -161,7 +168,7 @@ def test_a_result_over_the_cap_is_a_clean_refusal(monkeypatch):
     monkeypatch.setattr(jobs, "MAX_RESULT_BYTES", 1000)
     with pytest.raises(ReaderFailure, match="returned a result over 1000 bytes"):
         jobs.run_job("coypu_io_gis.job_probes:large_result", (5000,), 60.0)
-    assert multiprocessing.active_children() == []
+    assert _job_children() == []
 
 
 def test_a_target_outside_the_package_is_refused_before_any_process_starts(monkeypatch):
@@ -535,7 +542,7 @@ def test_a_hostile_pickle_through_a_real_child_is_refused_and_does_not_run(tmp_p
     with pytest.raises(ReaderFailure, match=MALFORMED):
         jobs.run_job(RAW_REPLY, (_hostile_pickle(marker),), 60.0)
     assert not marker.exists()
-    assert multiprocessing.active_children() == []
+    assert _job_children() == []
 
 
 def test_a_malformed_reply_through_a_real_child_is_refused():

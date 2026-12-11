@@ -437,6 +437,16 @@ func _on_loop_toggled(on: bool) -> void:
 		_controller.set_loop(on)
 
 
+## The step of Left and Right on the focused scrub row, in seconds: the transport's plain-arrow step (UiShell.STEP_S).
+const KEY_STEP_S := 1.0
+
+
+## Left or Right on the focused scrub row makes the plain-arrow step, as the transport does (T-162).
+func _on_scrub_key_stepped(direction: int) -> void:
+	if _controller != null:
+		_controller.step(direction * KEY_STEP_S)
+
+
 ## A press on the scrub row pauses a run that plays, and the release resumes it (T-141): a scrub does not end the playback.
 func _on_drag_started() -> void:
 	if _controller == null or not _has_run:
@@ -476,7 +486,9 @@ func _build() -> void:
 
 	_rate = OptionButton.new()
 	_rate.name = "Rate"
-	_rate.focus_mode = Control.FOCUS_NONE
+	_rate.focus_mode = Control.FOCUS_ALL
+	# A click on the rate or the picker keeps the view's focus when the view had it, as a transport button's click does (T-162).
+	_rate.set_meta(UiShell.KEEPS_VIEW_FOCUS_META, true)
 	_rate.tooltip_text = _TIP_RATE
 	for i in PlaybackController.RATES.size():
 		_rate.add_item(format_rate(float(PlaybackController.RATES[i])), i)
@@ -512,7 +524,8 @@ func _build() -> void:
 
 	_picker = OptionButton.new()
 	_picker.name = "RunPicker"
-	_picker.focus_mode = Control.FOCUS_NONE
+	_picker.focus_mode = Control.FOCUS_ALL
+	_picker.set_meta(UiShell.KEEPS_VIEW_FOCUS_META, true)
 	_picker.tooltip_text = _TIP_PICKER
 	_picker.fit_to_longest_item = false
 	_picker.clip_text = true
@@ -530,6 +543,7 @@ func _build() -> void:
 	_scrub.drag_started.connect(_on_drag_started)
 	_scrub.scrubbed.connect(_on_scrubbed)
 	_scrub.drag_ended.connect(_on_drag_ended)
+	_scrub.key_stepped.connect(_on_scrub_key_stepped)
 	_scrub_row.add_child(_scrub)
 
 	_hint = Label.new()
@@ -543,13 +557,15 @@ func _build() -> void:
 	_scrub_row.visible = false
 
 
-## A transport button: an icon with a tooltip, no keyboard focus (so Space is never taken by a focused button), and the ribbon's look.
+## A transport button: an icon with a tooltip, reachable by Tab (T-162), and the ribbon's look. A click on it keeps the view's focus when the
+## view had it (see [UiShell]), so the arrows still step the run.
 func _transport_button(icon_name: String, tip: String, handler: Callable) -> Button:
 	var button := Button.new()
 	button.name = icon_name.capitalize().replace(" ", "")
 	button.theme_type_variation = &"RibbonButton"
 	button.icon = Ribbon.load_icon(icon_name)
-	button.focus_mode = Control.FOCUS_NONE
+	button.focus_mode = Control.FOCUS_ALL
+	button.set_meta(UiShell.KEEPS_VIEW_FOCUS_META, true)
 	button.custom_minimum_size = Vector2(BUTTON_PX, BUTTON_PX)
 	button.add_theme_constant_override(&"icon_max_width", _icon_px)
 	button.tooltip_text = tip

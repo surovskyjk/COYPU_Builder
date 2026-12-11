@@ -908,6 +908,18 @@ corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
+[sub_resource type="StyleBoxFlat" id="tree_selected_focus"]
+bg_color = Color(0.8706, 0.9098, 0.9804, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.1451, 0.3882, 0.9216, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
 [sub_resource type="StyleBoxFlat" id="tree_hovered"]
 bg_color = Color(0.9098, 0.9294, 0.9529, 1)
 corner_radius_top_left = 4
@@ -1117,6 +1129,7 @@ HSlider/icons/grabber = SubResource("tex_49")
 HSlider/icons/grabber_highlight = SubResource("tex_50")
 HSlider/icons/grabber_disabled = SubResource("tex_51")
 HSlider/constants/center_grabber = 1
+HSlider/styles/focus = SubResource("sb_12")
 VScrollBar/styles/scroll = SubResource("sb_52")
 VScrollBar/styles/scroll_focus = SubResource("sb_53")
 VScrollBar/styles/grabber = SubResource("sb_54")
@@ -1188,7 +1201,8 @@ DiagnosticsLegend/colors/ink = Color(0.1216, 0.1608, 0.2, 1)
 DiagnosticsLegend/colors/caption = Color(0.3569, 0.4039, 0.451, 1)
 Tree/styles/panel = SubResource("tree_panel")
 Tree/styles/selected = SubResource("tree_selected")
-Tree/styles/selected_focus = SubResource("tree_selected")
+Tree/styles/selected_focus = SubResource("tree_selected_focus")
+Tree/styles/focus = SubResource("sb_12")
 Tree/styles/hovered = SubResource("tree_hovered")
 Tree/styles/hovered_selected = SubResource("tree_selected")
 Tree/colors/font_color = Color(0.1216, 0.1608, 0.2, 1)
@@ -1204,6 +1218,8 @@ TabContainer/styles/tab_selected = SubResource("tab_selected")
 TabContainer/styles/tab_unselected = SubResource("tab_unselected")
 TabContainer/styles/tab_hovered = SubResource("tab_unselected")
 TabContainer/styles/tab_disabled = SubResource("tab_unselected")
+TabContainer/styles/tab_focus = SubResource("sb_12")
+TabBar/styles/tab_focus = SubResource("sb_12")
 ItemList/colors/font_color = Color(0.1216, 0.1608, 0.2, 1)
 ItemList/colors/font_selected_color = Color(0.1216, 0.1608, 0.2, 1)
 ItemList/colors/font_hovered_color = Color(0.1216, 0.1608, 0.2, 1)

@@ -20,6 +20,7 @@ import numpy as np
 from pyproj import CRS
 from pyproj.exceptions import CRSError
 
+from coypu_io_gis.jobs import check_deadline, default_token
 from coypu_io_gis.vector.features import RawFeature, open_ring, raw_pieces
 from coypu_io_gis.vector.packed import (
     ParsedFile,
@@ -30,6 +31,7 @@ from coypu_io_gis.vector.packed import (
     raws_once,
     read_parsed,
 )
+from coypu_kernel.cancel import CancelToken
 from coypu_model.context import (
     CONTEXT_KINDS,
     GeometryType,
@@ -184,10 +186,13 @@ def _rings(rings: list[Any], unclosed: list[int]) -> list[np.ndarray]:
     return found
 
 
-def parse_file(path: Path) -> ParsedFile:
+def parse_file(path: Path, *, token: CancelToken | None = None) -> ParsedFile:
     """The file's features and warnings. A module-level function, so a large file is parsed in a child process
-    (`coypu_io_gis/jobs.py`)."""
+    (`coypu_io_gis/jobs.py`). It checks `token` before the decode and before each feature (T-163)."""
+    token = default_token(Path(path).name) if token is None else token
+    check_deadline(token)
     document = _load(path)
+    check_deadline(token)
     if not isinstance(document, dict):
         raise ValueError(f"'{Path(path).name}' is not a GeoJSON object")
     kind = document.get("type")
@@ -212,6 +217,7 @@ def parse_file(path: Path) -> ParsedFile:
     counts: dict[str, int] = {}
     vertices = 0
     for index, feature in enumerate(features):
+        check_deadline(token)
         try:
             if not isinstance(feature, dict) or feature.get("type") != "Feature":
                 raise _Skip("is not a Feature object")

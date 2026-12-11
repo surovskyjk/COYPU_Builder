@@ -230,6 +230,19 @@ func button(id: StringName) -> Button:
 	return _buttons.get(id)
 
 
+## The command whose input action `event` presses, or &"" (T-162). The buttons carry no Godot [Shortcut]: [UiShell] matches the key
+## here, in the one gate that decides when it may fire. A command routed to the shell (the File group and the Mode menu) is matched by
+## its own route and is not returned.
+func command_for_key(event: InputEventKey) -> StringName:
+	for command: Dictionary in _commands:
+		var action: String = command.get("action", "")
+		if action.is_empty() or command.get("route", &"") == &"shell" or not InputMap.has_action(action):
+			continue
+		if event.is_action_pressed(action, false, true):
+			return command["id"]
+	return &""
+
+
 func command_ids() -> Array[StringName]:
 	var ids: Array[StringName] = []
 	for command in _commands:
@@ -436,12 +449,6 @@ func _build_button(command: Dictionary) -> Button:
 	var tip: String = command.get("tip", "")
 	var heading: String = command.get("full", command["label"])
 	command_button.tooltip_text = "%s%s\n%s" % [heading, "  (%s)" % key_text if not key_text.is_empty() else "", tip]
-	if InputMap.has_action(action) and command.get("route", &"") != &"shell":
-		var shortcut := Shortcut.new()
-		shortcut.events = InputMap.action_get_events(action)
-		command_button.shortcut = shortcut
-		command_button.shortcut_in_tooltip = false
-
 	if command.get("menu", false):
 		_fill_view_mode_menu(command_button as MenuButton)
 	elif command.get("toggle", false):

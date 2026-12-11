@@ -236,11 +236,11 @@ def test_a_shore_with_too_few_draped_samples_takes_the_anchor_height():
     assert summary["level_y"] + BASE.height == pytest.approx(207.0)
 
 
-def test_an_area_whose_surface_cannot_be_made_is_skipped_and_counted():
+def test_an_invalid_area_over_the_repair_limit_is_repaired_by_the_worker_and_kept():
     star = _polygon([_star(200)], subclass="lake")
     mesh = build_water([_draped(star), _draped(_square((0.0, 0.0, 5.0, 5.0)), key="ok")], _context())
-    assert mesh.skipped == 1
-    assert [o["id"] for o in mesh.objects] == ["ok"]
+    assert mesh.skipped == 0  # the repair worker makes the valid form (T-163, F79)
+    assert sorted(o["id"] for o in mesh.objects) == ["g", "ok"]  # the repaired star and the square, both kept
 
 
 def test_a_feature_with_a_non_finite_coordinate_is_skipped():

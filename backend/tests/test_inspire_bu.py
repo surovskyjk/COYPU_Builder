@@ -659,11 +659,11 @@ def test_the_deadline_is_checked_at_each_feature_close_and_at_each_building_unde
     calls: list[str | None] = []
     real = inspire_bu.jobs.check_deadline
 
-    def spy(deadline, name, label=None):
-        calls.append(label)
+    def spy(token):
+        calls.append(token.label)
         if len(calls) == 2:  # the first check is at the feature's close, the second in the Building loop
-            raise ValueError(f"'{label}' took too long")
-        real(deadline, name, label)
+            raise ValueError(f"'{token.label}' took too long")
+        real(token)
 
     monkeypatch.setattr(inspire_bu.jobs, "check_deadline", spy)
     with pytest.raises(ValueError) as refused:
@@ -677,9 +677,9 @@ def test_every_periodic_deadline_check_carries_the_label(tmp_path, monkeypatch):
     calls: list[str | None] = []
     real = inspire_bu.jobs.check_deadline
 
-    def spy(deadline, name, label=None):
-        calls.append(label)
-        real(deadline, name, label)
+    def spy(token):
+        calls.append(token.label)
+        real(token)
 
     monkeypatch.setattr(inspire_bu.jobs, "check_deadline", spy)
     parse_file(write(tmp_path, answer(feature("Building", "B41", square(0, 0, 2, 2)))), LABEL)

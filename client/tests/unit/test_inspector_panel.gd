@@ -998,19 +998,38 @@ func test_a_removed_source_returns_the_panel_to_the_project() -> void:
 
 # --- the focus (AC 8) ---------------------------------------------------------------------------------------------------
 
-## The controls the focus guard lets take focus, by node path, each with its reason. Empty: none is allowed (T-143).
-const _FOCUS_EXCEPTIONS: Array = []
-
-
-func _collect_focusable(node: Node, found: PackedStringArray) -> void:
+## T-162 guard helpers: a focusable control lies in a focus region, and a region's interactive control takes focus (so Tab reaches it).
+func _focusable_outside_regions(node: Node, regions: FocusRegions, found: PackedStringArray) -> void:
 	if node is Window or node is LineEdit or node is TextEdit or node is SpinBox:
 		return
-	if node is Control and (node as Control).focus_mode != Control.FOCUS_NONE and not _FOCUS_EXCEPTIONS.has(String(node.get_path())):
+	if node is Control and (node as Control).focus_mode != Control.FOCUS_NONE and not _in_a_region(node, regions):
 		found.append(String(node.get_path()))
 	for child: Node in node.get_children(true):
-		_collect_focusable(child, found)
+		_focusable_outside_regions(child, regions, found)
 
 
+func _in_a_region(node: Node, regions: FocusRegions) -> bool:
+	for region: StringName in regions.names():
+		var region_root := regions.root(region)
+		if node == region_root or region_root.is_ancestor_of(node):
+			return true
+	return false
+
+
+func _interactive_without_focus(node: Node, found: PackedStringArray) -> void:
+	if node is Window:
+		return
+	if node is CanvasItem and not (node as CanvasItem).visible:
+		return
+	var interactive := node is BaseButton or node is Range or node is LineEdit or node is TextEdit
+	if interactive and node is Control and (node as Control).focus_mode == Control.FOCUS_NONE:
+		found.append(String(node.get_path()))
+	for child: Node in node.get_children():
+		_interactive_without_focus(child, found)
+
+
+## T-162 (acceptance 6): with a source's details open, every focusable control of the shell lies in a region, every interactive control of the
+## Inspector takes focus, and Tab reaches each of the Inspector's focusable controls.
 func test_the_focus_guard_passes_with_the_inspector_showing_a_source_with_details_open() -> void:
 	var shell := await _make_shell()
 	_seed()
@@ -1022,16 +1041,36 @@ func test_the_focus_guard_passes_with_the_inspector_showing_a_source_with_detail
 	await _settle()
 	shell.inspector_panel().set_details_open(true)
 	await _settle()
+	var regions := shell.focus_regions()
 	var found := PackedStringArray()
-	_collect_focusable(shell, found)
-	assert_array(Array(found)).append_failure_message("controls that take keyboard focus: %s" % ", ".join(found)).is_empty()
+	_focusable_outside_regions(shell, regions, found)
+	assert_array(Array(found)).append_failure_message("focusable controls outside a region: %s" % ", ".join(found)).is_empty()
+	var unfocusable := PackedStringArray()
+	_interactive_without_focus(regions.root(&"inspector"), unfocusable)
+	assert_array(Array(unfocusable)).append_failure_message("Inspector controls unreachable by Tab: %s" % ", ".join(unfocusable)).is_empty()
+	var controls := regions.focusables(&"inspector")
+	assert_bool(controls.is_empty()).is_false()
+	regions.focus(&"inspector")
+	var reached: Array[Control] = []
+	for step in controls.size():
+		var owner := get_viewport().gui_get_focus_owner()
+		if not reached.has(owner):
+			reached.append(owner)
+		regions.cycle(true)
+	assert_int(reached.size()).append_failure_message("Tab reaches each Inspector control").is_equal(controls.size())
 	shell.bind_playback(null)
+
+
+## The reply to `source.update` one frame late, as the backend answers, so the name field is released before the rebuild frees it (T-162).
+func _updated_source_next_frame(params: Dictionary) -> IpcEnvelope:
+	await get_tree().process_frame
+	return _updated_source(params)
 
 
 func test_after_enter_in_the_name_field_space_toggles_the_playback() -> void:
 	var shell := await _make_shell()
 	_seed()
-	_replies["source.update"] = Callable(self, "_updated_source")
+	_replies["source.update"] = Callable(self, "_updated_source_next_frame")
 	var spy := SpyTransport.new()
 	auto_free(spy)
 	shell.bind_playback(spy)
@@ -1042,7 +1081,8 @@ func test_after_enter_in_the_name_field_space_toggles_the_playback() -> void:
 	await _click(edit)
 	await _clear_field(edit)
 	await _type_text("Space name")
-	await _send_key(KEY_ENTER)
+	get_viewport().push_input(_key(KEY_ENTER))
+	await _settle()
 	assert_bool((panel.field(&"name") as LineEdit).has_focus()).is_false()
 	await _send_key(KEY_SPACE)
 	assert_array(Array(spy.calls)).is_equal(["toggle"])
@@ -1067,8 +1107,8 @@ func test_a_press_in_the_view_releases_the_name_field_and_space_reaches_the_tran
 	await _type_text("Viewed name")
 	assert_bool(shell.shortcuts_allowed()).is_false()
 	await _click_at(shell.view_rect().get_center())
-	# The commit rebuilt the row, so the old field is gone: no control keeps the focus.
-	assert_object(get_viewport().gui_get_focus_owner()).is_null()
+	# The commit rebuilt the row, so the old field is gone; the click on the view gives the focus back to the view (T-162).
+	assert_object(get_viewport().gui_get_focus_owner()).is_same(shell.view_container())
 	assert_int(_count("source.update")).is_equal(1)
 	assert_str(String(_params["source.update"]["name"])).is_equal("Viewed name")
 	assert_bool(shell.shortcuts_allowed()).is_true()
@@ -1369,3 +1409,99 @@ func test_a_picked_building_shows_its_card_with_its_height_in_words_and_no_detai
 	assert_str(String(panel.subject())).is_equal("project")
 	assert_dict(Session.context_object()).is_empty()
 	Origin.set_base_point(before.x, before.y, before.z)
+
+
+# --- the focus after an edit (T-162, round 3) -------------------------------------------------------------------------
+
+## The reply to `alignment.update` three frames late, as a backend that answers after a few frames does.
+func _updated_alignment_three_frames(params: Dictionary) -> IpcEnvelope:
+	for _frame in 3:
+		await get_tree().process_frame
+	return _updated_alignment(params)
+
+
+## T-162 (round 3, item 3): Tab out of the Name field, whose reply comes three frames late, ends on the next field. The rebuild that the reply
+## triggers gives the focus back to the field it was on, by its place, not to the region's first control.
+func test_tab_out_of_name_with_a_delayed_reply_ends_on_the_next_field() -> void:
+	var shell := await _make_shell()
+	_seed()
+	_replies["alignment.update"] = Callable(self, "_updated_alignment_three_frames")
+	var panel := shell.inspector_panel()
+	Session.selection().select(SelectionState.KIND_ALIGNMENT, "al-1")
+	await _settle()
+	var edit := panel.field(&"name") as LineEdit
+	await _click(edit)
+	await _clear_field(edit)
+	await _type_text("Delayed name")
+	await _send_key(KEY_TAB)
+	for _frame in 6:
+		await get_tree().process_frame
+	await _settle()
+	assert_int(_count("alignment.update")).is_equal(1)
+	var next := panel.field(&"profile_idealised")
+	assert_object(next).append_failure_message("the profile check is not shown").is_not_null()
+	assert_object(get_viewport().gui_get_focus_owner()).append_failure_message("the focus went back to Name").is_same(next)
+	shell.close_dialogs()
+
+
+## T-162 (round 3, item 3): Enter commits the name and sends the focus to the view.
+func test_enter_commits_the_name_and_returns_the_focus_to_the_view() -> void:
+	var shell := await _make_shell()
+	_seed()
+	_replies["alignment.update"] = Callable(self, "_updated_alignment")
+	var panel := shell.inspector_panel()
+	Session.selection().select(SelectionState.KIND_ALIGNMENT, "al-1")
+	await _settle()
+	var edit := panel.field(&"name") as LineEdit
+	await _click(edit)
+	await _clear_field(edit)
+	await _type_text("Entered name")
+	await _send_key(KEY_ENTER)
+	await _settle()
+	assert_int(_count("alignment.update")).is_equal(1)
+	assert_str(String(_params["alignment.update"]["name"])).is_equal("Entered name")
+	assert_object(get_viewport().gui_get_focus_owner()).append_failure_message("Enter did not return the focus to the view").is_same(shell.view_container())
+	shell.close_dialogs()
+
+
+## T-162 (round 3, item 3): Escape restores the stored name, sends nothing, and returns the focus to the view.
+func test_escape_restores_the_stored_name_and_returns_the_focus_to_the_view() -> void:
+	var shell := await _make_shell()
+	_seed()
+	_replies["alignment.update"] = Callable(self, "_updated_alignment")
+	var panel := shell.inspector_panel()
+	Session.selection().select(SelectionState.KIND_ALIGNMENT, "al-1")
+	await _settle()
+	var edit := panel.field(&"name") as LineEdit
+	var stored := edit.text
+	await _click(edit)
+	await _clear_field(edit)
+	await _type_text("Abandoned name")
+	await _send_key(KEY_ESCAPE)
+	await _settle()
+	assert_int(_count("alignment.update")).append_failure_message("Escape sent the edit").is_equal(0)
+	assert_str((panel.field(&"name") as LineEdit).text).is_equal(stored)
+	assert_object(get_viewport().gui_get_focus_owner()).append_failure_message("Escape did not return the focus to the view").is_same(shell.view_container())
+	shell.close_dialogs()
+
+
+## T-162 (round 3, item 12): F6 out of the Name field abandons the edit: no request is sent, the text is restored, and the focus moves on from
+## the Inspector. This is the test of the F6 branch of the Inspector's input.
+func test_f6_out_of_the_name_field_sends_no_request_and_restores_the_text() -> void:
+	var shell := await _make_shell()
+	_seed()
+	_replies["alignment.update"] = Callable(self, "_updated_alignment")
+	var panel := shell.inspector_panel()
+	Session.selection().select(SelectionState.KIND_ALIGNMENT, "al-1")
+	await _settle()
+	var edit := panel.field(&"name") as LineEdit
+	var stored := edit.text
+	await _click(edit)
+	await _clear_field(edit)
+	await _type_text("Changed by F6")
+	await _send_key(KEY_F6)
+	await _settle()
+	assert_int(_count("alignment.update")).append_failure_message("F6 sent the edit").is_equal(0)
+	assert_str((panel.field(&"name") as LineEdit).text).append_failure_message("F6 did not restore the text").is_equal(stored)
+	assert_str(String(shell.focus_regions().current())).append_failure_message("F6 did not move the focus on").is_not_equal("inspector")
+	shell.close_dialogs()

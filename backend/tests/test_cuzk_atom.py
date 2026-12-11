@@ -106,7 +106,7 @@ def sent(monkeypatch):
 def sleeps(monkeypatch):
     """Backoff sleeps are recorded, not waited out."""
     recorded: list[float] = []
-    monkeypatch.setattr(cuzk_atom, "_sleep", recorded.append)
+    monkeypatch.setattr(cuzk_atom, "_sleep", lambda seconds, token=None: recorded.append(seconds))
     return recorded
 
 

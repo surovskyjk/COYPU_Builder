@@ -15,7 +15,6 @@ import json
 import os
 import re
 import threading
-import time
 from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
@@ -30,7 +29,10 @@ import numpy as np
 
 from coypu_io_gis.envelope import require
 from coypu_io_gis.providers import fetch
+from coypu_io_mesh.context_mesh import MAX_REPAIR_VERTICES
+from coypu_io_mesh.repair import make_valid_polygons
 from coypu_kernel import __version__  # noqa: F401  (the version the client names, re-exported)
+from coypu_kernel.cancel import CancelToken
 from coypu_protocol import paths  # noqa: F401  (the version the client names, re-exported)
 
 if TYPE_CHECKING:
@@ -49,7 +51,7 @@ _DLS = "{http://inspire.ec.europa.eu/schemas/inspire_dls/1.0}"
 _SAFE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 _CONTENT_RANGE = re.compile(r"bytes (\d+)-(\d+)/(\d+|\*)\Z")
 _MAX_REDIRECTS = fetch.MAX_REDIRECTS
-_sleep = time.sleep
+_sleep = fetch.pause  # a back-off's wait, on its token: a cancel ends it (T-163, F86)
 
 # Every URL named by a feed, and every redirect hop, must pass `_check_url`: feeds carry no checksum, so TLS
 # to a ČÚZK host is the only proof that downloaded bytes are ČÚZK's. Tests widen these to reach a local one.
@@ -204,19 +206,22 @@ def _request(session, method: str, url: str, *, headers=None, stream: bool = Fal
     raise CuzkHTTPError(response.url, status)
 
 
-def _retrying(call: Callable[[], Any], what: str) -> Any:
+def _retrying(call: Callable[[], Any], what: str, token: CancelToken | None = None) -> Any:
+    """`call` with the ATOM back-off. Each wait is on `token` (T-163, F86): a cancel ends it within
+    one poll."""
     return fetch.retry_call(
         call,
         what,
         delays=tuple(_BACKOFF_BASE_S * 2**n for n in range(_MAX_ATTEMPTS - 1)),
         retry=_Retryable,
         error=CuzkUnreachable,
-        sleep=_sleep,
+        sleep=lambda seconds: _sleep(seconds, token),
+        token=token,
     )
 
 
-def _get(session, url: str, headers=None, ok=(200,)):
-    return _retrying(lambda: _request(session, "GET", url, headers=headers, ok=ok), url)
+def _get(session, url: str, headers=None, ok=(200,), token: CancelToken | None = None):
+    return _retrying(lambda: _request(session, "GET", url, headers=headers, ok=ok), url, token)
 
 
 def _check_url(url: str, what: str) -> str:
@@ -393,7 +398,9 @@ def _read_index_cache(path: Path, feed_url: str) -> dict[str, Any] | None:
         return None
 
 
-def load_sheet_index(dataset: CuzkDataset, cache_dir: Path, *, refresh: bool = False) -> list[SheetEntry]:
+def load_sheet_index(
+    dataset: CuzkDataset, cache_dir: Path, *, refresh: bool = False, token: CancelToken | None = None
+) -> list[SheetEntry]:
     """The sheet index of `dataset`. The service feed is fetched with `If-None-Match` / `If-Modified-Since`
     against the validators stored with the parsed index, so an unchanged feed costs one 304 and no parsing.
     `refresh=True` ignores the cache and fetches the whole feed."""
@@ -410,7 +417,7 @@ def load_sheet_index(dataset: CuzkDataset, cache_dir: Path, *, refresh: bool = F
 
     session = _session()
     try:
-        response = _get(session, url, headers=headers, ok=(200, 304))
+        response = _get(session, url, headers=headers, ok=(200, 304), token=token)
         try:
             if response.status_code == 304:
                 if cached is None:
@@ -456,15 +463,20 @@ def select_sheets(index: Sequence[SheetEntry], envelope, project_crs: ProjectCRS
     ends = np.cumsum(counts)
     starts = ends - np.asarray(counts)
     min_x, min_y, max_x, max_y = envelope.bounds
-    selected = []
+    candidates = []
     for entry, a, b in zip(entries, starts, ends, strict=True):
         x, y = xs[a:b], ys[a:b]
         if not (np.isfinite(x).all() and np.isfinite(y).all()):
             continue
         if x.max() < min_x or x.min() > max_x or y.max() < min_y or y.min() > max_y:
             continue
-        outline = shapely.make_valid(shapely.Polygon(np.column_stack([x, y])))
-        if outline.intersects(envelope) and not outline.touches(envelope):
+        candidates.append((entry, shapely.Polygon(np.column_stack([x, y]))))
+    # an outline over MAX_REPAIR_VERTICES that is invalid is repaired by the worker (T-163, F79); a sheet the
+    # worker drops is not selected, as a sheet with no outline is not
+    outlines = make_valid_polygons([outline for _entry, outline in candidates], cap=MAX_REPAIR_VERTICES)
+    selected = []
+    for (entry, _outline), outline in zip(candidates, outlines, strict=True):
+        if outline is not None and outline.intersects(envelope) and not outline.touches(envelope):
             selected.append(entry)
     return selected
 
@@ -472,17 +484,20 @@ def select_sheets(index: Sequence[SheetEntry], envelope, project_crs: ProjectCRS
 # --- file resolution ----------------------------------------------------------------------------------------
 
 
-def resolve_files(sheets: Sequence[SheetEntry], cache_dir: Path) -> list[SheetFile]:
-    """Fetch each sheet's dataset feed (conditionally, through `cache_dir`) and read the file link."""
+def resolve_files(
+    sheets: Sequence[SheetEntry], cache_dir: Path, *, token: CancelToken | None = None
+) -> list[SheetFile]:
+    """Fetch each sheet's dataset feed (conditionally, through `cache_dir`) and read the file link. A back-off
+    between attempts waits on `token` (T-163, F86)."""
     cache_dir = Path(cache_dir)
     session = _session()
     try:
-        return [_resolve_one(session, sheet, cache_dir) for sheet in sheets]
+        return [_resolve_one(session, sheet, cache_dir, token) for sheet in sheets]
     finally:
         session.close()
 
 
-def _resolve_one(session, sheet: SheetEntry, cache_dir: Path) -> SheetFile:
+def _resolve_one(session, sheet: SheetEntry, cache_dir: Path, token: CancelToken | None = None) -> SheetFile:
     path = cache_dir / sheet.dataset.value / "feeds" / f"{sheet.stem}.json"
     cached: dict[str, Any] | None = None
     try:
@@ -497,7 +512,7 @@ def _resolve_one(session, sheet: SheetEntry, cache_dir: Path) -> SheetFile:
             headers["If-None-Match"] = cached["etag"]
         if cached.get("last_modified"):
             headers["If-Modified-Since"] = cached["last_modified"]
-    response = _get(session, sheet.dataset_feed_url, headers=headers, ok=(200, 304))
+    response = _get(session, sheet.dataset_feed_url, headers=headers, ok=(200, 304), token=token)
     try:
         if response.status_code == 304 and cached is not None:
             file_url, length, media_type = cached["file_url"], int(cached["length"]), cached["media_type"]
@@ -555,7 +570,7 @@ class _Probe:
     length: int | None
 
 
-def _probe(session, url: str) -> _Probe:
+def _probe(session, url: str, token: CancelToken | None = None) -> _Probe:
     def call() -> _Probe:
         response = _request(session, "HEAD", url, ok=(200, 405, 501))
         try:
@@ -571,7 +586,7 @@ def _probe(session, url: str) -> _Probe:
         finally:
             response.close()
 
-    return _retrying(call, url)
+    return _retrying(call, url, token)
 
 
 def _sha256(path: Path) -> str:
@@ -678,7 +693,9 @@ def _transfer(session, f: SheetFile, part: Path, probe: _Probe, progress, name: 
         response.close()
 
 
-def _download_one(f: SheetFile, out_dir: Path, manifest: _Manifest, progress) -> DownloadRecord:
+def _download_one(
+    f: SheetFile, out_dir: Path, manifest: _Manifest, progress, token: CancelToken | None = None
+) -> DownloadRecord:
     sheet = f.sheet
     file = f"{sheet.dataset.value}/{sheet.stem}.zip"
     final = out_dir / sheet.dataset.value / f"{sheet.stem}.zip"
@@ -686,7 +703,7 @@ def _download_one(f: SheetFile, out_dir: Path, manifest: _Manifest, progress) ->
     name = file
     session = _session()
     try:
-        probe = _probe(session, f.url)
+        probe = _probe(session, f.url, token)
         if probe.length is not None and probe.length != f.length:
             raise CuzkDownloadError(
                 f"{name}: server reports {probe.length} bytes but the feed says {f.length}; refusing the file"
@@ -710,7 +727,7 @@ def _download_one(f: SheetFile, out_dir: Path, manifest: _Manifest, progress) ->
 
         final.parent.mkdir(parents=True, exist_ok=True)
         try:
-            headers = _retrying(lambda: _transfer(session, f, part, probe, progress, name), name)
+            headers = _retrying(lambda: _transfer(session, f, part, probe, progress, name), name, token)
         except BaseException:
             if part.exists() and part.stat().st_size == 0:
                 _discard_part(part)
@@ -745,6 +762,7 @@ def download(
     max_total_mb: float = 500.0,
     concurrency: int = 2,
     progress: Callable[[str, int, int], None] | None = None,
+    token: CancelToken | None = None,
 ) -> list[DownloadRecord]:
     """Download `files` into `out_dir/<dataset>/`, record them in `out_dir/cuzk_manifest.json` and return one
     record per file, in order. A file whose manifest entry still matches the server's ETag and length is not
@@ -770,7 +788,7 @@ def download(
     manifest = _Manifest(out_dir)
     workers = min(concurrency, MAX_CONCURRENCY, len(files))
     with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="cuzk-download") as pool:
-        futures = [pool.submit(_download_one, f, out_dir, manifest, progress) for f in files]
+        futures = [pool.submit(_download_one, f, out_dir, manifest, progress, token) for f in files]
         failures: list[Exception] = []
         for future in futures:
             try:

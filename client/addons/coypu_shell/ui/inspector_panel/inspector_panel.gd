@@ -9,6 +9,9 @@ extends VBoxContainer
 
 ## Emitted when the "Remove from project…" button is pressed. The shell asks for the confirmation.
 signal remove_requested(source_id: String)
+## Emitted when an edit ends with Enter or Escape (T-162): the focus goes to the view, as the shell's Escape does, and the commit of an
+## Enter is already sent. A field refused by its check keeps the focus, as it did.
+signal view_requested()
 ## Emitted when "Override height…" is pressed on a building's card (T-156 B1): the shell opens the height dialog for the object `info`.
 signal height_requested(info: Dictionary)
 
@@ -257,6 +260,8 @@ func _rebuild() -> void:
 		_rebuild_waits_for_focus = true
 		return
 	_rebuild_waits_for_focus = false
+	# The control that has the focus is found by its place in the rows, before the rows are freed (T-162): the same row gets the focus again.
+	var focus_path := _focused_path()
 	_subject_kind = kind
 	_subject_id = id
 	# Freed at once: the rebuild runs at the end of a frame, never inside a signal of these controls, and a queued free would
@@ -283,6 +288,30 @@ func _rebuild() -> void:
 	_build_details(kind, id)
 	if kind == SUBJECT_SOURCE:
 		_remove_button = _make_remove_button()
+	_restore_focus(focus_path)
+
+
+## The path, from the rows' box, of the control that has the focus, or "" when the focus is outside the rows (T-162).
+func _focused_path() -> String:
+	if not is_inside_tree():
+		return ""
+	var owner := get_viewport().gui_get_focus_owner()
+	if owner == null or not _content.is_ancestor_of(owner):
+		return ""
+	return String(_content.get_path_to(owner))
+
+
+## Gives the focus back to the control at `path` after a rebuild, when it is still there and can take the focus (T-162). A control that is
+## gone, hidden or disabled leaves the focus to the shell.
+func _restore_focus(path: String) -> void:
+	if path.is_empty():
+		return
+	var control := _content.get_node_or_null(path) as Control
+	if control == null or control.focus_mode == Control.FOCUS_NONE or not control.is_visible_in_tree():
+		return
+	if control is BaseButton and (control as BaseButton).disabled:
+		return
+	control.grab_focus()
 
 
 func _heading_text() -> String:
@@ -420,7 +449,7 @@ func _add_override_rows(info: Dictionary, kind: String) -> void:
 		_add_row(&"hidden", "", _value_label(HIDDEN_BY_YOU_TEXT))
 	var toggle := CheckBox.new()
 	toggle.text = HIDE_TEXT
-	toggle.focus_mode = Control.FOCUS_NONE
+	toggle.focus_mode = Control.FOCUS_ALL
 	toggle.button_pressed = hidden
 	toggle.toggled.connect(_on_hide_toggled)
 	_add_row(&"hide", "", toggle)
@@ -431,13 +460,13 @@ func _add_override_rows(info: Dictionary, kind: String) -> void:
 		return
 	var height_button := Button.new()
 	height_button.text = HEIGHT_BUTTON_TEXT
-	height_button.focus_mode = Control.FOCUS_NONE
+	height_button.focus_mode = Control.FOCUS_ALL
 	height_button.pressed.connect(_on_height_pressed)
 	_add_row(&"override_height", "", height_button)
 	if override.get("height_m") != null:
 		var reset := Button.new()
 		reset.text = RESET_TEXT
-		reset.focus_mode = Control.FOCUS_NONE
+		reset.focus_mode = Control.FOCUS_ALL
 		reset.pressed.connect(_on_reset_pressed)
 		_add_row(&"reset_height", "", reset)
 
@@ -576,7 +605,7 @@ func _build_details(kind: StringName, id: String) -> void:
 		return
 	_details_button = Button.new()
 	_details_button.name = "DetailsToggle"
-	_details_button.focus_mode = Control.FOCUS_NONE
+	_details_button.focus_mode = Control.FOCUS_ALL
 	_details_button.text = DETAILS_OPEN if details_open() else DETAILS_CLOSED
 	_details_button.pressed.connect(_on_details_pressed)
 	_content.add_child(_details_button)
@@ -687,7 +716,7 @@ func _add_check_row(key: StringName, caption: String, kind: StringName, id: Stri
 	var check := CheckBox.new()
 	check.name = "Check_%s" % String(key)
 	check.text = text
-	check.focus_mode = Control.FOCUS_NONE
+	check.focus_mode = Control.FOCUS_ALL
 	check.button_pressed = bool(pending["flag"]) if pending.has("flag") else pressed
 	check.disabled = pending.has("flag") or not enabled
 	check.toggled.connect(_on_check_toggled.bind(key, kind, id, check))
@@ -707,7 +736,7 @@ func _make_remove_button() -> Button:
 	var button := Button.new()
 	button.name = "RemoveButton"
 	button.text = REMOVE_TEXT
-	button.focus_mode = Control.FOCUS_NONE
+	button.focus_mode = Control.FOCUS_ALL
 	button.add_theme_color_override(&"font_color", _colour(&"danger"))
 	button.pressed.connect(_on_remove_pressed)
 	_content.add_child(button)
@@ -902,8 +931,7 @@ func _on_text_submitted(_text: String, key: StringName, edit: LineEdit, kind: St
 	if not reason.is_empty():
 		_show_problem(kind, id, key, reason)
 		return
-	if is_instance_valid(edit) and edit.has_focus():
-		edit.release_focus()
+	_leave_field(edit, true)
 
 
 func _on_focus_exited(key: StringName, edit: LineEdit, kind: StringName, id: String, baseline: String) -> void:
@@ -984,14 +1012,34 @@ func _input(event: InputEvent) -> void:
 			focused.release_focus()
 		return
 	var key_event := event as InputEventKey
-	if key_event == null or not key_event.pressed or key_event.echo or key_event.keycode != KEY_ESCAPE:
+	if key_event == null or not key_event.pressed or key_event.echo:
 		return
-	var key := _editor_key_of(focused)
-	if key.is_empty():
-		focused.release_focus()
-	else:
-		_cancel(key)
+	# F6 leaves the field the way Esc does (T-162): the edit is abandoned, so the focus moves without a commit. The shell then moves the focus.
+	if key_event.keycode == KEY_F6:
+		_abandon_edit(focused, false)
+		return
+	if key_event.keycode != KEY_ESCAPE:
+		return
+	_abandon_edit(focused, true)
 	get_viewport().set_input_as_handled()
+
+
+## Abandons the edit of `focused`: an editable field gets its stored value back. Then the focus leaves the field: to the view when
+## `return_to_view` (Escape, T-162), else it is released for the shell to move. The restore comes first, so the focus loss commits nothing.
+func _abandon_edit(focused: LineEdit, return_to_view: bool) -> void:
+	var key := _editor_key_of(focused)
+	if not key.is_empty():
+		_cancel(key)
+	_leave_field(focused, return_to_view)
+
+
+## The focus leaves the field `edit` (T-162): to the view when `to_view` (Enter, Escape), by way of [signal view_requested]; the field then
+## gives up any focus the request left it, so a panel without a shell still lets go of the field.
+func _leave_field(edit: LineEdit, to_view: bool) -> void:
+	if to_view:
+		view_requested.emit()
+	if is_instance_valid(edit) and edit.has_focus():
+		edit.release_focus()
 
 
 func _cancel(key: StringName) -> void:
@@ -1002,7 +1050,6 @@ func _cancel(key: StringName) -> void:
 	_clear_error(key)
 	if not is_pending(key):
 		edit.text = _stored_text(_subject_kind, _subject_id, key)
-	edit.release_focus()
 
 
 ## Commits a field's text: nothing when it equals the stored value or the text the row was built with, otherwise a request when it is

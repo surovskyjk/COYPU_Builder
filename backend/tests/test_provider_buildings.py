@@ -147,7 +147,7 @@ def buildings(gml_server, monkeypatch):
     monkeypatch.setattr(cuzk_buildings, "ENDPOINT", gml_server.base + "/WFSServer")
     monkeypatch.setattr(cuzk_buildings, "ALLOWED_SCHEMES", ("http", "https"))
     monkeypatch.setattr(cuzk_buildings, "ALLOWED_HOSTS", ("127.0.0.1",))
-    monkeypatch.setattr(cuzk_buildings, "_sleep", lambda seconds: None)
+    monkeypatch.setattr(cuzk_buildings, "_sleep", lambda seconds, token=None: None)
     return gml_server
 
 

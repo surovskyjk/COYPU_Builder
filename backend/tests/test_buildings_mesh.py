@@ -365,11 +365,11 @@ def test_a_121_vertex_star_footprint_is_repaired_and_bakes_in_under_two_seconds(
     assert mesh.roofless == 0 and len(mesh.surfaces[1].indices) > 0
 
 
-def test_an_invalid_footprint_over_the_repair_cap_gives_walls_and_no_roof():
+def test_an_invalid_footprint_over_the_repair_cap_is_repaired_by_the_worker_not_dropped():
     mesh = _build([_draped(_polygon([_star(MAX_REPAIR_VERTICES + 1)]))])
     walls, roofs = mesh.surfaces
-    assert len(walls.indices) > 0 and len(roofs.indices) == 0
-    assert mesh.roofless == 1
+    assert len(walls.indices) > 0 and len(roofs.indices) > 0
+    assert mesh.roofless == 0
 
 
 def test_a_valid_footprint_is_never_capped_by_the_repair_limit():
@@ -383,9 +383,9 @@ def test_each_footprint_is_repaired_once_for_both_the_roof_and_the_sampler(monke
     calls: list[int] = []
     real = building_mesh.footprint_geometry
 
-    def counting(polygons):
+    def counting(polygons, token=None):
         calls.append(1)
-        return real(polygons)
+        return real(polygons, token)
 
     monkeypatch.setattr(building_mesh, "footprint_geometry", counting)
     stack = TerrainStack((Flat(115.0), Flat(100.0)), surface_model=(True, False))

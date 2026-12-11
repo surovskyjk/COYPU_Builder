@@ -32,6 +32,7 @@ from uuid import uuid4
 from coypu_document.cache import ProviderCache
 from coypu_io_gis.providers import fetch
 from coypu_io_gis.providers.tiling import Box, halve
+from coypu_kernel.cancel import CancelToken
 
 PAGE_FEATURES = 1000
 PAGE_DIR = "pages"
@@ -130,8 +131,9 @@ def fetch_page(
     check: Callable[[str], str],
     budget: fetch.FetchBudget,
     server: str,
-    sleep: Callable[[float], None],
+    sleep: Callable[[float], None] | None = None,
     refresh: bool = False,
+    token: CancelToken | None = None,
 ) -> list[Mapping[str, Any]]:
     """The features of one answer: from the cache when it is verified and fresh (and `refresh` is off), else
     fetched, read within the byte cap, checked, and cached."""
@@ -142,7 +144,14 @@ def fetch_page(
         return _features(cache.path(name).read_bytes(), server)
     # The old page stays until a new one replaces it atomically, so a failed fetch leaves it for the next try.
     response = fetch.busy_server_get(
-        session, url, check=check, server=server, before_each=budget.count_request, sleep=sleep, stream=True
+        session,
+        url,
+        check=check,
+        server=server,
+        before_each=budget.count_request,
+        sleep=sleep,
+        stream=True,
+        token=token,
     )
     try:
         if response.status_code != 200:
@@ -169,10 +178,11 @@ def fetch_file(
     check: Callable[[str], str],
     budget: fetch.FetchBudget,
     server: str,
-    sleep: Callable[[float], None],
+    sleep: Callable[[float], None] | None = None,
     inspect: Callable[[Path], tuple[int, Any]],
     refresh: bool = False,
     suffix: str = ".gml",
+    token: CancelToken | None = None,
 ) -> tuple[Path, int, Any]:
     """One answer kept as a file. A cached file that is verified and fresh is read back through `inspect`,
     and one that `inspect` refuses is fetched again. Otherwise the answer is read within the byte cap,
@@ -190,7 +200,14 @@ def fetch_file(
             fetch.note_response(name)
             return path, count, value
     response = fetch.busy_server_get(
-        session, url, check=check, server=server, before_each=budget.count_request, sleep=sleep, stream=True
+        session,
+        url,
+        check=check,
+        server=server,
+        before_each=budget.count_request,
+        sleep=sleep,
+        stream=True,
+        token=token,
     )
     try:
         if response.status_code != 200:
@@ -280,8 +297,9 @@ def fetch_box(
     check: Callable[[str], str],
     budget: fetch.FetchBudget,
     server: str,
-    sleep: Callable[[float], None],
+    sleep: Callable[[float], None] | None = None,
     refresh: bool = False,
+    token: CancelToken | None = None,
 ) -> list[Mapping[str, Any]]:
     """Every feature of `type_name` in `box`, as GeoJSON pages of `PAGE_FEATURES`. A full answer, a 413, or a
     body over the byte cap halves the box (see `leaves`)."""
@@ -300,6 +318,7 @@ def fetch_box(
             server=server,
             sleep=sleep,
             refresh=refresh,
+            token=token,
         )
         return found, len(found)
 
@@ -319,10 +338,11 @@ def fetch_gml_leaves(
     check: Callable[[str], str],
     budget: fetch.FetchBudget,
     server: str,
-    sleep: Callable[[float], None],
+    sleep: Callable[[float], None] | None = None,
     full_at: int,
     inspect: Callable[[Path], tuple[int, Any]],
     refresh: bool = False,
+    token: CancelToken | None = None,
 ) -> list[tuple[Path, Any]]:
     """The GML answers that cover `box`: `type_names` is asked together, in the format the server gives, with
     `count` of `full_at`, and an answer of `full_at` features or more is halved. Returns the cached file of
@@ -343,6 +363,7 @@ def fetch_gml_leaves(
             sleep=sleep,
             inspect=inspect,
             refresh=refresh,
+            token=token,
         )
         return (path, value), count
 

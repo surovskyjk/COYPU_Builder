@@ -26,6 +26,7 @@ from coypu_document import cache as provider_cache
 from coypu_io_gis.providers import check_keys, clip_from_query, clip_in_crs, clip_to_query, fetch, tiling, wfs
 from coypu_io_gis.sources.registry import InspectReport
 from coypu_io_gis.sources.runner import fetch_note, provider_context
+from coypu_kernel.cancel import CancelToken
 from coypu_model.context import ZABAGED_FID, ZABAGED_SCHEME, ZABAGED_TYPE, zabaged_attributes
 from coypu_model.sources import ImportSettings, SourceKind
 
@@ -60,8 +61,8 @@ WATER_TYPES = ("Vodní_plocha", "Vodní_tok")
 _FETCH_LOCK = threading.Lock()  # one fetch at a time: the imports run in worker threads
 
 
-def _sleep(seconds: float) -> None:
-    fetch.pause(seconds)
+def _sleep(seconds: float, token: CancelToken | None = None) -> None:
+    fetch.pause(seconds, token)
 
 
 def _check_url(url: str) -> str:
@@ -201,11 +202,15 @@ class CuzkZabagedProvider:
             ),
         )
 
-    def fetch(self, query: Mapping[str, Any], cache_dir: Path) -> list[Path]:
+    def fetch(
+        self, query: Mapping[str, Any], cache_dir: Path, token: CancelToken | None = None
+    ) -> list[Path]:
         with _FETCH_LOCK:
-            return self._fetch(query, cache_dir)
+            return self._fetch(query, cache_dir, token)
 
-    def _fetch(self, query: Mapping[str, Any], cache_dir: Path) -> list[Path]:
+    def _fetch(
+        self, query: Mapping[str, Any], cache_dir: Path, token: CancelToken | None = None
+    ) -> list[Path]:
         context = provider_context()
         _clip, polygon, boxes = self._plan(query)
         types = _types_for(context.kind)
@@ -231,7 +236,8 @@ class CuzkZabagedProvider:
                         check=_check_url,
                         budget=budget,
                         server=SERVER,
-                        sleep=_sleep,
+                        sleep=lambda seconds: _sleep(seconds, token),
+                        token=token,
                         refresh=context.refresh,
                     ):
                         record = _record(raw, local)

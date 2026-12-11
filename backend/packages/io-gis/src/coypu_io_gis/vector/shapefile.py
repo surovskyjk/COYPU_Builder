@@ -39,7 +39,14 @@ from pyproj import CRS
 from pyproj.exceptions import CRSError
 
 from coypu_io_gis.envelope import GisExtraMissing
-from coypu_io_gis.sources.registry import CrsTransform, ImportedObject, InspectReport, parsed_once
+from coypu_io_gis.jobs import default_token
+from coypu_io_gis.sources.registry import (
+    CrsTransform,
+    ImportedObject,
+    InspectReport,
+    content_digest,
+    parsed_once,
+)
 from coypu_io_gis.sources.runner import note
 from coypu_io_gis.vector.features import (
     REPEATED_RING_REASON,
@@ -51,9 +58,11 @@ from coypu_io_gis.vector.features import (
     nesting_depths,
     nesting_limits,
     open_ring,
+    raw_features_nbytes,
     signed_area,
     zero_area,
 )
+from coypu_kernel.cancel import Cancelled, CancelToken, DeadlineExceeded
 from coypu_model import context
 from coypu_model.context import CONTEXT_KINDS, GeometryType, clean_attributes, feature_hash
 from coypu_model.sources import ImportSettings, SourceKind
@@ -115,6 +124,10 @@ class _Parsed:
     raws: list[RawFeature] = field(default_factory=list)
     messages: list[str] = field(default_factory=list)
     counts: dict[str, int] = field(default_factory=dict)
+
+    def cache_nbytes(self) -> int:
+        """The size estimate of this parse for the parse cache (T-163, F81)."""
+        return raw_features_nbytes(self.raws)
 
 
 def _pyshp() -> ModuleType:
@@ -389,7 +402,22 @@ def _attribute(value: Any) -> Any:
     return value.isoformat() if isinstance(value, (date, datetime)) else value
 
 
-def _records(reader: Any, shp: Path, count: int, declared: str | None, messages: list[str]) -> _Parsed:
+# records between two checks of the token while a shapefile is read (T-163, item 9)
+_RECORDS_PER_DEADLINE_CHECK = 256
+
+
+def _check_token(token: CancelToken) -> None:
+    """Refuses a read whose deadline has passed, as a refusal of ours. A cancel is not a refusal: it passes
+    as `Cancelled` (T-163)."""
+    try:
+        token.check()
+    except DeadlineExceeded as exc:
+        raise _Refusal(str(exc)) from None
+
+
+def _records(
+    reader: Any, shp: Path, count: int, declared: str | None, messages: list[str], token: CancelToken
+) -> _Parsed:
     """The features of the first `count` records of an open reader. Each record's vertices are counted against
     the limits before its rings are built; the closing vertices of rings do not count (T-150 B)."""
     if reader.shapeType == _MULTIPATCH:  # the file header's type, before any shape is read
@@ -401,6 +429,8 @@ def _records(reader: Any, shp: Path, count: int, declared: str | None, messages:
     shapes: Iterator[Any] = islice(reader.iterShapes(), count)
     rows = islice(reader.dbf_reader.iterRecords(deleted_as_None=True), count)
     for index, (shape, record) in enumerate(zip(shapes, rows, strict=True)):
+        if index % _RECORDS_PER_DEADLINE_CHECK == 0:
+            _check_token(token)
         if record is None:
             deleted += 1
             continue
@@ -458,7 +488,7 @@ def _captured(messages: list[str], shp: Path) -> Iterator[None]:
             messages.append(note_text)
 
 
-def _read(shp: Path, encoding: str, declared: str | None, messages: list[str]) -> _Parsed:
+def _read(shp: Path, encoding: str, declared: str | None, messages: list[str], token: CancelToken) -> _Parsed:
     """The features read with `encoding`. The three files are opened here, so a refused file can be deleted at
     once. Text that does not decode raises `_Undecodable`."""
     pyshp = _pyshp()
@@ -506,8 +536,8 @@ def _read(shp: Path, encoding: str, declared: str | None, messages: list[str]) -
                     encodingErrors="strict",
                 )
                 with reader:
-                    return _records(reader, shp, count, declared, messages)
-            except (_Refusal, MemoryError, _Undecodable):
+                    return _records(reader, shp, count, declared, messages, token)
+            except (_Refusal, MemoryError, _Undecodable, Cancelled):
                 raise
             except (UnicodeError, pyshp.DbfStringDataLoss):
                 raise _Undecodable() from None
@@ -521,8 +551,9 @@ def _read(shp: Path, encoding: str, declared: str | None, messages: list[str]) -
                 ) from None
 
 
-def _parse_document(shp: Path) -> _Parsed:
+def _parse_document(shp: Path, token: CancelToken | None = None) -> _Parsed:
     name = shp.name
+    token = default_token(name) if token is None else token
     if _sibling(shp, ".dbf") is None:
         raise ValueError(f"'{name}' has no .dbf beside it, and a shapefile needs one for its attributes")
     messages: list[str] = []
@@ -531,14 +562,14 @@ def _parse_document(shp: Path) -> _Parsed:
     cpg = _sibling(shp, ".cpg")
     named = _cpg_encoding(cpg, name, messages) if cpg is not None else None
     try:
-        return _read(shp, named or "utf-8", declared, list(messages))
+        return _read(shp, named or "utf-8", declared, list(messages), token)
     except _Undecodable:
         if named is not None:
             raise ValueError(
                 f"the attribute text of '{name}' is not valid in the encoding its .cpg names"
             ) from None
     try:
-        parsed = _read(shp, FALLBACK_ENCODING, declared, list(messages))
+        parsed = _read(shp, FALLBACK_ENCODING, declared, list(messages), token)
     except _Undecodable:
         raise ValueError(
             f"the attribute text of '{name}' is neither UTF-8 nor {FALLBACK_ENCODING}, and no .cpg names its "
@@ -550,12 +581,18 @@ def _parse_document(shp: Path) -> _Parsed:
     return parsed
 
 
-def _parse_file(shp: Path) -> _Parsed:
-    """The parsed file. Inside an import run the file is parsed once, though both its inspect and its read ask
-    for it (T-150, F8)."""
-    stat = shp.stat()
-    key = (FORMAT_ID, str(shp.absolute()), stat.st_size, stat.st_mtime_ns)
-    return parsed_once(key, lambda: _parse_document(shp))
+# the companions that make up a shapefile, in the fixed order of its key (T-163, round 2, item 1)
+_COMPANIONS = (".shp", ".shx", ".dbf", ".prj", ".cpg")
+
+
+def _parse_file(shp: Path, token: CancelToken | None = None) -> _Parsed:
+    """The parsed file, keyed on content: the SHA-256 of the .shp and of each companion that is present, in
+    the order of `_COMPANIONS`, so a file whose bytes change is parsed again even at the same size and mtime
+    (T-163, round 2, item 1). Inside an import run the file is parsed once, though both its inspect and its
+    read ask for it (T-150, F8)."""
+    files = [shp, *(_sibling(shp, suffix) for suffix in _COMPANIONS[1:])]
+    key = (FORMAT_ID, tuple(None if path is None else content_digest(path) for path in files))
+    return parsed_once(key, lambda: _parse_document(shp, token))
 
 
 class ShapefileReader:
@@ -579,7 +616,8 @@ class ShapefileReader:
         return tuple(companion for companion in found if companion is not None)
 
     def inspect(self, path: Path) -> InspectReport:
-        parsed = _parse_file(Path(path))
+        token = default_token(Path(path).name)
+        parsed = _parse_file(Path(path), token)
         warnings_out = tuple(parsed.messages)
         if not parsed.raws:
             warnings_out = (*warnings_out, "no feature of the file can be read")
@@ -597,7 +635,8 @@ class ShapefileReader:
     def read(
         self, path: Path, settings: ImportSettings, transform: CrsTransform, clip_polygon: object | None
     ) -> Iterable[ImportedObject]:
-        parsed = _parse_file(Path(path))
+        token = default_token(Path(path).name)
+        parsed = _parse_file(Path(path), token)
         for message in parsed.messages:
             note(message)
         skipped: dict[str, int] = {}

@@ -11,6 +11,7 @@ Pure apart from the shapely triangulation, which is imported when first used.
 
 from __future__ import annotations
 
+import logging
 import math
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -20,6 +21,8 @@ from typing import Any
 
 import numpy as np
 
+from coypu_io_mesh import repair
+from coypu_kernel.cancel import CancelToken, DeadlineExceeded
 from coypu_kernel.crs import BasePoint, points_to_godot, vector_to_godot
 from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.terrain_surface import TerrainStack
@@ -107,6 +110,12 @@ class MeshContext:
     alignments: tuple[Alignment, ...]  # for T-152's band near the track
     settings: Mapping[str, ImportSettings]  # each context source's settings, by source id
     deadline: float | None = None  # `time.monotonic()` after which the builder stops; None for no limit
+    token: CancelToken | None = None  # the bake's token (T-163); made from `deadline` when not given
+
+    def __post_init__(self) -> None:
+        if self.token is None:
+            limit = None if self.deadline is None else self.deadline - time.monotonic()
+            object.__setattr__(self, "token", CancelToken(limit, "the mesh bake"))
 
 
 ContextMeshBuilder = Callable[[Sequence[DrapedFeature], MeshContext], ContextMesh]
@@ -116,33 +125,64 @@ MESH_BUILDERS: dict[
 ] = {}  # BUILDINGS registers in `coypu_io_mesh/buildings.py`
 
 
+_LOG = logging.getLogger(__name__)
+
+
 def check_deadline(context: MeshContext) -> None:
-    """Raise MeshBakeTimeout once the context's deadline has passed. Builders call it between objects."""
-    if context.deadline is not None and time.monotonic() >= context.deadline:
-        raise MeshBakeTimeout()
+    """Raise MeshBakeTimeout once the context's token has passed its deadline. Builders call it between
+    objects.
+    A cancel is not a timeout: it raises `Cancelled`, which the handler maps to its own code (T-163)."""
+    try:
+        context.token.check()  # set by MeshContext.__post_init__
+    except DeadlineExceeded:
+        raise MeshBakeTimeout() from None
 
 
-def footprint_geometry(polygons: Sequence[Sequence[np.ndarray]]) -> Any | None:
+def footprint_geometry(
+    polygons: Sequence[Sequence[np.ndarray]], token: CancelToken | None = None
+) -> Any | None:
     """The shapely polygon of a footprint, made valid, or None when it has no valid polygonal form.
 
     `polygons` holds, per polygon, its rings (exterior first, each an open (k, 2) array of at least 3
     vertices). The valid polygons are unioned first, so parts that share an edge make one footprint (T-151 B,
-    S7). Only an invalid polygon is repaired with `make_valid(method="structure")`, which stays fast on
-    self-crossing rings; the invalid polygons together may have at most MAX_REPAIR_VERTICES vertices, or the
-    footprint is None. A valid footprint is not repaired, so only `triangulate_footprint`'s cap applies to
-    it."""
+    S7). An invalid polygon is repaired with `make_valid(method="structure")`, which stays fast on
+    self-crossing rings. The invalid polygons together up to MAX_REPAIR_VERTICES vertices are repaired in
+    process. More than that is repaired by the repair worker, in one batch with a hard timeout (T-163, F79).
+    The batch takes `token`, the caller's cancel and deadline (a bake's `MeshContext.token`, or a parse's), so
+    a cancel ends the wait. A batch the worker drops, by its timeout, a cancel or a dead worker, drops the
+    footprint, with a warning that names the count. A valid footprint is not repaired, so only
+    `triangulate_footprint`'s cap applies to it."""
     shapely = import_module("shapely")
     kept = [rings for rings in polygons if len(rings)]
     if not kept:
         return None
     built = [shapely.Polygon(rings[0], rings[1:]) for rings in kept]
     invalid = [rings for rings, geometry in zip(kept, built, strict=True) if not geometry.is_valid]
-    if sum(len(ring) for rings in invalid for ring in rings) > MAX_REPAIR_VERTICES:
-        return None
+    invalid_vertices = sum(len(ring) for rings in invalid for ring in rings)
+    if invalid_vertices > MAX_REPAIR_VERTICES:
+        repaired = repair.repair_polygons([shapely.Polygon(rings[0], rings[1:]) for rings in invalid], token)
+        if repaired is None:
+            _LOG.warning(
+                "%d invalid footprint polygon(s) of %d vertices were dropped: the repair worker did not "
+                "answer in time",
+                len(invalid),
+                invalid_vertices,
+            )
+            return None
+        fixed = [geometry for geometry in repaired if geometry is not None]
+        if len(fixed) < len(repaired):
+            _LOG.warning(
+                "%d invalid footprint polygon(s) could not be repaired and were dropped",
+                len(repaired) - len(fixed),
+            )
+    else:
+        fixed = [
+            shapely.make_valid(shapely.Polygon(rings[0], rings[1:]), method="structure") for rings in invalid
+        ]
     parts = [geometry for geometry in built if geometry.is_valid]
-    parts.extend(
-        shapely.make_valid(shapely.Polygon(rings[0], rings[1:]), method="structure") for rings in invalid
-    )
+    parts.extend(fixed)
+    if not parts:
+        return None
     footprint = parts[0] if len(parts) == 1 else shapely.union_all(parts)
     if footprint.is_empty or not footprint.is_valid or footprint.geom_type not in ("Polygon", "MultiPolygon"):
         return None
@@ -245,13 +285,15 @@ def register_builder(kind: SourceKind, builder: ContextMeshBuilder) -> None:
     MESH_BUILDERS[kind] = builder
 
 
-def area_surface(polygons: Sequence[Sequence[np.ndarray]]) -> tuple[Any | None, np.ndarray | None]:
+def area_surface(
+    polygons: Sequence[Sequence[np.ndarray]], token: CancelToken | None = None
+) -> tuple[Any | None, np.ndarray | None]:
     """The shell of an area and its triangles: `thin_rings` to the triangulation cap, then
-    `footprint_geometry`, then `triangulate_footprint`. The shell is None when the rings have no valid
-    polygonal form, so no surface can be made of them; the triangles are None when the shell cannot be
+    `footprint_geometry` with `token`, then `triangulate_footprint`. The shell is None when the rings have no
+    valid polygonal form, so no surface can be made of them; the triangles are None when the shell cannot be
     triangulated (no roof can be made)."""
     thinned, _tolerance = thin_rings(polygons)
-    shell = footprint_geometry(thinned)
+    shell = footprint_geometry(thinned, token)
     if shell is None:
         return None, None
     return shell, triangulate_footprint(shell)

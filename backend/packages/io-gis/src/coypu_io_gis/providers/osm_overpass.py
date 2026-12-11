@@ -27,7 +27,6 @@ import math
 import os
 import re
 import threading
-import time
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from importlib import import_module
@@ -50,6 +49,7 @@ from coypu_io_gis.sources.registry import InspectReport
 from coypu_io_gis.sources.runner import fetch_note, provider_context
 from coypu_io_gis.vector.osm_xml import DECLARED_CRS, MAX_OSM_BYTES
 from coypu_io_gis.vector.osm_xml import FORMAT_ID as OSM_FORMAT_ID
+from coypu_kernel.cancel import CancelToken
 from coypu_kernel.crs import ProjectCRS
 from coypu_model.context import MAX_VERTICES, OSM_RULES, OSM_SCHEME
 from coypu_model.sources import ImportSettings, SourceKind
@@ -115,8 +115,8 @@ class _Overloaded(Exception):
     """A 504, or an error remark in a 200 answer: the box is too large for the server now, so it is halved."""
 
 
-def _sleep(seconds: float) -> None:
-    fetch.pause(seconds)
+def _sleep(seconds: float, token: CancelToken | None = None) -> None:
+    fetch.pause(seconds, token)
 
 
 def _xml() -> tuple[Any, Any]:
@@ -336,11 +336,12 @@ def _count_child(owner: Any, child: Any, counts: dict[str, int], label: str) -> 
         )
 
 
-def _children(path: Path, label: str, deadline: float) -> Iterator[Any]:
+def _children(path: Path, label: str, token: CancelToken) -> Iterator[Any]:
     """The children of the `osm` root of one answer, streamed: each is yielded as it closes and cleared after,
-    so no whole answer is held. The element caps are checked as the children open, and the parse deadline
-    every `_EVENTS_PER_DEADLINE_CHECK` events. DTDs, entities and external references are refused; a root that
-    is not `osm` is refused.
+    so no whole answer is held. The element caps are checked as the children open, and the token every
+    `_EVENTS_PER_DEADLINE_CHECK` events. DTDs, entities and external references are refused; a root that is
+    not
+    `osm` is refused.
     """
     etree, common = _xml()
     try:
@@ -355,7 +356,7 @@ def _children(path: Path, label: str, deadline: float) -> Iterator[Any]:
             ):
                 events += 1
                 if events % _EVENTS_PER_DEADLINE_CHECK == 0:
-                    jobs.check_deadline(deadline, label)
+                    jobs.check_deadline(token)
                 if event == "start":
                     depth += 1
                     if depth > 3:
@@ -388,13 +389,13 @@ def _children(path: Path, label: str, deadline: float) -> Iterator[Any]:
         raise ValueError(f"{label}: an answer is not well-formed XML") from None
 
 
-def has_error_remark(path: Path, label: str, deadline: float | None = None) -> bool:
-    """True when the answer carries a `runtime error:` remark (a timeout or a memory limit). The scan has
-    `jobs.PARSE_DEADLINE_S` from its start unless `deadline` (a `time.monotonic()` value) is given."""
-    if deadline is None:
-        deadline = time.monotonic() + jobs.PARSE_DEADLINE_S
+def has_error_remark(path: Path, label: str, token: CancelToken | None = None) -> bool:
+    """True when the answer carries a `runtime error:` remark (a timeout or a memory limit). The scan takes
+    `token`, by default `jobs.PARSE_DEADLINE_S` from its start (T-163)."""
+    if token is None:
+        token = jobs.default_token(label)
     error = False
-    for elem in _children(path, label, deadline):
+    for elem in _children(path, label, token):
         if elem.tag == "remark" and ERROR_REMARK.match(elem.text or ""):
             error = True
     return error
@@ -407,15 +408,15 @@ def _identity(elem: Any, tag: str, label: str) -> int:
         raise ValueError(f"{label}: a {tag} has no whole-number id") from None
 
 
-def merge_answers(answers: Sequence[tuple[Path, str]], out: Path, deadline: float | None = None) -> int:
+def merge_answers(answers: Sequence[tuple[Path, str]], out: Path, token: CancelToken | None = None) -> int:
     """The elements of `answers` as one OSM XML file, in three passes (nodes, ways, relations); the first seen
     wins per type and id. Each answer comes with the label that names its box. The element count is bounded by
     `MAX_VERTICES` and the size by `MAX_OSM_BYTES`, the limits of the OSM XML reader; over one, the fetch
-    fails. The three passes share one deadline, `jobs.PARSE_DEADLINE_S` from the call unless `deadline` (a
-    `time.monotonic()` value) is given. Returns the element count.
+    fails. The three passes share one token, by default `jobs.PARSE_DEADLINE_S` from the call (T-163). Returns
+    the element count.
     """
-    if deadline is None:
-        deadline = time.monotonic() + jobs.PARSE_DEADLINE_S
+    if token is None:
+        token = jobs.default_token(out.name)
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_name(f"~{uuid4().hex[:12]}.part")
     written = 0
@@ -427,7 +428,7 @@ def merge_answers(answers: Sequence[tuple[Path, str]], out: Path, deadline: floa
             for tag in MERGE_ORDER:
                 seen: set[int] = set()
                 for answer, where in answers:
-                    for elem in _children(answer, where, deadline):
+                    for elem in _children(answer, where, token):
                         if elem.tag != tag:
                             continue
                         ident = _identity(elem, tag, where)
@@ -514,8 +515,10 @@ class _Fetch:
         endpoint: str,
         *,
         refresh: bool,
+        token: CancelToken | None = None,
     ) -> None:
         self.session = session
+        self.token = CancelToken() if token is None else token  # waits on it (T-163, F86)
         self.cache = cache
         self.budget = budget
         self.endpoint = endpoint
@@ -561,7 +564,7 @@ class _Fetch:
             if remaining <= 0:
                 return
             step = min(max(state.after_s, 1.0), remaining)
-            _sleep(step)
+            _sleep(step, self.token)
             waited += step
 
     def answers(self, kind: SourceKind, box: Box, depth: int) -> list[tuple[str, Path, str]]:
@@ -597,7 +600,8 @@ class _Fetch:
                 check=check_endpoint,
                 server=self.label,
                 before_each=self.budget.count_request,
-                sleep=_sleep,
+                sleep=lambda seconds: _sleep(seconds, self.token),
+                token=self.token,
                 stream=True,
                 method="POST",
                 data={"data": query},
@@ -721,16 +725,20 @@ class OsmOverpassProvider:
             ),
         )
 
-    def fetch(self, query: Mapping[str, Any], cache_dir: Path) -> list[Path]:
+    def fetch(
+        self, query: Mapping[str, Any], cache_dir: Path, token: CancelToken | None = None
+    ) -> list[Path]:
         failure: Exception | None = None
         with _FETCH_LOCK:
             try:
-                return self._fetch(query, cache_dir)
+                return self._fetch(query, cache_dir, token)
             except Exception as exc:
                 failure = _public_failure(exc, _endpoint_of_context())
         raise failure
 
-    def _fetch(self, query: Mapping[str, Any], cache_dir: Path) -> list[Path]:
+    def _fetch(
+        self, query: Mapping[str, Any], cache_dir: Path, token: CancelToken | None = None
+    ) -> list[Path]:
         context = provider_context()
         kind = context.kind
         if kind is None:
@@ -745,7 +753,7 @@ class OsmOverpassProvider:
         cache = provider_cache.ProviderCache(Path(cache_dir))
         budget = fetch.FetchBudget(max_requests=fetch.MAX_REQUESTS_PER_FETCH, max_bytes=fetch.MAX_FETCH_BYTES)
         session = fetch.new_session(fetch.user_agent("OpenStreetMap Overpass"))
-        state = _Fetch(session, cache, budget, endpoint, refresh=context.refresh)
+        state = _Fetch(session, cache, budget, endpoint, refresh=context.refresh, token=token)
         pairs: list[tuple[str, Path, str]] = []
         try:
             for box in boxes:

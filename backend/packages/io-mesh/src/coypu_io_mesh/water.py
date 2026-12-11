@@ -137,7 +137,7 @@ def _area(item: DrapedFeature, context: MeshContext) -> _Area | None:
     rings = feature_polygons(feature)
     if not rings:
         return None
-    shell, triangles = area_surface(rings)
+    shell, triangles = area_surface(rings, context.token)
     if shell is None or triangles is None or len(triangles) == 0:
         return None
     shore = np.vstack([shore_points(polygon[0]) for polygon in rings])

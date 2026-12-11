@@ -882,7 +882,7 @@ func _build() -> void:
 	# the transport.
 	_window_choice = OptionButton.new()
 	_window_choice.name = "Window"
-	_window_choice.focus_mode = Control.FOCUS_NONE
+	_window_choice.focus_mode = Control.FOCUS_ALL
 	_window_choice.tooltip_text = WINDOW_TOOLTIP
 	for i in WINDOW_LABELS.size():
 		_window_choice.add_item(WINDOW_LABELS[i], i)
@@ -892,7 +892,7 @@ func _build() -> void:
 
 	_exaggeration_choice = OptionButton.new()
 	_exaggeration_choice.name = "Exaggeration"
-	_exaggeration_choice.focus_mode = Control.FOCUS_NONE
+	_exaggeration_choice.focus_mode = Control.FOCUS_ALL
 	_exaggeration_choice.tooltip_text = EXAGGERATION_TOOLTIP
 	for i in EXAGGERATION_LABELS.size():
 		_exaggeration_choice.add_item(EXAGGERATION_LABELS[i], i)
@@ -942,7 +942,7 @@ func _build() -> void:
 	add_child(_status)
 	_retry = Button.new()
 	_retry.name = "Retry"
-	_retry.focus_mode = Control.FOCUS_NONE
+	_retry.focus_mode = Control.FOCUS_ALL
 	_retry.text = RETRY_TEXT
 	_retry.visible = false
 	_retry.pressed.connect(_on_retry_pressed)

@@ -409,6 +409,8 @@ func _capture_shot(shot: Dictionary) -> void:
 		entry["view_rect"] = [view.position.x, view.position.y, view.size.x, view.size.y]
 		if shot.has("dialog"):
 			entry["dialog"] = shot["dialog"]
+		if shot.has("focus"):
+			entry["focus"] = shot["focus"]
 		if shot.has("overlay_text"):
 			entry["overlay_text"] = shot["overlay_text"]
 		if shot["preset"] == "sandbox":
@@ -1003,6 +1005,11 @@ func _pose_ui(block: Dictionary, shot_name := "") -> void:
 		await _drive_import_dialog(shot_name, block["import_dialog"])
 	_shell.show_capture_text(block.get("overlay_text", ""))
 	await _frames(3)
+	# T-162: a `focus` block puts the keyboard focus in its region, so the picture shows the focus outline and the region's keys.
+	if block.has("focus"):
+		if not _shell.focus_regions().focus(StringName(block["focus"])):
+			_errors.append("%s: no focus region '%s'" % [shot_name, block["focus"]])
+		await _frames(2)
 	if block.get("dialog", "") == "data_sources":
 		await _ensure_data_sources_popover(shot_name, Vector2i(block.get("dialog_offset_px", Vector2.ZERO)))
 

@@ -19,6 +19,8 @@ const DIALOGS: Array[String] = [
 ]
 ## T-137 B: the bottom slot's tabs a shot can select (`bottom_tab`), as [method UiShell.select_bottom_tab] names them.
 const BOTTOM_TABS: Array[String] = ["timeline", "profile"]
+## T-162: the focus regions a shot can focus (`focus`), as [method UiShell.focus_regions] names them. The bottom region is the timeline bar's.
+const FOCUS_REGIONS: Array[String] = ["view", "layers", "inspector", "bottom"]
 ## T-136 Part C2: the steps of an `import_dialog` block, and the keys each part of it takes.
 const IMPORT_STEPS: Array[String] = ["online", "report", "settings", "result"]
 const _IMPORT_DIALOG_KEYS: Array[String] = ["step", "files", "settings", "crs_query", "provider"]
@@ -66,7 +68,7 @@ const _ROUND_TRIP_KEYS: Array[String] = ["reopen_before"]
 const _SHOT_KEYS: Array[String] = [
 	"name", "camera", "time_s", "focus_station_m", "settle_frames", "orbit_zoom_notches", "orbit_drag_px",
 	"ui", "preset", "panel_opacity", "dialog", "dialog_offset_px", "overlay_text", "source_boundaries",
-	"scene_fraction_max", "import_dialog", "bottom_tab", "between_stops", "pointer", "select_source", "hidden_sources",
+	"scene_fraction_max", "import_dialog", "bottom_tab", "focus", "between_stops", "pointer", "select_source", "hidden_sources",
 	"select_alignment", "inspector_details", "view_mode", "msaa", "terrain_opacity", "diagnostics_quantity", "diagnostics_scale",
 	"context_checks", "frame_s", "tint_poses", "orbit_view",
 ]
@@ -570,8 +572,13 @@ func _read_ui(label: String, raw: Dictionary, target: Dictionary, allow_dialog: 
 			target["bottom_tab"] = raw["bottom_tab"]
 		else:
 			_errors.append("%s: bottom_tab must be one of %s, got %s" % [label, ", ".join(BOTTOM_TABS), JSON.stringify(raw["bottom_tab"])])
+	if raw.has("focus"):
+		if raw["focus"] is String and FOCUS_REGIONS.has(raw["focus"]):
+			target["focus"] = raw["focus"]
+		else:
+			_errors.append("%s: focus must be one of %s, got %s" % [label, ", ".join(FOCUS_REGIONS), JSON.stringify(raw["focus"])])
 	if target.get("ui", DEFAULT_UI) == "hidden":
-		for key in ["preset", "panel_opacity", "dialog", "bottom_tab", "pointer", "select_source", "hidden_sources", "select_alignment",
+		for key in ["preset", "panel_opacity", "dialog", "bottom_tab", "focus", "pointer", "select_source", "hidden_sources", "select_alignment",
 				"inspector_details"]:
 			if raw.has(key):
 				_errors.append("%s: %s needs \"ui\": \"visible\"" % [label, key])

@@ -416,3 +416,18 @@ def host_of_holes(
         else:
             orphans.append(hole)
     return hosts, orphans
+
+
+FEATURE_NBYTES = 256  # the cache's estimate of one feature's object, beside its coordinates and attributes
+
+
+def raw_features_nbytes(raws: Sequence[RawFeature]) -> int:
+    """The size estimate of parsed features for the parse cache (T-163, F81): the coordinates of each
+    piece, the text of each attribute, and a fixed cost per feature for its object."""
+    total = 0
+    for raw in raws:
+        total += FEATURE_NBYTES
+        for piece in [*raw.lines, *(ring for polygon in raw.polygons for ring in polygon)]:
+            total += int(piece.nbytes)
+        total += sum(len(name) + len(str(value)) for name, value in raw.attributes.items())
+    return total

@@ -8,7 +8,12 @@ code, but a plugin that fails to load is recorded and never stops the backend.
 
 from __future__ import annotations
 
+import dataclasses
+import hashlib
 import re
+import threading
+import time
+from collections import OrderedDict
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -28,27 +33,216 @@ from coypu_model.sources import ImportSettings, SourceKind
 READER_GROUP = "coypu_builder.readers"
 PROVIDER_GROUP = "coypu_builder.providers"
 _PARSED: ContextVar[dict[tuple, Any] | None] = ContextVar("parsed_once", default=None)
+_CACHE: ContextVar[ParseCache | None] = ContextVar("parse_cache", default=None)
+_DIGESTS: ContextVar[dict[str, str] | None] = ContextVar("file_digests", default=None)
+_CONSUMED: ContextVar[set[tuple] | None] = ContextVar("parse_consumed", default=None)
+PARSE_CACHE_ENTRIES = 2  # T-163 contract 5: at most two parses are kept
+PARSE_CACHE_BYTES = 512 * 1024 * 1024  # and at most this many bytes by the parse's own estimate
+PARSE_CACHE_TTL_S = 600.0  # an import within ten minutes of the parse reuses it
+_HASH_CHUNK = 1 << 20
+_MISS = object()
+
+
+def sha256_file(path: Path) -> str:
+    """The SHA-256 of a file's bytes, read in chunks."""
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as handle:
+        while chunk := handle.read(_HASH_CHUNK):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _digest_key(path: Path) -> str:
+    return str(Path(path).absolute())
+
+
+def known_digest(path: Path, digest: str) -> None:
+    """Records the SHA-256 of a file that a staging or a listing has already hashed, for the current parse
+    scope, so that the parse of it does not hash it again (T-163, F81)."""
+    memo = _DIGESTS.get()
+    if memo is not None:
+        memo[_digest_key(path)] = digest
+
+
+def content_digest(path: Path) -> str:
+    """The SHA-256 of a file's bytes: the digest recorded for it in this parse scope, or else computed once
+    and recorded. A parse is keyed on content, so the inspect and the import of one file meet whatever their
+    paths are (T-163 contract 5, F81)."""
+    key = _digest_key(path)
+    memo = _DIGESTS.get()
+    if memo is not None and key in memo:
+        return memo[key]
+    digest = sha256_file(path)
+    if memo is not None:
+        memo[key] = digest
+    return digest
+
+
+def parse_nbytes(value: object) -> int | None:
+    """The size of a parse, in bytes, or None when the parse has no estimate and so is never cached. A parse
+    that has its own estimate gives it as `cache_nbytes()` (the OSM XML parse does, T-163 F81). A
+    `ParsedFile` has one: its `packed` arrays and its records blob."""
+    estimate = getattr(value, "cache_nbytes", None)
+    if callable(estimate):
+        return int(estimate())
+    packed = getattr(value, "packed", None)
+    if packed is None or not dataclasses.is_dataclass(packed):
+        return None
+    total = 0
+    for field in dataclasses.fields(packed):
+        item = getattr(packed, field.name)
+        if isinstance(item, np.ndarray):
+            total += int(item.nbytes)
+        elif isinstance(item, bytes):
+            total += len(item)
+    return total
+
+
+class ParseCache:
+    """Parses kept after their import run, so that an import reuses the parse its inspect made (T-163 contract
+    5, F81). A parse is keyed on the file's content (its SHA-256), so the same bytes under another path, or a
+    touched file, reuse it, and a file whose bytes change misses. The readers that parse through the cache are
+    the packed vector readers, OSM XML, the shapefile and the GeoPackage. It holds at most
+    `PARSE_CACHE_ENTRIES` entries and `PARSE_CACHE_BYTES` by `parse_nbytes`, least recently used first out,
+    and a parse older than `PARSE_CACHE_TTL_S` is dropped when it is next looked for. Thread-safe.
+
+    Known misses: a raster and a LAS file are not cached, so their inspect and import each read the file.
+    OSM XML is cached only when its inspect ran under the kind of the import that follows
+    (`runner.inspect_source`)."""
+
+    def __init__(
+        self,
+        *,
+        entries: int = PARSE_CACHE_ENTRIES,
+        max_bytes: int = PARSE_CACHE_BYTES,
+        ttl_s: float = PARSE_CACHE_TTL_S,
+    ) -> None:
+        self._entries = entries
+        self._max_bytes = max_bytes
+        self._ttl_s = ttl_s
+        self._lock = threading.Lock()
+        self._held: OrderedDict[tuple, tuple[Any, int, float]] = OrderedDict()
+        self._total = 0
+
+    def __len__(self) -> int:
+        with self._lock:
+            return len(self._held)
+
+    @property
+    def nbytes(self) -> int:
+        with self._lock:
+            return self._total
+
+    def get(self, key: tuple) -> Any:
+        """The parse held for `key`, or `_MISS`."""
+        with self._lock:
+            held = self._held.get(key)
+            if held is None:
+                return _MISS
+            value, size, stored = held
+            if time.monotonic() - stored > self._ttl_s:
+                self._drop(key)
+                return _MISS
+            self._held.move_to_end(key)
+            return value
+
+    def offer(self, key: tuple, value: object) -> None:
+        """Keeps `value` under `key` when it has an estimate no larger than the byte limit. Entries older than
+        the TTL are dropped first, so an idle cache holds nothing past its time."""
+        size = parse_nbytes(value)
+        if size is None or size > self._max_bytes or self._entries <= 0:
+            return
+        with self._lock:
+            self._expire()
+            if key in self._held:
+                self._drop(key)
+            self._held[key] = (value, size, time.monotonic())
+            self._total += size
+            while len(self._held) > self._entries or self._total > self._max_bytes:
+                oldest = next(iter(self._held))
+                self._drop(oldest)
+
+    def discard(self, key: tuple) -> None:
+        """Drops the parse held for `key`, if any: an import that has used it no longer needs it."""
+        with self._lock:
+            if key in self._held:
+                self._drop(key)
+
+    def clear(self) -> None:
+        with self._lock:
+            self._held.clear()
+            self._total = 0
+
+    def _expire(self) -> None:
+        now = time.monotonic()
+        for key in [key for key, (_value, _size, stored) in self._held.items() if now - stored > self._ttl_s]:
+            self._drop(key)
+
+    def _drop(self, key: tuple) -> None:
+        _value, size, _stored = self._held.pop(key)
+        self._total -= size
+
+
+PARSE_CACHE = (
+    ParseCache()
+)  # the process's parses across import runs; a session passes its own to `parse_scope`
 
 
 @contextmanager
-def parse_scope() -> Iterator[None]:
+def parse_scope(cache: ParseCache | None = PARSE_CACHE, *, consume: bool = False) -> Iterator[None]:
     """One import run: a file that its reader is asked about twice, the inspect and the read, is parsed once
-    inside the scope (T-150, F8). Outside a scope every call parses again."""
+    inside the scope (T-150, F8). With `cache` (T-163, F81) a parse is also kept for the next scope, so that
+    an import reuses the parse of its inspect. Outside a scope every call parses again.
+
+    With `consume` (an import run), each parse the scope uses is dropped from `cache` when the scope ends: an
+    import is the last use of its inspect's parse, so the cache keeps nothing after it."""
     token = _PARSED.set({})
+    cache_token = _CACHE.set(cache)
+    digest_token = _DIGESTS.set({})
+    consumed: set[tuple] = set()
+    consumed_token = _CONSUMED.set(consumed if consume else None)
     try:
         yield
     finally:
+        _CONSUMED.reset(consumed_token)
+        _DIGESTS.reset(digest_token)
+        _CACHE.reset(cache_token)
         _PARSED.reset(token)
+        if cache is not None:
+            for key in consumed:
+                cache.discard(key)
+
+
+def in_parse_scope() -> bool:
+    """True inside a `parse_scope`, where a parse is memoised and its key is worth computing."""
+    return _PARSED.get() is not None
 
 
 def parsed_once[T](key: tuple, parse: Callable[[], T]) -> T:
-    """The result of `parse`, computed once per `key` inside the current `parse_scope`."""
+    """The result of `parse`, computed once per `key` inside the current `parse_scope`, and kept by the
+    scope's
+    cache when it has one."""
     memo = _PARSED.get()
     if memo is None:
         return parse()
-    if key not in memo:
-        memo[key] = parse()
-    return memo[key]
+    if key in memo:
+        return memo[key]
+    cache = _CACHE.get()
+    consumed = _CONSUMED.get()
+    if cache is not None:
+        held = cache.get(key)
+        if held is not _MISS:
+            memo[key] = held
+            if consumed is not None:
+                consumed.add(key)
+            return held
+    value = parse()
+    memo[key] = value
+    if cache is not None:
+        cache.offer(key, value)
+        if consumed is not None:
+            consumed.add(key)
+    return value
 
 
 class ReaderFailure(Exception):

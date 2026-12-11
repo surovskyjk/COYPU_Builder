@@ -1405,13 +1405,13 @@ func test_a_seek_while_paused_moves_the_cursor_without_a_frame() -> void:
 	panel.bind_playback(null)
 
 
-## Review decision 4: the Profile tab's selectors and its retry take no keyboard focus, so the transport keeps the keys after a click on them.
-func test_the_profile_selectors_and_retry_take_no_keyboard_focus() -> void:
+## T-162: the Profile tab's selectors and its retry take the keyboard focus, so Tab reaches them.
+func test_the_profile_selectors_and_retry_are_reachable_by_tab() -> void:
 	var panel := _make_panel()
 	await get_tree().process_frame
-	assert_int(panel.window_choice().focus_mode).append_failure_message("the window selector").is_equal(Control.FOCUS_NONE)
-	assert_int(panel.exaggeration_choice().focus_mode).append_failure_message("the exaggeration selector").is_equal(Control.FOCUS_NONE)
-	assert_int(panel.retry_button().focus_mode).append_failure_message("the retry button").is_equal(Control.FOCUS_NONE)
+	assert_int(panel.window_choice().focus_mode).append_failure_message("the window selector").is_equal(Control.FOCUS_ALL)
+	assert_int(panel.exaggeration_choice().focus_mode).append_failure_message("the exaggeration selector").is_equal(Control.FOCUS_ALL)
+	assert_int(panel.retry_button().focus_mode).append_failure_message("the retry button").is_equal(Control.FOCUS_ALL)
 
 
 ## Review decision 2: the hover line is a theme token, and reaches 3:1 against the profile background in both presets.

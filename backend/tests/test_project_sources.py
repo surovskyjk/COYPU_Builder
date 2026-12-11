@@ -106,8 +106,8 @@ def isolated_providers(monkeypatch, tmp_path):
     """A private provider cache, a user config that is not read, and no waiting between retries."""
     monkeypatch.setattr("coypu_document.locations.providers_cache_root", lambda: tmp_path / "provider-cache")
     monkeypatch.setattr(config, "config_path", lambda: tmp_path / "user-config" / "config.toml")
-    monkeypatch.setattr(cuzk_atom, "_sleep", lambda seconds: None)
-    monkeypatch.setattr(cop, "_sleep", lambda seconds: None)
+    monkeypatch.setattr(cuzk_atom, "_sleep", lambda seconds, token=None: None)
+    monkeypatch.setattr(cop, "_sleep", lambda seconds, token=None: None)
 
 
 @pytest.fixture

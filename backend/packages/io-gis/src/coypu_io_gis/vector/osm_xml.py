@@ -30,6 +30,7 @@ way or relation id is refused. Coordinates are longitude and latitude in EPSG:43
 
 from __future__ import annotations
 
+import functools
 import math
 import re
 from array import array
@@ -44,6 +45,7 @@ from xml.etree.ElementTree import ParseError
 import numpy as np
 
 from coypu_io_gis.envelope import GisExtraMissing
+from coypu_io_gis.jobs import check_deadline, default_token
 from coypu_io_gis.sources.registry import CrsTransform, ImportedObject, InspectReport, parsed_once
 from coypu_io_gis.sources.runner import import_kind, note
 from coypu_io_gis.vector.features import (
@@ -57,6 +59,7 @@ from coypu_io_gis.vector.features import (
     signed_area,
     zero_area,
 )
+from coypu_kernel.cancel import CancelToken
 from coypu_model import context
 from coypu_model.context import (
     CONTEXT_KINDS,
@@ -107,8 +110,27 @@ def _area_tags(attributes: Mapping[str, Attribute]) -> bool:
     )
 
 
+_CLASSES_MEMO_ENTRIES = 4096  # distinct tag sets remembered by `_classes`; a crafted file cannot grow it
+_EVENTS_PER_DEADLINE_CHECK = 64  # parser events, and pending features, between two checks of the token
+_FEATURE_NBYTES = 256  # the cache's estimate of one feature's object, beside its coordinates and attributes
+
+
 def _classes(attributes: Mapping[str, Attribute], geometry: GeometryType) -> _Classes:
-    """The (kind, subclass) pairs the tags of a feature of `geometry` classify to under the OSM rules."""
+    """The (kind, subclass) pairs the tags of a feature of `geometry` classify to under the OSM rules.
+
+    The probe is memoised per tag set (T-163 contract 6): a file repeats a few tag sets many thousand times,
+    and the probe builds a feature for every context kind each time. The key holds each value's type, so `1`
+    and `True` are different tag sets."""
+    key = tuple((name, type(value), value) for name, value in attributes.items())
+    return _classes_memo(key, geometry)
+
+
+@functools.lru_cache(maxsize=_CLASSES_MEMO_ENTRIES)
+def _classes_memo(key: tuple[tuple[str, type, Attribute], ...], geometry: GeometryType) -> _Classes:
+    return _probe_classes({name: value for name, _type, value in key}, geometry)
+
+
+def _probe_classes(attributes: Mapping[str, Attribute], geometry: GeometryType) -> _Classes:
     polygon = geometry is GeometryType.POLYGON
     probe = ContextFeature(
         key="probe",
@@ -286,6 +308,17 @@ class _Parsed:
     messages: list[str] = field(default_factory=list)
     counts: dict[str, int] = field(default_factory=dict)
 
+    def cache_nbytes(self) -> int:
+        """The size estimate of this parse for the parse cache (T-163, F81): the coordinates of each piece,
+        the text of each attribute, and a fixed cost per feature for its object."""
+        total = 0
+        for raw in self.raws:
+            total += _FEATURE_NBYTES
+            for piece in [*raw.lines, *(ring for polygon in raw.polygons for ring in polygon)]:
+                total += int(piece.nbytes)
+            total += sum(len(name) + len(str(value)) for name, value in raw.attributes.items())
+        return total
+
 
 class _Stream:
     """The state of one OSM file as it streams: the nodes, the ways and the features in file order."""
@@ -340,9 +373,9 @@ class _Stream:
                 f"a feature has {vertices} vertices, more than the limit MAX_FEATURE_VERTICES = "
                 f"{context.MAX_FEATURE_VERTICES}"
             )
-        scope = self._scope(classes)
-        if not scope:
+        if not classes:
             return
+        scope = self._scope(classes)
         for kind in scope:
             self.features[kind] = self.features.get(kind, 0) + 1
             self.vertices[kind] = self.vertices.get(kind, 0) + vertices
@@ -554,12 +587,15 @@ class _Stream:
     def _coords(self, ring: list[int]) -> np.ndarray:
         return np.array([self.nodes[ref] for ref in ring[:-1]], dtype=np.float64)
 
-    def finish(self) -> _Parsed:
+    def finish(self, token: CancelToken) -> _Parsed:
         parsed = _Parsed(declared_crs=DECLARED_CRS)
-        for item in self.pending.values():
-            parsed.raws.append(item.raw)
+        for index, item in enumerate(self.pending.values()):
+            if index % _EVENTS_PER_DEADLINE_CHECK == 0:
+                check_deadline(token)
             kind = item.raw.geometry.value
             parsed.counts[kind] = parsed.counts.get(kind, 0) + 1
+            if self._scope(item.classes):
+                parsed.raws.append(item.raw)
         if self.open_buildings:
             reason = "a building way that is not closed"
             self.skipped[reason] = self.skipped.get(reason, 0) + len(self.open_buildings)
@@ -578,15 +614,21 @@ class _Stream:
         return parsed
 
 
-def _parse_document(path: Path, kind: SourceKind | None) -> _Parsed:
+def _parse_document(path: Path, kind: SourceKind | None, token: CancelToken | None = None) -> _Parsed:
+    """The parse of one OSM XML file. It takes `token` (T-163, F91): the deadline is checked every
+    `_EVENTS_PER_DEADLINE_CHECK` events and once per feature when the file is finished, so a crafted body
+    inside
+    the caps is refused on time. The default token is `PARSE_DEADLINE_S` from the call."""
     name = path.name
     size = path.stat().st_size
     if size > MAX_OSM_BYTES:
         raise ValueError(f"'{name}' is {size} bytes, more than the limit of {MAX_OSM_BYTES} bytes")
+    token = default_token(name) if token is None else token
     etree, common = _xml()
     stream = _Stream(name, kind)
     open_elements: list[Any] = []
     top: _Element | None = None
+    events_seen = 0
     try:
         with path.open("rb") as handle:
             events: Iterable[tuple[str, Any]] = etree.iterparse(
@@ -597,6 +639,9 @@ def _parse_document(path: Path, kind: SourceKind | None) -> _Parsed:
                 forbid_external=True,
             )
             for event, elem in events:
+                events_seen += 1
+                if events_seen % _EVENTS_PER_DEADLINE_CHECK == 0:
+                    check_deadline(token)
                 if event == "start":
                     depth = len(open_elements) + 1
                     if depth > OSM_MAX_DEPTH:
@@ -627,15 +672,21 @@ def _parse_document(path: Path, kind: SourceKind | None) -> _Parsed:
         raise ValueError(f"'{name}' {_refusal(exc, common)}") from None
     except ParseError as exc:
         raise ValueError(f"'{name}' is not well-formed XML: {exc}") from None
-    return stream.finish()
+    return stream.finish(token)
 
 
 def _parse_file(path: Path) -> _Parsed:
     """The parsed file. Inside an import run, which fixes its kind, the file is parsed once, though both its
-    inspect and its read ask for it (T-150, F8, B8)."""
-    stat = path.stat()
-    key = (FORMAT_ID, str(path.absolute()), stat.st_size, stat.st_mtime_ns)
-    return parsed_once(key, lambda: _parse_document(path, import_kind()))
+    inspect and its read ask for it (T-150, F8, B8). The import kind changes the parse, so it is part of the
+    key. The key is the file's content, as the parse cache keeps it (T-163, F81): an inspect that runs under
+    the kind of its import leaves a parse that the import reuses."""
+    from coypu_io_gis.sources.registry import content_digest, in_parse_scope
+
+    kind = import_kind()
+    if not in_parse_scope():
+        return _parse_document(path, kind)
+    key = (FORMAT_ID, content_digest(path), path.stat().st_size, kind)
+    return parsed_once(key, lambda: _parse_document(path, kind))
 
 
 def _refusal(exc: Exception, common: ModuleType) -> str:

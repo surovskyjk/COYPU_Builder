@@ -160,7 +160,7 @@ class _Bake:
     def _woodland(self, item: DrapedFeature, setting: ImportSettings) -> None:
         feature = item.feature
         polygons = feature_polygons(feature)
-        geometry = footprint_geometry(polygons) if polygons else None
+        geometry = footprint_geometry(polygons, self.context.token) if polygons else None
         if geometry is None:
             self.skipped += 1
             return
@@ -537,7 +537,7 @@ class _Bake:
         if outside is None:
             return
         rings = self._rings(self._largest_parts(outside))
-        shell, triangles = area_surface(rings)
+        shell, triangles = area_surface(rings, self.context.token)
         if shell is None:
             skirted = rings
             self.roofless += 1

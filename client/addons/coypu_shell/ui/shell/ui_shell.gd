@@ -74,6 +74,35 @@ const JUMP_S := 10.0
 ## The characters `[` and `]` (T-141): matched on the character typed, so an AltGr layout (Czech) still reaches them.
 const UNICODE_BRACKET_LEFT := 91
 const UNICODE_BRACKET_RIGHT := 93
+## The input action of each transport key (T-162): rebindable in `project.godot`, with today's keys as the defaults. Each maps to the
+## transport action above. The steps and the stops repeat while the key is held; the others do not.
+const TRANSPORT_ACTIONS := {
+	&"transport_toggle": TRANSPORT_TOGGLE,
+	&"transport_step_back": TRANSPORT_STEP_BACK,
+	&"transport_step_forward": TRANSPORT_STEP_FORWARD,
+	&"transport_jump_back": TRANSPORT_JUMP_BACK,
+	&"transport_jump_forward": TRANSPORT_JUMP_FORWARD,
+	&"transport_stop_previous": TRANSPORT_PREVIOUS_STOP,
+	&"transport_stop_next": TRANSPORT_NEXT_STOP,
+	&"transport_start": TRANSPORT_START,
+	&"transport_end": TRANSPORT_END,
+	&"transport_rate_down": TRANSPORT_SLOWER,
+	&"transport_rate_up": TRANSPORT_FASTER,
+}
+const _REPEATING_TRANSPORT_ACTIONS: Array[StringName] = [
+	&"transport_step_back", &"transport_step_forward", &"transport_jump_back", &"transport_jump_forward",
+	&"transport_stop_previous", &"transport_stop_next",
+]
+## The focus regions (T-162), in F6 order: the view, Layers, the Inspector, and the bottom dock's current tab.
+const REGION_VIEW := &"view"
+const REGION_LAYERS := &"layers"
+const REGION_INSPECTOR := &"inspector"
+const REGION_BOTTOM := &"bottom"
+## Set on a control whose mouse click must not move the focus off the view (T-162): the transport buttons and the scrub. A click on one
+## while the view has the focus leaves the view focused, so the arrow keys still step the run.
+const KEEPS_VIEW_FOCUS_META := &"keeps_view_focus"
+## The text of the status bar's "View" indicator while the view has the keys (T-162). Its width is reserved, so the status row does not shift.
+const VIEW_INDICATOR_TEXT := "View"
 
 const _STATE_OK_COLOR := Color("16A34A")
 const _STATE_BAD_COLOR := Color("DC2626")
@@ -161,6 +190,10 @@ var _timeline_bar: TimelineBar     # the Timeline tab's content (T-141)
 var _profile_panel: ProfilePanel
 var _playback: PlaybackController  # the bound transport: the bar, the Profile tab and the keys all drive it (T-141)
 var _camera_manager: CameraManager
+## The keyboard focus regions (T-162), the 1 px outline of the focused region, and the status bar's "View" indicator.
+var _focus: FocusRegions
+var _focus_outline: Control
+var _view_indicator: Label
 
 var _status_backend: Label
 var _status_project: Label
@@ -212,11 +245,17 @@ const FOLLOW_FALLBACK_KEY := "F"
 ## The message of the last `backend_error`, which a refused removal gives the status bar (T-142).
 var _last_backend_error := ""
 var _window_title := ""
+var _seen_owner: Variant           # the focus owner of the last frame that had one; may be freed later (T-162)
+var _had_owner := false
+## True while a press in a panel moves the focus (T-162): a click on a Layers control is not an entry by the keys, so no row is highlighted.
+var _pointer_focus := false
 
 
 func _ready() -> void:
-	# A focused view lets Godot's focus navigation take the arrow keys, so the view takes no focus (T-141 re-review).
-	_view_container.focus_mode = Control.FOCUS_NONE
+	# The view takes the focus (T-162) and keeps it: its neighbours are itself, so the arrow keys step the run and never move the GUI focus.
+	_view_container.focus_mode = Control.FOCUS_ALL
+	for side: String in ["left", "right", "top", "bottom"]:
+		_view_container.set("focus_neighbor_" + side, NodePath("."))
 	_build_status_bar()
 	_build_data_popover()
 	_ribbon = Ribbon.new()
@@ -310,6 +349,130 @@ func _ready() -> void:
 	_on_data_sources_changed()
 	_on_project_state_changed()
 	show_switch_notices()
+	_build_focus_model()
+
+
+## The keyboard focus model (T-162): the four regions, the outline of the focused one, the "View" indicator, the dialogs' return of
+## the focus, and the view's focus at startup.
+func _build_focus_model() -> void:
+	_focus = FocusRegions.new(self)
+	_focus.register(REGION_VIEW, _view_container, 0)
+	_focus.register(REGION_LAYERS, _panels[PANEL_LAYERS], 1)
+	_focus.register(REGION_INSPECTOR, _panels[PANEL_INSPECTOR], 2)
+	_focus.register(REGION_BOTTOM, _bottom_tabs, 3)
+	_focus.region_changed.connect(_on_region_changed)
+
+	_focus_outline = Control.new()
+	_focus_outline.name = "FocusOutline"
+	_focus_outline.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_focus_outline.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_focus_outline.draw.connect(_draw_focus_outline)
+	add_child(_focus_outline)
+
+	# The label's width is reserved for "View" and its text is cleared when another region has the keys, so the status row never shifts (T-162).
+	_view_indicator = _status_label(false)
+	_view_indicator.name = "ViewFocusIndicator"
+	_view_indicator.tooltip_text = "The view has the keyboard focus: the transport and the camera keys act. F6 moves to the next region."
+	_view_indicator.custom_minimum_size.x = _view_indicator_width()
+	_segments.add_child(_view_indicator)
+	_segments.move_child(_view_indicator, 0)
+
+	for dialog: Window in [_export_dialog, _import_dialog, _settings_dialog, _remove_dialog, _change_report, _hidden_dialog, _height_dialog, _provider_fetch]:
+		dialog.visibility_changed.connect(_on_dialog_visibility_changed.bind(dialog))
+	EventBus.project_changed.connect(_on_project_opened_focus)
+	_layers_panel.fly_to_requested.connect(_on_layers_fly_to)
+	_inspector_panel.view_requested.connect(_focus_view)
+	_focus.focus(REGION_VIEW)
+
+
+## The width of the "View" indicator's text in the status bar's font (T-162).
+func _view_indicator_width() -> float:
+	var font := _view_indicator.get_theme_font(&"font")
+	var font_size := _view_indicator.get_theme_font_size(&"font_size")
+	return ceilf(font.get_string_size(VIEW_INDICATOR_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x)
+
+
+func _process(_delta: float) -> void:
+	if _focus == null:
+		return
+	# With nothing focused (a field released its focus after Enter, say) the view takes it, unless a dialog or a menu holds the keys (T-162).
+	# No owner after a frame with one: when that control was freed (a panel rebuilt its rows) the focus goes back to the region it was in;
+	# when it was only released (Enter, Escape) the view takes the keys (T-162).
+	var current := get_viewport().gui_get_focus_owner()
+	if current != null:
+		_seen_owner = current
+		_had_owner = true
+	elif not _modal_open():
+		if _had_owner and not is_instance_valid(_seen_owner):
+			var region := _focus.last()
+			_focus.focus(region if not region.is_empty() else REGION_VIEW)
+		else:
+			_focus.focus(REGION_VIEW)
+		_had_owner = false
+	_focus_outline.queue_redraw()
+
+
+## A region took the focus (T-162): the status bar's "View" indicator shows its text for the view alone. A focus that the keys moved into
+## Layers highlights the first row, when no row is highlighted; a click does not.
+func _on_region_changed(region: StringName) -> void:
+	_view_indicator.text = VIEW_INDICATOR_TEXT if region == REGION_VIEW else ""
+	if region == REGION_LAYERS and not _pointer_focus:
+		_layers_panel.highlight_entry()
+	_focus_outline.queue_redraw()
+
+
+## The 1 px outline of the focused region (T-162). It is inset by half a pixel so all four edges show, and its corners follow the panel's
+## corner radius (the view's are square).
+func _draw_focus_outline() -> void:
+	var region := _focus.current()
+	var region_root := _focus.root(region)
+	if region_root == null or not region_root.is_visible_in_tree():
+		return
+	var rect := region_root.get_global_rect()
+	rect.position -= _focus_outline.get_global_position()
+	rect = rect.grow(-0.5)
+	var style := get_theme_stylebox(&"focus", &"Button") as StyleBoxFlat
+	var colour := style.border_color if style != null else get_theme_color(&"font_focus_color", &"Button")
+	var box := StyleBoxFlat.new()
+	box.draw_center = false
+	box.set_border_width_all(1)
+	box.border_color = colour
+	box.set_corner_radius_all(_outline_radius(region))
+	box.anti_aliasing = true
+	_focus_outline.draw_style_box(box, rect)
+
+
+## The corner radius of the outline of `region`, in pixels: the view's is square; a floating timeline is a pill; the other panels use the
+## preset's radius when they float, and are square when docked.
+func _outline_radius(region: StringName) -> int:
+	if region == REGION_VIEW or _preset == null:
+		return 0
+	if region == REGION_BOTTOM and _preset.panel_mode == UiPreset.PanelMode.FLOATING:
+		return PILL_RADIUS_PX
+	return _preset.corner_radius_px if _preset.panel_mode == UiPreset.PanelMode.FLOATING else 0
+
+
+## The focus is in no region: the view takes it. Called after a dialog closes and after a project opens, so a field the dialog returned the
+## focus to keeps it.
+func _focus_view_if_no_region() -> void:
+	if _focus != null and _focus.current().is_empty():
+		_focus.focus(REGION_VIEW)
+
+
+func _on_dialog_visibility_changed(dialog: Window) -> void:
+	if not dialog.visible:
+		_focus_view_if_no_region.call_deferred()
+
+
+## A project opened (T-162): the view takes the focus, whatever had it before.
+func _on_project_opened_focus() -> void:
+	_focus_view()
+
+
+## The view takes the focus (T-162): the Escape of a panel's edit, and a project's opening.
+func _focus_view() -> void:
+	if _focus != null:
+		_focus.focus(REGION_VIEW)
 
 
 # --- accessors --------------------------------------------------------------------------------------------
@@ -321,6 +484,11 @@ func world_root() -> Node:
 
 func view_container() -> SubViewportContainer:
 	return _view_container
+
+
+## The keyboard focus regions of the shell (T-162): the view, Layers, the Inspector and the bottom dock.
+func focus_regions() -> FocusRegions:
+	return _focus
 
 
 ## The id of the preset in effect (T-156 B2, fix round 1): the one [method apply_preset] last set, which a test asserts rather than the theme.
@@ -1161,6 +1329,17 @@ func _on_height_confirmed(object_id: String, height_m: float, note: String) -> v
 ## A fly-to from the change report (T-156 B1): the orbit camera flies to the anchor and holds it. An added or changed object is selected
 ## once its tile loads; a removed one is marked where it stood for 5 s, and the selection is cleared (T-156 B1, fix round 6). The status
 ## line says how to follow the train again.
+## Enter on an alignment row, or a double-click (T-162): the camera flies to the alignment's start, taken from its baked table, and holds
+## there as a change report's anchor is held. The table is fetched first when it is not cached. A source row never gets here.
+func _on_layers_fly_to(alignment_id: String) -> void:
+	var table := Session.alignment_table(alignment_id)
+	if table == null:
+		table = await Session.fetch_alignment_table(alignment_id)
+	if table == null or _camera_manager == null:
+		return
+	_camera_manager.fly_to(table.position_at(table.station_start()), _framing_offset_px())
+
+
 func _on_fly_to_requested(target: Dictionary) -> void:
 	if _camera_manager == null:
 		return
@@ -1271,7 +1450,8 @@ func _build_bottom_tabs() -> void:
 	_bottom_tabs.name = "BottomTabs"
 	_bottom_tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_bottom_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_bottom_tabs.get_tab_bar().focus_mode = Control.FOCUS_NONE
+	# The tab bar takes the focus, so the Timeline and Profile tabs are reachable by Tab and switched by the arrows (T-162).
+	_bottom_tabs.get_tab_bar().focus_mode = Control.FOCUS_ALL
 	# The panel's own text line is not shown any more: the timeline bar is the Timeline tab's content (T-141).
 	timeline.placeholder_label().visible = false
 	_timeline_bar = TimelineBar.new()
@@ -1447,37 +1627,17 @@ func _run_history(action: StringName) -> void:
 static func transport_action_for_key(event: InputEventKey) -> StringName:
 	if not event.pressed:
 		return &""
-	var arrow := event.keycode == KEY_LEFT or event.keycode == KEY_RIGHT
-	if event.echo and not arrow:
+	for action: StringName in TRANSPORT_ACTIONS:
+		if event.is_action_pressed(action, _REPEATING_TRANSPORT_ACTIONS.has(action), true):
+			return TRANSPORT_ACTIONS[action]
+	# `[` and `]` match the character typed, whatever modifiers made it: on the Czech layout they are AltGr+F and AltGr+G (T-141).
+	if event.echo or not event.pressed:
 		return &""
 	match event.unicode:
 		UNICODE_BRACKET_LEFT:
 			return TRANSPORT_SLOWER
 		UNICODE_BRACKET_RIGHT:
 			return TRANSPORT_FASTER
-	if event.alt_pressed or event.meta_pressed:
-		return &""
-	var shift := event.shift_pressed
-	var ctrl := event.ctrl_pressed
-	match event.keycode:
-		KEY_SPACE:
-			return TRANSPORT_TOGGLE if not (shift or ctrl) else &""
-		KEY_LEFT:
-			if ctrl:
-				return TRANSPORT_PREVIOUS_STOP if not shift else &""
-			return TRANSPORT_JUMP_BACK if shift else TRANSPORT_STEP_BACK
-		KEY_RIGHT:
-			if ctrl:
-				return TRANSPORT_NEXT_STOP if not shift else &""
-			return TRANSPORT_JUMP_FORWARD if shift else TRANSPORT_STEP_FORWARD
-		KEY_HOME:
-			return TRANSPORT_START if not (shift or ctrl) else &""
-		KEY_END:
-			return TRANSPORT_END if not (shift or ctrl) else &""
-		KEY_BRACKETLEFT:
-			return TRANSPORT_SLOWER if not (shift or ctrl) else &""
-		KEY_BRACKETRIGHT:
-			return TRANSPORT_FASTER if not (shift or ctrl) else &""
 	return &""
 
 
@@ -1488,6 +1648,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if not (event is InputEventKey):
 		return
 	var key := event as InputEventKey
+	if _region_key(key):
+		get_viewport().set_input_as_handled()
+		return
 	var command := file_command_for_key(key)
 	if not command.is_empty():
 		get_viewport().set_input_as_handled()
@@ -1504,11 +1667,133 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if _view_key(key):
 		get_viewport().set_input_as_handled()
 		return
-	var transport := transport_action_for_key(key)
-	if transport.is_empty() or not is_instance_valid(_playback) or not _playback.is_bound() or not shortcuts_allowed():
+	if _follow_key(key):
+		get_viewport().set_input_as_handled()
 		return
-	get_viewport().set_input_as_handled()
+	if _ribbon_key(key):
+		get_viewport().set_input_as_handled()
+		return
+	if _transport_key(key):
+		get_viewport().set_input_as_handled()
+
+
+## Runs the transport call of a transport key (T-141), when the view has the keys (T-162). Returns true when it took the key.
+func _transport_key(key: InputEventKey) -> bool:
+	var transport := transport_action_for_key(key)
+	if transport.is_empty() or not is_instance_valid(_playback) or not _playback.is_bound() or not _view_keys_allowed():
+		return false
 	_run_transport(transport)
+	return true
+
+
+## The keys that move between the regions and that the view takes back (T-162): F6 and Shift+F6 move to the next or previous region, and
+## Esc returns the focus to the view from any other region. Neither works while a dialog or a menu is open; F6 works from a text field,
+## which loses the focus without committing (the Inspector abandons its edit before the key reaches here). Returns true when taken.
+func _region_key(key: InputEventKey) -> bool:
+	if not key.pressed or key.echo or key.alt_pressed or key.ctrl_pressed or key.meta_pressed or _modal_open():
+		return false
+	if key.keycode == KEY_F6:
+		# Taken only when a region moved: a key that moved nothing goes on to the controls (T-162).
+		return _focus.previous() if key.shift_pressed else _focus.next()
+	if key.keycode == KEY_ESCAPE and not key.shift_pressed and _focus.current() != REGION_VIEW:
+		_focus.focus(REGION_VIEW)
+		return true
+	return false
+
+
+## The ribbon's shortcuts (T-162): each command's input action, matched here and not by the button. The camera commands are view keys,
+## so they act only while the view has the focus; the others act wherever the File shortcuts do. Returns true when a command ran.
+func _ribbon_key(key: InputEventKey) -> bool:
+	if not key.pressed or key.echo:
+		return false
+	var command := _ribbon.command_for_key(key)
+	if command.is_empty():
+		return false
+	# The camera commands and the source boundaries (B) are view keys: they act only while the view has the focus (T-162).
+	if Ribbon.CAMERA_COMMANDS.has(command) or command == Ribbon.CMD_SOURCE_BOUNDARIES:
+		if not _view_keys_allowed():
+			return false
+	elif not shortcuts_allowed():
+		return false
+	_on_command(command)
+	return true
+
+
+## Tab and Shift+Tab stay inside the focused region, and a left press takes the focus to the region it lands in (T-162). Both run before the
+## GUI, so Godot's own Tab navigation, which would leave the region, never sees the key. Neither works while a dialog or a menu is open.
+func _input(event: InputEvent) -> void:
+	if _focus == null or event is InputEventMouseMotion or _modal_open():
+		return
+	var key := event as InputEventKey
+	if key != null:
+		if key.pressed and not key.echo and key.keycode == KEY_TAB and not (key.ctrl_pressed or key.alt_pressed or key.meta_pressed):
+			var focused := get_viewport().gui_get_focus_owner()
+			if focused == null or focused.get_window() == get_window():
+				_focus.cycle(not key.shift_pressed)
+				get_viewport().set_input_as_handled()
+		# F6 moves between the regions from a text field too, and a focused LineEdit takes the keys it does not act on before the unhandled
+		# input sees them, so F6 is offered here, before the GUI (T-162).
+		elif key.keycode == KEY_F6 and _region_key(key):
+			get_viewport().set_input_as_handled()
+		# The arrows step the run while the view has the focus. Godot's own focus navigation takes a plain arrow before the unhandled
+		# input sees it, so the arrows are offered here, before the GUI (T-162).
+		elif (key.keycode == KEY_LEFT or key.keycode == KEY_RIGHT) and _transport_key(key):
+			get_viewport().set_input_as_handled()
+		return
+	var press := event as InputEventMouseButton
+	if press != null and press.pressed and press.button_index == MOUSE_BUTTON_LEFT:
+		_focus_at(press.global_position)
+
+
+## The focus moves to the region under `at`, and to the control under it when that takes the focus (T-162). A press on a control that
+## keeps the view's focus (a transport control, the scrub) returns the focus to the view once the press has taken it, so the arrow keys
+## still step the run.
+func _focus_at(at: Vector2) -> void:
+	var region := _region_at(at)
+	if region.is_empty():
+		return
+	if region == REGION_VIEW:
+		_focus.focus(REGION_VIEW)
+		return
+	var was_view := _focus.current() == REGION_VIEW
+	var target := _focusable_at(region, at)
+	_pointer_focus = true
+	if target == null:
+		_focus.focus(region)
+	elif was_view and target.has_meta(KEEPS_VIEW_FOCUS_META):
+		_keep_view_focus.call_deferred()
+	else:
+		target.grab_focus()
+	_pointer_focus = false
+
+
+func _keep_view_focus() -> void:
+	_focus.focus(REGION_VIEW)
+
+
+## The region under `at` (T-162): the smallest visible region whose rectangle holds the point. The view fills the window in the Sandbox
+## style, so a panel that floats over it is the smaller rectangle and wins; a point in no region answers `&""`.
+func _region_at(at: Vector2) -> StringName:
+	var found := &""
+	var found_area := INF
+	for region: StringName in _focus.names():
+		var region_root := _focus.root(region)
+		if not region_root.is_visible_in_tree():
+			continue
+		var rect := region_root.get_global_rect()
+		if rect.has_point(at) and rect.get_area() < found_area:
+			found = region
+			found_area = rect.get_area()
+	return found
+
+
+## The focusable control of `region` under `at`: the last one in tree order, which is the deepest, or null.
+func _focusable_at(region: StringName, at: Vector2) -> Control:
+	var found: Control = null
+	for control: Control in _focus.focusables(region):
+		if control.get_global_rect().has_point(at):
+			found = control
+	return found
 
 
 ## Makes the transport call of `action` (see [method transport_action_for_key]).
@@ -1541,7 +1826,7 @@ func _run_transport(action: StringName) -> void:
 ## The source keys (T-142). Delete removes the selected source, after the confirmation. Ctrl+Shift+D opens the Data sources popover, as
 ## the Sources button does, while that button is shown. Both keep to [method shortcuts_allowed]. Returns true when the key was taken.
 func _source_key(key: InputEventKey) -> bool:
-	if not key.pressed or key.echo or not shortcuts_allowed():
+	if not key.pressed or key.echo or not _source_keys_allowed():
 		return false
 	if key.keycode == KEY_DELETE and not (key.ctrl_pressed or key.shift_pressed or key.alt_pressed or key.meta_pressed):
 		var selected := Session.selection()
@@ -1560,9 +1845,18 @@ func _source_key(key: InputEventKey) -> bool:
 ## The View key (T-144 A): V cycles the Mode menu's modes, as the Mode button's tooltip names it. Keeps to [method shortcuts_allowed].
 ## Returns true when the key was taken.
 func _view_key(key: InputEventKey) -> bool:
-	if not key.is_action_pressed(&"shell_view_mode", false, true) or not shortcuts_allowed():
+	if not key.is_action_pressed(&"shell_view_mode", false, true) or not _view_keys_allowed():
 		return false
 	cycle_view_mode()
+	return true
+
+
+## The camera's follow key (F, T-162): it goes through the gate, and only while the view has the focus. The change report's own F key
+## reaches the camera by [method CameraManager.forward_input] directly, as it did.
+func _follow_key(key: InputEventKey) -> bool:
+	if not key.is_action_pressed(FOLLOW_ACTION, false, true) or not _view_keys_allowed() or _camera_manager == null:
+		return false
+	_camera_manager.forward_input(key)
 	return true
 
 
@@ -1570,20 +1864,40 @@ func _view_key(key: InputEventKey) -> bool:
 ## sources popover is open, or a project switch is in flight. The File shortcuts, the transport keys and the source keys share this gate.
 ## The removal confirmation and the Layers panel's context menu count as dialogs (T-142).
 func shortcuts_allowed() -> bool:
-	if _project_files.is_busy():
-		return false
 	var focus := get_viewport().gui_get_focus_owner()
 	if focus is LineEdit or focus is TextEdit:
 		return false
+	return not _modal_open()
+
+
+## Whether a dialog, a menu, a popover or a project switch holds the keyboard (T-141, T-145 B, T-162): the File shortcuts, the view keys
+## and the region keys all wait for it. The run picker's and the rate menu's popups count, as menus do.
+func _modal_open() -> bool:
+	if _project_files.is_busy():
+		return true
 	for window: Window in [_export_dialog, _import_dialog, _settings_dialog, _project_files.recent_menu(), _remove_dialog, _layers_panel.context_menu()]:
 		if window.visible:
-			return false
+			return true
 	if _ribbon.view_mode_popup().visible:
-		return false
+		return true
 	for window: Window in _project_files.windows():
 		if window.visible:
-			return false
-	return not _data_popover.visible
+			return true
+	if _data_popover.visible:
+		return true
+	return _timeline_bar != null and (_timeline_bar.run_picker().get_popup().visible or _timeline_bar.rate_menu().get_popup().visible)
+
+
+## The view keys (T-162): the transport keys, V and the camera keys act only while the view has the focus, and no dialog, menu or text field
+## holds the keyboard.
+func _view_keys_allowed() -> bool:
+	return _focus != null and _focus.current() == REGION_VIEW and shortcuts_allowed()
+
+
+## The keys that act on the selected source, Delete and Ctrl+Shift+D (T-162): they act while the view or the Layers panel has the focus, where
+## the selection is the one the user sees, and no dialog, menu or text field holds the keyboard.
+func _source_keys_allowed() -> bool:
+	return _focus != null and [REGION_VIEW, REGION_LAYERS].has(_focus.current()) and shortcuts_allowed()
 
 
 func _on_file_busy_changed(busy: bool) -> void:

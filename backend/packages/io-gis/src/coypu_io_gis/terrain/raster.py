@@ -21,9 +21,11 @@ from typing import Any
 import numpy as np
 
 from coypu_io_gis.envelope import GisExtraMissing
+from coypu_io_gis.jobs import check_deadline, default_token
 from coypu_io_gis.sources.registry import CrsTransform, ImportedObject, InspectReport
 from coypu_io_gis.sources.runner import cast_nodata, companions_beside, content_hash, note, raster_driver
 from coypu_io_gis.terrain.archive import open_source, peek
+from coypu_kernel.cancel import CancelToken
 from coypu_kernel.terrain import TerrainGrid
 from coypu_model.sources import ImportSettings, SourceKind
 
@@ -129,11 +131,12 @@ class GeoTiffReader:
         self, path: Path, settings: ImportSettings, transform: CrsTransform, clip_polygon: object | None
     ) -> Iterable[ImportedObject]:
         rasterio = _rasterio()
+        token = default_token(Path(path).name)
         with open_source(path, MEMBER_SUFFIXES) as source:
             digest = content_hash(source.path)  # the companions it reads count too (re-review item 5)
             try:
                 with rasterio.open(source.path, driver=raster_driver(source.path)) as ds:
-                    grid = _read_grid(ds, source.stem, settings, transform, clip_polygon)
+                    grid = _read_grid(ds, source.stem, settings, transform, clip_polygon, token)
             except rasterio.errors.RasterioError as exc:
                 raise ValueError(f"'{Path(path).name}' is not a readable raster: {exc}") from exc
             key = source.stem
@@ -149,8 +152,9 @@ def _crs_string(crs: Any) -> str | None:
 
 
 def _read_grid(
-    ds: Any, name: str, settings: ImportSettings, tr: CrsTransform, polygon: Any
+    ds: Any, name: str, settings: ImportSettings, tr: CrsTransform, polygon: Any, token: CancelToken
 ) -> TerrainGrid | None:
+    check_deadline(token)
     t = ds.transform
     if t.is_identity:
         raise ValueError("the raster is not georeferenced")
@@ -168,9 +172,9 @@ def _read_grid(
             "give it as East-North (negative) EPSG:5514 values"
         )
     if tr.identical:
-        grid = _read_direct(ds, settings, tr, polygon)
+        grid = _read_direct(ds, settings, tr, polygon, token)
     else:
-        grid = _read_resampled(ds, settings, tr, polygon)
+        grid = _read_resampled(ds, settings, tr, polygon, token)
     if grid is None:
         note(f"{name}: the raster does not overlap the clip region")
         return None
@@ -180,13 +184,24 @@ def _read_grid(
     return grid
 
 
-def _raw_heights(ds: Any, window: Any, settings: ImportSettings) -> np.ndarray:
-    """Band 1 of `window` as float64 with every kind of nodata (and non-finite value) as NaN."""
-    masked = ds.read(1, window=window, masked=True)
-    heights = np.ma.filled(masked.astype(np.float64), np.nan)
-    if settings.nodata is not None:
-        heights[heights == cast_nodata(settings.nodata, str(ds.dtypes[0]))] = np.nan
-    heights[~np.isfinite(heights)] = np.nan
+def _raw_heights(ds: Any, window: Any, settings: ImportSettings, token: CancelToken) -> np.ndarray:
+    """Band 1 of `window` as float64 with every kind of nodata (and non-finite value) as NaN. The window is
+    read a band of rows at a time and the token is checked before each band (T-163). Each cell is
+    converted on its own, so the bands give the same heights as one read of the window."""
+    from rasterio.windows import Window
+
+    nodata = None if settings.nodata is None else cast_nodata(settings.nodata, str(ds.dtypes[0]))
+    heights = np.empty((window.height, window.width), dtype=np.float64)
+    step = max(1, BLOCK_CELLS // max(window.width, 1))
+    for start in range(0, window.height, step):
+        check_deadline(token)
+        rows = min(step, window.height - start)
+        band = Window(window.col_off, window.row_off + start, window.width, rows)
+        block = np.ma.filled(ds.read(1, window=band, masked=True).astype(np.float64), np.nan)
+        if nodata is not None:
+            block[block == nodata] = np.nan
+        block[~np.isfinite(block)] = np.nan
+        heights[start : start + rows] = block
     return heights
 
 
@@ -197,9 +212,12 @@ def _check_size(cells: int) -> None:
         )
 
 
-def _read_direct(ds: Any, settings: ImportSettings, tr: CrsTransform, polygon: Any) -> TerrainGrid | None:
+def _read_direct(
+    ds: Any, settings: ImportSettings, tr: CrsTransform, polygon: Any, token: CancelToken
+) -> TerrainGrid | None:
     from rasterio.windows import Window
 
+    check_deadline(token)
     t, unit = ds.transform, tr.linear_unit_m
     if polygon is None:
         found = (0, 0, ds.width, ds.height)
@@ -212,7 +230,7 @@ def _read_direct(ds: Any, settings: ImportSettings, tr: CrsTransform, polygon: A
         return None
     col0, row0, width, height = found
     _check_size(width * height)
-    heights = _raw_heights(ds, Window(col0, row0, width, height), settings) * unit
+    heights = _raw_heights(ds, Window(col0, row0, width, height), settings, token) * unit
     grid = TerrainGrid(
         origin_e=(t.c + col0 * t.a) * unit,
         origin_n=(t.f + row0 * t.e) * unit,
@@ -220,12 +238,13 @@ def _read_direct(ds: Any, settings: ImportSettings, tr: CrsTransform, polygon: A
         cell_n=-t.e * unit,
         heights=heights,
     )
-    _mask_outside(grid, polygon)
+    _mask_outside(grid, polygon, token)
     return grid
 
 
-def _mask_outside(grid: TerrainGrid, polygon: Any) -> None:
-    """Set the cells whose centre is outside `polygon` to NaN, a block of rows at a time."""
+def _mask_outside(grid: TerrainGrid, polygon: Any, token: CancelToken) -> None:
+    """Set the cells whose centre is outside `polygon` to NaN, a block of rows at a time. The token is checked
+    before each block (T-163)."""
     if polygon is None:
         return
     from shapely import contains_xy
@@ -233,6 +252,7 @@ def _mask_outside(grid: TerrainGrid, polygon: Any) -> None:
     e, n = grid.centres()
     step = max(1, BLOCK_CELLS // max(grid.cols, 1))
     for start in range(0, grid.rows, step):
+        check_deadline(token)
         rows = slice(start, min(start + step, grid.rows))
         ee, nn = np.meshgrid(e, n[rows])
         outside = ~contains_xy(polygon, ee.ravel(), nn.ravel()).reshape(ee.shape)
@@ -256,8 +276,12 @@ def _bounds_of(x: np.ndarray, y: np.ndarray) -> tuple[float, float, float, float
     return float(x[ok].min()), float(y[ok].min()), float(x[ok].max()), float(y[ok].max())
 
 
-def _read_resampled(ds: Any, settings: ImportSettings, tr: CrsTransform, polygon: Any) -> TerrainGrid | None:
+def _read_resampled(
+    ds: Any, settings: ImportSettings, tr: CrsTransform, polygon: Any, token: CancelToken
+) -> TerrainGrid | None:
     from rasterio.windows import Window
+
+    check_deadline(token)
 
     t, unit = ds.transform, tr.linear_unit_m
     src_crs, project = tr.source_crs.crs, tr.project_crs
@@ -311,11 +335,12 @@ def _read_resampled(ds: Any, settings: ImportSettings, tr: CrsTransform, polygon
     col0, row0 = max(col0 - 2, 0), max(row0 - 2, 0)
     w, h = min(w + 4, width - col0), min(h + 4, height - row0)
     _check_size(w * h)
-    source = _raw_heights(ds, Window(col0, row0, w, h), settings)
+    source = _raw_heights(ds, Window(col0, row0, w, h), settings, token)
 
     e_centres, n_centres = grid.centres()
     step = max(1, BLOCK_CELLS // cols)
     for start in range(0, rows, step):
+        check_deadline(token)
         block = slice(start, min(start + step, rows))
         ee, nn = np.meshgrid(e_centres, n_centres[block])
         ee, nn = ee.ravel(), nn.ravel()

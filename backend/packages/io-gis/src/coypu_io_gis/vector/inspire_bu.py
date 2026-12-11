@@ -27,7 +27,6 @@ file."""
 from __future__ import annotations
 
 import re
-import time
 from collections import OrderedDict
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -58,6 +57,7 @@ from coypu_io_gis.vector.packed import (
 )
 from coypu_io_mesh import context_mesh
 from coypu_io_mesh.context_mesh import footprint_geometry
+from coypu_kernel.cancel import CancelToken
 from coypu_model import context as domain_context
 from coypu_model.buildings import parse_count
 from coypu_model.context import check_feature_vertices, check_totals
@@ -220,6 +220,7 @@ class _Collector:
     features: int = 0
     vertices: int = 0
     raws: list[RawFeature] = field(default_factory=list)
+    token: CancelToken | None = None  # the parse's token: a footprint's repair takes it
 
     def _skip(self, reason: str) -> None:
         self.skipped[reason] = self.skipped.get(reason, 0) + 1
@@ -283,7 +284,7 @@ class _Collector:
             self._skip("feature has no footprint that is a valid polygon")
             return None
         try:
-            shape = footprint_geometry(kept)
+            shape = footprint_geometry(kept, self.token)
         except Exception:  # GEOS refuses this footprint: the feature alone is skipped and counted
             self._skip("feature has a footprint that GEOS could not build")
             return None
@@ -340,7 +341,7 @@ class _Collector:
         else:
             self._skip("feature has no footprint")
 
-    def finish(self, deadline: float, name: str, label: str | None) -> ParsedFile:
+    def finish(self, token: CancelToken) -> ParsedFile:
         """The answer's buildings. Each skip reason and each counted line (`COUNT_LINES`) is a count in
         `counts`, and its line is built from that count by `count_line`, so a provider adds the counts of its
         answers into one line per kind."""
@@ -365,7 +366,7 @@ class _Collector:
                     attributes["building_id"] = min(b.key for b in named)
                 self._emit(entry.key, entry.shape, attributes)
                 continue
-            jobs.check_deadline(deadline, name, label)
+            jobs.check_deadline(token)
             parts = [] if _over_links(entry) else [drawn[link] for link in entry.links if link in drawn]
             if parts:
                 represented += 1
@@ -402,19 +403,22 @@ class _Collector:
         )
 
 
-def parse_file(path: Path, label: str | None = None) -> ParsedFile:
+def parse_file(path: Path, label: str | None = None, *, token: CancelToken | None = None) -> ParsedFile:
     """The buildings of an INSPIRE BU file, streamed. A module-level function, so a large file is parsed in a
     child process (`coypu_io_gis/jobs.py`). It checks no root: a user's own INSPIRE download is read whatever
     its root;
     a WFS answer goes through `parse_answer`, which refuses what is not a feature collection. A refusal for
-    time names `label` when one is given, else the file's name."""
+    time names `label` when one is given, else the file's name. It checks `token` at each feature close, each
+    building and every `_EVENTS_PER_DEADLINE_CHECK` events (T-163)."""
     path = Path(path)
     size = path.stat().st_size
     if size > MAX_INSPIRE_BYTES:
         raise ValueError(f"the answer is {size} bytes, more than the limit of {MAX_INSPIRE_BYTES} bytes")
-    deadline = time.monotonic() + jobs.PARSE_DEADLINE_S
+    shown = path.name if label is None else label
+    token = jobs.default_token(shown) if token is None else token
+    jobs.check_deadline(token)  # the start: refused before the file is read
     etree, common = xml_modules()
-    collector = _Collector()
+    collector = _Collector(token=token)
     open_elements: list[Any] = []
     feature_depth = 0
     events = 0
@@ -429,7 +433,7 @@ def parse_file(path: Path, label: str | None = None) -> ParsedFile:
             ):
                 events += 1
                 if events % _EVENTS_PER_DEADLINE_CHECK == 0:
-                    jobs.check_deadline(deadline, path.name, label)
+                    jobs.check_deadline(token)
                 local = local_name(element.tag)
                 if event == "start":
                     open_elements.append(element)
@@ -447,7 +451,7 @@ def parse_file(path: Path, label: str | None = None) -> ParsedFile:
                     feature_depth -= 1
                     if feature_depth > 0:
                         continue  # a feature inside another is kept until the outer one closes
-                    jobs.check_deadline(deadline, path.name, label)
+                    jobs.check_deadline(token)
                     collector.feature(element)
                 elif feature_depth > 0:
                     continue
@@ -460,7 +464,7 @@ def parse_file(path: Path, label: str | None = None) -> ParsedFile:
         raise ValueError(f"the answer {refusal(exc, common)}") from None
     except ParseError as exc:
         raise ValueError(f"the answer is not well-formed XML: {exc}") from None
-    return collector.finish(deadline, path.name, label)
+    return collector.finish(token)
 
 
 def _refuse_unless_collection(path: Path) -> None:
@@ -501,12 +505,12 @@ def _refuse_unless_collection(path: Path) -> None:
     raise ValueError("the answer is not well-formed XML: it has no root element")
 
 
-def parse_answer(path: Path, label: str | None = None) -> ParsedFile:
+def parse_answer(path: Path, label: str | None = None, *, token: CancelToken | None = None) -> ParsedFile:
     """One WFS answer: refused unless its root is a `FeatureCollection` (see `_refuse_unless_collection`),
     else read as `parse_file`. The provider's staging hook reads every answer with this."""
     path = Path(path)
     _refuse_unless_collection(path)
-    return parse_file(path, label)
+    return parse_file(path, label, token=token)
 
 
 def _sniff_ok(head: bytes) -> bool:

@@ -1,0 +1,91 @@
+# 11. Keyboard
+
+[Česky](../cs/11-keyboard.md) · [Contents](index.md)
+
+Every part of the window can be reached from the keyboard. The window has four **focus regions**, and at any
+moment one of them holds the keys. The view is the default.
+
+| Region | How to reach it | What it holds |
+|---|---|---|
+| **View** | Escape, or a click on the 3D view | The transport, the camera keys and the view keys |
+| **Layers** | F6 | The layer tree and the opacity slider |
+| **Inspector** | F6 | The fields and buttons of the selected object |
+| **Timeline** | F6 | The timeline bar: the transport buttons, the scrub row, the rate and the run picker |
+
+F6 moves the focus to the next region and Shift+F6 to the previous one; the order wraps at both ends. The
+focused region has a thin outline, and the status bar shows **View** while the view has the keys.
+
+Tab moves between the controls of the region the focus is in, and it wraps at the end. Tab never leaves the
+region. Escape returns the focus to the view from any region, and a click on the 3D view does the same.
+
+## Keys by region
+
+**View.** These act only while the view has the focus.
+
+| Key | Does |
+|---|---|
+| Space | Plays the run, or pauses it |
+| Left, Right | Steps the run back or forward by 1 s |
+| Shift+Left, Shift+Right | Jumps back or forward by 10 s |
+| Ctrl+Left, Ctrl+Right | Goes to the previous or next stop |
+| Home, End | Goes to the start or the end of the run |
+| `[`, `]` | Slows down or speeds up the playback rate |
+| 1, 2, 3 | Orbit, Wayside, Cab camera |
+| F | Follows the train with the camera |
+| V | Cycles the view mode (Realistic, Wireframe, X-ray, Diagnostics) |
+| B | Shows or hides the source boundaries |
+
+Delete and Ctrl+Shift+D also work from the Layers region (see below). The arrow keys step the run only in the
+view. In Layers and Inspector they move the selection or the focus inside the region.
+
+**Layers.**
+
+| Key | Does |
+|---|---|
+| Up, Down | Chooses a row; the choice becomes the selection the Inspector shows |
+| Enter, double-click | On an alignment row, flies the camera to the alignment's start; on other rows nothing happens |
+| Space | Shows or hides the row's eye (a layer, or a terrain or imagery source) |
+| Left | Folds an open group; on a row under a group, selects that group |
+| Right | Unfolds a group that is folded |
+| Delete | Removes the selected source, after asking |
+| Ctrl+Shift+D | Opens the data sources panel, when the status bar shows its button |
+| Letters | Type-ahead: selects the next row whose name starts with the letter |
+
+A group you folded stays folded when the tree is rebuilt. The keys that move the run in the view (the arrows,
+and Space as play) do nothing while Layers has the focus.
+
+**Inspector.** Tab moves between the fields and buttons. Enter commits a text field. Escape abandons the
+edit in progress and returns the focus to the view. F6 leaves a text field and discards what was typed in
+it; press Enter first to keep the change.
+
+**Timeline.** Tab moves between the transport buttons, the scrub row, the rate control and the run picker.
+On the scrub row, Left and Right step the run by 1 s. The loop toggle is one of the transport buttons. On the run picker, Enter opens the list, Up and Down
+choose a run, and Enter confirms.
+
+## File and settings shortcuts
+
+These work in any region, except while a text field has the focus or a dialog or menu is open.
+
+| Key | Does |
+|---|---|
+| Ctrl+N | New project |
+| Ctrl+O | Open a project |
+| Ctrl+S | Save the project |
+| Ctrl+Shift+S | Save the project as |
+| Ctrl+I | Import sources |
+| Ctrl+E | Export the envelope |
+| Ctrl+, | Settings |
+
+While a dialog or a menu is open, F6 does not move the focus, and the view keys do nothing. Close the dialog
+or menu first.
+
+## Good to know
+
+- A click on a transport button or on the scrub row does not take the keys from the view. After such a click
+  the arrows and Space still act on the run.
+- A click on a Layers row or eye, or on a control in the Inspector, moves the focus into that region. A click
+  on the 3D view, or Escape, brings the keys back to the view.
+
+---
+
+Previous: [Troubleshooting](10-troubleshooting.md) · [Contents](index.md)

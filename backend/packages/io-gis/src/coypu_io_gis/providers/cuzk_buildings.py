@@ -30,6 +30,7 @@ from coypu_io_gis.providers import check_keys, clip_from_query, clip_in_crs, cli
 from coypu_io_gis.sources.registry import InspectReport
 from coypu_io_gis.sources.runner import fetch_note, provider_context
 from coypu_io_gis.vector.packed import ParsedFile
+from coypu_kernel.cancel import CancelToken
 from coypu_model.context import MAX_FEATURES
 from coypu_model.sources import ImportSettings, SourceKind
 
@@ -60,8 +61,8 @@ ATTRIBUTION = "© ČÚZK, RÚIAN, CC BY 4.0"
 _FETCH_LOCK = threading.Lock()  # one fetch at a time, for every import of this provider (T-154 B)
 
 
-def _sleep(seconds: float) -> None:
-    fetch.pause(seconds)
+def _sleep(seconds: float, token: CancelToken | None = None) -> None:
+    fetch.pause(seconds, token)
 
 
 def _check_url(url: str) -> str:
@@ -216,11 +217,15 @@ class CuzkBuildingsProvider:
             ),
         )
 
-    def fetch(self, query: Mapping[str, Any], cache_dir: Path) -> list[Path]:
+    def fetch(
+        self, query: Mapping[str, Any], cache_dir: Path, token: CancelToken | None = None
+    ) -> list[Path]:
         with _FETCH_LOCK:
-            return self._fetch(query, cache_dir)
+            return self._fetch(query, cache_dir, token)
 
-    def _fetch(self, query: Mapping[str, Any], cache_dir: Path) -> list[Path]:
+    def _fetch(
+        self, query: Mapping[str, Any], cache_dir: Path, token: CancelToken | None = None
+    ) -> list[Path]:
         from coypu_io_gis.vector.inspire_bu import COUNT_LINES, SKIP_PREFIX, count_line
         from coypu_io_gis.vector.packed import unpack_raws
 
@@ -246,7 +251,8 @@ class CuzkBuildingsProvider:
                         check=_check_url,
                         budget=budget,
                         server=SERVER,
-                        sleep=_sleep,
+                        sleep=lambda seconds: _sleep(seconds, token),
+                        token=token,
                         full_at=FULL_AT,
                         inspect=_inspector(box, seen),
                         refresh=context.refresh,

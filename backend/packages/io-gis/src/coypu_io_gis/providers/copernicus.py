@@ -39,6 +39,7 @@ from coypu_io_gis.providers import check_keys, clip_from_query, clip_to_query, f
 from coypu_io_gis.providers.fetch import CacheMiss
 from coypu_io_gis.sources.registry import InspectReport
 from coypu_io_gis.sources.runner import fetch_note, provider_context
+from coypu_kernel.cancel import CancelToken
 from coypu_model.sources import ImportSettings, SourceKind
 
 PROVIDER_ID = "copernicus-glo30"
@@ -64,7 +65,7 @@ MAX_CACHED_BLOCKS = 64
 _TIMEOUT_S = (10.0, 60.0)
 _MAX_ATTEMPTS = 3
 _BACKOFF_BASE_S = 1.0
-_sleep = time.sleep
+_sleep = fetch.pause  # the retry's wait is on the client's token, so a cancel ends it (T-163, F86)
 _FILE_NAME = "tile.tif"  # what GDAL is told it is opening; the opener serves only this name
 MAX_RESPONSE_BYTES = 16 * 1024 * 1024  # one range response, which is read into memory
 MAX_FETCH_BYTES = 1_000_000_000  # what one fetch may receive, in all
@@ -135,12 +136,13 @@ class _Missing(Exception):
 class _Http:
     """Range reads over `requests`, with every hop checked and every byte counted."""
 
-    def __init__(self) -> None:
+    def __init__(self, token: CancelToken | None = None) -> None:
         requests = require("requests")
         self._requests = requests
         self._session = fetch.new_session(fetch.user_agent("Copernicus DEM"), identity_encoding=True)
         self.requests_made = 0
         self.bytes_received = 0
+        self.token = CancelToken() if token is None else token  # a fetch's token; by default none is set
 
     def close(self) -> None:
         self._session.close()
@@ -173,12 +175,13 @@ class _Http:
         """Bytes `start..end` (inclusive) of `url` and the size of the whole file; retries 5xx and drops."""
         last: _Transient | None = None
         for attempt in range(1, _MAX_ATTEMPTS + 1):
+            self.token.check()
             try:
                 return self._get_range(url, start, end)
             except _Transient as exc:
                 last = exc
                 if attempt < _MAX_ATTEMPTS:
-                    _sleep(_BACKOFF_BASE_S * 2 ** (attempt - 1))
+                    _sleep(_BACKOFF_BASE_S * 2 ** (attempt - 1), self.token)
         raise fetch.ServiceUnreachable(f"Copernicus DEM: giving up after {_MAX_ATTEMPTS} attempts") from last
 
     def _get_range(self, url: str, start: int, end: int) -> tuple[bytes, int]:
@@ -477,11 +480,15 @@ class CopernicusGlo30Provider:
             raise CacheMiss(f"the cache lacks {missing} of the {len(recorded)} windows the import read")
         raise CacheMiss("the cache holds the windows the import read, but not in the order it read them")
 
-    def fetch(self, query: Mapping[str, Any], cache_dir: Path) -> list[Path]:
+    def fetch(
+        self, query: Mapping[str, Any], cache_dir: Path, token: CancelToken | None = None
+    ) -> list[Path]:
         with _FETCH_LOCK:  # one fetch at a time: the imports run in worker threads (T-154)
-            return self._fetch(query, cache_dir)
+            return self._fetch(query, cache_dir, token)
 
-    def _fetch(self, query: Mapping[str, Any], cache_dir: Path) -> list[Path]:
+    def _fetch(
+        self, query: Mapping[str, Any], cache_dir: Path, token: CancelToken | None = None
+    ) -> list[Path]:
         _clip, bounds, tiles = self._plan(query)
         directory = Path(cache_dir)
         _remove_stale_parts(directory)
@@ -503,7 +510,7 @@ class CopernicusGlo30Provider:
                     continue
                 cache.path(key).unlink(missing_ok=True)  # missing, or changed since it was recorded
                 if http is None:
-                    http = _Http()
+                    http = _Http(token)  # the fetch's token: a back-off waits on it (T-163, F86)
                 try:
                     self._read_window(http, name, want, cache, key)
                 except _Missing as exc:

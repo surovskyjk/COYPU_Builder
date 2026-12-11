@@ -38,9 +38,11 @@ from coypu_io_gis.sources.registry import (
     ReaderFailure,
     SourceProvider,
     SourceReader,
+    known_digest,
     parse_scope,
     providers,
     reader_for,
+    sha256_file,
 )
 from coypu_io_gis.terrain.archive import extraction_scope, release
 from coypu_kernel import __version__
@@ -67,7 +69,6 @@ from coypu_model.sources import (
     reconcile,
 )
 
-_HASH_CHUNK = 1 << 20
 _NOTES: ContextVar[list[str] | None] = ContextVar("import_notes", default=None)
 _FETCH_NOTES: ContextVar[list[str] | None] = ContextVar("fetch_notes", default=None)
 _IMPORT_KIND: ContextVar[SourceKind | None] = ContextVar("import_kind", default=None)
@@ -194,7 +195,7 @@ def import_kind() -> SourceKind | None:
 
 
 @contextmanager
-def _import_kind_scope(kind: SourceKind) -> Iterator[None]:
+def _import_kind_scope(kind: SourceKind | None) -> Iterator[None]:
     token = _IMPORT_KIND.set(kind)
     try:
         yield
@@ -287,7 +288,11 @@ def inspect_source(
     reader = reader_for_all(paths, format_id, kind)
     if kind is not None and kind not in reader.kinds:
         raise ValueError(f"reader '{reader.format_id}' does not read {kind.value} sources")
-    with extraction_scope():
+    # the parse scope keeps the parse for the import that follows: an inspect then an import parse a file once
+    # (T-163, F81), and the cache checks the file's size and mtime, so a changed file is parsed again
+    # an inspect given its kind reads under it, as its import will, so the parse the import reuses is the same
+    # parse (T-163, F81); the readers whose parse depends on the kind are the ones that read `import_kind`
+    with extraction_scope(), parse_scope(), _import_kind_scope(kind):
         report = _merge_reports(paths, [_inspect(reader, p) for p in paths])
     # a reader of several kinds reports the kind asked for (T-150)
     if kind is not None and len(reader.kinds) > 1:
@@ -539,14 +544,6 @@ def _probe(polygon, alignments: Mapping[str, Alignment]) -> tuple[float, float] 
     return None
 
 
-def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with Path(path).open("rb") as handle:
-        while chunk := handle.read(_HASH_CHUNK):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
 def cast_nodata(value: float, dtype: str | None) -> float:
     """A confirmed nodata as a floating-point raster's own type (F51).
     Godot reads a float32 nodata as the neighbouring double and sends it back one ulp off, so it is cast to
@@ -733,13 +730,17 @@ def _import_read(
     with (
         extraction_scope(),
         aliased_inputs(staged, store) as aliases,
-        parse_scope(),
+        parse_scope(consume=True),  # an import is the last use of its inspect's parse (T-163, F81)
         _import_kind_scope(kind),
     ):
         read_paths = list(aliases) if aliases is not None else list(paths)
         if staged is not None and aliases is not None:
             _check_listed_files(aliases, staged)
         digests = staged.digests if staged is not None else tuple(sha256_file(p) for p in paths)
+        for read_path, digest in zip(read_paths, digests, strict=True):
+            known_digest(
+                Path(read_path), digest
+            )  # the parse of each file is keyed on this digest, not rehashed
         keys = _listing_keys(paths, digests, staged, reader)
         firsts: dict[tuple[str, tuple[str, ...]], int] = {}  # the first position of each distinct listing
         for index, key in enumerate(keys):

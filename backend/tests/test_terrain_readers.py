@@ -471,9 +471,9 @@ def test_geotiff_windowed_read_touches_only_the_clip_window(tmp_path, monkeypatc
     windows = []
     original = raster_module._raw_heights
 
-    def spy(ds, window, settings):
+    def spy(ds, window, settings, token):
         windows.append((window.col_off, window.row_off, window.width, window.height))
-        return original(ds, window, settings)
+        return original(ds, window, settings, token)
 
     monkeypatch.setattr(raster_module, "_raw_heights", spy)
     aligned = BBoxClip(-746650.0, -1025150.0, -746450.0, -1025050.0)

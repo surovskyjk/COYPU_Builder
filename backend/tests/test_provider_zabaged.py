@@ -57,7 +57,7 @@ def zabaged(wfs_server, monkeypatch):  # noqa: F811
     monkeypatch.setattr(cuzk_zabaged, "ALLOWED_SCHEMES", ("http", "https"))
     monkeypatch.setattr(cuzk_zabaged, "ALLOWED_HOSTS", ("127.0.0.1",))
     sleeps: list[float] = []
-    monkeypatch.setattr(cuzk_zabaged, "_sleep", sleeps.append)
+    monkeypatch.setattr(cuzk_zabaged, "_sleep", lambda seconds, token=None: sleeps.append(seconds))
     wfs_server.sleeps = sleeps
     _populate(wfs_server)
     return wfs_server
@@ -271,7 +271,7 @@ async def test_import_inspect_with_a_provider_and_a_kind_estimates_that_kind_ove
 def test_one_fetch_at_a_time_holds_the_provider_lock(monkeypatch, tmp_path):
     seen: list[bool] = []
 
-    def spy(self, query, cache_dir):
+    def spy(self, query, cache_dir, token=None):
         seen.append(cuzk_zabaged._FETCH_LOCK.locked())
         return []
 

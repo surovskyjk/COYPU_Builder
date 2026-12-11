@@ -21,7 +21,6 @@ import settings can change the order; an explicit choice always wins."""
 from __future__ import annotations
 
 import re
-import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from xml.etree.ElementTree import ParseError
@@ -52,6 +51,7 @@ from coypu_io_gis.vector.packed import (
 )
 from coypu_io_mesh import context_mesh
 from coypu_io_mesh.context_mesh import footprint_geometry
+from coypu_kernel.cancel import CancelToken
 from coypu_model.context import check_feature_vertices, check_totals
 from coypu_model.sources import ImportSettings, SourceKind
 
@@ -103,10 +103,12 @@ def _measured_height(building: Any) -> tuple[float | None, str | None]:
 
 
 class _Stream:
-    """The buildings of one file, read as their elements close."""
+    """The buildings of one file, read as their elements close. Its footprint repairs take the
+    parse's token."""
 
-    def __init__(self, name: str) -> None:
+    def __init__(self, name: str, token: CancelToken) -> None:
         self.name = name
+        self.token = token
         self.raws: list[RawFeature] = []
         self.skipped: dict[str, int] = {}
         self.srs_names: set[str] = set()
@@ -173,7 +175,7 @@ class _Stream:
             self._skip("building has no footprint that is a valid polygon")
             return None
         try:
-            shape = footprint_geometry(kept)
+            shape = footprint_geometry(kept, self.token)
         except Exception:  # GEOS refuses this footprint: the building alone is skipped and counted
             self._skip("building has a footprint that GEOS could not build")
             return None
@@ -245,17 +247,19 @@ class _Stream:
         )
 
 
-def parse_file(path: Path) -> ParsedFile:
+def parse_file(path: Path, *, token: CancelToken | None = None) -> ParsedFile:
     """The buildings of a CityGML file, streamed. A module-level function, so a large file is parsed in a
-    child process (`coypu_io_gis/jobs.py`)."""
+    child process (`coypu_io_gis/jobs.py`). It checks `token` every `_EVENTS_PER_DEADLINE_CHECK` events and at
+    each building (T-163)."""
     path = Path(path)
     name = path.name
     size = path.stat().st_size
     if size > MAX_CITYGML_BYTES:
         raise ValueError(f"'{name}' is {size} bytes, more than the limit of {MAX_CITYGML_BYTES} bytes")
-    deadline = time.monotonic() + jobs.PARSE_DEADLINE_S
+    token = jobs.default_token(name) if token is None else token
+    jobs.check_deadline(token)  # the start: refused before the file is read
     etree, common = xml_modules()
-    stream = _Stream(name)
+    stream = _Stream(name, token)
     open_elements: list[Any] = []
     building_depth = 0
     events = 0
@@ -270,7 +274,7 @@ def parse_file(path: Path) -> ParsedFile:
             ):
                 events += 1
                 if events % _EVENTS_PER_DEADLINE_CHECK == 0:
-                    jobs.check_deadline(deadline, name)
+                    jobs.check_deadline(token)
                 local = local_name(element.tag)
                 if event == "start":
                     open_elements.append(element)
@@ -288,7 +292,7 @@ def parse_file(path: Path) -> ParsedFile:
                     building_depth -= 1
                     if building_depth > 0:
                         continue  # a Building inside another is kept until the outer one closes
-                    jobs.check_deadline(deadline, name)
+                    jobs.check_deadline(token)
                     stream.take(element)
                 elif building_depth > 0:
                     continue  # kept until its Building closes, and then dropped with it

@@ -51,12 +51,13 @@ import numpy as np
 
 from coypu_document import cache as provider_cache
 from coypu_io_gis.envelope import require
-from coypu_io_gis.providers import check_keys, clip_from_query, clip_to_query
+from coypu_io_gis.providers import check_keys, clip_from_query, clip_to_query, fetch
 from coypu_io_gis.sources.registry import CrsTransform, ImportedObject, InspectReport
 from coypu_io_gis.sources.runner import fetch_note, provider_context, sha256_file
 from coypu_io_gis.sources.terms import CUZK_ATTRIBUTION, CUZK_LICENCE
 from coypu_io_landxml.dialects import resolve_coordinates
 from coypu_kernel import __version__
+from coypu_kernel.cancel import CancelToken
 from coypu_kernel.crs import ProjectCRS
 from coypu_kernel.imagery import Bounds, ImageryRaster, RasterLayer
 from coypu_model.sources import ImportSettings, SourceKind
@@ -131,7 +132,7 @@ _MAX_WARNINGS = 20
 _EPS = 1e-9
 _TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z")
 _EPSG_5514 = re.compile(r"EPSG:+5514\Z")
-_sleep = time.sleep
+_sleep = fetch.pause  # a back-off's wait, on the client's token: a cancel ends it (T-163, F86)
 log = logging.getLogger(__name__)
 NO_TILE_TTL_S = (
     30 * 86400.0
@@ -657,8 +658,9 @@ class _Reply:
 class _Client:
     """One requests session with the service's headers. Every hop is checked; every body is capped."""
 
-    def __init__(self) -> None:
+    def __init__(self, token: CancelToken | None = None) -> None:
         self._requests = require("requests")
+        self.token = CancelToken() if token is None else token  # the back-off waits on it (T-163, F86)
         self._session = self._requests.Session()
         self._session.headers["User-Agent"] = f"COYPU-Builder/{__version__} (CUZK orthophoto client)"
         self._session.headers["Accept-Encoding"] = "identity"  # the bytes must be the file's own
@@ -718,7 +720,7 @@ class _Client:
         for attempt in range(1, attempts + 1):
             if attempt > 1:
                 breaker.check_retry()
-                _sleep(_BACKOFF_BASE_S * 2 ** (attempt - 2))
+                _sleep(_BACKOFF_BASE_S * 2 ** (attempt - 2), self.token)
                 breaker.check_retry()
             _check_deadline(deadline)
             try:
@@ -854,12 +856,12 @@ class CuzkWmtsProvider:
             ),
         )
 
-    def fetch(self, query: Any, cache_dir: Path) -> list[Path]:
+    def fetch(self, query: Any, cache_dir: Path, token: CancelToken | None = None) -> list[Path]:
         context = provider_context()
         _require_project_crs(context)
         clip = clip_from_query(query, DEFAULT_BUFFER_M)
         bounds = _polygon_bounds(context.clip_polygon(clip))
-        with _Client() as client:
+        with _Client(token) as client:
             source = parse_capabilities(_fetch_capabilities(client), bounds)
         path = write_descriptor(Path(cache_dir), source)
         fetch_note(

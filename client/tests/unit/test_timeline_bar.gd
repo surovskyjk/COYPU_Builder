@@ -338,15 +338,37 @@ func test_binding_a_playback_enables_the_bar_and_hides_the_hint() -> void:
 	assert_bool(bar.hint_label().visible).is_true()
 
 
-func test_the_transport_controls_never_take_keyboard_focus() -> void:
+## T-162: the timeline's controls are reachable by Tab, and a click on a transport control keeps the view's focus, so it is marked so.
+func test_the_timeline_controls_are_reachable_by_tab_and_the_transport_ones_keep_the_view_focus() -> void:
 	var controller := _bound_controller()
 	var bar := _make_bar(controller)
 	await _settle()
 	for button: Button in bar.transport_buttons():
-		assert_int(button.focus_mode).append_failure_message("%s takes focus" % button.name).is_equal(Control.FOCUS_NONE)
-	assert_int(bar.rate_menu().focus_mode).is_equal(Control.FOCUS_NONE)
-	assert_int(bar.run_picker().focus_mode).is_equal(Control.FOCUS_NONE)
-	assert_int(bar.scrub().focus_mode).is_equal(Control.FOCUS_NONE)
+		assert_int(button.focus_mode).append_failure_message("%s is not reachable by Tab" % button.name).is_equal(Control.FOCUS_ALL)
+		assert_bool(button.has_meta(UiShell.KEEPS_VIEW_FOCUS_META)).append_failure_message("%s" % button.name).is_true()
+	assert_int(bar.rate_menu().focus_mode).is_equal(Control.FOCUS_ALL)
+	assert_int(bar.run_picker().focus_mode).is_equal(Control.FOCUS_ALL)
+	assert_int(bar.scrub().focus_mode).is_equal(Control.FOCUS_ALL)
+	assert_bool(bar.scrub().has_meta(UiShell.KEEPS_VIEW_FOCUS_META)).is_true()
+
+
+## T-162: Left and Right on the focused scrub row step the run by the plain-arrow step, as the transport's arrows do.
+func test_left_and_right_on_the_focused_scrub_row_step_the_run() -> void:
+	var controller := _bound_controller()
+	var bar := _make_bar(controller)
+	await _settle()
+	bar.scrub().grab_focus()
+	assert_bool(bar.scrub().has_focus()).append_failure_message("the scrub row takes the focus (visible %s)" % bar.scrub().is_visible_in_tree()).is_true()
+	controller.pause()
+	await _settle()
+	var before := controller.time()
+	var steps: Array = []
+	bar.scrub().key_stepped.connect(func(direction: int) -> void: steps.append(direction))
+	_press(KEY_RIGHT)
+	assert_array(steps).append_failure_message("the scrub row received the key").is_equal([1])
+	assert_float(controller.time()).append_failure_message("Right on the scrub row").is_equal_approx(before + 1.0, 1e-3)
+	_press(KEY_LEFT)
+	assert_float(controller.time()).append_failure_message("Left on the scrub row").is_equal_approx(before, 1e-3)
 
 
 func test_the_transport_buttons_call_the_controller() -> void:
@@ -559,6 +581,7 @@ func test_space_toggles_exactly_once_after_a_transport_button_was_clicked() -> v
 	shell.bind_playback(controller)
 	await _settle()
 	_click(shell.timeline_bar().play_button())
+	await _settle()
 	assert_bool(controller.is_playing()).is_true()
 	assert_bool(shell.timeline_bar().play_button().has_focus()).is_false()
 	_press(KEY_SPACE)
@@ -568,58 +591,84 @@ func test_space_toggles_exactly_once_after_a_transport_button_was_clicked() -> v
 	shell.bind_playback(null)
 
 
-## Review decision 4: a click on the bottom tabs or on a Profile selector leaves the keys with the transport. Those controls take no focus,
-## so Space toggles once, and the arrows step, after each of them is clicked.
-func test_keys_reach_the_transport_after_a_click_on_a_tab_or_a_profile_selector() -> void:
+## T-162: a click on a bottom tab or on a Profile selector focuses that panel's region, so the transport keys wait; a click on the view gives
+## the keys back, and then Space toggles once and the arrows step.
+func test_a_click_on_a_tab_or_a_profile_selector_holds_the_keys_until_the_view_is_clicked() -> void:
 	var shell := await _make_shell()
 	var controller := _bound_controller()
 	shell.bind_playback(controller)
 	await _settle()
 	var tabs := shell.bottom_tabs().get_tab_bar()
-	assert_int(tabs.focus_mode).append_failure_message("the bottom tab bar takes focus").is_equal(Control.FOCUS_NONE)
+	assert_int(tabs.focus_mode).append_failure_message("the bottom tab bar is not reachable by Tab").is_equal(Control.FOCUS_ALL)
 	_click_at(tabs.get_global_rect().position + tabs.get_tab_rect(1).get_center())
 	await _settle()
 	assert_str(String(shell.bottom_tab())).is_equal("profile")
-	assert_bool(tabs.has_focus()).is_false()
+	assert_str(String(shell.focus_regions().current())).is_equal("bottom")
 	_press(KEY_SPACE)
-	assert_bool(controller.is_playing()).append_failure_message("Space after the Profile tab click").is_true()
+	assert_bool(controller.is_playing()).append_failure_message("Space with the bottom region focused").is_false()
+	_click_at(shell.view_rect().get_center())
+	await _settle()
+	assert_str(String(shell.focus_regions().current())).is_equal("view")
 	_press(KEY_SPACE)
-	assert_bool(controller.is_playing()).is_false()
+	assert_bool(controller.is_playing()).append_failure_message("Space after the view click").is_true()
+	controller.pause()
 	controller.seek(0.0)
 	_press(KEY_RIGHT)
-	assert_float(controller.time()).append_failure_message("Right after the tab click steps").is_equal_approx(1.0, 1e-6)
+	assert_float(controller.time()).append_failure_message("Right after the view click steps").is_equal_approx(1.0, 1e-6)
 
 	for choice: OptionButton in [shell.profile_panel().window_choice(), shell.profile_panel().exaggeration_choice()]:
-		assert_int(choice.focus_mode).append_failure_message("%s takes focus" % choice.name).is_equal(Control.FOCUS_NONE)
+		assert_int(choice.focus_mode).append_failure_message("%s is not reachable by Tab" % choice.name).is_equal(Control.FOCUS_ALL)
 		_click(choice)
 		choice.get_popup().hide()
 		await _settle()
-		assert_bool(choice.has_focus()).is_false()
+		assert_str(String(shell.focus_regions().current())).append_failure_message("after a click on %s" % choice.name).is_equal("bottom")
+		_click_at(shell.view_rect().get_center())
+		await _settle()
 		controller.seek(0.0)
 		_press(KEY_SPACE)
-		assert_bool(controller.is_playing()).append_failure_message("Space after a click on %s" % choice.name).is_true()
+		assert_bool(controller.is_playing()).append_failure_message("Space after a click on %s and the view" % choice.name).is_true()
 		controller.pause()
 	shell.bind_playback(null)
 
 
 # --- the focus (T-141 re-review, decision 1) ----------------------------------------------------------------------------
 
-## The controls the guard lets take focus, by node path, each with its reason. Empty: a later panel that needs one adds it here.
-const _FOCUS_EXCEPTIONS: Array = []
-
-
-func _collect_focusable(node: Node, found: PackedStringArray) -> void:
+## T-162 guard: a control takes keyboard focus only inside a focus region. Text fields and windows are not walked (a dialog or a popover holds its
+## own keys). The Sources button is shown here, and the walk covers the hidden controls too, since a control can be shown later.
+func _focusable_outside_regions(node: Node, regions: FocusRegions, found: PackedStringArray) -> void:
 	if node is Window or node is LineEdit or node is TextEdit or node is SpinBox:
 		return
-	if node is Control and (node as Control).focus_mode != Control.FOCUS_NONE and not _FOCUS_EXCEPTIONS.has(String(node.get_path())):
+	if node is Control and (node as Control).focus_mode != Control.FOCUS_NONE and _region_of(node, regions).is_empty():
 		found.append(String(node.get_path()))
 	for child: Node in node.get_children(true):
-		_collect_focusable(child, found)
+		_focusable_outside_regions(child, regions, found)
 
 
-## The guard: no control in the shell takes keyboard focus, except text fields and what a dialog or a popover holds. The Sources button
-## is shown here (a source in view), and the walk also covers the hidden controls, since a control can be shown later.
-func test_no_control_in_the_shell_takes_keyboard_focus_outside_text_fields_and_dialogs() -> void:
+func _region_of(node: Node, regions: FocusRegions) -> StringName:
+	for region: StringName in regions.names():
+		var region_root := regions.root(region)
+		if node == region_root or region_root.is_ancestor_of(node):
+			return region
+	return &""
+
+
+## T-162 guard: an interactive control of a region (a button, a selector, a slider, a tree, a field) that takes no focus is unreachable by Tab.
+## Internal children (a tree's scroll bars) are not walked: they are not the region's controls.
+func _interactive_without_focus(node: Node, found: PackedStringArray) -> void:
+	if node is Window:
+		return
+	if node is CanvasItem and not (node as CanvasItem).visible:
+		return
+	var interactive := node is BaseButton or node is Range or node is Tree or node is ItemList or node is LineEdit or node is TextEdit
+	if interactive and node is Control and (node as Control).focus_mode == Control.FOCUS_NONE:
+		found.append(String(node.get_path()))
+	for child: Node in node.get_children():
+		_interactive_without_focus(child, found)
+
+
+## The guard (T-162, acceptance 6): no focusable control lies outside the four regions, every interactive control of a region takes focus,
+## and the Tab cycle of each region reaches each of its focusable controls. Text fields and dialogs are exempt from the first rule, as before.
+func test_every_focusable_control_is_in_a_region_and_every_region_control_is_reachable_by_tab() -> void:
 	var shell := await _make_shell()
 	shell.bind_playback(_bound_controller())
 	var entries: Array[Dictionary] = [{"source_id": "a", "kind": "terrain", "name": "T", "attribution": "A", "notices": PackedStringArray()}]
@@ -628,9 +677,26 @@ func test_no_control_in_the_shell_takes_keyboard_focus_outside_text_fields_and_d
 	assert_bool(shell.attribution_button().visible).is_true()
 	shell.select_bottom_tab(UiShell.BOTTOM_TAB_PROFILE)
 	await _settle()
-	var found := PackedStringArray()
-	_collect_focusable(shell, found)
-	assert_array(Array(found)).append_failure_message("controls that take keyboard focus: %s" % ", ".join(found)).is_empty()
+	var regions := shell.focus_regions()
+	var outside := PackedStringArray()
+	_focusable_outside_regions(shell, regions, outside)
+	assert_array(Array(outside)).append_failure_message("focusable controls outside a region: %s" % ", ".join(outside)).is_empty()
+	for region: StringName in regions.names():
+		var unfocusable := PackedStringArray()
+		_interactive_without_focus(regions.root(region), unfocusable)
+		assert_array(Array(unfocusable)).append_failure_message("%s: unreachable by Tab: %s" % [region, ", ".join(unfocusable)]).is_empty()
+		var controls := regions.focusables(region)
+		if controls.is_empty():
+			continue
+		regions.focus(region)
+		var reached: Array[Control] = []
+		for step in controls.size():
+			var owner := get_viewport().gui_get_focus_owner()
+			if not reached.has(owner):
+				reached.append(owner)
+			regions.cycle(true)
+		assert_int(reached.size()).append_failure_message("%s: Tab reaches %d of %d controls" % [region, reached.size(), controls.size()]).is_equal(controls.size())
+		assert_str(String(regions.current())).append_failure_message("Tab left the %s region" % region).is_equal(String(region))
 	Session.set_data_sources([] as Array[Dictionary])
 	shell.bind_playback(null)
 
@@ -650,7 +716,7 @@ func test_after_a_click_on_the_view_or_the_sources_button_the_keys_reach_the_tra
 
 	_click_at(shell.view_rect().get_center())
 	await _settle()
-	assert_bool(shell.view_container().has_focus()).is_false()
+	assert_bool(shell.view_container().has_focus()).append_failure_message("a click on the view gives it the focus (T-162)").is_true()
 	_press(KEY_RIGHT)
 	assert_float(controller.time()).append_failure_message("Right after a click in the view").is_equal_approx(1.0, 1e-6)
 	_tap(KEY_SPACE)
@@ -1484,3 +1550,442 @@ func test_a_theme_change_alone_recolours_the_flat_picker() -> void:
 				"%s: %s is %s, the readout is %s" % [theme_path, colour, str(picker.get_theme_color(colour)), str(readout)]
 			).is_true()
 	assert_bool(readouts[0].is_equal_approx(readouts[1])).append_failure_message("the two themes read the same colour").is_false()
+
+
+# --- the keyboard gate (T-162) ---------------------------------------------------------------------------------------------
+
+## Moves the focus into `region` and lets the frame settle, as the keyboard does.
+func _focus_on(shell: UiShell, region: StringName) -> void:
+	assert_bool(shell.focus_regions().focus(region)).append_failure_message("%s takes the focus" % region).is_true()
+	await _settle()
+
+
+func test_the_shell_starts_with_the_view_focused() -> void:
+	var shell := await _make_shell()
+	assert_str(String(shell.focus_regions().current())).is_equal("view")
+	assert_object(get_viewport().gui_get_focus_owner()).is_same(shell.view_container())
+
+
+## Acceptance 2: with Layers focused, Space, the arrows, Home, End, V, 1, 2, 3 and F reach neither the transport, the view nor the cameras.
+func test_with_layers_focused_no_view_key_reaches_the_transport_the_view_or_the_cameras() -> void:
+	var shell := await _make_shell()
+	var controller := _bound_controller()
+	shell.bind_playback(controller)
+	var cameras := CameraManager.new()
+	add_child(cameras)
+	auto_free(cameras)
+	shell.bind_camera_manager(cameras)
+	await _settle()
+	controller.pause()
+	var before := controller.time()
+	var mode_before := cameras.mode()
+	var view_before := Session.view().mode()
+	await _focus_on(shell, &"layers")
+	for keycode: Key in [KEY_SPACE, KEY_LEFT, KEY_RIGHT, KEY_HOME, KEY_END, KEY_V, KEY_1, KEY_2, KEY_3, KEY_F]:
+		_press(keycode)
+	await _settle()
+	assert_bool(controller.is_playing()).append_failure_message("Space reached the transport").is_false()
+	assert_float(controller.time()).append_failure_message("the arrows, Home or End reached the transport").is_equal_approx(before, 1e-6)
+	assert_int(cameras.mode()).append_failure_message("a camera key reached the cameras").is_equal(mode_before)
+	assert_str(String(Session.view().mode())).append_failure_message("V reached the view").is_equal(String(view_before))
+	assert_str(String(shell.focus_regions().current())).append_failure_message("a key moved the focus").is_equal("layers")
+	shell.bind_playback(null)
+
+
+## Acceptance 2: with the view focused, the arrows step the run and never move the GUI focus.
+func test_with_the_view_focused_the_arrows_step_the_run_and_never_move_the_gui_focus() -> void:
+	var shell := await _make_shell()
+	var controller := _bound_controller()
+	shell.bind_playback(controller)
+	await _settle()
+	controller.pause()
+	controller.seek(0.0)
+	await _focus_on(shell, &"view")
+	_press(KEY_RIGHT)
+	await _settle()
+	assert_float(controller.time()).append_failure_message("Right steps the run").is_equal_approx(1.0, 1e-3)
+	for keycode: Key in [KEY_DOWN, KEY_UP, KEY_LEFT, KEY_RIGHT]:
+		_press(keycode)
+		await _settle()
+		assert_object(get_viewport().gui_get_focus_owner()).append_failure_message("the key %s moved the GUI focus" % keycode).is_same(shell.view_container())
+	shell.bind_playback(null)
+
+
+## Acceptance 2: Tab never leaves the focused region, and Shift+Tab goes back within it.
+func test_tab_and_shift_tab_never_leave_the_focused_region() -> void:
+	var shell := await _make_shell()
+	await _focus_on(shell, &"layers")
+	for i in 9:
+		_press(KEY_TAB)
+		await _settle()
+		assert_str(String(shell.focus_regions().current())).append_failure_message("Tab left the layers region").is_equal("layers")
+	_press(KEY_TAB, true)
+	await _settle()
+	assert_str(String(shell.focus_regions().current())).append_failure_message("Shift+Tab left the layers region").is_equal("layers")
+
+
+## Acceptance 3: F6 leaves a text field, which loses the focus; a dialog blocks F6 and the camera keys.
+func test_f6_leaves_a_text_field_and_an_open_dialog_blocks_f6_and_the_camera_keys() -> void:
+	var shell := await _make_shell()
+	# The transport controls are enabled only with a bound run, and the bottom region has a focusable control only then (T-162).
+	shell.bind_playback(_bound_controller())
+	await _settle()
+	var edit := LineEdit.new()
+	shell.focus_regions().root(&"inspector").add_child(edit)
+	auto_free(edit)
+	await _settle()
+	edit.grab_focus()
+	await _settle()
+	assert_bool(edit.has_focus()).is_true()
+	_press(KEY_F6)
+	await _settle()
+	assert_bool(edit.has_focus()).append_failure_message("F6 left the field focused").is_false()
+	assert_str(String(shell.focus_regions().current())).is_equal("bottom")
+
+	var cameras := CameraManager.new()
+	add_child(cameras)
+	auto_free(cameras)
+	shell.bind_camera_manager(cameras)
+	await _focus_on(shell, &"view")
+	shell.open_settings()
+	await _settle()
+	assert_bool(shell.settings_dialog().visible).is_true()
+	var region := shell.focus_regions().current()
+	var mode_before := cameras.mode()
+	# The open window takes the key before the shell does, so the gate is driven directly: it must refuse F6 and the camera key too.
+	shell._unhandled_key_input(_key(KEY_F6))
+	shell._unhandled_key_input(_key(KEY_2))
+	await _settle()
+	assert_str(String(shell.focus_regions().current())).append_failure_message("F6 moved the focus under a dialog").is_equal(String(region))
+	assert_int(cameras.mode()).append_failure_message("a camera key acted under a dialog").is_equal(mode_before)
+	shell.close_dialogs()
+	await _settle()
+	shell.bind_playback(null)
+
+
+## Acceptance 3: a text field still blocks the ribbon's shortcut, as it blocks the File shortcuts.
+func test_a_text_field_still_blocks_a_ribbon_shortcut() -> void:
+	var shell := await _make_shell()
+	var edit := LineEdit.new()
+	shell.focus_regions().root(&"inspector").add_child(edit)
+	auto_free(edit)
+	await _settle()
+	edit.grab_focus()
+	await _settle()
+	_press(KEY_COMMA, false, true)
+	await _settle()
+	assert_bool(shell.settings_dialog().visible).append_failure_message("Ctrl+, opened Settings from a text field").is_false()
+	assert_bool(edit.has_focus()).is_true()
+
+
+## Acceptance 2 (the ribbon's shortcuts): a shortcut that is not a view key works from another region, as the File shortcuts do.
+func test_a_ribbon_shortcut_that_is_not_a_view_key_works_from_layers() -> void:
+	var shell := await _make_shell()
+	await _focus_on(shell, &"layers")
+	_press(KEY_COMMA, false, true)
+	await _settle()
+	assert_bool(shell.settings_dialog().visible).is_true()
+	shell.close_dialogs()
+	await _settle()
+
+
+## Acceptance 5: rebinding transport_toggle to P makes P play and Space do nothing.
+func test_rebinding_transport_toggle_to_p_makes_p_play_and_space_do_nothing() -> void:
+	var shell := await _make_shell()
+	var controller := _bound_controller()
+	shell.bind_playback(controller)
+	await _focus_on(shell, &"view")
+	controller.pause()
+	var original := InputMap.action_get_events(&"transport_toggle")
+	InputMap.action_erase_events(&"transport_toggle")
+	var p := InputEventKey.new()
+	p.keycode = KEY_P
+	p.physical_keycode = KEY_P
+	InputMap.action_add_event(&"transport_toggle", p)
+	_press(KEY_SPACE)
+	assert_bool(controller.is_playing()).append_failure_message("Space played after the rebinding").is_false()
+	_press(KEY_P)
+	assert_bool(controller.is_playing()).append_failure_message("P did not play after the rebinding").is_true()
+	controller.pause()
+	InputMap.action_erase_events(&"transport_toggle")
+	for event: InputEvent in original:
+		InputMap.action_add_event(&"transport_toggle", event)
+	shell.bind_playback(null)
+
+
+## Escape returns the focus to the view from any region, and the view keeps it.
+func test_escape_returns_the_focus_to_the_view_from_a_region() -> void:
+	var shell := await _make_shell()
+	await _focus_on(shell, &"inspector")
+	_press(KEY_ESCAPE)
+	await _settle()
+	assert_str(String(shell.focus_regions().current())).is_equal("view")
+
+
+# --- the round-3 focus rules (T-162) -------------------------------------------------------------------------------------
+
+## T-162 (F6 dead end): with no run bound, F6 still visits every region in order and wraps, and Shift+F6 goes back the same way.
+func test_f6_visits_every_region_in_order_with_no_run_bound_and_wraps() -> void:
+	var shell := await _make_shell()
+	await _settle()
+	assert_str(String(shell.focus_regions().current())).is_equal("view")
+	var forward := PackedStringArray()
+	for _step in 4:
+		_press(KEY_F6)
+		await _settle()
+		forward.append(String(shell.focus_regions().current()))
+	assert_array(Array(forward)).append_failure_message("F6 order without a run").is_equal(["layers", "inspector", "bottom", "view"])
+	var backward := PackedStringArray()
+	for _step in 4:
+		_press(KEY_F6, true)
+		await _settle()
+		backward.append(String(shell.focus_regions().current()))
+	assert_array(Array(backward)).append_failure_message("Shift+F6 order without a run").is_equal(["bottom", "inspector", "layers", "view"])
+
+
+## T-162 (acceptance 6, round 3): the bottom tab bar is reached by F6 and by Tab; Right switches to Profile; Tab then reaches the Profile
+## tab's first control.
+func test_the_bottom_tab_bar_is_reached_by_f6_and_tab_and_the_arrows_switch_to_profile() -> void:
+	var shell := await _make_shell()
+	await _settle()
+	var bar := shell.bottom_tabs().get_tab_bar()
+	_press(KEY_F6)
+	_press(KEY_F6)
+	_press(KEY_F6)
+	await _settle()
+	assert_str(String(shell.focus_regions().current())).is_equal("bottom")
+	assert_object(get_viewport().gui_get_focus_owner()).append_failure_message("F6 did not reach the tab bar").is_same(bar)
+	_press(KEY_RIGHT)
+	await _settle()
+	assert_str(String(shell.bottom_tab())).append_failure_message("Right did not switch to Profile").is_equal("profile")
+	_press(KEY_TAB)
+	await _settle()
+	assert_object(get_viewport().gui_get_focus_owner()).append_failure_message("Tab after the tab bar").is_same(shell.profile_panel().window_choice())
+	assert_str(String(shell.focus_regions().current())).is_equal("bottom")
+
+
+## Every control of the timeline bar that a click takes keeps the view's focus (T-162, round 3): the transport buttons, the rate, the run
+## picker and the scrub row. The walk takes the internal children too.
+func test_every_control_of_the_timeline_bar_keeps_the_view_focus_on_a_click() -> void:
+	var shell := await _make_shell()
+	var controller := _bound_controller()
+	shell.bind_playback(controller)
+	await _settle()
+	var bar := shell.timeline_bar()
+	assert_bool(bar.rate_menu().has_meta(UiShell.KEEPS_VIEW_FOCUS_META)).append_failure_message("the rate control").is_true()
+	assert_bool(bar.run_picker().has_meta(UiShell.KEEPS_VIEW_FOCUS_META)).append_failure_message("the run picker").is_true()
+	var without := PackedStringArray()
+	_controls_without_view_keep(bar, without)
+	assert_array(Array(without)).append_failure_message("bottom controls a click takes from the view: %s" % ", ".join(without)).is_empty()
+	shell.bind_playback(null)
+
+
+func _controls_without_view_keep(node: Node, found: PackedStringArray) -> void:
+	var control := node as Control
+	var takes_click := node is BaseButton or node is TimelineScrub
+	if control != null and takes_click and control.focus_mode != Control.FOCUS_NONE and not control.has_meta(UiShell.KEEPS_VIEW_FOCUS_META):
+		found.append(String(node.get_path()))
+	for child: Node in node.get_children(true):
+		_controls_without_view_keep(child, found)
+
+
+## T-162 (round 3, item 2): in the Sandbox style the view is full-bleed; a click on Play keeps the view's focus, and Right then steps the run.
+func _check_play_click(preset: StringName) -> void:
+	var shell := await _make_shell()
+	shell.apply_preset(preset)
+	await _settle()
+	await _settle()
+	var controller := _bound_controller()
+	shell.bind_playback(controller)
+	shell.select_bottom_tab(UiShell.BOTTOM_TAB_TIMELINE)
+	await _settle()
+	await _focus_on(shell, &"view")
+	_click(shell.timeline_bar().play_button())
+	await _settle()
+	assert_str(String(shell.focus_regions().current())).append_failure_message("%s: a click on Play took the focus from the view" % preset).is_equal("view")
+	assert_bool(controller.is_playing()).append_failure_message("%s: Play did not play" % preset).is_true()
+	controller.pause()
+	controller.seek(0.0)
+	await _settle()
+	_press(KEY_RIGHT)
+	await _settle()
+	assert_float(controller.time()).append_failure_message("%s: Right after a click on Play" % preset).is_equal_approx(1.0, 1e-3)
+	shell.bind_playback(null)
+
+
+func test_a_click_on_play_keeps_the_view_focus_and_right_steps_the_run_in_the_engineering_style() -> void:
+	await _check_play_click(UiPreset.ENGINEERING)
+
+
+func test_a_click_on_play_keeps_the_view_focus_and_right_steps_the_run_in_the_sandbox_style() -> void:
+	await _check_play_click(UiPreset.SANDBOX)
+
+
+## A click on a panel's own text (not a control) focuses that panel's region, in both presets (T-162, round 3, item 2): in the Sandbox style
+## the view is under the panel, and the smaller rectangle wins.
+func _check_panel_clicks(preset: StringName) -> void:
+	var shell := await _make_shell()
+	shell.apply_preset(preset)
+	await _settle()
+	await _settle()
+	await _focus_on(shell, &"view")
+	_click(shell.inspector_panel().heading())
+	await _settle()
+	assert_str(String(shell.focus_regions().current())).append_failure_message("%s: a click on the Inspector heading" % preset).is_equal("inspector")
+	var title := _label_titled(shell.panel(UiShell.PANEL_LAYERS), "Layers")
+	_click(title)
+	await _settle()
+	assert_str(String(shell.focus_regions().current())).append_failure_message("%s: a click on the Layers header" % preset).is_equal("layers")
+	assert_object(shell.layers_panel().tree().get_selected()).append_failure_message("%s: a header click highlighted a row" % preset).is_null()
+	assert_str(String(Session.selection().kind())).is_empty()
+	_click_view_centre(shell)
+	await _settle()
+	assert_str(String(shell.focus_regions().current())).is_equal("view")
+
+
+func _label_titled(node: Node, text: String) -> Label:
+	for label: Node in node.find_children("*", "Label", true, false):
+		if (label as Label).text == text and (label as Label).is_visible_in_tree():
+			return label as Label
+	return null
+
+
+func _click_view_centre(shell: UiShell) -> void:
+	_click_at(shell.view_rect().get_center())
+
+
+func test_a_click_on_a_panel_focuses_that_panel_in_the_engineering_style() -> void:
+	await _check_panel_clicks(UiPreset.ENGINEERING)
+
+
+func test_a_click_on_a_panel_focuses_that_panel_in_the_sandbox_style() -> void:
+	await _check_panel_clicks(UiPreset.SANDBOX)
+
+
+## T-162 (round 3, item 1 and 2): the region under a click is the smallest one that holds it, so a panel over the view wins and the view
+## takes a point in no panel.
+func test_region_at_answers_the_smallest_region_under_the_point() -> void:
+	var shell := await _make_shell()
+	shell.apply_preset(UiPreset.SANDBOX)
+	await _settle()
+	await _settle()
+	var inside_view := shell.view_rect().position + Vector2(4.0, 4.0)
+	assert_str(String(shell._region_at(shell.inspector_panel().heading().get_global_rect().get_center()))).is_equal("inspector")
+	assert_str(String(shell._region_at(inside_view))).is_equal("view")
+
+
+## T-162 (round 3, item 8): a project opening gives the view the focus, whatever had it: a panel's control, a text field.
+func test_a_project_opening_focuses_the_view_whatever_had_focus() -> void:
+	var shell := await _make_shell()
+	await _focus_on(shell, &"layers")
+	EventBus.project_changed.emit()
+	await _settle()
+	assert_str(String(shell.focus_regions().current())).append_failure_message("after a project opened from Layers").is_equal("view")
+	var edit := LineEdit.new()
+	shell.inspector_panel().add_child(edit)
+	auto_free(edit)
+	await _settle()
+	edit.grab_focus()
+	await _settle()
+	EventBus.project_changed.emit()
+	await _settle()
+	assert_object(get_viewport().gui_get_focus_owner()).append_failure_message("after a project opened from a text field").is_same(shell.view_container())
+
+
+## T-162 (round 3, item 10): the control a region remembers is not chosen once it is disabled: after the run is unbound, F6 does not land on
+## the disabled Play button.
+func test_the_remembered_play_button_is_not_the_landing_control_after_the_run_is_unbound() -> void:
+	var shell := await _make_shell()
+	var controller := _bound_controller()
+	shell.bind_playback(controller)
+	shell.select_bottom_tab(UiShell.BOTTOM_TAB_TIMELINE)
+	await _settle()
+	var play := shell.timeline_bar().play_button()
+	play.grab_focus()
+	await _settle()
+	assert_object(get_viewport().gui_get_focus_owner()).is_same(play)
+	shell.bind_playback(null)
+	await _settle()
+	assert_bool(play.disabled).is_true()
+	await _focus_on(shell, &"view")
+	assert_bool(shell.focus_regions().focus(&"bottom")).is_true()
+	await _settle()
+	assert_object(get_viewport().gui_get_focus_owner()).append_failure_message("the landing control of the bottom region is the disabled Play").is_not_same(play)
+	assert_str(String(shell.focus_regions().current())).is_equal("bottom")
+
+
+## T-162 (round 3, item 10): with the Profile tab current, the Rate button is hidden, so a focus into the bottom region does not land on it.
+func test_with_the_profile_tab_current_focus_does_not_land_on_the_hidden_rate_button() -> void:
+	var shell := await _make_shell()
+	var controller := _bound_controller()
+	shell.bind_playback(controller)
+	shell.select_bottom_tab(UiShell.BOTTOM_TAB_TIMELINE)
+	await _settle()
+	var rate := shell.timeline_bar().rate_menu()
+	rate.grab_focus()
+	await _settle()
+	assert_object(get_viewport().gui_get_focus_owner()).is_same(rate)
+	shell.select_bottom_tab(UiShell.BOTTOM_TAB_PROFILE)
+	await _settle()
+	await _focus_on(shell, &"view")
+	assert_bool(shell.focus_regions().focus(&"bottom")).is_true()
+	await _settle()
+	var owner := get_viewport().gui_get_focus_owner()
+	assert_object(owner).append_failure_message("nothing took the focus in the bottom region").is_not_null()
+	assert_object(owner).append_failure_message("the focus landed on the hidden Rate button").is_not_same(rate)
+	shell.bind_playback(null)
+
+
+## T-162 (round 3, item 1): a key pressed while a dialog is open, through the viewport's own input path, does not move the focus: the
+## shell's `_input` honours the open dialog as its unhandled input does.
+func test_tab_under_an_open_dialog_does_not_move_the_focus_through_the_input_path() -> void:
+	var shell := await _make_shell()
+	await _focus_on(shell, &"layers")
+	var before: Control = get_viewport().gui_get_focus_owner()
+	shell.open_settings()
+	await _settle()
+	assert_bool(shell.settings_dialog().visible).is_true()
+	_press(KEY_TAB)
+	await _settle()
+	assert_object(get_viewport().gui_get_focus_owner()).append_failure_message("Tab under an open dialog moved the focus").is_same(before)
+	shell.close_dialogs()
+	await _settle()
+
+
+## T-162 (round 3, item 1): F6 under an open dialog does not move the region. F6 is not checked against the focus owner's window, so only the
+## shell's modal guard in `_input` keeps it still.
+func test_f6_under_an_open_dialog_does_not_move_the_region() -> void:
+	var shell := await _make_shell()
+	await _focus_on(shell, &"layers")
+	shell.open_settings()
+	await _settle()
+	assert_bool(shell.settings_dialog().visible).is_true()
+	_press(KEY_F6)
+	await _settle()
+	assert_str(String(shell.focus_regions().current())).append_failure_message("F6 under an open dialog moved the region").is_equal("layers")
+	shell.close_dialogs()
+
+
+## T-162 (round 3, item 7): the "View" indicator keeps its place: the status row does not shift when the view gains or loses the keys.
+func test_the_view_indicator_does_not_shift_the_status_row() -> void:
+	var shell := await _make_shell()
+	await _settle()
+	var segments := shell.get_node("Chrome/StatusBar/Segments") as HBoxContainer
+	var indicator := shell.find_children("ViewFocusIndicator", "Label", true, false)[0] as Label
+	assert_float(indicator.custom_minimum_size.x).append_failure_message("the indicator reserves no width").is_greater(0.0)
+	assert_str(indicator.text).is_equal("View")
+	var with_view := _segment_rects(segments)
+	await _focus_on(shell, &"layers")
+	assert_str(indicator.text).is_empty()
+	var with_layers := _segment_rects(segments)
+	assert_array(with_layers).append_failure_message("the status row shifted when the view lost the keys").is_equal(with_view)
+	await _focus_on(shell, &"view")
+	assert_str(indicator.text).is_equal("View")
+
+
+func _segment_rects(segments: HBoxContainer) -> Array:
+	var rects: Array = []
+	for child: Node in segments.get_children():
+		if child is Control:
+			rects.append((child as Control).get_global_rect())
+	return rects

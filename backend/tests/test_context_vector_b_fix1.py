@@ -666,9 +666,9 @@ def test_a_shapefile_import_parses_once(tmp_path, monkeypatch):
     calls = []
     original = shapefile_reader_module._parse_document
 
-    def counting(shp):
+    def counting(shp, token=None):
         calls.append(shp)
-        return original(shp)
+        return original(shp, token)
 
     monkeypatch.setattr(shapefile_reader_module, "_parse_document", counting)
     _import(path, crs="EPSG:4326")

@@ -101,8 +101,8 @@ def isolated(monkeypatch, tmp_path):
     register_builtin_readers()
     register_builtin_providers()
     monkeypatch.setattr("coypu_document.locations.providers_cache_root", lambda: tmp_path / "provider-cache")
-    monkeypatch.setattr(cuzk_atom, "_sleep", lambda seconds: None)
-    monkeypatch.setattr(cop, "_sleep", lambda seconds: None)
+    monkeypatch.setattr(cuzk_atom, "_sleep", lambda seconds, token=None: None)
+    monkeypatch.setattr(cop, "_sleep", lambda seconds, token=None: None)
 
 
 @pytest.fixture
@@ -1046,7 +1046,7 @@ def test_copernicus_import_is_always_a_surface_model(cog):
 def test_one_copernicus_fetch_at_a_time_holds_the_provider_lock(monkeypatch, tmp_path):
     seen: list[bool] = []
 
-    def spy(self, query, cache_dir):
+    def spy(self, query, cache_dir, token=None):
         seen.append(cop._FETCH_LOCK.locked())
         return []
 

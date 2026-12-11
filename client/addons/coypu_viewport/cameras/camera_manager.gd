@@ -112,7 +112,10 @@ func _activate(mode: Mode) -> void:
 	_rigs[mode].activated()
 
 
+## Key events are not taken here (T-162): the shell's gate decides whether a camera key may act, and hands it to [method forward_input].
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey:
+		return
 	forward_input(event)
 
 

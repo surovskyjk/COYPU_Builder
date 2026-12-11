@@ -22,7 +22,6 @@ A ring with fewer than three vertices is dropped, and a degenerate exterior drop
 from __future__ import annotations
 
 import re
-import time
 from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -44,6 +43,7 @@ from coypu_io_gis.vector.packed import (
 )
 from coypu_io_mesh import context_mesh
 from coypu_io_mesh.context_mesh import footprint_geometry
+from coypu_kernel.cancel import CancelToken
 from coypu_model.context import check_feature_vertices, check_totals, clean_attributes
 from coypu_model.sources import ImportSettings, SourceKind
 
@@ -284,6 +284,7 @@ def _building(
     members: list[dict[str, Any]],
     world: np.ndarray,
     tally: _Tally,
+    token: CancelToken,
 ) -> RawFeature:
     """One building: its footprint from the geometry of its own object and its parts, and its height. Raises
     `_Skip` for a building with no footprint, a vertex the file lacks, or a footprint over the input cap.
@@ -339,7 +340,7 @@ def _building(
     if not kept:
         raise _Skip("has no footprint that is a valid polygon")
     try:
-        shape = footprint_geometry(kept)
+        shape = footprint_geometry(kept, token)
     except Exception:  # GEOS refuses this footprint: the building alone is skipped and counted
         raise _Skip("has a footprint that GEOS could not build") from None
     if shape is None:
@@ -392,13 +393,15 @@ def _groups(objects: dict[str, Any], tally: _Tally) -> dict[str, list[str]]:
     return owners
 
 
-def parse_file(path: Path) -> ParsedFile:
+def parse_file(path: Path, *, token: CancelToken | None = None) -> ParsedFile:
     """The buildings of a CityJSON file as raw footprints in the file's own coordinates, with the warnings.
 
-    A module-level function, so a large file is parsed in a child process (`coypu_io_gis/jobs.py`)."""
+    A module-level function, so a large file is parsed in a child process (`coypu_io_gis/jobs.py`). It checks
+    `token` between buildings (T-163)."""
     path = Path(path)
     name = path.name
-    deadline = time.monotonic() + jobs.PARSE_DEADLINE_S
+    token = jobs.default_token(name) if token is None else token
+    jobs.check_deadline(token)  # the start: refused before the file is read
     document = _load(path)
     if not isinstance(document, dict) or document.get("type") != "CityJSON":
         raise ValueError(f"'{name}' is not a CityJSON file")
@@ -414,12 +417,12 @@ def parse_file(path: Path) -> ParsedFile:
     raws: list[RawFeature] = []
     vertices = 0
     for owner_id, part_ids in _groups(objects, tally).items():
-        jobs.check_deadline(deadline, name)
+        jobs.check_deadline(token)
         owner = objects[owner_id]
         members = [owner, *(objects[part] for part in part_ids)]
         geometries = [g for obj in members for g in (obj.get("geometry") or []) if isinstance(g, dict)]
         try:
-            raw = _building(owner_id, owner, geometries, world, tally)
+            raw = _building(owner_id, owner, geometries, world, tally, token)
         except _Skip as skip:
             tally.skip(skip.reason)
             continue

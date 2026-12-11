@@ -10,6 +10,7 @@ from websockets.asyncio.client import ClientConnection
 from coypu_document import store as project_store
 from coypu_io_coypu.archive import read_coypu
 from coypu_io_landxml.reader import read_landxml, to_alignment
+from coypu_io_mesh import repair
 from coypu_kernel.crs import ProjectCRS
 from coypu_protocol import paths
 from fixtures.synthetic.tram_loop import build_tram_loop
@@ -58,11 +59,26 @@ def no_child_process_outlives_its_test():
     after a test
     is killed here, and the test fails."""
     yield
-    leftover = multiprocessing.active_children()
+    # the repair worker (`coypu_io_mesh/repair.py`, T-163) is one long-lived child by design, not a job: it is
+    # not
+    # a leftover, and it stops at exit
+    worker = repair.worker_pid()
+    leftover = [child for child in multiprocessing.active_children() if child.pid != worker]
     for child in leftover:
         child.kill()
         child.join(5)
     assert not leftover, f"child processes outlived their test: {[child.pid for child in leftover]}"
+
+
+@pytest.fixture(autouse=True)
+def parse_cache_empty():
+    """The process's parse cache (T-163, F81) starts empty in every test, so a test's parse count never
+    depends on the test before it."""
+    from coypu_io_gis.sources import registry
+
+    registry.PARSE_CACHE.clear()
+    yield
+    registry.PARSE_CACHE.clear()
 
 
 @pytest.fixture(autouse=True)
