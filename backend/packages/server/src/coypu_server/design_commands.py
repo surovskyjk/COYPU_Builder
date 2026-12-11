@@ -11,12 +11,12 @@ from __future__ import annotations
 
 import math
 import uuid
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from typing import Any
 
 import msgspec
 
-from coypu_design.alignment import edits
+from coypu_design.alignment import edits, parallel
 from coypu_design.alignment.alignment_design import (
     NO_TRANSITION,
     PI,
@@ -33,6 +33,13 @@ from coypu_design.alignment.alignment_design import (
     evaluate_full,
 )
 from coypu_design.alignment.derive import Derivation, derive
+from coypu_design.alignment.parallel import (
+    CantOverride,
+    DerivedTrack,
+    SpacingOverride,
+    SpacingRule,
+    WideningRow,
+)
 from coypu_document import coypub, design_codec
 from coypu_document.coypub import StoredDesign
 from coypu_document.design_codec import design_key
@@ -283,6 +290,7 @@ def _store(project: ProjectState, row: DesignRow, stored: StoredDesign) -> str:
         derivation=None if stored.derivation is None else dict(stored.derivation),
         status=stored.status,
         key=design_key(stored.design),
+        derived=stored.derived,
     )
     project.decoded_designs[row.id] = entry
     return entry.key
@@ -410,8 +418,11 @@ def _design_derive(session: Session, project: ProjectState, req: wire.DesignDeri
 @command("design.edit", wire.DesignEditParams, lambda req: edit_label(req.edit))
 def _design_edit(session: Session, project: ProjectState, req: wire.DesignEditParams) -> CommandOutcome:
     """One edit of a design (ADR 0013 §1). An edit with an error is refused and changes nothing; warnings are
-    applied and returned. The first edit of an existing design makes it modified, in the same command."""
+    applied and returned. The first edit of an existing design makes it modified, in the same command. The
+    tracks derived from the design are regenerated in the same command (T-178), so they share its undo; an
+    edit one of them cannot follow is refused as a whole, with that track's sentence."""
     entry = entry_of(project, req.design_id)
+    refuse_derived_edit(project, entry)
     keep = keep_default(entry.status) if req.keep_chainage is None else req.keep_chainage
     base = evaluation_of(project.evaluations, req.design_id, entry.design)
     result = apply_edit(entry.design, req.edit, base)
@@ -428,22 +439,36 @@ def _design_edit(session: Session, project: ProjectState, req: wire.DesignEditPa
         return msgspec.to_builtins(reply) | {SPANS_KEY: ()}, frozenset()
     status = status_after_edit(entry.status) or entry.status  # D51: one rule decides it (T-167)
     evaluation = replace(result.evaluation, design=design)
-    row = replace(entry.row, data=design_codec.data_text(design, entry.derivation), status=status)
+    followers = regenerated(project, entry, evaluation)
+    row = replace(
+        entry.row, data=design_codec.data_text(design, entry.derivation, entry.derived), status=status
+    )
     stored = StoredDesign(
-        design, entry.source_alignment_id, entry.derivation, entry.variant_id, entry.lineage, status
+        design,
+        entry.source_alignment_id,
+        entry.derivation,
+        entry.variant_id,
+        entry.lineage,
+        status,
+        entry.derived,
     )
     project.evaluations.put(req.design_id, _store(project, row, stored), evaluation)
+    keys = {(ENTITY, req.design_id), *store_updates(project, followers)}
+    own_span = span_dto(req.design_id, result)
     reply = wire.DesignEditResult(
         design_id=req.design_id,
         revision=project.revision,
         status=status,
-        span=span_dto(req.design_id, result),
+        span=own_span,
         keep_chainage=keep,
         warnings=warnings_of(evaluation),
+        spans=(own_span, *(span_dto(u.entry.row.id, u.result) for u in followers)),
     )
-    return msgspec.to_builtins(reply) | {SPANS_KEY: (span_change(req.design_id, result),)}, frozenset(
-        {(ENTITY, req.design_id)}
+    changes = (
+        span_change(req.design_id, result),
+        *(span_change(u.entry.row.id, u.result) for u in followers),
     )
+    return msgspec.to_builtins(reply) | {SPANS_KEY: changes}, frozenset(keys)
 
 
 # --- design.delete ---------------------------------------------------------------------------------------
@@ -453,14 +478,266 @@ def _design_edit(session: Session, project: ProjectState, req: wire.DesignEditPa
 def _design_delete(session: Session, project: ProjectState, req: wire.DesignDeleteParams) -> CommandOutcome:
     """Delete a design. Undo restores it with its id, its status and its lineage (ADR 0013 §2). A run
     attached to it is detached (its alignment and attachment key cleared), so no run points at a design
-    that is gone. Undo attaches the run again."""
-    entry_of(project, req.design_id)
+    that is gone. Undo attaches the run again. The tracks derived from it are detached in the same command
+    (T-178): they keep their geometry, and undo attaches them again."""
+    entry = entry_of(project, req.design_id)
+    followers = dependents_of(project, entry)
     del project.design[req.design_id]
     project.decoded_designs.pop(req.design_id, None)
     project.evaluations.drop(req.design_id)
     attached = [run_id for run_id, run in project.runs.items() if run.alignment_id == req.design_id]
     for run_id in attached:
         project.runs[run_id] = replace(project.runs[run_id], alignment_id=None, attached_key=None)
+    for follower in followers:
+        _store_derived(project, follower, follower.design, None, follower.status)
     reply = wire.DesignDeleteResult(design_id=req.design_id, revision=project.revision)
-    rows = {(ENTITY, req.design_id), *((ENTITY, run_id) for run_id in attached)}
+    rows = {
+        (ENTITY, req.design_id),
+        *((ENTITY, run_id) for run_id in attached),
+        *((ENTITY, follower.row.id) for follower in followers),
+    }
     return msgspec.to_builtins(reply), frozenset(rows)
+
+
+# --- derived parallel tracks (T-178, ADR 0015 §8) ---------------------------------------------------------
+
+
+def rule_of(dto: wire.SpacingRuleDTO) -> SpacingRule:
+    """A spacing rule from its wire form. Refused with its sentence when the domain refuses it."""
+    try:
+        return SpacingRule(
+            d=dto.d,
+            widening=tuple(WideningRow(row.max_radius_m, row.e_m) for row in dto.widening),
+            overrides=tuple(SpacingOverride(o.station_from, o.station_to, o.d) for o in dto.overrides),
+            cant=tuple(CantOverride(c.pi_index, c.cant_mm) for c in dto.cant),
+        )
+    except ValueError as exc:
+        raise _refusal(_sentence_of(exc)) from None
+
+
+def rule_to_dto(rule: SpacingRule) -> wire.SpacingRuleDTO:
+    return wire.SpacingRuleDTO(
+        d=rule.d,
+        widening=tuple(wire.WideningRowDTO(row.max_radius_m, row.e_m) for row in rule.widening),
+        overrides=tuple(wire.SpacingOverrideDTO(o.station_from, o.station_to, o.d) for o in rule.overrides),
+        cant=tuple(wire.CantOverrideDTO(c.pi_index, c.cant_mm) for c in rule.cant),
+    )
+
+
+def reference_of(project: ProjectState, entry: DesignEntry) -> DesignEntry | None:
+    """The design a derived track follows: the alignment design of its variant with the lineage its record
+    names, so the copy of both in another variant (T-167) follows the copied reference. None when the variant
+    holds none."""
+    if entry.derived is None:
+        return None
+    for other in project.alignment_designs().values():
+        if other.variant_id == entry.variant_id and other.lineage == entry.derived.reference:
+            return other
+    return None
+
+
+def dependents_of(project: ProjectState, entry: DesignEntry) -> list[DesignEntry]:
+    """The tracks derived from `entry` in its variant, by id."""
+    found = [
+        other
+        for other in project.alignment_designs().values()
+        if other.variant_id == entry.variant_id
+        and other.derived is not None
+        and other.derived.reference == entry.lineage
+        and other.row.id != entry.row.id
+    ]
+    return sorted(found, key=lambda other: other.row.id)
+
+
+def derived_dto(project: ProjectState, entry: DesignEntry) -> wire.DerivedDTO | None:
+    if entry.derived is None:
+        return None
+    reference = reference_of(project, entry)
+    return wire.DerivedDTO(
+        reference_id=None if reference is None else reference.row.id,
+        side=entry.derived.side,
+        rule=rule_to_dto(entry.derived.rule),
+    )
+
+
+def refuse_derived_edit(project: ProjectState, entry: DesignEntry) -> None:
+    """A derived track follows its reference, so its own geometry is not edited: it is detached first."""
+    if entry.derived is None:
+        return
+    reference = reference_of(project, entry)
+    source = "its reference" if reference is None else f"'{reference.design.name}'"
+    raise _refusal(f"'{entry.design.name}' is derived from {source}: detach it to edit it")
+
+
+@dataclass(frozen=True)
+class DerivedUpdate:
+    """A derived track rebuilt by a command: its entry before, its new design with its span and evaluation,
+    its record and its status."""
+
+    entry: DesignEntry
+    result: EditResult
+    derived: DerivedTrack | None
+    status: str
+
+
+def _follow_refusal(entry: DesignEntry, exc: Infeasible) -> ProtocolError:
+    sentences = [item.sentence for item in exc.items if item.severity == "error"]
+    reason = "; ".join(sentences) or "it is infeasible"
+    return _refusal(f"the derived track '{entry.design.name}' cannot follow this change: {reason}")
+
+
+def regenerated(project: ProjectState, reference: DesignEntry, evaluation: Evaluation) -> list[DerivedUpdate]:
+    """Every track derived from `reference`, directly or through another derived track, rebuilt after the
+    reference changed to `evaluation` (ADR 0015 §8), each with its own span. Nothing is stored: a track that
+    cannot follow refuses the whole command with its sentence."""
+    updates: list[DerivedUpdate] = []
+    queue: list[tuple[DesignEntry, Evaluation]] = [(reference, evaluation)]
+    seen = {reference.row.id}
+    while queue:
+        ref_entry, new_reference = queue.pop(0)
+        for follower in dependents_of(project, ref_entry):
+            if follower.row.id in seen or follower.derived is None:
+                continue
+            seen.add(follower.row.id)
+            old = evaluation_of(project.evaluations, follower.row.id, follower.design)
+            rule, side = follower.derived.rule, follower.derived.side
+            result = parallel.regenerate(old, new_reference, rule, side)
+            if isinstance(result, Infeasible):
+                raise _follow_refusal(follower, result)
+            if result is None:
+                continue
+            status = status_after_edit(follower.status) or follower.status
+            updates.append(DerivedUpdate(follower, result, follower.derived, status))
+            queue.append((follower, result.evaluation))
+    return updates
+
+
+def _store_derived(
+    project: ProjectState,
+    entry: DesignEntry,
+    design: AlignmentDesign,
+    derived: DerivedTrack | None,
+    status: str,
+    evaluation: Evaluation | None = None,
+) -> None:
+    row = replace(entry.row, data=design_codec.data_text(design, entry.derivation, derived), status=status)
+    stored = StoredDesign(
+        design, entry.source_alignment_id, entry.derivation, entry.variant_id, entry.lineage, status, derived
+    )
+    key = _store(project, row, stored)
+    if evaluation is not None:
+        project.evaluations.put(entry.row.id, key, replace(evaluation, design=design))
+
+
+def store_updates(project: ProjectState, updates: list[DerivedUpdate]) -> set[tuple[str, str]]:
+    """Store each rebuilt derived track, with its evaluation cached; the row groups they touched."""
+    for update in updates:
+        result = update.result
+        _store_derived(project, update.entry, result.design, update.derived, update.status, result.evaluation)
+    return {(ENTITY, update.entry.row.id) for update in updates}
+
+
+NO_RULE_SENTENCE = (
+    "give the spacing rule of the parallel track: there is no template to take a default from yet"
+)
+
+
+@command("design.add_parallel", wire.DesignAddParallelParams, lambda req: "Add a parallel track")
+def _design_add_parallel(
+    session: Session, project: ProjectState, req: wire.DesignAddParallelParams
+) -> CommandOutcome:
+    """A track derived from a design of the active variant (ADR 0015 §8): a new design that follows its
+    reference. Refused, with its sentences, when it cannot be built."""
+    reference = entry_of(project, req.reference_id)
+    try:
+        parallel.check_side(req.side)
+    except ValueError as exc:
+        raise _refusal(_sentence_of(exc)) from None
+    if req.rule is None:
+        # The one place the template's default spacing (T-176) plugs in.
+        raise _refusal(NO_RULE_SENTENCE)
+    rule = rule_of(req.rule)
+    design_id = str(uuid.uuid4())
+    where = "left" if req.side == parallel.LEFT else "right"
+    name = req.name if req.name is not None else f"{reference.design.name} ({where})"
+    base = evaluation_of(project.evaluations, reference.row.id, reference.design)
+    evaluation = parallel.derive_parallel_full(
+        reference.design, rule, req.side, reference_evaluation=base, design_id=design_id, name=name
+    )
+    if isinstance(evaluation, Infeasible):
+        raise refusal_of(evaluation)
+    stored = StoredDesign(
+        design=evaluation.design,
+        variant_id=reference.variant_id,
+        lineage=str(uuid.uuid4()),
+        status="new",
+        derived=DerivedTrack(reference=reference.lineage, side=req.side, rule=rule),
+    )
+    key = _store(project, coypub.alignment_design_row(design_id, stored), stored)
+    project.evaluations.put(design_id, key, evaluation)
+    reply = wire.DesignAddParallelResult(
+        design_id=design_id, revision=project.revision, status="new", warnings=warnings_of(evaluation)
+    )
+    return msgspec.to_builtins(reply), frozenset({(ENTITY, design_id)})
+
+
+def derived_entry_of(project: ProjectState, design_id: str) -> DesignEntry:
+    """A derived track of the active variant; refused when the design is not one."""
+    entry = entry_of(project, design_id)
+    if entry.derived is None:
+        raise _refusal(f"'{entry.design.name}' is not a derived track")
+    return entry
+
+
+@command("design.set_spacing_rule", wire.DesignSetSpacingRuleParams, lambda req: "Set the spacing of a track")
+def _design_set_spacing_rule(
+    session: Session, project: ProjectState, req: wire.DesignSetSpacingRuleParams
+) -> CommandOutcome:
+    """A derived track's new spacing rule: the track is rebuilt over its whole length, and the tracks derived
+    from it follow, in one command. Refused with its sentences, changing nothing, when it cannot be built."""
+    entry = derived_entry_of(project, req.design_id)
+    assert entry.derived is not None
+    rule = rule_of(req.rule)
+    reference = reference_of(project, entry)
+    if reference is None:
+        raise _refusal(f"'{entry.design.name}' has lost its reference: detach it to keep it as it is")
+    derived = replace(entry.derived, rule=rule)
+    if derived == entry.derived:
+        reply = wire.DesignSetSpacingRuleResult(
+            design_id=req.design_id, revision=project.revision, status=entry.status
+        )
+        return msgspec.to_builtins(reply) | {SPANS_KEY: ()}, frozenset()
+    old = evaluation_of(project.evaluations, req.design_id, entry.design)
+    ref_eval = evaluation_of(project.evaluations, reference.row.id, reference.design)
+    result = parallel.respace(old, ref_eval, rule, entry.derived.side)
+    if isinstance(result, Infeasible):
+        raise refusal_of(result)
+    if result is None:
+        _store_derived(project, entry, entry.design, derived, entry.status, old)
+        reply = wire.DesignSetSpacingRuleResult(
+            design_id=req.design_id, revision=project.revision, status=entry.status, warnings=warnings_of(old)
+        )
+        return msgspec.to_builtins(reply) | {SPANS_KEY: ()}, frozenset({(ENTITY, req.design_id)})
+    status = status_after_edit(entry.status) or entry.status
+    followers = regenerated(project, entry, result.evaluation)
+    updates = [DerivedUpdate(entry, result, derived, status), *followers]
+    keys = store_updates(project, updates)
+    reply = wire.DesignSetSpacingRuleResult(
+        design_id=req.design_id,
+        revision=project.revision,
+        status=status,
+        warnings=warnings_of(result.evaluation),
+        spans=tuple(span_dto(u.entry.row.id, u.result) for u in updates),
+    )
+    changes = tuple(span_change(u.entry.row.id, u.result) for u in updates)
+    return msgspec.to_builtins(reply) | {SPANS_KEY: changes}, frozenset(keys)
+
+
+@command("design.detach", wire.DesignDetachParams, lambda req: "Detach a parallel track")
+def _design_detach(session: Session, project: ProjectState, req: wire.DesignDetachParams) -> CommandOutcome:
+    """A derived track made independent: its design is kept bit for bit and only its record is dropped, so it
+    can be edited and no longer follows its reference. Undo restores the record."""
+    entry = derived_entry_of(project, req.design_id)
+    _store_derived(project, entry, entry.design, None, entry.status)
+    reply = wire.DesignDetachResult(design_id=req.design_id, revision=project.revision)
+    return msgspec.to_builtins(reply), frozenset({(ENTITY, req.design_id)})

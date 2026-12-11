@@ -513,6 +513,7 @@ READ_SCOPE_ALLOWED = frozenset(
         "alignment.ground_profile",
         "design.get",
         "design.preview",
+        "design.reference_station",
         "terrain.tiles",
         "terrain.tile",
         "imagery.tiles",
@@ -527,6 +528,7 @@ READ_SCOPE_ALLOWED = frozenset(
         "variant.compare",
         "entity.props_schema",
         "stage.list",
+        "template.list",
     }
 )
 

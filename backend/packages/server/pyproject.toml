@@ -4,7 +4,7 @@ name = "coypu-server"
 version = "0.1.0"
 description = "IPC transport, sessions, command dispatch and the handlers."
 requires-python = ">=3.13,<3.14"
-dependencies = ["msgspec>=0.19", "websockets>=14", "numpy>=2.2", "pyproj>=3.7", "coypu-kernel", "coypu-model", "coypu-design", "coypu-kinematics", "coypu-protocol", "coypu-document", "coypu-io-landxml", "coypu-io-mesh", "coypu-io-coypu", "coypu-io-gis"]
+dependencies = ["msgspec>=0.19", "websockets>=14", "numpy>=2.2", "pyproj>=3.7", "coypu-kernel", "coypu-model", "coypu-design", "coypu-kinematics", "coypu-protocol", "coypu-document", "coypu-io-landxml", "coypu-io-mesh", "coypu-io-coypu", "coypu-io-gis", "coypu-params"]
 
 [project.optional-dependencies]
 gis = ["shapely>=2.1"]
@@ -27,6 +27,7 @@ coypu-io-landxml = { workspace = true }
 coypu-io-mesh = { workspace = true }
 coypu-io-coypu = { workspace = true }
 coypu-io-gis = { workspace = true }
+coypu-params = { workspace = true }
 
 [tool.coypu]
 import_name = "coypu_server"

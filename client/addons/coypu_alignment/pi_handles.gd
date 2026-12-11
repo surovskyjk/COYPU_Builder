@@ -209,6 +209,16 @@ func in_view(index: int) -> bool:
 ## The point where the pointer ray through `screen` meets the horizontal plane at `height` (Godot Y), or null when the ray
 ## meets it behind the camera, beyond the camera's far plane, or not at all (a ray parallel to it).
 func plane_point(screen: Vector2, height: float) -> Variant:
+	var hit: Variant = plane_point_64(screen, height)
+	if hit == null:
+		return null
+	var at := hit as PackedFloat64Array
+	return Vector3(at[0], at[1], at[2])
+
+
+## [method plane_point] in 64-bit floats (T-176): the hit (x, y, z) in Godot axes as a [PackedFloat64Array], with the same
+## refusals. The ray's parameter and the sum are taken in 64-bit scalars, so the Draw design tool's points are not narrowed.
+func plane_point_64(screen: Vector2, height: float) -> Variant:
 	var cam := camera()
 	if cam == null:
 		return null
@@ -216,10 +226,10 @@ func plane_point(screen: Vector2, height: float) -> Variant:
 	var direction := cam.project_ray_normal(screen)
 	if absf(direction.y) < SAME_AXIS_EPSILON:
 		return null
-	var t := (height - origin.y) / direction.y
+	var t: float = (height - float(origin.y)) / float(direction.y)
 	if t <= 0.0 or t > cam.far:
 		return null
-	return origin + direction * t
+	return PackedFloat64Array([float(origin.x) + float(direction.x) * t, height, float(origin.z) + float(direction.z) * t])
 
 
 ## The fraction along segment `segment` (0 at its start PI, 1 at its end) that the ray through `screen` passes closest to.

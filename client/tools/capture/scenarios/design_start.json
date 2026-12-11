@@ -1,0 +1,14 @@
+{
+  "project": "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu",
+  "resolution": [1280, 720],
+  "ready_timeout_s": 300,
+  "imports": [],
+  "shots": [
+    {"name": "design_start_ribbon_engineering_construct", "camera": "orbit", "time_s": 900.0, "settle_frames": 60, "ui": "visible", "preset": "engineering", "ribbon_tab": "construct"},
+    {"name": "design_start_ribbon_sandbox_construct", "camera": "orbit", "time_s": 900.0, "settle_frames": 60, "ui": "visible", "preset": "sandbox", "ribbon_tab": "construct"}
+  ],
+  "design_start": {
+    "presets": ["engineering", "sandbox"],
+    "draw_points": [[0.3, 0.62], [0.45, 0.42], [0.6, 0.58], [0.72, 0.38]]
+  }
+}

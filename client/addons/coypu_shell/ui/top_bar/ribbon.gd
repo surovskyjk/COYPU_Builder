@@ -46,6 +46,9 @@ const CMD_FILE_RECENT := &"file.recent"
 const CMD_IMPORT_SOURCES := &"import.sources"
 const CMD_EXPORT_ENVELOPE := &"corridor.export_envelope"
 const CMD_EDIT_DESIGN := &"alignment.edit_design"
+const CMD_DRAW_DESIGN := &"alignment.draw_design"
+const CMD_IMPORT_CSV := &"alignment.import_csv"
+const CMD_EXPORT_CSV := &"alignment.export_csv"
 const CMD_CAMERA_ORBIT := &"view.camera_orbit"
 const CMD_CAMERA_WAYSIDE := &"view.camera_wayside"
 const CMD_CAMERA_CAB := &"view.camera_cab"
@@ -136,6 +139,21 @@ static func default_commands() -> Array[Dictionary]:
 			"id": CMD_EDIT_DESIGN, "group": ALIGNMENT_GROUP, "tab": TAB_CONSTRUCT, "label": TranslationServer.translate("Edit design"), "short": TranslationServer.translate("Edit"),
 			"icon": "alignment_design", "check": true,
 			"tip": TranslationServer.translate("Edit the selected alignment design: drag a PI in the 3D view, or type its values in the Inspector. Esc leaves."),
+		},
+		{
+			"id": CMD_DRAW_DESIGN, "group": ALIGNMENT_GROUP, "tab": TAB_CONSTRUCT, "label": TranslationServer.translate("Draw design"), "short": TranslationServer.translate("Draw"),
+			"icon": "draw_design", "check": true,
+			"tip": TranslationServer.translate("Draw a new design: click its points in the 3D view, double-click or press Enter to finish. Backspace removes the last point, Esc cancels."),
+		},
+		{
+			"id": CMD_IMPORT_CSV, "group": ALIGNMENT_GROUP, "tab": TAB_CONSTRUCT, "label": TranslationServer.translate("Import CSV…"), "full": TranslationServer.translate("Import PIs and VPIs from CSV…"),
+			"short": TranslationServer.translate("CSV in"), "icon": "csv_import",
+			"tip": TranslationServer.translate("Read the PIs and VPIs of a design from CSV files: a new design, or the selected design's replaced."),
+		},
+		{
+			"id": CMD_EXPORT_CSV, "group": ALIGNMENT_GROUP, "tab": TAB_CONSTRUCT, "label": TranslationServer.translate("Export CSV…"), "full": TranslationServer.translate("Export PIs and VPIs to CSV…"),
+			"short": TranslationServer.translate("CSV out"), "icon": "csv_export",
+			"tip": TranslationServer.translate("Write the PIs and VPIs of the selected design to CSV files."),
 		},
 		{
 			"id": CMD_CAMERA_ORBIT, "group": &"view", "label": TranslationServer.translate("Orbit"), "short": TranslationServer.translate("Orbit"), "icon": "camera_orbit",

@@ -137,6 +137,7 @@ func _files(native_pickers := false) -> ProjectFiles:
 	files.setup(host)
 	files.set_request_override(_canned)
 	files.set_reload_override(func() -> void: _reloads += 1)
+	files.set_start_override(func() -> Dictionary: return {"start": ProjectFiles.START_EMPTY})
 	files.set_prompt_override(func(_name: String) -> StringName:
 		_prompts += 1
 		return _next_answer)
@@ -354,6 +355,7 @@ func test_the_file_group_is_disabled_while_a_command_is_in_flight() -> void:
 		await get_tree().process_frame
 		return _envelope("res", {"project_id": "p-7", "name": "Untitled", "path": null, "dirty": false}))
 	files.set_reload_override(func() -> void: _reloads += 1)
+	files.set_start_override(func() -> Dictionary: return {"start": ProjectFiles.START_EMPTY})
 	_set_project(false, null)
 	files.new_project()
 	await get_tree().process_frame

@@ -1,0 +1,22 @@
+# An example template shipped with COYPU Builder. Its values are round, plausible examples made up for
+# this file, not taken from any standard or rule book: check each one against the rules of your own
+# project before you design with it.
+#
+# A trolleybus runs on a road, so it takes no cant: its maximum cant is 0 mm. The schema asks every template
+# for a gauge and a cant base; a road does not use them.
+schema: coypu/template/1
+name: trolleybus
+description: Trolleybus route on a two-lane street.
+mode: trolleybus
+crs: 5514
+gauge_mm: 1435
+cant_base_mm: 1500
+tracks: 2
+track_spacing_m: 3.5
+defaults:
+  transition: clothoid
+  transition_length: max(15 m, 0.2 * R)
+  radius: 50 m
+  vertical_radius: 500 m
+  max_cant: 0 mm
+  design_speed: 50 km/h

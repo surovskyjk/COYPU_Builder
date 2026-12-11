@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 from coypu_design.alignment.alignment_design import AlignmentDesign
+from coypu_design.alignment.parallel import DerivedTrack
 from coypu_document import coypub, migrations
 from coypu_document.coypub import StageRecord, StoredReading, VariantRecord
 from coypu_document.design_codec import design_key
@@ -68,7 +69,8 @@ class DesignEntry:
     (T-167, ADR 0014 §5), which stays the one record of it. The design and its derivation report come from the
     row's `data`, and its source alignment from the row's `provenance`. `key` is the design's
     content key (`design_key`), computed from the decoded row: its evaluation is cached under it
-    (`design_cache`), and a run attached to the design records it."""
+    (`design_cache`), and a run attached to the design records it. `derived` is the record of a derived
+    parallel track (T-178): its reference's lineage, its side and its spacing rule."""
 
     row: DesignRow
     design: AlignmentDesign
@@ -76,6 +78,7 @@ class DesignEntry:
     derivation: dict[str, Any] | None
     status: str
     key: str
+    derived: DerivedTrack | None = None
 
     @property
     def variant_id(self) -> str:
@@ -357,6 +360,7 @@ class ProjectState:
                 derivation=None if stored.derivation is None else dict(stored.derivation),
                 status=stored.status,
                 key=design_key(stored.design),
+                derived=stored.derived,
             )
         self.decoded_designs[design_id] = entry
         return entry

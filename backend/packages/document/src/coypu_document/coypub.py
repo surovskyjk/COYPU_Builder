@@ -34,6 +34,7 @@ from typing import Any
 import numpy as np
 
 from coypu_design.alignment.alignment_design import AlignmentDesign
+from coypu_design.alignment.parallel import DerivedTrack
 from coypu_document import cache as provider_cache
 from coypu_document import codec, design_codec, migrations
 from coypu_document import store as project_store
@@ -194,7 +195,8 @@ class StoredDesign:
     """An alignment design read from its design row (T-173, ADR 0015, ADR 0014 §5): the design and its
     derivation report (the row's `data`), the imported alignment it was derived from (its `provenance`), and
     the row's `variant_id`, `lineage` and `status`. The row itself is a `DesignRow` of
-    `ProjectDocument.design`; this is its decoded view (`stored_design`, `alignment_design_row`)."""
+    `ProjectDocument.design`; this is its decoded view (`stored_design`, `alignment_design_row`). A derived
+    parallel track (T-178) also holds its `derived` record, which names its reference by lineage."""
 
     design: AlignmentDesign
     source_alignment_id: str | None = None
@@ -202,6 +204,7 @@ class StoredDesign:
     variant_id: str | None = None
     lineage: str | None = None
     status: str = "new"
+    derived: DerivedTrack | None = None
 
 
 @dataclass(frozen=True)
@@ -621,7 +624,7 @@ def alignment_design_row(design_id: str, stored: StoredDesign) -> DesignRow:
         id=design_id,
         kind=migrations.ALIGNMENT_DESIGN_KIND,
         parent=None,
-        data=design_codec.data_text(stored.design, stored.derivation),
+        data=design_codec.data_text(stored.design, stored.derivation, stored.derived),
         variant_id=stored.variant_id,
         lineage=stored.lineage,
         status=stored.status,
@@ -644,6 +647,7 @@ def stored_design(row: DesignRow) -> StoredDesign:
         variant_id=row.variant_id,
         lineage=row.lineage,
         status=row.status,
+        derived=design_codec.derived_from_text(row.data),
     )
 
 

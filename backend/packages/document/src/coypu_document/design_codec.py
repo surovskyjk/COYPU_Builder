@@ -2,7 +2,8 @@
 (T-173, folded into T-167's design rows).
 
 An alignment design is a design row (ADR 0014 §5): an `entity` row of kind `alignment_design` with a variant.
-Its `data` is `{"derivation": <report or null>, "design": <design>}`, and its `provenance` names the imported
+Its `data` is `{"derivation": <report or null>, "design": <design>}`, plus `"derived": {"reference", "side",
+"rule"}` for a derived parallel track (T-178), and its `provenance` names the imported
 alignment it was derived from, as `{"derived_from": "<alignment id>"}`, or is null for a design made in the
 app.
 
@@ -33,6 +34,13 @@ from coypu_design.alignment.alignment_design import (
     ChainageBreak,
     CurveCant,
     TransitionSpec,
+)
+from coypu_design.alignment.parallel import (
+    CantOverride,
+    DerivedTrack,
+    SpacingOverride,
+    SpacingRule,
+    WideningRow,
 )
 from coypu_kernel.geometry.cant import RotationPivot
 from coypu_kernel.modes import Mode
@@ -232,25 +240,123 @@ def _refuse_constant(token: str) -> Any:
     raise DesignCodecError(f"the design text holds {token}, which is not a finite number")
 
 
-def data_text(design: AlignmentDesign, derivation: Mapping[str, Any] | None) -> str:
-    """The `data` of an alignment design's row: the design and its derivation report, canonical."""
+def derived_to_builtin(derived: DerivedTrack) -> dict[str, Any]:
+    """A derived track's reference, side and spacing rule (T-178), as JSON-compatible values."""
+    rule = derived.rule
+    return {
+        "reference": derived.reference,
+        "side": int(derived.side),
+        "rule": {
+            "d": _number(rule.d, "the spacing"),
+            "widening": [
+                [_number(row.max_radius_m, "a widening radius"), _number(row.e_m, "a widening")]
+                for row in rule.widening
+            ],
+            "overrides": [
+                [
+                    _number(item.station_from, "an override's first station"),
+                    _number(item.station_to, "an override's last station"),
+                    _number(item.d, "an override's spacing"),
+                ]
+                for item in rule.overrides
+            ],
+            "cant": [[int(item.pi_index), _number(item.cant_mm, "a cant override")] for item in rule.cant],
+        },
+    }
+
+
+def _rows(value: Any, where: str, width: int) -> list[list[Any]]:
+    rows = _list(value, where)
+    for row in rows:
+        if len(_list(row, where)) != width:
+            raise DesignCodecError(f"{where} must hold rows of {width} values")
+    return rows
+
+
+def _index(value: Any, where: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise DesignCodecError(f"{where} is not an integer")
+    return value
+
+
+def derived_from_builtin(value: Any) -> DerivedTrack:
+    """A derived track's record from its JSON-compatible values. Refuses a value the domain would refuse."""
+    item = _mapping(value, "the derived track")
+    if set(item) != {"reference", "side", "rule"}:
+        raise DesignCodecError("the derived track must hold exactly 'reference', 'side' and 'rule'")
+    rule = _mapping(item["rule"], "the spacing rule")
+    if set(rule) != {"d", "widening", "overrides", "cant"}:
+        raise DesignCodecError("the spacing rule must hold exactly 'd', 'widening', 'overrides' and 'cant'")
+    if not isinstance(item["reference"], str):
+        raise DesignCodecError("the derived track's reference is not a text")
+    try:
+        return DerivedTrack(
+            reference=item["reference"],
+            side=_index(item["side"], "the derived track's side"),
+            rule=SpacingRule(
+                d=_number(rule["d"], "the spacing"),
+                widening=tuple(
+                    WideningRow(_number(r, "a widening radius"), _number(e, "a widening"))
+                    for r, e in _rows(rule["widening"], "the widening", 2)
+                ),
+                overrides=tuple(
+                    SpacingOverride(
+                        _number(a, "an override's first station"),
+                        _number(b, "an override's last station"),
+                        _number(d, "an override's spacing"),
+                    )
+                    for a, b, d in _rows(rule["overrides"], "the overrides", 3)
+                ),
+                cant=tuple(
+                    CantOverride(_index(k, "a cant override's PI"), _number(mm, "a cant override"))
+                    for k, mm in _rows(rule["cant"], "the cant overrides", 2)
+                ),
+            ),
+        )
+    except ValueError as exc:
+        if isinstance(exc, DesignCodecError):
+            raise
+        raise DesignCodecError(f"the derived track is not valid: {exc}") from None
+
+
+def data_text(
+    design: AlignmentDesign, derivation: Mapping[str, Any] | None, derived: DerivedTrack | None = None
+) -> str:
+    """The `data` of an alignment design's row: the design and its derivation report, canonical. A derived
+    track (T-178) also holds its `derived` record; a design that is not derived holds no such member."""
     report = None if derivation is None else dict(derivation)
-    return _canonical({"derivation": report, "design": design_to_builtin(design)})
+    value: dict[str, Any] = {"derivation": report, "design": design_to_builtin(design)}
+    if derived is not None:
+        value["derived"] = derived_to_builtin(derived)
+    return _canonical(value)
 
 
-def data_from_text(text: str, design_id: str) -> tuple[AlignmentDesign, dict[str, Any] | None]:
-    """The design of the row `design_id` and its derivation report, from the row's `data`. Refuses a text that
-    `data_text` would not write."""
+def _row_value(text: str) -> dict[str, Any]:
     try:
         value = json.loads(text, parse_constant=_refuse_constant)
     except json.JSONDecodeError as exc:
         raise DesignCodecError(f"the design row is not JSON: {exc}") from None
     item = _mapping(value, "the design row")
-    if set(item) != {"derivation", "design"}:
-        raise DesignCodecError("the design row must hold exactly 'design' and 'derivation'")
+    if set(item) not in ({"derivation", "design"}, {"derivation", "design", "derived"}):
+        raise DesignCodecError(
+            "the design row must hold exactly 'design' and 'derivation', and may hold 'derived'"
+        )
+    return item
+
+
+def data_from_text(text: str, design_id: str) -> tuple[AlignmentDesign, dict[str, Any] | None]:
+    """The design of the row `design_id` and its derivation report, from the row's `data`. Refuses a text that
+    `data_text` would not write."""
+    item = _row_value(text)
     report = item["derivation"]
     derivation = None if report is None else _mapping(report, "the derivation")
     return design_from_builtin(item["design"], design_id), derivation
+
+
+def derived_from_text(text: str) -> DerivedTrack | None:
+    """The derived track's record of a row's `data`, or None for a design that is not derived (T-178)."""
+    item = _row_value(text)
+    return derived_from_builtin(item["derived"]) if "derived" in item else None
 
 
 def provenance_text(source_alignment_id: str | None) -> str | None:

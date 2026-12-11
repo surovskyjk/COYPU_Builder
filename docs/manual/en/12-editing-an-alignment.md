@@ -92,4 +92,4 @@ application.
 
 ---
 
-Previous: [Keyboard](11-keyboard.md) · [Contents](index.md)
+Previous: [Keyboard](11-keyboard.md) · [Contents](index.md) · Next: [Starting a design](13-starting-a-design.md)

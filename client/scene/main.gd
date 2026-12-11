@@ -498,6 +498,10 @@ func _bootstrap_session() -> void:
 	await Session.fetch_runs()
 	# A reloaded scene finds the sources dropped with its project (T-142), so it lists them itself.
 	await Session.fetch_sources()
+	# A New project's start (T-176) asked for its first step: the Draw design tool, or the derived design in edit mode.
+	var start := Session.take_pending_start()
+	if not start.is_empty() and _alignment_editor != null:
+		await _alignment_editor.resume_start(start)
 
 
 ## Builds [TrackCorridor] for the first alignment Session knows about, once (T-121). A later

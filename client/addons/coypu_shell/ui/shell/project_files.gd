@@ -59,6 +59,9 @@ const PICK_OPEN := &"open"
 const PICK_SAVE := &"save"
 const PICK_RUN := &"run"
 
+## The plain start: `project.new` with no CRS and no template, and nothing after the reload (the capture driver's reopen).
+const START_EMPTY := &"empty"
+
 ## Shortcut action names (project.godot) to the action the File group takes. Used by the shell, which decides whether a
 ## shortcut may fire at all (see [UiShell]).
 const SHORTCUT_NEW := &"shell_new"
@@ -102,6 +105,13 @@ var _open_stopping := false
 ## How long an open runs before its progress and Cancel show. A test seam; the application keeps the default.
 var progress_delay_sec := OPENING_PROGRESS_DELAY_SEC
 
+var _new_dialog: NewProjectDialog
+var _alignment_dialog: ConfirmationDialog
+var _alignment_choice: OptionButton
+var _last_derivation: Dictionary = {}
+
+var _start_override := Callable()
+var _alignment_override := Callable()
 var _request_override := Callable()
 var _pick_override := Callable()
 var _prompt_override := Callable()
@@ -182,6 +192,28 @@ func setup(host: Node) -> void:
 	host.add_child(_recent_menu)
 	_recent_menu.id_pressed.connect(_on_recent_chosen)
 	Backend.job_progress.connect(_on_job_progress)
+	_new_dialog = NewProjectDialog.new()
+	_new_dialog.requester = func(method: String, params: Dictionary) -> IpcEnvelope:
+		return await _call(method, params)
+	host.add_child(_new_dialog)
+	_alignment_dialog = ConfirmationDialog.new()
+	_alignment_dialog.name = "AlignmentChoice"
+	_alignment_dialog.title = tr("Derive a design")
+	_alignment_dialog.ok_button_text = tr("Derive")
+	_alignment_dialog.dialog_text = tr("The file holds several alignments. Which one becomes the design?")
+	_alignment_choice = OptionButton.new()
+	_alignment_dialog.add_child(_alignment_choice)
+	host.add_child(_alignment_dialog)
+
+
+## The New project dialog (T-176), for the capture driver and the tests.
+func new_project_dialog() -> NewProjectDialog:
+	return _new_dialog
+
+
+## The `design.derive` reply of the last COYPU or LandXML start (its report), for the tests; empty before one.
+func last_derivation() -> Dictionary:
+	return _last_derivation
 
 
 func is_busy() -> bool:
@@ -226,7 +258,7 @@ func picker(kind: StringName) -> FileDialog:
 
 ## The windows this object holds that can be open, so the capture driver can mask them as chrome.
 func windows() -> Array[Window]:
-	var found: Array[Window] = [_prompt, _failure, _odbl]
+	var found: Array[Window] = [_prompt, _failure, _odbl, _new_dialog, _alignment_dialog]
 	if opening_window() != null:
 		found.append(_opening)
 	return found
@@ -338,19 +370,36 @@ func set_reload_override(override: Callable) -> void:
 	_reload_override = override
 
 
+## `func() -> Dictionary` (a coroutine allowed): the New project dialog's answer, see [method NewProjectDialog.choice_of].
+func set_start_override(override: Callable) -> void:
+	_start_override = override
+
+
+## `func(alignments: Array) -> String` (a coroutine allowed): the alignment a LandXML start derives, "" for none.
+func set_alignment_override(override: Callable) -> void:
+	_alignment_override = override
+
+
 # --- commands ------------------------------------------------------------------------------------------------
 
-## New: the prompt, then `project.new`.
+## New: the prompt, the New project dialog with its four starts (T-176), then the start the user chose.
 func new_project() -> void:
 	if not _begin():
 		return
 	if await _confirm_discard():
-		var envelope := await _call("project.new", {}, OPEN_TIMEOUT_SEC)
-		if envelope.type == "res":
-			Session.stage_project_switch(envelope.result, PackedStringArray())
-			_reload()
-		else:
-			await _after_failure(envelope, true, false)
+		var choice := await _ask_start()
+		if not choice.is_empty():
+			await _start_project(choice)
+	_end()
+
+
+## New with a start already chosen, without the dialog: `{"start": START_EMPTY}` is the plain `project.new`, and the others are
+## those of [method NewProjectDialog.choice_of]. The unsaved-changes prompt still comes first.
+func start_project(choice: Dictionary) -> void:
+	if not _begin():
+		return
+	if await _confirm_discard():
+		await _start_project(choice)
 	_end()
 
 
@@ -489,6 +538,115 @@ static func assistant_switch_note(state: Dictionary) -> String:
 	if path == null or String(path).is_empty():
 		return TranslationServer.translate("An assistant created a new project.")
 	return TranslationServer.translate("An assistant opened %s.") % String(state.get("name", TranslationServer.translate("Untitled")))
+
+
+# --- the starts of a new project (T-176) ---------------------------------------------------------------------
+
+## The start the user chooses in the New project dialog, which lists the templates `template.list` gives; {} when cancelled.
+func _ask_start() -> Dictionary:
+	if _start_override.is_valid():
+		var replaced: Variant = await _start_override.call()
+		return replaced if replaced is Dictionary else {}
+	var listed := await _call("template.list", {})
+	_new_dialog.set_templates(listed.result.get("templates", []) if listed.type == "res" else [])
+	_prompting = true
+	var choice := await _new_dialog.ask()
+	_prompting = false
+	return choice
+
+
+## Carries out a start: `project.new` (with the CRS or the template), then for a COYPU or LandXML start the import and the
+## derivation, then the reload. The next scene's first step is left in [method Session.set_pending_start]; a refused derivation
+## leaves its report as the pending sentence, and the import stays in the project.
+func _start_project(choice: Dictionary) -> void:
+	var start := StringName(choice.get("start", START_EMPTY))
+	var params := {}
+	if choice.has("crs"):
+		params["crs"] = String(choice["crs"])
+	if start == NewProjectDialog.START_TEMPLATE:
+		params["template"] = String(choice.get("template", ""))
+	var importing := start == NewProjectDialog.START_COYPU or start == NewProjectDialog.START_LANDXML
+	var path := String(choice.get("path", ""))
+	if importing:
+		_show_opening(_stem(path))
+	var created := await _call("project.new", params, OPEN_TIMEOUT_SEC)
+	if created.type != "res":
+		_hide_opening()
+		await _after_failure(created, true, importing)
+		return
+	Session.stage_project_switch(created.result, PackedStringArray())
+	match start:
+		NewProjectDialog.START_BLANK, NewProjectDialog.START_TEMPLATE:
+			Session.set_pending_start({"kind": "draw"})
+		NewProjectDialog.START_COYPU, NewProjectDialog.START_LANDXML:
+			var method := "import.coypu" if start == NewProjectDialog.START_COYPU else "import.landxml"
+			var imported := await _call(method, {"path": path}, IMPORT_TIMEOUT_SEC)
+			_hide_opening()
+			if imported.type != "res":
+				Session.set_pending_message(_message(imported))
+			else:
+				await _derive_from(imported.result.get("alignments", []))
+	_reload()
+
+
+## Derives a design from one of the imported `alignments` (the user picks when there are several) and asks the next scene to
+## edit it. A refusal leaves the report's sentences for the next scene.
+func _derive_from(alignments: Array) -> void:
+	if alignments.is_empty():
+		return
+	var alignment_id := String((alignments[0] as Dictionary).get("alignment_id", ""))
+	if alignments.size() > 1:
+		alignment_id = await _pick_alignment(alignments)
+		if alignment_id.is_empty():
+			return
+	var derived := await _call("design.derive", {"alignment_id": alignment_id}, IMPORT_TIMEOUT_SEC)
+	_last_derivation = derived.result if derived.type == "res" else {}
+	if derived.type != "res":
+		Session.set_pending_message(_message(derived))
+		return
+	if not bool(derived.result.get("stored", false)):
+		Session.set_pending_message(derivation_refusal(derived.result.get("report", {})))
+		return
+	Session.set_pending_start({"kind": "edit", "design_id": String(derived.result.get("design_id", ""))})
+
+
+## The sentence of a derivation the backend refused: its report's sentences, one per line, after a line that says the import
+## stays.
+static func derivation_refusal(report: Dictionary) -> String:
+	var lines := PackedStringArray([TranslationServer.translate("The alignment was imported, but no design could be derived from it:")])
+	for key in ["unrepresented", "element_report"]:
+		for line in report.get(key, []):
+			lines.append(String(line))
+	return "\n".join(lines)
+
+
+func _pick_alignment(alignments: Array) -> String:
+	if _alignment_override.is_valid():
+		var replaced: Variant = await _alignment_override.call(alignments)
+		return String(replaced)
+	_alignment_choice.clear()
+	for entry: Dictionary in alignments:
+		_alignment_choice.add_item(String(entry.get("name", entry.get("alignment_id", ""))))
+	_alignment_choice.select(0)
+	var state := {"done": false, "ok": false}
+	var on_ok := func() -> void:
+		state["ok"] = true
+		state["done"] = true
+	var on_cancel := func() -> void:
+		state["done"] = true
+	_alignment_dialog.confirmed.connect(on_ok)
+	_alignment_dialog.canceled.connect(on_cancel)
+	_hide_opening()
+	_prompting = true
+	_alignment_dialog.popup_centered(Vector2i(FAILURE_WIDTH_PX, 0))
+	while not bool(state["done"]):
+		await _host.get_tree().process_frame
+	_prompting = false
+	_alignment_dialog.confirmed.disconnect(on_ok)
+	_alignment_dialog.canceled.disconnect(on_cancel)
+	if not bool(state["ok"]):
+		return ""
+	return String((alignments[_alignment_choice.selected] as Dictionary).get("alignment_id", ""))
 
 
 # --- the switch ----------------------------------------------------------------------------------------------

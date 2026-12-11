@@ -39,6 +39,8 @@ var _patching := false
 var _patch_again := false
 var _pending_change: Dictionary = {}
 var _hovering := -1
+var _draw := DrawDesignTool.new()
+var _csv: CsvDesignDialog
 
 
 func _init() -> void:
@@ -65,6 +67,17 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	_handles.segment_pressed.connect(_on_segment_pressed)
 	_handles.hovered.connect(_on_hovered)
 	_card.keep_chainage_toggled.connect(_on_keep_toggled)
+	_world.add_child(_draw)
+	_draw.setup(_handles, _request)
+	_draw.created.connect(_on_drawn)
+	_draw.refused.connect(_on_draw_refused)
+	_draw.cancelled.connect(_on_draw_cancelled)
+	_csv = CsvDesignDialog.new()
+	# Under the shell, the dialog takes the preset's theme.
+	(_shell if _shell != null else self as Node).add_child(_csv)
+	_csv.requester = func(method: String, params: Dictionary) -> IpcEnvelope:
+		return await _request.call(method, params)
+	_csv.done.connect(_on_csv_done)
 	if _shell != null:
 		_shell.inspector_panel().rebuilt.connect(_on_inspector_rebuilt)
 	Backend.document_changed.connect(_on_document_changed)
@@ -78,6 +91,7 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 func set_request_override(override: Callable) -> void:
 	_request = override if override.is_valid() else Callable(Backend, "request")
 	_tool = PiDragTool.new(_request, Callable(self, "_on_preview_reply"))
+	_draw.set_request(_request)
 
 
 func is_active() -> bool:
@@ -114,6 +128,16 @@ func tool() -> PiDragTool:
 
 func table() -> AlignmentTable:
 	return _table
+
+
+## The Draw design tool (T-176).
+func draw_tool() -> DrawDesignTool:
+	return _draw
+
+
+## The dialog of Import CSV… and Export CSV… (T-176).
+func csv_dialog() -> CsvDesignDialog:
+	return _csv
 
 
 func last_commit_ms() -> float:
@@ -187,8 +211,28 @@ func leave() -> void:
 ## The ribbon's Edit design command. It derives the design of a selected import that has none, leaves edit mode when it is on, and
 ## enters edit mode on the selected design otherwise.
 func on_command(id: StringName) -> void:
-	if id != Ribbon.CMD_EDIT_DESIGN:
-		return
+	match id:
+		Ribbon.CMD_DRAW_DESIGN:
+			if _draw.is_active():
+				_draw.cancel()
+			else:
+				start_drawing()
+			_refresh_ribbon()
+			return
+		Ribbon.CMD_IMPORT_CSV:
+			_csv.open_import(_active_or_selected_design())
+			return
+		Ribbon.CMD_EXPORT_CSV:
+			var design := _active_or_selected_design()
+			if not design.is_empty():
+				_csv.open_export(design)
+			return
+		Ribbon.CMD_EDIT_DESIGN:
+			pass
+		_:
+			return
+	if _draw.is_active():
+		_draw.cancel()
 	if _active:
 		leave()
 	elif not _selected_source_id().is_empty():
@@ -215,6 +259,68 @@ func derive_selected() -> void:
 	Session.selection().select(SelectionState.KIND_ALIGNMENT, String(result.get("design_id", "")))
 
 
+## Starts the Draw design tool (T-176): edit mode is left first, and the new design is named after the designs there are.
+func start_drawing() -> void:
+	if _active:
+		leave()
+	_draw.begin(tr("Design %s") % Fmt.count(_design_count() + 1))
+	EventBus.status_message.emit(tr("Click the points of the design; double-click or press Enter to finish."))
+	_refresh_ribbon()
+
+
+## Coroutine. The first step of a scene that a New project's start made (T-176, [method Session.set_pending_start]): the Draw
+## design tool for a blank or a template start, or the derived design selected and in edit mode for a COYPU or LandXML start.
+func resume_start(start: Dictionary) -> void:
+	match String(start.get("kind", "")):
+		"draw":
+			start_drawing()
+		"edit":
+			var design_id := String(start.get("design_id", ""))
+			if design_id.is_empty():
+				return
+			Session.selection().select(SelectionState.KIND_ALIGNMENT, design_id)
+			await enter(design_id)
+
+
+func _on_drawn(design_id: String) -> void:
+	_refresh_ribbon()
+	if design_id.is_empty():
+		return
+	Session.selection().select(SelectionState.KIND_ALIGNMENT, design_id)
+	await enter(design_id)
+
+
+func _on_draw_refused(sentence: String) -> void:
+	EventBus.status_message.emit(sentence)
+
+
+## A cancelled drawing takes its instruction off the status bar.
+func _on_draw_cancelled() -> void:
+	EventBus.status_message.emit("")
+	_refresh_ribbon()
+
+
+func _on_csv_done(method: String, result: Dictionary, summary: String) -> void:
+	EventBus.status_message.emit(summary)
+	if method == "design.import_csv" and bool(result.get("created", false)):
+		var design_id := String(result.get("design_id", ""))
+		Session.selection().select(SelectionState.KIND_ALIGNMENT, design_id)
+		await enter(design_id)
+
+
+## The design in edit mode, else the selected design; "" when there is none.
+func _active_or_selected_design() -> String:
+	return _design_id if _active else _selected_design_id()
+
+
+func _design_count() -> int:
+	var count := 0
+	for entry: Dictionary in Session.alignments():
+		if bool(entry.get("design", false)):
+			count += 1
+	return count
+
+
 ## Coroutine. Sends one edit to the selected design: the Inspector's, the handles' or the keys'. Its reply is returned; a refusal
 ## shows the sentence in the status line.
 func send_edit(edit: Dictionary) -> IpcEnvelope:
@@ -234,10 +340,17 @@ func send_quiet(edit: Dictionary) -> IpcEnvelope:
 ## Esc and Delete. Esc cancels a drag first, and otherwise leaves edit mode; Delete removes the selected inner PI. A text field that
 ## has the focus keeps its keys.
 func _input(event: InputEvent) -> void:
-	if not _active or not (event is InputEventKey):
+	if not (event is InputEventKey):
 		return
 	var key := event as InputEventKey
 	if not key.pressed or key.echo or _text_field_has_focus():
+		return
+	if _draw.is_active():
+		if _draw.handle_key(key):
+			get_viewport().set_input_as_handled()
+			_refresh_ribbon()
+		return
+	if not _active:
 		return
 	if key.keycode == KEY_ESCAPE:
 		if _tool.is_active():
@@ -557,6 +670,11 @@ func _refresh_ribbon() -> void:
 		ribbon.relabel(Ribbon.CMD_EDIT_DESIGN, tr("Edit design"), tr("Edit the selected alignment design: drag a PI in the 3D view, or type its values in the Inspector. Esc leaves."))
 	ribbon.set_checked(Ribbon.CMD_EDIT_DESIGN, _active)
 	edit.disabled = not _active and _selected_design_id().is_empty() and _selected_source_id().is_empty()
+	if ribbon.button(Ribbon.CMD_DRAW_DESIGN) != null:
+		ribbon.set_checked(Ribbon.CMD_DRAW_DESIGN, _draw.is_active())
+	var export := ribbon.button(Ribbon.CMD_EXPORT_CSV)
+	if export != null:
+		export.disabled = _active_or_selected_design().is_empty()
 
 
 ## The design the selection names: the selected design itself, or the design derived from the selected import; "" when there is none.

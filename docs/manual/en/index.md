@@ -55,6 +55,8 @@ COYPU. It does not change those files. Its own project file is `.coypub` (see
 11. [Keyboard](11-keyboard.md) — the four focus regions, moving between them with F6, and the keys of each one
 12. [Editing an alignment](12-editing-an-alignment.md) — making a design from an import, dragging PIs, the
     Inspector's values, keep chainage, undo
+13. [Starting a design](13-starting-a-design.md) — the four starts of a new project, project templates,
+    drawing a design, PIs and VPIs in CSV
 
 ---
 

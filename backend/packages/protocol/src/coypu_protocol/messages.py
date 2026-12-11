@@ -135,6 +135,7 @@ class AlignmentSummary(msgspec.Struct, frozen=True):
 class ProjectNewParams(msgspec.Struct, frozen=True):
     crs: str | None = None
     base_point: BasePointDTO | None = None
+    template: str | None = None  # a template's name (`template.list`, T-176): its CRS is the default
 
 
 class LockHolderDTO(msgspec.Struct, frozen=True):
@@ -1476,6 +1477,9 @@ class DesignEditResult(msgspec.Struct, frozen=True):
     keep_chainage: bool
     warnings: tuple[IssueDTO, ...] = ()
     warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
+    # The span of every alignment the command changed: the edited design's, then each derived track that was
+    # regenerated with it (T-178). Empty when nothing changed.
+    spans: tuple[SpanDTO, ...] = ()
 
 
 class DesignDeleteParams(msgspec.Struct, frozen=True):
@@ -1557,6 +1561,99 @@ class DesignGetResult(msgspec.Struct, frozen=True):
     pi_info: tuple[PIInfoDTO, ...]
     vpi_info: tuple[VPIInfoDTO, ...]
     issues: tuple[IssueDTO, ...] = ()
+    derived: DerivedDTO | None = None  # set for a derived parallel track (T-178)
+
+
+# --- derived parallel tracks (T-178, ADR 0015 §8) ---------------------------------------------------------
+
+
+class WideningRowDTO(msgspec.Struct, frozen=True):
+    max_radius_m: float  # the row applies to curves whose reference radius is at most this
+    e_m: float  # the widening added to the spacing in those curves
+
+
+class SpacingOverrideDTO(msgspec.Struct, frozen=True):
+    station_from: float  # reference stations [m]
+    station_to: float
+    d: float
+
+
+class CantOverrideDTO(msgspec.Struct, frozen=True):
+    pi_index: int
+    cant_mm: float
+
+
+class SpacingRuleDTO(msgspec.Struct, frozen=True):
+    """How far a derived track lies from its reference: `d` on straights, plus the widening of the row with
+    the smallest `max_radius_m` at or above a curve's reference radius. `overrides` (station ranges with their
+    own spacing) are refused for now. `cant` overrides the cant copied from the reference, per curve."""
+
+    d: float
+    widening: tuple[WideningRowDTO, ...] = ()
+    overrides: tuple[SpacingOverrideDTO, ...] = ()
+    cant: tuple[CantOverrideDTO, ...] = ()
+
+
+class DerivedDTO(msgspec.Struct, frozen=True):
+    """What a derived track follows. `reference_id` is None when its reference is not in the variant."""
+
+    reference_id: str | None
+    side: int  # +1 left of the reference's direction of travel, -1 right
+    rule: SpacingRuleDTO
+
+
+class DesignAddParallelParams(msgspec.Struct, frozen=True):
+    reference_id: str
+    side: int  # +1 left of the reference's direction of travel, -1 right
+    rule: SpacingRuleDTO | None = None  # required until templates give a default spacing
+    name: str | None = None  # None: the reference's name with the side
+
+
+class DesignAddParallelResult(msgspec.Struct, frozen=True):
+    design_id: str
+    revision: int
+    status: str
+    warnings: tuple[IssueDTO, ...] = ()
+    warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
+
+
+class DesignSetSpacingRuleParams(msgspec.Struct, frozen=True):
+    design_id: str
+    rule: SpacingRuleDTO
+
+
+class DesignSetSpacingRuleResult(msgspec.Struct, frozen=True):
+    design_id: str
+    revision: int
+    status: str
+    warnings: tuple[IssueDTO, ...] = ()
+    warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
+    spans: tuple[SpanDTO, ...] = ()  # the derived track's span, then each track derived from it
+
+
+class DesignDetachParams(msgspec.Struct, frozen=True):
+    design_id: str
+
+
+class DesignDetachResult(msgspec.Struct, frozen=True):
+    design_id: str
+    revision: int
+
+
+class DesignReferenceStationParams(msgspec.Struct, frozen=True):
+    design_id: str  # a derived track
+    stations: tuple[float, ...]  # the derived track's stations; the reference's when `inverse`
+    inverse: bool = False
+
+
+class DesignReferenceStationResult(msgspec.Struct, frozen=True):
+    """For each station, the station of the nearest point on the other track and the signed distance to it
+    (left of the other track's direction of travel positive)."""
+
+    design_id: str
+    reference_id: str
+    stations: tuple[float, ...]
+    offsets: tuple[float, ...]
 
 
 class DesignExportParams(msgspec.Struct, frozen=True):
@@ -1569,6 +1666,63 @@ class DesignExportResult(msgspec.Struct, frozen=True):
     path: str
     design_count: int
     station_equations: int
+    warnings: tuple[str, ...] = ()
+    warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
+
+
+# --- starting a design: templates, drawing and CSV (T-176) -------------------------------------------------
+
+
+class TemplateDTO(msgspec.Struct, frozen=True):
+    name: str  # the template's own name; the file's stem when the file does not load
+    mode: str  # "" when the file does not load
+    source: str  # "builtin" or "user"
+    file: str  # the file's name, without its folder
+    error: str | None = None  # "file:line:column: message" when the file does not load
+    crs: str | None = None  # "EPSG:<n>", the CRS a project made from it takes by default
+    tracks: int | None = None
+    description: str = ""
+
+
+class TemplateListResult(msgspec.Struct, frozen=True):
+    templates: tuple[TemplateDTO, ...] = ()
+
+
+class DesignCreateFromPointsParams(msgspec.Struct, frozen=True):
+    name: str
+    points: tuple[tuple[float, float], ...]  # (E, N) in the project CRS; the first and last are the ends
+    template: str | None = None  # None: the template the project was made from, if any
+
+
+class DesignImportCsvParams(msgspec.Struct, frozen=True):
+    design_id: str | None = None  # None: a new design
+    pis_path: str | None = None
+    vpis_path: str | None = None
+    keep_chainage: bool | None = None  # None: on for an existing or modified design, off for a new one
+
+
+class DesignImportCsvResult(msgspec.Struct, frozen=True):
+    design_id: str
+    revision: int
+    status: str
+    created: bool
+    pi_count: int
+    vpi_count: int
+    warnings: tuple[IssueDTO, ...] = ()
+    warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
+
+
+class DesignExportCsvParams(msgspec.Struct, frozen=True):
+    design_id: str
+    pis_path: str | None = None
+    vpis_path: str | None = None
+    order: str | None = None  # "EN" or "NE"; None: the project CRS's own axis order
+
+
+class DesignExportCsvResult(msgspec.Struct, frozen=True):
+    pis_path: str | None
+    vpis_path: str | None
+    order: str
     warnings: tuple[str, ...] = ()
     warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
 
@@ -1695,7 +1849,10 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
             "Open a new, empty project, optionally pinning its CRS and base point. A connection that joined "
             "the app's session is refused with `E_BUSY` while the project has unsaved changes: the app's "
             "project is then left as it was, so the app must save it first. The refusal is decided at the "
-            "request's turn in the session's write order."
+            "request's turn in the session's write order. With `template` (a name `template.list` gives), "
+            "the project records the template's text, name and SHA-256 in its `definition` table, and its "
+            "CRS defaults to the template's; an unknown or unreadable template is refused with "
+            "`E_BAD_PARAMS` and the current project stays."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=True,
@@ -3180,7 +3337,10 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
             "stays; it defaults on "
             "for an existing or modified design and off for a new one. The first edit of an existing "
             "design makes "
-            "it `modified`. The reply and `document.changed` carry the span before and after, and Δ."
+            "it `modified`. The reply and `document.changed` carry the span before and after, and Δ. "
+            "The tracks derived from the design are regenerated in the same command, so one undo restores "
+            "them all; `spans` names every changed alignment. An edit that a derived track cannot follow is "
+            "refused with its sentence. A derived track itself is refused: detach it to edit it."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=True,
@@ -3265,6 +3425,81 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
         errors=(ErrorCode.BAD_PARAMS, ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.NOT_FOUND),
     ),
     MethodSpec(
+        name="design.add_parallel",
+        summary=(
+            "Derive a parallel track from a design of the active variant (ADR 0015 §8): its straights "
+            "offset by the rule's spacing on `side` (+1 left, -1 right), its arcs concentric with the "
+            "reference's, widened by the rule, and its transitions of the same kinds solved to keep them "
+            "concentric. The profile and cant follow the reference. The new design is `new` and follows "
+            "its reference: an edit of the reference regenerates it. `rule` is required for now. A track "
+            "that cannot be built is refused with sentences naming its PIs."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=DesignAddParallelParams,
+        result=DesignAddParallelResult,
+        errors=(
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.NOT_FOUND,
+            ErrorCode.FORBIDDEN,
+            ErrorCode.INTERNAL,
+        ),
+    ),
+    MethodSpec(
+        name="design.set_spacing_rule",
+        summary=(
+            "Replace a derived track's spacing rule and regenerate it, with the tracks derived from it, in "
+            "one command. The reply's spans name every changed alignment. A rule the track cannot be built "
+            "with is refused with its sentences, and nothing changes."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=DesignSetSpacingRuleParams,
+        result=DesignSetSpacingRuleResult,
+        errors=(
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.NOT_FOUND,
+            ErrorCode.FORBIDDEN,
+            ErrorCode.INTERNAL,
+        ),
+    ),
+    MethodSpec(
+        name="design.detach",
+        summary=(
+            "Make a derived track an independent design: its geometry stays as it is, it can be edited, "
+            "and it no longer follows its reference. Undo attaches it again."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=DesignDetachParams,
+        result=DesignDetachResult,
+        errors=(
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.NOT_FOUND,
+            ErrorCode.FORBIDDEN,
+            ErrorCode.INTERNAL,
+        ),
+    ),
+    MethodSpec(
+        name="design.reference_station",
+        summary=(
+            "The station cross-reference of a derived track and its reference: for each of the derived "
+            "track's stations, the station of the nearest point on the reference and the signed distance "
+            "to it; with `inverse`, from the reference's stations to the derived track's. Read-only."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=DesignReferenceStationParams,
+        result=DesignReferenceStationResult,
+        errors=(ErrorCode.BAD_PARAMS, ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.NOT_FOUND),
+    ),
+    MethodSpec(
         name="design.export_landxml",
         summary=(
             "Write the evaluated alignments of the designs to a LandXML 1.2 file, with their chainage "
@@ -3285,6 +3520,95 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
             ErrorCode.NO_PROJECT,
             ErrorCode.NOT_FOUND,
             ErrorCode.CRS_REQUIRED,
+            ErrorCode.INTERNAL,
+            ErrorCode.BUSY,
+        ),
+        effects=("file_write",),
+    ),
+    MethodSpec(
+        name="template.list",
+        summary=(
+            "The project templates: the built-in ones, then the user's own from the per-user templates "
+            "folder, each with its name, mode, source (`builtin` or `user`), file name, default CRS and "
+            "number of tracks. A file that does not load is listed with its error, as "
+            "`file:line:column: message`, and does not stop the others."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=None,
+        result=TemplateListResult,
+        errors=(ErrorCode.NO_SESSION,),
+    ),
+    MethodSpec(
+        name="design.create_from_points",
+        summary=(
+            "Draw a new design through clicked points, as one command: the first and last points are the "
+            "ends and the others PIs, each with the radius and the transitions of the template's defaults, "
+            "the transition length from the template's rule at that radius. `template` defaults to the "
+            "template the project was made from; without one the PIs are angle points. The profile has a "
+            "VPI at each end only, at the ground height under the end point, or 0 where no terrain covers "
+            "it. An infeasible design is refused with its sentence, which names the PI, and nothing is "
+            "stored. The design is `new`."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=DesignCreateFromPointsParams,
+        result=DesignCreateResult,
+        errors=(
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.FORBIDDEN,
+            ErrorCode.INTERNAL,
+            ErrorCode.BUSY,
+        ),
+    ),
+    MethodSpec(
+        name="design.import_csv",
+        summary=(
+            "Read the PIs, the VPIs or both of a design from CSV files "
+            "(`docs/data-contracts/design-csv.md`), as one command with exact undo. Without `design_id` a "
+            "new design is made from `pis_path`, "
+            "with VPIs from `vpis_path` or a flat profile between its ends. With one, the PIs or the VPIs "
+            "it names are replaced. A missing value takes the existing design's value, then the default "
+            "of the project's template. `keep_chainage` keeps the design's chainage breaks; it defaults on "
+            "for an existing or modified design. A path is absolute and ends in `.csv`. A file with any "
+            "refused line is refused with `E_BAD_PARAMS`, one `file:line: message` per line, and nothing "
+            "changes; so is a file over 10 MiB or 100 000 lines, before it is parsed."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=DesignImportCsvParams,
+        result=DesignImportCsvResult,
+        errors=(
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.NOT_FOUND,
+            ErrorCode.FORBIDDEN,
+            ErrorCode.INTERNAL,
+            ErrorCode.BUSY,
+        ),
+    ),
+    MethodSpec(
+        name="design.export_csv",
+        summary=(
+            "Write a design's PIs, VPIs or both to CSV files (`docs/data-contracts/design-csv.md`): `,` "
+            "separators, `.` decimals, LF line ends, and every number as Python's `repr`, so that reading "
+            "the files back gives an equal design. `order` (EN or NE) defaults to the project CRS's own axis "
+            "order. Read-only: it changes no document state. A path is absolute, ends in `.csv`, lies in an "
+            "existing folder and outside the repository, and an existing file is replaced. What a CSV cannot "
+            "hold (explicit cant ramps, locks, a parabolic label) comes back as warnings."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=DesignExportCsvParams,
+        result=DesignExportCsvResult,
+        errors=(
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.NOT_FOUND,
             ErrorCode.INTERNAL,
             ErrorCode.BUSY,
         ),

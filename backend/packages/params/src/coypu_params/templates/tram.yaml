@@ -1,0 +1,24 @@
+# An example template shipped with COYPU Builder. Its values are round, plausible examples made up for
+# this file, not taken from any standard or rule book: check each one against the rules of your own
+# project before you design with it.
+schema: coypu/template/1
+name: tram
+description: Double-track tramway on standard gauge in a street.
+mode: light_rail_tram
+crs: 5514
+gauge_mm: 1435
+cant_base_mm: 1500
+tracks: 2
+track_spacing_m: 3.0
+widening:
+  - max_radius_m: 50
+    e_m: 0.3
+  - max_radius_m: 100
+    e_m: 0.15
+defaults:
+  transition: clothoid
+  transition_length: max(10 m, 0.1 * R)
+  radius: 100 m
+  vertical_radius: 1000 m
+  max_cant: 100 mm
+  design_speed: 50 km/h

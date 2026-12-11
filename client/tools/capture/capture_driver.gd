@@ -199,6 +199,8 @@ func _capture_all() -> void:
 		await _capture_shot(shot)
 	if _scenario.has_alignment_drag():
 		await _capture_alignment_drag()
+	if _scenario.has_design_start():
+		await _capture_design_start()
 	if _scenario.has_perf() and not perf_first:
 		await _record_perf(_scenario.perf, _main.playback())
 
@@ -222,7 +224,7 @@ func _save_round_trip() -> bool:
 ## failure and returns false.
 func _reopen_round_trip() -> bool:
 	var old := _main
-	await _shell.project_files().new_project()
+	await _shell.project_files().start_project({"start": ProjectFiles.START_EMPTY})
 	if not await _await_reloaded_main(old):
 		return false
 	old = _main
@@ -1373,7 +1375,7 @@ func _move_pointer(at: Vector2, from: Vector2) -> void:
 
 
 ## Coroutine. Saves the viewport as `name`.png in the output folder and records the saving as a check.
-func _shot_png(name: String) -> void:
+func _shot_png(name: String, check: String = "alignment_drag") -> void:
 	await RenderingServer.frame_post_draw
 	var image := get_viewport().get_texture().get_image()
 	var file := "%s.png" % name
@@ -1381,7 +1383,67 @@ func _shot_png(name: String) -> void:
 	if saved != OK:
 		_errors.append("%s: could not save %s (%s)" % [name, file, error_string(saved)])
 	_manifest_shots.append({"name": name, "file": file, "camera": "wayside", "ui": "visible", "source_boundaries": false, "attribution": ""})
-	_record_check("alignment_drag", name, saved == OK, {"file": file})
+	_record_check(check, name, saved == OK, {"file": file})
+
+
+## T-176: the design starts in each preset: the New project dialog with the templates `template.list` gives and the template start
+## chosen, the Draw design tool part-way through a drawing, and the CSV dialog for an import into the derived design and an export of it.
+## Nothing is created: the dialogs are dismissed and the drawing is cancelled.
+func _capture_design_start() -> void:
+	var block: Dictionary = _scenario.design_start
+	var editor: AlignmentEditor = _main.alignment_editor()
+	var design_id := await _derive_first_import(editor)
+	if design_id.is_empty():
+		_errors.append("design_start: no imported alignment could be derived into a design")
+		return
+	_shell.set_chrome_visible(true)
+	var listed := await Backend.request("template.list", {})
+	if listed.type != "res":
+		_errors.append("design_start: template.list was refused")
+		return
+	var templates: Array = listed.result.get("templates", [])
+	var files := _shell.project_files()
+	var camera_manager: CameraManager = _main.camera_manager()
+	for preset: String in block["presets"]:
+		_shell.apply_preset(StringName(preset))
+		Session.selection().select(SelectionState.KIND_ALIGNMENT, design_id)
+		await _frames(10)
+		var dialog := files.new_project_dialog()
+		dialog.set_templates(templates)
+		dialog.select_start(NewProjectDialog.START_TEMPLATE)
+		dialog.show_dialog()
+		await _frames(10)
+		await _shot_png("design_start_%s_new_project" % preset, "design_start")
+		dialog.dismiss()
+		await _frames(2)
+		camera_manager.fly_to(Vector3.ZERO)
+		var rig := camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
+		rig.set_view(_DRAG_VIEW_YAW, _DRAG_VIEW_PITCH, _DRAG_VIEW_DISTANCE_M)
+		if not await _await_still_camera(camera_manager.active_camera()):
+			_errors.append("design_start %s: the camera did not come to rest within %.0f s" % [preset, _DRAG_STILL_TIMEOUT_S])
+			return
+		editor.start_drawing()
+		var tool := editor.draw_tool()
+		var world_size := Vector2(_main.world_viewport().size)
+		for pair: Array in block["draw_points"]:
+			if not tool.place_at(Vector2(float(pair[0]) * world_size.x, float(pair[1]) * world_size.y)):
+				_errors.append("design_start %s: the point %s missed the drawing plane" % [preset, str(pair)])
+		await _frames(10)
+		_record_check("design_start", "design_start_%s_drawing" % preset, tool.point_count() == (block["draw_points"] as Array).size(),
+			{"points": tool.point_count(), "params": tool.request_params()})
+		await _shot_png("design_start_%s_drawing" % preset, "design_start")
+		tool.cancel()
+		await _frames(2)
+		var csv := editor.csv_dialog()
+		csv.open_import(design_id)
+		await _frames(10)
+		await _shot_png("design_start_%s_csv_import" % preset, "design_start")
+		csv.hide()
+		csv.open_export(design_id)
+		await _frames(10)
+		await _shot_png("design_start_%s_csv_export" % preset, "design_start")
+		csv.hide()
+		await _frames(2)
 
 
 func _send_button(button: MouseButton, pressed: bool, position: Vector2) -> void:

@@ -87,4 +87,4 @@ aplikace.
 
 ---
 
-Předchozí: [Klávesnice](11-keyboard.md) · [Obsah](index.md)
+Předchozí: [Klávesnice](11-keyboard.md) · [Obsah](index.md) · Další: [Začátek návrhu](13-starting-a-design.md)

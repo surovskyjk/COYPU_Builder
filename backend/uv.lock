@@ -412,12 +412,14 @@ name = "coypu-io-landxml"
 version = "0.1.0"
 source = { editable = "packages/io-landxml" }
 dependencies = [
+    { name = "coypu-design" },
     { name = "coypu-kernel" },
     { name = "numpy" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "coypu-design", editable = "packages/design" },
     { name = "coypu-kernel", editable = "packages/kernel" },
     { name = "numpy", specifier = ">=2.2" },
 ]
@@ -566,6 +568,7 @@ dependencies = [
     { name = "coypu-kernel" },
     { name = "coypu-kinematics" },
     { name = "coypu-model" },
+    { name = "coypu-params" },
     { name = "coypu-protocol" },
     { name = "msgspec" },
     { name = "numpy" },
@@ -589,6 +592,7 @@ requires-dist = [
     { name = "coypu-kernel", editable = "packages/kernel" },
     { name = "coypu-kinematics", editable = "packages/kinematics" },
     { name = "coypu-model", editable = "packages/model" },
+    { name = "coypu-params", editable = "packages/params" },
     { name = "coypu-protocol", editable = "packages/protocol" },
     { name = "msgspec", specifier = ">=0.19" },
     { name = "numpy", specifier = ">=2.2" },

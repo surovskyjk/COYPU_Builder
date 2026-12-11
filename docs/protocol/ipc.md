@@ -272,7 +272,7 @@ Cancel the request this connection sent under `job_id` (T-163). It is answered a
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
-Open a new, empty project, optionally pinning its CRS and base point. A connection that joined the app's session is refused with `E_BUSY` while the project has unsaved changes: the app's project is then left as it was, so the app must save it first. The refusal is decided at the request's turn in the session's write order.
+Open a new, empty project, optionally pinning its CRS and base point. A connection that joined the app's session is refused with `E_BUSY` while the project has unsaved changes: the app's project is then left as it was, so the app must save it first. The refusal is decided at the request's turn in the session's write order. With `template` (a name `template.list` gives), the project records the template's text, name and SHA-256 in its `definition` table, and its CRS defaults to the template's; an unknown or unreadable template is refused with `E_BAD_PARAMS` and the current project stays.
 
 **Params**
 
@@ -280,6 +280,7 @@ Open a new, empty project, optionally pinning its CRS and base point. A connecti
 |---|---|---|
 | `crs` | `str | None` | `None` |
 | `base_point` | `BasePointDTO | None` | `None` |
+| `template` | `str | None` | `None` |
 
 **Result**
 
@@ -1968,7 +1969,7 @@ Derive an alignment design from an imported alignment (ADR 0015 §7). On success
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
-Apply one edit to a design as one history entry (ADR 0013). A design with an error after the edit is refused with its sentence and nothing changes. Warnings are applied and returned. `keep_chainage` adds a chainage break at the span's end so the downstream displayed chainage stays; it defaults on for an existing or modified design and off for a new one. The first edit of an existing design makes it `modified`. The reply and `document.changed` carry the span before and after, and Δ.
+Apply one edit to a design as one history entry (ADR 0013). A design with an error after the edit is refused with its sentence and nothing changes. Warnings are applied and returned. `keep_chainage` adds a chainage break at the span's end so the downstream displayed chainage stays; it defaults on for an existing or modified design and off for a new one. The first edit of an existing design makes it `modified`. The reply and `document.changed` carry the span before and after, and Δ. The tracks derived from the design are regenerated in the same command, so one undo restores them all; `spans` names every changed alignment. An edit that a derived track cannot follow is refused with its sentence. A derived track itself is refused: detach it to edit it.
 
 **Params**
 
@@ -1989,6 +1990,7 @@ Apply one edit to a design as one history entry (ADR 0013). A design with an err
 | `keep_chainage` | `bool` | required |
 | `warnings` | `tuple[IssueDTO, ...]` | `()` |
 | `warning_refs` | `tuple[MessageRef, ...]` | `()` |
+| `spans` | `tuple[SpanDTO, ...]` | `()` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
 
@@ -2085,12 +2087,112 @@ A design with its derived values: each PI's position, deflection, tangent length
 | `pi_info` | `tuple[PIInfoDTO, ...]` | required |
 | `vpi_info` | `tuple[VPIInfoDTO, ...]` | required |
 | `issues` | `tuple[IssueDTO, ...]` | `()` |
+| `derived` | `DerivedDTO | None` | `None` |
 
 **Blobs**
 
 | Name | dtype | Shape | Description |
 |---|---|---|---|
 | `pi_position` | `<f4` | `(n, 3)` | Each PI's position in Godot axes relative to the project base point [m], one row per PI. |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
+
+### `design.add_parallel`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Derive a parallel track from a design of the active variant (ADR 0015 §8): its straights offset by the rule's spacing on `side` (+1 left, -1 right), its arcs concentric with the reference's, widened by the rule, and its transitions of the same kinds solved to keep them concentric. The profile and cant follow the reference. The new design is `new` and follows its reference: an edit of the reference regenerates it. `rule` is required for now. A track that cannot be built is refused with sentences naming its PIs.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `reference_id` | `str` | required |
+| `side` | `int` | required |
+| `rule` | `SpacingRuleDTO | None` | `None` |
+| `name` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+| `revision` | `int` | required |
+| `status` | `str` | required |
+| `warnings` | `tuple[IssueDTO, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `design.set_spacing_rule`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Replace a derived track's spacing rule and regenerate it, with the tracks derived from it, in one command. The reply's spans name every changed alignment. A rule the track cannot be built with is refused with its sentences, and nothing changes.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+| `rule` | `SpacingRuleDTO` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+| `revision` | `int` | required |
+| `status` | `str` | required |
+| `warnings` | `tuple[IssueDTO, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
+| `spans` | `tuple[SpanDTO, ...]` | `()` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `design.detach`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Make a derived track an independent design: its geometry stays as it is, it can be edited, and it no longer follows its reference. Undo attaches it again.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `design.reference_station`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The station cross-reference of a derived track and its reference: for each of the derived track's stations, the station of the nearest point on the reference and the signed distance to it; with `inverse`, from the reference's stations to the derived track's. Read-only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+| `stations` | `tuple[float, ...]` | required |
+| `inverse` | `bool` | `False` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+| `reference_id` | `str` | required |
+| `stations` | `tuple[float, ...]` | required |
+| `offsets` | `tuple[float, ...]` | required |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
 
@@ -2119,3 +2221,104 @@ Write the evaluated alignments of the designs to a LandXML 1.2 file, with their 
 | `warning_refs` | `tuple[MessageRef, ...]` | `()` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_CRS_REQUIRED`, `E_INTERNAL`, `E_BUSY`
+
+### `template.list`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The project templates: the built-in ones, then the user's own from the per-user templates folder, each with its name, mode, source (`builtin` or `user`), file name, default CRS and number of tracks. A file that does not load is listed with its error, as `file:line:column: message`, and does not stop the others.
+
+**Params**
+
+None.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `templates` | `tuple[TemplateDTO, ...]` | `()` |
+
+**Errors**: `E_NO_SESSION`
+
+### `design.create_from_points`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Draw a new design through clicked points, as one command: the first and last points are the ends and the others PIs, each with the radius and the transitions of the template's defaults, the transition length from the template's rule at that radius. `template` defaults to the template the project was made from; without one the PIs are angle points. The profile has a VPI at each end only, at the ground height under the end point, or 0 where no terrain covers it. An infeasible design is refused with its sentence, which names the PI, and nothing is stored. The design is `new`.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `name` | `str` | required |
+| `points` | `tuple[tuple[float, float], ...]` | required |
+| `template` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+| `revision` | `int` | required |
+| `status` | `str` | required |
+| `warnings` | `tuple[IssueDTO, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_FORBIDDEN`, `E_INTERNAL`, `E_BUSY`, `E_READ_ONLY`
+
+### `design.import_csv`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Read the PIs, the VPIs or both of a design from CSV files (`docs/data-contracts/design-csv.md`), as one command with exact undo. Without `design_id` a new design is made from `pis_path`, with VPIs from `vpis_path` or a flat profile between its ends. With one, the PIs or the VPIs it names are replaced. A missing value takes the existing design's value, then the default of the project's template. `keep_chainage` keeps the design's chainage breaks; it defaults on for an existing or modified design. A path is absolute and ends in `.csv`. A file with any refused line is refused with `E_BAD_PARAMS`, one `file:line: message` per line, and nothing changes; so is a file over 10 MiB or 100 000 lines, before it is parsed.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str | None` | `None` |
+| `pis_path` | `str | None` | `None` |
+| `vpis_path` | `str | None` | `None` |
+| `keep_chainage` | `bool | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+| `revision` | `int` | required |
+| `status` | `str` | required |
+| `created` | `bool` | required |
+| `pi_count` | `int` | required |
+| `vpi_count` | `int` | required |
+| `warnings` | `tuple[IssueDTO, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_BUSY`, `E_READ_ONLY`
+
+### `design.export_csv`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: `file_write`
+
+Write a design's PIs, VPIs or both to CSV files (`docs/data-contracts/design-csv.md`): `,` separators, `.` decimals, LF line ends, and every number as Python's `repr`, so that reading the files back gives an equal design. `order` (EN or NE) defaults to the project CRS's own axis order. Read-only: it changes no document state. A path is absolute, ends in `.csv`, lies in an existing folder and outside the repository, and an existing file is replaced. What a CSV cannot hold (explicit cant ramps, locks, a parabolic label) comes back as warnings.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+| `pis_path` | `str | None` | `None` |
+| `vpis_path` | `str | None` | `None` |
+| `order` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `pis_path` | `str | None` | required |
+| `vpis_path` | `str | None` | required |
+| `order` | `str` | required |
+| `warnings` | `tuple[str, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_INTERNAL`, `E_BUSY`

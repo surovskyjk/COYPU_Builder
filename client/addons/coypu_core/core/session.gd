@@ -85,6 +85,8 @@ var _provider_titles: Dictionary = {}
 var _pending_message := ""
 ## A status note the next shell shows once, after a reload that an assistant's change made (F70). Not a failure: no dialog.
 var _pending_status := ""
+## The first step of the next scene after a New project's start (T-176), see [method set_pending_start].
+var _pending_start: Dictionary = {}
 ## The `--project` of the command line, taken once per process (T-145 B). Null until first asked.
 var _startup_project: Variant = null
 
@@ -275,6 +277,18 @@ func take_pending_status() -> String:
 	var text := _pending_status
 	_pending_status = ""
 	return text
+
+
+## What the next scene does first after a New project's start (T-176): `{"kind": "draw"}` opens the Draw design tool,
+## `{"kind": "edit", "design_id": id}` selects that design and edits it. Taken once; empty when there is nothing to do.
+func set_pending_start(start: Dictionary) -> void:
+	_pending_start = start.duplicate()
+
+
+func take_pending_start() -> Dictionary:
+	var start := _pending_start
+	_pending_start = {}
+	return start
 
 
 ## The `--project` of the command line, returned the first time only (T-145 B): a scene reload must not open it again.

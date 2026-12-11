@@ -27,6 +27,7 @@ import msgspec
 import numpy as np
 from pyproj.exceptions import ProjError
 
+from coypu_design.alignment import parallel
 from coypu_design.earthworks import (
     FLAG_NO_GROUND,
     FormationTemplate,
@@ -37,7 +38,7 @@ from coypu_design.earthworks import (
     station_grid,
 )
 from coypu_document import cache as provider_cache
-from coypu_document import coypub, design_tables, migrations, props, recorder, variants
+from coypu_document import coypub, definitions, design_tables, migrations, props, recorder, variants
 from coypu_document import lock as project_lock
 from coypu_document import store as project_store
 from coypu_document.coypub import StageRecord, VariantRecord
@@ -107,6 +108,8 @@ from coypu_io_gis.sources.runner import (
 )
 from coypu_io_gis.terrain import register_builtin_readers
 from coypu_io_gis.vector import register_vector_readers
+from coypu_io_landxml import design_csv
+from coypu_io_landxml.design_csv import PiRow, VpiRow
 from coypu_io_landxml.reader import LandXmlAlignment, read_landxml, to_alignment
 from coypu_io_mesh import buildings as mesh_buildings  # noqa: F401 (registers the BUILDINGS builder)
 from coypu_io_mesh import vegetation as mesh_vegetation  # noqa: F401 (registers the VEGETATION builder)
@@ -193,12 +196,18 @@ from coypu_protocol.messages import (
     CrsSearchEntryDTO,
     CrsSearchParams,
     CrsSearchResult,
+    DesignCreateFromPointsParams,
+    DesignExportCsvParams,
+    DesignExportCsvResult,
     DesignExportParams,
     DesignExportResult,
     DesignGetParams,
     DesignGetResult,
+    DesignImportCsvParams,
     DesignPreviewParams,
     DesignPreviewResult,
+    DesignReferenceStationParams,
+    DesignReferenceStationResult,
     EntityIdsResult,
     EntityPropsResult,
     EntityPropsSchemaParams,
@@ -275,6 +284,7 @@ from coypu_protocol.messages import (
     StageReorderParams,
     StageUpdateParams,
     StopDTO,
+    TemplateListResult,
     TerrainTileInfo,
     TerrainTileParams,
     TerrainTileResult,
@@ -303,7 +313,7 @@ from coypu_protocol.messages import (
     ViewCaptureResult,
     ViewCaptureResultParams,
 )
-from coypu_server import commands, design_commands, design_views, steps
+from coypu_server import commands, design_commands, design_start, design_views, steps
 from coypu_server.commands import CommandOutcome
 from coypu_server.context import (
     ALIGNMENT_KINDS,
@@ -676,10 +686,16 @@ def _replace_project(session: Session, project: ProjectState, pinned: tuple[Impo
 
 
 def handle_project_new(session: Session, params: dict[str, Any] | None) -> HandlerResult:
-    """A new project with a working copy of its own, written fresh (T-166 B1). Its store holds the copy."""
+    """A new project with a working copy of its own, written fresh (T-166 B1). Its store holds the copy. With
+    a template (T-176), the copy's `definition` table records the template, and the CRS defaults to its."""
     _require_hello(session)
     req = _convert(params, ProjectNewParams)
-    crs = ProjectCRS(req.crs) if req.crs else None
+    template = design_start.named_template(req.template) if req.template is not None else None
+    crs_text = req.crs
+    if not crs_text and template is not None and template.template is not None:
+        epsg = template.template.crs_epsg
+        crs_text = None if epsg is None else f"EPSG:{epsg}"
+    crs = ProjectCRS(crs_text) if crs_text else None
     base = (
         BasePoint(req.base_point.easting, req.base_point.northing, req.base_point.height)
         if req.base_point is not None
@@ -691,7 +707,10 @@ def handle_project_new(session: Session, params: dict[str, Any] | None) -> Handl
     try:
         document = _document_of(project, project.name)
         project.working = WorkingCopy.fresh(store.root, document, project.created_at)
+        if template is not None:
+            definitions.write_definition(project.working.open(), template.record())
     except BaseException:
+        release_working(project)
         store.discard()
         raise
     project.store = store
@@ -5185,8 +5204,42 @@ def handle_design_get(session: Session, params: dict[str, Any] | None) -> Handle
         pi_info=tuple(pi_info),
         vpi_info=tuple(design_views.vpi_details(evaluation)),
         issues=tuple(design_commands.issue_dto(item) for item in evaluation.warnings),
+        derived=design_commands.derived_dto(project, entry),
     )
     return msgspec.to_builtins(reply), {"pi_position": positions}
+
+
+REFERENCE_STATIONS_MAX = 65536  # stations per design.reference_station call
+
+
+def handle_design_reference_station(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """The station cross-reference of a derived track and its reference (T-178): each station of one, mapped
+    to the station of the nearest point on the other, with the signed distance to it. Computed on the two
+    tracks' evaluated alignments, the ones their frame tables are baked from."""
+    project = _require_project(session)
+    req = _convert(params, DesignReferenceStationParams)
+    entry = design_commands.derived_entry_of(project, req.design_id)
+    reference = design_commands.reference_of(project, entry)
+    if reference is None:
+        raise ProtocolError(ErrorCode.NOT_FOUND, f"'{entry.design.name}' has lost its reference")
+    if len(req.stations) > REFERENCE_STATIONS_MAX:
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS, f"at most {REFERENCE_STATIONS_MAX} stations can be mapped at once"
+        )
+    stations = np.asarray(req.stations, dtype=np.float64)
+    if not np.all(np.isfinite(stations)):
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "every station must be a finite number")
+    derived = evaluation_of(project.evaluations, req.design_id, entry.design).alignment.horizontal
+    base = evaluation_of(project.evaluations, reference.row.id, reference.design).alignment.horizontal
+    source, target = (base, derived) if req.inverse else (derived, base)
+    mapped, offsets = parallel.cross_stations(source, target, stations)
+    reply = DesignReferenceStationResult(
+        design_id=req.design_id,
+        reference_id=reference.row.id,
+        stations=tuple(float(s) for s in mapped),
+        offsets=tuple(float(y) for y in offsets),
+    )
+    return msgspec.to_builtins(reply), {}
 
 
 def _refusal_issue(edit: Any, sentence: str) -> IssueDTO:
@@ -5205,6 +5258,7 @@ def _preview_work(project: ProjectState, req: DesignPreviewParams, base: BasePoi
     changed (ADR 0015 §8). A refused edit answers with its issue and no ghost."""
     entry = design_commands.entry_of(project, req.design_id)
     try:
+        design_commands.refuse_derived_edit(project, entry)
         evaluation = evaluation_of(project.evaluations, req.design_id, entry.design)
         result = design_commands.apply_edit(entry.design, req.edit, evaluation)
     except ProtocolError as exc:
@@ -5290,6 +5344,135 @@ async def handle_design_export(session: Session, params: dict[str, Any] | None) 
     return msgspec.to_builtins(reply), {}
 
 
+# --- starting a design: templates, drawing and CSV (T-176) -------------------------------------------------
+
+
+def handle_template_list(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """The built-in templates and the user's own, each with its load error when it has one."""
+    _require_hello(session)
+    entries = tuple(design_start.template_dto(entry) for entry in design_start.templates.list_templates())
+    return msgspec.to_builtins(TemplateListResult(templates=entries)), {}
+
+
+async def _ground_heights(session: Session, project: ProjectState, points: Sequence[tuple[float, float]]):
+    """The bare-ground height under each point, 0 where no terrain covers it or the project has none."""
+    if not points:
+        return ()
+    if not _terrain_snapshot(project):
+        return tuple(0.0 for _ in points)
+    cache = await _ensure_terrain(session, project)
+    stack = cache.stack
+    if stack is None or not stack.surfaces:
+        return tuple(0.0 for _ in points)
+    east = np.array([point[0] for point in points], dtype=np.float64)
+    north = np.array([point[1] for point in points], dtype=np.float64)
+    heights, _ = stack.heights_and_source(east, north, bare_ground=True)
+    return tuple(float(h) if math.isfinite(float(h)) else 0.0 for h in heights)
+
+
+async def handle_design_create_from_points(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """A design drawn through clicked points (T-176, contract item 3), as one command."""
+    project = _require_project(session)
+    req = _convert(params, DesignCreateFromPointsParams)
+    for e, n in req.points:
+        if not (math.isfinite(e) and math.isfinite(n)):
+            raise ProtocolError(ErrorCode.BAD_PARAMS, "every point needs finite coordinates")
+    template = design_start.template_for(project, req.template)
+    ends = [req.points[0], req.points[-1]] if len(req.points) >= 2 else []
+    heights = await _ground_heights(session, project, ends)
+    request = design_start.DrawRequest(req, template, (heights[0], heights[1]) if heights else (0.0, 0.0))
+    command = commands.COMMANDS["design.create_from_points"]
+    return commands.run(session, project, command, request, params, _snapshot), {}
+
+
+async def handle_design_import_csv(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """The PIs and VPIs of a design from CSV files (T-176, contract item 6). The files are read and checked
+    off the event loop, then the change runs as one command."""
+    project = _require_project(session)
+    req = _convert(params, DesignImportCsvParams)
+    if req.pis_path is None and req.vpis_path is None:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "give pis_path, vpis_path or both")
+    if req.design_id is None and req.pis_path is None:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "a new design needs pis_path")
+    if req.design_id is not None:
+        design_commands.entry_of(project, req.design_id)
+    paths_in = {
+        field: design_start.csv_path(raw, field)
+        for field, raw in (("pis_path", req.pis_path), ("vpis_path", req.vpis_path))
+        if raw is not None
+    }
+    for path in paths_in.values():
+        if not path.is_file():
+            raise ProtocolError(ErrorCode.NOT_FOUND, f"no such file: {path}")
+    crs = project.crs
+
+    def read() -> tuple[tuple[PiRow, ...] | None, tuple[VpiRow, ...] | None]:
+        pis_rows = design_csv.read_pis_csv(paths_in["pis_path"], crs=crs) if "pis_path" in paths_in else None
+        vpis_rows = design_csv.read_vpis_csv(paths_in["vpis_path"]) if "vpis_path" in paths_in else None
+        return pis_rows, vpis_rows
+
+    try:
+        pis_rows, vpis_rows = await _offload(session, read)
+    except design_csv.DesignCsvError as exc:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from None
+    except OSError as exc:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"the file cannot be read: {exc.strerror}") from None
+    template = design_start.template_for(project, None)
+    ends: list[tuple[float, float]] = []
+    if req.design_id is None and vpis_rows is None and pis_rows:
+        ends = [(pis_rows[0].e, pis_rows[0].n), (pis_rows[-1].e, pis_rows[-1].n)]
+    heights = await _ground_heights(session, project, ends)
+    name = design_start.name_of(paths_in.get("pis_path") or paths_in["vpis_path"])
+    request = design_start.CsvImportRequest(
+        req, pis_rows, vpis_rows, template, (heights[0], heights[1]) if heights else (0.0, 0.0), name
+    )
+    command = commands.COMMANDS["design.import_csv"]
+    return commands.run(session, project, command, request, params, _snapshot), {}
+
+
+async def handle_design_export_csv(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """A design's PIs and VPIs as CSV files (T-176, contract item 6). Read-only. Each file is written as
+    `project.save` writes one: absolute, outside the repository, in an existing folder."""
+    project = _require_project(session)
+    req = _convert(params, DesignExportCsvParams)
+    if req.pis_path is None and req.vpis_path is None:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "give pis_path, vpis_path or both")
+    if req.order is not None and req.order not in design_csv.ORDERS:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"order must be EN or NE, got '{req.order}'")
+    entry = design_commands.entry_of(project, req.design_id)
+    targets: dict[str, Path] = {}
+    for field, raw in (("pis_path", req.pis_path), ("vpis_path", req.vpis_path)):
+        if raw is None:
+            continue
+        path = _checked_output_path(str(design_start.csv_path(raw, field)))
+        if not path.parent.is_dir():
+            raise ProtocolError(ErrorCode.BAD_PARAMS, f"the folder of '{path}' does not exist")
+        targets[field] = path
+    order = req.order or design_csv.native_order(project.crs)
+    design = entry.design
+    crs = project.crs
+
+    def work() -> tuple[str, ...]:
+        warnings: list[str] = []
+        if "pis_path" in targets:
+            warnings += design_csv.write_pis_csv(targets["pis_path"], design, crs=crs, order=order)
+        if "vpis_path" in targets:
+            warnings += design_csv.write_vpis_csv(targets["vpis_path"], design)
+        return tuple(warnings)
+
+    try:
+        warnings = await _offload(session, work)
+    except (OSError, ValueError) as exc:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
+    reply = DesignExportCsvResult(
+        pis_path=str(targets["pis_path"]) if "pis_path" in targets else None,
+        vpis_path=str(targets["vpis_path"]) if "vpis_path" in targets else None,
+        order=order,
+        warnings=warnings,
+    )
+    return msgspec.to_builtins(reply), {}
+
+
 DISPATCH: dict[str, Handler] = {
     "session.hello": handle_session_hello,
     "session.ping": handle_session_ping,
@@ -5358,7 +5541,15 @@ DISPATCH: dict[str, Handler] = {
     "design.derive": _command_handler("design.derive"),
     "design.edit": _command_handler("design.edit"),
     "design.delete": _command_handler("design.delete"),
+    "design.add_parallel": _command_handler("design.add_parallel"),
+    "design.set_spacing_rule": _command_handler("design.set_spacing_rule"),
+    "design.detach": _command_handler("design.detach"),
+    "design.reference_station": handle_design_reference_station,
     "design.preview": handle_design_preview,
     "design.get": handle_design_get,
     "design.export_landxml": handle_design_export,
+    "template.list": handle_template_list,
+    "design.create_from_points": handle_design_create_from_points,
+    "design.import_csv": handle_design_import_csv,
+    "design.export_csv": handle_design_export_csv,
 }

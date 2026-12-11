@@ -1,0 +1,18 @@
+# An example template shipped with COYPU Builder. Its values are round, plausible examples made up for
+# this file, not taken from any standard or rule book: check each one against the rules of your own
+# project before you design with it.
+schema: coypu/template/1
+name: heavy_rail_single
+description: Single-track heavy rail on standard gauge.
+mode: heavy_rail
+crs: 5514
+gauge_mm: 1435
+cant_base_mm: 1500
+tracks: 1
+defaults:
+  transition: clothoid
+  transition_length: max(40 m, 0.05 * R)
+  radius: 1000 m
+  vertical_radius: 10000 m
+  max_cant: 150 mm
+  design_speed: 120 km/h

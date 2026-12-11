@@ -62,7 +62,7 @@ const LUMA_STD_MIN := 0.005
 const LUMA_MEAN_MIN := 0.05
 const LUMA_MEAN_MAX := 0.95
 
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "round_trip", "alignment_drag"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "round_trip", "alignment_drag", "design_start"]
 ## The keys of a `round_trip` block (T-145 B).
 const _ROUND_TRIP_KEYS: Array[String] = ["reopen_before"]
 const _SHOT_KEYS: Array[String] = [
@@ -106,6 +106,9 @@ var round_trip: Dictionary = {}
 
 ## T-174 round 2: the alignment drag (see [method _read_alignment_drag]); empty when the file has none.
 var alignment_drag: Dictionary = {}
+
+## T-176: the design starts (see [method _read_design_start]); empty when the file has none.
+var design_start: Dictionary = {}
 
 var _errors := PackedStringArray()
 
@@ -230,6 +233,10 @@ func has_alignment_drag() -> bool:
 	return not alignment_drag.is_empty()
 
 
+func has_design_start() -> bool:
+	return not design_start.is_empty()
+
+
 ## Checks that depend on what the project turned out to contain. Returns the new errors (also appended to
 ## [method errors]): any `time_s`, `between_stops` or timeline pointer, or the cab camera, without a run, and any `time_s` beyond the
 ## run's duration. The driver stops before the first shot when there is one, so no shot touches a missing playback.
@@ -345,6 +352,12 @@ func _read(root: Dictionary) -> void:
 			_read_alignment_drag(root["alignment_drag"] as Dictionary)
 		else:
 			_errors.append("alignment_drag must be an object")
+
+	if root.has("design_start"):
+		if root["design_start"] is Dictionary:
+			_read_design_start(root["design_start"] as Dictionary)
+		else:
+			_errors.append("design_start must be an object")
 
 	if root.has("round_trip"):
 		_read_round_trip(root["round_trip"])
@@ -821,6 +834,7 @@ func _read_camera(label: String, raw: Dictionary) -> String:
 ## T-174 round 2: the tabs a shot can show on the ribbon (ribbon.gd: Home and Construct).
 const RIBBON_TABS: Array[String] = ["home", "construct"]
 const _ALIGNMENT_DRAG_KEYS: Array[String] = ["presets", "pi_index", "duration_s", "path_m", "normal_s"]
+const _DESIGN_START_KEYS: Array[String] = ["presets", "draw_points"]
 
 
 ## T-174 round 2: a shot shows one ribbon tab. It needs the visible shell, since the ribbon is part of it.
@@ -897,6 +911,40 @@ func _read_alignment_drag(raw: Dictionary) -> void:
 		elif normal != null:
 			block["normal_s"] = normal
 	alignment_drag = block
+
+
+## T-176: the design starts of the capture, in each preset: the New project dialog with the template start chosen, the Draw design
+## tool with `draw_points` placed (fractions [x, y] of the 3D view, at least two), and the CSV dialog for an import into and an
+## export of a design derived from the first imported alignment.
+func _read_design_start(raw: Dictionary) -> void:
+	_reject_unknown_keys("design_start", raw, _DESIGN_START_KEYS)
+	var block := {"presets": PRESETS.duplicate(), "draw_points": [[0.3, 0.6], [0.45, 0.4], [0.6, 0.55], [0.72, 0.35]]}
+	if raw.has("presets"):
+		var presets: Array[String] = []
+		if raw["presets"] is Array and not (raw["presets"] as Array).is_empty():
+			for preset: Variant in raw["presets"]:
+				if preset is String and PRESETS.has(preset):
+					presets.append(preset)
+				else:
+					_errors.append("design_start: presets must name %s, got %s" % [", ".join(PRESETS), JSON.stringify(preset)])
+		else:
+			_errors.append("design_start: presets must be a non-empty array")
+		block["presets"] = presets
+	if raw.has("draw_points"):
+		var points: Array = []
+		if not (raw["draw_points"] is Array) or (raw["draw_points"] as Array).size() < 2:
+			_errors.append("design_start: draw_points must be a list of at least two [x, y] fractions")
+		else:
+			for pair: Variant in raw["draw_points"]:
+				if not (pair is Array) or (pair as Array).size() != 2:
+					_errors.append("design_start: each draw_points entry must be [x, y], got %s" % JSON.stringify(pair))
+					continue
+				var x: Variant = _fraction("design_start: draw_points x", (pair as Array)[0])
+				var y: Variant = _fraction("design_start: draw_points y", (pair as Array)[1])
+				if x != null and y != null:
+					points.append([x, y])
+		block["draw_points"] = points
+	design_start = block
 
 
 func _reject_unknown_keys(label: String, raw: Dictionary, allowed: Array[String]) -> void:

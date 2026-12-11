@@ -1246,3 +1246,31 @@ func test_the_alignment_drag_block_reads_its_path_and_defaults_and_states_its_er
 		Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "alignment_drag": {"path_m": [[0, 0], [1, 1]]}}'),
 		"duration_s is required"
 	)
+
+
+## T-176: the design-start block reads its presets and drawing points with defaults, and states its errors.
+func test_the_design_start_block_reads_its_points_and_defaults_and_states_its_errors() -> void:
+	var valid := Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "design_start": {}}')
+	assert_bool(valid.has_design_start()).is_true()
+	assert_str(str(valid.design_start["presets"])).is_equal(str(["engineering", "sandbox"]))
+	assert_int((valid.design_start["draw_points"] as Array).size()).is_greater_equal(2)
+	for message: String in valid.errors():
+		assert_bool(message.contains("design_start")).append_failure_message("unexpected error: %s" % message).is_false()
+	var chosen := Scenario.parse(
+		'{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "design_start": {"presets": ["sandbox"], "draw_points": [[0.1, 0.2], [0.3, 0.4]]}}'
+	)
+	assert_str(str(chosen.design_start["presets"])).is_equal(str(["sandbox"]))
+	assert_str(str(chosen.design_start["draw_points"])).is_equal(str([[0.1, 0.2], [0.3, 0.4]]))
+	assert_bool(Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}]}').has_design_start()).is_false()
+	var bad := Scenario.parse(
+		'{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "design_start": {"presets": ["cab"], "draw_points": [[1.5, 0.2], [0.3]], "extra": 1}}'
+	)
+	_assert_error_mentions(bad, "presets must name")
+	_assert_error_mentions(bad, "draw_points x must be between 0 and 1")
+	_assert_error_mentions(bad, "each draw_points entry must be [x, y]")
+	_assert_error_mentions(bad, "unknown key 'extra'")
+	_assert_error_mentions(
+		Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "design_start": {"draw_points": [[0.1, 0.2]]}}'),
+		"draw_points must be a list of at least two"
+	)
+	_assert_error_mentions(Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "design_start": 3}'), "design_start must be an object")

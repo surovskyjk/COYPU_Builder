@@ -4,7 +4,7 @@ name = "coypu-io-landxml"
 version = "0.1.0"
 description = "LandXML reader and the coordinate-token dialects."
 requires-python = ">=3.13,<3.14"
-dependencies = ["numpy>=2.2", "coypu-kernel"]
+dependencies = ["numpy>=2.2", "coypu-kernel", "coypu-design"]
 
 [build-system]
 requires = ["hatchling>=1.27"]
@@ -15,6 +15,7 @@ packages = ["src/coypu_io_landxml"]
 
 [tool.uv.sources]
 coypu-kernel = { workspace = true }
+coypu-design = { workspace = true }
 
 [tool.coypu]
 import_name = "coypu_io_landxml"

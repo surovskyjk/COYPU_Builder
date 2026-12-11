@@ -72,6 +72,12 @@ func from_godot(local: Vector3) -> Vector3:
 	return Vector3(easting, northing, height)
 
 
+## The plan position (E, N) of the Godot point (`x`, any height, `z`), in 64-bit floats (T-176): the Draw design tool keeps
+## a clicked point in 64 bits from the pick to the request, so no [Vector3] narrows it on the way.
+func plan_of(x: float, z: float) -> PackedFloat64Array:
+	return PackedFloat64Array([x + _base_easting, _base_northing - z])
+
+
 ## Domain frame columns -> Godot Basis, columns (right, up, back); -Z is the tangent.
 func basis_from_frame(tangent: Vector3, left: Vector3, up: Vector3) -> Basis:
 	var right := -_vector_to_godot(left)
