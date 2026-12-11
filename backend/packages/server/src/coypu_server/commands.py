@@ -560,6 +560,32 @@ def history_summaries(project: ProjectState) -> tuple[history.Summary, ...]:
         conn.close()
 
 
+def history_page(
+    project: ProjectState, before_seq: int | None, limit: int
+) -> tuple[tuple[history.PageEntry, ...], int]:
+    """One page of the journal's listing and the journal's length (T-182): never a change set."""
+    working = _working(project)
+    conn = working.connect()
+    try:
+        return history.page(conn, before_seq, limit), history.count(conn)
+    finally:
+        conn.close()
+
+
+def entries_between(project: ProjectState, low: int, high: int) -> tuple[history.Entry, ...]:
+    """The journal's entries with `low < seq <= high`, oldest first, read in one connection (T-182)."""
+    working = _working(project)
+    conn = working.connect()
+    try:
+        read = (history.get(conn, seq) for seq in range(low + 1, high + 1))
+        found = tuple(entry for entry in read if entry is not None)
+    finally:
+        conn.close()
+    if len(found) != high - low:
+        raise ProtocolError(ErrorCode.INTERNAL, f"the history has no entries {low + 1} to {high}")
+    return found
+
+
 def entry_at(project: ProjectState, seq: int) -> history.Entry:
     """The journal entry `seq`, read from the working copy; ProtocolError when the journal has no such
     entry."""

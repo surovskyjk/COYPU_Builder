@@ -23,7 +23,8 @@
   A scenario that names ${COYPU_DATA} gets a copy with the variable expanded from the environment, in a temporary
   folder that is deleted afterwards. A scenario that names ${COYPU_CAPTURE_SAMPLES} gets the synthetic import samples
   (tools/write_import_samples.py) written to a temporary folder, which is set as that variable for the run and deleted
-  afterwards.
+  afterwards; a scenario whose project is ${COYPU_CAPTURE_SAMPLES}/history_variants.coypub also gets that project
+  (tools/write_history_sample.py) in the same folder.
 .PARAMETER Scenario
   A scenario name (client/tools/capture/scenarios/<name>.json) or a path to a scenario file.
 .PARAMETER Out
@@ -196,6 +197,11 @@ if ($scenarioText.Contains('${COYPU_CAPTURE_SAMPLES}')) {
         $uv = Find-Uv
         & $uv run --no-sync --directory (Join-Path $root "backend") python -X utf8 (Join-Path $root "tools\write_import_samples.py") $samplesDir
         if ($LASTEXITCODE -ne 0) { throw "write_import_samples.py failed (exit $LASTEXITCODE)" }
+        # T-182: the history and variants project, built through the backend, for a scenario that opens it.
+        if ($scenarioText.Contains('${COYPU_CAPTURE_SAMPLES}/history_variants.coypub')) {
+            & $uv run --no-sync --directory (Join-Path $root "backend") python -X utf8 (Join-Path $root "tools\write_history_sample.py") $samplesDir
+            if ($LASTEXITCODE -ne 0) { throw "write_history_sample.py failed (exit $LASTEXITCODE)" }
+        }
     } catch {
         Remove-Item -LiteralPath $samplesDir -Recurse -Force -ErrorAction SilentlyContinue
         throw
@@ -204,6 +210,8 @@ if ($scenarioText.Contains('${COYPU_CAPTURE_SAMPLES}')) {
 }
 
 $argList = @("--path", (Quote $client), "--resolution", ("{0}x{1}" -f $resolution[0], $resolution[1]), "--")
+# T-182: a project in the samples folder (`${COYPU_CAPTURE_SAMPLES}/...`) is opened from there.
+if ($project -and $samplesDir) { $project = $project.Replace('${COYPU_CAPTURE_SAMPLES}', $samplesDir) }
 if ($project) {
     $projectPath = if ([System.IO.Path]::IsPathRooted($project)) { $project } else { Join-Path $root $project }
     $argList += @("--project", (Quote $projectPath))

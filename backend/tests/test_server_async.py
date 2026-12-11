@@ -386,6 +386,7 @@ def test_the_method_registry_says_what_changes_state_and_what_can_be_busy():
         "design.detach",
         "history.undo",
         "history.redo",
+        "history.goto",
         "entity.set_props",
         "entity.set_stage",
         "entity.set_status",

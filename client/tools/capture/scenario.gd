@@ -15,10 +15,10 @@ const UI_MODES: Array[String] = ["hidden", "visible"]
 const PRESETS: Array[String] = ["engineering", "sandbox"]
 const DIALOGS: Array[String] = [
 	"envelope_export", "settings", "data_sources", "import", "recent_menu", "unsaved_changes", "opening", "remove_source",
-	"view_mode_menu",
+	"view_mode_menu", "variants", "compare", "stages",
 ]
-## T-137 B: the bottom slot's tabs a shot can select (`bottom_tab`), as [method UiShell.select_bottom_tab] names them.
-const BOTTOM_TABS: Array[String] = ["timeline", "profile"]
+## T-137 B: the bottom slot's tabs a shot can select (`bottom_tab`), as [method UiShell.select_bottom_tab] names them (T-182: History).
+const BOTTOM_TABS: Array[String] = ["timeline", "profile", "history"]
 ## T-162: the focus regions a shot can focus (`focus`), as [method UiShell.focus_regions] names them. The bottom region is the timeline bar's.
 const FOCUS_REGIONS: Array[String] = ["view", "layers", "inspector", "bottom"]
 ## T-136 Part C2: the steps of an `import_dialog` block, and the keys each part of it takes.

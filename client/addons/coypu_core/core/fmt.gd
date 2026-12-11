@@ -6,6 +6,8 @@ extends RefCounted
 
 const GROUP_SEPARATOR := " "
 const COMMA_LANGUAGES := ["cs", "sk", "de", "fr", "pl", "ru", "es", "it", "nl", "pt"]
+## The `bias_minutes` of [method local_time] that means the system's own offset from UTC.
+const SYSTEM_BIAS := -100000
 
 static var _separator_override := ""
 
@@ -80,3 +82,15 @@ static func count(amount: int, grouped := false) -> String:
 			text += GROUP_SEPARATOR
 		text += digits[index]
 	return "-" + text if amount < 0 else text
+
+
+## An ISO 8601 UTC time as the user's local date and time to the minute (T-182): local_time("2026-12-10T13:05:00+00:00", 60) is
+## "2026-12-10 14:05". `bias_minutes` is the offset from UTC (a test's hook); left out, the system's own is used. A text that is not
+## such a time is returned as it is.
+static func local_time(iso: String, bias_minutes: int = SYSTEM_BIAS) -> String:
+	if iso.length() < 19 or iso[4] != "-" or iso[10] != "T":
+		return iso
+	var unix := Time.get_unix_time_from_datetime_string(iso.substr(0, 19))
+	var bias := int(Time.get_time_zone_from_system().get("bias", 0)) if bias_minutes == SYSTEM_BIAS else bias_minutes
+	var local := Time.get_datetime_dict_from_unix_time(unix + bias * 60)
+	return "%04d-%02d-%02d %02d:%02d" % [local["year"], local["month"], local["day"], local["hour"], local["minute"]]

@@ -161,6 +161,7 @@ from coypu_model.sources import (
 from coypu_protocol import PROTOCOL_VERSION
 from coypu_protocol.codec import encode_frame, frame_size
 from coypu_protocol.messages import (
+    HISTORY_PAGE_MAX,
     READ_ONLY_EXEMPT,
     AlignmentEnvelopeParams,
     AlignmentEnvelopeResult,
@@ -178,6 +179,7 @@ from coypu_protocol.messages import (
     CatalogueVehiclesResult,
     ChangedObjectDTO,
     ChangeReportWire,
+    CompareObjectDTO,
     ContextFeatureInfo,
     ContextMeshParams,
     ContextMeshResult,
@@ -204,10 +206,12 @@ from coypu_protocol.messages import (
     DesignGetParams,
     DesignGetResult,
     DesignImportCsvParams,
+    DesignObjectDTO,
     DesignPreviewParams,
     DesignPreviewResult,
     DesignReferenceStationParams,
     DesignReferenceStationResult,
+    EntityGetParams,
     EntityIdsResult,
     EntityPropsResult,
     EntityPropsSchemaParams,
@@ -221,6 +225,8 @@ from coypu_protocol.messages import (
     GroundProfileParams,
     GroundProfileResult,
     HistoryEntryDTO,
+    HistoryGotoParams,
+    HistoryListParams,
     HistoryListResult,
     HistoryStepResult,
     IdResult,
@@ -740,6 +746,7 @@ UNMARKED_METHODS = frozenset(
         "project.save",
         "history.undo",
         "history.redo",
+        "history.goto",
         "variant.activate",
     }
 )
@@ -916,6 +923,70 @@ async def _history_step(session: Session, project: ProjectState, direction: str)
     commands.mark_position(project)
     session.pending_change = commands.describe(revision, changes)
     return HistoryStepResult(revision=revision, cursor=new_cursor)
+
+
+HISTORY_BLOCKED_KEY = "history.blocked"
+"""The message key of a refused `history.goto` (T-182); its args are the blocking entry's `label` and
+`seq`."""
+
+
+async def _history_goto(session: Session, project: ProjectState, target: int) -> HistoryStepResult:
+    """Undo or redo until the cursor is `target` (T-182), each step by the rules of `_history_step`, in one
+    transaction of the working copy: the steps' images are written in order, the groups they touched are
+    read once, and memory takes them only after the commit, so a failure leaves memory, the counters and the
+    working copy as they were. An untracked entry in the way refuses the whole jump before anything is
+    written. A jump to the cursor changes nothing: no revision and no `document.changed`."""
+    working = _require_working(project)
+    cursor = project.history_cursor
+    if target == cursor:
+        return HistoryStepResult(revision=project.revision, cursor=cursor)
+    if target < 0 or (target > cursor and not commands.has_entry(project, target)):
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"the history has no entry {target}")
+    undoing = target < cursor
+    entries = commands.entries_between(project, min(target, cursor), max(target, cursor))
+    if undoing:
+        entries = tuple(reversed(entries))
+    for entry in entries:
+        if entry.untracked:
+            raise ProtocolError(
+                ErrorCode.HISTORY_BLOCKED,
+                f"'{entry.label}' cannot be stepped over: it was not made by a command, "
+                "so the history stops there",
+                key=HISTORY_BLOCKED_KEY,
+                args={"label": entry.label, "seq": entry.seq},
+            )
+    side = "before" if undoing else "after"
+    walk = tuple((recorder.decode(entry.change_set), side) for entry in entries)
+    revision = project.revision + 1
+    try:
+        cursor_revision = await _offload(session, commands.revision_at, working, target)
+        install = await _offload(
+            session, steps.goto_blocking, working, walk, steps.view_of(project), target, revision
+        )
+    except ProtocolError:
+        raise
+    except Exception as exc:
+        raise ProtocolError(
+            ErrorCode.INTERNAL, f"could not step the history: {_scrubbed(project, exc)}"
+        ) from exc
+    steps.apply_install(project, install)
+    project.revision = revision
+    project.history_cursor = target
+    project.cursor_revision = cursor_revision
+    commands.mark_position(project)
+    session.pending_change = commands.describe(revision, _net_changes(walk))
+    return HistoryStepResult(revision=revision, cursor=target)
+
+
+def _net_changes(walk: Iterable[tuple[tuple[recorder.Change, ...], str]]) -> tuple[recorder.Change, ...]:
+    """The steps of a jump as one change per row group: the images the group held before the first step that
+    touched it, and after the last (T-182), so `document.changed` names the union, once."""
+    net: dict[recorder.RowKey, tuple[tuple, tuple]] = {}
+    for changes, side in walk:
+        for change in changes:
+            held, now = (change.after, change.before) if side == "before" else (change.before, change.after)
+            net[change.key] = (net[change.key][0] if change.key in net else held, now)
+    return tuple(recorder.Change(key, before, after) for key, (before, after) in net.items())
 
 
 def _scrubbed(project: ProjectState, exc: BaseException) -> str:
@@ -4536,9 +4607,16 @@ def _snapshot(project: ProjectState) -> coypub.ProjectDocument:
 
 
 def handle_history_list(session: Session, params: dict[str, Any] | None) -> HandlerResult:
-    """The journal of the project, oldest first. `applied` marks the entries at or before the cursor."""
+    """One page of the journal, oldest first (T-182): the latest entries, or those before `before_seq`.
+    `applied` marks the entries at or before the cursor, and `tracked` those a command made."""
     project = _require_project(session)
+    req = _convert(params, HistoryListParams)
+    if req.limit < 1:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"limit must be at least 1, got {req.limit}")
+    if req.before_seq is not None and req.before_seq < 0:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"before_seq must not be negative, got {req.before_seq}")
     cursor = project.history_cursor
+    page, total = commands.history_page(project, req.before_seq, min(req.limit, HISTORY_PAGE_MAX))
     items = tuple(
         HistoryEntryDTO(
             seq=entry.seq,
@@ -4546,10 +4624,11 @@ def handle_history_list(session: Session, params: dict[str, Any] | None) -> Hand
             time=entry.time,
             origin=entry.origin,
             applied=entry.seq <= cursor,
+            tracked=entry.tracked,
         )
-        for entry in commands.history_summaries(project)
+        for entry in page
     )
-    result = HistoryListResult(entries=items, cursor=cursor, revision=project.revision)
+    result = HistoryListResult(entries=items, cursor=cursor, revision=project.revision, total=total)
     return msgspec.to_builtins(result), {}
 
 
@@ -4561,6 +4640,12 @@ async def handle_history_undo(session: Session, params: dict[str, Any] | None) -
 async def handle_history_redo(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     project = _require_project(session)
     return msgspec.to_builtins(await _history_step(session, project, "redo")), {}
+
+
+async def handle_history_goto(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = _require_project(session)
+    req = _convert(params, HistoryGotoParams)
+    return msgspec.to_builtins(await _history_goto(session, project, req.seq)), {}
 
 
 def handle_trainset_get(session: Session, params: dict[str, Any] | None) -> HandlerResult:
@@ -4751,15 +4836,49 @@ def handle_variant_compare(session: Session, params: dict[str, Any] | None) -> H
     req = _convert(params, VariantCompareParams)
     _variant_of(project, req.a)
     _variant_of(project, req.b)
+    rows_a = _design_rows_of(project, req.a)
+    rows_b = _design_rows_of(project, req.b)
     try:
-        diffs = variants.compare(_design_rows_of(project, req.a), _design_rows_of(project, req.b))
+        diffs = variants.compare(rows_a, rows_b)
     except ValueError as exc:
         raise ProtocolError(ErrorCode.INTERNAL, str(exc)) from exc
+    by_a = {row.lineage: row for row in rows_a}
+    by_b = {row.lineage: row for row in rows_b}
     rows = tuple(
         LineageDiffDTO(lineage=diff.lineage, kind=diff.kind, state=diff.state, fields=diff.fields)
         for diff in diffs
     )
-    return msgspec.to_builtins(VariantCompareResult(a=req.a, b=req.b, rows=rows)), {}
+    objects = tuple(
+        CompareObjectDTO(
+            lineage=diff.lineage,
+            a_id=by_a[diff.lineage].id if diff.lineage in by_a else None,
+            b_id=by_b[diff.lineage].id if diff.lineage in by_b else None,
+            name=_design_name(by_b.get(diff.lineage) or by_a[diff.lineage]),
+        )
+        for diff in diffs
+    )
+    states = Counter(diff.state for diff in diffs)
+    result = VariantCompareResult(
+        a=req.a,
+        b=req.b,
+        rows=rows,
+        objects=objects,
+        added=states[variants.STATE_ONLY_B],
+        removed=states[variants.STATE_ONLY_A],
+        changed=states[variants.STATE_CHANGED],
+        same=states[variants.STATE_SAME],
+    )
+    return msgspec.to_builtins(result), {}
+
+
+def _design_name(row: DesignRow) -> str:
+    """The name of a design object whose kind has one (an alignment design's), else "" (T-182)."""
+    if row.kind != migrations.ALIGNMENT_DESIGN_KIND:
+        return ""
+    try:
+        return coypub.stored_design(row).design.name
+    except ValueError:
+        return ""
 
 
 def _is_context(project: ProjectState, object_id: str) -> bool:
@@ -4837,6 +4956,24 @@ def handle_entity_props_schema(session: Session, params: dict[str, Any] | None) 
         user_max=props.USER_MAX,
         text_max=props.TEXT_MAX,
         key_pattern=props.KEY_PATTERN.pattern,
+    )
+    return msgspec.to_builtins(result), {}
+
+
+def handle_entity_get(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """One design object's common columns (T-182): what the Inspector's Status, Stage and Properties show."""
+    project = _require_project(session)
+    req = _convert(params, EntityGetParams)
+    (object_id,) = _design_ids(project, (req.id,))
+    row = project.design[object_id]
+    result = DesignObjectDTO(
+        id=row.id,
+        kind=row.kind,
+        variant_id=row.variant_id,
+        lineage=row.lineage,
+        status=row.status,
+        stage_id=row.stage_id,
+        props=json.loads(row.props) if row.props else {},
     )
     return msgspec.to_builtins(result), {}
 
@@ -5492,6 +5629,7 @@ DISPATCH: dict[str, Handler] = {
     "history.list": handle_history_list,
     "history.undo": handle_history_undo,
     "history.redo": handle_history_redo,
+    "history.goto": handle_history_goto,
     "source.remove": handle_source_remove,
     "source.changes": handle_source_changes,
     "context.override": _command_handler("context.override"),
@@ -5528,6 +5666,7 @@ DISPATCH: dict[str, Handler] = {
     "entity.set_stage": _command_handler("entity.set_stage"),
     "entity.set_props": _command_handler("entity.set_props"),
     "entity.props_schema": handle_entity_props_schema,
+    "entity.get": handle_entity_get,
     "stage.create": _command_handler("stage.create"),
     "stage.update": _command_handler("stage.update"),
     "stage.reorder": _command_handler("stage.reorder"),

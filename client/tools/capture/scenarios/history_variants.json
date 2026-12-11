@@ -1,0 +1,102 @@
+{
+  "project": "${COYPU_CAPTURE_SAMPLES}/history_variants.coypub",
+  "resolution": [
+    1600,
+    900
+  ],
+  "ready_timeout_s": 120,
+  "shots": [
+    {
+      "name": "history_tab_engineering",
+      "camera": "orbit",
+      "time_s": 900.0,
+      "settle_frames": 60,
+      "ui": "visible",
+      "preset": "engineering",
+      "bottom_tab": "history"
+    },
+    {
+      "name": "inspector_design_engineering",
+      "camera": "orbit",
+      "time_s": 900.0,
+      "settle_frames": 60,
+      "ui": "visible",
+      "preset": "engineering",
+      "select_alignment": 1
+    },
+    {
+      "name": "variants_dialog_engineering",
+      "camera": "orbit",
+      "time_s": 900.0,
+      "settle_frames": 60,
+      "ui": "visible",
+      "preset": "engineering",
+      "dialog": "variants"
+    },
+    {
+      "name": "compare_dialog_engineering",
+      "camera": "orbit",
+      "time_s": 900.0,
+      "settle_frames": 60,
+      "ui": "visible",
+      "preset": "engineering",
+      "dialog": "compare"
+    },
+    {
+      "name": "stages_dialog_engineering",
+      "camera": "orbit",
+      "time_s": 900.0,
+      "settle_frames": 60,
+      "ui": "visible",
+      "preset": "engineering",
+      "select_alignment": 1,
+      "dialog": "stages"
+    },
+    {
+      "name": "history_tab_sandbox",
+      "camera": "orbit",
+      "time_s": 900.0,
+      "settle_frames": 60,
+      "ui": "visible",
+      "preset": "sandbox",
+      "bottom_tab": "history"
+    },
+    {
+      "name": "inspector_design_sandbox",
+      "camera": "orbit",
+      "time_s": 900.0,
+      "settle_frames": 60,
+      "ui": "visible",
+      "preset": "sandbox",
+      "select_alignment": 1
+    },
+    {
+      "name": "variants_dialog_sandbox",
+      "camera": "orbit",
+      "time_s": 900.0,
+      "settle_frames": 60,
+      "ui": "visible",
+      "preset": "sandbox",
+      "dialog": "variants"
+    },
+    {
+      "name": "compare_dialog_sandbox",
+      "camera": "orbit",
+      "time_s": 900.0,
+      "settle_frames": 60,
+      "ui": "visible",
+      "preset": "sandbox",
+      "dialog": "compare"
+    },
+    {
+      "name": "stages_dialog_sandbox",
+      "camera": "orbit",
+      "time_s": 900.0,
+      "settle_frames": 60,
+      "ui": "visible",
+      "preset": "sandbox",
+      "select_alignment": 1,
+      "dialog": "stages"
+    }
+  ]
+}

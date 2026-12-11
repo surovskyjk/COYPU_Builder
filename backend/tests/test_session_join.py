@@ -527,6 +527,7 @@ READ_SCOPE_ALLOWED = frozenset(
         "variant.list",
         "variant.compare",
         "entity.props_schema",
+        "entity.get",
         "stage.list",
         "template.list",
     }

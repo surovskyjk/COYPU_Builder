@@ -126,6 +126,17 @@ var _refresh_quiet := false
 var _refresh_foreign := false
 ## Whether the ODbL note (T-154 C) has been said this session: once per session, on the first save or export of a project that holds
 ## an OpenStreetMap source.
+## Test seam (T-182): when valid, the history, variant, stage and design-object requests call it (method, params) instead of the
+## backend; it returns an [IpcEnvelope], or anything else to fall through to the backend.
+var _design_request_override := Callable()
+## The variants as `variant.list` gave them, and the one this session edits in (T-182).
+var _variants: Array[Dictionary] = []
+var _active_variant := ""
+## Raised by each variant move, so a listing that was in flight across one is dropped.
+var _variants_generation := 0
+var _variants_queued := false
+## The entries one page of the History tab holds (T-182): the backend's default.
+const HISTORY_PAGE := 200
 var _odbl_noted := false
 var _odbl_checking := false  # an odbl_note_due call is awaiting its source details; an overlapping call says false
 
@@ -150,6 +161,9 @@ func _ready() -> void:
 	Backend.state_changed.connect(_on_backend_state_changed)
 	Backend.event_received.connect(_on_backend_event)
 	Backend.document_changed.connect(_on_document_changed)
+	Backend.document_changed.connect(_on_document_changed_variants)
+	Backend.event_received.connect(_on_variant_event)
+	EventBus.project_changed.connect(_on_project_changed_variants)
 	Origin.base_point_changed.connect(_on_base_point_changed)
 
 
@@ -927,6 +941,147 @@ func _history_step(method: String, done_text: String) -> bool:
 	_document_revision = int(envelope.result.get("revision", _document_revision))
 	EventBus.status_message.emit(done_text)
 	return true
+
+
+# --- the history list, variants, stages and design objects (T-182) ---------------------------------------------------
+
+## Test seam (T-182): see [member _design_request_override]. An invalid Callable restores the backend.
+func set_design_request_override(override: Callable) -> void:
+	_design_request_override = override
+
+
+## Coroutine. One request of the history, variant, stage or design-object methods, through the seam. The reply is returned as it
+## came: the caller shows a refusal where the user acted, by its code or key, never by its English.
+func design_request(method: String, params: Dictionary = {}) -> IpcEnvelope:
+	if _design_request_override.is_valid():
+		var replaced: Variant = await _design_request_override.call(method, params)
+		if replaced is IpcEnvelope:
+			return replaced
+	return await Backend.request(method, params)
+
+
+## Coroutine. `history.list` (T-182): the page of entries before `before_seq`, or the latest page when it is negative.
+func history_list(before_seq: int = -1, limit: int = HISTORY_PAGE) -> IpcEnvelope:
+	var params := {"limit": limit}
+	if before_seq >= 0:
+		params["before_seq"] = before_seq
+	return await design_request("history.list", params)
+
+
+## Coroutine. `history.goto` (T-182): undoes or redoes until `seq` is the last applied entry, in one request. The panes follow the one
+## `document.changed` it sends. The reply is returned, so a refusal (`E_HISTORY_BLOCKED`) is shown where the user asked.
+func history_goto(seq: int) -> IpcEnvelope:
+	var envelope := await design_request("history.goto", {"seq": seq})
+	if envelope.type == "res":
+		_document_revision = int(envelope.result.get("revision", _document_revision))
+	return envelope
+
+
+## The project's variants as `VariantDTO` dictionaries, in the backend's order, as the last `variant.list` gave them.
+func variants() -> Array[Dictionary]:
+	return _variants
+
+
+## The id of the variant this session edits in, or "" before the first listing.
+func active_variant_id() -> String:
+	return _active_variant
+
+
+## The name of the variant this session edits in, or "" before the first listing.
+func active_variant_name() -> String:
+	return String(variant_by_id(_active_variant).get("name", ""))
+
+
+## The listed variant with `variant_id`, or an empty Dictionary.
+func variant_by_id(variant_id: String) -> Dictionary:
+	for variant: Dictionary in _variants:
+		if String(variant.get("id", "")) == variant_id:
+			return variant
+	return {}
+
+
+## Coroutine. `variant.list` (T-182): the mirror takes the variants and the active one, and [signal EventBus.variants_changed] is
+## emitted. A failure keeps the mirror and is silent: the status bar's variant label stays as it was. Returns true when it listed.
+func fetch_variants() -> bool:
+	var started := _project_id
+	var generation := _variants_generation
+	var envelope := await design_request("variant.list", {})
+	if envelope.type != "res" or started != _project_id or generation != _variants_generation:
+		return false
+	_variants.clear()
+	for variant: Variant in envelope.result.get("variants", []):
+		if variant is Dictionary:
+			_variants.append(variant)
+	_active_variant = String(envelope.result.get("active", ""))
+	EventBus.variants_changed.emit()
+	return true
+
+
+## Coroutine. `variant.activate` (T-182): the session edits in `variant_id` from now on. The document views are read again as after
+## an open ([method refresh_mirror]: the alignments, which hold the variant's designs, the runs and the sources), but the camera, the
+## clock and the view are kept. Returns the reply; on a refusal nothing moves.
+func activate_variant(variant_id: String) -> IpcEnvelope:
+	var envelope := await design_request("variant.activate", {"id": variant_id})
+	if envelope.type != "res":
+		return envelope
+	_variants_generation += 1
+	_active_variant = String(envelope.result.get("id", variant_id))
+	EventBus.variants_changed.emit()
+	_refresh_quiet = true
+	await refresh_mirror()
+	return envelope
+
+
+## A `session.variant_changed` event (T-182): another connection, or this one, moved the session's variant. A move the mirror
+## already holds is ignored; another one reads the views again, as [method activate_variant] does.
+func _on_variant_event(envelope: IpcEnvelope) -> void:
+	if envelope.method != "session.variant_changed":
+		return
+	var variant_id := String(envelope.result.get("variant_id", ""))
+	if variant_id.is_empty() or variant_id == _active_variant:
+		return
+	_variants_generation += 1
+	_active_variant = variant_id
+	EventBus.variants_changed.emit()
+	_refresh_quiet = true
+	_queue_refresh()
+
+
+## A document change that is not itemised (a variant or a stage row, T-167) lists the variants again, once per frame.
+func _on_document_changed_variants(change: Dictionary) -> void:
+	if bool(change.get("full", false)):
+		_queue_variants()
+
+
+func _on_project_changed_variants() -> void:
+	_variants.clear()
+	_active_variant = ""
+	_variants_generation += 1
+	EventBus.variants_changed.emit()
+	_queue_variants()
+
+
+func _queue_variants() -> void:
+	if _variants_queued:
+		return
+	_variants_queued = true
+	_run_queued_variants.call_deferred()
+
+
+func _run_queued_variants() -> void:
+	_variants_queued = false
+	if not _project_id.is_empty():
+		await fetch_variants()
+
+
+## Coroutine. A command on the variants (`variant.create`, `variant.rename`, `variant.set_note`, `variant.set_preferred` or
+## `variant.delete`): each is one history entry. On success the variants are listed again before the reply is returned.
+func variant_command(method: String, params: Dictionary) -> IpcEnvelope:
+	var envelope := await design_request(method, params)
+	if envelope.type == "res":
+		_variants_generation += 1
+		await fetch_variants()
+	return envelope
 
 
 ## Whether a `project.state` names another project than the mirror's (F70, F72): another id, or another epoch, which a completed

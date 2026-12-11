@@ -84,6 +84,40 @@ def summaries(conn: sqlite3.Connection) -> tuple[Summary, ...]:
     return tuple(Summary(*row) for row in rows)
 
 
+@dataclass(frozen=True)
+class PageEntry:
+    """An entry of one page of the listing (T-182): its summary, and whether a command made it."""
+
+    seq: int
+    label: str
+    time: str
+    origin: str
+    tracked: bool
+
+
+_UNTRACKED_PREFIX = '{"' + UNTRACKED_KEY + '":'
+"""How the change set of an untracked entry starts (`untracked_change_set`): a page tells an untracked entry
+by this prefix, without reading the change set, which can be large."""
+
+
+def page(conn: sqlite3.Connection, before_seq: int | None, limit: int) -> tuple[PageEntry, ...]:
+    """The `limit` entries before `before_seq` (the latest ones when None), oldest first. Each is read by its
+    key, newest first, so a page costs the same however long the journal is."""
+    bound = before_seq if before_seq is not None else -1
+    rows = conn.execute(
+        "SELECT seq, label, time, origin, substr(change_set, 1, ?) != ? FROM history"
+        " WHERE (? < 0 OR seq < ?) ORDER BY seq DESC LIMIT ?",
+        (len(_UNTRACKED_PREFIX), _UNTRACKED_PREFIX, bound, bound, limit),
+    ).fetchall()
+    return tuple(
+        PageEntry(seq, label, time, origin, bool(flag)) for seq, label, time, origin, flag in reversed(rows)
+    )
+
+
+def count(conn: sqlite3.Connection) -> int:
+    return int(conn.execute("SELECT count(*) FROM history").fetchone()[0])
+
+
 def entries(conn: sqlite3.Connection) -> tuple[Entry, ...]:
     rows = conn.execute(
         "SELECT seq, command, params, label, time, origin, variant_id, change_set, revision"

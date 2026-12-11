@@ -272,21 +272,42 @@ def step_blocking(
 ) -> Install:
     """Blocking, on a worker thread: applies one side of each change, reads the touched groups back and
     moves the journal's counters, in one transaction. `side` is "before" (an undo) or "after" (a redo)."""
+    return goto_blocking(working, ((changes, side),), view, cursor, revision)
+
+
+def _apply_side(conn: sqlite3.Connection, changes: tuple[Change, ...], side: str) -> None:
+    """Writes one side of each change of one entry: "before" (an undo) or "after" (a redo)."""
+    groups = [(change.key, change.before if side == "before" else change.after) for change in changes]
+    keys = {key for key, _images in groups}
+    for (group, identity), images in list(groups):  # a dropped source leaves no object or file row
+        if group == recorder.SOURCE and not images:
+            groups.extend(
+                ((part, identity), ())
+                for part in (recorder.SOURCE_OBJECTS, recorder.SOURCE_FILES)
+                if (part, identity) not in keys
+            )
+    recorder.apply_all(conn, groups)  # every delete before any insert (T-167's unique indexes)
+
+
+def goto_blocking(
+    working: WorkingCopy,
+    walk: Iterable[tuple[tuple[Change, ...], str]],
+    view: View,
+    cursor: int,
+    revision: int,
+) -> Install:
+    """Blocking, on a worker thread: the steps of `walk`, each an entry's changes and the side to write, in
+    order, then one read of every group they touched and the journal's counters, all in one transaction
+    (`history.goto`, T-182). A step that fails rolls every step back, so the working copy is as it was."""
     conn = working.connect()
     try:
         conn.execute("BEGIN IMMEDIATE")
         try:
-            groups = [(change.key, change.before if side == "before" else change.after) for change in changes]
-            keys = {key for key, _images in groups}
-            for (group, identity), images in list(groups):  # a dropped source leaves no object or file row
-                if group == recorder.SOURCE and not images:
-                    groups.extend(
-                        ((part, identity), ())
-                        for part in (recorder.SOURCE_OBJECTS, recorder.SOURCE_FILES)
-                        if (part, identity) not in keys
-                    )
-            recorder.apply_all(conn, groups)  # every delete before any insert (T-167's unique indexes)
-            install = read_state(conn, view, [change.key for change in changes])
+            touched: dict[RowKey, None] = {}
+            for changes, side in walk:
+                _apply_side(conn, changes, side)
+                touched.update((change.key, None) for change in changes)
+            install = read_state(conn, view, list(touched))
             history.set_counters(conn, revision, cursor)
             conn.execute("COMMIT")
         except BaseException:

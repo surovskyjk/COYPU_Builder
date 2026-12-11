@@ -48,7 +48,8 @@ const PILL_RADIUS_PX := 28
 ## The bottom slot's tabs (T-137 B): the names [method select_bottom_tab] takes.
 const BOTTOM_TAB_TIMELINE := &"timeline"
 const BOTTOM_TAB_PROFILE := &"profile"
-const _BOTTOM_TAB_INDEX := {BOTTOM_TAB_TIMELINE: 0, BOTTOM_TAB_PROFILE: 1}
+const BOTTOM_TAB_HISTORY := &"history"
+const _BOTTOM_TAB_INDEX := {BOTTOM_TAB_TIMELINE: 0, BOTTOM_TAB_PROFILE: 1, BOTTOM_TAB_HISTORY: 2}
 ## The space the bottom tabs take around their page, in pixels, docked and floating: the tab bar sits in the same margin as
 ## the page. The floating pill is 56 px high, so its margin is smaller.
 const _BOTTOM_MARGIN_PX := 8
@@ -172,6 +173,7 @@ var _panels := {}                  # panel id -> DockPanel
 var _bottom_tabs: TabContainer     # the timeline panel's body: Timeline and Profile (T-137 B)
 var _timeline_bar: TimelineBar     # the Timeline tab's content (T-141)
 var _profile_panel: ProfilePanel
+var _history_panel: HistoryPanel   # the History tab (T-182)
 var _playback: PlaybackController  # the bound transport: the bar, the Profile tab and the keys all drive it (T-141)
 var _camera_manager: CameraManager
 ## The keyboard focus regions (T-162), the 1 px outline of the focused region, and the status bar's "View" indicator.
@@ -183,6 +185,9 @@ var _status_backend: Label
 var _status_project: Label
 var _status_crs: Label
 var _status_alignments: Label
+## The active variant, after the alignment (T-182); a click opens the Variants dialog.
+var _status_variant: Button
+var _status_variant_separator: VSeparator
 var _status_message: Label
 var _status_sources_separator: VSeparator
 var _status_sources: Button
@@ -218,6 +223,10 @@ var _height_dialog: ObjectHeightDialog
 enum ProviderAnswer { SERVER, UNKNOWN_PROVIDER, NO_ANSWER }
 var _provider_fetch: ProviderReimportDialog
 var _context_field: ContextField
+## The Variants, Compare and Stages dialogs (T-182).
+var _variants_dialog: VariantsDialog
+var _compare_dialog: CompareDialog
+var _stages_dialog: StagesDialog
 const REPORT_PIN_S := 5.0
 const SELECT_WAIT_S := 10.0
 const FOLLOW_ACTION := &"camera_follow_train"
@@ -289,6 +298,15 @@ func _ready() -> void:
 	_provider_fetch.settings_requested.connect(open_settings)
 	_provider_fetch.retry_requested.connect(_on_reimport_requested)
 	add_child(_provider_fetch)
+	_variants_dialog = VariantsDialog.new()
+	_variants_dialog.compare_requested.connect(open_compare)
+	add_child(_variants_dialog)
+	_compare_dialog = CompareDialog.new()
+	_compare_dialog.fly_to_requested.connect(_on_layers_fly_to)
+	add_child(_compare_dialog)
+	_stages_dialog = StagesDialog.new()
+	_stages_dialog.visibility_changed.connect(_on_stages_dialog_visibility)
+	add_child(_stages_dialog)
 	_import_dialog.reimported.connect(_on_reimported)
 	for stacked: Window in [_import_dialog, _change_report, _hidden_dialog, _height_dialog]:
 		stacked.visibility_changed.connect(_on_stacked_window_visibility.bind(stacked))
@@ -315,6 +333,7 @@ func _ready() -> void:
 	Backend.state_changed.connect(func(_state: Backend.State) -> void: _refresh_status())
 	EventBus.project_changed.connect(_refresh_status)
 	EventBus.alignments_changed.connect(_refresh_status)
+	EventBus.variants_changed.connect(_refresh_status)
 	EventBus.project_state_changed.connect(_on_project_state_changed)
 	EventBus.project_switched_elsewhere.connect(_on_project_switched_elsewhere)
 	EventBus.camera_changed.connect(_on_camera_changed)
@@ -357,7 +376,8 @@ func _build_focus_model() -> void:
 	_segments.add_child(_view_indicator)
 	_segments.move_child(_view_indicator, 0)
 
-	for dialog: Window in [_export_dialog, _import_dialog, _settings_dialog, _remove_dialog, _change_report, _hidden_dialog, _height_dialog, _provider_fetch]:
+	for dialog: Window in [_export_dialog, _import_dialog, _settings_dialog, _remove_dialog, _change_report, _hidden_dialog, _height_dialog, _provider_fetch,
+			_variants_dialog, _compare_dialog, _stages_dialog]:
 		dialog.visibility_changed.connect(_on_dialog_visibility_changed.bind(dialog))
 	EventBus.project_changed.connect(_on_project_opened_focus)
 	_layers_panel.fly_to_requested.connect(_on_layers_fly_to)
@@ -535,7 +555,10 @@ func refresh_run_picker() -> void:
 ## The selected bottom tab, [constant BOTTOM_TAB_TIMELINE] or [constant BOTTOM_TAB_PROFILE]. Not saved: a new session
 ## starts on the Timeline.
 func bottom_tab() -> StringName:
-	return BOTTOM_TAB_PROFILE if _bottom_tabs.current_tab == _BOTTOM_TAB_INDEX[BOTTOM_TAB_PROFILE] else BOTTOM_TAB_TIMELINE
+	for tab_name: StringName in _BOTTOM_TAB_INDEX:
+		if _bottom_tabs.current_tab == _BOTTOM_TAB_INDEX[tab_name]:
+			return tab_name
+	return BOTTOM_TAB_TIMELINE
 
 
 ## Selects a bottom tab by name (T-137 B); the slot grows to [constant PROFILE_H] for the Profile tab. The capture driver and
@@ -753,6 +776,8 @@ func apply_preset(id: StringName, opacity: float = -1.0) -> void:
 	# The attribution button copies the status label's theme tokens, so it is restyled with each theme.
 	if _status_sources != null:
 		_apply_status_label_metrics(_status_sources, _status_message)
+	if _status_variant != null:
+		_apply_status_label_metrics(_status_variant, _status_alignments)
 
 	var floating := _preset.panel_mode == UiPreset.PanelMode.FLOATING
 	_place(_ribbon, _ribbon_slot, floating)
@@ -869,6 +894,19 @@ func show_dialog(dialog_name: StringName, offset: Vector2i = Vector2i.ZERO) -> b
 		&"view_mode_menu":
 			_ribbon.open_view_mode_menu()
 			return true
+		&"variants":
+			open_variants()
+			window = _variants_dialog
+		&"compare":
+			var others := Session.variants().filter(func(variant: Dictionary) -> bool:
+				return String(variant.get("id", "")) != Session.active_variant_id())
+			if others.is_empty():
+				return false
+			open_compare(Session.active_variant_id(), String(others[0].get("id", "")))
+			window = _compare_dialog
+		&"stages":
+			open_stages()
+			window = _stages_dialog
 		&"remove_source":
 			var selected := Session.selection()
 			if selected.kind() != SelectionState.KIND_SOURCE:
@@ -883,6 +921,49 @@ func show_dialog(dialog_name: StringName, offset: Vector2i = Vector2i.ZERO) -> b
 	return true
 
 
+## The History tab (T-182).
+func history_panel() -> HistoryPanel:
+	return _history_panel
+
+
+func variants_dialog() -> VariantsDialog:
+	return _variants_dialog
+
+
+func compare_dialog() -> CompareDialog:
+	return _compare_dialog
+
+
+func stages_dialog() -> StagesDialog:
+	return _stages_dialog
+
+
+## The status bar's variant button (T-182).
+func status_variant() -> Button:
+	return _status_variant
+
+
+## Opens the Variants dialog (T-182).
+func open_variants() -> void:
+	_variants_dialog.open()
+
+
+## Opens the Compare dialog for variants `a` and `b` (T-182).
+func open_compare(a: String, b: String) -> void:
+	_compare_dialog.open(a, b)
+
+
+## Opens the Stages dialog (T-182).
+func open_stages() -> void:
+	_stages_dialog.open()
+
+
+## A stage renamed, added or deleted changes the Inspector's Stage dropdown: it is read again when the dialog closes.
+func _on_stages_dialog_visibility() -> void:
+	if not _stages_dialog.visible and _inspector_panel != null and _inspector_panel.design_sections().is_visible_in_tree():
+		_inspector_panel.design_sections().reload()
+
+
 func close_dialogs() -> void:
 	_export_dialog.hide()
 	_import_dialog.hide()
@@ -891,6 +972,9 @@ func close_dialogs() -> void:
 	_change_report.hide()
 	_hidden_dialog.hide()
 	_height_dialog.hide()
+	_variants_dialog.hide()
+	_compare_dialog.hide()
+	_stages_dialog.hide()
 	_project_files.dismiss_prompt()
 	_project_files.dismiss_failure()
 	_project_files.dismiss_opening()
@@ -1045,6 +1129,7 @@ func chrome_rects() -> Array[Rect2]:
 	windows.append_array(_project_files.windows())
 	windows.append(_remove_dialog)
 	windows.append_array([_change_report, _hidden_dialog, _height_dialog])
+	windows.append_array([_variants_dialog, _compare_dialog, _stages_dialog])
 	windows.append(_layers_panel.context_menu())
 	for window: Window in windows:
 		if window.visible:
@@ -1122,6 +1207,7 @@ func _build_inspector_dock() -> void:
 	_inspector_panel.name = "InspectorPanel"
 	_inspector_panel.remove_requested.connect(request_remove_source)
 	_inspector_panel.height_requested.connect(_on_height_requested)
+	_inspector_panel.stages_requested.connect(open_stages)
 	inspector.body().add_child(_inspector_panel)
 
 
@@ -1441,8 +1527,11 @@ func _build_bottom_tabs() -> void:
 	_profile_panel = ProfilePanel.new()
 	_profile_panel.name = "Profile"
 	_bottom_tabs.add_child(_profile_panel)
+	_history_panel = HistoryPanel.new()
+	_bottom_tabs.add_child(_history_panel)
 	_bottom_tabs.set_tab_title(_BOTTOM_TAB_INDEX[BOTTOM_TAB_TIMELINE], tr("Timeline"))
 	_bottom_tabs.set_tab_title(_BOTTOM_TAB_INDEX[BOTTOM_TAB_PROFILE], tr("Profile"))
+	_bottom_tabs.set_tab_title(_BOTTOM_TAB_INDEX[BOTTOM_TAB_HISTORY], tr("History"))
 	timeline.body().add_child(_bottom_tabs)
 	_bottom_tabs.tab_changed.connect(_on_bottom_tab_changed)
 
@@ -1458,7 +1547,7 @@ func _fit_bottom_tabs(floating: bool) -> void:
 
 ## The height of the bottom slot (docked) or of the timeline pill (floating) for the selected tab (T-137 B, T-141).
 func _bottom_height(floating: bool) -> float:
-	if _bottom_tabs != null and _bottom_tabs.current_tab == _BOTTOM_TAB_INDEX[BOTTOM_TAB_PROFILE]:
+	if _bottom_tabs != null and _bottom_tabs.current_tab in [_BOTTOM_TAB_INDEX[BOTTOM_TAB_PROFILE], _BOTTOM_TAB_INDEX[BOTTOM_TAB_HISTORY]]:
 		return PROFILE_H
 	if not floating:
 		return DOCK_BOTTOM_H
@@ -1855,7 +1944,8 @@ func shortcuts_allowed() -> bool:
 func _modal_open() -> bool:
 	if _project_files.is_busy():
 		return true
-	for window: Window in [_export_dialog, _import_dialog, _settings_dialog, _project_files.recent_menu(), _remove_dialog, _layers_panel.context_menu()]:
+	for window: Window in [_export_dialog, _import_dialog, _settings_dialog, _project_files.recent_menu(), _remove_dialog, _layers_panel.context_menu(),
+			_variants_dialog, _compare_dialog, _stages_dialog]:
 		if window.visible:
 			return true
 	if _ribbon.view_mode_popup().visible:
@@ -2228,6 +2318,17 @@ func _build_status_bar() -> void:
 	_segments.add_child(VSeparator.new())
 	_status_alignments = _status_label(false)
 	_segments.add_child(_status_alignments)
+	_status_variant_separator = VSeparator.new()
+	_status_variant_separator.visible = false
+	_segments.add_child(_status_variant_separator)
+	_status_variant = Button.new()
+	_status_variant.name = "StatusVariant"
+	_status_variant.flat = true
+	_status_variant.focus_mode = Control.FOCUS_NONE
+	_status_variant.visible = false
+	_status_variant.tooltip_text = tr("The variant you edit in. Click to manage the variants.")
+	_status_variant.pressed.connect(open_variants)
+	_segments.add_child(_status_variant)
 	_status_message = _status_label(true)
 	_status_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_segments.add_child(_status_message)
@@ -2333,6 +2434,10 @@ func _refresh_status() -> void:
 	_status_project.tooltip_text = String(path_value) if path_value != null else tr("Not saved yet")
 	var crs := Session.crs()
 	_status_crs.text = tr("CRS: %s") % (crs if not crs.is_empty() else tr("none"))
+	var variant_name := Session.active_variant_name() if not project_id.is_empty() else ""
+	_status_variant.text = tr("Variant: %s") % variant_name
+	_status_variant.visible = not variant_name.is_empty()
+	_status_variant_separator.visible = _status_variant.visible
 
 	var alignments := Session.alignments()
 	if alignments.is_empty():

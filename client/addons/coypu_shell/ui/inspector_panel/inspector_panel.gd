@@ -16,6 +16,8 @@ signal view_requested()
 signal height_requested(info: Dictionary)
 ## The rows of the subject were built again (T-174): `kind` and `id` name the subject that is shown.
 signal rebuilt(kind: StringName, id: String)
+## Emitted when "Stages…" is pressed in a design object's sections (T-182): the shell opens the Stages dialog.
+signal stages_requested()
 
 const SUBJECT_PROJECT := &"project"
 const SUBJECT_ALIGNMENT := &"alignment"
@@ -108,6 +110,10 @@ var _detail_failed := false
 var _last_error := ""
 var _rebuild_queued := false
 var _rebuild_waits_for_focus := false
+## A design object's Status, Stage and Properties (T-182). It is kept across rebuilds: taken out of the rows before they are freed and
+## put back when the subject is a design, so its replies and its form outlive a rebuild.
+var _design_sections: DesignSections
+var _design_was_shown := false
 
 
 func _ready() -> void:
@@ -125,6 +131,14 @@ func _ready() -> void:
 	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	add_child(_content)
 
+	# Parked, hidden, at the end of the panel while no design is shown: in the tree, so it is never a node outside it, and a reply it
+	# still awaits finds it alive.
+	_design_sections = DesignSections.new()
+	_design_sections.visible = false
+	_design_sections.stages_requested.connect(stages_requested.emit)
+	_design_sections.edit_finished.connect(_on_design_edit_finished)
+	add_child(_design_sections)
+
 	EventBus.selection_changed.connect(_on_selection_changed)
 	EventBus.source_list_changed.connect(_queue_rebuild)
 	EventBus.project_warnings_changed.connect(_queue_rebuild)
@@ -140,6 +154,11 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_THEME_CHANGED:
 		_queue_rebuild()
+
+
+## A design object's Status, Stage and Properties sections (T-182). They are visible, in the rows, only while a design is shown.
+func design_sections() -> DesignSections:
+	return _design_sections
 
 
 ## What the panel shows now: [constant SUBJECT_PROJECT], [constant SUBJECT_ALIGNMENT] or [constant SUBJECT_SOURCE].
@@ -241,7 +260,7 @@ func _rebuild() -> void:
 	var target := _resolve_subject()
 	var kind: StringName = target[0]
 	var id: String = target[1]
-	if kind == _subject_kind and id == _subject_id and not _focused_editor_key().is_empty():
+	if kind == _subject_kind and id == _subject_id and (not _focused_editor_key().is_empty() or _design_sections.has_field_focus()):
 		_rebuild_waits_for_focus = true
 		return
 	_rebuild_waits_for_focus = false
@@ -249,6 +268,8 @@ func _rebuild() -> void:
 	var focus_path := _focused_path()
 	_subject_kind = kind
 	_subject_id = id
+	_design_was_shown = _design_sections.get_parent() == _content
+	_design_sections.get_parent().remove_child(_design_sections)
 	# Freed at once: the rebuild runs at the end of a frame, never inside a signal of these controls, and a queued free would
 	# leave the old rows alive until the next frame.
 	for child: Node in _content.get_children():
@@ -271,6 +292,9 @@ func _rebuild() -> void:
 		_:
 			_build_project()
 	_build_details(kind, id)
+	if _design_sections.get_parent() == null:
+		_design_sections.visible = false
+		add_child(_design_sections)
 	if kind == SUBJECT_SOURCE:
 		_remove_button = _make_remove_button()
 	_restore_focus(focus_path)
@@ -357,6 +381,11 @@ func _build_alignment(id: String) -> void:
 	var warnings: Array = alignment.get("warnings", [])
 	if not warnings.is_empty():
 		_add_row(&"warnings", tr("Warnings"), _value_label(_lines(warnings)))
+	if bool(alignment.get("design", false)):
+		_content.add_child(_design_sections)
+		_design_sections.visible = true
+		if not _design_was_shown or _design_sections.object_id() != id:
+			_design_sections.show_object(id)
 
 
 func _build_source(id: String) -> void:
@@ -923,6 +952,11 @@ func _on_focus_exited(key: StringName, edit: LineEdit, kind: StringName, id: Str
 		_queue_rebuild()
 
 
+func _on_design_edit_finished() -> void:
+	if _rebuild_waits_for_focus:
+		_queue_rebuild()
+
+
 func _on_text_changed(_text: String, key: StringName) -> void:
 	_clear_error(key)
 
@@ -1009,6 +1043,8 @@ func _abandon_edit(focused: LineEdit, return_to_view: bool) -> void:
 	var key := _editor_key_of(focused)
 	if not key.is_empty():
 		_cancel(key)
+	elif _design_sections.is_ancestor_of(focused):
+		_design_sections.cancel_edit(focused)
 	_leave_field(focused, return_to_view)
 
 

@@ -28,3 +28,4 @@ signal project_warnings_changed()                # Session.refresh_project_warni
 signal selection_changed()                        # Session.selection() changed (T-142)
 signal terrain_listed(terrain_revision: int, imagery_revision: int)  # TerrainField finished a listing (T-142)
 signal view_changed()                            # Session.view(): the mode, quantity or scale moved (T-144)
+signal variants_changed()                        # Session.variants() or the active variant changed (T-182)

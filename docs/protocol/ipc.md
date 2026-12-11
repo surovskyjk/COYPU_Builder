@@ -99,6 +99,7 @@ Every method declares how far a caller may rely on it (ADR 0010):
 | `READ_ONLY` | `E_READ_ONLY` |
 | `CANCELLED` | `E_CANCELLED` |
 | `DEADLINE` | `E_DEADLINE` |
+| `HISTORY_BLOCKED` | `E_HISTORY_BLOCKED` |
 
 ## Events
 
@@ -1421,11 +1422,14 @@ No fields.
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
-List the project's history journal, oldest first: each entry's sequence number, label, time and origin, and whether it is applied (at or before the cursor). Also the cursor and the revision.
+List one page of the project's history journal, oldest first: each entry's sequence number, label, time and origin, whether it is applied (at or before the cursor), and whether it is tracked (an untracked entry was made by no command and cannot be stepped over). The page holds the entries with `seq < before_seq`, or the latest ones without it: `limit` of them, 200 by default and at most 1,000. Also the cursor, the revision and the `total` of the journal; the page's first `seq` is the `before_seq` of the page before it.
 
 **Params**
 
-None.
+| Field | Type | Default |
+|---|---|---|
+| `before_seq` | `int | None` | `None` |
+| `limit` | `int` | `200` |
 
 **Result**
 
@@ -1434,8 +1438,30 @@ None.
 | `entries` | `tuple[HistoryEntryDTO, ...]` | required |
 | `cursor` | `int` | required |
 | `revision` | `int` | required |
+| `total` | `int` | `0` |
 
-**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`
+
+### `history.goto`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Undo or redo until the last applied entry is `seq` (0: before every entry). Each step follows the rules of `history.undo` and `history.redo`, and all of them run in one transaction of the working copy: a failure leaves the document, the counters and the cursor as they were. A jump that would cross an untracked entry is refused as a whole with `E_HISTORY_BLOCKED`, whose message names that entry's label (key `history.blocked`, args `label` and `seq`). The revision rises by one and one `document.changed` is sent, naming everything the steps changed. A goto to the cursor changes nothing and sends nothing.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `seq` | `int` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `revision` | `int` | required |
+| `cursor` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_HISTORY_BLOCKED`, `E_INTERNAL`, `E_BUSY`, `E_READ_ONLY`
 
 ### `history.undo`
 
@@ -1641,7 +1667,7 @@ Set the variant this session edits in. It is session state, not a document chang
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
-Compare two variants' design rows, matched by lineage: each lineage is `only_a`, `only_b`, `same` or `changed`, and a changed one names the fields that differ. Fields are compared on the encoded row, without the id and the variant.
+Compare two variants' design rows, matched by lineage: each lineage is `only_a`, `only_b`, `same` or `changed`, and a changed one names the fields that differ. Fields are compared on the encoded row, without the id and the variant. `objects`, parallel to `rows`, names each object's id in each variant that holds it, and its name where its kind has one; `added` (`only_b`), `removed` (`only_a`), `changed` and `same` count the rows of each state.
 
 **Params**
 
@@ -1657,6 +1683,11 @@ Compare two variants' design rows, matched by lineage: each lineage is `only_a`,
 | `a` | `str` | required |
 | `b` | `str` | required |
 | `rows` | `tuple[LineageDiffDTO, ...]` | required |
+| `objects` | `tuple[CompareObjectDTO, ...]` | `()` |
+| `added` | `int` | `0` |
+| `removed` | `int` | `0` |
+| `changed` | `int` | `0` |
+| `same` | `int` | `0` |
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_INTERNAL`
 
@@ -1747,6 +1778,32 @@ The property sets of a design kind: the common sets (classification, material, m
 | `key_pattern` | `str` | required |
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
+
+### `entity.get`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+One design object's common columns: its kind, variant, lineage, status, stage and property sets (T-182). Refused with `E_BAD_PARAMS` for a context object, which has none of them.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `kind` | `str` | required |
+| `variant_id` | `str` | required |
+| `lineage` | `str` | required |
+| `status` | `str | None` | required |
+| `stage_id` | `str | None` | required |
+| `props` | `dict[str, Any]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`
 
 ### `stage.create`
 

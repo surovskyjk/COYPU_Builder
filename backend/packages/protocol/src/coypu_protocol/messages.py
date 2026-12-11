@@ -36,6 +36,7 @@ class ErrorCode(StrEnum):
     READ_ONLY = "E_READ_ONLY"  # the project is open read-only: another process holds its lock (ADR 0014 §3)
     CANCELLED = "E_CANCELLED"  # the request's job was cancelled: `job.cancel`, or its connection closed
     DEADLINE = "E_DEADLINE"  # the request's work ran past its deadline (T-163)
+    HISTORY_BLOCKED = "E_HISTORY_BLOCKED"  # a history jump would cross an entry no command made (T-182)
 
 
 class BlobRef(msgspec.Struct, frozen=True):
@@ -235,12 +236,31 @@ class HistoryEntryDTO(msgspec.Struct, frozen=True):
     time: str  # ISO 8601, UTC
     origin: str  # "app" for now; "mcp" and "cli" come with their methods (ADR 0013 §9)
     applied: bool
+    tracked: bool = True  # false for an untracked entry, which no command made and no step crosses (T-182)
+
+
+HISTORY_PAGE_DEFAULT = 200
+"""The entries `history.list` returns when no `limit` is given (T-182)."""
+HISTORY_PAGE_MAX = 1000
+"""The most entries one `history.list` returns."""
+
+
+class HistoryListParams(msgspec.Struct, frozen=True):
+    """One page of the journal: the entries before `before_seq` (or the latest), at most `limit` of them."""
+
+    before_seq: int | None = None
+    limit: int = HISTORY_PAGE_DEFAULT
 
 
 class HistoryListResult(msgspec.Struct, frozen=True):
     entries: tuple[HistoryEntryDTO, ...]
     cursor: int  # the sequence number of the last applied entry; 0 when none is applied
     revision: int
+    total: int = 0  # the entries in the whole journal; the page's first `seq` is the next page's `before_seq`
+
+
+class HistoryGotoParams(msgspec.Struct, frozen=True):
+    seq: int  # the entry that is the last applied one afterwards; 0 is before every entry
 
 
 class HistoryStepResult(msgspec.Struct, frozen=True):
@@ -319,10 +339,26 @@ class LineageDiffDTO(msgspec.Struct, frozen=True):
     fields: tuple[str, ...]  # for "changed": the names of the fields that differ
 
 
+class CompareObjectDTO(msgspec.Struct, frozen=True):
+    """Where one compared design object is (T-182): its id in each variant that holds it, and its name where
+    its kind has one (an alignment design's), from `b` first. The Compare dialog activates a variant and
+    selects the object by these ids."""
+
+    lineage: str
+    a_id: str | None  # None when variant `a` does not hold the object
+    b_id: str | None  # None when variant `b` does not hold the object
+    name: str
+
+
 class VariantCompareResult(msgspec.Struct, frozen=True):
     a: str
     b: str
     rows: tuple[LineageDiffDTO, ...]  # sorted by kind, then lineage
+    objects: tuple[CompareObjectDTO, ...] = ()  # parallel to `rows` (T-182)
+    added: int = 0  # the rows `only_b`: objects the second variant holds and the first does not (T-182)
+    removed: int = 0  # the rows `only_a`
+    changed: int = 0  # the rows `changed`
+    same: int = 0  # the rows `same`
 
 
 class VariantChangedEvent(msgspec.Struct, frozen=True):
@@ -358,6 +394,22 @@ class EntityPropsResult(msgspec.Struct, frozen=True):
 
 class EntityPropsSchemaParams(msgspec.Struct, frozen=True):
     kind: str
+
+
+class EntityGetParams(msgspec.Struct, frozen=True):
+    id: str
+
+
+class DesignObjectDTO(msgspec.Struct, frozen=True):
+    """One design object's common columns (ADR 0014 §5), as the Inspector shows them (T-182)."""
+
+    id: str
+    kind: str
+    variant_id: str
+    lineage: str
+    status: str | None
+    stage_id: str | None
+    props: dict[str, Any]  # {set: {key: value}}, as `entity.set_props` stored them; {} when none
 
 
 class PropSetDTO(msgspec.Struct, frozen=True):
@@ -2978,14 +3030,42 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
     MethodSpec(
         name="history.list",
         summary=(
-            "List the project's history journal, oldest first: each entry's sequence number, label, time and "
-            "origin, and whether it is applied (at or before the cursor). Also the cursor and the revision."
+            "List one page of the project's history journal, oldest first: each entry's sequence number, "
+            "label, time and origin, whether it is applied (at or before the cursor), and whether it is "
+            "tracked (an untracked entry was made by no command and cannot be stepped over). The page holds "
+            "the entries with `seq < before_seq`, or the latest ones without it: `limit` of them, 200 by "
+            "default and at most 1,000. Also the cursor, the revision and the `total` of the journal; the "
+            "page's first `seq` is the `before_seq` of the page before it."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=False,
-        params=None,
+        params=HistoryListParams,
         result=HistoryListResult,
-        errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT),
+        errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.BAD_PARAMS),
+    ),
+    MethodSpec(
+        name="history.goto",
+        summary=(
+            "Undo or redo until the last applied entry is `seq` (0: before every entry). Each step follows "
+            "the rules of `history.undo` and `history.redo`, and all of them run in one transaction of the "
+            "working copy: a failure leaves the document, the counters and the cursor as they were. A jump "
+            "that would cross an untracked entry is refused as a whole with `E_HISTORY_BLOCKED`, whose "
+            "message names that entry's label (key `history.blocked`, args `label` and `seq`). The revision "
+            "rises by one and one `document.changed` is sent, naming everything the steps changed. A goto to "
+            "the cursor changes nothing and sends nothing."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=HistoryGotoParams,
+        result=HistoryStepResult,
+        errors=(
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.HISTORY_BLOCKED,
+            ErrorCode.INTERNAL,
+            ErrorCode.BUSY,
+        ),
     ),
     MethodSpec(
         name="history.undo",
@@ -3141,7 +3221,9 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
             "Compare two variants' design rows, matched by lineage: each lineage is `only_a`, `only_b`, "
             "`same` or `changed`, and a changed one names the fields that differ. Fields are compared on "
             "the encoded row, "
-            "without the id and the variant."
+            "without the id and the variant. `objects`, parallel to `rows`, names each object's id in each "
+            "variant that holds it, and its name where its kind has one; `added` (`only_b`), `removed` "
+            "(`only_a`), `changed` and `same` count the rows of each state."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=False,
@@ -3200,6 +3282,18 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
         params=EntityPropsSchemaParams,
         result=PropsSchemaResult,
         errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.NOT_FOUND),
+    ),
+    MethodSpec(
+        name="entity.get",
+        summary=(
+            "One design object's common columns: its kind, variant, lineage, status, stage and property sets "
+            "(T-182). Refused with `E_BAD_PARAMS` for a context object, which has none of them."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=EntityGetParams,
+        result=DesignObjectDTO,
+        errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.BAD_PARAMS, ErrorCode.NOT_FOUND),
     ),
     MethodSpec(
         name="stage.create",
