@@ -76,4 +76,5 @@ design does not change. Files over 10 MiB or 100 000 lines are refused.
 
 ---
 
-Previous: [Editing an alignment](12-editing-an-alignment.md) · [Contents](index.md)
+Previous: [Editing an alignment](12-editing-an-alignment.md) · [Contents](index.md) · Next:
+[History, variants and construction stages](14-history-and-variants.md)

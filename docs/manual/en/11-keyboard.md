@@ -89,4 +89,4 @@ or menu first.
 ---
 
 Previous: [Troubleshooting](10-troubleshooting.md) · [Contents](index.md) · Next:
-[History, variants and construction stages](12-history-and-variants.md)
+[Editing an alignment](12-editing-an-alignment.md)

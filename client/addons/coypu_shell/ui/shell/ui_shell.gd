@@ -253,6 +253,7 @@ func _ready() -> void:
 	_ribbon.view_mode_chosen.connect(_on_view_mode_chosen)
 	_ribbon.view_quantity_chosen.connect(_on_view_quantity_chosen)
 	_ribbon.view_scale_chosen.connect(_on_view_scale_chosen)
+	_ribbon.variants_requested.connect(open_variants)
 	_ribbon.set_view_mode(Session.view().mode())
 	_ribbon.set_view_diagnostics(Session.view().quantity(), Session.view().scale())
 	_ribbon.minimum_size_changed.connect(_queue_relayout)

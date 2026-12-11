@@ -57,7 +57,7 @@ COYPU. It does not change those files. Its own project file is `.coypub` (see
     Inspector's values, keep chainage, undo
 13. [Starting a design](13-starting-a-design.md) — the four starts of a new project, project templates,
     drawing a design, PIs and VPIs in CSV
-14. [History, variants and construction stages](12-history-and-variants.md) — the History tab and going to a
+14. [History, variants and construction stages](14-history-and-variants.md) — the History tab and going to a
     change, the variant switcher, the Variants, Compare and Stages dialogs, a design object's status, stage and
     properties
 

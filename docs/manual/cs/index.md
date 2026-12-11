@@ -55,7 +55,7 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
 11. [Klávesnice](11-keyboard.md) — čtyři oblasti zaostření, přepínání mezi nimi klávesou F6 a klávesy každé z nich
 12. [Úprava trasy](12-editing-an-alignment.md) — návrh z importu, tažení PI, hodnoty v Inspectoru, zachovat staničení, zpět
 13. [Začátek návrhu](13-starting-a-design.md) — čtyři začátky nového projektu, šablony projektu, kreslení návrhu, body PI a VPI v CSV
-14. [Historie, varianty a stavební etapy](12-history-and-variants.md) — karta History a přechod na změnu,
+14. [Historie, varianty a stavební etapy](14-history-and-variants.md) — karta History a přechod na změnu,
     přepínač variant, dialogy Variants, Compare a Stages, stav, etapa a vlastnosti objektu návrhu
 
 ---

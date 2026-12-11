@@ -758,6 +758,41 @@ func test_the_mode_menu_keeps_the_ribbon_inside_1280_px() -> void:
 	get_window().size = window_size
 
 
+## Integration 4: the variant switcher (T-182) is the Construct tab's Variant group, after the Alignment group, and Construct with it stays
+## inside the ribbon's limits at 1280 and at 1600 px in both presets: the Engineering ribbon keeps its 24 px to spare, and the picker is
+## on the screen.
+func test_the_construct_tab_holds_the_variant_picker_inside_the_limits() -> void:
+	var window_size := get_window().size
+	for screen: Vector2i in [Vector2i(1280, 720), Vector2i(1600, 900)]:
+		get_window().size = screen
+		var host := Control.new()
+		host.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		host.size = Vector2(screen)
+		add_child(host)
+		var shell := (load(_SHELL_SCENE) as PackedScene).instantiate() as UiShell
+		host.add_child(shell)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var ribbon := shell.ribbon()
+		assert_array(ribbon.groups_of(Ribbon.TAB_CONSTRUCT)).is_equal([Ribbon.ALIGNMENT_GROUP, Ribbon.VARIANT_GROUP])
+		for preset in [&"engineering", &"sandbox"]:
+			shell.apply_preset(preset)
+			ribbon.set_active_tab(Ribbon.TAB_CONSTRUCT)
+			await get_tree().process_frame
+			await get_tree().process_frame
+			var limit := float(screen.x) - 24.0 if preset == &"engineering" else float(screen.x)
+			var width := ribbon.get_combined_minimum_size().x
+			var picker := ribbon.variant_picker()
+			print("Integration 4: Construct in %s at %d px: %.1f px with the picker of %.1f px (limit %.1f)" % [
+				preset, screen.x, width, picker.get_combined_minimum_size().x, limit])
+			assert_bool(picker.is_visible_in_tree()).is_true()
+			assert_float(width).append_failure_message("Construct is %s px wide in %s at %d px" % [str(width), preset, screen.x]) \
+				.is_less_equal(limit)
+			assert_float(picker.get_global_rect().end.x).is_less_equal(float(screen.x))
+		host.free()
+	get_window().size = window_size
+
+
 ## T-142 (F62): the Data sources popover's shortcut is named once, and the Sources button's tooltip ends with it.
 func test_the_data_sources_shortcut_is_the_text_the_tooltip_names() -> void:
 	assert_str(UiShell.DATA_SOURCES_SHORTCUT_TEXT).is_equal("Ctrl+Shift+D")

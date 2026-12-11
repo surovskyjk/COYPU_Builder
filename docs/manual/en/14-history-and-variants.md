@@ -1,6 +1,6 @@
 # 12. History, variants and construction stages
 
-[Česky](../cs/12-history-and-variants.md) · [Contents](index.md)
+[Česky](../cs/14-history-and-variants.md) · [Contents](index.md)
 
 Every change to a project is one entry in its **history**. A design can exist in several **variants**, and
 each design object has a **status**, a **construction stage** and **properties**. This chapter shows where
@@ -117,4 +117,4 @@ Each action is one change in the history.
 
 ---
 
-Previous: [Keyboard](11-keyboard.md) · [Contents](index.md)
+Previous: [Starting a design](13-starting-a-design.md) · [Contents](index.md)

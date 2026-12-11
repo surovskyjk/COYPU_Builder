@@ -88,4 +88,4 @@ dialog nebo nabídku zavřete.
 ---
 
 Předchozí: [Řešení problémů](10-troubleshooting.md) · [Obsah](index.md) · Další:
-[Historie, varianty a stavební etapy](12-history-and-variants.md)
+[Úprava trasy](12-editing-an-alignment.md)

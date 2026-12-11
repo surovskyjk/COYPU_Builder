@@ -24,18 +24,25 @@ signal view_mode_chosen(mode: StringName)
 ## The Mode menu chose a Diagnostics quantity or scale (T-144 C).
 signal view_quantity_chosen(quantity: StringName)
 signal view_scale_chosen(scale: StringName)
+## The variant switcher's "Variants…" was pressed (T-182): the shell opens the Variants dialog.
+signal variants_requested()
 
 const ICON_DIR := "res://addons/coypu_shell/assets/icons/"
 
 ## The File group (T-145 B) is the first group. Its id is [constant FILE_GROUP], so that T-143 can add a Project group.
 const FILE_GROUP := &"file"
 const ALIGNMENT_GROUP := &"alignment"
-const GROUP_ORDER: Array[StringName] = [FILE_GROUP, &"import", &"corridor", ALIGNMENT_GROUP, &"view", &"app"]
+## The variant switcher's group (T-182): it holds the [VariantPicker], not command buttons, on Construct after the Alignment group.
+const VARIANT_GROUP := &"variant"
+const GROUP_ORDER: Array[StringName] = [FILE_GROUP, &"import", &"corridor", ALIGNMENT_GROUP, VARIANT_GROUP, &"view", &"app"]
 
-## The tabs of the ribbon (T-174 round 2): Home holds the groups the shell shipped with, Construct holds the alignment design.
+## The tabs of the ribbon (T-174 round 2): Home holds the groups the shell shipped with, Construct holds the alignment design and the
+## variant switcher (T-182).
 const TAB_HOME := &"home"
 const TAB_CONSTRUCT := &"construct"
 const TAB_ORDER: Array[StringName] = [TAB_HOME, TAB_CONSTRUCT]
+## The groups that hold a control instead of commands, each with its tab. Such a group is built only when its tab holds commands.
+const CONTROL_GROUPS := {VARIANT_GROUP: TAB_CONSTRUCT}
 
 const CMD_FILE_NEW := &"file.new"
 const CMD_FILE_OPEN := &"file.open"
@@ -87,6 +94,7 @@ var _icon_px := 18
 var _view_mode: StringName = ViewState.REALISTIC
 var _view_quantity: StringName = ViewState.CURVATURE
 var _view_scale: StringName = ViewState.RAMP
+var _variant_picker: VariantPicker
 
 
 ## The commands this task ships. `action` is the input action that gives the shortcut; `toggle` marks a
@@ -234,6 +242,7 @@ func build(commands: Array[Dictionary]) -> void:
 	_separators.clear()
 	_tab_buttons.clear()
 	_tab_rows.clear()
+	_variant_picker = null
 	_commands = commands
 
 	var layout := BoxContainer.new()
@@ -256,14 +265,15 @@ func build(commands: Array[Dictionary]) -> void:
 		for command in commands:
 			if command["group"] == group:
 				members.append(command)
-		if members.is_empty():
+		var tab: StringName = CONTROL_GROUPS.get(group, &"") if members.is_empty() else _tab_of_members(members)
+		if not _tab_rows.has(tab):
 			continue
-		var row: HBoxContainer = _tab_rows[_tab_of_members(members)]
+		var row: HBoxContainer = _tab_rows[tab]
 		if row.get_child_count() > 0:
 			var divider := VSeparator.new()
 			row.add_child(divider)
 			_separators.append(divider)
-		row.add_child(_build_group(group, members))
+		row.add_child(_build_group(group, members) if not members.is_empty() else _build_variant_group())
 	_set_active_tab(_active_tab)
 	_apply_compact()
 
@@ -367,6 +377,30 @@ func button(id: StringName) -> Button:
 	return _buttons.get(id)
 
 
+## The variant switcher on the Construct tab (T-182), or null when the ribbon holds no Construct tab.
+func variant_picker() -> VariantPicker:
+	return _variant_picker
+
+
+## The tab that holds the group `group`, or &"" for a group the ribbon does not hold.
+func tab_of_group(group: StringName) -> StringName:
+	for tab: StringName in _tab_rows:
+		if (_tab_rows[tab] as Node).has_node(NodePath(_group_node_name(group))):
+			return tab
+	return &""
+
+
+## The groups of the tab `tab`, in the order the row shows them.
+func groups_of(tab: StringName) -> Array[StringName]:
+	var found: Array[StringName] = []
+	if not _tab_rows.has(tab):
+		return found
+	for child: Node in (_tab_rows[tab] as Node).get_children():
+		if child.has_meta(&"group"):
+			found.append(child.get_meta(&"group"))
+	return found
+
+
 ## The command whose input action `event` presses, or &"" (T-162). The buttons carry no Godot [Shortcut]: [UiShell] matches the key
 ## here, in the one gate that decides when it may fire. A command routed to the shell (the File group and the Mode menu) is matched by
 ## its own route and is not returned.
@@ -446,10 +480,7 @@ func is_compact() -> bool:
 
 
 func _build_group(group: StringName, members: Array[Dictionary]) -> Control:
-	var column := VBoxContainer.new()
-	column.name = String(group).capitalize() + "Group"
-	column.add_theme_constant_override(&"separation", 0)
-
+	var column := _group_column(group)
 	var row := HBoxContainer.new()
 	row.name = "Commands"
 	row.add_theme_constant_override(&"separation", 2)
@@ -461,6 +492,42 @@ func _build_group(group: StringName, members: Array[Dictionary]) -> Control:
 		row.add_child(command_button)
 		_buttons[command["id"]] = command_button
 
+	_add_caption(column, group)
+	return column
+
+
+## The Variant group: the variant switcher, centred in the row's height. Like the ribbon's buttons, its dropdown and its "Variants…"
+## take no keyboard focus (T-162): the focus moves only between the shell's regions.
+func _build_variant_group() -> Control:
+	var column := _group_column(VARIANT_GROUP)
+	var picker := VariantPicker.create()
+	picker.size_flags_vertical = Control.SIZE_SHRINK_CENTER | Control.SIZE_EXPAND
+	picker.manage_requested.connect(variants_requested.emit)
+	picker.ready.connect(_unfocus_picker.bind(picker), CONNECT_ONE_SHOT)
+	column.add_child(picker)
+	_variant_picker = picker
+	_add_caption(column, VARIANT_GROUP)
+	return column
+
+
+func _unfocus_picker(picker: VariantPicker) -> void:
+	picker.dropdown().focus_mode = Control.FOCUS_NONE
+	picker.manage_button().focus_mode = Control.FOCUS_NONE
+
+
+func _group_column(group: StringName) -> VBoxContainer:
+	var column := VBoxContainer.new()
+	column.name = _group_node_name(group)
+	column.set_meta(&"group", group)
+	column.add_theme_constant_override(&"separation", 0)
+	return column
+
+
+static func _group_node_name(group: StringName) -> String:
+	return String(group).capitalize() + "Group"
+
+
+func _add_caption(column: VBoxContainer, group: StringName) -> void:
 	var caption := Label.new()
 	caption.name = "Caption"
 	caption.text = group_titles().get(group, String(group).capitalize())
@@ -469,7 +536,6 @@ func _build_group(group: StringName, members: Array[Dictionary]) -> Control:
 	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(caption)
 	_captions.append(caption)
-	return column
 
 
 ## The text a command's button shows: the view's current mode for the Mode menu, else its full or short label.
@@ -494,7 +560,7 @@ static func view_mode_label(mode: StringName) -> String:
 static func group_titles() -> Dictionary:
 	return {
 		FILE_GROUP: TranslationServer.translate("File"), &"import": TranslationServer.translate("Import", "ribbon group"), &"corridor": TranslationServer.translate("Corridor"),
-		ALIGNMENT_GROUP: TranslationServer.translate("Alignment"),
+		ALIGNMENT_GROUP: TranslationServer.translate("Alignment"), VARIANT_GROUP: TranslationServer.translate("Variant"),
 		&"view": TranslationServer.translate("View"), &"app": TranslationServer.translate("Application"),
 	}
 

@@ -74,4 +74,5 @@ nezmění. Soubory nad 10 MiB nebo nad 100 000 řádků jsou odmítnuty.
 
 ---
 
-Předchozí: [Úprava trasy](12-editing-an-alignment.md) · [Obsah](index.md)
+Předchozí: [Úprava trasy](12-editing-an-alignment.md) · [Obsah](index.md) · Další:
+[Historie, varianty a stavební etapy](14-history-and-variants.md)

@@ -3381,10 +3381,10 @@ def _track_mesh_source(project: ProjectState, alignment_id: str) -> tuple[Alignm
     entry = project.alignments.get(alignment_id)
     if entry is not None:
         return entry.alignment, None
-    design = project.designs.get(alignment_id)
+    design = project.design_entry(alignment_id)
     if design is None:
         raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown alignment_id '{alignment_id}'")
-    key = design_key(design.design)
+    key = design.key
     evaluation = project.evaluations.get(alignment_id, key)
     if evaluation is None:
         evaluation = evaluation_of(project.evaluations, alignment_id, design.design)

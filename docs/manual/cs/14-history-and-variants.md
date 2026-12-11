@@ -1,6 +1,6 @@
 # 12. Historie, varianty a stavební etapy
 
-[Obsah](index.md) · [English](../en/12-history-and-variants.md)
+[Obsah](index.md) · [English](../en/14-history-and-variants.md)
 
 Každá změna projektu je jedna položka jeho **historie**. Návrh může existovat v několika **variantách** a
 každý objekt návrhu má **stav**, **stavební etapu** a **vlastnosti**. Tato kapitola ukazuje, kde je vidíte a
@@ -117,4 +117,4 @@ Každá akce je jedna změna v historii.
 
 ---
 
-Předchozí: [Klávesnice](11-keyboard.md) · [Obsah](index.md)
+Předchozí: [Začátek návrhu](13-starting-a-design.md) · [Obsah](index.md)

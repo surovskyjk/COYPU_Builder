@@ -234,7 +234,7 @@ def _expected_blobs(session: Session, design_id: str, chunk_index: int) -> dict[
     """The chunk baked fresh from the design the project holds now, with no cache."""
     project = session.project
     assert project is not None
-    alignment = evaluate(project.designs[design_id].design)
+    alignment = evaluate(project.design_entry(design_id).design)
     blobs = {}
     for chunk in _reference_bake(alignment, 250.0, 1.0):
         if chunk.chunk_index != chunk_index:
@@ -257,7 +257,7 @@ def _move_pi_1(design_id: str, e: float, n: float) -> dict[str, Any]:
 def _pi_1(session: Session, design_id: str) -> tuple[float, float]:
     project = session.project
     assert project is not None
-    pi = project.designs[design_id].design.pis[1]
+    pi = project.design_entry(design_id).design.pis[1]
     return pi.e, pi.n
 
 

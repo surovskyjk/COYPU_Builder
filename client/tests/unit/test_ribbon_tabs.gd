@@ -39,6 +39,31 @@ func test_the_ribbon_holds_the_home_and_construct_tabs_and_the_alignment_command
 	assert_str(String(ribbon.tab_of(Ribbon.CMD_CAMERA_ORBIT))).is_equal("home")
 
 
+## Integration 4: the variant switcher (T-182) is the Variant group on Construct, after the Alignment group, never on Home. Like the
+## ribbon's buttons it takes no keyboard focus, and its "Variants…" opens the Variants dialog through the shell.
+func test_the_variant_picker_is_on_construct_after_the_alignment_group_and_opens_the_variants_dialog() -> void:
+	var shell := await _make_shell()
+	var ribbon := shell.ribbon()
+	var picker := ribbon.variant_picker()
+	assert_object(picker).is_not_null()
+	assert_str(String(ribbon.tab_of_group(Ribbon.VARIANT_GROUP))).is_equal("construct")
+	assert_array(ribbon.groups_of(Ribbon.TAB_HOME)).not_contains([Ribbon.VARIANT_GROUP])
+	var construct := ribbon.groups_of(Ribbon.TAB_CONSTRUCT)
+	assert_int(construct.find(Ribbon.VARIANT_GROUP)).is_equal(construct.find(Ribbon.ALIGNMENT_GROUP) + 1)
+	ribbon.set_active_tab(Ribbon.TAB_HOME)
+	await get_tree().process_frame
+	assert_bool(picker.is_visible_in_tree()).is_false()
+	ribbon.set_active_tab(Ribbon.TAB_CONSTRUCT)
+	await get_tree().process_frame
+	assert_bool(picker.is_visible_in_tree()).is_true()
+	assert_int(picker.dropdown().focus_mode).is_equal(Control.FOCUS_NONE)
+	assert_int(picker.manage_button().focus_mode).is_equal(Control.FOCUS_NONE)
+	picker.manage_button().pressed.emit()
+	await get_tree().process_frame
+	assert_bool(shell.variants_dialog().visible).append_failure_message("Variants… did not open the Variants dialog").is_true()
+	shell.variants_dialog().hide()
+
+
 func test_one_tab_is_shown_and_its_header_takes_no_keyboard_focus() -> void:
 	var shell := await _make_shell()
 	var ribbon := shell.ribbon()
