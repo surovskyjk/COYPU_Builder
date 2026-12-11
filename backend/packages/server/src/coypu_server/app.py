@@ -33,6 +33,7 @@ from coypu_protocol.messages import (
     MethodSpec,
     ProjectStateEvent,
     SessionEndedEvent,
+    SpanDTO,
     VariantChangedEvent,
 )
 from coypu_server import commands
@@ -241,6 +242,17 @@ def _announce_document(session: Session, change: commands.DocumentChange, reques
                 changed=change.changed,
                 removed=change.removed,
                 sources=change.sources,
+                spans=tuple(
+                    SpanDTO(
+                        alignment_id=span.alignment_id,
+                        before_start=span.before[0],
+                        before_end=span.before[1],
+                        after_start=span.after[0],
+                        after_end=span.after[1],
+                        delta=span.delta,
+                    )
+                    for span in change.spans
+                ),
                 full=change.full,
                 own=member is requester,
             ),

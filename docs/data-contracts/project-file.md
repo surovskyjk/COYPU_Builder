@@ -38,8 +38,9 @@ schema 2 adds the columns and tables below (ADR 0014 §§4–5).
 on the file: it adds the `entity` and `project` columns above, creates the new tables, and inserts the Base variant:
 `name` `Base`, `preferred` 1, `parent_id` NULL, `created` the project's `created_at`, `note` empty. Its `id` is
 derived from the project id (UUID version 5), so reopening gives the same id. A row of a kind in
-`migrations.DESIGN_KINDS` gets the Base variant and `status` `existing`. Phase 1 has no such kind, so every migrated
-row is context. The schema-2 file's `project.schema_version` is then 2.
+`migrations.DESIGN_KINDS` gets the Base variant and `status` `existing`. A Phase 1 file holds no row of such a kind
+(the first, `alignment_design`, came with T-173), so every migrated row is context. The schema-2 file's
+`project.schema_version` is then 2.
 
 **Compatibility.** A build that reads schema 1 refuses a schema-2 file with the "made by a newer COYPU Builder"
 refusal below, because its check is `version > 1`. Each file of schema 1 is readable by this build.
@@ -171,6 +172,31 @@ ADR 0014 §5 and §6, decisions D17 and D51 to D53. The rules below are what the
   NaN, no spaces. A refusal names the key and the rule.
 - **Change sets.** The groups `variant:<id>` and `stage:<id>` hold the `variant` and `stage` rows. Undo and redo
   delete every touched group before they insert any image, so the preferred flag can swap in one step.
+
+## Alignment designs (T-173; ADR 0015)
+
+An alignment design is a design row: an `entity` row of kind `alignment_design` with a `variant_id`. It adds no table
+and no schema version. The kind is in `migrations.DESIGN_KINDS`, so the built-in design table copies, lists, compares
+and deletes it with the variant commands, and `entity.set_status`, `entity.set_stage` and `entity.set_props` take it.
+
+- **`data`** is `{"derivation": <report> | null, "design": <design>}`, canonical: keys sorted, no spaces, non-ASCII
+  kept, no NaN or Infinity, every float as its shortest round-trip text, the locks of a PI as a sorted list.
+  `derivation` is the derivation report of a derived design, null for a design made in the app. `design` holds the
+  design without its id: the row's `id` is the design's id. So a copy in another variant holds the identical `data`,
+  and `variant.compare` reports it `same` until one of them is edited, then `changed` in `data`.
+- **`provenance`** is `{"derived_from": "<alignment id>"}` for a design derived from an imported alignment, which the
+  file must hold, and null for a design made in the app.
+- **`parent`** is null. `status` follows D51: a derived design is `existing`, a new one `new`, and an edit applies
+  `design_tables.status_after_edit` in the same change set, so the first edit of an `existing` design makes it
+  `modified`. A design is made in the session's active variant.
+- **The content key** of a design is the SHA-256 of the `design` member of its `data`, cant included. The session
+  caches a design's evaluation under it, and a `run` attached to a design records it as `data.attached_key`; a run
+  whose key differs from its design's is stale. A `run`'s `parent` may name an alignment design.
+- Deleting a design, or the variant that holds it, detaches its runs (`parent` and `attached_key` become null) in
+  the same change set.
+
+The reader refuses a file whose alignment design row does not decode to a design, or names a source alignment the
+file does not hold.
 
 ## Change set (the `history.change_set` column)
 

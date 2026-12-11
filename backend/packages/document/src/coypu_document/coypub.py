@@ -24,7 +24,7 @@ import sqlite3
 import tempfile
 import time
 import uuid
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
@@ -33,8 +33,9 @@ from typing import Any
 
 import numpy as np
 
+from coypu_design.alignment.alignment_design import AlignmentDesign
 from coypu_document import cache as provider_cache
-from coypu_document import codec, migrations
+from coypu_document import codec, design_codec, migrations
 from coypu_document import store as project_store
 from coypu_document.design_tables import DesignRow
 from coypu_document.migrations import MigrationError
@@ -130,8 +131,9 @@ class StoredAlignment:
 class StoredRun:
     run: KinematicsRun
     source: str
-    alignment_id: str | None = None
+    alignment_id: str | None = None  # an alignment, or a design (T-173)
     trainset_id: str | None = None
+    attached_key: str | None = None  # the design's content key when the run was attached (T-173)
 
 
 @dataclass(frozen=True)
@@ -146,6 +148,21 @@ class StoredSource:
     damage: str | None = None  # a snapshot source whose embedded body does not match its digest, on read (A2)
     # True when the save writes the source as it was read: its records, origin and bodies, unchecked (fix 2)
     as_read: bool = False
+
+
+@dataclass(frozen=True)
+class StoredDesign:
+    """An alignment design read from its design row (T-173, ADR 0015, ADR 0014 §5): the design and its
+    derivation report (the row's `data`), the imported alignment it was derived from (its `provenance`), and
+    the row's `variant_id`, `lineage` and `status`. The row itself is a `DesignRow` of
+    `ProjectDocument.design`; this is its decoded view (`stored_design`, `alignment_design_row`)."""
+
+    design: AlignmentDesign
+    source_alignment_id: str | None = None
+    derivation: Mapping[str, Any] | None = None
+    variant_id: str | None = None
+    lineage: str | None = None
+    status: str = "new"
 
 
 @dataclass(frozen=True)
@@ -210,8 +227,17 @@ class ProjectDocument:
     revision: int = 0
     history_cursor: int = 0
     # The design rows (entity rows with a variant, T-167) by id, and the construction stages in order (D52).
+    # An alignment design is one of these rows (T-173): `alignment_designs` decodes them.
     design: dict[str, DesignRow] = field(default_factory=dict)
     stages: tuple[StageRecord, ...] = ()
+
+    def alignment_designs(self) -> dict[str, StoredDesign]:
+        """The alignment designs among the design rows, decoded, by id."""
+        return {
+            row_id: stored_design(row)
+            for row_id, row in self.design.items()
+            if row.kind == migrations.ALIGNMENT_DESIGN_KIND
+        }
 
 
 def now_iso() -> str:
@@ -550,6 +576,8 @@ def alignment_images(alignment_id: str, stored: StoredAlignment) -> list[RowImag
 def run_images(run_id: str, stored: StoredRun) -> list[RowImage]:
     encoded, blobs = codec.encode(stored.run, prefix=f"{run_id}/")
     data = {"run": encoded, "source": stored.source, "trainset_id": stored.trainset_id}
+    if stored.attached_key is not None:  # written only for a run attached to a design (T-173)
+        data["attached_key"] = stored.attached_key
     return _entity_images(run_id, "run", stored.alignment_id, data, blobs)
 
 
@@ -591,6 +619,60 @@ def source_images(source_id: str, stored: StoredSource) -> list[RowImage]:
 def override_images(object_id: str, override: ObjectOverride) -> list[RowImage]:
     data = {"hidden": override.hidden, "height_m": override.height_m, "note": override.note}
     return _entity_images(object_id, OVERRIDE_KIND, override.source_id, data, {})
+
+
+def alignment_design_row(design_id: str, stored: StoredDesign) -> DesignRow:
+    """The design row of an alignment design (T-173 in T-167's design rows, ADR 0014 §5): an `entity` row of
+    kind `alignment_design` whose `data` holds the design and its derivation report, and whose `provenance`
+    names the imported alignment it was derived from. Stage, layer, WBS and props start empty."""
+    if stored.status not in migrations.STATUSES:
+        raise ProjectFileError(f"design '{design_id}' has the status {stored.status!r}")
+    if stored.variant_id is None or stored.lineage is None:
+        raise ProjectFileError(f"design '{design_id}' needs a variant and a lineage")
+    return DesignRow(
+        id=design_id,
+        kind=migrations.ALIGNMENT_DESIGN_KIND,
+        parent=None,
+        data=design_codec.data_text(stored.design, stored.derivation),
+        variant_id=stored.variant_id,
+        lineage=stored.lineage,
+        status=stored.status,
+        provenance=design_codec.provenance_text(stored.source_alignment_id),
+    )
+
+
+def stored_design(row: DesignRow) -> StoredDesign:
+    """The alignment design a design row holds. Raises `design_codec.DesignCodecError` naming the rule when
+    the row does not hold one."""
+    if row.kind != migrations.ALIGNMENT_DESIGN_KIND:
+        raise design_codec.DesignCodecError(f"row '{row.id}' is a '{row.kind}', not an alignment design")
+    if row.status not in migrations.STATUSES:
+        raise design_codec.DesignCodecError(f"design '{row.id}' has the status {row.status!r}")
+    design, derivation = design_codec.data_from_text(row.data, row.id)
+    return StoredDesign(
+        design=design,
+        source_alignment_id=design_codec.source_from_provenance(row.provenance),
+        derivation=derivation,
+        variant_id=row.variant_id,
+        lineage=row.lineage,
+        status=row.status,
+    )
+
+
+def _check_alignment_designs(
+    name: str, design: Mapping[str, DesignRow], alignments: Mapping[str, Any]
+) -> None:
+    """Every alignment design among the design rows holds a valid design, and the imported alignment it names
+    is in the file. Refused, not guessed, when one does not."""
+    for row_id, row in design.items():
+        if row.kind != migrations.ALIGNMENT_DESIGN_KIND:
+            continue
+        try:
+            stored = stored_design(row)
+        except (design_codec.DesignCodecError, ValueError) as exc:
+            raise _damaged(name, "entity", f"design '{row_id}': {exc}") from None
+        if stored.source_alignment_id is not None and stored.source_alignment_id not in alignments:
+            raise _damaged(name, "entity", f"design '{row_id}' refers to a source the file does not hold")
 
 
 def _insert_rows(
@@ -997,7 +1079,11 @@ def _read_blobs(conn: sqlite3.Connection, name: str) -> dict[str, np.ndarray]:
     return blobs
 
 
-def _decode_entities(conn: sqlite3.Connection, name: str, blobs: dict[str, np.ndarray]):
+def _decode_entities(
+    conn: sqlite3.Connection, name: str, blobs: dict[str, np.ndarray], design_ids: Collection[str]
+):
+    """The context entities. A run's parent is an imported alignment or an alignment design, one of
+    `design_ids` (T-173)."""
     alignments: dict[str, StoredAlignment] = {}
     runs_raw: list[tuple[str, str | None, Any]] = []
     trainsets: dict[str, Trainset] = {}
@@ -1029,11 +1115,14 @@ def _decode_entities(conn: sqlite3.Connection, name: str, blobs: dict[str, np.nd
             trainset_id = data["trainset_id"]
             if trainset_id is not None:
                 trainset_id = _text(trainset_id)
-        if parent is not None and parent not in alignments:
-            raise _damaged(name, "entity", "a run refers to an alignment the file does not hold")
+            attached_key = data.get("attached_key")
+            if attached_key is not None:
+                attached_key = _text(attached_key)
+        if parent is not None and parent not in alignments and parent not in design_ids:
+            raise _damaged(name, "entity", "a run refers to an alignment or design the file does not hold")
         if trainset_id is not None and trainset_id not in trainsets:
             raise _damaged(name, "entity", "a run refers to a trainset the file does not hold")
-        runs[run_id] = StoredRun(run, source, parent, trainset_id)
+        runs[run_id] = StoredRun(run, source, parent, trainset_id, attached_key)
     return alignments, runs, trainsets, stops
 
 
@@ -1592,8 +1681,12 @@ def _decode_document(conn: sqlite3.Connection, name: str, readers: ReaderCatalog
     crs = _decode_crs(name, crs_text)
     base = _decode_base_point(name, base_text)
     blobs = _read_blobs(conn, name)
-    alignments, runs, trainsets, stops = _decode_entities(conn, name, blobs)
     design = _decode_design(conn, name)
+    alignment_design_ids = {
+        row_id for row_id, row in design.items() if row.kind == migrations.ALIGNMENT_DESIGN_KIND
+    }
+    alignments, runs, trainsets, stops = _decode_entities(conn, name, blobs, alignment_design_ids)
+    _check_alignment_designs(name, design, alignments)
     file_rows = _decode_file_rows(conn, name)
     sources, report_warnings = _decode_sources(conn, name, blobs, file_rows, readers)
     overrides, override_warnings = _decode_overrides(conn, sources)
@@ -1914,6 +2007,16 @@ def decode_entity(
             )
         if kind == "trainset":
             return codec.decode(Trainset, data, blobs)
+        if kind == "run":  # a run an undoable command changed (a design or variant delete detaches it)
+            trainset_id = data["trainset_id"]
+            attached_key = data.get("attached_key")
+            return StoredRun(
+                codec.decode(KinematicsRun, data["run"], blobs),
+                _text(data["source"]),
+                parent,
+                None if trainset_id is None else _text(trainset_id),
+                None if attached_key is None else _text(attached_key),
+            )
     raise _damaged(name, "entity", f"a row of kind '{kind}' is not one this build edits")
 
 

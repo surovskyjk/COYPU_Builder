@@ -6,11 +6,14 @@ import asyncio
 import itertools
 from collections import OrderedDict
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
+from coypu_design.alignment.alignment_design import AlignmentDesign
+from coypu_document import coypub, migrations
 from coypu_document.coypub import StageRecord, VariantRecord
+from coypu_document.design_codec import design_key
 from coypu_document.design_tables import DesignRow
 from coypu_document.lock import HeldLock, LockHolder
 from coypu_document.store import ProjectStore, StoredFile
@@ -25,6 +28,7 @@ from coypu_kinematics.run import KinematicsRun, Stop
 from coypu_kinematics.trainset_def import Trainset
 from coypu_model.context import CONTEXT_KINDS, ObjectOverride
 from coypu_model.sources import ChangeReport, SourceDataset, SourceKind
+from coypu_server.design_cache import EvaluationCache
 
 if TYPE_CHECKING:
     from websockets.asyncio.server import ServerConnection
@@ -54,12 +58,39 @@ class AlignmentEntry:
     generation: int = field(default_factory=next_generation)
 
 
+@dataclass(frozen=True)
+class DesignEntry:
+    """An alignment design as the session serves it (T-173, ADR 0015): the decoded view of its design row
+    (T-167, ADR 0014 §5), which stays the one record of it. The design and its derivation report come from the
+    row's `data`, and its source alignment from the row's `provenance`. `key` is the design's
+    content key (`design_key`), computed from the decoded row: its evaluation is cached under it
+    (`design_cache`), and a run attached to the design records it."""
+
+    row: DesignRow
+    design: AlignmentDesign
+    source_alignment_id: str | None
+    derivation: dict[str, Any] | None
+    status: str
+    key: str
+
+    @property
+    def variant_id(self) -> str:
+        return self.row.variant_id
+
+    @property
+    def lineage(self) -> str:
+        return self.row.lineage
+
+
 @dataclass
 class RunEntry:
     run: KinematicsRun
     source: str  # "coypu" | "csv"
-    alignment_id: EntityId | None = None
+    alignment_id: EntityId | None = None  # an alignment, or a design (T-173)
     trainset_id: EntityId | None = None
+    attached_key: str | None = (
+        None  # the design's content key when the run was attached; None for an alignment
+    )
 
 
 @dataclass(frozen=True)
@@ -222,6 +253,15 @@ class ProjectState:
     crs: ProjectCRS | None = None
     base_point: BasePoint | None = None
     alignments: dict[str, AlignmentEntry] = field(default_factory=dict)
+    # The alignment designs decoded from their design rows, by id (T-173): an entry is kept while its row's
+    # `data` and `provenance` are unchanged, so a design is decoded once per change (`design_entry`)
+    decoded_designs: dict[str, DesignEntry] = field(default_factory=dict, repr=False)
+    # The evaluations of the designs, by each design's content hash, at most 64 per design (ADR 0013 §4)
+    evaluations: EvaluationCache = field(default_factory=EvaluationCache, repr=False)
+    # The newest sequence number of a preview per design: a preview that a newer one supersedes is dropped
+    preview_seq: dict[str, int] = field(default_factory=dict, repr=False)
+    # One preview is evaluated at a time, so the previews that queue behind it can see a newer one (T-173)
+    preview_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
     runs: dict[str, RunEntry] = field(default_factory=dict)
     trainsets: dict[str, Trainset] = field(default_factory=dict)
     stops: tuple[Stop, ...] = ()
@@ -268,6 +308,50 @@ class ProjectState:
     imagery: ImageryCache = field(default_factory=ImageryCache, repr=False)
     context: ContextCache = field(default_factory=ContextCache, repr=False)
     terrain_build_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)  # one Qhull at a time
+
+    def active_variant_id(self) -> str:
+        """The variant the session edits in (T-167): the one it activated, else the preferred one. New design
+        objects are made in it, and only its alignment designs are served as current (T-173)."""
+        if self.active_variant is not None and any(item.id == self.active_variant for item in self.variants):
+            return self.active_variant
+        for variant in self.variants:
+            if variant.preferred:
+                return variant.id
+        return migrations.base_variant_id(self.project_id)
+
+    def design_entry(self, design_id: str) -> DesignEntry | None:
+        """The alignment design with this id, in any variant, decoded from its design row; None when no
+        alignment design has the id."""
+        row = self.design.get(design_id)
+        if row is None or row.kind != migrations.ALIGNMENT_DESIGN_KIND:
+            return None
+        cached = self.decoded_designs.get(design_id)
+        if cached is not None and cached.row is row:
+            return cached
+        if (
+            cached is not None
+            and cached.row.data == row.data
+            and cached.row.provenance == row.provenance
+            and row.status in migrations.STATUSES
+        ):
+            entry = replace(cached, row=row, status=row.status)  # only a common column changed
+        else:
+            stored = coypub.stored_design(row)
+            entry = DesignEntry(
+                row=row,
+                design=stored.design,
+                source_alignment_id=stored.source_alignment_id,
+                derivation=None if stored.derivation is None else dict(stored.derivation),
+                status=stored.status,
+                key=design_key(stored.design),
+            )
+        self.decoded_designs[design_id] = entry
+        return entry
+
+    def alignment_designs(self) -> dict[str, DesignEntry]:
+        """Every alignment design of the project, in every variant, by id."""
+        entries = {design_id: self.design_entry(design_id) for design_id in self.design}
+        return {design_id: entry for design_id, entry in entries.items() if entry is not None}
 
     def _terrain_fingerprint(self) -> tuple:
         return tuple(

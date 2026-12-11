@@ -126,6 +126,8 @@ class AlignmentSummary(msgspec.Struct, frozen=True):
     warnings: tuple[str, ...] = ()
     warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
     profile_idealised: bool = False  # the import said so (T-137): the vertical profile is not measured
+    design: bool = False  # an alignment design (T-173), served as an alignment to every reader
+    source_alignment_id: str | None = None  # a design's imported alignment, or None
 
 
 class ProjectNewParams(msgspec.Struct, frozen=True):
@@ -395,6 +397,18 @@ class AlignmentRangeDTO(msgspec.Struct, frozen=True):
     station_end: float
 
 
+class SpanDTO(msgspec.Struct, frozen=True):
+    """The changed span of a design edit (ADR 0015 §6, T-173): the span before and after the edit, and Δ, the
+    change in length. Everything beyond `before_end` moves by `delta`."""
+
+    alignment_id: str  # the design's entity id
+    before_start: float
+    before_end: float
+    after_start: float
+    after_end: float
+    delta: float
+
+
 class DocumentChangedEvent(msgspec.Struct, frozen=True):
     """Sent after a change to the document: a command, an undo, a redo, or an untracked change. `full` means
     the change is not itemised, so a client reloads what it shows. `own` is true only in the copy of the
@@ -408,6 +422,7 @@ class DocumentChangedEvent(msgspec.Struct, frozen=True):
     sources: tuple[str, ...] = ()  # the sources whose cached tiles and meshes changed
     alignments: tuple[AlignmentRangeDTO, ...] = ()  # the station ranges to refetch (none in T-166 B1)
     tiles: tuple[str, ...] = ()  # the tile ids to refetch, as far as the change knows (none in T-166 B1)
+    spans: tuple[SpanDTO, ...] = ()  # the changed spans of design edits, before and after (T-173)
     full: bool = False
     own: bool = False  # true for the requester's copy only (T-166 B1)
 
@@ -770,6 +785,10 @@ class AlignmentFrameTableParams(msgspec.Struct, frozen=True):
     alignment_id: str
     spacing_m: float = 1.0
     pivot: str | None = None
+    station_from: float | None = (
+        None  # a range of the table: its rows are those the whole table has in it (T-173)
+    )
+    station_to: float | None = None
 
 
 class AlignmentFrameTableResult(msgspec.Struct, frozen=True):
@@ -1178,6 +1197,7 @@ class RunSummary(msgspec.Struct, frozen=True):
     stop_count: int
     warnings: tuple[str, ...] = ()
     warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
+    stale: bool = False  # attached to a design that has changed since the attachment, or whose design is gone
 
 
 class RunListResult(msgspec.Struct, frozen=True):
@@ -1196,6 +1216,7 @@ class RunGetResult(msgspec.Struct, frozen=True):
     duration_s: float
     direction: int
     stops: tuple[StopDTO, ...]
+    stale: bool = False  # as `run.list` reports it
 
 
 # --- import.coypu / import.kinematics --------------------------------------------------------------------
@@ -1255,6 +1276,270 @@ class Stability(StrEnum):
     INTERNAL = "internal"  # the Godot client only; may change any time
     EXPERIMENTAL = "experimental"  # usable externally; may change with a release note
     STABLE = "stable"  # changes only with a PROTOCOL_VERSION bump and a deprecation period
+
+
+# --- alignment designs (T-173, ADR 0015) ------------------------------------------------------------------
+# A design is authored by PIs and VPIs. Every field of these structs is in SI units: metres, radians for a
+# deflection, millimetres for a cant. A transition kind is "none", "clothoid", "cubic_parabola" or "bloss".
+
+
+class TransitionDTO(msgspec.Struct, frozen=True):
+    kind: str
+    length: float = 0.0
+
+
+class PIDTO(msgspec.Struct, frozen=True):
+    e: float
+    n: float
+    radius: float | None = None
+    entry: TransitionDTO | None = None  # None: no entry transition
+    exit: TransitionDTO | None = None
+    locks: tuple[str, ...] = ()  # "position", "radius" and "transition_lengths"
+
+
+class VPIDTO(msgspec.Struct, frozen=True):
+    station: float
+    height: float
+    radius: float | None = None
+    kind: str = "circular"  # a label for exchange: "circular" or "parabolic"
+
+
+class RampDTO(msgspec.Struct, frozen=True):
+    length: float | None = None  # None: follows the transition
+    shape: str | None = None  # None, "linear" or "bloss"
+
+
+class CurveCantDTO(msgspec.Struct, frozen=True):
+    pi_index: int
+    cant_mm: float
+    ramp_in: RampDTO | None = None
+    ramp_out: RampDTO | None = None
+
+
+class DesignCreateParams(msgspec.Struct, frozen=True):
+    name: str
+    pis: tuple[PIDTO, ...]
+    mode: str = "heavy_rail"
+    vpis: tuple[VPIDTO, ...] = ()
+    cant: tuple[CurveCantDTO, ...] = ()
+
+
+class MovePIEdit(msgspec.Struct, frozen=True, tag_field="kind", tag="move_pi"):
+    index: int
+    e: float
+    n: float
+
+
+class InsertPIEdit(msgspec.Struct, frozen=True, tag_field="kind", tag="insert_pi"):
+    index: int
+    pi: PIDTO
+
+
+class DeletePIEdit(msgspec.Struct, frozen=True, tag_field="kind", tag="delete_pi"):
+    index: int
+
+
+class SetRadiusEdit(msgspec.Struct, frozen=True, tag_field="kind", tag="set_radius"):
+    index: int
+    radius: float | None
+
+
+class SetTransitionEdit(msgspec.Struct, frozen=True, tag_field="kind", tag="set_transition"):
+    index: int
+    entry: TransitionDTO | None = None  # None leaves the entry transition as it is
+    exit: TransitionDTO | None = None
+
+
+class MoveVPIEdit(msgspec.Struct, frozen=True, tag_field="kind", tag="move_vpi"):
+    index: int
+    station: float | None = None  # None leaves the value as it is
+    height: float | None = None
+
+
+class SetVerticalRadiusEdit(msgspec.Struct, frozen=True, tag_field="kind", tag="set_vertical_radius"):
+    index: int
+    radius: float | None
+
+
+class SetCantEdit(msgspec.Struct, frozen=True, tag_field="kind", tag="set_cant"):
+    pi_index: int
+    cant_mm: float
+    ramp_in: RampDTO | None = None
+    ramp_out: RampDTO | None = None
+
+
+DesignEdit = (
+    MovePIEdit
+    | InsertPIEdit
+    | DeletePIEdit
+    | SetRadiusEdit
+    | SetTransitionEdit
+    | MoveVPIEdit
+    | SetVerticalRadiusEdit
+    | SetCantEdit
+)
+"""One edit of a design: a tagged union on `kind`, the edit kinds of ADR 0015 §6."""
+
+
+class DesignEditParams(msgspec.Struct, frozen=True):
+    design_id: str
+    edit: DesignEdit
+    keep_chainage: bool | None = None  # None: on for an existing or modified design, off for a new one
+
+
+class IssueDTO(msgspec.Struct, frozen=True):
+    element: str  # "PI", "VPI" or "CANT"
+    index: int
+    severity: str  # "error" refuses the design; "warning" is built as drawn
+    sentence: str
+
+
+class DesignCreateResult(msgspec.Struct, frozen=True):
+    design_id: str
+    revision: int
+    status: str
+    warnings: tuple[IssueDTO, ...] = ()
+    warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
+
+
+class DesignDeriveParams(msgspec.Struct, frozen=True):
+    alignment_id: str
+    pos_tol_m: float | None = None
+    sta_tol_m: float | None = None
+    sta_rel: float | None = None
+    h_tol_m: float | None = None
+
+
+class DerivationDTO(msgspec.Struct, frozen=True):
+    max_position_m: float | None  # None when a deviation is not finite
+    max_station_m: float | None
+    max_height_m: float | None
+    max_cant_mm: float | None
+    station_drift_m: float
+    unrepresented: tuple[str, ...] = ()  # the sentences of the elements a PI design cannot express
+    element_report: tuple[str, ...] = ()  # the element lines outside the tolerance
+    notes: tuple[str, ...] = ()
+
+
+class DesignDeriveResult(msgspec.Struct, frozen=True):
+    stored: bool  # False when the import cannot be represented: nothing was stored
+    report: DerivationDTO
+    design_id: str | None = None
+    revision: int | None = None
+    status: str | None = None
+
+
+class DesignEditResult(msgspec.Struct, frozen=True):
+    design_id: str
+    revision: int
+    status: str
+    span: SpanDTO
+    keep_chainage: bool
+    warnings: tuple[IssueDTO, ...] = ()
+    warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
+
+
+class DesignDeleteParams(msgspec.Struct, frozen=True):
+    design_id: str
+
+
+class DesignDeleteResult(msgspec.Struct, frozen=True):
+    design_id: str
+    revision: int
+
+
+class DesignPreviewParams(msgspec.Struct, frozen=True):
+    design_id: str
+    edit: DesignEdit
+    seq: int  # the client's sequence number: a newer preview of the same design supersedes this one
+    step_m: float = 1.0
+
+
+class DesignPreviewResult(msgspec.Struct, frozen=True):
+    """A preview's readouts and issues. `superseded` is true when a newer preview of the same design arrived
+    first: then nothing else is set. The ghost is in the `station`, `position` (Godot axes, relative to the
+    project base point) and `profile` blobs; it is empty when the edit is refused (`feasible` is false)."""
+
+    seq: int
+    superseded: bool = False
+    feasible: bool = True
+    issues: tuple[IssueDTO, ...] = ()
+    span: SpanDTO | None = None
+    length_m: float | None = None  # the alignment's length after the edit
+    delta_m: float | None = None
+    radius_m: float | None = None  # R of the edited curve, after the edit
+    clothoid_a_m: float | None = None  # A = sqrt(R L) of the edited curve's clothoid entry, where it has one
+    deflection_rad: float | None = None  # the deflection angle at the edited PI
+    grade_in: float | None = None  # rise over run before the edited VPI
+    grade_out: float | None = None  # and after it
+    vertical_curve_m: float | None = None  # the length of the edited VPI's vertical curve
+
+
+class DesignGetParams(msgspec.Struct, frozen=True):
+    design_id: str
+
+
+class PIInfoDTO(msgspec.Struct, frozen=True):
+    index: int
+    station_m: float  # the vertex's station (exact at an angle point, approximate at a curve)
+    deflection_rad: float
+    t1_m: float
+    t2_m: float
+    ts_m: float
+    sc_m: float
+    cs_m: float
+    st_m: float
+
+
+class VPIInfoDTO(msgspec.Struct, frozen=True):
+    index: int
+    station_m: float
+    height_m: float
+    grade_in: float | None  # None at the start VPI
+    grade_out: float | None  # None at the end VPI
+    curve_start_m: float | None  # None when the VPI has no vertical curve
+    curve_end_m: float | None
+
+
+class DesignGetResult(msgspec.Struct, frozen=True):
+    """A design and its derived values, from the cached evaluation. `pi_position` (a blob, float32, Godot axes
+    relative to the project base point) holds one row per PI."""
+
+    design_id: str
+    revision: int
+    status: str
+    keep_chainage_default: bool
+    name: str
+    mode: str
+    base_mm: float
+    pis: tuple[PIDTO, ...]
+    vpis: tuple[VPIDTO, ...]
+    cant: tuple[CurveCantDTO, ...]
+    pi_info: tuple[PIInfoDTO, ...]
+    vpi_info: tuple[VPIInfoDTO, ...]
+    issues: tuple[IssueDTO, ...] = ()
+
+
+class DesignExportParams(msgspec.Struct, frozen=True):
+    design_ids: tuple[str, ...]
+    path: str
+    krovak_tokens: str = "positive"  # or "negative"; COYPU reads only the positive ones
+
+
+class DesignExportResult(msgspec.Struct, frozen=True):
+    path: str
+    design_count: int
+    station_equations: int
+    warnings: tuple[str, ...] = ()
+    warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
+
+
+class AlignmentGetParams(msgspec.Struct, frozen=True):
+    alignment_id: str
+
+
+class AlignmentListResult(msgspec.Struct, frozen=True):
+    alignments: tuple[AlignmentSummary, ...] = ()
 
 
 class MethodSpec(msgspec.Struct, frozen=True):
@@ -1451,7 +1736,9 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
     MethodSpec(
         name="import.kinematics",
         summary=(
-            "Import a standalone kinematics CSV (either dialect) attached to an already-imported alignment."
+            "Import a standalone kinematics CSV (either dialect) attached to an already-imported alignment "
+            "or to a design (its entity id, T-173); a run attached to a design is stale once the design "
+            "changes."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=True,
@@ -2552,7 +2839,8 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
             "Delete a variant and all its design rows, in one history entry. Refused for the preferred "
             'variant ("make another variant preferred first") and for the last variant. Its child variants '
             "are moved "
-            "up to its parent. Undo restores the rows byte-identical."
+            "up to its parent, and a run attached to one of its alignment designs is detached. Undo "
+            "restores the rows byte-identical."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=True,
@@ -2717,6 +3005,193 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
         params=None,
         result=StageListResult,
         errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT),
+    ),
+    MethodSpec(
+        name="alignment.list",
+        summary=(
+            "The project's alignments and the alignment designs of the active variant, each as a summary. "
+            "A design is listed after the imported alignments, with `design` true and the imported alignment "
+            "it was derived from, if any, in `source_alignment_id`."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=None,
+        result=AlignmentListResult,
+        errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT),
+    ),
+    MethodSpec(
+        name="alignment.get",
+        summary=(
+            "One alignment or alignment design, by its entity id, as a summary. Designs are alignments "
+            "to every "
+            "reader (T-173): `alignment.frame_table` and `alignment.track_mesh` accept a design's id too. A "
+            "design of another variant than the active one is not found."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=AlignmentGetParams,
+        result=AlignmentSummary,
+        errors=(ErrorCode.BAD_PARAMS, ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.NOT_FOUND),
+    ),
+    MethodSpec(
+        name="design.create",
+        summary=(
+            "Create an alignment design in the active variant from its PIs, VPIs and cant settings, and "
+            "return its id. A design with an error is refused with its sentence and nothing is stored; "
+            "warnings come back with the new design. The design is `new`."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=DesignCreateParams,
+        result=DesignCreateResult,
+        errors=(
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.FORBIDDEN,
+            ErrorCode.INTERNAL,
+        ),
+    ),
+    MethodSpec(
+        name="design.derive",
+        summary=(
+            "Derive an alignment design from an imported alignment (ADR 0015 §7). On success the design is "
+            "stored in the active variant as `existing`, with its derivation report. When the import "
+            "cannot be represented, nothing "
+            "is stored and the reply carries the report: its sentences and its element lines."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=DesignDeriveParams,
+        result=DesignDeriveResult,
+        errors=(
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.NOT_FOUND,
+            ErrorCode.FORBIDDEN,
+            ErrorCode.INTERNAL,
+        ),
+    ),
+    MethodSpec(
+        name="design.edit",
+        summary=(
+            "Apply one edit to a design as one history entry (ADR 0013). A design with an error "
+            "after the edit is refused with its sentence and nothing changes. Warnings are applied "
+            "and returned. `keep_chainage` "
+            "adds a chainage break at the span's end so the downstream displayed chainage "
+            "stays; it defaults on "
+            "for an existing or modified design and off for a new one. The first edit of an existing "
+            "design makes "
+            "it `modified`. The reply and `document.changed` carry the span before and after, and Δ."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=DesignEditParams,
+        result=DesignEditResult,
+        errors=(
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.NOT_FOUND,
+            ErrorCode.FORBIDDEN,
+            ErrorCode.INTERNAL,
+        ),
+    ),
+    MethodSpec(
+        name="design.delete",
+        summary=("Delete an alignment design. Undo restores it with its id, its status and its lineage."),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=DesignDeleteParams,
+        result=DesignDeleteResult,
+        errors=(
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.NOT_FOUND,
+            ErrorCode.FORBIDDEN,
+            ErrorCode.INTERNAL,
+        ),
+    ),
+    MethodSpec(
+        name="design.preview",
+        summary=(
+            "Evaluate one edit span-locally on the cached evaluation, for a ghost while a handle is "
+            "dragged. It "
+            "writes nothing. A preview is coalesced: a newer preview of the same design supersedes one "
+            "that has "
+            "not started, which is answered `superseded`. The ghost (`station`, `position`, "
+            "`profile` blobs) and "
+            "its readouts come back; a refused edit returns its issues and no ghost."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=DesignPreviewParams,
+        result=DesignPreviewResult,
+        blobs=(
+            BlobSpec("station", "<f4", "(n,)", "Stations of the ghost along the span, after the edit [m]."),
+            BlobSpec(
+                "position",
+                "<f4",
+                "(n, 3)",
+                "Track-plane centre of the ghost in Godot axes, relative to the project base point [m].",
+            ),
+            BlobSpec("profile", "<f4", "(n, 2)", "The profile of the span: station and height [m]."),
+        ),
+        errors=(
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.NOT_FOUND,
+            ErrorCode.BUSY,
+        ),
+    ),
+    MethodSpec(
+        name="design.get",
+        summary=(
+            "A design with its derived values: each PI's position, deflection, tangent lengths "
+            "and curve stations, "
+            "and each VPI's grades and vertical curve, from the cached evaluation. Read-only."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=DesignGetParams,
+        result=DesignGetResult,
+        blobs=(
+            BlobSpec(
+                "pi_position",
+                "<f4",
+                "(n, 3)",
+                "Each PI's position in Godot axes relative to the project base point [m], one row per PI.",
+            ),
+        ),
+        errors=(ErrorCode.BAD_PARAMS, ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.NOT_FOUND),
+    ),
+    MethodSpec(
+        name="design.export_landxml",
+        summary=(
+            "Write the evaluated alignments of the designs to a LandXML 1.2 file, with their chainage "
+            "breaks as "
+            "`StaEquation`. Read-only: it changes no document state. COYPU reads every spiral as a "
+            "clothoid, so "
+            "a file with Bloss or cubic-parabola transitions carries a warning, and so does a file "
+            "with negative "
+            "Křovák tokens, which COYPU does not read."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=DesignExportParams,
+        result=DesignExportResult,
+        errors=(
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.NOT_FOUND,
+            ErrorCode.CRS_REQUIRED,
+            ErrorCode.INTERNAL,
+            ErrorCode.BUSY,
+        ),
+        effects=("file_write",),
     ),
 )
 METHODS: tuple[MethodSpec, ...] = _with_read_only(_METHODS_AS_DECLARED)

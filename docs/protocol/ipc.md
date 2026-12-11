@@ -137,6 +137,7 @@ Sent to every connection of the session after each change to the document: a com
 | `sources` | `tuple[str, ...]` | `()` |
 | `alignments` | `tuple[AlignmentRangeDTO, ...]` | `()` |
 | `tiles` | `tuple[str, ...]` | `()` |
+| `spans` | `tuple[SpanDTO, ...]` | `()` |
 | `full` | `bool` | `False` |
 | `own` | `bool` | `False` |
 
@@ -417,7 +418,7 @@ Import a .coypu archive: its embedded LandXML alignment(s), every kinematics run
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
-Import a standalone kinematics CSV (either dialect) attached to an already-imported alignment.
+Import a standalone kinematics CSV (either dialect) attached to an already-imported alignment or to a design (its entity id, T-173); a run attached to a design is stale once the design changes.
 
 **Params**
 
@@ -765,6 +766,8 @@ Bake a dense, render-ready frame table for one alignment.
 | `alignment_id` | `str` | required |
 | `spacing_m` | `float` | `1.0` |
 | `pivot` | `str | None` | `None` |
+| `station_from` | `float | None` | `None` |
+| `station_to` | `float | None` | `None` |
 
 **Result**
 
@@ -1174,6 +1177,8 @@ Change an alignment's name or its profile_idealised flag, and return its summary
 | `warnings` | `tuple[str, ...]` | `()` |
 | `warning_refs` | `tuple[MessageRef, ...]` | `()` |
 | `profile_idealised` | `bool` | `False` |
+| `design` | `bool` | `False` |
+| `source_alignment_id` | `str | None` | `None` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_READ_ONLY`
 
@@ -1218,6 +1223,7 @@ Fetch a kinematics run resampled onto a uniform time grid, as float32 blobs. Cal
 | `duration_s` | `float` | required |
 | `direction` | `int` | required |
 | `stops` | `tuple[StopDTO, ...]` | required |
+| `stale` | `bool` | `False` |
 
 **Blobs**
 
@@ -1525,7 +1531,7 @@ Make a variant the preferred one; the previous preferred variant stops being pre
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
-Delete a variant and all its design rows, in one history entry. Refused for the preferred variant ("make another variant preferred first") and for the last variant. Its child variants are moved up to its parent. Undo restores the rows byte-identical.
+Delete a variant and all its design rows, in one history entry. Refused for the preferred variant ("make another variant preferred first") and for the last variant. Its child variants are moved up to its parent, and a run attached to one of its alignment designs is detached. Undo restores the rows byte-identical.
 
 **Params**
 
@@ -1804,3 +1810,263 @@ None.
 | `stages` | `tuple[StageDTO, ...]` | required |
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`
+
+### `alignment.list`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The project's alignments and the alignment designs of the active variant, each as a summary. A design is listed after the imported alignments, with `design` true and the imported alignment it was derived from, if any, in `source_alignment_id`.
+
+**Params**
+
+None.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `alignments` | `tuple[AlignmentSummary, ...]` | `()` |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`
+
+### `alignment.get`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+One alignment or alignment design, by its entity id, as a summary. Designs are alignments to every reader (T-173): `alignment.frame_table` and `alignment.track_mesh` accept a design's id too. A design of another variant than the active one is not found.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `alignment_id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `alignment_id` | `str` | required |
+| `name` | `str` | required |
+| `mode` | `str` | required |
+| `station_start` | `float` | required |
+| `station_end` | `float` | required |
+| `length` | `float` | required |
+| `warnings` | `tuple[str, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
+| `profile_idealised` | `bool` | `False` |
+| `design` | `bool` | `False` |
+| `source_alignment_id` | `str | None` | `None` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
+
+### `design.create`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Create an alignment design in the active variant from its PIs, VPIs and cant settings, and return its id. A design with an error is refused with its sentence and nothing is stored; warnings come back with the new design. The design is `new`.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `name` | `str` | required |
+| `pis` | `tuple[PIDTO, ...]` | required |
+| `mode` | `str` | `'heavy_rail'` |
+| `vpis` | `tuple[VPIDTO, ...]` | `()` |
+| `cant` | `tuple[CurveCantDTO, ...]` | `()` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+| `revision` | `int` | required |
+| `status` | `str` | required |
+| `warnings` | `tuple[IssueDTO, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `design.derive`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Derive an alignment design from an imported alignment (ADR 0015 §7). On success the design is stored in the active variant as `existing`, with its derivation report. When the import cannot be represented, nothing is stored and the reply carries the report: its sentences and its element lines.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `alignment_id` | `str` | required |
+| `pos_tol_m` | `float | None` | `None` |
+| `sta_tol_m` | `float | None` | `None` |
+| `sta_rel` | `float | None` | `None` |
+| `h_tol_m` | `float | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `stored` | `bool` | required |
+| `report` | `DerivationDTO` | required |
+| `design_id` | `str | None` | `None` |
+| `revision` | `int | None` | `None` |
+| `status` | `str | None` | `None` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `design.edit`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Apply one edit to a design as one history entry (ADR 0013). A design with an error after the edit is refused with its sentence and nothing changes. Warnings are applied and returned. `keep_chainage` adds a chainage break at the span's end so the downstream displayed chainage stays; it defaults on for an existing or modified design and off for a new one. The first edit of an existing design makes it `modified`. The reply and `document.changed` carry the span before and after, and Δ.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+| `edit` | `MovePIEdit | InsertPIEdit | DeletePIEdit | SetRadiusEdit | SetTransitionEdit | MoveVPIEdit | SetVerticalRadiusEdit | SetCantEdit` | required |
+| `keep_chainage` | `bool | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+| `revision` | `int` | required |
+| `status` | `str` | required |
+| `span` | `SpanDTO` | required |
+| `keep_chainage` | `bool` | required |
+| `warnings` | `tuple[IssueDTO, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `design.delete`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Delete an alignment design. Undo restores it with its id, its status and its lineage.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `design.preview`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+Evaluate one edit span-locally on the cached evaluation, for a ghost while a handle is dragged. It writes nothing. A preview is coalesced: a newer preview of the same design supersedes one that has not started, which is answered `superseded`. The ghost (`station`, `position`, `profile` blobs) and its readouts come back; a refused edit returns its issues and no ghost.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+| `edit` | `MovePIEdit | InsertPIEdit | DeletePIEdit | SetRadiusEdit | SetTransitionEdit | MoveVPIEdit | SetVerticalRadiusEdit | SetCantEdit` | required |
+| `seq` | `int` | required |
+| `step_m` | `float` | `1.0` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `seq` | `int` | required |
+| `superseded` | `bool` | `False` |
+| `feasible` | `bool` | `True` |
+| `issues` | `tuple[IssueDTO, ...]` | `()` |
+| `span` | `SpanDTO | None` | `None` |
+| `length_m` | `float | None` | `None` |
+| `delta_m` | `float | None` | `None` |
+| `radius_m` | `float | None` | `None` |
+| `clothoid_a_m` | `float | None` | `None` |
+| `deflection_rad` | `float | None` | `None` |
+| `grade_in` | `float | None` | `None` |
+| `grade_out` | `float | None` | `None` |
+| `vertical_curve_m` | `float | None` | `None` |
+
+**Blobs**
+
+| Name | dtype | Shape | Description |
+|---|---|---|---|
+| `station` | `<f4` | `(n,)` | Stations of the ghost along the span, after the edit [m]. |
+| `position` | `<f4` | `(n, 3)` | Track-plane centre of the ghost in Godot axes, relative to the project base point [m]. |
+| `profile` | `<f4` | `(n, 2)` | The profile of the span: station and height [m]. |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`
+
+### `design.get`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+A design with its derived values: each PI's position, deflection, tangent lengths and curve stations, and each VPI's grades and vertical curve, from the cached evaluation. Read-only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+| `revision` | `int` | required |
+| `status` | `str` | required |
+| `keep_chainage_default` | `bool` | required |
+| `name` | `str` | required |
+| `mode` | `str` | required |
+| `base_mm` | `float` | required |
+| `pis` | `tuple[PIDTO, ...]` | required |
+| `vpis` | `tuple[VPIDTO, ...]` | required |
+| `cant` | `tuple[CurveCantDTO, ...]` | required |
+| `pi_info` | `tuple[PIInfoDTO, ...]` | required |
+| `vpi_info` | `tuple[VPIInfoDTO, ...]` | required |
+| `issues` | `tuple[IssueDTO, ...]` | `()` |
+
+**Blobs**
+
+| Name | dtype | Shape | Description |
+|---|---|---|---|
+| `pi_position` | `<f4` | `(n, 3)` | Each PI's position in Godot axes relative to the project base point [m], one row per PI. |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
+
+### `design.export_landxml`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: `file_write`
+
+Write the evaluated alignments of the designs to a LandXML 1.2 file, with their chainage breaks as `StaEquation`. Read-only: it changes no document state. COYPU reads every spiral as a clothoid, so a file with Bloss or cubic-parabola transitions carries a warning, and so does a file with negative Křovák tokens, which COYPU does not read.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_ids` | `tuple[str, ...]` | required |
+| `path` | `str` | required |
+| `krovak_tokens` | `str` | `'positive'` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `path` | `str` | required |
+| `design_count` | `int` | required |
+| `station_equations` | `int` | required |
+| `warnings` | `tuple[str, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_CRS_REQUIRED`, `E_INTERNAL`, `E_BUSY`

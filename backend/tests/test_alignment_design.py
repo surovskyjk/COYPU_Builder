@@ -402,6 +402,23 @@ def test_a_negative_or_non_finite_transition_length_is_infeasible_at_its_pi(bad)
     assert "transition at PI 1" in exc.value.items[0].sentence
 
 
+@pytest.mark.parametrize("side", ["entry", "exit"])
+def test_a_none_transition_with_a_length_is_named_with_its_pi_and_side(side):
+    """T-173 item 3: the sentence for a none transition that has a length, at PI 3, on either side."""
+    none_side = TransitionSpec("none", 12.0)
+    clothoid = CLO(40.0)
+    middle = (
+        PI(2500.0, 500.0, 300.0, none_side, clothoid)
+        if side == "entry"
+        else PI(2500.0, 500.0, 300.0, clothoid, none_side)
+    )
+    pis = (PI(0.0, 0.0, None), PI(1000.0, 0.0, None), PI(2000.0, 0.0, None), middle, PI(3000.0, 0.0, None))
+    with pytest.raises(Infeasible) as exc:
+        evaluate(_design(pis, [VPI(0.0, 0.0), VPI(3000.0, 0.0)]))
+    sentences = [item.sentence for item in exc.value.items]
+    assert f"PI 3 has no {side} transition, but a transition length of 12 m" in sentences
+
+
 def test_non_finite_coordinates_are_infeasible_at_their_pi():
     pis = (PI(0.0, 0.0, None), PI(math.nan, 0.0, None), PI(3000.0, 0.0, None))
     with pytest.raises(Infeasible) as exc:

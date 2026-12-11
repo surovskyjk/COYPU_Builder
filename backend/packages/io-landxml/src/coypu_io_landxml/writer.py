@@ -28,6 +28,7 @@ from xml.sax.saxutils import escape
 import numpy as np
 
 from coypu_io_landxml.dialects import GENERIC, detect_dialect
+from coypu_io_landxml.reader import StationEquation
 from coypu_kernel import __version__
 from coypu_kernel.crs import ProjectCRS
 from coypu_kernel.geometry.alignment import Alignment
@@ -129,16 +130,49 @@ class _Convention:
         return north, east
 
 
+def landxml_warnings(alignments: Sequence[Alignment], *, krovak_tokens: str = "positive") -> tuple[str, ...]:
+    """What COYPU will not read as written, one line per reason (T-169, F99 and F100). COYPU reads every
+    `Spiral` as a clothoid, so each Bloss and cubic-parabola transition of the file is one of them; the reason
+    is given once per file. COYPU reads only the positive Křovák tokens, so a file that asks for negative ones
+    is warned once as well."""
+    if krovak_tokens not in KROVAK_TOKEN_MODES:
+        raise ValueError(f"krovak_tokens must be 'positive' or 'negative', not {krovak_tokens!r}")
+    warnings: list[str] = []
+    non_clothoid = sum(
+        1
+        for alignment in alignments
+        for segment in alignment.horizontal.segments
+        if isinstance(segment, BlossCurve | CubicParabola)
+    )
+    if non_clothoid:
+        warnings.append(
+            f"COYPU reads the {non_clothoid} Bloss and cubic-parabola transitions in this file as clothoids, "
+            "up to about 2 m off"
+        )
+    if krovak_tokens == "negative":
+        warnings.append(
+            "COYPU reads only positive Křovák tokens; this file writes negative ones, which COYPU does "
+            "not read"
+        )
+    return tuple(warnings)
+
+
 def write_landxml(
     alignments: Sequence[Alignment],
     crs: ProjectCRS,
     *,
     krovak_tokens: str = "positive",
     application: tuple[str, str] = (APPLICATION_NAME, __version__),
+    station_equations: Sequence[Sequence[StationEquation]] = (),
 ) -> bytes:
-    """LandXML 1.2 for the alignments, as UTF-8 with LF line endings. See the module docstring."""
+    """LandXML 1.2 for the alignments, as UTF-8 with LF line endings. See the module docstring.
+
+    `station_equations`, when given, holds the chainage breaks of each alignment, in the same order; each is
+    written as a `StaEquation` after the alignment's `CoordGeom`."""
     if krovak_tokens not in KROVAK_TOKEN_MODES:
         raise ValueError(f"krovak_tokens must be 'positive' or 'negative', not {krovak_tokens!r}")
+    if station_equations and len(station_equations) != len(alignments):
+        raise ValueError("station_equations must hold one list per alignment")
     _check_application(application[0])
     convention = _Convention(krovak=crs.is_krovak, positive=krovak_tokens == "positive")
     root = _Node("LandXML", {"xmlns": LANDXML_NAMESPACE, "version": "1.2"})
@@ -152,14 +186,17 @@ def write_landxml(
     else:
         root.add("CoordinateSystem", {"name": _name_text(crs.name, f"CRS {crs.name!r}")})
     alignments_node = root.add("Alignments", {"name": "alignments"})
-    for alignment in alignments:
-        alignments_node.children.append(_alignment_node(alignment, convention))
+    equations = station_equations or [()] * len(alignments)
+    for alignment, breaks in zip(alignments, equations, strict=True):
+        alignments_node.children.append(_alignment_node(alignment, convention, breaks))
     lines = ['<?xml version="1.0" encoding="UTF-8"?>']
     _render(root, 0, lines)
     return ("\n".join(lines) + "\n").encode("utf-8")
 
 
-def _alignment_node(alignment: Alignment, convention: _Convention) -> _Node:
+def _alignment_node(
+    alignment: Alignment, convention: _Convention, breaks: Sequence[StationEquation] = ()
+) -> _Node:
     name = _name_text(alignment.name, f"alignment {alignment.name!r}")
     s0, s1 = alignment.station_start, alignment.station_end
     node = _Node(
@@ -176,6 +213,16 @@ def _alignment_node(alignment: Alignment, convention: _Convention) -> _Node:
         where = f"alignment {name!r} element {index}"
         station = float(horizontal.stations[index])
         coord_geom.children.extend(_segment_nodes(segment, station, where, convention))
+    for equation in breaks:
+        where = f"alignment {name!r} chainage break at {equation.station}"
+        node.add(
+            "StaEquation",
+            {
+                "staInternal": _num(equation.station, where),
+                "staBack": _num(equation.back, where),
+                "staAhead": _num(equation.ahead, where),
+            },
+        )
     profile = _profile_node(alignment)
     if profile is not None:
         node.children.append(profile)

@@ -293,7 +293,11 @@ def _solve(k: int, points: np.ndarray, pis: tuple[PI, ...]) -> _Solve:
             issues.append(bad)
         elif spec.kind == "none" and spec.length != 0.0:
             issues.append(
-                Issue("PI", k, f"the none {label} transition at PI {k} has length {spec.length:g} m")
+                Issue(
+                    "PI",
+                    k,
+                    f"PI {k} has no {label} transition, but a transition length of {spec.length:g} m",
+                )
             )
     if issues:
         return _Solve(pi.radius, 0.0, 0.0, sigma, turn, "none", "none", 0.0, 0.0, 0.0, False, tuple(issues))

@@ -26,10 +26,15 @@ BASE_VARIANT_NAME = "Base"
 STATUSES = ("existing", "new", "modified", "to_be_removed")
 """The status of a design object (ADR 0014 §5). Context rows hold null."""
 
-DESIGN_KINDS: frozenset[str] = frozenset()
+ALIGNMENT_DESIGN_KIND = "alignment_design"
+"""The `entity` kind of an alignment design (T-173, ADR 0015): a design row whose `data` holds the design and
+its derivation report, and whose `provenance` names the imported alignment it was derived from."""
+
+DESIGN_KINDS: frozenset[str] = frozenset({ALIGNMENT_DESIGN_KIND})
 """The entity kinds that are design objects. A migration gives each row of these kinds the Base variant and
-the status `existing`. Phase 1 has none: every Phase 1 row is context (schema 2 contract, item 1). A later
-milestone adds its design kinds here."""
+the status `existing`. Phase 1 has none: every Phase 1 row is context (schema 2 contract, item 1), so the
+step from 1 to 2 finds no row of these kinds. A milestone that adds a design kind adds it here, and the
+built-in design table (`design_tables.BUILT_IN`) then copies, lists, compares and deletes its rows."""
 
 ENTITY_COLUMNS: tuple[str, ...] = (
     "variant_id TEXT NULL",

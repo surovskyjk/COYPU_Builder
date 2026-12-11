@@ -1,0 +1,276 @@
+"""JSON of an `AlignmentDesign` and its derivation report, as an alignment design's `entity` row keeps them
+(T-173, folded into T-167's design rows).
+
+An alignment design is a design row (ADR 0014 §5): an `entity` row of kind `alignment_design` with a variant.
+Its `data` is `{"derivation": <report or null>, "design": <design>}`, and its `provenance` names the imported
+alignment it was derived from, as `{"derived_from": "<alignment id>"}`, or is null for a design made in the
+app.
+
+The text is canonical: keys are sorted, lock names are sorted, and every float is written with `repr`, the
+shortest text that reads back to the same float. So a design decoded from its row and encoded again gives the
+identical row, byte for byte, and the content hash of the text is stable across processes. Only finite numbers
+are written: a design with a non-finite number is not a design the file can hold. The design's part of the
+row's `data` is exactly `design_text`, so the content key computed from the row is the key of the design.
+
+The design's id is not written: it is its row's id. So the copy of a design in another variant, which has a
+new id and the same lineage (T-167), holds the identical `data`, and compares `same` until one is edited.
+
+The codec is pure: it works on values and never touches a connection (`coypub.py` writes the rows).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+from collections.abc import Mapping
+from typing import Any
+
+from coypu_design.alignment.alignment_design import (
+    PI,
+    VPI,
+    AlignmentDesign,
+    ChainageBreak,
+    CurveCant,
+    TransitionSpec,
+)
+from coypu_kernel.geometry.cant import RotationPivot
+from coypu_kernel.modes import Mode
+
+
+class DesignCodecError(ValueError):
+    """A design text the file refuses: the message names the field and the rule."""
+
+
+def _number(value: Any, where: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise DesignCodecError(f"{where} is not a number")
+    number = float(value)
+    if not math.isfinite(number):
+        raise DesignCodecError(f"{where} is not finite")
+    return number
+
+
+def _optional_number(value: Any, where: str) -> float | None:
+    return None if value is None else _number(value, where)
+
+
+def _transition_to(spec: TransitionSpec) -> dict[str, Any]:
+    return {"kind": spec.kind, "length": _number(spec.length, "transition length")}
+
+
+def _ramp_to(ramp: tuple[float | None, str | None]) -> list[Any]:
+    length, shape = ramp
+    return [None if length is None else _number(length, "ramp length"), shape]
+
+
+def design_to_builtin(design: AlignmentDesign) -> dict[str, Any]:
+    """The design as JSON-compatible values, with its lists in their stored order. Its id is left out: the
+    row's id is the design's id."""
+    return {
+        "name": design.name,
+        "mode": design.mode.value,
+        "station_start": _number(design.station_start, "station_start"),
+        "pis": [
+            {
+                "e": _number(pi.e, f"PI {k} easting"),
+                "n": _number(pi.n, f"PI {k} northing"),
+                "radius": _optional_number(pi.radius, f"PI {k} radius"),
+                "entry": _transition_to(pi.entry),
+                "exit": _transition_to(pi.exit),
+                "locks": sorted(pi.locks),
+            }
+            for k, pi in enumerate(design.pis)
+        ],
+        "vpis": [
+            {
+                "station": _number(vpi.station, f"VPI {k} station"),
+                "height": _number(vpi.height, f"VPI {k} height"),
+                "radius": _optional_number(vpi.radius, f"VPI {k} radius"),
+                "kind": vpi.kind,
+            }
+            for k, vpi in enumerate(design.vpis)
+        ],
+        "cant": [
+            {
+                "pi_index": cant.pi_index,
+                "cant_mm": _number(cant.cant_mm, "cant"),
+                "ramp_in": _ramp_to(cant.ramp_in),
+                "ramp_out": _ramp_to(cant.ramp_out),
+            }
+            for cant in design.cant
+        ],
+        "chainage_breaks": [
+            {
+                "station": _number(item.station, "chainage break station"),
+                "back": _number(item.back, "chainage break back value"),
+                "ahead": _number(item.ahead, "chainage break ahead value"),
+            }
+            for item in design.chainage_breaks
+        ],
+        "pivot": design.pivot.value,
+        "gauge_mm": _number(design.gauge_mm, "gauge"),
+        "base_mm": _number(design.base_mm, "base width"),
+    }
+
+
+def _canonical(value: Any) -> str:
+    return json.dumps(value, sort_keys=True, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+
+
+def design_text(design: AlignmentDesign) -> str:
+    """The canonical text of a design: the `design` member of its row's `data`, as `data_text` writes it."""
+    return _canonical(design_to_builtin(design))
+
+
+def design_key(design: AlignmentDesign) -> str:
+    """The content hash of a design: the SHA-256 of its canonical text. Two designs with the same key evaluate
+    to the same alignment, so an evaluation is cached under it (ADR 0013 §4), and a run attached to a design
+    records it. The id is not part of it; the cache and the run hold the design's id beside the key."""
+    return hashlib.sha256(design_text(design).encode("utf-8")).hexdigest()
+
+
+def _mapping(value: Any, where: str) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise DesignCodecError(f"{where} is not an object")
+    return value
+
+
+def _list(value: Any, where: str) -> list[Any]:
+    if not isinstance(value, list):
+        raise DesignCodecError(f"{where} is not a list")
+    return value
+
+
+def _transition_from(value: Any, where: str) -> TransitionSpec:
+    item = _mapping(value, where)
+    try:
+        return TransitionSpec(str(item["kind"]), _number(item["length"], f"{where} length"))
+    except (KeyError, ValueError) as exc:
+        raise DesignCodecError(f"{where} is not a transition: {exc}") from None
+
+
+def _ramp_from(value: Any, where: str) -> tuple[float | None, str | None]:
+    items = _list(value, where)
+    if len(items) != 2:
+        raise DesignCodecError(f"{where} must hold a length and a shape")
+    return _optional_number(items[0], f"{where} length"), items[1]
+
+
+def _pi_from(value: Any, k: int) -> PI:
+    item = _mapping(value, f"PI {k}")
+    try:
+        return PI(
+            e=_number(item["e"], f"PI {k} easting"),
+            n=_number(item["n"], f"PI {k} northing"),
+            radius=_optional_number(item["radius"], f"PI {k} radius"),
+            entry=_transition_from(item["entry"], f"PI {k} entry transition"),
+            exit=_transition_from(item["exit"], f"PI {k} exit transition"),
+            locks=frozenset(str(lock) for lock in _list(item["locks"], f"PI {k} locks")),
+        )
+    except KeyError as exc:
+        raise DesignCodecError(f"PI {k} lacks {exc}") from None
+    except ValueError as exc:
+        raise DesignCodecError(f"PI {k}: {exc}") from None
+
+
+def _vpi_from(value: Any, k: int) -> VPI:
+    item = _mapping(value, f"VPI {k}")
+    try:
+        return VPI(
+            station=_number(item["station"], f"VPI {k} station"),
+            height=_number(item["height"], f"VPI {k} height"),
+            radius=_optional_number(item["radius"], f"VPI {k} radius"),
+            kind=str(item["kind"]),
+        )
+    except KeyError as exc:
+        raise DesignCodecError(f"VPI {k} lacks {exc}") from None
+    except ValueError as exc:
+        raise DesignCodecError(f"VPI {k}: {exc}") from None
+
+
+def design_from_builtin(value: Any, design_id: str) -> AlignmentDesign:
+    """A design from its JSON-compatible values, under the id of its row. Refuses a value the domain would
+    refuse."""
+    item = _mapping(value, "the design")
+    try:
+        return AlignmentDesign(
+            id=design_id,
+            name=str(item["name"]),
+            mode=Mode(item["mode"]),
+            station_start=_number(item["station_start"], "station_start"),
+            pis=tuple(_pi_from(pi, k) for k, pi in enumerate(_list(item["pis"], "the PIs"))),
+            vpis=tuple(_vpi_from(vpi, k) for k, vpi in enumerate(_list(item["vpis"], "the VPIs"))),
+            cant=tuple(
+                CurveCant(
+                    pi_index=int(cant["pi_index"]),
+                    cant_mm=_number(cant["cant_mm"], "cant"),
+                    ramp_in=_ramp_from(cant["ramp_in"], "the entry ramp"),
+                    ramp_out=_ramp_from(cant["ramp_out"], "the exit ramp"),
+                )
+                for cant in (_mapping(c, "a cant") for c in _list(item["cant"], "the cant settings"))
+            ),
+            chainage_breaks=tuple(
+                ChainageBreak(
+                    station=_number(brk["station"], "chainage break station"),
+                    back=_number(brk["back"], "chainage break back value"),
+                    ahead=_number(brk["ahead"], "chainage break ahead value"),
+                )
+                for brk in (_mapping(b, "a chainage break") for b in _list(item["chainage_breaks"], "breaks"))
+            ),
+            pivot=RotationPivot(item["pivot"]),
+            gauge_mm=_number(item["gauge_mm"], "gauge"),
+            base_mm=_number(item["base_mm"], "base width"),
+        )
+    except KeyError as exc:
+        raise DesignCodecError(f"the design lacks {exc}") from None
+    except ValueError as exc:
+        raise DesignCodecError(f"the design is not valid: {exc}") from None
+
+
+def _refuse_constant(token: str) -> Any:
+    raise DesignCodecError(f"the design text holds {token}, which is not a finite number")
+
+
+def data_text(design: AlignmentDesign, derivation: Mapping[str, Any] | None) -> str:
+    """The `data` of an alignment design's row: the design and its derivation report, canonical."""
+    report = None if derivation is None else dict(derivation)
+    return _canonical({"derivation": report, "design": design_to_builtin(design)})
+
+
+def data_from_text(text: str, design_id: str) -> tuple[AlignmentDesign, dict[str, Any] | None]:
+    """The design of the row `design_id` and its derivation report, from the row's `data`. Refuses a text that
+    `data_text` would not write."""
+    try:
+        value = json.loads(text, parse_constant=_refuse_constant)
+    except json.JSONDecodeError as exc:
+        raise DesignCodecError(f"the design row is not JSON: {exc}") from None
+    item = _mapping(value, "the design row")
+    if set(item) != {"derivation", "design"}:
+        raise DesignCodecError("the design row must hold exactly 'design' and 'derivation'")
+    report = item["derivation"]
+    derivation = None if report is None else _mapping(report, "the derivation")
+    return design_from_builtin(item["design"], design_id), derivation
+
+
+def provenance_text(source_alignment_id: str | None) -> str | None:
+    """The `provenance` of an alignment design's row: the imported alignment it was derived from, or null for
+    a design made in the app (ADR 0014 §5)."""
+    if source_alignment_id is None:
+        return None
+    return _canonical({"derived_from": source_alignment_id})
+
+
+def source_from_provenance(text: str | None) -> str | None:
+    """The imported alignment an alignment design's `provenance` names, or None. Refuses any other form."""
+    if text is None:
+        return None
+    try:
+        value = json.loads(text, parse_constant=_refuse_constant)
+    except json.JSONDecodeError as exc:
+        raise DesignCodecError(f"the design's provenance is not JSON: {exc}") from None
+    item = _mapping(value, "the design's provenance")
+    source = item.get("derived_from")
+    if set(item) != {"derived_from"} or not isinstance(source, str):
+        raise DesignCodecError("the design's provenance must name the alignment it was derived from")
+    return source

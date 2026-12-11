@@ -23,8 +23,8 @@ from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from typing import Any
 
-from coypu_document import coypub, design_tables, history, recorder
-from coypu_document.coypub import ProjectDocument, StageRecord, StoredAlignment, VariantRecord
+from coypu_document import coypub, design_tables, history, migrations, recorder
+from coypu_document.coypub import ProjectDocument, StageRecord, StoredAlignment, StoredRun, VariantRecord
 from coypu_document.design_tables import DesignRow
 from coypu_document.recorder import ENTITY, SOURCE, STAGE, VARIANT, Change, RowKey
 from coypu_document.working_copy import WorkingCopy
@@ -34,10 +34,13 @@ from coypu_model.context import ObjectOverride
 from coypu_model.sources import SourceKind
 from coypu_protocol.messages import ErrorCode
 from coypu_server.errors import ProtocolError
-from coypu_server.session import AlignmentEntry, ProjectState, Session, next_generation
+from coypu_server.session import AlignmentEntry, ProjectState, RunEntry, Session, next_generation
 
 CommandOutcome = tuple[dict[str, Any], frozenset[RowKey]]
-"""An executor's answer: the reply of the method, and the row groups it touched (ADR 0013 §1)."""
+"""An executor's answer: the reply of the method, and the row groups it touched (ADR 0013 §1). A reply may
+carry the key `SPANS_KEY`: the changed spans of a design edit, which `run` moves into `document.changed` and
+takes out of the reply."""
+SPANS_KEY = "_spans"
 Executor = Callable[[Session, ProjectState, Any], CommandOutcome]
 """A command's executor: it changes the project and returns its outcome."""
 Snapshot = Callable[[ProjectState], ProjectDocument]
@@ -84,10 +87,21 @@ def is_command(method: str) -> bool:
 
 
 @dataclass(frozen=True)
+class SpanChange:
+    """The changed span of a design edit (ADR 0015 §6, T-173): (s0, s1) before and after, and Δ, the change in
+    length. Everything beyond the span's old end moves by Δ."""
+
+    alignment_id: str
+    before: tuple[float, float]
+    after: tuple[float, float]
+    delta: float
+
+
+@dataclass(frozen=True)
 class DocumentChange:
     """What `document.changed` carries (contract item 5): the revision, the entity ids added, changed and
-    removed, the sources whose cached tiles change, and `full` when the change is not itemised, so a client
-    reloads."""
+    removed, the sources whose cached tiles change, the changed spans of design edits, and `full` when the
+    change is not itemised, so a client reloads."""
 
     revision: int
     added: tuple[str, ...] = ()
@@ -95,6 +109,7 @@ class DocumentChange:
     removed: tuple[str, ...] = ()
     sources: tuple[str, ...] = ()
     full: bool = False
+    spans: tuple[SpanChange, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -149,6 +164,7 @@ def run(
     settled a stale working copy first (`handlers.settle_working`)."""
     working = _working(project)
     result, keys = cmd.execute(session, project, req)
+    spans: tuple[SpanChange, ...] = tuple(result.pop(SPANS_KEY, ()))
     if not keys:
         return result
     conn = working.open()
@@ -156,6 +172,10 @@ def run(
     if changes:
         params = json.dumps(raw or {}, sort_keys=True, ensure_ascii=False)
         _commit(session, project, conn, changes, command=cmd.name, params=params, label=cmd.label(req))
+        if "revision" in result:
+            result["revision"] = project.revision  # the reply names the revision the commit made
+        if spans and session.pending_change is not None:
+            session.pending_change = replace(session.pending_change, spans=spans)
     return result
 
 
@@ -417,6 +437,7 @@ def _prepare_key(project: ProjectState, conn: sqlite3.Connection, key: RowKey) -
     if group == ENTITY:
         design = design_tables.read_design_row(conn, identity)
         if design is not None:
+            _check_design(design)
             return lambda: _put_design(project, design)
         row = coypub.read_entity(conn, identity)
         if row is None:
@@ -434,6 +455,17 @@ def _prepare_key(project: ProjectState, conn: sqlite3.Connection, key: RowKey) -
         stored = coypub.decode_source(project.name, identity, row[0], entry.files, INSTALLED)
         return lambda: _apply_source(project, identity, stored)
     raise ProtocolError(ErrorCode.INTERNAL, f"no row group '{group}'")
+
+
+def _check_design(row: DesignRow) -> None:
+    """An alignment design's row must decode (T-173): refused before any commit, so a step never fails after
+    it. The session decodes the row again when it serves the design, from the row it holds."""
+    if row.kind != migrations.ALIGNMENT_DESIGN_KIND:
+        return
+    try:
+        coypub.stored_design(row)
+    except ValueError as exc:
+        raise ProtocolError(ErrorCode.INTERNAL, f"design '{row.id}' does not decode: {exc}") from exc
 
 
 def _put_design(project: ProjectState, row: DesignRow) -> None:
@@ -467,9 +499,12 @@ def _put_stage(project: ProjectState, stage: StageRecord) -> None:
 
 
 def _drop_entity(project: ProjectState, identity: str) -> None:
-    project.design.pop(identity, None)
+    if project.design.pop(identity, None) is not None:
+        project.decoded_designs.pop(identity, None)
+        project.evaluations.drop(identity)
     project.alignments.pop(identity, None)
     project.trainsets.pop(identity, None)
+    project.runs.pop(identity, None)
     for entry in project.sources.values():
         if identity in entry.overrides:
             entry.overrides = {k: v for k, v in entry.overrides.items() if k != identity}
@@ -478,7 +513,7 @@ def _drop_entity(project: ProjectState, identity: str) -> None:
 
 def _check_entity(project: ProjectState, value: object) -> None:
     """A decoded entity the memory can hold: refused before any commit, so a step never fails after it."""
-    if isinstance(value, StoredAlignment | Trainset | AlignmentEntry):
+    if isinstance(value, StoredAlignment | Trainset | AlignmentEntry | StoredRun):
         return
     if isinstance(value, ObjectOverride) and value.source_id in project.sources:
         return
@@ -492,6 +527,10 @@ def _put_entity(project: ProjectState, identity: str, value: object) -> None:
         )
     elif isinstance(value, Trainset):
         project.trainsets[identity] = value
+    elif isinstance(value, StoredRun):
+        project.runs[identity] = RunEntry(
+            value.run, value.source, value.alignment_id, value.trainset_id, value.attached_key
+        )
     elif isinstance(value, ObjectOverride):
         for entry in project.sources.values():
             if identity in entry.overrides:

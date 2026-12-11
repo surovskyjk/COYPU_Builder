@@ -120,7 +120,8 @@ from coypu_kernel.crs import BasePoint, ProjectCRS, basis_to_godot, points_to_go
 from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.geometry.cant import RotationPivot
 from coypu_kernel.imagery import ImageryLayer, bounds_meet
-from coypu_kernel.sampling import bake_frame_table
+from coypu_kernel.lrs import frames
+from coypu_kernel.sampling import FrameTable, bake_frame_table, bake_stations
 from coypu_kernel.terrain import TerrainGrid, TerrainPoints, TerrainTin
 from coypu_kernel.terrain_surface import (
     StackSource,
@@ -154,6 +155,8 @@ from coypu_protocol.messages import (
     AlignmentEnvelopeResult,
     AlignmentFrameTableParams,
     AlignmentFrameTableResult,
+    AlignmentGetParams,
+    AlignmentListResult,
     AlignmentSummary,
     AlignmentTrackMeshParams,
     AlignmentTrackMeshResult,
@@ -182,6 +185,12 @@ from coypu_protocol.messages import (
     CrsSearchEntryDTO,
     CrsSearchParams,
     CrsSearchResult,
+    DesignExportParams,
+    DesignExportResult,
+    DesignGetParams,
+    DesignGetResult,
+    DesignPreviewParams,
+    DesignPreviewResult,
     EntityIdsResult,
     EntityPropsResult,
     EntityPropsSchemaParams,
@@ -218,6 +227,7 @@ from coypu_protocol.messages import (
     ImportRunResult,
     ImportSettingsDTO,
     InstanceSetInfo,
+    IssueDTO,
     LineageDiffDTO,
     LockHolderDTO,
     MeshSurfaceInfo,
@@ -285,7 +295,7 @@ from coypu_protocol.messages import (
     ViewCaptureResult,
     ViewCaptureResultParams,
 )
-from coypu_server import commands
+from coypu_server import commands, design_commands, design_views
 from coypu_server.commands import CommandOutcome
 from coypu_server.context import (
     ALIGNMENT_KINDS,
@@ -305,10 +315,12 @@ from coypu_server.context import (
     mesh_bytes_estimate,
     mesh_context,
 )
+from coypu_server.design_cache import evaluation_of
 from coypu_server.errors import ProtocolError
 from coypu_server.session import (
     AlignmentEntry,
     ContextCache,
+    DesignEntry,
     ImageryCache,
     PendingCapture,
     ProjectState,
@@ -385,10 +397,47 @@ def _alignment_summary(alignment_id: str, entry: AlignmentEntry) -> AlignmentSum
     )
 
 
-def _project_info(project: ProjectState, epoch: int) -> ProjectInfoResult:
-    summaries = tuple(
+def _design_summary(project: ProjectState, design_id: str, entry: DesignEntry) -> AlignmentSummary:
+    """A design as an alignment summary (T-173): its evaluated alignment's name, mode and stations, with the
+    design flag and the imported alignment it was derived from."""
+    alignment = evaluation_of(project.evaluations, design_id, entry.design).alignment
+    return AlignmentSummary(
+        alignment_id=design_id,
+        name=alignment.name,
+        mode=alignment.mode.value,
+        station_start=float(alignment.station_start),
+        station_end=float(alignment.station_end),
+        length=float(alignment.length),
+        design=True,
+        source_alignment_id=entry.source_alignment_id,
+    )
+
+
+def _alignment_list(project: ProjectState) -> tuple[AlignmentSummary, ...]:
+    """The imported alignments, then the designs of the active variant (T-173, T-167)."""
+    imported = tuple(
         _alignment_summary(alignment_id, entry) for alignment_id, entry in project.alignments.items()
     )
+    return imported + tuple(
+        _design_summary(project, design_id, entry)
+        for design_id, entry in design_commands.active_designs(project).items()
+    )
+
+
+def _alignment_of(project: ProjectState, alignment_id: str) -> Alignment:
+    """The alignment an `alignment.*` reader serves: an imported alignment, or the evaluation of a design
+    (ADR 0015 decision 1, T-173) of the active variant. Refused with `E_NOT_FOUND` for any other id."""
+    entry = project.alignments.get(alignment_id)
+    if entry is not None:
+        return entry.alignment
+    design = design_commands.active_entry(project, alignment_id)
+    if design is None:
+        raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown alignment_id '{alignment_id}'")
+    return evaluation_of(project.evaluations, alignment_id, design.design).alignment
+
+
+def _project_info(project: ProjectState, epoch: int) -> ProjectInfoResult:
+    summaries = _alignment_list(project)
     return ProjectInfoResult(
         project_id=project.project_id,
         crs=_crs_str(project.crs),
@@ -767,6 +816,7 @@ def content_snapshot(session: Session) -> tuple | None:
         dict(project.alignments),
         dict(project.runs),
         dict(project.trainsets),
+        dict(project.design),
         project.stops,
         dict(project.sources),
         project.crs,
@@ -855,7 +905,9 @@ def _document_of(project: ProjectState, name: str) -> coypub.ProjectDocument:
             for alignment_id, entry in project.alignments.items()
         },
         runs={
-            run_id: coypub.StoredRun(entry.run, entry.source, entry.alignment_id, entry.trainset_id)
+            run_id: coypub.StoredRun(
+                entry.run, entry.source, entry.alignment_id, entry.trainset_id, entry.attached_key
+            )
             for run_id, entry in project.runs.items()
         },
         trainsets=dict(project.trainsets),
@@ -1273,6 +1325,7 @@ def _memory_keys(document: coypub.ProjectDocument) -> list[recorder.RowKey]:
     every
     source."""
     keys: list[recorder.RowKey] = [(recorder.ENTITY, identity) for identity in document.alignments]
+    keys += [(recorder.ENTITY, identity) for identity in document.design]
     keys += [(recorder.ENTITY, identity) for identity in document.runs]
     keys += [(recorder.ENTITY, identity) for identity in document.trainsets]
     keys += [(recorder.ENTITY, identity) for identity in document.overrides]
@@ -1522,7 +1575,9 @@ async def handle_project_open(session: Session, params: dict[str, Any] | None) -
                 for alignment_id, stored in document.alignments.items()
             },
             runs={
-                run_id: RunEntry(stored.run, stored.source, stored.alignment_id, stored.trainset_id)
+                run_id: RunEntry(
+                    stored.run, stored.source, stored.alignment_id, stored.trainset_id, stored.attached_key
+                )
                 for run_id, stored in document.runs.items()
             },
             trainsets=dict(document.trainsets),
@@ -1771,7 +1826,17 @@ def _trainset_summary(trainset: Trainset) -> TrainsetSummary:
     )
 
 
-def _run_summary(run_id: str, entry: RunEntry) -> RunSummary:
+def _run_stale(project: ProjectState, entry: RunEntry) -> bool:
+    """A run attached to a design is stale when the design has changed since the attachment (the content
+    key differs), or when the design is gone. An alignment's run, or a run on no design, is not stale. The
+    key is the one the session computed from the design's row, in whichever variant the design is."""
+    if entry.alignment_id is None or entry.attached_key is None:
+        return False
+    design = project.design_entry(entry.alignment_id)
+    return design is None or design.key != entry.attached_key
+
+
+def _run_summary(run_id: str, entry: RunEntry, stale: bool = False) -> RunSummary:
     run = entry.run
     return RunSummary(
         run_id=run_id,
@@ -1785,6 +1850,7 @@ def _run_summary(run_id: str, entry: RunEntry) -> RunSummary:
         sample_count=len(run.station_m),
         stop_count=len(run.stops),
         warnings=run.warnings,
+        stale=stale,
     )
 
 
@@ -1940,11 +2006,18 @@ async def handle_import_kinematics(session: Session, params: dict[str, Any] | No
         stops_path = Path(req.stops_path)
         if not stops_path.is_file():
             raise ProtocolError(ErrorCode.NOT_FOUND, f"no such file: {stops_path}")
-    if req.alignment_id is not None and req.alignment_id not in project.alignments:
-        raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown alignment_id '{req.alignment_id}'")
     run = await _offload(session, _read_kinematics, path, stops_path)
+    attached_key = None
+    if req.alignment_id is not None:
+        # an alignment or a design (T-173): a design's run is attached with the design's content key, so
+        # an edit later makes the attachment stale (run.list, run.get)
+        design = design_commands.active_entry(project, req.alignment_id)
+        if design is None and req.alignment_id not in project.alignments:
+            raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown alignment_id '{req.alignment_id}'")
+        if design is not None:
+            attached_key = design.key
     run_id = str(uuid4())
-    entry = RunEntry(run=run, source="csv", alignment_id=req.alignment_id)
+    entry = RunEntry(run=run, source="csv", alignment_id=req.alignment_id, attached_key=attached_key)
     project.runs[run_id] = entry
 
     result = ImportKinematicsResult(
@@ -2818,18 +2891,68 @@ def handle_import_formats(session: Session, params: dict[str, Any] | None) -> Ha
     return msgspec.to_builtins(ImportFormatsResult(readers=readers, providers=providers)), {}
 
 
+def _station_range(
+    alignment: Alignment, station_from: float | None, station_to: float | None
+) -> tuple[float, float] | None:
+    """The range a frame table is asked for (T-173): None for the whole table. A missing end is the
+    alignment's end. An inverted range, or one outside the alignment, is refused with its sentence."""
+    if station_from is None and station_to is None:
+        return None
+    low = alignment.station_start if station_from is None else float(station_from)
+    high = alignment.station_end if station_to is None else float(station_to)
+    if not (np.isfinite(low) and np.isfinite(high)) or low > high:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "station_from must not exceed station_to")
+    if low < alignment.station_start or high > alignment.station_end:
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS,
+            f"stations must lie in the alignment, from {alignment.station_start} to {alignment.station_end}",
+        )
+    return low, high
+
+
+def _frame_table_range(
+    alignment: Alignment, spacing_m: float, pivot: RotationPivot | None, station_range: tuple[float, float]
+) -> FrameTable:
+    """The rows of the whole frame table that fall in the range (T-173). The whole table's stations are taken
+    as `bake_frame_table` takes them, and the range keeps the ones inside it, so each row is bit-identical to
+    the whole table's."""
+    stations = bake_stations(alignment, spacing_m)
+    low, high = station_range
+    chosen = stations[(stations >= low) & (stations <= high)]
+    if len(chosen) == 0:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "the range holds no station at this spacing")
+    fr = frames(alignment, chosen, pivot)
+    seg = alignment.horizontal.segment_index(chosen).astype(np.int32)
+    return FrameTable(
+        fr.station,
+        fr.origin,
+        fr.tangent,
+        fr.left,
+        fr.up,
+        fr.heading,
+        fr.roll,
+        fr.pitch,
+        fr.cant_mm,
+        fr.curvature,
+        fr.gradient,
+        fr.elevation,
+        seg,
+    )
+
+
 async def handle_alignment_frame_table(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     project = _require_project(session)
     req = _convert(params, AlignmentFrameTableParams)
-    entry = project.alignments.get(req.alignment_id)
-    if entry is None:
-        raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown alignment_id '{req.alignment_id}'")
+    alignment = _alignment_of(project, req.alignment_id)
     pivot = RotationPivot(req.pivot) if req.pivot else None
     base = project.base_point or BasePoint(0.0, 0.0, 0.0)
-    alignment = entry.alignment
+    station_range = _station_range(alignment, req.station_from, req.station_to)
 
     def work() -> HandlerResult:
-        table = bake_frame_table(alignment, spacing_m=req.spacing_m, pivot=pivot)
+        if station_range is None:
+            table = bake_frame_table(alignment, spacing_m=req.spacing_m, pivot=pivot)
+        else:
+            table = _frame_table_range(alignment, req.spacing_m, pivot, station_range)
         position = points_to_godot(table.origin, base, dtype=np.float32)
         rotation = quaternion_from_matrix(basis_to_godot(table.tangent, table.left, table.up)).astype(
             np.float32
@@ -2860,15 +2983,12 @@ async def handle_alignment_frame_table(session: Session, params: dict[str, Any] 
 async def handle_alignment_track_mesh(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     project = _require_project(session)
     req = _convert(params, AlignmentTrackMeshParams)
-    entry = project.alignments.get(req.alignment_id)
-    if entry is None:
-        raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown alignment_id '{req.alignment_id}'")
+    alignment = _alignment_of(project, req.alignment_id)
     if req.chunk_length_m <= 0.0:
         raise ProtocolError(ErrorCode.BAD_PARAMS, f"chunk_length_m must be > 0, got {req.chunk_length_m}")
     if req.spacing_m <= 0.0:
         raise ProtocolError(ErrorCode.BAD_PARAMS, f"spacing_m must be > 0, got {req.spacing_m}")
     base = project.base_point or BasePoint(0.0, 0.0, 0.0)
-    alignment = entry.alignment
 
     def work() -> HandlerResult:
         mesh_chunks = bake_track_mesh(alignment, chunk_length_m=req.chunk_length_m, spacing_m=req.spacing_m)
@@ -3004,10 +3124,7 @@ async def handle_alignment_ground_profile(session: Session, params: dict[str, An
     (F57)."""
     project = _require_project(session)
     req = _convert(params, GroundProfileParams)
-    entry = project.alignments.get(req.alignment_id)
-    if entry is None:
-        raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown alignment_id '{req.alignment_id}'")
-    alignment = entry.alignment
+    alignment = _alignment_of(project, req.alignment_id)
     stations = _profile_stations(alignment, req)
     template = _formation_template(req.template)
     try:
@@ -4020,7 +4137,9 @@ async def handle_alignment_envelope(session: Session, params: dict[str, Any] | N
 
 def handle_run_list(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     project = _require_project(session)
-    summaries = tuple(_run_summary(run_id, entry) for run_id, entry in project.runs.items())
+    summaries = tuple(
+        _run_summary(run_id, entry, _run_stale(project, entry)) for run_id, entry in project.runs.items()
+    )
     return msgspec.to_builtins(RunListResult(runs=summaries)), {}
 
 
@@ -4053,6 +4172,7 @@ def handle_run_get(session: Session, params: dict[str, Any] | None) -> HandlerRe
         duration_s=table.duration,
         direction=int(table.direction),
         stops=tuple(_stop_dto(s, t) for s, t in zip(table.stops, table.stop_times, strict=True)),
+        stale=_run_stale(project, entry),
     )
     return msgspec.to_builtins(result), blobs
 
@@ -4150,13 +4270,9 @@ def _variant_of(project: ProjectState, variant_id: str) -> VariantRecord:
     raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown variant_id '{variant_id}'")
 
 
-def _preferred_variant(project: ProjectState) -> VariantRecord:
-    return next(variant for variant in project.variants if variant.preferred)
-
-
 def _active_variant_id(project: ProjectState) -> str:
     """The variant the session edits in: the one it activated, else the preferred one (T-167)."""
-    return project.active_variant if project.active_variant is not None else _preferred_variant(project).id
+    return project.active_variant_id()
 
 
 def _design_rows_of(project: ProjectState, variant_id: str) -> tuple[DesignRow, ...]:
@@ -4250,7 +4366,9 @@ def _variant_set_preferred(session: Session, project: ProjectState, req: Variant
 @commands.command("variant.delete", VariantIdParams, lambda req: "Delete a variant")
 def _variant_delete(session: Session, project: ProjectState, req: VariantIdParams) -> CommandOutcome:
     """A variant and all its design rows, in one command. The preferred variant and the last one are refused
-    before anything changes. Its children are moved up to its parent, so no variant names a deleted one."""
+    before anything changes. Its children are moved up to its parent, so no variant names a deleted one. A
+    run attached to one of its designs is detached, as `design.delete` detaches it, so no run names a row
+    that is gone; undo attaches it again."""
     record = _variant_of(project, req.id)
     if len(project.variants) == 1:
         raise ProtocolError(ErrorCode.BAD_PARAMS, "a project keeps at least one variant, so this one stays")
@@ -4268,6 +4386,12 @@ def _variant_delete(session: Session, project: ProjectState, req: VariantIdParam
     )
     for row in rows:
         project.design.pop(row.id, None)
+        project.decoded_designs.pop(row.id, None)
+        project.evaluations.drop(row.id)
+    removed = {row.id for row in rows}
+    attached = [run_id for run_id, run in project.runs.items() if run.alignment_id in removed]
+    for run_id in attached:
+        project.runs[run_id] = replace(project.runs[run_id], alignment_id=None, attached_key=None)
     if project.active_variant == record.id:
         project.active_variant = None
     keys = frozenset(
@@ -4275,6 +4399,7 @@ def _variant_delete(session: Session, project: ProjectState, req: VariantIdParam
             (commands.VARIANT, record.id),
             *((commands.VARIANT, child.id) for child in children),
             *((commands.ENTITY, row.id) for row in rows),
+            *((commands.ENTITY, run_id) for run_id in attached),
         }
     )
     return msgspec.to_builtins(VariantDeleteResult(id=record.id, removed_rows=len(rows))), keys
@@ -4707,6 +4832,153 @@ def abandon_capture(session: Session, message: str) -> None:
         pending.ready.set_result(None)
 
 
+def handle_alignment_list(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """Every alignment the reader serves: the imported ones, then the designs (T-173)."""
+    project = _require_project(session)
+    return msgspec.to_builtins(AlignmentListResult(alignments=_alignment_list(project))), {}
+
+
+def handle_alignment_get(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = _require_project(session)
+    req = _convert(params, AlignmentGetParams)
+    if req.alignment_id in project.alignments:
+        summary = _alignment_summary(req.alignment_id, project.alignments[req.alignment_id])
+    else:
+        entry = design_commands.active_entry(project, req.alignment_id)
+        if entry is None:
+            raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown alignment_id '{req.alignment_id}'")
+        summary = _design_summary(project, req.alignment_id, entry)
+    return msgspec.to_builtins(summary), {}
+
+
+def handle_design_get(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """A design and its derived values, from the cached evaluation (T-173, ADR 0015 §9)."""
+    project = _require_project(session)
+    req = _convert(params, DesignGetParams)
+    entry = design_commands.entry_of(project, req.design_id)
+    design = entry.design
+    evaluation = evaluation_of(project.evaluations, req.design_id, design)
+    base = project.base_point or BasePoint(0.0, 0.0, 0.0)
+    positions, pi_info = design_views.pi_details(evaluation, base)
+    reply = DesignGetResult(
+        design_id=req.design_id,
+        revision=project.revision,
+        status=entry.status,
+        keep_chainage_default=design_commands.keep_default(entry.status),
+        name=design.name,
+        mode=design.mode.value,
+        base_mm=design.base_mm,
+        pis=tuple(design_commands.pi_to_dto(pi) for pi in design.pis),
+        vpis=tuple(design_commands.vpi_to_dto(vpi) for vpi in design.vpis),
+        cant=tuple(design_commands.cant_to_dto(cant) for cant in design.cant),
+        pi_info=tuple(pi_info),
+        vpi_info=tuple(design_views.vpi_details(evaluation)),
+        issues=tuple(design_commands.issue_dto(item) for item in evaluation.warnings),
+    )
+    return msgspec.to_builtins(reply), {"pi_position": positions}
+
+
+def _refusal_issue(edit: Any, sentence: str) -> IssueDTO:
+    """The issue of a refused preview: it names the vertical or horizontal element the edit touches."""
+    vpi = design_views.vpi_index_of(edit)
+    if vpi is not None:
+        return IssueDTO(element="VPI", index=vpi, severity="error", sentence=sentence)
+    pi = design_views.pi_index_of(edit)
+    if pi is not None:
+        return IssueDTO(element="PI", index=pi, severity="error", sentence=sentence)
+    return IssueDTO(element="CANT", index=0, severity="error", sentence=sentence)
+
+
+def _preview_work(project: ProjectState, req: DesignPreviewParams, base: BasePoint) -> HandlerResult:
+    """The preview of one edit, computed on a copy: the design, its evaluation cache and the document are not
+    changed (ADR 0015 §8). A refused edit answers with its issue and no ghost."""
+    entry = design_commands.entry_of(project, req.design_id)
+    try:
+        evaluation = evaluation_of(project.evaluations, req.design_id, entry.design)
+        result = design_commands.apply_edit(entry.design, req.edit, evaluation)
+    except ProtocolError as exc:
+        reply = DesignPreviewResult(
+            seq=req.seq, feasible=False, issues=(_refusal_issue(req.edit, exc.message),)
+        )
+        return msgspec.to_builtins(reply), {}
+    span = result.span
+    ghost = design_views.ghost(result.evaluation.alignment, span.after[0], span.after[1], req.step_m, base)
+    readout = design_views.readouts(result, req.edit)
+    reply = DesignPreviewResult(
+        seq=req.seq,
+        issues=tuple(design_commands.issue_dto(item) for item in result.evaluation.warnings),
+        span=design_commands.span_dto(req.design_id, result),
+        length_m=readout.length_m,
+        delta_m=readout.delta_m,
+        radius_m=readout.radius_m,
+        clothoid_a_m=readout.clothoid_a_m,
+        deflection_rad=readout.deflection_rad,
+        grade_in=readout.grade_in,
+        grade_out=readout.grade_out,
+        vertical_curve_m=readout.vertical_curve_m,
+    )
+    blobs = {"station": ghost.station, "position": ghost.position, "profile": ghost.profile}
+    return msgspec.to_builtins(reply), blobs
+
+
+async def handle_design_preview(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """A preview of a design edit (T-173, ADR 0015 §8). Previews of a project are evaluated one at a time, and
+    a preview that a newer one of the same design has superseded is answered `superseded` without evaluation:
+    a burst of drags evaluates at most the one in progress and the newest."""
+    project = _require_project(session)
+    req = _convert(params, DesignPreviewParams)
+    design_commands.entry_of(project, req.design_id)
+    if not (math.isfinite(req.step_m) and req.step_m > 0.0):
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"step_m must be > 0, got {req.step_m}")
+    project.preview_seq[req.design_id] = max(project.preview_seq.get(req.design_id, req.seq), req.seq)
+    base = project.base_point or BasePoint(0.0, 0.0, 0.0)
+    async with project.preview_lock:
+        if project.preview_seq.get(req.design_id) != req.seq:
+            return msgspec.to_builtins(DesignPreviewResult(seq=req.seq, superseded=True)), {}
+        return await _offload(session, _preview_work, project, req, base)
+
+
+async def handle_design_export(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """The designs as one LandXML file (T-173, ADR 0015 §10): their chainage breaks as `StaEquation`, and the
+    warnings of what COYPU will not read as written (F99, F100). The file is written as `project.save` writes
+    one: absolute, outside the repository, in an existing folder, and replacing a file of the same name."""
+    project = _require_project(session)
+    req = _convert(params, DesignExportParams)
+    if not req.design_ids:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "design_ids must not be empty")
+    if req.krovak_tokens not in ("positive", "negative"):
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "krovak_tokens must be 'positive' or 'negative'")
+    if project.crs is None:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "the project has no CRS; set one before exporting")
+    entries = [design_commands.entry_of(project, design_id) for design_id in req.design_ids]
+    out_path = _checked_output_path(req.path)
+    if not out_path.parent.is_dir():
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"the folder of '{out_path}' does not exist")
+    crs = project.crs
+    designs = [entry.design for entry in entries]
+
+    def work() -> tuple[bytes, tuple[str, ...], int]:
+        alignments = [
+            evaluation_of(project.evaluations, design_id, entry.design).alignment
+            for design_id, entry in zip(req.design_ids, entries, strict=True)
+        ]
+        data, warnings, equations = design_views.landxml_file(alignments, designs, crs, req.krovak_tokens)
+        out_path.write_bytes(data)
+        return data, warnings, equations
+
+    try:
+        _, warnings, equations = await _offload(session, work)
+    except ValueError as exc:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
+    reply = DesignExportResult(
+        path=str(out_path),
+        design_count=len(designs),
+        station_equations=equations,
+        warnings=warnings,
+    )
+    return msgspec.to_builtins(reply), {}
+
+
 DISPATCH: dict[str, Handler] = {
     "session.hello": handle_session_hello,
     "session.ping": handle_session_ping,
@@ -4768,4 +5040,13 @@ DISPATCH: dict[str, Handler] = {
     "stage.list": handle_stage_list,
     "view.capture": handle_view_capture,
     "view.capture_result": handle_view_capture_result,
+    "alignment.list": handle_alignment_list,
+    "alignment.get": handle_alignment_get,
+    "design.create": _command_handler("design.create"),
+    "design.derive": _command_handler("design.derive"),
+    "design.edit": _command_handler("design.edit"),
+    "design.delete": _command_handler("design.delete"),
+    "design.preview": handle_design_preview,
+    "design.get": handle_design_get,
+    "design.export_landxml": handle_design_export,
 }

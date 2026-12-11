@@ -74,6 +74,16 @@ class RawCant:
     """`transitionType` of each CantStation, lower case, '' when absent; parallel to `stations`."""
 
 
+@dataclass(frozen=True)
+class StationEquation:
+    """A chainage break of a LandXML alignment (`StaEquation`, T-173): from `station` on, the displayed
+    chainage is `ahead`, where the back side displays `back`. The three values are in metres."""
+
+    station: float
+    back: float
+    ahead: float
+
+
 @dataclass
 class LandXmlAlignment:
     name: str
@@ -86,6 +96,7 @@ class LandXmlAlignment:
     application_name: str | None
     application_version: str | None
     dialect: Dialect
+    station_equations: tuple[StationEquation, ...] = ()
 
 
 @dataclass
@@ -189,9 +200,18 @@ def read_landxml(source: str | Path | bytes, *, token: CancelToken | None = None
         elements: list[RawElement] = []
         profile: list[RawProfileItem] = []
         cant: RawCant | None = None
+        equations: list[StationEquation] = []
         for child in aln:
             tag = _local(child.tag)
-            if tag == "CoordGeom":
+            if tag == "StaEquation":
+                station, back, ahead = (
+                    _float(child.get("staInternal")),
+                    _float(child.get("staBack")),
+                    _float(child.get("staAhead")),
+                )
+                if station is not None and back is not None and ahead is not None:
+                    equations.append(StationEquation(station, back, ahead))
+            elif tag == "CoordGeom":
                 for geom in child:
                     stride.tick()
                     kind = _local(geom.tag)
@@ -256,6 +276,7 @@ def read_landxml(source: str | Path | bytes, *, token: CancelToken | None = None
                 app_name,
                 app_version,
                 dialect,
+                tuple(equations),
             )
         )
     return out
