@@ -279,7 +279,9 @@ async def test_a_snapshot_body_the_reader_cannot_read_is_named_as_that_body(
     buildings,
     tmp_path,
     offline,  # noqa: F811 (fixtures)
+    monkeypatch,
 ):
+    monkeypatch.setattr(handlers, "stored_payloads", lambda *args, **kwargs: (None, None))  # T-181: re-read
     target = tmp_path / "unreadable.coypub"
     _place_four(buildings)
     async with connect(server_url) as ws:

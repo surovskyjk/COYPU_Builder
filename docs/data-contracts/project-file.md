@@ -32,7 +32,7 @@ schema 2 adds the columns and tables below (ADR 0014 §§4–5).
 | `wbs` | `id` TEXT PK, `parent_id` NULL, `code`, `name` | work breakdown structure. Created empty |
 | `ifc_map` | `entity_id` TEXT PK, `ifc_class`, `predefined_type` NULL, `global_id`, `exported_at` NULL | IFC identities of entities across exports. Created empty |
 | `definition` | `sha256` TEXT PK, `kind`, `name`, `version` NULL, `media_type`, `text` | embedded catalogues, rule packs, price lists and templates (ADR 0014 §4). Created empty |
-| `blob` | `id` TEXT PK, `dtype` TEXT, `shape` TEXT (JSON), `data` BLOB | arrays referenced from `entity.data` and `source_dataset.data`, and the nested objects an entity row stores apart (see "Codec"). A schema-2 writer names each by its content: `arr:<sha256>` |
+| `blob` | `id` TEXT PK, `dtype` TEXT, `shape` TEXT (JSON), `data` BLOB | arrays referenced from `entity.data` and `source_dataset.data`, the nested objects an entity row stores apart (see "Codec"), and the parse products a source's reading names (uint8 arrays, T-181). A schema-2 writer names each by its content: `arr:<sha256>` |
 | `source_dataset` | `id` TEXT PK, `data` TEXT (JSON) | a source's header: its record without its objects, with its settings, report and flags |
 | `source_object` | `source_id` TEXT, `key` TEXT, `guid` TEXT, `data` TEXT (JSON, an `ObjectRecord`), PK (`source_id`, `key`) | one row per object of a source, in the record's order (by `rowid`). Added by T-166 B2 |
 | `source_file` | `source_id` TEXT, `ordinal` INTEGER, `name` TEXT, `sha256` TEXT, `size` INTEGER, `companion_of` INTEGER NULL, `body` TEXT, PK (`source_id`, `ordinal`) | each file a file source imported, and each companion its reader read beside it. `sha256` is the digest the import recorded; `body` is the key of its bytes in `file_body` |
@@ -135,6 +135,75 @@ it is lower-case ASCII letters, digits and hyphens of at most 64 characters, and
 is otherwise read without any request. A body whose stored bytes do not match its row's SHA-256 makes only
 its source unavailable, with the reason
 `embedded body <N> (<kind>) does not match its SHA-256`; the file still opens.
+
+**The stored reading (T-181, F90).** `source_dataset.data.reading` is optional. When present it is
+
+    {"reader": "<format_id>", "reading_version": "<runner>.<reader>", "files": ["<sha256>", ...],
+     "options": {...}, "codec": 1, "products": [{"key": "<type>/<n>", "blob": "arr:<sha256>", "type": "<type>"}]}
+
+- `reader` is the format id of the reader that parsed the source, and `reading_version` joins the runner's
+  `READING_VERSION` (the transform, clip, classification and limits it applies to what a reader yields) and the
+  reader's own `READING_VERSION` class attribute. A reader without one (a plugin's) keeps no reading.
+- `files` are the SHA-256 of the source's stored files in their `source_file` order: a file source's input files and
+  companions, or a snapshot's recorded bodies.
+- `options` is the JSON of the import options that affect the parse: the kind, the settings a reader reads (all of
+  `ImportSettings` but `surface_model`, `height_attribute`, `floors_attribute`, `near_band_m` and
+  `tree_spacing_m`, which describe the data or how it is shown), the project CRS, the SHA-256 of the WKB of the clip
+  polygon the read used (so a moved alignment changes a corridor clip), the attribute scheme, the provider id and
+  PROJ's version. It is compared as canonical JSON (sorted keys, no spaces).
+- `codec` is the payload codec's version (`coypu_io_gis/sources/payload_codec.py`).
+- `products` lists the source's parse products in order. Each `blob` names a `blob` row with `dtype` `|u1`, `shape`
+  `[<length>]` and the product's bytes, named by its content (`arr:` and the SHA-256 of the bytes), as every array
+  is. `type` is one of `terrain-points`, `terrain-grid`, `terrain-tin`, `imagery-raster` and `context-features`.
+
+A product is `COYPUPR1` (8 bytes), a flag byte (0 raw, 1 zlib), the raw length (8 bytes, little-endian), then the
+raw form, compressed when the flag says so: a header length (4 bytes, little-endian), the header (msgpack of a
+fixed msgspec Struct that lists each array's dtype and shape), then the arrays, little-endian and C-order, end to
+end. A terrain or imagery product holds whole payloads; context features are held in columns (geometry codes,
+coordinates, parts and polygons with their start offsets, anchors), at most 50 000 features or 64 MiB of arrays in
+one product, so an open can stop between products. The codec never uses pickle, marshal or eval. Decoding refuses a
+product before any array is made when: its raw length is over 1 GiB or over what zlib can give from its data; a
+dtype is not the one its field takes, from the fixed set `<f8`, `<i4`, `<i8`, `|u1`, `|b1` (an object dtype is never
+read); a shape has the wrong rank or a negative or non-integer size; or the arrays do not fill the bytes after the
+header exactly. A terrain or imagery payload whose arrays pass is then built through its own constructor, so its own
+checks run. Context features are checked against their constructor's rules for all features of a product at once
+(coordinates, parts, polygons, anchor, attribute count), then built without the per-feature check.
+Products are written with zlib level 1 (see the trade-off below).
+
+An import writes the reading with its products in the same commit as the source's rows: the products are blob
+images beside the source's header, written once by content, and the change set names them by id only. A re-import
+writes a new reading and new products; its undo restores the earlier reading row, and the earlier products are
+still in the working copy, byte for byte, because the redo entry and the restored row name them. Save's sweep keeps a
+product while a row or a change set names it, exactly as an array: after an undone import and a new command that
+drops the redo entry, the next save drops its products. The sweep reads every `|u1` blob a row names to look for
+nested names, so it also reads the products of the sources present; the 50 MB measurement below gives its cost.
+A file's open does not read the product blobs while it decodes the entities: they are read with the source's row.
+
+On open, a source that embeds its data (a file source with its files, or a snapshot with its bodies) whose reading
+matches the current reader, its `reading_version`, the stored files' SHA-256, the options and the codec takes its
+payloads from the products, keyed by its recorded object keys, and parses nothing. Its stored `resolution_m` and
+`transformation_accuracy_m` are kept as stored. Every product must be held, be the bytes its id names, decode, and
+together hold each recorded object once and nothing else. Otherwise the source is read again, as before T-181, and
+the open raises `'<name>' was read again: <reason>`, the reason one of: `the project file keeps no stored reading of
+it`, `its stored reading is of a form this version does not read` (an unknown codec), `its reader changed`, `its
+reading version changed`, `its files changed`, `its import options changed`, `its stored reading is damaged` (a
+product that fails a check). The warning is raised on each such open and never saved; a failed product never fails
+the open. The re-read makes a new reading, which the working copy takes at once and the next save keeps. A key that
+is not a JSON object reads as no reading. The open checks its cancel token before each source and between products.
+
+A source whose products would be over 4 times its files' size, or over 2 GiB, or a single product over 512 MiB,
+keeps no reading, and its import warns `the reading of '<name>' is not kept in the project file, so it is read again
+on each open: its parse would take more than 4 times the size of its files, or more than 2 GiB`. A payload the
+project file cannot keep (an attribute value of another type) gives the reason `it holds a value the project file
+cannot keep`. Such a source is read on every open; the import's warning is saved with it, and the open adds no
+second sentence. A provider source that is not a snapshot keeps no reading: its open asks the provider.
+
+**zlib level.** Measured on the 50 MB Overpass snapshot of `tests/test_open_without_reparse.py` (`-m slow`,
+118 202 buildings in three products): level 0 (no compression) stores 22.2 MB, encodes in 1.1 s and decodes in
+2.2 s; level 1 stores 7.2 MB, encodes in 1.5 s and decodes in 2.3 s; level 6 stores 7.1 MB, encodes in 2.3 s and
+decodes in 2.2 s. The decode is spent building the features, not inflating, so every level opens alike. Level 1
+keeps a third of the raw size for 0.4 s more per import; level 6 saves 1 % more for another 0.8 s. Products are
+written at level 1.
 
 `source_file` rows: one per embedded file, and `ordinal` numbers them from 0 within the source. **Input rows come
 first** (`companion_of` NULL), in the order of the source's `FileOrigin.paths`. Then come the companions, each with
@@ -617,7 +686,8 @@ large for the reader), "a value is not valid", "a required field is missing", "t
   flag, and hide or show it (T-157). Each edit is saved and restored on open, as is a removed source (it has no
   rows). A provider source keeps the attribution, licence and surface-model flag its provider gives.
 - **A file source** is saved with its `source_dataset` record and its `source_file` rows. On open, its files are
-  extracted into the new store, and the reader runs again on the copies with the recorded settings, clip and
+  extracted into the new store. When its stored reading matches (T-181, above), its payloads load from its
+  products with no parse. Otherwise the reader runs again on the copies with the recorded settings, clip and
   licence, reconciled against the recorded objects. Matched keys keep their GUIDs, the dataset keeps its id,
   its `imported_at` and `tool_version` stay as recorded, and its `licence` and `attribution` are the recorded
   ones. The origin's paths are the file names, not the folders the session had.
@@ -635,7 +705,8 @@ large for the reader), "a value is not valid", "a required field is missing", "t
 - **A source with no `source_file` rows** (a file from before Part A2) opens unavailable with the warning
   `'<name>': its files are not in this project file`. It is a warning, not a refusal.
 - **Warnings.** A source's saved warnings are those of its import. The warnings an open raises (the stopgap
-  above, "is not available", "the reader now reads N objects differently than when it was imported", and any
+  above, "is not available", "the reader now reads N objects differently than when it was imported", "was read
+  again" (T-181), and any
   warning the re-read gives) are never saved. Each open raises them again, and a warning the import already
   recorded is not repeated. `project.open` returns every warning the open raised, once.
 - **Names.** A source's name is saved as shown in the Data sources list. Its default name is the file's stem, or,

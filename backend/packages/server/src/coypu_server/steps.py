@@ -130,6 +130,7 @@ def _put_back(view: View, stored: StoredSource) -> SourceEntry | None:
             changes=stored.changes,
             overrides={},
             generation=next_generation(),
+            reading=None if stored.reading is None else stored.reading.bare(),  # the rows' reading (T-181)
         )
     return None
 
@@ -228,6 +229,7 @@ def read_state(conn: sqlite3.Connection, view: View, keys: Iterable[RowKey]) -> 
         objects = coypub.read_objects(conn, name, source_id)
         files = coypub.read_file_rows(conn, name, source_id)
         stored = coypub.decode_source(name, source_id, text, objects, files, INSTALLED)
+        stored = coypub.with_products(conn, stored)  # a rebuild takes its stored products, as an open does
         installed = INSTALLED.declared(stored.dataset.format_id)
         declared = () if installed is None else installed
         snapshot = isinstance(stored.dataset.origin, ProviderOrigin)
@@ -403,6 +405,7 @@ def _apply_source(project: ProjectState, source_id: str, step: SourceStep) -> No
         old_dataset, old_shown = old.dataset, old.shown
         old.dataset = replace(step.stored.dataset, origin=old_dataset.origin, objects=old_dataset.objects)
         old.shown = step.stored.shown
+        old.reading = step.stored.reading  # the rows' reading: its products are in the working copy (T-181)
         apply_source_fields(project, source_id, old_dataset, old_shown)
         return
     elif step.kind == "entry" and step.entry is not None:

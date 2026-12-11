@@ -261,6 +261,7 @@ class GeoJsonReader:
     report is the first of its kinds, which `inspect_source` replaces with the requested kind."""
 
     format_id = FORMAT_ID
+    READING_VERSION = 1  # what this reader makes of a file; bump it when that changes (T-181)
     kinds = CONTEXT_KINDS
     suffixes = (".geojson", ".json")
     native_order = "EN"

@@ -69,6 +69,7 @@ def clip_window(
 
 class GeoTiffReader:
     format_id = FORMAT_ID
+    READING_VERSION = 1  # what this reader makes of a file; bump it when that changes (T-181)
     kinds = frozenset({SourceKind.TERRAIN})
     suffixes = (*MEMBER_SUFFIXES, ".zip")
     native_order = "EN"

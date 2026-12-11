@@ -19,6 +19,7 @@ from websockets.asyncio.client import connect
 
 from coypu_io_gis import jobs
 from coypu_io_gis.providers import fetch
+from coypu_io_gis.sources import payload_codec as pc
 from coypu_kernel.cancel import Cancelled, CancelToken
 from coypu_protocol import PROTOCOL_VERSION
 from coypu_protocol.codec import decode_frame, encode_frame
@@ -446,9 +447,11 @@ async def test_a_source_that_misses_its_deadline_opens_unavailable_and_the_proje
     monkeypatch, tmp_path
 ):
     """The re-read of the source runs past its parse deadline. The source opens unavailable, with its reason,
-    and the open, a job, succeeds."""
+    and the open, a job, succeeds. The source would open from its stored products and parse nothing (T-181),
+    so its products are refused here and the open reads it again."""
     saved = await _saved_project_with_a_source(tmp_path)
     wire = Wire()
+    monkeypatch.setattr(handlers, "stored_payloads", lambda *args, **kwargs: (None, None))
     monkeypatch.setattr(jobs, "PARSE_DEADLINE_S", -1.0)
     opened = await wire.ok("project.open", {"path": str(saved), "job_id": "open"})
     assert opened["started_revision"] == 0
@@ -456,6 +459,60 @@ async def test_a_source_that_misses_its_deadline_opens_unavailable_and_the_proje
     assert not source["available"]
     assert "took longer than -1 s" in source["unavailable_reason"]
     assert len(opened["alignments"]) == 1
+
+
+async def _saved_project_with_two_sources(tmp_path: Path) -> Path:
+    wire = Wire()
+    await wire.ok("project.new", {"crs": "EPSG:5514"})
+    await wire.ok("import.run", _houses_body(_three_houses(tmp_path, "houses.geojson", (8.0, 9.0, 10.0))))
+    await wire.ok("import.run", _houses_body(_three_houses(tmp_path, "other.geojson", (11.0, 12.0, 13.0))))
+    target = tmp_path / "two.coypub"
+    await wire.ok("project.save", {"path": str(target)})
+    await wire.ok("project.new", {"crs": "EPSG:5514"})  # releases the saved file's lock
+    return target
+
+
+async def test_an_open_from_products_cancelled_between_two_sources_leaves_the_previous_project_open(
+    monkeypatch, tmp_path
+):
+    """Both sources open from their stored products (T-181): nothing is parsed. The cancel comes between the
+    first source and the second, and the job's token, which the open hands each source, stops the open before
+    the second source decodes a product."""
+    saved = await _saved_project_with_two_sources(tmp_path)
+    wire = Wire()
+    await wire.ok("project.new", {"crs": "EPSG:5514"})
+    await wire.ok("import.landxml", {"path": str(KRALUPY_XML)})
+    previous = wire.session.project
+    before = await wire.ok("project.get")
+    parses: list[str] = []
+    for name in ("run_import", "run_snapshot_import"):
+        real = getattr(handlers, name)
+
+        def counting(*args, _real=real, _name=name, **kwargs):
+            parses.append(_name)
+            return _real(*args, **kwargs)
+
+        monkeypatch.setattr(handlers, name, counting)
+    decoded: list[str] = []
+    real_decode = pc.decode_product
+    monkeypatch.setattr(pc, "decode_product", lambda *args: decoded.append("product") or real_decode(*args))
+    at_cancel: list[int] = []
+    real_report = handlers.report_progress
+
+    def cancelled_after_the_first_source(phase: str, done: int, total: int | None = None) -> None:
+        real_report(phase, done, total)
+        if phase == "sources" and done == 1:
+            at_cancel.append(len(decoded))
+            _cancel_current_job()
+
+    monkeypatch.setattr(handlers, "report_progress", cancelled_after_the_first_source)
+    reply, _blobs, _events = await wire.call("project.open", {"path": str(saved), "job_id": "open"})
+    assert (reply.type, reply.error.code) == ("err", ErrorCode.CANCELLED)
+    assert parses == [], "the first source opened from its products"
+    assert at_cancel and at_cancel[0] > 0, "the first source decoded its products before the cancel"
+    assert len(decoded) == at_cancel[0], "the second source decoded nothing after the cancel"
+    assert wire.session.project is previous
+    assert await wire.ok("project.get") == before
 
 
 async def test_the_open_reports_its_progress_source_by_source(server_url, tmp_path):

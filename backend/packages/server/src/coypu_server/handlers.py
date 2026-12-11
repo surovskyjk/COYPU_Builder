@@ -83,6 +83,9 @@ from coypu_io_gis.sources.registry import PROVIDER_ID_FORM, InspectReport, plugi
 from coypu_io_gis.sources.registry import providers as registered_providers
 from coypu_io_gis.sources.registry import readers as registered_readers
 from coypu_io_gis.sources.runner import (
+    NOT_KEPT_WARNING,
+    READ_AGAIN_WARNING,
+    READING_DAMAGED,
     UNKNOWN_LICENCE,
     CrsRequired,
     HeightAt,
@@ -99,6 +102,8 @@ from coypu_io_gis.sources.runner import (
     run_import,
     run_provider_import,
     run_snapshot_import,
+    snapshot_cache_files,
+    stored_payloads,
 )
 from coypu_io_gis.terrain import register_builtin_readers
 from coypu_io_gis.vector import register_vector_readers
@@ -117,6 +122,7 @@ from coypu_io_mesh.terrain_tiles import (
 )
 from coypu_io_mesh.track import bake_track_mesh
 from coypu_kernel import __version__
+from coypu_kernel.cancel import Cancelled, CancelToken
 from coypu_kernel.crs import BasePoint, ProjectCRS, basis_to_godot, points_to_godot, quaternion_from_matrix
 from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.geometry.cant import RotationPivot
@@ -146,6 +152,7 @@ from coypu_model.sources import (
     FileOrigin,
     ImportSettings,
     ProviderOrigin,
+    Reconciliation,
     SourceKind,
 )
 from coypu_protocol import PROTOCOL_VERSION
@@ -1041,6 +1048,7 @@ def _document_of(project: ProjectState, name: str) -> coypub.ProjectDocument:
                 # a time the reader would refuse is saved as null (fix round 4)
                 entry.fetched_at,  # the writer keeps only a time the reader accepts, else null (round 5)
                 as_read=not entry.available,  # an unavailable source is saved as it was read (fix round 2)
+                reading=entry.reading,
             )
             for source_id, entry in project.sources.items()
         },
@@ -1074,6 +1082,7 @@ def _regenerated(warning: str, name: str) -> bool:
         or warning.startswith(f"'{name}' was saved before its data was kept")
         or warning.startswith(f"'{name}': the reader now reads ")
         or warning.startswith(f"'{name}' was read differently by this version: ")
+        or warning.startswith(f"'{name}' was read again: ")
     )
 
 
@@ -1103,6 +1112,7 @@ def _unavailable(stored: coypub.StoredSource, kept: tuple[str, ...], notice: str
         shown=stored.shown,
         fetched_at=stored.fetched_at,
         unavailable_reason=reason,
+        reading=None if stored.reading is None else stored.reading.bare(),  # kept with its products
     )
 
 
@@ -1124,13 +1134,19 @@ def _reopen_source(
     crs: ProjectCRS | None,
     store: ProjectStore,
     memo: dict[str, StoredFile],
+    token: CancelToken | None = None,
 ) -> tuple[SourceEntry, ImportOutcome | None]:
     """Blocking: one source of an opened file.
 
-    The reader runs again on the extracted copies (or the provider re-runs from its query), with the recorded
-    settings, clip and licence.
+    A source that embeds its data and whose stored reading matches (T-181) takes its payloads from its
+    stored products, with no parse. Otherwise the reader runs again on the extracted copies (or the provider
+    re-runs from its query), with the recorded settings, clip and licence, and a source that embeds its data
+    says why it was read again.
     It reconciles on the recorded objects, so their GUIDs stay.
-    A failure leaves the source unavailable with its record, and the file still opens."""
+    A failure leaves the source unavailable with its record, and the file still opens. `token` is checked
+    before the source, between its products and between its files; a cancel raises `Cancelled`."""
+    if token is not None:
+        token.check()  # between sources: an open stays cancellable (T-181)
     dataset = stored.dataset
     name = quoted(dataset.name)  # a name read from the file is shown at most 80 characters (re-review item 5)
     kept = tuple(w for w in stored.warnings if not _regenerated(w, name))
@@ -1169,6 +1185,11 @@ def _reopen_source(
             notice = NOT_AVAILABLE_WARNING.format(name=name, reason=LEGACY_REASON)
             return _unavailable(stored, kept, notice, LEGACY_REASON), None
         bodies, fetched_at = found
+    again: str | None = None  # why a source that embeds its data is read again (T-181)
+    if crs is not None and (isinstance(origin, FileOrigin) or (snapshot and not legacy)):
+        loaded, again = _from_reading(stored, kept, bodies, alignments, crs, snapshot, token)
+        if loaded is not None:
+            return loaded
     try:
         if crs is None:
             raise CrsRequired("the project has no coordinate reference system")
@@ -1186,6 +1207,7 @@ def _reopen_source(
                 attribution=dataset.attribution,
                 store=store,
                 staged=staged,
+                token=token,
             )
             origin_record = FileOrigin(paths=tuple(staged.names), sha256=tuple(staged.digests))
         elif snapshot:  # the bodies are read, never fetched (T-156 A2)
@@ -1202,6 +1224,7 @@ def _reopen_source(
                 previous=dataset,
                 store=store,
                 fetched_at=fetched_at,
+                token=token,
             )
             origin_record = outcome.dataset.origin
         else:  # an open asks the service, and falls back to the cache only when it cannot be reached (F58)
@@ -1231,6 +1254,9 @@ def _reopen_source(
         changed = len(outcome.reconciliation.added) + len(outcome.reconciliation.changed)
         changed += len(outcome.reconciliation.removed)
         raised = list(outcome.warnings)
+        not_kept = NOT_KEPT_WARNING.format(name=name, reason="")  # that warning already says it is read again
+        if again is not None and not any(w.startswith(not_kept) for w in (*kept, *raised)):
+            raised.append(READ_AGAIN_WARNING.format(name=name, reason=again))
         if outcome.from_cache:
             raised.append(_FROM_CACHE_WARNING.format(name=name))
         if legacy:
@@ -1240,6 +1266,8 @@ def _reopen_source(
             raised.append(REREAD_DIFFERS_WARNING.format(name=name, count=changed))
         raised_now = tuple(w for w in dict.fromkeys(raised) if w not in kept)
         coverage = clip_polygon(reread.settings.clip, alignments)
+    except Cancelled:  # a cancel or the open's deadline ends the open, not this source (T-181)
+        raise
     except Exception as exc:  # the file still opens: this source is kept, unavailable, with its reason
         reason = _failure_reason(exc, store)
         notice = NOT_AVAILABLE_WARNING.format(name=name, reason=reason)
@@ -1260,8 +1288,69 @@ def _reopen_source(
         shown=stored.shown,
         fetched_at=outcome.fetched_at,  # a snapshot's run returns the time it was given, so this is the same
         legacy=legacy,
+        reading=outcome.reading,
     )
     return entry, outcome
+
+
+def _from_reading(
+    stored: coypub.StoredSource,
+    kept: tuple[str, ...],
+    bodies: tuple[StoredFile, ...],
+    alignments: dict[str, Alignment],
+    crs: ProjectCRS,
+    snapshot: bool,
+    token: CancelToken | None,
+) -> tuple[tuple[SourceEntry, ImportOutcome] | None, str | None]:
+    """Blocking: a source of an opened file from its stored reading (T-181, F90), with no parse: its entry
+    and an outcome that reads nothing differently, as a re-read that changed nothing would give. Or None and
+    the reason the source is read again, None when it never kept a reading. A product that fails a check, or
+    a loader that fails, is the damaged reason: the open goes on and reads the source."""
+    dataset = stored.dataset
+    try:
+        payloads, reason = stored_payloads(stored.reading, dataset, bodies, crs, alignments, token=token)
+        if payloads is None:
+            return None, reason
+        coverage = clip_polygon(dataset.settings.clip, alignments)
+    except Cancelled:
+        raise
+    except Exception:  # never the open's failure: the source is read again
+        return None, READING_DAMAGED
+    if coverage is not None:
+        import shapely
+
+        shapely.prepare(coverage)
+    resolution = stored.resolution_m
+    terrain = [p for p in payloads.values() if isinstance(p, (TerrainPoints, TerrainGrid, TerrainTin))]
+    if resolution is None and dataset.kind == SourceKind.TERRAIN and terrain:
+        resolution = source_resolution_m(terrain)  # as the parse gives it
+    origin = dataset.origin
+    cache_files = snapshot_cache_files(origin.provider_id, origin.sha256) if snapshot else ()
+    keys = tuple(record.key for record in dataset.objects)
+    outcome = ImportOutcome(
+        dataset,
+        payloads,
+        Reconciliation((), (), keys, (), dataset.objects),
+        (),
+        resolution,
+        cache_files=cache_files,
+        files=bodies,
+        fetched_at=stored.fetched_at,
+    )
+    entry = SourceEntry(
+        dataset=dataset,
+        payloads=payloads,
+        warnings=kept,
+        coverage=coverage,
+        resolution_m=resolution,
+        available=True,
+        files=bodies,
+        shown=stored.shown,
+        fetched_at=stored.fetched_at,
+        reading=None if stored.reading is None else stored.reading.bare(),  # the working copy holds them
+        from_products=True,
+    )
+    return (entry, outcome), None
 
 
 steps.configure(_reopen_source)  # a step that brings a source back rebuilds it as an open does (T-166 B2)
@@ -1412,8 +1501,10 @@ def _open_blocking(
     the
     session state the file holds, built on the worker thread and put in place on the event loop.
     Under a job (T-163 Part B) the open reports its progress source by source, and a cancel is seen before and
-    after each source: a source the cancel cut short would open unavailable, so the open stops instead."""
+    after each source: a source the cancel cut short would open unavailable, so the open stops instead. The
+    job's token goes into each source too (T-181), so a cancel is also seen between its files and products."""
     report_progress("reading", 0)
+    token = parse_jobs.current_token()
     working = WorkingCopy.from_file(path, store.root)
     document = coypub.read_document(working.path, store, readers=INSTALLED, name=path.name)
     alignments = {alignment_id: stored.alignment for alignment_id, stored in document.alignments.items()}
@@ -1424,7 +1515,7 @@ def _open_blocking(
     for done, (source_id, stored) in enumerate(document.sources.items()):
         check_job()
         report_progress("sources", done, total)
-        entry, outcome = _reopen_source(stored, alignments, document.crs, store, memo)
+        entry, outcome = _reopen_source(stored, alignments, document.crs, store, memo, token=token)
         check_job()
         entries[source_id] = entry
         if outcome is not None:
@@ -1442,10 +1533,13 @@ def _open_blocking(
     return document, entries, pinned, open_warnings, changed, working
 
 
-def _memory_keys(document: coypub.ProjectDocument) -> list[recorder.RowKey]:
+def _memory_keys(
+    document: coypub.ProjectDocument, unchanged: frozenset[str] = frozenset()
+) -> list[recorder.RowKey]:
     """The row groups the document holds: every entity that is an alignment, run, trainset or override,
     the stops, and every source's header, objects and files (T-166 B2), so an open that read a source
-    differently finds it."""
+    differently finds it. The object rows of the `unchanged` sources, which an open took from their stored
+    products, are the file's own and are not compared (T-181)."""
     keys: list[recorder.RowKey] = [(recorder.ENTITY, identity) for identity in document.alignments]
     keys += [(recorder.ENTITY, identity) for identity in document.design]
     keys += [(recorder.ENTITY, identity) for identity in document.runs]
@@ -1453,11 +1547,17 @@ def _memory_keys(document: coypub.ProjectDocument) -> list[recorder.RowKey]:
     keys += [(recorder.ENTITY, identity) for identity in document.overrides]
     keys.append((recorder.ENTITY, coypub.STOPS_ROW_ID))
     for identity in document.sources:
-        keys += [(group, identity) for group in SOURCE_GROUPS]
+        skip = recorder.SOURCE_OBJECTS if identity in unchanged else None
+        keys += [(group, identity) for group in SOURCE_GROUPS if group != skip]
     return keys
 
 
-def _reconcile_working(working: WorkingCopy, document: coypub.ProjectDocument, changed: bool) -> bool:
+def _reconcile_working(
+    working: WorkingCopy,
+    document: coypub.ProjectDocument,
+    changed: bool,
+    unchanged: frozenset[str] = frozenset(),
+) -> bool:
     """Blocking: after an open, the session holds what the re-reads made of the file. When that differs from
     the
     working copy, or the open changed the project, the copy is written in full, so a save writes what the
@@ -1465,7 +1565,7 @@ def _reconcile_working(working: WorkingCopy, document: coypub.ProjectDocument, c
     shows (T-166 B1). Returns whether the copy was written."""
     conn = working.connect()
     try:
-        if not changed and not recorder.make_changes(conn, document, _memory_keys(document)):
+        if not changed and not recorder.make_changes(conn, document, _memory_keys(document, unchanged)):
             return False
         working.write_all(conn, document, coypub.now_iso())
         return True
@@ -1692,7 +1792,9 @@ async def handle_project_open(session: Session, params: dict[str, Any] | None) -
             project.cursor_revision,
         )
         if not read_only:
-            await _offload(session, _reconcile_working, working, _document_of(project, project.name), changed)
+            loaded = frozenset(i for i, entry in project.sources.items() if entry.from_products)
+            document_now = _document_of(project, project.name)
+            await _offload(session, _reconcile_working, working, document_now, changed, loaded)
         check_job()  # the last point a cancel stops the open: the session's project is replaced next
         _replace_project(session, project, outcomes)
     except BaseException:
@@ -2615,6 +2717,9 @@ def _store_import(project: ProjectState, outcome, coverage) -> SourceEntry:
         overrides=overrides,
         fetched_at=outcome.fetched_at,
     )
+    # the parse's reading goes into the source's row; a snapshot whose bodies the import could not keep
+    # opens from the cache, as a legacy one does, so it keeps none (T-181)
+    entry.reading = outcome.reading if entry.files else None
     project.sources[dataset.id] = entry
     if project.store is not None:
         # A re-import leaves no earlier copy behind (review decision 12).

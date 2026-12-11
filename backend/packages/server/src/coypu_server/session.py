@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Any
 
 from coypu_design.alignment.alignment_design import AlignmentDesign
 from coypu_document import coypub, migrations
-from coypu_document.coypub import StageRecord, VariantRecord
+from coypu_document.coypub import StageRecord, StoredReading, VariantRecord
 from coypu_document.design_codec import design_key
 from coypu_document.design_tables import DesignRow
 from coypu_document.lock import HeldLock, LockHolder
@@ -141,6 +141,12 @@ class SourceEntry:
     # True when the open read a snapshot saved before its bodies were kept, from the cache: the project
     # is then unsaved, so the next save keeps the bodies (T-156 A2, fix round 2)
     legacy: bool = False
+    # The fingerprint and products of the parse its payloads came from, kept in its row (T-181); None for a
+    # source that keeps none (a provider that is not a snapshot, a plugin reader, or products too large)
+    reading: StoredReading | None = None
+    # True when the open that built this entry took its payloads from the stored products, so its rows are
+    # the file's own: that open's reconcile does not compare its object rows (T-181)
+    from_products: bool = False
     # Fresh for every entry, so the cache fingerprints can tell a replaced entry or payload apart (T-150, F9)
     generation: int = field(default_factory=next_generation)
 

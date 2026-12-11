@@ -41,6 +41,7 @@ from coypu_protocol import PROTOCOL_VERSION
 from coypu_protocol.codec import decode_frame, encode_frame, unpack_blob
 from coypu_protocol.messages import METHODS, Envelope, ImportRunResult
 from coypu_server import context as context_module
+from coypu_server import handlers
 from coypu_server.app import serve
 from coypu_server.handlers import _reads_differently
 from fixtures.synthetic.vector import write_geojson
@@ -240,6 +241,7 @@ def test_the_three_methods_and_the_import_result_carry_the_change_report():
 async def test_an_open_that_reads_a_context_file_differently_warns_stores_the_report_and_leaves_it_unsaved(
     server_url, tmp_path, monkeypatch
 ):
+    monkeypatch.setattr(handlers, "stored_payloads", lambda *args, **kwargs: (None, None))  # T-181: re-read
     houses = _three_houses(tmp_path, "houses.geojson", (9.0, 9.0, 9.0))
     target = tmp_path / "project.coypub"
     async with connect(server_url) as ws:
@@ -382,6 +384,7 @@ async def test_a_reimport_orphans_the_override_of_a_removed_object_and_keeps_a_c
 async def test_an_open_that_reads_a_context_file_differently_orphans_the_override_of_a_removed_object(
     server_url, tmp_path, monkeypatch
 ):
+    monkeypatch.setattr(handlers, "stored_payloads", lambda *args, **kwargs: (None, None))  # T-181: re-read
     target = tmp_path / "project.coypub"
     async with connect(server_url) as ws:
         await _open(ws)
@@ -974,6 +977,7 @@ def _outcome(added=()):
 async def test_an_open_that_reads_a_context_file_differently_raises_no_reread_warning(
     server_url, tmp_path, monkeypatch
 ):
+    monkeypatch.setattr(handlers, "stored_payloads", lambda *args, **kwargs: (None, None))  # T-181: re-read
     target = tmp_path / "project.coypub"
     async with connect(server_url) as ws:
         await _open(ws)

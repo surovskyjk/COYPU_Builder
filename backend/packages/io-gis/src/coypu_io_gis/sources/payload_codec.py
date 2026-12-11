@@ -1,0 +1,505 @@
+"""The stored products of a parse (T-181, F90): every payload type a reader yields, as bytes and back.
+
+A project file is untrusted input, so nothing here uses `pickle`, `marshal` or `eval`. A product is
+
+    MAGIC (8 bytes) | flags (1 byte) | raw length (8 bytes, little-endian) | data
+
+where `data` is the raw form, compressed with zlib when the flag `ZLIB` is set. The raw form is
+
+    header length (4 bytes, little-endian) | header (msgpack, a msgspec Struct) | arrays
+
+The header lists each array by its dtype and shape. The arrays are little-endian, C-order bytes, laid end to
+end in the header's order. A product holds payloads of one type: the terrain and imagery payloads one entry
+each, and the context features in columns, so a source of many features is a few products.
+
+Decoding checks, before anything is allocated: the raw length against what zlib can give from the data and
+against `MAX_RAW_BYTES`; each dtype against the one its field takes, from a fixed set; each shape's rank and
+its non-negative whole numbers; and that the arrays fill the bytes after the header exactly. A failed check
+raises `ProductRefused`, and the caller reads the source again.
+"""
+
+from __future__ import annotations
+
+import math
+import struct
+import zlib
+from collections.abc import Iterator, Sequence
+from dataclasses import dataclass
+
+import msgspec
+import numpy as np
+
+from coypu_document import codec as document_codec
+from coypu_kernel.imagery import ImageryRaster
+from coypu_kernel.terrain import TerrainGrid, TerrainPoints, TerrainTin
+from coypu_model.context import MAX_ATTRIBUTES, ContextFeature, GeometryType
+
+CODEC = 1
+"""The version of this encoding, as a source's reading record names it."""
+MAGIC = b"COYPUPR1"
+ZLIB = 1
+LEVEL = 1
+"""The zlib level of a stored product: the fastest one (see the data contract for the trade-off)."""
+MAX_RAW_BYTES = 1 << 30
+"""The largest raw form a product may claim; a product's own size is bounded by SQLite's blob limit."""
+BATCH_RAW_BYTES = 64 * 1024 * 1024
+"""A product is closed once its arrays hold this many bytes, so an open can stop between products."""
+BATCH_FEATURES = 50_000
+ALLOWED_DTYPES = frozenset({"<f8", "<i4", "<i8", "|u1", "|b1"})
+_PREFIX = struct.Struct("<8sBQ")
+_HEADER_LENGTH = struct.Struct("<I")
+_ZLIB_RATIO = 1032
+"""The most a zlib stream expands its data, with slack: a raw length above this ratio is refused unread."""
+
+TERRAIN_POINTS = "terrain-points"
+TERRAIN_GRID = "terrain-grid"
+TERRAIN_TIN = "terrain-tin"
+IMAGERY_RASTER = "imagery-raster"
+CONTEXT_FEATURES = "context-features"
+
+
+class ProductRefused(ValueError):
+    """A product that fails a check. The message is a plain sentence that names no content."""
+
+
+class _Array(msgspec.Struct, array_like=True, frozen=True):
+    dtype: str
+    shape: list[int]
+
+
+class _Objects(msgspec.Struct, tag_field="layout", tag="objects", frozen=True):
+    """Terrain and imagery payloads: per payload, its key, its numbers and its arrays (None for an absent
+    optional array), in the order its type's `_Layout` gives."""
+
+    type: str
+    keys: list[str]
+    numbers: list[list[float]]
+    arrays: list[list[_Array | None]]
+
+
+class _Features(msgspec.Struct, tag_field="layout", tag="features", frozen=True):
+    """Context features in columns: per feature its object key, its own key when that differs (else None),
+    its subclass and attributes, and eight arrays for all of them (`_FEATURE_ARRAYS`)."""
+
+    keys: list[str]
+    names: list[str | None]
+    subclass: list[str]
+    attributes: list[dict[str, str | int | float | bool]]
+    arrays: list[_Array]
+
+
+_Header = _Objects | _Features
+_DECODER = msgspec.msgpack.Decoder(_Header)
+
+
+@dataclass(frozen=True)
+class _Field:
+    name: str
+    dtype: str
+    ndim: int
+    optional: bool = False
+
+
+@dataclass(frozen=True)
+class _Layout:
+    cls: type
+    numbers: tuple[str, ...]
+    arrays: tuple[_Field, ...]
+
+
+_LAYOUTS: dict[str, _Layout] = {
+    TERRAIN_POINTS: _Layout(
+        TerrainPoints, (), (_Field("points", "<f8", 2), _Field("classes", "|u1", 1, True))
+    ),
+    TERRAIN_GRID: _Layout(
+        TerrainGrid, ("origin_e", "origin_n", "cell_e", "cell_n"), (_Field("heights", "<f8", 2),)
+    ),
+    TERRAIN_TIN: _Layout(TerrainTin, (), (_Field("points", "<f8", 2), _Field("triangles", "<i4", 2))),
+    IMAGERY_RASTER: _Layout(
+        ImageryRaster,
+        ("origin_e", "origin_n", "cell_e", "cell_n", "native_resolution_m"),
+        (_Field("rgb", "|u1", 3), _Field("valid", "|b1", 2)),
+    ),
+}
+_FEATURE_ARRAYS = (
+    _Field("geometry", "|u1", 1),
+    _Field("coords", "<f8", 2),
+    _Field("coord_starts", "<i8", 1),
+    _Field("parts", "<i4", 1),
+    _Field("part_starts", "<i8", 1),
+    _Field("polygons", "<i4", 1),
+    _Field("polygon_starts", "<i8", 1),
+    _Field("anchors", "<f8", 2),
+)
+_GEOMETRIES = (GeometryType.POINT, GeometryType.LINE, GeometryType.POLYGON)
+_GEOMETRY_CODE = {geometry: code for code, geometry in enumerate(_GEOMETRIES)}
+PRODUCT_TYPES = frozenset({*_LAYOUTS, CONTEXT_FEATURES})
+
+
+def payload_type(payload: object) -> str | None:
+    """The product type of a payload, or None for a payload this codec does not keep."""
+    for name, layout in _LAYOUTS.items():
+        if type(payload) is layout.cls:
+            return name
+    if type(payload) is ContextFeature:
+        return CONTEXT_FEATURES
+    return None
+
+
+def product_id(data: bytes) -> str:
+    """The blob id of a product: the id of its bytes as a `|u1` array, by the document's content rule."""
+    return document_codec.array_id(np.frombuffer(data, dtype=np.uint8))
+
+
+# --- encoding ---------------------------------------------------------------------------------------------
+
+
+def _array_bytes(arr: np.ndarray, field: _Field) -> tuple[_Array, bytes]:
+    values = np.ascontiguousarray(arr, dtype=np.dtype(field.dtype))
+    if values.ndim != field.ndim:
+        raise ValueError(f"the array '{field.name}' has {values.ndim} dimensions, not {field.ndim}")
+    return _Array(field.dtype, [int(n) for n in values.shape]), values.tobytes(order="C")
+
+
+def _objects_raw(kind: str, items: Sequence[tuple[str, object]]) -> tuple[_Objects, list[bytes]]:
+    layout = _LAYOUTS[kind]
+    numbers: list[list[float]] = []
+    arrays: list[list[_Array | None]] = []
+    chunks: list[bytes] = []
+    for _key, payload in items:
+        numbers.append([float(getattr(payload, name)) for name in layout.numbers])
+        specs: list[_Array | None] = []
+        for field in layout.arrays:
+            value = getattr(payload, field.name)
+            if value is None and field.optional:
+                specs.append(None)
+                continue
+            spec, data = _array_bytes(value, field)
+            specs.append(spec)
+            chunks.append(data)
+        arrays.append(specs)
+    header = _Objects(kind, [key for key, _payload in items], numbers, arrays)
+    return header, chunks
+
+
+def _starts(lengths: Sequence[int]) -> np.ndarray:
+    starts = np.zeros(len(lengths) + 1, dtype=np.int64)
+    np.cumsum(np.asarray(lengths, dtype=np.int64), out=starts[1:])
+    return starts
+
+
+def _features_raw(items: Sequence[tuple[str, object]]) -> tuple[_Features, list[bytes]]:
+    features: list[ContextFeature] = [payload for _key, payload in items]  # type: ignore[misc]
+    columns = {
+        "geometry": np.array([_GEOMETRY_CODE[f.geometry] for f in features], dtype=np.uint8),
+        "coords": np.concatenate([f.coords for f in features]).reshape(-1, 2),
+        "coord_starts": _starts([len(f.coords) for f in features]),
+        "parts": np.concatenate([f.parts for f in features]),
+        "part_starts": _starts([len(f.parts) for f in features]),
+        "polygons": np.concatenate([f.polygons for f in features]),
+        "polygon_starts": _starts([len(f.polygons) for f in features]),
+        "anchors": np.array([f.anchor for f in features], dtype=np.float64).reshape(-1, 2),
+    }
+    specs: list[_Array] = []
+    chunks: list[bytes] = []
+    for field in _FEATURE_ARRAYS:
+        spec, data = _array_bytes(columns[field.name], field)
+        specs.append(spec)
+        chunks.append(data)
+    header = _Features(
+        keys=[key for key, _payload in items],
+        names=[None if f.key == key else f.key for (key, _payload), f in zip(items, features, strict=True)],
+        subclass=[f.subclass for f in features],
+        attributes=[dict(f.attributes) for f in features],
+        arrays=specs,
+    )
+    return header, chunks
+
+
+def encode_product(kind: str, items: Sequence[tuple[str, object]], level: int = LEVEL) -> bytes:
+    """One product of payloads of type `kind`, each with its object key. `level` 0 stores it uncompressed.
+    Raises `TypeError` or `ValueError` for a payload the codec cannot keep (an attribute value of another
+    type, an integer msgpack cannot hold)."""
+    if kind == CONTEXT_FEATURES:
+        header, chunks = _features_raw(items)
+    elif kind in _LAYOUTS:
+        header, chunks = _objects_raw(kind, items)
+    else:
+        raise ValueError(f"no product type '{kind}'")
+    encoded = msgspec.msgpack.encode(header)
+    raw = b"".join([_HEADER_LENGTH.pack(len(encoded)), encoded, *chunks])
+    if level > 0:
+        return _PREFIX.pack(MAGIC, ZLIB, len(raw)) + zlib.compress(raw, level)
+    return _PREFIX.pack(MAGIC, 0, len(raw)) + raw
+
+
+def _nbytes(payload: object, kind: str) -> int:
+    if kind == CONTEXT_FEATURES:
+        feature: ContextFeature = payload  # type: ignore[assignment]
+        return int(feature.coords.nbytes + feature.parts.nbytes + feature.polygons.nbytes) + 64
+    return sum(
+        int(value.nbytes)
+        for field in _LAYOUTS[kind].arrays
+        if (value := getattr(payload, field.name)) is not None
+    )
+
+
+def batches(items: Sequence[tuple[str, object]]) -> Iterator[tuple[str, list[tuple[str, object]]]]:
+    """The payloads grouped into products, in order: consecutive payloads of one type, closed at
+    `BATCH_RAW_BYTES` of arrays (or `BATCH_FEATURES` features). Raises `ValueError` for a payload type the
+    codec does not keep."""
+    current: list[tuple[str, object]] = []
+    kind: str | None = None
+    size = 0
+    for key, payload in items:
+        found = payload_type(payload)
+        if found is None:
+            raise ValueError(f"a payload of type {type(payload).__name__} is not kept")
+        full = size >= BATCH_RAW_BYTES or (found == CONTEXT_FEATURES and len(current) >= BATCH_FEATURES)
+        if current and (found != kind or full):
+            yield kind, current  # type: ignore[misc]
+            current, size = [], 0
+        kind = found
+        current.append((key, payload))
+        size += _nbytes(payload, found)
+    if current:
+        yield kind, current  # type: ignore[misc]
+
+
+# --- decoding ---------------------------------------------------------------------------------------------
+
+
+def _raw_of(data: bytes) -> bytes:
+    if len(data) < _PREFIX.size:
+        raise ProductRefused("the product is shorter than its prefix")
+    magic, flags, raw_length = _PREFIX.unpack_from(data)
+    if magic != MAGIC or flags not in (0, ZLIB):
+        raise ProductRefused("the product is not one this version reads")
+    body = memoryview(data)[_PREFIX.size :]
+    if raw_length > MAX_RAW_BYTES:
+        raise ProductRefused("the product claims more bytes than a product may hold")
+    if flags == 0:
+        if raw_length != len(body):
+            raise ProductRefused("the product's length is not the length it states")
+        return bytes(body)
+    if raw_length > len(body) * _ZLIB_RATIO + 64:
+        raise ProductRefused("the product claims more bytes than its data can hold")
+    stream = zlib.decompressobj()
+    try:
+        raw = stream.decompress(body, raw_length)
+    except zlib.error:
+        raise ProductRefused("the product's data is not a valid zlib stream") from None
+    if len(raw) != raw_length or stream.unconsumed_tail or not stream.eof or stream.unused_data:
+        raise ProductRefused("the product's length is not the length it states")
+    return raw
+
+
+def _checked_sizes(specs: Sequence[_Array | None], fields: Sequence[_Field], available: int) -> list[int]:
+    """The byte count of each array, checked against its field and against the bytes there are, with Python
+    integers, before any array is made."""
+    if len(specs) != len(fields):
+        raise ProductRefused("the product lists the wrong number of arrays")
+    sizes: list[int] = []
+    for spec, field in zip(specs, fields, strict=True):
+        if spec is None:
+            if not field.optional:
+                raise ProductRefused("the product lacks an array its type needs")
+            sizes.append(0)
+            continue
+        if spec.dtype not in ALLOWED_DTYPES or spec.dtype != field.dtype:
+            raise ProductRefused("an array of the product has a dtype its field does not take")
+        if len(spec.shape) != field.ndim or any(type(n) is not int or n < 0 for n in spec.shape):
+            raise ProductRefused("an array of the product has a shape its field does not take")
+        size = math.prod(spec.shape) * np.dtype(spec.dtype).itemsize
+        if size > available:
+            raise ProductRefused("an array of the product is larger than the product")
+        sizes.append(size)
+    return sizes
+
+
+def _array(raw: bytes, offset: int, spec: _Array) -> np.ndarray:
+    count = math.prod(spec.shape)
+    if spec.dtype == "|b1":
+        values = np.frombuffer(raw, dtype=np.uint8, count=count, offset=offset) != 0
+        return values.reshape(spec.shape)
+    values = np.frombuffer(raw, dtype=np.dtype(spec.dtype), count=count, offset=offset)
+    return values.reshape(spec.shape).copy()
+
+
+def _check_starts(starts: np.ndarray, length: int, count: int) -> None:
+    if (
+        len(starts) != count + 1
+        or int(starts[0]) != 0
+        or int(starts[-1]) != length
+        or bool(np.any(np.diff(starts) < 0))
+    ):
+        raise ProductRefused("the product's column starts do not fit its columns")
+
+
+def decode_product(data: bytes, kind: str) -> list[tuple[str, object]]:
+    """The payloads of one product, with their object keys, in order. `kind` is the type its record states;
+    the product must hold that type. Raises `ProductRefused` for any product that fails a check."""
+    raw = _raw_of(data)
+    if len(raw) < _HEADER_LENGTH.size:
+        raise ProductRefused("the product is shorter than its header")
+    (header_length,) = _HEADER_LENGTH.unpack_from(raw)
+    start = _HEADER_LENGTH.size + header_length
+    if start > len(raw):
+        raise ProductRefused("the product's header is longer than the product")
+    try:
+        header = _DECODER.decode(memoryview(raw)[_HEADER_LENGTH.size : start])
+    except (msgspec.DecodeError, msgspec.ValidationError):
+        raise ProductRefused("the product's header is not valid") from None
+    available = len(raw) - start
+    try:
+        if isinstance(header, _Features):
+            if kind != CONTEXT_FEATURES:
+                raise ProductRefused("the product holds another type than its record states")
+            return _decode_features(header, raw, start, available)
+        if header.type != kind or kind not in _LAYOUTS:
+            raise ProductRefused("the product holds another type than its record states")
+        return _decode_objects(header, raw, start, available)
+    except ProductRefused:
+        raise
+    except (ValueError, TypeError, IndexError, KeyError, OverflowError):
+        raise ProductRefused("a payload of the product is not valid") from None
+
+
+def _laid_out(
+    groups: Sequence[tuple[Sequence[_Array | None], Sequence[_Field]]], start: int, available: int
+) -> list[list[int]]:
+    """Each array's offset, once the arrays are checked to fill the bytes after the header exactly."""
+    sizes = [_checked_sizes(specs, fields, available) for specs, fields in groups]
+    if sum(sum(group) for group in sizes) != available:
+        raise ProductRefused("the product's arrays do not fill its bytes")
+    offsets: list[list[int]] = []
+    position = start
+    for group in sizes:
+        row: list[int] = []
+        for size in group:
+            row.append(position)
+            position += size
+        offsets.append(row)
+    return offsets
+
+
+def _decode_objects(header: _Objects, raw: bytes, start: int, available: int) -> list[tuple[str, object]]:
+    layout = _LAYOUTS[header.type]
+    count = len(header.keys)
+    if len(header.numbers) != count or len(header.arrays) != count:
+        raise ProductRefused("the product's lists do not have one entry per payload")
+    if any(len(numbers) != len(layout.numbers) for numbers in header.numbers):
+        raise ProductRefused("a payload of the product has the wrong count of numbers")
+    offsets = _laid_out([(specs, layout.arrays) for specs in header.arrays], start, available)
+    payloads: list[tuple[str, object]] = []
+    for key, numbers, specs, places in zip(header.keys, header.numbers, header.arrays, offsets, strict=True):
+        values: dict[str, object] = dict(zip(layout.numbers, numbers, strict=True))
+        for field, spec, offset in zip(layout.arrays, specs, places, strict=True):
+            values[field.name] = None if spec is None else _array(raw, offset, spec)
+        payloads.append((key, layout.cls(**values)))
+    return payloads
+
+
+def _decode_features(header: _Features, raw: bytes, start: int, available: int) -> list[tuple[str, object]]:
+    count = len(header.keys)
+    if len(header.names) != count or len(header.subclass) != count or len(header.attributes) != count:
+        raise ProductRefused("the product's lists do not have one entry per payload")
+    (offsets,) = _laid_out([(header.arrays, _FEATURE_ARRAYS)], start, available)
+    columns = {
+        field.name: _array(raw, offset, spec)
+        for field, spec, offset in zip(_FEATURE_ARRAYS, header.arrays, offsets, strict=True)
+    }
+    geometry, coords, anchors = columns["geometry"], columns["coords"], columns["anchors"]
+    if len(geometry) != count or anchors.shape != (count, 2) or coords.shape[1:] != (2,):
+        raise ProductRefused("the product's columns do not have one entry per payload")
+    if bool(np.any(geometry >= len(_GEOMETRIES))):
+        raise ProductRefused("a payload of the product has an unknown geometry")
+    coord_starts, part_starts, polygon_starts = (
+        columns["coord_starts"],
+        columns["part_starts"],
+        columns["polygon_starts"],
+    )
+    _check_starts(coord_starts, len(coords), count)
+    _check_starts(part_starts, len(columns["parts"]), count)
+    _check_starts(polygon_starts, len(columns["polygons"]), count)
+    parts, polygons = columns["parts"], columns["polygons"]
+    _check_features(geometry, coord_starts, parts, part_starts, polygons, polygon_starts, anchors)
+    if any(len(attributes) > MAX_ATTRIBUTES for attributes in header.attributes):
+        raise ProductRefused("a payload of the product is not valid")
+    payloads: list[tuple[str, object]] = []
+    geometries = [_GEOMETRIES[code] for code in geometry.tolist()]
+    coord_at, part_at, polygon_at = coord_starts.tolist(), part_starts.tolist(), polygon_starts.tolist()
+    anchor_list = anchors.tolist()
+    for index, (key, name) in enumerate(zip(header.keys, header.names, strict=True)):
+        feature = _feature(
+            key if name is None else name,
+            geometries[index],
+            coords[coord_at[index] : coord_at[index + 1]],
+            parts[part_at[index] : part_at[index + 1]],
+            polygons[polygon_at[index] : polygon_at[index + 1]],
+            header.attributes[index],
+            (anchor_list[index][0], anchor_list[index][1]),
+            header.subclass[index],
+        )
+        payloads.append((key, feature))
+    return payloads
+
+
+def _inside(starts: np.ndarray, length: int) -> np.ndarray:
+    """The positions of `np.diff` of a column of `length` that fall within one feature, not across two."""
+    inside = np.ones(max(length - 1, 0), dtype=bool)
+    edges = starts[1:-1] - 1
+    inside[edges[(edges >= 0) & (edges < length - 1)]] = False
+    return inside
+
+
+def _check_features(
+    geometry: np.ndarray,
+    coord_starts: np.ndarray,
+    parts: np.ndarray,
+    part_starts: np.ndarray,
+    polygons: np.ndarray,
+    polygon_starts: np.ndarray,
+    anchors: np.ndarray,
+) -> None:
+    """The rules `ContextFeature` checks one feature at a time, for every feature of a product at once, so the
+    features can be built without their per-feature check (T-181): non-empty coordinates; parts that start at
+    0, increase strictly and start within the coordinates; polygons only for a polygon feature, which needs at
+    least one, starting at 0, increasing strictly and starting within its parts; a finite anchor."""
+    coord_counts = np.diff(coord_starts)
+    part_counts = np.diff(part_starts)
+    polygon_counts = np.diff(polygon_starts)
+    polygon = geometry == _GEOMETRY_CODE[GeometryType.POLYGON]
+    refused = (
+        bool(np.any(coord_counts <= 0))
+        or bool(np.any(part_counts <= 0))
+        or bool(np.any(parts[part_starts[:-1]] != 0))
+        or bool(np.any(np.diff(parts)[_inside(part_starts, len(parts))] <= 0))
+        or bool(np.any(parts[part_starts[1:] - 1] >= coord_counts))
+        or bool(np.any(polygon_counts[~polygon] != 0))
+        or bool(np.any(polygon_counts[polygon] <= 0))
+        or bool(np.any(polygons[polygon_starts[:-1][polygon]] != 0))
+        or bool(np.any(np.diff(polygons)[_inside(polygon_starts, len(polygons))] <= 0))
+        or bool(np.any(polygons[polygon_starts[1:][polygon] - 1] >= part_counts[polygon]))
+        or not bool(np.isfinite(anchors).all())
+    )
+    if refused:
+        raise ProductRefused("a payload of the product is not valid")
+
+
+def _feature(key, geometry, coords, parts, polygons, attributes, anchor, subclass) -> ContextFeature:
+    """A feature whose fields `_check_features` has checked, built without its per-feature check, which costs
+    more than the rest of the decode for a source of many small features. The frozen dataclass keeps its
+    fields in its `__dict__`, which is filled in one call."""
+    feature = object.__new__(ContextFeature)
+    feature.__dict__.update(
+        key=key,
+        geometry=geometry,
+        coords=coords,
+        parts=parts,
+        polygons=polygons,
+        attributes=attributes,
+        anchor=anchor,
+        subclass=subclass,
+    )
+    return feature

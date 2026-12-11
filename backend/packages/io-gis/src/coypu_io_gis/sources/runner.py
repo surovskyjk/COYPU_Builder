@@ -9,6 +9,7 @@ Nothing here touches the project or the wire format."""
 from __future__ import annotations
 
 import hashlib
+import json
 import math
 import os
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
@@ -27,10 +28,13 @@ from pyproj.exceptions import CRSError, ProjError
 from pyproj.transformer import TransformerGroup
 
 from coypu_document import cache as provider_cache
-from coypu_document.store import ProjectStore, StagedImport, StoredFile, aliased_inputs, oversize
+from coypu_document import codec as document_codec
+from coypu_document.coypub import StoredReading
+from coypu_document.store import ProjectStore, StagedImport, StoredFile, aliased_inputs, oversize, quoted
 from coypu_io_gis.envelope import EnvelopeOptions, GisExtraMissing, corridor_envelope
-from coypu_io_gis.providers import canonical_query, clip_from_query, fetch
+from coypu_io_gis.providers import canonical_query, clip_from_query, fetch, is_snapshot
 from coypu_io_gis.providers.fetch import ServiceUnreachable
+from coypu_io_gis.sources import payload_codec
 from coypu_io_gis.sources.registry import (
     CrsTransform,
     ImportedObject,
@@ -46,12 +50,13 @@ from coypu_io_gis.sources.registry import (
 )
 from coypu_io_gis.terrain.archive import extraction_scope, release
 from coypu_kernel import __version__
+from coypu_kernel.cancel import Cancelled, CancelToken
 from coypu_kernel.crs import ProjectCRS
 from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.ids import EntityId, new_id
 from coypu_kernel.terrain import TerrainGrid, TerrainPoints, TerrainTin
 from coypu_kernel.terrain_surface import source_resolution_m
-from coypu_model.context import ContextFeature, check_limits, classify, feature_hash
+from coypu_model.context import CONTEXT_KINDS, ContextFeature, check_limits, classify, feature_hash
 from coypu_model.sources import (
     MAX_REPORTED_CHANGES,
     Anchor,
@@ -131,6 +136,8 @@ class ImportOutcome:
     files: tuple[StoredFile, ...] = ()  # file imports: the working copies, inputs first (T-145, A2)
     fetched_at: str | None = None  # provider imports: the newest recorded response time, UTC (T-156 A2)
     from_cache: bool = False  # a provider open read the cache alone, the service being unreachable (F58)
+    # the fingerprint of this parse and its products, for a source that embeds its data (T-181, F90)
+    reading: StoredReading | None = None
 
 
 def raster_driver(path: Path) -> str:
@@ -216,7 +223,7 @@ def fetch_note(message: str) -> None:
 def _call_reader[T](label: str, call: Callable[[], T]) -> T:
     try:
         return call()
-    except (ValueError, OSError, ProjError, GisExtraMissing, CrsRequired):
+    except (ValueError, OSError, ProjError, GisExtraMissing, CrsRequired, Cancelled):
         raise
     except Exception as exc:
         raise ReaderFailure(f"{label} failed: {type(exc).__name__}: {exc}") from exc
@@ -607,6 +614,7 @@ def run_import(
     attribution: str = "",
     store: ProjectStore | None = None,
     staged: StagedImport | None = None,
+    token: CancelToken | None = None,
 ) -> ImportOutcome:
     """Import one source, a file or a list of files read by the same reader, with the confirmed `settings`.
 
@@ -623,6 +631,9 @@ def run_import(
     copies; the outcome's `files` are the rows the project file keeps.
     With `staged` (a project being opened), the readers read those working copies, and `paths` only give the
     names and the origin.
+    A source that embeds its data (a file import with a store, or a snapshot) gets the reading of this parse
+    (T-181): its fingerprint, and its payloads encoded as products, unless they are too large to keep.
+    `token` is checked before each file is read; a cancel raises `Cancelled`.
     Raises `ValueError` for bad input, `CrsRequired`, `UnknownAlignment`, `NoAlignments`, `GisExtraMissing`,
     `OSError` and `ReaderFailure`."""
     refusal = _origin_refusal(previous, None if provider is None else provider[0])
@@ -665,6 +676,7 @@ def run_import(
             attribution=attribution,
             staged=staged,
             store=store,
+            token=token,
         )
     except BaseException:
         if staged is not None:
@@ -722,6 +734,7 @@ def _import_read(
     attribution: str,
     staged: StagedImport | None,
     store: ProjectStore | None,
+    token: CancelToken | None = None,
 ) -> ImportOutcome:
     """The read, reconciliation and record of `run_import`, on the inputs or their working copies."""
     notes: list[str] = []
@@ -767,6 +780,8 @@ def _import_read(
             keys: set[str] = set()
             parsed: dict[str, list[ImportedObject]] = {}  # the first parse of each distinct snapshot body
             for index, p in enumerate(read_paths):
+                if token is not None:
+                    token.check()  # between files: an open stays cancellable (T-181)
                 digest = digests[index]
                 repeat = labels is not None and digest in parsed  # a snapshot repeat: _unique_keys refuses it
                 if repeat:
@@ -782,11 +797,11 @@ def _import_read(
                 release(p)
             return found
 
-        token = _NOTES.set(notes)
+        notes_token = _NOTES.set(notes)
         try:
             objects = _call_reader(f"reader '{reader.format_id}'", read_all)
         finally:
-            _NOTES.reset(token)
+            _NOTES.reset(notes_token)
     objects, dropped = _classified(objects, kind, _attribute_scheme(reader))
     if dropped:
         notes.append(
@@ -844,7 +859,28 @@ def _import_read(
         warnings.append(f"{limit}, so the project cannot be saved with it")  # review decision 3
     terrain = [p for p in payloads_by_key.values() if isinstance(p, (TerrainPoints, TerrainGrid, TerrainTin))]
     resolution = source_resolution_m(terrain) if kind == SourceKind.TERRAIN and terrain else None
-    return ImportOutcome(dataset, payloads, reconciliation, tuple(warnings), resolution, files=files)
+    reading: StoredReading | None = None
+    snapshot = provider is not None and is_snapshot(find_provider(provider[0]))
+    if staged is not None or snapshot:
+        kept = staged.files if staged is not None else ()
+        size = sum(f.size for f in kept) if staged is not None else sum(p.stat().st_size for p in paths)
+        reading, note = make_reading(
+            reader,
+            kind,
+            settings,
+            project_crs,
+            polygon,
+            _attribute_scheme(reader),
+            None if provider is None else provider[0],
+            tuple(f.sha256 for f in kept) if staged is not None else digests,
+            size,
+            [(record.key, payloads_by_key[record.key]) for record in reconciliation.objects],
+        )
+        if note is not None:
+            warnings.append(NOT_KEPT_WARNING.format(name=quoted(dataset.name), reason=note))
+    return ImportOutcome(
+        dataset, payloads, reconciliation, tuple(warnings), resolution, files=files, reading=reading
+    )
 
 
 def _attribute_scheme(reader: SourceReader) -> str | None:
@@ -983,6 +1019,7 @@ def run_provider_import(
     make_id: Callable[[], EntityId] = new_id,
     cache_dir: Path | None = None,
     offline_sha256: tuple[str, ...] | None = None,
+    token: CancelToken | None = None,
 ) -> ImportOutcome:
     """Import what a provider's `query` selects: `fetch` into the provider cache, then the ordinary readers
     and reconciliation of `run_import`.
@@ -1018,7 +1055,7 @@ def run_provider_import(
         refresh=previous is not None,
         sent_query=query,
     )
-    token = _PROVIDER_CONTEXT.set(context)
+    context_token = _PROVIDER_CONTEXT.set(context)
     fetch_notes: list[str] = []
     note_token = _FETCH_NOTES.set(fetch_notes)
     try:
@@ -1045,6 +1082,7 @@ def run_provider_import(
             provider=(provider_id, canonical_query(normal)),
             licence=provider.licence,
             attribution=provider.attribution,
+            token=token,
         )
         return replace(
             outcome,
@@ -1054,7 +1092,7 @@ def run_provider_import(
             from_cache=from_cache,
         )
     finally:
-        _PROVIDER_CONTEXT.reset(token)
+        _PROVIDER_CONTEXT.reset(context_token)
         cache.unpin(pending)
 
 
@@ -1107,6 +1145,7 @@ def run_snapshot_import(
     previous: SourceDataset,
     store: ProjectStore,
     fetched_at: str | None,
+    token: CancelToken | None = None,
 ) -> ImportOutcome:
     """Read a snapshot source from its embedded bodies (T-156 A2): the provider's own reader, under the
     provider's context, on the working copies `staged` holds. Nothing is fetched. A body the reader cannot
@@ -1119,7 +1158,7 @@ def run_snapshot_import(
     normal = _normalised_query(provider, query)
     labels = tuple(f"embedded body {index + 1} ({_kind_of(name)})" for index, name in enumerate(staged.names))
     context = ProviderContext(project_crs, alignments, kind, getattr(provider, "attribute_scheme", None))
-    token = _PROVIDER_CONTEXT.set(context)
+    context_token = _PROVIDER_CONTEXT.set(context)
     labels_token = _BODY_LABELS.set(labels)
     try:
         outcome = run_import(
@@ -1135,14 +1174,21 @@ def run_snapshot_import(
             attribution=provider.attribution,
             store=store,
             staged=staged,
+            token=token,
         )
     finally:
         _BODY_LABELS.reset(labels_token)
-        _PROVIDER_CONTEXT.reset(token)
-    cache = provider_cache.ProviderCache(provider_cache.provider_cache_dir(provider_id))
-    entries = cache.by_sha256(outcome.dataset.origin.sha256)
-    files = () if entries is None else tuple(entry.file for entry in entries)
+        _PROVIDER_CONTEXT.reset(context_token)
+    files = snapshot_cache_files(provider_id, outcome.dataset.origin.sha256)
     return replace(outcome, cache_files=files, fetched_at=fetched_at)
+
+
+def snapshot_cache_files(provider_id: str, digests: Sequence[str]) -> tuple[str, ...]:
+    """The provider cache's entries that hold a snapshot's recorded digests, so an open can pin them; empty
+    when the cache does not hold them all."""
+    cache = provider_cache.ProviderCache(provider_cache.provider_cache_dir(provider_id))
+    entries = cache.by_sha256(tuple(digests))
+    return () if entries is None else tuple(entry.file for entry in entries)
 
 
 def _kind_of(name: str) -> str:
@@ -1158,6 +1204,241 @@ def pin_provider_source(outcome: ImportOutcome) -> None:
     if isinstance(origin, ProviderOrigin) and outcome.cache_files:
         directory = provider_cache.provider_cache_dir(origin.provider_id)
         provider_cache.ProviderCache(directory).pin(outcome.dataset.id, list(outcome.cache_files))
+
+
+# --- the reading of a parse (T-181, F90) ------------------------------------------------------------------
+
+READING_VERSION = 1
+"""The runner's own part of every reading: the transform, the clip, the classification and the limits it
+applies to what a reader yields. A reader's `READING_VERSION` is the reader's part. Bump either when it
+changes what an import keeps, so a project opens by reading its files again."""
+PRODUCTS_RATIO = 4
+"""A source keeps products of at most this many times the size of its files, and of at most
+`PRODUCTS_MAX_BYTES` in all."""
+PRODUCTS_MAX_BYTES = 2 * 1024**3
+PRODUCT_MAX_BYTES = 512 * 1024 * 1024
+"""One product's bytes, well under SQLite's blob limit; a larger single payload keeps no products."""
+UNREAD_SETTINGS = ("surface_model", "height_attribute", "floors_attribute", "near_band_m", "tree_spacing_m")
+"""The settings no reader reads: they describe the data or how it is shown, so a change of one keeps the
+parse. Every other setting, a new one included, is part of the options."""
+_PRODUCT_TYPES: dict[SourceKind, frozenset[str]] = {
+    SourceKind.TERRAIN: frozenset(
+        {payload_codec.TERRAIN_POINTS, payload_codec.TERRAIN_GRID, payload_codec.TERRAIN_TIN}
+    ),
+    SourceKind.IMAGERY: frozenset({payload_codec.IMAGERY_RASTER}),
+    **{kind: frozenset({payload_codec.CONTEXT_FEATURES}) for kind in CONTEXT_KINDS},
+}
+
+NO_READING = "the project file keeps no stored reading of it"
+READING_UNKNOWN = "its stored reading is of a form this version does not read"
+READER_CHANGED = "its reader changed"
+VERSION_CHANGED = "its reading version changed"
+FILES_CHANGED = "its files changed"
+OPTIONS_CHANGED = "its import options changed"
+READING_DAMAGED = "its stored reading is damaged"
+READ_AGAIN_WARNING = "'{name}' was read again: {reason}"
+"""The open's sentence for a source read again although it embeds its data, with one of the reasons above."""
+NOT_KEPT_WARNING = (
+    "the reading of '{name}' is not kept in the project file, so it is read again on each open: {reason}"
+)
+TOO_LARGE_REASON = "its parse would take more than {ratio} times the size of its files, or more than {limit}"
+NOT_KEEPABLE_REASON = "it holds a value the project file cannot keep"
+
+
+def reading_version(reader: SourceReader) -> str | None:
+    """The version of a reading by `reader`: the runner's and the reader's, or None for a reader without a
+    `READING_VERSION` (a plugin's), whose sources keep no products."""
+    version = getattr(reader, "READING_VERSION", None)
+    if type(version) is not int:
+        return None
+    return f"{READING_VERSION}.{version}"
+
+
+def _crs_key(crs: ProjectCRS) -> str:
+    return f"EPSG:{crs.epsg}" if crs.epsg is not None else crs.crs.to_wkt()
+
+
+def reading_options(
+    kind: SourceKind,
+    settings: ImportSettings,
+    project_crs: ProjectCRS,
+    polygon: object | None,
+    scheme: str | None,
+    provider_id: str | None,
+) -> dict[str, Any]:
+    """The import options that affect a parse, as JSON: the kind, the settings a reader reads, the project's
+    coordinate system, the clip as the read used it (its polygon's WKB digest, so a moved alignment changes a
+    corridor clip), the attribute scheme, the provider and PROJ's version."""
+    import pyproj
+
+    encoded, _no_arrays = document_codec.encode(settings)
+    for name in UNREAD_SETTINGS:
+        encoded.pop(name, None)
+    clip = None
+    if polygon is not None:
+        clip = hashlib.sha256(_shapely().to_wkb(polygon)).hexdigest()
+    return {
+        "kind": kind.value,
+        "settings": encoded,
+        "crs": _crs_key(project_crs),
+        "clip": clip,
+        "scheme": scheme,
+        "provider": provider_id,
+        "proj": pyproj.proj_version_str,
+    }
+
+
+def _canonical(value: object) -> str:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def make_reading(
+    reader: SourceReader,
+    kind: SourceKind,
+    settings: ImportSettings,
+    project_crs: ProjectCRS,
+    polygon: object | None,
+    scheme: str | None,
+    provider_id: str | None,
+    files: Sequence[str],
+    files_size: int,
+    items: Sequence[tuple[str, object]],
+) -> tuple[StoredReading | None, str | None]:
+    """The reading of one parse (T-181): its record and its products, by blob id. `files` are the SHA-256
+    of the source's stored files in their order, `files_size` their bytes, and `items` the payloads by object
+    key in the record's order. Returns (None, None) for a reader or a payload type that keeps no products, and
+    (None, reason) when the products would be too large or cannot be encoded; the source then reads again on
+    open."""
+    version = reading_version(reader)
+    if version is None or any(payload_codec.payload_type(payload) is None for _key, payload in items):
+        return None, None
+    limit = min(PRODUCTS_RATIO * files_size, PRODUCTS_MAX_BYTES)
+    too_large = TOO_LARGE_REASON.format(ratio=PRODUCTS_RATIO, limit="2 GiB")
+    products: dict[str, bytes] = {}
+    entries: list[dict[str, str]] = []
+    total = 0
+    try:
+        for index, (product_type, batch) in enumerate(payload_codec.batches(items)):
+            data = payload_codec.encode_product(product_type, batch)
+            total += len(data)
+            if total > limit or len(data) > PRODUCT_MAX_BYTES:
+                return None, too_large
+            blob = payload_codec.product_id(data)
+            products[blob] = data
+            entries.append({"key": f"{product_type}/{index}", "blob": blob, "type": product_type})
+    except (TypeError, ValueError, OverflowError):
+        return None, NOT_KEEPABLE_REASON
+    record = {
+        "reader": reader.format_id,
+        "reading_version": version,
+        "files": list(files),
+        "options": reading_options(kind, settings, project_crs, polygon, scheme, provider_id),
+        "codec": payload_codec.CODEC,
+        "products": entries,
+    }
+    try:
+        text = json.dumps(record, ensure_ascii=False, allow_nan=False)
+    except ValueError:  # a setting no project row could hold either
+        return None, NOT_KEEPABLE_REASON
+    return StoredReading(text, products), None
+
+
+def _scheme_of(reader: SourceReader, provider: SourceProvider | None) -> str | None:
+    """The attribute scheme a read used: the provider's own when it names one, else the reader's, as
+    `_attribute_scheme` finds it during the read."""
+    scheme = None if provider is None else getattr(provider, "attribute_scheme", None)
+    return scheme if scheme is not None else getattr(reader, "attribute_scheme", None)
+
+
+def _record_products(record: dict[str, Any]) -> list[tuple[str, str]] | None:
+    products = record.get("products")
+    if not isinstance(products, list):
+        return None
+    listed: list[tuple[str, str]] = []
+    for entry in products:
+        if not isinstance(entry, dict):
+            return None
+        blob, product_type, key = entry.get("blob"), entry.get("type"), entry.get("key")
+        if not (isinstance(blob, str) and isinstance(product_type, str) and isinstance(key, str)):
+            return None
+        listed.append((blob, product_type))
+    return listed
+
+
+def stored_payloads(
+    reading: StoredReading | None,
+    dataset: SourceDataset,
+    files: Sequence[StoredFile],
+    project_crs: ProjectCRS,
+    alignments: Mapping[str, Alignment],
+    *,
+    token: CancelToken | None = None,
+) -> tuple[dict[EntityId, object] | None, str | None]:
+    """The payloads of a source from its stored reading, keyed by GUID as a parse keys them, with no parse
+    (T-181); or None and the reason the source must be read again (one of the reasons above).
+
+    The reading must match the current reader, its reading version, the stored files' SHA-256, the options
+    and the codec. Each product must be held, be the content its id names, and pass the codec's checks; the
+    products must hold each of the source's objects once, and no other. `token` is checked between products,
+    and a cancel raises `Cancelled`. A source without a reading whose reader keeps none gives no reason: it
+    is read again as before T-181."""
+    if reading is None:
+        try:
+            reader = reader_for(Path(dataset.name), format_id=dataset.format_id)
+        except ValueError:
+            return None, None
+        return None, None if reading_version(reader) is None else NO_READING
+    try:
+        record = json.loads(reading.text)
+    except (TypeError, ValueError, RecursionError):
+        return None, READING_DAMAGED
+    if not isinstance(record, dict):
+        return None, READING_DAMAGED
+    codec_version = record.get("codec")
+    if type(codec_version) is not int or codec_version != payload_codec.CODEC:
+        return None, READING_UNKNOWN
+    origin = dataset.origin
+    try:
+        provider = find_provider(origin.provider_id) if isinstance(origin, ProviderOrigin) else None
+        reader = reader_for(Path(dataset.name), format_id=dataset.format_id)
+    except ValueError:
+        return None, READER_CHANGED
+    if record.get("reader") != reader.format_id:
+        return None, READER_CHANGED
+    version = reading_version(reader)
+    if version is None or record.get("reading_version") != version:
+        return None, VERSION_CHANGED
+    if record.get("files") != [file.sha256 for file in files]:
+        return None, FILES_CHANGED
+    polygon = clip_polygon(dataset.settings.clip, alignments)
+    provider_id = None if provider is None else provider.provider_id
+    options = reading_options(
+        dataset.kind, dataset.settings, project_crs, polygon, _scheme_of(reader, provider), provider_id
+    )
+    if _canonical(record.get("options")) != _canonical(options):
+        return None, OPTIONS_CHANGED
+    listed = _record_products(record)
+    if listed is None:
+        return None, READING_DAMAGED
+    allowed = _PRODUCT_TYPES.get(dataset.kind, frozenset())
+    by_key: dict[str, object] = {}
+    for blob, product_type in listed:
+        if token is not None:
+            token.check()  # between products: an open stays cancellable
+        data = reading.products.get(blob)
+        if product_type not in allowed or data is None or payload_codec.product_id(data) != blob:
+            return None, READING_DAMAGED
+        try:
+            decoded = payload_codec.decode_product(data, product_type)
+        except payload_codec.ProductRefused:
+            return None, READING_DAMAGED
+        for key, payload in decoded:
+            if key in by_key:
+                return None, READING_DAMAGED
+            by_key[key] = payload
+    if len(by_key) != len(dataset.objects) or any(record.key not in by_key for record in dataset.objects):
+        return None, READING_DAMAGED
+    return {record.id: by_key[record.key] for record in dataset.objects}, None
 
 
 # --- change reports (T-156) ---------------------------------------------------------------------------

@@ -597,6 +597,7 @@ def _parse_file(shp: Path, token: CancelToken | None = None) -> _Parsed:
 
 class ShapefileReader:
     format_id = FORMAT_ID
+    READING_VERSION = 1  # what this reader makes of a file; bump it when that changes (T-181)
     kinds = CONTEXT_KINDS
     suffixes = (".shp",)
     native_order = "EN"

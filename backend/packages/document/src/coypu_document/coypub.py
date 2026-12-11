@@ -143,6 +143,37 @@ class StoredRun:
     attached_key: str | None = None  # the design's content key when the run was attached (T-173)
 
 
+_PRODUCT_ID = re.compile(r"arr:[0-9a-f]{64}", re.ASCII)
+
+
+@dataclass(frozen=True)
+class StoredReading:
+    """A source's reading record (T-181, F90): the fingerprint of the parse that made its payloads, and the
+    blob ids of the products that hold them. `text` is the JSON object the source row keeps under `reading`.
+    `products` are the bytes this value holds, by blob id: those a parse has just made (written beside the
+    commit that records them) or those an open read from the file; empty when the working copy holds them.
+    The record's meaning is the reader's (`coypu_io_gis.sources.runner`); this module only keeps it."""
+
+    text: str
+    products: Mapping[str, bytes] = field(default_factory=dict, compare=False)
+
+    def product_ids(self) -> tuple[str, ...]:
+        """The blob ids the record names, in its order; a value that is not a blob id is left out."""
+        try:
+            record = json.loads(self.text)
+            listed = record.get("products") if isinstance(record, dict) else None
+        except (TypeError, ValueError, RecursionError):
+            return ()
+        if not isinstance(listed, list):
+            return ()
+        ids = (item.get("blob") for item in listed if isinstance(item, dict))
+        return tuple(dict.fromkeys(i for i in ids if isinstance(i, str) and _PRODUCT_ID.fullmatch(i)))
+
+    def bare(self) -> StoredReading:
+        """The record without the bytes: what a session keeps once the working copy holds them."""
+        return self if not self.products else StoredReading(self.text)
+
+
 @dataclass(frozen=True)
 class StoredSource:
     dataset: SourceDataset
@@ -155,6 +186,7 @@ class StoredSource:
     damage: str | None = None  # a snapshot source whose embedded body does not match its digest, on read (A2)
     # True when the save writes the source as it was read: its records, origin and bodies, unchecked (fix 2)
     as_read: bool = False
+    reading: StoredReading | None = None  # the fingerprint and products of its last parse (T-181)
 
 
 @dataclass(frozen=True)
@@ -534,7 +566,22 @@ def source_images(source_id: str, stored: StoredSource) -> list[RowImage]:
     # advisory (fix round 5): a time the reader would not accept is written as null, never refused
     kept = stored.fetched_at if stored.fetched_at is not None and _fetched_at_ok(stored.fetched_at) else None
     data["fetched_at"] = kept  # a file from before T-156 A2 has no key: no time
-    return [_image("source_dataset", {"id": source_id, "data": json.dumps(data, ensure_ascii=False)})]
+    if stored.reading is not None:
+        data["reading"] = json.loads(stored.reading.text)
+    images = [_image("source_dataset", {"id": source_id, "data": json.dumps(data, ensure_ascii=False)})]
+    return images + product_images(stored.reading)
+
+
+def product_images(reading: StoredReading | None) -> list[RowImage]:
+    """The `blob` rows of the products `reading` holds the bytes of (T-181): each a `|u1` array named by its
+    content, so the commit that records the reading writes them beside it, and the sweep keeps each while a
+    row or a change set names it."""
+    if reading is None:
+        return []
+    return [
+        _image("blob", {"id": blob_id, "dtype": "|u1", "shape": json.dumps([len(data)]), "data": data})
+        for blob_id, data in reading.products.items()
+    ]
 
 
 def source_object_images(source_id: str, dataset: SourceDataset) -> list[RowImage]:
@@ -1013,12 +1060,14 @@ def _blob_array(name: str, dtype: Any, shape_text: Any, data: Any) -> np.ndarray
 
 
 def _read_blobs(conn: sqlite3.Connection, name: str) -> dict[str, np.ndarray]:
-    blobs: dict[str, np.ndarray] = {}
-    for blob_id, dtype, shape_text, data in conn.execute(
-        "SELECT id, dtype, shape, data FROM blob"
-    ).fetchall():
-        blobs[blob_id] = _blob_array(name, dtype, shape_text, data)
-    return blobs
+    """The arrays the entity rows name, checked; a source row holds none (`source_images`). A source's stored
+    products (T-181) are blobs too, but no entity names them: they are read, and checked, only with their
+    source."""
+    texts = [
+        text
+        for (text,) in conn.execute("SELECT data FROM entity WHERE kind <> ?", (OVERRIDE_KIND,)).fetchall()
+    ]
+    return read_referenced_blobs(conn, name, texts)
 
 
 def _decode_entities(
@@ -1468,7 +1517,48 @@ def _decode_source_row(
         except ValueError:
             raise _damaged(name, "source_dataset", "a provider id is not usable") from None
     _check_source_files(name, dataset, files, readers)
-    return StoredSource(dataset, warnings, resolution, files, shown, changes, fetched_at)
+    # a reading the reader cannot use is never damage: the source is read again (T-181)
+    raw_reading = data.get("reading")
+    reading = None
+    if isinstance(raw_reading, dict):
+        reading = StoredReading(json.dumps(raw_reading, ensure_ascii=False))
+    return StoredSource(dataset, warnings, resolution, files, shown, changes, fetched_at, reading=reading)
+
+
+def with_products(conn: sqlite3.Connection, stored: StoredSource) -> StoredSource:
+    """`stored` with the bytes of the products its reading names, as `conn` holds them (T-181). A product
+    that is missing, or not a `|u1` blob of its stated length, is left out; the reader then reads the
+    source again, so the open never fails on it."""
+    if stored.reading is None:
+        return stored
+    products: dict[str, bytes] = {}
+    for blob_id in stored.reading.product_ids():
+        row = conn.execute("SELECT dtype, shape, data FROM blob WHERE id = ?", (blob_id,)).fetchone()
+        if row is None:
+            continue
+        dtype, shape, data = row
+        if dtype == "|u1" and isinstance(data, bytes) and shape == json.dumps([len(data)]):
+            products[blob_id] = data
+    return replace(stored, reading=StoredReading(stored.reading.text, products))
+
+
+_PLAIN_TEXT = r'"([^"\\\x00-\x1f]*)"'  # a JSON string with no escape: its text is its value
+_PLAIN_RECORD = re.compile(
+    rf'\{{"\$type": "ObjectRecord", "key": {_PLAIN_TEXT}, "id": {_PLAIN_TEXT}, '
+    rf'"content_hash": {_PLAIN_TEXT}\}}'
+)
+
+
+def _plain_object_record(text: Any) -> ObjectRecord | None:
+    """The record of an object row written exactly as the writer writes it, with no escape in its strings
+    (T-181: an open of a source of many objects reads them in a fraction of the general decode's time), or
+    None for any other row, which the general decode then reads or refuses. Such a text is valid JSON of
+    three strings, so the general decode would give the same record."""
+    match = _PLAIN_RECORD.fullmatch(text) if isinstance(text, str) else None
+    if match is None:
+        return None
+    key, guid, digest = match.groups()
+    return ObjectRecord(key=key, id=guid, content_hash=digest)
 
 
 def read_objects(conn: sqlite3.Connection, name: str, source_id: str) -> tuple[ObjectRecord, ...]:
@@ -1479,9 +1569,11 @@ def read_objects(conn: sqlite3.Connection, name: str, source_id: str) -> tuple[O
         "SELECT key, guid, data FROM source_object WHERE source_id = ? ORDER BY rowid", (source_id,)
     ).fetchall()
     for key, guid, text in rows:
-        value = _parse_json(name, "source_object", text)
-        with _refusing(name, "source_object"):
-            record = codec.decode(ObjectRecord, value)
+        record = _plain_object_record(text)
+        if record is None:
+            value = _parse_json(name, "source_object", text)
+            with _refusing(name, "source_object"):
+                record = codec.decode(ObjectRecord, value)
         if record.key != key or record.id != guid:
             raise _damaged(name, "source_object", "an object row does not match its record")
         records.append(record)
@@ -1503,9 +1595,10 @@ def _decode_sources(
     for source_id, text in conn.execute("SELECT id, data FROM source_dataset").fetchall():
         files = file_rows.get(source_id, ())
         objects = read_objects(conn, name, source_id)
-        sources[source_id] = _decode_source_row(
+        stored = _decode_source_row(
             name, source_id, text, blobs, files, objects, readers, advisory, report_warnings
         )
+        sources[source_id] = with_products(conn, stored)
     if set(file_rows) - set(sources):
         raise _damaged(name, "source_file", "a file belongs to a source the file does not hold")
     if conn.execute(

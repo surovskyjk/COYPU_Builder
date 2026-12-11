@@ -694,6 +694,7 @@ def _reads_one_more_object(monkeypatch, name: str, kind_index: int, kind: Source
 async def test_a_terrain_source_that_reads_differently_on_open_warns_and_keeps_no_change_report(
     server_url, tmp_path, monkeypatch
 ):
+    monkeypatch.setattr(handlers, "stored_payloads", lambda *args, **kwargs: (None, None))  # T-181: re-read
     target = tmp_path / "terrain.coypub"
     las = _write_las(tmp_path / "terrain.las", sample_irregular(LAS_BOX, 8.0, seed=3))
     async with connect(server_url) as ws:
@@ -745,6 +746,7 @@ async def test_a_buildings_provider_source_that_reads_differently_on_open_keeps_
     report, and the project is not made unsaved (round 3, finding 3). The stub is the loopback ČÚZK
     buildings service of test_provider_buildings: no network. The buildings provider is a snapshot (T-156
     A2), so its open reads the embedded bodies through `run_snapshot_import`, the read patched here."""
+    monkeypatch.setattr(handlers, "stored_payloads", lambda *args, **kwargs: (None, None))  # T-181: re-read
     target = tmp_path / "buildings-provider.coypub"
     _place_four(buildings)
     params = {
@@ -1415,6 +1417,7 @@ async def test_a_reader_error_that_names_its_copy_warns_without_a_folder(
     server_url, tmp_path, project_stores_in_tmp, monkeypatch
 ):
     """Review decision 9: a warning on open never names a folder of the user's machine."""
+    monkeypatch.setattr(handlers, "stored_payloads", lambda *args, **kwargs: (None, None))  # T-181: re-read
     las = _write_las(tmp_path / "terrain.las", sample_irregular(LAS_BOX, 8.0, seed=3))
     target = tmp_path / "copy-error.coypub"
     async with connect(server_url) as ws:
@@ -1550,6 +1553,7 @@ async def test_an_unavailable_file_source_keeps_its_rows_and_a_later_open_restor
     server_url, tmp_path, project_stores_in_tmp, monkeypatch
 ):
     """Review decision 13 (M26): an unavailable file source keeps its rows on the next save."""
+    monkeypatch.setattr(handlers, "stored_payloads", lambda *args, **kwargs: (None, None))  # T-181: re-read
     las = _write_las(tmp_path / "terrain.las", sample_irregular(LAS_BOX, 8.0, seed=3))
     target = tmp_path / "unavailable.coypub"
     async with connect(server_url) as ws:
@@ -2833,6 +2837,7 @@ async def test_a_listed_file_the_store_does_not_hold_leaves_its_source_unavailab
     """Fourth review, V1, defence in depth: a source reopens only when GDAL lists nothing beside its working
     copy that the store does not hold. Here the list is replaced by a file of another folder, and the reason
     names the recorded file and no path."""
+    monkeypatch.setattr(handlers, "stored_payloads", lambda *args, **kwargs: (None, None))  # T-181: re-read
     grid = _write_tif(tmp_path / "grid.tif")
     target = tmp_path / "gate.coypub"
     async with connect(server_url) as ws:

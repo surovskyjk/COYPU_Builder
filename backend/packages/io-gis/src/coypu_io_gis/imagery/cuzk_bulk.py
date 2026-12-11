@@ -66,6 +66,7 @@ class CuzkSheetReader:
     Only the provider chooses this reader, by `FORMAT_ID`; sniffing never picks it for a named file."""
 
     format_id = FORMAT_ID
+    READING_VERSION = 1  # what this reader makes of a file; bump it when that changes (T-181)
     kinds = frozenset({SourceKind.IMAGERY})
     suffixes = (".zip",)
     native_order = "EN"

@@ -320,6 +320,7 @@ class CityGmlReader:
     says so."""
 
     format_id = FORMAT_ID
+    READING_VERSION = 1  # what this reader makes of a file; bump it when that changes (T-181)
     kinds = frozenset({SourceKind.BUILDINGS})
     suffixes = (".gml", ".xml")
     native_order = "EN"
