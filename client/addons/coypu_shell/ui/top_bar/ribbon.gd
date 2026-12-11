@@ -30,9 +30,6 @@ const ICON_DIR := "res://addons/coypu_shell/assets/icons/"
 ## The File group (T-145 B) is the first group. Its id is [constant FILE_GROUP], so that T-143 can add a Project group.
 const FILE_GROUP := &"file"
 const GROUP_ORDER: Array[StringName] = [FILE_GROUP, &"import", &"corridor", &"view", &"app"]
-const GROUP_TITLES := {
-	FILE_GROUP: "File", &"import": "Import", &"corridor": "Corridor", &"view": "View", &"app": "Application",
-}
 
 const CMD_FILE_NEW := &"file.new"
 const CMD_FILE_OPEN := &"file.open"
@@ -53,9 +50,7 @@ const CMD_SETTINGS := &"app.settings"
 const VIEW_MODE_ITEMS: Array[StringName] = [ViewState.REALISTIC, ViewState.WIREFRAME, ViewState.XRAY, ViewState.DIAGNOSTICS]
 ## The Diagnostics radio groups (T-144 C), under a separator after the modes: what is drawn, then how it is coloured.
 const QUANTITY_ITEMS: Array[StringName] = [ViewState.CURVATURE, ViewState.CANT, ViewState.GRADIENT]
-const QUANTITY_LABELS := {ViewState.CURVATURE: "Curvature", ViewState.CANT: "Cant", ViewState.GRADIENT: "Gradient"}
 const SCALE_ITEMS: Array[StringName] = [ViewState.RAMP, ViewState.LIMITS]
-const SCALE_LABELS := {ViewState.RAMP: "Ramp", ViewState.LIMITS: "Limits"}
 ## What follows a Mode label on the button, to show that it opens a menu.
 const MENU_MARK := " ▾"
 
@@ -84,76 +79,76 @@ var _view_scale: StringName = ViewState.RAMP
 static func default_commands() -> Array[Dictionary]:
 	return [
 		{
-			"id": CMD_FILE_NEW, "group": FILE_GROUP, "label": "New", "full": "New project…", "short": "New", "icon": "file_new",
+			"id": CMD_FILE_NEW, "group": FILE_GROUP, "label": TranslationServer.translate("New"), "full": TranslationServer.translate("New project…"), "short": TranslationServer.translate("New"), "icon": "file_new",
 			"action": "shell_new", "route": &"shell", "icon_only": true,
-			"tip": "Close the open project and start an empty one. Unsaved changes are asked about first.",
+			"tip": TranslationServer.translate("Close the open project and start an empty one. Unsaved changes are asked about first."),
 		},
 		{
-			"id": CMD_FILE_OPEN, "group": FILE_GROUP, "label": "Open…", "short": "Open", "icon": "file_open",
+			"id": CMD_FILE_OPEN, "group": FILE_GROUP, "label": TranslationServer.translate("Open…"), "short": TranslationServer.translate("Open"), "icon": "file_open",
 			"action": "shell_open", "route": &"shell", "icon_only": true,
-			"tip": "Open a COYPU Builder project file (.coypub). Unsaved changes are asked about first.",
+			"tip": TranslationServer.translate("Open a COYPU Builder project file (.coypub). Unsaved changes are asked about first."),
 		},
 		{
-			"id": CMD_FILE_SAVE, "group": FILE_GROUP, "label": "Save", "short": "Save", "icon": "file_save",
+			"id": CMD_FILE_SAVE, "group": FILE_GROUP, "label": TranslationServer.translate("Save"), "short": TranslationServer.translate("Save"), "icon": "file_save",
 			"action": "shell_save", "route": &"shell", "icon_only": true,
-			"tip": "Save the project to its file. A project never saved asks for a name first.",
+			"tip": TranslationServer.translate("Save the project to its file. A project never saved asks for a name first."),
 		},
 		{
-			"id": CMD_FILE_SAVE_AS, "group": FILE_GROUP, "label": "Save As…", "short": "Save As", "icon": "file_save_as",
+			"id": CMD_FILE_SAVE_AS, "group": FILE_GROUP, "label": TranslationServer.translate("Save As…"), "short": TranslationServer.translate("Save As"), "icon": "file_save_as",
 			"action": "shell_save_as", "route": &"shell", "icon_only": true,
-			"tip": "Save the project to a new .coypub file, which then becomes the project's file.",
+			"tip": TranslationServer.translate("Save the project to a new .coypub file, which then becomes the project's file."),
 		},
 		{
-			"id": CMD_FILE_OPEN_RUN, "group": FILE_GROUP, "label": "Open run…", "full": "Open a COYPU run…", "short": "Run",
+			"id": CMD_FILE_OPEN_RUN, "group": FILE_GROUP, "label": TranslationServer.translate("Open run…"), "full": TranslationServer.translate("Open a COYPU run…"), "short": TranslationServer.translate("Run"),
 			"icon": "file_run",
 			"route": &"shell", "icon_only": true,
-			"tip": "Open a COYPU run (.coypu) as a new project and import it. Unsaved changes are asked about first.",
+			"tip": TranslationServer.translate("Open a COYPU run (.coypu) as a new project and import it. Unsaved changes are asked about first."),
 		},
 		{
-			"id": CMD_FILE_RECENT, "group": FILE_GROUP, "label": "Recent", "full": "Recent files ▸", "short": "Recent",
+			"id": CMD_FILE_RECENT, "group": FILE_GROUP, "label": TranslationServer.translate("Recent"), "full": TranslationServer.translate("Recent files ▸"), "short": TranslationServer.translate("Recent"),
 			"icon": "file_recent",
 			"route": &"shell", "icon_only": true,
-			"tip": "Reopen one of the last eight project files.",
+			"tip": TranslationServer.translate("Reopen one of the last eight project files."),
 		},
 		{
-			"id": CMD_IMPORT_SOURCES, "group": &"import", "label": "Import…", "full": "Import terrain or imagery…", "short": "Import",
+			"id": CMD_IMPORT_SOURCES, "group": &"import", "label": TranslationServer.translate("Import…"), "full": TranslationServer.translate("Import terrain or imagery…"), "short": TranslationServer.translate("Import"),
 			"icon": "import_sources", "action": "shell_import_sources",
-			"tip": "Import terrain or imagery from files: inspect them, confirm the settings, then import.",
+			"tip": TranslationServer.translate("Import terrain or imagery from files: inspect them, confirm the settings, then import."),
 		},
 		{
-			"id": CMD_EXPORT_ENVELOPE, "group": &"corridor", "label": "Export envelope…", "full": "Export corridor envelope…",
-			"short": "Envelope", "icon": "export_envelope", "action": "shell_export_envelope",
-			"tip": "Write the corridor buffer as GeoJSON or Shapefile, to find terrain and imagery sheets.",
+			"id": CMD_EXPORT_ENVELOPE, "group": &"corridor", "label": TranslationServer.translate("Export envelope…"), "full": TranslationServer.translate("Export corridor envelope…"),
+			"short": TranslationServer.translate("Envelope"), "icon": "export_envelope", "action": "shell_export_envelope",
+			"tip": TranslationServer.translate("Write the corridor buffer as GeoJSON or Shapefile, to find terrain and imagery sheets."),
 		},
 		{
-			"id": CMD_CAMERA_ORBIT, "group": &"view", "label": "Orbit", "short": "Orbit", "icon": "camera_orbit",
+			"id": CMD_CAMERA_ORBIT, "group": &"view", "label": TranslationServer.translate("Orbit"), "short": TranslationServer.translate("Orbit"), "icon": "camera_orbit",
 			"action": "camera_mode_orbit", "toggle": true,
-			"tip": "Orbit camera: drag to rotate, wheel to zoom, middle-drag to pan.",
+			"tip": TranslationServer.translate("Orbit camera: drag to rotate, wheel to zoom, middle-drag to pan."),
 		},
 		{
-			"id": CMD_CAMERA_WAYSIDE, "group": &"view", "label": "Wayside", "short": "Wayside",
+			"id": CMD_CAMERA_WAYSIDE, "group": &"view", "label": TranslationServer.translate("Wayside"), "short": TranslationServer.translate("Wayside"),
 			"icon": "camera_wayside", "action": "camera_mode_wayside", "toggle": true,
-			"tip": "Wayside camera: a fixed observer beside the track that watches the train pass.",
+			"tip": TranslationServer.translate("Wayside camera: a fixed observer beside the track that watches the train pass."),
 		},
 		{
-			"id": CMD_CAMERA_CAB, "group": &"view", "label": "Cab", "short": "Cab", "icon": "camera_cab",
+			"id": CMD_CAMERA_CAB, "group": &"view", "label": TranslationServer.translate("Cab"), "short": TranslationServer.translate("Cab"), "icon": "camera_cab",
 			"action": "camera_mode_cab", "toggle": true,
-			"tip": "Cab camera: the driver's view from the lead car.",
+			"tip": TranslationServer.translate("Cab camera: the driver's view from the lead car."),
 		},
 		{
-			"id": CMD_VIEW_MODE, "group": &"view", "label": "Realistic", "full": "View mode", "short": "Realistic",
+			"id": CMD_VIEW_MODE, "group": &"view", "label": TranslationServer.translate("Realistic"), "full": TranslationServer.translate("View mode"), "short": TranslationServer.translate("Realistic"),
 			"icon": "view_mode", "menu": true, "action": "shell_view_mode", "route": &"shell",
-			"tip": "How the 3D view draws the scene. The panels and the ribbon do not change.",
+			"tip": TranslationServer.translate("How the 3D view draws the scene. The panels and the ribbon do not change."),
 		},
 		{
-			"id": CMD_SOURCE_BOUNDARIES, "group": &"view", "label": "Source boundaries", "short": "Sources",
+			"id": CMD_SOURCE_BOUNDARIES, "group": &"view", "label": TranslationServer.translate("Source boundaries"), "short": TranslationServer.translate("Sources"),
 			"icon": "source_boundaries", "action": "shell_source_boundaries", "check": true,
-			"tip": "Tint each terrain source (ČÚZK DMR 5G, Copernicus, imported files) and draw its edges on the imagery.",
+			"tip": TranslationServer.translate("Tint each terrain source (ČÚZK DMR 5G, Copernicus, imported files) and draw its edges on the imagery."),
 		},
 		{
-			"id": CMD_SETTINGS, "group": &"app", "label": "Settings…", "short": "Settings", "icon": "settings",
+			"id": CMD_SETTINGS, "group": &"app", "label": TranslationServer.translate("Settings…"), "short": TranslationServer.translate("Settings"), "icon": "settings",
 			"action": "shell_open_settings",
-			"tip": "Interface style and panel translucency.",
+			"tip": TranslationServer.translate("Interface style and panel translucency."),
 		},
 	]
 
@@ -310,7 +305,7 @@ func _build_group(group: StringName, members: Array[Dictionary]) -> Control:
 
 	var caption := Label.new()
 	caption.name = "Caption"
-	caption.text = GROUP_TITLES.get(group, String(group).capitalize())
+	caption.text = group_titles().get(group, String(group).capitalize())
 	caption.theme_type_variation = &"GroupCaption"
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -330,12 +325,27 @@ func _text_of(command: Dictionary, short: bool) -> String:
 static func view_mode_label(mode: StringName) -> String:
 	match mode:
 		ViewState.WIREFRAME:
-			return "Wireframe"
+			return TranslationServer.translate("Wireframe")
 		ViewState.XRAY:
-			return "X-ray"
+			return TranslationServer.translate("X-ray")
 		ViewState.DIAGNOSTICS:
-			return "Diagnostics"
-	return "Realistic"
+			return TranslationServer.translate("Diagnostics")
+	return TranslationServer.translate("Realistic")
+
+
+static func group_titles() -> Dictionary:
+	return {
+		FILE_GROUP: TranslationServer.translate("File"), &"import": TranslationServer.translate("Import", "ribbon group"), &"corridor": TranslationServer.translate("Corridor"),
+		&"view": TranslationServer.translate("View"), &"app": TranslationServer.translate("Application"),
+	}
+
+
+static func quantity_labels() -> Dictionary:
+	return {ViewState.CURVATURE: TranslationServer.translate("Curvature"), ViewState.CANT: TranslationServer.translate("Cant"), ViewState.GRADIENT: TranslationServer.translate("Gradient")}
+
+
+static func scale_labels() -> Dictionary:
+	return {ViewState.RAMP: TranslationServer.translate("Ramp"), ViewState.LIMITS: TranslationServer.translate("Limits")}
 
 
 ## Shows `mode` as the Mode menu's current choice (its label and its checked radio item), without emitting anything.
@@ -411,10 +421,10 @@ func _fill_view_mode_menu(menu: MenuButton) -> void:
 		_add_view_radio(popup, view_mode_label(mode), mode)
 	popup.add_separator()
 	for quantity in QUANTITY_ITEMS:
-		_add_view_radio(popup, QUANTITY_LABELS[quantity], quantity)
+		_add_view_radio(popup, quantity_labels()[quantity], quantity)
 	popup.add_separator()
 	for scale in SCALE_ITEMS:
-		_add_view_radio(popup, SCALE_LABELS[scale], scale)
+		_add_view_radio(popup, scale_labels()[scale], scale)
 	popup.id_pressed.connect(_on_view_menu_pressed)
 	_check_view_items(popup)
 
@@ -448,7 +458,7 @@ func _build_button(command: Dictionary) -> Button:
 	var key_text := shortcut_text(action)
 	var tip: String = command.get("tip", "")
 	var heading: String = command.get("full", command["label"])
-	command_button.tooltip_text = "%s%s\n%s" % [heading, "  (%s)" % key_text if not key_text.is_empty() else "", tip]
+	command_button.tooltip_text = tr("%s%s\n%s") % [heading, tr("  (%s)") % key_text if not key_text.is_empty() else "", tip]
 	if command.get("menu", false):
 		_fill_view_mode_menu(command_button as MenuButton)
 	elif command.get("toggle", false):

@@ -1317,10 +1317,10 @@ func test_fetch_source_detail_on_an_error_returns_an_empty_dictionary() -> void:
 
 
 func test_plain_numbers_read_without_fixed_decimals() -> void:
-	assert_str(InspectorPanel._plain(250.0)).is_equal("250")
-	assert_str(InspectorPanel._plain(0.5)).is_equal("0.5")
-	assert_str(InspectorPanel._plain(0.25)).is_equal("0.25")
-	assert_str(InspectorPanel._plain(1.0)).is_equal("1")
+	assert_str(Fmt.number(250.0, -1)).is_equal("250")
+	assert_str(Fmt.number(0.5, -1)).is_equal("0.5")
+	assert_str(Fmt.number(0.25, -1)).is_equal("0.25")
+	assert_str(Fmt.number(1.0, -1)).is_equal("1")
 
 
 func test_the_transformation_shows_its_accuracy_only_when_it_has_a_transformation_and_an_accuracy() -> void:
@@ -1400,7 +1400,7 @@ func test_a_picked_building_shows_its_card_with_its_height_in_words_and_no_detai
 	assert_str((panel.field(&"source") as Label).tooltip_text).is_equal("Harbour blocks")
 	assert_str(_label_text(panel, &"height")).is_equal("Height 12.0 m: from the number of floors (4 × 3 m)")
 	# The rows give elevations above the height datum: the card's relative heights plus the base point's height (T-155 decision 6).
-	assert_str(InspectorPanel.FOOT_CAPTION).is_equal("Foot elevation")
+	assert_str(((panel.field(&"foot_y").get_parent()).get_node("Caption") as Label).text).is_equal("Foot elevation")
 	assert_str(_label_text(panel, &"foot_y")).is_equal("179.00 m")
 	assert_str(_label_text(panel, &"roof_y")).is_equal("191.00 m")
 	assert_str(_line_text(panel, &"guid")).is_equal("b-1")

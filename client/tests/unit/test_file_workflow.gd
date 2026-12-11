@@ -1160,7 +1160,7 @@ func test_the_fit_stops_quietly_when_the_host_leaves_the_tree_mid_fit() -> void:
 func test_the_odbl_note_dialog_fits_its_text() -> void:
 	var shell := await _make_shell()
 	var files := shell.project_files()
-	await files.show_odbl_notice(Session.ODBL_NOTE)
+	await files.show_odbl_notice("This project holds OpenStreetMap data (ODbL 1.0): if you share it, that part stays under the ODbL.")
 	var dialog := files.odbl_dialog()
 	assert_bool(dialog.visible).is_true()
 	assert_int(dialog.size.x).is_equal(ProjectFiles.FAILURE_WIDTH_PX)

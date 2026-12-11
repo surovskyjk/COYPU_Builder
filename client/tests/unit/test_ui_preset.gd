@@ -666,7 +666,7 @@ func test_swatches_show_under_the_sandbox_preset() -> void:
 	for node in swatches:
 		var swatch := node as ColorRect
 		assert_vector(swatch.custom_minimum_size).append_failure_message("the swatch is not 12 x 12 px").is_equal(Vector2(12.0, 12.0))
-		assert_str(swatch.tooltip_text).is_equal(UiShell.SWATCH_TOOLTIP)
+		assert_str(swatch.tooltip_text).is_equal("Its colour in the source boundaries overlay")
 		assert_bool(swatch.is_visible_in_tree()).append_failure_message("the swatch is not shown").is_true()
 	shell.close_data_sources()
 	Session.set_data_sources([] as Array[Dictionary])
@@ -681,12 +681,12 @@ func test_warnings_only_popover_is_reachable() -> void:
 	await get_tree().process_frame
 	var button := shell.attribution_button()
 	assert_bool(button.visible).append_failure_message("the status bar hides the warnings-only popover").is_true()
-	assert_str(button.text).is_equal(UiShell.IMAGERY_WARNINGS_TITLE)
+	assert_str(button.text).is_equal("Imagery warnings")
 	var texts := []
 	for child in shell.data_sources_popover().find_children("*", "Label", true, false):
 		texts.append((child as Label).text)
 	assert_array(texts).contains(["Imagery warnings", "A warning that names no source"])
-	assert_bool(texts.has(UiShell.POPOVER_EMPTY)).append_failure_message("the empty sentence shows with warnings").is_false()
+	assert_bool(texts.has("Nothing imported is shown, so there are no sources to list.")).append_failure_message("the empty sentence shows with warnings").is_false()
 	Session.set_imagery_warnings(PackedStringArray())
 
 

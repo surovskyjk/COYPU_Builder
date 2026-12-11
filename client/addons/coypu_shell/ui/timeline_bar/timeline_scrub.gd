@@ -360,12 +360,12 @@ func _draw() -> void:
 func _draw_axis_labels(plot: Rect2, axis_y: float) -> void:
 	var font := get_theme_default_font()
 	var font_size := get_theme_default_font_size()
-	var widest := font.get_string_size(TimelineBar.format_tick(_duration), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var widest := font.get_string_size(Fmt.duration(_duration, true), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 	var step := tick_step(plot.size.x, widest + LABEL_GAP_PX)
 	for seconds: float in ProfilePanel.ticks_at(0.0, _duration, step):
 		var x := x_for_time(seconds)
 		draw_line(Vector2(x, axis_y), Vector2(x, axis_y + TICK_LEN_PX), _colour("axis"), 1.0, true)
-		var text := TimelineBar.format_tick(seconds)
+		var text := Fmt.duration(seconds, true)
 		var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 		var baseline := Vector2(x - width * 0.5, axis_y + TICK_LEN_PX + font.get_ascent(font_size))
 		draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, _colour("label"))

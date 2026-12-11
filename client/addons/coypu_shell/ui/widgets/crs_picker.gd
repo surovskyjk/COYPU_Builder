@@ -18,11 +18,7 @@ signal submitted
 
 const DEBOUNCE_SEC := 0.25
 const RESULT_LIMIT := 20
-const DECLARED_TEXT := "As declared in the file"
 const NAME_SEPARATOR := " — "
-const PLACEHOLDER_IDLE := "Search results"
-const PLACEHOLDER_NONE := "No match — try other words"
-const PLACEHOLDER_HIT := "Choose a result"
 const FIELD_SHARE := 3.0
 const RESULTS_SHARE := 2.0
 
@@ -46,7 +42,7 @@ func _init() -> void:
 	_line.name = "Code"
 	_line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_line.size_flags_stretch_ratio = FIELD_SHARE
-	_line.placeholder_text = "Code or name, for example 5514 or Krovak"
+	_line.placeholder_text = tr("Code or name, for example 5514 or Krovak")
 	_line.text_changed.connect(_on_text_changed)
 	_line.text_submitted.connect(_on_text_submitted)
 	_line.gui_input.connect(_on_line_input)
@@ -61,7 +57,7 @@ func _init() -> void:
 	_results.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_results.item_selected.connect(choose_result)
 	add_child(_results)
-	_show_results([], PLACEHOLDER_IDLE)
+	_show_results([], tr("Search results"))
 
 
 ## The chosen code (`EPSG:5514`, or the WKT or PROJ text a file declared), or "" when none is chosen.
@@ -77,11 +73,11 @@ func set_code(new_code: String) -> void:
 	var choice := _choice_serial
 	var changed := _code != new_code
 	_code = new_code
-	_show_results([], PLACEHOLDER_IDLE)
+	_show_results([], tr("Search results"))
 	if new_code.is_empty():
 		_line.text = ""
 	elif not _is_epsg(new_code):
-		_line.text = DECLARED_TEXT
+		_line.text = tr("As declared in the file")
 	else:
 		_line.text = new_code
 		_lookup_name(new_code, choice)
@@ -158,7 +154,7 @@ func _on_text_changed(text: String) -> void:
 	if not _code.is_empty():
 		_code = ""
 		code_changed.emit("")
-	_show_results([], PLACEHOLDER_IDLE)
+	_show_results([], tr("Search results"))
 	var query := text.strip_edges()
 	if query.is_empty():
 		return
@@ -192,13 +188,13 @@ func _search(query: String, serial: int) -> void:
 	if serial != _typing_serial:
 		return
 	if reply.type != "res":
-		_show_results([], PLACEHOLDER_NONE)
+		_show_results([], tr("No match — try other words"))
 		return
 	var entries: Array = reply.result.get("results", [])
 	if entries.is_empty():
-		_show_results([], PLACEHOLDER_NONE)
+		_show_results([], tr("No match — try other words"))
 	else:
-		_show_results(entries, PLACEHOLDER_HIT)
+		_show_results(entries, tr("Choose a result"))
 
 
 ## Fills the dropdown; the placeholder is item 0 and cannot be chosen. The placeholder is selected after the results are

@@ -38,7 +38,7 @@ static func builtin(preset_id: StringName) -> UiPreset:
 	var preset := UiPreset.new()
 	if preset_id == SANDBOX:
 		preset.id = SANDBOX
-		preset.display_name = "Sandbox"
+		preset.display_name = TranslationServer.translate("Sandbox")
 		preset.panel_mode = PanelMode.FLOATING
 		preset.viewport_full_bleed = true
 		preset.panel_opacity = 0.72
@@ -46,7 +46,7 @@ static func builtin(preset_id: StringName) -> UiPreset:
 		preset.icon_size_px = 20
 	else:
 		preset.id = ENGINEERING
-		preset.display_name = "Engineering"
+		preset.display_name = TranslationServer.translate("Engineering")
 		preset.panel_mode = PanelMode.DOCKED
 		preset.viewport_full_bleed = false
 		preset.panel_opacity = 1.0

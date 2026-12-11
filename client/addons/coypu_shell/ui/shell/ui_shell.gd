@@ -101,17 +101,11 @@ const REGION_BOTTOM := &"bottom"
 ## Set on a control whose mouse click must not move the focus off the view (T-162): the transport buttons and the scrub. A click on one
 ## while the view has the focus leaves the view focused, so the arrow keys still step the run.
 const KEEPS_VIEW_FOCUS_META := &"keeps_view_focus"
-## The text of the status bar's "View" indicator while the view has the keys (T-162). Its width is reserved, so the status row does not shift.
-const VIEW_INDICATOR_TEXT := "View"
 
 const _STATE_OK_COLOR := Color("16A34A")
 const _STATE_BAD_COLOR := Color("DC2626")
 const _STATE_PENDING_COLOR := Color("D97706")
 
-## The Project warnings of a `project.open` (T-145 B): a heading in the popover, and the status line the reloaded shell shows once.
-const PROJECT_WARNINGS_TITLE := "Project warnings"
-const OPEN_WARNINGS_TEXT := "Opened with %d warnings — see Data sources"
-const OPEN_WARNING_TEXT := "Opened with 1 warning — see Data sources"
 ## The File-group shortcuts (T-145 B): the input action each takes, and the command it runs.
 const FILE_SHORTCUTS := {
 	ProjectFiles.SHORTCUT_NEW: Ribbon.CMD_FILE_NEW,
@@ -132,27 +126,17 @@ const POPOVER_PADDING_PX := 12.0
 ## The width the popover's text wraps at: the popover less its padding and the scroll bar.
 const POPOVER_WRAP_PX := 440
 const ATTRIBUTION_JOIN := " · "
-## The muted line an entry with no attribution text shows in the popover.
-const NO_ATTRIBUTION_TEXT := "No attribution recorded for this file."
-## The licence line of an entry with a recorded licence (not the placeholder, and not already in its notices).
-const LICENCE_PREFIX := "Licensed under "
 const UNKNOWN_LICENCE := "unknown"
 ## The swatch before a terrain entry's heading: its colour is the source boundaries overlay's colour for the source.
 const SWATCH_PX := 12
 const SWATCH_GAP_PX := 6
-const SWATCH_TOOLTIP := "Its colour in the source boundaries overlay"
-const IMAGERY_WARNINGS_TITLE := "Imagery warnings"
-const POPOVER_INTRO := "Where the terrain, imagery, buildings, vegetation and water on screen come from."
-const POPOVER_EMPTY := "Nothing imported is shown, so there are no sources to list."
-const SOURCES_TOOLTIP := "Click to see where the terrain, imagery, buildings, vegetation and water come from."
 ## The order of the popover's entries by kind (S4): the terrain's and imagery's first, then the context kinds. Within a kind the entries
 ## sort by name, case-insensitively. Only the popover sorts: `Session.data_sources()` keeps its own order.
 const POPOVER_KIND_ORDER := ["terrain", "imagery", "buildings", "vegetation", "water"]
 ## The heading of each entry of the popover, by the kind of source: the terrain's and imagery's, and the context kinds' (T-155 Part C).
-const KIND_TITLES := {"terrain": "Terrain", "imagery": "Imagery", "buildings": "Buildings", "vegetation": "Vegetation", "water": "Water"}
-## The link an OpenStreetMap entry of the popover shows (T-155 Part C). Its press opens the client's copyright constant, never a link
-## from the entry.
-const OSM_LINK_TEXT := "OpenStreetMap copyright and licence"
+static func kind_titles() -> Dictionary:
+	return {"terrain": TranslationServer.translate("Terrain"), "imagery": TranslationServer.translate("Imagery"), "buildings": TranslationServer.translate("Buildings"),
+		"vegetation": TranslationServer.translate("Vegetation"), "water": TranslationServer.translate("Water")}
 ## The seam of the popover's link buttons (T-155 Part C): a press hands its URL to this Callable when one is set, else to
 ## `OS.shell_open`. A test sets it, so no browser opens. Nothing in the application sets it.
 static var open_url_seam := Callable()
@@ -236,10 +220,6 @@ var _provider_fetch: ProviderReimportDialog
 var _context_field: ContextField
 const REPORT_PIN_S := 5.0
 const SELECT_WAIT_S := 10.0
-const REIMPORTED_FORMAT := "'%s' re-imported: %s added, %s changed, %s removed."
-const REIMPORTED_NO_CHANGES_FORMAT := "'%s' re-imported: no changes."
-const UNREADABLE_REQUEST_FORMAT := "“%s” cannot be fetched again: its stored request cannot be read. Nothing was changed."
-const HELD_FORMAT := "Camera held at the object. Press %s to follow the train again."
 const FOLLOW_ACTION := &"camera_follow_train"
 const FOLLOW_FALLBACK_KEY := "F"
 ## The message of the last `backend_error`, which a refused removal gives the status bar (T-142).
@@ -270,14 +250,14 @@ func _ready() -> void:
 	_ribbon_slot.add_child(_ribbon)
 
 	_panels[PANEL_LAYERS] = DockPanel.create(
-		PANEL_LAYERS, "Layers",
-		"Track, terrain (ČÚZK DMR 5G) and imagery layers will list here, each with a visibility toggle and an opacity slider."
+		PANEL_LAYERS, tr("Layers"),
+		tr("Track, terrain (ČÚZK DMR 5G) and imagery layers will list here, each with a visibility toggle and an opacity slider.")
 	)
 	_panels[PANEL_INSPECTOR] = DockPanel.create(
-		PANEL_INSPECTOR, "Inspector",
-		"The properties of the selected object, such as an alignment, a station or a vehicle, will show here for review and editing."
+		PANEL_INSPECTOR, tr("Inspector"),
+		tr("The properties of the selected object, such as an alignment, a station or a vehicle, will show here for review and editing.")
 	)
-	_panels[PANEL_TIMELINE] = DockPanel.create(PANEL_TIMELINE, "Timeline", "")
+	_panels[PANEL_TIMELINE] = DockPanel.create(PANEL_TIMELINE, tr("Timeline"), "")
 	_left_slot.add_child(_panels[PANEL_LAYERS])
 	_right_slot.add_child(_panels[PANEL_INSPECTOR])
 	_bottom_slot.add_child(_panels[PANEL_TIMELINE])
@@ -372,7 +352,7 @@ func _build_focus_model() -> void:
 	# The label's width is reserved for "View" and its text is cleared when another region has the keys, so the status row never shifts (T-162).
 	_view_indicator = _status_label(false)
 	_view_indicator.name = "ViewFocusIndicator"
-	_view_indicator.tooltip_text = "The view has the keyboard focus: the transport and the camera keys act. F6 moves to the next region."
+	_view_indicator.tooltip_text = tr("The view has the keyboard focus: the transport and the camera keys act. F6 moves to the next region.")
 	_view_indicator.custom_minimum_size.x = _view_indicator_width()
 	_segments.add_child(_view_indicator)
 	_segments.move_child(_view_indicator, 0)
@@ -389,7 +369,7 @@ func _build_focus_model() -> void:
 func _view_indicator_width() -> float:
 	var font := _view_indicator.get_theme_font(&"font")
 	var font_size := _view_indicator.get_theme_font_size(&"font_size")
-	return ceilf(font.get_string_size(VIEW_INDICATOR_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x)
+	return ceilf(font.get_string_size(tr("View"), HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x)
 
 
 func _process(_delta: float) -> void:
@@ -415,7 +395,7 @@ func _process(_delta: float) -> void:
 ## A region took the focus (T-162): the status bar's "View" indicator shows its text for the view alone. A focus that the keys moved into
 ## Layers highlights the first row, when no row is highlighted; a click does not.
 func _on_region_changed(region: StringName) -> void:
-	_view_indicator.text = VIEW_INDICATOR_TEXT if region == REGION_VIEW else ""
+	_view_indicator.text = tr("View") if region == REGION_VIEW else ""
 	if region == REGION_LAYERS and not _pointer_focus:
 		_layers_panel.highlight_entry()
 	_focus_outline.queue_redraw()
@@ -881,7 +861,7 @@ func show_dialog(dialog_name: StringName, offset: Vector2i = Vector2i.ZERO) -> b
 			_project_files.show_prompt_preview()
 			window = _project_files.prompt()
 		&"opening":
-			_project_files.show_opening_preview(String(Session.project_state().get("name", "Untitled")))
+			_project_files.show_opening_preview(String(Session.project_state().get("name", tr("Untitled"))))
 			window = _project_files.opening_window()
 		&"recent_menu":
 			_project_files.open_recent_menu(_ribbon.button(Ribbon.CMD_FILE_RECENT))
@@ -1016,10 +996,10 @@ static func attribution_summary(entries: Array) -> String:
 		var text := String((entry as Dictionary).get("attribution", "")).strip_edges()
 		if not text.is_empty() and not lines.has(text):
 			lines.append(text)
-	if has_osm_source(entries) and not lines.has(ContextField.OSM_ATTRIBUTION):
-		lines.append(ContextField.OSM_ATTRIBUTION)
+	if has_osm_source(entries) and not lines.has(ContextField.osm_attribution()):
+		lines.append(ContextField.osm_attribution())
 	if lines.is_empty():
-		return "%d data source%s" % [entries.size(), "" if entries.size() == 1 else "s"]
+		return TranslationServer.translate_plural("%s data source", "%s data sources", entries.size()) % Fmt.count(entries.size())
 	return ATTRIBUTION_JOIN.join(lines)
 
 
@@ -1042,7 +1022,7 @@ static func open_url(url: String) -> void:
 ## The popover's OpenStreetMap link: its press opens the client's copyright constant (T-155 Part C).
 func _copyright_link() -> LinkButton:
 	var link := LinkButton.new()
-	link.text = OSM_LINK_TEXT
+	link.text = tr("OpenStreetMap copyright and licence")
 	link.tooltip_text = ContextField.OSM_COPYRIGHT_URL
 	link.pressed.connect(open_url.bind(ContextField.OSM_COPYRIGHT_URL))
 	return link
@@ -1050,7 +1030,7 @@ func _copyright_link() -> LinkButton:
 
 ## The popover's heading for one entry: "Kind · name", or the kind alone when the source has no name.
 static func source_heading(entry: Dictionary) -> String:
-	var kind: String = KIND_TITLES.get(String(entry.get("kind", "")), "Data")
+	var kind: String = kind_titles().get(String(entry.get("kind", "")), TranslationServer.translate("Data"))
 	var name := String(entry.get("name", "")).strip_edges()
 	return kind if name.is_empty() else "%s · %s" % [kind, name]
 
@@ -1181,7 +1161,7 @@ func _ask_provider_fetch(source_id: String, detail: Dictionary, origin: Dictiona
 	var name := String(detail.get("name", ""))
 	var stored := ImportDialog.stored_query(String(origin.get("query", "")))
 	if stored.is_empty():
-		EventBus.status_message.emit(UNREADABLE_REQUEST_FORMAT % name)
+		EventBus.status_message.emit(tr("“%s” cannot be fetched again: its stored request cannot be read. Nothing was changed.") % name)
 		return
 	var provider_id := String(origin.get("provider_id", ""))
 	var area := ProviderReimportDialog.area_text(stored, Session.alignments())
@@ -1244,15 +1224,15 @@ func _on_reimported(result: Dictionary, overrides: Array) -> void:
 	await Session.fetch_overrides()
 	var changes: Variant = result.get("changes")
 	if not changes is Dictionary or not _has_changes(changes):
-		EventBus.status_message.emit(REIMPORTED_NO_CHANGES_FORMAT % source_name)
+		EventBus.status_message.emit(tr("'%s' re-imported: no changes.") % source_name)
 		return
 	var report: Dictionary = changes
 	_show_change_report(source_name, report, _typed_overrides(overrides), true)
-	EventBus.status_message.emit(REIMPORTED_FORMAT % [
+	EventBus.status_message.emit(tr("'%s' re-imported: %s added, %s changed, %s removed.") % [
 		source_name,
-		ChangeReportDialog.grouped(int(report.get("added_count", 0))),
-		ChangeReportDialog.grouped(int(report.get("changed_count", 0))),
-		ChangeReportDialog.grouped(int(report.get("removed_count", 0))),
+		Fmt.count(int(report.get("added_count", 0)), true),
+		Fmt.count(int(report.get("changed_count", 0)), true),
+		Fmt.count(int(report.get("removed_count", 0)), true),
 	])
 
 
@@ -1345,7 +1325,7 @@ func _on_fly_to_requested(target: Dictionary) -> void:
 		return
 	var anchor: Vector3 = target["anchor"]
 	_camera_manager.fly_to(anchor, _framing_offset_px())
-	EventBus.status_message.emit(HELD_FORMAT % _follow_key_text())
+	EventBus.status_message.emit(tr("Camera held at the object. Press %s to follow the train again.") % _follow_key_text())
 	if String(target["mode"]) == "removed":
 		Session.selection().clear()
 		if _context_field != null:
@@ -1461,8 +1441,8 @@ func _build_bottom_tabs() -> void:
 	_profile_panel = ProfilePanel.new()
 	_profile_panel.name = "Profile"
 	_bottom_tabs.add_child(_profile_panel)
-	_bottom_tabs.set_tab_title(_BOTTOM_TAB_INDEX[BOTTOM_TAB_TIMELINE], "Timeline")
-	_bottom_tabs.set_tab_title(_BOTTOM_TAB_INDEX[BOTTOM_TAB_PROFILE], "Profile")
+	_bottom_tabs.set_tab_title(_BOTTOM_TAB_INDEX[BOTTOM_TAB_TIMELINE], tr("Timeline"))
+	_bottom_tabs.set_tab_title(_BOTTOM_TAB_INDEX[BOTTOM_TAB_PROFILE], tr("Profile"))
 	timeline.body().add_child(_bottom_tabs)
 	_bottom_tabs.tab_changed.connect(_on_bottom_tab_changed)
 
@@ -1913,7 +1893,7 @@ func _on_project_state_changed() -> void:
 	var state := Session.project_state()
 	_window_title = ProjectFiles.window_title(String(state.get("name", "")), bool(state.get("dirty", false)))
 	# The "Saved <name>" line does not outlive the change that makes the project dirty again (review item 8).
-	if bool(state.get("dirty", false)) and status_message_text() == ProjectFiles.SAVED_TEXT % String(state.get("name", "")):
+	if bool(state.get("dirty", false)) and status_message_text() == ProjectFiles.saved_text() % String(state.get("name", "")):
 		show_message("")
 	get_window().title = _window_title
 	_refresh_status()
@@ -1921,7 +1901,9 @@ func _on_project_state_changed() -> void:
 
 ## The status line of a project opened with `count` warnings: "Opened with 1 warning…", "Opened with 2 warnings…".
 static func open_warnings_text(count: int) -> String:
-	return OPEN_WARNING_TEXT if count == 1 else OPEN_WARNINGS_TEXT % count
+	if count == 1:
+		return TranslationServer.translate("Opened with 1 warning — see Data sources")
+	return TranslationServer.translate("Opened with %s warnings — see Data sources") % Fmt.count(count)
 
 
 ## What a shell says about the switch that made it (T-145 B): the warnings of an open, then the status note of an assistant's switch
@@ -1978,12 +1960,12 @@ func _on_data_sources_changed() -> void:
 	var warned := not Session.imagery_warnings().is_empty() or not Session.project_warnings().is_empty()
 	var summary := attribution_summary(entries)
 	if entries.is_empty() and warned:
-		summary = IMAGERY_WARNINGS_TITLE if not Session.imagery_warnings().is_empty() else PROJECT_WARNINGS_TITLE
+		summary = tr("Imagery warnings") if not Session.imagery_warnings().is_empty() else tr("Project warnings")
 	var shown := not entries.is_empty() or warned
 	_status_sources_separator.visible = shown
 	_status_sources.visible = shown
 	_status_sources.text = summary
-	_status_sources.tooltip_text = SOURCES_TOOLTIP + " (%s)" % DATA_SOURCES_SHORTCUT_TEXT
+	_status_sources.tooltip_text = tr("%s (%s)") % [tr("Click to see where the terrain, imagery, buildings, vegetation and water come from."), DATA_SOURCES_SHORTCUT_TEXT]
 	_fit_attribution_button()
 	_refresh_data_popover()
 
@@ -2018,14 +2000,14 @@ func _build_data_popover() -> void:
 	_popover_column = column
 
 	var title := Label.new()
-	title.text = "Data sources"
+	title.text = tr("Data sources")
 	column.add_child(title)
 
 	var hint := Label.new()
 	hint.theme_type_variation = &"HintLabel"
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.custom_minimum_size = Vector2(POPOVER_WRAP_PX, 0)
-	hint.text = POPOVER_INTRO
+	hint.text = tr("Where the terrain, imagery, buildings, vegetation and water on screen come from.")
 	column.add_child(hint)
 
 	var scroll := ScrollContainer.new()
@@ -2041,7 +2023,7 @@ func _build_data_popover() -> void:
 
 	_popover_close = Button.new()
 	_popover_close.name = "Close"
-	_popover_close.text = "Close"
+	_popover_close.text = tr("Close")
 	_popover_close.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_popover_close.pressed.connect(close_data_sources)
 	column.add_child(_popover_close)
@@ -2087,7 +2069,7 @@ static func _kind_rank(kind: String) -> int:
 static func popover_text(entry: Dictionary) -> String:
 	var text := String(entry.get("attribution", "")).strip_edges()
 	if text.is_empty() and String(entry.get("link", "")) == ContextField.OSM_COPYRIGHT_URL:
-		return ContextField.OSM_ATTRIBUTION
+		return ContextField.osm_attribution()
 	return text
 
 
@@ -2104,14 +2086,14 @@ func _refresh_data_popover() -> void:
 		child.queue_free()
 	var entries := Session.data_sources()
 	if entries.is_empty() and Session.imagery_warnings().is_empty() and Session.project_warnings().is_empty():
-		_popover_entries.add_child(_wrapped_label(POPOVER_EMPTY, &"HintLabel"))
+		_popover_entries.add_child(_wrapped_label(tr("Nothing imported is shown, so there are no sources to list."), &"HintLabel"))
 	for source: Dictionary in popover_order(entries):
 		if _popover_entries.get_child_count() > 0:
 			_popover_entries.add_child(HSeparator.new())
 		_popover_entries.add_child(_heading_row(source))
 		var text := popover_text(source)
 		if text.is_empty():
-			_popover_entries.add_child(_wrapped_label(NO_ATTRIBUTION_TEXT, &"HintLabel"))
+			_popover_entries.add_child(_wrapped_label(tr("No attribution recorded for this file."), &"HintLabel"))
 		else:
 			_popover_entries.add_child(_wrapped_label(text, &""))
 		var licence := licence_line(source)
@@ -2139,7 +2121,7 @@ func _heading_row(source: Dictionary) -> Control:
 	swatch.custom_minimum_size = Vector2(SWATCH_PX, SWATCH_PX)
 	swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	swatch.mouse_filter = Control.MOUSE_FILTER_PASS
-	swatch.tooltip_text = SWATCH_TOOLTIP
+	swatch.tooltip_text = tr("Its colour in the source boundaries overlay")
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override(&"separation", SWATCH_GAP_PX)
 	row.add_child(swatch)
@@ -2157,7 +2139,7 @@ static func licence_line(source: Dictionary) -> String:
 	for notice in notices:
 		if notice.contains(licence):
 			return ""
-	return LICENCE_PREFIX + licence
+	return TranslationServer.translate("Licensed under ") + licence
 
 
 ## The warnings of the last project open (T-145 B), under their own heading: a source the file did not open with its data
@@ -2168,7 +2150,7 @@ func _add_project_warnings() -> void:
 		return
 	if _popover_entries.get_child_count() > 0:
 		_popover_entries.add_child(HSeparator.new())
-	_popover_entries.add_child(_wrapped_label(PROJECT_WARNINGS_TITLE, &"HintLabel"))
+	_popover_entries.add_child(_wrapped_label(tr("Project warnings"), &"HintLabel"))
 	for warning in warnings:
 		_popover_entries.add_child(_wrapped_label(warning, &""))
 
@@ -2181,7 +2163,7 @@ func _add_imagery_warnings() -> void:
 		return
 	if _popover_entries.get_child_count() > 0:
 		_popover_entries.add_child(HSeparator.new())
-	_popover_entries.add_child(_wrapped_label(IMAGERY_WARNINGS_TITLE, &"HintLabel"))
+	_popover_entries.add_child(_wrapped_label(tr("Imagery warnings"), &"HintLabel"))
 	for warning in warnings:
 		_popover_entries.add_child(_wrapped_label(warning, &""))
 
@@ -2196,7 +2178,7 @@ func _on_camera_changed(mode: int) -> void:
 func _on_exported(_result: Dictionary, summary: String) -> void:
 	show_message(summary)
 	if await Session.odbl_note_due():
-		_project_files.show_odbl_notice(Session.ODBL_NOTE)
+		_project_files.show_odbl_notice(Session.odbl_note())
 
 
 ## A kept Overpass address is stored in the user's settings file, which is never part of a project (T-154 C).
@@ -2339,32 +2321,32 @@ func _refresh_status() -> void:
 		return
 	var state := Backend.state()
 	var state_name: String = Backend.State.keys()[state].to_lower()
-	_status_backend.text = "Backend: %s" % state_name
+	_status_backend.text = tr("Backend: %s") % state_name
 	_status_backend.add_theme_color_override(&"font_color", _state_color(state))
-	_status_backend.tooltip_text = "Server %s, protocol %d" % [Backend.server_version(), Backend.protocol_version()]
+	_status_backend.tooltip_text = tr("Server %s, protocol %s") % [Backend.server_version(), Fmt.count(Backend.protocol_version())]
 
 	# The project field shows the project's name, and its path as the tooltip (T-145 B).
 	var project_id := Session.project_id()
 	var project_now := Session.project_state()
-	_status_project.text = "Project: %s" % (String(project_now.get("name", "")) if not project_id.is_empty() else "none")
+	_status_project.text = tr("Project: %s") % (String(project_now.get("name", "")) if not project_id.is_empty() else tr("none"))
 	var path_value: Variant = project_now.get("path")
-	_status_project.tooltip_text = String(path_value) if path_value != null else "Not saved yet"
+	_status_project.tooltip_text = String(path_value) if path_value != null else tr("Not saved yet")
 	var crs := Session.crs()
-	_status_crs.text = "CRS: %s" % (crs if not crs.is_empty() else "none")
+	_status_crs.text = tr("CRS: %s") % (crs if not crs.is_empty() else tr("none"))
 
 	var alignments := Session.alignments()
 	if alignments.is_empty():
-		_status_alignments.text = "Alignments: none"
+		_status_alignments.text = tr("Alignments: none")
 		_status_alignments.tooltip_text = ""
 		return
 	var total_m := 0.0
 	var names := PackedStringArray()
 	for alignment: Dictionary in alignments:
 		total_m += float(alignment.get("length", 0.0))
-		names.append("%s [%s] %.1f m" % [alignment.get("name", "?"), alignment.get("mode", "?"), alignment.get("length", 0.0)])
+		names.append(tr("%s [%s] %s m") % [alignment.get("name", "?"), alignment.get("mode", "?"), Fmt.number(float(alignment.get("length", 0.0)), 1)])
 	if alignments.size() == 1:
 		var only: Dictionary = alignments[0]
-		_status_alignments.text = "Alignment: %s, %.2f km" % [only.get("name", "?"), total_m / 1000.0]
+		_status_alignments.text = tr("Alignment: %s, %s km") % [only.get("name", "?"), Fmt.number(total_m / 1000.0, 2)]
 	else:
-		_status_alignments.text = "Alignments: %d, %.2f km" % [alignments.size(), total_m / 1000.0]
+		_status_alignments.text = tr("Alignments: %s, %s km") % [Fmt.count(alignments.size()), Fmt.number(total_m / 1000.0, 2)]
 	_status_alignments.tooltip_text = "\n".join(names)

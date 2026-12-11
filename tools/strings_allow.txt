@@ -1,0 +1,28 @@
+# The allow-list of tools/check_strings.py (ADR 0019, T-168). A string that is data, not user text, is excused
+# here by pattern, never by a line number. Each entry is one line: a file glob (relative to the repository
+# root, `*` matches across folders), a TAB, then a regular expression that must match the whole literal.
+#
+# [literal] excuses a literal that reaches a control, or a constant that feeds one. [passthrough] excuses the
+# first argument of tr() when it is a key that is not a literal (the text is translated where the key is
+# defined). Every group below carries its reason.
+[literal]
+# UNIT_SUFFIX: the metre after a number is a unit, which contract 1 leaves untranslated.
+client/addons/coypu_shell/ui/dialogs/import_dialog.gd	m
+# File format names, which are proper names in every language (the Shapefile and GeoJSON specifications).
+client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd	GeoJSON \(\.geojson\)
+client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd	Shapefile \(\.shp\)
+# The product name, shown unchanged in the window titles (it is a brand, like a file name).
+client/addons/coypu_shell/ui/dialogs/unsaved_changes_dialog.gd	COYPU Builder
+client/addons/coypu_shell/ui/shell/project_files.gd	COYPU Builder
+# Service addresses: an URL is data the backend reads, never text the user reads.
+client/addons/coypu_shell/settings/user_settings.gd	https://overpass-api\.de/api/interpreter
+client/addons/coypu_viewport/scene/context/context_field.gd	https://www\.openstreetmap\.org/copyright
+# A kind key (the value the backend and the settings store). The shown title comes from kind_titles() at the point of use.
+client/addons/coypu_shell/ui/dialogs/import_dialog.gd	terrain
+# Keyboard chords are key names, written the same way on every keyboard (the Ctrl+Shift+D of the data sources note).
+client/addons/coypu_shell/ui/shell/ui_shell.gd	Ctrl\+Shift\+D
+
+
+[passthrough]
+# Messages.text: the key is a backend message key, translated where the backend declares its template (ADR 0019).
+client/addons/coypu_core/core/messages.gd	key

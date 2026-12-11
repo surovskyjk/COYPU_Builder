@@ -76,7 +76,7 @@ var _layers := LayerState.new()
 ## The open project's `ProjectInfoResult` as last given (T-145 B), and its state: `project_id`, `name`, `path` (null
 ## until the file is saved) and `dirty`. The state follows the `project.state` event.
 var _project_info: Dictionary = {}
-var _project_state: Dictionary = {"project_id": "", "name": UNTITLED_NAME, "path": null, "dirty": false}
+var _project_state: Dictionary = {"project_id": "", "name": tr("Untitled"), "path": null, "dirty": false}
 ## The warnings of the last `project.open`: raised again on each open, never saved, kept across the reload (T-145 B).
 var _project_warnings := PackedStringArray()
 ## The title each provider has in `import.formats`, by provider id (T-156 B2, fix round 1, N2): read once, and used to name a snapshot.
@@ -127,19 +127,11 @@ var _refresh_foreign := false
 var _odbl_noted := false
 var _odbl_checking := false  # an odbl_note_due call is awaiting its source details; an overlapping call says false
 
-const UNTITLED_NAME := "Untitled"
-## The status note of a change an assistant made inside the open project (F70).
-const ASSISTANT_CHANGED_NOTE := "An assistant changed the project."
-## The status note of a save an assistant made to a new path of the open project (F72).
-const ASSISTANT_SAVED_NOTE := "An assistant saved the project."
 ## The provider id of OpenStreetMap through Overpass (T-154 C), and the note its data carries when a project holding it is saved or
 ## exported. The licence is ODbL 1.0: data derived from it stays under it.
 const OSM_PROVIDER_ID := "osm-overpass"
-const ODBL_NOTE := "This project holds OpenStreetMap data (ODbL 1.0): if you share it, that part stays under the ODbL."
 ## An ISO 8601 UTC time to the second, with a fraction or a "+00:00" offset allowed: the form the backend writes, and the only one read.
 const SNAPSHOT_TIME_PATTERN := "^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.\\d+)?(?:Z|\\+00:00)$"
-const SNAPSHOT_DATE_FORMAT := "%s data of %s"
-const SNAPSHOT_TIME_FORMAT := "fetched at %s UTC"
 
 
 func _ready() -> void:
@@ -219,10 +211,10 @@ func project_state() -> Dictionary:
 ## The project's state from a `project.state` event, or from a `project.save`'s result. Emits
 ## [signal EventBus.project_state_changed] only when something changed.
 func set_project_state(state: Dictionary) -> void:
-	var name_value: Variant = state.get("name", UNTITLED_NAME)
+	var name_value: Variant = state.get("name", tr("Untitled"))
 	var next := {
 		"project_id": String(state.get("project_id", _project_state.get("project_id", ""))),
-		"name": String(name_value) if name_value is String and not String(name_value).is_empty() else UNTITLED_NAME,
+		"name": String(name_value) if name_value is String and not String(name_value).is_empty() else tr("Untitled"),
 		"path": state.get("path"),
 		"dirty": bool(state.get("dirty", false)),
 	}
@@ -809,7 +801,7 @@ func set_import_coypu_result(result: Dictionary) -> void:
 ## A `project.state` event from the backend (ADR 0003): the title and the unsaved-changes marker follow it. A change another
 ## connection made (`by_you` false, F70) also brings the panes up to date. Another project (another id, or another epoch) is
 ## switched to, as on open; the same project is read again, once per frame. A save of the same project (F72) moves the title and
-## the path only, and shows [constant ASSISTANT_SAVED_NOTE]: to a new path, or to its own path when the unsaved flag clears. An event without `by_you` (an older backend) is taken as
+## the path only, and shows [constant tr("An assistant saved the project.")]: to a new path, or to its own path when the unsaved flag clears. An event without `by_you` (an older backend) is taken as
 ## this app's own. The epoch of each event is kept for the next one.
 func _on_backend_event(envelope: IpcEnvelope) -> void:
 	if envelope.method != "project.state":
@@ -826,7 +818,7 @@ func _on_backend_event(envelope: IpcEnvelope) -> void:
 		_queue_switch()
 	elif saved:
 		_save_noted = true
-		EventBus.status_message.emit(ASSISTANT_SAVED_NOTE)
+		EventBus.status_message.emit(tr("An assistant saved the project."))
 	else:
 		_save_noted = false
 		_refresh_quiet = false
@@ -944,7 +936,7 @@ func _run_queued_switch() -> void:
 ## relists on). Ground profiles go when the sources changed. The view, the camera and the clock are left alone, and the selection
 ## goes only when its object is gone. A base point that moved is a switch instead: the terrain is placed against it. Each await is
 ## followed by a check that the project is still the one read, so a late reply never writes into another project. A refresh that
-## completes shows [constant ASSISTANT_CHANGED_NOTE] once, or [constant ASSISTANT_SAVED_NOTE] when an assistant saved meanwhile (F72).
+## completes shows [constant tr("An assistant changed the project.")] once, or [constant tr("An assistant saved the project.")] when an assistant saved meanwhile (F72).
 func refresh_mirror() -> void:
 	var quiet := _refresh_quiet  # read once: an early return must not leave the next refresh quiet (T-166 B1)
 	_refresh_quiet = false
@@ -978,7 +970,7 @@ func refresh_mirror() -> void:
 	if _sources != sources_before:
 		_clear_ground_profiles()
 	if not quiet:
-		EventBus.status_message.emit(ASSISTANT_SAVED_NOTE if _save_noted else ASSISTANT_CHANGED_NOTE)
+		EventBus.status_message.emit(tr("An assistant saved the project.") if _save_noted else tr("An assistant changed the project."))
 	_save_noted = false
 
 
@@ -1290,7 +1282,7 @@ static func snapshot_date_text(source: Dictionary) -> String:
 	var parts := snapshot_parts(source)
 	if parts.is_empty():
 		return ""
-	return SNAPSHOT_DATE_FORMAT % [String(parts["name"]), String(parts["date"])]
+	return TranslationServer.translate("%s data of %s") % [String(parts["name"]), String(parts["date"])]
 
 
 ## The time of a snapshot, for a tooltip: "fetched at 14:03 UTC". Empty when [method snapshot_parts] gives nothing.
@@ -1298,7 +1290,7 @@ static func snapshot_time_text(source: Dictionary) -> String:
 	var parts := snapshot_parts(source)
 	if parts.is_empty():
 		return ""
-	return SNAPSHOT_TIME_FORMAT % String(parts["time"])
+	return TranslationServer.translate("fetched at %s UTC") % String(parts["time"])
 
 
 ## Coroutine (T-156 B1): `context.overrides` for `source_id`, or for every source when it is "". The cache keeps them: the overrides of
@@ -1356,6 +1348,11 @@ func set_context_override(object_id: String, kind: String, hidden: bool, height_
 		_overrides.erase(object_id)
 	EventBus.sources_changed.emit(kind)
 	return {"override": (override as Dictionary).duplicate(true) if override is Dictionary else null}
+
+
+## The ODbL note that a save or an export shows once per session (T-154 C).
+func odbl_note() -> String:
+	return tr("This project holds OpenStreetMap data (ODbL 1.0): if you share it, that part stays under the ODbL.")
 
 
 ## Coroutine (T-154 C): true once per session, the first time the project holds an OpenStreetMap source, so a save or an export

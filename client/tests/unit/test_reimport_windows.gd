@@ -356,7 +356,7 @@ func test_the_pending_selection_gives_up_after_10_seconds_counted_on_the_injecte
 	field.advance(9.9)
 	assert_array(notes).is_empty()
 	field.advance(0.2)
-	assert_array(notes).is_equal([ContextField.NOT_LOADED_TEXT])
+	assert_array(notes).is_equal(["The object is not in a loaded tile, so it cannot be selected yet."])
 	EventBus.status_message.disconnect(record)
 
 
@@ -691,7 +691,7 @@ func test_an_exponent_beyond_a_double_is_detected_before_parsing() -> void:
 ## A non-finite height is refused as not a number, before the range check (fix round 2).
 func test_a_height_that_is_not_finite_is_refused_as_not_a_number() -> void:
 	for text: String in ["1e999", "-1e999", "nan", "inf"]:
-		assert_str(ObjectHeightDialog.height_error(text)).is_equal(ObjectHeightDialog.HEIGHT_NOT_NUMBER_TEXT)
+		assert_str(ObjectHeightDialog.height_error(text)).is_equal("Enter the height in metres, as a number.")
 
 
 ## The note placeholder fits its field at the dialog's width (fix round 2).
@@ -701,7 +701,7 @@ func test_the_note_placeholder_fits_the_note_field() -> void:
 	var field := _height.note_field()
 	var font := field.get_theme_font("font")
 	var font_size := field.get_theme_font_size("font_size")
-	var text_width := font.get_string_size(ObjectHeightDialog.NOTE_PLACEHOLDER, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var text_width := font.get_string_size("Why you changed it", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 	var padding := field.get_theme_stylebox("normal").get_minimum_size().x
 	assert_float(text_width).is_less_equal(field.size.x - padding)
 

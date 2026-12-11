@@ -311,7 +311,7 @@ func test_a_thinned_woodland_shows_the_notice_until_vegetation_is_hidden_and_a_r
 	wood.thinned = true
 	field._tiles[ContextField.key_of("vegetation", 0, 0)] = wood
 	field._report_status()
-	assert_str(messages[messages.size() - 1]).is_equal(ContextField.THINNED_MESSAGE)
+	assert_str(messages[messages.size() - 1]).is_equal(ContextField.thinned_message())
 	field._refused[ContextField.key_of("buildings", 0, 0)] = true
 	field._report_status()
 	assert_str(messages[messages.size() - 1]).is_equal(ContextField.refusal_message(1))
@@ -325,7 +325,7 @@ func test_a_thinned_woodland_shows_the_notice_until_vegetation_is_hidden_and_a_r
 
 func test_a_woodland_names_its_canopy_height_and_rule_in_words() -> void:
 	var info := {"height_m": 9.0, "height_rule": "default", "trees": 14}
-	assert_str(InspectorPanel.height_text(info, InspectorPanel.CANOPY_CAPTION)).is_equal(
+	assert_str(InspectorPanel.height_text(info, "Canopy height")).is_equal(
 		"Canopy height 9.0 m: a default; the source gives no height")
 	assert_bool(InspectorPanel.budget_refused(info)).is_false()
 
@@ -359,7 +359,8 @@ func test_a_point_or_row_the_tree_budget_refused_says_so_and_a_tree_or_a_woodlan
 	assert_bool(InspectorPanel.budget_refused({"length_m": 40.0, "trees": 0})).is_true()
 	assert_bool(InspectorPanel.budget_refused({"crown_m": 4.0, "height_rule": "default", "trees": 1})).is_false()
 	assert_bool(InspectorPanel.budget_refused({"length_m": 40.0, "trees": 12})).is_false()
-	assert_str(InspectorPanel.BUDGET_TEXT).is_equal("Not drawn: this tile's tree budget is full.")
+	var budget := InspectorPanel.vegetation_rows({"crown_m": 0.0, "height_rule": "", "trees": 0})
+	assert_str(String(budget[0]["text"])).is_equal("Not drawn: this tile's tree budget is full.")
 
 
 # --- Part B fix round 1: the extent's axes, the listing's extent, the thinned path and the tree card --------------------
@@ -385,7 +386,7 @@ func test_the_listing_reads_the_extent_each_tile_gives() -> void:
 
 
 func test_the_thinned_notice_wording_is_the_one_the_task_gives() -> void:
-	assert_str(ContextField.THINNED_MESSAGE).is_equal(
+	assert_str(ContextField.thinned_message()).is_equal(
 		"Some trees are not drawn: a tile's tree budget is full. A wider tree spacing at import uses fewer trees, so all of them fit.")
 
 
@@ -422,7 +423,7 @@ func test_a_reply_that_says_thinned_reaches_the_tile_and_its_notice_without_a_ha
 	var tile := field.tile_at(key)
 	assert_bool(tile.thinned).is_true()
 	field._report_status()
-	assert_str(messages[messages.size() - 1]).is_equal(ContextField.THINNED_MESSAGE)
+	assert_str(messages[messages.size() - 1]).is_equal(ContextField.thinned_message())
 	EventBus.status_message.disconnect(capture)
 
 
@@ -434,7 +435,7 @@ func test_a_tree_card_names_its_height_rule_in_words_with_no_brackets_and_its_co
 	assert_str(rows[0]["text"]).is_equal("Height 9.0 m: from the source's height attribute")
 	assert_str(rows[0]["caption"]).is_equal("")
 	assert_str(rows[1]["text"]).is_equal("1")
-	assert_str(rows[1]["caption"]).is_equal(InspectorPanel.TREES_CAPTION)
+	assert_str(rows[1]["caption"]).is_equal("Trees")
 	var surfaced := {"height_m": 6.5, "height_rule": "surface", "crown_m": 1.5, "trees": 1}
 	assert_str(InspectorPanel.vegetation_rows(surfaced)[0]["text"]).is_equal("Height 6.5 m: measured from the surface model")
 
@@ -464,7 +465,7 @@ func test_a_tree_the_budget_refused_says_so_in_place_of_its_height_and_count() -
 	var rows := InspectorPanel.vegetation_rows(refused)
 	assert_int(rows.size()).is_equal(1)
 	assert_str(String(rows[0]["key"])).is_equal("budget")
-	assert_str(rows[0]["text"]).is_equal(InspectorPanel.BUDGET_TEXT)
+	assert_str(rows[0]["text"]).is_equal("Not drawn: this tile's tree budget is full.")
 
 
 # --- Part C: the attribution entries, the attached sources, the statistics and the settled state ----------------------------------

@@ -257,26 +257,26 @@ func set_overpass_endpoint(url: String) -> void:
 ## [constant OVERPASS_MAX_CHARS] characters. The reason never repeats the address, since a keyed address must not show.
 static func overpass_refusal(url: String) -> String:
 	if url.length() > OVERPASS_MAX_CHARS:
-		return "The server address is longer than %d characters." % OVERPASS_MAX_CHARS
+		return TranslationServer.translate("The server address is longer than %s characters.") % Fmt.count(OVERPASS_MAX_CHARS)
 	for index in url.length():
 		if url.unicode_at(index) > 127:
-			return "The server address holds a character that is not allowed."
+			return TranslationServer.translate("The server address holds a character that is not allowed.")
 	if url.contains(" ") or url.contains("\t") or url.contains("\n") or url.contains("\r") \
 			or url.contains("\\") or url.contains("\""):
-		return "The server address holds a character that is not allowed."
+		return TranslationServer.translate("The server address holds a character that is not allowed.")
 	if url.contains("#"):
-		return "The server address holds a fragment."
+		return TranslationServer.translate("The server address holds a fragment.")
 	var authority := ""
 	if url.begins_with("https://"):
 		authority = url.substr(8).split("/")[0]
 	elif url == OVERPASS_LOOPBACK or url.begins_with(OVERPASS_LOOPBACK + "/") or url.begins_with(OVERPASS_LOOPBACK + ":"):
 		authority = url.substr(7).split("/")[0]
 	else:
-		return "The server address must be https, or http on 127.0.0.1 for tests and self-hosting."
+		return TranslationServer.translate("The server address must be https, or http on 127.0.0.1 for tests and self-hosting.")
 	if authority.contains("@"):
-		return "The server address holds user information."
+		return TranslationServer.translate("The server address holds user information.")
 	if url.begins_with("https://") and authority.is_empty():
-		return "The server address has no host."
+		return TranslationServer.translate("The server address has no host.")
 	return ""
 
 

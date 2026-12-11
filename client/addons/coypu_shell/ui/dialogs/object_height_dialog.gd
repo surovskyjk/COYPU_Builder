@@ -11,18 +11,7 @@ const MIN_HEIGHT_M := 2.0  # mirrors MIN_HEIGHT_M of domain/buildings.py
 const MAX_HEIGHT_M := 400.0  # mirrors MAX_HEIGHT_M of domain/buildings.py
 const NOTE_MAX := 200  # mirrors NOTE_MAX of domain/context.py
 const MAX_EXPONENT := 308  # the largest decimal exponent of a double
-const TITLE_TEXT := "Override height"
-const OK_TEXT := "Set height"
-const HEIGHT_CAPTION := "Height (m)"
-const NOTE_CAPTION := "Note"
-## Short enough to show whole in the note field at the dialog's width. The NOTE_MAX limit is enforced by max_length and named by
-## NOTE_TOO_LONG_TEXT.
-const NOTE_PLACEHOLDER := "Why you changed it"
-const HEIGHT_NOT_NUMBER_TEXT := "Enter the height in metres, as a number."
-const HEIGHT_RANGE_FORMAT := "A height is from %.1f to %.1f m."
-const NOTE_TOO_LONG_TEXT := "A note is at most 200 characters."
-const NOTE_REFUSED_TEXT := "A note must not hold a control, a line break or a bidirectional control character."
-const FORMAT_HEIGHT := "%.1f"
+## Short enough to show whole in the note field at the dialog's width. The NOTE_MAX limit is enforced by max_length.
 ## The error line wraps inside this width, so a long sentence cannot widen the window past the screen and push OK out of view (D5).
 const ERROR_MIN_WIDTH_PX := 320.0
 ## Code points the note refuses: the control characters (Cc), the line and paragraph separators (Zl, Zp) and the bidi controls.
@@ -44,9 +33,9 @@ var _error: Label
 
 func _init() -> void:
 	name = "ObjectHeightDialog"
-	title = TITLE_TEXT
+	title = tr("Override height")
 	dialog_hide_on_ok = false
-	ok_button_text = OK_TEXT
+	ok_button_text = tr("Set height")
 	min_size = Vector2i(360, 0)
 	confirmed.connect(_on_confirmed)
 
@@ -61,7 +50,7 @@ func _ready() -> void:
 	column.add_child(height_row)
 	var height_caption := Label.new()
 	height_caption.name = "HeightCaption"
-	height_caption.text = HEIGHT_CAPTION
+	height_caption.text = tr("Height (m)")
 	height_row.add_child(height_caption)
 	_height = LineEdit.new()
 	_height.name = "Height"
@@ -74,11 +63,11 @@ func _ready() -> void:
 	column.add_child(note_row)
 	var note_caption := Label.new()
 	note_caption.name = "NoteCaption"
-	note_caption.text = NOTE_CAPTION
+	note_caption.text = tr("Note")
 	note_row.add_child(note_caption)
 	_note = LineEdit.new()
 	_note.name = "Note"
-	_note.placeholder_text = NOTE_PLACEHOLDER
+	_note.placeholder_text = tr("Why you changed it")
 	_note.max_length = NOTE_MAX
 	_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	note_row.add_child(_note)
@@ -95,7 +84,7 @@ func _ready() -> void:
 ## Opens the dialog for `object_id`, with the height and the note it now has (T-156 B1).
 func show_for(object_id: String, height_m: float, note: String) -> void:
 	_object_id = object_id
-	_height.text = FORMAT_HEIGHT % height_m
+	_height.text = Fmt.number(height_m, 1, true)
 	_note.text = note
 	show_error("")
 	popup_centered()
@@ -131,13 +120,13 @@ func show_error(message: String) -> void:
 static func height_error(text: String) -> String:
 	var trimmed := text.strip_edges()
 	if not trimmed.is_valid_float() or _exponent_beyond_double(trimmed):
-		return HEIGHT_NOT_NUMBER_TEXT
+		return TranslationServer.translate("Enter the height in metres, as a number.")
 	var value := trimmed.to_float()
 	# A value such as 1e999 or nan is not a height, whatever the range comparisons would say of it (T-156 B1, fix round 2).
 	if not is_finite(value):
-		return HEIGHT_NOT_NUMBER_TEXT
+		return TranslationServer.translate("Enter the height in metres, as a number.")
 	if value < MIN_HEIGHT_M or value > MAX_HEIGHT_M:
-		return HEIGHT_RANGE_FORMAT % [MIN_HEIGHT_M, MAX_HEIGHT_M]
+		return TranslationServer.translate("A height is from %s to %s m.") % [Fmt.number(MIN_HEIGHT_M, 1), Fmt.number(MAX_HEIGHT_M, 1)]
 	return ""
 
 
@@ -153,10 +142,10 @@ static func _exponent_beyond_double(text: String) -> bool:
 ## The first problem with a note, or "" when it is short enough and holds no refused character.
 static func note_error(text: String) -> String:
 	if text.length() > NOTE_MAX:
-		return NOTE_TOO_LONG_TEXT
+		return TranslationServer.translate("A note is at most %s characters.") % Fmt.count(NOTE_MAX)
 	for index in text.length():
 		if refused_character(text.unicode_at(index)):
-			return NOTE_REFUSED_TEXT
+			return TranslationServer.translate("A note must not hold a control, a line break or a bidirectional control character.")
 	return ""
 
 

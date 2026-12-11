@@ -262,8 +262,8 @@ func test_texts_tooltips_and_suffix_are_right() -> void:
 	assert_str(coarse.get_text(0)).is_equal("Synthetic coarse surface · surface model")
 	var cutting := panel.row(LayersPanel.ROW_SOURCE, "t-cutting")
 	assert_str(cutting.get_tooltip_text(0)).is_equal("Synthetic cutting\nResolution 1.00 m\n" + _UNAVAILABLE_TIP)
-	assert_str(_top_items(panel)[1].get_tooltip_text(0)).is_equal(LayersPanel.GROUP_TOOLTIPS["terrain"])
-	assert_str(_top_items(panel)[2].get_tooltip_text(0)).is_equal(LayersPanel.GROUP_TOOLTIPS["imagery"])
+	assert_str(_top_items(panel)[1].get_tooltip_text(0)).is_equal(LayersPanel.group_tooltips()["terrain"])
+	assert_str(_top_items(panel)[2].get_tooltip_text(0)).is_equal(LayersPanel.group_tooltips()["imagery"])
 
 
 ## T-156 B2 (F60): an unavailable source is greyed in the dimmed token, not in the warning colour, and says so after its name.
@@ -1708,3 +1708,13 @@ func test_the_focus_boxes_of_the_tree_the_slider_and_the_tab_bar_are_in_both_pre
 		assert_bool(selected.border_color.is_equal_approx(focus.border_color)).append_failure_message("%s: the selected focus border is not the accent" % path).is_true()
 		assert_object(theme.get_stylebox(&"focus", &"HSlider")).append_failure_message("%s: slider focus" % path).is_not_null()
 		assert_object(theme.get_stylebox(&"tab_focus", &"TabBar")).append_failure_message("%s: tab bar focus" % path).is_not_null()
+
+
+func test_a_layer_heading_is_translated_by_its_id_and_an_unknown_id_keeps_its_name() -> void:
+	assert_str(LayersPanel.layer_title("track", "Track")).is_equal("Track")
+	assert_str(LayersPanel.layer_title("terrain", "anything")).is_equal("Terrain")
+	assert_str(LayersPanel.layer_title("road-kind", "Road")).is_equal("Road")
+	TranslationServer.set_pseudolocalization_enabled(true)
+	var shown := LayersPanel.layer_title("water", "Water")
+	TranslationServer.set_pseudolocalization_enabled(false)
+	assert_bool(shown.begins_with("[")).is_true()

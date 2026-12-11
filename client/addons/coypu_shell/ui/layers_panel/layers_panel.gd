@@ -28,46 +28,60 @@ const ROW_SOURCE := &"source"
 ## of that kind.
 const GROUP_ORDER: Array[String] = ["track", "terrain", "imagery", "buildings", "vegetation", "water"]
 const CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water"]
-const CONTEXT_TITLES := {"buildings": "Buildings", "vegetation": "Vegetation", "water": "Water"}
-const GROUP_TOOLTIPS := {
-	"terrain": "Where terrain sources overlap, the upper one is used: the finest first, your own files before online services, then the newest.",
-	"imagery": "Where imagery sources overlap, the upper one is used: the finest first, then the newest.",
-}
-const HINT_TEXT := "Nothing to show yet. Open a COYPU run, or import terrain and imagery from the Import group."
-const UNNAMED_ALIGNMENT := "Unnamed alignment"
-const UNDRAWN_TOOLTIP := "Not drawn: the view draws the project's first alignment."
-const SURFACE_MODEL_SUFFIX := " · surface model"
-const UNAVAILABLE_TOOLTIP := "Its files are not in this project file. Import it again to use it."
-## The word after the name of an unavailable source, which is greyed out with its reason as the tooltip (T-156 B2).
-const UNAVAILABLE_WORD := "unavailable"
+static func context_titles() -> Dictionary:
+	return {
+		"buildings": TranslationServer.translate("Buildings"),
+		"vegetation": TranslationServer.translate("Vegetation"),
+		"water": TranslationServer.translate("Water"),
+	}
+## The heading of a layer's group. The layers are defined with their ids (track, terrain, imagery and the context kinds); the
+## heading is translated here, by id, so a layer defined before a locale change still shows its translated heading. A layer
+## of another id keeps the name it was defined with.
+static func layer_title(layer_id: String, name: String) -> String:
+	match layer_id:
+		"track":
+			return TranslationServer.translate("Track")
+		"terrain":
+			return TranslationServer.translate("Terrain")
+		"imagery":
+			return TranslationServer.translate("Imagery")
+		"buildings":
+			return TranslationServer.translate("Buildings")
+		"vegetation":
+			return TranslationServer.translate("Vegetation")
+		"water":
+			return TranslationServer.translate("Water")
+	return name
+
+
+static func group_tooltips() -> Dictionary:
+	return {
+		"terrain": TranslationServer.translate("Where terrain sources overlap, the upper one is used: the finest first, your own files before online services, then the newest."),
+		"imagery": TranslationServer.translate("Where imagery sources overlap, the upper one is used: the finest first, then the newest."),
+	}
 const UNAVAILABLE_WORD_PAD_PX := 12
-const REMOVE_ITEM_TEXT := "Remove from project…"
 const REMOVE_ID := 0
 const REIMPORT_ID := 1
 const CHANGES_ID := 2
 const HIDDEN_ID := 3
-const REIMPORT_ITEM_TEXT := "Re-import…"
-const CHANGES_ITEM_TEXT := "Changes…"
-const HIDDEN_ITEM_TEXT := "Hidden objects…"
-const UPDATING_TEXT := {"terrain": "Updating terrain…", "imagery": "Updating imagery…"}
-const HIDDEN_TOOLTIP := {
-	"terrain": "Hidden: left out of the terrain and the ground profile",
-	"imagery": "Hidden: left out of the draping",
-	"buildings": "Hidden: left out of the 3D view",
-	"vegetation": "Hidden: left out of the 3D view",
-	"water": "Hidden: left out of the 3D view",
-}
-const SURFACE_MODEL_LINE := "Surface model"
-const RESOLUTION_FORMAT := "Resolution %.2f m"
+static func updating_text() -> Dictionary:
+	return {
+		"terrain": TranslationServer.translate("Updating terrain…"),
+		"imagery": TranslationServer.translate("Updating imagery…"),
+	}
+static func hidden_tooltips() -> Dictionary:
+	return {
+		"terrain": TranslationServer.translate("Hidden: left out of the terrain and the ground profile"),
+		"imagery": TranslationServer.translate("Hidden: left out of the draping"),
+		"buildings": TranslationServer.translate("Hidden: left out of the 3D view"),
+		"vegetation": TranslationServer.translate("Hidden: left out of the 3D view"),
+		"water": TranslationServer.translate("Hidden: left out of the 3D view"),
+	}
 const GROUP_FONT_TOKEN := &"group"
-const HIDE_TEXT := "Hide"
-const SHOW_TEXT := "Show"
 const ICON_OPEN := "eye_open"
 const ICON_CLOSED := "eye_closed"
 const TREE_MIN_HEIGHT_PX := 120.0
 const SEPARATION_PX := 6
-## The terrain opacity slider under the tree (T-144 B): 0 to 100 percent in steps of 5, and its label.
-const OPACITY_TEXT := "Terrain opacity"
 const OPACITY_STEP_PERCENT := 5.0
 ## The space between the label, the slider and the readout (T-144 B review item 6), and the widest readout text, which sets its width.
 const OPACITY_GAP_PX := 10
@@ -123,7 +137,7 @@ func _ready() -> void:
 	_hint.name = "Hint"
 	_hint.theme_type_variation = &"HintLabel"
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hint.text = HINT_TEXT
+	_hint.text = tr("Nothing to show yet. Open a COYPU run, or import terrain and imagery from the Import group.")
 	add_child(_hint)
 
 	_tree = Tree.new()
@@ -156,7 +170,7 @@ func _ready() -> void:
 
 	_menu = PopupMenu.new()
 	_menu.name = "ContextMenu"
-	_menu.add_item(REMOVE_ITEM_TEXT, 0)
+	_menu.add_item(tr("Remove from project…"), 0)
 	_menu.id_pressed.connect(_on_menu_id_pressed)
 	add_child(_menu)
 
@@ -193,7 +207,7 @@ func _add_opacity_row() -> void:
 	add_child(row)
 	var label := Label.new()
 	label.name = "TerrainOpacityLabel"
-	label.text = OPACITY_TEXT
+	label.text = tr("Terrain opacity")
 	row.add_child(label)
 	_opacity_slider = HSlider.new()
 	_opacity_slider.name = "TerrainOpacity"
@@ -202,7 +216,7 @@ func _add_opacity_row() -> void:
 	_opacity_slider.step = OPACITY_STEP_PERCENT
 	_opacity_slider.focus_mode = Control.FOCUS_ALL
 	_opacity_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_opacity_slider.tooltip_text = OPACITY_TEXT
+	_opacity_slider.tooltip_text = tr("Terrain opacity")
 	_opacity_slider.value_changed.connect(_on_opacity_slider_changed)
 	row.add_child(_opacity_slider)
 	_opacity_readout = Label.new()
@@ -219,14 +233,14 @@ func _add_opacity_row() -> void:
 ## The slider's value is a percentage of the layer's opacity. Writing the layer reports a change, which sets the slider back without a signal.
 func _on_opacity_slider_changed(percent: float) -> void:
 	Session.layers().set_opacity(TerrainField.LAYER_ID, percent / 100.0)
-	_opacity_readout.text = "%d %%" % roundi(percent)
+	_opacity_readout.text = tr("%s %%") % Fmt.count(roundi(percent))
 
 
 ## Shows the Terrain layer's opacity on the slider, whoever changed it (the slider, the restore at start, a test).
 func _sync_opacity_slider() -> void:
 	var percent := roundf(Session.layers().opacity(TerrainField.LAYER_ID) * 100.0)
 	_opacity_slider.set_value_no_signal(percent)
-	_opacity_readout.text = "%d %%" % roundi(percent)
+	_opacity_readout.text = tr("%s %%") % Fmt.count(roundi(percent))
 
 
 func tree() -> Tree:
@@ -347,13 +361,13 @@ func _fill_menu(source: Dictionary, detail: Dictionary, changes: Dictionary) -> 
 	var kind := String(source.get("kind", ""))
 	var source_id := String(source.get("id", ""))
 	_menu.clear()
-	_menu.add_item(REMOVE_ITEM_TEXT, REMOVE_ID)
+	_menu.add_item(tr("Remove from project…"), REMOVE_ID)
 	if kind != "imagery" and not detail.is_empty():
-		_menu.add_item(REIMPORT_ITEM_TEXT, REIMPORT_ID)
-	_menu.add_item(CHANGES_ITEM_TEXT, CHANGES_ID)
+		_menu.add_item(tr("Re-import…"), REIMPORT_ID)
+	_menu.add_item(tr("Changes…"), CHANGES_ID)
 	_menu.set_item_disabled(_menu.get_item_index(CHANGES_ID), changes.is_empty())
 	if CONTEXT_KINDS.has(kind):
-		_menu.add_item(HIDDEN_ITEM_TEXT, HIDDEN_ID)
+		_menu.add_item(tr("Hidden objects…"), HIDDEN_ID)
 		_menu.set_item_disabled(_menu.get_item_index(HIDDEN_ID), _hidden_count(source_id) == 0)
 
 
@@ -454,7 +468,7 @@ func _settled() -> void:
 	if waiting.is_empty():
 		_clear_status()
 	else:
-		_show_status(String(UPDATING_TEXT.get(waiting, "")))
+		_show_status(String(updating_text().get(waiting, "")))
 	set_process(not _pending.is_empty())
 	_queue_rebuild()
 
@@ -493,8 +507,8 @@ func _on_backend_error(_code: String, message: String) -> void:
 
 func _failure_sentence(source_name: String) -> String:
 	if _last_error.is_empty():
-		return "Could not change “%s”. Try again." % source_name
-	return "Could not change “%s”: %s" % [source_name, _last_error]
+		return tr("Could not change “%s”. Try again.") % source_name
+	return tr("Could not change “%s”: %s") % [source_name, _last_error]
 
 
 ## The revision the eyes of `kind` start from, read from the bound terrain field (-1 unbound).
@@ -669,12 +683,12 @@ func _add_group(root: TreeItem, layer: Dictionary, alignments: Array[Dictionary]
 	var group_id := String(layer.get("layer_id", ""))
 	var shown := bool(layer.get("visible", true))
 	var group := _tree.create_item(root)
-	group.set_text(0, String(layer.get("name", group_id)))
+	group.set_text(0, layer_title(group_id, String(layer.get("name", group_id))))
 	group.set_metadata(0, {"kind": ROW_LAYER, "id": group_id})
 	group.set_selectable(0, true)
 	group.collapsed = bool(_collapsed.get(group_id, false))
-	if GROUP_TOOLTIPS.has(group_id):
-		group.set_tooltip_text(0, String(GROUP_TOOLTIPS[group_id]))
+	if group_tooltips().has(group_id):
+		group.set_tooltip_text(0, String(group_tooltips()[group_id]))
 	if has_theme_font(GROUP_FONT_TOKEN, &"LayersPanel"):
 		group.set_custom_font(0, get_theme_font(GROUP_FONT_TOKEN, &"LayersPanel"))
 	_add_eye(group, shown, false)
@@ -690,17 +704,17 @@ func _add_group(root: TreeItem, layer: Dictionary, alignments: Array[Dictionary]
 func _add_alignment(group: TreeItem, alignment: Dictionary, index: int, group_hidden: bool) -> void:
 	var item := _tree.create_item(group)
 	var alignment_name := String(alignment.get("name", "")).strip_edges()
-	var text := alignment_name if not alignment_name.is_empty() else UNNAMED_ALIGNMENT
+	var text := alignment_name if not alignment_name.is_empty() else tr("Unnamed alignment")
 	item.set_text(0, text)
 	item.set_metadata(0, {"kind": ROW_ALIGNMENT, "id": String(alignment.get("alignment_id", ""))})
 	item.set_selectable(0, true)
-	var span := "%s – %s · %.2f m" % [
-		ProfilePanel.format_km(float(alignment.get("station_start", 0.0))),
-		ProfilePanel.format_km(float(alignment.get("station_end", 0.0))),
-		float(alignment.get("length", 0.0)),
+	var span := tr("%s – %s · %s m") % [
+		Fmt.station(float(alignment.get("station_start", 0.0))),
+		Fmt.station(float(alignment.get("station_end", 0.0))),
+		Fmt.number(float(alignment.get("length", 0.0)), 2),
 	]
 	if index > 0:
-		item.set_tooltip_text(0, "\n".join([text, span, UNDRAWN_TOOLTIP]))
+		item.set_tooltip_text(0, "\n".join([text, span, tr("Not drawn: the view draws the project's first alignment.")]))
 		item.set_custom_color(0, _colour(&"dimmed"))
 	else:
 		item.set_tooltip_text(0, "\n".join([text, span]))
@@ -718,13 +732,13 @@ func _add_source(group: TreeItem, source: Dictionary, group_hidden: bool) -> voi
 	var text := String(source.get("name", ""))
 	# An unavailable source shows the word in place of its feature count, in column 1, so the name is the part that truncates (fix round 1).
 	if not available:
-		item.set_text(1, UNAVAILABLE_WORD)
+		item.set_text(1, tr("unavailable"))
 		item.set_custom_color(1, _colour(&"dimmed"))
 		_tree.set_column_custom_minimum_width(1, _unavailable_word_width())
 	if context and available:
-		text = "%s · %s" % [text, _feature_count_text(int(source.get("object_count", 0)))]
+		text = tr("%s · %s") % [text, _feature_count_text(int(source.get("object_count", 0)))]
 	elif bool(source.get("surface_model", false)):
-		text += SURFACE_MODEL_SUFFIX
+		text += tr(" · surface model")
 	item.set_text(0, text)
 	item.set_metadata(0, {"kind": ROW_SOURCE, "id": source_id})
 	item.set_selectable(0, true)
@@ -749,18 +763,18 @@ func _source_tooltip(source: Dictionary) -> String:
 	if CONTEXT_KINDS.has(kind):
 		lines.append(_feature_count_text(int(source.get("object_count", 0))))
 	if bool(source.get("surface_model", false)):
-		lines.append(SURFACE_MODEL_LINE)
+		lines.append(tr("Surface model"))
 	var resolution: Variant = source.get("resolution_m")
 	if kind == "terrain" and resolution != null:
-		lines.append(RESOLUTION_FORMAT % float(resolution))
+		lines.append(tr("Resolution %s m") % Fmt.number(float(resolution), 2))
 	var snapshot := Session.snapshot_date_text(source)
 	if not snapshot.is_empty():
-		lines.append("%s (%s)" % [snapshot, Session.snapshot_time_text(source)])
+		lines.append(tr("%s (%s)") % [snapshot, Session.snapshot_time_text(source)])
 	if not bool(source.get("shown", true)):
-		lines.append(String(HIDDEN_TOOLTIP.get(kind, "Hidden")))
+		lines.append(String(hidden_tooltips().get(kind, "Hidden")))
 	if not bool(source.get("available", true)):
 		var reason: Variant = source.get("unavailable_reason")
-		lines.append(String(reason) if reason is String and not String(reason).is_empty() else UNAVAILABLE_TOOLTIP)
+		lines.append(String(reason) if reason is String and not String(reason).is_empty() else tr("Its files are not in this project file. Import it again to use it."))
 	return "\n".join(lines)
 
 
@@ -771,13 +785,13 @@ func _context_layer_of(group_id: String, sources: Array[Dictionary]) -> Dictiona
 		return {}
 	for source: Dictionary in sources:
 		if String(source.get("kind", "")) == group_id:
-			return {"layer_id": group_id, "name": String(CONTEXT_TITLES[group_id]), "visible": Session.layers().is_visible(group_id)}
+			return {"layer_id": group_id, "name": String(context_titles()[group_id]), "visible": Session.layers().is_visible(group_id)}
 	return {}
 
 
 ## A feature count, singular for one feature: "1 feature", "3 features".
 func _feature_count_text(features: int) -> String:
-	return "%d %s" % [features, "feature" if features == 1 else "features"]
+	return tr_n("%s feature", "%s features", features) % Fmt.count(features)
 
 
 ## The eye of a row: the open or closed icon for `shown`, in the tree's text colour when enabled. A disabled eye draws its icon
@@ -785,7 +799,7 @@ func _feature_count_text(features: int) -> String:
 ## `tooltip` when one is given, and otherwise the Hide or Show text.
 func _add_eye(item: TreeItem, shown: bool, disabled: bool, tooltip: String = "") -> void:
 	var icon_name := ICON_OPEN if shown else ICON_CLOSED
-	var hint := tooltip if not tooltip.is_empty() else (HIDE_TEXT if shown else SHOW_TEXT)
+	var hint := tooltip if not tooltip.is_empty() else (tr("Hide") if shown else tr("Show"))
 	if disabled:
 		item.add_button(0, _dimmed_icon(icon_name, _colour(&"dimmed")), EYE_BUTTON_ID, true, hint)
 		return
@@ -837,7 +851,7 @@ func _sync_selection_highlight() -> void:
 func _unavailable_word_width() -> int:
 	var font := _tree.get_theme_font(&"font")
 	var font_size := _tree.get_theme_font_size(&"font_size")
-	return ceili(font.get_string_size(UNAVAILABLE_WORD, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x) + UNAVAILABLE_WORD_PAD_PX
+	return ceili(font.get_string_size(tr("unavailable"), HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x) + UNAVAILABLE_WORD_PAD_PX
 
 
 func _colour(token: StringName) -> Color:

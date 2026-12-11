@@ -28,6 +28,9 @@ jobs:
       - run: uv run pytest -q
       - run: uv run python ../tools/gen_protocol_docs.py --check
       - run: uv run python ../tools/check_deps.py
+      - run: uv run python ../tools/check_strings.py
+      - run: uv run python ../tools/extract_strings.py
+      - run: test -z "$(git status --porcelain -- ../client/locale/coypu.pot)"
 
   client:
     name: client (Godot headless gdUnit4 tests, ${{ matrix.os }})

@@ -13,7 +13,6 @@ signal fly_to_requested(target: Dictionary)
 ## does not reach the 3D view by itself; the shell sends the event to the camera manager, the view's own path.
 signal follow_requested(event: InputEvent)
 
-const OK_TEXT := "Close"
 const OK_ROW_RESERVE_PX := 52.0
 const TITLE_BAR_PX := 36.0
 const WIDTH_PX := 420
@@ -22,15 +21,6 @@ const HEIGHT_SHARE := 0.6
 const FOLLOW_ACTION := &"camera_follow_train"
 const KEY_MAX_CHARS := 40
 const ELLIPSIS := "…"
-const YOUR_CHANGE_TEXT := " · your change"
-const TRUNCATED_TEXT := "List truncated at 2 000"
-const ORPHANED_CAPTION := "Your changes to removed objects"
-const ORPHANED_MORE_FORMAT := "%s more of your changes were on removed objects and were dropped with them."
-const ORPHANED_ONE_FORMAT := "%s of your changes were on removed objects and were dropped with them."
-const NO_ANCHOR_TEXT := "Its position is not known: it was found removed when the project was opened."
-const TITLE_FORMAT := "Changes in “%s”"
-const SUMMARY_FORMAT := "%s added, %s changed, %s removed, %s unchanged"
-const TAB_TITLES: Array[String] = ["Added", "Changed", "Removed"]
 const TAB_MODES: Array[String] = ["added", "changed", "removed"]
 const MIN_SIZE := Vector2i(420, 160)
 ## The content's margins inside the AcceptDialog's child, on each side.
@@ -67,12 +57,12 @@ var _obstacles: Array[Rect2] = []
 
 func _init() -> void:
 	name = "ChangeReportDialog"
-	title = "Changes"
+	title = tr("Changes")
 	visible = false
 	exclusive = false
 	dialog_hide_on_ok = true
 	dialog_close_on_escape = true
-	ok_button_text = OK_TEXT
+	ok_button_text = tr("Close")
 	# The window keeps the size the placement gives it; AcceptDialog would otherwise grow it to fit its own children.
 	wrap_controls = false
 
@@ -101,13 +91,14 @@ func _ready() -> void:
 	# The window fits the tallest page, not the page in front, so a tab switch never moves Close (T-156 B1, fix round 7).
 	_tabs.use_hidden_tabs_for_min_size = true
 	column.add_child(_tabs)
-	for index in TAB_TITLES.size():
+	var titles := [tr("Added"), tr("Changed"), tr("Removed")]
+	for index in titles.size():
 		var list := ItemList.new()
-		list.name = TAB_TITLES[index]
 		list.custom_minimum_size = Vector2(0.0, LIST_MIN_HEIGHT_PX)
 		list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		list.item_activated.connect(_on_item_activated.bind(index))
 		_tabs.add_child(list)
+		_tabs.set_tab_title(index, titles[index])
 		_lists.append(list)
 	_tabs.tab_changed.connect(_on_tab_changed)
 
@@ -117,7 +108,7 @@ func _ready() -> void:
 	column.add_child(_truncation_row)
 	_truncated = Label.new()
 	_truncated.name = "Truncated"
-	_truncated.text = TRUNCATED_TEXT
+	_truncated.text = tr("List truncated at %s") % Fmt.count(2000, true)
 	_truncated.visible = false
 	_truncated.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_truncation_row.add_child(_truncated)
@@ -133,7 +124,7 @@ func _ready() -> void:
 	_orphan_scroll.add_child(_orphaned)
 	var caption := Label.new()
 	caption.name = "Caption"
-	caption.text = ORPHANED_CAPTION
+	caption.text = tr("Your changes to removed objects")
 	_orphaned.add_child(caption)
 	_fill_title("")
 
@@ -226,23 +217,12 @@ func activate_item(tab: int, index: int) -> void:
 
 ## The summary line of a report: "12 added, 3 changed, 1 removed, 2 140 unchanged", with the counts grouped by thousands.
 static func summary_line(report: Dictionary) -> String:
-	return SUMMARY_FORMAT % [
-		grouped(int(report.get("added_count", 0))),
-		grouped(int(report.get("changed_count", 0))),
-		grouped(int(report.get("removed_count", 0))),
-		grouped(int(report.get("unchanged_count", 0))),
+	return TranslationServer.translate("%s added, %s changed, %s removed, %s unchanged") % [
+		Fmt.count(int(report.get("added_count", 0)), true),
+		Fmt.count(int(report.get("changed_count", 0)), true),
+		Fmt.count(int(report.get("removed_count", 0)), true),
+		Fmt.count(int(report.get("unchanged_count", 0)), true),
 	]
-
-
-## A count with a space between each group of three digits: "2140" is "2 140".
-static func grouped(count: int) -> String:
-	var digits := str(absi(count))
-	var text := ""
-	for index in digits.length():
-		if index > 0 and (digits.length() - index) % 3 == 0:
-			text += " "
-		text += digits[index]
-	return "-" + text if count < 0 else text
 
 
 ## A key, cut to 40 characters and an ellipsis when it is longer.
@@ -257,9 +237,9 @@ static func cut_key(key: String) -> String:
 static func item_label(item: Dictionary, overridden: bool) -> String:
 	var key := cut_key(String(item.get("key", "")))
 	var subclass: Variant = item.get("subclass")
-	var text := key if subclass == null or String(subclass).is_empty() else "%s · %s" % [String(subclass), key]
+	var text := key if subclass == null or String(subclass).is_empty() else TranslationServer.translate("%s · %s") % [String(subclass), key]
 	if overridden:
-		text += YOUR_CHANGE_TEXT
+		text = TranslationServer.translate("%s · your change") % text
 	return text
 
 
@@ -267,7 +247,7 @@ static func item_label(item: Dictionary, overridden: bool) -> String:
 static func item_tooltip_text(item: Dictionary) -> String:
 	var key := String(item.get("key", ""))
 	if anchor_of(item) == null:
-		return "%s\n%s" % [key, NO_ANCHOR_TEXT]
+		return "%s\n%s" % [key, TranslationServer.translate("Its position is not known: it was found removed when the project was opened.")]
 	return key
 
 
@@ -285,23 +265,32 @@ static func anchor_of(item: Dictionary) -> Variant:
 static func orphan_text(override: Dictionary) -> String:
 	var parts := PackedStringArray()
 	if bool(override.get("hidden", false)):
-		parts.append("hidden")
+		parts.append(TranslationServer.translate("hidden"))
 	var height: Variant = override.get("height_m")
 	if height != null:
-		parts.append("height %.1f m" % float(height))
+		parts.append(TranslationServer.translate("height %s") % Fmt.length_m(float(height), 1))
 	var what := ", ".join(parts) if not parts.is_empty() else "a note"
 	var note := String(override.get("note", "")).strip_edges()
-	var label := note if not note.is_empty() else "Object %s" % String(override.get("object_id", "")).substr(0, ID_PREFIX_LENGTH)
-	return "%s · %s" % [what, label]
+	var label := note if not note.is_empty() else TranslationServer.translate("Object %s") % String(override.get("object_id", "")).substr(0, ID_PREFIX_LENGTH)
+	return TranslationServer.translate("%s · %s") % [what, label]
 
 
 func _fill_title(source_name: String) -> void:
-	_report_title = TITLE_FORMAT % source_name if not source_name.is_empty() else "Changes"
+	_report_title = tr("Changes in “%s”") % source_name if not source_name.is_empty() else tr("Changes")
 	title = _report_title
 
 
 func _tab_title(tab: int, count: int) -> String:
-	return "%s (%s)" % [TAB_TITLES[tab], grouped(count)]
+	return tr("%s (%s)") % [_tab_name(tab), Fmt.count(count, true)]
+
+
+static func _tab_name(tab: int) -> String:
+	match tab:
+		0:
+			return TranslationServer.translate("Added")
+		1:
+			return TranslationServer.translate("Changed")
+	return TranslationServer.translate("Removed")
 
 
 func _items_of(report: Dictionary, mode: String) -> Array:
@@ -356,9 +345,9 @@ func _show_orphans(report: Dictionary, overrides: Array[Dictionary], overrides_k
 				_orphan_lines.append(orphan_text(by_id[String(object_id)]))
 				shown += 1
 	if shown == 0:
-		_orphan_lines.append(ORPHANED_ONE_FORMAT % grouped(count))
+		_orphan_lines.append(tr("%s of your changes were on removed objects and were dropped with them.") % Fmt.count(count, true))
 	elif count > shown:
-		_orphan_lines.append(ORPHANED_MORE_FORMAT % grouped(count - shown))
+		_orphan_lines.append(tr("%s more of your changes were on removed objects and were dropped with them.") % Fmt.count(count - shown, true))
 	for line: String in _orphan_lines:
 		var label := Label.new()
 		label.name = "Orphan"

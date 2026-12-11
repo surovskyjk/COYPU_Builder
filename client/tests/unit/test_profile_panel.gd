@@ -237,8 +237,8 @@ func test_readout_interpolates_between_rows() -> void:
 	assert_float(quarter["difference"]).is_equal_approx(1.4, 1e-9)
 	var at_row := ProfilePanel.readout_at(profile, 20.0)
 	assert_float(at_row["rail_h"]).is_equal_approx(110.0, 1e-9)
-	assert_str(ProfilePanel.format_difference(17.36)).is_equal("+17.36 m")
-	assert_str(ProfilePanel.format_km(13000.0)).is_equal("km 13.000")
+	assert_str(ProfilePanel.signed_length_text(17.36)).is_equal("+17.36 m")
+	assert_str(Fmt.station(13000.0)).is_equal("km 13.000")
 
 
 func test_no_ground_rows_read_no_ground_and_are_not_drawn_as_ground() -> void:
@@ -404,7 +404,7 @@ func test_no_alignment_and_no_terrain_messages() -> void:
 	var panel := _make_panel()
 	await get_tree().process_frame
 	assert_int(panel.state()).is_equal(ProfilePanel.State.NO_ALIGNMENT)
-	assert_str(panel.status_label().text).is_equal(ProfilePanel.NO_ALIGNMENT_TEXT)
+	assert_str(panel.status_label().text).is_equal("Import an alignment to see its ground profile")
 	assert_bool(panel.retry_button().visible).is_false()
 
 	_reply = "all_no_ground"
@@ -412,7 +412,7 @@ func test_no_alignment_and_no_terrain_messages() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	assert_int(panel.state()).is_equal(ProfilePanel.State.READY)
-	assert_str(panel.status_label().text).is_equal(ProfilePanel.NO_TERRAIN_TEXT)
+	assert_str(panel.status_label().text).is_equal("No terrain covers this alignment — import terrain to see the ground")
 	assert_bool(panel.status_label().visible).is_true()
 
 	# T-137 Part C, review item 6: a line that only a surface model covers says so, with the model's name, and not "no terrain".
@@ -462,7 +462,7 @@ func test_a_failed_fetch_shows_the_error_and_a_retry() -> void:
 	await get_tree().process_frame
 	assert_int(panel.state()).is_equal(ProfilePanel.State.FAILED)
 	assert_bool(panel.retry_button().visible).is_true()
-	assert_bool(panel.status_label().text.begins_with(ProfilePanel.FAILED_TEXT)).is_true()
+	assert_bool(panel.status_label().text.begins_with("The ground profile could not be computed")).is_true()
 	assert_bool(panel.status_label().text.contains("work budget")).is_true()
 	assert_bool(Session.ground_profile_error().contains("work budget")).is_true()
 
@@ -679,7 +679,7 @@ func _check_readout_clearance(window_size: Vector2, min_plot_h: float) -> void:
 		var plot := panel.plot_rect()
 		assert_float(plot.size.y).append_failure_message("%s: the drawing is %f px tall" % [preset_id, plot.size.y]).is_greater_equal(min_plot_h)
 	var third: Control = panel.legend_items()[2]
-	assert_str(third.tooltip_text).is_equal(ProfilePanel.LEGEND_NO_GROUND_TOOLTIP)
+	assert_str(third.tooltip_text).is_equal("No ground data, e.g. water under a bridge")
 	assert_str((third.get_child(1) as Label).text).is_equal("No ground data")
 	shell.select_bottom_tab(&"timeline")
 
@@ -906,8 +906,8 @@ func test_the_metre_unit_does_not_touch_the_top_tick() -> void:
 
 ## Decision 9: the difference reads with a true minus sign.
 func test_the_difference_reads_with_a_true_minus() -> void:
-	assert_str(ProfilePanel.format_difference(-0.4)).is_equal("−0.40 m")
-	assert_str(ProfilePanel.format_difference(17.36)).is_equal("+17.36 m")
+	assert_str(ProfilePanel.signed_length_text(-0.4)).is_equal("−0.40 m")
+	assert_str(ProfilePanel.signed_length_text(17.36)).is_equal("+17.36 m")
 	var profile := _profile()
 	profile["ground_h"] = PackedFloat64Array([174.6, 192.0, NAN, 190.0, 190.0])
 	var panel := _make_panel()
@@ -1011,7 +1011,7 @@ func test_a_span_label_too_wide_for_its_span_is_placed_beside_it() -> void:
 	var texts := panel.drawn_texts()
 	var found := 0
 	for k in strings.size():
-		if strings[k] == ProfilePanel.NO_GROUND_LABEL:
+		if strings[k] == "no ground data (e.g. water)":
 			found += 1
 			var global := Rect2(origin + texts[k].position, texts[k].size)
 			assert_bool(global.intersects(readout)).append_failure_message("the no-ground label runs into the readout column").is_false()
@@ -1033,7 +1033,7 @@ func test_each_no_ground_label_sits_on_a_plate() -> void:
 	var plates := panel.drawn_plates()
 	var found := 0
 	for k in strings.size():
-		if strings[k] == ProfilePanel.NO_GROUND_LABEL:
+		if strings[k] == "no ground data (e.g. water)":
 			found += 1
 			var covered := false
 			for plate: Rect2 in plates:
@@ -1175,7 +1175,7 @@ func test_the_shading_is_drawn_over_the_sampled_rows() -> void:
 
 
 func _surface_only_text(model: String) -> String:
-	return ProfilePanel.SURFACE_ONLY_TEXT % model
+	return "Only a surface model covers this alignment (%s) — import bare-ground terrain for cut and fill" % model
 
 
 ## T-137 Part C, review item 6: a line with no bare ground says which surface model covers it, or "no terrain" when none does.
@@ -1189,13 +1189,13 @@ func test_the_status_of_a_line_without_bare_ground_names_the_model_or_says_no_te
 	none["source"] = PackedByteArray([255, 255, 255, 255, 255])
 	panel.show_profile(none, _ALIGNMENT)
 	await get_tree().process_frame
-	assert_str(panel.status_label().text).is_equal(ProfilePanel.NO_TERRAIN_TEXT)
-	assert_bool(panel.drawn_strings().has(ProfilePanel.NO_GROUND_LABEL)).append_failure_message("the whole line is hatched").is_false()
+	assert_str(panel.status_label().text).is_equal("No terrain covers this alignment — import terrain to see the ground")
+	assert_bool(panel.drawn_strings().has("no ground data (e.g. water)")).append_failure_message("the whole line is hatched").is_false()
 
 	panel.show_profile(_surface_only_profile(), _ALIGNMENT)
 	await get_tree().process_frame
 	assert_str(panel.status_label().text).is_equal(_surface_only_text("Copernicus GLO-30"))
-	assert_bool(panel.drawn_strings().has(ProfilePanel.NO_GROUND_LABEL)).append_failure_message("the surface-only line is hatched").is_false()
+	assert_bool(panel.drawn_strings().has("no ground data (e.g. water)")).append_failure_message("the surface-only line is hatched").is_false()
 
 	var mixed := _surface_only_profile()
 	mixed["flags"] = PackedByteArray([1, 9, 1, 9, 9])
@@ -1203,7 +1203,7 @@ func test_the_status_of_a_line_without_bare_ground_names_the_model_or_says_no_te
 	panel.show_profile(mixed, _ALIGNMENT)
 	await get_tree().process_frame
 	assert_str(panel.status_label().text).append_failure_message("a mixed 1 and 9 line").is_equal(_surface_only_text("Copernicus GLO-30"))
-	assert_bool(panel.drawn_strings().has(ProfilePanel.NO_GROUND_LABEL)).append_failure_message("the mixed line is hatched").is_false()
+	assert_bool(panel.drawn_strings().has("no ground data (e.g. water)")).append_failure_message("the mixed line is hatched").is_false()
 
 	# With some bare ground the status is empty, and a span of no ground beside it is hatched and labelled.
 	panel.show_profile(_wide_profile(1800, 100, 120), _ALIGNMENT)
@@ -1212,7 +1212,7 @@ func test_the_status_of_a_line_without_bare_ground_names_the_model_or_says_no_te
 	await get_tree().process_frame
 	await get_tree().process_frame
 	assert_str(panel.status_label().text).is_equal("")
-	assert_bool(panel.drawn_strings().has(ProfilePanel.NO_GROUND_LABEL)).append_failure_message("a partial span is not hatched").is_true()
+	assert_bool(panel.drawn_strings().has("no ground data (e.g. water)")).append_failure_message("a partial span is not hatched").is_true()
 
 
 ## T-137 Part C, review item 7: on a row with no bare ground the cut and the fill read a dash, not 0.0 m².

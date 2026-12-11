@@ -259,7 +259,7 @@ func test_no_crs_report_keeps_import_disabled_until_a_crs_is_chosen() -> void:
 	await dialog.go_next()
 	assert_int(dialog.step()).is_equal(ImportDialog.STEP_INSPECT)
 	assert_array(Array(dialog.report_texts())).append_failure_message("the no-CRS notice is missing") \
-		.contains([ImportDialog.NO_CRS_NOTICE])
+		.contains(["No coordinate system declared — choose one in Settings"])
 	await dialog.go_next()
 	assert_int(dialog.step()).is_equal(ImportDialog.STEP_SETTINGS)
 	_assert_disabled_with_reason(dialog, "Choose a coordinate system for this data")
@@ -1285,7 +1285,7 @@ func test_warnings_come_before_the_class_table() -> void:
 	var texts := Array(dialog.report_texts())
 	var table := texts.find("Point class")
 	assert_int(table).append_failure_message("the class table is not in the report").is_greater_equal(0)
-	for line: String in [ImportDialog.NO_CRS_NOTICE, "the CRS record in the header could not be parsed"]:
+	for line: String in ["No coordinate system declared — choose one in Settings", "the CRS record in the header could not be parsed"]:
 		var at := texts.find(line)
 		assert_int(at).append_failure_message("%s is not in the report" % line).is_greater_equal(0)
 		assert_int(at).append_failure_message("%s is below the class table" % line).is_less(table)
@@ -1308,7 +1308,7 @@ func test_no_crs_warning_is_not_repeated_under_the_notice() -> void:
 	assert_int(dialog.step()).is_equal(ImportDialog.STEP_INSPECT)
 
 	var texts := Array(dialog.report_texts())
-	assert_int(texts.count(ImportDialog.NO_CRS_NOTICE)).append_failure_message("the notice is not shown once").is_equal(1)
+	assert_int(texts.count("No coordinate system declared — choose one in Settings")).append_failure_message("the notice is not shown once").is_equal(1)
 	assert_array(texts).append_failure_message("the other warning is missing").contains(["other"])
 	for text: String in texts:
 		assert_bool(text.begins_with(ImportDialog.NO_CRS_WARNING_PREFIX)) \
@@ -1994,7 +1994,7 @@ func _vector_backend(report: IpcEnvelope) -> FakeBackend:
 
 func test_the_three_context_kinds_are_offered_as_kinds_and_as_import_choices() -> void:
 	assert_array(Array(ImportDialog.KIND_CHOICES)).contains_exactly(["terrain", "imagery", "buildings", "vegetation", "water"])
-	assert_array(Array(ImportDialog.KIND_TITLES)).contains_exactly(["Terrain", "Imagery", "Buildings", "Vegetation", "Water"])
+	assert_array(Array(ImportDialog.kind_titles())).contains_exactly(["Terrain", "Imagery", "Buildings", "Vegetation", "Water"])
 	assert_array(Array(ImportDialog.IMPORT_AS_CHOICES)).contains_exactly(["", "terrain", "imagery", "buildings", "vegetation", "water"])
 	var backend := _backend()
 	var dialog := _dialog(backend)
@@ -2076,7 +2076,7 @@ func test_a_reader_of_several_kinds_shows_its_kind_as_text_and_says_where_to_cha
 	assert_bool(dialog.kind_choice().visible).is_false()
 	assert_str(dialog.kind_text().text).is_equal("Water")
 	assert_bool(dialog.kind_text().visible).is_true()
-	assert_str(dialog.kind_note().text).is_equal(ImportDialog.KIND_SEVERAL_READERS_NOTE)
+	assert_str(dialog.kind_note().text).is_equal("This reader takes several kinds. To import these files as another kind, go back to the Source step and choose it under Import as.")
 	assert_bool(dialog.kind_note().visible).is_true()
 
 
@@ -2281,10 +2281,10 @@ func test_a_near_band_or_tree_spacing_out_of_range_blocks_import_with_its_reason
 	var dialog := _dialog(backend)
 	await _to_settings(dialog)
 	_type(dialog.near_band_field(), "1200")
-	_assert_disabled_with_reason(dialog, ImportDialog.NEAR_BAND_REASON)
+	_assert_disabled_with_reason(dialog, "The near band must be from 0 to 1000 m")
 	_type(dialog.near_band_field(), "0")
 	_type(dialog.tree_spacing_field(), "2")
-	_assert_disabled_with_reason(dialog, ImportDialog.TREE_SPACING_REASON)
+	_assert_disabled_with_reason(dialog, "The tree spacing must be from 3 to 30 m")
 	_type(dialog.tree_spacing_field(), "12")
 	assert_float(dialog.settings_snapshot()["near_band_m"]).is_equal(0.0)
 	assert_float(dialog.settings_snapshot()["tree_spacing_m"]).is_equal(12.0)
@@ -2310,10 +2310,10 @@ func test_the_near_band_below_zero_and_the_tree_spacing_above_thirty_block_impor
 	var dialog := _dialog(backend)
 	await _to_settings(dialog)
 	_type(dialog.near_band_field(), "-1")
-	_assert_disabled_with_reason(dialog, ImportDialog.NEAR_BAND_REASON)
+	_assert_disabled_with_reason(dialog, "The near band must be from 0 to 1000 m")
 	_type(dialog.near_band_field(), "0")
 	_type(dialog.tree_spacing_field(), "31")
-	_assert_disabled_with_reason(dialog, ImportDialog.TREE_SPACING_REASON)
+	_assert_disabled_with_reason(dialog, "The tree spacing must be from 3 to 30 m")
 	_type(dialog.tree_spacing_field(), "30")
 	assert_float(dialog.settings_snapshot()["tree_spacing_m"]).is_equal(30.0)
 
@@ -2333,8 +2333,14 @@ func test_the_suggested_vegetation_settings_are_kept_and_the_defaults_are_the_ba
 
 
 func test_the_near_band_hint_is_the_one_the_launch_note_gives() -> void:
-	assert_str(ImportDialog.NEAR_BAND_NOTE).is_equal(
-		"0 turns the near band off. A value below 6 m is widened to the 6 m track clearance.")
+	var backend := _backend()
+	backend.reply("import.inspect", [_vegetation_report()])
+	var dialog := _dialog(backend)
+	await _to_settings(dialog)
+	var shown := PackedStringArray()
+	for label in dialog.near_band_row().find_children("*", "Label", true, false):
+		shown.append((label as Label).text)
+	assert_bool(shown.has("0 turns the near band off. A value below 6 m is widened to the 6 m track clearance.")).is_true()
 
 
 ## Review fix 2 (F1): the near band and the tree spacing share one row of the settings form, side by side, each with its hint under it.
@@ -2559,7 +2565,7 @@ func test_an_online_source_report_gives_no_vector_file_sentence() -> void:
 	dialog.provider_kind_choice().select(2)
 	dialog.provider_kind_choice().item_selected.emit(2)
 	await dialog.go_next()
-	assert_bool(dialog.report_texts().has(ImportDialog.VECTOR_KIND_SENTENCE)).is_false()
+	assert_bool(dialog.report_texts().has("A vector file does not say what it holds. Change this under Import as on the Source step.")).is_false()
 
 
 ## A failed OpenStreetMap request points at the Settings server, the one thing the user can change.
@@ -2587,7 +2593,7 @@ func test_an_osm_run_failure_on_the_settings_page_points_to_the_server() -> void
 	await dialog.go_next()
 	await dialog.go_next()
 	assert_bool(dialog.settings_error_shown()).append_failure_message("the run failure did not reach the Settings page").is_true()
-	assert_str(dialog.error_text()).contains(ImportDialog.OSM_SERVER_HINT)
+	assert_str(dialog.error_text()).contains("Check the server in Settings, under OpenStreetMap server.")
 
 
 ## T-154 C fix 2, nit 7: the hint follows the error with a full stop, unless the error already ends with one.
@@ -2597,9 +2603,9 @@ func test_the_server_hint_follows_a_sentence_with_a_full_stop_unless_it_has_one(
 	dialog.prepare(_one_alignment(0.0, 1000.0))
 	dialog.show_online_sources()
 	dialog.choose_provider("osm-overpass")
-	assert_str(dialog._with_server_hint("the request was refused")).is_equal("the request was refused. " + ImportDialog.OSM_SERVER_HINT)
-	assert_str(dialog._with_server_hint("the request was refused!")).is_equal("the request was refused! " + ImportDialog.OSM_SERVER_HINT)
-	assert_str(dialog._with_server_hint("the request was refused?")).is_equal("the request was refused? " + ImportDialog.OSM_SERVER_HINT)
+	assert_str(dialog._with_server_hint("the request was refused")).is_equal("the request was refused. " + "Check the server in Settings, under OpenStreetMap server.")
+	assert_str(dialog._with_server_hint("the request was refused!")).is_equal("the request was refused! " + "Check the server in Settings, under OpenStreetMap server.")
+	assert_str(dialog._with_server_hint("the request was refused?")).is_equal("the request was refused? " + "Check the server in Settings, under OpenStreetMap server.")
 
 
 ## T-154 C fix 3 (N2): a message that already names Settings gets no second hint, so the Settings pointer is not said twice.
@@ -2611,7 +2617,7 @@ func test_a_message_that_already_names_settings_gets_no_second_hint() -> void:
 	dialog.choose_provider("osm-overpass")
 	var sentence := "Choose another server in Settings."
 	assert_str(dialog._with_server_hint(sentence)).is_equal(sentence)
-	assert_str(dialog._with_server_hint("")).is_equal(ImportDialog.OSM_SERVER_HINT)
+	assert_str(dialog._with_server_hint("")).is_equal("Check the server in Settings, under OpenStreetMap server.")
 
 
 ## T-154 C fix 2 (N3): the inspect sends the clip the user chose on the Source page, and the run sends the same clip. The

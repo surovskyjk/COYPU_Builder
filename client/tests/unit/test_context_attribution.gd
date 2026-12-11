@@ -50,10 +50,10 @@ func _links(shell: UiShell) -> Array:
 
 func test_an_osm_entry_adds_its_attribution_once_and_no_other_entry_does() -> void:
 	var summary := UiShell.attribution_summary([_osm_entry()])
-	assert_str(summary).is_equal(ContextField.OSM_ATTRIBUTION)
+	assert_str(summary).is_equal("© OpenStreetMap contributors")
 	var named := _osm_entry()
-	named["attribution"] = ContextField.OSM_ATTRIBUTION
-	assert_str(UiShell.attribution_summary([named])).is_equal(ContextField.OSM_ATTRIBUTION)
+	named["attribution"] = "© OpenStreetMap contributors"
+	assert_str(UiShell.attribution_summary([named])).is_equal("© OpenStreetMap contributors")
 	assert_str(UiShell.attribution_summary([_plain_entry()])).is_equal("1 data source")
 
 
@@ -75,7 +75,7 @@ func test_the_status_text_names_openstreetmap_when_an_osm_source_is_in_view() ->
 	var shell := await _make_shell()
 	Session.set_context_data_sources([_osm_entry()] as Array[Dictionary])
 	await get_tree().process_frame
-	assert_str(shell.attribution_button().text).contains(ContextField.OSM_ATTRIBUTION)
+	assert_str(shell.attribution_button().text).contains("© OpenStreetMap contributors")
 	shell.close_data_sources()
 
 
@@ -86,7 +86,7 @@ func test_the_popover_offers_the_copyright_link_for_an_osm_source_and_its_press_
 	var links := _links(shell)
 	assert_int(links.size()).is_equal(1)
 	var link := links[0] as LinkButton
-	assert_str(link.text).is_equal(UiShell.OSM_LINK_TEXT)
+	assert_str(link.text).is_equal("OpenStreetMap copyright and licence")
 	assert_str(link.tooltip_text).is_equal(ContextField.OSM_COPYRIGHT_URL)
 	link.pressed.emit()
 	assert_array(_opened).is_equal([ContextField.OSM_COPYRIGHT_URL])
@@ -95,7 +95,7 @@ func test_the_popover_offers_the_copyright_link_for_an_osm_source_and_its_press_
 
 ## F08: the status text is the literal credit the licence asks for, not whatever the constant is set to.
 func test_the_osm_credit_is_the_literal_openstreetmap_text() -> void:
-	assert_str(ContextField.OSM_ATTRIBUTION).is_equal("© OpenStreetMap contributors")
+	assert_str(ContextField.osm_attribution()).is_equal("© OpenStreetMap contributors")
 
 
 ## U04: only the exact copyright constant gives a link. Another URL on an entry gives no link, however it is written.
@@ -111,7 +111,7 @@ func test_the_popover_shows_the_link_only_for_the_copyright_constant() -> void:
 
 ## S3: an OpenStreetMap entry with no attribution text of its own shows the status bar's credit, not the "no attribution" line.
 func test_an_osm_entry_without_its_own_text_shows_the_osm_credit_in_the_popover() -> void:
-	assert_str(UiShell.popover_text(_osm_entry())).is_equal(ContextField.OSM_ATTRIBUTION)
+	assert_str(UiShell.popover_text(_osm_entry())).is_equal("© OpenStreetMap contributors")
 	assert_str(UiShell.popover_text(_plain_entry())).is_equal("")
 	var own := _osm_entry()
 	own["attribution"] = "Own text"
@@ -122,8 +122,8 @@ func test_an_osm_entry_without_its_own_text_shows_the_osm_credit_in_the_popover(
 	var texts: Array = []
 	for label: Label in shell.data_sources_popover().find_children("*", "Label", true, false):
 		texts.append(label.text)
-	assert_bool(texts.has(ContextField.OSM_ATTRIBUTION)).is_true()
-	assert_bool(texts.has(UiShell.NO_ATTRIBUTION_TEXT)).is_false()
+	assert_bool(texts.has("© OpenStreetMap contributors")).is_true()
+	assert_bool(texts.has("No attribution recorded for this file.")).is_false()
 	shell.close_data_sources()
 
 
@@ -147,9 +147,24 @@ static func _named(id: String, kind: String, name: String) -> Dictionary:
 
 ## S4: the popover texts name every kind of source in view.
 func test_the_popover_texts_name_terrain_imagery_buildings_vegetation_and_water() -> void:
-	assert_str(UiShell.POPOVER_INTRO).is_equal("Where the terrain, imagery, buildings, vegetation and water on screen come from.")
-	assert_str(UiShell.POPOVER_EMPTY).is_equal("Nothing imported is shown, so there are no sources to list.")
-	assert_str(UiShell.SOURCES_TOOLTIP).is_equal("Click to see where the terrain, imagery, buildings, vegetation and water come from.")
+	var shell := await _make_shell()
+	Session.set_context_data_sources([] as Array[Dictionary])
+	await get_tree().process_frame
+	var hints := PackedStringArray()
+	for label in shell.data_sources_popover().find_children("*", "Label", true, false):
+		hints.append((label as Label).text)
+	assert_bool(hints.has("Where the terrain, imagery, buildings, vegetation and water on screen come from.")).is_true()
+	assert_bool(shell.popover_texts().has("Nothing imported is shown, so there are no sources to list.")).is_true()
+	Session.set_context_data_sources([_osm_entry()] as Array[Dictionary])
+	await get_tree().process_frame
+	var tooltips := PackedStringArray()
+	for node in shell.status_bar().find_children("*", "Control", true, false):
+		tooltips.append((node as Control).tooltip_text)
+	var shows_click := false
+	for tip in tooltips:
+		shows_click = shows_click or tip.contains("Click to see where the terrain, imagery, buildings, vegetation and water come from.")
+	assert_bool(shows_click).is_true()
+	shell.close_data_sources()
 
 
 static func _lin(value: float) -> float:

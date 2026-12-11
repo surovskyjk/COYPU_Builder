@@ -172,36 +172,36 @@ func _key(keycode: Key, shift: bool = false, ctrl: bool = false, pressed: bool =
 # --- the readout's formats ---------------------------------------------------------------------------------------------
 
 func test_time_formats_below_and_above_one_hour() -> void:
-	assert_str(TimelineBar.format_time(0.0)).is_equal("0:00.0")
-	assert_str(TimelineBar.format_time(2.5)).is_equal("0:02.5")
-	assert_str(TimelineBar.format_time(65.3)).is_equal("1:05.3")
-	assert_str(TimelineBar.format_time(599.9)).is_equal("9:59.9")
-	assert_str(TimelineBar.format_time(3599.9)).is_equal("59:59.9")
-	assert_str(TimelineBar.format_time(3600.0)).is_equal("1:00:00")
-	assert_str(TimelineBar.format_time(3723.4)).is_equal("1:02:03")
+	assert_str(Fmt.duration(0.0)).is_equal("0:00.0")
+	assert_str(Fmt.duration(2.5)).is_equal("0:02.5")
+	assert_str(Fmt.duration(65.3)).is_equal("1:05.3")
+	assert_str(Fmt.duration(599.9)).is_equal("9:59.9")
+	assert_str(Fmt.duration(3599.9)).is_equal("59:59.9")
+	assert_str(Fmt.duration(3600.0)).is_equal("1:00:00")
+	assert_str(Fmt.duration(3723.4)).is_equal("1:02:03")
 
 
 func test_tick_labels_are_minutes_and_seconds() -> void:
-	assert_str(TimelineBar.format_tick(0.0)).is_equal("0:00")
-	assert_str(TimelineBar.format_tick(65.0)).is_equal("1:05")
-	assert_str(TimelineBar.format_tick(3725.0)).is_equal("1:02:05")
+	assert_str(Fmt.duration(0.0, true)).is_equal("0:00")
+	assert_str(Fmt.duration(65.0, true)).is_equal("1:05")
+	assert_str(Fmt.duration(3725.0, true)).is_equal("1:02:05")
 
 
 func test_rates_read_as_the_menu_shows_them() -> void:
-	assert_str(TimelineBar.format_rate(0.25)).is_equal("0.25×")
-	assert_str(TimelineBar.format_rate(0.5)).is_equal("0.5×")
-	assert_str(TimelineBar.format_rate(1.0)).is_equal("1×")
-	assert_str(TimelineBar.format_rate(16.0)).is_equal("16×")
+	assert_str(TimelineBar.rate_text(0.25)).is_equal("0.25×")
+	assert_str(TimelineBar.rate_text(0.5)).is_equal("0.5×")
+	assert_str(TimelineBar.rate_text(1.0)).is_equal("1×")
+	assert_str(TimelineBar.rate_text(16.0)).is_equal("16×")
 
 
 func test_speed_is_shown_in_km_per_hour_with_one_decimal() -> void:
-	assert_str(TimelineBar.format_speed(20.11)).is_equal("72.4 km/h")
-	assert_str(TimelineBar.format_speed(0.0)).is_equal("0.0 km/h")
+	assert_str(Fmt.speed_kmh(20.11)).is_equal("72.4 km/h")
+	assert_str(Fmt.speed_kmh(0.0)).is_equal("0.0 km/h")
 
 
 func test_dwell_and_the_stop_tooltip() -> void:
-	assert_str(TimelineBar.format_dwell(30.0)).is_equal("30 s")
-	assert_str(TimelineBar.format_dwell(2.5)).is_equal("2.5 s")
+	assert_str(TimelineBar.dwell_text(30.0)).is_equal("30 s")
+	assert_str(TimelineBar.dwell_text(2.5)).is_equal("2.5 s")
 	var named := {"station_m": 13000.0, "dwell_s": 30.0, "name": "Kralupy nad Vltavou"}
 	assert_str(TimelineBar.stop_text(named)).is_equal("Kralupy nad Vltavou — km 13.000, dwell 30 s")
 	var unnamed := {"station_m": 13000.0, "dwell_s": 30.0, "name": ""}

@@ -172,7 +172,7 @@ func request(
 	if pending["resolved"]:
 		return pending["envelope"]
 	return _error_envelope(
-		request_id, method, "E_TIMEOUT", "no reply to '%s' within %.1fs" % [method, timeout_sec]
+		request_id, method, "E_TIMEOUT", "no reply to '%s' within %ss" % [method, Fmt.number(timeout_sec, 1)]
 	)
 
 

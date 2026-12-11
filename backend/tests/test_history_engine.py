@@ -536,6 +536,7 @@ async def test_a_saved_file_is_in_rollback_journal_mode_and_leaves_no_wal_compan
 
 
 async def test_the_journal_origin_is_mcp_for_the_mcp_connection_and_app_otherwise(server_url, edit_file):
+    pytest.importorskip("mcp")
     from coypu_mcp.link import CLIENT_NAME
 
     path, ids = edit_file

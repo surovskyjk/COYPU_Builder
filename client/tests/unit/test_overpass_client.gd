@@ -345,8 +345,7 @@ func test_an_osm_source_makes_the_note_due_once_per_session() -> void:
 	var second := await Session.odbl_note_due()
 	assert_bool(first).is_true()
 	assert_bool(second).is_false()
-	assert_str(Session.ODBL_NOTE).is_equal(
-		"This project holds OpenStreetMap data (ODbL 1.0): if you share it, that part stays under the ODbL.")
+	assert_str(Session.odbl_note()).is_equal("This project holds OpenStreetMap data (ODbL 1.0): if you share it, that part stays under the ODbL.")
 
 
 ## T-154 C fix 2, nit 8: two calls started together cannot both claim the note. The first call awaits the source's
@@ -365,8 +364,7 @@ func test_two_overlapping_calls_give_the_note_to_one_of_them() -> void:
 	assert_bool(first_due).is_true()
 	assert_bool(nested[0]).is_false()
 	assert_bool(await Session.odbl_note_due()).is_false()
-	assert_str(Session.ODBL_NOTE).is_equal(
-		"This project holds OpenStreetMap data (ODbL 1.0): if you share it, that part stays under the ODbL.")
+	assert_str(Session.odbl_note()).is_equal("This project holds OpenStreetMap data (ODbL 1.0): if you share it, that part stays under the ODbL.")
 
 
 func test_a_project_that_gains_an_osm_source_is_not_marked_before_it_has_one() -> void:
@@ -399,8 +397,8 @@ func test_a_save_of_a_project_with_an_osm_source_gives_the_note_in_its_dialog_on
 	await files.save_project()
 	assert_str(_statuses[-1]).is_equal("Saved Kralupy")
 	var notice := files.odbl_dialog()
-	assert_str(notice.title).is_equal(ProjectFiles.ODBL_TITLE)
-	assert_str(notice.dialog_text).is_equal(Session.ODBL_NOTE)
+	assert_str(notice.title).is_equal("OpenStreetMap data")
+	assert_str(notice.dialog_text).is_equal("This project holds OpenStreetMap data (ODbL 1.0): if you share it, that part stays under the ODbL.")
 	assert_bool(notice.visible).is_true()
 	notice.hide()
 	await files.save_project()
@@ -411,7 +409,7 @@ func test_a_save_of_a_project_with_an_osm_source_gives_the_note_in_its_dialog_on
 ## T-154 C fix 2 (real input): a mouse click, pushed into the note's window at the centre of its OK button, closes it.
 func test_a_mouse_click_on_the_odbl_note_ok_closes_it() -> void:
 	var files := _files_with(ABSOLUTE_PROJECT)
-	await files.show_odbl_notice(Session.ODBL_NOTE)
+	await files.show_odbl_notice("This project holds OpenStreetMap data (ODbL 1.0): if you share it, that part stays under the ODbL.")
 	var notice := files.odbl_dialog()
 	assert_bool(notice.visible).is_true()
 	var where := notice.get_ok_button().get_global_rect().get_center()
@@ -435,7 +433,7 @@ func test_a_mouse_click_on_the_odbl_note_ok_closes_it() -> void:
 ## T-154 C fix 2 (real input): Escape, pressed as a key, closes the note.
 func test_escape_closes_the_odbl_note() -> void:
 	var files := _files_with(ABSOLUTE_PROJECT)
-	await files.show_odbl_notice(Session.ODBL_NOTE)
+	await files.show_odbl_notice("This project holds OpenStreetMap data (ODbL 1.0): if you share it, that part stays under the ODbL.")
 	var notice := files.odbl_dialog()
 	assert_bool(notice.visible).is_true()
 	# The key goes to the root viewport: a dialog that is not focused in a headless run takes no key from its own window.
@@ -479,7 +477,7 @@ func test_an_export_of_a_project_with_an_osm_source_gives_the_note_in_its_dialog
 	await _settle()
 	assert_str(shell.status_message_text()).is_equal("Exported Kralupy")
 	assert_bool(shell.project_files().odbl_dialog().visible).is_true()
-	assert_str(shell.project_files().odbl_dialog().dialog_text).is_equal(Session.ODBL_NOTE)
+	assert_str(shell.project_files().odbl_dialog().dialog_text).is_equal("This project holds OpenStreetMap data (ODbL 1.0): if you share it, that part stays under the ODbL.")
 	shell.project_files().odbl_dialog().hide()
 	shell.export_dialog().exported.emit({}, "Exported Kralupy")
 	await _settle()

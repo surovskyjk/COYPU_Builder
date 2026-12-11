@@ -57,6 +57,21 @@ def tracked_files(root: Path = REPO_ROOT) -> list[str]:
     return [name for name in out.decode("utf-8").split("\0") if name]
 
 
+def untracked_files(root: Path = REPO_ROOT) -> list[str]:
+    """The files git neither tracks nor ignores: a new file, before it is staged (F101)."""
+    out = subprocess.run(
+        ["git", "-C", str(root), "ls-files", "-z", "--others", "--exclude-standard"],
+        check=True,
+        capture_output=True,
+    ).stdout
+    return [name for name in out.decode("utf-8").split("\0") if name]
+
+
+def checked_files(root: Path = REPO_ROOT) -> list[str]:
+    """The tracked files and the untracked ones, so a worktree run checks its new files too (F101)."""
+    return sorted(set(tracked_files(root)) | set(untracked_files(root)))
+
+
 # COYPU installs the engines package from this repository through a `git+https` requirement, and pip and uv
 # check out the whole tree under a temporary or cache folder whose own path takes about 80 characters. Windows
 # refuses a path past 260 characters unless long paths are switched on, so every tracked path stays short.
@@ -274,6 +289,24 @@ def test_every_tracked_text_file_is_lf_in_the_index():
     assert index_eol_violations(REPO_ROOT) == []
 
 
+def worktree_eol_violations(root: Path, names: list[str]) -> list[str]:
+    """Every file among `names` (untracked, so not in the index) that holds a CR byte; empty when clean."""
+    problems: list[str] = []
+    for name in names:
+        normalised = name.replace("\\", "/")
+        path = root / normalised
+        if not path.is_file():
+            continue
+        data = path.read_bytes()
+        if b"\0" not in data and b"\r" in data:
+            problems.append(f"{normalised} holds a CR byte in the working tree")
+    return problems
+
+
+def test_no_untracked_file_holds_a_carriage_return():
+    assert worktree_eol_violations(REPO_ROOT, untracked_files()) == []
+
+
 def test_gitattributes_declares_the_lf_policy():
     assert gitattributes_violations(REPO_ROOT) == []
 
@@ -347,7 +380,31 @@ def hidden_character_violations(root: Path, tracked: list[str]) -> list[str]:
 
 
 def test_no_tracked_text_file_holds_a_hidden_character():
-    assert hidden_character_violations(REPO_ROOT, tracked_files()) == []
+    assert hidden_character_violations(REPO_ROOT, checked_files()) == []
+
+
+def test_an_untracked_file_with_a_hidden_character_is_reported_in_a_temporary_repository(tmp_path):
+    _git(tmp_path, "init", "-q")
+    (tmp_path / "new.py").write_bytes("value = 'a\u2028b'\n".encode("utf-8"))
+    assert untracked_files(tmp_path) == ["new.py"]
+    assert checked_files(tmp_path) == ["new.py"]
+    assert hidden_character_violations(tmp_path, checked_files(tmp_path)) == ["new.py:1: U+2028"]
+
+
+def test_an_untracked_file_with_a_cr_byte_is_reported_in_a_temporary_repository(tmp_path):
+    _git(tmp_path, "init", "-q")
+    (tmp_path / "new.py").write_bytes(b"x = 1\r\n")
+    assert worktree_eol_violations(tmp_path, untracked_files(tmp_path)) == [
+        "new.py holds a CR byte in the working tree"
+    ]
+
+
+def test_an_ignored_untracked_file_is_not_checked_in_a_temporary_repository(tmp_path):
+    _git(tmp_path, "init", "-q")
+    (tmp_path / ".gitignore").write_bytes(b"scratch.py\n")
+    (tmp_path / "scratch.py").write_bytes("value = 'a\u2028b'\r\n".encode("utf-8"))
+    assert untracked_files(tmp_path) == [".gitignore"]
+    assert hidden_character_violations(tmp_path, checked_files(tmp_path)) == []
 
 
 @pytest.mark.parametrize(

@@ -50,6 +50,14 @@ edit the roadmap, do not edit other task files, and do not invent scope.
    `docs/architecture/packages.md` and `client-addons.md`), and a new import must be declared in that
    package's `pyproject.toml` or `addon.cfg`. `tools/check_deps.py` must pass. Report each translated
    Deliverable path.
+8. **Every new user-visible string goes through `tr()` (or `tr_n()` for a count), and every number the user
+   reads goes through `Fmt`** (ADR 0019). A text literal in a control, a title, a tooltip or a status line
+   is a defect, and so is a `%.Nf` or `%d` format in a dialog. Give a backend message a stable `key` beside its English
+   `message`, and never match English text in the client. `tools/check_strings.py` and
+   `tools/extract_strings.py --check` must pass; run `tools/extract_strings.py` to refresh
+   `client/locale/coypu.pot` after changing a string. In a `static func`, which has no instance, `tr()` does not
+   parse: write `TranslationServer.translate("...")` (or `TranslationServer.translate_plural(...)` for a count), the call
+   `tr()` wraps. The two tools read both forms.
 
 ## How tasks run
 

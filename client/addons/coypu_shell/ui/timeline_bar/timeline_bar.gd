@@ -16,14 +16,12 @@ extends VBoxContainer
 ## The user picked a run on the picker (T-146 D). The scene binds the playback to it; the bar does not change the clock itself.
 signal run_chosen(run_id: String)
 
-const HINT_TEXT := "Open a COYPU run to play it here"
 ## The picker's least width is its frame and its arrow, and this many digits of its font (T-146 D).
 const PICKER_SAMPLE := "888888"
 const _PICKER_STATES: Array[StringName] = [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled", &"focus"]
 const _PICKER_TEXT_COLOURS: Array[StringName] = [
 	&"font_color", &"font_hover_color", &"font_pressed_color", &"font_hover_pressed_color", &"font_focus_color", &"font_disabled_color",
 ]
-const UNNAMED_STOP := "Stop"
 const EMPTY_READOUT := "—"
 const HOVER_SEPARATOR := " · "
 const RATE_SUFFIX := "×"
@@ -37,15 +35,6 @@ const READOUT_GAP_PX := 12
 const STATION_SAMPLE := "km 888.888"
 const SPEED_SAMPLE := "888.8 km/h"
 
-const _TIP_TO_START := "To start (Home)"
-const _TIP_TO_END := "To end (End)"
-const _TIP_PREVIOUS := "Previous stop (Ctrl+Left)"
-const _TIP_NEXT := "Next stop (Ctrl+Right)"
-const _TIP_PLAY := "Play (Space)"
-const _TIP_PAUSE := "Pause (Space)"
-const _TIP_RATE := "Playback rate ([ and ] step through them)"
-const _TIP_LOOP := "Loop the run"
-const _TIP_PICKER := "Run to play"
 
 var _controller: PlaybackController
 var _has_run := false
@@ -203,21 +192,21 @@ func _sync() -> void:
 	if time_key != _time_key:
 		_time_key = time_key
 		_formats += 1
-		_set_text(_time_label, "%s / %s" % [format_time(t), format_time(_controller.duration())])
+		_set_text(_time_label, "%s / %s" % [Fmt.duration(t), Fmt.duration(_controller.duration())])
 
 	var station := _controller.lead_station()
 	var station_key := roundi(station)
 	if station_key != _station_key:
 		_station_key = station_key
 		_formats += 1
-		_set_text(_station_label, ProfilePanel.format_km(station))
+		_set_text(_station_label, Fmt.station(station))
 
 	var speed := _controller.current_speed()
 	var speed_key := roundi(maxf(speed, 0.0) * 36.0)
 	if speed_key != _speed_key:
 		_speed_key = speed_key
 		_formats += 1
-		_set_text(_speed_label, format_speed(speed))
+		_set_text(_speed_label, Fmt.speed_kmh(speed))
 
 	var playing := _controller.is_playing()
 	if playing != _playing_shown:
@@ -248,7 +237,7 @@ func formats() -> int:
 ## The play button shows pause while the run plays, and play otherwise.
 func _show_play_state() -> void:
 	_play.icon = Ribbon.load_icon("pause" if _playing_shown else "play")
-	_play.tooltip_text = _TIP_PAUSE if _playing_shown else _TIP_PLAY
+	_play.tooltip_text = tr("Pause (Space)") if _playing_shown else tr("Play (Space)")
 
 
 func _set_enabled(on: bool) -> void:
@@ -277,7 +266,7 @@ func refresh_picker() -> void:
 			var trainset_name := _trainset_name(_text_of(summary, "trainset_id"))
 			var label := _text_of(summary, "name").strip_edges()
 			if label.is_empty():
-				label = trainset_name if not trainset_name.is_empty() else "Run %d" % (i + 1)
+				label = trainset_name if not trainset_name.is_empty() else tr("Run %s") % Fmt.count(i + 1)
 			var refusal := _unplayable_reason(summary)
 			_picker.add_item(label)
 			_picker.get_popup().set_item_disabled(i, not refusal.is_empty())
@@ -377,11 +366,25 @@ func _trainset_name(trainset_id: String) -> String:
 
 ## Why a run cannot be played, or "" when it can (T-146 D review F1): it names no alignment, or no trainset. The picker lists such a run disabled,
 ## with this as its tooltip.
+## The dwell of a stop: "30 s", or "2.5 s" for a fraction.
+static func dwell_text(seconds: float) -> String:
+	if is_equal_approx(seconds, roundf(seconds)):
+		return Fmt.number(seconds, 0) + " s"
+	return Fmt.number(seconds, 1) + " s"
+
+
+## A playback rate: "0.25×", "0.5×", "1×" up to "16×".
+static func rate_text(value: float) -> String:
+	if is_equal_approx(value, roundf(value)):
+		return Fmt.number(value, 0) + RATE_SUFFIX
+	return Fmt.number(value, 2).rstrip("0") + RATE_SUFFIX
+
+
 static func _unplayable_reason(summary: Dictionary) -> String:
 	if _text_of(summary, "alignment_id").is_empty():
-		return "This run has no alignment."
+		return TranslationServer.translate("This run has no alignment.")
 	if _text_of(summary, "trainset_id").is_empty():
-		return "This run has no trainset."
+		return TranslationServer.translate("This run has no trainset.")
 	return ""
 
 
@@ -476,11 +479,11 @@ func _build() -> void:
 	transport.add_theme_constant_override(&"separation", GROUP_GAP_PX)
 	add_child(transport)
 
-	_to_start = _transport_button("to_start", _TIP_TO_START, _on_to_start)
-	_previous = _transport_button("previous_stop", _TIP_PREVIOUS, _on_previous)
-	_play = _transport_button("play", _TIP_PLAY, _on_play)
-	_next = _transport_button("next_stop", _TIP_NEXT, _on_next)
-	_to_end = _transport_button("to_end", _TIP_TO_END, _on_to_end)
+	_to_start = _transport_button("to_start", tr("To start (Home)"), _on_to_start)
+	_previous = _transport_button("previous_stop", tr("Previous stop (Ctrl+Left)"), _on_previous)
+	_play = _transport_button("play", tr("Play (Space)"), _on_play)
+	_next = _transport_button("next_stop", tr("Next stop (Ctrl+Right)"), _on_next)
+	_to_end = _transport_button("to_end", tr("To end (End)"), _on_to_end)
 	for button: Button in [_to_start, _previous, _play, _next, _to_end]:
 		transport.add_child(button)
 
@@ -489,14 +492,14 @@ func _build() -> void:
 	_rate.focus_mode = Control.FOCUS_ALL
 	# A click on the rate or the picker keeps the view's focus when the view had it, as a transport button's click does (T-162).
 	_rate.set_meta(UiShell.KEEPS_VIEW_FOCUS_META, true)
-	_rate.tooltip_text = _TIP_RATE
+	_rate.tooltip_text = tr("Playback rate ([ and ] step through them)")
 	for i in PlaybackController.RATES.size():
-		_rate.add_item(format_rate(float(PlaybackController.RATES[i])), i)
+		_rate.add_item(TimelineBar.rate_text(float(PlaybackController.RATES[i])), i)
 	_rate.select(_nearest_rate_index(1.0))
 	_rate.item_selected.connect(_on_rate_selected)
 	transport.add_child(_rate)
 
-	_loop = _transport_button("loop", _TIP_LOOP, Callable())
+	_loop = _transport_button("loop", tr("Loop the run"), Callable())
 	_loop.toggle_mode = true
 	_loop.toggled.connect(_on_loop_toggled)
 	transport.add_child(_loop)
@@ -526,7 +529,7 @@ func _build() -> void:
 	_picker.name = "RunPicker"
 	_picker.focus_mode = Control.FOCUS_ALL
 	_picker.set_meta(UiShell.KEEPS_VIEW_FOCUS_META, true)
-	_picker.tooltip_text = _TIP_PICKER
+	_picker.tooltip_text = tr("Run to play")
 	_picker.fit_to_longest_item = false
 	_picker.clip_text = true
 	_picker.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -549,7 +552,7 @@ func _build() -> void:
 	_hint = Label.new()
 	_hint.name = "Hint"
 	_hint.theme_type_variation = &"MutedLabel"
-	_hint.text = HINT_TEXT
+	_hint.text = tr("Open a COYPU run to play it here")
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_hint.visible = true
@@ -597,8 +600,8 @@ func _apply_widths() -> void:
 func _time_sample() -> String:
 	if not _has_run:
 		return EMPTY_READOUT
-	var end := format_time(_controller.duration())
-	return "%s / %s" % [end, end]
+	var end := Fmt.duration(_controller.duration())
+	return tr("%s / %s") % [end, end]
 
 
 ## Sets the transport buttons' icon size (T-141): the preset's `icon_size_px`, as the ribbon's icons take it.
@@ -694,58 +697,17 @@ func transport_buttons() -> Array[Button]:
 
 # --- text ---------------------------------------------------------------------------------------------------------------
 
-## "m:ss.s" below an hour, "h:mm:ss" from one hour up. Non-negative; the tenth is rounded.
-static func format_time(seconds: float) -> String:
-	var tenths := maxi(roundi(maxf(seconds, 0.0) * 10.0), 0)
-	if tenths >= 36000:
-		var whole := tenths / 10
-		return "%d:%02d:%02d" % [whole / 3600, (whole / 60) % 60, whole % 60]
-	var minutes := tenths / 600
-	var rest := tenths % 600
-	return "%d:%02d.%d" % [minutes, rest / 10, rest % 10]
-
-
-## The axis label of a tick: "m:ss", or "h:mm:ss" from one hour up. Whole seconds, rounded down.
-static func format_tick(seconds: float) -> String:
-	var whole := maxi(int(floorf(maxf(seconds, 0.0))), 0)
-	if whole >= 3600:
-		return "%d:%02d:%02d" % [whole / 3600, (whole / 60) % 60, whole % 60]
-	return "%d:%02d" % [whole / 60, whole % 60]
-
-
-## "0.25×", "0.5×", "1×" up to "16×".
-static func format_rate(rate: float) -> String:
-	if is_equal_approx(rate, roundf(rate)):
-		return "%d%s" % [roundi(rate), RATE_SUFFIX]
-	var text := "%.2f" % rate
-	while text.ends_with("0"):
-		text = text.left(text.length() - 1)
-	return text + RATE_SUFFIX
-
-
-## The speed of `metres_per_second` in km/h, one decimal: "72.4 km/h".
-static func format_speed(metres_per_second: float) -> String:
-	return "%.1f km/h" % (maxf(metres_per_second, 0.0) * 3.6)
-
-
-## The dwell of a stop: "30 s", or "2.5 s" for a fraction.
-static func format_dwell(seconds: float) -> String:
-	if is_equal_approx(seconds, roundf(seconds)):
-		return "%d s" % roundi(seconds)
-	return "%.1f s" % seconds
-
-
 ## The tooltip of a stop marker: "Kralupy nad Vltavou — km 13.000, dwell 30 s". An unnamed stop reads "Stop — km …".
 static func stop_text(stop: Dictionary) -> String:
 	var name := String(stop.get("name", "")).strip_edges()
-	var head := name if not name.is_empty() else UNNAMED_STOP
-	return "%s — %s, dwell %s" % [
+	var head := name if not name.is_empty() else TranslationServer.translate("Stop")
+	return TranslationServer.translate("%s — %s, dwell %s") % [
 		head,
-		ProfilePanel.format_km(float(stop.get("station_m", 0.0))),
-		format_dwell(float(stop.get("dwell_s", 0.0))),
+		Fmt.station(float(stop.get("station_m", 0.0))),
+		TimelineBar.dwell_text(float(stop.get("dwell_s", 0.0))),
 	]
 
 
 ## The scrub row's hover tooltip: the time and the station under the pointer.
 static func hover_text(seconds: float, station: float) -> String:
-	return format_time(seconds) + HOVER_SEPARATOR + ProfilePanel.format_km(station)
+	return Fmt.duration(seconds) + HOVER_SEPARATOR + Fmt.station(station)

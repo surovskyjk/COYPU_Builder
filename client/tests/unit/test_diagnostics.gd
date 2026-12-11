@@ -413,8 +413,7 @@ func test_the_legend_names_the_curvature_sides_by_the_docs_sign() -> void:
 	var legend := DiagnosticsLegend.new()
 	auto_free(legend)
 	legend.show_state(true, ViewState.CURVATURE, ViewState.RAMP, Vector2(-0.0025, 0.0009), 0.0)
-	assert_bool(legend.texts().has(DiagnosticsLegend.CURVATURE_SIDES)).is_true()
-	assert_str(DiagnosticsLegend.CURVATURE_SIDES).is_equal("red = left curve · blue = right curve")
+	assert_bool(legend.texts().has("red = left curve · blue = right curve")).is_true()
 	assert_bool(legend.texts().has("tightest curve R = 400 m")).is_true()
 
 

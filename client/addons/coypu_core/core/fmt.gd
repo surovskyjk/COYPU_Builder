@@ -1,0 +1,82 @@
+class_name Fmt
+extends RefCounted
+## Every number, length, station, speed, time and count the client shows (ADR 0019, T-168). The decimal separator
+## comes from the active locale; English output is the output the client always had. A unit after a number (m, km/h,
+## s, %) is written by the caller, not translated. set_decimal_separator() is the test locale's hook.
+
+const GROUP_SEPARATOR := " "
+const COMMA_LANGUAGES := ["cs", "sk", "de", "fr", "pl", "ru", "es", "it", "nl", "pt"]
+
+static var _separator_override := ""
+
+
+## Replaces the decimal separator for the rest of the run; an empty string restores the locale's own.
+static func set_decimal_separator(separator: String) -> void:
+	_separator_override = separator
+
+
+static func _decimal_separator() -> String:
+	if not _separator_override.is_empty():
+		return _separator_override
+	var language := TranslationServer.get_locale().get_slice("_", 0).to_lower()
+	return "," if COMMA_LANGUAGES.has(language) else "."
+
+
+## A number with `decimals` fixed decimals: number(2.5, 2) is "2.50". With a negative `decimals` the number is shown as
+## it is, without trailing zeros: number(2.5, -1) is "2.5", number(60.0, -1) is "60". `machine` keeps "." as the decimal
+## point, for a text field that reads the text back: number(2.5, 1, true) is "2.5" in every locale.
+static func number(value: float, decimals: int, machine := false) -> String:
+	var text: String
+	if decimals < 0:
+		text = String.num(value)
+		if text.contains("."):
+			text = text.rstrip("0").rstrip(".")
+	else:
+		text = ("%." + str(decimals) + "f") % value
+	return text if machine else text.replace(".", _decimal_separator())
+
+
+## A length in metres with a fixed number of decimals: length_m(12.345) is "12.35 m".
+static func length_m(value: float, decimals := 2) -> String:
+	return number(value, decimals) + " m"
+
+
+## A chainage: `station_m` in metres, shown in km with three decimals: station(13450.0) is "km 13.450".
+static func station(station_m: float) -> String:
+	return "km " + number(station_m / 1000.0, 3)
+
+
+## A speed given in metres per second, in km/h with one decimal: speed_kmh(20.0) is "72.0 km/h".
+static func speed_kmh(metres_per_second: float) -> String:
+	return number(maxf(metres_per_second, 0.0) * 3.6, 1) + " km/h"
+
+
+## A time of a playback position: "m:ss.s" below an hour, "h:mm:ss" from one hour up, the tenth rounded. With `whole`,
+## whole seconds rounded down, as an axis label shows them: duration(59.9, true) is "0:59".
+static func duration(seconds: float, whole := false) -> String:
+	if whole:
+		var seconds_whole := maxi(int(floorf(maxf(seconds, 0.0))), 0)
+		if seconds_whole >= 3600:
+			return "%d:%02d:%02d" % [seconds_whole / 3600, (seconds_whole / 60) % 60, seconds_whole % 60]
+		return "%d:%02d" % [seconds_whole / 60, seconds_whole % 60]
+	var tenths := maxi(roundi(maxf(seconds, 0.0) * 10.0), 0)
+	if tenths >= 36000:
+		var whole_seconds := tenths / 10
+		return "%d:%02d:%02d" % [whole_seconds / 3600, (whole_seconds / 60) % 60, whole_seconds % 60]
+	var minutes := tenths / 600
+	var rest := tenths % 600
+	return "%d:%02d%s%d" % [minutes, rest / 10, _decimal_separator(), rest % 10]
+
+
+## A count as a plain integer: count(2140) is "2140". With `grouped`, a space between each group of three digits:
+## count(2140, true) is "2 140". Only the change report groups its counts; the other counts were never grouped.
+static func count(amount: int, grouped := false) -> String:
+	if not grouped:
+		return str(amount)
+	var digits := str(absi(amount))
+	var text := ""
+	for index in digits.length():
+		if index > 0 and (digits.length() - index) % 3 == 0:
+			text += GROUP_SEPARATOR
+		text += digits[index]
+	return "-" + text if amount < 0 else text

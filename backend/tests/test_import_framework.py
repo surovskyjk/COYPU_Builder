@@ -894,7 +894,7 @@ async def test_inspect_run_list_get_over_the_wire(server_url, tmp_path):
 
         plugins = await _call(ws, "5", "plugins.list")
         assert plugins.type == "res", plugins.error
-        assert plugins.result == {"plugins": [], "warnings": []}
+        assert plugins.result == {"plugins": [], "warnings": [], "warning_refs": []}
 
 
 async def test_crs_is_refused_not_guessed_over_the_wire(server_url, tmp_path):

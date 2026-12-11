@@ -47,6 +47,16 @@ class BlobRef(msgspec.Struct, frozen=True):
 class ErrorInfo(msgspec.Struct, frozen=True):
     code: str
     message: str
+    key: str = ""  # the stable message key (ADR 0019); "" while the sentence is not keyed
+    args: dict[str, str | int | float] = msgspec.field(default_factory=dict)
+
+
+class MessageRef(msgspec.Struct, frozen=True):
+    """A warning as a keyed message (ADR 0019): a stable `key`, raw named `args`, the English `message`."""
+
+    key: str
+    args: dict[str, str | int | float] = msgspec.field(default_factory=dict)
+    message: str = ""
 
 
 class Envelope(msgspec.Struct, frozen=True, omit_defaults=True):
@@ -114,6 +124,7 @@ class AlignmentSummary(msgspec.Struct, frozen=True):
     station_end: float
     length: float
     warnings: tuple[str, ...] = ()
+    warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
     profile_idealised: bool = False  # the import said so (T-137): the vertical profile is not measured
 
 
@@ -142,6 +153,7 @@ class ProjectInfoResult(msgspec.Struct, frozen=True):
     path: str | None = None  # the project file, absolute; None until saved or opened
     dirty: bool = False  # changed since the last save or open
     warnings: tuple[str, ...] = ()  # the warnings of the open that made the project, raised again (F70)
+    warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
     read_only: bool = (
         False  # another process holds the project file's lock: its changes are refused (ADR 0014)
     )
@@ -333,6 +345,7 @@ class ImportInspectResult(msgspec.Struct, frozen=True):
     suggested_settings: ImportSettingsDTO
     licence_hint: str | None
     warnings: tuple[str, ...] = ()
+    warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
     # A guess from the file names (F53): a ČÚZK map-sheet code names its attribution. The client shows it
     # prefilled and editable; nothing is recorded unless `import.run` sends it back as `attribution`.
     attribution_hint: str | None = None
@@ -389,6 +402,7 @@ class ImportRunResult(msgspec.Struct, frozen=True):
     unchanged: int
     removed: int
     warnings: tuple[str, ...] = ()
+    warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
     changes: ChangeReportWire | None = None  # a re-import's change report; null for a new import (T-156)
 
 
@@ -511,6 +525,7 @@ class SourceDatasetDTO(msgspec.Struct, frozen=True):
     tool_version: str
     objects: tuple[ObjectRecordDTO, ...]
     warnings: tuple[str, ...] = ()
+    warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
     resolution_m: float | None = None  # terrain: the declared resolution that orders the sources
 
 
@@ -526,6 +541,7 @@ class PluginInfoDTO(msgspec.Struct, frozen=True):
 class PluginsListResult(msgspec.Struct, frozen=True):
     plugins: tuple[PluginInfoDTO, ...]
     warnings: tuple[str, ...] = ()  # problems with the per-user config.toml
+    warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
 
 
 # --- crs.search / import.formats -------------------------------------------------------------------------
@@ -661,6 +677,7 @@ class GroundProfileResult(msgspec.Struct, frozen=True):
     source_names: tuple[str, ...]  # the dataset names, in the same order as `source_ids`
     attributions: dict[str, str]  # source id -> attribution, for each of `source_ids` that is in the project
     warnings: tuple[str, ...] = ()  # the terrain build's warnings, as `terrain.tiles` reports them
+    warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
 
 
 # --- terrain.tiles / terrain.tile ------------------------------------------------------------------------
@@ -688,6 +705,7 @@ class TerrainTilesResult(msgspec.Struct, frozen=True):
     revision: int
     tiles: tuple[TerrainTileInfo, ...]
     warnings: tuple[str, ...] = ()  # sources skipped, and the height step at each seam between sources
+    warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
     source_ids: tuple[
         str, ...
     ] = ()  # the sources in precedence order, finest first: what `source_index` indexes
@@ -830,6 +848,7 @@ class ImageryTilesResult(msgspec.Struct, frozen=True):
     attributions: dict[str, str]  # source id -> attribution, for every imagery and terrain source
     notices: dict[str, tuple[str, ...]]  # source id -> licence notices that must be shown with it
     warnings: tuple[str, ...] = ()
+    warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
 
 
 class ImageryTileParams(msgspec.Struct, frozen=True):
@@ -989,6 +1008,7 @@ class RunSummary(msgspec.Struct, frozen=True):
     sample_count: int
     stop_count: int
     warnings: tuple[str, ...] = ()
+    warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
 
 
 class RunListResult(msgspec.Struct, frozen=True):
@@ -1032,6 +1052,7 @@ class ImportCoypuResult(msgspec.Struct, frozen=True):
     format_version: int
     line: CoypuLineDTO | None
     warnings: tuple[str, ...] = ()
+    warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
 
 
 class ImportKinematicsParams(msgspec.Struct, frozen=True):
@@ -1044,6 +1065,7 @@ class ImportKinematicsResult(msgspec.Struct, frozen=True):
     runs: tuple[RunSummary, ...]
     stops: tuple[StopDTO, ...]
     warnings: tuple[str, ...] = ()
+    warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
 
 
 # --- method registry ------------------------------------------------------------------------------------

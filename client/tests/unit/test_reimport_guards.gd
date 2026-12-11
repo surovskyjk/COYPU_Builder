@@ -221,7 +221,7 @@ func test_a_re_import_with_no_change_shows_the_status_line_and_no_report() -> vo
 	var report := shell.get("_change_report") as ChangeReportDialog
 	await shell._on_reimported({"name": "Harbour blocks", "changes": _NO_CHANGES}, [])
 	assert_bool(report.visible).is_false()
-	assert_str(_status[_status.size() - 1]).is_equal(UiShell.REIMPORTED_NO_CHANGES_FORMAT % "Harbour blocks")
+	assert_str(_status[_status.size() - 1]).is_equal("'%s' re-imported: no changes." % "Harbour blocks")
 
 
 # --- a stale Layers menu read is dropped (P2b) ----------------------------------------------------------------------------
@@ -352,9 +352,9 @@ func test_a_locked_file_re_import_offers_files_only_and_says_so() -> void:
 	dialog.set("_reimport_name", "Harbour blocks")
 	dialog.call("_refresh_reimport_state")
 	assert_bool(online.visible).is_false()
-	assert_str(intro.text).is_equal(ImportDialog.RE_IMPORT_INTRO)
-	assert_str(import_as_note.text).is_equal(ImportDialog.RE_IMPORT_AS_NOTE)
+	assert_str(intro.text).is_equal("Choose the files that refresh this source. They keep its kind and format, such as the sheets of one survey.")
+	assert_str(import_as_note.text).is_equal("A re-import keeps the kind of its source, so Import as cannot change it.")
 	dialog.call("_unlock_reimport")
 	assert_bool(online.visible).is_true()
-	assert_str(intro.text).is_equal(ImportDialog.SOURCE_INTRO)
-	assert_str(import_as_note.text).is_equal(ImportDialog.IMPORT_AS_NOTE)
+	assert_str(intro.text).is_equal("Choose files to import, or an online source. Several files of one format, such as the sheets of one survey, form one source.")
+	assert_str(import_as_note.text).is_equal("Detect reads the files and finds their kind. Choose a kind only when that is wrong.")

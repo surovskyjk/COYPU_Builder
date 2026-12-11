@@ -400,7 +400,7 @@ func _list_terrain() -> void:
 			return
 		lists[level] = _index_tiles(envelope.result.get("tiles", []))
 	if not refused.is_empty():
-		EventBus.status_message.emit(_refusal_message("Terrain", refused))
+		EventBus.status_message.emit(_refusal_message("terrain", refused))
 	if revision == -1:
 		return
 	_lists = lists
@@ -482,7 +482,7 @@ func _list_imagery() -> void:
 		warnings = PackedStringArray(envelope.result.get("warnings", []))
 		lists[level] = _index_imagery(envelope.result.get("tiles", []))
 	if not refused.is_empty():
-		EventBus.status_message.emit(_refusal_message("Imagery", refused))
+		EventBus.status_message.emit(_refusal_message("imagery", refused))
 	if revision == -1:
 		return
 	_imagery_lists = lists
@@ -522,7 +522,7 @@ func _publish_imagery_warnings(announce: bool) -> void:
 static func _imagery_warnings_message(warnings: PackedStringArray) -> String:
 	var text := warnings[0]
 	if warnings.size() > 1:
-		text += " — %d more in Data sources" % (warnings.size() - 1)
+		text += TranslationServer.translate(" — %s more in Data sources") % Fmt.count(warnings.size() - 1)
 	return text
 
 
@@ -933,10 +933,12 @@ static func _refusal_message(kind: String, levels: Array) -> String:
 	var names := PackedStringArray()
 	for level: Variant in levels:
 		names.append(str(level))
-	var noun := "level" if levels.size() == 1 else "levels"
-	var verb := "has" if levels.size() == 1 else "have"
-	var fallback := "those tiles show without imagery." if kind == "Imagery" else "showing coarser levels."
-	return "%s %s %s %s too many tiles to list; %s" % [kind, noun, ", ".join(names), verb, fallback]
+	var imagery := kind == "imagery"
+	var label := TranslationServer.translate("Imagery") if imagery else TranslationServer.translate("Terrain")
+	var noun := TranslationServer.translate("level") if levels.size() == 1 else TranslationServer.translate("levels")
+	var verb := TranslationServer.translate("has") if levels.size() == 1 else TranslationServer.translate("have")
+	var fallback := TranslationServer.translate("those tiles show without imagery.") if imagery else TranslationServer.translate("showing coarser levels.")
+	return TranslationServer.translate("%s %s %s %s too many tiles to list; %s") % [label, noun, ", ".join(names), verb, fallback]
 
 
 static func _is_empty(lists: Dictionary) -> bool:

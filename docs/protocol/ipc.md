@@ -244,6 +244,7 @@ Open a new, empty project, optionally pinning its CRS and base point. A connecti
 | `path` | `str | None` | `None` |
 | `dirty` | `bool` | `False` |
 | `warnings` | `tuple[str, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
 | `read_only` | `bool` | `False` |
 | `holder` | `LockHolderDTO | None` | `None` |
 | `revision` | `int` | `0` |
@@ -274,6 +275,7 @@ None.
 | `path` | `str | None` | `None` |
 | `dirty` | `bool` | `False` |
 | `warnings` | `tuple[str, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
 | `read_only` | `bool` | `False` |
 | `holder` | `LockHolderDTO | None` | `None` |
 | `revision` | `int` | `0` |
@@ -306,6 +308,7 @@ Save the current project to a `.coypub` file, atomically: a temporary file besid
 | `path` | `str | None` | `None` |
 | `dirty` | `bool` | `False` |
 | `warnings` | `tuple[str, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
 | `read_only` | `bool` | `False` |
 | `holder` | `LockHolderDTO | None` | `None` |
 | `revision` | `int` | `0` |
@@ -339,6 +342,7 @@ Open a `.coypub` file, replacing the current project only when the whole file ha
 | `path` | `str | None` | `None` |
 | `dirty` | `bool` | `False` |
 | `warnings` | `tuple[str, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
 | `read_only` | `bool` | `False` |
 | `holder` | `LockHolderDTO | None` | `None` |
 | `revision` | `int` | `0` |
@@ -393,6 +397,7 @@ Import a .coypu archive: its embedded LandXML alignment(s), every kinematics run
 | `format_version` | `int` | required |
 | `line` | `CoypuLineDTO | None` | required |
 | `warnings` | `tuple[str, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_EMPTY`, `E_CRS_REQUIRED`, `E_BUSY`, `E_FORBIDDEN`, `E_READ_ONLY`
 
@@ -417,6 +422,7 @@ Import a standalone kinematics CSV (either dialect) attached to an already-impor
 | `runs` | `tuple[RunSummary, ...]` | required |
 | `stops` | `tuple[StopDTO, ...]` | required |
 | `warnings` | `tuple[str, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`, `E_FORBIDDEN`, `E_READ_ONLY`
 
@@ -449,6 +455,7 @@ Read a context-data source cheaply (terrain, imagery, later buildings, vegetatio
 | `suggested_settings` | `ImportSettingsDTO` | required |
 | `licence_hint` | `str | None` | required |
 | `warnings` | `tuple[str, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
 | `attribution_hint` | `str | None` | `None` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NOT_FOUND`, `E_INTERNAL`, `E_BUSY`, `E_NO_PROJECT`, `E_CRS_REQUIRED`, `E_EMPTY`
@@ -489,6 +496,7 @@ Import a context-data source with the confirmed `settings`, exactly as given exc
 | `unchanged` | `int` | required |
 | `removed` | `int` | required |
 | `warnings` | `tuple[str, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
 | `changes` | `ChangeReportWire | None` | `None` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_EMPTY`, `E_CRS_REQUIRED`, `E_INTERNAL`, `E_BUSY`, `E_FORBIDDEN`, `E_READ_ONLY`
@@ -543,6 +551,7 @@ Fetch one source's full provenance record: origin with file hashes, the settings
 | `tool_version` | `str` | required |
 | `objects` | `tuple[ObjectRecordDTO, ...]` | required |
 | `warnings` | `tuple[str, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
 | `resolution_m` | `float | None` | `None` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
@@ -686,6 +695,7 @@ None.
 |---|---|---|
 | `plugins` | `tuple[PluginInfoDTO, ...]` | required |
 | `warnings` | `tuple[str, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
 
 **Errors**: `E_NO_SESSION`
 
@@ -837,6 +847,7 @@ Sample the terrain analysis surface, bare ground only, under one alignment: the 
 | `source_names` | `tuple[str, ...]` | required |
 | `attributions` | `dict[str, str]` | required |
 | `warnings` | `tuple[str, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
 
 **Blobs**
 
@@ -872,6 +883,7 @@ List the terrain display tiles of one level (0 to 4; edge 512 m * 2**level) that
 | `revision` | `int` | required |
 | `tiles` | `tuple[TerrainTileInfo, ...]` | required |
 | `warnings` | `tuple[str, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
 | `source_ids` | `tuple[str, ...]` | `()` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_BUSY`
@@ -1049,6 +1061,7 @@ List the imagery display tiles of one level (0 to 4): one entry per terrain tile
 | `attributions` | `dict[str, str]` | required |
 | `notices` | `dict[str, tuple[str, ...]]` | required |
 | `warnings` | `tuple[str, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_BUSY`
 
@@ -1147,6 +1160,7 @@ Change an alignment's name or its profile_idealised flag, and return its summary
 | `station_end` | `float` | required |
 | `length` | `float` | required |
 | `warnings` | `tuple[str, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
 | `profile_idealised` | `bool` | `False` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_READ_ONLY`

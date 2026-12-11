@@ -19,65 +19,40 @@ const SUBJECT_PROJECT := &"project"
 const SUBJECT_ALIGNMENT := &"alignment"
 const SUBJECT_SOURCE := &"source"
 const SUBJECT_CONTEXT := &"context"
-const CONTEXT_HEADINGS := {"buildings": "Building", "vegetation": "Vegetation", "water": "Water"}
-const CONTEXT_KIND_NAMES := {"buildings": "Buildings", "vegetation": "Vegetation", "water": "Water"}
-const FOOT_CAPTION := "Foot elevation"
-const ROOF_CAPTION := "Roof elevation"
-const CANOPY_CAPTION := "Canopy height"
-const TREES_CAPTION := "Trees"
-const SHRUBS_CAPTION := "Shrubs"
-const BUDGET_TEXT := "Not drawn: this tile's tree budget is full."
-const GUID_CAPTION := "GUID"
+static func context_headings() -> Dictionary:
+	return {
+		"buildings": TranslationServer.translate("Building"),
+		"vegetation": TranslationServer.translate("Vegetation"),
+		"water": TranslationServer.translate("Water"),
+	}
+static func context_kind_names() -> Dictionary:
+	return {
+		"buildings": TranslationServer.translate("Buildings"),
+		"vegetation": TranslationServer.translate("Vegetation"),
+		"water": TranslationServer.translate("Water"),
+	}
 
 const NO_VALUE := "—"
-const NOT_SET := "Not set"
-const NOT_SAVED := "Not saved yet"
-const UNTITLED := "Untitled"
-const UNNAMED_PLACEHOLDER := "Unnamed alignment"
-const LICENCE_PLACEHOLDER := "e.g. CC BY 4.0"
-const ATTRIBUTION_PLACEHOLDER := "Who to credit when the data is shown"
-const UNNAMED_SOURCE := "Unnamed source"
 const NAME_MAX := 120
 const ATTRIBUTION_MAX := 500
 const LICENCE_MAX := 120
-const NAME_ERROR := "A name needs 1 to 120 characters, with no line breaks or control characters."
-const NAME_VISIBLE_ERROR := "A name needs at least one visible character."
-const ATTRIBUTION_ERROR := "An attribution is at most 500 characters, with no line breaks or control characters."
-const LICENCE_ERROR := "A licence is at most 120 characters, with no line breaks or control characters."
-const FAILURE_FORMAT := "Could not change “%s”."
-const IDEALISED_TEXT := "Vertical profile is idealised"
-const IDEALISED_HINT := "The heights are a design approximation, not measured. The Profile tab says so."
-const SURFACE_MODEL_TEXT := "Surface model"
-const SURFACE_MODEL_HINT := "Treetops and rooftops, not bare ground. Earthworks ignore it."
-const REMOVE_TEXT := "Remove from project…"
-const HIDE_TEXT := "Hide this object"
-const HIDDEN_BY_YOU_TEXT := "Hidden by you."
-const HEIGHT_BUTTON_TEXT := "Override height…"
-const RESET_TEXT := "Reset height"
-const NOTE_CAPTION := "Your note"
-const OVERRIDE_FAILED_FORMAT := "Could not change this object: %s"
 ## What a computed height's rule adds after "computed 12.0 m" in the card's sentence (T-156 B1), worded as the rules are elsewhere on the card.
-const COMPUTED_SUFFIXES := {
-	"attribute": " from the source's height attribute",
-	"surface": " measured from the surface model",
-	"floors": " from the number of floors",
-	"default": ", a default",
-}
-const DETAILS_CLOSED := "Details ▸"
-const DETAILS_OPEN := "Details ▾"
-const LOADING_TEXT := "Loading…"
-const DETAILS_FAILED := "Details could not be loaded."
-const READ_ONLY_PREFIX := "Set by the data provider: "
-const HIDDEN_STATE := "Hidden in the view"
-const UNAVAILABLE_STATE := "Unavailable"
+static func computed_suffixes() -> Dictionary:
+	return {
+		"attribute": TranslationServer.translate(" from the source's height attribute"),
+		"surface": TranslationServer.translate(" measured from the surface model"),
+		"floors": TranslationServer.translate(" from the number of floors"),
+		"default": TranslationServer.translate(", a default"),
+	}
 const ROW_GAP_FALLBACK_PX := 8
 const CAPTION_GAP_PX := 2
-const MODE_NAMES := {
-	"heavy_rail": "Heavy rail",
-	"light_rail_tram": "Tram",
-	"trolleybus": "Trolleybus",
-	"road_service": "Service road",
-}
+static func mode_names() -> Dictionary:
+	return {
+		"heavy_rail": TranslationServer.translate("Heavy rail"),
+		"light_rail_tram": TranslationServer.translate("Tram"),
+		"trolleybus": TranslationServer.translate("Trolleybus"),
+		"road_service": TranslationServer.translate("Service road"),
+	}
 ## The code points that do not make a visible character: Python's str.isspace() and the format characters (Cf) of Unicode 15.1, as
 ## inclusive ranges. The backend's rule for a name (T-157) is the same: one character outside these ranges.
 const _BLANK_OR_FORMAT_RANGES := [
@@ -87,8 +62,16 @@ const _BLANK_OR_FORMAT_RANGES := [
 	[0xFEFF, 0xFEFF], [0xFFF9, 0xFFFB], [0x110BD, 0x110BD], [0x110CD, 0x110CD], [0x13430, 0x1343F], [0x1BCA0, 0x1BCA3],
 	[0x1D173, 0x1D17A], [0xE0001, 0xE0001], [0xE0020, 0xE007F],
 ]
-const KIND_NAMES := {"terrain": "Terrain", "imagery": "Imagery"}
-const HEADINGS := {"terrain": "Terrain source", "imagery": "Imagery source"}
+static func kind_names() -> Dictionary:
+	return {
+		"terrain": TranslationServer.translate("Terrain"),
+		"imagery": TranslationServer.translate("Imagery"),
+	}
+static func headings() -> Dictionary:
+	return {
+		"terrain": TranslationServer.translate("Terrain source"),
+		"imagery": TranslationServer.translate("Imagery source"),
+	}
 ## The colours when the theme has no `InspectorPanel` token, so the panel reads the same without a theme.
 const FALLBACK_COLOURS := {
 	&"caption": Color(0.3569, 0.4039, 0.451, 1.0),
@@ -317,92 +300,92 @@ func _restore_focus(path: String) -> void:
 func _heading_text() -> String:
 	match _subject_kind:
 		SUBJECT_ALIGNMENT:
-			return "Alignment"
+			return tr("Alignment")
 		SUBJECT_SOURCE:
-			return HEADINGS.get(String(_source_by_id(_subject_id).get("kind", "")), "Source")
+			return headings().get(String(_source_by_id(_subject_id).get("kind", "")), tr("Source"))
 		SUBJECT_CONTEXT:
 			var info := Session.context_object()
 			var subclass := String(info.get("subclass", ""))
 			if not subclass.is_empty():
 				return subclass.capitalize()
-			return CONTEXT_HEADINGS.get(String(info.get("kind", "")), "Context object")
-	return "Project"
+			return context_headings().get(String(info.get("kind", "")), tr("Context object"))
+	return tr("Project")
 
 
 # --- the rows --------------------------------------------------------------------------------------------------------
 
 func _build_project() -> void:
 	var state := Session.project_state()
-	_add_row(&"name", "Name", _value_label(String(state.get("name", UNTITLED))))
+	_add_row(&"name", tr("Name"), _value_label(String(state.get("name", tr("Untitled")))))
 	var path: Variant = state.get("path")
 	var file_label: Label
 	if path is String and not (path as String).is_empty():
 		file_label = _value_label((path as String).get_file())
 		file_label.tooltip_text = String(path)
 	else:
-		file_label = _value_label(NOT_SAVED)
-	_add_row(&"file", "File", file_label)
+		file_label = _value_label(tr("Not saved yet"))
+	_add_row(&"file", tr("File"), file_label)
 	var crs := Session.crs()
-	_add_row(&"crs", "CRS", _value_label(crs if not crs.is_empty() else NOT_SET))
-	_add_row(&"base_point", "Base point", _value_label(_base_point_text()))
-	_add_row(&"contents", "Contents", _value_label(_contents_text()))
+	_add_row(&"crs", tr("CRS"), _value_label(crs if not crs.is_empty() else tr("Not set")))
+	_add_row(&"base_point", tr("Base point"), _value_label(_base_point_text()))
+	_add_row(&"contents", tr("Contents"), _value_label(_contents_text()))
 	var warnings := Session.project_warnings()
 	if not warnings.is_empty():
-		_add_row(&"warnings", "Warnings", _value_label("\n".join(warnings)))
+		_add_row(&"warnings", tr("Warnings"), _value_label("\n".join(warnings)))
 
 
 func _build_alignment(id: String) -> void:
 	var alignment := _alignment_by_id(id)
-	_add_text_row(&"name", "Name", SUBJECT_ALIGNMENT, id, String(alignment.get("name", "")), true, UNNAMED_PLACEHOLDER)
-	_add_row(&"mode", "Mode", _value_label(_mode_text(String(alignment.get("mode", "")))))
-	var stations := "%s – %s" % [
-		ProfilePanel.format_km(float(alignment.get("station_start", 0.0))),
-		ProfilePanel.format_km(float(alignment.get("station_end", 0.0))),
+	_add_text_row(&"name", tr("Name"), SUBJECT_ALIGNMENT, id, String(alignment.get("name", "")), true, tr("Unnamed alignment"))
+	_add_row(&"mode", tr("Mode"), _value_label(_mode_text(String(alignment.get("mode", "")))))
+	var stations := tr("%s – %s") % [
+		Fmt.station(float(alignment.get("station_start", 0.0))),
+		Fmt.station(float(alignment.get("station_end", 0.0))),
 	]
-	_add_row(&"stations", "Stations", _value_label(stations))
-	_add_row(&"length", "Length", _value_label("%.2f m" % float(alignment.get("length", 0.0))))
-	_add_check_row(&"profile_idealised", "Profile", SUBJECT_ALIGNMENT, id, IDEALISED_TEXT,
-		bool(alignment.get("profile_idealised", false)), IDEALISED_HINT, true)
+	_add_row(&"stations", tr("Stations"), _value_label(stations))
+	_add_row(&"length", tr("Length"), _value_label(Fmt.length_m(float(alignment.get("length", 0.0)), 2)))
+	_add_check_row(&"profile_idealised", tr("Profile"), SUBJECT_ALIGNMENT, id, tr("Vertical profile is idealised"),
+		bool(alignment.get("profile_idealised", false)), tr("The heights are a design approximation, not measured. The Profile tab says so."), true)
 	var warnings: Array = alignment.get("warnings", [])
 	if not warnings.is_empty():
-		_add_row(&"warnings", "Warnings", _value_label(_lines(warnings)))
+		_add_row(&"warnings", tr("Warnings"), _value_label(_lines(warnings)))
 
 
 func _build_source(id: String) -> void:
 	var source := _source_by_id(id)
 	var kind := String(source.get("kind", ""))
 	var read_only: Array = source.get("read_only", [])
-	_add_text_row(&"name", "Name", SUBJECT_SOURCE, id, String(source.get("name", "")), true)
-	_add_row(&"kind", "Kind", _value_label(_kind_text(source)))
+	_add_text_row(&"name", tr("Name"), SUBJECT_SOURCE, id, String(source.get("name", "")), true)
+	_add_row(&"kind", tr("Kind"), _value_label(_kind_text(source)))
 	var state := _state_text(source)
 	if not state.is_empty():
-		_add_row(&"state", "State", _value_label(state))
+		_add_row(&"state", tr("State"), _value_label(state))
 	# An unavailable source's reason, in full, so the card reaches it without a pointer (T-156 B2, F60).
 	var reason := _unavailable_reason(source)
 	if not reason.is_empty():
-		_add_row(&"reason", "Reason", _value_label(reason))
+		_add_row(&"reason", tr("Reason"), _value_label(reason))
 	if read_only.has("attribution"):
-		_add_row(&"attribution", "Attribution", _value_label(_text_or_dash(source.get("attribution", ""))))
+		_add_row(&"attribution", tr("Attribution"), _value_label(_text_or_dash(source.get("attribution", ""))))
 	else:
-		_add_text_row(&"attribution", "Attribution", SUBJECT_SOURCE, id, String(source.get("attribution", "")), true, ATTRIBUTION_PLACEHOLDER)
+		_add_text_row(&"attribution", tr("Attribution"), SUBJECT_SOURCE, id, String(source.get("attribution", "")), true, tr("Who to credit when the data is shown"))
 	if read_only.has("licence"):
-		_add_row(&"licence", "Licence", _value_label(_text_or_dash(source.get("licence", ""))))
+		_add_row(&"licence", tr("Licence"), _value_label(_text_or_dash(source.get("licence", ""))))
 	else:
-		_add_text_row(&"licence", "Licence", SUBJECT_SOURCE, id, String(source.get("licence", "")), true, LICENCE_PLACEHOLDER)
+		_add_text_row(&"licence", tr("Licence"), SUBJECT_SOURCE, id, String(source.get("licence", "")), true, tr("e.g. CC BY 4.0"))
 	var surface_model := bool(source.get("surface_model", false))
 	if kind == "terrain":
 		if read_only.has("surface_model"):
-			_add_row(&"surface_model", "Heights", _value_label(SURFACE_MODEL_TEXT if surface_model else "Bare ground"))
+			_add_row(&"surface_model", tr("Heights"), _value_label(tr("Surface model") if surface_model else tr("Bare ground")))
 		else:
-			_add_check_row(&"surface_model", "Heights", SUBJECT_SOURCE, id, SURFACE_MODEL_TEXT, surface_model,
-				SURFACE_MODEL_HINT, true)
-	_add_row(&"imported", "Imported", _value_label(_imported_text(String(source.get("imported_at", "")))))
+			_add_check_row(&"surface_model", tr("Heights"), SUBJECT_SOURCE, id, tr("Surface model"), surface_model,
+				tr("Treetops and rooftops, not bare ground. Earthworks ignore it."), true)
+	_add_row(&"imported", tr("Imported"), _value_label(_imported_text(String(source.get("imported_at", "")))))
 	# A provider snapshot's date, with its time in the tooltip (T-156 B2): "OSM data of 2026-12-06".
 	var snapshot := Session.snapshot_date_text(source)
 	if not snapshot.is_empty():
 		var snapshot_value := _value_label(snapshot)
 		snapshot_value.tooltip_text = Session.snapshot_time_text(source)
-		_add_row(&"snapshot", "Data", snapshot_value)
+		_add_row(&"snapshot", tr("Data"), snapshot_value)
 	var named := PackedStringArray()
 	if read_only.has("attribution"):
 		named.append("attribution")
@@ -411,7 +394,7 @@ func _build_source(id: String) -> void:
 	if kind == "terrain" and read_only.has("surface_model"):
 		named.append("surface model")
 	if not named.is_empty():
-		_add_row(&"read_only_note", "", _hint_label(READ_ONLY_PREFIX + ", ".join(named) + "."))
+		_add_row(&"read_only_note", "", _hint_label(tr("Set by the data provider: %s.") % ", ".join(named)))
 
 
 ## The card of a context object picked in the 3D view (T-155): its kind, subclass, source, the height in words for a building, its
@@ -419,24 +402,24 @@ func _build_source(id: String) -> void:
 func _build_context() -> void:
 	var info := Session.context_object()
 	var kind := String(info.get("kind", ""))
-	_add_row(&"kind", "Kind", _value_label(CONTEXT_KIND_NAMES.get(kind, kind)))
+	_add_row(&"kind", tr("Kind"), _value_label(context_kind_names().get(kind, kind)))
 	var subclass := String(info.get("subclass", ""))
 	if not subclass.is_empty():
-		_add_row(&"subclass", "Subclass", _value_label(subclass))
+		_add_row(&"subclass", tr("Subclass"), _value_label(subclass))
 	var source_name := String(info.get("source_name", ""))
-	var source_value := _value_label(source_name if not source_name.is_empty() else UNNAMED_SOURCE)
+	var source_value := _value_label(source_name if not source_name.is_empty() else tr("Unnamed source"))
 	source_value.tooltip_text = source_name
-	_add_row(&"source", "Source", source_value)
+	_add_row(&"source", tr("Source"), source_value)
 	if kind == "buildings":
 		_add_row(&"height", "", _value_label(height_text(info)))
-		_add_row(&"foot_y", FOOT_CAPTION, _value_label(_number_text(_elevation(info.get("foot_y")), "%.2f m")))
-		_add_row(&"roof_y", ROOF_CAPTION, _value_label(_number_text(_elevation(info.get("roof_y")), "%.2f m")))
+		_add_row(&"foot_y", tr("Foot elevation"), _value_label(_number_text(_elevation(info.get("foot_y")), 2)))
+		_add_row(&"roof_y", tr("Roof elevation"), _value_label(_number_text(_elevation(info.get("roof_y")), 2)))
 	elif kind == "vegetation":
 		_build_vegetation_card(info)
 	elif kind == "water":
 		_build_water_card(info)
 	_add_override_rows(info, kind)
-	_add_id_row(&"guid", GUID_CAPTION, String(info.get("id", "")))
+	_add_id_row(&"guid", tr("GUID"), String(info.get("id", "")))
 
 
 ## The override rows of a context object (T-156 B1): "Hidden by you." while it is hidden, the toggle that hides it, and for a building its
@@ -446,26 +429,26 @@ func _add_override_rows(info: Dictionary, kind: String) -> void:
 	var override := Session.override_of(String(info.get("id", "")))
 	var hidden := bool(override.get("hidden", false))
 	if hidden:
-		_add_row(&"hidden", "", _value_label(HIDDEN_BY_YOU_TEXT))
+		_add_row(&"hidden", "", _value_label(tr("Hidden by you.")))
 	var toggle := CheckBox.new()
-	toggle.text = HIDE_TEXT
+	toggle.text = tr("Hide this object")
 	toggle.focus_mode = Control.FOCUS_ALL
 	toggle.button_pressed = hidden
 	toggle.toggled.connect(_on_hide_toggled)
 	_add_row(&"hide", "", toggle)
 	var note := String(override.get("note", "")).strip_edges()
 	if not note.is_empty():
-		_add_row(&"note", NOTE_CAPTION, _value_label(note))
+		_add_row(&"note", tr("Your note"), _value_label(note))
 	if kind != "buildings":
 		return
 	var height_button := Button.new()
-	height_button.text = HEIGHT_BUTTON_TEXT
+	height_button.text = tr("Override height…")
 	height_button.focus_mode = Control.FOCUS_ALL
 	height_button.pressed.connect(_on_height_pressed)
 	_add_row(&"override_height", "", height_button)
 	if override.get("height_m") != null:
 		var reset := Button.new()
-		reset.text = RESET_TEXT
+		reset.text = tr("Reset height")
 		reset.focus_mode = Control.FOCUS_ALL
 		reset.pressed.connect(_on_reset_pressed)
 		_add_row(&"reset_height", "", reset)
@@ -479,20 +462,20 @@ func _build_vegetation_card(info: Dictionary) -> void:
 
 
 ## The rows of a vegetation object's card as `{key, caption, text}`, in order: the length of a row, or the height of a tree or a
-## woodland with its rule (a woodland's is "Canopy height"), then the tree budget's words or the count: "Shrubs" for a scrub, else "Trees".
+## woodland with its rule (a woodland's is "Canopy height"), then the tree budget's words or the count: "Shrubs" for a scrub, else tr("Trees").
 static func vegetation_rows(info: Dictionary) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	if info.has("length_m"):
-		rows.append({"key": &"length", "caption": "Length", "text": "%.1f m" % float(info.get("length_m", 0.0))})
+		rows.append({"key": &"length", "caption": "Length", "text": Fmt.length_m(float(info.get("length_m", 0.0)), 1)})
 	elif info.has("crown_m"):
 		if not budget_refused(info):
 			rows.append({"key": &"height", "caption": "", "text": height_text(info)})
 	else:
-		rows.append({"key": &"height", "caption": "", "text": height_text(info, CANOPY_CAPTION)})
+		rows.append({"key": &"height", "caption": "", "text": height_text(info, TranslationServer.translate("Canopy height"))})
 	if budget_refused(info):
-		rows.append({"key": &"budget", "caption": "", "text": BUDGET_TEXT})
+		rows.append({"key": &"budget", "caption": "", "text": TranslationServer.translate("Not drawn: this tile's tree budget is full.")})
 	else:
-		var count_caption := SHRUBS_CAPTION if String(info.get("subclass", "")) == "scrub" else TREES_CAPTION
+		var count_caption := TranslationServer.translate("Shrubs") if String(info.get("subclass", "")) == "scrub" else TranslationServer.translate("Trees")
 		rows.append({"key": &"trees", "caption": count_caption, "text": str(int(info.get("trees", 0)))})
 	return rows
 
@@ -503,7 +486,7 @@ func _build_water_card(info: Dictionary) -> void:
 		_add_row(&"level", "", _value_label(level_text(info, Origin.base_point().z)))
 	else:
 		_add_row(&"width", "", _value_label(width_text(info)))
-		_add_row(&"length", "Length", _value_label("%.1f m" % float(info.get("length_m", 0.0))))
+		_add_row(&"length", tr("Length"), _value_label(Fmt.length_m(float(info.get("length_m", 0.0)), 1)))
 
 
 ## Whether the tree budget of the tile refused this object: a point with no tree (its height rule is empty), or a row with no tree.
@@ -516,33 +499,33 @@ static func budget_refused(info: Dictionary) -> bool:
 ## A lake's level in words (T-155 Part B, launch note 3): the level above the height datum, and the rule that gave it, with the terrain
 ## the rule read where the summary names one.
 static func level_text(info: Dictionary, base_height_m: float) -> String:
-	var level := "Level %.1f m" % (float(info.get("level_y", 0.0)) + base_height_m)
+	var level := TranslationServer.translate("Level %s") % Fmt.length_m(float(info.get("level_y", 0.0)) + base_height_m, 1)
 	var raw_inputs: Variant = info.get("inputs", {})
 	var inputs: Dictionary = raw_inputs if raw_inputs is Dictionary else {}
 	var terrain := String(inputs.get("terrain", ""))
 	match String(info.get("level_rule", "")):
 		"shore":
 			if terrain == "bare":
-				return "%s: from its shore on the bare ground" % level
+				return TranslationServer.translate("%s: from its shore on the bare ground") % level
 			if terrain == "surface":
-				return "%s: from its shore on the surface model" % level
-			return "%s: from its shore" % level
+				return TranslationServer.translate("%s: from its shore on the surface model") % level
+			return TranslationServer.translate("%s: from its shore") % level
 		"anchor":
-			return "%s: from the terrain at its anchor point" % level
+			return TranslationServer.translate("%s: from the terrain at its anchor point") % level
 		"none":
-			return "%s: at the project's base height: no terrain lies under it" % level
+			return TranslationServer.translate("%s: at the project's base height: no terrain lies under it") % level
 	return level
 
 
 ## A watercourse's width in words (T-155 Part B): its width and the rule that gave it, from the source's width attribute or the default
 ## for its subclass.
 static func width_text(info: Dictionary) -> String:
-	var width := "Width %.1f m" % float(info.get("width_m", 0.0))
+	var width := TranslationServer.translate("Width %s") % Fmt.length_m(float(info.get("width_m", 0.0)), 1)
 	match String(info.get("width_rule", "")):
 		"attribute":
-			return "%s: from the source's width attribute" % width
+			return TranslationServer.translate("%s: from the source's width attribute") % width
 		"default":
-			return "%s: the default for its subclass" % width
+			return TranslationServer.translate("%s: the default for its subclass") % width
 	return width
 
 
@@ -556,38 +539,38 @@ static func _elevation(relative: Variant) -> Variant:
 
 ## A building's height in words (T-155): the rule and its evidence. A plain text, as the Inspector shows its other values.
 static func height_text(info: Dictionary, caption: String = "Height") -> String:
-	var height := "%s %.1f m" % [caption, float(info.get("height_m", 0.0))]
+	var height := TranslationServer.translate("%s %s") % [caption, Fmt.length_m(float(info.get("height_m", 0.0)), 1)]
 	var raw_inputs: Variant = info.get("inputs", {})
 	var inputs: Dictionary = raw_inputs if raw_inputs is Dictionary else {}
 	# A tree's summary gives no inputs (ipc.md, context.mesh): its rule is then named without evidence in brackets.
 	match String(info.get("height_rule", "")):
 		"attribute":
 			if inputs.is_empty():
-				return "%s: from the source's height attribute" % height
-			return "%s: from the source's height attribute (%s = %s)" % [height, inputs.get("attribute", ""), _value_text(inputs.get("value"))]
+				return TranslationServer.translate("%s: from the source's height attribute") % height
+			return TranslationServer.translate("%s: from the source's height attribute (%s = %s)") % [height, inputs.get("attribute", ""), _value_text(inputs.get("value"))]
 		"surface":
 			if inputs.is_empty():
-				return "%s: measured from the surface model" % height
-			return "%s: measured from the surface model (%d of %d samples)" % [
-				height, int(inputs.get("valid_samples", 0)), int(inputs.get("samples", 0)),
+				return TranslationServer.translate("%s: measured from the surface model") % height
+			return TranslationServer.translate("%s: measured from the surface model (%s of %s samples)") % [
+				height, Fmt.count(int(inputs.get("valid_samples", 0))), Fmt.count(int(inputs.get("samples", 0))),
 			]
 		"floors":
 			if inputs.is_empty():
-				return "%s: from the number of floors" % height
-			return "%s: from the number of floors (%d × %s m)" % [
-				height, int(inputs.get("floors", 0)), _value_text(inputs.get("storey_m", 0.0)),
+				return TranslationServer.translate("%s: from the number of floors") % height
+			return TranslationServer.translate("%s: from the number of floors (%s × %s m)") % [
+				height, Fmt.count(int(inputs.get("floors", 0))), _value_text(inputs.get("storey_m", 0.0)),
 			]
 		"default":
-			return "%s: a default; the source gives no height" % height
+			return TranslationServer.translate("%s: a default; the source gives no height") % height
 		"user":
-			var computed := "computed %.1f m%s" % [float(info.get("computed_height_m", 0.0)), _computed_suffix(String(info.get("computed_rule", "")))]
-			return "%s: set by you (%s)" % [height, computed]
+			var computed := TranslationServer.translate("computed %s%s") % [Fmt.length_m(float(info.get("computed_height_m", 0.0)), 1), _computed_suffix(String(info.get("computed_rule", "")))]
+			return TranslationServer.translate("%s: set by you (%s)") % [height, computed]
 	return height
 
 
 ## The words after a computed height in the card's sentence (T-156 B1): the rule that gave it, or "" for a rule the card does not name.
 static func _computed_suffix(rule: String) -> String:
-	return String(COMPUTED_SUFFIXES.get(rule, ""))
+	return String(computed_suffixes().get(rule, ""))
 
 
 ## A value of a height rule as the card shows it: a number without the zeros after its point, and a text as it is.
@@ -595,7 +578,7 @@ static func _value_text(value: Variant) -> String:
 	if value == null:
 		return NO_VALUE
 	if value is float or value is int:
-		return _plain(float(value))
+		return Fmt.number(float(value), -1)
 	return String(value)
 
 
@@ -606,7 +589,7 @@ func _build_details(kind: StringName, id: String) -> void:
 	_details_button = Button.new()
 	_details_button.name = "DetailsToggle"
 	_details_button.focus_mode = Control.FOCUS_ALL
-	_details_button.text = DETAILS_OPEN if details_open() else DETAILS_CLOSED
+	_details_button.text = tr("Details ▾") if details_open() else tr("Details ▸")
 	_details_button.pressed.connect(_on_details_pressed)
 	_content.add_child(_details_button)
 	if not details_open():
@@ -624,47 +607,47 @@ func _build_details(kind: StringName, id: String) -> void:
 
 func _add_project_details() -> void:
 	_add_id_row(&"project_id", "Project id", Session.project_id())
-	_add_row(&"base_point_precise", "Base point, precise", _value_label(_base_point_precise_text()))
+	_add_row(&"base_point_precise", tr("Base point, precise"), _value_label(_base_point_precise_text()))
 
 
 func _add_alignment_details(id: String) -> void:
 	var alignment := _alignment_by_id(id)
 	_add_id_row(&"alignment_id", "Alignment id", id)
-	_add_row(&"station_start", "Station start", _value_label("%.3f m" % float(alignment.get("station_start", 0.0))))
-	_add_row(&"station_end", "Station end", _value_label("%.3f m" % float(alignment.get("station_end", 0.0))))
+	_add_row(&"station_start", tr("Station start"), _value_label(Fmt.length_m(float(alignment.get("station_start", 0.0)), 3)))
+	_add_row(&"station_end", tr("Station end"), _value_label(Fmt.length_m(float(alignment.get("station_end", 0.0)), 3)))
 
 
 func _add_source_details(id: String) -> void:
 	if _detail_loading and _detail.is_empty():
-		_add_row(&"details_loading", "", _value_label(LOADING_TEXT))
+		_add_row(&"details_loading", "", _value_label(tr("Loading…")))
 		return
 	if _detail_failed:
-		_add_row(&"details_error", "", _value_label(DETAILS_FAILED))
+		_add_row(&"details_error", "", _value_label(tr("Details could not be loaded.")))
 		return
 	if _detail.is_empty() or _detail_key != _subject_key(SUBJECT_SOURCE, id):
 		return
 	var detail := _detail
 	var settings: Dictionary = detail.get("settings", {})
-	_add_row(&"origin", "Origin", _origin_label(detail.get("origin", {})))
-	_add_row(&"declared_crs", "Declared CRS", _value_label(_text_or_dash(detail.get("declared_crs"))))
-	_add_row(&"effective_crs", "Effective CRS", _value_label(_text_or_dash(detail.get("effective_crs"))))
-	_add_row(&"transformation", "Transformation", _value_label(_transformation_text(detail)))
-	_add_row(&"coordinate_order", "Coordinate order", _value_label(_text_or_dash(settings.get("coordinate_order"))))
-	_add_row(&"linear_unit_m", "Linear unit", _value_label(_plain_number(settings.get("linear_unit_m"), " m")))
-	_add_row(&"clip", "Clip", _value_label(_clip_text(settings.get("clip"))))
-	_add_row(&"point_classes", "Point classes", _value_label(_classes_text(settings.get("point_classes"))))
-	_add_row(&"display_resolution_m", "Display resolution",
-		_value_label(_number_text(settings.get("display_resolution_m"), "%.2f m")))
-	_add_row(&"nodata", "No-data value", _value_label(_plain_number(settings.get("nodata"), "")))
+	_add_row(&"origin", tr("Origin"), _origin_label(detail.get("origin", {})))
+	_add_row(&"declared_crs", tr("Declared CRS"), _value_label(_text_or_dash(detail.get("declared_crs"))))
+	_add_row(&"effective_crs", tr("Effective CRS"), _value_label(_text_or_dash(detail.get("effective_crs"))))
+	_add_row(&"transformation", tr("Transformation"), _value_label(_transformation_text(detail)))
+	_add_row(&"coordinate_order", tr("Coordinate order"), _value_label(_text_or_dash(settings.get("coordinate_order"))))
+	_add_row(&"linear_unit_m", tr("Linear unit"), _value_label(_plain_number(settings.get("linear_unit_m"), " m")))
+	_add_row(&"clip", tr("Clip"), _value_label(_clip_text(settings.get("clip"))))
+	_add_row(&"point_classes", tr("Point classes"), _value_label(_classes_text(settings.get("point_classes"))))
+	_add_row(&"display_resolution_m", tr("Display resolution"),
+		_value_label(_number_text(settings.get("display_resolution_m"), 2)))
+	_add_row(&"nodata", tr("No-data value"), _value_label(_plain_number(settings.get("nodata"), "")))
 	if String(detail.get("kind", "")) == "terrain":
-		_add_row(&"resolution", "Resolution", _value_label(_number_text(detail.get("resolution_m"), "%.2f m")))
+		_add_row(&"resolution", tr("Resolution"), _value_label(_number_text(detail.get("resolution_m"), 2)))
 	var objects: Array = detail.get("objects", [])
-	_add_row(&"objects", "Objects", _value_label(str(objects.size())))
-	_add_row(&"tool_version", "Tool version", _value_label(_text_or_dash(detail.get("tool_version"))))
+	_add_row(&"objects", tr("Objects"), _value_label(str(objects.size())))
+	_add_row(&"tool_version", tr("Tool version"), _value_label(_text_or_dash(detail.get("tool_version"))))
 	_add_id_row(&"source_id", "Source id", id)
 	var warnings: Array = detail.get("warnings", [])
 	if not warnings.is_empty():
-		_add_row(&"warnings", "Warnings", _value_label(_lines(warnings)))
+		_add_row(&"warnings", tr("Warnings"), _value_label(_lines(warnings)))
 
 
 func _add_row(key: StringName, caption: String, value: Control, hint: String = "") -> void:
@@ -735,7 +718,7 @@ func _add_id_row(key: StringName, caption: String, text: String) -> void:
 func _make_remove_button() -> Button:
 	var button := Button.new()
 	button.name = "RemoveButton"
-	button.text = REMOVE_TEXT
+	button.text = tr("Remove from project…")
 	button.focus_mode = Control.FOCUS_ALL
 	button.add_theme_color_override(&"font_color", _colour(&"danger"))
 	button.pressed.connect(_on_remove_pressed)
@@ -765,52 +748,48 @@ func _hint_label(text: String) -> Label:
 func _base_point_text() -> String:
 	var base: Variant = Session.project_info().get("base_point")
 	if not (base is Dictionary):
-		return NOT_SET
+		return tr("Not set")
 	var point: Dictionary = base
-	return "E %.3f · N %.3f · H %.3f" % [
-		float(point.get("easting", 0.0)), float(point.get("northing", 0.0)), float(point.get("height", 0.0)),
+	return tr("E %s · N %s · H %s") % [
+		Fmt.number(float(point.get("easting", 0.0)), 3), Fmt.number(float(point.get("northing", 0.0)), 3), Fmt.number(float(point.get("height", 0.0)), 3),
 	]
 
 
 func _base_point_precise_text() -> String:
 	var base: Variant = Session.project_info().get("base_point")
 	if not (base is Dictionary):
-		return NOT_SET
+		return tr("Not set")
 	var point: Dictionary = base
-	return "E %s · N %s · H %s" % [
+	return tr("E %s · N %s · H %s") % [
 		str(point.get("easting", 0.0)), str(point.get("northing", 0.0)), str(point.get("height", 0.0)),
 	]
 
 
 func _contents_text() -> String:
-	return "%s · %s · %s" % [
-		_count(Session.alignments().size(), "alignment", "alignments"),
-		_count(Session.runs().size(), "run", "runs"),
-		_count(Session.sources().size(), "source", "sources"),
+	return tr("%s · %s · %s") % [
+		tr_n("%s alignment", "%s alignments", Session.alignments().size()) % Fmt.count(Session.alignments().size()),
+		tr_n("%s run", "%s runs", Session.runs().size()) % Fmt.count(Session.runs().size()),
+		tr_n("%s source", "%s sources", Session.sources().size()) % Fmt.count(Session.sources().size()),
 	]
-
-
-static func _count(amount: int, one: String, many: String) -> String:
-	return "%d %s" % [amount, one if amount == 1 else many]
 
 
 static func _mode_text(mode: String) -> String:
 	if mode.is_empty():
 		return NO_VALUE
-	return String(MODE_NAMES.get(mode, mode))
+	return String(mode_names().get(mode, mode))
 
 
 func _kind_text(source: Dictionary) -> String:
 	var kind := String(source.get("kind", ""))
-	return "%s · %s" % [String(KIND_NAMES.get(kind, kind.capitalize())), String(source.get("format_id", ""))]
+	return tr("%s · %s") % [String(kind_names().get(kind, kind.capitalize())), String(source.get("format_id", ""))]
 
 
 static func _state_text(source: Dictionary) -> String:
 	var lines := PackedStringArray()
 	if not bool(source.get("shown", true)):
-		lines.append(HIDDEN_STATE)
+		lines.append(TranslationServer.translate("Hidden in the view"))
 	if not bool(source.get("available", true)):
-		lines.append(UNAVAILABLE_STATE)
+		lines.append(TranslationServer.translate("Unavailable"))
 	return "\n".join(lines)
 
 
@@ -826,7 +805,7 @@ static func _unavailable_reason(source: Dictionary) -> String:
 static func _imported_text(iso: String) -> String:
 	if iso.is_empty():
 		return NO_VALUE
-	return "%s UTC" % iso.replace("T", " ").substr(0, 16)
+	return TranslationServer.translate("%s UTC") % iso.replace("T", " ").substr(0, 16)
 
 
 static func _text_or_dash(value: Variant) -> String:
@@ -835,24 +814,16 @@ static func _text_or_dash(value: Variant) -> String:
 	return String(value)
 
 
-## A number with no fixed decimals: 250 reads "250", 0.5 reads "0.5". String.num keeps a ".0" (1.0 reads "1.0"), which is dropped here.
-static func _plain(value: float) -> String:
-	var text := String.num(value)
-	if text.contains("."):
-		text = text.rstrip("0").rstrip(".")
-	return text
-
-
 static func _plain_number(value: Variant, suffix: String) -> String:
 	if value == null:
 		return NO_VALUE
-	return _plain(float(value)) + suffix
+	return Fmt.number(float(value), -1) + suffix
 
 
-static func _number_text(value: Variant, format: String) -> String:
+static func _number_text(value: Variant, decimals: int) -> String:
 	if value == null:
 		return NO_VALUE
-	return format % float(value)
+	return Fmt.length_m(float(value), decimals)
 
 
 static func _lines(items: Array) -> String:
@@ -886,12 +857,12 @@ static func _origin_text(origin: Variant) -> String:
 		for path: Variant in dict.get("paths", []):
 			lines.append(_file_name(String(path)))
 	elif String(dict.get("type", "")) == "provider":
-		lines.append("Provider: %s" % String(dict.get("provider_id", "")))
+		lines.append(TranslationServer.translate("Provider: %s") % String(dict.get("provider_id", "")))
 		var query: Variant = JSON.parse_string(String(dict.get("query", "")))
 		if query is Dictionary:
 			var params: Dictionary = query
 			for key: Variant in params.keys():
-				lines.append("%s: %s" % [String(key), JSON.stringify(params[key])])
+				lines.append(TranslationServer.translate("%s: %s") % [String(key), JSON.stringify(params[key])])
 	if lines.is_empty():
 		return NO_VALUE
 	return "\n".join(lines)
@@ -903,7 +874,7 @@ static func _transformation_text(detail: Dictionary) -> String:
 	var accuracy: Variant = detail.get("transformation_accuracy_m")
 	if transformation == "none" or accuracy == null or float(accuracy) == 0.0:
 		return transformation
-	return "%s ± %s m" % [transformation, _plain(float(accuracy))]
+	return TranslationServer.translate("%s ± %s m") % [transformation, Fmt.number(float(accuracy), -1)]
 
 
 static func _clip_text(clip: Variant) -> String:
@@ -911,8 +882,8 @@ static func _clip_text(clip: Variant) -> String:
 		return NO_VALUE
 	var dict: Dictionary = clip
 	if String(dict.get("type", "")) == "corridor":
-		return "Corridor, %s m" % _plain(float(dict.get("buffer_m", 0.0)))
-	return "Box"
+		return TranslationServer.translate("Corridor, %s m") % Fmt.number(float(dict.get("buffer_m", 0.0)), -1)
+	return TranslationServer.translate("Box")
 
 
 static func _classes_text(classes: Variant) -> String:
@@ -988,7 +959,7 @@ func _send_override(hidden: bool, height_m: Variant, note: String) -> void:
 		String(info.get("id", "")), String(info.get("kind", "")), hidden, height_m, note
 	)
 	if reply.has("error"):
-		EventBus.status_message.emit(OVERRIDE_FAILED_FORMAT % String(reply.get("message", "")))
+		EventBus.status_message.emit(tr("Could not change this object: %s") % String(reply.get("message", "")))
 	_queue_rebuild()
 
 
@@ -1117,7 +1088,7 @@ func _await_flag(pending_key: String, key: StringName, kind: StringName, id: Str
 func _failure_text(key: StringName) -> String:
 	if not _last_error.is_empty():
 		return _last_error
-	return FAILURE_FORMAT % String(key)
+	return tr("Could not change “%s”.") % String(key)
 
 
 ## Shows a refused text under its row, when that row is shown; otherwise in the status bar, as the subject is no longer on screen.
@@ -1132,14 +1103,14 @@ func _show_problem(kind: StringName, id: String, key: StringName, reason: String
 
 ## The status sentence for a refused text of a subject: prefixed with the subject's name, so the user knows which object it was.
 func _subject_status(kind: StringName, id: String, reason: String) -> String:
-	return "“%s”: %s" % [_subject_name(kind, id), reason]
+	return tr("“%s”: %s") % [_subject_name(kind, id), reason]
 
 
 func _subject_name(kind: StringName, id: String) -> String:
 	var name := _stored_text(kind, id, &"name")
 	if not name.is_empty():
 		return name
-	return UNNAMED_PLACEHOLDER if kind == SUBJECT_ALIGNMENT else UNNAMED_SOURCE
+	return tr("Unnamed alignment") if kind == SUBJECT_ALIGNMENT else tr("Unnamed source")
 
 
 func _clear_error(key: StringName) -> void:
@@ -1154,15 +1125,15 @@ static func _text_problem(key: StringName, text: String) -> String:
 	match key:
 		&"name":
 			if text.length() < 1 or text.length() > NAME_MAX or _has_refused_character(text):
-				return NAME_ERROR
+				return TranslationServer.translate("A name needs 1 to 120 characters, with no line breaks or control characters.")
 			if not _has_visible_character(text):
-				return NAME_VISIBLE_ERROR
+				return TranslationServer.translate("A name needs at least one visible character.")
 		&"attribution":
 			if text.length() > ATTRIBUTION_MAX or _has_refused_character(text):
-				return ATTRIBUTION_ERROR
+				return TranslationServer.translate("An attribution is at most 500 characters, with no line breaks or control characters.")
 		&"licence":
 			if text.length() > LICENCE_MAX or _has_refused_character(text):
-				return LICENCE_ERROR
+				return TranslationServer.translate("A licence is at most 120 characters, with no line breaks or control characters.")
 	return ""
 
 
@@ -1256,11 +1227,11 @@ func _is_pending_of(key: StringName, kind: StringName, id: String) -> bool:
 
 
 static func _pending_key(key: StringName, kind: StringName, id: String) -> String:
-	return "%s|%s|%s" % [String(kind), id, String(key)]
+	return TranslationServer.translate("%s|%s|%s") % [String(kind), id, String(key)]
 
 
 static func _subject_key(kind: StringName, id: String) -> String:
-	return "%s|%s" % [String(kind), id]
+	return TranslationServer.translate("%s|%s") % [String(kind), id]
 
 
 func _request_detail(source_id: String) -> void:
@@ -1277,7 +1248,7 @@ func _request_detail(source_id: String) -> void:
 	_detail = detail
 	_detail_failed = detail.is_empty()
 	if _detail_failed:
-		EventBus.status_message.emit(_last_error if not _last_error.is_empty() else DETAILS_FAILED)
+		EventBus.status_message.emit(_last_error if not _last_error.is_empty() else tr("Details could not be loaded."))
 	_queue_rebuild()
 
 

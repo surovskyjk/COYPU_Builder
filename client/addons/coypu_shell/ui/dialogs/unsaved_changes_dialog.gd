@@ -8,10 +8,6 @@ extends ConfirmationDialog
 const CHOICE_SAVE := &"save"
 const CHOICE_DISCARD := &"discard"
 const CHOICE_CANCEL := &"cancel"
-const DISCARD_LABEL := "Don't Save"
-const SAVE_LABEL := "Save"
-const TEXT_PREFIX := "Save changes to "
-const TEXT_SUFFIX := "?"
 
 signal chosen(choice: StringName)
 
@@ -20,9 +16,9 @@ var _discard_button: Button
 
 
 func _init() -> void:
-	title = "COYPU Builder"
-	ok_button_text = SAVE_LABEL
-	_discard_button = add_button(DISCARD_LABEL, true, String(CHOICE_DISCARD))
+	title = tr("COYPU Builder")
+	ok_button_text = tr("Save")
+	_discard_button = add_button(tr("Don't Save"), true, String(CHOICE_DISCARD))
 	confirmed.connect(_answer.bind(CHOICE_SAVE))
 	canceled.connect(_answer.bind(CHOICE_CANCEL))
 	close_requested.connect(_answer.bind(CHOICE_CANCEL))
@@ -45,7 +41,7 @@ func ask(project_name: String) -> StringName:
 ## Shows the prompt without waiting (the capture driver poses it; [method ask] shows it and waits).
 func show_prompt(project_name: String) -> void:
 	_answered = false
-	dialog_text = "%s%s%s" % [TEXT_PREFIX, project_name, TEXT_SUFFIX]
+	dialog_text = tr("Save changes to %s?") % project_name
 	popup_centered()
 
 

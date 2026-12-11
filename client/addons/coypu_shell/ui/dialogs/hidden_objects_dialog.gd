@@ -6,15 +6,10 @@ extends AcceptDialog
 ## Emitted when "Show again" is pressed for an object. The shell clears its hidden flag and keeps its height and note.
 signal show_again_requested(object_id: String)
 
-const TITLE_FORMAT := "Hidden objects in “%s”"
-const EMPTY_TEXT := "No object is hidden in this source."
-const SHOW_AGAIN_TEXT := "Show again"
-const NO_NOTE_FORMAT := "Object %s"
 const ID_PREFIX_LENGTH := 8
 const WIDTH_PX := 420
 const MIN_SIZE := Vector2i(360, 160)
 const SCREEN_SHARE := 0.8
-const OK_TEXT := "Close"
 const OK_ROW_RESERVE_PX := 52.0
 ## The content's margins inside the AcceptDialog's child, on each side.
 const MARGIN_PX := 12
@@ -29,12 +24,12 @@ var _popup_position := Vector2i.ZERO
 
 func _init() -> void:
 	name = "HiddenObjectsDialog"
-	title = "Hidden objects"
+	title = tr("Hidden objects")
 	visible = false
 	exclusive = false
 	dialog_hide_on_ok = true
 	dialog_close_on_escape = true
-	ok_button_text = OK_TEXT
+	ok_button_text = tr("Close")
 	wrap_controls = false
 
 
@@ -58,7 +53,7 @@ func _ready() -> void:
 
 ## Lists the hidden objects of `source_name` (T-156 B1) from `overrides`: only those with `hidden` set are listed.
 func show_for(source_name: String, overrides: Array[Dictionary]) -> void:
-	title = TITLE_FORMAT % source_name
+	title = tr("Hidden objects in “%s”") % source_name
 	# A row's "Show again" calls this from its own pressed signal, so a row is removed now and freed at the end of the frame.
 	for child: Node in _rows.get_children():
 		_rows.remove_child(child)
@@ -67,7 +62,7 @@ func show_for(source_name: String, overrides: Array[Dictionary]) -> void:
 	if hidden.is_empty():
 		var empty := Label.new()
 		empty.name = "Empty"
-		empty.text = EMPTY_TEXT
+		empty.text = tr("No object is hidden in this source.")
 		_rows.add_child(empty)
 	for entry: Dictionary in hidden:
 		_rows.add_child(_row_for(entry))
@@ -145,7 +140,7 @@ static func entry_text(entry: Dictionary) -> String:
 	var note := String(entry.get("note", "")).strip_edges()
 	if not note.is_empty():
 		return note
-	return NO_NOTE_FORMAT % String(entry.get("object_id", "")).substr(0, ID_PREFIX_LENGTH)
+	return TranslationServer.translate("Object %s") % String(entry.get("object_id", "")).substr(0, ID_PREFIX_LENGTH)
 
 
 func _row_for(entry: Dictionary) -> HBoxContainer:
@@ -159,7 +154,7 @@ func _row_for(entry: Dictionary) -> HBoxContainer:
 	row.add_child(label)
 	var button := Button.new()
 	button.name = "ShowAgain"
-	button.text = SHOW_AGAIN_TEXT
+	button.text = tr("Show again")
 	button.pressed.connect(show_again_requested.emit.bind(String(entry.get("object_id", ""))))
 	row.add_child(button)
 	return row

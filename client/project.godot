@@ -182,6 +182,11 @@ transport_rate_up={
 ]
 }
 
+[internationalization]
+
+locale/fallback="en"
+locale/translations_pot_files=PackedStringArray("res://locale/coypu.pot")
+
 [rendering]
 
 renderer/rendering_method="forward_plus"

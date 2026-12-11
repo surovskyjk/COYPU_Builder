@@ -65,14 +65,6 @@ func _init() -> void:
 	port_wait_timeout_sec = port_wait_from_environment(port_wait_timeout_sec)
 
 
-## Seconds as the port-wait message shows them: a whole number without ".0" (60, not 60.0), else the number as is
-## (2.5). Godot's own float text always keeps the ".0".
-static func wait_text(seconds: float) -> String:
-	if is_equal_approx(seconds, roundf(seconds)):
-		return str(int(roundf(seconds)))
-	return str(seconds)
-
-
 ## [param default_sec] unless `COYPU_BUILDER_PORT_WAIT_SEC` holds a number from 1 to 3600, which is then the wait
 ## (T-160: the runner gives every run 60 s, so a loaded machine's slow start does not fail it).
 static func port_wait_from_environment(default_sec: float) -> float:
@@ -408,7 +400,7 @@ func _check_startup(alive: bool) -> void:
 	if not alive:
 		_fail_startup("backend process exited before printing its port")
 	elif Time.get_ticks_msec() > _wait_deadline_msec:
-		_fail_startup("timed out waiting for the backend to report its port (waited %s s)" % wait_text(_port_wait_sec))
+		_fail_startup(tr("timed out waiting for the backend to report its port (waited %s s)") % Fmt.number(_port_wait_sec, -1))
 
 
 ## A startup that failed: the process is ended (the final drain goes through [method stop] while the startup is
@@ -426,7 +418,7 @@ func _with_output_tail(reason: String) -> String:
 	tail = tail.strip_edges(false, true)
 	if tail.is_empty():
 		return reason
-	return "%s; the backend's last output:\n%s" % [reason, tail]
+	return tr("%s; the backend's last output:\n%s") % [reason, tail]
 
 
 func _log_pid() -> int:

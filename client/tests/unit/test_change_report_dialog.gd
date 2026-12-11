@@ -51,12 +51,12 @@ func test_the_summary_line_groups_thousands_with_a_space() -> void:
 
 
 func test_grouped_counts_use_a_space_every_three_digits() -> void:
-	assert_str(ChangeReportDialog.grouped(0)).is_equal("0")
-	assert_str(ChangeReportDialog.grouped(999)).is_equal("999")
-	assert_str(ChangeReportDialog.grouped(1000)).is_equal("1 000")
-	assert_str(ChangeReportDialog.grouped(2001)).is_equal("2 001")
-	assert_str(ChangeReportDialog.grouped(1234567)).is_equal("1 234 567")
-	assert_str(ChangeReportDialog.grouped(-2140)).is_equal("-2 140")
+	assert_str(Fmt.count(0)).is_equal("0")
+	assert_str(Fmt.count(999)).is_equal("999")
+	assert_str(Fmt.count(1000, true)).is_equal("1 000")
+	assert_str(Fmt.count(2001, true)).is_equal("2 001")
+	assert_str(Fmt.count(1234567, true)).is_equal("1 234 567")
+	assert_str(Fmt.count(-2140, true)).is_equal("-2 140")
 
 
 func test_a_key_of_forty_characters_is_kept_and_a_longer_one_is_cut_with_an_ellipsis() -> void:

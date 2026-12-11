@@ -27,56 +27,31 @@ const STEP_INSPECT := 2
 const STEP_SETTINGS := 3
 const STEP_IMPORT := 4
 const STEP_RESULT := 5
-const STEP_NAMES: Array[String] = ["Source", "Inspect", "Settings", "Import", "Result"]
 
 const ORDER_CHOICES: Array[String] = ["auto", "EN", "NE"]
-const ORDER_TITLES: Array[String] = ["Auto", "East-North", "North-East"]
 const CLIP_CORRIDOR := 0
 const CLIP_BBOX := 1
 const CLIP_NONE := 2
-const CLIP_TITLES: Array[String] = ["Corridor", "Bounding box", "None"]
 const KIND_CHOICES: Array[String] = ["terrain", "imagery", "buildings", "vegetation", "water"]
-const KIND_TITLES: Array[String] = ["Terrain", "Imagery", "Buildings", "Vegetation", "Water"]
 ## The context kinds (T-150): vector data, whose settings are the vector ones (no resolution, no no-data value).
 const VECTOR_KINDS: Array[String] = ["buildings", "vegetation", "water"]
 ## "Import as" on step 1: the empty kind is Detect, which sends no `kind` to `import.inspect`.
 const IMPORT_AS_CHOICES: Array[String] = ["", "terrain", "imagery", "buildings", "vegetation", "water"]
-const IMPORT_AS_TITLES: Array[String] = [
-	"Detect from the files", "Terrain (heights)", "Imagery (orthophoto)", "Buildings", "Vegetation", "Water",
-]
-const IMPORT_AS_NOTE := "Detect reads the files and finds their kind. Choose a kind only when that is wrong."
-const KIND_ONE_READER_NOTE := "This reader takes only one kind. To import these files as the other kind, go back to the Source step."
-const KIND_SEVERAL_READERS_NOTE := "This reader takes several kinds. To import these files as another kind, go back to the Source step and choose it under Import as."
 ## The counts of a multi-table file (a GeoPackage) are `layer:<name>`; a file with one table shows no layer checklist.
 const LAYER_COUNT_PREFIX := "layer:"
-const LAYERS_NOTE := "Every layer is read unless you untick it."
-const LAYERS_REASON := "Keep at least one layer"
 
 const MAX_BUSY_RETRIES := 8
 const BUSY_BACKOFF_START_SEC := 0.5
 const BUSY_BACKOFF_MAX_SEC := 4.0
-const BUSY_RETRY_TEXT := "Backend busy, retrying…"
 const INSPECT_TIMEOUT_SEC := 300.0
 const IMPORT_TIMEOUT_SEC := 1800.0
 const CORRIDOR_DEFAULT_M := 250.0
 const UNIT_SUFFIX := "m"
 const RESOLUTION_DEFAULT_M := 1.0
 const NODATA_DEFAULT := -9999.0
-const NO_CRS_NOTICE := "No coordinate system declared — choose one in Settings"
 ## The start of the backend's warning for a source with no declared CRS (runner.NO_CRS_WARNING_PREFIX). The red notice says
 ## the same, so the report skips that warning while it shows the notice.
 const NO_CRS_WARNING_PREFIX := "the source declares no coordinate reference system"
-const NO_PROJECT_REASON := "Open or create a project first — imported data belongs to a project"
-const NO_SOURCE_REASON := "Choose one or more files, or an online source, first"
-const NO_CRS_PROJECT_TEXT := "The project has no coordinate system yet — import an alignment first"
-const ONLINE_ALIGNMENT_REASON := "An online source is cut to a corridor around an alignment — import an alignment first"
-const NO_EARLIER_SOURCE_REASON := "No earlier source of this kind and format"
-const NOTHING_CHOSEN := "Nothing chosen yet."
-const PROVIDERS_FAILED_TEXT := "The online sources could not be listed — the backend did not answer."
-const PROVIDERS_NONE_TEXT := "The backend lists no online sources."
-const NODATA_REASON := "Enter a number for no data"
-const TIMEOUT_IMPORT_TEXT := "The import is taking longer than expected — it may still finish; check the data sources before importing again"
-const NOT_STATED := "Not stated"
 ## The backend's transformation for a source already in the project's CRS (`io/sources/runner.py`): none was applied.
 const NO_TRANSFORMATION := "none"
 const SCREEN_SHARE := 0.9
@@ -95,13 +70,8 @@ const LABEL_COLUMN_PX := 170
 const WRAP_MIN_PX := 320
 const NUMBER_MIN_PX := 120
 const NODATA_TEXT_MIN_PX := 320
-const UNIT_REASON := "The linear unit must be above 0"
-const BUFFER_REASON := "The buffer must be above 0"
 ## The largest buffer the client accepts, as `domain/sources.py` does.
 const BUFFER_MAX_M := 5000.0
-const BUFFER_MAX_REASON := "The buffer must be at most 5000 m"
-const RESOLUTION_REASON := "The display resolution must be above 0"
-const MAX_TOTAL_REASON := "The download limit must be above 0 MB"
 ## The vegetation settings (T-155 Part B, launch note 2): the backend's defaults and the bounds of each. The notes and the reasons
 ## are the words the dialog shows.
 const NEAR_BAND_DEFAULT_M := 150.0
@@ -109,85 +79,80 @@ const NEAR_BAND_MAX_M := 1000.0
 const TREE_SPACING_DEFAULT_M := 7.0
 const TREE_SPACING_MIN_M := 3.0
 const TREE_SPACING_MAX_M := 30.0
-const NEAR_BAND_NOTE := "0 turns the near band off. A value below 6 m is widened to the 6 m track clearance."
-const TREE_SPACING_NOTE := "The spacing of the trees in a woodland, from 3 to 30 m."
-const NEAR_BAND_REASON := "The near band must be from 0 to 1000 m"
-const TREE_SPACING_REASON := "The tree spacing must be from 3 to 30 m"
-const ATTRIBUTION_HINT := "Suggested from the file names; check it."
-const ATTRIBUTION_NOTE := "Shown in Data sources."
-const LICENCE_NOTE := "The terms the data is shared under."
-const CLIP_NOTE := "The part of the file that is imported. None imports everything the file holds."
 ## The backend's placeholder for a source whose licence is not known (`io/sources/runner.py: UNKNOWN_LICENCE`). It is
 ## shown as an empty field, so it is never sent back as a licence.
 const UNKNOWN_LICENCE := "unknown"
-const NO_RE_IMPORT := "— none —"
-const IMPORT_TITLE := "Import data"
-const REIMPORT_TITLE_FORMAT := "Re-import “%s”"
-const REIMPORT_BUTTON_TEXT := "Re-import"
-const SETTINGS_RE_IMPORT_NOTE := "A re-import keeps the settings of its source. Change them here only if the files now need it."
-## The online source's re-import (T-156 B2): its stored request goes back unchanged, so the clip and the download limit are locked.
-const PROVIDER_RE_IMPORT_INTRO := "The online source is fetched again with the request it was made with, so its area and download limit stay as they were."
-const REIMPORT_FAILED_NOTE := "Nothing was changed: the source is as it was."
-## After a time-out or a lost connection the backend may still finish the import, so nothing is claimed about the source (T-156 B2, fix round 1).
-const REIMPORT_UNCERTAIN_NOTE := "The import may still finish. The source list is read again at the next project change."
-## A request that never left the client (the backend was not connected) changed nothing, so nothing is said to be pending (T-156 B2, fix round 2, S11).
-const REIMPORT_NOT_SENT_NOTE := "Nothing was sent to the backend, so the project is unchanged."
-const IMPORT_RUNNING_TEXT := "The import is running"
-const NOT_FETCHABLE_FORMAT := "“%s” cannot be fetched: its stored request cannot be read"
 ## The failures after which the backend may still finish a run it was given (a time-out, a lost connection).
 const UNCERTAIN_CODES: Array[String] = ["E_TIMEOUT", "E_DISCONNECTED"]
 ## The longest stored request a re-import reads (T-156 B2): the request is untrusted input, and a larger one is not offered.
 const STORED_QUERY_LIMIT := 16384
-## The Source step of a locked re-import (T-156 B1, fix round 2): the files refresh the source, which keeps its kind and format, and
-## an online source is not offered (a provider re-import is a later task).
-const SOURCE_INTRO := "Choose files to import, or an online source. Several files of one format, such as the sheets of one survey, form one source."
-const RE_IMPORT_INTRO := "Choose the files that refresh this source. They keep its kind and format, such as the sheets of one survey."
-const RE_IMPORT_AS_NOTE := "A re-import keeps the kind of its source, so Import as cannot change it."
-const RE_IMPORT_NOTE := "Choose a source to refresh it: objects that match keep their identifiers, and the source keeps its id."
-const PROVIDER_KIND_NOTE := "The online source supplies this kind of data."
-const PROVIDER_KIND_CHOICE_NOTE := "The online source supplies several kinds of data. Choose the one to import."
 const OSM_PROVIDER_ID := "osm-overpass"
-const OSM_SERVER_HINT := "Check the server in Settings, under OpenStreetMap server."
-const KIND_DEFINITION_NOTE := "Terrain is a height surface; imagery is a picture laid on it."
-const VECTOR_KIND_SENTENCE := "A vector file does not say what it holds. Change this under Import as on the Source step."
-const RE_IMPORT_FEATURES_NOTE := "Choose a source to refresh it: features that match keep their identifiers, and the source keeps its id."
-const PROVIDER_CLIP_NOTE := "An online source is always clipped: a corridor or a box, not the whole file."
-const DOWNLOAD_NONE_NOTE := "The inspection did not count the download."
-const NODATA_NOTE := "Rasters only: cells that hold this value have no height."
-const BOX_CAPTIONS: Array[String] = ["Min E", "Min N", "Max E", "Max N"]
-const FORMAT_LABELS := {
-	"las": "LAS point cloud",
-	"geotiff": "GeoTIFF raster",
-	"landxml-surface": "LandXML surface",
-	"raster-image": "Georeferenced image",
-	"wmts-descriptor": "ČÚZK orthophoto service (.wmts)",
-	"cuzk-ortho-sheet": "ČÚZK orthophoto sheet",
-	"gpkg": "GeoPackage",
-	"geojson": "GeoJSON",
-	"shapefile": "Shapefile",
-	"osm-xml": "OSM XML",
-}
+static func step_names() -> Array[String]:
+	return [TranslationServer.translate("Source"), TranslationServer.translate("Inspect"), TranslationServer.translate("Settings"), TranslationServer.translate("Import"), TranslationServer.translate("Result")]
+
+
+static func order_titles() -> Array[String]:
+	return [TranslationServer.translate("Auto"), TranslationServer.translate("East-North"), TranslationServer.translate("North-East")]
+
+
+static func clip_titles() -> Array[String]:
+	return [TranslationServer.translate("Corridor"), TranslationServer.translate("Bounding box"), TranslationServer.translate("None")]
+
+
+static func kind_titles() -> Array[String]:
+	return [TranslationServer.translate("Terrain"), TranslationServer.translate("Imagery"), TranslationServer.translate("Buildings"), TranslationServer.translate("Vegetation"), TranslationServer.translate("Water")]
+
+
+static func import_as_titles() -> Array[String]:
+	return [
+		TranslationServer.translate("Detect from the files"), TranslationServer.translate("Terrain (heights)"), TranslationServer.translate("Imagery (orthophoto)"),
+		TranslationServer.translate("Buildings"), TranslationServer.translate("Vegetation"), TranslationServer.translate("Water"),
+	]
+
+
+static func box_captions() -> Array[String]:
+	return [TranslationServer.translate("Min E"), TranslationServer.translate("Min N"), TranslationServer.translate("Max E"), TranslationServer.translate("Max N")]
+
+
+static func format_labels() -> Dictionary:
+	return {
+		"las": TranslationServer.translate("LAS point cloud"),
+		"geotiff": TranslationServer.translate("GeoTIFF raster"),
+		"landxml-surface": TranslationServer.translate("LandXML surface"),
+		"raster-image": TranslationServer.translate("Georeferenced image"),
+		"wmts-descriptor": TranslationServer.translate("ČÚZK orthophoto service (.wmts)"),
+		"cuzk-ortho-sheet": TranslationServer.translate("ČÚZK orthophoto sheet"),
+		"gpkg": TranslationServer.translate("GeoPackage"),
+		"geojson": TranslationServer.translate("GeoJSON"),
+		"shapefile": TranslationServer.translate("Shapefile"),
+		"osm-xml": TranslationServer.translate("OSM XML"),
+	}
+
+
 ## The standard classification names of the LAS 1.4 specification (ASPRS). These are display labels only. Codes 8 and 12
 ## are reserved in LAS 1.4 and have no name, so they show only their number.
-const CLASS_NAMES := {
-	0: "Created, never classified",
-	1: "Unclassified",
-	2: "Ground",
-	3: "Low Vegetation",
-	4: "Medium Vegetation",
-	5: "High Vegetation",
-	6: "Building",
-	7: "Low Point (noise)",
-	9: "Water",
-	10: "Rail",
-	11: "Road Surface",
-	13: "Wire - Guard (Shield)",
-	14: "Wire - Conductor (Phase)",
-	15: "Transmission Tower",
-	16: "Wire-structure Connector",
-	17: "Bridge Deck",
-	18: "High Noise",
-}
+static func class_names() -> Dictionary:
+	return {
+		0: TranslationServer.translate("Created, never classified"),
+		1: TranslationServer.translate("Unclassified"),
+		2: TranslationServer.translate("Ground"),
+		3: TranslationServer.translate("Low Vegetation"),
+		4: TranslationServer.translate("Medium Vegetation"),
+		5: TranslationServer.translate("High Vegetation"),
+		6: TranslationServer.translate("Building"),
+		7: TranslationServer.translate("Low Point (noise)"),
+		9: TranslationServer.translate("Water"),
+		10: TranslationServer.translate("Rail"),
+		11: TranslationServer.translate("Road Surface"),
+		13: TranslationServer.translate("Wire - Guard (Shield)"),
+		14: TranslationServer.translate("Wire - Conductor (Phase)"),
+		15: TranslationServer.translate("Transmission Tower"),
+		16: TranslationServer.translate("Wire-structure Connector"),
+		17: TranslationServer.translate("Bridge Deck"),
+		18: TranslationServer.translate("High Noise"),
+	}
+
+
 
 ## `func(method: String, params: Dictionary) -> IpcEnvelope` (a coroutine). Tests replace it with a fake backend; the
 ## two pickers get the same callable.
@@ -338,7 +303,7 @@ var _licence_note: Label
 
 
 func _init() -> void:
-	title = IMPORT_TITLE
+	title = tr("Import data")
 	ok_button_text = "Next"
 	cancel_button_text = "Cancel"
 	dialog_hide_on_ok = false
@@ -368,45 +333,45 @@ static func busy_backoff_sec(attempt: int) -> float:
 static func plain_error(code: String, message: String) -> String:
 	match code:
 		"E_CRS_REQUIRED":
-			return "This file declares no coordinate system — choose one"
+			return TranslationServer.translate("This file declares no coordinate system — choose one")
 		"E_BAD_PARAMS":
 			if message.strip_edges().is_empty():
-				return "The backend did not accept those settings — check them and try again."
+				return TranslationServer.translate("The backend did not accept those settings — check them and try again.")
 			return message.strip_edges()
 		"E_NO_PROJECT":
-			return "Open or create a project first"
+			return TranslationServer.translate("Open or create a project first")
 		"E_NOT_FOUND":
-			return "A file could not be found — choose it again"
+			return TranslationServer.translate("A file could not be found — choose it again")
 		"E_EMPTY":
-			return "Nothing of this data lies inside the clip — widen the clip or choose none"
+			return TranslationServer.translate("Nothing of this data lies inside the clip — widen the clip or choose none")
 		"E_BUSY":
-			return "The backend stayed busy — try again in a moment."
+			return TranslationServer.translate("The backend stayed busy — try again in a moment.")
 		"E_INTERNAL":
-			return "Something went wrong in the backend — the log has the details"
+			return TranslationServer.translate("Something went wrong in the backend — the log has the details")
 		"E_DISCONNECTED":
-			return "The backend is not running — wait for it to reconnect, then try again"
+			return TranslationServer.translate("The backend is not running — wait for it to reconnect, then try again")
 		"E_TIMEOUT", "E_CLIENT_TIMEOUT":
-			return "The backend did not answer in time — try again, or import fewer files"
-	return "The import failed — try again; if it repeats, check the backend log"
+			return TranslationServer.translate("The backend did not answer in time — try again, or import fewer files")
+	return TranslationServer.translate("The import failed — try again; if it repeats, check the backend log")
 
 
 ## The label of a reader's format for people, falling back to its id in capitals.
 static func format_label(format_id: String) -> String:
-	if FORMAT_LABELS.has(format_id):
-		return String(FORMAT_LABELS[format_id])
+	if format_labels().has(format_id):
+		return String(format_labels()[format_id])
 	return format_id.to_upper()
 
 
 ## What "Auto" means for a format: LandXML is read as North, East; the other readers as East, North.
 static func auto_order_text(format_id: String) -> String:
 	var order := "North, East" if format_id.begins_with("landxml") else "East, North"
-	return "Auto reads %s as %s." % [format_label(format_id), order]
+	return TranslationServer.translate("Auto reads %s as %s.") % [format_label(format_id), order]
 
 
 ## A point class for people: its code and its standard name, or only its code when the name is not standard.
 static func class_label(code: int) -> String:
-	if CLASS_NAMES.has(code):
-		return "%d %s" % [code, String(CLASS_NAMES[code])]
+	if class_names().has(code):
+		return TranslationServer.translate("%s %s") % [Fmt.count(code), String(class_names()[code])]
 	return str(code)
 
 
@@ -414,9 +379,9 @@ static func class_label(code: int) -> String:
 ## Values of 1,000 or more show one decimal; smaller ones (degrees) show six.
 static func extent_text(extent: Variant) -> String:
 	if not (extent is Array) or (extent as Array).size() != 4:
-		return "Not known"
+		return TranslationServer.translate("Not known")
 	var values: Array = extent
-	return "E %s to %s, N %s to %s" % [
+	return TranslationServer.translate("E %s to %s, N %s to %s") % [
 		_coordinate_text(float(values[0])), _coordinate_text(float(values[2])),
 		_coordinate_text(float(values[1])), _coordinate_text(float(values[3])),
 	]
@@ -425,8 +390,8 @@ static func extent_text(extent: Variant) -> String:
 ## The status-bar line for a successful import.
 static func summary_of(result: Dictionary, kind: String) -> String:
 	var added := int(result.get("added", 0))
-	return "Imported 1 %s source \"%s\" (%d %s added)" % [
-		kind, String(result.get("name", "")), added, "object" if added == 1 else "objects",
+	return TranslationServer.translate("Imported 1 %s source \"%s\" (%s %s added)") % [
+		kind, String(result.get("name", "")), Fmt.count(added), TranslationServer.translate_plural("object", "objects", added),
 	]
 
 
@@ -448,7 +413,7 @@ static func normalised_settings(raw: Dictionary) -> Dictionary:
 
 
 static func _coordinate_text(value: float) -> String:
-	return "%.1f" % value if absf(value) >= 1000.0 else "%.6f" % value
+	return Fmt.number(value, 1) if absf(value) >= 1000.0 else Fmt.number(value, 6)
 
 
 ## A licence as people read it: the backend's placeholder for an unknown licence is no licence at all.
@@ -479,7 +444,7 @@ static func _whole_numbers_or_null(value: Variant) -> Variant:
 
 # --- accessors for the tests and the capture driver --------------------------------------------------------------
 
-## The step shown now, 1 to 5 (see [constant STEP_NAMES]).
+## The step shown now, 1 to 5 (see [method step_names]).
 func step() -> int:
 	return _step
 
@@ -880,34 +845,34 @@ func reason_for_step(step_number: int) -> String:
 	match step_number:
 		STEP_SOURCE:
 			if Session.project_id().is_empty():
-				return NO_PROJECT_REASON
+				return tr("Open or create a project first — imported data belongs to a project")
 			if Session.crs().is_empty():
-				return NO_CRS_PROJECT_TEXT
+				return tr("The project has no coordinate system yet — import an alignment first")
 			if not _provider_id.is_empty():
 				# An online source is cut to a corridor, which needs an alignment (no box is offered for that case).
-				return "" if not _alignments.is_empty() else ONLINE_ALIGNMENT_REASON
-			return "" if not _files.is_empty() else NO_SOURCE_REASON
+				return "" if not _alignments.is_empty() else tr("An online source is cut to a corridor around an alignment — import an alignment first")
+			return "" if not _files.is_empty() else tr("Choose one or more files, or an online source, first")
 		STEP_INSPECT:
 			if _busy:
-				return "The inspection is still running"
+				return tr("The inspection is still running")
 			if _report.is_empty():
-				return "The inspection failed — go back and choose other files"
+				return tr("The inspection failed — go back and choose other files")
 		STEP_SETTINGS:
 			if _text_of(_settings, "horizontal_crs").is_empty():
-				return "Choose a coordinate system for this data"
+				return tr("Choose a coordinate system for this data")
 			if not _class_checks.is_empty() and _checked_classes().is_empty():
-				return "Keep at least one point class"
+				return tr("Keep at least one point class")
 			if not _layer_checks.is_empty() and _checked_layer_names().is_empty():
-				return LAYERS_REASON
+				return tr("Keep at least one layer")
 			var blocked := _number_reason()
 			if not blocked.is_empty():
 				return blocked
 			if _clip.selected == CLIP_BBOX and not _bbox_is_valid():
-				return "Enter a box whose minimum is below its maximum"
+				return tr("Enter a box whose minimum is below its maximum")
 			if _station_range_active() and _station_from.value() >= _station_to.value():
-				return "Enter a station range whose From is smaller than To"
+				return tr("Enter a station range whose From is smaller than To")
 		STEP_IMPORT:
-			return IMPORT_RUNNING_TEXT
+			return tr("The import is running")
 	return ""
 
 
@@ -915,7 +880,7 @@ func reason_for_step(step_number: int) -> String:
 ## the fields in use are checked: the buffer under a corridor, the station range when it is on, the box under a box, the
 ## resolution when it is set, and the no-data value when it is ticked.
 func _number_reason() -> String:
-	var reason := number_reason(_unit, "the linear unit", UNIT_REASON)
+	var reason := number_reason(_unit, "the linear unit", tr("The linear unit must be above 0"))
 	if reason.is_empty() and _clip.selected == CLIP_CORRIDOR:
 		reason = _buffer_reason()
 	if reason.is_empty() and _station_range_active():
@@ -924,19 +889,19 @@ func _number_reason() -> String:
 		reason = number_reason(_station_to, "the station To", "")
 	if reason.is_empty() and _clip.selected == CLIP_BBOX:
 		for index in 4:
-			reason = number_reason(_bbox[index], BOX_CAPTIONS[index], "")
+			reason = number_reason(_bbox[index], box_captions()[index], "")
 			if not reason.is_empty():
 				break
 	if reason.is_empty() and _row_resolution.visible and _resolution_check.button_pressed:
-		reason = number_reason(_resolution, "the display resolution", RESOLUTION_REASON)
+		reason = number_reason(_resolution, "the display resolution", tr("The display resolution must be above 0"))
 	if reason.is_empty() and _nodata_check.button_pressed:
-		reason = number_reason(_nodata, "no data", NODATA_REASON)
+		reason = number_reason(_nodata, "no data", tr("Enter a number for no data"))
 	if reason.is_empty() and _row_max_total.visible:
-		reason = number_reason(_max_total, "the download limit", MAX_TOTAL_REASON)
+		reason = number_reason(_max_total, "the download limit", tr("The download limit must be above 0 MB"))
 	if reason.is_empty() and _row_near_band.visible:
-		reason = number_reason(_near_band, "the near band", NEAR_BAND_REASON)
+		reason = number_reason(_near_band, "the near band", tr("The near band must be from 0 to 1000 m"))
 	if reason.is_empty() and _row_tree_spacing.visible:
-		reason = number_reason(_tree_spacing, "the tree spacing", TREE_SPACING_REASON)
+		reason = number_reason(_tree_spacing, "the tree spacing", tr("The tree spacing must be from 3 to 30 m"))
 	return reason
 
 
@@ -945,8 +910,8 @@ func _buffer_reason() -> String:
 	if _buffer.is_valid():
 		return ""
 	if _buffer.is_number() and _buffer.text.strip_edges().to_float() > BUFFER_MAX_M:
-		return BUFFER_MAX_REASON
-	return number_reason(_buffer, "the buffer", BUFFER_REASON)
+		return tr("The buffer must be at most 5000 m")
+	return number_reason(_buffer, "the buffer", tr("The buffer must be above 0"))
 
 
 ## The reason one numeric field blocks Import: `bound_text` when the text is a number outside its bounds, otherwise
@@ -956,7 +921,7 @@ static func number_reason(field: NumberField, name_text: String, bound_text: Str
 		return ""
 	if field.is_number() and not bound_text.is_empty():
 		return bound_text
-	return "Enter a number for %s" % name_text
+	return TranslationServer.translate("Enter a number for %s") % name_text
 
 
 ## Opens the dialog on the first step, with the file filters loaded from the backend.
@@ -1067,7 +1032,7 @@ func begin_reimport(source_id: String, alignments: Array[Dictionary]) -> void:
 	# A run in flight owns the dialog: a re-import asked meanwhile is refused, not queued (T-156 B1, D9). The refusal says so, as the online
 	# source's re-import does (T-156 B2, fix round 2, S13).
 	if is_busy():
-		EventBus.status_message.emit(IMPORT_RUNNING_TEXT)
+		EventBus.status_message.emit(tr("The import is running"))
 		return
 	_unlock_reimport()
 	_alignments = alignments
@@ -1087,7 +1052,7 @@ func begin_reimport(source_id: String, alignments: Array[Dictionary]) -> void:
 ## nothing is sent. A source whose stored request cannot be read is not fetched. Returns whether the run started.
 func begin_provider_fetch(source_id: String, alignments: Array[Dictionary]) -> bool:
 	if is_busy():
-		EventBus.status_message.emit(IMPORT_RUNNING_TEXT)
+		EventBus.status_message.emit(tr("The import is running"))
 		return false
 	_unlock_reimport()
 	_alignments = alignments
@@ -1097,7 +1062,7 @@ func begin_provider_fetch(source_id: String, alignments: Array[Dictionary]) -> b
 	var provider_id := String((origin as Dictionary).get("provider_id", "")) if origin is Dictionary else ""
 	var stored := stored_query(String((origin as Dictionary).get("query", ""))) if origin is Dictionary else {}
 	if detail.is_empty() or provider_id.is_empty() or stored.is_empty():
-		EventBus.status_message.emit(NOT_FETCHABLE_FORMAT % String(detail.get("name", "")))
+		EventBus.status_message.emit(tr("“%s” cannot be fetched: its stored request cannot be read") % String(detail.get("name", "")))
 		return false
 	_reimport_of = source_id
 	_reimport_locked = true
@@ -1182,7 +1147,7 @@ func _unlock_reimport() -> void:
 		_refresh_source_page()
 	if _reimport != null:
 		_reimport.clear()
-		_reimport.add_item(NO_RE_IMPORT)
+		_reimport.add_item(tr("— none —"))
 		_reimport.select(0)
 		_reimport.disabled = _sources.is_empty()
 	_refresh_reimport_state()
@@ -1191,17 +1156,25 @@ func _unlock_reimport() -> void:
 ## The window says it is a re-import while one is locked: its title names the source, "Import as" stays on the source's kind and cannot
 ## be changed, and the settings page says the settings are the source's (T-156 B1, D9).
 func _refresh_reimport_state() -> void:
-	title = REIMPORT_TITLE_FORMAT % _reimport_name if _reimport_locked else IMPORT_TITLE
+	title = tr("Re-import “%s”") % _reimport_name if _reimport_locked else tr("Import data")
 	if _import_as != null:
 		_import_as.disabled = _reimport_locked
 		if _reimport_locked:
 			_import_as.select(maxi(IMPORT_AS_CHOICES.find(_kind), 0))
 	if _import_as_note != null:
-		_import_as_note.text = RE_IMPORT_AS_NOTE if _reimport_locked else IMPORT_AS_NOTE
+		_import_as_note.text = tr("A re-import keeps the kind of its source, so Import as cannot change it.") if _reimport_locked else tr("Detect reads the files and finds their kind. Choose a kind only when that is wrong.")
 	# An online source's re-import keeps its stored request, so its clip, its download limit and its kind are locked (T-156 B2).
 	var online_reimport := _reimport_locked and not _provider_id.is_empty()
 	if _source_intro != null:
-		_source_intro.text = PROVIDER_RE_IMPORT_INTRO if online_reimport else (RE_IMPORT_INTRO if _reimport_locked else SOURCE_INTRO)
+		_source_intro.text = (
+			tr("The online source is fetched again with the request it was made with, so its area and download limit stay as they were.")
+			if online_reimport
+			else (
+				tr("Choose the files that refresh this source. They keep its kind and format, such as the sheets of one survey.")
+				if _reimport_locked
+				else tr("Choose files to import, or an online source. Several files of one format, such as the sheets of one survey, form one source.")
+			)
+		)
 	# A locked re-import takes files only: an online source is not offered while it is locked (T-156 B1, fix round 2).
 	if _online != null:
 		_online.visible = not _reimport_locked
@@ -1288,14 +1261,14 @@ func _load_sources() -> void:
 	if not _reimport_locked:
 		_reimport_of = ""
 	_reimport.clear()
-	_reimport.add_item(NO_RE_IMPORT)
+	_reimport.add_item(tr("— none —"))
 	for source in _sources:
 		var objects := int(source.get("object_count", 0))
-		_reimport.add_item("%s · %d %s" % [String(source.get("name", "")), objects, _unit_word(objects, _kind)])
+		_reimport.add_item(tr("%s · %s %s") % [String(source.get("name", "")), Fmt.count(objects), _unit_word(objects, _kind)])
 	_reimport.select(1 if _reimport_locked and not _sources.is_empty() else 0)
 	# A locked re-import names its source and cannot be changed (T-156 B1): the choice is set and disabled.
 	_reimport.disabled = _reimport_locked or _sources.is_empty()
-	_reimport_note.text = NO_EARLIER_SOURCE_REASON if _sources.is_empty() else _re_import_note()
+	_reimport_note.text = tr("No earlier source of this kind and format") if _sources.is_empty() else _re_import_note()
 
 
 ## The word for `count` of what a source of `kind` holds: "feature" for a context kind (T-150 C), "object" for terrain and imagery.
@@ -1306,7 +1279,9 @@ func _unit_word(count: int, kind: String) -> String:
 
 
 func _re_import_note() -> String:
-	return RE_IMPORT_FEATURES_NOTE if VECTOR_KINDS.has(_kind) else RE_IMPORT_NOTE
+	if VECTOR_KINDS.has(_kind):
+		return tr("Choose a source to refresh it: features that match keep their identifiers, and the source keeps its id.")
+	return tr("Choose a source to refresh it: objects that match keep their identifiers, and the source keeps its id.")
 
 
 ## Whether a listed source can be re-imported by this import: the same kind and the same format.
@@ -1349,7 +1324,7 @@ func _request_with_retry(method: String, params: Dictionary, busy_text: String) 
 	var reply: IpcEnvelope = await requester.call(method, params)
 	var retries := 0
 	while _is_busy_reply(reply) and retries < MAX_BUSY_RETRIES:
-		_busy_text = BUSY_RETRY_TEXT
+		_busy_text = tr("Backend busy, retrying…")
 		_update_busy_labels()
 		await wait.call(busy_backoff_sec(retries))
 		retries += 1
@@ -1364,19 +1339,19 @@ func _fail_import(reply: IpcEnvelope) -> void:
 	var sentence := _error_sentence(code, _message_of(reply))
 	if code == "E_TIMEOUT":
 		# The backend may still be importing: the sources may change, so the terrain lists them again.
-		sentence = TIMEOUT_IMPORT_TEXT
+		sentence = tr("The import is taking longer than expected — it may still finish; check the data sources before importing again")
 		EventBus.sources_changed.emit(_kind)
 	if _reimport_locked and not _provider_id.is_empty():
 		# An online source's re-import failed (T-156 B2): the Result step shows the answer. Only a failure the backend reported says the
 		# source is as it was; after a time-out or a lost connection the import may still finish (fix round 1, item 4). A request that
 		# was never sent says so (fix round 2, S11).
 		if _never_sent(reply):
-			_show_failed_reimport(_with_server_hint(sentence), REIMPORT_NOT_SENT_NOTE)
+			_show_failed_reimport(_with_server_hint(sentence), tr("Nothing was sent to the backend, so the project is unchanged."))
 		elif UNCERTAIN_CODES.has(code):
 			_read_source_list_at_next_change()
-			_show_failed_reimport(_with_server_hint(sentence), REIMPORT_UNCERTAIN_NOTE)
+			_show_failed_reimport(_with_server_hint(sentence), tr("The import may still finish. The source list is read again at the next project change."))
 		else:
-			_show_failed_reimport(_with_server_hint(sentence), REIMPORT_FAILED_NOTE)
+			_show_failed_reimport(_with_server_hint(sentence), tr("Nothing was changed: the source is as it was."))
 		return
 	if code == "E_NOT_FOUND" or _is_project_crs_error(code):
 		# Neither is fixed in Settings: a file that is gone is chosen again, and a project without a CRS needs an alignment.
@@ -1462,7 +1437,7 @@ func _message_of(reply: IpcEnvelope) -> String:
 
 ## The sentence for a failed request: the project's sentence for the project's `E_CRS_REQUIRED`, else [method plain_error].
 func _error_sentence(code: String, message: String) -> String:
-	return NO_CRS_PROJECT_TEXT if _is_project_crs_error(code) else plain_error(code, message)
+	return tr("The project has no coordinate system yet — import an alignment first") if _is_project_crs_error(code) else plain_error(code, message)
 
 
 ## A failure of the OpenStreetMap source names the one thing Settings can change: the Overpass server it asks. The hint is
@@ -1473,9 +1448,12 @@ func _with_server_hint(sentence: String) -> String:
 	if sentence.contains("Settings"):
 		return sentence  # the message already points to Settings: a second hint would say it twice
 	if sentence.is_empty():
-		return OSM_SERVER_HINT
+		return tr("Check the server in Settings, under OpenStreetMap server.")
 	var ends_with_stop := sentence.ends_with(".") or sentence.ends_with("!") or sentence.ends_with("?")
-	return "%s%s%s" % [sentence, " " if ends_with_stop else ". ", OSM_SERVER_HINT]
+	var hint := tr("Check the server in Settings, under OpenStreetMap server.")
+	if ends_with_stop:
+		return tr("%s %s") % [sentence, hint]
+	return tr("%s. %s") % [sentence, hint]
 
 
 ## Whether `code` is `E_CRS_REQUIRED` about the project: the project has no coordinate system, or a horizontal CRS is already
@@ -1559,11 +1537,11 @@ func _refresh_buttons() -> void:
 	var reason := reason_for_step(_step)
 	match _step:
 		STEP_SETTINGS, STEP_IMPORT:
-			primary.text = REIMPORT_BUTTON_TEXT if _reimport_locked else "Import"
+			primary.text = tr("Re-import") if _reimport_locked else tr("Import")
 		STEP_RESULT:
-			primary.text = "Close"
+			primary.text = tr("Close")
 		_:
-			primary.text = "Next"
+			primary.text = tr("Next")
 	primary.disabled = _import_running or not reason.is_empty()
 	primary.tooltip_text = reason
 	# A direct fetch has no step to go back to and nothing to confirm while it runs: Back and the primary button are hidden, and Cancel stays
@@ -1599,7 +1577,7 @@ func _set_busy(on: bool, text: String) -> void:
 
 
 func _update_busy_labels() -> void:
-	var shown := "%s  %d s" % [_busy_text, int(_elapsed_sec)]
+	var shown := tr("%s  %s s") % [_busy_text, Fmt.count(int(_elapsed_sec))]
 	_inspect_busy.text = shown
 	_import_busy.text = shown
 	_inspect_busy.visible = _busy and _step == STEP_INSPECT
@@ -1692,7 +1670,7 @@ func _rebuild_provider_rows() -> void:
 	_provider_rows.clear()
 	_provider_notices.clear()
 	if _providers.is_empty():
-		_provider_box.add_child(_wrapped_label(PROVIDERS_FAILED_TEXT if _providers_failed else PROVIDERS_NONE_TEXT, &"HintLabel"))
+		_provider_box.add_child(_wrapped_label(tr("The online sources could not be listed — the backend did not answer.") if _providers_failed else tr("The backend lists no online sources."), &"HintLabel"))
 	var ring := _radio_ring()
 	for info: Dictionary in _providers:
 		var provider_key := String(info.get("provider_id", ""))
@@ -1709,14 +1687,14 @@ func _rebuild_provider_rows() -> void:
 		row.add_child(pick)
 		row.add_child(_wrapped_label(String(info.get("description", "")), &"MutedLabel"))
 		var licence := String(info.get("licence", "")).strip_edges()
-		row.add_child(_wrapped_label("Licence: %s" % (licence if not licence.is_empty() else NOT_STATED), &"MutedLabel"))
+		row.add_child(_wrapped_label(tr("Licence: %s") % (licence if not licence.is_empty() else tr("Not stated")), &"MutedLabel"))
 		var attribution := String(info.get("attribution", "")).strip_edges()
 		if not attribution.is_empty():
 			row.add_child(_wrapped_label("Attribution: %s" % attribution, &"MutedLabel"))
 		var kind_titles := PackedStringArray()
 		for kind: Variant in info.get("kinds", []):
 			var kind_index := KIND_CHOICES.find(String(kind))
-			kind_titles.append(KIND_TITLES[kind_index] if kind_index >= 0 else String(kind))
+			kind_titles.append(kind_titles()[kind_index] if kind_index >= 0 else String(kind))
 		if not kind_titles.is_empty():
 			row.add_child(_wrapped_label("Kinds: %s" % ", ".join(kind_titles), &"MutedLabel"))
 		var notice_texts: Array = info.get("notices", [])
@@ -1765,7 +1743,7 @@ func _refresh_provider_kinds() -> void:
 	_provider_kind.clear()
 	for kind: Variant in kinds:
 		var index := KIND_CHOICES.find(String(kind))
-		_provider_kind.add_item(KIND_TITLES[index] if index >= 0 else String(kind))
+		_provider_kind.add_item(kind_titles()[index] if index >= 0 else String(kind))
 	if kinds.size() > 0:
 		_provider_kind.select(clampi(kinds.find(_kind), 0, kinds.size() - 1))
 	_provider_kind_row.visible = kinds.size() > 1
@@ -1990,7 +1968,7 @@ func _populate_layers() -> void:
 		return
 	for layer: Dictionary in layers:
 		var check := CheckBox.new()
-		check.text = "%s (%d)" % [String(layer["name"]), int(layer["count"])]
+		check.text = tr("%s (%s)") % [String(layer["name"]), Fmt.count(int(layer["count"]))]
 		# A long name is cut with an ellipsis, so the dialog keeps its width; the tooltip gives the whole name and count.
 		check.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		check.tooltip_text = check.text
@@ -2139,8 +2117,8 @@ func _prefill_text_fields() -> void:
 ## The note under Attribution and under Licence. The file-name suggestion is named only while a hint fills the field the user
 ## has not typed in; otherwise Attribution says where it is shown, and Licence says what it means.
 func _refresh_text_notes() -> void:
-	_attribution_note.text = ATTRIBUTION_HINT if _attribution_from_hint() else ATTRIBUTION_NOTE
-	_licence_note.text = ATTRIBUTION_HINT if _licence_from_hint() else LICENCE_NOTE
+	_attribution_note.text = tr("Suggested from the file names; check it.") if _attribution_from_hint() else tr("Shown in Data sources.")
+	_licence_note.text = tr("Suggested from the file names; check it.") if _licence_from_hint() else tr("The terms the data is shared under.")
 
 
 func _attribution_from_hint() -> bool:
@@ -2198,8 +2176,8 @@ func _populate_download() -> void:
 func _download_text() -> String:
 	var counts: Dictionary = _report.get("counts", {})
 	if not counts.has("bytes"):
-		return DOWNLOAD_NONE_NOTE
-	return "At inspection, the clip needed %.1f MB to download. The import is refused above this limit." % (float(counts["bytes"]) / 1000000.0)
+		return tr("The inspection did not count the download.")
+	return tr("At inspection, the clip needed %s MB to download. The import is refused above this limit.") % Fmt.number(float(counts["bytes"]) / 1000000.0, 1)
 
 
 func _populate_clip() -> void:
@@ -2216,7 +2194,7 @@ func _populate_clip() -> void:
 		"bbox":
 			choice = CLIP_BBOX
 	_clip.set_item_disabled(CLIP_NONE, online)
-	_clip_note.text = PROVIDER_CLIP_NOTE if online else CLIP_NOTE
+	_clip_note.text = tr("An online source is always clipped: a corridor or a box, not the whole file.") if online else tr("The part of the file that is imported. None imports everything the file holds.")
 	if online and choice == CLIP_NONE:
 		choice = CLIP_CORRIDOR
 	_bbox_edited = choice == CLIP_BBOX
@@ -2246,9 +2224,11 @@ func _default_corridor() -> Dictionary:
 func _set_bbox_values(values: Array) -> void:
 	for index in 4:
 		_bbox[index].set_value(float(values[index]))
-	_bbox_note.text = "Box in the project's coordinate system%s." % (
-		" (%s)" % Session.crs() if not Session.crs().is_empty() else ""
-	)
+	var crs := Session.crs()
+	if crs.is_empty():
+		_bbox_note.text = tr("Box in the project's coordinate system.")
+	else:
+		_bbox_note.text = tr("Box in the project's coordinate system (%s).") % crs
 
 
 ## The report's extent when the horizontal CRS is the project's CRS (the only case where the box means the same place);
@@ -2275,7 +2255,7 @@ func _populate_classes() -> void:
 	for pair: Vector2i in classes:
 		var share := 100.0 * float(pair.y) / float(maxi(1, total))
 		var check := CheckBox.new()
-		check.text = "%s · %.1f %% of the sample" % [class_label(pair.x), share]
+		check.text = tr("%s · %s %% of the sample") % [class_label(pair.x), Fmt.number(share, 1)]
 		check.set_meta(&"class_code", pair.x)
 		check.button_pressed = listed == null or (listed as Array).has(pair.x)
 		check.toggled.connect(_on_class_toggled)
@@ -2309,9 +2289,14 @@ func _populate_kind() -> void:
 	_kind_choice.select(shown)
 	_kind_choice.visible = both
 	_kind_choice.disabled = not both
-	_kind_text.text = KIND_TITLES[shown]
+	_kind_text.text = kind_titles()[shown]
 	_kind_text.visible = not both
-	_kind_note.text = PROVIDER_KIND_NOTE if fixed else (KIND_ONE_READER_NOTE if kinds.size() <= 1 else KIND_SEVERAL_READERS_NOTE)
+	if fixed:
+		_kind_note.text = tr("The online source supplies this kind of data.")
+	elif kinds.size() <= 1:
+		_kind_note.text = tr("This reader takes only one kind. To import these files as the other kind, go back to the Source step.")
+	else:
+		_kind_note.text = tr("This reader takes several kinds. To import these files as another kind, go back to the Source step and choose it under Import as.")
 	_kind_note.visible = not both
 	_kind_definition_note.visible = both
 
@@ -2364,24 +2349,24 @@ func _render_report() -> void:
 func _fill_report() -> void:
 	var declared: Variant = _report.get("declared_crs")
 	var grid := _pair_grid()
-	_add_pair(grid, "Format", format_label(_format_id))
+	_add_pair(grid, tr("Format"), format_label(_format_id))
 	if _provider_id.is_empty():
-		_add_pair(grid, "Files", "%d %s" % [_files.size(), "file" if _files.size() == 1 else "files"])
+		_add_pair(grid, tr("Files"), tr_n("%s file", "%s files", _files.size()) % Fmt.count(_files.size()))
 	else:
-		_add_pair(grid, "Source", _provider_title)
-		_add_pair(grid, "Attribution", String(_provider_info(_provider_id).get("attribution", "")))
-	_add_pair(grid, "Kind", KIND_TITLES[maxi(0, KIND_CHOICES.find(_kind))])
-	_add_pair(grid, "Declared CRS", String(declared) if declared != null else "None declared")
-	_add_pair(grid, "Extent", extent_text(_report.get("extent")))
-	_add_pair(grid, "Counts", _counts_text())
-	_add_pair(grid, "Licence", _text_or_default(_report.get("licence_hint"), NOT_STATED))
+		_add_pair(grid, tr("Source"), _provider_title)
+		_add_pair(grid, tr("Attribution"), String(_provider_info(_provider_id).get("attribution", "")))
+	_add_pair(grid, tr("Kind"), kind_titles()[maxi(0, KIND_CHOICES.find(_kind))])
+	_add_pair(grid, tr("Declared CRS"), String(declared) if declared != null else tr("None declared"))
+	_add_pair(grid, tr("Extent"), extent_text(_report.get("extent")))
+	_add_pair(grid, tr("Counts"), _counts_text())
+	_add_pair(grid, tr("Licence"), _text_or_default(_report.get("licence_hint"), tr("Not stated")))
 	_report_box.add_child(grid)
 	if _provider_id.is_empty() and VECTOR_KINDS.has(_kind) and _import_as_kind().is_empty():
-		_report_box.add_child(_note(VECTOR_KIND_SENTENCE))
+		_report_box.add_child(_note(tr("A vector file does not say what it holds. Change this under Import as on the Source step.")))
 	for notice: Variant in _provider_info(_provider_id).get("notices", []):
 		_report_box.add_child(_note(String(notice)))
 	if declared == null:
-		_report_box.add_child(_wrapped_label(NO_CRS_NOTICE, &"ErrorLabel"))
+		_report_box.add_child(_wrapped_label(tr("No coordinate system declared — choose one in Settings"), &"ErrorLabel"))
 	var warnings: Array = _report.get("warnings", [])
 	for warning: Variant in warnings:
 		if declared == null and String(warning).begins_with(NO_CRS_WARNING_PREFIX):
@@ -2395,14 +2380,14 @@ func _render_result() -> void:
 	_clear(_result_box)
 	_result_box.add_child(_wrapped_label("Imported \"%s\"" % String(_result.get("name", "")), &"PanelTitle"))
 	var grid := _pair_grid()
-	_add_pair(grid, "Added", str(int(_result.get("added", 0))))
-	_add_pair(grid, "Changed", str(int(_result.get("changed", 0))))
-	_add_pair(grid, "Unchanged", str(int(_result.get("unchanged", 0))))
-	_add_pair(grid, "Removed", str(int(_result.get("removed", 0))))
-	_add_pair(grid, "Effective CRS", String(_result.get("effective_crs", "")))
-	_add_pair(grid, "Transformation", _transformation_text())
-	_add_pair(grid, "Licence", _text_or_default(_result_licence, NOT_STATED))
-	_add_pair(grid, "Attribution", _text_or_default(_result_attribution, "Not recorded"))
+	_add_pair(grid, tr("Added"), str(int(_result.get("added", 0))))
+	_add_pair(grid, tr("Changed"), str(int(_result.get("changed", 0))))
+	_add_pair(grid, tr("Unchanged"), str(int(_result.get("unchanged", 0))))
+	_add_pair(grid, tr("Removed"), str(int(_result.get("removed", 0))))
+	_add_pair(grid, tr("Effective CRS"), String(_result.get("effective_crs", "")))
+	_add_pair(grid, tr("Transformation"), _transformation_text())
+	_add_pair(grid, tr("Licence"), _text_or_default(_result_licence, tr("Not stated")))
+	_add_pair(grid, tr("Attribution"), _text_or_default(_result_attribution, tr("Not recorded")))
 	_result_box.add_child(grid)
 	var warnings: Array = _result.get("warnings", [])
 	for warning: Variant in warnings:
@@ -2413,53 +2398,53 @@ func _render_result() -> void:
 func _transformation_text() -> String:
 	var transformation := String(_result.get("transformation", ""))
 	if transformation.is_empty() or transformation == NO_TRANSFORMATION:
-		return "None needed"
+		return tr("None needed")
 	var accuracy: Variant = _result.get("transformation_accuracy_m")
 	if accuracy == null:
-		return "%s (accuracy not stated)" % transformation
-	return "%s, accurate to %.2f m" % [transformation, float(accuracy)]
+		return tr("%s (accuracy not stated)") % transformation
+	return tr("%s, accurate to %s m") % [transformation, Fmt.number(float(accuracy), 2)]
 
 
 func _counts_text() -> String:
 	var counts: Dictionary = _report.get("counts", {})
 	if _is_raster():
-		return "%d × %d pixels, %d band(s)" % [int(counts["width"]), int(counts["height"]), int(counts.get("bands", 1))]
+		return tr("%s × %s pixels, %s band(s)") % [Fmt.count(int(counts["width"])), Fmt.count(int(counts["height"])), Fmt.count(int(counts.get("bands", 1)))]
 	if counts.has("points"):
 		var points := int(counts["points"])
-		return "%d %s" % [points, "point" if points == 1 else "points"]
+		return tr_n("%s point", "%s points", points) % Fmt.count(points)
 	if counts.has("sheets"):
 		var sheets := int(counts["sheets"])
-		var text := "%d %s" % [sheets, "sheet" if sheets == 1 else "sheets"]
+		var text := tr_n("%s sheet", "%s sheets", sheets) % Fmt.count(sheets)
 		if counts.has("bytes"):
-			text += ", %.1f MB to download" % (float(counts["bytes"]) / 1000000.0)
+			text += tr(", %s MB to download") % Fmt.number(float(counts["bytes"]) / 1000000.0, 1)
 		return text
 	if counts.has("tiles"):
 		var tiles := int(counts["tiles"])
-		return "%d %s" % [tiles, "tile" if tiles == 1 else "tiles"]
+		return tr_n("%s tile", "%s tiles", tiles) % Fmt.count(tiles)
 	if counts.has("point") or counts.has("line") or counts.has("polygon"):
 		var features := int(counts.get("point", 0)) + int(counts.get("line", 0)) + int(counts.get("polygon", 0))
-		return "%d %s" % [features, "feature" if features == 1 else "features"]
-	return "Not counted"
+		return tr_n("%s feature", "%s features", features) % Fmt.count(features)
+	return tr("Not counted")
 
 
 func _class_table() -> GridContainer:
 	var grid := _pair_grid()
-	_add_pair(grid, "Point class", "Share of the sampled points")
+	_add_pair(grid, tr("Point class"), tr("Share of the sampled points"))
 	var total := _sample_total_points()
 	for pair: Vector2i in _sample_classes():
-		_add_pair(grid, class_label(pair.x), "%.1f %%" % (100.0 * float(pair.y) / float(maxi(1, total))))
+		_add_pair(grid, class_label(pair.x), tr("%s %%") % Fmt.number(100.0 * float(pair.y) / float(maxi(1, total)), 1))
 	return grid
 
 
 func _describe_source() -> String:
 	if not _provider_id.is_empty():
-		return "Online source: %s" % _provider_title
+		return tr("Online source: %s") % _provider_title
 	if _files.is_empty():
-		return NOTHING_CHOSEN
+		return tr("Nothing chosen yet.")
 	var names := PackedStringArray()
 	for file in _files:
 		names.append(file.get_file())
-	return "Chosen: %s" % ", ".join(names)
+	return tr("Chosen: %s") % ", ".join(names)
 
 
 # --- building the dialog ---------------------------------------------------------------------------------------------
@@ -2484,7 +2469,7 @@ func _build() -> void:
 	_file_dialog.access = FileDialog.ACCESS_FILESYSTEM
 	_file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILES
 	_file_dialog.use_native_dialog = true
-	_file_dialog.title = "Choose files to import"
+	_file_dialog.title = tr("Choose files to import")
 	_file_dialog.files_selected.connect(set_files)
 	_file_dialog.canceled.connect(_on_files_canceled)
 	add_child(_file_dialog)
@@ -2499,14 +2484,14 @@ func _build_steps() -> Control:
 	var row := HBoxContainer.new()
 	row.name = "Steps"
 	row.add_theme_constant_override(&"separation", 8)
-	for index in STEP_NAMES.size():
+	for index in step_names().size():
 		if index > 0:
 			var dot := Label.new()
 			dot.text = "·"
 			dot.theme_type_variation = &"MutedLabel"
 			row.add_child(dot)
 		var label := Label.new()
-		label.text = "%d %s" % [index + 1, STEP_NAMES[index]]
+		label.text = tr("%s %s") % [Fmt.count(index + 1), step_names()[index]]
 		row.add_child(label)
 		_step_labels.append(label)
 	return row
@@ -2514,23 +2499,23 @@ func _build_steps() -> Control:
 
 func _build_source_page() -> Control:
 	var page := _page("SourcePage")
-	_source_intro = _wrapped_label(SOURCE_INTRO)
+	_source_intro = _wrapped_label(tr("Choose files to import, or an online source. Several files of one format, such as the sheets of one survey, form one source."))
 	page.add_child(_source_intro)
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override(&"separation", 8)
 	var files := Button.new()
 	files.name = "Files"
-	files.text = "Files…"
+	files.text = tr("Files…")
 	files.pressed.connect(_on_files_pressed)
 	buttons.add_child(files)
 	_online = Button.new()
 	_online.name = "OnlineSource"
-	_online.text = "Online source"
-	_online.tooltip_text = "Download a source from one of the online services listed below"
+	_online.text = tr("Online source")
+	_online.tooltip_text = tr("Download a source from one of the online services listed below")
 	_online.pressed.connect(show_online_sources)
 	buttons.add_child(_online)
 	page.add_child(buttons)
-	_files_label = _wrapped_label(NOTHING_CHOSEN, &"MutedLabel")
+	_files_label = _wrapped_label(tr("Nothing chosen yet."), &"MutedLabel")
 	page.add_child(_files_label)
 	_provider_box = VBoxContainer.new()
 	_provider_box.name = "Providers"
@@ -2542,14 +2527,14 @@ func _build_source_page() -> Control:
 	_provider_kind = OptionButton.new()
 	_provider_kind.name = "ProviderKind"
 	_provider_kind.item_selected.connect(_on_provider_kind_selected)
-	_provider_kind_row = _row("Kind", _provider_kind, [_note(PROVIDER_KIND_CHOICE_NOTE)])
+	_provider_kind_row = _row(tr("Kind"), _provider_kind, [_note(tr("The online source supplies several kinds of data. Choose the one to import."))])
 	_provider_kind_row.visible = false
 	page.add_child(_provider_kind_row)
 	_source_error_label = _wrapped_label("", &"ErrorLabel")
 	_source_error_label.visible = false
 	page.add_child(_source_error_label)
-	_import_as_note = _note(IMPORT_AS_NOTE)
-	_import_as_row = _row("Import as", _build_import_as(), [_import_as_note])
+	_import_as_note = _note(tr("Detect reads the files and finds their kind. Choose a kind only when that is wrong."))
+	_import_as_row = _row(tr("Import as"), _build_import_as(), [_import_as_note])
 	page.add_child(_import_as_row)
 	return page
 
@@ -2557,7 +2542,7 @@ func _build_source_page() -> Control:
 func _build_import_as() -> OptionButton:
 	_import_as = OptionButton.new()
 	_import_as.name = "ImportAs"
-	for choice_title in IMPORT_AS_TITLES:
+	for choice_title in import_as_titles():
 		_import_as.add_item(choice_title)
 	_import_as.item_selected.connect(_on_import_as_selected)
 	return _import_as
@@ -2580,7 +2565,7 @@ func _build_settings_page() -> Control:
 	_settings_error_label = _wrapped_label("", &"ErrorLabel")
 	_settings_error_label.visible = false
 	page.add_child(_settings_error_label)
-	_settings_reimport_note = _wrapped_label(SETTINGS_RE_IMPORT_NOTE, &"MutedLabel")
+	_settings_reimport_note = _wrapped_label(tr("A re-import keeps the settings of its source. Change them here only if the files now need it."), &"MutedLabel")
 	_settings_reimport_note.name = "ReimportSettingsNote"
 	_settings_reimport_note.visible = false
 	page.add_child(_settings_reimport_note)
@@ -2596,26 +2581,26 @@ func _build_settings_page() -> Control:
 	_horizontal.set_kind_filter("horizontal")
 	_horizontal.code_changed.connect(_on_horizontal_changed)
 	_horizontal.submitted.connect(_on_field_submitted)
-	form.add_child(_row("Horizontal CRS", _horizontal, [_note("Required. The coordinate system the data is in, found by code or name.")]))
+	form.add_child(_row(tr("Horizontal CRS"), _horizontal, [_note(tr("Required. The coordinate system the data is in, found by code or name."))]))
 
 	_vertical = CrsPicker.new()
 	_vertical.name = "VerticalCrs"
 	_vertical.set_kind_filter("vertical")
 	_vertical.code_changed.connect(_on_vertical_changed)
 	_vertical.submitted.connect(_on_field_submitted)
-	form.add_child(_row("Vertical CRS", _vertical, [_note("Recorded only — heights are not transformed.")]))
+	form.add_child(_row(tr("Vertical CRS"), _vertical, [_note(tr("Recorded only — heights are not transformed."))]))
 
 	_order = OptionButton.new()
 	_order.name = "CoordinateOrder"
-	for choice_title in ORDER_TITLES:
+	for choice_title in order_titles():
 		_order.add_item(choice_title)
 	_order.item_selected.connect(_on_order_selected)
 	_order_note = _note("")
-	form.add_child(_row("Coordinate order", _order, [_order_note]))
+	form.add_child(_row(tr("Coordinate order"), _order, [_order_note]))
 
 	_unit = _number_field("LinearUnit", 0.0, true, 0.01)
 	_unit.value_edited.connect(_on_unit_changed)
-	form.add_child(_row("Linear unit", _with_unit(_unit, UNIT_SUFFIX), [_note("Metres per source unit: 1 for metres, 0.3048 for feet.")]))
+	form.add_child(_row(tr("Linear unit"), _with_unit(_unit, UNIT_SUFFIX), [_note(tr("Metres per source unit: 1 for metres, 0.3048 for feet."))]))
 	form.add_child(_build_layers_row())
 
 	form.add_child(_build_clip_row())
@@ -2638,7 +2623,7 @@ func _build_name_row() -> Control:
 	_name_field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_name_field.text_submitted.connect(_on_field_submitted)
 	_name_field.text_changed.connect(_on_name_typed)
-	_name_row = _row("Name", _name_field, [_note("The name the source has in the project. Leave it empty for no name.")])
+	_name_row = _row(tr("Name"), _name_field, [_note(tr("The name the source has in the project. Leave it empty for no name."))])
 	return _name_row
 
 
@@ -2658,8 +2643,8 @@ func _build_vegetation_rows() -> Control:
 	var pair := HBoxContainer.new()
 	pair.name = "VegetationPair"
 	pair.add_theme_constant_override(&"separation", 24)
-	_row_near_band = _field_column("NearBandField", "Near band", _with_unit(_near_band, UNIT_SUFFIX), [_note(NEAR_BAND_NOTE)])
-	_row_tree_spacing = _field_column("TreeSpacingField", "Tree spacing", _with_unit(_tree_spacing, UNIT_SUFFIX), [_note(TREE_SPACING_NOTE)])
+	_row_near_band = _field_column("NearBandField", tr("Near band"), _with_unit(_near_band, UNIT_SUFFIX), [_note(tr("0 turns the near band off. A value below 6 m is widened to the 6 m track clearance."))])
+	_row_tree_spacing = _field_column("TreeSpacingField", tr("Tree spacing"), _with_unit(_tree_spacing, UNIT_SUFFIX), [_note(tr("The spacing of the trees in a woodland, from 3 to 30 m."))])
 	pair.add_child(_row_near_band)
 	pair.add_child(_row_tree_spacing)
 	group.add_child(pair)
@@ -2712,7 +2697,7 @@ func _build_download_row() -> Control:
 	_max_total = _number_field("DownloadLimit", 0.0, true, 10.0)
 	_max_total.value_edited.connect(_on_max_total_changed)
 	_max_total_note = _note("")
-	_row_max_total = _row("Download limit", _with_unit(_max_total, "MB"), [_max_total_note])
+	_row_max_total = _row(tr("Download limit"), _with_unit(_max_total, "MB"), [_max_total_note])
 	return _row_max_total
 
 
@@ -2720,10 +2705,10 @@ func _build_download_row() -> Control:
 func _build_reimport_row() -> Control:
 	_reimport = OptionButton.new()
 	_reimport.name = "ReimportOf"
-	_reimport.add_item(NO_RE_IMPORT)
+	_reimport.add_item(tr("— none —"))
 	_reimport.item_selected.connect(_on_reimport_selected)
-	_reimport_note = _note(RE_IMPORT_NOTE)
-	_reimport_row = _row("Re-import of", _reimport, [_reimport_note])
+	_reimport_note = _note(tr("Choose a source to refresh it: objects that match keep their identifiers, and the source keeps its id."))
+	_reimport_row = _row(tr("Re-import of"), _reimport, [_reimport_note])
 	return _reimport_row
 
 
@@ -2737,15 +2722,15 @@ func _build_attribution_rows() -> Control:
 	_attribution.name = "AttributionField"
 	_attribution.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_attribution.text_changed.connect(_on_attribution_typed)
-	_attribution_note = _note(ATTRIBUTION_NOTE)
-	_attribution_row = _row("Attribution", _attribution, [_attribution_note])
+	_attribution_note = _note(tr("Shown in Data sources."))
+	_attribution_row = _row(tr("Attribution"), _attribution, [_attribution_note])
 	group.add_child(_attribution_row)
 	_licence = LineEdit.new()
 	_licence.name = "LicenceField"
 	_licence.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_licence.text_changed.connect(_on_licence_typed)
-	_licence_note = _note(LICENCE_NOTE)
-	_licence_row = _row("Licence", _licence, [_licence_note])
+	_licence_note = _note(tr("The terms the data is shared under."))
+	_licence_row = _row(tr("Licence"), _licence, [_licence_note])
 	group.add_child(_licence_row)
 	return group
 
@@ -2756,17 +2741,17 @@ func _build_kind_row() -> Control:
 	field.add_theme_constant_override(&"separation", 4)
 	_kind_choice = OptionButton.new()
 	_kind_choice.name = "Kind"
-	for choice_title in KIND_TITLES:
+	for choice_title in kind_titles():
 		_kind_choice.add_item(choice_title)
 	_kind_choice.item_selected.connect(_on_kind_selected)
 	field.add_child(_kind_choice)
 	_kind_text = Label.new()
 	_kind_text.name = "KindText"
 	field.add_child(_kind_text)
-	_kind_note = _note(KIND_ONE_READER_NOTE)
+	_kind_note = _note(tr("This reader takes only one kind. To import these files as the other kind, go back to the Source step."))
 	field.add_child(_kind_note)
-	_kind_definition_note = _note(KIND_DEFINITION_NOTE)
-	return _row("Kind", field, [_kind_definition_note])
+	_kind_definition_note = _note(tr("Terrain is a height surface; imagery is a picture laid on it."))
+	return _row(tr("Kind"), field, [_kind_definition_note])
 
 
 func _build_clip_row() -> Control:
@@ -2775,7 +2760,7 @@ func _build_clip_row() -> Control:
 	group.add_theme_constant_override(&"separation", 8)
 	_clip = OptionButton.new()
 	_clip.name = "Clip"
-	for choice_title in CLIP_TITLES:
+	for choice_title in clip_titles():
 		_clip.add_item(choice_title)
 	_clip.item_selected.connect(_on_clip_selected)
 	group.add_child(_clip)
@@ -2787,12 +2772,12 @@ func _build_clip_row() -> Control:
 	_buffer.maximum = BUFFER_MAX_M
 	_buffer.set_value(CORRIDOR_DEFAULT_M)
 	_buffer.value_edited.connect(_on_corridor_changed)
-	_corridor_box.add_child(_row("Buffer half-width", _with_unit(_buffer, UNIT_SUFFIX), [_note("The corridor around the alignments, in metres.")]))
+	_corridor_box.add_child(_row(tr("Buffer half-width"), _with_unit(_buffer, UNIT_SUFFIX), [_note(tr("The corridor around the alignments, in metres."))]))
 	_row_station = HBoxContainer.new()
 	_row_station.name = "StationRange"
 	_row_station.add_theme_constant_override(&"separation", 8)
 	_station_check = CheckBox.new()
-	_station_check.text = "Only part of the alignment"
+	_station_check.text = tr("Only part of the alignment")
 	_station_check.toggled.connect(_on_corridor_changed)
 	_row_station.add_child(_station_check)
 	_station_from = _station_box("StationFrom")
@@ -2809,7 +2794,7 @@ func _build_clip_row() -> Control:
 	_bbox_box.add_theme_constant_override(&"separation", 8)
 	_bbox.clear()
 	for index in 4:
-		var box := _number_field("Bbox" + BOX_CAPTIONS[index].replace(" ", ""), -INF, false, 1.0)
+		var box := _number_field("Bbox" + box_captions()[index].replace(" ", ""), -INF, false, 1.0)
 		box.value_edited.connect(_on_bbox_changed)
 		_bbox.append(box)
 	var first := HBoxContainer.new()
@@ -2829,15 +2814,15 @@ func _build_clip_row() -> Control:
 	_bbox_note = _note("")
 	_bbox_box.add_child(_bbox_note)
 	group.add_child(_bbox_box)
-	_clip_note = _note(CLIP_NOTE)
-	return _row("Clip", group, [_clip_note])
+	_clip_note = _note(tr("The part of the file that is imported. None imports everything the file holds."))
+	return _row(tr("Clip"), group, [_clip_note])
 
 
 func _build_classes_row() -> Control:
 	_class_box = VBoxContainer.new()
 	_class_box.name = "PointClasses"
 	_class_box.add_theme_constant_override(&"separation", 4)
-	_row_classes = _row("Point classes", _class_box, [_note("Every class is kept unless you untick it. Shares come from a sample of the points.")])
+	_row_classes = _row(tr("Point classes"), _class_box, [_note(tr("Every class is kept unless you untick it. Shares come from a sample of the points."))])
 	return _row_classes
 
 
@@ -2846,7 +2831,7 @@ func _build_layers_row() -> Control:
 	_layer_box = VBoxContainer.new()
 	_layer_box.name = "Layers"
 	_layer_box.add_theme_constant_override(&"separation", 4)
-	_row_layers = _row("Layers", _layer_box, [_note(LAYERS_NOTE)])
+	_row_layers = _row(tr("Layers"), _layer_box, [_note(tr("Every layer is read unless you untick it."))])
 	_row_layers.visible = false
 	return _row_layers
 
@@ -2859,19 +2844,19 @@ func _build_raster_rows() -> Control:
 	var resolution_field := HBoxContainer.new()
 	resolution_field.add_theme_constant_override(&"separation", 8)
 	_resolution_check = CheckBox.new()
-	_resolution_check.text = "Set the display resolution"
+	_resolution_check.text = tr("Set the display resolution")
 	_resolution_check.toggled.connect(_on_resolution_changed)
 	resolution_field.add_child(_resolution_check)
 	_resolution = _number_field("DisplayResolution", 0.0, true, 0.1)
 	_resolution.value_edited.connect(_on_resolution_changed)
 	resolution_field.add_child(_with_unit(_resolution, UNIT_SUFFIX))
-	_row_resolution = _row("Display resolution", resolution_field, [_note("Rasters only: the cell size the display tiles aim for.")])
+	_row_resolution = _row(tr("Display resolution"), resolution_field, [_note(tr("Rasters only: the cell size the display tiles aim for."))])
 	group.add_child(_row_resolution)
 
 	var nodata_field := HBoxContainer.new()
 	nodata_field.add_theme_constant_override(&"separation", 8)
 	_nodata_check = CheckBox.new()
-	_nodata_check.text = "Treat a value as no data"
+	_nodata_check.text = tr("Treat a value as no data")
 	_nodata_check.toggled.connect(_on_nodata_toggled)
 	nodata_field.add_child(_nodata_check)
 	_nodata = _number_field("NoData", -INF, false, 1.0)
@@ -2879,7 +2864,7 @@ func _build_raster_rows() -> Control:
 	_nodata.custom_minimum_size = Vector2(NODATA_TEXT_MIN_PX, 0)
 	_nodata.text_changed.connect(_on_nodata_text_changed)
 	nodata_field.add_child(_nodata)
-	_row_nodata = _row("No data", nodata_field, [_note(NODATA_NOTE)])
+	_row_nodata = _row(tr("No data"), nodata_field, [_note(tr("Rasters only: cells that hold this value have no height."))])
 	group.add_child(_row_nodata)
 	return group
 

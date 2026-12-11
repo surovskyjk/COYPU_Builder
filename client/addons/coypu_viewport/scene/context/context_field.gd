@@ -25,14 +25,12 @@ extends Node3D
 
 const KINDS: Array[String] = ["buildings", "vegetation", "water"]
 const CONTEXT_TITLES := {"buildings": "Buildings", "vegetation": "Vegetation", "water": "Water"}
-## The status-bar sentence of a fly-to whose object is not in a loaded tile (T-156 B1).
-const NOT_LOADED_TEXT := "The object is not in a loaded tile, so it cannot be selected yet."
 ## The status-bar sentence while an attached woodland is drawn with fewer trees than it has (T-155 Part B, launch note 4).
-const THINNED_MESSAGE := "Some trees are not drawn: a tile's tree budget is full. A wider tree spacing at import uses fewer trees, so all of them fit."
+static func thinned_message() -> String:
+	return TranslationServer.translate("Some trees are not drawn: a tile's tree budget is full. A wider tree spacing at import uses fewer trees, so all of them fit.")
 ## The attribution of an OpenStreetMap source (T-155 Part C). A source is OpenStreetMap when its `format_id` is [constant OSM_FORMAT_ID]. The
 ## link is this constant and nothing else: a link never comes from source data, a licence or the backend.
 const OSM_FORMAT_ID := "osm-xml"
-const OSM_ATTRIBUTION := "© OpenStreetMap contributors"
 const OSM_COPYRIGHT_URL := "https://www.openstreetmap.org/copyright"
 const CONTEXT_RANGE_M := 2500.0
 const ATTACH_PER_FRAME := 2
@@ -77,6 +75,11 @@ const SELECTION_REFRESH_S := 0.25
 
 
 ## Backoff before the retry after the `streak`-th consecutive `E_BUSY`: 0.1 s, doubling, capped at 2 s.
+## The attribution line of an OpenStreetMap source (T-155 Part C).
+static func osm_attribution() -> String:
+	return TranslationServer.translate("© OpenStreetMap contributors")
+
+
 static func busy_backoff_sec(streak: int) -> float:
 	return minf(BUSY_BACKOFF_MAX_SEC, BUSY_BACKOFF_START_SEC * pow(2.0, streak))
 
@@ -92,9 +95,8 @@ static func kind_of(key: Vector3i) -> String:
 
 ## The status-bar sentence for `count` refused building tiles (T-155 review, decision 9).
 static func refusal_message(count: int) -> String:
-	var noun := "tile is" if count == 1 else "tiles are"
-	return ("Some buildings could not be shown: %d %s too dense or took too long to build. "
-			+ "Import a smaller area or fewer sources.") % [count, noun]
+	var noun := TranslationServer.translate("tile is") if count == 1 else TranslationServer.translate("tiles are")
+	return TranslationServer.translate("Some buildings could not be shown: %s %s too dense or took too long to build. Import a smaller area or fewer sources.") % [Fmt.count(count), noun]
 
 
 ## The tiles of `listed` (key -> {origin, edge_m, digest, extent}) within `limit_m` metres of `camera`, nearest first, ties by key. The
@@ -416,7 +418,7 @@ func _select_pending_object(delta: float) -> void:
 	_select_wait["waited"] = float(_select_wait["waited"]) + delta
 	if float(_select_wait["waited"]) >= float(_select_wait["timeout"]):
 		_select_wait.clear()
-		EventBus.status_message.emit(NOT_LOADED_TEXT)
+		EventBus.status_message.emit(tr("The object is not in a loaded tile, so it cannot be selected yet."))
 
 
 ## The selected object's card follows its tile (T-156 B1): a relisted tile can carry a new summary (an override changed its height), and the
@@ -670,7 +672,7 @@ func _report_status() -> void:
 	if refused > 0:
 		message = refusal_message(refused)
 	elif thinned > 0:
-		message = THINNED_MESSAGE
+		message = thinned_message()
 	if message == _status_shown:
 		return
 	_status_shown = message

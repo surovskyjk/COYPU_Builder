@@ -184,10 +184,10 @@ func test_the_startup_timeout_outlasts_the_port_wait_so_the_supervisor_message_w
 
 
 func test_the_wait_in_the_timeout_message_has_no_trailing_zero_for_whole_seconds() -> void:
-	assert_str(IpcProcessSupervisor.wait_text(1.0)).is_equal("1")
-	assert_str(IpcProcessSupervisor.wait_text(60.0)).is_equal("60")
-	assert_str(IpcProcessSupervisor.wait_text(2.5)).is_equal("2.5")
-	assert_str("(waited %s s)" % IpcProcessSupervisor.wait_text(2.5)).is_equal("(waited 2.5 s)")
+	assert_str(Fmt.number(1.0, -1)).is_equal("1")
+	assert_str(Fmt.number(60.0, -1)).is_equal("60")
+	assert_str(Fmt.number(2.5, -1)).is_equal("2.5")
+	assert_str("(waited %s s)" % Fmt.number(2.5, -1)).is_equal("(waited 2.5 s)")
 
 
 func test_uv_is_found_through_the_winget_fallback_when_path_has_none() -> void:

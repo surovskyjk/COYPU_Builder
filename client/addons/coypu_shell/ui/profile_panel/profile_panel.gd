@@ -16,16 +16,12 @@ enum State { NO_ALIGNMENT, LOADING, FAILED, READY }
 const SPACING_M := 10.0
 ## The window's width in metres for each choice of the width selector; 0 is the whole line.
 const WINDOW_WIDTHS_M := [1000.0, 5000.0, 0.0]
-const WINDOW_LABELS := ["1 km", "5 km", "Whole line"]
 const DEFAULT_WINDOW_INDEX := 1
-const WINDOW_TOOLTIP := "Window width"
 ## The vertical exaggerations of the selector; 0 is "Fit", which fits the data. "Fit" is the last item, so the three ratios
 ## keep their indices.
 const EXAGGERATIONS := [1.0, 5.0, 10.0, 0.0]
-const EXAGGERATION_LABELS := ["1×", "5×", "10×", "Fit"]
 const DEFAULT_EXAGGERATION_INDEX := 2
 const FIT_INDEX := 3
-const EXAGGERATION_TOOLTIP := "Vertical exaggeration"
 ## The range shown is the data's range plus this share of its span on each side.
 const MARGIN_FRACTION := 0.1
 ## A fitted range this much larger than a chosen ratio's range shows as the factor it gives, in the label beside the selector.
@@ -70,24 +66,7 @@ const LABEL_CLEAR_PX := 2.0
 ## The metre labels are at least this many label heights apart (the step of [method _metre_step]).
 const METRE_LABEL_SPACING := 1.2
 
-const NO_ALIGNMENT_TEXT := "Import an alignment to see its ground profile"
-const LOADING_TEXT := "Loading the ground profile…"
-const FAILED_TEXT := "The ground profile could not be computed"
-const NO_TERRAIN_TEXT := "No terrain covers this alignment — import terrain to see the ground"
-const SURFACE_ONLY_TEXT := "Only a surface model covers this alignment (%s) — import bare-ground terrain for cut and fill"
-const SURFACE_MODEL_FALLBACK_NAME := "surface model"
-const NO_GROUND_LABEL := "no ground data (e.g. water)"
-const NO_GROUND_READOUT := "no ground data"
-## The readout's first line names the station it shows: the cursor's, or the pointer's while the pointer is over the plot (T-141).
-const POINTER_SUFFIX := " (pointer)"
 const HOVER_DASH_PX := 4.0
-const LEGEND_CUT := "Cut"
-const LEGEND_FILL := "Fill"
-const LEGEND_NO_GROUND := "No ground data"
-const LEGEND_NO_GROUND_TOOLTIP := "No ground data, e.g. water under a bridge"
-const SURFACE_ONLY_READOUT := "surface model only"
-const IDEALISED_TEXT := "Vertical profile is idealised in this dataset"
-const RETRY_TEXT := "Retry"
 const MINUS := "−"
 
 ## Theme colours of the ProfilePanel type; the fallbacks are used when a theme lacks one. The no-ground colour reaches 4.5:1
@@ -414,6 +393,21 @@ func summary() -> Dictionary:
 
 ## The window of `width_m` centred on `cursor`, clamped inside [start, end]. A width of 0 (or one at least as wide as the
 ## line) is the whole line.
+## A signed length with the true minus sign: "+17.36 m", "−0.40 m".
+static func signed_length_text(value: float) -> String:
+	if value < 0.0:
+		return "−" + Fmt.length_m(-value)
+	return "+" + Fmt.length_m(value)
+
+
+static func window_labels() -> Array[String]:
+	return [TranslationServer.translate("1 km"), TranslationServer.translate("5 km"), TranslationServer.translate("Whole line")]
+
+
+static func exaggeration_labels() -> Array[String]:
+	return ["1×", "5×", "10×", TranslationServer.translate("Fit")]
+
+
 static func window_for(cursor: float, start: float, end: float, width_m: float) -> Vector2:
 	if width_m <= 0.0 or width_m >= end - start:
 		return Vector2(start, end)
@@ -465,8 +459,8 @@ static func factor_text(chosen: float, span: float, window_m: float, plot_w: flo
 		return ""
 	if chosen > 0.0 and factor >= chosen / (1.0 + OVERRIDE_SHARE):
 		return ""
-	var number := "%d" % roundi(factor) if factor >= 10.0 else "%.1f" % factor
-	return "≈ %s×" % number
+	var number := Fmt.count(roundi(factor)) if factor >= 10.0 else Fmt.number(factor, 1)
+	return TranslationServer.translate("≈ %s×") % number
 
 
 ## The readout at `station`: the rows either side of it, interpolated linearly. The ground and the difference are NaN, and
@@ -812,15 +806,6 @@ static func is_idealised(entries: Array, alignment_id: String) -> bool:
 	return false
 
 
-static func format_km(station: float) -> String:
-	return "km %.3f" % (station / 1000.0)
-
-
-## The ground minus the rail: "+17.36 m" or, with the true minus sign, "−0.40 m".
-static func format_difference(difference: float) -> String:
-	return ("%+.2f m" % difference).replace("-", MINUS)
-
-
 static func _row_before(stations: PackedFloat64Array, station: float) -> int:
 	var lo := 0
 	var hi := stations.size() - 1
@@ -883,9 +868,9 @@ func _build() -> void:
 	_window_choice = OptionButton.new()
 	_window_choice.name = "Window"
 	_window_choice.focus_mode = Control.FOCUS_ALL
-	_window_choice.tooltip_text = WINDOW_TOOLTIP
-	for i in WINDOW_LABELS.size():
-		_window_choice.add_item(WINDOW_LABELS[i], i)
+	_window_choice.tooltip_text = tr("Window width")
+	for i in window_labels().size():
+		_window_choice.add_item(window_labels()[i], i)
 	_window_choice.select(_window_index)
 	_window_choice.item_selected.connect(_on_window_selected)
 	_controls.add_child(_window_choice)
@@ -893,9 +878,9 @@ func _build() -> void:
 	_exaggeration_choice = OptionButton.new()
 	_exaggeration_choice.name = "Exaggeration"
 	_exaggeration_choice.focus_mode = Control.FOCUS_ALL
-	_exaggeration_choice.tooltip_text = EXAGGERATION_TOOLTIP
-	for i in EXAGGERATION_LABELS.size():
-		_exaggeration_choice.add_item(EXAGGERATION_LABELS[i], i)
+	_exaggeration_choice.tooltip_text = tr("Vertical exaggeration")
+	for i in exaggeration_labels().size():
+		_exaggeration_choice.add_item(exaggeration_labels()[i], i)
 	_exaggeration_choice.select(_exaggeration_index)
 	_exaggeration_choice.item_selected.connect(_on_exaggeration_selected)
 	_controls.add_child(_exaggeration_choice)
@@ -909,9 +894,9 @@ func _build() -> void:
 	_controls.minimum_size_changed.connect(_on_controls_minimum_changed)
 
 	_legend_items.clear()
-	_add_legend_item("cut", LEGEND_CUT, "")
-	_add_legend_item("fill", LEGEND_FILL, "")
-	_add_legend_item("no_ground", LEGEND_NO_GROUND, LEGEND_NO_GROUND_TOOLTIP)
+	_add_legend_item("cut", tr("Cut"), "")
+	_add_legend_item("fill", tr("Fill"), "")
+	_add_legend_item("no_ground", tr("No ground data"), tr("No ground data, e.g. water under a bridge"))
 
 	_readout = VBoxContainer.new()
 	_readout.name = "Readout"
@@ -930,7 +915,7 @@ func _build() -> void:
 	_idealised_note.name = "IdealisedNote"
 	_idealised_note.theme_type_variation = &"HintLabel"
 	_idealised_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_idealised_note.text = IDEALISED_TEXT
+	_idealised_note.text = tr("Vertical profile is idealised in this dataset")
 	_idealised_note.visible = false
 	_readout.add_child(_idealised_note)
 
@@ -943,7 +928,7 @@ func _build() -> void:
 	_retry = Button.new()
 	_retry.name = "Retry"
 	_retry.focus_mode = Control.FOCUS_ALL
-	_retry.text = RETRY_TEXT
+	_retry.text = tr("Retry")
 	_retry.visible = false
 	_retry.pressed.connect(_on_retry_pressed)
 	add_child(_retry)
@@ -1142,11 +1127,11 @@ func _update_status() -> void:
 	var text := ""
 	match _state:
 		State.NO_ALIGNMENT:
-			text = NO_ALIGNMENT_TEXT
+			text = tr("Import an alignment to see its ground profile")
 		State.LOADING:
-			text = LOADING_TEXT
+			text = tr("Loading the ground profile…")
 		State.FAILED:
-			text = FAILED_TEXT if _error.is_empty() else "%s\n%s" % [FAILED_TEXT, _error]
+			text = tr("The ground profile could not be computed") if _error.is_empty() else tr("%s\n%s") % [tr("The ground profile could not be computed"), _error]
 		State.READY:
 			text = _no_bare_ground_text()
 	_status.text = text
@@ -1168,8 +1153,8 @@ func _no_bare_ground_text() -> String:
 		if surface_row < 0 and (flags[i] & FLAG_SURFACE_MODEL) != 0:
 			surface_row = i
 	if surface_row < 0:
-		return NO_TERRAIN_TEXT
-	return SURFACE_ONLY_TEXT % _source_name_at(surface_row)
+		return tr("No terrain covers this alignment — import terrain to see the ground")
+	return tr("Only a surface model covers this alignment (%s) — import bare-ground terrain for cut and fill") % _source_name_at(surface_row)
 
 
 ## The name of the source of one row, or the fallback when the row names none.
@@ -1178,7 +1163,7 @@ func _source_name_at(row: int) -> String:
 	var names: Array = _profile.get("source_names", [])
 	if row < sources.size() and sources[row] != SOURCE_NONE and sources[row] < names.size():
 		return String(names[sources[row]])
-	return SURFACE_MODEL_FALLBACK_NAME
+	return tr("surface model")
 
 
 ## True when every row is flagged as having no ground, whatever else it carries: the hatching then covers the whole line, so
@@ -1202,34 +1187,34 @@ func _refresh_readout() -> void:
 	if _readout_labels.is_empty():
 		return
 	var shown := _shown_station()
-	_set_readout("station", format_km(shown) + (POINTER_SUFFIX if _hovering else ""))
+	_set_readout("station", Fmt.station(shown) + (tr(" (pointer)") if _hovering else ""))
 	if _state != State.READY:
 		for key: String in ["rail", "ground", "difference", "cut", "fill", "source"]:
 			_set_readout(key, "—")
 		_refresh_factor_label()
 		return
 	var readout := readout_at(_profile, shown)
-	_set_readout("rail", "Rail %.2f m" % float(readout["rail_h"]))
+	_set_readout("rail", tr("Rail %s m") % Fmt.number(float(readout["rail_h"]), 2))
 	if bool(readout["has_ground"]):
-		_set_readout("ground", "Ground %.2f m" % float(readout["ground_h"]))
-		_set_readout("difference", "Ground − rail %s" % format_difference(float(readout["difference"])))
+		_set_readout("ground", tr("Ground %s m") % Fmt.number(float(readout["ground_h"]), 2))
+		_set_readout("difference", tr("Ground − rail %s") % ProfilePanel.signed_length_text(float(readout["difference"])))
 	elif bool(readout["surface_model"]):
 		# The source line names the surface model, as it names every row's source.
-		_set_readout("ground", "Ground " + SURFACE_ONLY_READOUT)
+		_set_readout("ground", "Ground " + tr("surface model only"))
 		_set_readout("difference", "Ground − rail —")
 	else:
-		_set_readout("ground", "Ground " + NO_GROUND_READOUT)
+		_set_readout("ground", "Ground " + tr("no ground data"))
 		_set_readout("difference", "Ground − rail —")
 	# A row with no bare ground has no cut or fill to report, so its areas read "—", not 0.0 m².
 	if _flagged(_profile["flags"], int(readout["row"])):
 		_set_readout("cut", "Cut —")
 		_set_readout("fill", "Fill —")
 	else:
-		_set_readout("cut", "Cut %.1f m²" % float(readout["cut_area"]))
-		_set_readout("fill", "Fill %.1f m²" % float(readout["fill_area"]))
+		_set_readout("cut", tr("Cut %s m²") % Fmt.number(float(readout["cut_area"]), 1))
+		_set_readout("fill", tr("Fill %s m²") % Fmt.number(float(readout["fill_area"]), 1))
 	var source := String(readout["source_name"])
 	_set_readout("source", "Source " + (source if not source.is_empty() else "none"))
-	tooltip_text = "Terrain revision %d" % int(_profile.get("terrain_revision", -1))
+	tooltip_text = tr("Terrain revision %s") % Fmt.count(int(_profile.get("terrain_revision", -1)))
 	_refresh_factor_label()
 
 
@@ -1584,7 +1569,7 @@ func _draw_spans(plot: Rect2, window: Vector2, vertical: Vector2, stations: Pack
 ## the text fits inside the plot; else not at all (the legend still names the hatching). A label that would overlap one already
 ## placed is skipped. The label sits on a plate of the panel's background, so the hatching does not run through it.
 func _draw_span_label(plot: Rect2, rect: Rect2, font: Font, font_size: int, colour: Color, placed: Array[Rect2]) -> void:
-	var text_width := font.get_string_size(NO_GROUND_LABEL, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var text_width := font.get_string_size(tr("no ground data (e.g. water)"), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 	var x := 0.0
 	if rect.size.x >= text_width + 2.0 * LABEL_PAD_PX:
 		x = rect.position.x + LABEL_PAD_PX
@@ -1604,7 +1589,7 @@ func _draw_span_label(plot: Rect2, rect: Rect2, font: Font, font_size: int, colo
 	var plate := _colour("background")
 	draw_rect(box.grow(LABEL_PLATE_PAD_PX), Color(plate.r, plate.g, plate.b, LABEL_PLATE_ALPHA))
 	_drawn_plates.append(box.grow(LABEL_PLATE_PAD_PX))
-	_draw_text(font, Vector2(x, baseline), NO_GROUND_LABEL, font_size, colour)
+	_draw_text(font, Vector2(x, baseline), tr("no ground data (e.g. water)"), font_size, colour)
 
 
 ## Draws a text at its baseline and records the rectangle it covers, so the tests can check the text against the readout.
@@ -1646,13 +1631,13 @@ func _draw_axes(plot: Rect2, window: Vector2, vertical: Vector2) -> void:
 	var text_colour := _colour("rail")
 	# Each axis has the decimals its tick step needs; the km axis keeps the decimals of its window width as well.
 	var km_step := _km_step(window, plot)
-	var km_format := "%." + str(maxi(km_decimals(window.y - window.x), tick_decimals(km_step))) + "f"
+	var km_digits := maxi(km_decimals(window.y - window.x), tick_decimals(km_step))
 	# A km label is centred on its tick, so the spacing of the step keeps the labels apart. One that would reach the axis column or
 	# the readout column is left out (its grid line stays); none is moved, since a moved label could land on its neighbour.
 	var limit := size.x - READOUT_WIDTH_PX - READOUT_MARGIN_PX
 	for km: float in ticks_at(window.x / 1000.0, window.y / 1000.0, km_step):
 		var x := _x_of(km * 1000.0, plot, window)
-		var label := km_format % km
+		var label := Fmt.number(km, km_digits)
 		var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 		var left := x - width * 0.5
 		if left < plot.position.x or left + width > limit:
@@ -1671,10 +1656,10 @@ func _draw_axes(plot: Rect2, window: Vector2, vertical: Vector2) -> void:
 		Rect2(km_base.x, km_base.y - ascent, km_width, line),
 	]
 	var metre_step := _metre_step(vertical, plot)
-	var metre_format := "%." + str(tick_decimals(metre_step)) + "f"
+	var metre_digits := tick_decimals(metre_step)
 	for value: float in ticks_at(vertical.x, vertical.y, metre_step):
 		var y := _y_of(value, plot, vertical)
-		var label := metre_format % value
+		var label := Fmt.number(value, metre_digits)
 		var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 		var baseline := Vector2(plot.position.x - width - UNIT_GAP_PX, y + font_size * 0.35)
 		var box := Rect2(baseline.x, baseline.y - ascent, width, line)

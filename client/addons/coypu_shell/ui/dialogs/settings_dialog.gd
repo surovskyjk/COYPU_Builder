@@ -15,17 +15,6 @@ signal diagnostics_limit_changed(mode: String, key: String, value: float)
 ## address is the default server.
 signal overpass_endpoint_changed(endpoint: String)
 
-const DIAGNOSTIC_MODE_NAMES := {
-	"heavy_rail": "Heavy rail",
-	"light_rail_tram": "Tram",
-	"trolleybus": "Trolleybus",
-	"road_service": "Service road",
-}
-const DIAGNOSTIC_COLUMN_LABELS := {
-	"cant_mm": "Max cant (mm)",
-	"min_radius_m": "Min radius (m)",
-	"gradient_permille": "Max gradient (‰)",
-}
 const DIAGNOSTIC_KEY_STEPS := {"cant_mm": 1.0, "min_radius_m": 1.0, "gradient_permille": 0.5}
 ## The visible part of the settings body: the rest scrolls, so the dialog fits a 1280 by 680 window (T-154 C).
 const SETTINGS_BODY_SIZE := Vector2(760, 520)
@@ -46,8 +35,8 @@ var _overpass_refusal: Label  # why a typed address is not kept; it never repeat
 
 
 func _init() -> void:
-	title = "Settings"
-	ok_button_text = "Close"
+	title = tr("Settings")
+	ok_button_text = tr("Close")
 	min_size = Vector2i(760, 0)
 	exclusive = true
 	_build()
@@ -80,7 +69,8 @@ func show_diagnostics_limits(limits: Dictionary, in_use := "") -> void:
 			(_limit_fields["%s/%s" % [mode, key]] as NumberField).set_value(float(block.get(key, 0.0)))
 		var name_label := _mode_labels[mode] as Label
 		var marked := mode == in_use
-		name_label.text = DIAGNOSTIC_MODE_NAMES[mode] + (" (in use)" if marked else "")
+		var mode_name: String = diagnostic_mode_names()[mode]
+		name_label.text = tr("%s (in use)") % mode_name if marked else mode_name
 		if marked:
 			name_label.add_theme_font_override(&"font", _bold_font)
 		else:
@@ -155,7 +145,7 @@ func _build() -> void:
 	column.add_child(grid)
 
 	var style_label := Label.new()
-	style_label.text = "Interface style"
+	style_label.text = tr("Interface style")
 	grid.add_child(style_label)
 	_style = OptionButton.new()
 	_style.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -175,7 +165,7 @@ func _build() -> void:
 	grid.add_child(_style_note)
 
 	var opacity_label := Label.new()
-	opacity_label.text = "Panel translucency"
+	opacity_label.text = tr("Panel translucency")
 	grid.add_child(opacity_label)
 	var slider_row := HBoxContainer.new()
 	slider_row.add_theme_constant_override(&"separation", 10)
@@ -201,7 +191,7 @@ func _build() -> void:
 	_opacity_note.theme_type_variation = &"HintLabel"
 	_opacity_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_opacity_note.custom_minimum_size = Vector2(520, 0)
-	_opacity_note.text = "How much of the 3D view shows through the floating panels of the Sandbox style (40 % to 100 % opaque)."
+	_opacity_note.text = tr("How much of the 3D view shows through the floating panels of the Sandbox style (40 % to 100 % opaque).")
 	grid.add_child(_opacity_note)
 
 	_build_rendering(grid)
@@ -213,7 +203,7 @@ func _build() -> void:
 ## and the reason a typed address is refused. An address is kept on Enter or when its field loses focus.
 func _build_overpass(column: VBoxContainer) -> void:
 	var heading := Label.new()
-	heading.text = "OpenStreetMap server (Overpass)"
+	heading.text = tr("OpenStreetMap server (Overpass)")
 	heading.theme_type_variation = &"PanelTitle"
 	column.add_child(heading)
 	var row := HBoxContainer.new()
@@ -230,7 +220,7 @@ func _build_overpass(column: VBoxContainer) -> void:
 	row.add_child(_overpass_field)
 	var reset := Button.new()
 	reset.name = "OverpassReset"
-	reset.text = "Reset"
+	reset.text = tr("Reset")
 	reset.pressed.connect(func() -> void: _reset_overpass())
 	row.add_child(reset)
 	_overpass_refusal = Label.new()
@@ -244,14 +234,14 @@ func _build_overpass(column: VBoxContainer) -> void:
 	gentle.theme_type_variation = &"HintLabel"
 	gentle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	gentle.custom_minimum_size = Vector2(520, 0)
-	gentle.text = "The public server is shared by everyone: use it gently, and keep to a few imports at a time."
+	gentle.text = tr("The public server is shared by everyone: use it gently, and keep to a few imports at a time.")
 	column.add_child(gentle)
 	var kept := Label.new()
 	kept.name = "OverpassKept"
 	kept.theme_type_variation = &"HintLabel"
 	kept.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	kept.custom_minimum_size = Vector2(520, 0)
-	kept.text = "Kept in this computer's settings, never in a project. A key in the address is stored as typed."
+	kept.text = tr("Kept in this computer's settings, never in a project. A key in the address is stored as typed.")
 	column.add_child(kept)
 
 
@@ -281,13 +271,13 @@ func _reset_overpass() -> void:
 ## shell's focus guard.
 func _build_rendering(grid: GridContainer) -> void:
 	var heading := Label.new()
-	heading.text = "Rendering"
+	heading.text = tr("Rendering")
 	heading.theme_type_variation = &"PanelTitle"
 	grid.add_child(heading)
 	grid.add_child(Control.new())
 
 	var msaa_label := Label.new()
-	msaa_label.text = "Anti-aliasing"
+	msaa_label.text = tr("Anti-aliasing")
 	grid.add_child(msaa_label)
 	_msaa = OptionButton.new()
 	_msaa.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -301,13 +291,16 @@ func _build_rendering(grid: GridContainer) -> void:
 	msaa_note.theme_type_variation = &"HintLabel"
 	msaa_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	msaa_note.custom_minimum_size = Vector2(520, 0)
-	msaa_note.text = ("Smooths jagged edges in the 3D view, such as far-away track. The panels and the ribbon are not affected. "
-		+ "Higher settings use more video memory.")
+	msaa_note.text = (
+		tr("Smooths jagged edges in the 3D view, such as far-away track. The panels and the ribbon are not affected.")
+		+ " "
+		+ tr("Higher settings use more video memory.")
+	)
 	grid.add_child(Control.new())
 	grid.add_child(msaa_note)
 
 	var taa_label := Label.new()
-	taa_label.text = "Temporal anti-aliasing"
+	taa_label.text = tr("Temporal anti-aliasing")
 	grid.add_child(taa_label)
 	_taa = CheckBox.new()
 	_taa.toggled.connect(_on_taa_toggled)
@@ -317,7 +310,7 @@ func _build_rendering(grid: GridContainer) -> void:
 	taa_note.theme_type_variation = &"HintLabel"
 	taa_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	taa_note.custom_minimum_size = Vector2(520, 0)
-	taa_note.text = "Smooths shimmering edges further. It can blur motion."
+	taa_note.text = tr("Smooths shimmering edges further. It can blur motion.")
 	grid.add_child(Control.new())
 	grid.add_child(taa_note)
 
@@ -326,10 +319,13 @@ func _build_rendering(grid: GridContainer) -> void:
 ## means no limit. The fields take focus like the other rows, as the dialog is outside the shell's focus guard.
 func _build_diagnostics(column: VBoxContainer) -> void:
 	var heading := Label.new()
-	heading.text = "Diagnostics limits"
+	heading.text = tr("Diagnostics limits")
 	heading.theme_type_variation = &"PanelTitle"
-	heading.tooltip_text = ("The limits Diagnostics colours against, for the mode of the drawn alignment. 0 sets no limit. "
-		+ "A value is kept on Enter or when its field loses focus.")
+	heading.tooltip_text = (
+		tr("The limits Diagnostics colours against, for the mode of the drawn alignment. 0 sets no limit.")
+		+ " "
+		+ tr("A value is kept on Enter or when its field loses focus.")
+	)
 	column.add_child(heading)
 	_bold_font = FontVariation.new()
 	_bold_font.base_font = ThemeDB.fallback_font
@@ -339,12 +335,12 @@ func _build_diagnostics(column: VBoxContainer) -> void:
 	table.add_theme_constant_override(&"h_separation", 12)
 	table.add_theme_constant_override(&"v_separation", 4)
 	column.add_child(table)
-	table.add_child(_table_head("Mode"))
+	table.add_child(_table_head(tr("Mode")))
 	for key: String in UserSettings.DIAGNOSTIC_LIMIT_KEYS:
-		table.add_child(_table_head(DIAGNOSTIC_COLUMN_LABELS[key]))
+		table.add_child(_table_head(diagnostic_column_labels()[key]))
 	for mode: String in UserSettings.DIAGNOSTIC_MODES:
 		var name_label := Label.new()
-		name_label.text = DIAGNOSTIC_MODE_NAMES[mode]
+		name_label.text = diagnostic_mode_names()[mode]
 		table.add_child(name_label)
 		_mode_labels[mode] = name_label
 		for key: String in UserSettings.DIAGNOSTIC_LIMIT_KEYS:
@@ -372,10 +368,29 @@ func _table_head(text: String) -> Label:
 	return head
 
 
+## The name of each diagnostic mode, as the settings table shows it.
+static func diagnostic_mode_names() -> Dictionary:
+	return {
+		"heavy_rail": TranslationServer.translate("Heavy rail"),
+		"light_rail_tram": TranslationServer.translate("Tram"),
+		"trolleybus": TranslationServer.translate("Trolleybus"),
+		"road_service": TranslationServer.translate("Service road"),
+	}
+
+
+## The heading of each diagnostic limit column.
+static func diagnostic_column_labels() -> Dictionary:
+	return {
+		"cant_mm": TranslationServer.translate("Max cant (mm)"),
+		"min_radius_m": TranslationServer.translate("Min radius (m)"),
+		"gradient_permille": TranslationServer.translate("Max gradient (‰)"),
+	}
+
+
 static func _msaa_name(samples: int) -> String:
 	if samples == 0:
-		return "Off"
-	return "MSAA %d×" % samples
+		return TranslationServer.translate("Off")
+	return TranslationServer.translate("MSAA %s×") % Fmt.count(samples)
 
 
 func _on_msaa_selected(index: int) -> void:
@@ -397,9 +412,9 @@ func _on_opacity_changed(value: float) -> void:
 
 
 func _refresh_labels() -> void:
-	_opacity_value.text = "%d %%" % roundi(_opacity.value * 100.0)
+	_opacity_value.text = tr("%s %%") % Fmt.count(roundi(_opacity.value * 100.0))
 	var chosen: StringName = _style.get_item_metadata(maxi(_style.selected, 0))
 	if chosen == UiPreset.SANDBOX:
-		_style_note.text = "The 3D view fills the window and the panels float over it as translucent cards."
+		_style_note.text = tr("The 3D view fills the window and the panels float over it as translucent cards.")
 	else:
-		_style_note.text = "A light theme with a ribbon and docked panels around the 3D view."
+		_style_note.text = tr("A light theme with a ribbon and docked panels around the 3D view.")

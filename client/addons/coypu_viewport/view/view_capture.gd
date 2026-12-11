@@ -18,9 +18,6 @@ const MAX_PARTS := 32  # the backend takes at most 32 parts, so at most 16 MiB o
 const MAX_PNG_BYTES := MAX_PARTS * PART_BYTES
 const DEFAULT_MAX_WIDTH := 1600
 const MIN_WIDTH := 320  # the narrowest image: a PNG still over the limit at this width is too large to send
-## The status note of a capture the backend received in full (F70): the view, or the window with its interface.
-const NOTE_VIEW := "An assistant took a screenshot of the view."
-const NOTE_WINDOW := "An assistant took a screenshot of the window."
 
 var png_limit := MAX_PNG_BYTES  # the most PNG bytes sent; at most MAX_PNG_BYTES, and a test lowers it
 
@@ -82,7 +79,7 @@ func capture(request_id: String, max_width: int, include_ui: bool) -> bool:
 		var reply: IpcEnvelope = await _send_request(RESULT_METHOD, params, {"png": chunk})
 		if reply.type != "res":
 			return false
-	EventBus.status_message.emit(NOTE_WINDOW if include_ui else NOTE_VIEW)
+	EventBus.status_message.emit(tr("An assistant took a screenshot of the window.") if include_ui else tr("An assistant took a screenshot of the view."))
 	return true
 
 

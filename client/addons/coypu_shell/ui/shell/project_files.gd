@@ -35,27 +35,20 @@ const OPENING_HEIGHT_PX := 96
 const FAILURE_WIDTH_PX := 560
 const FIT_FRAMES := 3
 const FIT_START_HEIGHT_PX := 120  # the height a dialog pops up at, before its text is measured (no 1 px flash)
-const OPENING_TEXT := "Opening %s…"
-const UNTITLED := "Untitled"
-const NO_RECENT_TEXT := "No recent files"
-const NO_LONGER_TEXT := "%s no longer exists"
-const SAVING_TEXT := "Saving %s…"
-const SAVED_TEXT := "Saved %s"
-const ODBL_TITLE := "OpenStreetMap data"
-const ASSISTANT_OPENED_NOTE := "An assistant opened %s."
-const ASSISTANT_CREATED_NOTE := "An assistant created a new project."
-const CLOSING_AFTER_SAVE_TEXT := "Closing when the save finishes"
-const RESTART_DIRTY_TEXT := "The backend restarted, so the project was closed. Changes since the last save are lost."
-const RESTART_CLEAN_TEXT := "The backend restarted, so the project was closed."
 const ERROR_CODE_FALLBACK := "E_INTERNAL"
-const TITLE_SUFFIX := " — COYPU Builder"
 const DIRTY_MARK := "• "
 ## The plain sentences of the backend's local failures (decision 3): no method name and no count.
-const SENTENCE_BY_CODE := {
-	"E_TIMEOUT": "The backend did not answer in time.",
-	"E_BUSY": "The backend is busy with other work; try again when it finishes.",
-	"E_DISCONNECTED": "The backend is not connected.",
-}
+## The status line after a save, with the project's name in the place of %s.
+static func saved_text() -> String:
+	return TranslationServer.translate("Saved %s")
+
+
+static func sentence_by_code() -> Dictionary:
+	return {
+		"E_TIMEOUT": TranslationServer.translate("The backend did not answer in time."),
+		"E_BUSY": TranslationServer.translate("The backend is busy with other work; try again when it finishes."),
+		"E_DISCONNECTED": TranslationServer.translate("The backend is not connected."),
+	}
 
 const PICK_OPEN := &"open"
 const PICK_SAVE := &"save"
@@ -99,7 +92,7 @@ var _reload_override := Callable()
 
 ## The window title for a project: "<name> — COYPU Builder", with "• " before the name when the project is dirty.
 static func window_title(project_name: String, dirty: bool) -> String:
-	return "%s%s%s" % [DIRTY_MARK if dirty else "", project_name, TITLE_SUFFIX]
+	return "%s%s%s" % [DIRTY_MARK if dirty else "", project_name, TranslationServer.translate(" — COYPU Builder")]
 
 
 ## The File-group action of a shortcut key press, or &"" for any other key. Only the four File shortcuts match, and each
@@ -125,7 +118,7 @@ static func recent_labels(paths: PackedStringArray) -> PackedStringArray:
 		var name := _file_name(path)
 		var folder := _folder_name(path)
 		if int(counts[name]) > 1 and not folder.is_empty():
-			labels.append("%s (%s)" % [name, folder])
+			labels.append(TranslationServer.translate("%s (%s)") % [name, folder])
 		else:
 			labels.append(name)
 	return labels
@@ -150,7 +143,7 @@ func setup(host: Node) -> void:
 	host.add_child(_prompt)
 	_failure = AcceptDialog.new()
 	_failure.name = "FileFailure"
-	_failure.title = "COYPU Builder"
+	_failure.title = tr("COYPU Builder")
 	_failure.dialog_autowrap = true
 	# The window keeps the size popup_centered gives it; by default it shrinks to its content, which wraps to nothing (review item 2).
 	_failure.wrap_controls = false
@@ -158,14 +151,14 @@ func setup(host: Node) -> void:
 	host.add_child(_failure)
 	_odbl = AcceptDialog.new()
 	_odbl.name = "OpenStreetMapNotice"
-	_odbl.title = ODBL_TITLE
+	_odbl.title = tr("OpenStreetMap data")
 	_odbl.dialog_autowrap = true
 	_odbl.wrap_controls = false
 	_odbl.min_size = Vector2i(FAILURE_WIDTH_PX, 0)
 	host.add_child(_odbl)
-	_open_dialog = _file_dialog(FileDialog.FILE_MODE_OPEN_FILE, "Open a COYPU Builder project", "*.coypub", "COYPU Builder project")
-	_save_dialog = _file_dialog(FileDialog.FILE_MODE_SAVE_FILE, "Save the project as", "*.coypub", "COYPU Builder project")
-	_run_dialog = _file_dialog(FileDialog.FILE_MODE_OPEN_FILE, "Open a COYPU run", "*.coypu", "COYPU run")
+	_open_dialog = _file_dialog(FileDialog.FILE_MODE_OPEN_FILE, tr("Open a COYPU Builder project"), "*.coypub", tr("COYPU Builder project"))
+	_save_dialog = _file_dialog(FileDialog.FILE_MODE_SAVE_FILE, tr("Save the project as"), "*.coypub", tr("COYPU Builder project"))
+	_run_dialog = _file_dialog(FileDialog.FILE_MODE_OPEN_FILE, tr("Open a COYPU run"), "*.coypu", tr("COYPU run"))
 	_recent_menu = PopupMenu.new()
 	_recent_menu.name = "RecentFiles"
 	host.add_child(_recent_menu)
@@ -276,7 +269,7 @@ func open_recent_menu(anchor: Control) -> void:
 	_recent_menu.clear()
 	_recent_paths = settings.recent_files() if settings != null else PackedStringArray()
 	if _recent_paths.is_empty():
-		_recent_menu.add_item(NO_RECENT_TEXT, 0)
+		_recent_menu.add_item(tr("No recent files"), 0)
 		_recent_menu.set_item_disabled(0, true)
 	var labels := recent_labels(_recent_paths)
 	for index in _recent_paths.size():
@@ -351,7 +344,7 @@ func open_project() -> void:
 func open_recent(path: String) -> void:
 	if not FileAccess.file_exists(path):
 		_forget(path)
-		EventBus.status_message.emit(NO_LONGER_TEXT % path)
+		EventBus.status_message.emit(tr("%s no longer exists") % path)
 		return
 	open_file(path)
 
@@ -408,7 +401,7 @@ func confirm_close() -> bool:
 	if _prompting or _picking:
 		return false
 	if _saving:
-		EventBus.status_message.emit(CLOSING_AFTER_SAVE_TEXT)
+		EventBus.status_message.emit(tr("Closing when the save finishes"))
 		var saved: bool = await save_settled
 		return saved
 	if _busy:
@@ -441,7 +434,7 @@ static func restart_detected(got: IpcEnvelope, project_id: String) -> bool:
 func backend_restarted() -> void:
 	var dirty := bool(Session.project_state().get("dirty", false))
 	Session.stage_project_switch({}, PackedStringArray())
-	Session.set_pending_message(RESTART_DIRTY_TEXT if dirty else RESTART_CLEAN_TEXT)
+	Session.set_pending_message(tr("The backend restarted, so the project was closed. Changes since the last save are lost.") if dirty else tr("The backend restarted, so the project was closed."))
 	_reload()
 
 
@@ -469,8 +462,8 @@ func follow_switch() -> void:
 static func assistant_switch_note(state: Dictionary) -> String:
 	var path: Variant = state.get("path")
 	if path == null or String(path).is_empty():
-		return ASSISTANT_CREATED_NOTE
-	return ASSISTANT_OPENED_NOTE % String(state.get("name", UNTITLED))
+		return TranslationServer.translate("An assistant created a new project.")
+	return TranslationServer.translate("An assistant opened %s.") % String(state.get("name", TranslationServer.translate("Untitled")))
 
 
 # --- the switch ----------------------------------------------------------------------------------------------
@@ -575,7 +568,7 @@ func _save_as() -> bool:
 ## `path` is the file to save to; an empty path is the project's own file. Settles [signal save_settled] whatever the outcome.
 func _save_to(path: String) -> bool:
 	_saving = true
-	EventBus.status_message.emit(SAVING_TEXT % _project_name())
+	EventBus.status_message.emit(tr("Saving %s…") % _project_name())
 	var params := {}
 	if not path.is_empty():
 		params["path"] = path
@@ -587,9 +580,9 @@ func _save_to(path: String) -> bool:
 		return false
 	Session.set_project_state(envelope.result)
 	_remember(String(envelope.result.get("path", path)))
-	EventBus.status_message.emit(SAVED_TEXT % _project_name())
+	EventBus.status_message.emit(tr("Saved %s") % _project_name())
 	if await Session.odbl_note_due():
-		show_odbl_notice(Session.ODBL_NOTE)
+		show_odbl_notice(Session.odbl_note())
 	save_settled.emit(true)
 	return true
 
@@ -658,7 +651,7 @@ func _suggested_file_name() -> String:
 
 
 func _project_name() -> String:
-	return String(Session.project_state().get("name", UNTITLED))
+	return String(Session.project_state().get("name", tr("Untitled")))
 
 
 func _file_dialog(mode: FileDialog.FileMode, title_text: String, filter: String, description: String) -> FileDialog:
@@ -678,7 +671,7 @@ func _file_dialog(mode: FileDialog.FileMode, title_text: String, filter: String,
 func _show_opening(stem: String) -> void:
 	if _opening == null or not is_instance_valid(_opening):
 		_opening = AcceptDialog.new()
-		_opening.title = "COYPU Builder"
+		_opening.title = tr("COYPU Builder")
 		_opening.get_ok_button().hide()
 		_opening.exclusive = true
 		_opening.unresizable = true
@@ -688,7 +681,7 @@ func _show_opening(stem: String) -> void:
 		_host.add_child(_opening)
 		# Connected after the dialog is in the tree, so this runs after the dialog's own close handler has hidden it.
 		_opening.close_requested.connect(_keep_opening_open)
-	_opening.dialog_text = OPENING_TEXT % stem
+	_opening.dialog_text = tr("Opening %s…") % stem
 	_opening_wanted = true
 	var parent := _host.get_window()
 	var size := Vector2i(OPENING_WIDTH_PX, OPENING_HEIGHT_PX)
@@ -754,8 +747,8 @@ func _call(method: String, params: Dictionary, timeout_sec: float = DEFAULT_TIME
 ## The sentence a failed envelope shows (decision 3): the backend's message, or a plain sentence for a local failure.
 func _message(envelope: IpcEnvelope) -> String:
 	var code := String(envelope.error.get("code", ""))
-	if SENTENCE_BY_CODE.has(code):
-		return String(SENTENCE_BY_CODE[code])
+	if sentence_by_code().has(code):
+		return String(sentence_by_code()[code])
 	var message := String(envelope.error.get("message", ""))
 	if message.is_empty():
 		message = code if not code.is_empty() else ERROR_CODE_FALLBACK

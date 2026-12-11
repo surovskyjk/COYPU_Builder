@@ -93,7 +93,7 @@ func set_pill(pill: bool) -> void:
 	_header.visible = _header_shown and not pill
 	_apply_margins()
 	_placeholder.autowrap_mode = TextServer.AUTOWRAP_OFF if pill else TextServer.AUTOWRAP_WORD_SMART
-	_placeholder.text = "%s   %s" % [_title_label.text, _placeholder_text] if pill else _placeholder_text
+	_placeholder.text = tr("%s   %s") % [_title_label.text, _placeholder_text] if pill else _placeholder_text
 	_placeholder.clip_text = pill
 
 

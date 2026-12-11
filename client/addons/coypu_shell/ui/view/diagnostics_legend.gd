@@ -10,7 +10,6 @@ const SWATCH_SIZE := Vector2(14, 14)
 const BAR_HEIGHT := 14.0
 const BAR_STOPS := 9
 const SCALE_ROW_HEIGHT := 16.0
-const CURVATURE_SIDES := "red = left curve · blue = right curve"
 const NOUNS := {ViewState.CURVATURE: "curvature", ViewState.CANT: "cant", ViewState.GRADIENT: "gradient"}
 
 const FALLBACK_COLOURS := {
@@ -89,7 +88,7 @@ func _build(quantity: StringName, scale: StringName, value_range: Vector2, limit
 	var flat := is_flat(value_range)
 	_content.add_child(_title_row(quantity))
 	if quantity == ViewState.CURVATURE:
-		_content.add_child(_caption(CURVATURE_SIDES))
+		_content.add_child(_caption(tr("red = left curve · blue = right curve")))
 		if not flat:
 			_content.add_child(_caption("tightest curve R = %s" % _radius_text(extent)))
 	if flat:
@@ -203,34 +202,40 @@ func _colour(token: StringName) -> Color:
 static func _title_of(quantity: StringName) -> String:
 	match quantity:
 		ViewState.CANT:
-			return "Cant (mm)"
+			return TranslationServer.translate("Cant (mm)")
 		ViewState.GRADIENT:
-			return "Gradient (‰)"
-	return "Curvature (1/m)"
+			return TranslationServer.translate("Gradient (‰)")
+	return TranslationServer.translate("Curvature (1/m)")
 
 
 ## A value of the quantity as the legend shows it: curvature in 1/m, cant in mm, gradient in ‰.
 static func _value_text(quantity: StringName, value: float) -> String:
 	match quantity:
 		ViewState.CANT:
-			return "%.0f" % value
+			return Fmt.number(value, 0)
 		ViewState.GRADIENT:
-			return "%+.1f" % (value * 1000.0)
-	return "%+.4f" % value
+			return _signed(value * 1000.0, 1)
+	return _signed(value, 4)
+
+
+## A number with its sign shown, as the legend writes a signed value: "+0.5", "-0.5".
+static func _signed(value: float, decimals: int) -> String:
+	var text := Fmt.number(value, decimals)
+	return text if text.begins_with("-") else "+" + text
 
 
 ## A limit as the legend names it: curvature as the smallest radius, cant in mm, gradient in ‰.
 static func _limit_text(quantity: StringName, limit: float) -> String:
 	match quantity:
 		ViewState.CANT:
-			return "%.0f mm" % limit
+			return TranslationServer.translate("%s mm") % Fmt.number(limit, 0)
 		ViewState.GRADIENT:
-			return "%.1f ‰" % (limit * 1000.0)
-	return "R under %s" % _radius_text(limit)
+			return TranslationServer.translate("%s ‰") % Fmt.number(limit * 1000.0, 1)
+	return TranslationServer.translate("R under %s") % _radius_text(limit)
 
 
 static func _radius_text(curvature: float) -> String:
-	return "%.0f m" % (1.0 / curvature) if curvature > 0.0 else "no limit"
+	return TranslationServer.translate("%s m") % Fmt.number(1.0 / curvature, 0) if curvature > 0.0 else TranslationServer.translate("no limit")
 
 
 func _collect(node: Node, out: PackedStringArray) -> void:
