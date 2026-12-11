@@ -214,7 +214,7 @@ func _contrast(a: Color, b: Color) -> float:
 func test_the_file_group_comes_first_in_both_presets() -> void:
 	var shell := await _make_shell()
 	var ribbon := shell.ribbon()
-	var row := ribbon.find_child("Groups", false, false)
+	var row := ribbon.find_child("Groups", true, false)
 	assert_object(row).is_not_null()
 	for preset in [&"engineering", &"sandbox"]:
 		shell.apply_preset(preset)
@@ -248,7 +248,15 @@ func test_the_engineering_labels_fit_1280_px_with_24_px_to_spare() -> void:
 	assert_str(ribbon.button(Ribbon.CMD_FILE_NEW).tooltip_text).contains("New project…")
 	assert_str(ribbon.button(Ribbon.CMD_IMPORT_SOURCES).tooltip_text).contains("Import terrain or imagery…")
 	assert_str(ribbon.button(Ribbon.CMD_EXPORT_ENVELOPE).tooltip_text).contains("Export corridor envelope…")
-	assert_float(ribbon.get_combined_minimum_size().x).is_less_equal(_ENGINEERING_LABEL_WIDTH - 24.0)
+	for tab in ribbon.tab_ids():
+		ribbon.set_active_tab(tab)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var width := ribbon.get_combined_minimum_size().x
+		print("T-174 ribbon tab %s in engineering: %.1f px (limit %.1f)" % [tab, width, _ENGINEERING_LABEL_WIDTH - 24.0])
+		assert_float(width).append_failure_message("the %s tab is %s px wide" % [tab, str(width)]).is_less_equal(_ENGINEERING_LABEL_WIDTH - 24.0)
+	ribbon.set_active_tab(Ribbon.TAB_HOME)
+	await get_tree().process_frame
 	assert_float(ribbon.button(Ribbon.CMD_SETTINGS).get_global_rect().end.x).is_less_equal(_ENGINEERING_LABEL_WIDTH)
 
 

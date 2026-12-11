@@ -1210,3 +1210,39 @@ func test_the_selection_margin_is_positive_toward_the_selection_colour_and_zero_
 	assert_float(CaptureDriver.tint_margin(plain, plain)).is_equal_approx(0.0, 1e-9)
 	var away := plain.lerp(Color(0.0, 0.0, 1.0), 0.5)
 	assert_float(CaptureDriver.tint_margin(plain, away)).is_less(0.0)
+
+
+## T-174 round 2: a shot names one ribbon tab, and only with the visible shell, since the ribbon is part of it.
+func test_a_shot_names_a_ribbon_tab_only_with_the_visible_shell() -> void:
+	var shown := _shot('{"name": "a", "camera": "orbit", "ui": "visible", "ribbon_tab": "construct"}')
+	assert_str(shown.shots[0]["ribbon_tab"]).is_equal("construct")
+	for message: String in shown.errors():
+		assert_bool(message.contains("ribbon_tab")).append_failure_message("unexpected error: %s" % message).is_false()
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "ribbon_tab": "home"}'), 'ribbon_tab needs "ui": "visible"')
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "ui": "visible", "ribbon_tab": "files"}'), "ribbon_tab must be one of")
+
+
+## T-174 round 2: the alignment drag reads its waypoints, presets and timing with defaults, and states its errors.
+func test_the_alignment_drag_block_reads_its_path_and_defaults_and_states_its_errors() -> void:
+	var valid := Scenario.parse(
+		'{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "alignment_drag": {"path_m": [[0, 0], [1.5, 300], [3, 40]], "duration_s": 3}}'
+	)
+	assert_bool(valid.has_alignment_drag()).is_true()
+	assert_str(str(valid.alignment_drag["presets"])).is_equal(str(["engineering", "sandbox"]))
+	assert_int(valid.alignment_drag["pi_index"]).is_equal(1)
+	assert_float(valid.alignment_drag["normal_s"]).is_equal_approx(1.0, 1e-9)
+	assert_int((valid.alignment_drag["path_m"] as Array).size()).is_equal(3)
+	for message: String in valid.errors():
+		assert_bool(message.contains("alignment_drag")).append_failure_message("unexpected error: %s" % message).is_false()
+	assert_bool(Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}]}').has_alignment_drag()).is_false()
+	var bad := Scenario.parse(
+		'{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "alignment_drag": {"path_m": [[0.5, 0], [3, 40]], "duration_s": 2, "presets": ["cab"], "normal_s": 2.5}}'
+	)
+	_assert_error_mentions(bad, "path_m must start at time 0")
+	_assert_error_mentions(bad, "path_m runs past duration_s")
+	_assert_error_mentions(bad, "presets must name")
+	_assert_error_mentions(bad, "normal_s must lie strictly between 0 and duration_s")
+	_assert_error_mentions(
+		Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "alignment_drag": {"path_m": [[0, 0], [1, 1]]}}'),
+		"duration_s is required"
+	)

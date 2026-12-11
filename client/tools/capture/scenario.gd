@@ -62,7 +62,7 @@ const LUMA_STD_MIN := 0.005
 const LUMA_MEAN_MIN := 0.05
 const LUMA_MEAN_MAX := 0.95
 
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "round_trip"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "round_trip", "alignment_drag"]
 ## The keys of a `round_trip` block (T-145 B).
 const _ROUND_TRIP_KEYS: Array[String] = ["reopen_before"]
 const _SHOT_KEYS: Array[String] = [
@@ -70,7 +70,7 @@ const _SHOT_KEYS: Array[String] = [
 	"ui", "preset", "panel_opacity", "dialog", "dialog_offset_px", "overlay_text", "source_boundaries",
 	"scene_fraction_max", "import_dialog", "bottom_tab", "focus", "between_stops", "pointer", "select_source", "hidden_sources",
 	"select_alignment", "inspector_details", "view_mode", "msaa", "terrain_opacity", "diagnostics_quantity", "diagnostics_scale",
-	"context_checks", "frame_s", "tint_poses", "orbit_view",
+	"context_checks", "frame_s", "tint_poses", "orbit_view", "ribbon_tab",
 ]
 ## The keys of a shot's `pointer` block (T-141): one of them, which places the pointer on the timeline bar or the Profile tab.
 const _POINTER_KEYS: Array[String] = ["scrub_s", "stop_index", "profile_fraction"]
@@ -103,6 +103,9 @@ var profile_idealised := false
 ## T-145 B: the `round_trip` block. When present the driver saves the project to a temporary `.coypub` after the imports,
 ## and reopens it (New, then Open) just before the shot named `reopen_before`. Empty when the file has none.
 var round_trip: Dictionary = {}
+
+## T-174 round 2: the alignment drag (see [method _read_alignment_drag]); empty when the file has none.
+var alignment_drag: Dictionary = {}
 
 var _errors := PackedStringArray()
 
@@ -223,6 +226,10 @@ func has_perf() -> bool:
 	return not perf.is_empty()
 
 
+func has_alignment_drag() -> bool:
+	return not alignment_drag.is_empty()
+
+
 ## Checks that depend on what the project turned out to contain. Returns the new errors (also appended to
 ## [method errors]): any `time_s`, `between_stops` or timeline pointer, or the cab camera, without a run, and any `time_s` beyond the
 ## run's duration. The driver stops before the first shot when there is one, so no shot touches a missing playback.
@@ -332,6 +339,12 @@ func _read(root: Dictionary) -> void:
 			_read_perf(root["perf"] as Dictionary)
 		else:
 			_errors.append("perf must be an object")
+
+	if root.has("alignment_drag"):
+		if root["alignment_drag"] is Dictionary:
+			_read_alignment_drag(root["alignment_drag"] as Dictionary)
+		else:
+			_errors.append("alignment_drag must be an object")
 
 	if root.has("round_trip"):
 		_read_round_trip(root["round_trip"])
@@ -446,6 +459,8 @@ func _read_shots(raw_shots: Array) -> void:
 
 		var shot := {"name": shot_name, "settle_frames": DEFAULT_SETTLE_FRAMES, "ui": DEFAULT_UI, "preset": DEFAULT_PRESET}
 		_read_ui(label, raw, shot, true)
+		if raw.has("ribbon_tab"):
+			_read_ribbon_tab(label, raw, shot)
 		if raw.has("import_dialog"):
 			_read_import_dialog(label, raw, shot)
 		var camera := _read_camera(label, raw)
@@ -801,6 +816,87 @@ func _read_camera(label: String, raw: Dictionary) -> String:
 		)
 		return ""
 	return raw["camera"]
+
+
+## T-174 round 2: the tabs a shot can show on the ribbon (ribbon.gd: Home and Construct).
+const RIBBON_TABS: Array[String] = ["home", "construct"]
+const _ALIGNMENT_DRAG_KEYS: Array[String] = ["presets", "pi_index", "duration_s", "path_m", "normal_s"]
+
+
+## T-174 round 2: a shot shows one ribbon tab. It needs the visible shell, since the ribbon is part of it.
+func _read_ribbon_tab(label: String, raw: Dictionary, target: Dictionary) -> void:
+	var tab: Variant = raw["ribbon_tab"]
+	if not (tab is String) or not RIBBON_TABS.has(tab):
+		_errors.append("%s: ribbon_tab must be one of %s, got %s" % [label, ", ".join(RIBBON_TABS), JSON.stringify(tab)])
+		return
+	if String(target.get("ui", DEFAULT_UI)) != "visible":
+		_errors.append('%s: ribbon_tab needs "ui": "visible"' % label)
+		return
+	target["ribbon_tab"] = tab
+
+
+## T-174 round 2: the alignment drag of the capture. The design of the first imported alignment is made, a PI of it is dragged
+## through the alignment editor in each preset, and the drag is judged. `path_m` is a list of [time_s, east_m] waypoints, linear
+## between them, the first at time 0 and the last no later than `duration_s`: the pointer's east offset from where the press began.
+## The mid-drag normal shot is taken at `normal_s`.
+func _read_alignment_drag(raw: Dictionary) -> void:
+	_reject_unknown_keys("alignment_drag", raw, _ALIGNMENT_DRAG_KEYS)
+	var block := {"presets": PRESETS.duplicate(), "pi_index": 1, "duration_s": 3.0, "path_m": [], "normal_s": 1.0}
+	if raw.has("presets"):
+		if raw["presets"] is Array and not (raw["presets"] as Array).is_empty():
+			var presets: Array[String] = []
+			for preset: Variant in raw["presets"]:
+				if preset is String and PRESETS.has(preset):
+					presets.append(preset)
+				else:
+					_errors.append("alignment_drag: presets must name %s, got %s" % [", ".join(PRESETS), JSON.stringify(preset)])
+			block["presets"] = presets
+		else:
+			_errors.append("alignment_drag: presets must be a non-empty array")
+	if raw.has("pi_index"):
+		var index: Variant = _integer("alignment_drag: pi_index", raw["pi_index"])
+		if index != null:
+			if index < 0:
+				_errors.append("alignment_drag: pi_index must not be negative, got %s" % str(raw["pi_index"]))
+			else:
+				block["pi_index"] = index
+	if not raw.has("duration_s"):
+		_errors.append("alignment_drag: duration_s is required")
+	else:
+		var duration: Variant = _number("alignment_drag: duration_s", raw["duration_s"])
+		if duration != null and duration <= 0.0:
+			_errors.append("alignment_drag: duration_s must be positive, got %s" % str(raw["duration_s"]))
+		elif duration != null:
+			block["duration_s"] = duration
+	var path: Array = []
+	if not raw.has("path_m") or not (raw["path_m"] is Array) or (raw["path_m"] as Array).size() < 2:
+		_errors.append("alignment_drag: path_m must be a list of at least two [time_s, east_m] pairs")
+	else:
+		var last_time := -1.0
+		for pair: Variant in raw["path_m"]:
+			if not (pair is Array) or (pair as Array).size() != 2:
+				_errors.append("alignment_drag: each path_m entry must be [time_s, east_m], got %s" % JSON.stringify(pair))
+				continue
+			var time: Variant = _non_negative("alignment_drag: path_m time_s", (pair as Array)[0])
+			var east: Variant = _number("alignment_drag: path_m east_m", (pair as Array)[1])
+			if time == null or east == null:
+				continue
+			if path.is_empty() and time != 0.0:
+				_errors.append("alignment_drag: path_m must start at time 0")
+			if time < last_time:
+				_errors.append("alignment_drag: path_m times must not decrease")
+			last_time = time
+			path.append([time, east])
+		if last_time > float(block["duration_s"]):
+			_errors.append("alignment_drag: path_m runs past duration_s")
+	block["path_m"] = path
+	if raw.has("normal_s"):
+		var normal: Variant = _number("alignment_drag: normal_s", raw["normal_s"])
+		if normal != null and (normal <= 0.0 or normal >= float(block["duration_s"])):
+			_errors.append("alignment_drag: normal_s must lie strictly between 0 and duration_s")
+		elif normal != null:
+			block["normal_s"] = normal
+	alignment_drag = block
 
 
 func _reject_unknown_keys(label: String, raw: Dictionary, allowed: Array[String]) -> void:

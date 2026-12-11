@@ -100,7 +100,9 @@ def frames(alignment: Alignment, s, pivot: RotationPivot | None = None) -> Track
 
     cant_mm = c.cant(s)
     side = curvature_side(alignment, s) if np.any(cant_mm > 0) else np.sign(curvature)
-    roll = c.roll(s, side)
+    # A zero roll has no sign: `+ 0.0` turns -0.0 (a zero cant at a boundary station) into +0.0,
+    # so the spanned and the whole table agree bit for bit (T-174 round 2).
+    roll = c.roll(s, side) + 0.0
     cos_r, sin_r = np.cos(roll)[:, None], np.sin(roll)[:, None]
     left = cos_r * left0 + sin_r * up0
     up = -sin_r * left0 + cos_r * up0

@@ -135,6 +135,29 @@ func clear() -> void:
 	_table = null
 
 
+## Replaces the chunks that `envelopes` carry, one `alignment.track_mesh` page each (T-174, the span patch of an edit): a chunk shown
+## now is removed and built again from its page against `table`, the frame table the edit patched. The other chunks stay.
+func rebuild_chunks(table: AlignmentTable, envelopes: Array) -> void:
+	_table = table
+	for envelope: IpcEnvelope in envelopes:
+		var chunks: Array = envelope.result.get("chunks", [])
+		if chunks.is_empty():
+			continue
+		_remove_chunk(int(chunks[0].get("chunk_index", 0)))
+		_build_chunk_group(envelope, table)
+
+
+func _remove_chunk(chunk_index: int) -> void:
+	var wanted := "Chunk%d" % chunk_index
+	for i in range(_wrappers.size() - 1, -1, -1):
+		if String(_wrappers[i].name) == wanted:
+			remove_child(_wrappers[i])
+			_wrappers[i].queue_free()
+			_wrappers.remove_at(i)
+			_sleeper_fields.remove_at(i)
+			_tile_origins.remove_at(i)
+
+
 func set_visible_layer(should_be_visible: bool) -> void:
 	visible = should_be_visible
 

@@ -317,6 +317,24 @@ func test_wayside_reseats_ahead_once_the_train_has_passed() -> void:
 	).is_equal_approx(WaysideCamera.RESEAT_AHEAD_M, 1e-3)
 
 
+## T-174 round 3: an edit's patched table reaches the rigs through `update_table`, which keeps the orbit's hold and the wayside's
+## station, where `bind_corridor` refocuses both on the start of the alignment.
+func test_update_table_keeps_the_orbit_hold_and_the_wayside_station() -> void:
+	var manager: CameraManager = _in_tree(CameraManager.new())
+	manager.bind_corridor(null, _build_straight_table(2000.0))
+	var orbit := manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
+	var wayside := manager.camera_for(CameraManager.Mode.WAYSIDE).get_parent() as WaysideCamera
+	orbit.hold_at(Vector3(5.0, 0.0, -700.0))
+	wayside.focus_station(700.0)
+	var patched := _build_straight_table(2000.0)
+	manager.update_table(patched)
+	assert_bool(orbit.is_held()).append_failure_message("the patched table dropped the orbit's hold").is_true()
+	assert_float(wayside.station()).append_failure_message("the patched table moved the wayside observer").is_equal(700.0)
+	manager.bind_corridor(null, patched)
+	assert_bool(orbit.is_held()).is_false()
+	assert_float(wayside.station()).is_equal(0.0)
+
+
 # ---------------------------------------------------------------------------------------------------
 # CabCamera
 # ---------------------------------------------------------------------------------------------------

@@ -141,7 +141,7 @@ func test_ribbon_holds_only_commands_that_exist() -> void:
 	assert_array(ids).contains_exactly_in_any_order([
 		Ribbon.CMD_FILE_NEW, Ribbon.CMD_FILE_OPEN, Ribbon.CMD_FILE_SAVE, Ribbon.CMD_FILE_SAVE_AS,
 		Ribbon.CMD_FILE_OPEN_RUN, Ribbon.CMD_FILE_RECENT,
-		Ribbon.CMD_IMPORT_SOURCES, Ribbon.CMD_EXPORT_ENVELOPE, Ribbon.CMD_CAMERA_ORBIT, Ribbon.CMD_CAMERA_WAYSIDE,
+		Ribbon.CMD_IMPORT_SOURCES, Ribbon.CMD_EXPORT_ENVELOPE, Ribbon.CMD_EDIT_DESIGN, Ribbon.CMD_CAMERA_ORBIT, Ribbon.CMD_CAMERA_WAYSIDE,
 		Ribbon.CMD_CAMERA_CAB, Ribbon.CMD_VIEW_MODE, Ribbon.CMD_SOURCE_BOUNDARIES, Ribbon.CMD_SETTINGS,
 	])
 	for id in ids:
@@ -733,8 +733,16 @@ func test_the_mode_menu_keeps_the_ribbon_inside_1280_px() -> void:
 		await get_tree().process_frame
 		await get_tree().process_frame
 		var limit := 1280.0 - 24.0 if preset == &"engineering" else 1280.0
-		assert_float(ribbon.get_combined_minimum_size().x).append_failure_message(
-			"the ribbon is %s px wide in %s" % [str(ribbon.get_combined_minimum_size().x), preset]).is_less_equal(limit)
+		for tab in ribbon.tab_ids():
+			ribbon.set_active_tab(tab)
+			await get_tree().process_frame
+			await get_tree().process_frame
+			var width := ribbon.get_combined_minimum_size().x
+			print("T-174 ribbon tab %s in %s: %.1f px (limit %.1f)" % [tab, preset, width, limit])
+			assert_float(width).append_failure_message(
+				"the %s tab is %s px wide in %s" % [tab, str(width), preset]).is_less_equal(limit)
+		ribbon.set_active_tab(Ribbon.TAB_HOME)
+		await get_tree().process_frame
 		assert_float(ribbon.button(Ribbon.CMD_SETTINGS).get_global_rect().end.x).is_less_equal(1280.0)
 		var menu := ribbon.button(Ribbon.CMD_VIEW_MODE)
 		var widths := PackedFloat32Array()

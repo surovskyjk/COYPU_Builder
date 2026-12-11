@@ -53,6 +53,7 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
 9. [Formáty souborů](09-file-formats.md) — všechny soubory, které aplikace čte a zapisuje
 10. [Řešení problémů](10-troubleshooting.md) — chybová hlášení, časové limity, otázky a odpovědi
 11. [Klávesnice](11-keyboard.md) — čtyři oblasti zaostření, přepínání mezi nimi klávesou F6 a klávesy každé z nich
+12. [Úprava trasy](12-editing-an-alignment.md) — návrh z importu, tažení PI, hodnoty v Inspectoru, zachovat staničení, zpět
 
 ---
 

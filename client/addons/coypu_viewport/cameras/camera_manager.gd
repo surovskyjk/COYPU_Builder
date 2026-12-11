@@ -81,6 +81,13 @@ func bind_corridor(corridor: TrackCorridor, table: AlignmentTable) -> void:
 		rig.bind_corridor(corridor, table)
 
 
+## Gives every rig `table`, the patched frame table of the alignment already bound (T-174), without refocusing any of them: an edit
+## leaves the view where the user put it.
+func update_table(table: AlignmentTable) -> void:
+	for rig in _rigs:
+		rig.update_table(table)
+
+
 ## All modes reposition to this station -- see each rig's own `focus_station` for what "reposition" means
 ## to it (the cab rig has no station concept of its own and treats this as a no-op).
 func focus_station(s: float) -> void:

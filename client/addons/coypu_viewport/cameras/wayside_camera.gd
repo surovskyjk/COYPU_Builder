@@ -48,6 +48,13 @@ func bind_corridor(_corridor: TrackCorridor, table: AlignmentTable) -> void:
 		focus_station(table.station_start())
 
 
+## The observer keeps its station, held inside the patched table's range, and stands where the patched table puts it.
+func update_table(table: AlignmentTable) -> void:
+	_table = table
+	if table != null:
+		_station = clampf(_station, table.station_start(), table.station_end())
+
+
 func bind_subject(_trainset: TrainsetNode, controller: PlaybackController) -> void:
 	_controller = controller
 	_has_prev_lead = false

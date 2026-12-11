@@ -95,6 +95,10 @@ func bind_corridor(_corridor: TrackCorridor, table: AlignmentTable) -> void:
 		focus_station(table.station_start())
 
 
+func update_table(table: AlignmentTable) -> void:
+	_table = table
+
+
 func focus_station(s: float) -> void:
 	_held = false
 	if _table == null:

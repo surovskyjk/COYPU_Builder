@@ -1,0 +1,342 @@
+extends GdUnitTestSuite
+## The alignment editor's call sites (T-174 round 2): the patch after a committed edit, Esc during a drag, and the warning redraw of a
+## refused preview. The backend is a fake: a design with three PIs and a frame table of 101 rows from station 0 to 100, whose rows
+## between 40 and 60 change when the design is at version 2.
+
+const _DESIGN := "design-1"
+
+var _version := 1
+var _revision := 1
+var _calls: Array[String] = []
+var _sent: Array = []
+var _e0 := 0.0
+var _n0 := 0.0
+
+
+class FakeCorridor extends RefCounted:
+	func build(_alignment_id: String, _table: AlignmentTable, _chunk_length_m: float = 250.0) -> void:
+		pass
+
+	func rebuild_chunks(_table: AlignmentTable, _envelopes: Array) -> void:
+		pass
+
+
+class FakeCameras extends RefCounted:
+	var camera: Camera3D
+	var binds := 0
+	var table_updates := 0
+
+	func bind_corridor(_corridor: Object, _table: AlignmentTable) -> void:
+		binds += 1
+
+	func update_table(_table: AlignmentTable) -> void:
+		table_updates += 1
+
+	func active_camera() -> Camera3D:
+		return camera
+
+
+class FakeMain extends Node:
+	var corridor_stub := FakeCorridor.new()
+	var cameras := FakeCameras.new()
+
+	func corridor() -> Object:
+		return corridor_stub
+
+	func camera_manager() -> Object:
+		return cameras
+
+
+## gdUnit4 runs every test of a file on one instance: the state of the test before is cleared here.
+func before_test() -> void:
+	_version = 1
+	_revision = 1
+	_calls.clear()
+	_sent.clear()
+	_e0 = 0.0
+	_n0 = 0.0
+
+
+func _ok(result: Dictionary, blobs: Dictionary = {}) -> IpcEnvelope:
+	var envelope := IpcEnvelope.new()
+	envelope.type = "res"
+	envelope.error = {}
+	envelope.result = result
+	envelope.blobs = blobs
+	return envelope
+
+
+func _fail(message: String) -> IpcEnvelope:
+	var envelope := IpcEnvelope.new()
+	envelope.type = "err"
+	envelope.error = {"code": "E_BAD_PARAMS", "message": message}
+	return envelope
+
+
+func _design_get() -> IpcEnvelope:
+	return _ok({
+		"design_id": _DESIGN, "revision": _revision, "status": "existing", "keep_chainage_default": true,
+		"pis": [
+			{"e": _e0, "n": _n0, "radius": null, "entry": null, "exit": null, "locks": []},
+			{"e": _e0 + 50.0, "n": _n0, "radius": 400.0, "entry": null, "exit": null, "locks": []},
+			{"e": _e0 + 100.0, "n": _n0, "radius": null, "entry": null, "exit": null, "locks": []},
+		],
+		"vpis": [], "cant": [], "pi_info": [], "vpi_info": [], "issues": [],
+	}, {"pi_position": PackedVector3Array([Vector3(0, 0, 0), Vector3(50, 0, 0), Vector3(100, 0, 0)])})
+
+
+## The rows of the fake table at `version` whose station lies in [low, high], as the backend gives them.
+func _table_reply(version: int, low: float, high: float) -> IpcEnvelope:
+	var stations := PackedFloat32Array()
+	var positions := PackedVector3Array()
+	var rotation := PackedFloat32Array()
+	var roll := PackedFloat32Array()
+	var segment := PackedInt32Array()
+	for index in 101:
+		var station := float(index)
+		if station < low or station > high:
+			continue
+		var lifted := version == 2 and station >= 40.0 and station <= 60.0
+		stations.append(station)
+		positions.append(Vector3(station, 0.1 * station + (5.0 if lifted else 0.0), 0.0))
+		rotation.append_array(PackedFloat32Array([0.0, 0.0, 0.0, 1.0]))
+		roll.append(0.25 if lifted else 0.0)
+		segment.append(0)
+	var blobs := {
+		"station": stations, "position": positions, "rotation": rotation, "roll": roll,
+		"pitch": PackedFloat32Array(stations), "cant_mm": PackedFloat32Array(stations),
+		"curvature": PackedFloat32Array(stations), "gradient": PackedFloat32Array(stations),
+		"elevation": PackedFloat32Array(stations), "segment_index": segment,
+	}
+	var count := stations.size()
+	return _ok({
+		"alignment_id": _DESIGN, "row_count": count,
+		"station_start": stations[0] if count > 0 else 0.0,
+		"station_end": stations[count - 1] if count > 0 else 0.0,
+	}, blobs)
+
+
+## The fake backend: a coroutine, as `Backend.request` is.
+func _fake(method: String, params: Dictionary) -> IpcEnvelope:
+	_sent.append({"method": method, "params": params.duplicate(true)})
+	await get_tree().process_frame
+	_calls.append(method)
+	match method:
+		"design.preview":
+			return _feasible_preview(int(params.get("seq", 0)))
+		"design.get":
+			return _design_get()
+		"alignment.frame_table":
+			return _table_reply(_version, float(params.get("station_from", 0.0)), float(params.get("station_to", INF)))
+		"design.edit":
+			return _ok({"design_id": _DESIGN, "revision": _revision, "status": "modified"})
+	return _fail("unknown method %s" % method)
+
+
+func _edit_count() -> int:
+	return _calls.count("design.edit")
+
+
+var _main: FakeMain
+
+
+func _entered_editor(camera: Camera3D = null, world: SubViewport = null) -> AlignmentEditor:
+	var editor := AlignmentEditor.new()
+	add_child(editor)
+	auto_free(editor)
+	if world == null:
+		world = SubViewport.new()
+		add_child(world)
+		auto_free(world)
+	var main := FakeMain.new()
+	main.cameras.camera = camera
+	_main = main
+	add_child(main)
+	auto_free(main)
+	editor.setup(main, world, null)
+	editor.set_request_override(Callable(self, "_fake"))
+	assert_bool(await editor.enter(_DESIGN)).is_true()
+	return editor
+
+
+func _feasible_preview(seq: int) -> IpcEnvelope:
+	var envelope := _ok({"seq": seq, "feasible": true, "issues": [], "length_m": 100.0, "delta_m": 0.0},
+		{"position": PackedVector3Array([Vector3(0, 0, 0), Vector3(10, 0, 0), Vector3(20, 0, 0)])})
+	return envelope
+
+
+func _refused_preview(seq: int, sentence: String) -> IpcEnvelope:
+	return _ok({"seq": seq, "feasible": false,
+		"issues": [{"element": "PI", "index": 1, "severity": "error", "sentence": sentence}]})
+
+
+func test_a_committed_span_edit_is_patched_into_a_frame_table_equal_to_a_full_fetch() -> void:
+	var editor := await _entered_editor()
+	assert_int(editor.table().row_count()).is_equal(101)
+	# The backend now holds the edited design: rows 40 to 60 moved, the length did not change.
+	_version = 2
+	_revision = 2
+	var span := {"alignment_id": _DESIGN, "before_start": 40.0, "before_end": 60.0, "after_start": 40.0, "after_end": 60.0, "delta": 0.0}
+	await editor._on_document_changed({"revision": 2, "added": [], "changed": [_DESIGN], "removed": [], "spans": [span], "full": false})
+	var full := _table_reply(2, 0.0, INF)
+	var patched: IpcEnvelope = editor._frames
+	assert_int(int(patched.result.get("row_count", -1))).append_failure_message("the patched table has the wrong row count").is_equal(101)
+	for key in full.blobs:
+		assert_bool(patched.blobs.get(key) == full.blobs[key]).append_failure_message(
+			"the patched %s differs from a full fetch" % key).is_true()
+	assert_bool(_calls.has("alignment.frame_table")).is_true()
+
+
+## T-174 round 3: a committed edit leaves the view where the user put it. The span patch, and the reload after an undo, give the cameras
+## the new table without binding them again, which would refocus every rig on the start of the alignment and drop the orbit's hold.
+func test_a_patch_and_a_reload_give_the_cameras_the_new_table_without_refocusing_them() -> void:
+	var editor := await _entered_editor()
+	var binds := _main.cameras.binds
+	assert_int(binds).append_failure_message("entering edit mode did not bind the cameras").is_equal(1)
+	_version = 2
+	_revision = 2
+	var span := {"alignment_id": _DESIGN, "before_start": 40.0, "before_end": 60.0, "after_start": 40.0, "after_end": 60.0, "delta": 0.0}
+	await editor._on_document_changed({"revision": 2, "added": [], "changed": [_DESIGN], "removed": [], "spans": [span], "full": false})
+	assert_int(_main.cameras.binds).append_failure_message("the span patch bound the cameras again").is_equal(binds)
+	assert_int(_main.cameras.table_updates).is_equal(1)
+	_revision = 3
+	await editor._on_document_changed({"revision": 3, "added": [], "changed": [_DESIGN], "removed": [], "spans": [], "full": false})
+	assert_int(_main.cameras.binds).append_failure_message("the reload bound the cameras again").is_equal(binds)
+	assert_int(_main.cameras.table_updates).is_equal(2)
+	assert_object(editor.table()).is_not_null()
+
+
+func test_esc_during_a_drag_cancels_it_and_sends_no_design_edit() -> void:
+	var editor := await _entered_editor()
+	var edits_before := _edit_count()
+	editor.tool().begin(_DESIGN, 1, 50.0, 0.0, true)
+	editor.tool().set_pointer(Vector2(3.0, 0.0), Vector2.ZERO)
+	var escape := InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	escape.physical_keycode = KEY_ESCAPE
+	escape.pressed = true
+	editor._input(escape)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_bool(editor.tool().is_active()).append_failure_message("Esc did not end the drag").is_false()
+	assert_bool(editor.is_active()).append_failure_message("Esc during a drag left edit mode too").is_true()
+	assert_int(_edit_count() - edits_before).append_failure_message("Esc sent a design.edit").is_equal(0)
+
+
+func test_a_refused_preview_redraws_the_ghost_in_the_warning_colour_and_the_card_shows_its_sentence() -> void:
+	var editor := await _entered_editor()
+	editor.tool().begin(_DESIGN, 1, 50.0, 0.0, true)
+	editor._on_preview_reply(1, _feasible_preview(1))
+	assert_bool(editor.ghost().visible).is_true()
+	assert_bool(editor.ghost().is_warning()).is_false()
+	assert_int(editor.ghost().vertex_count()).is_equal(3)
+	var sentence := "the curves at PI 1 and PI 2 overlap by 23.4 m"
+	editor._on_preview_reply(2, _refused_preview(2, sentence))
+	assert_bool(editor.ghost().is_warning()).append_failure_message("the refused ghost is not in the warning colour").is_true()
+	assert_int(editor.ghost().vertex_count()).is_equal(3)
+	assert_str(editor.card().issue_text()).is_equal(sentence)
+
+
+## An 800 x 600 3D view whose camera stands 400 m above PI 1 (world (50, 0, 0)) looking straight down, east to the right and north up.
+## The design's coordinates are Křovák values: the project base point is (`_e0`, `_n0`), so PI 1 is at E = `_e0` + 50, N = `_n0`.
+func _view_from_above() -> Array:
+	_e0 = -733132.4882
+	_n0 = -1024721.526
+	var world := SubViewport.new()
+	world.size = Vector2i(800, 600)
+	world.disable_3d = false
+	add_child(world)
+	auto_free(world)
+	var camera := Camera3D.new()
+	world.add_child(camera)
+	camera.position = Vector3(50.0, 400.0, 0.0)
+	camera.look_at(Vector3(50.0, 0.0, 0.0), Vector3(0.0, 0.0, -1.0))
+	camera.current = true
+	var editor := await _entered_editor(camera, world)
+	await get_tree().process_frame
+	return [editor, world, camera]
+
+
+func _push_button(world: SubViewport, at: Vector2, pressed: bool) -> void:
+	var button := InputEventMouseButton.new()
+	button.button_index = MOUSE_BUTTON_LEFT
+	button.pressed = pressed
+	button.position = at
+	button.global_position = at
+	world.push_input(button, true)
+
+
+func _push_motion(world: SubViewport, at: Vector2, from: Vector2) -> void:
+	var motion := InputEventMouseMotion.new()
+	motion.position = at
+	motion.global_position = at
+	motion.relative = at - from
+	motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+	world.push_input(motion, true)
+
+
+func _sent_edits(method: String) -> Array:
+	return _sent.filter(func(call: Dictionary) -> bool: return call["method"] == method)
+
+
+## T-174 round 3: the real pointer path, from a press and a motion pushed into the 3D view, through the handles' pick and the ray on the
+## PI's plane, to the `design.preview` and the `design.edit` sent. The pointer moves 100 px right and 60 px up; at 400 m with a vertical
+## field of view of 75 degrees over 600 px a pixel covers 2 x 400 x tan(37.5 degrees) / 600 m on the ground, so the PI must move that
+## many metres east and north, within 1 %.
+func test_a_pointer_drag_moves_the_previewed_pi_by_the_ground_distance_of_its_pixels() -> void:
+	var parts: Array = await _view_from_above()
+	var editor: AlignmentEditor = parts[0]
+	var world: SubViewport = parts[1]
+	var camera: Camera3D = parts[2]
+	var press := editor.handles().screen_position(1)
+	assert_vector(press).is_equal_approx(Vector2(400.0, 300.0), Vector2(0.5, 0.5))
+	_push_button(world, press, true)
+	assert_bool(editor.tool().is_active()).append_failure_message("the press on PI 1 started no drag").is_true()
+	var to := press + Vector2(100.0, -60.0)
+	_push_motion(world, to, press)
+	for i in 4:
+		await get_tree().process_frame
+	var previews := _sent_edits("design.preview")
+	assert_int(previews.size()).append_failure_message("the motion sent no preview").is_greater_equal(1)
+	var metres_per_px := 2.0 * 400.0 * tan(deg_to_rad(camera.fov) * 0.5) / 600.0
+	var expected_e := 100.0 * metres_per_px
+	var expected_n := 60.0 * metres_per_px
+	var edit: Dictionary = previews[previews.size() - 1]["params"]["edit"]
+	assert_int(int(edit["index"])).is_equal(1)
+	assert_float(float(edit["e"]) - (_e0 + 50.0)).append_failure_message("the preview's PI moved east by %f m, not %f m" % [
+		float(edit["e"]) - (_e0 + 50.0), expected_e]).is_between(expected_e * 0.99, expected_e * 1.01)
+	assert_float(float(edit["n"]) - _n0).append_failure_message("the preview's PI moved north by %f m, not %f m" % [
+		float(edit["n"]) - _n0, expected_n]).is_between(expected_n * 0.99, expected_n * 1.01)
+	_push_button(world, to, false)
+	for i in 4:
+		await get_tree().process_frame
+	var commits := _sent_edits("design.edit")
+	assert_int(commits.size()).append_failure_message("the release sent no design.edit").is_equal(1)
+	var committed: Dictionary = commits[0]["params"]["edit"]
+	assert_str(String(committed["kind"])).is_equal("move_pi")
+	assert_float(float(committed["e"])).is_equal(float(edit["e"]))
+	assert_float(float(committed["n"])).is_equal(float(edit["n"]))
+
+
+## T-174 round 3, the capture's failure: a PI behind the camera projects to a mirror image on the screen. A press there starts no drag
+## and sends nothing, where before it started a drag whose ray met the PI's plane hundreds of kilometres away.
+func test_a_press_on_the_mirror_image_of_a_pi_behind_the_camera_starts_no_drag() -> void:
+	var parts: Array = await _view_from_above()
+	var editor: AlignmentEditor = parts[0]
+	var world: SubViewport = parts[1]
+	var camera: Camera3D = parts[2]
+	camera.position = Vector3(50.0, 2.0, 400.0)
+	camera.look_at(Vector3(50.0, 2.0, 800.0))
+	await get_tree().process_frame
+	var mirror := editor.handles().screen_position(1)
+	assert_bool(Rect2(Vector2.ZERO, Vector2(800, 600)).has_point(mirror)).append_failure_message(
+		"the test needs the mirror image on the screen").is_true()
+	_push_button(world, mirror, true)
+	_push_motion(world, mirror + Vector2(40.0, 0.0), mirror)
+	for i in 4:
+		await get_tree().process_frame
+	assert_bool(editor.tool().is_active()).append_failure_message("a press on a PI behind the camera started a drag").is_false()
+	assert_int(_sent_edits("design.preview").size()).is_equal(0)
+	_push_button(world, mirror + Vector2(40.0, 0.0), false)
+	await get_tree().process_frame
+	assert_int(_sent_edits("design.edit").size()).is_equal(0)

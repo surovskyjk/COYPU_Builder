@@ -47,6 +47,12 @@ func bind_corridor(_corridor: TrackCorridor, _table: AlignmentTable) -> void:
 	pass
 
 
+## Takes `table` as the frame table of the alignment already bound, which an edit has patched (T-174): the rig keeps its station, its
+## hold and its pan, unlike [method bind_corridor], which refocuses it on the start.
+func update_table(_table: AlignmentTable) -> void:
+	pass
+
+
 ## Repositions instantly (no easing) -- an explicit "go to this station" command, unlike the continuous
 ## damped following [method update] performs every frame during playback.
 func focus_station(_s: float) -> void:

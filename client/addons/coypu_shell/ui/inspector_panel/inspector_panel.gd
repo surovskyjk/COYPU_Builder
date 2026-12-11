@@ -14,6 +14,8 @@ signal remove_requested(source_id: String)
 signal view_requested()
 ## Emitted when "Override height…" is pressed on a building's card (T-156 B1): the shell opens the height dialog for the object `info`.
 signal height_requested(info: Dictionary)
+## The rows of the subject were built again (T-174): `kind` and `id` name the subject that is shown.
+signal rebuilt(kind: StringName, id: String)
 
 const SUBJECT_PROJECT := &"project"
 const SUBJECT_ALIGNMENT := &"alignment"
@@ -272,6 +274,12 @@ func _rebuild() -> void:
 	if kind == SUBJECT_SOURCE:
 		_remove_button = _make_remove_button()
 	_restore_focus(focus_path)
+	rebuilt.emit(kind, id)
+
+
+## The column the rows are built in. An addon that adds its own section appends it here after [signal rebuilt] (T-174).
+func content() -> VBoxContainer:
+	return _content
 
 
 ## The path, from the rows' box, of the control that has the focus, or "" when the focus is outside the rows (T-162).

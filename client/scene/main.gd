@@ -70,6 +70,7 @@ var _camera_manager: CameraManager
 var _view_capture: ViewCapture  # answers the backend's screenshot requests (T-146, Part B)
 var _terrain: TerrainField
 var _context: ContextField
+var _alignment_editor: AlignmentEditor  # the design editing of the Alignment addon (T-174)
 
 var _timeline: TimelineState
 var _playback: PlaybackController
@@ -229,6 +230,10 @@ func _ready() -> void:
 	_shell.bind_context_field(_context)
 	_camera_manager.mode_changed.connect(_on_camera_mode_changed)
 	wire_diagnostics(_corridor, _shell)
+	_alignment_editor = AlignmentEditor.new()
+	add_child(_alignment_editor)
+	_alignment_editor.setup(self, _world as SubViewport, _shell)
+	_shell.ribbon().command_invoked.connect(_alignment_editor.on_command)
 
 	# A scene reload (T-145 B) finds the backend up already: it starts nothing, and bootstraps from the backend's project.
 	if Backend.state() == Backend.State.DISCONNECTED:
@@ -268,6 +273,11 @@ func status_overlay() -> CanvasItem:
 
 
 ## The UI shell (T-140): the capture driver switches its style and chrome through it.
+## The alignment editor of the design editing (T-174): the capture driver drags a PI through it.
+func alignment_editor() -> AlignmentEditor:
+	return _alignment_editor
+
+
 func shell() -> UiShell:
 	return _shell
 

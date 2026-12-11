@@ -56,6 +56,14 @@ const TINT_TARGETS: Array[Dictionary] = [
 ## The water checks whose passing frame is saved beside the shot as `<shot>_check_<label>.png` (T-155 C fix 4).
 const WATER_CHECK_FRAMES: Array[String] = ["lake", "river"]
 const _MAIN := preload("res://scene/main.gd")
+## T-174 round 3: the orbit view of the alignment drag. Yaw 0 looks north, so the screen's right is east; the pitch and the distance
+## show the PI and the 300 m of the drag's path at once.
+const _DRAG_VIEW_YAW := 0.0
+const _DRAG_VIEW_PITCH := 1.2
+const _DRAG_VIEW_DISTANCE_M := 900.0
+const _DRAG_STILL_FRAMES := 10
+const _DRAG_STILL_TIMEOUT_S := 30.0
+const _DRAG_COMMIT_TIMEOUT_S := 30.0
 
 var _main: Node
 var _scenario: Scenario
@@ -189,6 +197,8 @@ func _capture_all() -> void:
 		if _scenario.round_trip_reopens_before(String(shot["name"])) and not await _reopen_round_trip():
 			return
 		await _capture_shot(shot)
+	if _scenario.has_alignment_drag():
+		await _capture_alignment_drag()
 	if _scenario.has_perf() and not perf_first:
 		await _record_perf(_scenario.perf, _main.playback())
 
@@ -993,6 +1003,8 @@ func _pose_ui(block: Dictionary, shot_name := "") -> void:
 	var preset_id := StringName(block["preset"])
 	_shell.apply_preset(preset_id, block.get("panel_opacity", UiPreset.builtin(preset_id).panel_opacity))
 	_shell.set_chrome_visible(true)
+	if block.has("ribbon_tab"):
+		_shell.ribbon().set_active_tab(StringName(block["ribbon_tab"]))
 	await _pose_inspector(block, shot_name)
 	# The Recent menu opens one frame after the preset change, once the ribbon has laid out, so it sits under its button (T-145 B).
 	if block.get("dialog", "") in ["recent_menu", "view_mode_menu"]:
@@ -1171,6 +1183,205 @@ func _drive_orbit(zoom_notches: int, drag_px: Vector2) -> void:
 		Input.parse_input_event(motion)
 		_send_button(MOUSE_BUTTON_LEFT, false, centre + drag_px)
 	await _frames(2)
+
+
+## T-174 round 2: the alignment drag of the capture (scenario `alignment_drag`). The design of the first imported alignment is made and
+## opened in the alignment editor. In each preset a PI is dragged along the scripted path with real pointer events, and four pictures are
+## taken: the rest, the normal mid-drag, the warning mid-drag at the first refusal, and the picture after the commit. The drag's rate of
+## distinct ghost updates, its frame times, the most previews in flight and the commit latency are recorded as checks.
+func _capture_alignment_drag() -> void:
+	var block: Dictionary = _scenario.alignment_drag
+	var editor: AlignmentEditor = _main.alignment_editor()
+	var design_id := await _derive_first_import(editor)
+	if design_id.is_empty():
+		_errors.append("alignment_drag: no imported alignment could be derived into a design")
+		return
+	_shell.set_chrome_visible(true)
+	Session.selection().select(SelectionState.KIND_ALIGNMENT, design_id)
+	if not await editor.enter(design_id):
+		_errors.append("alignment_drag: the design could not be opened in the editor")
+		return
+	for preset in block["presets"]:
+		await _drag_in_preset(String(preset), editor, block)
+
+
+## Coroutine. Derives a design from the first imported alignment through the editor's own command path; "" when none can be derived.
+func _derive_first_import(editor: AlignmentEditor) -> String:
+	for entry: Dictionary in Session.alignments():
+		if bool(entry.get("design", false)):
+			continue
+		var import_id := String(entry.get("alignment_id", ""))
+		Session.selection().select(SelectionState.KIND_ALIGNMENT, import_id)
+		await editor.derive_selected()
+		# A stored derive selects the new design; a refused one leaves the import selected.
+		var selected := Session.selection().id()
+		if Session.selection().kind() == SelectionState.KIND_ALIGNMENT and not selected.is_empty() and selected != import_id:
+			return selected
+	return ""
+
+
+## Coroutine. One preset's drag: the pictures, the pointer's path and the measurements of that drag.
+func _drag_in_preset(preset: String, editor: AlignmentEditor, block: Dictionary) -> void:
+	_shell.apply_preset(StringName(preset))
+	var index := int(block["pi_index"])
+	var camera_manager: CameraManager = _main.camera_manager()
+	# T-174 round 3: the orbit camera is held over the PI, looking down steeply from the south, so east is to the right as `path_m` needs,
+	# and the camera stands still through the drag. The wayside camera did neither: it re-seats every frame towards the paused train,
+	# 300 m at a time, and so stood kilometres away with the PI behind it, where the press met the PI's mirror image.
+	camera_manager.fly_to(editor.session().world_position(index))
+	var rig := camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
+	rig.set_view(_DRAG_VIEW_YAW, _DRAG_VIEW_PITCH, _DRAG_VIEW_DISTANCE_M)
+	var handles := editor.handles()
+	var camera := handles.camera()
+	if camera == null or camera != camera_manager.active_camera():
+		_errors.append("alignment_drag %s: the handles have no camera, or not the active one" % preset)
+		return
+	if not await _await_still_camera(camera):
+		_errors.append("alignment_drag %s: the camera did not come to rest within %.0f s" % [preset, _DRAG_STILL_TIMEOUT_S])
+		return
+	await _shot_png("alignment_drag_%s_rest" % preset)
+	if not handles.in_view(index):
+		_errors.append("alignment_drag %s: PI %d is not in view at %s" % [preset, index, str(handles.screen_position(index))])
+		return
+	# The 3D viewport is a container's child: a window event maps into it through the container's own global rect, which is measured
+	# here, after the preset's layout has settled, rather than the shell's view rect.
+	var world_size := Vector2(_main.world_viewport().size)
+	var container := _main.world_viewport().get_parent() as Control
+	var rect := container.get_global_rect() if container != null else Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size)
+	var scale := rect.size / world_size
+	var press := rect.position + handles.screen_position(index) * scale
+	print("capture: alignment_drag %s press at %s, container rect %s, world viewport %s, handle at %s"
+		% [preset, str(press), str(rect), str(world_size), str(handles.screen_position(index))])
+	var metres_per_px := handles.metres_per_pixel(camera, editor.session().world_position(index))
+	var path: Array = block["path_m"]
+	var duration_ms := int(float(block["duration_s"]) * 1000.0)
+	var ghost_before := editor.ghost_updates()
+	var sent_before := editor.tool().previews_sent()
+	var commit_before := editor.last_commit_ms()
+	var start_e := editor.session().plan_e(index)
+	_send_button(MOUSE_BUTTON_LEFT, true, press)
+	await _frames(2)
+	_frame_ms.clear()
+	_last_frame_usec = 0
+	_recording_frames = true
+	var max_ahead := 0
+	var replies_before := editor.tool().replies_received()
+	var normal_ms := 0
+	var last_tick := Time.get_ticks_msec()
+	var normal_shot := false
+	var warning_shot := false
+	var last := press
+	var started := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - started < duration_ms:
+		var seconds := float(Time.get_ticks_msec() - started) / 1000.0
+		var target := press + Vector2(_east_at(path, seconds) / metres_per_px, 0.0) * scale
+		_move_pointer(target, last)
+		last = target
+		max_ahead = maxi(max_ahead, editor.tool().previews_sent() - editor.tool().replies_received())
+		if not normal_shot and seconds >= float(block["normal_s"]):
+			normal_shot = true
+			await _shot_png("alignment_drag_%s_normal" % preset)
+		if not warning_shot and editor.ghost().is_warning():
+			warning_shot = true
+			await _shot_png("alignment_drag_%s_warning" % preset)
+		await get_tree().process_frame
+		# The time the ghost stood in its normal colour: the part of the drag whose previews were feasible.
+		var tick := Time.get_ticks_msec()
+		if editor.ghost().visible and not editor.ghost().is_warning():
+			normal_ms += tick - last_tick
+		last_tick = tick
+	_recording_frames = false
+	var replies := editor.tool().replies_received() - replies_before
+	var stats := frame_stats(_frame_ms)
+	var updates := editor.ghost_updates() - ghost_before
+	var previews := editor.tool().previews_sent() - sent_before
+	_send_button(MOUSE_BUTTON_LEFT, false, last)
+	# T-174 round 3: the wait is a time, not a frame count, so a slow patch is measured rather than missed, and the next preset does not
+	# start while it is still running.
+	var commit_deadline := Time.get_ticks_msec() + int(_DRAG_COMMIT_TIMEOUT_S * 1000.0)
+	while editor.last_commit_ms() == commit_before and Time.get_ticks_msec() < commit_deadline:
+		await get_tree().process_frame
+	await _frames(20)
+	var committed := editor.last_commit_ms() != commit_before
+	await _shot_png("alignment_drag_%s_after_commit" % preset)
+	var rate := float(updates) / float(block["duration_s"])
+	var normal_rate := float(updates) / (float(normal_ms) / 1000.0) if normal_ms > 0 else 0.0
+	var details := {
+		"ghost_updates": updates, "ghost_updates_per_s": rate, "previews_sent": previews,
+		"preview_replies_per_s": float(replies) / float(block["duration_s"]), "normal_ghost_s": float(normal_ms) / 1000.0,
+		"ghost_updates_per_normal_s": normal_rate,
+		"max_previews_ahead": max_ahead, "frames": stats["frames"], "frame_p50_ms": stats["p50_ms"],
+		"frame_p95_ms": stats["p95_ms"], "commit_ms": editor.last_commit_ms() if committed else -1.0,
+		"warning_seen": warning_shot, "tool_max_in_flight": editor.tool().max_in_flight(),
+	}
+	_record_check("alignment_drag", "alignment_drag_%s_after_commit" % preset, committed and warning_shot, details)
+	print("capture: alignment_drag %s  %d distinct ghost updates (%.1f/s over the drag, %.1f/s over the %.2f s the ghost was normal)  %d replies"
+		% [preset, updates, rate, normal_rate, float(normal_ms) / 1000.0, replies])
+	print("capture: alignment_drag %s  %d distinct ghost updates (%.1f/s)  %d previews, at most %d ahead  p50=%.2f p95=%.2f ms  commit %s ms  warning %s"
+		% [preset, updates, rate, previews, max_ahead, stats["p50_ms"], stats["p95_ms"], str(details["commit_ms"]), str(warning_shot)])
+	if not warning_shot:
+		_errors.append("alignment_drag %s: the drag met no refusal" % preset)
+	if not committed:
+		_errors.append("alignment_drag %s: the release made no commit" % preset)
+		return
+	# T-174 round 3: the commit is undone (Ctrl+Z's own call), so the next preset drags the same PI of the same design.
+	await Session.undo()
+	var undo_deadline := Time.get_ticks_msec() + int(_DRAG_COMMIT_TIMEOUT_S * 1000.0)
+	while (editor.session().plan_e(index) != start_e or editor.is_patching()) and Time.get_ticks_msec() < undo_deadline:
+		await get_tree().process_frame
+	if editor.session().plan_e(index) != start_e:
+		_errors.append("alignment_drag %s: the undo did not bring PI %d back" % [preset, index])
+
+
+## Coroutine. Waits until `camera` has stood still, within a millimetre and a microradian, for [constant _DRAG_STILL_FRAMES] frames in a
+## row; false when it has not within [constant _DRAG_STILL_TIMEOUT_S].
+func _await_still_camera(camera: Camera3D) -> bool:
+	var deadline := Time.get_ticks_msec() + int(_DRAG_STILL_TIMEOUT_S * 1000.0)
+	var last := camera.global_transform
+	var still := 0
+	while Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+		var now := camera.global_transform
+		var turned := (now.basis.x - last.basis.x).length() + (now.basis.z - last.basis.z).length()
+		still = still + 1 if now.origin.distance_to(last.origin) < 1e-3 and turned < 1e-6 else 0
+		last = now
+		if still >= _DRAG_STILL_FRAMES:
+			return true
+	return false
+
+
+## The east offset in metres of the scripted path at `seconds`: linear between the [time, east] waypoints, held at the ends.
+static func _east_at(path: Array, seconds: float) -> float:
+	var previous: Array = path[0]
+	for point: Array in path:
+		if seconds <= float(point[0]):
+			var span := float(point[0]) - float(previous[0])
+			if span <= 0.0:
+				return float(point[1])
+			return lerpf(float(previous[1]), float(point[1]), (seconds - float(previous[0])) / span)
+		previous = point
+	return float(previous[1])
+
+
+func _move_pointer(at: Vector2, from: Vector2) -> void:
+	var motion := InputEventMouseMotion.new()
+	motion.position = at
+	motion.global_position = at
+	motion.relative = at - from
+	motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+	Input.parse_input_event(motion)
+
+
+## Coroutine. Saves the viewport as `name`.png in the output folder and records the saving as a check.
+func _shot_png(name: String) -> void:
+	await RenderingServer.frame_post_draw
+	var image := get_viewport().get_texture().get_image()
+	var file := "%s.png" % name
+	var saved: int = ERR_CANT_CREATE if image == null else image.save_png(_out_dir.path_join(file))
+	if saved != OK:
+		_errors.append("%s: could not save %s (%s)" % [name, file, error_string(saved)])
+	_manifest_shots.append({"name": name, "file": file, "camera": "wayside", "ui": "visible", "source_boundaries": false, "attribution": ""})
+	_record_check("alignment_drag", name, saved == OK, {"file": file})
 
 
 func _send_button(button: MouseButton, pressed: bool, position: Vector2) -> void:

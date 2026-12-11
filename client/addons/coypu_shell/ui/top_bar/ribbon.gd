@@ -29,7 +29,13 @@ const ICON_DIR := "res://addons/coypu_shell/assets/icons/"
 
 ## The File group (T-145 B) is the first group. Its id is [constant FILE_GROUP], so that T-143 can add a Project group.
 const FILE_GROUP := &"file"
-const GROUP_ORDER: Array[StringName] = [FILE_GROUP, &"import", &"corridor", &"view", &"app"]
+const ALIGNMENT_GROUP := &"alignment"
+const GROUP_ORDER: Array[StringName] = [FILE_GROUP, &"import", &"corridor", ALIGNMENT_GROUP, &"view", &"app"]
+
+## The tabs of the ribbon (T-174 round 2): Home holds the groups the shell shipped with, Construct holds the alignment design.
+const TAB_HOME := &"home"
+const TAB_CONSTRUCT := &"construct"
+const TAB_ORDER: Array[StringName] = [TAB_HOME, TAB_CONSTRUCT]
 
 const CMD_FILE_NEW := &"file.new"
 const CMD_FILE_OPEN := &"file.open"
@@ -39,6 +45,7 @@ const CMD_FILE_OPEN_RUN := &"file.open_run"
 const CMD_FILE_RECENT := &"file.recent"
 const CMD_IMPORT_SOURCES := &"import.sources"
 const CMD_EXPORT_ENVELOPE := &"corridor.export_envelope"
+const CMD_EDIT_DESIGN := &"alignment.edit_design"
 const CMD_CAMERA_ORBIT := &"view.camera_orbit"
 const CMD_CAMERA_WAYSIDE := &"view.camera_wayside"
 const CMD_CAMERA_CAB := &"view.camera_cab"
@@ -66,7 +73,12 @@ var _buttons := {}                  # command id -> Button
 var _captions: Array[Label] = []
 var _separators: Array[Control] = []
 var _camera_group := ButtonGroup.new()
-var _row: HBoxContainer
+var _tab_bar: HBoxContainer
+var _layout: BoxContainer
+var _tab_group := ButtonGroup.new()
+var _tab_buttons := {}              # tab id -> Button
+var _tab_rows := {}                 # tab id -> HBoxContainer of its groups
+var _active_tab: StringName = TAB_HOME
 var _compact := false
 var _icon_px := 18
 var _view_mode: StringName = ViewState.REALISTIC
@@ -119,6 +131,11 @@ static func default_commands() -> Array[Dictionary]:
 			"id": CMD_EXPORT_ENVELOPE, "group": &"corridor", "label": TranslationServer.translate("Export envelope…"), "full": TranslationServer.translate("Export corridor envelope…"),
 			"short": TranslationServer.translate("Envelope"), "icon": "export_envelope", "action": "shell_export_envelope",
 			"tip": TranslationServer.translate("Write the corridor buffer as GeoJSON or Shapefile, to find terrain and imagery sheets."),
+		},
+		{
+			"id": CMD_EDIT_DESIGN, "group": ALIGNMENT_GROUP, "tab": TAB_CONSTRUCT, "label": TranslationServer.translate("Edit design"), "short": TranslationServer.translate("Edit"),
+			"icon": "alignment_design", "check": true,
+			"tip": TranslationServer.translate("Edit the selected alignment design: drag a PI in the 3D view, or type its values in the Inspector. Esc leaves."),
 		},
 		{
 			"id": CMD_CAMERA_ORBIT, "group": &"view", "label": TranslationServer.translate("Orbit"), "short": TranslationServer.translate("Orbit"), "icon": "camera_orbit",
@@ -197,14 +214,25 @@ func build(commands: Array[Dictionary]) -> void:
 	_buttons.clear()
 	_captions.clear()
 	_separators.clear()
+	_tab_buttons.clear()
+	_tab_rows.clear()
 	_commands = commands
 
-	_row = HBoxContainer.new()
-	_row.name = "Groups"
-	_row.add_theme_constant_override(&"separation", 6)
-	add_child(_row)
+	var layout := BoxContainer.new()
+	layout.name = "Layout"
+	layout.vertical = true
+	_layout = layout
+	layout.add_theme_constant_override(&"separation", 2)
+	add_child(layout)
+	_tab_bar = HBoxContainer.new()
+	_tab_bar.name = "Tabs"
+	_tab_bar.add_theme_constant_override(&"separation", 4)
+	layout.add_child(_tab_bar)
 
-	var first := true
+	for tab in TAB_ORDER:
+		if _tab_has_commands(tab, commands):
+			_add_tab(tab, layout)
+
 	for group in GROUP_ORDER:
 		var members: Array[Dictionary] = []
 		for command in commands:
@@ -212,13 +240,109 @@ func build(commands: Array[Dictionary]) -> void:
 				members.append(command)
 		if members.is_empty():
 			continue
-		if not first:
+		var row: HBoxContainer = _tab_rows[_tab_of_members(members)]
+		if row.get_child_count() > 0:
 			var divider := VSeparator.new()
-			_row.add_child(divider)
+			row.add_child(divider)
 			_separators.append(divider)
-		first = false
-		_row.add_child(_build_group(group, members))
+		row.add_child(_build_group(group, members))
+	_set_active_tab(_active_tab)
 	_apply_compact()
+
+
+## A tab of the ribbon (ribbon.gd, T-174 round 2): Home holds the groups of the commands the shell shipped before, Construct
+## the alignment design. Only the active tab's row is shown; a command keeps its id on any tab.
+func _tab_has_commands(tab: StringName, commands: Array[Dictionary]) -> bool:
+	for command in commands:
+		if _tab_of_command(command) == tab:
+			return true
+	return false
+
+
+func _add_tab(tab: StringName, layout: BoxContainer) -> void:
+	var header := Button.new()
+	header.name = "Tab_" + String(tab)
+	header.text = tab_title(tab)
+	header.toggle_mode = true
+	header.button_group = _tab_group
+	# Like every ribbon command, a tab header takes no keyboard focus: the focus moves only between the shell's regions (T-162).
+	header.focus_mode = Control.FOCUS_NONE
+	header.tooltip_text = tab_title(tab)
+	header.pressed.connect(_on_tab_pressed.bind(tab))
+	_tab_bar.add_child(header)
+	_tab_buttons[tab] = header
+
+	var row := HBoxContainer.new()
+	row.name = "Groups" if tab == TAB_HOME else "Groups_" + String(tab)
+	row.add_theme_constant_override(&"separation", 6)
+	layout.add_child(row)
+	_tab_rows[tab] = row
+
+
+func _on_tab_pressed(tab: StringName) -> void:
+	_set_active_tab(tab)
+
+
+## Shows the tab `tab` and hides the others. A tab the ribbon does not hold leaves the active tab as it is.
+func set_active_tab(tab: StringName) -> void:
+	if _tab_rows.has(tab):
+		_set_active_tab(tab)
+
+
+func active_tab() -> StringName:
+	return _active_tab
+
+
+## The tabs the ribbon holds, in order. A tab with no command is not in it.
+func tab_ids() -> Array[StringName]:
+	var ids: Array[StringName] = []
+	for tab in TAB_ORDER:
+		if _tab_rows.has(tab):
+			ids.append(tab)
+	return ids
+
+
+func tab_button(tab: StringName) -> Button:
+	return _tab_buttons.get(tab)
+
+
+## The tab that holds the command `id`, or &"" for a command the ribbon does not hold.
+func tab_of(id: StringName) -> StringName:
+	for command in _commands:
+		if command["id"] == id:
+			return _tab_of_command(command)
+	return &""
+
+
+static func tab_title(tab: StringName) -> String:
+	match tab:
+		TAB_CONSTRUCT:
+			return TranslationServer.translate("Construct")
+		_:
+			return TranslationServer.translate("Home")
+
+
+static func _tab_of_command(command: Dictionary) -> StringName:
+	return command.get("tab", TAB_HOME)
+
+
+func _tab_of_members(members: Array[Dictionary]) -> StringName:
+	return _tab_of_command(members[0])
+
+
+func _set_active_tab(tab: StringName) -> void:
+	if not _tab_rows.has(tab):
+		tab = _first_tab()
+	_active_tab = tab
+	for id: StringName in _tab_rows:
+		(_tab_rows[id] as Control).visible = id == tab
+		(_tab_buttons[id] as Button).set_pressed_no_signal(id == tab)
+
+
+func _first_tab() -> StringName:
+	for id in tab_ids():
+		return id
+	return TAB_HOME
 
 
 func button(id: StringName) -> Button:
@@ -261,6 +385,22 @@ func set_camera_mode(mode: int) -> void:
 
 
 ## Shows a check command (such as [constant CMD_SOURCE_BOUNDARIES]) as on or off, without emitting a command.
+## Changes the label and the tooltip of a command whose meaning follows the selection: Edit design reads Derive design… for an
+## import with no design (T-174). The keyboard shortcut does not change.
+func relabel(id: StringName, label: String, tip: String) -> void:
+	for command in _commands:
+		if command["id"] != id:
+			continue
+		command["label"] = label
+		command["short"] = label
+		command["tip"] = tip
+		var command_button: Button = _buttons.get(id)
+		if command_button != null:
+			command_button.text = _text_of(command, _compact)
+			command_button.tooltip_text = tr("%s\n%s") % [label, tip]
+		return
+
+
 func set_checked(id: StringName, on: bool) -> void:
 	if _buttons.has(id):
 		(_buttons[id] as Button).set_pressed_no_signal(on)
@@ -336,6 +476,7 @@ static func view_mode_label(mode: StringName) -> String:
 static func group_titles() -> Dictionary:
 	return {
 		FILE_GROUP: TranslationServer.translate("File"), &"import": TranslationServer.translate("Import", "ribbon group"), &"corridor": TranslationServer.translate("Corridor"),
+		ALIGNMENT_GROUP: TranslationServer.translate("Alignment"),
 		&"view": TranslationServer.translate("View"), &"app": TranslationServer.translate("Application"),
 	}
 
@@ -495,6 +636,14 @@ func set_group_enabled(group: StringName, enabled: bool) -> void:
 
 
 func _apply_compact() -> void:
+	# The compact (Sandbox) ribbon is one row: the tab headers sit left of the commands, so the floating ribbon is no taller than before the
+	# tabs, and the windows placed under it keep their room (T-174 round 3).
+	if _layout != null:
+		_layout.vertical = not _compact
+		_layout.add_theme_constant_override(&"separation", 0 if _compact else 2)
+		_tab_bar.add_theme_constant_override(&"separation", 0 if _compact else 4)
+		for header: Button in _tab_buttons.values():
+			header.theme_type_variation = &"RibbonButton" if _compact else &""
 	for caption in _captions:
 		caption.visible = not _compact
 	for divider in _separators:
