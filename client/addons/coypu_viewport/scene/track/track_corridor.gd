@@ -128,6 +128,13 @@ func build(alignment_id: String, table: AlignmentTable, chunk_length_m: float = 
 	EventBus.track_mesh_ready.emit(alignment_id)
 
 
+## Removes the built corridor and forgets its alignment (T-166 B2: an undo took the alignment away).
+func clear() -> void:
+	_clear()
+	_alignment_id = ""
+	_table = null
+
+
 func set_visible_layer(should_be_visible: bool) -> void:
 	visible = should_be_visible
 

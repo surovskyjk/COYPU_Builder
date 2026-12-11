@@ -81,6 +81,9 @@ async def _wire(with_alignment: bool = True) -> Wire:
     await wire.ok("project.new", {"crs": "EPSG:5514"})
     if with_alignment:
         wire.project.alignments["a"] = AlignmentEntry(_alignment())
+        # memory was changed by hand, past the commands: the next write puts it into the working copy, so a
+        # save keeps the alignment (an import records only the rows it touches, T-166 B2)
+        wire.project.working_copy_stale = True
     return wire
 
 

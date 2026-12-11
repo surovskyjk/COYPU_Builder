@@ -491,6 +491,49 @@ func test_another_connections_change_that_moves_the_base_point_switches_the_proj
 	assert_int(_count("switched")).is_equal(1)
 
 
+## T-166 B2: an own undo of the first import, which set the base point, re-places the scene without a switch. The base point
+## goes (the scene is placed against (0, 0, 0), as the backend places it), [signal Origin.base_point_changed] fires once, and the
+## tables cached against the old base point are dropped; the redo places the scene against the base point again.
+func test_an_own_undo_and_redo_of_the_first_import_re_place_the_scene_without_a_switch() -> void:
+	_project_result = _moved_base_point_project()
+	Backend.document_changed.emit({"revision": 1, "added": ["a1"], "changed": [], "removed": [], "sources": [], "full": true, "own": true})
+	await _settle()
+	assert_bool(Origin.is_at(1000.0, 2000.0, 0.0)).is_true()
+	var moves: Array = []
+	var record := func(easting: float, northing: float, height: float) -> void: moves.append(Vector3(easting, northing, height))
+	Origin.base_point_changed.connect(record)
+	Session._alignment_tables["a1"] = {"spacing_m": 1.0, "table": null}  # a table placed against the old base point
+	_project_result = _project("p-1", [])  # the undo: no alignment, no base point
+	Backend.document_changed.emit({"revision": 2, "added": [], "changed": [], "removed": ["a1"], "sources": [], "full": true, "own": true})
+	await _settle()
+	assert_int(_count("switched")).is_equal(0)
+	assert_bool(Origin.has_base_point()).is_false()
+	assert_array(moves).is_equal([Vector3.ZERO])
+	assert_bool(Session._alignment_tables.has("a1")).is_false()
+	_project_result = _moved_base_point_project()  # the redo
+	Backend.document_changed.emit({"revision": 3, "added": ["a1"], "changed": [], "removed": [], "sources": [], "full": true, "own": true})
+	await _settle()
+	Origin.base_point_changed.disconnect(record)
+	assert_int(_count("switched")).is_equal(0)
+	assert_bool(Origin.is_at(1000.0, 2000.0, 0.0)).is_true()
+	assert_array(moves).is_equal([Vector3.ZERO, Vector3(1000.0, 2000.0, 0.0)])
+
+
+## T-166 B2: a refresh that leaves the base point where it is does not place the scene again.
+func test_a_refresh_with_the_same_base_point_does_not_re_place_the_scene() -> void:
+	_project_result = _moved_base_point_project()
+	Backend.document_changed.emit({"revision": 1, "added": [], "changed": ["a1"], "removed": [], "sources": [], "full": false, "own": true})
+	await _settle()
+	var moves := [0]
+	var record := func(_easting: float, _northing: float, _height: float) -> void: moves[0] += 1
+	Origin.base_point_changed.connect(record)
+	Backend.document_changed.emit({"revision": 2, "added": [], "changed": ["a1"], "removed": [], "sources": [], "full": false, "own": true})
+	await _settle()
+	Origin.base_point_changed.disconnect(record)
+	assert_int(moves[0]).is_equal(0)
+	assert_bool(Origin.is_at(1000.0, 2000.0, 0.0)).is_true()
+
+
 func _moved_base_point_project() -> Dictionary:
 	var moved := _project("p-1", ["a1"])
 	moved["base_point"] = {"easting": 1000.0, "northing": 2000.0, "height": 0.0}

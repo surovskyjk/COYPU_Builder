@@ -1,15 +1,17 @@
 # The project file (`.coypub`)
 
-Status: schema version 2 (T-166, Part A; ADR 0014), on top of schema version 1 of Parts A1 and A2 of T-145 (the
-backend half of save and open). A schema-1 file is migrated on open and written as schema 2 by its next save. ADR
-0005 defines the document format and its 2026-11-27 addendum; this page is the contract the code follows.
+Status: schema version 2 (T-166, Parts A and B2; ADR 0014), on top of schema version 1 of Parts A1 and A2 of
+T-145 (the backend half of save and open). A schema-1 file is migrated on open and written as schema 2 by its next
+save. Part B2 gave a source's objects and the bytes of its files tables of their own (`source_object`,
+`file_body`) and names every array by its content. ADR 0005 defines the document format and its 2026-11-27
+addendum; this page is the contract the code follows.
 
 ## Scope
 
 - **Stored:** the project row, alignments with their warnings and idealised flag, kinematics runs with their
   source and trainset, trainsets, the stops, the `source_dataset` record of every source, and the bytes of every
-  file a file source imported, with the companion files its reader read beside them (`source_file`), and the
-  bodies of a snapshot provider source (T-156 A2; see below).
+  file a file source imported, with the companion files its reader read beside them (`source_file` names them,
+  `file_body` holds the bytes), and the bodies of a snapshot provider source (T-156 A2; see below).
 - **Not stored:** the provider data of an online source that is not a snapshot. Its record keeps only its query,
   and it is fetched again from the provider cache, or from the provider, when the file is opened.
 - **Not stored:** client state (camera, playback time, selected tab), autosave. The undo history is stored from
@@ -30,16 +32,22 @@ schema 2 adds the columns and tables below (ADR 0014 §§4–5).
 | `wbs` | `id` TEXT PK, `parent_id` NULL, `code`, `name` | work breakdown structure. Created empty |
 | `ifc_map` | `entity_id` TEXT PK, `ifc_class`, `predefined_type` NULL, `global_id`, `exported_at` NULL | IFC identities of entities across exports. Created empty |
 | `definition` | `sha256` TEXT PK, `kind`, `name`, `version` NULL, `media_type`, `text` | embedded catalogues, rule packs, price lists and templates (ADR 0014 §4). Created empty |
-| `blob` | `id` TEXT PK, `dtype` TEXT, `shape` TEXT (JSON), `data` BLOB | arrays referenced from `entity.data` and `source_dataset.data` |
-| `source_dataset` | `id` TEXT PK, `data` TEXT (JSON) | a source's record |
-| `source_file` | `source_id` TEXT, `ordinal` INTEGER, `name` TEXT, `sha256` TEXT, `size` INTEGER, `data` BLOB, `companion_of` INTEGER NULL, PK (`source_id`, `ordinal`) | the bytes of each file a file source imported, and of each companion its reader read beside it |
+| `blob` | `id` TEXT PK, `dtype` TEXT, `shape` TEXT (JSON), `data` BLOB | arrays referenced from `entity.data` and `source_dataset.data`, and the nested objects an entity row stores apart (see "Codec"). A schema-2 writer names each by its content: `arr:<sha256>` |
+| `source_dataset` | `id` TEXT PK, `data` TEXT (JSON) | a source's header: its record without its objects, with its settings, report and flags |
+| `source_object` | `source_id` TEXT, `key` TEXT, `guid` TEXT, `data` TEXT (JSON, an `ObjectRecord`), PK (`source_id`, `key`) | one row per object of a source, in the record's order (by `rowid`). Added by T-166 B2 |
+| `source_file` | `source_id` TEXT, `ordinal` INTEGER, `name` TEXT, `sha256` TEXT, `size` INTEGER, `companion_of` INTEGER NULL, `body` TEXT, PK (`source_id`, `ordinal`) | each file a file source imported, and each companion its reader read beside it. `sha256` is the digest the import recorded; `body` is the key of its bytes in `file_body` |
+| `file_body` | `sha256` TEXT PK, `size` INTEGER, `data` BLOB | the bytes of the embedded files, once per content. The key is the SHA-256 of the bytes stored, computed as they are written, so it is the row's `sha256` except for a snapshot body kept as it was read (see "Snapshot bodies"). Added by T-166 B2 |
 
 **Migration from schema 1** (`coypu_document/migrations.py`, step 1 to 2). It runs on the copy the reader makes, never
 on the file: it adds the `entity` and `project` columns above, creates the new tables, and inserts the Base variant:
 `name` `Base`, `preferred` 1, `parent_id` NULL, `created` the project's `created_at`, `note` empty. Its `id` is
 derived from the project id (UUID version 5), so reopening gives the same id. A row of a kind in
-`migrations.DESIGN_KINDS` gets the Base variant and `status` `existing`. A Phase 1 file holds no row of such a kind
-(the first, `alignment_design`, came with T-173), so every migrated row is context. The schema-2 file's
+`migrations.DESIGN_KINDS_AT_2` (the design kinds the step knows, frozen with it) gets the Base variant, `lineage`
+equal to its own `id`, and `status` `existing`. A Phase 1 file holds no row of such a kind (the first,
+`alignment_design`, came with T-173), so every migrated row is context. Each source's objects move out of its record
+into `source_object`, in their order, and the record keeps an empty `objects` list. Each file's bytes move into
+`file_body` under the SHA-256 of those bytes, hashed in chunks (a recorded digest is not trusted as a key), and
+`source_file` is rebuilt without its `data` column, with the `body` key. The schema-2 file's
 `project.schema_version` is then 2.
 
 **Compatibility.** A build that reads schema 1 refuses a schema-2 file with the "made by a newer COYPU Builder"
@@ -100,14 +108,15 @@ a snapshot is the provider's own reader (`provider.format_id`), never the format
 makes the source unavailable with `the project file names another reader for this source`. A duplicate
 object key within or across bodies makes the body that repeats it unreadable.
 
-On save, a source that is available is written from the open project's own embedded copy when that copy is on
-disk and matches the recorded digest, else from the provider cache's copy with that digest, which must verify.
-A source that is available and has a body neither place holds fails the save with
-`could not save: '<source>' has body <N> in neither the project file nor the provider cache`, and nothing is
-written. A source that is unavailable is saved as it was read: its records, origin and any bodies are written
-byte for byte, a body that does not match its digest included, and the save gives one warning naming it. A
-re-import whose digests are unchanged keeps the earlier embedded bodies; otherwise it replaces them with the
-fresh fetch. On open, a snapshot with recorded digests and no embedded rows (saved before A2) resolves its
+The bodies enter the working copy when the import is recorded (T-166 B2): the import takes them from the
+provider cache it has just filled, each verified against its digest, so a save copies the working copy and never
+reads the cache. If the cache no longer holds them all, the source is recorded without bodies and opens as a
+legacy snapshot (below). Bodies whose sizes are over the source cap refuse the import with
+`could not import '<source>': its data in the download cache is larger than a source may hold`. A source that is
+unavailable is saved as it was read: its records, origin and any bodies are kept byte for byte, a body that does
+not match its digest included, and the save gives one warning naming it. Such a body is keyed in `file_body` by
+the SHA-256 of its own bytes, and its `source_file.sha256` keeps the recorded digest. A re-import whose digests are
+unchanged keeps the earlier embedded bodies; otherwise it replaces them with the fresh fetch. On open, a snapshot with recorded digests and no embedded rows (saved before A2) resolves its
 bodies from the provider cache by digest, all verified, with no request; the project is then marked changed
 and the source warns that its data is kept from the next save (the next save clears that warning, and the
 source takes the newest fetch time of the cache copies it adopted). If the cache lacks them, the source is
@@ -116,7 +125,8 @@ The digest list of such a source is bounded: a file whose origin lists more than
 damaged (the count is taken once the row is decoded, before any digest is used). The sizes of the listed cached
 bodies, repeats included and summed from the cache index, must not exceed the 4 GiB source cap, else the
 source is unavailable with `its data in the download cache is larger than a source may hold` and nothing is
-copied. Each distinct digest is verified and copied once per open, however often it repeats, and
+copied. Each distinct digest is verified once per open, however often it repeats, and read from the cache in
+place; the working copy keeps each distinct body once, by its key, and
 each distinct body is inspected and parsed once per import: a repeat that holds objects is refused with the
 duplicate-key reason of its position, and a repeat with no objects is accepted.
 An unknown provider id opens unavailable with `made by a newer version: the provider '<id>' is unknown` when
@@ -130,8 +140,8 @@ its source unavailable, with the reason
 first** (`companion_of` NULL), in the order of the source's `FileOrigin.paths`. Then come the companions, each with
 `companion_of` set to the ordinal of the input it sits beside. A companion's `name` is its own file name. Its stored
 extension is what follows the input's stem, so GDAL finds it beside the copy. A file made before `companion_of`
-existed has no companions, and its reader treats the column as NULL. The `data` blob is streamed in and out in
-chunks, never read whole.
+existed has no companions, and its reader treats the column as NULL. The bytes are the `file_body` row its `body`
+names; two rows of the same bytes share one body. A body is streamed in and out in chunks, never read whole.
 
 Unknown tables and columns are ignored on read, so later schemas can add them. The file is written in
 rollback-journal mode (`journal_mode=DELETE`). The working copy beside an open project is in WAL mode (ADR 0014 §2):
@@ -201,16 +211,26 @@ file does not hold.
 ## Change set (the `history.change_set` column)
 
 A `change_set` is a JSON object with sorted keys. Each key names one row group the entry changed, as
-`"<group>:<id>"`: `entity:<id>` for an entity with its blobs (the blob rows carry the id followed by `/`), or
-`source:<id>` for one source's record. A design row is an `entity` group. `variant:<id>` and `stage:<id>` name one
-`variant` or `stage` row. Each value is `{"before": [...], "after": [...]}`: the images of the group's
-rows before and after the change. An image is `[table, [column, ...], [value, ...]]`, and a `bytes` value is written
-as `{"b": "<base64>"}`. Undo writes the before-images back, redo the after-images. A group whose rows did not change
+`"<group>:<id>"`: `entity:<id>` for an entity row, `source:<id>` for one source's header row, `source_objects:<id>`
+for its object rows, `source_files:<id>` for its file rows, and `project:` for the project's `crs` and
+`base_point`. A design row is an `entity` group. `variant:<id>` and `stage:<id>` name one `variant` or `stage` row.
+Each value is `{"before": [...], "after": [...]}`: the images of the group's rows before and after the change. An
+image is `[table, [column, ...], [value, ...]]`, and a `bytes` value is written as `{"b": "<base64>"}`. Undo writes
+the before-images back, redo the after-images, and a step deletes the rows of every group before it inserts any, so
+a unique index across groups (the one preferred variant) holds. A group whose rows did not change
 is left out, so a change that changed nothing writes no entry.
 
-An entry made outside the commands (an import, a source removal, and the other untracked changes) has the marker
-`{"untracked": "<method>"}` instead. It is shown in the list, and it cannot be undone or redone. A listing
-(`history.list`) reads only `seq`, `label`, `time`, `origin` and `applied`, never the change set.
+A change set never holds an array or a file body (ADR 0013 §1, T-166 B2): a row names an array, or a nested object
+stored apart, by its `arr:<sha256>` id, and a file row names its body by its key. The commit writes the blobs and
+bodies an after-image names beside the change, each once; undo and redo write none. Save's sweep (below) keeps
+every blob and body that a row or a change set names, so an undone import's redo finds its bytes after a save and
+a reopen.
+
+Imports and source removals are commands from T-166 B2: each is one entry (a COYPU import of several parts is one
+entry, `commands.group`). An entry from an earlier build has the marker `{"untracked": "<method>"}` instead. It is
+shown in the list, and it cannot be undone or redone. A listing (`history.list`) reads only `seq`, `label`, `time`,
+`origin` and `applied`, never the change set. The journal keeps no local path and no provider query of an import's
+parameters.
 
 ## Imported files: the working store (`coypu_document/store.py`)
 
@@ -263,9 +283,9 @@ An entry made outside the commands (an import, a source removal, and the other u
   are copied, so the bytes the reader reads are the bytes stored. The import reads the copies. A copy that fails
   (for example, the disk is full) fails the import with `E_BAD_PARAMS`, and the group folders the import made are
   removed. A group that already existed is kept, because another source uses it.
-- **On save.** The `source_file` rows are streamed from the working copies. Each copy's size and SHA-256 must
-  still be the recorded ones, or the save is not written. The file's `FileOrigin.paths` keep each file's name
-  only, never its folder (the privacy rule below).
+- **On record.** When an import is recorded, each body is streamed from its working copy into `file_body`
+  (T-166 B2). Each copy's size and SHA-256 must still be the recorded ones, or nothing is recorded. The file's
+  `FileOrigin.paths` keep each file's name only, never its folder (the privacy rule below).
 - **On open.** The rows are extracted into a new store, one group per input, streamed and checked against their
   recorded size and SHA-256. A new store is deleted when the open is refused at any step. The replaced project's
   store is deleted only after the new project has replaced it.
@@ -325,14 +345,20 @@ An entry made outside the commands (an import, a source removal, and the other u
 
 ## Codec (`coypu_document/codec.py`)
 
-- `encode(value, *, prefix) -> (json_obj, blobs)` and `decode(cls, json_obj, blobs) -> value`.
+- `encode(value, *, split=False) -> (json_obj, blobs)` and `decode(cls, json_obj, blobs) -> value`.
 - **Fields.** Every `init` field of a registered dataclass is stored. Construction goes through the
   constructor, so `__post_init__` checks run on read too.
 - **Scalars.** `float`, `int`, `str`, `bool` and `None` are JSON values. A float round-trips exactly.
 - **Enumerations** are stored by value. Their class comes from the field's hint.
 - **Tuples** are lists. A `dict[str, …]` is an object.
 - **Numpy arrays** become `{"$blob": id}`. The blob row holds the dtype and shape. Stored arrays are
-  little-endian and C-order. The dtypes the file may hold are `<f8`, `<f4`, `<i8`, `<i4`, `|u1` and `|b1`.
+  little-endian and C-order. The dtypes the file may hold are `<f8`, `<f4`, `<i8`, `<i4`, `|u1` and `|b1`. The id
+  is `arr:` and the SHA-256 of the dtype, the shape and the bytes, so equal arrays are one blob (T-166 B2).
+- **Nested objects stored apart** (T-166 B2). With `split=True` (the alignment, run and trainset rows), a nested
+  object whose compact JSON is longer than 512 bytes (`SPLIT_BYTES`) becomes `{"$doc": id}`: its JSON, as UTF-8,
+  is a `|u1` blob with the same kind of id, and may itself hold `$blob` and `$doc` references. A rename then
+  changes a short row, and its change set names the geometry without carrying it. A reader resolves `$doc` before
+  anything else; a reference to a blob the file does not hold is damage.
 - **Objects** carry a tag: `{"$type": "<name>", …}`. The name is looked up in the closed `REGISTRY`.
 - **Closed registry.** `REGISTRY` lists the classes a file may hold: `Alignment`, `HorizontalAlignment`,
   `Line`, `CircularArc`, `Clothoid`, `BlossCurve`, `CubicParabola`, `VerticalAlignment`, `VerticalCurve`,
@@ -360,11 +386,15 @@ An entry made outside the commands (an import, a source removal, and the other u
 - **Version.** A save writes schema 2 whole, as before. The file it writes holds the Base variant (or the project's
   variants), the two counters and the schema-2 tables. The working copy is written by each commit as it happens (T-166
   B1), so a save publishes it rather than rebuilding the journal from memory.
+- **Sweep and copy** (T-166 B2). A save first deletes from the working copy each blob and file body that no row,
+  no change set and no file row names (a blob stored apart is kept when a kept blob names it). It then copies the
+  working copy with SQLite's backup API: nothing is re-encoded and no row is rewritten, so the cost does not grow
+  with the history or with the source bodies.
 - **Target.** `project.save` takes an absolute path that ends in `.coypub` (any case). Its folder must exist,
   and the path must not be a folder or lie inside the repository. A save with no path goes to the project's
   own file, and gets the same folder, file and repository checks on that stored path, apart from the suffix
   rule. A folder that has since vanished is "no such folder", not an internal error.
-- **Snapshot.** The state is copied on the event loop, then written off the loop.
+- **Snapshot.** The working copy is copied off the event loop.
 - **Write.** A temporary file `<name>.coypub.tmp-<random>` in the same folder is written, flushed, fsynced and
   renamed over the target with `os.replace`. A failure removes the temporary file and its `-journal`, and the
   old target is untouched.
@@ -378,8 +408,8 @@ An entry made outside the commands (an import, a source removal, and the other u
   is recorded.
 - **Size.** A source over the caps (see "Size caps" under the working store) fails the save with `E_BAD_PARAMS`,
   `could not save: '<name>' is larger than a project file can hold (<limit>)`. Nothing is written.
-- **Changed copies.** A working copy whose bytes or size changed since its import fails the save, naming the
-  file, and the old file on disk is untouched.
+- **Changed copies.** A working copy whose bytes or size changed since its import is refused when the import is
+  recorded (T-166 B2), naming the file; a save copies only bytes the working copy already holds.
 
 ## Reading (open)
 
@@ -544,10 +574,12 @@ Every refusal is `E_BAD_PARAMS` with one of these messages, unless noted. `<name
 | open: file rows out of order, or a row not valid | `'<name>' is damaged in table 'source_file': the file rows are out of order` / `a file row is not valid` |
 | save: a source over the caps (1,000 files, 4 GiB, or a file over 1,000,000,000 bytes) | `E_BAD_PARAMS`, `could not save: '<name>' is larger than a project file can hold (<limit>)`; nothing is written |
 | save: more than 256 sources in the project | `E_BAD_PARAMS`, `could not save: a project file holds at most 256 sources`; nothing is written |
-| save: a source listing more than 1,000 digests, or a source stored under another id | `E_BAD_PARAMS`, `could not save: '<name>' lists more than 1000 digests` / `could not save: '<name>' is not stored under its own id`; nothing is written |
+| record: a source listing more than 1,000 digests, or a source stored under another id | `E_INTERNAL`, `could not record the change: '<name>' lists more than 1000 digests` / `could not record the change: '<name>' is not stored under its own id`; nothing is recorded (T-166 B2: refused when the change is written, not at the save) |
 | save: a non-finite `resolution_m` or `transformation_accuracy_m` | no error: the value is written as null |
-| save: a lone surrogate in a name, key, note or file name | `E_BAD_PARAMS`, `could not save: <field> holds a character the file cannot store` (the field, for example `a source's name`); nothing is written, and the project stays open |
-| save: a working copy that changed since its import | `E_BAD_PARAMS`, `'<name>' changed in the working store since it was imported; the save was not written` |
+| record: a lone surrogate in a name, key, note or file name | `E_INTERNAL`, `could not record the change: <field> holds a character the file cannot store` (the field, for example `a source's name`); nothing is recorded, and the project stays open (T-166 B2) |
+| record: a working copy that changed since its import | `E_INTERNAL`, `could not record the change: '<name>' changed in the working store since it was imported, so it was not written` |
+| import: a snapshot whose cached bodies are over the source cap | `E_BAD_PARAMS`, `could not import '<source>': its data in the download cache is larger than a source may hold` |
+| open: a file row whose body the file does not hold | `'<name>' is damaged in table 'file_body': file <n> has no body in the file` |
 | import: a copy that fails (for example, a full disk) | `E_BAD_PARAMS`, `could not copy '<name>' into the project's working store: <reason>` |
 | import: an input whose extension is neither on the allow-list nor declared by its reader | `E_BAD_PARAMS`, `'<name>' is a type of file the project cannot hold, so it cannot be imported` |
 | import: two files beside one input of the same type | `E_BAD_PARAMS`, `two files beside '<name>' have the same type, so they cannot be imported` |

@@ -6,6 +6,7 @@ The file is only read."""
 from __future__ import annotations
 
 import hashlib
+import json
 import sqlite3
 from pathlib import Path
 
@@ -71,6 +72,37 @@ def test_the_migration_leaves_every_new_entity_column_null_on_every_phase1_row()
         migrated.close()
 
 
+def _phase1_view(conn: sqlite3.Connection, table: str, columns: list[str]) -> list:
+    """The rows of a Phase 1 table as the migrated file holds them, put back the Phase 1 way: T-166 B2 moved
+    a source's objects into `source_object` and each file's bytes into `file_body`, so these two tables are
+    read back with them. Each JSON text is compared by its value."""
+    if table == "source_dataset":
+        rows = []
+        for source_id, text in conn.execute("SELECT id, data FROM source_dataset"):
+            value = json.loads(text)
+            value["dataset"]["objects"] = [
+                json.loads(data)
+                for (data,) in conn.execute(
+                    "SELECT data FROM source_object WHERE source_id = ? ORDER BY rowid", (source_id,)
+                )
+            ]
+            rows.append((source_id, value))
+        return sorted(rows, key=repr)
+    if table == "source_file":
+        names = ", ".join(f"f.{column}" if column == "data" else f"s.{column}" for column in columns)
+        query = f"SELECT {names} FROM source_file s JOIN file_body f ON f.sha256 = s.body"
+        return sorted(conn.execute(query).fetchall(), key=repr)
+    return _rows(conn, table, columns)
+
+
+def _phase1_rows(conn: sqlite3.Connection, table: str, columns: list[str]) -> list:
+    """The rows of a Phase 1 table of the fixture itself, each JSON text read as its value."""
+    if table == "source_dataset":
+        rows = conn.execute("SELECT id, data FROM source_dataset").fetchall()
+        return sorted(((source_id, json.loads(text)) for source_id, text in rows), key=repr)
+    return _rows(conn, table, columns)
+
+
 def test_every_phase1_table_round_trips_equal_after_migration():
     original = _open_read_only(FIXTURE)
     migrated = _migrated()
@@ -79,7 +111,7 @@ def test_every_phase1_table_round_trips_equal_after_migration():
             columns = _columns(original, table)
             if table == "project":  # the schema version is what the migration moves
                 columns = [column for column in columns if column != "schema_version"]
-            assert _rows(original, table, columns) == _rows(migrated, table, columns), table
+            assert _phase1_rows(original, table, columns) == _phase1_view(migrated, table, columns), table
         assert migrated.execute("SELECT schema_version FROM project").fetchone() == (2,)
     finally:
         original.close()

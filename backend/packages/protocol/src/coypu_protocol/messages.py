@@ -1903,7 +1903,9 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
             "Remove one imported source from the project and return its id and kind. A terrain source gives "
             "a new terrain revision, an imagery source a new imagery revision, and the working copies that "
             "no other source uses are discarded. The project file on disk is unchanged until the next save, "
-            "so reopening without saving brings the source back. The project becomes unsaved."
+            "so reopening without saving brings the source back. The removal is one history entry: "
+            "`history.undo` brings the source back from the bodies the working copy keeps. The project "
+            "becomes unsaved."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=True,
@@ -1915,6 +1917,7 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
             ErrorCode.NO_PROJECT,
             ErrorCode.NOT_FOUND,
             ErrorCode.FORBIDDEN,
+            ErrorCode.BUSY,
         ),
     ),
     MethodSpec(
@@ -2748,32 +2751,43 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
         name="history.undo",
         summary=(
             "Undo the last applied entry: its before-images are written back to the working copy and the "
-            "rows it "
-            "touched are loaded into memory. Nothing is re-run. Refused with `E_BAD_PARAMS` when nothing is "
-            "applied, "
-            "or when the entry was not made by a command (an untracked change: an import, until its undo is "
-            "built). "
-            "The revision rises and `document.changed` is sent."
+            "rows it touched are loaded into memory. No command code runs; an undone import's source is "
+            "dropped, and a source a step brings back is put back as it was or read again from the bodies "
+            "the working copy keeps, never from the file it was imported from. Refused with `E_BAD_PARAMS` "
+            "when nothing is applied, or when the entry was not made by a command (an untracked change, such "
+            "as an import recorded by an earlier version). The revision rises and `document.changed` is sent."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=True,
         params=None,
         result=HistoryStepResult,
-        errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.BAD_PARAMS, ErrorCode.INTERNAL),
+        errors=(
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.INTERNAL,
+            ErrorCode.BUSY,
+        ),
     ),
     MethodSpec(
         name="history.redo",
         summary=(
             "Redo the next entry: its after-images are written to the working copy and loaded into memory. "
-            "Refused "
-            "with `E_BAD_PARAMS` when no entry is beyond the cursor. The revision rises and "
-            "`document.changed` is sent."
+            "A redone import's source comes back without its original file being read again. Refused with "
+            "`E_BAD_PARAMS` when no entry is beyond the cursor. The revision rises and `document.changed` is "
+            "sent."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=True,
         params=None,
         result=HistoryStepResult,
-        errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.BAD_PARAMS, ErrorCode.INTERNAL),
+        errors=(
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.INTERNAL,
+            ErrorCode.BUSY,
+        ),
     ),
     MethodSpec(
         name="variant.create",

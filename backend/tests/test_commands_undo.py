@@ -34,9 +34,11 @@ from test_context_changes import (  # the buildings helpers of the context tests
 from test_project_sources import isolated_providers  # noqa: F401 (the provider cache is private to the test)
 from test_provider_overpass import _cell_box, _inset_clip, _kralupy_cell, overpass  # noqa: F401 (fixtures)
 
-TABLES = ("entity", "blob", "source_dataset", "source_file", "variant")
+TABLES = ("entity", "blob", "source_dataset", "source_object", "source_file", "file_body", "variant")
 SPEC_KEY = "generic_bemu"
 NAMES = ("Alpha", "Bravo", "Charlie", "Delta", "Echo")
+IMPORT_ENTRIES = 2
+"""The entries of the imports that made `edit_file`: its terrain source and its Kralupy alignment."""
 
 
 @pytest.fixture
@@ -181,8 +183,13 @@ async def test_a_new_change_after_an_undo_drops_the_redo_entries(server_url, edi
 async def test_undo_at_the_start_and_redo_at_the_end_are_refused(server_url, edit_file):
     path, ids = edit_file
     async with _opened(server_url, path) as client:
+        for step in range(IMPORT_ENTRIES):  # the imports that made the file are commands too (T-166 B2)
+            await client.ok(f"u{step}", "history.undo")
         nothing, _ = await client.call("u", "history.undo")
         assert (nothing.type, nothing.error.code) == ("err", "E_BAD_PARAMS")
+        assert (await client.ok("h", "history.list"))["cursor"] == 0
+        for step in range(IMPORT_ENTRIES):
+            await client.ok(f"r{step}", "history.redo")
         await client.ok("c", "source.update", {"source_id": ids["source"], "name": "one"})
         nothing, _ = await client.call("r", "history.redo")
         assert (nothing.type, nothing.error.code) == ("err", "E_BAD_PARAMS")
@@ -223,6 +230,8 @@ async def test_500_random_commands_undos_and_redos_track_a_replay_model(server_u
                     states.append(now)
                     cursor += 1
             elif roll < 0.75:
+                if cursor == 0:  # the opened state: an undo now would undo the imports the commands address
+                    continue
                 reply, _ = await client.call(f"u{step}", "history.undo")
                 if cursor == 0:
                     assert reply.type == "err", f"step {step}: undo at the start"

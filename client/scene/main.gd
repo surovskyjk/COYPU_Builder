@@ -205,6 +205,7 @@ func _ready() -> void:
 
 	Backend.state_changed.connect(_on_backend_state_changed)
 	EventBus.alignments_changed.connect(_on_alignments_changed)
+	Origin.base_point_changed.connect(_on_base_point_changed)
 	EventBus.runs_changed.connect(_on_runs_changed)
 	EventBus.backend_error.connect(_on_backend_error)
 	_shell.run_chosen.connect(_on_run_chosen)
@@ -504,6 +505,16 @@ func _on_alignments_changed() -> void:
 		return
 	_corridor_alignment_id = alignment_id
 	_build_track_corridor(alignment_id)
+
+
+## The base point moved without a switch (T-166 B2: an own undo or redo of the import that set it). The corridor's tables are
+## relative to the old base point, so it is built again from a fresh table; the terrain and the context fields relist on the same
+## signal.
+func _on_base_point_changed(_easting: float, _northing: float, _height: float) -> void:
+	_corridor_alignment_id = ""
+	if Session.alignments().is_empty():
+		_corridor.clear()
+	_on_alignments_changed()
 
 
 func _build_track_corridor(alignment_id: String) -> void:

@@ -17,12 +17,12 @@ import requests
 from websockets.asyncio.client import connect
 
 from coypu_document import cache as provider_cache
-from coypu_document import coypub
-from coypu_document.store import MARKER, StoredFile
+from coypu_document.store import MARKER
 from coypu_io_gis import cuzk_atom
 from coypu_io_gis.providers import clip_to_query, is_snapshot, osm_overpass
 from coypu_io_gis.sources.registry import SourceProvider
 from coypu_model.sources import ProviderOrigin
+from coypu_server import handlers
 from fixtures.synthetic.project_wire import Client
 from test_project_sources import (  # noqa: F401 (fixtures: the local services and the loopback server)
     PROVIDER_PARAMS,
@@ -137,48 +137,41 @@ def _cache_copy(data: bytes, name: str = "features/one.gml") -> Path:
     return path
 
 
-def _embedded_copy(tmp_path: Path, data: bytes, recorded: bytes) -> StoredFile:
-    """A body of an open project: `data` on disk, under the digest of the bytes `recorded`."""
-    path = tmp_path / "store" / "body1.gml"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(data)
-    return StoredFile("body1.gml", hashlib.sha256(recorded).hexdigest(), len(data), None, path)
-
-
 _GOOD_BODY = b"<gml>good body</gml>"
 _DAMAGED_BODY = b"X" + _GOOD_BODY[1:]  # the same length, one byte changed
 
 
-def test_an_embedded_copy_that_does_not_match_its_digest_is_not_saved_and_the_cache_copy_is(
-    cache_root, tmp_path
-):
+# T-166 B2: a snapshot's bodies enter the working copy at its import (`handlers._with_snapshot_bodies`),
+# from the cache the import has just filled, and a save copies the working copy; it no longer picks bodies
+# itself. These tests hold the B1 guarantees of the save's picking (`coypub._snapshot_bodies`, removed) on
+# the import's.
+
+
+def test_a_cached_body_that_does_not_match_its_digest_is_not_kept(cache_root):
+    path = _cache_copy(_GOOD_BODY)
+    path.write_bytes(_DAMAGED_BODY)  # changed in the cache after it was recorded
+    assert handlers._cached_bodies(_origin_of(_GOOD_BODY), None, {}) is None
+
+
+def test_a_cached_body_that_matches_its_digest_is_kept_from_the_cache(cache_root):
     cached = _cache_copy(_GOOD_BODY)
-    embedded = _embedded_copy(tmp_path, _DAMAGED_BODY, recorded=_GOOD_BODY)
-    (body,) = coypub._snapshot_bodies("snapshot", _origin_of(_GOOD_BODY), (embedded,), (".gml",))
+    files, _fetched_at = handlers._cached_bodies(_origin_of(_GOOD_BODY), None, {})
+    (body,) = files
     assert body.path == cached
+    assert body.sha256 == hashlib.sha256(_GOOD_BODY).hexdigest()
     assert body.path.read_bytes() == _GOOD_BODY
 
 
-def test_a_matching_embedded_copy_is_saved_before_the_cache_is_consulted(cache_root, tmp_path):
+def test_a_body_the_cache_does_not_hold_is_not_kept(cache_root):
+    _cache_copy(_DAMAGED_BODY)
+    assert handlers._cached_bodies(_origin_of(_GOOD_BODY), None, {}) is None
+
+
+def test_a_snapshot_over_the_project_cap_is_refused_before_anything_is_kept(cache_root, monkeypatch):
     _cache_copy(_GOOD_BODY)
-    embedded = _embedded_copy(tmp_path, _GOOD_BODY, recorded=_GOOD_BODY)
-    (body,) = coypub._snapshot_bodies("snapshot", _origin_of(_GOOD_BODY), (embedded,), (".gml",))
-    assert body.path == embedded.path
-
-
-def test_a_body_in_neither_place_fails_the_save_and_names_the_source(cache_root, tmp_path):
-    embedded = _embedded_copy(tmp_path, _DAMAGED_BODY, recorded=_GOOD_BODY)
-    with pytest.raises(coypub.ProjectFileError) as caught:
-        coypub._snapshot_bodies("snapshot", _origin_of(_GOOD_BODY), (embedded,), (".gml",))
-    assert str(caught.value).startswith("could not save: 'snapshot' has body 1 in neither")
-
-
-def test_a_snapshot_over_the_project_cap_is_refused_by_the_save_itself(cache_root, tmp_path, monkeypatch):
     monkeypatch.setattr("coypu_document.store.MAX_SOURCE_BYTES", 1)
-    embedded = _embedded_copy(tmp_path, _GOOD_BODY, recorded=_GOOD_BODY)
-    with pytest.raises(coypub.ProjectFileError) as caught:
-        coypub._snapshot_bodies("snapshot", _origin_of(_GOOD_BODY), (embedded,), (".gml",))
-    assert str(caught.value).startswith("could not save: ")
+    with pytest.raises(handlers._CachedTooLarge):
+        handlers._cached_bodies(_origin_of(_GOOD_BODY), None, {})
 
 
 # --- snapshot save and open ----------------------------------------------------------------------------
@@ -242,44 +235,42 @@ async def test_a_snapshot_opens_after_the_provider_cache_is_gone(
         assert after["objects"] == before["objects"]
 
 
-async def test_saving_a_snapshot_whose_cached_body_is_missing_fails_and_names_the_source(
+def _saved_bodies(path: Path) -> list[tuple[str, str, bytes]]:
+    """Each file row of the saved file: its recorded digest, its body key and the bytes kept under the key."""
+    with closing(sqlite3.connect(path)) as conn:
+        return conn.execute(
+            "SELECT s.sha256, s.body, f.data FROM source_file s JOIN file_body f ON f.sha256 = s.body"
+        ).fetchall()
+
+
+@pytest.mark.parametrize("change", ["deleted", "changed"])
+async def test_a_snapshot_saves_the_bodies_its_import_kept_whatever_the_cache_holds_later(
     server_url,
     buildings,
     tmp_path,  # noqa: F811 (fixtures)
+    change,
 ):
-    target = tmp_path / "missing.coypub"
+    """T-166 B2 (amendment item 3): the import keeps the bodies in the working copy, so a save no longer
+    reads the cache. Before B2 a save whose cached body was deleted or changed failed, naming the source
+    (T-156 A2); now it writes the bodies the import read, each under its recorded digest."""
+    target = tmp_path / f"{change}.coypub"
     _place_four(buildings)
     async with connect(server_url) as ws:
         client = Client(ws)
         await client.new_project()
-        imported = await client.ok("i", "import.run", BUILDINGS_PARAMS)
+        await client.ok("i", "import.run", BUILDINGS_PARAMS)
         for entry in _cache("cuzk-buildings").entries().values():
-            _cache("cuzk-buildings").path(entry.file).unlink()
-        reply, _ = await client.call("s", "project.save", {"path": str(target)})
-        assert reply.type == "err", reply
-        assert reply.error.message.startswith("could not save: ")
-        assert "in neither the project file nor the provider cache" in reply.error.message
-        assert imported["name"] in reply.error.message
-        assert not target.exists()
-
-
-async def test_saving_a_snapshot_whose_cached_body_changed_fails_and_names_the_source(
-    server_url,
-    buildings,
-    tmp_path,  # noqa: F811 (fixtures)
-):
-    target = tmp_path / "changed.coypub"
-    _place_four(buildings)
-    async with connect(server_url) as ws:
-        client = Client(ws)
-        await client.new_project()
-        imported = await client.ok("i", "import.run", BUILDINGS_PARAMS)
-        for entry in _cache("cuzk-buildings").entries().values():
-            _cache("cuzk-buildings").path(entry.file).write_bytes(b"<changed/>")
-        reply, _ = await client.call("s", "project.save", {"path": str(target)})
-        assert reply.type == "err", reply
-        assert imported["name"] in reply.error.message
-        assert not target.exists()
+            path = _cache("cuzk-buildings").path(entry.file)
+            if change == "deleted":
+                path.unlink()
+            else:
+                path.write_bytes(b"<changed/>")
+        await client.ok("s", "project.save", {"path": str(target)})
+    bodies = _saved_bodies(target)
+    assert bodies
+    for recorded, key, data in bodies:
+        assert key == recorded == hashlib.sha256(data).hexdigest()
+        assert data != b"<changed/>"
 
 
 async def test_a_snapshot_opened_with_its_cache_gone_saves_again_and_reopens_with_no_request(
@@ -345,13 +336,14 @@ async def test_a_body_whose_bytes_do_not_match_its_digest_leaves_only_its_source
         await client.ok("s", "project.save", {"path": str(target)})
         await client.ok("n", "project.new", {})
         offline(_no_request())
-        with closing(sqlite3.connect(target)) as conn:
-            rowid, data = conn.execute(
-                "SELECT rowid, data FROM source_file ORDER BY rowid LIMIT 1"
+        with closing(sqlite3.connect(target)) as conn:  # schema 2 keeps the bytes in `file_body` (T-166 B2)
+            key, data = conn.execute(
+                "SELECT f.sha256, f.data FROM file_body f JOIN source_file s ON f.sha256 = s.body "
+                "ORDER BY s.rowid LIMIT 1"
             ).fetchone()
             flipped = bytearray(data)
             flipped[0] ^= 0x01
-            conn.execute("UPDATE source_file SET data = ? WHERE rowid = ?", (bytes(flipped), rowid))
+            conn.execute("UPDATE file_body SET data = ? WHERE sha256 = ?", (bytes(flipped), key))
             conn.commit()
         opened = await client.ok("o", "project.open", {"path": str(target)})
         assert len(opened["warnings"]) == 1

@@ -1,12 +1,24 @@
-"""The change-set recorder (ADR 0013 §1 and §2, T-166 B1).
+"""The change-set recorder (ADR 0013 §1 and §2, T-166 B1 and B2).
 
-A command names the row groups it touches, as keys. A group is one entity with its blobs (`("entity", id)`),
-or
-one source's record (`("source", id)`). Before a commit the recorder reads each group's rows from the working
-copy, which still holds the state before the command, and serialises the group from the in-memory document,
-which the command has changed. A group whose rows did not change is left out, so a command that changes
-nothing
-writes no history.
+A command names the row groups it touches, as keys. A group is one of:
+
+- `("entity", id)`: an entity row (an alignment, a run, a trainset, the stops, an object override, or a
+  design row, which names a variant: an alignment design is one, T-167 and T-173);
+- `("variant", id)` and `("stage", id)`: one variant row and one construction stage row (T-167);
+- `("source", id)`: a source's header row: its record without its objects, with its settings, report
+  and flags;
+- `("source_objects", id)`: a source's object rows;
+- `("source_files", id)`: a source's file rows, whose bytes are in `file_body` by their digest;
+- `("project", "")`: the project's coordinate system and base point.
+
+Before a commit the recorder reads each group's rows from the working copy, which still holds the state
+before the command, and serialises the group from the in-memory document, which the command has changed. A
+group whose rows did not change is left out, so a command that changes nothing writes no history.
+
+A change set never copies a blob or a file body (ADR 0013 §1): an array or a body is named by its
+content, and the change keeps only the names. The bytes the after-image names are written beside the change,
+with `INSERT OR IGNORE` for arrays and once per digest for bodies (`write_side_channel`), so a redo finds
+them and an undo needs none.
 
 Undo writes the before-images back and redo the after-images, both through `apply`. No command code runs.
 """
@@ -19,25 +31,35 @@ from dataclasses import dataclass
 
 from coypu_document import coypub, history, migrations
 from coypu_document.coypub import ProjectDocument, RowImage
+from coypu_document.store import StoredFile
 
 RowKey = tuple[str, str]
-"""A row group: `("entity", id)` or `("source", id)`."""
+"""A row group: `(group, id)`. The project row's id is `PROJECT_KEY`."""
 
 ENTITY = "entity"
 SOURCE = "source"
+SOURCE_OBJECTS = "source_objects"
+SOURCE_FILES = "source_files"
+PROJECT = "project"
+PROJECT_KEY = ""
 VARIANT = "variant"
 STAGE = "stage"
+BLOB_TABLE = "blob"
 ENTITY_EXTRA_COLUMNS: tuple[str, ...] = tuple(column.split()[0] for column in migrations.ENTITY_COLUMNS)
 """The entity columns the document does not model (ADR 0014 §4), by name."""
 
 
 @dataclass(frozen=True)
 class Change:
-    """One row group's change: the images before and after the command (or undo)."""
+    """One row group's change: the images before and after the command (or undo). `blobs` are the arrays
+    the after-image names, and `bodies` the file bodies its files name: both are written beside the change
+    on a commit and are not part of it."""
 
     key: RowKey
     before: tuple[RowImage, ...]
     after: tuple[RowImage, ...]
+    blobs: tuple[RowImage, ...] = ()
+    bodies: tuple[StoredFile, ...] = ()
 
 
 def key_text(key: RowKey) -> str:
@@ -49,37 +71,46 @@ def key_of(text: str) -> RowKey:
     return group, identity
 
 
-def _scope(key: RowKey) -> list[tuple[str, str, tuple[object, ...]]]:
-    """The tables and the rows of each table that belong to `key`: (table, where clause, parameters)."""
+def _scope(key: RowKey) -> tuple[str, str, tuple[object, ...]] | None:
+    """The table, the where clause and the parameters of the rows of `key`; None for the project row, which is
+    updated in place (its schema and counters are not part of any change)."""
     group, identity = key
     if group == ENTITY:
-        prefix = f"{identity}/"  # an entity's arrays are keyed under its id and a slash (codec prefix)
-        upper = prefix[:-1] + chr(ord(prefix[-1]) + 1)
-        return [
-            ("entity", "id = ?", (identity,)),
-            ("blob", "id >= ? AND id < ?", (prefix, upper)),
-        ]
+        return "entity", "id = ?", (identity,)
     if group == SOURCE:
-        return [("source_dataset", "id = ?", (identity,))]
+        return "source_dataset", "id = ?", (identity,)
+    if group == SOURCE_OBJECTS:
+        return "source_object", "source_id = ?", (identity,)
+    if group == SOURCE_FILES:
+        return "source_file", "source_id = ?", (identity,)
+    if group == PROJECT:
+        return None
     if group == VARIANT:
-        return [("variant", "id = ?", (identity,))]
+        return "variant", "id = ?", (identity,)
     if group == STAGE:
-        return [("stage", "id = ?", (identity,))]
+        return "stage", "id = ?", (identity,)
     raise ValueError(f"no row group '{group}'")
 
 
+_ORDER = {"source_object": " ORDER BY rowid", "source_file": " ORDER BY ordinal"}
+
+
 def read_rows(conn: sqlite3.Connection, key: RowKey) -> tuple[RowImage, ...]:
-    """The rows of `key` as the working copy holds them now, with every column."""
-    images: list[RowImage] = []
-    for table, where, params in _scope(key):
-        cursor = conn.execute(f"SELECT * FROM {table} WHERE {where}", params)
-        columns = tuple(column[0] for column in cursor.description)
-        images.extend((table, columns, tuple(row)) for row in cursor.fetchall())
-    return tuple(images)
+    """The rows of `key` as the working copy holds them now, with every column (the project's two place
+    columns)."""
+    scope = _scope(key)
+    if scope is None:
+        crs, base_point = conn.execute("SELECT crs, base_point FROM project").fetchone()
+        return (("project", ("crs", "base_point"), (crs, base_point)),)
+    table, where, params = scope
+    cursor = conn.execute(f"SELECT * FROM {table} WHERE {where}{_ORDER.get(table, '')}", params)
+    columns = tuple(column[0] for column in cursor.description)
+    return tuple((table, columns, tuple(row)) for row in cursor.fetchall())
 
 
 def key_images(document: ProjectDocument, key: RowKey) -> tuple[RowImage, ...]:
-    """The rows of `key` as the in-memory `document` holds them: empty when the document has no such row."""
+    """The rows of `key` as the in-memory `document` holds them: empty when the document has no such row. Its
+    arrays and bodies are in the images as blob rows and as the files, respectively (see `make_changes`)."""
     group, identity = key
     if group == ENTITY:
         if identity in document.design:
@@ -92,11 +123,23 @@ def key_images(document: ProjectDocument, key: RowKey) -> tuple[RowImage, ...]:
             return tuple(coypub.run_images(identity, document.runs[identity]))
         if identity in document.overrides:
             return tuple(coypub.override_images(identity, document.overrides[identity]))
+        if identity == coypub.STOPS_ROW_ID:
+            return tuple(coypub.stops_images(document.stops))
         return ()
     if group == SOURCE:
         if identity in document.sources:
             return tuple(coypub.source_images(identity, document.sources[identity]))
         return ()
+    if group == SOURCE_OBJECTS:
+        if identity in document.sources:
+            return tuple(coypub.source_object_images(identity, document.sources[identity].dataset))
+        return ()
+    if group == SOURCE_FILES:
+        if identity in document.sources:
+            return tuple(coypub.source_file_images(identity, document.sources[identity].files))
+        return ()
+    if group == PROJECT:
+        return (coypub.place_image(document),)
     if group == VARIANT:
         return tuple(image for image in coypub.variant_images(document) if image[2][0] == identity)
     if group == STAGE:
@@ -143,35 +186,80 @@ def carry_entity_columns(before: tuple[RowImage, ...], after: tuple[RowImage, ..
     return tuple(images)
 
 
+def _in_document_order(document: ProjectDocument, keys: Iterable[RowKey]) -> list[RowKey]:
+    """`keys` in the order the document holds their rows; a key the document does not hold (a row the change
+    deletes) comes last, by its text."""
+    rank: dict[RowKey, int] = {}
+    held = (
+        *((VARIANT, variant.id) for variant in document.variants),
+        *((SOURCE, source_id) for source_id in document.sources),
+        *((ENTITY, identity) for identity in document.alignments),
+        *((ENTITY, identity) for identity in document.trainsets),
+        *((ENTITY, identity) for identity in document.runs),
+        *((ENTITY, identity) for identity in document.overrides),
+        *((ENTITY, identity) for identity in document.design),
+    )
+    for position, key in enumerate(held):
+        rank.setdefault(key, position)
+    return sorted(set(keys), key=lambda key: (rank.get(key, len(rank)), key))
+
+
 def make_changes(
     conn: sqlite3.Connection, document: ProjectDocument, keys: Iterable[RowKey]
 ) -> tuple[Change, ...]:
     """The changes of the groups in `keys` between the working copy and `document`. A group that is the same
-    before and after is left out."""
+    before and after is left out. The blob rows and the file bodies of a changed group are kept beside it.
+    The changes come in the document's order, so the rows a commit inserts keep the order memory has, and a
+    reopen lists them as the session did (T-166 B2: an import inserts many rows in one commit)."""
     changes: list[Change] = []
-    for key in sorted(set(keys)):
+    for key in _in_document_order(document, keys):
         before = read_rows(conn, key)
-        after = carry_entity_columns(before, key_images(document, key))
-        if _differs(before, after):
-            changes.append(Change(key, before, after))
+        images = key_images(document, key)
+        if key[0] == ENTITY:
+            images = carry_entity_columns(before, images)
+        after = tuple(image for image in images if image[0] != BLOB_TABLE)
+        blobs = tuple(image for image in images if image[0] == BLOB_TABLE)
+        if not _differs(before, after):
+            continue
+        bodies: tuple[StoredFile, ...] = ()
+        if key[0] == SOURCE_FILES and key[1] in document.sources:
+            bodies = tuple(document.sources[key[1]].files)
+        changes.append(Change(key, before, after, blobs, bodies))
     return tuple(changes)
 
 
-def apply(conn: sqlite3.Connection, key: RowKey, images: tuple[RowImage, ...]) -> None:
-    """Make the rows of `key` exactly `images`: delete the group's rows, then insert the images."""
-    apply_all(conn, [(key, images)])
+def write_side_channel(conn: sqlite3.Connection, changes: Iterable[Change]) -> None:
+    """Writes beside a commit the arrays and the file bodies its after-images name (T-166 B2). Each array
+    is written once, by its content; each body once, by its digest. Undo and redo write nothing: the names
+    they apply were written by the commit that made them."""
+    for change in changes:
+        coypub.emit_rows(conn, change.blobs)
+        for file in change.bodies:
+            coypub.write_body(conn, file, working=True)
 
 
 def apply_all(conn: sqlite3.Connection, groups: Iterable[tuple[RowKey, tuple[RowImage, ...]]]) -> None:
-    """Make the rows of every group exactly its images. All the groups are deleted before any image is
-    inserted, so a set of rows that swap a unique value (the one preferred variant, ADR 0014 §4) applies in
-    any order."""
-    pairs = list(groups)
-    for key, _ in pairs:
-        for table, where, params in _scope(key):
+    """Make the rows of each key exactly its images. Every group's rows are deleted before any image is
+    inserted, so a unique index that spans groups holds while a step moves a value from one group to another
+    (the one preferred variant, ADR 0014 §4, swaps between two variant rows). The project row takes its place
+    columns in place, and keeps the rest."""
+    groups = list(groups)
+    for key, _images in groups:
+        scope = _scope(key)
+        if scope is not None:
+            table, where, params = scope
             conn.execute(f"DELETE FROM {table} WHERE {where}", params)
-    for _, images in pairs:
-        coypub.emit_rows(conn, images)
+    for key, images in groups:
+        if _scope(key) is None:
+            for _table, _columns, values in images:
+                conn.execute("UPDATE project SET crs = ?, base_point = ?", values)
+        else:
+            coypub.emit_rows(conn, images)
+
+
+def apply(conn: sqlite3.Connection, key: RowKey, images: tuple[RowImage, ...]) -> None:
+    """Make the rows of one group exactly `images` (`apply_all` of one group)."""
+    apply_all(conn, ((key, images),))
 
 
 def encode(changes: tuple[Change, ...]) -> str:

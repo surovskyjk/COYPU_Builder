@@ -9,6 +9,7 @@ rebuild happens on a save.
 
 from __future__ import annotations
 
+import re
 import sqlite3
 import uuid
 from pathlib import Path
@@ -17,8 +18,19 @@ from coypu_document import coypub, history, migrations
 from coypu_document.coypub import ProjectDocument, ProjectFileError
 
 WORKING_FILE = "working.coypub"
-DATA_TABLES = ("project", "variant", "stage", "entity", "blob", "source_dataset", "source_file")
-"""The tables a full rewrite clears and writes again. The `history` table is kept (see `write_all`)."""
+DATA_TABLES = ("project", "variant", "stage", "entity", "source_dataset", "source_object", "source_file")
+"""The tables a full rewrite clears and writes again. The `history` table is kept (see `write_all`), and
+so are `blob` and `file_body`: they are named by content, and a history entry may still name them (T-166
+B2)."""
+_NAME = re.compile(r"[A-Za-z0-9:/_.\-]+")
+"""A name a row or a change set holds: an array's `arr:` id, a legacy array id, or a file's digest."""
+_NAMED_TEXTS = (
+    "SELECT data FROM entity",
+    "SELECT data FROM source_dataset",
+    "SELECT data FROM source_object",
+    "SELECT change_set FROM history",
+)
+"""Where the names of the arrays and bodies live: rows, and the change sets of the journal (T-166 B2)."""
 
 
 def _source_uri(path: Path) -> str:
@@ -106,7 +118,7 @@ class WorkingCopy:
     ) -> None:
         """Make the working copy hold `document` in full, in one transaction. The `history` table is kept, and
         `entry` (when given) is appended after the entries up to `drop_after` are dropped. Used when a change
-        was not made by a command, and to write a legacy source's bodies on save."""
+        was not made by a command, and to write a legacy source's bodies when it opens."""
         conn.execute("BEGIN IMMEDIATE")
         try:
             for table in DATA_TABLES:
@@ -128,6 +140,7 @@ class WorkingCopy:
         removes
         the temporary file and leaves `target` as it was (ADR 0014 §2)."""
         temporary = target.with_name(f"{target.name}.tmp-{uuid.uuid4().hex[:12]}")
+        self.sweep()
         try:
             copy_working_to(self.path, temporary)
             _set_journal_mode(
@@ -145,6 +158,42 @@ class WorkingCopy:
         except BaseException:
             coypub.remove_leftovers(temporary)
             raise
+
+    def sweep(self) -> None:
+        """Save's sweep (T-166 B2): deletes each array and file body that no row and no history entry names. A
+        name is any token of a row's JSON, of a change set, or a source file's body key; a token that names
+        nothing keeps nothing, so the sweep never deletes a name it has read."""
+        conn = sqlite3.connect(self.path, isolation_level=None)
+        try:
+            named: set[str] = set()
+            for sql in _NAMED_TEXTS:
+                for (text,) in conn.execute(sql):
+                    named.update(_NAME.findall(text))
+            named.update(key for (key,) in conn.execute("SELECT body FROM source_file"))
+            # a nested object stored as a blob of its own (`codec.DOC_KEY`) names more blobs inside it
+            documents = {blob_id for (blob_id,) in conn.execute("SELECT id FROM blob WHERE dtype = '|u1'")}
+            pending = documents & named
+            while pending:
+                scanned = pending
+                for blob_id in scanned:
+                    (data,) = conn.execute("SELECT data FROM blob WHERE id = ?", (blob_id,)).fetchone()
+                    named.update(_NAME.findall(bytes(data).decode("utf-8", errors="ignore")))
+                documents -= scanned
+                pending = documents & named
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                conn.execute("CREATE TEMP TABLE IF NOT EXISTS named (id TEXT PRIMARY KEY)")
+                conn.execute("DELETE FROM named")
+                conn.executemany("INSERT OR IGNORE INTO named (id) VALUES (?)", ((name,) for name in named))
+                conn.execute("DELETE FROM blob WHERE id NOT IN (SELECT id FROM named)")
+                conn.execute("DELETE FROM file_body WHERE sha256 NOT IN (SELECT id FROM named)")
+                conn.execute("COMMIT")
+            except BaseException:
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK")
+                raise
+        finally:
+            conn.close()
 
 
 def copy_working_to(source: Path, target: Path) -> None:

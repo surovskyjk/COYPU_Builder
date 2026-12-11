@@ -5,8 +5,8 @@ is the sequence number of the last applied entry (0 when none is applied). Undo 
 forward, and a new change deletes every entry beyond the cursor first.
 
 A `change_set` holds, per row group, the before- and after-images the recorder wrote (see `recorder`). An
-entry whose change set names no images is untracked: a change made outside the commands, such as an import,
-which can be seen in the list but not undone.
+entry whose change set names no images is untracked: a change made outside the commands, such as an import
+journalled before T-166 B2 made imports commands, which can be seen in the list but not undone.
 """
 
 from __future__ import annotations

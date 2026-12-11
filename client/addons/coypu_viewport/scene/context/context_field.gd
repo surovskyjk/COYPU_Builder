@@ -176,6 +176,7 @@ func _ready() -> void:
 	_picker.setup(self)
 	add_child(_picker)
 	EventBus.project_changed.connect(relist)
+	Origin.base_point_changed.connect(_on_base_point_changed)  # a moved base point: placed again (T-166 B2)
 	EventBus.backend_state_changed.connect(_on_backend_state_changed)
 	EventBus.sources_changed.connect(_on_sources_changed)
 	EventBus.source_list_changed.connect(_on_source_list_changed)
@@ -772,3 +773,8 @@ static func _extent_of(value: Variant) -> Array:
 	if bounds.size() != 4:
 		return []
 	return [float(bounds[0]), float(bounds[1]), float(bounds[2]), float(bounds[3])]
+
+
+## The base point moved (T-166 B2): the tiles are placed against it, so the listing is read again.
+func _on_base_point_changed(_easting: float, _northing: float, _height: float) -> void:
+	relist()

@@ -16,6 +16,7 @@ from typing import Any
 import pytest
 from websockets.asyncio.client import connect
 
+from coypu_document import coypub, design_codec
 from coypu_server import handlers
 from coypu_server.app import serve
 from coypu_server.session import Session
@@ -470,3 +471,46 @@ async def test_deleting_a_design_detaches_its_run_and_undo_attaches_it_again(
     await client.ok("u", "history.undo")
     restored = (await _runs_by_id(client))[run_id]
     assert restored["alignment_id"] == design_id and restored["stale"] is False
+
+
+def _saved_run(path: Path, run_id: str) -> tuple[str | None, str | None] | None:
+    """The saved run's design (its `parent`) and `attached_key`; None when the file holds no such run."""
+    stored = coypub.read_document(path).runs.get(run_id)
+    return None if stored is None else (stored.alignment_id, stored.attached_key)
+
+
+async def test_an_import_onto_a_design_is_one_entry_whose_undo_detaches_and_redo_reattaches_the_run(
+    edit_ipc, kralupy_project, tmp_path
+):
+    """T-173 with T-166 B2: `import.kinematics` onto a design is a recorded import, one history entry. Its
+    undo takes the run off the design (the run is gone), and its redo puts it back on the design with the
+    same `attached_key`, the design's content key, so the run is not stale."""
+    client, path, design_id = edit_ipc
+    design_json = await _design(client, design_id)
+    entries = len((await client.ok("h0", "history.list"))["entries"])
+    csv = _run_csv(kralupy_project.kinematics_run(0), tmp_path / "kralupy_run.csv")
+    imported = await client.ok("k", "import.kinematics", {"path": str(csv), "alignment_id": design_id})
+    run_id = imported["runs"][0]["run_id"]
+    listed = (await client.ok("h1", "history.list"))["entries"]
+    assert len(listed) == entries + 1
+    assert listed[-1]["label"] == "Import kinematics"
+
+    await client.ok("s0", "project.save", {"path": str(path)})
+    attached = _saved_run(path, run_id)
+    assert attached is not None
+    design = coypub.read_document(path).alignment_designs()[design_id].design
+    assert attached == (design_id, design_codec.design_key(design))
+
+    await client.ok("u", "history.undo")
+    assert run_id not in await _runs_by_id(client)
+    await client.ok("s1", "project.save", {"path": str(path)})
+    assert _saved_run(path, run_id) is None
+
+    await client.ok("r", "history.redo")
+    redone = (await _runs_by_id(client))[run_id]
+    assert redone["alignment_id"] == design_id and redone["stale"] is False
+    await client.ok("s2", "project.save", {"path": str(path)})
+    assert _saved_run(path, run_id) == attached
+    # memory holds the key too: an edit of the design makes the redone run stale
+    await client.ok("e", "design.edit", {"design_id": design_id, "edit": _long_move(design_json, -5.0)})
+    assert (await _runs_by_id(client))[run_id]["stale"] is True

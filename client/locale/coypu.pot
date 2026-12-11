@@ -40,7 +40,7 @@ msgstr ""
 msgid " · surface model"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:525
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:526
 msgid " — %s more in Data sources"
 msgstr ""
 
@@ -68,7 +68,7 @@ msgstr ""
 msgid "%s %s"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:941
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:942
 msgid "%s %s %s %s too many tiles to list; %s"
 msgstr ""
 
@@ -110,7 +110,7 @@ msgstr[1] ""
 msgid "%s and %s more files"
 msgstr ""
 
-#: client/addons/coypu_core/core/session.gd:1285
+#: client/addons/coypu_core/core/session.gd:1302
 msgid "%s data of %s"
 msgstr ""
 
@@ -426,7 +426,7 @@ msgstr ""
 msgid "All alignments"
 msgstr ""
 
-#: client/addons/coypu_core/core/session.gd:973
+#: client/addons/coypu_core/core/session.gd:990
 msgid "An assistant changed the project."
 msgstr ""
 
@@ -438,7 +438,7 @@ msgstr ""
 msgid "An assistant opened %s."
 msgstr ""
 
-#: client/addons/coypu_core/core/session.gd:821 client/addons/coypu_core/core/session.gd:973
+#: client/addons/coypu_core/core/session.gd:828 client/addons/coypu_core/core/session.gd:990
 msgid "An assistant saved the project."
 msgstr ""
 
@@ -1066,7 +1066,7 @@ msgstr ""
 msgid "How the 3D view draws the scene. The panels and the ribbon do not change."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:103 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:68 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:47 client/addons/coypu_shell/ui/shell/ui_shell.gd:138 client/addons/coypu_viewport/scene/terrain/terrain_field.gd:937
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:103 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:68 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:47 client/addons/coypu_shell/ui/shell/ui_shell.gd:138 client/addons/coypu_viewport/scene/terrain/terrain_field.gd:938
 msgid "Imagery"
 msgstr ""
 
@@ -1918,7 +1918,7 @@ msgstr ""
 msgid "Temporal anti-aliasing"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:103 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:67 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:45 client/addons/coypu_shell/ui/shell/ui_shell.gd:138 client/addons/coypu_viewport/scene/terrain/terrain_field.gd:937
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:103 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:67 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:45 client/addons/coypu_shell/ui/shell/ui_shell.gd:138 client/addons/coypu_viewport/scene/terrain/terrain_field.gd:938
 msgid "Terrain"
 msgstr ""
 
@@ -2122,7 +2122,7 @@ msgstr ""
 msgid "The near band must be from 0 to 1000 m"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/context/context_field.gd:421
+#: client/addons/coypu_viewport/scene/context/context_field.gd:422
 msgid "The object is not in a loaded tile, so it cannot be selected yet."
 msgstr ""
 
@@ -2226,7 +2226,7 @@ msgstr ""
 msgid "This file declares no coordinate system — choose one"
 msgstr ""
 
-#: client/addons/coypu_core/core/session.gd:1355
+#: client/addons/coypu_core/core/session.gd:1372
 msgid "This project holds OpenStreetMap data (ODbL 1.0): if you share it, that part stays under the ODbL."
 msgstr ""
 
@@ -2334,7 +2334,7 @@ msgstr ""
 msgid "Unnamed source"
 msgstr ""
 
-#: client/addons/coypu_core/core/session.gd:79 client/addons/coypu_core/core/session.gd:214 client/addons/coypu_core/core/session.gd:217 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:319 client/addons/coypu_shell/ui/shell/project_files.gd:466 client/addons/coypu_shell/ui/shell/project_files.gd:654 client/addons/coypu_shell/ui/shell/ui_shell.gd:864
+#: client/addons/coypu_core/core/session.gd:79 client/addons/coypu_core/core/session.gd:221 client/addons/coypu_core/core/session.gd:224 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:319 client/addons/coypu_shell/ui/shell/project_files.gd:466 client/addons/coypu_shell/ui/shell/project_files.gd:654 client/addons/coypu_shell/ui/shell/ui_shell.gd:864
 msgid "Untitled"
 msgstr ""
 
@@ -2470,15 +2470,15 @@ msgstr ""
 msgid "e.g. CC BY 4.0"
 msgstr ""
 
-#: client/addons/coypu_core/core/session.gd:1293
+#: client/addons/coypu_core/core/session.gd:1310
 msgid "fetched at %s UTC"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:939
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:940
 msgid "has"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:939
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:940
 msgid "have"
 msgstr ""
 
@@ -2490,11 +2490,11 @@ msgstr ""
 msgid "hidden"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:938
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:939
 msgid "level"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:938
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:939
 msgid "levels"
 msgstr ""
 
@@ -2528,7 +2528,7 @@ msgstr[1] ""
 msgid "red = left curve · blue = right curve"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:940
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:941
 msgid "showing coarser levels."
 msgstr ""
 
@@ -2552,7 +2552,7 @@ msgstr ""
 msgid "the track"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:940
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:941
 msgid "those tiles show without imagery."
 msgstr ""
 

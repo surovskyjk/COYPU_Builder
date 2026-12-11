@@ -294,6 +294,9 @@ class ProjectState:
     working_copy_stale: bool = False
     # The working copy every command commits to (ADR 0014 §2): None only before the project has one.
     working: WorkingCopy | None = field(default=None, repr=False)
+    # The source entries an import, a removal, an undo or a redo replaced, newest last (T-166 B2): a step that
+    # brings one back takes it from here when its rows are the same, so it runs no reader. A cache, bounded.
+    retired_sources: list[SourceEntry] = field(default_factory=list, repr=False)
     # The project lock (ADR 0014 §3): this project's own lock when it is editable. When it is read-only,
     # `lock_holder` is the process that holds the file's lock.
     lock: HeldLock | None = field(default=None, repr=False)

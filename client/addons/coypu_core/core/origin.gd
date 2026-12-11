@@ -13,6 +13,8 @@ extends Node
 ## base_point] is for display only — round-tripping through it loses precision to the engine's
 ## single-precision [Vector3]; [method to_godot] and [method from_godot] never route through it.
 
+## The base point was set, moved or cleared. The scene listens (T-166 B2): everything the backend sent is relative to the
+## base point, so a node that shows it fetches it again in the new local frame. [method clear_base_point] emits (0, 0, 0).
 signal base_point_changed(easting: float, northing: float, height: float)
 
 var _has_base_point := false
@@ -29,8 +31,23 @@ func set_base_point(easting: float, northing: float, height: float) -> void:
 	base_point_changed.emit(easting, northing, height)
 
 
+## No base point: the backend then places everything against (0, 0, 0), and so does the mapping here (T-166 B2: an undo of the
+## import that set it).
+func clear_base_point() -> void:
+	_base_easting = 0.0
+	_base_northing = 0.0
+	_base_height = 0.0
+	_has_base_point = false
+	base_point_changed.emit(0.0, 0.0, 0.0)
+
+
 func has_base_point() -> bool:
 	return _has_base_point
+
+
+## Whether the base point is exactly (easting, northing, height): the mirror sets it only when it moves (T-166 B2).
+func is_at(easting: float, northing: float, height: float) -> bool:
+	return _has_base_point and _base_easting == easting and _base_northing == northing and _base_height == height
 
 
 ## (E0, N0, H0) for display. See the precision note above — use [method to_godot]/[method from_godot]

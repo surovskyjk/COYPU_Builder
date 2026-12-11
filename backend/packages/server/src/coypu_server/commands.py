@@ -1,40 +1,52 @@
-"""The command registry and engine (ADR 0013, T-166 B1).
+"""The command registry and engine (ADR 0013, T-166 B1 and B2).
 
 A command is a change to the document with a name (its IPC method), typed parameters, a label and an executor.
 The executor changes the session's in-memory project and returns its result with the row groups it touched.
-`run` then records the change in the working copy: the before-images are read from the working copy, which
-still holds the state before the command, the after-images are serialised from the changed memory, and both go
-to the history journal in one transaction, with the revision (ADR 0014 §2).
+`run` then records the change in the working copy: `commit` reads the before-images from the working
+copy, which still holds the state before the command, serialises the after-images from the changed memory,
+writes the arrays and file bodies they name beside them, and writes the history entry, all in one
+transaction (ADR 0014 §2).
 
-Undo and redo write the stored images and load the touched rows back into memory. No command code runs on
-either: the rows are decoded inside the same transaction, and memory takes them only after the commit, so a
-failed step leaves memory and the working copy as they were. A change that was not made by a command, such as
-an import (T-166 B2), is recorded as an untracked entry: the working copy is written in full, on a worker
-thread, and the entry can be seen but not undone. When that write fails, the working copy is stale: the next
-write, command or save writes memory in full first (`flush_working`).
+An import and a source removal are commands too (T-166 B2), but their executors are coroutines: their handlers
+change memory and call `record_async` with the row groups they touched, which commits on a worker thread.
+
+`group(label)` makes several commands one history entry, with one undo (T-166 B2): the commands inside run in
+memory, and their groups are recorded together when the block ends.
+
+Undo, redo and the restore after a failed commit are in `steps`: no command code runs on them.
+A change that was not made by a command and has no inverse is recorded as an untracked entry
+(`untracked_plan`): the working copy is written in full, on a worker thread, and the entry can be seen but
+not undone.
 """
 
 from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
+from contextlib import asynccontextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Any
 
-from coypu_document import coypub, design_tables, history, migrations, recorder
-from coypu_document.coypub import ProjectDocument, StageRecord, StoredAlignment, StoredRun, VariantRecord
-from coypu_document.design_tables import DesignRow
-from coypu_document.recorder import ENTITY, SOURCE, STAGE, VARIANT, Change, RowKey
+from coypu_document import coypub, history, recorder
+from coypu_document.coypub import ProjectDocument
+from coypu_document.recorder import (
+    ENTITY,
+    PROJECT,
+    SOURCE,
+    SOURCE_FILES,
+    SOURCE_OBJECTS,
+    STAGE,
+    VARIANT,
+    Change,
+    RowKey,
+)
 from coypu_document.working_copy import WorkingCopy
-from coypu_io_gis.catalogue import INSTALLED
-from coypu_kinematics.trainset_def import Trainset
-from coypu_model.context import ObjectOverride
-from coypu_model.sources import SourceKind
 from coypu_protocol.messages import ErrorCode
+from coypu_server import steps
 from coypu_server.errors import ProtocolError
-from coypu_server.session import AlignmentEntry, ProjectState, RunEntry, Session, next_generation
+from coypu_server.session import ProjectState, Session
 
 CommandOutcome = tuple[dict[str, Any], frozenset[RowKey]]
 """An executor's answer: the reply of the method, and the row groups it touched (ADR 0013 §1). A reply may
@@ -45,11 +57,12 @@ Executor = Callable[[Session, ProjectState, Any], CommandOutcome]
 """A command's executor: it changes the project and returns its outcome."""
 Snapshot = Callable[[ProjectState], ProjectDocument]
 """The document of a project as the writer sees it (`handlers._document_of`)."""
+Offload = Callable[..., Awaitable[Any]]
+"""Runs a blocking function on a worker thread and awaits it (`handlers._offload`, bound to the session)."""
 
 REQUEST_ORIGIN: ContextVar[str] = ContextVar("coypu_request_origin", default="app")
-"""Who sent the request being handled: `"mcp"` for an MCP connection, `"app"` otherwise. The journal records
-it
-(T-166 B1). The request's task sets it in `app._dispatch`."""
+"""Who sent the request being handled: `"mcp"` for an MCP connection, `"app"` otherwise. The journal
+records it (T-166 B1). The request's task sets it in `app._dispatch`."""
 
 UNTRACKED_LABELS = {
     "import.landxml": "Import LandXML",
@@ -58,7 +71,9 @@ UNTRACKED_LABELS = {
     "import.run": "Import a source",
     "source.remove": "Remove a source",
 }
-"""The label of an untracked change, by the method that made it (T-166 B1; imports are T-166 B2)."""
+"""The label of an untracked change, by the method that made it (T-166 B1). The imports and
+`source.remove` are commands since T-166 B2, so their labels are the commands' own; the table is kept for a
+method that is untracked, and for the entries of a file from T-166 B1."""
 
 
 @dataclass(frozen=True)
@@ -82,8 +97,15 @@ def command(name: str, params: type, label: Callable[[Any], str]) -> Callable[[E
     return register
 
 
+RECORDED_METHODS = frozenset(
+    {"import.landxml", "import.coypu", "import.kinematics", "import.run", "source.remove"}
+)
+"""The commands whose executor is a coroutine (T-166 B2): an import and a source removal. Their handlers
+change memory and record the groups they touched through `record_async`, so they are never untracked."""
+
+
 def is_command(method: str) -> bool:
-    return method in COMMANDS
+    return method in COMMANDS or method in RECORDED_METHODS
 
 
 @dataclass(frozen=True)
@@ -113,13 +135,21 @@ class DocumentChange:
 
 
 @dataclass(frozen=True)
-class UntrackedPlan:
-    """An untracked change ready to be written: its journal entry, the whole document, and the cursor it drops
-    entries beyond (T-166 B1). Built on the event loop, written on a worker thread."""
+class Plan:
+    """One history entry to record: the commands it names, its parameters and label, the groups it touches
+    and the document they are read from. `seq` and `revision` are the entry's position and the revision a
+    commit gives it."""
 
-    entry: history.Entry
+    names: tuple[str, ...]
+    params: str
+    label: str
+    origin: str
+    keys: frozenset[RowKey]
     document: ProjectDocument
-    drop_after: int
+    cursor: int
+    seq: int
+    revision: int
+    time: str
 
 
 def _mark(project: ProjectState) -> None:
@@ -152,6 +182,179 @@ def _working(project: ProjectState) -> WorkingCopy:
     return project.working
 
 
+def make_plan(
+    project: ProjectState,
+    *,
+    names: tuple[str, ...],
+    params: str,
+    label: str,
+    keys: frozenset[RowKey],
+    document: ProjectDocument,
+) -> Plan:
+    """The plan of one entry that changes `keys`, taken from the project's counters. The counters move
+    only when a commit writes the entry (`finish`)."""
+    cursor = project.history_cursor
+    return Plan(
+        names=names,
+        params=params,
+        label=label,
+        origin=REQUEST_ORIGIN.get(),
+        keys=keys,
+        document=document,
+        cursor=cursor,
+        seq=cursor + 1,
+        revision=project.revision + 1,
+        time=_now(),
+    )
+
+
+def commit(conn: sqlite3.Connection, plan: Plan) -> tuple[Change, ...]:
+    """Records the plan in one transaction on `conn`: the changed groups, the arrays and file bodies they
+    name, the entry, and the counters. Returns the changes; none (and no entry) when the groups did not
+    change. Blocking: it runs on the event loop for a command and on a worker thread for an import."""
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        changes = recorder.make_changes(conn, plan.document, plan.keys)
+        if changes:
+            recorder.write_side_channel(conn, changes)
+            # a new change after an undo drops the entries beyond the cursor
+            history.delete_after(conn, plan.cursor)
+            recorder.apply_all(conn, ((change.key, change.after) for change in changes))
+            history.append(
+                conn,
+                history.Entry(
+                    seq=plan.seq,
+                    command=",".join(plan.names),
+                    params=plan.params,
+                    label=plan.label,
+                    time=plan.time,
+                    origin=plan.origin,
+                    variant_id=None,
+                    change_set=recorder.encode(changes),
+                    revision=plan.revision,
+                ),
+            )
+            history.set_counters(conn, plan.revision, plan.seq)
+        conn.execute("COMMIT")
+    except BaseException:
+        if conn.in_transaction:
+            conn.execute("ROLLBACK")
+        raise
+    return changes
+
+
+def finish(session: Session, project: ProjectState, plan: Plan, changes: tuple[Change, ...]) -> None:
+    """After a commit that wrote `changes`: the counters move to the entry, and the project is unsaved.
+    Nothing moves when nothing was written."""
+    if not changes:
+        return
+    project.revision = plan.revision
+    project.history_cursor = plan.seq
+    project.cursor_revision = plan.revision
+    _mark(project)
+    session.pending_change = _describe(plan.revision, changes)
+
+
+def commit_blocking(working: WorkingCopy, plan: Plan) -> tuple[Change, ...]:
+    """Blocking, on a worker thread: `commit` on a connection of its own (sqlite connections do not cross
+    threads)."""
+    conn = working.connect()
+    try:
+        return commit(conn, plan)
+    finally:
+        conn.close()
+
+
+def mark_position(project: ProjectState) -> None:
+    _mark(project)
+
+
+def _restore(project: ProjectState, keys: Iterable[RowKey]) -> None:
+    """After a failed commit, memory takes the rows the working copy holds for `keys` back (T-166 B1, item
+    A2). If even that fails, memory and the working copy can differ, so the copy is marked stale and the next
+    write rewrites it from memory (never silently dropped)."""
+    try:
+        install = steps.restore_blocking(_working(project), steps.view_of(project), list(keys))
+        steps.apply_install(project, install)
+    except Exception:
+        project.working_copy_stale = True
+        project.dirty = True
+
+
+async def _restore_offloaded(project: ProjectState, keys: Iterable[RowKey], offload: Offload) -> None:
+    """`_restore` with the reads on a worker thread: a source it brings back may run its reader."""
+    try:
+        install = await offload(steps.restore_blocking, _working(project), steps.view_of(project), list(keys))
+        steps.apply_install(project, install)
+    except Exception:
+        project.working_copy_stale = True
+        project.dirty = True
+
+
+def _failure(project: ProjectState, exc: BaseException, document: ProjectDocument) -> ProtocolError:
+    """The refusal of a commit that failed, without the working copy's path (review decision 9). A text the
+    file cannot store is named by its field, never shown, as a save named it before T-166 B2 wrote each
+    change when it is made; a refusal of the writer's guards (`coypub`) is given without its save wording."""
+    if isinstance(exc, UnicodeEncodeError):
+        text = f"{coypub.unstorable_field(document)} holds a character the file cannot store"
+    else:
+        text = (str(exc) or type(exc).__name__).removeprefix("could not save: ")
+    if project.store is not None:
+        text = project.store.scrub(text)
+    return ProtocolError(ErrorCode.INTERNAL, f"could not record the change: {text[:300]}")
+
+
+def record(session: Session, project: ProjectState, plan: Plan) -> None:
+    """Commits `plan` on the event loop, with the session's own connection. A failure restores memory from the
+    working copy and raises (T-166 B1, item A2)."""
+    conn = _working(project).open()
+    try:
+        changes = commit(conn, plan)
+    except BaseException as exc:
+        _restore(project, plan.keys)
+        raise _failure(project, exc, plan.document) from exc
+    finish(session, project, plan, changes)
+
+
+async def record_offloaded(session: Session, project: ProjectState, plan: Plan, offload: Offload) -> None:
+    """Commits `plan` on a worker thread, with a connection of its own: an import's change writes its file
+    bodies. A failure restores memory from the working copy and raises, so the reply is an error and the
+    history does not move (T-166 B2)."""
+    working = _working(project)
+    try:
+        changes = await offload(commit_blocking, working, plan)
+    except Exception as exc:
+        await _restore_offloaded(project, plan.keys, offload)
+        raise _failure(project, exc, plan.document) from exc
+    finish(session, project, plan, changes)
+
+
+async def record_async(
+    session: Session,
+    project: ProjectState,
+    *,
+    name: str,
+    params: dict[str, Any] | None,
+    label: str,
+    keys: Iterable[RowKey],
+    snapshot: Snapshot,
+    offload: Offload,
+) -> None:
+    """Records a change a coroutine command made in memory (an import, a source removal: T-166 B2) as one
+    history entry, keyed by the row groups it touched. Inside `group`, the change joins the group's entry
+    instead."""
+    keys = frozenset(keys)
+    if not keys:
+        return
+    text = json.dumps(params or {}, sort_keys=True, ensure_ascii=False)
+    open_group = _OPEN_GROUP.get()
+    if open_group is not None:
+        open_group.add(name, text, keys, session, project, snapshot, offload)
+        return
+    plan = make_plan(project, names=(name,), params=text, label=label, keys=keys, document=snapshot(project))
+    await record_offloaded(session, project, plan, offload)
+
+
 def run(
     session: Session,
     project: ProjectState,
@@ -161,17 +364,27 @@ def run(
     snapshot: Snapshot,
 ) -> dict[str, Any]:
     """Execute `cmd` on the project and record what it changed. Returns the command's result. The caller has
-    settled a stale working copy first (`handlers.settle_working`)."""
-    working = _working(project)
+    settled a stale working copy first (`handlers.settle_working`). Inside `group`, the change joins the
+    group's entry instead."""
     result, keys = cmd.execute(session, project, req)
     spans: tuple[SpanChange, ...] = tuple(result.pop(SPANS_KEY, ()))
     if not keys:
         return result
-    conn = working.open()
-    changes = recorder.make_changes(conn, snapshot(project), keys)
-    if changes:
-        params = json.dumps(raw or {}, sort_keys=True, ensure_ascii=False)
-        _commit(session, project, conn, changes, command=cmd.name, params=params, label=cmd.label(req))
+    params = json.dumps(raw or {}, sort_keys=True, ensure_ascii=False)
+    group_open = _OPEN_GROUP.get()
+    if group_open is not None:
+        group_open.add(cmd.name, params, frozenset(keys), session, project, snapshot, None)
+        return result
+    plan = make_plan(
+        project,
+        names=(cmd.name,),
+        params=params,
+        label=cmd.label(req),
+        keys=frozenset(keys),
+        document=snapshot(project),
+    )
+    record(session, project, plan)
+    if project.revision == plan.revision:  # the commit wrote an entry
         if "revision" in result:
             result["revision"] = project.revision  # the reply names the revision the commit made
         if spans and session.pending_change is not None:
@@ -179,68 +392,86 @@ def run(
     return result
 
 
-def _commit(
-    session: Session,
-    project: ProjectState,
-    conn: sqlite3.Connection,
-    changes: tuple[Change, ...],
-    *,
-    command: str,
-    params: str,
-    label: str,
-) -> None:
-    """Write the after-images and one history entry in one transaction, and count the revision (ADR 0013 §1).
-    A failure rolls the transaction back and loads the file's rows into memory again, so the command's change
-    is not kept in memory either."""
-    cursor = project.history_cursor
-    revision = project.revision + 1
-    seq = cursor + 1
-    entry = history.Entry(
-        seq=seq,
-        command=command,
-        params=params,
-        label=label,
-        time=_now(),
-        origin=REQUEST_ORIGIN.get(),
-        variant_id=None,
-        change_set=recorder.encode(changes),
-        revision=revision,
+@dataclass
+class _Group:
+    """The commands of one `group` block: their groups and their names, recorded as one entry when it ends."""
+
+    label: str
+    names: list[str] = field(default_factory=list)
+    params: list[str] = field(default_factory=list)
+    keys: set[RowKey] = field(default_factory=set)
+    session: Session | None = None
+    project: ProjectState | None = None
+    snapshot: Snapshot | None = None
+    offload: Offload | None = None
+
+    def add(
+        self,
+        name: str,
+        params: str,
+        keys: frozenset[RowKey],
+        session: Session,
+        project: ProjectState,
+        snapshot: Snapshot,
+        offload: Offload | None,
+    ) -> None:
+        if self.project is not None and self.project is not project:
+            raise ProtocolError(ErrorCode.INTERNAL, "a group holds the commands of one project")
+        self.names.append(name)
+        self.params.append(params)
+        self.keys |= keys
+        self.session, self.project, self.snapshot = session, project, snapshot
+        self.offload = self.offload or offload
+
+
+_OPEN_GROUP: ContextVar[_Group | None] = ContextVar("coypu_command_group", default=None)
+
+
+@asynccontextmanager
+async def group(label: str) -> AsyncIterator[None]:
+    """Several commands as one history entry under `label`, with one undo (ADR 0013 §3, T-166 B2):
+    `async with commands.group(label): ...`.
+
+    The commands inside change memory as usual. When the block ends without an error, the groups they
+    touched are committed together, read once before and once after, so the entry's change set is the block's
+    whole change. An error in the block restores memory from the working copy, which still holds the state
+    before the block, and nothing is recorded. A group inside a group joins the outer one."""
+    if _OPEN_GROUP.get() is not None:
+        yield
+        return
+    open_group = _Group(label)
+    token = _OPEN_GROUP.set(open_group)
+    try:
+        yield
+    except BaseException:
+        _OPEN_GROUP.reset(token)
+        if open_group.project is not None and open_group.keys:
+            if open_group.offload is not None:
+                await _restore_offloaded(open_group.project, open_group.keys, open_group.offload)
+            else:
+                _restore(open_group.project, open_group.keys)
+        raise
+    _OPEN_GROUP.reset(token)
+    if open_group.project is None or not open_group.keys:
+        return
+    assert open_group.session is not None and open_group.snapshot is not None  # set with the project
+    plan = make_plan(
+        open_group.project,
+        names=tuple(dict.fromkeys(open_group.names)),
+        params=json.dumps(open_group.params, ensure_ascii=False),
+        label=open_group.label,
+        keys=frozenset(open_group.keys),
+        document=open_group.snapshot(open_group.project),
     )
-    conn.execute("BEGIN IMMEDIATE")
-    try:
-        history.delete_after(conn, cursor)  # a new change after an undo drops the entries beyond the cursor
-        recorder.apply_all(conn, [(change.key, change.after) for change in changes])
-        history.append(conn, entry)
-        history.set_counters(conn, revision, seq)
-        conn.execute("COMMIT")
-    except BaseException as exc:
-        if conn.in_transaction:
-            conn.execute("ROLLBACK")
-        _restore_memory(project, conn, [change.key for change in changes])
-        raise ProtocolError(ErrorCode.INTERNAL, f"could not record the change: {exc}") from exc
-    project.revision = revision
-    project.history_cursor = seq
-    project.cursor_revision = revision
-    _mark(project)
-    session.pending_change = _describe(revision, changes)
-
-
-def _restore_memory(project: ProjectState, conn: sqlite3.Connection, keys: list[RowKey]) -> None:
-    """After a failed commit, memory takes the file's rows back. If even that fails, memory and the working
-    copy
-    can differ, so the copy is marked stale: the next write rewrites it from memory (never silently
-    dropped)."""
-    try:
-        for key in keys:
-            _prepare_key(project, conn, key)()
-    except Exception:
-        project.working_copy_stale = True
-        project.dirty = True
+    if open_group.offload is not None:
+        await record_offloaded(open_group.session, open_group.project, plan, open_group.offload)
+    else:
+        record(open_group.session, open_group.project, plan)
 
 
 def untracked_plan(project: ProjectState, method: str, snapshot: Snapshot) -> UntrackedPlan:
-    """The untracked entry for a change that was not made by a command, and the document to write with it. The
-    journal's counters are not touched here: they move only once the write has succeeded
+    """The untracked entry for a change that was not made by a command, and the document to write with
+    it. The journal's counters are not touched here: they move only once the write has succeeded
     (`finish_untracked`)."""
     cursor = project.history_cursor
     revision = project.revision + 1
@@ -259,6 +490,16 @@ def untracked_plan(project: ProjectState, method: str, snapshot: Snapshot) -> Un
     # where the journal has it
     document = replace(snapshot(project), revision=revision, history_cursor=entry.seq)
     return UntrackedPlan(entry=entry, document=document, drop_after=cursor)
+
+
+@dataclass(frozen=True)
+class UntrackedPlan:
+    """An untracked change ready to be written: its journal entry, the whole document, and the cursor it drops
+    entries beyond (T-166 B1). Built on the event loop, written on a worker thread."""
+
+    entry: history.Entry
+    document: ProjectDocument
+    drop_after: int
 
 
 def write_untracked(working: WorkingCopy, plan: UntrackedPlan) -> None:
@@ -292,9 +533,8 @@ def finish_untracked(session: Session, project: ProjectState, plan: UntrackedPla
 
 def mark_stale(session: Session, project: ProjectState) -> None:
     """After a failed write of an untracked change: memory holds the change, the working copy does not, and
-    the
-    counters stay where they were (no gap). The project is unsaved; the copy is rewritten from memory before
-    anything else writes it."""
+    the counters stay where they were (no gap). The project is unsaved; the copy is rewritten from memory
+    before anything else writes it."""
     project.working_copy_stale = True
     project.dirty = True
     session.pending_change = DocumentChange(revision=project.revision, full=True)
@@ -320,39 +560,9 @@ def history_summaries(project: ProjectState) -> tuple[history.Summary, ...]:
         conn.close()
 
 
-def undo(session: Session, project: ProjectState) -> dict[str, Any]:
-    """Apply the current entry's before-images (ADR 0013 §4). Refused when nothing is applied, or when the
-    entry is untracked: the journal then stops there."""
-    cursor = project.history_cursor
-    if cursor == 0:
-        raise ProtocolError(ErrorCode.BAD_PARAMS, "there is nothing to undo")
-    entry = _entry(project, cursor)
-    if entry.untracked:
-        raise ProtocolError(
-            ErrorCode.BAD_PARAMS,
-            f"'{entry.label}' cannot be undone: it was not made by a command, "
-            "and undoing it is not supported yet",
-        )
-    changes = recorder.decode(entry.change_set)
-    position = revision_at(_working(project), cursor - 1)
-    _step(session, project, changes, side="before", cursor=cursor - 1, position_revision=position)
-    return _step_result(project)
-
-
-def redo(session: Session, project: ProjectState) -> dict[str, Any]:
-    """Re-apply the next entry's after-images."""
-    nxt = project.history_cursor + 1
-    if not _has_entry(project, nxt):
-        raise ProtocolError(ErrorCode.BAD_PARAMS, "there is nothing to redo")
-    entry = _entry(project, nxt)
-    if entry.untracked:
-        raise ProtocolError(ErrorCode.BAD_PARAMS, f"'{entry.label}' cannot be redone")
-    changes = recorder.decode(entry.change_set)
-    _step(session, project, changes, side="after", cursor=nxt, position_revision=entry.revision)
-    return _step_result(project)
-
-
-def _entry(project: ProjectState, seq: int) -> history.Entry:
+def entry_at(project: ProjectState, seq: int) -> history.Entry:
+    """The journal entry `seq`, read from the working copy; ProtocolError when the journal has no such
+    entry."""
     working = _working(project)
     conn = working.connect()
     try:
@@ -364,7 +574,7 @@ def _entry(project: ProjectState, seq: int) -> history.Entry:
     return entry
 
 
-def _has_entry(project: ProjectState, seq: int) -> bool:
+def has_entry(project: ProjectState, seq: int) -> bool:
     working = _working(project)
     conn = working.connect()
     try:
@@ -373,208 +583,10 @@ def _has_entry(project: ProjectState, seq: int) -> bool:
         conn.close()
 
 
-def _step(
-    session: Session,
-    project: ProjectState,
-    changes: tuple[Change, ...],
-    *,
-    side: str,
-    cursor: int,
-    position_revision: int,
-) -> None:
-    """Write one side of each change to the working copy, move the cursor and count the revision. The touched
-    rows are decoded inside the same transaction, before it commits, and memory takes them only after the
-    commit. A decode failure rolls the whole step back and leaves memory, the cursor and the copy as they
-    were. `position_revision` is the revision of the entry the cursor now points to."""
-    conn = _working(project).open()
-    revision = project.revision + 1
-    keys = [change.key for change in changes]
-    conn.execute("BEGIN IMMEDIATE")
-    try:
-        recorder.apply_all(
-            conn, [(change.key, change.before if side == "before" else change.after) for change in changes]
-        )
-        swaps = [_prepare_key(project, conn, key) for key in keys]
-        history.set_counters(conn, revision, cursor)
-        conn.execute("COMMIT")
-    except BaseException as exc:
-        if conn.in_transaction:
-            conn.execute("ROLLBACK")
-        raise ProtocolError(ErrorCode.INTERNAL, f"could not step the history: {exc}") from exc
-    for swap in swaps:
-        swap()
-    project.revision = revision
-    project.history_cursor = cursor
-    project.cursor_revision = position_revision
-    _mark(project)
-    session.pending_change = _describe(revision, changes)
-
-
-def _step_result(project: ProjectState) -> dict[str, Any]:
-    return {"revision": project.revision, "cursor": project.history_cursor}
-
-
-def load_key(project: ProjectState, conn: sqlite3.Connection, key: RowKey) -> None:
-    """Load one row group from the working copy into the in-memory project (ADR 0013 §2)."""
-    _prepare_key(project, conn, key)()
-
-
-def _prepare_key(project: ProjectState, conn: sqlite3.Connection, key: RowKey) -> Callable[[], None]:
-    """Decode one row group from the working copy and return the step that puts it into memory. Everything
-    that
-    can fail happens here; the returned step does not fail, so it can run after a commit."""
-    group, identity = key
-    if group == VARIANT:
-        record = coypub.read_variant(conn, identity)
-        if record is None:
-            return lambda: _drop_variant(project, identity)
-        return lambda: _put_variant(project, record)
-    if group == STAGE:
-        stage = coypub.read_stage(conn, identity)
-        if stage is None:
-            return lambda: _drop_stage(project, identity)
-        return lambda: _put_stage(project, stage)
-    if group == ENTITY:
-        design = design_tables.read_design_row(conn, identity)
-        if design is not None:
-            _check_design(design)
-            return lambda: _put_design(project, design)
-        row = coypub.read_entity(conn, identity)
-        if row is None:
-            return lambda: _drop_entity(project, identity)
-        kind, parent, text = row
-        blobs = coypub.read_blob_prefix(conn, project.name, f"{identity}/")
-        value = coypub.decode_entity(project.name, identity, kind, parent, text, blobs, project.sources)
-        _check_entity(project, value)
-        return lambda: _put_entity(project, identity, value)
-    if group == SOURCE:
-        row = conn.execute("SELECT data FROM source_dataset WHERE id = ?", (identity,)).fetchone()
-        entry = project.sources.get(identity)
-        if row is None or entry is None:
-            raise ProtocolError(ErrorCode.INTERNAL, "a change removed a source, which is not undoable yet")
-        stored = coypub.decode_source(project.name, identity, row[0], entry.files, INSTALLED)
-        return lambda: _apply_source(project, identity, stored)
-    raise ProtocolError(ErrorCode.INTERNAL, f"no row group '{group}'")
-
-
-def _check_design(row: DesignRow) -> None:
-    """An alignment design's row must decode (T-173): refused before any commit, so a step never fails after
-    it. The session decodes the row again when it serves the design, from the row it holds."""
-    if row.kind != migrations.ALIGNMENT_DESIGN_KIND:
-        return
-    try:
-        coypub.stored_design(row)
-    except ValueError as exc:
-        raise ProtocolError(ErrorCode.INTERNAL, f"design '{row.id}' does not decode: {exc}") from exc
-
-
-def _put_design(project: ProjectState, row: DesignRow) -> None:
-    project.design[row.id] = row
-
-
-def _drop_variant(project: ProjectState, identity: str) -> None:
-    project.variants = tuple(variant for variant in project.variants if variant.id != identity)
-
-
-def _put_variant(project: ProjectState, record: VariantRecord) -> None:
-    """Replace the variant with the same id in place, or append it: the order the session lists them in is
-    kept."""
-    if any(variant.id == record.id for variant in project.variants):
-        project.variants = tuple(
-            record if variant.id == record.id else variant for variant in project.variants
-        )
-    else:
-        project.variants = (*project.variants, record)
-
-
-def _drop_stage(project: ProjectState, identity: str) -> None:
-    project.stages = tuple(stage for stage in project.stages if stage.id != identity)
-
-
-def _put_stage(project: ProjectState, stage: StageRecord) -> None:
-    if any(item.id == stage.id for item in project.stages):
-        project.stages = tuple(stage if item.id == stage.id else item for item in project.stages)
-    else:
-        project.stages = (*project.stages, stage)
-
-
-def _drop_entity(project: ProjectState, identity: str) -> None:
-    if project.design.pop(identity, None) is not None:
-        project.decoded_designs.pop(identity, None)
-        project.evaluations.drop(identity)
-    project.alignments.pop(identity, None)
-    project.trainsets.pop(identity, None)
-    project.runs.pop(identity, None)
-    for entry in project.sources.values():
-        if identity in entry.overrides:
-            entry.overrides = {k: v for k, v in entry.overrides.items() if k != identity}
-            entry.generation = next_generation()
-
-
-def _check_entity(project: ProjectState, value: object) -> None:
-    """A decoded entity the memory can hold: refused before any commit, so a step never fails after it."""
-    if isinstance(value, StoredAlignment | Trainset | AlignmentEntry | StoredRun):
-        return
-    if isinstance(value, ObjectOverride) and value.source_id in project.sources:
-        return
-    raise ProtocolError(ErrorCode.INTERNAL, "a row decodes to a value this build does not hold")
-
-
-def _put_entity(project: ProjectState, identity: str, value: object) -> None:
-    if isinstance(value, StoredAlignment):
-        project.alignments[identity] = AlignmentEntry(
-            value.alignment, value.warnings, value.profile_idealised
-        )
-    elif isinstance(value, Trainset):
-        project.trainsets[identity] = value
-    elif isinstance(value, StoredRun):
-        project.runs[identity] = RunEntry(
-            value.run, value.source, value.alignment_id, value.trainset_id, value.attached_key
-        )
-    elif isinstance(value, ObjectOverride):
-        for entry in project.sources.values():
-            if identity in entry.overrides:
-                entry.overrides = {k: v for k, v in entry.overrides.items() if k != identity}
-                entry.generation = next_generation()
-        owner = project.sources[value.source_id]
-        owner.overrides = {**owner.overrides, identity: value}
-        owner.generation = next_generation()
-
-
-def _apply_source(project: ProjectState, source_id: str, stored: coypub.StoredSource) -> None:
-    """Load a source's stored record into its entry. The entry keeps its origin (the full paths of a file) and
-    its readers' results; only the record and the shown flag come from the file (T-166 B1)."""
-    entry = project.sources[source_id]
-    old_dataset, old_shown = entry.dataset, entry.shown
-    entry.dataset = replace(stored.dataset, origin=old_dataset.origin)
-    entry.shown = stored.shown
-    apply_source_fields(project, source_id, old_dataset, old_shown)
-
-
-def apply_source_fields(project: ProjectState, source_id: str, old_dataset: Any, old_shown: bool) -> None:
-    """The caches a source's record and shown flag feed, after the entry holds the new values (T-157). A
-    change
-    of the surface model or of the shown flag rebuilds the terrain; a change of the shown flag rebuilds the
-    imagery; an attribution change refreshes the attributions of a filled imagery cache. Shared by the source
-    command and by undo and redo, so both leave the same caches."""
-    entry = project.sources[source_id]
-    new_dataset = entry.dataset
-    surface_changed = old_dataset.settings.surface_model != new_dataset.settings.surface_model
-    shown_changed = old_shown != entry.shown
-    if (
-        new_dataset.attribution != old_dataset.attribution
-        and project.imagery.layers is not None
-        and source_id in project.imagery.attributions
-    ):
-        project.imagery.attributions[source_id] = new_dataset.attribution  # the filled cache, in place
-    if old_dataset.kind == SourceKind.TERRAIN and (surface_changed or shown_changed):
-        project.invalidate_terrain()
-    elif old_dataset.kind == SourceKind.IMAGERY and shown_changed:
-        project.invalidate_imagery()
-
-
 def _describe(revision: int, changes: tuple[Change, ...]) -> DocumentChange:
-    """What the changes did to the entities, for `document.changed` (contract item 5)."""
+    """What the changes did to the entities, for `document.changed` (contract item 5). A change to a
+    source's objects or files names the source, so its cached tiles follow; a change to the project's place, a
+    variant or a stage is not itemised (`full`), so the client re-places or reloads what it shows."""
     added: list[str] = []
     changed: list[str] = []
     removed: list[str] = []
@@ -582,18 +594,20 @@ def _describe(revision: int, changes: tuple[Change, ...]) -> DocumentChange:
     full = False
     for change in changes:
         group, identity = change.key
+        if group in (PROJECT, VARIANT, STAGE):
+            full = True  # the place, a variant or a stage is not an entity: the client reloads what it shows
+            continue
+        if group in (SOURCE, SOURCE_OBJECTS, SOURCE_FILES):
+            sources.append(identity)
+        if group == ENTITY:
+            parent = _parent_of(change.after) or _parent_of(change.before)
+            if parent is not None and _is_override(change):
+                sources.append(parent)
         if group not in (ENTITY, SOURCE):
-            full = True  # a variant or a stage is not an entity: the client reloads what it shows
             continue
         table = "entity" if group == ENTITY else "source_dataset"
         existed = any(image[0] == table for image in change.before)
         exists = any(image[0] == table for image in change.after)
-        if group == SOURCE:
-            sources.append(identity)
-        else:
-            parent = _parent_of(change.after) or _parent_of(change.before)
-            if parent is not None and _is_override(change):
-                sources.append(parent)
         if exists and not existed:
             added.append(identity)
         elif existed and not exists:
@@ -602,12 +616,16 @@ def _describe(revision: int, changes: tuple[Change, ...]) -> DocumentChange:
             changed.append(identity)
     return DocumentChange(
         revision=revision,
-        added=tuple(added),
-        changed=tuple(changed),
-        removed=tuple(removed),
+        added=tuple(dict.fromkeys(added)),
+        changed=tuple(dict.fromkeys(changed)),
+        removed=tuple(dict.fromkeys(removed)),
         sources=tuple(dict.fromkeys(sources)),
         full=full,
     )
+
+
+def describe(revision: int, changes: tuple[Change, ...]) -> DocumentChange:
+    return _describe(revision, changes)
 
 
 def _parent_of(images: tuple[recorder.RowImage, ...]) -> str | None:

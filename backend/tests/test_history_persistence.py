@@ -11,7 +11,7 @@ import time
 import pytest
 from websockets.asyncio.client import connect
 
-from coypu_document import coypub
+from coypu_document import coypub, history
 from coypu_document.store import StoredFile
 from coypu_document.working_copy import WorkingCopy
 from coypu_model.sources import FileOrigin
@@ -62,8 +62,17 @@ async def test_the_journal_and_its_cursor_survive_a_save_and_a_reopen(server_url
         assert all(entry["applied"] for entry in redone["entries"])
 
 
-async def test_an_undo_stops_at_an_import_entry(server_url, edit_file):  # noqa: F811
+async def test_an_undo_stops_at_an_untracked_entry(server_url, edit_file):  # noqa: F811
+    """An entry no command made (an import of a file from T-166 B1, before imports were commands) cannot be
+    undone, and the journal stops there. The imports of this version are commands: see test_import_undo."""
     path, ids = edit_file
+    holder = sqlite3.connect(path)
+    holder.execute(
+        "UPDATE history SET change_set = ? WHERE command = 'import.coypu'",
+        (history.untracked_change_set("import.coypu"),),
+    )
+    holder.commit()
+    holder.close()
     async with _opened(server_url, path) as client:
         await client.ok("c1", "source.update", {"source_id": ids["source"], "name": "one"})
         await client.ok("u1", "history.undo")  # undoes the one change: the cursor is now at the import
@@ -151,10 +160,10 @@ async def test_a_save_with_and_without_a_provider_snapshot_source_is_timed(
     kralupy_with_snapshot_file,  # noqa: F811 (fixture)
 ):
     """T-166 B1, item 7: the cost of a save of the same Kralupy project with a terrain source, with and
-    without an OSM snapshot source. A snapshot's bodies are not in the working copy, so a save that holds one
-    rewrites the working copy in full (`_keeps_bodies`). The medians of five saves are printed; nothing is
-    asserted but that each save succeeds (the budget is reported, not enforced, until Part B2 moves the
-    bodies)."""
+    without an OSM snapshot source. Since T-166 B2 a snapshot's bodies are in the working copy, so both saves
+    copy it as it is. The medians of five saves are printed; nothing is asserted but that each save succeeds
+    (the budget is enforced by the save test of a 100 MB project holding a provider source, in
+    `test_import_undo.py`)."""
     timings: dict[str, float] = {}
     for label, (path, _ids) in (
         ("without a snapshot", edit_file),

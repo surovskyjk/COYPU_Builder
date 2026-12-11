@@ -320,10 +320,11 @@ async def test_import_run_refuses_a_name_attribution_or_licence_with_a_lone_surr
         ("key", "an object's key"),
     ],
 )
-async def test_a_save_holding_a_lone_surrogate_names_the_field_writes_nothing_and_keeps_the_project_open(
+async def test_a_change_holding_a_lone_surrogate_names_the_field_records_nothing_and_keeps_the_project_open(
     server_url, buildings, tmp_path, monkeypatch, field, phrase
 ):
-    target = tmp_path / "surrogate.coypub"
+    """T-166 B2: each change is written when it is made, so the writer's refusal comes from the import's
+    commit, not from a later save. It names the field, records nothing and keeps the project open."""
     again = tmp_path / "surrogate-clean.coypub"
     _place_four(buildings)
     real_document_of = handlers._document_of
@@ -346,15 +347,17 @@ async def test_a_save_holding_a_lone_surrogate_names_the_field_writes_nothing_an
     async with connect(server_url) as ws:
         client = Client(ws)
         await client.new_project()
-        await client.ok("i", "import.run", BUILDINGS_PARAMS)
         monkeypatch.setattr(handlers, "_document_of", damaged)
-        reply, _ = await client.call("s", "project.save", {"path": str(target)})
+        reply, _ = await client.call("i", "import.run", BUILDINGS_PARAMS)
         assert reply.type == "err"
-        assert reply.error.message == f"could not save: {phrase} holds a character the file cannot store"
-        assert not target.exists()
-        assert not list(tmp_path.glob("surrogate.coypub.tmp-*"))
+        assert reply.error.message == (
+            f"could not record the change: {phrase} holds a character the file cannot store"
+        )
+        assert (await client.ok("l0", "source.list"))["sources"] == []  # nothing was kept
+        assert (await client.ok("h", "history.list"))["entries"] == []
         monkeypatch.setattr(handlers, "_document_of", real_document_of)
-        (listed,) = (await client.ok("l", "source.list"))["sources"]  # the project is still open
+        await client.ok("i2", "import.run", BUILDINGS_PARAMS)  # the project is still open
+        (listed,) = (await client.ok("l", "source.list"))["sources"]
         assert listed["available"] is True
         await client.ok("s2", "project.save", {"path": str(again)})
     assert again.exists()
@@ -370,13 +373,13 @@ async def test_a_save_holding_a_lone_surrogate_names_the_field_writes_nothing_an
         ("id", "is not stored under its own id"),
     ],
 )
-async def test_a_save_the_reader_would_refuse_writes_nothing(
+async def test_a_change_the_reader_would_refuse_records_nothing(
     server_url, buildings, tmp_path, monkeypatch, case, phrase
 ):
+    """T-166 B2: the writer's guards refuse the import's commit, so nothing reaches the working copy or a
+    later save, which then writes a file the reader opens."""
     target = tmp_path / "refused.coypub"
     _place_four(buildings)
-    if case == "digests":  # a snapshot's digests become body rows first, which refuses them at another guard
-        monkeypatch.setattr(coypub, "embed_provider_bodies", lambda document, is_snapshot, readers: document)
     real_document_of = handlers._document_of
 
     def damaged(project, name):
@@ -395,12 +398,14 @@ async def test_a_save_the_reader_would_refuse_writes_nothing(
     async with connect(server_url) as ws:
         client = Client(ws)
         await client.new_project()
-        await client.ok("i", "import.run", BUILDINGS_PARAMS)
         monkeypatch.setattr(handlers, "_document_of", damaged)
-        reply, _ = await client.call("s", "project.save", {"path": str(target)})
-    assert reply.type == "err"
-    assert phrase in reply.error.message
-    assert not target.exists()
+        reply, _ = await client.call("i", "import.run", BUILDINGS_PARAMS)
+        monkeypatch.setattr(handlers, "_document_of", real_document_of)
+        assert reply.type == "err"
+        assert phrase in reply.error.message
+        assert (await client.ok("l", "source.list"))["sources"] == []
+        await client.ok("s", "project.save", {"path": str(target)})
+        await client.ok("o", "project.open", {"path": str(target)})  # the saved file opens
 
 
 # --- a fetch time the reader cannot keep is null, and never fails an open or a save (item 4) ----------------

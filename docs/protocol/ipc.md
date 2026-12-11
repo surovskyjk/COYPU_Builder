@@ -612,7 +612,7 @@ Change one source's name, attribution, licence, surface-model flag or shown flag
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
-Remove one imported source from the project and return its id and kind. A terrain source gives a new terrain revision, an imagery source a new imagery revision, and the working copies that no other source uses are discarded. The project file on disk is unchanged until the next save, so reopening without saving brings the source back. The project becomes unsaved.
+Remove one imported source from the project and return its id and kind. A terrain source gives a new terrain revision, an imagery source a new imagery revision, and the working copies that no other source uses are discarded. The project file on disk is unchanged until the next save, so reopening without saving brings the source back. The removal is one history entry: `history.undo` brings the source back from the bodies the working copy keeps. The project becomes unsaved.
 
 **Params**
 
@@ -627,7 +627,7 @@ Remove one imported source from the project and return its id and kind. A terrai
 | `source_id` | `str` | required |
 | `kind` | `str` | required |
 
-**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_READ_ONLY`
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_BUSY`, `E_READ_ONLY`
 
 ### `source.changes`
 
@@ -1391,7 +1391,7 @@ None.
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
-Undo the last applied entry: its before-images are written back to the working copy and the rows it touched are loaded into memory. Nothing is re-run. Refused with `E_BAD_PARAMS` when nothing is applied, or when the entry was not made by a command (an untracked change: an import, until its undo is built). The revision rises and `document.changed` is sent.
+Undo the last applied entry: its before-images are written back to the working copy and the rows it touched are loaded into memory. No command code runs; an undone import's source is dropped, and a source a step brings back is put back as it was or read again from the bodies the working copy keeps, never from the file it was imported from. Refused with `E_BAD_PARAMS` when nothing is applied, or when the entry was not made by a command (an untracked change, such as an import recorded by an earlier version). The revision rises and `document.changed` is sent.
 
 **Params**
 
@@ -1404,13 +1404,13 @@ None.
 | `revision` | `int` | required |
 | `cursor` | `int` | required |
 
-**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_INTERNAL`, `E_READ_ONLY`
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_INTERNAL`, `E_BUSY`, `E_READ_ONLY`
 
 ### `history.redo`
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
-Redo the next entry: its after-images are written to the working copy and loaded into memory. Refused with `E_BAD_PARAMS` when no entry is beyond the cursor. The revision rises and `document.changed` is sent.
+Redo the next entry: its after-images are written to the working copy and loaded into memory. A redone import's source comes back without its original file being read again. Refused with `E_BAD_PARAMS` when no entry is beyond the cursor. The revision rises and `document.changed` is sent.
 
 **Params**
 
@@ -1423,7 +1423,7 @@ None.
 | `revision` | `int` | required |
 | `cursor` | `int` | required |
 
-**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_INTERNAL`, `E_READ_ONLY`
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_INTERNAL`, `E_BUSY`, `E_READ_ONLY`
 
 ### `variant.create`
 

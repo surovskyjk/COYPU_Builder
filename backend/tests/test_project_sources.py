@@ -494,10 +494,10 @@ async def test_a_source_file_whose_bytes_do_not_match_is_refused(server_url, tmp
         await client.new_project()
         await client.ok("i", "import.run", _file_import(las))
         await client.ok("s", "project.save", {"path": str(target)})
-    with closing(sqlite3.connect(target)) as conn:
-        (data,) = conn.execute("SELECT data FROM source_file").fetchone()
+    with closing(sqlite3.connect(target)) as conn:  # schema 2 keeps the bytes in `file_body` (T-166 B2)
+        (data,) = conn.execute("SELECT data FROM file_body").fetchone()
         flipped = bytes([data[0] ^ 0xFF]) + data[1:]
-        conn.execute("UPDATE source_file SET data = ?", (flipped,))  # same size, other bytes, a sound file
+        conn.execute("UPDATE file_body SET data = ?", (flipped,))  # same size, other bytes, a sound file
         conn.commit()
     async with connect(server_url) as ws:
         client = Client(ws)
@@ -1210,9 +1210,9 @@ async def test_the_caps_are_checked_before_any_row_is_read(server_url, tmp_path)
     row = StoredFile("terrain.las", _sha(b"las"), 3, None, payload)
     coypub.write_document(target, _source_document((row,)))
     with closing(sqlite3.connect(target)) as conn:
-        conn.executemany(
-            "INSERT INTO source_file (source_id, ordinal, name, sha256, size, data, companion_of)"
-            " VALUES ('s1', ?, 'bad', 'not-a-digest', 'x', x'', 0)",
+        conn.executemany(  # schema 2 rows (T-166 B2): the bytes are in `file_body`, named by `body`
+            "INSERT INTO source_file (source_id, ordinal, name, sha256, size, companion_of, body)"
+            " VALUES ('s1', ?, 'bad', 'not-a-digest', 'x', 0, 'none')",
             [(ordinal,) for ordinal in range(1, 1001)],
         )
         conn.commit()

@@ -38,7 +38,7 @@ from coypu_model.sources import FileOrigin, ProviderOrigin
 from coypu_protocol.codec import decode_frame
 from coypu_protocol.messages import EVENTS, ErrorCode
 from coypu_server import app as server_app
-from coypu_server import handlers
+from coypu_server import commands, handlers
 from coypu_server.app import serve
 from coypu_server.handlers import _repository_root
 from coypu_server.session import ProjectState, SourceEntry
@@ -738,7 +738,7 @@ def test_every_array_stored_for_the_samples_has_a_dtype_in_the_closed_set(kralup
         single_row_run(),
     ]
     for value in samples:
-        _encoded, blobs = codec.encode(value, prefix="x/")
+        _encoded, blobs = codec.encode(value, split=True)  # a nested object stored apart is `|u1` too
         assert blobs, type(value).__name__
         for blob_id, arr in blobs.items():
             assert arr.dtype.newbyteorder("<").str in codec.ARRAY_DTYPES, (blob_id, arr.dtype)
@@ -929,8 +929,10 @@ async def test_a_failed_mutation_that_changed_the_project_marks_it_dirty(server_
         raise handlers.ProtocolError(ErrorCode.BAD_PARAMS, "stopped half way")
 
     # an untracked method: a command rolls its memory back when it fails (T-166 B1), so only an untracked
-    # method can fail after it has changed the project
+    # method can fail after it has changed the project. An import is a command since T-166 B2, so this one is
+    # taken out of the recorded methods to stand for an untracked method.
     monkeypatch.setitem(handlers.DISPATCH, "import.run", half_done)
+    monkeypatch.setattr(commands, "RECORDED_METHODS", commands.RECORDED_METHODS - {"import.run"})
     async with connect(server_url) as ws:
         client = Client(ws)
         await client.new_project()

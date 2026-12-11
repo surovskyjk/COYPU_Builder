@@ -148,6 +148,7 @@ func _ready() -> void:
 	Backend.state_changed.connect(_on_backend_state_changed)
 	Backend.event_received.connect(_on_backend_event)
 	Backend.document_changed.connect(_on_document_changed)
+	Origin.base_point_changed.connect(_on_base_point_changed)
 
 
 func project_id() -> String:
@@ -186,11 +187,17 @@ func _mirror_project(result: Dictionary) -> void:
 		if entry is Dictionary:
 			_alignments.append(entry)
 
+	# The base point is set only when it moves, so [signal Origin.base_point_changed] means the scene must be placed again
+	# (T-166 B2). A project without one is placed against (0, 0, 0), as the backend places it.
 	var base: Variant = result.get("base_point")
 	if base is Dictionary:
-		Origin.set_base_point(
-			base.get("easting", 0.0), base.get("northing", 0.0), base.get("height", 0.0)
-		)
+		var easting := float(base.get("easting", 0.0))
+		var northing := float(base.get("northing", 0.0))
+		var height := float(base.get("height", 0.0))
+		if not Origin.is_at(easting, northing, height):
+			Origin.set_base_point(easting, northing, height)
+	elif Origin.has_base_point():
+		Origin.clear_base_point()
 
 	# A project that is not there has no id: the mirror's state says so, rather than keeping the old one (review item 8).
 	var state := result.duplicate()
@@ -841,6 +848,16 @@ func _on_document_changed(change: Dictionary) -> void:
 	if not bool(change.get("own", false)):
 		_refresh_foreign = true
 	_queue_refresh()
+
+
+## The base point moved within the same project (T-166 B2: an own undo or redo of the import that set it): every cached table
+## holds positions relative to the old base point, so the alignment, run and track-mesh tables go and are fetched again by the
+## scene, which listens to the same signal. Connected before any scene node, so the caches are gone when the scene refetches.
+func _on_base_point_changed(_easting: float, _northing: float, _height: float) -> void:
+	_alignment_tables.clear()
+	_run_tables.clear()
+	_track_mesh_pages.clear()
+	_track_mesh_chunk_lists.clear()
 
 
 ## Drops what the cache keeps of one entity: its alignment, run and track-mesh tables, and its trainset (T-166 B1).

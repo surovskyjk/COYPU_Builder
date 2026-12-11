@@ -10,6 +10,8 @@ from `coypub.SCHEMA`, which composes the same statements, and a test checks that
 
 from __future__ import annotations
 
+import hashlib
+import json
 import sqlite3
 import uuid
 from collections.abc import Callable
@@ -19,6 +21,8 @@ CURRENT_SCHEMA_VERSION = 2
 
 MIGRATIONS: dict[int, Callable[[sqlite3.Connection], None]] = {}
 """Step `v` (key) upgrades a schema-`v` database to schema `v + 1`."""
+
+_CHUNK = 1 << 20  # the bytes hashed at a time when a body moves
 
 BASE_VARIANT_NAME = "Base"
 """The name of the variant every project holds, the preferred one (ADR 0014 §4)."""
@@ -31,10 +35,15 @@ ALIGNMENT_DESIGN_KIND = "alignment_design"
 its derivation report, and whose `provenance` names the imported alignment it was derived from."""
 
 DESIGN_KINDS: frozenset[str] = frozenset({ALIGNMENT_DESIGN_KIND})
-"""The entity kinds that are design objects. A migration gives each row of these kinds the Base variant and
-the status `existing`. Phase 1 has none: every Phase 1 row is context (schema 2 contract, item 1), so the
-step from 1 to 2 finds no row of these kinds. A milestone that adds a design kind adds it here, and the
-built-in design table (`design_tables.BUILT_IN`) then copies, lists, compares and deletes its rows."""
+"""The entity kinds that are design objects. Phase 1 has none: every Phase 1 row is context (schema 2
+contract, item 1). A milestone that adds a design kind adds it here, and the built-in design table
+(`design_tables.BUILT_IN`) then copies, lists, compares and deletes its rows. The step from 1 to 2 does not
+read this set: it keeps its own (`DESIGN_KINDS_AT_2`), so adding a kind later never changes what it does."""
+
+DESIGN_KINDS_AT_2: frozenset[str] = frozenset({"alignment_design"})
+"""The design kinds the step from 1 to 2 gives the Base variant, its own lineage and the status `existing`.
+Frozen with the step, as its DDL is: a later design kind is a later step's concern. A Phase 1 file holds no
+row of these kinds, so the step finds none in a file a Phase 1 build wrote."""
 
 ENTITY_COLUMNS: tuple[str, ...] = (
     "variant_id TEXT NULL",
@@ -53,6 +62,17 @@ PROJECT_COLUMNS: tuple[str, ...] = (
     "history_cursor INTEGER NOT NULL DEFAULT 0",
 )
 """The columns the `project` row gains (ADR 0014 §4)."""
+
+SOURCE_FILE_TABLE = (
+    "CREATE TABLE source_file ("
+    " source_id TEXT NOT NULL, ordinal INTEGER NOT NULL, name TEXT NOT NULL, sha256 TEXT NOT NULL,"
+    " size INTEGER NOT NULL, companion_of INTEGER NULL, body TEXT NOT NULL,"
+    " PRIMARY KEY (source_id, ordinal))"
+)
+"""The schema-2 `source_file` table (T-166 B2): a file's name, recorded digest, size and companion link,
+and `body`, the key of its bytes in `file_body`. The key is the SHA-256 of the bytes stored, computed when
+they are written, so two different bodies never share a key. It equals `sha256` except for a snapshot body
+kept as it was read, whose bytes no longer match its recorded digest."""
 
 NEW_TABLES: tuple[str, ...] = (
     "CREATE TABLE variant ("
@@ -73,8 +93,15 @@ NEW_TABLES: tuple[str, ...] = (
     "CREATE TABLE definition ("
     " sha256 TEXT PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL, version TEXT NULL,"
     " media_type TEXT NOT NULL, text TEXT NOT NULL)",
+    "CREATE TABLE source_object ("
+    " source_id TEXT NOT NULL, key TEXT NOT NULL, guid TEXT NOT NULL, data TEXT NOT NULL,"
+    " PRIMARY KEY (source_id, key))",
+    "CREATE TABLE file_body (sha256 TEXT PRIMARY KEY, size INTEGER NOT NULL, data BLOB NOT NULL)",
 )
-"""The tables schema 2 adds (ADR 0014 §4). Empty in a migrated file."""
+"""The tables schema 2 adds (ADR 0014 §4, and the amended ADR 0014 §4 of T-166 B2). `source_object` holds
+one row per object of a source, so the header row does not grow with the object count. `file_body` holds
+every embedded file's bytes once, by SHA-256, so the save is a copy and a change set names a file by its
+digest. A Phase 1 file fills both on the migration; a new project fills them as it is edited."""
 
 
 class MigrationError(RuntimeError):
@@ -115,11 +142,70 @@ def _v1_to_v2(conn: sqlite3.Connection) -> None:
         "INSERT INTO variant (id, name, preferred, parent_id, created, note) VALUES (?, ?, 1, NULL, ?, '')",
         (base_id, BASE_VARIANT_NAME, created_at),
     )
-    for kind in sorted(DESIGN_KINDS):
+    for kind in sorted(DESIGN_KINDS_AT_2):  # a design row starts its own lineage (ADR 0014 §5)
         conn.execute(
-            "UPDATE entity SET variant_id = ?, status = 'existing' WHERE kind = ?",
+            "UPDATE entity SET variant_id = ?, lineage = id, status = 'existing' WHERE kind = ?",
             (base_id, kind),
         )
+    _split_source_objects(conn)
+    _move_file_bodies(conn)
+
+
+def _split_source_objects(conn: sqlite3.Connection) -> None:
+    """Moves each source's object records out of its header row into `source_object`, in their order. The
+    header keeps the key `objects` as an empty list, so the writer and the reader read it as they read a
+    header."""
+    for source_id, text in conn.execute("SELECT id, data FROM source_dataset").fetchall():
+        value = json.loads(text)
+        dataset = value.get("dataset") if isinstance(value, dict) else None
+        if not isinstance(dataset, dict) or not isinstance(dataset.get("objects"), list):
+            raise MigrationError(1, "a source record holds no list of objects")
+        for record in dataset["objects"]:
+            if not isinstance(record, dict) or not isinstance(record.get("key"), str):
+                raise MigrationError(1, "a source object is not a record with a key")
+            if not isinstance(record.get("id"), str):
+                raise MigrationError(1, "a source object is not a record with an id")
+            conn.execute(
+                "INSERT INTO source_object (source_id, key, guid, data) VALUES (?, ?, ?, ?)",
+                (source_id, record["key"], record["id"], json.dumps(record, ensure_ascii=False)),
+            )
+        dataset["objects"] = []
+        conn.execute(
+            "UPDATE source_dataset SET data = ? WHERE id = ?",
+            (json.dumps(value, ensure_ascii=False), source_id),
+        )
+
+
+def _move_file_bodies(conn: sqlite3.Connection) -> None:
+    """Moves each embedded file's bytes into `file_body`, keyed by the SHA-256 of those bytes, which is
+    hashed here in chunks (a body kept as it was read does not match its recorded digest, so the recorded one
+    is not trusted as a key). The bytes are copied by SQLite itself, and `source_file` is rebuilt as schema 2
+    holds it: without the bytes, with the body's key."""
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(source_file)")}
+    companion = "companion_of" if "companion_of" in columns else "NULL"  # a file from before companion links
+    rows = conn.execute(
+        f"SELECT rowid, source_id, ordinal, name, sha256, size, {companion} FROM source_file ORDER BY rowid"
+    ).fetchall()
+    kept: list[tuple[object, ...]] = []
+    for rowid, source_id, ordinal, name, sha256, size, companion_of in rows:
+        digest = hashlib.sha256()
+        with conn.blobopen("source_file", "data", rowid, readonly=True) as blob:
+            while chunk := blob.read(_CHUNK):
+                digest.update(chunk)
+        key = digest.hexdigest()
+        conn.execute(
+            "INSERT OR IGNORE INTO file_body (sha256, size, data)"
+            " SELECT ?, length(data), data FROM source_file WHERE rowid = ?",
+            (key, rowid),
+        )
+        kept.append((source_id, ordinal, name, sha256, size, companion_of, key))
+    conn.execute("DROP TABLE source_file")
+    conn.execute(SOURCE_FILE_TABLE)
+    conn.executemany(
+        "INSERT INTO source_file (source_id, ordinal, name, sha256, size, companion_of, body)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?)",
+        kept,
+    )
 
 
 MIGRATIONS[1] = _v1_to_v2

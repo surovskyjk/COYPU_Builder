@@ -148,6 +148,13 @@ def _dataset(
     )
 
 
+def _injected(wire: Wire) -> None:
+    """A source put into memory by hand, as no request puts one: the working copy is marked stale, so the next
+    request writes it from memory first. Since T-166 B2 a source removal is a command recorded against the
+    working copy, which must hold the source it removes."""
+    wire.project.working_copy_stale = True
+
+
 def _add_terrain(
     wire: Wire,
     name: str,
@@ -170,6 +177,7 @@ def _add_terrain(
     wire.project.sources[dataset.id] = SourceEntry(
         dataset, {object_id: TerrainPoints(points, None)}, (), None, resolution_m
     )
+    _injected(wire)
     return dataset.id
 
 
@@ -196,12 +204,14 @@ def _add_imagery(wire: Wire, name: str, resolution_m: float | None, *, payload: 
             native_resolution_m=resolution_m,
         )
     wire.project.sources[dataset.id] = SourceEntry(dataset, payloads)
+    _injected(wire)
     return dataset.id
 
 
 def _add_other(wire: Wire, name: str) -> str:
     dataset = _dataset(name, SourceKind.BUILDINGS, FileOrigin((), ()), (), ImportSettings())
     wire.project.sources[dataset.id] = SourceEntry(dataset, {})
+    _injected(wire)
     return dataset.id
 
 

@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import dataclasses
 import enum
+import hashlib
+import json
 import types
 import typing
 from collections.abc import Callable, Iterable, Mapping
@@ -102,10 +104,48 @@ def _is_optional(args: tuple[Any, ...]) -> bool:
     return type(None) in args
 
 
+ARRAY_ID_PREFIX = "arr:"
+"""The prefix of an array's blob id: `arr:` and the SHA-256 of its dtype, shape and bytes (ADR 0013 §1).
+The id is the content, so two equal arrays are one blob, and a change set names the array without carrying
+it."""
+
+
+def array_id(arr: np.ndarray) -> str:
+    """The blob id of `arr`, which must be little-endian and contiguous (`_Encoder.array` makes it so)."""
+    digest = hashlib.sha256()
+    digest.update(arr.dtype.str.encode("ascii"))
+    digest.update(json.dumps(list(arr.shape)).encode("ascii"))
+    digest.update(arr.tobytes())
+    return ARRAY_ID_PREFIX + digest.hexdigest()
+
+
+DOC_KEY = "$doc"
+"""The key of a reference to a nested object stored as a blob of its own: `{"$doc": "arr:<sha256>"}`."""
+SPLIT_BYTES = 512
+"""A nested object whose JSON is longer than this is stored as a blob of its own when an encoding splits
+(T-166 B2): an alignment's geometry is then named by its content in the entity row, so a rename images a
+short row and a change set never carries the geometry (ADR 0013 §1)."""
+
+
+def document_blob(obj: Any) -> np.ndarray:
+    """The JSON of `obj` as the bytes of a blob (`|u1`), written the same way for the same object."""
+    text = json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
+    return np.frombuffer(text.encode("utf-8"), dtype=np.uint8)
+
+
+def document_json(arr: np.ndarray) -> Any:
+    """The object a document blob holds."""
+    try:
+        return json.loads(np.ascontiguousarray(arr, dtype=np.uint8).tobytes().decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError):
+        raise CodecError("a nested object in the project file is not valid JSON") from None
+
+
 class _Encoder:
-    def __init__(self, prefix: str):
-        self.prefix = prefix
+    def __init__(self, split: bool = False):
         self.blobs: dict[str, np.ndarray] = {}
+        self.split = split
+        self.depth = 0
 
     def value(self, item: Any) -> Any:
         if item is None:
@@ -130,24 +170,59 @@ class _Encoder:
         if name is None:
             raise TypeError(f"the project codec cannot store a {type(item).__name__}")
         out: dict[str, Any] = {TYPE_KEY: name}
-        for f in _init_fields(type(item)):
-            out[f.name] = self.value(getattr(item, f.name))
+        nested = self.depth > 0
+        self.depth += 1
+        try:
+            for f in _init_fields(type(item)):
+                out[f.name] = self.value(getattr(item, f.name))
+        finally:
+            self.depth -= 1
+        if self.split and nested:
+            stored = document_blob(out)
+            if stored.size > SPLIT_BYTES:
+                blob_id = array_id(stored)
+                self.blobs[blob_id] = stored
+                return {DOC_KEY: blob_id}
         return out
 
     def array(self, arr: np.ndarray) -> dict[str, str]:
         stored = np.ascontiguousarray(arr, dtype=arr.dtype.newbyteorder("<"))
         if stored.dtype.str not in ARRAY_DTYPES:
             raise TypeError(f"the project codec cannot store an array of dtype {arr.dtype.str}")
-        blob_id = f"{self.prefix}{len(self.blobs)}"
+        blob_id = array_id(stored)
         self.blobs[blob_id] = stored
         return {BLOB_KEY: blob_id}
 
 
-def encode(value: Any, *, prefix: str = "") -> tuple[Any, dict[str, np.ndarray]]:
-    """`value` as a JSON-compatible object and the arrays it refers to, keyed by blob id. `prefix` keeps
-    the ids unique across the rows of one file."""
-    encoder = _Encoder(prefix)
+def encode(value: Any, *, split: bool = False) -> tuple[Any, dict[str, np.ndarray]]:
+    """`value` as a JSON-compatible object and the blobs it refers to, keyed by their content id. With
+    `split`, each nested object longer than `SPLIT_BYTES` is a blob of its own too (`DOC_KEY`)."""
+    encoder = _Encoder(split)
     return encoder.value(value), encoder.blobs
+
+
+def blob_refs(json_obj: Any) -> set[str]:
+    """The blob ids a JSON value refers to, found anywhere in it (ADR 0013 §1): the arrays and the nested
+    objects it names. A nested object's own references are inside its blob (`references`)."""
+    return set().union(*references(json_obj))
+
+
+def references(json_obj: Any) -> tuple[set[str], set[str]]:
+    """The array ids and the nested-object ids a JSON value names, found anywhere in it."""
+    arrays: set[str] = set()
+    documents: set[str] = set()
+    stack = [json_obj]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, dict):
+            if len(item) == 1 and isinstance(item.get(BLOB_KEY), str):
+                arrays.add(item[BLOB_KEY])
+            elif len(item) == 1 and isinstance(item.get(DOC_KEY), str):
+                documents.add(item[DOC_KEY])
+            stack.extend(item.values())
+        elif isinstance(item, list):
+            stack.extend(item)
+    return arrays, documents
 
 
 class _Decoder:
@@ -155,6 +230,11 @@ class _Decoder:
         self.blobs = blobs
 
     def decode(self, hint: Any, obj: Any) -> Any:
+        if isinstance(obj, Mapping) and len(obj) == 1 and isinstance(obj.get(DOC_KEY), str):
+            stored = self.blobs.get(obj[DOC_KEY])
+            if stored is None:
+                raise CodecError("a nested-object reference names no blob in the project file")
+            obj = document_json(stored)
         origin = typing.get_origin(hint)
         args = typing.get_args(hint)
         if origin is typing.Union or origin is types.UnionType:

@@ -288,11 +288,16 @@ async def test_a_snapshot_body_the_reader_cannot_read_is_named_as_that_body(
         await client.ok("i", "import.run", BUILDINGS_PARAMS)
         await client.ok("s", "project.save", {"path": str(target)})
         junk = b"this is not a GML document at all"
-        with closing(sqlite3.connect(target)) as conn:
+        with closing(sqlite3.connect(target)) as conn:  # the bytes are in `file_body` (T-166 B2)
             (old,) = conn.execute("SELECT sha256 FROM source_file ORDER BY rowid LIMIT 1").fetchone()
+            new = hashlib.sha256(junk).hexdigest()
             conn.execute(
-                "UPDATE source_file SET data = ?, size = ?, sha256 = ? WHERE sha256 = ?",
-                (junk, len(junk), hashlib.sha256(junk).hexdigest(), old),
+                "UPDATE file_body SET sha256 = ?, size = ?, data = ? WHERE sha256 = ?",
+                (new, len(junk), junk, old),
+            )
+            conn.execute(
+                "UPDATE source_file SET size = ?, sha256 = ?, body = ? WHERE sha256 = ?",
+                (len(junk), new, new, old),
             )
             conn.execute(
                 "UPDATE source_dataset SET data = replace(data, ?, ?)",
@@ -345,19 +350,25 @@ async def test_a_damaged_body_is_saved_as_it_was_read_and_stays_unavailable(
         await client.new_project()
         imported = await client.ok("i", "import.run", BUILDINGS_PARAMS)
         await client.ok("s", "project.save", {"path": str(first)})
-        with closing(sqlite3.connect(first)) as conn:
-            rowid, data = conn.execute(
-                "SELECT rowid, data FROM source_file ORDER BY rowid LIMIT 1"
+        with closing(sqlite3.connect(first)) as conn:  # the bytes are in `file_body` (T-166 B2)
+            key, data = conn.execute(
+                "SELECT f.sha256, f.data FROM file_body f JOIN source_file s ON f.sha256 = s.body "
+                "ORDER BY s.rowid LIMIT 1"
             ).fetchone()
             flipped = bytearray(data)
             flipped[0] ^= 0x01
-            conn.execute("UPDATE source_file SET data = ? WHERE rowid = ?", (bytes(flipped), rowid))
+            conn.execute("UPDATE file_body SET data = ? WHERE sha256 = ?", (bytes(flipped), key))
             conn.commit()
         await client.ok("o", "project.open", {"path": str(first)})
         saved = await client.ok("s2", "project.save", {"path": str(second)})
         assert any(KEPT_NOTICE in w and imported["name"] in w for w in saved["warnings"])
         with closing(sqlite3.connect(second)) as conn:
-            (kept,) = conn.execute("SELECT data FROM source_file ORDER BY rowid LIMIT 1").fetchone()
+            kept, key, recorded = conn.execute(
+                "SELECT f.data, s.body, s.sha256 FROM file_body f JOIN source_file s ON f.sha256 = s.body "
+                "ORDER BY s.rowid LIMIT 1"
+            ).fetchone()
+        # kept under the digest of its own bytes, beside the digest it was recorded with (T-166 B2)
+        assert key == hashlib.sha256(bytes(flipped)).hexdigest() and recorded != key
         assert bytes(kept) == bytes(flipped)  # byte for byte as it was read
         await client.ok("n", "project.new", {})
         await client.ok("o2", "project.open", {"path": str(second)})
@@ -714,13 +725,16 @@ async def test_a_legacy_origin_listing_more_than_the_cap_of_digests_is_refused(
     )
 
 
-async def test_a_legacy_origin_repeating_one_digest_is_verified_and_copied_once_per_open(
+async def test_a_legacy_origin_repeating_one_digest_is_verified_once_and_not_copied_by_the_open(
     server_url,
     buildings,
     tmp_path,
     offline,  # noqa: F811 (fixtures)
     monkeypatch,
 ):
+    """Before T-166 B2 the open copied the one body into the project's store (once); now the reader reads the
+    verified cache copy in place and a body is copied only when the working copy keeps it (`write_body`, once
+    per key). This source opens unavailable, so nothing is copied."""
     target = tmp_path / "digest-repeat.coypub"
     _place_four(buildings)
     async with connect(server_url) as ws:
@@ -753,7 +767,7 @@ async def test_a_legacy_origin_repeating_one_digest_is_verified_and_copied_once_
         await client.ok("o", "project.open", {"path": str(target)})
         (summary,) = (await client.ok("l", "source.list"))["sources"]
     assert len(verified) == 1
-    assert len(copied) == 1
+    assert copied == []
     # the bodies are one object set, so the repeated body repeats an object key: the reader names that body
     assert summary["available"] is False
     assert summary["unavailable_reason"].startswith("embedded body 2 (")
@@ -1159,7 +1173,6 @@ async def test_the_newest_valid_fetch_time_of_the_adopted_bodies_is_the_one_kept
     )
     monkeypatch.setattr(provider_cache.ProviderCache, "verify", lambda self, name: True)
     monkeypatch.setattr(provider_cache.ProviderCache, "path", lambda self, name: tmp_path / name)
-    monkeypatch.setattr(coypub, "adopt_bodies", lambda store, provider_id, files, declared: files)
     origin = ProviderOrigin(provider_id="cuzk-buildings", query={}, sha256=tuple(digests))
     _files, newest = handlers._cached_bodies(origin, None, {})
     assert newest == newer
@@ -1282,7 +1295,8 @@ async def test_the_writer_saves_null_for_a_fetch_time_the_reader_would_refuse_an
     kind,
 ):
     """A document holding a time the reader refuses is saved with that time as null, and the save succeeds:
-    a fetch time is advisory, so it never fails a save (T-156 A2 round 5). The file opens with no warning."""
+    a fetch time is advisory, so it never fails a save (T-156 A2 round 5). The file opens with no warning.
+    T-166 B2 writes the row when the import is recorded, so the time is refused there, not at the save."""
     target = tmp_path / "writer-nulls.coypub"
     again = tmp_path / "writer-nulls-again.coypub"
     _place_four(buildings)
@@ -1297,10 +1311,10 @@ async def test_the_writer_saves_null_for_a_fetch_time_the_reader_would_refuse_an
     async with connect(server_url) as ws:
         client = Client(ws)
         await client.new_project()
-        await client.ok("i", "import.run", BUILDINGS_PARAMS)
         monkeypatch.setattr(handlers, "_document_of", refused_time_document)
-        await client.ok("s", "project.save", {"path": str(target)})
+        await client.ok("i", "import.run", BUILDINGS_PARAMS)
         monkeypatch.setattr(handlers, "_document_of", real_document_of)
+        await client.ok("s", "project.save", {"path": str(target)})
         await client.ok("n", "project.new", {})
         opened = await client.ok("o", "project.open", {"path": str(target)})
         await client.ok("s2", "project.save", {"path": str(again)})
@@ -1359,7 +1373,6 @@ def test_a_repeated_body_is_listed_under_its_own_row_name_by_position(tmp_path, 
     )
     monkeypatch.setattr(provider_cache.ProviderCache, "verify", lambda self, name: True)
     monkeypatch.setattr(provider_cache.ProviderCache, "path", lambda self, name: tmp_path / name)
-    monkeypatch.setattr(coypub, "adopt_bodies", lambda store, provider_id, files, declared: files)
     origin = ProviderOrigin(provider_id="cuzk-buildings", query={}, sha256=(digest, digest))
     files, _newest = handlers._cached_bodies(origin, None, {})
     assert [f.name for f in files] == [coypub.body_name(0, ".geojson"), coypub.body_name(1, ".geojson")]

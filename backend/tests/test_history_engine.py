@@ -26,6 +26,7 @@ from coypu_server import commands, handlers
 from fixtures.synthetic.project_wire import LAS_BOX, Client, _kralupy, _write_las
 from fixtures.synthetic.terrain import sample_irregular
 from test_commands_undo import (  # noqa: F401 (fixtures and helpers)
+    IMPORT_ENTRIES,
     SPEC_KEY,
     _dump,
     _memory,
@@ -44,6 +45,19 @@ from test_context_changes import (  # noqa: F401 (vector_readers is autouse: the
     _tile_polygon_ids,
     vector_readers,
 )
+
+
+@pytest.fixture
+def untracked_import(monkeypatch):
+    """`import.run` as an untracked change, the way T-166 B1 recorded it: the untracked path stays for changes
+    that have no inverse, so its guarantees are tested on the method that used to take it. The recorded path
+    of an import has the same guarantees in test_import_undo."""
+
+    async def not_recorded(*_args, **_kwargs) -> None:
+        return None
+
+    monkeypatch.setattr(commands, "RECORDED_METHODS", commands.RECORDED_METHODS - {"import.run"})
+    monkeypatch.setattr(handlers, "_record_command", not_recorded)
 
 
 async def _open_file(ws, path: Path) -> None:
@@ -67,7 +81,7 @@ def _record_of(path: Path, table: str) -> list[tuple]:
 
 
 async def test_a_failed_untracked_write_answers_once_leaves_no_gap_and_a_save_writes_the_source(
-    server_url, edit_file, tmp_path, monkeypatch
+    server_url, edit_file, tmp_path, monkeypatch, untracked_import
 ):
     path, ids = edit_file
     houses = tcc._three_houses(tmp_path, "fail.geojson", (8.0, 9.0, 10.0))
@@ -107,7 +121,7 @@ async def test_a_failed_untracked_write_answers_once_leaves_no_gap_and_a_save_wr
 
 
 async def test_a_persistent_write_failure_keeps_the_connection_and_the_next_write_recovers(
-    server_url, edit_file, tmp_path, monkeypatch
+    server_url, edit_file, tmp_path, monkeypatch, untracked_import
 ):
     path, ids = edit_file
     houses = tcc._three_houses(tmp_path, "persist.geojson", (8.0, 9.0, 10.0))
@@ -142,7 +156,7 @@ async def test_a_persistent_write_failure_keeps_the_connection_and_the_next_writ
 
 
 async def test_an_untracked_write_runs_off_the_event_loop_and_a_ping_is_answered_within_100_ms(
-    server_url, edit_file, tmp_path, monkeypatch
+    server_url, edit_file, tmp_path, monkeypatch, untracked_import
 ):
     path, ids = edit_file
     houses = tcc._three_houses(tmp_path, "slow.geojson", (8.0, 9.0, 10.0))
@@ -383,22 +397,21 @@ async def test_no_command_leaves_memory_and_working_copy_apart(
         if diff:
             problems.append((label, [change.key for change in diff]))
 
-    real_run, real_undo, real_redo = commands.run, commands.undo, commands.redo
+    real_run, real_step, real_record = commands.run, handlers._history_step, commands.record_offloaded
 
     def run(session, project, cmd, *args, **kwargs):
         out = real_run(session, project, cmd, *args, **kwargs)
         check(session, "after " + cmd.name)
         return out
 
-    def undo(session, project):
-        out = real_undo(session, project)
-        check(session, "after undo")
+    async def step(session, project, direction):
+        out = await real_step(session, project, direction)
+        check(session, f"after {direction}")
         return out
 
-    def redo(session, project):
-        out = real_redo(session, project)
-        check(session, "after redo")
-        return out
+    async def record(session, project, plan, offload):
+        await real_record(session, project, plan, offload)
+        check(session, "after " + ",".join(plan.names))
 
     async with connect(server_url) as ws:
         c = Client(ws)
@@ -429,8 +442,8 @@ async def test_no_command_leaves_memory_and_working_copy_apart(
         tile, _ = await c.call("tl", "context.tile", {"kind": "buildings", "tx": tcc.TX, "ty": tcc.TY})
         object_id = [f["id"] for f in tile.result["features"] if f["geometry"] == "polygon"][0]
         monkeypatch.setattr(commands, "run", run)
-        monkeypatch.setattr(commands, "undo", undo)
-        monkeypatch.setattr(commands, "redo", redo)
+        monkeypatch.setattr(handlers, "_history_step", step)
+        monkeypatch.setattr(commands, "record_offloaded", record)
         steps = [
             ("source.update", {"source_id": terrain["source_id"], "name": "T2", "shown": False}),
             ("source.update", {"source_id": terrain["source_id"], "surface_model": True}),
@@ -439,6 +452,8 @@ async def test_no_command_leaves_memory_and_working_copy_apart(
             ("trainset.create", {"spec_key": SPEC_KEY}),
             ("context.override", {"object_id": object_id, "hidden": True, "note": "n"}),
             ("context.override", {"object_id": object_id}),
+            ("source.remove", {"source_id": buildings["source_id"]}),  # a removal and its undo (T-166 B2)
+            ("source.remove", {"source_id": terrain["source_id"]}),
         ]
         for method, params in steps:
             reply, _ = await c.call("c", method, params)
@@ -469,14 +484,17 @@ async def test_after_a_save_and_a_reopen_undo_goes_all_the_way_back_to_the_opene
         await c.ok("t", "trainset.create", {"spec_key": SPEC_KEY})
         await c.ok("s", "project.save")
     async with _opened(server_url, path) as c:
-        steps = 0
+        for step in range(3):
+            await c.ok(f"u{step}", "history.undo")
+        assert await _state(c, path) == opened
+        steps = 0  # the two imports that made the file undo too (T-166 B2), then the journal is at its start
         while True:
-            reply, _ = await c.call(f"u{steps}", "history.undo")
+            reply, _ = await c.call(f"i{steps}", "history.undo")
             if reply.type == "err":
                 break
             steps += 1
-        assert steps == 3, steps
-        assert await _state(c, path) == opened
+        assert steps == IMPORT_ENTRIES, steps
+        assert (await c.ok("h", "history.list"))["cursor"] == 0
 
 
 # --- D: the journal's columns and origin, the working copy's journal mode
@@ -610,5 +628,7 @@ async def test_every_t157_edit_undoes_back_to_the_opened_state_after_a_save_and_
         for n in range(len(edits)):
             await c.ok(f"u{n}", "history.undo")
         assert await _state(c, path) == opened
+        for step in range(IMPORT_ENTRIES):  # then the imports that made the file (T-166 B2)
+            await c.ok(f"i{step}", "history.undo")
         refused, _ = await c.call("u-extra", "history.undo")
         assert refused.type == "err"  # nothing left to undo

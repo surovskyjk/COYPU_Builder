@@ -15,7 +15,7 @@ import struct
 import time
 import unicodedata
 from collections import Counter
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 from functools import partial
@@ -295,7 +295,7 @@ from coypu_protocol.messages import (
     ViewCaptureResult,
     ViewCaptureResultParams,
 )
-from coypu_server import commands, design_commands, design_views
+from coypu_server import commands, design_commands, design_views, steps
 from coypu_server.commands import CommandOutcome
 from coypu_server.context import (
     ALIGNMENT_KINDS,
@@ -783,6 +783,110 @@ async def record_untracked_change(session: Session, project: ProjectState, metho
     return None
 
 
+async def _record_command(
+    session: Session,
+    project: ProjectState,
+    method: str,
+    params: dict[str, Any] | None,
+    label: str,
+    keys: Iterable[recorder.RowKey],
+) -> None:
+    """Records the change a coroutine command made in memory (an import, a source removal) as one undoable
+    history entry, keyed by the row groups it touched (T-166 B2): the commit runs on a worker thread, and a
+    failure restores memory from the working copy and raises, so the reply is an error and the history does
+    not move."""
+    _require_working(project)
+
+    async def offload(fn: Callable[..., Any], *args: Any) -> Any:
+        return await _offload(session, fn, *args)
+
+    await commands.record_async(
+        session,
+        project,
+        name=method,
+        params=_journal_params(params),
+        label=label,
+        keys=keys,
+        snapshot=_snapshot,
+        offload=offload,
+    )
+
+
+_UNJOURNALLED_PARAMS = frozenset({"path", "paths", "stops_path", "query"})
+"""The parameters of an import the journal does not keep: the user's local paths and a provider's query, whose
+endpoint can carry a key. The saved file holds the journal, and neither may reach it (T-156 A2)."""
+
+
+def _journal_params(params: dict[str, Any] | None) -> dict[str, Any]:
+    """The parameters of an import or a removal as the journal keeps them: what was asked, without where from.
+    Undo and redo never read them (no command code runs)."""
+    return {key: value for key, value in (params or {}).items() if key not in _UNJOURNALLED_PARAMS}
+
+
+def _source_keys(source_id: str, entry: SourceEntry | None) -> set[recorder.RowKey]:
+    """The row groups of one source: its header, its objects, its files, and the rows of its overrides."""
+    keys: set[recorder.RowKey] = {
+        (recorder.SOURCE, source_id),
+        (recorder.SOURCE_OBJECTS, source_id),
+        (recorder.SOURCE_FILES, source_id),
+    }
+    if entry is not None:
+        keys |= {(recorder.ENTITY, object_id) for object_id in entry.overrides}
+    return keys
+
+
+SOURCE_GROUPS = (recorder.SOURCE, recorder.SOURCE_OBJECTS, recorder.SOURCE_FILES)
+"""The row groups of one source: its header, its object rows and its file rows (T-166 B2)."""
+_PLACE_KEY: recorder.RowKey = (recorder.PROJECT, recorder.PROJECT_KEY)
+"""The project row's coordinate system and base point: an import that sets them changes this group."""
+
+
+async def _history_step(session: Session, project: ProjectState, direction: str) -> HistoryStepResult:
+    """Undo or redo the entry at the cursor (ADR 0013 §4, T-166 B2). The transaction and the reads of the
+    touched groups run on a worker thread, a source's reader included; memory is changed on the loop only
+    after the transaction has committed, so a step that fails leaves memory, the cursor and the working copy
+    as they were. An untracked entry (a change no command made, such as an import of an earlier version) stops
+    the journal."""
+    working = _require_working(project)
+    cursor = project.history_cursor
+    if direction == "undo":
+        if cursor == 0:
+            raise ProtocolError(ErrorCode.BAD_PARAMS, "there is nothing to undo")
+        target, side, new_cursor = cursor, "before", cursor - 1
+    else:
+        if not commands.has_entry(project, cursor + 1):
+            raise ProtocolError(ErrorCode.BAD_PARAMS, "there is nothing to redo")
+        target, side, new_cursor = cursor + 1, "after", cursor + 1
+    entry = commands.entry_at(project, target)
+    if entry.untracked:
+        verb = "undone" if direction == "undo" else "redone"
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS,
+            f"'{entry.label}' cannot be {verb}: it was not made by a command, "
+            "and undoing it is not supported yet",
+        )
+    changes = recorder.decode(entry.change_set)
+    revision = project.revision + 1
+    try:
+        cursor_revision = await _offload(session, commands.revision_at, working, new_cursor)
+        install = await _offload(
+            session, steps.step_blocking, working, changes, side, steps.view_of(project), new_cursor, revision
+        )
+    except ProtocolError:
+        raise
+    except Exception as exc:
+        raise ProtocolError(
+            ErrorCode.INTERNAL, f"could not step the history: {_scrubbed(project, exc)}"
+        ) from exc
+    steps.apply_install(project, install)
+    project.revision = revision
+    project.history_cursor = new_cursor
+    project.cursor_revision = cursor_revision
+    commands.mark_position(project)
+    session.pending_change = commands.describe(revision, changes)
+    return HistoryStepResult(revision=revision, cursor=new_cursor)
+
+
 def _scrubbed(project: ProjectState, exc: BaseException) -> str:
     """The reason of a failed write, without the working copy's path (review decision 9)."""
     text = str(exc) or type(exc).__name__
@@ -808,7 +912,8 @@ def content_snapshot(session: Session) -> tuple | None:
     A change replaces an object, so comparing the objects with `is` finds it.
     `source.update` and `alignment.update` are the exception (T-157): they change an entry in place, so the
     snapshot cannot see them. Both check every field before the first assignment, so a refused call changes
-    nothing and needs no dirty check after it. See `mark_dirty_after_failure`."""
+    nothing and needs no dirty check after it. See `mark_dirty_after_failure`.
+    The last item is the document's revision, which a committed command raises."""
     project = session.project
     if project is None:
         return None
@@ -821,6 +926,7 @@ def content_snapshot(session: Session) -> tuple | None:
         dict(project.sources),
         project.crs,
         project.base_point,
+        project.revision,
     )
 
 
@@ -832,13 +938,20 @@ async def mark_dirty_after_failure(
 
     `recorded` says the success path already handled the change (its entry, or its failed write), so it is
     never recorded twice. A command is never recorded here: `_commit` rolls its transaction back and loads the
-    file's rows into memory when it fails, so memory matches the file (T-166 B1, item A2)."""
+    file's rows into memory when it fails, so memory matches the file (T-166 B1, item A2). A command whose
+    entry committed before its request failed (a recorded import whose handler raised afterwards) did change
+    the project, so it counts (T-166 B2)."""
     if recorded:
         return True
     project = session.project
-    if method in UNMARKED_METHODS or commands.is_command(method) or before is None or project is None:
+    if before is None or project is None:
         return False
-    for old, new in zip(before, content_snapshot(session) or (), strict=True):
+    if commands.is_command(method) and before[-1] != project.revision:
+        return True
+    if method in UNMARKED_METHODS or commands.is_command(method):
+        return False
+    after = content_snapshot(session) or ()
+    for old, new in zip(before[:-1], after[:-1], strict=True):
         if isinstance(old, dict):
             if old.keys() != new.keys() or any(old[key] is not new[key] for key in old):
                 await record_untracked_change(session, project, method)
@@ -1146,6 +1259,9 @@ def _reopen_source(
     return entry, outcome
 
 
+steps.configure(_reopen_source)  # a step that brings a source back rebuilds it as an open does (T-166 B2)
+
+
 class _CachedTooLarge(Exception):
     """The distinct cached bodies of a legacy snapshot are larger than a source may hold."""
 
@@ -1168,7 +1284,6 @@ def _cached_bodies(
     # the listed bodies, repeats included, as the writer counts the rows it saves (fix round 4)
     if sum(entry.size for entry in entries) > project_store.MAX_SOURCE_BYTES:
         raise _CachedTooLarge()
-    declared = coypub.declared_suffixes(origin.provider_id, INSTALLED)
     files: list[StoredFile] = []
     for index, (digest, entry) in enumerate(zip(origin.sha256, entries, strict=True)):
         name = coypub.body_name(index, Path(entry.file).suffix.lower())
@@ -1176,15 +1291,8 @@ def _cached_bodies(
         if placed is None:
             if not cache.verify(entry.file):
                 return None
-            try:
-                (placed,) = coypub.adopt_bodies(
-                    store,
-                    origin.provider_id,
-                    (StoredFile(name, digest, entry.size, None, cache.path(entry.file)),),
-                    declared,
-                )
-            except (coypub.ProjectFileError, OSError):
-                return None
+            # the cached body is written into the working copy's bodies by the next write (write_body)
+            placed = StoredFile(name, digest, entry.size, None, cache.path(entry.file))
             memo[digest] = placed
         files.append(replace(placed, name=name))
     newest = max(
@@ -1321,15 +1429,17 @@ def _open_blocking(
 
 
 def _memory_keys(document: coypub.ProjectDocument) -> list[recorder.RowKey]:
-    """The row groups the document holds: every entity that is an alignment, run, trainset or override, and
-    every
-    source."""
+    """The row groups the document holds: every entity that is an alignment, run, trainset or override,
+    the stops, and every source's header, objects and files (T-166 B2), so an open that read a source
+    differently finds it."""
     keys: list[recorder.RowKey] = [(recorder.ENTITY, identity) for identity in document.alignments]
     keys += [(recorder.ENTITY, identity) for identity in document.design]
     keys += [(recorder.ENTITY, identity) for identity in document.runs]
     keys += [(recorder.ENTITY, identity) for identity in document.trainsets]
     keys += [(recorder.ENTITY, identity) for identity in document.overrides]
-    keys += [(recorder.SOURCE, identity) for identity in document.sources]
+    keys.append((recorder.ENTITY, coypub.STOPS_ROW_ID))
+    for identity in document.sources:
+        keys += [(group, identity) for group in SOURCE_GROUPS]
     return keys
 
 
@@ -1389,14 +1499,7 @@ async def handle_project_save(session: Session, params: dict[str, Any] | None) -
     try:
         new_lock, lock_warnings = await _lock_for_save(session, project, target)
         saved_at = coypub.now_iso()
-        if any(_keeps_bodies(entry) for entry in project.sources.values()):
-            # a provider snapshot's bodies are not in the working copy, so a save that holds one writes the
-            # working copy in full with them (T-156 A2; a legacy snapshot's bodies are kept from here on)
-            embedded = await _offload(
-                session, _rewrite_legacy, working, _document_of(project, target.stem), saved_at, store
-            )
-            _keep_embedded_files(project, embedded)
-        # the working copy is copied with the backup API: no re-encode (ADR 0014 §2)
+        # the working copy is copied with the backup API: no re-encode and no rewrite (ADR 0014 §2, T-166 B2)
         await _offload(session, _publish_working, working, target, saved_at, store)
         saved = True
     except coypub.ProjectFileError as exc:  # the target is in use by another program
@@ -1454,12 +1557,6 @@ async def _lock_for_save(
     return acquisition.held, _lock_warnings(target.name, acquisition)
 
 
-def _keeps_bodies(entry: SourceEntry) -> bool:
-    """Whether a save must embed the entry's provider bodies: a legacy snapshot, or any provider source (its
-    recorded bodies are kept in the file, not only in the working copy)."""
-    return entry.legacy or isinstance(entry.dataset.origin, ProviderOrigin)
-
-
 def _settle_saved(project: ProjectState) -> None:
     """After a save, a legacy source's bodies are kept in the file: its open notice is no longer owed, so the
     save's reply and the session do not repeat it (T-156 A2, fix round 3)."""
@@ -1487,42 +1584,10 @@ def _require_working(project: ProjectState) -> WorkingCopy:
     return project.working
 
 
-def _rewrite_legacy(
-    working: WorkingCopy, document: coypub.ProjectDocument, saved_at: str, store: ProjectStore | None
-) -> coypub.ProjectDocument:
-    """Blocking: embed the bodies of the provider snapshots (from the project, else the download cache), and
-    write the working copy in full with them. Returns the embedded document; its files are then the project's.
-    A value the file cannot store is refused as a save is (ProjectFileError), and nothing is written."""
-    if store is not None:
-        store.touch()
-    embedded = coypub.embed_provider_bodies(
-        document, _is_snapshot, INSTALLED
-    )  # snapshot bodies: project, else cache
-    conn = working.connect()
-    try:
-        working.write_all(conn, embedded, saved_at)
-    except (
-        UnicodeEncodeError
-    ) as exc:  # a lone surrogate the working copy cannot store (the intake's backstop)
-        raise coypub.ProjectFileError(
-            f"could not save: {coypub.unstorable_field(embedded)} holds a character the file cannot store"
-        ) from exc
-    finally:
-        conn.close()
-    return embedded
-
-
-def _keep_embedded_files(project: ProjectState, embedded: coypub.ProjectDocument) -> None:
-    """A legacy source keeps the files it was given on save, so a later write of the working copy keeps its
-    bodies."""
-    for source_id, stored in embedded.sources.items():
-        entry = project.sources.get(source_id)
-        if entry is not None and entry.legacy:
-            entry.files = stored.files
-
-
 def _publish_working(working: WorkingCopy, target: Path, saved_at: str, store: ProjectStore | None) -> None:
-    """Blocking: touch the project's store, then copy the working copy to `target` (ADR 0014 §2)."""
+    """Blocking: touch the project's store, then copy the working copy to `target` (ADR 0014 §2). The copy
+    sweeps the arrays and bodies nothing names first, so the file holds only what the rows and the history
+    use."""
     if store is not None:
         store.touch()
     working.publish(target, target.stem, saved_at)
@@ -1887,7 +1952,9 @@ async def handle_import_landxml(session: Session, params: dict[str, Any] | None)
     raws = await _offload(session, read_landxml, path)
     if not raws:
         raise ProtocolError(ErrorCode.EMPTY, "file carries no <Alignment> elements")
-    summaries, _alignment_ids = _import_alignments(project, raws, req.crs, req.profile_idealised)
+    summaries, alignment_ids = _import_alignments(project, raws, req.crs, req.profile_idealised)
+    keys = {_PLACE_KEY, *((recorder.ENTITY, alignment_id) for alignment_id in alignment_ids)}
+    await _record_command(session, project, "import.landxml", params, "Import LandXML", keys)
     return msgspec.to_builtins(ImportLandxmlResult(tuple(summaries))), {}
 
 
@@ -1951,31 +2018,11 @@ async def handle_import_coypu(session: Session, params: dict[str, Any] | None) -
     raws, stops, bundle, (format_version, line, archive_warnings) = await _offload(
         session, _read_coypu_bundle, path
     )
-    alignment_summaries, alignment_ids = _import_alignments(project, raws, req.crs, req.profile_idealised)
-    sole_alignment_id = alignment_ids[0] if len(alignment_ids) == 1 else None
-
-    project.stops = stops
-
-    warnings: list[str] = list(archive_warnings)
-    for summary in alignment_summaries:
-        warnings.extend(summary.warnings)
-
-    run_summaries = []
-    trainset_summaries = []
-    for run, trainset, warning in bundle:
-        if warning is not None:
-            warnings.append(warning)
-        trainset_id = None
-        if trainset is not None:
-            project.trainsets[trainset.id] = trainset
-            trainset_id = trainset.id
-            trainset_summaries.append(_trainset_summary(trainset))
-        run_id = str(uuid4())
-        entry = RunEntry(run=run, source="coypu", alignment_id=sole_alignment_id, trainset_id=trainset_id)
-        project.runs[run_id] = entry
-        run_summaries.append(_run_summary(run_id, entry))
-        warnings.extend(run.warnings)
-
+    # the archive's files are imported part by part, and the parts are one history entry (T-166 B2)
+    async with commands.group("Import COYPU project"):
+        result = await _import_coypu_parts(session, project, params, req, raws, stops, bundle)
+    alignment_summaries, run_summaries, trainset_summaries, warnings = result
+    warnings = [*archive_warnings, *warnings]
     result = ImportCoypuResult(
         alignments=tuple(alignment_summaries),
         runs=tuple(run_summaries),
@@ -1986,6 +2033,56 @@ async def handle_import_coypu(session: Session, params: dict[str, Any] | None) -
         warnings=tuple(warnings),
     )
     return msgspec.to_builtins(result), {}
+
+
+async def _import_coypu_parts(
+    session: Session,
+    project: ProjectState,
+    params: dict[str, Any] | None,
+    req: ImportCoypuParams,
+    raws: list[LandXmlAlignment],
+    stops: tuple[Stop, ...],
+    bundle: list,
+) -> tuple[list[AlignmentSummary], list[RunSummary], list[TrainsetSummary], list[str]]:
+    """The parts of a COYPU archive, each recorded with the groups it touched: its LandXML alignments with
+    the project's place, its stops, then its trainsets and runs. The caller's `commands.group` makes them one
+    entry."""
+    label = "Import COYPU project"
+    alignment_summaries, alignment_ids = _import_alignments(project, raws, req.crs, req.profile_idealised)
+    alignment_keys = {_PLACE_KEY, *((recorder.ENTITY, alignment_id) for alignment_id in alignment_ids)}
+    await _record_command(session, project, "import.coypu", params, label, alignment_keys)
+    sole_alignment_id = alignment_ids[0] if len(alignment_ids) == 1 else None
+
+    project.stops = stops
+    stops_keys = {(recorder.ENTITY, coypub.STOPS_ROW_ID)}
+    await _record_command(session, project, "import.coypu", params, label, stops_keys)
+
+    warnings: list[str] = []
+    for summary in alignment_summaries:
+        warnings.extend(summary.warnings)
+
+    run_summaries = []
+    trainset_summaries = []
+    trainsets: dict[str, Trainset] = {}
+    runs: dict[str, RunEntry] = {}
+    for run, trainset, warning in bundle:  # memory takes the part only once all of it is made
+        if warning is not None:
+            warnings.append(warning)
+        trainset_id = None
+        if trainset is not None:
+            trainsets[trainset.id] = trainset
+            trainset_id = trainset.id
+            trainset_summaries.append(_trainset_summary(trainset))
+        run_id = str(uuid4())
+        entry = RunEntry(run=run, source="coypu", alignment_id=sole_alignment_id, trainset_id=trainset_id)
+        runs[run_id] = entry
+        run_summaries.append(_run_summary(run_id, entry))
+        warnings.extend(run.warnings)
+    project.trainsets.update(trainsets)
+    project.runs.update(runs)
+    run_keys = {(recorder.ENTITY, identity) for identity in (*trainsets, *runs)}
+    await _record_command(session, project, "import.coypu", params, label, run_keys)
+    return alignment_summaries, run_summaries, trainset_summaries, warnings
 
 
 def _read_kinematics(path: Path, stops_path: Path | None):
@@ -2019,6 +2116,8 @@ async def handle_import_kinematics(session: Session, params: dict[str, Any] | No
     run_id = str(uuid4())
     entry = RunEntry(run=run, source="csv", alignment_id=req.alignment_id, attached_key=attached_key)
     project.runs[run_id] = entry
+    keys = {(recorder.ENTITY, run_id)}
+    await _record_command(session, project, "import.kinematics", params, "Import kinematics", keys)
 
     result = ImportKinematicsResult(
         runs=(_run_summary(run_id, entry),),
@@ -2348,7 +2447,7 @@ async def handle_import_run(session: Session, params: dict[str, Any] | None) -> 
             )
         except Exception as exc:  # mapped to a wire error, never a dropped connection
             raise _provider_error(exc) from exc
-        return await _import_answer(session, project, outcome, coverage, previous)
+        return await _import_answer(session, project, outcome, coverage, previous, params)
     # F53: a file's confirmed values are recorded; a re-import without them keeps the previous dataset's.
     sent_attribution = (req.attribution or "").strip()
     sent_licence = (req.licence or "").strip()
@@ -2393,7 +2492,7 @@ async def handle_import_run(session: Session, params: dict[str, Any] | None) -> 
         ) from exc
     finally:
         store.pending -= 1
-    return await _import_answer(session, project, outcome, coverage, previous)
+    return await _import_answer(session, project, outcome, coverage, previous, params)
 
 
 def _used_groups(project: ProjectState) -> set[Path]:
@@ -2418,6 +2517,33 @@ def _bodies_kept(earlier: SourceEntry | None, outcome) -> tuple[StoredFile, ...]
     return earlier.files
 
 
+async def _with_snapshot_bodies(session: Session, project: ProjectState, outcome):
+    """A snapshot keeps its response bodies in the working copy from its import on (T-166 B2, amendment
+    item 3), so a save is a copy for every project. The bodies come from the provider cache the import has
+    just filled, checked against their digests. When the cache does not hold them all, the outcome is kept as
+    it is and an open reads them from the cache, as it reads a legacy snapshot. Bodies larger than a source
+    may hold refuse the import, before anything is stored."""
+    origin = outcome.dataset.origin
+    if (
+        outcome.files
+        or project.store is None
+        or not isinstance(origin, ProviderOrigin)
+        or not origin.sha256
+        or not _is_snapshot(origin.provider_id)
+    ):
+        return outcome
+    try:
+        found = await _offload(session, _cached_bodies, origin, project.store, {})
+    except _CachedTooLarge:  # the save refused such a snapshot before T-166 B2; now the import does
+        name = quoted(outcome.dataset.name)
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS, f"could not import '{name}': {CACHED_TOO_LARGE_REASON}"
+        ) from None
+    if found is None:
+        return outcome
+    return replace(outcome, files=found[0])
+
+
 def _store_import(project: ProjectState, outcome, coverage) -> SourceEntry:
     """On the event loop: put an import into the project. A re-import replaces the entry; the entry keeps the
     user's hiding (T-157) and each override whose object the import still has (T-156). The others are orphaned
@@ -2428,6 +2554,8 @@ def _store_import(project: ProjectState, outcome, coverage) -> SourceEntry:
         shapely.prepare(coverage)  # here on the loop, so worker threads never prepare it concurrently
     dataset = outcome.dataset
     earlier = project.sources.get(dataset.id)
+    if earlier is not None:
+        steps.retire(project, earlier)  # its undo brings it back without a reader run (T-166 B2)
     current = {record.id for record in dataset.objects}
     overrides = {} if earlier is None else {i: ov for i, ov in earlier.overrides.items() if i in current}
     entry = SourceEntry(
@@ -2454,10 +2582,23 @@ def _store_import(project: ProjectState, outcome, coverage) -> SourceEntry:
 
 
 async def _import_answer(
-    session: Session, project: ProjectState, outcome, coverage, previous: SourceEntry | None
+    session: Session,
+    project: ProjectState,
+    outcome,
+    coverage,
+    previous: SourceEntry | None,
+    params: dict[str, Any] | None = None,
 ) -> HandlerResult:
     """The answer to an import (T-156). It stores the import; a re-import also reports what changed against
-    `previous`, with each anchor at the height the project's terrain now gives. A new import has no report."""
+    `previous`, with each anchor at the height the project's terrain now gives. A new import has no report.
+    The import is then recorded as one history entry with its source's groups (T-166 B2), the report
+    included, so its undo brings back the previous source, its GUIDs, overrides and report, and its redo this
+    one."""
+    earlier = project.sources.get(outcome.dataset.id)
+    keys = _source_keys(outcome.dataset.id, earlier)
+    if previous is not None:
+        keys |= _source_keys(previous.dataset.id, previous)
+    outcome = await _with_snapshot_bodies(session, project, outcome)
     entry = _store_import(project, outcome, coverage)
     base = project.base_point or BasePoint(0.0, 0.0, 0.0)
     changes = None
@@ -2471,6 +2612,8 @@ async def _import_answer(
         )
         entry.changes = report
         changes = _changes_wire(report, base)
+    label = "Re-import a source" if previous is not None else "Import a source"
+    await _record_command(session, project, "import.run", params, label, keys)
     recon = outcome.reconciliation
     dataset = outcome.dataset
     result = ImportRunResult(
@@ -2668,25 +2811,29 @@ def _source_update(session: Session, project: ProjectState, req: SourceUpdatePar
         entry.dataset = replace(dataset, **changes)
     if shown_changed:
         entry.shown = req.shown
-    commands.apply_source_fields(project, req.source_id, dataset, old_shown)
+    steps.apply_source_fields(project, req.source_id, dataset, old_shown)
     return msgspec.to_builtins(_source_summary(entry)), frozenset({(commands.SOURCE, req.source_id)})
 
 
-def handle_source_remove(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+async def handle_source_remove(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     """Removes the source from the project (T-157). The file on disk is untouched until the next save; the
-    working copies no source uses any more are discarded, as an import does."""
+    working copies no source uses any more are discarded, as an import does. The removal is an undoable
+    command (T-166 B2): its undo brings the source back from the file bodies the working copy keeps."""
     project = _require_project(session)
     req = _convert(params, SourceRemoveParams)
     entry = _source_entry(project, req.source_id)
     kind = entry.dataset.kind
+    keys = _source_keys(req.source_id, entry)
     _unpin_provider_source(req.source_id, entry)
     del project.sources[req.source_id]
+    steps.retire(project, entry)
     if kind == SourceKind.TERRAIN:
         project.invalidate_terrain()
     elif kind == SourceKind.IMAGERY:
         project.invalidate_imagery()
     if project.store is not None:
         project.store.prune(_used_groups(project))
+    await _record_command(session, project, "source.remove", params, "Remove a source", keys)
     return msgspec.to_builtins(SourceRemoveResult(source_id=req.source_id, kind=kind.value)), {}
 
 
@@ -4230,14 +4377,14 @@ def handle_history_list(session: Session, params: dict[str, Any] | None) -> Hand
     return msgspec.to_builtins(result), {}
 
 
-def handle_history_undo(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+async def handle_history_undo(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     project = _require_project(session)
-    return msgspec.to_builtins(HistoryStepResult(**commands.undo(session, project))), {}
+    return msgspec.to_builtins(await _history_step(session, project, "undo")), {}
 
 
-def handle_history_redo(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+async def handle_history_redo(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     project = _require_project(session)
-    return msgspec.to_builtins(HistoryStepResult(**commands.redo(session, project))), {}
+    return msgspec.to_builtins(await _history_step(session, project, "redo")), {}
 
 
 def handle_trainset_get(session: Session, params: dict[str, Any] | None) -> HandlerResult:

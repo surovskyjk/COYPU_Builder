@@ -102,6 +102,7 @@ func _ready() -> void:
 	EventBus.layers_changed.connect(_on_layers_changed)
 	EventBus.view_changed.connect(_on_view_changed)
 	EventBus.project_changed.connect(relist)
+	Origin.base_point_changed.connect(_on_base_point_changed)  # a moved base point: placed again (T-166 B2)
 	EventBus.backend_state_changed.connect(_on_backend_state_changed)
 	EventBus.source_boundaries_changed.connect(_on_source_boundaries_changed)
 	EventBus.sources_changed.connect(_on_sources_changed)
@@ -974,3 +975,8 @@ static func _index_imagery(entries: Array) -> Dictionary:
 static func _vector3_of(value: Variant) -> Vector3:
 	var components: Array = value
 	return Vector3(float(components[0]), float(components[1]), float(components[2]))
+
+
+## The base point moved (T-166 B2): the tiles are placed against it, so the listing is read again.
+func _on_base_point_changed(_easting: float, _northing: float, _height: float) -> void:
+	relist()

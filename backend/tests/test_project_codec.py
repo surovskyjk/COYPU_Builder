@@ -23,8 +23,8 @@ from fixtures.synthetic.kinematics import dwell_run, single_row_run
 from fixtures.synthetic.project_samples import assert_same, clothoid_alignment
 
 
-def _round_trip(value, cls):
-    encoded, blobs = codec.encode(value, prefix="row/")
+def _round_trip(value, cls, *, split=False):
+    encoded, blobs = codec.encode(value, split=split)  # arrays are named by content since T-166 B2
     wire = json.loads(json.dumps(encoded))  # the file stores text, so the round trip goes through JSON
     return codec.decode(cls, wire, blobs)
 
@@ -41,6 +41,8 @@ def test_codec_round_trips_every_project_type(kralupy, tram_alignments):
     ]
     for value, cls in cases:
         assert_same(_round_trip(value, cls), value, where=type(value).__name__)
+        # nested objects stored as blobs of their own (T-166 B2) decode to the same value
+        assert_same(_round_trip(value, cls, split=True), value, where=f"{type(value).__name__} split")
 
 
 def test_the_clothoid_alignment_really_carries_every_element_kind():

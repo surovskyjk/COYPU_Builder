@@ -143,13 +143,21 @@ class StoredFile:
 
     `companion_of` is the ordinal of the input it sits beside.
     `path` is the working copy.
-    It is None for a file read from a project file, until it is extracted into a store."""
+    It is None for a file read from a project file, until it is extracted into a store.
+    `body` is the SHA-256 of the bytes the project keeps when they are not `sha256`: a snapshot body read back
+    as it was stored, whose bytes no longer match its recorded digest (T-166 B2). None when they match."""
 
     name: str  # the file's own name, never a folder
     sha256: str
     size: int
     companion_of: int | None = None
     path: Path | None = None
+    body: str | None = None
+
+    @property
+    def body_key(self) -> str:
+        """The key of the file's bytes in the project's `file_body` table: the SHA-256 of those bytes."""
+        return self.sha256 if self.body is None else self.body
 
 
 @dataclass(frozen=True)
