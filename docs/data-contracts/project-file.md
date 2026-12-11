@@ -137,11 +137,47 @@ rollback-journal mode (`journal_mode=DELETE`). The working copy beside an open p
 its commits append to the log rather than rewrite the database. A save switches the temporary copy it publishes back
 to the rollback journal before the rename, so a published file never has a `-wal` or `-shm` companion.
 
+## Design rows, variants, status, stages and property sets (T-167)
+
+ADR 0014 §5 and §6, decisions D17 and D51 to D53. The rules below are what the file holds and what the commands keep.
+
+- **Design rows.** A design row is an `entity` row whose `variant_id` is not null. It belongs to one variant, and
+  its copies in other variants share its `lineage`. A context row holds null in `variant_id`, `lineage` and `status`,
+  and no command changes that. The reader refuses a design row with no lineage, or with a `status` outside
+  `existing`, `new`, `modified` and `to_be_removed`, or with `data` or `props` text that is not JSON.
+- **The registry.** The design tables register through `coypu_document/design_tables.py`: each table gives its
+  entity kinds, how one row is copied into another variant, and how one variant's rows are listed. The built-in
+  registration holds the entity rows of the kinds in `migrations.DESIGN_KINDS`. A variant holding a row that no
+  registered table lists is refused by every variant command, so no row is missed.
+- **Copy on create.** `variant.create` copies every design row of the parent variant into the new one: new ids
+  (derived from the new variant and the source id), the same `lineage`, and the same status, stage, layer, WBS,
+  provenance and props. Context is never copied.
+- **Names and notes.** A variant name is 1 to 80 characters after trimming, unique per project after trimming and
+  casefolding. A variant note is at most 500 characters. A stage name is 1 to 120 characters.
+- **The preferred variant.** Exactly one variant is preferred. `variant.set_preferred` clears the old preferred flag
+  and sets the new one in one entry; the unique partial index on `preferred` is checked after both rows are applied.
+- **Delete.** `variant.delete` removes the variant and all its design rows in one entry. It refuses the preferred
+  variant and the last variant. Its child variants move up to its parent, so no `parent_id` names a deleted row.
+- **The active variant** is session state. It is not saved: a reopened project starts on the preferred variant.
+- **Status (D51).** `entity.set_status` takes `existing`, `new`, `modified` or `to_be_removed` for design rows only.
+  The first edit of an `existing` object sets `modified` in the same change set (`design_tables.status_after_edit`).
+- **Stages (D52).** `stage.order` runs from 0. A planned date is `YYYY-MM-DD`, and the end is not before the start.
+  `stage.reorder` takes every stage exactly once. `stage.delete` is refused while design rows refer to the stage,
+  unless `reassign_to` names another stage or is null (the rows become unstaged). The whole delete is one entry.
+- **Property sets (D53, `coypu_document/props.py`).** Every design kind has the sets `classification` (`code`,
+  `system`), `material`, `manufacturer` and `product_type` (each with `name`), and `user`. A kind may declare more
+  sets. A value is text of at most 500 characters, a finite number or a boolean. The `user` set holds at most 200
+  keys, each matching `^[A-Za-z][A-Za-z0-9_.-]{0,63}$`. The stored `props` text is canonical JSON: sorted keys, no
+  NaN, no spaces. A refusal names the key and the rule.
+- **Change sets.** The groups `variant:<id>` and `stage:<id>` hold the `variant` and `stage` rows. Undo and redo
+  delete every touched group before they insert any image, so the preferred flag can swap in one step.
+
 ## Change set (the `history.change_set` column)
 
 A `change_set` is a JSON object with sorted keys. Each key names one row group the entry changed, as
 `"<group>:<id>"`: `entity:<id>` for an entity with its blobs (the blob rows carry the id followed by `/`), or
-`source:<id>` for one source's record. Each value is `{"before": [...], "after": [...]}`: the images of the group's
+`source:<id>` for one source's record. A design row is an `entity` group. `variant:<id>` and `stage:<id>` name one
+`variant` or `stage` row. Each value is `{"before": [...], "after": [...]}`: the images of the group's
 rows before and after the change. An image is `[table, [column, ...], [value, ...]]`, and a `bytes` value is written
 as `{"b": "<base64>"}`. Undo writes the before-images back, redo the after-images. A group whose rows did not change
 is left out, so a change that changed nothing writes no entry.

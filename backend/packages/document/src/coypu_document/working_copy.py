@@ -17,7 +17,7 @@ from coypu_document import coypub, history, migrations
 from coypu_document.coypub import ProjectDocument, ProjectFileError
 
 WORKING_FILE = "working.coypub"
-DATA_TABLES = ("project", "variant", "entity", "blob", "source_dataset", "source_file")
+DATA_TABLES = ("project", "variant", "stage", "entity", "blob", "source_dataset", "source_file")
 """The tables a full rewrite clears and writes again. The `history` table is kept (see `write_all`)."""
 
 

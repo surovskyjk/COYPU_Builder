@@ -518,6 +518,10 @@ READ_SCOPE_ALLOWED = frozenset(
         "trainset.get",
         "import.inspect",
         "view.capture",
+        "variant.list",
+        "variant.compare",
+        "entity.props_schema",
+        "stage.list",
     }
 )
 

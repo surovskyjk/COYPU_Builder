@@ -140,6 +140,18 @@ Sent to every connection of the session after each change to the document: a com
 | `full` | `bool` | `False` |
 | `own` | `bool` | `False` |
 
+### `session.variant_changed`
+
+**Stability**: `experimental`  ·  **Sent by**: the server, never in reply to a request
+
+Sent to every connection of the session when `variant.activate` changes the variant the session edits in. It is not a document change: the revision does not move, and no `document.changed` is sent.
+
+**Payload** (the envelope's `result`; the envelope's `id` is empty)
+
+| Field | Type | Default |
+|---|---|---|
+| `variant_id` | `str` | required |
+
 ### `session.ended`
 
 **Stability**: `experimental`  ·  **Sent by**: the server, never in reply to a request
@@ -1406,3 +1418,389 @@ None.
 | `cursor` | `int` | required |
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `variant.create`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Create a variant: a copy of the design rows of its parent (default: the active variant), with new ids, the same lineage, status, stage, layer, WBS, provenance and props. Context is never copied. The name is 1 to 80 characters after trimming and unique per project, ignoring case. Returns the new id. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `name` | `str` | required |
+| `parent_id` | `str | None` | `None` |
+| `note` | `str` | `''` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `variant.rename`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Rename a variant; the new name follows the rules of `variant.create`. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `name` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `name` | `str` | required |
+| `preferred` | `bool` | required |
+| `parent_id` | `str | None` | required |
+| `created` | `str` | required |
+| `note` | `str` | required |
+| `design_rows` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `variant.set_note`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Set a variant's note (at most 500 characters). One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `note` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `name` | `str` | required |
+| `preferred` | `bool` | required |
+| `parent_id` | `str | None` | required |
+| `created` | `str` | required |
+| `note` | `str` | required |
+| `design_rows` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_READ_ONLY`
+
+### `variant.set_preferred`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Make a variant the preferred one; the previous preferred variant stops being preferred, in the same entry. Exactly one variant is preferred at all times.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `name` | `str` | required |
+| `preferred` | `bool` | required |
+| `parent_id` | `str | None` | required |
+| `created` | `str` | required |
+| `note` | `str` | required |
+| `design_rows` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `variant.delete`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Delete a variant and all its design rows, in one history entry. Refused for the preferred variant ("make another variant preferred first") and for the last variant. Its child variants are moved up to its parent. Undo restores the rows byte-identical.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `removed_rows` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `variant.list`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+List the project's variants: id, name, preferred, parent, created, note and the design row count, and the variant this session edits in.
+
+**Params**
+
+None.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `active` | `str` | required |
+| `variants` | `tuple[VariantDTO, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`
+
+### `variant.activate`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Set the variant this session edits in. It is session state, not a document change: no history entry and no revision. An open starts on the preferred variant. Sends `session.variant_changed` to every connection of the session.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_READ_ONLY`
+
+### `variant.compare`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+Compare two variants' design rows, matched by lineage: each lineage is `only_a`, `only_b`, `same` or `changed`, and a changed one names the fields that differ. Fields are compared on the encoded row, without the id and the variant.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `a` | `str` | required |
+| `b` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `a` | `str` | required |
+| `b` | `str` | required |
+| `rows` | `tuple[LineageDiffDTO, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_INTERNAL`
+
+### `entity.set_status`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Set the status (`existing`, `new`, `modified` or `to_be_removed`) of design objects, in one history entry. Refused for a context object: context has no status.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `ids` | `tuple[str, ...]` | required |
+| `status` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `ids` | `tuple[str, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_READ_ONLY`
+
+### `entity.set_stage`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Assign design objects to a construction stage, or to none (`stage_id` null), in one history entry. Refused for a context object.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `ids` | `tuple[str, ...]` | required |
+| `stage_id` | `str | None` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `ids` | `tuple[str, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_READ_ONLY`
+
+### `entity.set_props`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Replace the property sets of one design object after validation (D53). A refusal names the key and the rule. The props are stored as canonical JSON (sorted keys, no NaN). One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `props` | `dict[str, Any]` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `props` | `dict[str, Any]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_READ_ONLY`
+
+### `entity.props_schema`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The property sets of a design kind: the common sets (classification, material, manufacturer, product type and the free user properties) and the kind's own, with the limits a value meets.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `kind` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `kind` | `str` | required |
+| `sets` | `tuple[PropSetDTO, ...]` | required |
+| `user_max` | `int` | required |
+| `text_max` | `int` | required |
+| `key_pattern` | `str` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
+
+### `stage.create`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Add a construction stage at the end of the list. Dates are ISO `YYYY-MM-DD`, and the end is not before the start. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `name` | `str` | required |
+| `planned_start` | `str | None` | `None` |
+| `planned_end` | `str | None` | `None` |
+| `note` | `str` | `''` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `stage.update`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Change a stage's name, planned dates or note. An absent date leaves it; null clears it. The end is not before the start. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `name` | `str | None` | `None` |
+| `planned_start` | `str | None | UnsetType` | `UNSET` |
+| `planned_end` | `str | None | UnsetType` | `UNSET` |
+| `note` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `name` | `str` | required |
+| `order` | `int` | required |
+| `planned_start` | `str | None` | required |
+| `planned_end` | `str | None` | required |
+| `note` | `str` | required |
+| `objects` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_READ_ONLY`
+
+### `stage.reorder`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Set the order of the stages to the given sequence, which must hold every stage exactly once.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `ids` | `tuple[str, ...]` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `stages` | `tuple[StageDTO, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_READ_ONLY`
+
+### `stage.delete`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Delete a stage. While design objects refer to it, the call is refused unless `reassign_to` names another stage or is null (the objects become unstaged). The whole change is one history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `reassign_to` | `str | None | UnsetType` | `UNSET` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `reassigned` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_READ_ONLY`
+
+### `stage.list`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+List the construction stages in order, with the number of design objects in each.
+
+**Params**
+
+None.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `stages` | `tuple[StageDTO, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`

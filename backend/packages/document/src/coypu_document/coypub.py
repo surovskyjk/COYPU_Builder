@@ -36,6 +36,7 @@ import numpy as np
 from coypu_document import cache as provider_cache
 from coypu_document import codec, migrations
 from coypu_document import store as project_store
+from coypu_document.design_tables import DesignRow
 from coypu_document.migrations import MigrationError
 from coypu_document.readers import NO_READERS, ReaderCatalogue
 from coypu_document.store import DATA_STEM, ProjectStore, StoredFile, quoted
@@ -159,6 +160,19 @@ class VariantRecord:
     note: str
 
 
+@dataclass(frozen=True)
+class StageRecord:
+    """One row of the `stage` table (ADR 0014 §4, D52): a construction stage with its planned dates (ISO
+    `YYYY-MM-DD`, or null). `order` is its place in the list."""
+
+    id: str
+    name: str
+    order: int
+    planned_start: str | None
+    planned_end: str | None
+    note: str
+
+
 def base_variant(project_id: str, created: str) -> VariantRecord:
     """The Base variant of a project: the preferred one, written when a project has no other variant."""
     return VariantRecord(
@@ -195,6 +209,9 @@ class ProjectDocument:
     variants: tuple[VariantRecord, ...] = ()
     revision: int = 0
     history_cursor: int = 0
+    # The design rows (entity rows with a variant, T-167) by id, and the construction stages in order (D52).
+    design: dict[str, DesignRow] = field(default_factory=dict)
+    stages: tuple[StageRecord, ...] = ()
 
 
 def now_iso() -> str:
@@ -235,11 +252,8 @@ def emit_rows(conn: sqlite3.Connection, images: Iterable[RowImage]) -> None:
     """Insert each row image into `conn`, in order."""
     for table, columns, values in images:
         placeholders = ", ".join("?" for _ in columns)
-        _insert(
-            conn,
-            f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({placeholders})",
-            values,
-        )
+        names = ", ".join(f'"{column}"' for column in columns)  # quoted: `order` is a keyword (stage table)
+        _insert(conn, f"INSERT INTO {table} ({names}) VALUES ({placeholders})", values)
 
 
 def _entity_images(
@@ -465,19 +479,37 @@ def variant_images(document: ProjectDocument) -> list[RowImage]:
     variants = document.variants or (base_variant(document.project_id, document.created_at),)
     if sum(1 for variant in variants if variant.preferred) != 1:
         raise ProjectFileError("could not save: exactly one variant must be preferred")
+    return [variant_image(variant) for variant in variants]
+
+
+def variant_image(variant: VariantRecord) -> RowImage:
+    return _image(
+        "variant",
+        {
+            "id": variant.id,
+            "name": variant.name,
+            "preferred": 1 if variant.preferred else 0,
+            "parent_id": variant.parent_id,
+            "created": variant.created,
+            "note": variant.note,
+        },
+    )
+
+
+def stage_images(stages: Iterable[StageRecord]) -> list[RowImage]:
     return [
         _image(
-            "variant",
+            "stage",
             {
-                "id": variant.id,
-                "name": variant.name,
-                "preferred": 1 if variant.preferred else 0,
-                "parent_id": variant.parent_id,
-                "created": variant.created,
-                "note": variant.note,
+                "id": stage.id,
+                "name": stage.name,
+                "order": stage.order,
+                "planned_start": stage.planned_start,
+                "planned_end": stage.planned_end,
+                "note": stage.note,
             },
         )
-        for variant in variants
+        for stage in stages
     ]
 
 
@@ -571,6 +603,7 @@ def _insert_rows(
         raise ProjectFileError(f"could not save: a project file holds at most {MAX_SOURCES} sources")
     emit_rows(conn, [project_image(document, saved_at)])
     emit_rows(conn, variant_images(document))
+    emit_rows(conn, stage_images(document.stages))
     for alignment_id, stored in document.alignments.items():
         emit_rows(conn, alignment_images(alignment_id, stored))
     for run_id, stored in document.runs.items():
@@ -578,6 +611,8 @@ def _insert_rows(
     for trainset_id, trainset in document.trainsets.items():
         emit_rows(conn, trainset_images(trainset_id, trainset))
     emit_rows(conn, stops_images(document.stops))
+    for design_row in document.design.values():
+        emit_rows(conn, [design_row.image()])
     for source_id, stored in document.sources.items():
         emit_rows(conn, source_images(source_id, stored))
         as_read = stored.as_read and isinstance(stored.dataset.origin, ProviderOrigin)
@@ -968,7 +1003,9 @@ def _decode_entities(conn: sqlite3.Connection, name: str, blobs: dict[str, np.nd
     trainsets: dict[str, Trainset] = {}
     stops: tuple[Stop, ...] = ()
     # The override rows are not read here: `_decode_overrides` reads them, and drops a damaged row (F2).
-    rows = conn.execute("SELECT id, kind, parent, data FROM entity WHERE kind <> ?", (OVERRIDE_KIND,))
+    rows = conn.execute(
+        "SELECT id, kind, parent, data FROM entity WHERE kind <> ? AND variant_id IS NULL", (OVERRIDE_KIND,)
+    )
     for row_id, kind, parent, text in rows.fetchall():
         data = _parse_json(name, "entity", text)
         with _refusing(name, "entity"):
@@ -1417,6 +1454,81 @@ def _decode_count(name: str, table: str, value: Any, what: str) -> int:
     return value
 
 
+def _decode_design(conn: sqlite3.Connection, name: str) -> dict[str, DesignRow]:
+    """The design rows: the entity rows that name a variant (T-167). A row keeps its JSON text, which the
+    design registry reads. Its lineage, status and props are checked here, so a damaged row refuses the
+    file."""
+    rows = conn.execute(
+        "SELECT id, kind, parent, data, variant_id, lineage, status, stage_id,"
+        " layer, wbs_id, provenance, props FROM entity WHERE variant_id IS NOT NULL"
+    ).fetchall()
+    design: dict[str, DesignRow] = {}
+    for row in rows:
+        row_id, kind, parent, text, variant_id, lineage, status = row[:7]
+        stage_id, layer, wbs_id, provenance, props = row[7:]
+        with _refusing(name, "entity"):
+            _text(row_id)
+            _text(kind)
+            _text(variant_id)
+            _text(lineage)
+            if parent is not None:
+                _text(parent)
+        _parse_json(name, "entity", text)
+        if status is not None and status not in migrations.STATUSES:
+            raise _damaged(name, "entity", "a design row holds an unknown status")
+        if props is not None:
+            _parse_json(name, "entity", props)
+        design[row_id] = DesignRow(
+            id=row_id,
+            kind=kind,
+            parent=parent,
+            data=text,
+            variant_id=variant_id,
+            lineage=lineage,
+            status=status,
+            stage_id=stage_id,
+            layer=layer,
+            wbs_id=wbs_id,
+            provenance=provenance,
+            props=props,
+        )
+    return design
+
+
+def _decode_stages(conn: sqlite3.Connection, name: str) -> tuple[StageRecord, ...]:
+    rows = conn.execute('SELECT id, name, "order", planned_start, planned_end, note FROM stage').fetchall()
+    stages: list[StageRecord] = []
+    for row_id, row_name, order, start, end, note in rows:
+        if type(order) is not int:
+            raise _damaged(name, "stage", "an order is not a whole number")
+        with _refusing(name, "stage"):
+            _text(row_id)
+            _text(row_name)
+            _text(note)
+            if start is not None:
+                _text(start)
+            if end is not None:
+                _text(end)
+        stages.append(StageRecord(row_id, row_name, order, start, end, note))
+    return tuple(sorted(stages, key=lambda stage: (stage.order, stage.id)))
+
+
+def read_variant(conn: sqlite3.Connection, variant_id: str) -> VariantRecord | None:
+    """One `variant` row, or None when it is absent (the undo of a variant's creation)."""
+    row = conn.execute(
+        "SELECT id, name, preferred, parent_id, created, note FROM variant WHERE id = ?", (variant_id,)
+    ).fetchone()
+    return None if row is None else VariantRecord(row[0], row[1], row[2] == 1, row[3], row[4], row[5])
+
+
+def read_stage(conn: sqlite3.Connection, stage_id: str) -> StageRecord | None:
+    """One `stage` row, or None when it is absent (the undo of a stage's creation)."""
+    row = conn.execute(
+        'SELECT id, name, "order", planned_start, planned_end, note FROM stage WHERE id = ?', (stage_id,)
+    ).fetchone()
+    return None if row is None else StageRecord(*row)
+
+
 def _decode_variants(conn: sqlite3.Connection, name: str) -> tuple[VariantRecord, ...]:
     rows = conn.execute("SELECT id, name, preferred, parent_id, created, note FROM variant").fetchall()
     variants: list[VariantRecord] = []
@@ -1470,6 +1582,7 @@ def _decode_document(conn: sqlite3.Connection, name: str, readers: ReaderCatalog
     revision = _decode_count(name, "project", revision, "revision")
     cursor = _decode_count(name, "project", cursor, "history cursor")
     variants = _decode_variants(conn, name)
+    stages = _decode_stages(conn, name)
     with _refusing(name, "project"):
         _text(project_id)
         _text(row_name)
@@ -1480,6 +1593,7 @@ def _decode_document(conn: sqlite3.Connection, name: str, readers: ReaderCatalog
     base = _decode_base_point(name, base_text)
     blobs = _read_blobs(conn, name)
     alignments, runs, trainsets, stops = _decode_entities(conn, name, blobs)
+    design = _decode_design(conn, name)
     file_rows = _decode_file_rows(conn, name)
     sources, report_warnings = _decode_sources(conn, name, blobs, file_rows, readers)
     overrides, override_warnings = _decode_overrides(conn, sources)
@@ -1501,6 +1615,8 @@ def _decode_document(conn: sqlite3.Connection, name: str, readers: ReaderCatalog
         variants=variants,
         revision=revision,
         history_cursor=cursor,
+        design=design,
+        stages=stages,
     )
 
 

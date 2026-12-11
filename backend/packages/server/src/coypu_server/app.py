@@ -33,6 +33,7 @@ from coypu_protocol.messages import (
     MethodSpec,
     ProjectStateEvent,
     SessionEndedEvent,
+    VariantChangedEvent,
 )
 from coypu_server import commands
 from coypu_server.handlers import (
@@ -247,6 +248,14 @@ def _announce_document(session: Session, change: commands.DocumentChange, reques
         _send(member, frame)
 
 
+def _announce_variant(session: Session, variant_id: str) -> None:
+    """Queue `session.variant_changed` to every member of the session (T-167). It is not a document change,
+    so no `document.changed` goes with it."""
+    frame = _named_event_frame("session.variant_changed", VariantChangedEvent(variant_id=variant_id))
+    for member in list(session.members):
+        _send(member, frame)
+
+
 UNSAVED_WORK_MESSAGE = "the app's project has unsaved changes; save it in the app, then ask again"
 # a joined connection may not discard unsaved work
 REPLACING_METHODS = frozenset({"project.open", "project.new"})
@@ -285,6 +294,10 @@ async def _reply(conn: Connection, session: Session, envelope: Envelope) -> None
     session.pending_change = None
     if change is not None:
         _announce_document(session, change, conn)
+    variant = session.pending_variant
+    session.pending_variant = None
+    if variant is not None:
+        _announce_variant(session, variant)
     if MUTATES.get(envelope.method) and project_state_key(session) != before and session.project is not None:
         _announce_change(session, conn)
 

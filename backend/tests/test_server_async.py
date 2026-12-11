@@ -377,6 +377,19 @@ def test_the_method_registry_says_what_changes_state_and_what_can_be_busy():
         "alignment.update",
         "history.undo",
         "history.redo",
+        "entity.set_props",
+        "entity.set_stage",
+        "entity.set_status",
+        "stage.create",
+        "stage.delete",
+        "stage.reorder",
+        "stage.update",
+        "variant.activate",
+        "variant.create",
+        "variant.delete",
+        "variant.rename",
+        "variant.set_note",
+        "variant.set_preferred",
     }
     for spec in METHODS:
         if inspect.iscoroutinefunction(handlers.DISPATCH[spec.name]):

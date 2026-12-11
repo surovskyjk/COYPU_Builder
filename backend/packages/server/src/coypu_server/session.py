@@ -10,7 +10,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
-from coypu_document.coypub import VariantRecord
+from coypu_document.coypub import StageRecord, VariantRecord
+from coypu_document.design_tables import DesignRow
 from coypu_document.lock import HeldLock, LockHolder
 from coypu_document.store import ProjectStore, StoredFile
 from coypu_document.working_copy import WorkingCopy
@@ -234,6 +235,11 @@ class ProjectState:
     store: ProjectStore | None = field(default=None, repr=False)
     # The schema-2 project row and variants, carried through a save (ADR 0014 §4).
     variants: tuple[VariantRecord, ...] = ()
+    # The design rows (entity rows with a variant, T-167) and the construction stages, in memory (D52, D53).
+    design: dict[str, DesignRow] = field(default_factory=dict)
+    stages: tuple[StageRecord, ...] = ()
+    # The variant the session edits in: a session state, never saved. None is the preferred variant (T-167).
+    active_variant: str | None = None
     revision: int = 0  # the document revision: every commit, undo and redo counts one (ADR 0013 §5)
     saved_revision: int = 0  # the revision the file on disk holds (T-166 B1)
     history_cursor: int = 0
@@ -429,3 +435,6 @@ class Session:
     # The document change of the request being answered, if it changed the document: `document.changed` is
     # sent to every member of the session after the reply (T-166 B1). Set and cleared on the event loop.
     pending_change: object | None = field(default=None, repr=False)
+    # The variant the request being answered activated, if any: `session.variant_changed` is sent to every
+    # member of the session after the reply (T-167). Set and cleared on the event loop.
+    pending_variant: str | None = field(default=None, repr=False)

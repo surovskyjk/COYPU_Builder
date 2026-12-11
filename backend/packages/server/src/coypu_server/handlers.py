@@ -8,13 +8,16 @@ import json
 import logging
 import math
 import os
+import re
 import secrets
 import sqlite3
 import struct
 import time
 import unicodedata
+from collections import Counter
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from datetime import date
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -34,9 +37,11 @@ from coypu_design.earthworks import (
     station_grid,
 )
 from coypu_document import cache as provider_cache
-from coypu_document import coypub, recorder
+from coypu_document import coypub, design_tables, migrations, props, recorder, variants
 from coypu_document import lock as project_lock
 from coypu_document import store as project_store
+from coypu_document.coypub import StageRecord, VariantRecord
+from coypu_document.design_tables import DesignRow
 from coypu_document.store import (
     ProjectStore,
     StoredFile,
@@ -177,6 +182,12 @@ from coypu_protocol.messages import (
     CrsSearchEntryDTO,
     CrsSearchParams,
     CrsSearchResult,
+    EntityIdsResult,
+    EntityPropsResult,
+    EntityPropsSchemaParams,
+    EntitySetPropsParams,
+    EntitySetStageParams,
+    EntitySetStatusParams,
     Envelope,
     ErrorCode,
     FileOriginDTO,
@@ -186,6 +197,7 @@ from coypu_protocol.messages import (
     HistoryEntryDTO,
     HistoryListResult,
     HistoryStepResult,
+    IdResult,
     ImageryTileInfo,
     ImageryTileParams,
     ImageryTileResult,
@@ -206,6 +218,7 @@ from coypu_protocol.messages import (
     ImportRunResult,
     ImportSettingsDTO,
     InstanceSetInfo,
+    LineageDiffDTO,
     LockHolderDTO,
     MeshSurfaceInfo,
     ObjectRecordDTO,
@@ -216,6 +229,8 @@ from coypu_protocol.messages import (
     ProjectOpenParams,
     ProjectSaveParams,
     ProjectStateEvent,
+    PropSetDTO,
+    PropsSchemaResult,
     ProviderOriginDTO,
     RunGetParams,
     RunGetResult,
@@ -234,6 +249,13 @@ from coypu_protocol.messages import (
     SourceRemoveResult,
     SourceSummary,
     SourceUpdateParams,
+    StageCreateParams,
+    StageDeleteParams,
+    StageDeleteResult,
+    StageDTO,
+    StageListResult,
+    StageReorderParams,
+    StageUpdateParams,
     StopDTO,
     TerrainTileInfo,
     TerrainTileParams,
@@ -246,6 +268,16 @@ from coypu_protocol.messages import (
     TrainsetDTO,
     TrainsetGetParams,
     TrainsetSummary,
+    VariantActivateResult,
+    VariantCompareParams,
+    VariantCompareResult,
+    VariantCreateParams,
+    VariantDeleteResult,
+    VariantDTO,
+    VariantIdParams,
+    VariantListResult,
+    VariantRenameParams,
+    VariantSetNoteParams,
     VehicleDynamicsDTO,
     VehicleSpecDTO,
     ViewCaptureParams,
@@ -594,6 +626,7 @@ def handle_project_new(session: Session, params: dict[str, Any] | None) -> Handl
         else None
     )
     project = ProjectState(project_id=str(uuid4()), crs=crs, base_point=base)
+    project.variants = (coypub.base_variant(project.project_id, project.created_at),)
     store = ProjectStore.create()
     try:
         document = _document_of(project, project.name)
@@ -621,12 +654,21 @@ def handle_project_get(session: Session, params: dict[str, Any] | None) -> Handl
 # --- the project file (T-145, Part A1): save, open and the dirty flag ------------------------------------
 
 UNMARKED_METHODS = frozenset(
-    {"session.hello", "project.new", "project.open", "project.save", "history.undo", "history.redo"}
+    {
+        "session.hello",
+        "project.new",
+        "project.open",
+        "project.save",
+        "history.undo",
+        "history.redo",
+        "variant.activate",
+    }
 )
 """Mutating methods that are not recorded as an untracked change: the hello changes only the session, the
 three
 project methods replace or save the project, and the two history steps record their own change in the working
-copy (ADR 0013 §4), so recording them again would drop the redo entries."""
+copy (ADR 0013 §4), so recording them again would drop the redo entries. The variant activation changes only
+the session (T-167), so it has no history entry either."""
 
 SOURCE_UNAVAILABLE_WARNING = "'{name}': its files are not in this project file"
 _NO_FILES = "its files are not in this project file"  # the reason a source with no files shows (T-156 A2)
@@ -840,6 +882,8 @@ def _document_of(project: ProjectState, name: str) -> coypub.ProjectDocument:
         variants=project.variants,
         revision=project.revision,
         history_cursor=project.history_cursor,
+        design=dict(project.design),
+        stages=project.stages,
     )
 
 
@@ -1491,6 +1535,8 @@ async def handle_project_open(session: Session, params: dict[str, Any] | None) -
             saved_at=document.saved_at,
             store=store,
             variants=document.variants,
+            design=dict(document.design),
+            stages=document.stages,
             # the file's revision, and one more when the re-reads changed an editable project: it is then
             # unsaved
             # (T-156). A read-only session writes nothing, so it keeps the file's revision and is clean.
@@ -4083,6 +4129,405 @@ def handle_trainset_get(session: Session, params: dict[str, Any] | None) -> Hand
     return msgspec.to_builtins(_trainset_dto(trainset)), {}
 
 
+# --- variants, status, stages and property sets (T-167) ---------------------------------------------------
+
+STAGE_NAME_MAX = 120  # a stage name is 1 to 120 characters after trimming
+STAGE_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")  # ISO YYYY-MM-DD, checked as a date below
+
+
+def _working_connection(project: ProjectState) -> sqlite3.Connection:
+    """The working copy's connection, read by the variant rules: it holds the design rows the session
+    shows."""
+    if project.working is None:
+        raise ProtocolError(ErrorCode.INTERNAL, "the project has no working copy")
+    return project.working.open()
+
+
+def _variant_of(project: ProjectState, variant_id: str) -> VariantRecord:
+    for variant in project.variants:
+        if variant.id == variant_id:
+            return variant
+    raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown variant_id '{variant_id}'")
+
+
+def _preferred_variant(project: ProjectState) -> VariantRecord:
+    return next(variant for variant in project.variants if variant.preferred)
+
+
+def _active_variant_id(project: ProjectState) -> str:
+    """The variant the session edits in: the one it activated, else the preferred one (T-167)."""
+    return project.active_variant if project.active_variant is not None else _preferred_variant(project).id
+
+
+def _design_rows_of(project: ProjectState, variant_id: str) -> tuple[DesignRow, ...]:
+    """The design rows of one variant, read through the registry (an unlisted kind is refused, not missed)."""
+    try:
+        return design_tables.rows_of_variant(_working_connection(project), variant_id)
+    except design_tables.UnregisteredDesignRows as exc:
+        raise ProtocolError(ErrorCode.INTERNAL, str(exc)) from exc
+
+
+def _check_free_variant_name(project: ProjectState, name: str, except_id: str | None) -> None:
+    try:
+        variants.check_free_name(project.variants, name, except_id)
+    except variants.VariantRefusal as exc:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
+
+
+def _variant_dtos(project: ProjectState) -> tuple[VariantDTO, ...]:
+    counts = Counter(row.variant_id for row in project.design.values())
+    return tuple(
+        VariantDTO(
+            id=variant.id,
+            name=variant.name,
+            preferred=variant.preferred,
+            parent_id=variant.parent_id,
+            created=variant.created,
+            note=variant.note,
+            design_rows=counts[variant.id],
+        )
+        for variant in project.variants
+    )
+
+
+def _variant_dto(project: ProjectState, variant_id: str) -> dict[str, Any]:
+    dto = next(item for item in _variant_dtos(project) if item.id == variant_id)
+    return msgspec.to_builtins(dto)
+
+
+def _replace_variant(project: ProjectState, record: VariantRecord) -> None:
+    project.variants = tuple(record if variant.id == record.id else variant for variant in project.variants)
+
+
+@commands.command("variant.create", VariantCreateParams, lambda req: "Create a variant")
+def _variant_create(session: Session, project: ProjectState, req: VariantCreateParams) -> CommandOutcome:
+    """A new variant: a copy of the design rows of its parent (T-167 item 2). Context is not a design row,
+    so it is never copied."""
+    name = _checked_text(req.name, "name", minimum=1, maximum=variants.NAME_MAX, visible=True)
+    _check_free_variant_name(project, name, None)
+    note = _checked_text(req.note, "note", minimum=0, maximum=variants.NOTE_MAX)
+    parent = _variant_of(project, req.parent_id if req.parent_id is not None else _active_variant_id(project))
+    variant_id = str(uuid4())
+    copies = design_tables.copy_rows(_working_connection(project), parent.id, variant_id)
+    record = VariantRecord(variant_id, name, False, parent.id, coypub.now_iso(), note)
+    project.variants = (*project.variants, record)
+    project.design.update((row.id, row) for row in copies)
+    keys = frozenset({(commands.VARIANT, variant_id), *((commands.ENTITY, row.id) for row in copies)})
+    return msgspec.to_builtins(IdResult(id=variant_id)), keys
+
+
+@commands.command("variant.rename", VariantRenameParams, lambda req: "Rename a variant")
+def _variant_rename(session: Session, project: ProjectState, req: VariantRenameParams) -> CommandOutcome:
+    record = _variant_of(project, req.id)
+    name = _checked_text(req.name, "name", minimum=1, maximum=variants.NAME_MAX, visible=True)
+    _check_free_variant_name(project, name, record.id)
+    if name == record.name:
+        return _variant_dto(project, record.id), frozenset()
+    _replace_variant(project, replace(record, name=name))
+    return _variant_dto(project, record.id), frozenset({(commands.VARIANT, record.id)})
+
+
+@commands.command("variant.set_note", VariantSetNoteParams, lambda req: "Edit a variant's note")
+def _variant_set_note(session: Session, project: ProjectState, req: VariantSetNoteParams) -> CommandOutcome:
+    record = _variant_of(project, req.id)
+    note = _checked_text(req.note, "note", minimum=0, maximum=variants.NOTE_MAX)
+    if note == record.note:
+        return _variant_dto(project, record.id), frozenset()
+    _replace_variant(project, replace(record, note=note))
+    return _variant_dto(project, record.id), frozenset({(commands.VARIANT, record.id)})
+
+
+@commands.command("variant.set_preferred", VariantIdParams, lambda req: "Make a variant preferred")
+def _variant_set_preferred(session: Session, project: ProjectState, req: VariantIdParams) -> CommandOutcome:
+    record = _variant_of(project, req.id)
+    if record.preferred:
+        return _variant_dto(project, record.id), frozenset()
+    project.variants = variants.prefer(project.variants, record.id)
+    keys = frozenset({(commands.VARIANT, variant.id) for variant in project.variants})
+    return _variant_dto(project, record.id), keys
+
+
+@commands.command("variant.delete", VariantIdParams, lambda req: "Delete a variant")
+def _variant_delete(session: Session, project: ProjectState, req: VariantIdParams) -> CommandOutcome:
+    """A variant and all its design rows, in one command. The preferred variant and the last one are refused
+    before anything changes. Its children are moved up to its parent, so no variant names a deleted one."""
+    record = _variant_of(project, req.id)
+    if len(project.variants) == 1:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "a project keeps at least one variant, so this one stays")
+    if record.preferred:
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS,
+            f"'{record.name}' is the preferred variant: make another variant preferred first",
+        )
+    rows = _design_rows_of(project, record.id)
+    children = tuple(variant for variant in project.variants if variant.parent_id == record.id)
+    project.variants = tuple(
+        replace(variant, parent_id=record.parent_id) if variant.parent_id == record.id else variant
+        for variant in project.variants
+        if variant.id != record.id
+    )
+    for row in rows:
+        project.design.pop(row.id, None)
+    if project.active_variant == record.id:
+        project.active_variant = None
+    keys = frozenset(
+        {
+            (commands.VARIANT, record.id),
+            *((commands.VARIANT, child.id) for child in children),
+            *((commands.ENTITY, row.id) for row in rows),
+        }
+    )
+    return msgspec.to_builtins(VariantDeleteResult(id=record.id, removed_rows=len(rows))), keys
+
+
+def handle_variant_list(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = _require_project(session)
+    result = VariantListResult(active=_active_variant_id(project), variants=_variant_dtos(project))
+    return msgspec.to_builtins(result), {}
+
+
+def handle_variant_activate(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """The session's edit variant (T-167 item 2): session state, so no history entry and no revision. The
+    `session.variant_changed` event is sent only when the variant moves."""
+    project = _require_project(session)
+    req = _convert(params, VariantIdParams)
+    record = _variant_of(project, req.id)
+    if _active_variant_id(project) != record.id:
+        project.active_variant = record.id
+        session.pending_variant = record.id
+    return msgspec.to_builtins(VariantActivateResult(id=record.id)), {}
+
+
+def handle_variant_compare(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = _require_project(session)
+    req = _convert(params, VariantCompareParams)
+    _variant_of(project, req.a)
+    _variant_of(project, req.b)
+    try:
+        diffs = variants.compare(_design_rows_of(project, req.a), _design_rows_of(project, req.b))
+    except ValueError as exc:
+        raise ProtocolError(ErrorCode.INTERNAL, str(exc)) from exc
+    rows = tuple(
+        LineageDiffDTO(lineage=diff.lineage, kind=diff.kind, state=diff.state, fields=diff.fields)
+        for diff in diffs
+    )
+    return msgspec.to_builtins(VariantCompareResult(a=req.a, b=req.b, rows=rows)), {}
+
+
+def _is_context(project: ProjectState, object_id: str) -> bool:
+    """True for a context entity: an alignment, a trainset, a run, an object override or the stops row."""
+    if object_id in (coypub.STOPS_ROW_ID, *project.alignments, *project.trainsets, *project.runs):
+        return True
+    return any(object_id in entry.overrides for entry in project.sources.values())
+
+
+def _design_ids(project: ProjectState, ids: Sequence[str]) -> tuple[str, ...]:
+    """The ids of design objects, checked before a command changes anything: a context id is refused,
+    an unknown id is not found."""
+    if not ids:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "give at least one object")
+    if len(set(ids)) != len(ids):
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "an object is listed more than once")
+    for object_id in ids:
+        if object_id in project.design:
+            continue
+        if _is_context(project, object_id):
+            raise ProtocolError(
+                ErrorCode.BAD_PARAMS, f"'{object_id}' is a context object: only design objects take this"
+            )
+        raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown design object '{object_id}'")
+    return tuple(ids)
+
+
+@commands.command("entity.set_status", EntitySetStatusParams, lambda req: "Set an object's status")
+def _entity_set_status(session: Session, project: ProjectState, req: EntitySetStatusParams) -> CommandOutcome:
+    ids = _design_ids(project, req.ids)
+    if req.status not in migrations.STATUSES:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"status must be one of {', '.join(migrations.STATUSES)}")
+    for object_id in ids:
+        project.design[object_id] = replace(project.design[object_id], status=req.status)
+    keys = frozenset((commands.ENTITY, object_id) for object_id in ids)
+    return msgspec.to_builtins(EntityIdsResult(ids=ids)), keys
+
+
+@commands.command("entity.set_stage", EntitySetStageParams, lambda req: "Assign objects to a stage")
+def _entity_set_stage(session: Session, project: ProjectState, req: EntitySetStageParams) -> CommandOutcome:
+    ids = _design_ids(project, req.ids)
+    if req.stage_id is not None:
+        _stage_of(project, req.stage_id)
+    for object_id in ids:
+        project.design[object_id] = replace(project.design[object_id], stage_id=req.stage_id)
+    keys = frozenset((commands.ENTITY, object_id) for object_id in ids)
+    return msgspec.to_builtins(EntityIdsResult(ids=ids)), keys
+
+
+@commands.command("entity.set_props", EntitySetPropsParams, lambda req: "Edit an object's properties")
+def _entity_set_props(session: Session, project: ProjectState, req: EntitySetPropsParams) -> CommandOutcome:
+    (object_id,) = _design_ids(project, (req.id,))
+    row = project.design[object_id]
+    try:
+        canonical = props.validate(row.kind, req.props)
+    except props.PropsRefusal as exc:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
+    project.design[object_id] = replace(row, props=canonical)
+    result = EntityPropsResult(id=object_id, props=json.loads(canonical))
+    return msgspec.to_builtins(result), frozenset({(commands.ENTITY, object_id)})
+
+
+def handle_entity_props_schema(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """The declaration of a design kind: its property sets and the limits of a value (D53)."""
+    _require_project(session)
+    req = _convert(params, EntityPropsSchemaParams)
+    if req.kind not in design_tables.design_kinds():
+        raise ProtocolError(ErrorCode.NOT_FOUND, f"'{req.kind}' is not a design kind")
+    sets = tuple(
+        PropSetDTO(name=item.name, fields=item.fields, free=item.free) for item in props.sets_of(req.kind)
+    )
+    result = PropsSchemaResult(
+        kind=req.kind,
+        sets=sets,
+        user_max=props.USER_MAX,
+        text_max=props.TEXT_MAX,
+        key_pattern=props.KEY_PATTERN.pattern,
+    )
+    return msgspec.to_builtins(result), {}
+
+
+def _stage_of(project: ProjectState, stage_id: str) -> StageRecord:
+    for stage in project.stages:
+        if stage.id == stage_id:
+            return stage
+    raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown stage_id '{stage_id}'")
+
+
+def _stage_date(raw: str | None, field: str) -> str | None:
+    """A planned date as ISO `YYYY-MM-DD`, or None for no date."""
+    if raw is None:
+        return None
+    if STAGE_DATE.fullmatch(raw):
+        try:
+            date.fromisoformat(raw)
+        except ValueError:
+            pass
+        else:
+            return raw
+    raise ProtocolError(ErrorCode.BAD_PARAMS, f"{field} must be a date as YYYY-MM-DD, got '{raw}'")
+
+
+def _check_span(start: str | None, end: str | None) -> None:
+    if start is not None and end is not None and end < start:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "planned_end is before planned_start")
+
+
+def _stage_dtos(project: ProjectState) -> tuple[StageDTO, ...]:
+    counts = Counter(row.stage_id for row in project.design.values() if row.stage_id is not None)
+    ordered = sorted(project.stages, key=lambda stage: (stage.order, stage.id))
+    return tuple(
+        StageDTO(
+            id=stage.id,
+            name=stage.name,
+            order=stage.order,
+            planned_start=stage.planned_start,
+            planned_end=stage.planned_end,
+            note=stage.note,
+            objects=counts[stage.id],
+        )
+        for stage in ordered
+    )
+
+
+@commands.command("stage.create", StageCreateParams, lambda req: "Add a stage")
+def _stage_create(session: Session, project: ProjectState, req: StageCreateParams) -> CommandOutcome:
+    name = _checked_text(req.name, "name", minimum=1, maximum=STAGE_NAME_MAX, visible=True)
+    start = _stage_date(req.planned_start, "planned_start")
+    end = _stage_date(req.planned_end, "planned_end")
+    _check_span(start, end)
+    note = _checked_text(req.note, "note", minimum=0, maximum=variants.NOTE_MAX)
+    order = max((stage.order for stage in project.stages), default=-1) + 1
+    stage = StageRecord(str(uuid4()), name, order, start, end, note)
+    project.stages = (*project.stages, stage)
+    return msgspec.to_builtins(IdResult(id=stage.id)), frozenset({(commands.STAGE, stage.id)})
+
+
+@commands.command("stage.update", StageUpdateParams, lambda req: "Edit a stage")
+def _stage_update(session: Session, project: ProjectState, req: StageUpdateParams) -> CommandOutcome:
+    stage = _stage_of(project, req.id)
+    dates_given = req.planned_start is not msgspec.UNSET or req.planned_end is not msgspec.UNSET
+    if req.name is None and req.note is None and not dates_given:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "nothing to change: give at least one field")
+    name = stage.name
+    if req.name is not None:
+        name = _checked_text(req.name, "name", minimum=1, maximum=STAGE_NAME_MAX, visible=True)
+    start = stage.planned_start
+    if req.planned_start is not msgspec.UNSET:
+        start = _stage_date(req.planned_start, "planned_start")
+    end = stage.planned_end
+    if req.planned_end is not msgspec.UNSET:
+        end = _stage_date(req.planned_end, "planned_end")
+    _check_span(start, end)
+    note = stage.note
+    if req.note is not None:
+        note = _checked_text(req.note, "note", minimum=0, maximum=variants.NOTE_MAX)
+    updated = replace(stage, name=name, planned_start=start, planned_end=end, note=note)
+    project.stages = tuple(updated if item.id == stage.id else item for item in project.stages)
+    dto = next(item for item in _stage_dtos(project) if item.id == stage.id)
+    return msgspec.to_builtins(dto), frozenset({(commands.STAGE, stage.id)})
+
+
+@commands.command("stage.reorder", StageReorderParams, lambda req: "Reorder the stages")
+def _stage_reorder(session: Session, project: ProjectState, req: StageReorderParams) -> CommandOutcome:
+    current = {stage.id for stage in project.stages}
+    if len(req.ids) != len(set(req.ids)) or set(req.ids) != current:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "ids must name every stage exactly once")
+    by_id = {stage.id: stage for stage in project.stages}
+    project.stages = tuple(replace(by_id[stage_id], order=index) for index, stage_id in enumerate(req.ids))
+    keys = frozenset((commands.STAGE, stage_id) for stage_id in req.ids)
+    return msgspec.to_builtins(StageListResult(stages=_stage_dtos(project))), keys
+
+
+@commands.command("stage.delete", StageDeleteParams, lambda req: "Delete a stage")
+def _stage_delete(session: Session, project: ProjectState, req: StageDeleteParams) -> CommandOutcome:
+    """A stage, and the move of its objects to another stage or to none, in one command. While objects
+    refer to the stage and no `reassign_to` is given, the delete is refused."""
+    stage = _stage_of(project, req.id)
+    users = tuple(row for row in project.design.values() if row.stage_id == stage.id)
+    if req.reassign_to is msgspec.UNSET:
+        if users:
+            raise ProtocolError(
+                ErrorCode.BAD_PARAMS,
+                f"stage '{stage.name}' holds {len(users)} objects: give reassign_to, another stage or null",
+            )
+        target = None
+    elif req.reassign_to is None:
+        target = None
+    else:
+        if req.reassign_to == stage.id:
+            raise ProtocolError(ErrorCode.BAD_PARAMS, "reassign_to must name another stage")
+        _stage_of(project, req.reassign_to)
+        target = req.reassign_to
+    remaining = sorted(
+        (item for item in project.stages if item.id != stage.id), key=lambda item: (item.order, item.id)
+    )
+    renumbered = tuple(replace(item, order=index) for index, item in enumerate(remaining))
+    moved = {item.id for old, item in zip(remaining, renumbered, strict=True) if old.order != item.order}
+    project.stages = renumbered
+    for row in users:
+        project.design[row.id] = replace(row, stage_id=target)
+    keys = frozenset(
+        {
+            (commands.STAGE, stage.id),
+            *((commands.STAGE, stage_id) for stage_id in moved),
+            *((commands.ENTITY, row.id) for row in users),
+        }
+    )
+    return msgspec.to_builtins(StageDeleteResult(id=stage.id, reassigned=len(users))), keys
+
+
+def handle_stage_list(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = _require_project(session)
+    return msgspec.to_builtins(StageListResult(stages=_stage_dtos(project))), {}
+
+
 # --- the live screenshot (T-146, Part B) -------------------------------------------------------------------
 
 CAPTURE_TIMEOUT_S = 10.0  # the app has this long to answer `view.capture_requested` (E_BUSY after it)
@@ -4304,6 +4749,23 @@ DISPATCH: dict[str, Handler] = {
     "catalogue.vehicles": handle_catalogue_vehicles,
     "trainset.create": _command_handler("trainset.create"),
     "trainset.get": handle_trainset_get,
+    "variant.create": _command_handler("variant.create"),
+    "variant.rename": _command_handler("variant.rename"),
+    "variant.set_note": _command_handler("variant.set_note"),
+    "variant.set_preferred": _command_handler("variant.set_preferred"),
+    "variant.delete": _command_handler("variant.delete"),
+    "variant.list": handle_variant_list,
+    "variant.activate": handle_variant_activate,
+    "variant.compare": handle_variant_compare,
+    "entity.set_status": _command_handler("entity.set_status"),
+    "entity.set_stage": _command_handler("entity.set_stage"),
+    "entity.set_props": _command_handler("entity.set_props"),
+    "entity.props_schema": handle_entity_props_schema,
+    "stage.create": _command_handler("stage.create"),
+    "stage.update": _command_handler("stage.update"),
+    "stage.reorder": _command_handler("stage.reorder"),
+    "stage.delete": _command_handler("stage.delete"),
+    "stage.list": handle_stage_list,
     "view.capture": handle_view_capture,
     "view.capture_result": handle_view_capture_result,
 }

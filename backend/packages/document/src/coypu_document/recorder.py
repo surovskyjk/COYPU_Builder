@@ -25,6 +25,8 @@ RowKey = tuple[str, str]
 
 ENTITY = "entity"
 SOURCE = "source"
+VARIANT = "variant"
+STAGE = "stage"
 ENTITY_EXTRA_COLUMNS: tuple[str, ...] = tuple(column.split()[0] for column in migrations.ENTITY_COLUMNS)
 """The entity columns the document does not model (ADR 0014 §4), by name."""
 
@@ -59,6 +61,10 @@ def _scope(key: RowKey) -> list[tuple[str, str, tuple[object, ...]]]:
         ]
     if group == SOURCE:
         return [("source_dataset", "id = ?", (identity,))]
+    if group == VARIANT:
+        return [("variant", "id = ?", (identity,))]
+    if group == STAGE:
+        return [("stage", "id = ?", (identity,))]
     raise ValueError(f"no row group '{group}'")
 
 
@@ -76,6 +82,8 @@ def key_images(document: ProjectDocument, key: RowKey) -> tuple[RowImage, ...]:
     """The rows of `key` as the in-memory `document` holds them: empty when the document has no such row."""
     group, identity = key
     if group == ENTITY:
+        if identity in document.design:
+            return (document.design[identity].image(),)
         if identity in document.alignments:
             return tuple(coypub.alignment_images(identity, document.alignments[identity]))
         if identity in document.trainsets:
@@ -89,6 +97,10 @@ def key_images(document: ProjectDocument, key: RowKey) -> tuple[RowImage, ...]:
         if identity in document.sources:
             return tuple(coypub.source_images(identity, document.sources[identity]))
         return ()
+    if group == VARIANT:
+        return tuple(image for image in coypub.variant_images(document) if image[2][0] == identity)
+    if group == STAGE:
+        return tuple(image for image in coypub.stage_images(document.stages) if image[2][0] == identity)
     raise ValueError(f"no row group '{group}'")
 
 
@@ -147,9 +159,19 @@ def make_changes(
 
 def apply(conn: sqlite3.Connection, key: RowKey, images: tuple[RowImage, ...]) -> None:
     """Make the rows of `key` exactly `images`: delete the group's rows, then insert the images."""
-    for table, where, params in _scope(key):
-        conn.execute(f"DELETE FROM {table} WHERE {where}", params)
-    coypub.emit_rows(conn, images)
+    apply_all(conn, [(key, images)])
+
+
+def apply_all(conn: sqlite3.Connection, groups: Iterable[tuple[RowKey, tuple[RowImage, ...]]]) -> None:
+    """Make the rows of every group exactly its images. All the groups are deleted before any image is
+    inserted, so a set of rows that swap a unique value (the one preferred variant, ADR 0014 §4) applies in
+    any order."""
+    pairs = list(groups)
+    for key, _ in pairs:
+        for table, where, params in _scope(key):
+            conn.execute(f"DELETE FROM {table} WHERE {where}", params)
+    for _, images in pairs:
+        coypub.emit_rows(conn, images)
 
 
 def encode(changes: tuple[Change, ...]) -> str:

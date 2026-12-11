@@ -218,6 +218,175 @@ class HistoryStepResult(msgspec.Struct, frozen=True):
     cursor: int
 
 
+# --- variants, status, stages and property sets (T-167) ----------------------------------------------------
+
+
+class IdResult(msgspec.Struct, frozen=True):
+    """The id of the object a command created."""
+
+    id: str
+
+
+class VariantDTO(msgspec.Struct, frozen=True):
+    """One variant (D17, ADR 0014 §4). Exactly one variant of a project is preferred."""
+
+    id: str
+    name: str
+    preferred: bool
+    parent_id: str | None  # the variant it was copied from; null for the first variant
+    created: str  # ISO 8601, UTC
+    note: str
+    design_rows: int  # the design rows the variant holds
+
+
+class VariantCreateParams(msgspec.Struct, frozen=True):
+    name: str  # 1 to 80 characters after trimming; unique per project, ignoring case
+    parent_id: str | None = None  # the variant to copy the design rows of; default: the active variant
+    note: str = ""
+
+
+class VariantIdParams(msgspec.Struct, frozen=True):
+    id: str
+
+
+class VariantRenameParams(msgspec.Struct, frozen=True):
+    id: str
+    name: str
+
+
+class VariantSetNoteParams(msgspec.Struct, frozen=True):
+    id: str
+    note: str
+
+
+class VariantDeleteResult(msgspec.Struct, frozen=True):
+    id: str
+    removed_rows: int  # the design rows the variant held, all deleted with it
+
+
+class VariantListResult(msgspec.Struct, frozen=True):
+    active: str  # the variant this session edits in
+    variants: tuple[VariantDTO, ...]
+
+
+class VariantActivateResult(msgspec.Struct, frozen=True):
+    id: str
+
+
+class VariantCompareParams(msgspec.Struct, frozen=True):
+    a: str
+    b: str
+
+
+class LineageDiffDTO(msgspec.Struct, frozen=True):
+    """How one design object compares between two variants, matched by its lineage (ADR 0014 §6)."""
+
+    lineage: str
+    kind: str
+    state: str  # "only_a", "only_b", "same" or "changed"
+    fields: tuple[str, ...]  # for "changed": the names of the fields that differ
+
+
+class VariantCompareResult(msgspec.Struct, frozen=True):
+    a: str
+    b: str
+    rows: tuple[LineageDiffDTO, ...]  # sorted by kind, then lineage
+
+
+class VariantChangedEvent(msgspec.Struct, frozen=True):
+    """Sent to every connection of the session when the active variant changes (T-167). It is not a document
+    change: no revision moves."""
+
+    variant_id: str
+
+
+class EntitySetStatusParams(msgspec.Struct, frozen=True):
+    ids: tuple[str, ...]
+    status: str  # one of "existing", "new", "modified", "to_be_removed"
+
+
+class EntitySetStageParams(msgspec.Struct, frozen=True):
+    ids: tuple[str, ...]
+    stage_id: str | None  # null makes the objects unstaged
+
+
+class EntityIdsResult(msgspec.Struct, frozen=True):
+    ids: tuple[str, ...]
+
+
+class EntitySetPropsParams(msgspec.Struct, frozen=True):
+    id: str
+    props: dict[str, Any]  # {set: {key: value}}, the sets as `entity.props_schema` declares them
+
+
+class EntityPropsResult(msgspec.Struct, frozen=True):
+    id: str
+    props: dict[str, Any]
+
+
+class EntityPropsSchemaParams(msgspec.Struct, frozen=True):
+    kind: str
+
+
+class PropSetDTO(msgspec.Struct, frozen=True):
+    name: str
+    fields: tuple[str, ...]  # the declared keys; a free set declares none
+    free: bool  # true for the free user properties, whose keys match `key_pattern`
+
+
+class PropsSchemaResult(msgspec.Struct, frozen=True):
+    kind: str
+    sets: tuple[PropSetDTO, ...]
+    user_max: int  # the most free user properties one object holds
+    text_max: int  # the longest text value, in characters
+    key_pattern: str  # the regular expression a free user property key matches
+
+
+class StageDTO(msgspec.Struct, frozen=True):
+    id: str
+    name: str
+    order: int  # the place in the list, from 0
+    planned_start: str | None  # ISO date, YYYY-MM-DD
+    planned_end: str | None
+    note: str
+    objects: int  # the design objects assigned to the stage
+
+
+class StageCreateParams(msgspec.Struct, frozen=True):
+    name: str
+    planned_start: str | None = None
+    planned_end: str | None = None
+    note: str = ""
+
+
+class StageUpdateParams(msgspec.Struct, frozen=True):
+    id: str
+    name: str | None = None  # None leaves the name
+    planned_start: str | None | msgspec.UnsetType = msgspec.UNSET  # UNSET leaves it; null clears it
+    planned_end: str | None | msgspec.UnsetType = msgspec.UNSET
+    note: str | None = None
+
+
+class StageReorderParams(msgspec.Struct, frozen=True):
+    ids: tuple[str, ...]  # every stage, exactly once, in the new order
+
+
+class StageDeleteParams(msgspec.Struct, frozen=True):
+    id: str
+    # the stage that takes over the objects of this one; null makes them unstaged;
+    # absent refuses a stage in use
+    reassign_to: str | None | msgspec.UnsetType = msgspec.UNSET
+
+
+class StageDeleteResult(msgspec.Struct, frozen=True):
+    id: str
+    reassigned: int  # the design objects that were moved to the new stage or unstaged
+
+
+class StageListResult(msgspec.Struct, frozen=True):
+    stages: tuple[StageDTO, ...]
+
+
 class AlignmentRangeDTO(msgspec.Struct, frozen=True):
     """An alignment's station range whose frame tables changed, to refetch (ADR 0007, `document.changed`)."""
 
@@ -2319,6 +2488,236 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
         result=HistoryStepResult,
         errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.BAD_PARAMS, ErrorCode.INTERNAL),
     ),
+    MethodSpec(
+        name="variant.create",
+        summary=(
+            "Create a variant: a copy of the design rows of its parent (default: the active variant), "
+            "with new ids, the same lineage, status, stage, layer, WBS, provenance and props. Context is "
+            "never copied. The name is 1 to 80 characters after trimming and unique per project, ignoring "
+            "case. Returns the "
+            "new id. One history entry."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=VariantCreateParams,
+        result=IdResult,
+        errors=(
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NOT_FOUND,
+            ErrorCode.INTERNAL,
+        ),
+    ),
+    MethodSpec(
+        name="variant.rename",
+        summary="Rename a variant; the new name follows the rules of `variant.create`. One history entry.",
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=VariantRenameParams,
+        result=VariantDTO,
+        errors=(
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NOT_FOUND,
+            ErrorCode.INTERNAL,
+        ),
+    ),
+    MethodSpec(
+        name="variant.set_note",
+        summary="Set a variant's note (at most 500 characters). One history entry.",
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=VariantSetNoteParams,
+        result=VariantDTO,
+        errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.BAD_PARAMS, ErrorCode.NOT_FOUND),
+    ),
+    MethodSpec(
+        name="variant.set_preferred",
+        summary=(
+            "Make a variant the preferred one; the previous preferred variant stops being preferred, "
+            "in the same "
+            "entry. Exactly one variant is preferred at all times."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=VariantIdParams,
+        result=VariantDTO,
+        errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.NOT_FOUND, ErrorCode.INTERNAL),
+    ),
+    MethodSpec(
+        name="variant.delete",
+        summary=(
+            "Delete a variant and all its design rows, in one history entry. Refused for the preferred "
+            'variant ("make another variant preferred first") and for the last variant. Its child variants '
+            "are moved "
+            "up to its parent. Undo restores the rows byte-identical."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=VariantIdParams,
+        result=VariantDeleteResult,
+        errors=(
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NOT_FOUND,
+            ErrorCode.INTERNAL,
+        ),
+    ),
+    MethodSpec(
+        name="variant.list",
+        summary=(
+            "List the project's variants: id, name, preferred, parent, created, note and the design row "
+            "count, "
+            "and the variant this session edits in."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=None,
+        result=VariantListResult,
+        errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT),
+    ),
+    MethodSpec(
+        name="variant.activate",
+        summary=(
+            "Set the variant this session edits in. It is session state, not a document change: no history "
+            "entry and no revision. An open starts on the preferred variant. Sends "
+            "`session.variant_changed` to "
+            "every connection of the session."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=VariantIdParams,
+        result=VariantActivateResult,
+        errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.NOT_FOUND),
+    ),
+    MethodSpec(
+        name="variant.compare",
+        summary=(
+            "Compare two variants' design rows, matched by lineage: each lineage is `only_a`, `only_b`, "
+            "`same` or `changed`, and a changed one names the fields that differ. Fields are compared on "
+            "the encoded row, "
+            "without the id and the variant."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=VariantCompareParams,
+        result=VariantCompareResult,
+        errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.NOT_FOUND, ErrorCode.INTERNAL),
+    ),
+    MethodSpec(
+        name="entity.set_status",
+        summary=(
+            "Set the status (`existing`, `new`, `modified` or `to_be_removed`) of design objects, in one "
+            "history "
+            "entry. Refused for a context object: context has no status."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=EntitySetStatusParams,
+        result=EntityIdsResult,
+        errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.BAD_PARAMS, ErrorCode.NOT_FOUND),
+    ),
+    MethodSpec(
+        name="entity.set_stage",
+        summary=(
+            "Assign design objects to a construction stage, or to none (`stage_id` null), "
+            "in one history entry. "
+            "Refused for a context object."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=EntitySetStageParams,
+        result=EntityIdsResult,
+        errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.BAD_PARAMS, ErrorCode.NOT_FOUND),
+    ),
+    MethodSpec(
+        name="entity.set_props",
+        summary=(
+            "Replace the property sets of one design object after validation (D53). A refusal names "
+            "the key and "
+            "the rule. The props are stored as canonical JSON (sorted keys, no NaN). One history entry."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=EntitySetPropsParams,
+        result=EntityPropsResult,
+        errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.BAD_PARAMS, ErrorCode.NOT_FOUND),
+    ),
+    MethodSpec(
+        name="entity.props_schema",
+        summary=(
+            "The property sets of a design kind: the common sets (classification, material, manufacturer, "
+            "product "
+            "type and the free user properties) and the kind's own, with the limits a value meets."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=EntityPropsSchemaParams,
+        result=PropsSchemaResult,
+        errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.NOT_FOUND),
+    ),
+    MethodSpec(
+        name="stage.create",
+        summary=(
+            "Add a construction stage at the end of the list. Dates are ISO `YYYY-MM-DD`, and the end is "
+            "not before "
+            "the start. One history entry."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=StageCreateParams,
+        result=IdResult,
+        errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.BAD_PARAMS, ErrorCode.INTERNAL),
+    ),
+    MethodSpec(
+        name="stage.update",
+        summary=(
+            "Change a stage's name, planned dates or note. An absent date leaves it; null clears it. "
+            "The end is not "
+            "before the start. One history entry."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=StageUpdateParams,
+        result=StageDTO,
+        errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.BAD_PARAMS, ErrorCode.NOT_FOUND),
+    ),
+    MethodSpec(
+        name="stage.reorder",
+        summary=(
+            "Set the order of the stages to the given sequence, which must hold every stage exactly once."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=StageReorderParams,
+        result=StageListResult,
+        errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.BAD_PARAMS),
+    ),
+    MethodSpec(
+        name="stage.delete",
+        summary=(
+            "Delete a stage. While design objects refer to it, the call is refused unless "
+            "`reassign_to` names "
+            "another stage or is null (the objects become unstaged). The whole change is one history entry."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=StageDeleteParams,
+        result=StageDeleteResult,
+        errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.BAD_PARAMS, ErrorCode.NOT_FOUND),
+    ),
+    MethodSpec(
+        name="stage.list",
+        summary="List the construction stages in order, with the number of design objects in each.",
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=None,
+        result=StageListResult,
+        errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT),
+    ),
 )
 METHODS: tuple[MethodSpec, ...] = _with_read_only(_METHODS_AS_DECLARED)
 
@@ -2364,6 +2763,16 @@ EVENTS: tuple[EventSpec, ...] = (
         ),
         stability=Stability.EXPERIMENTAL,
         payload=DocumentChangedEvent,
+    ),
+    EventSpec(
+        name="session.variant_changed",
+        summary=(
+            "Sent to every connection of the session when `variant.activate` changes the variant the "
+            "session edits "
+            "in. It is not a document change: the revision does not move, and no `document.changed` is sent."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        payload=VariantChangedEvent,
     ),
     EventSpec(
         name="session.ended",

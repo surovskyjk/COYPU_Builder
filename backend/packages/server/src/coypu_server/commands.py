@@ -23,9 +23,10 @@ from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from typing import Any
 
-from coypu_document import coypub, history, recorder
-from coypu_document.coypub import ProjectDocument, StoredAlignment
-from coypu_document.recorder import ENTITY, SOURCE, Change, RowKey
+from coypu_document import coypub, design_tables, history, recorder
+from coypu_document.coypub import ProjectDocument, StageRecord, StoredAlignment, VariantRecord
+from coypu_document.design_tables import DesignRow
+from coypu_document.recorder import ENTITY, SOURCE, STAGE, VARIANT, Change, RowKey
 from coypu_document.working_copy import WorkingCopy
 from coypu_io_gis.catalogue import INSTALLED
 from coypu_kinematics.trainset_def import Trainset
@@ -188,8 +189,7 @@ def _commit(
     conn.execute("BEGIN IMMEDIATE")
     try:
         history.delete_after(conn, cursor)  # a new change after an undo drops the entries beyond the cursor
-        for change in changes:
-            recorder.apply(conn, change.key, change.after)
+        recorder.apply_all(conn, [(change.key, change.after) for change in changes])
         history.append(conn, entry)
         history.set_counters(conn, revision, seq)
         conn.execute("COMMIT")
@@ -371,8 +371,9 @@ def _step(
     keys = [change.key for change in changes]
     conn.execute("BEGIN IMMEDIATE")
     try:
-        for change in changes:
-            recorder.apply(conn, change.key, change.before if side == "before" else change.after)
+        recorder.apply_all(
+            conn, [(change.key, change.before if side == "before" else change.after) for change in changes]
+        )
         swaps = [_prepare_key(project, conn, key) for key in keys]
         history.set_counters(conn, revision, cursor)
         conn.execute("COMMIT")
@@ -403,7 +404,20 @@ def _prepare_key(project: ProjectState, conn: sqlite3.Connection, key: RowKey) -
     that
     can fail happens here; the returned step does not fail, so it can run after a commit."""
     group, identity = key
+    if group == VARIANT:
+        record = coypub.read_variant(conn, identity)
+        if record is None:
+            return lambda: _drop_variant(project, identity)
+        return lambda: _put_variant(project, record)
+    if group == STAGE:
+        stage = coypub.read_stage(conn, identity)
+        if stage is None:
+            return lambda: _drop_stage(project, identity)
+        return lambda: _put_stage(project, stage)
     if group == ENTITY:
+        design = design_tables.read_design_row(conn, identity)
+        if design is not None:
+            return lambda: _put_design(project, design)
         row = coypub.read_entity(conn, identity)
         if row is None:
             return lambda: _drop_entity(project, identity)
@@ -422,7 +436,38 @@ def _prepare_key(project: ProjectState, conn: sqlite3.Connection, key: RowKey) -
     raise ProtocolError(ErrorCode.INTERNAL, f"no row group '{group}'")
 
 
+def _put_design(project: ProjectState, row: DesignRow) -> None:
+    project.design[row.id] = row
+
+
+def _drop_variant(project: ProjectState, identity: str) -> None:
+    project.variants = tuple(variant for variant in project.variants if variant.id != identity)
+
+
+def _put_variant(project: ProjectState, record: VariantRecord) -> None:
+    """Replace the variant with the same id in place, or append it: the order the session lists them in is
+    kept."""
+    if any(variant.id == record.id for variant in project.variants):
+        project.variants = tuple(
+            record if variant.id == record.id else variant for variant in project.variants
+        )
+    else:
+        project.variants = (*project.variants, record)
+
+
+def _drop_stage(project: ProjectState, identity: str) -> None:
+    project.stages = tuple(stage for stage in project.stages if stage.id != identity)
+
+
+def _put_stage(project: ProjectState, stage: StageRecord) -> None:
+    if any(item.id == stage.id for item in project.stages):
+        project.stages = tuple(stage if item.id == stage.id else item for item in project.stages)
+    else:
+        project.stages = (*project.stages, stage)
+
+
 def _drop_entity(project: ProjectState, identity: str) -> None:
+    project.design.pop(identity, None)
     project.alignments.pop(identity, None)
     project.trainsets.pop(identity, None)
     for entry in project.sources.values():
@@ -495,8 +540,12 @@ def _describe(revision: int, changes: tuple[Change, ...]) -> DocumentChange:
     changed: list[str] = []
     removed: list[str] = []
     sources: list[str] = []
+    full = False
     for change in changes:
         group, identity = change.key
+        if group not in (ENTITY, SOURCE):
+            full = True  # a variant or a stage is not an entity: the client reloads what it shows
+            continue
         table = "entity" if group == ENTITY else "source_dataset"
         existed = any(image[0] == table for image in change.before)
         exists = any(image[0] == table for image in change.after)
@@ -518,6 +567,7 @@ def _describe(revision: int, changes: tuple[Change, ...]) -> DocumentChange:
         changed=tuple(changed),
         removed=tuple(removed),
         sources=tuple(dict.fromkeys(sources)),
+        full=full,
     )
 
 
