@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from coypu_design.alignment import derive, pi_solver
+from coypu_design.alignment import cant_design, derive, pi_solver
 from coypu_design.alignment.alignment_design import (
     PI,
     VPI,
@@ -31,7 +31,7 @@ from coypu_design.alignment.alignment_design import (
 from coypu_design.alignment.edits import move_pi, set_radius, set_transition
 from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.geometry.arc import CircularArc
-from coypu_kernel.geometry.cant import RampShape, RotationPivot
+from coypu_kernel.geometry.cant import CantProfile, RampShape, RotationPivot
 from coypu_kernel.geometry.cubic_parabola import CubicParabola, projected_length_from_arc
 from coypu_kernel.geometry.horizontal import HorizontalAlignment
 from coypu_kernel.geometry.line import Line
@@ -229,6 +229,58 @@ def test_a_bloss_ramped_curve_gives_the_frames_rolls_of_the_bloss_ramp():
         assert np.max(np.abs(rolls - expected)) <= 1e-12
 
 
+def test_a_bloss_ramped_curve_rolls_as_the_kernels_bloss_ramp_evaluated_directly():
+    """The same curve against T-165's own Bloss ramp: a CantProfile built by hand on the window's four knots
+    with Bloss ramps on both sides, evaluated with `CantProfile.roll` for the left turn (κ > 0)."""
+    design = replace(
+        _single_pi("bloss", "bloss", 40.0),
+        cant=(CurveCant(1, 50.0),),
+    )
+    ev = evaluate_full(design)
+    _, cant_mm, start_in, sc, cs, end_out = ev.cant_windows[0]
+    direct = CantProfile(
+        stations=np.array([start_in, sc, cs, end_out]),
+        cant_mm=np.array([0.0, cant_mm, cant_mm, 0.0]),
+        superelevation_base_mm=design.base_mm,
+        ramp_shapes=(RampShape.BLOSS, RampShape.LINEAR, RampShape.BLOSS),
+    )
+    stations = np.concatenate(
+        [np.linspace(start_in, sc, 41)[1:-1], np.linspace(sc, cs, 11), np.linspace(cs, end_out, 41)[1:-1]]
+    )
+    rolls = frames(ev.alignment, stations).roll
+    assert np.max(np.abs(rolls - direct.roll(stations, 1.0))) <= 1e-12
+
+
+def test_an_all_linear_design_is_bit_identical_to_its_cant_built_without_shapes():
+    """An all-linear design (default ramps on a clothoid curve, explicit linear ones on a cubic and a clothoid
+    curve) builds the profile T-172 built, which took no shapes: the same knots, and bit-identical frames."""
+    pis = _chain(("clothoid", "cubic_parabola", "clothoid"))
+    cant = (
+        CurveCant(1, 50.0),
+        CurveCant(2, 40.0, ramp_in=(None, "linear"), ramp_out=(None, "linear")),
+        CurveCant(3, 30.0, ramp_in=(90.0, "linear"), ramp_out=(None, None)),
+    )
+    ev = evaluate_full(_with_end_vpi(pis, cant=cant, design_id="all-linear"))
+    design, aln = ev.design, ev.alignment
+    unshaped, issues = cant_design.build_cant(
+        list(ev.cant_windows),
+        design.station_start,
+        aln.horizontal.station_end,
+        design.gauge_mm,
+        design.base_mm,
+        design.pivot,
+    )
+    assert issues == []
+    assert aln.cant.ramp_shapes is None and unshaped.ramp_shapes is None
+    assert np.array_equal(aln.cant.stations, unshaped.stations)
+    assert np.array_equal(aln.cant.cant_mm, unshaped.cant_mm)
+    rebuilt = Alignment(aln.horizontal, aln.vertical, unshaped, name=aln.name, mode=aln.mode)
+    stations = np.linspace(aln.station_start, aln.station_end, 2001)
+    got, want = frames(aln, stations), frames(rebuilt, stations)
+    for field_name in ("origin", "heading", "curvature", "elevation", "roll"):
+        assert np.array_equal(getattr(got, field_name), getattr(want, field_name)), field_name
+
+
 def test_an_all_linear_design_keeps_no_ramp_shapes_and_its_linear_roll():
     design = replace(_single_pi("clothoid", "clothoid", 40.0), cant=(CurveCant(1, 50.0),))
     ev = evaluate_full(design)
@@ -340,6 +392,22 @@ def test_a_bloss_transition_longer_than_its_radius_allows_is_refused_naming_its_
     item = info.value.items[0]
     assert (item.element, item.index) == ("PI", 1)
     assert "PI 1" in item.sentence and "needs a radius of at least" in item.sentence
+
+
+@pytest.mark.parametrize("side", ["entry", "exit"])
+def test_a_cubic_parabola_too_long_for_its_radius_is_refused_naming_its_pi(side):
+    """A length of 1e200 m on R = 400 m has no finite projected length, so no finite turn: an error at its PI,
+    with its side, never a NaN evaluated into the alignment."""
+    long_, short = 1e200, 20.0
+    entry_len, exit_len = (long_, short) if side == "entry" else (short, long_)
+    entry_kind, exit_kind = (CUBIC, "clothoid") if side == "entry" else ("clothoid", CUBIC)
+    design = _single_pi(entry_kind, exit_kind, 30.0, entry_len=entry_len, exit_len=exit_len)
+    with pytest.raises(Infeasible) as info:
+        evaluate(design)
+    assert [(item.element, item.index, item.severity) for item in info.value.items] == [("PI", 1, "error")]
+    sentence = info.value.items[0].sentence
+    assert f"cubic parabola {side} transition at PI 1 has no finite turn" in sentence
+    assert "nan" not in sentence
 
 
 def test_a_cubic_parabola_within_the_limit_is_accepted_and_built():

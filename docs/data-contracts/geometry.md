@@ -153,6 +153,20 @@ X = 100 m and R = 300 m the element would be about 0.28 m short of the file's cu
 miss the file's `End` by that amount, reported as a conversion warning. Such a file needs its `length`
 converted to arc length first, with `arc_length_from_projected(X, R)`.
 
+## Transitions in a PI design
+
+In a PI design (ADR 0015) a transition's `length` is its arc length L, and `pi_solver.turn_of` gives the
+heading τ it turns into a radius R: L/(2R) for a clothoid and for a Bloss curve, whose curvature averages
+(κ0 + κ1)/2 over the element; atan(X/(2R)) for a cubic parabola, with X = `projected_length_from_arc(L, R)`,
+which is the element's own end heading. The arc between the transitions has length R(D − τ1 − τ2), each τ
+from its own kind. Each transition's shift p and offset k come from its element's end point and τ:
+p = y_end − R(1 − cos τ), k = x_end − R sin τ, in the frame of its straight. The tangent lengths are then
+T1 = k1 + (p2 − p1)/sin D + (R + p1) tan(D/2) and T2 = k2 + (p1 − p2)/sin D + (R + p2) tan(D/2).
+When both kinds and both lengths are equal this is the symmetric T = (R + p) tan(D/2) + k. A cubic parabola
+ends at curvature (1/R)(1 + q²)^(−3/2), q = X/(2R), so it meets the arc with a curvature step that
+`HorizontalAlignment.discontinuities` reports. A cubic parabola past the deflection limit is a warning at its
+PI. A cubic parabola whose turn is not finite, and transitions that turn more than D, are errors.
+
 ## Project file
 
 `CantProfile.ramp_shapes` is a new optional field, stored as `null` when unset. `BlossCurve` and
