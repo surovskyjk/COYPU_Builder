@@ -2,7 +2,7 @@ extends GdUnitTestSuite
 ## The Inspector's source card (T-156 B2): an unavailable source gives its reason in full, and a provider snapshot gives its date with the
 ## time as the tooltip. A time the client cannot read gives no date row.
 
-const _THEME := "res://ui/theme/engineering_theme.tres"
+const _THEME := "res://addons/coypu_shell/ui/theme/engineering_theme.tres"
 const _REASON := "Its coordinate system is not known, so it cannot be placed. Import it again with the CRS set."
 
 

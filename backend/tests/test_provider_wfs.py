@@ -17,10 +17,10 @@ from urllib.parse import parse_qsl, urlsplit
 
 import pytest
 
-from coypu_builder import __version__
-from coypu_builder.io.providers import cache as provider_cache
-from coypu_builder.io.providers import fetch, wfs
-from coypu_builder.io.providers.tiling import Box
+from coypu_document import cache as provider_cache
+from coypu_io_gis.providers import fetch, wfs
+from coypu_io_gis.providers.tiling import Box
+from coypu_kernel import __version__
 from test_provider_fetch import FakeRaw
 
 SRS = "urn:ogc:def:crs:EPSG::5514"

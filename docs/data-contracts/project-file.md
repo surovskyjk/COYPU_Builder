@@ -116,7 +116,7 @@ chunks, never read whole.
 Unknown tables and columns are ignored on read, so later schemas can add them. The file is written in
 rollback-journal mode (`journal_mode=DELETE`). WAL is for Phase 2's incremental saves.
 
-## Imported files: the working store (`io/project/store.py`)
+## Imported files: the working store (`coypu_document/store.py`)
 
 - **Location.** Each project that imports a file keeps its working copies in
   `<cache root>/projects/<store id>/files/<group>/data<ext>`. The cache root is the folder beside the providers'
@@ -227,7 +227,7 @@ rollback-journal mode (`journal_mode=DELETE`). WAL is for Phase 2's incremental 
   same type check as `import.run`, with `'<name>' cannot be held in a project file: rename it to end in one of
   <the reader's suffixes>`.
 
-## Codec (`io/project/codec.py`)
+## Codec (`coypu_document/codec.py`)
 
 - `encode(value, *, prefix) -> (json_obj, blobs)` and `decode(cls, json_obj, blobs) -> value`.
 - **Fields.** Every `init` field of a registered dataclass is stored. Construction goes through the
@@ -296,7 +296,7 @@ rollback-journal mode (`journal_mode=DELETE`). WAL is for Phase 2's incremental 
   6. `schema_version` must be an integer of at least 1 and no newer than this version reads.
 - **Migrations.** A file of the current schema is decoded from the file itself. Only a file that needs a
   migration (`version < CURRENT_SCHEMA_VERSION`) is copied to a temporary file (see "Imported files"), and the
-  migration chain (`io/project/migrations.py`, `MIGRATIONS[v]` from version `v` to `v + 1`) runs on the copy.
+  migration chain (`coypu_document/migrations.py`, `MIGRATIONS[v]` from version `v` to `v + 1`) runs on the copy.
   The file on disk changes only when the user saves.
 - **Files.** A source's `source_file` rows must be its origin's files, in its order (see "Sources").
   Each input's name and SHA-256 must match its `FileOrigin`. Each input's type must be on the allow-list or

@@ -13,13 +13,13 @@ from pathlib import Path
 import pytest
 import shapefile
 
-from coypu_builder.domain import context
-from coypu_builder.domain.context import OsmRule
-from coypu_builder.domain.sources import SourceKind
-from coypu_builder.io.vector import osm_xml as osm_module
-from coypu_builder.io.vector import shapefile as shapefile_reader_module
-from coypu_builder.io.vector.osm_xml import OsmXmlReader, _Element, _Stream
-from coypu_builder.io.vector.shapefile import ShapefileReader
+from coypu_io_gis.vector import osm_xml as osm_module
+from coypu_io_gis.vector import shapefile as shapefile_reader_module
+from coypu_io_gis.vector.osm_xml import OsmXmlReader, _Element, _Stream
+from coypu_io_gis.vector.shapefile import ShapefileReader
+from coypu_model import context
+from coypu_model.context import OsmRule
+from coypu_model.sources import SourceKind
 from test_context_vector_b import (  # noqa: F401  (the fixtures are used by name)
     HOLE_CCW,
     OUTER_CW,
@@ -205,7 +205,7 @@ def test_r23_pyshp_warnings_are_not_printed_under_the_default_warning_filter(tmp
     code = (
         "import sys\n"
         "from pathlib import Path\n"
-        "from coypu_builder.io.vector.shapefile import ShapefileReader\n"
+        "from coypu_io_gis.vector.shapefile import ShapefileReader\n"
         "ShapefileReader().inspect(Path(sys.argv[1]))\n"
     )
     result = subprocess.run(

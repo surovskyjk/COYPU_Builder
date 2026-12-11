@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from coypu_builder.server.codec import pack_blobs, unpack_blob
+from coypu_protocol.codec import pack_blobs, unpack_blob
 
 
 def test_one_byte_blobs_are_described_as_little_endian_u1_and_round_trip():
@@ -30,8 +30,8 @@ def test_the_golden_frame_decodes_to_its_blob_and_encodes_back_byte_for_byte():
     import json
     from pathlib import Path
 
-    from coypu_builder.protocol.messages import Envelope
-    from coypu_builder.server.codec import decode_frame, encode_frame, pack_blobs
+    from coypu_protocol.codec import decode_frame, encode_frame, pack_blobs
+    from coypu_protocol.messages import Envelope
 
     golden = json.loads(
         (Path(__file__).resolve().parents[2] / "shared" / "golden" / "ipc_blob_frame.json").read_text(

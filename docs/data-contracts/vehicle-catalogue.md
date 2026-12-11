@@ -1,15 +1,15 @@
 # Vehicle catalogue (T-113)
 
 `shared/catalogue/vehicles/*.json`, schema `coypu-builder.vehicle-spec/1`. Loaded, validated and indexed by
-`backend/src/coypu_builder/io/catalogue/vehicles.py`; the domain types are
-`backend/src/coypu_builder/domain/model/vehicle.py` (pure — no I/O) and
-`backend/src/coypu_builder/domain/model/trainset.py`.
+`backend/packages/io-coypu/src/coypu_io_coypu/catalogue/vehicles.py`; the domain types are
+`backend/packages/kinematics/src/coypu_kinematics/vehicle.py` (pure — no I/O) and
+`backend/packages/kinematics/src/coypu_kinematics/trainset_def.py`.
 
 A catalogue entry is the **geometry** half of a vehicle: car composition and body dimensions, used to
 render and clash-check a consist. It optionally carries the **dynamics** half — what a COYPU run was
 simulated with (mass, resistance, tractive effort) — imported separately from a COYPU vehicle CSV or a
 `.coypu` archive and attached with `merge_dynamics`. Geometry alone is enough for Phase 1; nothing in
-`domain/lrs.py` or the renderer requires `dynamics` to be present.
+`coypu_kernel/lrs.py` or the renderer requires `dynamics` to be present.
 
 ## JSON schema
 
@@ -44,7 +44,7 @@ simulated with (mass, resistance, tractive effort) — imported separately from 
 | `schema` | — | yes | must equal `coypu-builder.vehicle-spec/1`; any other value is rejected |
 | `name` | — | yes | display name; also matched against a COYPU `vehicleName` during dynamics import |
 | `aliases` | — | no, default `[]` | alternate names/keys `resolve()` will also match |
-| `mode` | — | yes | one of `Mode`'s four values (`domain/model/modes.py`); tags semantics only, never branches geometry handling |
+| `mode` | — | yes | one of `Mode`'s four values (`coypu_kernel/modes.py`); tags semantics only, never branches geometry handling |
 | `gauge_mm` | mm | yes | must be `> 0` |
 | `cars` | — | yes | non-empty list, front to back |
 | `cars[].name` | — | yes | |
@@ -89,7 +89,7 @@ returned keyed by `VehicleSpec.key` regardless of any sibling file's failure.
 
 ## Path resolution (source checkout vs. frozen build)
 
-`catalogue_root()` (`io/catalogue/vehicles.py`) is the single place that locates `shared/catalogue/`. It
+`catalogue_root()` (`coypu_io_coypu/catalogue/vehicles.py`) is the single place that locates `shared/catalogue/`. It
 walks upward from `sys.executable` (when `sys.frozen`, i.e. the PyInstaller build from ADR 0008) or from
 this module's own `__file__` (a source checkout), looking for the first ancestor directory that contains a
 `shared/catalogue/` subdirectory, and returns that subdirectory. This works both from
@@ -110,7 +110,7 @@ playable with a generic consist), not an error.
 
 ## `Trainset`
 
-`domain/model/trainset.py`. The resolved, flattened consist that T-112 poses and T-122 renders — carries
+`coypu_kinematics/trainset_def.py`. The resolved, flattened consist that T-112 poses and T-122 renders — carries
 `CarSpec`s directly rather than a `VehicleSpec` reference:
 
 ```python
@@ -122,7 +122,7 @@ between units.
 
 ## COYPU dynamics import
 
-`io/coypu/vehicles.py`. Two sources, both documented in `docs/data-contracts/coypu-kinematics.md`:
+`coypu_io_coypu/vehicles.py`. Two sources, both documented in `docs/data-contracts/coypu-kinematics.md`:
 
 - `read_vehicle_csv(path) -> (vehicleName, VehicleDynamics)` — the extended vehicle CSV
   (`Section,Col1,...` rows tagged `Meta`/`Param`/`Res`/`Trac`). `Meta` wins over the redundant values in

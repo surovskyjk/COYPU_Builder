@@ -19,16 +19,17 @@ from collections.abc import Iterator
 
 import pytest
 
-from coypu_builder.__main__ import _pid_argument, build_parser
-from coypu_builder.server import discovery, watchdog
-from coypu_builder.server.watchdog import posix_parent_gone, watch_parent, windows_parent_gone
+from coypu_cli.__main__ import _pid_argument, build_parser
+from coypu_protocol import discovery
+from coypu_server import watchdog
+from coypu_server.watchdog import posix_parent_gone, watch_parent, windows_parent_gone
 
 ON_WINDOWS = sys.platform == "win32"
 
 PARENT_PROGRAM = """
 import json, os, subprocess, sys, time
 child = subprocess.Popen(
-    [sys.executable, "-m", "coypu_builder", "serve", "--port", "0", "--exit-with-parent", str(os.getpid())],
+    [sys.executable, "-m", "coypu_cli", "serve", "--port", "0", "--exit-with-parent", str(os.getpid())],
     stdin=subprocess.DEVNULL,
     stdout=subprocess.PIPE,
     text=True,

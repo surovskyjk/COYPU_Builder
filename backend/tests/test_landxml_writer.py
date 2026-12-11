@@ -17,25 +17,21 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from coypu_builder import __version__
-from coypu_builder.__main__ import main
-from coypu_builder.cli.landxml import read_source, summary_lines
-from coypu_builder.domain.crs import ProjectCRS
-from coypu_builder.domain.geometry import (
-    Alignment,
-    BlossCurve,
-    CantProfile,
-    CircularArc,
-    Clothoid,
-    CubicParabola,
-    HorizontalAlignment,
-    Line,
-    RampShape,
-    RotationPivot,
-    VerticalAlignment,
-    VerticalCurve,
-)
-from coypu_builder.io.landxml import read_landxml, to_alignment, write_landxml
+from coypu_cli.__main__ import main
+from coypu_cli.landxml import read_source, summary_lines
+from coypu_io_landxml.reader import read_landxml, to_alignment
+from coypu_io_landxml.writer import write_landxml
+from coypu_kernel import __version__
+from coypu_kernel.crs import ProjectCRS
+from coypu_kernel.geometry.alignment import Alignment
+from coypu_kernel.geometry.arc import CircularArc
+from coypu_kernel.geometry.bloss import BlossCurve
+from coypu_kernel.geometry.cant import CantProfile, RampShape, RotationPivot
+from coypu_kernel.geometry.clothoid import Clothoid
+from coypu_kernel.geometry.cubic_parabola import CubicParabola
+from coypu_kernel.geometry.horizontal import HorizontalAlignment
+from coypu_kernel.geometry.line import Line
+from coypu_kernel.geometry.vertical import VerticalAlignment, VerticalCurve
 
 LANDXML_NS = "http://www.landxml.org/schema/LandXML-1.2"
 GOLDEN = Path(__file__).resolve().parents[2] / "shared" / "golden" / "transitions.json"

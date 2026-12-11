@@ -40,6 +40,16 @@ edit the roadmap, do not edit other task files, and do not invent scope.
 5. **Do not commit or push unless asked.** Leave the work in the tree; the human reviews and commits.
 6. **Report honestly.** If part of the task is blocked, finish everything else and say plainly what was left
    and why. A partially-done task reported as done is worse than a blocked one reported as blocked.
+7. **Paths from before the package restructure.** Specifications written before T-164 landed name paths
+   in the old layout:
+   - `backend/src/coypu_builder/<layer>/…` for the backend;
+   - `client/core`, `client/ui`, `client/scene/…` for the client.
+
+   Read each one through the maps `tools/restructure/backend_map.toml` and `client_map.toml`: the file is
+   now at the new path its entry gives. A new file goes into the package or addon that holds its layer (see
+   `docs/architecture/packages.md` and `client-addons.md`), and a new import must be declared in that
+   package's `pyproject.toml` or `addon.cfg`. `tools/check_deps.py` must pass. Report each translated
+   Deliverable path.
 
 ## How tasks run
 

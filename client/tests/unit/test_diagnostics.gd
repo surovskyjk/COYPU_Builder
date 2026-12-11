@@ -589,12 +589,12 @@ func _count_of(node: Node, type: Variant) -> int:
 
 ## Review item 3: the legend's colour tokens are in both themes, and the Sandbox legend is dark.
 func test_the_diagnostics_legend_colour_tokens_are_in_both_themes() -> void:
-	for path in ["res://ui/theme/engineering_theme.tres", "res://ui/theme/sandbox_theme.tres"]:
+	for path in ["res://addons/coypu_shell/ui/theme/engineering_theme.tres", "res://addons/coypu_shell/ui/theme/sandbox_theme.tres"]:
 		var theme := load(path) as Theme
 		assert_object(theme).is_not_null()
 		for token: StringName in [&"card", &"ink", &"caption"]:
 			assert_bool(theme.has_color(token, &"DiagnosticsLegend")).append_failure_message("%s %s" % [path, token]).is_true()
-	var sandbox := load("res://ui/theme/sandbox_theme.tres") as Theme
+	var sandbox := load("res://addons/coypu_shell/ui/theme/sandbox_theme.tres") as Theme
 	assert_float(sandbox.get_color(&"card", &"DiagnosticsLegend").get_luminance()).is_less(0.3)
 
 
@@ -605,7 +605,7 @@ func _shell_with_settings() -> UiShell:
 	host.size = Vector2(1600.0, 900.0)
 	add_child(host)
 	auto_free(host)
-	var shell := (load("res://ui/shell/ui_shell.tscn") as PackedScene).instantiate() as UiShell
+	var shell := (load("res://addons/coypu_shell/ui/shell/ui_shell.tscn") as PackedScene).instantiate() as UiShell
 	host.add_child(shell)
 	var path := "user://t144c_wire_%d_%d.cfg" % [Time.get_ticks_usec(), _paths.size()]
 	_paths.append(path)

@@ -14,10 +14,8 @@ from pathlib import Path
 import laspy
 import numpy as np
 
-from coypu_builder.domain.crs import ProjectCRS
-from coypu_builder.io.gis.cuzk_atom import (
-    CuzkDataset,
-)
+from coypu_io_gis.cuzk_atom import CuzkDataset
+from coypu_kernel.crs import ProjectCRS
 from fixtures.synthetic.terrain import sample_irregular
 
 

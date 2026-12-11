@@ -5,15 +5,15 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from coypu_builder.domain.design import cant_design
-from coypu_builder.domain.geometry.alignment import Alignment
-from coypu_builder.domain.geometry.bloss import BlossCurve
-from coypu_builder.domain.geometry.cant import CantProfile, RampShape, RotationPivot
-from coypu_builder.domain.geometry.cubic_parabola import CubicParabola
-from coypu_builder.domain.geometry.horizontal import HorizontalAlignment
-from coypu_builder.domain.geometry.line import Line
-from coypu_builder.domain.lrs import frames
-from coypu_builder.io.project import codec
+from coypu_design.alignment import cant_design
+from coypu_document import codec
+from coypu_kernel.geometry.alignment import Alignment
+from coypu_kernel.geometry.bloss import BlossCurve
+from coypu_kernel.geometry.cant import CantProfile, RampShape, RotationPivot
+from coypu_kernel.geometry.cubic_parabola import CubicParabola
+from coypu_kernel.geometry.horizontal import HorizontalAlignment
+from coypu_kernel.geometry.line import Line
+from coypu_kernel.lrs import frames
 
 STATIONS = np.array([0.0, 100.0, 300.0])
 VALUES = np.array([0.0, 120.0, 40.0])

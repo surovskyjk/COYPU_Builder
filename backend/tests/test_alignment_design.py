@@ -5,21 +5,21 @@ import math
 import numpy as np
 import pytest
 
-from coypu_builder.domain.design import (
+from coypu_design.alignment import pi_solver
+from coypu_design.alignment.alignment_design import (
     PI,
     VPI,
     AlignmentDesign,
     CurveCant,
     Infeasible,
     TransitionSpec,
+    curve_stations,
     evaluate,
     evaluate_full,
-    pi_solver,
 )
-from coypu_builder.domain.design.alignment_design import curve_stations
-from coypu_builder.domain.geometry.cant import RampShape, RotationPivot
-from coypu_builder.domain.lrs import frames
-from coypu_builder.domain.model.modes import Mode
+from coypu_kernel.geometry.cant import RampShape, RotationPivot
+from coypu_kernel.lrs import frames
+from coypu_kernel.modes import Mode
 
 CLO = lambda length: TransitionSpec("clothoid", length)  # noqa: E731
 NONE = TransitionSpec("none", 0.0)
@@ -462,7 +462,7 @@ def test_two_curves_that_touch_with_no_straight_between_them_are_feasible():
 
 
 def test_the_horizontal_overlap_sentence_gives_the_figure_and_a_remedy():
-    from coypu_builder.domain.design.alignment_design import _pair_overlap_sentence
+    from coypu_design.alignment.alignment_design import _pair_overlap_sentence
 
     sentence = _pair_overlap_sentence(1, 4, 12.5)
     assert "12.5 m" in sentence
@@ -470,7 +470,7 @@ def test_the_horizontal_overlap_sentence_gives_the_figure_and_a_remedy():
 
 
 def test_the_vertical_overlap_sentence_gives_the_half_length_sum_and_a_remedy():
-    from coypu_builder.domain.design.vertical_design import build_vertical
+    from coypu_design.alignment.vertical_design import build_vertical
 
     profile, issues = build_vertical(
         [0.0, 1000.0, 1100.0, 2000.0],

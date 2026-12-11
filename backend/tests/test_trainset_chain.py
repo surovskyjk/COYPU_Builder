@@ -13,15 +13,17 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from coypu_builder.domain.geometry import Alignment, HorizontalAlignment, Line
-from coypu_builder.domain.kinematics import trainset as trainset_module
-from coypu_builder.domain.kinematics.trainset import pose_trainset, pose_trainset_many
-from coypu_builder.domain.lrs import project_xy
-from coypu_builder.domain.model.ids import new_id
-from coypu_builder.domain.model.modes import Mode
-from coypu_builder.domain.model.trainset import Trainset
-from coypu_builder.domain.model.vehicle import CarSpec
-from coypu_builder.io.catalogue.vehicles import load_catalogue
+from coypu_io_coypu.catalogue.vehicles import load_catalogue
+from coypu_kernel.geometry.alignment import Alignment
+from coypu_kernel.geometry.horizontal import HorizontalAlignment
+from coypu_kernel.geometry.line import Line
+from coypu_kernel.ids import new_id
+from coypu_kernel.lrs import project_xy
+from coypu_kernel.modes import Mode
+from coypu_kinematics import trainset as trainset_module
+from coypu_kinematics.trainset import pose_trainset, pose_trainset_many
+from coypu_kinematics.trainset_def import Trainset
+from coypu_kinematics.vehicle import CarSpec
 
 # --- fixtures and helpers --------------------------------------------------------------------------------
 

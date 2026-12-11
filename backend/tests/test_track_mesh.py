@@ -14,15 +14,15 @@ import numpy as np
 import pytest
 from websockets.asyncio.client import connect
 
-from coypu_builder import PROTOCOL_VERSION
-from coypu_builder.domain.crs import vector_from_godot
-from coypu_builder.domain.lrs import frames
-from coypu_builder.io.mesh.profiles import RAIL_HEAD_WIDTH_M, ballast_profile, rail_profile
-from coypu_builder.io.mesh.sweep import sweep_profile, tube_indices
-from coypu_builder.io.mesh.track import bake_track_mesh
-from coypu_builder.protocol.messages import Envelope
-from coypu_builder.server import serve
-from coypu_builder.server.codec import decode_frame, encode_frame, unpack_blob
+from coypu_io_mesh.profiles import RAIL_HEAD_WIDTH_M, ballast_profile, rail_profile
+from coypu_io_mesh.sweep import sweep_profile, tube_indices
+from coypu_io_mesh.track import bake_track_mesh
+from coypu_kernel.crs import vector_from_godot
+from coypu_kernel.lrs import frames
+from coypu_protocol import PROTOCOL_VERSION
+from coypu_protocol.codec import decode_frame, encode_frame, unpack_blob
+from coypu_protocol.messages import Envelope
+from coypu_server.app import serve
 
 FIXTURES = Path(__file__).parent / "fixtures"
 KRALUPY_XML = FIXTURES / "kralupy" / "kralupy_neratovice_092.xml"

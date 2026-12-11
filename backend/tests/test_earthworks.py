@@ -23,9 +23,7 @@ import pytest
 from scipy.spatial import cKDTree
 from websockets.asyncio.client import connect
 
-from coypu_builder import PROTOCOL_VERSION
-from coypu_builder.domain.crs import ProjectCRS
-from coypu_builder.domain.earthworks import (
+from coypu_design.earthworks import (
     FLAG_NO_GROUND,
     FLAG_OPEN_SIDE,
     FLAG_PARTIAL,
@@ -39,27 +37,26 @@ from coypu_builder.domain.earthworks import (
     section_offsets,
     station_grid,
 )
-from coypu_builder.domain.geometry import (
-    Alignment,
-    CantProfile,
-    CircularArc,
-    HorizontalAlignment,
-    Line,
-    RotationPivot,
-    VerticalAlignment,
-)
-from coypu_builder.domain.lrs import frames
-from coypu_builder.domain.sources import ImportSettings, SourceKind
-from coypu_builder.domain.terrain_surface import NO_SOURCE, TerrainStack, tin_from_points
-from coypu_builder.io.mesh.terrain_tiles import lattice
-from coypu_builder.io.providers import cache as provider_cache
-from coypu_builder.io.providers import register_builtin_providers
-from coypu_builder.io.sources.runner import run_provider_import
-from coypu_builder.io.terrain import register_builtin_readers
-from coypu_builder.protocol.messages import Envelope, FormationTemplateDTO
-from coypu_builder.server import handlers, serve
-from coypu_builder.server.codec import decode_frame, encode_frame, unpack_blob
-from coypu_builder.server.session import ProjectState, SourceEntry, SourceWarning, TerrainCache
+from coypu_io_gis.providers import register_builtin_providers
+from coypu_io_gis.sources.runner import run_provider_import
+from coypu_io_gis.terrain import register_builtin_readers
+from coypu_io_mesh.terrain_tiles import lattice
+from coypu_kernel.crs import ProjectCRS
+from coypu_kernel.geometry.alignment import Alignment
+from coypu_kernel.geometry.arc import CircularArc
+from coypu_kernel.geometry.cant import CantProfile, RotationPivot
+from coypu_kernel.geometry.horizontal import HorizontalAlignment
+from coypu_kernel.geometry.line import Line
+from coypu_kernel.geometry.vertical import VerticalAlignment
+from coypu_kernel.lrs import frames
+from coypu_kernel.terrain_surface import NO_SOURCE, TerrainStack, tin_from_points
+from coypu_model.sources import ImportSettings, SourceKind
+from coypu_protocol import PROTOCOL_VERSION
+from coypu_protocol.codec import decode_frame, encode_frame, unpack_blob
+from coypu_protocol.messages import Envelope, FormationTemplateDTO
+from coypu_server import handlers
+from coypu_server.app import serve
+from coypu_server.session import ProjectState, SourceEntry, SourceWarning, TerrainCache
 from fixtures.synthetic.terrain import sample_irregular, surface
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -827,7 +824,7 @@ def test_live_kralupy_ground_profile_12_7_to_17_5_km(kralupy, tmp_path, monkeypa
     figures that criterion 4 asks for."""
     if not os.environ.get("COYPU_DATA"):
         pytest.skip("COYPU_DATA is not set: the live Kralupy profile is run on the data machine")
-    monkeypatch.setattr(provider_cache, "providers_cache_root", lambda: tmp_path / "provider-cache")
+    monkeypatch.setattr("coypu_document.locations.providers_cache_root", lambda: tmp_path / "provider-cache")
     register_builtin_readers()
     register_builtin_providers()
     alignments = {"kralupy": kralupy.alignment}

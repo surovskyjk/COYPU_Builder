@@ -21,11 +21,12 @@ import numpy as np
 import pytest
 from websockets.asyncio.client import connect
 
-from coypu_builder import PROTOCOL_VERSION
-from coypu_builder.protocol.messages import METHODS, BlobRef, Envelope, ErrorCode, Stability
-from coypu_builder.server import handlers, serve
-from coypu_builder.server.codec import decode_frame, encode_frame, pack_blobs
-from coypu_builder.server.handlers import PNG_SIGNATURE
+from coypu_protocol import PROTOCOL_VERSION
+from coypu_protocol.codec import decode_frame, encode_frame, pack_blobs
+from coypu_protocol.messages import METHODS, BlobRef, Envelope, ErrorCode, Stability
+from coypu_server import handlers
+from coypu_server.app import serve
+from coypu_server.handlers import PNG_SIGNATURE
 
 TIMEOUT_S = 10.0
 

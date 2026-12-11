@@ -11,12 +11,12 @@ import math
 
 from shapely import LineString, Polygon, box, union_all
 
-from coypu_builder.domain import vegetation as veg
-from coypu_builder.domain.corridor import plan_centreline
-from coypu_builder.domain.geometry.alignment import Alignment
-from coypu_builder.domain.geometry.horizontal import HorizontalAlignment
-from coypu_builder.domain.geometry.line import Line
-from coypu_builder.io.mesh import vegetation as vegetation_mesh
+from coypu_design.corridor import plan_centreline
+from coypu_io_mesh import vegetation as vegetation_mesh
+from coypu_kernel.geometry.alignment import Alignment
+from coypu_kernel.geometry.horizontal import HorizontalAlignment
+from coypu_kernel.geometry.line import Line
+from coypu_model import vegetation as veg
 from test_vegetation_mesh import _context, _straight_alignment
 
 RELATIVE_TOLERANCE = 1e-6

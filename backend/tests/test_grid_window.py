@@ -11,8 +11,8 @@ import tracemalloc
 import numpy as np
 import pytest
 
-from coypu_builder.domain.terrain import TerrainGrid
-from coypu_builder.io.sources import runner
+from coypu_io_gis.sources import runner
+from coypu_kernel.terrain import TerrainGrid
 
 
 def _brute_grid_median(grid: TerrainGrid, east: float, north: float) -> float:

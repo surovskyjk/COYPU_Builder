@@ -8,13 +8,13 @@ import pytest
 from websockets.asyncio.client import connect
 
 import test_import_framework as framework
-from coypu_builder import __version__
-from coypu_builder.domain.crs import ProjectCRS
-from coypu_builder.domain.sources import ImportSettings, SourceKind
-from coypu_builder.io.providers import cuzk_zabaged, fetch, register_builtin_providers
-from coypu_builder.io.sources.registry import providers
-from coypu_builder.io.sources.runner import inspect_provider, run_provider_import
-from coypu_builder.io.vector import register_vector_readers
+from coypu_io_gis.providers import cuzk_zabaged, fetch, register_builtin_providers
+from coypu_io_gis.sources.registry import providers
+from coypu_io_gis.sources.runner import inspect_provider, run_provider_import
+from coypu_io_gis.vector import register_vector_readers
+from coypu_kernel import __version__
+from coypu_kernel.crs import ProjectCRS
+from coypu_model.sources import ImportSettings, SourceKind
 from test_import_framework import _call, _session
 from test_provider_wfs import WfsState, _cluster, wfs_server  # noqa: F401  (the loopback WFS fixture)
 

@@ -1,4 +1,3 @@
-"""COYPU Builder backend."""
+"""COYPU Builder backend (meta-package).
 
-__version__ = "0.1.0"
-PROTOCOL_VERSION = 2
+The console scripts are declared here; the code lives in the coypu_* packages under backend/packages/."""

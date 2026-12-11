@@ -24,15 +24,16 @@ import numpy as np
 import pytest
 from websockets.asyncio.client import connect
 
-from coypu_builder.domain.model.ids import new_id
-from coypu_builder.domain.sources import ChangedObject, ChangeReport
-from coypu_builder.io.project import coypub
-from coypu_builder.io.project import store as project_store
-from coypu_builder.io.providers import cache as provider_cache
-from coypu_builder.io.providers import register_builtin_providers
-from coypu_builder.io.sources import registry, runner
-from coypu_builder.io.terrain import register_builtin_readers
-from coypu_builder.server import handlers
+from coypu_document import cache as provider_cache
+from coypu_document import coypub
+from coypu_document import store as project_store
+from coypu_io_gis.catalogue import INSTALLED
+from coypu_io_gis.providers import register_builtin_providers
+from coypu_io_gis.sources import registry, runner
+from coypu_io_gis.terrain import register_builtin_readers
+from coypu_kernel.ids import new_id
+from coypu_model.sources import ChangedObject, ChangeReport
+from coypu_server import handlers
 from fixtures.synthetic.project_wire import LAS_BOX, Client, _write_las
 from fixtures.synthetic.terrain import sample_irregular
 from test_project_sources import (  # noqa: F401 (fixtures: the local services and the loopback server)
@@ -375,7 +376,7 @@ async def test_a_save_the_reader_would_refuse_writes_nothing(
     target = tmp_path / "refused.coypub"
     _place_four(buildings)
     if case == "digests":  # a snapshot's digests become body rows first, which refuses them at another guard
-        monkeypatch.setattr(coypub, "embed_provider_bodies", lambda document, is_snapshot: document)
+        monkeypatch.setattr(coypub, "embed_provider_bodies", lambda document, is_snapshot, readers: document)
     real_document_of = handlers._document_of
 
     def damaged(project, name):
@@ -645,7 +646,7 @@ async def test_a_non_finite_optional_number_is_read_as_none_with_one_warning(
         )
         await client.ok("s", "project.save", {"path": str(first)})
     _set_optional_number(first, field, value)
-    document = coypub.read_document(first)
+    document = coypub.read_document(first, readers=INSTALLED)
     stored = document.sources[imported["source_id"]]
     number = (
         stored.dataset.transformation_accuracy_m
@@ -692,7 +693,9 @@ async def test_a_save_writes_a_non_finite_optional_number_as_null(server_url, tm
     saved = _strict_source_row(target)
     assert saved["resolution_m"] is None
     assert saved["dataset"]["transformation_accuracy_m"] is None
-    document = coypub.read_document(target)  # the saved file reopens with none, and without a warning
+    document = coypub.read_document(
+        target, readers=INSTALLED
+    )  # the saved file reopens with none, and without a warning
     (stored,) = document.sources.values()
     assert stored.resolution_m is None
     assert stored.dataset.transformation_accuracy_m is None
@@ -777,7 +780,7 @@ async def test_a_nan_outside_the_optional_numbers_refuses_the_open(server_url, t
 
     _edit_saved_row(saved, poison)
     with pytest.raises(coypub.ProjectFileError, match="a number is not finite"):
-        coypub.read_document(saved)
+        coypub.read_document(saved, readers=INSTALLED)
 
 
 @pytest.mark.parametrize(
@@ -795,7 +798,7 @@ async def test_a_fetch_time_that_is_not_text_reads_as_none_with_one_warning(serv
         data["fetched_at"] = value
 
     _edit_saved_row(saved, set_time)
-    document = coypub.read_document(saved)
+    document = coypub.read_document(saved, readers=INSTALLED)
     (stored,) = document.sources.values()
     assert stored.fetched_at is None
     assert [w for w in document.report_warnings if "fetch time" in w] == [
@@ -817,7 +820,7 @@ async def test_an_integer_too_large_for_a_float_reads_as_none_with_one_warning(s
             data["dataset"]["transformation_accuracy_m"] = 10**400
 
     _edit_saved_row(saved, overflow)
-    document = coypub.read_document(saved)
+    document = coypub.read_document(saved, readers=INSTALLED)
     (stored,) = document.sources.values()
     number = (
         stored.dataset.transformation_accuracy_m
@@ -848,7 +851,7 @@ async def test_a_change_report_anchor_the_reader_would_refuse_is_saved_as_none(
     las = _write_las(tmp_path / "terrain.las", sample_irregular(LAS_BOX, 8.0, seed=3))
     saved = tmp_path / "anchor.coypub"
     await _import_and_save(server_url, las, saved, monkeypatch, anchor=anchor)
-    document = coypub.read_document(saved)
+    document = coypub.read_document(saved, readers=INSTALLED)
     (stored,) = document.sources.values()
     assert stored.changes is not None
     (item,) = stored.changes.added
@@ -873,7 +876,7 @@ async def test_the_advisory_warnings_of_an_open_are_bounded(server_url, tmp_path
             data["dataset"]["id"] = copy_id
             conn.execute("INSERT INTO source_dataset (id, data) VALUES (?, ?)", (copy_id, json.dumps(data)))
         conn.commit()
-    document = coypub.read_document(saved)
+    document = coypub.read_document(saved, readers=INSTALLED)
     fetch_lines = [w for w in document.report_warnings if w.startswith("the fetch time of")]
     assert len(fetch_lines) == coypub.WARNINGS_PER_REASON
     summary = [w for w in document.report_warnings if "more source warnings" in w]

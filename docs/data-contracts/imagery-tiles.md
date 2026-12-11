@@ -3,10 +3,10 @@
 What T-134 (Part A) adds on top of the terrain tiles of `terrain-tiles.md`: an orthophoto, or shaded relief where
 there is none, composed onto the terrain tile grid for display. ADR 0009 decisions 5, 6 and 9 are the rules behind
 it: display tiles are never used for analysis, sources layer by precedence, and every contributing source's
-attribution is visible. The code is `domain/imagery.py` (rasters, layers and composition, numpy only),
-`domain/relief.py` (hillshade and the colour ramp, numpy only), `io/imagery/` (the file reader and the layer
-factories), `io/mesh/imagery_tiles.py` (the tile composition and the JPEG encoding) and the `imagery.tiles` /
-`imagery.tile` handlers in `server/handlers.py`.
+attribution is visible. The code is `coypu_kernel/imagery.py` (rasters, layers and composition, numpy only),
+`coypu_kernel/relief.py` (hillshade and the colour ramp, numpy only), `io/imagery/` (the file reader and the layer
+factories), `coypu_io_gis/imagery/mesh_tiles.py` (the tile composition and the JPEG encoding) and the `imagery.tiles` /
+`imagery.tile` handlers in `coypu_server/handlers.py`.
 
 The two ČÚZK orthophoto providers (T-134 Part B) are described in their own section below: `cuzk-ortho-wmts`
 streams tiles while the view shows them, and `cuzk-ortho-sheets` downloads whole sheets for offline work.
@@ -67,8 +67,8 @@ CRS (ADR 0009: never guessed).
 ## ČÚZK orthophoto providers (T-134 Part B)
 
 Both providers supply the ČÚZK orthophoto (EPSG:5514, CC BY 4.0, attributed "© ČÚZK"). The code is
-`io/imagery/cuzk_wmts.py` (the streamed provider, its `wmts-descriptor` reader and `WmtsLayer`) and
-`io/imagery/cuzk_bulk.py` (the sheets provider); both are registered by `register_imagery_readers()`.
+`coypu_io_gis/imagery/cuzk_wmts.py` (the streamed provider, its `wmts-descriptor` reader and `WmtsLayer`) and
+`coypu_io_gis/imagery/cuzk_bulk.py` (the sheets provider); both are registered by `register_imagery_readers()`.
 
 | `provider_id` | Supplies | Reader (format) | Object key | Default `max_total_mb` |
 |---|---|---|---|---|
@@ -86,7 +86,7 @@ are the sentences of the import dialog. `import.formats` lists them with those a
   the layer, the TileMatrixSet, the parsed TileMatrices and the clip box, all in EPSG:5514. Nothing else is
   downloaded at import. The reader turns the descriptor into a `WmtsSource` payload and checks its URL against the
   allow-list too, so a descriptor on disk cannot name another host.
-- **Corner and orientation.** Each TileMatrix's `TopLeftCorner` is read through `io/landxml/dialects.py` with
+- **Corner and orientation.** Each TileMatrix's `TopLeftCorner` is read through `coypu_io_landxml/dialects.py` with
   native order "EN" (East first): the service's `MatrixWidth` counts the East tiles, and the layer bounding box
   agrees. Row 0 is the northern row. A TileMatrix pixel is `ScaleDenominator x 0.00028` m.
 - **TileMatrix choice.** For a window of edge `E` at `size` pixels, the coarsest TileMatrix whose pixel is at most
@@ -228,7 +228,7 @@ the pixel centres and at a one-pixel border, so the hillshade is defined at the 
 
 - `hillshade`: central differences over the 3 x 3 neighbourhood, sun at azimuth 315 degrees clockwise from north
   and altitude 45 degrees; NaN where any of the five heights is not finite;
-- `hypsometric`: colour by height, linear between four stops (`RAMP` in `domain/relief.py`), with `t` clipped to
+- `hypsometric`: colour by height, linear between four stops (`RAMP` in `coypu_kernel/relief.py`), with `t` clipped to
   `[0, 1]` over the **height range** of the imagery revision;
 - `relief`: `rgb = round(hypsometric * (0.25 + 0.75 * hillshade))`.
 
@@ -271,7 +271,7 @@ Both are `experimental`, `mutates = false`. A project with no terrain lists no t
   declares the liability notice of its licence (article 6(c), see `terrain-providers.md`).
 - **Off the event loop.** Composition and the relief range run in worker threads under the connection's gate.
   Concurrent requests for one tile share one composition (`ImageryCache.composing`), as terrain bakes do.
-- **Cache.** Per project, in `ImageryCache` (`server/session.py`): the layers, attributions, notices and warnings
+- **Cache.** Per project, in `ImageryCache` (`coypu_server/session.py`): the layers, attributions, notices and warnings
   (taken from the sources when first used for a revision), the relief range, and an LRU of 64 composed tiles
   (`IMAGERY_TILE_CACHE_SIZE`). A composition with a missing streamed tile (`complete: false`) is not put in the LRU.
 - **Completeness.** `complete` is false when a streamed layer could not load one of the tiles of the composition; the

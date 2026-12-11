@@ -17,11 +17,11 @@ import numpy as np
 from websockets.asyncio.client import connect
 
 import test_imagery
-from coypu_builder.domain.imagery import ImageryRaster, RasterLayer
-from coypu_builder.io.imagery import layer_for_payload
-from coypu_builder.io.imagery.cuzk_wmts import LAYER, PIXEL_PER_SCALE_M, TileMatrix, WmtsLayer, WmtsSource
-from coypu_builder.server import handlers
-from coypu_builder.server.session import Session
+from coypu_io_gis.imagery import layer_for_payload
+from coypu_io_gis.imagery.cuzk_wmts import LAYER, PIXEL_PER_SCALE_M, TileMatrix, WmtsLayer, WmtsSource
+from coypu_kernel.imagery import ImageryRaster, RasterLayer
+from coypu_server import handlers
+from coypu_server.session import Session
 from test_imagery import (
     TILE_N,
     TILE_W,

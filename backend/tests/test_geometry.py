@@ -1,7 +1,10 @@
 import numpy as np
 import pytest
 
-from coypu_builder.domain.geometry import CircularArc, Clothoid, HorizontalAlignment, Line
+from coypu_kernel.geometry.arc import CircularArc
+from coypu_kernel.geometry.clothoid import Clothoid
+from coypu_kernel.geometry.horizontal import HorizontalAlignment
+from coypu_kernel.geometry.line import Line
 
 
 def _series_clothoid_xy(s: float, a: float) -> tuple[float, float]:

@@ -4,8 +4,8 @@ What T-133 adds on top of the import framework (`import-framework.md`), the ČÚ
 terrain tiles (`terrain-tiles.md`): terrain that is imported **by query** instead of from a file, the cache
 those downloads live in, and the rule that decides which source answers where two overlap. ADR 0009 decisions 6
 and 7 are the rules behind it. The code is `io/providers/` (`__init__.py` for the shared query helpers,
-`cuzk_terrain.py`, `copernicus.py`, `cache.py`), the provider half of `io/sources/runner.py`,
-`domain/terrain_surface.py` (precedence) and `io/mesh/terrain_tiles.py` (the source map).
+`cuzk_terrain.py`, `copernicus.py`, `cache.py`), the provider half of `coypu_io_gis/sources/runner.py`,
+`coypu_kernel/terrain_surface.py` (precedence) and `coypu_io_mesh/terrain_tiles.py` (the source map).
 
 ## Providers
 

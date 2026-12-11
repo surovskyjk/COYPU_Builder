@@ -22,12 +22,13 @@ import pytest
 from websockets.asyncio.client import connect
 from websockets.exceptions import ConnectionClosed, ConnectionClosedOK
 
-from coypu_builder import PROTOCOL_VERSION
-from coypu_builder.protocol.messages import METHODS, Envelope, ErrorCode
-from coypu_builder.server import app as server_app
-from coypu_builder.server import handlers, serve
-from coypu_builder.server.codec import decode_frame, encode_frame
-from coypu_builder.server.session import Connection, ProjectState, Session, SessionHub
+from coypu_protocol import PROTOCOL_VERSION
+from coypu_protocol.codec import decode_frame, encode_frame
+from coypu_protocol.messages import METHODS, Envelope, ErrorCode
+from coypu_server import app as server_app
+from coypu_server import handlers
+from coypu_server.app import serve
+from coypu_server.session import Connection, ProjectState, Session, SessionHub
 from fixtures.synthetic.project_wire import LAS_BOX, _write_las
 from fixtures.synthetic.terrain import sample_irregular
 

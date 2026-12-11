@@ -1,4 +1,5 @@
-"""T-154 A, acceptance 4 (the table): the `zabaged` scheme of `domain/context.py`. Features are built in code;
+"""T-154 A, acceptance 4 (the table): the `zabaged` scheme of `coypu_model/context.py`. Features are built in
+code;
 the
 attribute names are the ones the probe confirmed (upper-cased, as the provider writes them)."""
 
@@ -7,7 +8,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from coypu_builder.domain.context import (
+from coypu_model.context import (
     ATTRIBUTE_SCHEMES,
     ZABAGED_RULES,
     ZABAGED_SCHEME,
@@ -16,7 +17,7 @@ from coypu_builder.domain.context import (
     classify,
     zabaged_attributes,
 )
-from coypu_builder.domain.sources import SourceKind
+from coypu_model.sources import SourceKind
 
 VEG, WATER = SourceKind.VEGETATION, SourceKind.WATER
 WOOD_CATEGORISED = "Lesní_půda_se_stromy_kategorizovaná__plocha_"

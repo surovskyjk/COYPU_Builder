@@ -1,0 +1,86 @@
+# Client feature addons
+
+ADR 0012, decision 3. The Godot client is split into feature addons under `client/addons/coypu_<name>/`. Each
+addon declares the addons it may use in its `addon.cfg`, and `tools/check_deps_client.py` checks every script
+and scene against those declarations. The composition root (`client/scene/main.tscn`, `client/scene/main.gd`,
+`client/project.godot`) stays at the client root, and so do the tests (`client/tests/`) and the capture tooling
+(`client/tools/`).
+
+## Addons
+
+| Addon | Holds | Depends on |
+|---|---|---|
+| `coypu_core` | autoloads `Origin`, `EventBus`, `Backend`, `Session` (`core/`, with `cli_args.gd`); IPC (`ipc/`); the domain mirror (`domain_mirror/`); the timeline state and trainset kinematics (`playback/timeline_state.gd`, `playback/trainset_kinematics.gd`) | nothing |
+| `coypu_viewport` | cameras (`cameras/`); the playback controller (`playback/playback_controller.gd`); the 3D scene: terrain, track, vehicles, context, gizmos, world (`scene/`); view capture and view-mode materials (`view/`, `view_modes/`) | `coypu_core` |
+| `coypu_shell` | the UI: shell, ribbon, docks, presets, themes, dialogs, panels, widgets (`ui/`); user preferences (`settings/`); the icons (`assets/`) | `coypu_core`, `coypu_viewport` |
+
+Later feature addons (alignment, sections, junctions, library and placement, and so on) follow the same rules,
+and `xr` is one more addon.
+
+The layer order is `coypu_core` ← `coypu_viewport` ← `coypu_shell`. The graph is acyclic.
+
+## Layer choices
+
+These are the places where the module had to go somewhere other than the first cut suggested, because its
+imports demanded it.
+
+- `core/user_settings.gd` moved to `coypu_shell/settings/`. It reads `UiPreset`, and core may not depend on shell.
+- `playback/timeline_state.gd` and `playback/trainset_kinematics.gd` moved to `coypu_core`. The latter is the
+  golden-validated domain mirror (`shared/golden/trainset_chain.json`), and both depend only on core.
+  `playback/playback_controller.gd` stays in `coypu_viewport`: it drives `TrainsetNode` and the camera rigs, and core
+  must not depend on the viewport.
+- `view/` (ViewCapture) and `view_modes/` moved to `coypu_viewport`: they capture and style the 3D view.
+- `ui/view/diagnostics_legend.gd` is a widget, so it stays in `coypu_shell`, which depends on the viewport.
+- `assets/icons/` moved to `coypu_shell`. Only the ribbon and the two themes use them.
+
+## Rules that the checker enforces
+
+`python tools/check_deps_client.py` reads `client/addons/coypu_*/addon.cfg` and the scripts and scenes in each
+addon. It exits 1 with a line per violation (file:line, the name or path used, and the rule broken) when:
+
+1. a script uses another addon's `class_name` without declaring that addon;
+2. a script reaches another addon's autoload without declaring it;
+3. a script or scene refers to another addon's path (`preload`, `load`, `ext_resource`) without declaring it;
+4. an addon refers to the composition root or to anything outside `res://addons/` (the bare `res://` is allowed:
+   the backend is found beside the client);
+5. an addon has no `addon.cfg`, its `depends` is not a list of addons, or the graph has a cycle.
+
+Names in comments and in string literals are not uses. The checker prints the addon graph on every run.
+
+`addon.cfg` format:
+
+```
+[addon]
+depends=["coypu_core", "coypu_viewport"]
+```
+
+## Adding an addon or moving a file
+
+The restructure is a script, `tools/restructure/apply_client.py`, driven by `tools/restructure/client_map.toml`.
+The map records every client file's place: each file is under `[moves]` or covered by `[keep]`. A file the map
+does not place stops the script before it changes anything. Add a new file by placing it in the map, then run the
+script again. The script is idempotent.
+
+To add an addon, add it under `[addons]` with its `depends` list, and move or keep its files in the map. Then
+run `python tools/restructure/apply_client.py` and `python tools/check_deps_client.py`.
+
+Class names do not change when a file moves. Only the `res://` paths in `.gd`, `.tscn`, `.tres`, `.import`,
+`project.godot` and the tests change, and the script rewrites them.
+
+## Landing procedure (ADR 0012, section 5)
+
+This is the procedure that lands the restructure on a base. ADR 0012, section 5 removes the script once it has
+landed. The mapping file stays in `tools/restructure/client_map.toml` as the record.
+
+1. `python tools/restructure/apply_client.py --check`, to see the plan, the unplaced files and any map problem. It
+   changes nothing.
+2. For each unplaced file, add a `[moves]` entry to its addon, or a `[keep]` entry, in `client_map.toml`. For each
+   map problem, fix the map.
+3. `python tools/restructure/apply_client.py`. The second run must print `nothing to do`.
+4. `godot --headless --path client --import`, with a fresh `APPDATA` and `LOCALAPPDATA`. It must change no tracked
+   file: the script writes the `.import` hash that Godot writes.
+5. `python tools/check_deps_client.py`, then the client suite.
+
+The script rewrites `.gd`, `.tscn`, `.tres`, `.import`, `project.godot` and `.cfg`/`.json`/`.md` text in `client/`,
+the Markdown listed in `[docs]`, and the layout block of `client/README.md` (between the `addons:begin` and
+`addons:end` markers, which it inserts once).

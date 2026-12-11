@@ -159,9 +159,9 @@ EPSG_WGS84 = 4326
 
 def centreline() -> np.ndarray:
     """The Kralupy alignment's centreline, (E, N) in the project CRS, from the public LandXML fixture."""
-    from coypu_builder.domain.corridor import plan_centreline
-    from coypu_builder.domain.crs import ProjectCRS
-    from coypu_builder.io.landxml.reader import read_landxml, to_alignment
+    from coypu_design.corridor import plan_centreline
+    from coypu_io_landxml.reader import read_landxml, to_alignment
+    from coypu_kernel.crs import ProjectCRS
 
     raw = read_landxml(LANDXML_FIXTURE)[0]
     alignment = to_alignment(raw, ProjectCRS(f"EPSG:{EPSG_S_JTSK}")).alignment
@@ -407,11 +407,11 @@ def drawn_water(items: list[dict[str, Any]]) -> Any:
 
     A lake is its polygon. A watercourse is its line buffered by half its drawn width plus `WATER_MARGIN_M`,
     mitred at the joins as the backend mitres a ribbon. The widths and the mitre limit are the backend's own
-    (`coypu_builder.domain.water`), so the buildings keep off the water the viewer sees.
+    (`coypu_model.water`), so the buildings keep off the water the viewer sees.
     """
     import shapely
 
-    from coypu_builder.domain.water import DEFAULT_WIDTH_M, DEFAULT_WIDTHS_M, MITRE_LIMIT
+    from coypu_model.water import DEFAULT_WIDTH_M, DEFAULT_WIDTHS_M, MITRE_LIMIT
 
     shapes = []
     for item in items:

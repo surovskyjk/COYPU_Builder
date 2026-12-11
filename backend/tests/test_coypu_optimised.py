@@ -22,10 +22,9 @@ import pytest
 from pyproj import Transformer
 from websockets.asyncio.client import connect
 
-from coypu_builder.domain.crs import ProjectCRS
-from coypu_builder.io.coypu import geometry
-from coypu_builder.io.coypu.archive import MAP_BACK_WARNING_PREFIX, baseline_to_active_m, read_coypu
-from coypu_builder.io.coypu.geometry import (
+from coypu_io_coypu import geometry
+from coypu_io_coypu.archive import MAP_BACK_WARNING_PREFIX, baseline_to_active_m, read_coypu
+from coypu_io_coypu.geometry import (
     GATE_ARRAYS,
     GATE_CHAINAGE,
     GATE_CONTINUITY,
@@ -36,9 +35,10 @@ from coypu_builder.io.coypu.geometry import (
     optimised_alignment,
     simulated_stops_warning,
 )
-from coypu_builder.io.landxml.reader import read_landxml, to_alignment
-from coypu_builder.server import serve
-from coypu_builder.server.handlers import _read_coypu_bundle, _stops_from_coypu
+from coypu_io_landxml.reader import read_landxml, to_alignment
+from coypu_kernel.crs import ProjectCRS
+from coypu_server.app import serve
+from coypu_server.handlers import _read_coypu_bundle, _stops_from_coypu
 from test_coypu_v2 import (
     KRALUPY_ASSET,
     KRALUPY_COYPU,

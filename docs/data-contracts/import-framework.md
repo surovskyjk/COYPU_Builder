@@ -2,8 +2,8 @@
 
 How every context source (terrain, imagery, later buildings, vegetation and water) enters a project. The
 decisions are in ADR 0009 (explicit settings, identity, provenance) and ADR 0010 decision 4 (plugins). The code
-is `domain/sources.py` (settings and records, pure), `io/sources/registry.py` (readers, providers, plugins),
-`io/sources/runner.py` (CRS resolution, clipping, the import itself) and `config.py` (per-user configuration).
+is `coypu_model/sources.py` (settings and records, pure), `coypu_io_gis/sources/registry.py` (readers, providers, plugins),
+`coypu_io_gis/sources/runner.py` (CRS resolution, clipping, the import itself) and `config.py` (per-user configuration).
 Format-specific readers are separate tasks; this framework only fixes the seams they plug into.
 
 ## The flow
@@ -28,7 +28,7 @@ guessed. The project must also have a CRS (open it with one, or import an alignm
 |---|---|
 | `horizontal_crs` | EPSG code, WKT or PROJ string. `null` = the source's declared CRS. Must be a horizontal 2D CRS; a compound CRS contributes its horizontal part and a warning. |
 | `vertical_crs` | e.g. `"EPSG:5705"`. Validated and recorded; heights are not transformed in Phase 1. |
-| `coordinate_order` | `auto`, `EN` or `NE`: which token holds the east-axis and which the north-axis value (`NE` = north first). `auto` means the reader's native order (below). Applied through `io/landxml/dialects.py: resolve_coordinates`, which also holds the Křovák sign rule. |
+| `coordinate_order` | `auto`, `EN` or `NE`: which token holds the east-axis and which the north-axis value (`NE` = north first). `auto` means the reader's native order (below). Applied through `coypu_io_landxml/dialects.py: resolve_coordinates`, which also holds the Křovák sign rule. |
 | `linear_unit_m` | Source unit in metres; scales all three columns. Must be finite and > 0. |
 | `clip` | `CorridorClip` or `BBoxClip`, below. |
 | `point_classes` | Point-cloud classification codes to keep; `null` = all. Used by point-cloud readers. |
@@ -70,7 +70,7 @@ Needs the backend's `gis` extra (shapely); without it the call fails with an err
 - the source CRS is `settings.horizontal_crs`, else `declared_crs`, else `CrsRequired`;
 - a reader calls the transform with `(n, 2)` or `(n, 3)` raw tokens in file order; it scales them by
   `linear_unit_m`, reads them as (E, N) through `resolve_coordinates` (the order rule above, with the reader's
-  `native_order`), then reprojects to the project CRS through `domain/crs.py`. Heights are scaled only;
+  `native_order`), then reprojects to the project CRS through `coypu_kernel/crs.py`. Heights are scaled only;
 - for the Křovák families whose axes are south/west positive (EPSG:5513, 2065, 8352) the sign rule yields
   East-North values, so they are reprojected from the East-North twin (5514, 5221, 8353). This changes
   axis signs only, never the datum, so declaring EPSG:5513 and EPSG:5514 land on the same points;
@@ -82,12 +82,12 @@ Needs the backend's `gis` extra (shapely); without it the call fails with an err
 - overriding a declared CRS with a different one adds a warning to the import result and the record;
 - `import.inspect` always adds the "declares no coordinate reference system" warning when `declared_crs` is
   null, in addition to whatever the reader reported. The warning starts with the prefix "the source declares no
-  coordinate reference system" (`NO_CRS_WARNING_PREFIX` in `io/sources/runner.py`). That prefix is stable for
+  coordinate reference system" (`NO_CRS_WARNING_PREFIX` in `coypu_io_gis/sources/runner.py`). That prefix is stable for
   clients, which match it rather than the whole sentence; the wording after it may change.
 
 ## Records and identity
 
-`SourceDataset` (`domain/sources.py`) holds: `id`, `kind`, `name`, `format_id`, `origin` (`FileOrigin` with the
+`SourceDataset` (`coypu_model/sources.py`) holds: `id`, `kind`, `name`, `format_id`, `origin` (`FileOrigin` with the
 absolute paths and SHA-256 of every input file, or `ProviderOrigin` with provider id and canonical query JSON),
 `settings` as confirmed, `declared_crs`, `effective_crs`, `transformation`, `transformation_accuracy_m`,
 `licence`, `attribution`, `imported_at` (ISO 8601 UTC, whole seconds), `tool_version`
@@ -104,7 +104,7 @@ A confirmed `nodata` of a floating-point raster is recorded as cast to the raste
 ### File attribution and licence hints (F53)
 
 `import.inspect` on files (`path` / `paths`) returns `attribution_hint`, and fills `licence_hint` only where the
-reader gave none. `io/sources/hints.py: product_hints(paths, kind)` recognises a ČÚZK SM5 map sheet: every file name
+reader gave none. `coypu_io_gis/sources/hints.py: product_hints(paths, kind)` recognises a ČÚZK SM5 map sheet: every file name
 starts with four upper-case ASCII letters and two digits, followed by `.`, `_` or the end of the name
 (`SM5_SHEET_CODE`; `krav82.tif`, `KRAV82-x.laz`, `data01.tif` and `site02.laz` are not codes), and
 the kind is `terrain` or `imagery`. Then the hint is `licence` `"CC BY 4.0"` and `attribution` `"© ČÚZK"`. Otherwise

@@ -2,14 +2,15 @@ import json
 
 import pytest
 
-from coypu_builder.domain.model import Mode, Trainset
-from coypu_builder.io.catalogue.vehicles import (
+from coypu_io_coypu.catalogue.vehicles import (
     CATALOGUE_SCHEMA,
     VehicleSpecError,
     load_catalogue,
     load_vehicle_spec,
     resolve,
 )
+from coypu_kernel.modes import Mode
+from coypu_kinematics.trainset_def import Trainset
 
 
 @pytest.fixture(scope="session")

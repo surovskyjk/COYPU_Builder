@@ -15,7 +15,7 @@ to its own chunk's tile origin so a standard float32 Godot build never shimmers,
 length (ADR 0004). It never re-derives the track plane — every vertex is `origin + y·left + z·up` for some
 `(y, z)` from a `Profile`, exactly `lrs.to_xyz`'s definition.
 
-## Profiles: `io/mesh/profiles.py`
+## Profiles: `coypu_io_mesh/profiles.py`
 
 ```python
 @dataclass(frozen=True)
@@ -61,7 +61,7 @@ two surfaces from overlapping (a literal `z=0` top would put the ballast prism *
 it does not claim to model an actual sleeper's thickness or footprint. One shape, no interval variation, no
 cess or ditches (out of scope, per the roadmap's fidelity decision).
 
-## Sweeping: `io/mesh/sweep.py`
+## Sweeping: `coypu_io_mesh/sweep.py`
 
 ```python
 def sweep_profile(profile: Profile, frames: TrackFrames) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -102,7 +102,7 @@ are **clockwise as seen from outside**, Godot's front face (T-161, F76). That ho
 counter-clockwise-authored profile: a future clockwise profile would come out inside-out. The vertices, normals
 and UVs are not changed by that swap.
 
-## Chunking and tile origins: `io/mesh/track.py`
+## Chunking and tile origins: `coypu_io_mesh/track.py`
 
 ```python
 def bake_track_mesh(

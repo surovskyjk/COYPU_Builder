@@ -37,9 +37,9 @@ from mcp.shared.exceptions import MCPError  # noqa: E402
 from websockets.asyncio.client import ClientConnection  # noqa: E402
 from websockets.asyncio.client import connect as ws_connect  # noqa: E402
 
-from coypu_builder import PROTOCOL_VERSION, __version__  # noqa: E402
-from coypu_builder.mcp import launcher, link, server, tools  # noqa: E402
-from coypu_builder.mcp.link import (  # noqa: E402
+from coypu_kernel import __version__  # noqa: E402
+from coypu_mcp import launcher, link, server, tools  # noqa: E402
+from coypu_mcp.link import (  # noqa: E402
     REDACTOR,
     BackendError,
     BackendSession,
@@ -48,11 +48,11 @@ from coypu_builder.mcp.link import (  # noqa: E402
     RedactingFilter,
     Reply,
 )
-from coypu_builder.protocol.messages import METHODS, BlobRef, Envelope, Stability  # noqa: E402
-from coypu_builder.server import discovery  # noqa: E402
-from coypu_builder.server.app import serve  # noqa: E402
-from coypu_builder.server.codec import decode_frame, encode_frame, pack_blobs  # noqa: E402
-from coypu_builder.server.discovery import DiscoveryRecord  # noqa: E402
+from coypu_protocol import PROTOCOL_VERSION, discovery  # noqa: E402
+from coypu_protocol.codec import decode_frame, encode_frame, pack_blobs  # noqa: E402
+from coypu_protocol.discovery import DiscoveryRecord  # noqa: E402
+from coypu_protocol.messages import METHODS, BlobRef, Envelope, Stability  # noqa: E402
+from coypu_server.app import serve  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
@@ -584,7 +584,7 @@ def test_the_redactor_replaces_every_secret_it_was_given():
 def test_a_log_record_carrying_the_token_is_redacted(secrets_reset):
     token = secrets.token_urlsafe(32)
     REDACTOR.add(token)
-    record = logging.LogRecord("coypu_builder.mcp", logging.INFO, __file__, 1, "token is %s", (token,), None)
+    record = logging.LogRecord("coypu_mcp", logging.INFO, __file__, 1, "token is %s", (token,), None)
     assert RedactingFilter().filter(record) is True
     assert token not in record.getMessage()
 
@@ -711,9 +711,11 @@ def test_the_console_script_is_the_launcher_of_the_server():
     import tomllib
 
     data = tomllib.loads((BACKEND_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    assert data["project"]["scripts"]["coypu-builder-mcp"] == "coypu_builder.mcp.launcher:main"
+    assert data["project"]["scripts"]["coypu-builder-mcp"] == "coypu_builder.mcp_launcher:main"
     assert "mcp" in data["project"]["optional-dependencies"]
-    assert launcher.main.__module__ == "coypu_builder.mcp.launcher"
+    from coypu_builder import mcp_launcher
+
+    assert mcp_launcher.main.__module__ == "coypu_builder.mcp_launcher"
 
 
 def test_main_with_an_unknown_option_is_refused():
@@ -730,7 +732,7 @@ def _server_command() -> list[str]:
     )
     if script.exists():
         return [str(script), "--spawn"]
-    return [sys.executable, "-m", "coypu_builder.mcp.server", "--spawn"]
+    return [sys.executable, "-m", "coypu_mcp.server", "--spawn"]
 
 
 def _send_line(proc: subprocess.Popen, message: dict[str, Any]) -> None:
@@ -1081,10 +1083,7 @@ def test_the_lock_persists_no_exclude_newer_option():
 
 def test_without_the_extra_the_console_script_prints_one_line_and_exits_two():
     program = (
-        "import sys\n"
-        "sys.modules['mcp'] = None\n"
-        "from coypu_builder.mcp.launcher import main\n"
-        "sys.exit(main([]))\n"
+        "import sys\nsys.modules['mcp'] = None\nfrom coypu_mcp.launcher import main\nsys.exit(main([]))\n"
     )
     done = subprocess.run([sys.executable, "-c", program], capture_output=True, text=True, timeout=120)
     assert done.returncode == 2

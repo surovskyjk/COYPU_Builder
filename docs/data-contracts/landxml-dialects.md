@@ -59,7 +59,7 @@ few detected parameters.
 
 ## Builder writes (T-169)
 
-`write_landxml` (`backend/src/coypu_builder/io/landxml/writer.py`; CLI `coypu-builder-backend landxml export`)
+`write_landxml` (`backend/packages/io-landxml/src/coypu_io_landxml/writer.py`; CLI `coypu-builder-backend landxml export`)
 is the inverse of the reader above. It writes LandXML 1.2 in the reader's own convention, indented by two
 spaces per level.
 

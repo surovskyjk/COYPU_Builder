@@ -17,17 +17,16 @@ import numpy as np
 import pytest
 from pyproj import Transformer
 
-from coypu_builder.domain.crs import ProjectCRS
-from coypu_builder.domain.geometry import (
-    Alignment,
-    CantProfile,
-    CircularArc,
-    Clothoid,
-    HorizontalAlignment,
-    Line,
-    VerticalAlignment,
-)
-from coypu_builder.io.landxml import read_landxml, to_alignment, write_landxml
+from coypu_io_landxml.reader import read_landxml, to_alignment
+from coypu_io_landxml.writer import write_landxml
+from coypu_kernel.crs import ProjectCRS
+from coypu_kernel.geometry.alignment import Alignment
+from coypu_kernel.geometry.arc import CircularArc
+from coypu_kernel.geometry.cant import CantProfile
+from coypu_kernel.geometry.clothoid import Clothoid
+from coypu_kernel.geometry.horizontal import HorizontalAlignment
+from coypu_kernel.geometry.line import Line
+from coypu_kernel.geometry.vertical import VerticalAlignment
 
 COYPU_SOURCE = os.environ.get("COYPU_SOURCE", "")
 COYPU_PYTHON = os.environ.get("COYPU_PYTHON", "")

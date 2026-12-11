@@ -14,9 +14,9 @@ import sys
 import uuid
 from pathlib import Path
 
-from coypu_builder.domain.crs import BasePoint, ProjectCRS
-from coypu_builder.domain.sources import CorridorClip, ImportSettings, ProviderOrigin, SourceDataset
-from coypu_builder.io.project.coypub import ProjectDocument, StoredSource, now_iso, write_document
+from coypu_document.coypub import ProjectDocument, StoredSource, now_iso, write_document
+from coypu_kernel.crs import BasePoint, ProjectCRS
+from coypu_model.sources import CorridorClip, ImportSettings, ProviderOrigin, SourceDataset
 
 PROVIDER_ID = "cuzk-buildings"
 QUERY = '{"clip": {"type": "corridor", "buffer_m": 300.0}}'

@@ -1,4 +1,4 @@
-"""T-152: vegetation as canopy volumes and instanced trees (`io/mesh/vegetation.py`).
+"""T-152: vegetation as canopy volumes and instanced trees (`coypu_io_mesh/vegetation.py`).
 
 The canopy of a woodland outside the band near the track, the trees inside it, single trees from points, tree
 rows, the cap, the deadline, the transforms and the models. Synthetic woods, a straight alignment and flat or
@@ -14,17 +14,17 @@ import numpy as np
 import pytest
 from shapely import Polygon, box, contains_xy
 
-from coypu_builder.domain import vegetation as veg
-from coypu_builder.domain.buildings import HeightRule
-from coypu_builder.domain.context import ContextFeature, GeometryType
-from coypu_builder.domain.crs import BasePoint, points_to_godot
-from coypu_builder.domain.geometry.alignment import Alignment
-from coypu_builder.domain.geometry.horizontal import HorizontalAlignment
-from coypu_builder.domain.geometry.line import Line
-from coypu_builder.domain.sources import ImportSettings, SourceKind
-from coypu_builder.domain.terrain_surface import TerrainStack
-from coypu_builder.io.mesh import vegetation as vegetation_mesh
-from coypu_builder.io.mesh.context_mesh import MESH_BUILDERS, DrapedFeature, MeshBakeTimeout, MeshContext
+from coypu_io_mesh import vegetation as vegetation_mesh
+from coypu_io_mesh.context_mesh import MESH_BUILDERS, DrapedFeature, MeshBakeTimeout, MeshContext
+from coypu_kernel.crs import BasePoint, points_to_godot
+from coypu_kernel.geometry.alignment import Alignment
+from coypu_kernel.geometry.horizontal import HorizontalAlignment
+from coypu_kernel.geometry.line import Line
+from coypu_kernel.terrain_surface import TerrainStack
+from coypu_model import vegetation as veg
+from coypu_model.buildings import HeightRule
+from coypu_model.context import ContextFeature, GeometryType
+from coypu_model.sources import ImportSettings, SourceKind
 from mesh_fixtures import Flat, Ramp, _star
 
 BASE = BasePoint(15.0, 15.0, 100.0)

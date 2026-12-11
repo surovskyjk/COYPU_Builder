@@ -17,17 +17,17 @@ from typing import Any
 import numpy as np
 import pytest
 
-from coypu_builder.domain import vegetation as veg
-from coypu_builder.domain.geometry.alignment import Alignment
-from coypu_builder.domain.geometry.horizontal import HorizontalAlignment
-from coypu_builder.domain.geometry.line import Line
-from coypu_builder.domain.sources import SourceKind
-from coypu_builder.io.mesh.context_mesh import MESH_BUILDERS
-from coypu_builder.io.sources import registry
-from coypu_builder.io.terrain import register_builtin_readers
-from coypu_builder.io.vector import register_vector_readers
-from coypu_builder.protocol import messages
-from coypu_builder.server.session import AlignmentEntry
+from coypu_io_gis.sources import registry
+from coypu_io_gis.terrain import register_builtin_readers
+from coypu_io_gis.vector import register_vector_readers
+from coypu_io_mesh.context_mesh import MESH_BUILDERS
+from coypu_kernel.geometry.alignment import Alignment
+from coypu_kernel.geometry.horizontal import HorizontalAlignment
+from coypu_kernel.geometry.line import Line
+from coypu_model import vegetation as veg
+from coypu_model.sources import SourceKind
+from coypu_protocol import messages
+from coypu_server.session import AlignmentEntry
 from fixtures.synthetic.vector import write_geojson
 from test_document_edits import Wire
 

@@ -11,12 +11,11 @@ from pathlib import Path
 
 import pytest
 
-from coypu_builder import paths
-from coypu_builder.config import config_path
-from coypu_builder.io.gis import cuzk_atom
-from coypu_builder.io.project import store
-from coypu_builder.io.providers import cache as provider_cache
-from coypu_builder.server import discovery
+from coypu_document import cache as provider_cache
+from coypu_document import store
+from coypu_io_gis import cuzk_atom
+from coypu_io_gis.config import config_path
+from coypu_protocol import discovery, paths
 
 PLATFORMS = ("windows", "posix")
 REAL_STORES_ROOT = store.stores_root  # the conftest fixture replaces the function; the formula is tested here
@@ -137,7 +136,7 @@ def test_the_domain_package_never_imports_the_paths():
     offenders = [
         path.name
         for path in domain.rglob("*.py")
-        if "coypu_builder.paths" in path.read_text(encoding="utf-8")
+        if "coypu_protocol.paths" in path.read_text(encoding="utf-8")
         or "from coypu_builder import paths" in path.read_text(encoding="utf-8")
     ]
     assert offenders == []

@@ -20,21 +20,22 @@ from affine import Affine
 from pyproj import CRS
 from websockets.asyncio.client import connect
 
-from coypu_builder import PROTOCOL_VERSION, config
-from coypu_builder.domain.crs import ProjectCRS
-from coypu_builder.domain.sources import BBoxClip, CorridorClip, ImportSettings, SourceKind
-from coypu_builder.domain.terrain import TerrainGrid, TerrainPoints, TerrainTin, triangle_areas2
-from coypu_builder.io.gis.envelope import EnvelopeOptions, corridor_envelope
-from coypu_builder.io.sources import registry
-from coypu_builder.io.sources.registry import reader_for
-from coypu_builder.io.sources.runner import CrsRequired, inspect_source, run_import, sha256_file
-from coypu_builder.io.terrain import archive as archive_module
-from coypu_builder.io.terrain import las as las_module
-from coypu_builder.io.terrain import raster as raster_module
-from coypu_builder.io.terrain import register_builtin_readers
-from coypu_builder.protocol.messages import Envelope
-from coypu_builder.server import serve
-from coypu_builder.server.codec import decode_frame, encode_frame
+from coypu_io_gis import config
+from coypu_io_gis.envelope import EnvelopeOptions, corridor_envelope
+from coypu_io_gis.sources import registry
+from coypu_io_gis.sources.registry import reader_for
+from coypu_io_gis.sources.runner import CrsRequired, inspect_source, run_import, sha256_file
+from coypu_io_gis.terrain import archive as archive_module
+from coypu_io_gis.terrain import las as las_module
+from coypu_io_gis.terrain import raster as raster_module
+from coypu_io_gis.terrain import register_builtin_readers
+from coypu_kernel.crs import ProjectCRS
+from coypu_kernel.terrain import TerrainGrid, TerrainPoints, TerrainTin, triangle_areas2
+from coypu_model.sources import BBoxClip, CorridorClip, ImportSettings, SourceKind
+from coypu_protocol import PROTOCOL_VERSION
+from coypu_protocol.codec import decode_frame, encode_frame
+from coypu_protocol.messages import Envelope
+from coypu_server.app import serve
 from fixtures.synthetic.terrain import (
     KRAV82_BBOX,
     points_in_bbox,

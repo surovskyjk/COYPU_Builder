@@ -30,22 +30,11 @@ from affine import Affine
 from PIL import Image
 from websockets.asyncio.client import connect
 
-from coypu_builder import PROTOCOL_VERSION, config
-from coypu_builder.domain.crs import ProjectCRS
-from coypu_builder.domain.imagery import compose_layers
-from coypu_builder.domain.sources import BBoxClip, ImportSettings, SourceKind
-from coypu_builder.domain.terrain import TerrainGrid
-from coypu_builder.domain.terrain_surface import GridSurface, TerrainStack
-from coypu_builder.io.gis import cuzk_atom
-from coypu_builder.io.gis.cuzk_atom import CuzkDataset, CuzkError
-from coypu_builder.io.imagery import (
-    cuzk_bulk,
-    cuzk_wmts,
-    layer_for_payload,
-    register_imagery_readers,
-    tile_report,
-)
-from coypu_builder.io.imagery.cuzk_wmts import (
+from coypu_document import cache as provider_cache
+from coypu_io_gis import config, cuzk_atom
+from coypu_io_gis.cuzk_atom import CuzkDataset, CuzkError
+from coypu_io_gis.imagery import cuzk_bulk, cuzk_wmts, layer_for_payload, register_imagery_readers
+from coypu_io_gis.imagery.cuzk_wmts import (
     LAYER,
     TileMatrix,
     WmtsDescriptorReader,
@@ -55,17 +44,24 @@ from coypu_builder.io.imagery.cuzk_wmts import (
     covering_tiles,
     parse_capabilities,
     read_descriptor,
+    tile_report,
     write_descriptor,
 )
-from coypu_builder.io.mesh.imagery_tiles import IMAGE_SIZE, compose_tile
-from coypu_builder.io.mesh.terrain_tiles import tile_bounds
-from coypu_builder.io.providers import cache as provider_cache
-from coypu_builder.io.sources import registry
-from coypu_builder.io.sources.runner import inspect_provider, run_import, run_provider_import
-from coypu_builder.io.terrain import register_builtin_readers
-from coypu_builder.protocol.messages import Envelope
-from coypu_builder.server import handlers, serve
-from coypu_builder.server.codec import decode_frame, encode_frame
+from coypu_io_gis.imagery.mesh_tiles import IMAGE_SIZE, compose_tile
+from coypu_io_gis.sources import registry
+from coypu_io_gis.sources.runner import inspect_provider, run_import, run_provider_import
+from coypu_io_gis.terrain import register_builtin_readers
+from coypu_io_mesh.terrain_tiles import tile_bounds
+from coypu_kernel.crs import ProjectCRS
+from coypu_kernel.imagery import compose_layers
+from coypu_kernel.terrain import TerrainGrid
+from coypu_kernel.terrain_surface import GridSurface, TerrainStack
+from coypu_model.sources import BBoxClip, ImportSettings, SourceKind
+from coypu_protocol import PROTOCOL_VERSION
+from coypu_protocol.codec import decode_frame, encode_frame
+from coypu_protocol.messages import Envelope
+from coypu_server import handlers
+from coypu_server.app import serve
 from test_cuzk_atom import _dataset_feed, _entry_xml, _service_feed
 
 KROVAK = ProjectCRS("EPSG:5514")
@@ -246,7 +242,7 @@ def isolated(monkeypatch, tmp_path):
     monkeypatch.setattr(config, "config_path", lambda: tmp_path / "user-config" / "config.toml")
     register_builtin_readers()
     register_imagery_readers()
-    monkeypatch.setattr(provider_cache, "providers_cache_root", lambda: tmp_path / "provider-cache")
+    monkeypatch.setattr("coypu_document.locations.providers_cache_root", lambda: tmp_path / "provider-cache")
     monkeypatch.setattr(cuzk_wmts, "_sleep", lambda seconds: None)
     monkeypatch.setattr(cuzk_atom, "_sleep", lambda seconds: None)
     monkeypatch.setattr(

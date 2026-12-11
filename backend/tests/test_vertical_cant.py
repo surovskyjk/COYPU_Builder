@@ -1,17 +1,13 @@
 import numpy as np
 import pytest
 
-from coypu_builder.domain.geometry import (
-    Alignment,
-    CantProfile,
-    CircularArc,
-    HorizontalAlignment,
-    Line,
-    RotationPivot,
-    VerticalAlignment,
-    VerticalCurve,
-)
-from coypu_builder.domain.lrs import frames, to_xyz
+from coypu_kernel.geometry.alignment import Alignment
+from coypu_kernel.geometry.arc import CircularArc
+from coypu_kernel.geometry.cant import CantProfile, RotationPivot
+from coypu_kernel.geometry.horizontal import HorizontalAlignment
+from coypu_kernel.geometry.line import Line
+from coypu_kernel.geometry.vertical import VerticalAlignment, VerticalCurve
+from coypu_kernel.lrs import frames, to_xyz
 
 
 def test_parabolic_crest_curve():

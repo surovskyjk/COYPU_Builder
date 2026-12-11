@@ -5,7 +5,7 @@ extends GdUnitTestSuite
 ## window and the 3D view, keeps clear of the docked chrome, lists every line and Close below it with no overflow, and keeps each visible
 ## scroll bar and the content's right edge inside the window.
 
-const _SHELL_SCENE := "res://ui/shell/ui_shell.tscn"
+const _SHELL_SCENE := "res://addons/coypu_shell/ui/shell/ui_shell.tscn"
 const _SIZES: Array[Vector2i] = [Vector2i(1600, 900), Vector2i(1280, 720), Vector2i(1280, 680)]
 const _PRESETS: Array[StringName] = [&"engineering", &"sandbox"]
 ## count, orphans, changed, removed

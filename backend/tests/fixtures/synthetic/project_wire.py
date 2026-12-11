@@ -12,13 +12,13 @@ import laspy
 import numpy as np
 from websockets.asyncio.client import ClientConnection
 
-from coypu_builder import PROTOCOL_VERSION
-from coypu_builder.domain.crs import BasePoint, ProjectCRS
-from coypu_builder.domain.kinematics import Stop
-from coypu_builder.domain.sources import ImportSettings, ObjectRecord, SourceDataset, SourceKind
-from coypu_builder.io.project import coypub
-from coypu_builder.protocol.messages import Envelope
-from coypu_builder.server.codec import decode_frame, encode_frame, unpack_blob
+from coypu_document import coypub
+from coypu_kernel.crs import BasePoint, ProjectCRS
+from coypu_kinematics.run import Stop
+from coypu_model.sources import ImportSettings, ObjectRecord, SourceDataset, SourceKind
+from coypu_protocol import PROTOCOL_VERSION
+from coypu_protocol.codec import decode_frame, encode_frame, unpack_blob
+from coypu_protocol.messages import Envelope
 from fixtures.synthetic.project_samples import clothoid_alignment
 
 FIXTURES = Path(__file__).resolve().parents[1]

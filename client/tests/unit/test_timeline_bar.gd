@@ -8,7 +8,7 @@ extends GdUnitTestSuite
 ## A canned table (five rows 1 s apart, 10 m/s flat) and canned stops stand in for the backend. Nodes are freed with [method auto_free];
 ## the run's name is set with [method Session.set_import_coypu_result], which [method after_test] clears.
 
-const _SHELL_SCENE := "res://ui/shell/ui_shell.tscn"
+const _SHELL_SCENE := "res://addons/coypu_shell/ui/shell/ui_shell.tscn"
 const _RUN_ID := "timeline_bar_test_run"
 const _RUN_NAME := "Test run for the bar"
 const _OTHER_RUN_ID := "timeline_bar_test_run_b"
@@ -1089,8 +1089,8 @@ func test_the_bar_fits_its_slot_at_1280_by_680_in_both_presets() -> void:
 
 # --- the colours (review decision 2) ------------------------------------------------------------------------------------------
 
-const _ENGINEERING_THEME := "res://ui/theme/engineering_theme.tres"
-const _SANDBOX_THEME := "res://ui/theme/sandbox_theme.tres"
+const _ENGINEERING_THEME := "res://addons/coypu_shell/ui/theme/engineering_theme.tres"
+const _SANDBOX_THEME := "res://addons/coypu_shell/ui/theme/sandbox_theme.tres"
 ## The 3D background of the main scene (scene/main.tscn), which a translucent Sandbox panel lets show through.
 const _SCENE_BACKGROUND := Color(0.09, 0.1, 0.12)
 

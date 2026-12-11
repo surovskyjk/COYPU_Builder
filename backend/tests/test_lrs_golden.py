@@ -8,9 +8,9 @@ geometric distance check while stations and key points must agree to numerical p
 import numpy as np
 import pytest
 
-from coypu_builder.domain.lrs import frames, project_xy
-from coypu_builder.domain.sampling import bake_frame_table
-from coypu_builder.io.landxml.dialects import resolve_coordinates
+from coypu_io_landxml.dialects import resolve_coordinates
+from coypu_kernel.lrs import frames, project_xy
+from coypu_kernel.sampling import bake_frame_table
 
 
 def _raw_to_en(raw_xy, crs):

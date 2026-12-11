@@ -3,7 +3,7 @@ extends GdUnitTestSuite
 ## join the session it holds. The test drives `_do_handshake` itself through a fake socket and checks the hello it
 ## sends. No backend and no network.
 
-const _BACKEND := preload("res://core/backend.gd")
+const _BACKEND := preload("res://addons/coypu_core/core/backend.gd")
 
 
 ## A socket that records each request instead of sending it. Each request is answered later, with the reply

@@ -4,8 +4,8 @@ extends GdUnitTestSuite
 ## overrides it no longer has; a re-import with no change shows no report; a stale Layers menu read is dropped; a second Import while the
 ## overrides are read sends no second import.run; a locked re-import names its source, says "Re-import" and locks "Import as".
 
-const _SHELL_SCENE := "res://ui/shell/ui_shell.tscn"
-const _THEME := "res://ui/theme/engineering_theme.tres"
+const _SHELL_SCENE := "res://addons/coypu_shell/ui/shell/ui_shell.tscn"
+const _THEME := "res://addons/coypu_shell/ui/theme/engineering_theme.tres"
 const _BUILDING := {
 	"id": "b-1", "kind": "buildings", "subclass": "house", "source_id": "b-harbour", "source_name": "Harbour blocks",
 	"height_m": 12.0, "height_rule": "floors", "foot_y": 0.5, "roof_y": 12.5,

@@ -3,25 +3,29 @@
 Typed-GDScript Godot project: UI, 2D/3D viewports, cameras, playback and tools. All geometry comes from the
 backend as baked tables (ADR 0007); the client never computes alignments itself.
 
+<!-- addons:begin -->
 ```
-core/           autoloads: Backend (IPC), Session (document mirror), Origin (base point + axis mapping), EventBus;
-                user_settings.gd (per-user preferences, not an autoload)
-ipc/            websocket_client, envelope codec, rpc ids/timeouts, process_supervisor
-domain_mirror/  alignment_table (frame table + interpolation), run_table (t→s), entity_registry, layer_state
-scene/          main.tscn; world/, track/, vehicles/ (Car = CarBody + BogieFront + BogieRear), terrain/, context/, gizmos/
-playback/       playback_controller, trainset_kinematics, timeline_state
-cameras/        camera_manager, orbit_camera, wayside_camera, cab_camera (XR-ready rig)
-ui/             shell (UiShell, DockPanel, UiPreset), theme, top_bar (Ribbon), dialogs, layers_panel, inspector_panel,
-                timeline_bar, widgets
-view_modes/     view_mode_controller + materials (realistic, wireframe, xray, diagnostics)
-tools/          capture/ (T-125 scripted screenshots); (Phase 2) placement_tool, snapping, ghost_preview, plan_view (SubViewport + ortho Camera3D)
-tests/          gdUnit4 — unit/, integration/, helpers/ (see below)
-assets/         icons/ (SVG, with a LICENSE); vehicle glTF later
+addons/coypu_core/  (depends on nothing): core/ domain_mirror/ ipc/ playback/
+    autoloads (Backend, Session, Origin, EventBus), IPC, the domain mirror, the timeline state and the
+    trainset kinematics.
+addons/coypu_viewport/  (depends on coypu_core): cameras/ playback/ scene/ view/ view_modes/
+    cameras, the 3D scene (terrain, track, vehicles, context, gizmos, world), the playback controller, view
+    capture and the view-mode materials.
+addons/coypu_shell/  (depends on coypu_core, coypu_viewport): assets/ settings/ ui/
+    the UI (shell, ribbon, docks, presets, themes, dialogs, panels, widgets), the user preferences and the
+    icons.
+scene/
+    main.tscn and main.gd: the composition root. project.godot sits beside them.
+tools/
+    capture/ (T-125 scripted screenshots); (Phase 2) placement_tool, snapping, ghost_preview, plan_view.
+tests/
+    gdUnit4: unit/, integration/, helpers/ (see below).
 ```
+<!-- addons:end -->
 
 Open with `tools\godot\Godot_v4.7.2-stable_win64.exe --path client --editor` after `tools\install_godot.ps1`.
 
-## Autoloads (`core/`)
+## Autoloads (`addons/coypu_core/core/`)
 
 Four singletons, in the order `project.godot` registers them:
 
@@ -46,10 +50,10 @@ Four singletons, in the order `project.godot` registers them:
   resolves — `null`/`false` plus `EventBus.backend_error` on failure — and caches its result by id, so a
   repeat fetch with the same parameters never round-trips twice.
 
-`core/cli_args.gd` (`CliArgs`, not an autoload) parses the arguments after `--` on the command line:
+`addons/coypu_core/core/cli_args.gd` (`CliArgs`, not an autoload) parses the arguments after `--` on the command line:
 `--attach`, `--backend-url`, `--project`, and (T-125) `--capture`, `--capture-out`. There is no token argument (T-126).
 
-## Domain mirror (`domain_mirror/`)
+## Domain mirror (`addons/coypu_core/domain_mirror/`)
 
 ADR 0007: the backend bakes dense tables once per command; the client interpolates them at 60 Hz without
 ever calling back. These four objects are the client's only source of per-frame geometry and kinematics —
@@ -83,7 +87,7 @@ nothing else in the client computes an alignment, evaluates a clothoid or recomp
 Positions and rotations on the wire are already base-point-relative and in Godot axes (ADR 0004) — none of
 the above ever routes them through `Origin`, which would double-apply the mapping.
 
-## Track scene (`scene/track/`)
+## Track scene (`addons/coypu_viewport/scene/track/`)
 
 T-121: the first geometry the client actually renders — two swept rails plus a ballast prism per chunk
 (T-120's `alignment.track_mesh`) and one `MultiMesh` sleeper field per chunk, placed by the client itself
@@ -117,7 +121,7 @@ since per-instance placement is evaluation (ADR 0007).
 - **`TrackMaterials`** (`track_materials.gd`) — three cached placeholder `StandardMaterial3D`s (rail,
   sleeper, ballast), distinguishable by albedo/roughness only. T-144's view modes replace these.
 
-## Terrain scene (`scene/terrain/`)
+## Terrain scene (`addons/coypu_viewport/scene/terrain/`)
 
 T-135 Part A: the terrain the backend serves as 129 x 129 heightfield display tiles (T-132) at five levels of
 detail, streamed around the active camera. ADR 0007's addendum makes the client responsible for connecting
@@ -153,12 +157,12 @@ those heights into triangles; every ground *query* still goes to the backend's a
   and the field reports "Draped imagery is not compressed in this build." once on the status bar. The seams are
   `TerrainMaterial.force_uncompressed` and `compress_seam`.
 
-## View modes and rendering (`domain_mirror/view_state.gd`, `scene/main.gd`)
+## View modes and rendering (`addons/coypu_core/domain_mirror/view_state.gd`, `scene/main.gd`)
 
 T-144 A: how the 3D view draws the scene, and its anti-aliasing. The view and its settings touch the 3D `SubViewport`
 of `UiShell.world_root()` only, never the root window, so the UI stays crisp.
 
-- **`ViewState`** (`domain_mirror/view_state.gd`) is pure state, owned by `Session.view()`. Its `mode`
+- **`ViewState`** (`addons/coypu_core/domain_mirror/view_state.gd`) is pure state, owned by `Session.view()`. Its `mode`
   (`realistic`, `wireframe`, `xray`, `diagnostics`), `quantity` and `scale` emit `changed`, which `Session` forwards as
   `EventBus.view_changed`. A mode no part has built yet is accepted, and the scene draws it as Realistic.
 - **The Mode menu** (`view.mode`, the ribbon's View group) lists Realistic, Wireframe, X-ray and Diagnostics as radio items, then the Diagnostics quantity and scale; its label shows
@@ -190,12 +194,12 @@ of `UiShell.world_root()` only, never the root window, so the UI stays crisp.
   nothing, so it stays as insurance for a Compatibility build. In Wireframe the 3D viewport's `debug_draw` is
   `DEBUG_DRAW_WIREFRAME`; in every other mode it is `DEBUG_DRAW_DISABLED`. The root window is never touched.
 - **Diagnostics (T-144 C).** The Mode menu's Diagnostics colours the rails and the ballast by curvature, cant or gradient
-  (`scene/track/diagnostics.gd`, `TrackDiagnostics`), as a ramp over the line's own range (Ramp) or as bands against the
+  (`addons/coypu_viewport/scene/track/diagnostics.gd`, `TrackDiagnostics`), as a ramp over the line's own range (Ramp) or as bands against the
   limits of the drawn alignment's mode (Limits). The baked frame table's three columns go into one `FORMAT_RGBAF` texture,
   4096 texels to a row, the station in the alpha channel; the shader finds a station's row by a binary search over it,
   because the table is not uniform (key stations and chord-refined curves add rows). `TrackDiagnostics.value_at` and
   `row_at` are the CPU twins the tests check. The palette is one 256 × 3 texture made by `ramp_colour`, and the legend
-  (`ui/view/diagnostics_legend.gd`) reads the same function. Sleepers are hidden in Diagnostics, and the terrain is drawn in
+  (`addons/coypu_shell/ui/view/diagnostics_legend.gd`) reads the same function. Sleepers are hidden in Diagnostics, and the terrain is drawn in
   greyscale through the global `diagnostics_on`. Settings, "Diagnostics limits", holds one block per mode in `[diagnostics]`
   (`<mode>_cant_mm`, `<mode>_min_radius_m`, `<mode>_gradient_permille`); 0 means no limit. The curvature palette is blue
   where κ < 0 and red where κ > 0. The legend names the sides by the coordinate docs (κ > 0 is a left turn).
@@ -209,7 +213,7 @@ of `UiShell.world_root()` only, never the root window, so the UI stays crisp.
 - **Capture.** A shot may set `view_mode` (before the shot), `msaa` (for that shot only, then restored) and `dialog: "view_mode_menu"` (the Mode menu opened in code, with no OS input). The manifest records `view_mode` (the mode the
   viewport draws), `msaa_samples` (0, 2, 4 or 8) and the texture, buffer and video memory of each shot.
 
-## Vehicle scene (`scene/vehicles/`)
+## Vehicle scene (`addons/coypu_viewport/scene/vehicles/`)
 
 T-122: the procedural consist the trainset chain (T-123) will pose. Phase 1 renders every car as boxes and
 cylinders sized from its `CarSpecDTO`; `CarSpec.mesh` stays `null` until Phase 2's glTF loading.
@@ -238,7 +242,7 @@ cylinders sized from its `CarSpecDTO`; `CarSpec.mesh` stays `null` until Phase 2
   greys cached once. `gauge_mm` is not a `CarSpecDTO` field (only `VehicleSpecDTO`/`TrainsetDTO` carry it);
   a spec missing it falls back to `DEFAULT_GAUGE_MM` so every function here stays usable standalone.
 
-## Playback (`playback/`)
+## Playback (`addons/coypu_viewport/playback/`)
 
 T-123: evaluates a trainset's pose at 60 Hz from baked tables alone (ADR 0007 — nothing here issues an
 `_process`-path `Backend.request()`, and the backend's `domain/kinematics/trainset.py` is a golden generator,
@@ -270,7 +274,7 @@ never a runtime dependency). `docs/data-contracts/trainset-chain.md` is the algo
   `EventBus.playback_time_changed(t)` (every tick) and `EventBus.playback_state_changed()` (only when
   play/pause actually flips).
 
-## Cameras (`cameras/`)
+## Cameras (`addons/coypu_viewport/cameras/`)
 
 T-124: three deliberate ways to watch the railway, replacing T-103's temporary free-look `Camera3D` and
 closing M2. Built entirely in code from `scene/main.gd` (no `.tscn` of their own, same convention as
@@ -319,13 +323,13 @@ a live `SceneTree` -- `CameraRig`/`CameraManager` both build their node structur
   XR camera (Phase 4, ADR 0011) must re-apply that cull mask** when it replaces the child, or the driver
   sees its own car's box from inside.
 
-## UI shell (`ui/`)
+## UI shell (`addons/coypu_shell/ui/`)
 
-T-140: the product frame around the 3D view. `scene/main.tscn` instances `ui/shell/ui_shell.tscn`; the 3D world
+T-140: the product frame around the 3D view. `scene/main.tscn` instances `addons/coypu_shell/ui/shell/ui_shell.tscn`; the 3D world
 (environment, light, corridor, trainset, cameras) is a child of the shell's `SubViewport`
 (`UiShell.world_root()`), so the view has a real area to live in.
 
-- **`UiShell`** (`ui/shell/ui_shell.gd`) owns the ribbon, three `DockPanel`s (layers left, inspector right,
+- **`UiShell`** (`addons/coypu_shell/ui/shell/ui_shell.gd`) owns the ribbon, three `DockPanel`s (layers left, inspector right,
   timeline at the bottom), the status bar, a floating layer and the view area. One function, `_relayout()`, sets
   every rectangle. No `.tscn` holds logic; presets and themes are resources.
 - **Two styles, one set of panels.** `UiPreset.builtin(id)` gives `engineering` (default: light theme, ribbon,
@@ -335,7 +339,7 @@ T-140: the product frame around the 3D view. `scene/main.tscn` instances `ui/she
   and the floating layer, so scroll position, a selected row or a typed value survive and nothing is rebuilt. Each
   panel exists once; a later task puts content into `DockPanel.body()` without caring where the panel sits.
   Translucency is the card's own fill alpha only (text and icons stay opaque), 0.4 to 1.0, adjustable live.
-- **`Ribbon`** (`ui/top_bar/ribbon.gd`) is built from one command list (`Ribbon.default_commands()`); a group
+- **`Ribbon`** (`addons/coypu_shell/ui/top_bar/ribbon.gd`) is built from one command list (`Ribbon.default_commands()`); a group
   appears only when a task has put a command in it. Every command has a tooltip and a shortcut taken from an input
   action in `project.godot`
   (`shell_export_envelope` Ctrl+E, `shell_open_settings` Ctrl+,, and the existing `camera_mode_*` keys 1/2/3). The
@@ -346,7 +350,7 @@ T-140: the product frame around the 3D view. `scene/main.tscn` instances `ui/she
   Recent menu is open. In the Sandbox pill each File command is an icon with its tooltip. In the Engineering ribbon the
   labels are the short names (New, Open…, Save, Save As…, Open run…, Recent), and the Engineering ribbon fits 1280 px with
   24 px to spare (the window's `min_size` is 1280 × 680, set by `main.gd`); each tooltip keeps the full name and the shortcut.
-  - `ProjectFiles` (`ui/shell/project_files.gd`) runs the commands. A switch (New, Open, a recent file, Open COYPU run)
+  - `ProjectFiles` (`addons/coypu_shell/ui/shell/project_files.gd`) runs the commands. A switch (New, Open, a recent file, Open COYPU run)
     asks first when the project is dirty (`UnsavedChangesDialog`, "Save changes to <name>?": Save, Don't Save,
     Cancel; Save on a never-saved project opens Save As, and a cancelled Save As cancels the whole action). The
     backend call comes next. On success `Session.stage_project_switch` takes the new project without any signal but
@@ -371,17 +375,17 @@ T-140: the product frame around the 3D view. `scene/main.tscn` instances `ui/she
     (or "Opened with N warnings …") once, after the switch.
   - A scene reload keeps the backend and never reopens `--project`; the capture driver lives under the tree root so it
     survives a reload. The test seams of `ProjectFiles` replace the backend call, the picker, the prompt and the reload.
-- **Layers panel and the selection (T-142)** (`ui/layers_panel/layers_panel.gd`, in the Layers dock). Three groups, Track,
+- **Layers panel and the selection (T-142)** (`addons/coypu_shell/ui/layers_panel/layers_panel.gd`, in the Layers dock). Three groups, Track,
   Terrain and Imagery, each with an eye: a group's eye toggles its `LayerState` layer and dims the rows under it. Track
   lists one row per alignment (the first is drawn; the others are dimmed). Terrain and Imagery list their sources in
   precedence order, each with its own eye, which calls `Session.update_source` with `shown`. The backend rebuilds the
   terrain, so the eyes of that kind wait, with "Updating terrain…" on the status bar, until `EventBus.terrain_listed`
   reports a new revision (120 s at most). Right-click a source for "Remove from project…", or select it and press Delete;
-  the removal asks first (`ui/dialogs/remove_source_dialog.gd`). Ctrl+Shift+D opens the Data sources popover while its
+  the removal asks first (`addons/coypu_shell/ui/dialogs/remove_source_dialog.gd`). Ctrl+Shift+D opens the Data sources popover while its
   button shows. `Session.sources()` is the `source.list` mirror, and `Session.selection()` holds the one selected object
-  (`domain_mirror/selection_state.gd`), which the Inspector (T-143) reads. The panel is mouse-only: its controls take no
+  (`addons/coypu_core/domain_mirror/selection_state.gd`), which the Inspector (T-143) reads. The panel is mouse-only: its controls take no
   keyboard focus.
-- **Inspector (T-143)** (`ui/inspector_panel/inspector_panel.gd`, in the Inspector dock, the right one). It shows the selected
+- **Inspector (T-143)** (`addons/coypu_shell/ui/inspector_panel/inspector_panel.gd`, in the Inspector dock, the right one). It shows the selected
   object, or the project when nothing is selected: an alignment (name, mode, stations, length, the "vertical profile is
   idealised" flag) or a source (name, kind, state, attribution, licence and, for terrain, the surface-model flag). The
   name, attribution and licence are text fields: Enter or leaving the field sends the change through
@@ -396,13 +400,13 @@ T-140: the product frame around the 3D view. `scene/main.tscn` instances `ui/she
   it is not covered. Typing in a field never reaches the camera.
 - **Status bar** shows the backend state, the project, the CRS and the alignment summary the T-103 overlay showed,
   and the latest message (the result of an export). `Main.status_overlay()` returns it.
-- **Export corridor envelope...** (`ui/dialogs/envelope_export_dialog.gd`): buffer (1 to 5000 m, default 250), format
+- **Export corridor envelope...** (`addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd`): buffer (1 to 5000 m, default 250), format
   (GeoJSON or Shapefile), an optional station range (one alignment), an optional EPSG code, and a save path through
   Godot's native `FileDialog`. It sends `alignment.envelope` from its own coroutine, asks before sending
   `overwrite: true`, and shows every backend error as one plain sentence (`EnvelopeExportDialog.plain_error`,
   including `E_BUSY` and `E_INTERNAL`). A path inside the repository is refused by the backend (ADR 0010) and shown
   as "save outside the project folder".
-- **Import terrain or imagery...** (`ui/dialogs/import_dialog.gd`, Ctrl+I, the Import group; T-136 Part B). Five
+- **Import terrain or imagery...** (`addons/coypu_shell/ui/dialogs/import_dialog.gd`, Ctrl+I, the Import group; T-136 Part B). Five
   steps, shown in a strip at the top: 1 Source (Files… opens the native file dialog, filtered by the readers that
   `import.formats` lists; "Import as" chooses Detect from the files, which is the default, Terrain or Imagery; Online
   source opens the list of `import.formats` providers, one radio choice each with its description, licence and notices,
@@ -421,7 +425,7 @@ T-140: the product frame around the 3D view. `scene/main.tscn` instances `ui/she
   - The window fits the screen. After every step change it is resized to its contents and centred, never taller than
     90 % of the screen, so the buttons stay on screen at 1280 × 720.
   - The settings are sent as entered. A field the user did not touch keeps the backend's suggestion, `null`
-    included. The dialog never rounds or clamps a number: every number is a `NumberField` (`ui/widgets/number_field.gd`) that
+    included. The dialog never rounds or clamps a number: every number is a `NumberField` (`addons/coypu_shell/ui/widgets/number_field.gd`) that
     keeps the exact float and shows the shortest text that reads back as it, so 18184.9717 shows as written and the
     float32 minimum as `-3.4028234663852890e+38`. Text that is not a number, or lies outside its bounds (a linear
     unit, a buffer and a resolution must be above 0, and a buffer at most 5000 m), disables Import with a reason that names the field. Up and Down
@@ -450,18 +454,18 @@ T-140: the product frame around the 3D view. `scene/main.tscn` instances `ui/she
     An online source takes its attribution and licence from the provider, so these rows are hidden for it.
   - Closing the window does not stop a running import. Its outcome then goes to the status bar, and a success emits
     `EventBus.sources_changed(kind)`, which `TerrainField` answers by listing the terrain again.
-  - The CRS fields (`ui/widgets/crs_picker.gd`) search `crs.search` after a 250 ms pause and show only the latest
+  - The CRS fields (`addons/coypu_shell/ui/widgets/crs_picker.gd`) search `crs.search` after a 250 ms pause and show only the latest
     answer. Free text is not a code: a code is chosen from the list. A CRS the file declares as WKT or PROJ text is
     kept as it is and shown as "As declared in the file".
-- **User settings** (`core/user_settings.gd`): the style and the opacity, in a `ConfigFile` at
+- **User settings** (`addons/coypu_shell/settings/user_settings.gd`): the style and the opacity, in a `ConfigFile` at
   `user://settings.cfg` (on Windows `%APPDATA%\Godot\app_userdata\COYPU Builder\`). A missing or damaged file
   gives the defaults and no error. An instance with an empty path is memory-only; the capture run uses one, so it
   never reads or writes the user's file.
 - **Fonts and icons.** Godot's built-in font (Open Sans) already covers Czech diacritics, so no font is bundled.
-  The icons in `assets/icons/` are original line artwork drawn for this project (MIT, see the `LICENSE` beside
+  The icons in `addons/coypu_shell/assets/icons/` are original line artwork drawn for this project (MIT, see the `LICENSE` beside
   them); no third-party asset is bundled.
 
-**Timeline bar (T-141).** The Timeline tab (`ui/timeline_bar/`) holds two rows in both styles: the transport row (to start,
+**Timeline bar (T-141).** The Timeline tab (`addons/coypu_shell/ui/timeline_bar/`) holds two rows in both styles: the transport row (to start,
 previous stop, play or pause, next stop, to end; a rate menu of 0.25× to 16×, which shows 1× with no run; a loop toggle; the
 readout of "m:ss.s / m:ss.s", the station as "km 13.482", and the speed in km/h) and the scrub row (`timeline_scrub.gd`: the "m:ss"
 axis, whose ticks follow a time ladder of 1 to 30 s, 1 to 30 min and whole hours; the run's speed trace drawn faintly behind it; a
@@ -503,7 +507,7 @@ row needs between them.
 
 **Profile tab (T-137 B).** The bottom slot is a `TabContainer` of Timeline and Profile (`UiShell.select_bottom_tab`,
 `profile_panel()`); the tab bar replaces the timeline's title, and the Profile tab takes 260 px in both styles.
-`ui/profile_panel/profile_panel.gd` draws the rail, the ground line with its gaps, cut and fill, and the no-ground
+`addons/coypu_shell/ui/profile_panel/profile_panel.gd` draws the rail, the ground line with its gaps, cut and fill, and the no-ground
 spans, from `Session.fetch_ground_profile` (the backend's `alignment.ground_profile`, cached per alignment until the
 project, the alignments or the terrain change). It follows the bound playback's lead station, with a readout in its
 own column, a 1 km, 5 km or whole-line window, and 1×, 5×, 10× or Fit exaggeration (Fit fits the data, and the label

@@ -18,11 +18,16 @@ from typing import Any
 import numpy as np
 import pytest
 
-from coypu_builder import PROTOCOL_VERSION
-from coypu_builder.domain.imagery import ImageryRaster
-from coypu_builder.domain.model.ids import new_id
-from coypu_builder.domain.model.modes import Mode
-from coypu_builder.domain.sources import (
+from coypu_document import cache as provider_cache
+from coypu_document import coypub
+from coypu_io_gis.catalogue import INSTALLED
+from coypu_io_gis.providers.copernicus import LIABILITY_NOTICE
+from coypu_kernel.ids import new_id
+from coypu_kernel.imagery import ImageryRaster
+from coypu_kernel.modes import Mode
+from coypu_kernel.terrain import TerrainPoints
+from coypu_kernel.terrain_surface import StackSource, order_sources, precedence_key
+from coypu_model.sources import (
     FileOrigin,
     ImportSettings,
     ObjectRecord,
@@ -30,22 +35,11 @@ from coypu_builder.domain.sources import (
     SourceDataset,
     SourceKind,
 )
-from coypu_builder.domain.terrain import TerrainPoints
-from coypu_builder.domain.terrain_surface import StackSource, order_sources, precedence_key
-from coypu_builder.io.project import coypub
-from coypu_builder.io.providers import cache as provider_cache
-from coypu_builder.io.providers.copernicus import LIABILITY_NOTICE
-from coypu_builder.protocol.messages import Envelope
-from coypu_builder.server import app as server_app
-from coypu_builder.server.codec import decode_frame, unpack_blob
-from coypu_builder.server.session import (
-    AlignmentEntry,
-    Connection,
-    ProjectState,
-    Session,
-    SourceEntry,
-    SourceWarning,
-)
+from coypu_protocol import PROTOCOL_VERSION
+from coypu_protocol.codec import decode_frame, unpack_blob
+from coypu_protocol.messages import Envelope
+from coypu_server import app as server_app
+from coypu_server.session import AlignmentEntry, Connection, ProjectState, Session, SourceEntry, SourceWarning
 from fixtures.synthetic.project_samples import clothoid_alignment
 from fixtures.synthetic.project_wire import LAS_BOX, _write_las
 from fixtures.synthetic.terrain import sample_irregular
@@ -123,7 +117,7 @@ class Wire:
 def isolated_provider_cache(monkeypatch, tmp_path):
     """Every provider cache of a test is a folder under the test's tmp_path, so no test reads or writes the
     user's cache, and the pins of one test never show in another's."""
-    monkeypatch.setattr(provider_cache, "providers_cache_root", lambda: tmp_path / "provider-cache")
+    monkeypatch.setattr("coypu_document.locations.providers_cache_root", lambda: tmp_path / "provider-cache")
 
 
 async def _wire() -> Wire:
@@ -861,7 +855,7 @@ def test_the_writer_and_reader_keep_the_shown_flag_in_source_dataset(tmp_path):
     with sqlite3.connect(target) as conn:
         (text,) = conn.execute("SELECT data FROM source_dataset").fetchone()
     assert json.loads(text)["shown"] is False
-    assert coypub.read_document(target, None).sources[dataset.id].shown is False
+    assert coypub.read_document(target, None, readers=INSTALLED).sources[dataset.id].shown is False
 
 
 # --- criterion 13: order of source.list -----------------------------------------------------------

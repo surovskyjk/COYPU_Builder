@@ -41,7 +41,7 @@ V_bottom, V_top, b0, b1, b2). Builder's 3D specs (`shared/catalogue/vehicles/*.j
 
 ## Builder normalisation
 
-`domain/kinematics/run.py: normalise_run` turns either source into one `KinematicsRun`: station in absolute
+`coypu_kinematics/run.py: normalise_run` turns either source into one `KinematicsRun`: station in absolute
 metres (LandXML `staStart` basis, source row order — a reversed run is never flipped, its `direction` field
 is set to `REVERSE` instead), time in seconds ascending from `0.0`, speed as a non-negative magnitude, and
 optional force arrays that are `None` (not zero) when the source didn't carry them. A non-monotonic time
@@ -49,7 +49,7 @@ column is stable-sorted with a warning rather than rejected; a missing time colu
 rather than fabricated.
 
 Stops: when the source carries `kinematicsDwellTimesS_i` (the `.coypu` archive), every sample with a
-positive dwell is kept as a `Stop` directly — this is what the reader in `io/coypu/archive.py` uses. Neither
+positive dwell is kept as a `Stop` directly — this is what the reader in `coypu_io_coypu/archive.py` uses. Neither
 CSV dialect has a dwell column, so `read_kinematics_csv` instead detects a dwell as a time delta that exceeds
 what the `CREEP_SPEED_MS` (0.5 m/s) floor could explain for that step's station delta, by more than
 `DWELL_THRESHOLD_S_DEFAULT` (3.0 s), while that station delta itself stays under `STATION_EPSILON_M_DEFAULT`
@@ -61,7 +61,7 @@ legitimately reach `grid_step / CREEP_SPEED_MS` (2.0 s for a 1 m grid); 3.0 s wa
 that. A detected or kept stop's name is filled in from a supplied reference (e.g. `read_stops_csv`) when one
 lands within `STOP_NAME_MATCH_TOLERANCE_M` (5 m).
 
-`domain/kinematics/table.py: bake_run_table` resamples a `KinematicsRun` onto a uniform time grid
+`coypu_kinematics/table.py: bake_run_table` resamples a `KinematicsRun` onto a uniform time grid
 (`RunTable`) by linearly interpolating station, speed, accel and the forces against `time_s`, after
 collapsing any duplicate timestamps to their last sample. The grid step is the requested `dt` (default
 0.05 s) adjusted very slightly — `dt_actual = duration / round(duration / dt)` — so the whole table stays
@@ -118,7 +118,7 @@ ZIP with `project.json` (+ `assets/NNN_<file>.xml` raw imports). numpy arrays ar
 - `vehicleConfiguration.settingsData.vehicles[i].trainParam = [[name, rotMass, mass_t, length_m]]`
 - `stopsData.trainStops = [[km, dwell_s, name], …]`, `projectMetadata.epsgCode`
 
-Reader: `backend/src/coypu_builder/io/coypu/archive.py`.
+Reader: `backend/packages/io-coypu/src/coypu_io_coypu/archive.py`.
 
 ### Archive format versions
 
@@ -239,7 +239,7 @@ file named before each colon.
 COYPU's optimiser re-geometrises the alignment and re-stations it onto the active chainage. The archive keeps the
 optimised element arrays under `alignmentsData.landXml`, so Builder can rebuild the optimised alignment from them.
 It does so only when the chainage map applies (above) and every gate below passes. Otherwise Builder imports the
-embedded original geometry and maps the runs back, as the T-128 rule says. The code is `io/coypu/geometry.py`
+embedded original geometry and maps the runs back, as the T-128 rule says. The code is `coypu_io_coypu/geometry.py`
 (`optimised_alignment`, `elements_from_arrays`).
 
 **Rebuild.**

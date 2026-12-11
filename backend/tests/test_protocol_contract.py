@@ -14,19 +14,19 @@ from typing import Any
 import msgspec
 from websockets.asyncio.client import connect
 
-from coypu_builder import PROTOCOL_VERSION
-from coypu_builder.protocol.messages import METHODS, Envelope
-from coypu_builder.server import serve
-from coypu_builder.server.codec import decode_frame, encode_frame
-from coypu_builder.server.handlers import DISPATCH
+from coypu_protocol import PROTOCOL_VERSION
+from coypu_protocol.codec import decode_frame, encode_frame
+from coypu_protocol.messages import METHODS, Envelope
+from coypu_server.app import serve
+from coypu_server.handlers import DISPATCH
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 REPO_ROOT = BACKEND_ROOT.parent
 GENERATOR_PATH = REPO_ROOT / "tools" / "gen_protocol_docs.py"
 DOCS_PATH = REPO_ROOT / "docs" / "protocol" / "ipc.md"
 SERVER_SOURCE_FILES = (
-    BACKEND_ROOT / "src" / "coypu_builder" / "server" / "handlers.py",
-    BACKEND_ROOT / "src" / "coypu_builder" / "server" / "app.py",
+    BACKEND_ROOT / "packages" / "server" / "src" / "coypu_server" / "handlers.py",
+    BACKEND_ROOT / "packages" / "server" / "src" / "coypu_server" / "app.py",
 )
 
 

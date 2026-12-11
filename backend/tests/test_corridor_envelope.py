@@ -17,23 +17,26 @@ from shapely.affinity import translate
 from shapely.geometry import LineString, Point, Polygon
 from websockets.asyncio.client import connect
 
-from coypu_builder import PROTOCOL_VERSION
-from coypu_builder.__main__ import main
-from coypu_builder.domain.corridor import plan_centreline
-from coypu_builder.domain.crs import ProjectCRS
-from coypu_builder.domain.geometry import Alignment, CircularArc, HorizontalAlignment, Line
-from coypu_builder.domain.lrs import frames
-from coypu_builder.domain.sampling import bake_stations
-from coypu_builder.io.gis.envelope import (
+from coypu_cli.__main__ import main
+from coypu_design.corridor import plan_centreline
+from coypu_io_gis.envelope import (
     EnvelopeOptions,
     GisExtraMissing,
     corridor_envelope,
     export_corridor_envelope,
     write_envelope,
 )
-from coypu_builder.protocol.messages import Envelope
-from coypu_builder.server import serve
-from coypu_builder.server.codec import decode_frame, encode_frame
+from coypu_kernel.crs import ProjectCRS
+from coypu_kernel.geometry.alignment import Alignment
+from coypu_kernel.geometry.arc import CircularArc
+from coypu_kernel.geometry.horizontal import HorizontalAlignment
+from coypu_kernel.geometry.line import Line
+from coypu_kernel.lrs import frames
+from coypu_kernel.sampling import bake_stations
+from coypu_protocol import PROTOCOL_VERSION
+from coypu_protocol.codec import decode_frame, encode_frame
+from coypu_protocol.messages import Envelope
+from coypu_server.app import serve
 
 KROVAK = ProjectCRS("EPSG:5514")
 FIELDS = ["name", "buffer_m", "sta_from", "sta_to", "crs_src", "created", "tool"]
@@ -110,7 +113,7 @@ def test_plan_centreline_rejects_bad_ranges(kralupy, s_from, s_to):
 
 
 def test_domain_corridor_module_does_not_import_shapely():
-    import coypu_builder.domain.corridor as module
+    import coypu_design.corridor as module
 
     source = Path(module.__file__).read_text(encoding="utf-8")
     assert "shapely" not in source and "import pyproj" not in source

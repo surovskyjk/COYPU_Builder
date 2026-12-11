@@ -1,0 +1,186 @@
+# Client restructure map (ADR 0012, T-164 Part B). Read by tools/restructure/apply_client.py.
+#
+# Every tracked client file (except the gdUnit4 addon) must be listed under [moves] (old path = new path) or
+# covered by [keep]. A file that is neither stops the script before it changes anything, so a new file on a
+# newer base is placed by an edit here, never guessed. A `.uid` or `.import` companion moves with its file.
+#
+# Layer choices (the addon dependency graph is the one in docs/architecture/client-addons.md):
+# - coypu_core holds the autoloads, IPC, the domain mirror and CliArgs. It depends on nothing.
+# - user_settings.gd moves to coypu_shell: it reads UiPreset, and core must not depend on shell.
+# - timeline_state.gd and trainset_kinematics.gd move to coypu_core: the latter is the golden-validated domain
+#   mirror (ADR 0012, section 3), and both depend only on core. playback_controller.gd stays in coypu_viewport:
+#   it drives TrainsetNode and the camera rigs, and core must not depend on the viewport.
+# - view/ (ViewCapture) and view_modes/ move to coypu_viewport: they capture and style the 3D view.
+# - assets/icons move to coypu_shell: only the ribbon and the themes use them.
+# - scene/main.gd, scene/main.tscn, project.godot, client/README.md, tests/ and tools/ stay at the root: the
+#   composition root and root-level tooling.
+#
+# Target paths keep the old path below `client/`: client/core/x.gd -> client/addons/coypu_core/core/x.gd.
+#
+# Keys are old paths, values new paths.
+[addons]
+coypu_core = []
+coypu_viewport = ["coypu_core"]
+coypu_shell = ["coypu_core", "coypu_viewport"]
+
+[keep]
+files = [
+  "client/README.md",
+  "client/project.godot",
+  "client/scene/main.gd",
+  "client/scene/main.tscn",
+]
+prefixes = [
+  "client/tests/",
+  "client/tools/",
+]
+
+[moves]
+"client/assets/.gitkeep" = "client/addons/coypu_shell/assets/.gitkeep"
+"client/assets/icons/LICENSE" = "client/addons/coypu_shell/assets/icons/LICENSE"
+"client/assets/icons/camera_cab.svg" = "client/addons/coypu_shell/assets/icons/camera_cab.svg"
+"client/assets/icons/camera_orbit.svg" = "client/addons/coypu_shell/assets/icons/camera_orbit.svg"
+"client/assets/icons/camera_wayside.svg" = "client/addons/coypu_shell/assets/icons/camera_wayside.svg"
+"client/assets/icons/check_off.svg" = "client/addons/coypu_shell/assets/icons/check_off.svg"
+"client/assets/icons/check_on.svg" = "client/addons/coypu_shell/assets/icons/check_on.svg"
+"client/assets/icons/export_envelope.svg" = "client/addons/coypu_shell/assets/icons/export_envelope.svg"
+"client/assets/icons/eye_closed.svg" = "client/addons/coypu_shell/assets/icons/eye_closed.svg"
+"client/assets/icons/eye_open.svg" = "client/addons/coypu_shell/assets/icons/eye_open.svg"
+"client/assets/icons/file_new.svg" = "client/addons/coypu_shell/assets/icons/file_new.svg"
+"client/assets/icons/file_open.svg" = "client/addons/coypu_shell/assets/icons/file_open.svg"
+"client/assets/icons/file_recent.svg" = "client/addons/coypu_shell/assets/icons/file_recent.svg"
+"client/assets/icons/file_run.svg" = "client/addons/coypu_shell/assets/icons/file_run.svg"
+"client/assets/icons/file_save.svg" = "client/addons/coypu_shell/assets/icons/file_save.svg"
+"client/assets/icons/file_save_as.svg" = "client/addons/coypu_shell/assets/icons/file_save_as.svg"
+"client/assets/icons/import_sources.svg" = "client/addons/coypu_shell/assets/icons/import_sources.svg"
+"client/assets/icons/loop.svg" = "client/addons/coypu_shell/assets/icons/loop.svg"
+"client/assets/icons/next_stop.svg" = "client/addons/coypu_shell/assets/icons/next_stop.svg"
+"client/assets/icons/pause.svg" = "client/addons/coypu_shell/assets/icons/pause.svg"
+"client/assets/icons/play.svg" = "client/addons/coypu_shell/assets/icons/play.svg"
+"client/assets/icons/previous_stop.svg" = "client/addons/coypu_shell/assets/icons/previous_stop.svg"
+"client/assets/icons/radio_off_ink.svg" = "client/addons/coypu_shell/assets/icons/radio_off_ink.svg"
+"client/assets/icons/radio_off_paper.svg" = "client/addons/coypu_shell/assets/icons/radio_off_paper.svg"
+"client/assets/icons/radio_on_ink.svg" = "client/addons/coypu_shell/assets/icons/radio_on_ink.svg"
+"client/assets/icons/radio_on_paper.svg" = "client/addons/coypu_shell/assets/icons/radio_on_paper.svg"
+"client/assets/icons/settings.svg" = "client/addons/coypu_shell/assets/icons/settings.svg"
+"client/assets/icons/source_boundaries.svg" = "client/addons/coypu_shell/assets/icons/source_boundaries.svg"
+"client/assets/icons/to_end.svg" = "client/addons/coypu_shell/assets/icons/to_end.svg"
+"client/assets/icons/to_start.svg" = "client/addons/coypu_shell/assets/icons/to_start.svg"
+"client/assets/icons/view_mode.svg" = "client/addons/coypu_shell/assets/icons/view_mode.svg"
+"client/cameras/.gitkeep" = "client/addons/coypu_viewport/cameras/.gitkeep"
+"client/cameras/cab_camera.gd" = "client/addons/coypu_viewport/cameras/cab_camera.gd"
+"client/cameras/camera_manager.gd" = "client/addons/coypu_viewport/cameras/camera_manager.gd"
+"client/cameras/camera_rig.gd" = "client/addons/coypu_viewport/cameras/camera_rig.gd"
+"client/cameras/orbit_camera.gd" = "client/addons/coypu_viewport/cameras/orbit_camera.gd"
+"client/cameras/wayside_camera.gd" = "client/addons/coypu_viewport/cameras/wayside_camera.gd"
+"client/core/.gitkeep" = "client/addons/coypu_core/core/.gitkeep"
+"client/core/backend.gd" = "client/addons/coypu_core/core/backend.gd"
+"client/core/cli_args.gd" = "client/addons/coypu_core/core/cli_args.gd"
+"client/core/event_bus.gd" = "client/addons/coypu_core/core/event_bus.gd"
+"client/core/origin.gd" = "client/addons/coypu_core/core/origin.gd"
+"client/core/session.gd" = "client/addons/coypu_core/core/session.gd"
+"client/core/user_settings.gd" = "client/addons/coypu_shell/settings/user_settings.gd"
+"client/domain_mirror/.gitkeep" = "client/addons/coypu_core/domain_mirror/.gitkeep"
+"client/domain_mirror/alignment_table.gd" = "client/addons/coypu_core/domain_mirror/alignment_table.gd"
+"client/domain_mirror/entity_registry.gd" = "client/addons/coypu_core/domain_mirror/entity_registry.gd"
+"client/domain_mirror/frame_sample.gd" = "client/addons/coypu_core/domain_mirror/frame_sample.gd"
+"client/domain_mirror/layer_state.gd" = "client/addons/coypu_core/domain_mirror/layer_state.gd"
+"client/domain_mirror/run_table.gd" = "client/addons/coypu_core/domain_mirror/run_table.gd"
+"client/domain_mirror/selection_state.gd" = "client/addons/coypu_core/domain_mirror/selection_state.gd"
+"client/domain_mirror/view_state.gd" = "client/addons/coypu_core/domain_mirror/view_state.gd"
+"client/ipc/discovery.gd" = "client/addons/coypu_core/ipc/discovery.gd"
+"client/ipc/envelope.gd" = "client/addons/coypu_core/ipc/envelope.gd"
+"client/ipc/process_supervisor.gd" = "client/addons/coypu_core/ipc/process_supervisor.gd"
+"client/ipc/websocket_client.gd" = "client/addons/coypu_core/ipc/websocket_client.gd"
+"client/playback/.gitkeep" = "client/addons/coypu_viewport/playback/.gitkeep"
+"client/playback/playback_controller.gd" = "client/addons/coypu_viewport/playback/playback_controller.gd"
+"client/playback/timeline_state.gd" = "client/addons/coypu_core/playback/timeline_state.gd"
+"client/playback/trainset_kinematics.gd" = "client/addons/coypu_core/playback/trainset_kinematics.gd"
+"client/scene/context/.gitkeep" = "client/addons/coypu_viewport/scene/context/.gitkeep"
+"client/scene/context/context_field.gd" = "client/addons/coypu_viewport/scene/context/context_field.gd"
+"client/scene/context/context_materials.gd" = "client/addons/coypu_viewport/scene/context/context_materials.gd"
+"client/scene/context/context_picker.gd" = "client/addons/coypu_viewport/scene/context/context_picker.gd"
+"client/scene/context/context_tile.gd" = "client/addons/coypu_viewport/scene/context/context_tile.gd"
+"client/scene/context/object_pin.gd" = "client/addons/coypu_viewport/scene/context/object_pin.gd"
+"client/scene/context/tree_models.gd" = "client/addons/coypu_viewport/scene/context/tree_models.gd"
+"client/scene/context/water_material.gd" = "client/addons/coypu_viewport/scene/context/water_material.gd"
+"client/scene/gizmos/.gitkeep" = "client/addons/coypu_viewport/scene/gizmos/.gitkeep"
+"client/scene/terrain/.gitkeep" = "client/addons/coypu_viewport/scene/terrain/.gitkeep"
+"client/scene/terrain/heightfield_mesh.gd" = "client/addons/coypu_viewport/scene/terrain/heightfield_mesh.gd"
+"client/scene/terrain/terrain_field.gd" = "client/addons/coypu_viewport/scene/terrain/terrain_field.gd"
+"client/scene/terrain/terrain_lod.gd" = "client/addons/coypu_viewport/scene/terrain/terrain_lod.gd"
+"client/scene/terrain/terrain_material.gd" = "client/addons/coypu_viewport/scene/terrain/terrain_material.gd"
+"client/scene/terrain/terrain_tile.gd" = "client/addons/coypu_viewport/scene/terrain/terrain_tile.gd"
+"client/scene/track/.gitkeep" = "client/addons/coypu_viewport/scene/track/.gitkeep"
+"client/scene/track/diagnostics.gd" = "client/addons/coypu_viewport/scene/track/diagnostics.gd"
+"client/scene/track/sleeper_field.gd" = "client/addons/coypu_viewport/scene/track/sleeper_field.gd"
+"client/scene/track/track_chunk.gd" = "client/addons/coypu_viewport/scene/track/track_chunk.gd"
+"client/scene/track/track_corridor.gd" = "client/addons/coypu_viewport/scene/track/track_corridor.gd"
+"client/scene/track/track_materials.gd" = "client/addons/coypu_viewport/scene/track/track_materials.gd"
+"client/scene/vehicles/.gitkeep" = "client/addons/coypu_viewport/scene/vehicles/.gitkeep"
+"client/scene/vehicles/bogie.gd" = "client/addons/coypu_viewport/scene/vehicles/bogie.gd"
+"client/scene/vehicles/car.gd" = "client/addons/coypu_viewport/scene/vehicles/car.gd"
+"client/scene/vehicles/car.tscn" = "client/addons/coypu_viewport/scene/vehicles/car.tscn"
+"client/scene/vehicles/car_mesh_builder.gd" = "client/addons/coypu_viewport/scene/vehicles/car_mesh_builder.gd"
+"client/scene/vehicles/trainset_node.gd" = "client/addons/coypu_viewport/scene/vehicles/trainset_node.gd"
+"client/scene/world/.gitkeep" = "client/addons/coypu_viewport/scene/world/.gitkeep"
+"client/ui/bottom_dock/.gitkeep" = "client/addons/coypu_shell/ui/bottom_dock/.gitkeep"
+"client/ui/dialogs/.gitkeep" = "client/addons/coypu_shell/ui/dialogs/.gitkeep"
+"client/ui/dialogs/change_report_dialog.gd" = "client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd"
+"client/ui/dialogs/envelope_export_dialog.gd" = "client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd"
+"client/ui/dialogs/hidden_objects_dialog.gd" = "client/addons/coypu_shell/ui/dialogs/hidden_objects_dialog.gd"
+"client/ui/dialogs/import_dialog.gd" = "client/addons/coypu_shell/ui/dialogs/import_dialog.gd"
+"client/ui/dialogs/object_height_dialog.gd" = "client/addons/coypu_shell/ui/dialogs/object_height_dialog.gd"
+"client/ui/dialogs/remove_source_dialog.gd" = "client/addons/coypu_shell/ui/dialogs/remove_source_dialog.gd"
+"client/ui/dialogs/settings_dialog.gd" = "client/addons/coypu_shell/ui/dialogs/settings_dialog.gd"
+"client/ui/dialogs/unsaved_changes_dialog.gd" = "client/addons/coypu_shell/ui/dialogs/unsaved_changes_dialog.gd"
+"client/ui/inspector_panel/.gitkeep" = "client/addons/coypu_shell/ui/inspector_panel/.gitkeep"
+"client/ui/inspector_panel/inspector_panel.gd" = "client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd"
+"client/ui/layers_panel/.gitkeep" = "client/addons/coypu_shell/ui/layers_panel/.gitkeep"
+"client/ui/layers_panel/layers_panel.gd" = "client/addons/coypu_shell/ui/layers_panel/layers_panel.gd"
+"client/ui/profile_panel/profile_panel.gd" = "client/addons/coypu_shell/ui/profile_panel/profile_panel.gd"
+"client/ui/shell/dock_panel.gd" = "client/addons/coypu_shell/ui/shell/dock_panel.gd"
+"client/ui/shell/project_files.gd" = "client/addons/coypu_shell/ui/shell/project_files.gd"
+"client/ui/shell/ui_preset.gd" = "client/addons/coypu_shell/ui/shell/ui_preset.gd"
+"client/ui/shell/ui_shell.gd" = "client/addons/coypu_shell/ui/shell/ui_shell.gd"
+"client/ui/shell/ui_shell.tscn" = "client/addons/coypu_shell/ui/shell/ui_shell.tscn"
+"client/ui/theme/.gitkeep" = "client/addons/coypu_shell/ui/theme/.gitkeep"
+"client/ui/theme/engineering_theme.tres" = "client/addons/coypu_shell/ui/theme/engineering_theme.tres"
+"client/ui/theme/sandbox_theme.tres" = "client/addons/coypu_shell/ui/theme/sandbox_theme.tres"
+"client/ui/dialogs/provider_reimport_dialog.gd" = "client/addons/coypu_shell/ui/dialogs/provider_reimport_dialog.gd"
+"client/ui/timeline_bar/.gitkeep" = "client/addons/coypu_shell/ui/timeline_bar/.gitkeep"
+"client/ui/timeline_bar/timeline_bar.gd" = "client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd"
+"client/ui/timeline_bar/timeline_scrub.gd" = "client/addons/coypu_shell/ui/timeline_bar/timeline_scrub.gd"
+"client/ui/top_bar/.gitkeep" = "client/addons/coypu_shell/ui/top_bar/.gitkeep"
+"client/ui/top_bar/ribbon.gd" = "client/addons/coypu_shell/ui/top_bar/ribbon.gd"
+"client/ui/view/diagnostics_legend.gd" = "client/addons/coypu_shell/ui/view/diagnostics_legend.gd"
+"client/ui/widgets/.gitkeep" = "client/addons/coypu_shell/ui/widgets/.gitkeep"
+"client/ui/widgets/crs_picker.gd" = "client/addons/coypu_shell/ui/widgets/crs_picker.gd"
+"client/ui/widgets/number_field.gd" = "client/addons/coypu_shell/ui/widgets/number_field.gd"
+"client/view/view_capture.gd" = "client/addons/coypu_viewport/view/view_capture.gd"
+"client/view_modes/materials/.gitkeep" = "client/addons/coypu_viewport/view_modes/materials/.gitkeep"
+
+# The Markdown that names client paths. apply_client.py rewrites the old paths in each listed file. The layout
+# block of layout_file is generated from [moves] between the <!-- addons:begin/end --> markers, which the script
+# inserts the first time. aliases name folders that the moves split, so no single target folder exists for them.
+[docs]
+layout_file = "client/README.md"
+files = [
+  "client/README.md",
+  "docs/protocol/attach.md",
+  "docs/data-contracts/coordinate-conventions.md",
+]
+
+[docs.aliases]
+"core/" = "addons/coypu_core/core/"
+"playback/" = "addons/coypu_viewport/playback/"
+
+[docs.addon_text]
+coypu_core = "autoloads (Backend, Session, Origin, EventBus), IPC, the domain mirror, the timeline state and the trainset kinematics."
+coypu_viewport = "cameras, the 3D scene (terrain, track, vehicles, context, gizmos, world), the playback controller, view capture and the view-mode materials."
+coypu_shell = "the UI (shell, ribbon, docks, presets, themes, dialogs, panels, widgets), the user preferences and the icons."
+
+[docs.root_text]
+"scene/" = "main.tscn and main.gd: the composition root. project.godot sits beside them."
+"tools/" = "capture/ (T-125 scripted screenshots); (Phase 2) placement_tool, snapping, ghost_preview, plan_view."
+"tests/" = "gdUnit4: unit/, integration/, helpers/ (see below)."

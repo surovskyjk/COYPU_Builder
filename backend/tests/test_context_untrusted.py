@@ -15,18 +15,18 @@ from typing import Any
 import pytest
 import shapely
 
-from coypu_builder.domain import context
-from coypu_builder.domain.context import ContextFeature, GeometryType, clean_attributes, feature_hash
-from coypu_builder.domain.crs import ProjectCRS
-from coypu_builder.domain.sources import ImportSettings, SourceKind
-from coypu_builder.io.sources import registry
-from coypu_builder.io.sources.runner import run_import
-from coypu_builder.io.vector import geojson as geojson_module
-from coypu_builder.io.vector import geopackage as geopackage_module
-from coypu_builder.io.vector import register_vector_readers
-from coypu_builder.io.vector.features import anchor_of
-from coypu_builder.io.vector.geopackage import gp_geometry
-from coypu_builder.io.vector.wkb import MAX_WKB_DEPTH, check_wkb
+from coypu_io_gis.sources import registry
+from coypu_io_gis.sources.runner import run_import
+from coypu_io_gis.vector import geojson as geojson_module
+from coypu_io_gis.vector import geopackage as geopackage_module
+from coypu_io_gis.vector import register_vector_readers
+from coypu_io_gis.vector.features import anchor_of
+from coypu_io_gis.vector.geopackage import gp_geometry
+from coypu_io_gis.vector.wkb import MAX_WKB_DEPTH, check_wkb
+from coypu_kernel.crs import ProjectCRS
+from coypu_model import context
+from coypu_model.context import ContextFeature, GeometryType, clean_attributes, feature_hash
+from coypu_model.sources import ImportSettings, SourceKind
 from fixtures.synthetic.vector import gp_blob, write_geojson, write_gpkg
 
 POINT_LONLAT = (14.42, 50.07)
@@ -467,7 +467,7 @@ def test_the_anchor_of_a_polygon_is_its_representative_point_not_its_first_verte
     lies in the same tile as the anchor."""
     import numpy as np
 
-    from coypu_builder.server.context import tile_of
+    from coypu_server.context import tile_of
 
     shape = np.array(
         [

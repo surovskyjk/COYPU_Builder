@@ -24,23 +24,11 @@ import pytest
 import shapely
 from websockets.asyncio.client import connect
 
-from coypu_builder import PROTOCOL_VERSION, __version__, config, paths
-from coypu_builder.config import UserConfig, config_path, load_user_config
-from coypu_builder.domain.crs import ProjectCRS
-from coypu_builder.domain.model.ids import new_id
-from coypu_builder.domain.sources import (
-    BBoxClip,
-    CorridorClip,
-    FileOrigin,
-    ImportSettings,
-    ObjectRecord,
-    SourceKind,
-    reconcile,
-)
-from coypu_builder.io.gis.envelope import EnvelopeOptions, corridor_envelope
-from coypu_builder.io.landxml.dialects import resolve_coordinates
-from coypu_builder.io.sources import registry
-from coypu_builder.io.sources.registry import (
+from coypu_io_gis import config
+from coypu_io_gis.config import UserConfig, config_path, load_user_config
+from coypu_io_gis.envelope import EnvelopeOptions, corridor_envelope
+from coypu_io_gis.sources import registry
+from coypu_io_gis.sources.registry import (
     PROVIDER_GROUP,
     READER_GROUP,
     CrsTransform,
@@ -52,7 +40,7 @@ from coypu_builder.io.sources.registry import (
     register_provider,
     register_reader,
 )
-from coypu_builder.io.sources.runner import (
+from coypu_io_gis.sources.runner import (
     NO_CRS_WARNING_PREFIX,
     CrsRequired,
     NoAlignments,
@@ -61,9 +49,23 @@ from coypu_builder.io.sources.runner import (
     resolve_transform,
     run_import,
 )
-from coypu_builder.protocol.messages import METHODS, Envelope, Stability
-from coypu_builder.server import serve
-from coypu_builder.server.codec import decode_frame, encode_frame
+from coypu_io_landxml.dialects import resolve_coordinates
+from coypu_kernel import __version__
+from coypu_kernel.crs import ProjectCRS
+from coypu_kernel.ids import new_id
+from coypu_model.sources import (
+    BBoxClip,
+    CorridorClip,
+    FileOrigin,
+    ImportSettings,
+    ObjectRecord,
+    SourceKind,
+    reconcile,
+)
+from coypu_protocol import PROTOCOL_VERSION, paths
+from coypu_protocol.codec import decode_frame, encode_frame
+from coypu_protocol.messages import METHODS, Envelope, Stability
+from coypu_server.app import serve
 from fixtures.synthetic import terrain
 from fixtures.synthetic.terrain import (
     KRAV82_BBOX,
@@ -250,8 +252,8 @@ def test_import_settings_dto_defaults_match_the_domain(tmp_path):
 
     A file import records False unless the settings say otherwise, and True round-trips through the struct,
     the domain and JSON."""
-    from coypu_builder.protocol.messages import ImportSettingsDTO
-    from coypu_builder.server import handlers
+    from coypu_protocol.messages import ImportSettingsDTO
+    from coypu_server import handlers
 
     assert handlers._settings_from_dto(ImportSettingsDTO()) == ImportSettings()
     assert handlers._settings_to_dto(ImportSettings()) == ImportSettingsDTO()
@@ -589,7 +591,7 @@ def test_run_import_wraps_a_reader_bug_and_refuses_relative_paths(tmp_path):
 
     register_reader(Broken())
     path = _file(tmp_path)
-    from coypu_builder.io.sources.runner import ReaderFailure
+    from coypu_io_gis.sources.runner import ReaderFailure
 
     with pytest.raises(ReaderFailure, match="KeyError"):
         _import(path, format_id="broken")
@@ -671,8 +673,8 @@ class FakeEntryPoint:
 OK_PLUGIN = """
 from pathlib import Path
 
-from coypu_builder.domain.sources import ImportSettings, SourceKind
-from coypu_builder.io.sources.registry import ImportedObject, InspectReport
+from coypu_model.sources import ImportSettings, SourceKind
+from coypu_io_gis.sources.registry import ImportedObject, InspectReport
 import numpy as np
 
 
@@ -756,7 +758,7 @@ def test_providers_are_discovered_in_their_own_group(tmp_path, monkeypatch):
     mods.mkdir()
     (mods / "fakeplug_provider.py").write_text(
         textwrap.dedent("""
-            from coypu_builder.domain.sources import SourceKind
+            from coypu_model.sources import SourceKind
 
             class Provider:
                 provider_id = "fake-provider"
@@ -1193,7 +1195,7 @@ async def test_an_allow_listed_plugin_reader_works_before_plugins_list_is_ever_c
 
 
 def test_startup_loads_plugins_and_reports_problems_on_stderr(tmp_path, monkeypatch, capsys):
-    from coypu_builder.__main__ import _load_plugins
+    from coypu_cli.__main__ import _load_plugins
 
     _flag, names = _install_plugin_modules(tmp_path, monkeypatch)
     _fake_entry_points(monkeypatch, [FakeEntryPoint("boom-reader", READER_GROUP, "fakeplug_boom")])
@@ -1458,7 +1460,7 @@ def test_entry_point_enumeration_failure_is_a_reported_plugin_failure(monkeypatc
     assert all("corrupt metadata" in i.error for i in infos)
     assert {i.group for i in infos} == {READER_GROUP, PROVIDER_GROUP}
 
-    from coypu_builder.__main__ import _load_plugins
+    from coypu_cli.__main__ import _load_plugins
 
     _load_plugins()
     assert "failed to load" in capsys.readouterr().err

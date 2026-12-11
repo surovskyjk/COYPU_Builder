@@ -12,5 +12,6 @@ uv run coypu-builder-backend inspect tests\fixtures\kralupy\kralupy_neratovice_0
 uv sync --extra gis --extra ifc           # optional: rasterio/OWSLib and IfcOpenShell
 ```
 
-Package layout: `coypu_builder.domain` (pure math, no I/O) · `coypu_builder.io` (LandXML, COYPU, GIS, IFC,
-project) · `coypu_builder.protocol` / `server` (IPC) · `coypu_builder.cli`.
+Package layout: the workspace packages under `packages/` (ADR 0012). The pure packages (`kernel`, `kinematics`,
+`model`, `design`) do no I/O. The format families are `io-landxml`, `io-coypu`, `io-gis`, `io-mesh` and `io-ifc`.
+`protocol` and `server` carry the IPC, and `cli` holds the console entry points.

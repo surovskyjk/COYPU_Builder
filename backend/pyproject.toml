@@ -1,36 +1,23 @@
 [project]
-name = "coypu-builder-backend"
+name = "coypu-builder"
 version = "0.1.0"
-description = "COYPU Builder backend service: float64 railway domain kernel, GIS, IFC 4.3 and the .coypub document, served to the Godot client over local IPC."
+description = "COYPU Builder backend: the meta-package. It depends on every member and declares the console scripts."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.13,<3.14"
-dependencies = [
-  "numpy>=2.2",
-  "scipy>=1.15",
-  "pyproj>=3.7",
-  "networkx>=3.4",
-  "msgspec>=0.19",
-  "websockets>=14",
-  "coypu-params",
-  "coypu-engines",
-]
-
-[tool.uv.sources]
-coypu-params = { path = "packages/params", editable = true }
-coypu-engines = { path = "packages/engines", editable = true }
+dependencies = ["coypu-kernel", "coypu-kinematics", "coypu-model", "coypu-design", "coypu-document", "coypu-protocol", "coypu-io-landxml", "coypu-io-mesh", "coypu-io-ifc", "coypu-io-coypu", "coypu-io-gis", "coypu-server", "coypu-cli", "coypu-engines", "coypu-params"]
 
 [project.optional-dependencies]
-gis = ["rasterio>=1.4", "OWSLib>=0.32", "shapely>=2.1", "pyshp>=3.1", "requests>=2.32", "pillow>=11", "defusedxml>=0.7.1", "laspy[lazrs]>=2.5"]
-ifc = ["ifcopenshell>=0.8"]
-mcp = ["mcp==2.3.0", "jsonschema>=4.23"]
+gis = ["coypu-io-gis[gis]", "coypu-io-mesh[gis]", "coypu-server[gis]"]
+ifc = ["coypu-io-ifc[ifc]"]
+mcp = ["coypu-mcp"]
 
 [dependency-groups]
 dev = ["pytest>=8.3", "pytest-asyncio>=0.25", "ruff>=0.9"]
 
 [project.scripts]
-coypu-builder-backend = "coypu_builder.__main__:main"
-coypu-builder-mcp = "coypu_builder.mcp.launcher:main"
+coypu-builder-backend = "coypu_cli.__main__:main"
+coypu-builder-mcp = "coypu_builder.mcp_launcher:main"
 
 [build-system]
 requires = ["hatchling>=1.27"]
@@ -39,20 +26,38 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/coypu_builder"]
 
+[tool.uv.workspace]
+members = ["packages/*"]
+
+[tool.uv.sources]
+coypu-kernel = { workspace = true }
+coypu-kinematics = { workspace = true }
+coypu-model = { workspace = true }
+coypu-design = { workspace = true }
+coypu-document = { workspace = true }
+coypu-protocol = { workspace = true }
+coypu-io-landxml = { workspace = true }
+coypu-io-mesh = { workspace = true }
+coypu-io-ifc = { workspace = true }
+coypu-io-coypu = { workspace = true }
+coypu-io-gis = { workspace = true }
+coypu-server = { workspace = true }
+coypu-cli = { workspace = true }
+coypu-mcp = { workspace = true }
+coypu-engines = { workspace = true }
+coypu-params = { workspace = true }
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
-filterwarnings = ["error::DeprecationWarning:coypu_builder.*"]
+filterwarnings = ["error::DeprecationWarning:coypu_.*"]
 
 [tool.ruff]
-# This is the one ruff config for the whole repo: CI runs `ruff check . ../tools` and
-# `ruff format --check . ../tools` from this directory, so `../tools` is governed by these same settings
-# (ruff resolves config from the invocation's working directory, not per-file) — do not add a second
-# ruff.toml/pyproject.toml `[tool.ruff]` block for `tools/`.
+# One ruff config for the repo: CI runs `ruff check . ../tools` and
+# `ruff format --check . ../tools` from this directory.
 line-length = 110
 target-version = "py313"
-src = ["src", "tests", "../tools"]
-# The two COYPU engine modules are byte-identical to COYPU v0.4.0 and change only with a proven-equal result
+src = ["src", "tests", "../tools", "packages/kernel/src", "packages/kinematics/src", "packages/model/src", "packages/design/src", "packages/document/src", "packages/protocol/src", "packages/io-landxml/src", "packages/io-mesh/src", "packages/io-ifc/src", "packages/io-coypu/src", "packages/io-gis/src", "packages/server/src", "packages/cli/src", "packages/mcp/src", "packages/engines/src", "packages/params/src"]
 extend-exclude = ["packages/engines/src/coypu_engines/vehicle_engine.py", "packages/engines/src/coypu_engines/geometry_engine.py"]
 
 [tool.ruff.lint]

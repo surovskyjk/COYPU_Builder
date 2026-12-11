@@ -11,10 +11,10 @@ from pathlib import Path
 
 import pytest
 
-from coypu_builder.domain.sources import SourceKind
-from coypu_builder.io.vector import inspire_bu
-from coypu_builder.io.vector.inspire_bu import InspireBuReader, parse_answer, parse_file
-from coypu_builder.io.vector.packed import north_first, unpack_raws
+from coypu_io_gis.vector import inspire_bu
+from coypu_io_gis.vector.inspire_bu import InspireBuReader, parse_answer, parse_file
+from coypu_io_gis.vector.packed import north_first, unpack_raws
+from coypu_model.sources import SourceKind
 
 SRS = "urn:ogc:def:crs:EPSG::5514"
 XML_DECL = '<?xml version="1.0" encoding="UTF-8"?>\n'

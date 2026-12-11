@@ -13,18 +13,18 @@ import numpy as np
 import pytest
 from shapely import Polygon, box, contains_xy
 
-from coypu_builder.domain import vegetation as veg
-from coypu_builder.domain.buildings import HeightRule
-from coypu_builder.domain.context import ContextFeature, GeometryType
-from coypu_builder.domain.geometry.alignment import Alignment
-from coypu_builder.domain.geometry.horizontal import HorizontalAlignment
-from coypu_builder.domain.geometry.line import Line
-from coypu_builder.domain.sources import ImportSettings
-from coypu_builder.domain.terrain_surface import TerrainStack
-from coypu_builder.io.mesh import vegetation as vegetation_mesh
-from coypu_builder.io.mesh.context_mesh import MeshBakeTimeout
-from coypu_builder.protocol.messages import ImportSettingsDTO
-from coypu_builder.server.context import mesh_context
+from coypu_io_mesh import vegetation as vegetation_mesh
+from coypu_io_mesh.context_mesh import MeshBakeTimeout
+from coypu_kernel.geometry.alignment import Alignment
+from coypu_kernel.geometry.horizontal import HorizontalAlignment
+from coypu_kernel.geometry.line import Line
+from coypu_kernel.terrain_surface import TerrainStack
+from coypu_model import vegetation as veg
+from coypu_model.buildings import HeightRule
+from coypu_model.context import ContextFeature, GeometryType
+from coypu_model.sources import ImportSettings
+from coypu_protocol.messages import ImportSettingsDTO
+from coypu_server.context import mesh_context
 from mesh_fixtures import Flat, _comb
 from test_vegetation_mesh import (
     BAND_CENTRE_N,

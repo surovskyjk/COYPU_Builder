@@ -16,3 +16,8 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/coypu_engines"]
+
+[tool.coypu]
+import_name = "coypu_engines"
+tier = 0
+pure = true

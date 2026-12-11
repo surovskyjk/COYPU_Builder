@@ -9,27 +9,27 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from coypu_builder.domain.design import (
+from coypu_design.alignment import derive, vertical_design
+from coypu_design.alignment.alignment_design import (
     PI,
     VPI,
     AlignmentDesign,
     CurveCant,
     TransitionSpec,
-    derive,
+    curve_stations,
     evaluate,
-    vertical_design,
+    evaluate_full,
 )
-from coypu_builder.domain.design.alignment_design import curve_stations, evaluate_full
-from coypu_builder.domain.design.edits import move_pi
-from coypu_builder.domain.geometry.alignment import Alignment
-from coypu_builder.domain.geometry.arc import CircularArc
-from coypu_builder.domain.geometry.cant import CantProfile, RotationPivot
-from coypu_builder.domain.geometry.horizontal import HorizontalAlignment
-from coypu_builder.domain.geometry.line import Line
-from coypu_builder.domain.geometry.vertical import VerticalAlignment, VerticalCurve
-from coypu_builder.domain.model.modes import Mode
+from coypu_design.alignment.edits import move_pi
+from coypu_kernel.geometry.alignment import Alignment
+from coypu_kernel.geometry.arc import CircularArc
+from coypu_kernel.geometry.cant import CantProfile, RotationPivot
+from coypu_kernel.geometry.horizontal import HorizontalAlignment
+from coypu_kernel.geometry.line import Line
+from coypu_kernel.geometry.vertical import VerticalAlignment, VerticalCurve
+from coypu_kernel.modes import Mode
 
-derive_module = importlib.import_module("coypu_builder.domain.design.derive")
+derive_module = importlib.import_module("coypu_design.alignment.derive")
 ROOT = Path(__file__).resolve().parents[2]
 GOLDEN = ROOT / "shared" / "golden" / "alignment_design.json"
 

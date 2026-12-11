@@ -7,11 +7,11 @@ from pathlib import Path
 import pytest
 from websockets.asyncio.client import ClientConnection
 
-from coypu_builder import paths
-from coypu_builder.domain.crs import ProjectCRS
-from coypu_builder.io.coypu import read_coypu
-from coypu_builder.io.landxml import read_landxml, to_alignment
-from coypu_builder.io.project import store as project_store
+from coypu_document import store as project_store
+from coypu_io_coypu.archive import read_coypu
+from coypu_io_landxml.reader import read_landxml, to_alignment
+from coypu_kernel.crs import ProjectCRS
+from coypu_protocol import paths
 from fixtures.synthetic.tram_loop import build_tram_loop
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -54,7 +54,8 @@ def skip_project_state_events(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def no_child_process_outlives_its_test():
-    """A job child (`io/jobs.py`, T-151 B) is joined before its call returns. A child still alive after a test
+    """A job child (`coypu_io_gis/jobs.py`, T-151 B) is joined before its call returns. A child still alive
+    after a test
     is killed here, and the test fails."""
     yield
     leftover = multiprocessing.active_children()

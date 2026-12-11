@@ -19,20 +19,20 @@ import pytest
 import shapely
 from pyproj import Transformer
 
-from coypu_builder.domain import context as domain_context
-from coypu_builder.domain.context import GeometryType
-from coypu_builder.domain.crs import ProjectCRS
-from coypu_builder.domain.sources import ImportSettings, SourceKind
-from coypu_builder.io import jobs
-from coypu_builder.io.mesh import context_mesh
-from coypu_builder.io.sources import registry
-from coypu_builder.io.sources.runner import CrsRequired, inspect_source, run_import
-from coypu_builder.io.vector import citygml as citygml_module
-from coypu_builder.io.vector import cityjson as cityjson_module
-from coypu_builder.io.vector import register_vector_readers
-from coypu_builder.io.vector.citygml import CityGmlReader
-from coypu_builder.io.vector.cityjson import CityJsonReader
-from coypu_builder.io.vector.geojson import GeoJsonReader
+from coypu_io_gis import jobs
+from coypu_io_gis.sources import registry
+from coypu_io_gis.sources.runner import CrsRequired, inspect_source, run_import
+from coypu_io_gis.vector import citygml as citygml_module
+from coypu_io_gis.vector import cityjson as cityjson_module
+from coypu_io_gis.vector import register_vector_readers
+from coypu_io_gis.vector.citygml import CityGmlReader
+from coypu_io_gis.vector.cityjson import CityJsonReader
+from coypu_io_gis.vector.geojson import GeoJsonReader
+from coypu_io_mesh import context_mesh
+from coypu_kernel.crs import ProjectCRS
+from coypu_model import context as domain_context
+from coypu_model.context import GeometryType
+from coypu_model.sources import ImportSettings, SourceKind
 
 PROJECT = "EPSG:5514"
 ORIGIN_LON, ORIGIN_LAT = 14.4, 50.0
@@ -1284,7 +1284,7 @@ def test_nested_lod_elements_count_a_degenerate_polygon_once(tmp_path):
 
 
 def test_a_krovak_file_declared_by_urn_is_read_north_first(tmp_path):
-    from coypu_builder.io.vector.packed import north_first
+    from coypu_io_gis.vector.packed import north_first
 
     assert north_first("EPSG:5513") is True
     path = tmp_path / "krovak.gml"

@@ -20,11 +20,11 @@ from urllib.parse import urlsplit
 import requests
 from websockets.asyncio.client import connect
 
-from coypu_builder.domain.crs import ProjectCRS
-from coypu_builder.io import providers
-from coypu_builder.io.providers import cache as provider_cache
-from coypu_builder.io.sources import registry, runner
-from coypu_builder.server import handlers
+from coypu_document import cache as provider_cache
+from coypu_io_gis import providers
+from coypu_io_gis.sources import registry, runner
+from coypu_kernel.crs import ProjectCRS
+from coypu_server import handlers
 from fixtures.synthetic.project_wire import Client
 from test_project_sources import (  # noqa: F401 (fixtures: the local services and the loopback server)
     isolated_providers,

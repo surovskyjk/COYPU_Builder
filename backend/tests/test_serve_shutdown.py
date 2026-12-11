@@ -28,13 +28,12 @@ from backend_process import (
     spawn_backend,
     stop_cleanly,
 )
-from coypu_builder import PROTOCOL_VERSION
-from coypu_builder import __main__ as main_module
-from coypu_builder.__main__ import EXECUTOR_WAIT_S, SHUTDOWN_DEADLINE_S, ShutdownDeadline
-from coypu_builder.protocol.messages import Envelope
-from coypu_builder.server import discovery
-from coypu_builder.server.codec import decode_frame, encode_frame
-from coypu_builder.server.discovery import DiscoveryRecord
+from coypu_cli import __main__ as main_module
+from coypu_cli.__main__ import EXECUTOR_WAIT_S, SHUTDOWN_DEADLINE_S, ShutdownDeadline
+from coypu_protocol import PROTOCOL_VERSION, discovery
+from coypu_protocol.codec import decode_frame, encode_frame
+from coypu_protocol.discovery import DiscoveryRecord
+from coypu_protocol.messages import Envelope
 
 TOKEN = "t" * 43  # a throwaway value; the backend under test generates its own token
 HEADER = "shutdown took longer than 15 s; thread stacks follow"
@@ -104,7 +103,7 @@ def test_a_cancelled_deadline_never_exits(runtime_root, capfd):
 
 
 class _ThreadingRecorder:
-    """Stands in for the `threading` name in `coypu_builder.__main__`: each Timer it makes is recorded,
+    """Stands in for the `threading` name in `coypu_cli.__main__`: each Timer it makes is recorded,
     and every other name is the real module's."""
 
     def __init__(self) -> None:
@@ -163,7 +162,7 @@ def test_remaining_counts_down_from_the_span_and_is_full_before_arming(runtime_r
 
 STUCK_JOB_PROGRAM = """
 import asyncio, sys, time
-from coypu_builder import __main__ as cli
+from coypu_cli import __main__ as cli
 
 def stuck_job():
     time.sleep(600)
@@ -179,8 +178,8 @@ sys.exit(cli.main(["serve", "--port", "0"]))
 
 BLOCKED_LOOP_PROGRAM = """
 import sys, time
-import coypu_builder.server.app as app
-from coypu_builder import __main__ as cli
+import coypu_server.app as app
+from coypu_cli import __main__ as cli
 
 def blocked_shutdown():
     time.sleep(600)

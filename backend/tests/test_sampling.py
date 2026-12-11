@@ -1,7 +1,10 @@
 import numpy as np
 
-from coypu_builder.domain.geometry import Alignment, CircularArc, HorizontalAlignment, Line
-from coypu_builder.domain.sampling import bake_frame_table, bake_stations
+from coypu_kernel.geometry.alignment import Alignment
+from coypu_kernel.geometry.arc import CircularArc
+from coypu_kernel.geometry.horizontal import HorizontalAlignment
+from coypu_kernel.geometry.line import Line
+from coypu_kernel.sampling import bake_frame_table, bake_stations
 
 
 def _alignment():

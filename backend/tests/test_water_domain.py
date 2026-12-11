@@ -1,4 +1,4 @@
-"""T-153: the pure water geometry (`domain/water.py`): the level rule, the widths, the shore and ribbon
+"""T-153: the pure water geometry (`coypu_model/water.py`): the level rule, the widths, the shore and ribbon
 samples, the mitre clamp, the ribbon's normals and triangles. Synthetic numbers only.
 """
 
@@ -10,7 +10,7 @@ import warnings
 import numpy as np
 import pytest
 
-from coypu_builder.domain.water import (
+from coypu_model.water import (
     COINCIDENT_M,
     DEFAULT_WIDTHS_M,
     MAX_RIBBON_SAMPLES,

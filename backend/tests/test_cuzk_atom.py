@@ -20,11 +20,9 @@ import pytest
 import shapely
 from shapely.geometry import box
 
-from coypu_builder import paths
-from coypu_builder.__main__ import main
-from coypu_builder.domain.crs import ProjectCRS
-from coypu_builder.io.gis import cuzk_atom
-from coypu_builder.io.gis.cuzk_atom import (
+from coypu_cli.__main__ import main
+from coypu_io_gis import cuzk_atom
+from coypu_io_gis.cuzk_atom import (
     CuzkDataset,
     CuzkDownloadError,
     CuzkError,
@@ -37,7 +35,9 @@ from coypu_builder.io.gis.cuzk_atom import (
     resolve_files,
     select_sheets,
 )
-from coypu_builder.io.gis.envelope import EnvelopeOptions, corridor_envelope, export_corridor_envelope
+from coypu_io_gis.envelope import EnvelopeOptions, corridor_envelope, export_corridor_envelope
+from coypu_kernel.crs import ProjectCRS
+from coypu_protocol import paths
 from fixtures.synthetic.cuzk_service import (
     Handler,
     Route,
@@ -668,7 +668,7 @@ def test_envelope_files_drive_the_selection(world, kralupy, monkeypatch, capsys,
     path = tmp_path / f"corridor{suffix}"
     export_corridor_envelope([kralupy.alignment], EnvelopeOptions(buffer_m=250.0), KROVAK, path)
 
-    from coypu_builder.cli.cuzk import read_envelope_file
+    from coypu_cli.cuzk import read_envelope_file
 
     geometry, crs = read_envelope_file(path)
     expected = corridor_envelope([kralupy.alignment], EnvelopeOptions(buffer_m=250.0))

@@ -1,6 +1,6 @@
 # Earthworks: ground line, cut and fill, volumes (T-137, Part A)
 
-What `alignment.ground_profile` returns, and the rules behind it. The code is `domain/earthworks.py` (pure
+What `alignment.ground_profile` returns, and the rules behind it. The code is `coypu_design/earthworks.py` (pure
 numpy, no I/O, no protocol), called by the `alignment.ground_profile` handler with the stack's
 `heights_and_source`. Every ground query uses the analysis surface of `terrain-tiles.md`; display tiles are
 never used here. Stations are absolute metres (`coordinate-conventions.md`).

@@ -1,4 +1,5 @@
-"""T-154 C: the OpenStreetMap provider through Overpass (`io/providers/osm_overpass.py`). Offline: one
+"""T-154 C: the OpenStreetMap provider through Overpass (`coypu_io_gis/providers/osm_overpass.py`). Offline:
+one
 loopback server on 127.0.0.1 plays the Overpass server, with a status read, scripted answers and a request
 log. Each test names the behaviour it proves, and the privacy tests put a marker in the endpoint's key and
 search every output for it.
@@ -22,13 +23,13 @@ from urllib.parse import parse_qs
 
 import pytest
 
-from coypu_builder.domain.context import OSM_RULES
-from coypu_builder.domain.crs import ProjectCRS
-from coypu_builder.domain.sources import BBoxClip, SourceKind
-from coypu_builder.io.providers import cache as provider_cache
-from coypu_builder.io.providers import clip_to_query, fetch, osm_overpass
-from coypu_builder.io.sources import registry, runner
-from coypu_builder.io.vector import osm_xml
+from coypu_document import cache as provider_cache
+from coypu_io_gis.providers import clip_to_query, fetch, osm_overpass
+from coypu_io_gis.sources import registry, runner
+from coypu_io_gis.vector import osm_xml
+from coypu_kernel.crs import ProjectCRS
+from coypu_model.context import OSM_RULES
+from coypu_model.sources import BBoxClip, SourceKind
 
 MARKER = "k3y-marker-7f2a"
 CELL = 3000.0  # the lattice edge of the request boxes, in metres
@@ -669,7 +670,7 @@ def test_fetch_without_a_kind_is_refused(monkeypatch, tmp_path):
 
 
 def test_the_provider_is_registered_with_its_licence_and_attribution():
-    from coypu_builder.io.providers import register_builtin_providers
+    from coypu_io_gis.providers import register_builtin_providers
 
     register_builtin_providers()
     provider = next(p for p in registry.providers() if p.provider_id == "osm-overpass")

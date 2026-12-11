@@ -15,10 +15,11 @@ import shapely
 from scipy.interpolate import LinearNDInterpolator, RegularGridInterpolator
 from scipy.spatial import Delaunay
 
-from coypu_builder.domain.crs import ProjectCRS
-from coypu_builder.domain.sources import ImportSettings, SourceKind
-from coypu_builder.domain.terrain import TerrainGrid, TerrainPoints, TerrainTin
-from coypu_builder.domain.terrain_surface import (
+from coypu_io_gis.sources.runner import run_import
+from coypu_io_gis.terrain import register_builtin_readers
+from coypu_kernel.crs import ProjectCRS
+from coypu_kernel.terrain import TerrainGrid, TerrainPoints, TerrainTin
+from coypu_kernel.terrain_surface import (
     DEFAULT_MAX_EDGE_M,
     GridSurface,
     StackSource,
@@ -29,8 +30,7 @@ from coypu_builder.domain.terrain_surface import (
     surface_for_source,
     tin_from_points,
 )
-from coypu_builder.io.sources.runner import run_import
-from coypu_builder.io.terrain import register_builtin_readers
+from coypu_model.sources import ImportSettings, SourceKind
 from fixtures.synthetic import terrain as synthetic
 from fixtures.synthetic.terrain import (
     points_in_bbox,

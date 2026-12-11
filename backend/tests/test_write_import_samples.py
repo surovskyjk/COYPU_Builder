@@ -17,7 +17,7 @@ import numpy as np
 import pytest
 import shapely
 
-from coypu_builder.domain.water import DEFAULT_WIDTHS_M, MITRE_LIMIT
+from coypu_model.water import DEFAULT_WIDTHS_M, MITRE_LIMIT
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CONTEXT_FILES = (

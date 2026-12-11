@@ -1,0 +1,1476 @@
+# T-164 Part A: the backend module map, old path -> new path (repository-relative, forward slashes).
+# Read by tools/restructure/apply_backend.py. The base is master before T-164. Every module under
+# backend/src/coypu_builder must have exactly one [[move]] or [[drop]] entry; the script stops otherwise.
+
+[meta]
+dist = "coypu-builder"
+source_root = "backend/src/coypu_builder"
+
+[[move]]
+old = "backend/src/coypu_builder/__init__.py"
+new = "backend/src/coypu_builder/__init__.py"
+content = '''
+"""COYPU Builder backend (meta-package).
+
+The console scripts are declared here; the code lives in the coypu_* packages under backend/packages/."""
+'''
+
+[[move]]
+old = "backend/src/coypu_builder/__main__.py"
+new = "backend/packages/cli/src/coypu_cli/__main__.py"
+
+[[move]]
+old = "backend/src/coypu_builder/cli/__init__.py"
+new = "backend/packages/cli/src/coypu_cli/__init__.py"
+
+[[move]]
+old = "backend/src/coypu_builder/cli/cuzk.py"
+new = "backend/packages/cli/src/coypu_cli/cuzk.py"
+
+[[move]]
+old = "backend/src/coypu_builder/cli/envelope.py"
+new = "backend/packages/cli/src/coypu_cli/envelope.py"
+
+[[move]]
+old = "backend/src/coypu_builder/cli/inspect.py"
+new = "backend/packages/cli/src/coypu_cli/inspect.py"
+
+[[move]]
+old = "backend/src/coypu_builder/config.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/config.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/__init__.py"
+new = "backend/packages/kernel/src/coypu_kernel/__init__.py"
+content = '''
+"""Kernel: float64 geometry, LRS, frames, terrain surfaces and entity identity. No I/O."""
+
+__version__ = "{version}"
+'''
+
+[[move]]
+old = "backend/src/coypu_builder/domain/analysis/__init__.py"
+new = "backend/packages/design/src/coypu_design/analysis/__init__.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/buildings.py"
+new = "backend/packages/model/src/coypu_model/buildings.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/context.py"
+new = "backend/packages/model/src/coypu_model/context.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/corridor.py"
+new = "backend/packages/design/src/coypu_design/corridor.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/crs.py"
+new = "backend/packages/kernel/src/coypu_kernel/crs.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/earthworks.py"
+new = "backend/packages/design/src/coypu_design/earthworks.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/geometry/__init__.py"
+new = "backend/packages/kernel/src/coypu_kernel/geometry/__init__.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/geometry/_common.py"
+new = "backend/packages/kernel/src/coypu_kernel/geometry/_common.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/geometry/alignment.py"
+new = "backend/packages/kernel/src/coypu_kernel/geometry/alignment.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/geometry/arc.py"
+new = "backend/packages/kernel/src/coypu_kernel/geometry/arc.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/geometry/cant.py"
+new = "backend/packages/kernel/src/coypu_kernel/geometry/cant.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/geometry/clothoid.py"
+new = "backend/packages/kernel/src/coypu_kernel/geometry/clothoid.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/geometry/horizontal.py"
+new = "backend/packages/kernel/src/coypu_kernel/geometry/horizontal.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/geometry/line.py"
+new = "backend/packages/kernel/src/coypu_kernel/geometry/line.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/geometry/vertical.py"
+new = "backend/packages/kernel/src/coypu_kernel/geometry/vertical.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/imagery.py"
+new = "backend/packages/kernel/src/coypu_kernel/imagery.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/kinematics/__init__.py"
+new = "backend/packages/kinematics/src/coypu_kinematics/__init__.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/kinematics/run.py"
+new = "backend/packages/kinematics/src/coypu_kinematics/run.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/kinematics/table.py"
+new = "backend/packages/kinematics/src/coypu_kinematics/table.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/kinematics/trainset.py"
+new = "backend/packages/kinematics/src/coypu_kinematics/trainset.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/lrs.py"
+new = "backend/packages/kernel/src/coypu_kernel/lrs.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/model/__init__.py"
+new = "backend/packages/model/src/coypu_model/__init__.py"
+content = '''
+"""Design model: entities, network and topology, context features and sources. Pure numpy."""
+'''
+
+[[move]]
+old = "backend/src/coypu_builder/domain/model/anchor.py"
+new = "backend/packages/model/src/coypu_model/anchor.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/model/asset.py"
+new = "backend/packages/model/src/coypu_model/asset.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/model/corridor.py"
+new = "backend/packages/model/src/coypu_model/corridor.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/model/ids.py"
+new = "backend/packages/kernel/src/coypu_kernel/ids.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/model/modes.py"
+new = "backend/packages/kernel/src/coypu_kernel/modes.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/model/network.py"
+new = "backend/packages/model/src/coypu_model/network.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/model/organisation.py"
+new = "backend/packages/model/src/coypu_model/organisation.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/model/trainset.py"
+new = "backend/packages/kinematics/src/coypu_kinematics/trainset_def.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/model/vehicle.py"
+new = "backend/packages/kinematics/src/coypu_kinematics/vehicle.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/relief.py"
+new = "backend/packages/kernel/src/coypu_kernel/relief.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/sampling.py"
+new = "backend/packages/kernel/src/coypu_kernel/sampling.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/sections/__init__.py"
+new = "backend/packages/design/src/coypu_design/sections/__init__.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/sources.py"
+new = "backend/packages/model/src/coypu_model/sources.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/terrain.py"
+new = "backend/packages/kernel/src/coypu_kernel/terrain.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/terrain_surface.py"
+new = "backend/packages/kernel/src/coypu_kernel/terrain_surface.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/topology/__init__.py"
+new = "backend/packages/model/src/coypu_model/topology/__init__.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/topology/graph.py"
+new = "backend/packages/model/src/coypu_model/topology/graph.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/vegetation.py"
+new = "backend/packages/model/src/coypu_model/vegetation.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/water.py"
+new = "backend/packages/model/src/coypu_model/water.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/__init__.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/__init__.py"
+content = '''
+"""Source readers, providers and the import framework: rasters, vectors, imagery and network providers.
+
+Heavy optional dependencies are imported lazily inside the modules that need them.
+"""
+'''
+
+[[move]]
+old = "backend/src/coypu_builder/io/catalogue/__init__.py"
+new = "backend/packages/io-coypu/src/coypu_io_coypu/catalogue/__init__.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/catalogue/vehicles.py"
+new = "backend/packages/io-coypu/src/coypu_io_coypu/catalogue/vehicles.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/coypu/__init__.py"
+new = "backend/packages/io-coypu/src/coypu_io_coypu/__init__.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/coypu/archive.py"
+new = "backend/packages/io-coypu/src/coypu_io_coypu/archive.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/coypu/geometry.py"
+new = "backend/packages/io-coypu/src/coypu_io_coypu/geometry.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/coypu/kinematics_csv.py"
+new = "backend/packages/io-coypu/src/coypu_io_coypu/kinematics_csv.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/coypu/vehicles.py"
+new = "backend/packages/io-coypu/src/coypu_io_coypu/vehicles.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/crs_search.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/crs_search.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/gis/cuzk_atom.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/cuzk_atom.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/gis/envelope.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/envelope.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/ifc/__init__.py"
+new = "backend/packages/io-ifc/src/coypu_io_ifc/__init__.py"
+content = '''
+"""IFC export (ifcopenshell is imported lazily when the exporter lands)."""
+'''
+
+[[move]]
+old = "backend/src/coypu_builder/io/imagery/__init__.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/imagery/__init__.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/imagery/cuzk_bulk.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/imagery/cuzk_bulk.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/imagery/cuzk_wmts.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/imagery/cuzk_wmts.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/imagery/raster_image.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/imagery/raster_image.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/job_probes.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/job_probes.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/jobs.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/jobs.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/landxml/__init__.py"
+new = "backend/packages/io-landxml/src/coypu_io_landxml/__init__.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/landxml/dialects.py"
+new = "backend/packages/io-landxml/src/coypu_io_landxml/dialects.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/landxml/reader.py"
+new = "backend/packages/io-landxml/src/coypu_io_landxml/reader.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/mesh/__init__.py"
+new = "backend/packages/io-mesh/src/coypu_io_mesh/__init__.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/mesh/buildings.py"
+new = "backend/packages/io-mesh/src/coypu_io_mesh/buildings.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/mesh/context_mesh.py"
+new = "backend/packages/io-mesh/src/coypu_io_mesh/context_mesh.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/mesh/imagery_tiles.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/imagery/mesh_tiles.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/mesh/profiles.py"
+new = "backend/packages/io-mesh/src/coypu_io_mesh/profiles.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/mesh/sweep.py"
+new = "backend/packages/io-mesh/src/coypu_io_mesh/sweep.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/mesh/terrain_tiles.py"
+new = "backend/packages/io-mesh/src/coypu_io_mesh/terrain_tiles.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/mesh/track.py"
+new = "backend/packages/io-mesh/src/coypu_io_mesh/track.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/mesh/vegetation.py"
+new = "backend/packages/io-mesh/src/coypu_io_mesh/vegetation.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/mesh/water.py"
+new = "backend/packages/io-mesh/src/coypu_io_mesh/water.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/project/__init__.py"
+new = "backend/packages/document/src/coypu_document/__init__.py"
+content = '''
+"""The .coypub repository: the pure codec and the schema migrations."""
+'''
+
+[[move]]
+old = "backend/src/coypu_builder/io/project/codec.py"
+new = "backend/packages/document/src/coypu_document/codec.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/project/coypub.py"
+new = "backend/packages/document/src/coypu_document/coypub.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/project/migrations.py"
+new = "backend/packages/document/src/coypu_document/migrations.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/project/store.py"
+new = "backend/packages/document/src/coypu_document/store.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/providers/__init__.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/providers/__init__.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/providers/cache.py"
+new = "backend/packages/document/src/coypu_document/cache.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/providers/copernicus.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/providers/copernicus.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/providers/cuzk_buildings.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/providers/cuzk_buildings.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/providers/cuzk_terrain.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/providers/cuzk_terrain.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/providers/cuzk_zabaged.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/providers/cuzk_zabaged.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/providers/fetch.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/providers/fetch.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/providers/osm_overpass.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/providers/osm_overpass.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/providers/tiling.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/providers/tiling.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/providers/wfs.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/providers/wfs.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/sources/__init__.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/sources/__init__.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/sources/hints.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/sources/hints.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/sources/registry.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/sources/registry.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/sources/runner.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/sources/runner.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/sources/terms.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/sources/terms.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/terrain/__init__.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/terrain/__init__.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/terrain/archive.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/terrain/archive.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/terrain/landxml_surface.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/terrain/landxml_surface.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/terrain/las.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/terrain/las.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/terrain/raster.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/terrain/raster.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/vector/__init__.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/vector/__init__.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/vector/citygml.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/vector/citygml.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/vector/cityjson.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/vector/cityjson.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/vector/features.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/vector/features.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/vector/geojson.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/vector/geojson.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/vector/geopackage.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/vector/geopackage.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/vector/gml.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/vector/gml.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/vector/inspire_bu.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/vector/inspire_bu.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/vector/osm_xml.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/vector/osm_xml.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/vector/packed.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/vector/packed.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/vector/shapefile.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/vector/shapefile.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/vector/wkb.py"
+new = "backend/packages/io-gis/src/coypu_io_gis/vector/wkb.py"
+
+[[move]]
+old = "backend/src/coypu_builder/mcp/__init__.py"
+new = "backend/packages/mcp/src/coypu_mcp/__init__.py"
+
+[[move]]
+old = "backend/src/coypu_builder/mcp/launcher.py"
+new = "backend/packages/mcp/src/coypu_mcp/launcher.py"
+
+[[move]]
+old = "backend/src/coypu_builder/mcp/link.py"
+new = "backend/packages/mcp/src/coypu_mcp/link.py"
+
+[[move]]
+old = "backend/src/coypu_builder/mcp/server.py"
+new = "backend/packages/mcp/src/coypu_mcp/server.py"
+
+[[move]]
+old = "backend/src/coypu_builder/mcp/tools.py"
+new = "backend/packages/mcp/src/coypu_mcp/tools.py"
+
+[[move]]
+old = "backend/src/coypu_builder/protocol/__init__.py"
+new = "backend/packages/protocol/src/coypu_protocol/__init__.py"
+content = '''
+"""Wire messages (msgspec) and the IPC codec and discovery.
+
+PROTOCOL_VERSION names the protocol revision the client checks at hello.
+"""
+
+PROTOCOL_VERSION = {protocol_version}
+'''
+
+[[move]]
+old = "backend/src/coypu_builder/protocol/messages.py"
+new = "backend/packages/protocol/src/coypu_protocol/messages.py"
+
+[[move]]
+old = "backend/src/coypu_builder/server/__init__.py"
+new = "backend/packages/server/src/coypu_server/__init__.py"
+
+[[move]]
+old = "backend/src/coypu_builder/server/app.py"
+new = "backend/packages/server/src/coypu_server/app.py"
+
+[[move]]
+old = "backend/src/coypu_builder/server/codec.py"
+new = "backend/packages/protocol/src/coypu_protocol/codec.py"
+
+[[move]]
+old = "backend/src/coypu_builder/server/context.py"
+new = "backend/packages/server/src/coypu_server/context.py"
+
+[[move]]
+old = "backend/src/coypu_builder/server/discovery.py"
+new = "backend/packages/protocol/src/coypu_protocol/discovery.py"
+
+[[move]]
+old = "backend/src/coypu_builder/server/handlers.py"
+new = "backend/packages/server/src/coypu_server/handlers.py"
+
+[[move]]
+old = "backend/src/coypu_builder/server/session.py"
+new = "backend/packages/server/src/coypu_server/session.py"
+
+[[move]]
+old = "backend/src/coypu_builder/server/watchdog.py"
+new = "backend/packages/server/src/coypu_server/watchdog.py"
+
+[[drop]]
+old = "backend/src/coypu_builder/io/gis/__init__.py"
+reason = "empty package init of a flattened family; its submodules are mapped directly"
+
+# Packages: the distribution, its import name, its layer tier and its declared dependencies. The apply
+# script writes each packages/<name>/pyproject.toml from this table; tools/check_deps.py reads those files.
+# A package may import only what it declares, and only packages of a strictly lower tier. The pure packages
+# (pure = true) may use only pure packages and the third-party modules listed in check_deps.py as pure.
+
+[packages.kernel]
+dist = "coypu-kernel"
+tier = 0
+pure = true
+requires_python = ">=3.13"
+description = "Kernel: crs, geometry, alignments, LRS, frames, sampling, terrain and imagery surfaces, identity types."
+deps = []
+third = ["numpy>=2.2", "scipy>=1.15", "pyproj>=3.7"]
+
+[packages.kinematics]
+dist = "coypu-kinematics"
+tier = 1
+pure = true
+requires_python = ">=3.13"
+description = "Runs, run tables, trainsets and their vehicles. The engine shared with COYPU lands here."
+deps = ["coypu-kernel"]
+third = ["numpy>=2.2"]
+
+[packages.model]
+dist = "coypu-model"
+tier = 1
+pure = true
+description = "Entities, ids, the common design fields, network and topology, anchors, assets, context features and sources."
+deps = ["coypu-kernel"]
+third = ["numpy>=2.2", "networkx>=3.4"]
+
+[packages.design]
+dist = "coypu-design"
+tier = 2
+pure = true
+description = "Corridors and earthworks, analysis, sections and assemblies. Pure."
+deps = ["coypu-kernel"]
+third = ["numpy>=2.2"]
+
+[packages.protocol]
+dist = "coypu-protocol"
+tier = 2
+pure = false
+description = "The msgspec wire messages, the IPC codec and endpoint discovery."
+deps = ["coypu-model"]
+third = ["msgspec>=0.19", "numpy>=2.2"]
+
+[packages.document]
+dist = "coypu-document"
+tier = 3
+pure = false
+description = "The .coypub codec, schema migrations, repository and store (no reader is imported: see readers.py)."
+deps = ["coypu-kernel", "coypu-model", "coypu-kinematics", "coypu-design", "coypu-protocol"]
+third = ["numpy>=2.2"]
+
+[packages.mcp]
+dist = "coypu-mcp"
+tier = 3
+pure = false
+description = "The MCP server (stdio) that attaches to a running backend through protocol."
+deps = ["coypu-protocol"]
+third = ["msgspec>=0.19", "websockets>=14", "anyio>=4", "mcp==2.3.0", "jsonschema>=4.23"]
+
+[packages.io-landxml]
+dist = "coypu-io-landxml"
+tier = 4
+pure = false
+description = "LandXML reader and the coordinate-token dialects."
+deps = ["coypu-kernel"]
+third = ["numpy>=2.2"]
+
+[packages.io-mesh]
+dist = "coypu-io-mesh"
+tier = 4
+pure = false
+description = "Baked meshes: terrain tiles, track sweeps, buildings, vegetation, water and context meshes."
+deps = ["coypu-kernel", "coypu-model", "coypu-design"]
+third = ["numpy>=2.2"]
+
+[packages.io-mesh.optional]
+gis = ["shapely>=2.1"]
+
+[packages.io-ifc]
+dist = "coypu-io-ifc"
+tier = 4
+pure = false
+description = "IFC export. The ifcopenshell dependency is optional and imported lazily."
+deps = []
+third = []
+
+[packages.io-ifc.optional]
+ifc = ["ifcopenshell>=0.8"]
+
+[packages.io-coypu]
+dist = "coypu-io-coypu"
+tier = 5
+pure = false
+description = "COYPU archives, kinematics CSV, COYPU vehicles and the vehicle catalogue."
+deps = ["coypu-kernel", "coypu-kinematics", "coypu-io-landxml"]
+third = ["numpy>=2.2", "scipy>=1.15"]
+
+[packages.io-gis]
+dist = "coypu-io-gis"
+tier = 6
+pure = false
+description = "Source readers, providers, the import framework (registry, runner, jobs), rasters, vectors, imagery and the .coypub store."
+deps = ["coypu-kernel", "coypu-model", "coypu-design", "coypu-kinematics", "coypu-document", "coypu-protocol", "coypu-io-landxml", "coypu-io-mesh"]
+third = ["numpy>=2.2", "pyproj>=3.7", "msgspec>=0.19"]
+
+[packages.io-gis.optional]
+gis = ["rasterio>=1.4", "OWSLib>=0.32", "shapely>=2.1", "pyshp>=3.1", "requests>=2.32", "pillow>=11", "defusedxml>=0.7.1", "laspy[lazrs]>=2.5"]
+
+[packages.server]
+dist = "coypu-server"
+tier = 7
+pure = false
+description = "IPC transport, sessions, command dispatch and the handlers."
+deps = ["coypu-kernel", "coypu-model", "coypu-design", "coypu-kinematics", "coypu-protocol", "coypu-document", "coypu-io-landxml", "coypu-io-mesh", "coypu-io-coypu", "coypu-io-gis"]
+third = ["msgspec>=0.19", "websockets>=14", "numpy>=2.2", "pyproj>=3.7"]
+
+[packages.server.optional]
+gis = ["shapely>=2.1"]
+
+[packages.cli]
+dist = "coypu-cli"
+tier = 8
+pure = false
+description = "Console entry points: serve, inspect, cuzk, envelope."
+deps = ["coypu-kernel", "coypu-protocol", "coypu-io-landxml", "coypu-io-coypu", "coypu-io-gis", "coypu-server"]
+third = ["numpy>=2.2", "pyproj>=3.7"]
+
+[root]
+dist = "coypu-builder"
+description = "COYPU Builder backend: the meta-package. It depends on every member and declares the console scripts."
+members = ["kernel", "kinematics", "model", "design", "document", "protocol", "io-landxml", "io-mesh", "io-ifc", "io-coypu", "io-gis", "server", "cli"]
+# mcp is a workspace member that the base install does not depend on: its SDK comes only with the mcp extra.
+extra_members = ["mcp"]
+extras = { gis = ["coypu-io-gis[gis]", "coypu-io-mesh[gis]", "coypu-server[gis]"], ifc = ["coypu-io-ifc[ifc]"], mcp = ["coypu-mcp"] }
+scripts = { coypu-builder-backend = "coypu_cli.__main__:main", coypu-builder-mcp = "coypu_builder.mcp_launcher:main" }
+# The two vendored engine modules are byte-identical to COYPU v0.4.0 (T-170): ruff never checks or formats them.
+ruff_extend_exclude = ["packages/engines/src/coypu_engines/vehicle_engine.py", "packages/engines/src/coypu_engines/geometry_engine.py"]
+
+[root_names]
+__version__ = "coypu_kernel"
+PROTOCOL_VERSION = "coypu_protocol"
+
+# Folders that other tasks add in parallel. A [[pattern]] maps every .py file under old_dir to the same
+# relative path under new_dir. While old_dir is absent the pattern matches nothing and is skipped.
+[[pattern]]
+old_dir = "backend/src/coypu_builder/domain/design"
+new_dir = "backend/packages/design/src/coypu_design/alignment"
+optional = true
+note = "T-172 AlignmentDesign: lands as coypu_design.alignment (the name chosen here; change new_dir to rename)."
+
+# Workspace members the script does not generate. Their .py and other files are never moved, rewritten, formatted
+# or never listed as unmapped; the apply checks their SHA-256 values afterwards. Their pyproject.toml takes two
+# edits from this table and nothing else: the [tool.coypu] table (import_name, tier, pure, added when absent) and
+# pyproject_edits (each old text once, exact). meta = true lists the member in the meta-package's dependencies
+# and in its uv sources as a path source, as its own workspace file says.
+[[foreign]]
+path = "backend/packages/engines"
+dist = "coypu-engines"
+import_name = "coypu_engines"
+tier = 0
+pure = true
+meta = true
+note = "T-170, a known leaf: coypu_engines. Its two engine modules are vendored and ruff-excluded at the root."
+
+[[foreign]]
+path = "backend/packages/params"
+dist = "coypu-params"
+import_name = "coypu_params"
+tier = 0
+pure = true
+meta = true
+pyproject_edits = [ { old = 'requires-python = ">=3.13,<3.14"', new = 'requires-python = ">=3.13"' } ]
+note = "T-171 (ADR 0016): the definition language. requires-python without an upper cap (F9), so it can be shared with COYPU on 3.14."
+
+# Text the path rewrite left over the ruff line limit. Each old text must occur exactly once in the file after the
+# rewrite (an already-applied edit is skipped), so a re-run changes nothing.
+[[text_edit]]
+path = "tools/gen_protocol_docs.py"
+old = "    \"<!-- generated by tools/gen_protocol_docs.py from backend/packages/protocol/src/coypu_protocol/messages.py \""
+new = "    \"<!-- generated by tools/gen_protocol_docs.py from \"\n    \"backend/packages/protocol/src/coypu_protocol/messages.py \""
+
+[[text_edit]]
+path = "tools/gen_protocol_docs.py"
+old = "is the single source of \"\n        \"truth;"
+new = "is the \"\n        \"single source of truth;"
+
+# The two coypu_protocol imports sit in different statements of the base file. Ruff's import sorter merges them and then
+# moves the per-line noqa off the statement's first line, so the merge is made here, before ruff runs (the narrowest
+# fix: each import keeps its own noqa, and no file-level directive is needed).
+[[text_edit]]
+path = "backend/tests/test_mcp_server.py"
+old = "from coypu_protocol import discovery  # noqa: E402"
+new = "from coypu_protocol import PROTOCOL_VERSION, discovery  # noqa: E402"
+
+[[text_edit]]
+path = "backend/tests/test_mcp_server.py"
+old = "from coypu_protocol import PROTOCOL_VERSION  # noqa: E402\n"
+new = ""
+
+[[text_edit]]
+path = "backend/src/coypu_builder/mcp/__init__.py"
+old = "so import its modules only when that extra is installed.\n\"\"\""
+new = "so import its modules only when that extra is installed.\n\"\"\"\n\nfrom importlib.metadata import version as _distribution_version\n\n__version__ = _distribution_version(\"coypu-builder\")"
+
+[[text_edit]]
+path = "backend/src/coypu_builder/mcp/link.py"
+old = "from coypu_kernel import __version__"
+new = "from coypu_mcp import __version__"
+
+[[text_edit]]
+path = "backend/src/coypu_builder/mcp/server.py"
+old = "from coypu_kernel import __version__"
+new = "from coypu_mcp import __version__"
+
+[[text_edit]]
+path = "tools/gen_protocol_docs.py"
+old = "\"single source of truth; regenerate this file with `uv run python ../tools/gen_protocol_docs.py` from `backend/`.\","
+new = "\"single source of truth; regenerate this file with `uv run python ../tools/gen_protocol_docs.py` \"\n        \"from `backend/`.\","
+
+# A job target names a module of an explicit set of packages (F5): JOB_PACKAGES in jobs.py. Each dotted part must be
+# an identifier, so a target such as .coypu_x or coypu_io_gis. is refused. check_deps.py asserts the set is a subset
+# of the workspace import names.
+[[text_edit]]
+path = "backend/src/coypu_builder/io/jobs.py"
+old = "PACKAGE = \"coypu_builder\""
+new = "JOB_PACKAGES = frozenset({\"coypu_io_gis\"})"
+
+[[text_edit]]
+path = "backend/src/coypu_builder/io/jobs.py"
+old = "    if module_name != PACKAGE and not module_name.startswith(f\"{PACKAGE}.\"):\n        raise ValueError(f\"'{target}' is outside the {PACKAGE} package\")"
+new = "    parts = module_name.split(\".\")\n    if not all(part.isidentifier() for part in parts) or parts[0] not in JOB_PACKAGES:\n        raise ValueError(f\"'{target}' is outside the job packages\")"
+
+[[text_edit]]
+path = "backend/src/coypu_builder/io/jobs.py"
+old = "Only modules of this package are imported."
+new = "Only modules of the JOB_PACKAGES are imported."
+
+[[text_edit]]
+path = "backend/tests/test_jobs.py"
+old = "match=\"outside the coypu_builder package\""
+new = "match=\"outside the job packages\""
+
+[[text_edit]]
+path = "backend/tests/test_jobs.py"
+old = "def test_a_small_file_never_starts_a_process(tmp_path, monkeypatch):"
+new = """def test_a_target_outside_the_job_packages_is_refused_before_any_process_starts(monkeypatch):
+    def no_process(*_args, **_kwargs):
+        raise AssertionError("a process was started")
+
+    monkeypatch.setattr(jobs.multiprocessing, "get_context", no_process)
+    targets = (
+        "coypu_evil:f",
+        "coypu_engines:f",
+        "coypu_builder:f",
+        "coypu_:f",
+        "coypu_io_gis_evil:f",
+        ".coypu_x:f",
+        "coypu_io_gis.:f",
+    )
+    for target in targets:
+        with pytest.raises(ValueError, match="outside the job packages"):
+            jobs.run_job(target, (), 60.0)
+
+
+def test_every_target_constant_resolves_inside_the_job_packages():
+    for name in ("citygml", "cityjson", "geojson", "inspire_bu"):
+        module = jobs.import_module(f"coypu_io_gis.vector.{name}")
+        targets = [value for attribute, value in vars(module).items() if attribute.endswith("_TARGET")]
+        assert targets, name
+        for target in targets:
+            assert target.partition(":")[0].split(".")[0] in jobs.JOB_PACKAGES, target
+            assert callable(jobs._resolve(target)), target
+
+
+def test_a_small_file_never_starts_a_process(tmp_path, monkeypatch):"""
+
+# String literals the rewrite cannot see: a spawned backend runs the CLI module, which is coypu_cli now (the
+# coypu_builder meta-package has no __main__). Each old text must occur exactly once after the rewrite.
+[[text_edit]]
+path = "backend/src/coypu_builder/mcp/link.py"
+old = "        \"coypu_builder\",\n        \"serve\","
+new = "        \"coypu_cli\",\n        \"serve\","
+
+[[text_edit]]
+path = "backend/tests/backend_process.py"
+old = "_SERVE = [\"-m\", \"coypu_builder\", \"serve\", \"--port\", \"0\"]"
+new = "_SERVE = [\"-m\", \"coypu_cli\", \"serve\", \"--port\", \"0\"]"
+
+[[text_edit]]
+path = "backend/tests/test_ipc_security.py"
+old = "[sys.executable, \"-m\", \"coypu_builder\", \"serve\", \"--token\", \"x\"],"
+new = "[sys.executable, \"-m\", \"coypu_cli\", \"serve\", \"--token\", \"x\"],"
+
+[[text_edit]]
+path = "backend/tests/test_serve_exit_with_parent.py"
+old = "[sys.executable, \"-m\", \"coypu_builder\", \"serve\", \"--port\", \"0\","
+new = "[sys.executable, \"-m\", \"coypu_cli\", \"serve\", \"--port\", \"0\","
+
+[[text_edit]]
+path = "backend/tests/test_serve_shutdown.py"
+old = "from coypu_builder import __main__ as cli\n\ndef stuck_job():"
+new = "from coypu_cli import __main__ as cli\n\ndef stuck_job():"
+
+[[text_edit]]
+path = "backend/tests/test_serve_shutdown.py"
+old = "import coypu_server.app as app\nfrom coypu_builder import __main__ as cli"
+new = "import coypu_server.app as app\nfrom coypu_cli import __main__ as cli"
+
+
+[[text_edit]]
+path = "backend/tests/test_protocol_contract.py"
+old = "    BACKEND_ROOT / \"src\" / \"coypu_builder\" / \"server\" / \"handlers.py\",\n    BACKEND_ROOT / \"src\" / \"coypu_builder\" / \"server\" / \"app.py\","
+new = "    BACKEND_ROOT / \"packages\" / \"server\" / \"src\" / \"coypu_server\" / \"handlers.py\",\n    BACKEND_ROOT / \"packages\" / \"server\" / \"src\" / \"coypu_server\" / \"app.py\","
+
+
+# D-b (T-164 fix round 1): the project file and its store move to coypu_document, which imports no reader. The three
+# answers it needs from the readers and providers come from the caller (readers.py), and the caches' location
+# helpers move to locations.py (stdlib only). These hand-written modules are created by the script.
+[[create]]
+new = "backend/packages/document/src/coypu_document/locations.py"
+content = '''"""Where the provider caches live, and which provider ids name a cache folder (T-164 D-b).
+
+The project file names a provider's cache folder, so the file needs these locations without importing the
+provider registry. The folder is the backend's per-user cache folder (coypu_protocol.paths, T-160), so a
+COYPU_BUILDER_HOME override reaches the provider caches too."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from coypu_protocol import paths
+
+
+def providers_cache_root() -> Path:
+    """The folder that holds one sub-folder per provider."""
+    return paths.cache_dir() / "providers"
+
+
+def provider_cache_dir(provider_id: str) -> Path:
+    if not provider_id or any(ch in provider_id for ch in '/\\:*?"<>| ') or provider_id.startswith("."):
+        raise ValueError(f"'{provider_id}' is not a usable provider id for a cache folder")
+    return providers_cache_root() / provider_id
+'''
+
+[[create]]
+new = "backend/packages/document/src/coypu_document/readers.py"
+content = '''"""What the project file needs from the installed readers, passed in by its caller (T-164 D-b).
+
+The readers and the provider table live in coypu_io_gis, which depends on this package, so the project
+file takes them as a ReaderCatalogue. coypu_io_gis.catalogue.INSTALLED answers from the installed readers.
+NO_READERS answers for a caller that installs none: no reader is declared and no provider is known.
+"""
+
+from __future__ import annotations
+
+from typing import Protocol
+
+READER_NAME_MAX = 80  # the longest reader name a project file keeps: the rule the reader applies on open
+
+
+def reader_name_usable(format_id: str) -> bool:
+    """A reader's name is at most 80 printable characters: the project reader refuses anything else."""
+    return len(format_id) <= READER_NAME_MAX and format_id.isprintable()
+
+
+class ReaderCatalogue(Protocol):
+    """The three answers the project file needs about the installed readers and providers."""
+
+    def usable(self, format_id: str) -> bool:
+        """Whether a reader name is one a project file keeps."""
+
+    def declared(self, format_id: str) -> tuple[str, ...] | None:
+        """The suffixes the installed reader `format_id` declares, or None when it is not installed."""
+
+    def provider_format(self, provider_id: str) -> str | None:
+        """The format id of the reader a registered provider uses, or None when the provider is unknown."""
+
+
+class _NoReaders:
+    def usable(self, format_id: str) -> bool:
+        return reader_name_usable(format_id)
+
+    def declared(self, format_id: str) -> tuple[str, ...] | None:
+        return None
+
+    def provider_format(self, provider_id: str) -> str | None:
+        return None
+
+
+NO_READERS: ReaderCatalogue = _NoReaders()
+'''
+
+[[create]]
+new = "backend/packages/io-gis/src/coypu_io_gis/catalogue.py"
+content = '''"""The installed readers and providers, as the project file reads them (T-164 D-b).
+
+coypu_document takes these answers through its ReaderCatalogue, so the file format never imports the registry.
+"""
+
+from __future__ import annotations
+
+from coypu_document.readers import reader_name_usable
+from coypu_io_gis.providers import provider_reader
+from coypu_io_gis.sources import registry
+
+
+class _Installed:
+    def usable(self, format_id: str) -> bool:
+        return reader_name_usable(format_id)
+
+    def declared(self, format_id: str) -> tuple[str, ...] | None:
+        for reader in registry.readers():
+            if reader.format_id == format_id:
+                return tuple(reader.suffixes)
+        return None
+
+    def provider_format(self, provider_id: str) -> str | None:
+        return provider_reader(provider_id)
+
+
+INSTALLED = _Installed()
+'''
+
+# The reader registry keeps its name rule in one place: the document package's.
+[[text_edit]]
+path = "backend/src/coypu_builder/io/sources/registry.py"
+old = '''READER_NAME_MAX = 80  # the longest reader name a project file keeps: the rule the reader applies on open
+'''
+new = ""
+
+[[text_edit]]
+path = "backend/src/coypu_builder/io/sources/registry.py"
+old = '''def reader_name_usable(format_id: str) -> bool:
+    """A reader's name is at most 80 printable characters: the project reader refuses anything else."""
+    return len(format_id) <= READER_NAME_MAX and format_id.isprintable()
+
+
+'''
+new = ""
+
+[[text_edit]]
+path = "backend/src/coypu_builder/io/sources/registry.py"
+old = '''from coypu_io_landxml.dialects import resolve_coordinates
+'''
+new = '''from coypu_document.readers import READER_NAME_MAX, reader_name_usable
+from coypu_io_landxml.dialects import resolve_coordinates
+'''
+
+# The provider cache folder helpers move to locations.py. The cache module keeps the names for its callers.
+[[text_edit]]
+path = "backend/src/coypu_builder/io/providers/cache.py"
+old = '''def providers_cache_root() -> Path:
+    """The folder that holds one sub-folder per provider."""
+    return paths.cache_dir() / "providers"
+
+
+def provider_cache_dir(provider_id: str) -> Path:
+    if not provider_id or any(ch in provider_id for ch in '/\\:*?"<>| ') or provider_id.startswith("."):
+        raise ValueError(f"'{provider_id}' is not a usable provider id for a cache folder")
+    return providers_cache_root() / provider_id
+
+
+'''
+new = ""
+
+[[text_edit]]
+path = "backend/src/coypu_builder/io/providers/cache.py"
+old = '''from uuid import uuid4
+'''
+new = '''from uuid import uuid4
+
+from coypu_document.locations import provider_cache_dir as provider_cache_dir
+from coypu_document.locations import providers_cache_root as providers_cache_root
+'''
+
+[[text_edit]]
+path = "backend/src/coypu_builder/io/providers/cache.py"
+old = "import sys\n"
+new = ""
+
+[[text_edit]]
+path = "backend/src/coypu_builder/io/project/store.py"
+old = '''from coypu_document import cache as provider_cache
+'''
+new = '''from coypu_document import locations
+'''
+
+[[text_edit]]
+path = "backend/src/coypu_builder/io/project/store.py"
+old = "provider_cache.providers_cache_root().parent"
+new = "locations.providers_cache_root().parent"
+
+[[text_edit]]
+path = "backend/src/coypu_builder/io/project/coypub.py"
+old = '''from coypu_io_gis.providers import provider_reader
+from coypu_io_gis.sources import registry
+'''
+new = '''from coypu_document.readers import NO_READERS, ReaderCatalogue
+'''
+
+[[text_edit]]
+path = "backend/src/coypu_builder/io/project/coypub.py"
+old = '''def _reader_name_usable(format_id: str) -> bool:
+    """A reader's name is at most 80 printable characters (re-review item 2), the rule registration keeps."""
+    return registry.reader_name_usable(format_id)
+
+
+def _reader_named(format_id: str):
+    """The registered reader `format_id` names, or None when it is not installed."""
+    for reader in registry.readers():
+        if reader.format_id == format_id:
+            return reader
+    return None
+
+
+def _check_caps('''
+new = "def _check_caps("
+
+[[text_edit]]
+path = "backend/src/coypu_builder/io/project/coypub.py"
+old = '''def declared_suffixes(provider_id: str) -> tuple[str, ...]:
+    """The suffixes the provider's own reader declares for its bodies (T-156 A2, fix round 2: never the format
+    the file names). Empty when no registered provider has the id."""
+    reader = _reader_named(provider_reader(provider_id) or "")
+    return () if reader is None else tuple(reader.suffixes)
+'''
+new = '''def declared_suffixes(provider_id: str, readers: ReaderCatalogue) -> tuple[str, ...]:
+    """The suffixes the provider's own reader declares for its bodies (T-156 A2, fix round 2: never the format
+    the file names). Empty when no registered provider has the id."""
+    installed = readers.declared(readers.provider_format(provider_id) or "")
+    return () if installed is None else installed
+'''
+
+[[text_edit]]
+path = "backend/src/coypu_builder/io/project/coypub.py"
+old = '''def embed_provider_bodies(document: ProjectDocument, is_snapshot: Callable[[str], bool]) -> ProjectDocument:
+'''
+new = '''def embed_provider_bodies(
+    document: ProjectDocument, is_snapshot: Callable[[str], bool], readers: ReaderCatalogue
+) -> ProjectDocument:
+'''
+
+[[text_edit]]
+path = "backend/src/coypu_builder/io/project/coypub.py"
+old = '''            declared = declared_suffixes(origin.provider_id)
+            files = _snapshot_bodies('''
+new = '''            declared = declared_suffixes(origin.provider_id, readers)
+            files = _snapshot_bodies('''
+
+[[text_edit]]
+path = "backend/src/coypu_builder/io/project/coypub.py"
+old = '''def _check_body_files(
+    name: str, dataset: SourceDataset, origin: ProviderOrigin, files: tuple[StoredFile, ...]
+) -> None:
+'''
+new = '''def _check_body_files(
+    name: str,
+    dataset: SourceDataset,
+    origin: ProviderOrigin,
+    files: tuple[StoredFile, ...],
+    readers: ReaderCatalogue,
+) -> None:
+'''
+
+[[text_edit]]
+path = "backend/src/coypu_builder/io/project/coypub.py"
+old = "    declared = declared_suffixes(origin.provider_id)  # the provider's reader, not the one the file names"
+new = "    declared = declared_suffixes(origin.provider_id, readers)  # the provider's reader, not the file's"
+
+[[text_edit]]
+path = "backend/src/coypu_builder/io/project/coypub.py"
+old = '''def _check_source_files(name: str, dataset: SourceDataset, files: tuple[StoredFile, ...]) -> None:
+'''
+new = '''def _check_source_files(
+    name: str, dataset: SourceDataset, files: tuple[StoredFile, ...], readers: ReaderCatalogue
+) -> None:
+'''
+
+[[text_edit]]
+path = "backend/src/coypu_builder/io/project/coypub.py"
+old = "        _check_body_files(name, dataset, origin, files)\n"
+new = "        _check_body_files(name, dataset, origin, files, readers)\n"
+
+[[text_edit]]
+path = "backend/src/coypu_builder/io/project/coypub.py"
+old = '''    reader = _reader_named(dataset.format_id)
+    declared = () if reader is None else tuple(reader.suffixes)
+    input_suffixes: list[str] = []'''
+new = '''    installed = readers.declared(dataset.format_id)
+    declared = () if installed is None else installed
+    input_suffixes: list[str] = []'''
+
+[[text_edit]]
+path = "backend/src/coypu_builder/io/project/coypub.py"
+old = '''                if reader is None:
+                    raise ProjectFileError('''
+new = '''                if installed is None:
+                    raise ProjectFileError('''
+
+[[text_edit]]
+path = "backend/src/coypu_builder/io/project/coypub.py"
+old = '''    file_rows: dict[str, tuple[StoredFile, ...]],
+) -> tuple[dict[str, StoredSource], tuple[str, ...]]:
+'''
+new = '''    file_rows: dict[str, tuple[StoredFile, ...]],
+    readers: ReaderCatalogue,
+) -> tuple[dict[str, StoredSource], tuple[str, ...]]:
+'''
+
+[[text_edit]]
+path = "backend/src/coypu_builder/io/project/coypub.py"
+old = "        if not _reader_name_usable(dataset.format_id):"
+new = "        if not readers.usable(dataset.format_id):"
+
+[[text_edit]]
+path = "backend/src/coypu_builder/io/project/coypub.py"
+old = "        _check_source_files(name, dataset, files)\n"
+new = "        _check_source_files(name, dataset, files, readers)\n"
+
+[[text_edit]]
+path = "backend/src/coypu_builder/io/project/coypub.py"
+old = "def _decode_document(conn: sqlite3.Connection, name: str) -> ProjectDocument:\n"
+new = "def _decode_document(conn: sqlite3.Connection, name: str, readers: ReaderCatalogue) -> ProjectDocument:\n"
+
+[[text_edit]]
+path = "backend/src/coypu_builder/io/project/coypub.py"
+old = "    sources, report_warnings = _decode_sources(conn, name, blobs, file_rows)\n"
+new = "    sources, report_warnings = _decode_sources(conn, name, blobs, file_rows, readers)\n"
+
+[[text_edit]]
+path = "backend/src/coypu_builder/io/project/coypub.py"
+old = '''def _extract_document(
+    conn: sqlite3.Connection, name: str, document: ProjectDocument, store: ProjectStore
+) -> ProjectDocument:
+'''
+new = '''def _extract_document(
+    conn: sqlite3.Connection,
+    name: str,
+    document: ProjectDocument,
+    store: ProjectStore,
+    readers: ReaderCatalogue,
+) -> ProjectDocument:
+'''
+
+[[text_edit]]
+path = "backend/src/coypu_builder/io/project/coypub.py"
+old = '''            reader = _reader_named(stored.dataset.format_id)
+            declared = () if reader is None else tuple(reader.suffixes)
+'''
+new = '''            installed = readers.declared(stored.dataset.format_id)
+            declared = () if installed is None else installed
+'''
+
+[[text_edit]]
+path = "backend/src/coypu_builder/io/project/coypub.py"
+old = '''def _read_connection(conn: sqlite3.Connection, name: str, store: ProjectStore | None) -> ProjectDocument:
+    document = _decode_document(conn, name)
+    if store is None or not any(stored.files for stored in document.sources.values()):
+        return document
+    return _extract_document(conn, name, document, store)
+'''
+new = '''def _read_connection(
+    conn: sqlite3.Connection, name: str, store: ProjectStore | None, readers: ReaderCatalogue
+) -> ProjectDocument:
+    document = _decode_document(conn, name, readers)
+    if store is None or not any(stored.files for stored in document.sources.values()):
+        return document
+    return _extract_document(conn, name, document, store, readers)
+'''
+
+[[text_edit]]
+path = "backend/src/coypu_builder/io/project/coypub.py"
+old = "def read_document(path: Path, store: ProjectStore | None = None) -> ProjectDocument:\n"
+new = '''def read_document(
+    path: Path, store: ProjectStore | None = None, *, readers: ReaderCatalogue = NO_READERS
+) -> ProjectDocument:
+'''
+
+[[text_edit]]
+path = "backend/src/coypu_builder/io/project/coypub.py"
+old = '''                return _read_connection(copy, name, store)
+        return _read_connection(source, name, store)
+'''
+new = '''                return _read_connection(copy, name, store, readers)
+        return _read_connection(source, name, store, readers)
+'''
+
+# The server passes the installed catalogue to the project file.
+[[regex_edit]]
+path = "backend/src/coypu_builder/server/handlers.py"
+pattern = '(?m)^from coypu_document import cache as provider_cache$(?![\s\S]*catalogue import INSTALLED)'
+replacement = "from coypu_io_gis.catalogue import INSTALLED\nfrom coypu_document import cache as provider_cache"
+count = 1
+
+[[regex_edit]]
+path = "backend/src/coypu_builder/server/handlers.py"
+pattern = 'coypub\.declared_suffixes\(origin\.provider_id\)'
+replacement = "coypub.declared_suffixes(origin.provider_id, INSTALLED)"
+count = 1
+
+[[regex_edit]]
+path = "backend/src/coypu_builder/server/handlers.py"
+pattern = 'coypub\.read_document\(path, store\)'
+replacement = "coypub.read_document(path, store, readers=INSTALLED)"
+count = 1
+
+# Tests: the provider-root patch names the locations module (the function the cache folder reads), and the project
+# file is read with the installed catalogue.
+[[regex_edit]]
+path = "backend/tests/*.py"
+pattern = 'monkeypatch\.setattr\(provider_cache, "providers_cache_root",'
+replacement = 'monkeypatch.setattr("coypu_document.locations.providers_cache_root",'
+
+[[regex_edit]]
+path = "backend/tests/test_document_edits.py"
+pattern = '(?m)^import pytest$(?![\s\S]*catalogue import INSTALLED)'
+replacement = "import pytest\nfrom coypu_io_gis.catalogue import INSTALLED"
+count = 1
+
+[[regex_edit]]
+path = "backend/tests/test_project_file.py"
+pattern = '(?m)^import pytest$(?![\s\S]*catalogue import INSTALLED)'
+replacement = "import pytest\nfrom coypu_io_gis.catalogue import INSTALLED"
+count = 1
+
+[[regex_edit]]
+path = "backend/tests/test_project_sources.py"
+pattern = '(?m)^import pytest$(?![\s\S]*catalogue import INSTALLED)'
+replacement = "import pytest\nfrom coypu_io_gis.catalogue import INSTALLED"
+count = 1
+
+[[regex_edit]]
+path = "backend/tests/test_provider_snapshots_round5.py"
+pattern = '(?m)^import pytest$(?![\s\S]*catalogue import INSTALLED)'
+replacement = "import pytest\nfrom coypu_io_gis.catalogue import INSTALLED"
+count = 1
+
+[[regex_edit]]
+path = "backend/tests/test_document_edits.py"
+pattern = 'coypub\.read_document\((?![^()\n]*readers=INSTALLED)([^()\n]*)\)'
+replacement = "coypub.read_document(\\1, readers=INSTALLED)"
+
+[[regex_edit]]
+path = "backend/tests/test_project_file.py"
+pattern = 'coypub\.read_document\((?![^()\n]*readers=INSTALLED)([^()\n]*)\)'
+replacement = "coypub.read_document(\\1, readers=INSTALLED)"
+
+[[regex_edit]]
+path = "backend/tests/test_project_sources.py"
+pattern = 'coypub\.read_document\((?![^()\n]*readers=INSTALLED)([^()\n]*)\)'
+replacement = "coypub.read_document(\\1, readers=INSTALLED)"
+
+[[regex_edit]]
+path = "backend/tests/test_provider_snapshots_round5.py"
+pattern = 'coypub\.read_document\((?![^()\n]*readers=INSTALLED)([^()\n]*)\)'
+replacement = "coypub.read_document(\\1, readers=INSTALLED)"
+
+# The MCP SDK is a base dependency of the mcp package (ADR 0012, decision 1), so the docstring no longer says extra.
+[[text_edit]]
+path = "backend/src/coypu_builder/mcp/__init__.py"
+old = "The package imports the optional `mcp` extra, so import its modules only when that extra is installed."
+new = "The package depends on the `mcp` SDK, which its modules import at module level."
+
+# The package layout paragraph (two lines) names the packages the restructure created (ADR 0012).
+[[regex_edit]]
+path = "backend/README.md"
+pattern = '(?m)^Package layout:(?! the workspace packages)[^\n]*\n[^\n]*\n'
+replacement = "Package layout: the workspace packages under `packages/` (ADR 0012). The pure packages (`kernel`, `kinematics`,\n`model`, `design`) do no I/O. The format families are `io-landxml`, `io-coypu`, `io-gis`, `io-mesh` and `io-ifc`.\n`protocol` and `server` carry the IPC, and `cli` holds the console entry points.\n"
+count = 1
+
+# The save path passes the installed catalogue to the snapshot embedding (D-b).
+[[regex_edit]]
+path = "backend/src/coypu_builder/server/handlers.py"
+pattern = 'coypub\.embed_provider_bodies\(document, _is_snapshot\)'
+replacement = "coypub.embed_provider_bodies(document, _is_snapshot, INSTALLED)"
+count = 1
+
+[[regex_edit]]
+path = "backend/tests/test_provider_snapshots_round5.py"
+pattern = 'lambda document, is_snapshot: document\)'
+replacement = "lambda document, is_snapshot, readers: document)"
+count = 1
+
+# tools/check_deps.py: the client checker's exit code is folded in (ADR 0012, decision 3), tested with a stub in a temp
+# folder so the test does not depend on the client checker itself.
+[[create]]
+new = "backend/tests/test_check_deps.py"
+content = '''"""tools/check_deps.py folds the client checker's exit code into its own (ADR 0012, decision 3)."""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+from pathlib import Path
+from types import ModuleType
+
+REPO = Path(__file__).resolve().parents[2]
+
+
+def load_checker() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("check_deps", REPO / "tools" / "check_deps.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_the_client_checker_exit_code_and_violations_are_folded_in(tmp_path, capsys):
+    stub = tmp_path / "check_deps_client.py"
+    stub.write_bytes(b"def main(argv=None):\n    print('  stub violation')\n    return 3\n")
+    status = load_checker().main(["--client", str(stub)])
+    out = capsys.readouterr().out
+    assert status == 3
+    assert "stub violation" in out
+    assert "client check exit: 3" in out
+
+
+def test_the_real_tree_passes_when_no_client_checker_exists(tmp_path, capsys):
+    assert load_checker().main(["--client", str(tmp_path / "absent.py")]) == 0
+    assert "ok: every import is declared" in capsys.readouterr().out
+'''
+
+# The coypu-builder-mcp console script belongs to the meta-package, so it is installed without the mcp extra (ADR 0012).
+# Without the extra it prints one line and exits with status 2, as master's launcher does, rather than a traceback.
+[[create]]
+new = "backend/src/coypu_builder/mcp_launcher.py"
+content = '''"""The `coypu-builder-mcp` console script (T-146).
+
+The script is a meta-package entry point, so it installs without the mcp extra. The server it starts is in
+coypu_mcp, which needs that extra. Without it this prints one line and exits with status 2, not a traceback.
+"""
+
+from __future__ import annotations
+
+import sys
+from collections.abc import Sequence
+
+MISSING_EXTRA_LINE = (
+    "coypu-builder-mcp: the MCP server is not installed; install the backend with --extra mcp"
+)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    try:
+        from coypu_mcp.launcher import main as serve
+    except ImportError:
+        print(MISSING_EXTRA_LINE, file=sys.stderr)
+        return 2
+    return serve(argv)
+'''
+
+# The console script is the meta-package's shim (mcp_launcher), so it installs without the mcp extra (ADR 0012).
+[[text_edit]]
+path = "backend/tests/test_mcp_server.py"
+old = 'assert data["project"]["scripts"]["coypu-builder-mcp"] == "coypu_mcp.launcher:main"'
+new = 'assert data["project"]["scripts"]["coypu-builder-mcp"] == "coypu_builder.mcp_launcher:main"'
+
+[[text_edit]]
+path = "backend/tests/test_mcp_server.py"
+old = '    assert launcher.main.__module__ == "coypu_mcp.launcher"'
+new = '''    from coypu_builder import mcp_launcher
+
+    assert mcp_launcher.main.__module__ == "coypu_builder.mcp_launcher"'''
+
+# A test stub that stands in for the project reader takes the catalogue the handler now passes (D-b).
+[[regex_edit]]
+path = "backend/tests/*.py"
+pattern = 'def refuse\(path, store=None\):'
+replacement = "def refuse(path, store=None, readers=None):"
+
+# Integrated base (T-160 paths, T-165 transition curves, T-169 LandXML writer and CLI). Each module keeps its
+# package's layout; paths.py is read by the server's discovery records, so it sits in protocol (tier 2), the lowest
+# package that discovery needs, rather than in the pure kernel.
+[[move]]
+old = "backend/src/coypu_builder/paths.py"
+new = "backend/packages/protocol/src/coypu_protocol/paths.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/geometry/bloss.py"
+new = "backend/packages/kernel/src/coypu_kernel/geometry/bloss.py"
+
+[[move]]
+old = "backend/src/coypu_builder/domain/geometry/cubic_parabola.py"
+new = "backend/packages/kernel/src/coypu_kernel/geometry/cubic_parabola.py"
+
+[[move]]
+old = "backend/src/coypu_builder/io/landxml/writer.py"
+new = "backend/packages/io-landxml/src/coypu_io_landxml/writer.py"
+
+[[move]]
+old = "backend/src/coypu_builder/cli/landxml.py"
+new = "backend/packages/cli/src/coypu_cli/landxml.py"
+
+# The architecture gate: the dependency checker, which also runs the client's check (tools/check_deps_client.py).
+[[text_edit]]
+path = ".github/workflows/ci.yml"
+old = "      - run: uv run python ../tools/gen_protocol_docs.py --check"
+new = "      - run: uv run python ../tools/gen_protocol_docs.py --check\n      - run: uv run python ../tools/check_deps.py"

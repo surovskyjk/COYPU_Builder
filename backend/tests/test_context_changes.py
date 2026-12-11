@@ -20,10 +20,14 @@ import numpy as np
 import pytest
 from websockets.asyncio.client import connect
 
-from coypu_builder import PROTOCOL_VERSION
-from coypu_builder.domain import terrain_surface
-from coypu_builder.domain.context import ObjectOverride, refused_character
-from coypu_builder.domain.sources import (
+from coypu_document import coypub
+from coypu_io_gis.sources import registry, runner
+from coypu_io_gis.terrain import register_builtin_readers
+from coypu_io_gis.vector import register_vector_readers
+from coypu_kernel import terrain_surface
+from coypu_kernel.terrain import TerrainGrid, TerrainPoints, TerrainTin
+from coypu_model.context import ObjectOverride, refused_character
+from coypu_model.sources import (
     MAX_REPORTED_CHANGES,
     ChangedObject,
     FileOrigin,
@@ -33,16 +37,12 @@ from coypu_builder.domain.sources import (
     SourceKind,
     change_report,
 )
-from coypu_builder.domain.terrain import TerrainGrid, TerrainPoints, TerrainTin
-from coypu_builder.io.project import coypub
-from coypu_builder.io.sources import registry, runner
-from coypu_builder.io.terrain import register_builtin_readers
-from coypu_builder.io.vector import register_vector_readers
-from coypu_builder.protocol.messages import METHODS, Envelope, ImportRunResult
-from coypu_builder.server import context as context_module
-from coypu_builder.server import serve
-from coypu_builder.server.codec import decode_frame, encode_frame, unpack_blob
-from coypu_builder.server.handlers import _reads_differently
+from coypu_protocol import PROTOCOL_VERSION
+from coypu_protocol.codec import decode_frame, encode_frame, unpack_blob
+from coypu_protocol.messages import METHODS, Envelope, ImportRunResult
+from coypu_server import context as context_module
+from coypu_server.app import serve
+from coypu_server.handlers import _reads_differently
 from fixtures.synthetic.vector import write_geojson
 
 TX, TY = -1458, -2004  # the tile of the houses below: 512 m square, Křovák East North

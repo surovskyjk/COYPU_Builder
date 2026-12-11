@@ -1,4 +1,5 @@
-"""T-151, Part A: the ČÚZK DMP 1G provider (`io/providers/cuzk_terrain.py`). A surface model by map sheet,
+"""T-151, Part A: the ČÚZK DMP 1G provider (`coypu_io_gis/providers/cuzk_terrain.py`). A surface model by map
+sheet,
 suggested
 as one (`surface_model`), recorded as one whatever the request sent, and skipped by the bare-ground queries.
 The
@@ -13,16 +14,14 @@ from http.server import ThreadingHTTPServer
 import numpy as np
 import pytest
 
-from coypu_builder import config
-from coypu_builder.domain.sources import ImportSettings, SourceKind
-from coypu_builder.domain.terrain_surface import TerrainStack, surface_for_source
-from coypu_builder.io.gis import cuzk_atom
-from coypu_builder.io.gis.cuzk_atom import CuzkDataset
-from coypu_builder.io.providers import cache as provider_cache
-from coypu_builder.io.providers import cuzk_terrain, register_builtin_providers
-from coypu_builder.io.sources import registry
-from coypu_builder.io.sources.runner import inspect_provider, run_provider_import
-from coypu_builder.io.terrain import register_builtin_readers
+from coypu_io_gis import config, cuzk_atom
+from coypu_io_gis.cuzk_atom import CuzkDataset
+from coypu_io_gis.providers import cuzk_terrain, register_builtin_providers
+from coypu_io_gis.sources import registry
+from coypu_io_gis.sources.runner import inspect_provider, run_provider_import
+from coypu_io_gis.terrain import register_builtin_readers
+from coypu_kernel.terrain_surface import TerrainStack, surface_for_source
+from coypu_model.sources import ImportSettings, SourceKind
 from fixtures.synthetic.cuzk_service import BBOX_QUERY, KROVAK, SHEET_BOXES, _laz_zip, _publish
 from test_cuzk_atom import Handler as AtomHandler
 from test_cuzk_atom import State as AtomState
@@ -40,7 +39,7 @@ def isolated(monkeypatch, tmp_path):
     monkeypatch.setattr(config, "config_path", lambda: tmp_path / "user-config" / "config.toml")
     register_builtin_readers()
     register_builtin_providers()
-    monkeypatch.setattr(provider_cache, "providers_cache_root", lambda: tmp_path / "provider-cache")
+    monkeypatch.setattr("coypu_document.locations.providers_cache_root", lambda: tmp_path / "provider-cache")
     monkeypatch.setattr(cuzk_atom, "_sleep", lambda seconds: None)
 
 

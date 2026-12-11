@@ -46,8 +46,8 @@ no project path or project data.
 To attach: list `backend-*.json`, drop the ones whose `pid` is not running, pick the newest `started_at` (or
 the one whose `port` you were told), connect to `ws://127.0.0.1:<port>` and send `session.hello` with the
 record's `token`. Re-read the record on every reconnect: a restarted backend has a new port and token.
-`coypu_builder.server.discovery.live_records()` does this in Python; the Godot client does it in
-`client/ipc/discovery.gd`. Attach only to `127.0.0.1` (the only address the backend binds), build the URL
+`coypu_protocol.discovery.live_records()` does this in Python; the Godot client does it in
+`client/addons/coypu_core/ipc/discovery.gd`. Attach only to `127.0.0.1` (the only address the backend binds), build the URL
 yourself from the record's port instead of reusing a caller-supplied one, and never send the token to any
 other host. The Godot client accepts `--backend-url` only as `ws://127.0.0.1:<port>` (explicit port, no
 userinfo, no path or query) and still connects to the URL it builds from the matching record.

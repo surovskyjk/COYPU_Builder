@@ -11,11 +11,11 @@ import pytest
 from pyproj.database import query_crs_info
 from websockets.asyncio.client import connect
 
-from coypu_builder import PROTOCOL_VERSION
-from coypu_builder.io import crs_search
-from coypu_builder.protocol.messages import METHODS, Envelope, Stability
-from coypu_builder.server import serve
-from coypu_builder.server.codec import decode_frame, encode_frame
+from coypu_io_gis import crs_search
+from coypu_protocol import PROTOCOL_VERSION
+from coypu_protocol.codec import decode_frame, encode_frame
+from coypu_protocol.messages import METHODS, Envelope, Stability
+from coypu_server.app import serve
 
 CZECH_PRACTICE = (
     "EPSG:5514",

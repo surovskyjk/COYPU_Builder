@@ -29,17 +29,23 @@ import shapely
 from rasterio.transform import from_origin
 from websockets.asyncio.client import connect
 
-from coypu_builder import config
-from coypu_builder.domain.crs import ProjectCRS
-from coypu_builder.domain.sources import (
-    BBoxClip,
-    CorridorClip,
-    ImportSettings,
-    ProviderOrigin,
-    SourceKind,
+from coypu_document import cache as provider_cache
+from coypu_io_gis import config, cuzk_atom
+from coypu_io_gis.cuzk_atom import CuzkDataset
+from coypu_io_gis.providers import canonical_query, cuzk_terrain, register_builtin_providers
+from coypu_io_gis.providers import copernicus as cop
+from coypu_io_gis.sources import registry
+from coypu_io_gis.sources.runner import (
+    NoAlignments,
+    inspect_provider,
+    pin_provider_source,
+    run_provider_import,
 )
-from coypu_builder.domain.terrain import TerrainGrid, TerrainPoints
-from coypu_builder.domain.terrain_surface import (
+from coypu_io_gis.terrain import register_builtin_readers
+from coypu_io_mesh.terrain_tiles import NO_SOURCE_BYTE, SAMPLES, bake_tile, lattice
+from coypu_kernel.crs import ProjectCRS
+from coypu_kernel.terrain import TerrainGrid, TerrainPoints
+from coypu_kernel.terrain_surface import (
     NO_SOURCE,
     GridSurface,
     StackSource,
@@ -51,30 +57,12 @@ from coypu_builder.domain.terrain_surface import (
     stack_from_sources,
     tin_from_points,
 )
-from coypu_builder.io.gis import cuzk_atom
-from coypu_builder.io.gis.cuzk_atom import CuzkDataset
-from coypu_builder.io.mesh.terrain_tiles import NO_SOURCE_BYTE, SAMPLES, bake_tile, lattice
-from coypu_builder.io.providers import (
-    cache as provider_cache,
-)
-from coypu_builder.io.providers import (
-    canonical_query,
-    cuzk_terrain,
-    register_builtin_providers,
-)
-from coypu_builder.io.providers import copernicus as cop
-from coypu_builder.io.sources import registry
-from coypu_builder.io.sources.runner import (
-    NoAlignments,
-    inspect_provider,
-    pin_provider_source,
-    run_provider_import,
-)
-from coypu_builder.io.terrain import register_builtin_readers
-from coypu_builder.protocol.messages import METHODS, ErrorCode
-from coypu_builder.server import handlers, serve
-from coypu_builder.server.codec import unpack_blob
-from coypu_builder.server.session import ProjectState, SourceEntry
+from coypu_model.sources import BBoxClip, CorridorClip, ImportSettings, ProviderOrigin, SourceKind
+from coypu_protocol.codec import unpack_blob
+from coypu_protocol.messages import METHODS, ErrorCode
+from coypu_server import handlers
+from coypu_server.app import serve
+from coypu_server.session import ProjectState, SourceEntry
 from fixtures.synthetic.cuzk_service import (
     BBOX_QUERY,
     CLIP_BOX,
@@ -112,7 +100,7 @@ def isolated(monkeypatch, tmp_path):
     monkeypatch.setattr(config, "config_path", lambda: tmp_path / "user-config" / "config.toml")
     register_builtin_readers()
     register_builtin_providers()
-    monkeypatch.setattr(provider_cache, "providers_cache_root", lambda: tmp_path / "provider-cache")
+    monkeypatch.setattr("coypu_document.locations.providers_cache_root", lambda: tmp_path / "provider-cache")
     monkeypatch.setattr(cuzk_atom, "_sleep", lambda seconds: None)
     monkeypatch.setattr(cop, "_sleep", lambda seconds: None)
 
@@ -1577,10 +1565,10 @@ async def test_a_provider_import_is_a_write_barrier_for_the_requests_pipelined_a
 def test_live_kralupy_dmr5g_and_copernicus_by_provider(kralupy, tmp_path, monkeypatch):
     """The acceptance run of T-133: both sources of the Kralupy corridor by provider, L0 to L4 tile counts,
     the download figures, the seam between them and the datum-offset estimate. Prints every figure."""
-    from coypu_builder.io.mesh.terrain_tiles import tiles_for_coverage
+    from coypu_io_mesh.terrain_tiles import tiles_for_coverage
 
     monkeypatch.undo()  # the real hosts, and the real allow-lists
-    monkeypatch.setattr(provider_cache, "providers_cache_root", lambda: tmp_path / "provider-cache")
+    monkeypatch.setattr("coypu_document.locations.providers_cache_root", lambda: tmp_path / "provider-cache")
     register_builtin_readers_and_providers()
     alignments = {"kralupy": kralupy.alignment}
     settings = ImportSettings(horizontal_crs="EPSG:5514", vertical_crs="EPSG:5705")

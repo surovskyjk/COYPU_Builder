@@ -1,7 +1,7 @@
 # Terrain analysis surface and display tiles
 
 What T-132 builds from the terrain payloads of `terrain-payloads.md`, and what the client receives. The code
-is `domain/terrain_surface.py` (analysis surfaces, pure numpy/scipy), `io/mesh/terrain_tiles.py` (the tile
+is `coypu_kernel/terrain_surface.py` (analysis surfaces, pure numpy/scipy), `coypu_io_mesh/terrain_tiles.py` (the tile
 grid and bake) and the `terrain.tiles` / `terrain.tile` handlers. ADR 0009, decision 5, is the rule behind
 the split: **every ground query uses the analysis surface; display tiles are derived from it and are never
 used for analysis.** Read `coordinate-conventions.md` and ADR 0004 for the axes and the tile-origin rule.
@@ -167,7 +167,7 @@ The pattern is F18's: list a level, then fetch the listed tiles one at a time.
 
 Both methods are coroutine handlers (ADR 0003 addendum): building the stack takes 8 to 9 s for Kralupy and
 baking a listing can take seconds, while the client treats three missed 2 s pings as a lost connection.
-`server/app.py` runs them as tasks, so the connection's read loop never waits for them
+`coypu_server/app.py` runs them as tasks, so the connection's read loop never waits for them
 (`docs/protocol/ipc.md` describes the connection rules, including `E_BUSY`).
 
 **Ordering.** Neither method changes state, so each waits only for the latest state-changing request sent
@@ -199,7 +199,7 @@ for want of a session or project is refused in arrival order, before the later `
 
 ### Caches
 
-Per project, in `server/session.py` (`TerrainCache`), replaced whenever the terrain sources change:
+Per project, in `coypu_server/session.py` (`TerrainCache`), replaced whenever the terrain sources change:
 
 - the `TerrainStack`, the coverage and the per-level tile lists, built on first use, plus the build and tile
   bakes in flight;

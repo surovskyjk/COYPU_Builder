@@ -19,13 +19,10 @@ import pytest
 import shapely
 from websockets.asyncio.client import connect
 
-from coypu_builder import PROTOCOL_VERSION, config
-from coypu_builder.domain.crs import BasePoint, points_to_godot
-from coypu_builder.domain.model.ids import new_id
-from coypu_builder.domain.sources import FileOrigin, ImportSettings, SourceDataset, SourceKind
-from coypu_builder.domain.terrain import TerrainGrid
-from coypu_builder.domain.terrain_surface import GridSurface, TerrainStack, tin_from_points
-from coypu_builder.io.mesh.terrain_tiles import (
+from coypu_io_gis import config
+from coypu_io_gis.sources import registry
+from coypu_io_gis.terrain import register_builtin_readers
+from coypu_io_mesh.terrain_tiles import (
     HEIGHT_QUANTUM_M,
     MAX_LEVEL,
     SAMPLES,
@@ -35,12 +32,16 @@ from coypu_builder.io.mesh.terrain_tiles import (
     tile_edge,
     tiles_for_coverage,
 )
-from coypu_builder.io.sources import registry
-from coypu_builder.io.terrain import register_builtin_readers
-from coypu_builder.protocol.messages import Envelope
-from coypu_builder.server import serve
-from coypu_builder.server.codec import decode_frame, encode_frame, unpack_blob
-from coypu_builder.server.session import ProjectState, SourceEntry, TerrainCache
+from coypu_kernel.crs import BasePoint, points_to_godot
+from coypu_kernel.ids import new_id
+from coypu_kernel.terrain import TerrainGrid
+from coypu_kernel.terrain_surface import GridSurface, TerrainStack, tin_from_points
+from coypu_model.sources import FileOrigin, ImportSettings, SourceDataset, SourceKind
+from coypu_protocol import PROTOCOL_VERSION
+from coypu_protocol.codec import decode_frame, encode_frame, unpack_blob
+from coypu_protocol.messages import Envelope
+from coypu_server.app import serve
+from coypu_server.session import ProjectState, SourceEntry, TerrainCache
 from fixtures.synthetic.terrain import sample_irregular, surface
 
 BOX = (-747000.0, -1026000.0, -745800.0, -1024400.0)  # 1.2 x 1.6 km: a handful of L0 tiles, some whole
@@ -463,7 +464,7 @@ async def test_a_newer_source_takes_precedence_over_an_older_one(server_url, tmp
 
 
 async def test_a_level_with_too_many_tiles_is_refused_with_a_hint(server_url, tmp_path, monkeypatch):
-    from coypu_builder.server import handlers
+    from coypu_server import handlers
 
     monkeypatch.setattr(handlers, "MAX_LISTED_TILES", 3)
     async with connect(server_url) as ws:
@@ -505,10 +506,10 @@ def test_a_source_set_directly_still_gets_a_new_cache_and_revision():
 
 
 def test_a_sources_clip_polygon_cuts_its_triangles_in_the_stack():
-    from coypu_builder.domain.model.ids import EntityId
-    from coypu_builder.domain.sources import ObjectRecord
-    from coypu_builder.domain.terrain import TerrainPoints
-    from coypu_builder.server import handlers
+    from coypu_kernel.ids import EntityId
+    from coypu_kernel.terrain import TerrainPoints
+    from coypu_model.sources import ObjectRecord
+    from coypu_server import handlers
 
     def _stack_of(project):
         return handlers._build_terrain(handlers._terrain_snapshot(project))[0]
@@ -623,7 +624,7 @@ async def test_session_ping_keeps_answering_during_a_multi_second_terrain_build(
 @pytest.fixture
 def slow_build(monkeypatch):
     """Counts the blocking stack builds and makes each take `delay` s, as a long triangulation would."""
-    from coypu_builder.server import handlers
+    from coypu_server import handlers
 
     calls: list[int] = []
     real = handlers._build_terrain
@@ -735,7 +736,7 @@ async def test_terrain_builds_never_overlap_even_when_a_newer_revision_is_asked_
 @pytest.fixture
 def counted_bakes(monkeypatch):
     """Wraps the tile bake: counts calls and the most that ran at once, and takes `delay` s per tile."""
-    from coypu_builder.server import handlers
+    from coypu_server import handlers
 
     real = handlers.bake_tile
     lock = threading.Lock()
@@ -794,7 +795,7 @@ async def test_a_failing_bake_thread_is_an_internal_error_and_the_connection_sur
 async def test_a_failure_in_the_coroutine_after_its_awaits_is_an_internal_error(
     server_url, tmp_path, monkeypatch
 ):
-    from coypu_builder.server import handlers
+    from coypu_server import handlers
 
     def broken(project, origin):
         raise ValueError("projection failed")

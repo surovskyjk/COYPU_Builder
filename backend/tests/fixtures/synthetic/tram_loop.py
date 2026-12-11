@@ -12,17 +12,15 @@ from __future__ import annotations
 
 import numpy as np
 
-from coypu_builder.domain.geometry import (
-    Alignment,
-    CantProfile,
-    CircularArc,
-    HorizontalAlignment,
-    Line,
-    VerticalAlignment,
-)
-from coypu_builder.domain.model.ids import EntityId, new_id
-from coypu_builder.domain.model.modes import Mode
-from coypu_builder.domain.model.network import Junction, JunctionKind, Link, Network, Node
+from coypu_kernel.geometry.alignment import Alignment
+from coypu_kernel.geometry.arc import CircularArc
+from coypu_kernel.geometry.cant import CantProfile
+from coypu_kernel.geometry.horizontal import HorizontalAlignment
+from coypu_kernel.geometry.line import Line
+from coypu_kernel.geometry.vertical import VerticalAlignment
+from coypu_kernel.ids import EntityId, new_id
+from coypu_kernel.modes import Mode
+from coypu_model.network import Junction, JunctionKind, Link, Network, Node
 
 GAUGE_MM = 1000.0
 SUPERELEVATION_BASE_MM = 1100.0

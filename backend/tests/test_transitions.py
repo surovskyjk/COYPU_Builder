@@ -14,24 +14,24 @@ import numpy as np
 import pytest
 from scipy.integrate import IntegrationWarning, quad
 
-from coypu_builder.domain.crs import ProjectCRS
-from coypu_builder.domain.geometry import BlossCurve as ExportedBloss
-from coypu_builder.domain.geometry import CubicParabola as ExportedCubic
-from coypu_builder.domain.geometry import RampShape as ExportedRampShape
-from coypu_builder.domain.geometry.alignment import Alignment
-from coypu_builder.domain.geometry.arc import CircularArc
-from coypu_builder.domain.geometry.bloss import BlossCurve
-from coypu_builder.domain.geometry.clothoid import Clothoid
-from coypu_builder.domain.geometry.cubic_parabola import (
+from coypu_io_landxml.reader import read_landxml, to_alignment
+from coypu_kernel.crs import ProjectCRS
+from coypu_kernel.geometry.alignment import Alignment
+from coypu_kernel.geometry.arc import CircularArc
+from coypu_kernel.geometry.bloss import BlossCurve
+from coypu_kernel.geometry.bloss import BlossCurve as ExportedBloss
+from coypu_kernel.geometry.cant import RampShape as ExportedRampShape
+from coypu_kernel.geometry.clothoid import Clothoid
+from coypu_kernel.geometry.cubic_parabola import (
     DEFLECTION_LIMIT_Q,
     CubicParabola,
     arc_length_from_projected,
     projected_length_from_arc,
 )
-from coypu_builder.domain.geometry.horizontal import HorizontalAlignment, HorizontalSegment
-from coypu_builder.domain.geometry.line import Line
-from coypu_builder.domain.lrs import frames
-from coypu_builder.io.landxml import read_landxml, to_alignment
+from coypu_kernel.geometry.cubic_parabola import CubicParabola as ExportedCubic
+from coypu_kernel.geometry.horizontal import HorizontalAlignment, HorizontalSegment
+from coypu_kernel.geometry.line import Line
+from coypu_kernel.lrs import frames
 
 GOLDEN = Path(__file__).resolve().parents[2] / "shared" / "golden" / "transitions.json"
 

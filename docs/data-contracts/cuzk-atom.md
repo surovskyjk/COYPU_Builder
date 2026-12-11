@@ -3,8 +3,8 @@
 ČÚZK publishes its open spatial data through INSPIRE ATOM download services, free of charge and organised by
 SM5 map sheet. The backend uses them in two steps: the service feed is the **sheet index**, so a corridor
 envelope (`docs/data-contracts/corridor-envelope.md`) selects exactly the sheets it touches; the per-sheet
-**dataset feed** then names the one ZIP to download. The code is `io/gis/cuzk_atom.py` (all network access) and
-`cli/cuzk.py`. Both need the `gis` extra (`uv sync --extra gis`; `requests`, `shapely` and `defusedxml`).
+**dataset feed** then names the one ZIP to download. The code is `coypu_io_gis/cuzk_atom.py` (all network access) and
+`coypu_cli/cuzk.py`. Both need the `gis` extra (`uv sync --extra gis`; `requests`, `shapely` and `defusedxml`).
 
 Importing a downloaded file into a project is not part of this client; the readers and providers of T-131,
 T-133 and T-134 do that, and record the manifest entry as provenance (ADR 0009, decision 3).

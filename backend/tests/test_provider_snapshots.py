@@ -16,13 +16,13 @@ import pytest
 import requests
 from websockets.asyncio.client import connect
 
-from coypu_builder.domain.sources import ProviderOrigin
-from coypu_builder.io.gis import cuzk_atom
-from coypu_builder.io.project import coypub
-from coypu_builder.io.project.store import MARKER, StoredFile
-from coypu_builder.io.providers import cache as provider_cache
-from coypu_builder.io.providers import clip_to_query, is_snapshot, osm_overpass
-from coypu_builder.io.sources.registry import SourceProvider
+from coypu_document import cache as provider_cache
+from coypu_document import coypub
+from coypu_document.store import MARKER, StoredFile
+from coypu_io_gis import cuzk_atom
+from coypu_io_gis.providers import clip_to_query, is_snapshot, osm_overpass
+from coypu_io_gis.sources.registry import SourceProvider
+from coypu_model.sources import ProviderOrigin
 from fixtures.synthetic.project_wire import Client
 from test_project_sources import (  # noqa: F401 (fixtures: the local services and the loopback server)
     PROVIDER_PARAMS,
@@ -75,7 +75,7 @@ def _cache(provider_id: str) -> provider_cache.ProviderCache:
 
 
 def test_the_snapshot_flag_is_on_the_three_providers_that_embed_their_bodies_and_off_the_others():
-    from coypu_builder.io.providers import copernicus, cuzk_buildings, cuzk_terrain, cuzk_zabaged
+    from coypu_io_gis.providers import copernicus, cuzk_buildings, cuzk_terrain, cuzk_zabaged
 
     assert is_snapshot(cuzk_buildings.CuzkBuildingsProvider)
     assert is_snapshot(osm_overpass.OsmOverpassProvider)
@@ -120,7 +120,7 @@ def test_by_sha256_gives_the_entry_of_each_digest_in_order_or_none(tmp_path):
 @pytest.fixture
 def cache_root(tmp_path, monkeypatch):
     root = tmp_path / "providers"
-    monkeypatch.setattr(provider_cache, "providers_cache_root", lambda: root)
+    monkeypatch.setattr("coypu_document.locations.providers_cache_root", lambda: root)
     return root
 
 
@@ -174,7 +174,7 @@ def test_a_body_in_neither_place_fails_the_save_and_names_the_source(cache_root,
 
 
 def test_a_snapshot_over_the_project_cap_is_refused_by_the_save_itself(cache_root, tmp_path, monkeypatch):
-    monkeypatch.setattr("coypu_builder.io.project.store.MAX_SOURCE_BYTES", 1)
+    monkeypatch.setattr("coypu_document.store.MAX_SOURCE_BYTES", 1)
     embedded = _embedded_copy(tmp_path, _GOOD_BODY, recorded=_GOOD_BODY)
     with pytest.raises(coypub.ProjectFileError) as caught:
         coypub._snapshot_bodies("snapshot", _origin_of(_GOOD_BODY), (embedded,), (".gml",))

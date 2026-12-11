@@ -24,14 +24,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from coypu_builder.domain.context import GeometryType
-from coypu_builder.io import job_probes, jobs
-from coypu_builder.io.sources import registry
-from coypu_builder.io.sources.registry import ReaderFailure
-from coypu_builder.io.vector import register_vector_readers
-from coypu_builder.io.vector.features import RawFeature
-from coypu_builder.io.vector.geojson import GeoJsonReader, parse_file
-from coypu_builder.io.vector.packed import (
+from coypu_io_gis import job_probes, jobs
+from coypu_io_gis.sources import registry
+from coypu_io_gis.sources.registry import ReaderFailure
+from coypu_io_gis.vector import register_vector_readers
+from coypu_io_gis.vector.features import RawFeature
+from coypu_io_gis.vector.geojson import GeoJsonReader, parse_file
+from coypu_io_gis.vector.packed import (
     ARRAY_FIELDS,
     PackedRaws,
     ParsedFile,
@@ -40,12 +39,13 @@ from coypu_builder.io.vector.packed import (
     raws_once,
     unpack_raws,
 )
+from coypu_model.context import GeometryType
 
-GEOJSON_PARSE = "coypu_builder.io.vector.geojson:parse_file"
-CHILD_CLOCK = "coypu_builder.io.job_probes:child_clock"
-HOLD_GIL = "coypu_builder.io.job_probes:hold_gil"
-RAW_REPLY = "coypu_builder.io.job_probes:raw_reply"
-RETURN_LIST = "coypu_builder.io.job_probes:return_list"
+GEOJSON_PARSE = "coypu_io_gis.vector.geojson:parse_file"
+CHILD_CLOCK = "coypu_io_gis.job_probes:child_clock"
+HOLD_GIL = "coypu_io_gis.job_probes:hold_gil"
+RAW_REPLY = "coypu_io_gis.job_probes:raw_reply"
+RETURN_LIST = "coypu_io_gis.job_probes:return_list"
 MALFORMED = "returned a malformed result"
 GIL_COUNT = (
     12_000_000  # run in a thread, one msgspec decode of this many numbers stalls the loop for about 0.9 s
@@ -154,13 +154,13 @@ def test_an_unexpected_failure_in_the_child_is_a_reader_failure():
 
 def test_a_child_that_ends_without_a_result_is_a_reader_failure():
     with pytest.raises(ReaderFailure, match="ended without a result"):
-        jobs.run_job("coypu_builder.io.job_probes:exit_without_result", (), 60.0)
+        jobs.run_job("coypu_io_gis.job_probes:exit_without_result", (), 60.0)
 
 
 def test_a_result_over_the_cap_is_a_clean_refusal(monkeypatch):
     monkeypatch.setattr(jobs, "MAX_RESULT_BYTES", 1000)
     with pytest.raises(ReaderFailure, match="returned a result over 1000 bytes"):
-        jobs.run_job("coypu_builder.io.job_probes:large_result", (5000,), 60.0)
+        jobs.run_job("coypu_io_gis.job_probes:large_result", (5000,), 60.0)
     assert multiprocessing.active_children() == []
 
 
@@ -169,10 +169,39 @@ def test_a_target_outside_the_package_is_refused_before_any_process_starts(monke
         raise AssertionError("a process was started")
 
     monkeypatch.setattr(jobs.multiprocessing, "get_context", no_process)
-    with pytest.raises(ValueError, match="outside the coypu_builder package"):
+    with pytest.raises(ValueError, match="outside the job packages"):
         jobs.run_job("os:getcwd", (), 60.0)
     with pytest.raises(ValueError, match="not a 'module:function' target"):
-        jobs.run_job("coypu_builder.io.jobs", (), 60.0)
+        jobs.run_job("coypu_io_gis.jobs", (), 60.0)
+
+
+def test_a_target_outside_the_job_packages_is_refused_before_any_process_starts(monkeypatch):
+    def no_process(*_args, **_kwargs):
+        raise AssertionError("a process was started")
+
+    monkeypatch.setattr(jobs.multiprocessing, "get_context", no_process)
+    targets = (
+        "coypu_evil:f",
+        "coypu_engines:f",
+        "coypu_builder:f",
+        "coypu_:f",
+        "coypu_io_gis_evil:f",
+        ".coypu_x:f",
+        "coypu_io_gis.:f",
+    )
+    for target in targets:
+        with pytest.raises(ValueError, match="outside the job packages"):
+            jobs.run_job(target, (), 60.0)
+
+
+def test_every_target_constant_resolves_inside_the_job_packages():
+    for name in ("citygml", "cityjson", "geojson", "inspire_bu"):
+        module = jobs.import_module(f"coypu_io_gis.vector.{name}")
+        targets = [value for attribute, value in vars(module).items() if attribute.endswith("_TARGET")]
+        assert targets, name
+        for target in targets:
+            assert target.partition(":")[0].split(".")[0] in jobs.JOB_PACKAGES, target
+            assert callable(jobs._resolve(target)), target
 
 
 def test_a_small_file_never_starts_a_process(tmp_path, monkeypatch):
@@ -305,7 +334,7 @@ def test_the_geojson_reader_and_the_packed_form_import_neither_scipy_nor_shapely
     """S4: a child that parses a GeoJSON file imports neither SciPy nor shapely."""
     code = (
         "import sys\n"
-        "import coypu_builder.io.vector.geojson, coypu_builder.io.vector.packed\n"
+        "import coypu_io_gis.vector.geojson, coypu_io_gis.vector.packed\n"
         "for name in ('scipy', 'shapely'):\n"
         "    print(name, any(m == name or m.startswith(name + '.') for m in sys.modules))\n"
     )

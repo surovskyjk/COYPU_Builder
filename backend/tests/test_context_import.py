@@ -18,8 +18,15 @@ import pytest
 import shapely
 from pyproj import Transformer
 
-from coypu_builder.domain import context
-from coypu_builder.domain.context import (
+from coypu_io_gis.sources import registry
+from coypu_io_gis.sources.registry import ImportedObject, InspectReport
+from coypu_io_gis.sources.runner import inspect_source, run_import
+from coypu_io_gis.vector import geojson as geojson_module
+from coypu_io_gis.vector import register_vector_readers
+from coypu_io_gis.vector.geopackage import gp_geometry
+from coypu_kernel.crs import ProjectCRS
+from coypu_model import context
+from coypu_model.context import (
     ContextFeature,
     GeometryType,
     check_limits,
@@ -27,14 +34,7 @@ from coypu_builder.domain.context import (
     clean_attributes,
     feature_hash,
 )
-from coypu_builder.domain.crs import ProjectCRS
-from coypu_builder.domain.sources import BBoxClip, ImportSettings, SourceKind
-from coypu_builder.io.sources import registry
-from coypu_builder.io.sources.registry import ImportedObject, InspectReport
-from coypu_builder.io.sources.runner import inspect_source, run_import
-from coypu_builder.io.vector import geojson as geojson_module
-from coypu_builder.io.vector import register_vector_readers
-from coypu_builder.io.vector.geopackage import gp_geometry
+from coypu_model.sources import BBoxClip, ImportSettings, SourceKind
 from fixtures.synthetic.vector import gp_blob, write_geojson, write_gpkg
 
 CORRIDOR_POINT_LONLAT = (14.42, 50.07)  # a point near the Kralupy corridor, in lon/lat (invented placement)

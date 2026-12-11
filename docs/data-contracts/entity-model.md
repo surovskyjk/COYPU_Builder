@@ -5,7 +5,7 @@
 
 ## Identity
 
-`domain/model/ids.py`:
+`coypu_kernel/ids.py`:
 
 ```python
 EntityId = str          # uuid4().hex — 32 lowercase hex characters
@@ -17,25 +17,25 @@ only — `ifcopenshell` is never imported from `domain/`.
 
 ## Placement: `LrsAnchor`
 
-`domain/model/anchor.py`. The universal placement for every positioned entity — assets, and (once T-112
+`coypu_model/anchor.py`. The universal placement for every positioned entity — assets, and (once T-112
 lands) trainsets on a run — is an offset into an alignment's linear reference system:
 
 ```python
 @dataclass(frozen=True, slots=True)
 class LrsAnchor:
     alignment_id: EntityId
-    s: float                    # absolute station, metres (domain/lrs.py convention)
+    s: float                    # absolute station, metres (coypu_kernel/lrs.py convention)
     y: float = 0.0               # left-positive lateral offset in the track plane
     z: float = 0.0               # offset along the track-plane normal ("up")
     heading_offset: float = 0.0  # radians, ccw, relative to the alignment tangent
 ```
 
 `y`, `z` and the station convention match `docs/data-contracts/coordinate-conventions.md`. Nothing here
-is mode-specific; `domain/lrs.py: to_xyz` resolves an anchor to `(E, N, H)` for any `Mode`.
+is mode-specific; `coypu_kernel/lrs.py: to_xyz` resolves an anchor to `(E, N, H)` for any `Mode`.
 
 ## Network and topology
 
-`domain/model/network.py`:
+`coypu_model/network.py`:
 
 ```python
 class JunctionKind(StrEnum):
@@ -84,7 +84,7 @@ A `Network` is one mode's topology; a project composed of multiple modes (e.g. h
 network sharing an alignment corridor) holds one `Network` per mode, not one mixed graph — `mode` is a
 field of `Network`, not of `Node`/`Link`.
 
-### `domain/topology/graph.py`
+### `coypu_model/topology/graph.py`
 
 Builds a disposable `networkx.MultiGraph` view over a `Network` on every call — the `Network` is the
 source of truth, the graph is never persisted or mutated in place. A `MultiGraph` because a node pair may
@@ -117,7 +117,7 @@ belongs there, not in `domain/topology`.
 
 ## Corridor and cross-section (declared only)
 
-`domain/model/corridor.py`. Types only — no sweeping, no section library. That is Phase 2
+`coypu_model/corridor.py`. Types only — no sweeping, no section library. That is Phase 2
 (`domain/sections/` stays empty; roadmap decision 3).
 
 ```python
@@ -138,7 +138,7 @@ class Corridor:
 
 ## Asset
 
-`domain/model/asset.py`. A catalogue-backed item placed by `LrsAnchor` — a signal, a pole, a switch
+`coypu_model/asset.py`. A catalogue-backed item placed by `LrsAnchor` — a signal, a pole, a switch
 machine — independent of `Mode`:
 
 ```python
@@ -154,7 +154,7 @@ class Asset:
 
 ## Organisation: `Layer`, `WbsNode`
 
-`domain/model/organisation.py`. Two independent trees over the same entities — display grouping and cost
+`coypu_model/organisation.py`. Two independent trees over the same entities — display grouping and cost
 breakdown — neither owning the entities it groups:
 
 ```python
@@ -177,8 +177,8 @@ class WbsNode:
 ## Defined elsewhere
 
 Two ADR 0006 entities live outside this module so that T-110, T-111 and T-113 could proceed in parallel:
-`KinematicsRun` in `domain/kinematics/run.py` (T-111), and `Trainset` in `domain/model/trainset.py`
-alongside `VehicleSpec` in `domain/model/vehicle.py` (T-113).
+`KinematicsRun` in `coypu_kinematics/run.py` (T-111), and `Trainset` in `coypu_kinematics/trainset_def.py`
+alongside `VehicleSpec` in `coypu_kinematics/vehicle.py` (T-113).
 
 ## Synthetic tram fixture
 

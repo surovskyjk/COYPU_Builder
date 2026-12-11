@@ -16,26 +16,21 @@ import numpy as np
 import pytest
 from websockets.asyncio.client import connect
 
-from coypu_builder import PROTOCOL_VERSION
-from coypu_builder.domain.context import ContextFeature, GeometryType
-from coypu_builder.domain.crs import BasePoint
-from coypu_builder.domain.sources import SourceKind
-from coypu_builder.domain.terrain_surface import TerrainStack
-from coypu_builder.io.mesh.context_mesh import MESH_BUILDERS
-from coypu_builder.io.sources import registry
-from coypu_builder.io.terrain import register_builtin_readers
-from coypu_builder.io.vector import register_vector_readers
-from coypu_builder.protocol.messages import METHODS, Envelope, Stability
-from coypu_builder.server import handlers, serve
-from coypu_builder.server.codec import decode_frame, encode_frame, frame_size, unpack_blob
-from coypu_builder.server.context import (
-    MAX_FRAME_BYTES,
-    OBJECT_SUMMARY_BYTES,
-    BakedMesh,
-    ContextItem,
-    drape_features,
-)
-from coypu_builder.server.session import ContextCache, ProjectState
+from coypu_io_gis.sources import registry
+from coypu_io_gis.terrain import register_builtin_readers
+from coypu_io_gis.vector import register_vector_readers
+from coypu_io_mesh.context_mesh import MESH_BUILDERS
+from coypu_kernel.crs import BasePoint
+from coypu_kernel.terrain_surface import TerrainStack
+from coypu_model.context import ContextFeature, GeometryType
+from coypu_model.sources import SourceKind
+from coypu_protocol import PROTOCOL_VERSION
+from coypu_protocol.codec import decode_frame, encode_frame, frame_size, unpack_blob
+from coypu_protocol.messages import METHODS, Envelope, Stability
+from coypu_server import handlers
+from coypu_server.app import serve
+from coypu_server.context import MAX_FRAME_BYTES, OBJECT_SUMMARY_BYTES, BakedMesh, ContextItem, drape_features
+from coypu_server.session import ContextCache, ProjectState
 from fixtures.synthetic.vector import write_geojson
 from test_context_tiles import _call, _import, _open
 
@@ -722,7 +717,7 @@ async def test_a_cached_refusal_is_cleared_by_a_new_fingerprint(server_url, tmp_
 
 
 def test_a_baked_mesh_counts_the_memory_of_its_object_summaries():
-    # The largest summary measured is 655 bytes (an ATTRIBUTE rule), see server/context.py.
+    # The largest summary measured is 655 bytes (an ATTRIBUTE rule), see coypu_server/context.py.
     assert OBJECT_SUMMARY_BYTES >= 655
     baked = BakedMesh({"objects": [{}] * 3}, {"walls.positions": np.zeros(75, dtype=np.float64)})
     assert baked.nbytes == 600 + 3 * OBJECT_SUMMARY_BYTES

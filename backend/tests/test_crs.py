@@ -2,7 +2,8 @@ import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
 
-from coypu_builder.domain.crs import (
+from coypu_io_landxml.dialects import resolve_coordinates
+from coypu_kernel.crs import (
     BasePoint,
     ProjectCRS,
     basis_to_godot,
@@ -13,7 +14,6 @@ from coypu_builder.domain.crs import (
     vector_from_godot,
     vector_to_godot,
 )
-from coypu_builder.io.landxml.dialects import resolve_coordinates
 
 
 def test_project_crs_properties(krovak):

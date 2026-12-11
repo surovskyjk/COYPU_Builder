@@ -4,7 +4,7 @@ extends GdUnitTestSuite
 ## fade in X-ray only; the terrain opacity is saved in the user's settings; the Mode menu and V reach X-ray. The menu and V run with real
 ## input, as the view tests do.
 
-const _SHELL_SCENE := "res://ui/shell/ui_shell.tscn"
+const _SHELL_SCENE := "res://addons/coypu_shell/ui/shell/ui_shell.tscn"
 const _MAIN := preload("res://scene/main.gd")
 const _SETTINGS_PATH := "user://t144b_xray_%d_%d.cfg"
 const _TOL := 1e-5

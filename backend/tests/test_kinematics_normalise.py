@@ -3,8 +3,8 @@ import csv
 import numpy as np
 import pytest
 
-from coypu_builder.domain.kinematics import RunDirection, Stop, normalise_run
-from coypu_builder.io.coypu.kinematics_csv import read_kinematics_csv, read_stops_csv
+from coypu_io_coypu.kinematics_csv import read_kinematics_csv, read_stops_csv
+from coypu_kinematics.run import RunDirection, Stop, normalise_run
 from fixtures.synthetic.kinematics import reversed_run_raw
 
 # --- helpers to synthesise CSV text from the real Kralupy .coypu kinematics arrays (AC2) ----------------

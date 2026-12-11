@@ -22,14 +22,14 @@ from pathlib import Path
 import pytest
 from websockets.asyncio.client import connect
 
-from coypu_builder.domain.sources import ProviderOrigin
-from coypu_builder.io.project import coypub
-from coypu_builder.io.project import store as project_store
-from coypu_builder.io.providers import cache as provider_cache
-from coypu_builder.io.providers import clip_to_query, copernicus, cuzk_buildings, fetch, wfs
-from coypu_builder.io.sources import runner
-from coypu_builder.io.vector import geojson
-from coypu_builder.server import handlers
+from coypu_document import cache as provider_cache
+from coypu_document import coypub
+from coypu_document import store as project_store
+from coypu_io_gis.providers import clip_to_query, copernicus, cuzk_buildings, fetch, wfs
+from coypu_io_gis.sources import runner
+from coypu_io_gis.vector import geojson
+from coypu_model.sources import ProviderOrigin
+from coypu_server import handlers
 from fixtures.synthetic.project_wire import Client
 from test_project_sources import (  # noqa: F401 (fixtures: the local services and the loopback server)
     isolated_providers,
@@ -1342,7 +1342,7 @@ async def test_a_legacy_open_notice_is_not_kept_in_the_source_once_saved(
 
 def test_a_repeated_body_is_listed_under_its_own_row_name_by_position(tmp_path, monkeypatch):
     """Every listed body takes the row name of its position, though its copy is the first body's."""
-    monkeypatch.setattr(provider_cache, "providers_cache_root", lambda: tmp_path / "provider-cache")
+    monkeypatch.setattr("coypu_document.locations.providers_cache_root", lambda: tmp_path / "provider-cache")
     digest = "d" * 64
     entry = provider_cache.CacheEntry(
         file="empty.geojson",
@@ -1366,7 +1366,7 @@ def test_a_repeated_body_is_listed_under_its_own_row_name_by_position(tmp_path, 
 
 
 def test_a_naive_fetch_time_is_not_the_fetch_time_an_import_keeps(tmp_path, monkeypatch):
-    monkeypatch.setattr(provider_cache, "providers_cache_root", lambda: tmp_path / "provider-cache")
+    monkeypatch.setattr("coypu_document.locations.providers_cache_root", lambda: tmp_path / "provider-cache")
     cache = _cache("cuzk-buildings")
     path = cache.path("naive-page.geojson")
     path.parent.mkdir(parents=True, exist_ok=True)

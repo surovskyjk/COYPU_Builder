@@ -6,25 +6,23 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from coypu_builder.domain.design import (
+from coypu_design.alignment import derive
+from coypu_design.alignment.alignment_design import (
+    LOCK_POSITION,
+    LOCK_RADIUS,
+    LOCK_TRANSITION_LENGTHS,
     PI,
     VPI,
     AlignmentDesign,
     Infeasible,
     LockedEdit,
     TransitionSpec,
-    derive,
-)
-from coypu_builder.domain.design.alignment_design import (
-    LOCK_POSITION,
-    LOCK_RADIUS,
-    LOCK_TRANSITION_LENGTHS,
     curve_stations,
     evaluate,
     evaluate_full,
     reevaluate,
 )
-from coypu_builder.domain.design.edits import (
+from coypu_design.alignment.edits import (
     delete_pi,
     insert_pi,
     move_pi,
@@ -34,10 +32,10 @@ from coypu_builder.domain.design.edits import (
     set_transition,
     set_vertical_radius,
 )
-from coypu_builder.domain.geometry.cant import RotationPivot
-from coypu_builder.domain.model.modes import Mode
+from coypu_kernel.geometry.cant import RotationPivot
+from coypu_kernel.modes import Mode
 
-alignment_module = importlib.import_module("coypu_builder.domain.design.alignment_design")
+alignment_module = importlib.import_module("coypu_design.alignment.alignment_design")
 
 
 def _clo(length):
@@ -332,7 +330,7 @@ def test_the_end_vpi_follows_the_new_end_for_a_longer_and_a_shorter_move(index, 
 
 
 def test_a_chainage_break_beyond_the_span_moves_by_the_delta():
-    from coypu_builder.domain.design.alignment_design import ChainageBreak
+    from coypu_design.alignment.alignment_design import ChainageBreak
 
     design = replace(_long_design(), chainage_breaks=(ChainageBreak(14000.0, 14000.0, 14000.0),))
     result = move_pi(design, 6, design.pis[6].e + 30.0, design.pis[6].n - 15.0)

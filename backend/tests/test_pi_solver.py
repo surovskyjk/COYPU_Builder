@@ -7,9 +7,9 @@ from math import factorial
 import numpy as np
 import pytest
 
-from coypu_builder.domain.design import pi_solver
-from coypu_builder.domain.geometry.clothoid import Clothoid
-from coypu_builder.domain.geometry.cubic_parabola import projected_length_from_arc
+from coypu_design.alignment import pi_solver
+from coypu_kernel.geometry.clothoid import Clothoid
+from coypu_kernel.geometry.cubic_parabola import projected_length_from_arc
 
 
 def _chain_from_origin(radius, sigma, l1, l2, deflection):

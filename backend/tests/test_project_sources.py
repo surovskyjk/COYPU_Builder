@@ -25,9 +25,20 @@ import rasterio
 from rasterio.transform import from_origin
 from websockets.asyncio.client import connect
 
-from coypu_builder import config
-from coypu_builder.domain.crs import ProjectCRS
-from coypu_builder.domain.sources import (
+from coypu_document import cache as provider_cache
+from coypu_document import coypub, migrations
+from coypu_document import store as project_store
+from coypu_document.store import MARKER, ProjectStore, StoredFile
+from coypu_io_gis import config, cuzk_atom
+from coypu_io_gis.catalogue import INSTALLED
+from coypu_io_gis.cuzk_atom import CuzkDataset
+from coypu_io_gis.providers import copernicus as cop
+from coypu_io_gis.sources import registry, runner
+from coypu_io_gis.sources.runner import ReaderFailure, companions_beside
+from coypu_io_gis.terrain import raster as raster_module
+from coypu_io_gis.terrain import register_builtin_readers
+from coypu_kernel.crs import ProjectCRS
+from coypu_model.sources import (
     FileOrigin,
     ImportSettings,
     ObjectRecord,
@@ -35,19 +46,8 @@ from coypu_builder.domain.sources import (
     SourceDataset,
     SourceKind,
 )
-from coypu_builder.io.gis import cuzk_atom
-from coypu_builder.io.gis.cuzk_atom import CuzkDataset
-from coypu_builder.io.project import coypub, migrations
-from coypu_builder.io.project import store as project_store
-from coypu_builder.io.project.store import MARKER, ProjectStore, StoredFile
-from coypu_builder.io.providers import cache as provider_cache
-from coypu_builder.io.providers import copernicus as cop
-from coypu_builder.io.sources import registry, runner
-from coypu_builder.io.sources.runner import ReaderFailure, companions_beside
-from coypu_builder.io.terrain import raster as raster_module
-from coypu_builder.io.terrain import register_builtin_readers
-from coypu_builder.server import handlers, serve
-from coypu_builder.server.app import shutdown_store_work
+from coypu_server import handlers
+from coypu_server.app import serve, shutdown_store_work
 from fixtures.synthetic.cuzk_service import (
     BBOX_QUERY,
     SHEET_BOXES,
@@ -104,7 +104,7 @@ def server_url(server) -> str:
 @pytest.fixture(autouse=True)
 def isolated_providers(monkeypatch, tmp_path):
     """A private provider cache, a user config that is not read, and no waiting between retries."""
-    monkeypatch.setattr(provider_cache, "providers_cache_root", lambda: tmp_path / "provider-cache")
+    monkeypatch.setattr("coypu_document.locations.providers_cache_root", lambda: tmp_path / "provider-cache")
     monkeypatch.setattr(config, "config_path", lambda: tmp_path / "user-config" / "config.toml")
     monkeypatch.setattr(cuzk_atom, "_sleep", lambda seconds: None)
     monkeypatch.setattr(cop, "_sleep", lambda seconds: None)
@@ -238,11 +238,13 @@ async def test_a_file_import_copies_into_the_store(server_url, tmp_path, project
         las.unlink()  # the user's original is gone; the file still saves from the store
         await client.ok("s", "project.save", {"path": str(target)})
     assert _rows(target) == [(0, "terrain.las", None, len(original))]
-    assert coypub.read_document(target).sources[_source_id(target)].files[0].sha256 == _sha(original)
+    assert coypub.read_document(target, readers=INSTALLED).sources[_source_id(target)].files[
+        0
+    ].sha256 == _sha(original)
 
 
 def _source_id(target: Path) -> str:
-    return next(iter(coypub.read_document(target).sources))
+    return next(iter(coypub.read_document(target, readers=INSTALLED).sources))
 
 
 async def test_the_store_is_removed_when_the_project_is_replaced(server_url, tmp_path, project_stores_in_tmp):
@@ -609,7 +611,7 @@ def test_an_older_file_is_upgraded_in_a_copy_that_is_removed(tmp_path, monkeypat
     monkeypatch.setitem(migrations.MIGRATIONS, 1, lambda conn: None)
     monkeypatch.setattr(migrations, "CURRENT_SCHEMA_VERSION", 2)
     store = ProjectStore.create()
-    coypub.read_document(target, store)
+    coypub.read_document(target, store, readers=INSTALLED)
     assert list(store.root.glob("migrate-*")) == []  # the copy was deleted when the read ended
     store.discard()
 
@@ -941,7 +943,7 @@ async def test_warnings_of_an_open_are_not_saved_and_do_not_pile_up(server_url, 
             await client.ok(f"s{number}", "project.save", {"path": str(target)})
             record = await client.ok(f"g{number}", "source.get", {"source_id": "s1"})
             assert record["warnings"] == [notice]
-    assert coypub.read_document(target).sources["s1"].warnings == ()
+    assert coypub.read_document(target, readers=INSTALLED).sources["s1"].warnings == ()
 
 
 @pytest.mark.parametrize("name", ["..\\x.las", "../x.las", ".hidden.las", "a:b.las", ""])
@@ -1686,7 +1688,7 @@ def test_the_migration_copy_is_a_file_in_the_store_during_the_upgrade(
         real_upgrade(conn, version)
 
     monkeypatch.setattr(migrations, "upgrade", upgrade)
-    coypub.read_document(target, store)
+    coypub.read_document(target, store, readers=INSTALLED)
     assert len(seen) == 1 and len(seen[0]) == 1  # a file while the upgrade runs
     assert list(store.root.glob("migrate-*")) == []
     store.discard()
@@ -2117,7 +2119,7 @@ def test_a_file_of_256_sources_saves_and_opens_and_257_is_refused_on_save(tmp_pa
 
     within = tmp_path / "within.coypub"
     coypub.write_document(within, document(256))
-    assert len(coypub.read_document(within).sources) == 256
+    assert len(coypub.read_document(within, readers=INSTALLED).sources) == 256
     before = within.read_bytes()
     with pytest.raises(coypub.ProjectFileError) as refused:
         coypub.write_document(within, document(257))  # the target already holds the 256-source file
@@ -2180,7 +2182,7 @@ async def test_an_open_refusal_names_no_working_store_path(
     target = tmp_path / "refused.coypub"
     target.write_bytes(b"x")
 
-    def refuse(path, store=None):
+    def refuse(path, store=None, readers=None):
         copy = store.root / "files" / "x" / "data.las"
         store.record(copy, "terrain.las")
         raise coypub.ProjectFileError(f"'refused' is damaged: {str(copy).replace(chr(92), chr(92) * 2)}")
@@ -2635,7 +2637,7 @@ def _read_line(stream, timeout: float) -> str:
 _HOLD_SCRIPT = (
     "import sys\n"
     "from pathlib import Path\n"
-    "from coypu_builder.io.project import store\n"
+    "from coypu_document import store\n"
     "state, _fd = store.take_lock(Path(sys.argv[1]))\n"
     "print(state, flush=True)\n"
     "sys.stdin.readline()\n"

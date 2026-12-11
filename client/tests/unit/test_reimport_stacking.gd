@@ -3,7 +3,7 @@ extends GdUnitTestSuite
 ## in both orders; the Hidden objects window is sized from its laid-out rows; a re-import leaves no file behind for the next Import; and the
 ## docked chrome names the status bar and the visible data popover.
 
-const _SHELL_SCENE := "res://ui/shell/ui_shell.tscn"
+const _SHELL_SCENE := "res://addons/coypu_shell/ui/shell/ui_shell.tscn"
 ## The Hidden objects window's height for N one-line rows, after two frames (fix round 4): the reviewer's measurement.
 const _HIDDEN_HEIGHTS := {1: 160, 2: 160, 3: 185, 5: 263, 8: 380, 25: 396}
 

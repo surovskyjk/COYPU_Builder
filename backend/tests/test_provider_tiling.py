@@ -9,7 +9,7 @@ import math
 import pytest
 import shapely
 
-from coypu_builder.io.providers import tiling
+from coypu_io_gis.providers import tiling
 
 
 def _diagonal_clip():

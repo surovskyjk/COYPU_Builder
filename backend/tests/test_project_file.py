@@ -24,24 +24,24 @@ import numpy as np
 import pytest
 from websockets.asyncio.client import connect
 
-from coypu_builder.domain.crs import BasePoint, ProjectCRS
-from coypu_builder.domain.geometry import Alignment, HorizontalAlignment, Line
-from coypu_builder.domain.geometry.horizontal import HorizontalSegment
-from coypu_builder.domain.kinematics import Stop
-from coypu_builder.domain.lrs import frames
-from coypu_builder.domain.model.trainset import Trainset
-from coypu_builder.domain.sources import (
-    FileOrigin,
-    ProviderOrigin,
-)
-from coypu_builder.io.catalogue.vehicles import load_catalogue, resolve
-from coypu_builder.io.project import codec, coypub, migrations
-from coypu_builder.protocol.messages import EVENTS, ErrorCode
-from coypu_builder.server import app as server_app
-from coypu_builder.server import handlers, serve
-from coypu_builder.server.codec import decode_frame
-from coypu_builder.server.handlers import _repository_root
-from coypu_builder.server.session import ProjectState, SourceEntry
+from coypu_document import codec, coypub, migrations
+from coypu_io_coypu.catalogue.vehicles import load_catalogue, resolve
+from coypu_io_gis.catalogue import INSTALLED
+from coypu_kernel.crs import BasePoint, ProjectCRS
+from coypu_kernel.geometry.alignment import Alignment
+from coypu_kernel.geometry.horizontal import HorizontalAlignment, HorizontalSegment
+from coypu_kernel.geometry.line import Line
+from coypu_kernel.lrs import frames
+from coypu_kinematics.run import Stop
+from coypu_kinematics.trainset_def import Trainset
+from coypu_model.sources import FileOrigin, ProviderOrigin
+from coypu_protocol.codec import decode_frame
+from coypu_protocol.messages import EVENTS, ErrorCode
+from coypu_server import app as server_app
+from coypu_server import handlers
+from coypu_server.app import serve
+from coypu_server.handlers import _repository_root
+from coypu_server.session import ProjectState, SourceEntry
 from fixtures.synthetic.kinematics import dwell_run, single_row_run
 from fixtures.synthetic.project_samples import assert_same, clothoid_alignment
 from fixtures.synthetic.project_wire import (
@@ -109,7 +109,7 @@ def test_saved_alignment_frames_are_bit_identical(tmp_path, kralupy, which):
         sources={},
     )
     coypub.write_document(target, document)
-    back = coypub.read_document(target).alignments["a"].alignment
+    back = coypub.read_document(target, readers=INSTALLED).alignments["a"].alignment
     assert isinstance(back, Alignment)
     original, reopened = frames(alignment, stations), frames(back, stations)
     for field in dataclasses.fields(original):
@@ -134,7 +134,7 @@ async def test_project_round_trip_over_the_wire(server_url, tmp_path):
 
         saved = await client.ok("s", "project.save", {"path": str(target)})
         assert saved["dirty"] is False and saved["path"] == str(target)
-        document = coypub.read_document(target)
+        document = coypub.read_document(target, readers=INSTALLED)
         assert document.stops == tuple(
             Stop(
                 station_m=s["station_m"],
@@ -449,7 +449,7 @@ def test_migration_chain_runs_in_order(tmp_path, monkeypatch):
     monkeypatch.setitem(migrations.MIGRATIONS, 1, step_one)
     monkeypatch.setitem(migrations.MIGRATIONS, 2, step_two)
     monkeypatch.setattr(migrations, "CURRENT_SCHEMA_VERSION", 3)
-    document = coypub.read_document(target)
+    document = coypub.read_document(target, readers=INSTALLED)
     assert seen == [("one", 1), ("two", 2)]
     assert document.stops == (Stop(station_m=10.0, dwell_s=5.0),)
     assert _sha(target) == before
@@ -459,7 +459,7 @@ def test_a_missing_migration_step_refuses_the_file(tmp_path, monkeypatch):
     target = _write_good(tmp_path / "v1.coypub")
     monkeypatch.setattr(migrations, "CURRENT_SCHEMA_VERSION", 2)
     with pytest.raises(coypub.ProjectFileError, match="cannot be upgraded"):
-        coypub.read_document(target)
+        coypub.read_document(target, readers=INSTALLED)
 
 
 # --- sources, the A1 stopgap -----------------------------------------------------------------------------
@@ -526,7 +526,7 @@ async def test_a_source_without_stored_files_opens_unavailable_and_is_kept(serve
         assert reopened["warnings"] == [notice]
         record = await client.ok("sg2", "source.get", {"source_id": source_id})
         assert record["warnings"] == [notice]  # kept once, however often the file is saved and opened
-    assert coypub.read_document(target).sources["s1"].warnings == ()
+    assert coypub.read_document(target, readers=INSTALLED).sources["s1"].warnings == ()
 
 
 # --- review fixes (T-145, A1) ------------------------------------------------------------------------------
@@ -608,7 +608,7 @@ def test_a_crafted_row_never_escapes_the_reader_as_an_unexpected_exception(tmp_p
     for index, (_label, sql, _fragment) in enumerate(_CRAFTED):
         crafted = _edited(good, tmp_path / f"c{index}.coypub", sql)
         with pytest.raises(coypub.ProjectFileError):
-            coypub.read_document(crafted)
+            coypub.read_document(crafted, readers=INSTALLED)
 
 
 # CI fix: the nesting limit is a scan of the text, so the refusal does not depend on the interpreter's
@@ -669,7 +669,7 @@ def test_deep_crafted_rows_are_refused_before_json_loads(tmp_path, monkeypatch, 
 
     monkeypatch.setattr(coypub.json, "loads", guarded_loads)
     with pytest.raises(coypub.ProjectFileError) as refused:
-        coypub.read_document(crafted)
+        coypub.read_document(crafted, readers=INSTALLED)
     assert "is damaged in table '" in str(refused.value)
     assert fragment in str(refused.value), str(refused.value)
 
@@ -701,14 +701,14 @@ async def test_the_deepest_saved_row_is_well_under_the_limit(server_url, tmp_pat
     assert rows > 0
     assert deepest < 16
     assert deepest < coypub.MAX_JSON_DEPTH
-    assert coypub.read_document(target).stops
+    assert coypub.read_document(target, readers=INSTALLED).stops
 
 
 # S3: the registry check finds every element type of the domain, and every stored array dtype is in the set.
 
 
 def test_every_horizontal_segment_in_the_domain_is_registered():
-    import coypu_builder.domain.geometry as geometry
+    import coypu_kernel.geometry as geometry
 
     found = []
     for info in pkgutil.iter_modules(geometry.__path__):
@@ -811,7 +811,7 @@ async def test_alignment_warnings_survive_the_round_trip(server_url, tmp_path):
         await client.ok("n", "project.new", {})
         await client.ok("o", "project.open", {"path": str(target)})
         assert _strip(await client.ok("g2", "project.get")) == _strip(before)
-        document = coypub.read_document(target)
+        document = coypub.read_document(target, readers=INSTALLED)
         assert document.alignments[before["alignments"][0]["alignment_id"]].warnings == tuple(
             before["alignments"][0]["warnings"]
         )
@@ -819,7 +819,7 @@ async def test_alignment_warnings_survive_the_round_trip(server_url, tmp_path):
 
 def test_the_reader_keeps_the_times_and_the_stops(tmp_path):
     path = _doc_file(tmp_path, "times.coypub")
-    document = coypub.read_document(path)
+    document = coypub.read_document(path, readers=INSTALLED)
     assert document.created_at == "2020-01-02T03:04:05+00:00"
     assert document.saved_at is not None
     assert datetime.fromisoformat(document.saved_at).tzinfo is not None
@@ -837,7 +837,7 @@ async def test_created_at_is_kept_across_a_reopen_and_a_save(server_url, tmp_pat
         await client.new_project()
         await client.ok("o", "project.open", {"path": str(target)})
         await client.ok("s", "project.save")
-    assert coypub.read_document(target).created_at == "2020-01-02T03:04:05+00:00"
+    assert coypub.read_document(target, readers=INSTALLED).created_at == "2020-01-02T03:04:05+00:00"
 
 
 # S5: the file is copied to a temporary file only to migrate it, and every reader connection is configured.
@@ -850,7 +850,7 @@ def test_a_current_file_is_read_without_a_copy(tmp_path, monkeypatch):
         raise AssertionError("a current file is not copied for a migration")
 
     monkeypatch.setattr(coypub, "_migrated_copy", no_copy)
-    assert coypub.read_document(target).project_id == "p-1"
+    assert coypub.read_document(target, readers=INSTALLED).project_id == "p-1"
 
 
 def test_an_older_file_is_copied_and_every_reader_connection_is_configured(tmp_path, monkeypatch):
@@ -858,12 +858,12 @@ def test_an_older_file_is_copied_and_every_reader_connection_is_configured(tmp_p
     seen: list[sqlite3.Connection] = []
     original = coypub.configure_reader
     monkeypatch.setattr(coypub, "configure_reader", lambda conn: (seen.append(conn), original(conn)))
-    coypub.read_document(target)
+    coypub.read_document(target, readers=INSTALLED)
     assert len(seen) == 1
     monkeypatch.setitem(migrations.MIGRATIONS, 1, lambda conn: None)
     monkeypatch.setattr(migrations, "CURRENT_SCHEMA_VERSION", 2)
     seen.clear()
-    coypub.read_document(target)
+    coypub.read_document(target, readers=INSTALLED)
     assert len(seen) == 2  # the file's connection and the memory copy
 
 
@@ -1051,12 +1051,12 @@ def test_nan_is_refused_wherever_it_is_stored(tmp_path, label, action, fragment)
     else:
         _edited(good, crafted, action)
     with pytest.raises(coypub.ProjectFileError, match=fragment):
-        coypub.read_document(crafted)
+        coypub.read_document(crafted, readers=INSTALLED)
 
 
 def test_infinity_is_allowed_in_domain_values(tmp_path):
     path = _doc_file(tmp_path, "inf.coypub", stops=(Stop(station_m=1200.0, dwell_s=math.inf),))
-    assert coypub.read_document(path).stops[0].dwell_s == math.inf
+    assert coypub.read_document(path, readers=INSTALLED).stops[0].dwell_s == math.inf
 
 
 # N5: wording.
@@ -1071,7 +1071,7 @@ def test_a_sqlite_file_without_the_project_table_is_not_a_project(tmp_path):
     with pytest.raises(
         coypub.ProjectFileError, match=r"is not a COYPU Builder project file \(it has no project table\)"
     ):
-        coypub.read_document(path)
+        coypub.read_document(path, readers=INSTALLED)
 
 
 # N6: the event frame is the registered event, and the shared helpers are where the tests import them from.

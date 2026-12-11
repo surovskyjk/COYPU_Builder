@@ -16,19 +16,18 @@ import pytest
 import shapefile
 from pyproj import Transformer
 
-from coypu_builder.domain import context
-from coypu_builder.domain.context import GeometryType
-from coypu_builder.domain.crs import ProjectCRS
-from coypu_builder.domain.sources import ImportSettings, SourceKind
-from coypu_builder.io.project import store as project_store
-from coypu_builder.io.providers import cache as provider_cache
-from coypu_builder.io.sources import registry
-from coypu_builder.io.sources.runner import NO_CRS_WARNING_PREFIX, CrsRequired, inspect_source, run_import
-from coypu_builder.io.vector import osm_xml as osm_module
-from coypu_builder.io.vector import register_vector_readers
-from coypu_builder.io.vector import shapefile as shapefile_reader_module
-from coypu_builder.io.vector.osm_xml import OsmXmlReader
-from coypu_builder.io.vector.shapefile import ShapefileReader
+from coypu_document import store as project_store
+from coypu_io_gis.sources import registry
+from coypu_io_gis.sources.runner import NO_CRS_WARNING_PREFIX, CrsRequired, inspect_source, run_import
+from coypu_io_gis.vector import osm_xml as osm_module
+from coypu_io_gis.vector import register_vector_readers
+from coypu_io_gis.vector import shapefile as shapefile_reader_module
+from coypu_io_gis.vector.osm_xml import OsmXmlReader
+from coypu_io_gis.vector.shapefile import ShapefileReader
+from coypu_kernel.crs import ProjectCRS
+from coypu_model import context
+from coypu_model.context import GeometryType
+from coypu_model.sources import ImportSettings, SourceKind
 
 WGS84_PRJ = (
     'GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563]],'
@@ -50,7 +49,7 @@ def vector_readers(monkeypatch):
 def stores(monkeypatch, tmp_path):
     """Working stores and provider caches go to a temporary folder, never to the user's cache."""
     monkeypatch.setattr(project_store, "stores_root", lambda: tmp_path / "stores")
-    monkeypatch.setattr(provider_cache, "providers_cache_root", lambda: tmp_path / "provider-cache")
+    monkeypatch.setattr("coypu_document.locations.providers_cache_root", lambda: tmp_path / "provider-cache")
     yield
     project_store.drain_deletions(10)
 

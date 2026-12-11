@@ -2,6 +2,27 @@ version = 1
 revision = 3
 requires-python = "==3.13.*"
 
+[manifest]
+members = [
+    "coypu-builder",
+    "coypu-cli",
+    "coypu-design",
+    "coypu-document",
+    "coypu-engines",
+    "coypu-io-coypu",
+    "coypu-io-gis",
+    "coypu-io-ifc",
+    "coypu-io-landxml",
+    "coypu-io-mesh",
+    "coypu-kernel",
+    "coypu-kinematics",
+    "coypu-mcp",
+    "coypu-model",
+    "coypu-params",
+    "coypu-protocol",
+    "coypu-server",
+]
+
 [[package]]
 name = "affine"
 version = "3.0.1"
@@ -144,37 +165,38 @@ wheels = [
 ]
 
 [[package]]
-name = "coypu-builder-backend"
+name = "coypu-builder"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "coypu-cli" },
+    { name = "coypu-design" },
+    { name = "coypu-document" },
     { name = "coypu-engines" },
+    { name = "coypu-io-coypu" },
+    { name = "coypu-io-gis" },
+    { name = "coypu-io-ifc" },
+    { name = "coypu-io-landxml" },
+    { name = "coypu-io-mesh" },
+    { name = "coypu-kernel" },
+    { name = "coypu-kinematics" },
+    { name = "coypu-model" },
     { name = "coypu-params" },
-    { name = "msgspec" },
-    { name = "networkx" },
-    { name = "numpy" },
-    { name = "pyproj" },
-    { name = "scipy" },
-    { name = "websockets" },
+    { name = "coypu-protocol" },
+    { name = "coypu-server" },
 ]
 
 [package.optional-dependencies]
 gis = [
-    { name = "defusedxml" },
-    { name = "laspy", extra = ["lazrs"] },
-    { name = "owslib" },
-    { name = "pillow" },
-    { name = "pyshp" },
-    { name = "rasterio" },
-    { name = "requests" },
-    { name = "shapely" },
+    { name = "coypu-io-gis", extra = ["gis"] },
+    { name = "coypu-io-mesh", extra = ["gis"] },
+    { name = "coypu-server", extra = ["gis"] },
 ]
 ifc = [
-    { name = "ifcopenshell" },
+    { name = "coypu-io-ifc", extra = ["ifc"] },
 ]
 mcp = [
-    { name = "jsonschema" },
-    { name = "mcp" },
+    { name = "coypu-mcp" },
 ]
 
 [package.dev-dependencies]
@@ -186,25 +208,26 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "coypu-cli", editable = "packages/cli" },
+    { name = "coypu-design", editable = "packages/design" },
+    { name = "coypu-document", editable = "packages/document" },
     { name = "coypu-engines", editable = "packages/engines" },
+    { name = "coypu-io-coypu", editable = "packages/io-coypu" },
+    { name = "coypu-io-gis", editable = "packages/io-gis" },
+    { name = "coypu-io-gis", extras = ["gis"], marker = "extra == 'gis'", editable = "packages/io-gis" },
+    { name = "coypu-io-ifc", editable = "packages/io-ifc" },
+    { name = "coypu-io-ifc", extras = ["ifc"], marker = "extra == 'ifc'", editable = "packages/io-ifc" },
+    { name = "coypu-io-landxml", editable = "packages/io-landxml" },
+    { name = "coypu-io-mesh", editable = "packages/io-mesh" },
+    { name = "coypu-io-mesh", extras = ["gis"], marker = "extra == 'gis'", editable = "packages/io-mesh" },
+    { name = "coypu-kernel", editable = "packages/kernel" },
+    { name = "coypu-kinematics", editable = "packages/kinematics" },
+    { name = "coypu-mcp", marker = "extra == 'mcp'", editable = "packages/mcp" },
+    { name = "coypu-model", editable = "packages/model" },
     { name = "coypu-params", editable = "packages/params" },
-    { name = "defusedxml", marker = "extra == 'gis'", specifier = ">=0.7.1" },
-    { name = "ifcopenshell", marker = "extra == 'ifc'", specifier = ">=0.8" },
-    { name = "jsonschema", marker = "extra == 'mcp'", specifier = ">=4.23" },
-    { name = "laspy", extras = ["lazrs"], marker = "extra == 'gis'", specifier = ">=2.5" },
-    { name = "mcp", marker = "extra == 'mcp'", specifier = "==2.3.0" },
-    { name = "msgspec", specifier = ">=0.19" },
-    { name = "networkx", specifier = ">=3.4" },
-    { name = "numpy", specifier = ">=2.2" },
-    { name = "owslib", marker = "extra == 'gis'", specifier = ">=0.32" },
-    { name = "pillow", marker = "extra == 'gis'", specifier = ">=11" },
-    { name = "pyproj", specifier = ">=3.7" },
-    { name = "pyshp", marker = "extra == 'gis'", specifier = ">=3.1" },
-    { name = "rasterio", marker = "extra == 'gis'", specifier = ">=1.4" },
-    { name = "requests", marker = "extra == 'gis'", specifier = ">=2.32" },
-    { name = "scipy", specifier = ">=1.15" },
-    { name = "shapely", marker = "extra == 'gis'", specifier = ">=2.1" },
-    { name = "websockets", specifier = ">=14" },
+    { name = "coypu-protocol", editable = "packages/protocol" },
+    { name = "coypu-server", editable = "packages/server" },
+    { name = "coypu-server", extras = ["gis"], marker = "extra == 'gis'", editable = "packages/server" },
 ]
 provides-extras = ["gis", "ifc", "mcp"]
 
@@ -213,6 +236,71 @@ dev = [
     { name = "pytest", specifier = ">=8.3" },
     { name = "pytest-asyncio", specifier = ">=0.25" },
     { name = "ruff", specifier = ">=0.9" },
+]
+
+[[package]]
+name = "coypu-cli"
+version = "0.1.0"
+source = { editable = "packages/cli" }
+dependencies = [
+    { name = "coypu-io-coypu" },
+    { name = "coypu-io-gis" },
+    { name = "coypu-io-landxml" },
+    { name = "coypu-kernel" },
+    { name = "coypu-protocol" },
+    { name = "coypu-server" },
+    { name = "numpy" },
+    { name = "pyproj" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "coypu-io-coypu", editable = "packages/io-coypu" },
+    { name = "coypu-io-gis", editable = "packages/io-gis" },
+    { name = "coypu-io-landxml", editable = "packages/io-landxml" },
+    { name = "coypu-kernel", editable = "packages/kernel" },
+    { name = "coypu-protocol", editable = "packages/protocol" },
+    { name = "coypu-server", editable = "packages/server" },
+    { name = "numpy", specifier = ">=2.2" },
+    { name = "pyproj", specifier = ">=3.7" },
+]
+
+[[package]]
+name = "coypu-design"
+version = "0.1.0"
+source = { editable = "packages/design" }
+dependencies = [
+    { name = "coypu-kernel" },
+    { name = "numpy" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "coypu-kernel", editable = "packages/kernel" },
+    { name = "numpy", specifier = ">=2.2" },
+]
+
+[[package]]
+name = "coypu-document"
+version = "0.1.0"
+source = { editable = "packages/document" }
+dependencies = [
+    { name = "coypu-design" },
+    { name = "coypu-kernel" },
+    { name = "coypu-kinematics" },
+    { name = "coypu-model" },
+    { name = "coypu-protocol" },
+    { name = "numpy" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "coypu-design", editable = "packages/design" },
+    { name = "coypu-kernel", editable = "packages/kernel" },
+    { name = "coypu-kinematics", editable = "packages/kinematics" },
+    { name = "coypu-model", editable = "packages/model" },
+    { name = "coypu-protocol", editable = "packages/protocol" },
+    { name = "numpy", specifier = ">=2.2" },
 ]
 
 [[package]]
@@ -231,6 +319,208 @@ requires-dist = [
 ]
 
 [[package]]
+name = "coypu-io-coypu"
+version = "0.1.0"
+source = { editable = "packages/io-coypu" }
+dependencies = [
+    { name = "coypu-io-landxml" },
+    { name = "coypu-kernel" },
+    { name = "coypu-kinematics" },
+    { name = "numpy" },
+    { name = "scipy" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "coypu-io-landxml", editable = "packages/io-landxml" },
+    { name = "coypu-kernel", editable = "packages/kernel" },
+    { name = "coypu-kinematics", editable = "packages/kinematics" },
+    { name = "numpy", specifier = ">=2.2" },
+    { name = "scipy", specifier = ">=1.15" },
+]
+
+[[package]]
+name = "coypu-io-gis"
+version = "0.1.0"
+source = { editable = "packages/io-gis" }
+dependencies = [
+    { name = "coypu-design" },
+    { name = "coypu-document" },
+    { name = "coypu-io-landxml" },
+    { name = "coypu-io-mesh" },
+    { name = "coypu-kernel" },
+    { name = "coypu-kinematics" },
+    { name = "coypu-model" },
+    { name = "coypu-protocol" },
+    { name = "msgspec" },
+    { name = "numpy" },
+    { name = "pyproj" },
+]
+
+[package.optional-dependencies]
+gis = [
+    { name = "defusedxml" },
+    { name = "laspy", extra = ["lazrs"] },
+    { name = "owslib" },
+    { name = "pillow" },
+    { name = "pyshp" },
+    { name = "rasterio" },
+    { name = "requests" },
+    { name = "shapely" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "coypu-design", editable = "packages/design" },
+    { name = "coypu-document", editable = "packages/document" },
+    { name = "coypu-io-landxml", editable = "packages/io-landxml" },
+    { name = "coypu-io-mesh", editable = "packages/io-mesh" },
+    { name = "coypu-kernel", editable = "packages/kernel" },
+    { name = "coypu-kinematics", editable = "packages/kinematics" },
+    { name = "coypu-model", editable = "packages/model" },
+    { name = "coypu-protocol", editable = "packages/protocol" },
+    { name = "defusedxml", marker = "extra == 'gis'", specifier = ">=0.7.1" },
+    { name = "laspy", extras = ["lazrs"], marker = "extra == 'gis'", specifier = ">=2.5" },
+    { name = "msgspec", specifier = ">=0.19" },
+    { name = "numpy", specifier = ">=2.2" },
+    { name = "owslib", marker = "extra == 'gis'", specifier = ">=0.32" },
+    { name = "pillow", marker = "extra == 'gis'", specifier = ">=11" },
+    { name = "pyproj", specifier = ">=3.7" },
+    { name = "pyshp", marker = "extra == 'gis'", specifier = ">=3.1" },
+    { name = "rasterio", marker = "extra == 'gis'", specifier = ">=1.4" },
+    { name = "requests", marker = "extra == 'gis'", specifier = ">=2.32" },
+    { name = "shapely", marker = "extra == 'gis'", specifier = ">=2.1" },
+]
+provides-extras = ["gis"]
+
+[[package]]
+name = "coypu-io-ifc"
+version = "0.1.0"
+source = { editable = "packages/io-ifc" }
+
+[package.optional-dependencies]
+ifc = [
+    { name = "ifcopenshell" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "ifcopenshell", marker = "extra == 'ifc'", specifier = ">=0.8" }]
+provides-extras = ["ifc"]
+
+[[package]]
+name = "coypu-io-landxml"
+version = "0.1.0"
+source = { editable = "packages/io-landxml" }
+dependencies = [
+    { name = "coypu-kernel" },
+    { name = "numpy" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "coypu-kernel", editable = "packages/kernel" },
+    { name = "numpy", specifier = ">=2.2" },
+]
+
+[[package]]
+name = "coypu-io-mesh"
+version = "0.1.0"
+source = { editable = "packages/io-mesh" }
+dependencies = [
+    { name = "coypu-design" },
+    { name = "coypu-kernel" },
+    { name = "coypu-model" },
+    { name = "numpy" },
+]
+
+[package.optional-dependencies]
+gis = [
+    { name = "shapely" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "coypu-design", editable = "packages/design" },
+    { name = "coypu-kernel", editable = "packages/kernel" },
+    { name = "coypu-model", editable = "packages/model" },
+    { name = "numpy", specifier = ">=2.2" },
+    { name = "shapely", marker = "extra == 'gis'", specifier = ">=2.1" },
+]
+provides-extras = ["gis"]
+
+[[package]]
+name = "coypu-kernel"
+version = "0.1.0"
+source = { editable = "packages/kernel" }
+dependencies = [
+    { name = "numpy" },
+    { name = "pyproj" },
+    { name = "scipy" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "numpy", specifier = ">=2.2" },
+    { name = "pyproj", specifier = ">=3.7" },
+    { name = "scipy", specifier = ">=1.15" },
+]
+
+[[package]]
+name = "coypu-kinematics"
+version = "0.1.0"
+source = { editable = "packages/kinematics" }
+dependencies = [
+    { name = "coypu-kernel" },
+    { name = "numpy" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "coypu-kernel", editable = "packages/kernel" },
+    { name = "numpy", specifier = ">=2.2" },
+]
+
+[[package]]
+name = "coypu-mcp"
+version = "0.1.0"
+source = { editable = "packages/mcp" }
+dependencies = [
+    { name = "anyio" },
+    { name = "coypu-protocol" },
+    { name = "jsonschema" },
+    { name = "mcp" },
+    { name = "msgspec" },
+    { name = "websockets" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "anyio", specifier = ">=4" },
+    { name = "coypu-protocol", editable = "packages/protocol" },
+    { name = "jsonschema", specifier = ">=4.23" },
+    { name = "mcp", specifier = "==2.3.0" },
+    { name = "msgspec", specifier = ">=0.19" },
+    { name = "websockets", specifier = ">=14" },
+]
+
+[[package]]
+name = "coypu-model"
+version = "0.1.0"
+source = { editable = "packages/model" }
+dependencies = [
+    { name = "coypu-kernel" },
+    { name = "networkx" },
+    { name = "numpy" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "coypu-kernel", editable = "packages/kernel" },
+    { name = "networkx", specifier = ">=3.4" },
+    { name = "numpy", specifier = ">=2.2" },
+]
+
+[[package]]
 name = "coypu-params"
 version = "0.1.0"
 source = { editable = "packages/params" }
@@ -244,6 +534,69 @@ requires-dist = [
     { name = "jsonschema", specifier = ">=4.23" },
     { name = "ruamel-yaml", specifier = ">=0.19,<0.20" },
 ]
+
+[[package]]
+name = "coypu-protocol"
+version = "0.1.0"
+source = { editable = "packages/protocol" }
+dependencies = [
+    { name = "coypu-model" },
+    { name = "msgspec" },
+    { name = "numpy" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "coypu-model", editable = "packages/model" },
+    { name = "msgspec", specifier = ">=0.19" },
+    { name = "numpy", specifier = ">=2.2" },
+]
+
+[[package]]
+name = "coypu-server"
+version = "0.1.0"
+source = { editable = "packages/server" }
+dependencies = [
+    { name = "coypu-design" },
+    { name = "coypu-document" },
+    { name = "coypu-io-coypu" },
+    { name = "coypu-io-gis" },
+    { name = "coypu-io-landxml" },
+    { name = "coypu-io-mesh" },
+    { name = "coypu-kernel" },
+    { name = "coypu-kinematics" },
+    { name = "coypu-model" },
+    { name = "coypu-protocol" },
+    { name = "msgspec" },
+    { name = "numpy" },
+    { name = "pyproj" },
+    { name = "websockets" },
+]
+
+[package.optional-dependencies]
+gis = [
+    { name = "shapely" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "coypu-design", editable = "packages/design" },
+    { name = "coypu-document", editable = "packages/document" },
+    { name = "coypu-io-coypu", editable = "packages/io-coypu" },
+    { name = "coypu-io-gis", editable = "packages/io-gis" },
+    { name = "coypu-io-landxml", editable = "packages/io-landxml" },
+    { name = "coypu-io-mesh", editable = "packages/io-mesh" },
+    { name = "coypu-kernel", editable = "packages/kernel" },
+    { name = "coypu-kinematics", editable = "packages/kinematics" },
+    { name = "coypu-model", editable = "packages/model" },
+    { name = "coypu-protocol", editable = "packages/protocol" },
+    { name = "msgspec", specifier = ">=0.19" },
+    { name = "numpy", specifier = ">=2.2" },
+    { name = "pyproj", specifier = ">=3.7" },
+    { name = "shapely", marker = "extra == 'gis'", specifier = ">=2.1" },
+    { name = "websockets", specifier = ">=14" },
+]
+provides-extras = ["gis"]
 
 [[package]]
 name = "cryptography"

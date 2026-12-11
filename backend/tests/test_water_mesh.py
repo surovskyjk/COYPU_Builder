@@ -1,4 +1,5 @@
-"""T-153: water as baked meshes (`io/mesh/water.py`): flat areas at their shore level, watercourse ribbons
+"""T-153: water as baked meshes (`coypu_io_mesh/water.py`): flat areas at their shore level, watercourse
+ribbons
 on the ground, the fallbacks, the deadline and the crafted bounds. Synthetic terrain and features only.
 
 The tile is (0, 0) with the base point at (0, 0, 100), so a position's x is its easting and its z is minus its
@@ -15,26 +16,15 @@ import numpy as np
 import pytest
 import shapely
 
-from coypu_builder.domain.context import ContextFeature, GeometryType
-from coypu_builder.domain.crs import BasePoint
-from coypu_builder.domain.sources import SourceKind
-from coypu_builder.domain.terrain_surface import TerrainStack
-from coypu_builder.domain.water import (
-    MAX_RIBBON_SAMPLES,
-    MAX_SHORE_SAMPLES,
-    MITRE_LIMIT,
-    WATER_LIFT_M,
-    ribbon_line,
-)
-from coypu_builder.io.mesh import water as water_mesh
-from coypu_builder.io.mesh.context_mesh import MESH_BUILDERS, DrapedFeature, MeshBakeTimeout
-from coypu_builder.io.mesh.water import (
-    MAX_LINE_PARTS,
-    MAX_TILE_RIBBON_SAMPLES,
-    SAMPLE_CHUNK,
-    build_water,
-)
-from coypu_builder.server.context import mesh_context
+from coypu_io_mesh import water as water_mesh
+from coypu_io_mesh.context_mesh import MESH_BUILDERS, DrapedFeature, MeshBakeTimeout
+from coypu_io_mesh.water import MAX_LINE_PARTS, MAX_TILE_RIBBON_SAMPLES, SAMPLE_CHUNK, build_water
+from coypu_kernel.crs import BasePoint
+from coypu_kernel.terrain_surface import TerrainStack
+from coypu_model.context import ContextFeature, GeometryType
+from coypu_model.sources import SourceKind
+from coypu_model.water import MAX_RIBBON_SAMPLES, MAX_SHORE_SAMPLES, MITRE_LIMIT, WATER_LIFT_M, ribbon_line
+from coypu_server.context import mesh_context
 from mesh_fixtures import _circle, _star
 
 BASE = BasePoint(0.0, 0.0, 100.0)

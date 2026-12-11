@@ -14,8 +14,9 @@ import time
 from fractions import Fraction
 from pathlib import Path
 
-import coypu_params
 import pytest
+
+import coypu_params
 from coypu_params import Expr, Quantity, compile_expr
 from coypu_params.errors import (
     ExpressionDimensionError,

@@ -1,0 +1,3856 @@
+"""Method dispatch: envelope params → domain calls → result fields + wire blobs (ADR 0003)."""
+
+from __future__ import annotations
+
+import asyncio
+import hmac
+import json
+import math
+import secrets
+import sqlite3
+import struct
+import time
+import unicodedata
+from collections.abc import Awaitable, Callable, Mapping, Sequence
+from dataclasses import replace
+from functools import partial
+from pathlib import Path
+from typing import Any
+from uuid import uuid4
+
+import msgspec
+import numpy as np
+from pyproj.exceptions import ProjError
+
+from coypu_design.earthworks import (
+    FLAG_NO_GROUND,
+    FormationTemplate,
+    GroundProfile,
+    check_work_budget,
+    ground_profile,
+    section_line,
+    station_grid,
+)
+from coypu_document import cache as provider_cache
+from coypu_document import coypub
+from coypu_document import store as project_store
+from coypu_document.store import (
+    ProjectStore,
+    StoredFile,
+    base_name,
+    member_suffix,
+    oversize,
+    quoted,
+    staged_from_files,
+    unsafe_reason,
+)
+from coypu_io_coypu.archive import MAP_BACK_WARNING_PREFIX, CoypuLine, CoypuProject, read_coypu
+from coypu_io_coypu.catalogue.vehicles import Catalogue, load_catalogue, resolve
+from coypu_io_coypu.geometry import (
+    FALLBACK_WARNING,
+    GATE_SEVERAL_ALIGNMENTS,
+    optimised_alignment,
+    simulated_stops_warning,
+)
+from coypu_io_coypu.kinematics_csv import read_kinematics_csv, read_stops_csv
+from coypu_io_coypu.vehicles import dynamics_from_coypu, merge_dynamics
+from coypu_io_gis import crs_search
+from coypu_io_gis.catalogue import INSTALLED
+from coypu_io_gis.envelope import (
+    EnvelopeOptions,
+    GisExtraMissing,
+    check_overwrite,
+    default_epsg,
+    export_corridor_envelope,
+    validate_output_crs,
+)
+from coypu_io_gis.imagery import layer_for_payload, register_imagery_readers
+from coypu_io_gis.imagery.cuzk_wmts import tile_report
+from coypu_io_gis.imagery.mesh_tiles import ImageryTile, compose_tile, height_range
+from coypu_io_gis.providers import is_snapshot, provider_known, provider_reader, register_builtin_providers
+from coypu_io_gis.sources.hints import ProductHints, product_hints
+from coypu_io_gis.sources.registry import PROVIDER_ID_FORM, InspectReport, plugin_report
+from coypu_io_gis.sources.registry import providers as registered_providers
+from coypu_io_gis.sources.registry import readers as registered_readers
+from coypu_io_gis.sources.runner import (
+    UNKNOWN_LICENCE,
+    CrsRequired,
+    HeightAt,
+    ImportOutcome,
+    NoAlignments,
+    ReaderFailure,
+    UnknownAlignment,
+    changes_of,
+    clip_polygon,
+    find_provider,
+    inspect_provider,
+    inspect_source,
+    pin_provider_source,
+    run_import,
+    run_provider_import,
+    run_snapshot_import,
+)
+from coypu_io_gis.terrain import register_builtin_readers
+from coypu_io_gis.vector import register_vector_readers
+from coypu_io_landxml.reader import LandXmlAlignment, read_landxml, to_alignment
+from coypu_io_mesh import buildings as mesh_buildings  # noqa: F401 (registers the BUILDINGS builder)
+from coypu_io_mesh import vegetation as mesh_vegetation  # noqa: F401 (registers the VEGETATION builder)
+from coypu_io_mesh import water as mesh_water  # noqa: F401 (registers the WATER builder)
+from coypu_io_mesh.context_mesh import MESH_BUILDERS, MeshBakeTimeout
+from coypu_io_mesh.terrain_tiles import (
+    TerrainTile,
+    bake_tile,
+    check_level,
+    tile_bounds,
+    tile_edge,
+    tiles_for_coverage,
+)
+from coypu_io_mesh.track import bake_track_mesh
+from coypu_kernel import __version__
+from coypu_kernel.crs import BasePoint, ProjectCRS, basis_to_godot, points_to_godot, quaternion_from_matrix
+from coypu_kernel.geometry.alignment import Alignment
+from coypu_kernel.geometry.cant import RotationPivot
+from coypu_kernel.imagery import ImageryLayer, bounds_meet
+from coypu_kernel.sampling import bake_frame_table
+from coypu_kernel.terrain import TerrainGrid, TerrainPoints, TerrainTin
+from coypu_kernel.terrain_surface import (
+    StackSource,
+    TerrainStack,
+    precedence_key,
+    source_resolution_m,
+    stack_from_sources,
+    surface_for_source,
+)
+from coypu_kinematics.run import Stop
+from coypu_kinematics.table import StopTime, bake_run_table
+from coypu_kinematics.trainset_def import Trainset
+from coypu_kinematics.vehicle import CarSpec, TractionBand, VehicleDynamics, VehicleSpec
+from coypu_model.context import CONTEXT_KINDS, NOTE_MAX, ContextFeature, ObjectOverride, refused_character
+from coypu_model.sources import (
+    Anchor,
+    BBoxClip,
+    ChangedObject,
+    ChangeReport,
+    CorridorClip,
+    FileOrigin,
+    ImportSettings,
+    ProviderOrigin,
+    SourceKind,
+)
+from coypu_protocol import PROTOCOL_VERSION
+from coypu_protocol.codec import encode_frame, frame_size
+from coypu_protocol.messages import (
+    AlignmentEnvelopeParams,
+    AlignmentEnvelopeResult,
+    AlignmentFrameTableParams,
+    AlignmentFrameTableResult,
+    AlignmentSummary,
+    AlignmentTrackMeshParams,
+    AlignmentTrackMeshResult,
+    AlignmentUpdateParams,
+    BasePointDTO,
+    BBoxClipDTO,
+    CarSpecDTO,
+    CatalogueVehiclesResult,
+    ChangedObjectDTO,
+    ChangeReportWire,
+    ContextFeatureInfo,
+    ContextMeshParams,
+    ContextMeshResult,
+    ContextOverrideDTO,
+    ContextOverrideParams,
+    ContextOverrideResult,
+    ContextOverridesParams,
+    ContextOverridesResult,
+    ContextTileInfo,
+    ContextTileParams,
+    ContextTileResult,
+    ContextTilesParams,
+    ContextTilesResult,
+    CorridorClipDTO,
+    CoypuLineDTO,
+    CrsSearchEntryDTO,
+    CrsSearchParams,
+    CrsSearchResult,
+    Envelope,
+    ErrorCode,
+    FileOriginDTO,
+    FormationTemplateDTO,
+    GroundProfileParams,
+    GroundProfileResult,
+    ImageryTileInfo,
+    ImageryTileParams,
+    ImageryTileResult,
+    ImageryTilesParams,
+    ImageryTilesResult,
+    ImportCoypuParams,
+    ImportCoypuResult,
+    ImportFormatProviderDTO,
+    ImportFormatReaderDTO,
+    ImportFormatsResult,
+    ImportInspectParams,
+    ImportInspectResult,
+    ImportKinematicsParams,
+    ImportKinematicsResult,
+    ImportLandxmlParams,
+    ImportLandxmlResult,
+    ImportRunParams,
+    ImportRunResult,
+    ImportSettingsDTO,
+    InstanceSetInfo,
+    MeshSurfaceInfo,
+    ObjectRecordDTO,
+    PluginInfoDTO,
+    PluginsListResult,
+    ProjectInfoResult,
+    ProjectNewParams,
+    ProjectOpenParams,
+    ProjectSaveParams,
+    ProjectStateEvent,
+    ProviderOriginDTO,
+    RunGetParams,
+    RunGetResult,
+    RunListResult,
+    RunSummary,
+    SessionHelloParams,
+    SessionHelloResult,
+    SessionPingParams,
+    SessionPingResult,
+    SourceChangesParams,
+    SourceChangesResult,
+    SourceDatasetDTO,
+    SourceGetParams,
+    SourceListResult,
+    SourceRemoveParams,
+    SourceRemoveResult,
+    SourceSummary,
+    SourceUpdateParams,
+    StopDTO,
+    TerrainTileInfo,
+    TerrainTileParams,
+    TerrainTileResult,
+    TerrainTilesParams,
+    TerrainTilesResult,
+    TrackMeshChunkInfo,
+    TractionBandDTO,
+    TrainsetCreateParams,
+    TrainsetDTO,
+    TrainsetGetParams,
+    TrainsetSummary,
+    VehicleDynamicsDTO,
+    VehicleSpecDTO,
+    ViewCaptureParams,
+    ViewCaptureRequestedEvent,
+    ViewCaptureResult,
+    ViewCaptureResultParams,
+)
+from coypu_server.context import (
+    ALIGNMENT_KINDS,
+    INDEX_OFF_LOOP_FEATURES,
+    MAX_FRAME_BYTES,
+    MESH_BAKE_DEADLINE_S,
+    BakedMesh,
+    ContextIndex,
+    ContextItem,
+    DrapedTile,
+    MeshRefusal,
+    alignment_token,
+    build_index,
+    drape_features,
+    drape_tile,
+    listed_digest,
+    mesh_bytes_estimate,
+    mesh_context,
+)
+from coypu_server.session import (
+    AlignmentEntry,
+    ContextCache,
+    ImageryCache,
+    PendingCapture,
+    ProjectState,
+    RunEntry,
+    Session,
+    SourceEntry,
+    SourceWarning,
+    TerrainCache,
+    next_generation,
+)
+
+register_builtin_readers()
+register_vector_readers()
+register_imagery_readers()
+register_builtin_providers()
+
+HandlerResult = tuple[dict[str, Any], dict[str, np.ndarray]]
+# A handler is a plain function, or a coroutine function for work that must not block the event loop: the
+# server runs those as tasks (ADR 0003, long calls never block the event loop).
+Handler = Callable[[Session, "dict[str, Any] | None"], "HandlerResult | Awaitable[HandlerResult]"]
+
+
+class ProtocolError(Exception):
+    def __init__(self, code: ErrorCode, message: str):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+async def _offload[T](session: Session, fn: Callable[..., T], *args: Any) -> T:
+    """Run blocking `fn` in a worker thread so the event loop keeps answering pings (ADR 0003 addendum), with
+    at most `MAX_EXECUTING` such threads per connection."""
+    async with session.gate:
+        return await asyncio.to_thread(fn, *args)
+
+
+def _convert(params: dict[str, Any] | None, kind: type) -> Any:
+    try:
+        return msgspec.convert(params or {}, type=kind)
+    except msgspec.ValidationError as exc:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
+    except (SystemError, OverflowError) as exc:  # msgspec refuses an integer too large for a float (F13)
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "a number is out of range") from exc
+
+
+def _require_hello(session: Session) -> None:
+    if not session.hello_received:
+        raise ProtocolError(ErrorCode.NO_SESSION, "session.hello must be sent first")
+
+
+def _require_project(session: Session) -> ProjectState:
+    _require_hello(session)
+    if session.project is None:
+        raise ProtocolError(ErrorCode.NO_PROJECT, "no project open; call project.new first")
+    return session.project
+
+
+def _crs_str(crs: ProjectCRS | None) -> str | None:
+    if crs is None:
+        return None
+    epsg = crs.epsg
+    return f"EPSG:{epsg}" if epsg is not None else crs.name
+
+
+def _base_point_dto(base: BasePoint | None) -> BasePointDTO | None:
+    return BasePointDTO(base.easting, base.northing, base.height) if base is not None else None
+
+
+def _alignment_summary(alignment_id: str, entry: AlignmentEntry) -> AlignmentSummary:
+    return AlignmentSummary(
+        alignment_id=alignment_id,
+        name=entry.alignment.name,
+        mode=entry.alignment.mode.value,
+        station_start=entry.alignment.station_start,
+        station_end=entry.alignment.station_end,
+        length=entry.alignment.length,
+        warnings=entry.warnings,
+        profile_idealised=entry.profile_idealised,
+    )
+
+
+def _project_info(project: ProjectState, epoch: int) -> ProjectInfoResult:
+    summaries = tuple(
+        _alignment_summary(alignment_id, entry) for alignment_id, entry in project.alignments.items()
+    )
+    return ProjectInfoResult(
+        project_id=project.project_id,
+        crs=_crs_str(project.crs),
+        base_point=_base_point_dto(project.base_point),
+        epoch=epoch,
+        alignments=summaries,
+        name=project.name,
+        path=project.path,
+        dirty=project.dirty,
+        warnings=(*project.open_warnings, *_opened_warnings(project.sources)),
+    )
+
+
+def _token_matches(expected: str, supplied: str) -> bool:
+    """Constant-time comparison; an empty expected token matches nothing, so it never disables the check."""
+    if not expected:
+        return False
+    return hmac.compare_digest(expected.encode("utf-8"), supplied.encode("utf-8"))
+
+
+SESSION_ROLES = ("", "app")
+SESSION_JOINS = ("", "app")
+SESSION_SCOPES = ("full", "read")
+
+
+def parse_session_hello(params: dict[str, Any] | None) -> SessionHelloParams:
+    """The hello's params, checked: the shape, the values of `role`, `join` and `scope`, and the pairs that
+    cannot be combined (T-146, Part C). A refusal here is `E_BAD_PARAMS`, before the token is looked at."""
+    req = _convert(params, SessionHelloParams)
+    if req.role not in SESSION_ROLES:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"role must be '' or 'app', got '{req.role}'")
+    if req.join not in SESSION_JOINS:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"join must be '' or 'app', got '{req.join}'")
+    if req.scope not in SESSION_SCOPES:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"scope must be 'full' or 'read', got '{req.scope}'")
+    if req.role and req.join:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "role and join cannot both be given")
+    if req.role == "app" and req.scope != "full":
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "the app connection is always full scope")
+    return req
+
+
+def check_session_token(expected_token: str | None, supplied: str) -> None:
+    """Refuses a hello whose token is not the server's (`E_UNAUTHORIZED`). `None` is the test-only
+    no-token mode."""
+    if expected_token is not None and not _token_matches(expected_token, supplied):
+        raise ProtocolError(ErrorCode.UNAUTHORIZED, "unauthorized")
+
+
+def session_hello_result(session: Session, req: SessionHelloParams) -> dict[str, Any]:
+    """A hello that has passed its checks: the session is ready for this connection. The result says whether
+    the connection shares the app's session and with what scope."""
+    session.hello_received = True
+    result = SessionHelloResult(
+        session_id=session.session_id,
+        protocol_version=PROTOCOL_VERSION,
+        server_version=__version__,
+        joined=req.join == "app",
+        scope=req.scope,
+    )
+    return msgspec.to_builtins(result)
+
+
+def handle_session_hello(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """The hello of a connection bound to `session`: the token, then the session is ready."""
+    req = parse_session_hello(params)
+    check_session_token(session.expected_token, req.token)
+    return session_hello_result(session, req), {}
+
+
+def handle_session_ping(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    _require_hello(session)
+    req = _convert(params, SessionPingParams)
+    result = SessionPingResult(client_time_ms=req.client_time_ms, server_time_ms=time.time_ns() // 1_000_000)
+    return msgspec.to_builtins(result), {}
+
+
+def _unpin_provider_source(source_id: str, entry: SourceEntry) -> None:
+    """Unpin, in its provider's cache, the file of one provider source (T-133)."""
+    origin = entry.dataset.origin
+    if isinstance(origin, ProviderOrigin):
+        try:
+            cache_dir = provider_cache.provider_cache_dir(origin.provider_id)
+        except ValueError:
+            return  # an unusable id never had a cache folder, so nothing is pinned under it
+        provider_cache.ProviderCache(cache_dir).unpin(source_id)
+
+
+def release_provider_pins(project: ProjectState | None) -> None:
+    """Unpin, in the provider caches, the files of every provider source of `project` (T-133).
+    A replaced or closed project keeps none of them: the cache may then evict those files again."""
+    if project is None:
+        return
+    for source_id, entry in project.sources.items():
+        _unpin_provider_source(source_id, entry)
+
+
+def release_project(project: ProjectState | None) -> None:
+    """Everything a closed project keeps outside the session: its provider pins, and its working store of
+    imported files (T-145, A2).
+    Never raises."""
+    release_provider_pins(project)
+    if project is not None and project.store is not None:
+        project.store.discard()
+        project.store = None
+
+
+def _replace_project(session: Session, project: ProjectState, pinned: tuple[ImportOutcome, ...] = ()) -> None:
+    """Put `project` in place of the session's project (review decision 10).
+
+    The old project's pins are released first, then the new project's sources are pinned, then the new
+    project is assigned, and the old store is discarded last.
+    An exception between these steps cannot leave the old project without its store, and source ids repeat
+    across Save As copies, so the old pins go before the new ones."""
+    old = session.project
+    release_provider_pins(old)
+    for outcome in pinned:
+        pin_provider_source(outcome)  # on the event loop: a connection that closed mid-open pins nothing
+    session.project = project
+    if old is not None and old.store is not None:
+        old.store.discard()
+        old.store = None
+
+
+def handle_project_new(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    _require_hello(session)
+    req = _convert(params, ProjectNewParams)
+    crs = ProjectCRS(req.crs) if req.crs else None
+    base = (
+        BasePoint(req.base_point.easting, req.base_point.northing, req.base_point.height)
+        if req.base_point is not None
+        else None
+    )
+    _replace_project(session, ProjectState(project_id=str(uuid4()), crs=crs, base_point=base))
+    return _replaced(session)
+
+
+def _replaced(session: Session) -> HandlerResult:
+    """The reply of a request that replaced the session's project (F72). The handler raises the epoch on its
+    success path, because the reply carries it: a request that fails before this point raises nothing."""
+    session.epoch += 1
+    return msgspec.to_builtins(_project_info(session.project, session.epoch)), {}
+
+
+def handle_project_get(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = _require_project(session)
+    return msgspec.to_builtins(_project_info(project, session.epoch)), {}
+
+
+# --- the project file (T-145, Part A1): save, open and the dirty flag ------------------------------------
+
+UNMARKED_METHODS = frozenset({"session.hello", "project.new", "project.open", "project.save"})
+"""Mutating methods that leave the project clean: the hello changes only the session, and the other three
+replace the project or save it."""
+
+SOURCE_UNAVAILABLE_WARNING = "'{name}': its files are not in this project file"
+_NO_FILES = "its files are not in this project file"  # the reason a source with no files shows (T-156 A2)
+UNKNOWN_PROVIDER_REASON = "made by a newer version: the provider '{provider}' is unknown"
+UNKNOWN_PROVIDER_ANY_REASON = "made by a newer version: an unknown provider"  # an id in no provider-id form
+_PROVIDER_ID_FORM = PROVIDER_ID_FORM  # the form the registry and the project reader share
+CACHED_TOO_LARGE_REASON = "its data in the download cache is larger than a source may hold"
+LEGACY_REASON = "saved before its data was kept in the project; re-import it to fetch and keep its data"
+LEGACY_WARNING = (
+    "'{name}' was saved before its data was kept in the project; it was read from the download cache and is "
+    "kept from the next save"
+)
+"""A snapshot saved before its bodies were kept, read from the cache: it stays changed until saved."""
+FORMAT_MISMATCH_REASON = "the project file names another reader for this source"
+KEPT_AS_READ_WARNING = (
+    "'{name}' is not available, so it was saved as it was read: its records, origin and any bodies are kept; "
+    "re-import or remove it"
+)
+"""The one warning a save gives for an unavailable source it wrote back as it was read (T-156 A2, fix 2)."""
+NOT_AVAILABLE_WARNING = "'{name}' is not available: {reason}"
+REASON_LIMIT = 300  # a reason given on open is at most this many characters (re-review item 2)
+REREAD_DIFFERS_WARNING = (
+    "'{name}': the reader now reads {count} objects differently than when it was imported"
+)
+"""Warnings a session raises on open (A2 decision 6). They are never saved, so each open raises them again."""
+CHANGED_ON_OPEN_WARNING = (
+    "'{name}' was read differently by this version: {added} added, {changed} changed, {removed} removed. "
+    "See its changes in the Layers panel."
+)
+"""The warning an open raises for a context file it read differently (T-156). Never saved, like the others."""
+UNKNOWN_OVERRIDE_WARNING = (
+    "a context override of object '{object_id}' names no object of '{name}' and is dropped"
+)
+
+
+def mark_dirty(session: Session, method: str) -> None:
+    """Called after a successful mutating method: the project now differs from its file."""
+    if method not in UNMARKED_METHODS and session.project is not None:
+        session.project.dirty = True
+
+
+def content_snapshot(session: Session) -> tuple | None:
+    """The project's contents as the objects that hold them.
+    A change replaces an object, so comparing the objects with `is` finds it.
+    `source.update` and `alignment.update` are the exception (T-157): they change an entry in place, so the
+    snapshot cannot see them. Both check every field before the first assignment, so a refused call changes
+    nothing and needs no dirty check after it. See `mark_dirty_after_failure`."""
+    project = session.project
+    if project is None:
+        return None
+    return (
+        dict(project.alignments),
+        dict(project.runs),
+        dict(project.trainsets),
+        project.stops,
+        dict(project.sources),
+        project.crs,
+        project.base_point,
+    )
+
+
+def mark_dirty_after_failure(session: Session, method: str, before: tuple | None) -> bool:
+    """A mutating method that failed marks the project dirty only if its contents changed before it failed.
+    Returns whether the contents changed, so the failure path can raise the session's revision (F70)."""
+    if method in UNMARKED_METHODS or before is None or session.project is None:
+        return False
+    for old, new in zip(before, content_snapshot(session) or (), strict=True):
+        if isinstance(old, dict):
+            if old.keys() != new.keys() or any(old[key] is not new[key] for key in old):
+                session.project.dirty = True
+                return True
+        elif old is not new:
+            session.project.dirty = True
+            return True
+    return False
+
+
+def project_state_key(session: Session) -> tuple | None:
+    """What the `project.state` event reports: it changes when the project is replaced, renamed, moved or
+    dirtied, and when a completed request raises the session's revision (F70) or its epoch (F72), so each
+    completed change is announced."""
+    project = session.project
+    if project is None:
+        return None
+    return (session.revision, session.epoch, project.project_id, project.name, project.path, project.dirty)
+
+
+def project_state_event(
+    project: ProjectState, *, revision: int, epoch: int, by_you: bool
+) -> ProjectStateEvent:
+    return ProjectStateEvent(
+        project_id=project.project_id,
+        name=project.name,
+        path=project.path,
+        dirty=project.dirty,
+        revision=revision,
+        epoch=epoch,
+        by_you=by_you,
+    )
+
+
+def _project_file_path(raw: str, *, suffix_rule: bool = True) -> Path:
+    """A save target: absolute and outside the repository (`_checked_output_path`), in a folder that exists
+    and is not itself the file.
+    `suffix_rule` asks for the `.coypub` name too; a save to the stored path does not, but every other check
+    applies to it."""
+    path = _checked_output_path(raw)
+    if suffix_rule and path.suffix.lower() != coypub.SUFFIX:
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS, f"the project file must end in {coypub.SUFFIX}, got '{path.name}'"
+        )
+    if path.is_dir():
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"'{path}' is a folder; give a file name")
+    if not path.parent.is_dir():
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"no such folder: {path.parent}")
+    return path
+
+
+def _document_of(project: ProjectState, name: str) -> coypub.ProjectDocument:
+    """A snapshot of the project for the writer, taken on the event loop: the domain values are frozen, so
+    copying the dicts is enough."""
+    return coypub.ProjectDocument(
+        project_id=project.project_id,
+        name=name,
+        created_at=project.created_at,
+        saved_at=project.saved_at,
+        crs=project.crs,
+        base_point=project.base_point,
+        alignments={
+            alignment_id: coypub.StoredAlignment(entry.alignment, entry.warnings, entry.profile_idealised)
+            for alignment_id, entry in project.alignments.items()
+        },
+        runs={
+            run_id: coypub.StoredRun(entry.run, entry.source, entry.alignment_id, entry.trainset_id)
+            for run_id, entry in project.runs.items()
+        },
+        trainsets=dict(project.trainsets),
+        stops=project.stops,
+        sources={
+            source_id: coypub.StoredSource(
+                entry.dataset,
+                _saved_warnings(entry),
+                entry.resolution_m,
+                entry.files,
+                entry.shown,
+                entry.changes,
+                # a time the reader would refuse is saved as null (fix round 4)
+                entry.fetched_at,  # the writer keeps only a time the reader accepts, else null (round 5)
+                as_read=not entry.available,  # an unavailable source is saved as it was read (fix round 2)
+            )
+            for source_id, entry in project.sources.items()
+        },
+        overrides={
+            object_id: override
+            for entry in project.sources.values()
+            for object_id, override in entry.overrides.items()
+        },
+    )
+
+
+def _saved_warnings(entry: SourceEntry) -> tuple[str, ...]:
+    """The warnings a file keeps: those of the source's import.
+    What this session raised on open is not saved (A2 decision 6)."""
+    if not entry.raised_on_open:
+        return entry.warnings
+    return entry.warnings[: len(entry.warnings) - len(entry.raised_on_open)]
+
+
+def _regenerated(warning: str, name: str) -> bool:
+    """A warning an open raises again, so a file from an earlier version does not keep it."""
+    return (
+        warning == SOURCE_UNAVAILABLE_WARNING.format(name=name)
+        or warning.startswith(f"'{name}' is not available: ")
+        or warning.startswith(f"'{name}' opened from the cache")
+        or warning.startswith(f"'{name}' was saved before its data was kept")
+        or warning.startswith(f"'{name}': the reader now reads ")
+        or warning.startswith(f"'{name}' was read differently by this version: ")
+    )
+
+
+def _failure_reason(exc: BaseException, store: ProjectStore) -> str:
+    """Why a source is not available, as a plain sentence.
+
+    An OS error's text can name a folder, so its errno text stands in for it.
+    Every working copy's path in the text is replaced by the name its file was imported with, so no folder of
+    the user's machine reaches a warning (review decision 9)."""
+    text = exc.strerror if isinstance(exc, OSError) and exc.strerror else str(exc) or type(exc).__name__
+    printable = "".join(character for character in text if character.isprintable())
+    return store.scrub(printable)[:REASON_LIMIT]  # a reason is bounded, so crafted text cannot fill a warning
+
+
+def _unavailable(stored: coypub.StoredSource, kept: tuple[str, ...], notice: str, reason: str) -> SourceEntry:
+    """A source that opens without its payloads. It is kept on the next save, and left out of the stacks.
+    `reason` is the plain-words reason the summary shows (T-156 A2)."""
+    return SourceEntry(
+        dataset=stored.dataset,
+        payloads={},
+        warnings=(*kept, notice),
+        coverage=None,
+        resolution_m=stored.resolution_m,
+        available=False,
+        files=stored.files,
+        raised_on_open=(notice,),
+        shown=stored.shown,
+        fetched_at=stored.fetched_at,
+        unavailable_reason=reason,
+    )
+
+
+def _is_snapshot(provider_id: str) -> bool:
+    """Whether a provider's source embeds its bodies (T-156 A2). A provider id no registered provider holds is
+    not a snapshot: its source opens unavailable with the reason that it is unknown (fix round 2)."""
+    try:
+        return is_snapshot(find_provider(provider_id))
+    except ValueError:
+        return False
+
+
+_FROM_CACHE_WARNING = "'{name}' opened from the cache; the service could not be reached."
+
+
+def _reopen_source(
+    stored: coypub.StoredSource,
+    alignments: dict[str, Alignment],
+    crs: ProjectCRS | None,
+    store: ProjectStore,
+    memo: dict[str, StoredFile],
+) -> tuple[SourceEntry, ImportOutcome | None]:
+    """Blocking: one source of an opened file.
+
+    The reader runs again on the extracted copies (or the provider re-runs from its query), with the recorded
+    settings, clip and licence.
+    It reconciles on the recorded objects, so their GUIDs stay.
+    A failure leaves the source unavailable with its record, and the file still opens."""
+    dataset = stored.dataset
+    name = quoted(dataset.name)  # a name read from the file is shown at most 80 characters (re-review item 5)
+    kept = tuple(w for w in stored.warnings if not _regenerated(w, name))
+    origin = dataset.origin
+    if isinstance(origin, ProviderOrigin) and not provider_known(origin.provider_id):
+        # a project from a newer build: its source is kept, unavailable, and is not read as a snapshot (fix 2)
+        if _PROVIDER_ID_FORM.fullmatch(origin.provider_id):
+            reason = UNKNOWN_PROVIDER_REASON.format(provider=origin.provider_id)
+        else:  # an id the file wrote in another form is not shown
+            reason = UNKNOWN_PROVIDER_ANY_REASON
+        return _unavailable(
+            stored, kept, NOT_AVAILABLE_WARNING.format(name=name, reason=reason), reason
+        ), None
+    snapshot = isinstance(origin, ProviderOrigin) and _is_snapshot(origin.provider_id)
+    if isinstance(origin, FileOrigin) and not stored.files:
+        return _unavailable(stored, kept, SOURCE_UNAVAILABLE_WARNING.format(name=name), _NO_FILES), None
+    if snapshot and not stored.files and not origin.sha256:
+        return _unavailable(stored, kept, SOURCE_UNAVAILABLE_WARNING.format(name=name), _NO_FILES), None
+    if stored.damage is not None:  # a body that does not match its digest: only this source is unavailable
+        notice = NOT_AVAILABLE_WARNING.format(name=name, reason=stored.damage)
+        return _unavailable(stored, kept, notice, stored.damage), None
+    if snapshot and dataset.format_id != provider_reader(origin.provider_id):
+        # the reader is the provider's, never the one the file names (T-156 A2, fix round 2)
+        notice = NOT_AVAILABLE_WARNING.format(name=name, reason=FORMAT_MISMATCH_REASON)
+        return _unavailable(stored, kept, notice, FORMAT_MISMATCH_REASON), None
+    legacy = snapshot and not stored.files  # saved before its bodies were kept: read from the cache, once
+    bodies = stored.files
+    fetched_at = stored.fetched_at
+    if legacy:
+        try:
+            found = _cached_bodies(origin, store, memo)
+        except _CachedTooLarge:  # nothing was copied: the distinct bodies are over the source cap
+            notice = NOT_AVAILABLE_WARNING.format(name=name, reason=CACHED_TOO_LARGE_REASON)
+            return _unavailable(stored, kept, notice, CACHED_TOO_LARGE_REASON), None
+        if found is None:
+            notice = NOT_AVAILABLE_WARNING.format(name=name, reason=LEGACY_REASON)
+            return _unavailable(stored, kept, notice, LEGACY_REASON), None
+        bodies, fetched_at = found
+    try:
+        if crs is None:
+            raise CrsRequired("the project has no coordinate reference system")
+        if isinstance(origin, FileOrigin):
+            staged = staged_from_files(stored.files)
+            outcome = run_import(
+                list(staged.read_paths),
+                dataset.kind,
+                dataset.settings,
+                crs,
+                alignments,
+                format_id=dataset.format_id,
+                previous=dataset,
+                licence=dataset.licence,
+                attribution=dataset.attribution,
+                store=store,
+                staged=staged,
+            )
+            origin_record = FileOrigin(paths=tuple(staged.names), sha256=tuple(staged.digests))
+        elif snapshot:  # the bodies are read, never fetched (T-156 A2)
+            staged = staged_from_files(bodies)
+            outcome = run_snapshot_import(
+                origin.provider_id,
+                json.loads(origin.query),
+                dataset.kind,
+                dataset.settings,
+                crs,
+                alignments,
+                staged=staged,
+                format_id=dataset.format_id,
+                previous=dataset,
+                store=store,
+                fetched_at=fetched_at,
+            )
+            origin_record = outcome.dataset.origin
+        else:  # an open asks the service, and falls back to the cache only when it cannot be reached (F58)
+            outcome = run_provider_import(
+                origin.provider_id,
+                json.loads(origin.query),
+                dataset.kind,
+                dataset.settings,
+                crs,
+                alignments,
+                format_id=dataset.format_id,
+                previous=dataset,
+                offline_sha256=origin.sha256,
+            )
+            origin_record = outcome.dataset.origin
+        # The recorded name, attribution and licence are kept exactly, empty text included (review 1): the
+        # runner would turn an empty licence into the reader's hint or "unknown".
+        reread = replace(
+            outcome.dataset,
+            origin=origin_record,
+            imported_at=dataset.imported_at,
+            tool_version=dataset.tool_version,
+            name=dataset.name,
+            attribution=dataset.attribution,
+            licence=dataset.licence,
+        )
+        changed = len(outcome.reconciliation.added) + len(outcome.reconciliation.changed)
+        changed += len(outcome.reconciliation.removed)
+        raised = list(outcome.warnings)
+        if outcome.from_cache:
+            raised.append(_FROM_CACHE_WARNING.format(name=name))
+        if legacy:
+            raised.append(LEGACY_WARNING.format(name=name))
+        context_file = isinstance(origin, FileOrigin) and dataset.kind in CONTEXT_KINDS
+        if changed and not context_file:  # a context file's change is settled by `_settle_open` (T-156)
+            raised.append(REREAD_DIFFERS_WARNING.format(name=name, count=changed))
+        raised_now = tuple(w for w in dict.fromkeys(raised) if w not in kept)
+        coverage = clip_polygon(reread.settings.clip, alignments)
+    except Exception as exc:  # the file still opens: this source is kept, unavailable, with its reason
+        reason = _failure_reason(exc, store)
+        notice = NOT_AVAILABLE_WARNING.format(name=name, reason=reason)
+        return _unavailable(stored, kept, notice, reason), None
+    if coverage is not None:
+        import shapely
+
+        shapely.prepare(coverage)  # on the worker thread's result, before any other thread sees it
+    entry = SourceEntry(
+        dataset=reread,
+        payloads=outcome.payloads,
+        warnings=(*kept, *raised_now),
+        coverage=coverage,
+        resolution_m=stored.resolution_m if stored.resolution_m is not None else outcome.resolution_m,
+        available=True,
+        files=bodies,
+        raised_on_open=raised_now,
+        shown=stored.shown,
+        fetched_at=outcome.fetched_at,  # a snapshot's run returns the time it was given, so this is the same
+        legacy=legacy,
+    )
+    return entry, outcome
+
+
+class _CachedTooLarge(Exception):
+    """The distinct cached bodies of a legacy snapshot are larger than a source may hold."""
+
+
+def _cached_bodies(
+    origin: ProviderOrigin, store: ProjectStore, memo: dict[str, StoredFile]
+) -> tuple[tuple[StoredFile, ...], str | None] | None:
+    """The bodies of a snapshot saved before its bodies were kept (T-156 A2, fix rounds 2 and 3), read from
+    the cache by digest, and the newest fetch time of the cached responses (None when none is recorded).
+
+    The distinct bodies' sizes are summed from the cache index first: over `MAX_SOURCE_BYTES`, nothing is
+    copied and `_CachedTooLarge` is raised. Each distinct digest is verified and copied once per open, through
+    `memo` (shared by every source of the open); a repeated digest takes the copy already made, under its own
+    row name. None when the cache does not hold them all, or a copy is not the body it was read as. No request
+    is made."""
+    cache = provider_cache.ProviderCache(provider_cache.provider_cache_dir(origin.provider_id))
+    entries = cache.by_sha256(origin.sha256)
+    if entries is None:
+        return None
+    # the listed bodies, repeats included, as the writer counts the rows it saves (fix round 4)
+    if sum(entry.size for entry in entries) > project_store.MAX_SOURCE_BYTES:
+        raise _CachedTooLarge()
+    declared = coypub.declared_suffixes(origin.provider_id, INSTALLED)
+    files: list[StoredFile] = []
+    for index, (digest, entry) in enumerate(zip(origin.sha256, entries, strict=True)):
+        name = coypub.body_name(index, Path(entry.file).suffix.lower())
+        placed = memo.get(digest)
+        if placed is None:
+            if not cache.verify(entry.file):
+                return None
+            try:
+                (placed,) = coypub.adopt_bodies(
+                    store,
+                    origin.provider_id,
+                    (StoredFile(name, digest, entry.size, None, cache.path(entry.file)),),
+                    declared,
+                )
+            except (coypub.ProjectFileError, OSError):
+                return None
+            memo[digest] = placed
+        files.append(replace(placed, name=name))
+    newest = max(
+        (entry.fetched_at for entry in entries if provider_cache.fetched_at_ok(entry.fetched_at)),
+        default=None,
+    )
+    return tuple(files), newest
+
+
+def _reads_differently(stored: coypub.StoredSource, outcome: ImportOutcome | None) -> bool:
+    """Whether a context file's re-read found a change (T-156). Terrain, imagery and every provider keep the
+    behaviour of T-145, so they are not in this set."""
+    if outcome is None or not isinstance(stored.dataset.origin, FileOrigin):
+        return False
+    if stored.dataset.kind not in CONTEXT_KINDS:
+        return False
+    recon = outcome.reconciliation
+    return bool(recon.added or recon.changed or recon.removed)
+
+
+def _height_at(stack: TerrainStack | None, base: BasePoint) -> HeightAt:
+    """The draped height at each point of two arrays: the bare ground under it, or the base height where no
+    terrain covers it, as `drape_tile` gives it (T-156)."""
+
+    def height_at(east: np.ndarray, north: np.ndarray) -> np.ndarray:
+        if stack is None:
+            return np.full(len(east), base.height)
+        found, _source = stack.heights_and_source(east, north, bare_ground=True)
+        return np.where(np.isfinite(found), found, base.height)
+
+    return height_at
+
+
+def _settle_open(
+    document: coypub.ProjectDocument, entries: dict[str, SourceEntry], outcomes: dict[str, ImportOutcome]
+) -> tuple[tuple[str, ...], bool]:
+    """Blocking, once every source is open: what the re-reads changed and what becomes of the user's overrides
+    (T-156, A1).
+
+    A context file that was read differently gets its change report, its warning, and the project becomes
+    unsaved so the user decides whether to keep the change. Its overrides on objects that are gone are dropped
+    and listed in the report. An override naming an object the file never held is dropped with a warning. An
+    unavailable source, and a provider source, keep their overrides on objects the file held.
+    Returns the project's open warnings and whether a report changed."""
+    base = document.base_point or BasePoint(0.0, 0.0, 0.0)
+    reread = {
+        source_id
+        for source_id, outcome in outcomes.items()
+        if _reads_differently(document.sources[source_id], outcome)
+    }
+    stack = _build_terrain(_terrain_snapshot_of(entries))[0] if reread else None
+    height_at = _height_at(stack, base)
+    dropped = coypub.BoundedWarnings(
+        "context overrides"
+    )  # bounded: a crafted file cannot flood the reply (F1)
+    warnings: list[str] = [*document.override_warnings, *document.report_warnings]
+    grouped: dict[str, dict[str, ObjectOverride]] = {}  # the overrides by source, grouped once (F12)
+    for object_id, ov in document.overrides.items():
+        grouped.setdefault(ov.source_id, {})[object_id] = ov
+    changed = False
+    for source_id, stored in document.sources.items():
+        entry = entries[source_id]
+        name = quoted(stored.dataset.name)
+        known = {record.id for record in stored.dataset.objects}
+        wanted = grouped.get(source_id, {})
+        for object_id in wanted:
+            if object_id not in known:
+                dropped.add(
+                    f"names no object of '{name}'",
+                    UNKNOWN_OVERRIDE_WARNING.format(object_id=coypub.shown_id(object_id), name=name),
+                )
+        entry.changes = stored.changes
+        if source_id in reread:
+            report = changes_of(
+                outcomes[source_id],
+                stored.dataset,
+                {},
+                [object_id for object_id in wanted if object_id in known],
+                height_at,
+            )
+            entry.changes = report
+            text = CHANGED_ON_OPEN_WARNING.format(
+                name=name,
+                added=report.added_count,
+                changed=report.changed_count,
+                removed=report.removed_count,
+            )
+            entry.warnings = (*entry.warnings, text)
+            entry.raised_on_open = (*entry.raised_on_open, text)
+            changed = True
+        current = {record.id for record in entry.dataset.objects}
+        entry.overrides = {
+            object_id: ov
+            for object_id, ov in wanted.items()
+            if object_id in known and (source_id not in reread or object_id in current)
+        }
+    return (*warnings, *dropped.lines()), changed
+
+
+def _open_blocking(
+    path: Path, store: ProjectStore
+) -> tuple[coypub.ProjectDocument, dict[str, SourceEntry], tuple[ImportOutcome, ...], tuple[str, ...], bool]:
+    """Blocking: read the file (its files extracted into `store`), re-read each source, and settle what the
+    re-reads changed (T-156). The result is the session state the file holds, built on the worker thread and
+    put in place on the event loop."""
+    document = coypub.read_document(path, store, readers=INSTALLED)
+    alignments = {alignment_id: stored.alignment for alignment_id, stored in document.alignments.items()}
+    entries: dict[str, SourceEntry] = {}
+    outcomes: dict[str, ImportOutcome] = {}
+    memo: dict[str, StoredFile] = {}  # each cached body is verified and copied once per open (fix round 3)
+    for source_id, stored in document.sources.items():
+        entry, outcome = _reopen_source(stored, alignments, document.crs, store, memo)
+        entries[source_id] = entry
+        if outcome is not None:
+            outcomes[source_id] = outcome
+    open_warnings, changed = _settle_open(document, entries, outcomes)
+    changed = changed or any(entry.legacy for entry in entries.values())  # unsaved until its bodies are kept
+    pinned = tuple(
+        outcome
+        for source_id, outcome in outcomes.items()
+        if entries[source_id].available
+        and isinstance(document.sources[source_id].dataset.origin, ProviderOrigin)
+    )  # pinned on the event loop, once the project replaces the session's
+    return document, entries, pinned, open_warnings, changed
+
+
+def _opened_warnings(entries: dict[str, SourceEntry]) -> tuple[str, ...]:
+    return tuple(warning for entry in entries.values() for warning in entry.raised_on_open)
+
+
+def _refuse_oversize(project: ProjectState) -> None:
+    """Refuse a save that holds a source too large for a project file, before anything is written (review
+    decision 3).
+    The import warned about it, so the user knows what to change.
+    The count of sources is checked by the writer, which writes nothing when it is over (re-review item 3)."""
+    for entry in project.sources.values():
+        limit = oversize(entry.dataset.name, entry.files)
+        if limit is not None:
+            raise ProtocolError(ErrorCode.BAD_PARAMS, f"could not save: {limit}")
+
+
+async def handle_project_save(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """Writes off the event loop.
+    The target is checked before anything is written; the snapshot is taken on the loop; a failed write
+    leaves the previous file in place (the writer removes its temporary file)."""
+    project = _require_project(session)
+    req = _convert(params, ProjectSaveParams)
+    if req.path is None:
+        if project.path is None:
+            raise ProtocolError(ErrorCode.BAD_PARAMS, "the project has not been saved yet; give a path")
+        target = _project_file_path(project.path, suffix_rule=False)
+    else:
+        target = _project_file_path(req.path)
+    _refuse_oversize(project)
+    document = _document_of(project, target.stem)
+    store = project.store
+    try:
+        saved_at = await _offload(session, _write_project, target, document, store)
+    except coypub.ProjectFileError as exc:  # the target is in use by another program
+        raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
+    except (OSError, sqlite3.Error) as exc:
+        reason = str(exc) if store is None else store.scrub(str(exc))  # a working copy's path is not shown
+        raise ProtocolError(ErrorCode.INTERNAL, f"could not save '{target.name}': {reason}") from exc
+    project.path = str(target)
+    project.name = target.stem
+    project.dirty = False
+    project.saved_at = saved_at
+    _settle_saved(project)
+    info = msgspec.to_builtins(_project_info(project, session.epoch))
+    info["warnings"] = [*info["warnings"], *_kept_as_read_warnings(project)]  # an unavailable source is named
+    return info, {}
+
+
+def _settle_saved(project: ProjectState) -> None:
+    """After a save, a legacy source's bodies are kept in the file: its open notice is no longer owed, so the
+    save's reply and the session do not repeat it (T-156 A2, fix round 3)."""
+    for entry in project.sources.values():
+        if entry.legacy:
+            notice = LEGACY_WARNING.format(name=quoted(entry.dataset.name))
+            entry.raised_on_open = tuple(w for w in entry.raised_on_open if w != notice)
+            entry.warnings = tuple(w for w in entry.warnings if w != notice)
+            entry.legacy = False
+
+
+def _kept_as_read_warnings(project: ProjectState) -> list[str]:
+    """One warning per unavailable source the save wrote back as it was read (T-156 A2, fix round 2). The save
+    itself succeeds: an unavailable source never fails the whole project."""
+    return [
+        KEPT_AS_READ_WARNING.format(name=quoted(entry.dataset.name))
+        for entry in project.sources.values()
+        if not entry.available
+    ]
+
+
+def _write_project(target: Path, document: coypub.ProjectDocument, store: ProjectStore | None) -> str:
+    """Blocking: touch the project's store, then write the file. The working copies it embeds are streamed."""
+    if store is not None:
+        store.touch()
+    document = coypub.embed_provider_bodies(
+        document, _is_snapshot, INSTALLED
+    )  # snapshot bodies: project, else cache
+    return coypub.write_document(target, document)
+
+
+async def handle_project_open(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """Reads off the event loop.
+    The new project is built completely, in a new working store, and replaces the session's project only then.
+    A refused file, or a failure of the read, deletes that store and leaves the session as it was.
+    The replaced project's store and pins are released after the replacement."""
+    _require_hello(session)
+    req = _convert(params, ProjectOpenParams)
+    path = Path(req.path)
+    if not path.is_absolute():
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"path must be absolute, got '{req.path}'")
+    if not path.is_file():
+        raise ProtocolError(ErrorCode.NOT_FOUND, f"no such file: {path}")
+    plugin_report()  # allow-listed plugin readers must be registered before a source is read again
+    store = ProjectStore.create()
+    try:
+        document, entries, outcomes, open_warnings, changed = await _offload(
+            session, _open_blocking, path, store
+        )
+    except BaseException as exc:
+        reason = store.scrub(str(exc))  # a working copy's path is never shown (review decision 9)
+        store.discard()
+        if isinstance(exc, coypub.ProjectFileError):
+            raise ProtocolError(ErrorCode.BAD_PARAMS, reason) from exc
+        if isinstance(exc, (OSError, sqlite3.Error)):
+            raise ProtocolError(ErrorCode.INTERNAL, f"could not read '{path.name}': {reason}") from exc
+        raise
+    for entry in entries.values():
+        if entry.coverage is not None:
+            import shapely
+
+            shapely.prepare(entry.coverage)
+    project = ProjectState(
+        project_id=document.project_id,
+        crs=document.crs,
+        base_point=document.base_point,
+        alignments={
+            alignment_id: AlignmentEntry(stored.alignment, stored.warnings, stored.profile_idealised)
+            for alignment_id, stored in document.alignments.items()
+        },
+        runs={
+            run_id: RunEntry(stored.run, stored.source, stored.alignment_id, stored.trainset_id)
+            for run_id, stored in document.runs.items()
+        },
+        trainsets=dict(document.trainsets),
+        stops=document.stops,
+        sources=entries,
+        path=str(path),
+        name=path.stem,
+        dirty=changed,  # a report of a context file read differently leaves the project unsaved (T-156)
+        open_warnings=open_warnings,
+        created_at=document.created_at,
+        saved_at=document.saved_at,
+        store=store,
+    )
+    try:
+        _replace_project(session, project, outcomes)
+    except BaseException:
+        store.discard()  # the new project was not put in place, so its store goes with it
+        raise
+    return _replaced(session)
+
+
+def _import_alignments(
+    project: ProjectState,
+    raws: list[LandXmlAlignment],
+    crs_override: str | None,
+    profile_idealised: bool = False,
+) -> tuple[list[AlignmentSummary], list[str]]:
+    """Shared by `import.landxml` and `import.coypu`: resolve the CRS, convert each raw alignment, register
+    it on `project` and pick the project base point from the first one imported.
+    `raws` must be non-empty; callers raise `E_EMPTY` themselves so the message can name the file vs. the
+    archive asset.
+    The flag says whether the vertical profile is idealised (T-137) and is stored on each alignment."""
+    crs = ProjectCRS(crs_override) if crs_override else project.crs
+    if crs is None:
+        epsg = raws[0].epsg
+        if epsg is None:
+            raise ProtocolError(ErrorCode.CRS_REQUIRED, "file carries no CRS; pass crs")
+        crs = ProjectCRS(f"EPSG:{epsg}")
+    if project.crs is None:
+        project.crs = crs
+
+    summaries = []
+    alignment_ids = []
+    for raw in raws:
+        conversion = to_alignment(raw, crs)
+        aln = conversion.alignment
+        alignment_id = str(uuid4())
+        project.alignments[alignment_id] = AlignmentEntry(
+            aln, tuple(conversion.report.warnings), profile_idealised
+        )
+        alignment_ids.append(alignment_id)
+        if project.base_point is None:
+            start_en = aln.horizontal.point(np.array([aln.station_start]))[0]
+            start_h = float(aln.vertical.elevation(np.array([aln.station_start]))[0])
+            project.base_point = BasePoint.rounded(float(start_en[0]), float(start_en[1]), start_h)
+        summaries.append(
+            AlignmentSummary(
+                alignment_id=alignment_id,
+                name=aln.name,
+                mode=aln.mode.value,
+                station_start=aln.station_start,
+                station_end=aln.station_end,
+                length=aln.length,
+                warnings=tuple(conversion.report.warnings),
+                profile_idealised=profile_idealised,
+            )
+        )
+    return summaries, alignment_ids
+
+
+def _stop_dto(stop: Stop, times: StopTime | None = None) -> StopDTO:
+    return StopDTO(
+        station_m=stop.station_m,
+        dwell_s=stop.dwell_s,
+        name=stop.name,
+        stop_id=stop.stop_id,
+        patterns=stop.patterns,
+        arrive_s=None if times is None else times.arrive_s,
+        depart_s=None if times is None else times.depart_s,
+    )
+
+
+def _line_dto(line: CoypuLine) -> CoypuLineDTO | None:
+    if not (line.number or line.name or line.category):
+        return None
+    return CoypuLineDTO(number=line.number, name=line.name, category=line.category)
+
+
+def _stops_from_coypu(coypu_project: CoypuProject) -> tuple[Stop, ...]:
+    """The archive's stops: every stop record of a format 2 archive with its pattern membership, otherwise
+    the legacy `[station_km, dwell_s, name]` rows of `trainStops`.
+    The legacy rows are already decoded and there is no `io/` converter for that shape (only for the
+    standalone stops CSV), so it is done here; see the T-114 closing report."""
+    if coypu_project.stop_records:
+        return coypu_project.record_stops()
+    stops = []
+    for row in coypu_project.stops:
+        station_km, dwell_s = float(row[0]), float(row[1])
+        name = str(row[2]) if len(row) > 2 else ""
+        stops.append(Stop(station_m=station_km * 1000.0, dwell_s=dwell_s, name=name))
+    return tuple(stops)
+
+
+def _traction_band_dto(band: TractionBand) -> TractionBandDTO:
+    return TractionBandDTO(
+        v_bottom_ms=band.v_bottom_ms, v_top_ms=band.v_top_ms, b0=band.b0, b1=band.b1, b2=band.b2
+    )
+
+
+def _vehicle_dynamics_dto(dynamics: VehicleDynamics) -> VehicleDynamicsDTO:
+    return VehicleDynamicsDTO(
+        mass_t=dynamics.mass_t,
+        rotating_mass_factor=dynamics.rotating_mass_factor,
+        max_speed_ms=dynamics.max_speed_ms,
+        brake_decel_ms2=dynamics.brake_decel_ms2,
+        max_tractive_force_kn=dynamics.max_tractive_force_kn,
+        davis_a=dynamics.davis_a,
+        davis_b=dynamics.davis_b,
+        davis_c=dynamics.davis_c,
+        traction_bands=tuple(_traction_band_dto(b) for b in dynamics.traction_bands),
+    )
+
+
+def _car_spec_dto(car: CarSpec) -> CarSpecDTO:
+    return CarSpecDTO(
+        name=car.name,
+        length_m=car.length_m,
+        width_m=car.width_m,
+        height_m=car.height_m,
+        floor_height_m=car.floor_height_m,
+        bogie_pivot_distance_m=car.bogie_pivot_distance_m,
+        bogie_wheelbase_m=car.bogie_wheelbase_m,
+        wheel_diameter_m=car.wheel_diameter_m,
+        mesh=car.mesh,
+        color=car.color,
+    )
+
+
+def _vehicle_spec_dto(spec: VehicleSpec) -> VehicleSpecDTO:
+    return VehicleSpecDTO(
+        key=spec.key,
+        name=spec.name,
+        mode=spec.mode.value,
+        gauge_mm=spec.gauge_mm,
+        cars=tuple(_car_spec_dto(c) for c in spec.cars),
+        coupling_gap_m=spec.coupling_gap_m,
+        aliases=spec.aliases,
+        dynamics=_vehicle_dynamics_dto(spec.dynamics) if spec.dynamics is not None else None,
+        provenance=spec.provenance,
+    )
+
+
+def _trainset_dto(trainset: Trainset) -> TrainsetDTO:
+    return TrainsetDTO(
+        trainset_id=trainset.id,
+        spec_key=trainset.spec_key,
+        name=trainset.name,
+        mode=trainset.mode.value,
+        gauge_mm=trainset.gauge_mm,
+        coupling_gap_m=trainset.coupling_gap_m,
+        length_m=trainset.length_m,
+        cars=tuple(_car_spec_dto(c) for c in trainset.cars),
+    )
+
+
+def _trainset_summary(trainset: Trainset) -> TrainsetSummary:
+    return TrainsetSummary(
+        trainset_id=trainset.id,
+        spec_key=trainset.spec_key,
+        name=trainset.name,
+        mode=trainset.mode.value,
+        car_count=len(trainset.cars),
+        length_m=trainset.length_m,
+    )
+
+
+def _run_summary(run_id: str, entry: RunEntry) -> RunSummary:
+    run = entry.run
+    return RunSummary(
+        run_id=run_id,
+        name=run.name,
+        alignment_id=entry.alignment_id,
+        trainset_id=entry.trainset_id,
+        direction=int(run.direction),
+        station_start=float(run.station_m[0]),
+        station_end=float(run.station_m[-1]),
+        duration_s=float(run.time_s[-1]),
+        sample_count=len(run.station_m),
+        stop_count=len(run.stops),
+        warnings=run.warnings,
+    )
+
+
+_catalogue_singleton: Catalogue | None = None
+
+
+def _catalogue() -> Catalogue:
+    """The vehicle catalogue is process-wide and immutable; load it once, not per session."""
+    global _catalogue_singleton
+    if _catalogue_singleton is None:
+        _catalogue_singleton = load_catalogue()
+    return _catalogue_singleton
+
+
+def _trainset_for_vehicle(coypu_project: CoypuProject, index: int) -> tuple[Trainset | None, str | None]:
+    """A COYPU vehicle name that matches no catalogue entry is a normal outcome (`resolve()`'s contract,
+    T-113), not a reason to fail the whole import -- it comes back as a warning instead."""
+    matched = dynamics_from_coypu(coypu_project, index)
+    if matched is None:
+        return None, None
+    name, dynamics = matched
+    spec = resolve(_catalogue(), name)
+    if spec is None:
+        return None, f"vehicle {index} ('{name}') has no matching catalogue entry"
+    return Trainset.from_spec(merge_dynamics(spec, dynamics)), None
+
+
+async def handle_import_landxml(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = _require_project(session)
+    req = _convert(params, ImportLandxmlParams)
+    path = Path(req.path)
+    if not path.is_file():
+        raise ProtocolError(ErrorCode.NOT_FOUND, f"no such file: {path}")
+    raws = await _offload(session, read_landxml, path)
+    if not raws:
+        raise ProtocolError(ErrorCode.EMPTY, "file carries no <Alignment> elements")
+    summaries, _alignment_ids = _import_alignments(project, raws, req.crs, req.profile_idealised)
+    return msgspec.to_builtins(ImportLandxmlResult(tuple(summaries))), {}
+
+
+def _read_coypu_bundle(path: Path):
+    """Blocking: everything `import.coypu` reads from the archive, with no project state touched.
+    Returns the LandXML alignments, the stops, per kinematics run its run, trainset and catalogue warning,
+    and the archive's format version, line and warnings only: the archive's raw assets and karto entry are
+    released on return.
+    An archive that is not a COYPU project is a bad parameter.
+
+    An optimised archive whose geometry passes the gates (T-129) imports COYPU's optimised alignment; its
+    runs stay on the active chainage and its stops are mapped onto it.
+    Otherwise the original geometry is imported and the runs are mapped back to it (T-128)."""
+    try:
+        coypu_project = read_coypu(path)
+    except ValueError as exc:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
+    xml_texts = [text for name, text in coypu_project.raw_assets.items() if name.endswith(".xml")]
+    if not xml_texts:
+        raise ProtocolError(ErrorCode.EMPTY, "archive carries no embedded assets/*.xml LandXML")
+    raws = [raw for text in xml_texts for raw in read_landxml(text.encode("utf-8"))]
+    if not raws:
+        raise ProtocolError(ErrorCode.EMPTY, "embedded LandXML carries no <Alignment> elements")
+
+    warnings = list(coypu_project.warnings)
+    optimised = None
+    geometry_warnings: list[str] = []
+    if coypu_project.chainage_map is not None:
+        if len(raws) > 1:
+            geometry_warnings = [FALLBACK_WARNING.format(gate=GATE_SEVERAL_ALIGNMENTS)]
+        else:
+            optimised, geometry_warnings = optimised_alignment(coypu_project, raws[0])
+    on_active = optimised is not None
+    if on_active:
+        raws = [optimised, *raws[1:]]
+        warnings = [warning for warning in warnings if not warning.startswith(MAP_BACK_WARNING_PREFIX)]
+        stop_warning = simulated_stops_warning(coypu_project)
+        geometry_warnings = [*geometry_warnings, *([stop_warning] if stop_warning else [])]
+    warnings.extend(geometry_warnings)
+
+    stops = _stops_from_coypu(coypu_project)
+    runs = []
+    for index, run in enumerate(coypu_project.kinematics_runs(stops=stops, on_active_chainage=on_active)):
+        trainset, warning = _trainset_for_vehicle(coypu_project, index)
+        runs.append((run, trainset, warning))
+    shown_stops = coypu_project.map_stops_to_active(stops) if on_active else stops
+    return (
+        raws,
+        shown_stops,
+        runs,
+        (coypu_project.format_version, _line_dto(coypu_project.line), tuple(warnings)),
+    )
+
+
+async def handle_import_coypu(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = _require_project(session)
+    req = _convert(params, ImportCoypuParams)
+    path = Path(req.path)
+    if not path.is_file():
+        raise ProtocolError(ErrorCode.NOT_FOUND, f"no such file: {path}")
+    raws, stops, bundle, (format_version, line, archive_warnings) = await _offload(
+        session, _read_coypu_bundle, path
+    )
+    alignment_summaries, alignment_ids = _import_alignments(project, raws, req.crs, req.profile_idealised)
+    sole_alignment_id = alignment_ids[0] if len(alignment_ids) == 1 else None
+
+    project.stops = stops
+
+    warnings: list[str] = list(archive_warnings)
+    for summary in alignment_summaries:
+        warnings.extend(summary.warnings)
+
+    run_summaries = []
+    trainset_summaries = []
+    for run, trainset, warning in bundle:
+        if warning is not None:
+            warnings.append(warning)
+        trainset_id = None
+        if trainset is not None:
+            project.trainsets[trainset.id] = trainset
+            trainset_id = trainset.id
+            trainset_summaries.append(_trainset_summary(trainset))
+        run_id = str(uuid4())
+        entry = RunEntry(run=run, source="coypu", alignment_id=sole_alignment_id, trainset_id=trainset_id)
+        project.runs[run_id] = entry
+        run_summaries.append(_run_summary(run_id, entry))
+        warnings.extend(run.warnings)
+
+    result = ImportCoypuResult(
+        alignments=tuple(alignment_summaries),
+        runs=tuple(run_summaries),
+        trainsets=tuple(trainset_summaries),
+        stops=tuple(_stop_dto(s) for s in stops),
+        format_version=format_version,
+        line=line,
+        warnings=tuple(warnings),
+    )
+    return msgspec.to_builtins(result), {}
+
+
+def _read_kinematics(path: Path, stops_path: Path | None):
+    stops: tuple[Stop, ...] = ()
+    if stops_path is not None:
+        stops = read_stops_csv(stops_path)
+    return read_kinematics_csv(path, stops=stops)
+
+
+async def handle_import_kinematics(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = _require_project(session)
+    req = _convert(params, ImportKinematicsParams)
+    path = Path(req.path)
+    if not path.is_file():
+        raise ProtocolError(ErrorCode.NOT_FOUND, f"no such file: {path}")
+    stops_path = None
+    if req.stops_path is not None:
+        stops_path = Path(req.stops_path)
+        if not stops_path.is_file():
+            raise ProtocolError(ErrorCode.NOT_FOUND, f"no such file: {stops_path}")
+    if req.alignment_id is not None and req.alignment_id not in project.alignments:
+        raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown alignment_id '{req.alignment_id}'")
+    run = await _offload(session, _read_kinematics, path, stops_path)
+    run_id = str(uuid4())
+    entry = RunEntry(run=run, source="csv", alignment_id=req.alignment_id)
+    project.runs[run_id] = entry
+
+    result = ImportKinematicsResult(
+        runs=(_run_summary(run_id, entry),),
+        stops=tuple(_stop_dto(s) for s in run.stops),
+        warnings=run.warnings,
+    )
+    return msgspec.to_builtins(result), {}
+
+
+def _clip_from_dto(dto: CorridorClipDTO | BBoxClipDTO | None) -> CorridorClip | BBoxClip | None:
+    if dto is None:
+        return None
+    if isinstance(dto, BBoxClipDTO):
+        return BBoxClip(dto.min_e, dto.min_n, dto.max_e, dto.max_n)
+    return CorridorClip(dto.buffer_m, tuple(dto.alignment_ids), dto.station_from, dto.station_to)
+
+
+def _clip_to_dto(clip: CorridorClip | BBoxClip | None) -> CorridorClipDTO | BBoxClipDTO | None:
+    if clip is None:
+        return None
+    if isinstance(clip, BBoxClip):
+        return BBoxClipDTO(clip.min_e, clip.min_n, clip.max_e, clip.max_n)
+    return CorridorClipDTO(clip.buffer_m, tuple(clip.alignment_ids), clip.station_from, clip.station_to)
+
+
+def _settings_from_dto(dto: ImportSettingsDTO) -> ImportSettings:
+    try:
+        return ImportSettings(
+            horizontal_crs=dto.horizontal_crs,
+            vertical_crs=dto.vertical_crs,
+            coordinate_order=dto.coordinate_order,
+            linear_unit_m=dto.linear_unit_m,
+            clip=_clip_from_dto(dto.clip),
+            point_classes=None if dto.point_classes is None else tuple(dto.point_classes),
+            display_resolution_m=dto.display_resolution_m,
+            nodata=dto.nodata,
+            surface_model=dto.surface_model,
+            layers=None if dto.layers is None else tuple(dto.layers),
+            height_attribute=dto.height_attribute,
+            floors_attribute=dto.floors_attribute,
+            near_band_m=dto.near_band_m,
+            tree_spacing_m=dto.tree_spacing_m,
+        )
+    except ValueError as exc:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
+
+
+def _settings_to_dto(settings: ImportSettings) -> ImportSettingsDTO:
+    return ImportSettingsDTO(
+        horizontal_crs=settings.horizontal_crs,
+        vertical_crs=settings.vertical_crs,
+        coordinate_order=settings.coordinate_order,
+        linear_unit_m=settings.linear_unit_m,
+        clip=_clip_to_dto(settings.clip),
+        point_classes=settings.point_classes,
+        display_resolution_m=settings.display_resolution_m,
+        nodata=settings.nodata,
+        surface_model=settings.surface_model,
+        layers=settings.layers,
+        height_attribute=settings.height_attribute,
+        floors_attribute=settings.floors_attribute,
+        near_band_m=settings.near_band_m,
+        tree_spacing_m=settings.tree_spacing_m,
+    )
+
+
+def _dataset_dto(entry: SourceEntry) -> SourceDatasetDTO:
+    dataset = entry.dataset
+    origin = dataset.origin
+    origin_dto: FileOriginDTO | ProviderOriginDTO = (
+        FileOriginDTO(origin.paths, origin.sha256)
+        if isinstance(origin, FileOrigin)
+        else ProviderOriginDTO(origin.provider_id, origin.query, origin.sha256)
+    )
+    return SourceDatasetDTO(
+        id=dataset.id,
+        kind=dataset.kind.value,
+        name=dataset.name,
+        format_id=dataset.format_id,
+        origin=origin_dto,
+        settings=_settings_to_dto(dataset.settings),
+        declared_crs=dataset.declared_crs,
+        effective_crs=dataset.effective_crs,
+        transformation=dataset.transformation,
+        transformation_accuracy_m=dataset.transformation_accuracy_m,
+        licence=dataset.licence,
+        attribution=dataset.attribution,
+        imported_at=dataset.imported_at,
+        tool_version=dataset.tool_version,
+        objects=tuple(ObjectRecordDTO(o.key, o.id, o.content_hash) for o in dataset.objects),
+        warnings=entry.warnings,
+        resolution_m=entry.resolution_m,
+    )
+
+
+def _source_path(raw: str) -> Path:
+    path = Path(raw)
+    if not path.is_absolute():
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"path must be absolute, got '{raw}'")
+    if not path.is_file():
+        raise ProtocolError(ErrorCode.NOT_FOUND, f"no such file: {path}")
+    return path
+
+
+def _source_paths(path: str | None, paths: tuple[str, ...] | None) -> list[Path]:
+    """The one `path`, or every entry of `paths`; exactly one of the two must be given."""
+    if (path is None) == (paths is None):
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "give exactly one of 'path', 'paths' and 'provider'")
+    raw = [path] if path is not None else list(paths or ())
+    if not raw:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "'paths' must not be empty")
+    if len(set(raw)) != len(raw):
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "'paths' lists a path twice")
+    return [_source_path(item) for item in raw]
+
+
+def _source_kind(raw: str) -> SourceKind:
+    try:
+        return SourceKind(raw)
+    except ValueError as exc:
+        known = ", ".join(k.value for k in SourceKind)
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"unknown kind '{raw}' (one of: {known})") from exc
+
+
+def _inspect_result(report: InspectReport, hints: ProductHints | None = None) -> ImportInspectResult:
+    """The wire answer.
+    `hints` are the file-name guesses of F53: they fill `licence_hint` only where the reader gave none, and
+    they are the only source of `attribution_hint`."""
+    licence_hint = report.licence_hint
+    if licence_hint is None and hints is not None:
+        licence_hint = hints.licence
+    return ImportInspectResult(
+        format_id=report.format_id,
+        kind=report.kind.value,
+        declared_crs=report.declared_crs,
+        extent=None if report.extent is None else tuple(float(v) for v in report.extent),
+        counts={str(k): int(v) for k, v in report.counts.items()},
+        suggested_settings=_settings_to_dto(report.suggested),
+        licence_hint=licence_hint,
+        warnings=tuple(report.warnings),
+        attribution_hint=None if hints is None else hints.attribution,
+    )
+
+
+def _check_source_choice(
+    path: str | None, paths: tuple[str, ...] | None, provider: str | None, query: dict[str, Any] | None
+) -> None:
+    if provider is not None and (path is not None or paths is not None):
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "give exactly one of 'path', 'paths' and 'provider'")
+    if provider is None and query is not None:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "'query' belongs to a 'provider' request")
+
+
+def _provider_query(query: dict[str, Any] | None) -> dict[str, Any]:
+    return dict(query or {})
+
+
+def _provider_error(exc: Exception) -> ProtocolError:
+    """The error code for what a provider inspect or import raised: the same mapping as for files, plus the
+    corridor-clip cases."""
+    if isinstance(exc, ProtocolError):
+        return exc
+    if isinstance(exc, CrsRequired):
+        return ProtocolError(ErrorCode.CRS_REQUIRED, str(exc))
+    if isinstance(exc, UnknownAlignment):
+        return ProtocolError(ErrorCode.NOT_FOUND, str(exc))
+    if isinstance(exc, NoAlignments):
+        return ProtocolError(ErrorCode.EMPTY, str(exc))
+    if isinstance(exc, (GisExtraMissing, ReaderFailure)):
+        return ProtocolError(ErrorCode.INTERNAL, str(exc))
+    if isinstance(exc, (ValueError, OSError, ProjError)):
+        return ProtocolError(ErrorCode.BAD_PARAMS, str(exc))
+    return ProtocolError(ErrorCode.INTERNAL, f"import failed: {type(exc).__name__}: {exc}")
+
+
+def _project_with_crs(session: Session) -> ProjectState:
+    project = _require_project(session)
+    if project.crs is None:
+        raise ProtocolError(
+            ErrorCode.CRS_REQUIRED,
+            "project has no CRS; import an alignment or open the project with a crs first",
+        )
+    return project
+
+
+async def _inspect_provider(session: Session, req: ImportInspectParams) -> HandlerResult:
+    project = _project_with_crs(session)
+    plugin_report()
+    alignments = {alignment_id: entry.alignment for alignment_id, entry in project.alignments.items()}
+    kind = None if req.kind is None else _source_kind(req.kind)
+    try:
+        _provider, report = await _offload(
+            session,
+            inspect_provider,
+            req.provider,
+            _provider_query(req.query),
+            project.crs,
+            alignments,
+            kind,
+        )
+        result = _inspect_result(report)
+    except Exception as exc:  # mapped to a wire error, never a dropped connection
+        raise _provider_error(exc) from exc
+    return msgspec.to_builtins(result), {}
+
+
+def _refuse_unholdable(paths: Sequence[Path | str], reader_suffixes: Sequence[str]) -> None:
+    """Refuse at inspect a file the project cannot hold, with the check `import.run` makes (re-review item 5).
+
+    The refusal names the file, and the suffixes the reader accepts."""
+    for path in paths:
+        name = base_name(str(path))
+        reason = unsafe_reason(name)
+        if reason is not None:
+            raise ProtocolError(ErrorCode.BAD_PARAMS, f"'{name}' cannot be held in a project file: {reason}")
+        if member_suffix(name, name, is_input=True, reader_suffixes=reader_suffixes) is None:
+            accepted = ", ".join(sorted(reader_suffixes))
+            raise ProtocolError(
+                ErrorCode.BAD_PARAMS,
+                f"'{name}' cannot be held in a project file: rename it to end in one of {accepted}",
+            )
+
+
+async def handle_import_inspect(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    _require_hello(session)
+    req = _convert(params, ImportInspectParams)
+    _check_source_choice(req.path, req.paths, req.provider, req.query)
+    if req.provider is not None:
+        return await _inspect_provider(session, req)
+    paths = _source_paths(req.path, req.paths)
+    plugin_report()  # allow-listed plugin readers must be registered before one is looked up
+    kind = None if req.kind is None else _source_kind(req.kind)
+    try:
+        reader, report = await _offload(session, inspect_source, paths, req.format_id, kind)
+        _refuse_unholdable(paths, reader.suffixes)  # the dialog refuses at its first step (re-review item 5)
+        result = _inspect_result(report, product_hints(paths, report.kind))
+    except ProtocolError:
+        raise
+    except (GisExtraMissing, ReaderFailure) as exc:
+        raise ProtocolError(ErrorCode.INTERNAL, str(exc)) from exc
+    except (ValueError, OSError, ProjError) as exc:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
+    except Exception as exc:  # a plugin's malformed answer must not drop the connection
+        raise ProtocolError(ErrorCode.INTERNAL, f"import failed: {type(exc).__name__}: {exc}") from exc
+    return msgspec.to_builtins(result), {}
+
+
+def _run_import_with_coverage(
+    paths, kind, settings, project_crs, alignments, name, format_id, previous, licence, attribution, store
+):
+    """Blocking: the import and the clip polygon it used (the source's coverage), from a snapshot of the
+    alignments.
+    Touches no project state.
+    The inputs are copied into `store` before they are read."""
+    outcome = run_import(
+        paths,
+        kind,
+        settings,
+        project_crs,
+        alignments,
+        name=name,
+        format_id=format_id,
+        previous=previous,
+        licence=licence,
+        attribution=attribution,
+        store=store,
+    )
+    return outcome, clip_polygon(settings.clip, alignments)
+
+
+def _run_provider_with_coverage(
+    provider_id, query, kind, settings, project_crs, alignments, name, format_id, previous
+):
+    """Blocking: a provider import (fetch, read, reconcile) and the clip polygon the readers used."""
+    outcome = run_provider_import(
+        provider_id,
+        query,
+        kind,
+        settings,
+        project_crs,
+        alignments,
+        name=name,
+        format_id=format_id,
+        previous=previous,
+    )
+    return outcome, clip_polygon(outcome.dataset.settings.clip, alignments)
+
+
+async def handle_import_run(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = _require_project(session)
+    req = _convert(params, ImportRunParams)
+    for field, sent in (("name", req.name), ("attribution", req.attribution), ("licence", req.licence)):
+        if sent is not None:  # the names the client sends are stored as they are: a lone surrogate is refused
+            _refuse_lone_surrogate(sent, field)
+    _check_source_choice(req.path, req.paths, req.provider, req.query)
+    if req.provider is not None and (req.attribution is not None or req.licence is not None):
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "attribution and licence come from the provider")
+    paths = [] if req.provider is not None else _source_paths(req.path, req.paths)
+    plugin_report()
+    kind = _source_kind(req.kind)
+    settings = _settings_from_dto(req.settings)
+    previous: SourceEntry | None = None
+    if req.reimport_of is not None:
+        previous = project.sources.get(req.reimport_of)
+        if previous is None:
+            raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown source_id '{req.reimport_of}'")
+    if project.crs is None:
+        raise ProtocolError(
+            ErrorCode.CRS_REQUIRED,
+            "project has no CRS; import an alignment or open the project with a crs first",
+        )
+    alignments = {alignment_id: entry.alignment for alignment_id, entry in project.alignments.items()}
+    if req.provider is not None:
+        try:
+            outcome, coverage = await _offload(
+                session,
+                _run_provider_with_coverage,
+                req.provider,
+                _provider_query(req.query),
+                kind,
+                settings,
+                project.crs,
+                alignments,
+                req.name,
+                req.format_id,
+                previous.dataset if previous is not None else None,
+            )
+        except Exception as exc:  # mapped to a wire error, never a dropped connection
+            raise _provider_error(exc) from exc
+        return await _import_answer(session, project, outcome, coverage, previous)
+    # F53: a file's confirmed values are recorded; a re-import without them keeps the previous dataset's.
+    sent_attribution = (req.attribution or "").strip()
+    sent_licence = (req.licence or "").strip()
+    previous_licence = previous.dataset.licence if previous is not None else None
+    attribution = sent_attribution or (previous.dataset.attribution if previous is not None else "")
+    # The unknown placeholder is not a licence to keep: the reader's hint applies again.
+    kept_licence = None if previous_licence in (None, UNKNOWN_LICENCE) else previous_licence
+    licence = sent_licence or kept_licence
+    if project.store is None:
+        project.store = ProjectStore.create()  # the working copies of this project's files (T-145, A2)
+    store = project.store
+    store.pending += 1  # a group an import is still writing is not pruned (see ProjectStore.prune)
+    try:
+        outcome, coverage = await _offload(
+            session,
+            _run_import_with_coverage,
+            paths,
+            kind,
+            settings,
+            project.crs,
+            alignments,
+            req.name,
+            req.format_id,
+            previous.dataset if previous is not None else None,
+            licence,
+            attribution,
+            store,
+        )
+    except CrsRequired as exc:
+        raise ProtocolError(ErrorCode.CRS_REQUIRED, str(exc)) from exc
+    except UnknownAlignment as exc:
+        raise ProtocolError(ErrorCode.NOT_FOUND, str(exc)) from exc
+    except NoAlignments as exc:
+        raise ProtocolError(ErrorCode.EMPTY, str(exc)) from exc
+    except (GisExtraMissing, ReaderFailure) as exc:
+        raise ProtocolError(ErrorCode.INTERNAL, store.scrub(str(exc))) from exc
+    except (ValueError, OSError, ProjError) as exc:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, store.scrub(str(exc))) from exc
+    except Exception as exc:  # a plugin's malformed answer must not drop the connection
+        raise ProtocolError(
+            ErrorCode.INTERNAL, f"import failed: {type(exc).__name__}: {store.scrub(str(exc))}"
+        ) from exc
+    finally:
+        store.pending -= 1
+    return await _import_answer(session, project, outcome, coverage, previous)
+
+
+def _used_groups(project: ProjectState) -> set[Path]:
+    """The group folders the project's sources read from."""
+    return {f.path.parent for entry in project.sources.values() for f in entry.files if f.path is not None}
+
+
+def _bodies_kept(earlier: SourceEntry | None, outcome) -> tuple[StoredFile, ...]:
+    """The embedded bodies a re-import keeps (T-156 A2, fix round 2). A provider re-import fetches its bodies
+    into the cache, so the new entry takes them from there at save. When the digests are unchanged, the
+    earlier intact copies are carried forward, so a cache eviction cannot fail the next save. A damaged or
+    unavailable earlier copy is never carried: the fresh fetch replaces it."""
+    if outcome.files or earlier is None or not earlier.available or not earlier.files:
+        return outcome.files
+    if not (
+        isinstance(earlier.dataset.origin, ProviderOrigin)
+        and isinstance(outcome.dataset.origin, ProviderOrigin)
+    ):
+        return outcome.files
+    if earlier.dataset.origin.sha256 != outcome.dataset.origin.sha256:
+        return outcome.files
+    return earlier.files
+
+
+def _store_import(project: ProjectState, outcome, coverage) -> SourceEntry:
+    """On the event loop: put an import into the project. A re-import replaces the entry; the entry keeps the
+    user's hiding (T-157) and each override whose object the import still has (T-156). The others are orphaned
+    and dropped: `changes_of` reports them."""
+    if coverage is not None:
+        import shapely
+
+        shapely.prepare(coverage)  # here on the loop, so worker threads never prepare it concurrently
+    dataset = outcome.dataset
+    earlier = project.sources.get(dataset.id)
+    current = {record.id for record in dataset.objects}
+    overrides = {} if earlier is None else {i: ov for i, ov in earlier.overrides.items() if i in current}
+    entry = SourceEntry(
+        dataset,
+        outcome.payloads,
+        outcome.warnings,
+        coverage,
+        outcome.resolution_m,
+        files=_bodies_kept(earlier, outcome),
+        shown=True if earlier is None else earlier.shown,
+        overrides=overrides,
+        fetched_at=outcome.fetched_at,
+    )
+    project.sources[dataset.id] = entry
+    if project.store is not None:
+        # A re-import leaves no earlier copy behind (review decision 12).
+        project.store.prune(_used_groups(project))
+    if dataset.kind == SourceKind.IMAGERY:
+        project.invalidate_imagery()  # an imagery-only import keeps the terrain stack (T-134)
+    elif dataset.kind == SourceKind.TERRAIN:
+        project.invalidate_terrain()  # context features change no terrain; their cache follows their entries
+    pin_provider_source(outcome)  # on the loop: a connection that closed mid-import pins nothing
+    return entry
+
+
+async def _import_answer(
+    session: Session, project: ProjectState, outcome, coverage, previous: SourceEntry | None
+) -> HandlerResult:
+    """The answer to an import (T-156). It stores the import; a re-import also reports what changed against
+    `previous`, with each anchor at the height the project's terrain now gives. A new import has no report."""
+    entry = _store_import(project, outcome, coverage)
+    base = project.base_point or BasePoint(0.0, 0.0, 0.0)
+    changes = None
+    if previous is not None:
+        try:
+            stack = (await _ensure_terrain(session, project)).stack
+        except ProtocolError:
+            stack = None  # the anchors then sit at the base height; the import itself stands
+        report = changes_of(
+            outcome, previous.dataset, previous.payloads, previous.overrides, _height_at(stack, base)
+        )
+        entry.changes = report
+        changes = _changes_wire(report, base)
+    recon = outcome.reconciliation
+    dataset = outcome.dataset
+    result = ImportRunResult(
+        source_id=dataset.id,
+        name=dataset.name,
+        effective_crs=dataset.effective_crs,
+        transformation=dataset.transformation,
+        transformation_accuracy_m=dataset.transformation_accuracy_m,
+        added=len(recon.added),
+        changed=len(recon.changed),
+        unchanged=len(recon.unchanged),
+        removed=len(recon.removed),
+        warnings=outcome.warnings,
+        changes=changes,
+    )
+    return msgspec.to_builtins(result), {}
+
+
+def _finest_layer_m(source_id: str, entry: SourceEntry) -> float:
+    """The finest declared resolution of an imagery source's layers; a source with no payload is the coarsest.
+    Reads no pixels: a layer only describes its payload."""
+    finest = math.inf
+    for record in entry.dataset.objects:
+        payload = entry.payloads.get(record.id)
+        if payload is None:
+            continue
+        try:
+            layer = layer_for_payload(source_id, payload)
+        except ValueError:
+            continue
+        finest = min(finest, float(layer.resolution_m))
+    return finest
+
+
+def _source_order(project: ProjectState) -> list[tuple[str, SourceEntry]]:
+    """The sources as `source.list` answers them (T-157): terrain in precedence order (`precedence_key`,
+    hidden and unavailable sources included), then imagery in composition order (the finest layer first, the
+    newest import first among equals), then every other kind in import order."""
+    terrain: list[tuple[tuple[float, bool, int], str, SourceEntry]] = []
+    imagery: list[tuple[tuple[float, int], str, SourceEntry]] = []
+    other: list[tuple[str, SourceEntry]] = []
+    for recency, (source_id, entry) in enumerate(project.sources.items()):
+        kind = entry.dataset.kind
+        if kind == SourceKind.TERRAIN:
+            from_provider = isinstance(entry.dataset.origin, ProviderOrigin)
+            key = precedence_key(entry.resolution_m, from_provider, recency)
+            terrain.append((key, source_id, entry))
+        elif kind == SourceKind.IMAGERY:
+            imagery.append(((_finest_layer_m(source_id, entry), -recency), source_id, entry))
+        else:
+            other.append((source_id, entry))
+    terrain.sort(key=lambda item: item[0])
+    imagery.sort(key=lambda item: item[0])
+    ordered = [(source_id, entry) for _, source_id, entry in terrain]
+    ordered += [(source_id, entry) for _, source_id, entry in imagery]
+    return ordered + other
+
+
+def _read_only(entry: SourceEntry) -> tuple[str, ...]:
+    """The fields `source.update` refuses for this source (T-157): a provider's attribution, licence and
+    surface-model flag come from the provider, and a surface-model flag applies to terrain only."""
+    provider = isinstance(entry.dataset.origin, ProviderOrigin)
+    fields: list[str] = []
+    if provider:
+        fields += ["attribution", "licence"]
+    if provider or entry.dataset.kind != SourceKind.TERRAIN:
+        fields.append("surface_model")
+    return tuple(fields)
+
+
+def _source_summary(entry: SourceEntry) -> SourceSummary:
+    dataset = entry.dataset
+    terrain = dataset.kind == SourceKind.TERRAIN
+    return SourceSummary(
+        id=dataset.id,
+        kind=dataset.kind.value,
+        name=dataset.name,
+        format_id=dataset.format_id,
+        object_count=len(dataset.objects),
+        imported_at=dataset.imported_at,
+        attribution=dataset.attribution,
+        licence=dataset.licence,
+        surface_model=dataset.settings.surface_model,
+        available=entry.available,
+        shown=entry.shown,
+        resolution_m=entry.resolution_m if terrain else None,
+        read_only=_read_only(entry),
+        unavailable_reason=entry.unavailable_reason,
+        fetched_at=entry.fetched_at,
+    )
+
+
+def handle_source_list(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = _require_project(session)
+    summaries = tuple(_source_summary(entry) for _, entry in _source_order(project))
+    return msgspec.to_builtins(SourceListResult(sources=summaries)), {}
+
+
+def _source_entry(project: ProjectState, source_id: str) -> SourceEntry:
+    entry = project.sources.get(source_id)
+    if entry is None:
+        raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown source_id '{source_id}'")
+    return entry
+
+
+def handle_source_get(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = _require_project(session)
+    req = _convert(params, SourceGetParams)
+    return msgspec.to_builtins(_dataset_dto(_source_entry(project, req.source_id))), {}
+
+
+def _refuse_lone_surrogate(text: str, field: str) -> None:
+    """A lone surrogate cannot be stored in a project file, so the intake refuses it (T-156 A2, round 5)."""
+    if any(unicodedata.category(character) == "Cs" for character in text):
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"{field} must not hold a lone surrogate")
+
+
+def _checked_text(raw: str, field: str, *, minimum: int, maximum: int, visible: bool = False) -> str:
+    """The stored form of a user's text (T-157): stripped, `minimum` to `maximum` characters, and none of
+    the refused characters (a control, a line or paragraph separator, a bidi control). A name (`visible`)
+    also needs one character that is neither whitespace nor a format character (Cf), so text of
+    zero-width characters is refused. Raises `E_BAD_PARAMS` otherwise."""
+    text = raw.strip()
+    if not minimum <= len(text) <= maximum:
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS, f"{field} must be {minimum} to {maximum} characters, got {len(text)}"
+        )
+    _refuse_lone_surrogate(text, field)
+    if any(refused_character(character) for character in text):
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS,
+            f"{field} must not hold a control character, a line or paragraph separator, or a bidirectional "
+            "control character",
+        )
+    if visible and not any(not c.isspace() and unicodedata.category(c) != "Cf" for c in text):
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"{field} must hold at least one visible character")
+    return text
+
+
+READ_ONLY_WORDS = {"attribution": "attribution", "licence": "licence", "surface_model": "surface-model flag"}
+
+
+def _read_only_refusal(entry: SourceEntry, field_name: str) -> str:
+    """The sentence `source.update` gives for a field the source's `read_only` names (review decision 6).
+    A surface-model flag of a source that is not terrain is named as absent; any other field as the
+    provider's."""
+    name = entry.dataset.name
+    if field_name == "surface_model" and entry.dataset.kind != SourceKind.TERRAIN:
+        return f"'{name}' is not a terrain source, so it has no surface-model flag"
+    return f"'{name}': its {READ_ONLY_WORDS[field_name]} comes from its provider and cannot be changed"
+
+
+def handle_source_update(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """Every given field is checked before anything changes, so a refused call leaves the project as it was
+    (T-157). A name, attribution or licence replaces the dataset's record on the same entry and gives no new
+    revision; the surface-model flag and the shown flag give a new terrain revision (see `source.update`).
+    The entry is changed in place, which `content_snapshot` cannot see, so every check comes before the first
+    assignment (review decision 8)."""
+    project = _require_project(session)
+    req = _convert(params, SourceUpdateParams)
+    entry = _source_entry(project, req.source_id)
+    if all(value is None for value in (req.name, req.attribution, req.licence, req.surface_model, req.shown)):
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "nothing to change: give at least one field")
+    read_only = _read_only(entry)
+    given = (("attribution", req.attribution), ("licence", req.licence), ("surface_model", req.surface_model))
+    for field_name, value in given:
+        if value is not None and field_name in read_only:
+            raise ProtocolError(ErrorCode.BAD_PARAMS, _read_only_refusal(entry, field_name))
+    dataset = entry.dataset
+    changes: dict[str, Any] = {}
+    if req.name is not None:
+        changes["name"] = _checked_text(req.name, "name", minimum=1, maximum=120, visible=True)
+    if req.attribution is not None:
+        changes["attribution"] = _checked_text(req.attribution, "attribution", minimum=0, maximum=500)
+    if req.licence is not None:
+        changes["licence"] = _checked_text(req.licence, "licence", minimum=0, maximum=120)
+    surface_changed = req.surface_model is not None and req.surface_model != dataset.settings.surface_model
+    if surface_changed:
+        changes["settings"] = replace(dataset.settings, surface_model=req.surface_model)
+    shown_changed = req.shown is not None and req.shown != entry.shown
+
+    # The first change: every check above has passed, so nothing below can refuse (review decision 8).
+    if changes:
+        entry.dataset = replace(dataset, **changes)
+    filled = project.imagery.layers is not None
+    if "attribution" in changes and filled and req.source_id in project.imagery.attributions:
+        project.imagery.attributions[req.source_id] = changes["attribution"]  # the filled cache, in place
+    if shown_changed:
+        entry.shown = req.shown
+    if dataset.kind == SourceKind.TERRAIN and (surface_changed or shown_changed):
+        project.invalidate_terrain()
+    elif dataset.kind == SourceKind.IMAGERY and shown_changed:
+        project.invalidate_imagery()
+    return msgspec.to_builtins(_source_summary(entry)), {}
+
+
+def handle_source_remove(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """Removes the source from the project (T-157). The file on disk is untouched until the next save; the
+    working copies no source uses any more are discarded, as an import does."""
+    project = _require_project(session)
+    req = _convert(params, SourceRemoveParams)
+    entry = _source_entry(project, req.source_id)
+    kind = entry.dataset.kind
+    _unpin_provider_source(req.source_id, entry)
+    del project.sources[req.source_id]
+    if kind == SourceKind.TERRAIN:
+        project.invalidate_terrain()
+    elif kind == SourceKind.IMAGERY:
+        project.invalidate_imagery()
+    if project.store is not None:
+        project.store.prune(_used_groups(project))
+    return msgspec.to_builtins(SourceRemoveResult(source_id=req.source_id, kind=kind.value)), {}
+
+
+def _godot_anchor(anchor: Anchor | None, base: BasePoint) -> tuple[float, float, float] | None:
+    """An anchor (E, N, H) as the wire has it: Godot axes relative to the base point, float32 (T-156)."""
+    if anchor is None:
+        return None
+    x, y, z = points_to_godot(np.array([anchor], dtype=np.float64), base, dtype=np.float32)[0]
+    return (float(x), float(y), float(z))
+
+
+def _changed_wire(item: ChangedObject, base: BasePoint) -> ChangedObjectDTO:
+    return ChangedObjectDTO(
+        key=item.key, id=item.id, subclass=item.subclass, anchor=_godot_anchor(item.anchor, base)
+    )
+
+
+def _changes_wire(report: ChangeReport, base: BasePoint) -> ChangeReportWire:
+    return ChangeReportWire(
+        added=tuple(_changed_wire(item, base) for item in report.added),
+        changed=tuple(_changed_wire(item, base) for item in report.changed),
+        removed=tuple(_changed_wire(item, base) for item in report.removed),
+        added_count=report.added_count,
+        changed_count=report.changed_count,
+        removed_count=report.removed_count,
+        unchanged_count=report.unchanged_count,
+        orphaned_count=report.orphaned_count,
+        orphaned_overrides=report.orphaned_overrides,
+        truncated=report.truncated,
+    )
+
+
+def handle_source_changes(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """A source's last change report (T-156): its last re-import, or its last open that read it
+    differently."""
+    project = _require_project(session)
+    req = _convert(params, SourceChangesParams)
+    entry = _source_entry(project, req.source_id)
+    base = project.base_point or BasePoint(0.0, 0.0, 0.0)
+    changes = None if entry.changes is None else _changes_wire(entry.changes, base)
+    return msgspec.to_builtins(SourceChangesResult(changes=changes)), {}
+
+
+def _owner_of(project: ProjectState, object_id: str) -> tuple[str, SourceEntry]:
+    """The source that holds object `object_id` (T-156); E_NOT_FOUND when no source does."""
+    for source_id, entry in project.sources.items():
+        if any(record.id == object_id for record in entry.dataset.objects):
+            return source_id, entry
+    raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown object_id '{object_id}'")
+
+
+def _override_dto(override: ObjectOverride) -> ContextOverrideDTO:
+    return ContextOverrideDTO(
+        object_id=override.object_id,
+        source_id=override.source_id,
+        hidden=override.hidden,
+        height_m=override.height_m,
+        note=override.note,
+    )
+
+
+def handle_context_override(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """Set or clear the user's decision about one context object (T-156). All three fields at their defaults
+    remove it. The source's tiles change revision, so every cached tile and mesh of it is built again."""
+    project = _require_project(session)
+    req = _convert(params, ContextOverrideParams)
+    source_id, entry = _owner_of(project, req.object_id)
+    kind = entry.dataset.kind
+    if kind not in CONTEXT_KINDS:
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS,
+            f"'{req.object_id}' is an object of a {kind.value} source, which takes no override",
+        )
+    if req.height_m is not None and kind != SourceKind.BUILDINGS:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "only a building has a height to override")
+    note = _checked_text(req.note, "note", minimum=0, maximum=NOTE_MAX)
+    try:
+        override = ObjectOverride(req.object_id, source_id, req.hidden, req.height_m, note)
+    except ValueError as exc:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
+    # The writer keeps no more than the reader reads (F3): a new override past the limit is refused.
+    held = sum(len(source.overrides) for source in project.sources.values())
+    if not override.is_default and req.object_id not in entry.overrides and held >= coypub.MAX_OVERRIDE_ROWS:
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS,
+            f"the project holds {coypub.MAX_OVERRIDE_ROWS} context overrides, the most it keeps; "
+            "clear one first",
+        )
+    # Every check has passed: the change comes last, and it is one new dict and one new generation.
+    overrides = {object_id: ov for object_id, ov in entry.overrides.items() if object_id != req.object_id}
+    if not override.is_default:
+        overrides[req.object_id] = override
+    entry.overrides = overrides
+    entry.generation = next_generation()
+    answer = None if override.is_default else _override_dto(override)
+    return msgspec.to_builtins(ContextOverrideResult(override=answer)), {}
+
+
+def handle_context_overrides(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = _require_project(session)
+    req = _convert(params, ContextOverridesParams)
+    if req.source_id is not None:
+        entries = [_source_entry(project, req.source_id)]
+    else:
+        entries = list(project.sources.values())
+    listed = tuple(_override_dto(ov) for entry in entries for ov in entry.overrides.values())
+    return msgspec.to_builtins(ContextOverridesResult(overrides=listed)), {}
+
+
+def handle_plugins_list(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    _require_hello(session)
+    infos, warnings = plugin_report()
+    result = PluginsListResult(
+        plugins=tuple(
+            PluginInfoDTO(i.name, i.group, i.distribution, i.version, i.state, i.error) for i in infos
+        ),
+        warnings=warnings,
+    )
+    return msgspec.to_builtins(result), {}
+
+
+def handle_crs_search(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    _require_hello(session)
+    req = _convert(params, CrsSearchParams)
+    try:
+        found = crs_search.search(req.query, limit=req.limit, kind=req.kind)
+    except ValueError as exc:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
+    result = CrsSearchResult(
+        results=tuple(
+            CrsSearchEntryDTO(entry.code, entry.name, entry.kind, entry.area, entry.deprecated)
+            for entry in found
+        )
+    )
+    return msgspec.to_builtins(result), {}
+
+
+def _default_query(provider: Any) -> dict[str, Any]:
+    """What `normalise_query({})` gives, as JSON; `{}` if it gives nothing usable.
+    A provider needing an open import raises `ValueError` outside one, so it has no default to show."""
+    normalise = getattr(provider, "normalise_query", None)
+    if normalise is None:
+        return {}
+    try:
+        as_builtins = msgspec.to_builtins(dict(normalise({})))
+        msgspec.json.encode(as_builtins)
+    except Exception:  # plugin boundary: whatever a plugin's normalise_query does, the list still answers
+        return {}
+    return as_builtins
+
+
+def _provider_dto(provider: Any) -> ImportFormatProviderDTO | None:
+    notices = getattr(provider, "notices", ())
+    if isinstance(notices, str):
+        notices = (notices,)
+    try:
+        return ImportFormatProviderDTO(
+            provider_id=provider.provider_id,
+            title=str(getattr(provider, "title", provider.provider_id)),
+            description=str(getattr(provider, "description", "")),
+            kinds=tuple(sorted(str(kind.value) for kind in provider.kinds)),
+            licence=str(provider.licence),
+            attribution=str(provider.attribution),
+            notices=tuple(str(notice) for notice in notices),
+            default_query=_default_query(provider),
+            server=str(getattr(provider, "server", "")),  # T-156 B2: its allow-listed host; "" for Overpass
+        )
+    except Exception:
+        # Plugin boundary: a provider with broken attributes is left out; plugin_report says why.
+        return None
+
+
+def _reader_dto(reader: Any) -> ImportFormatReaderDTO | None:
+    try:
+        return ImportFormatReaderDTO(
+            format_id=str(reader.format_id),
+            kinds=tuple(sorted(str(kind.value) for kind in reader.kinds)),
+            suffixes=tuple(str(suffix) for suffix in reader.suffixes),
+        )
+    except Exception:  # plugin boundary: a reader with broken attributes is left out, plugin_report says why
+        return None
+
+
+def handle_import_formats(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    _require_hello(session)
+    plugin_report()
+    readers = tuple(
+        dto
+        for dto in (_reader_dto(reader) for reader in sorted(registered_readers(), key=lambda r: r.format_id))
+        if dto is not None
+    )
+    providers = tuple(
+        dto
+        for dto in (
+            _provider_dto(provider)
+            for provider in sorted(registered_providers(), key=lambda p: p.provider_id)
+        )
+        if dto is not None
+    )
+    return msgspec.to_builtins(ImportFormatsResult(readers=readers, providers=providers)), {}
+
+
+async def handle_alignment_frame_table(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = _require_project(session)
+    req = _convert(params, AlignmentFrameTableParams)
+    entry = project.alignments.get(req.alignment_id)
+    if entry is None:
+        raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown alignment_id '{req.alignment_id}'")
+    pivot = RotationPivot(req.pivot) if req.pivot else None
+    base = project.base_point or BasePoint(0.0, 0.0, 0.0)
+    alignment = entry.alignment
+
+    def work() -> HandlerResult:
+        table = bake_frame_table(alignment, spacing_m=req.spacing_m, pivot=pivot)
+        position = points_to_godot(table.origin, base, dtype=np.float32)
+        rotation = quaternion_from_matrix(basis_to_godot(table.tangent, table.left, table.up)).astype(
+            np.float32
+        )
+        blobs = {
+            "station": table.station.astype(np.float32),
+            "position": position,
+            "rotation": rotation,
+            "roll": table.roll.astype(np.float32),
+            "pitch": table.pitch.astype(np.float32),
+            "cant_mm": table.cant_mm.astype(np.float32),
+            "curvature": table.curvature.astype(np.float32),
+            "gradient": table.gradient.astype(np.float32),
+            "elevation": table.elevation.astype(np.float32),
+            "segment_index": table.segment_index,
+        }
+        result = AlignmentFrameTableResult(
+            alignment_id=req.alignment_id,
+            row_count=len(table),
+            station_start=float(table.station[0]),
+            station_end=float(table.station[-1]),
+        )
+        return msgspec.to_builtins(result), blobs
+
+    return await _offload(session, work)
+
+
+async def handle_alignment_track_mesh(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = _require_project(session)
+    req = _convert(params, AlignmentTrackMeshParams)
+    entry = project.alignments.get(req.alignment_id)
+    if entry is None:
+        raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown alignment_id '{req.alignment_id}'")
+    if req.chunk_length_m <= 0.0:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"chunk_length_m must be > 0, got {req.chunk_length_m}")
+    if req.spacing_m <= 0.0:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"spacing_m must be > 0, got {req.spacing_m}")
+    base = project.base_point or BasePoint(0.0, 0.0, 0.0)
+    alignment = entry.alignment
+
+    def work() -> HandlerResult:
+        mesh_chunks = bake_track_mesh(alignment, chunk_length_m=req.chunk_length_m, spacing_m=req.spacing_m)
+        if req.chunk_index is not None and not req.metadata_only:
+            mesh_chunks = tuple(c for c in mesh_chunks if c.chunk_index == req.chunk_index)
+            if not mesh_chunks:
+                raise ProtocolError(ErrorCode.NOT_FOUND, f"no chunk with chunk_index {req.chunk_index}")
+
+        infos: list[TrackMeshChunkInfo] = []
+        blobs: dict[str, np.ndarray] = {}
+        for chunk in mesh_chunks:
+            tile_origin_godot = points_to_godot(chunk.tile_origin[None, :], base, dtype=np.float64)[0]
+            infos.append(
+                TrackMeshChunkInfo(
+                    chunk_index=chunk.chunk_index,
+                    surface=chunk.surface,
+                    station_start=chunk.station_start,
+                    station_end=chunk.station_end,
+                    tile_origin=(
+                        float(tile_origin_godot[0]),
+                        float(tile_origin_godot[1]),
+                        float(tile_origin_godot[2]),
+                    ),
+                    vertex_count=len(chunk.vertices),
+                    index_count=len(chunk.indices),
+                )
+            )
+            if req.metadata_only:
+                continue
+            suffix = f"{chunk.chunk_index}_{chunk.surface}"
+            blobs[f"vertices_{suffix}"] = chunk.vertices
+            blobs[f"normals_{suffix}"] = chunk.normals
+            blobs[f"uvs_{suffix}"] = chunk.uvs
+            blobs[f"indices_{suffix}"] = chunk.indices
+
+        result = AlignmentTrackMeshResult(alignment_id=req.alignment_id, chunks=tuple(infos))
+        return msgspec.to_builtins(result), blobs
+
+    return await _offload(session, work)
+
+
+# --- alignment.ground_profile (T-137, Part A) ------------------------------------------------------------
+
+GROUND_PROFILE_MIN_SPACING_M = 1.0
+GROUND_PROFILE_MAX_SPACING_M = 100.0
+
+
+def _formation_template(dto: FormationTemplateDTO | None) -> FormationTemplate:
+    if dto is None:
+        return FormationTemplate()
+    try:
+        return FormationTemplate(
+            formation_width_m=dto.formation_width_m,
+            formation_depth_m=dto.formation_depth_m,
+            cut_slope=dto.cut_slope,
+            fill_slope=dto.fill_slope,
+            sample_spacing_m=dto.sample_spacing_m,
+            max_half_width_m=dto.max_half_width_m,
+        )
+    except ValueError as exc:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
+
+
+def _template_dto(template: FormationTemplate) -> FormationTemplateDTO:
+    """The effective template as the wire struct, defaults included (echoed in the result)."""
+    return FormationTemplateDTO(
+        formation_width_m=template.formation_width_m,
+        formation_depth_m=template.formation_depth_m,
+        cut_slope=template.cut_slope,
+        fill_slope=template.fill_slope,
+        sample_spacing_m=template.sample_spacing_m,
+        max_half_width_m=template.max_half_width_m,
+    )
+
+
+def _profile_stations(alignment, req: GroundProfileParams) -> np.ndarray:
+    """The round-chainage stations from `station_from` to `station_to` at `spacing_m`, from the domain
+    `station_grid`."""
+    if not (
+        math.isfinite(req.spacing_m)
+        and GROUND_PROFILE_MIN_SPACING_M <= req.spacing_m <= GROUND_PROFILE_MAX_SPACING_M
+    ):
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS,
+            f"spacing_m must be between {GROUND_PROFILE_MIN_SPACING_M:g} and "
+            f"{GROUND_PROFILE_MAX_SPACING_M:g} m, got {req.spacing_m}",
+        )
+    start = alignment.station_start if req.station_from is None else req.station_from
+    end = alignment.station_end if req.station_to is None else req.station_to
+    if not (math.isfinite(start) and math.isfinite(end) and start < end):
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS, f"station_from must be below station_to, got {start} and {end}"
+        )
+    if start < alignment.station_start or end > alignment.station_end:
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS,
+            f"stations must lie in the alignment, from {alignment.station_start} to {alignment.station_end}",
+        )
+    return station_grid(start, end, req.spacing_m)
+
+
+FLAG_SURFACE_MODEL = 8  # bit 8 (F57): with flag 1, a surface model covers the centreline; earthworks skip it
+
+
+def _surface_model_marks(
+    stack: TerrainStack, alignment, stations: np.ndarray, profile: GroundProfile
+) -> tuple[np.ndarray, np.ndarray]:
+    """The profile's `source` and `flags`, with each flag-1 station under which a surface model answers at
+    the centreline given flag 8 and that surface model's index.
+    The areas and volumes stay those of flag 1: the earthworks sampled bare ground only (F57)."""
+    source = profile.source.copy()
+    flags = profile.flags.copy()
+    model = np.asarray(stack.surface_model, dtype=bool)
+    gap = np.nonzero(flags & FLAG_NO_GROUND)[0]
+    if gap.size == 0 or not model.any():
+        return source, flags
+    centre_e, centre_n, _across_e, _across_n, _rail_h = section_line(alignment, stations[gap])
+    heights, index = stack.heights_and_source(centre_e, centre_n)
+    covered = np.isfinite(heights) & (index >= 0)
+    covered[covered] = model[index[covered]]
+    rows = gap[covered]
+    flags[rows] |= FLAG_SURFACE_MODEL
+    source[rows] = index[covered]
+    return source, flags
+
+
+async def handle_alignment_ground_profile(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """Read-only, off the event loop.
+    The terrain stack is the analysis surface of the revision current when the request was ordered
+    (`_ensure_terrain`); the sampling runs in a worker thread (ADR 0003 addendum).
+    The work budget is checked before the terrain is built or queried.
+    Earthworks sample bare ground only; a station that only a surface model covers is flag 1 with flag 8
+    (F57)."""
+    project = _require_project(session)
+    req = _convert(params, GroundProfileParams)
+    entry = project.alignments.get(req.alignment_id)
+    if entry is None:
+        raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown alignment_id '{req.alignment_id}'")
+    alignment = entry.alignment
+    stations = _profile_stations(alignment, req)
+    template = _formation_template(req.template)
+    try:
+        check_work_budget(len(stations), template)
+    except ValueError as exc:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
+    cache = await _ensure_terrain(session, project)
+    stack = cache.stack
+    attributions = {
+        source_id: project.sources[source_id].dataset.attribution
+        for source_id in cache.source_ids
+        if source_id in project.sources
+    }
+    source_names = tuple(
+        project.sources[source_id].dataset.name if source_id in project.sources else source_id
+        for source_id in cache.source_ids
+    )
+    warnings = _rendered_warnings(project, cache)
+
+    def work() -> HandlerResult:
+        profile = ground_profile(
+            alignment, lambda e, n: stack.heights_and_source(e, n, bare_ground=True), stations, template
+        )
+        source, flags = _surface_model_marks(stack, alignment, stations, profile)
+        blobs = {
+            "station": profile.station,
+            "rail_h": profile.rail_h,
+            "ground_h": profile.ground_h,
+            "source": np.where(source < 0, 255, source).astype(np.uint8),
+            "cut_area": profile.cut_area,
+            "fill_area": profile.fill_area,
+            "flags": flags,
+        }
+        result = GroundProfileResult(
+            alignment_id=req.alignment_id,
+            row_count=len(stations),
+            station_start=float(stations[0]),
+            station_end=float(stations[-1]),
+            cut_volume_m3=profile.cut_volume_m3,
+            fill_volume_m3=profile.fill_volume_m3,
+            no_ground_spans=profile.no_ground_spans,
+            terrain_revision=cache.revision,
+            template=_template_dto(template),
+            source_ids=cache.source_ids,
+            source_names=source_names,
+            attributions=attributions,
+            warnings=warnings,
+        )
+        return msgspec.to_builtins(result), blobs
+
+    return await _offload(session, work)
+
+
+def handle_alignment_update(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """A name or the idealised flag of an alignment (T-157). Nothing geometric changes: the alignment's
+    frames and track mesh are the same before and after. The entry is changed in place, so the name is checked
+    before the first assignment (review decision 8)."""
+    project = _require_project(session)
+    req = _convert(params, AlignmentUpdateParams)
+    entry = project.alignments.get(req.alignment_id)
+    if entry is None:
+        raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown alignment_id '{req.alignment_id}'")
+    if req.name is None and req.profile_idealised is None:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "nothing to change: give at least one field")
+    name = None if req.name is None else _checked_text(req.name, "name", minimum=1, maximum=120, visible=True)
+    # The first change: the name has passed its checks, so nothing below can refuse (review decision 8).
+    if name is not None:
+        entry.alignment = replace(entry.alignment, name=name)
+    if req.profile_idealised is not None:
+        entry.profile_idealised = req.profile_idealised
+    return msgspec.to_builtins(_alignment_summary(req.alignment_id, entry)), {}
+
+
+# --- terrain display tiles (T-132) -----------------------------------------------------------------------
+
+MAX_LISTED_TILES = 5000  # about 140-170 bytes each as JSON: keeps a `terrain.tiles` answer under 1 MB
+
+
+def _source_coverage(coverage, bounds: tuple[float, float, float, float]):
+    """The area a source is expected to cover: its clip polygon cut to the extent of its data, else that
+    extent.
+    None when the clip and the data do not meet."""
+    if coverage is None:
+        return bounds
+    from shapely import box
+
+    area = coverage.intersection(box(*bounds))
+    return None if area.is_empty else area
+
+
+def _clip_test(coverage):
+    """A source's clip polygon as the `inside(e, n)` callable that `tin_from_points` expects; None when the
+    source was imported without a clip."""
+    if coverage is None:
+        return None
+    from shapely import intersects_xy
+
+    def inside(e: np.ndarray, n: np.ndarray) -> np.ndarray:
+        return intersects_xy(coverage, e, n)
+
+    return inside
+
+
+def _terrain_snapshot(project: ProjectState) -> tuple[tuple, ...]:
+    return _terrain_snapshot_of(project.sources)
+
+
+def _terrain_snapshot_of(sources: Mapping[str, SourceEntry]) -> tuple[tuple, ...]:
+    """`(source_id, name, payloads, clip polygon, resolution_m, recency, from_provider, surface_model)` of
+    each terrain source, oldest first: what a worker thread builds from, taken on the event loop so an import
+    cannot change the dicts under it.
+    `recency` is the import order; precedence is decided from it, the resolution and `from_provider` in
+    `_build_terrain` (T-133, ADR 0009 decision 6).
+    `surface_model` is the dataset's setting (F57)."""
+    snapshot = []
+    for recency, (source_id, entry) in enumerate(sources.items()):
+        if entry.dataset.kind != SourceKind.TERRAIN or not entry.available or not entry.shown:
+            continue  # unavailable (T-145, A2) and hidden (T-157) sources stay out of the stack
+        payloads = [
+            entry.payloads[o.id]
+            for o in entry.dataset.objects
+            if isinstance(entry.payloads.get(o.id), (TerrainPoints, TerrainGrid, TerrainTin))
+        ]
+        if payloads:
+            from_provider = isinstance(entry.dataset.origin, ProviderOrigin)
+            snapshot.append(
+                (
+                    source_id,
+                    entry.dataset.name,
+                    payloads,
+                    entry.coverage,
+                    entry.resolution_m,
+                    recency,
+                    from_provider,
+                    entry.dataset.settings.surface_model,
+                )
+            )
+    return tuple(snapshot)
+
+
+SEAM_SPACING_M = 10.0  # distance between the points that sample a seam
+MAX_SEAM_POINTS = 4000  # per source: a long boundary is sampled more sparsely, not more often
+
+
+def _seam_points(area, resolution_m: float | None) -> np.ndarray | None:
+    """Points along the boundary of a source's coverage, a little inside it (twice its resolution, so the
+    source has data there): where it meets the sources below it.
+    None when the coverage is too thin."""
+    import shapely
+
+    geometry = shapely.box(*area) if isinstance(area, tuple) else area
+    inset = max(2.0 * (resolution_m or 1.0), 1.0)
+    inner = geometry.buffer(-inset)
+    if inner.is_empty:
+        return None
+    parts = [part for part in shapely.get_parts(inner.boundary) if part.length > 0.0]
+    total = sum(part.length for part in parts)
+    if total <= 0.0:
+        return None
+    spacing = max(SEAM_SPACING_M, total / MAX_SEAM_POINTS)
+    found = []
+    for part in parts:
+        count = max(2, int(part.length / spacing))
+        distances = np.linspace(0.0, part.length, count, endpoint=False)
+        found.append(shapely.get_coordinates(shapely.line_interpolate_point(part, distances)))
+    return np.vstack(found)
+
+
+def _seam_warnings(
+    stack: TerrainStack, names: dict[str, str], resolutions: dict[str, float | None], areas
+) -> list[SourceWarning]:
+    """For each source and each source below it: the height step along the boundary of the upper one's
+    coverage, where both have data (mean and 95th percentile of the absolute difference).
+    The tiles are not blended (Phase 1); this tells a user how large the step they will see is."""
+    out: list[SourceWarning] = []
+    ids = stack.source_ids
+    for upper, upper_id in enumerate(ids):
+        area = areas.get(upper_id)
+        points = None if area is None else _seam_points(area, resolutions.get(upper_id))
+        if points is None:
+            continue
+        upper_h = stack.surfaces[upper].heights(points[:, 0], points[:, 1])
+        for lower in range(upper + 1, len(ids)):
+            lower_h = stack.surfaces[lower].heights(points[:, 0], points[:, 1])
+            both = np.isfinite(upper_h) & np.isfinite(lower_h)
+            if not both.any():
+                continue
+            step = np.abs(upper_h[both] - lower_h[both])
+            template = (
+                "seam between '{0}' and '{1}' (heights are not blended): |dH| mean "
+                f"{step.mean():.2f} m, 95th percentile {np.percentile(step, 95):.2f} m "
+                f"over {int(both.sum())} points along the boundary of '{{0}}'"
+            )
+            out.append(SourceWarning(template, (upper_id, ids[lower]), (names[upper_id], names[ids[lower]])))
+    return out
+
+
+def _build_terrain(snapshot) -> tuple[TerrainStack, tuple, tuple[SourceWarning, ...]]:
+    """Blocking: the stack, per-source coverage and warnings.
+    A source that cannot be triangulated is skipped with a warning.
+    A source's point triangles are cut to its import clip (centroid test) and to edges of at most 30 m.
+    The surfaces are ordered by declared resolution, finest first; within a resolution band a user's own file
+    comes before a provider, then the newest import (`stack_from_sources`).
+    The height step at each seam between two sources is reported.
+    Runs in a worker thread (the triangulation releases the GIL)."""
+    sources: list[StackSource] = []
+    coverage = []
+    warnings: list[SourceWarning] = []
+    names: dict[str, str] = {}
+    resolutions: dict[str, float | None] = {}
+    areas: dict[str, object | None] = {}
+    for source_id, name, payloads, clip, resolution, recency, from_provider, surface_model in snapshot:
+        try:
+            surface = surface_for_source(payloads, inside=_clip_test(clip))
+        except ValueError as exc:
+            reason = str(exc).replace("{", "{{").replace("}", "}}")  # the reason is text, never a template
+            warnings.append(SourceWarning(f"terrain source '{{0}}' skipped: {reason}", (source_id,), (name,)))
+            continue
+        if resolution is None:
+            resolution = source_resolution_m(payloads)  # a source that was set without an import
+        sources.append(StackSource(source_id, surface, resolution, recency, from_provider, surface_model))
+        names[source_id], resolutions[source_id] = name, resolution
+        area = _source_coverage(clip, surface.bounds())
+        areas[source_id] = area
+        if area is not None:
+            coverage.append(area)
+    stack = stack_from_sources(sources)
+    stack.warm_up()  # the locators are built here, once, not by several baking threads at their first query
+    warnings.extend(_seam_warnings(stack, names, resolutions, areas))
+    return stack, tuple(coverage), tuple(warnings)
+
+
+async def _build_into(session: Session, project: ProjectState, cache: TerrainCache, snapshot) -> None:
+    try:
+        async with project.terrain_build_lock:  # one Qhull at a time, so a superseded build is not doubled
+            async with session.gate:
+                stack, coverage, warnings = await asyncio.to_thread(_build_terrain, snapshot)
+    except BaseException:
+        cache.build = None
+        raise
+    # `cache` is this revision's own object: if the sources changed meanwhile it is no longer the project's
+    # current cache, so filling it cannot make stale data current.
+    cache.stack, cache.coverage, cache.warnings = stack, coverage, warnings
+    cache.source_ids = stack.source_ids
+
+
+def _rendered_warnings(project: ProjectState, cache: TerrainCache) -> tuple[str, ...]:
+    """The terrain build's warnings with each source's current name (T-157): a rename shows at once, and the
+    text of an unchanged name is what the build wrote."""
+    names = {source_id: entry.dataset.name for source_id, entry in project.sources.items()}
+    return tuple(warning.render(names) for warning in cache.warnings)
+
+
+async def _ensure_terrain(session: Session, project: ProjectState) -> TerrainCache:
+    """The terrain cache current when the request was ordered, with its stack built off the event loop.
+    The answer is for that revision even if an import supersedes it while it builds (the client then fetches
+    with the old revision, gets `E_NOT_FOUND` and lists again).
+    Concurrent callers for one revision share one build, and builds are serialised per project."""
+    cache = project.terrain_cache()
+    if cache.stack is None:
+        if cache.build is None:
+            snapshot = _terrain_snapshot(project)  # taken now, before any await
+            cache.build = asyncio.ensure_future(_build_into(session, project, cache, snapshot))
+            cache.build.add_done_callback(lambda f: f.cancelled() or f.exception())
+        try:
+            await asyncio.shield(cache.build)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            raise ProtocolError(
+                ErrorCode.INTERNAL, f"terrain build failed: {type(exc).__name__}: {exc}"
+            ) from exc
+    return cache
+
+
+async def _bake(session: Session, cache: TerrainCache, level: int, ix: int, iy: int) -> TerrainTile:
+    """The tile, from the cache or baked in a worker thread.
+    Concurrent requests for one tile of one revision share one bake."""
+    tile = cache.get_tile(level, ix, iy)
+    if tile is not None:
+        return tile
+    key = (level, ix, iy)
+    future = cache.baking.get(key)
+    if future is None:
+        future = asyncio.ensure_future(_bake_into(session, cache, level, ix, iy))
+        cache.baking[key] = future
+        future.add_done_callback(lambda f: f.cancelled() or f.exception())
+    return await asyncio.shield(future)
+
+
+async def _bake_into(session: Session, cache: TerrainCache, level: int, ix: int, iy: int) -> TerrainTile:
+    key = (level, ix, iy)
+    try:
+        async with session.gate:
+            tile = await asyncio.to_thread(bake_tile, cache.stack, level, ix, iy)
+        cache.put_tile(tile)
+        return tile
+    finally:
+        cache.baking.pop(key, None)
+
+
+def _level_keys(cache: TerrainCache, level: int) -> tuple[tuple[int, int], ...]:
+    keys = cache.level_keys.get(level)
+    if keys is None:
+        keys = tuple(tiles_for_coverage(level, cache.coverage))
+        cache.level_keys[level] = keys
+    return keys
+
+
+def _tile_origin_godot(base: BasePoint, origin: tuple[float, float, float]) -> tuple[float, float, float]:
+    x, y, z = points_to_godot(np.array([origin], dtype=np.float64), base, dtype=np.float64)[0]
+    return (float(x), float(y), float(z))
+
+
+def _level(raw: int) -> int:
+    try:
+        return check_level(raw)
+    except ValueError as exc:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
+
+
+async def handle_terrain_tiles(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = _require_project(session)
+    req = _convert(params, TerrainTilesParams)
+    level = _level(req.level)
+    base = project.base_point or BasePoint(0.0, 0.0, 0.0)  # as of this request's place in the order
+    cache = await _ensure_terrain(session, project)
+    keys = _level_keys(cache, level)
+    if len(keys) > MAX_LISTED_TILES:
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS,
+            f"level {level} has {len(keys)} tiles, more than the {MAX_LISTED_TILES} one answer lists; "
+            "ask for a coarser level",
+        )
+    # tile_origin and valid_fraction come from the baked heights, so the first listing of a level bakes all
+    # of its tiles (about 10 ms each at L0 for Kralupy), in worker threads; the metadata is kept for the
+    # revision.
+    missing = [key for key in keys if (level, *key) not in cache.meta]
+    if missing:
+        results = await asyncio.gather(
+            *(_bake(session, cache, level, ix, iy) for ix, iy in missing), return_exceptions=True
+        )
+        for result in results:
+            if isinstance(result, BaseException):
+                raise result
+    infos = []
+    for ix, iy in keys:
+        origin, valid_fraction = cache.meta[(level, ix, iy)]
+        infos.append(
+            TerrainTileInfo(
+                level=level,
+                ix=ix,
+                iy=iy,
+                edge_m=tile_edge(level),
+                tile_origin=_tile_origin_godot(base, origin),
+                valid_fraction=valid_fraction,
+            )
+        )
+    result = TerrainTilesResult(
+        level=level,
+        revision=cache.revision,
+        tiles=tuple(infos),
+        warnings=_rendered_warnings(project, cache),
+        source_ids=cache.source_ids,
+    )
+    return msgspec.to_builtins(result), {}
+
+
+async def handle_terrain_tile(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = _require_project(session)
+    req = _convert(params, TerrainTileParams)
+    level = _level(req.level)
+    base = project.base_point or BasePoint(0.0, 0.0, 0.0)
+    stale = ProtocolError(
+        ErrorCode.NOT_FOUND, f"terrain revision {req.revision} is out of date; list the tiles again"
+    )
+    if req.revision != project.terrain_cache().revision:  # no build for a request that is already stale
+        raise stale
+    cache = await _ensure_terrain(session, project)
+    if req.revision != cache.revision:
+        raise stale
+    if (req.ix, req.iy) not in set(_level_keys(cache, level)):
+        raise ProtocolError(ErrorCode.NOT_FOUND, f"no terrain tile {level}/{req.ix}/{req.iy}")
+    tile = await _bake(session, cache, level, req.ix, req.iy)
+    result = TerrainTileResult(
+        level=tile.level,
+        ix=tile.ix,
+        iy=tile.iy,
+        edge_m=tile.edge_m,
+        tile_origin=_tile_origin_godot(base, tile.origin),
+        valid_fraction=tile.valid_fraction,
+        revision=cache.revision,
+        source_ids=cache.source_ids,
+    )
+    return msgspec.to_builtins(result), {"heights": tile.heights, "source_index": tile.source_index}
+
+
+# --- context tiles (T-150, Part A) ------------------------------------------------------------------------
+
+
+def _context_kind(raw: str) -> SourceKind:
+    kind = _source_kind(raw)
+    if kind not in CONTEXT_KINDS:
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS, f"'{raw}' is not a context kind (buildings, vegetation or water)"
+        )
+    return kind
+
+
+def _index_stamp(cache: ContextCache) -> tuple:
+    """The terrain revision and the base point of the cache's fingerprint: what every tile's digest covers
+    besides its own features (T-155, decision 5). The rest of the fingerprint is per source, and each tile
+    covers its own."""
+    return cache.fingerprint[:2]
+
+
+async def _context_index(session: Session, project: ProjectState, cache: ContextCache) -> ContextIndex:
+    """The tile index of the project's fingerprint, built once. A large index is built in a worker thread, and
+    concurrent requests share that build (T-150, F6)."""
+    if cache.index is not None:
+        return cache.index
+    if cache.indexing is None:
+        entries = list(project.sources.items())
+        features = sum(
+            len(entry.dataset.objects) for _, entry in entries if entry.dataset.kind in CONTEXT_KINDS
+        )
+        if features <= INDEX_OFF_LOOP_FEATURES:
+            cache.index = build_index(entries, _index_stamp(cache))
+            return cache.index
+        cache.indexing = asyncio.ensure_future(_build_index(session, cache, entries))
+        cache.indexing.add_done_callback(lambda f: f.cancelled() or f.exception())
+    try:
+        return await asyncio.shield(cache.indexing)
+    except asyncio.CancelledError:
+        raise
+    except Exception as exc:
+        raise ProtocolError(ErrorCode.INTERNAL, f"context index failed: {type(exc).__name__}: {exc}") from exc
+
+
+async def _build_index(session: Session, cache: ContextCache, entries: list) -> ContextIndex:
+    try:
+        async with session.gate:
+            index = await asyncio.to_thread(build_index, entries, _index_stamp(cache))
+        cache.index = index
+        return index
+    finally:
+        cache.indexing = None
+
+
+async def handle_context_tiles(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = _require_project(session)
+    req = _convert(params, ContextTilesParams)
+    kind = None if req.kind is None else _context_kind(req.kind)
+    cache = project.context_cache()
+    index = await _context_index(session, project, cache)
+    token = alignment_token(
+        project.alignment_stamp()
+    )  # read after the index, with no await before the listing
+    tiles = tuple(
+        ContextTileInfo(
+            tx=tx,
+            ty=ty,
+            kind=item_kind,
+            features=len(index.tiles[(item_kind, tx, ty)].features),
+            vertices=index.tiles[(item_kind, tx, ty)].vertices,
+            digest=listed_digest(index.tiles[(item_kind, tx, ty)].digest, item_kind, token),
+            origin=index.tiles[(item_kind, tx, ty)].origin,
+            extent=index.tiles[(item_kind, tx, ty)].extent,
+            edge_m=tile_edge(0),
+        )
+        for item_kind, tx, ty in index.listed(None if kind is None else kind.value)
+    )
+    return msgspec.to_builtins(ContextTilesResult(tiles=tiles)), {}
+
+
+async def _drape(
+    session: Session,
+    cache,
+    key: tuple[str, int, int],
+    features: list[ContextFeature],
+    stack,
+    base: BasePoint,
+) -> DrapedTile:
+    """The draped tile, from the cache or draped in a worker thread. Concurrent requests for one tile share
+    one drape."""
+    tile = cache.get_tile(key)
+    if tile is not None:
+        return tile
+    future = cache.baking.get(key)
+    if future is None:
+        future = asyncio.ensure_future(_drape_into(session, cache, key, features, stack, base))
+        cache.baking[key] = future
+        future.add_done_callback(lambda f: f.cancelled() or f.exception())
+    try:
+        return await asyncio.shield(future)
+    except asyncio.CancelledError:
+        raise
+    except Exception as exc:
+        raise ProtocolError(ErrorCode.INTERNAL, f"context drape failed: {type(exc).__name__}: {exc}") from exc
+
+
+async def _drape_into(
+    session: Session, cache, key: tuple[str, int, int], features: list[ContextFeature], stack, base: BasePoint
+) -> DrapedTile:
+    try:
+        async with session.gate:
+            tile = await asyncio.to_thread(drape_tile, features, stack, base, key[1], key[2])
+        cache.put_tile(key, tile)
+        return tile
+    finally:
+        cache.baking.pop(key, None)
+
+
+async def handle_context_tile(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = _require_project(session)
+    req = _convert(params, ContextTileParams)
+    kind = _context_kind(req.kind)
+    base = project.base_point or BasePoint(0.0, 0.0, 0.0)  # as of this request's place in the order
+    cache = project.context_cache()
+    index = await _context_index(session, project, cache)
+    key = (kind.value, req.tx, req.ty)
+    entry = index.tiles.get(key)
+    features = entry.features if entry is not None else ()
+    name = f"context tile {kind.value} {req.tx}/{req.ty}"
+    estimate = entry.estimate if entry is not None else 0
+    if estimate > MAX_FRAME_BYTES:
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS,
+            f"{name} would need {estimate} bytes, more than the limit of {MAX_FRAME_BYTES} bytes (15 MiB); "
+            "the source is too dense for one tile",
+        )
+    tile = cache.get_tile(key)
+    if tile is None:
+        terrain = await _ensure_terrain(session, project)
+        tile = await _drape(session, cache, key, list(features), terrain.stack, base)
+    infos = tuple(
+        ContextFeatureInfo(
+            id=entry.ids[index],
+            source_id=entry.source_ids[index],
+            subclass=feature.subclass,
+            geometry=feature.geometry.value,
+            parts=len(feature.parts),
+            polygons=len(feature.polygons),
+            draped=tile.draped[index],
+        )
+        for index, feature in enumerate(features)
+    )
+    result = msgspec.to_builtins(
+        ContextTileResult(kind=kind.value, tx=req.tx, ty=req.ty, origin=tile.origin, features=infos)
+    )
+    blobs = {
+        "xyz": tile.xyz,
+        "part_offsets": tile.part_offsets,
+        "polygon_offsets": tile.polygon_offsets,
+        "feature_offsets": tile.feature_offsets,
+    }
+    size = frame_size(result, blobs)
+    if size > MAX_FRAME_BYTES:
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS,
+            f"{name} would need {size} bytes, more than the limit of {MAX_FRAME_BYTES} bytes (15 MiB); "
+            "the source is too dense for one tile",
+        )
+    return result, blobs
+
+
+# --- context mesh (T-151, Part A) ---------------------------------------------------------------------------
+
+
+def _bake_mesh(
+    kind: SourceKind,
+    builder: Any,
+    items: list[ContextItem],
+    stack: TerrainStack,
+    base: BasePoint,
+    tx: int,
+    ty: int,
+    alignments: list[Alignment],
+    settings: dict[str, ImportSettings],
+) -> BakedMesh | MeshRefusal:
+    """The mesh of one kind on one tile, as `context.mesh` answers it. Runs in a worker thread: the drape, the
+    surface sampling and the extrusion are all in the builder, which stops past MESH_BAKE_DEADLINE_S (the
+    deadline starts here, and its MeshBakeTimeout propagates). A whole frame over the limit is a refusal,
+    not an error, so that it is cached like a deadline refusal."""
+    deadline = time.monotonic() + MESH_BAKE_DEADLINE_S
+    context = mesh_context(stack, base, tx, ty, alignments, settings, deadline=deadline)
+    mesh = builder(drape_features(items, stack, base), context)
+    blobs: dict[str, np.ndarray] = {}
+    surfaces = []
+    for surface in mesh.surfaces:
+        surfaces.append(
+            MeshSurfaceInfo(
+                name=surface.name,
+                material=surface.material,
+                vertices=len(surface.positions),
+                triangles=len(surface.indices) // 3,
+            )
+        )
+        blobs[f"{surface.name}.positions"] = surface.positions
+        blobs[f"{surface.name}.normals"] = surface.normals
+        blobs[f"{surface.name}.indices"] = surface.indices
+        blobs[f"{surface.name}.object_ranges"] = surface.object_ranges
+    instances = []
+    for instance_set in mesh.instances:
+        instances.append(
+            InstanceSetInfo(
+                name=instance_set.name, model=instance_set.model, count=len(instance_set.transforms)
+            )
+        )
+        blobs[f"{instance_set.name}.transforms"] = instance_set.transforms
+        blobs[f"{instance_set.name}.object_index"] = instance_set.object_index
+    result = ContextMeshResult(
+        kind=kind.value,
+        tx=tx,
+        ty=ty,
+        origin=context.origin,
+        surfaces=tuple(surfaces),
+        instances=tuple(instances),
+        objects=tuple(dict(summary) for summary in mesh.objects),
+        skipped=mesh.skipped,
+        roofless=mesh.roofless,
+        thinned=mesh.thinned,
+    )
+    body = msgspec.to_builtins(result)
+    size = frame_size(body, blobs, method="context.mesh")
+    if size > MAX_FRAME_BYTES:
+        return MeshRefusal(
+            f"context mesh {kind.value} {tx}/{ty} would need {size} bytes, more than the limit of "
+            f"{MAX_FRAME_BYTES} bytes (15 MiB); the tile is too dense"
+        )
+    return BakedMesh(body, blobs)
+
+
+def _refused(refusal: MeshRefusal) -> ProtocolError:
+    return ProtocolError(ErrorCode.BAD_PARAMS, refusal.message)
+
+
+async def _mesh_baked(
+    session: Session, cache, key: tuple[str, int, int], name: str, bake: Callable[[], BakedMesh | MeshRefusal]
+) -> BakedMesh:
+    """The baked mesh, from the cache or baked in a worker thread. Concurrent requests for one mesh share one
+    bake, and each of them takes its answer through the refusal check below, so a refusal of a shared bake is
+    `E_BAD_PARAMS` for every request."""
+    built = cache.get_tile(key)
+    if built is None:
+        future = cache.baking.get(key)
+        if future is None:
+            future = asyncio.ensure_future(_mesh_bake_into(session, cache, key, name, bake))
+            cache.baking[key] = future
+            future.add_done_callback(lambda f: f.cancelled() or f.exception())
+        try:
+            built = await asyncio.shield(future)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            raise ProtocolError(
+                ErrorCode.INTERNAL, f"context mesh failed: {type(exc).__name__}: {exc}"
+            ) from exc
+    if isinstance(built, MeshRefusal):
+        raise _refused(built)
+    return built
+
+
+async def _mesh_bake_into(
+    session: Session, cache, key: tuple[str, int, int], name: str, bake: Callable[[], BakedMesh | MeshRefusal]
+) -> BakedMesh | MeshRefusal:
+    """Bakes the mesh and caches the answer: the mesh, or the refusal of a bake that overran its deadline. Any
+    other failure is not cached; the baking entry is released either way, so the next request bakes again."""
+    try:
+        async with session.gate:
+            try:
+                built = await asyncio.to_thread(bake)
+            except MeshBakeTimeout:
+                built = MeshRefusal(
+                    f"{name} took longer than {MESH_BAKE_DEADLINE_S} s to build; the file may be crafted"
+                )
+        cache.put_tile(key, built)
+        return built
+    finally:
+        cache.baking.pop(key, None)
+
+
+async def handle_context_mesh(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = _require_project(session)
+    req = _convert(params, ContextMeshParams)
+    kind = _context_kind(req.kind)
+    builder = MESH_BUILDERS.get(kind)
+    if builder is None:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"'{kind.value}' has no mesh builder yet")
+    base = project.base_point or BasePoint(0.0, 0.0, 0.0)  # as of this request's place in the order
+    cache = project.context_cache()
+    # The alignments and their stamp are read together, before the cache is consulted. A kind whose mesh
+    # follows the alignments (vegetation) keys its tiles by the stamp's token, so a tile baked before an
+    # alignment changed is not served after it (T-152, F1). The other kinds keep their keys.
+    alignments = [entry.alignment for entry in project.alignments.values()]
+    token = alignment_token(project.alignment_stamp())
+    mesh_name = f"mesh.{kind.value}@{token}" if kind.value in ALIGNMENT_KINDS else f"mesh.{kind.value}"
+    key = (mesh_name, req.tx, req.ty)
+    name = f"context mesh {kind.value} {req.tx}/{req.ty}"
+    built = cache.get_tile(key)  # the cache first: a warm answer looks up no feature and sizes nothing
+    if isinstance(built, MeshRefusal):
+        raise _refused(built)
+    if built is None:
+        index = await _context_index(session, project, cache)
+        entry = index.tiles.get((kind.value, req.tx, req.ty))
+        items = list(entry.items(kind)) if entry is not None else []
+        estimate = mesh_bytes_estimate([item.feature for item in items])
+        if estimate > MAX_FRAME_BYTES:
+            raise ProtocolError(
+                ErrorCode.BAD_PARAMS,
+                f"{name} could need {estimate} bytes, more than the limit of {MAX_FRAME_BYTES} bytes "
+                "(15 MiB); the tile is too dense",
+            )
+        terrain = await _ensure_terrain(session, project)
+        settings = {source_id: entry.dataset.settings for source_id, entry in project.sources.items()}
+        bake = partial(
+            _bake_mesh, kind, builder, items, terrain.stack, base, req.tx, req.ty, alignments, settings
+        )
+        built = await _mesh_baked(session, cache, key, name, bake)
+    return built.body, built.blobs
+
+
+# --- imagery display tiles (T-134, Part A) -----------------------------------------------------------------
+
+
+def _notices_for(origin: object) -> tuple[str, ...]:
+    """The licence notices of a source: its provider's `notices`. A file source has none."""
+    if not isinstance(origin, ProviderOrigin):
+        return ()
+    for provider in registered_providers():
+        if provider.provider_id == origin.provider_id:
+            notices = getattr(provider, "notices", ())
+            if isinstance(notices, str):
+                notices = (notices,)
+            return tuple(notices)
+    return ()
+
+
+def _prepare_imagery(project: ProjectState) -> ImageryCache:
+    """On the event loop, with no await: the imagery cache current now, with its layers, attributions and
+    notices read from the sources as they are now.
+    The layers are in precedence order: finest declared resolution first, the newest import first among
+    equals (the sort is stable and the sources are read newest first)."""
+    imagery = project.imagery_cache()
+    if imagery.layers is not None:
+        return imagery
+    attributions: dict[str, str] = {}
+    notices: dict[str, tuple[str, ...]] = {}
+    for source_id, entry in project.sources.items():
+        if entry.dataset.kind in (SourceKind.TERRAIN, SourceKind.IMAGERY) and entry.shown:
+            # A hidden source shows nothing in the view, so it has no attribution or notice (review 3).
+            attributions[source_id] = entry.dataset.attribution
+            notices[source_id] = _notices_for(entry.dataset.origin)
+    layers: list[ImageryLayer] = []
+    for source_id, entry in reversed(list(project.sources.items())):
+        if entry.dataset.kind != SourceKind.IMAGERY or not entry.available or not entry.shown:
+            continue  # a hidden imagery source takes no part in draping (T-157)
+        for record in entry.dataset.objects:
+            payload = entry.payloads.get(record.id)
+            if payload is not None:
+                layers.append(layer_for_payload(source_id, payload))
+    layers.sort(key=lambda layer: layer.resolution_m)
+    imagery.layers = tuple(layers)
+    imagery.attributions = attributions
+    imagery.notices = notices
+    return imagery
+
+
+async def _ensure_imagery(session: Session, imagery: ImageryCache, terrain: TerrainCache) -> ImageryCache:
+    """`imagery` with its relief ramp built off the event loop, from the stack of `terrain` (built by
+    `_ensure_terrain`).
+    Concurrent callers for one revision share one build."""
+    if imagery.range_ready:
+        return imagery
+    if imagery.build is None:
+        imagery.build = asyncio.ensure_future(_range_into(session, imagery, terrain.stack))
+        imagery.build.add_done_callback(lambda f: f.cancelled() or f.exception())
+    try:
+        await asyncio.shield(imagery.build)
+    except asyncio.CancelledError:
+        raise
+    except Exception as exc:
+        raise ProtocolError(ErrorCode.INTERNAL, f"relief ramp failed: {type(exc).__name__}: {exc}") from exc
+    return imagery
+
+
+async def _range_into(session: Session, imagery: ImageryCache, stack) -> None:
+    try:
+        async with session.gate:
+            value = await asyncio.to_thread(height_range, stack)
+    except BaseException:
+        imagery.build = None
+        raise
+    imagery.heights_range = value
+    imagery.range_ready = True
+
+
+async def _compose(
+    session: Session, imagery: ImageryCache, terrain: TerrainCache, level: int, ix: int, iy: int
+) -> tuple[ImageryTile, bool]:
+    """The imagery tile and whether it is complete, from the cache or composed in a worker thread.
+    Concurrent requests for one tile of one revision share one composition, as `_bake` does for terrain.
+    A tile is complete unless a streamed layer could not load one of its tiles; only complete tiles are
+    cached."""
+    tile = imagery.get_tile(level, ix, iy)
+    if tile is not None:
+        return tile, True
+    key = (level, ix, iy)
+    future = imagery.composing.get(key)
+    if future is None:
+        future = asyncio.ensure_future(_compose_into(session, imagery, terrain, level, ix, iy))
+        imagery.composing[key] = future
+        future.add_done_callback(lambda f: f.cancelled() or f.exception())
+    return await asyncio.shield(future)
+
+
+def _compose_blocking(
+    layers: tuple[ImageryLayer, ...] | None, stack, heights_range, level: int, ix: int, iy: int
+) -> tuple[ImageryTile, bool]:
+    """Runs in a worker thread: the tile, and whether every streamed tile of it was loaded."""
+    with tile_report() as report:
+        tile = compose_tile(layers, stack, heights_range, level, ix, iy)
+    return tile, report.missing == 0
+
+
+def _gate_for(session: Session, layers: tuple[ImageryLayer, ...] | None) -> asyncio.Semaphore:
+    """The gate a composition of `layers` passes through: `net_gate` when a layer waits for the network
+    (F50), else `session.gate`.
+    No layers, or none marked `network_bound`, means `session.gate`."""
+    if any(getattr(layer, "network_bound", False) for layer in layers or ()):
+        return session.net_gate
+    return session.gate
+
+
+async def _compose_into(
+    session: Session, imagery: ImageryCache, terrain: TerrainCache, level: int, ix: int, iy: int
+) -> tuple[ImageryTile, bool]:
+    key = (level, ix, iy)
+    try:
+        async with _gate_for(session, imagery.layers):
+            tile, complete = await asyncio.to_thread(
+                _compose_blocking, imagery.layers, terrain.stack, imagery.heights_range, level, ix, iy
+            )
+        if complete:  # a degraded composition is answered, but not kept: the next request tries again
+            imagery.put_tile(tile)
+        return tile, complete
+    finally:
+        imagery.composing.pop(key, None)
+
+
+async def handle_imagery_tiles(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = _require_project(session)
+    req = _convert(params, ImageryTilesParams)
+    level = _level(req.level)
+    imagery = _prepare_imagery(project)  # as of this request's place in the order, as for the terrain
+    terrain = await _ensure_terrain(session, project)
+    imagery = await _ensure_imagery(session, imagery, terrain)
+    keys = _level_keys(terrain, level)
+    # a listed tile costs about 70 bytes plus 40 per imagery layer: the answer stays under 1 MB
+    limit = min(MAX_LISTED_TILES, 900_000 // (70 + 40 * len(imagery.layers)))
+    if len(keys) > limit:
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS,
+            f"level {level} has {len(keys)} tiles, more than the {limit} one answer lists for "
+            f"{len(imagery.layers)} imagery layers; ask for a coarser level",
+        )
+    tiles = []
+    for ix, iy in keys:
+        bounds = tile_bounds(level, ix, iy)
+        covering = tuple(
+            dict.fromkeys(layer.source_id for layer in imagery.layers if bounds_meet(layer.bounds(), bounds))
+        )
+        tiles.append(ImageryTileInfo(level=level, ix=ix, iy=iy, edge_m=tile_edge(level), source_ids=covering))
+    result = ImageryTilesResult(
+        level=level,
+        revision=imagery.revision,
+        terrain_revision=terrain.revision,
+        tiles=tuple(tiles),
+        attributions=dict(imagery.attributions),
+        notices=dict(imagery.notices),
+        warnings=(*imagery.warnings, *_layer_warnings(imagery.layers)),
+    )
+    return msgspec.to_builtins(result), {}
+
+
+def _layer_warnings(layers: tuple[ImageryLayer, ...] | None) -> tuple[str, ...]:
+    """What the layers have reported while they rendered: a streamed tile that could not be loaded (T-134)."""
+    found: list[str] = []
+    for layer in layers or ():
+        collect = getattr(layer, "warning_messages", None)
+        if callable(collect):
+            found.extend(collect())
+    return tuple(found)
+
+
+async def handle_imagery_tile(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = _require_project(session)
+    req = _convert(params, ImageryTileParams)
+    level = _level(req.level)
+    stale = ProtocolError(
+        ErrorCode.NOT_FOUND, f"imagery revision {req.revision} is out of date; list the tiles again"
+    )
+    imagery = _prepare_imagery(project)
+    if req.revision != imagery.revision:  # no composition for a request that is already stale
+        raise stale
+    terrain = await _ensure_terrain(session, project)
+    if (req.ix, req.iy) not in set(_level_keys(terrain, level)):
+        raise ProtocolError(ErrorCode.NOT_FOUND, f"no terrain tile {level}/{req.ix}/{req.iy}")
+    imagery = await _ensure_imagery(session, imagery, terrain)
+    tile, complete = await _compose(session, imagery, terrain, level, req.ix, req.iy)
+    result = ImageryTileResult(
+        level=tile.level,
+        ix=tile.ix,
+        iy=tile.iy,
+        edge_m=tile.edge_m,
+        revision=imagery.revision,
+        has_alpha=tile.alpha is not None,
+        source_ids=tile.source_ids,
+        complete=complete,
+    )
+    blobs: dict[str, np.ndarray] = {"image": np.frombuffer(tile.jpeg, dtype=np.uint8)}
+    if tile.alpha is not None:
+        blobs["alpha"] = tile.alpha
+    return msgspec.to_builtins(result), blobs
+
+
+def _repository_root() -> Path | None:
+    """The nearest ancestor of the `coypu_builder` package that holds `.git`; None outside a checkout."""
+    for parent in Path(__file__).resolve().parents:
+        if (parent / ".git").exists():
+            return parent
+    return None
+
+
+def _checked_output_path(raw: str) -> Path:
+    """Envelope output must be an absolute path outside the repository: the server must not be steerable into
+    overwriting tracked files (golden data, editor settings) through a relative or in-tree path."""
+    path = Path(raw)
+    if not path.is_absolute():
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"path must be absolute, got '{raw}'")
+    root = _repository_root()
+    if root is not None and path.resolve().is_relative_to(root):
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"path must be outside the repository ({root}): '{raw}'")
+    return path
+
+
+async def handle_alignment_envelope(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = _require_project(session)
+    req = _convert(params, AlignmentEnvelopeParams)
+    if project.crs is None:
+        raise ProtocolError(ErrorCode.CRS_REQUIRED, "project has no CRS; import an alignment first")
+    if req.alignment_ids is None:
+        entries = list(project.alignments.values())
+        if not entries:
+            raise ProtocolError(ErrorCode.EMPTY, "project has no alignments")
+    else:
+        if not req.alignment_ids:
+            raise ProtocolError(ErrorCode.BAD_PARAMS, "alignment_ids must not be empty")
+        entries = []
+        for alignment_id in req.alignment_ids:
+            entry = project.alignments.get(alignment_id)
+            if entry is None:
+                raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown alignment_id '{alignment_id}'")
+            entries.append(entry)
+    if req.cap not in ("round", "flat"):
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"cap must be 'round' or 'flat', got '{req.cap}'")
+    out_path = _checked_output_path(req.path)
+    if default_epsg(out_path, project.crs) is None and req.epsg is None:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "the project CRS has no EPSG code; pass epsg")
+    alignments = [e.alignment for e in entries]
+    project_crs = project.crs
+
+    def work():
+        if req.epsg is not None:
+            validate_output_crs(req.epsg)
+        check_overwrite(out_path, req.overwrite)
+        options = EnvelopeOptions(
+            buffer_m=req.buffer_m,
+            station_from=req.station_from,
+            station_to=req.station_to,
+            cap="flat" if req.cap == "flat" else "round",
+        )
+        return export_corridor_envelope(
+            alignments, options, project_crs, out_path, req.epsg, overwrite=req.overwrite
+        )
+
+    try:
+        result = await _offload(session, work)
+    except GisExtraMissing as exc:
+        raise ProtocolError(ErrorCode.INTERNAL, str(exc)) from exc
+    except (ValueError, ProjError) as exc:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
+    except OSError as exc:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"cannot write {out_path}: {exc}") from exc
+
+    wire = AlignmentEnvelopeResult(
+        files=[str(f) for f in result.files],
+        epsg=result.epsg,
+        area_m2=result.area_m2,
+        vertex_count=result.vertex_count,
+        bounds=list(result.bounds),
+    )
+    return msgspec.to_builtins(wire), {}
+
+
+def handle_run_list(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = _require_project(session)
+    summaries = tuple(_run_summary(run_id, entry) for run_id, entry in project.runs.items())
+    return msgspec.to_builtins(RunListResult(runs=summaries)), {}
+
+
+def handle_run_get(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = _require_project(session)
+    req = _convert(params, RunGetParams)
+    if req.dt <= 0.0:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"dt must be > 0, got {req.dt}")
+    entry = project.runs.get(req.run_id)
+    if entry is None:
+        raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown run_id '{req.run_id}'")
+
+    table = bake_run_table(entry.run, dt=req.dt)
+    blobs: dict[str, np.ndarray] = {
+        "station": table.station.astype(np.float32),
+        "speed": table.speed.astype(np.float32),
+        "accel": table.accel.astype(np.float32),
+    }
+    if table.f_traction is not None:
+        blobs["f_traction"] = table.f_traction.astype(np.float32)
+    if table.f_braking is not None:
+        blobs["f_braking"] = table.f_braking.astype(np.float32)
+    if table.f_resistance is not None:
+        blobs["f_resistance"] = table.f_resistance.astype(np.float32)
+
+    result = RunGetResult(
+        run_id=req.run_id,
+        dt=table.dt,
+        row_count=len(table),
+        duration_s=table.duration,
+        direction=int(table.direction),
+        stops=tuple(_stop_dto(s, t) for s, t in zip(table.stops, table.stop_times, strict=True)),
+    )
+    return msgspec.to_builtins(result), blobs
+
+
+def handle_catalogue_vehicles(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    _require_hello(session)
+    vehicles = tuple(_vehicle_spec_dto(spec) for spec in _catalogue().values())
+    return msgspec.to_builtins(CatalogueVehiclesResult(vehicles=vehicles)), {}
+
+
+def handle_trainset_create(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = _require_project(session)
+    req = _convert(params, TrainsetCreateParams)
+    if req.units < 1:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"units must be >= 1, got {req.units}")
+    spec = resolve(_catalogue(), req.spec_key)
+    if spec is None:
+        raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown catalogue vehicle '{req.spec_key}'")
+    trainset = Trainset.from_spec(spec, units=req.units, name=req.name)
+    project.trainsets[trainset.id] = trainset
+    return msgspec.to_builtins(_trainset_dto(trainset)), {}
+
+
+def handle_trainset_get(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = _require_project(session)
+    req = _convert(params, TrainsetGetParams)
+    trainset = project.trainsets.get(req.trainset_id)
+    if trainset is None:
+        raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown trainset_id '{req.trainset_id}'")
+    return msgspec.to_builtins(_trainset_dto(trainset)), {}
+
+
+# --- the live screenshot (T-146, Part B) -------------------------------------------------------------------
+
+CAPTURE_TIMEOUT_S = 10.0  # the app has this long to answer `view.capture_requested` (E_BUSY after it)
+CAPTURE_PART_BYTES = 512 * 1024  # one `view.capture_result` part: the backend's inbound frame limit is 1 MiB
+CAPTURE_MAX_PARTS = 32
+CAPTURE_MAX_BYTES = 16 * 1024 * 1024  # the whole PNG
+CAPTURE_MIN_WIDTH = 320
+CAPTURE_MAX_WIDTH = 3840
+CAPTURE_MAX_HEIGHT = (
+    16384  # a sane bound on the PNG's height; its width is bounded by the request's max_width
+)
+NO_APP_MESSAGE = "no app is attached to this session, so there is no view to capture"
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+_IHDR_HEAD = b"\x00\x00\x00\x0dIHDR"  # the length of the IHDR chunk, then its type
+_PNG_HEADER_LEN = 24  # the signature, the IHDR head, then the width and the height
+
+
+async def handle_view_capture(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """A joined or app connection asks for the app's view. The app is asked through its frame sender, and the
+    request waits for its parts: `accept_capture_part` resolves it. Its `finally` clears the capture however
+    the wait ends (answer, refusal, timeout, a closed caller or a closed app)."""
+    _require_hello(session)
+    req = _convert(params, ViewCaptureParams)
+    if not CAPTURE_MIN_WIDTH <= req.max_width <= CAPTURE_MAX_WIDTH:
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS,
+            f"max_width must be from {CAPTURE_MIN_WIDTH} to {CAPTURE_MAX_WIDTH}, got {req.max_width}",
+        )
+    if session.app_send is None or session.ended:
+        raise ProtocolError(ErrorCode.NOT_FOUND, NO_APP_MESSAGE)
+    if session.capture is not None:
+        raise ProtocolError(ErrorCode.BUSY, "a capture is already running; ask again when it has finished")
+    pending = PendingCapture(
+        request_id=secrets.token_hex(16),
+        max_width=req.max_width,
+        ready=asyncio.get_running_loop().create_future(),
+    )
+    session.capture = pending
+    try:
+        session.app_send(_capture_requested_frame(pending, req.include_ui))
+        async with asyncio.timeout(CAPTURE_TIMEOUT_S):
+            await pending.ready
+    except TimeoutError:
+        raise ProtocolError(ErrorCode.BUSY, "the app did not answer") from None
+    finally:
+        if session.capture is pending:
+            session.capture = None
+    if pending.refusal is not None:
+        raise pending.refusal
+    width, height = pending.size
+    result = ViewCaptureResult(width=width, height=height)
+    return msgspec.to_builtins(result), {"png": np.frombuffer(pending.png or b"", dtype=np.uint8)}
+
+
+def _capture_requested_frame(pending: PendingCapture, include_ui: bool) -> bytes:
+    event = ViewCaptureRequestedEvent(
+        request_id=pending.request_id, max_width=pending.max_width, include_ui=include_ui
+    )
+    envelope = Envelope(
+        v=PROTOCOL_VERSION,
+        id="",
+        type="evt",
+        method="view.capture_requested",
+        result=msgspec.to_builtins(event),
+    )
+    return encode_frame(envelope)
+
+
+def handle_view_capture_result(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """The registry entry of `view.capture_result`. The server answers that method itself (`app.py`), because
+    its part arrives as a blob, which a handler does not receive, so this entry only refuses a call that
+    reaches it another way."""
+    raise ProtocolError(
+        ErrorCode.FORBIDDEN, "view.capture_result is answered by the server's connection loop"
+    )
+
+
+# What the caller of `view.capture` gets when the app says it cannot capture (T-146, Part B).
+CAPTURE_FAILURES: dict[str, tuple[ErrorCode, str]] = {
+    "minimized": (
+        ErrorCode.BUSY,
+        "the app's window is minimized, so it draws nothing; restore it and ask again",
+    ),
+    "no_image": (ErrorCode.BUSY, "the app has no image of its view yet; ask again in a moment"),
+    "too_large": (ErrorCode.INTERNAL, "the app's PNG is over 16 MiB even at the smallest width"),
+}
+
+
+def capture_awaits(session: Session, request_id: str) -> bool:
+    """Whether the capture that is running names `request_id` and has not ended yet (T-146, Part B)."""
+    pending = session.capture
+    return pending is not None and not pending.ready.done() and pending.request_id == request_id
+
+
+def read_capture_part(params: dict[str, Any] | None) -> ViewCaptureResultParams:
+    return _convert(params, ViewCaptureResultParams)
+
+
+def fail_capture(session: Session, request_id: str, error: ProtocolError) -> None:
+    """Ends the capture that `request_id` names with `error`: its caller gets that code and message at once.
+    Any other id leaves the capture alone."""
+    pending = session.capture
+    if pending is None or pending.ready.done() or pending.request_id != request_id:
+        return
+    pending.refusal = error
+    pending.ready.set_result(None)
+    session.capture = None
+
+
+def accept_capture_part(session: Session, req: ViewCaptureResultParams, chunk: bytes | None) -> None:
+    """One part of the app's PNG (T-146, Part B). The parts come in order, each at most
+    `CAPTURE_PART_BYTES`, and the whole at most `CAPTURE_MAX_BYTES`. The last part runs the PNG checks on the
+    whole. A refusal raises; the caller of this function ends the capture with it. A failure part (`failure`
+    set) ends the capture at once with that reason's code and message, and is not an error for its sender."""
+    pending = session.capture
+    if pending is None or pending.ready.done() or pending.request_id != req.request_id:
+        raise ProtocolError(ErrorCode.NOT_FOUND, "no capture waits for this request_id")
+    if req.failure:
+        if (req.part, req.parts) != (0, 1) or chunk is not None:
+            raise ProtocolError(ErrorCode.BAD_PARAMS, "a capture failure is part 0 of 1, with no png blob")
+        code, message = CAPTURE_FAILURES[req.failure]
+        fail_capture(session, req.request_id, ProtocolError(code, message))
+        return
+    if chunk is None:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "view.capture_result needs one png blob of bytes")
+    _take_part(pending, req.part, req.parts, chunk)
+    if len(pending.chunks) == pending.parts:
+        png = b"".join(pending.chunks)
+        pending.size = _png_size(png, pending.max_width)
+        pending.png = png
+        pending.chunks = []
+        pending.ready.set_result(None)
+
+
+def _take_part(pending: PendingCapture, part: int, parts: int, chunk: bytes) -> None:
+    if not 1 <= parts <= CAPTURE_MAX_PARTS:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"parts must be from 1 to {CAPTURE_MAX_PARTS}, got {parts}")
+    if pending.parts == 0:
+        pending.parts = parts
+    elif parts != pending.parts:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"the parts were {pending.parts}, now they say {parts}")
+    expected = len(pending.chunks)
+    if part != expected:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"part {part} came out of order; part {expected} was due")
+    if len(chunk) > CAPTURE_PART_BYTES:
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS, f"part {part} is {len(chunk)} bytes; a part is at most {CAPTURE_PART_BYTES}"
+        )
+    if pending.total + len(chunk) > CAPTURE_MAX_BYTES:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"the PNG is over {CAPTURE_MAX_BYTES} bytes")
+    pending.chunks.append(chunk)
+    pending.total += len(chunk)
+
+
+def _png_size(png: bytes, max_width: int) -> tuple[int, int]:
+    """The width and the height of a PNG, read from its IHDR header, which is not decoded (T-146, Part B)."""
+    if len(png) > CAPTURE_MAX_BYTES:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"the PNG is over {CAPTURE_MAX_BYTES} bytes")
+    if len(png) < _PNG_HEADER_LEN or not png.startswith(PNG_SIGNATURE) or png[8:16] != _IHDR_HEAD:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "the app did not send a PNG")
+    width, height = struct.unpack(">II", png[16:_PNG_HEADER_LEN])
+    if not 1 <= width <= max_width:
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS, f"the PNG is {width} pixels wide; at most {max_width} were asked for"
+        )
+    if not 1 <= height <= CAPTURE_MAX_HEIGHT:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"the PNG is {height} pixels high; that is out of range")
+    return width, height
+
+
+def abandon_capture(session: Session, message: str) -> None:
+    """The app connection has closed, so the capture waiting on it fails with E_NO_SESSION (T-146, Part B)."""
+    pending = session.capture
+    session.capture = None
+    if pending is not None and not pending.ready.done():
+        pending.refusal = ProtocolError(ErrorCode.NO_SESSION, message)
+        pending.ready.set_result(None)
+
+
+DISPATCH: dict[str, Handler] = {
+    "session.hello": handle_session_hello,
+    "session.ping": handle_session_ping,
+    "project.new": handle_project_new,
+    "project.get": handle_project_get,
+    "project.save": handle_project_save,
+    "project.open": handle_project_open,
+    "import.landxml": handle_import_landxml,
+    "import.coypu": handle_import_coypu,
+    "import.kinematics": handle_import_kinematics,
+    "import.inspect": handle_import_inspect,
+    "import.run": handle_import_run,
+    "source.list": handle_source_list,
+    "source.get": handle_source_get,
+    "source.update": handle_source_update,
+    "source.remove": handle_source_remove,
+    "source.changes": handle_source_changes,
+    "context.override": handle_context_override,
+    "context.overrides": handle_context_overrides,
+    "plugins.list": handle_plugins_list,
+    "crs.search": handle_crs_search,
+    "import.formats": handle_import_formats,
+    "alignment.frame_table": handle_alignment_frame_table,
+    "alignment.track_mesh": handle_alignment_track_mesh,
+    "alignment.ground_profile": handle_alignment_ground_profile,
+    "alignment.update": handle_alignment_update,
+    "terrain.tiles": handle_terrain_tiles,
+    "terrain.tile": handle_terrain_tile,
+    "context.tiles": handle_context_tiles,
+    "context.tile": handle_context_tile,
+    "context.mesh": handle_context_mesh,
+    "imagery.tiles": handle_imagery_tiles,
+    "imagery.tile": handle_imagery_tile,
+    "alignment.envelope": handle_alignment_envelope,
+    "run.list": handle_run_list,
+    "run.get": handle_run_get,
+    "catalogue.vehicles": handle_catalogue_vehicles,
+    "trainset.create": handle_trainset_create,
+    "trainset.get": handle_trainset_get,
+    "view.capture": handle_view_capture,
+    "view.capture_result": handle_view_capture_result,
+}

@@ -26,9 +26,18 @@ from pyproj import Transformer
 from rasterio.enums import ColorInterp
 from websockets.asyncio.client import connect
 
-from coypu_builder import PROTOCOL_VERSION, config
-from coypu_builder.domain.crs import ProjectCRS
-from coypu_builder.domain.imagery import (
+from coypu_io_gis import config
+from coypu_io_gis.imagery import layer_for_payload, raster_image, register_imagery_readers
+from coypu_io_gis.imagery.mesh_tiles import IMAGE_SIZE, ImageryTile, compose_tile, encode_jpeg, height_range
+from coypu_io_gis.providers import copernicus
+from coypu_io_gis.providers.copernicus import LIABILITY_NOTICE
+from coypu_io_gis.sources import registry
+from coypu_io_gis.sources.runner import CrsRequired, inspect_source, run_import
+from coypu_io_gis.terrain import register_builtin_readers
+from coypu_io_mesh.terrain_tiles import tile_bounds
+from coypu_kernel.crs import ProjectCRS
+from coypu_kernel.ids import new_id
+from coypu_kernel.imagery import (
     ImageryRaster,
     RasterLayer,
     bounds_meet,
@@ -36,9 +45,10 @@ from coypu_builder.domain.imagery import (
     sample_raster,
     subsample_factor,
 )
-from coypu_builder.domain.model.ids import new_id
-from coypu_builder.domain.relief import hillshade, hypsometric, relief
-from coypu_builder.domain.sources import (
+from coypu_kernel.relief import hillshade, hypsometric, relief
+from coypu_kernel.terrain import TerrainGrid
+from coypu_kernel.terrain_surface import GridSurface, TerrainStack
+from coypu_model.sources import (
     BBoxClip,
     FileOrigin,
     ImportSettings,
@@ -47,26 +57,12 @@ from coypu_builder.domain.sources import (
     SourceDataset,
     SourceKind,
 )
-from coypu_builder.domain.terrain import TerrainGrid
-from coypu_builder.domain.terrain_surface import GridSurface, TerrainStack
-from coypu_builder.io.imagery import layer_for_payload, raster_image, register_imagery_readers
-from coypu_builder.io.mesh.imagery_tiles import (
-    IMAGE_SIZE,
-    ImageryTile,
-    compose_tile,
-    encode_jpeg,
-    height_range,
-)
-from coypu_builder.io.mesh.terrain_tiles import tile_bounds
-from coypu_builder.io.providers import copernicus
-from coypu_builder.io.providers.copernicus import LIABILITY_NOTICE
-from coypu_builder.io.sources import registry
-from coypu_builder.io.sources.runner import CrsRequired, inspect_source, run_import
-from coypu_builder.io.terrain import register_builtin_readers
-from coypu_builder.protocol.messages import Envelope, ErrorCode
-from coypu_builder.server import handlers, serve
-from coypu_builder.server.codec import decode_frame, encode_frame, unpack_blob
-from coypu_builder.server.session import ImageryCache, ProjectState, Session, SourceEntry
+from coypu_protocol import PROTOCOL_VERSION
+from coypu_protocol.codec import decode_frame, encode_frame, unpack_blob
+from coypu_protocol.messages import Envelope, ErrorCode
+from coypu_server import handlers
+from coypu_server.app import serve
+from coypu_server.session import ImageryCache, ProjectState, Session, SourceEntry
 
 KROVAK = ProjectCRS("EPSG:5514")
 TILE_IX, TILE_IY = -1459, -2002

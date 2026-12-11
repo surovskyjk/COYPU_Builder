@@ -1,10 +1,11 @@
 import numpy as np
 import pytest
 
-from coypu_builder.__main__ import main
-from coypu_builder.domain.crs import ProjectCRS
-from coypu_builder.domain.geometry import RotationPivot
-from coypu_builder.io.landxml import detect_dialect, read_landxml, to_alignment
+from coypu_cli.__main__ import main
+from coypu_io_landxml.dialects import detect_dialect
+from coypu_io_landxml.reader import read_landxml, to_alignment
+from coypu_kernel.crs import ProjectCRS
+from coypu_kernel.geometry.cant import RotationPivot
 
 COYPU_STYLE = b"""<?xml version="1.0" encoding="utf-8"?>
 <LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" version="1.2">

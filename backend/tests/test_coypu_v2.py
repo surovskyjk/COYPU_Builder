@@ -18,12 +18,12 @@ import numpy as np
 import pytest
 from websockets.asyncio.client import connect
 
-from coypu_builder import PROTOCOL_VERSION
-from coypu_builder.io.coypu import archive as archive_module
-from coypu_builder.io.coypu.archive import CoypuLine, CoypuStopRecord, read_coypu
-from coypu_builder.protocol.messages import Envelope
-from coypu_builder.server import serve
-from coypu_builder.server.codec import decode_frame, encode_frame
+from coypu_io_coypu import archive as archive_module
+from coypu_io_coypu.archive import CoypuLine, CoypuStopRecord, read_coypu
+from coypu_protocol import PROTOCOL_VERSION
+from coypu_protocol.codec import decode_frame, encode_frame
+from coypu_protocol.messages import Envelope
+from coypu_server.app import serve
 
 FIXTURES = Path(__file__).parent / "fixtures"
 KRALUPY_COYPU = FIXTURES / "kralupy" / "kralupy_neratovice_092.coypu"

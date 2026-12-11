@@ -27,6 +27,7 @@ jobs:
       - run: uv run ruff format --check . ../tools
       - run: uv run pytest -q
       - run: uv run python ../tools/gen_protocol_docs.py --check
+      - run: uv run python ../tools/check_deps.py
 
   client:
     name: client (Godot headless gdUnit4 tests, ${{ matrix.os }})

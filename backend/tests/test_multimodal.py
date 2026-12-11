@@ -7,10 +7,10 @@ import dataclasses
 import numpy as np
 import pytest
 
-from coypu_builder.domain.geometry import Alignment
-from coypu_builder.domain.lrs import frames, project_xy, to_xyz
-from coypu_builder.domain.model.modes import Mode
-from coypu_builder.domain.sampling import bake_frame_table
+from coypu_kernel.geometry.alignment import Alignment
+from coypu_kernel.lrs import frames, project_xy, to_xyz
+from coypu_kernel.modes import Mode
+from coypu_kernel.sampling import bake_frame_table
 from fixtures.synthetic.tram_loop import SUPERELEVATION_BASE_MM
 
 

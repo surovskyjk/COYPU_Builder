@@ -13,15 +13,15 @@ from urllib.parse import parse_qsl, urlsplit
 
 import pytest
 
-from coypu_builder.domain.buildings import HeightRule, building_height
-from coypu_builder.domain.crs import ProjectCRS
-from coypu_builder.domain.sources import ImportSettings, SourceKind
-from coypu_builder.io.providers import cache as provider_cache
-from coypu_builder.io.providers import cuzk_buildings, fetch, register_builtin_providers, wfs
-from coypu_builder.io.sources.registry import providers
-from coypu_builder.io.sources.runner import inspect_provider, run_provider_import
-from coypu_builder.io.vector import inspire_bu, register_vector_readers
-from coypu_builder.io.vector.packed import unpack_raws
+from coypu_document import cache as provider_cache
+from coypu_io_gis.providers import cuzk_buildings, fetch, register_builtin_providers, wfs
+from coypu_io_gis.sources.registry import providers
+from coypu_io_gis.sources.runner import inspect_provider, run_provider_import
+from coypu_io_gis.vector import inspire_bu, register_vector_readers
+from coypu_io_gis.vector.packed import unpack_raws
+from coypu_kernel.crs import ProjectCRS
+from coypu_model.buildings import HeightRule, building_height
+from coypu_model.sources import ImportSettings, SourceKind
 from test_import_framework import isolated_registry  # noqa: F401 (the autouse private registry)
 from test_inspire_bu import answer, feature, part_link, point, polygon_of, square
 from test_provider_wfs import _Chunked, _StreamSession, allow_local
@@ -672,7 +672,7 @@ def test_the_reader_byte_limit_is_applied_to_a_file_read_back_from_the_cache(tmp
 
 
 def test_the_reader_byte_limit_is_handed_to_the_parse_job_as_its_cap(monkeypatch, tmp_path):
-    from coypu_builder.io import jobs
+    from coypu_io_gis import jobs
 
     seen: list[object] = []
     targets: list[object] = []
@@ -703,7 +703,7 @@ def test_a_size_refusal_names_the_box_and_never_the_cache_file(tmp_path, monkeyp
 
 
 def test_a_child_process_deadline_names_the_box_and_never_the_cache_file(tmp_path, monkeypatch):
-    from coypu_builder.io import jobs
+    from coypu_io_gis import jobs
 
     monkeypatch.setattr(jobs, "PROCESS_PARSE_BYTES", 0)  # every answer is parsed in a child process
     monkeypatch.setattr(jobs, "PARSE_DEADLINE_S", 0.0)  # the child cannot answer within its deadline
@@ -717,7 +717,7 @@ def test_a_child_process_deadline_names_the_box_and_never_the_cache_file(tmp_pat
 
 
 def test_a_deadline_refusal_names_the_box_and_never_the_cache_file(tmp_path, monkeypatch):
-    from coypu_builder.io import jobs
+    from coypu_io_gis import jobs
 
     monkeypatch.setattr(jobs, "PARSE_DEADLINE_S", -1.0)
     path = tmp_path / "0123456789abcdef.part"
@@ -735,7 +735,7 @@ def test_a_deadline_refusal_names_the_box_and_never_the_cache_file(tmp_path, mon
 def test_a_deadline_refused_in_the_provider_names_its_box_and_never_the_cache_file(
     buildings, monkeypatch, tmp_path
 ):
-    from coypu_builder.io import jobs
+    from coypu_io_gis import jobs
 
     monkeypatch.setattr(jobs, "PARSE_DEADLINE_S", -1)
     _place_four(buildings)

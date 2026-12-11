@@ -11,16 +11,14 @@ from dataclasses import dataclass
 import numpy as np
 import pytest
 
-from coypu_builder.domain.geometry import (
-    Alignment,
-    CircularArc,
-    Line,
-)
-from coypu_builder.domain.kinematics import Stop
-from coypu_builder.domain.model.trainset import Trainset
-from coypu_builder.domain.sources import ImportSettings, SourceDataset
-from coypu_builder.io.catalogue.vehicles import load_catalogue, resolve
-from coypu_builder.io.project import codec
+from coypu_document import codec
+from coypu_io_coypu.catalogue.vehicles import load_catalogue, resolve
+from coypu_kernel.geometry.alignment import Alignment
+from coypu_kernel.geometry.arc import CircularArc
+from coypu_kernel.geometry.line import Line
+from coypu_kinematics.run import Stop
+from coypu_kinematics.trainset_def import Trainset
+from coypu_model.sources import ImportSettings, SourceDataset
 from fixtures.synthetic.kinematics import dwell_run, single_row_run
 from fixtures.synthetic.project_samples import assert_same, clothoid_alignment
 
@@ -57,7 +55,7 @@ def test_floats_round_trip_exactly():
 
 
 def test_registry_covers_the_project_model():
-    from coypu_builder.domain.kinematics import KinematicsRun
+    from coypu_kinematics.run import KinematicsRun
 
     assert codec.unregistered_types([Alignment, KinematicsRun, Trainset, Stop, SourceDataset]) == []
 

@@ -6,7 +6,7 @@ extends GdUnitTestSuite
 
 var _READY_TIMEOUT_SEC := IpcProcessSupervisor.startup_timeout_sec()
 const _WAIT_SEC := 30.0
-const _SHELL_SCENE := "res://ui/shell/ui_shell.tscn"
+const _SHELL_SCENE := "res://addons/coypu_shell/ui/shell/ui_shell.tscn"
 const _FILE_A := "user://coypu_reimport_a.geojson"
 const _FILE_B := "user://coypu_reimport_b.geojson"
 const _BASE_E := -746250.0

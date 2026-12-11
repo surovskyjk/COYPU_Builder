@@ -1,7 +1,7 @@
 # Terrain payloads and readers
 
 What the three built-in terrain readers (T-131) hand to the analysis-surface and tile builders (T-132). The
-code is `domain/terrain.py` (payload types, pure numpy) and `io/terrain/` (`las.py`, `raster.py`,
+code is `coypu_kernel/terrain.py` (payload types, pure numpy) and `io/terrain/` (`las.py`, `raster.py`,
 `landxml_surface.py`, `archive.py`). They plug into the reader registry of the import framework
 (`import-framework.md`); `io.terrain.register_builtin_readers()` registers them, idempotently, when the server
 module loads. `laspy` (with the `lazrs` LAZ backend), `rasterio` and `defusedxml` come from the `gis` extra
@@ -49,7 +49,7 @@ Common rules:
   `inspect`), not from the readers, so an import with `horizontal_crs` set does not repeat it.
 - Native coordinate order: `las` and `geotiff` declare `"EN"`, `landxml-surface` `"NE"`
   (`coordinate_order = "auto"`; an explicit `EN`/`NE` wins). The Křovák sign rule is the one of
-  `io/landxml/dialects.py`.
+  `coypu_io_landxml/dialects.py`.
 - Reader errors that are the input's fault are `ValueError`, so the handlers answer `E_BAD_PARAMS`.
 
 ### LAS / LAZ

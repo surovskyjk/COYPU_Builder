@@ -20,12 +20,13 @@ import numpy as np
 import pytest
 from websockets.asyncio.client import connect
 
-from coypu_builder import PROTOCOL_VERSION
-from coypu_builder.protocol.messages import METHODS, Envelope, ErrorCode
-from coypu_builder.server import app as app_module
-from coypu_builder.server import handlers, serve
-from coypu_builder.server import session as session_module
-from coypu_builder.server.codec import decode_frame, encode_frame
+from coypu_protocol import PROTOCOL_VERSION
+from coypu_protocol.codec import decode_frame, encode_frame
+from coypu_protocol.messages import METHODS, Envelope, ErrorCode
+from coypu_server import app as app_module
+from coypu_server import handlers
+from coypu_server import session as session_module
+from coypu_server.app import serve
 from fixtures.synthetic.terrain import sample_irregular
 
 
@@ -133,7 +134,7 @@ async def test_any_handler_exception_is_an_internal_error_for_that_request_only(
 
     monkeypatch.setitem(handlers.DISPATCH, "run.list", plain)
     monkeypatch.setitem(handlers.DISPATCH, "catalogue.vehicles", eventually)
-    with caplog.at_level(logging.ERROR, logger="coypu_builder.server.app"):
+    with caplog.at_level(logging.ERROR, logger="coypu_server.app"):
         async with connect(server_url) as ws:
             await _send(ws, "hello", "session.hello", HELLO)
             await _send(ws, "plain", "run.list")

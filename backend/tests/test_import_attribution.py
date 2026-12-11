@@ -13,10 +13,10 @@ import pytest
 from websockets.asyncio.client import connect
 
 import test_import_framework as framework
-from coypu_builder.domain.sources import ImportSettings, SourceKind
-from coypu_builder.io.sources import registry
-from coypu_builder.io.sources.hints import ProductHints, product_hints
-from coypu_builder.io.sources.registry import InspectReport
+from coypu_io_gis.sources import registry
+from coypu_io_gis.sources.hints import ProductHints, product_hints
+from coypu_io_gis.sources.registry import InspectReport
+from coypu_model.sources import ImportSettings, SourceKind
 from test_import_framework import SyntheticXyzReader, _call, _file, _session, _settings
 
 # The framework's autouse private registry and its live-server fixture, bound as this module's own fixtures.

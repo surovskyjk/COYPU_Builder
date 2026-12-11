@@ -3,21 +3,13 @@ import re
 
 import pytest
 
-from coypu_builder.domain.model import (
-    Asset,
-    Corridor,
-    CrossSectionInterval,
-    Junction,
-    JunctionKind,
-    Layer,
-    Link,
-    LrsAnchor,
-    Mode,
-    Network,
-    Node,
-    WbsNode,
-    new_id,
-)
+from coypu_kernel.ids import new_id
+from coypu_kernel.modes import Mode
+from coypu_model.anchor import LrsAnchor
+from coypu_model.asset import Asset
+from coypu_model.corridor import Corridor, CrossSectionInterval
+from coypu_model.network import Junction, JunctionKind, Link, Network, Node
+from coypu_model.organisation import Layer, WbsNode
 
 _HEX32 = re.compile(r"^[0-9a-f]{32}$")
 

@@ -3,7 +3,7 @@ extends GdUnitTestSuite
 ## them moves the *same* DockPanel/Ribbon instances between the dock slots and the floating layer without
 ## rebuilding anything, so panel state survives. No backend is started; the shell is the real scene.
 
-const _SHELL_SCENE := "res://ui/shell/ui_shell.tscn"
+const _SHELL_SCENE := "res://addons/coypu_shell/ui/shell/ui_shell.tscn"
 
 
 func _make_shell() -> UiShell:

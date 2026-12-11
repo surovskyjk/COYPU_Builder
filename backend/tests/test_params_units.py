@@ -6,6 +6,7 @@ import math
 from fractions import Fraction
 
 import pytest
+
 from coypu_params import Dimension, Quantity, quantity, ratio, to_unit, unit
 from coypu_params.errors import DimensionError, UnitError
 from coypu_params.units import (

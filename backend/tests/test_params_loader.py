@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 import pytest
+
 from coypu_params import Schema, dump, load, loader
 from coypu_params.errors import DefinitionError
 

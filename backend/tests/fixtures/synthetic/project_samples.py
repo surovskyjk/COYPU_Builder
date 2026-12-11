@@ -7,16 +7,14 @@ import dataclasses
 
 import numpy as np
 
-from coypu_builder.domain.geometry import (
-    Alignment,
-    CantProfile,
-    CircularArc,
-    Clothoid,
-    HorizontalAlignment,
-    Line,
-    VerticalAlignment,
-)
-from coypu_builder.domain.model.modes import Mode
+from coypu_kernel.geometry.alignment import Alignment
+from coypu_kernel.geometry.arc import CircularArc
+from coypu_kernel.geometry.cant import CantProfile
+from coypu_kernel.geometry.clothoid import Clothoid
+from coypu_kernel.geometry.horizontal import HorizontalAlignment
+from coypu_kernel.geometry.line import Line
+from coypu_kernel.geometry.vertical import VerticalAlignment
+from coypu_kernel.modes import Mode
 
 
 def assert_same(a, b, where: str = "value") -> None:

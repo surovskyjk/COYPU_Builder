@@ -1,7 +1,7 @@
 import pytest
 
-from coypu_builder.io.catalogue.vehicles import load_catalogue, resolve
-from coypu_builder.io.coypu.vehicles import dynamics_from_coypu, merge_dynamics, read_vehicle_csv
+from coypu_io_coypu.catalogue.vehicles import load_catalogue, resolve
+from coypu_io_coypu.vehicles import dynamics_from_coypu, merge_dynamics, read_vehicle_csv
 
 _FULL_CSV = """Section,Col1,Col2,Col3,Col4,Col5,Col6
 Meta,vehicleName,Test Vehicle

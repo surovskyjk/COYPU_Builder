@@ -10,12 +10,12 @@ import numpy as np
 import pytest
 import shapefile
 
-from coypu_builder.domain.sources import SourceKind
-from coypu_builder.io.vector import features
-from coypu_builder.io.vector import shapefile as shapefile_reader_module
-from coypu_builder.io.vector.features import shapely, signed_area, zero_area
-from coypu_builder.io.vector.osm_xml import OsmXmlReader
-from coypu_builder.io.vector.shapefile import ShapefileReader
+from coypu_io_gis.vector import features
+from coypu_io_gis.vector import shapefile as shapefile_reader_module
+from coypu_io_gis.vector.features import shapely, signed_area, zero_area
+from coypu_io_gis.vector.osm_xml import OsmXmlReader
+from coypu_io_gis.vector.shapefile import ShapefileReader
+from coypu_model.sources import SourceKind
 from test_context_vector_b import (  # noqa: F401  (the fixtures are used by name)
     _by_key,
     _document,

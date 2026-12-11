@@ -1,4 +1,5 @@
-"""T-154 A: the shared HTTP layer (`io/providers/fetch.py`). Offline: fake responses, and one loopback server
+"""T-154 A: the shared HTTP layer (`coypu_io_gis/providers/fetch.py`). Offline: fake responses, and one
+loopback server
 that
 records the request headers. Each acceptance test names the behaviour it proves."""
 
@@ -18,8 +19,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from coypu_builder import __version__
-from coypu_builder.io.providers import fetch
+from coypu_io_gis.providers import fetch
+from coypu_kernel import __version__
 
 
 class FakeRaw:

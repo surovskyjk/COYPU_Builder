@@ -124,7 +124,7 @@ Rules:
 
 ## LandXML `Spiral` element
 
-The reader (`io/landxml/reader.py`) maps `spiType`, compared case-insensitively:
+The reader (`coypu_io_landxml/reader.py`) maps `spiType`, compared case-insensitively:
 
 | `spiType` | Element |
 |---|---|

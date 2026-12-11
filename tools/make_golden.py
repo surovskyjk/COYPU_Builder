@@ -15,40 +15,36 @@ from pathlib import Path
 
 import numpy as np
 
-from coypu_builder import PROTOCOL_VERSION
-from coypu_builder.domain.crs import (
-    BasePoint,
-    ProjectCRS,
-    basis_to_godot,
-    points_to_godot,
-    quaternion_from_matrix,
-)
-from coypu_builder.domain.design import (
+from coypu_design.alignment import derive
+from coypu_design.alignment.alignment_design import (
     PI,
     VPI,
     AlignmentDesign,
     CurveCant,
     TransitionSpec,
-    derive,
     evaluate,
 )
-from coypu_builder.domain.design.edits import move_pi
-from coypu_builder.domain.geometry.bloss import BlossCurve
-from coypu_builder.domain.geometry.cubic_parabola import (
+from coypu_design.alignment.edits import move_pi
+from coypu_io_coypu.archive import read_coypu
+from coypu_io_coypu.catalogue.vehicles import load_catalogue
+from coypu_io_coypu.kinematics_csv import read_stops_csv
+from coypu_io_landxml.reader import read_landxml, to_alignment
+from coypu_kernel.crs import BasePoint, ProjectCRS, basis_to_godot, points_to_godot, quaternion_from_matrix
+from coypu_kernel.geometry.bloss import BlossCurve
+from coypu_kernel.geometry.cubic_parabola import (
     CubicParabola,
     arc_length_from_projected,
     projected_length_from_arc,
 )
-from coypu_builder.domain.kinematics import bake_run_table, pose_trainset
-from coypu_builder.domain.lrs import frames
-from coypu_builder.domain.model import Trainset, new_id
-from coypu_builder.domain.model.modes import Mode
-from coypu_builder.io.catalogue.vehicles import load_catalogue
-from coypu_builder.io.coypu import read_coypu
-from coypu_builder.io.coypu.kinematics_csv import read_stops_csv
-from coypu_builder.io.landxml import read_landxml, to_alignment
-from coypu_builder.protocol.messages import Envelope
-from coypu_builder.server.codec import encode_frame, pack_blobs
+from coypu_kernel.ids import new_id
+from coypu_kernel.lrs import frames
+from coypu_kernel.modes import Mode
+from coypu_kinematics.table import bake_run_table
+from coypu_kinematics.trainset import pose_trainset
+from coypu_kinematics.trainset_def import Trainset
+from coypu_protocol import PROTOCOL_VERSION
+from coypu_protocol.codec import encode_frame, pack_blobs
+from coypu_protocol.messages import Envelope
 
 ROOT = Path(__file__).resolve().parents[1]
 GOLDEN = ROOT / "shared" / "golden"

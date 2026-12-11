@@ -3,10 +3,10 @@ import dataclasses
 import networkx as nx
 import pytest
 
-from coypu_builder.domain.model.ids import new_id
-from coypu_builder.domain.model.modes import Mode
-from coypu_builder.domain.model.network import Junction, JunctionKind, Link, Network, Node
-from coypu_builder.domain.topology.graph import (
+from coypu_kernel.ids import new_id
+from coypu_kernel.modes import Mode
+from coypu_model.network import Junction, JunctionKind, Link, Network, Node
+from coypu_model.topology.graph import (
     build_graph,
     connected_components,
     degree,

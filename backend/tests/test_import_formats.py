@@ -12,13 +12,13 @@ from typing import Any
 import pytest
 from websockets.asyncio.client import connect
 
-from coypu_builder import PROTOCOL_VERSION
-from coypu_builder.domain.sources import SourceKind
-from coypu_builder.io.providers.copernicus import LIABILITY_NOTICE
-from coypu_builder.io.sources import registry
-from coypu_builder.protocol.messages import METHODS, Envelope, Stability
-from coypu_builder.server import serve
-from coypu_builder.server.codec import decode_frame, encode_frame
+from coypu_io_gis.providers.copernicus import LIABILITY_NOTICE
+from coypu_io_gis.sources import registry
+from coypu_model.sources import SourceKind
+from coypu_protocol import PROTOCOL_VERSION
+from coypu_protocol.codec import decode_frame, encode_frame
+from coypu_protocol.messages import METHODS, Envelope, Stability
+from coypu_server.app import serve
 
 KRALUPY_XML = Path(__file__).parent / "fixtures" / "kralupy" / "kralupy_neratovice_092.xml"
 CUZK_DEFAULT = {"clip": {"type": "corridor", "buffer_m": 250.0}, "max_total_mb": 500.0}

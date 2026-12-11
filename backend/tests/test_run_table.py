@@ -3,9 +3,9 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from coypu_builder.domain.kinematics import RunDirection, Stop, bake_run_table, normalise_run
-from coypu_builder.domain.kinematics.table import StopTime
-from coypu_builder.io.coypu.kinematics_csv import read_stops_csv
+from coypu_io_coypu.kinematics_csv import read_stops_csv
+from coypu_kinematics.run import RunDirection, Stop, normalise_run
+from coypu_kinematics.table import StopTime, bake_run_table
 from fixtures.synthetic.kinematics import (
     COYPU_DWELL_S,
     STOP_STATION_M,

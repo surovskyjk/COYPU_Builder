@@ -13,11 +13,11 @@ import numpy as np
 import pytest
 from websockets.asyncio.client import connect
 
-from coypu_builder.io.sources import registry
-from coypu_builder.io.terrain import register_builtin_readers
-from coypu_builder.io.vector import register_vector_readers
-from coypu_builder.server import serve
-from coypu_builder.server.codec import unpack_blob
+from coypu_io_gis.sources import registry
+from coypu_io_gis.terrain import register_builtin_readers
+from coypu_io_gis.vector import register_vector_readers
+from coypu_protocol.codec import unpack_blob
+from coypu_server.app import serve
 from fixtures.synthetic.vector import write_geojson
 from test_context_tiles import _call, _import, _open
 

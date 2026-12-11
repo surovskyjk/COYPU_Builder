@@ -1,0 +1,398 @@
+"""Per-connection server state: one `Session` per WebSocket, at most one open project (ADR 0003)."""
+
+from __future__ import annotations
+
+import asyncio
+import itertools
+from collections import OrderedDict
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING, Any
+
+from coypu_document.store import ProjectStore, StoredFile
+from coypu_io_gis.imagery.mesh_tiles import ImageryTile
+from coypu_io_mesh.terrain_tiles import TerrainTile
+from coypu_kernel.crs import BasePoint, ProjectCRS
+from coypu_kernel.geometry.alignment import Alignment
+from coypu_kernel.ids import EntityId
+from coypu_kernel.terrain_surface import TerrainStack
+from coypu_kinematics.run import KinematicsRun, Stop
+from coypu_kinematics.trainset_def import Trainset
+from coypu_model.context import CONTEXT_KINDS, ObjectOverride
+from coypu_model.sources import ChangeReport, SourceDataset, SourceKind
+
+if TYPE_CHECKING:
+    from websockets.asyncio.server import ServerConnection
+
+TILE_CACHE_SIZE = 512
+IMAGERY_TILE_CACHE_SIZE = 64
+CONTEXT_TILE_CACHE_SIZE = 64
+CONTEXT_CACHE_BYTES = 256 * 1024 * 1024  # the draped tiles of one project, by their arrays' size (T-150)
+MAX_EXECUTING = 4  # coroutine requests of one connection that do their blocking work at once
+MAX_NETWORK = 4  # compositions of one connection that wait for a streamed imagery service at once (F50)
+_REVISIONS = itertools.count(1)  # process-wide, so a revision is never reused across projects
+_GENERATIONS = itertools.count(1)  # process-wide: a source entry's generation is never reused (T-150, F9)
+
+
+def next_generation() -> int:
+    """A generation no source entry has had before in this process. Every new entry takes one, so a cache
+    fingerprint keyed by it never matches a replaced entry, whatever the garbage collector does with ids."""
+    return next(_GENERATIONS)
+
+
+@dataclass
+class AlignmentEntry:
+    alignment: Alignment
+    warnings: tuple[str, ...] = ()
+    profile_idealised: bool = False  # the import marked the vertical profile as idealised (T-137)
+    # A new entry takes a new generation: a cache keyed on the alignments (the vegetation mesh) follows them.
+    generation: int = field(default_factory=next_generation)
+
+
+@dataclass
+class RunEntry:
+    run: KinematicsRun
+    source: str  # "coypu" | "csv"
+    alignment_id: EntityId | None = None
+    trainset_id: EntityId | None = None
+
+
+@dataclass(frozen=True)
+class SourceWarning:
+    """A warning that names terrain sources (T-157): its text is rendered with the sources' current names, so
+    a rename changes the text and rebuilds nothing."""
+
+    template: str  # str.format text: {0}, {1}, ... stand for the names of source_ids, in order
+    source_ids: tuple[str, ...]
+    built_names: tuple[str, ...] = ()  # the names the sources had when the warning was made
+
+    def render(self, names: Mapping[str, str]) -> str:
+        """The text with each id's current name; an id missing from `names` keeps its build-time name."""
+        values = tuple(
+            names.get(source_id, self.built_names[index] if index < len(self.built_names) else source_id)
+            for index, source_id in enumerate(self.source_ids)
+        )
+        return self.template.format(*values)
+
+
+@dataclass
+class SourceEntry:
+    dataset: SourceDataset
+    payloads: dict[EntityId, object]  # reader-specific, keyed by the object's GUID
+    warnings: tuple[str, ...] = ()
+    coverage: object | None = None  # shapely Polygon / MultiPolygon of the import clip; None = no clip
+    resolution_m: float | None = None  # declared resolution of a terrain source (T-133); None = not measured
+    # False when a project file opened without the source's files, or its re-read failed (T-145, A1 and A2)
+    available: bool = True
+    # The working copies of a file source: inputs, then companions (T-145, A2).
+    files: tuple[StoredFile, ...] = ()
+    # The warnings this session raised on open; `warnings` ends with them.
+    raised_on_open: tuple[str, ...] = ()
+    # False while the user hides the source: it is then out of every terrain and imagery result (T-157)
+    shown: bool = True
+    # The user's per-object decisions about this source's context objects, by object GUID (T-156)
+    overrides: dict[EntityId, ObjectOverride] = field(default_factory=dict)
+    # The last change report of this source: from its last re-import, or its last open that found changes
+    changes: ChangeReport | None = None
+    # A provider source: the newest response time of its recorded bodies, UTC, ISO 8601 (T-156 A2)
+    fetched_at: str | None = None
+    # Why the source is not available, in plain words; None while it is (T-156 A2)
+    unavailable_reason: str | None = None
+    # True when the open read a snapshot saved before its bodies were kept, from the cache: the project
+    # is then unsaved, so the next save keeps the bodies (T-156 A2, fix round 2)
+    legacy: bool = False
+    # Fresh for every entry, so the cache fingerprints can tell a replaced entry or payload apart (T-150, F9)
+    generation: int = field(default_factory=next_generation)
+
+
+@dataclass
+class TerrainCache:
+    """What is derived from a project's terrain sources, valid for one `revision` (T-132)."""
+
+    revision: int = field(default_factory=lambda: next(_REVISIONS))
+    fingerprint: tuple | None = None
+    stack: TerrainStack | None = None  # built lazily, off the event loop
+    build: Any = None  # the asyncio future of the build in flight, shared by concurrent requests
+    baking: dict[tuple[int, int, int], Any] = field(default_factory=dict)  # tile bakes in flight
+    coverage: tuple = ()  # per source: a bounds box or a shapely geometry
+    source_ids: tuple[str, ...] = ()  # the stack's sources in precedence order: what `source_index` indexes
+    warnings: tuple[SourceWarning, ...] = ()
+    level_keys: dict[int, tuple[tuple[int, int], ...]] = field(default_factory=dict)
+    meta: dict[tuple[int, int, int], tuple[tuple[float, float, float], float]] = field(default_factory=dict)
+    tiles: OrderedDict[tuple[int, int, int, int], TerrainTile] = field(default_factory=OrderedDict)
+    max_tiles: int = TILE_CACHE_SIZE
+
+    def get_tile(self, level: int, ix: int, iy: int) -> TerrainTile | None:
+        key = (self.revision, level, ix, iy)
+        tile = self.tiles.get(key)
+        if tile is not None:
+            self.tiles.move_to_end(key)
+        return tile
+
+    def put_tile(self, tile: TerrainTile) -> None:
+        self.tiles[(self.revision, tile.level, tile.ix, tile.iy)] = tile
+        self.meta[(tile.level, tile.ix, tile.iy)] = (tile.origin, tile.valid_fraction)
+        while len(self.tiles) > self.max_tiles:
+            self.tiles.popitem(last=False)
+
+
+@dataclass
+class ContextCache:
+    """What is derived from a project's context sources, valid for one fingerprint (T-150): the terrain
+    revision, the base point and each context source's entry. It holds the draped tiles, keyed by kind and
+    tile, capped by count and by bytes, and the tile index that `context.tiles` and `context.tile` read."""
+
+    fingerprint: tuple | None = None
+    tiles: OrderedDict[tuple[str, int, int], Any] = field(default_factory=OrderedDict)
+    baking: dict[tuple[str, int, int], Any] = field(default_factory=dict)  # drapes in flight
+    max_tiles: int = CONTEXT_TILE_CACHE_SIZE
+    max_bytes: int = CONTEXT_CACHE_BYTES
+    size: int = 0  # bytes held by the draped tiles
+    index: Any = None  # the tile index of this fingerprint, built once
+    indexing: Any = None  # the index build in flight, shared by concurrent requests
+
+    def get_tile(self, key: tuple[str, int, int]) -> Any | None:
+        tile = self.tiles.get(key)
+        if tile is not None:
+            self.tiles.move_to_end(key)
+        return tile
+
+    def put_tile(self, key: tuple[str, int, int], tile: Any) -> None:
+        previous = self.tiles.pop(key, None)
+        if previous is not None:
+            self.size -= _tile_size(previous)
+        self.tiles[key] = tile
+        self.size += _tile_size(tile)
+        while len(self.tiles) > 1 and (len(self.tiles) > self.max_tiles or self.size > self.max_bytes):
+            _, evicted = self.tiles.popitem(last=False)
+            self.size -= _tile_size(evicted)
+
+
+def _tile_size(tile: Any) -> int:
+    return int(getattr(tile, "nbytes", 0))
+
+
+@dataclass
+class ImageryCache:
+    """What is composed from a project's imagery sources and its terrain, valid for one `revision` (T-134).
+
+    `layers` (precedence order), `attributions`, `notices` and `warnings` are filled from the sources as they
+    are when the handlers first use the cache (`layers is None` until then); `heights_range` is the relief
+    ramp, built off the event loop with the terrain stack.
+    The fingerprint is `(terrain revision, imagery sources)`, so the revision changes when either changes."""
+
+    revision: int = field(default_factory=lambda: next(_REVISIONS))
+    fingerprint: tuple | None = None
+    layers: tuple | None = None
+    attributions: dict[str, str] = field(default_factory=dict)
+    notices: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    warnings: tuple[str, ...] = ()
+    heights_range: tuple[float, float] | None = None
+    range_ready: bool = False
+    build: Any = None  # the asyncio future of the relief ramp in flight
+    composing: dict[tuple[int, int, int], Any] = field(default_factory=dict)  # tile composes in flight
+    tiles: OrderedDict[tuple[int, int, int], ImageryTile] = field(default_factory=OrderedDict)
+    max_tiles: int = IMAGERY_TILE_CACHE_SIZE
+
+    def get_tile(self, level: int, ix: int, iy: int) -> ImageryTile | None:
+        key = (level, ix, iy)
+        tile = self.tiles.get(key)
+        if tile is not None:
+            self.tiles.move_to_end(key)
+        return tile
+
+    def put_tile(self, tile: ImageryTile) -> None:
+        self.tiles[(tile.level, tile.ix, tile.iy)] = tile
+        while len(self.tiles) > self.max_tiles:
+            self.tiles.popitem(last=False)
+
+
+def _now_iso() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+@dataclass
+class ProjectState:
+    project_id: str
+    crs: ProjectCRS | None = None
+    base_point: BasePoint | None = None
+    alignments: dict[str, AlignmentEntry] = field(default_factory=dict)
+    runs: dict[str, RunEntry] = field(default_factory=dict)
+    trainsets: dict[str, Trainset] = field(default_factory=dict)
+    stops: tuple[Stop, ...] = ()
+    sources: dict[EntityId, SourceEntry] = field(default_factory=dict)
+    path: str | None = None  # the project file last saved to or opened from; None until then (T-145)
+    name: str = "Untitled"  # the file's stem once saved or opened
+    dirty: bool = False  # changed since the last save or open (T-145)
+    # The warnings the open raised for the project as a whole (T-156): overrides that were dropped on read.
+    open_warnings: tuple[str, ...] = ()
+    # The working copies of imported files (T-145, A2).
+    store: ProjectStore | None = field(default=None, repr=False)
+    created_at: str = field(default_factory=_now_iso)
+    saved_at: str | None = None
+    terrain: TerrainCache = field(default_factory=TerrainCache, repr=False)
+    imagery: ImageryCache = field(default_factory=ImageryCache, repr=False)
+    context: ContextCache = field(default_factory=ContextCache, repr=False)
+    terrain_build_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)  # one Qhull at a time
+
+    def _terrain_fingerprint(self) -> tuple:
+        return tuple(
+            (
+                source_id,
+                entry.generation,
+                entry.shown,
+                entry.dataset.settings.surface_model,
+            )
+            for source_id, entry in self.sources.items()
+            if entry.dataset.kind == SourceKind.TERRAIN
+        )
+
+    def _imagery_fingerprint(self) -> tuple:
+        return (
+            self.terrain_cache().revision,
+            tuple(
+                (source_id, entry.generation, entry.shown)
+                for source_id, entry in self.sources.items()
+                if entry.dataset.kind == SourceKind.IMAGERY
+            ),
+        )
+
+    def _context_fingerprint(self) -> tuple:
+        # The base point is part of it: every context tile and mesh is in base-point-relative Godot axes.
+        return (
+            self.terrain_cache().revision,
+            self.base_point,
+            tuple(
+                (source_id, entry.generation, entry.shown, entry.available)
+                for source_id, entry in self.sources.items()
+                if entry.dataset.kind in CONTEXT_KINDS
+            ),
+        )
+
+    def alignment_stamp(self) -> tuple[tuple[str, int], ...]:
+        """Each alignment's id and generation. Only the vegetation mesh follows the alignments (T-152, F1):
+        the context cache does not, so an alignment added does not drop the tiles of the other kinds."""
+        return tuple((alignment_id, entry.generation) for alignment_id, entry in self.alignments.items())
+
+    def context_cache(self) -> ContextCache:
+        """The context cache, replaced when the terrain or a context source changed since it was built."""
+        fingerprint = self._context_fingerprint()
+        if self.context.fingerprint != fingerprint:
+            self.context = ContextCache(fingerprint=fingerprint)
+        return self.context
+
+    def invalidate_terrain(self) -> None:
+        """Drop everything derived from the sources; the next terrain call gets a new revision."""
+        self.terrain = TerrainCache(fingerprint=self._terrain_fingerprint())
+
+    def invalidate_imagery(self) -> None:
+        """Drop what is composed from the imagery sources; the terrain stack is kept."""
+        self.imagery = ImageryCache(fingerprint=self._imagery_fingerprint())
+
+    def terrain_cache(self) -> TerrainCache:
+        """The terrain cache, replaced first if the terrain sources changed since it was built.
+        The handlers call `invalidate_terrain` on an import; the fingerprint also catches a source set
+        directly."""
+        fingerprint = self._terrain_fingerprint()
+        if self.terrain.fingerprint != fingerprint:
+            self.terrain = TerrainCache(fingerprint=fingerprint)
+        return self.terrain
+
+    def imagery_cache(self) -> ImageryCache:
+        """The imagery cache, replaced when the terrain revision or the imagery sources changed.
+        An imagery-only change keeps the terrain cache and its stack."""
+        fingerprint = self._imagery_fingerprint()
+        if self.imagery.fingerprint != fingerprint:
+            self.imagery = ImageryCache(fingerprint=fingerprint)
+        return self.imagery
+
+
+@dataclass(eq=False)
+class Connection:
+    """One WebSocket of a session (T-146, Part C). `session` is the session it talks to: its own, or the app's
+    when it joined. Its `scope` and its read-after-write `barrier` are its own."""
+
+    ws: ServerConnection
+    session: Session
+    scope: str = "full"  # "full", or "read": a read connection is refused every method that changes state
+    role: str = ""  # "app" for the app's own connection
+    join: str = ""  # "app" when this connection joined the app's session
+    hello_done: bool = False
+    # The latest state change this connection sent: its reads wait for it (sequential consistency, F35).
+    barrier: asyncio.Future | None = field(default=None, repr=False)
+    running: set = field(default_factory=set, repr=False)  # its tasks
+    coroutine_requests: set = field(default_factory=set, repr=False)  # its long requests (MAX_EXECUTING)
+    # Every frame to this connection, in order, sent by its writer task (T-146, Part C). Code that sends to a
+    # connection only enqueues; it never awaits the socket of another connection.
+    outbox: asyncio.Queue = field(default_factory=asyncio.Queue, repr=False)
+    send_limit: int | None = None  # the most frames `outbox` holds; None is unbounded (the app's connection)
+    overflowed: bool = False  # the outbox was full: the connection is being closed with 1013
+    closed: bool = False  # the connection is ending: nothing more is queued for it (T-146, Part C, item 1)
+    # The writes of this connection that have passed their wait for the write order. A joined connection that
+    # closes or overflows cancels its other tasks only: a started write runs to its end (T-146, round 2).
+    started_writes: set = field(default_factory=set, repr=False)
+    # Set by the writer when the outbox drops below SEND_LOW_WATER, and when the writer ends; the reader of a
+    # connection without a send limit waits on it while the outbox holds SEND_HIGH_WATER frames (item 2).
+    drained: asyncio.Event = field(default_factory=asyncio.Event, repr=False)
+    writer: asyncio.Task | None = field(default=None, repr=False)
+    closing: asyncio.Future | None = field(default=None, repr=False)
+    # The requests of this connection that have not answered yet, with the envelope they answer.
+    in_flight: dict = field(default_factory=dict, repr=False)
+
+
+@dataclass(eq=False)
+class SessionHub:
+    """The sessions of one server: the app's session while the app connection is live (T-146, Part C)."""
+
+    app: Connection | None = None
+
+    def app_session(self) -> Session | None:
+        return self.app.session if self.app is not None else None
+
+
+@dataclass(eq=False)
+class PendingCapture:
+    """The one live capture of a session (T-146, Part B). The app's PNG arrives in parts, in order. `ready`
+    resolves when the last part has been checked, or when the capture is refused or abandoned; then `png` and
+    `size` are set, or `refusal` is."""
+
+    request_id: str  # from secrets.token_hex: only the app connection is told it
+    max_width: int
+    ready: asyncio.Future = field(repr=False)
+    parts: int = 0  # the count the first part declared; 0 until a part arrives
+    chunks: list[bytes] = field(default_factory=list, repr=False)
+    total: int = 0  # bytes received so far
+    png: bytes | None = field(default=None, repr=False)
+    size: tuple[int, int] = (0, 0)
+    refusal: Exception | None = None
+
+
+@dataclass
+class Session:
+    session_id: str
+    expected_token: str | None  # required (fails closed); None only in the test-only no-token mode
+    hello_received: bool = False
+    project: ProjectState | None = None
+    # Work that runs off the event loop passes through `gate`: at most MAX_EXECUTING threads of one
+    # connection at a time.
+    gate: asyncio.Semaphore = field(default_factory=lambda: asyncio.Semaphore(MAX_EXECUTING), repr=False)
+    # Imagery compositions that wait for a streamed service pass through `net_gate`, not `gate` (F50).
+    net_gate: asyncio.Semaphore = field(default_factory=lambda: asyncio.Semaphore(MAX_NETWORK), repr=False)
+    # The connections attached to this session: its own, and any that joined it (T-146, Part C).
+    members: set = field(default_factory=set, repr=False)
+    # The last state change of any connection: every change of the session waits for it, in arrival order.
+    write_tail: asyncio.Future | None = field(default=None, repr=False)
+    ended: bool = False  # the app connection closed: joined connections are refused from then on
+    # The changes of the session, whichever connection made them: completed requests, and failed ones that
+    # changed the project (F70). `project.state` carries it.
+    revision: int = 0
+    # The project's epoch (F72): it rises by one when a `project.open` or `project.new` completes, whichever
+    # connection sent it. A save or any other change keeps it, so a `project.state` at the same epoch is not a
+    # replacement.
+    epoch: int = 0
+    # How the app connection is sent a frame, while it holds this session (T-146, Part B). None when no app is
+    # attached, so a capture has no one to ask.
+    app_send: Callable[[bytes], None] | None = field(default=None, repr=False)
+    # The capture in progress, if any: at most one per session (T-146, Part B).
+    capture: PendingCapture | None = field(default=None, repr=False)

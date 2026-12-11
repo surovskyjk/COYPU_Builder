@@ -1,4 +1,4 @@
-"""T-151, Part A: buildings as LOD1 blocks (`io/mesh/buildings.py`, `io/mesh/context_mesh.py`).
+"""T-151, Part A: buildings as LOD1 blocks (`coypu_io_mesh/buildings.py`, `coypu_io_mesh/context_mesh.py`).
 
 Walls per ring edge with holes, roofs triangulated with holes open, the winding of Godot's front faces, the
 surface-model sampling and the builder registry. Synthetic footprints only; the terrain is a flat or stepped
@@ -15,14 +15,9 @@ import pytest
 import shapely
 from shapely import Polygon, contains_xy
 
-from coypu_builder.domain.buildings import STOREY_M
-from coypu_builder.domain.context import ContextFeature, GeometryType
-from coypu_builder.domain.crs import BasePoint
-from coypu_builder.domain.sources import ImportSettings, SourceKind
-from coypu_builder.domain.terrain_surface import TerrainStack
-from coypu_builder.io.mesh import buildings as building_mesh
-from coypu_builder.io.mesh.buildings import build_buildings, footprint_samples, wall_quads
-from coypu_builder.io.mesh.context_mesh import (
+from coypu_io_mesh import buildings as building_mesh
+from coypu_io_mesh.buildings import build_buildings, footprint_samples, wall_quads
+from coypu_io_mesh.context_mesh import (
     MAX_FOOTPRINT_PARTS,
     MAX_REPAIR_VERTICES,
     MAX_TRIANGULATE_VERTICES,
@@ -34,9 +29,14 @@ from coypu_builder.io.mesh.context_mesh import (
     thin_rings,
     triangulate_footprint,
 )
-from coypu_builder.io.mesh.vegetation import build_vegetation
-from coypu_builder.io.mesh.water import build_water
-from coypu_builder.server.context import mesh_context
+from coypu_io_mesh.vegetation import build_vegetation
+from coypu_io_mesh.water import build_water
+from coypu_kernel.crs import BasePoint
+from coypu_kernel.terrain_surface import TerrainStack
+from coypu_model.buildings import STOREY_M
+from coypu_model.context import ContextFeature, GeometryType
+from coypu_model.sources import ImportSettings, SourceKind
+from coypu_server.context import mesh_context
 from mesh_fixtures import Flat, Ramp, _circle, _comb, _holed_square, _ring_area, _star, _vertices
 
 CENTRE = (15.0, 15.0)

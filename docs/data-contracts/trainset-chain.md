@@ -3,7 +3,7 @@
 Poses every car and bogie of a `Trainset` along an `Alignment` for one lead station. This is the algorithm
 T-123 re-implements client-side (ADR 0007: per-frame evaluation happens in Godot, from baked tables — this
 module is never on the runtime path). The backend reference lives at
-`backend/src/coypu_builder/domain/kinematics/trainset.py`; the pinned numeric reference is
+`backend/packages/kinematics/src/coypu_kinematics/trainset.py`; the pinned numeric reference is
 `shared/golden/trainset_chain.json`. Read `docs/data-contracts/coordinate-conventions.md` first for the
 station/frame/Godot-axis conventions this document builds on.
 

@@ -7,7 +7,7 @@ extends GdUnitTestSuite
 
 const _READY_TIMEOUT_SEC := 15.0
 const _WAIT_SEC := 30.0
-const _THEME := "res://ui/theme/engineering_theme.tres"
+const _THEME := "res://addons/coypu_shell/ui/theme/engineering_theme.tres"
 ## The backend project and the helper that writes the project, both relative to the client folder (the repository layout). The helper
 ## runs through `uv run --no-sync` in the backend project, as the backend itself is started, so it uses the venv CI and the developer set up.
 const _BACKEND := "../backend"

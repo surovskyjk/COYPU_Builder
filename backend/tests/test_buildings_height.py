@@ -1,5 +1,5 @@
 """T-151, Part A: the height chain, the parsing of lengths and storey counts, the levels, and the settings
-fields (`domain/buildings.py`, `domain/sources.py`). Pure: no shapely, no files.
+fields (`coypu_model/buildings.py`, `coypu_model/sources.py`). Pure: no shapely, no files.
 """
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ import math
 import numpy as np
 import pytest
 
-from coypu_builder.domain.buildings import (
+from coypu_model.buildings import (
     DEFAULT_HEIGHT_M,
     HEIGHT_NAMES,
     MAX_HEIGHT_M,
@@ -23,7 +23,7 @@ from coypu_builder.domain.buildings import (
     parse_length_m,
     suggested_attribute_names,
 )
-from coypu_builder.domain.sources import ImportSettings
+from coypu_model.sources import ImportSettings
 
 NO_SURFACE = dict(height_attribute=None, floors_attribute=None, surface_heights_m=None)
 

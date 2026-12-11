@@ -4,7 +4,7 @@ The corridor envelope is a buffer polygon around the plan centreline of one or m
 jobs: it is the area of interest a user loads into a data portal (for example the ČÚZK Geoprohlížeč) to find
 terrain and imagery sheets, and it is the default clip region ("corridor buffer", ADR 0009 decision 2) of
 every later context-data import. Both use the one definition below; the code lives in
-`domain/corridor.py` (centreline) and `io/gis/envelope.py` (buffer, simplify, reproject, write).
+`coypu_design/corridor.py` (centreline) and `coypu_io_gis/envelope.py` (buffer, simplify, reproject, write).
 
 ## Geometry
 
@@ -21,7 +21,7 @@ every later context-data import. Both use the one definition below; the code liv
    valid and holes survive. A buffer around a closed loop that is narrower than the loop is an annulus: the
    hole is written, never dropped. A buffer wider than the tightest radius still gives one valid polygon.
 4. **Densify, reproject.** Edges longer than `densify_m` (default 50 m) are subdivided, then the vertices are
-   transformed through `domain/crs.py`. `area_m2` is measured in the project CRS before reprojection.
+   transformed through `coypu_kernel/crs.py`. `area_m2` is measured in the project CRS before reprojection.
 
 The result is a Polygon, or a MultiPolygon where alignments are further apart than twice the buffer.
 

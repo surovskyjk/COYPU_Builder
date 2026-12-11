@@ -14,7 +14,8 @@ with `d` the distance to the ridge's line segment. All coordinates are EPSG:5514
 The test-only file format (`write_synthetic`, `read_synthetic`) is plain text so a test can build any file
 in a few lines: a magic line, an optional `crs:` line, then one `sheet <index> <rows>` block per sheet whose
 rows are three raw tokens `t1 t2 h`. For Krovak the tokens follow the LandXML convention of
-`io/landxml/dialects.py` ((N, E) order; `krovak_positive` writes the engineering X/Y values (-N, -E)), which
+`coypu_io_landxml/dialects.py` ((N, E) order; `krovak_positive` writes the engineering X/Y values (-N, -E)),
+which
 is also the default order of every other CRS.
 """
 

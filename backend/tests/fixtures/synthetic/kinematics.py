@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from coypu_builder.domain.kinematics import KinematicsRun, Stop
+from coypu_kinematics.run import KinematicsRun, Stop
 
 
 def reversed_run_raw() -> dict[str, np.ndarray]:

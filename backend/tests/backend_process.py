@@ -5,7 +5,7 @@ registers a stack dump for it), one second to write the dump, and a kill. The fa
 its stderr with the given secrets redacted. The backend never prints its token to stderr, so the redaction is
 a second line of defence.
 
-Exit code 3 is the shutdown deadline (`coypu_builder.__main__.DEADLINE_EXIT_CODE`): the backend stopped itself
+Exit code 3 is the shutdown deadline (`coypu_cli.__main__.DEADLINE_EXIT_CODE`): the backend stopped itself
 after 15 s and wrote its thread stacks to stderr. That is reported as a warning, not a failure, so CI stays
 green while the dump is collected.
 """
@@ -24,10 +24,10 @@ from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 ON_WINDOWS = sys.platform == "win32"
-DEADLINE_EXIT_CODE = 3  # the same value as coypu_builder.__main__.DEADLINE_EXIT_CODE
+DEADLINE_EXIT_CODE = 3  # the same value as coypu_cli.__main__.DEADLINE_EXIT_CODE
 DEFAULT_TIMEOUT_S = 30.0
 STACK_DUMP_WAIT_S = 1.0
-_SERVE = ["-m", "coypu_builder", "serve", "--port", "0"]
+_SERVE = ["-m", "coypu_cli", "serve", "--port", "0"]
 
 
 def spawn_backend(runtime_root: Path, command: Sequence[str] | None = None) -> subprocess.Popen:

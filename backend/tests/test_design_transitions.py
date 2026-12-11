@@ -14,28 +14,29 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from coypu_builder.domain.design import (
+from coypu_design.alignment import derive, pi_solver
+from coypu_design.alignment.alignment_design import (
     PI,
     VPI,
     AlignmentDesign,
     CurveCant,
     Infeasible,
+    Issue,
+    LockedEdit,
     TransitionSpec,
-    derive,
+    curve_stations,
     evaluate,
     evaluate_full,
-    pi_solver,
 )
-from coypu_builder.domain.design.alignment_design import Issue, LockedEdit, curve_stations
-from coypu_builder.domain.design.edits import move_pi, set_radius, set_transition
-from coypu_builder.domain.geometry.alignment import Alignment
-from coypu_builder.domain.geometry.arc import CircularArc
-from coypu_builder.domain.geometry.cant import RampShape, RotationPivot
-from coypu_builder.domain.geometry.cubic_parabola import CubicParabola, projected_length_from_arc
-from coypu_builder.domain.geometry.horizontal import HorizontalAlignment
-from coypu_builder.domain.geometry.line import Line
-from coypu_builder.domain.lrs import frames
-from coypu_builder.domain.model.modes import Mode
+from coypu_design.alignment.edits import move_pi, set_radius, set_transition
+from coypu_kernel.geometry.alignment import Alignment
+from coypu_kernel.geometry.arc import CircularArc
+from coypu_kernel.geometry.cant import RampShape, RotationPivot
+from coypu_kernel.geometry.cubic_parabola import CubicParabola, projected_length_from_arc
+from coypu_kernel.geometry.horizontal import HorizontalAlignment
+from coypu_kernel.geometry.line import Line
+from coypu_kernel.lrs import frames
+from coypu_kernel.modes import Mode
 
 ROOT = Path(__file__).resolve().parents[2]
 GOLDEN = ROOT / "shared" / "golden" / "alignment_design.json"

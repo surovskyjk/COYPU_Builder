@@ -18,22 +18,23 @@ import pytest
 import shapely
 from websockets.asyncio.client import connect
 
-from coypu_builder import PROTOCOL_VERSION
-from coypu_builder.domain.context import CONTEXT_KINDS, ContextFeature, GeometryType, check_limits
-from coypu_builder.domain.crs import BasePoint, points_to_godot
-from coypu_builder.domain.sources import SourceKind
-from coypu_builder.domain.terrain_surface import TerrainStack, tin_from_points
-from coypu_builder.io.mesh.terrain_tiles import tile_edge
-from coypu_builder.io.sources import registry
-from coypu_builder.io.terrain import register_builtin_readers
-from coypu_builder.io.vector import register_vector_readers
-from coypu_builder.io.vector.features import anchor_of
-from coypu_builder.protocol.messages import METHODS, Envelope
-from coypu_builder.server import context as context_module
-from coypu_builder.server import handlers, serve
-from coypu_builder.server.codec import decode_frame, encode_frame, frame_size, pack_blobs, unpack_blob
-from coypu_builder.server.context import drape_tile, tile_of
-from coypu_builder.server.session import ContextCache, ProjectState, Session, SourceEntry
+from coypu_io_gis.sources import registry
+from coypu_io_gis.terrain import register_builtin_readers
+from coypu_io_gis.vector import register_vector_readers
+from coypu_io_gis.vector.features import anchor_of
+from coypu_io_mesh.terrain_tiles import tile_edge
+from coypu_kernel.crs import BasePoint, points_to_godot
+from coypu_kernel.terrain_surface import TerrainStack, tin_from_points
+from coypu_model.context import CONTEXT_KINDS, ContextFeature, GeometryType, check_limits
+from coypu_model.sources import SourceKind
+from coypu_protocol import PROTOCOL_VERSION
+from coypu_protocol.codec import decode_frame, encode_frame, frame_size, pack_blobs, unpack_blob
+from coypu_protocol.messages import METHODS, Envelope
+from coypu_server import context as context_module
+from coypu_server import handlers
+from coypu_server.app import serve
+from coypu_server.context import drape_tile, tile_of
+from coypu_server.session import ContextCache, ProjectState, Session, SourceEntry
 from fixtures.synthetic.terrain import sample_irregular
 from fixtures.synthetic.vector import write_geojson, write_gpkg
 
@@ -596,7 +597,7 @@ async def test_a_gpkg_with_a_bad_header_is_refused_and_leaves_no_working_copy(
 async def test_a_deeply_nested_or_oversized_geojson_is_refused_over_the_wire(
     server_url, tmp_path, monkeypatch
 ):
-    from coypu_builder.io.vector import geojson
+    from coypu_io_gis.vector import geojson
 
     deep = tmp_path / "deep.geojson"
     value = "[" * 61 + "]" * 61
@@ -652,7 +653,7 @@ def test_the_context_methods_are_read_only_and_effect_free():
 
 
 def test_the_draped_tile_lives_in_the_cache_with_its_kind_and_tile():
-    from coypu_builder.server.session import ContextCache
+    from coypu_server.session import ContextCache
 
     cache = ContextCache(max_tiles=1)
     cache.put_tile(("buildings", 0, 0), "a")
