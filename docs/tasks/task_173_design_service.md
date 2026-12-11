@@ -70,7 +70,7 @@ budgets in process and over IPC.
      spacing, bit-identical to the full table's. A range outside the alignment is refused.
 4. **Commands** (ADR 0013; each is one history entry, labelled for the history list):
    - `design.create {name, mode, pis, vpis, cant?}`: a new design in the current variant. It is refused,
-     with the feasibility sentence, if it is infeasible.
+     with the feasibility sentence, if it has an `error` issue; warnings are returned with the new design.
    - `design.derive {alignment_id, tolerances?}`: runs T-172's `derive`.
      - On success it stores the design with its report.
      - When the import cannot be represented, nothing is stored, and the reply carries the report with its
@@ -81,7 +81,8 @@ budgets in process and over IPC.
      - `keep_chainage` defaults to on for an `existing` or `modified` design, and off for a `new` one
        (ADR 0015 §6).
      - The reply and the `document.changed` notification carry the span before and after, Δ and the revision.
-     - An infeasible edit is refused with its sentence, and changes nothing.
+     - An edit with an `error` issue is refused with its sentence, and changes nothing. Warnings (T-177's
+       `Issue.severity`) do not refuse: the edit is applied, and the reply carries them.
    - `design.delete {design_id}`.
    - A drag ends with one `design.edit`, which is one history entry.
 5. **`design.preview {design_id, edit, step_m?}`** (ADR 0013 §6):
@@ -93,7 +94,7 @@ budgets in process and over IPC.
      - the readouts: the new length, Δ, R, the clothoid parameter A where one applies, the deflection
        angle, the grades either side of a VPI, and the vertical curve's length. The permitted speed joins
        when T-170 Part B lands;
-     - the feasibility sentence, if any.
+     - the feasibility issues, if any, each with its severity (`error` or `warning`).
    - **Coalescing.** A preview carries a client sequence number. The backend drops a preview that a newer one
      for the same design has superseded, if it has not started, and answers it with `superseded`.
    - **Budget.** 16 ms of backend time for a 2 km span. Measure it from receipt to reply on the
@@ -105,7 +106,9 @@ budgets in process and over IPC.
      T2, and the stations of TS, SC, CS and ST. The first and last PIs are the alignment's ends.
    - Per VPI: its station and height, the grades either side, and the vertical curve's start and end
      stations.
-   - The feasibility issues, if any, as `(kind, index, sentence)`.
+   - The feasibility issues, if any, as `(kind, index, severity, sentence)`, with severity `error` or
+     `warning` (T-177).
+
    A reply for 50 PIs fits in one frame, and is answered within 5 ms in process.
 6. **`design.export_landxml {design_ids, path, krovak_tokens?}`**:
    - It writes the designs' evaluated alignments with T-169's writer, plus their chainage breaks as

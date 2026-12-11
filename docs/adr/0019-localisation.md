@@ -1,0 +1,72 @@
+# ADR 0019 — Localisation: translatable client strings, keyed backend messages, one number formatter
+
+Status: accepted (2026-12-10). It follows the Phase 2 definition's D47. Task T-168 carries it out.
+
+## Context
+
+D47 asks for a client ready for translation. English is the only language in the MVP, and Czech follows. The
+manual is already written in English and Czech.
+
+The client builds all of its UI in code. It has about 250 user-visible string assignments and about 200
+constant sentences, and it does not call `tr()` anywhere.
+
+The backend sends English sentences:
+- error messages;
+- source warnings;
+- reader messages;
+- feasibility issues.
+
+The client shows them verbatim. In places it also recognises them by matching their English text, which
+breaks the moment either side rewords a sentence.
+
+Numbers are formatted by hand, in several places, with a fixed decimal point.
+
+## Options compared
+
+**Client message ids:**
+- **English source text** (`tr("Open project")`). The gettext norm, readable in code, and Godot extracts
+  it. Rewording an English string orphans its translations, but the `.pot` diff shows it.
+- **Symbolic keys** (`tr("shell.open_project")`). Stable across rewording, but unreadable in code, and the
+  English text needs a translation file of its own.
+
+**Backend messages:**
+- **Translate in the backend.** It would need the user's locale on the wire, and the MCP and plugin clients
+  would get localised text they cannot match.
+- **Keys plus arguments, translated in the client.** The backend stays locale-free and clients stay
+  matchable. The English is kept beside each key as the fallback.
+
+## Decision
+
+1. **Client strings use English source text as their id.**
+   - **Translation calls.** Every user-visible string goes through `tr()`, `tr_n()` for counts, and a context
+     argument where the same English means different things.
+   - **Formats.** A format is translated before it is filled: `tr("Loaded %d sources") % n`.
+   - **Sentences.** A sentence is one unit. It is never assembled from translated fragments.
+   - **What is not translated:** names from data and technical identifiers.
+2. **Backend messages carry a key and arguments.**
+   - **What a message holds.** Every user-facing sentence the backend sends has a stable dotted key
+     (`import.no_crs`), named arguments with raw values, and its English text, rendered from a template kept
+     beside the key.
+   - **The backend never translates.**
+   - **The client** shows the translation of the key when one exists, and the English otherwise.
+   - **Matching.** The client recognises a message by its key or error code, never by its text.
+3. **One number formatter.** `Fmt` in `coypu_core` formats every number, length, chainage, speed, duration and
+   count from the active locale. Units after a number are not translated.
+4. **Tooling.**
+   - **The `.pot`.** A deterministic extractor writes `client/locale/coypu.pot`.
+   - **The CI check.** It fails on a user-visible literal outside `tr()`, and on a stale `.pot`.
+   - **The pseudolocalisation test.** It walks the main panels and dialogs and finds no untranslated visible
+     text.
+5. **Languages.** English is the fallback. Czech is added as `.po` files when the user asks, with a language
+   choice in Settings. Right-to-left is out of scope.
+6. **New code follows the rule from its first line.** `docs/tasks/README.md` says so, and the CI check
+   enforces it.
+
+## Consequences
+
+- English output is unchanged.
+- The client's code stays readable: strings are written in English in the code.
+- Rewording an English UI string orphans its translations. The `.pot` diff in review shows which.
+- Backend wording can change without breaking clients. Rewording a template does not change its key.
+- MCP and plugin clients (ADR 0010) receive keys and arguments as well as English, so they can match messages
+  reliably.

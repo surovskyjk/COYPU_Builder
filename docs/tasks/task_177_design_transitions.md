@@ -49,13 +49,17 @@ Then:
 - **The cubic parabola's curvature step.** The element ends at curvature (1/R)(1 + q²)^(−3/2), not 1/R, so it
   meets the arc with a small step. That is the element's nature. It is not an infeasibility, and
   `HorizontalAlignment.discontinuities` reports it as it does for imports.
-- **Feasibility for the new kinds.** These refuse the design, each with one sentence naming the PI:
-  - a cubic parabola whose q = X/(2R) exceeds `DEFLECTION_LIMIT_Q`, so its end deflection is above 24.09°;
-  - a cubic parabola longer than its radius allows (`projected_length_from_arc` refuses it);
-  - the existing rule: transitions that turn more than the deflection.
+- **Feasibility for the new kinds.** Each issue is one sentence naming the PI, and carries a severity
+  (amended 2026-12-10: `Issue.severity` is `error` by default, or `warning`; only errors refuse):
+  - a cubic parabola whose q = X/(2R) exceeds `DEFLECTION_LIMIT_Q`, so its end deflection is above 24.09°, is
+    a **warning**: the design evaluates, derives and imports, and `Evaluation.warnings` carries it;
+  - a cubic parabola longer than its radius allows (`projected_length_from_arc` refuses it) is an error;
+  - the existing rule, transitions that turn more than the deflection, is an error.
 - **Cant ramps.** A `CurveCant` ramp of shape `"bloss"` becomes a Bloss interval in
-  `CantProfile.ramp_shapes`. `"linear"`, and `None` (which means linear), stay linear. A profile whose ramps
-  are all linear keeps `ramp_shapes=None`, so existing designs evaluate bit-identically.
+  `CantProfile.ramp_shapes`. `"linear"` stays linear. `None` follows the transition at that end (amended
+  2026-12-10, ADR 0015): clothoid, cubic parabola and none give linear, and Bloss gives Bloss. `derive`
+  always emits the shape explicitly. A profile whose ramps are all linear keeps `ramp_shapes=None`, so
+  existing designs evaluate bit-identically.
 - **Derivation.** `derive` maps an imported `bloss` or `cubic_parabola` segment to the same kind. The
   deviation report and its tolerances apply unchanged. An imported cubic parabola past the deflection limit is
   derived anyway, with a deviation note, because the import already warned about it.

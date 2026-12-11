@@ -28,20 +28,25 @@ should be shareable with the other COYPU tools (I1). Mods are out of the MVP (D3
      | `engines` | COYPU's vehicle engine and permissible-speed and cant design, vendored byte-identical (D13, D55, T-170); a foreign member the restructure never edits | numpy, pyclothoids |
      | `model` | entities, the common design fields, network and topology, anchors, assets, layers, WBS, sources and context features | `kernel` |
      | `design` | alignment design, sections and assemblies, corridors and earthworks, analysis, junction families, structures, placement and the rule engine, checks | `kernel`, `model`, `params`, `kinematics` |
-     | `document` | the `.coypub` repository and store, codec, migrations, history journal, variants, embedded definitions | `kernel`, `model`, `kinematics`, `design` |
+     | `document` | the `.coypub` repository and store, codec, migrations, history journal, variants, embedded definitions | `kernel`, `model`, `kinematics`, `design`, `protocol` (the user folders only) |
      | `io-<family>` | one package per format family: `landxml`, `coypu`, `gis` (rasters, vectors, providers, imagery, and for now the import framework), `mesh`, `ifc`, and later `dxf`, `bcf`, `drawings`, `reports`, `render` | the layers above, other `io-*` packages below it that the restructure map lists, plus their heavy optional dependencies, imported lazily |
      | `imports` | the import framework (registry, runner, jobs, staging, change reports). **Deferred** (amended 2026-12-10, T-164 review): the io-gis readers use the framework's helpers throughout, and the runner orchestrates providers, envelopes and archives, so a package above `io-*` would form a cycle. The framework stays in io-gis until a second reader family (DXF) arrives. Then its contract (registry, terms, hints, jobs and the reader helpers) moves to a package below `io-*`, and the orchestration stays above. Until then the registry's import path, which plugins use (ADR 0010), is not stable | — |
-     | `protocol` | the msgspec wire messages | `kernel`, `model` (types only) |
+     | `protocol` | the msgspec wire messages, and the user folders (`paths`: config, runtime, cache; `COYPU_BUILDER_HOME` moves them all) | `kernel`, `model` (types only) |
      | `server` | IPC transport, sessions, command dispatch, handlers | everything above |
      | `cli` | the console entry points, and later the headless build (D36) | `server` or the layers directly |
      | `mcp` | the MCP server | `protocol` and its client only |
 
-   - Pure packages (`kernel`, `params`, `kinematics`, `model`, `design`) do no I/O and never import
+   - The table says what a package may depend on. Its `pyproject.toml` declares what it uses, which may be
+     less: today `design` declares only `kernel`, and `protocol` only `model`. io-gis does not use io-coypu.
+   - Pure packages (`kernel`, `params`, `engines`, `kinematics`, `model`, `design`) do no I/O and never import
      `protocol`. `tools/check_deps.py` enforces it: no stdlib I/O module, no file reads or writes, and only
      the third-party packages the architect's table allows for that package.
    - The tier and the pure flag of each package are pinned in an architect-owned table in
      `tools/check_deps.py`. A package's own `pyproject.toml` must agree with it, so a package cannot promote
      itself.
+   - `mcp` carries the MCP SDK as a base dependency, and the root package reaches it only through its `mcp`
+     extra (`coypu-builder[mcp]` = `coypu-mcp`). Without the extra, the `coypu-builder-mcp` launcher prints one
+     line and exits 2.
    - `mcp` reads the product version from the installed metadata, so it depends on `protocol` alone. The
      shareable packages (`kernel`, `kinematics`, `params`, `engines`) declare no upper Python bound.
    - Process jobs may run only targets inside an explicit set of packages (`JOB_PACKAGES` in the job runner),

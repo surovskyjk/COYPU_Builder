@@ -56,8 +56,9 @@ and in the Inspector.
      - each preview carries an increasing sequence number;
      - a reply older than the newest one drawn is dropped, and a `superseded` reply is ignored.
    - **The ghost** (`ghost_line.gd`) draws the preview's span polyline over the existing track, in the ghost
-     colour, as one reusable mesh updated in place, with no node churn per frame. When the preview carries a
-     feasibility sentence, the ghost turns the warning colour and the card shows the sentence.
+     colour, as one reusable mesh updated in place, with no node churn per frame. When the preview carries an
+     `error` issue, the ghost turns the warning colour and the card shows the sentence. A `warning` issue
+     leaves the ghost in its normal colour, and the card shows the sentence with a warning icon.
    - **Release** sends one `design.edit {move_pi}`. On success, the view patches the span (item 5). On
      refusal, the ghost disappears, the design is unchanged, and a toast shows the sentence.
    - **Esc during a drag** sends nothing more, hides the ghost, and puts the handle back.
