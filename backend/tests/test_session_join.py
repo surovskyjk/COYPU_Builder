@@ -493,6 +493,7 @@ READ_SCOPE_ALLOWED = frozenset(
     {
         "session.hello",
         "session.ping",
+        "job.cancel",  # T-163 Part B: a connection cancels only its own requests
         "context.mesh",
         "context.tile",
         "context.tiles",

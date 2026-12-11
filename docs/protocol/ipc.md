@@ -97,6 +97,8 @@ Every method declares how far a caller may rely on it (ADR 0010):
 | `BUSY` | `E_BUSY` |
 | `FORBIDDEN` | `E_FORBIDDEN` |
 | `READ_ONLY` | `E_READ_ONLY` |
+| `CANCELLED` | `E_CANCELLED` |
+| `DEADLINE` | `E_DEADLINE` |
 
 ## Events
 
@@ -179,6 +181,21 @@ Asks the app to capture its view for a pending `view.capture`. The app answers w
 | `max_width` | `int` | required |
 | `include_ui` | `bool` | required |
 
+### `job.progress`
+
+**Stability**: `experimental`  ·  **Sent by**: the server, never in reply to a request
+
+The progress of a request sent with a `job_id` (T-163), to the connection that sent it only, at most 10 times a second per job. `phase` is a stable word for the step it is in, `done` the units of that step finished, and `total` their count, null when it is not known. A progress event may be dropped; the request's reply is what ends the job.
+
+**Payload** (the envelope's `result`; the envelope's `id` is empty)
+
+| Field | Type | Default |
+|---|---|---|
+| `job_id` | `str` | required |
+| `phase` | `str` | required |
+| `done` | `int` | required |
+| `total` | `int | None` | `None` |
+
 ## Methods
 
 ### `session.hello`
@@ -228,6 +245,26 @@ Liveness probe for the client heartbeat (ADR 0003, 2 s interval).
 |---|---|---|
 | `client_time_ms` | `int` | required |
 | `server_time_ms` | `int` | required |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`
+
+### `job.cancel`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+Cancel the request this connection sent under `job_id` (T-163). It is answered at once, never after the request it cancels. The request then fails with `E_CANCELLED` and changes nothing: its reader threads and child processes stop within a second. `cancelled` is false when no request of this connection runs under the id: it has ended already, or it never ran. A connection cannot cancel another connection's request.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `job_id` | `Annotated[str, msgspec.Meta(pattern='^[A-Za-z0-9_.:-]+$', min_length=1, max_length=64)]` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `cancelled` | `bool` | required |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`
 
@@ -333,7 +370,7 @@ Save the current project to a `.coypub` file, atomically: a temporary file besid
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
-Open a `.coypub` file, replacing the current project only when the whole file has been read and checked. Opening never modifies the file. The project is editable when this process takes the file's lock (`<file>.lock` beside it). A live lock held by another process makes the project read-only: `read_only` is true, `holder` names the process, and every change is refused with `E_READ_ONLY`. A lock whose process has stopped on this host is taken over, with a warning. A file that is not SQLite, has no COYPU Builder `app`, fails SQLite's quick check, or was written by a newer schema is refused with `E_BAD_PARAMS` and the current project stays as it was. An older schema is upgraded in a temporary copy only. Each file source's files are extracted into a new working store, checked against their SHA-256, and read again with the recorded settings. A source whose files the file does not hold, or whose reader or provider fails, opens unavailable with a warning. The warnings of an open are raised again on each open, and are not saved. A file with more than 256 sources is refused, and so is a file source whose input type the project does not hold and whose reader is not installed. Afterwards the project is named after the file and is clean. A connection that joined the app's session is refused with `E_BUSY` while the project has unsaved changes, and the project stays as it was. The check is made at the request's turn in the session's write order.
+Open a `.coypub` file, replacing the current project only when the whole file has been read and checked. Opening never modifies the file. The project is editable when this process takes the file's lock (`<file>.lock` beside it). A live lock held by another process makes the project read-only: `read_only` is true, `holder` names the process, and every change is refused with `E_READ_ONLY`. A lock whose process has stopped on this host is taken over, with a warning. A file that is not SQLite, has no COYPU Builder `app`, fails SQLite's quick check, or was written by a newer schema is refused with `E_BAD_PARAMS` and the current project stays as it was. An older schema is upgraded in a temporary copy only. Each file source's files are extracted into a new working store, checked against their SHA-256, and read again with the recorded settings. A source whose files the file does not hold, or whose reader or provider fails, opens unavailable with a warning. The warnings of an open are raised again on each open, and are not saved. A file with more than 256 sources is refused, and so is a file source whose input type the project does not hold and whose reader is not installed. Afterwards the project is named after the file and is clean. A connection that joined the app's session is refused with `E_BUSY` while the project has unsaved changes, and the project stays as it was. The check is made at the request's turn in the session's write order. A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
 
 **Params**
 
@@ -341,6 +378,7 @@ Open a `.coypub` file, replacing the current project only when the whole file ha
 |---|---|---|
 | `path` | `str` | required |
 | `read_only` | `bool` | `False` |
+| `job_id` | `Annotated[str, msgspec.Meta(pattern='^[A-Za-z0-9_.:-]+$', min_length=1, max_length=64)] | None` | `None` |
 
 **Result**
 
@@ -360,14 +398,15 @@ Open a `.coypub` file, replacing the current project only when the whole file ha
 | `holder` | `LockHolderDTO | None` | `None` |
 | `revision` | `int` | `0` |
 | `saved_revision` | `int` | `0` |
+| `started_revision` | `int` | `0` |
 
-**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NOT_FOUND`, `E_INTERNAL`, `E_BUSY`, `E_FORBIDDEN`
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NOT_FOUND`, `E_INTERNAL`, `E_BUSY`, `E_FORBIDDEN`, `E_CANCELLED`, `E_DEADLINE`
 
 ### `import.landxml`
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
-Import alignments from a LandXML file into the current project.
+Import alignments from a LandXML file into the current project. A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
 
 **Params**
 
@@ -376,20 +415,22 @@ Import alignments from a LandXML file into the current project.
 | `path` | `str` | required |
 | `crs` | `str | None` | `None` |
 | `profile_idealised` | `bool` | `False` |
+| `job_id` | `Annotated[str, msgspec.Meta(pattern='^[A-Za-z0-9_.:-]+$', min_length=1, max_length=64)] | None` | `None` |
 
 **Result**
 
 | Field | Type | Default |
 |---|---|---|
 | `alignments` | `tuple[AlignmentSummary, ...]` | required |
+| `started_revision` | `int` | `0` |
 
-**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_EMPTY`, `E_CRS_REQUIRED`, `E_BUSY`, `E_FORBIDDEN`, `E_READ_ONLY`
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_EMPTY`, `E_CRS_REQUIRED`, `E_BUSY`, `E_FORBIDDEN`, `E_READ_ONLY`, `E_CANCELLED`, `E_DEADLINE`
 
 ### `import.coypu`
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
-Import a .coypu archive: its embedded LandXML alignment(s), every kinematics run normalised and attached to a trainset where the vehicle name matches a catalogue entry, and its stops.
+Import a .coypu archive: its embedded LandXML alignment(s), every kinematics run normalised and attached to a trainset where the vehicle name matches a catalogue entry, and its stops. A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
 
 **Params**
 
@@ -398,6 +439,7 @@ Import a .coypu archive: its embedded LandXML alignment(s), every kinematics run
 | `path` | `str` | required |
 | `crs` | `str | None` | `None` |
 | `profile_idealised` | `bool` | `False` |
+| `job_id` | `Annotated[str, msgspec.Meta(pattern='^[A-Za-z0-9_.:-]+$', min_length=1, max_length=64)] | None` | `None` |
 
 **Result**
 
@@ -411,14 +453,15 @@ Import a .coypu archive: its embedded LandXML alignment(s), every kinematics run
 | `line` | `CoypuLineDTO | None` | required |
 | `warnings` | `tuple[str, ...]` | `()` |
 | `warning_refs` | `tuple[MessageRef, ...]` | `()` |
+| `started_revision` | `int` | `0` |
 
-**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_EMPTY`, `E_CRS_REQUIRED`, `E_BUSY`, `E_FORBIDDEN`, `E_READ_ONLY`
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_EMPTY`, `E_CRS_REQUIRED`, `E_BUSY`, `E_FORBIDDEN`, `E_READ_ONLY`, `E_CANCELLED`, `E_DEADLINE`
 
 ### `import.kinematics`
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
-Import a standalone kinematics CSV (either dialect) attached to an already-imported alignment or to a design (its entity id, T-173); a run attached to a design is stale once the design changes.
+Import a standalone kinematics CSV (either dialect) attached to an already-imported alignment or to a design (its entity id, T-173); a run attached to a design is stale once the design changes. A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
 
 **Params**
 
@@ -427,6 +470,7 @@ Import a standalone kinematics CSV (either dialect) attached to an already-impor
 | `path` | `str` | required |
 | `alignment_id` | `str | None` | `None` |
 | `stops_path` | `str | None` | `None` |
+| `job_id` | `Annotated[str, msgspec.Meta(pattern='^[A-Za-z0-9_.:-]+$', min_length=1, max_length=64)] | None` | `None` |
 
 **Result**
 
@@ -436,14 +480,15 @@ Import a standalone kinematics CSV (either dialect) attached to an already-impor
 | `stops` | `tuple[StopDTO, ...]` | required |
 | `warnings` | `tuple[str, ...]` | `()` |
 | `warning_refs` | `tuple[MessageRef, ...]` | `()` |
+| `started_revision` | `int` | `0` |
 
-**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`, `E_FORBIDDEN`, `E_READ_ONLY`
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`, `E_FORBIDDEN`, `E_READ_ONLY`, `E_CANCELLED`, `E_DEADLINE`
 
 ### `import.inspect`
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: `network`
 
-Read a context-data source cheaply (terrain, imagery, later buildings, vegetation, water) and report its format, declared CRS (null when it has none, with a warning), extent, counts and proposed import settings. For files whose names are ČÚZK SM5 map-sheet codes (for example `KRAV82.zip`), it also returns `attribution_hint` (`© ČÚZK`) and fills `licence_hint` where the reader gave none (`CC BY 4.0`): a guess that the client shows prefilled and editable, recorded only if `import.run` sends it back. Providers get no hint. Step one of ADR 0009's inspect, confirm, import. Give exactly one of `path` and `paths` (several files of one format, e.g. the sheets of one survey, are one source: counts are summed, extents united, and differing declared CRSs are warned about and reported as null); every path must be absolute. `format_id` picks a reader instead of sniffing; a ZIP holding a single supported file reads like the bare file. Needs no project. Instead of files, `provider` (with an optional `query`) inspects an online source: the report counts the sheets or tiles the query's clip selects, their size, and proposes the settings (including the clip); it fetches index files only, never the data, and needs a project with a CRS (`E_NO_PROJECT`, `E_CRS_REQUIRED`). An unknown provider or a bad query is `E_BAD_PARAMS`; a service that cannot be reached is `E_BAD_PARAMS` with the reason.
+Read a context-data source cheaply (terrain, imagery, later buildings, vegetation, water) and report its format, declared CRS (null when it has none, with a warning), extent, counts and proposed import settings. For files whose names are ČÚZK SM5 map-sheet codes (for example `KRAV82.zip`), it also returns `attribution_hint` (`© ČÚZK`) and fills `licence_hint` where the reader gave none (`CC BY 4.0`): a guess that the client shows prefilled and editable, recorded only if `import.run` sends it back. Providers get no hint. Step one of ADR 0009's inspect, confirm, import. Give exactly one of `path` and `paths` (several files of one format, e.g. the sheets of one survey, are one source: counts are summed, extents united, and differing declared CRSs are warned about and reported as null); every path must be absolute. `format_id` picks a reader instead of sniffing; a ZIP holding a single supported file reads like the bare file. Needs no project. Instead of files, `provider` (with an optional `query`) inspects an online source: the report counts the sheets or tiles the query's clip selects, their size, and proposes the settings (including the clip); it fetches index files only, never the data, and needs a project with a CRS (`E_NO_PROJECT`, `E_CRS_REQUIRED`). An unknown provider or a bad query is `E_BAD_PARAMS`; a service that cannot be reached is `E_BAD_PARAMS` with the reason. A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
 
 **Params**
 
@@ -455,6 +500,7 @@ Read a context-data source cheaply (terrain, imagery, later buildings, vegetatio
 | `provider` | `str | None` | `None` |
 | `query` | `dict[str, Any] | None` | `None` |
 | `kind` | `str | None` | `None` |
+| `job_id` | `Annotated[str, msgspec.Meta(pattern='^[A-Za-z0-9_.:-]+$', min_length=1, max_length=64)] | None` | `None` |
 
 **Result**
 
@@ -470,14 +516,15 @@ Read a context-data source cheaply (terrain, imagery, later buildings, vegetatio
 | `warnings` | `tuple[str, ...]` | `()` |
 | `warning_refs` | `tuple[MessageRef, ...]` | `()` |
 | `attribution_hint` | `str | None` | `None` |
+| `started_revision` | `int` | `0` |
 
-**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NOT_FOUND`, `E_INTERNAL`, `E_BUSY`, `E_NO_PROJECT`, `E_CRS_REQUIRED`, `E_EMPTY`
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NOT_FOUND`, `E_INTERNAL`, `E_BUSY`, `E_NO_PROJECT`, `E_CRS_REQUIRED`, `E_EMPTY`, `E_CANCELLED`, `E_DEADLINE`
 
 ### `import.run`
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: `network`
 
-Import a context-data source with the confirmed `settings`, exactly as given except that a raster nodata is recorded as cast to the raster's sample type (F51), and record it as a `SourceDataset` with licence, attribution and provenance. A source with no declared CRS and no `settings.horizontal_crs` is refused with `E_CRS_REQUIRED`, never guessed; the project must have a CRS. Every object gets a GUID. `reimport_of` names an earlier source of the same kind and format: objects are matched on their own source key, matched ones keep their GUID, and the source keeps its id. Without it the import is a new source with all-new GUIDs. Counts report added, changed, unchanged and removed objects, and `changes`, the change report of a re-import (null for a new import). A file source too large for a project file (see `project.save`) imports with a warning, and the project then cannot be saved with it. For files, a non-empty `attribution` and `licence` are recorded on the dataset; a re-import that sends neither keeps the previous source's values (the unknown placeholder is not kept, so the reader's hint applies). With `provider` either one is `E_BAD_PARAMS`: attribution and licence come from the provider. Give exactly one of `path` and `paths`; every path must be absolute. With `paths` all files must resolve to the same reader (mixed formats are `E_BAD_PARAMS`) and each file yields its own objects. `provider` (with `query`) is the third alternative: exactly one of `path`, `paths` and `provider`. The provider's files are fetched into its per-user cache (never the repository or the data folder), read by the ordinary readers, and the source records a provider origin (provider id, canonical query, file hashes), the provider's licence and attribution. A clip left out of `settings` defaults to the query's. `reimport_of` fetches again, reconciles on the object keys (sheet codes, tile names) and keeps the GUIDs. The result shape is the same.
+Import a context-data source with the confirmed `settings`, exactly as given except that a raster nodata is recorded as cast to the raster's sample type (F51), and record it as a `SourceDataset` with licence, attribution and provenance. A source with no declared CRS and no `settings.horizontal_crs` is refused with `E_CRS_REQUIRED`, never guessed; the project must have a CRS. Every object gets a GUID. `reimport_of` names an earlier source of the same kind and format: objects are matched on their own source key, matched ones keep their GUID, and the source keeps its id. Without it the import is a new source with all-new GUIDs. Counts report added, changed, unchanged and removed objects, and `changes`, the change report of a re-import (null for a new import). A file source too large for a project file (see `project.save`) imports with a warning, and the project then cannot be saved with it. For files, a non-empty `attribution` and `licence` are recorded on the dataset; a re-import that sends neither keeps the previous source's values (the unknown placeholder is not kept, so the reader's hint applies). With `provider` either one is `E_BAD_PARAMS`: attribution and licence come from the provider. Give exactly one of `path` and `paths`; every path must be absolute. With `paths` all files must resolve to the same reader (mixed formats are `E_BAD_PARAMS`) and each file yields its own objects. `provider` (with `query`) is the third alternative: exactly one of `path`, `paths` and `provider`. The provider's files are fetched into its per-user cache (never the repository or the data folder), read by the ordinary readers, and the source records a provider origin (provider id, canonical query, file hashes), the provider's licence and attribution. A clip left out of `settings` defaults to the query's. `reimport_of` fetches again, reconciles on the object keys (sheet codes, tile names) and keeps the GUIDs. The result shape is the same. A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
 
 **Params**
 
@@ -494,6 +541,7 @@ Import a context-data source with the confirmed `settings`, exactly as given exc
 | `reimport_of` | `str | None` | `None` |
 | `attribution` | `str | None` | `None` |
 | `licence` | `str | None` | `None` |
+| `job_id` | `Annotated[str, msgspec.Meta(pattern='^[A-Za-z0-9_.:-]+$', min_length=1, max_length=64)] | None` | `None` |
 
 **Result**
 
@@ -511,8 +559,9 @@ Import a context-data source with the confirmed `settings`, exactly as given exc
 | `warnings` | `tuple[str, ...]` | `()` |
 | `warning_refs` | `tuple[MessageRef, ...]` | `()` |
 | `changes` | `ChangeReportWire | None` | `None` |
+| `started_revision` | `int` | `0` |
 
-**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_EMPTY`, `E_CRS_REQUIRED`, `E_INTERNAL`, `E_BUSY`, `E_FORBIDDEN`, `E_READ_ONLY`
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_EMPTY`, `E_CRS_REQUIRED`, `E_INTERNAL`, `E_BUSY`, `E_FORBIDDEN`, `E_READ_ONLY`, `E_CANCELLED`, `E_DEADLINE`
 
 ### `source.list`
 

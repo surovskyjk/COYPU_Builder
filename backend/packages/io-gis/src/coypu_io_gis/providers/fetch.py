@@ -24,6 +24,7 @@ from typing import Any
 from urllib.parse import urljoin, urlsplit
 
 from coypu_io_gis.envelope import require
+from coypu_io_gis.jobs import current_token
 from coypu_kernel import __version__
 from coypu_kernel.cancel import CancelToken
 
@@ -170,6 +171,7 @@ def retry_call[T](
     """`call`, retried on `retry` after each delay of `delays`: one attempt per delay plus the first. The last
     failure is raised as `error`, naming `what` and the attempt count. Each delay is a wait on `token` (T-163,
     F86), so a cancel ends it at once; `sleep`, when given, replaces the wait and is for tests."""
+    token = fetch_token(token)
     wait: Callable[[float], None] = partial(pause, token=token) if sleep is None else sleep
     attempts = len(delays) + 1
     last: BaseException | None = None
@@ -198,10 +200,20 @@ def retry_after_s(response: Any) -> float | None:
     return float(seconds) if RETRY_AFTER_MIN_S <= seconds < RETRY_AFTER_LIMIT_S else None
 
 
+def fetch_token(token: CancelToken | None = None) -> CancelToken:
+    """The token a fetch waits on and checks: the caller's, else the token of the job it runs under (T-163
+    Part B), else one that is never cancelled, as before."""
+    if token is not None:
+        return token
+    job = current_token()
+    return CancelToken() if job is None else job
+
+
 def pause(seconds: float, token: CancelToken | None = None) -> None:
     """Waits `seconds` on `token` (T-163, F86). A cancel, or the token's deadline, ends the wait at once and
-    raises. With no token the wait cannot be cancelled, as before."""
-    waiter = CancelToken() if token is None else token
+    raises. With no token it waits on the job's token (`fetch_token`); outside a job it cannot be
+    cancelled."""
+    waiter = fetch_token(token)
     if waiter.wait(seconds):
         waiter.check()
 
@@ -231,6 +243,7 @@ def busy_server_get(
     The fourth refusal raises `HttpError` naming `server` and the status. Any other status is returned
     for the caller. With `stream`, the body is left unread for `read_capped`.
     """
+    token = fetch_token(token)
     if sleep is None:
         wait: Callable[[float], None] = partial(pause, token=token)
     else:

@@ -142,7 +142,7 @@ class _Http:
         self._session = fetch.new_session(fetch.user_agent("Copernicus DEM"), identity_encoding=True)
         self.requests_made = 0
         self.bytes_received = 0
-        self.token = CancelToken() if token is None else token  # a fetch's token; by default none is set
+        self.token = fetch.fetch_token(token)  # a fetch's token: the caller's, else its job's (T-163)
 
     def close(self) -> None:
         self._session.close()

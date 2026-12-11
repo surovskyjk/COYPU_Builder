@@ -518,7 +518,7 @@ class _Fetch:
         token: CancelToken | None = None,
     ) -> None:
         self.session = session
-        self.token = CancelToken() if token is None else token  # waits on it (T-163, F86)
+        self.token = fetch.fetch_token(token)  # waits on it (T-163, F86): the caller's, else its job's
         self.cache = cache
         self.budget = budget
         self.endpoint = endpoint

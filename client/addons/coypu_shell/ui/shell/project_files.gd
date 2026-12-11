@@ -31,6 +31,11 @@ const IMPORT_TIMEOUT_SEC := 600.0
 const SAVE_EXTENSION := ".coypub"
 const OPENING_WIDTH_PX := 360
 const OPENING_HEIGHT_PX := 96
+## An open that takes longer than this shows its progress and a Cancel (T-163 Part B); a quick one shows neither.
+const OPENING_PROGRESS_DELAY_SEC := 0.5
+## The opening modal's height once its progress line and Cancel show.
+const OPENING_PROGRESS_HEIGHT_PX := 150
+const OPENING_CANCEL_ACTION := &"cancel_open"
 ## The width of the message dialog of a failure: a long sentence wraps inside it (review item 2).
 const FAILURE_WIDTH_PX := 560
 const FIT_FRAMES := 3
@@ -83,6 +88,19 @@ var _recent_paths := PackedStringArray()
 var _opening: AcceptDialog
 var _opening_rect := Rect2i()
 var _opening_wanted := false
+var _opening_stem := ""
+var _opening_cancel: Button
+## The `job_id` of the `project.open` in flight (T-163 Part B), "" when none is.
+var _open_job := ""
+## The open's progress and Cancel are shown (after [member progress_delay_sec]).
+var _open_progress_shown := false
+## The open's latest progress sentence, "" before the first `job.progress`.
+var _open_progress := ""
+## Cancel was pressed: `job.cancel` is sent and the modal says "Stopping…" until the open ends.
+var _open_stopping := false
+
+## How long an open runs before its progress and Cancel show. A test seam; the application keeps the default.
+var progress_delay_sec := OPENING_PROGRESS_DELAY_SEC
 
 var _request_override := Callable()
 var _pick_override := Callable()
@@ -163,6 +181,7 @@ func setup(host: Node) -> void:
 	_recent_menu.name = "RecentFiles"
 	host.add_child(_recent_menu)
 	_recent_menu.id_pressed.connect(_on_recent_chosen)
+	Backend.job_progress.connect(_on_job_progress)
 
 
 func is_busy() -> bool:
@@ -187,6 +206,12 @@ func odbl_dialog() -> AcceptDialog:
 ## The modal "Opening <name>…" while it is shown, else null (decision 2).
 func opening_window() -> AcceptDialog:
 	return _opening if _opening != null and is_instance_valid(_opening) and _opening.visible else null
+
+
+## The Cancel of the opening modal (T-163 Part B), shown once the open has run for [member progress_delay_sec]; null before the first
+## open.
+func opening_cancel_button() -> Button:
+	return _opening_cancel
 
 
 ## The Recent menu, for the capture driver and the tests.
@@ -512,10 +537,19 @@ func _ask_prompt(project_name: String) -> StringName:
 
 
 ## `project.open` and the switch it makes. Returns whether the project opened. A reload follows an open that replaces the scene.
+## The open is a job (T-163 Part B): after [member progress_delay_sec] the modal shows its progress and a Cancel. A cancelled open
+## leaves the backend's project as it was, so nothing is reloaded and no failure is shown.
 func _open_path(path: String, reload: bool) -> bool:
 	_show_opening(_stem(path))
-	var envelope := await _call("project.open", {"path": path}, OPEN_TIMEOUT_SEC)
+	var job_id := Backend.new_job_id()
+	_open_job = job_id
+	_host.get_tree().create_timer(progress_delay_sec).timeout.connect(_show_open_progress.bind(job_id))
+	var envelope := await _call("project.open", {"path": path, "job_id": job_id}, OPEN_TIMEOUT_SEC)
+	_end_open_job()
 	_hide_opening()
+	if Backend.is_cancelled(envelope):
+		EventBus.status_message.emit(tr("The open was stopped; the project is as it was"))
+		return false
 	if envelope.type != "res":
 		await _after_failure(envelope, reload, true)
 		return false
@@ -667,7 +701,8 @@ func _file_dialog(mode: FileDialog.FileMode, title_text: String, filter: String,
 
 ## The modal "Opening <name>…" while `project.open` (or a run import) works (decision 2). It is centred in the window that holds the
 ## shell. Its position is the viewport's, because the window is embedded; the window's own screen position is not added. It
-## has the dialogs' theme, so its text has the contrast of a dialog, and it has no button: the open cannot be cancelled.
+## has the dialogs' theme, so its text has the contrast of a dialog. It shows no button at first; an open that runs past
+## [member progress_delay_sec] adds its progress and a Cancel (T-163 Part B).
 func _show_opening(stem: String) -> void:
 	if _opening == null or not is_instance_valid(_opening):
 		_opening = AcceptDialog.new()
@@ -681,16 +716,87 @@ func _show_opening(stem: String) -> void:
 		_host.add_child(_opening)
 		# Connected after the dialog is in the tree, so this runs after the dialog's own close handler has hidden it.
 		_opening.close_requested.connect(_keep_opening_open)
-	_opening.dialog_text = tr("Opening %s…") % stem
+		# A custom button: it does not hide the dialog, which stays until the open ends.
+		_opening_cancel = _opening.add_button(tr("Cancel"), false, OPENING_CANCEL_ACTION)
+		_opening.custom_action.connect(_on_opening_action)
+	_opening_stem = stem
+	_open_progress_shown = false
+	_open_progress = ""
+	_open_stopping = false
+	_opening_cancel.visible = false
+	_opening_cancel.disabled = false
+	_opening.dialog_text = _opening_text()
 	_opening_wanted = true
+	_place_opening(OPENING_HEIGHT_PX)
+
+
+func _place_opening(height: int) -> void:
 	var parent := _host.get_window()
-	var size := Vector2i(OPENING_WIDTH_PX, OPENING_HEIGHT_PX)
+	var size := Vector2i(OPENING_WIDTH_PX, height)
 	var at := Vector2i(maxi(0, (parent.size.x - size.x) / 2), maxi(0, (parent.size.y - size.y) / 2))
 	_opening_rect = Rect2i(at, size)
 	_opening.popup(_opening_rect)
 
 
-## A close request of the opening modal shows it again while the open runs: an open cannot be cancelled (review item 1).
+## The modal's text: "Opening <name>…", and once the progress shows, the open's progress or "Stopping…" below it.
+func _opening_text() -> String:
+	var text := tr("Opening %s…") % _opening_stem
+	if _open_stopping:
+		return text + "\n" + tr("Stopping…")
+	if _open_progress_shown:
+		return text + "\n" + (_open_progress if not _open_progress.is_empty() else tr("Reading the project…"))
+	return text
+
+
+## The open `job_id` has run for [member progress_delay_sec]: its progress and Cancel show, unless it has ended.
+func _show_open_progress(job_id: String) -> void:
+	if job_id != _open_job or not _opening_wanted:
+		return
+	_open_progress_shown = true
+	_opening_cancel.visible = true
+	_opening.dialog_text = _opening_text()
+	_place_opening(OPENING_PROGRESS_HEIGHT_PX)
+
+
+## A `job.progress` event: the open's, when its id is the open's, becomes the modal's progress line.
+func _on_job_progress(job_id: String, progress: Dictionary) -> void:
+	if job_id.is_empty() or job_id != _open_job:
+		return
+	_open_progress = open_progress_text(progress)
+	if _opening_wanted and _open_progress_shown and not _open_stopping:
+		_opening.dialog_text = _opening_text()
+
+
+## The sentence of one `job.progress` of an open (T-163 Part B): its sources counted while they are read, else the project read.
+static func open_progress_text(progress: Dictionary) -> String:
+	var total: Variant = progress.get("total")
+	if String(progress.get("phase", "")) == "sources" and total != null and int(total) > 0:
+		var done := int(progress.get("done", 0))
+		return TranslationServer.translate("Reading the data sources: %s of %s") % [Fmt.count(done), Fmt.count(int(total))]
+	return TranslationServer.translate("Reading the project…")
+
+
+func _on_opening_action(action: StringName) -> void:
+	if action == OPENING_CANCEL_ACTION:
+		cancel_open()
+
+
+## Cancel of the opening modal (T-163 Part B): `job.cancel` for the open, and "Stopping…" until the open ends.
+func cancel_open() -> void:
+	if _open_job.is_empty() or _open_stopping:
+		return
+	_open_stopping = true
+	_opening_cancel.disabled = true
+	_opening.dialog_text = _opening_text()
+	await _call("job.cancel", {"job_id": _open_job}, Backend.JOB_CANCEL_TIMEOUT_SEC)
+
+
+func _end_open_job() -> void:
+	_open_job = ""
+	_open_stopping = false
+
+
+## A close request of the opening modal shows it again while the open runs: only its Cancel stops an open (review item 1).
 func _keep_opening_open() -> void:
 	if _opening_wanted and not _opening.visible:
 		_opening.popup(_opening_rect)
@@ -700,6 +806,7 @@ func _keep_opening_open() -> void:
 func _hide_opening() -> void:
 	_opening_wanted = false
 	if _opening != null and is_instance_valid(_opening):
+		_opening_cancel.visible = false
 		_opening.hide()
 
 

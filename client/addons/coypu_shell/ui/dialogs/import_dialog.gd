@@ -182,6 +182,10 @@ var _kind := "terrain"
 var _auto_name := ""
 var _busy := false
 var _import_running := false
+## The `job_id` of the inspection or import request in flight (T-163 Part B), "" when none is.
+var _job_id := ""
+## Cancel was pressed while a job ran: `job.cancel` is sent and the window shows "Stopping…" until the request ends.
+var _stopping := false
 var _busy_text := ""
 var _elapsed_sec := 0.0
 var _settings_error := ""
@@ -313,6 +317,7 @@ func _init() -> void:
 	_build()
 	confirmed.connect(_on_confirmed)
 	custom_action.connect(_on_custom_action)
+	canceled.connect(_on_canceled)
 	EventBus.project_changed.connect(_refresh_buttons)
 
 
@@ -711,6 +716,25 @@ func is_busy() -> bool:
 	return _busy or _import_running
 
 
+## Whether Cancel has asked the backend to stop the running request, and the window waits for it to end (T-163 Part B).
+func is_stopping() -> bool:
+	return _stopping
+
+
+## The `job_id` of the request in flight, "" when none is.
+func job_id() -> String:
+	return _job_id
+
+
+## The busy line the current step shows ("" when none shows): what runs, and for how long.
+func busy_line() -> String:
+	if _inspect_busy.visible:
+		return _inspect_busy.text
+	if _import_busy.visible:
+		return _import_busy.text
+	return ""
+
+
 ## The text of every label in the inspection report, in order (the no-CRS notice among them).
 func report_texts() -> PackedStringArray:
 	var texts := PackedStringArray()
@@ -991,6 +1015,8 @@ static func request_timeout_sec(method: String) -> float:
 			return IMPORT_TIMEOUT_SEC
 		"import.inspect":
 			return INSPECT_TIMEOUT_SEC
+		"job.cancel":
+			return Backend.JOB_CANCEL_TIMEOUT_SEC
 	return Backend.REQUEST_TIMEOUT_SEC
 
 
@@ -1200,7 +1226,15 @@ func _inspect() -> void:
 	_clear_settings_error()
 	var busy_text := "Inspecting the online source…" if not _provider_id.is_empty() else "Inspecting the files…"
 	_set_busy(true, busy_text)
-	var reply: IpcEnvelope = await _request_with_retry("import.inspect", _inspect_params(), busy_text)
+	var params := _inspect_params()
+	params["job_id"] = _begin_job()
+	var reply: IpcEnvelope = await _request_with_retry("import.inspect", params, busy_text)
+	if _end_job(reply):
+		_set_busy(false, "")
+		_report = {}
+		_inspect_error = ""
+		_enter_step(STEP_SOURCE)
+		return
 	if reply.type != "res":
 		_set_busy(false, "")
 		_report = {}
@@ -1305,10 +1339,16 @@ func _run_import() -> void:
 	_clear_settings_error()
 	_enter_step(STEP_IMPORT)
 	_set_busy(true, "Importing…")
+	params["job_id"] = _begin_job()
 	var reply: IpcEnvelope = await _request_with_retry("import.run", params, "Importing…")
+	var cancelled := _end_job(reply)
 	_set_busy(false, "")
 	# The flag stays up until the outcome is shown, source lookup included, so a window reopened meanwhile shows step 4.
-	if reply.type != "res":
+	if cancelled:
+		# Nothing was imported (T-163 Part B): the Settings stay as they were, for the next try.
+		_enter_step(STEP_SETTINGS)
+		EventBus.status_message.emit(tr("The import was stopped; nothing was imported"))
+	elif reply.type != "res":
 		_fail_import(reply)
 	else:
 		await _finish_import(reply.result)
@@ -1327,11 +1367,62 @@ func _request_with_retry(method: String, params: Dictionary, busy_text: String) 
 		_busy_text = tr("Backend busy, retrying…")
 		_update_busy_labels()
 		await wait.call(busy_backoff_sec(retries))
+		if _stopping:
+			# Cancel came during the backoff: the request is not sent again (T-163 Part B)
+			return _cancelled_reply(method)
 		retries += 1
 		_busy_text = busy_text
 		_update_busy_labels()
 		reply = await requester.call(method, params)
 	return reply
+
+
+## The reply of a request that Cancel stopped before the backend ran it.
+static func _cancelled_reply(method: String) -> IpcEnvelope:
+	var envelope := IpcEnvelope.new()
+	envelope.type = "err"
+	envelope.method = method
+	envelope.error = {"code": Backend.CANCELLED_CODE, "message": ""}
+	envelope.blobs = {}
+	return envelope
+
+
+## A new `job_id` for the request about to be sent (T-163 Part B).
+func _begin_job() -> String:
+	_job_id = Backend.new_job_id()
+	_stopping = false
+	return _job_id
+
+
+## The request of the job has ended with `reply`. A window that was stopping closes now. Returns whether the request was
+## cancelled, by its code (never by its message), so the caller shows no failure.
+func _end_job(reply: IpcEnvelope) -> bool:
+	_job_id = ""
+	if _stopping:
+		_stopping = false
+		hide()
+	return Backend.is_cancelled(reply)
+
+
+## Cancel, Escape or the close button (T-163 Part B). With no request running the window just closes. While an inspection
+## or an import runs, the backend is asked to stop it, and the window stays open with "Stopping…" until the request ends.
+func _on_canceled() -> void:
+	if _job_id.is_empty():
+		return
+	# the dialog hides itself after this signal; it is shown again once that has happened
+	_show_while_stopping.call_deferred()
+	if _stopping:
+		return
+	_stopping = true
+	requester.call("job.cancel", {"job_id": _job_id})
+	_busy_text = tr("Stopping…")
+	_update_busy_labels()
+	_refresh_buttons()
+
+
+func _show_while_stopping() -> void:
+	if _stopping and not visible:
+		show()
 
 
 func _fail_import(reply: IpcEnvelope) -> void:
@@ -1560,6 +1651,7 @@ func _refresh_buttons() -> void:
 	# The Result step has one button, Close: Back and Cancel would both only close the window.
 	_back.visible = _step != STEP_RESULT and not direct_run
 	get_cancel_button().visible = _step != STEP_RESULT
+	get_cancel_button().disabled = _stopping
 
 
 ## Whether the progress step of a direct fetch of an online source is running (T-156 B2, fix round 2, S10).

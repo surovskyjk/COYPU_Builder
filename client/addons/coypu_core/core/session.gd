@@ -778,15 +778,30 @@ func _on_ground_profile_sources_changed(kind: String) -> void:
 ## Coroutine. Imports a `.coypu` archive (its LandXML alignment(s), kinematics runs and stops) into the
 ## current project, replacing [method alignments] and [method runs]. `params` adds to `{"path": path}` (T-137 B:
 ## `profile_idealised`). Returns `false` and emits [signal EventBus.backend_error] on failure rather than hanging.
+## It runs as a job (T-163 Part B): `params.job_id`, or a new id, names it for [method cancel_job]; a cancelled import
+## returns `false` and reports nothing, since the user asked for it.
 func import_coypu(path: String, params: Dictionary = {}) -> bool:
 	var request := params.duplicate()
 	request["path"] = path
+	if not request.has("job_id"):
+		request["job_id"] = new_job_id()
 	var envelope := await Backend.request("import.coypu", request)
 	if envelope.type != "res":
-		EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), envelope.error.get("message", ""))
+		if not Backend.is_cancelled(envelope):
+			EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), envelope.error.get("message", ""))
 		return false
 	set_import_coypu_result(envelope.result)
 	return true
+
+
+## A new `job_id` for a long request (T-163 Part B); see [method Backend.new_job_id].
+func new_job_id() -> String:
+	return Backend.new_job_id()
+
+
+## Coroutine. Cancels the request sent under [param job_id] (T-163 Part B); see [method Backend.cancel_job].
+func cancel_job(job_id: String) -> IpcEnvelope:
+	return await Backend.cancel_job(job_id)
 
 
 ## Takes the alignments and runs of an `import.coypu` result (`ImportCoypuResult`) into the mirror and emits the signals

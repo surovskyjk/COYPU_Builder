@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import itertools
+import threading
+import time
 from collections import OrderedDict
 from collections.abc import Callable, Mapping
+from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
@@ -20,6 +23,7 @@ from coypu_document.store import ProjectStore, StoredFile
 from coypu_document.working_copy import WorkingCopy
 from coypu_io_gis.imagery.mesh_tiles import ImageryTile
 from coypu_io_mesh.terrain_tiles import TerrainTile
+from coypu_kernel.cancel import CancelToken
 from coypu_kernel.crs import BasePoint, ProjectCRS
 from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.ids import EntityId
@@ -464,6 +468,126 @@ class Connection:
     in_flight: dict = field(default_factory=dict, repr=False)
 
 
+PROGRESS_INTERVAL_S = 0.1  # a job sends at most 10 `job.progress` events a second (T-163)
+
+
+@dataclass(eq=False)
+class Job:
+    """One request that runs under a cancel token (T-163 Part B, ADR 0013 §8). It is registered under the
+    client's `job_id` for the request's lifetime, so `job.cancel` and a closing connection reach its token,
+    and through the token its reader threads and child processes.
+
+    `report` sends its progress through `notify`, at most once per `PROGRESS_INTERVAL_S`: a report that comes
+    sooner is dropped. It may be called from any thread."""
+
+    job_id: str
+    owner: object  # the Connection that sent the request: only it may cancel the job
+    method: str
+    token: CancelToken
+    # Sends one `job.progress` event to the owner: (phase, done, total). Thread-safe; None sends nothing.
+    notify: Callable[[str, int, int | None], None] | None = field(default=None, repr=False)
+    clock: Callable[[], float] = field(default=time.monotonic, repr=False)
+    _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+    _last_sent: float | None = field(default=None, repr=False)
+
+    def report(self, phase: str, done: int, total: int | None = None) -> bool:
+        """Sends the progress unless one was sent less than `PROGRESS_INTERVAL_S` ago. Returns whether it was
+        sent."""
+        with self._lock:
+            now = self.clock()
+            if self._last_sent is not None and now - self._last_sent < PROGRESS_INTERVAL_S:
+                return False
+            self._last_sent = now
+        if self.notify is not None:
+            self.notify(phase, done, total)
+        return True
+
+
+@dataclass(eq=False)
+class JobRegistry:
+    """The jobs of one session that are running, by their owner and job id (T-163 Part B)."""
+
+    _jobs: dict[tuple[object, str], Job] = field(default_factory=dict, repr=False)
+
+    def open(self, job: Job) -> bool:
+        """Registers `job`. False, and nothing registered, when its owner already runs a job of that id."""
+        key = (job.owner, job.job_id)
+        if key in self._jobs:
+            return False
+        self._jobs[key] = job
+        return True
+
+    def close(self, job: Job) -> None:
+        """The job's request has ended: its id may be used again."""
+        key = (job.owner, job.job_id)
+        if self._jobs.get(key) is job:
+            del self._jobs[key]
+
+    def cancel(self, owner: object, job_id: str) -> bool:
+        """Cancels the job `owner` runs under `job_id`. False when it runs none."""
+        job = self._jobs.get((owner, job_id))
+        if job is None:
+            return False
+        job.token.cancel()
+        return True
+
+    def cancel_owner(self, owner: object) -> int:
+        """Cancels every job of `owner` (its connection is closing). Returns how many."""
+        jobs = [job for (holder, _job_id), job in self._jobs.items() if holder is owner]
+        for job in jobs:
+            job.token.cancel()
+        return len(jobs)
+
+    def cancel_all(self) -> int:
+        """Cancels every job of the session (the session ends). Returns how many."""
+        jobs = list(self._jobs.values())
+        for job in jobs:
+            job.token.cancel()
+        return len(jobs)
+
+    def running(self, owner: object | None = None) -> list[Job]:
+        return [job for (holder, _job_id), job in self._jobs.items() if owner is None or holder is owner]
+
+
+_CURRENT_JOB: ContextVar[Job | None] = ContextVar("coypu_current_job", default=None)
+
+
+def current_job() -> Job | None:
+    """The job of the request this code runs for, or None (T-163 Part B). A worker thread started with
+    `asyncio.to_thread` inherits it."""
+    return _CURRENT_JOB.get()
+
+
+def set_current_job(job: Job | None):
+    """Makes `job` the current one; returns the reset token of `_CURRENT_JOB.reset`."""
+    return _CURRENT_JOB.set(job)
+
+
+def reset_current_job(token) -> None:
+    _CURRENT_JOB.reset(token)
+
+
+def check_job() -> None:
+    """Raises `Cancelled` (or `DeadlineExceeded`) when the current job has been cancelled; nothing outside a
+    job. A handler calls it between its steps, and before the step that changes the project."""
+    job = current_job()
+    if job is not None:
+        job.token.check()
+
+
+def job_cancelled() -> bool:
+    """True when the current job has been cancelled, or has run past its deadline."""
+    job = current_job()
+    return job is not None and (job.token.cancelled or job.token.expired())
+
+
+def report_progress(phase: str, done: int, total: int | None = None) -> None:
+    """The current job's progress (`Job.report`); nothing outside a job."""
+    job = current_job()
+    if job is not None:
+        job.report(phase, done, total)
+
+
 @dataclass(eq=False)
 class SessionHub:
     """The sessions of one server: the app's session while the app connection is live (T-146, Part C)."""
@@ -525,3 +649,5 @@ class Session:
     # The variant the request being answered activated, if any: `session.variant_changed` is sent to every
     # member of the session after the reply (T-167). Set and cleared on the event loop.
     pending_variant: str | None = field(default=None, repr=False)
+    # The requests of the session's connections that run under a `job_id` (T-163 Part B).
+    jobs: JobRegistry = field(default_factory=JobRegistry, repr=False)

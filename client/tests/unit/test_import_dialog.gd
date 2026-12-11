@@ -633,7 +633,11 @@ func test_inspect_and_run_send_paths_and_the_reported_format() -> void:
 	await dialog.go_next()
 
 	var inspect := backend.params_of("import.inspect")
-	assert_bool(inspect[0] == {"paths": [_FILE_TIF, "/tmp/coypu_test/dem2.tif"]}) \
+	# T-163 Part B: the request names its job, so its Cancel can stop it
+	var sent := (inspect[0] as Dictionary).duplicate()
+	assert_str(String(sent.get("job_id", ""))).is_not_empty()
+	sent.erase("job_id")
+	assert_bool(sent == {"paths": [_FILE_TIF, "/tmp/coypu_test/dem2.tif"]}) \
 		.append_failure_message("import.inspect sent %s" % str(inspect[0])).is_true()
 	var run := backend.params_of("import.run")[0] as Dictionary
 	assert_array(run["paths"]).contains_exactly([_FILE_TIF, "/tmp/coypu_test/dem2.tif"])
@@ -2682,3 +2686,171 @@ func test_a_reimport_locks_the_source_and_takes_kind_format_and_settings_from_so
 	await get_tree().process_frame
 	assert_bool(dialog.reimport_choice().disabled).append_failure_message("a fresh open kept the lock").is_false()
 	assert_int(dialog.reimport_choice().selected).is_equal(0)
+
+
+# --- T-163 Part B: Cancel stops the running request ---------------------------------------------------------------
+
+## The window's Cancel during an import sends `job.cancel` with the import's `job_id`, keeps the window open with "Stopping…" until the
+## import's request ends, and then closes it. The cancel is told by its code: no failure is shown, and the Settings stay for a new try.
+func test_cancel_during_an_import_shows_stopping_until_the_import_ends_then_closes() -> void:
+	var backend := _backend()
+	backend.reply("import.inspect", [_las_report("EPSG:5514")])
+	var gate := Tick.new()
+	backend.gates["import.run"] = gate
+	backend.reply("import.run", [_err(Backend.CANCELLED_CODE, "")])
+	backend.reply("job.cancel", [_res({"cancelled": true})])
+	var dialog := _dialog(backend)
+	dialog.popup_centered()
+	await _to_settings(dialog)
+	var messages: Array = []
+	var handler := func(text: String) -> void: messages.append(text)
+	EventBus.status_message.connect(handler)
+
+	dialog.go_next()
+	await _frames(2)
+	var job_id := String((backend.params_of("import.run")[0] as Dictionary).get("job_id", ""))
+	assert_str(job_id).is_not_empty()
+	assert_str(dialog.job_id()).is_equal(job_id)
+	dialog.get_cancel_button().pressed.emit()
+	await _frames(3)
+	assert_array(backend.params_of("job.cancel")).is_equal([{"job_id": job_id}])
+	assert_bool(dialog.visible).append_failure_message("the window closed before the import ended").is_true()
+	assert_bool(dialog.is_stopping()).is_true()
+	assert_str(dialog.busy_line()).contains(tr("Stopping…"))
+	assert_bool(dialog.get_cancel_button().disabled).is_true()
+	# A second Cancel (or Escape) while stopping sends nothing more and keeps the window.
+	dialog.get_cancel_button().pressed.emit()
+	await _frames(3)
+	assert_int(backend.count("job.cancel")).is_equal(1)
+	assert_bool(dialog.visible).is_true()
+
+	gate.fired.emit()
+	await _frames(3)
+	EventBus.status_message.disconnect(handler)
+	assert_bool(dialog.visible).append_failure_message("the window stayed after the import ended").is_false()
+	assert_bool(dialog.is_stopping()).is_false()
+	assert_bool(dialog.is_busy()).is_false()
+	assert_bool(dialog.settings_error_shown()).is_false()
+	assert_int(dialog.step()).is_equal(ImportDialog.STEP_SETTINGS)
+	assert_array(messages).contains_exactly([tr("The import was stopped; nothing was imported")])
+	assert_int(backend.count("source.get")).is_equal(0)
+
+
+## A cancel the backend saw too late: the import finished. The window still closes when the request ends, and the outcome is kept for
+## the next open, with the status line saying what was imported.
+func test_cancel_after_the_import_finished_closes_and_keeps_the_outcome() -> void:
+	var backend := _backend()
+	backend.reply("import.inspect", [_las_report("EPSG:5514")])
+	var gate := Tick.new()
+	backend.gates["import.run"] = gate
+	backend.reply("import.run", [_run_ok(12)])
+	backend.reply("job.cancel", [_res({"cancelled": false})])
+	var dialog := _dialog(backend)
+	dialog.popup_centered()
+	await _to_settings(dialog)
+	var messages: Array = []
+	var handler := func(text: String) -> void: messages.append(text)
+	EventBus.status_message.connect(handler)
+	dialog.go_next()
+	await _frames(2)
+	dialog.get_cancel_button().pressed.emit()
+	await _frames(3)
+	gate.fired.emit()
+	await _frames(3)
+	EventBus.status_message.disconnect(handler)
+	assert_bool(dialog.visible).is_false()
+	assert_array(messages).contains_exactly(["Imported 1 terrain source \"Kralupy DMR\" (12 objects added)"])
+	dialog.prepare([])
+	assert_int(dialog.step()).is_equal(ImportDialog.STEP_RESULT)
+
+
+## Cancel during the inspection stops it too, and the window closes when the inspection's request ends; the next open starts afresh.
+func test_cancel_during_an_inspection_stops_it_and_closes() -> void:
+	var backend := _backend()
+	var gate := Tick.new()
+	backend.gates["import.inspect"] = gate
+	backend.reply("import.inspect", [_err(Backend.CANCELLED_CODE, "")])
+	backend.reply("job.cancel", [_res({"cancelled": true})])
+	var dialog := _dialog(backend)
+	dialog.popup_centered()
+	dialog.prepare([])
+	dialog.set_files(PackedStringArray([_FILE_LAS]))
+	dialog.go_next()
+	await _frames(2)
+	var job_id := String((backend.params_of("import.inspect")[0] as Dictionary).get("job_id", ""))
+	assert_str(job_id).is_not_empty()
+	dialog.get_cancel_button().pressed.emit()
+	await _frames(3)
+	assert_array(backend.params_of("job.cancel")).is_equal([{"job_id": job_id}])
+	assert_bool(dialog.visible).is_true()
+	assert_str(dialog.busy_line()).contains(tr("Stopping…"))
+	gate.fired.emit()
+	await _frames(3)
+	assert_bool(dialog.visible).is_false()
+	assert_str(dialog.error_text()).is_empty()
+	assert_int(backend.count("source.list")).is_equal(0)
+	dialog.prepare([])
+	assert_int(dialog.step()).is_equal(ImportDialog.STEP_SOURCE)
+
+
+## Hiding the window by code is not the user's Cancel: the import runs on, and no `job.cancel` is sent.
+func test_hiding_the_window_by_code_sends_no_cancel() -> void:
+	var backend := _backend()
+	backend.reply("import.inspect", [_las_report("EPSG:5514")])
+	var gate := Tick.new()
+	backend.gates["import.run"] = gate
+	backend.reply("import.run", [_run_ok()])
+	var dialog := _dialog(backend)
+	dialog.popup_centered()
+	await _to_settings(dialog)
+	dialog.go_next()
+	await _frames(2)
+	dialog.hide()
+	await _frames(2)
+	assert_bool(dialog.is_stopping()).is_false()
+	gate.fired.emit()
+	await _frames(3)
+	assert_int(backend.count("job.cancel")).is_equal(0)
+	assert_int(dialog.step()).is_equal(ImportDialog.STEP_RESULT)
+
+
+## A Cancel while the import waits out a busy backend: the import is not sent again, and the window closes.
+func test_cancel_during_a_busy_backoff_sends_the_import_no_more() -> void:
+	var backend := _backend()
+	backend.reply("import.inspect", [_las_report("EPSG:5514")])
+	backend.reply("import.run", [_err("E_BUSY", "")])
+	backend.reply("job.cancel", [_res({"cancelled": false})])
+	var pause := Tick.new()
+	var dialog := _dialog(backend)
+	dialog.wait = func(_seconds: float) -> void: await pause.fired
+	dialog.popup_centered()
+	await _to_settings(dialog)
+	dialog.go_next()
+	await _frames(2)
+	dialog.get_cancel_button().pressed.emit()
+	await _frames(3)
+	pause.fired.emit()
+	await _frames(3)
+	assert_int(backend.count("import.run")).is_equal(1)
+	assert_bool(dialog.visible).is_false()
+	assert_bool(dialog.is_busy()).is_false()
+
+
+## The client tells a cancel by its code alone: an English message about a cancel under another code is a failure like any other.
+func test_a_cancel_is_recognised_by_its_code_never_its_message() -> void:
+	var cancelled := _err(Backend.CANCELLED_CODE, "")
+	var worded := _err("E_INTERNAL", "'import.run' was cancelled")
+	assert_bool(Backend.is_cancelled(cancelled)).is_true()
+	assert_bool(Backend.is_cancelled(worded)).is_false()
+	assert_bool(Backend.is_cancelled(_res({}))).is_false()
+
+
+## A job id is new on every call and is in the backend's job-id alphabet, at most 64 characters.
+func test_job_ids_are_unique_and_in_the_wire_alphabet() -> void:
+	var pattern := RegEx.create_from_string("^[A-Za-z0-9_.:-]{1,64}$")
+	var seen := {}
+	for i in 50:
+		var job_id := Backend.new_job_id()
+		assert_object(pattern.search(job_id)).is_not_null()
+		seen[job_id] = true
+	assert_int(seen.size()).is_equal(50)

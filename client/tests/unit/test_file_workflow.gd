@@ -1334,3 +1334,101 @@ func test_the_history_keys_do_not_fire_in_a_text_field_or_under_an_open_dialog()
 	shell.import_dialog().visible = true
 	assert_str(String(shell.history_command_for_key(_key(KEY_Z, true, false)))).is_empty()
 	shell.import_dialog().visible = false
+
+
+# --- T-163 Part B: the open's progress and Cancel ---------------------------------------------------------------------
+
+## A reply the test releases with `fired.emit()`.
+class OpenGate extends RefCounted:
+	signal fired
+
+
+## `files` with the canned backend, except that `project.open` waits for `gate` before it answers.
+func _gated_open(files: ProjectFiles, gate: OpenGate) -> void:
+	files.set_request_override(func(method: String, params: Dictionary, timeout_sec: float) -> IpcEnvelope:
+		var reply := _canned(method, params, timeout_sec)
+		if method == "project.open":
+			await gate.fired
+		return reply)
+
+
+## The open's job id, from the `project.open` it sent.
+func _open_job_id() -> String:
+	return String(_params[_methods.find("project.open")].get("job_id", ""))
+
+
+## An open shows "Opening <name>…" at once, and after the delay its progress and a Cancel; the progress line is the open's own
+## `job.progress`, and another job's progress is not shown.
+func test_a_slow_open_shows_its_progress_and_a_cancel_after_the_delay() -> void:
+	var files := _files()
+	files.progress_delay_sec = 0.1
+	var gate := OpenGate.new()
+	_gated_open(files, gate)
+	_replies["project.open"] = _envelope("res", _open_result(_ABSOLUTE_PROJECT, []))
+	_set_project(false, null)
+	files.open_file(_ABSOLUTE_PROJECT)
+	await get_tree().process_frame
+	var window := files.opening_window()
+	assert_object(window).is_not_null()
+	assert_str(window.dialog_text).is_equal(tr("Opening %s…") % "t145_unit_project")
+	assert_bool(files.opening_cancel_button().visible).is_false()
+	await get_tree().create_timer(0.2).timeout
+	assert_bool(files.opening_cancel_button().visible).is_true()
+	var job_id := _open_job_id()
+	assert_str(job_id).is_not_empty()
+	Backend.job_progress.emit(job_id, {"job_id": job_id, "phase": "sources", "done": 2, "total": 5})
+	Backend.job_progress.emit("another-job", {"job_id": "another-job", "phase": "sources", "done": 4, "total": 9})
+	var line := ProjectFiles.open_progress_text({"phase": "sources", "done": 2, "total": 5})
+	assert_str(line).contains(Fmt.count(2)).contains(Fmt.count(5))
+	assert_str(window.dialog_text).is_equal(tr("Opening %s…") % "t145_unit_project" + "\n" + line)
+	gate.fired.emit()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_object(files.opening_window()).is_null()
+	assert_int(_reloads).is_equal(1)
+
+
+## An open that ends before the delay never shows the Cancel.
+func test_a_quick_open_shows_no_cancel() -> void:
+	var files := _files()
+	files.progress_delay_sec = 0.1
+	_replies["project.open"] = _envelope("res", _open_result(_ABSOLUTE_PROJECT, []))
+	_set_project(false, null)
+	await files.open_file(_ABSOLUTE_PROJECT)
+	await get_tree().create_timer(0.2).timeout
+	assert_bool(files.opening_cancel_button().visible).is_false()
+	assert_object(files.opening_window()).is_null()
+
+
+## The open's Cancel sends `job.cancel` with the open's job id and shows "Stopping…" until the open ends. A cancelled open (told by its
+## code) leaves the project as it was: nothing is reloaded, no failure is shown, and the status line says the open was stopped.
+func test_cancelling_an_open_stops_it_and_leaves_the_project() -> void:
+	var files := _files()
+	files.progress_delay_sec = 0.0
+	var gate := OpenGate.new()
+	_gated_open(files, gate)
+	_replies["project.open"] = _failed(Backend.CANCELLED_CODE, "")
+	_replies["job.cancel"] = _envelope("res", {"cancelled": true})
+	_set_project(false, "user://t145_unit_previous.coypub")
+	EventBus.status_message.connect(_record_status)
+	files.open_file(_ABSOLUTE_PROJECT)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var cancel := files.opening_cancel_button()
+	assert_bool(cancel.visible).is_true()
+	var job_id := _open_job_id()
+	files.opening_window().custom_action.emit(ProjectFiles.OPENING_CANCEL_ACTION)
+	await get_tree().process_frame
+	assert_bool(cancel.disabled).is_true()
+	assert_str(files.opening_window().dialog_text).ends_with("\n" + tr("Stopping…"))
+	assert_dict(_params[_methods.find("job.cancel")]).is_equal({"job_id": job_id})
+	gate.fired.emit()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_object(files.opening_window()).is_null()
+	assert_int(_reloads).is_equal(0)
+	assert_bool(files.failure_dialog().visible).is_false()
+	assert_array(_methods).not_contains(["project.get"])
+	assert_str(String(Session.project_state()["path"])).is_equal("user://t145_unit_previous.coypub")
+	assert_array(_statuses).contains([tr("The open was stopped; the project is as it was")])
+	assert_bool(files.is_busy()).is_false()

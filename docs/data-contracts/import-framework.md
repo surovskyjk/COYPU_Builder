@@ -209,6 +209,52 @@ format are one source, one object per file; see `terrain-payloads.md`). `ImportS
 | corridor clip in a project without alignments | `E_EMPTY` |
 | no project open (`import.run`, `source.*`) | `E_NO_PROJECT` |
 | reader bug, missing `gis` extra | `E_INTERNAL` |
+| the request's job was cancelled (`job.cancel`, or its connection closed) | `E_CANCELLED` |
+| a parse or a fetch of the request ran past its deadline | `E_DEADLINE` |
+
+## Jobs and cancel
+
+T-163 Part B. `project.open`, `import.landxml`, `import.inspect`, `import.run`, `import.coypu` and `import.kinematics`
+are jobs (`JOB_METHODS` in `coypu_protocol.messages`).
+
+- **The id.** A job request may carry `job_id`, a string the client makes: 1 to 64 characters of
+  `A-Z a-z 0-9 _ . : -`. The server registers a cancel token under it, for the connection that sent it, from the
+  request's arrival until its reply. A request sent without one is registered too, under an id no client can name, so
+  that closing the connection still stops it. A second request of the same connection under an id still running is
+  `E_BAD_PARAMS`.
+- **Cancel.** `job.cancel {job_id}` is answered at once by the connection's read loop, never behind the request it
+  cancels. Its result `cancelled` is false when no request of that connection runs under the id. Only the sending
+  connection can cancel a request. The request then fails with `E_CANCELLED` and the key `job.cancelled`. A failure
+  caused by a deadline is `E_DEADLINE` with the key `job.deadline`. Both carry the sentence and `args.method`. A
+  request that is cancelled while it waits for its turn starts nothing.
+- **What a cancel reaches.** The job's token is ambient for the request (`coypu_io_gis.jobs.job_scope`, a context
+  variable that `asyncio.to_thread` carries into the worker threads). Every parse token
+  (`jobs.default_token`, `run_parse`, `run_job`) is a child of it, and so is every fetch's wait (`fetch.fetch_token`,
+  `pause`, `retry_call`, the Copernicus and Overpass sessions). A cancel therefore ends a parse in a child process
+  within the job poll (50 ms) and a back-off wait at once. A deadline of one parse fails only that parse.
+- **Closing.** A connection that closes cancels all its jobs. A session that ends cancels every job of the session.
+  Their threads and child processes stop within 1 s.
+- **Progress.** `job.progress {job_id, phase, done, total?}` goes to the sending connection only, at most 10 a second
+  per job (`session.PROGRESS_INTERVAL_S`). A report that comes sooner is dropped. The phases are `reading`, then
+  `sources` for an open (`done` of `total` sources) or `storing` for an import. A request without a `job_id` sends
+  none.
+- **The revision.** A job's reply carries `started_revision`, the document revision of the project when the request
+  started (0 with no project) (ADR 0013 §5).
+- **Nothing changes on a cancel.**
+  - An import checks its token after the read and once more just before it stores the outcome. It records nothing,
+    writes no history entry, and leaves memory and the working copy as they were.
+  - A cancelled `import.run` removes the store copies it made.
+  - `import.coypu` checks between its parts. A cancel inside its `commands.group` restores memory from the working
+    copy, and records nothing.
+  - `project.open` checks before and after each source, and once more before it replaces the session's project. A
+    cancelled open discards its store and releases the lock it took. The previous project, or none, stays exactly as
+    it was.
+  - A source that misses its parse deadline, or fails, opens unavailable with its reason, and the open goes on.
+- **The client.** The client recognises a cancel by `E_CANCELLED` (`Backend.is_cancelled`), never by its message.
+  - **Import dialog.** Its Cancel, Escape or ✕ during an inspection or an import sends `job.cancel`, and the window
+    shows "Stopping…" until the request ends. Then it closes. Hiding the window by code does not cancel.
+  - **Open.** The open's modal shows its progress and a Cancel once the open has run for 0.5 s.
+  - **Timeouts.** A request that times out locally sends `job.cancel` for its id.
 
 ## Synthetic terrain for tests
 

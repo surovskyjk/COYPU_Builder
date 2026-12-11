@@ -64,6 +64,7 @@ from coypu_io_coypu.geometry import (
 from coypu_io_coypu.kinematics_csv import read_kinematics_csv, read_stops_csv
 from coypu_io_coypu.vehicles import dynamics_from_coypu, merge_dynamics
 from coypu_io_gis import crs_search
+from coypu_io_gis import jobs as parse_jobs
 from coypu_io_gis.catalogue import INSTALLED
 from coypu_io_gis.envelope import (
     EnvelopeOptions,
@@ -329,7 +330,10 @@ from coypu_server.session import (
     SourceEntry,
     SourceWarning,
     TerrainCache,
+    check_job,
+    job_cancelled,
     next_generation,
+    report_progress,
 )
 
 register_builtin_readers()
@@ -812,9 +816,10 @@ async def _record_command(
     )
 
 
-_UNJOURNALLED_PARAMS = frozenset({"path", "paths", "stops_path", "query"})
+_UNJOURNALLED_PARAMS = frozenset({"path", "paths", "stops_path", "query", "job_id"})
 """The parameters of an import the journal does not keep: the user's local paths and a provider's query, whose
-endpoint can carry a key. The saved file holds the journal, and neither may reach it (T-156 A2)."""
+endpoint can carry a key. The saved file holds the journal, and neither may reach it (T-156 A2). Nor does it
+keep the client's `job_id`, which names the request, not the change (T-163)."""
 
 
 def _journal_params(params: dict[str, Any] | None) -> dict[str, Any]:
@@ -1405,19 +1410,28 @@ def _open_blocking(
     """Blocking: copy the file into the working copy and migrate the copy (T-166 B1), read the copy (its files
     extracted into `store`), re-read each source, and settle what the re-reads changed (T-156). The result is
     the
-    session state the file holds, built on the worker thread and put in place on the event loop."""
+    session state the file holds, built on the worker thread and put in place on the event loop.
+    Under a job (T-163 Part B) the open reports its progress source by source, and a cancel is seen before and
+    after each source: a source the cancel cut short would open unavailable, so the open stops instead."""
+    report_progress("reading", 0)
     working = WorkingCopy.from_file(path, store.root)
     document = coypub.read_document(working.path, store, readers=INSTALLED, name=path.name)
     alignments = {alignment_id: stored.alignment for alignment_id, stored in document.alignments.items()}
     entries: dict[str, SourceEntry] = {}
     outcomes: dict[str, ImportOutcome] = {}
     memo: dict[str, StoredFile] = {}  # each cached body is verified and copied once per open (fix round 3)
-    for source_id, stored in document.sources.items():
+    total = len(document.sources)
+    for done, (source_id, stored) in enumerate(document.sources.items()):
+        check_job()
+        report_progress("sources", done, total)
         entry, outcome = _reopen_source(stored, alignments, document.crs, store, memo)
+        check_job()
         entries[source_id] = entry
         if outcome is not None:
             outcomes[source_id] = outcome
+    report_progress("sources", total, total)
     open_warnings, changed = _settle_open(document, entries, outcomes)
+    check_job()
     changed = changed or any(entry.legacy for entry in entries.values())  # unsaved until its bodies are kept
     pinned = tuple(
         outcome
@@ -1599,7 +1613,8 @@ async def handle_project_open(session: Session, params: dict[str, Any] | None) -
     save it, so an editable project holds what the file holds. The new project is built completely, in a new
     working store, and replaces the session's project only then. A refused file or a failed read deletes that
     store and releases the lock this open took, and leaves the session as it was. The replaced project's store
-    and pins are released after the replacement."""
+    and pins are released after the replacement. A job (T-163 Part B): a cancel before the replacement leaves
+    the session's project as it was, and a source that misses its deadline opens unavailable."""
     _require_hello(session)
     req = _convert(params, ProjectOpenParams)
     path = Path(req.path)
@@ -1678,6 +1693,7 @@ async def handle_project_open(session: Session, params: dict[str, Any] | None) -
         )
         if not read_only:
             await _offload(session, _reconcile_working, working, _document_of(project, project.name), changed)
+        check_job()  # the last point a cancel stops the open: the session's project is replaced next
         _replace_project(session, project, outcomes)
     except BaseException:
         _release_failed_open(lock)  # the new project was not put in place, so its lock goes too
@@ -1949,13 +1965,21 @@ async def handle_import_landxml(session: Session, params: dict[str, Any] | None)
     path = Path(req.path)
     if not path.is_file():
         raise ProtocolError(ErrorCode.NOT_FOUND, f"no such file: {path}")
-    raws = await _offload(session, read_landxml, path)
+    report_progress("reading", 0)
+    raws = await _offload(session, _read_landxml_file, path)
     if not raws:
         raise ProtocolError(ErrorCode.EMPTY, "file carries no <Alignment> elements")
+    check_job()  # a cancel stops the import here, before it changes the project (T-163 Part B)
     summaries, alignment_ids = _import_alignments(project, raws, req.crs, req.profile_idealised)
     keys = {_PLACE_KEY, *((recorder.ENTITY, alignment_id) for alignment_id in alignment_ids)}
     await _record_command(session, project, "import.landxml", params, "Import LandXML", keys)
     return msgspec.to_builtins(ImportLandxmlResult(tuple(summaries))), {}
+
+
+def _read_landxml_file(path: Path) -> list[LandXmlAlignment]:
+    """Blocking: the alignments of a LandXML file, read under the parse token of the job it runs for, so a
+    cancel of the job stops the read (T-163 Part B)."""
+    return read_landxml(path, token=parse_jobs.default_token(path.name))
 
 
 def _read_coypu_bundle(path: Path):
@@ -1975,7 +1999,11 @@ def _read_coypu_bundle(path: Path):
     xml_texts = [text for name, text in coypu_project.raw_assets.items() if name.endswith(".xml")]
     if not xml_texts:
         raise ProtocolError(ErrorCode.EMPTY, "archive carries no embedded assets/*.xml LandXML")
-    raws = [raw for text in xml_texts for raw in read_landxml(text.encode("utf-8"))]
+    raws = [
+        raw
+        for text in xml_texts
+        for raw in read_landxml(text.encode("utf-8"), token=parse_jobs.default_token(path.name))
+    ]
     if not raws:
         raise ProtocolError(ErrorCode.EMPTY, "embedded LandXML carries no <Alignment> elements")
 
@@ -2015,9 +2043,11 @@ async def handle_import_coypu(session: Session, params: dict[str, Any] | None) -
     path = Path(req.path)
     if not path.is_file():
         raise ProtocolError(ErrorCode.NOT_FOUND, f"no such file: {path}")
+    report_progress("reading", 0)
     raws, stops, bundle, (format_version, line, archive_warnings) = await _offload(
         session, _read_coypu_bundle, path
     )
+    check_job()  # a cancel stops the import here, before it changes the project (T-163 Part B)
     # the archive's files are imported part by part, and the parts are one history entry (T-166 B2)
     async with commands.group("Import COYPU project"):
         result = await _import_coypu_parts(session, project, params, req, raws, stops, bundle)
@@ -2046,16 +2076,23 @@ async def _import_coypu_parts(
 ) -> tuple[list[AlignmentSummary], list[RunSummary], list[TrainsetSummary], list[str]]:
     """The parts of a COYPU archive, each recorded with the groups it touched: its LandXML alignments with
     the project's place, its stops, then its trainsets and runs. The caller's `commands.group` makes them one
-    entry."""
+    entry. A cancel is seen between the parts (T-163 Part B): it leaves the group, which restores memory from
+    the working copy and records nothing."""
     label = "Import COYPU project"
+    total = 3
+    report_progress("storing", 0, total)
     alignment_summaries, alignment_ids = _import_alignments(project, raws, req.crs, req.profile_idealised)
     alignment_keys = {_PLACE_KEY, *((recorder.ENTITY, alignment_id) for alignment_id in alignment_ids)}
     await _record_command(session, project, "import.coypu", params, label, alignment_keys)
     sole_alignment_id = alignment_ids[0] if len(alignment_ids) == 1 else None
+    check_job()
+    report_progress("storing", 1, total)
 
     project.stops = stops
     stops_keys = {(recorder.ENTITY, coypub.STOPS_ROW_ID)}
     await _record_command(session, project, "import.coypu", params, label, stops_keys)
+    check_job()
+    report_progress("storing", 2, total)
 
     warnings: list[str] = []
     for summary in alignment_summaries:
@@ -2082,6 +2119,8 @@ async def _import_coypu_parts(
     project.runs.update(runs)
     run_keys = {(recorder.ENTITY, identity) for identity in (*trainsets, *runs)}
     await _record_command(session, project, "import.coypu", params, label, run_keys)
+    check_job()  # the group's entry is written next: the last point a cancel stops the import
+    report_progress("storing", total, total)
     return alignment_summaries, run_summaries, trainset_summaries, warnings
 
 
@@ -2103,7 +2142,6 @@ async def handle_import_kinematics(session: Session, params: dict[str, Any] | No
         stops_path = Path(req.stops_path)
         if not stops_path.is_file():
             raise ProtocolError(ErrorCode.NOT_FOUND, f"no such file: {stops_path}")
-    run = await _offload(session, _read_kinematics, path, stops_path)
     attached_key = None
     if req.alignment_id is not None:
         # an alignment or a design (T-173): a design's run is attached with the design's content key, so
@@ -2113,6 +2151,9 @@ async def handle_import_kinematics(session: Session, params: dict[str, Any] | No
             raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown alignment_id '{req.alignment_id}'")
         if design is not None:
             attached_key = design.key
+    report_progress("reading", 0)
+    run = await _offload(session, _read_kinematics, path, stops_path)
+    check_job()  # a cancel stops the import here, before it changes the project (T-163 Part B)
     run_id = str(uuid4())
     entry = RunEntry(run=run, source="csv", alignment_id=req.alignment_id, attached_key=attached_key)
     project.runs[run_id] = entry
@@ -2350,6 +2391,7 @@ async def handle_import_inspect(session: Session, params: dict[str, Any] | None)
     paths = _source_paths(req.path, req.paths)
     plugin_report()  # allow-listed plugin readers must be registered before one is looked up
     kind = None if req.kind is None else _source_kind(req.kind)
+    report_progress("reading", 0)
     try:
         reader, report = await _offload(session, inspect_source, paths, req.format_id, kind)
         _refuse_unholdable(paths, reader.suffixes)  # the dialog refuses at its first step (re-review item 5)
@@ -2362,6 +2404,7 @@ async def handle_import_inspect(session: Session, params: dict[str, Any] | None)
         raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
     except Exception as exc:  # a plugin's malformed answer must not drop the connection
         raise ProtocolError(ErrorCode.INTERNAL, f"import failed: {type(exc).__name__}: {exc}") from exc
+    check_job()  # a reader that swallowed the cancel still answers E_CANCELLED (T-163 Part B)
     return msgspec.to_builtins(result), {}
 
 
@@ -2430,6 +2473,7 @@ async def handle_import_run(session: Session, params: dict[str, Any] | None) -> 
             "project has no CRS; import an alignment or open the project with a crs first",
         )
     alignments = {alignment_id: entry.alignment for alignment_id, entry in project.alignments.items()}
+    report_progress("reading", 0)
     if req.provider is not None:
         try:
             outcome, coverage = await _offload(
@@ -2492,6 +2536,8 @@ async def handle_import_run(session: Session, params: dict[str, Any] | None) -> 
         ) from exc
     finally:
         store.pending -= 1
+        if job_cancelled():  # a cancelled import keeps none of the copies it made (T-163 Part B)
+            store.prune(_used_groups(project))
     return await _import_answer(session, project, outcome, coverage, previous, params)
 
 
@@ -2598,7 +2644,13 @@ async def _import_answer(
     keys = _source_keys(outcome.dataset.id, earlier)
     if previous is not None:
         keys |= _source_keys(previous.dataset.id, previous)
+    check_job()  # a reader that swallowed the cancel still stops here (T-163 Part B)
     outcome = await _with_snapshot_bodies(session, project, outcome)
+    # the last point a cancel stops the import: from here it changes the project, and is recorded
+    if job_cancelled() and project.store is not None:
+        project.store.prune(_used_groups(project))
+    check_job()
+    report_progress("storing", 0)
     entry = _store_import(project, outcome, coverage)
     base = project.base_point or BasePoint(0.0, 0.0, 0.0)
     changes = None
@@ -4877,6 +4929,13 @@ def handle_view_capture_result(session: Session, params: dict[str, Any] | None) 
     )
 
 
+def handle_job_cancel(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """The registry entry of `job.cancel` (T-163 Part B). The server answers it in the connection's read loop
+    (`app.py`), never behind the request it cancels, and only the connection that sent a request may cancel
+    it; this entry only refuses a call that reaches it another way."""
+    raise ProtocolError(ErrorCode.BAD_PARAMS, "job.cancel is answered by the server's connection loop")
+
+
 # What the caller of `view.capture` gets when the app says it cannot capture (T-146, Part B).
 CAPTURE_FAILURES: dict[str, tuple[ErrorCode, str]] = {
     "minimized": (
@@ -5129,6 +5188,7 @@ async def handle_design_export(session: Session, params: dict[str, Any] | None) 
 DISPATCH: dict[str, Handler] = {
     "session.hello": handle_session_hello,
     "session.ping": handle_session_ping,
+    "job.cancel": handle_job_cancel,
     "project.new": handle_project_new,
     "project.get": handle_project_get,
     "project.save": handle_project_save,

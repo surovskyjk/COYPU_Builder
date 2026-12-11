@@ -34,6 +34,8 @@ class ErrorCode(StrEnum):
     BUSY = "E_BUSY"  # too many long requests in flight on this connection; retry later
     FORBIDDEN = "E_FORBIDDEN"  # the connection's scope is "read" and the method changes state (Part C)
     READ_ONLY = "E_READ_ONLY"  # the project is open read-only: another process holds its lock (ADR 0014 §3)
+    CANCELLED = "E_CANCELLED"  # the request's job was cancelled: `job.cancel`, or its connection closed
+    DEADLINE = "E_DEADLINE"  # the request's work ran past its deadline (T-163)
 
 
 class BlobRef(msgspec.Struct, frozen=True):
@@ -170,15 +172,42 @@ class ProjectSaveParams(msgspec.Struct, frozen=True):
     path: str | None = None  # None saves to the project's own file; a path is Save As
 
 
+# A job id (T-163): made by the client, unique among its connection's requests in flight. 1 to 64 characters,
+# letters, digits and `-_.:`.
+JOB_ID_MAX = 64
+JobId = Annotated[str, msgspec.Meta(min_length=1, max_length=JOB_ID_MAX, pattern=r"^[A-Za-z0-9_.:-]+$")]
+
+
 class ProjectOpenParams(msgspec.Struct, frozen=True):
     path: str
     read_only: bool = (
         False  # open for reading: no lock is taken, and changes are refused (T-166 B1, ADR 0014 §3)
     )
+    job_id: JobId | None = None  # names the open for `job.cancel` and `job.progress` (T-163)
 
 
 class ProjectOpenResult(ProjectInfoResult, frozen=True):
     """The result of `project.open`: the project's state, with the open's warnings."""
+
+    started_revision: int = 0  # the document revision the job started from: the previous project's (T-163)
+
+
+# --- job.* (T-163): cancel a long request, and its progress -----------------------------------------------
+
+
+class JobCancelParams(msgspec.Struct, frozen=True):
+    job_id: JobId
+
+
+class JobCancelResult(msgspec.Struct, frozen=True):
+    cancelled: bool  # false when no request of this connection runs under the id: it has ended, or never ran
+
+
+class JobProgressEvent(msgspec.Struct, frozen=True):
+    job_id: str
+    phase: str  # a stable word: "reading", "sources", "storing"
+    done: int
+    total: int | None = None  # null when the total is not known
 
 
 class ProjectStateEvent(msgspec.Struct, frozen=True):
@@ -463,10 +492,12 @@ class ImportLandxmlParams(msgspec.Struct, frozen=True):
     path: str
     crs: str | None = None
     profile_idealised: bool = False  # True marks the vertical profile as idealised, not measured (T-137)
+    job_id: JobId | None = None  # names the request for `job.cancel` and `job.progress` (T-163)
 
 
 class ImportLandxmlResult(msgspec.Struct, frozen=True):
     alignments: tuple[AlignmentSummary, ...]
+    started_revision: int = 0  # the document revision the job started from (T-163, ADR 0013 §5)
 
 
 # --- import.inspect / import.run / source.* / plugins.list ----------------------------------------------
@@ -518,6 +549,7 @@ class ImportInspectParams(msgspec.Struct, frozen=True):
     # "terrain" | "imagery" | ...: with no format_id, only that kind's readers are tried. With `provider`, the
     # kind the estimate is for; None estimates each kind the provider supplies (T-154).
     kind: str | None = None
+    job_id: JobId | None = None  # names the request for `job.cancel` and `job.progress` (T-163)
 
 
 class ImportInspectResult(msgspec.Struct, frozen=True):
@@ -533,6 +565,7 @@ class ImportInspectResult(msgspec.Struct, frozen=True):
     # A guess from the file names (F53): a ČÚZK map-sheet code names its attribution. The client shows it
     # prefilled and editable; nothing is recorded unless `import.run` sends it back as `attribution`.
     attribution_hint: str | None = None
+    started_revision: int = 0  # the document revision the job started from (T-163, ADR 0013 §5)
 
 
 class ImportRunParams(msgspec.Struct, frozen=True, kw_only=True):
@@ -549,6 +582,7 @@ class ImportRunParams(msgspec.Struct, frozen=True, kw_only=True):
     # "unknown" and an empty attribution. A re-import without them keeps the previous dataset's values.
     attribution: str | None = None
     licence: str | None = None
+    job_id: JobId | None = None  # names the request for `job.cancel` and `job.progress` (T-163)
 
 
 class ChangedObjectDTO(msgspec.Struct, frozen=True):
@@ -588,6 +622,7 @@ class ImportRunResult(msgspec.Struct, frozen=True):
     warnings: tuple[str, ...] = ()
     warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
     changes: ChangeReportWire | None = None  # a re-import's change report; null for a new import (T-156)
+    started_revision: int = 0  # the document revision the job started from (T-163, ADR 0013 §5)
 
 
 class SourceChangesParams(msgspec.Struct, frozen=True):
@@ -1226,6 +1261,7 @@ class ImportCoypuParams(msgspec.Struct, frozen=True):
     path: str
     crs: str | None = None
     profile_idealised: bool = False  # True marks the vertical profile as idealised, not measured (T-137)
+    job_id: JobId | None = None  # names the request for `job.cancel` and `job.progress` (T-163)
 
 
 class CoypuLineDTO(msgspec.Struct, frozen=True):
@@ -1243,12 +1279,14 @@ class ImportCoypuResult(msgspec.Struct, frozen=True):
     line: CoypuLineDTO | None
     warnings: tuple[str, ...] = ()
     warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
+    started_revision: int = 0  # the document revision the job started from (T-163, ADR 0013 §5)
 
 
 class ImportKinematicsParams(msgspec.Struct, frozen=True):
     path: str
     alignment_id: str | None = None
     stops_path: str | None = None
+    job_id: JobId | None = None  # names the request for `job.cancel` and `job.progress` (T-163)
 
 
 class ImportKinematicsResult(msgspec.Struct, frozen=True):
@@ -1256,6 +1294,7 @@ class ImportKinematicsResult(msgspec.Struct, frozen=True):
     stops: tuple[StopDTO, ...]
     warnings: tuple[str, ...] = ()
     warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
+    started_revision: int = 0  # the document revision the job started from (T-163, ADR 0013 §5)
 
 
 # --- method registry ------------------------------------------------------------------------------------
@@ -1572,6 +1611,35 @@ def _with_read_only(methods: tuple[MethodSpec, ...]) -> tuple[MethodSpec, ...]:
     )
 
 
+JOB_SENTENCE = (
+    " A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and "
+    "for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it "
+    "with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document "
+    "revision it started from."
+)
+
+
+def _takes_job_id(spec: MethodSpec) -> bool:
+    """A job method may carry a `job_id`; `job.cancel`, whose `job_id` names another request, must."""
+    if spec.params is None:
+        return False
+    return any(field.name == "job_id" and not field.required for field in msgspec.structs.fields(spec.params))
+
+
+def _with_jobs(methods: tuple[MethodSpec, ...]) -> tuple[MethodSpec, ...]:
+    """Each method that takes a `job_id` lists `E_CANCELLED` and `E_DEADLINE`, and says how a job ends."""
+    return tuple(
+        msgspec.structs.replace(
+            spec,
+            summary=spec.summary + JOB_SENTENCE,
+            errors=(*spec.errors, ErrorCode.CANCELLED, ErrorCode.DEADLINE),
+        )
+        if _takes_job_id(spec)
+        else spec
+        for spec in methods
+    )
+
+
 class EventSpec(msgspec.Struct, frozen=True):
     """A server-pushed `evt` envelope: its `method` names it and its `result` is `payload`."""
 
@@ -1604,6 +1672,21 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
         mutates=False,
         params=SessionPingParams,
         result=SessionPingResult,
+        errors=(ErrorCode.BAD_PARAMS, ErrorCode.NO_SESSION),
+    ),
+    MethodSpec(
+        name="job.cancel",
+        summary=(
+            "Cancel the request this connection sent under `job_id` (T-163). It is answered at once, never "
+            "after the request it cancels. The request then fails with `E_CANCELLED` and changes nothing: "
+            "its reader threads and child processes stop within a second. `cancelled` is false when no "
+            "request of this connection runs under the id: it has ended already, or it never ran. A "
+            "connection cannot cancel another connection's request."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=JobCancelParams,
+        result=JobCancelResult,
         errors=(ErrorCode.BAD_PARAMS, ErrorCode.NO_SESSION),
     ),
     MethodSpec(
@@ -3208,7 +3291,9 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
         effects=("file_write",),
     ),
 )
-METHODS: tuple[MethodSpec, ...] = _with_read_only(_METHODS_AS_DECLARED)
+METHODS: tuple[MethodSpec, ...] = _with_jobs(_with_read_only(_METHODS_AS_DECLARED))
+JOB_METHODS = frozenset(spec.name for spec in METHODS if _takes_job_id(spec))
+"""The methods that run as jobs (T-163): they take a `job_id`, and their reply carries `started_revision`."""
 
 
 # --- event registry -------------------------------------------------------------------------------------
@@ -3282,5 +3367,16 @@ EVENTS: tuple[EventSpec, ...] = (
         ),
         stability=Stability.INTERNAL,
         payload=ViewCaptureRequestedEvent,
+    ),
+    EventSpec(
+        name="job.progress",
+        summary=(
+            "The progress of a request sent with a `job_id` (T-163), to the connection that sent it only, at "
+            "most 10 times a second per job. `phase` is a stable word for the step it is in, `done` the "
+            "units of that step finished, and `total` their count, null when it is not known. A progress "
+            "event may be dropped; the request's reply is what ends the job."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        payload=JobProgressEvent,
     ),
 )

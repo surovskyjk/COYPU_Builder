@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import functools
 import inspect
+import itertools
 import logging
 import uuid
 from contextlib import suppress
@@ -22,14 +23,21 @@ from websockets.exceptions import ConnectionClosed
 
 from coypu_document import store as project_store
 from coypu_io_gis import crs_search
+from coypu_io_gis import jobs as parse_jobs
+from coypu_kernel.cancel import Cancelled, CancelToken, DeadlineExceeded
 from coypu_protocol import PROTOCOL_VERSION
 from coypu_protocol.codec import decode_frame, encode_frame, pack_blobs
 from coypu_protocol.messages import (
+    JOB_METHODS,
     METHODS,
     DocumentChangedEvent,
     Envelope,
     ErrorCode,
     ErrorInfo,
+    JobCancelParams,
+    JobCancelResult,
+    JobId,
+    JobProgressEvent,
     MethodSpec,
     ProjectStateEvent,
     SessionEndedEvent,
@@ -57,7 +65,15 @@ from coypu_server.handlers import (
     session_hello_result,
     settle_working,
 )
-from coypu_server.session import MAX_EXECUTING, Connection, Session, SessionHub
+from coypu_server.session import (
+    MAX_EXECUTING,
+    Connection,
+    Job,
+    Session,
+    SessionHub,
+    reset_current_job,
+    set_current_job,
+)
 
 log = logging.getLogger(__name__)
 
@@ -73,27 +89,90 @@ SESSION_ENDED_REASON = "app_closed"
 SESSION_ENDED_MESSAGE = "the app closed its project session"
 
 
-def _error_frame(request_id: str, method: str, code: ErrorCode, message: str) -> bytes:
-    envelope = Envelope(
-        v=PROTOCOL_VERSION, id=request_id, type="err", method=method, error=ErrorInfo(code, message)
-    )
+def _error_frame(
+    request_id: str,
+    method: str,
+    code: ErrorCode,
+    message: str,
+    key: str = "",
+    args: dict[str, str | int | float] | None = None,
+) -> bytes:
+    error = ErrorInfo(code, message, key, {} if args is None else args)
+    envelope = Envelope(v=PROTOCOL_VERSION, id=request_id, type="err", method=method, error=error)
     return encode_frame(envelope)
 
 
-async def _dispatch(session: Session, envelope: Envelope, origin: str = "app") -> bytes:
+def _refusal_frame(request_id: str, method: str, exc: ProtocolError) -> bytes:
+    return _error_frame(request_id, method, exc.code, exc.message, exc.key, exc.message_args)
+
+
+async def _dispatch(
+    session: Session, envelope: Envelope, origin: str = "app", job: Job | None = None
+) -> bytes:
     """One request to one reply frame. `origin` is who sent it, `"mcp"` or `"app"`: the journal records it
-    (T-166 B1). The request's task holds it for its whole run."""
+    (T-166 B1). The request's task holds it for its whole run. `job` is the request's job (T-163 Part B): it
+    is the current job, and its token is the parent of the token of every parse and fetch the request runs,
+    in this task and in the worker threads it starts."""
     token = commands.REQUEST_ORIGIN.set(origin)
+    current = set_current_job(job)
     try:
-        return await _handle(session, envelope)
+        with parse_jobs.job_scope(None if job is None else job.token):
+            return await _handle(session, envelope, job)
     finally:
+        reset_current_job(current)
         commands.REQUEST_ORIGIN.reset(token)
 
 
-async def _handle(session: Session, envelope: Envelope) -> bytes:
+CANCELLED_KEY = "job.cancelled"  # the message key of `E_CANCELLED` (ADR 0019); its args name the method
+DEADLINE_KEY = "job.deadline"  # the message key of `E_DEADLINE`
+
+
+def _cancel_cause(exc: BaseException) -> Cancelled | None:
+    """The `Cancelled` (a `DeadlineExceeded` included) that caused `exc`, through its causes and contexts: a
+    reader's refusal of an expired deadline keeps it as its context, and a reader's failure wraps a cancel as
+    its cause."""
+    seen: set[int] = set()
+    pending: list[BaseException | None] = [exc]
+    while pending:
+        current = pending.pop()
+        if current is None or id(current) in seen:
+            continue
+        seen.add(id(current))
+        if isinstance(current, Cancelled):
+            return current
+        pending.extend((current.__context__, current.__cause__))
+    return None
+
+
+def _job_refusal(exc: BaseException, method: str, job: Job | None) -> ProtocolError | None:
+    """The `E_CANCELLED` or `E_DEADLINE` refusal of a job whose failure a cancel or a deadline caused (T-163
+    Part B), with the sentence; None for any other failure, and for a method that is not a job. A job whose
+    own token was cancelled fails with `E_CANCELLED` whatever it raised: a child ended by the cancel may fail
+    on its pipe before the cancel is seen."""
+    if method not in JOB_METHODS:
+        return None
+    args: dict[str, str | int | float] = {"method": method}
+    if job is not None and job.token.cancelled:
+        try:
+            job.token.check()
+        except Cancelled as own:  # the job's own sentence: it names the method
+            return ProtocolError(ErrorCode.CANCELLED, str(own), key=CANCELLED_KEY, args=args)
+    cause = _cancel_cause(exc)
+    if cause is None:
+        return None
+    if isinstance(cause, DeadlineExceeded):
+        # the refusal's own sentence when it is one: it may say more than the token, which file and why
+        sentence = exc.message if isinstance(exc, ProtocolError) else str(exc)
+        return ProtocolError(ErrorCode.DEADLINE, sentence or str(cause), key=DEADLINE_KEY, args=args)
+    return ProtocolError(ErrorCode.CANCELLED, str(cause), key=CANCELLED_KEY, args=args)
+
+
+async def _handle(session: Session, envelope: Envelope, job: Job | None = None) -> bytes:
     """The body of `_dispatch`. A handler's own refusals are `ProtocolError`s; anything else it raises becomes
     `E_INTERNAL` for this request id and is logged (type and message, never the params, which can hold a
-    session token), so the connection stays up and the client is not left to time out."""
+    session token), so the connection stays up and the client is not left to time out. A job's failure that a
+    cancel or a deadline caused is `E_CANCELLED` or `E_DEADLINE` (T-163 Part B), and a job's reply carries
+    the document revision it started from (ADR 0013 §5)."""
     handler = DISPATCH.get(envelope.method)
     if handler is None:
         return _error_frame(
@@ -101,14 +180,19 @@ async def _handle(session: Session, envelope: Envelope) -> bytes:
         )
     mutates = MUTATES.get(envelope.method, False)
     before = content_snapshot(session) if mutates else None
+    started = session.project.revision if session.project is not None else 0
     recorded = False  # the success path has handled the change (its entry, or the failure of its write)
     try:
+        if job is not None:
+            job.token.check()  # cancelled while it waited for its turn: it starts nothing
         if mutates and envelope.method not in REPLACING_METHODS and session.project is not None:
             await settle_working(session, session.project)  # a stale copy is written from memory first
         outcome = handler(session, envelope.params)
         if inspect.isawaitable(outcome):
             outcome = await outcome
         result, blobs = outcome
+        if envelope.method in JOB_METHODS:
+            result = {**result, "started_revision": started}
         if mutates:
             failure = await mark_dirty(session, envelope.method)
             recorded = True
@@ -126,10 +210,13 @@ async def _handle(session: Session, envelope: Envelope) -> bytes:
         # a partial change still counts (T-145)
         if await mark_dirty_after_failure(session, envelope.method, before, recorded):
             session.revision += 1  # F70: and so does its announcement, to the other members
-        return _error_frame(envelope.id, envelope.method, exc.code, exc.message)
+        return _refusal_frame(envelope.id, envelope.method, _job_refusal(exc, envelope.method, job) or exc)
     except Exception as exc:
         if await mark_dirty_after_failure(session, envelope.method, before, recorded):
             session.revision += 1
+        refusal = _job_refusal(exc, envelope.method, job)
+        if refusal is not None:
+            return _refusal_frame(envelope.id, envelope.method, refusal)
         log.error(
             "handler %s failed: %s: %s", envelope.method, type(exc).__name__, exc, exc_info=exc.__traceback__
         )
@@ -282,8 +369,101 @@ def _refused_for_unsaved_work(conn: Connection, session: Session, method: str) -
     return project.dirty
 
 
-async def _reply(conn: Connection, session: Session, envelope: Envelope) -> None:
-    """One request's reply.
+_UNNAMED_JOBS = itertools.count(1)
+UNNAMED_JOB_PREFIX = "#"  # outside the job-id alphabet, so `job.cancel` can never name such a job
+
+
+def _open_job(
+    conn: Connection, session: Session, envelope: Envelope, *, progress: bool = True
+) -> tuple[Job | None, bytes | None]:
+    """Registers the job of a request to a job method (T-163 Part B): under its `job_id`, or under an id the
+    client cannot name when it gave none, so that closing the connection still stops it. Returns the job, or
+    the frame of the refusal of a malformed or repeated `job_id`. Any other method has no job."""
+    if envelope.method not in JOB_METHODS:
+        return None, None
+    raw = envelope.params.get("job_id") if isinstance(envelope.params, dict) else None
+    if raw is None:
+        job_id = f"{UNNAMED_JOB_PREFIX}{next(_UNNAMED_JOBS)}"
+    else:
+        try:
+            job_id = msgspec.convert(raw, JobId)
+        except msgspec.ValidationError as exc:
+            message = f"job_id: {exc}"
+            return None, _error_frame(envelope.id, envelope.method, ErrorCode.BAD_PARAMS, message)
+    named = not job_id.startswith(UNNAMED_JOB_PREFIX)
+    job = Job(
+        job_id=job_id,
+        owner=conn,
+        method=envelope.method,
+        token=CancelToken(label=envelope.method),
+        notify=_progress_sender(conn, job_id) if named and progress else None,
+    )
+    if not session.jobs.open(job):
+        message = f"a request of this connection already runs under the job_id '{job_id}'"
+        return None, _error_frame(envelope.id, envelope.method, ErrorCode.BAD_PARAMS, message)
+    return job, None
+
+
+def _progress_sender(conn: Connection, job_id: str):
+    """How a job sends its `job.progress` (T-163 Part B): from any thread, the frame is queued for the
+    connection on the event loop. A loop that has closed takes nothing."""
+    loop = asyncio.get_running_loop()
+
+    def notify(phase: str, done: int, total: int | None) -> None:
+        event = JobProgressEvent(job_id=job_id, phase=phase, done=int(done), total=total)
+        frame = _named_event_frame("job.progress", event)
+        with suppress(RuntimeError):
+            loop.call_soon_threadsafe(_send, conn, frame)
+
+    return notify
+
+
+def _job_cancel_reply(conn: Connection, envelope: Envelope) -> bytes:
+    """The answer to `job.cancel` (T-163 Part B), given at once in the read loop: never ordered behind the
+    request it cancels. Only the connection that sent a request can cancel it."""
+    if not conn.session.hello_received:
+        return _error_frame(
+            envelope.id, envelope.method, ErrorCode.NO_SESSION, "session.hello must be sent first"
+        )
+    try:
+        req = msgspec.convert(envelope.params or {}, JobCancelParams)
+    except msgspec.ValidationError as exc:
+        return _error_frame(envelope.id, envelope.method, ErrorCode.BAD_PARAMS, str(exc))
+    result = JobCancelResult(cancelled=conn.session.jobs.cancel(conn, req.job_id))
+    return encode_frame(
+        Envelope(
+            v=PROTOCOL_VERSION,
+            id=envelope.id,
+            type="res",
+            method=envelope.method,
+            result=msgspec.to_builtins(result),
+        )
+    )
+
+
+async def _reply(conn: Connection, session: Session, envelope: Envelope, job: Job | None = None) -> None:
+    """One request's reply. `job` is the job `_route` registered for it; a request to a job method that comes
+    without one (a caller that does not route, such as a test's dispatcher) registers its own here, for its
+    run, and sends no progress: such a caller reads its reply as the first frame. `job.cancel` is answered
+    here as the read loop answers it."""
+    if envelope.method == "job.cancel":
+        _send(conn, _job_cancel_reply(conn, envelope))
+        return
+    if job is None and envelope.method in JOB_METHODS:
+        job, refusal = _open_job(conn, session, envelope, progress=False)
+        if refusal is not None:
+            _send(conn, refusal)
+            return
+        try:
+            await _reply_as(conn, session, envelope, job)
+        finally:
+            session.jobs.close(job)
+        return
+    await _reply_as(conn, session, envelope, job)
+
+
+async def _reply_as(conn: Connection, session: Session, envelope: Envelope, job: Job | None) -> None:
+    """The body of `_reply`.
     The refusal of `_refused_for_unsaved_work` is decided here, after the request's wait in the write order
     and before `_dispatch`. Nothing awaits between the check and the dispatch. A write ahead of this one has
     replied already, since its `finished` future is set after its `_reply`, so no change lands in between. A
@@ -301,7 +481,7 @@ async def _reply(conn: Connection, session: Session, envelope: Envelope) -> None
         _send(conn, _error_frame(envelope.id, envelope.method, locked.code, locked.message))
         return
     before = project_state_key(session)
-    _send(conn, await _dispatch(session, envelope, origin=_origin_of(conn)))
+    _send(conn, await _dispatch(session, envelope, origin=_origin_of(conn), job=job))
     change = session.pending_change
     session.pending_change = None
     if change is not None:
@@ -337,10 +517,12 @@ async def _respond(
     envelope: Envelope,
     after: asyncio.Future | None,
     finished: asyncio.Future | None,
+    job: Job | None = None,
 ) -> None:
     """One request as a task: wait for the barrier it is ordered after (if still pending), run, and, if it
     changes state, release the barrier it stands for once that one is released too. Past its wait, a write is
-    *started*: a joined connection's close does not cancel it (`_close`)."""
+    *started*: a joined connection's close does not cancel it (`_close`). Its job, registered on arrival so
+    that a cancel during the wait is seen, ends with the task (T-163 Part B)."""
     try:
         if after is not None:
             # shielded: cancelling this request must not cancel the barrier it waits for, which other requests
@@ -348,8 +530,10 @@ async def _respond(
             await asyncio.shield(after)
         if finished is not None:
             conn.started_writes.add(asyncio.current_task())
-        await _reply(conn, session, envelope)
+        await _reply(conn, session, envelope, job)
     finally:
+        if job is not None:
+            session.jobs.close(job)
         if finished is not None:
             _finish_after(finished, after)
 
@@ -475,9 +659,14 @@ async def _route(conn: Connection, envelope: Envelope, handler) -> None:
             ),
         )
         return
+    # the job is registered on arrival, so a `job.cancel` sent while the request waits for its turn reaches it
+    job, refusal = _open_job(conn, session, envelope)
+    if refusal is not None:
+        _send(conn, refusal)
+        return
     loop = asyncio.get_running_loop()
     finished = loop.create_future() if mutates else None
-    task = asyncio.Task(_respond(conn, session, envelope, after, finished), loop=loop, eager_start=True)
+    task = asyncio.Task(_respond(conn, session, envelope, after, finished, job), loop=loop, eager_start=True)
     conn.running.add(task)
     conn.in_flight[task] = envelope
     task.add_done_callback(conn.running.discard)
@@ -497,6 +686,7 @@ def _end_session(session: Session) -> None:
     Then the joined connections are refused from then on, and the project's pins and store are released.
     Everything here is queued or cancelled, never awaited."""
     ended = _named_event_frame("session.ended", SessionEndedEvent(reason=SESSION_ENDED_REASON))
+    session.jobs.cancel_all()  # their threads and children stop too, not only their tasks (T-163 Part B)
     session.app_send = None
     abandon_capture(session, SESSION_ENDED_MESSAGE)
     for member in list(session.members):
@@ -518,8 +708,10 @@ async def _close(conn: Connection, hub: SessionHub) -> None:
     """A connection that closes stops its own requests and waits for them to end. The app's closing ends its
     session. A joined connection leaves the session running. Its writes that have started run to their
     end, and this waits for them; their replies are dropped (T-146, Part C, round 2). A private connection's
-    project is released."""
+    project is released. Every job of the connection is cancelled first, so its reader threads and child
+    processes stop within a second, not only its tasks (T-163 Part B)."""
     conn.closed = True
+    conn.session.jobs.cancel_owner(conn)
     tasks = list(conn.running)
     for task in tasks:
         if not (conn.join and task in conn.started_writes):
@@ -609,6 +801,9 @@ async def _handle_connection(ws: ServerConnection, token: str | None, hub: Sessi
                 continue
             if envelope.method == "view.capture_result":
                 _send(conn, _capture_part_reply(conn, hub, envelope, tail))
+                continue
+            if envelope.method == "job.cancel":
+                _send(conn, _job_cancel_reply(conn, envelope))
                 continue
             handler = DISPATCH.get(envelope.method)
             if handler is None or envelope.method == "session.ping":

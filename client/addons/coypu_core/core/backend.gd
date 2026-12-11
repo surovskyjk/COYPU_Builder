@@ -19,10 +19,17 @@ signal event_received(envelope: IpcEnvelope)       # server-push 'evt' envelopes
 ## A `document.changed` event (T-166 B1): its `result` is the change's revision, the entity ids added, changed and removed, the
 ## sources whose cached tiles change, and `full` when the change is not itemised. Emitted after [signal event_received].
 signal document_changed(change: Dictionary)
+## A `job.progress` event (T-163 Part B) of a request this client sent with a `job_id`: `progress` holds `phase`, `done`
+## and `total` (null when unknown). At most 10 a second per job; one may be dropped.
+signal job_progress(job_id: String, progress: Dictionary)
 
 const HEARTBEAT_INTERVAL_SEC := 2.0                # ADR 0003
 const HEARTBEAT_MISS_LIMIT := 3
 const REQUEST_TIMEOUT_SEC := 30.0
+## The codes a job's request fails with (T-163 Part B). A cancel is recognised by its code, never by its message.
+const CANCELLED_CODE := "E_CANCELLED"
+const DEADLINE_CODE := "E_DEADLINE"
+const JOB_CANCEL_TIMEOUT_SEC := 5.0
 
 const _CONNECT_TIMEOUT_SEC := 10.0
 const _POLL_STEP_SEC := 0.02
@@ -52,6 +59,8 @@ var _reconnect_timer: Timer
 ## request_id (String) -> {"resolved": bool, "envelope": IpcEnvelope}. Polled by [method request]'s
 ## await loop and resolved early by [method _fail_all_pending] on disconnect.
 var _pending_requests := {}
+
+static var _job_serial := 0
 
 
 func _ready() -> void:
@@ -171,9 +180,29 @@ func request(
 
 	if pending["resolved"]:
 		return pending["envelope"]
+	if params.has("job_id") and _client.is_open():
+		# the server would run on for nobody: its job is cancelled, and its reply, if one comes, is dropped
+		_client.send_request("job.cancel", {"job_id": params["job_id"]}, {})
 	return _error_envelope(
 		request_id, method, "E_TIMEOUT", "no reply to '%s' within %ss" % [method, Fmt.number(timeout_sec, 1)]
 	)
+
+
+## A new `job_id` for a long request (T-163 Part B): unique within this client's run, in the server's job-id alphabet.
+static func new_job_id() -> String:
+	_job_serial += 1
+	return "job-%d-%d" % [Time.get_ticks_usec(), _job_serial]
+
+
+## Coroutine. Sends `job.cancel` for [param job_id]: the request sent under it then fails with [constant CANCELLED_CODE].
+## The reply's `result.cancelled` is false when that request has ended already.
+func cancel_job(job_id: String) -> IpcEnvelope:
+	return await request("job.cancel", {"job_id": job_id}, JOB_CANCEL_TIMEOUT_SEC)
+
+
+## True when [param envelope] is the failure of a cancelled job: by its code, never its message.
+static func is_cancelled(envelope: IpcEnvelope) -> bool:
+	return envelope != null and envelope.type == "err" and str(envelope.error.get("code", "")) == CANCELLED_CODE
 
 
 func _error_envelope(id: String, method: String, code: String, message: String) -> IpcEnvelope:
@@ -191,6 +220,8 @@ func _on_envelope_received(envelope: IpcEnvelope) -> void:
 		event_received.emit(envelope)
 		if envelope.method == "document.changed":
 			document_changed.emit(envelope.result)
+		elif envelope.method == "job.progress" and envelope.result is Dictionary:
+			job_progress.emit(str(envelope.result.get("job_id", "")), envelope.result)
 		return
 	if _pending_requests.has(envelope.id):
 		var pending: Dictionary = _pending_requests[envelope.id]

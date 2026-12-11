@@ -28,7 +28,9 @@ import multiprocessing
 import os
 import struct
 import threading
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from importlib import import_module
 from pathlib import Path
@@ -311,10 +313,34 @@ def _name_of(args: tuple) -> str:
     return "the file"
 
 
+_JOB_TOKEN: ContextVar[CancelToken | None] = ContextVar("coypu_job_token", default=None)
+
+
+def current_token() -> CancelToken | None:
+    """The token of the job this call runs under, or None outside a job (T-163 Part B). The server sets it for
+    a request's lifetime (`job_scope`); a worker thread started with `asyncio.to_thread` inherits it."""
+    return _JOB_TOKEN.get()
+
+
+@contextmanager
+def job_scope(token: CancelToken | None) -> Iterator[None]:
+    """Runs the block under `token`: every parse and fetch inside it that is given no token of its own takes
+    a child of it, so a cancel of the job reaches them (T-163 Part B)."""
+    reset = _JOB_TOKEN.set(token)
+    try:
+        yield
+    finally:
+        _JOB_TOKEN.reset(reset)
+
+
 def default_token(name: str) -> CancelToken:
     """The token a parse takes when its caller gives none: `PARSE_DEADLINE_S` from now, named for the file
-    (T-163 contract 2). The limit is read when the token is made, so a test may shorten it."""
-    return CancelToken(PARSE_DEADLINE_S, name)
+    (T-163 contract 2). Under a job it is a child of the job's token, so the job's cancel reaches it. The
+    limit is read when the token is made, so a test may shorten it."""
+    job = current_token()
+    if job is None:
+        return CancelToken(PARSE_DEADLINE_S, name)
+    return job.child(PARSE_DEADLINE_S, name)
 
 
 def check_deadline(token: CancelToken) -> None:
@@ -389,6 +415,7 @@ def run_job(
 
     shown = _name_of(args) if label is None else label
     _resolve(target)  # refuses a bad target before a process starts
+    token = current_token() if token is None else token  # under a job, its cancel ends the child (T-163 B)
     token = CancelToken(deadline_s, shown) if token is None else token.child(deadline_s, shown)
     check_deadline(token)  # a cancelled or expired parse never starts a process (T-163)
     context = multiprocessing.get_context("spawn")
@@ -438,6 +465,7 @@ def run_parse(
     path = Path(path)
     size = path.stat().st_size
     shown = path.name if label is None else label
+    token = current_token() if token is None else token  # a job's token, when the caller gives none
     if limit_bytes is not None and size > limit_bytes:
         raise ValueError(f"'{shown}' is {size} bytes, more than the limit of {limit_bytes} bytes")
     args = (path,) if label is None else (path, label)

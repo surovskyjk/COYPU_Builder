@@ -8,7 +8,19 @@ from coypu_protocol.messages import ErrorCode
 
 
 class ProtocolError(Exception):
-    def __init__(self, code: ErrorCode, message: str):
+    """`key` and `args` are the message's stable key and its raw values (ADR 0019); empty while the sentence
+    is not keyed."""
+
+    def __init__(
+        self,
+        code: ErrorCode,
+        message: str,
+        *,
+        key: str = "",
+        args: dict[str, str | int | float] | None = None,
+    ):
         super().__init__(message)
         self.code = code
         self.message = message
+        self.key = key
+        self.message_args = {} if args is None else dict(args)  # `args` is Exception's own
