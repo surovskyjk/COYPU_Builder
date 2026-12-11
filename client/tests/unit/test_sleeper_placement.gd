@@ -83,6 +83,40 @@ func _assert_transform_matches(actual: Transform3D, expected: Transform3D, conte
 	)
 
 
+## T-185: the bulk placement that [method SleeperField.populate] uses gives every sleeper the transform
+## [method SleeperField.transform_for_station] gives it, bit for bit: over the flat, canted and climbing rows, clamped before the
+## first row and past the last, and on an uneven table whose rows the sleepers meet exactly.
+func test_bulk_transforms_equal_transform_for_station_bit_for_bit() -> void:
+	var tile_origin := Vector3(3.0, -1.0, -40.0)
+	_assert_bulk_matches(_table, -1.3, 0.6, 180, tile_origin)
+	_assert_bulk_matches(_uneven_table(), 0.0, 0.5, 40, Vector3(0.7, 0.2, -3.1))
+
+
+func _assert_bulk_matches(table: AlignmentTable, from_station: float, spacing_m: float, count: int, tile_origin: Vector3) -> void:
+	var placed := SleeperField.transforms(table, from_station, spacing_m, count, tile_origin)
+	assert_int(placed.size()).is_equal(count)
+	for i in placed.size():
+		var station := from_station + float(i) * spacing_m
+		var expected := SleeperField.transform_for_station(table, station, tile_origin)
+		assert_bool(placed[i] == expected).append_failure_message(
+			"sleeper %d at %.2f m: %s against %s" % [i, station, placed[i], expected]).is_true()
+
+
+## Rows at uneven stations, some of them multiples of 0.5 m, with fractional positions and turning rotations.
+func _uneven_table() -> AlignmentTable:
+	var stations := PackedFloat32Array([0.0, 1.5, 2.2, 4.0, 4.5, 7.3, 9.0, 12.5])
+	var positions := PackedVector3Array()
+	var rotations := PackedFloat32Array()
+	for i in stations.size():
+		positions.append(Vector3(0.1 + 0.37 * i, 0.013 * i * i - 0.21, -1.7 * stations[i] + 0.11))
+		var q := Quaternion(Vector3(0.3, 1.0, 0.2).normalized(), 0.173 * i + 0.05)
+		rotations.append_array(PackedFloat32Array([q.x, q.y, q.z, q.w]))
+	var envelope := IpcEnvelope.new()
+	envelope.result = {"alignment_id": "uneven", "row_count": stations.size(), "station_start": 0.0, "station_end": 12.5}
+	envelope.blobs = {"station": stations, "position": positions, "rotation": rotations}
+	return AlignmentTable.from_envelope(envelope)
+
+
 func test_populate_creates_one_instance_per_spacing_step_across_the_span() -> void:
 	var field: SleeperField = auto_free(SleeperField.new())
 	field.populate(_table, 0.0, 100.0, 10.0)

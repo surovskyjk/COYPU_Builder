@@ -36,6 +36,8 @@ var _alignment_id := ""
 var _wrappers: Array[Node3D] = []
 var _sleeper_fields: Array[SleeperField] = []
 var _tile_origins := PackedVector3Array()
+var _chunk_indices := PackedInt32Array()
+var _vertex_counts := PackedInt32Array()
 var _total_vertex_count := 0
 var _table: AlignmentTable
 var _diagnostics_on := false
@@ -80,6 +82,11 @@ func apply_diagnostics(view: ViewState, limits: Dictionary) -> void:
 
 func chunk_count() -> int:
 	return _wrappers.size()
+
+
+## The `chunk_index` of every chunk shown, in the order they were built.
+func chunk_indices() -> PackedInt32Array:
+	return _chunk_indices
 
 
 ## Chunk `i`'s tile origin (Godot axes, base-point-relative) -- the same value every one of that chunk's
@@ -135,27 +142,60 @@ func clear() -> void:
 	_table = null
 
 
-## Replaces the chunks that `envelopes` carry, one `alignment.track_mesh` page each (T-174, the span patch of an edit): a chunk shown
-## now is removed and built again from its page against `table`, the frame table the edit patched. The other chunks stay.
-func rebuild_chunks(table: AlignmentTable, envelopes: Array) -> void:
+## Replaces the chunks that `envelopes` carry (T-174, the span patch of an edit): each `alignment.track_mesh` reply carries one
+## chunk or, by `chunk_indices`, several (T-185). A chunk shown now is removed and built again from its entries against `table`,
+## the frame table the edit patched. The other chunks stay, except that with a `chunk_count` (the backend's count after the edit)
+## every chunk at or beyond it is removed, as a shorter alignment has fewer chunks.
+func rebuild_chunks(table: AlignmentTable, envelopes: Array, chunk_count: int = -1) -> void:
 	_table = table
+	if chunk_count >= 0:
+		for i in range(_chunk_indices.size() - 1, -1, -1):
+			if _chunk_indices[i] >= chunk_count:
+				_remove_chunk_at(i)
 	for envelope: IpcEnvelope in envelopes:
-		var chunks: Array = envelope.result.get("chunks", [])
-		if chunks.is_empty():
-			continue
-		_remove_chunk(int(chunks[0].get("chunk_index", 0)))
-		_build_chunk_group(envelope, table)
+		var by_chunk := {}
+		var order: Array[int] = []
+		for info: Dictionary in envelope.result.get("chunks", []):
+			var chunk_index := int(info.get("chunk_index", 0))
+			if not by_chunk.has(chunk_index):
+				by_chunk[chunk_index] = []
+				order.append(chunk_index)
+			(by_chunk[chunk_index] as Array).append(info)
+		for chunk_index in order:
+			_remove_chunk(chunk_index)
+			_build_chunk_group(envelope, table, by_chunk[chunk_index])
+
+
+## Replaces chunk `chunk_index` from its entries in `envelope` alone, against `table` (T-185 round 3): a tail refresh rebuilds the
+## chunks of a reply one by one, so that no frame builds more than a few. Nothing changes when `envelope` does not carry the chunk.
+func rebuild_chunk(table: AlignmentTable, envelope: IpcEnvelope, chunk_index: int) -> void:
+	var infos: Array = []
+	for info: Dictionary in envelope.result.get("chunks", []):
+		if int(info.get("chunk_index", -1)) == chunk_index:
+			infos.append(info)
+	if infos.is_empty():
+		return
+	_table = table
+	_remove_chunk(chunk_index)
+	_build_chunk_group(envelope, table, infos)
 
 
 func _remove_chunk(chunk_index: int) -> void:
-	var wanted := "Chunk%d" % chunk_index
-	for i in range(_wrappers.size() - 1, -1, -1):
-		if String(_wrappers[i].name) == wanted:
-			remove_child(_wrappers[i])
-			_wrappers[i].queue_free()
-			_wrappers.remove_at(i)
-			_sleeper_fields.remove_at(i)
-			_tile_origins.remove_at(i)
+	for i in range(_chunk_indices.size() - 1, -1, -1):
+		if _chunk_indices[i] == chunk_index:
+			_remove_chunk_at(i)
+
+
+## Removes the `i`-th chunk shown, its surfaces and its sleepers, and takes its vertices off [method total_vertex_count].
+func _remove_chunk_at(i: int) -> void:
+	remove_child(_wrappers[i])
+	_wrappers[i].queue_free()
+	_total_vertex_count -= _vertex_counts[i]
+	_wrappers.remove_at(i)
+	_sleeper_fields.remove_at(i)
+	_tile_origins.remove_at(i)
+	_chunk_indices.remove_at(i)
+	_vertex_counts.remove_at(i)
 
 
 func set_visible_layer(should_be_visible: bool) -> void:
@@ -186,13 +226,17 @@ func _clear() -> void:
 	_wrappers.clear()
 	_sleeper_fields.clear()
 	_tile_origins.clear()
+	_chunk_indices.clear()
+	_vertex_counts.clear()
 	_total_vertex_count = 0
 
 
-## One `alignment.track_mesh` page's worth of surfaces (up to 3: rail_left, rail_right, ballast) plus the
-## one [SleeperField] that spans the same station range, all parented under one wrapper [Node3D].
-func _build_chunk_group(envelope: IpcEnvelope, table: AlignmentTable) -> void:
-	var chunks: Array = envelope.result.get("chunks", [])
+## One chunk's surfaces (up to 3: rail_left, rail_right, ballast) plus the one [SleeperField] that spans the same station range,
+## all parented under one wrapper [Node3D]. The surfaces are the `chunks` entries of `envelope`, or all of its entries when `chunks`
+## is empty (a one-chunk page); a reply of several chunks (T-185) is built one chunk's entries at a time.
+func _build_chunk_group(envelope: IpcEnvelope, table: AlignmentTable, chunks: Array = []) -> void:
+	if chunks.is_empty():
+		chunks = envelope.result.get("chunks", [])
 	if chunks.is_empty():
 		return
 
@@ -202,6 +246,7 @@ func _build_chunk_group(envelope: IpcEnvelope, table: AlignmentTable) -> void:
 	add_child(wrapper)
 
 	var tile_origin := Vector3.ZERO
+	var vertex_count := 0
 	var station_start := INF
 	var station_end := -INF
 
@@ -215,7 +260,7 @@ func _build_chunk_group(envelope: IpcEnvelope, table: AlignmentTable) -> void:
 
 		var mesh_chunk := TrackChunk.build(info, vertices, normals, uvs, indices, TrackMaterials.for_surface(surface))
 		wrapper.add_child(mesh_chunk)
-		_total_vertex_count += vertices.size()
+		vertex_count += vertices.size()
 
 		var origin_arr: Array = info.get("tile_origin", [0.0, 0.0, 0.0])
 		tile_origin = Vector3(origin_arr[0], origin_arr[1], origin_arr[2])
@@ -230,6 +275,9 @@ func _build_chunk_group(envelope: IpcEnvelope, table: AlignmentTable) -> void:
 	_wrappers.append(wrapper)
 	_sleeper_fields.append(sleeper_field)
 	_tile_origins.append(tile_origin)
+	_chunk_indices.append(chunk_index)
+	_vertex_counts.append(vertex_count)
+	_total_vertex_count += vertex_count
 
 
 ## `uvs_<i>_<surface>` decodes to a flat `PackedFloat32Array` (`IpcEnvelope._decode_array` only builds a

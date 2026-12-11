@@ -34,6 +34,7 @@ from coypu_kinematics.trainset_def import Trainset
 from coypu_model.context import CONTEXT_KINDS, ObjectOverride
 from coypu_model.sources import ChangeReport, SourceDataset, SourceKind
 from coypu_server.design_cache import EvaluationCache
+from coypu_server.track_mesh_cache import TrackMeshCache
 
 if TYPE_CHECKING:
     from websockets.asyncio.server import ServerConnection
@@ -271,6 +272,8 @@ class ProjectState:
     decoded_designs: dict[str, DesignEntry] = field(default_factory=dict, repr=False)
     # The evaluations of the designs, by each design's content hash, at most 64 per design (ADR 0013 §4)
     evaluations: EvaluationCache = field(default_factory=EvaluationCache, repr=False)
+    # The baked track-mesh chunks and chunk layouts, by the alignment's content (T-185)
+    track_meshes: TrackMeshCache = field(default_factory=TrackMeshCache, repr=False)
     # The newest sequence number of a preview per design: a preview that a newer one supersedes is dropped
     preview_seq: dict[str, int] = field(default_factory=dict, repr=False)
     # One preview is evaluated at a time, so the previews that queue behind it can see a newer one (T-173)

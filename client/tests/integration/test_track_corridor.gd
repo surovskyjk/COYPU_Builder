@@ -260,6 +260,41 @@ func test_corridor_builds_exactly_the_chunks_the_backend_listed() -> void:
 	corridor.queue_free()
 
 
+## T-185: one `chunk_indices` reply carries several chunks, ascending; the corridor replaces each of them, from that reply's own
+## entries, and keeps every other chunk. The vertex count stays the full build's, as the replaced chunks' vertices are taken off.
+func test_rebuild_chunks_replaces_every_chunk_of_one_multi_chunk_reply() -> void:
+	if not _require_ready():
+		return
+	if _corridor == null or _alignment_id.is_empty():
+		fail("no corridor built -- see the corridor-build test above")
+		return
+
+	var reply := await Backend.request("alignment.track_mesh", {
+		"alignment_id": _alignment_id, "chunk_length_m": TrackCorridor.CHUNK_LENGTH_M,
+		"spacing_m": TrackCorridor.FRAME_SPACING_M, "chunk_indices": [3, 2],
+	})
+	assert_str(reply.type).append_failure_message(str(reply.error)).is_equal("res")
+	var infos: Array = reply.result.get("chunks", [])
+	assert_int(infos.size()).is_equal(6)
+	assert_int(int(infos[0]["chunk_index"])).is_equal(2)
+	assert_int(int(infos[5]["chunk_index"])).is_equal(3)
+
+	var vertices_before: int = _corridor.total_vertex_count()
+	_corridor.rebuild_chunks(_table, [reply])
+	assert_int(_corridor.chunk_count()).is_equal(_KRALUPY_CHUNKS)
+	assert_int(_corridor.total_vertex_count()).append_failure_message(
+		"rebuilding chunks 2 and 3 changed the vertex count").is_equal(vertices_before)
+	for wanted in [2, 3]:
+		var wrappers: Array = []
+		for child in _corridor.get_children():
+			if String(child.name) == "Chunk%d" % wanted:
+				wrappers.append(child)
+		assert_int(wrappers.size()).append_failure_message("chunk %d is not shown exactly once" % wanted).is_equal(1)
+		if wrappers.size() == 1:
+			assert_int((wrappers[0] as Node).get_child_count()).append_failure_message(
+				"chunk %d lacks a surface or its sleepers" % wanted).is_equal(4)
+
+
 func test_layer_state_visibility_hides_and_restores_the_corridor() -> void:
 	if not _require_ready():
 		return

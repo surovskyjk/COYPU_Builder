@@ -834,7 +834,7 @@ msgstr ""
 msgid "Click at least two points: the start and the end of the design."
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:267
+#: client/addons/coypu_alignment/alignment_editor.gd:321
 msgid "Click the points of the design; double-click or press Enter to finish."
 msgstr ""
 
@@ -986,7 +986,7 @@ msgstr ""
 msgid "Declared CRS"
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:435 client/addons/coypu_alignment/readout_card.gd:129
+#: client/addons/coypu_alignment/alignment_editor.gd:489 client/addons/coypu_alignment/readout_card.gd:129
 msgid "Deflection %s°"
 msgstr ""
 
@@ -1038,15 +1038,15 @@ msgstr ""
 msgid "Derive a design"
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:649
+#: client/addons/coypu_alignment/alignment_editor.gd:837
 msgid "Derive design"
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:668
+#: client/addons/coypu_alignment/alignment_editor.gd:856
 msgid "Derive design…"
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:266
+#: client/addons/coypu_alignment/alignment_editor.gd:320
 msgid "Design %s"
 msgstr ""
 
@@ -1154,11 +1154,11 @@ msgstr ""
 msgid "Edit"
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:670 client/addons/coypu_shell/ui/top_bar/ribbon.gd:139
+#: client/addons/coypu_alignment/alignment_editor.gd:858 client/addons/coypu_shell/ui/top_bar/ribbon.gd:139
 msgid "Edit design"
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:670 client/addons/coypu_shell/ui/top_bar/ribbon.gd:141
+#: client/addons/coypu_alignment/alignment_editor.gd:858 client/addons/coypu_shell/ui/top_bar/ribbon.gd:141
 msgid "Edit the selected alignment design: drag a PI in the 3D view, or type its values in the Inspector. Esc leaves."
 msgstr ""
 
@@ -1714,7 +1714,7 @@ msgstr ""
 msgid "MSAA %s×"
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:668
+#: client/addons/coypu_alignment/alignment_editor.gd:856
 msgid "Make an editable design from the selected imported alignment. The import itself is kept."
 msgstr ""
 
@@ -2106,7 +2106,7 @@ msgstr ""
 msgid "Override height…"
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:436 client/addons/coypu_alignment/design_inspector_section.gd:219
+#: client/addons/coypu_alignment/alignment_editor.gd:490 client/addons/coypu_alignment/design_inspector_section.gd:219
 msgid "PI %d"
 msgstr ""
 
@@ -2174,7 +2174,7 @@ msgstr ""
 msgid "R"
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:433 client/addons/coypu_alignment/readout_card.gd:125
+#: client/addons/coypu_alignment/alignment_editor.gd:487 client/addons/coypu_alignment/readout_card.gd:125
 msgid "R %s"
 msgstr ""
 
@@ -2706,7 +2706,7 @@ msgstr ""
 msgid "The corridor around the alignments, in metres."
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:253
+#: client/addons/coypu_alignment/alignment_editor.gd:307
 msgid "The design could not be derived."
 msgstr ""
 
@@ -2714,7 +2714,7 @@ msgstr ""
 msgid "The design could not be made."
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:166 client/addons/coypu_alignment/alignment_editor.gd:170
+#: client/addons/coypu_alignment/alignment_editor.gd:219 client/addons/coypu_alignment/alignment_editor.gd:223
 msgid "The design could not be read."
 msgstr ""
 
@@ -2726,7 +2726,7 @@ msgstr ""
 msgid "The download limit must be above 0 MB"
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:751
+#: client/addons/coypu_alignment/alignment_editor.gd:939
 msgid "The edit is not possible."
 msgstr ""
 
@@ -2954,7 +2954,7 @@ msgstr ""
 msgid "These files already exist:\n\n%s\n\nReplace them?"
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:650
+#: client/addons/coypu_alignment/alignment_editor.gd:838
 msgid "This alignment cannot be expressed as a design."
 msgstr ""
 

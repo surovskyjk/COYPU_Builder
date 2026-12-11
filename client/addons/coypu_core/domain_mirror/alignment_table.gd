@@ -150,6 +150,32 @@ func position_at(station: float) -> Vector3:
 	return _positions[i].lerp(_positions[i + 1], t)
 
 
+## The poses at `count` stations from `from_station`, `spacing_m` apart: each the position and the rotation (as a basis) that
+## [method sample] gives at that station, bit for bit, with no [FrameSample] and one forward walk over the rows instead of a search
+## per station (T-185). The bulk path of the sleeper fields, which place thousands of them when a span patch rebuilds its chunks.
+func poses(from_station: float, spacing_m: float, count: int) -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	var n := _stations.size()
+	if n == 0 or count <= 0:
+		return out
+	out.resize(count)
+	var first := _stations[0]
+	var last := _stations[n - 1]
+	var i := maxi(index_of(clampf(from_station, first, last)), 0)
+	for k in count:
+		var clamped := clampf(from_station + float(k) * spacing_m, first, last)
+		while i < n - 1 and _stations[i + 1] <= clamped:
+			i += 1
+		if i >= n - 1:
+			out[k] = Transform3D(Basis(_quat_at(n - 1)), _positions[n - 1])
+			continue
+		var s0 := _stations[i]
+		var s1 := _stations[i + 1]
+		var t := 0.0 if s1 <= s0 else (clamped - s0) / (s1 - s0)
+		out[k] = Transform3D(Basis(_quat_at(i).slerp(_quat_at(i + 1), t)), _positions[i].lerp(_positions[i + 1], t))
+	return out
+
+
 ## Raw column access for bulk consumers (track meshing, diagnostics ramps). Do not mutate.
 func stations() -> PackedFloat32Array:
 	return _stations

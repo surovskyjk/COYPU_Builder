@@ -1,7 +1,8 @@
 extends GdUnitTestSuite
 ## The alignment editor's call sites (T-174 round 2): the patch after a committed edit, Esc during a drag, and the warning redraw of a
 ## refused preview. The backend is a fake: a design with three PIs and a frame table of 101 rows from station 0 to 100, whose rows
-## between 40 and 60 change when the design is at version 2.
+## between 40 and 60 change when the design is at version 2. The table, and the track's chunks of 25 m, run to `_length`, which a test
+## changes to shorten or lengthen the design.
 
 const _DESIGN := "design-1"
 
@@ -11,14 +12,55 @@ var _calls: Array[String] = []
 var _sent: Array = []
 var _e0 := 0.0
 var _n0 := 0.0
+var _length := 100.0
+## The fake's chunks whose middle station is at or after `_shift_from` have their tile origin moved by `_shift`: the stations after an
+## edited span moved, so those chunks' geometry is another after the edit.
+var _shift := 0.0
+var _shift_from := INF
+## The `alignment.track_mesh` geometry requests, each with whether the commit had reached its `section` mark when it was sent.
+var _track_requests: Array = []
+var _editor: AlignmentEditor
 
 
 class FakeCorridor extends RefCounted:
+	var rebuilt: Array = []
+	var chunk_counts: Array[int] = []
+
 	func build(_alignment_id: String, _table: AlignmentTable, _chunk_length_m: float = 250.0) -> void:
 		pass
 
-	func rebuild_chunks(_table: AlignmentTable, _envelopes: Array) -> void:
-		pass
+	func rebuild_chunks(_table: AlignmentTable, envelopes: Array, chunk_count: int = -1) -> void:
+		rebuilt.append(envelopes)
+		chunk_counts.append(chunk_count)
+
+	func rebuild_chunk(_table: AlignmentTable, envelope: IpcEnvelope, _chunk_index: int) -> void:
+		rebuilt.append([envelope])
+
+
+## A real corridor whose full build reads the test's fake backend: the chunk list, then every chunk in one `chunk_indices` request.
+class LocalCorridor extends TrackCorridor:
+	var backend: Callable
+	var builds := 0
+	## The fake revision each reply applied here was asked for at, in the order they were applied.
+	var applied: Array[int] = []
+
+	func rebuild_chunks(table: AlignmentTable, envelopes: Array, chunk_count: int = -1) -> void:
+		for envelope: IpcEnvelope in envelopes:
+			applied.append(int(envelope.result.get("revision", -1)))
+		super(table, envelopes, chunk_count)
+
+	func rebuild_chunk(table: AlignmentTable, envelope: IpcEnvelope, chunk_index: int) -> void:
+		applied.append(int(envelope.result.get("revision", -1)))
+		super(table, envelope, chunk_index)
+
+	func build(alignment_id: String, table: AlignmentTable, _chunk_length_m: float = TrackCorridor.CHUNK_LENGTH_M) -> void:
+		builds += 1
+		_clear()
+		_alignment_id = alignment_id
+		var listed: IpcEnvelope = await backend.call("alignment.track_mesh", {"alignment_id": alignment_id, "metadata_only": true})
+		var every: Array = range(DesignPatch.chunk_count(listed.result.get("chunks", [])))
+		var reply: IpcEnvelope = await backend.call("alignment.track_mesh", {"alignment_id": alignment_id, "chunk_indices": every})
+		rebuild_chunks(table, [reply])
 
 
 class FakeCameras extends RefCounted:
@@ -38,10 +80,11 @@ class FakeCameras extends RefCounted:
 
 class FakeMain extends Node:
 	var corridor_stub := FakeCorridor.new()
+	var real_corridor: LocalCorridor = null
 	var cameras := FakeCameras.new()
 
 	func corridor() -> Object:
-		return corridor_stub
+		return real_corridor if real_corridor != null else corridor_stub
 
 	func camera_manager() -> Object:
 		return cameras
@@ -55,6 +98,11 @@ func before_test() -> void:
 	_sent.clear()
 	_e0 = 0.0
 	_n0 = 0.0
+	_length = 100.0
+	_shift = 0.0
+	_shift_from = INF
+	_track_requests.clear()
+	_editor = null
 
 
 func _ok(result: Dictionary, blobs: Dictionary = {}) -> IpcEnvelope:
@@ -92,7 +140,7 @@ func _table_reply(version: int, low: float, high: float) -> IpcEnvelope:
 	var rotation := PackedFloat32Array()
 	var roll := PackedFloat32Array()
 	var segment := PackedInt32Array()
-	for index in 101:
+	for index in int(_length) + 1:
 		var station := float(index)
 		if station < low or station > high:
 			continue
@@ -119,6 +167,10 @@ func _table_reply(version: int, low: float, high: float) -> IpcEnvelope:
 ## The fake backend: a coroutine, as `Backend.request` is.
 func _fake(method: String, params: Dictionary) -> IpcEnvelope:
 	_sent.append({"method": method, "params": params.duplicate(true)})
+	var asked_at := _revision
+	if method == "alignment.track_mesh" and not bool(params.get("metadata_only", false)):
+		var committed := _editor != null and _editor.last_commit_stages().has("section")
+		_track_requests.append({"chunk_indices": params.get("chunk_indices", []), "after_section": committed})
 	await get_tree().process_frame
 	_calls.append(method)
 	match method:
@@ -130,7 +182,54 @@ func _fake(method: String, params: Dictionary) -> IpcEnvelope:
 			return _table_reply(_version, float(params.get("station_from", 0.0)), float(params.get("station_to", INF)))
 		"design.edit":
 			return _ok({"design_id": _DESIGN, "revision": _revision, "status": "modified"})
+		"alignment.track_mesh":
+			return _track_reply(params, asked_at)
 	return _fail("unknown method %s" % method)
+
+
+## The fake track: chunks of 25 m over the table, four for its 100 m, the last ending at `_length`. The chunk list names them all; a
+## request names its chunks by `chunk_indices` (T-185) or `chunk_index`, and gets each surface as triangles: 3 vertices in an even
+## chunk, 6 in an odd one.
+func _track_reply(params: Dictionary, asked_at: int = -1) -> IpcEnvelope:
+	var listing := bool(params.get("metadata_only", false))
+	var wanted: Array = params.get("chunk_indices", [params.get("chunk_index", -1)])
+	var chunks: Array = []
+	var blobs := {}
+	for index in ceili(_length / 25.0):
+		if not listing and not wanted.has(index):
+			continue
+		var count := 3 * (1 + index % 2)
+		for surface in ["rail_left", "rail_right", "ballast"]:
+			chunks.append({
+				"chunk_index": index, "surface": surface, "station_start": 25.0 * index,
+				"station_end": minf(25.0 * (index + 1), _length), "tile_origin": [25.0 * index, 0.0, _shift if 25.0 * index + 12.5 >= _shift_from else 0.0],
+				"vertex_count": count, "index_count": count,
+			})
+			if listing:
+				continue
+			var vertices := PackedVector3Array()
+			var normals := PackedVector3Array()
+			var triangles := PackedInt32Array()
+			for v in count:
+				vertices.append(Vector3(float(v), 0.0, float(v % 2)))
+				normals.append(Vector3.UP)
+				triangles.append(v)
+			var suffix := "%d_%s" % [index, surface]
+			blobs["vertices_" + suffix] = vertices
+			blobs["normals_" + suffix] = normals
+			blobs["uvs_" + suffix] = PackedFloat32Array(range(2 * count))
+			blobs["indices_" + suffix] = triangles
+	return _ok({"alignment_id": _DESIGN, "chunks": chunks, "revision": asked_at}, blobs)
+
+
+## The `alignment.track_mesh` requests sent since `from` that asked for geometry, not the chunk list.
+func _track_page_requests(from: int = 0) -> Array:
+	var found: Array = []
+	for index in range(from, _sent.size()):
+		var sent: Dictionary = _sent[index]
+		if sent["method"] == "alignment.track_mesh" and not bool(sent["params"].get("metadata_only", false)):
+			found.append(sent["params"])
+	return found
 
 
 func _edit_count() -> int:
@@ -140,8 +239,9 @@ func _edit_count() -> int:
 var _main: FakeMain
 
 
-func _entered_editor(camera: Camera3D = null, world: SubViewport = null) -> AlignmentEditor:
+func _entered_editor(camera: Camera3D = null, world: SubViewport = null, real_corridor: bool = false) -> AlignmentEditor:
 	var editor := AlignmentEditor.new()
+	_editor = editor
 	add_child(editor)
 	auto_free(editor)
 	if world == null:
@@ -153,6 +253,8 @@ func _entered_editor(camera: Camera3D = null, world: SubViewport = null) -> Alig
 	_main = main
 	add_child(main)
 	auto_free(main)
+	if real_corridor:
+		main.real_corridor = _local_corridor()
 	editor.setup(main, world, null)
 	editor.set_request_override(Callable(self, "_fake"))
 	assert_bool(await editor.enter(_DESIGN)).is_true()
@@ -185,6 +287,233 @@ func test_a_committed_span_edit_is_patched_into_a_frame_table_equal_to_a_full_fe
 		assert_bool(patched.blobs.get(key) == full.blobs[key]).append_failure_message(
 			"the patched %s differs from a full fetch" % key).is_true()
 	assert_bool(_calls.has("alignment.frame_table")).is_true()
+
+
+## T-185: the span patch fetches the chunks its span touches, and only those, in one `chunk_indices` request, and hands that one reply
+## to the corridor.
+func test_a_span_patch_fetches_only_the_chunks_its_span_touches_in_one_request() -> void:
+	var editor := await _entered_editor()
+	_version = 2
+	_revision = 2
+	var sent_before := _sent.size()
+	var span := {"alignment_id": _DESIGN, "before_start": 40.0, "before_end": 60.0, "after_start": 40.0, "after_end": 60.0, "delta": 0.0}
+	await editor._on_document_changed({"revision": 2, "added": [], "changed": [_DESIGN], "removed": [], "spans": [span], "full": false})
+	var requests := _track_page_requests(sent_before)
+	assert_int(requests.size()).append_failure_message("the span's chunks were not fetched in one request").is_equal(1)
+	assert_array(requests[0].get("chunk_indices", [])).append_failure_message(
+		"the request named other chunks than the span's").is_equal([1, 2])
+	assert_bool(requests[0].has("chunk_index")).is_false()
+	assert_int(_main.corridor_stub.rebuilt.size()).is_equal(1)
+	var pages: Array = _main.corridor_stub.rebuilt[0]
+	assert_int(pages.size()).is_equal(1)
+	assert_int((pages[0] as IpcEnvelope).result.get("chunks", []).size()).is_equal(6)
+	assert_bool(editor.last_commit_stages().is_empty()).append_failure_message("no drag was committed, so no stage is timed").is_true()
+
+
+func _local_corridor() -> LocalCorridor:
+	var corridor := LocalCorridor.new()
+	corridor.backend = Callable(self, "_fake")
+	add_child(corridor)
+	auto_free(corridor)
+	return corridor
+
+
+## The chunk indices `corridor` shows, sorted.
+func _shown(corridor: TrackCorridor) -> Array:
+	var shown := Array(corridor.chunk_indices())
+	shown.sort()
+	return shown
+
+
+## The largest station any surface of `corridor` reaches.
+func _farthest_station(corridor: TrackCorridor) -> float:
+	var farthest := -INF
+	for wrapper in corridor.get_children():
+		for child in wrapper.get_children():
+			if child is TrackChunk:
+				farthest = maxf(farthest, (child as TrackChunk).station_end())
+	return farthest
+
+
+## Asserts that the patched `corridor` shows what a full build of the same table shows: its chunks, their vertices and sleepers, and
+## no node of a removed chunk.
+func _assert_equals_a_full_build(corridor: TrackCorridor, table: AlignmentTable) -> void:
+	var full := _local_corridor()
+	await full.build(_DESIGN, table)
+	assert_array(_shown(corridor)).is_equal(_shown(full))
+	assert_int(corridor.total_vertex_count()).append_failure_message(
+		"the patched vertex count differs from a full build's").is_equal(full.total_vertex_count())
+	assert_int(corridor.sleeper_instance_count()).append_failure_message(
+		"the patched sleepers differ from a full build's").is_equal(full.sleeper_instance_count())
+	assert_int(corridor.get_child_count()).append_failure_message(
+		"a removed chunk's node is still in the corridor").is_equal(full.get_child_count())
+	var origins := _origins(corridor)
+	var full_origins := _origins(full)
+	for index: int in full_origins:
+		assert_vector(origins.get(index, Vector3.INF)).append_failure_message(
+			"chunk %d is not the full build's: it was not rebuilt after the edit" % index).is_equal(full_origins[index])
+	var ranges := _ranges(corridor)
+	for index in range(1, ranges.size()):
+		assert_float(ranges[index].x).append_failure_message("a gap or an overlap between chunks %d and %d" % [index - 1, index]).is_equal(
+			ranges[index - 1].y)
+	assert_float(ranges[ranges.size() - 1].y).is_equal(_length)
+
+
+## Each chunk's tile origin in `corridor`, by chunk index.
+func _origins(corridor: TrackCorridor) -> Dictionary:
+	var origins := {}
+	var indices := corridor.chunk_indices()
+	for i in indices.size():
+		origins[indices[i]] = corridor.tile_origin_at(i)
+	return origins
+
+
+## Each chunk's station range in `corridor` (its surfaces' first start and last end), by chunk index from 0; Vector2.INF for a chunk it
+## lacks.
+func _ranges(corridor: TrackCorridor) -> Array[Vector2]:
+	var ranges: Array[Vector2] = []
+	ranges.resize(DesignPatch.chunk_count(_track_reply({"metadata_only": true}).result["chunks"]))
+	ranges.fill(Vector2.INF)
+	for wrapper in corridor.get_children():
+		var index := int(String(wrapper.name).trim_prefix("Chunk"))
+		for child in wrapper.get_children():
+			if child is TrackChunk:
+				var chunk := child as TrackChunk
+				var known := ranges[index] != Vector2.INF
+				ranges[index] = Vector2(
+					minf(ranges[index].x, chunk.station_start()) if known else chunk.station_start(),
+					maxf(ranges[index].y, chunk.station_end()) if known else chunk.station_end())
+	return ranges
+
+
+## Coroutine. Applies `span` to a design of `_length` m (8 chunks of 25 m at 200 m) as a committed drag would: the release's clock
+## starts first. The stations after the span move, so the fake's chunks after it change.
+func _commit_span(editor: AlignmentEditor, revision: int, span: Dictionary) -> void:
+	_revision = revision
+	_shift_from = float(span["after_end"])
+	_shift += float(span["delta"])
+	editor._commit_started_usec = Time.get_ticks_usec()
+	editor._commit_stages = {}
+	await editor._on_document_changed({"revision": revision, "added": [], "changed": [_DESIGN], "removed": [], "spans": [span], "full": false})
+
+
+## Coroutine. Waits for the editor's tail refresh to end, at most 120 frames.
+func _await_tail(editor: AlignmentEditor) -> void:
+	for i in 120:
+		if not editor.is_refreshing_tail():
+			return
+		await get_tree().process_frame
+
+
+## T-185 round 3: with the chainage kept, a lengthening span patch near the start commits with only the span's chunks, the new last
+## chunk and the gained one, and refreshes the chunks between them afterwards: those requests are sent after the commit's `section`
+## mark, and once they are in the corridor equals a full build, with no gap or overlap at any junction.
+func test_a_lengthening_with_the_chainage_kept_refreshes_the_tail_after_the_commit() -> void:
+	_length = 200.0
+	var editor := await _entered_editor(null, null, true)
+	var corridor: LocalCorridor = _main.real_corridor
+	_track_requests.clear()
+	_length = 220.0
+	await _commit_span(editor, 2, {
+		"alignment_id": _DESIGN, "before_start": 20.0, "before_end": 30.0, "after_start": 20.0, "after_end": 50.0, "delta": 20.0})
+	assert_float(editor.last_commit_ms()).is_greater_equal(0.0)
+	assert_bool(editor.is_refreshing_tail()).append_failure_message("the commit waited for the tail, or started none").is_true()
+	await _await_tail(editor)
+	assert_bool(editor.is_refreshing_tail()).is_false()
+	assert_int(editor.last_tail_chunks()).is_equal(4)
+	assert_array(_track_requests.map(func(r: Dictionary) -> Array: return Array(r["chunk_indices"]))).is_equal([[0, 1, 2, 7, 8], [3, 4, 5, 6]])
+	assert_array(_track_requests.map(func(r: Dictionary) -> bool: return r["after_section"])).append_failure_message(
+		"the tail was asked for before the commit's section mark").is_equal([false, true])
+	assert_int(corridor.builds).is_equal(1)
+	await _assert_equals_a_full_build(corridor, editor.table())
+
+
+## T-185 round 3: the same for a shortening from 200 m to 170 m: chunk 7 goes, chunk 6 ends at 170 m, and chunks 2 to 5 are refreshed.
+func test_a_shortening_with_the_chainage_kept_refreshes_the_tail_after_the_commit() -> void:
+	_length = 200.0
+	var editor := await _entered_editor(null, null, true)
+	var corridor: LocalCorridor = _main.real_corridor
+	_track_requests.clear()
+	_length = 170.0
+	await _commit_span(editor, 2, {
+		"alignment_id": _DESIGN, "before_start": 20.0, "before_end": 60.0, "after_start": 20.0, "after_end": 30.0, "delta": -30.0})
+	assert_bool(editor.is_refreshing_tail()).is_true()
+	await _await_tail(editor)
+	assert_int(editor.last_tail_chunks()).is_equal(4)
+	assert_array(_track_requests.map(func(r: Dictionary) -> Array: return Array(r["chunk_indices"]))).is_equal([[0, 1, 6], [2, 3, 4, 5]])
+	assert_array(_track_requests.map(func(r: Dictionary) -> bool: return r["after_section"])).is_equal([false, true])
+	assert_array(_shown(corridor)).is_equal([0, 1, 2, 3, 4, 5, 6])
+	await _assert_equals_a_full_build(corridor, editor.table())
+
+
+## T-185 round 3: a second edit while the first edit's tail refresh is running supersedes it. Nothing asked for by the first refresh is
+## applied after the second change arrived, and once the second refresh ends the corridor equals a full build.
+func test_a_second_edit_supersedes_the_running_tail_refresh() -> void:
+	_length = 200.0
+	var editor := await _entered_editor(null, null, true)
+	var corridor: LocalCorridor = _main.real_corridor
+	_length = 220.0
+	await _commit_span(editor, 2, {
+		"alignment_id": _DESIGN, "before_start": 20.0, "before_end": 30.0, "after_start": 20.0, "after_end": 50.0, "delta": 20.0})
+	assert_bool(editor.is_refreshing_tail()).append_failure_message("the test needs the first tail refresh running").is_true()
+	var applied_before := corridor.applied.size()
+	_length = 230.0
+	await _commit_span(editor, 3, {
+		"alignment_id": _DESIGN, "before_start": 20.0, "before_end": 50.0, "after_start": 20.0, "after_end": 60.0, "delta": 10.0})
+	await _await_tail(editor)
+	var later := corridor.applied.slice(applied_before)
+	assert_bool(later.is_empty()).is_false()
+	assert_array(later.filter(func(revision: int) -> bool: return revision != 3)).append_failure_message(
+		"a reply of the first edit's tail refresh landed after the second edit: %s" % str(later)).is_empty()
+	assert_int(corridor.builds).is_equal(1)
+	await _assert_equals_a_full_build(corridor, editor.table())
+
+
+## T-185 follow-up: a span patch that shortens the design from 100 m (4 chunks) to 70 m (3 chunks) leaves exactly chunks 0 to 2, the
+## last ending at the new end, and a corridor equal to a full build of the patched table. The chainage is kept (the design's default).
+func test_a_shortening_patch_leaves_exactly_the_new_chunks_and_none_past_the_new_end() -> void:
+	var editor := await _entered_editor(null, null, true)
+	var corridor: LocalCorridor = _main.real_corridor
+	assert_array(_shown(corridor)).is_equal([0, 1, 2, 3])
+	assert_float(_farthest_station(corridor)).is_equal(100.0)
+	_length = 70.0
+	_revision = 2
+	var span := {"alignment_id": _DESIGN, "before_start": 20.0, "before_end": 60.0, "after_start": 20.0, "after_end": 30.0, "delta": -30.0}
+	await editor._on_document_changed({"revision": 2, "added": [], "changed": [_DESIGN], "removed": [], "spans": [span], "full": false})
+	assert_int(corridor.builds).append_failure_message("the change was reloaded, not patched").is_equal(1)
+	assert_int(editor.table().row_count()).is_equal(71)
+	assert_array(_shown(corridor)).append_failure_message("the shortened corridor shows other chunks than 0 to 2").is_equal([0, 1, 2])
+	assert_float(_farthest_station(corridor)).append_failure_message("a chunk reaches past the new end").is_equal(70.0)
+	await _assert_equals_a_full_build(corridor, editor.table())
+
+
+## T-185 follow-up: a span patch that lengthens the design from 100 m to 120 m adds chunk 4 and extends chunk 3 to its full 25 m.
+func test_a_lengthening_patch_adds_the_new_tail_chunks() -> void:
+	var editor := await _entered_editor(null, null, true)
+	var corridor: LocalCorridor = _main.real_corridor
+	_length = 120.0
+	_revision = 2
+	var span := {"alignment_id": _DESIGN, "before_start": 40.0, "before_end": 60.0, "after_start": 40.0, "after_end": 80.0, "delta": 20.0}
+	await editor._on_document_changed({"revision": 2, "added": [], "changed": [_DESIGN], "removed": [], "spans": [span], "full": false})
+	assert_int(corridor.builds).append_failure_message("the change was reloaded, not patched").is_equal(1)
+	assert_array(_shown(corridor)).append_failure_message("the lengthened corridor lacks its new tail").is_equal([0, 1, 2, 3, 4])
+	assert_float(_farthest_station(corridor)).is_equal(120.0)
+	await _assert_equals_a_full_build(corridor, editor.table())
+
+
+## T-185 follow-up: a patch that keeps the length rebuilds the span's chunks in place, and the vertex count stays a full build's.
+func test_a_patch_in_place_keeps_the_vertex_count_of_a_full_build() -> void:
+	var editor := await _entered_editor(null, null, true)
+	var corridor: LocalCorridor = _main.real_corridor
+	var before := corridor.total_vertex_count()
+	_version = 2
+	_revision = 2
+	var span := {"alignment_id": _DESIGN, "before_start": 40.0, "before_end": 60.0, "after_start": 40.0, "after_end": 60.0, "delta": 0.0}
+	await editor._on_document_changed({"revision": 2, "added": [], "changed": [_DESIGN], "removed": [], "spans": [span], "full": false})
+	assert_int(corridor.builds).append_failure_message("the change was reloaded, not patched").is_equal(1)
+	assert_int(corridor.total_vertex_count()).append_failure_message(
+		"rebuilding chunks 1 and 2 in place changed the vertex count").is_equal(before)
+	await _assert_equals_a_full_build(corridor, editor.table())
 
 
 ## T-174 round 3: a committed edit leaves the view where the user put it. The span patch, and the reload after an undo, give the cameras

@@ -67,6 +67,78 @@ static func chunks_overlapping(chunks: Array, low: float, high: float, after := 
 	return found
 
 
+## The track chunks a span patch fetches (T-174, T-185), from the chunk list `chunks` after the edit, for the span `span` (a `SpanDTO`
+## dictionary): those the span overlaps. When the length changed, also every chunk from the shorter of the old and the new end on,
+## so the last chunk ends at the new end and the chunks a longer alignment gained are built; and, unless the chainage is kept, every
+## chunk from the span's new end on, as the stations after it moved. Sorted.
+static func span_chunks(chunks: Array, span: Dictionary, keep_chainage: bool) -> Array[int]:
+	var low := float(span.get("after_start", span.get("before_start", 0.0)))
+	var after_end := float(span.get("after_end", 0.0))
+	var delta := float(span.get("delta", 0.0))
+	if not changes_length(delta):
+		return chunks_overlapping(chunks, low, after_end)
+	var after := INF if keep_chainage else minf(after_end, float(span.get("before_end", 0.0)))
+	var found := chunks_overlapping(chunks, low, after_end, after)
+	var new_end := -INF
+	for info: Dictionary in chunks:
+		new_end = maxf(new_end, float(info.get("station_end", 0.0)))
+	for index in chunks_overlapping(chunks, minf(new_end, new_end - delta), INF):
+		if not found.has(index):
+			found.append(index)
+	found.sort()
+	return found
+
+
+## The track chunks a span patch leaves to its tail refresh (T-185 round 3): when the length changed and the chainage is kept, every
+## chunk of the chunk list `chunks` after the last one the span `span` overlaps that `fetched` (the chunks the patch rebuilt) leaves
+## out. Their stations moved by the change in length, so they meet their neighbours with a seam until they are rebuilt. Sorted; empty
+## when the length did not change or the chainage is not kept, as [method span_chunks] then names them all.
+static func tail_chunks(chunks: Array, span: Dictionary, keep_chainage: bool, fetched: Array[int]) -> Array[int]:
+	var tail: Array[int] = []
+	if not keep_chainage or not changes_length(float(span.get("delta", 0.0))):
+		return tail
+	var low := float(span.get("after_start", span.get("before_start", 0.0)))
+	var overlapped := chunks_overlapping(chunks, low, float(span.get("after_end", 0.0)))
+	var span_last: int = overlapped.back() if not overlapped.is_empty() else -1
+	for index in chunk_count(chunks):
+		if index > span_last and not fetched.has(index):
+			tail.append(index)
+	return tail
+
+
+## How many chunks the chunk list `chunks` names: one past its largest `chunk_index`, 0 for an empty list.
+static func chunk_count(chunks: Array) -> int:
+	var count := 0
+	for info: Dictionary in chunks:
+		count = maxi(count, int(info.get("chunk_index", -1)) + 1)
+	return count
+
+
+## The chunks `indices` cut into runs for `alignment.track_mesh`'s `chunk_indices` (T-185), in their order, each run's blobs at
+## most `max_bytes` by the counts the chunk list gives (float32 vertices, normals and UVs, int32 indices). A chunk larger than
+## `max_bytes` on its own is a run of its own. One run when they all fit; none for no index.
+static func track_batches(chunks: Array, indices: Array[int], max_bytes: int) -> Array:
+	var bytes := {}
+	for info: Dictionary in chunks:
+		var index := int(info.get("chunk_index", -1))
+		var size := int(info.get("vertex_count", 0)) * (12 + 12 + 8) + int(info.get("index_count", 0)) * 4
+		bytes[index] = int(bytes.get(index, 0)) + size
+	var batches: Array = []
+	var batch: Array = []
+	var held := 0
+	for index in indices:
+		var size := int(bytes.get(index, 0))
+		if not batch.is_empty() and held + size > max_bytes:
+			batches.append(batch)
+			batch = []
+			held = 0
+		batch.append(index)
+		held += size
+	if not batch.is_empty():
+		batches.append(batch)
+	return batches
+
+
 ## Whether a span changes the length, beyond rounding, so the tail moves in station.
 static func changes_length(delta: float) -> bool:
 	return absf(delta) > 1e-9

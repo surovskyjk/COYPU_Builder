@@ -135,6 +135,17 @@ that chunk is `sweep_profile`'s absolute-domain vertex minus `tile_origin`, mapp
 (`domain.crs.vector_to_godot`) and cast to float32. A 250 m chunk therefore has vertex magnitudes under
 ~150 m, where float32 resolves to a fraction of a millimetre — comfortably inside ADR 0004's budget.
 
+**Chunk-local baking (T-185).** `track_mesh_layout(alignment, ...)` takes the same arguments as
+`bake_track_mesh` and returns a `TrackMeshLayout`: the boundaries, the whole station set, each chunk's run of
+it (`first`, `stop`), the tile origins (all middle stations in one `frames` call) and the profiles. It sweeps
+no profile, so each chunk's `vertex_count` (rings × profile points) and `index_count`
+((rings − 1) × profile points × 6) come from the sample grid alone (`TrackMeshLayout.surface_counts`).
+`bake_track_chunks(layout, chunk_indices)` sweeps only the chunks named, and `bake_track_mesh` is
+`bake_track_chunks` over every chunk, so a chunk baked alone is bit-identical to the same chunk of the whole
+bake. `backend/tests/test_track_mesh_chunks.py` proves that against a whole-corridor reference bake written
+out apart from the module, for every chunk of Kralupy, the three synthetic designs of
+`shared/golden/alignment_design.json` and the tram fixture.
+
 ```python
 @dataclass(frozen=True)
 class MeshChunk:
@@ -162,6 +173,7 @@ class AlignmentTrackMeshParams(msgspec.Struct, frozen=True):
     spacing_m: float = 1.0
     chunk_index: int | None = None     # None = all chunks
     metadata_only: bool = False        # True = every chunk's info, no blobs
+    chunk_indices: list[int] | None = None  # several chunks in one reply (T-185); not with chunk_index
 
 class TrackMeshChunkInfo(msgspec.Struct, frozen=True):
     chunk_index: int
@@ -179,8 +191,8 @@ class AlignmentTrackMeshResult(msgspec.Struct, frozen=True):
 
 `chunks` carries one `TrackMeshChunkInfo` per `(chunk_index, surface)` pair actually returned. `gauge_mm`,
 `pivot` and `max_chord_error_m` are not exposed on the wire — the handler always uses the alignment's own
-defaults; only the client-facing knobs (`chunk_length_m`, `spacing_m`, and `chunk_index` for paging) are
-params.
+defaults; only the client-facing knobs (`chunk_length_m`, `spacing_m`, and `chunk_index` or
+`chunk_indices` for paging) are params.
 
 ### Blob naming
 
@@ -193,15 +205,23 @@ way `alignment.frame_table`'s callers can.
 
 `chunk_index` in `AlignmentTrackMeshParams` filters the response to one chunk's three surfaces (still
 `4 × 3 = 12` blobs, not the whole corridor) — this is how a client pages a long alignment without a separate
-streaming protocol, per the roadmap's scope decision. It reduces response *size*; `bake_track_mesh` still
-computes the full corridor internally (baking is not cached across calls — out of scope for this task).
+streaming protocol, per the roadmap's scope decision. `chunk_indices` returns several chunks in one reply,
+ascending and without repeats: an edit's span patch fetches every chunk it changed in one request (T-185). An
+index the alignment does not have is refused with `E_NOT_FOUND`, naming it; `chunk_index` and `chunk_indices`
+together are refused with `E_BAD_PARAMS`. Only the chunks asked for are baked.
+
+The backend keeps the baked chunks and the layouts in a least-recently-used cache per project
+(`coypu_server/track_mesh_cache.py`, at most 64 MiB of chunks and 16 layouts), keyed by the alignment's
+content — the design's content hash for a design, the hash of the stored alignment for an import — and by
+`chunk_length_m`, `spacing_m` and the base point. An edit changes the content, so a chunk baked before it is
+never served after it; an undo finds the chunks the restored design had.
 
 ### Two-step fetch (F18): ask how many chunks there are, then page
 
-`metadata_only: true` bakes the corridor and returns `chunks` for **every**
-`(chunk_index, surface)` pair with **no blobs** — about 36 KB for the 73-chunk, 219-entry Kralupy corridor
-(0.14 s, the same bake cost as any other call) against 24.62 MB with blobs. `chunk_index` is ignored in this
-mode: the answer to "how many chunks, and where?" is always the whole list.
+`metadata_only: true` returns `chunks` for **every** `(chunk_index, surface)` pair with **no blobs** and
+bakes no geometry (only the layout) — about 36 KB for the 73-chunk, 219-entry Kralupy corridor, in a few
+milliseconds, against 24.62 MB with blobs. `chunk_index` and `chunk_indices` are ignored in this mode: the
+answer to "how many chunks, and where?" is always the whole list.
 
 **This is the intended client pattern.** The backend owns how an alignment is split into chunks (today
 `ceil(span / chunk_length_m)`; tomorrow possibly a vertex budget or key-station-aligned cuts). A client must

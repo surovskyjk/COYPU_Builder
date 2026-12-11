@@ -897,6 +897,8 @@ class AlignmentTrackMeshParams(msgspec.Struct, frozen=True):
     spacing_m: float = 1.0
     chunk_index: int | None = None  # None = all chunks
     metadata_only: bool = False  # True = every chunk's info, no blobs (the cheap "how many, and where?")
+    # Several chunks in one reply, in ascending order (T-185); not together with chunk_index
+    chunk_indices: list[int] | None = None
 
 
 class TrackMeshChunkInfo(msgspec.Struct, frozen=True):
@@ -2355,7 +2357,11 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
             "Bake two swept rails plus one default ballast prism for one alignment, chunked and tile-local "
             "(ADR 0004): every vertex is relative to its own chunk's tile_origin, never in absolute "
             "project coordinates. `metadata_only` returns every chunk's info and no blobs, so a client can "
-            "learn the chunk count before paging by `chunk_index`."
+            "learn the chunk count before paging by `chunk_index`; it bakes no geometry. `chunk_indices` "
+            "returns several chunks in one reply, in ascending order without repeats (T-185). An index the "
+            "alignment does not have is refused with E_NOT_FOUND, which names it; `chunk_index` and "
+            "`chunk_indices` together are refused with E_BAD_PARAMS. Baked chunks are kept by the "
+            "alignment's content, so an edit never serves a chunk baked before it."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=False,

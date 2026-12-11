@@ -1303,6 +1303,17 @@ func _drag_in_preset(preset: String, editor: AlignmentEditor, block: Dictionary)
 	var commit_deadline := Time.get_ticks_msec() + int(_DRAG_COMMIT_TIMEOUT_S * 1000.0)
 	while editor.last_commit_ms() == commit_before and Time.get_ticks_msec() < commit_deadline:
 		await get_tree().process_frame
+	# T-185 round 3: the tail refresh after the commit, and the frame times while it runs.
+	var tail_before := editor.last_tail_ms()
+	_frame_ms.clear()
+	_last_frame_usec = 0
+	_recording_frames = true
+	var tail_deadline := Time.get_ticks_msec() + int(_DRAG_COMMIT_TIMEOUT_S * 1000.0)
+	while editor.is_refreshing_tail() and Time.get_ticks_msec() < tail_deadline:
+		await get_tree().process_frame
+	_recording_frames = false
+	var tail_stats := frame_stats(_frame_ms)
+	var tail_ran := editor.last_tail_ms() != tail_before
 	await _frames(20)
 	var committed := editor.last_commit_ms() != commit_before
 	await _shot_png("alignment_drag_%s_after_commit" % preset)
@@ -1315,12 +1326,18 @@ func _drag_in_preset(preset: String, editor: AlignmentEditor, block: Dictionary)
 		"max_previews_ahead": max_ahead, "frames": stats["frames"], "frame_p50_ms": stats["p50_ms"],
 		"frame_p95_ms": stats["p95_ms"], "commit_ms": editor.last_commit_ms() if committed else -1.0,
 		"warning_seen": warning_shot, "tool_max_in_flight": editor.tool().max_in_flight(),
+		"commit_stages_ms": editor.last_commit_stages() if committed else {},
+		"tail_ms": editor.last_tail_ms() if tail_ran else -1.0, "tail_chunks": editor.last_tail_chunks() if tail_ran else 0,
+		"tail_frames": tail_stats["frames"], "tail_frame_p95_ms": tail_stats["p95_ms"], "tail_frame_max_ms": tail_stats["max_ms"],
 	}
 	_record_check("alignment_drag", "alignment_drag_%s_after_commit" % preset, committed and warning_shot, details)
 	print("capture: alignment_drag %s  %d distinct ghost updates (%.1f/s over the drag, %.1f/s over the %.2f s the ghost was normal)  %d replies"
 		% [preset, updates, rate, normal_rate, float(normal_ms) / 1000.0, replies])
 	print("capture: alignment_drag %s  %d distinct ghost updates (%.1f/s)  %d previews, at most %d ahead  p50=%.2f p95=%.2f ms  commit %s ms  warning %s"
 		% [preset, updates, rate, previews, max_ahead, stats["p50_ms"], stats["p95_ms"], str(details["commit_ms"]), str(warning_shot)])
+	print("capture: alignment_drag %s  commit stages (ms from the release) %s" % [preset, JSON.stringify(details["commit_stages_ms"])])
+	print("capture: alignment_drag %s  tail refresh: %d chunks, ended %s ms from the release, %d frames, p95=%.2f max=%.2f ms"
+		% [preset, details["tail_chunks"], str(details["tail_ms"]), tail_stats["frames"], tail_stats["p95_ms"], tail_stats["max_ms"]])
 	if not warning_shot:
 		_errors.append("alignment_drag %s: the drag met no refusal" % preset)
 	if not committed:

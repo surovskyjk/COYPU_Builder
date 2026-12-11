@@ -101,10 +101,21 @@ func populate(
 	if spacing_m > 0.0 and span >= 0.0:
 		count = int(floor(span / spacing_m)) + 1
 
+	var placed := transforms(table, from_station, spacing_m, count, tile_origin)
 	multimesh.instance_count = count
 	for i in count:
-		var station := from_station + float(i) * spacing_m
-		multimesh.set_instance_transform(i, transform_for_station(table, station, tile_origin))
+		multimesh.set_instance_transform(i, placed[i])
+
+
+## The tile-local transforms of `count` sleepers from `from_station`, `spacing_m` apart: [method transform_for_station] at each of
+## their stations, from one bulk [method AlignmentTable.poses] walk (T-185), which a span patch's rebuild of a dozen chunks needs.
+static func transforms(
+	table: AlignmentTable, from_station: float, spacing_m: float, count: int, tile_origin: Vector3
+) -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	for pose in table.poses(from_station, spacing_m, count):
+		out.append(_placed(pose, tile_origin))
+	return out
 
 
 ## One sleeper's tile-local transform at `station`: [method AlignmentTable.sample]'s position/rotation,
@@ -116,9 +127,13 @@ func populate(
 ## function's return value instead of reading transforms back out of a built field.
 static func transform_for_station(table: AlignmentTable, station: float, tile_origin: Vector3) -> Transform3D:
 	var sample := table.sample(station)
-	var basis := Basis(sample.rotation)
-	var local_position := (sample.position - tile_origin) - basis.y * sleeper_drop_m()
-	return Transform3D(basis, local_position)
+	return _placed(Transform3D(Basis(sample.rotation), sample.position), tile_origin)
+
+
+## A sleeper at the frame `pose` (the sampled rotation and position): tile-local, and dropped along the frame's own up axis.
+static func _placed(pose: Transform3D, tile_origin: Vector3) -> Transform3D:
+	var local_position := (pose.origin - tile_origin) - pose.basis.y * sleeper_drop_m()
+	return Transform3D(pose.basis, local_position)
 
 
 ## How far below the rail-head datum a sleeper's centre sits (T-161 G1): its half height plus the rail foot depth, less the lift that keeps

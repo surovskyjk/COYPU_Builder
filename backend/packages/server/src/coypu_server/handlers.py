@@ -123,7 +123,7 @@ from coypu_io_mesh.terrain_tiles import (
     tile_edge,
     tiles_for_coverage,
 )
-from coypu_io_mesh.track import bake_track_mesh
+from coypu_io_mesh.track import TrackMeshLayout, bake_track_chunks, track_mesh_layout
 from coypu_kernel import __version__
 from coypu_kernel.cancel import Cancelled, CancelToken
 from coypu_kernel.crs import BasePoint, ProjectCRS, basis_to_godot, points_to_godot, quaternion_from_matrix
@@ -358,6 +358,7 @@ from coypu_server.session import (
     next_generation,
     report_progress,
 )
+from coypu_server.track_mesh_cache import LayoutKey, design_content_key, layout_key
 
 register_builtin_readers()
 register_vector_readers()
@@ -3374,49 +3375,115 @@ async def handle_alignment_frame_table(session: Session, params: dict[str, Any] 
     return await _offload(session, work)
 
 
+def _track_mesh_source(project: ProjectState, alignment_id: str) -> tuple[Alignment, str | None]:
+    """The alignment `alignment.track_mesh` bakes, and its content key when it is a design's (T-185). An
+    import's key is the hash of its content, taken on the worker thread (None here)."""
+    entry = project.alignments.get(alignment_id)
+    if entry is not None:
+        return entry.alignment, None
+    design = project.designs.get(alignment_id)
+    if design is None:
+        raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown alignment_id '{alignment_id}'")
+    key = design_key(design.design)
+    evaluation = project.evaluations.get(alignment_id, key)
+    if evaluation is None:
+        evaluation = evaluation_of(project.evaluations, alignment_id, design.design)
+    return evaluation.alignment, design_content_key(key)
+
+
+def _requested_chunks(req: AlignmentTrackMeshParams) -> list[int] | None:
+    """The chunk indices a request names, ascending and without repeats; None for every chunk."""
+    if req.chunk_index is not None and req.chunk_indices is not None:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "give chunk_index or chunk_indices, not both")
+    if req.chunk_indices is not None:
+        return sorted(set(req.chunk_indices))
+    if req.chunk_index is not None:
+        return [req.chunk_index]
+    return None
+
+
+def _track_chunk_infos(
+    layout: TrackMeshLayout, base: BasePoint
+) -> tuple[tuple[TrackMeshChunkInfo, ...], ...]:
+    """Every chunk's info, one per surface, from the layout alone: no geometry is baked (T-185)."""
+    origins = points_to_godot(layout.tile_origins, base, dtype=np.float64)
+    infos = []
+    for chunk_index in range(layout.chunk_count):
+        station_start, station_end = layout.station_range(chunk_index)
+        origin = origins[chunk_index]
+        infos.append(
+            tuple(
+                TrackMeshChunkInfo(
+                    chunk_index=chunk_index,
+                    surface=surface,
+                    station_start=station_start,
+                    station_end=station_end,
+                    tile_origin=(float(origin[0]), float(origin[1]), float(origin[2])),
+                    vertex_count=vertex_count,
+                    index_count=index_count,
+                )
+                for surface, vertex_count, index_count in layout.surface_counts(chunk_index)
+            )
+        )
+    return tuple(infos)
+
+
+def _track_chunk_blobs(layout: TrackMeshLayout, chunk_index: int) -> dict[str, np.ndarray]:
+    blobs: dict[str, np.ndarray] = {}
+    for chunk in bake_track_chunks(layout, [chunk_index]):
+        suffix = f"{chunk.chunk_index}_{chunk.surface}"
+        blobs[f"vertices_{suffix}"] = chunk.vertices
+        blobs[f"normals_{suffix}"] = chunk.normals
+        blobs[f"uvs_{suffix}"] = chunk.uvs
+        blobs[f"indices_{suffix}"] = chunk.indices
+    return blobs
+
+
 async def handle_alignment_track_mesh(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     project = _require_project(session)
     req = _convert(params, AlignmentTrackMeshParams)
-    alignment = _alignment_of(project, req.alignment_id)
+    alignment, content_key = _track_mesh_source(project, req.alignment_id)
     if req.chunk_length_m <= 0.0:
         raise ProtocolError(ErrorCode.BAD_PARAMS, f"chunk_length_m must be > 0, got {req.chunk_length_m}")
     if req.spacing_m <= 0.0:
         raise ProtocolError(ErrorCode.BAD_PARAMS, f"spacing_m must be > 0, got {req.spacing_m}")
+    requested = _requested_chunks(req)
     base = project.base_point or BasePoint(0.0, 0.0, 0.0)
+    cache = project.track_meshes
 
     def work() -> HandlerResult:
-        mesh_chunks = bake_track_mesh(alignment, chunk_length_m=req.chunk_length_m, spacing_m=req.spacing_m)
-        if req.chunk_index is not None and not req.metadata_only:
-            mesh_chunks = tuple(c for c in mesh_chunks if c.chunk_index == req.chunk_index)
-            if not mesh_chunks:
-                raise ProtocolError(ErrorCode.NOT_FOUND, f"no chunk with chunk_index {req.chunk_index}")
+        key: LayoutKey = layout_key(
+            content_key or cache.content_key(alignment),
+            req.chunk_length_m,
+            req.spacing_m,
+            (base.easting, base.northing, base.height),
+        )
+
+        def build() -> tuple[TrackMeshLayout, tuple[tuple[TrackMeshChunkInfo, ...], ...]]:
+            layout = track_mesh_layout(alignment, chunk_length_m=req.chunk_length_m, spacing_m=req.spacing_m)
+            return layout, _track_chunk_infos(layout, base)
+
+        layout, infos_by_chunk = cache.layout(key, build)
+        if req.metadata_only or requested is None:
+            chosen = list(range(layout.chunk_count))
+        else:
+            chosen = requested
+            unknown = [index for index in chosen if not 0 <= index < layout.chunk_count]
+            if unknown:
+                named = ", ".join(str(index) for index in unknown)
+                raise ProtocolError(
+                    ErrorCode.NOT_FOUND,
+                    f"no chunk with chunk_index {named}: the alignment has {layout.chunk_count} chunks",
+                )
 
         infos: list[TrackMeshChunkInfo] = []
         blobs: dict[str, np.ndarray] = {}
-        for chunk in mesh_chunks:
-            tile_origin_godot = points_to_godot(chunk.tile_origin[None, :], base, dtype=np.float64)[0]
-            infos.append(
-                TrackMeshChunkInfo(
-                    chunk_index=chunk.chunk_index,
-                    surface=chunk.surface,
-                    station_start=chunk.station_start,
-                    station_end=chunk.station_end,
-                    tile_origin=(
-                        float(tile_origin_godot[0]),
-                        float(tile_origin_godot[1]),
-                        float(tile_origin_godot[2]),
-                    ),
-                    vertex_count=len(chunk.vertices),
-                    index_count=len(chunk.indices),
+        for chunk_index in chosen:
+            infos.extend(infos_by_chunk[chunk_index])
+            if not req.metadata_only:
+                blobs.update(
+                    cache.chunk(key, chunk_index, lambda index=chunk_index: _track_chunk_blobs(layout, index))
                 )
-            )
-            if req.metadata_only:
-                continue
-            suffix = f"{chunk.chunk_index}_{chunk.surface}"
-            blobs[f"vertices_{suffix}"] = chunk.vertices
-            blobs[f"normals_{suffix}"] = chunk.normals
-            blobs[f"uvs_{suffix}"] = chunk.uvs
-            blobs[f"indices_{suffix}"] = chunk.indices
 
         result = AlignmentTrackMeshResult(alignment_id=req.alignment_id, chunks=tuple(infos))
         return msgspec.to_builtins(result), blobs

@@ -850,7 +850,7 @@ Bake a dense, render-ready frame table for one alignment.
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
-Bake two swept rails plus one default ballast prism for one alignment, chunked and tile-local (ADR 0004): every vertex is relative to its own chunk's tile_origin, never in absolute project coordinates. `metadata_only` returns every chunk's info and no blobs, so a client can learn the chunk count before paging by `chunk_index`.
+Bake two swept rails plus one default ballast prism for one alignment, chunked and tile-local (ADR 0004): every vertex is relative to its own chunk's tile_origin, never in absolute project coordinates. `metadata_only` returns every chunk's info and no blobs, so a client can learn the chunk count before paging by `chunk_index`; it bakes no geometry. `chunk_indices` returns several chunks in one reply, in ascending order without repeats (T-185). An index the alignment does not have is refused with E_NOT_FOUND, which names it; `chunk_index` and `chunk_indices` together are refused with E_BAD_PARAMS. Baked chunks are kept by the alignment's content, so an edit never serves a chunk baked before it.
 
 **Params**
 
@@ -861,6 +861,7 @@ Bake two swept rails plus one default ballast prism for one alignment, chunked a
 | `spacing_m` | `float` | `1.0` |
 | `chunk_index` | `int | None` | `None` |
 | `metadata_only` | `bool` | `False` |
+| `chunk_indices` | `list[int] | None` | `None` |
 
 **Result**
 

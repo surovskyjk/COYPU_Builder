@@ -9,7 +9,20 @@ extends Node
 ## Keys (Esc, Delete) are read here, on the root tree, so they reach the editor before the shell. Mouse presses are read by the
 ## handles, which are in the 3D view's tree.
 
+## Emitted when the track chunks of a span patch are in ([method _run_track_job]).
+signal track_job_done
+## Emitted when a tail refresh has rebuilt its last chunk ([method _refresh_tail]); not when it was superseded.
+signal tail_refresh_done
+
 const SPACING_M := 1.0
+## The most blob bytes one `alignment.track_mesh` reply of a span patch carries: half the socket's 16 MiB inbound buffer (F17).
+const TRACK_PAGE_BYTES := 8 * 1024 * 1024
+## The most blob bytes one reply of a tail refresh carries (T-185 round 3): a few chunks, so that decoding a reply does not stall a frame
+## the way an 8 MiB one does (about 45 ms).
+const TAIL_PAGE_BYTES := 1024 * 1024
+## The most time a tail refresh spends rebuilding chunks in one frame before it waits for the next (T-185 round 3): a chunk takes about
+## 3 ms to build, so a frame builds one or two.
+const TAIL_FRAME_BUDGET_USEC := 4000
 
 var _main: Node
 var _world: SubViewport
@@ -33,10 +46,21 @@ var _keep := true
 var _applied_revision := -1
 var _commit_started_usec := -1
 var _last_commit_ms := -1.0
+var _commit_stages: Dictionary = {}
+var _last_commit_stages: Dictionary = {}
 var _last_polyline := PackedVector3Array()
 var _ghost_updates := 0
 var _patching := false
 var _patch_again := false
+var _track_job_busy := false
+var _track_job_pages: Variant = null
+var _track_job_chunk_count := -1
+var _track_job_chunks: Array = []
+var _track_job_fetched: Array[int] = []
+var _tail_generation := 0
+var _tail_busy := false
+var _last_tail_ms := -1.0
+var _last_tail_chunks := 0
 var _pending_change: Dictionary = {}
 var _hovering := -1
 var _draw := DrawDesignTool.new()
@@ -144,6 +168,34 @@ func last_commit_ms() -> float:
 	return _last_commit_ms
 
 
+## The stages of the last commit, each the milliseconds from the release to its end (T-185): `document_changed`, `design_get`,
+## `frame_table`, `corridor` and `handles`, and beside the design and the frame table, `chunk_list` and `track_pages`. The section's
+## refresh runs from `handles` to [method last_commit_ms].
+func last_commit_stages() -> Dictionary:
+	return _last_commit_stages
+
+
+func _mark_stage(stage: String) -> void:
+	if _commit_started_usec >= 0:
+		_commit_stages[stage] = float(Time.get_ticks_usec() - _commit_started_usec) / 1000.0
+
+
+## Whether a tail refresh is running: the chunks between a span patch's span and its new last chunk, rebuilt after the commit when
+## the length changed and the chainage is kept ([method _refresh_tail]).
+func is_refreshing_tail() -> bool:
+	return _tail_busy
+
+
+## The milliseconds from the last committed drag's release to the end of its tail refresh; -1 before one ended.
+func last_tail_ms() -> float:
+	return _last_tail_ms
+
+
+## How many chunks the last tail refresh that ended rebuilt.
+func last_tail_chunks() -> int:
+	return _last_tail_chunks
+
+
 ## Whether a change of the document is still being brought into the view (a span patch or a reload).
 func is_patching() -> bool:
 	return _patching
@@ -161,6 +213,7 @@ func enter(design_id: String) -> bool:
 		return false
 	if _active:
 		leave()
+	_supersede_tail()
 	var session := DesignSession.new(design_id)
 	if not await session.refresh(_request):
 		EventBus.status_message.emit(tr("The design could not be read."))
@@ -193,6 +246,7 @@ func leave() -> void:
 		return
 	if _tool.is_active():
 		_cancel_drag()
+	_supersede_tail()
 	_active = false
 	_handles.visible = false
 	_handles.end_press()
@@ -475,6 +529,7 @@ func _on_document_changed(change: Dictionary) -> void:
 	if (change.get("removed", []) as Array).has(_design_id):
 		leave()
 		return
+	_supersede_tail()
 	_pending_change = change
 	if _patching:
 		_patch_again = true
@@ -497,29 +552,46 @@ func _run_patch() -> void:
 ## Coroutine. Brings the session, the frame table and the track to a change the backend made: a span patch when the change names
 ## one span of this design, and a full reload otherwise (an undo or a redo, which the backend describes without spans).
 func _apply_change(change: Dictionary) -> void:
-	if _session == null or not _active or not await _session.refresh(_request) or not _active:
-		return
-	var revision := int(change.get("revision", _applied_revision))
+	_mark_stage("document_changed")
 	var spans := _spans_of(change)
+	var span_patch := spans.size() == 1 and not bool(change.get("full", false)) and _session != null and _active
+	if span_patch:
+		_run_track_job(spans[0])
+	if _session == null or not _active or not await _session.refresh(_request) or not _active:
+		if span_patch:
+			await _track_job_result()
+		return
+	_mark_stage("design_get")
+	var revision := int(change.get("revision", _applied_revision))
 	var patched := false
-	if spans.size() == 1 and not bool(change.get("full", false)):
+	var tail: Array[int] = []
+	if span_patch:
 		patched = await _patch_span(spans[0])
+		if patched:
+			tail = DesignPatch.tail_chunks(_track_job_chunks, spans[0], _keep, _track_job_fetched)
 	if not patched and _active:
 		patched = await _reload_all()
 	if not patched or not _active:
 		return
 	_applied_revision = revision
 	_handles.rebuild(_session, _table)
+	_mark_stage("handles")
 	_refresh_section()
+	_mark_stage("section")
+	var released_usec := _commit_started_usec
 	if _commit_started_usec >= 0:
 		_last_commit_ms = float(Time.get_ticks_usec() - _commit_started_usec) / 1000.0
+		_last_commit_stages = _commit_stages.duplicate()
 		_commit_started_usec = -1
 		_ghost.hide_ghost()
+	if not tail.is_empty():
+		_refresh_tail(_track_job_chunks, tail, _table, released_usec)
 
 
 ## Coroutine. Patches the span `span` (a `SpanDTO` dictionary) into the frame table and refetches the track chunks it touches (ADR
 ## 0013 §7). The frame table is fetched for the span only, and for the tail too when the length changed, so the patched table
-## equals a full fetch.
+## equals a full fetch. The track chunks were asked for when the change arrived ([method _run_track_job]); their replies are
+## awaited here, after the frame table.
 func _patch_span(span: Dictionary) -> bool:
 	var low := float(span.get("after_start", span.get("before_start", 0.0)))
 	var before_end := float(span.get("before_end", 0.0))
@@ -531,24 +603,139 @@ func _patch_span(span: Dictionary) -> bool:
 		params["station_to"] = after_end
 	var fresh: IpcEnvelope = await _request.call("alignment.frame_table", params)
 	if fresh == null or fresh.type != "res" or _frames == null:
+		await _track_job_result()
 		return false
+	_mark_stage("frame_table")
 	var patched := DesignPatch.splice(_frames, fresh, low, before_end, keep_tail)
 	_frames = patched
 	_table = AlignmentTable.from_envelope(patched)
-	var after := INF
-	if not keep_tail and not _keep:
-		after = before_end
-	var chunks: Array = await Session.fetch_track_mesh_chunks(_design_id)
-	var pages: Array = []
-	for index in DesignPatch.chunks_overlapping(chunks, low, after_end, after):
-		var page := await Session.fetch_track_mesh(_design_id, index)
-		if page == null:
-			return false
-		pages.append(page)
+	var pages: Variant = await _track_job_result()
+	if pages == null:
+		return false
 	var corridor: Object = _main.corridor()
-	corridor.rebuild_chunks(_table, pages)
+	corridor.rebuild_chunks(_table, pages, _track_job_chunk_count)
+	_mark_stage("corridor")
 	_main.camera_manager().update_table(_table)
 	return true
+
+
+## Coroutine, started without `await` when a change names one span (T-185): fetches the track chunks the span changed while the
+## design and the frame table are fetched, so the track's round trips run beside theirs. [method _track_job_result] gives the
+## replies, and `_track_job_chunk_count` the chunk count after the change. Which chunks: [method DesignPatch.span_chunks].
+func _run_track_job(span: Dictionary) -> void:
+	_track_job_busy = true
+	_track_job_pages = null
+	_track_job_chunk_count = -1
+	_track_job_chunks = []
+	_track_job_fetched = []
+	_track_job_pages = await _span_track_pages(span)
+	_track_job_busy = false
+	track_job_done.emit()
+
+
+## Coroutine. The replies of the last [method _run_track_job], once they are in; null when it failed or none ran.
+func _track_job_result() -> Variant:
+	if _track_job_busy:
+		await track_job_done
+	return _track_job_pages
+
+
+## Coroutine. The `alignment.track_mesh` replies that carry the track chunks the span `span` changed (T-185): the chunk list, then
+## the chunks [method DesignPatch.span_chunks] names by `chunk_indices`, in one request unless they outgrow
+## [constant TRACK_PAGE_BYTES]. The chunk list is the backend's, so the client never counts chunks itself (F18); its count is kept in
+## `_track_job_chunk_count`. An array of replies, empty when the span touches no chunk; null when a request fails.
+func _span_track_pages(span: Dictionary) -> Variant:
+	var params := {
+		"alignment_id": _design_id, "chunk_length_m": TrackCorridor.CHUNK_LENGTH_M, "spacing_m": TrackCorridor.FRAME_SPACING_M,
+	}
+	var listing := params.duplicate()
+	listing["metadata_only"] = true
+	var listed: IpcEnvelope = await _request.call("alignment.track_mesh", listing)
+	if listed == null or listed.type != "res":
+		return null
+	_mark_stage("chunk_list")
+	var chunks: Array = listed.result.get("chunks", [])
+	_track_job_chunk_count = DesignPatch.chunk_count(chunks)
+	_track_job_chunks = chunks
+	_track_job_fetched = DesignPatch.span_chunks(chunks, span, _keep)
+	var pages: Array = []
+	for batch: Array in DesignPatch.track_batches(chunks, _track_job_fetched, TRACK_PAGE_BYTES):
+		var request := params.duplicate()
+		request["chunk_indices"] = batch
+		var page: IpcEnvelope = await _request.call("alignment.track_mesh", request)
+		if page == null or page.type != "res":
+			return null
+		pages.append(page)
+	_mark_stage("track_pages")
+	return pages
+
+
+## Coroutine, started without `await` once a span patch has committed (T-185 round 3): rebuilds the chunks `indices` of the chunk
+## list `chunks` against `table`. These are the chunks between the span and the new last chunk when the length changed and the
+## chainage is kept: their stations moved, so until they are rebuilt each meets its rebuilt neighbours with a gap or an overlap of the
+## change in length. They are asked for in `alignment.track_mesh` requests of at most [constant TAIL_PAGE_BYTES], sent one after
+## another while the replies already in are applied ([method _fetch_tail_pages]). A reply is applied from the frame after it arrived,
+## chunk by chunk, for at most [constant TAIL_FRAME_BUDGET_USEC] in a frame. A newer change, a reload or leaving edit mode supersedes
+## the refresh ([method _supersede_tail]); a superseded refresh applies nothing more. `released_usec` is the committed drag's release,
+## or -1.
+func _refresh_tail(chunks: Array, indices: Array[int], table: AlignmentTable, released_usec: int) -> void:
+	_tail_generation += 1
+	var generation := _tail_generation
+	_tail_busy = true
+	var batches := DesignPatch.track_batches(chunks, indices, TAIL_PAGE_BYTES)
+	var pages: Array = []
+	_fetch_tail_pages(batches, pages, generation)
+	for b in batches.size():
+		while pages.size() <= b:
+			await get_tree().process_frame
+			if _tail_superseded(generation):
+				return
+		var page: IpcEnvelope = pages[b]
+		if page == null or page.type != "res":
+			break
+		var frame_start := Time.get_ticks_usec()
+		for chunk_index: int in batches[b]:
+			if Time.get_ticks_usec() - frame_start >= TAIL_FRAME_BUDGET_USEC:
+				await get_tree().process_frame
+				if _tail_superseded(generation):
+					return
+				frame_start = Time.get_ticks_usec()
+			_main.corridor().rebuild_chunk(table, page, chunk_index)
+	if _tail_superseded(generation):
+		return
+	_tail_busy = false
+	_last_tail_chunks = indices.size()
+	if released_usec >= 0:
+		_last_tail_ms = float(Time.get_ticks_usec() - released_usec) / 1000.0
+	tail_refresh_done.emit()
+
+
+## Coroutine, started without `await` by [method _refresh_tail]: sends the requests of `batches` one after another and appends each
+## reply to `pages`, null for none; it stops at a failed reply, and when the refresh of `generation` is superseded.
+func _fetch_tail_pages(batches: Array, pages: Array, generation: int) -> void:
+	var params := {
+		"alignment_id": _design_id, "chunk_length_m": TrackCorridor.CHUNK_LENGTH_M, "spacing_m": TrackCorridor.FRAME_SPACING_M,
+	}
+	for batch: Array in batches:
+		var request := params.duplicate()
+		request["chunk_indices"] = batch
+		var page: IpcEnvelope = await _request.call("alignment.track_mesh", request)
+		if _tail_superseded(generation):
+			return
+		pages.append(page)
+		if page == null or page.type != "res":
+			return
+
+
+## Whether the tail refresh of `generation` was superseded since it started.
+func _tail_superseded(generation: int) -> bool:
+	return generation != _tail_generation
+
+
+## Ends the running tail refresh, if any: a newer change of the design, a reload or leaving edit mode makes its chunks stale.
+func _supersede_tail() -> void:
+	_tail_generation += 1
+	_tail_busy = false
 
 
 ## Coroutine. Reads the whole frame table again and builds the track for it: the fallback when a change names no span.
@@ -577,6 +764,7 @@ func _show_design_track(bind: bool = true) -> void:
 ## sentence; a success is patched when its `document.changed` arrives.
 func _commit_drag() -> void:
 	_commit_started_usec = Time.get_ticks_usec()
+	_commit_stages = {}
 	var envelope := await _tool.release()
 	_handles.end_press()
 	_card.hide_card()
