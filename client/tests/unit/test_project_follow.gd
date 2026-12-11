@@ -165,7 +165,7 @@ func _event(result: Dictionary) -> IpcEnvelope:
 
 
 func _state(project_id: String, by_you: bool, revision: int) -> Dictionary:
-	return {"project_id": project_id, "name": "Kralupy", "path": null, "dirty": true, "revision": revision, "by_you": by_you}
+	return {"project_id": project_id, "name": "Kralupy", "path": null, "dirty": true, "session_revision": revision, "by_you": by_you}
 
 
 func test_a_change_of_this_app_moves_only_the_title_and_the_flag() -> void:
@@ -452,6 +452,49 @@ func test_the_shell_reloads_once_when_joined_changes_name_another_project() -> v
 
 
 # --- F72: a save is not a replacement; the epoch tells a replacement from a save ---------------------------------
+
+
+## T-166 B1: a `document.changed` event moves the revision and reads the mirror again, quietly: an undo or redo has its own note.
+func test_a_document_changed_event_moves_the_revision_and_reads_the_mirror_without_a_note() -> void:
+	var gets := _project_gets
+	Backend.document_changed.emit({"revision": 7, "added": [], "changed": ["a1"], "removed": [], "sources": [], "full": false})
+	await _settle()
+	assert_int(Session.document_revision()).is_equal(7)
+	assert_int(_project_gets).is_equal(gets + 1)
+	assert_bool(_statuses.has("An assistant changed the project.")).is_false()
+
+
+## T-166 B1: a change another connection made still says so: the assistant's note follows its `document.changed` event.
+func test_a_change_of_another_connection_keeps_its_note_after_the_document_changed_event() -> void:
+	_project_result = _project("p-1", ["a1"])  # the mirror's read answers for the project the session holds
+	Backend.document_changed.emit({"revision": 8, "added": [], "changed": ["a1"], "removed": [], "sources": ["s1"], "full": false})
+	Backend.event_received.emit(_event(_state("p-1", false, 8)))
+	await _settle()
+	assert_int(Session.document_revision()).is_equal(8)
+	assert_bool(_statuses.has("An assistant changed the project.")).is_true()
+
+
+## T-166 B1 (decision 1): this connection's own change that moves the base point does not switch the project: its reply updated the scene.
+func test_an_own_change_that_moves_the_base_point_does_not_switch_the_project() -> void:
+	_project_result = _moved_base_point_project()
+	Backend.document_changed.emit({"revision": 9, "added": [], "changed": ["a1"], "removed": [], "sources": [], "full": false, "own": true})
+	await _settle()
+	assert_int(_count("switched")).is_equal(0)
+	assert_int(Session.document_revision()).is_equal(9)
+
+
+## T-166 B1 (decision 1): a change another connection made that moves the base point is a switch to the project, as before.
+func test_another_connections_change_that_moves_the_base_point_switches_the_project() -> void:
+	_project_result = _moved_base_point_project()
+	Backend.document_changed.emit({"revision": 9, "added": [], "changed": ["a1"], "removed": [], "sources": [], "full": false, "own": false})
+	await _settle()
+	assert_int(_count("switched")).is_equal(1)
+
+
+func _moved_base_point_project() -> Dictionary:
+	var moved := _project("p-1", ["a1"])
+	moved["base_point"] = {"easting": 1000.0, "northing": 2000.0, "height": 0.0}
+	return moved
 
 
 func _project_at(project_id: String, epoch: int, alignment_ids: Array, path: Variant = null) -> Dictionary:

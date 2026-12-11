@@ -24,7 +24,7 @@ import sqlite3
 import tempfile
 import time
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
@@ -81,18 +81,28 @@ REPORT_COUNT_MAX = 10**9  # the largest count a stored change report may hold (F
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 ClipRegion = CorridorClip | BBoxClip
 
-SCHEMA: tuple[str, ...] = (
+REQUIRED_TABLES_V2 = ("variant", "history", "stage", "wbs", "ifc_map", "definition")  # schema 2 (ADR 0014 §4)
+_PROJECT_TABLE = (
     "CREATE TABLE project ("
     " id TEXT NOT NULL, name TEXT NOT NULL, schema_version INTEGER NOT NULL, app TEXT NOT NULL,"
     " tool_version TEXT NOT NULL, crs TEXT, base_point TEXT, created_at TEXT NOT NULL,"
-    " saved_at TEXT NOT NULL)",
-    "CREATE TABLE entity ( id TEXT PRIMARY KEY, kind TEXT NOT NULL, parent TEXT, data TEXT NOT NULL)",
+    " saved_at TEXT NOT NULL, " + ", ".join(migrations.PROJECT_COLUMNS) + ")"
+)
+_ENTITY_TABLE = (
+    "CREATE TABLE entity ( id TEXT PRIMARY KEY, kind TEXT NOT NULL, parent TEXT, data TEXT NOT NULL, "
+    + ", ".join(migrations.ENTITY_COLUMNS)
+    + ")"
+)
+SCHEMA: tuple[str, ...] = (
+    _PROJECT_TABLE,
+    _ENTITY_TABLE,
     "CREATE TABLE blob ( id TEXT PRIMARY KEY, dtype TEXT NOT NULL, shape TEXT NOT NULL, data BLOB NOT NULL)",
     "CREATE TABLE source_dataset (id TEXT PRIMARY KEY, data TEXT NOT NULL)",
     "CREATE TABLE source_file ("
     " source_id TEXT NOT NULL, ordinal INTEGER NOT NULL, name TEXT NOT NULL, sha256 TEXT NOT NULL,"
     " size INTEGER NOT NULL, data BLOB NOT NULL, companion_of INTEGER NULL,"
     " PRIMARY KEY (source_id, ordinal))",
+    *migrations.NEW_TABLES,
 )
 
 
@@ -138,9 +148,35 @@ class StoredSource:
 
 
 @dataclass(frozen=True)
+class VariantRecord:
+    """One row of the `variant` table (ADR 0014 §4). Exactly one variant of a project is preferred."""
+
+    id: str
+    name: str
+    preferred: bool
+    parent_id: str | None
+    created: str
+    note: str
+
+
+def base_variant(project_id: str, created: str) -> VariantRecord:
+    """The Base variant of a project: the preferred one, written when a project has no other variant."""
+    return VariantRecord(
+        id=migrations.base_variant_id(project_id),
+        name=migrations.BASE_VARIANT_NAME,
+        preferred=True,
+        parent_id=None,
+        created=created,
+        note="",
+    )
+
+
+@dataclass(frozen=True)
 class ProjectDocument:
     """A project as the file holds it: plain domain values, keyed by their ids. `overrides` are the object
-    overrides by object GUID; `override_warnings` name the rows that were dropped on read (T-156)."""
+    overrides by object GUID; `override_warnings` name the rows that were dropped on read (T-156).
+    `variants` is empty for a project with no variant of its own: the file then holds the Base variant alone.
+    `revision` and `history_cursor` are the schema-2 counters of the project row (ADR 0014 §4)."""
 
     project_id: str
     name: str
@@ -156,6 +192,9 @@ class ProjectDocument:
     overrides: dict[str, ObjectOverride] = field(default_factory=dict)
     override_warnings: tuple[str, ...] = ()
     report_warnings: tuple[str, ...] = ()  # the stored change reports the reader dropped (F8)
+    variants: tuple[VariantRecord, ...] = ()
+    revision: int = 0
+    history_cursor: int = 0
 
 
 def now_iso() -> str:
@@ -184,29 +223,61 @@ def _names_only(dataset: SourceDataset) -> SourceDataset:
     return replace(dataset, origin=FileOrigin(paths=names, sha256=origin.sha256))
 
 
-def _entity_row(
-    conn: sqlite3.Connection,
+RowImage = tuple[str, tuple[str, ...], tuple[Any, ...]]
+"""One row as a file holds it: its table, its column names and its values, in the same order (T-166 B1)."""
+
+
+def _image(table: str, row: dict[str, Any]) -> RowImage:
+    return table, tuple(row), tuple(row.values())
+
+
+def emit_rows(conn: sqlite3.Connection, images: Iterable[RowImage]) -> None:
+    """Insert each row image into `conn`, in order."""
+    for table, columns, values in images:
+        placeholders = ", ".join("?" for _ in columns)
+        _insert(
+            conn,
+            f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({placeholders})",
+            values,
+        )
+
+
+def _entity_images(
     row_id: str,
     kind: str,
     parent: str | None,
     data: Any,
     blobs: dict[str, np.ndarray],
-) -> None:
-    _insert(
-        conn,
-        "INSERT INTO entity (id, kind, parent, data) VALUES (?, ?, ?, ?)",
-        (row_id, kind, parent, json.dumps(data, ensure_ascii=False)),
-    )
-    for blob_id, arr in blobs.items():
-        _insert(
-            conn,
-            "INSERT INTO blob (id, dtype, shape, data) VALUES (?, ?, ?, ?)",
-            (blob_id, arr.dtype.str, json.dumps(list(arr.shape)), arr.tobytes()),
+) -> list[RowImage]:
+    images = [
+        _image(
+            "entity",
+            {"id": row_id, "kind": kind, "parent": parent, "data": json.dumps(data, ensure_ascii=False)},
         )
+    ]
+    for blob_id, arr in blobs.items():
+        images.append(
+            _image(
+                "blob",
+                {
+                    "id": blob_id,
+                    "dtype": arr.dtype.str,
+                    "shape": json.dumps(list(arr.shape)),
+                    "data": arr.tobytes(),
+                },
+            )
+        )
+    return images
 
 
 def _insert_file(
-    conn: sqlite3.Connection, source_id: str, ordinal: int, file: StoredFile, *, as_read: bool = False
+    conn: sqlite3.Connection,
+    source_id: str,
+    ordinal: int,
+    file: StoredFile,
+    *,
+    as_read: bool = False,
+    working: bool = False,
 ) -> None:
     """One embedded file, streamed from its working copy into the row's blob (A2 decision 4).
 
@@ -217,13 +288,25 @@ def _insert_file(
     if file.path is None:
         raise ProjectFileError(f"'{file.name}' has no working copy to save")
     limit = project_store.oversize(file.name, (file,))
-    if limit is not None:
+    if limit is not None and not working:
         raise ProjectFileError(f"could not save: {limit}")
+    # A working copy keeps an oversize file's row without its bytes: the save refuses that file before any
+    # write (`handlers._refuse_oversize`), so the bytes are never published (T-166 B1).
     cursor = conn.execute(
         "INSERT INTO source_file (source_id, ordinal, name, sha256, size, data, companion_of)"
         " VALUES (?, ?, ?, ?, ?, zeroblob(?), ?)",
-        (source_id, ordinal, file.name, file.sha256, file.size, file.size, file.companion_of),
+        (
+            source_id,
+            ordinal,
+            file.name,
+            file.sha256,
+            file.size,
+            0 if limit is not None else file.size,
+            file.companion_of,
+        ),
     )
+    if limit is not None:
+        return
     digest = hashlib.sha256()
     written = 0
     with conn.blobopen("source_file", "data", cursor.lastrowid) as blob:
@@ -371,81 +454,137 @@ def _snapshot_bodies(
     return tuple(files)
 
 
-def _insert_rows(conn: sqlite3.Connection, document: ProjectDocument, saved_at: str) -> None:
-    if len(document.sources) > MAX_SOURCES:  # refused before any row is written (re-review item 3)
-        raise ProjectFileError(f"could not save: a project file holds at most {MAX_SOURCES} sources")
+def _count(value: object, name: str) -> int:
+    if type(value) is not int or value < 0:
+        raise ProjectFileError(f"could not save: the {name} must be a whole number of at least 0")
+    return value
+
+
+def variant_images(document: ProjectDocument) -> list[RowImage]:
+    """The variant rows. A project with none of its own holds the Base variant alone (ADR 0014 §4)."""
+    variants = document.variants or (base_variant(document.project_id, document.created_at),)
+    if sum(1 for variant in variants if variant.preferred) != 1:
+        raise ProjectFileError("could not save: exactly one variant must be preferred")
+    return [
+        _image(
+            "variant",
+            {
+                "id": variant.id,
+                "name": variant.name,
+                "preferred": 1 if variant.preferred else 0,
+                "parent_id": variant.parent_id,
+                "created": variant.created,
+                "note": variant.note,
+            },
+        )
+        for variant in variants
+    ]
+
+
+def project_image(document: ProjectDocument, saved_at: str) -> RowImage:
+    """The one `project` row: identity, the base point, the saved time and the schema-2 counters."""
     base = document.base_point
     base_json = (
         None if base is None else {"easting": base.easting, "northing": base.northing, "height": base.height}
     )
-    _insert(
-        conn,
-        "INSERT INTO project (id, name, schema_version, app, tool_version, crs, base_point, created_at,"
-        " saved_at)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        (
-            document.project_id,
-            document.name,
-            migrations.CURRENT_SCHEMA_VERSION,
-            APP_ID,
-            __version__,
-            _crs_text(document.crs),
-            None if base_json is None else json.dumps(base_json),
-            document.created_at,
-            saved_at,
-        ),
+    return _image(
+        "project",
+        {
+            "id": document.project_id,
+            "name": document.name,
+            "schema_version": migrations.CURRENT_SCHEMA_VERSION,
+            "app": APP_ID,
+            "tool_version": __version__,
+            "crs": _crs_text(document.crs),
+            "base_point": None if base_json is None else json.dumps(base_json),
+            "created_at": document.created_at,
+            "saved_at": saved_at,
+            "revision": _count(document.revision, "revision"),
+            "history_cursor": _count(document.history_cursor, "history_cursor"),
+        },
     )
+
+
+def alignment_images(alignment_id: str, stored: StoredAlignment) -> list[RowImage]:
+    encoded, blobs = codec.encode(stored.alignment, prefix=f"{alignment_id}/")
+    data = {
+        "alignment": encoded,
+        "warnings": list(stored.warnings),
+        "profile_idealised": stored.profile_idealised,
+    }
+    return _entity_images(alignment_id, "alignment", None, data, blobs)
+
+
+def run_images(run_id: str, stored: StoredRun) -> list[RowImage]:
+    encoded, blobs = codec.encode(stored.run, prefix=f"{run_id}/")
+    data = {"run": encoded, "source": stored.source, "trainset_id": stored.trainset_id}
+    return _entity_images(run_id, "run", stored.alignment_id, data, blobs)
+
+
+def trainset_images(trainset_id: str, trainset: Trainset) -> list[RowImage]:
+    encoded, blobs = codec.encode(trainset, prefix=f"{trainset_id}/")
+    return _entity_images(trainset_id, "trainset", None, encoded, blobs)
+
+
+def stops_images(stops: tuple[Stop, ...]) -> list[RowImage]:
+    encoded_stops, stop_blobs = codec.encode(stops, prefix=f"{STOPS_ROW_ID}/")
+    return _entity_images(STOPS_ROW_ID, "stops", None, encoded_stops, stop_blobs)
+
+
+def source_images(source_id: str, stored: StoredSource) -> list[RowImage]:
+    """The `source_dataset` row of one source: its record, settings, clip, report and flags. Its embedded
+    files
+    are not in it: they are written by `_insert_file`, one row each."""
+    dataset_value, resolution = _storable_numbers(_names_only(stored.dataset), stored.resolution_m)
+    _check_storable_source(source_id, dataset_value, stored)
+    dataset, dataset_blobs = codec.encode(dataset_value, prefix=f"{source_id}/")
+    clip, clip_blobs = codec.encode(dataset_value.settings.clip, prefix=f"{source_id}/clip/")
+    changes, changes_blobs = codec.encode(_storable_report(stored.changes), prefix=f"{source_id}/changes/")
+    if dataset_blobs or clip_blobs or changes_blobs:
+        raise TypeError("a source record holds no arrays")
+    data = {
+        "dataset": dataset,
+        "warnings": list(stored.warnings),
+        "resolution_m": resolution,
+        "shown": stored.shown,
+    }
+    data["clip"] = clip
+    data["changes"] = changes
+    # advisory (fix round 5): a time the reader would not accept is written as null, never refused
+    kept = stored.fetched_at if stored.fetched_at is not None and _fetched_at_ok(stored.fetched_at) else None
+    data["fetched_at"] = kept  # a file from before T-156 A2 has no key: no time
+    return [_image("source_dataset", {"id": source_id, "data": json.dumps(data, ensure_ascii=False)})]
+
+
+def override_images(object_id: str, override: ObjectOverride) -> list[RowImage]:
+    data = {"hidden": override.hidden, "height_m": override.height_m, "note": override.note}
+    return _entity_images(object_id, OVERRIDE_KIND, override.source_id, data, {})
+
+
+def _insert_rows(
+    conn: sqlite3.Connection, document: ProjectDocument, saved_at: str, *, working: bool = False
+) -> None:
+    """The rows of `document`. A save's rows are refused before any is written when the file cannot hold them
+    (the source count and the file sizes, re-review item 3); a working copy takes them all, and the save
+    refuses them instead (`handlers._refuse_oversize`)."""
+    if not working and len(document.sources) > MAX_SOURCES:
+        raise ProjectFileError(f"could not save: a project file holds at most {MAX_SOURCES} sources")
+    emit_rows(conn, [project_image(document, saved_at)])
+    emit_rows(conn, variant_images(document))
     for alignment_id, stored in document.alignments.items():
-        encoded, blobs = codec.encode(stored.alignment, prefix=f"{alignment_id}/")
-        data = {
-            "alignment": encoded,
-            "warnings": list(stored.warnings),
-            "profile_idealised": stored.profile_idealised,
-        }
-        _entity_row(conn, alignment_id, "alignment", None, data, blobs)
+        emit_rows(conn, alignment_images(alignment_id, stored))
     for run_id, stored in document.runs.items():
-        encoded, blobs = codec.encode(stored.run, prefix=f"{run_id}/")
-        data = {"run": encoded, "source": stored.source, "trainset_id": stored.trainset_id}
-        _entity_row(conn, run_id, "run", stored.alignment_id, data, blobs)
+        emit_rows(conn, run_images(run_id, stored))
     for trainset_id, trainset in document.trainsets.items():
-        encoded, blobs = codec.encode(trainset, prefix=f"{trainset_id}/")
-        _entity_row(conn, trainset_id, "trainset", None, encoded, blobs)
-    encoded_stops, stop_blobs = codec.encode(document.stops, prefix=f"{STOPS_ROW_ID}/")
-    _entity_row(conn, STOPS_ROW_ID, "stops", None, encoded_stops, stop_blobs)
+        emit_rows(conn, trainset_images(trainset_id, trainset))
+    emit_rows(conn, stops_images(document.stops))
     for source_id, stored in document.sources.items():
-        dataset_value, resolution = _storable_numbers(_names_only(stored.dataset), stored.resolution_m)
-        _check_storable_source(source_id, dataset_value, stored)
-        dataset, dataset_blobs = codec.encode(dataset_value, prefix=f"{source_id}/")
-        clip, clip_blobs = codec.encode(dataset_value.settings.clip, prefix=f"{source_id}/clip/")
-        changes, changes_blobs = codec.encode(
-            _storable_report(stored.changes), prefix=f"{source_id}/changes/"
-        )
-        if dataset_blobs or clip_blobs or changes_blobs:
-            raise TypeError("a source record holds no arrays")
-        data = {
-            "dataset": dataset,
-            "warnings": list(stored.warnings),
-            "resolution_m": resolution,
-            "shown": stored.shown,
-        }
-        data["clip"] = clip
-        data["changes"] = changes
-        # advisory (fix round 5): a time the reader would not accept is written as null, never refused
-        kept = (
-            stored.fetched_at if stored.fetched_at is not None and _fetched_at_ok(stored.fetched_at) else None
-        )
-        data["fetched_at"] = kept  # a file from before T-156 A2 has no key: no time
-        _insert(
-            conn,
-            "INSERT INTO source_dataset (id, data) VALUES (?, ?)",
-            (source_id, json.dumps(data, ensure_ascii=False)),
-        )
+        emit_rows(conn, source_images(source_id, stored))
         as_read = stored.as_read and isinstance(stored.dataset.origin, ProviderOrigin)
         for ordinal, file in enumerate(stored.files):
-            _insert_file(conn, source_id, ordinal, file, as_read=as_read)
+            _insert_file(conn, source_id, ordinal, file, as_read=as_read, working=working)
     for object_id, override in document.overrides.items():
-        data = {"hidden": override.hidden, "height_m": override.height_m, "note": override.note}
-        _entity_row(conn, object_id, OVERRIDE_KIND, override.source_id, data, {})
+        emit_rows(conn, override_images(object_id, override))
 
 
 def _write_database(target: Path, document: ProjectDocument, saved_at: str) -> None:
@@ -466,7 +605,12 @@ def _write_database(target: Path, document: ProjectDocument, saved_at: str) -> N
 
 
 def _remove_leftovers(temporary: Path) -> None:
-    for leftover in (temporary, temporary.with_name(temporary.name + "-journal")):
+    for leftover in (
+        temporary,
+        temporary.with_name(temporary.name + "-journal"),
+        temporary.with_name(temporary.name + "-wal"),
+        temporary.with_name(temporary.name + "-shm"),
+    ):
         try:
             leftover.unlink(missing_ok=True)
         except OSError:
@@ -507,7 +651,7 @@ def write_document(path: Path, document: ProjectDocument) -> str:
     except UnicodeEncodeError as exc:  # a lone surrogate the file cannot store: the backstop of the intake
         _remove_leftovers(temporary)
         raise ProjectFileError(
-            f"could not save: {_unstorable_field(document)} holds a character the file cannot store"
+            f"could not save: {unstorable_field(document)} holds a character the file cannot store"
         ) from exc
     except BaseException:
         _remove_leftovers(temporary)
@@ -519,7 +663,7 @@ def _lone_surrogate(text: object) -> bool:
     return isinstance(text, str) and any(0xD800 <= ord(ch) <= 0xDFFF for ch in text)
 
 
-def _unstorable_field(document: ProjectDocument) -> str:
+def unstorable_field(document: ProjectDocument) -> str:
     """Names the first field of the document that holds a lone surrogate. The text itself is never shown."""
     if _lone_surrogate(document.name):
         return "the project name"
@@ -793,24 +937,28 @@ def _strings(values: Any) -> tuple[str, ...]:
     return tuple(values)
 
 
+def _blob_array(name: str, dtype: Any, shape_text: Any, data: Any) -> np.ndarray:
+    if dtype not in codec.ARRAY_DTYPES or not isinstance(data, bytes):
+        raise _damaged(name, "blob", "an array has an unsupported dtype or no bytes")
+    shape = _parse_json(name, "blob", shape_text)
+    if not (isinstance(shape, list) and all(type(n) is int and n >= 0 for n in shape)):
+        raise _damaged(name, "blob", "an array has no valid shape")
+    # Python integers: the product cannot overflow or wrap; nothing is reshaped before the lengths agree.
+    count = math.prod(shape)
+    if len(data) != count * np.dtype(dtype).itemsize:
+        raise _damaged(name, "blob", "an array's bytes do not match its shape")
+    arr = np.frombuffer(data, dtype=dtype).reshape(shape).copy()
+    if arr.dtype.kind == "f" and bool(np.isnan(arr).any()):
+        raise _damaged(name, "blob", "an array holds NaN")
+    return arr
+
+
 def _read_blobs(conn: sqlite3.Connection, name: str) -> dict[str, np.ndarray]:
     blobs: dict[str, np.ndarray] = {}
     for blob_id, dtype, shape_text, data in conn.execute(
         "SELECT id, dtype, shape, data FROM blob"
     ).fetchall():
-        if dtype not in codec.ARRAY_DTYPES or not isinstance(data, bytes):
-            raise _damaged(name, "blob", "an array has an unsupported dtype or no bytes")
-        shape = _parse_json(name, "blob", shape_text)
-        if not (isinstance(shape, list) and all(type(n) is int and n >= 0 for n in shape)):
-            raise _damaged(name, "blob", "an array has no valid shape")
-        # Python integers: the product cannot overflow or wrap; nothing is reshaped before the lengths agree.
-        count = math.prod(shape)
-        if len(data) != count * np.dtype(dtype).itemsize:
-            raise _damaged(name, "blob", "an array's bytes do not match its shape")
-        arr = np.frombuffer(data, dtype=dtype).reshape(shape).copy()
-        if arr.dtype.kind == "f" and bool(np.isnan(arr).any()):
-            raise _damaged(name, "blob", "an array holds NaN")
-        blobs[blob_id] = arr
+        blobs[blob_id] = _blob_array(name, dtype, shape_text, data)
     return blobs
 
 
@@ -1169,6 +1317,68 @@ def _decode_overrides(
     return overrides, (*notes, *dropped.lines())
 
 
+def _decode_source_row(
+    name: str,
+    source_id: str,
+    text: Any,
+    blobs: dict[str, np.ndarray],
+    files: tuple[StoredFile, ...],
+    readers: ReaderCatalogue,
+    advisory: BoundedWarnings,
+    report_warnings: list[str],
+) -> StoredSource:
+    """One `source_dataset` row, checked and decoded (T-166 B1: also used to decode a single row on undo).
+    Its advisory notes go to `advisory`, and a dropped change report to `report_warnings`."""
+    data, cleared = _parse_source_row(name, text)
+    with _refusing(name, "source_dataset"):
+        dataset = codec.decode(SourceDataset, data["dataset"], blobs)
+        clip = None if data["clip"] is None else codec.decode(ClipRegion, data["clip"], blobs)
+        resolution = data["resolution_m"]
+        resolution = None if resolution is None else float(resolution)
+        warnings = _strings(data["warnings"])
+        shown = data.get("shown", True)  # a file from before T-157 has no key: every source is shown
+    for field_name in cleared:  # advisory (round 5b): a non-finite optional number is read as none
+        advisory.add(
+            "a number is not finite",
+            f"the {field_name} of '{quoted(dataset.name)}' is not kept: it is not a finite number",
+        )
+    raw_report = data.get("changes")  # a file from before T-156 has no key: no report
+    changes: ChangeReport | None = None
+    if raw_report is not None:
+        try:
+            changes = _checked_report(raw_report)
+        except _ReportRefused as exc:
+            report_warnings.append(f"the change report of '{quoted(dataset.name)}' is dropped: {exc}")
+    if not isinstance(shown, bool):
+        raise _damaged(name, "source_dataset", "a source's shown flag is not true or false")
+    if len(dataset.origin.sha256) > project_store.MAX_FILES_PER_SOURCE:
+        # the digest list is bounded after the decode, before any digest is used (fix round 5)
+        raise _damaged(
+            name,
+            "source_dataset",
+            f"a source lists more than {project_store.MAX_FILES_PER_SOURCE} digests",
+        )
+    fetched_at = data.get("fetched_at")
+    if fetched_at is not None and not _fetched_at_ok(fetched_at):
+        # advisory: a time this build does not accept (naive, malformed, not text, or ahead of the clock)
+        advisory.add(
+            "a fetch time is not kept",
+            f"the fetch time of '{quoted(dataset.name)}' is not kept: it is not a time this build accepts",
+        )
+        fetched_at = None
+    if dataset.id != source_id or dataset.settings.clip != clip:
+        raise _damaged(name, "source_dataset", "a source record does not match its own settings")
+    if not readers.usable(dataset.format_id):
+        raise _damaged(name, "source_dataset", "a reader name is not usable")
+    if isinstance(dataset.origin, ProviderOrigin):
+        try:
+            provider_cache.provider_cache_dir(dataset.origin.provider_id)
+        except ValueError:
+            raise _damaged(name, "source_dataset", "a provider id is not usable") from None
+    _check_source_files(name, dataset, files, readers)
+    return StoredSource(dataset, warnings, resolution, files, shown, changes, fetched_at)
+
+
 def _decode_sources(
     conn: sqlite3.Connection,
     name: str,
@@ -1182,56 +1392,10 @@ def _decode_sources(
     report_warnings: list[str] = []
     advisory = BoundedWarnings("source warnings")  # the advisory numbers and times, bounded (round 6)
     for source_id, text in conn.execute("SELECT id, data FROM source_dataset").fetchall():
-        data, cleared = _parse_source_row(name, text)
-        with _refusing(name, "source_dataset"):
-            dataset = codec.decode(SourceDataset, data["dataset"], blobs)
-            clip = None if data["clip"] is None else codec.decode(ClipRegion, data["clip"], blobs)
-            resolution = data["resolution_m"]
-            resolution = None if resolution is None else float(resolution)
-            warnings = _strings(data["warnings"])
-            shown = data.get("shown", True)  # a file from before T-157 has no key: every source is shown
-        for field_name in cleared:  # advisory (round 5b): a non-finite optional number is read as none
-            advisory.add(
-                "a number is not finite",
-                f"the {field_name} of '{quoted(dataset.name)}' is not kept: it is not a finite number",
-            )
-        raw_report = data.get("changes")  # a file from before T-156 has no key: no report
-        changes: ChangeReport | None = None
-        if raw_report is not None:
-            try:
-                changes = _checked_report(raw_report)
-            except _ReportRefused as exc:
-                report_warnings.append(f"the change report of '{quoted(dataset.name)}' is dropped: {exc}")
-        if not isinstance(shown, bool):
-            raise _damaged(name, "source_dataset", "a source's shown flag is not true or false")
-        if len(dataset.origin.sha256) > project_store.MAX_FILES_PER_SOURCE:
-            # the digest list is bounded after the decode, before any digest is used (fix round 5)
-            raise _damaged(
-                name,
-                "source_dataset",
-                f"a source lists more than {project_store.MAX_FILES_PER_SOURCE} digests",
-            )
-        fetched_at = data.get("fetched_at")
-        if fetched_at is not None and not _fetched_at_ok(fetched_at):
-            # advisory: a time this build does not accept (naive, malformed, not text, or ahead of the clock)
-            advisory.add(
-                "a fetch time is not kept",
-                f"the fetch time of '{quoted(dataset.name)}' is not kept: it is not a time this build "
-                "accepts",
-            )
-            fetched_at = None
-        if dataset.id != source_id or dataset.settings.clip != clip:
-            raise _damaged(name, "source_dataset", "a source record does not match its own settings")
-        if not readers.usable(dataset.format_id):
-            raise _damaged(name, "source_dataset", "a reader name is not usable")
-        if isinstance(dataset.origin, ProviderOrigin):
-            try:
-                provider_cache.provider_cache_dir(dataset.origin.provider_id)
-            except ValueError:
-                raise _damaged(name, "source_dataset", "a provider id is not usable") from None
         files = file_rows.get(source_id, ())
-        _check_source_files(name, dataset, files, readers)
-        sources[source_id] = StoredSource(dataset, warnings, resolution, files, shown, changes, fetched_at)
+        sources[source_id] = _decode_source_row(
+            name, source_id, text, blobs, files, readers, advisory, report_warnings
+        )
     if set(file_rows) - set(sources):
         raise _damaged(name, "source_file", "a file belongs to a source the file does not hold")
     report_warnings.extend(advisory.lines())
@@ -1239,10 +1403,37 @@ def _decode_sources(
 
 
 def _project_row(conn: sqlite3.Connection, name: str) -> tuple:
-    rows = conn.execute("SELECT id, name, crs, base_point, created_at, saved_at FROM project").fetchall()
+    rows = conn.execute(
+        "SELECT id, name, crs, base_point, created_at, saved_at, revision, history_cursor FROM project"
+    ).fetchall()
     if len(rows) != 1:
         raise _damaged(name, "project", "the table must hold exactly one row")
     return rows[0]
+
+
+def _decode_count(name: str, table: str, value: Any, what: str) -> int:
+    if type(value) is not int or value < 0:
+        raise _damaged(name, table, f"the {what} is not a whole number of at least 0")
+    return value
+
+
+def _decode_variants(conn: sqlite3.Connection, name: str) -> tuple[VariantRecord, ...]:
+    rows = conn.execute("SELECT id, name, preferred, parent_id, created, note FROM variant").fetchall()
+    variants: list[VariantRecord] = []
+    for row_id, row_name, preferred, parent_id, created, note in rows:
+        if type(preferred) is not int or preferred not in (0, 1):
+            raise _damaged(name, "variant", "a preferred flag is not 0 or 1")
+        with _refusing(name, "variant"):
+            _text(row_id)
+            _text(row_name)
+            _text(created)
+            _text(note)
+            if parent_id is not None:
+                _text(parent_id)
+        variants.append(VariantRecord(row_id, row_name, preferred == 1, parent_id, created, note))
+    if sum(1 for variant in variants if variant.preferred) != 1:
+        raise _damaged(name, "variant", "exactly one variant must be preferred")
+    return tuple(variants)
 
 
 def _decode_crs(name: str, text: Any) -> ProjectCRS | None:
@@ -1272,8 +1463,13 @@ def _decode_base_point(name: str, text: Any) -> BasePoint | None:
 
 
 def _decode_document(conn: sqlite3.Connection, name: str, readers: ReaderCatalogue) -> ProjectDocument:
-    project_id, row_name, crs_text, base_text, created_at, saved_at = _project_row(conn, name)
+    project_id, row_name, crs_text, base_text, created_at, saved_at, revision, cursor = _project_row(
+        conn, name
+    )
     _check_caps(conn, name)
+    revision = _decode_count(name, "project", revision, "revision")
+    cursor = _decode_count(name, "project", cursor, "history cursor")
+    variants = _decode_variants(conn, name)
     with _refusing(name, "project"):
         _text(project_id)
         _text(row_name)
@@ -1302,6 +1498,9 @@ def _decode_document(conn: sqlite3.Connection, name: str, readers: ReaderCatalog
         overrides=overrides,
         override_warnings=override_warnings,
         report_warnings=report_warnings,
+        variants=variants,
+        revision=revision,
+        history_cursor=cursor,
     )
 
 
@@ -1340,6 +1539,13 @@ def _check_file(conn: sqlite3.Connection, name: str) -> int:
             f"'{name}' was made by a newer COYPU Builder (schema {version}, this version reads up to "
             f"{migrations.CURRENT_SCHEMA_VERSION})"
         )
+    if version >= 2:
+        for table in REQUIRED_TABLES_V2:
+            if table not in tables:
+                raise ProjectFileError(f"'{name}' is damaged: table '{table}' is missing")
+        for column in ("revision", "history_cursor"):
+            if column not in columns:
+                raise ProjectFileError(f"'{name}' is damaged: column 'project.{column}' is missing")
     return version
 
 
@@ -1363,7 +1569,7 @@ def _migrated_copy(source: sqlite3.Connection, version: int, name: str, store: P
                 try:
                     migrations.upgrade(copy, version)
                 except MigrationError as exc:
-                    raise ProjectFileError(f"'{name}' cannot be upgraded: {exc}") from None
+                    raise ProjectFileError(migrations.upgrade_refusal(name, exc)) from None
                 yield copy
             finally:
                 copy.close()
@@ -1513,16 +1719,22 @@ def _read_connection(
 
 
 def read_document(
-    path: Path, store: ProjectStore | None = None, *, readers: ReaderCatalogue = NO_READERS
+    path: Path,
+    store: ProjectStore | None = None,
+    *,
+    readers: ReaderCatalogue = NO_READERS,
+    name: str | None = None,
 ) -> ProjectDocument:
     """Read and validate the project file at `path` (absolute, existing).
 
     Raises `ProjectFileError` with the reason when the file is not a readable COYPU Builder project.
-    The file on disk is never modified.
+    The file on disk is never modified. `name` is the file's name for the messages (default: `path`'s own
+    name;
+    a working copy passes the user's file name).
     With `store`, the files the project embeds are extracted into it.
     Each file's `path` is then its working copy.
     Without a store, the files keep only their metadata (`path` None)."""
-    name = path.name
+    name = path.name if name is None else name
     try:
         source = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
     except sqlite3.Error as exc:
@@ -1538,3 +1750,72 @@ def read_document(
         raise ProjectFileError(f"'{name}' is damaged: SQLite could not read it") from None
     finally:
         source.close()
+
+
+def check_schema(conn: sqlite3.Connection, name: str) -> int:
+    """The checks a file passes before it is read or migrated, and its schema version (T-166 B1)."""
+    return _check_file(conn, name)
+
+
+def read_entity(conn: sqlite3.Connection, row_id: str) -> tuple[str, str | None, str] | None:
+    """The kind, parent and JSON text of one `entity` row, or None when the row is absent (T-166 B1)."""
+    return conn.execute("SELECT kind, parent, data FROM entity WHERE id = ?", (row_id,)).fetchone()
+
+
+def read_blob_prefix(conn: sqlite3.Connection, name: str, prefix: str) -> dict[str, np.ndarray]:
+    """The arrays whose ids start with `prefix`, checked as `read_document` checks them (T-166 B1)."""
+    upper = prefix[:-1] + chr(ord(prefix[-1]) + 1)  # the smallest text after every id with this prefix
+    rows = conn.execute(
+        "SELECT id, dtype, shape, data FROM blob WHERE id >= ? AND id < ?", (prefix, upper)
+    ).fetchall()
+    return {blob_id: _blob_array(name, dtype, shape, data) for blob_id, dtype, shape, data in rows}
+
+
+def decode_entity(
+    name: str,
+    row_id: str,
+    kind: str,
+    parent: str | None,
+    text: str,
+    blobs: dict[str, np.ndarray],
+    sources: Mapping[str, Any],
+) -> StoredAlignment | Trainset | ObjectOverride:
+    """One entity row as the value the session holds: an alignment, a trainset or an object override.
+    `sources`
+    maps each source id to an object with a `dataset`, for an override's kind check (T-166 B1)."""
+    if kind == OVERRIDE_KIND:
+        try:
+            return _override_row(row_id, parent or "", text, sources)
+        except _OverrideRow as exc:
+            raise _damaged(name, "entity", str(exc)) from None
+    data = _parse_json(name, "entity", text)
+    with _refusing(name, "entity"):
+        if kind == "alignment":
+            return StoredAlignment(
+                codec.decode(Alignment, data["alignment"], blobs),
+                _strings(data["warnings"]),
+                _flag(data["profile_idealised"]),
+            )
+        if kind == "trainset":
+            return codec.decode(Trainset, data, blobs)
+    raise _damaged(name, "entity", f"a row of kind '{kind}' is not one this build edits")
+
+
+write_database = _write_database  # the working copy's writers (T-166 B1, `working_copy`)
+insert_rows = _insert_rows
+sync_file = _sync
+replace_file = _replace
+remove_leftovers = _remove_leftovers
+
+
+def decode_source(
+    name: str,
+    source_id: str,
+    text: str,
+    files: tuple[StoredFile, ...],
+    readers: ReaderCatalogue,
+) -> StoredSource:
+    """One `source_dataset` row as the value the session holds, its files given (T-166 B1)."""
+    return _decode_source_row(
+        name, source_id, text, {}, files, readers, BoundedWarnings("source warnings"), []
+    )

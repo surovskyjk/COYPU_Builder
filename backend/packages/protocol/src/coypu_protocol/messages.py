@@ -33,6 +33,7 @@ class ErrorCode(StrEnum):
     INTERNAL = "E_INTERNAL"
     BUSY = "E_BUSY"  # too many long requests in flight on this connection; retry later
     FORBIDDEN = "E_FORBIDDEN"  # the connection's scope is "read" and the method changes state (Part C)
+    READ_ONLY = "E_READ_ONLY"  # the project is open read-only: another process holds its lock (ADR 0014 §3)
 
 
 class BlobRef(msgspec.Struct, frozen=True):
@@ -121,6 +122,16 @@ class ProjectNewParams(msgspec.Struct, frozen=True):
     base_point: BasePointDTO | None = None
 
 
+class LockHolderDTO(msgspec.Struct, frozen=True):
+    """The process that holds a project file's lock (ADR 0014 §3): its `<file>.lock` record."""
+
+    pid: int
+    host: str
+    user: str
+    time: str  # UTC, ISO 8601 with microseconds
+    app_version: str
+
+
 class ProjectInfoResult(msgspec.Struct, frozen=True):
     project_id: str
     crs: str | None
@@ -131,6 +142,14 @@ class ProjectInfoResult(msgspec.Struct, frozen=True):
     path: str | None = None  # the project file, absolute; None until saved or opened
     dirty: bool = False  # changed since the last save or open
     warnings: tuple[str, ...] = ()  # the warnings of the open that made the project, raised again (F70)
+    read_only: bool = (
+        False  # another process holds the project file's lock: its changes are refused (ADR 0014)
+    )
+    holder: LockHolderDTO | None = None  # that process, when read_only is true
+    revision: int = 0  # the document revision: every commit, undo and redo counts one (ADR 0013 §5)
+    saved_revision: int = (
+        0  # the revision the file holds; the project is unsaved while the two differ (T-166 B1)
+    )
 
 
 class ProjectSaveParams(msgspec.Struct, frozen=True):
@@ -139,6 +158,9 @@ class ProjectSaveParams(msgspec.Struct, frozen=True):
 
 class ProjectOpenParams(msgspec.Struct, frozen=True):
     path: str
+    read_only: bool = (
+        False  # open for reading: no lock is taken, and changes are refused (T-166 B1, ADR 0014 §3)
+    )
 
 
 class ProjectOpenResult(ProjectInfoResult, frozen=True):
@@ -150,12 +172,63 @@ class ProjectStateEvent(msgspec.Struct, frozen=True):
     name: str
     path: str | None
     dirty: bool
-    revision: int  # the session's count of the changes made, completed or failed with a change (F70)
+    # the session's revision, raised by each completed change (F70). It is not the document's revision: that
+    # one
+    # is `project.get`'s `revision`, and `document.changed` carries it (T-166 B1)
+    session_revision: int
     epoch: int  # the session's project epoch, as ProjectInfoResult carries it (F72)
     by_you: bool  # true in the copy for the connection whose request made the change (F70)
 
 
 # --- view.* (T-146, Part B: the live screenshot) ------------------------------------------------------------
+
+
+class HistoryEntryDTO(msgspec.Struct, frozen=True):
+    """One entry of the history journal (ADR 0013 §3). `applied` is true at or before the cursor."""
+
+    seq: int
+    label: str
+    time: str  # ISO 8601, UTC
+    origin: str  # "app" for now; "mcp" and "cli" come with their methods (ADR 0013 §9)
+    applied: bool
+
+
+class HistoryListResult(msgspec.Struct, frozen=True):
+    entries: tuple[HistoryEntryDTO, ...]
+    cursor: int  # the sequence number of the last applied entry; 0 when none is applied
+    revision: int
+
+
+class HistoryStepResult(msgspec.Struct, frozen=True):
+    """The answer to `history.undo` and `history.redo`: the new revision and cursor."""
+
+    revision: int
+    cursor: int
+
+
+class AlignmentRangeDTO(msgspec.Struct, frozen=True):
+    """An alignment's station range whose frame tables changed, to refetch (ADR 0007, `document.changed`)."""
+
+    alignment_id: str
+    station_start: float
+    station_end: float
+
+
+class DocumentChangedEvent(msgspec.Struct, frozen=True):
+    """Sent after a change to the document: a command, an undo, a redo, or an untracked change. `full` means
+    the change is not itemised, so a client reloads what it shows. `own` is true only in the copy of the
+    connection whose request made the change (T-166 B1, decision 1): that connection's scene is updated by its
+    own reply, so it never reloads for a base point the change moved."""
+
+    revision: int
+    added: tuple[str, ...] = ()
+    changed: tuple[str, ...] = ()
+    removed: tuple[str, ...] = ()
+    sources: tuple[str, ...] = ()  # the sources whose cached tiles and meshes changed
+    alignments: tuple[AlignmentRangeDTO, ...] = ()  # the station ranges to refetch (none in T-166 B1)
+    tiles: tuple[str, ...] = ()  # the tile ids to refetch, as far as the change knows (none in T-166 B1)
+    full: bool = False
+    own: bool = False  # true for the requester's copy only (T-166 B1)
 
 
 class ViewCaptureParams(msgspec.Struct, frozen=True):
@@ -1008,6 +1081,21 @@ class MethodSpec(msgspec.Struct, frozen=True):
     effects: tuple[str, ...] = ()
 
 
+READ_ONLY_EXEMPT = frozenset({"session.hello", "project.new", "project.open"})
+"""The mutating methods a read-only project still answers: the hello, and the two that replace the project
+(ADR 0014 §3). Every other mutating method is refused with `E_READ_ONLY` while the project is read-only."""
+
+
+def _with_read_only(methods: tuple[MethodSpec, ...]) -> tuple[MethodSpec, ...]:
+    """Each mutating method that a read-only project refuses lists `E_READ_ONLY` among its errors."""
+    return tuple(
+        msgspec.structs.replace(spec, errors=(*spec.errors, ErrorCode.READ_ONLY))
+        if spec.mutates and spec.name not in READ_ONLY_EXEMPT
+        else spec
+        for spec in methods
+    )
+
+
 class EventSpec(msgspec.Struct, frozen=True):
     """A server-pushed `evt` envelope: its `method` names it and its `result` is `payload`."""
 
@@ -1017,7 +1105,7 @@ class EventSpec(msgspec.Struct, frozen=True):
     payload: type
 
 
-METHODS: tuple[MethodSpec, ...] = (
+_METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
     MethodSpec(
         name="session.hello",
         summary=(
@@ -1076,8 +1164,10 @@ METHODS: tuple[MethodSpec, ...] = (
             "Each imported file is written into the file from the project's working store, streamed, and "
             "its SHA-256 is checked as it is written. A source too large for a project file (more than 1000 "
             "files, more than 4 GiB, or a file over 1 GB), or a project of more than 256 sources, refuses "
-            "the save with `E_BAD_PARAMS`, and nothing is written. Afterwards the project is named after the "
-            "file and is clean."
+            "the save with `E_BAD_PARAMS`, and nothing is written. A read-only project is refused with "
+            "`E_READ_ONLY`. A save to a file whose lock another live process holds is refused with "
+            "`E_BAD_PARAMS`, and nothing is written. A save to a new file takes that file's lock. Afterwards "
+            "the project is named after the file and is clean."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=True,
@@ -1097,7 +1187,11 @@ METHODS: tuple[MethodSpec, ...] = (
         name="project.open",
         summary=(
             "Open a `.coypub` file, replacing the current project only when the whole file has been read and "
-            "checked. The file is opened read-only and is never modified by opening it. A file that is not "
+            "checked. Opening never modifies the file. The project is editable when this process takes the "
+            "file's lock (`<file>.lock` beside it). A live lock held by another process makes the project "
+            "read-only: `read_only` is true, `holder` names the process, and every change is refused with "
+            "`E_READ_ONLY`. A lock whose process has stopped on this host is taken over, with a warning. A "
+            "file that is not "
             "SQLite, has no COYPU Builder `app`, fails SQLite's quick check, or was written by a newer "
             "schema "
             "is refused with `E_BAD_PARAMS` and the current project stays as it was. An older schema is "
@@ -2160,7 +2254,51 @@ METHODS: tuple[MethodSpec, ...] = (
         blobs=(BlobSpec("png", "<u1", "(n,)", "One part of the PNG, at most 512 KiB."),),
         errors=(ErrorCode.BAD_PARAMS, ErrorCode.FORBIDDEN, ErrorCode.NOT_FOUND),
     ),
+    MethodSpec(
+        name="history.list",
+        summary=(
+            "List the project's history journal, oldest first: each entry's sequence number, label, time and "
+            "origin, and whether it is applied (at or before the cursor). Also the cursor and the revision."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=None,
+        result=HistoryListResult,
+        errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT),
+    ),
+    MethodSpec(
+        name="history.undo",
+        summary=(
+            "Undo the last applied entry: its before-images are written back to the working copy and the "
+            "rows it "
+            "touched are loaded into memory. Nothing is re-run. Refused with `E_BAD_PARAMS` when nothing is "
+            "applied, "
+            "or when the entry was not made by a command (an untracked change: an import, until its undo is "
+            "built). "
+            "The revision rises and `document.changed` is sent."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=None,
+        result=HistoryStepResult,
+        errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.BAD_PARAMS, ErrorCode.INTERNAL),
+    ),
+    MethodSpec(
+        name="history.redo",
+        summary=(
+            "Redo the next entry: its after-images are written to the working copy and loaded into memory. "
+            "Refused "
+            "with `E_BAD_PARAMS` when no entry is beyond the cursor. The revision rises and "
+            "`document.changed` is sent."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=None,
+        result=HistoryStepResult,
+        errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.BAD_PARAMS, ErrorCode.INTERNAL),
+    ),
 )
+METHODS: tuple[MethodSpec, ...] = _with_read_only(_METHODS_AS_DECLARED)
 
 
 # --- event registry -------------------------------------------------------------------------------------
@@ -2174,8 +2312,10 @@ EVENTS: tuple[EventSpec, ...] = (
             "Sent after a request that changes state, to every connection of the session: after each such "
             "request that completes without an error, and after a failed one that still made a change of the "
             "project (its `project_id`, `name`, `path` or `dirty` flag moved, or its contents changed). "
-            "`revision` counts the requests that completed without an error, and the failed ones that made a "
-            "change, across the session's connections. "
+            "`session_revision` counts the requests that completed without an error, and the failed "
+            "ones that "
+            "made a change, across the session's connections. It is not the document's "
+            "revision, which `project.get` and `document.changed` carry (T-166 B1). "
             "`epoch` rises by one when a `project.open` or a `project.new` completes without an error, "
             "whichever connection sent it, and only then: a save keeps it. "
             "`by_you` is true in the copy sent to the connection whose request made the change, and false in "
@@ -2184,6 +2324,24 @@ EVENTS: tuple[EventSpec, ...] = (
         ),
         stability=Stability.EXPERIMENTAL,
         payload=ProjectStateEvent,
+    ),
+    EventSpec(
+        name="document.changed",
+        summary=(
+            "Sent to every connection of the session after each change to the document: a command, an undo, "
+            "a "
+            "redo, or a change made outside the commands. `revision` is the new document revision. `added`, "
+            "`changed` and `removed` name the entities that changed, `sources` the sources whose cached "
+            "tiles and "
+            "meshes changed, and `alignments` and `tiles` the station ranges and tile ids to refetch. `full` "
+            "means "
+            "the change is not itemised, so the client reloads what it shows. A client refetches what the "
+            "event "
+            "names, and the Layers and Inspector panels show the state the revision names. `own` is true "
+            "only in the copy sent to the connection whose request made the change (T-166 B1)."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        payload=DocumentChangedEvent,
     ),
     EventSpec(
         name="session.ended",

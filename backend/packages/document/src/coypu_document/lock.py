@@ -1,0 +1,377 @@
+"""The project lock (ADR 0014 §3, D33): one editor per `.coypub` file.
+
+Opening a file for editing writes `<file>.lock` beside it, as JSON: the process id, the host, the user, the
+time
+and the app version. The record is written to a staging file first and then linked to the lock's name, so a
+reader that finds the lock finds it whole. A file system without hard links gets an exclusive create and a
+write
+instead: for a moment the new lock is empty, so an unreadable lock written in the last two seconds is treated
+as live, with no holder named (its file is then opened read-only).
+
+Every change to the lock's name (creating it, or removing a stale one) is made under a guard file
+`<file>.lock.guard`, created the same way and held for a few milliseconds. Under the guard the stale record is
+read again and removed, and the new lock is linked, so no other process can take the name in between. (A stale
+lock moved aside under a unique name and restored afterwards left a window in which a fresh lock could appear,
+and
+two processes held the file.)
+
+A second process that finds a live holder gets the file read-only and the holder's record. A lock whose
+process is
+gone on this host is stale: it is replaced, and the caller gives a warning. A lock from another host is
+treated as
+live, since its process cannot be checked from here. Hosts are compared by their first name label, without
+case.
+
+A process releases its locks when they are released, and at exit (`atexit`). A killed process leaves its lock
+behind, and the next opener takes it over. A guard left by a killed process is removed when its process is
+gone,
+or after `_GUARD_STALE_S` seconds.
+"""
+
+from __future__ import annotations
+
+import atexit
+import getpass
+import json
+import os
+import socket
+import time
+import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager, suppress
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+
+from coypu_kernel import __version__
+from coypu_protocol.discovery import pid_alive
+
+LOCK_SUFFIX = ".lock"
+GUARD_SUFFIX = ".guard"
+_ATTEMPTS = 5  # the lock may change hands between a read and a create; this many rounds are tried
+_GUARD_TRIES = 300  # a guard is held for milliseconds: this many waits of `_GUARD_WAIT_S` are plenty
+_GUARD_WAIT_S = 0.01
+_GUARD_STALE_S = 10.0  # a guard older than this, whose holder is not seen to run, is removed
+_WRITING_WINDOW_S = 2.0  # an unreadable lock younger than this is still being written: it is live (T-166 B1)
+_FIELDS = ("host", "user", "time", "app_version")
+
+
+class LockUnavailable(RuntimeError):
+    """The lock kept changing hands: no round of `acquire` could create it or read a live holder."""
+
+
+class _Busy(Exception):
+    """The guard is held by another process."""
+
+
+@dataclass(frozen=True)
+class LockHolder:
+    """Who holds a project lock."""
+
+    pid: int
+    host: str
+    user: str
+    time: str
+    app_version: str
+
+    def describe(self) -> str:
+        return f"pid {self.pid} on {self.host} (user {self.user}) since {_local_minute(self.time)}"
+
+
+def _local_minute(text: str) -> str:
+    """The time of a lock record in local time, to the minute (`YYYY-MM-DD HH:MM`); the text when it is not a
+    time."""
+    try:
+        return datetime.fromisoformat(text).astimezone().strftime("%Y-%m-%d %H:%M")
+    except ValueError:
+        return text
+
+
+@dataclass(frozen=True)
+class HeldLock:
+    """A lock this process holds: its file and the record it wrote."""
+
+    path: Path
+    holder: LockHolder
+
+
+@dataclass(frozen=True)
+class Acquisition:
+    """The outcome of `acquire`. `held` is set when this process holds the lock: the file is then editable.
+    Otherwise `holder` is the live process that holds it, or `holder` is None and `writing` is set when the
+    lock
+    is unreadable and recent (another process is writing its record now), or `unwritable` is set when the
+    folder
+    cannot take a lock file at all. `previous` is the stale record that was taken over (None when it was
+    unreadable), and `took_over` is true when a stale lock was replaced."""
+
+    held: HeldLock | None
+    holder: LockHolder | None = None
+    took_over: bool = False
+    previous: LockHolder | None = None
+    writing: bool = False
+    unwritable: bool = False
+
+
+_HELD: set[HeldLock] = set()
+
+
+def lock_path(target: Path) -> Path:
+    """The lock of the project file `target`: `<file>.lock` beside it."""
+    return target.with_name(target.name + LOCK_SUFFIX)
+
+
+def guard_path(target: Path) -> Path:
+    """The guard that serialises changes to the lock of `target`: `<file>.lock.guard` beside it."""
+    lock = lock_path(target)
+    return lock.with_name(lock.name + GUARD_SUFFIX)
+
+
+def _user() -> str:
+    try:
+        return getpass.getuser()
+    except Exception:  # no login name in this environment: the record still names the process
+        return "unknown"
+
+
+def _this_holder() -> LockHolder:
+    return LockHolder(
+        pid=os.getpid(),
+        host=socket.gethostname(),
+        user=_user(),
+        time=datetime.now(UTC).isoformat(timespec="microseconds"),
+        app_version=__version__,
+    )
+
+
+def _encode(holder: LockHolder) -> bytes:
+    record = {
+        "pid": holder.pid,
+        "host": holder.host,
+        "user": holder.user,
+        "time": holder.time,
+        "app_version": holder.app_version,
+    }
+    return (json.dumps(record, sort_keys=True, ensure_ascii=True) + "\n").encode("ascii")
+
+
+def _read(path: Path) -> LockHolder:
+    """The record of the lock at `path`. Raises FileNotFoundError when there is none, and ValueError when its
+    content is not a lock record."""
+    return _parse(path.read_bytes())
+
+
+def _parse(data: bytes) -> LockHolder:
+    """The record in `data`, a lock's bytes. Raises ValueError when they are not a lock record."""
+    value = json.loads(data)
+    if not isinstance(value, dict):
+        raise ValueError("not a lock record")
+    pid = value.get("pid")
+    if type(pid) is not int or pid <= 0:
+        raise ValueError("the lock's pid is not valid")
+    texts: dict[str, str] = {}
+    for field in _FIELDS:
+        text = value.get(field)
+        if not isinstance(text, str):
+            raise ValueError("a lock field is not text")
+        texts[field] = text
+    return LockHolder(pid=pid, **texts)
+
+
+def _create(path: Path, holder: LockHolder) -> bool:
+    """Create the lock file at `path` with `holder`'s record. False when it already exists. Raises OSError
+    when
+    the folder cannot take the file (a permission, or a read-only medium)."""
+    data = _encode(holder)
+    staged = path.with_name(f"{path.name}.{uuid.uuid4().hex}.tmp")
+    staged.write_bytes(data)
+    try:
+        try:
+            os.link(staged, path)
+        except FileExistsError:
+            return False
+        except OSError:  # a file system without hard links: create exclusively, then write the record
+            try:
+                descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            except FileExistsError:
+                return False
+            try:
+                with os.fdopen(descriptor, "wb") as handle:
+                    handle.write(data)
+            except OSError:
+                with suppress(OSError):
+                    path.unlink(missing_ok=True)
+                raise
+        return True
+    finally:
+        with suppress(OSError):
+            staged.unlink(missing_ok=True)
+
+
+def _host_label(host: str) -> str:
+    """The first name label of a host, without case: `Host-Alpha.example.lan` and `host-alpha` are one
+    host."""
+    return host.split(".", 1)[0].casefold()
+
+
+def _live(holder: LockHolder) -> bool:
+    """Whether the holder still runs. A holder on another host is taken to be live."""
+    if _host_label(holder.host) != _host_label(socket.gethostname()):
+        return True
+    return pid_alive(holder.pid)
+
+
+def _older_than(path: Path, seconds: float) -> bool:
+    try:
+        return time.time() - path.stat().st_mtime >= seconds
+    except OSError:
+        return False
+
+
+def _young(path: Path) -> bool:
+    """Whether an unreadable lock was written in the last `_WRITING_WINDOW_S` seconds: then another process is
+    still writing its record (the fallback create writes after it creates), so the lock is live."""
+    return not _older_than(path, _WRITING_WINDOW_S)
+
+
+@contextmanager
+def _guarded(guard: Path, mine: LockHolder) -> Iterator[None]:
+    """Hold the guard of a lock: no other process changes the lock's name while the block runs. Raises `_Busy`
+    when the guard stays held, and OSError when the folder cannot take the guard file."""
+    for _ in range(_GUARD_TRIES):
+        if _create(guard, mine):
+            break
+        _clear_stale_guard(guard)
+        time.sleep(_GUARD_WAIT_S)
+    else:
+        raise _Busy
+    try:
+        yield
+    finally:
+        _remove_own(guard, mine)
+
+
+def _clear_stale_guard(guard: Path) -> None:
+    """Remove a guard whose holder is gone, or that is older than `_GUARD_STALE_S` seconds."""
+    try:
+        data = guard.read_bytes()
+    except OSError:
+        return
+    try:
+        holder: LockHolder | None = _parse(data)
+    except ValueError:
+        holder = None
+    if holder is not None and _live(holder) and not _older_than(guard, _GUARD_STALE_S):
+        return
+    if holder is None and not _older_than(guard, _GUARD_STALE_S):
+        return
+    with suppress(OSError):
+        guard.unlink(missing_ok=True)
+
+
+def _remove_own(path: Path, holder: LockHolder) -> None:
+    """Remove the file at `path` if it still holds `holder`'s record. Never raises."""
+    try:
+        if _read(path) == holder:
+            path.unlink(missing_ok=True)
+    except (OSError, ValueError):
+        pass
+
+
+def _create_held(
+    path: Path, mine: LockHolder, *, took_over: bool, previous: LockHolder | None
+) -> Acquisition | None:
+    """Create the lock under the guard. None when another process created it first. `took_over` is true when a
+    stale lock was replaced, whether or not its record could be read (`previous` is then None)."""
+    if not _create(path, mine):
+        return None
+    held = HeldLock(path, mine)
+    _HELD.add(held)
+    return Acquisition(held=held, took_over=took_over, previous=previous)
+
+
+def _claim(path: Path, mine: LockHolder) -> Acquisition | None:
+    """One round under the guard: create the lock, or find the live holder, or replace a stale record. None
+    when the round should be tried again (another process changed the file meanwhile)."""
+    try:
+        stale: bytes | None = path.read_bytes()
+    except FileNotFoundError:
+        stale = None
+    except OSError:  # another process has the file open (WinError 32): try again
+        return None
+    if stale is None:
+        return _create_held(path, mine, took_over=False, previous=None)
+    try:
+        holder: LockHolder | None = _parse(stale)
+    except ValueError:
+        holder = None
+    if holder is not None and _live(holder):
+        return Acquisition(held=None, holder=holder)
+    if holder is None and _young(path):
+        return Acquisition(held=None, writing=True)
+    try:
+        path.unlink()
+    except FileNotFoundError:
+        return None
+    except OSError:
+        return None
+    return _create_held(path, mine, took_over=True, previous=holder)
+
+
+def _peek(path: Path) -> Acquisition | None:
+    """A live lock found without the guard, or an unreadable one written just now: the answer then holds
+    without
+    a guard, since a live holder does not go away. None otherwise (the guarded rounds decide)."""
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return None
+    try:
+        holder: LockHolder | None = _parse(data)
+    except ValueError:
+        holder = None
+    if holder is not None and _live(holder):
+        return Acquisition(held=None, holder=holder)
+    if holder is None and _young(path):
+        return Acquisition(held=None, writing=True)
+    return None
+
+
+def acquire(target: Path) -> Acquisition:
+    """Take the lock of the project file `target`, or find the live holder that keeps it. Raises
+    `LockUnavailable` when the lock keeps changing hands. An unreadable lock written in the last two seconds
+    is
+    live, with no holder named and `writing` set: the file is then open read-only (ADR 0014 §3). A folder that
+    cannot take a lock file gives `unwritable`, with no holder: the file is then open read-only."""
+    path = lock_path(target)
+    guard = guard_path(target)
+    mine = _this_holder()
+    try:
+        seen = _peek(path)
+        if seen is not None:
+            return seen
+        for _ in range(_ATTEMPTS):
+            try:
+                with _guarded(guard, mine):
+                    outcome = _claim(path, mine)
+            except _Busy:
+                continue
+            if outcome is not None:
+                return outcome
+    except OSError:
+        return Acquisition(held=None, unwritable=True)
+    raise LockUnavailable(f"the project lock of '{target.name}' keeps changing hands; try again")
+
+
+def release(held: HeldLock) -> None:
+    """Remove the lock this process holds, if it is still the record it wrote. Never raises."""
+    _HELD.discard(held)
+    _remove_own(held.path, held.holder)
+
+
+def _release_all() -> None:
+    for held in list(_HELD):
+        release(held)
+
+
+atexit.register(_release_all)

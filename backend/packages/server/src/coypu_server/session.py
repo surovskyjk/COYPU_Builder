@@ -10,7 +10,10 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
+from coypu_document.coypub import VariantRecord
+from coypu_document.lock import HeldLock, LockHolder
 from coypu_document.store import ProjectStore, StoredFile
+from coypu_document.working_copy import WorkingCopy
 from coypu_io_gis.imagery.mesh_tiles import ImageryTile
 from coypu_io_mesh.terrain_tiles import TerrainTile
 from coypu_kernel.crs import BasePoint, ProjectCRS
@@ -229,6 +232,30 @@ class ProjectState:
     open_warnings: tuple[str, ...] = ()
     # The working copies of imported files (T-145, A2).
     store: ProjectStore | None = field(default=None, repr=False)
+    # The schema-2 project row and variants, carried through a save (ADR 0014 §4).
+    variants: tuple[VariantRecord, ...] = ()
+    revision: int = 0  # the document revision: every commit, undo and redo counts one (ADR 0013 §5)
+    saved_revision: int = 0  # the revision the file on disk holds (T-166 B1)
+    history_cursor: int = 0
+    # The position of the history the file holds: its cursor and the revision of the entry at the cursor (0
+    # when none is applied). The project is unsaved while its position differs, so an undo back to the saved
+    # position is clean, while the revision still counts every step (T-166 B1). None when a re-read changed
+    # the project: it is unsaved until it is saved.
+    saved_position: tuple[int, int] | None = (0, 0)
+    cursor_revision: int = 0
+    # True after a write of the working copy failed: memory holds a change the copy does not. The next write,
+    # command, undo, redo or save writes memory in full first (T-166 B1, item A1).
+    working_copy_stale: bool = False
+    # The working copy every command commits to (ADR 0014 §2): None only before the project has one.
+    working: WorkingCopy | None = field(default=None, repr=False)
+    # The project lock (ADR 0014 §3): this project's own lock when it is editable. When it is read-only,
+    # `lock_holder` is the process that holds the file's lock.
+    lock: HeldLock | None = field(default=None, repr=False)
+    read_only: bool = False
+    lock_holder: LockHolder | None = None
+    # Why the project is read-only, as a phrase for a refusal: the holder, a lock being written, a folder that
+    # cannot take a lock, or an open for reading (T-166 B1).
+    read_only_why: str = ""
     created_at: str = field(default_factory=_now_iso)
     saved_at: str | None = None
     terrain: TerrainCache = field(default_factory=TerrainCache, repr=False)
@@ -319,6 +346,9 @@ class Connection:
     role: str = ""  # "app" for the app's own connection
     join: str = ""  # "app" when this connection joined the app's session
     hello_done: bool = False
+    client: str = (
+        ""  # the client name its hello gave: the journal's origin is "mcp" for the MCP server (T-166 B1)
+    )
     # The latest state change this connection sent: its reads wait for it (sequential consistency, F35).
     barrier: asyncio.Future | None = field(default=None, repr=False)
     running: set = field(default_factory=set, repr=False)  # its tasks
@@ -396,3 +426,6 @@ class Session:
     app_send: Callable[[bytes], None] | None = field(default=None, repr=False)
     # The capture in progress, if any: at most one per session (T-146, Part B).
     capture: PendingCapture | None = field(default=None, repr=False)
+    # The document change of the request being answered, if it changed the document: `document.changed` is
+    # sent to every member of the session after the reply (T-166 B1). Set and cleared on the event loop.
+    pending_change: object | None = field(default=None, repr=False)

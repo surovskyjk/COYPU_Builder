@@ -16,6 +16,9 @@ enum State { DISCONNECTED, SPAWNING, CONNECTING, HANDSHAKING, READY, RECONNECTIN
 
 signal state_changed(state: State)
 signal event_received(envelope: IpcEnvelope)       # server-push 'evt' envelopes
+## A `document.changed` event (T-166 B1): its `result` is the change's revision, the entity ids added, changed and removed, the
+## sources whose cached tiles change, and `full` when the change is not itemised. Emitted after [signal event_received].
+signal document_changed(change: Dictionary)
 
 const HEARTBEAT_INTERVAL_SEC := 2.0                # ADR 0003
 const HEARTBEAT_MISS_LIMIT := 3
@@ -186,6 +189,8 @@ func _error_envelope(id: String, method: String, code: String, message: String) 
 func _on_envelope_received(envelope: IpcEnvelope) -> void:
 	if envelope.type == "evt":
 		event_received.emit(envelope)
+		if envelope.method == "document.changed":
+			document_changed.emit(envelope.result)
 		return
 	if _pending_requests.has(envelope.id):
 		var pending: Dictionary = _pending_requests[envelope.id]

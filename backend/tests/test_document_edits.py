@@ -285,8 +285,8 @@ async def test_a_rename_reaches_the_seam_warning_and_marks_the_project_dirty():
     reply, _blobs, events = await wire.call("source.update", {"source_id": fine, "name": "Fine renamed"})
 
     assert reply.type == "res"
-    assert [event.method for event in events] == ["project.state"]
-    assert events[0].result["dirty"] is True
+    assert [event.method for event in events] == ["document.changed", "project.state"]
+    assert events[1].result["dirty"] is True
     assert await wire.dirty()
     renamed = await wire.ok("terrain.tiles", {"level": 0})
     texts = renamed["warnings"]

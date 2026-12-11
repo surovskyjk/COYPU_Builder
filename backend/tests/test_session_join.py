@@ -501,6 +501,7 @@ READ_SCOPE_ALLOWED = frozenset(
         "source.get",
         "source.changes",
         "context.overrides",
+        "history.list",
         "plugins.list",
         "crs.search",
         "import.formats",
@@ -1122,7 +1123,9 @@ async def _state_event(link: Link, *, by_you: bool, revision: int | None = None)
     """The next `project.state` with `by_you`, and with `revision` when one is named."""
     while True:
         event = await link.event("project.state")
-        if event.result["by_you"] is by_you and (revision is None or event.result["revision"] == revision):
+        if event.result["by_you"] is by_you and (
+            revision is None or event.result["session_revision"] == revision
+        ):
             return event
 
 
@@ -1132,7 +1135,7 @@ async def test_a_joined_change_is_announced_by_you_false_to_the_app_and_true_to_
     stack: list = []
     try:
         app = await _app(server_url, stack)
-        assert (await _state_event(app, by_you=True, revision=1)).result["revision"] == 1
+        assert (await _state_event(app, by_you=True, revision=1)).result["session_revision"] == 1
         writer = await _connect(server_url, {"join": "app", "scope": "full"}, stack)
 
         imported = await writer.call("import.landxml", {"path": str(KRALUPY_XML), "crs": "EPSG:5514"})
@@ -1151,7 +1154,7 @@ async def test_a_failed_change_raises_no_revision(server_url):
     try:
         app = await _app(server_url, stack)
         first = await _state_event(app, by_you=True, revision=1)
-        assert first.result["revision"] == 1
+        assert first.result["session_revision"] == 1
 
         failed = await app.call("alignment.update", {"alignment_id": "no-such-alignment", "name": "x"})
         assert failed.type == "err"
@@ -1161,7 +1164,7 @@ async def test_a_failed_change_raises_no_revision(server_url):
         # request that raised a revision would have sent an event first, for the old project.
         after = await _state_event(app, by_you=True)
         assert after.result["project_id"] != first.result["project_id"]
-        assert after.result["revision"] == 2
+        assert after.result["session_revision"] == 2
     finally:
         await _close_all(stack)
 
@@ -1332,7 +1335,7 @@ async def test_a_failure_with_no_change_into_a_dirty_project_raises_no_revision(
         assert (await app.call("project.new", {"crs": "EPSG:5514"})).type == "res"
         after = await _state_event(app, by_you=True)
         assert after.result["project_id"] != first.result["project_id"]
-        assert after.result["revision"] == 3
+        assert after.result["session_revision"] == 3
     finally:
         await _close_all(stack)
 
@@ -1367,17 +1370,35 @@ async def test_each_change_reaches_each_member_exactly_once(server_url, tmp_path
         writer_changes = await _joined_changes(writer)
 
         # the app's changes are its `by_you` copies, and the writer's save is the app's `by_you` false copy
-        assert [(e.result["revision"], e.result["by_you"]) for e in app_changes] == [
+        assert [(e.result["session_revision"], e.result["by_you"]) for e in app_changes] == [
             (1, True),
             (2, True),
             (3, False),
             (4, True),
         ]
-        assert [(e.result["revision"], e.result["by_you"]) for e in writer_changes] == [
+        assert [(e.result["session_revision"], e.result["by_you"]) for e in writer_changes] == [
             (2, False),
             (3, True),
             (4, False),
         ]
+    finally:
+        await _close_all(stack)
+
+
+async def test_a_document_change_is_own_only_in_the_copy_of_the_connection_that_made_it(server_url, tmp_path):
+    """T-166 B1, decision 1: `own` is true in the requester's copy and false in every other member's copy."""
+    stack: list = []
+    try:
+        app = await _app(server_url, stack)
+        writer = await _connect(server_url, {"join": "app", "scope": "full"}, stack)
+        imported = await writer.call("import.landxml", {"path": str(KRALUPY_XML), "crs": "EPSG:5514"})
+        assert imported.type == "res", imported.error
+        await app.call("session.ping", {})
+        await writer.call("session.ping", {})
+        app_copies = [e for e in app.events if e.method == "document.changed"]
+        writer_copies = [e for e in writer.events if e.method == "document.changed"]
+        assert [e.result["own"] for e in writer_copies] == [True]
+        assert [e.result["own"] for e in app_copies] == [False]
     finally:
         await _close_all(stack)
 

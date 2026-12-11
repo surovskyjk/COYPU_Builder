@@ -282,6 +282,30 @@ async def test_project_open_works_without_the_flag_and_only_replaces_the_private
     assert body_of(listed)["project_id"] == created["project_id"]
 
 
+async def test_an_assistant_open_asks_for_read_only_and_takes_no_lock(runtime_root, monkeypatch):
+    """ADR 0014 section 3: an assistant's open reads the file and takes no lock, so it never blocks the app.
+    The server's own `project.open` request must say `read_only` true, and no lock file may appear beside
+    the file."""
+    requests: list[tuple[str, dict[str, Any]]] = []
+    original = link.BackendLink.request
+
+    async def recording(self, method, params=None):
+        requests.append((method, dict(params or {})))
+        return await original(self, method, params)
+
+    monkeypatch.setattr(link.BackendLink, "request", recording)
+    async with mcp_client() as (client, session):
+        await new_project(session)
+        saved = runtime_root / "saved-project.coypub"
+        await session.request("project.save", {"path": str(saved)})
+        await new_project(session)
+        opened = await call(client, "project_open", {"path": str(saved)})
+    assert opened.is_error is False
+    (params,) = [sent_params for method, sent_params in requests if method == "project.open"]
+    assert params["read_only"] is True
+    assert not (runtime_root / "saved-project.coypub.lock").exists()
+
+
 async def test_source_get_with_an_unknown_id_is_not_found(runtime_root):
     async with mcp_client() as (client, session):
         await new_project(session)

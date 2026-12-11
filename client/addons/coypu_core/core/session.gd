@@ -114,6 +114,14 @@ var _refresh_queued := false
 var _switch_queued := false
 ## Whether the latest save of an assistant (F72) is the change that the next refresh's note names, rather than a change.
 var _save_noted := false
+## The document's revision (T-166 B1): the one the last `document.changed` event or history step reported.
+var _document_revision := 0
+## Whether the refresh queued by a `document.changed` event is quiet: an undo or redo has its own status note, so the
+## refresh shows none. An assistant's change clears it, so its note still shows.
+var _refresh_quiet := false
+## Whether a refresh queued by a change another connection made is pending (T-166 B1, decision 1). Only such a refresh takes a
+## moved base point as a switch to another project: the reply of this connection's own change has already updated the scene.
+var _refresh_foreign := false
 ## Whether the ODbL note (T-154 C) has been said this session: once per session, on the first save or export of a project that holds
 ## an OpenStreetMap source.
 var _odbl_noted := false
@@ -147,6 +155,7 @@ func _ready() -> void:
 	_selection.changed.connect(_on_selection_changed)
 	Backend.state_changed.connect(_on_backend_state_changed)
 	Backend.event_received.connect(_on_backend_event)
+	Backend.document_changed.connect(_on_document_changed)
 
 
 func project_id() -> String:
@@ -820,7 +829,66 @@ func _on_backend_event(envelope: IpcEnvelope) -> void:
 		EventBus.status_message.emit(ASSISTANT_SAVED_NOTE)
 	else:
 		_save_noted = false
+		_refresh_quiet = false
+		_refresh_foreign = true
 		_queue_refresh()
+
+
+## A `document.changed` event (T-166 B1): the revision moves, and the panes read again what the change named. The entities it
+## names lose their cached tables and trainsets, the sources their cached details, and the mirror is read again through the
+## requests the panels already use ([method refresh_mirror]). The refresh is quiet: an undo or redo shows its own note. A change
+## made by this connection's own command arrives here too, so its panes follow it.
+func _on_document_changed(change: Dictionary) -> void:
+	_document_revision = int(change.get("revision", _document_revision))
+	for key in ["added", "changed", "removed"]:
+		for entity_id: Variant in change.get(key, []):
+			_drop_entity_caches(String(entity_id))
+	if not (change.get("sources", []) as Array).is_empty() or bool(change.get("full", false)):
+		_clear_source_details()
+	_refresh_quiet = true
+	if not bool(change.get("own", false)):
+		_refresh_foreign = true
+	_queue_refresh()
+
+
+## Drops what the cache keeps of one entity: its alignment, run and track-mesh tables, and its trainset (T-166 B1).
+func _drop_entity_caches(entity_id: String) -> void:
+	_alignment_tables.erase(entity_id)
+	_run_tables.erase(entity_id)
+	_trainsets.erase(entity_id)
+	_track_mesh_pages.erase(entity_id)
+	_track_mesh_chunk_lists.erase(entity_id)
+
+
+## The document's revision as the last `document.changed` event or history step gave it (T-166 B1).
+func document_revision() -> int:
+	return _document_revision
+
+
+## Coroutine. `history.undo` (T-166 B1): undoes the last change. Returns true when it applied; the panes follow the
+## `document.changed` event that the undo sends. With nothing to undo, the reason goes to [signal EventBus.status_message] and
+## the result is false; any other error goes to [signal EventBus.backend_error].
+func undo() -> bool:
+	return await _history_step("history.undo", "Undid the last change.")
+
+
+## Coroutine. `history.redo` (T-166 B1): re-applies the entry after the cursor. Returns true when it applied, with the same
+## reporting as [method undo].
+func redo() -> bool:
+	return await _history_step("history.redo", "Redid the change.")
+
+
+func _history_step(method: String, done_text: String) -> bool:
+	var envelope := await Backend.request(method, {})
+	if envelope.type != "res":
+		if String(envelope.error.get("code", "")) == "E_BAD_PARAMS":
+			EventBus.status_message.emit(String(envelope.error.get("message", "")))  # nothing to do, or an untracked entry
+		else:
+			EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), envelope.error.get("message", ""))
+		return false
+	_document_revision = int(envelope.result.get("revision", _document_revision))
+	EventBus.status_message.emit(done_text)
+	return true
 
 
 ## Whether a `project.state` names another project than the mirror's (F70, F72): another id, or another epoch, which a completed
@@ -878,6 +946,10 @@ func _run_queued_switch() -> void:
 ## followed by a check that the project is still the one read, so a late reply never writes into another project. A refresh that
 ## completes shows [constant ASSISTANT_CHANGED_NOTE] once, or [constant ASSISTANT_SAVED_NOTE] when an assistant saved meanwhile (F72).
 func refresh_mirror() -> void:
+	var quiet := _refresh_quiet  # read once: an early return must not leave the next refresh quiet (T-166 B1)
+	_refresh_quiet = false
+	var foreign := _refresh_foreign
+	_refresh_foreign = false
 	var started := _project_id
 	var got := await _mirror_request("project.get", {})
 	if _project_id != started:
@@ -889,7 +961,7 @@ func refresh_mirror() -> void:
 		return
 	if String(got.result.get("project_id", "")) != started:
 		return
-	if got.result.get("base_point") != _project_info.get("base_point"):
+	if foreign and got.result.get("base_point") != _project_info.get("base_point"):
 		_queue_switch()
 		return
 	var alignments_before := _alignments.duplicate(true)
@@ -905,7 +977,8 @@ func refresh_mirror() -> void:
 		return
 	if _sources != sources_before:
 		_clear_ground_profiles()
-	EventBus.status_message.emit(ASSISTANT_SAVED_NOTE if _save_noted else ASSISTANT_CHANGED_NOTE)
+	if not quiet:
+		EventBus.status_message.emit(ASSISTANT_SAVED_NOTE if _save_noted else ASSISTANT_CHANGED_NOTE)
 	_save_noted = false
 
 

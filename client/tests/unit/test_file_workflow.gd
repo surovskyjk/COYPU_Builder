@@ -1291,3 +1291,38 @@ func test_the_round_trip_scenario_has_the_file_shots_and_the_opening_shot() -> v
 	assert_bool(names.has("file_opening_modal")).is_true()
 	assert_bool(names.has("file_recent_menu")).is_true()
 	assert_bool(scenario.round_trip_reopens_before("roundtrip_after_overview")).is_true()
+
+
+## T-166 B1: Ctrl+Z undoes, and Ctrl+Y or Ctrl+Shift+Z redoes. Alt or Meta held, a key repeat or a key without Ctrl is none of them.
+func test_the_history_keys_map_ctrl_z_undo_and_ctrl_y_or_ctrl_shift_z_redo() -> void:
+	assert_str(String(UiShell.history_action_for_key(_key(KEY_Z, true, false)))).is_equal("undo")
+	assert_str(String(UiShell.history_action_for_key(_key(KEY_Z, true, true)))).is_equal("redo")
+	assert_str(String(UiShell.history_action_for_key(_key(KEY_Y, true, false)))).is_equal("redo")
+	assert_str(String(UiShell.history_action_for_key(_key(KEY_Y, true, true)))).is_empty()
+	assert_str(String(UiShell.history_action_for_key(_key(KEY_Z, false, false)))).is_empty()
+	var released := _key(KEY_Z, true, false)
+	released.pressed = false
+	assert_str(String(UiShell.history_action_for_key(released))).is_empty()
+	var repeated := _key(KEY_Z, true, false)
+	repeated.echo = true
+	assert_str(String(UiShell.history_action_for_key(repeated))).is_empty()
+	var with_alt := _key(KEY_Z, true, false)
+	with_alt.alt_pressed = true
+	assert_str(String(UiShell.history_action_for_key(with_alt))).is_empty()
+
+
+## T-166 B1: the same gate as the other shortcuts keeps a history key out of a text field and an open dialog.
+func test_the_history_keys_do_not_fire_in_a_text_field_or_under_an_open_dialog() -> void:
+	var shell := await _make_shell()
+	assert_str(String(shell.history_command_for_key(_key(KEY_Z, true, false)))).is_equal("undo")
+	var line := LineEdit.new()
+	shell.add_child(line)
+	await get_tree().process_frame
+	line.grab_focus()
+	await get_tree().process_frame
+	assert_str(String(shell.history_command_for_key(_key(KEY_Z, true, false)))).is_empty()
+	assert_str(String(shell.history_command_for_key(_key(KEY_Y, true, false)))).is_empty()
+	line.release_focus()
+	shell.import_dialog().visible = true
+	assert_str(String(shell.history_command_for_key(_key(KEY_Z, true, false)))).is_empty()
+	shell.import_dialog().visible = false

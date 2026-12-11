@@ -96,6 +96,7 @@ Every method declares how far a caller may rely on it (ADR 0010):
 | `INTERNAL` | `E_INTERNAL` |
 | `BUSY` | `E_BUSY` |
 | `FORBIDDEN` | `E_FORBIDDEN` |
+| `READ_ONLY` | `E_READ_ONLY` |
 
 ## Events
 
@@ -105,7 +106,7 @@ The server pushes an event as an `evt` envelope on the same connection, with the
 
 **Stability**: `experimental`  ·  **Sent by**: the server, never in reply to a request
 
-Sent after a request that changes state, to every connection of the session: after each such request that completes without an error, and after a failed one that still made a change of the project (its `project_id`, `name`, `path` or `dirty` flag moved, or its contents changed). `revision` counts the requests that completed without an error, and the failed ones that made a change, across the session's connections. `epoch` rises by one when a `project.open` or a `project.new` completes without an error, whichever connection sent it, and only then: a save keeps it. `by_you` is true in the copy sent to the connection whose request made the change, and false in the copies sent to the others, which then refresh what they show. The copy for the requesting connection follows that request's response on that connection.
+Sent after a request that changes state, to every connection of the session: after each such request that completes without an error, and after a failed one that still made a change of the project (its `project_id`, `name`, `path` or `dirty` flag moved, or its contents changed). `session_revision` counts the requests that completed without an error, and the failed ones that made a change, across the session's connections. It is not the document's revision, which `project.get` and `document.changed` carry (T-166 B1). `epoch` rises by one when a `project.open` or a `project.new` completes without an error, whichever connection sent it, and only then: a save keeps it. `by_you` is true in the copy sent to the connection whose request made the change, and false in the copies sent to the others, which then refresh what they show. The copy for the requesting connection follows that request's response on that connection.
 
 **Payload** (the envelope's `result`; the envelope's `id` is empty)
 
@@ -115,9 +116,29 @@ Sent after a request that changes state, to every connection of the session: aft
 | `name` | `str` | required |
 | `path` | `str | None` | required |
 | `dirty` | `bool` | required |
-| `revision` | `int` | required |
+| `session_revision` | `int` | required |
 | `epoch` | `int` | required |
 | `by_you` | `bool` | required |
+
+### `document.changed`
+
+**Stability**: `experimental`  ·  **Sent by**: the server, never in reply to a request
+
+Sent to every connection of the session after each change to the document: a command, an undo, a redo, or a change made outside the commands. `revision` is the new document revision. `added`, `changed` and `removed` name the entities that changed, `sources` the sources whose cached tiles and meshes changed, and `alignments` and `tiles` the station ranges and tile ids to refetch. `full` means the change is not itemised, so the client reloads what it shows. A client refetches what the event names, and the Layers and Inspector panels show the state the revision names. `own` is true only in the copy sent to the connection whose request made the change (T-166 B1).
+
+**Payload** (the envelope's `result`; the envelope's `id` is empty)
+
+| Field | Type | Default |
+|---|---|---|
+| `revision` | `int` | required |
+| `added` | `tuple[str, ...]` | `()` |
+| `changed` | `tuple[str, ...]` | `()` |
+| `removed` | `tuple[str, ...]` | `()` |
+| `sources` | `tuple[str, ...]` | `()` |
+| `alignments` | `tuple[AlignmentRangeDTO, ...]` | `()` |
+| `tiles` | `tuple[str, ...]` | `()` |
+| `full` | `bool` | `False` |
+| `own` | `bool` | `False` |
 
 ### `session.ended`
 
@@ -223,6 +244,10 @@ Open a new, empty project, optionally pinning its CRS and base point. A connecti
 | `path` | `str | None` | `None` |
 | `dirty` | `bool` | `False` |
 | `warnings` | `tuple[str, ...]` | `()` |
+| `read_only` | `bool` | `False` |
+| `holder` | `LockHolderDTO | None` | `None` |
+| `revision` | `int` | `0` |
+| `saved_revision` | `int` | `0` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_FORBIDDEN`
 
@@ -249,6 +274,10 @@ None.
 | `path` | `str | None` | `None` |
 | `dirty` | `bool` | `False` |
 | `warnings` | `tuple[str, ...]` | `()` |
+| `read_only` | `bool` | `False` |
+| `holder` | `LockHolderDTO | None` | `None` |
+| `revision` | `int` | `0` |
+| `saved_revision` | `int` | `0` |
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`
 
@@ -256,7 +285,7 @@ None.
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: `file_write`
 
-Save the current project to a `.coypub` file, atomically: a temporary file beside the target is written, fsynced and renamed over it, so a failed save leaves the old file as it was. `path` absent saves to the project's own file (`E_BAD_PARAMS` if it has none yet); a `path` is Save As. The path must be absolute, end in `.coypub`, lie in an existing folder and outside the repository. Each imported file is written into the file from the project's working store, streamed, and its SHA-256 is checked as it is written. A source too large for a project file (more than 1000 files, more than 4 GiB, or a file over 1 GB), or a project of more than 256 sources, refuses the save with `E_BAD_PARAMS`, and nothing is written. Afterwards the project is named after the file and is clean.
+Save the current project to a `.coypub` file, atomically: a temporary file beside the target is written, fsynced and renamed over it, so a failed save leaves the old file as it was. `path` absent saves to the project's own file (`E_BAD_PARAMS` if it has none yet); a `path` is Save As. The path must be absolute, end in `.coypub`, lie in an existing folder and outside the repository. Each imported file is written into the file from the project's working store, streamed, and its SHA-256 is checked as it is written. A source too large for a project file (more than 1000 files, more than 4 GiB, or a file over 1 GB), or a project of more than 256 sources, refuses the save with `E_BAD_PARAMS`, and nothing is written. A read-only project is refused with `E_READ_ONLY`. A save to a file whose lock another live process holds is refused with `E_BAD_PARAMS`, and nothing is written. A save to a new file takes that file's lock. Afterwards the project is named after the file and is clean.
 
 **Params**
 
@@ -277,20 +306,25 @@ Save the current project to a `.coypub` file, atomically: a temporary file besid
 | `path` | `str | None` | `None` |
 | `dirty` | `bool` | `False` |
 | `warnings` | `tuple[str, ...]` | `()` |
+| `read_only` | `bool` | `False` |
+| `holder` | `LockHolderDTO | None` | `None` |
+| `revision` | `int` | `0` |
+| `saved_revision` | `int` | `0` |
 
-**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_INTERNAL`, `E_BUSY`, `E_FORBIDDEN`
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_INTERNAL`, `E_BUSY`, `E_FORBIDDEN`, `E_READ_ONLY`
 
 ### `project.open`
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
-Open a `.coypub` file, replacing the current project only when the whole file has been read and checked. The file is opened read-only and is never modified by opening it. A file that is not SQLite, has no COYPU Builder `app`, fails SQLite's quick check, or was written by a newer schema is refused with `E_BAD_PARAMS` and the current project stays as it was. An older schema is upgraded in a temporary copy only. Each file source's files are extracted into a new working store, checked against their SHA-256, and read again with the recorded settings. A source whose files the file does not hold, or whose reader or provider fails, opens unavailable with a warning. The warnings of an open are raised again on each open, and are not saved. A file with more than 256 sources is refused, and so is a file source whose input type the project does not hold and whose reader is not installed. Afterwards the project is named after the file and is clean. A connection that joined the app's session is refused with `E_BUSY` while the project has unsaved changes, and the project stays as it was. The check is made at the request's turn in the session's write order.
+Open a `.coypub` file, replacing the current project only when the whole file has been read and checked. Opening never modifies the file. The project is editable when this process takes the file's lock (`<file>.lock` beside it). A live lock held by another process makes the project read-only: `read_only` is true, `holder` names the process, and every change is refused with `E_READ_ONLY`. A lock whose process has stopped on this host is taken over, with a warning. A file that is not SQLite, has no COYPU Builder `app`, fails SQLite's quick check, or was written by a newer schema is refused with `E_BAD_PARAMS` and the current project stays as it was. An older schema is upgraded in a temporary copy only. Each file source's files are extracted into a new working store, checked against their SHA-256, and read again with the recorded settings. A source whose files the file does not hold, or whose reader or provider fails, opens unavailable with a warning. The warnings of an open are raised again on each open, and are not saved. A file with more than 256 sources is refused, and so is a file source whose input type the project does not hold and whose reader is not installed. Afterwards the project is named after the file and is clean. A connection that joined the app's session is refused with `E_BUSY` while the project has unsaved changes, and the project stays as it was. The check is made at the request's turn in the session's write order.
 
 **Params**
 
 | Field | Type | Default |
 |---|---|---|
 | `path` | `str` | required |
+| `read_only` | `bool` | `False` |
 
 **Result**
 
@@ -305,6 +339,10 @@ Open a `.coypub` file, replacing the current project only when the whole file ha
 | `path` | `str | None` | `None` |
 | `dirty` | `bool` | `False` |
 | `warnings` | `tuple[str, ...]` | `()` |
+| `read_only` | `bool` | `False` |
+| `holder` | `LockHolderDTO | None` | `None` |
+| `revision` | `int` | `0` |
+| `saved_revision` | `int` | `0` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NOT_FOUND`, `E_INTERNAL`, `E_BUSY`, `E_FORBIDDEN`
 
@@ -328,7 +366,7 @@ Import alignments from a LandXML file into the current project.
 |---|---|---|
 | `alignments` | `tuple[AlignmentSummary, ...]` | required |
 
-**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_EMPTY`, `E_CRS_REQUIRED`, `E_BUSY`, `E_FORBIDDEN`
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_EMPTY`, `E_CRS_REQUIRED`, `E_BUSY`, `E_FORBIDDEN`, `E_READ_ONLY`
 
 ### `import.coypu`
 
@@ -356,7 +394,7 @@ Import a .coypu archive: its embedded LandXML alignment(s), every kinematics run
 | `line` | `CoypuLineDTO | None` | required |
 | `warnings` | `tuple[str, ...]` | `()` |
 
-**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_EMPTY`, `E_CRS_REQUIRED`, `E_BUSY`, `E_FORBIDDEN`
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_EMPTY`, `E_CRS_REQUIRED`, `E_BUSY`, `E_FORBIDDEN`, `E_READ_ONLY`
 
 ### `import.kinematics`
 
@@ -380,7 +418,7 @@ Import a standalone kinematics CSV (either dialect) attached to an already-impor
 | `stops` | `tuple[StopDTO, ...]` | required |
 | `warnings` | `tuple[str, ...]` | `()` |
 
-**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`, `E_FORBIDDEN`
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`, `E_FORBIDDEN`, `E_READ_ONLY`
 
 ### `import.inspect`
 
@@ -453,7 +491,7 @@ Import a context-data source with the confirmed `settings`, exactly as given exc
 | `warnings` | `tuple[str, ...]` | `()` |
 | `changes` | `ChangeReportWire | None` | `None` |
 
-**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_EMPTY`, `E_CRS_REQUIRED`, `E_INTERNAL`, `E_BUSY`, `E_FORBIDDEN`
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_EMPTY`, `E_CRS_REQUIRED`, `E_INTERNAL`, `E_BUSY`, `E_FORBIDDEN`, `E_READ_ONLY`
 
 ### `source.list`
 
@@ -546,7 +584,7 @@ Change one source's name, attribution, licence, surface-model flag or shown flag
 | `unavailable_reason` | `str | None` | `None` |
 | `fetched_at` | `str | None` | `None` |
 
-**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_READ_ONLY`
 
 ### `source.remove`
 
@@ -567,7 +605,7 @@ Remove one imported source from the project and return its id and kind. A terrai
 | `source_id` | `str` | required |
 | `kind` | `str` | required |
 
-**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_READ_ONLY`
 
 ### `source.changes`
 
@@ -610,7 +648,7 @@ Set or clear the user's decision about one context object: `hidden` takes it out
 |---|---|---|
 | `override` | `ContextOverrideDTO | None` | required |
 
-**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_READ_ONLY`
 
 ### `context.overrides`
 
@@ -1111,7 +1149,7 @@ Change an alignment's name or its profile_idealised flag, and return its summary
 | `warnings` | `tuple[str, ...]` | `()` |
 | `profile_idealised` | `bool` | `False` |
 
-**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_READ_ONLY`
 
 ### `run.list`
 
@@ -1213,7 +1251,7 @@ Assemble a consist from a catalogue key and attach it to the current project.
 | `length_m` | `float` | required |
 | `cars` | `tuple[CarSpecDTO, ...]` | required |
 
-**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_READ_ONLY`
 
 ### `trainset.get`
 
@@ -1296,3 +1334,61 @@ No fields.
 | `png` | `<u1` | `(n,)` | One part of the PNG, at most 512 KiB. |
 
 **Errors**: `E_BAD_PARAMS`, `E_FORBIDDEN`, `E_NOT_FOUND`
+
+### `history.list`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+List the project's history journal, oldest first: each entry's sequence number, label, time and origin, and whether it is applied (at or before the cursor). Also the cursor and the revision.
+
+**Params**
+
+None.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `entries` | `tuple[HistoryEntryDTO, ...]` | required |
+| `cursor` | `int` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`
+
+### `history.undo`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Undo the last applied entry: its before-images are written back to the working copy and the rows it touched are loaded into memory. Nothing is re-run. Refused with `E_BAD_PARAMS` when nothing is applied, or when the entry was not made by a command (an untracked change: an import, until its undo is built). The revision rises and `document.changed` is sent.
+
+**Params**
+
+None.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `revision` | `int` | required |
+| `cursor` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `history.redo`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Redo the next entry: its after-images are written to the working copy and loaded into memory. Refused with `E_BAD_PARAMS` when no entry is beyond the cursor. The revision rises and `document.changed` is sent.
+
+**Params**
+
+None.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `revision` | `int` | required |
+| `cursor` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_INTERNAL`, `E_READ_ONLY`

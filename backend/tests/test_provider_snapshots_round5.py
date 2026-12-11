@@ -676,6 +676,8 @@ async def test_a_save_writes_a_non_finite_optional_number_as_null(server_url, tm
     async with connect(server_url) as ws:
         client = Client(ws)
         await client.new_project()
+        # the file is written at each change (T-166 B1), so the number is in place before the import writes it
+        monkeypatch.setattr(handlers, "_document_of", non_finite)
         await client.ok(
             "i",
             "import.run",
@@ -686,7 +688,7 @@ async def test_a_save_writes_a_non_finite_optional_number_as_null(server_url, tm
                 "name": "t",
             },
         )
-        monkeypatch.setattr(handlers, "_document_of", non_finite)
+        monkeypatch.setattr(handlers, "_document_of", real_document_of)
         await client.ok(
             "s", "project.save", {"path": str(target)}
         )  # a save never fails for a non-finite number
@@ -755,9 +757,12 @@ async def _import_and_save(server_url, las: Path, target: Path, monkeypatch=None
     async with connect(server_url) as ws:
         client = Client(ws)
         await client.new_project()
-        imported = await client.ok("i", "import.run", _terrain_params(las))
+        # the file is written at each change (T-166 B1): the report is in place before the import's write
         if anchor is not None:
             monkeypatch.setattr(handlers, "_document_of", with_report)
+        imported = await client.ok("i", "import.run", _terrain_params(las))
+        if anchor is not None:
+            monkeypatch.setattr(handlers, "_document_of", real_document_of)
         await client.ok("s", "project.save", {"path": str(target)})
     return imported["name"]
 

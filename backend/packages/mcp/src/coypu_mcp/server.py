@@ -166,6 +166,10 @@ async def _call_tool(
             "to enable it for this session"
         )
     args = dict(arguments or {})
+    if spec.tool == "project_open":
+        args["read_only"] = (
+            True  # an assistant's open takes no lock, so it never blocks the app (ADR 0014 §3)
+        )
     gate = tools.gated_argument_refusal(spec.tool, args, allow_writes)
     if gate is not None:
         return _refusal(gate)

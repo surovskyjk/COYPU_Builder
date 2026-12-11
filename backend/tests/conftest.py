@@ -131,16 +131,22 @@ def tram_alignments(tram_fixture):
 
 def pytest_configure(config):
     config.addinivalue_line("markers", "network: touches the live ČÚZK services; run with -m network")
+    config.addinivalue_line("markers", "slow: a long measurement (a 100 MB save, T-166 B1); run with -m slow")
 
 
 def pytest_collection_modifyitems(config, items):
-    """Network tests run only when `-m` selects them; CI never does."""
+    """Network and slow tests run only when `-m` selects them; CI never does."""
     expression = config.getoption("markexpr") or ""
     if "network" in expression and "not network" not in expression:
         return
     kept, deselected = [], []
     for item in items:
-        (deselected if item.get_closest_marker("network") else kept).append(item)
+        if item.get_closest_marker("slow") and not ("slow" in expression and "not slow" not in expression):
+            deselected.append(item)
+        elif item.get_closest_marker("network"):
+            deselected.append(item)
+        else:
+            kept.append(item)
     if deselected:
         config.hook.pytest_deselected(items=deselected)
         items[:] = kept

@@ -75,8 +75,10 @@ def _sha(path: Path) -> str:
 
 def _strip(project: dict[str, Any]) -> dict[str, Any]:
     """The project's content, without what a save or an open changes by itself: the file's identity, its dirty
-    flag, and the session's epoch, which an open raises and the file does not hold (F72)."""
-    return {k: v for k, v in project.items() if k not in ("dirty", "path", "name", "epoch")}
+    flag, the session's epoch, which an open raises and the file does not hold (F72), and the saved revision,
+    which
+    a save sets to the revision it writes (T-166 B1)."""
+    return {k: v for k, v in project.items() if k not in ("dirty", "path", "name", "epoch", "saved_revision")}
 
 
 async def _snapshot(client: Client, alignment_id: str, run_ids: list[str], trainset_ids: list[str]) -> dict:

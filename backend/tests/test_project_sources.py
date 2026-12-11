@@ -259,7 +259,9 @@ async def test_the_store_is_removed_when_the_project_is_replaced(server_url, tmp
         first = _stores(project_stores_in_tmp)
         assert len(first) == 1
         await client.ok("n", "project.new", {"crs": "EPSG:5514"})
-        await _until_stores(project_stores_in_tmp, 0)  # project.new deletes the store it replaces
+        # project.new deletes the store it replaces, and the new project's own store holds its working copy
+        await _until_stores(project_stores_in_tmp, 1)
+        assert _stores(project_stores_in_tmp) != first
         await client.ok("i2", "import.run", _file_import(las))
         await client.ok("s", "project.save", {"path": str(target)})
         await client.ok("o", "project.open", {"path": str(target)})
@@ -608,8 +610,8 @@ async def test_a_plain_save_of_a_file_source_writes_the_same_file_twice(
 def test_an_older_file_is_upgraded_in_a_copy_that_is_removed(tmp_path, monkeypatch, project_stores_in_tmp):
     target = tmp_path / "older.coypub"
     coypub.write_document(target, _plain_document())
-    monkeypatch.setitem(migrations.MIGRATIONS, 1, lambda conn: None)
-    monkeypatch.setattr(migrations, "CURRENT_SCHEMA_VERSION", 2)
+    monkeypatch.setitem(migrations.MIGRATIONS, 2, lambda conn: None)
+    monkeypatch.setattr(migrations, "CURRENT_SCHEMA_VERSION", 3)
     store = ProjectStore.create()
     coypub.read_document(target, store, readers=INSTALLED)
     assert list(store.root.glob("migrate-*")) == []  # the copy was deleted when the read ended
@@ -1453,10 +1455,13 @@ async def test_a_replaced_store_is_deleted_on_a_worker_thread(
         await client.new_project()
         await client.ok("i", "import.run", _file_import(las))
         monkeypatch.setattr(project_store, "_remove_tree", held)
+        old = set(_stores(project_stores_in_tmp))
         await client.ok("n", "project.new", {})
-        assert len(_stores(project_stores_in_tmp)) == 1  # the replacement answered while the deletion waits
+        # the replacement answered while the deletion waits: the old store is still there beside the new one
+        assert len(_stores(project_stores_in_tmp)) == 2
         gate.set()
-        await _until_stores(project_stores_in_tmp, 0)
+        await _until_stores(project_stores_in_tmp, 1)
+        assert not old & set(_stores(project_stores_in_tmp))
 
 
 def test_the_markers_a_process_holds_are_touched_and_held_stores_are_kept(project_stores_in_tmp):
@@ -1677,8 +1682,8 @@ def test_the_migration_copy_is_a_file_in_the_store_during_the_upgrade(
     It is gone when the read ends."""
     target = tmp_path / "copied.coypub"
     coypub.write_document(target, _plain_document())
-    monkeypatch.setitem(migrations.MIGRATIONS, 1, lambda conn: None)
-    monkeypatch.setattr(migrations, "CURRENT_SCHEMA_VERSION", 2)
+    monkeypatch.setitem(migrations.MIGRATIONS, 2, lambda conn: None)
+    monkeypatch.setattr(migrations, "CURRENT_SCHEMA_VERSION", 3)
     store = ProjectStore.create()
     seen: list[list[Path]] = []
     real_upgrade = migrations.upgrade
@@ -1711,8 +1716,8 @@ async def test_a_failure_while_pinning_keeps_the_old_project_and_its_store(
         await client.ok("s2", "project.save", {"path": str(provided)})
         await client.ok("n2", "project.new", {})
         await client.ok("o", "project.open", {"path": str(current)})  # the current project, with its store
+        await _until_stores(project_stores_in_tmp, 1)
         stores = _stores(project_stores_in_tmp)
-        assert len(stores) == 1
 
         def refuse(outcome):
             raise RuntimeError("the pin failed")
@@ -1754,6 +1759,7 @@ async def test_an_open_touches_the_marker_of_the_store_it_makes(server_url, tmp_
         client = Client(ws)
         await client.new_project()
         await client.ok("o", "project.open", {"path": str(target)})
+        await _until_stores(project_stores_in_tmp, 1)  # the store the session replaced is deleted on a thread
         (marker,) = project_stores_in_tmp.rglob(MARKER)
         assert time.time() - marker.stat().st_mtime < 3600
 
@@ -1805,7 +1811,7 @@ async def test_a_gdal_mask_beside_a_grid_is_kept_on_reopen(server_url, tmp_path,
     assert nan_masked > nan_plain, (nan_masked, nan_plain)  # the mask shows in the tile
     assert np.array_equal(heights_masked, heights_after, equal_nan=True)
     assert project_store.drain_deletions(10)
-    assert _stores(project_stores_in_tmp) == []
+    await _until_stores(project_stores_in_tmp, 0)  # the session's store is deleted when its connection ends
 
 
 def _heights(blobs: list[bytes]) -> np.ndarray:
@@ -2180,9 +2186,11 @@ async def test_an_open_refusal_names_no_working_store_path(
 ):
     """Re-review item 4: a refusal of the open is scrubbed too, in the doubled form an `OSError` text uses."""
     target = tmp_path / "refused.coypub"
-    target.write_bytes(b"x")
+    coypub.write_document(
+        target, _plain_document()
+    )  # a readable project, so the refusal is the stubbed read's
 
-    def refuse(path, store=None, readers=None):
+    def refuse(path, store=None, readers=None, name=None):
         copy = store.root / "files" / "x" / "data.las"
         store.record(copy, "terrain.las")
         raise coypub.ProjectFileError(f"'refused' is damaged: {str(copy).replace(chr(92), chr(92) * 2)}")

@@ -26,6 +26,7 @@ from coypu_protocol import PROTOCOL_VERSION
 from coypu_protocol.codec import decode_frame, encode_frame, pack_blobs
 from coypu_protocol.messages import (
     METHODS,
+    DocumentChangedEvent,
     Envelope,
     ErrorCode,
     ErrorInfo,
@@ -33,6 +34,7 @@ from coypu_protocol.messages import (
     ProjectStateEvent,
     SessionEndedEvent,
 )
+from coypu_server import commands
 from coypu_server.handlers import (
     DISPATCH,
     ProtocolError,
@@ -48,8 +50,10 @@ from coypu_server.handlers import (
     project_state_event,
     project_state_key,
     read_capture_part,
+    read_only_refusal,
     release_project,
     session_hello_result,
+    settle_working,
 )
 from coypu_server.session import MAX_EXECUTING, Connection, Session, SessionHub
 
@@ -74,39 +78,55 @@ def _error_frame(request_id: str, method: str, code: ErrorCode, message: str) ->
     return encode_frame(envelope)
 
 
-async def _dispatch(session: Session, envelope: Envelope) -> bytes:
-    """One request to one reply frame.
-    A handler's own refusals are `ProtocolError`s; anything else it raises becomes `E_INTERNAL` for this
-    request id and is logged (type and message, never the params, which can hold a session token), so the
-    connection stays up and the client is not left to time out."""
+async def _dispatch(session: Session, envelope: Envelope, origin: str = "app") -> bytes:
+    """One request to one reply frame. `origin` is who sent it, `"mcp"` or `"app"`: the journal records it
+    (T-166 B1). The request's task holds it for its whole run."""
+    token = commands.REQUEST_ORIGIN.set(origin)
+    try:
+        return await _handle(session, envelope)
+    finally:
+        commands.REQUEST_ORIGIN.reset(token)
+
+
+async def _handle(session: Session, envelope: Envelope) -> bytes:
+    """The body of `_dispatch`. A handler's own refusals are `ProtocolError`s; anything else it raises becomes
+    `E_INTERNAL` for this request id and is logged (type and message, never the params, which can hold a
+    session token), so the connection stays up and the client is not left to time out."""
     handler = DISPATCH.get(envelope.method)
     if handler is None:
         return _error_frame(
             envelope.id, envelope.method, ErrorCode.UNKNOWN_METHOD, f"unknown method '{envelope.method}'"
         )
-    before = content_snapshot(session) if MUTATES.get(envelope.method) else None
+    mutates = MUTATES.get(envelope.method, False)
+    before = content_snapshot(session) if mutates else None
+    recorded = False  # the success path has handled the change (its entry, or the failure of its write)
     try:
+        if mutates and envelope.method not in REPLACING_METHODS and session.project is not None:
+            await settle_working(session, session.project)  # a stale copy is written from memory first
         outcome = handler(session, envelope.params)
         if inspect.isawaitable(outcome):
             outcome = await outcome
         result, blobs = outcome
-        if MUTATES.get(envelope.method):
-            mark_dirty(session, envelope.method)
+        if mutates:
+            failure = await mark_dirty(session, envelope.method)
+            recorded = True
+            if failure is not None:
+                raise ProtocolError(ErrorCode.INTERNAL, failure)
         refs, tail = pack_blobs(blobs)
         response = Envelope(
             v=PROTOCOL_VERSION, id=envelope.id, type="res", method=envelope.method, result=result, blobs=refs
         )
         frame = encode_frame(response, tail)
-        if MUTATES.get(envelope.method):
+        if mutates:
             session.revision += 1  # F70: only a completed change counts; a failed one raises nothing
         return frame
     except ProtocolError as exc:
         # a partial change still counts (T-145)
-        if mark_dirty_after_failure(session, envelope.method, before):
+        if await mark_dirty_after_failure(session, envelope.method, before, recorded):
             session.revision += 1  # F70: and so does its announcement, to the other members
         return _error_frame(envelope.id, envelope.method, exc.code, exc.message)
     except Exception as exc:
-        if mark_dirty_after_failure(session, envelope.method, before):
+        if await mark_dirty_after_failure(session, envelope.method, before, recorded):
             session.revision += 1
         log.error(
             "handler %s failed: %s: %s", envelope.method, type(exc).__name__, exc, exc_info=exc.__traceback__
@@ -199,13 +219,32 @@ def _announce_change(session: Session, requester: Connection) -> None:
     A connection that has closed is no longer a member."""
     project = session.project
     own = _event_frame(
-        project_state_event(project, revision=session.revision, epoch=session.epoch, by_you=True)
+        project_state_event(project, session_revision=session.revision, epoch=session.epoch, by_you=True)
     )
     others = _event_frame(
-        project_state_event(project, revision=session.revision, epoch=session.epoch, by_you=False)
+        project_state_event(project, session_revision=session.revision, epoch=session.epoch, by_you=False)
     )
     for member in list(session.members):
         _send(member, own if member is requester else others)
+
+
+def _announce_document(session: Session, change: commands.DocumentChange, requester: Connection) -> None:
+    """Queue the `document.changed` event of a change to the document, to every member of the session (T-166
+    B1). `own` is true in the copy of `requester`, whose request made the change, and false in the others."""
+    for member in list(session.members):
+        frame = _named_event_frame(
+            "document.changed",
+            DocumentChangedEvent(
+                revision=change.revision,
+                added=change.added,
+                changed=change.changed,
+                removed=change.removed,
+                sources=change.sources,
+                full=change.full,
+                own=member is requester,
+            ),
+        )
+        _send(member, frame)
 
 
 UNSAVED_WORK_MESSAGE = "the app's project has unsaved changes; save it in the app, then ask again"
@@ -234,8 +273,18 @@ async def _reply(conn: Connection, session: Session, envelope: Envelope) -> None
     if _refused_for_unsaved_work(conn, session, envelope.method):
         _send(conn, _error_frame(envelope.id, envelope.method, ErrorCode.BUSY, UNSAVED_WORK_MESSAGE))
         return
+    # the read-only check is repeated here, after the write order, as the unsaved-work check is: a write that
+    # was pipelined behind an open of a locked file must not change the project (T-166 B1)
+    locked = read_only_refusal(session, envelope.method, MUTATES.get(envelope.method, False), envelope.params)
+    if locked is not None:
+        _send(conn, _error_frame(envelope.id, envelope.method, locked.code, locked.message))
+        return
     before = project_state_key(session)
-    _send(conn, await _dispatch(session, envelope))
+    _send(conn, await _dispatch(session, envelope, origin=_origin_of(conn)))
+    change = session.pending_change
+    session.pending_change = None
+    if change is not None:
+        _announce_document(session, change, conn)
     if MUTATES.get(envelope.method) and project_state_key(session) != before and session.project is not None:
         _announce_change(session, conn)
 
@@ -291,6 +340,15 @@ def _hello(conn: Connection, hub: SessionHub, envelope: Envelope) -> bytes:
     )
 
 
+MCP_CLIENT_NAME = "coypu-builder-mcp"  # the MCP server's hello name (coypu_mcp.link.CLIENT_NAME)
+
+
+def _origin_of(conn: Connection) -> str:
+    """The origin the journal records for a request of this connection (T-166 B1): `mcp` for the MCP
+    server."""
+    return "mcp" if conn.client == MCP_CLIENT_NAME else "app"
+
+
 def _bind_hello(conn: Connection, hub: SessionHub, params: dict | None) -> dict:
     """Bind the connection to its session: its own, the app's (`join: "app"`), or its own as the app (`role:
     "app"`). The hello's params are validated first (`E_BAD_PARAMS`), then the token (`E_UNAUTHORIZED`), then
@@ -316,6 +374,7 @@ def _bind_hello(conn: Connection, hub: SessionHub, params: dict | None) -> dict:
     result = session_hello_result(target, req)
     conn.session = target
     conn.hello_done = True
+    conn.client = req.client
     conn.role = req.role
     conn.join = req.join
     conn.scope = req.scope
@@ -539,6 +598,12 @@ async def _handle_connection(ws: ServerConnection, token: str | None, hub: Sessi
             refusal = _refused_to_read(METHOD_SPECS[envelope.method], envelope.params)
             if conn.scope == "read" and refusal is not None:
                 _send(conn, _error_frame(envelope.id, envelope.method, refusal.code, refusal.message))
+                continue
+            locked = read_only_refusal(
+                conn.session, envelope.method, MUTATES[envelope.method], envelope.params
+            )
+            if locked is not None:  # the project is open read-only: another process holds its lock (ADR 0014)
+                _send(conn, _error_frame(envelope.id, envelope.method, locked.code, locked.message))
                 continue
             await _route(conn, envelope, handler)
     except ConnectionClosed:

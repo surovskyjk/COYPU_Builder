@@ -194,13 +194,15 @@ async def test_project_state_event_is_sent_on_change(server_url, tmp_path):
 
         imported, _ = await client.call("i", "import.coypu", {"path": str(KRALUPY_COYPU)})
         assert imported.type == "res"
-        changed = await client.event()  # after the import's response, and only then
+        document_changed = await client.event()  # after the import's response: the document changed first
+        assert document_changed.method == "document.changed"
+        changed = await client.event()
         assert changed.result == {
             "project_id": project_id,
             "name": "Untitled",
             "path": None,
             "dirty": True,
-            "revision": 2,
+            "session_revision": 2,  # the session's revision: project.new, then the import (F70, T-166 B1)
             "epoch": 1,
             "by_you": True,
         }
@@ -212,7 +214,7 @@ async def test_project_state_event_is_sent_on_change(server_url, tmp_path):
             "name": "event",
             "path": str(target),
             "dirty": False,
-            "revision": 3,
+            "session_revision": 3,
             "epoch": 1,
             "by_you": True,
         }
@@ -259,23 +261,24 @@ async def test_a_failed_save_leaves_the_old_file_intact(server_url, tmp_path, mo
         good_bytes = target.read_bytes()
         state_before = await client.ok("g", "project.get")
 
-        real_insert = coypub._insert
+        # A save copies the working copy to a temporary file and syncs it before it replaces the target (T-166
+        # B1):
+        # the failure is injected at the sync, after the copy is written.
+        real_sync = coypub.sync_file
         calls = {"n": 0}
 
-        def failing_insert(conn, sql, params):
+        def failing_sync(path):
             calls["n"] += 1
-            if calls["n"] == 5:
-                raise RuntimeError("disk full (injected)")
-            real_insert(conn, sql, params)
+            raise OSError("disk full (injected)")
 
-        monkeypatch.setattr(coypub, "_insert", failing_insert)
+        monkeypatch.setattr(coypub, "sync_file", failing_sync)
         reply, _ = await client.call("s2", "project.save", {"path": str(target)})
-        monkeypatch.setattr(coypub, "_insert", real_insert)
+        monkeypatch.setattr(coypub, "sync_file", real_sync)
 
         assert reply.type == "err" and reply.error.code == "E_INTERNAL"
-        assert calls["n"] == 5
+        assert calls["n"] == 1
         assert target.read_bytes() == good_bytes
-        assert sorted(p.name for p in tmp_path.iterdir()) == ["atomic.coypub"]
+        assert sorted(p.name for p in tmp_path.iterdir()) == ["atomic.coypub", "atomic.coypub.lock"]
         assert (await client.ok("g", "project.get")) == state_before
 
 
@@ -336,8 +339,8 @@ def _refused_files(good: Path, folder: Path) -> dict[str, tuple[Path, str]]:
             "is not a COYPU Builder project file (another application wrote it)",
         ),
         "newer schema": (
-            _edited(good, folder / "newer.coypub", "UPDATE project SET schema_version = 2"),
-            "was made by a newer COYPU Builder (schema 2, this version reads up to 1)",
+            _edited(good, folder / "newer.coypub", "UPDATE project SET schema_version = 3"),
+            "was made by a newer COYPU Builder (schema 3, this version reads up to 2)",
         ),
         "failing quick_check": (damaged, "is damaged"),
         "quick_check rows": (
@@ -446,19 +449,22 @@ def test_migration_chain_runs_in_order(tmp_path, monkeypatch):
         seen.append(("two", conn.execute("SELECT schema_version FROM project").fetchone()[0]))
         conn.execute("INSERT INTO migrated VALUES (2)")
 
-    monkeypatch.setitem(migrations.MIGRATIONS, 1, step_one)
-    monkeypatch.setitem(migrations.MIGRATIONS, 2, step_two)
-    monkeypatch.setattr(migrations, "CURRENT_SCHEMA_VERSION", 3)
+    # the file is schema 2 (the writer's version): the chain starts at step 2 and runs to the test's version 4
+    monkeypatch.setitem(migrations.MIGRATIONS, 2, step_one)
+    monkeypatch.setitem(migrations.MIGRATIONS, 3, step_two)
+    monkeypatch.setattr(migrations, "CURRENT_SCHEMA_VERSION", 4)
     document = coypub.read_document(target, readers=INSTALLED)
-    assert seen == [("one", 1), ("two", 2)]
+    assert seen == [("one", 2), ("two", 3)]
     assert document.stops == (Stop(station_m=10.0, dwell_s=5.0),)
     assert _sha(target) == before
 
 
 def test_a_missing_migration_step_refuses_the_file(tmp_path, monkeypatch):
     target = _write_good(tmp_path / "v1.coypub")
-    monkeypatch.setattr(migrations, "CURRENT_SCHEMA_VERSION", 2)
-    with pytest.raises(coypub.ProjectFileError, match="cannot be upgraded"):
+    monkeypatch.setattr(migrations, "CURRENT_SCHEMA_VERSION", 3)  # no step 2 to 3 is registered
+    with pytest.raises(
+        coypub.ProjectFileError, match=r"could not upgrade .* \(step 2\): this schema has no upgrade"
+    ):
         coypub.read_document(target, readers=INSTALLED)
 
 
@@ -860,8 +866,8 @@ def test_an_older_file_is_copied_and_every_reader_connection_is_configured(tmp_p
     monkeypatch.setattr(coypub, "configure_reader", lambda conn: (seen.append(conn), original(conn)))
     coypub.read_document(target, readers=INSTALLED)
     assert len(seen) == 1
-    monkeypatch.setitem(migrations.MIGRATIONS, 1, lambda conn: None)
-    monkeypatch.setattr(migrations, "CURRENT_SCHEMA_VERSION", 2)
+    monkeypatch.setitem(migrations.MIGRATIONS, 2, lambda conn: None)
+    monkeypatch.setattr(migrations, "CURRENT_SCHEMA_VERSION", 3)
     seen.clear()
     coypub.read_document(target, readers=INSTALLED)
     assert len(seen) == 2  # the file's connection and the memory copy
@@ -922,13 +928,15 @@ async def test_a_failed_mutation_that_changed_the_project_marks_it_dirty(server_
         session.project.trainsets[trainset.id] = trainset
         raise handlers.ProtocolError(ErrorCode.BAD_PARAMS, "stopped half way")
 
-    monkeypatch.setitem(handlers.DISPATCH, "trainset.create", half_done)
+    # an untracked method: a command rolls its memory back when it fails (T-166 B1), so only an untracked
+    # method can fail after it has changed the project
+    monkeypatch.setitem(handlers.DISPATCH, "import.run", half_done)
     async with connect(server_url) as ws:
         client = Client(ws)
         await client.new_project()
         await client.ok("s", "project.save", {"path": str(target)})
         assert (await client.ok("g", "project.get"))["dirty"] is False
-        reply, _ = await client.call("t", "trainset.create", {"spec_key": "dmu_br650_cd840"})
+        reply, _ = await client.call("t", "import.run", {"paths": [], "kind": "buildings", "name": "x"})
         assert (reply.type, reply.error.code) == ("err", "E_BAD_PARAMS")
         assert (await client.ok("g2", "project.get"))["dirty"] is True
 
@@ -985,7 +993,7 @@ async def test_a_locked_target_is_retried_then_refused(server_url, tmp_path, mon
         assert ".tmp-" not in reply.error.message
         assert len(calls) == 4  # the first try and three retries
         assert target.read_bytes() == good
-        assert sorted(p.name for p in tmp_path.iterdir()) == ["locked.coypub"]
+        assert sorted(p.name for p in tmp_path.iterdir()) == ["locked.coypub", "locked.coypub.lock"]
 
 
 # N3: the repository's .gitignore keeps the project files out of commits.
@@ -1079,9 +1087,15 @@ def test_a_sqlite_file_without_the_project_table_is_not_a_project(tmp_path):
 
 def test_the_event_frame_is_the_registered_project_state_event():
     event = handlers.project_state_event(
-        ProjectState(project_id="p", name="x", path=None, dirty=True), revision=1, epoch=1, by_you=True
+        ProjectState(project_id="p", name="x", path=None, dirty=True),
+        session_revision=1,
+        epoch=1,
+        by_you=True,
     )
     envelope, _tail = decode_frame(server_app._event_frame(event))
     spec = EVENTS[0]
     assert (envelope.type, envelope.method, envelope.id) == ("evt", spec.name, "")
     assert set(envelope.result) == {field.name for field in msgspec.structs.fields(spec.payload)}
+    # T-166 B1: the session counter is `session_revision`; the document's `revision` is not on this event
+    assert envelope.result["session_revision"] == 1
+    assert "revision" not in envelope.result

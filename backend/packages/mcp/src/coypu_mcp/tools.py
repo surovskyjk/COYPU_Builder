@@ -146,9 +146,11 @@ READ_TOOLS: tuple[ToolSpec, ...] = (
         "project_open",
         "project.open",
         False,
-        "Open a saved .coypub project file as the assistant's private working project, replacing that "
-        "private project. It never changes the project open in the app or a file of yours. It may fetch the "
-        "project's online sources again, and it keeps its working copies in a private store.",
+        "Open a saved .coypub project file for reading, as the assistant's private project, replacing that "
+        "private project. It takes no lock, so it never blocks the app, and its changes are refused. It "
+        "never "
+        "changes the project open in the app or a file of yours. It may fetch the project's online sources "
+        "again, and it keeps its working copies in a private store.",
     ),
     _spec(
         "project_new",

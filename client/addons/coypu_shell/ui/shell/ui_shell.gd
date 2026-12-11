@@ -65,6 +65,9 @@ const TRANSPORT_START := &"start"
 const TRANSPORT_END := &"end"
 const TRANSPORT_SLOWER := &"slower"
 const TRANSPORT_FASTER := &"faster"
+## The history actions of the Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z shortcuts (T-166 B1).
+const HISTORY_UNDO := &"undo"
+const HISTORY_REDO := &"redo"
 ## The distance a Shift+arrow key steps, in seconds; a plain arrow steps by [constant STEP_S].
 const STEP_S := 1.0
 const JUMP_S := 10.0
@@ -1407,6 +1410,36 @@ func file_command_for_key(event: InputEventKey) -> StringName:
 	return FILE_SHORTCUTS[action]
 
 
+## The history action a key press asks for (T-166 B1): Ctrl+Z undoes, and Ctrl+Y or Ctrl+Shift+Z redoes. Only a press that is not a
+## key repeat counts, and Alt or Meta held makes it another shortcut. Returns &"" when the key is none of them.
+static func history_action_for_key(event: InputEventKey) -> StringName:
+	if not event.pressed or event.echo or event.alt_pressed or event.meta_pressed or not event.ctrl_pressed:
+		return &""
+	if event.keycode == KEY_Z:
+		return HISTORY_REDO if event.shift_pressed else HISTORY_UNDO
+	if event.keycode == KEY_Y and not event.shift_pressed:
+		return HISTORY_REDO
+	return &""
+
+
+## The history shortcut for a key press, or &"" when it is not one or may not fire now (T-166 B1). The same gate as the other shortcuts
+## ([method shortcuts_allowed]): a LineEdit or a TextEdit has the focus, a dialog is open, or a project switch is in flight. A focused text
+## field therefore keeps its own undo.
+func history_command_for_key(event: InputEventKey) -> StringName:
+	var action := history_action_for_key(event)
+	if action.is_empty() or not shortcuts_allowed():
+		return &""
+	return action
+
+
+## Runs a history action: the session undoes or redoes the last change, and its panes follow the `document.changed` event.
+func _run_history(action: StringName) -> void:
+	if action == HISTORY_UNDO:
+		Session.undo()
+	else:
+		Session.redo()
+
+
 ## The transport action a key press asks for (T-141), or &"" when it asks for none: Space toggles, the arrows step (Shift for ten
 ## seconds, Ctrl for the previous and next stop), Home and End go to the ends, and `[` and `]` slow down and speed up. Only a press
 ## counts, and an arrow key may repeat while it is held. `[` and `]` match the character typed, whatever modifiers made it: on the Czech
@@ -1459,6 +1492,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if not command.is_empty():
 		get_viewport().set_input_as_handled()
 		_on_command(command)
+		return
+	var history := history_command_for_key(key)
+	if not history.is_empty():
+		get_viewport().set_input_as_handled()
+		_run_history(history)
 		return
 	if _source_key(key):
 		get_viewport().set_input_as_handled()

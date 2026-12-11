@@ -1,7 +1,8 @@
 # The project file (`.coypub`)
 
-Status: schema version 1, Parts A1 and A2 of T-145 (the backend half of save and open). ADR 0005 defines the
-document format and its 2026-11-27 addendum; this page is the contract the code follows.
+Status: schema version 2 (T-166, Part A; ADR 0014), on top of schema version 1 of Parts A1 and A2 of T-145 (the
+backend half of save and open). A schema-1 file is migrated on open and written as schema 2 by its next save. ADR
+0005 defines the document format and its 2026-11-27 addendum; this page is the contract the code follows.
 
 ## Scope
 
@@ -11,19 +12,37 @@ document format and its 2026-11-27 addendum; this page is the contract the code 
   bodies of a snapshot provider source (T-156 A2; see below).
 - **Not stored:** the provider data of an online source that is not a snapshot. Its record keeps only its query,
   and it is fetched again from the provider cache, or from the provider, when the file is opened.
-- **Not stored:** client state (camera, playback time, selected tab), undo history, autosave.
+- **Not stored:** client state (camera, playback time, selected tab), autosave. The undo history is stored from
+  schema 2 on, in the `history` table below.
 
-## Schema, version 1
+## Schema, version 2
 
-One file is one SQLite database. Nothing else in it is read.
+One file is one SQLite database. Nothing else in it is read. The tables and columns of schema 1 keep their meaning;
+schema 2 adds the columns and tables below (ADR 0014 §§4–5).
 
 | Table | Columns | Holds |
 |---|---|---|
-| `project` | one row: `id` TEXT, `name` TEXT, `schema_version` INTEGER, `app` TEXT (`"coypu-builder"`), `tool_version` TEXT, `crs` TEXT NULL, `base_point` TEXT NULL (JSON), `created_at` TEXT, `saved_at` TEXT | the project |
-| `entity` | `id` TEXT PK, `kind` TEXT, `parent` TEXT NULL, `data` TEXT (JSON) | `alignment`, `run`, `trainset`, `stops`, `context_override` |
+| `project` | one row: `id` TEXT, `name` TEXT, `schema_version` INTEGER, `app` TEXT (`"coypu-builder"`), `tool_version` TEXT, `crs` TEXT NULL, `base_point` TEXT NULL (JSON), `created_at` TEXT, `saved_at` TEXT, `revision` INTEGER (default 0), `history_cursor` INTEGER (default 0) | the project; the two counters are the document revision (raised by each completed command, undo, redo and untracked change) and the history cursor (the `seq` of the last applied entry, 0 when none is applied). A save writes both as they stand |
+| `entity` | `id` TEXT PK, `kind` TEXT, `parent` TEXT NULL, `data` TEXT (JSON), `variant_id` TEXT NULL, `lineage` TEXT NULL, `status` TEXT NULL (`existing`, `new`, `modified`, `to_be_removed`; a CHECK), `stage_id` TEXT NULL, `layer` TEXT NULL, `wbs_id` TEXT NULL, `provenance` TEXT NULL, `props` TEXT NULL | `alignment`, `run`, `trainset`, `stops`, `context_override`. The new columns are null for every context row, and every schema-1 row is context |
+| `variant` | `id` TEXT PK, `name` TEXT, `preferred` INTEGER (0 or 1; at most one row is 1, by a unique partial index), `parent_id` TEXT NULL, `created` TEXT, `note` TEXT | the variants. Exactly one is preferred. A project with none of its own holds the Base variant alone |
+| `history` | `seq` INTEGER PK, `command`, `params`, `label`, `time`, `origin`, `variant_id` NULL, `change_set`, `revision` | the undo journal (ADR 0013). `seq` runs 1, 2, ... without gaps; an entry is applied when its `seq` is at or below the project's `history_cursor`. `origin` is `"mcp"` for a request from the MCP connection and `"app"` otherwise. `change_set` is the JSON below, or the untracked marker (see "Change set") |
+| `stage` | `id` TEXT PK, `name`, `"order"` INTEGER, `planned_start` NULL, `planned_end` NULL, `note` | construction stages (ADR 0014 §4). Created empty |
+| `wbs` | `id` TEXT PK, `parent_id` NULL, `code`, `name` | work breakdown structure. Created empty |
+| `ifc_map` | `entity_id` TEXT PK, `ifc_class`, `predefined_type` NULL, `global_id`, `exported_at` NULL | IFC identities of entities across exports. Created empty |
+| `definition` | `sha256` TEXT PK, `kind`, `name`, `version` NULL, `media_type`, `text` | embedded catalogues, rule packs, price lists and templates (ADR 0014 §4). Created empty |
 | `blob` | `id` TEXT PK, `dtype` TEXT, `shape` TEXT (JSON), `data` BLOB | arrays referenced from `entity.data` and `source_dataset.data` |
 | `source_dataset` | `id` TEXT PK, `data` TEXT (JSON) | a source's record |
 | `source_file` | `source_id` TEXT, `ordinal` INTEGER, `name` TEXT, `sha256` TEXT, `size` INTEGER, `data` BLOB, `companion_of` INTEGER NULL, PK (`source_id`, `ordinal`) | the bytes of each file a file source imported, and of each companion its reader read beside it |
+
+**Migration from schema 1** (`coypu_document/migrations.py`, step 1 to 2). It runs on the copy the reader makes, never
+on the file: it adds the `entity` and `project` columns above, creates the new tables, and inserts the Base variant:
+`name` `Base`, `preferred` 1, `parent_id` NULL, `created` the project's `created_at`, `note` empty. Its `id` is
+derived from the project id (UUID version 5), so reopening gives the same id. A row of a kind in
+`migrations.DESIGN_KINDS` gets the Base variant and `status` `existing`. Phase 1 has no such kind, so every migrated
+row is context. The schema-2 file's `project.schema_version` is then 2.
+
+**Compatibility.** A build that reads schema 1 refuses a schema-2 file with the "made by a newer COYPU Builder"
+refusal below, because its check is `version > 1`. Each file of schema 1 is readable by this build.
 
 Rows of each kind in `entity`:
 
@@ -114,7 +133,22 @@ existed has no companions, and its reader treats the column as NULL. The `data` 
 chunks, never read whole.
 
 Unknown tables and columns are ignored on read, so later schemas can add them. The file is written in
-rollback-journal mode (`journal_mode=DELETE`). WAL is for Phase 2's incremental saves.
+rollback-journal mode (`journal_mode=DELETE`). The working copy beside an open project is in WAL mode (ADR 0014 §2):
+its commits append to the log rather than rewrite the database. A save switches the temporary copy it publishes back
+to the rollback journal before the rename, so a published file never has a `-wal` or `-shm` companion.
+
+## Change set (the `history.change_set` column)
+
+A `change_set` is a JSON object with sorted keys. Each key names one row group the entry changed, as
+`"<group>:<id>"`: `entity:<id>` for an entity with its blobs (the blob rows carry the id followed by `/`), or
+`source:<id>` for one source's record. Each value is `{"before": [...], "after": [...]}`: the images of the group's
+rows before and after the change. An image is `[table, [column, ...], [value, ...]]`, and a `bytes` value is written
+as `{"b": "<base64>"}`. Undo writes the before-images back, redo the after-images. A group whose rows did not change
+is left out, so a change that changed nothing writes no entry.
+
+An entry made outside the commands (an import, a source removal, and the other untracked changes) has the marker
+`{"untracked": "<method>"}` instead. It is shown in the list, and it cannot be undone or redone. A listing
+(`history.list`) reads only `seq`, `label`, `time`, `origin` and `applied`, never the change set.
 
 ## Imported files: the working store (`coypu_document/store.py`)
 
@@ -261,6 +295,9 @@ rollback-journal mode (`journal_mode=DELETE`). WAL is for Phase 2's incremental 
 
 ## Writing (save)
 
+- **Version.** A save writes schema 2 whole, as before. The file it writes holds the Base variant (or the project's
+  variants), the two counters and the schema-2 tables. The working copy is written by each commit as it happens (T-166
+  B1), so a save publishes it rather than rebuilding the journal from memory.
 - **Target.** `project.save` takes an absolute path that ends in `.coypub` (any case). Its folder must exist,
   and the path must not be a folder or lie inside the repository. A save with no path goes to the project's
   own file, and gets the same folder, file and repository checks on that stored path, apart from the suffix
@@ -291,7 +328,9 @@ rollback-journal mode (`journal_mode=DELETE`). WAL is for Phase 2's incremental 
   1. the file must be SQLite;
   2. `PRAGMA quick_check` must return `ok`; a failure quotes only its first line;
   3. the file must have a `project` table, or it is "not a COYPU Builder project file";
-  4. the tables `entity`, `blob`, `source_dataset` and `source_file` must exist too;
+  4. the tables `entity`, `blob`, `source_dataset` and `source_file` must exist too, and for a schema 2 or later
+     file also `variant`, `history`, `stage`, `wbs`, `ifc_map` and `definition`, and the `project` columns
+     `revision` and `history_cursor`;
   5. `project` must hold one row whose `app` is `coypu-builder`;
   6. `schema_version` must be an integer of at least 1 and no newer than this version reads.
 - **Migrations.** A file of the current schema is decoded from the file itself. Only a file that needs a
@@ -346,6 +385,45 @@ rollback-journal mode (`journal_mode=DELETE`). WAL is for Phase 2's incremental 
   file leaves the session as it was.
 - **Ids.** Alignment, run, trainset and source ids are the recorded ones.
 
+## The project lock (T-166 Part A, ADR 0014 §3, D33)
+
+- **The record.** Opening a file for editing, or saving to a file the project does not yet hold, writes
+  `<name>.lock` beside it: JSON with `pid`, `host`, `user`, `time` (UTC, microseconds) and `app_version`. The record
+  is written to a temporary name and then linked to the lock name, so a reader that finds the lock finds it whole.
+  A file system without hard links gets an exclusive create and then the write, so for a moment the new lock is
+  empty: an unreadable lock written in the last two seconds is live, with no holder named (see below). The lock lives
+  beside the user's file, so it is never inside the repository.
+- **Guard.** Every change to the lock's name (creating it, removing a stale one) is made under a guard file
+  `<name>.lock.guard`, created the same way and held for a few milliseconds, so no other process can take the name in
+  between. A guard whose process has stopped, or that is older than ten seconds, is removed.
+- **Read-only.** A live lock held by another process makes the open read-only: `project.open` reports `read_only`
+  true and `holder` (the five fields), and warns `'<name>' is open read-only: <holder> holds its lock. Changes are
+  refused; reopen the file to edit it once that process has closed it. If that process is gone, delete the lock file
+  '<name>.lock' by hand.` The time is local, to the minute. Every change is then refused with `E_READ_ONLY`, except
+  `session.hello`, `project.new` and `project.open`; a Save As to another path is allowed, and the session then edits
+  that file and holds its lock.
+- **Unwritable folder.** When the folder takes no lock file (a permission, or a read-only medium), the project opens
+  read-only with no holder: `This folder cannot be written, so '<name>' is open read-only.`
+- **Open for reading.** `project.open` with `read_only` true takes no lock, is clean, and warns
+  `'<name>' was opened for reading`. The assistant's (MCP) opens are of this kind, so they never block the app.
+- **Order of an open.** The lock is taken before the file is read, so an editable project holds what the file holds.
+  A read that fails releases the lock the open took.
+- **Live or stale.** A lock is live when its host is another host, or when its process runs on this host
+  (`discovery.pid_alive`). Hosts are compared by their first name label, without case. A lock of a process that has
+  stopped on this host is stale: it is taken over, with the warning `'<name>': its lock was left by <holder>, which
+  has stopped; the lock is taken over`. An unreadable lock written in the last two seconds is live, with no holder
+  named, and the file opens read-only; an older unreadable lock is taken over the same way.
+- **Release.** The project's lock is removed when the project is replaced or closed, when a save moves it to
+  another file, and when the process exits normally (`atexit`). A killed process leaves its lock behind, and the
+  next opener takes it over. A release removes only the record it wrote: a record that another process put there is
+  left alone.
+- **One process, one editor.** A second open of the same file in the same process is read-only too, because the
+  record names the same process as live. Reopening the file the session already edits releases its lock first, so
+  that open is editable.
+- **Save to another file.** A save to a path whose lock a live process holds is refused with `E_BAD_PARAMS`, and
+  nothing is written. A save to the project's own file, while the project is read-only, is refused with
+  `E_READ_ONLY`; a Save As to another path is not (see above).
+
 ## Refusals
 
 Every refusal is `E_BAD_PARAMS` with one of these messages, unless noted. `<name>` is the file's name.
@@ -368,7 +446,12 @@ Every refusal is `E_BAD_PARAMS` with one of these messages, unless noted. `<name
 | open: `app` another value | `'<name>' is not a COYPU Builder project file (another application wrote it)` |
 | open: a table missing | `'<name>' is damaged: table '<table>' is missing` |
 | open: `quick_check` fails | `'<name>' is damaged: SQLite reports '<first line>'` |
-| open: schema newer than this version | `'<name>' was made by a newer COYPU Builder (schema <n>, this version reads up to 1)` |
+| open: schema newer than this version | `'<name>' was made by a newer COYPU Builder (schema <n>, this version reads up to 2)` |
+| open: a schema-2 table or project column missing | `'<name>' is damaged: table '<table>' is missing`, or `'<name>' is damaged: column 'project.<column>' is missing` |
+| open: no variant preferred, or more than one (`variant`) | `'<name>' is damaged in table 'variant': exactly one variant must be preferred` |
+| save: a document with no preferred variant | `could not save: exactly one variant must be preferred` (nothing is written) |
+| change in a read-only project (any mutating method but `session.hello`, `project.new`, `project.open`; a Save As to another path excepted) | `E_READ_ONLY`, `'<name>' is open read-only: <why>, so '<method>' is refused`, where `<why>` is `<holder> holds its lock`, `its lock is being written by another process`, `this folder cannot be written`, or `it was opened for reading` |
+| save to a file another live process is editing | `E_BAD_PARAMS`, `could not save '<name>': it is open for editing by <holder>` (nothing is written) |
 | open: schema not an integer or below 1 | `'<name>' is damaged: its schema version is not valid` |
 | open: a row fails to decode | `'<name>' is damaged in table '<table>': <plain reason>` |
 | open: a type tag outside the registry | `'<name>' is damaged in table 'entity': unknown object type '<tag>' in the project file` |
@@ -380,7 +463,7 @@ Every refusal is `E_BAD_PARAMS` with one of these messages, unless noted. `<name
 | open: a base point that is ±Infinity | `'<name>' is damaged in table 'project': the base point is not finite` |
 | open: data nested too deeply | `'<name>' is damaged in table '<table>': the data nests too deeply` |
 | open: a required field missing | `'<name>' is damaged in table '<table>': a required field is missing` |
-| open: no migration step | `'<name>' cannot be upgraded: no migration from schema <n>` |
+| open: a migration step fails, or the schema has no step | `could not upgrade '<name>' to this version (step <n>): <reason>. The file was not changed.` |
 | open: a source's file rows do not match its origin (name, SHA-256 or count) | `'<name>' is damaged in table 'source_file': the files do not match the source's origin` |
 | open: a row's SHA-256 does not match the bytes stored | `'<name>' is damaged in table 'source_file': the stored bytes of file <n> do not match its SHA-256` |
 | open: a blob whose size differs from its row | `'<name>' is damaged in table 'source_file': file <n> is not the size its row records` |

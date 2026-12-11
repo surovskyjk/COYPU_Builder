@@ -31,6 +31,7 @@ cache/
 
 # Project files (T-145): a file users keep elsewhere, and the temporary and journal files of a save
 *.coypub
+!backend/tests/fixtures/schema1/*.coypub
 *.coypub.tmp-*
 *.coypub-journal
 
@@ -102,3 +103,8 @@ Thumbs.db
 
 # Scripted screenshot output (tools/capture.ps1)
 captures/
+
+# Project locks beside a project file, their guard and their staging files (ADR 0014 §3)
+*.coypub.lock
+*.coypub.lock.*.tmp
+*.coypub.lock.guard
