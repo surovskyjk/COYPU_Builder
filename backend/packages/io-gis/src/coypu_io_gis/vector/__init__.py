@@ -13,6 +13,7 @@ def register_vector_readers() -> None:
     from coypu_io_gis.sources import registry
     from coypu_io_gis.vector.citygml import CityGmlReader
     from coypu_io_gis.vector.cityjson import CityJsonReader
+    from coypu_io_gis.vector.dxf import DxfReader
     from coypu_io_gis.vector.geojson import GeoJsonReader
     from coypu_io_gis.vector.geopackage import GeoPackageReader
     from coypu_io_gis.vector.inspire_bu import InspireBuReader
@@ -28,6 +29,7 @@ def register_vector_readers() -> None:
         CityJsonReader(),
         CityGmlReader(),
         InspireBuReader(),
+        DxfReader(),
     )
     for reader in readers:
         if reader.format_id not in known:

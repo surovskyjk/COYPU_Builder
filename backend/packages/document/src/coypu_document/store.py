@@ -116,6 +116,7 @@ ALLOWED_SUFFIXES = frozenset(
         ".geojson",
         ".gpkg",
         ".shp",
+        ".dxf",
         ".osm",
         ".png",
         ".jpg",

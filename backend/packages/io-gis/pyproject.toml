@@ -7,7 +7,7 @@ requires-python = ">=3.13,<3.14"
 dependencies = ["numpy>=2.2", "pyproj>=3.7", "msgspec>=0.19", "coypu-kernel", "coypu-model", "coypu-design", "coypu-kinematics", "coypu-document", "coypu-protocol", "coypu-io-landxml", "coypu-io-mesh"]
 
 [project.optional-dependencies]
-gis = ["rasterio>=1.4", "OWSLib>=0.32", "shapely>=2.1", "pyshp>=3.1", "requests>=2.32", "pillow>=11", "defusedxml>=0.7.1", "laspy[lazrs]>=2.5"]
+gis = ["rasterio>=1.4", "OWSLib>=0.32", "shapely>=2.1", "pyshp>=3.1", "requests>=2.32", "pillow>=11", "defusedxml>=0.7.1", "laspy[lazrs]>=2.5", "ezdxf>=1.4"]
 
 [build-system]
 requires = ["hatchling>=1.27"]

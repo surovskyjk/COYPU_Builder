@@ -17,6 +17,7 @@ This chapter lists every file COYPU Builder reads or writes.
 | `.jpg`, `.jpeg`, `.png` + world file | georeferenced image (imagery) | GIS software, ČÚZK orthophoto | **Import…** | — |
 | `.zip` | any of the terrain files or images above, packed; ČÚZK map sheets | ČÚZK, you | **Import…** | `cuzk download` saves ČÚZK sheets |
 | `.wmts` | descriptor of the ČÚZK orthophoto service | COYPU Builder (in its cache) | **Import…** | the online source **ČÚZK ortofoto (WMTS)** |
+| `.dxf` | DXF drawing: a base map (lines, points, texts) or a survey (points and breaklines) | CAD software | **Import…** | — |
 | `.geojson`, `.json` | corridor envelope | COYPU Builder | `cuzk --envelope` | **Export envelope…**, `envelope` |
 | `.shp` (+ `.shx`, `.dbf`, `.prj`, `.cpg`) | corridor envelope as a Shapefile | COYPU Builder | `cuzk --envelope` | **Export envelope…**, `envelope` |
 | `cuzk_manifest.json` | list of downloaded ČÚZK sheets with checksums | `cuzk download` | `cuzk download` | `cuzk download` |
@@ -69,6 +70,38 @@ The rules for coordinates, stations, cant and the coordinate system are in
 
 The coordinate system of a file must either be declared in the file or chosen in the import dialog. Heights are
 never converted.
+
+## DXF drawings (`.dxf`)
+
+A DXF file imports as one of two kinds, chosen in the import dialog:
+
+- **Base map** — the drawing's lines, points and texts are drawn over the view, one DXF layer at a time. A
+  base map is shown on the terrain when the project has terrain and the file has no Z heights.
+- **Survey** — the points and the breaklines become a terrain surface. A survey needs at least three points.
+  Breaklines add their vertices to the surface; they are not enforced as constraints, so a triangle can cross
+  one, and the import says so in a warning.
+
+The import dialog's DXF options are:
+
+| Option | What it does |
+|---|---|
+| Drawing unit | Metres per drawing unit. `0` reads the unit the file declares; a file that declares none is read as metres, with a warning. |
+| Coordinate order | Auto, East–North or North–East, as for the other formats. |
+| Heights | *Automatic* (drape on the terrain when the project has terrain and the file has no Z), *From the file's Z*, *Drape on the terrain*, or *Flat* with one height. |
+| Label attribute | The block attribute whose value labels a point. Labels show the 2,000 nearest to the camera, within 300 m. |
+| Height attribute | For a survey: the block attribute that gives a block's height. Blank uses the block's Z. |
+| Layers, clip | As for the other formats. |
+
+Each DXF layer of a base map has its own eye in the Layers panel. A hidden layer is kept with the source and is
+hidden again after the project is saved and reopened; the eye is undone like any other change.
+
+A DXF file is refused, naming the reason, when:
+
+- it is a DWG file (save it as DXF first);
+- a block is nested more than 16 levels deep, or a block contains itself;
+- it is larger than the import limit, or it has more primitives than the limit allows.
+
+A damaged DXF file is repaired where the reader can, and the import reports how many repairs it made.
 
 ## Corridor envelope (`.geojson`, `.shp`)
 

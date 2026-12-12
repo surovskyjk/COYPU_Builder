@@ -1190,6 +1190,7 @@ TimelineScrub/colors/label = Color(0.3569, 0.4039, 0.451, 1)
 TimelineScrub/colors/playhead = Color(0.1451, 0.3882, 0.9216, 1)
 LayersPanel/base_type = &"VBoxContainer"
 LayersPanel/colors/dimmed = Color(0.3098, 0.3608, 0.4, 1)
+LayersPanel/colors/swatch_outline = Color(0.3098, 0.3608, 0.4, 1)
 LayersPanel/colors/warning = Color(0.7059, 0.1373, 0.0941, 1)
 LayersPanel/fonts/group = SubResource("font_group")
 InspectorPanel/colors/caption = Color(0.3569, 0.4039, 0.451, 1)

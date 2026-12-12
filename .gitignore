@@ -52,6 +52,7 @@ private/
 *SampleAlignment*
 *.dwg
 *.dxf
+!backend/tests/fixtures/dxf/*.dxf
 *.dgn
 *.rsm
 *.rspm

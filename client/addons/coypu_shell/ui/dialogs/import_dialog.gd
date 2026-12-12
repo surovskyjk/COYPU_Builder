@@ -29,6 +29,8 @@ const STEP_IMPORT := 4
 const STEP_RESULT := 5
 
 const ORDER_CHOICES: Array[String] = ["auto", "EN", "NE"]
+## The DXF height modes (T-183, Part C): null is the default rule of the backend, and the rest are `ImportSettings.height_mode`.
+const HEIGHT_MODE_CHOICES: Array = [null, "file", "drape", "flat"]
 const CLIP_CORRIDOR := 0
 const CLIP_BBOX := 1
 const CLIP_NONE := 2
@@ -247,6 +249,14 @@ var _horizontal: CrsPicker
 var _vertical: CrsPicker
 var _order: OptionButton
 var _order_note: Label
+var _linear_row: Control
+var _dxf_box: VBoxContainer
+var _drawing_unit: NumberField
+var _height_mode: OptionButton
+var _flat_row: Control
+var _flat_height: NumberField
+var _label_attribute: LineEdit
+var _height_attribute: LineEdit
 var _unit: NumberField
 var _clip: OptionButton
 var _corridor_box: VBoxContainer
@@ -1946,6 +1956,94 @@ func _on_unit_changed(value: float) -> void:
 	_settings["linear_unit_m"] = value
 
 
+## The DXF options (T-183, Part C): the drawing's unit, the heights of a base map, and the block attributes that label a point or
+## give a survey block its height. They are shown for a DXF file only.
+func _build_dxf_rows() -> Control:
+	_dxf_box = VBoxContainer.new()
+	_dxf_box.name = "DxfOptions"
+	_dxf_box.add_theme_constant_override(&"separation", 8)
+	_drawing_unit = _number_field("DrawingUnit", 0.0, true, 0.01)
+	_drawing_unit.value_edited.connect(_on_drawing_unit_changed)
+	_dxf_box.add_child(_row(tr("Drawing unit"), _with_unit(_drawing_unit, UNIT_SUFFIX),
+			[_note(tr("Metres per drawing unit. 0 reads the unit the file declares."))]))
+	_height_mode = OptionButton.new()
+	_height_mode.name = "HeightMode"
+	for title: String in [tr("Automatic"), tr("From the file's Z"), tr("Drape on the terrain"), tr("Flat")]:
+		_height_mode.add_item(title)
+	_height_mode.item_selected.connect(_on_height_mode_selected)
+	_dxf_box.add_child(_row(tr("Heights"), _height_mode,
+			[_note(tr("Automatic drapes the base map on the terrain when the project has terrain and the file has no Z."))]))
+	_flat_height = _number_field("FlatHeight", -INF, false, 0.1)
+	_flat_height.value_edited.connect(_on_flat_height_changed)
+	_flat_row = _row(tr("Flat height"), _with_unit(_flat_height, UNIT_SUFFIX))
+	_dxf_box.add_child(_flat_row)
+	_label_attribute = LineEdit.new()
+	_label_attribute.name = "LabelAttribute"
+	_label_attribute.placeholder_text = tr("Attribute name")
+	_label_attribute.text_changed.connect(_on_label_attribute_typed)
+	_dxf_box.add_child(_row(tr("Label attribute"), _label_attribute,
+			[_note(tr("The block attribute whose value labels a point. Blank for none."))]))
+	_height_attribute = LineEdit.new()
+	_height_attribute.name = "HeightAttribute"
+	_height_attribute.placeholder_text = tr("Attribute name")
+	_height_attribute.text_changed.connect(_on_height_attribute_typed)
+	_dxf_box.add_child(_row(tr("Height attribute"), _height_attribute,
+			[_note(tr("For a survey: the block attribute that gives a block's height. Blank uses the block's Z."))]))
+	return _dxf_box
+
+
+func _on_drawing_unit_changed(value: float) -> void:
+	if _populating:
+		return
+	_settings["drawing_unit_m"] = value if value > 0.0 else null
+
+
+func _on_height_mode_selected(index: int) -> void:
+	if _populating:
+		return
+	_settings["height_mode"] = HEIGHT_MODE_CHOICES[index]
+	_flat_row.visible = HEIGHT_MODE_CHOICES[index] == "flat"
+
+
+func _on_flat_height_changed(value: float) -> void:
+	if _populating:
+		return
+	_settings["flat_height_m"] = value
+
+
+func _on_label_attribute_typed(text: String) -> void:
+	if _populating:
+		return
+	_settings["label_attribute"] = _attribute_or_null(text)
+
+
+func _on_height_attribute_typed(text: String) -> void:
+	if _populating:
+		return
+	_settings["height_attribute"] = _attribute_or_null(text)
+
+
+static func _attribute_or_null(text: String) -> Variant:
+	var name := text.strip_edges()
+	return null if name.is_empty() else name
+
+
+func _populate_dxf() -> void:
+	var dxf := _format_id == "dxf"
+	_linear_row.visible = not dxf
+	_dxf_box.visible = dxf
+	var unit: Variant = _settings.get("drawing_unit_m")
+	_drawing_unit.set_value(0.0 if unit == null else float(unit))
+	var mode: Variant = _settings.get("height_mode")
+	_height_mode.select(maxi(0, HEIGHT_MODE_CHOICES.find(mode)))
+	_flat_row.visible = mode == "flat"
+	_flat_height.set_value(float(_settings.get("flat_height_m", 0.0)))
+	var label: Variant = _settings.get("label_attribute")
+	_label_attribute.text = "" if label == null else String(label)
+	var height: Variant = _settings.get("height_attribute")
+	_height_attribute.text = "" if height == null else String(height)
+
+
 ## The near band the vegetation import sends (`near_band_m`), as typed. Only a vegetation import shows the field.
 func _on_near_band_changed(value: float) -> void:
 	if _populating:
@@ -2158,6 +2256,7 @@ func _populate_settings() -> void:
 	_order.select(maxi(0, ORDER_CHOICES.find(String(_settings["coordinate_order"]))))
 	_order_note.text = auto_order_text(_format_id)
 	_unit.set_value(float(_settings["linear_unit_m"]))
+	_populate_dxf()
 	_populate_clip()
 	_populate_download()
 	_attribution_row.visible = _provider_id.is_empty()
@@ -2692,7 +2791,9 @@ func _build_settings_page() -> Control:
 
 	_unit = _number_field("LinearUnit", 0.0, true, 0.01)
 	_unit.value_edited.connect(_on_unit_changed)
-	form.add_child(_row(tr("Linear unit"), _with_unit(_unit, UNIT_SUFFIX), [_note(tr("Metres per source unit: 1 for metres, 0.3048 for feet."))]))
+	_linear_row = _row(tr("Linear unit"), _with_unit(_unit, UNIT_SUFFIX), [_note(tr("Metres per source unit: 1 for metres, 0.3048 for feet."))])
+	form.add_child(_linear_row)
+	form.add_child(_build_dxf_rows())
 	form.add_child(_build_layers_row())
 
 	form.add_child(_build_clip_row())

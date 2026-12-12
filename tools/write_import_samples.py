@@ -22,6 +22,8 @@ every object stands on the ground, and they are synthetic:
   (`_flat_water`), so its interior shows as water and not as rings;
 - context_tree_rows.osm: 6 rows of trees (`natural=tree_row` lines) beside the track, as OpenStreetMap XML,
   for the selection check.
+- context_base_map.dxf: a grid of ROADS lines with a NAMES label in each cell (T-183), as DXF in the
+  project CRS, for the base-map capture.
 
 The counts of the last run are 3 000 buildings, 20 woods (49 % of the corridor, 18 of them reaching the 150 m
 band), 40 water items (25 lakes) and 6 tree rows. Seed 155.
@@ -154,6 +156,9 @@ CONTEXT_BUILDINGS_NAME = "context_buildings.geojson"
 CONTEXT_WOODS_NAME = "context_woods.geojson"
 CONTEXT_WATER_NAME = "context_water.osm"
 CONTEXT_TREE_ROWS_NAME = "context_tree_rows.osm"
+CONTEXT_BASE_MAP_NAME = "context_base_map.dxf"
+BASE_MAP_MARGIN_M = 250.0
+BASE_MAP_CELL_M = 80.0
 EPSG_WGS84 = 4326
 
 
@@ -549,6 +554,48 @@ def write_context(out_dir: Path) -> dict[str, int]:
     }
 
 
+def write_base_map(path: Path) -> int:
+    """A synthetic DXF base map (T-183 capture): a grid of ROADS lines and a NAMES label in each cell, over
+    the centreline's box and a margin. Its coordinates are the project CRS's eastings and northings, which
+    the DXF reader takes in native EN order. Returns the number of lines written. The file has LF endings."""
+    import ezdxf
+
+    centre = centreline()
+    low = centre.min(axis=0) - BASE_MAP_MARGIN_M
+    high = centre.max(axis=0) + BASE_MAP_MARGIN_M
+    xs = np.arange(low[0], high[0] + 1.0, BASE_MAP_CELL_M)
+    ys = np.arange(low[1], high[1] + 1.0, BASE_MAP_CELL_M)
+    doc = ezdxf.new("R2013")
+    doc.header["$INSUNITS"] = 6
+    doc.layers.add("ROADS", color=1)
+    doc.layers.add("NAMES", color=5)
+    msp = doc.modelspace()
+    for x in xs:
+        column = [(float(x), float(low[1])), (float(x), float(high[1]))]
+        msp.add_lwpolyline(column, dxfattribs={"layer": "ROADS"})
+    for y in ys:
+        row = [(float(low[0]), float(y)), (float(high[0]), float(y))]
+        msp.add_lwpolyline(row, dxfattribs={"layer": "ROADS"})
+    for i in range(len(xs) - 1):
+        for j in range(len(ys) - 1):
+            msp.add_text(
+                f"B{i}-{j}",
+                dxfattribs={
+                    "layer": "NAMES",
+                    "height": 4.0,
+                    "insert": (float(xs[i]) + 8.0, float(ys[j]) + 8.0),
+                },
+            )
+    previous = ezdxf.options.write_fixed_meta_data_for_testing
+    ezdxf.options.write_fixed_meta_data_for_testing = True
+    try:
+        doc.saveas(path)
+    finally:
+        ezdxf.options.write_fixed_meta_data_for_testing = previous
+    path.write_bytes(path.read_bytes().replace(b"\r\n", b"\n"))
+    return len(xs) + len(ys)
+
+
 def _write_osm(path: Path, items: list[dict[str, Any]]) -> None:
     """OpenStreetMap XML: one node per vertex, one way per item, with the item's tags."""
     lines = ['<?xml version="1.0" encoding="UTF-8"?>', '<osm version="0.6" generator="write_import_samples">']
@@ -589,6 +636,8 @@ def main(argv: list[str] | None = None) -> int:
     counts = write_context(out_dir)
     for name in (CONTEXT_BUILDINGS_NAME, CONTEXT_WOODS_NAME, CONTEXT_WATER_NAME, CONTEXT_TREE_ROWS_NAME):
         print(f"wrote {name}")
+    lines = write_base_map(out_dir / CONTEXT_BASE_MAP_NAME)
+    print(f"wrote {CONTEXT_BASE_MAP_NAME} ({lines} grid lines)")
     print("context counts: " + ", ".join(f"{kind} {count}" for kind, count in counts.items()))
     return 0
 

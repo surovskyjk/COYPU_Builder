@@ -497,6 +497,7 @@ READ_SCOPE_ALLOWED = frozenset(
         "context.mesh",
         "context.tile",
         "context.tiles",
+        "basemap.get",
         "project.get",
         "source.list",
         "source.get",

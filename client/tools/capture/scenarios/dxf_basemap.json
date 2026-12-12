@@ -1,0 +1,32 @@
+{
+  "project": "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu",
+  "resolution": [1600, 900],
+  "ready_timeout_s": 300,
+  "imports": [
+    {
+      "kind": "terrain",
+      "path": "client/tests/fixtures/terrain/synthetic_tin.xml",
+      "name": "Synthetic cutting",
+      "settings": {"horizontal_crs": "EPSG:5514"}
+    },
+    {
+      "kind": "basemap",
+      "path": "${COYPU_CAPTURE_SAMPLES}/context_base_map.dxf",
+      "name": "Synthetic base map",
+      "settings": {"horizontal_crs": "EPSG:5514", "height_mode": "drape"}
+    }
+  ],
+  "shots": [
+    {"name": "basemap_engineering", "camera": "orbit", "time_s": 900.0, "settle_frames": 60, "ui": "visible", "preset": "engineering"},
+    {"name": "basemap_sandbox", "camera": "orbit", "time_s": 900.0, "settle_frames": 60, "ui": "visible", "preset": "sandbox"},
+    {"name": "basemap_grazing_engineering", "camera": "orbit", "time_s": 900.0, "settle_frames": 60, "ui": "visible", "preset": "engineering", "orbit_view": {"yaw": 0.0, "pitch": 0.05, "distance_m": 150.0}}
+  ],
+  "perf": {
+    "camera": "cab",
+    "time_s": 873.0,
+    "rate": 4.0,
+    "duration_s": 20.0,
+    "first": true,
+    "view_mode": "realistic"
+  }
+}

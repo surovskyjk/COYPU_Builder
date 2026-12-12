@@ -23,10 +23,15 @@ const EYE_BUTTON_ID := 0
 const ROW_LAYER := &"layer"
 const ROW_ALIGNMENT := &"alignment"
 const ROW_SOURCE := &"source"
+## The Layers panel's group of base maps (T-183, Part C); its layer id is `basemap`, as the main scene defines it.
+const BASEMAP_GROUP_ID := "basemap"
+## A DXF layer of a base-map source (T-183, Part C): a child of its source row, with its eye and its DXF colour.
+const ROW_BASEMAP_LAYER := &"basemap_layer"
+const BASEMAP_LAYER_TOOLTIP := "Show or hide this DXF layer"
 ## The group ids, top to bottom. A group whose layer is not defined has no row. A group's id is also the kind of the sources it lists.
 ## The context kinds (T-155): their layers are defined by the context field, and their group has a row when the project holds a source
 ## of that kind.
-const GROUP_ORDER: Array[String] = ["track", "terrain", "imagery", "buildings", "vegetation", "water"]
+const GROUP_ORDER: Array[String] = ["track", "terrain", "imagery", "basemap", "buildings", "vegetation", "water"]
 const CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water"]
 static func context_titles() -> Dictionary:
 	return {
@@ -92,7 +97,10 @@ const PENDING_TIMEOUT_S := 120.0
 const FALLBACK_COLOURS := {
 	&"dimmed": Color(0.3098, 0.3608, 0.4, 1.0),
 	&"warning": Color(0.7059, 0.1373, 0.0941, 1.0),
+	&"swatch_outline": Color(0.3098, 0.3608, 0.4, 1.0),
 }
+## A DXF colour swatch: a square of this many pixels, with a one-pixel border in the theme's outline colour (T-183 round 2).
+const SWATCH_PX := 12
 
 var _hint: Label
 var _tree: Tree
@@ -118,6 +126,7 @@ var _menu_source_id := ""
 var _menu_request := 0
 ## The eye icons drawn dimmed, by icon name and colour: a disabled eye is tinted once per colour, not on every row.
 var _dimmed_icons: Dictionary = {}
+var _swatches: Dictionary = {}
 ## The status-bar sentence this panel set, while it is still the one on the bar ("" otherwise).
 var _status_text := ""
 ## The message of the last `backend_error`, quoted when a shown change fails.
@@ -315,6 +324,8 @@ func press_eye(item: TreeItem) -> void:
 			layers.set_visible(row_id, not layers.is_visible(row_id))
 		ROW_SOURCE:
 			await _toggle_source(row_id)
+		ROW_BASEMAP_LAYER:
+			await _toggle_basemap_layer(row_id, String(meta.get("layer", "")))
 
 
 ## What a left click on a row does: an alignment or a source becomes the selection, and a group clears it.
@@ -660,6 +671,9 @@ func _rebuild() -> void:
 	var alignments := Session.alignments()
 	var sources := Session.sources()
 	for group_id: String in GROUP_ORDER:
+		# The base-map group is drawn only while a base map is in the project (T-183, Part C): its layer is defined at start.
+		if group_id == BASEMAP_GROUP_ID and not _has_source_of_kind(sources, BASEMAP_GROUP_ID):
+			continue
 		var layer := _context_layer_of(group_id, sources) if CONTEXT_KINDS.has(group_id) else _layer_of(group_id)
 		if not layer.is_empty():
 			_add_group(root, layer, alignments, sources)
@@ -744,6 +758,8 @@ func _add_source(group: TreeItem, source: Dictionary, group_hidden: bool) -> voi
 	item.set_selectable(0, true)
 	# An unavailable source has no data to show or hide, so its eye is disabled (T-156 B2, F60).
 	_add_eye(item, shown, _eye_blocked(kind) or _context_eye_pending.has(source_id) or not available)
+	if kind == "basemap" and available:
+		_add_basemap_layers(item, source_id, source)
 	item.set_tooltip_text(0, _source_tooltip(source))
 	# The word carries the same tooltip as the name, so the reason shows wherever the row is pointed at (T-156 B2, fix round 2, S9).
 	if not available:
@@ -751,6 +767,66 @@ func _add_source(group: TreeItem, source: Dictionary, group_hidden: bool) -> voi
 	# Greyed in the preset's secondary text, as a hidden row is, when its group is hidden, it is hidden itself, or it is unavailable.
 	if group_hidden or not shown or not available:
 		item.set_custom_color(0, _colour(&"dimmed"))
+
+
+## One child row per DXF layer of a base-map source (T-183, Part C): its name and feature count, its DXF colour, and an eye that is open
+## unless the layer is in the source's `hidden_layers`.
+func _add_basemap_layers(item: TreeItem, source_id: String, source: Dictionary) -> void:
+	var hidden: Array = source.get("hidden_layers", [])
+	for layer: Dictionary in source.get("layers", []):
+		var layer_name := String(layer.get("name", ""))
+		var child := _tree.create_item(item)
+		var is_hidden := hidden.has(layer_name)
+		child.set_text(0, "%s · %s" % [layer_name, _feature_count_text(int(layer.get("count", 0)))])
+		child.set_metadata(0, {"kind": ROW_BASEMAP_LAYER, "id": source_id, "layer": layer_name})
+		child.set_selectable(0, false)
+		# The name is in the theme's text colour, so it reads on either preset; the DXF colour is the swatch before it.
+		if is_hidden:
+			child.set_custom_color(0, _colour(&"dimmed"))
+		child.set_icon(0, _swatch(_dxf_colour(layer.get("colour"))))
+		_add_eye(child, not is_hidden, false, tr(BASEMAP_LAYER_TOOLTIP))
+
+
+## A square swatch of `colour`, SWATCH_PX pixels, with a one-pixel border in the theme's outline colour. Cached per colour,
+## so a redraw of the tree does not make a new texture for each row.
+func _swatch(colour: Color) -> Texture2D:
+	var key := colour.to_html(true) + _colour(&"swatch_outline").to_html(true)
+	if _swatches.has(key):
+		return _swatches[key]
+	var outline := _colour(&"swatch_outline")
+	var image := Image.create(SWATCH_PX, SWATCH_PX, false, Image.FORMAT_RGBA8)
+	for y in SWATCH_PX:
+		for x in SWATCH_PX:
+			var border := x == 0 or y == 0 or x == SWATCH_PX - 1 or y == SWATCH_PX - 1
+			image.set_pixel(x, y, outline if border else colour)
+	var texture := ImageTexture.create_from_image(image)
+	_swatches[key] = texture
+	return texture
+
+
+## A DXF colour as the backend sends it: three bytes, red, green and blue.
+static func _dxf_colour(value: Variant) -> Color:
+	var rgb: Array = value if value is Array else []
+	if rgb.size() < 3:
+		return Color.WHITE
+	return Color(float(rgb[0]) / 255.0, float(rgb[1]) / 255.0, float(rgb[2]) / 255.0)
+
+
+## A DXF layer's eye (T-183, Part C): the layer joins or leaves the source's `hidden_layers`, and `source.update` sets the new list. The
+## eye is shown with the answer, so a refused change leaves it as it was.
+func _toggle_basemap_layer(source_id: String, layer_name: String) -> void:
+	var source := _source_by_id(source_id)
+	if source.is_empty():
+		return
+	var hidden: Array = (source.get("hidden_layers", []) as Array).duplicate()
+	if hidden.has(layer_name):
+		hidden.erase(layer_name)
+	else:
+		hidden.append(layer_name)
+	var updated: Variant = await Session.update_source(source_id, {"hidden_layers": hidden})
+	if updated == null:
+		EventBus.status_message.emit(tr("The layer could not be shown or hidden. Try again."))
+	_queue_rebuild()
 
 
 ## A source's tooltip, one item per line: its name; the feature count of a context source, which the row text may cut short;
@@ -780,6 +856,13 @@ func _source_tooltip(source: Dictionary) -> String:
 
 ## A context kind's group row, shown when the project holds a source of that kind (T-150 C), with the visibility of its layer (T-155).
 ## Empty for any other id, and for a kind with no source.
+func _has_source_of_kind(sources: Array[Dictionary], kind: String) -> bool:
+	for source: Dictionary in sources:
+		if String(source.get("kind", "")) == kind:
+			return true
+	return false
+
+
 func _context_layer_of(group_id: String, sources: Array[Dictionary]) -> Dictionary:
 	if not CONTEXT_KINDS.has(group_id):
 		return {}

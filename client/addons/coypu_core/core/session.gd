@@ -568,6 +568,14 @@ func fetch_context_mesh(kind: String, tx: int, ty: int) -> IpcEnvelope:
 	return envelope
 
 
+## Coroutine. One page of a base map (T-183, `basemap.get`): the tiles from `offset` that fit `max_bytes`. On `res`, `result` holds the
+## tiles, `next_offset` (null on the last page) and `total_tiles`; `blobs` the arrays. The other errors are as for [method fetch_context_mesh].
+func fetch_basemap_page(source_id: String, offset: int, max_bytes: int) -> IpcEnvelope:
+	var envelope := await _context_request("basemap.get", {"source_id": source_id, "offset": offset, "max_bytes": max_bytes})
+	_report_context_failure(envelope)
+	return envelope
+
+
 ## Test seam (T-155): see [member _context_request_override]. An invalid Callable restores the backend.
 func set_context_request_override(override: Callable) -> void:
 	_context_request_override = override

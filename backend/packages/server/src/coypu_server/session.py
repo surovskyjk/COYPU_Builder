@@ -151,6 +151,9 @@ class SourceEntry:
     # True when the open that built this entry took its payloads from the stored products, so its rows are
     # the file's own: that open's reconcile does not compare its object rows (T-181)
     from_products: bool = False
+    # The base map's tiles built by the last basemap.get, with the key they were built for (T-183); a replaced
+    # entry has none, so a re-import rebuilds them
+    basemap_cache: tuple | None = None
     # Fresh for every entry, so the cache fingerprints can tell a replaced entry or payload apart (T-150, F9)
     generation: int = field(default_factory=next_generation)
 

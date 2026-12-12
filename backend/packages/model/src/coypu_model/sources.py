@@ -31,6 +31,14 @@ class SourceKind(StrEnum):
     BUILDINGS = "buildings"
     VEGETATION = "vegetation"
     WATER = "water"
+    BASEMAP = "basemap"  # drawn lines, points and texts of a DXF drawing, shown in the 3D and plan views
+
+
+BASEMAP_HEIGHT_MODES = ("file", "drape", "flat")  # T-183: where a base map's vertices sit (ImportSettings)
+MAX_ARC_TOLERANCE_M = 1.0  # the largest chord tolerance an arc may be flattened to (T-183)
+MIN_ARC_TOLERANCE_M = 0.001  # and the smallest (T-183)
+MAX_HIDDEN_LAYERS = 10_000  # the most layers a base map's settings may hide (T-183)
+MAX_DRAWING_UNIT_M = 1000.0  # the largest metres per drawing unit an override may give (T-183)
 
 
 @dataclass(frozen=True)
@@ -100,11 +108,54 @@ class ImportSettings:
     # Vegetation (T-152): the band of the track where woodland becomes trees, and the tree spacing in it.
     near_band_m: float = NEAR_BAND_M
     tree_spacing_m: float = TREE_SPACING_M
+    # DXF (T-183): the metres per drawing unit when the file's $INSUNITS is to be overridden; None = the
+    # file's.
+    drawing_unit_m: float | None = None
+    # DXF base map (T-183): where its vertices sit, "file" | "drape" | "flat". None = the default rule: drape
+    # when the project has terrain and no vertex of the file has a height, else file. `flat_height_m` is the
+    # height at "flat". `label_attribute` names the block attribute whose value labels a block's point.
+    # `layers` limits the layers read, and `height_attribute` gives a survey block's height, as for others.
+    height_mode: str | None = None
+    flat_height_m: float = 0.0
+    label_attribute: str | None = None
+    # DXF (T-183): the chord tolerance, in metres, to which arcs, circles, ellipses and splines are flattened.
+    arc_tolerance_m: float = 0.05
+    # DXF base map (T-183): the layers the user hides. source.update changes it, so the change is a command.
+    hidden_layers: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
+        names = self.hidden_layers
+        if len(names) > MAX_HIDDEN_LAYERS or len(set(names)) != len(names):
+            raise ValueError(f"hidden_layers must be unique names, at most {MAX_HIDDEN_LAYERS}")
+        if not all(isinstance(name, str) and 0 < len(name) <= MAX_ATTRIBUTE_NAME_LEN for name in names):
+            raise ValueError(f"each hidden layer must be a name of 1 to {MAX_ATTRIBUTE_NAME_LEN} characters")
         if self.coordinate_order not in COORDINATE_ORDERS:
             raise ValueError(
                 f"coordinate_order must be one of {COORDINATE_ORDERS}, got '{self.coordinate_order}'"
+            )
+        if self.height_mode is not None and self.height_mode not in BASEMAP_HEIGHT_MODES:
+            raise ValueError(
+                f"height_mode must be one of {BASEMAP_HEIGHT_MODES} or none, got '{self.height_mode}'"
+            )
+        if not math.isfinite(self.flat_height_m):
+            raise ValueError(f"flat_height_m must be finite, got {self.flat_height_m}")
+        tolerance = self.arc_tolerance_m
+        if not (math.isfinite(tolerance) and MIN_ARC_TOLERANCE_M <= tolerance <= MAX_ARC_TOLERANCE_M):
+            raise ValueError(
+                f"arc_tolerance_m must be between {MIN_ARC_TOLERANCE_M:g} and {MAX_ARC_TOLERANCE_M:g} m, "
+                f"got {self.arc_tolerance_m}"
+            )
+        unit = self.drawing_unit_m
+        if unit is not None and not (math.isfinite(unit) and 0.0 < unit <= MAX_DRAWING_UNIT_M):
+            raise ValueError(f"drawing_unit_m must be > 0 and at most {MAX_DRAWING_UNIT_M:g}, got {unit}")
+        if self.label_attribute is not None and (
+            not isinstance(self.label_attribute, str)
+            or not self.label_attribute.strip()
+            or len(self.label_attribute) > MAX_ATTRIBUTE_NAME_LEN
+        ):
+            raise ValueError(
+                f"label_attribute must name one attribute: a non-empty string of at most "
+                f"{MAX_ATTRIBUTE_NAME_LEN} characters, got {self.label_attribute!r}"
             )
         if not (math.isfinite(self.near_band_m) and 0.0 <= self.near_band_m <= MAX_NEAR_BAND_M):
             raise ValueError(

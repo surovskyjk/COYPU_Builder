@@ -503,6 +503,22 @@ func view_rect() -> Rect2:
 	return _view_container.get_global_rect()
 
 
+## The parts of the visible dock and floating panels that lie over the 3D view, in the view's own pixels (its top-left corner is the
+## origin). A docked panel beside the view covers nothing and is left out. The base-map labels under a panel are hidden against these
+## rectangles (T-183).
+func view_exclusions() -> Array[Rect2]:
+	var rects: Array[Rect2] = []
+	var view := _view_container.get_global_rect()
+	for id: StringName in _panels:
+		var panel := _panels[id] as DockPanel
+		if panel == null or not panel.is_visible_in_tree():
+			continue
+		var over := panel.get_global_rect().intersection(view)
+		if over.has_area():
+			rects.append(Rect2(over.position - view.position, over.size))
+	return rects
+
+
 ## The bar the T-103 overlay's information moved into; [method Main.status_overlay] returns it.
 func status_bar() -> Control:
 	return _status_bar

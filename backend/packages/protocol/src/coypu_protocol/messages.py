@@ -591,6 +591,12 @@ class ImportSettingsDTO(msgspec.Struct, frozen=True):
     tree_spacing_m: float = (
         TREE_SPACING_M  # vegetation (T-152): the spacing of the trees in a woodland, 3..30 m
     )
+    drawing_unit_m: float | None = None  # DXF (T-183): metres per drawing unit; None = the file's $INSUNITS
+    height_mode: str | None = None  # DXF (T-183): "file" | "drape" | "flat"; None = the default rule
+    flat_height_m: float = 0.0  # DXF (T-183): the height at "flat"
+    label_attribute: str | None = None  # DXF (T-183): the block attribute that labels a point; None = none
+    arc_tolerance_m: float = 0.05  # DXF (T-183): the chord tolerance of flattened arcs, 0.001..1 m
+    hidden_layers: tuple[str, ...] = ()  # DXF (T-183): the base-map layers the user hides
 
 
 class ImportInspectParams(msgspec.Struct, frozen=True):
@@ -713,6 +719,13 @@ class ContextOverridesResult(msgspec.Struct, frozen=True):
     overrides: tuple[ContextOverrideDTO, ...] = ()
 
 
+class BaseMapLayerInfo(msgspec.Struct, frozen=True):
+    name: str  # the DXF layer's name
+    colour: tuple[int, int, int]  # sRGB, from the layer's colour
+    count: int  # the primitives on the layer: lines, points and texts
+    hidden: bool  # true while the user hides the layer (source.update hidden_layers)
+
+
 class SourceSummary(msgspec.Struct, frozen=True):
     id: str
     kind: str
@@ -729,10 +742,46 @@ class SourceSummary(msgspec.Struct, frozen=True):
     read_only: tuple[str, ...] = ()  # T-157: the fields source.update refuses for this source
     unavailable_reason: str | None = None  # T-156 A2: why the source is not available; None while it is
     fetched_at: str | None = None  # T-156 A2: a provider source's newest response time, UTC, ISO 8601
+    layers: tuple[BaseMapLayerInfo, ...] = ()  # T-183: a base map's DXF layers, by name; empty otherwise
+    hidden_layers: tuple[str, ...] = ()  # T-183: a base map's hidden layers, as source.update set them
 
 
 class SourceListResult(msgspec.Struct, frozen=True):
     sources: tuple[SourceSummary, ...]
+
+
+class BaseMapGetParams(msgspec.Struct, frozen=True):
+    source_id: str  # a base-map source of the project
+    offset: int = 0  # the index of the first tile of the page, in the tile order (0 for the first page)
+    max_bytes: int = 8 * 1024 * 1024  # the page's frame budget, 64 KiB to 15 MiB; a lone larger tile is alone
+
+
+class BaseMapTileInfo(msgspec.Struct, frozen=True):
+    """One tile's ranges in the blobs of `basemap.get`: the tile's vertices, segments, points and texts are
+    the `count` entries from each `start`. Segment indices in `segments` are global vertex indices."""
+
+    tx: int
+    ty: int
+    origin: tuple[float, float, float]  # Godot axes relative to the base point: the tile's south-west corner
+    vertex_start: int
+    vertex_count: int
+    segment_start: int
+    segment_count: int
+    point_start: int
+    point_count: int
+    text_start: int
+    text_count: int
+    texts: tuple[str, ...]  # the strings of the tile's texts, in order
+
+
+class BaseMapGetResult(msgspec.Struct, frozen=True):
+    source_id: str
+    height_mode: str  # "file" | "drape" | "flat": how the vertices were placed
+    layers: tuple[BaseMapLayerInfo, ...]  # every layer, hidden ones included; a primitive names one by index
+    tiles: tuple[BaseMapTileInfo, ...]
+    warnings: tuple[str, ...] = ()
+    total_tiles: int = 0  # the tiles of the whole base map, in every page
+    next_offset: int | None = None  # the `offset` of the next page; None on the last page
 
 
 class SourceGetParams(msgspec.Struct, frozen=True):
@@ -746,6 +795,7 @@ class SourceUpdateParams(msgspec.Struct, frozen=True):
     licence: str | None = None
     surface_model: bool | None = None
     shown: bool | None = None
+    hidden_layers: tuple[str, ...] | None = None  # T-183: a base map's hidden layers; the others refuse it
 
 
 class SourceRemoveParams(msgspec.Struct, frozen=True):
@@ -2694,6 +2744,68 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
                 "(f + 1,)",
                 "The part index where each feature starts; the last entry is p. Feature k spans the parts "
                 "[feature_offsets[k], feature_offsets[k + 1]) in the order of `features`.",
+            ),
+        ),
+        errors=(
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.BUSY,
+            ErrorCode.INTERNAL,
+        ),
+    ),
+    MethodSpec(
+        name="basemap.get",
+        summary=(
+            "Fetch a DXF base map: its tiles on the 512 m context grid, each with its lines, points and "
+            "texts, "
+            "and the layers. Positions are float32, relative to the tile's origin, in Godot axes "
+            "(x = E - E_tile, y = H - H0, z = -(N - N_tile)); each vertex carries its RGBA8 colour. "
+            "A primitive names its layer by index into `layers`, "
+            "so the client hides a layer without another call. The heights follow the "
+            "source's `height_mode`, read against the project's current terrain: `drape` samples the "
+            "bare-ground terrain under each vertex after cutting segments longer than 5 m, and lies at the "
+            "base point's height where there is no terrain. The tiles come in pages: a page holds whole "
+            "tiles from `offset` while its frame stays within `max_bytes` (a tile larger than that is "
+            "returned alone), and `next_offset` names the next page, null on the last. "
+            "`total_tiles` counts the whole base map."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=BaseMapGetParams,
+        result=BaseMapGetResult,
+        blobs=(
+            BlobSpec(
+                "line_xyz",
+                "<f4",
+                "(v, 3)",
+                "Vertices of every line, tile by tile, float32 in the tile's frame (see `origin`).",
+            ),
+            BlobSpec("line_rgba", "|u1", "(v, 4)", "The RGBA8 colour of each line vertex."),
+            BlobSpec(
+                "segments",
+                "<i4",
+                "(s, 2)",
+                "Index pairs into `line_xyz`, one pair per drawn segment, global across the tiles.",
+            ),
+            BlobSpec(
+                "segment_layer",
+                "<u2",
+                "(s,)",
+                "The index into `layers` of each segment's layer.",
+            ),
+            BlobSpec("point_xyz", "<f4", "(p, 3)", "Points, float32, in their tile's frame."),
+            BlobSpec("point_rgba", "|u1", "(p, 4)", "The RGBA8 colour of each point."),
+            BlobSpec("point_layer", "<u2", "(p,)", "The index into `layers` of each point's layer."),
+            BlobSpec("text_xyz", "<f4", "(t, 3)", "The anchor of each text, float32, in its tile's frame."),
+            BlobSpec("text_rgba", "|u1", "(t, 4)", "The RGBA8 colour of each text."),
+            BlobSpec("text_layer", "<u2", "(t,)", "The index into `layers` of each text's layer."),
+            BlobSpec("text_height", "<f4", "(t,)", "The height of each text, in metres."),
+            BlobSpec(
+                "text_rotation",
+                "<f4",
+                "(t,)",
+                "The rotation of each text, in degrees counter-clockwise from the east axis of the plan.",
             ),
         ),
         errors=(

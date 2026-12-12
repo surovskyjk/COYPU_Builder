@@ -17,6 +17,7 @@ Tato kapitola uvádí všechny soubory, které COYPU Builder čte nebo zapisuje.
 | `.jpg`, `.jpeg`, `.png` + world file | Georeferencovaný obraz (snímky) | software GIS, ortofoto ČÚZK | **Import…** | — |
 | `.zip` | Kterýkoli z výše uvedených souborů terénu nebo obrazů, zabalený; mapové listy ČÚZK | ČÚZK, vy | **Import…** | `cuzk download` ukládá mapové listy ČÚZK |
 | `.wmts` | Popis služby ortofota ČÚZK | COYPU Builder (ve své mezipaměti) | **Import…** | online zdroj **ČÚZK ortofoto (WMTS)** |
+| `.dxf` | Výkres DXF: podkladová mapa (čáry, body, texty) nebo zaměření (body a zlomové čáry) | CAD software | **Import…** | — |
 | `.geojson`, `.json` | Obálka koridoru | COYPU Builder | `cuzk --envelope` | **Export envelope…** (exportovat obálku), `envelope` |
 | `.shp` (+ `.shx`, `.dbf`, `.prj`, `.cpg`) | Obálka koridoru jako Shapefile | COYPU Builder | `cuzk --envelope` | **Export envelope…**, `envelope` |
 | `cuzk_manifest.json` | Seznam stažených mapových listů ČÚZK s kontrolními součty | `cuzk download` | `cuzk download` | `cuzk download` |
@@ -69,6 +70,38 @@ Pravidla pro souřadnice, staničení, převýšení a souřadnicový systém uv
 
 Souřadnicový systém souboru musí být buď uveden v souboru, nebo zvolen v dialogu importu. Výšky se nikdy
 nepřevádějí.
+
+## Výkresy DXF (`.dxf`)
+
+Soubor DXF se importuje jako jeden ze dvou druhů, který se zvolí v dialogu importu:
+
+- **Podkladová mapa** — čáry, body a texty výkresu se kreslí nad pohledem, po jednotlivých vrstvách DXF. Podkladová
+  mapa se zobrazí na terénu, je-li v projektu terén a soubor nemá výšky Z.
+- **Zaměření** — body a zlomové čáry se stanou povrchem terénu. Zaměření potřebuje alespoň tři body. Zlomové čáry
+  přidají své vrcholy k povrchu; nevynucují se jako omezení, takže trojúhelník může některou z nich překřížit, a import
+  to uvede ve varování.
+
+Volby DXF v dialogu importu jsou:
+
+| Volba | Co dělá |
+|---|---|
+| Jednotka výkresu | Metry na jednotku výkresu. `0` přečte jednotku, kterou soubor deklaruje; soubor, který žádnou neudává, se přečte jako metry, s varováním. |
+| Pořadí souřadnic | Automaticky, východ–sever nebo sever–východ, jako u ostatních formátů. |
+| Výšky | *Automaticky* (převzetí na terén, je-li v projektu terén a soubor nemá Z), *Z ze souboru*, *Převzetí na terén*, nebo *Plochý* s jednou výškou. |
+| Atribut popisku | Atribut bloku, jehož hodnota popisuje bod. Popisky se zobrazují u 2 000 nejbližších k kameře, do 300 m. |
+| Atribut výšky | U zaměření: atribut bloku, který udává výšku bloku. Prázdné pole použije Z bloku. |
+| Vrstvy, výřez | Jako u ostatních formátů. |
+
+Každá vrstva DXF podkladové mapy má v panelu Vrstvy vlastní oko. Skrytá vrstva zůstane u zdroje a po uložení
+a znovuotevření projektu zůstane skrytá; oko se vrací zpět jako každá jiná změna.
+
+Soubor DXF se odmítne s uvedením důvodu, pokud:
+
+- je to soubor DWG (nejprve jej uložte jako DXF);
+- je blok vnořen hlouběji než 16 úrovní, nebo blok obsahuje sám sebe;
+- je větší než limit importu, nebo má více primitiv, než limit dovoluje.
+
+Poškozený soubor DXF se opraví, pokud jej čtečka opravit dokáže, a import uvede, kolik oprav provedl.
 
 ## Obálka koridoru (`.geojson`, `.shp`)
 

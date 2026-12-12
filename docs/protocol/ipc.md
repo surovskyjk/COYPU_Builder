@@ -636,6 +636,7 @@ Change one source's name, attribution, licence, surface-model flag or shown flag
 | `licence` | `str | None` | `None` |
 | `surface_model` | `bool | None` | `None` |
 | `shown` | `bool | None` | `None` |
+| `hidden_layers` | `tuple[str, ...] | None` | `None` |
 
 **Result**
 
@@ -656,6 +657,8 @@ Change one source's name, attribution, licence, surface-model flag or shown flag
 | `read_only` | `tuple[str, ...]` | `()` |
 | `unavailable_reason` | `str | None` | `None` |
 | `fetched_at` | `str | None` | `None` |
+| `layers` | `tuple[BaseMapLayerInfo, ...]` | `()` |
+| `hidden_layers` | `tuple[str, ...]` | `()` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_READ_ONLY`
 
@@ -1076,6 +1079,51 @@ Fetch the features of one context tile and kind, draped on the bare-ground terra
 | `part_offsets` | `<i4` | `(p + 1,)` | The vertex index where each part starts in `xyz`; the last entry is n. Part i spans [part_offsets[i], part_offsets[i + 1]). |
 | `polygon_offsets` | `<i4` | `(q + 1,)` | The part index where each polygon starts, followed by one last entry: the first part after the last polygon. The polygons come first in the tile, so their parts are contiguous, and polygon j spans the parts [polygon_offsets[j], polygon_offsets[j + 1]). Its first part is its exterior ring and the rest are its holes. With no polygon the only entry is 0. |
 | `feature_offsets` | `<i4` | `(f + 1,)` | The part index where each feature starts; the last entry is p. Feature k spans the parts [feature_offsets[k], feature_offsets[k + 1]) in the order of `features`. |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_BUSY`, `E_INTERNAL`
+
+### `basemap.get`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+Fetch a DXF base map: its tiles on the 512 m context grid, each with its lines, points and texts, and the layers. Positions are float32, relative to the tile's origin, in Godot axes (x = E - E_tile, y = H - H0, z = -(N - N_tile)); each vertex carries its RGBA8 colour. A primitive names its layer by index into `layers`, so the client hides a layer without another call. The heights follow the source's `height_mode`, read against the project's current terrain: `drape` samples the bare-ground terrain under each vertex after cutting segments longer than 5 m, and lies at the base point's height where there is no terrain. The tiles come in pages: a page holds whole tiles from `offset` while its frame stays within `max_bytes` (a tile larger than that is returned alone), and `next_offset` names the next page, null on the last. `total_tiles` counts the whole base map.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `source_id` | `str` | required |
+| `offset` | `int` | `0` |
+| `max_bytes` | `int` | `8388608` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `source_id` | `str` | required |
+| `height_mode` | `str` | required |
+| `layers` | `tuple[BaseMapLayerInfo, ...]` | required |
+| `tiles` | `tuple[BaseMapTileInfo, ...]` | required |
+| `warnings` | `tuple[str, ...]` | `()` |
+| `total_tiles` | `int` | `0` |
+| `next_offset` | `int | None` | `None` |
+
+**Blobs**
+
+| Name | dtype | Shape | Description |
+|---|---|---|---|
+| `line_xyz` | `<f4` | `(v, 3)` | Vertices of every line, tile by tile, float32 in the tile's frame (see `origin`). |
+| `line_rgba` | `|u1` | `(v, 4)` | The RGBA8 colour of each line vertex. |
+| `segments` | `<i4` | `(s, 2)` | Index pairs into `line_xyz`, one pair per drawn segment, global across the tiles. |
+| `segment_layer` | `<u2` | `(s,)` | The index into `layers` of each segment's layer. |
+| `point_xyz` | `<f4` | `(p, 3)` | Points, float32, in their tile's frame. |
+| `point_rgba` | `|u1` | `(p, 4)` | The RGBA8 colour of each point. |
+| `point_layer` | `<u2` | `(p,)` | The index into `layers` of each point's layer. |
+| `text_xyz` | `<f4` | `(t, 3)` | The anchor of each text, float32, in its tile's frame. |
+| `text_rgba` | `|u1` | `(t, 4)` | The RGBA8 colour of each text. |
+| `text_layer` | `<u2` | `(t,)` | The index into `layers` of each text's layer. |
+| `text_height` | `<f4` | `(t,)` | The height of each text, in metres. |
+| `text_rotation` | `<f4` | `(t,)` | The rotation of each text, in degrees counter-clockwise from the east axis of the plan. |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_BUSY`, `E_INTERNAL`
 

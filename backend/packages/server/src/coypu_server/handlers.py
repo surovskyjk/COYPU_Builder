@@ -174,6 +174,10 @@ from coypu_protocol.messages import (
     AlignmentTrackMeshParams,
     AlignmentTrackMeshResult,
     AlignmentUpdateParams,
+    BaseMapGetParams,
+    BaseMapGetResult,
+    BaseMapLayerInfo,
+    BaseMapTileInfo,
     BasePointDTO,
     BBoxClipDTO,
     CarSpecDTO,
@@ -321,6 +325,15 @@ from coypu_protocol.messages import (
     ViewCaptureResultParams,
 )
 from coypu_server import commands, design_commands, design_start, design_views, steps
+from coypu_server.basemap import (
+    BASEMAP_MIN_PAGE_BYTES,
+    BASEMAP_TILE_SLACK,
+    BaseMapTiles,
+    build_tiles,
+    layer_counts,
+    layer_table,
+    select_page,
+)
 from coypu_server.commands import CommandOutcome
 from coypu_server.context import (
     ALIGNMENT_KINDS,
@@ -2395,6 +2408,12 @@ def _settings_from_dto(dto: ImportSettingsDTO) -> ImportSettings:
             floors_attribute=dto.floors_attribute,
             near_band_m=dto.near_band_m,
             tree_spacing_m=dto.tree_spacing_m,
+            drawing_unit_m=dto.drawing_unit_m,
+            height_mode=dto.height_mode,
+            flat_height_m=dto.flat_height_m,
+            label_attribute=dto.label_attribute,
+            arc_tolerance_m=dto.arc_tolerance_m,
+            hidden_layers=tuple(dto.hidden_layers),
         )
     except ValueError as exc:
         raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
@@ -2416,6 +2435,12 @@ def _settings_to_dto(settings: ImportSettings) -> ImportSettingsDTO:
         floors_attribute=settings.floors_attribute,
         near_band_m=settings.near_band_m,
         tree_spacing_m=settings.tree_spacing_m,
+        drawing_unit_m=settings.drawing_unit_m,
+        height_mode=settings.height_mode,
+        flat_height_m=settings.flat_height_m,
+        label_attribute=settings.label_attribute,
+        arc_tolerance_m=settings.arc_tolerance_m,
+        hidden_layers=settings.hidden_layers,
     )
 
 
@@ -2952,6 +2977,8 @@ def _source_summary(entry: SourceEntry) -> SourceSummary:
         read_only=_read_only(entry),
         unavailable_reason=entry.unavailable_reason,
         fetched_at=entry.fetched_at,
+        layers=_basemap_layers(entry),
+        hidden_layers=dataset.settings.hidden_layers,
     )
 
 
@@ -3034,7 +3061,8 @@ def _source_update(session: Session, project: ProjectState, req: SourceUpdatePar
     assignment (review decision 8). The change is a command (T-166 B1): its row group is the source's
     record."""
     entry = _source_entry(project, req.source_id)
-    if all(value is None for value in (req.name, req.attribution, req.licence, req.surface_model, req.shown)):
+    given_fields = (req.name, req.attribution, req.licence, req.surface_model, req.shown, req.hidden_layers)
+    if all(value is None for value in given_fields):
         raise ProtocolError(ErrorCode.BAD_PARAMS, "nothing to change: give at least one field")
     read_only = _read_only(entry)
     given = (("attribution", req.attribution), ("licence", req.licence), ("surface_model", req.surface_model))
@@ -3050,8 +3078,24 @@ def _source_update(session: Session, project: ProjectState, req: SourceUpdatePar
     if req.licence is not None:
         changes["licence"] = _checked_text(req.licence, "licence", minimum=0, maximum=120)
     surface_changed = req.surface_model is not None and req.surface_model != dataset.settings.surface_model
+    settings_changes: dict[str, Any] = {}
     if surface_changed:
-        changes["settings"] = replace(dataset.settings, surface_model=req.surface_model)
+        settings_changes["surface_model"] = req.surface_model
+    if req.hidden_layers is not None:
+        if dataset.kind != SourceKind.BASEMAP:
+            raise ProtocolError(ErrorCode.BAD_PARAMS, "hidden_layers is for a base map, and this is not one")
+        names = tuple(req.hidden_layers)
+        known = {layer.name for layer in layer_table(entry.payloads.values())}
+        missing = [name for name in names if name not in known]
+        if missing:
+            raise ProtocolError(ErrorCode.BAD_PARAMS, f"'{dataset.name}' has no layer named '{missing[0]}'")
+        if names != dataset.settings.hidden_layers:
+            settings_changes["hidden_layers"] = names
+    if settings_changes:
+        try:
+            changes["settings"] = replace(dataset.settings, **settings_changes)
+        except ValueError as exc:
+            raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
     shown_changed = req.shown is not None and req.shown != entry.shown
     old_shown = entry.shown
 
@@ -4193,6 +4237,183 @@ async def handle_context_tile(session: Session, params: dict[str, Any] | None) -
             ErrorCode.BAD_PARAMS,
             f"{name} would need {size} bytes, more than the limit of {MAX_FRAME_BYTES} bytes (15 MiB); "
             "the source is too dense for one tile",
+        )
+    return result, blobs
+
+
+# --- base map (T-183, Part A) -------------------------------------------------------------------------------
+
+
+def _basemap_entry(project: ProjectState, source_id: str) -> SourceEntry:
+    entry = _source_entry(project, source_id)
+    if entry.dataset.kind != SourceKind.BASEMAP:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"'{source_id}' is not a base map")
+    if not entry.available:
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS, f"'{entry.dataset.name}' is not available: its file is missing"
+        )
+    return entry
+
+
+def _basemap_layers(entry: SourceEntry) -> tuple[BaseMapLayerInfo, ...]:
+    """The DXF layers of a base map, by name, with the primitives each holds and whether it is hidden."""
+    if entry.dataset.kind != SourceKind.BASEMAP:
+        return ()
+    payloads = list(entry.payloads.values())
+    counts = layer_counts(payloads)
+    hidden = set(entry.dataset.settings.hidden_layers)
+    return tuple(
+        BaseMapLayerInfo(
+            name=layer.name,
+            colour=layer.colour,
+            count=counts.get(layer.name, 0),
+            hidden=layer.name in hidden,
+        )
+        for layer in layer_table(payloads)
+    )
+
+
+async def _basemap_tiles(session: Session, project: ProjectState, entry: SourceEntry) -> BaseMapTiles:
+    """The tiles of a base map, built for the terrain revision, the base point and this entry, and kept on the
+    entry until one of them changes. The build runs off the event loop under the session's gate."""
+    has_terrain = any(
+        other.dataset.kind == SourceKind.TERRAIN and other.available and other.shown
+        for other in project.sources.values()
+    )
+    base = project.base_point or BasePoint(0.0, 0.0, 0.0)
+    terrain = await _ensure_terrain(session, project) if has_terrain else None
+    revision = terrain.revision if terrain is not None else None
+    key = (revision, (base.easting, base.northing, base.height), entry.generation)
+    if entry.basemap_cache is not None and entry.basemap_cache[0] == key:
+        return entry.basemap_cache[1]
+    payloads = list(entry.payloads.values())
+    stack = terrain.stack if terrain is not None else None
+    async with session.gate:
+        tiles = await asyncio.to_thread(build_tiles, payloads, entry.dataset.settings, stack, base)
+    entry.basemap_cache = (key, tiles)
+    return tiles
+
+
+def _cat(parts: list[np.ndarray], dtype: Any, width: int | None) -> np.ndarray:
+    if not parts:
+        return np.zeros((0,) if width is None else (0, width), dtype=dtype)
+    joined = np.vstack(parts) if width is not None else np.concatenate(parts)
+    return np.ascontiguousarray(joined, dtype=dtype)
+
+
+def _basemap_page(
+    entry: SourceEntry, tiles: BaseMapTiles, keys: list[tuple[int, int]], next_offset: int | None
+) -> tuple[dict[str, Any], dict[str, np.ndarray]]:
+    """One page of a base map: the named tiles, in order, as a reply and its blobs."""
+    infos: list[BaseMapTileInfo] = []
+    line_xyz: list[np.ndarray] = []
+    line_rgba: list[np.ndarray] = []
+    segments: list[np.ndarray] = []
+    segment_layer: list[np.ndarray] = []
+    point_xyz: list[np.ndarray] = []
+    point_rgba: list[np.ndarray] = []
+    point_layer: list[np.ndarray] = []
+    text_xyz: list[np.ndarray] = []
+    text_rgba: list[np.ndarray] = []
+    text_layer: list[np.ndarray] = []
+    text_height: list[np.ndarray] = []
+    text_rotation: list[np.ndarray] = []
+    vertices = segs = points = texts = 0
+    for key in keys:
+        tile = tiles.tiles[key]
+        infos.append(
+            BaseMapTileInfo(
+                tx=tile.tx,
+                ty=tile.ty,
+                origin=tile.origin,
+                vertex_start=vertices,
+                vertex_count=len(tile.line_xyz),
+                segment_start=segs,
+                segment_count=len(tile.segments),
+                point_start=points,
+                point_count=len(tile.point_xyz),
+                text_start=texts,
+                text_count=len(tile.text_xyz),
+                texts=tile.strings,
+            )
+        )
+        line_xyz.append(tile.line_xyz)
+        line_rgba.append(tile.line_rgba)
+        segments.append(tile.segments + np.int32(vertices))
+        segment_layer.append(tile.segment_layer)
+        point_xyz.append(tile.point_xyz)
+        point_rgba.append(tile.point_rgba)
+        point_layer.append(tile.point_layer)
+        text_xyz.append(tile.text_xyz)
+        text_rgba.append(tile.text_rgba)
+        text_layer.append(tile.text_layer)
+        text_height.append(tile.text_height)
+        text_rotation.append(tile.text_rotation)
+        vertices += len(tile.line_xyz)
+        segs += len(tile.segments)
+        points += len(tile.point_xyz)
+        texts += len(tile.text_xyz)
+    blobs = {
+        "line_xyz": _cat(line_xyz, np.float32, 3),
+        "line_rgba": _cat(line_rgba, np.uint8, 4),
+        "segments": _cat(segments, np.int32, 2),
+        "segment_layer": _cat(segment_layer, np.uint16, None),
+        "point_xyz": _cat(point_xyz, np.float32, 3),
+        "point_rgba": _cat(point_rgba, np.uint8, 4),
+        "point_layer": _cat(point_layer, np.uint16, None),
+        "text_xyz": _cat(text_xyz, np.float32, 3),
+        "text_rgba": _cat(text_rgba, np.uint8, 4),
+        "text_layer": _cat(text_layer, np.uint16, None),
+        "text_height": _cat(text_height, np.float32, None),
+        "text_rotation": _cat(text_rotation, np.float32, None),
+    }
+    result = msgspec.to_builtins(
+        BaseMapGetResult(
+            source_id=entry.dataset.id,
+            height_mode=tiles.height_mode,
+            layers=_basemap_layers(entry),
+            tiles=tuple(infos),
+            warnings=tiles.warnings,
+            total_tiles=len(tiles.order),
+            next_offset=next_offset,
+        )
+    )
+    return result, blobs
+
+
+async def handle_basemap_get(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = _require_project(session)
+    req = _convert(params, BaseMapGetParams)
+    if req.offset < 0:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "offset must not be negative")
+    if not BASEMAP_MIN_PAGE_BYTES <= req.max_bytes <= MAX_FRAME_BYTES:
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS,
+            f"max_bytes must lie between {BASEMAP_MIN_PAGE_BYTES} and {MAX_FRAME_BYTES} bytes",
+        )
+    entry = _basemap_entry(project, req.source_id)
+    tiles = await _basemap_tiles(session, project, entry)
+    total = len(tiles.order)
+    if req.offset > total:
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS, f"offset {req.offset} is past the {total} tiles of the base map"
+        )
+    empty, _ = _basemap_page(entry, tiles, [], None)
+    budget = req.max_bytes - frame_size(empty, {})
+    costs = {key: tiles.tiles[key].nbytes + BASEMAP_TILE_SLACK for key in tiles.order}
+    keys, next_offset = select_page(tiles.order, costs, req.offset, budget)
+    while True:
+        result, blobs = _basemap_page(entry, tiles, keys, next_offset)
+        size = frame_size(result, blobs)
+        if size <= req.max_bytes or len(keys) == 1:
+            break
+        keys = keys[:-1]
+        next_offset = req.offset + len(keys)
+    if size > MAX_FRAME_BYTES:
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS,
+            f"base map '{entry.dataset.name}' tile {keys[0]} would need {size} bytes, more than the limit of "
+            f"{MAX_FRAME_BYTES} bytes (15 MiB); the drawing is too large for one reply",
         )
     return result, blobs
 
@@ -5753,6 +5974,7 @@ DISPATCH: dict[str, Handler] = {
     "terrain.tile": handle_terrain_tile,
     "context.tiles": handle_context_tiles,
     "context.tile": handle_context_tile,
+    "basemap.get": handle_basemap_get,
     "context.mesh": handle_context_mesh,
     "imagery.tiles": handle_imagery_tiles,
     "imagery.tile": handle_imagery_tile,

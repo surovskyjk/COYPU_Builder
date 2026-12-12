@@ -74,6 +74,13 @@ var _alignment_editor: AlignmentEditor  # the design editing of the Alignment ad
 var _plan_view: PlanViewMode  # the plan view's camera (T-175)
 var _plan_annotations: PlanAnnotations  # the plan view's overlay and the shared cursor on the track (T-175)
 var _corridor_table: AlignmentTable  # the frame table the corridor was last built from
+## The base map layers (T-183, Part C) by source id, and the camera position the labels were last chosen for.
+var _basemaps: Dictionary = {}
+var _basemap_label_camera := Transform3D(Basis(), Vector3(INF, INF, INF))
+var _basemap_exclusions: Array[Rect2] = []
+const BASEMAP_LABEL_MOVE_M := 5.0
+## The Layers panel's group of base maps: its eye shows or hides every base map.
+const BASEMAP_LAYER_ID := "basemap"
 
 var _timeline: TimelineState
 var _playback: PlaybackController
@@ -233,6 +240,9 @@ func _ready() -> void:
 	_world.add_child(_context)
 	_context.set_camera(_camera_manager.active_camera())
 	_shell.bind_context_field(_context)
+	Session.layers().define(BASEMAP_LAYER_ID, tr("Base map"))
+	EventBus.source_list_changed.connect(_on_basemaps_changed)
+	_on_basemaps_changed()
 	_camera_manager.mode_changed.connect(_on_camera_mode_changed)
 	wire_diagnostics(_corridor, _shell)
 	_alignment_editor = AlignmentEditor.new()
@@ -467,7 +477,60 @@ func _on_layers_opacity_changed() -> void:
 func _process(_delta: float) -> void:
 	if _camera_manager != null:
 		apply_xray_globals(Session.view(), _camera_manager)
+		_update_basemap_labels(_camera_manager.active_camera())
+	_apply_basemap_visibility()
 	apply_diagnostics_global(Session.view())
+
+
+## One base map layer (T-183, Part C) per base-map source. A new source loads its pages; a source that is gone is freed; a source
+## whose hidden layers changed takes the new set.
+func _on_basemaps_changed() -> void:
+	var wanted: Dictionary = {}
+	for source: Dictionary in Session.sources():
+		if String(source.get("kind", "")) == "basemap":
+			wanted[String(source.get("id", ""))] = source
+	for source_id: String in _basemaps.keys():
+		if not wanted.has(source_id):
+			(_basemaps[source_id] as BaseMapLayer).queue_free()
+			_basemaps.erase(source_id)
+	for source_id: String in wanted.keys():
+		var hidden := PackedStringArray((wanted[source_id] as Dictionary).get("hidden_layers", []))
+		if _basemaps.has(source_id):
+			(_basemaps[source_id] as BaseMapLayer).set_hidden_layers(hidden)
+			continue
+		var layer := BaseMapLayer.new()
+		_world.add_child(layer)
+		_basemaps[source_id] = layer
+		layer.set_hidden_layers(hidden)
+		layer.load_source(Session, source_id)
+
+
+## The labels follow the camera, and are chosen again only once the camera has moved or turned (5 m, or a change of heading), or a
+## panel has moved over the view, so the choice is not made every frame. A label whose anchor lies under a panel is hidden (T-183).
+func _update_basemap_labels(camera: Camera3D) -> void:
+	var rects := _shell.view_exclusions()
+	var moved := camera.global_position.distance_to(_basemap_label_camera.origin) >= BASEMAP_LABEL_MOVE_M
+	var turned := not camera.global_transform.basis.is_equal_approx(_basemap_label_camera.basis)
+	if not moved and not turned and rects == _basemap_exclusions:
+		return
+	_basemap_label_camera = camera.global_transform
+	_basemap_exclusions = rects
+	var to_pixels := Vector2.ONE
+	var view_size := _shell.view_container().size
+	if view_size.x > 0.0 and view_size.y > 0.0:
+		to_pixels = Vector2((_world as SubViewport).size) / view_size
+	var pixels: Array[Rect2] = []
+	for rect: Rect2 in rects:
+		pixels.append(Rect2(rect.position * to_pixels, rect.size * to_pixels))
+	for layer: BaseMapLayer in _basemaps.values():
+		layer.set_screen_exclusions(pixels)
+		layer.update_labels(camera.global_position, camera)
+
+
+func _apply_basemap_visibility() -> void:
+	var shown := Session.layers().is_visible(BASEMAP_LAYER_ID)
+	for layer: BaseMapLayer in _basemaps.values():
+		layer.visible = shown
 
 
 ## Wires the Diagnostics state of `corridor` to the view and to the shell's Diagnostics limits (T-144 C review item 5), and applies it
