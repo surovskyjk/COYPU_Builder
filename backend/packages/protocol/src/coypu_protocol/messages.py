@@ -780,6 +780,7 @@ class BaseMapGetResult(msgspec.Struct, frozen=True):
     layers: tuple[BaseMapLayerInfo, ...]  # every layer, hidden ones included; a primitive names one by index
     tiles: tuple[BaseMapTileInfo, ...]
     warnings: tuple[str, ...] = ()
+    warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
     total_tiles: int = 0  # the tiles of the whole base map, in every page
     next_offset: int | None = None  # the `offset` of the next page; None on the last page
 

@@ -1105,6 +1105,7 @@ Fetch a DXF base map: its tiles on the 512 m context grid, each with its lines, 
 | `layers` | `tuple[BaseMapLayerInfo, ...]` | required |
 | `tiles` | `tuple[BaseMapTileInfo, ...]` | required |
 | `warnings` | `tuple[str, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
 | `total_tiles` | `int` | `0` |
 | `next_offset` | `int | None` | `None` |
 
