@@ -55,6 +55,32 @@ def _make_golden_module():
     return module
 
 
+GOLDEN_TOLERANCE = 1e-12
+"""Relative and absolute, for every float of the golden bands. The golden is written on one platform and read
+on all of them, and the maths libraries of Linux and Windows differ in the last one or two units in the last
+place."""
+
+
+def _assert_matches_golden(actual, golden, where: str = "bands") -> None:
+    """`actual` has the golden's shape, keys, strings, integers and flags exactly, and every float within
+    GOLDEN_TOLERANCE of the golden's."""
+    if isinstance(golden, dict):
+        assert isinstance(actual, dict) and actual.keys() == golden.keys(), where
+        for key, value in golden.items():
+            _assert_matches_golden(actual[key], value, f"{where}.{key}")
+    elif isinstance(golden, list):
+        assert isinstance(actual, list) and len(actual) == len(golden), where
+        for index, (item, value) in enumerate(zip(actual, golden, strict=True)):
+            _assert_matches_golden(item, value, f"{where}[{index}]")
+    elif isinstance(golden, float):
+        assert isinstance(actual, float), f"{where}: {actual!r} is not a float"
+        same = math.isclose(actual, golden, rel_tol=GOLDEN_TOLERANCE, abs_tol=GOLDEN_TOLERANCE)
+        both_nan = math.isnan(actual) and math.isnan(golden)
+        assert same or both_nan, f"{where}: {actual!r} != golden {golden!r}"
+    else:
+        assert type(actual) is type(golden) and actual == golden, f"{where}: {actual!r} != golden {golden!r}"
+
+
 @pytest.fixture(scope="module")
 def kralupy_design(kralupy):
     design = derive(kralupy.alignment).design
@@ -267,7 +293,7 @@ def test_the_bands_of_the_full_kralupy_line_take_under_50_ms(kralupy_design):
 
 def test_the_golden_bands_are_those_the_backend_computes():
     golden = json.loads(GOLDEN.read_text(encoding="utf-8"))
-    assert golden == json.loads(json.dumps(_make_golden_module().bands()))
+    _assert_matches_golden(json.loads(json.dumps(_make_golden_module().bands())), golden)
 
 
 # --- the VPI edits the profile editor sends -------------------------------------------------------------
@@ -362,9 +388,8 @@ async def test_alignment_bands_answers_for_a_design_and_an_import_and_refuses_a_
         assert reply["horizontal"] and reply["vertical"] and reply["ticks"]
         assert all(tick["ground_height"] is None for tick in reply["ticks"])
         golden = json.loads(GOLDEN.read_text(encoding="utf-8"))["kralupy"]
-        assert reply["horizontal"] == golden["horizontal"]
-        assert reply["vertical"] == golden["vertical"]
-        assert reply["ticks"] == golden["ticks"]
+        for band in ("horizontal", "vertical", "ticks"):
+            _assert_matches_golden(reply[band], golden[band], band)
         imported = await client.ok("i", "alignment.bands", {"alignment_id": import_id, "station_to": 2000.0})
         assert imported["chainage_breaks"] == []
         assert all(row["s0"] < 2000.0 for row in imported["horizontal"])
