@@ -88,9 +88,10 @@ class CancelToken:
         end = time.monotonic() + max(0.0, float(seconds))
         if self._deadline is not None:
             end = min(end, self._deadline)
-        remaining = end - time.monotonic()
-        if remaining > 0:
-            self._event.wait(remaining)
+        # On Windows, Event.wait can return a few milliseconds early: wait again until the end has passed.
+        while (remaining := end - time.monotonic()) > 0:
+            if self._event.wait(remaining):
+                break
         return self.cancelled or self.expired()
 
     def child(self, deadline_s: float | None = None, label: str | None = None) -> CancelToken:

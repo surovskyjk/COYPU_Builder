@@ -5,6 +5,7 @@ from __future__ import annotations
 import random
 import threading
 import time
+from collections.abc import Callable
 
 import pytest
 
@@ -85,6 +86,79 @@ def test_wait_stops_at_the_deadline_and_returns_true():
     assert time.monotonic() - start < 1.0
     with pytest.raises(DeadlineExceeded):
         token.check()
+
+
+class _EarlyEvent:
+    """An event whose `wait` returns False early, for its first `early` calls, as `threading.Event.wait` can
+    on Windows: after half the time it was given, or after `early_s` when that is set. Later calls wait the
+    full time. Time is spun on the monotonic clock, not slept on the OS timer, and a `set` ends any wait at
+    once. `after_early` runs after each early return."""
+
+    def __init__(
+        self, early: int, early_s: float | None = None, after_early: Callable[[], None] | None = None
+    ):
+        self._inner = threading.Event()
+        self._early = early
+        self._early_s = early_s
+        self._after_early = after_early
+        self.early_returns = 0
+        self.calls = 0
+
+    def is_set(self) -> bool:
+        return self._inner.is_set()
+
+    def set(self) -> None:
+        self._inner.set()
+
+    def wait(self, timeout: float) -> bool:
+        self.calls += 1
+        early = self.early_returns < self._early
+        span = timeout
+        if early:
+            span = timeout / 2 if self._early_s is None else min(self._early_s, timeout)
+        until = time.monotonic() + span
+        while not self._inner.is_set() and time.monotonic() < until:
+            time.sleep(0)
+        if self._inner.is_set():
+            return True
+        if early:
+            self.early_returns += 1
+            if self._after_early is not None:
+                self._after_early()
+        return False
+
+
+def test_wait_reaches_the_deadline_when_the_event_returns_early():
+    token = CancelToken(deadline_s=0.4)
+    event = _EarlyEvent(early=2)
+    token._event = event
+    assert token.wait(60.0) is True
+    assert time.monotonic() >= token._deadline
+    assert event.early_returns == 2
+    with pytest.raises(DeadlineExceeded):
+        token.check()
+
+
+def test_a_full_wait_with_an_early_event_still_returns_false_after_its_time():
+    token = CancelToken()
+    event = _EarlyEvent(early=1)
+    token._event = event
+    start = time.monotonic()
+    assert token.wait(0.1) is False
+    assert time.monotonic() - start >= 0.1
+    assert event.early_returns == 1
+
+
+def test_a_cancel_after_an_early_return_still_ends_the_wait_at_once():
+    token = CancelToken()
+    later_cancel = threading.Timer(0.05, token.cancel)
+    event = _EarlyEvent(early=1, early_s=0.02, after_early=later_cancel.start)
+    token._event = event
+    start = time.monotonic()
+    assert token.wait(60.0) is True
+    assert time.monotonic() - start < 5.0
+    assert event.early_returns == 1
+    assert event.calls == 2
 
 
 def test_wait_on_a_cancelled_token_returns_true_without_sleeping():
