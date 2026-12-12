@@ -163,7 +163,9 @@ func _send_preview() -> void:
 	_flights += 1
 	_max_flights = maxi(_max_flights, _flights)
 	_dirty = false
-	_sent_seq += 1
+	# The backend keeps the newest sequence number per design, and the PI and VPI drags preview the same design: the number is
+	# taken from the clock, so a preview of either drag outranks every earlier one of the other.
+	_sent_seq = maxi(_sent_seq + 1, Time.get_ticks_usec())
 	_previews_sent += 1
 	var seq := _sent_seq
 	var params := {

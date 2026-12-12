@@ -71,6 +71,9 @@ var _view_capture: ViewCapture  # answers the backend's screenshot requests (T-1
 var _terrain: TerrainField
 var _context: ContextField
 var _alignment_editor: AlignmentEditor  # the design editing of the Alignment addon (T-174)
+var _plan_view: PlanViewMode  # the plan view's camera (T-175)
+var _plan_annotations: PlanAnnotations  # the plan view's overlay and the shared cursor on the track (T-175)
+var _corridor_table: AlignmentTable  # the frame table the corridor was last built from
 
 var _timeline: TimelineState
 var _playback: PlaybackController
@@ -92,6 +95,8 @@ var _wireframe_seam := Callable()
 ## The smallest window the interface fits in (T-145 B, review item 5): 1280 × 680, the client area of a 1366 × 768 laptop screen with
 ## the taskbar. The Engineering ribbon fits its width with its File group, and Settings… stays on the screen.
 const MIN_WINDOW_SIZE := Vector2i(1280, 680)
+## The Profile tab's height while a design is edited (T-175): the plot keeps about the height it has at 260 px, and the bands go under it.
+const PROFILE_EDIT_H := 480.0
 ## Test seam (T-145 B): replaces the quit, so a test sees that a Cancel does not quit. Empty in the application.
 var _quit_seam := Callable()
 
@@ -234,6 +239,7 @@ func _ready() -> void:
 	add_child(_alignment_editor)
 	_alignment_editor.setup(self, _world as SubViewport, _shell)
 	_shell.ribbon().command_invoked.connect(_alignment_editor.on_command)
+	wire_plan_and_profile()
 
 	# A scene reload (T-145 B) finds the backend up already: it starts nothing, and bootstraps from the backend's project.
 	if Backend.state() == Backend.State.DISCONNECTED:
@@ -386,9 +392,70 @@ func is_scene_ready() -> bool:
 	return _scene_ready_emitted
 
 
-func _on_camera_mode_changed(_mode: CameraManager.Mode) -> void:
+func _on_camera_mode_changed(mode: CameraManager.Mode) -> void:
 	_terrain.set_camera(_camera_manager.active_camera())
 	_context.set_camera(_camera_manager.active_camera())
+	# The plan view draws the track as its centreline and formation outline (T-175), so the corridor's mesh hides there.
+	if mode == CameraManager.Mode.PLAN:
+		_corridor.set_visible_layer(false)
+	else:
+		_corridor.set_visible_layer(Session.layers().is_visible(TrackCorridor.LAYER_ID))
+
+
+## The plan view and the profile's design editing (T-175). The plan view's camera joins the camera manager and its overlay joins the 3D
+## view; the profile follows the alignment editor in and out of edit mode, its VPI selection shows in the Inspector, and its VPI drag
+## takes Esc first. Nothing here reaches into either addon beyond its public calls and signals.
+func wire_plan_and_profile() -> void:
+	_plan_view = PlanViewMode.new()
+	_plan_view.name = "PlanView"
+	_camera_manager.install_rig(CameraManager.Mode.PLAN, _plan_view)
+	_plan_annotations = PlanAnnotations.new()
+	_world.add_child(_plan_annotations)
+	_plan_annotations.setup(
+		Callable(_camera_manager, "active_camera"),
+		func() -> bool: return _camera_manager.mode() == CameraManager.Mode.PLAN,
+		Callable(self, "annotated_alignment_id"),
+		Callable(self, "annotated_table"),
+		_plan_view,
+	)
+	var profile := _shell.profile_panel()
+	_alignment_editor.edit_mode_entered.connect(_on_design_edit_entered)
+	_alignment_editor.edit_mode_left.connect(_on_design_edit_left)
+	_alignment_editor.set_escape_handler(Callable(profile, "cancel_design_drag"))
+	profile.editor().vpi_selected.connect(_alignment_editor.select_vpi)
+	profile.editor().edit_refused.connect(func(sentence: String) -> void: EventBus.status_message.emit(sentence))
+
+
+func plan_view() -> PlanViewMode:
+	return _plan_view
+
+
+func plan_annotations() -> PlanAnnotations:
+	return _plan_annotations
+
+
+## The alignment the plan view annotates: the design edited, else the one the corridor shows.
+func annotated_alignment_id() -> String:
+	if _alignment_editor != null and _alignment_editor.is_active():
+		return _alignment_editor.design_id()
+	return _corridor_alignment_id
+
+
+func annotated_table() -> AlignmentTable:
+	if _alignment_editor != null and _alignment_editor.is_active() and _alignment_editor.table() != null:
+		return _alignment_editor.table()
+	return _corridor_table
+
+
+func _on_design_edit_entered(design_id: String) -> void:
+	_shell.set_profile_height(PROFILE_EDIT_H)
+	_shell.select_bottom_tab(UiShell.BOTTOM_TAB_PROFILE)
+	await _shell.profile_panel().enter_design(design_id)
+
+
+func _on_design_edit_left() -> void:
+	_shell.profile_panel().leave_design()
+	_shell.set_profile_height(UiShell.PROFILE_H)
 
 
 ## The terrain's opacity reaches every terrain material through one global (T-144 B), written when its layer changes, not every frame.
@@ -538,6 +605,7 @@ func _build_track_corridor(alignment_id: String) -> void:
 	await _corridor.build(alignment_id, table)
 	if not is_inside_tree():
 		return
+	_corridor_table = table
 	_camera_manager.bind_corridor(_corridor, table)
 	refresh_diagnostics(_corridor, _shell)
 	_corridor_built = true

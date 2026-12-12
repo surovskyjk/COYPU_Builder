@@ -57,6 +57,8 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
 13. [Začátek návrhu](13-starting-a-design.md) — čtyři začátky nového projektu, šablony projektu, kreslení návrhu, body PI a VPI v CSV
 14. [Historie, varianty a stavební etapy](14-history-and-variants.md) — karta History a přechod na změnu,
     přepínač variant, dialogy Variants, Compare a Stages, stav, etapa a vlastnosti objektu návrhu
+15. [Editor podélného profilu a půdorysný pohled](15-profile-and-plan-view.md) — tažení VPI, pásy pod profilem,
+    půdorysný pohled a jeho popisy, sdílený kurzor
 
 ---
 

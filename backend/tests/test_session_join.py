@@ -511,6 +511,7 @@ READ_SCOPE_ALLOWED = frozenset(
         "alignment.frame_table",
         "alignment.track_mesh",
         "alignment.ground_profile",
+        "alignment.bands",
         "design.get",
         "design.preview",
         "design.reference_station",

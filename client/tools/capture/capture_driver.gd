@@ -201,6 +201,10 @@ func _capture_all() -> void:
 		await _capture_alignment_drag()
 	if _scenario.has_design_start():
 		await _capture_design_start()
+	if _scenario.has_profile_vpi_drag():
+		await _capture_profile_vpi_drag()
+	if _scenario.has_plan_view():
+		await _capture_plan_view()
 	if _scenario.has_perf() and not perf_first:
 		await _record_perf(_scenario.perf, _main.playback())
 
@@ -1352,6 +1356,215 @@ func _drag_in_preset(preset: String, editor: AlignmentEditor, block: Dictionary)
 		_errors.append("alignment_drag %s: the undo did not bring PI %d back" % [preset, index])
 
 
+const _VPI_DRAG_MIN_RATE := 30.0
+const _VPI_COMMIT_LIMIT_MS := 300.0
+const _PLAN_SETTLE_FRAMES := 30
+
+
+## T-175: the VPI drag of the capture (scenario `profile_vpi_drag`). The design of the first imported alignment is opened in the
+## alignment editor, which puts the Profile panel in edit mode. In each preset the VPI is dragged by real pointer events on the panel,
+## and three pictures are taken: the rest, mid-drag with the ghost and the readout, and after the commit. The rate of ghost updates and
+## the commit's time are checked against acceptance criterion 2; the commit is undone so the next preset drags the same VPI.
+func _capture_profile_vpi_drag() -> void:
+	var block: Dictionary = _scenario.profile_vpi_drag
+	var editor: AlignmentEditor = _main.alignment_editor()
+	if (await _open_first_design(editor, "profile_vpi_drag")).is_empty():
+		return
+	var panel := _shell.profile_panel()
+	var shown := func() -> bool:
+		return panel.is_editing() and panel.state() == ProfilePanel.State.READY and not panel.design_bands().is_empty()
+	if not await _wait_until(shown, _DRAG_COMMIT_TIMEOUT_S):
+		_errors.append("profile_vpi_drag: the Profile panel did not show the design's profile and bands")
+		return
+	for preset in block["presets"]:
+		await _vpi_drag_in_preset(String(preset), panel, block)
+	editor.leave()
+	await _frames(10)
+
+
+## Coroutine. Derives a design from the first imported alignment and opens it in the editor, with the shell visible; "" on failure.
+func _open_first_design(editor: AlignmentEditor, label: String) -> String:
+	var design_id := await _derive_first_import(editor)
+	if design_id.is_empty():
+		_errors.append("%s: no imported alignment could be derived into a design" % label)
+		return ""
+	_shell.set_chrome_visible(true)
+	Session.selection().select(SelectionState.KIND_ALIGNMENT, design_id)
+	if not await editor.enter(design_id):
+		_errors.append("%s: the design could not be opened in the editor" % label)
+		return ""
+	return design_id
+
+
+## Puts the Profile panel's cursor at `station`. With a run loaded the panel follows the train's lead, so the paused playback is sought
+## to the station; without one the cursor is set directly.
+func _put_cursor_at(panel: ProfilePanel, station: float) -> void:
+	var playback: PlaybackController = _main.playback()
+	if playback != null and is_instance_valid(playback):
+		playback.pause()
+		playback.seek_station(station)
+	panel.set_cursor(station)
+
+
+## Coroutine. Waits until `condition` holds, for at most `seconds`; returns whether it holds.
+func _wait_until(condition: Callable, seconds: float) -> bool:
+	var deadline := Time.get_ticks_msec() + int(seconds * 1000.0)
+	while not bool(condition.call()) and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	return bool(condition.call())
+
+
+## Coroutine. One preset's VPI drag: the pictures, the pointer's path and the measurements of that drag.
+func _vpi_drag_in_preset(preset: String, panel: ProfilePanel, block: Dictionary) -> void:
+	_shell.apply_preset(StringName(preset))
+	var layer := panel.editor()
+	var index := int(block["vpi_index"])
+	if index >= layer.vpi_count() - 1:
+		_errors.append("profile_vpi_drag %s: VPI %d is not an inner VPI of the %d" % [preset, index, layer.vpi_count()])
+		return
+	panel.set_window_index(0)
+	_put_cursor_at(panel, layer.vpi_station(index))
+	await _frames(20)
+	await _shot_png("profile_vpi_drag_%s_rest" % preset, "profile_vpi_drag")
+	var start_height := layer.vpi_height(index)
+	var press := layer.get_global_transform_with_canvas() * layer.handle_position(index)
+	var ghost_before := layer.ghost_updates()
+	var sent_before := layer.tool().previews_sent()
+	var serial := panel.bands_serial()
+	_send_button(MOUSE_BUTTON_LEFT, true, press)
+	await _frames(2)
+	if not layer.tool().is_active():
+		_errors.append("profile_vpi_drag %s: the press at %s on VPI %d started no drag" % [preset, str(press), index])
+		_send_button(MOUSE_BUTTON_LEFT, false, press)
+		return
+	var path: Array = block["path_px"]
+	var duration_ms := int(float(block["duration_s"]) * 1000.0)
+	_frame_ms.clear()
+	_last_frame_usec = 0
+	_recording_frames = true
+	var normal_shot := false
+	var last := press
+	var started := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - started < duration_ms:
+		var seconds := float(Time.get_ticks_msec() - started) / 1000.0
+		var target := press + Vector2(0.0, -_east_at(path, seconds))
+		_move_pointer(target, last)
+		last = target
+		if not normal_shot and seconds >= float(block["normal_s"]):
+			normal_shot = true
+			await _shot_png("profile_vpi_drag_%s_normal" % preset, "profile_vpi_drag")
+		await get_tree().process_frame
+	_recording_frames = false
+	var stats := frame_stats(_frame_ms)
+	var updates := layer.ghost_updates() - ghost_before
+	var previews := layer.tool().previews_sent() - sent_before
+	var readout := layer.readout_text()
+	_send_button(MOUSE_BUTTON_LEFT, false, last)
+	var applied := func() -> bool: return panel.bands_serial() > serial and not layer.is_waiting_for_commit()
+	var committed: bool = await _wait_until(applied, _DRAG_COMMIT_TIMEOUT_S)
+	await _frames(20)
+	await _shot_png("profile_vpi_drag_%s_after_commit" % preset, "profile_vpi_drag")
+	var rate := float(updates) / float(block["duration_s"])
+	var commit_ms := layer.last_commit_ms() if committed else -1.0
+	var details := {
+		"ghost_updates": updates, "ghost_updates_per_s": rate, "previews_sent": previews, "readout": readout,
+		"tool_max_in_flight": layer.tool().max_in_flight(), "frames": stats["frames"], "frame_p50_ms": stats["p50_ms"],
+		"frame_p95_ms": stats["p95_ms"], "commit_ms": commit_ms, "height_before": start_height,
+		"height_after": layer.vpi_height(index), "refusal": layer.refusal_text(), "previews_refused_at_end": layer.ghost_refused(),
+	}
+	var passed := committed and rate >= _VPI_DRAG_MIN_RATE and commit_ms >= 0.0 and commit_ms < _VPI_COMMIT_LIMIT_MS \
+		and layer.tool().max_in_flight() == 1
+	_record_check("profile_vpi_drag", "profile_vpi_drag_%s_after_commit" % preset, passed, details)
+	print("capture: profile_vpi_drag %s  %d ghost updates (%.1f/s)  %d previews  p50=%.2f p95=%.2f ms  commit %.1f ms  readout '%s'"
+		% [preset, updates, rate, previews, stats["p50_ms"], stats["p95_ms"], commit_ms, readout])
+	if not committed:
+		_errors.append("profile_vpi_drag %s: the release made no commit" % preset)
+		return
+	serial = panel.bands_serial()
+	await Session.undo()
+	var undone := func() -> bool: return panel.bands_serial() > serial and layer.vpi_height(index) == start_height
+	if not await _wait_until(undone, _DRAG_COMMIT_TIMEOUT_S):
+		_errors.append("profile_vpi_drag %s: the undo did not bring VPI %d back" % [preset, index])
+
+
+## T-175: the plan view (scenario `plan_view`). The view is switched to plan through the ribbon's command; a picture is taken at each
+## view size, centred on the focus station, and checked: north up, labels drawn and none overlapping. Then the design is opened in the
+## editor for a picture of T-174's handles in plan, and the view goes back to 3D, which keeps the selection and the profile's cursor.
+func _capture_plan_view() -> void:
+	var block: Dictionary = _scenario.plan_view
+	_shell.set_chrome_visible(true)
+	_shell.apply_preset(StringName(block["preset"]))
+	var ribbon := _shell.ribbon()
+	ribbon.set_active_tab(Ribbon.TAB_CONSTRUCT)
+	var camera_manager: CameraManager = _main.camera_manager()
+	ribbon.button(Ribbon.CMD_CAMERA_PLAN).set_pressed(true)
+	await _frames(5)
+	if camera_manager.mode() != CameraManager.Mode.PLAN:
+		_errors.append("plan_view: the ribbon's plan command did not switch the view to plan")
+		return
+	var rig: PlanViewMode = _main.plan_view()
+	var annotations: PlanAnnotations = _main.plan_annotations()
+	if not await _wait_until(func() -> bool: return annotations.table() != null and not annotations.bands().is_empty(), _DRAG_COMMIT_TIMEOUT_S):
+		_errors.append("plan_view: the overlay has no alignment or no bands")
+		return
+	var table := annotations.table()
+	var station: float = block["focus_station_m"] if block["focus_station_m"] != null \
+		else 0.5 * (table.station_start() + table.station_end())
+	for metres: float in block["view_sizes_m"]:
+		rig.set_view_size(metres)
+		rig.focus_station(station)
+		await _frames(_PLAN_SETTLE_FRAMES)
+		await _plan_shot("plan_view_%dm" % int(metres), rig, annotations)
+	var editor: AlignmentEditor = _main.alignment_editor()
+	if (await _open_first_design(editor, "plan_view")).is_empty():
+		return
+	await _wait_until(func() -> bool: return annotations.alignment_id() == editor.design_id() and not annotations.bands().is_empty(), _DRAG_COMMIT_TIMEOUT_S)
+	rig.set_view_size(float(block["edit_view_size_m"]))
+	rig.focus_station(station)
+	await _frames(_PLAN_SETTLE_FRAMES)
+	var handles := editor.handles()
+	var in_view := 0
+	for index in handles.marker_count():
+		if handles.in_view(index):
+			in_view += 1
+	await _plan_shot("plan_view_edit", rig, annotations, {"handles_in_view": in_view, "handles_camera_is_plan": handles.camera() == rig.camera()})
+	var panel := _shell.profile_panel()
+	_put_cursor_at(panel, station)
+	await _frames(5)
+	var selection := Session.selection().id()
+	var cursor := panel.cursor_station()
+	ribbon.button(Ribbon.CMD_CAMERA_ORBIT).set_pressed(true)
+	await _frames(_PLAN_SETTLE_FRAMES)
+	var kept := camera_manager.mode() == CameraManager.Mode.ORBIT and Session.selection().id() == selection and panel.cursor_station() == cursor
+	await _shot_png("plan_view_back_to_3d", "plan_view")
+	_record_check("plan_view", "plan_view_back_to_3d", kept, {"selection": selection, "cursor": cursor, "mode": camera_manager.mode()})
+	if not kept:
+		_errors.append("plan_view: going back to 3D lost the selection or the cursor")
+	editor.leave()
+	await _frames(10)
+
+
+## Coroutine. A plan picture and its check: north is up, the overlay drew labels, and no two of them overlap.
+func _plan_shot(name: String, rig: PlanViewMode, annotations: PlanAnnotations, extra: Dictionary = {}) -> void:
+	await _shot_png(name, "plan_view")
+	var north := PlanAnnotations.north_on_screen(rig.camera())
+	var rects := annotations.drawn_label_rects()
+	var overlaps := 0
+	for i in rects.size():
+		for j in range(i + 1, rects.size()):
+			if rects[i].intersects(rects[j]):
+				overlaps += 1
+	var details := extra.duplicate()
+	details.merge({"view_size_m": rig.view_size(), "metres_per_px": rig.metres_per_pixel(), "north_on_screen": str(north),
+		"labels": Array(annotations.drawn_label_texts()), "overlaps": overlaps})
+	var passed := north.distance_to(Vector2(0.0, -1.0)) < 1e-3 and not rects.is_empty() and overlaps == 0
+	if extra.has("handles_in_view"):
+		passed = passed and int(extra["handles_in_view"]) > 0 and bool(extra["handles_camera_is_plan"])
+	_record_check("plan_view", name, passed, details)
+	print("capture: plan_view %s  %.0f m across, %.2f m/px, north %s, %d labels, %d overlaps %s" % [name, rig.view_size(),
+		rig.metres_per_pixel(), str(north), rects.size(), overlaps, JSON.stringify(extra)])
+
+
 ## Coroutine. Waits until `camera` has stood still, within a millimetre and a microradian, for [constant _DRAG_STILL_FRAMES] frames in a
 ## row; false when it has not within [constant _DRAG_STILL_TIMEOUT_S].
 func _await_still_camera(camera: Camera3D) -> bool:
@@ -1391,7 +1604,7 @@ func _move_pointer(at: Vector2, from: Vector2) -> void:
 	Input.parse_input_event(motion)
 
 
-## Coroutine. Saves the viewport as `name`.png in the output folder and records the saving as a check.
+## Coroutine. Saves the viewport as `name`.png in the output folder and records the saving as a check named `check`.
 func _shot_png(name: String, check: String = "alignment_drag") -> void:
 	await RenderingServer.frame_post_draw
 	var image := get_viewport().get_texture().get_image()

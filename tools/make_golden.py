@@ -23,7 +23,9 @@ from coypu_design.alignment.alignment_design import (
     CurveCant,
     TransitionSpec,
     evaluate,
+    evaluate_full,
 )
+from coypu_design.alignment.bands import compute_bands
 from coypu_design.alignment.edits import move_pi
 from coypu_io_coypu.archive import read_coypu
 from coypu_io_coypu.catalogue.vehicles import load_catalogue
@@ -647,6 +649,47 @@ def alignment_design() -> dict:
     }
 
 
+def bands_payload(result) -> dict:
+    """The wire form of a `Bands`: one object per row, the keys those of `alignment.bands`."""
+    return {
+        "station_from": result.station_from,
+        "station_to": result.station_to,
+        "horizontal": [
+            {"kind": r.kind, "s0": r.s0, "s1": r.s1, "radius": r.radius, "a": r.a, "direction": r.direction}
+            for r in result.horizontal
+        ],
+        "vertical": [
+            {"kind": r.kind, "s0": r.s0, "s1": r.s1, "grade_permille": r.grade_permille, "radius": r.radius}
+            for r in result.vertical
+        ],
+        "vpis": [{"station": r.station, "height": r.height} for r in result.vpis],
+        "cant": [
+            {"s0": r.s0, "s1": r.s1, "d0_mm": r.d0_mm, "d1_mm": r.d1_mm, "shape": r.shape}
+            for r in result.cant
+        ],
+        "ticks": [
+            {"station": r.station, "design_height": r.design_height, "ground_height": r.ground_height}
+            for r in result.ticks
+        ],
+        "chainage_breaks": [
+            {"station": c.station, "back": c.back, "ahead": c.ahead} for c in result.chainage_breaks
+        ],
+    }
+
+
+def bands() -> dict:
+    """T-175: the bands of the design derived from the Kralupy LandXML, over the whole line and with no
+    terrain, so every tick's ground is null. The client lays its bands strip out on them."""
+    raw = read_landxml(KRALUPY)[0]
+    crs = ProjectCRS(f"EPSG:{raw.epsg}")
+    aln = to_alignment(raw, crs).alignment
+    design = derive(aln).design
+    return {
+        "source_note": "The bands of the Kralupy derivation (alignment.bands), no terrain.",
+        "kralupy": bands_payload(compute_bands(aln, evaluate_full(design))),
+    }
+
+
 def main() -> None:
     GOLDEN.mkdir(parents=True, exist_ok=True)
     payloads = (
@@ -657,6 +700,7 @@ def main() -> None:
         ("ipc_blob_frame.json", ipc_blob_frame()),
         ("transitions.json", transitions()),
         ("alignment_design.json", alignment_design()),
+        ("bands.json", bands()),
     )
     for name, payload in payloads:
         (GOLDEN / name).write_text(json.dumps(payload, indent=2), encoding="utf-8", newline="\n")

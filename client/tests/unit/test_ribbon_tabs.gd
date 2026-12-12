@@ -13,10 +13,10 @@ func before_test() -> void:
 	_received.clear()
 
 
-func _make_shell() -> UiShell:
+func _make_shell(host_size: Vector2 = Vector2(1600.0, 900.0)) -> UiShell:
 	var host := Control.new()
 	host.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	host.size = Vector2(1600.0, 900.0)
+	host.size = host_size
 	add_child(host)
 	auto_free(host)
 	var shell := (load(_SHELL_SCENE) as PackedScene).instantiate() as UiShell
@@ -125,3 +125,25 @@ func test_the_compact_ribbon_holds_the_tab_headers_in_the_row_of_the_commands() 
 			assert_float(ribbon.get_combined_minimum_size().y).is_less_equal(command.size.y + 1.0)
 		else:
 			assert_float(header.end.y).is_less_equal(command.position.y)
+
+
+## T-175 (decision 1): the plan view's command is on the Construct tab, never Home, and every tab fits the window in both presets at
+## 1280 and 1600 px, the labelled (Engineering) ribbon with 24 px to spare. The widths are printed for the report.
+func test_the_plan_command_is_on_construct_and_every_tab_fits_both_presets_at_1280_and_1600_px() -> void:
+	for width_px: float in [1280.0, 1600.0]:
+		var shell := await _make_shell(Vector2(width_px, 720.0))
+		var ribbon := shell.ribbon()
+		assert_str(String(ribbon.tab_of(Ribbon.CMD_CAMERA_PLAN))).is_equal("construct")
+		assert_bool(ribbon.button(Ribbon.CMD_CAMERA_PLAN).toggle_mode).is_true()
+		for preset: StringName in [&"engineering", &"sandbox"]:
+			shell.apply_preset(preset)
+			for tab: StringName in ribbon.tab_ids():
+				ribbon.set_active_tab(tab)
+				await get_tree().process_frame
+				await get_tree().process_frame
+				var width := ribbon.get_combined_minimum_size().x
+				var limit := width_px - 24.0 if preset == &"engineering" else width_px
+				print("T-175 ribbon at %d px, %s, tab %s: %.1f px (limit %.1f)" % [int(width_px), preset, tab, width, limit])
+				assert_float(width).append_failure_message("%s tab %s at %d px" % [preset, tab, int(width_px)]).is_less_equal(limit)
+		ribbon.set_active_tab(Ribbon.TAB_CONSTRUCT)
+		shell.apply_preset(&"engineering")

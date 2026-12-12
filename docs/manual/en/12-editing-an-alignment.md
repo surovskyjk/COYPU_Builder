@@ -9,7 +9,8 @@ backend checks before it stores it, so an edit that would make the track impossi
 design stays as it was.
 
 This chapter covers the editing of the plan (the PIs and their curves) and of the cant. Vertical
-intersection points (VPIs) are shown and can be edited in the Inspector.
+intersection points (VPIs) can be edited in the Inspector and dragged in the profile; [chapter
+15](15-profile-and-plan-view.md) describes the profile editor and the plan view.
 
 ## Making a design
 

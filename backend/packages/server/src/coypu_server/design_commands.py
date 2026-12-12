@@ -168,6 +168,10 @@ def _apply(design: AlignmentDesign, edit: Any, base: Evaluation) -> EditResult:
         return edits.set_transition(design, edit.index, entry=entry, exit=exit_, base=base)
     if isinstance(edit, wire.MoveVPIEdit):
         return edits.move_vpi(design, edit.index, station=edit.station, height=edit.height, base=base)
+    if isinstance(edit, wire.InsertVPIEdit):
+        return edits.insert_vpi(design, edit.index, vpi_of(edit.vpi), base)
+    if isinstance(edit, wire.DeleteVPIEdit):
+        return edits.delete_vpi(design, edit.index, base)
     if isinstance(edit, wire.SetVerticalRadiusEdit):
         return edits.set_vertical_radius(design, edit.index, edit.radius, base)
     if isinstance(edit, wire.SetCantEdit):
@@ -184,6 +188,8 @@ EDIT_LABELS: dict[type, str] = {
     wire.SetRadiusEdit: "Set radius",
     wire.SetTransitionEdit: "Set transition",
     wire.MoveVPIEdit: "Move VPI",
+    wire.InsertVPIEdit: "Insert VPI",
+    wire.DeleteVPIEdit: "Delete VPI",
     wire.SetVerticalRadiusEdit: "Set vertical radius",
     wire.SetCantEdit: "Set cant",
 }

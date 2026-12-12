@@ -1,4 +1,4 @@
-# 12. History, variants and construction stages
+# 14. History, variants and construction stages
 
 [Česky](../cs/14-history-and-variants.md) · [Contents](index.md)
 
@@ -117,4 +117,5 @@ Each action is one change in the history.
 
 ---
 
-Previous: [Starting a design](13-starting-a-design.md) · [Contents](index.md)
+Previous: [Starting a design](13-starting-a-design.md) · [Contents](index.md) · Next: [The profile editor and the
+plan view](15-profile-and-plan-view.md)

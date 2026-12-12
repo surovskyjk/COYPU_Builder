@@ -27,6 +27,7 @@ from coypu_design.alignment.alignment_design import (
     apply_cant,
     apply_horizontal,
     apply_vertical,
+    apply_vertical_count,
     apply_vertical_radius,
 )
 
@@ -141,6 +142,32 @@ def move_vpi(
         height=vpi.height if height is None else float(height),
     )
     return apply_vertical(design, _replace_at(design.vpis, index, new), index, base)
+
+
+def insert_vpi(
+    design: AlignmentDesign,
+    index: int,
+    vpi: VPI,
+    base: Evaluation | None = None,
+) -> EditResult:
+    """Insert `vpi` as VPI `index`, between VPI `index - 1` and the VPI now at `index`. The start and end VPIs
+    stay at the ends, so 1 <= index <= the end VPI's index."""
+    if not 1 <= index <= len(design.vpis) - 1:
+        raise ValueError(f"a VPI can be inserted at 1..{len(design.vpis) - 1}, not {index}")
+    vpis = design.vpis[:index] + (vpi,) + design.vpis[index:]
+    return apply_vertical_count(design, vpis, index - 1, index, base)
+
+
+def delete_vpi(
+    design: AlignmentDesign,
+    index: int,
+    base: Evaluation | None = None,
+) -> EditResult:
+    """Delete inner VPI `index`; its neighbours are joined by one grade."""
+    if not 1 <= index <= len(design.vpis) - 2:
+        raise ValueError("the start and end VPIs cannot be deleted")
+    vpis = design.vpis[:index] + design.vpis[index + 1 :]
+    return apply_vertical_count(design, vpis, index - 1, index + 1, base)
 
 
 def set_vertical_radius(

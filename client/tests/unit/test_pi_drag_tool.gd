@@ -75,10 +75,11 @@ func test_begin_and_a_moved_pointer_send_one_preview_with_its_edit_and_sequence(
 	var tool := _tool()
 	tool.begin("design-1", 2, 100.0, 200.0, true)
 	tool.set_pointer(Vector2(3.0, -4.0), Vector2.ZERO)
+	var sent_after := Time.get_ticks_usec()
 	tool.pump()
 	assert_int(_previews().size()).is_equal(1)
 	var params: Dictionary = _previews()[0]["params"]
-	assert_int(int(params["seq"])).is_equal(1)
+	assert_int(int(params["seq"])).is_greater_equal(sent_after)
 	assert_str(String(params["edit"]["kind"])).is_equal("move_pi")
 	assert_int(int(params["edit"]["index"])).is_equal(2)
 	assert_float(float(params["edit"]["e"])).is_equal_approx(103.0, 1e-9)

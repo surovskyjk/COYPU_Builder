@@ -10,6 +10,13 @@ extends Control
 ## are shaded where their areas are positive, and the no-ground spans are hatched. A profile with no ground anywhere
 ## draws the rail and says so. The cursor moves when the bound [PlaybackController] does; nothing is redrawn while it
 ## stands still.
+##
+## In design edit mode (T-175, [method enter_design]) the panel shows the design being edited, its VPIs as handles ([VpiHandles]) and
+## the bands under the plot ([BandsStrip]), both from `alignment.bands`; it fetches them again after each change of the design.
+## Outside edit mode it behaves as before. Hovering the plot tells [signal EventBus.station_hovered] the station under the pointer, and
+## a station hovered elsewhere (the track in the 3D or plan view) moves the hover line here.
+
+signal edit_mode_changed(on: bool)
 
 enum State { NO_ALIGNMENT, LOADING, FAILED, READY }
 
@@ -67,6 +74,9 @@ const LABEL_CLEAR_PX := 2.0
 const METRE_LABEL_SPACING := 1.2
 
 const HOVER_DASH_PX := 4.0
+## Where the band choice is kept (T-175): the panel's own settings file, beside the user's settings.
+const BANDS_SETTINGS_PATH := "user://profile_panel.cfg"
+const HOVER_SOURCE := &"profile"
 const MINUS := "−"
 
 ## Theme colours of the ProfilePanel type; the fallbacks are used when a theme lacks one. The no-ground colour reaches 4.5:1
@@ -127,6 +137,21 @@ var _retry: Button
 var _hovering := false
 var _hover_station := 0.0
 var _hover_layer: Control
+var _hover_remote := false
+
+var _backend_request := Callable()
+var _design_id := ""
+var _bands: Dictionary = {}
+var _bands_generation := 0
+var _bands_applied := 0
+var _editor: VpiHandles
+var _strip: BandsStrip
+var _bands_menu: MenuButton
+var _settings_path := BANDS_SETTINGS_PATH
+
+
+func _init() -> void:
+	_backend_request = Callable(Backend, "request")
 
 
 func _ready() -> void:
@@ -152,6 +177,10 @@ func _enter_tree() -> void:
 		EventBus.sources_changed.connect(_on_sources_changed)
 	if not EventBus.playback_time_changed.is_connected(_on_playback_time_changed):
 		EventBus.playback_time_changed.connect(_on_playback_time_changed)
+	if not EventBus.station_hovered.is_connected(_on_station_hovered):
+		EventBus.station_hovered.connect(_on_station_hovered)
+	if not Backend.document_changed.is_connected(_on_document_changed):
+		Backend.document_changed.connect(_on_document_changed)
 
 
 func _exit_tree() -> void:
@@ -163,6 +192,10 @@ func _exit_tree() -> void:
 		EventBus.sources_changed.disconnect(_on_sources_changed)
 	if EventBus.playback_time_changed.is_connected(_on_playback_time_changed):
 		EventBus.playback_time_changed.disconnect(_on_playback_time_changed)
+	if EventBus.station_hovered.is_connected(_on_station_hovered):
+		EventBus.station_hovered.disconnect(_on_station_hovered)
+	if Backend.document_changed.is_connected(_on_document_changed):
+		Backend.document_changed.disconnect(_on_document_changed)
 
 
 # --- binding and data -------------------------------------------------------------------------------------------
@@ -361,8 +394,15 @@ func plot_rect() -> Rect2:
 	var top := _controls.size.y + GAP_PX
 	var left := AXIS_LEFT_PX
 	var right := size.x - READOUT_WIDTH_PX - GAP_PX
-	var bottom := size.y - AXIS_BOTTOM_PX
+	var bottom := size.y - AXIS_BOTTOM_PX - strip_height()
 	return Rect2(left, top, maxf(right - left, 0.0), maxf(bottom - top, 0.0))
+
+
+## The height the bands take under the station axis: none outside edit mode.
+func strip_height() -> float:
+	if _strip == null or not _strip.visible:
+		return 0.0
+	return _strip.strip_height()
 
 
 ## What the capture records for a shot: the state, the window, the cursor and the readout at the cursor.
@@ -937,6 +977,7 @@ func _build() -> void:
 	_hover_layer.name = "Hover"
 	_hover_layer.panel = self
 	add_child(_hover_layer)
+	_build_edit()
 
 
 func _add_legend_item(key: String, text: String, tooltip: String) -> void:
@@ -1000,6 +1041,7 @@ func _layout() -> void:
 		_status.size = Vector2(plot.size.x, status_min.y)
 	_retry.position = _status.position + Vector2((_status.size.x - _retry.get_combined_minimum_size().x) * 0.5, _status.size.y + 6.0)
 	_retry.size = _retry.get_combined_minimum_size()
+	_layout_edit()
 	_refresh_factor_label()
 	queue_redraw()
 
@@ -1040,8 +1082,8 @@ func _on_retry_pressed() -> void:
 
 ## The alignment the panel shows: the bound playback's, else the project's first.
 func _refresh_alignment() -> void:
-	var id := ""
-	if _controller != null and is_instance_valid(_controller):
+	var id := _design_id
+	if id.is_empty() and _controller != null and is_instance_valid(_controller):
 		id = _controller.alignment_id()
 	if id.is_empty():
 		var alignments := Session.alignments()
@@ -1309,9 +1351,11 @@ func pointer_hover(at: Vector2) -> void:
 		pointer_leave()
 		return
 	_hovering = true
+	_hover_remote = false
 	_hover_station = _station_at_pixel(at)
 	_refresh_readout()
 	_hover_layer.queue_redraw()
+	EventBus.station_hovered.emit(_alignment_id, _hover_station, HOVER_SOURCE)
 
 
 func pointer_leave() -> void:
@@ -1320,6 +1364,35 @@ func pointer_leave() -> void:
 	_hovering = false
 	_refresh_readout()
 	_hover_layer.queue_redraw()
+	if not _hover_remote:
+		EventBus.station_hovered.emit(_alignment_id, NAN, HOVER_SOURCE)
+	_hover_remote = false
+
+
+## A station hovered somewhere else (T-175: the track in the 3D or plan view): the hover line and the readout follow it here, when it
+## is on the alignment shown. A NaN station ends it.
+func _on_station_hovered(alignment_id: String, station: float, source: StringName) -> void:
+	if source == HOVER_SOURCE or alignment_id != _alignment_id:
+		return
+	if is_nan(station):
+		if _hovering and _hover_remote:
+			_hovering = false
+			_hover_remote = false
+			_refresh_readout()
+			_hover_layer.queue_redraw()
+		return
+	if _state != State.READY:
+		return
+	_hovering = true
+	_hover_remote = true
+	_hover_station = station
+	_refresh_readout()
+	_hover_layer.queue_redraw()
+
+
+## Whether the hover line shows a station hovered outside the panel.
+func is_hover_remote() -> bool:
+	return _hovering and _hover_remote
 
 
 ## A click on the plot (T-141): with a bound playback, the playback seeks to the station clicked, and the cursor follows the lead. With
@@ -1344,6 +1417,11 @@ func _station_at_pixel(at: Vector2) -> float:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if _editor != null and _state == State.READY and _editor.handle_input(event):
+		accept_event()
+		if event is InputEventMouseMotion:
+			pointer_hover((event as InputEventMouseMotion).position)
+		return
 	if event is InputEventMouseMotion:
 		pointer_hover((event as InputEventMouseMotion).position)
 	elif event is InputEventMouseButton:
@@ -1362,7 +1440,8 @@ func _paint_hover(canvas: CanvasItem) -> void:
 		return
 	var window := _window_bounds()
 	var x := _x_of(_hover_station, plot, window)
-	canvas.draw_dashed_line(Vector2(x, plot.position.y), Vector2(x, plot.end.y), _colour("hover"), 1.0, HOVER_DASH_PX, true)
+	var bottom := plot.end.y if strip_height() <= 0.0 else size.y
+	canvas.draw_dashed_line(Vector2(x, plot.position.y), Vector2(x, bottom), _colour("hover"), 1.0, HOVER_DASH_PX, true)
 
 
 ## The layer that paints the hover line. It draws what [method _paint_hover] gives it, so only it is redrawn on a hover.
@@ -1431,6 +1510,7 @@ func _draw() -> void:
 		var x := _x_of(_cursor, plot, window)
 		draw_line(Vector2(x, plot.position.y), Vector2(x, plot.end.y), _colour("cursor"), CURSOR_WIDTH_PX, true)
 	_draw_axes(plot, window, vertical)
+	_sync_edit_view()
 
 
 func _formation_template() -> Dictionary:
@@ -1671,3 +1751,239 @@ func _draw_axes(plot: Rect2, window: Vector2, vertical: Vector2) -> void:
 	_draw_text(font, metre_base, "m", font_size, text_colour)
 	_draw_text(font, km_base, "km", font_size, text_colour)
 
+
+
+# --- design edit mode (T-175) ------------------------------------------------------------------------------------------
+
+## Enters edit mode on the design `design_id`: the panel shows that design, its VPI handles and the bands under the plot. Coroutine:
+## it returns once the bands are shown (or could not be read).
+func enter_design(design_id: String) -> void:
+	if design_id.is_empty():
+		return
+	_design_id = design_id
+	_bands = {}
+	_editor.show_design("", {})
+	_editor.visible = true
+	_strip.visible = true
+	_bands_menu.visible = true
+	_refresh_alignment()
+	_layout()
+	_maybe_request()
+	edit_mode_changed.emit(true)
+	await refresh_bands()
+
+
+## Leaves edit mode: a drag in progress is cancelled, the handles and the bands go, and the panel shows what it showed before.
+func leave_design() -> void:
+	if _design_id.is_empty():
+		return
+	_design_id = ""
+	_bands = {}
+	_bands_generation += 1
+	_editor.clear()
+	_editor.visible = false
+	_strip.set_bands({})
+	_strip.visible = false
+	_bands_menu.visible = false
+	_refresh_alignment()
+	_layout()
+	_maybe_request()
+	edit_mode_changed.emit(false)
+
+
+func is_editing() -> bool:
+	return not _design_id.is_empty()
+
+
+func design_id() -> String:
+	return _design_id
+
+
+func editor() -> VpiHandles:
+	return _editor
+
+
+func strip() -> BandsStrip:
+	return _strip
+
+
+func bands_menu() -> MenuButton:
+	return _bands_menu
+
+
+## The bands shown (the result of `alignment.bands`), or an empty dictionary.
+func design_bands() -> Dictionary:
+	return _bands
+
+
+## How many times bands were shown: a test or the capture waits for it to move after a change.
+func bands_serial() -> int:
+	return _bands_applied
+
+
+## The station window and the vertical range the plot shows now: what the edit layer and the bands map through.
+func view_window() -> Vector2:
+	return _window_bounds()
+
+
+func view_vertical() -> Vector2:
+	return _view_vertical()
+
+
+## Test seam: the Callable `(method, params) -> IpcEnvelope` the panel and its edit layer send through. Empty restores
+## `Backend.request`.
+func set_request_override(override: Callable) -> void:
+	_backend_request = override if override.is_valid() else Callable(Backend, "request")
+	if _editor != null:
+		_editor.set_request_override(override)
+
+
+## Test seam: the file the band choice is kept in. The choice is read from it again.
+func set_settings_path(path: String) -> void:
+	_settings_path = path
+	_load_band_choice()
+
+
+## Esc in edit mode: cancels a VPI drag. Returns true when there was one (the 3D editor then stays in edit mode).
+func cancel_design_drag() -> bool:
+	return _editor != null and _editor.cancel_drag()
+
+
+## Coroutine. Reads the bands of the design edited again (`alignment.bands`, the whole design) and shows them. A reply for a design
+## no longer edited, or older than one asked for since, is dropped.
+func refresh_bands() -> void:
+	if _design_id.is_empty():
+		return
+	_bands_generation += 1
+	var generation := _bands_generation
+	var id := _design_id
+	var envelope: IpcEnvelope = await _backend_request.call("alignment.bands", {"alignment_id": id})
+	if not is_instance_valid(self) or generation != _bands_generation or id != _design_id:
+		return
+	if envelope == null or envelope.type != "res":
+		return
+	_bands = envelope.result
+	_bands_applied += 1
+	_strip.set_bands(_bands)
+	_editor.show_design(id, _bands)
+	_editor.note_applied()
+	_layout()
+	queue_redraw()
+
+
+func set_band_visible(key: StringName, on: bool) -> void:
+	_strip.set_band_visible(key, on)
+	_sync_band_menu()
+	_save_band_choice()
+	_layout()
+
+
+func _build_edit() -> void:
+	_bands_menu = MenuButton.new()
+	_bands_menu.name = "Bands"
+	_bands_menu.text = tr("Bands")
+	_bands_menu.flat = false
+	_bands_menu.tooltip_text = tr("The bands shown under the profile")
+	_bands_menu.visible = false
+	var popup := _bands_menu.get_popup()
+	for i in BandsStrip.BAND_ORDER.size():
+		popup.add_check_item(BandsStrip.band_title(BandsStrip.BAND_ORDER[i]), i)
+	popup.hide_on_checkable_item_selection = false
+	popup.id_pressed.connect(_on_band_toggled)
+	_controls.add_child(_bands_menu)
+	_strip = BandsStrip.new()
+	_strip.name = "BandsStrip"
+	_strip.visible = false
+	add_child(_strip)
+	_editor = VpiHandles.new()
+	_editor.name = "VpiHandles"
+	_editor.bind(self)
+	_editor.visible = false
+	_editor.set_request_override(_backend_request)
+	add_child(_editor)
+	_load_band_choice()
+
+
+func _on_band_toggled(id: int) -> void:
+	var key := BandsStrip.BAND_ORDER[id]
+	set_band_visible(key, not _strip.is_band_visible(key))
+
+
+func _sync_band_menu() -> void:
+	var popup := _bands_menu.get_popup()
+	for i in BandsStrip.BAND_ORDER.size():
+		popup.set_item_checked(popup.get_item_index(i), _strip.is_band_visible(BandsStrip.BAND_ORDER[i]))
+
+
+func _load_band_choice() -> void:
+	var config := ConfigFile.new()
+	var choice := {}
+	var loaded := config.load(_settings_path) == OK
+	for key: StringName in BandsStrip.BAND_ORDER:
+		choice[key] = bool(config.get_value("bands", String(key), true)) if loaded else true
+	_strip.set_visibility(choice)
+	_sync_band_menu()
+
+
+func _save_band_choice() -> void:
+	var config := ConfigFile.new()
+	config.load(_settings_path)
+	for key: StringName in BandsStrip.BAND_ORDER:
+		config.set_value("bands", String(key), _strip.is_band_visible(key))
+	config.save(_settings_path)
+
+
+func _layout_edit() -> void:
+	if _strip == null:
+		return
+	_editor.position = Vector2.ZERO
+	_editor.size = size
+	var plot := plot_rect()
+	var h := strip_height()
+	_strip.position = Vector2(0.0, size.y - h)
+	_strip.size = Vector2(plot.end.x, h)
+	_sync_edit_view()
+
+
+func _sync_edit_view() -> void:
+	if _strip == null or not _strip.visible:
+		return
+	var plot := plot_rect()
+	_strip.set_view(_window_bounds(), plot.position.x, plot.size.x)
+	_editor.queue_redraw()
+
+
+## A change of the document: when it touches the design edited, the profile and the bands are read again. The profile is swapped in
+## when it arrives, so the plot does not blank while it loads.
+func _on_document_changed(change: Dictionary) -> void:
+	if _design_id.is_empty():
+		return
+	var touched := bool(change.get("full", false))
+	for key in ["added", "changed", "removed"]:
+		if (change.get(key, []) as Array).has(_design_id):
+			touched = true
+	if not touched:
+		return
+	if (change.get("removed", []) as Array).has(_design_id):
+		leave_design()
+		return
+	await _refetch_profile_quiet()
+	await refresh_bands()
+
+
+func _refetch_profile_quiet() -> void:
+	_generation += 1
+	var generation := _generation
+	var alignment := _alignment_id
+	var fetched: Dictionary = await Session.fetch_ground_profile(alignment, SPACING_M)
+	if not is_instance_valid(self) or generation != _generation or alignment != _alignment_id or fetched.is_empty():
+		return
+	_store_profile(fetched)
+	_error = ""
+	_dirty = false
+	_state = State.READY
+	_refresh_bounds()
+	_refresh_note()
+	_update_status()
+	_refresh_readout()
+	queue_redraw()

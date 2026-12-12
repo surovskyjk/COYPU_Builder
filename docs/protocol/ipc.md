@@ -930,6 +930,38 @@ Sample the terrain analysis surface, bare ground only, under one alignment: the 
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_INTERNAL`, `E_BUSY`
 
+### `alignment.bands`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+Read the bands under a longitudinal profile, for an imported alignment or a design, over `station_from` to `station_to` (the extent by default; inside the alignment). In station order: each plan element with its R, its clothoid A and the side it turns to (a design's R and A are its PIs' own); each grade, in per mille, and vertical curve with its radius, and the VPIs; each interval of the cant profile; a tick every 100 m and at every plan and vertical element boundary, with the design height and the bare ground under the centreline (sampled as `alignment.ground_profile` samples it; null where there is none); and a design's chainage breaks. Elements are whole, not cut at the range. Values are the evaluated alignment's float64. Read-only, and it runs off the event loop.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `alignment_id` | `str` | required |
+| `station_from` | `float | None` | `None` |
+| `station_to` | `float | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `alignment_id` | `str` | required |
+| `revision` | `int` | required |
+| `terrain_revision` | `int` | required |
+| `station_from` | `float` | required |
+| `station_to` | `float` | required |
+| `horizontal` | `tuple[HorizontalBandDTO, ...]` | required |
+| `vertical` | `tuple[VerticalBandDTO, ...]` | required |
+| `vpis` | `tuple[VpiBandDTO, ...]` | required |
+| `cant` | `tuple[CantBandDTO, ...]` | required |
+| `ticks` | `tuple[TickBandDTO, ...]` | required |
+| `chainage_breaks` | `tuple[ChainageBreakDTO, ...]` | `()` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_INTERNAL`, `E_BUSY`
+
 ### `terrain.tiles`
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
@@ -2034,7 +2066,7 @@ Apply one edit to a design as one history entry (ADR 0013). A design with an err
 | Field | Type | Default |
 |---|---|---|
 | `design_id` | `str` | required |
-| `edit` | `MovePIEdit | InsertPIEdit | DeletePIEdit | SetRadiusEdit | SetTransitionEdit | MoveVPIEdit | SetVerticalRadiusEdit | SetCantEdit` | required |
+| `edit` | `MovePIEdit | InsertPIEdit | DeletePIEdit | SetRadiusEdit | SetTransitionEdit | MoveVPIEdit | InsertVPIEdit | DeleteVPIEdit | SetVerticalRadiusEdit | SetCantEdit` | required |
 | `keep_chainage` | `bool | None` | `None` |
 
 **Result**
@@ -2084,7 +2116,7 @@ Evaluate one edit span-locally on the cached evaluation, for a ghost while a han
 | Field | Type | Default |
 |---|---|---|
 | `design_id` | `str` | required |
-| `edit` | `MovePIEdit | InsertPIEdit | DeletePIEdit | SetRadiusEdit | SetTransitionEdit | MoveVPIEdit | SetVerticalRadiusEdit | SetCantEdit` | required |
+| `edit` | `MovePIEdit | InsertPIEdit | DeletePIEdit | SetRadiusEdit | SetTransitionEdit | MoveVPIEdit | InsertVPIEdit | DeleteVPIEdit | SetVerticalRadiusEdit | SetCantEdit` | required |
 | `seq` | `int` | required |
 | `step_m` | `float` | `1.0` |
 

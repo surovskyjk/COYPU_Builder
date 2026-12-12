@@ -1,0 +1,2070 @@
+{
+  "source_note": "The bands of the Kralupy derivation (alignment.bands), no terrain.",
+  "kralupy": {
+    "station_from": 0.0,
+    "station_to": 18184.970930486365,
+    "horizontal": [
+      {
+        "kind": "line",
+        "s0": 0.0,
+        "s1": 3.9010280251568332,
+        "radius": null,
+        "a": null,
+        "direction": "straight"
+      },
+      {
+        "kind": "clothoid",
+        "s0": 3.9010280251568332,
+        "s1": 53.91639702515683,
+        "radius": 2478.865162822982,
+        "a": 352.10986328110226,
+        "direction": "left"
+      },
+      {
+        "kind": "arc",
+        "s0": 53.91639702515683,
+        "s1": 131.43598480732467,
+        "radius": 2478.865162822982,
+        "a": null,
+        "direction": "left"
+      },
+      {
+        "kind": "clothoid",
+        "s0": 131.43598480732467,
+        "s1": 181.45134680732468,
+        "radius": 2478.865162822982,
+        "a": 352.10983864098483,
+        "direction": "left"
+      },
+      {
+        "kind": "line",
+        "s0": 181.45134680732468,
+        "s1": 632.1698642406286,
+        "radius": null,
+        "a": null,
+        "direction": "straight"
+      },
+      {
+        "kind": "clothoid",
+        "s0": 632.1698642406286,
+        "s1": 682.1851982406287,
+        "radius": 564.6961655457809,
+        "a": 168.05792848982617,
+        "direction": "right"
+      },
+      {
+        "kind": "arc",
+        "s0": 682.1851982406287,
+        "s1": 808.6778469117555,
+        "radius": 564.6961655457809,
+        "a": null,
+        "direction": "right"
+      },
+      {
+        "kind": "clothoid",
+        "s0": 808.6778469117555,
+        "s1": 858.6931729117555,
+        "radius": 564.6961655457809,
+        "a": 168.0579150493133,
+        "direction": "right"
+      },
+      {
+        "kind": "line",
+        "s0": 858.6931729117555,
+        "s1": 875.1017722034043,
+        "radius": null,
+        "a": null,
+        "direction": "straight"
+      },
+      {
+        "kind": "clothoid",
+        "s0": 875.1017722034043,
+        "s1": 925.1170962034042,
+        "radius": 1159.6950442057614,
+        "a": 240.8371303955133,
+        "direction": "left"
+      },
+      {
+        "kind": "arc",
+        "s0": 925.1170962034042,
+        "s1": 1037.5801103835297,
+        "radius": 1159.6950442057614,
+        "a": null,
+        "direction": "left"
+      },
+      {
+        "kind": "clothoid",
+        "s0": 1037.5801103835297,
+        "s1": 1087.5954273835298,
+        "radius": 1159.6950442057614,
+        "a": 240.83711354207884,
+        "direction": "left"
+      },
+      {
+        "kind": "line",
+        "s0": 1087.5954273835298,
+        "s1": 3471.318416832779,
+        "radius": null,
+        "a": null,
+        "direction": "straight"
+      },
+      {
+        "kind": "clothoid",
+        "s0": 3471.318416832779,
+        "s1": 3521.333615832779,
+        "radius": 363.519625300449,
+        "a": 134.83881636905375,
+        "direction": "left"
+      },
+      {
+        "kind": "arc",
+        "s0": 3521.333615832779,
+        "s1": 3751.5428802994456,
+        "radius": 363.519625300449,
+        "a": null,
+        "direction": "left"
+      },
+      {
+        "kind": "clothoid",
+        "s0": 3751.5428802994456,
+        "s1": 3801.5580602994455,
+        "radius": 363.519625300449,
+        "a": 134.8387907574616,
+        "direction": "left"
+      },
+      {
+        "kind": "line",
+        "s0": 3801.5580602994455,
+        "s1": 6359.592949419923,
+        "radius": null,
+        "a": null,
+        "direction": "straight"
+      },
+      {
+        "kind": "clothoid",
+        "s0": 6359.592949419923,
+        "s1": 6362.925373419923,
+        "radius": 313.85359930715373,
+        "a": 32.34027314073804,
+        "direction": "right"
+      },
+      {
+        "kind": "arc",
+        "s0": 6362.925373419923,
+        "s1": 6366.434164174291,
+        "radius": 313.85359930715373,
+        "a": null,
+        "direction": "right"
+      },
+      {
+        "kind": "clothoid",
+        "s0": 6366.434164174291,
+        "s1": 6369.766588174291,
+        "radius": 313.85359930715373,
+        "a": 32.34027314073804,
+        "direction": "right"
+      },
+      {
+        "kind": "line",
+        "s0": 6369.766588174291,
+        "s1": 6374.303373023542,
+        "radius": null,
+        "a": null,
+        "direction": "straight"
+      },
+      {
+        "kind": "clothoid",
+        "s0": 6374.303373023542,
+        "s1": 6424.318345023542,
+        "radius": 844.6920066878779,
+        "a": 205.54135122431697,
+        "direction": "right"
+      },
+      {
+        "kind": "arc",
+        "s0": 6424.318345023542,
+        "s1": 6564.5224460928,
+        "radius": 844.6920066878779,
+        "a": null,
+        "direction": "right"
+      },
+      {
+        "kind": "clothoid",
+        "s0": 6564.5224460928,
+        "s1": 6614.537403092801,
+        "radius": 844.6920066878779,
+        "a": 205.5413204023413,
+        "direction": "right"
+      },
+      {
+        "kind": "line",
+        "s0": 6614.537403092801,
+        "s1": 9905.507485420672,
+        "radius": null,
+        "a": null,
+        "direction": "straight"
+      },
+      {
+        "kind": "clothoid",
+        "s0": 9905.507485420672,
+        "s1": 9955.522186420672,
+        "radius": 2000.5889721433334,
+        "a": 316.3208169969946,
+        "direction": "right"
+      },
+      {
+        "kind": "arc",
+        "s0": 9955.522186420672,
+        "s1": 10396.095467772955,
+        "radius": 2000.5889721433334,
+        "a": null,
+        "direction": "right"
+      },
+      {
+        "kind": "clothoid",
+        "s0": 10396.095467772955,
+        "s1": 10446.110131772955,
+        "radius": 2000.5889721433334,
+        "a": 316.3206999926723,
+        "direction": "right"
+      },
+      {
+        "kind": "line",
+        "s0": 10446.110131772955,
+        "s1": 11450.434186070252,
+        "radius": null,
+        "a": null,
+        "direction": "straight"
+      },
+      {
+        "kind": "clothoid",
+        "s0": 11450.434186070252,
+        "s1": 11500.448775070252,
+        "radius": 570.1661833410864,
+        "a": 168.86866885690515,
+        "direction": "left"
+      },
+      {
+        "kind": "arc",
+        "s0": 11500.448775070252,
+        "s1": 12019.673926211968,
+        "radius": 570.1661833410864,
+        "a": null,
+        "direction": "left"
+      },
+      {
+        "kind": "clothoid",
+        "s0": 12019.673926211968,
+        "s1": 12069.688471211968,
+        "radius": 570.1661833410864,
+        "a": 168.86859457634807,
+        "direction": "left"
+      },
+      {
+        "kind": "line",
+        "s0": 12069.688471211968,
+        "s1": 12405.732535306724,
+        "radius": null,
+        "a": null,
+        "direction": "straight"
+      },
+      {
+        "kind": "clothoid",
+        "s0": 12405.732535306724,
+        "s1": 12455.747051306724,
+        "radius": 472.13693605697455,
+        "a": 153.667499304871,
+        "direction": "right"
+      },
+      {
+        "kind": "arc",
+        "s0": 12455.747051306724,
+        "s1": 12991.729009899303,
+        "radius": 472.13693605697455,
+        "a": null,
+        "direction": "right"
+      },
+      {
+        "kind": "clothoid",
+        "s0": 12991.729009899303,
+        "s1": 13041.743480899304,
+        "radius": 472.13693605697455,
+        "a": 153.66743017455067,
+        "direction": "right"
+      },
+      {
+        "kind": "line",
+        "s0": 13041.743480899304,
+        "s1": 13889.684526810788,
+        "radius": null,
+        "a": null,
+        "direction": "straight"
+      },
+      {
+        "kind": "clothoid",
+        "s0": 13889.684526810788,
+        "s1": 13939.698942810788,
+        "radius": 377.10861409624164,
+        "a": 137.3348721286509,
+        "direction": "left"
+      },
+      {
+        "kind": "arc",
+        "s0": 13939.698942810788,
+        "s1": 14736.754635093803,
+        "radius": 377.10861409624164,
+        "a": null,
+        "direction": "left"
+      },
+      {
+        "kind": "clothoid",
+        "s0": 14736.754635093803,
+        "s1": 14786.768999093803,
+        "radius": 377.10861409624164,
+        "a": 137.33480073508304,
+        "direction": "left"
+      },
+      {
+        "kind": "line",
+        "s0": 14786.768999093803,
+        "s1": 16011.199854221815,
+        "radius": null,
+        "a": null,
+        "direction": "straight"
+      },
+      {
+        "kind": "clothoid",
+        "s0": 16011.199854221815,
+        "s1": 16056.974062221816,
+        "radius": 309.58879717803467,
+        "a": 119.0427738104971,
+        "direction": "right"
+      },
+      {
+        "kind": "arc",
+        "s0": 16056.974062221816,
+        "s1": 16632.934698558445,
+        "radius": 309.58879717803467,
+        "a": null,
+        "direction": "right"
+      },
+      {
+        "kind": "clothoid",
+        "s0": 16632.934698558445,
+        "s1": 16678.708871558447,
+        "radius": 309.58879717803467,
+        "a": 119.04272829908288,
+        "direction": "right"
+      },
+      {
+        "kind": "line",
+        "s0": 16678.708871558447,
+        "s1": 16767.546770155524,
+        "radius": null,
+        "a": null,
+        "direction": "straight"
+      },
+      {
+        "kind": "clothoid",
+        "s0": 16767.546770155524,
+        "s1": 16812.782238155523,
+        "radius": 300.08590224603984,
+        "a": 116.50976881061031,
+        "direction": "right"
+      },
+      {
+        "kind": "arc",
+        "s0": 16812.782238155523,
+        "s1": 16900.563307370292,
+        "radius": 300.08590224603984,
+        "a": null,
+        "direction": "right"
+      },
+      {
+        "kind": "clothoid",
+        "s0": 16900.563307370292,
+        "s1": 16945.798768370292,
+        "radius": 300.08590224603984,
+        "a": 116.50975979590957,
+        "direction": "right"
+      },
+      {
+        "kind": "line",
+        "s0": 16945.798768370292,
+        "s1": 16997.11402445845,
+        "radius": null,
+        "a": null,
+        "direction": "straight"
+      },
+      {
+        "kind": "clothoid",
+        "s0": 16997.11402445845,
+        "s1": 17023.23437645845,
+        "radius": 1703.3453034773686,
+        "a": 210.93121842054506,
+        "direction": "left"
+      },
+      {
+        "kind": "arc",
+        "s0": 17023.23437645845,
+        "s1": 17043.1700542108,
+        "radius": 1703.3453034773686,
+        "a": null,
+        "direction": "left"
+      },
+      {
+        "kind": "clothoid",
+        "s0": 17043.1700542108,
+        "s1": 17069.290405210802,
+        "radius": 1703.3453034773686,
+        "a": 210.93121438286556,
+        "direction": "left"
+      },
+      {
+        "kind": "line",
+        "s0": 17069.290405210802,
+        "s1": 17072.64804243799,
+        "radius": null,
+        "a": null,
+        "direction": "straight"
+      },
+      {
+        "kind": "clothoid",
+        "s0": 17072.64804243799,
+        "s1": 17122.662336437992,
+        "radius": 500.71484161474325,
+        "a": 158.24948435518897,
+        "direction": "left"
+      },
+      {
+        "kind": "arc",
+        "s0": 17122.662336437992,
+        "s1": 17147.99895766394,
+        "radius": 500.71484161474325,
+        "a": null,
+        "direction": "left"
+      },
+      {
+        "kind": "clothoid",
+        "s0": 17147.99895766394,
+        "s1": 17198.013247663937,
+        "radius": 500.71484161474325,
+        "a": 158.2494780270186,
+        "direction": "left"
+      },
+      {
+        "kind": "line",
+        "s0": 17198.013247663937,
+        "s1": 17653.30856796849,
+        "radius": null,
+        "a": null,
+        "direction": "straight"
+      },
+      {
+        "kind": "clothoid",
+        "s0": 17653.30856796849,
+        "s1": 17703.322826968488,
+        "radius": 3950.183000926151,
+        "a": 444.48338068562,
+        "direction": "right"
+      },
+      {
+        "kind": "arc",
+        "s0": 17703.322826968488,
+        "s1": 17863.89527476826,
+        "radius": 3950.183000926151,
+        "a": null,
+        "direction": "right"
+      },
+      {
+        "kind": "clothoid",
+        "s0": 17863.89527476826,
+        "s1": 17913.90952076826,
+        "radius": 3950.183000926151,
+        "a": 444.48332291925055,
+        "direction": "right"
+      },
+      {
+        "kind": "line",
+        "s0": 17913.90952076826,
+        "s1": 17972.41962036524,
+        "radius": null,
+        "a": null,
+        "direction": "straight"
+      },
+      {
+        "kind": "clothoid",
+        "s0": 17972.41962036524,
+        "s1": 18022.43386036524,
+        "radius": 2358.084620063284,
+        "a": 343.4207479581773,
+        "direction": "left"
+      },
+      {
+        "kind": "arc",
+        "s0": 18022.43386036524,
+        "s1": 18085.014514743427,
+        "radius": 2358.084620063284,
+        "a": null,
+        "direction": "left"
+      },
+      {
+        "kind": "clothoid",
+        "s0": 18085.014514743427,
+        "s1": 18135.02874774343,
+        "radius": 2358.084620063284,
+        "a": 343.42072392556855,
+        "direction": "left"
+      },
+      {
+        "kind": "line",
+        "s0": 18135.02874774343,
+        "s1": 18184.970930486365,
+        "radius": null,
+        "a": null,
+        "direction": "straight"
+      }
+    ],
+    "vertical": [
+      {
+        "kind": "grade",
+        "s0": 0.0,
+        "s1": 2810.255557,
+        "grade_permille": 0.2572497405692422,
+        "radius": null
+      },
+      {
+        "kind": "parabola",
+        "s0": 2810.255557,
+        "s1": 2910.255557,
+        "grade_permille": null,
+        "radius": 67095.17303320418
+      },
+      {
+        "kind": "grade",
+        "s0": 2910.255557,
+        "s1": 4190.378868,
+        "grade_permille": 1.7476699225175296,
+        "radius": null
+      },
+      {
+        "kind": "parabola",
+        "s0": 4190.378868,
+        "s1": 4290.378868,
+        "grade_permille": null,
+        "radius": 149784.55332866893
+      },
+      {
+        "kind": "grade",
+        "s0": 4290.378868,
+        "s1": 5610.505752,
+        "grade_permille": 1.0800443377846887,
+        "radius": null
+      },
+      {
+        "kind": "parabola",
+        "s0": 5610.505752,
+        "s1": 5710.505752,
+        "grade_permille": null,
+        "radius": 751502.204461576
+      },
+      {
+        "kind": "grade",
+        "s0": 5710.505752,
+        "s1": 16231.454708,
+        "grade_permille": 0.9469775291894347,
+        "radius": null
+      },
+      {
+        "kind": "parabola",
+        "s0": 16231.454708,
+        "s1": 16331.454708,
+        "grade_permille": null,
+        "radius": 8140.694346510328
+      },
+      {
+        "kind": "grade",
+        "s0": 16331.454708,
+        "s1": 16331.463644,
+        "grade_permille": -11.336986926848276,
+        "radius": null
+      },
+      {
+        "kind": "parabola",
+        "s0": 16331.463644,
+        "s1": 16431.463644,
+        "grade_permille": null,
+        "radius": 8088.284034034538
+      },
+      {
+        "kind": "grade",
+        "s0": 16431.463644,
+        "s1": 16451.474367,
+        "grade_permille": 1.0265749336417724,
+        "radius": null
+      },
+      {
+        "kind": "parabola",
+        "s0": 16451.474367,
+        "s1": 16551.474367,
+        "grade_permille": null,
+        "radius": 1203.4093754497867
+      },
+      {
+        "kind": "grade",
+        "s0": 16551.474367,
+        "s1": 16571.476153,
+        "grade_permille": -82.07066698590366,
+        "radius": null
+      },
+      {
+        "kind": "parabola",
+        "s0": 16571.476153,
+        "s1": 16631.490451,
+        "grade_permille": null,
+        "radius": 1115.49302363777
+      },
+      {
+        "kind": "grade",
+        "s0": 16631.490451,
+        "s1": 16671.485090000002,
+        "grade_permille": -28.26997372447264,
+        "radius": null
+      },
+      {
+        "kind": "parabola",
+        "s0": 16671.485090000002,
+        "s1": 16691.495812,
+        "grade_permille": null,
+        "radius": 875.4698086418656
+      },
+      {
+        "kind": "grade",
+        "s0": 16691.495812,
+        "s1": 16691.495812,
+        "grade_permille": -5.412849695213281,
+        "radius": null
+      },
+      {
+        "kind": "parabola",
+        "s0": 16691.495812,
+        "s1": 16791.495812,
+        "grade_permille": null,
+        "radius": 1390.0684084211737
+      },
+      {
+        "kind": "grade",
+        "s0": 16791.495812,
+        "s1": 16791.504747,
+        "grade_permille": 66.5260558969072,
+        "radius": null
+      },
+      {
+        "kind": "parabola",
+        "s0": 16791.504747,
+        "s1": 16891.504747,
+        "grade_permille": null,
+        "radius": 1529.2814444222072
+      },
+      {
+        "kind": "grade",
+        "s0": 16891.504747,
+        "s1": 18184.970930486365,
+        "grade_permille": 1.1358686526083133,
+        "radius": null
+      }
+    ],
+    "vpis": [
+      {
+        "station": 0.0,
+        "height": 165.5832
+      },
+      {
+        "station": 2860.255557,
+        "height": 166.319
+      },
+      {
+        "station": 4240.378868,
+        "height": 168.731
+      },
+      {
+        "station": 5660.505752,
+        "height": 170.2648
+      },
+      {
+        "station": 16281.454708,
+        "height": 180.3226
+      },
+      {
+        "station": 16381.463644,
+        "height": 179.1888
+      },
+      {
+        "station": 16501.474367,
+        "height": 179.312
+      },
+      {
+        "station": 16601.483302,
+        "height": 171.1042
+      },
+      {
+        "station": 16681.490451,
+        "height": 168.8424
+      },
+      {
+        "station": 16741.495812,
+        "height": 168.5176
+      },
+      {
+        "station": 16841.504747,
+        "height": 175.1708
+      },
+      {
+        "station": 18181.624484,
+        "height": 176.693
+      }
+    ],
+    "cant": [
+      {
+        "s0": 0.0,
+        "s1": 18184.970930486365,
+        "d0_mm": 0.0,
+        "d1_mm": 0.0,
+        "shape": "linear"
+      }
+    ],
+    "ticks": [
+      {
+        "station": 0.0,
+        "design_height": 165.5832,
+        "ground_height": null
+      },
+      {
+        "station": 3.9010280251568332,
+        "design_height": 165.58420353844744,
+        "ground_height": null
+      },
+      {
+        "station": 53.91639702515683,
+        "design_height": 165.59706997914716,
+        "ground_height": null
+      },
+      {
+        "station": 100.0,
+        "design_height": 165.60892497405692,
+        "ground_height": null
+      },
+      {
+        "station": 131.43598480732467,
+        "design_height": 165.61701187299315,
+        "ground_height": null
+      },
+      {
+        "station": 181.45134680732468,
+        "design_height": 165.62987831189213,
+        "ground_height": null
+      },
+      {
+        "station": 200.0,
+        "design_height": 165.63464994811386,
+        "ground_height": null
+      },
+      {
+        "station": 300.0,
+        "design_height": 165.66037492217077,
+        "ground_height": null
+      },
+      {
+        "station": 400.0,
+        "design_height": 165.6860998962277,
+        "ground_height": null
+      },
+      {
+        "station": 500.0,
+        "design_height": 165.71182487028463,
+        "ground_height": null
+      },
+      {
+        "station": 600.0,
+        "design_height": 165.73754984434154,
+        "ground_height": null
+      },
+      {
+        "station": 632.1698642406286,
+        "design_height": 165.7458255335716,
+        "ground_height": null
+      },
+      {
+        "station": 682.1851982406287,
+        "design_height": 165.7586919652676,
+        "ground_height": null
+      },
+      {
+        "station": 700.0,
+        "design_height": 165.7632748183985,
+        "ground_height": null
+      },
+      {
+        "station": 800.0,
+        "design_height": 165.7889997924554,
+        "ground_height": null
+      },
+      {
+        "station": 808.6778469117555,
+        "design_height": 165.79123216632215,
+        "ground_height": null
+      },
+      {
+        "station": 858.6931729117555,
+        "design_height": 165.80409859596014,
+        "ground_height": null
+      },
+      {
+        "station": 875.1017722034043,
+        "design_height": 165.808319703871,
+        "ground_height": null
+      },
+      {
+        "station": 900.0,
+        "design_height": 165.8147247665123,
+        "ground_height": null
+      },
+      {
+        "station": 925.1170962034042,
+        "design_height": 165.8211861329945,
+        "ground_height": null
+      },
+      {
+        "station": 1000.0,
+        "design_height": 165.84044974056926,
+        "ground_height": null
+      },
+      {
+        "station": 1037.5801103835297,
+        "design_height": 165.85011721421597,
+        "ground_height": null
+      },
+      {
+        "station": 1087.5954273835298,
+        "design_height": 165.8629836415387,
+        "ground_height": null
+      },
+      {
+        "station": 1100.0,
+        "design_height": 165.86617471462617,
+        "ground_height": null
+      },
+      {
+        "station": 1200.0,
+        "design_height": 165.89189968868308,
+        "ground_height": null
+      },
+      {
+        "station": 1300.0,
+        "design_height": 165.91762466274002,
+        "ground_height": null
+      },
+      {
+        "station": 1400.0,
+        "design_height": 165.94334963679694,
+        "ground_height": null
+      },
+      {
+        "station": 1500.0,
+        "design_height": 165.96907461085388,
+        "ground_height": null
+      },
+      {
+        "station": 1600.0,
+        "design_height": 165.9947995849108,
+        "ground_height": null
+      },
+      {
+        "station": 1700.0,
+        "design_height": 166.0205245589677,
+        "ground_height": null
+      },
+      {
+        "station": 1800.0,
+        "design_height": 166.04624953302465,
+        "ground_height": null
+      },
+      {
+        "station": 1900.0,
+        "design_height": 166.07197450708156,
+        "ground_height": null
+      },
+      {
+        "station": 2000.0,
+        "design_height": 166.09769948113848,
+        "ground_height": null
+      },
+      {
+        "station": 2100.0,
+        "design_height": 166.12342445519542,
+        "ground_height": null
+      },
+      {
+        "station": 2200.0,
+        "design_height": 166.14914942925233,
+        "ground_height": null
+      },
+      {
+        "station": 2300.0,
+        "design_height": 166.17487440330927,
+        "ground_height": null
+      },
+      {
+        "station": 2400.0,
+        "design_height": 166.2005993773662,
+        "ground_height": null
+      },
+      {
+        "station": 2500.0,
+        "design_height": 166.2263243514231,
+        "ground_height": null
+      },
+      {
+        "station": 2600.0,
+        "design_height": 166.25204932548004,
+        "ground_height": null
+      },
+      {
+        "station": 2700.0,
+        "design_height": 166.27777429953696,
+        "ground_height": null
+      },
+      {
+        "station": 2800.0,
+        "design_height": 166.30349927359387,
+        "ground_height": null
+      },
+      {
+        "station": 2810.255557,
+        "design_height": 166.30613751297153,
+        "ground_height": null
+      },
+      {
+        "station": 2900.0,
+        "design_height": 166.38924395313242,
+        "ground_height": null
+      },
+      {
+        "station": 2910.255557,
+        "design_height": 166.40638349612587,
+        "ground_height": null
+      },
+      {
+        "station": 3000.0,
+        "design_height": 166.56322715987005,
+        "ground_height": null
+      },
+      {
+        "station": 3100.0,
+        "design_height": 166.73799415212181,
+        "ground_height": null
+      },
+      {
+        "station": 3200.0,
+        "design_height": 166.91276114437355,
+        "ground_height": null
+      },
+      {
+        "station": 3300.0,
+        "design_height": 167.0875281366253,
+        "ground_height": null
+      },
+      {
+        "station": 3400.0,
+        "design_height": 167.26229512887707,
+        "ground_height": null
+      },
+      {
+        "station": 3471.318416832779,
+        "design_height": 167.3869361808973,
+        "ground_height": null
+      },
+      {
+        "station": 3500.0,
+        "design_height": 167.43706212112883,
+        "ground_height": null
+      },
+      {
+        "station": 3521.333615832779,
+        "design_height": 167.4743462398583,
+        "ground_height": null
+      },
+      {
+        "station": 3600.0,
+        "design_height": 167.61182911338057,
+        "ground_height": null
+      },
+      {
+        "station": 3700.0,
+        "design_height": 167.78659610563233,
+        "ground_height": null
+      },
+      {
+        "station": 3751.5428802994456,
+        "design_height": 167.87667604725158,
+        "ground_height": null
+      },
+      {
+        "station": 3800.0,
+        "design_height": 167.9613630978841,
+        "ground_height": null
+      },
+      {
+        "station": 3801.5580602994455,
+        "design_height": 167.96408607300688,
+        "ground_height": null
+      },
+      {
+        "station": 3900.0,
+        "design_height": 168.13613009013582,
+        "ground_height": null
+      },
+      {
+        "station": 4000.0,
+        "design_height": 168.31089708238758,
+        "ground_height": null
+      },
+      {
+        "station": 4100.0,
+        "design_height": 168.48566407463935,
+        "ground_height": null
+      },
+      {
+        "station": 4190.378868,
+        "design_height": 168.6436165038741,
+        "ground_height": null
+      },
+      {
+        "station": 4200.0,
+        "design_height": 168.66012206913763,
+        "ground_height": null
+      },
+      {
+        "station": 4290.378868,
+        "design_height": 168.78500221688924,
+        "ground_height": null
+      },
+      {
+        "station": 4300.0,
+        "design_height": 168.7953934660289,
+        "ground_height": null
+      },
+      {
+        "station": 4400.0,
+        "design_height": 168.90339789980737,
+        "ground_height": null
+      },
+      {
+        "station": 4500.0,
+        "design_height": 169.01140233358583,
+        "ground_height": null
+      },
+      {
+        "station": 4600.0,
+        "design_height": 169.11940676736432,
+        "ground_height": null
+      },
+      {
+        "station": 4700.0,
+        "design_height": 169.2274112011428,
+        "ground_height": null
+      },
+      {
+        "station": 4800.0,
+        "design_height": 169.33541563492125,
+        "ground_height": null
+      },
+      {
+        "station": 4900.0,
+        "design_height": 169.4434200686997,
+        "ground_height": null
+      },
+      {
+        "station": 5000.0,
+        "design_height": 169.5514245024782,
+        "ground_height": null
+      },
+      {
+        "station": 5100.0,
+        "design_height": 169.65942893625666,
+        "ground_height": null
+      },
+      {
+        "station": 5200.0,
+        "design_height": 169.76743337003512,
+        "ground_height": null
+      },
+      {
+        "station": 5300.0,
+        "design_height": 169.8754378038136,
+        "ground_height": null
+      },
+      {
+        "station": 5400.0,
+        "design_height": 169.98344223759207,
+        "ground_height": null
+      },
+      {
+        "station": 5500.0,
+        "design_height": 170.09144667137053,
+        "ground_height": null
+      },
+      {
+        "station": 5600.0,
+        "design_height": 170.199451105149,
+        "ground_height": null
+      },
+      {
+        "station": 5610.505752,
+        "design_height": 170.21079778311076,
+        "ground_height": null
+      },
+      {
+        "station": 5700.0,
+        "design_height": 170.30212673192094,
+        "ground_height": null
+      },
+      {
+        "station": 5710.505752,
+        "design_height": 170.31214887645947,
+        "ground_height": null
+      },
+      {
+        "station": 5800.0,
+        "design_height": 170.3968979183072,
+        "ground_height": null
+      },
+      {
+        "station": 5900.0,
+        "design_height": 170.49159567122612,
+        "ground_height": null
+      },
+      {
+        "station": 6000.0,
+        "design_height": 170.58629342414508,
+        "ground_height": null
+      },
+      {
+        "station": 6100.0,
+        "design_height": 170.68099117706402,
+        "ground_height": null
+      },
+      {
+        "station": 6200.0,
+        "design_height": 170.77568892998295,
+        "ground_height": null
+      },
+      {
+        "station": 6300.0,
+        "design_height": 170.8703866829019,
+        "ground_height": null
+      },
+      {
+        "station": 6359.592949419923,
+        "design_height": 170.9268198669007,
+        "ground_height": null
+      },
+      {
+        "station": 6362.925373419923,
+        "design_height": 170.92997559754642,
+        "ground_height": null
+      },
+      {
+        "station": 6366.434164174291,
+        "design_height": 170.93329834354543,
+        "ground_height": null
+      },
+      {
+        "station": 6369.766588174291,
+        "design_height": 170.93645407419118,
+        "ground_height": null
+      },
+      {
+        "station": 6374.303373023542,
+        "design_height": 170.94075030749818,
+        "ground_height": null
+      },
+      {
+        "station": 6400.0,
+        "design_height": 170.96508443582084,
+        "ground_height": null
+      },
+      {
+        "station": 6424.318345023542,
+        "design_height": 170.98811336210522,
+        "ground_height": null
+      },
+      {
+        "station": 6500.0,
+        "design_height": 171.0597821887398,
+        "ground_height": null
+      },
+      {
+        "station": 6564.5224460928,
+        "design_height": 171.120883495318,
+        "ground_height": null
+      },
+      {
+        "station": 6600.0,
+        "design_height": 171.15447994165874,
+        "ground_height": null
+      },
+      {
+        "station": 6614.537403092801,
+        "design_height": 171.16824653572039,
+        "ground_height": null
+      },
+      {
+        "station": 6700.0,
+        "design_height": 171.24917769457767,
+        "ground_height": null
+      },
+      {
+        "station": 6800.0,
+        "design_height": 171.34387544749663,
+        "ground_height": null
+      },
+      {
+        "station": 6900.0,
+        "design_height": 171.43857320041556,
+        "ground_height": null
+      },
+      {
+        "station": 7000.0,
+        "design_height": 171.5332709533345,
+        "ground_height": null
+      },
+      {
+        "station": 7100.0,
+        "design_height": 171.62796870625345,
+        "ground_height": null
+      },
+      {
+        "station": 7200.0,
+        "design_height": 171.7226664591724,
+        "ground_height": null
+      },
+      {
+        "station": 7300.0,
+        "design_height": 171.81736421209135,
+        "ground_height": null
+      },
+      {
+        "station": 7400.0,
+        "design_height": 171.91206196501028,
+        "ground_height": null
+      },
+      {
+        "station": 7500.0,
+        "design_height": 172.0067597179292,
+        "ground_height": null
+      },
+      {
+        "station": 7600.0,
+        "design_height": 172.10145747084817,
+        "ground_height": null
+      },
+      {
+        "station": 7700.0,
+        "design_height": 172.1961552237671,
+        "ground_height": null
+      },
+      {
+        "station": 7800.0,
+        "design_height": 172.29085297668607,
+        "ground_height": null
+      },
+      {
+        "station": 7900.0,
+        "design_height": 172.385550729605,
+        "ground_height": null
+      },
+      {
+        "station": 8000.0,
+        "design_height": 172.48024848252393,
+        "ground_height": null
+      },
+      {
+        "station": 8100.0,
+        "design_height": 172.5749462354429,
+        "ground_height": null
+      },
+      {
+        "station": 8200.0,
+        "design_height": 172.66964398836183,
+        "ground_height": null
+      },
+      {
+        "station": 8300.0,
+        "design_height": 172.76434174128076,
+        "ground_height": null
+      },
+      {
+        "station": 8400.0,
+        "design_height": 172.85903949419972,
+        "ground_height": null
+      },
+      {
+        "station": 8500.0,
+        "design_height": 172.95373724711865,
+        "ground_height": null
+      },
+      {
+        "station": 8600.0,
+        "design_height": 173.0484350000376,
+        "ground_height": null
+      },
+      {
+        "station": 8700.0,
+        "design_height": 173.14313275295655,
+        "ground_height": null
+      },
+      {
+        "station": 8800.0,
+        "design_height": 173.23783050587548,
+        "ground_height": null
+      },
+      {
+        "station": 8900.0,
+        "design_height": 173.33252825879444,
+        "ground_height": null
+      },
+      {
+        "station": 9000.0,
+        "design_height": 173.42722601171337,
+        "ground_height": null
+      },
+      {
+        "station": 9100.0,
+        "design_height": 173.52192376463233,
+        "ground_height": null
+      },
+      {
+        "station": 9200.0,
+        "design_height": 173.61662151755127,
+        "ground_height": null
+      },
+      {
+        "station": 9300.0,
+        "design_height": 173.7113192704702,
+        "ground_height": null
+      },
+      {
+        "station": 9400.0,
+        "design_height": 173.80601702338916,
+        "ground_height": null
+      },
+      {
+        "station": 9500.0,
+        "design_height": 173.9007147763081,
+        "ground_height": null
+      },
+      {
+        "station": 9600.0,
+        "design_height": 173.99541252922702,
+        "ground_height": null
+      },
+      {
+        "station": 9700.0,
+        "design_height": 174.090110282146,
+        "ground_height": null
+      },
+      {
+        "station": 9800.0,
+        "design_height": 174.18480803506492,
+        "ground_height": null
+      },
+      {
+        "station": 9900.0,
+        "design_height": 174.27950578798388,
+        "ground_height": null
+      },
+      {
+        "station": 9905.507485420672,
+        "design_height": 174.28472125291958,
+        "ground_height": null
+      },
+      {
+        "station": 9955.522186420672,
+        "design_height": 174.3320840508957,
+        "ground_height": null
+      },
+      {
+        "station": 10000.0,
+        "design_height": 174.3742035409028,
+        "ground_height": null
+      },
+      {
+        "station": 10100.0,
+        "design_height": 174.46890129382174,
+        "ground_height": null
+      },
+      {
+        "station": 10200.0,
+        "design_height": 174.5635990467407,
+        "ground_height": null
+      },
+      {
+        "station": 10300.0,
+        "design_height": 174.65829679965964,
+        "ground_height": null
+      },
+      {
+        "station": 10396.095467772955,
+        "design_height": 174.7492970482976,
+        "ground_height": null
+      },
+      {
+        "station": 10400.0,
+        "design_height": 174.7529945525786,
+        "ground_height": null
+      },
+      {
+        "station": 10446.110131772955,
+        "design_height": 174.79665981123554,
+        "ground_height": null
+      },
+      {
+        "station": 10500.0,
+        "design_height": 174.84769230549753,
+        "ground_height": null
+      },
+      {
+        "station": 10600.0,
+        "design_height": 174.94239005841646,
+        "ground_height": null
+      },
+      {
+        "station": 10700.0,
+        "design_height": 175.03708781133543,
+        "ground_height": null
+      },
+      {
+        "station": 10800.0,
+        "design_height": 175.13178556425436,
+        "ground_height": null
+      },
+      {
+        "station": 10900.0,
+        "design_height": 175.2264833171733,
+        "ground_height": null
+      },
+      {
+        "station": 11000.0,
+        "design_height": 175.32118107009225,
+        "ground_height": null
+      },
+      {
+        "station": 11100.0,
+        "design_height": 175.41587882301118,
+        "ground_height": null
+      },
+      {
+        "station": 11200.0,
+        "design_height": 175.51057657593014,
+        "ground_height": null
+      },
+      {
+        "station": 11300.0,
+        "design_height": 175.60527432884908,
+        "ground_height": null
+      },
+      {
+        "station": 11400.0,
+        "design_height": 175.699972081768,
+        "ground_height": null
+      },
+      {
+        "station": 11450.434186070252,
+        "design_height": 175.7477321226795,
+        "ground_height": null
+      },
+      {
+        "station": 11500.0,
+        "design_height": 175.79466983468697,
+        "ground_height": null
+      },
+      {
+        "station": 11500.448775070252,
+        "design_height": 175.79509481459417,
+        "ground_height": null
+      },
+      {
+        "station": 11600.0,
+        "design_height": 175.8893675876059,
+        "ground_height": null
+      },
+      {
+        "station": 11700.0,
+        "design_height": 175.98406534052486,
+        "ground_height": null
+      },
+      {
+        "station": 11800.0,
+        "design_height": 176.0787630934438,
+        "ground_height": null
+      },
+      {
+        "station": 11900.0,
+        "design_height": 176.17346084636273,
+        "ground_height": null
+      },
+      {
+        "station": 12000.0,
+        "design_height": 176.2681585992817,
+        "ground_height": null
+      },
+      {
+        "station": 12019.673926211968,
+        "design_height": 176.28678936531534,
+        "ground_height": null
+      },
+      {
+        "station": 12069.688471211968,
+        "design_height": 176.33415201556298,
+        "ground_height": null
+      },
+      {
+        "station": 12100.0,
+        "design_height": 176.36285635220062,
+        "ground_height": null
+      },
+      {
+        "station": 12200.0,
+        "design_height": 176.45755410511956,
+        "ground_height": null
+      },
+      {
+        "station": 12300.0,
+        "design_height": 176.55225185803852,
+        "ground_height": null
+      },
+      {
+        "station": 12400.0,
+        "design_height": 176.64694961095745,
+        "ground_height": null
+      },
+      {
+        "station": 12405.732535306724,
+        "design_height": 176.65237819307822,
+        "ground_height": null
+      },
+      {
+        "station": 12455.747051306724,
+        "design_height": 176.6997408158635,
+        "ground_height": null
+      },
+      {
+        "station": 12500.0,
+        "design_height": 176.7416473638764,
+        "ground_height": null
+      },
+      {
+        "station": 12600.0,
+        "design_height": 176.83634511679534,
+        "ground_height": null
+      },
+      {
+        "station": 12700.0,
+        "design_height": 176.93104286971428,
+        "ground_height": null
+      },
+      {
+        "station": 12800.0,
+        "design_height": 177.02574062263324,
+        "ground_height": null
+      },
+      {
+        "station": 12900.0,
+        "design_height": 177.12043837555217,
+        "ground_height": null
+      },
+      {
+        "station": 12991.729009899303,
+        "design_height": 177.2073036867016,
+        "ground_height": null
+      },
+      {
+        "station": 13000.0,
+        "design_height": 177.2151361284711,
+        "ground_height": null
+      },
+      {
+        "station": 13041.743480899304,
+        "design_height": 177.2546662668729,
+        "ground_height": null
+      },
+      {
+        "station": 13100.0,
+        "design_height": 177.30983388139006,
+        "ground_height": null
+      },
+      {
+        "station": 13200.0,
+        "design_height": 177.404531634309,
+        "ground_height": null
+      },
+      {
+        "station": 13300.0,
+        "design_height": 177.49922938722796,
+        "ground_height": null
+      },
+      {
+        "station": 13400.0,
+        "design_height": 177.5939271401469,
+        "ground_height": null
+      },
+      {
+        "station": 13500.0,
+        "design_height": 177.68862489306582,
+        "ground_height": null
+      },
+      {
+        "station": 13600.0,
+        "design_height": 177.78332264598478,
+        "ground_height": null
+      },
+      {
+        "station": 13700.0,
+        "design_height": 177.87802039890371,
+        "ground_height": null
+      },
+      {
+        "station": 13800.0,
+        "design_height": 177.97271815182268,
+        "ground_height": null
+      },
+      {
+        "station": 13889.684526810788,
+        "design_height": 178.05764738342847,
+        "ground_height": null
+      },
+      {
+        "station": 13900.0,
+        "design_height": 178.0674159047416,
+        "ground_height": null
+      },
+      {
+        "station": 13939.698942810788,
+        "design_height": 178.105009911516,
+        "ground_height": null
+      },
+      {
+        "station": 14000.0,
+        "design_height": 178.16211365766054,
+        "ground_height": null
+      },
+      {
+        "station": 14100.0,
+        "design_height": 178.2568114105795,
+        "ground_height": null
+      },
+      {
+        "station": 14200.0,
+        "design_height": 178.35150916349843,
+        "ground_height": null
+      },
+      {
+        "station": 14300.0,
+        "design_height": 178.44620691641737,
+        "ground_height": null
+      },
+      {
+        "station": 14400.0,
+        "design_height": 178.54090466933633,
+        "ground_height": null
+      },
+      {
+        "station": 14500.0,
+        "design_height": 178.63560242225526,
+        "ground_height": null
+      },
+      {
+        "station": 14600.0,
+        "design_height": 178.73030017517422,
+        "ground_height": null
+      },
+      {
+        "station": 14700.0,
+        "design_height": 178.82499792809315,
+        "ground_height": null
+      },
+      {
+        "station": 14736.754635093803,
+        "design_height": 178.85980374162054,
+        "ground_height": null
+      },
+      {
+        "station": 14786.768999093803,
+        "design_height": 178.90716622046526,
+        "ground_height": null
+      },
+      {
+        "station": 14800.0,
+        "design_height": 178.9196956810121,
+        "ground_height": null
+      },
+      {
+        "station": 14900.0,
+        "design_height": 179.01439343393105,
+        "ground_height": null
+      },
+      {
+        "station": 15000.0,
+        "design_height": 179.10909118684998,
+        "ground_height": null
+      },
+      {
+        "station": 15100.0,
+        "design_height": 179.20378893976894,
+        "ground_height": null
+      },
+      {
+        "station": 15200.0,
+        "design_height": 179.29848669268787,
+        "ground_height": null
+      },
+      {
+        "station": 15300.0,
+        "design_height": 179.3931844456068,
+        "ground_height": null
+      },
+      {
+        "station": 15400.0,
+        "design_height": 179.48788219852577,
+        "ground_height": null
+      },
+      {
+        "station": 15500.0,
+        "design_height": 179.5825799514447,
+        "ground_height": null
+      },
+      {
+        "station": 15600.0,
+        "design_height": 179.67727770436363,
+        "ground_height": null
+      },
+      {
+        "station": 15700.0,
+        "design_height": 179.7719754572826,
+        "ground_height": null
+      },
+      {
+        "station": 15800.0,
+        "design_height": 179.86667321020153,
+        "ground_height": null
+      },
+      {
+        "station": 15900.0,
+        "design_height": 179.9613709631205,
+        "ground_height": null
+      },
+      {
+        "station": 16000.0,
+        "design_height": 180.05606871603942,
+        "ground_height": null
+      },
+      {
+        "station": 16011.199854221815,
+        "design_height": 180.06667472631767,
+        "ground_height": null
+      },
+      {
+        "station": 16056.974062221816,
+        "design_height": 180.11002187271012,
+        "ground_height": null
+      },
+      {
+        "station": 16100.0,
+        "design_height": 180.15076646895835,
+        "ground_height": null
+      },
+      {
+        "station": 16200.0,
+        "design_height": 180.2454642218773,
+        "ground_height": null
+      },
+      {
+        "station": 16231.454708,
+        "design_height": 180.27525112354053,
+        "ground_height": null
+      },
+      {
+        "station": 16300.0,
+        "design_height": 180.0515835774646,
+        "ground_height": null
+      },
+      {
+        "station": 16331.454708,
+        "design_height": 179.75575065365757,
+        "ground_height": null
+      },
+      {
+        "station": 16331.463644,
+        "design_height": 179.7556493463424,
+        "ground_height": null
+      },
+      {
+        "station": 16400.0,
+        "design_height": 179.2690261721779,
+        "ground_height": null
+      },
+      {
+        "station": 16431.463644,
+        "design_height": 179.24012874668207,
+        "ground_height": null
+      },
+      {
+        "station": 16451.474367,
+        "design_height": 179.26067125331792,
+        "ground_height": null
+      },
+      {
+        "station": 16500.0,
+        "design_height": 178.332125676946,
+        "ground_height": null
+      },
+      {
+        "station": 16551.474367,
+        "design_height": 175.20846665070482,
+        "ground_height": null
+      },
+      {
+        "station": 16571.476153,
+        "design_height": 173.56690673277546,
+        "ground_height": null
+      },
+      {
+        "station": 16600.0,
+        "design_height": 171.59062179516988,
+        "ground_height": null
+      },
+      {
+        "station": 16631.490451,
+        "design_height": 170.25589868622362,
+        "ground_height": null
+      },
+      {
+        "station": 16632.934698558445,
+        "design_height": 170.21506984569479,
+        "ground_height": null
+      },
+      {
+        "station": 16671.485090000002,
+        "design_height": 169.12525129257384,
+        "ground_height": null
+      },
+      {
+        "station": 16678.708871558447,
+        "design_height": 168.9508380444198,
+        "ground_height": null
+      },
+      {
+        "station": 16691.495812,
+        "design_height": 168.78824248476064,
+        "ground_height": null
+      },
+      {
+        "station": 16700.0,
+        "design_height": 168.76822413810237,
+        "ground_height": null
+      },
+      {
+        "station": 16767.546770155524,
+        "design_height": 170.45697267081306,
+        "ground_height": null
+      },
+      {
+        "station": 16791.495812,
+        "design_height": 171.84390279484535,
+        "ground_height": null
+      },
+      {
+        "station": 16791.504747,
+        "design_height": 171.84449720515465,
+        "ground_height": null
+      },
+      {
+        "station": 16800.0,
+        "design_height": 172.38605705319517,
+        "ground_height": null
+      },
+      {
+        "station": 16812.782238155523,
+        "design_height": 173.11198374086882,
+        "ground_height": null
+      },
+      {
+        "station": 16891.504747,
+        "design_height": 175.22759343263044,
+        "ground_height": null
+      },
+      {
+        "station": 16900.0,
+        "design_height": 175.2372429242091,
+        "ground_height": null
+      },
+      {
+        "station": 16900.563307370292,
+        "design_height": 175.23788276739282,
+        "ground_height": null
+      },
+      {
+        "station": 16945.798768370292,
+        "design_height": 175.289264309529,
+        "ground_height": null
+      },
+      {
+        "station": 16997.11402445845,
+        "design_height": 175.3475517003201,
+        "ground_height": null
+      },
+      {
+        "station": 17000.0,
+        "design_height": 175.35082978946994,
+        "ground_height": null
+      },
+      {
+        "station": 17023.23437645845,
+        "design_height": 175.377220989352,
+        "ground_height": null
+      },
+      {
+        "station": 17043.1700542108,
+        "design_height": 175.3998653007794,
+        "ground_height": null
+      },
+      {
+        "station": 17069.290405210802,
+        "design_height": 175.4295345886754,
+        "ground_height": null
+      },
+      {
+        "station": 17072.64804243799,
+        "design_height": 175.4333484235486,
+        "ground_height": null
+      },
+      {
+        "station": 17100.0,
+        "design_height": 175.46441665473077,
+        "ground_height": null
+      },
+      {
+        "station": 17122.662336437992,
+        "design_height": 175.49015809228555,
+        "ground_height": null
+      },
+      {
+        "station": 17147.99895766394,
+        "design_height": 175.5189371660991,
+        "ground_height": null
+      },
+      {
+        "station": 17198.013247663937,
+        "design_height": 175.57574683029256,
+        "ground_height": null
+      },
+      {
+        "station": 17200.0,
+        "design_height": 175.5780035199916,
+        "ground_height": null
+      },
+      {
+        "station": 17300.0,
+        "design_height": 175.69159038525243,
+        "ground_height": null
+      },
+      {
+        "station": 17400.0,
+        "design_height": 175.80517725051325,
+        "ground_height": null
+      },
+      {
+        "station": 17500.0,
+        "design_height": 175.91876411577408,
+        "ground_height": null
+      },
+      {
+        "station": 17600.0,
+        "design_height": 176.03235098103494,
+        "ground_height": null
+      },
+      {
+        "station": 17653.30856796849,
+        "design_height": 176.09290251230578,
+        "ground_height": null
+      },
+      {
+        "station": 17700.0,
+        "design_height": 176.14593784629577,
+        "ground_height": null
+      },
+      {
+        "station": 17703.322826968488,
+        "design_height": 176.1497121412873,
+        "ground_height": null
+      },
+      {
+        "station": 17800.0,
+        "design_height": 176.2595247115566,
+        "ground_height": null
+      },
+      {
+        "station": 17863.89527476826,
+        "design_height": 176.33210135121564,
+        "ground_height": null
+      },
+      {
+        "station": 17900.0,
+        "design_height": 176.37311157681742,
+        "ground_height": null
+      },
+      {
+        "station": 17913.90952076826,
+        "design_height": 176.38891096543088,
+        "ground_height": null
+      },
+      {
+        "station": 17972.41962036524,
+        "design_height": 176.4553707534241,
+        "ground_height": null
+      },
+      {
+        "station": 18000.0,
+        "design_height": 176.48669844207825,
+        "ground_height": null
+      },
+      {
+        "station": 18022.43386036524,
+        "design_height": 176.51218036082412,
+        "ground_height": null
+      },
+      {
+        "station": 18085.014514743427,
+        "design_height": 176.58326376439203,
+        "ground_height": null
+      },
+      {
+        "station": 18100.0,
+        "design_height": 176.60028530733908,
+        "ground_height": null
+      },
+      {
+        "station": 18135.02874774343,
+        "design_height": 176.64007336384097,
+        "ground_height": null
+      },
+      {
+        "station": 18184.970930486365,
+        "design_height": 176.69680112366152,
+        "ground_height": null
+      }
+    ],
+    "chainage_breaks": []
+  }
+}

@@ -16,6 +16,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from coypu_design.alignment.alignment_design import AlignmentDesign, EditResult, Evaluation
+from coypu_design.alignment.bands import Heights, compute_bands
 from coypu_io_landxml.reader import StationEquation
 from coypu_io_landxml.writer import landxml_warnings, write_landxml
 from coypu_kernel.crs import BasePoint, ProjectCRS, points_to_godot
@@ -81,7 +82,9 @@ def pi_index_of(edit: object) -> int | None:
 
 
 def vpi_index_of(edit: object) -> int | None:
-    if isinstance(edit, wire.MoveVPIEdit | wire.SetVerticalRadiusEdit):
+    if isinstance(
+        edit, wire.MoveVPIEdit | wire.SetVerticalRadiusEdit | wire.InsertVPIEdit | wire.DeleteVPIEdit
+    ):
         return edit.index
     return None
 
@@ -251,3 +254,37 @@ def landxml_file(
     data = write_landxml(alignments, crs, krovak_tokens=krovak_tokens, station_equations=equations)
     warnings = landxml_warnings(alignments, krovak_tokens=krovak_tokens)
     return data, warnings, sum(len(item) for item in equations)
+
+
+def bands(
+    alignment_id: str,
+    alignment: Alignment,
+    evaluation: Evaluation | None,
+    station_from: float | None,
+    station_to: float | None,
+    heights: Heights | None,
+    revision: int,
+    terrain_revision: int,
+) -> wire.AlignmentBandsResult:
+    """The `alignment.bands` reply (T-175): the domain's bands as their wire rows. Raises ValueError for a
+    range outside the alignment."""
+    result = compute_bands(alignment, evaluation, station_from, station_to, heights)
+    return wire.AlignmentBandsResult(
+        alignment_id=alignment_id,
+        revision=revision,
+        terrain_revision=terrain_revision,
+        station_from=result.station_from,
+        station_to=result.station_to,
+        horizontal=tuple(
+            wire.HorizontalBandDTO(r.kind, r.s0, r.s1, r.radius, r.a, r.direction) for r in result.horizontal
+        ),
+        vertical=tuple(
+            wire.VerticalBandDTO(r.kind, r.s0, r.s1, r.grade_permille, r.radius) for r in result.vertical
+        ),
+        vpis=tuple(wire.VpiBandDTO(r.station, r.height) for r in result.vpis),
+        cant=tuple(wire.CantBandDTO(r.s0, r.s1, r.d0_mm, r.d1_mm, r.shape) for r in result.cant),
+        ticks=tuple(wire.TickBandDTO(r.station, r.design_height, r.ground_height) for r in result.ticks),
+        chainage_breaks=tuple(
+            wire.ChainageBreakDTO(c.station, c.back, c.ahead) for c in result.chainage_breaks
+        ),
+    )

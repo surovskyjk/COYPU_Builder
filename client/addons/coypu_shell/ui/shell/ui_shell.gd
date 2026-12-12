@@ -171,6 +171,7 @@ var _overlay: Control
 var _ribbon: Ribbon
 var _panels := {}                  # panel id -> DockPanel
 var _bottom_tabs: TabContainer     # the timeline panel's body: Timeline and Profile (T-137 B)
+var _profile_h := PROFILE_H        # the Profile tab's height; taller while a design is edited (T-175)
 var _timeline_bar: TimelineBar     # the Timeline tab's content (T-141)
 var _profile_panel: ProfilePanel
 var _history_panel: HistoryPanel   # the History tab (T-182)
@@ -570,6 +571,19 @@ func select_bottom_tab(tab_name: StringName) -> void:
 		return
 	_bottom_tabs.current_tab = _BOTTOM_TAB_INDEX[tab_name]
 	_on_bottom_tab_changed(_bottom_tabs.current_tab)
+
+
+## The Profile tab's height (T-175): the bands under the profile need more room while a design is edited. [constant PROFILE_H]
+## restores the usual height.
+func set_profile_height(px: float) -> void:
+	if is_equal_approx(px, _profile_h):
+		return
+	_profile_h = px
+	_queue_relayout()
+
+
+func profile_height() -> float:
+	return _profile_h
 
 
 func preset() -> UiPreset:
@@ -1548,7 +1562,9 @@ func _fit_bottom_tabs(floating: bool) -> void:
 
 ## The height of the bottom slot (docked) or of the timeline pill (floating) for the selected tab (T-137 B, T-141).
 func _bottom_height(floating: bool) -> float:
-	if _bottom_tabs != null and _bottom_tabs.current_tab in [_BOTTOM_TAB_INDEX[BOTTOM_TAB_PROFILE], _BOTTOM_TAB_INDEX[BOTTOM_TAB_HISTORY]]:
+	if _bottom_tabs != null and _bottom_tabs.current_tab == _BOTTOM_TAB_INDEX[BOTTOM_TAB_PROFILE]:
+		return _profile_h
+	if _bottom_tabs != null and _bottom_tabs.current_tab == _BOTTOM_TAB_INDEX[BOTTOM_TAB_HISTORY]:
 		return PROFILE_H
 	if not floating:
 		return DOCK_BOTTOM_H
@@ -1751,6 +1767,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _transport_key(key: InputEventKey) -> bool:
 	var transport := transport_action_for_key(key)
 	if transport.is_empty() or not is_instance_valid(_playback) or not _playback.is_bound() or not _view_keys_allowed():
+		return false
+	# T-175: in the plan view Space is the pan modifier (Space+drag), so the play toggle leaves it to the plan view there.
+	if transport == TRANSPORT_TOGGLE and _camera_manager != null and _camera_manager.mode() == CameraManager.Mode.PLAN:
 		return false
 	_run_transport(transport)
 	return true

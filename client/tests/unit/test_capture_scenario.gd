@@ -1274,3 +1274,57 @@ func test_the_design_start_block_reads_its_points_and_defaults_and_states_its_er
 		"draw_points must be a list of at least two"
 	)
 	_assert_error_mentions(Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "design_start": 3}'), "design_start must be an object")
+
+
+## T-175: the VPI drag in the profile reads its waypoints and defaults, and states its errors; the shipped scenario is valid.
+func test_the_profile_vpi_drag_block_reads_its_path_and_defaults_and_states_its_errors() -> void:
+	var valid := Scenario.parse(
+		'{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "profile_vpi_drag": {"path_px": [[0, 0], [1, 30], [2, 40]], "duration_s": 2}}'
+	)
+	assert_bool(valid.is_valid()).append_failure_message(str(valid.errors())).is_true()
+	assert_bool(valid.has_profile_vpi_drag()).is_true()
+	assert_str(str(valid.profile_vpi_drag["presets"])).is_equal(str(["engineering", "sandbox"]))
+	assert_int(valid.profile_vpi_drag["vpi_index"]).is_equal(2)
+	assert_float(valid.profile_vpi_drag["normal_s"]).is_equal_approx(1.0, 1e-9)
+	assert_int((valid.profile_vpi_drag["path_px"] as Array).size()).is_equal(3)
+	assert_bool(Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}]}').has_profile_vpi_drag()).is_false()
+	var bad := Scenario.parse(
+		'{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "profile_vpi_drag": {"path_px": [[0.5, 0], [3, 40]], "duration_s": 2, "presets": ["cab"], "normal_s": 2.5, "vpi_index": 0, "speed": 1}}'
+	)
+	_assert_error_mentions(bad, "path_px must start at time 0")
+	_assert_error_mentions(bad, "path_px runs past duration_s")
+	_assert_error_mentions(bad, "presets must name")
+	_assert_error_mentions(bad, "normal_s must lie strictly between 0 and duration_s")
+	_assert_error_mentions(bad, "vpi_index must name an inner VPI")
+	_assert_error_mentions(bad, "unknown key 'speed'")
+	var shipped := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/profile_vpi_drag.json"))
+	assert_bool(shipped.is_valid()).append_failure_message(str(shipped.errors())).is_true()
+	assert_bool(shipped.has_profile_vpi_drag()).is_true()
+
+
+## T-175: the plan view reads its view sizes, and states its errors; the shipped scenario is valid and has three zooms.
+func test_the_plan_view_block_reads_its_view_sizes_and_states_its_errors() -> void:
+	var valid := Scenario.parse(
+		'{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "plan_view": {"view_sizes_m": [5000, 800], "focus_station_m": 1200}}'
+	)
+	assert_bool(valid.is_valid()).append_failure_message(str(valid.errors())).is_true()
+	assert_bool(valid.has_plan_view()).is_true()
+	assert_str(str(valid.plan_view["view_sizes_m"])).is_equal(str([5000.0, 800.0]))
+	assert_float(valid.plan_view["focus_station_m"]).is_equal(1200.0)
+	assert_str(String(valid.plan_view["preset"])).is_equal("engineering")
+	assert_bool(Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}]}').has_plan_view()).is_false()
+	_assert_error_mentions(
+		Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "plan_view": {"view_sizes_m": []}}'),
+		"view_sizes_m must be a non-empty list"
+	)
+	_assert_error_mentions(
+		Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "plan_view": {"view_sizes_m": [-3], "preset": "cab"}}'),
+		"view_sizes_m must be positive"
+	)
+	_assert_error_mentions(
+		Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "plan_view": {"view_sizes_m": [100], "preset": "cab"}}'),
+		"plan_view: preset must be one of"
+	)
+	var shipped := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/plan_view.json"))
+	assert_bool(shipped.is_valid()).append_failure_message(str(shipped.errors())).is_true()
+	assert_int((shipped.plan_view["view_sizes_m"] as Array).size()).is_equal(3)

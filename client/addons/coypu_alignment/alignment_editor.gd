@@ -14,6 +14,9 @@ signal track_job_done
 ## Emitted when a tail refresh has rebuilt its last chunk ([method _refresh_tail]); not when it was superseded.
 signal tail_refresh_done
 
+signal edit_mode_entered(design_id: String)
+signal edit_mode_left()
+
 const SPACING_M := 1.0
 ## The most blob bytes one `alignment.track_mesh` reply of a span patch carries: half the socket's 16 MiB inbound buffer (F17).
 const TRACK_PAGE_BYTES := 8 * 1024 * 1024
@@ -65,6 +68,8 @@ var _pending_change: Dictionary = {}
 var _hovering := -1
 var _draw := DrawDesignTool.new()
 var _csv: CsvDesignDialog
+var _selected_vpi := -1
+var _escape_handler := Callable()
 
 
 func _init() -> void:
@@ -237,6 +242,7 @@ func enter(design_id: String) -> bool:
 	_handles.set_selected(-1)
 	_attach_section()
 	_refresh_ribbon()
+	edit_mode_entered.emit(design_id)
 	return true
 
 
@@ -253,6 +259,7 @@ func leave() -> void:
 	_ghost.hide_ghost()
 	_card.hide_card()
 	_selected = -1
+	_selected_vpi = -1
 	_hovering = -1
 	_design_id = ""
 	_session = null
@@ -260,6 +267,28 @@ func leave() -> void:
 	if _section != null and is_instance_valid(_section):
 		_section.clear()
 	_refresh_ribbon()
+	edit_mode_left.emit()
+
+
+## Esc's other owner (T-175): the profile's VPI drag. `handler` is a Callable `() -> bool` that cancels a drag of its own and returns
+## true when it had one; Esc then stays in edit mode.
+func set_escape_handler(handler: Callable) -> void:
+	_escape_handler = handler
+
+
+## Shows the VPI `index` in the Inspector (T-175: the profile selected it); -1 clears it. A PI selected in the 3D view is deselected.
+func select_vpi(index: int) -> void:
+	if not _active:
+		return
+	_selected_vpi = index
+	if index >= 0:
+		_selected = -1
+		_handles.set_selected(-1)
+	_refresh_section()
+
+
+func selected_vpi() -> int:
+	return _selected_vpi
 
 
 ## The ribbon's Edit design command. It derives the design of a selected import that has none, leaves edit mode when it is on, and
@@ -409,7 +438,7 @@ func _input(event: InputEvent) -> void:
 	if key.keycode == KEY_ESCAPE:
 		if _tool.is_active():
 			_cancel_drag()
-		else:
+		elif not (_escape_handler.is_valid() and bool(_escape_handler.call())):
 			leave()
 		get_viewport().set_input_as_handled()
 	elif key.keycode == KEY_DELETE and not _tool.is_active() and _selected >= 0 and _session != null:
@@ -431,6 +460,7 @@ func _on_handle_pressed(index: int, screen: Vector2, _ctrl: bool, _shift: bool) 
 		_handles.end_press()
 		return
 	_selected = index
+	_selected_vpi = -1
 	_pointer = screen
 	_drag_height = _session.world_position(index).y
 	_drag_start_hit = hit
@@ -809,10 +839,12 @@ func _attach_section() -> void:
 func _refresh_section() -> void:
 	if _section == null or not is_instance_valid(_section) or _session == null:
 		return
-	if _selected < 0:
-		_section.clear()
-	else:
+	if _selected >= 0:
 		_section.show_pi(_session, _selected)
+	elif _selected_vpi >= 0 and _selected_vpi < _session.vpis.size():
+		_section.show_vpi(_session, _selected_vpi)
+	else:
+		_section.clear()
 	_section.set_keep_chainage(_keep)
 
 

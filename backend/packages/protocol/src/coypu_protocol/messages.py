@@ -958,6 +958,76 @@ class GroundProfileResult(msgspec.Struct, frozen=True):
     warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
 
 
+# --- alignment.bands -------------------------------------------------------------------------------------
+# The bands under a longitudinal profile (T-175): the plan, vertical and cant elements, the VPIs, the ticks
+# with the design and ground heights, and the chainage breaks, over a station range. Stations are absolute
+# metres; every value is the evaluated alignment's own float64.
+
+
+class AlignmentBandsParams(msgspec.Struct, frozen=True):
+    alignment_id: str
+    station_from: float | None = None  # None = the alignment's start
+    station_to: float | None = None  # None = the alignment's end
+
+
+class HorizontalBandDTO(msgspec.Struct, frozen=True):
+    kind: str  # "line", "arc", "clothoid", "cubic_parabola" or "bloss"
+    s0: float
+    s1: float
+    radius: float | None  # the arc's R, or the R a transition meets; None on a line
+    a: float | None  # a clothoid's parameter A; None for any other element
+    direction: str  # "left", "right" or "straight"
+
+
+class VerticalBandDTO(msgspec.Struct, frozen=True):
+    kind: str  # "grade", "parabola" or "circle"
+    s0: float
+    s1: float
+    grade_permille: float | None  # a grade's rise over run in per mille; None on a curve
+    radius: float | None  # a curve's radius; None on a grade
+
+
+class VpiBandDTO(msgspec.Struct, frozen=True):
+    station: float
+    height: float
+
+
+class CantBandDTO(msgspec.Struct, frozen=True):
+    s0: float
+    s1: float
+    d0_mm: float
+    d1_mm: float
+    shape: str  # "linear" or "bloss"
+
+
+class TickBandDTO(msgspec.Struct, frozen=True):
+    station: float
+    design_height: float
+    ground_height: float | None  # None where no ground lies under the centreline
+
+
+class ChainageBreakDTO(msgspec.Struct, frozen=True):
+    station: float  # absolute metres
+    back: float  # the displayed chainage before the break
+    ahead: float  # and after it
+
+
+class AlignmentBandsResult(msgspec.Struct, frozen=True):
+    alignment_id: str
+    revision: int  # the document revision the bands were computed from
+    terrain_revision: int  # the terrain the ground heights were sampled on
+    station_from: float
+    station_to: float
+    horizontal: tuple[
+        HorizontalBandDTO, ...
+    ]  # each plan element overlapping the range, whole, in station order
+    vertical: tuple[VerticalBandDTO, ...]  # each grade and vertical curve overlapping the range, whole
+    vpis: tuple[VpiBandDTO, ...]  # the VPIs inside the range
+    cant: tuple[CantBandDTO, ...]  # each interval of the cant profile overlapping the range
+    ticks: tuple[TickBandDTO, ...]  # every 100 m and every element boundary inside the range
+    chainage_breaks: tuple[ChainageBreakDTO, ...] = ()  # a design's breaks; none for an import
+
+
 # --- terrain.tiles / terrain.tile ------------------------------------------------------------------------
 # Display heightfield tiles (T-132): list a level, then fetch tiles one at a time (the F18 paging pattern).
 # See docs/data-contracts/terrain-tiles.md.
@@ -1450,6 +1520,15 @@ class MoveVPIEdit(msgspec.Struct, frozen=True, tag_field="kind", tag="move_vpi")
     height: float | None = None
 
 
+class InsertVPIEdit(msgspec.Struct, frozen=True, tag_field="kind", tag="insert_vpi"):
+    index: int  # 1 to the end VPI's index: the new VPI comes before the VPI now at `index`
+    vpi: VPIDTO
+
+
+class DeleteVPIEdit(msgspec.Struct, frozen=True, tag_field="kind", tag="delete_vpi"):
+    index: int  # an inner VPI
+
+
 class SetVerticalRadiusEdit(msgspec.Struct, frozen=True, tag_field="kind", tag="set_vertical_radius"):
     index: int
     radius: float | None
@@ -1469,6 +1548,8 @@ DesignEdit = (
     | SetRadiusEdit
     | SetTransitionEdit
     | MoveVPIEdit
+    | InsertVPIEdit
+    | DeleteVPIEdit
     | SetVerticalRadiusEdit
     | SetCantEdit
 )
@@ -2455,6 +2536,32 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
                 "4 = ground missing somewhere across the section (the areas use only the ground there is).",
             ),
         ),
+        errors=(
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.NOT_FOUND,
+            ErrorCode.INTERNAL,
+            ErrorCode.BUSY,
+        ),
+    ),
+    MethodSpec(
+        name="alignment.bands",
+        summary=(
+            "Read the bands under a longitudinal profile, for an imported alignment or a design, over "
+            "`station_from` to `station_to` (the extent by default; inside the alignment). In station order: "
+            "each plan element with its R, its clothoid A and the side it turns to (a design's R and A are "
+            "its PIs' own); each grade, in per mille, and vertical curve with its radius, and the VPIs; each "
+            "interval of the cant profile; a tick every 100 m and at every plan and vertical element "
+            "boundary, with the design height and the bare ground under the centreline (sampled as "
+            "`alignment.ground_profile` samples it; null where there is none); and a design's chainage "
+            "breaks. Elements are whole, not cut at the range. Values are the evaluated alignment's float64. "
+            "Read-only, and it runs off the event loop."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=AlignmentBandsParams,
+        result=AlignmentBandsResult,
         errors=(
             ErrorCode.BAD_PARAMS,
             ErrorCode.NO_SESSION,

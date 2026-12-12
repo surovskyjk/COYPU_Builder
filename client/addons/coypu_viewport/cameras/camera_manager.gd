@@ -20,13 +20,17 @@ extends Node3D
 ## [method active_camera] all need to work on a freshly-constructed manager without it first being added
 ## to a live tree, since `client/tests/unit/test_camera_rigs.gd` exercises them that way.
 
-enum Mode { ORBIT, WAYSIDE, CAB }
+## PLAN (T-175) is the plan view's rig, which the composition root installs ([method install_rig]): the manager builds the first three.
+enum Mode { ORBIT, WAYSIDE, CAB, PLAN }
 
 signal mode_changed(mode: Mode)
 
 var _mode := Mode.ORBIT
 var _rigs: Array[CameraRig] = []
 var _corridor: TrackCorridor
+var _table: AlignmentTable
+var _subject: TrainsetNode
+var _controller: PlaybackController
 
 
 func _init() -> void:
@@ -43,9 +47,33 @@ func _init() -> void:
 	_activate(Mode.ORBIT)
 
 
-func set_mode(mode: Mode) -> void:
-	if mode == _mode:
+## Installs `rig` as the camera of `mode` (T-175: the plan view, from its own addon). Only the next free mode can be installed. The rig
+## gets the subject and the corridor already bound.
+func install_rig(mode: Mode, rig: CameraRig) -> void:
+	if mode != _rigs.size():
+		push_error("CameraManager: mode %d cannot be installed now" % mode)
 		return
+	_rigs.append(rig)
+	add_child(rig)
+	rig.camera().current = false
+	rig.bind_subject(_subject, _controller)
+	if _corridor != null:
+		rig.bind_corridor(_corridor, _table)
+
+
+## Whether `mode` has a camera: the plan view has one only once it is installed.
+func has_mode(mode: Mode) -> bool:
+	return mode >= 0 and mode < _rigs.size()
+
+
+## Switches to `mode`. A rig that can take a focus (the plan view) starts where the mode it replaces looked, so switching between
+## the plan and 3D keeps the place. A mode with no camera is ignored.
+func set_mode(mode: Mode) -> void:
+	if mode == _mode or not has_mode(mode):
+		return
+	var focus := _rigs[_mode].focus_point()
+	if _rigs[mode].has_method(&"take_focus"):
+		_rigs[mode].call(&"take_focus", focus)
 	_activate(mode)
 	mode_changed.emit(mode)
 	EventBus.camera_changed.emit(mode)
@@ -71,12 +99,15 @@ func camera_for(mode: Mode) -> Camera3D:
 
 
 func bind_subject(trainset: TrainsetNode, controller: PlaybackController) -> void:
+	_subject = trainset
+	_controller = controller
 	for rig in _rigs:
 		rig.bind_subject(trainset, controller)
 
 
 func bind_corridor(corridor: TrackCorridor, table: AlignmentTable) -> void:
 	_corridor = corridor
+	_table = table
 	for rig in _rigs:
 		rig.bind_corridor(corridor, table)
 
@@ -84,6 +115,7 @@ func bind_corridor(corridor: TrackCorridor, table: AlignmentTable) -> void:
 ## Gives every rig `table`, the patched frame table of the alignment already bound (T-174), without refocusing any of them: an edit
 ## leaves the view where the user put it.
 func update_table(table: AlignmentTable) -> void:
+	_table = table
 	for rig in _rigs:
 		rig.update_table(table)
 

@@ -647,6 +647,51 @@ func test_a_pointer_drag_moves_the_previewed_pi_by_the_ground_distance_of_its_pi
 	assert_float(float(committed["n"])).is_equal(float(edit["n"]))
 
 
+## T-175, acceptance criterion 5: a drag in the plan view sends the same `design.edit` as the same drag in the 3D view. PI 1 is dragged
+## to the same ground point, 25 m east and 10 m north of it, through the perspective camera above it and through the plan view's
+## orthographic camera; the two commits name the same E and N.
+func test_a_plan_view_drag_commits_the_same_edit_as_the_same_drag_in_3d() -> void:
+	var commits: Array = []
+	for plan: bool in [false, true]:
+		_sent.clear()
+		var parts: Array = await _view_from_above()
+		var editor: AlignmentEditor = parts[0]
+		var world: SubViewport = parts[1]
+		var camera: Camera3D = parts[2]
+		if plan:
+			var rig := PlanViewMode.new()
+			world.add_child(rig)
+			rig.set_centre(Vector3(60.0, 0.0, -20.0))
+			rig.set_view_size(240.0)
+			rig.update(0.0)
+			rig.camera().current = true
+			_main.cameras.camera = rig.camera()
+			camera = rig.camera()
+			await get_tree().process_frame
+		assert_int(camera.projection).is_equal(Camera3D.PROJECTION_ORTHOGONAL if plan else Camera3D.PROJECTION_PERSPECTIVE)
+		var press := editor.handles().screen_position(1)
+		var to := camera.unproject_position(Vector3(75.0, 0.0, -10.0))
+		_push_button(world, press, true)
+		assert_bool(editor.tool().is_active()).append_failure_message("the press on PI 1 started no drag (plan %s)" % plan).is_true()
+		_push_motion(world, to, press)
+		for i in 4:
+			await get_tree().process_frame
+		_push_button(world, to, false)
+		for i in 4:
+			await get_tree().process_frame
+		var sent := _sent_edits("design.edit")
+		assert_int(sent.size()).append_failure_message("the release sent no design.edit (plan %s)" % plan).is_equal(1)
+		commits.append(sent[0]["params"]["edit"])
+	var in_3d: Dictionary = commits[0]
+	var in_plan: Dictionary = commits[1]
+	assert_str(String(in_plan["kind"])).is_equal(String(in_3d["kind"]))
+	assert_int(int(in_plan["index"])).is_equal(int(in_3d["index"]))
+	assert_float(float(in_3d["e"]) - (_e0 + 50.0)).is_equal_approx(25.0, 0.05)
+	assert_float(float(in_3d["n"]) - _n0).is_equal_approx(10.0, 0.05)
+	assert_float(float(in_plan["e"])).is_equal_approx(float(in_3d["e"]), 0.05)
+	assert_float(float(in_plan["n"])).is_equal_approx(float(in_3d["n"]), 0.05)
+
+
 ## T-174 round 3, the capture's failure: a PI behind the camera projects to a mirror image on the screen. A press there starts no drag
 ## and sends nothing, where before it started a drag whose ray met the PI's plane hundreds of kilometres away.
 func test_a_press_on_the_mirror_image_of_a_pi_behind_the_camera_starts_no_drag() -> void:

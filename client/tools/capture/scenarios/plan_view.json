@@ -1,0 +1,14 @@
+{
+  "project": "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu",
+  "resolution": [1600, 900],
+  "ready_timeout_s": 300,
+  "imports": [],
+  "shots": [
+    {"name": "plan_view_3d_before", "camera": "wayside", "time_s": 900.0, "settle_frames": 60, "ui": "visible", "preset": "engineering", "ribbon_tab": "construct"}
+  ],
+  "plan_view": {
+    "preset": "engineering",
+    "view_sizes_m": [12000.0, 3000.0, 800.0],
+    "edit_view_size_m": 2500.0
+  }
+}

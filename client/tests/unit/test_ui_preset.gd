@@ -142,7 +142,7 @@ func test_ribbon_holds_only_commands_that_exist() -> void:
 		Ribbon.CMD_FILE_NEW, Ribbon.CMD_FILE_OPEN, Ribbon.CMD_FILE_SAVE, Ribbon.CMD_FILE_SAVE_AS,
 		Ribbon.CMD_FILE_OPEN_RUN, Ribbon.CMD_FILE_RECENT,
 		Ribbon.CMD_IMPORT_SOURCES, Ribbon.CMD_EXPORT_ENVELOPE, Ribbon.CMD_EDIT_DESIGN, Ribbon.CMD_DRAW_DESIGN, Ribbon.CMD_IMPORT_CSV,
-		Ribbon.CMD_EXPORT_CSV, Ribbon.CMD_CAMERA_ORBIT, Ribbon.CMD_CAMERA_WAYSIDE,
+		Ribbon.CMD_EXPORT_CSV, Ribbon.CMD_CAMERA_PLAN, Ribbon.CMD_CAMERA_ORBIT, Ribbon.CMD_CAMERA_WAYSIDE,
 		Ribbon.CMD_CAMERA_CAB, Ribbon.CMD_VIEW_MODE, Ribbon.CMD_SOURCE_BOUNDARIES, Ribbon.CMD_SETTINGS,
 	])
 	for id in ids:

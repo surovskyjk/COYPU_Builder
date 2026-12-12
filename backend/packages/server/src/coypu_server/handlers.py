@@ -163,6 +163,7 @@ from coypu_protocol.codec import encode_frame, frame_size
 from coypu_protocol.messages import (
     HISTORY_PAGE_MAX,
     READ_ONLY_EXEMPT,
+    AlignmentBandsParams,
     AlignmentEnvelopeParams,
     AlignmentEnvelopeResult,
     AlignmentFrameTableParams,
@@ -3639,6 +3640,45 @@ async def handle_alignment_ground_profile(session: Session, params: dict[str, An
     return await _offload(session, work)
 
 
+# --- alignment.bands (T-175) -----------------------------------------------------------------------------
+
+
+async def handle_alignment_bands(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """Read-only, off the event loop. The bands of an imported alignment or a design (`design_views.bands`);
+    the ground under each tick is sampled on the terrain stack current when the request was ordered, bare
+    ground only, at the centreline, as `alignment.ground_profile` samples it."""
+    project = _require_project(session)
+    req = _convert(params, AlignmentBandsParams)
+    alignment = _alignment_of(project, req.alignment_id)
+    entry = design_commands.active_entry(project, req.alignment_id)
+    evaluation = (
+        evaluation_of(project.evaluations, req.alignment_id, entry.design)
+        if entry is not None and req.alignment_id not in project.alignments
+        else None
+    )
+    revision = project.revision
+    cache = await _ensure_terrain(session, project)
+    stack = cache.stack
+
+    def work() -> HandlerResult:
+        try:
+            result = design_views.bands(
+                req.alignment_id,
+                alignment,
+                evaluation,
+                req.station_from,
+                req.station_to,
+                lambda e, n: stack.heights_and_source(e, n, bare_ground=True),
+                revision,
+                cache.revision,
+            )
+        except ValueError as exc:
+            raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
+        return msgspec.to_builtins(result), {}
+
+    return await _offload(session, work)
+
+
 @commands.command(
     "alignment.update",
     AlignmentUpdateParams,
@@ -5707,6 +5747,7 @@ DISPATCH: dict[str, Handler] = {
     "alignment.frame_table": handle_alignment_frame_table,
     "alignment.track_mesh": handle_alignment_track_mesh,
     "alignment.ground_profile": handle_alignment_ground_profile,
+    "alignment.bands": handle_alignment_bands,
     "alignment.update": _command_handler("alignment.update"),
     "terrain.tiles": handle_terrain_tiles,
     "terrain.tile": handle_terrain_tile,

@@ -60,6 +60,8 @@ COYPU. It does not change those files. Its own project file is `.coypub` (see
 14. [History, variants and construction stages](14-history-and-variants.md) — the History tab and going to a
     change, the variant switcher, the Variants, Compare and Stages dialogs, a design object's status, stage and
     properties
+15. [The profile editor and the plan view](15-profile-and-plan-view.md) — dragging VPIs, the bands under the
+    profile, the plan view and its labels, the shared cursor
 
 ---
 

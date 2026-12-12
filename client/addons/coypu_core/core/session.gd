@@ -887,6 +887,8 @@ func _on_document_changed(change: Dictionary) -> void:
 			_drop_entity_caches(String(entity_id))
 	if not (change.get("sources", []) as Array).is_empty() or bool(change.get("full", false)):
 		_clear_source_details()
+	if bool(change.get("full", false)):
+		_clear_ground_profiles()
 	_refresh_quiet = true
 	if not bool(change.get("own", false)):
 		_refresh_foreign = true
@@ -903,13 +905,21 @@ func _on_base_point_changed(_easting: float, _northing: float, _height: float) -
 	_track_mesh_chunk_lists.clear()
 
 
-## Drops what the cache keeps of one entity: its alignment, run and track-mesh tables, and its trainset (T-166 B1).
+## Drops what the cache keeps of one entity: its alignment, run and track-mesh tables, its trainset (T-166 B1), and its ground
+## profiles (T-175: a VPI edit changes a design's rail heights without changing its summary, so nothing else would drop them).
 func _drop_entity_caches(entity_id: String) -> void:
 	_alignment_tables.erase(entity_id)
 	_run_tables.erase(entity_id)
 	_trainsets.erase(entity_id)
 	_track_mesh_pages.erase(entity_id)
 	_track_mesh_chunk_lists.erase(entity_id)
+	var dropped := false
+	for key: String in _ground_profiles.keys():
+		if key.begins_with(entity_id + "|"):
+			_ground_profiles.erase(key)
+			dropped = true
+	if dropped:
+		_ground_profile_generation += 1
 
 
 ## The document's revision as the last `document.changed` event or history step gave it (T-166 B1).

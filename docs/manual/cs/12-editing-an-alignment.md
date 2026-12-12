@@ -8,7 +8,8 @@ zachován. Každá změna návrhu je jedna úprava, kterou backend před uložen
 trať učinila nemožnou, je odmítnuta a návrh zůstane beze změny.
 
 Tato kapitola popisuje úpravu půdorysu (PI a jejich oblouků) a převýšení. Vertikální body vrcholu (VPI)
-jsou zobrazeny a lze je upravit v Inspectoru.
+lze upravit v Inspectoru a táhnout v profilu; editor profilu a půdorysný pohled popisuje [kapitola
+15](15-profile-and-plan-view.md).
 
 ## Vytvoření návrhu
 

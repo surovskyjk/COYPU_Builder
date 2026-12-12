@@ -59,6 +59,7 @@ const CMD_EXPORT_CSV := &"alignment.export_csv"
 const CMD_CAMERA_ORBIT := &"view.camera_orbit"
 const CMD_CAMERA_WAYSIDE := &"view.camera_wayside"
 const CMD_CAMERA_CAB := &"view.camera_cab"
+const CMD_CAMERA_PLAN := &"view.camera_plan"
 const CMD_VIEW_MODE := &"view.mode"
 const CMD_SOURCE_BOUNDARIES := &"view.source_boundaries"
 const CMD_SETTINGS := &"app.settings"
@@ -76,6 +77,7 @@ const CAMERA_COMMANDS := {
 	CMD_CAMERA_ORBIT: CameraManager.Mode.ORBIT,
 	CMD_CAMERA_WAYSIDE: CameraManager.Mode.WAYSIDE,
 	CMD_CAMERA_CAB: CameraManager.Mode.CAB,
+	CMD_CAMERA_PLAN: CameraManager.Mode.PLAN,
 }
 
 var _commands: Array[Dictionary] = []
@@ -162,6 +164,11 @@ static func default_commands() -> Array[Dictionary]:
 			"id": CMD_EXPORT_CSV, "group": ALIGNMENT_GROUP, "tab": TAB_CONSTRUCT, "label": TranslationServer.translate("Export CSV…"), "full": TranslationServer.translate("Export PIs and VPIs to CSV…"),
 			"short": TranslationServer.translate("CSV out"), "icon": "csv_export",
 			"tip": TranslationServer.translate("Write the PIs and VPIs of the selected design to CSV files."),
+		},
+		{
+			"id": CMD_CAMERA_PLAN, "group": ALIGNMENT_GROUP, "tab": TAB_CONSTRUCT, "label": TranslationServer.translate("Plan view"), "short": TranslationServer.translate("Plan"),
+			"icon": "camera_plan", "toggle": true,
+			"tip": TranslationServer.translate("Look straight down, north up, with the chainage and the curves labelled. Middle-drag or Space+drag pans, the wheel zooms. Orbit returns to 3D."),
 		},
 		{
 			"id": CMD_CAMERA_ORBIT, "group": &"view", "label": TranslationServer.translate("Orbit"), "short": TranslationServer.translate("Orbit"), "icon": "camera_orbit",

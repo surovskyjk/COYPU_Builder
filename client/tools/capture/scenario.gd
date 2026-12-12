@@ -62,7 +62,7 @@ const LUMA_STD_MIN := 0.005
 const LUMA_MEAN_MIN := 0.05
 const LUMA_MEAN_MAX := 0.95
 
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "round_trip", "alignment_drag", "design_start"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view"]
 ## The keys of a `round_trip` block (T-145 B).
 const _ROUND_TRIP_KEYS: Array[String] = ["reopen_before"]
 const _SHOT_KEYS: Array[String] = [
@@ -106,6 +106,10 @@ var round_trip: Dictionary = {}
 
 ## T-174 round 2: the alignment drag (see [method _read_alignment_drag]); empty when the file has none.
 var alignment_drag: Dictionary = {}
+## T-175: the VPI drag in the Profile panel (see [method _read_profile_vpi_drag]); empty when the file has none.
+var profile_vpi_drag: Dictionary = {}
+## T-175: the plan view's shots (see [method _read_plan_view]); empty when the file has none.
+var plan_view: Dictionary = {}
 
 ## T-176: the design starts (see [method _read_design_start]); empty when the file has none.
 var design_start: Dictionary = {}
@@ -237,6 +241,14 @@ func has_design_start() -> bool:
 	return not design_start.is_empty()
 
 
+func has_profile_vpi_drag() -> bool:
+	return not profile_vpi_drag.is_empty()
+
+
+func has_plan_view() -> bool:
+	return not plan_view.is_empty()
+
+
 ## Checks that depend on what the project turned out to contain. Returns the new errors (also appended to
 ## [method errors]): any `time_s`, `between_stops` or timeline pointer, or the cab camera, without a run, and any `time_s` beyond the
 ## run's duration. The driver stops before the first shot when there is one, so no shot touches a missing playback.
@@ -358,6 +370,16 @@ func _read(root: Dictionary) -> void:
 			_read_design_start(root["design_start"] as Dictionary)
 		else:
 			_errors.append("design_start must be an object")
+
+	for block_name: String in ["profile_vpi_drag", "plan_view"]:
+		if not root.has(block_name):
+			continue
+		if not (root[block_name] is Dictionary):
+			_errors.append("%s must be an object" % block_name)
+		elif block_name == "profile_vpi_drag":
+			_read_profile_vpi_drag(root[block_name] as Dictionary)
+		else:
+			_read_plan_view(root[block_name] as Dictionary)
 
 	if root.has("round_trip"):
 		_read_round_trip(root["round_trip"])
@@ -945,6 +967,104 @@ func _read_design_start(raw: Dictionary) -> void:
 					points.append([x, y])
 		block["draw_points"] = points
 	design_start = block
+
+
+const _PROFILE_VPI_DRAG_KEYS: Array[String] = ["presets", "vpi_index", "duration_s", "path_px", "normal_s"]
+const _PLAN_VIEW_KEYS: Array[String] = ["preset", "view_sizes_m", "focus_station_m", "edit_view_size_m"]
+
+
+## T-175: the VPI drag of the capture. The design of the first imported alignment is opened in the alignment editor, which puts the
+## Profile panel in edit mode; in each preset VPI `vpi_index` is dragged by real pointer events along `path_px`, a list of
+## [time_s, up_px] waypoints (the pointer's offset above the press, linear between them, the first at time 0), and the picture at
+## `normal_s` shows the ghost and the readout mid-drag.
+func _read_profile_vpi_drag(raw: Dictionary) -> void:
+	_reject_unknown_keys("profile_vpi_drag", raw, _PROFILE_VPI_DRAG_KEYS)
+	var block := {"presets": PRESETS.duplicate(), "vpi_index": 2, "duration_s": 2.0, "path_px": [], "normal_s": 1.0}
+	if raw.has("presets"):
+		var presets: Array[String] = []
+		if raw["presets"] is Array:
+			for preset: Variant in raw["presets"]:
+				if preset is String and PRESETS.has(preset):
+					presets.append(preset)
+				else:
+					_errors.append("profile_vpi_drag: presets must name %s, got %s" % [", ".join(PRESETS), JSON.stringify(preset)])
+		if presets.is_empty():
+			_errors.append("profile_vpi_drag: presets must be a non-empty array")
+		block["presets"] = presets
+	if raw.has("vpi_index"):
+		var index: Variant = _integer("profile_vpi_drag: vpi_index", raw["vpi_index"])
+		if index != null and index < 1:
+			_errors.append("profile_vpi_drag: vpi_index must name an inner VPI (1 or more), got %s" % str(raw["vpi_index"]))
+		elif index != null:
+			block["vpi_index"] = index
+	if raw.has("duration_s"):
+		var duration: Variant = _number("profile_vpi_drag: duration_s", raw["duration_s"])
+		if duration != null and duration <= 0.0:
+			_errors.append("profile_vpi_drag: duration_s must be positive, got %s" % str(raw["duration_s"]))
+		elif duration != null:
+			block["duration_s"] = duration
+	var path: Array = []
+	if not raw.has("path_px") or not (raw["path_px"] is Array) or (raw["path_px"] as Array).size() < 2:
+		_errors.append("profile_vpi_drag: path_px must be a list of at least two [time_s, up_px] pairs")
+	else:
+		var last_time := -1.0
+		for pair: Variant in raw["path_px"]:
+			if not (pair is Array) or (pair as Array).size() != 2:
+				_errors.append("profile_vpi_drag: each path_px entry must be [time_s, up_px], got %s" % JSON.stringify(pair))
+				continue
+			var time: Variant = _non_negative("profile_vpi_drag: path_px time_s", (pair as Array)[0])
+			var up: Variant = _number("profile_vpi_drag: path_px up_px", (pair as Array)[1])
+			if time == null or up == null:
+				continue
+			if path.is_empty() and time != 0.0:
+				_errors.append("profile_vpi_drag: path_px must start at time 0")
+			if time < last_time:
+				_errors.append("profile_vpi_drag: path_px times must not decrease")
+			last_time = time
+			path.append([time, up])
+		if last_time > float(block["duration_s"]):
+			_errors.append("profile_vpi_drag: path_px runs past duration_s")
+	block["path_px"] = path
+	if raw.has("normal_s"):
+		var normal: Variant = _number("profile_vpi_drag: normal_s", raw["normal_s"])
+		if normal != null and (normal <= 0.0 or normal >= float(block["duration_s"])):
+			_errors.append("profile_vpi_drag: normal_s must lie strictly between 0 and duration_s")
+		elif normal != null:
+			block["normal_s"] = normal
+	profile_vpi_drag = block
+
+
+## T-175: the plan view. The view is switched to plan through the ribbon's own command, and a picture is taken at each of
+## `view_sizes_m` (the metres across the view), centred on `focus_station_m` of the first alignment; then the design of that alignment
+## is opened in the editor and one more picture, at `edit_view_size_m`, shows T-174's handles in plan.
+func _read_plan_view(raw: Dictionary) -> void:
+	_reject_unknown_keys("plan_view", raw, _PLAN_VIEW_KEYS)
+	var block := {"preset": "engineering", "view_sizes_m": [], "focus_station_m": null, "edit_view_size_m": 1500.0}
+	if raw.has("preset"):
+		if raw["preset"] is String and PRESETS.has(raw["preset"]):
+			block["preset"] = raw["preset"]
+		else:
+			_errors.append("plan_view: preset must be one of %s, got %s" % [", ".join(PRESETS), JSON.stringify(raw["preset"])])
+	var sizes: Array = []
+	if raw.has("view_sizes_m") and raw["view_sizes_m"] is Array:
+		for value: Variant in raw["view_sizes_m"]:
+			var metres: Variant = _number("plan_view: view_sizes_m", value)
+			if metres != null and metres <= 0.0:
+				_errors.append("plan_view: view_sizes_m must be positive, got %s" % str(value))
+			elif metres != null:
+				sizes.append(metres)
+	if sizes.is_empty():
+		_errors.append("plan_view: view_sizes_m must be a non-empty list of positive numbers")
+	block["view_sizes_m"] = sizes
+	if raw.has("focus_station_m"):
+		block["focus_station_m"] = _non_negative("plan_view: focus_station_m", raw["focus_station_m"])
+	if raw.has("edit_view_size_m"):
+		var edit_size: Variant = _number("plan_view: edit_view_size_m", raw["edit_view_size_m"])
+		if edit_size != null and edit_size <= 0.0:
+			_errors.append("plan_view: edit_view_size_m must be positive, got %s" % str(raw["edit_view_size_m"]))
+		elif edit_size != null:
+			block["edit_view_size_m"] = edit_size
+	plan_view = block
 
 
 func _reject_unknown_keys(label: String, raw: Dictionary, allowed: Array[String]) -> void:

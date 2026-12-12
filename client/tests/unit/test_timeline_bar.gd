@@ -1989,3 +1989,23 @@ func _segment_rects(segments: HBoxContainer) -> Array:
 		if child is Control:
 			rects.append((child as Control).get_global_rect())
 	return rects
+
+
+## T-175: in the plan view Space is the pan modifier (Space+drag), so it does not toggle the run there; back in 3D it toggles again.
+func test_in_the_plan_view_space_pans_and_does_not_toggle_the_run() -> void:
+	var shell := await _make_shell()
+	var controller := _bound_controller()
+	shell.bind_playback(controller)
+	var cameras := CameraManager.new()
+	add_child(cameras)
+	auto_free(cameras)
+	cameras.install_rig(CameraManager.Mode.PLAN, PlanViewMode.new())
+	shell.bind_camera_manager(cameras)
+	await _settle()
+	cameras.set_mode(CameraManager.Mode.PLAN)
+	_press(KEY_SPACE)
+	assert_bool(controller.is_playing()).append_failure_message("Space toggled the run in the plan view").is_false()
+	cameras.set_mode(CameraManager.Mode.ORBIT)
+	_press(KEY_SPACE)
+	assert_bool(controller.is_playing()).append_failure_message("Space did not toggle the run back in 3D").is_true()
+	shell.bind_playback(null)

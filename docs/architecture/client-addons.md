@@ -12,12 +12,15 @@ and scene against those declarations. The composition root (`client/scene/main.t
 |---|---|---|
 | `coypu_core` | autoloads `Origin`, `EventBus`, `Backend`, `Session` (`core/`, with `cli_args.gd`); IPC (`ipc/`); the domain mirror (`domain_mirror/`); the timeline state and trainset kinematics (`playback/timeline_state.gd`, `playback/trainset_kinematics.gd`) | nothing |
 | `coypu_viewport` | cameras (`cameras/`); the playback controller (`playback/playback_controller.gd`); the 3D scene: terrain, track, vehicles, context, gizmos, world (`scene/`); view capture and view-mode materials (`view/`, `view_modes/`) | `coypu_core` |
-| `coypu_shell` | the UI: shell, ribbon, docks, presets, themes, dialogs, panels, widgets (`ui/`); user preferences (`settings/`); the icons (`assets/`) | `coypu_core`, `coypu_viewport` |
+| `coypu_profile` | the Profile panel (`profile_panel.gd`), its edit layer for VPIs (`vpi_handles.gd`, `vpi_drag_tool.gd`) and the bands under it (`bands_strip.gd`) | `coypu_core`, `coypu_viewport` |
+| `coypu_plan` | the plan view: its camera rig (`plan_view_mode.gd`) and its overlay of chainage, curve marks, scale bar and north arrow (`plan_annotations.gd`) | `coypu_core`, `coypu_viewport` |
+| `coypu_shell` | the UI: shell, ribbon, docks, presets, themes, dialogs, panels, widgets (`ui/`); user preferences (`settings/`); the icons (`assets/`) | `coypu_core`, `coypu_viewport`, `coypu_profile` |
 
 Later feature addons (alignment, sections, junctions, library and placement, and so on) follow the same rules,
 and `xr` is one more addon.
 
-The layer order is `coypu_core` ← `coypu_viewport` ← `coypu_shell`. The graph is acyclic.
+The layer order is `coypu_core` ← `coypu_viewport` ← `coypu_profile` ← `coypu_shell`; `coypu_plan` sits on
+`coypu_viewport` beside them. The graph is acyclic.
 
 ## Layer choices
 
@@ -32,6 +35,10 @@ imports demanded it.
 - `view/` (ViewCapture) and `view_modes/` moved to `coypu_viewport`: they capture and style the 3D view.
 - `ui/view/diagnostics_legend.gd` is a widget, so it stays in `coypu_shell`, which depends on the viewport.
 - `assets/icons/` moved to `coypu_shell`. Only the ribbon and the two themes use them.
+- `ui/profile_panel/profile_panel.gd` moved from `coypu_shell` to `coypu_profile` (T-175), with its edit layer and
+  bands. The shell hosts it in its Profile tab, so the shell depends on the profile. The profile does not depend on
+  `coypu_alignment`, nor the plan view on either: the composition root (`main.gd`) connects the alignment editor's
+  edit mode to the profile, and the two views share the station cursor through `EventBus.station_hovered`.
 
 ## Rules that the checker enforces
 

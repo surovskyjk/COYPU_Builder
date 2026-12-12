@@ -793,6 +793,35 @@ def apply_vertical(
     return EditResult(trial, EditSpan(design.id, (lo, hi), (lo, hi), 0.0), evaluation)
 
 
+def apply_vertical_count(
+    design: AlignmentDesign,
+    vpis: tuple[VPI, ...],
+    left: int,
+    right: int,
+    base: Evaluation | None = None,
+) -> EditResult:
+    """A VPI inserted or deleted between VPI `left` and VPI `right` (old indices; both kept). The grades
+    between them change, and with them the curves at both, so the span runs from `left`'s curve start to
+    `right`'s curve end, each on the wider of its old and new half-length; the ends rule applies when `left`
+    is the first VPI or `right` the last (ADR 0015 §6). The horizontal is unchanged."""
+    old = base if base is not None else evaluate_full(design)
+    trial = replace(design, vpis=tuple(vpis))
+    evaluation = _finish(trial, old.horizontal)
+    old_halves = old.alignment.vertical.curve_half_lengths()
+    new_halves = evaluation.alignment.vertical.curve_half_lengths()
+    old_st = [v.station for v in design.vpis]
+    n = len(old_st)
+    right_new = right + (len(trial.vpis) - n)
+    lo = old_st[left] - max(old_halves[left], new_halves[left])
+    hi = old_st[right] + max(old_halves[right], new_halves[right_new])
+    first = (old_st[0], old_st[0]) if left == 0 else None
+    last = (old_st[-1], old_st[-1]) if right == n - 1 else None
+    lo, hi = _extend_to_ends(lo, hi, first, last, old.alignment.station_start, old.alignment.station_end)
+    lo = max(lo, old.alignment.station_start)
+    hi = min(hi, old.alignment.station_end)
+    return EditResult(trial, EditSpan(design.id, (lo, hi), (lo, hi), 0.0), evaluation)
+
+
 def apply_vertical_radius(
     design: AlignmentDesign,
     vpis: tuple[VPI, ...],

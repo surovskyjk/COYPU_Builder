@@ -1,4 +1,4 @@
-# 12. Historie, varianty a stavební etapy
+# 14. Historie, varianty a stavební etapy
 
 [Obsah](index.md) · [English](../en/14-history-and-variants.md)
 
@@ -117,4 +117,5 @@ Každá akce je jedna změna v historii.
 
 ---
 
-Předchozí: [Začátek návrhu](13-starting-a-design.md) · [Obsah](index.md)
+Předchozí: [Začátek návrhu](13-starting-a-design.md) · [Obsah](index.md) · Další: [Editor podélného profilu a
+půdorysný pohled](15-profile-and-plan-view.md)

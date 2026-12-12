@@ -1,0 +1,174 @@
+class_name PlanViewMode
+extends CameraRig
+## The plan view (T-175): an orthographic camera looking straight down, north up by default, its rotation locked to steps of 90°.
+## The middle button, or Space with the left button, pans; the wheel zooms about the pointer. It is a [CameraRig] the [CameraManager]
+## holds as [constant CameraManager.Mode.PLAN], so the terrain, the imagery and the context render as in 3D, and T-174's handles pick
+## through its camera unchanged.
+##
+## Its arithmetic is the camera's own: a pixel of the view is [method metres_per_pixel] metres of the ground, the same across the whole
+## view, so a pan moves the centre by the pointer's motion times that, and a zoom keeps the ground point under the pointer still.
+
+const MIN_SIZE_M := 20.0
+const MAX_SIZE_M := 30000.0
+const DEFAULT_SIZE_M := 1500.0
+const ZOOM_STEP_FACTOR := 0.9
+## The camera stands this far above the ground it looks at, at least: above any terrain of the view, inside the far plane.
+const MIN_ALTITUDE_M := 400.0
+const MAX_ALTITUDE_M := 15000.0
+const FALLBACK_VIEW_PX := Vector2(1600.0, 900.0)
+
+var _centre := Vector3.ZERO
+var _size := DEFAULT_SIZE_M
+var _quarter := 0
+var _panning := false
+var _table: AlignmentTable
+
+
+func _init() -> void:
+	super()
+	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	_camera.size = _size
+	_camera.keep_aspect = Camera3D.KEEP_HEIGHT
+
+
+func bind_corridor(_corridor: TrackCorridor, table: AlignmentTable) -> void:
+	_table = table
+	if table != null and table.row_count() > 0:
+		focus_station(table.station_start())
+
+
+func update_table(table: AlignmentTable) -> void:
+	_table = table
+
+
+func focus_station(s: float) -> void:
+	if _table == null or _table.row_count() == 0:
+		return
+	_centre = _table.position_at(s)
+
+
+## The camera manager hands over the focus of the mode it leaves (T-175: plan and 3D keep the same place), as a point in world axes.
+func take_focus(point: Vector3) -> void:
+	_centre = point
+
+
+func focus_point() -> Vector3:
+	return _centre
+
+
+## The ground point at the view's centre.
+func centre() -> Vector3:
+	return _centre
+
+
+func set_centre(point: Vector3) -> void:
+	_centre = point
+
+
+## The height of the view in metres of ground: the orthographic camera's size.
+func view_size() -> float:
+	return _size
+
+
+func set_view_size(metres: float) -> void:
+	_size = clampf(metres, MIN_SIZE_M, MAX_SIZE_M)
+
+
+## How many quarter turns the view is rotated clockwise from north up: 0 to 3.
+func quarter() -> int:
+	return _quarter
+
+
+## Rotates the view by `steps` quarter turns (positive clockwise: east comes to the top after one).
+func rotate_quarter(steps: int) -> void:
+	_quarter = posmod(_quarter + steps, 4)
+
+
+func set_north_up() -> void:
+	_quarter = 0
+
+
+## The direction on the ground that points up the view: north (−Z) at quarter 0, then east, south and west.
+func screen_up() -> Vector3:
+	var directions := [Vector3(0.0, 0.0, -1.0), Vector3(1.0, 0.0, 0.0), Vector3(0.0, 0.0, 1.0), Vector3(-1.0, 0.0, 0.0)]
+	return directions[_quarter]
+
+
+## The direction on the ground that points right across the view.
+func screen_right() -> Vector3:
+	var up := screen_up()
+	return Vector3(-up.z, 0.0, up.x)
+
+
+## Metres of ground per pixel of the view: the size over the view's height.
+func metres_per_pixel() -> float:
+	return _size / _view_px().y
+
+
+func _view_px() -> Vector2:
+	if _camera.is_inside_tree():
+		var viewport := _camera.get_viewport()
+		if viewport != null:
+			var rect := viewport.get_visible_rect().size
+			if rect.y > 0.0:
+				return rect
+	return FALLBACK_VIEW_PX
+
+
+func update(_delta: float) -> void:
+	var altitude := clampf(_size, MIN_ALTITUDE_M, MAX_ALTITUDE_M)
+	var up := screen_up()
+	var right := screen_right()
+	var back := Vector3.UP
+	var origin := Vector3(_centre.x, _centre.y + altitude, _centre.z)
+	_camera.size = _size
+	if _camera.is_inside_tree():
+		_camera.global_transform = Transform3D(Basis(right, up, back), origin)
+	else:
+		_camera.transform = Transform3D(Basis(right, up, back), origin)
+
+
+func activated() -> void:
+	_panning = false
+
+
+## The middle button, or the left button while Space is held, pans; the wheel zooms about the pointer. The left button alone is left
+## to the handles and the selection: the plan view does not rotate freely.
+func handle_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		var button := event as InputEventMouseButton
+		if button.button_index == MOUSE_BUTTON_MIDDLE or (button.button_index == MOUSE_BUTTON_LEFT and (_panning or Input.is_key_pressed(KEY_SPACE))):
+			_panning = button.pressed
+		elif button.pressed and button.button_index == MOUSE_BUTTON_WHEEL_UP:
+			zoom_about(button.position, ZOOM_STEP_FACTOR)
+		elif button.pressed and button.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			zoom_about(button.position, 1.0 / ZOOM_STEP_FACTOR)
+	elif event is InputEventMouseMotion and _panning:
+		pan_by((event as InputEventMouseMotion).relative)
+
+
+## Moves the view with the pointer's motion of `pixels`: the ground under the pointer follows it.
+func pan_by(pixels: Vector2) -> void:
+	var mpp := metres_per_pixel()
+	_centre += -screen_right() * pixels.x * mpp + screen_up() * pixels.y * mpp
+
+
+## Zooms by `factor` (below 1 zooms in) about the view pixel `at`: the ground point under it stays under it.
+func zoom_about(at: Vector2, factor: float) -> void:
+	var before := _size
+	var offset := ground_offset(at)
+	set_view_size(_size * factor)
+	var applied := _size / before
+	_centre += offset * (1.0 - applied)
+
+
+## The ground offset from the view's centre of the view pixel `at`, at the current size.
+func ground_offset(at: Vector2) -> Vector3:
+	var view := _view_px()
+	var mpp := metres_per_pixel()
+	var d := at - view * 0.5
+	return screen_right() * d.x * mpp - screen_up() * d.y * mpp
+
+
+func is_panning() -> bool:
+	return _panning
