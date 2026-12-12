@@ -2542,7 +2542,7 @@ msgstr ""
 msgid "Stop"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1418 client/addons/coypu_shell/ui/shell/project_files.gd:903 client/tests/integration/test_job_cancel_live.gd:98 client/tests/integration/test_job_cancel_live.gd:175 client/tests/unit/test_file_workflow.gd:1425 client/tests/unit/test_import_dialog.gd:2719 client/tests/unit/test_import_dialog.gd:2786
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1418 client/addons/coypu_shell/ui/shell/project_files.gd:903 client/tests/integration/test_job_cancel_live.gd:107 client/tests/integration/test_job_cancel_live.gd:207 client/tests/unit/test_file_workflow.gd:1425 client/tests/unit/test_import_dialog.gd:2719 client/tests/unit/test_import_dialog.gd:2786
 msgid "Stopping…"
 msgstr ""
 

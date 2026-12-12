@@ -5,7 +5,9 @@ again."""
 
 from __future__ import annotations
 
+import functools
 import logging
+import math
 import multiprocessing
 import os
 import subprocess
@@ -24,6 +26,14 @@ from coypu_protocol.discovery import pid_alive
 # the first figure-eight batch sent to a fresh worker; the worker starts on first use, so the first call is
 # slow
 SMALL_S = 5.0
+WALK_VERTICES = 20000
+# the most walks a slow batch may hold; past it the machine repairs too fast for the batch, and the test skips
+MAX_WALKS = 160
+# a slow batch's expected worker time, as a multiple of the wait it must outlast
+SLOW_FACTOR = 4.0
+# what a batch that a test cancels or kills must outlast: the test's waits of 0.2 to 0.5 s, and the start of
+# the batch
+HELD_S = 1.0
 
 
 def _figure_eight(vertices: int) -> shapely.Polygon:
@@ -41,6 +51,40 @@ def _random_walk(vertices: int, seed: int) -> shapely.Polygon:
     ring = np.cumsum(steps, axis=0)
     ring = np.vstack([ring, ring[:1]])
     return shapely.Polygon(ring)
+
+
+@functools.cache
+def _walk_seconds() -> float:
+    """The repair time of one walk on this machine, measured in this process, which runs the worker's GEOS:
+    the shorter of two, so a busy moment does not make the batches short."""
+    times = []
+    for seed in range(2):
+        walk = _random_walk(WALK_VERTICES, seed)
+        started = time.perf_counter()
+        shapely.make_valid(walk, method="structure")
+        times.append(time.perf_counter() - started)
+    return min(times)
+
+
+def _slow_count(outlast_s: float) -> int:
+    """How many walks the worker takes at least `SLOW_FACTOR` times `outlast_s` to repair, from the measured
+    time of one walk, so a batch of them outlasts that wait on any machine. Skips when `MAX_WALKS` are not
+    enough."""
+    each = _walk_seconds()
+    wanted = SLOW_FACTOR * outlast_s
+    count = max(4, math.ceil(wanted / each))
+    if count > MAX_WALKS:
+        pytest.skip(
+            f"one walk of {WALK_VERTICES} vertices repairs in {each * 1000:.0f} ms here, so {MAX_WALKS} "
+            f"walks take under {wanted:.0f} s: no batch of them is sure to outlast {outlast_s} s"
+        )
+    print(f"repair worker: one walk {each * 1000:.0f} ms, {count} walks, expected {count * each:.1f} s")
+    return count
+
+
+def _slow_walks(outlast_s: float) -> list[shapely.Polygon]:
+    """A batch that outlasts `outlast_s` in the worker on any machine (see `_slow_count`)."""
+    return [_random_walk(WALK_VERTICES, seed) for seed in range(_slow_count(outlast_s))]
 
 
 def _worker_process():
@@ -81,7 +125,7 @@ def test_a_cancel_during_a_batch_returns_none_at_once():
     # this test times
     assert repair.repair_polygons([_figure_eight(2000)], timeout_s=SMALL_S) is not None
     token = CancelToken(label="the mesh bake")
-    polygons = [_random_walk(20000, seed) for seed in range(4)]
+    polygons = _slow_walks(HELD_S)
     outcome: list[object] = []
 
     def run() -> None:
@@ -104,7 +148,7 @@ def test_a_worker_killed_mid_batch_is_started_again_for_the_next_batch():
     worker = _worker_process()
     assert worker is not None
     outcome: list[object] = []
-    slow = [_random_walk(20000, seed) for seed in range(4)]
+    slow = _slow_walks(HELD_S)
 
     def run() -> None:
         outcome.append(repair.repair_polygons(slow, method="structure", timeout_s=60.0))
@@ -163,7 +207,7 @@ def test_a_dropped_batch_gives_none_and_a_warning_that_counts_the_polygons(monke
 def test_a_cancel_while_another_threads_batch_holds_the_worker_returns_at_once():
     assert repair.repair_polygons([_figure_eight(2000)], timeout_s=SMALL_S) is not None  # starts the worker
     slow_token = CancelToken(label="the first batch")
-    slow = [_random_walk(20000, seed) for seed in range(4)]
+    slow = _slow_walks(HELD_S)
     first = threading.Thread(target=lambda: repair.repair_polygons(slow, slow_token, timeout_s=60.0))
     first.start()
     time.sleep(0.2)  # the first batch holds the lock, and runs
@@ -198,7 +242,9 @@ def test_a_cancel_during_the_workers_start_up_returns_at_once():
 
     thread = threading.Thread(target=run)
     thread.start()
-    time.sleep(0.1)
+    deadline = time.monotonic() + 5.0
+    while repair.worker_pid() is None and time.monotonic() < deadline:
+        time.sleep(0.002)  # the cancel comes once the child is started, not after a guess at its start-up
     assert repair.worker_pid() is not None  # the child is started, and not yet ready
     cancelled_at = time.monotonic()
     token.cancel()
@@ -212,8 +258,12 @@ def test_a_cancel_during_the_workers_start_up_returns_at_once():
 def test_the_worker_ends_when_the_backend_that_started_it_is_killed():
     # a backend killed without cleanup (no atexit) leaves its worker in a long repair; the worker's watch
     # ends it
+    walks = _slow_count(HELD_S)
     parent = subprocess.Popen(
-        [sys.executable, "-c", _KILLED_PARENT], stdout=subprocess.PIPE, text=True, stderr=subprocess.DEVNULL
+        [sys.executable, "-c", _KILLED_PARENT, str(WALK_VERTICES), str(walks)],
+        stdout=subprocess.PIPE,
+        text=True,
+        stderr=subprocess.DEVNULL,
     )
     worker = None
     try:
@@ -235,6 +285,8 @@ def test_the_worker_ends_when_the_backend_that_started_it_is_killed():
 
 
 _KILLED_PARENT = """
+import sys
+
 import numpy as np
 import shapely
 from coypu_io_mesh import repair
@@ -250,7 +302,8 @@ t = np.linspace(0.0, 2.0 * np.pi, 2000, endpoint=False)
 small = shapely.Polygon(np.column_stack([100.0 * np.sin(t), 100.0 * np.sin(t) * np.cos(t)]))
 repair.repair_polygons([small], timeout_s=30.0)
 print(repair.worker_pid(), flush=True)
-repair.repair_polygons([walk(20000, seed) for seed in range(12)], timeout_s=60.0)  # about 12 s in the worker
+vertices, count = int(sys.argv[1]), int(sys.argv[2])
+repair.repair_polygons([walk(vertices, seed) for seed in range(count)], timeout_s=60.0)  # outlasts the wait
 """
 
 
@@ -297,21 +350,39 @@ def test_a_figure_eight_building_is_repaired_the_same_on_the_thread_path_and_the
             assert np.array_equal(ring, other)
 
 
-def test_a_batch_over_the_default_timeout_is_dropped_within_it_and_the_next_batch_restarts_the_worker(caplog):
-    # the default: no `timeout_s`, so the batch reads `BATCH_TIMEOUT_S` (T-163 contract 4); twelve walks take
-    # about 12 s in the worker, far past it. A timeout scaled up would keep the batch, and so fail here
+def test_a_batch_over_the_default_timeout_is_dropped_within_it_and_the_next_batch_restarts_the_worker(
+    caplog, monkeypatch
+):
+    # the default: no `timeout_s`, so the batch reads `BATCH_TIMEOUT_S` (T-163 contract 4); the walks take
+    # the worker SLOW_FACTOR times that on this machine, as measured. A timeout scaled up would keep the
+    # batch, and so fail here
     assert repair.BATCH_TIMEOUT_S == 5.0
     assert (
         repair.repair_polygons([_figure_eight(2000)], timeout_s=SMALL_S) is not None
     )  # the start-up, not timed
-    slow = [_random_walk(20000, seed) for seed in range(12)]
+    slow = _slow_walks(repair.BATCH_TIMEOUT_S)
+    real = repair.repair_polygons
+    batch: list[float] = []
+
+    def timed(geometries, token=None, **kwargs):
+        # the batch's own clock: the validity checks before it, in this process, grow with the batch
+        started = time.monotonic()
+        try:
+            return real(geometries, token, **kwargs)
+        finally:
+            batch.append(time.monotonic() - started)
+
+    monkeypatch.setattr(repair, "repair_polygons", timed)
     started = time.monotonic()
     with caplog.at_level(logging.WARNING, logger="coypu_io_mesh.repair"):
         results = repair.make_valid_polygons(slow, cap=100, method="structure")
     elapsed = time.monotonic() - started
+    monkeypatch.undo()
+    print(f"repair worker: the batch was dropped after {batch[0]:.2f} s ({elapsed:.2f} s with its checks)")
     assert results == [None] * len(slow)
-    assert elapsed < repair.BATCH_TIMEOUT_S + 0.5
-    assert any("12 invalid polygon(s)" in record.getMessage() for record in caplog.records)
+    assert len(batch) == 1
+    assert batch[0] < repair.BATCH_TIMEOUT_S + 0.5
+    assert any(f"{len(slow)} invalid polygon(s)" in record.getMessage() for record in caplog.records)
     starts = repair._WORKER.starts
     result = repair.repair_polygons([_figure_eight(2000)], timeout_s=SMALL_S)
     assert result is not None and result[0] is not None and result[0].is_valid
