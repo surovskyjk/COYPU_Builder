@@ -27,6 +27,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import ezdxf
 import msgspec
 import numpy as np
 import pytest
@@ -47,6 +48,7 @@ from fixtures.synthetic.project_wire import FIXTURES, LAS_BOX, _write_las
 from fixtures.synthetic.terrain import sample_irregular
 from test_context_changes import _three_houses
 from test_document_edits import Wire
+from test_dxf_basemap import write_drawing
 from test_imagery import write_bands
 from test_payload_codec import assert_same_payload
 from test_project_sources import _write_tif, isolated_providers  # noqa: F401 (autouse: a private cache)
@@ -338,6 +340,48 @@ async def test_three_terrain_sources_give_the_same_stack_from_products_as_from_a
         await wire.ok("import.run", _file_params(path, kind))
     target = await _saved(wire, tmp_path / "terrain.coypub")
     await _assert_open_from_products_is_a_reread(wire, target, monkeypatch, parses, context=False)
+
+
+def _dxf_survey(tmp_path: Path) -> Path:
+    """A DXF survey of 400 points on a plane, in Křovák negative tokens (T-183 Part B)."""
+    doc = ezdxf.new("R2013")
+    doc.header["$INSUNITS"] = 6
+    msp = doc.modelspace()
+    for i in range(20):
+        for j in range(20):
+            e, n = -746_900.0 + 10.0 * i, -1_024_400.0 + 10.0 * j
+            msp.add_point((e, n, 200.0 + 0.01 * i - 0.02 * j), dxfattribs={"layer": "SURVEY"})
+    path = tmp_path / "survey.dxf"
+    doc.saveas(path)
+    return path
+
+
+async def test_a_dxf_survey_opens_from_its_products_as_a_forced_reread_opens_it(
+    tmp_path, monkeypatch, parses
+):
+    """T-183 under T-181: a survey read as terrain keeps its points as products, so a project holding it opens
+    without parsing the DXF again."""
+    wire = await _new()
+    imported = await wire.ok("import.run", _file_params(_dxf_survey(tmp_path), "terrain", format_id="dxf"))
+    entry = wire.project.sources[imported["source_id"]]
+    assert entry.reading is not None and entry.reading.products, "the import keeps its parse's products"
+    target = await _saved(wire, tmp_path / "survey.coypub")
+    await _assert_open_from_products_is_a_reread(wire, target, monkeypatch, parses, context=False)
+
+
+async def test_a_dxf_base_map_keeps_no_products_and_is_read_again_on_open_without_a_warning(tmp_path, parses):
+    """The product codec has no layout for a base map's lines and texts, so a base map keeps no reading and
+    its DXF is parsed on each open, as before T-181, without the read-again sentence."""
+    wire = await _new()
+    path = tmp_path / "map.dxf"
+    write_drawing(path, [((-746_900.0, -1_024_400.0, 0.0), (-746_800.0, -1_024_300.0, 0.0))])
+    imported = await wire.ok("import.run", _file_params(path, "basemap"))
+    assert wire.project.sources[imported["source_id"]].reading is None
+    target = await _saved(wire, tmp_path / "map.coypub")
+    parses.clear()
+    loaded, opened = await _open(target, "loaded.coypub")
+    assert parses == ["run_import"] and opened["warnings"] == []
+    _assert_same_payloads(_payloads_of(loaded), _payloads_of(wire))
 
 
 async def test_a_project_saved_after_an_open_from_products_opens_from_them_again(tmp_path, parses):

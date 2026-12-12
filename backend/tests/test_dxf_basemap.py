@@ -218,9 +218,9 @@ def test_hidden_layers_are_part_of_the_saved_settings_and_come_back_on_read():
     """A source's settings are the record a save writes (`coypub` encodes the dataset with them), so the
     hidden layers survive the round trip the reopen makes."""
     settings = ImportSettings(horizontal_crs=UTM, hidden_layers=("ROADS", "WATER"))
-    encoded, blobs = codec.encode(settings, prefix="s/")
+    encoded, blobs = codec.encode(settings)
     assert codec.decode(ImportSettings, encoded, blobs).hidden_layers == ("ROADS", "WATER")
-    unset, _ = codec.encode(ImportSettings(horizontal_crs=UTM), prefix="s/")
+    unset, _ = codec.encode(ImportSettings(horizontal_crs=UTM))
     assert codec.decode(ImportSettings, unset, {}).hidden_layers == ()
 
 

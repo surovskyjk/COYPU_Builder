@@ -24,6 +24,7 @@ from __future__ import annotations
 import hashlib
 import math
 import re
+import threading
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
@@ -56,6 +57,7 @@ MAX_POINTS = 2_000_000
 MAX_TEXTS = 200_000
 MAX_NESTING = 16  # the deepest a block may be nested in another; the top-level entities are level 0
 CHECK_EVERY = 10_000  # entities between two checks of the parse's token
+LOAD_POLL_S = 0.05  # how often the wait for ezdxf's load of a drawing looks at the parse's token
 DWG_REFUSAL = "This is a DWG drawing. Save it as DXF in your CAD application, then import the DXF."
 DWG_SIGNATURE = re.compile(rb"AC10\d\d")
 # The binary DXF format's own file header, which the reader must match to detect a binary file.
@@ -112,9 +114,10 @@ def check_size(path: Path) -> None:
         raise ValueError(f"'{Path(path).name}' is {size} bytes, more than the limit of {MAX_DXF_BYTES} bytes")
 
 
-def load_drawing(path: Path, messages: list[str]) -> Any:
+def load_drawing(path: Path, messages: list[str], token: CancelToken | None = None) -> Any:
     """The drawing of `path`, recovered by `ezdxf`. A DWG file is refused by name; repairs are added to
-    `messages`. Raises `ValueError` for a file that is not a readable DXF."""
+    `messages`. Raises `ValueError` for a file that is not a readable DXF. With a `token`, a cancel or its
+    deadline ends the load at once (`_load_on`)."""
     name = Path(path).name
     check_size(path)
     with open(path, "rb") as stream:
@@ -124,12 +127,38 @@ def load_drawing(path: Path, messages: list[str]) -> Any:
     ezdxf_module()  # raises GisExtraMissing when the package is not installed
     if in_parse_scope():
         # the inspect and the read of one import parse the file once: the parse is kept by its content
-        drawing, repairs = parsed_once(("dxf", content_digest(path)), lambda: _recover(path, name))
+        drawing, repairs = parsed_once(
+            ("dxf", content_digest(path)), lambda: _load_on(token, lambda: _recover(path, name))
+        )
     else:
-        drawing, repairs = _recover(path, name)
+        drawing, repairs = _load_on(token, lambda: _recover(path, name))
     if repairs:
         messages.append(f"{name}: {repairs} repair(s) were made while the damaged drawing was recovered")
     return drawing
+
+
+def _load_on(token: CancelToken | None, load: Callable[[], Any]) -> Any:
+    """`load()`, waited for on `token` (T-163 Part B): `ezdxf` reads a drawing in one call that nothing can
+    interrupt, so the call runs on a worker thread and a cancel or the token's deadline ends the wait within
+    `LOAD_POLL_S`; the thread's drawing is then dropped when it ends. Without a token, `load()` here."""
+    if token is None:
+        return load()
+    box: dict[str, Any] = {}
+
+    def work() -> None:
+        try:
+            box["value"] = load()
+        except BaseException as exc:  # handed to the waiting thread, which raises it
+            box["error"] = exc
+
+    worker = threading.Thread(target=work, name="dxf-load", daemon=True)
+    worker.start()
+    while worker.is_alive():
+        if token.wait(LOAD_POLL_S):
+            check_deadline(token)
+    if "error" in box:
+        raise box["error"]
+    return box["value"]
 
 
 def _recover(path: Path, name: str) -> tuple[Any, int]:
@@ -783,6 +812,9 @@ class DxfReader:
     by default, a survey (terrain) when the import is a terrain import."""
 
     format_id = FORMAT_ID
+    # what this reader makes of a file; bump it when that changes (T-181). A survey keeps its terrain
+    # points as products; a base map keeps none, as the product codec has no layout for its types
+    READING_VERSION = 1
     kinds = frozenset({SourceKind.BASEMAP, SourceKind.TERRAIN})
     suffixes = SUFFIXES
     native_order = "EN"
@@ -798,8 +830,8 @@ class DxfReader:
 
     def inspect(self, path: Path) -> InspectReport:
         messages: list[str] = []
-        drawing = load_drawing(path, messages)
         name = Path(path).name
+        drawing = load_drawing(path, messages, default_token(name))
         scale = drawing_scale(drawing, None, messages, name)
         msp = drawing.modelspace()
         counts: Counter[str] = Counter(entity.dxftype() for entity in msp)
@@ -841,7 +873,7 @@ def read_basemap(
     """The base map of a drawing: one record per primitive, and one per layer for its colour."""
     token = default_token(Path(path).name)
     messages: list[str] = []
-    drawing = load_drawing(path, messages)
+    drawing = load_drawing(path, messages, token)
     name = Path(path).name
     scale = drawing_scale(drawing, settings.drawing_unit_m, messages, name)
     collector = BaseMapCollector(clip_polygon)

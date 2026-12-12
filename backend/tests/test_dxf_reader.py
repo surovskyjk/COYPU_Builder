@@ -10,6 +10,7 @@ has no sign rule, so a drawing's coordinates are its project coordinates; the KÅ
 from __future__ import annotations
 
 import math
+import threading
 import time
 from pathlib import Path
 
@@ -305,6 +306,30 @@ def test_a_cancel_during_the_walk_is_honoured_within_a_second(monkeypatch, tmp_p
         or "Cancelled" in type(caught.value).__name__
         or "cancel" in str(caught.value)
     )
+
+
+def test_a_cancel_while_ezdxf_loads_the_drawing_is_honoured_within_a_second(monkeypatch):
+    """T-163 Part B: ezdxf reads a drawing in one call, so the reader waits for it on its token; a cancel ends
+    the wait at once although the load itself runs on."""
+    token = CancelToken(None, "basic.dxf")
+    monkeypatch.setattr(dxf_module, "default_token", lambda name: token)
+    release = threading.Event()
+    original = dxf_module._recover
+
+    def slow_recover(path, name):
+        release.wait(30.0)
+        return original(path, name)
+
+    monkeypatch.setattr(dxf_module, "_recover", slow_recover)
+    threading.Timer(0.2, token.cancel).start()
+    try:
+        start = time.monotonic()
+        with pytest.raises(Exception) as caught:
+            read(FIXTURES / "basic.dxf")
+        assert time.monotonic() - start < 1.0
+    finally:
+        release.set()
+    assert "cancelled" in str(caught.value)
 
 
 def _write_lines(path: Path, count: int) -> None:

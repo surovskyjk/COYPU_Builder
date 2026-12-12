@@ -30,7 +30,7 @@ const STEP_RESULT := 5
 
 const ORDER_CHOICES: Array[String] = ["auto", "EN", "NE"]
 ## The DXF height modes (T-183, Part C): null is the default rule of the backend, and the rest are `ImportSettings.height_mode`.
-const HEIGHT_MODE_CHOICES: Array = [null, "file", "drape", "flat"]
+const HEIGHT_MODE_CHOICES := [null, "file", "drape", "flat"]
 const CLIP_CORRIDOR := 0
 const CLIP_BBOX := 1
 const CLIP_NONE := 2
@@ -2001,8 +2001,9 @@ func _on_drawing_unit_changed(value: float) -> void:
 func _on_height_mode_selected(index: int) -> void:
 	if _populating:
 		return
-	_settings["height_mode"] = HEIGHT_MODE_CHOICES[index]
-	_flat_row.visible = HEIGHT_MODE_CHOICES[index] == "flat"
+	var mode: Variant = HEIGHT_MODE_CHOICES[index]
+	_settings["height_mode"] = mode
+	_flat_row.visible = mode == "flat"
 
 
 func _on_flat_height_changed(value: float) -> void:

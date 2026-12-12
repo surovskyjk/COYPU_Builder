@@ -690,6 +690,39 @@ async def test_a_triple_track_follows_one_reference_edit_in_one_command(server_u
         assert await _saved_rows(client, path) == before
 
 
+async def test_inserting_and_deleting_a_reference_vpi_regenerates_the_derived_profile_in_one_command(
+    server_url, tmp_path
+):
+    """T-175's VPI insert and delete are reference edits like the others: the derived track takes the new VPI
+    count in the same command, its profile is the one derived from the new reference, and undo restores
+    both."""
+    path = tmp_path / "vpi_count.coypub"
+    async with _opened(server_url, path) as client:
+        reference, derived = await _pair(client)
+        before = await _saved_rows(client, path)
+        vpi = {"station": 2500.0, "height": 209.0}
+        edit = {"kind": "insert_vpi", "index": 2, "vpi": vpi}
+        reply = await client.ok("i", "design.edit", {"design_id": reference, "edit": edit})
+        assert [span["alignment_id"] for span in reply["spans"]] == [reference, derived]
+        await _saved_rows(client, path)
+        inserted = _designs(path)
+        assert len(inserted[reference].design.vpis) == 5
+        expected = derive_parallel(inserted[reference].design, SpacingRule(D, WIDENING), LEFT)
+        assert inserted[derived].design.vpis == expected.vpis
+        assert inserted[derived].design.vpis[2].height == 209.0
+        edit = {"kind": "delete_vpi", "index": 2}
+        reply = await client.ok("d", "design.edit", {"design_id": reference, "edit": edit})
+        assert [span["alignment_id"] for span in reply["spans"]] == [reference, derived]
+        await _saved_rows(client, path)
+        deleted = _designs(path)
+        assert len(deleted[derived].design.vpis) == 4
+        expected = derive_parallel(deleted[reference].design, SpacingRule(D, WIDENING), LEFT)
+        assert deleted[derived].design.vpis == expected.vpis
+        await client.ok("u1", "history.undo")
+        await client.ok("u2", "history.undo")
+        assert await _saved_rows(client, path) == before
+
+
 async def test_the_station_cross_reference_is_served(server_url, tmp_path):
     path = tmp_path / "xref.coypub"
     async with _opened(server_url, path) as client:

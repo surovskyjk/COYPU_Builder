@@ -27,7 +27,6 @@ const ROW_SOURCE := &"source"
 const BASEMAP_GROUP_ID := "basemap"
 ## A DXF layer of a base-map source (T-183, Part C): a child of its source row, with its eye and its DXF colour.
 const ROW_BASEMAP_LAYER := &"basemap_layer"
-const BASEMAP_LAYER_TOOLTIP := "Show or hide this DXF layer"
 ## The group ids, top to bottom. A group whose layer is not defined has no row. A group's id is also the kind of the sources it lists.
 ## The context kinds (T-155): their layers are defined by the context field, and their group has a row when the project holds a source
 ## of that kind.
@@ -777,14 +776,14 @@ func _add_basemap_layers(item: TreeItem, source_id: String, source: Dictionary) 
 		var layer_name := String(layer.get("name", ""))
 		var child := _tree.create_item(item)
 		var is_hidden := hidden.has(layer_name)
-		child.set_text(0, "%s · %s" % [layer_name, _feature_count_text(int(layer.get("count", 0)))])
+		child.set_text(0, tr("%s · %s") % [layer_name, _feature_count_text(int(layer.get("count", 0)))])
 		child.set_metadata(0, {"kind": ROW_BASEMAP_LAYER, "id": source_id, "layer": layer_name})
 		child.set_selectable(0, false)
 		# The name is in the theme's text colour, so it reads on either preset; the DXF colour is the swatch before it.
 		if is_hidden:
 			child.set_custom_color(0, _colour(&"dimmed"))
 		child.set_icon(0, _swatch(_dxf_colour(layer.get("colour"))))
-		_add_eye(child, not is_hidden, false, tr(BASEMAP_LAYER_TOOLTIP))
+		_add_eye(child, not is_hidden, false, tr("Show or hide this DXF layer"))
 
 
 ## A square swatch of `colour`, SWATCH_PX pixels, with a one-pixel border in the theme's outline colour. Cached per colour,

@@ -20,6 +20,7 @@ from websockets.asyncio.client import connect
 from coypu_io_gis import jobs
 from coypu_io_gis.providers import fetch
 from coypu_io_gis.sources import payload_codec as pc
+from coypu_io_gis.vector import dxf as dxf_module
 from coypu_kernel.cancel import Cancelled, CancelToken
 from coypu_protocol import PROTOCOL_VERSION
 from coypu_protocol.codec import decode_frame, encode_frame
@@ -33,11 +34,13 @@ from coypu_server.session import PROGRESS_INTERVAL_S, Job, JobRegistry
 from fixtures.synthetic.project_wire import FIXTURES, KRALUPY_COYPU
 from test_context_changes import _three_houses
 from test_document_edits import Wire
+from test_dxf_reader import _write_lines
 
 KRALUPY_XML = FIXTURES / "kralupy" / "kralupy_neratovice_092.xml"
 HELLO = {"client": "pytest", "client_version": "0"}
 PROBE = "coypu_io_gis.job_probes:sleep_and_report"
 CANCEL_WITHIN_S = 1.0
+DXF_CANCEL_LINES = 80_000  # a walk of seconds: a reader that never checks its token misses the budget
 
 
 @pytest.fixture
@@ -201,6 +204,48 @@ async def test_a_request_without_a_job_id_is_still_cancelled_by_its_connection_c
     async with asyncio.timeout(5):
         while _job_children():
             await asyncio.sleep(0.01)
+
+
+async def test_job_cancel_ends_a_dxf_import_while_it_walks_the_drawing_within_1_s_and_records_nothing(
+    server_url, monkeypatch, tmp_path
+):
+    """T-183 under T-163 Part B: the DXF reader's token is a child of the import job's, so a `job.cancel` sent
+    while the reader walks the drawing ends the import with `E_CANCELLED` within the budget, and the project,
+    its sources and its history are those of before. The walk waits for the cancel before it starts, so the
+    cancel always lands mid-parse."""
+    path = tmp_path / "many.dxf"
+    _write_lines(path, DXF_CANCEL_LINES)
+    walking = threading.Event()
+    original = dxf_module.Walker.run
+
+    def run_after_the_cancel(self, scale):
+        walking.set()
+        self.token.wait(10.0)
+        original(self, scale)
+
+    monkeypatch.setattr(dxf_module.Walker, "run", run_after_the_cancel)
+    settings = {"horizontal_crs": "EPSG:32633"}
+    body = {"settings": settings, "kind": "basemap", "path": str(path), "job_id": "dxf"}
+    async with connect(server_url) as ws:
+        await _ok(ws, "hello", "session.hello", HELLO)
+        await _ok(ws, "new", "project.new", {"crs": "EPSG:32633"})
+        before = [await _ok(ws, f"b-{m}", m) for m in ("project.get", "source.list", "history.list")]
+        await _send(ws, "run", "import.run", body)
+        async with asyncio.timeout(60):
+            while not walking.is_set():
+                await asyncio.sleep(0.01)
+        start = time.perf_counter()
+        await _send(ws, "cancel", "job.cancel", {"job_id": "dxf"})
+        cancel = await _reply(ws, "cancel")
+        run = await _reply(ws, "run")
+        replied_s = time.perf_counter() - start
+        after = [await _ok(ws, f"a-{m}", m) for m in ("project.get", "source.list", "history.list")]
+    assert cancel.type == "res" and cancel.result == {"cancelled": True}
+    assert (run.type, run.error.code) == ("err", ErrorCode.CANCELLED)
+    assert replied_s < CANCEL_WITHIN_S, f"the DXF import answered {replied_s:.2f} s after the cancel"
+    assert after == before
+    assert before[1]["sources"] == []
+    print(f"\nDXF cancel latency: reply {replied_s * 1000:.0f} ms")
 
 
 async def test_a_job_is_cancelled_while_it_waits_for_its_turn(

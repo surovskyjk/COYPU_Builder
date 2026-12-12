@@ -1380,14 +1380,16 @@ def stored_payloads(
     The reading must match the current reader, its reading version, the stored files' SHA-256, the options
     and the codec. Each product must be held, be the content its id names, and pass the codec's checks; the
     products must hold each of the source's objects once, and no other. `token` is checked between products,
-    and a cancel raises `Cancelled`. A source without a reading whose reader keeps none gives no reason: it
-    is read again as before T-181."""
+    and a cancel raises `Cancelled`. A source without a reading whose reader or kind keeps none (a base map,
+    T-183) gives no reason: it is read again as before T-181."""
     if reading is None:
         try:
             reader = reader_for(Path(dataset.name), format_id=dataset.format_id)
         except ValueError:
             return None, None
-        return None, None if reading_version(reader) is None else NO_READING
+        if reading_version(reader) is None or not _PRODUCT_TYPES.get(dataset.kind):
+            return None, None
+        return None, NO_READING
     try:
         record = json.loads(reading.text)
     except (TypeError, ValueError, RecursionError):

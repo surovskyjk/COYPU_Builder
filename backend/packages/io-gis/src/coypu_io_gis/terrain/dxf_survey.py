@@ -173,7 +173,7 @@ def read_survey(
     token = default_token(Path(path).name)
     messages: list[str] = []
     name = Path(path).name
-    drawing = load_drawing(path, messages)
+    drawing = load_drawing(path, messages, token)
     scale = drawing_scale(drawing, settings.drawing_unit_m, messages, name)
     collector = SurveyCollector(clip_polygon)
     survey = _Survey(drawing, settings, Batch(transform, collector.emit, token), token, messages)
