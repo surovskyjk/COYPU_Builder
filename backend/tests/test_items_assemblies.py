@@ -345,6 +345,10 @@ STARTER = {
     "tree_simple",
     "trolleybus_pole",
     "tram_pole_bracket",
+    "contact_wire",  # T-197: the items the example layout rules place
+    "platform_section",
+    "crossing_deck",
+    "barrier_arm",
 }
 
 

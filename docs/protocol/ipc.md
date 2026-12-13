@@ -2781,7 +2781,7 @@ The items and assemblies that can be placed (T-191): the project's own definitio
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
-Add an item (`coypu/item/1`) or an assembly (`coypu/assembly/1`) to the project from its text, kept by its SHA-256 in the project file, with every definition its parts name. A definition that does not load is refused with its key, line and column. One history entry.
+Add an item (`coypu/item/1`), an assembly (`coypu/assembly/1`) or a layout rule (`coypu/layout/1`, T-197) to the project from its text, kept by its SHA-256 in the project file, with every definition its parts name. A definition that does not load is refused with its key, line and column. One history entry.
 
 **Params**
 
@@ -2941,7 +2941,7 @@ Delete objects. Deleting a generated object suppresses its slot, so it stays del
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
-Make a generator and its objects: an `array` along a track (a constant spacing or a table by |R|; slots `array:<i>`) or a `scatter` in a polygon (seeded Poisson-disc; slots `scatter:<i>`, heights from the terrain, 0 without one). One history entry. An array follows its track through every design edit: its range is remapped through the span, it runs again, and its objects are matched by slot, keeping their ids and GUIDs.
+Make a generator and its objects: an `array` along a track (a constant spacing or a table by |R|; slots `array:<i>`) or a `scatter` in a polygon (seeded Poisson-disc; slots `scatter:<i>`, heights from the terrain, 0 without one), or a `rule` that runs a layout rule (T-197: catenary, platforms, trolleybus wires, level crossings) on the user's tracks, side and road against the active rule pack of the rule's mode, with semantic slot keys such as `mast@<design>:<k>`. One history entry. An array or a rule follows its tracks through every design edit: its ranges are remapped through the span, it runs again, and its objects are matched by slot, keeping their ids and GUIDs. A rule also runs again when the active pack of its mode changes. A rule whose pack lacks a limit is refused with `rule.limit_missing`.
 
 **Params**
 
@@ -2949,7 +2949,7 @@ Make a generator and its objects: an `array` along a track (a constant spacing o
 |---|---|---|
 | `kind` | `str` | required |
 | `ref` | `str` | required |
-| `spec` | `ArraySpecDTO | ScatterSpecDTO` | required |
+| `spec` | `ArraySpecDTO | ScatterSpecDTO | RuleSpecDTO` | required |
 | `parameters` | `dict[str, float]` | `{}` |
 | `name` | `str | None` | `None` |
 
@@ -2963,8 +2963,30 @@ Make a generator and its objects: an `array` along a track (a constant spacing o
 | `updated` | `int` | `0` |
 | `created` | `int` | `0` |
 | `deleted` | `int` | `0` |
+| `not_placed` | `tuple[NotPlacedDTO, ...]` | `()` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_BUSY`, `E_READ_ONLY`
+
+### `rule.list`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The layout rules (`coypu/layout/1`, T-197): the built-in examples and the project's own, each with its kind, mode, roles, parameters and the rule-pack limits it reads. A rule generator runs one (`generator.create` with `kind: rule`). `signals` is listed but not available yet: its run is refused with `rule.not_available`. `mode` and `kind` filter the list. Read-only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `mode` | `str | None` | `None` |
+| `kind` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `rules` | `tuple[RuleDTO, ...]` | `()` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`
 
 ### `generator.set`
 
@@ -2978,7 +3000,7 @@ Change a generator's parameters or spec and run it again: its objects are matche
 |---|---|---|
 | `id` | `str` | required |
 | `parameters` | `dict[str, float] | None` | `None` |
-| `spec` | `ArraySpecDTO | ScatterSpecDTO | None` | `None` |
+| `spec` | `ArraySpecDTO | ScatterSpecDTO | RuleSpecDTO | None` | `None` |
 
 **Result**
 
@@ -2990,6 +3012,7 @@ Change a generator's parameters or spec and run it again: its objects are matche
 | `updated` | `int` | `0` |
 | `created` | `int` | `0` |
 | `deleted` | `int` | `0` |
+| `not_placed` | `tuple[NotPlacedDTO, ...]` | `()` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_BUSY`, `E_READ_ONLY`
 

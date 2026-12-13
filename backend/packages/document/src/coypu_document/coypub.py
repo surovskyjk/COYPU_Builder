@@ -235,9 +235,10 @@ DOCUMENT_DEFINITION_KINDS = (
     frozenset({SECTION_DEFINITION_KIND, junction_rows.FAMILY_KIND}) | placement_rows.DEFINITION_KINDS
 )
 """The kinds of `definition` row the document holds and the commands record (ADR 0014 §4): the sections the
-designs use (T-179), the junction families the junctions name (T-187) and the items and assemblies the placed
-objects name (T-191). A template's row (T-176) and a rule pack's (T-189) are written outside the commands,
-once by their content, and read from the working copy; the document leaves them in the table untouched."""
+designs use (T-179), the junction families the junctions name (T-187), the items and assemblies the placed
+objects name (T-191) and the layout rules the rule generators name (T-197). A template's row (T-176) and a
+rule pack's (T-189) are written outside the commands, once by their content, and read from the working copy;
+the document leaves them in the table untouched."""
 MAX_DEFINITIONS = 1024
 MAX_DEFINITION_BYTES = 1024 * 1024  # the definition loader's own cap (`coypu_params.loader.MAX_BYTES`)
 
@@ -1991,9 +1992,10 @@ def _check_junction_rows(
 
 
 def _decode_definitions(conn: sqlite3.Connection, name: str) -> dict[str, DefinitionRecord]:
-    """The definitions of `DOCUMENT_DEFINITION_KINDS`: sections (T-179), junction families (T-187), items and
-    assemblies (T-191). A file holds at most `MAX_DEFINITIONS` rows of any kind, each at most 1 MiB, and each
-    row's digest must be the SHA-256 of its text, so a reopen sweeps and places exactly what was saved."""
+    """The definitions of `DOCUMENT_DEFINITION_KINDS`: sections (T-179), junction families (T-187), items,
+    assemblies (T-191) and layout rules (T-197). A file holds at most `MAX_DEFINITIONS` rows of any kind,
+    each at most 1 MiB, and each row's digest must be the SHA-256 of its text, so a reopen sweeps and places
+    exactly what was saved."""
     tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
     if "definition" not in tables:
         return {}

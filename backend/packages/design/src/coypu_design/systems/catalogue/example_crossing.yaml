@@ -1,0 +1,18 @@
+# An example layout rule shipped with COYPU Builder. Its values are round, plausible numbers made up for this
+# file: they are not taken from any standard or rule book. The rule pack of your own project governs the limits
+# the rule reads, so import it and make it the active pack before you rely on a layout.
+schema: coypu/layout/1
+name: example_crossing
+description: A deck where a road crosses the rail, and a barrier either side. An example, not a standard.
+kind: crossing
+mode: heavy_rail
+parameters:
+  road_width: 6 m
+  barrier_offset: 3 m
+places:
+  deck: crossing_deck
+  barrier: barrier_arm
+limits:
+  - crossing.barrier_distance_m
+licence: CC0-1.0
+attribution: COYPU Builder project

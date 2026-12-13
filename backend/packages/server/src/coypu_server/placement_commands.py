@@ -27,6 +27,7 @@ from coypu_design.placement import errors, follow, generators
 from coypu_design.placement.errors import PlacementError
 from coypu_design.placement.generators import ArraySpec, ScatterSpec, Slot, SpacingRow, Spec
 from coypu_design.placement.item import LRS, WORLD
+from coypu_design.systems.engine import RuleSpec
 from coypu_document import placement_rows
 from coypu_document.design_tables import DesignRow, status_after_edit
 from coypu_document.placement_rows import (
@@ -50,6 +51,14 @@ from coypu_server.session import ProjectState, Session
 NEW = "new"
 EDGE_TOLERANCE_M = 1e-6
 """How far a remapped array end may lie past its track's end and still be taken as the end."""
+
+
+def rule_generators():
+    """The rule generators (T-197), imported when first used: they build on this module."""
+    from coypu_server import rule_generators as module
+
+    return module
+
 
 # --- wire and domain ----------------------------------------------------------------------------------------
 
@@ -98,7 +107,10 @@ def spec_of(dto: wire.GeneratorSpecDTO) -> Spec:
     )
 
 
-def spec_dto(spec: Spec) -> wire.GeneratorSpecDTO:
+def spec_dto(spec: Spec | RuleSpec) -> wire.GeneratorSpecDTO:
+    if isinstance(spec, RuleSpec):
+        tracks = tuple(wire.RuleTrackDTO(t.design, t.s_from, t.s_to) for t in spec.tracks)
+        return wire.RuleSpecDTO(spec.rule, wire.RuleInputsDTO(tracks, spec.side, spec.road))
     if isinstance(spec, ArraySpec):
         spacing: Any = (
             float(spec.spacing)
@@ -285,7 +297,11 @@ def _check_parameters(project: ProjectState, placeable: Placeable, parameters: M
 def _catalogue_import(
     session: Session, project: ProjectState, req: wire.CatalogueImportParams
 ) -> CommandOutcome:
-    """An item or an assembly kept in the project by its hash, with every definition its parts name."""
+    """An item or an assembly kept in the project by its hash, with every definition its parts name; or a
+    layout rule (T-197)."""
+    if rule_generators().looks_like_layout(req.text):
+        rule_reply, rule_keys = rule_generators().import_rule(project, req.text)
+        return msgspec.to_builtins(rule_reply), frozenset(rule_keys)
     try:
         entry = catalogue.entry_of(req.text, "import")
     except PlacementError as exc:
@@ -614,6 +630,8 @@ def _run_reply(generator_id: str, project: ProjectState, counts: RunCounts) -> d
 @command("generator.create", GeneratorRequest, lambda req: f"Create {req.params.kind} of {req.params.ref}")
 def _generator_create(session: Session, project: ProjectState, req: GeneratorRequest) -> CommandOutcome:
     params: wire.GeneratorCreateParams = req.params
+    if isinstance(params.spec, wire.RuleSpecDTO):
+        return rule_generators().create(project, params)
     library = Library(project)
     placeable = library.placeable(params.ref)
     spec = spec_of(params.spec)
@@ -643,6 +661,8 @@ def _generator_create(session: Session, project: ProjectState, req: GeneratorReq
 def _generator_set(session: Session, project: ProjectState, req: GeneratorRequest) -> CommandOutcome:
     params: wire.GeneratorSetParams = req.params
     row, record = generator_row(project, params.id)
+    if isinstance(record.spec, RuleSpec) or isinstance(params.spec, wire.RuleSpecDTO):
+        return rule_generators().set_(project, row, record, params)
     library = Library(project)
     placeable = library.placeable(record.ref, dict(record.refs))
     spec = record.spec if params.spec is None else spec_of(params.spec)
@@ -677,10 +697,11 @@ def follow_spans(project: ProjectState, spans: Iterable[SpanChange]) -> set[RowK
     """Every object and array on an edited design, carried through the edit (ADR 0022 §6). Call it after the
     designs are stored: the arrays run on the new tracks."""
     keys: set[RowKey] = set()
-    for change in spans:
+    changes = tuple(spans)
+    for change in changes:
         span = follow.Span(change.alignment_id, change.before, change.delta)
         keys |= _follow_one(project, span)
-    return keys
+    return keys | rule_generators().follow_spans(project, changes)  # T-197: the rule generators run again
 
 
 def _clamped(spec: ArraySpec, start: float, end: float) -> ArraySpec:
@@ -754,4 +775,4 @@ def detach_design(project: ProjectState, design_id: str) -> set[RowKey]:
             if isinstance(record_g.spec, ArraySpec) and record_g.spec.alignment == design_id:
                 flagged_g = replace(record_g, flags=_flags(record_g.flags, errors.ALIGNMENT_MISSING, True))
                 keys |= _put(project, row, placement_rows.generator_text(flagged_g), edited=False)
-    return keys
+    return keys | rule_generators().detach_design(project, design_id)  # T-197

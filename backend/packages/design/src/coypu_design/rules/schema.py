@@ -45,6 +45,15 @@ LIMITS: Final[Mapping[str, tuple[Dimension, str]]] = {
     "cut_slope.max": (DIMENSIONLESS, RATIO),
     "drainage_gradient.min": (DIMENSIONLESS, "‰"),
     "clearance.min": (LENGTH, "m"),
+    # the optional groups the layout rules read (T-197); no check reads them yet
+    "catenary.stagger_m": (LENGTH, "m"),
+    "catenary.max_offset_m": (LENGTH, "m"),
+    "catenary.max_span_m": (LENGTH, "m"),
+    "catenary.min_span_m": (LENGTH, "m"),
+    "platform.edge_offset_m": (LENGTH, "m"),
+    "platform.height_above_rail_m": (LENGTH, "m"),
+    "signals.approach_distance_m": (LENGTH, "m"),
+    "crossing.barrier_distance_m": (LENGTH, "m"),
 }
 """Every limit name ADR 0021 lists that holds one value, its dimension and the unit `RulePack.limit` returns
 it in. A cant ramp's gradient in mm/m is a per-mil value. ADR 0021's `gauge.<name>` outlines are not

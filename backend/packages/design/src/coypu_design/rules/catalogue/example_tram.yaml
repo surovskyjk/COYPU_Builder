@@ -14,6 +14,15 @@ common:
   element_length.min_straight: 10 m
   track_spacing.min: 2.8 m
   track_spacing.max_search_m: 10 m
+  # the layout rules' groups (catenary, platform, signals, crossing): round example values
+  catenary.stagger_m: 0.2 m
+  catenary.max_offset_m: 0.4 m
+  catenary.max_span_m: 40 m
+  catenary.min_span_m: 10 m
+  platform.edge_offset_m: 1.4 m
+  platform.height_above_rail_m: 0.3 m
+  signals.approach_distance_m: 50 m
+  crossing.barrier_distance_m: 4 m
   x_min_speed_kmh: 15 km/h
 bands:
   - v_max_kmh: 40

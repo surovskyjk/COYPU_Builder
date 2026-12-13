@@ -110,6 +110,10 @@ project coordinates, no two closer than `min_distance_m`, the same for the same 
 `round(area_ha · density_per_ha)` points, or after thirty times that many tries when `min_distance_m` leaves no
 room for more. Each takes the terrain height and a yaw from the seed. Slot keys are `scatter:<i>`.
 
+`rule {rule, tracks: [[design, s_from, s_to]], side, road}` (T-197): a layout rule's run, its `ref` the
+rule's hash and `ref_kind` `layout`. Its objects each take their role's definition, and the generator's `refs`
+hold every definition they name. See `systems.md`.
+
 A run is matched to the generator's objects by slot key: a kept slot keeps its object, an updated one keeps
 its id, GUID and overrides, a new slot makes an object, and a slot that is gone deletes its object. A run
 with unchanged inputs writes nothing.
@@ -145,5 +149,6 @@ SHA-256 of the item hash and its SI parameter values, so the server meshes each 
 
 `coypu_design/placement/catalogue/*.yaml`: catenary_mast_h, foundation_block, cantilever_simple,
 insulator_simple, catenary_mast_assembly, signal_post, platform_edge_block, fence_panel, bollard, bench,
-tree_simple, trolleybus_pole and tram_pole_bracket. Each is original and procedural with round example values,
-`CC0-1.0`, attribution "COYPU Builder project".
+tree_simple, trolleybus_pole and tram_pole_bracket, and, for the example layout rules (T-197, `systems.md`),
+contact_wire, platform_section, crossing_deck and barrier_arm. Each is original and procedural with round
+example values, `CC0-1.0`, attribution "COYPU Builder project".

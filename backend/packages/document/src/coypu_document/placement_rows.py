@@ -10,8 +10,10 @@ definition its assembly names (`refs`, so a reopen resolves it from the project'
 no catalogue installed), and when a generator made it, the generator's id (also the row's `parent`), its slot
 key and its overrides. `flags` hold the keys of what is wrong with it, such as a station outside its track.
 
-A generator row holds its GUID, its kind (`array` or `scatter`), the item it places, its parameters, its spec,
-the slots its user deleted (`suppressed`) and its flags.
+A generator row holds its GUID, its kind (`array`, `scatter` or `rule`), the item it places, its parameters,
+its spec, the slots its user deleted (`suppressed`) and its flags. A rule generator (T-197) names its layout
+rule as its `ref`, and the item or assembly of each role, with their parts, in its `refs`; its objects each
+name their own definition.
 
 The rows are registered as the design table `placement`, so a variant copy, list, compare and delete sees
 them. A copy into another variant names the copies of its track and of its generator, which the variant copy
@@ -23,9 +25,11 @@ from __future__ import annotations
 import json
 import math
 from dataclasses import dataclass, replace
+from functools import lru_cache
 from typing import Any
 
 from coypu_design.placement.generators import ArraySpec, ScatterSpec, SpacingRow, Spec
+from coypu_design.systems.engine import RuleSpec, TrackRange
 from coypu_document import design_tables
 from coypu_document.design_tables import DesignRow, DesignTable
 from coypu_model.anchor import LrsAnchor, Placement, WorldAnchor
@@ -33,10 +37,12 @@ from coypu_model.anchor import LrsAnchor, Placement, WorldAnchor
 OBJECT_KIND = "object"
 GENERATOR_KIND = "generator"
 PLACEMENT_KINDS = frozenset({OBJECT_KIND, GENERATOR_KIND})
-DEFINITION_KINDS = frozenset({"item", "assembly"})
-"""The `definition` kinds the placed objects name (`coypu_design.placement.item.KIND`, `assembly.KIND`)."""
+DEFINITION_KINDS = frozenset({"item", "assembly", "layout"})
+"""The `definition` kinds the placed objects and generators name (`coypu_design.placement.item.KIND`,
+`assembly.KIND`, and the layout rule of a rule generator, `coypu_design.systems.layout.SCHEMA_KIND`)."""
 OVERRIDE_PARAMETERS = "parameters"
 OVERRIDE_PLACEMENT = "placement"
+RECORD_CACHE = 1 << 16
 
 
 class PlacementRowError(ValueError):
@@ -153,7 +159,10 @@ def object_text(record: ObjectRecord) -> str:
     )
 
 
+@lru_cache(maxsize=RECORD_CACHE)
 def object_of(text: str) -> ObjectRecord:
+    """The record of an object row's data. Records are frozen, so one decoded text is shared (T-197: a
+    rule's regeneration reads hundreds of rows per edit)."""
     try:
         value = json.loads(text)
     except ValueError as exc:
@@ -177,7 +186,18 @@ def object_of(text: str) -> ObjectRecord:
     )
 
 
-def spec_value(spec: Spec) -> dict[str, Any]:
+GeneratorSpec = Spec | RuleSpec
+
+
+def spec_value(spec: GeneratorSpec) -> dict[str, Any]:
+    if isinstance(spec, RuleSpec):
+        return {
+            "kind": "rule",
+            "rule": spec.rule,
+            "tracks": [[track.design, float(track.s_from), float(track.s_to)] for track in spec.tracks],
+            "side": int(spec.side),
+            "road": spec.road,
+        }
     if isinstance(spec, ArraySpec):
         spacing: Any = (
             float(spec.spacing)
@@ -203,9 +223,29 @@ def spec_value(spec: Spec) -> dict[str, Any]:
     }
 
 
-def spec_of(value: Any) -> Spec:
+def _rule_spec(value: dict[str, Any]) -> RuleSpec:
+    tracks = value.get("tracks")
+    if not isinstance(tracks, list) or not all(isinstance(t, list) and len(t) == 3 for t in tracks):
+        raise PlacementRowError("the tracks are not a list of [design, s_from, s_to]")
+    side = value.get("side")
+    if side not in (1, -1) or isinstance(side, bool):
+        raise PlacementRowError("the side is 1 or -1")
+    road = value.get("road")
+    return RuleSpec(
+        _text(value.get("rule"), "rule"),
+        tuple(
+            TrackRange(_text(t[0], "design"), _number(t[1], "s_from"), _number(t[2], "s_to")) for t in tracks
+        ),
+        int(side),
+        None if road is None else _text(road, "road"),
+    )
+
+
+def spec_of(value: Any) -> GeneratorSpec:
     if not isinstance(value, dict):
         raise PlacementRowError("the spec is not a record")
+    if value.get("kind") == "rule":
+        return _rule_spec(value)
     if value.get("kind") == "array":
         raw = value.get("spacing")
         spacing: Any
@@ -246,7 +286,7 @@ def spec_of(value: Any) -> Spec:
             _number(value.get("min_distance_m"), "min_distance_m"),
             seed,
         )
-    raise PlacementRowError("the spec is neither 'array' nor 'scatter'")
+    raise PlacementRowError("the spec is not 'array', 'scatter' or 'rule'")
 
 
 @dataclass(frozen=True)
@@ -255,7 +295,7 @@ class GeneratorRecord:
     ref: str
     ref_kind: str
     name: str
-    spec: Spec
+    spec: GeneratorSpec
     parameters: tuple[tuple[str, float], ...] = ()
     refs: tuple[tuple[str, str], ...] = ()
     suppressed: tuple[str, ...] = ()
@@ -263,6 +303,8 @@ class GeneratorRecord:
 
     @property
     def kind(self) -> str:
+        if isinstance(self.spec, RuleSpec):
+            return "rule"
         return "array" if isinstance(self.spec, ArraySpec) else "scatter"
 
 
@@ -282,6 +324,7 @@ def generator_text(record: GeneratorRecord) -> str:
     )
 
 
+@lru_cache(maxsize=RECORD_CACHE)
 def generator_of(text: str) -> GeneratorRecord:
     try:
         value = json.loads(text)
@@ -336,6 +379,10 @@ def copy_placement_row(row: DesignRow, new_id: str, variant_id: str) -> DesignRo
     spec = record_g.spec
     if isinstance(spec, ArraySpec):
         spec = replace(spec, alignment=moved(spec.alignment))
+    elif isinstance(spec, RuleSpec):
+        tracks = tuple(replace(track, design=moved(track.design)) for track in spec.tracks)
+        road = None if spec.road is None else moved(spec.road)
+        spec = replace(spec, tracks=tracks, road=road)
     return replace(copied, data=generator_text(replace(record_g, spec=spec)))
 
 

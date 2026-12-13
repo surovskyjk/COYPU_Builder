@@ -1,0 +1,401 @@
+"""The layout rule `coypu/layout/1` (ADR 0022 §5, ADR 0016): a named rule that places a system's objects.
+
+A layout rule names its `kind` (one of `KINDS`), the `mode` whose active rule pack it reads, its parameters
+(each a value with its unit, `3 m`), the item or assembly each of its roles places (`places`, by name or by
+SHA-256), and the rule-pack limits it reads (`limits`). Each kind fixes its roles, the parameters it needs and
+the limits it reads (`KIND_SPECS`): a rule that leaves one out, or names one its kind does not know, is
+refused at the line and column of the offending node.
+
+The loader is the definition language's, so its caps hold: 1 MiB, 25 000 lines and nodes, no anchors, aliases,
+tags or merge keys. It takes text and opens no file. Every refusal is a `RuleError` with a stable key.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import math
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any, Final
+
+from coypu_design.placement.errors import PlacementError
+from coypu_design.placement.item import NAME_PATTERN, SHA256_PATTERN
+from coypu_design.rules.schema import LIMITS
+from coypu_params import DefinitionError, ExpressionError, UnitError, compile_expr, load
+from coypu_params.loader import MAX_BYTES, Definition, locate
+from coypu_params.schema import Schema
+from coypu_params.units import LENGTH, Dimension
+
+SCHEMA_KIND: Final = "layout"
+MAJOR: Final = 1
+MODES: Final = ("heavy_rail", "light_rail_tram", "trolleybus", "road_service")
+RAIL_MODES: Final = ("heavy_rail", "light_rail_tram")
+ROAD_MODES: Final = ("trolleybus", "road_service")
+MAX_PARAMETERS: Final = 32
+MAX_LIMITS: Final = 32
+
+CATENARY: Final = "catenary"
+PLATFORM: Final = "platform"
+TROLLEYBUS: Final = "trolleybus"
+SIGNALS: Final = "signals"
+CROSSING: Final = "crossing"
+KINDS: Final = (CATENARY, PLATFORM, TROLLEYBUS, SIGNALS, CROSSING)
+AVAILABLE: Final = frozenset({CATENARY, PLATFORM, TROLLEYBUS, CROSSING})
+"""The kinds this build runs. `signals` is known, and refused with `rule.not_available` until it is built."""
+
+# The rule-pack limits the kinds read (`coypu_design.rules.schema.LIMITS`), metres each.
+STAGGER: Final = "catenary.stagger_m"
+MAX_OFFSET: Final = "catenary.max_offset_m"
+MAX_SPAN: Final = "catenary.max_span_m"
+MIN_SPAN: Final = "catenary.min_span_m"
+EDGE_OFFSET: Final = "platform.edge_offset_m"
+HEIGHT_ABOVE_RAIL: Final = "platform.height_above_rail_m"
+APPROACH_DISTANCE: Final = "signals.approach_distance_m"
+BARRIER_DISTANCE: Final = "crossing.barrier_distance_m"
+SPAN_LIMITS: Final = (STAGGER, MAX_OFFSET, MAX_SPAN, MIN_SPAN)
+
+# --- the keys of every refusal (ADR 0019) -------------------------------------------------------------------
+
+DEFINITION = "rule.definition"
+TOO_LARGE = "rule.too_large"
+WRONG_KIND = "rule.wrong_kind"
+UNKNOWN_KIND = "rule.unknown_kind"
+UNIT = "rule.unit"
+PARAMETER = "rule.parameter"
+ROLE = "rule.role"
+UNKNOWN_LIMIT = "rule.unknown_limit"
+LIMIT_MISSING = "rule.limit_missing"
+LIMITS_INCONSISTENT = "rule.limits_inconsistent"
+NOT_AVAILABLE = "rule.not_available"
+RANGE_TOO_SHORT = "rule.range_too_short"
+SPAN_BELOW_MIN = "rule.span_below_min"
+STATION_RANGE = "rule.station_range"
+INPUTS = "rule.inputs"
+MODE = "rule.mode"
+NO_INTERSECTION = "rule.no_intersection"
+TRACK_MISSING = "rule.track_missing"
+UNKNOWN_RULE = "rule.unknown_rule"
+
+
+class RuleError(PlacementError):
+    """A layout rule, its inputs or its run is refused: a stable key, its raw arguments and the English."""
+
+
+@dataclass(frozen=True)
+class KindSpec:
+    """What a kind needs: the roles it places, its parameters by dimension, and the limits it reads."""
+
+    roles: tuple[str, ...]
+    parameters: Mapping[str, Dimension]
+    limits: tuple[str, ...]
+    modes: tuple[str, ...]
+
+
+KIND_SPECS: Final[Mapping[str, KindSpec]] = {
+    CATENARY: KindSpec(
+        roles=("mast", "wire"),
+        parameters={"mast_offset": LENGTH, "contact_height": LENGTH},
+        limits=SPAN_LIMITS,
+        modes=RAIL_MODES,
+    ),
+    PLATFORM: KindSpec(
+        roles=("section",),
+        parameters={"width": LENGTH},
+        limits=(EDGE_OFFSET, HEIGHT_ABOVE_RAIL),
+        modes=RAIL_MODES,
+    ),
+    TROLLEYBUS: KindSpec(
+        roles=("pole", "wire"),
+        parameters={"wire_spacing_m": LENGTH, "pole_offset": LENGTH, "contact_height": LENGTH},
+        limits=SPAN_LIMITS,
+        modes=ROAD_MODES,
+    ),
+    SIGNALS: KindSpec(
+        roles=("signal",),
+        parameters={"offset": LENGTH},
+        limits=(APPROACH_DISTANCE,),
+        modes=RAIL_MODES,
+    ),
+    CROSSING: KindSpec(
+        roles=("deck", "barrier"),
+        parameters={"road_width": LENGTH, "barrier_offset": LENGTH},
+        limits=(BARRIER_DISTANCE,),
+        modes=RAIL_MODES,
+    ),
+}
+
+_REF: Final = {
+    "type": "string",
+    "anyOf": [{"pattern": NAME_PATTERN}, {"pattern": SHA256_PATTERN}],
+}
+
+LAYOUT_SCHEMA_1: Final[Mapping[str, Any]] = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "coypu/layout/1: a layout rule",
+    "type": "object",
+    "required": [
+        "schema",
+        "name",
+        "kind",
+        "mode",
+        "parameters",
+        "places",
+        "limits",
+        "licence",
+        "attribution",
+    ],
+    "additionalProperties": False,
+    "properties": {
+        "schema": {"const": "coypu/layout/1"},
+        "name": {"type": "string", "pattern": NAME_PATTERN},
+        "description": {"type": "string", "maxLength": 400},
+        "kind": {"type": "string", "minLength": 1, "maxLength": 64},
+        "mode": {"enum": list(MODES)},
+        "parameters": {
+            "type": "object",
+            "maxProperties": MAX_PARAMETERS,
+            "propertyNames": {"pattern": NAME_PATTERN},
+            "additionalProperties": {"type": "string", "minLength": 1, "maxLength": 400},
+        },
+        "places": {
+            "type": "object",
+            "minProperties": 1,
+            "maxProperties": 16,
+            "propertyNames": {"pattern": NAME_PATTERN},
+            "additionalProperties": _REF,
+        },
+        "limits": {
+            "type": "array",
+            "maxItems": MAX_LIMITS,
+            "uniqueItems": True,
+            "items": {"type": "string", "minLength": 1, "maxLength": 64},
+        },
+        "licence": {"type": "string", "minLength": 1, "maxLength": 80},
+        "attribution": {"type": "string", "minLength": 1, "maxLength": 400},
+    },
+}
+"""The JSON Schema of `coypu/layout/1`. The loader checks the rest: the kind, each parameter's unit, the roles
+and the limit names."""
+
+
+def _registry() -> Schema:
+    schema = Schema()
+    schema.register(SCHEMA_KIND, MAJOR, LAYOUT_SCHEMA_1)
+    return schema
+
+
+_REGISTRY: Final = _registry()
+
+
+@dataclass(frozen=True)
+class RuleParameter:
+    """A parameter of a rule: its declared text and its value in SI."""
+
+    name: str
+    text: str
+    default: float
+    dimension: Dimension
+
+
+@dataclass(frozen=True)
+class Layout:
+    """A loaded and checked `coypu/layout/1`."""
+
+    name: str
+    kind: str
+    mode: str
+    parameters: tuple[RuleParameter, ...]
+    places: Mapping[str, str]
+    limits: tuple[str, ...]
+    licence: str
+    attribution: str
+    sha256: str
+    description: str = ""
+    source: str = ""
+
+    @property
+    def available(self) -> bool:
+        return self.kind in AVAILABLE
+
+    def values(self, overrides: Mapping[str, float] | None = None) -> dict[str, float]:
+        """Every parameter's value in SI: an override replaces its default. An unknown name, or a value that
+        is not a finite number, is refused with `rule.parameter`."""
+        values = {item.name: item.default for item in self.parameters}
+        for name, value in (overrides or {}).items():
+            if name not in values:
+                raise RuleError(
+                    PARAMETER, f"the rule '{self.name}' has no parameter '{name}'", parameter=name
+                )
+            if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
+                raise RuleError(PARAMETER, f"the parameter '{name}' must be a finite number", parameter=name)
+            values[name] = float(value)
+        return values
+
+
+def text_hash(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _at(definition: Definition, path: Sequence[str | int], key: str, message: str, **args: Any) -> RuleError:
+    line, column = locate(definition.document, path, at_key=bool(args.pop("at_key", False)))
+    where = "/".join(str(segment) for segment in path)
+    return RuleError(
+        key, f"{definition.source}:{line}:{column}: {where}: {message}", line=line, column=column, **args
+    )
+
+
+def _load(text: str, source: str) -> Definition:
+    if not isinstance(text, str):
+        raise TypeError("a layout rule is text")
+    try:
+        size = len(text.encode("utf-8"))
+    except UnicodeEncodeError:
+        raise RuleError(
+            DEFINITION, f"{source}:1:1: the text is not valid Unicode", line=1, column=1
+        ) from None
+    if size > MAX_BYTES:
+        raise RuleError(
+            TOO_LARGE,
+            f"{source}: the file is {size} bytes, over the cap of {MAX_BYTES} bytes",
+            bytes=size,
+            limit=MAX_BYTES,
+        )
+    try:
+        return load(text, source=source)
+    except DefinitionError as error:
+        raise RuleError(DEFINITION, str(error), line=error.line, column=error.column) from None
+
+
+def layout_of(definition: Definition, text: str, known_limits: frozenset[str]) -> Layout:
+    """Check a loaded definition against `coypu/layout/1` and its kind."""
+    if definition.schema.kind != SCHEMA_KIND:
+        raise _at(definition, ("schema",), WRONG_KIND, f"a layout rule declares coypu/{SCHEMA_KIND}/{MAJOR}")
+    try:
+        data = _REGISTRY.validate(definition)
+    except DefinitionError as error:
+        raise RuleError(DEFINITION, str(error), line=error.line, column=error.column) from None
+    kind = data["kind"]
+    if kind not in KIND_SPECS:
+        raise _at(
+            definition,
+            ("kind",),
+            UNKNOWN_KIND,
+            f"'{kind}' is not a rule kind: one of {list(KINDS)}",
+            kind=kind,
+        )
+    spec = KIND_SPECS[kind]
+    if data["mode"] not in spec.modes:
+        raise _at(
+            definition,
+            ("mode",),
+            MODE,
+            f"a {kind} rule serves {list(spec.modes)}, not '{data['mode']}'",
+            mode=data["mode"],
+        )
+    parameters: list[RuleParameter] = []
+    raw = data["parameters"]
+    for name, value in raw.items():
+        path = ("parameters", name)
+        if name not in spec.parameters:
+            raise _at(
+                definition,
+                path,
+                PARAMETER,
+                f"a {kind} rule has no parameter '{name}': its parameters are {sorted(spec.parameters)}",
+                parameter=name,
+                at_key=True,
+            )
+        try:
+            quantity = compile_expr(str(value)).evaluate({})
+        except (ExpressionError, UnitError) as error:
+            raise _at(definition, path, UNIT, f"{name}: {error}", parameter=name) from None
+        wanted = spec.parameters[name]
+        if quantity.dimension != wanted:
+            raise _at(
+                definition,
+                path,
+                UNIT,
+                f"{name} must be a length, but '{value}' has the dimension {quantity.dimension}",
+                parameter=name,
+            )
+        if quantity.value < 0.0:
+            raise _at(definition, path, PARAMETER, f"{name} must not be negative", parameter=name)
+        parameters.append(RuleParameter(name, str(value), float(quantity.value), quantity.dimension))
+    missing = sorted(set(spec.parameters) - set(raw))
+    if missing:
+        raise _at(
+            definition,
+            ("parameters",),
+            PARAMETER,
+            f"a {kind} rule needs the parameter '{missing[0]}'",
+            parameter=missing[0],
+        )
+    places = dict(data["places"])
+    for role in places:
+        if role not in spec.roles:
+            raise _at(
+                definition,
+                ("places", role),
+                ROLE,
+                f"a {kind} rule places {list(spec.roles)}, not '{role}'",
+                role=role,
+                at_key=True,
+            )
+    absent = [role for role in spec.roles if role not in places]
+    if absent:
+        raise _at(
+            definition,
+            ("places",),
+            ROLE,
+            f"a {kind} rule must name what its '{absent[0]}' places",
+            role=absent[0],
+        )
+    limits = tuple(data["limits"])
+    for index, name in enumerate(limits):
+        if name not in known_limits:
+            raise _at(
+                definition,
+                ("limits", index),
+                UNKNOWN_LIMIT,
+                f"'{name}' is not a limit a rule pack holds",
+                limit=name,
+            )
+    unread = [name for name in spec.limits if name not in limits]
+    if unread:
+        raise _at(
+            definition,
+            ("limits",),
+            UNKNOWN_LIMIT,
+            f"a {kind} rule reads '{unread[0]}': list it",
+            limit=unread[0],
+        )
+    return Layout(
+        name=data["name"],
+        kind=kind,
+        mode=data["mode"],
+        parameters=tuple(parameters),
+        places=places,
+        limits=limits,
+        licence=data["licence"],
+        attribution=data["attribution"],
+        sha256=text_hash(text),
+        description=data.get("description", ""),
+        source=definition.source,
+    )
+
+
+def load_layout(text: str, *, source: str, known_limits: frozenset[str] | None = None) -> Layout:
+    """Read a layout rule from `text`. Every refusal is a `RuleError` with its key: the language's caps and
+    banned constructs (`rule.too_large`, `rule.definition`), the schema (`rule.definition`, at the line of an
+    unknown key), an unknown kind, a parameter of the wrong unit, a role or a limit its kind does not know."""
+    if known_limits is None:
+        known_limits = frozenset(LIMITS)
+    return layout_of(_load(text, source), text, known_limits)
+
+
+def is_layout(text: str, source: str = "definition") -> bool:
+    """Whether `text` declares `coypu/layout/1` (it is loaded to tell; a refusal says no)."""
+    try:
+        return _load(text, source).schema.kind == SCHEMA_KIND
+    except RuleError:
+        return False

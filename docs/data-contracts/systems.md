@@ -1,0 +1,181 @@
+# Systems by rule: layout rules and rule generators (T-197, ADR 0022 §5)
+
+A **layout rule** places the objects of a system (catenary, platforms, trolleybus wires, level crossings, and
+later signals) from a few user inputs, the designs it runs along, and the limits of the active rule pack. It
+is a definition file, schema `coypu/layout/1`. A **rule generator** is a T-191 generator whose spec names a
+rule: it runs the rule, and matches the run's slots to its objects by key, so the objects keep their GUIDs
+and overrides as the inputs change.
+
+The rule engine is pure domain code in `backend/packages/design/src/coypu_design/systems/`:
+
+| Module | Content |
+|---|---|
+| `layout.py` | `load_layout(text, *, source) -> Layout`, refusing with `RuleError(key, ...)`; the schema and the kinds |
+| `engine.py` | `run_rule(rule, inputs) -> RuleRun`; `RuleSpec`, `TrackRange`, `RuleInputs`, `ObjectSpec`, `NotPlaced` |
+| `wires.py` | the span march, the stagger, the supports and each span's sag-free chord (catenary and trolleybus) |
+| `catenary.py`, `platform.py`, `trolleybus.py`, `crossings.py`, `signals.py` | one module per kind |
+| `catalogue/*.yaml` | one example rule per kind (package data, read with `importlib.resources`) |
+
+`RuleError` carries a stable message key in `.key` and its values in `.args_map`. The server
+(`coypu_server/rule_generators.py`) turns it into a refusal with the same key.
+
+## Layout files
+
+A rule is YAML text read by `coypu_params.loader.load`, so the definition-language caps apply: 1 MiB, 25,000
+lines, 25,000 nodes, depth 32, and no anchors or aliases.
+
+```yaml
+schema: coypu/layout/1
+name: example_catenary              # 1-80 characters
+description: Masts along a track ...  # optional
+kind: catenary                      # catenary, platform, trolleybus, signals or crossing
+mode: heavy_rail                    # the mode whose active pack the rule reads
+parameters:                         # each one the kind declares, a length with its unit
+  mast_offset: 3 m
+  contact_height: 5.5 m
+places:                             # role -> the item or assembly it places, by name or SHA-256
+  mast: catenary_mast_assembly
+  wire: contact_wire
+limits:                             # the pack limits it reads; each must be one the kind reads
+  - catenary.stagger_m
+  - catenary.max_offset_m
+  - catenary.max_span_m
+  - catenary.min_span_m
+licence: CC0-1.0
+attribution: COYPU Builder project
+```
+
+| Kind | Modes | Roles | Parameters | Limits |
+|---|---|---|---|---|
+| `catenary` | rail | `mast`, `wire` | `mast_offset`, `contact_height` | the four `catenary.*` |
+| `platform` | rail | `section` | `width` | `platform.edge_offset_m`, `platform.height_above_rail_m` |
+| `trolleybus` | road | `pole`, `wire` | `wire_spacing_m`, `pole_offset`, `contact_height` | the four `catenary.*` |
+| `signals` | rail | `signal` | `offset` | `signals.approach_distance_m` |
+| `crossing` | rail | `deck`, `barrier` | `road_width`, `barrier_offset` | `crossing.barrier_distance_m` |
+
+Rail modes are `heavy_rail` and `light_rail_tram`; road modes are `trolleybus` and `road_service`. A
+parameter missing from the file is refused; the values in the file are the defaults a generator overrides.
+`signals` is a known kind, but it is not available yet (T-197 Part B): it loads, `rule.list` sends it with
+`available: false`, and a run is refused with `rule.not_available {kind}`.
+
+Refusals, each with its line and column where there is one:
+
+| Key | When |
+|---|---|
+| `rule.too_large` | the text is over 1 MiB |
+| `rule.definition` | not YAML, an anchor or alias, an unknown key, a missing field, a schema violation |
+| `rule.wrong_kind` | the schema line declares another definition kind |
+| `rule.unknown_kind` | `kind` is not one of the five |
+| `rule.mode` | the kind does not serve `mode` |
+| `rule.unit` | a parameter is not a length, or has no unit |
+| `rule.parameter` | a parameter the kind does not declare, one missing, or a negative value |
+| `rule.role` | a role the kind does not place, or one missing |
+| `rule.unknown_limit` | a limit no rule pack holds, or one the kind does not read |
+
+## Runs
+
+`run_rule(rule, inputs)` reads `RuleInputs(spec, alignments, modes, limits, parameters, network=None)`:
+
+- `spec`: `RuleSpec(rule, tracks, side, road)`. `tracks` are `TrackRange(design, s_from, s_to)` in absolute
+  stations; `side` is 1 (left) or −1 (right); `road` is the road design of a crossing.
+- `alignments` and `modes`: each design the spec names, evaluated, and its mode.
+- `limits`: the active pack's value of each limit the rule reads, at the pack's top speed band, or `None`.
+- `parameters`: the rule's parameters, with the generator's values over the file's.
+
+It returns `RuleRun(slots, not_placed)`: `ObjectSpec(role, ref, placement, parameters)` by slot key, and the
+slots it could not place, each `NotPlaced(slot, key, message, args)`. A run is deterministic. Refusals:
+
+| Key | When |
+|---|---|
+| `rule.limit_missing {name, mode}` | the active pack lacks a limit the rule reads (there is never a default) |
+| `rule.limits_inconsistent` | `max_offset ≤ stagger`, or not `0 < min_span ≤ max_span` |
+| `rule.range_too_short {length, limit}` | a range shorter than `min_span` |
+| `rule.span_below_min` | a curve allows no span of `min_span` |
+| `rule.station_range` | a range outside its design, or `s_from ≥ s_to` |
+| `rule.mode` | a track or road of the wrong mode |
+| `rule.inputs` | no track, a bad side, two platform ranges on one design, a crossing without a road |
+| `rule.no_intersection` | the road never crosses the rail's range, or runs parallel to it |
+| `rule.not_available {kind}` | a signals rule |
+
+Slot keys are semantic, never positional across kinds:
+
+| Kind | Slot keys |
+|---|---|
+| catenary | `mast@<design>:<k>`, `wire@<design>:<k>` (the span from mast k) |
+| trolleybus | `pole@<design>:<k>`, `wire@<design>:<k>:left`, `wire@<design>:<k>:right` |
+| platform | `platform@<design>` |
+| crossing | `deck@<rail>+<road>`, `barrier@<rail>+<road>:before`, `barrier@<rail>+<road>:after` |
+| signals (Part B) | `signal@<node>:<route>` |
+
+`k` counts along each design, over its ranges in station order, so a new mast renumbers only those after it.
+
+### Catenary and trolleybus wires
+
+The span at a support is the largest `L` that meets both `L ≤ max_span` and, with R the smallest radius met
+over `[s, s + L]`, `L ≤ sqrt(8·R·(max_offset − stagger))`: the versine `L²/(8R)` and the stagger share the
+offset budget. It is the fixed point of `L = bound(s, L)`, iterated from `max_span` until it changes by at most
+1e-9, bisected when the iteration swings across a jump of the curvature. The curvature window is exact per
+element: constant on a straight or an arc, the larger end on a transition.
+
+The march starts at `s_from`. The last span is cut at `s_to`; if it is under `min_span`, the last two spans
+are split evenly (or the last is set to `min_span` when the split would break the bound).
+
+Stagger alternates ±`stagger` at successive supports on a straight; on a curve it lies to the outside.
+Supports stand level above the track centre (`y` across in plan, `contact_height` above the top of rail). A
+wire is one object per span, anchored at its first support (`LrsAnchor(design, s, y, contact_height,
+heading_offset)`) and turned in plan to the next, with parameters `length` (plan length) and `rise`: the
+`contact_wire` item sweeps a tube from `(0, 0, 0)` to `(length, 0, rise)`. Masts and poles stand on the
+rule's side at `mast_offset` or `pole_offset`, turned by π on the right.
+
+Trolleybus wires are two such wires per span, `±wire_spacing_m / 2` across from the staggered line.
+
+### Platforms
+
+One `platform_section` per range: anchored on the left at `(s_from, edge_offset_m, height_above_rail_m)`, or
+on the right at `(s_to, −edge_offset_m, height_above_rail_m)` turned by π; parameters `length` (the range's
+length) and `width`. The item follows the **track plane**, so with cant its edge at a station is
+`origin + y·left + z·up` of the canted frame (`platform.edge`). The anchor is an LRS anchor, so the section
+follows design edits (T-191). The section item is a straight extrusion; drawing it swept along the curve is
+the client's (T-198) and uses that edge.
+
+### Level crossings
+
+The crossing is solved on the rail's LRS: `g(s)` is the signed plan offset of the rail's point from the road
+(`lrs.project_xy`). The range is sampled every 5 m (only samples whose foot lies inside the road), the first
+sign change is bracketed, and Newton's method finds the root, bisecting whenever a step leaves the bracket,
+to 1e-12. The deck stands on the rail there, `road_width / |sin θ|` long. The barriers stand on the road at
+the crossing's road station ∓ `barrier_distance_m`, `barrier_offset` to the right before and to the left
+after, turned by π. A barrier that would fall off the road is `not_placed` with `rule.station_range`. Only
+the first crossing in the range is used.
+
+## Rule generators
+
+`generator.create {kind: "rule", ref: "", spec: {kind: "rule", rule, inputs: {tracks, side, road}},
+parameters}`. `rule` names a project or built-in rule by name or SHA-256 (the project's first); `ref` is
+empty or names the same rule. The row is a T-191 generator: `ref` is the rule's hash, `ref_kind` is `layout`,
+`spec` is `{"kind": "rule", "rule": <sha>, "tracks": [[design, s_from, s_to]], "side", "road"}`, and `refs`
+holds every definition the run's objects name. A refusal changes nothing.
+
+A rule generator runs again in the same command when an input changes, and its slots are matched by key:
+
+- a `design.edit` of a design it reads: its ranges on that design are remapped through the edit's span
+  (ADR 0015 §6), then it runs;
+- `rules.set_active` for its rule's mode;
+- `generator.set` of its parameters or inputs.
+
+A rerun that the rule refuses (the new pack lacks a limit, a range is now too short) keeps the objects and
+flags the generator with the refusal's key; the next run that succeeds clears the flag. Deleting a design
+flags the generator `placement.alignment_missing`.
+
+`catalogue.import` takes a layout rule too (its schema line names `coypu/layout/`): it is kept in the
+project's definitions by its hash, kind `layout`, and listed by `rule.list {mode?, kind?}`, not by
+`catalogue.list`. `rule.list` sends the project's rules first, then the built-in ones.
+
+## Example rules and items
+
+`coypu_design/systems/catalogue/` holds `example_catenary`, `example_platform`, `example_trolleybus`,
+`example_signals` and `example_crossing`. Their values are round, plausible numbers made up for these files;
+each file opens with a comment saying so. They read the limits of the active pack; the four example packs of
+T-189 carry round values for the `catenary`, `platform`, `signals` and `crossing` limits. The starter
+catalogue gained `contact_wire`, `platform_section`, `crossing_deck` and `barrier_arm` (and already held
+`signal_post`).

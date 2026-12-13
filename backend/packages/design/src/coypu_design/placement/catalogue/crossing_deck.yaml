@@ -1,0 +1,23 @@
+# A starter item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: crossing_deck
+description: A deck laid between and beside the rails where a road crosses, its top at the top of rail.
+kind: structure_part
+modes: [heavy_rail, light_rail_tram]
+parameters:
+  length: 8 m
+  width: 3 m
+  thickness: 0.1 m
+geometry:
+  - box:
+      size: [length, width, thickness]
+    translation: [0, 0, "-thickness"]
+    material: rubber
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcSlab

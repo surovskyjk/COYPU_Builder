@@ -13,6 +13,8 @@ common:
   element_length.min_straight: 5 m
   track_spacing.min: 3 m
   track_spacing.max_search_m: 10 m
+  # the layout rules' crossing group: a round example value
+  crossing.barrier_distance_m: 5 m
 bands:
   - v_max_kmh: 30
     limits:

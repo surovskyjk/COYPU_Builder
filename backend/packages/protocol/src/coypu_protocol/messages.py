@@ -2386,15 +2386,49 @@ class ScatterSpecDTO(msgspec.Struct, frozen=True, tag="scatter", tag_field="kind
     seed: int = 0
 
 
-GeneratorSpecDTO = ArraySpecDTO | ScatterSpecDTO
+class RuleTrackDTO(msgspec.Struct, frozen=True):
+    """A track a rule runs along: a design and a station range on it (absolute metres)."""
+
+    design: str
+    s_from: float
+    s_to: float
+
+
+class RuleInputsDTO(msgspec.Struct, frozen=True):
+    """The user's inputs to a layout rule (T-197): the tracks with their ranges, the side (1 left, -1 right;
+    for a platform the side its edge lies on), and for a crossing the road design."""
+
+    tracks: tuple[RuleTrackDTO, ...] = ()
+    side: int = 1
+    road: str | None = None
+
+
+class RuleSpecDTO(msgspec.Struct, frozen=True, tag="rule", tag_field="kind"):
+    """A rule generator (T-197): the layout rule it runs (`coypu/layout/1`, by name or SHA-256; stored as its
+    SHA-256) and the user's inputs."""
+
+    rule: str
+    inputs: RuleInputsDTO = RuleInputsDTO()
+
+
+GeneratorSpecDTO = ArraySpecDTO | ScatterSpecDTO | RuleSpecDTO
 
 
 class GeneratorCreateParams(msgspec.Struct, frozen=True):
-    kind: str  # "array" or "scatter": the spec's own kind
-    ref: str
+    kind: str  # "array", "scatter" or "rule": the spec's own kind
+    ref: str  # the item or assembly; for a rule, "" or the spec's rule
     spec: GeneratorSpecDTO
     parameters: dict[str, float] = {}
     name: str | None = None
+
+
+class NotPlacedDTO(msgspec.Struct, frozen=True):
+    """A place a rule could not fill (T-197): its slot key and a keyed reason (ADR 0019)."""
+
+    slot: str
+    key: str
+    message: str = ""
+    args: dict[str, str | int | float] = {}
 
 
 class GeneratorRunResult(msgspec.Struct, frozen=True):
@@ -2404,6 +2438,7 @@ class GeneratorRunResult(msgspec.Struct, frozen=True):
     updated: int = 0
     created: int = 0
     deleted: int = 0
+    not_placed: tuple[NotPlacedDTO, ...] = ()  # a rule generator's places it could not fill
 
 
 class GeneratorSetParams(msgspec.Struct, frozen=True):
@@ -2507,6 +2542,37 @@ class ObjectInstancesResult(msgspec.Struct, frozen=True):
     revision: int
     groups: tuple[InstanceGroupDTO, ...] = ()
     skipped: tuple[str, ...] = ()  # objects that cannot be shown now: their track is missing
+
+
+# --- layout rules (T-197, ADR 0022 §5) ----------------------------------------------------------------------
+# See docs/data-contracts/systems.md.
+
+
+class RuleDTO(msgspec.Struct, frozen=True):
+    """A layout rule (`coypu/layout/1`): what it places by role, the parameters it takes and the rule-pack
+    limits it reads. `available` is false for a kind this build knows but does not run yet (`signals`)."""
+
+    name: str
+    kind: str  # "catenary", "platform", "trolleybus", "signals" or "crossing"
+    mode: str
+    sha256: str
+    source: str  # "builtin" or "project"
+    available: bool
+    places: dict[str, str]  # role -> the item or assembly it places, by name or SHA-256
+    limits: tuple[str, ...]  # the rule-pack limits it reads
+    parameters: tuple[ParameterDTO, ...] = ()
+    licence: str = ""
+    attribution: str = ""
+    description: str = ""
+
+
+class RuleListParams(msgspec.Struct, frozen=True):
+    mode: str | None = None
+    kind: str | None = None
+
+
+class RuleListResult(msgspec.Struct, frozen=True):
+    rules: tuple[RuleDTO, ...] = ()
 
 
 # --- rule packs and checks (T-189, ADR 0021) ---------------------------------------------------------------
@@ -2996,9 +3062,10 @@ _PLACEMENT_METHODS: tuple[MethodSpec, ...] = (
     MethodSpec(
         name="catalogue.import",
         summary=(
-            "Add an item (`coypu/item/1`) or an assembly (`coypu/assembly/1`) to the project from its text, "
-            "kept by its SHA-256 in the project file, with every definition its parts name. A definition "
-            "that does not load is refused with its key, line and column. One history entry."
+            "Add an item (`coypu/item/1`), an assembly (`coypu/assembly/1`) or a layout rule "
+            "(`coypu/layout/1`, T-197) to the project from its text, kept by its SHA-256 in the project "
+            "file, with every definition its parts name. A definition that does not load is refused with its "
+            "key, line and column. One history entry."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=True,
@@ -3085,15 +3152,33 @@ _PLACEMENT_METHODS: tuple[MethodSpec, ...] = (
         summary=(
             "Make a generator and its objects: an `array` along a track (a constant spacing or a table by "
             "|R|; slots `array:<i>`) or a `scatter` in a polygon (seeded Poisson-disc; slots `scatter:<i>`, "
-            "heights from the terrain, 0 without one). One history entry. An array follows its track "
-            "through every design edit: its range is remapped through the span, it runs again, and its "
-            "objects are matched by slot, keeping their ids and GUIDs."
+            "heights from the terrain, 0 without one), or a `rule` that runs a layout rule (T-197: "
+            "catenary, platforms, trolleybus wires, level crossings) on the user's tracks, side and road "
+            "against the active rule pack of the rule's mode, with semantic slot keys such as "
+            "`mast@<design>:<k>`. One history entry. An array or a rule follows its tracks through every "
+            "design edit: its ranges are remapped through the span, it runs again, and its objects are "
+            "matched by slot, keeping their ids and GUIDs. A rule also runs again when the active pack of "
+            "its mode changes. A rule whose pack lacks a limit is refused with `rule.limit_missing`."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=True,
         params=GeneratorCreateParams,
         result=GeneratorRunResult,
         errors=(*_PLACE_ERRORS, ErrorCode.BUSY),
+    ),
+    MethodSpec(
+        name="rule.list",
+        summary=(
+            "The layout rules (`coypu/layout/1`, T-197): the built-in examples and the project's own, each "
+            "with its kind, mode, roles, parameters and the rule-pack limits it reads. A rule generator runs "
+            "one (`generator.create` with `kind: rule`). `signals` is listed but not available yet: its run "
+            "is refused with `rule.not_available`. `mode` and `kind` filter the list. Read-only."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=RuleListParams,
+        result=RuleListResult,
+        errors=(ErrorCode.BAD_PARAMS, ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT),
     ),
     MethodSpec(
         name="generator.set",

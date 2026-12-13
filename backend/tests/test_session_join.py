@@ -556,6 +556,7 @@ READ_SCOPE_ALLOWED = frozenset(
         "junction.mesh",
         "network.get",
         "topology.validate",
+        "rule.list",
     }
 )
 

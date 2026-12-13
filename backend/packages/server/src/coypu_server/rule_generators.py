@@ -1,0 +1,612 @@
+"""Rule generators (T-197, ADR 0022 §5): `generator.create` and `generator.set` with `kind: "rule"`,
+`rule.list`, and the reruns a rule generator owes its inputs.
+
+A rule generator names a layout rule (`coypu/layout/1`) by its SHA-256 and holds the user's inputs
+(`RuleSpec`). Its run reads the designs it names, the active rule pack of the rule's mode (each limit the rule
+reads, at the pack's top speed band) and its parameters, and gives an `ObjectSpec` per slot key. The objects
+are matched by key, as T-191 matches an array's: a kept slot keeps its object, GUID and overrides, a new slot
+gets a new object, a slot that is gone loses its object, and a suppressed slot makes none. Each object names
+its own definition (the rule's role: a mast assembly, a contact wire, ...), recorded with its parts in the
+generator's `refs` when it is made, so a reopen needs no catalogue.
+
+A rule generator runs again in the same command when its inputs change:
+- a design edit of a design it names: its ranges on that design are remapped through the span (ADR 0015 §6);
+- a change of the active pack of its rule's mode (`rules.set_active`);
+- a change of its parameters or inputs (`generator.set`).
+
+A rerun that the rule refuses (a pack that lacks a limit, a range now too short) keeps the objects and flags
+the generator with the refusal's key; the next run that succeeds clears it. Creating or setting a generator
+that the rule refuses is refused, and the project does not change.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+import threading
+import uuid
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, replace
+from functools import lru_cache
+from importlib import resources
+from typing import Any, Final
+
+import msgspec
+
+from coypu_design.placement import errors, follow
+from coypu_design.placement.assembly import is_sha256
+from coypu_design.placement.item import LRS
+from coypu_design.systems import CATALOGUE, layout
+from coypu_design.systems.engine import ObjectSpec, RuleInputs, RuleRun, RuleSpec, TrackRange, run_rule
+from coypu_design.systems.layout import Layout, RuleError, load_layout
+from coypu_document import definitions, placement_rows
+from coypu_document.definitions import DefinitionRecord
+from coypu_document.design_tables import DesignRow
+from coypu_document.placement_rows import (
+    GENERATOR_KIND,
+    OBJECT_KIND,
+    OVERRIDE_PARAMETERS,
+    OVERRIDE_PLACEMENT,
+    GeneratorRecord,
+    ObjectRecord,
+)
+from coypu_document.recorder import DEFINITION, ENTITY, RowKey
+from coypu_protocol import messages as wire
+from coypu_protocol.messages import ErrorCode
+from coypu_server import check_view
+from coypu_server import placement_commands as placement
+from coypu_server.commands import CommandOutcome, SpanChange
+from coypu_server.errors import ProtocolError
+from coypu_server.placement_scene import Library, Placeable, alignment_of, refusal, refused
+from coypu_server.placement_views import convert, require_project
+from coypu_server.session import ProjectState, Session
+
+PACKAGE: Final = "coypu_design.systems"
+KIND: Final = "rule"
+DEFINITION_KIND: Final = layout.SCHEMA_KIND
+DEFINITION_VERSION: Final = "1"
+BUILTIN: Final = "builtin"
+PROJECT: Final = "project"
+RULE_FLAG_PREFIX: Final = "rule."
+LAYOUT_SCHEMA: Final = re.compile(r"^schema:\s*coypu/layout/", re.MULTILINE)
+PEEK_CHARS: Final = 4096
+
+_PARSED: dict[str, Layout] = {}
+_PARSED_LOCK = threading.Lock()
+
+
+# --- the rules ----------------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class RuleEntry:
+    record: DefinitionRecord
+    layout: Layout
+
+
+def record_of(text: str, rule: Layout) -> DefinitionRecord:
+    return definitions.record_of(DEFINITION_KIND, rule.name, DEFINITION_VERSION, text)
+
+
+@lru_cache(maxsize=1)
+def builtin_rules() -> tuple[RuleEntry, ...]:
+    """The example layout rules shipped in `coypu_design.systems/catalogue`, by file name."""
+    folder = resources.files(PACKAGE) / CATALOGUE
+    found: list[RuleEntry] = []
+    for path in sorted(folder.iterdir(), key=lambda item: item.name):
+        if not path.name.endswith(".yaml"):
+            continue
+        text = path.read_bytes().decode("utf-8")
+        rule = load_layout(text, source=path.name)
+        _remember(rule)
+        found.append(RuleEntry(record_of(text, rule), rule))
+    return tuple(found)
+
+
+def _remember(rule: Layout) -> None:
+    with _PARSED_LOCK:
+        _PARSED[rule.sha256] = rule
+
+
+def parsed(record: DefinitionRecord) -> Layout:
+    """A layout record's rule, loaded once per hash."""
+    with _PARSED_LOCK:
+        found = _PARSED.get(record.sha256)
+    if found is not None:
+        return found
+    try:
+        rule = load_layout(record.text, source=record.name)
+    except RuleError as exc:
+        raise refusal(exc, ErrorCode.INTERNAL) from None
+    _remember(rule)
+    return rule
+
+
+def looks_like_layout(text: str) -> bool:
+    """Whether a definition's text declares `coypu/layout/...`, by its schema line (read without loading it,
+    so a hostile file is refused by the layout loader with the layout's keys)."""
+    return isinstance(text, str) and LAYOUT_SCHEMA.search(text[:PEEK_CHARS]) is not None
+
+
+def rule_entry(project: ProjectState, ref: str) -> RuleEntry:
+    """The layout rule `ref` names, by SHA-256 or by name: the project's own first, then the built-in ones."""
+    own = [record for record in project.definitions.values() if record.kind == DEFINITION_KIND]
+    if is_sha256(ref):
+        for record in own:
+            if record.sha256 == ref:
+                return RuleEntry(record, parsed(record))
+        for entry in builtin_rules():
+            if entry.record.sha256 == ref:
+                return entry
+    else:
+        named = sorted((record for record in own if record.name == ref), key=lambda record: record.sha256)
+        if len(named) > 1:
+            raise refused(
+                ErrorCode.BAD_PARAMS,
+                errors.AMBIGUOUS_NAME,
+                f"the project holds {len(named)} layout rules named '{ref}': name one by its SHA-256",
+                name=ref,
+            )
+        if named:
+            return RuleEntry(named[0], parsed(named[0]))
+        for entry in builtin_rules():
+            if entry.layout.name == ref:
+                return entry
+    raise refused(ErrorCode.NOT_FOUND, layout.UNKNOWN_RULE, f"no layout rule is named '{ref}'", ref=ref)
+
+
+def import_rule(project: ProjectState, text: str) -> tuple[wire.CatalogueImportResult, set[RowKey]]:
+    """`catalogue.import` of a layout rule: loaded (refused with its `rule.*` key otherwise) and kept in the
+    project by its hash."""
+    try:
+        rule = load_layout(text, source="import")
+    except RuleError as exc:
+        raise refusal(exc) from None
+    record = record_of(text, rule)
+    keys: set[RowKey] = set()
+    if record.sha256 not in project.definitions:
+        project.definitions[record.sha256] = record
+        keys.add((DEFINITION, record.sha256))
+    _remember(rule)
+    reply = wire.CatalogueImportResult(
+        name=rule.name,
+        definition=DEFINITION_KIND,
+        sha256=record.sha256,
+        revision=project.revision,
+        added=tuple(sorted(identity for _group, identity in keys)),
+    )
+    return reply, keys
+
+
+# --- rule.list ----------------------------------------------------------------------------------------------
+
+
+def rule_dto(rule: Layout, source: str) -> wire.RuleDTO:
+    return wire.RuleDTO(
+        name=rule.name,
+        kind=rule.kind,
+        mode=rule.mode,
+        sha256=rule.sha256,
+        source=source,
+        available=rule.available,
+        places=dict(rule.places),
+        limits=rule.limits,
+        parameters=tuple(
+            wire.ParameterDTO(item.name, item.default, "length", item.text) for item in rule.parameters
+        ),
+        licence=rule.licence,
+        attribution=rule.attribution,
+        description=rule.description,
+    )
+
+
+def handle_rule_list(
+    session: Session, params: dict[str, Any] | None
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    project = require_project(session)
+    req = convert(params, wire.RuleListParams)
+    listed: list[wire.RuleDTO] = []
+    seen: set[str] = set()
+    own = sorted(
+        (record for record in project.definitions.values() if record.kind == DEFINITION_KIND),
+        key=lambda record: (record.name, record.sha256),
+    )
+    for record in own:
+        listed.append(rule_dto(parsed(record), PROJECT))
+        seen.add(record.sha256)
+    for entry in builtin_rules():
+        if entry.record.sha256 not in seen:
+            listed.append(rule_dto(entry.layout, BUILTIN))
+    kept = tuple(
+        item
+        for item in listed
+        if (req.mode is None or item.mode == req.mode) and (req.kind is None or item.kind == req.kind)
+    )
+    return msgspec.to_builtins(wire.RuleListResult(rules=kept)), {}
+
+
+# --- the spec on the wire -----------------------------------------------------------------------------------
+
+
+def spec_of(dto: wire.RuleSpecDTO, rule_sha: str) -> RuleSpec:
+    tracks = tuple(
+        TrackRange(str(track.design), float(track.s_from), float(track.s_to)) for track in dto.inputs.tracks
+    )
+    for track in tracks:
+        if not (math.isfinite(track.s_from) and math.isfinite(track.s_to)):
+            raise refused(ErrorCode.BAD_PARAMS, layout.STATION_RANGE, "every station must be a finite number")
+    return RuleSpec(rule_sha, tracks, int(dto.inputs.side), dto.inputs.road)
+
+
+# --- a run --------------------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Prepared:
+    """A rule generator ready to run: its rule, the definition of each role, and the generator's refs."""
+
+    entry: RuleEntry
+    roles: Mapping[str, Placeable]
+    refs: tuple[tuple[str, str], ...]
+
+
+def prepare(project: ProjectState, entry: RuleEntry, refs: Mapping[str, str] | None) -> Prepared:
+    """Resolve what each role places: by the hash `refs` recorded, else by its name now. Each must be placed
+    on a track."""
+    library = Library(project)
+    roles: dict[str, Placeable] = {}
+    used: dict[str, str] = {}
+    for role, ref in sorted(entry.layout.places.items()):
+        target = ref if is_sha256(ref) or refs is None or ref not in refs else refs[ref]
+        placeable = library.placeable(target, refs)
+        assert placeable.root is not None
+        if placeable.root.anchoring != LRS:
+            raise refused(
+                ErrorCode.BAD_PARAMS,
+                errors.ANCHORING,
+                f"the rule's '{role}' places '{placeable.definition.name}', which is not placed on a track",
+                role=role,
+            )
+        roles[role] = placeable
+        if not is_sha256(ref):
+            used[ref] = placeable.sha256
+        used.update(dict(placeable.refs))
+    return Prepared(entry, roles, tuple(sorted(used.items())))
+
+
+def inputs_of(
+    project: ProjectState, rule: Layout, spec: RuleSpec, parameters: Mapping[str, float], *, active_only: bool
+) -> RuleInputs:
+    """What a run reads: the designs the spec names (of the active variant when `active_only`), their modes,
+    and the active pack's value of each limit the rule reads, at the pack's top speed band."""
+    alignments = {}
+    modes = {}
+    variant = project.active_variant_id()
+    for design in spec.designs():
+        entry = project.design_entry(design)
+        if entry is None or (active_only and entry.variant_id != variant):
+            raise refused(
+                ErrorCode.NOT_FOUND,
+                layout.TRACK_MISSING,
+                f"no design '{design}' in the active variant",
+                design=design,
+            )
+        alignment = alignment_of(project, design)
+        if alignment is None:
+            raise refused(
+                ErrorCode.BAD_PARAMS,
+                layout.TRACK_MISSING,
+                f"the design '{design}' cannot be built",
+                design=design,
+            )
+        alignments[design] = alignment
+        modes[design] = str(entry.design.mode)
+    pack = check_view.active_packs(project).get(rule.mode)
+    limits = {
+        name: None if pack is None else pack.limit(name, rule.mode, pack.top_speed_kmh)
+        for name in rule.limits
+    }
+    return RuleInputs(spec, alignments, modes, limits, dict(parameters))
+
+
+def run_of(
+    project: ProjectState,
+    rule: Layout,
+    spec: RuleSpec,
+    parameters: Mapping[str, float],
+    *,
+    active_only: bool = True,
+) -> RuleRun:
+    """The rule's run on the project as it is now; a refusal is a `ProtocolError` with the rule's key."""
+    inputs = inputs_of(project, rule, spec, parameters, active_only=active_only)
+    try:
+        return run_rule(rule, inputs)
+    except RuleError as exc:
+        raise refusal(exc) from None
+
+
+@dataclass(frozen=True)
+class Counts:
+    kept: int = 0
+    updated: int = 0
+    created: int = 0
+    deleted: int = 0
+
+
+def regenerate(
+    project: ProjectState,
+    generator: DesignRow,
+    record: GeneratorRecord,
+    run: RuleRun,
+    roles: Mapping[str, Placeable],
+    *,
+    edited_generator: bool = True,
+) -> tuple[set[RowKey], Counts]:
+    """Store the generator and match its objects with the run's slots by key: a kept slot keeps its object
+    (its id, GUID and overrides), a slot that is gone loses its object, a new slot gets a new one, and a
+    suppressed slot makes none. Each object takes its role's definition and the run's placement and
+    parameters, except a placement or parameters the user overrode."""
+    keys = placement._put(project, generator, placement_rows.generator_text(record), edited=edited_generator)
+    suppressed = set(record.suppressed)
+    previous = {rec.slot: (row, rec) for row, rec in placement.outputs_of(project, generator.id) if rec.slot}
+    kept = updated = created = 0
+    for key, spec in run.slots.items():
+        if key in suppressed:
+            continue
+        chosen = roles[spec.role]
+        found = previous.get(key)
+        if found is None:
+            new = _object(record, generator.id, key, spec, chosen)
+            row = placement._new_row(
+                project, OBJECT_KIND, placement_rows.object_text(new), generator.variant_id, generator.id
+            )
+            keys.add((ENTITY, row.id))
+            created += 1
+            continue
+        row, rec = found
+        placed = rec.placement if OVERRIDE_PLACEMENT in rec.overrides else spec.placement
+        parameters = rec.parameters if OVERRIDE_PARAMETERS in rec.overrides else spec.parameters
+        clean = placement._flags(rec.flags, errors.STATION_OUTSIDE, False)
+        changed = replace(
+            rec,
+            ref=chosen.sha256,
+            ref_kind=chosen.kind,
+            refs=chosen.refs,
+            placement=placed,
+            parameters=parameters,
+            flags=placement._flags(clean, errors.ALIGNMENT_MISSING, False),
+        )
+        written = placement._put(project, row, placement_rows.object_text(changed))
+        if written:
+            updated += 1
+            keys |= written
+        else:
+            kept += 1
+    gone = [
+        row.id for key, (row, _rec) in sorted(previous.items()) if key not in run.slots or key in suppressed
+    ]
+    for object_id in gone:
+        keys |= placement._drop(project, object_id)
+    return keys, Counts(kept, updated, created, len(gone))
+
+
+def _object(record: GeneratorRecord, generator_id: str, key: str, spec: ObjectSpec, chosen: Placeable):
+    return ObjectRecord(
+        guid=str(uuid.uuid4()),
+        ref=chosen.sha256,
+        ref_kind=chosen.kind,
+        name=f"{record.name} {spec.role}",
+        placement=spec.placement,
+        parameters=spec.parameters,
+        refs=chosen.refs,
+        generator=generator_id,
+        slot=key,
+    )
+
+
+def _not_placed(run: RuleRun) -> tuple[wire.NotPlacedDTO, ...]:
+    return tuple(
+        wire.NotPlacedDTO(slot=item.slot, key=item.key, message=item.message, args=dict(item.args))
+        for item in run.not_placed
+    )
+
+
+def _reply(generator_id: str, project: ProjectState, counts: Counts, run: RuleRun) -> dict[str, Any]:
+    reply = wire.GeneratorRunResult(
+        generator_id=generator_id,
+        revision=project.revision,
+        kept=counts.kept,
+        updated=counts.updated,
+        created=counts.created,
+        deleted=counts.deleted,
+        not_placed=_not_placed(run),
+    )
+    return msgspec.to_builtins(reply)
+
+
+def _add_definitions(project: ProjectState, prepared: Prepared) -> set[RowKey]:
+    keys: set[RowKey] = set()
+    record = prepared.entry.record
+    if record.sha256 not in project.definitions:
+        project.definitions[record.sha256] = record
+        keys.add((DEFINITION, record.sha256))
+    for placeable in prepared.roles.values():
+        keys |= placement.add_definitions(project, placeable)
+    return keys
+
+
+def _parameters(rule: Layout, raw: Mapping[str, float]) -> tuple[tuple[str, float], ...]:
+    values = placement.parameters_of(raw)
+    try:
+        rule.values(dict(values))
+    except RuleError as exc:
+        raise refusal(exc) from None
+    return values
+
+
+def _clear_rule_flags(flags: Iterable[str]) -> tuple[str, ...]:
+    return tuple(sorted(flag for flag in flags if not flag.startswith(RULE_FLAG_PREFIX)))
+
+
+# --- the commands -------------------------------------------------------------------------------------------
+
+
+def create(project: ProjectState, params: wire.GeneratorCreateParams) -> CommandOutcome:
+    """`generator.create` of a rule: refused, with nothing changed, when the rule refuses its inputs."""
+    dto = params.spec
+    assert isinstance(dto, wire.RuleSpecDTO)
+    if params.kind != KIND:
+        raise refused(
+            ErrorCode.BAD_PARAMS, errors.GENERATOR_KIND, f"kind is '{params.kind}' but the spec is 'rule'"
+        )
+    entry = rule_entry(project, dto.rule)
+    if params.ref and params.ref not in (dto.rule, entry.record.sha256, entry.layout.name):
+        raise refused(
+            ErrorCode.BAD_PARAMS,
+            layout.INPUTS,
+            "a rule generator's ref is empty or names its rule",
+            ref=params.ref,
+        )
+    spec = spec_of(dto, entry.record.sha256)
+    parameters = _parameters(entry.layout, params.parameters)
+    prepared = prepare(project, entry, None)
+    run = run_of(project, entry.layout, spec, dict(parameters))
+    keys = _add_definitions(project, prepared)
+    record = GeneratorRecord(
+        guid=str(uuid.uuid4()),
+        ref=entry.record.sha256,
+        ref_kind=DEFINITION_KIND,
+        name=params.name or entry.layout.name,
+        spec=spec,
+        parameters=parameters,
+        refs=prepared.refs,
+    )
+    row = placement._new_row(
+        project, GENERATOR_KIND, placement_rows.generator_text(record), project.active_variant_id(), None
+    )
+    run_keys, counts = regenerate(project, row, record, run, prepared.roles, edited_generator=False)
+    return _reply(row.id, project, counts, run), frozenset(keys | run_keys | {(ENTITY, row.id)})
+
+
+def set_(project: ProjectState, row: DesignRow, record: GeneratorRecord, params: wire.GeneratorSetParams):
+    """`generator.set` of a rule generator: new parameters or inputs, or a new rule, run again and matched."""
+    spec = record.spec
+    if params.spec is not None and not isinstance(params.spec, wire.RuleSpecDTO):
+        raise refused(ErrorCode.BAD_PARAMS, errors.GENERATOR_KIND, "a rule generator takes a 'rule' spec")
+    if not isinstance(spec, RuleSpec):
+        raise refused(ErrorCode.BAD_PARAMS, errors.GENERATOR_KIND, f"the generator is an {record.kind}")
+    entry = rule_entry(project, spec.rule if params.spec is None else params.spec.rule)
+    same_rule = entry.record.sha256 == record.ref
+    if params.spec is not None:
+        spec = spec_of(params.spec, entry.record.sha256)
+    raw = dict(record.parameters) if params.parameters is None else params.parameters
+    parameters = _parameters(entry.layout, raw)
+    prepared = prepare(project, entry, dict(record.refs) if same_rule else None)
+    run = run_of(project, entry.layout, spec, dict(parameters))
+    keys = _add_definitions(project, prepared)
+    flags = _clear_rule_flags(placement._flags(record.flags, errors.ALIGNMENT_MISSING, False))
+    updated = replace(
+        record,
+        ref=entry.record.sha256,
+        spec=spec,
+        parameters=parameters,
+        refs=prepared.refs,
+        flags=flags,
+    )
+    run_keys, counts = regenerate(project, row, updated, run, prepared.roles)
+    return _reply(row.id, project, counts, run), frozenset(keys | run_keys)
+
+
+# --- the reruns ---------------------------------------------------------------------------------------------
+
+
+def _rule_generators(project: ProjectState) -> list[tuple[DesignRow, GeneratorRecord]]:
+    found = []
+    for _id, row in sorted(project.design.items()):
+        if row.kind != GENERATOR_KIND:
+            continue
+        record = placement_rows.generator_of(row.data)
+        if isinstance(record.spec, RuleSpec):
+            found.append((row, record))
+    return found
+
+
+def rerun(project: ProjectState, row: DesignRow, record: GeneratorRecord) -> set[RowKey]:
+    """Run a rule generator again on its stored spec: matched by slot when the rule accepts it; when it
+    refuses, the objects are kept and the generator is flagged with the refusal's key."""
+    assert isinstance(record.spec, RuleSpec)
+    try:
+        record_def = project.definitions.get(record.ref)
+        if record_def is None:
+            raise refused(ErrorCode.NOT_FOUND, layout.UNKNOWN_RULE, "the generator's rule is missing")
+        entry = RuleEntry(record_def, parsed(record_def))
+        prepared = prepare(project, entry, dict(record.refs))
+        run = run_of(project, entry.layout, record.spec, dict(record.parameters), active_only=False)
+    except ProtocolError as exc:
+        flagged = replace(
+            record, flags=tuple(sorted({*_clear_rule_flags(record.flags), exc.key or "rule.refused"}))
+        )
+        return placement._put(project, row, placement_rows.generator_text(flagged))
+    clean = replace(record, flags=_clear_rule_flags(record.flags))
+    keys, _counts = regenerate(project, row, clean, run, prepared.roles)
+    return keys
+
+
+def _remapped(project: ProjectState, spec: RuleSpec, span: follow.Span) -> RuleSpec:
+    alignment = alignment_of(project, span.alignment_id)
+    tracks = []
+    for track in spec.tracks:
+        if track.design != span.alignment_id:
+            tracks.append(track)
+            continue
+        s_from, s_to = follow.remap(track.s_from, span), follow.remap(track.s_to, span)
+        if alignment is not None:
+            start, end = alignment.station_start, alignment.station_end
+            if end < s_to <= end + placement.EDGE_TOLERANCE_M:
+                s_to = end
+            if start - placement.EDGE_TOLERANCE_M <= s_from < start:
+                s_from = start
+        tracks.append(replace(track, s_from=s_from, s_to=s_to))
+    return replace(spec, tracks=tuple(tracks))
+
+
+def follow_spans(project: ProjectState, spans: Iterable[SpanChange]) -> set[RowKey]:
+    """Every rule generator that reads an edited design: its ranges on that design remapped through the span,
+    then run again, in the same command (ADR 0022 §6)."""
+    changes = [follow.Span(change.alignment_id, change.before, change.delta) for change in spans]
+    if not changes:
+        return set()
+    keys: set[RowKey] = set()
+    for row, record in _rule_generators(project):
+        spec = record.spec
+        assert isinstance(spec, RuleSpec)
+        touched = [span for span in changes if span.alignment_id in spec.designs()]
+        if not touched:
+            continue
+        for span in touched:
+            spec = _remapped(project, spec, span)
+        keys |= rerun(project, row, replace(record, spec=spec))
+    return keys
+
+
+def rerun_mode(project: ProjectState, mode: str) -> set[RowKey]:
+    """Every rule generator whose rule serves `mode`, run again: the active pack of the mode changed."""
+    keys: set[RowKey] = set()
+    for row, record in _rule_generators(project):
+        record_def = project.definitions.get(record.ref)
+        if record_def is None or parsed(record_def).mode != mode:
+            continue
+        keys |= rerun(project, row, record)
+    return keys
+
+
+def detach_design(project: ProjectState, design_id: str) -> set[RowKey]:
+    """Every rule generator that reads a deleted design: kept and flagged, so an undo finds it as it was."""
+    keys: set[RowKey] = set()
+    for row, record in _rule_generators(project):
+        spec = record.spec
+        assert isinstance(spec, RuleSpec)
+        if design_id in spec.designs():
+            flagged = replace(record, flags=placement._flags(record.flags, errors.ALIGNMENT_MISSING, True))
+            keys |= placement._put(project, row, placement_rows.generator_text(flagged), edited=False)
+    return keys

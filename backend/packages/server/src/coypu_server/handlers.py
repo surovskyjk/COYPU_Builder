@@ -378,6 +378,7 @@ from coypu_server import (
     placement_scene,
     placement_views,
     rule_checks,
+    rule_generators,
     steps,
 )
 from coypu_server import sections as corridor_sections
@@ -6500,6 +6501,7 @@ DISPATCH: dict[str, Handler] = {
     "object.get": placement_views.handle_object_get,
     "object.mesh": placement_views.handle_object_mesh,
     "object.instances": placement_views.handle_object_instances,
+    "rule.list": rule_generators.handle_rule_list,
     "rules.list": rule_checks.handle_rules_list,
     "rules.import": _command_handler("rules.import"),
     "rules.set_active": _command_handler("rules.set_active"),

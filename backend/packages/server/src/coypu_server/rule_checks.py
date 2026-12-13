@@ -31,7 +31,7 @@ from coypu_kernel.modes import Mode
 from coypu_params import DefinitionError
 from coypu_protocol import messages as wire
 from coypu_protocol.messages import ErrorCode
-from coypu_server import check_view
+from coypu_server import check_view, rule_generators
 from coypu_server.commands import CommandOutcome, command
 from coypu_server.errors import ProtocolError
 from coypu_server.session import ProjectState, Session, check_job, report_progress
@@ -193,6 +193,8 @@ def _rules_set_active(
     changed = replace(rules, active=tuple(sorted(active.items())))
     keys = frozenset() if changed == project.rules else frozenset({(ENTITY, coypub.RULES_ROW_ID)})
     project.rules = changed
+    if keys:
+        keys = keys | rule_generators.rerun_mode(project, req.mode)  # T-197: the layout rules read the pack
     reply = wire.RulesSetActiveResult(mode=req.mode, hash=req.hash, revision=project.revision)
     return msgspec.to_builtins(reply), keys
 

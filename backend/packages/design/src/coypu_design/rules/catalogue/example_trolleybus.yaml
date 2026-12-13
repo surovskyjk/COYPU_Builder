@@ -13,6 +13,11 @@ common:
   element_length.min_straight: 5 m
   track_spacing.min: 3 m
   track_spacing.max_search_m: 10 m
+  # the layout rules' span group (catenary): round example values
+  catenary.stagger_m: 0.1 m
+  catenary.max_offset_m: 0.3 m
+  catenary.max_span_m: 35 m
+  catenary.min_span_m: 10 m
 bands:
   - v_max_kmh: 30
     limits:

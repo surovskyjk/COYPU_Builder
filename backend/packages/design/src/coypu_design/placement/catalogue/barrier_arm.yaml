@@ -1,0 +1,32 @@
+# A starter item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: barrier_arm
+description: A post with a lowered arm reaching across the road to its left.
+kind: equipment
+modes: [heavy_rail, light_rail_tram, trolleybus, road_service]
+parameters:
+  height: 1 m
+  arm: 5 m
+geometry:
+  - cylinder:
+      radius: 0.1 m
+      height: "height + 0.2 m"
+      segments: 12
+    material: steel
+  - box:
+      size: [0.1 m, arm, 0.1 m]
+    translation: [0, "arm / 2", height]
+    material: barrier
+attach_points:
+  base:
+    translation: [0, 0, 0]
+  tip:
+    translation: [0, arm, height]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcBuildingElementProxy
