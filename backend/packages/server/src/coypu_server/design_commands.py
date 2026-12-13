@@ -604,13 +604,17 @@ def follow_changes(
     """What follows the designs `changes` moved, once they are stored, in the same command: the junctions on
     them are solved again, with their legs and the designs continuing from those, each stored with its section
     regions moved (T-187, T-179); then the placed objects and the generators follow every span (T-191, T-197),
-    and then the structures (T-195). `commands.run` then commits one revision, and adds the corridor spans,
-    the structures' ranges among them, and the live checks (T-189). Returns the row groups it touched, all
-    the spans, `changes` first, and the ranges whose corridor sections the structures changed."""
+    the signals generators of the modes whose junctions were solved again run on the new network (T-197), and
+    then the structures follow (T-195). `commands.run` then commits one revision, and adds the corridor
+    spans, the structures' ranges among them, and the live checks (T-189). Returns the row groups it touched,
+    all the spans, `changes` first, and the ranges whose corridor sections the structures changed."""
     junctions = junction_follow().propagate(project, changes)
     keys = set(junctions.keys)
     changes = (*changes, *junctions.spans)
     keys |= placement_commands.follow_spans(project, changes)
+    rules = placement_commands.rule_generators()
+    modes = rules.junction_modes(project, (identity for _group, identity in junctions.keys))
+    keys |= rules.rerun_signals(project, modes, ran=(change.alignment_id for change in changes))
     moved, corridor = structure_commands.follow_spans(project, changes)
     keys |= moved
     return keys, changes, corridor
@@ -637,14 +641,17 @@ def _design_delete(session: Session, project: ProjectState, req: wire.DesignDele
     for follower in followers:
         _store_derived(project, follower, follower.design, None, follower.status)
     reply = wire.DesignDeleteResult(design_id=req.design_id, revision=project.revision)
+    flagged = junction_follow().track_deleted(project, req.design_id)  # T-187: kept with their legs, flagged
     rows = {
         (ENTITY, req.design_id),
         *((ENTITY, run_id) for run_id in attached),
         *((ENTITY, follower.row.id) for follower in followers),
         *placement_commands.detach_design(project, req.design_id),  # T-191: kept and flagged
-        *junction_follow().track_deleted(project, req.design_id),  # T-187: kept with their legs, flagged
+        *flagged,
         *structure_commands.detach_design(project, req.design_id),  # T-195: kept and flagged
     }
+    if flagged:  # T-197: the network lost the flagged junctions' nodes
+        rows |= placement_commands.rule_generators().rerun_signals(project, {str(entry.design.mode)})
     return msgspec.to_builtins(reply), frozenset(rows)
 
 

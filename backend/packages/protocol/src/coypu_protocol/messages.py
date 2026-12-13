@@ -2650,7 +2650,7 @@ class ObjectInstancesResult(msgspec.Struct, frozen=True):
 
 class RuleDTO(msgspec.Struct, frozen=True):
     """A layout rule (`coypu/layout/1`): what it places by role, the parameters it takes and the rule-pack
-    limits it reads. `available` is false for a kind this build knows but does not run yet (`signals`)."""
+    limits it reads. `available` is false for a kind this build knows but does not run yet (none now)."""
 
     name: str
     kind: str  # "catenary", "platform", "trolleybus", "signals" or "crossing"
@@ -3475,12 +3475,13 @@ _PLACEMENT_METHODS: tuple[MethodSpec, ...] = (
             "Make a generator and its objects: an `array` along a track (a constant spacing or a table by "
             "|R|; slots `array:<i>`) or a `scatter` in a polygon (seeded Poisson-disc; slots `scatter:<i>`, "
             "heights from the terrain, 0 without one), or a `rule` that runs a layout rule (T-197: "
-            "catenary, platforms, trolleybus wires, level crossings) on the user's tracks, side and road "
-            "against the active rule pack of the rule's mode, with semantic slot keys such as "
+            "catenary, platforms, trolleybus wires, signals, level crossings) on the user's tracks, side and "
+            "road against the active rule pack of the rule's mode, with semantic slot keys such as "
             "`mast@<design>:<k>`. One history entry. An array or a rule follows its tracks through every "
             "design edit: its ranges are remapped through the span, it runs again, and its objects are "
             "matched by slot, keeping their ids and GUIDs. A rule also runs again when the active pack of "
-            "its mode changes. A rule whose pack lacks a limit is refused with `rule.limit_missing`."
+            "its mode changes, and a signals rule when a junction of its mode changes (`signal@<node>:<k>`). "
+            "A rule whose pack lacks a limit is refused with `rule.limit_missing`."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=True,
@@ -3493,8 +3494,8 @@ _PLACEMENT_METHODS: tuple[MethodSpec, ...] = (
         summary=(
             "The layout rules (`coypu/layout/1`, T-197): the built-in examples and the project's own, each "
             "with its kind, mode, roles, parameters and the rule-pack limits it reads. A rule generator runs "
-            "one (`generator.create` with `kind: rule`). `signals` is listed but not available yet: its run "
-            "is refused with `rule.not_available`. `mode` and `kind` filter the list. Read-only."
+            "one (`generator.create` with `kind: rule`). A rule whose `available` is false is refused with "
+            "`rule.not_available`. `mode` and `kind` filter the list. Read-only."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=False,

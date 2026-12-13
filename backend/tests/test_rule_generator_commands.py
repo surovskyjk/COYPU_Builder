@@ -57,12 +57,12 @@ def _generator(session: Session, generator_id: str) -> dict:
     return found
 
 
-async def test_rule_list_names_the_built_in_rules_and_signals_is_not_available():
+async def test_rule_list_names_the_built_in_rules_and_every_one_is_available():
     session = await new_project()
     rules = (await ok(session, "rule.list"))["rules"]
     assert tuple(item["name"] for item in rules) == BUILTIN
     by_name = {item["name"]: item for item in rules}
-    assert [name for name, item in by_name.items() if not item["available"]] == ["example_signals"]
+    assert [name for name, item in by_name.items() if not item["available"]] == []
     assert tuple(by_name["example_catenary"]["limits"]) == layout.SPAN_LIMITS
     assert by_name["example_catenary"]["places"] == {"mast": "catenary_mast_assembly", "wire": "contact_wire"}
     assert all(item["source"] == "builtin" and item["licence"] == "CC0-1.0" for item in rules)
@@ -104,7 +104,6 @@ async def test_refusals_name_their_key_and_leave_the_revision_unchanged():
         (rule_params("example_catenary", [(design_id, 0.0, 99999.0)]), layout.STATION_RANGE),
         (rule_params("example_catenary", [(design_id, 500.0, 400.0)]), layout.STATION_RANGE),
         (rule_params("example_trolleybus", [(design_id, 0.0, 900.0)]), layout.LIMIT_MISSING),
-        (rule_params("example_signals", [(design_id, 0.0, 900.0)]), layout.NOT_AVAILABLE),
         (rule_params("example_catenary", [(design_id, 0.0, 900.0)], side=0), layout.INPUTS),
         (rule_params("example_catenary", [("no-such-design", 0.0, 900.0)]), layout.TRACK_MISSING),
         (rule_params("example_catenary", []), layout.INPUTS),

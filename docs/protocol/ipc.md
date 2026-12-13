@@ -2972,7 +2972,7 @@ Delete objects. Deleting a generated object suppresses its slot, so it stays del
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
-Make a generator and its objects: an `array` along a track (a constant spacing or a table by |R|; slots `array:<i>`) or a `scatter` in a polygon (seeded Poisson-disc; slots `scatter:<i>`, heights from the terrain, 0 without one), or a `rule` that runs a layout rule (T-197: catenary, platforms, trolleybus wires, level crossings) on the user's tracks, side and road against the active rule pack of the rule's mode, with semantic slot keys such as `mast@<design>:<k>`. One history entry. An array or a rule follows its tracks through every design edit: its ranges are remapped through the span, it runs again, and its objects are matched by slot, keeping their ids and GUIDs. A rule also runs again when the active pack of its mode changes. A rule whose pack lacks a limit is refused with `rule.limit_missing`.
+Make a generator and its objects: an `array` along a track (a constant spacing or a table by |R|; slots `array:<i>`) or a `scatter` in a polygon (seeded Poisson-disc; slots `scatter:<i>`, heights from the terrain, 0 without one), or a `rule` that runs a layout rule (T-197: catenary, platforms, trolleybus wires, signals, level crossings) on the user's tracks, side and road against the active rule pack of the rule's mode, with semantic slot keys such as `mast@<design>:<k>`. One history entry. An array or a rule follows its tracks through every design edit: its ranges are remapped through the span, it runs again, and its objects are matched by slot, keeping their ids and GUIDs. A rule also runs again when the active pack of its mode changes, and a signals rule when a junction of its mode changes (`signal@<node>:<k>`). A rule whose pack lacks a limit is refused with `rule.limit_missing`.
 
 **Params**
 
@@ -3002,7 +3002,7 @@ Make a generator and its objects: an `array` along a track (a constant spacing o
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
-The layout rules (`coypu/layout/1`, T-197): the built-in examples and the project's own, each with its kind, mode, roles, parameters and the rule-pack limits it reads. A rule generator runs one (`generator.create` with `kind: rule`). `signals` is listed but not available yet: its run is refused with `rule.not_available`. `mode` and `kind` filter the list. Read-only.
+The layout rules (`coypu/layout/1`, T-197): the built-in examples and the project's own, each with its kind, mode, roles, parameters and the rule-pack limits it reads. A rule generator runs one (`generator.create` with `kind: rule`). A rule whose `available` is false is refused with `rule.not_available`. `mode` and `kind` filter the list. Read-only.
 
 **Params**
 

@@ -66,7 +66,7 @@ gauges: {}                   # named point lists, kept for the clearance checks
 | `catenary.stagger_m`, `catenary.max_offset_m`, `catenary.max_span_m`, `catenary.min_span_m` | m | the catenary and trolleybus layout rules (T-197, `systems.md`) |
 | `platform.edge_offset_m`, `platform.height_above_rail_m` | m | the platform layout rule (T-197) |
 | `crossing.barrier_distance_m` | m | the level-crossing layout rule (T-197) |
-| `signals.approach_distance_m` | m | the signal layout rule (T-197 Part B; not available yet) |
+| `signals.approach_distance_m` | m | the signal layout rule (T-197 Part B) |
 
 ### The example packs
 

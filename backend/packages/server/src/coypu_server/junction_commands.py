@@ -80,10 +80,14 @@ def _reply_spans(applied: junction_follow.Applied) -> tuple:
 
 
 def _followed(project: ProjectState, applied: junction_follow.Applied) -> set[RowKey]:
-    """The objects on the legs and designs the command moved, and the junctions downstream of them."""
+    """The objects on the legs and designs the command moved, and the junctions downstream of them; then the
+    signals generators of the changed junctions' modes (T-197), which read the network."""
     downstream = junction_follow.propagate(project, applied.spans)
     applied.add(downstream)
-    return applied.keys | placement_commands.follow_spans(project, applied.spans)
+    keys = applied.keys | placement_commands.follow_spans(project, applied.spans)
+    rules = placement_commands.rule_generators()
+    modes = rules.junction_modes(project, (identity for _group, identity in applied.keys))
+    return keys | rules.rerun_signals(project, modes, ran=(span.alignment_id for span in applied.spans))
 
 
 # --- junction.family_import -------------------------------------------------------------------------------
@@ -196,6 +200,8 @@ def _junction_delete(
     session: Session, project: ProjectState, req: wire.JunctionDeleteParams
 ) -> CommandOutcome:
     row, record = junction_core.row_of(project, req.id)
+    rules = placement_commands.rule_generators()
+    modes = rules.junction_modes(project, (row.id,))
     applied = junction_follow.Applied()
     deleted: list[str] = []
     detached: list[str] = []
@@ -208,6 +214,7 @@ def _junction_delete(
         deleted.append(leg_id)
     project.design.pop(row.id, None)
     applied.keys.add((ENTITY, row.id))
+    applied.keys |= rules.rerun_signals(project, modes)  # T-197: the network lost the junction's nodes
     reply = wire.JunctionDeleteResult(
         junction_id=row.id,
         revision=project.revision,

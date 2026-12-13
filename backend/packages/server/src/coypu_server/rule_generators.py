@@ -12,7 +12,9 @@ generator's `refs` when it is made, so a reopen needs no catalogue.
 A rule generator runs again in the same command when its inputs change:
 - a design edit of a design it names: its ranges on that design are remapped through the span (ADR 0015 §6);
 - a change of the active pack of its rule's mode (`rules.set_active`);
-- a change of its parameters or inputs (`generator.set`).
+- a change of its parameters or inputs (`generator.set`);
+- for a signals rule, which reads the derived network of its mode (T-187): a junction of that mode placed, set
+  or deleted, solved again inside a design edit, or flagged by a deleted track (`rerun_signals`).
 
 A rerun that the rule refuses (a pack that lacks a limit, a range now too short) keeps the objects and flags
 the generator with the refusal's key; the next run that succeeds clears it. Creating or setting a generator
@@ -39,7 +41,7 @@ from coypu_design.placement.item import LRS
 from coypu_design.systems import CATALOGUE, layout
 from coypu_design.systems.engine import ObjectSpec, RuleInputs, RuleRun, RuleSpec, TrackRange, run_rule
 from coypu_design.systems.layout import Layout, RuleError, load_layout
-from coypu_document import definitions, placement_rows
+from coypu_document import definitions, junction_rows, placement_rows
 from coypu_document.definitions import DefinitionRecord
 from coypu_document.design_tables import DesignRow
 from coypu_document.placement_rows import (
@@ -53,7 +55,7 @@ from coypu_document.placement_rows import (
 from coypu_document.recorder import DEFINITION, ENTITY, RowKey
 from coypu_protocol import messages as wire
 from coypu_protocol.messages import ErrorCode
-from coypu_server import check_view
+from coypu_server import check_view, junction_network
 from coypu_server import placement_commands as placement
 from coypu_server.commands import CommandOutcome, SpanChange
 from coypu_server.errors import ProtocolError
@@ -278,7 +280,9 @@ def inputs_of(
     project: ProjectState, rule: Layout, spec: RuleSpec, parameters: Mapping[str, float], *, active_only: bool
 ) -> RuleInputs:
     """What a run reads: the designs the spec names (of the active variant when `active_only`), their modes,
-    and the active pack's value of each limit the rule reads, at the pack's top speed band."""
+    the active pack's value of each limit the rule reads, at the pack's top speed band, and for a signals rule
+    the derived network of its mode. The network is derived from the rows as they are now, never from the
+    cache, which is keyed by the revision and so cannot see what the command has changed so far."""
     alignments = {}
     modes = {}
     variant = project.active_variant_id()
@@ -306,7 +310,8 @@ def inputs_of(
         name: None if pack is None else pack.limit(name, rule.mode, pack.top_speed_kmh)
         for name in rule.limits
     }
-    return RuleInputs(spec, alignments, modes, limits, dict(parameters))
+    network = junction_network.derive(project, rule.mode).network if rule.kind == layout.SIGNALS else None
+    return RuleInputs(spec, alignments, modes, limits, dict(parameters), network)
 
 
 def run_of(
@@ -535,8 +540,14 @@ def rerun(project: ProjectState, row: DesignRow, record: GeneratorRecord) -> set
     """Run a rule generator again on its stored spec: matched by slot when the rule accepts it; when it
     refuses, the objects are kept and the generator is flagged with the refusal's key."""
     assert isinstance(record.spec, RuleSpec)
+    record_def = project.definitions.get(record.ref)
+    if (
+        record_def is not None
+        and parsed(record_def).kind == layout.SIGNALS
+        and row.variant_id != project.active_variant_id()
+    ):
+        return set()  # the derived network is the active variant's: another variant's signals wait for it
     try:
-        record_def = project.definitions.get(record.ref)
         if record_def is None:
             raise refused(ErrorCode.NOT_FOUND, layout.UNKNOWN_RULE, "the generator's rule is missing")
         entry = RuleEntry(record_def, parsed(record_def))
@@ -598,6 +609,43 @@ def rerun_mode(project: ProjectState, mode: str) -> set[RowKey]:
             continue
         keys |= rerun(project, row, record)
     return keys
+
+
+def rerun_signals(project: ProjectState, modes: Iterable[str], *, ran: Iterable[str] = ()) -> set[RowKey]:
+    """Every signals generator of the active variant whose rule serves one of `modes`, run again in the same
+    command: a junction of the mode changed, so the derived network did. A generator that reads a design in
+    `ran` is left alone: `follow_spans` ran it on those designs' spans after the junctions were solved."""
+    wanted = set(modes)
+    if not wanted:
+        return set()
+    done = set(ran)
+    variant = project.active_variant_id()
+    keys: set[RowKey] = set()
+    for row, record in _rule_generators(project):
+        record_def = project.definitions.get(record.ref)
+        if record_def is None or row.variant_id != variant:
+            continue
+        rule = parsed(record_def)
+        spec = record.spec
+        assert isinstance(spec, RuleSpec)
+        if rule.kind != layout.SIGNALS or rule.mode not in wanted or done.intersection(spec.designs()):
+            continue
+        keys |= rerun(project, row, record)
+    return keys
+
+
+def junction_modes(project: ProjectState, junction_ids: Iterable[str]) -> set[str]:
+    """The modes of the junctions `junction_ids`: each one's main track's mode. A junction or a track that is
+    gone has none."""
+    found: set[str] = set()
+    for junction_id in junction_ids:
+        row = project.design.get(junction_id)
+        if row is None or row.kind != junction_rows.JUNCTION_KIND:
+            continue
+        entry = project.design_entry(junction_rows.junction_of(row.data).placement.main)
+        if entry is not None:
+            found.add(str(entry.design.mode))
+    return found
 
 
 def detach_design(project: ProjectState, design_id: str) -> set[RowKey]:

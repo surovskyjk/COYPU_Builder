@@ -1,7 +1,7 @@
 # Systems by rule: layout rules and rule generators (T-197, ADR 0022 §5)
 
-A **layout rule** places the objects of a system (catenary, platforms, trolleybus wires, level crossings, and
-later signals) from a few user inputs, the designs it runs along, and the limits of the active rule pack. It
+A **layout rule** places the objects of a system (catenary, platforms, trolleybus wires, signals and level
+crossings) from a few user inputs, the designs it runs along, and the limits of the active rule pack. It
 is a definition file, schema `coypu/layout/1`. A **rule generator** is a T-191 generator whose spec names a
 rule: it runs the rule, and matches the run's slots to its objects by key, so the objects keep their GUIDs
 and overrides as the inputs change.
@@ -55,8 +55,8 @@ attribution: COYPU Builder project
 
 Rail modes are `heavy_rail` and `light_rail_tram`; road modes are `trolleybus` and `road_service`. A
 parameter missing from the file is refused; the values in the file are the defaults a generator overrides.
-`signals` is a known kind, but it is not available yet (T-197 Part B): it loads, `rule.list` sends it with
-`available: false`, and a run is refused with `rule.not_available {kind}`.
+Every kind is available (`rule.list` sends `available: true`). A kind this build knew but did not run would
+load, list with `available: false`, and be refused with `rule.not_available {kind}`.
 
 Refusals, each with its line and column where there is one:
 
@@ -95,7 +95,7 @@ slots it could not place, each `NotPlaced(slot, key, message, args)`. A run is d
 | `rule.mode` | a track or road of the wrong mode |
 | `rule.inputs` | no track, a bad side, two platform ranges on one design, a crossing without a road |
 | `rule.no_intersection` | the road never crosses the rail's range, or runs parallel to it |
-| `rule.not_available {kind}` | a signals rule |
+| `rule.not_available {kind}` | a kind this build does not run (none now) |
 
 Slot keys are semantic, never positional across kinds:
 
@@ -105,7 +105,7 @@ Slot keys are semantic, never positional across kinds:
 | trolleybus | `pole@<design>:<k>`, `wire@<design>:<k>:left`, `wire@<design>:<k>:right` |
 | platform | `platform@<design>` |
 | crossing | `deck@<rail>+<road>`, `barrier@<rail>+<road>:before`, `barrier@<rail>+<road>:after` |
-| signals (Part B) | `signal@<node>:<route>` |
+| signals | `signal@<node>:<k>` (`k` the route's index in the node's routes) |
 
 `k` counts along each design, over its ranges in station order, so a new mast renumbers only those after it.
 
@@ -148,6 +148,32 @@ the crossing's road station ∓ `barrier_distance_m`, `barrier_offset` to the ri
 after, turned by π. A barrier that would fall off the road is `not_placed` with `rule.station_range`. Only
 the first crossing in the range is used.
 
+### Signals
+
+A signals rule reads the derived network of its mode (T-187, `network.get`): the server derives it from the
+document's rows as they are when the rule runs, never from the revision-keyed cache, so a rerun inside a
+command sees the junctions that command changed. `RuleInputs.network` is that `Network`; a run without one
+is refused with `rule.inputs`.
+
+- **Facing routes.** A `turnout` node lists its routes from the toe (`toe → main far side`, `toe → leg`; a
+  symmetrical turnout `toe → each leg`), so every route of a turnout enters it facing the points: one signal
+  per route, two per turnout and two per turnout of a crossover or a scissors. The two signals of a turnout
+  stand at the same place. A diamond (`crossing`) has no points and gets none; a slip's routes are not listed
+  by their facing direction, so slips get none either. Buffer stops and connections are no junctions.
+- **Which turnouts.** A route is signalled when its toe lies on one of the spec's track ranges: its design is
+  a range's design and its station lies in `[s_from, s_to]`. The ranges pick the turnouts; the signal itself
+  may stand outside the range, on the same design. A turnout on a leg is signalled when the spec names that
+  leg's design.
+- **Where.** The route's first link end `(link, "start" | "end")` is the toe side; the train runs along that
+  link towards the node, in the direction `σ` (+1 towards increasing stations). The signal stands at
+  `s_toe − σ·approach_distance_m`, measured along the toe's design (never as a chord), `offset` across on the
+  rule's side as the approaching driver sees it (`y = σ·side·offset`), at `z = 0`, and turned by π when
+  `σ = −1`, so its local +x points along the travel. It is an LRS object on that design.
+- **Not placed.** A signal that would stand before its design's start (or past its end, against the
+  stations) is `not_placed` with `rule.signal_before_start {design, station, start, end}`; it is never moved
+  onto another design. When the toe has no link behind it (a turnout at its track's start), T-187 names the
+  toe side `(design, "before" | "after")`, and the signal is not placed the same way.
+
 ## Rule generators
 
 `generator.create {kind: "rule", ref: "", spec: {kind: "rule", rule, inputs: {tracks, side, road}},
@@ -161,7 +187,17 @@ A rule generator runs again in the same command when an input changes, and its s
 - a `design.edit` of a design it reads: its ranges on that design are remapped through the edit's span
   (ADR 0015 §6), then it runs;
 - `rules.set_active` for its rule's mode;
-- `generator.set` of its parameters or inputs.
+- `generator.set` of its parameters or inputs;
+- a signals rule only: a junction of its mode changes, so the derived network does. That is
+  `junction.place`, `junction.set` and `junction.delete`; a junction solved again or flagged inside a design
+  command (`design_commands.follow_changes`: junctions first, then the placed objects and the generators,
+  then the signals of the modes whose junction rows changed); and `design.delete` of a track that junctions
+  stand on. A signals generator that `follow_spans` already ran in that command, because it reads an edited
+  design, is not run twice. A flagged junction is left out of the network, so its signals go; they come back
+  with new GUIDs when the junction solves again (an undo restores the old ones).
+
+The derived network is the active variant's, so a signals generator of another variant is never rerun: it
+keeps its objects until its own variant is active and one of its inputs changes.
 
 A rerun that the rule refuses (the new pack lacks a limit, a range is now too short) keeps the objects and
 flags the generator with the refusal's key; the next run that succeeds clears the flag. Deleting a design

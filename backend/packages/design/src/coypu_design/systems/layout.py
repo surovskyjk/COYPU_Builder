@@ -40,8 +40,9 @@ TROLLEYBUS: Final = "trolleybus"
 SIGNALS: Final = "signals"
 CROSSING: Final = "crossing"
 KINDS: Final = (CATENARY, PLATFORM, TROLLEYBUS, SIGNALS, CROSSING)
-AVAILABLE: Final = frozenset({CATENARY, PLATFORM, TROLLEYBUS, CROSSING})
-"""The kinds this build runs. `signals` is known, and refused with `rule.not_available` until it is built."""
+AVAILABLE: Final = frozenset({CATENARY, PLATFORM, TROLLEYBUS, SIGNALS, CROSSING})
+"""The kinds this build runs. A kind that is known but not in this set loads and lists, and a run of it is
+refused with `rule.not_available`."""
 
 # The rule-pack limits the kinds read (`coypu_design.rules.schema.LIMITS`), metres each.
 STAGGER: Final = "catenary.stagger_m"
@@ -73,6 +74,7 @@ STATION_RANGE = "rule.station_range"
 INPUTS = "rule.inputs"
 MODE = "rule.mode"
 NO_INTERSECTION = "rule.no_intersection"
+SIGNAL_BEFORE_START = "rule.signal_before_start"
 TRACK_MISSING = "rule.track_missing"
 UNKNOWN_RULE = "rule.unknown_rule"
 

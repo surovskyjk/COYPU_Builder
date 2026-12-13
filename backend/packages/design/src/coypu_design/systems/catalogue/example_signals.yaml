@@ -3,7 +3,7 @@
 # the rule reads, so import it and make it the active pack before you rely on a layout.
 schema: coypu/layout/1
 name: example_signals
-description: A signal before each facing junction. Not available yet. An example, not a standard.
+description: A signal post before the toe of each facing turnout route. An example, not a standard.
 kind: signals
 mode: heavy_rail
 parameters:
