@@ -325,6 +325,7 @@ name = "coypu-io-coypu"
 version = "0.1.0"
 source = { editable = "packages/io-coypu" }
 dependencies = [
+    { name = "coypu-engines" },
     { name = "coypu-io-landxml" },
     { name = "coypu-kernel" },
     { name = "coypu-kinematics" },
@@ -334,6 +335,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "coypu-engines", editable = "packages/engines" },
     { name = "coypu-io-landxml", editable = "packages/io-landxml" },
     { name = "coypu-kernel", editable = "packages/kernel" },
     { name = "coypu-kinematics", editable = "packages/kinematics" },

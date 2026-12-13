@@ -17,10 +17,18 @@ from __future__ import annotations
 
 import csv
 import dataclasses
+import io
 from pathlib import Path
 
 from coypu_io_coypu.archive import CoypuProject
-from coypu_kinematics.vehicle import TractionBand, VehicleDynamics, VehicleSpec
+from coypu_io_coypu.engine_defaults import (
+    DEFAULT_BRAKE_DECEL_MS2,
+    DEFAULT_MAX_CANT_DEFICIENCY_MM,
+    DEFAULT_MAX_SPEED_KMH,
+    DEFAULT_ROT_MASS_FACTOR,
+)
+from coypu_io_coypu.engine_inputs import decode_coypu_text
+from coypu_kinematics.vehicle import CoypuVehicleRows, TractionBand, VehicleDynamics, VehicleSpec
 
 KMH_TO_MS = 1.0 / 3.6
 
@@ -37,6 +45,47 @@ def _traction_band_from_kmh(
     )
 
 
+def _csv_sections(text: str) -> tuple[dict[str, str], list[str] | None, list[str] | None, list[list[str]]]:
+    """The Meta map, the first Param row, the first Res row and every Trac row of an extended vehicle CSV.
+
+    The rows are read as COYPU's `parseCsvText` reads them: a row needs the column count its section names,
+    and a repeated Param or Res row is ignored after the first.
+    """
+    meta: dict[str, str] = {}
+    param_row: list[str] | None = None
+    res_row: list[str] | None = None
+    trac_rows: list[list[str]] = []
+
+    for row in csv.reader(io.StringIO(text), delimiter=","):
+        if not row or not row[0].strip():
+            continue
+        section = row[0].strip().lower()
+        if section == "section":
+            continue
+        if section == "meta" and len(row) >= 3:
+            meta[row[1].strip()] = row[2].strip()
+        elif section == "param" and len(row) >= 4 and param_row is None:
+            param_row = row
+        elif section == "res" and len(row) >= 5 and res_row is None:
+            res_row = row
+        elif section == "trac" and len(row) >= 7:
+            trac_rows.append(row)
+    return meta, param_row, res_row, trac_rows
+
+
+def _vehicle_csv_text(path: Path) -> str:
+    # COYPU's parseCatalogFile reads the file with readfile.ReadFile.Read, so the bytes decode the same way
+    return decode_coypu_text(path.read_bytes())
+
+
+def _to_float(text: str, fallback: float) -> float:
+    # vehicle_catalog.toFloat: a value that is not a number takes the fallback, it does not raise
+    try:
+        return float(str(text).strip())
+    except (TypeError, ValueError):
+        return fallback
+
+
 def read_vehicle_csv(path: str | Path) -> tuple[str, VehicleDynamics]:
     """Parse the extended vehicle CSV (`Section,Col1,...` rows tagged `Meta`/`Param`/`Res`/`Trac`).
 
@@ -45,26 +94,7 @@ def read_vehicle_csv(path: str | Path) -> tuple[str, VehicleDynamics]:
     rather than fabricating zeros.
     """
     path = Path(path)
-    meta: dict[str, str] = {}
-    param_row: list[str] | None = None
-    res_row: list[str] | None = None
-    trac_rows: list[list[str]] = []
-
-    with path.open("r", encoding="utf-8", newline="") as handle:
-        for row in csv.reader(handle):
-            if not row or not row[0].strip():
-                continue
-            section = row[0].strip().lower()
-            if section == "section":
-                continue
-            if section == "meta" and len(row) >= 3:
-                meta[row[1].strip()] = row[2].strip()
-            elif section == "param" and len(row) >= 4 and param_row is None:
-                param_row = row
-            elif section == "res" and len(row) >= 5 and res_row is None:
-                res_row = row
-            elif section == "trac" and len(row) >= 7:
-                trac_rows.append(row)
+    meta, param_row, res_row, trac_rows = _csv_sections(_vehicle_csv_text(path))
 
     if "vehicleName" in meta:
         name = meta["vehicleName"]
@@ -176,3 +206,112 @@ def dynamics_from_coypu(project: CoypuProject, index: int) -> tuple[str, Vehicle
 
 def merge_dynamics(spec: VehicleSpec, dynamics: VehicleDynamics) -> VehicleSpec:
     return dataclasses.replace(spec, dynamics=dynamics)
+
+
+def read_vehicle_csv_rows(path: str | Path) -> CoypuVehicleRows:
+    """The raw COYPU rows of an extended vehicle CSV, read the way COYPU's `parseCatalogFile` reads it.
+
+    The speeds stay km/h and the bands keep COYPU's polynomial in km/h. A value that is missing or not a
+    number takes COYPU's fallback, as `toFloat` gives it. The name is the Meta `vehicleName`, else the Param
+    row's name, else the file stem. The length comes from the Param row's fifth column unless the Meta block
+    states `lengthM`. A file with no Res row has COYPU's zero coefficients, and one with no `maxSpeedKmh`
+    takes the top speed of its traction bands, or COYPU's default when they give none. The CSV has no initial
+    or final speed, so both are 0.0 as in COYPU.
+    """
+    path = Path(path)
+    meta, param_row, res_row, trac_rows = _csv_sections(_vehicle_csv_text(path))
+
+    name = ""
+    rot_mass = DEFAULT_ROT_MASS_FACTOR
+    mass_t = 0.0
+    length_m = 0.0
+    if param_row is not None:
+        name = param_row[1].strip()
+        rot_mass = _to_float(param_row[2], DEFAULT_ROT_MASS_FACTOR)
+        mass_t = _to_float(param_row[3], 0.0)
+        length_m = _to_float(param_row[4], 0.0) if len(param_row) >= 5 else 0.0
+    if "vehicleName" in meta:
+        name = meta["vehicleName"]
+    if not name:
+        name = Path(path.name).stem or "Vehicle"
+    if "rotMassFactor" in meta:
+        rot_mass = _to_float(meta["rotMassFactor"], rot_mass)
+    if "massTonnes" in meta:
+        mass_t = _to_float(meta["massTonnes"], mass_t)
+    if "lengthM" in meta:
+        length_m = _to_float(meta["lengthM"], length_m)
+
+    bands = tuple(
+        (
+            name,
+            _to_float(r[2], 0.0),
+            _to_float(r[3], 0.0),
+            _to_float(r[4], 0.0),
+            _to_float(r[5], 0.0),
+            _to_float(r[6], 0.0),
+        )
+        for r in trac_rows
+    )
+    if "maxSpeedKmh" in meta:
+        max_speed_kmh = _to_float(meta["maxSpeedKmh"], DEFAULT_MAX_SPEED_KMH)
+    else:
+        max_speed_kmh = max((band[2] for band in bands), default=0.0) or DEFAULT_MAX_SPEED_KMH
+    brake_decel = DEFAULT_BRAKE_DECEL_MS2
+    if "brakeDecelMs2" in meta:
+        brake_decel = _to_float(meta["brakeDecelMs2"], DEFAULT_BRAKE_DECEL_MS2)
+    max_cant_deficiency = (
+        _to_float(meta["maxCantDeficiencyMm"], DEFAULT_MAX_CANT_DEFICIENCY_MM)
+        if "maxCantDeficiencyMm" in meta
+        else DEFAULT_MAX_CANT_DEFICIENCY_MM
+    )
+    if res_row is not None:
+        train_res = (name, _to_float(res_row[2], 0.0), _to_float(res_row[3], 0.0), _to_float(res_row[4], 0.0))
+    else:
+        train_res = (name, 0.0, 0.0, 0.0)
+    return CoypuVehicleRows(
+        name=name,
+        train_param=(name, rot_mass, mass_t, length_m),
+        train_res=train_res,
+        train_trac=bands,
+        max_speed_kmh=max_speed_kmh,
+        brake_decel_ms2=brake_decel,
+        max_cant_deficiency_mm=max_cant_deficiency,
+    )
+
+
+def rows_from_spec(spec: VehicleSpec) -> CoypuVehicleRows:
+    """A Builder catalogue vehicle as COYPU rows, by the inverse of the SI conversion in `read_vehicle_csv`.
+
+    The conversion is not bit-exact with COYPU's own numbers, because COYPU never saw this vehicle. The rows
+    are therefore marked `comparable_to_coypu=False`. Builder keeps no ceiling for a catalogue vehicle, so the
+    COYPU default applies.
+    """
+    dynamics = spec.dynamics
+    if dynamics is None:
+        raise ValueError(f"vehicle {spec.name!r} has no traction, resistance or mass data to run")
+    if dynamics.davis_a is None or dynamics.davis_b is None or dynamics.davis_c is None:
+        raise ValueError(
+            f"vehicle {spec.name!r} has no Davis resistance coefficients; "
+            "COYPU's engine would fall back to 1, 1, 1"
+        )
+    name = spec.name
+    return CoypuVehicleRows(
+        name=name,
+        train_param=(name, dynamics.rotating_mass_factor, dynamics.mass_t, spec.length_m),
+        train_res=(name, dynamics.davis_a, dynamics.davis_b, dynamics.davis_c),
+        train_trac=tuple(
+            (
+                name,
+                band.v_bottom_ms * 3.6,
+                band.v_top_ms * 3.6,
+                band.b0,
+                band.b1 / 3.6,
+                band.b2 / (3.6 * 3.6),
+            )
+            for band in dynamics.traction_bands
+        ),
+        max_speed_kmh=dynamics.max_speed_ms * 3.6,
+        brake_decel_ms2=dynamics.brake_decel_ms2,
+        max_cant_deficiency_mm=DEFAULT_MAX_CANT_DEFICIENCY_MM,
+        comparable_to_coypu=False,
+    )

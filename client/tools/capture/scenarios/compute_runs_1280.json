@@ -1,0 +1,16 @@
+{
+  "project": "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu",
+  "resolution": [1280, 720],
+  "ready_timeout_s": 300,
+  "imports": [],
+  "shots": [
+    {"name": "compute_1280_engineering_animate", "camera": "orbit", "time_s": 900.0, "settle_frames": 60, "ui": "visible", "preset": "engineering", "ribbon_tab": "animate"},
+    {"name": "compute_1280_sandbox_animate", "camera": "orbit", "time_s": 900.0, "settle_frames": 60, "ui": "visible", "preset": "sandbox", "ribbon_tab": "animate"},
+    {"name": "compute_1280_sandbox_in_progress", "camera": "orbit", "time_s": 900.0, "settle_frames": 30, "ui": "visible", "preset": "sandbox", "ribbon_tab": "animate", "runs": {"compute": "in_progress"}},
+    {"name": "compute_1280_engineering_in_progress", "camera": "orbit", "time_s": 900.0, "settle_frames": 30, "ui": "visible", "preset": "engineering", "ribbon_tab": "animate", "runs": {"cancel": true, "compute": "in_progress"}},
+    {"name": "compute_1280_engineering_computed", "camera": "orbit", "time_s": 900.0, "settle_frames": 60, "ui": "visible", "preset": "engineering", "ribbon_tab": "animate", "runs": {"await": true, "play": "computed"}, "run_picker": "open"},
+    {"name": "compute_1280_sandbox_computed", "camera": "orbit", "time_s": 900.0, "settle_frames": 60, "ui": "visible", "preset": "sandbox", "ribbon_tab": "animate", "run_picker": "open"},
+    {"name": "compute_1280_engineering_stale", "camera": "orbit", "time_s": 900.0, "settle_frames": 60, "ui": "visible", "preset": "engineering", "ribbon_tab": "animate", "runs": {"edit": "Kralupy - Neratovice (edited)"}, "run_picker": "open"},
+    {"name": "compute_1280_sandbox_stale", "camera": "orbit", "time_s": 900.0, "settle_frames": 60, "ui": "visible", "preset": "sandbox", "ribbon_tab": "animate"}
+  ]
+}

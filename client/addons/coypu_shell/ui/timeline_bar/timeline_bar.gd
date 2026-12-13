@@ -16,6 +16,10 @@ extends VBoxContainer
 ## The user picked a run on the picker (T-146 D). The scene binds the playback to it; the bar does not change the clock itself.
 signal run_chosen(run_id: String)
 
+## The `origin` of a run the shared engines computed (T-170 B2), as `run.list` reports it.
+const COMPUTED_ORIGIN := "computed"
+## The picker of a stale bound run is drawn at this tint, subdued, until a new compute finishes (T-170 B2).
+const STALE_MODULATE := Color(1.0, 1.0, 1.0, 0.55)
 ## The picker's least width is its frame and its arrow, and this many digits of its font (T-146 D).
 const PICKER_SAMPLE := "888888"
 const _PICKER_STATES: Array[StringName] = [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled", &"focus"]
@@ -248,7 +252,8 @@ func _set_enabled(on: bool) -> void:
 
 
 ## Rebuilds the picker from the project's runs, while a run is bound (T-146 D): each item is a run's name, else its trainset's name, else
-## "Run n", and its tooltip is the trainset's name. A run that names no alignment or trainset is listed disabled, with the reason as its
+## "Run n", and its tooltip is the trainset's name. A computed run, and a stale one, carry their mark after the name and a sentence in the
+## tooltip (T-170 B2, [method run_mark]); the picker is subdued while its bound run is stale. A run that names no alignment or trainset is listed disabled, with the reason as its
 ## tooltip (T-146 D review F1). The bound run is the selected item. Without a bound run the picker is empty. It is disabled unless two or more
 ## runs are listed, and it has its frame and arrow only then. Rebuilding does not emit [signal run_chosen].
 func refresh_picker() -> void:
@@ -258,6 +263,7 @@ func refresh_picker() -> void:
 	_picker_run_ids = PackedStringArray()
 	var bound := _controller.run_table().run_id() if _has_run else ""
 	var selected := -1
+	var bound_stale := false
 	if _has_run:
 		var runs := Session.runs()
 		for i in runs.size():
@@ -267,15 +273,25 @@ func refresh_picker() -> void:
 			var label := _text_of(summary, "name").strip_edges()
 			if label.is_empty():
 				label = trainset_name if not trainset_name.is_empty() else tr("Run %s") % Fmt.count(i + 1)
+			var mark := run_mark(summary)
+			if not mark.is_empty():
+				label = tr("%s · %s") % [label, mark]
 			var refusal := _unplayable_reason(summary)
+			var tip := refusal if not refusal.is_empty() else trainset_name
+			var note := run_mark_tip(summary)
+			if not note.is_empty():
+				tip = note if tip.is_empty() else tr("%s\n%s") % [tip, note]
 			_picker.add_item(label)
 			_picker.get_popup().set_item_disabled(i, not refusal.is_empty())
-			_picker.get_popup().set_item_tooltip(i, refusal if not refusal.is_empty() else trainset_name)
+			_picker.get_popup().set_item_tooltip(i, tip)
 			_picker_run_ids.append(run_id)
 			if not bound.is_empty() and run_id == bound:
 				selected = i
+				bound_stale = bool(summary.get("stale", false))
 	_picker.select(selected)
 	_picker.disabled = _picker.item_count < 2
+	# A stale bound run is shown subdued until a new compute finishes (T-170 B2, contract 6).
+	_picker.self_modulate = STALE_MODULATE if bound_stale else Color.WHITE
 	_style_picker()
 
 
@@ -378,6 +394,33 @@ static func rate_text(value: float) -> String:
 	if is_equal_approx(value, roundf(value)):
 		return Fmt.number(value, 0) + RATE_SUFFIX
 	return Fmt.number(value, 2).rstrip("0") + RATE_SUFFIX
+
+
+## The mark a run carries on the picker (T-170 B2): "computed" for a run the shared engines computed, "stale" for a run the project has
+## changed under, both for a computed run that is stale, and "" for an imported run that is current. Read from the summary's `origin`
+## and `stale` fields, never from its text.
+static func run_mark(summary: Dictionary) -> String:
+	var computed := _text_of(summary, "origin") == COMPUTED_ORIGIN
+	var stale := bool(summary.get("stale", false))
+	if computed and stale:
+		return TranslationServer.translate("computed, stale", "run mark")
+	if computed:
+		return TranslationServer.translate("computed", "run mark")
+	if stale:
+		return TranslationServer.translate("stale", "run mark")
+	return ""
+
+
+## The sentence the picker's tooltip adds for [method run_mark]: what a computed run is, and why a stale one should be computed again.
+static func run_mark_tip(summary: Dictionary) -> String:
+	var computed := _text_of(summary, "origin") == COMPUTED_ORIGIN
+	if bool(summary.get("stale", false)):
+		if computed:
+			return TranslationServer.translate("The project changed after this run was computed. Compute runs again to bring it up to date.")
+		return TranslationServer.translate("The design this run is attached to has changed since, or is gone.")
+	if computed:
+		return TranslationServer.translate("Computed by the shared COYPU engines from the project as it is now.")
+	return ""
 
 
 static func _unplayable_reason(summary: Dictionary) -> String:

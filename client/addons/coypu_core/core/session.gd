@@ -13,6 +13,10 @@ extends Node
 ## id: a second fetch of the same id with the same parameters returns the cached table without a round
 ## trip to the backend.
 
+## The longest a `kinematics.compute` is waited for (T-170 B2): the backend's own deadline is 600 s, and the request may queue behind
+## an import first.
+const COMPUTE_TIMEOUT_SEC := 900.0
+
 var _project_id := ""
 ## The mirror's project epoch (F72): the backend's count of the project.open and project.new that completed. -1 until a
 ## project info or an event says it.
@@ -828,6 +832,19 @@ func import_coypu(path: String, params: Dictionary = {}) -> bool:
 		return false
 	set_import_coypu_result(envelope.result)
 	return true
+
+
+## Coroutine. `kinematics.compute` of `alignment_id` (T-170 B2): the shared engines run on it, with the project's vehicles, as a job
+## named `job_id` that [method cancel_job] stops. On success the runs are read again ([method fetch_runs]), so the computed runs reach
+## the picker. Returns the reply: the caller shows its outcome, and a cancelled or failed compute changes no run.
+func compute_runs(alignment_id: String, job_id: String) -> IpcEnvelope:
+	var started := _project_id
+	var envelope := await Backend.request(
+		"kinematics.compute", {"alignment_id": alignment_id, "job_id": job_id}, COMPUTE_TIMEOUT_SEC
+	)
+	if envelope.type == "res" and _project_id == started:
+		await fetch_runs()
+	return envelope
 
 
 ## A new `job_id` for a long request (T-163 Part B); see [method Backend.new_job_id].

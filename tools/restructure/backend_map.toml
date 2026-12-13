@@ -668,8 +668,8 @@ ifc = ["ifcopenshell>=0.8"]
 dist = "coypu-io-coypu"
 tier = 5
 pure = false
-description = "COYPU archives, kinematics CSV, COYPU vehicles and the vehicle catalogue."
-deps = ["coypu-kernel", "coypu-kinematics", "coypu-io-landxml"]
+description = "COYPU archives, kinematics CSV, COYPU vehicles, the vehicle catalogue and the adapter to the shared COYPU engines."
+deps = ["coypu-kernel", "coypu-kinematics", "coypu-io-landxml", "coypu-engines"]
 third = ["numpy>=2.2", "scipy>=1.15"]
 
 [packages.io-gis]

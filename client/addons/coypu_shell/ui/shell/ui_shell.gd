@@ -208,6 +208,7 @@ var _settings_dialog: SettingsDialog
 var _diagnostics_legend: DiagnosticsLegend  # the Diagnostics card over the 3D view's lower-left corner (T-144 C)
 var _drawn_mode := "heavy_rail"  # the mode of the drawn alignment, whose limits Settings marks as in use (T-144 C)
 var _project_files: ProjectFiles
+var _run_compute: RunCompute          # the Animate tab's Compute runs (T-170 B2)
 var _layers_panel: LayersPanel        # the Layers dock's content (T-142)
 ## The save of the terrain opacity after the last change (T-144 B review item 6): one timer, 0.5 s.
 var _opacity_save_timer: Timer
@@ -331,6 +332,8 @@ func _ready() -> void:
 	_project_files.setup(self)
 	_project_files.settings = _settings
 	_project_files.busy_changed.connect(_on_file_busy_changed)
+	_run_compute = RunCompute.new()
+	_run_compute.setup(_ribbon)
 
 	Backend.state_changed.connect(func(_state: Backend.State) -> void: _refresh_status())
 	EventBus.project_changed.connect(_refresh_status)
@@ -617,6 +620,11 @@ func settings() -> UserSettings:
 ## The File group's workflow (T-145 B): New, Open, Save, Save As, Open COYPU run and Recent.
 func project_files() -> ProjectFiles:
 	return _project_files
+
+
+## The Animate tab's Compute runs (T-170 B2).
+func run_compute() -> RunCompute:
+	return _run_compute
 
 
 ## The window title the shell last set, "<name> — COYPU Builder" with "• " when the project is dirty (T-145 B).
@@ -2066,6 +2074,8 @@ func _on_command(id: StringName) -> void:
 			open_import_dialog()
 		Ribbon.CMD_EXPORT_ENVELOPE:
 			open_envelope_export()
+		Ribbon.CMD_RUNS_COMPUTE:
+			_run_compute.toggle()
 		Ribbon.CMD_SETTINGS:
 			open_settings()
 		Ribbon.CMD_SOURCE_BOUNDARIES:

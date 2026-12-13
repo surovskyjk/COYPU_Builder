@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import copy
 import hmac
 import json
 import logging
@@ -156,7 +157,7 @@ from coypu_kernel.terrain_surface import (
 from coypu_kinematics.run import Stop
 from coypu_kinematics.table import StopTime, bake_run_table
 from coypu_kinematics.trainset_def import Trainset
-from coypu_kinematics.vehicle import CarSpec, TractionBand, VehicleDynamics, VehicleSpec
+from coypu_kinematics.vehicle import CarSpec, CoypuVehicleRows, TractionBand, VehicleDynamics, VehicleSpec
 from coypu_model.context import CONTEXT_KINDS, NOTE_MAX, ContextFeature, ObjectOverride, refused_character
 from coypu_model.sources import (
     Anchor,
@@ -277,6 +278,7 @@ from coypu_protocol.messages import (
     ImportSettingsDTO,
     InstanceSetInfo,
     IssueDTO,
+    KinematicsComputeParams,
     LineageDiffDTO,
     LockHolderDTO,
     MeshSurfaceInfo,
@@ -308,6 +310,7 @@ from coypu_protocol.messages import (
     SourceRemoveResult,
     SourceSummary,
     SourceUpdateParams,
+    SpeedsGetParams,
     StageCreateParams,
     StageDeleteParams,
     StageDeleteResult,
@@ -345,7 +348,7 @@ from coypu_protocol.messages import (
     ViewCaptureResult,
     ViewCaptureResultParams,
 )
-from coypu_server import commands, design_commands, design_start, design_views, steps
+from coypu_server import commands, computed_runs, design_commands, design_start, design_views, steps
 from coypu_server import sections as corridor_sections
 from coypu_server.basemap import (
     BASEMAP_MIN_PAGE_BYTES,
@@ -382,6 +385,7 @@ from coypu_server.session import (
     ContextCache,
     DesignEntry,
     ImageryCache,
+    KeptSourceText,
     PendingCapture,
     ProjectState,
     RunEntry,
@@ -2199,23 +2203,62 @@ async def handle_import_landxml(session: Session, params: dict[str, Any] | None)
     if not path.is_file():
         raise ProtocolError(ErrorCode.NOT_FOUND, f"no such file: {path}")
     report_progress("reading", 0)
-    raws = await _offload(session, _read_landxml_file, path)
+    raws, data = await _offload(session, _read_landxml_file, path)
     if not raws:
         raise ProtocolError(ErrorCode.EMPTY, "file carries no <Alignment> elements")
     check_job()  # a cancel stops the import here, before it changes the project (T-163 Part B)
     summaries, alignment_ids = _import_alignments(project, raws, req.crs, req.profile_idealised)
+    _keep_source_text(project, alignment_ids, data)
     keys = {_PLACE_KEY, *((recorder.ENTITY, alignment_id) for alignment_id in alignment_ids)}
     await _record_command(session, project, "import.landxml", params, "Import LandXML", keys)
     return msgspec.to_builtins(ImportLandxmlResult(tuple(summaries))), {}
 
 
-def _read_landxml_file(path: Path) -> list[LandXmlAlignment]:
+def _read_landxml_file(path: Path) -> tuple[list[LandXmlAlignment], bytes]:
     """Blocking: the alignments of a LandXML file, read under the parse token of the job it runs for, so a
-    cancel of the job stops the read (T-163 Part B)."""
-    return read_landxml(path, token=parse_jobs.default_token(path.name))
+    cancel of the job stops the read (T-163 Part B), and the file's bytes, which `kinematics.compute` reads as
+    COYPU would (T-170 B2)."""
+    token = parse_jobs.default_token(path.name)
+    data = path.read_bytes()
+    return read_landxml(data, token=token), data
+
+
+def _keep_source_text(project: ProjectState, alignment_ids: list[str], data: bytes | None) -> None:
+    """Keeps the text one imported alignment was read from, for `kinematics.compute` (T-170 B2, contract 2).
+    Only a file of one alignment is kept: COYPU picks an alignment by its position among every element named
+    `...Alignment`, which may differ from Builder's count, so a file of several is written again instead."""
+    if data is None or len(alignment_ids) != 1:
+        return
+    alignment_id = alignment_ids[0]
+    entry = project.alignments[alignment_id]
+    project.engine_sources.texts[alignment_id] = KeptSourceText(entry.generation, data, 0)
+
+
+@dataclass(frozen=True)
+class _CoypuEngineSources:
+    """COYPU's own inputs an archive holds for `kinematics.compute` (T-170 B2): the LandXML text of its one
+    alignment (None for several, or for an optimised archive), each run's vehicle rows by run index, the
+    settings, and the `trainStops` rows in km."""
+
+    text: bytes | None
+    vehicle_rows: tuple[CoypuVehicleRows | None, ...]
+    settings: dict[str, Any]
+    stop_rows: tuple[tuple[Any, ...], ...] | None  # None for an optimised archive: its stops moved
 
 
 def _read_coypu_bundle(path: Path):
+    """Blocking: `_read_coypu_bundle_with_sources` without the engine sources."""
+    return _read_coypu_bundle_with_sources(path)[:4]
+
+
+def _archive_vehicle_rows(coypu_project: CoypuProject, index: int) -> CoypuVehicleRows | None:
+    try:
+        return coypu_project.vehicle_rows(index)
+    except ValueError:
+        return None  # a vehicle the engines cannot run; the compute leaves its trainset out with a warning
+
+
+def _read_coypu_bundle_with_sources(path: Path):
     """Blocking: everything `import.coypu` reads from the archive, with no project state touched.
     Returns the LandXML alignments, the stops, per kinematics run its run, trainset and catalogue warning,
     and the archive's format version, line and warnings only: the archive's raw assets and karto entry are
@@ -2262,11 +2305,20 @@ def _read_coypu_bundle(path: Path):
         trainset, warning = _trainset_for_vehicle(coypu_project, index)
         runs.append((run, trainset, warning))
     shown_stops = coypu_project.map_stops_to_active(stops) if on_active else stops
+    sources = _CoypuEngineSources(
+        text=xml_texts[0].encode("utf-8")
+        if len(xml_texts) == 1 and len(raws) == 1 and not on_active
+        else None,
+        vehicle_rows=tuple(_archive_vehicle_rows(coypu_project, index) for index in range(len(runs))),
+        settings=copy.deepcopy(dict(coypu_project.settings)),
+        stop_rows=None if on_active else coypu_project.train_stop_rows(),
+    )
     return (
         raws,
         shown_stops,
         runs,
         (coypu_project.format_version, _line_dto(coypu_project.line), tuple(warnings)),
+        sources,
     )
 
 
@@ -2277,14 +2329,15 @@ async def handle_import_coypu(session: Session, params: dict[str, Any] | None) -
     if not path.is_file():
         raise ProtocolError(ErrorCode.NOT_FOUND, f"no such file: {path}")
     report_progress("reading", 0)
-    raws, stops, bundle, (format_version, line, archive_warnings) = await _offload(
-        session, _read_coypu_bundle, path
+    raws, stops, bundle, (format_version, line, archive_warnings), sources = await _offload(
+        session, _read_coypu_bundle_with_sources, path
     )
     check_job()  # a cancel stops the import here, before it changes the project (T-163 Part B)
     # the archive's files are imported part by part, and the parts are one history entry (T-166 B2)
     async with commands.group("Import COYPU project"):
         result = await _import_coypu_parts(session, project, params, req, raws, stops, bundle)
     alignment_summaries, run_summaries, trainset_summaries, warnings = result
+    _keep_coypu_sources(project, sources, alignment_summaries, run_summaries, stops)
     warnings = [*archive_warnings, *warnings]
     result = ImportCoypuResult(
         alignments=tuple(alignment_summaries),
@@ -2296,6 +2349,26 @@ async def handle_import_coypu(session: Session, params: dict[str, Any] | None) -
         warnings=tuple(warnings),
     )
     return msgspec.to_builtins(result), {}
+
+
+def _keep_coypu_sources(
+    project: ProjectState,
+    sources: _CoypuEngineSources,
+    alignments: list[AlignmentSummary],
+    runs: list[RunSummary],
+    stops: tuple[Stop, ...],
+) -> None:
+    """Keeps COYPU's own inputs of a completed `import.coypu` for `kinematics.compute` (T-170 B2): the text of
+    its alignment, each vehicle's rows by the trainset made for it, the settings, and the stop rows in km with
+    the stops they became. A cancelled import never gets here."""
+    kept = project.engine_sources
+    _keep_source_text(project, [summary.alignment_id for summary in alignments], sources.text)
+    for summary, rows in zip(runs, sources.vehicle_rows, strict=False):
+        if summary.trainset_id is not None and rows is not None:
+            kept.vehicle_rows[summary.trainset_id] = rows
+    kept.settings = sources.settings
+    kept.stop_rows = sources.stop_rows
+    kept.stops = stops
 
 
 async def _import_coypu_parts(
@@ -5072,23 +5145,37 @@ async def handle_alignment_envelope(session: Session, params: dict[str, Any] | N
 
 
 def handle_run_list(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """The imported runs, then the computed ones (T-170 B2)."""
     project = _require_project(session)
     summaries = tuple(
         _run_summary(run_id, entry, _run_stale(project, entry)) for run_id, entry in project.runs.items()
     )
+    summaries += computed_runs.computed_summaries(project)
     return msgspec.to_builtins(RunListResult(runs=summaries)), {}
 
 
 def handle_run_get(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """An imported or a computed run, baked the same way (T-170 B2)."""
     project = _require_project(session)
     req = _convert(params, RunGetParams)
     if req.dt <= 0.0:
         raise ProtocolError(ErrorCode.BAD_PARAMS, f"dt must be > 0, got {req.dt}")
     entry = project.runs.get(req.run_id)
-    if entry is None:
-        raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown run_id '{req.run_id}'")
+    origin = computed_runs.IMPORTED_ORIGIN
+    revision = None
+    if entry is not None:
+        run = entry.run
+        stale = _run_stale(project, entry)
+    else:
+        found = computed_runs.computed_run(project, req.run_id)
+        if found is None:
+            raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown run_id '{req.run_id}'")
+        run, computed = found
+        stale = computed_runs.is_stale(project, computed)
+        origin = computed_runs.COMPUTED_ORIGIN
+        revision = computed.revision
 
-    table = bake_run_table(entry.run, dt=req.dt)
+    table = bake_run_table(run, dt=req.dt)
     blobs: dict[str, np.ndarray] = {
         "station": table.station.astype(np.float32),
         "speed": table.speed.astype(np.float32),
@@ -5108,9 +5195,26 @@ def handle_run_get(session: Session, params: dict[str, Any] | None) -> HandlerRe
         duration_s=table.duration,
         direction=int(table.direction),
         stops=tuple(_stop_dto(s, t) for s, t in zip(table.stops, table.stop_times, strict=True)),
-        stale=_run_stale(project, entry),
+        stale=stale,
+        origin=origin,
+        revision=revision,
     )
     return msgspec.to_builtins(result), blobs
+
+
+async def handle_kinematics_compute(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """The shared engines on one alignment, in a child process, as a job (T-170 B2)."""
+    project = _require_project(session)
+    req = _convert(params, KinematicsComputeParams)
+    reply = await computed_runs.compute(session, project, req, _offload)
+    return msgspec.to_builtins(reply), {}
+
+
+def handle_speeds_get(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """The alignment's last computed cant design, every tier (T-170 B2)."""
+    project = _require_project(session)
+    reply, blobs = computed_runs.speeds(project, _convert(params, SpeedsGetParams))
+    return msgspec.to_builtins(reply), blobs
 
 
 def handle_catalogue_vehicles(session: Session, params: dict[str, Any] | None) -> HandlerResult:
@@ -6210,6 +6314,8 @@ DISPATCH: dict[str, Handler] = {
     "alignment.envelope": handle_alignment_envelope,
     "run.list": handle_run_list,
     "run.get": handle_run_get,
+    "kinematics.compute": handle_kinematics_compute,
+    "speeds.get": handle_speeds_get,
     "catalogue.vehicles": handle_catalogue_vehicles,
     "trainset.create": _command_handler("trainset.create"),
     "trainset.get": handle_trainset_get,

@@ -34,13 +34,15 @@ const FILE_GROUP := &"file"
 const ALIGNMENT_GROUP := &"alignment"
 ## The variant switcher's group (T-182): it holds the [VariantPicker], not command buttons, on Construct after the Alignment group.
 const VARIANT_GROUP := &"variant"
-const GROUP_ORDER: Array[StringName] = [FILE_GROUP, &"import", &"corridor", ALIGNMENT_GROUP, VARIANT_GROUP, &"view", &"app"]
+const RUNS_GROUP := &"runs"
+const GROUP_ORDER: Array[StringName] = [FILE_GROUP, &"import", &"corridor", ALIGNMENT_GROUP, VARIANT_GROUP, RUNS_GROUP, &"view", &"app"]
 
 ## The tabs of the ribbon (T-174 round 2): Home holds the groups the shell shipped with, Construct holds the alignment design and the
-## variant switcher (T-182).
+## variant switcher (T-182), Animate the runs the shared engines compute (T-170 B2).
 const TAB_HOME := &"home"
 const TAB_CONSTRUCT := &"construct"
-const TAB_ORDER: Array[StringName] = [TAB_HOME, TAB_CONSTRUCT]
+const TAB_ANIMATE := &"animate"
+const TAB_ORDER: Array[StringName] = [TAB_HOME, TAB_CONSTRUCT, TAB_ANIMATE]
 ## The groups that hold a control instead of commands, each with its tab. Such a group is built only when its tab holds commands.
 const CONTROL_GROUPS := {VARIANT_GROUP: TAB_CONSTRUCT}
 
@@ -57,6 +59,7 @@ const CMD_DRAW_DESIGN := &"alignment.draw_design"
 const CMD_IMPORT_CSV := &"alignment.import_csv"
 const CMD_EXPORT_CSV := &"alignment.export_csv"
 const CMD_ADD_PARALLEL := &"alignment.add_parallel"
+const CMD_RUNS_COMPUTE := &"runs.compute"
 const CMD_CAMERA_ORBIT := &"view.camera_orbit"
 const CMD_CAMERA_WAYSIDE := &"view.camera_wayside"
 const CMD_CAMERA_CAB := &"view.camera_cab"
@@ -177,6 +180,11 @@ static func default_commands() -> Array[Dictionary]:
 			"tip": TranslationServer.translate("Look straight down, north up, with the chainage and the curves labelled. Middle-drag or Space+drag pans, the wheel zooms. Orbit returns to 3D."),
 		},
 		{
+			"id": CMD_RUNS_COMPUTE, "group": RUNS_GROUP, "tab": TAB_ANIMATE, "label": TranslationServer.translate("Compute runs"),
+			"short": TranslationServer.translate("Compute"), "icon": "runs_compute",
+			"tip": TranslationServer.translate("Run the shared COYPU engines on the selected alignment with the project's vehicles. Press again to cancel."),
+		},
+		{
 			"id": CMD_CAMERA_ORBIT, "group": &"view", "label": TranslationServer.translate("Orbit"), "short": TranslationServer.translate("Orbit"), "icon": "camera_orbit",
 			"action": "camera_mode_orbit", "toggle": true,
 			"tip": TranslationServer.translate("Orbit camera: drag to rotate, wheel to zoom, middle-drag to pan."),
@@ -203,7 +211,8 @@ static func default_commands() -> Array[Dictionary]:
 		},
 		{
 			"id": CMD_SETTINGS, "group": &"app", "label": TranslationServer.translate("Settings…"), "short": TranslationServer.translate("Settings"), "icon": "settings",
-			"action": "shell_open_settings",
+			# The compact (Sandbox) ribbon shows the gear alone: its one row holds three tab headers since T-170 B2 and must fit 1280 px.
+			"action": "shell_open_settings", "icon_only": true,
 			"tip": TranslationServer.translate("Interface style and panel translucency."),
 		},
 	]
@@ -292,7 +301,7 @@ func build(commands: Array[Dictionary]) -> void:
 
 
 ## A tab of the ribbon (ribbon.gd, T-174 round 2): Home holds the groups of the commands the shell shipped before, Construct
-## the alignment design. Only the active tab's row is shown; a command keeps its id on any tab.
+## the alignment design, Animate the computed runs (T-170 B2). Only the active tab's row is shown; a command keeps its id on any tab.
 func _tab_has_commands(tab: StringName, commands: Array[Dictionary]) -> bool:
 	for command in commands:
 		if _tab_of_command(command) == tab:
@@ -359,6 +368,8 @@ static func tab_title(tab: StringName) -> String:
 	match tab:
 		TAB_CONSTRUCT:
 			return TranslationServer.translate("Construct")
+		TAB_ANIMATE:
+			return TranslationServer.translate("Animate")
 		_:
 			return TranslationServer.translate("Home")
 
@@ -574,6 +585,7 @@ static func group_titles() -> Dictionary:
 	return {
 		FILE_GROUP: TranslationServer.translate("File"), &"import": TranslationServer.translate("Import", "ribbon group"), &"corridor": TranslationServer.translate("Corridor"),
 		ALIGNMENT_GROUP: TranslationServer.translate("Alignment"), VARIANT_GROUP: TranslationServer.translate("Variant"),
+		RUNS_GROUP: TranslationServer.translate("Runs", "ribbon group"),
 		&"view": TranslationServer.translate("View"), &"app": TranslationServer.translate("Application"),
 	}
 

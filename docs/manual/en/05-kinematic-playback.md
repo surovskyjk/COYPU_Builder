@@ -22,6 +22,46 @@ Vehicles are drawn as simple bodies from their dimensions, not as detailed model
 run is not in the catalogue, no train is built and the timeline stays empty (see
 [Troubleshooting](10-troubleshooting.md#the-timeline-stays-empty-after-open-run)).
 
+## Computing runs
+
+Builder can also compute runs itself, with the same engines COYPU uses. The command is **Compute runs** in
+the **Runs** group of the ribbon's **Animate** tab (in the Sandbox style it reads **Compute**).
+
+1. Select an alignment in the **Layers** panel. A project with one alignment needs no selection.
+2. Click **Compute runs**. The status bar shows the progress: *Computing runs: reading the inputs…*, then
+   *Computing runs: the engines are running…*. The command reads **Stop computing** while the engines run.
+3. When the compute ends, the status bar says how many runs it made, for example *4 runs computed in 8.1 s*.
+
+To stop a compute, click **Stop computing**. The engines stop at once, and the runs stay as they were.
+
+What the engines compute:
+
+- the permissible speeds of the alignment for the cant design tiers, with the design tier of the COYPU
+  project's settings (I150 when there are none);
+- for each vehicle of the project, a run in each direction on that tier. A vehicle certified for less cant
+  than the tier gets no run on it.
+
+The vehicles and the settings are those of the COYPU project you opened, so a run computed from an opened
+COYPU project matches what COYPU computes. A vehicle from Builder's own catalogue is computed too, but its
+runs carry the warning *not COYPU-comparable*: COYPU never ran that vehicle. Builder's catalogue vehicles have
+no driving data yet, so for now they are left out, and the status bar says how many were.
+
+The first compute takes a few seconds more than the engines alone, because they start in a separate
+process. Computing again with nothing changed is immediate: Builder keeps the last results of the session.
+Computed runs are not saved in the project file; compute them again after opening the project.
+
+### Computed and stale runs in the run picker
+
+The run picker at the left of the scrub row lists the computed runs after the imported ones, each with a mark
+after its name:
+
+- **computed**: the engines computed this run from the project as it is now;
+- **computed, stale**: the project has changed since the run was computed (an edit, an undo or a redo). The
+  run still plays, but it may no longer match the line. Click **Compute runs** again to update it;
+- **stale** alone marks an imported run whose design has changed since it was attached, or is gone.
+
+The mark's tooltip says the same in a sentence.
+
 ## The Timeline tab
 
 ![The Timeline tab: transport buttons, the rate list showing 1×, the loop button, the readout 3:05.3 / 19:19.1, km 3.082, 104.7 km/h, and below it the scrub row with the speed curve and the stop markers; a tooltip names the stop Neratovice, km 0.376, dwell 30 s](../img/05-timeline.png)

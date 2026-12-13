@@ -1,0 +1,629 @@
+{
+  "absTol": 1e-12,
+  "relTol": 1e-09,
+  "schema": 1,
+  "sources": {
+    "builder": {
+      "design": {
+        "cantPossibleSha256": "0d25870e5b24e9d1f1b681bcff6e087be4dc770dfdb15a5520d1f05d42873962",
+        "tiers": {
+          "I100": {
+            "cDefSha256": "6242e3a0c582d70d4dd9e75159a9d626631f3830bb6bbc4e4f655b7f753ffe83",
+            "iterationCount": 18,
+            "speedLimitsSha256": "f032a0898bc97e12d171a9f87ae9b4760ba5607aa771183d96df7a18f68dbde2"
+          },
+          "I130": {
+            "cDefSha256": "6242e3a0c582d70d4dd9e75159a9d626631f3830bb6bbc4e4f655b7f753ffe83",
+            "iterationCount": 18,
+            "speedLimitsSha256": "f032a0898bc97e12d171a9f87ae9b4760ba5607aa771183d96df7a18f68dbde2"
+          },
+          "I150": {
+            "cDefSha256": "6242e3a0c582d70d4dd9e75159a9d626631f3830bb6bbc4e4f655b7f753ffe83",
+            "iterationCount": 18,
+            "speedLimitsSha256": "f032a0898bc97e12d171a9f87ae9b4760ba5607aa771183d96df7a18f68dbde2"
+          },
+          "K": {
+            "cDefSha256": "6242e3a0c582d70d4dd9e75159a9d626631f3830bb6bbc4e4f655b7f753ffe83",
+            "iterationCount": 18,
+            "speedLimitsSha256": "f032a0898bc97e12d171a9f87ae9b4760ba5607aa771183d96df7a18f68dbde2"
+          }
+        }
+      },
+      "vehicles": [
+        {
+          "direction": "FORWARD",
+          "reason": null,
+          "status": "produced",
+          "summary": {
+            "dwellTotalS": 180.0,
+            "lengths": {
+              "kinematicsAcceleration": 18186,
+              "kinematicsDwellTimesS": 18186,
+              "kinematicsForceBrakingKN": 18186,
+              "kinematicsForceResistanceKN": 18186,
+              "kinematicsForceTractionKN": 18186,
+              "kinematicsSpeedM": 18186,
+              "kinematicsStationM": 18186,
+              "kinematicsTimeS": 18186
+            },
+            "maxSpeedMs": 33.333333333333336,
+            "sumSpeedMs": 405498.7136756701,
+            "sumTimeS": 10405062.515378436,
+            "totalTimeS": 1178.2424861271354
+          },
+          "tier": "I100",
+          "vehicleIndex": 0
+        },
+        {
+          "direction": "FORWARD",
+          "reason": null,
+          "status": "produced",
+          "summary": {
+            "dwellTotalS": 180.0,
+            "lengths": {
+              "kinematicsAcceleration": 18186,
+              "kinematicsDwellTimesS": 18186,
+              "kinematicsForceBrakingKN": 18186,
+              "kinematicsForceResistanceKN": 18186,
+              "kinematicsForceTractionKN": 18186,
+              "kinematicsSpeedM": 18186,
+              "kinematicsStationM": 18186,
+              "kinematicsTimeS": 18186
+            },
+            "maxSpeedMs": 33.333333333333336,
+            "sumSpeedMs": 410737.03849134815,
+            "sumTimeS": 10156404.63974813,
+            "totalTimeS": 1164.9357321610416
+          },
+          "tier": "I100",
+          "vehicleIndex": 1
+        },
+        {
+          "direction": "REVERSE",
+          "reason": null,
+          "status": "produced",
+          "summary": {
+            "dwellTotalS": 180.0,
+            "lengths": {
+              "kinematicsAcceleration": 18186,
+              "kinematicsDwellTimesS": 18186,
+              "kinematicsForceBrakingKN": 18186,
+              "kinematicsForceResistanceKN": 18186,
+              "kinematicsForceTractionKN": 18186,
+              "kinematicsSpeedM": 18186,
+              "kinematicsStationM": 18186,
+              "kinematicsTimeS": 18186
+            },
+            "maxSpeedMs": 33.333333333333336,
+            "sumSpeedMs": 406343.07529387344,
+            "sumTimeS": 11101270.334237466,
+            "totalTimeS": 1174.6367421280502
+          },
+          "tier": "I100",
+          "vehicleIndex": 0
+        },
+        {
+          "direction": "REVERSE",
+          "reason": null,
+          "status": "produced",
+          "summary": {
+            "dwellTotalS": 180.0,
+            "lengths": {
+              "kinematicsAcceleration": 18186,
+              "kinematicsDwellTimesS": 18186,
+              "kinematicsForceBrakingKN": 18186,
+              "kinematicsForceResistanceKN": 18186,
+              "kinematicsForceTractionKN": 18186,
+              "kinematicsSpeedM": 18186,
+              "kinematicsStationM": 18186,
+              "kinematicsTimeS": 18186
+            },
+            "maxSpeedMs": 33.333333333333336,
+            "sumSpeedMs": 415262.82346074184,
+            "sumTimeS": 10825024.278607897,
+            "totalTimeS": 1156.3273559149325
+          },
+          "tier": "I100",
+          "vehicleIndex": 1
+        },
+        {
+          "direction": "FORWARD",
+          "reason": null,
+          "status": "produced",
+          "summary": {
+            "dwellTotalS": 180.0,
+            "lengths": {
+              "kinematicsAcceleration": 18186,
+              "kinematicsDwellTimesS": 18186,
+              "kinematicsForceBrakingKN": 18186,
+              "kinematicsForceResistanceKN": 18186,
+              "kinematicsForceTractionKN": 18186,
+              "kinematicsSpeedM": 18186,
+              "kinematicsStationM": 18186,
+              "kinematicsTimeS": 18186
+            },
+            "maxSpeedMs": 33.333333333333336,
+            "sumSpeedMs": 405498.7136756701,
+            "sumTimeS": 10405062.515378436,
+            "totalTimeS": 1178.2424861271354
+          },
+          "tier": "I130",
+          "vehicleIndex": 0
+        },
+        {
+          "direction": "FORWARD",
+          "reason": null,
+          "status": "produced",
+          "summary": {
+            "dwellTotalS": 180.0,
+            "lengths": {
+              "kinematicsAcceleration": 18186,
+              "kinematicsDwellTimesS": 18186,
+              "kinematicsForceBrakingKN": 18186,
+              "kinematicsForceResistanceKN": 18186,
+              "kinematicsForceTractionKN": 18186,
+              "kinematicsSpeedM": 18186,
+              "kinematicsStationM": 18186,
+              "kinematicsTimeS": 18186
+            },
+            "maxSpeedMs": 33.333333333333336,
+            "sumSpeedMs": 410737.03849134815,
+            "sumTimeS": 10156404.63974813,
+            "totalTimeS": 1164.9357321610416
+          },
+          "tier": "I130",
+          "vehicleIndex": 1
+        },
+        {
+          "direction": "REVERSE",
+          "reason": null,
+          "status": "produced",
+          "summary": {
+            "dwellTotalS": 180.0,
+            "lengths": {
+              "kinematicsAcceleration": 18186,
+              "kinematicsDwellTimesS": 18186,
+              "kinematicsForceBrakingKN": 18186,
+              "kinematicsForceResistanceKN": 18186,
+              "kinematicsForceTractionKN": 18186,
+              "kinematicsSpeedM": 18186,
+              "kinematicsStationM": 18186,
+              "kinematicsTimeS": 18186
+            },
+            "maxSpeedMs": 33.333333333333336,
+            "sumSpeedMs": 406343.07529387344,
+            "sumTimeS": 11101270.334237466,
+            "totalTimeS": 1174.6367421280502
+          },
+          "tier": "I130",
+          "vehicleIndex": 0
+        },
+        {
+          "direction": "REVERSE",
+          "reason": null,
+          "status": "produced",
+          "summary": {
+            "dwellTotalS": 180.0,
+            "lengths": {
+              "kinematicsAcceleration": 18186,
+              "kinematicsDwellTimesS": 18186,
+              "kinematicsForceBrakingKN": 18186,
+              "kinematicsForceResistanceKN": 18186,
+              "kinematicsForceTractionKN": 18186,
+              "kinematicsSpeedM": 18186,
+              "kinematicsStationM": 18186,
+              "kinematicsTimeS": 18186
+            },
+            "maxSpeedMs": 33.333333333333336,
+            "sumSpeedMs": 415262.82346074184,
+            "sumTimeS": 10825024.278607897,
+            "totalTimeS": 1156.3273559149325
+          },
+          "tier": "I130",
+          "vehicleIndex": 1
+        },
+        {
+          "direction": "FORWARD",
+          "reason": null,
+          "status": "produced",
+          "summary": {
+            "dwellTotalS": 180.0,
+            "lengths": {
+              "kinematicsAcceleration": 18186,
+              "kinematicsDwellTimesS": 18186,
+              "kinematicsForceBrakingKN": 18186,
+              "kinematicsForceResistanceKN": 18186,
+              "kinematicsForceTractionKN": 18186,
+              "kinematicsSpeedM": 18186,
+              "kinematicsStationM": 18186,
+              "kinematicsTimeS": 18186
+            },
+            "maxSpeedMs": 33.333333333333336,
+            "sumSpeedMs": 405498.7136756701,
+            "sumTimeS": 10405062.515378436,
+            "totalTimeS": 1178.2424861271354
+          },
+          "tier": "I150",
+          "vehicleIndex": 0
+        },
+        {
+          "direction": "FORWARD",
+          "reason": "profileNotCertified",
+          "status": "notCertified",
+          "tier": "I150",
+          "vehicleIndex": 1
+        },
+        {
+          "direction": "REVERSE",
+          "reason": null,
+          "status": "produced",
+          "summary": {
+            "dwellTotalS": 180.0,
+            "lengths": {
+              "kinematicsAcceleration": 18186,
+              "kinematicsDwellTimesS": 18186,
+              "kinematicsForceBrakingKN": 18186,
+              "kinematicsForceResistanceKN": 18186,
+              "kinematicsForceTractionKN": 18186,
+              "kinematicsSpeedM": 18186,
+              "kinematicsStationM": 18186,
+              "kinematicsTimeS": 18186
+            },
+            "maxSpeedMs": 33.333333333333336,
+            "sumSpeedMs": 406343.07529387344,
+            "sumTimeS": 11101270.334237466,
+            "totalTimeS": 1174.6367421280502
+          },
+          "tier": "I150",
+          "vehicleIndex": 0
+        },
+        {
+          "direction": "REVERSE",
+          "reason": "profileNotCertified",
+          "status": "notCertified",
+          "tier": "I150",
+          "vehicleIndex": 1
+        },
+        {
+          "direction": "FORWARD",
+          "reason": "profileNotCertified",
+          "status": "notCertified",
+          "tier": "K",
+          "vehicleIndex": 0
+        },
+        {
+          "direction": "FORWARD",
+          "reason": "profileNotCertified",
+          "status": "notCertified",
+          "tier": "K",
+          "vehicleIndex": 1
+        },
+        {
+          "direction": "REVERSE",
+          "reason": "profileNotCertified",
+          "status": "notCertified",
+          "tier": "K",
+          "vehicleIndex": 0
+        },
+        {
+          "direction": "REVERSE",
+          "reason": "profileNotCertified",
+          "status": "notCertified",
+          "tier": "K",
+          "vehicleIndex": 1
+        }
+      ]
+    },
+    "original": {
+      "design": {
+        "cantPossibleSha256": "0d25870e5b24e9d1f1b681bcff6e087be4dc770dfdb15a5520d1f05d42873962",
+        "tiers": {
+          "I100": {
+            "cDefSha256": "6242e3a0c582d70d4dd9e75159a9d626631f3830bb6bbc4e4f655b7f753ffe83",
+            "iterationCount": 18,
+            "speedLimitsSha256": "f032a0898bc97e12d171a9f87ae9b4760ba5607aa771183d96df7a18f68dbde2"
+          },
+          "I130": {
+            "cDefSha256": "6242e3a0c582d70d4dd9e75159a9d626631f3830bb6bbc4e4f655b7f753ffe83",
+            "iterationCount": 18,
+            "speedLimitsSha256": "f032a0898bc97e12d171a9f87ae9b4760ba5607aa771183d96df7a18f68dbde2"
+          },
+          "I150": {
+            "cDefSha256": "6242e3a0c582d70d4dd9e75159a9d626631f3830bb6bbc4e4f655b7f753ffe83",
+            "iterationCount": 18,
+            "speedLimitsSha256": "f032a0898bc97e12d171a9f87ae9b4760ba5607aa771183d96df7a18f68dbde2"
+          },
+          "K": {
+            "cDefSha256": "6242e3a0c582d70d4dd9e75159a9d626631f3830bb6bbc4e4f655b7f753ffe83",
+            "iterationCount": 18,
+            "speedLimitsSha256": "f032a0898bc97e12d171a9f87ae9b4760ba5607aa771183d96df7a18f68dbde2"
+          }
+        }
+      },
+      "vehicles": [
+        {
+          "direction": "FORWARD",
+          "reason": null,
+          "status": "produced",
+          "summary": {
+            "dwellTotalS": 180.0,
+            "lengths": {
+              "kinematicsAcceleration": 18186,
+              "kinematicsDwellTimesS": 18186,
+              "kinematicsForceBrakingKN": 18186,
+              "kinematicsForceResistanceKN": 18186,
+              "kinematicsForceTractionKN": 18186,
+              "kinematicsSpeedM": 18186,
+              "kinematicsStationM": 18186,
+              "kinematicsTimeS": 18186
+            },
+            "maxSpeedMs": 33.333333333333336,
+            "sumSpeedMs": 405498.7136745498,
+            "sumTimeS": 10405062.515417766,
+            "totalTimeS": 1178.2424861303327
+          },
+          "tier": "I100",
+          "vehicleIndex": 0
+        },
+        {
+          "direction": "FORWARD",
+          "reason": null,
+          "status": "produced",
+          "summary": {
+            "dwellTotalS": 180.0,
+            "lengths": {
+              "kinematicsAcceleration": 18186,
+              "kinematicsDwellTimesS": 18186,
+              "kinematicsForceBrakingKN": 18186,
+              "kinematicsForceResistanceKN": 18186,
+              "kinematicsForceTractionKN": 18186,
+              "kinematicsSpeedM": 18186,
+              "kinematicsStationM": 18186,
+              "kinematicsTimeS": 18186
+            },
+            "maxSpeedMs": 33.333333333333336,
+            "sumSpeedMs": 410737.03849032323,
+            "sumTimeS": 10156404.639778737,
+            "totalTimeS": 1164.9357321636012
+          },
+          "tier": "I100",
+          "vehicleIndex": 1
+        },
+        {
+          "direction": "REVERSE",
+          "reason": null,
+          "status": "produced",
+          "summary": {
+            "dwellTotalS": 180.0,
+            "lengths": {
+              "kinematicsAcceleration": 18186,
+              "kinematicsDwellTimesS": 18186,
+              "kinematicsForceBrakingKN": 18186,
+              "kinematicsForceResistanceKN": 18186,
+              "kinematicsForceTractionKN": 18186,
+              "kinematicsSpeedM": 18186,
+              "kinematicsStationM": 18186,
+              "kinematicsTimeS": 18186
+            },
+            "maxSpeedMs": 33.333333333333336,
+            "sumSpeedMs": 406343.07529029984,
+            "sumTimeS": 11101270.334371049,
+            "totalTimeS": 1174.636742136888
+          },
+          "tier": "I100",
+          "vehicleIndex": 0
+        },
+        {
+          "direction": "REVERSE",
+          "reason": null,
+          "status": "produced",
+          "summary": {
+            "dwellTotalS": 180.0,
+            "lengths": {
+              "kinematicsAcceleration": 18186,
+              "kinematicsDwellTimesS": 18186,
+              "kinematicsForceBrakingKN": 18186,
+              "kinematicsForceResistanceKN": 18186,
+              "kinematicsForceTractionKN": 18186,
+              "kinematicsSpeedM": 18186,
+              "kinematicsStationM": 18186,
+              "kinematicsTimeS": 18186
+            },
+            "maxSpeedMs": 33.333333333333336,
+            "sumSpeedMs": 415262.823459517,
+            "sumTimeS": 10825024.27867103,
+            "totalTimeS": 1156.3273559187835
+          },
+          "tier": "I100",
+          "vehicleIndex": 1
+        },
+        {
+          "direction": "FORWARD",
+          "reason": null,
+          "status": "produced",
+          "summary": {
+            "dwellTotalS": 180.0,
+            "lengths": {
+              "kinematicsAcceleration": 18186,
+              "kinematicsDwellTimesS": 18186,
+              "kinematicsForceBrakingKN": 18186,
+              "kinematicsForceResistanceKN": 18186,
+              "kinematicsForceTractionKN": 18186,
+              "kinematicsSpeedM": 18186,
+              "kinematicsStationM": 18186,
+              "kinematicsTimeS": 18186
+            },
+            "maxSpeedMs": 33.333333333333336,
+            "sumSpeedMs": 405498.7136745498,
+            "sumTimeS": 10405062.515417766,
+            "totalTimeS": 1178.2424861303327
+          },
+          "tier": "I130",
+          "vehicleIndex": 0
+        },
+        {
+          "direction": "FORWARD",
+          "reason": null,
+          "status": "produced",
+          "summary": {
+            "dwellTotalS": 180.0,
+            "lengths": {
+              "kinematicsAcceleration": 18186,
+              "kinematicsDwellTimesS": 18186,
+              "kinematicsForceBrakingKN": 18186,
+              "kinematicsForceResistanceKN": 18186,
+              "kinematicsForceTractionKN": 18186,
+              "kinematicsSpeedM": 18186,
+              "kinematicsStationM": 18186,
+              "kinematicsTimeS": 18186
+            },
+            "maxSpeedMs": 33.333333333333336,
+            "sumSpeedMs": 410737.03849032323,
+            "sumTimeS": 10156404.639778737,
+            "totalTimeS": 1164.9357321636012
+          },
+          "tier": "I130",
+          "vehicleIndex": 1
+        },
+        {
+          "direction": "REVERSE",
+          "reason": null,
+          "status": "produced",
+          "summary": {
+            "dwellTotalS": 180.0,
+            "lengths": {
+              "kinematicsAcceleration": 18186,
+              "kinematicsDwellTimesS": 18186,
+              "kinematicsForceBrakingKN": 18186,
+              "kinematicsForceResistanceKN": 18186,
+              "kinematicsForceTractionKN": 18186,
+              "kinematicsSpeedM": 18186,
+              "kinematicsStationM": 18186,
+              "kinematicsTimeS": 18186
+            },
+            "maxSpeedMs": 33.333333333333336,
+            "sumSpeedMs": 406343.07529029984,
+            "sumTimeS": 11101270.334371049,
+            "totalTimeS": 1174.636742136888
+          },
+          "tier": "I130",
+          "vehicleIndex": 0
+        },
+        {
+          "direction": "REVERSE",
+          "reason": null,
+          "status": "produced",
+          "summary": {
+            "dwellTotalS": 180.0,
+            "lengths": {
+              "kinematicsAcceleration": 18186,
+              "kinematicsDwellTimesS": 18186,
+              "kinematicsForceBrakingKN": 18186,
+              "kinematicsForceResistanceKN": 18186,
+              "kinematicsForceTractionKN": 18186,
+              "kinematicsSpeedM": 18186,
+              "kinematicsStationM": 18186,
+              "kinematicsTimeS": 18186
+            },
+            "maxSpeedMs": 33.333333333333336,
+            "sumSpeedMs": 415262.823459517,
+            "sumTimeS": 10825024.27867103,
+            "totalTimeS": 1156.3273559187835
+          },
+          "tier": "I130",
+          "vehicleIndex": 1
+        },
+        {
+          "direction": "FORWARD",
+          "reason": null,
+          "status": "produced",
+          "summary": {
+            "dwellTotalS": 180.0,
+            "lengths": {
+              "kinematicsAcceleration": 18186,
+              "kinematicsDwellTimesS": 18186,
+              "kinematicsForceBrakingKN": 18186,
+              "kinematicsForceResistanceKN": 18186,
+              "kinematicsForceTractionKN": 18186,
+              "kinematicsSpeedM": 18186,
+              "kinematicsStationM": 18186,
+              "kinematicsTimeS": 18186
+            },
+            "maxSpeedMs": 33.333333333333336,
+            "sumSpeedMs": 405498.7136745498,
+            "sumTimeS": 10405062.515417766,
+            "totalTimeS": 1178.2424861303327
+          },
+          "tier": "I150",
+          "vehicleIndex": 0
+        },
+        {
+          "direction": "FORWARD",
+          "reason": "profileNotCertified",
+          "status": "notCertified",
+          "tier": "I150",
+          "vehicleIndex": 1
+        },
+        {
+          "direction": "REVERSE",
+          "reason": null,
+          "status": "produced",
+          "summary": {
+            "dwellTotalS": 180.0,
+            "lengths": {
+              "kinematicsAcceleration": 18186,
+              "kinematicsDwellTimesS": 18186,
+              "kinematicsForceBrakingKN": 18186,
+              "kinematicsForceResistanceKN": 18186,
+              "kinematicsForceTractionKN": 18186,
+              "kinematicsSpeedM": 18186,
+              "kinematicsStationM": 18186,
+              "kinematicsTimeS": 18186
+            },
+            "maxSpeedMs": 33.333333333333336,
+            "sumSpeedMs": 406343.07529029984,
+            "sumTimeS": 11101270.334371049,
+            "totalTimeS": 1174.636742136888
+          },
+          "tier": "I150",
+          "vehicleIndex": 0
+        },
+        {
+          "direction": "REVERSE",
+          "reason": "profileNotCertified",
+          "status": "notCertified",
+          "tier": "I150",
+          "vehicleIndex": 1
+        },
+        {
+          "direction": "FORWARD",
+          "reason": "profileNotCertified",
+          "status": "notCertified",
+          "tier": "K",
+          "vehicleIndex": 0
+        },
+        {
+          "direction": "FORWARD",
+          "reason": "profileNotCertified",
+          "status": "notCertified",
+          "tier": "K",
+          "vehicleIndex": 1
+        },
+        {
+          "direction": "REVERSE",
+          "reason": "profileNotCertified",
+          "status": "notCertified",
+          "tier": "K",
+          "vehicleIndex": 0
+        },
+        {
+          "direction": "REVERSE",
+          "reason": "profileNotCertified",
+          "status": "notCertified",
+          "tier": "K",
+          "vehicleIndex": 1
+        }
+      ]
+    }
+  }
+}

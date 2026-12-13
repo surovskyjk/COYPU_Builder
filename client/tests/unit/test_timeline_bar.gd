@@ -1215,6 +1215,62 @@ func _two_runs(first_name: String = "Alpha run", second_name: String = "") -> vo
 	]})
 
 
+## T-170 B2: a computed run carries "computed" after its name, a stale one "stale", a stale computed run both, and an imported current run
+## none. The marks and the tooltip sentence come from `origin` and `stale`, so a run named like a mark carries none.
+func test_the_picker_marks_a_computed_run_and_a_stale_one() -> void:
+	_named = true
+	Session.set(&"_trainsets", {"pick_trainset_a": {"trainset_id": "pick_trainset_a", "name": "Consist A", "cars": []}})
+	Session.set_import_coypu_result({"runs": [
+		{"run_id": _RUN_ID, "name": "computed", "alignment_id": _ALIGNMENT_ID, "trainset_id": "pick_trainset_a"},
+		{"run_id": "mark_computed", "name": "Fresh", "alignment_id": _ALIGNMENT_ID, "trainset_id": "pick_trainset_a",
+			"origin": "computed", "stale": false, "revision": 4},
+		{"run_id": "mark_stale", "name": "Old", "alignment_id": _ALIGNMENT_ID, "trainset_id": "pick_trainset_a",
+			"origin": "computed", "stale": true, "revision": 3},
+		{"run_id": "mark_imported_stale", "name": "Moved", "alignment_id": _ALIGNMENT_ID, "trainset_id": "pick_trainset_a",
+			"origin": "imported", "stale": true},
+	]})
+	var bar := _make_bar(_bound_controller())
+	await _settle()
+	var picker := bar.run_picker()
+	assert_int(picker.item_count).is_equal(4)
+	assert_array([picker.get_item_text(0), picker.get_item_text(1), picker.get_item_text(2), picker.get_item_text(3)]).is_equal(
+		["computed", "Fresh · computed", "Old · computed, stale", "Moved · stale"])
+	var summaries := Session.runs()
+	for index in summaries.size():
+		var tip := picker.get_popup().get_item_tooltip(index)
+		var note := TimelineBar.run_mark_tip(summaries[index])
+		assert_str(tip).starts_with("Consist A")
+		if note.is_empty():
+			assert_str(tip).is_equal("Consist A")
+		else:
+			assert_str(tip).is_equal("Consist A\n" + note)
+	assert_str(TimelineBar.run_mark_tip(summaries[0])).is_empty()
+	assert_str(TimelineBar.run_mark_tip(summaries[2])).contains("Compute runs again")
+	assert_str(TimelineBar.run_mark_tip(summaries[3])).is_not_equal(TimelineBar.run_mark_tip(summaries[2]))
+	assert_str(TimelineBar.run_mark_tip(summaries[1])).is_not_empty()
+
+
+## T-170 B2: a newer run list that marks the computed run stale reaches the picker at once, and a new compute clears the mark again.
+func test_the_stale_mark_follows_a_newer_run_list() -> void:
+	_named = true
+	var fresh := {"run_id": _RUN_ID, "name": "Run A", "alignment_id": _ALIGNMENT_ID, "trainset_id": "t", "origin": "computed", "stale": false}
+	Session.set_import_coypu_result({"runs": [fresh]})
+	var bar := _make_bar(_bound_controller())
+	await _settle()
+	assert_str(bar.run_picker().get_item_text(0)).is_equal("Run A · computed")
+	assert_bool(bar.run_picker().self_modulate.is_equal_approx(Color.WHITE)).is_true()
+	var stale := fresh.duplicate()
+	stale["stale"] = true
+	Session.set_import_coypu_result({"runs": [stale]})
+	await _settle()
+	assert_str(bar.run_picker().get_item_text(0)).is_equal("Run A · computed, stale")
+	assert_float(bar.run_picker().self_modulate.a).append_failure_message("a stale bound run is not subdued").is_less(1.0)
+	Session.set_import_coypu_result({"runs": [fresh]})
+	await _settle()
+	assert_str(bar.run_picker().get_item_text(0)).is_equal("Run A · computed")
+	assert_bool(bar.run_picker().self_modulate.is_equal_approx(Color.WHITE)).append_failure_message("the fresh run stays subdued").is_true()
+
+
 ## T-146 D: the picker lists the runs by name, each with its trainset's name as its tooltip, and selects the bound run.
 func test_the_run_picker_lists_the_runs_by_name_with_the_trainset_as_tooltip() -> void:
 	_two_runs("Alpha run")

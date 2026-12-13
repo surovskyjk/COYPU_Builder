@@ -523,6 +523,8 @@ READ_SCOPE_ALLOWED = frozenset(
         "imagery.tile",
         "run.list",
         "run.get",
+        "kinematics.compute",  # T-170 B2: derived runs, never journalled; the document is not changed
+        "speeds.get",  # T-170 B2
         "catalogue.vehicles",
         "trainset.get",
         "import.inspect",

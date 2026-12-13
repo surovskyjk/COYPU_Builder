@@ -347,6 +347,7 @@ func _capture_shot(shot: Dictionary) -> void:
 	var playback: PlaybackController = _main.playback()
 	var camera_manager: CameraManager = _main.camera_manager()
 	await _pose_ui(shot, String(shot["name"]))
+	await _drive_runs(shot, String(shot["name"]))
 	# T-144 A: an `msaa` shot draws with its own count, and the settled count is put back once the picture is taken.
 	var viewport: SubViewport = _main.world_viewport()
 	var msaa_before := viewport.msaa_3d
@@ -384,6 +385,11 @@ func _capture_shot(shot: Dictionary) -> void:
 	# T-155 C fix 5: the settle frames and the waits after the pose can close the popover, so it is checked again just before the grab.
 	if shot.get("dialog", "") == "data_sources":
 		await _ensure_data_sources_popover(String(shot["name"]), Vector2i(shot.get("dialog_offset_px", Vector2.ZERO)))
+	await _start_compute_for_shot(shot, String(shot["name"]))
+	var picker := _shell.timeline_bar().run_picker()
+	if shot.get("run_picker", "") == "open":
+		picker.show_popup()
+		await _frames(3)
 	await RenderingServer.frame_post_draw
 
 	var entry := {
@@ -410,6 +416,11 @@ func _capture_shot(shot: Dictionary) -> void:
 	entry["diagnostics_quantity"] = String(Session.view().quantity())
 	entry["diagnostics_scale"] = String(Session.view().scale())
 	var image := get_viewport().get_texture().get_image()
+	picker.get_popup().hide()
+	if shot.has("runs"):
+		entry["runs"] = _run_marks()
+		entry["status"] = _shell.status_message_text()
+		entry["compute_busy"] = _shell.run_compute().is_busy()
 	viewport.msaa_3d = msaa_before
 	_MAIN.sync_coverage(viewport)
 	await _set_sources_shown(hidden, true, String(shot["name"]))
@@ -465,6 +476,87 @@ func _capture_shot(shot: Dictionary) -> void:
 		"capture: %s  scene_fraction=%.4f luma_mean=%.3f luma_std=%.3f"
 		% [entry["file"], fraction, stats.x, stats.y]
 	)
+
+
+## The longest a `runs` step waits for the compute or the client's refresh (T-170 B2).
+const RUNS_WAIT_S := 120.0
+
+
+## T-170 B2: a shot's `runs` block drives Compute runs through the ribbon command, as a click does, before the shot is posed further. Its
+## steps, in this order: `cancel` stops a compute in flight and waits for it to end; `await` waits for a compute in flight to end;
+## `play: "computed"` binds the first computed run, as a choice on the run picker does; `edit` renames the shot's alignment, which makes
+## the computed runs stale, and waits until the picker's runs say so; `compute: "done"` presses Compute runs and waits for it to end.
+## `compute: "in_progress"` is pressed later, just before the picture ([method _start_compute_for_shot]).
+func _drive_runs(shot: Dictionary, shot_name: String) -> void:
+	if not shot.has("runs"):
+		return
+	var block: Dictionary = shot["runs"]
+	var compute := _shell.run_compute()
+	if bool(block.get("cancel", false)) and compute.is_busy():
+		await compute.cancel()
+		await _until(func() -> bool: return not compute.is_busy(), "%s: the compute did not stop" % shot_name)
+	if bool(block.get("await", false)):
+		await _until(func() -> bool: return not compute.is_busy(), "%s: the compute did not end" % shot_name)
+	if String(block.get("play", "")) == "computed":
+		var chosen := ""
+		for summary: Dictionary in Session.runs():
+			if String(summary.get("origin", "")) == "computed":
+				chosen = String(summary["run_id"])
+				break
+		if chosen.is_empty():
+			_errors.append("%s: no computed run to play" % shot_name)
+		else:
+			_shell.run_chosen.emit(chosen)
+			await _until(func() -> bool: return _shell.timeline_bar().bound_controller() != null \
+				and _shell.timeline_bar().bound_controller().run_table().run_id() == chosen, "%s: the computed run was not bound" % shot_name)
+	if block.has("edit"):
+		var alignment_id := RunCompute.target_alignment()
+		if await Session.update_alignment(alignment_id, {"name": String(block["edit"])}) == null:
+			_errors.append("%s: the alignment could not be renamed" % shot_name)
+		await _until(func() -> bool: return _computed_all_stale(), "%s: the computed runs did not turn stale" % shot_name)
+	if String(block.get("compute", "")) == "done":
+		_shell.ribbon().button(Ribbon.CMD_RUNS_COMPUTE).pressed.emit()
+		await _frames(1)
+		await _until(func() -> bool: return not compute.is_busy(), "%s: the compute did not end" % shot_name)
+
+
+## T-170 B2: a `runs` block's `"compute": "in_progress"` presses Compute runs just before the picture is taken, after the shot has
+## settled, and waits until the engines run: the compute takes seconds, so the picture shows it under way.
+func _start_compute_for_shot(shot: Dictionary, shot_name: String) -> void:
+	if not shot.has("runs") or String((shot["runs"] as Dictionary).get("compute", "")) != "in_progress":
+		return
+	_shell.ribbon().button(Ribbon.CMD_RUNS_COMPUTE).pressed.emit()
+	var running := RunCompute.progress_text({"phase": "computing", "done": 0, "total": 1})
+	await _until(func() -> bool: return _shell.status_message_text() == running, "%s: the engines never started" % shot_name)
+	await _frames(2)
+
+
+func _until(condition: Callable, failure: String) -> void:
+	var waited := 0.0
+	while not bool(condition.call()):
+		if waited >= RUNS_WAIT_S:
+			_errors.append(failure)
+			return
+		await get_tree().create_timer(0.05).timeout
+		waited += 0.05
+
+
+func _computed_all_stale() -> bool:
+	var found := false
+	for summary: Dictionary in Session.runs():
+		if String(summary.get("origin", "")) == "computed":
+			found = true
+			if not bool(summary.get("stale", false)):
+				return false
+	return found
+
+
+## Each run of the picker with its mark, for the manifest: "name [mark]".
+func _run_marks() -> Array:
+	var marks: Array = []
+	for summary: Dictionary in Session.runs():
+		marks.append("%s [%s]" % [summary.get("name", ""), TimelineBar.run_mark(summary)])
+	return marks
 
 
 ## T-155 Part C: a shot of a scene that imports sources waits until the context field has settled: every tile the selection wants is

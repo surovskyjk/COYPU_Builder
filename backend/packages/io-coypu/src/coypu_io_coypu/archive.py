@@ -21,7 +21,9 @@ from typing import Any
 
 import numpy as np
 
+from coypu_io_coypu.engine_defaults import DEFAULT_MAX_CANT_DEFICIENCY_MM
 from coypu_kinematics.run import KinematicsRun, Stop, normalise_run
+from coypu_kinematics.vehicle import CoypuVehicleRows
 
 NDARRAY_MARKER = "__ndarray__"
 
@@ -128,6 +130,15 @@ class CoypuProject:
     def chainage_map(self) -> tuple[np.ndarray, np.ndarray] | None:
         """(baseline_km, active_km) when the map must be applied to the runs, None otherwise."""
         return _applicable_chainage(_chainage_arrays(self.landxml_derived, self.landxml))
+
+    def vehicle_rows(self, index: int) -> CoypuVehicleRows | None:
+        """Vehicle `index`'s raw COYPU rows, in COYPU's units, for the shared engines. None when there is no
+        vehicle."""
+        return vehicle_rows_from_settings(self.settings, index)
+
+    def train_stop_rows(self) -> tuple[tuple[Any, ...], ...]:
+        """The archive's `trainStops` as COYPU stores them: each row is (station in km, dwell in s, name)."""
+        return tuple(tuple(row) for row in self.stops)
 
     def record_stops(self) -> tuple[Stop, ...]:
         """Every stop record in the order the archive stores them, each with its pattern membership."""
@@ -501,4 +512,42 @@ def _read_coypu(path: str | Path) -> CoypuProject:
         direction_labels=direction_labels,
         karto=karto,
         warnings=tuple(warnings),
+    )
+
+
+def vehicle_rows_from_settings(settings: dict[str, Any], index: int) -> CoypuVehicleRows | None:
+    """Vehicle `index`'s rows from a `.coypu` archive's `settingsData`, kept exactly as COYPU stores them.
+
+    Returns None when `index` has no vehicle, and raises when the entry has a `trainParam` but no speed or
+    deceleration, as `dynamics_from_coypu` does.
+    """
+    vehicles = settings.get("vehicles", [])
+    if not (0 <= index < len(vehicles)):
+        return None
+    entry = vehicles[index]
+    train_param = entry.get("trainParam") or []
+    if not train_param or not train_param[0]:
+        return None
+    name = str(train_param[0][0])
+    if "trainMaxSpeed" not in entry or "trainBrakeDecel" not in entry:
+        raise ValueError(
+            f"vehicle {index} ({name}): archive settings has trainParam but no trainMaxSpeed/trainBrakeDecel"
+        )
+    # A key the archive lacks stays None, so COYPU sees it missing; a key present with no rows is ()
+    res_rows = entry.get("trainRes")
+    train_res = None if res_rows is None else (tuple(res_rows[0]) if res_rows and res_rows[0] else ())
+    trac_rows = entry.get("trainTrac")
+    train_trac = None if trac_rows is None else tuple(tuple(row) for row in trac_rows if row)
+    plot = entry.get("speedLimitPlot")
+    return CoypuVehicleRows(
+        name=name,
+        train_param=tuple(train_param[0]),
+        train_res=train_res,
+        train_trac=train_trac,
+        max_speed_kmh=float(entry["trainMaxSpeed"]),
+        brake_decel_ms2=float(entry["trainBrakeDecel"]),
+        max_cant_deficiency_mm=float(entry.get("maxCantDeficiencyMm", DEFAULT_MAX_CANT_DEFICIENCY_MM)),
+        initial_speed_kmh=float(entry.get("trainInitialSpeed", 0.0)),
+        final_speed_kmh=float(entry.get("trainFinalSpeed", 0.0)),
+        speed_limit_plot=None if plot is None else tuple(str(key) for key in plot),
     )

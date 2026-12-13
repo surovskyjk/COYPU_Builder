@@ -78,3 +78,35 @@ class VehicleSpec:
         if not self.cars:
             return 0.0
         return sum(car.length_m for car in self.cars) + self.coupling_gap_m * (len(self.cars) - 1)
+
+
+@dataclass(frozen=True, slots=True)
+class CoypuVehicleRows:
+    """COYPU's raw vehicle rows, in COYPU's own units, kept beside the SI `VehicleDynamics` they convert to.
+
+    The rows are what COYPU's vehicle engine reads: `train_param` is
+    [name, rotMassFactor, massTonnes, lengthM], `train_res` is [name, A, B, C], and `train_trac` holds
+    [name, vFromKmh, vToKmh, b0, b1, b2] per traction band. Speeds are km/h, as COYPU stores them.
+    `comparable_to_coypu` is False for a Builder catalogue vehicle, which COYPU never simulated, so its
+    results are not bit-comparable with COYPU's.
+
+    `train_res` and `train_trac` are None when the source has no such key, which COYPU then sees as missing;
+    an empty tuple is a key that is present with no rows. `speed_limit_plot` is the vehicle's own profile list
+    as COYPU stores it, or None when the source names none.
+    """
+
+    name: str
+    train_param: tuple
+    train_res: tuple | None
+    train_trac: tuple[tuple, ...] | None
+    max_speed_kmh: float
+    brake_decel_ms2: float
+    max_cant_deficiency_mm: float
+    initial_speed_kmh: float = 0.0
+    final_speed_kmh: float = 0.0
+    comparable_to_coypu: bool = True
+    speed_limit_plot: tuple[str, ...] | None = None
+
+    @property
+    def length_m(self) -> float:
+        return float(self.train_param[3]) if len(self.train_param) > 3 else 0.0

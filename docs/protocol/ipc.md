@@ -1316,11 +1316,81 @@ Change an alignment's name or its profile_idealised flag, and return its summary
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_READ_ONLY`
 
+### `kinematics.compute`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+Compute the cant design, the permissible speeds of every tier and the vehicle runs of one alignment or alignment design with the shared COYPU engines, in a child process (T-170 B2). The vehicles are the project's trainsets (or `vehicle_ids`), both directions, the asked tiers (else the settings' design tier) and the project's stops (or `stops`). A vehicle certified below a tier's cant deficiency ceiling gets no run for it. The runs replace the alignment's earlier computed runs in `run.list` with `origin` "computed", and `speeds.get` serves the tiers. Derived data: nothing is journalled, the project stays clean, and a newer document revision marks the results stale. The same inputs are served from the session's cache. A run of a Builder catalogue vehicle carries the `run.not_coypu_comparable` warning, and a tier that did not converge carries `speeds.unconverged`. A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `alignment_id` | `str` | required |
+| `vehicle_ids` | `tuple[str, ...] | None` | `None` |
+| `stops` | `tuple[StopDTO, ...] | None` | `None` |
+| `tiers` | `tuple[str, ...] | None` | `None` |
+| `mode` | `str` | `'design'` |
+| `job_id` | `Annotated[str, msgspec.Meta(pattern='^[A-Za-z0-9_.:-]+$', min_length=1, max_length=64)] | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `alignment_id` | `str` | required |
+| `revision` | `int` | required |
+| `mode` | `str` | required |
+| `settings` | `str` | required |
+| `tiers` | `tuple[SpeedTierSummary, ...]` | required |
+| `runs` | `tuple[RunSummary, ...]` | required |
+| `cached` | `bool` | required |
+| `engine_s` | `float` | required |
+| `child_s` | `float` | required |
+| `warnings` | `tuple[str, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_EMPTY`, `E_CRS_REQUIRED`, `E_INTERNAL`, `E_BUSY`, `E_CANCELLED`, `E_DEADLINE`
+
+### `speeds.get`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+Fetch the cant design of the alignment's last `kinematics.compute`, every tier, as float32 blobs relative to nothing: each blob holds the tiers one after the other, a tier's `count` values from its `offset`. `stale` is true once the document has a newer revision than the compute read (T-170 B2).
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `alignment_id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `alignment_id` | `str` | required |
+| `revision` | `int` | required |
+| `stale` | `bool` | required |
+| `mode` | `str` | required |
+| `tiers` | `tuple[SpeedTierSummary, ...]` | required |
+| `warnings` | `tuple[str, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
+
+**Blobs**
+
+| Name | dtype | Shape | Description |
+|---|---|---|---|
+| `station` | `<f4` | `(n,)` | The engine's node stations [m], absolute. |
+| `speed` | `<f4` | `(n,)` | Permissible speed [m/s]. |
+| `cant` | `<f4` | `(n,)` | Cant D [mm], signed as the engine designs it. |
+| `cant_deficiency` | `<f4` | `(n,)` | Cant deficiency I of the tier [mm], signed. |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
+
 ### `run.list`
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
-List the kinematics runs attached to the current project, without their baked tables.
+List the kinematics runs of the current project, without their baked tables: the imported runs, then the computed ones (`origin` "computed", with the revision their compute read).
 
 **Params**
 
@@ -1358,6 +1428,8 @@ Fetch a kinematics run resampled onto a uniform time grid, as float32 blobs. Cal
 | `direction` | `int` | required |
 | `stops` | `tuple[StopDTO, ...]` | required |
 | `stale` | `bool` | `False` |
+| `origin` | `str` | `'imported'` |
+| `revision` | `int | None` | `None` |
 
 **Blobs**
 

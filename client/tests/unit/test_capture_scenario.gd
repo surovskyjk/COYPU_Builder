@@ -1222,6 +1222,24 @@ func test_a_shot_names_a_ribbon_tab_only_with_the_visible_shell() -> void:
 	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "ui": "visible", "ribbon_tab": "files"}'), "ribbon_tab must be one of")
 
 
+## T-170 B2: a shot shows the Animate tab, drives Compute runs through its `runs` block and opens the run picker, only with the visible
+## shell; every step is checked.
+func test_a_shot_drives_compute_runs_and_opens_the_run_picker_only_with_the_visible_shell() -> void:
+	var shown := _shot('{"name": "a", "camera": "orbit", "ui": "visible", "ribbon_tab": "animate", "run_picker": "open",'
+		+ ' "runs": {"cancel": true, "await": true, "play": "computed", "edit": "renamed", "compute": "in_progress"}}')
+	assert_bool(shown.is_valid()).append_failure_message(str(shown.errors())).is_true()
+	assert_str(shown.shots[0]["ribbon_tab"]).is_equal("animate")
+	assert_str(shown.shots[0]["run_picker"]).is_equal("open")
+	assert_dict(shown.shots[0]["runs"]).is_equal({"cancel": true, "await": true, "play": "computed", "edit": "renamed", "compute": "in_progress"})
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "runs": {"compute": "done"}}'), 'runs and run_picker need "ui": "visible"')
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "ui": "visible", "runs": {"compute": "later"}}'), "runs.compute must be one of")
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "ui": "visible", "runs": {"recompute": true}}'), "unknown key 'recompute'")
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "ui": "visible", "runs": {"cancel": 1}}'), "runs.cancel must be true or false")
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "ui": "visible", "runs": {"edit": " "}}'), "runs.edit must be")
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "ui": "visible", "run_picker": "closed"}'), 'run_picker must be "open"')
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "ui": "visible", "runs": {"play": "first"}}'), 'runs.play must be "computed"')
+
+
 ## T-174 round 2: the alignment drag reads its waypoints, presets and timing with defaults, and states its errors.
 func test_the_alignment_drag_block_reads_its_path_and_defaults_and_states_its_errors() -> void:
 	var valid := Scenario.parse(

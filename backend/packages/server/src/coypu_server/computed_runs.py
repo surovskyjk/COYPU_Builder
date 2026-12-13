@@ -1,0 +1,452 @@
+"""`kinematics.compute` and `speeds.get` (T-170 B2): the shared COYPU engines as a service of the session.
+
+A compute reads its inputs on the event loop, at one document revision, then runs the engines in a child
+process through `coypu_io_gis.jobs.run_job` under the request's job token, so a cancel kills the child within
+the job poll (contract 6). Its result is derived data (ADR 0013 §4): it is never journalled and leaves the
+project clean. The session keeps it by the hash of its inputs, so the same inputs, after an undo for example,
+are served again without running the engines, and publishes it as the alignment's current computed set,
+stamped with the revision it read. A newer revision marks that set stale (§8) until a new compute finishes.
+
+The inputs follow contract 2 and 3:
+- the text is the source file an import of this session read for the alignment, else `write_landxml` of the
+  alignment as the session evaluates it, with the writer's defaults;
+- a COYPU vehicle runs on the raw rows its import kept, a Builder catalogue vehicle on `rows_from_spec`, and
+  its runs carry the "not COYPU-comparable" warning;
+- the stops are the project's, in km as the archive stored them while they are the imported ones, else
+  `s_m / 1000`;
+- the settings are the last imported archive's, else COYPU v0.4.0's defaults.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import time
+from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import dataclass
+from typing import Any
+
+import numpy as np
+
+from coypu_io_coypu.catalogue.vehicles import Catalogue, load_catalogue, resolve
+from coypu_io_coypu.engine_adapter import NOT_COYPU_COMPARABLE_WARNING, stops_from_builder
+from coypu_io_coypu.engine_job import (
+    ENGINE_JOB_TARGET,
+    EngineReplyError,
+    EngineRequest,
+    EngineResult,
+    decode_result,
+    request_tiers,
+)
+from coypu_io_coypu.vehicles import rows_from_spec
+from coypu_io_gis import jobs as parse_jobs
+from coypu_io_gis.sources.registry import ReaderFailure
+from coypu_io_landxml.writer import write_landxml
+from coypu_kinematics.run import KinematicsRun, RunDirection, Stop
+from coypu_kinematics.speeds import CANT_DESIGN_MODES
+from coypu_kinematics.vehicle import CoypuVehicleRows
+from coypu_protocol.messages import (
+    ErrorCode,
+    KinematicsComputeParams,
+    KinematicsComputeResult,
+    MessageRef,
+    RunSummary,
+    SpeedsGetParams,
+    SpeedsGetResult,
+    SpeedTierSummary,
+)
+from coypu_server import design_commands
+from coypu_server.design_cache import evaluation_of
+from coypu_server.errors import ProtocolError
+from coypu_server.session import (
+    ComputedSet,
+    ProjectState,
+    Session,
+    check_job,
+    report_progress,
+)
+
+COMPUTE_DEADLINE_S = 600.0
+"""The engines' child is ended after this. Each descent of the cant design stops on its own budget of 20 s, so
+a compute that runs this long is a fault, not a large alignment."""
+
+COMPUTE_LABEL = "the kinematics compute"
+COMPUTED_ORIGIN = "computed"
+IMPORTED_ORIGIN = "imported"
+SETTINGS_DEFAULTS = "defaults"
+SETTINGS_ARCHIVE = "archive"
+DIRECTIONS = (int(RunDirection.FORWARD), int(RunDirection.REVERSE))
+
+KEY_NOT_COMPARABLE = "run.not_coypu_comparable"
+KEY_UNCONVERGED = "speeds.unconverged"
+KEY_REFUSED = "kinematics.vehicle_refused"
+KEY_UNUSABLE = "kinematics.vehicle_unusable"
+KEY_WARNING = "kinematics.warning"
+KEY_NO_VEHICLES = "kinematics.no_vehicles"
+KEY_NO_RESULT = "speeds.not_computed"
+
+_catalogue_singleton: Catalogue | None = None
+
+
+def _catalogue() -> Catalogue:
+    global _catalogue_singleton
+    if _catalogue_singleton is None:
+        _catalogue_singleton = load_catalogue()
+    return _catalogue_singleton
+
+
+@dataclass(frozen=True)
+class ComputeInputs:
+    """The inputs of one compute, read at one revision. `request` goes to the child; `trainset_ids` names the
+    trainset of each of its vehicles; `refs` are the warnings of the vehicles left out."""
+
+    alignment_id: str
+    request: EngineRequest
+    trainset_ids: tuple[str, ...]
+    settings_origin: str
+    refs: tuple[MessageRef, ...]
+
+    def key(self) -> str:
+        """The SHA-256 of every input: the alignment, the text and its index, each vehicle's rows, the stops,
+        the settings, the mode, the tiers and the directions."""
+        request = self.request
+        digest = hashlib.sha256()
+        for part in (
+            self.alignment_id.encode("utf-8"),
+            request.landxml_text,
+            repr(request.alignment_index).encode("ascii"),
+            repr(request.vehicles).encode("utf-8"),
+            repr(request.stops).encode("utf-8"),
+            json.dumps(request.settings, sort_keys=True, default=repr).encode("utf-8"),
+            request.mode.encode("ascii"),
+            repr(request.tiers).encode("ascii"),
+            repr(request.directions).encode("ascii"),
+        ):
+            digest.update(len(part).to_bytes(8, "little"))
+            digest.update(part)
+        return digest.hexdigest()
+
+
+def _ref(key: str, message: str, **args: str | int | float) -> MessageRef:
+    return MessageRef(key=key, args=args, message=message)
+
+
+def _alignment_text(project: ProjectState, alignment_id: str) -> tuple[bytes, int]:
+    """The LandXML text the adapter reads for the alignment (contract 2), and the alignment's index in it."""
+    entry = project.alignments.get(alignment_id)
+    if entry is not None:
+        kept = project.engine_sources.texts.get(alignment_id)
+        if kept is not None and kept.generation == entry.generation:
+            return kept.text, kept.index
+        alignment = entry.alignment
+    else:
+        design = design_commands.active_entry(project, alignment_id)
+        if design is None:
+            raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown alignment_id '{alignment_id}'")
+        alignment = evaluation_of(project.evaluations, alignment_id, design.design).alignment
+    if project.crs is None:
+        raise ProtocolError(
+            ErrorCode.CRS_REQUIRED, "the project has no CRS, so its alignment cannot be written"
+        )
+    return write_landxml([alignment], project.crs), 0
+
+
+def _vehicles(
+    project: ProjectState, vehicle_ids: Sequence[str] | None
+) -> tuple[list[CoypuVehicleRows], list[str], list[MessageRef]]:
+    """Each asked trainset's rows: its COYPU vehicle's kept rows, else its catalogue vehicle's (contract 3). A
+    trainset whose rows cannot be made is left out with a warning."""
+    ids = list(project.trainsets) if vehicle_ids is None else list(dict.fromkeys(vehicle_ids))
+    rows: list[CoypuVehicleRows] = []
+    kept_ids: list[str] = []
+    refs: list[MessageRef] = []
+    for trainset_id in ids:
+        trainset = project.trainsets.get(trainset_id)
+        if trainset is None:
+            raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown vehicle_id '{trainset_id}'")
+        kept = project.engine_sources.vehicle_rows.get(trainset_id)
+        if kept is None:
+            spec = resolve(_catalogue(), trainset.spec_key)
+            try:
+                if spec is None:
+                    raise ValueError(f"the catalogue has no vehicle '{trainset.spec_key}'")
+                kept = rows_from_spec(spec)
+            except ValueError as exc:
+                name = trainset.name or trainset.spec_key
+                refs.append(
+                    _ref(
+                        KEY_UNUSABLE,
+                        f"{name} has no COYPU vehicle data in this session, and its catalogue vehicle cannot "
+                        f"run: {exc}",
+                        vehicle=name,
+                    )
+                )
+                continue
+        rows.append(kept)
+        kept_ids.append(trainset_id)
+    return rows, kept_ids, refs
+
+
+def _stops(project: ProjectState, stops: Sequence[Stop] | None) -> tuple[tuple[Any, ...], ...]:
+    """COYPU's stop rows: the archive's own km while the stops are the ones it became, else `s_m / 1000`."""
+    sources = project.engine_sources
+    chosen = project.stops if stops is None else tuple(stops)
+    if sources.stop_rows is not None and sources.stops is not None and chosen == sources.stops:
+        return sources.stop_rows
+    return tuple(tuple(row) for row in stops_from_builder(chosen))
+
+
+def compute_inputs(project: ProjectState, req: KinematicsComputeParams) -> ComputeInputs:
+    """The inputs of `req`, read from the project as it is now. Refusals are `ProtocolError`s."""
+    if req.mode not in CANT_DESIGN_MODES:
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS, f"mode must be one of {', '.join(CANT_DESIGN_MODES)}, not '{req.mode}'"
+        )
+    settings = project.engine_sources.settings
+    try:
+        tiers = request_tiers(req.tiers, settings)
+    except ValueError as exc:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
+    text, index = _alignment_text(project, req.alignment_id)
+    rows, trainset_ids, refs = _vehicles(project, req.vehicle_ids)
+    if not rows:
+        raise ProtocolError(
+            ErrorCode.EMPTY,
+            "no vehicle of the project can run: add a trainset, or import a COYPU archive with its vehicles",
+            key=KEY_NO_VEHICLES,
+        )
+    stops = None
+    if req.stops is not None:
+        stops = tuple(
+            Stop(dto.station_m, dto.dwell_s, dto.name, dto.stop_id, tuple(dto.patterns)) for dto in req.stops
+        )
+    request = EngineRequest(
+        landxml_text=text,
+        vehicles=tuple(rows),
+        stops=_stops(project, stops),
+        settings=settings,
+        mode=req.mode,
+        tiers=tiers,
+        directions=DIRECTIONS,
+        alignment_index=index,
+    )
+    return ComputeInputs(
+        alignment_id=req.alignment_id,
+        request=request,
+        trainset_ids=tuple(trainset_ids),
+        settings_origin=SETTINGS_DEFAULTS if settings is None else SETTINGS_ARCHIVE,
+        refs=tuple(refs),
+    )
+
+
+def run_engines(request: EngineRequest) -> tuple[EngineResult, float]:
+    """Blocking: the engines in a child process, under the job token of the calling request, so a cancel kills
+    the child (contract 6). Returns the decoded result and the seconds from the start of the child to it."""
+    started = time.perf_counter()
+    payload = parse_jobs.run_job(ENGINE_JOB_TARGET, (request,), COMPUTE_DEADLINE_S, COMPUTE_LABEL)
+    if type(payload) is not bytes:
+        raise EngineReplyError("the engine job's reply is not bytes")
+    result = decode_result(payload)
+    return result, time.perf_counter() - started
+
+
+def _run_id(alignment_id: str, key: str, index: int) -> str:
+    digest = hashlib.sha256(f"{alignment_id}\0{key}".encode()).hexdigest()[:16]
+    return f"computed-{digest}-{index}"
+
+
+def run_refs(run: KinematicsRun) -> tuple[MessageRef, ...]:
+    """A computed run's warnings as keyed messages (ADR 0019), parallel to its `warnings`."""
+    refs = []
+    for text in run.warnings:
+        if text == NOT_COYPU_COMPARABLE_WARNING:
+            refs.append(_ref(KEY_NOT_COMPARABLE, text))
+        else:
+            refs.append(_ref(KEY_WARNING, text))
+    return tuple(refs)
+
+
+def tier_summaries(result: EngineResult) -> tuple[SpeedTierSummary, ...]:
+    summaries = []
+    offset = 0
+    for tier in result.speeds.tiers:
+        count = len(tier.station_m)
+        summaries.append(
+            SpeedTierSummary(
+                tier=tier.tier,
+                converged=tier.converged,
+                iteration_count=tier.iteration_count,
+                offset=offset,
+                count=count,
+            )
+        )
+        offset += count
+    return tuple(summaries)
+
+
+def speed_refs(result: EngineResult) -> tuple[MessageRef, ...]:
+    """One `speeds.unconverged` warning per tier that did not converge, naming the tier and its iterations
+    (contract 5), made from the tier itself."""
+    return tuple(
+        _ref(
+            KEY_UNCONVERGED,
+            f"the cant design of tier {tier.tier} did not converge after {tier.iteration_count} iterations "
+            "within the engine's time budget, so its speeds are provisional",
+            tier=tier.tier,
+            iterations=int(tier.iteration_count),
+        )
+        for tier in result.speeds.tiers
+        if not tier.converged
+    )
+
+
+def is_stale(project: ProjectState, computed: ComputedSet) -> bool:
+    """A computed set is stale once the document has a newer revision than the one its compute read."""
+    return project.revision > computed.revision
+
+
+def computed_summary(project: ProjectState, computed: ComputedSet, index: int) -> RunSummary:
+    run = computed.result.runs[index]
+    return RunSummary(
+        run_id=computed.run_ids[index],
+        name=run.name,
+        alignment_id=computed.alignment_id,
+        trainset_id=computed.trainset_ids[index],
+        direction=int(run.direction),
+        station_start=float(run.station_m[0]),
+        station_end=float(run.station_m[-1]),
+        duration_s=float(run.time_s[-1]),
+        sample_count=len(run.station_m),
+        stop_count=len(run.stops),
+        warnings=run.warnings,
+        warning_refs=run_refs(run),
+        stale=is_stale(project, computed),
+        origin=COMPUTED_ORIGIN,
+        revision=computed.revision,
+    )
+
+
+def computed_summaries(project: ProjectState) -> tuple[RunSummary, ...]:
+    """Every computed run of the project, alignment by alignment, in compute order."""
+    return tuple(
+        computed_summary(project, computed, index)
+        for computed in project.computed.current.values()
+        for index in range(len(computed.run_ids))
+    )
+
+
+def computed_run(project: ProjectState, run_id: str) -> tuple[KinematicsRun, ComputedSet] | None:
+    found = project.computed.run(run_id)
+    if found is None:
+        return None
+    computed, index = found
+    return computed.result.runs[index], computed
+
+
+def _publish(
+    project: ProjectState, inputs: ComputeInputs, key: str, revision: int, result: EngineResult
+) -> ComputedSet:
+    run_ids = tuple(_run_id(inputs.alignment_id, key, index) for index in range(len(result.runs)))
+    trainset_ids = tuple(
+        inputs.trainset_ids[run.vehicle_index] if run.vehicle_index < len(inputs.trainset_ids) else None
+        for run in result.runs
+    )
+    computed = ComputedSet(
+        alignment_id=inputs.alignment_id,
+        key=key,
+        revision=revision,
+        result=result,
+        run_ids=run_ids,
+        trainset_ids=trainset_ids,
+        settings_origin=inputs.settings_origin,
+    )
+    project.computed.publish(computed)
+    return computed
+
+
+Offload = Callable[..., Awaitable[Any]]
+
+
+async def compute(
+    session: Session, project: ProjectState, req: KinematicsComputeParams, offload: Offload
+) -> KinematicsComputeResult:
+    """`kinematics.compute`, run as a job (T-163 B). The inputs are read at once, with no await between the
+    revision and them. `offload` runs a blocking call off the event loop (`handlers._offload`). The first
+    progress is "computing" 0 of 1, as the engines start: a job sends at most one progress per interval, so a
+    report just before it would hold it back, and the client would not learn that the engines run."""
+    revision = project.revision
+    inputs = compute_inputs(project, req)
+    key = inputs.key()
+    result = project.computed.cached(key)
+    cached = result is not None
+    child_s = 0.0
+    if result is None:
+        check_job()
+        report_progress("computing", 0, 1)
+        try:
+            result, child_s = await offload(session, run_engines, inputs.request)
+        except ValueError as exc:
+            check_job()  # a child ended by a cancel may fail on its pipe before the cancel is seen
+            raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
+        except (EngineReplyError, ReaderFailure) as exc:
+            check_job()
+            raise ProtocolError(ErrorCode.INTERNAL, str(exc)) from exc
+        check_job()  # a cancel discards the result: nothing is kept or published
+        project.computed.keep(key, result)
+    report_progress("computing", 1, 1)
+    computed = _publish(project, inputs, key, revision, result)
+    runs = tuple(computed_summary(project, computed, index) for index in range(len(computed.run_ids)))
+    refs = (
+        *inputs.refs,
+        *speed_refs(result),
+        *(_ref(KEY_REFUSED, text) for text in result.warnings),
+    )
+    return KinematicsComputeResult(
+        alignment_id=inputs.alignment_id,
+        revision=revision,
+        mode=result.speeds.mode,
+        settings=inputs.settings_origin,
+        tiers=tier_summaries(result),
+        runs=runs,
+        cached=cached,
+        engine_s=0.0 if cached else float(result.engine_s),
+        child_s=float(child_s),
+        warnings=tuple(ref.message for ref in refs),
+        warning_refs=tuple(refs),
+    )
+
+
+def speeds(project: ProjectState, req: SpeedsGetParams) -> tuple[SpeedsGetResult, dict[str, np.ndarray]]:
+    """`speeds.get`: the alignment's last computed cant design, every tier, as float32 blobs."""
+    computed = project.computed.current.get(req.alignment_id)
+    if computed is None:
+        raise ProtocolError(
+            ErrorCode.NOT_FOUND,
+            f"no speeds have been computed for alignment '{req.alignment_id}'; run kinematics.compute first",
+            key=KEY_NO_RESULT,
+            args={"alignment_id": req.alignment_id},
+        )
+    tiers = computed.result.speeds.tiers
+
+    def joined(name: str) -> np.ndarray:
+        return np.concatenate([np.asarray(getattr(tier, name), dtype=np.float64) for tier in tiers]).astype(
+            np.float32
+        )
+
+    blobs = {
+        "station": joined("station_m"),
+        "speed": joined("speed_ms"),
+        "cant": joined("cant_mm"),
+        "cant_deficiency": joined("cant_deficiency_mm"),
+    }
+    refs = speed_refs(computed.result)
+    reply = SpeedsGetResult(
+        alignment_id=req.alignment_id,
+        revision=computed.revision,
+        stale=is_stale(project, computed),
+        mode=computed.result.speeds.mode,
+        tiers=tier_summaries(computed.result),
+        warnings=tuple(ref.message for ref in refs),
+        warning_refs=refs,
+    )
+    return reply, blobs

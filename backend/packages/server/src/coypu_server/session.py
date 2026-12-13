@@ -22,6 +22,7 @@ from coypu_document.design_tables import DesignRow
 from coypu_document.lock import HeldLock, LockHolder
 from coypu_document.store import ProjectStore, StoredFile
 from coypu_document.working_copy import WorkingCopy
+from coypu_io_coypu.engine_job import EngineResult
 from coypu_io_gis.imagery.mesh_tiles import ImageryTile
 from coypu_io_mesh.terrain_tiles import TerrainTile
 from coypu_kernel.cancel import CancelToken
@@ -31,6 +32,7 @@ from coypu_kernel.ids import EntityId
 from coypu_kernel.terrain_surface import TerrainStack
 from coypu_kinematics.run import KinematicsRun, Stop
 from coypu_kinematics.trainset_def import Trainset
+from coypu_kinematics.vehicle import CoypuVehicleRows
 from coypu_model.context import CONTEXT_KINDS, ObjectOverride
 from coypu_model.sources import ChangeReport, SourceDataset, SourceKind
 from coypu_server.design_cache import EvaluationCache
@@ -101,6 +103,92 @@ class RunEntry:
     attached_key: str | None = (
         None  # the design's content key when the run was attached; None for an alignment
     )
+
+
+@dataclass(frozen=True)
+class KeptSourceText:
+    """The LandXML text an imported alignment was read from (T-170 B2, contract 2): the bytes the import read,
+    and the alignment's index among the file's alignments. It belongs to one alignment entry, by its
+    generation: an entry made again (an undo and redo, a re-import) no longer matches it."""
+
+    generation: int
+    text: bytes
+    index: int
+
+
+@dataclass
+class EngineSources:
+    """COYPU's own inputs that the imports of this session read, kept for `kinematics.compute` (T-170 B2): the
+    alignments' source texts, the raw rows of each COYPU vehicle by the trainset made for it, the settings of
+    the last imported `.coypu` archive, and its stop rows in km with the stops they became.
+
+    They are the session's, not the document's: the project file does not hold them yet, so a project opened
+    from its file computes from the writer's text, COYPU v0.4.0's settings and the stops in metres, and its
+    COYPU vehicles are refused until their archive is imported again."""
+
+    texts: dict[str, KeptSourceText] = field(default_factory=dict)
+    vehicle_rows: dict[str, CoypuVehicleRows] = field(default_factory=dict)
+    settings: dict[str, Any] | None = None
+    stop_rows: tuple[tuple[Any, ...], ...] | None = None
+    stops: tuple[Stop, ...] | None = None  # the project stops `stop_rows` became when they were imported
+
+
+@dataclass(frozen=True)
+class ComputedSet:
+    """The last `kinematics.compute` of one alignment (T-170 B2): the engines' result, the revision the
+    compute read, and per run its id and trainset. `key` is the hash of every input. Derived data, never
+    journalled (ADR 0013 §4)."""
+
+    alignment_id: str
+    key: str
+    revision: int
+    result: EngineResult
+    run_ids: tuple[str, ...]
+    trainset_ids: tuple[str | None, ...]
+    settings_origin: str  # "defaults" or "archive"
+
+
+# The engine results the session keeps by their input hash, so an undo finds its result again
+COMPUTED_RESULTS = 8
+
+
+@dataclass
+class ComputedRuns:
+    """The computed runs and speeds of one project (T-170 B2, ADR 0013 §4 and §8). `results` holds the
+    engines' results by the hash of their inputs, newest last, at most `COMPUTED_RESULTS`. `current` holds the
+    last compute of each alignment, which `run.list`, `run.get` and `speeds.get` serve. A set is stale once
+    the project's revision is newer than the one it read."""
+
+    results: OrderedDict[str, EngineResult] = field(default_factory=OrderedDict)
+    current: dict[str, ComputedSet] = field(default_factory=dict)
+
+    def cached(self, key: str) -> EngineResult | None:
+        result = self.results.get(key)
+        if result is not None:
+            self.results.move_to_end(key)
+        return result
+
+    def keep(self, key: str, result: EngineResult) -> None:
+        self.results[key] = result
+        self.results.move_to_end(key)
+        while len(self.results) > COMPUTED_RESULTS:
+            self.results.popitem(last=False)
+
+    def publish(self, computed: ComputedSet) -> bool:
+        """Makes `computed` the alignment's current set, unless the set there read a newer revision. Returns
+        whether it did."""
+        held = self.current.get(computed.alignment_id)
+        if held is not None and held.revision > computed.revision:
+            return False
+        self.current[computed.alignment_id] = computed
+        return True
+
+    def run(self, run_id: str) -> tuple[ComputedSet, int] | None:
+        """The set that holds the computed run `run_id`, and the run's index in it."""
+        for computed in self.current.values():
+            if run_id in computed.run_ids:
+                return computed, computed.run_ids.index(run_id)
+        return None
 
 
 @dataclass(frozen=True)
@@ -284,6 +372,9 @@ class ProjectState:
     # One preview is evaluated at a time, so the previews that queue behind it can see a newer one (T-173)
     preview_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
     runs: dict[str, RunEntry] = field(default_factory=dict)
+    # The runs and speeds `kinematics.compute` derived, and COYPU's inputs the imports kept for it (T-170 B2)
+    computed: ComputedRuns = field(default_factory=ComputedRuns, repr=False)
+    engine_sources: EngineSources = field(default_factory=EngineSources, repr=False)
     trainsets: dict[str, Trainset] = field(default_factory=dict)
     stops: tuple[Stop, ...] = ()
     sources: dict[EntityId, SourceEntry] = field(default_factory=dict)

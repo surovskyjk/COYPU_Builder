@@ -70,7 +70,7 @@ const _SHOT_KEYS: Array[String] = [
 	"ui", "preset", "panel_opacity", "dialog", "dialog_offset_px", "overlay_text", "source_boundaries",
 	"scene_fraction_max", "import_dialog", "bottom_tab", "focus", "between_stops", "pointer", "select_source", "hidden_sources",
 	"select_alignment", "inspector_details", "view_mode", "msaa", "terrain_opacity", "diagnostics_quantity", "diagnostics_scale",
-	"context_checks", "frame_s", "tint_poses", "orbit_view", "ribbon_tab",
+	"context_checks", "frame_s", "tint_poses", "orbit_view", "ribbon_tab", "runs", "run_picker",
 ]
 ## The keys of a shot's `pointer` block (T-141): one of them, which places the pointer on the timeline bar or the Profile tab.
 const _POINTER_KEYS: Array[String] = ["scrub_s", "stop_index", "profile_fraction"]
@@ -508,6 +508,8 @@ func _read_shots(raw_shots: Array) -> void:
 		_read_ui(label, raw, shot, true)
 		if raw.has("ribbon_tab"):
 			_read_ribbon_tab(label, raw, shot)
+		if raw.has("runs") or raw.has("run_picker"):
+			_read_runs(label, raw, shot)
 		if raw.has("import_dialog"):
 			_read_import_dialog(label, raw, shot)
 		var camera := _read_camera(label, raw)
@@ -865,11 +867,44 @@ func _read_camera(label: String, raw: Dictionary) -> String:
 	return raw["camera"]
 
 
-## T-174 round 2: the tabs a shot can show on the ribbon (ribbon.gd: Home and Construct).
-const RIBBON_TABS: Array[String] = ["home", "construct"]
+## T-174 round 2: the tabs a shot can show on the ribbon (ribbon.gd: Home, Construct and, since T-170 B2, Animate).
+const RIBBON_TABS: Array[String] = ["home", "construct", "animate"]
+## T-170 B2: the keys of a shot's `runs` block, and the values of its `compute` step.
+const _RUNS_KEYS: Array[String] = ["cancel", "await", "play", "edit", "compute"]
+const RUNS_COMPUTE_STEPS: Array[String] = ["in_progress", "done"]
 const _ALIGNMENT_DRAG_KEYS: Array[String] = ["presets", "pi_index", "duration_s", "path_m", "normal_s"]
 const _DESIGN_START_KEYS: Array[String] = ["presets", "draw_points"]
 const _PARALLEL_TRACK_KEYS: Array[String] = ["presets", "side", "spacing_m", "pi_index", "drag_east_m", "distance_m"]
+
+
+## T-170 B2: a shot's `runs` block (Compute runs, driven before the shot) and its `run_picker` ("open" opens the run picker for the
+## picture). Both need the visible shell.
+func _read_runs(label: String, raw: Dictionary, target: Dictionary) -> void:
+	if String(target.get("ui", DEFAULT_UI)) != "visible":
+		_errors.append('%s: runs and run_picker need "ui": "visible"' % label)
+		return
+	if raw.has("run_picker"):
+		if raw["run_picker"] is String and raw["run_picker"] == "open":
+			target["run_picker"] = "open"
+		else:
+			_errors.append('%s: run_picker must be "open", got %s' % [label, JSON.stringify(raw["run_picker"])])
+	if not raw.has("runs"):
+		return
+	if not (raw["runs"] is Dictionary):
+		_errors.append("%s: runs must be an object" % label)
+		return
+	var block: Dictionary = raw["runs"]
+	_reject_unknown_keys(label + ": runs", block, _RUNS_KEYS)
+	for flag: String in ["cancel", "await"]:
+		if block.has(flag) and not (block[flag] is bool):
+			_errors.append("%s: runs.%s must be true or false, got %s" % [label, flag, JSON.stringify(block[flag])])
+	if block.has("edit") and not (block["edit"] is String and not String(block["edit"]).strip_edges().is_empty()):
+		_errors.append("%s: runs.edit must be the alignment's new name, got %s" % [label, JSON.stringify(block["edit"])])
+	if block.has("play") and not (block["play"] is String and block["play"] == "computed"):
+		_errors.append('%s: runs.play must be "computed", got %s' % [label, JSON.stringify(block["play"])])
+	if block.has("compute") and not (block["compute"] is String and RUNS_COMPUTE_STEPS.has(block["compute"])):
+		_errors.append("%s: runs.compute must be one of %s, got %s" % [label, ", ".join(RUNS_COMPUTE_STEPS), JSON.stringify(block["compute"])])
+	target["runs"] = block.duplicate(true)
 
 
 ## T-174 round 2: a shot shows one ribbon tab. It needs the visible shell, since the ribbon is part of it.

@@ -207,7 +207,7 @@ class JobCancelResult(msgspec.Struct, frozen=True):
 
 class JobProgressEvent(msgspec.Struct, frozen=True):
     job_id: str
-    phase: str  # a stable word: "reading", "sources", "storing"
+    phase: str  # a stable word: "reading", "sources", "storing", "computing" (kinematics.compute)
     done: int
     total: int | None = None  # null when the total is not known
 
@@ -1410,7 +1410,11 @@ class RunSummary(msgspec.Struct, frozen=True):
     stop_count: int
     warnings: tuple[str, ...] = ()
     warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
-    stale: bool = False  # attached to a design that has changed since the attachment, or whose design is gone
+    # An imported run: attached to a design that has changed since the attachment, or whose design is gone.
+    # A computed run: the document has a newer revision than the one its compute read (T-170 B2).
+    stale: bool = False
+    origin: str = "imported"  # "imported", or "computed" by `kinematics.compute` (T-170 B2)
+    revision: int | None = None  # a computed run: the document revision its compute read; null when imported
 
 
 class RunListResult(msgspec.Struct, frozen=True):
@@ -1430,6 +1434,60 @@ class RunGetResult(msgspec.Struct, frozen=True):
     direction: int
     stops: tuple[StopDTO, ...]
     stale: bool = False  # as `run.list` reports it
+    origin: str = "imported"  # as `run.list` reports it
+    revision: int | None = None  # as `run.list` reports it
+
+
+# --- kinematics.compute / speeds.get (T-170 B2) -------------------------------------------------------------
+# The shared COYPU engines, run by the backend: the cant design and permissible speeds of every tier, and the
+# vehicle runs of the asked tiers. Derived data: nothing is journalled, and a newer revision marks it stale.
+
+
+class KinematicsComputeParams(msgspec.Struct, frozen=True):
+    alignment_id: str  # an alignment or an alignment design
+    vehicle_ids: tuple[str, ...] | None = None  # trainset ids; null is every trainset of the project
+    stops: tuple[StopDTO, ...] | None = None  # null is the project's stops
+    tiers: tuple[str, ...] | None = None  # I100, I130, I150, K; null is the settings' design tier
+    mode: str = "design"  # "design" or "asBuilt"
+    job_id: JobId | None = None  # names the request for `job.cancel` and `job.progress` (T-163)
+
+
+class SpeedTierSummary(msgspec.Struct, frozen=True):
+    """One tier of the cant design. Its arrays are `count` values from `offset` in each `speeds.get` blob."""
+
+    tier: str
+    converged: bool  # false: the engine's descent stopped on its time budget, so the speeds are provisional
+    iteration_count: int
+    offset: int
+    count: int
+
+
+class KinematicsComputeResult(msgspec.Struct, frozen=True):
+    alignment_id: str
+    revision: int  # the document revision the compute read
+    mode: str
+    settings: str  # "defaults" (COYPU v0.4.0's) or "archive" (those of the imported .coypu archive)
+    tiers: tuple[SpeedTierSummary, ...]
+    runs: tuple[RunSummary, ...]
+    cached: bool  # the same inputs were computed before, so the engines did not run again
+    engine_s: float  # the seconds the adapter and the engines took in the child; 0 when cached
+    child_s: float  # the seconds from starting the child to its decoded reply; 0 when cached
+    warnings: tuple[str, ...] = ()
+    warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
+
+
+class SpeedsGetParams(msgspec.Struct, frozen=True):
+    alignment_id: str
+
+
+class SpeedsGetResult(msgspec.Struct, frozen=True):
+    alignment_id: str
+    revision: int  # the document revision the compute read
+    stale: bool  # the document has a newer revision
+    mode: str
+    tiers: tuple[SpeedTierSummary, ...]
+    warnings: tuple[str, ...] = ()
+    warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
 
 
 # --- import.coypu / import.kinematics --------------------------------------------------------------------
@@ -3290,8 +3348,60 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
         ),
     ),
     MethodSpec(
+        name="kinematics.compute",
+        summary=(
+            "Compute the cant design, the permissible speeds of every tier and the vehicle runs of one "
+            "alignment or alignment design with the shared COYPU engines, in a child process (T-170 B2). "
+            "The vehicles are the project's trainsets (or `vehicle_ids`), both directions, the asked tiers "
+            "(else the settings' design tier) and the project's stops (or `stops`). A vehicle certified "
+            "below a tier's cant deficiency ceiling gets no run for it. The runs replace the alignment's "
+            'earlier computed runs in `run.list` with `origin` "computed", and `speeds.get` serves the '
+            "tiers. Derived data: nothing is journalled, the project stays clean, and a newer document "
+            "revision marks the results stale. The same inputs are served from the session's cache. "
+            "A run of a Builder catalogue vehicle carries the `run.not_coypu_comparable` warning, and a "
+            "tier that did not converge carries `speeds.unconverged`."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=KinematicsComputeParams,
+        result=KinematicsComputeResult,
+        errors=(
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.NOT_FOUND,
+            ErrorCode.EMPTY,
+            ErrorCode.CRS_REQUIRED,
+            ErrorCode.INTERNAL,
+            ErrorCode.BUSY,
+        ),
+    ),
+    MethodSpec(
+        name="speeds.get",
+        summary=(
+            "Fetch the cant design of the alignment's last `kinematics.compute`, every tier, as float32 "
+            "blobs relative to nothing: each blob holds the tiers one after the other, a tier's `count` "
+            "values from its `offset`. `stale` is true once the document has a newer revision than the "
+            "compute read (T-170 B2)."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=SpeedsGetParams,
+        result=SpeedsGetResult,
+        blobs=(
+            BlobSpec("station", "<f4", "(n,)", "The engine's node stations [m], absolute."),
+            BlobSpec("speed", "<f4", "(n,)", "Permissible speed [m/s]."),
+            BlobSpec("cant", "<f4", "(n,)", "Cant D [mm], signed as the engine designs it."),
+            BlobSpec("cant_deficiency", "<f4", "(n,)", "Cant deficiency I of the tier [mm], signed."),
+        ),
+        errors=(ErrorCode.BAD_PARAMS, ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.NOT_FOUND),
+    ),
+    MethodSpec(
         name="run.list",
-        summary="List the kinematics runs attached to the current project, without their baked tables.",
+        summary=(
+            "List the kinematics runs of the current project, without their baked tables: the imported runs, "
+            'then the computed ones (`origin` "computed", with the revision their compute read).'
+        ),
         stability=Stability.EXPERIMENTAL,
         mutates=False,
         params=None,

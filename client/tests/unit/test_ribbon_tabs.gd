@@ -33,7 +33,7 @@ func _spy(id: StringName) -> void:
 func test_the_ribbon_holds_the_home_and_construct_tabs_and_the_alignment_command_is_on_construct() -> void:
 	var shell := await _make_shell()
 	var ribbon := shell.ribbon()
-	assert_array(ribbon.tab_ids()).is_equal([Ribbon.TAB_HOME, Ribbon.TAB_CONSTRUCT])
+	assert_array(ribbon.tab_ids()).is_equal([Ribbon.TAB_HOME, Ribbon.TAB_CONSTRUCT, Ribbon.TAB_ANIMATE])
 	assert_str(String(ribbon.tab_of(Ribbon.CMD_EDIT_DESIGN))).is_equal("construct")
 	assert_str(String(ribbon.tab_of(Ribbon.CMD_FILE_NEW))).is_equal("home")
 	assert_str(String(ribbon.tab_of(Ribbon.CMD_CAMERA_ORBIT))).is_equal("home")
@@ -82,6 +82,64 @@ func test_add_parallel_track_is_one_button_in_the_alignment_group_of_construct()
 	button.pressed.emit()
 	ribbon.command_invoked.disconnect(_spy)
 	assert_array(_received).is_equal([Ribbon.CMD_ADD_PARALLEL])
+
+
+## T-170 B2: the third tab, Animate, holds the Runs group with Compute runs, after Home and Construct. Its header is a tab header like the
+## others: no keyboard focus, and it shows the Runs group alone.
+func test_the_animate_tab_holds_the_runs_group_with_compute_runs() -> void:
+	var shell := await _make_shell()
+	var ribbon := shell.ribbon()
+	assert_str(String(ribbon.tab_of(Ribbon.CMD_RUNS_COMPUTE))).is_equal("animate")
+	assert_str(ribbon.tab_button(Ribbon.TAB_ANIMATE).text).is_equal("Animate")
+	assert_int(ribbon.tab_button(Ribbon.TAB_ANIMATE).focus_mode).is_equal(Control.FOCUS_NONE)
+	var group := ribbon.find_child("RunsGroup", true, false) as Control
+	assert_object(group).is_not_null()
+	assert_object(ribbon.button(Ribbon.CMD_RUNS_COMPUTE).get_parent().get_parent()).is_same(group)
+	assert_str((group.find_child("Caption", false, false) as Label).text).is_equal("Runs")
+	assert_object(ribbon.button(Ribbon.CMD_RUNS_COMPUTE).icon).is_not_null()
+	assert_str(ribbon.button(Ribbon.CMD_RUNS_COMPUTE).tooltip_text).starts_with("Compute runs\n")
+	ribbon.set_active_tab(Ribbon.TAB_ANIMATE)
+	await get_tree().process_frame
+	assert_bool(ribbon.button(Ribbon.CMD_RUNS_COMPUTE).is_visible_in_tree()).is_true()
+	assert_bool(ribbon.button(Ribbon.CMD_EDIT_DESIGN).is_visible_in_tree()).is_false()
+	assert_bool(ribbon.button(Ribbon.CMD_FILE_NEW).is_visible_in_tree()).is_false()
+	ribbon.command_invoked.connect(_spy)
+	ribbon.button(Ribbon.CMD_RUNS_COMPUTE).pressed.emit()
+	ribbon.command_invoked.disconnect(_spy)
+	assert_array(_received).is_equal([Ribbon.CMD_RUNS_COMPUTE])
+	ribbon.set_active_tab(Ribbon.TAB_HOME)
+
+
+## T-170 B2 (decision 1): every tab's width in both presets, at 1280 and 1600 px, is printed for the report and fits: the Engineering ribbon with
+## 24 px to spare, the Sandbox one inside the window.
+func test_every_tab_fits_both_presets_at_1280_and_1600_px() -> void:
+	var window_size := get_window().size
+	for window_px: float in [1280.0, 1600.0]:
+		get_window().size = Vector2i(int(window_px), 720)
+		var host := Control.new()
+		host.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		host.size = Vector2(window_px, 720.0)
+		add_child(host)
+		var shell := (load(_SHELL_SCENE) as PackedScene).instantiate() as UiShell
+		host.add_child(shell)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var ribbon := shell.ribbon()
+		for preset in [&"engineering", &"sandbox"]:
+			shell.apply_preset(preset)
+			await get_tree().process_frame
+			await get_tree().process_frame
+			var limit := window_px - 24.0 if preset == &"engineering" else window_px
+			for tab in ribbon.tab_ids():
+				ribbon.set_active_tab(tab)
+				await get_tree().process_frame
+				await get_tree().process_frame
+				var width := ribbon.get_combined_minimum_size().x
+				print("T-170 ribbon tab %s in %s at %d px: %.1f px (limit %.1f)" % [tab, preset, int(window_px), width, limit])
+				assert_float(width).append_failure_message("the %s tab is %.1f px wide in %s at %d px" % [tab, width, preset, int(window_px)]).is_less_equal(limit)
+		host.queue_free()
+		await get_tree().process_frame
+	get_window().size = window_size
 
 
 func test_one_tab_is_shown_and_its_header_takes_no_keyboard_focus() -> void:

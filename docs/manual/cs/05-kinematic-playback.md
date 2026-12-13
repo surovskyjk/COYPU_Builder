@@ -24,6 +24,51 @@ Vozidla se vykreslují jako jednoduché skříně podle svých rozměrů, ne jak
 první jízdy v katalogu není, vlak se nesestaví a časová osa zůstane prázdná (viz
 [Řešení problémů](10-troubleshooting.md#po-open-run-zůstane-časová-osa-prázdná)).
 
+## Výpočet jízd
+
+Builder umí jízdy také sám vypočítat, a to stejnými výpočetními jádry, jaká používá COYPU. Příkaz
+**Compute runs** (vypočítat jízdy) najdete ve skupině **Runs** (jízdy) na kartě pásu karet **Animate**
+(animace); ve stylu Sandbox se jmenuje **Compute**.
+
+1. Vyberte trasu na panelu **Layers** (vrstvy). V projektu s jedinou trasou není výběr potřeba.
+2. Klikněte na **Compute runs**. Stavový řádek ukazuje průběh: *Computing runs: reading the inputs…* (čtení
+   vstupů), potom *Computing runs: the engines are running…* (výpočetní jádra běží). Po dobu výpočtu se
+   příkaz jmenuje **Stop computing** (zastavit výpočet).
+3. Po skončení výpočtu stavový řádek uvede, kolik jízd vzniklo, například *4 runs computed in 8.1 s*.
+
+Výpočet zastavíte kliknutím na **Stop computing**. Výpočetní jádra se ihned zastaví a jízdy zůstanou, jak
+byly.
+
+Co výpočetní jádra počítají:
+
+- dovolené rychlosti trasy pro stupně návrhu převýšení, s návrhovým stupněm podle nastavení projektu
+  COYPU (bez nastavení I150);
+- pro každé vozidlo projektu jízdu v obou směrech na tomto stupni. Vozidlo schválené pro menší převýšení,
+  než stupeň připouští, na něm jízdu nedostane.
+
+Vozidla a nastavení jsou ta z otevřeného projektu COYPU, takže jízda vypočtená z otevřeného projektu COYPU
+odpovídá tomu, co vypočte COYPU. Vypočte se i vozidlo z vlastního katalogu aplikace Builder, jeho jízdy
+však nesou upozornění *not COYPU-comparable* (nesrovnatelné s COYPU): COYPU toto vozidlo nikdy nepočítal.
+Vozidla katalogu Builder zatím nemají jízdní data, proto se zatím vynechají a stavový řádek uvede, kolik
+jich bylo.
+
+První výpočet trvá o několik sekund déle než samotná výpočetní jádra, protože se spouštějí v samostatném
+procesu. Opakovaný výpočet bez jakékoli změny je okamžitý: Builder si poslední výsledky v rámci relace
+pamatuje. Vypočtené jízdy se do souboru projektu neukládají; po otevření projektu je vypočtěte znovu.
+
+### Vypočtené a zastaralé jízdy ve výběru jízdy
+
+Výběr jízdy na levém konci posuvného řádku uvádí vypočtené jízdy za importovanými, každou se značkou za
+názvem:
+
+- **computed** (vypočteno): jízdu vypočetla výpočetní jádra z projektu v jeho současné podobě;
+- **computed, stale** (vypočteno, zastaralé): projekt se od výpočtu jízdy změnil (úpravou, vrácením nebo
+  opakováním kroku). Jízda se dál přehrává, ale už nemusí odpovídat trati. Aktualizujete ji dalším
+  kliknutím na **Compute runs**;
+- samotné **stale** (zastaralé) označuje importovanou jízdu, jejíž návrh se od připojení změnil nebo zmizel.
+
+Popisek značky říká totéž celou větou.
+
 ## Karta Timeline
 
 ![Karta Timeline: ovládací tlačítka, seznam rychlosti přehrávání s hodnotou 1×, tlačítko opakování, údaje 3:05.3 / 19:19.1, km 3.082, 104.7 km/h a pod nimi posuvný řádek s průběhem rychlosti a značkami zastavení; popisek uvádí zastavení Neratovice, km 0.376, pobyt 30 s](../img/05-timeline.png)
