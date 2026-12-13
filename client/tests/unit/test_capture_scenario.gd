@@ -1220,6 +1220,10 @@ func test_a_shot_names_a_ribbon_tab_only_with_the_visible_shell() -> void:
 		assert_bool(message.contains("ribbon_tab")).append_failure_message("unexpected error: %s" % message).is_false()
 	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "ribbon_tab": "home"}'), 'ribbon_tab needs "ui": "visible"')
 	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "ui": "visible", "ribbon_tab": "files"}'), "ribbon_tab must be one of")
+	# Integration 7: the Checks group is the Review tab, and a shot can show it.
+	var review := _shot('{"name": "a", "camera": "orbit", "ui": "visible", "ribbon_tab": "review"}')
+	assert_bool(review.is_valid()).append_failure_message(str(review.errors())).is_true()
+	assert_str(review.shots[0]["ribbon_tab"]).is_equal("review")
 
 
 ## T-170 B2: a shot shows the Animate tab, drives Compute runs through its `runs` block and opens the run picker, only with the visible
@@ -1395,3 +1399,27 @@ func test_the_checks_block_reads_its_presets_and_states_its_errors() -> void:
 	var shipped := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/checks.json"))
 	assert_bool(shipped.is_valid()).append_failure_message(str(shipped.errors())).is_true()
 	assert_array(shipped.checks["presets"]).is_equal(["engineering", "sandbox"])
+
+
+## T-193: the library and placement block reads its presets, array, spacing and trees with defaults, and states its errors; a shot may
+## name the Model tab.
+func test_the_library_placement_block_reads_its_fields_and_defaults_and_states_its_errors() -> void:
+	var valid := Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "library_placement": {"spacing": "0: 40; 1000: 60", "trees": 5000}}')
+	assert_bool(valid.has_library_placement()).is_true()
+	assert_str(str(valid.library_placement["presets"])).is_equal(str(["engineering", "sandbox"]))
+	assert_str(String(valid.library_placement["spacing"])).is_equal("0: 40; 1000: 60")
+	assert_int(int(valid.library_placement["trees"])).is_equal(5000)
+	assert_float(float(valid.library_placement["offset_m"])).is_equal(3.5)
+	for message: String in valid.errors():
+		assert_bool(message.contains("library_placement")).append_failure_message("unexpected error: %s" % message).is_false()
+	assert_bool(Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}]}').has_library_placement()).is_false()
+	var bad := Scenario.parse(
+		'{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "library_placement": {"presets": ["cab"], "offset_m": -1, "spacing": "", "trees": -3, "extra": 1}}'
+	)
+	_assert_error_mentions(bad, "presets must name")
+	_assert_error_mentions(bad, "offset_m must be positive")
+	_assert_error_mentions(bad, "spacing must be a text")
+	_assert_error_mentions(bad, "trees must not be negative")
+	_assert_error_mentions(bad, "unknown key 'extra'")
+	var model := _shot('{"name": "a", "camera": "orbit", "ui": "visible", "ribbon_tab": "model"}')
+	assert_str(model.shots[0]["ribbon_tab"]).is_equal("model")

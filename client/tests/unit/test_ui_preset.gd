@@ -144,10 +144,13 @@ func test_ribbon_holds_only_commands_that_exist() -> void:
 		Ribbon.CMD_IMPORT_SOURCES, Ribbon.CMD_EXPORT_ENVELOPE, Ribbon.CMD_EDIT_DESIGN, Ribbon.CMD_DRAW_DESIGN, Ribbon.CMD_IMPORT_CSV,
 		Ribbon.CMD_EXPORT_CSV, Ribbon.CMD_ADD_PARALLEL, Ribbon.CMD_CAMERA_PLAN, Ribbon.CMD_RUNS_COMPUTE, Ribbon.CMD_CAMERA_ORBIT, Ribbon.CMD_CAMERA_WAYSIDE,
 		Ribbon.CMD_CAMERA_CAB, Ribbon.CMD_VIEW_MODE, Ribbon.CMD_SOURCE_BOUNDARIES, Ribbon.CMD_SETTINGS,
+		Ribbon.CMD_LIBRARY, Ribbon.CMD_PLACE, Ribbon.CMD_ARRAY, Ribbon.CMD_SCATTER, Ribbon.CMD_IMPORT_MODEL,
+		Ribbon.CMD_SNAP_TRACK, Ribbon.CMD_SNAP_HEIGHT, Ribbon.CMD_SNAP_ATTACH,
 	])
 	for id in ids:
 		var command_button := ribbon.button(id)
-		assert_bool(command_button.disabled).is_false()
+		# T-193: Import model… waits for T-192, shown disabled; every other command works.
+		assert_bool(command_button.disabled).append_failure_message(String(id)).is_equal(id == Ribbon.CMD_IMPORT_MODEL)
 		assert_str(command_button.tooltip_text).is_not_empty()
 		# T-162: no button carries a Godot Shortcut: the shell's one gate matches every ribbon key (UiShell._ribbon_key), so each key
 		# is decided in one place. The tooltip still prints the key.
@@ -791,6 +794,41 @@ func test_the_construct_tab_holds_the_variant_picker_inside_the_limits() -> void
 				.is_less_equal(limit)
 			assert_float(picker.get_global_rect().end.x).is_less_equal(float(screen.x))
 		host.free()
+	get_window().size = window_size
+
+
+## T-193: the Model tab holds the Library group (Library, Place, Array, Scatter, Import model…) and the Snap group (Track, Height, Attach),
+## and fits the ribbon's limits at 1280 px in both presets: the Engineering ribbon keeps its 24 px to spare. Import model… is shown
+## disabled, and its tooltip says it comes later.
+func test_the_model_tab_fits_1280_px_and_its_import_waits() -> void:
+	var window_size := get_window().size
+	get_window().size = Vector2i(1280, 720)
+	var host := Control.new()
+	host.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	host.size = Vector2(1280.0, 720.0)
+	add_child(host)
+	var shell := (load(_SHELL_SCENE) as PackedScene).instantiate() as UiShell
+	host.add_child(shell)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var ribbon := shell.ribbon()
+	assert_array(ribbon.tab_ids()).contains([Ribbon.TAB_MODEL])
+	assert_array(ribbon.groups_of(Ribbon.TAB_MODEL)).is_equal([Ribbon.LIBRARY_GROUP, Ribbon.SNAP_GROUP])
+	var import_model := ribbon.button(Ribbon.CMD_IMPORT_MODEL)
+	assert_bool(import_model.disabled).is_true()
+	assert_str(import_model.tooltip_text).contains("later version")
+	for preset in [&"engineering", &"sandbox"]:
+		shell.apply_preset(preset)
+		ribbon.set_active_tab(Ribbon.TAB_MODEL)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var limit := 1280.0 - 24.0 if preset == &"engineering" else 1280.0
+		var width := ribbon.get_combined_minimum_size().x
+		print("T-193 Model tab in %s at 1280 px: %.1f px (limit %.1f)" % [preset, width, limit])
+		assert_float(width).append_failure_message("Model is %s px wide in %s" % [str(width), preset]).is_less_equal(limit)
+		assert_bool(ribbon.button(Ribbon.CMD_SNAP_ATTACH).is_visible_in_tree()).is_true()
+		assert_float(ribbon.button(Ribbon.CMD_SNAP_ATTACH).get_global_rect().end.x).is_less_equal(1280.0)
+	host.free()
 	get_window().size = window_size
 
 

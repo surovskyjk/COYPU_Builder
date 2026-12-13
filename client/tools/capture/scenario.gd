@@ -62,7 +62,7 @@ const LUMA_STD_MIN := 0.005
 const LUMA_MEAN_MIN := 0.05
 const LUMA_MEAN_MAX := 0.95
 
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "library_placement"]
 ## The keys of a `round_trip` block (T-145 B).
 const _ROUND_TRIP_KEYS: Array[String] = ["reopen_before"]
 const _SHOT_KEYS: Array[String] = [
@@ -118,6 +118,9 @@ var design_start: Dictionary = {}
 
 ## T-178: the parallel track (see [method _read_parallel_track]); empty when the file has none.
 var parallel_track: Dictionary = {}
+
+## T-193: the library and placement pictures (see [method _read_library_placement]); empty when the file has none.
+var library_placement: Dictionary = {}
 
 var _errors := PackedStringArray()
 
@@ -262,6 +265,10 @@ func has_checks() -> bool:
 	return not checks.is_empty()
 
 
+func has_library_placement() -> bool:
+	return not library_placement.is_empty()
+
+
 ## Checks that depend on what the project turned out to contain. Returns the new errors (also appended to
 ## [method errors]): any `time_s`, `between_stops` or timeline pointer, or the cab camera, without a run, and any `time_s` beyond the
 ## run's duration. The driver stops before the first shot when there is one, so no shot touches a missing playback.
@@ -404,6 +411,12 @@ func _read(root: Dictionary) -> void:
 			_read_checks(root["checks"] as Dictionary)
 		else:
 			_errors.append("checks must be an object")
+
+	if root.has("library_placement"):
+		if root["library_placement"] is Dictionary:
+			_read_library_placement(root["library_placement"] as Dictionary)
+		else:
+			_errors.append("library_placement must be an object")
 
 	if root.has("round_trip"):
 		_read_round_trip(root["round_trip"])
@@ -879,14 +892,16 @@ func _read_camera(label: String, raw: Dictionary) -> String:
 	return raw["camera"]
 
 
-## T-174 round 2: the tabs a shot can show on the ribbon (ribbon.gd: Home, Construct and, since T-170 B2, Animate).
-const RIBBON_TABS: Array[String] = ["home", "construct", "review", "animate"]
+## T-174 round 2: the tabs a shot can show on the ribbon (ribbon.gd: Home, Construct and, since T-170 B2, Animate; T-193 Model;
+## integration 7 Review).
+const RIBBON_TABS: Array[String] = ["home", "construct", "review", "model", "animate"]
 ## T-170 B2: the keys of a shot's `runs` block, and the values of its `compute` step.
 const _RUNS_KEYS: Array[String] = ["cancel", "await", "play", "edit", "compute"]
 const RUNS_COMPUTE_STEPS: Array[String] = ["in_progress", "done"]
 const _ALIGNMENT_DRAG_KEYS: Array[String] = ["presets", "pi_index", "duration_s", "path_m", "normal_s"]
 const _DESIGN_START_KEYS: Array[String] = ["presets", "draw_points"]
 const _PARALLEL_TRACK_KEYS: Array[String] = ["presets", "side", "spacing_m", "pi_index", "drag_east_m", "distance_m"]
+const _LIBRARY_PLACEMENT_KEYS: Array[String] = ["presets", "array_half_length_m", "offset_m", "spacing", "trees"]
 
 
 ## T-170 B2: a shot's `runs` block (Compute runs, driven before the shot) and its `run_picker` ("open" opens the run picker for the
@@ -993,6 +1008,45 @@ func _read_alignment_drag(raw: Dictionary) -> void:
 		elif normal != null:
 			block["normal_s"] = normal
 	alignment_drag = block
+
+
+## T-193: the library and placement pictures. On the derived design's sharpest curve, in the first preset: the library panel, the
+## Place tool's ghost, the Array tool's ghost over `array_half_length_m` either side of the curve at `offset_m` with `spacing` (a
+## constant or a table, as the readout card takes it), the placed masts, the masts after a PI drag, the gizmo of a selected mast and,
+## when `trees` is above 0, that many scattered trees with the frame times shown and hidden. In every other preset, the library panel.
+func _read_library_placement(raw: Dictionary) -> void:
+	_reject_unknown_keys("library_placement", raw, _LIBRARY_PLACEMENT_KEYS)
+	var block := {"presets": PRESETS.duplicate(), "array_half_length_m": 300.0, "offset_m": 3.5, "spacing": "60", "trees": 0}
+	if raw.has("presets"):
+		var presets: Array[String] = []
+		if raw["presets"] is Array and not (raw["presets"] as Array).is_empty():
+			for preset: Variant in raw["presets"]:
+				if preset is String and PRESETS.has(preset):
+					presets.append(preset)
+				else:
+					_errors.append("library_placement: presets must name %s, got %s" % [", ".join(PRESETS), JSON.stringify(preset)])
+		else:
+			_errors.append("library_placement: presets must be a non-empty array")
+		block["presets"] = presets
+	for key: String in ["array_half_length_m", "offset_m"]:
+		if raw.has(key):
+			var value: Variant = _number("library_placement: " + key, raw[key])
+			if value != null and value <= 0.0:
+				_errors.append("library_placement: %s must be positive, got %s" % [key, str(raw[key])])
+			elif value != null:
+				block[key] = value
+	if raw.has("spacing"):
+		if raw["spacing"] is String and (raw["spacing"] as String).strip_edges() != "":
+			block["spacing"] = raw["spacing"]
+		else:
+			_errors.append("library_placement: spacing must be a text such as \"60\" or \"0: 40; 1000: 60\"")
+	if raw.has("trees"):
+		var trees: Variant = _integer("library_placement: trees", raw["trees"])
+		if trees != null and trees < 0:
+			_errors.append("library_placement: trees must not be negative, got %s" % str(raw["trees"]))
+		elif trees != null:
+			block["trees"] = trees
+	library_placement = block
 
 
 ## T-176: the design starts of the capture, in each preset: the New project dialog with the template start chosen, the Draw design

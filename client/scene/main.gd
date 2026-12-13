@@ -86,6 +86,7 @@ var _basemap_exclusions: Array[Rect2] = []
 const BASEMAP_LABEL_MOVE_M := 5.0
 ## The Layers panel's group of base maps: its eye shows or hides every base map.
 const BASEMAP_LAYER_ID := "basemap"
+var _library_editor: LibraryEditor  # the library and the placement tools of the Library addon (T-193)
 
 var _timeline: TimelineState
 var _playback: PlaybackController
@@ -256,6 +257,10 @@ func _ready() -> void:
 	_shell.ribbon().command_invoked.connect(_alignment_editor.on_command)
 	wire_plan_and_profile()
 	wire_checks()
+	_library_editor = LibraryEditor.new()
+	add_child(_library_editor)
+	_library_editor.setup(self, _world as SubViewport, _shell)
+	_shell.ribbon().command_invoked.connect(_library_editor.on_command)
 
 	# A scene reload (T-145 B) finds the backend up already: it starts nothing, and bootstraps from the backend's project.
 	if Backend.state() == Backend.State.DISCONNECTED:
@@ -298,6 +303,11 @@ func status_overlay() -> CanvasItem:
 ## The alignment editor of the design editing (T-174): the capture driver drags a PI through it.
 func alignment_editor() -> AlignmentEditor:
 	return _alignment_editor
+
+
+## The library and placement editor (T-193): the capture driver places and drags objects through it.
+func library_editor() -> LibraryEditor:
+	return _library_editor
 
 
 func shell() -> UiShell:

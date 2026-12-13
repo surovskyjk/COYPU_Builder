@@ -23,6 +23,8 @@ const SUBJECT_PROJECT := &"project"
 const SUBJECT_ALIGNMENT := &"alignment"
 const SUBJECT_SOURCE := &"source"
 const SUBJECT_CONTEXT := &"context"
+## A placed object (T-193): the panel draws only its heading, and the Library addon appends its section after [signal rebuilt].
+const SUBJECT_OBJECT := &"object"
 static func context_headings() -> Dictionary:
 	return {
 		"buildings": TranslationServer.translate("Building"),
@@ -289,6 +291,8 @@ func _rebuild() -> void:
 			_build_source(id)
 		SUBJECT_CONTEXT:
 			_build_context()
+		SUBJECT_OBJECT:
+			pass
 		_:
 			_build_project()
 	_build_details(kind, id)
@@ -341,6 +345,8 @@ func _heading_text() -> String:
 			if not subclass.is_empty():
 				return subclass.capitalize()
 			return context_headings().get(String(info.get("kind", "")), tr("Context object"))
+		SUBJECT_OBJECT:
+			return tr("Placed object")
 	return tr("Project")
 
 
@@ -621,7 +627,7 @@ static func _value_text(value: Variant) -> String:
 
 ## The Details below the rows: the toggle, then the rows of the shown subject's detail when they are open.
 func _build_details(kind: StringName, id: String) -> void:
-	if kind == SUBJECT_CONTEXT:
+	if kind == SUBJECT_CONTEXT or kind == SUBJECT_OBJECT:
 		return
 	_details_button = Button.new()
 	_details_button.name = "DetailsToggle"
@@ -1235,6 +1241,8 @@ func _resolve_subject() -> Array:
 	var context_id := String(Session.context_object().get("id", ""))
 	if selection.kind() == SelectionState.KIND_CONTEXT and not context_id.is_empty() and context_id == selection.id():
 		return [SUBJECT_CONTEXT, context_id]
+	if selection.kind() == SelectionState.KIND_OBJECT:
+		return [SUBJECT_OBJECT, selection.id()]
 	return [SUBJECT_PROJECT, ""]
 
 

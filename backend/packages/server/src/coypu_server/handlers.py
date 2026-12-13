@@ -263,6 +263,8 @@ from coypu_protocol.messages import (
     FormationTemplateDTO,
     GeneratedDTO,
     GeneratorCreateParams,
+    GeneratorPreviewParams,
+    GeneratorPreviewResult,
     GeneratorSetParams,
     GroundProfileParams,
     GroundProfileResult,
@@ -6402,6 +6404,20 @@ async def _scatter_heights(session: Session, project: ProjectState, spec: Any) -
     return tuple(await _ground_heights(session, project, [(float(e), float(n)) for e, n in points]))
 
 
+async def handle_generator_preview(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """The ghost of a generator (T-193): what `generator.create` would make, with nothing written. Previews
+    are evaluated one at a time, and one that a newer one has superseded is answered `superseded`."""
+    project = _require_project(session)
+    req = _convert(params, GeneratorPreviewParams)
+    cache = project.placement
+    cache.generator_seq = max(cache.generator_seq, req.seq)
+    heights = await _scatter_heights(session, project, req.spec)
+    async with cache.preview_lock:
+        if cache.generator_seq != req.seq:
+            return msgspec.to_builtins(GeneratorPreviewResult(seq=req.seq, superseded=True)), {}
+        return await _offload(session, placement_views.generator_preview_work, project, req, heights)
+
+
 async def handle_generator_create(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     project = _require_project(session)
     req = _convert(params, GeneratorCreateParams)
@@ -6525,6 +6541,7 @@ DISPATCH: dict[str, Handler] = {
     "object.move": _command_handler("object.move"),
     "object.set": _command_handler("object.set"),
     "object.delete": _command_handler("object.delete"),
+    "generator.preview": handle_generator_preview,
     "generator.create": handle_generator_create,
     "generator.set": handle_generator_set,
     "generator.delete": _command_handler("generator.delete"),

@@ -17,6 +17,9 @@ extends RefCounted
 ## The view (T-144 A) is in the `[view]` section: the mode, the diagnostics quantity and its scale, as [ViewState] names them, and the
 ## terrain's opacity (T-144 B). The render settings are in `[render]`: the 3D view's anti-aliasing (MSAA samples, one of
 ## [constant MSAA_CHOICES]) and TAA.
+##
+## The library's favourites (T-193) are in `[library]`: the SHA-256 of each favourite catalogue entry, at most
+## [constant FAVOURITES_MAX], in the order they were marked.
 
 const DEFAULT_PATH := "user://settings.cfg"
 const SECTION := "interface"
@@ -38,6 +41,9 @@ const DIAGNOSTIC_LIMIT_KEYS: Array[String] = ["cant_mm", "min_radius_m", "gradie
 ## The OpenStreetMap server (T-154 C): the Overpass API the OSM provider queries. The default is the public server; a keyed URL the
 ## user enters is kept here, in the user's own file, never in a project. [constant OVERPASS_MAX_CHARS] is the backend's limit.
 const OVERPASS_SECTION := "overpass"
+const LIBRARY_SECTION := "library"
+const FAVOURITES_MAX := 256
+const _FAVOURITE_KEY_PREFIX := "favourite_"
 const OVERPASS_DEFAULT_ENDPOINT := "https://overpass-api.de/api/interpreter"
 const OVERPASS_MAX_CHARS := 2048
 const OVERPASS_LOOPBACK := "http://127.0.0.1"
@@ -60,6 +66,7 @@ var _source_boundaries := false  # View > Source boundaries (T-135 Part B)
 var _recent := PackedStringArray()
 var _limits := default_diagnostics_limits()  # T-144 C: mode -> {cant_mm, min_radius_m, gradient_permille}
 var _overpass_endpoint := OVERPASS_DEFAULT_ENDPOINT  # T-154 C: the Overpass server the OSM provider queries
+var _favourites := PackedStringArray()  # T-193: the library's favourite entries, by SHA-256
 
 
 ## The Diagnostics limits every mode starts with (T-144 C, the user's values of 2026-12-03). A user's saved values still win.
@@ -335,6 +342,39 @@ func remove_recent(path: String) -> void:
 	changed.emit()
 
 
+## The library's favourite entries, by SHA-256, in the order they were marked (T-193).
+func library_favourites() -> PackedStringArray:
+	return PackedStringArray(_favourites)
+
+
+func is_library_favourite(key: String) -> bool:
+	return _favourites.has(key)
+
+
+## Marks or unmarks the catalogue entry `key` (its SHA-256) as a favourite. A key that is not a SHA-256 is ignored; emits
+## [signal changed] only on a real change. The caller saves.
+func set_library_favourite(key: String, on: bool) -> void:
+	if not is_favourite_key(key) or on == _favourites.has(key):
+		return
+	if on:
+		if _favourites.size() >= FAVOURITES_MAX:
+			return
+		_favourites.append(key)
+	else:
+		_favourites.remove_at(_favourites.find(key))
+	changed.emit()
+
+
+## Whether `key` is a SHA-256 in lower-case hex, the only key a favourite is kept by.
+static func is_favourite_key(key: String) -> bool:
+	if key.length() != 64:
+		return false
+	for character in key:
+		if not "0123456789abcdef".contains(character):
+			return false
+	return true
+
+
 ## Writes the file. False when memory-only or when the write fails (the caller may carry on: a preference
 ## that cannot be stored is not worth interrupting the user for).
 func save() -> bool:
@@ -357,6 +397,8 @@ func save() -> bool:
 	for index in _recent.size():
 		config.set_value(RECENT_SECTION, "%s%d" % [_RECENT_KEY_PREFIX, index], _recent[index])
 	config.set_value(OVERPASS_SECTION, "endpoint", _overpass_endpoint)
+	for index in _favourites.size():
+		config.set_value(LIBRARY_SECTION, "%s%d" % [_FAVOURITE_KEY_PREFIX, index], _favourites[index])
 	var err := config.save(_path)
 	if err != OK:
 		push_warning("UserSettings: could not write %s (%s)" % [_path, error_string(err)])
@@ -396,6 +438,9 @@ func _load() -> void:
 			continue
 		if section == OVERPASS_SECTION:
 			_load_overpass(key, value)
+			continue
+		if section == LIBRARY_SECTION:
+			_load_library(key, value)
 			continue
 		if section != SECTION:
 			continue
@@ -467,3 +512,12 @@ func _load_recent(key: String, value: String) -> void:
 	if not (path is String) or not (path as String).is_absolute_path() or _recent.has(path) or _recent.size() >= RECENT_MAX:
 		return
 	_recent.append(path)
+
+
+## One `favourite_<n>` line of the `[library]` section (T-193): a quoted SHA-256, kept once and up to [constant FAVOURITES_MAX].
+func _load_library(key: String, value: String) -> void:
+	if not key.begins_with(_FAVOURITE_KEY_PREFIX):
+		return
+	var text := _unquoted(value)
+	if is_favourite_key(text) and not _favourites.has(text) and _favourites.size() < FAVOURITES_MAX:
+		_favourites.append(text)

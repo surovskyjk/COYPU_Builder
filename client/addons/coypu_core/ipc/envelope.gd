@@ -99,6 +99,8 @@ static func _decode_array(raw: PackedByteArray, dtype: String, shape: Array) -> 
 			return raw.to_int32_array()
 		"<u1":
 			return raw  # one byte per value, so a PackedByteArray is the whole array (T-133 source_index)
+		"<u2":
+			return raw  # two bytes per value, read with decode_u16 (T-193: an item mesh's material per triangle)
 		_:
 			push_warning("IPC: unsupported blob dtype '%s'; returning raw bytes" % dtype)
 			return raw

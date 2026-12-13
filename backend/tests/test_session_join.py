@@ -557,6 +557,7 @@ READ_SCOPE_ALLOWED = frozenset(
         "network.get",
         "topology.validate",
         "rule.list",
+        "generator.preview",  # T-193: the array and scatter ghosts
     }
 )
 

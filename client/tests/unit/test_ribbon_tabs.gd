@@ -33,7 +33,7 @@ func _spy(id: StringName) -> void:
 func test_the_ribbon_holds_the_home_and_construct_tabs_and_the_alignment_command_is_on_construct() -> void:
 	var shell := await _make_shell()
 	var ribbon := shell.ribbon()
-	assert_array(ribbon.tab_ids()).is_equal([Ribbon.TAB_HOME, Ribbon.TAB_CONSTRUCT, Ribbon.TAB_REVIEW, Ribbon.TAB_ANIMATE])
+	assert_array(ribbon.tab_ids()).is_equal([Ribbon.TAB_HOME, Ribbon.TAB_CONSTRUCT, Ribbon.TAB_REVIEW, Ribbon.TAB_MODEL, Ribbon.TAB_ANIMATE])
 	assert_str(String(ribbon.tab_of(Ribbon.CMD_EDIT_DESIGN))).is_equal("construct")
 	assert_str(String(ribbon.tab_of(Ribbon.CMD_FILE_NEW))).is_equal("home")
 	assert_str(String(ribbon.tab_of(Ribbon.CMD_CAMERA_ORBIT))).is_equal("home")

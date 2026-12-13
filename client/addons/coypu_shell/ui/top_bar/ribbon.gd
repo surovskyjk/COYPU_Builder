@@ -38,17 +38,24 @@ const RUNS_GROUP := &"runs"
 ## The Checks group (T-190): the [ChecksGroup] (the active pack, "Run checks", the open issues), on the Review tab (integration 7: on
 ## Construct it took the compact ribbon past 1280 px).
 const CHECKS_GROUP := &"checks"
+## The Model tab's groups (T-193): the library and its placement tools, then the snap toggles.
+const LIBRARY_GROUP := &"library"
+const SNAP_GROUP := &"snap"
 const GROUP_ORDER: Array[StringName] = [
-	FILE_GROUP, &"import", &"corridor", ALIGNMENT_GROUP, VARIANT_GROUP, CHECKS_GROUP, RUNS_GROUP, &"view", &"app",
+	FILE_GROUP, &"import", &"corridor", ALIGNMENT_GROUP, VARIANT_GROUP, CHECKS_GROUP, LIBRARY_GROUP, SNAP_GROUP, RUNS_GROUP, &"view",
+	&"app",
 ]
 
 ## The tabs of the ribbon (T-174 round 2): Home holds the groups the shell shipped with, Construct holds the alignment design and the
-## variant switcher (T-182), Review the checks (T-190, integration 7), Animate the runs the shared engines compute (T-170 B2).
+## variant switcher (T-182), Review the checks (T-190, integration 7), Model the library and the placement tools (T-193), Animate the
+## runs the shared engines compute (T-170 B2).
 const TAB_HOME := &"home"
 const TAB_CONSTRUCT := &"construct"
 const TAB_REVIEW := &"review"
+## The Model tab (T-193, D14): the library browser, the placement tools and their snap toggles.
+const TAB_MODEL := &"model"
 const TAB_ANIMATE := &"animate"
-const TAB_ORDER: Array[StringName] = [TAB_HOME, TAB_CONSTRUCT, TAB_REVIEW, TAB_ANIMATE]
+const TAB_ORDER: Array[StringName] = [TAB_HOME, TAB_CONSTRUCT, TAB_REVIEW, TAB_MODEL, TAB_ANIMATE]
 ## The groups that hold a control instead of commands, each with its tab. Such a group is built only when its tab is: a tab with
 ## commands, or a tab of [constant CONTROL_TABS] whose partner tab holds commands.
 const CONTROL_GROUPS := {VARIANT_GROUP: TAB_CONSTRUCT, CHECKS_GROUP: TAB_REVIEW}
@@ -70,6 +77,14 @@ const CMD_IMPORT_CSV := &"alignment.import_csv"
 const CMD_EXPORT_CSV := &"alignment.export_csv"
 const CMD_ADD_PARALLEL := &"alignment.add_parallel"
 const CMD_RUNS_COMPUTE := &"runs.compute"
+const CMD_LIBRARY := &"model.library"
+const CMD_PLACE := &"model.place"
+const CMD_ARRAY := &"model.array"
+const CMD_SCATTER := &"model.scatter"
+const CMD_IMPORT_MODEL := &"model.import_model"
+const CMD_SNAP_TRACK := &"model.snap_track"
+const CMD_SNAP_HEIGHT := &"model.snap_height"
+const CMD_SNAP_ATTACH := &"model.snap_attach"
 const CMD_CAMERA_ORBIT := &"view.camera_orbit"
 const CMD_CAMERA_WAYSIDE := &"view.camera_wayside"
 const CMD_CAMERA_CAB := &"view.camera_cab"
@@ -198,6 +213,46 @@ static func default_commands() -> Array[Dictionary]:
 			"tip": TranslationServer.translate("Run the shared COYPU engines on the selected alignment with the project's vehicles. Press again to cancel."),
 		},
 		{
+			"id": CMD_LIBRARY, "group": LIBRARY_GROUP, "tab": TAB_MODEL, "label": TranslationServer.translate("Library"),
+			"short": TranslationServer.translate("Library"), "icon": "library", "check": true,
+			"tip": TranslationServer.translate("Show the library: search the items and assemblies, filter them by kind and mode, and mark favourites."),
+		},
+		{
+			"id": CMD_PLACE, "group": LIBRARY_GROUP, "tab": TAB_MODEL, "label": TranslationServer.translate("Place"),
+			"full": TranslationServer.translate("Place an object"), "short": TranslationServer.translate("Place"), "icon": "place_object", "check": true,
+			"tip": TranslationServer.translate("Place the chosen library item: click to place it, Ctrl+click to place another. R turns it, H changes the height reference, Esc ends."),
+		},
+		{
+			"id": CMD_ARRAY, "group": LIBRARY_GROUP, "tab": TAB_MODEL, "label": TranslationServer.translate("Array"),
+			"full": TranslationServer.translate("Array along a track"), "short": TranslationServer.translate("Array"), "icon": "array_objects", "check": true,
+			"tip": TranslationServer.translate("Place the chosen item along a track: click the start and the end, set the side, offset and spacing, then press Enter."),
+		},
+		{
+			"id": CMD_SCATTER, "group": LIBRARY_GROUP, "tab": TAB_MODEL, "label": TranslationServer.translate("Scatter"),
+			"full": TranslationServer.translate("Scatter in an area"), "short": TranslationServer.translate("Scatter"), "icon": "scatter_objects", "check": true,
+			"tip": TranslationServer.translate("Scatter the chosen item in an area: click its corners, press Enter to close it, set the density, then press Enter again."),
+		},
+		{
+			"id": CMD_IMPORT_MODEL, "group": LIBRARY_GROUP, "tab": TAB_MODEL, "label": TranslationServer.translate("Import model…"),
+			"short": TranslationServer.translate("Import"), "icon": "import_model", "disabled": true,
+			"tip": TranslationServer.translate("Import a 3D model into the library. This comes in a later version."),
+		},
+		{
+			"id": CMD_SNAP_TRACK, "group": SNAP_GROUP, "tab": TAB_MODEL, "label": TranslationServer.translate("Track"),
+			"full": TranslationServer.translate("Snap to tracks"), "short": TranslationServer.translate("Track"), "icon": "snap_track", "check": true,
+			"tip": TranslationServer.translate("Snap the pointer to the nearest track within 20 m."),
+		},
+		{
+			"id": CMD_SNAP_HEIGHT, "group": SNAP_GROUP, "tab": TAB_MODEL, "label": TranslationServer.translate("Height"),
+			"full": TranslationServer.translate("Height reference"), "short": TranslationServer.translate("Height"), "icon": "snap_height",
+			"tip": TranslationServer.translate("The height an object is placed at: the item's own, the top of rail, the formation, the ground, or the pointer's. H changes it."),
+		},
+		{
+			"id": CMD_SNAP_ATTACH, "group": SNAP_GROUP, "tab": TAB_MODEL, "label": TranslationServer.translate("Attach"),
+			"full": TranslationServer.translate("Snap to attach points"), "short": TranslationServer.translate("Attach"), "icon": "snap_attach", "check": true,
+			"tip": TranslationServer.translate("Snap to an attach point of a placed object within 0.5 m, such as a mast's bracket."),
+		},
+		{
 			"id": CMD_CAMERA_ORBIT, "group": &"view", "label": TranslationServer.translate("Orbit"), "short": TranslationServer.translate("Orbit"), "icon": "camera_orbit",
 			# Integration 7: the compact (Sandbox) ribbon shows the three camera toggles as icons, their names in the tooltips, so the Home row
 			# keeps inside 1280 px beside the Review tab's header.
@@ -226,7 +281,8 @@ static func default_commands() -> Array[Dictionary]:
 		},
 		{
 			"id": CMD_SETTINGS, "group": &"app", "label": TranslationServer.translate("Settings…"), "short": TranslationServer.translate("Settings"), "icon": "settings",
-			# The compact (Sandbox) ribbon shows the gear alone: its one row holds three tab headers since T-170 B2 and must fit 1280 px.
+			# The compact (Sandbox) ribbon shows the gear alone: its one row holds the tab headers (T-170 B2, T-193, integration 7) and must
+			# fit 1280 px.
 			"action": "shell_open_settings", "icon_only": true,
 			"tip": TranslationServer.translate("Interface style and panel translucency."),
 		},
@@ -317,7 +373,8 @@ func build(commands: Array[Dictionary]) -> void:
 
 
 ## A tab of the ribbon (ribbon.gd, T-174 round 2): Home holds the groups of the commands the shell shipped before, Construct
-## the alignment design, Animate the computed runs (T-170 B2). Only the active tab's row is shown; a command keeps its id on any tab.
+## the alignment design, Review the checks, Model the placement tools (T-193), Animate the computed runs (T-170 B2). Only the active
+## tab's row is shown; a command keeps its id on any tab.
 func _tab_has_commands(tab: StringName, commands: Array[Dictionary]) -> bool:
 	for command in commands:
 		if _tab_of_command(command) == tab:
@@ -386,6 +443,8 @@ static func tab_title(tab: StringName) -> String:
 			return TranslationServer.translate("Construct")
 		TAB_REVIEW:
 			return TranslationServer.translate("Review")
+		TAB_MODEL:
+			return TranslationServer.translate("Model")
 		TAB_ANIMATE:
 			return TranslationServer.translate("Animate")
 		_:
@@ -629,6 +688,7 @@ static func group_titles() -> Dictionary:
 		ALIGNMENT_GROUP: TranslationServer.translate("Alignment"), VARIANT_GROUP: TranslationServer.translate("Variant"),
 		RUNS_GROUP: TranslationServer.translate("Runs", "ribbon group"),
 		CHECKS_GROUP: TranslationServer.translate("Checks"),
+		LIBRARY_GROUP: TranslationServer.translate("Library", "ribbon group"), SNAP_GROUP: TranslationServer.translate("Snap"),
 		&"view": TranslationServer.translate("View"), &"app": TranslationServer.translate("Application"),
 	}
 
@@ -763,6 +823,8 @@ func _build_button(command: Dictionary) -> Button:
 		command_button.toggled.connect(_on_checked.bind(command["id"]))
 	else:
 		command_button.pressed.connect(_on_pressed.bind(command["id"]))
+	# A command a later task brings (T-193's Import model…) is shown disabled, and its tooltip says so.
+	command_button.disabled = bool(command.get("disabled", false))
 	return command_button
 
 

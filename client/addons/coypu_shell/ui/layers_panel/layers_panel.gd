@@ -30,7 +30,10 @@ const ROW_BASEMAP_LAYER := &"basemap_layer"
 ## The group ids, top to bottom. A group whose layer is not defined has no row. A group's id is also the kind of the sources it lists.
 ## The context kinds (T-155): their layers are defined by the context field, and their group has a row when the project holds a source
 ## of that kind.
-const GROUP_ORDER: Array[String] = ["track", "terrain", "imagery", "basemap", "buildings", "vegetation", "water"]
+const GROUP_ORDER: Array[String] = ["track", "objects", "terrain", "imagery", "basemap", "buildings", "vegetation", "water"]
+## The placed objects (T-193): the Library addon defines the group's layer and one layer per kind, `objects.<kind>`, each a row under it.
+const OBJECTS_GROUP := "objects"
+const OBJECT_KIND_PREFIX := "objects."
 const CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water"]
 static func context_titles() -> Dictionary:
 	return {
@@ -55,7 +58,22 @@ static func layer_title(layer_id: String, name: String) -> String:
 			return TranslationServer.translate("Vegetation")
 		"water":
 			return TranslationServer.translate("Water")
+		OBJECTS_GROUP:
+			return TranslationServer.translate("Objects")
+	if layer_id.begins_with(OBJECT_KIND_PREFIX):
+		return String(object_kind_titles().get(layer_id.trim_prefix(OBJECT_KIND_PREFIX), name))
 	return name
+
+
+## The headings of the object kinds a catalogue item declares (T-193).
+static func object_kind_titles() -> Dictionary:
+	return {
+		"equipment": TranslationServer.translate("Equipment"),
+		"furniture": TranslationServer.translate("Furniture"),
+		"structure_part": TranslationServer.translate("Structure parts"),
+		"vegetation": TranslationServer.translate("Vegetation", "object kind"),
+		"vehicle": TranslationServer.translate("Vehicles"),
+	}
 
 
 static func group_tooltips() -> Dictionary:
@@ -709,9 +727,27 @@ func _add_group(root: TreeItem, layer: Dictionary, alignments: Array[Dictionary]
 		for index in alignments.size():
 			_add_alignment(group, alignments[index], index, not shown)
 		return
+	if group_id == OBJECTS_GROUP:
+		for kind_layer: Dictionary in Session.layers().layers():
+			if String(kind_layer.get("layer_id", "")).begins_with(OBJECT_KIND_PREFIX):
+				_add_kind_layer(group, kind_layer, not shown)
+		return
 	for source: Dictionary in sources:
 		if String(source.get("kind", "")) == group_id:
 			_add_source(group, source, not shown)
+
+
+## One kind of placed object under the Objects group (T-193): its own eye, which hides that kind only.
+func _add_kind_layer(group: TreeItem, layer: Dictionary, group_hidden: bool) -> void:
+	var layer_id := String(layer.get("layer_id", ""))
+	var shown := bool(layer.get("visible", true))
+	var item := _tree.create_item(group)
+	item.set_text(0, layer_title(layer_id, String(layer.get("name", layer_id))))
+	item.set_metadata(0, {"kind": ROW_LAYER, "id": layer_id})
+	item.set_selectable(0, true)
+	_add_eye(item, shown, false)
+	if group_hidden or not shown:
+		item.set_custom_color(0, _colour(&"dimmed"))
 
 
 func _add_alignment(group: TreeItem, alignment: Dictionary, index: int, group_hidden: bool) -> void:

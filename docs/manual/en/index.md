@@ -66,6 +66,8 @@ COYPU. It does not change those files. Its own project file is `.coypub` (see
     handles, detaching
 17. [Checks](17-checks.md) — rule packs and the example packs, running the checks, live checks while editing,
     the issue list, checks in the view and the bands, a design's line speed
+18. [Library and placement](18-library-and-placement.md) — the library panel, placing one object, an array
+    along a track, scattering in an area, the handles, objects following a track edit
 
 ---
 

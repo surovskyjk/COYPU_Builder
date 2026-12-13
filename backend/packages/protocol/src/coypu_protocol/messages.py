@@ -2250,6 +2250,11 @@ class CatalogueEntryDTO(msgspec.Struct, frozen=True):
     parameters: tuple[ParameterDTO, ...] = ()
     attach_points: tuple[str, ...] = ()
     description: str = ""
+    # T-193: what a thumbnail draws, with the default parameters. One mesh key per instance of the flattened
+    # definition, and its 3 x 4 transform [R | t] row by row (12 numbers) from its item's frame to Godot axes
+    # about the entry's own origin (no base point).
+    mesh_keys: tuple[str, ...] = ()
+    instance_transforms: tuple[tuple[float, ...], ...] = ()
 
 
 class CatalogueListParams(msgspec.Struct, frozen=True):
@@ -2293,6 +2298,13 @@ class ObjectPreviewParams(msgspec.Struct, frozen=True):
     parameters: dict[str, float] = {}
     snap: SnapDTO = SnapDTO()
     seq: int = 0
+    # T-193: a turn [rad, counter-clockwise] added to the snapped placement's heading (on a track) or yaw (in
+    # the world), and the station, offset or height a track placement keeps instead of the pointer's (a gizmo
+    # handle that moves one of them). None keeps the snapped value.
+    heading: float = 0.0
+    keep_s: float | None = None
+    keep_y: float | None = None
+    keep_z: float | None = None
 
 
 class ObjectPreviewResult(msgspec.Struct, frozen=True):
@@ -2442,6 +2454,31 @@ class NotPlacedDTO(msgspec.Struct, frozen=True):
     key: str
     message: str = ""
     args: dict[str, str | int | float] = {}
+
+
+class SlotGroupDTO(msgspec.Struct, frozen=True):
+    """The instances of one mesh in a generator preview: rows `first` to `first + count - 1` of `transforms`,
+    one per slot that shows the mesh."""
+
+    mesh_key: str
+    first: int
+    count: int
+    slots: tuple[str, ...] = ()
+
+
+class GeneratorPreviewParams(msgspec.Struct, frozen=True):
+    kind: str  # "array" or "scatter": the spec's own kind
+    ref: str
+    spec: GeneratorSpecDTO
+    parameters: dict[str, float] = {}
+    seq: int = 0
+
+
+class GeneratorPreviewResult(msgspec.Struct, frozen=True):
+    seq: int
+    superseded: bool = False
+    slots: tuple[str, ...] = ()  # the slot keys the run makes, in order
+    groups: tuple[SlotGroupDTO, ...] = ()
 
 
 class GeneratorRunResult(msgspec.Struct, frozen=True):
@@ -3147,8 +3184,9 @@ _PLACEMENT_METHODS: tuple[MethodSpec, ...] = (
             "attach point within 0.5 m, else to the nearest design within 20 m (its station and offset "
             "rounded to the steps), else leaves it at the pointer. The height follows the height reference: "
             "`top_of_rail`, `formation` (not available without a section), `ground` (the terrain) or "
-            "`absolute`. Previews are coalesced: one superseded by a newer `seq` is answered `superseded`. "
-            "Read-only."
+            "`absolute`. `heading` turns the snapped placement, and `keep_s`, `keep_y` and `keep_z` hold "
+            "a track placement's station, offset or height (a gizmo handle, T-193). Previews are "
+            "coalesced: one superseded by a newer `seq` is answered `superseded`. Read-only."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=False,
@@ -3246,6 +3284,29 @@ _PLACEMENT_METHODS: tuple[MethodSpec, ...] = (
         params=RuleListParams,
         result=RuleListResult,
         errors=(ErrorCode.BAD_PARAMS, ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT),
+    ),
+    MethodSpec(
+        name="generator.preview",
+        summary=(
+            "What `generator.create` would make, without making it (T-193's array and scatter ghosts): the "
+            "generator runs on the same inputs and nothing is written. Each slot's instances come grouped by "
+            "mesh key, with the transforms its objects would get. Previews are coalesced: one superseded by "
+            "a newer `seq` is answered `superseded`. Read-only."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=GeneratorPreviewParams,
+        result=GeneratorPreviewResult,
+        blobs=(
+            BlobSpec(
+                "transforms",
+                "<f4",
+                "(n, 12)",
+                "One row per instance, by group: the 3 x 4 transform [R | t], row by row, that maps a point "
+                "of the mesh to Godot axes relative to the project base point.",
+            ),
+        ),
+        errors=(*_READ_ERRORS, ErrorCode.BUSY),
     ),
     MethodSpec(
         name="generator.set",

@@ -1,0 +1,230 @@
+class_name ObjectInspectorSection
+extends VBoxContainer
+## The Inspector's section of a placed object (T-193, contract item 5): its placement, its parameters and, for an object a generator
+## made, the generator's fields. Every field commits one command on Enter, so each edit is one undo step:
+## - a placement field sends `object.move` with the placement, the field's value replacing its own;
+## - a parameter field sends `object.set` with the object's whole parameter set, the field's value replacing its own;
+## - a generator field sends `generator.set` with the generator's whole spec, the field's value replacing its own.
+## The values shown are the backend's. A refusal shows its sentence under the section. A flagged object says why.
+##
+## The owner binds [method bind] to a Callable `(method, params) -> IpcEnvelope`.
+
+## A command the section sent was answered.
+signal committed(method: String, envelope: IpcEnvelope)
+
+const REFUSAL_COLOUR := Color(1.0, 0.45, 0.42)
+const FLAG_COLOUR := Color(1.0, 0.62, 0.12)
+const CAPTION_WIDTH_PX := 130.0
+
+var _send := Callable()
+var _object: Dictionary = {}
+var _entry: Dictionary = {}
+var _generator: Dictionary = {}
+var _heading := Label.new()
+var _flags := Label.new()
+var _rows := VBoxContainer.new()
+var _message := Label.new()
+var _fields := {}  # "placement.s", "parameter.<name>", "generator.offset_y", … -> LineEdit
+
+
+func _init() -> void:
+	name = "ObjectSection"
+	_heading.name = "Heading"
+	_heading.theme_type_variation = &"PanelTitle"
+	add_child(_heading)
+	_flags.name = "Flags"
+	_flags.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_flags.add_theme_color_override(&"font_color", FLAG_COLOUR)
+	add_child(_flags)
+	_heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_rows.name = "Rows"
+	add_child(_rows)
+	_message.name = "Message"
+	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_message.add_theme_color_override(&"font_color", REFUSAL_COLOUR)
+	add_child(_message)
+
+
+func bind(send: Callable) -> void:
+	_send = send
+
+
+## Shows `object` (an `object.list` entry), its catalogue `entry` and its `generator` (an `object.list` generator, or empty).
+func show_object(object: Dictionary, entry: Dictionary, generator: Dictionary = {}) -> void:
+	_object = object.duplicate(true)
+	_entry = entry
+	_generator = generator.duplicate(true)
+	_build()
+
+
+func object_id() -> String:
+	return String(_object.get("id", ""))
+
+
+## The field of `key` ("placement.s", "parameter.height", "generator.offset_y", …), or null.
+func field(key: String) -> LineEdit:
+	return _fields.get(key)
+
+
+func flag_text() -> String:
+	return _flags.text
+
+
+func message_text() -> String:
+	return _message.text
+
+
+## The sentence of a flag key.
+static func flag_sentence(key: String) -> String:
+	match key:
+		"placement.station_outside":
+			return TranslationServer.translate("Its station is no longer on its track, so it was kept where it was. Move it onto the track.")
+		"placement.alignment_missing":
+			return TranslationServer.translate("Its track was deleted, so it is not drawn. Move it onto another track or delete it.")
+	return key
+
+
+## Coroutine. Commits the field `key` with `value`, as Enter in the field does.
+func commit(key: String, value: Variant) -> IpcEnvelope:
+	var parts := key.split(".", true, 1)
+	var method := ""
+	var params := {}
+	match parts[0]:
+		"placement":
+			var placement := (_object.get("placement", {}) as Dictionary).duplicate()
+			placement[parts[1]] = deg_to_rad(float(value)) if parts[1] in ["heading_offset", "yaw"] else float(value)
+			method = "object.move"
+			params = {"ids": [object_id()], "placement": placement}
+		"parameter":
+			var parameters := _parameters()
+			parameters[parts[1]] = float(value)
+			method = "object.set"
+			params = {"id": object_id(), "parameters": parameters}
+		"generator":
+			var spec := (_generator.get("spec", {}) as Dictionary).duplicate(true)
+			if parts[1] == "spacing":
+				var parsed: Variant = ArrayTool.parse_spacing(String(value))
+				if parsed == null:
+					_message.text = tr("Type a spacing in metres, such as 60, or a table, such as 0: 45; 2000: 60.")
+					return null
+				spec["spacing"] = parsed
+			elif parts[1] in ["side", "seed"]:
+				spec[parts[1]] = int(value)
+			else:
+				spec[parts[1]] = float(value)
+			method = "generator.set"
+			params = {"id": String(_generator.get("id", "")), "spec": spec}
+		_:
+			return null
+	var envelope: IpcEnvelope = await _send.call(method, params)
+	if envelope != null and envelope.type != "res":
+		_message.text = String(envelope.error.get("message", ""))
+	elif envelope != null:
+		_message.text = ""
+	committed.emit(method, envelope)
+	return envelope
+
+
+func _parameters() -> Dictionary:
+	var out := {}
+	for parameter: Dictionary in _entry.get("parameters", []):
+		out[String(parameter.get("name", ""))] = float(parameter.get("default", 0.0))
+	for name_key: String in (_object.get("parameters", {}) as Dictionary):
+		out[name_key] = float(_object["parameters"][name_key])
+	return out
+
+
+func _build() -> void:
+	for child in _rows.get_children():
+		child.queue_free()
+	_fields.clear()
+	_message.text = ""
+	var name_text := String(_object.get("name", ""))
+	_heading.text = name_text if not name_text.is_empty() else String(_entry.get("name", tr("Placed object")))
+	var sentences := PackedStringArray()
+	for flag: Variant in _object.get("flags", []):
+		sentences.append(flag_sentence(String(flag)))
+	_flags.text = "\n".join(sentences)
+	_flags.visible = not sentences.is_empty()
+	var placement: Dictionary = _object.get("placement", {})
+	if String(placement.get("kind", "")) == "lrs":
+		_caption(tr("Placement on the track"))
+		_number(tr("Station [m]"), "placement.s", float(placement.get("s", 0.0)))
+		_number(tr("Offset [m]"), "placement.y", float(placement.get("y", 0.0)))
+		_number(tr("Height [m]"), "placement.z", float(placement.get("z", 0.0)))
+		_number(tr("Turn [°]"), "placement.heading_offset", rad_to_deg(float(placement.get("heading_offset", 0.0))))
+	elif not placement.is_empty():
+		_caption(tr("Placement in the world"))
+		_number(tr("E [m]"), "placement.e", float(placement.get("e", 0.0)))
+		_number(tr("N [m]"), "placement.n", float(placement.get("n", 0.0)))
+		_number(tr("H [m]"), "placement.h", float(placement.get("h", 0.0)))
+		_number(tr("Yaw [°]"), "placement.yaw", rad_to_deg(float(placement.get("yaw", 0.0))))
+	var parameters := _parameters()
+	if not parameters.is_empty():
+		_caption(tr("Parameters"))
+		for parameter: Dictionary in _entry.get("parameters", []):
+			var parameter_name := String(parameter.get("name", ""))
+			_number(parameter_name.capitalize(), "parameter." + parameter_name, float(parameters.get(parameter_name, 0.0)))
+	if not _generator.is_empty():
+		var spec: Dictionary = _generator.get("spec", {})
+		_caption(tr("Generator: %s") % String(_generator.get("name", "")))
+		if String(spec.get("kind", "")) == "array":
+			_number(tr("From station [m]"), "generator.s_from", float(spec.get("s_from", 0.0)))
+			_number(tr("To station [m]"), "generator.s_to", float(spec.get("s_to", 0.0)))
+			_number(tr("Side (1 left, -1 right)"), "generator.side", float(spec.get("side", 1)))
+			_number(tr("Offset [m]"), "generator.offset_y", float(spec.get("offset_y", 0.0)))
+			_text(tr("Spacing [m]"), "generator.spacing", _spacing_text(spec.get("spacing", 0.0)))
+		else:
+			_number(tr("Density [per ha]"), "generator.density_per_ha", float(spec.get("density_per_ha", 0.0)))
+			_number(tr("Minimum distance [m]"), "generator.min_distance_m", float(spec.get("min_distance_m", 0.0)))
+			_number(tr("Seed"), "generator.seed", float(spec.get("seed", 0)))
+	visible = true
+
+
+static func _spacing_text(spacing: Variant) -> String:
+	if spacing is Array:
+		var parts := PackedStringArray()
+		for row: Dictionary in spacing:
+			parts.append("%s: %s" % [Fmt.number(float(row.get("radius_min_m", 0.0)), -1, true), Fmt.number(float(row.get("spacing_m", 0.0)), -1, true)])
+		return "; ".join(parts)
+	return Fmt.number(float(spacing), -1, true)
+
+
+func _caption(text: String) -> void:
+	var label := Label.new()
+	label.text = text
+	label.theme_type_variation = &"PanelTitle"
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_rows.add_child(label)
+
+
+func _number(caption: String, key: String, value: float) -> void:
+	var field := NumberField.new()
+	field.set_value(value)
+	_add_row(caption, key, field)
+	field.text_submitted.connect(func(_text: String) -> void:
+		if field.is_valid():
+			commit(key, field.value()))
+
+
+func _text(caption: String, key: String, value: String) -> void:
+	var field := LineEdit.new()
+	field.text = value
+	_add_row(caption, key, field)
+	field.text_submitted.connect(func(text: String) -> void: commit(key, text))
+
+
+func _add_row(caption: String, key: String, field: LineEdit) -> void:
+	var row := HBoxContainer.new()
+	var label := Label.new()
+	label.text = caption
+	label.tooltip_text = caption
+	label.mouse_filter = Control.MOUSE_FILTER_PASS
+	label.custom_minimum_size = Vector2(CAPTION_WIDTH_PX, 0.0)
+	label.clip_text = true
+	row.add_child(label)
+	field.name = key.replace(".", "_")
+	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(field)
+	_rows.add_child(row)
+	_fields[key] = field

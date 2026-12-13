@@ -2830,7 +2830,7 @@ Add an item (`coypu/item/1`), an assembly (`coypu/assembly/1`) or a layout rule 
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
-Where an item or assembly would go at the pointer (D28's ghost): the backend snaps it to an attach point within 0.5 m, else to the nearest design within 20 m (its station and offset rounded to the steps), else leaves it at the pointer. The height follows the height reference: `top_of_rail`, `formation` (not available without a section), `ground` (the terrain) or `absolute`. Previews are coalesced: one superseded by a newer `seq` is answered `superseded`. Read-only.
+Where an item or assembly would go at the pointer (D28's ghost): the backend snaps it to an attach point within 0.5 m, else to the nearest design within 20 m (its station and offset rounded to the steps), else leaves it at the pointer. The height follows the height reference: `top_of_rail`, `formation` (not available without a section), `ground` (the terrain) or `absolute`. `heading` turns the snapped placement, and `keep_s`, `keep_y` and `keep_z` hold a track placement's station, offset or height (a gizmo handle, T-193). Previews are coalesced: one superseded by a newer `seq` is answered `superseded`. Read-only.
 
 **Params**
 
@@ -2841,6 +2841,10 @@ Where an item or assembly would go at the pointer (D28's ghost): the backend sna
 | `parameters` | `dict[str, float]` | `{}` |
 | `snap` | `SnapDTO` | `SnapDTO(track=True, station_step=0.0, offset_step=0.0, height_ref=None, attach=False)` |
 | `seq` | `int` | `0` |
+| `heading` | `float` | `0.0` |
+| `keep_s` | `float | None` | `None` |
+| `keep_y` | `float | None` | `None` |
+| `keep_z` | `float | None` | `None` |
 
 **Result**
 
@@ -3012,6 +3016,39 @@ The layout rules (`coypu/layout/1`, T-197): the built-in examples and the projec
 | `rules` | `tuple[RuleDTO, ...]` | `()` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`
+
+### `generator.preview`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+What `generator.create` would make, without making it (T-193's array and scatter ghosts): the generator runs on the same inputs and nothing is written. Each slot's instances come grouped by mesh key, with the transforms its objects would get. Previews are coalesced: one superseded by a newer `seq` is answered `superseded`. Read-only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `kind` | `str` | required |
+| `ref` | `str` | required |
+| `spec` | `ArraySpecDTO | ScatterSpecDTO | RuleSpecDTO` | required |
+| `parameters` | `dict[str, float]` | `{}` |
+| `seq` | `int` | `0` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `seq` | `int` | required |
+| `superseded` | `bool` | `False` |
+| `slots` | `tuple[str, ...]` | `()` |
+| `groups` | `tuple[SlotGroupDTO, ...]` | `()` |
+
+**Blobs**
+
+| Name | dtype | Shape | Description |
+|---|---|---|---|
+| `transforms` | `<f4` | `(n, 12)` | One row per instance, by group: the 3 x 4 transform [R | t], row by row, that maps a point of the mesh to Godot axes relative to the project base point. |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`
 
 ### `generator.set`
 

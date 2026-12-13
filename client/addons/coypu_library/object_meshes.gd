@@ -1,0 +1,141 @@
+class_name ObjectMeshes
+extends RefCounted
+## The item meshes the library draws (T-193, contract item 4): `object.mesh` is fetched once per mesh key, and every ghost, layer and
+## thumbnail that shows the key shares the one [ArrayMesh]. A second request for a key whose fetch is in flight waits for it instead of
+## sending another. The mesh is the backend's, in its item's frame (x forward, y left, z up), wound clockwise from outside as Godot
+## draws a front face; the instance transforms map that frame to Godot axes, so nothing here moves a vertex.
+##
+## A triangle's material names a colour from [method colour_of]; one surface per material the mesh uses.
+
+## A fetch of `key` ended; `mesh` is null when the backend refused it.
+signal fetched(key: String, mesh: ArrayMesh)
+
+const DEFAULT_COLOUR := Color(0.62, 0.63, 0.66)
+const COLOURS := {
+	"steel": Color(0.55, 0.58, 0.62),
+	"concrete": Color(0.72, 0.71, 0.68),
+	"wood": Color(0.52, 0.37, 0.22),
+	"bark": Color(0.4, 0.28, 0.18),
+	"foliage": Color(0.27, 0.48, 0.22),
+	"insulator": Color(0.42, 0.24, 0.16),
+	"mesh": Color(0.6, 0.64, 0.6),
+	"signal_head": Color(0.12, 0.12, 0.13),
+}
+
+var _request: Callable
+var _meshes := {}  # key -> ArrayMesh
+var _pending := {}  # key -> true while its fetch is in flight
+var _fetches := 0
+var _materials := {}  # material name -> StandardMaterial3D, shared by every mesh
+
+
+func _init(request: Callable = Callable()) -> void:
+	_request = request
+
+
+func set_request(request: Callable) -> void:
+	_request = request
+
+
+## How many `object.mesh` requests were sent: one per key, however many callers asked.
+func fetch_count() -> int:
+	return _fetches
+
+
+func has_mesh(key: String) -> bool:
+	return _meshes.has(key)
+
+
+## The mesh of `key` when it is in; null otherwise (no fetch is started).
+func cached(key: String) -> ArrayMesh:
+	return _meshes.get(key)
+
+
+## Coroutine. The mesh of `key`: the cached one, the one a fetch in flight brings, or a new fetch. Null when the backend refuses.
+func mesh(key: String) -> ArrayMesh:
+	if _meshes.has(key):
+		return _meshes[key]
+	if _pending.has(key):
+		while true:
+			var got: Array = await fetched
+			if String(got[0]) == key:
+				return got[1]
+	_pending[key] = true
+	_fetches += 1
+	var envelope: IpcEnvelope = await _request.call("object.mesh", {"key": key})
+	_pending.erase(key)
+	var built: ArrayMesh = null
+	if envelope != null and envelope.type == "res":
+		built = build(envelope)
+		_meshes[key] = built
+	fetched.emit(key, built)
+	return built
+
+
+## The [ArrayMesh] of an `object.mesh` reply: its positions, normals and indices as the backend sent them, one surface per material.
+func build(envelope: IpcEnvelope) -> ArrayMesh:
+	var positions: PackedVector3Array = envelope.blobs.get("positions", PackedVector3Array())
+	var normals: PackedVector3Array = envelope.blobs.get("normals", PackedVector3Array())
+	var indices: PackedInt32Array = envelope.blobs.get("indices", PackedInt32Array())
+	var materials: Array = envelope.result.get("materials", [])
+	var per_triangle := triangle_materials(envelope.blobs.get("material", PackedByteArray()), indices.size() / 3)
+	var by_material := {}
+	for triangle in indices.size() / 3:
+		var material := per_triangle[triangle] if triangle < per_triangle.size() else 0
+		if not by_material.has(material):
+			by_material[material] = PackedInt32Array()
+		var held: PackedInt32Array = by_material[material]
+		held.append(indices[3 * triangle])
+		held.append(indices[3 * triangle + 1])
+		held.append(indices[3 * triangle + 2])
+		by_material[material] = held
+	var mesh_built := ArrayMesh.new()
+	var order := by_material.keys()
+	order.sort()
+	for material: int in order:
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = positions
+		arrays[Mesh.ARRAY_NORMAL] = normals
+		arrays[Mesh.ARRAY_INDEX] = by_material[material]
+		mesh_built.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		var material_name := String(materials[material]) if material < materials.size() else ""
+		mesh_built.surface_set_material(mesh_built.get_surface_count() - 1, _material(material_name))
+	return mesh_built
+
+
+## Each triangle's material index from the `material` blob (`<u2`, which the envelope hands over as raw bytes).
+static func triangle_materials(raw: Variant, count: int) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	if raw is PackedByteArray:
+		var bytes := raw as PackedByteArray
+		for i in mini(count, bytes.size() / 2):
+			out.append(bytes.decode_u16(2 * i))
+	elif raw is PackedInt32Array:
+		out = raw as PackedInt32Array
+	return out
+
+
+static func colour_of(material_name: String) -> Color:
+	return COLOURS.get(material_name, DEFAULT_COLOUR)
+
+
+## The 3 x 4 transform [R | t] at row `index` of a `transforms` blob (12 floats a row, row by row) as a [Transform3D]. Godot keeps a
+## basis by columns, so column j is (R[0][j], R[1][j], R[2][j]); the numbers are the backend's, unchanged.
+static func transform_of(rows: PackedFloat32Array, index: int) -> Transform3D:
+	var at := 12 * index
+	var basis := Basis(
+		Vector3(rows[at], rows[at + 4], rows[at + 8]),
+		Vector3(rows[at + 1], rows[at + 5], rows[at + 9]),
+		Vector3(rows[at + 2], rows[at + 6], rows[at + 10]),
+	)
+	return Transform3D(basis, Vector3(rows[at + 3], rows[at + 7], rows[at + 11]))
+
+
+func _material(material_name: String) -> StandardMaterial3D:
+	if not _materials.has(material_name):
+		var made := StandardMaterial3D.new()
+		made.albedo_color = colour_of(material_name)
+		made.roughness = 0.85
+		_materials[material_name] = made
+	return _materials[material_name]

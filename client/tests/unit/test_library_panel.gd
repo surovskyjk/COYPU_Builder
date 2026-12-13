@@ -1,0 +1,194 @@
+extends GdUnitTestSuite
+## The library browser (T-193, acceptance criterion 4): search, the kind and mode filters, favourites that persist across a restart,
+## thumbnails rendered once per mesh key and cached under `user://`, and the licence on each entry. The settings and the thumbnails go
+## to test-only paths under `user://`, removed afterwards.
+
+const MAST := "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+const TREE := "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+const BENCH := "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"
+const IDENTITY_ROW := [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0]
+
+var _paths: Array[String] = []
+var _dirs: Array[String] = []
+
+
+func after_test() -> void:
+	for path in _paths:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	for dir in _dirs:
+		var absolute := ProjectSettings.globalize_path(dir)
+		for file in DirAccess.get_files_at(absolute):
+			DirAccess.remove_absolute(absolute.path_join(file))
+		DirAccess.remove_absolute(absolute)
+	_paths.clear()
+	_dirs.clear()
+
+
+func _settings_path() -> String:
+	var path := "user://t193_unit_%d_%d.cfg" % [Time.get_ticks_usec(), _paths.size()]
+	_paths.append(path)
+	return path
+
+
+func _thumb_dir() -> String:
+	var dir := "user://t193_thumbs_%d_%d" % [Time.get_ticks_usec(), _dirs.size()]
+	_dirs.append(dir)
+	return dir
+
+
+func _entries() -> Array:
+	return [
+		{
+			"name": "catenary_mast_assembly", "kind": "structure_part", "sha256": MAST, "licence": "CC0-1.0",
+			"attribution": "", "modes": ["heavy_rail"], "description": "A mast with its cantilever.",
+			"mesh_keys": ["k1", "k2"], "instance_transforms": [IDENTITY_ROW, IDENTITY_ROW],
+		},
+		{
+			"name": "tree_simple", "kind": "vegetation", "sha256": TREE, "licence": "CC-BY-4.0", "attribution": "The tree's author",
+			"modes": ["heavy_rail", "light_rail_tram", "trolleybus", "road_service"], "mesh_keys": ["k3"],
+			"instance_transforms": [IDENTITY_ROW],
+		},
+		{
+			"name": "bench", "kind": "furniture", "sha256": BENCH, "licence": "CC0-1.0", "attribution": "",
+			"modes": ["light_rail_tram", "road_service"], "mesh_keys": ["k4"], "instance_transforms": [IDENTITY_ROW],
+		},
+	]
+
+
+func _panel(settings: UserSettings, thumbnails: LibraryThumbnails = null) -> LibraryPanel:
+	var catalogue := LibraryCatalogue.new(settings)
+	catalogue.set_entries(_entries())
+	var panel: LibraryPanel = auto_free(LibraryPanel.new())
+	add_child(panel)
+	panel.bind(catalogue, thumbnails)
+	return panel
+
+
+func test_every_row_shows_its_name_and_licence() -> void:
+	var panel := _panel(UserSettings.new())
+	assert_array(panel.rows()).contains_exactly([BENCH, MAST, TREE])
+	assert_str(panel.row(MAST).get_text(0)).is_equal("catenary_mast_assembly")
+	assert_str(panel.licence_text(MAST)).is_equal("CC0-1.0")
+	assert_str(panel.licence_text(TREE)).is_equal("CC-BY-4.0")
+	assert_str(panel.row(TREE).get_tooltip_text(0)).contains("The tree's author")
+
+
+func test_the_search_keeps_the_entries_whose_text_holds_every_word() -> void:
+	var panel := _panel(UserSettings.new())
+	panel.search_field().text = "MAST cantilever"
+	panel.search_field().text_changed.emit(panel.search_field().text)
+	assert_array(panel.rows()).contains_exactly([MAST])
+	panel.search_field().text = "cc-by"
+	panel.search_field().text_changed.emit(panel.search_field().text)
+	assert_array(panel.rows()).contains_exactly([TREE])
+	panel.search_field().text = "nothing like it"
+	panel.search_field().text_changed.emit(panel.search_field().text)
+	assert_array(panel.rows()).is_empty()
+
+
+func test_the_kind_and_mode_filters_keep_their_entries() -> void:
+	var panel := _panel(UserSettings.new())
+	var kinds := panel.kind_option()
+	assert_int(kinds.item_count).is_equal(4)
+	for index in kinds.item_count:
+		if String(kinds.get_item_metadata(index)) == "vegetation":
+			kinds.select(index)
+			kinds.item_selected.emit(index)
+	assert_array(panel.rows()).contains_exactly([TREE])
+	panel.catalogue().set_kind("")
+	var modes := panel.mode_option()
+	for index in modes.item_count:
+		if String(modes.get_item_metadata(index)) == "road_service":
+			modes.select(index)
+			modes.item_selected.emit(index)
+	assert_array(panel.rows()).contains_exactly([BENCH, TREE])
+
+
+## Mutant "favourites not persisted": without the save in LibraryCatalogue.set_favourite, the reloaded settings hold none.
+func test_a_favourite_comes_first_and_persists_across_a_restart() -> void:
+	var path := _settings_path()
+	var panel := _panel(UserSettings.new(path))
+	panel.toggle_favourite(TREE)
+	assert_array(panel.rows()).contains_exactly([TREE, BENCH, MAST])
+	assert_bool(panel.is_star_on(TREE)).is_true()
+	assert_bool(panel.is_star_on(MAST)).is_false()
+	var restarted := _panel(UserSettings.new(path))
+	assert_bool(restarted.catalogue().is_favourite(TREE)).is_true()
+	assert_array(restarted.rows()).contains_exactly([TREE, BENCH, MAST])
+	restarted.favourites_check().button_pressed = true
+	assert_array(restarted.rows()).contains_exactly([TREE])
+	restarted.toggle_favourite(TREE)
+	assert_bool(UserSettings.new(path).is_library_favourite(TREE)).is_false()
+
+
+func test_the_star_button_marks_a_favourite() -> void:
+	var panel := _panel(UserSettings.new(_settings_path()))
+	panel.tree().button_clicked.emit(panel.row(BENCH), 1, LibraryPanel.STAR_BUTTON, MOUSE_BUTTON_LEFT)
+	assert_bool(panel.catalogue().is_favourite(BENCH)).is_true()
+	assert_str(panel.rows()[0]).is_equal(BENCH)
+
+
+func test_choosing_a_row_names_the_item_the_tools_place() -> void:
+	var panel := _panel(UserSettings.new())
+	var chosen: Array[String] = []
+	panel.entry_chosen.connect(func(sha: String) -> void: chosen.append(sha))
+	panel.row(TREE).select(0)
+	assert_array(chosen).contains_exactly([TREE])
+	assert_str(panel.chosen()).is_equal(TREE)
+
+
+func test_a_thumbnail_is_rendered_once_per_key_and_read_from_its_file_after() -> void:
+	var dir := _thumb_dir()
+	var rendered: Array[String] = []
+	var renderer := func(entry: Dictionary) -> Image:
+		rendered.append(String(entry["name"]))
+		var image := Image.create(8, 8, false, Image.FORMAT_RGBA8)
+		image.fill(Color(0.2, 0.6, 0.3))
+		return image
+	var thumbnails: LibraryThumbnails = auto_free(LibraryThumbnails.new(null, dir))
+	add_child(thumbnails)
+	thumbnails.set_renderer(renderer)
+	var tree: Dictionary = _entries()[1]
+	var first := await thumbnails.thumbnail(tree)
+	var again := await thumbnails.thumbnail(tree)
+	assert_object(first).is_not_null()
+	assert_object(again).is_same(first)
+	assert_int(thumbnails.render_count()).is_equal(1)
+	assert_bool(FileAccess.file_exists(thumbnails.path_of("k3"))).is_true()
+	var restarted: LibraryThumbnails = auto_free(LibraryThumbnails.new(null, dir))
+	add_child(restarted)
+	restarted.set_renderer(renderer)
+	var read := await restarted.thumbnail(tree)
+	assert_object(read).is_not_null()
+	assert_int(restarted.render_count()).is_equal(0)
+	assert_array(rendered).contains_exactly(["tree_simple"])
+
+
+func test_an_assembly_is_keyed_by_its_meshes_and_their_transforms() -> void:
+	var mast: Dictionary = _entries()[0]
+	var moved := mast.duplicate(true)
+	var row: Array = (moved["instance_transforms"] as Array)[1].duplicate()
+	row[11] = 6.5
+	moved["instance_transforms"][1] = row
+	assert_str(LibraryThumbnails.key_of(mast)).has_length(64)
+	assert_str(LibraryThumbnails.key_of(moved)).is_not_equal(LibraryThumbnails.key_of(mast))
+	assert_str(LibraryThumbnails.key_of(_entries()[1])).is_equal("k3")
+	assert_str(LibraryThumbnails.key_of({"mesh_keys": []})).is_empty()
+
+
+func test_the_panel_shows_each_thumbnail_as_its_row_icon() -> void:
+	var dir := _thumb_dir()
+	var thumbnails: LibraryThumbnails = auto_free(LibraryThumbnails.new(null, dir))
+	add_child(thumbnails)
+	thumbnails.set_renderer(func(_entry: Dictionary) -> Image:
+		var image := Image.create(8, 8, false, Image.FORMAT_RGBA8)
+		image.fill(Color.WHITE)
+		return image)
+	var panel := _panel(UserSettings.new(), thumbnails)
+	for frame in 5:
+		await get_tree().process_frame
+	assert_int(thumbnails.render_count()).is_equal(3)
+	for sha in [MAST, TREE, BENCH]:
+		assert_object(panel.row(sha).get_icon(0)).is_not_null()
+	panel.rebuild()
+	assert_int(thumbnails.render_count()).is_equal(3)

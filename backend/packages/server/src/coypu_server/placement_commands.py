@@ -632,19 +632,54 @@ def _run_reply(generator_id: str, project: ProjectState, counts: RunCounts) -> d
     return msgspec.to_builtins(reply)
 
 
+@dataclass(frozen=True)
+class PreparedGenerator:
+    """A new generator's inputs, checked, and the slots its run makes."""
+
+    placeable: Placeable
+    spec: Spec
+    parameters: tuple[tuple[str, float], ...]
+    slots: tuple[Slot, ...]
+
+
+def prepare_generator(
+    project: ProjectState,
+    kind: str,
+    ref: str,
+    spec_dto: wire.GeneratorSpecDTO,
+    raw_parameters: Mapping[str, float],
+    heights: Sequence[float] = (),
+) -> PreparedGenerator:
+    """What `generator.create` makes, without writing anything: `generator.preview` runs the same steps
+    (T-193), so a preview shows exactly the slots the command makes. A rule generator's spec (T-197) is not
+    an array's or a scatter's: `generator.create` hands it to the rule generators before this."""
+    if isinstance(spec_dto, wire.RuleSpecDTO):
+        raise refused(
+            ErrorCode.BAD_PARAMS,
+            errors.GENERATOR_KIND,
+            "a preview shows an array or a scatter; a rule generator has none",
+            kind=kind,
+        )
+    library = Library(project)
+    placeable = library.placeable(ref)
+    spec = spec_of(spec_dto)
+    _check_generator(project, placeable, spec, kind)
+    spec = _normalized(project, spec)
+    parameters = parameters_of(raw_parameters)
+    library.flattened(placeable.sha256, placeable.refs, dict(parameters))
+    slots = _slots(project, spec, heights_of(heights) if heights else None)
+    return PreparedGenerator(placeable, spec, parameters, slots)
+
+
 @command("generator.create", GeneratorRequest, lambda req: f"Create {req.params.kind} of {req.params.ref}")
 def _generator_create(session: Session, project: ProjectState, req: GeneratorRequest) -> CommandOutcome:
     params: wire.GeneratorCreateParams = req.params
     if isinstance(params.spec, wire.RuleSpecDTO):
         return rule_generators().create(project, params)
-    library = Library(project)
-    placeable = library.placeable(params.ref)
-    spec = spec_of(params.spec)
-    _check_generator(project, placeable, spec, params.kind)
-    spec = _normalized(project, spec)
-    parameters = parameters_of(params.parameters)
-    library.flattened(placeable.sha256, placeable.refs, dict(parameters))
-    slots = _slots(project, spec, heights_of(req.heights) if req.heights else None)
+    prepared = prepare_generator(
+        project, params.kind, params.ref, params.spec, params.parameters, req.heights
+    )
+    placeable, spec, parameters = prepared.placeable, prepared.spec, prepared.parameters
     record = GeneratorRecord(
         guid=str(uuid.uuid4()),
         ref=placeable.sha256,
@@ -658,7 +693,7 @@ def _generator_create(session: Session, project: ProjectState, req: GeneratorReq
     row = _new_row(
         project, GENERATOR_KIND, placement_rows.generator_text(record), project.active_variant_id(), None
     )
-    run_keys, counts = regenerate(project, row, record, slots, edited_generator=False)
+    run_keys, counts = regenerate(project, row, record, prepared.slots, edited_generator=False)
     return _run_reply(row.id, project, counts), frozenset(keys | run_keys | {(ENTITY, row.id)})
 
 

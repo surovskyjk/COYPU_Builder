@@ -139,6 +139,8 @@ class PlacementCache:
         self.built = 0  # meshes built, for the tests of the cache
         # The newest `object.preview` sequence number: a preview a newer one supersedes is dropped (T-191)
         self.preview_seq = 0
+        # The newest `generator.preview` sequence number, coalesced the same way under the same lock (T-193)
+        self.generator_seq = 0
         self.preview_lock = asyncio.Lock()
 
     def definition(self, sha256: str, parse: Callable[[], Definitions]) -> Definitions:

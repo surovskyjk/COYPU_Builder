@@ -76,3 +76,19 @@ func test_redefining_a_layer_keeps_its_position_in_definition_order() -> void:
 	assert_str(entries[0]["layer_id"]).is_equal("track")
 	assert_str(entries[0]["name"]).is_equal("Track (renamed)")
 	assert_bool(entries[0]["visible"]).is_false()
+
+
+## T-193: an undefined layer leaves the list and reads back as visible again; its change is announced once, and an unknown id is ignored.
+func test_undefining_a_layer_forgets_it_and_announces_it_once() -> void:
+	var layers := LayerState.new()
+	layers.define("track", "Track")
+	layers.define("objects", "Objects", false)
+	var changed: Array[String] = []
+	layers.layer_changed.connect(func(layer_id: String) -> void: changed.append(layer_id))
+	layers.undefine("objects")
+	layers.undefine("nothing")
+	var entries: Array[Dictionary] = layers.layers()
+	assert_int(entries.size()).is_equal(1)
+	assert_str(entries[0]["layer_id"]).is_equal("track")
+	assert_bool(layers.is_visible("objects")).is_true()
+	assert_array(changed).contains_exactly(["objects"])

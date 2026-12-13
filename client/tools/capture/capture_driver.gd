@@ -210,6 +210,8 @@ func _capture_all() -> void:
 		await _capture_parallel_track()
 	if _scenario.has_checks():
 		await _capture_checks()
+	if _scenario.has_library_placement():
+		await _capture_library_placement()
 	if _scenario.has_perf() and not perf_first:
 		await _record_perf(_scenario.perf, _main.playback())
 
@@ -1791,6 +1793,262 @@ func _shot_png(name: String, check: String = "alignment_drag") -> void:
 		_errors.append("%s: could not save %s (%s)" % [name, file, error_string(saved)])
 	_manifest_shots.append({"name": name, "file": file, "camera": "wayside", "ui": "visible", "source_boundaries": false, "attribution": ""})
 	_record_check(check, name, saved == OK, {"file": file})
+
+
+## T-193: the library and placement pictures (see [method CaptureScenario._read_library_placement]). The tools are driven by pointer and
+## key events through the app's own input, on the sharpest curve of a design derived from the first import.
+func _capture_library_placement() -> void:
+	var block: Dictionary = _scenario.library_placement
+	var library: LibraryEditor = _main.library_editor()
+	var design_id := await _derive_first_import(_main.alignment_editor())
+	if design_id.is_empty():
+		_errors.append("library_placement: no imported alignment could be derived into a design")
+		return
+	Session.selection().clear()
+	_shell.set_chrome_visible(true)
+	var table := await Backend.request("alignment.frame_table", {"alignment_id": design_id, "spacing_m": 5.0})
+	var stations: PackedFloat32Array = table.blobs.get("station", PackedFloat32Array())
+	var positions: PackedVector3Array = table.blobs.get("position", PackedVector3Array())
+	var curvature: PackedFloat32Array = table.blobs.get("curvature", PackedFloat32Array())
+	if positions.size() < 3:
+		_errors.append("library_placement: the design has no frame table")
+		return
+	var curve := 0
+	for row in curvature.size():
+		if absf(curvature[row]) > absf(curvature[curve]):
+			curve = row
+	var presets: Array = block["presets"]
+	_shell.apply_preset(StringName(String(presets[0])))
+	_shell.ribbon().set_active_tab(Ribbon.TAB_MODEL)
+	await library.refresh()
+	library.show_panel(true)
+	library.choose(_entry_sha(library, "catenary_mast_assembly"))
+	var camera_manager: CameraManager = _main.camera_manager()
+	camera_manager.fly_to(positions[curve])
+	var rig := camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
+	rig.set_view(_DRAG_VIEW_YAW, 0.6, 35.0)
+	var camera := camera_manager.active_camera()
+	if not await _await_still_camera(camera):
+		_errors.append("library_placement: the camera did not come to rest")
+		return
+	library.set_pick_height(positions[curve].y)
+	await _frames(30)
+	await _shot_png("library_panel_%s" % presets[0], "library_placement")
+	# The Place tool's ghost: a signal post 4 m left of the curve.
+	library.choose(_entry_sha(library, "signal_post"))
+	library.start_tool(LibraryEditor.PLACE)
+	var hover := _beside(positions, curve, 4.0)
+	var frames_before := library.place_tool().ghost_updates()
+	_frame_ms.clear()
+	_last_frame_usec = 0
+	_recording_frames = true
+	var started := Time.get_ticks_msec()
+	var last := _view_point(camera, hover)
+	var step := 0
+	while Time.get_ticks_msec() - started < 2000:
+		# A new pointer position every frame: 6 rows (30 m) along the curve in the 2 s.
+		var along := float(curve - 3) + 6.0 * float(Time.get_ticks_msec() - started) / 2000.0
+		var at := _view_point(camera, _beside_at(positions, along, 4.0))
+		_move_pointer_free(at, last)
+		last = at
+		step += 1
+		await get_tree().process_frame
+	_recording_frames = false
+	var hover_stats := frame_stats(_frame_ms)
+	var rate := float(library.place_tool().ghost_updates() - frames_before) / 2.0
+	_move_pointer_free(_view_point(camera, hover), last)
+	await _frames(20)
+	await _shot_png("library_place_ghost", "library_placement")
+	_record_check("library_ghost_rate", "library_place_ghost", rate >= 30.0,
+		{"ghost_updates_per_s": rate, "frame_p50_ms": hover_stats["p50_ms"], "frame_p95_ms": hover_stats["p95_ms"],
+		"max_in_flight": library.place_tool().loop().max_in_flight(), "pointer_moves": step})
+	_send_key(KEY_ESCAPE)
+	await _frames(2)
+	# The Array tool's ghost along the curve.
+	library.choose(_entry_sha(library, "catenary_mast_assembly"))
+	library.start_tool(LibraryEditor.ARRAY)
+	rig.set_view(_DRAG_VIEW_YAW, 0.7, 170.0)
+	if not await _await_still_camera(camera):
+		_errors.append("library_placement: the camera did not come to rest")
+		return
+	var half := float(block["array_half_length_m"])
+	var offset := float(block["offset_m"])
+	var first := _row_near(stations, stations[curve] - half)
+	var end := _row_near(stations, stations[curve] + half)
+	for row: int in [first, end]:
+		var point := _view_point(camera, _beside(positions, row, offset))
+		_move_pointer_free(point, last)
+		last = point
+		await _wait_s(0.4)
+		_send_button(MOUSE_BUTTON_LEFT, true, point)
+		_send_button(MOUSE_BUTTON_LEFT, false, point)
+		await _frames(2)
+	var side := _view_point(camera, _beside(positions, curve, offset))
+	_move_pointer_free(side, last)
+	last = side
+	library.card().spacing_submitted.emit(String(block["spacing"]))
+	await _wait_s(1.0)
+	await _shot_png("library_array_ghost", "library_placement")
+	var revision := library.layer().revision()
+	var commit_before := library.last_commit_ms()
+	_send_key(KEY_ENTER)
+	var deadline := Time.get_ticks_msec() + 10000
+	while library.layer().revision() <= revision and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	await _frames(30)
+	await _shot_png("library_masts_placed", "library_placement")
+	_record_check("library_array_commit", "library_masts_placed", library.last_commit_ms() != commit_before,
+		{"commit_ms": library.last_commit_ms(), "objects": library.layer().object_ids().size(), "draws": library.layer().draw_count()})
+	# A PI drag: the nearest PI moved 2 m, and the masts follow.
+	var masts_before := {}
+	for object_id: String in library.layer().object_ids():
+		masts_before[object_id] = library.layer().rows_of(object_id)
+	var design := await Backend.request("design.get", {"design_id": design_id})
+	var pis: Array = design.result.get("pis", [])
+	var plan := Origin.plan_of(positions[curve].x, positions[curve].z)
+	var order: Array = range(1, pis.size() - 1)
+	order.sort_custom(func(i: int, j: int) -> bool:
+		return Vector2(float(pis[i]["e"]) - plan[0], float(pis[i]["n"]) - plan[1]).length() \
+			< Vector2(float(pis[j]["e"]) - plan[0], float(pis[j]["n"]) - plan[1]).length())
+	revision = library.layer().revision()
+	var moved := false
+	for index: int in order.slice(0, 4):
+		for shift: Vector2 in [Vector2(-2.0, 0.0), Vector2(2.0, 0.0), Vector2(0.0, -2.0), Vector2(0.0, 2.0)]:
+			var edit := {"kind": "move_pi", "index": index, "e": float(pis[index]["e"]) + shift.x, "n": float(pis[index]["n"]) + shift.y}
+			var reply := await Backend.request("design.edit", {"design_id": design_id, "edit": edit, "keep_chainage": true})
+			if reply.type == "res":
+				moved = true
+				break
+		if moved:
+			break
+	deadline = Time.get_ticks_msec() + 10000
+	while library.layer().revision() <= revision and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	await _frames(30)
+	var followed := 0
+	for object_id: String in masts_before:
+		if library.layer().object_ids().has(object_id) and library.layer().rows_of(object_id) != masts_before[object_id]:
+			followed += 1
+	await _shot_png("library_masts_followed", "library_placement")
+	_record_check("library_follow", "library_masts_followed", moved and followed > 0, {"followed": followed})
+	# The gizmo of one mast, and its Inspector section.
+	var chosen_mast := ""
+	for object_id: String in library.layer().object_ids():
+		if library.layer().object(object_id).get("generator") != null:
+			chosen_mast = object_id
+			break
+	var mast_base: Transform3D = library.layer().transforms_of(chosen_mast)[0]
+	camera_manager.fly_to(mast_base.origin)
+	rig.set_view(_DRAG_VIEW_YAW, 0.6, 45.0)
+	await _await_still_camera(camera)
+	Session.selection().select(SelectionState.KIND_OBJECT, chosen_mast)
+	await _frames(30)
+	await _shot_png("library_gizmo", "library_placement")
+	_record_check("library_gizmo", "library_gizmo", library.gizmo().visible and library.section() != null,
+		{"handles": library.gizmo().handle_names().size()})
+	Session.selection().clear()
+	# The trees: scattered beside the curve, and the frame cost of drawing them.
+	var trees := int(block["trees"])
+	if trees > 0:
+		library.choose(_entry_sha(library, "tree_simple"))
+		library.start_tool(LibraryEditor.SCATTER)
+		var centre := _beside(positions, curve, -160.0)
+		var size := 400.0
+		var scatter := library.scatter_tool()
+		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			var at := Origin.plan_of(centre.x + corner.x * size * 0.5, centre.z + corner.y * size * 0.5)
+			scatter.add_corner(at[0], at[1])
+		_send_key(KEY_ENTER)
+		scatter.set_min_distance(2.0)
+		scatter.set_density(float(trees) / (size * size / 10000.0))
+		await _wait_s(3.0)
+		revision = library.layer().revision()
+		_send_key(KEY_ENTER)
+		deadline = Time.get_ticks_msec() + 20000
+		while library.layer().revision() <= revision and Time.get_ticks_msec() < deadline:
+			await get_tree().process_frame
+		rig.set_view(_DRAG_VIEW_YAW, 0.9, 700.0)
+		await _await_still_camera(camera)
+		await _frames(30)
+		var shown := await _frame_stats_for(120)
+		library.layer().visible = false
+		var hidden := await _frame_stats_for(120)
+		library.layer().visible = true
+		await _frames(10)
+		await _shot_png("library_trees", "library_placement")
+		var cost := float(shown["p95_ms"]) - float(hidden["p95_ms"])
+		_record_check("library_tree_cost", "library_trees", cost <= 4.0,
+			{"trees": library.layer().object_ids().size(), "draws": library.layer().draw_count(), "shown_p50_ms": shown["p50_ms"],
+			"shown_p95_ms": shown["p95_ms"], "hidden_p50_ms": hidden["p50_ms"], "hidden_p95_ms": hidden["p95_ms"], "cost_p95_ms": cost})
+	# The library panel in the other presets: a pop-over under the ribbon in Sandbox.
+	for preset: Variant in presets.slice(1):
+		_shell.apply_preset(StringName(String(preset)))
+		_shell.ribbon().set_active_tab(Ribbon.TAB_MODEL)
+		library.show_panel(true)
+		await _frames(30)
+		await _shot_png("library_panel_%s" % preset, "library_placement")
+
+
+static func _entry_sha(library: LibraryEditor, entry_name: String) -> String:
+	return String(library.catalogue().entry_named(entry_name).get("sha256", ""))
+
+
+static func _row_near(stations: PackedFloat32Array, s: float) -> int:
+	var best := 0
+	for row in stations.size():
+		if absf(stations[row] - s) < absf(stations[best] - s):
+			best = row
+	return best
+
+
+## The point `offset` metres left of the design's centre at `row`, in Godot axes.
+static func _beside(positions: PackedVector3Array, row: int, offset: float) -> Vector3:
+	var tangent := (positions[mini(row + 1, positions.size() - 1)] - positions[maxi(row - 1, 0)]).normalized()
+	return positions[row] + Vector3(tangent.z, 0.0, -tangent.x) * offset
+
+
+## [method _beside] at a fractional row, between the two rows around it.
+static func _beside_at(positions: PackedVector3Array, along: float, offset: float) -> Vector3:
+	var row := clampi(floori(along), 1, positions.size() - 3)
+	return _beside(positions, row, offset).lerp(_beside(positions, row + 1, offset), clampf(along - float(row), 0.0, 1.0))
+
+
+## The window position of the 3D point `at`: the camera's view position mapped through the view container's rect.
+func _view_point(camera: Camera3D, at: Vector3) -> Vector2:
+	var world_size := Vector2(_main.world_viewport().size)
+	var container := _main.world_viewport().get_parent() as Control
+	var rect := container.get_global_rect() if container != null else Rect2(Vector2.ZERO, world_size)
+	return rect.position + camera.unproject_position(at) * (rect.size / world_size)
+
+
+func _move_pointer_free(at: Vector2, from: Vector2) -> void:
+	var motion := InputEventMouseMotion.new()
+	motion.position = at
+	motion.global_position = at
+	motion.relative = at - from
+	Input.parse_input_event(motion)
+
+
+func _send_key(keycode: Key) -> void:
+	for pressed: bool in [true, false]:
+		var key := InputEventKey.new()
+		key.keycode = keycode
+		key.physical_keycode = keycode
+		key.pressed = pressed
+		Input.parse_input_event(key)
+
+
+func _wait_s(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+
+
+func _frame_stats_for(count: int) -> Dictionary:
+	_frame_ms.clear()
+	_last_frame_usec = 0
+	_recording_frames = true
+	await _frames(count)
+	_recording_frames = false
+	return frame_stats(_frame_ms)
 
 
 ## T-176: the design starts in each preset: the New project dialog with the templates `template.list` gives and the template start

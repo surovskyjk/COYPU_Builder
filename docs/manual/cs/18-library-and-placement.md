@@ -1,0 +1,123 @@
+# 18. Knihovna a umísťování objektů
+
+[Obsah](index.md) · [English](../en/18-library-and-placement.md)
+
+**Knihovna** obsahuje objekty, které můžete vložit do projektu: vybavení jako stožáry a návěstní sloupky,
+mobiliář jako lavičky a sloupky, části konstrukcí a vegetaci. Objekty umísťujete po jednom, v řadě podél
+koleje nebo rozptýleně v ploše. Objekt umístěný na koleji si pamatuje staničení a odsun, a proto se při
+úpravě koleje posune s ní.
+
+Vše najdete na kartě pásu karet **Model** (aplikace je zatím jen anglicky, proto uvádíme anglické popisky):
+
+| Skupina | Tlačítko | Co dělá |
+|---|---|---|
+| Library | **Library** | Zobrazí nebo skryje panel knihovny |
+| | **Place** | Umístí vybranou položku, jeden objekt po druhém |
+| | **Array** | Umístí vybranou položku podél koleje v daných roztečích |
+| | **Scatter** | Rozptýlí vybranou položku v ploše |
+| | **Import model…** | V tomto sestavení není k dispozici, přijde v pozdější verzi |
+| Snap | **Track** | Přichytí ukazatel k nejbližší koleji do 20 m |
+| | **Height** | Výška, do které se objekt umístí; aktuální volbu uvádí popisek tlačítka |
+| | **Attach** | Přichytí k bodu připojení umístěného objektu do 0,5 m, například ke konzole stožáru |
+
+## Panel knihovny
+
+V rozvržení Engineering je panel pod panelem Layers, v rozvržení Sandbox se otevře pod tlačítkem
+**Library**. Uvádí každou položku s malým obrázkem, názvem a licencí.
+
+- Pole **Search the library** ponechá položky, jejichž název, druh, popis nebo licence obsahuje všechna
+  zadaná slova.
+- Dva seznamy filtrují podle **druhu** (vybavení, mobiliář, části konstrukcí, vegetace) a podle **druhu
+  dopravy** (železnice, tramvaj, trolejbus, obslužná komunikace).
+- **Hvězdička** označí položku jako oblíbenou. Oblíbené jsou na začátku seznamu a volba **Favourites only**
+  skryje ostatní. Oblíbené se ukládají do nastavení, takže při dalším spuštění aplikace zůstanou.
+- Kliknutím položku vyberete pro nástroje, dvojklikem ji vyberete a rovnou spustíte **Place**.
+
+Obrázky se vykreslí při prvním zobrazení položky a uloží se, takže se seznam příště otevře rychle.
+
+## Umístění jednoho objektu
+
+1. Vyberte položku v knihovně a klikněte na **Place**.
+2. Pohybujte ukazatelem nad pohledem. Průsvitná kopie objektu, **náhled**, ukazuje, kde by stál. Karta u
+   ukazatele uvádí, k čemu se přichytil, staničení (km), odsun a výšku na koleji, nebo E, N a H mimo kolej, a
+   natočení.
+3. Klávesou **R** objekt otočíte o 15°, klávesami **Shift+R** o 5°. Klávesou **H** změníte výškovou
+   referenci.
+4. Kliknutím objekt umístíte. **Ctrl+klik** jej umístí a nástroj zůstane aktivní pro další objekt. **Esc**
+   nástroj ukončí.
+
+Náhled zoranžoví, když zvolená výšková reference v daném místě není k dispozici, například terén tam, kde
+není načten.
+
+**Výšková reference.** Klávesa **H** postupně volí: výchozí výšku položky, temeno kolejnice, pláň tělesa
+železničního spodku, terén a výšku ukazatele. Aktuální volbu uvádí popisek tlačítka Height.
+
+## Řada podél koleje
+
+1. Vyberte položku, například trakční stožár, a klikněte na **Array**.
+2. Klikněte na začátek na koleji a potom na konec.
+3. Přesuňte ukazatel na stranu, kam objekty patří: strana a odsun se řídí ukazatelem. Náhled ukazuje všechny
+   objekty řady.
+4. Do karty zadejte **rozteč**: číslo v metrech, například `60`, nebo tabulku podle nejmenšího poloměru
+   oblouku, například `0: 45; 2000: 60` (45 m tam, kde je poloměr menší než 2000 m, jinde 60 m). Klávesou
+   Enter v poli ji použijete.
+5. Klávesou **Enter** řadu umístíte. **Esc** nástroj ukončí.
+
+Karta uvádí staničení, stranu a odsun a počet objektů v řadě.
+
+## Rozptýlení v ploše
+
+1. Vyberte položku, například strom, a klikněte na **Scatter**.
+2. Klikněte na vrcholy plochy. Klávesa **Backspace** odebere poslední vrchol.
+3. Klávesou **Enter** plochu uzavřete (potřebuje alespoň tři vrcholy).
+4. V kartě nastavte **hustotu** (objektů na hektar), **nejmenší vzdálenost** mezi nimi a **semínko**.
+   Stejné semínko dá vždy stejné rozmístění.
+5. Dalším stiskem **Enter** objekty umístíte.
+
+## Výběr a posun objektu
+
+Kliknutím na umístěný objekt jej vyberete. Inspector ukazuje jeho umístění, parametry, a pokud jej vytvořila
+řada nebo rozptýlení, také jejich nastavení. Zadejte hodnotu a stiskněte Enter; změna rozteče řady nebo
+hustoty rozptýlení umístí celou skupinu znovu.
+
+Vybraný objekt má **úchyty**:
+
+| Úchyt | Barva | Posouvá |
+|---|---|---|
+| Staničení | červená | Podél koleje; odsun a výška zůstanou |
+| Odsun | zelená | Napříč kolejí; staničení a výška zůstanou |
+| Výška | modrá | Nahoru a dolů |
+| Rovina | žlutá | Objekt mimo kolej po terénu |
+| Natočení | fialová | Otočí objekt mimo kolej |
+
+Objekty na koleji mají úchyty staničení, odsunu a výšky, objekty mimo kolej úchyty roviny, výšky a natočení.
+Během tažení náhled ukazuje, kam se objekt přesune; po uvolnění tlačítka se tam umístí. **Esc** během tažení
+jej vrátí zpět.
+
+## Když se kolej změní
+
+Objekt na koleji si drží staničení, odsun a výšku vůči ní. Když přetáhnete PI nebo kolej změníte jinak,
+posunou se tyto objekty s kolejí v témže kroku a jedno **Zpět** vrátí kolej i objekty. Objekty mimo kolej,
+například plot, zůstanou na místě.
+
+Pokud staničení objektu už na jeho koleji neleží, objekt zůstane, kde byl, a Inspector to uvede; přesuňte jej
+na kolej. Pokud je jeho kolej smazána, objekt se nevykresluje, dokud jej nepřesunete na jinou kolej.
+
+## Vrstvy
+
+Panel Layers má skupinu **Objects** s jedním řádkem pro každý druh, který má objekty, například **Structure
+parts** nebo **Vegetation**. Ikona oka je skryje nebo zobrazí.
+
+## Klávesnice
+
+| Klávesa | Kde | Co dělá |
+|---|---|---|
+| R, Shift+R | Place | Otočí objekt o 15° nebo 5° |
+| H | Place | Změní výškovou referenci |
+| Enter | Array, Scatter | Umístí řadu; uzavře plochu a potom umístí rozptýlení |
+| Backspace | Scatter | Odebere poslední vrchol |
+| Esc | Všechny nástroje | Ukončí nástroj nebo zruší tažení úchytu |
+
+---
+
+Předchozí: [Kontroly](17-checks.md) · [Obsah](index.md)

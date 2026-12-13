@@ -1,0 +1,798 @@
+class_name LibraryEditor
+extends Node
+## The library and placement in the app (T-193): the Model tab's commands, the library panel, the three placement tools, the placed
+## objects, their gizmo and their Inspector section. `main.gd` adds it beside the alignment editor and connects the ribbon to
+## [method on_command].
+##
+## The library panel docks below the Layers panel in the Engineering preset, and opens as a pop-over under the ribbon in the Sandbox
+## one. The tools read the pointer in the 3D view: its hit is the nearest placed object under it, else the horizontal plane at the
+## height of the camera's focus when the tool starts (the client has no terrain ray cast); the backend snaps it to a track, a height
+## reference and an attach point,
+## and returns the transforms the ghost draws. Every commit is one command, so Ctrl+Z undoes it; the objects layer patches what the
+## command changed when `document.changed` names it, a follow after a track edit included.
+
+## A commit's reply was drawn: its time from the click or the Enter to the patched layer [ms].
+signal commit_drawn(method: String, milliseconds: float)
+
+const PANEL_ID := &"library"
+const LAYER_ID := "objects"
+## The share of the left dock the Layers panel keeps while the library is open below it.
+const DOCK_SPLIT := 0.45
+const POPOVER_SIZE := Vector2(320.0, 460.0)
+const POPOVER_MARGIN := 12.0
+const PLACE := &"place"
+const ARRAY := &"array"
+const SCATTER := &"scatter"
+const CORNER_COLOUR := Color(1.0, 0.85, 0.3)
+
+var _main: Node
+var _world: SubViewport
+var _shell: UiShell
+var _request := Callable()
+var _meshes := ObjectMeshes.new()
+var _layer := ObjectLayer.new()
+var _ghost := PlacementGhost.new()
+var _gizmo: ObjectGizmo
+var _card := PlacementCard.new()
+var _catalogue: LibraryCatalogue
+var _thumbnails: LibraryThumbnails
+var _dock: DockPanel
+var _panel := LibraryPanel.new()
+var _place: PlaceTool
+var _array: ArrayTool
+var _scatter: ScatterTool
+var _world_input: Node
+var _corners := MeshInstance3D.new()
+var _corner_mesh := ImmediateMesh.new()
+var _chosen := ""
+var _tool: StringName = &""
+var _pick_y := 0.0
+var _pick_y_known := false
+var _pointer := Vector2.ZERO
+var _section: ObjectInspectorSection
+var _panel_shown := false
+var _pending_commit := {}  # {method, usec, revision}
+var _last_commit_ms := -1.0
+var _snap_track := true
+var _snap_attach := false
+var _catalogue_loaded := false
+
+
+func _init() -> void:
+	name = "LibraryEditor"
+
+
+func _notification(what: int) -> void:
+	# The Objects group and its kinds leave the Layers panel with the editor that defined them.
+	if what != NOTIFICATION_PREDELETE:
+		return
+	if _world != null:
+		for layer: Dictionary in Session.layers().layers():
+			var layer_id := String(layer["layer_id"])
+			if layer_id == LAYER_ID or layer_id.begins_with(ObjectLayer.KIND_LAYER_PREFIX):
+				Session.layers().undefine(layer_id)
+
+
+## Wires the editor in: the layer, the ghost, the gizmo and the card join the 3D view, the panel the shell, and the Inspector and the
+## backend's changes report to it. `main` gives the camera; `shell` gives the ribbon, the panels and the settings.
+func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
+	_main = main
+	_world = world
+	_shell = shell
+	_request = Callable(Backend, "request")
+	_catalogue = LibraryCatalogue.new(shell.settings() if shell != null else null)
+	_thumbnails = LibraryThumbnails.new(_meshes)
+	add_child(_thumbnails)
+	_meshes.set_request(_request)
+	Session.layers().define(LAYER_ID, "Objects")
+	_layer.setup(_request, _meshes, Callable(self, "kind_of"), Session.layers())
+	_world.add_child(_layer)
+	_ghost.set_meshes(_meshes)
+	_world.add_child(_ghost)
+	_gizmo = ObjectGizmo.new(_request, Callable(self, "_on_gizmo_ghost"))
+	_gizmo.set_camera_source(Callable(self, "active_camera"))
+	_world.add_child(_gizmo)
+	_corners.name = "ScatterCorners"
+	_corners.mesh = _corner_mesh
+	var line_material := StandardMaterial3D.new()
+	line_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	line_material.albedo_color = CORNER_COLOUR
+	line_material.no_depth_test = true
+	_corners.material_override = line_material
+	_world.add_child(_corners)
+	_world.add_child(_card)
+	_world_input = _WorldInput.new(self)
+	_world.add_child(_world_input)
+	_place = PlaceTool.new(_request, Callable(self, "_on_place_ghost"))
+	_array = ArrayTool.new(_request, Callable(self, "_on_array_ghost"))
+	_scatter = ScatterTool.new(_request, Callable(self, "_on_scatter_ghost"))
+	_place.ended.connect(_on_tool_ended.bind(PLACE))
+	_array.ended.connect(_on_tool_ended.bind(ARRAY))
+	_scatter.ended.connect(_on_tool_ended.bind(SCATTER))
+	_place.placed.connect(func(_id: String, envelope: IpcEnvelope) -> void: _await_commit("object.place", envelope))
+	_array.created.connect(func(_id: String, envelope: IpcEnvelope) -> void: _await_commit("generator.create", envelope))
+	_scatter.created.connect(func(_id: String, envelope: IpcEnvelope) -> void: _await_commit("generator.create", envelope))
+	_scatter.corners_changed.connect(func(_count: int) -> void: _draw_corners())
+	_card.spacing_submitted.connect(_on_spacing_submitted)
+	_card.density_edited.connect(func(v: float) -> void: _scatter.set_density(v))
+	_card.min_distance_edited.connect(func(v: float) -> void: _scatter.set_min_distance(v))
+	_card.seed_edited.connect(func(v: int) -> void: _scatter.set_seed(v))
+	_layer.patched.connect(_on_layer_patched)
+	_gizmo.drag_ended.connect(_on_gizmo_drag_ended)
+	_panel.entry_chosen.connect(choose)
+	_panel.entry_activated.connect(func(sha: String) -> void:
+		choose(sha)
+		start_tool(PLACE))
+	_dock = DockPanel.create(PANEL_ID, tr("Library"), "")
+	_dock.placeholder_label().visible = false
+	_dock.body().add_child(_panel)
+	_dock.visible = false
+	# Parked, hidden, under the editor until the shell's layout places it: never a node outside the tree.
+	add_child(_dock)
+	_panel.bind(_catalogue, _thumbnails)
+	if _shell != null:
+		_shell.inspector_panel().rebuilt.connect(_on_inspector_rebuilt)
+		_shell.preset_changed.connect(func(_id: StringName) -> void: _place_panel())
+	Backend.document_changed.connect(_on_document_changed)
+	EventBus.project_changed.connect(_on_project_changed)
+	EventBus.selection_changed.connect(_on_selection_changed)
+	_refresh_ribbon()
+
+
+## Test seam: the Callable `(method, params) -> IpcEnvelope` the editor sends through. Empty restores `Backend.request`.
+func set_request_override(override: Callable) -> void:
+	_request = override if override.is_valid() else Callable(Backend, "request")
+	_meshes.set_request(_request)
+	_layer.set_request(_request)
+	_gizmo.set_request(_request)
+	_place.set_request(_request)
+	_array.set_request(_request)
+	_scatter.set_request(_request)
+
+
+func catalogue() -> LibraryCatalogue:
+	return _catalogue
+
+
+func thumbnails() -> LibraryThumbnails:
+	return _thumbnails
+
+
+func panel() -> LibraryPanel:
+	return _panel
+
+
+func dock() -> DockPanel:
+	return _dock
+
+
+func layer() -> ObjectLayer:
+	return _layer
+
+
+func meshes() -> ObjectMeshes:
+	return _meshes
+
+
+func ghost() -> PlacementGhost:
+	return _ghost
+
+
+func gizmo() -> ObjectGizmo:
+	return _gizmo
+
+
+func card() -> PlacementCard:
+	return _card
+
+
+func place_tool() -> PlaceTool:
+	return _place
+
+
+func array_tool() -> ArrayTool:
+	return _array
+
+
+func scatter_tool() -> ScatterTool:
+	return _scatter
+
+
+func section() -> ObjectInspectorSection:
+	return _section
+
+
+## The active tool: &"place", &"array", &"scatter", or &"".
+func active_tool() -> StringName:
+	return _tool
+
+
+func chosen() -> String:
+	return _chosen
+
+
+## The time of the last commit from its click or Enter to the patched layer [ms]; -1 before one.
+func last_commit_ms() -> float:
+	return _last_commit_ms
+
+
+## The Godot height of the plane the pointer is read on until a ghost gives one (a test or the capture puts it on the track).
+func set_pick_height(y: float) -> void:
+	_pick_y = y
+	_pick_y_known = true
+
+
+func is_panel_shown() -> bool:
+	return _panel_shown
+
+
+func active_camera() -> Camera3D:
+	if _main != null and _main.has_method("camera_manager"):
+		var manager: Variant = _main.call("camera_manager")
+		if manager != null:
+			return (manager as CameraManager).active_camera()
+	return _world.get_camera_3d() if _world != null else null
+
+
+## The catalogue kind of a definition's SHA-256, for the layer's groups.
+func kind_of(ref: String) -> String:
+	return String(_catalogue.entry(ref).get("kind", ""))
+
+
+## Coroutine. Reads the catalogue again.
+func refresh_catalogue() -> void:
+	var envelope: IpcEnvelope = await _request.call("catalogue.list", {})
+	if envelope != null and envelope.type == "res":
+		_catalogue.set_entries(envelope.result.get("entries", []))
+		_catalogue_loaded = true
+
+
+## Coroutine. Reads the catalogue if it was not read yet, then the objects.
+func refresh() -> void:
+	if not _catalogue_loaded:
+		await refresh_catalogue()
+	await _layer.refresh()
+
+
+func on_command(id: StringName) -> void:
+	match id:
+		Ribbon.CMD_LIBRARY:
+			show_panel(not _panel_shown)
+		Ribbon.CMD_PLACE:
+			start_tool(PLACE)
+		Ribbon.CMD_ARRAY:
+			start_tool(ARRAY)
+		Ribbon.CMD_SCATTER:
+			start_tool(SCATTER)
+		Ribbon.CMD_SNAP_TRACK:
+			set_snap_track(not _snap_track)
+		Ribbon.CMD_SNAP_HEIGHT:
+			_place.cycle_height()
+			_refresh_ribbon()
+		Ribbon.CMD_SNAP_ATTACH:
+			set_snap_attach(not _snap_attach)
+
+
+func set_snap_track(on: bool) -> void:
+	_snap_track = on
+	_place.snap_track = on
+	_place.snap_changed()
+	_refresh_ribbon()
+
+
+func set_snap_attach(on: bool) -> void:
+	_snap_attach = on
+	_place.snap_attach = on
+	_place.snap_changed()
+	_refresh_ribbon()
+
+
+## Shows or hides the library panel, docked or as a pop-over by the preset.
+func show_panel(on: bool) -> void:
+	_panel_shown = on
+	if on and not _catalogue_loaded:
+		refresh_catalogue()
+	_place_panel()
+	_refresh_ribbon()
+
+
+## Picks the item the tools place.
+func choose(sha256: String) -> void:
+	_chosen = sha256
+	if _panel.chosen() != sha256:
+		_panel.choose(sha256)
+
+
+## Starts a tool with the chosen item. Without one, the library opens and the status line says to choose.
+func start_tool(tool: StringName) -> bool:
+	end_tool()
+	var entry := _catalogue.entry(_chosen)
+	if entry.is_empty():
+		EventBus.status_message.emit(tr("Choose an item in the library first."))
+		show_panel(true)
+		_refresh_ribbon()
+		return false
+	if not _pick_y_known:
+		_pick_y = _focus_height()
+	_tool = tool
+	match tool:
+		PLACE:
+			_place.begin(entry)
+			_card.set_fields(PlacementCard.Fields.NONE)
+		ARRAY:
+			_array.begin(entry)
+			_card.set_fields(PlacementCard.Fields.NONE)
+			_card.set_spacing_text(_array.spacing_text())
+		SCATTER:
+			_scatter.begin(entry)
+			_card.set_fields(PlacementCard.Fields.NONE)
+			_card.set_scatter_values(_scatter.density(), _scatter.min_distance(), _scatter.seed_value())
+	_update_card()
+	_refresh_ribbon()
+	return true
+
+
+func end_tool() -> void:
+	var was := _tool
+	_tool = &""
+	match was:
+		PLACE:
+			_place.end()
+		ARRAY:
+			_array.end()
+		SCATTER:
+			_scatter.end()
+	_ghost.hide_ghost()
+	_card.hide_card()
+	_corner_mesh.clear_surfaces()
+	_refresh_ribbon()
+
+
+## The hit of the pointer at `screen` (3D view pixels): (E, N, H) in 64 bits, or an empty array. A placed object under the pointer
+## is hit first; otherwise the horizontal plane at the pick height.
+func pointer_hit(screen: Vector2) -> PackedFloat64Array:
+	var camera := active_camera()
+	if camera == null:
+		return PackedFloat64Array()
+	var picked := _layer.pick(camera, screen)
+	var at: Variant = picked["point"] if not picked.is_empty() else ray_plane_hit(camera, screen, _pick_y)
+	if at == null:
+		return PackedFloat64Array()
+	var plan := Origin.plan_of(float(at.x), float(at.z))
+	return PackedFloat64Array([plan[0], plan[1], float(at.y) + float(Origin.base_point().z)])
+
+
+## Where the ray of `camera` through `screen` meets the horizontal plane at Godot height `y`: a [Vector3], or null when it runs
+## along the plane, away from it, or past the far plane. A perspective and an orthographic (plan) camera alike.
+static func ray_plane_hit(camera: Camera3D, screen: Vector2, y: float) -> Variant:
+	var origin := camera.project_ray_origin(screen)
+	var direction := camera.project_ray_normal(screen)
+	if absf(direction.y) < 1e-9:
+		return null
+	var t: float = (y - float(origin.y)) / float(direction.y)
+	if t <= 0.0 or t > camera.far:
+		return null
+	return Vector3(float(origin.x) + float(direction.x) * t, y, float(origin.z) + float(direction.z) * t)
+
+
+## A pointer event of the 3D view, from the view's own input. True when the editor used it.
+func handle_world_event(event: InputEvent) -> bool:
+	if event is InputEventMouseMotion:
+		return _on_motion((event as InputEventMouseMotion).position)
+	if event is InputEventMouseButton:
+		var button := event as InputEventMouseButton
+		if button.button_index != MOUSE_BUTTON_LEFT:
+			return false
+		if button.pressed:
+			return _on_press(button.position, button.ctrl_pressed)
+		return _on_release(button.position)
+	return false
+
+
+## A key, from the app's input before the GUI. True when the editor used it.
+func handle_key(key: InputEventKey) -> bool:
+	if not key.pressed or key.echo:
+		return false
+	if _gizmo.is_dragging():
+		if key.keycode == KEY_ESCAPE:
+			_gizmo.cancel()
+			_ghost.hide_ghost()
+			return true
+		return false
+	match _tool:
+		PLACE:
+			match key.keycode:
+				KEY_R:
+					_place.turn(key.shift_pressed)
+					return true
+				KEY_H:
+					_place.cycle_height()
+					_refresh_ribbon()
+					return true
+				KEY_ESCAPE:
+					end_tool()
+					return true
+		ARRAY:
+			match key.keycode:
+				KEY_ENTER, KEY_KP_ENTER:
+					_commit_array()
+					return true
+				KEY_ESCAPE:
+					end_tool()
+					return true
+		SCATTER:
+			match key.keycode:
+				KEY_ENTER, KEY_KP_ENTER:
+					_enter_scatter()
+					return true
+				KEY_BACKSPACE:
+					_scatter.remove_last()
+					_update_card()
+					return true
+				KEY_ESCAPE:
+					end_tool()
+					return true
+	return false
+
+
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventKey) or _text_field_has_focus():
+		return
+	if handle_key(event as InputEventKey):
+		get_viewport().set_input_as_handled()
+
+
+func _on_motion(screen: Vector2) -> bool:
+	_pointer = screen
+	if _gizmo.is_dragging():
+		_gizmo.drag_to(screen)
+		return true
+	if _tool.is_empty():
+		return false
+	var hit := pointer_hit(screen)
+	if hit.size() == 3:
+		match _tool:
+			PLACE:
+				_place.set_pointer(hit[0], hit[1], hit[2])
+			ARRAY:
+				_array.set_pointer(hit[0], hit[1], hit[2])
+	_card.follow(screen, _world_size())
+	return false
+
+
+func _on_press(screen: Vector2, ctrl: bool) -> bool:
+	_pointer = screen
+	match _tool:
+		PLACE:
+			_commit_place(ctrl)
+			return true
+		ARRAY:
+			if _array.click() and _array.stage() == ArrayTool.Stage.ADJUST:
+				_card.set_fields(PlacementCard.Fields.SPACING)
+			_update_card()
+			return true
+		SCATTER:
+			var hit := pointer_hit(screen)
+			if hit.size() == 3:
+				_scatter.add_corner(hit[0], hit[1])
+			_update_card()
+			return true
+	var handle := _gizmo.pick(screen)
+	if not handle.is_empty():
+		_gizmo.begin_drag(handle, screen)
+		return true
+	var camera := active_camera()
+	var picked := _layer.pick(camera, screen) if camera != null else {}
+	if not picked.is_empty():
+		Session.selection().select(SelectionState.KIND_OBJECT, String(picked["id"]))
+		return true
+	return false
+
+
+func _on_release(_screen: Vector2) -> bool:
+	if not _gizmo.is_dragging():
+		return false
+	_release_gizmo()
+	return true
+
+
+## Coroutine. A click of the Place tool: places where the ghost stands; Ctrl keeps the tool.
+func _commit_place(keep: bool) -> void:
+	_pending_commit = {"method": "object.place", "usec": Time.get_ticks_usec(), "revision": -1}
+	var envelope := await _place.click(keep)
+	if envelope == null or envelope.type != "res":
+		_pending_commit = {}
+		if envelope != null:
+			EventBus.status_message.emit(String(envelope.error.get("message", "")))
+
+
+func _commit_array() -> void:
+	_pending_commit = {"method": "generator.create", "usec": Time.get_ticks_usec(), "revision": -1}
+	var envelope := await _array.commit()
+	if envelope == null or envelope.type != "res":
+		_pending_commit = {}
+		_update_card()
+
+
+func _enter_scatter() -> void:
+	if not _scatter.is_closed():
+		if _scatter.close():
+			_card.set_fields(PlacementCard.Fields.SCATTER)
+		_update_card()
+		return
+	_pending_commit = {"method": "generator.create", "usec": Time.get_ticks_usec(), "revision": -1}
+	var envelope := await _scatter.commit()
+	if envelope == null or envelope.type != "res":
+		_pending_commit = {}
+		_update_card()
+
+
+func _release_gizmo() -> void:
+	_pending_commit = {"method": "object.move", "usec": Time.get_ticks_usec(), "revision": -1}
+	var envelope := await _gizmo.release()
+	_ghost.hide_ghost()
+	if envelope == null or envelope.type != "res":
+		_pending_commit = {}
+		if envelope != null:
+			EventBus.status_message.emit(String(envelope.error.get("message", "")))
+
+
+func _await_commit(method: String, envelope: IpcEnvelope) -> void:
+	if _pending_commit.is_empty():
+		_pending_commit = {"method": method, "usec": Time.get_ticks_usec()}
+	_pending_commit["revision"] = int(envelope.result.get("revision", 0))
+	if _layer.revision() >= int(_pending_commit["revision"]):
+		_on_layer_patched(0)
+
+
+func _on_layer_patched(_changed: int) -> void:
+	if _pending_commit.is_empty() or int(_pending_commit.get("revision", -1)) < 0:
+		_sync_selection()
+		return
+	if _layer.revision() < int(_pending_commit["revision"]):
+		return
+	_last_commit_ms = float(Time.get_ticks_usec() - int(_pending_commit["usec"])) / 1000.0
+	var method := String(_pending_commit["method"])
+	_pending_commit = {}
+	commit_drawn.emit(method, _last_commit_ms)
+	_sync_selection()
+
+
+func _on_gizmo_drag_ended(_handle: StringName, envelope: IpcEnvelope) -> void:
+	if envelope != null and envelope.type == "res":
+		_await_commit("object.move", envelope)
+
+
+func _on_place_ghost(reply: Dictionary, envelope: IpcEnvelope) -> void:
+	var transforms: PackedFloat32Array = envelope.blobs.get("transforms", PackedFloat32Array())
+	if reply.get("placement") == null or transforms.is_empty():
+		_ghost.hide_ghost()
+	else:
+		_ghost.show_keyed(reply.get("mesh_keys", []), transforms, not bool(reply.get("height_available", true)))
+	_update_card()
+
+
+func _on_array_ghost(stage: StringName, reply: Dictionary, envelope: IpcEnvelope) -> void:
+	var transforms: PackedFloat32Array = envelope.blobs.get("transforms", PackedFloat32Array())
+	match stage:
+		&"snap":
+			if reply.get("placement") == null or transforms.is_empty():
+				_ghost.hide_ghost()
+			else:
+				_ghost.show_keyed(reply.get("mesh_keys", []), transforms)
+		&"array":
+			_ghost.show_groups(reply.get("groups", []), transforms)
+		_:
+			pass
+	_update_card()
+
+
+func _on_scatter_ghost(reply: Dictionary, envelope: IpcEnvelope) -> void:
+	_ghost.show_groups(reply.get("groups", []), envelope.blobs.get("transforms", PackedFloat32Array()))
+	_update_card()
+
+
+func _on_gizmo_ghost(reply: Dictionary, envelope: IpcEnvelope) -> void:
+	var transforms: PackedFloat32Array = envelope.blobs.get("transforms", PackedFloat32Array())
+	if reply.get("placement") == null or transforms.is_empty():
+		_ghost.hide_ghost()
+		return
+	_ghost.show_keyed(reply.get("mesh_keys", []), transforms, not bool(reply.get("height_available", true)))
+
+
+func _on_spacing_submitted(text: String) -> void:
+	if not _array.set_spacing_text(text):
+		EventBus.status_message.emit(tr("Type a spacing in metres, such as 60, or a table, such as 0: 45; 2000: 60."))
+	_update_card()
+
+
+func _on_tool_ended(tool: StringName) -> void:
+	if _tool == tool:
+		_tool = &""
+		_ghost.hide_ghost()
+		_card.hide_card()
+		_corner_mesh.clear_surfaces()
+		_refresh_ribbon()
+
+
+func _update_card() -> void:
+	var entry_name := String(_catalogue.entry(_chosen).get("name", ""))
+	match _tool:
+		PLACE:
+			_card.show_lines(tr("Place %s") % entry_name, _place.readout())
+		ARRAY:
+			_card.show_lines(tr("Array of %s") % entry_name, _array.readout())
+		SCATTER:
+			_card.show_lines(tr("Scatter %s") % entry_name, _scatter.readout())
+		_:
+			_card.hide_card()
+
+
+func _draw_corners() -> void:
+	_corner_mesh.clear_surfaces()
+	var corners := _scatter.corners()
+	if corners.size() < 4:
+		return
+	var h := float(Origin.base_point().z) + _pick_y
+	_corner_mesh.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
+	for index in corners.size() / 2:
+		_corner_mesh.surface_add_vertex(Origin.to_godot(corners[2 * index], corners[2 * index + 1], h))
+	_corner_mesh.surface_add_vertex(Origin.to_godot(corners[0], corners[1], h))
+	_corner_mesh.surface_end()
+
+
+func _focus_height() -> float:
+	if _main != null and _main.has_method("camera_manager"):
+		var manager: Variant = _main.call("camera_manager")
+		if manager != null:
+			return float((manager as CameraManager).focus_point().y)
+	return 0.0
+
+
+func _on_document_changed(change: Dictionary) -> void:
+	if int(change.get("revision", -1)) <= _layer.revision() and not bool(change.get("full", false)):
+		return
+	await _layer.refresh()
+
+
+func _on_project_changed(_info: Variant = null) -> void:
+	end_tool()
+	_gizmo.clear()
+	_catalogue_loaded = false
+	if Backend.state() == Backend.State.READY:
+		await refresh()
+
+
+func _on_selection_changed() -> void:
+	_sync_selection()
+
+
+## Binds the gizmo to the selected object, or clears it.
+func _sync_selection() -> void:
+	var selection := Session.selection()
+	if selection.kind() != SelectionState.KIND_OBJECT or _layer.object(selection.id()).is_empty():
+		if not _gizmo.is_dragging():
+			_gizmo.clear()
+		return
+	if _gizmo.is_dragging():
+		return
+	var transforms := _layer.transforms_of(selection.id())
+	_gizmo.bind(_layer.object(selection.id()), transforms[0] if not transforms.is_empty() else Transform3D.IDENTITY)
+	if _section != null and is_instance_valid(_section) and _section.object_id() == selection.id():
+		_show_section()
+
+
+func _on_inspector_rebuilt(kind: StringName, id: String) -> void:
+	_section = null
+	if kind != InspectorPanel.SUBJECT_OBJECT or _shell == null:
+		return
+	var content := _shell.inspector_panel().content()
+	if content == null or _layer.object(id).is_empty():
+		return
+	_section = ObjectInspectorSection.new()
+	_section.bind(func(method: String, params: Dictionary) -> IpcEnvelope:
+		_pending_commit = {"method": method, "usec": Time.get_ticks_usec(), "revision": -1}
+		var envelope: IpcEnvelope = await _request.call(method, params)
+		if envelope != null and envelope.type == "res" and envelope.result.has("revision"):
+			_await_commit(method, envelope)
+		else:
+			_pending_commit = {}
+		return envelope)
+	content.add_child(_section)
+	_show_section()
+
+
+func _show_section() -> void:
+	var object := _layer.object(Session.selection().id())
+	if object.is_empty() or _section == null:
+		return
+	var generator := {}
+	if object.get("generator") != null:
+		generator = _layer.generator(String(object["generator"]))
+	_section.show_object(object, _catalogue.entry(String(object.get("ref", ""))), generator)
+
+
+## Puts the panel where the preset wants it: docked below the Layers panel, or as a pop-over under the Library button.
+func _place_panel() -> void:
+	if _shell == null:
+		return
+	var layers := _shell.panel(UiShell.PANEL_LAYERS)
+	var floating := _shell.preset().panel_mode == UiPreset.PanelMode.FLOATING
+	var target := layers.get_parent() as Control
+	if _dock.get_parent() != target:
+		if _dock.get_parent() != null:
+			_dock.reparent(target, false)
+		else:
+			target.add_child(_dock)
+	_dock.apply_style(floating, _shell.panel_opacity(), _shell.preset().corner_radius_px)
+	_dock.visible = _panel_shown
+	if floating:
+		layers.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_KEEP_SIZE)
+		var button := _shell.ribbon().button(Ribbon.CMD_LIBRARY)
+		var at := Vector2(POPOVER_MARGIN, POPOVER_MARGIN)
+		if button != null:
+			at = button.get_global_rect().position + Vector2(0.0, button.size.y + POPOVER_MARGIN) - target.get_global_rect().position
+		var limit := target.size - POPOVER_SIZE - Vector2(POPOVER_MARGIN, POPOVER_MARGIN)
+		_dock.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		_dock.position = Vector2(clampf(at.x, POPOVER_MARGIN, maxf(limit.x, POPOVER_MARGIN)), maxf(at.y, POPOVER_MARGIN))
+		_dock.size = POPOVER_SIZE
+		return
+	if _panel_shown:
+		layers.anchor_top = 0.0
+		layers.anchor_bottom = DOCK_SPLIT
+		layers.offset_top = 0.0
+		layers.offset_bottom = 0.0
+		_dock.anchor_left = 0.0
+		_dock.anchor_right = 1.0
+		_dock.anchor_top = DOCK_SPLIT
+		_dock.anchor_bottom = 1.0
+		_dock.offset_left = 0.0
+		_dock.offset_right = 0.0
+		_dock.offset_top = 0.0
+		_dock.offset_bottom = 0.0
+	else:
+		layers.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+func _refresh_ribbon() -> void:
+	if _shell == null:
+		return
+	var ribbon := _shell.ribbon()
+	ribbon.set_checked(Ribbon.CMD_LIBRARY, _panel_shown)
+	ribbon.set_checked(Ribbon.CMD_PLACE, _tool == PLACE)
+	ribbon.set_checked(Ribbon.CMD_ARRAY, _tool == ARRAY)
+	ribbon.set_checked(Ribbon.CMD_SCATTER, _tool == SCATTER)
+	ribbon.set_checked(Ribbon.CMD_SNAP_TRACK, _snap_track)
+	ribbon.set_checked(Ribbon.CMD_SNAP_ATTACH, _snap_attach)
+	var reference := _place.height_ref if _place != null else ""
+	ribbon.relabel(Ribbon.CMD_SNAP_HEIGHT, tr("Height"), height_tip(reference))
+
+
+## The Height command's tooltip: what it does, and the reference it gives now.
+static func height_tip(reference: String) -> String:
+	return TranslationServer.translate("The height an object is placed at: the item's own, the top of rail, the formation, the ground, or the pointer's. H changes it.") \
+		+ "\n" + TranslationServer.translate("Now: %s") % PlaceTool.height_ref_text(reference)
+
+
+func _world_size() -> Vector2:
+	return Vector2(_world.size) if _world != null else Vector2.ZERO
+
+
+func _text_field_has_focus() -> bool:
+	var focus := get_viewport().gui_get_focus_owner()
+	return focus is LineEdit
+
+
+## Reads the pointer in the 3D view's own tree, as the PI handles do, and hands it to the editor.
+class _WorldInput:
+	extends Node
+
+	var _editor: LibraryEditor
+
+	func _init(editor: LibraryEditor) -> void:
+		name = "LibraryWorldInput"
+		_editor = editor
+
+	func _input(event: InputEvent) -> void:
+		if _editor.handle_world_event(event):
+			get_viewport().set_input_as_handled()

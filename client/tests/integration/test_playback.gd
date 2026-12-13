@@ -12,6 +12,8 @@ extends GdUnitTestSuite
 
 var _READY_TIMEOUT_SEC := IpcProcessSupervisor.startup_timeout_sec()
 const _POLL_STEP_SEC := 0.05
+## Integration 7: how long the second run's trainset may take to reach the session after the scene is ready.
+const _TRAINSET_TIMEOUT_SEC := 5.0
 const _COYPU_FIXTURE_RELATIVE_PATH := "../backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu"
 const _MAIN_SCENE_PATH := "res://scene/main.tscn"
 
@@ -271,7 +273,9 @@ func test_the_run_picker_rebinds_the_playback_at_zero_and_a_reload_starts_at_the
 	var controller: PlaybackController = main.playback()
 	assert_str(controller.run_table().run_id()).is_equal(String(listed[0]["run_id"]))
 	assert_bool(bar.run_picker().disabled).append_failure_message("two runs: the picker is enabled").is_false()
-	var second_trainset: Dictionary = Session.trainset(String(listed[1]["trainset_id"]))
+	var second_trainset: Dictionary = await _await_trainset(String(listed[1]["trainset_id"]))
+	if second_trainset.is_empty():
+		return
 	assert_str(bar.run_picker().get_popup().get_item_tooltip(1)).append_failure_message("the second run's tooltip names no trainset").is_equal(
 		String(second_trainset.get("name", "")).strip_edges()
 	)
@@ -412,6 +416,19 @@ func _await_count(refusals: Array[String], count: int) -> bool:
 		await get_tree().create_timer(_POLL_STEP_SEC).timeout
 		elapsed += _POLL_STEP_SEC
 	return true
+
+
+## Integration 7: the scene is ready before the second run's trainset is in the session's cache; it arrives a few frames later. Waits
+## for it at most `_TRAINSET_TIMEOUT_SEC` and fails with its id when it never arrives (an empty dictionary).
+func _await_trainset(trainset_id: String) -> Dictionary:
+	var started := Time.get_ticks_msec()
+	while Session.trainset(trainset_id) == null and Time.get_ticks_msec() - started < int(_TRAINSET_TIMEOUT_SEC * 1000.0):
+		await get_tree().process_frame
+	var found: Variant = Session.trainset(trainset_id)
+	if found == null:
+		fail("the trainset '%s' of the second run never reached the session within %.0f s" % [trainset_id, _TRAINSET_TIMEOUT_SEC])
+		return {}
+	return found as Dictionary
 
 
 ## Waits until `main`'s playback is bound to `run_id`, or the timeout passes.

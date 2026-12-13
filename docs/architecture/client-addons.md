@@ -16,6 +16,7 @@ and scene against those declarations. The composition root (`client/scene/main.t
 | `coypu_plan` | the plan view: its camera rig (`plan_view_mode.gd`) and its overlay of chainage, curve marks, scale bar and north arrow (`plan_annotations.gd`) | `coypu_core`, `coypu_viewport` |
 | `coypu_checks` | the checks (T-190): the client's copy of the results and the packs (`checks_session.gd`), the issue list (`issue_list.gd`), the Checks group of the ribbon (`checks_group.gd`), the issues in the 3D and the plan view (`issue_overlay.gd`) and the Checks row of the bands (`limit_bands.gd`) | `coypu_core`, `coypu_viewport`, `coypu_profile` |
 | `coypu_shell` | the UI: shell, ribbon, docks, presets, themes, dialogs, panels, widgets (`ui/`); user preferences (`settings/`); the icons (`assets/`) | `coypu_core`, `coypu_viewport`, `coypu_profile`, `coypu_checks` |
+| `coypu_library` | the library and placement (T-193): the catalogue filter and favourites (`library_catalogue.gd`), the library panel and its cached thumbnails, the Place, Array and Scatter tools and their preview loop, the ghost, the object layer (one MultiMesh per mesh key per tile), the object gizmo and the object Inspector section; `library_editor.gd` wires them to the ribbon's Model tab | `coypu_core`, `coypu_viewport`, `coypu_shell` |
 
 Later feature addons (alignment, sections, junctions, library and placement, and so on) follow the same rules,
 and `xr` is one more addon.

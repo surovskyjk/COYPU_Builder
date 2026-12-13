@@ -83,4 +83,5 @@ a odpověď přináší průběžné kontroly návrhu.
 
 ---
 
-Předchozí: [Souběžné koleje](16-parallel-tracks.md) · [Obsah](index.md)
+Předchozí: [Souběžné koleje](16-parallel-tracks.md) · [Obsah](index.md) · Další: [Knihovna a umísťování
+objektů](18-library-and-placement.md)

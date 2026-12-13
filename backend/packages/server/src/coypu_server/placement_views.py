@@ -10,7 +10,8 @@ per key, in the item's frame (`object.mesh`).
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from dataclasses import replace
 from typing import Any
 
 import msgspec
@@ -24,6 +25,7 @@ from coypu_design.placement.pose import as_matrix
 from coypu_document.design_tables import DesignRow
 from coypu_document.placement_rows import GeneratorRecord, ObjectRecord
 from coypu_kernel.crs import BasePoint
+from coypu_model.anchor import LrsAnchor, Placement, WorldAnchor
 from coypu_params.units import LENGTH
 from coypu_protocol import messages as wire
 from coypu_protocol.messages import ErrorCode
@@ -33,6 +35,7 @@ from coypu_server import placement_commands as commands_
 from coypu_server.context import tile_of
 from coypu_server.errors import ProtocolError
 from coypu_server.placement_scene import (
+    GODOT_AXES,
     Library,
     attach_targets,
     generators_of,
@@ -90,11 +93,13 @@ def entry_dto(library: Library, sha: str, definition: Definitions, source: str) 
         wire.ParameterDTO(item.name, float(item.default), _dimension(item.text, item.dimension), item.text)
         for item in definition.parameters
     )
-    points = (
-        tuple(sorted(definition.attach_points))
-        if isinstance(definition, Item)
-        else tuple(sorted(library.flattened(sha, library.placeable(sha).refs, {}).attach_points))
-    )
+    flat = library.flattened(sha, library.placeable(sha).refs, {})
+    named = definition.attach_points if isinstance(definition, Item) else flat.attach_points
+    points = tuple(sorted(named))
+    shown = instance_matrices(flat, np.eye(4))
+    rotation = GODOT_AXES @ shown[:, :3, :3]
+    translation = shown[:, :3, 3] @ GODOT_AXES.T
+    rows = np.concatenate([rotation, translation[:, :, None]], axis=2).reshape(-1, 12).astype(np.float32)
     return wire.CatalogueEntryDTO(
         name=definition.name,
         definition="item" if isinstance(definition, Item) else "assembly",
@@ -110,6 +115,8 @@ def entry_dto(library: Library, sha: str, definition: Definitions, source: str) 
         parameters=parameters,
         attach_points=points,
         description=definition.description,
+        mesh_keys=tuple(mesh_keys(library.project, flat)),
+        instance_transforms=tuple(tuple(float(value) for value in row) for row in rows),
     )
 
 
@@ -294,6 +301,24 @@ def preview_height_ref(project: ProjectState, req: wire.ObjectPreviewParams) -> 
     return root.height_ref
 
 
+def adjusted(placement: Placement, req: wire.ObjectPreviewParams) -> Placement:
+    """A snapped placement turned by the request's `heading`, and on a track with the station, offset and
+    height the request keeps (T-193's gizmo handles)."""
+    for value in (req.heading, req.keep_s, req.keep_y, req.keep_z):
+        if value is not None and not math.isfinite(value):
+            raise ProtocolError(ErrorCode.BAD_PARAMS, "heading and the kept values must be finite")
+    if isinstance(placement, WorldAnchor):
+        return replace(placement, yaw=placement.yaw + float(req.heading))
+    assert isinstance(placement, LrsAnchor)
+    return LrsAnchor(
+        placement.alignment_id,
+        placement.s if req.keep_s is None else float(req.keep_s),
+        placement.y if req.keep_y is None else float(req.keep_y),
+        placement.z if req.keep_z is None else float(req.keep_z),
+        placement.heading_offset + float(req.heading),
+    )
+
+
 def preview_work(
     project: ProjectState, req: wire.ObjectPreviewParams, ground: Ground | None
 ) -> HandlerResult:
@@ -329,14 +354,15 @@ def preview_work(
         raise refusal(exc) from None
     keys: tuple[str, ...] = ()
     rows = np.zeros((0, 12), dtype="<f4")
-    if snapped.placement is not None:
-        world, ok = poses(project, [(snapped.placement, root.follows)])
+    placement = None if snapped.placement is None else adjusted(snapped.placement, req)
+    if placement is not None:
+        world, ok = poses(project, [(placement, root.follows)])
         if ok[0]:
             keys = tuple(mesh_keys(project, flat))
             rows = godot_rows(instance_matrices(flat, world[0]), base_of(project))
     reply = wire.ObjectPreviewResult(
         seq=req.seq,
-        placement=None if snapped.placement is None else commands_.placement_dto(snapped.placement),
+        placement=None if placement is None else commands_.placement_dto(placement),
         snap_kind=snapped.kind,
         height_ref=snapped.height_ref,
         height_available=snapped.height_available,
@@ -347,5 +373,41 @@ def preview_work(
         y=snapped.y,
         target=snapped.target,
         mesh_keys=keys,
+    )
+    return msgspec.to_builtins(reply), {"transforms": rows}
+
+
+# --- generator.preview --------------------------------------------------------------------------------------
+
+
+def generator_preview_work(
+    project: ProjectState, req: wire.GeneratorPreviewParams, heights: Sequence[float]
+) -> HandlerResult:
+    """The instances `generator.create` would make for the same inputs, grouped by mesh key in slot order.
+    Nothing is changed (T-193)."""
+    prepared = commands_.prepare_generator(project, req.kind, req.ref, req.spec, req.parameters, heights)
+    placeable = prepared.placeable
+    flat = Library(project).flattened(placeable.sha256, placeable.refs, dict(prepared.parameters))
+    world, ok = poses(project, [(slot.placement, flat.root.follows) for slot in prepared.slots])
+    keys = mesh_keys(project, flat)
+    by_key: dict[str, tuple[list[str], list[np.ndarray]]] = {}
+    for index, slot in enumerate(prepared.slots):
+        if not ok[index]:
+            continue
+        for key, matrix in zip(keys, instance_matrices(flat, world[index]), strict=True):
+            held_slots, held = by_key.setdefault(key, ([], []))
+            held_slots.append(slot.key)
+            held.append(matrix)
+    groups: list[wire.SlotGroupDTO] = []
+    stacked: list[np.ndarray] = []
+    first = 0
+    for key in sorted(by_key):
+        held_slots, held = by_key[key]
+        groups.append(wire.SlotGroupDTO(mesh_key=key, first=first, count=len(held), slots=tuple(held_slots)))
+        stacked.extend(held)
+        first += len(held)
+    rows = godot_rows(np.stack(stacked), base_of(project)) if stacked else np.zeros((0, 12), dtype="<f4")
+    reply = wire.GeneratorPreviewResult(
+        seq=req.seq, slots=tuple(slot.key for slot in prepared.slots), groups=tuple(groups)
     )
     return msgspec.to_builtins(reply), {"transforms": rows}

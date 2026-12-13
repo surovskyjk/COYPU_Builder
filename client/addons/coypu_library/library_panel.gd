@@ -1,0 +1,298 @@
+class_name LibraryPanel
+extends VBoxContainer
+## The library browser (T-193, contract: the library panel): a search field, the kind and mode filters, Favourites only, and the
+## entries as rows. A row shows the entry's thumbnail and name, its licence, and a star that marks it as a favourite; favourites
+## come first. Choosing a row picks the item the placement tools place; a double click starts the Place tool with it. The panel is
+## the body of a dock panel in the Engineering preset and of a pop-over in the Sandbox one; [LibraryEditor] moves it.
+
+## A row was chosen: the item the tools place.
+signal entry_chosen(sha256: String)
+## A row was double-clicked: place it.
+signal entry_activated(sha256: String)
+
+const STAR_BUTTON := 1
+const THUMB_PX := 40
+
+var _catalogue: LibraryCatalogue
+var _thumbnails: LibraryThumbnails
+var _search := LineEdit.new()
+var _kind := OptionButton.new()
+var _mode := OptionButton.new()
+var _favourites := CheckBox.new()
+var _tree := Tree.new()
+var _empty := Label.new()
+var _rows: Array[String] = []
+var _chosen := ""
+
+
+func _init() -> void:
+	name = "LibraryPanel"
+	size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_search.name = "Search"
+	_search.placeholder_text = tr("Search the library")
+	_search.clear_button_enabled = true
+	_search.text_changed.connect(_on_search_changed)
+	add_child(_search)
+	var filters := HBoxContainer.new()
+	filters.name = "Filters"
+	_kind.name = "Kind"
+	_kind.tooltip_text = tr("Show one kind of item")
+	_kind.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_kind.fit_to_longest_item = false
+	_kind.item_selected.connect(_on_kind_selected)
+	_mode.name = "Mode"
+	_mode.tooltip_text = tr("Show the items of one mode")
+	_mode.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_mode.fit_to_longest_item = false
+	_mode.item_selected.connect(_on_mode_selected)
+	filters.add_child(_kind)
+	filters.add_child(_mode)
+	add_child(filters)
+	_favourites.name = "FavouritesOnly"
+	_favourites.text = tr("Favourites only")
+	_favourites.toggled.connect(_on_favourites_toggled)
+	add_child(_favourites)
+	_tree.name = "Entries"
+	_tree.columns = 2
+	_tree.hide_root = true
+	_tree.select_mode = Tree.SELECT_ROW
+	_tree.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_tree.custom_minimum_size = Vector2(0.0, 160.0)
+	_tree.set_column_expand(0, true)
+	_tree.set_column_expand(1, false)
+	_tree.set_column_custom_minimum_width(1, 96)
+	_tree.item_selected.connect(_on_item_selected)
+	_tree.item_activated.connect(_on_item_activated)
+	_tree.button_clicked.connect(_on_button_clicked)
+	add_child(_tree)
+	_empty.name = "Empty"
+	_empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_empty.visible = false
+	add_child(_empty)
+
+
+func bind(catalogue: LibraryCatalogue, thumbnails: LibraryThumbnails = null) -> void:
+	if _catalogue != null and _catalogue.changed.is_connected(rebuild):
+		_catalogue.changed.disconnect(rebuild)
+	_catalogue = catalogue
+	_thumbnails = thumbnails
+	_catalogue.changed.connect(rebuild)
+	rebuild()
+
+
+func catalogue() -> LibraryCatalogue:
+	return _catalogue
+
+
+func search_field() -> LineEdit:
+	return _search
+
+
+func kind_option() -> OptionButton:
+	return _kind
+
+
+func mode_option() -> OptionButton:
+	return _mode
+
+
+func favourites_check() -> CheckBox:
+	return _favourites
+
+
+func tree() -> Tree:
+	return _tree
+
+
+## The SHA-256 of each row, top to bottom.
+func rows() -> Array[String]:
+	return _rows.duplicate()
+
+
+## The row of `sha256`, or null.
+func row(sha256: String) -> TreeItem:
+	var root := _tree.get_root()
+	if root == null:
+		return null
+	for item in root.get_children():
+		if String(item.get_metadata(0)) == sha256:
+			return item
+	return null
+
+
+func chosen() -> String:
+	return _chosen
+
+
+## Chooses the row of `sha256` as a click would.
+func choose(sha256: String) -> void:
+	var item := row(sha256)
+	if item != null:
+		item.select(0)
+	_chosen = sha256
+	entry_chosen.emit(sha256)
+
+
+## Marks or unmarks the row's entry as a favourite, as its star does.
+func toggle_favourite(sha256: String) -> void:
+	_catalogue.set_favourite(sha256, not _catalogue.is_favourite(sha256))
+
+
+## Rebuilds the filters' lists and the rows from the catalogue.
+func rebuild() -> void:
+	if _catalogue == null:
+		return
+	_fill_option(_kind, tr("All kinds"), _catalogue.kinds(), _catalogue.kind(), Callable(self, "_kind_title"))
+	_fill_option(_mode, tr("All modes"), _catalogue.modes(), _catalogue.mode(), Callable(self, "_mode_title"))
+	_favourites.set_pressed_no_signal(_catalogue.favourites_only())
+	if _search.text != _catalogue.search():
+		_search.text = _catalogue.search()
+	_tree.clear()
+	_rows.clear()
+	var root := _tree.create_item()
+	for entry: Dictionary in _catalogue.filtered():
+		var sha := String(entry.get("sha256", ""))
+		var item := _tree.create_item(root)
+		item.set_metadata(0, sha)
+		item.set_text(0, String(entry.get("name", "")))
+		item.set_text(1, String(entry.get("licence", "")))
+		item.set_custom_color(1, get_theme_color(&"font_placeholder_color", &"LineEdit"))
+		item.set_tooltip_text(0, _tooltip(entry))
+		item.set_tooltip_text(1, _tooltip(entry))
+		var favourite := _catalogue.is_favourite(sha)
+		item.add_button(1, _star_icon(favourite), STAR_BUTTON, false,
+			tr("Remove from the favourites") if favourite else tr("Add to the favourites"))
+		item.set_icon_max_width(0, THUMB_PX)
+		if _thumbnails != null:
+			var texture := _thumbnails.cached(entry)
+			if texture != null:
+				item.set_icon(0, texture)
+			else:
+				_load_thumbnail(sha, entry)
+		if sha == _chosen:
+			item.select(0)
+		_rows.append(sha)
+	_empty.visible = _rows.is_empty()
+	_empty.text = tr("No item matches the search and the filters.") if not _catalogue.entries().is_empty() else tr("The library is empty.")
+
+
+## The licence text a row shows for `sha256`.
+func licence_text(sha256: String) -> String:
+	var item := row(sha256)
+	return item.get_text(1) if item != null else ""
+
+
+func is_star_on(sha256: String) -> bool:
+	var item := row(sha256)
+	return item != null and item.get_button_tooltip_text(1, 0) == tr("Remove from the favourites")
+
+
+func _tooltip(entry: Dictionary) -> String:
+	var lines := PackedStringArray([String(entry.get("name", ""))])
+	if not String(entry.get("description", "")).is_empty():
+		lines.append(String(entry.get("description", "")))
+	lines.append(tr("Kind: %s") % _kind_title(String(entry.get("kind", ""))))
+	lines.append(tr("Licence: %s") % String(entry.get("licence", "")))
+	if not String(entry.get("attribution", "")).is_empty():
+		lines.append(tr("Attribution: %s") % String(entry.get("attribution", "")))
+	return "\n".join(lines)
+
+
+func _load_thumbnail(sha: String, entry: Dictionary) -> void:
+	var texture := await _thumbnails.thumbnail(entry)
+	if texture == null or not is_instance_valid(self):
+		return
+	var item := row(sha)
+	if item != null:
+		item.set_icon(0, texture)
+
+
+func _star_icon(on: bool) -> Texture2D:
+	var image := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+	image.fill(Color(0, 0, 0, 0))
+	var colour := Color(1.0, 0.8, 0.25) if on else Color(0.6, 0.62, 0.66)
+	# A five-pointed star drawn into the image, filled when on.
+	var points := PackedVector2Array()
+	for corner in 10:
+		var radius := 7.5 if corner % 2 == 0 else 3.2
+		var angle := -PI / 2.0 + corner * PI / 5.0
+		points.append(Vector2(8.0, 8.3) + Vector2(cos(angle), sin(angle)) * radius)
+	for y in 16:
+		for x in 16:
+			var at := Vector2(x + 0.5, y + 0.5)
+			var inside := Geometry2D.is_point_in_polygon(at, points)
+			var edge := false
+			if not inside:
+				continue
+			if not on:
+				for offset: Vector2 in [Vector2(1.2, 0), Vector2(-1.2, 0), Vector2(0, 1.2), Vector2(0, -1.2)]:
+					if not Geometry2D.is_point_in_polygon(at + offset, points):
+						edge = true
+				if not edge:
+					continue
+			image.set_pixel(x, y, colour)
+	return ImageTexture.create_from_image(image)
+
+
+func _fill_option(option: OptionButton, all_text: String, values: PackedStringArray, current: String, title: Callable) -> void:
+	option.clear()
+	option.add_item(all_text)
+	option.set_item_metadata(0, "")
+	for value in values:
+		option.add_item(String(title.call(value)))
+		option.set_item_metadata(option.item_count - 1, value)
+	var at := values.find(current)
+	option.select(at + 1 if at >= 0 else 0)
+
+
+func _kind_title(kind: String) -> String:
+	var titles := LayersPanel.object_kind_titles()
+	return String(titles.get(kind, kind.capitalize()))
+
+
+func _mode_title(mode: String) -> String:
+	match mode:
+		"heavy_rail":
+			return tr("Heavy rail")
+		"light_rail_tram":
+			return tr("Tram")
+		"trolleybus":
+			return tr("Trolleybus")
+		"road_service":
+			return tr("Service road")
+	return mode.capitalize()
+
+
+func _on_search_changed(text: String) -> void:
+	_catalogue.set_search(text)
+
+
+func _on_kind_selected(index: int) -> void:
+	_catalogue.set_kind(String(_kind.get_item_metadata(index)))
+
+
+func _on_mode_selected(index: int) -> void:
+	_catalogue.set_mode(String(_mode.get_item_metadata(index)))
+
+
+func _on_favourites_toggled(on: bool) -> void:
+	_catalogue.set_favourites_only(on)
+
+
+func _on_item_selected() -> void:
+	var item := _tree.get_selected()
+	if item == null:
+		return
+	_chosen = String(item.get_metadata(0))
+	entry_chosen.emit(_chosen)
+
+
+func _on_item_activated() -> void:
+	var item := _tree.get_selected()
+	if item != null:
+		entry_activated.emit(String(item.get_metadata(0)))
+
+
+func _on_button_clicked(item: TreeItem, _column: int, id: int, _mouse_button: int) -> void:
+	if id == STAR_BUTTON:
+		toggle_favourite(String(item.get_metadata(0)))

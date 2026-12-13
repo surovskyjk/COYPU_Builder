@@ -18,6 +18,17 @@ func define(layer_id: String, name: String, visible: bool = true, opacity: float
 	layer_changed.emit(layer_id)
 
 
+
+## Forgets `layer_id`, for a layer whose owner goes (T-193: the placed objects' layers leave with the Library editor). An unknown id
+## changes nothing.
+func undefine(layer_id: String) -> void:
+	if not _layers.has(layer_id):
+		return
+	_layers.erase(layer_id)
+	_order.erase(layer_id)
+	layer_changed.emit(layer_id)
+
+
 func is_visible(layer_id: String) -> bool:
 	var entry: Dictionary = _layers.get(layer_id, {})
 	return entry.get("visible", true)
