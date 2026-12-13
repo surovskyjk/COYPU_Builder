@@ -74,6 +74,8 @@ COYPU. It does not change those files. Its own project file is `.coypub` (see
     level crossing by rule, its ghost, the swept platform, the rule's section in the Inspector
 21. [Junctions](21-junctions.md) — junction families and importing them, placing turnouts, crossovers,
     diamonds and slips, the Inspector, flagged junctions, the plan view's symbols, validating the topology
+22. [Sections and earthworks](22-sections-and-earthworks.md) — section regions, section parameters and the section
+    file, building the corridor, a stale corridor, the cross-section panel, the Volumes row
 
 ---
 

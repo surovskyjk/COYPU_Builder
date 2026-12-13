@@ -1,0 +1,118 @@
+# 22. Sections and earthworks
+
+[Česky](../cs/22-sections-and-earthworks.md) · [Contents](index.md)
+
+A **section** describes a track's cross-section: the rails, the ballast, the formation, the cess, and how
+the slopes run down or up to the ground. A design gets its sections by **regions**: each region is a station
+range with one section. From the regions and the terrain Builder builds the **corridor**: a cross-section at
+every metre, the surfaces between them in the 3D view, and the cut and fill volumes.
+
+Builder ships synthetic example sections for heavy rail, trams and trolleybuses. Their dimensions are round
+example values, not taken from any standard or rule book; set them to your own rules before you rely on the
+volumes.
+
+The commands are in the **Sections** group of the ribbon's **Construct** tab:
+
+| Command | Does |
+|---|---|
+| **Build corridor** | Builds the corridor of the selected design. Press it again while it runs to stop the build |
+| **Cross-section** | Shows or hides the cross-section panel |
+
+## Section regions
+
+Select a design (on the Layers panel or in the view) and look in the **Inspector**: under the design's rows
+the **Section regions** list each region with its stations, its section, the track each of its roles follows,
+and its **Transition** length.
+
+- **Add region** adds a region after the last one, to the end of the design; on a design with none, one over
+  the whole design.
+- **Split at cursor** splits a region in two at the shared cursor's station. Put the cursor there first: hover
+  the profile, or step the cross-section to the station.
+- **Merge with next** joins a region and the next one; the first region's section covers both.
+- **Delete** removes a region.
+- The section list chooses the region's section. A double-track section has the role **Other track**: choose
+  one of the design's parallel tracks there (see [Parallel tracks](16-parallel-tracks.md)), and the second
+  track's ballast and formation follow it, at its own spacing, level and cant.
+- **Transition** blends the section before into this one over that many metres at the region's start, so a
+  wider formation does not start with a step.
+
+Each change is one entry in the history: **Ctrl+Z** undoes it.
+
+## Section parameters
+
+Click a region's stations to show its section's **parameters** below the list: each with its expression as the
+file holds it (a number with its unit, or a formula of other parameters), and the value Builder computed from
+it, with its unit.
+
+Change an expression and press **Enter**: Builder rewrites only that line of the section file and keeps every
+other line, comments included. When the new value cannot be used, for example a length without a unit, a
+unit that does not match, or two parameters that depend on each other, the field shows why with the line and
+column of the file, and the old value stays.
+
+**Edit as text…** opens the whole section file with line numbers: its components, links, daylight and slope
+rules. **Save** checks the file first. When it cannot be read, the list under the editor shows each problem as
+`line:column` with its reason; click one to put the cursor there. Nothing changes until a save is accepted.
+The form and the text edit the same file, and each save is one history entry.
+
+The example sections are read-only. **Duplicate to edit** copies the section into the project under a new
+name and points this design's regions at the copy, which you can then change.
+
+## Building the corridor
+
+Select the design and click **Build corridor**. The status line shows how many cross-sections are done; press
+the command again (it reads **Stop building** while it runs) to stop. A stopped build changes nothing: the
+corridor you had before stays as it was.
+
+When the build is done:
+
+- the 3D view shows the corridor's surfaces: the finished ground and the slopes. The **Corridor** group on the
+  Layers panel lists one layer per surface; turn on **Formation** to see the formation under the ballast;
+- inside a bridge or a tunnel there are no earthworks, so the surfaces stop at the structure (see
+  [Structures](19-structures.md));
+- the profile's bands gain a **Volumes** row (see below).
+
+### A stale corridor
+
+After you edit the design, its sections, a parallel track it follows, a structure on it, or the terrain, the
+corridor is **stale**: it no longer matches the design. The surfaces turn grey and see-through, and the
+**Corridor** group on the Layers panel shows a warning sign. Click **Build corridor** to build it again. Builder
+then computes again only the cross-sections the edit changed, and the 3D view fetches only the surface pieces
+around them, so a rebuild after a small edit is quick.
+
+To rebuild at once after every edit, tick **Auto rebuild** in the cross-section panel. It is off by default.
+
+## The cross-section panel
+
+**Cross-section** opens the panel under the Inspector (in the Sandbox style, as a card beside the
+Inspector). It shows the cross-section of the selected design at the shared cursor's station: move the pointer
+along the profile, or along the track in the 3D or plan view, and the panel follows.
+
+- The ground is brown, each surface has its colour, and the points are dots. Hold the pointer over a point to
+  see its code.
+- Each track's plane is a dashed blue line through its rail heads: in a canted curve both planes are tilted.
+- The spacing to the other track is a dimension above the section.
+- The red diamonds are the **daylight** points, where the slopes meet the ground.
+- The footer gives the cut and fill areas, the region, the track plane's tilt and, inside a transition, how
+  far the transition has gone. Inside a structure it says there are no earthworks.
+
+The mouse wheel steps the station by the corridor's spacing (1 m); **Shift**+wheel steps 100 m. The scale stays
+the same from one station to the next, so you can compare them; **Fit** fits the section into the panel again.
+
+Without a corridor the panel says so and offers **Build corridor**.
+
+## The Volumes row
+
+The bands under the profile (see [The profile editor and the plan view](15-profile-and-plan-view.md)) end with
+**Volumes**: for every 100 m of the corridor a bar of cut (orange, above the line) and a bar of fill (blue,
+below it). The bars are scaled to the largest bar in the stretch shown, so they fill the row wherever you look;
+the row says what a full bar stands for ("Bars to … m³"). The line is the **mass haul**: the cut less the fill
+from the start of the corridor, on one scale for the whole corridor, labelled with its value at the right edge
+of the stretch shown. Under them, the first line gives the corridor's total cut, fill and balance, and the
+second the revision it was built at, marked "(stale)" when the corridor is stale. Text that does not fit a
+narrow window is left out, never cut off.
+
+A range with no earthworks, such as a bridge, has no bars.
+
+---
+
+Previous: [Junctions](21-junctions.md) · [Contents](index.md)

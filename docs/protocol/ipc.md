@@ -2324,6 +2324,7 @@ A design with its derived values: each PI's position, deflection, tangent length
 | `generated` | `GeneratedDTO | None` | `None` |
 | `continues` | `ContinuesDTO | None` | `None` |
 | `line_speed_kmh` | `float | None` | `None` |
+| `section_regions` | `tuple[SectionRegionDTO, ...]` | `()` |
 
 **Blobs**
 
@@ -2649,6 +2650,108 @@ Set a design's section regions, replacing its own: each names a section by the S
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
 
+### `section.get_text`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+A section's file as the project holds it, the built-in and the user's own included, with its parameters: each as typed, its value in SI units and its unit. `read_only` marks a section that is edited only as a copy (`section.duplicate`). Read-only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `section_ref` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `section_ref` | `str` | required |
+| `name` | `str` | required |
+| `title` | `str` | required |
+| `mode` | `str` | required |
+| `source` | `str` | required |
+| `read_only` | `bool` | required |
+| `text` | `str` | required |
+| `parameters` | `tuple[SectionParameterDTO, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
+
+### `section.update_parameters`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Set parameters of a section the project holds, as the form does: only their lines of the file change, and its comments and layout stay. The new text replaces the old in every region that names it. Refused, with the sentence and its line and column, for a unit error, a cycle or anything a section file may not hold; a refusal changes nothing. Undoable.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `section_ref` | `str` | required |
+| `values` | `dict[str, str]` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `section_ref` | `str` | required |
+| `previous_ref` | `str` | required |
+| `revision` | `int` | required |
+| `designs` | `tuple[str, ...]` | required |
+| `text` | `str` | required |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `section.replace_text`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Replace the text of a section the project holds, as the text editor does: the text is checked as a section file first, and replaces the old in every region that names it. Refused, with the sentence and its line and column, when it does not load; a refusal changes nothing. Undoable.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `section_ref` | `str` | required |
+| `text` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `section_ref` | `str` | required |
+| `previous_ref` | `str` | required |
+| `revision` | `int` | required |
+| `designs` | `tuple[str, ...]` | required |
+| `text` | `str` | required |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `section.duplicate`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Copy a section into the project under a new name, `<name>_copy`, so that a built-in section can be edited: with `design_id`, that design's regions name the copy. Undoable.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `section_ref` | `str` | required |
+| `design_id` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `section_ref` | `str` | required |
+| `previous_ref` | `str` | required |
+| `revision` | `int` | required |
+| `designs` | `tuple[str, ...]` | required |
+| `text` | `str` | required |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
 ### `corridor.build`
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
@@ -2681,6 +2784,7 @@ Sweep a design's sections along it: a section at every round displayed chainage 
 | `volumes` | `CorridorVolumesDTO` | required |
 | `terrain_revision` | `int` | required |
 | `started_revision` | `int` | `0` |
+| `changed_chunks` | `tuple[int, ...] | None` | `None` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`, `E_CANCELLED`, `E_DEADLINE`
 
@@ -2734,7 +2838,7 @@ One cross-section of a design at a station, evaluated now on the current design 
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
-The mesh chunks of one surface of the built corridor, tile-local float32 in Godot axes, like `alignment.track_mesh`. `stale` says the corridor no longer matches the document. Read-only.
+The mesh chunks of one surface of the built corridor, tile-local float32 in Godot axes, like `alignment.track_mesh`. `stale` says the corridor no longer matches the document. A reply over the frame limit (15 MiB) is refused with `E_BAD_PARAMS` before it is encoded; without `chunk_index` the message says to ask a chunk at a time. Read-only.
 
 **Params**
 
@@ -2761,13 +2865,14 @@ The mesh chunks of one surface of the built corridor, tile-local float32 in Godo
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
-The cut, fill and topsoil volumes of the built corridor, per region and in total. `stale` says the corridor no longer matches the document. Read-only.
+The cut, fill and topsoil volumes of the built corridor, per region, in total and in bins of `bin_m` metres with the running mass haul. `stale` says the corridor no longer matches the document. Read-only.
 
 **Params**
 
 | Field | Type | Default |
 |---|---|---|
 | `design_id` | `str` | required |
+| `bin_m` | `float` | `100.0` |
 
 **Result**
 
@@ -2780,8 +2885,10 @@ The cut, fill and topsoil volumes of the built corridor, per region and in total
 | `station_start` | `float` | required |
 | `station_end` | `float` | required |
 | `volumes` | `CorridorVolumesDTO` | required |
+| `bin_m` | `float` | `100.0` |
+| `bins` | `tuple[VolumeBinDTO, ...]` | `()` |
 
-**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
 
 ### `catalogue.list`
 

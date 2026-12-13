@@ -45,6 +45,7 @@ const DIAGNOSTIC_LIMIT_KEYS: Array[String] = ["cant_mm", "min_radius_m", "gradie
 const OVERPASS_SECTION := "overpass"
 const LIBRARY_SECTION := "library"
 const JUNCTIONS_SECTION := "junctions"
+const CORRIDOR_SECTION := "corridor"
 const FAVOURITES_MAX := 256
 const _FAVOURITE_KEY_PREFIX := "favourite_"
 const OVERPASS_DEFAULT_ENDPOINT := "https://overpass-api.de/api/interpreter"
@@ -71,6 +72,7 @@ var _limits := default_diagnostics_limits()  # T-144 C: mode -> {cant_mm, min_ra
 var _overpass_endpoint := OVERPASS_DEFAULT_ENDPOINT  # T-154 C: the Overpass server the OSM provider queries
 var _favourites := PackedStringArray()  # T-193: the library's favourite entries, by SHA-256
 var _junction_family := ""  # T-188: the junction family chosen last, by SHA-256
+var _corridor_auto_rebuild := false  # T-180: a stale corridor is built again at once
 
 
 ## The Diagnostics limits every mode starts with (T-144 C, the user's values of 2026-12-03). A user's saved values still win.
@@ -393,6 +395,19 @@ func set_junction_family(key: String) -> void:
 	changed.emit()
 
 
+## Whether a stale corridor is built again at once (T-180); off by default, so a rebuild is on demand.
+func corridor_auto_rebuild() -> bool:
+	return _corridor_auto_rebuild
+
+
+## Emits [signal changed] only on a real change. The caller saves.
+func set_corridor_auto_rebuild(on: bool) -> void:
+	if on == _corridor_auto_rebuild:
+		return
+	_corridor_auto_rebuild = on
+	changed.emit()
+
+
 ## Writes the file. False when memory-only or when the write fails (the caller may carry on: a preference
 ## that cannot be stored is not worth interrupting the user for).
 func save() -> bool:
@@ -419,6 +434,7 @@ func save() -> bool:
 		config.set_value(LIBRARY_SECTION, "%s%d" % [_FAVOURITE_KEY_PREFIX, index], _favourites[index])
 	if not _junction_family.is_empty():
 		config.set_value(JUNCTIONS_SECTION, "family", _junction_family)
+	config.set_value(CORRIDOR_SECTION, "auto_rebuild", _corridor_auto_rebuild)
 	var err := config.save(_path)
 	if err != OK:
 		push_warning("UserSettings: could not write %s (%s)" % [_path, error_string(err)])
@@ -461,6 +477,10 @@ func _load() -> void:
 			continue
 		if section == LIBRARY_SECTION:
 			_load_library(key, value)
+			continue
+		if section == CORRIDOR_SECTION:
+			if key == "auto_rebuild" and (value == "true" or value == "false"):
+				_corridor_auto_rebuild = value == "true"
 			continue
 		if section == JUNCTIONS_SECTION:
 			if key == "family" and is_favourite_key(_unquoted(value)):

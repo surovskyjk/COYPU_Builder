@@ -536,6 +536,7 @@ READ_SCOPE_ALLOWED = frozenset(
         "stage.list",
         "template.list",
         "section.list",  # T-179: the reads, and a build, which keeps a result and changes no document state
+        "section.get_text",  # T-180: a section's text and its parameters
         "corridor.build",
         "corridor.section",
         "corridor.surface_mesh",

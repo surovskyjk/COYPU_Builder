@@ -1,0 +1,544 @@
+class_name CrossSectionView
+extends VBoxContainer
+## The cross-section view (T-180, contract 1): the body of the "Cross-section" dock panel. It shows `corridor.section` of the design at the
+## shared cursor's station ([signal EventBus.station_hovered]): the ground, the components' links coloured by their link code, each point's
+## code under the pointer, the daylight points, each track's plane through its rail heads (so a canted track shows tilted) and the track
+## spacing to each target as a dimension. The footer names the station, the region's section and the section's cut and fill areas.
+##
+## Everything drawn is a value of the reply: offsets and heights the backend computed. The view's only arithmetic is the drawing's: an
+## offset and a height to a pixel at the view's scale, a text's width, and the nearest drawn point to the pointer.
+##
+## The wheel steps the station by the corridor's spacing, Shift+wheel by 100 m, and the new station goes to the shared cursor. The scale
+## stays as it is from one station to the next; "Fit" fits the section into the view again. Without a built corridor the view says so and
+## offers "Build corridor".
+##
+## Fetching is coalesced: one request is in flight at a time, and when it answers the newest station asked for is fetched next, so the
+## view never shows an older station after a newer one. Each request carries a sequence number, `max(previous + 1, Time.get_ticks_usec())`;
+## an answer whose number is not the newest is dropped.
+##
+## [param request] is a Callable `(method, params) -> IpcEnvelope` (a coroutine): `Backend.request` in the application.
+
+## "Build corridor" was pressed.
+signal build_requested()
+## The wheel moved the station: the controller sends it to the shared cursor.
+signal station_stepped(station: float)
+## A section was shown: its station and its reply.
+signal section_shown(station: float)
+
+const CURSOR_SOURCE := &"cross_section"
+const STEP_SHIFT_M := 100.0
+const FIT_MARGIN := 0.12
+const MIN_SCALE := 0.5
+const MAX_SCALE := 400.0
+const HOVER_PX := 10.0
+const POINT_PX := 2.5
+const DAYLIGHT_PX := 5.0
+const PLANE_EXTEND := 0.35
+const DIMENSION_RISE_PX := 26.0
+const TICK_PX := 5.0
+const FLAG_NO_GROUND := 1
+const FLAG_STRUCTURE := 32
+const COLOURS := {
+	"ground": Color(0.45, 0.32, 0.18),
+	"point": Color(0.12, 0.13, 0.16),
+	"daylight": Color(0.70, 0.14, 0.09),
+	"plane": Color(0.16, 0.42, 0.75),
+	"dimension": Color(0.3569, 0.4039, 0.451),
+	"top": Color(0.33, 0.45, 0.22),
+	"slope": Color(0.58, 0.40, 0.20),
+	"formation": Color(0.80, 0.60, 0.20),
+	"berm": Color(0.55, 0.50, 0.25),
+	"ditch": Color(0.20, 0.45, 0.65),
+	"other": Color(0.35, 0.35, 0.40),
+}
+
+var _request := Callable()
+var _design_id := ""
+var _built := false
+var _spacing_m := 1.0
+var _station := NAN
+var _wanted := NAN
+var _seq := 0
+var _in_flight := false
+var _fetches := 0
+var _dropped := 0
+var _section: Dictionary = {}
+var _section_seq := 0
+var _scale := 0.0
+var _centre := Vector2.ZERO  # offset, height above the section's datum
+var _hover := -1
+var _drawn_points := PackedVector2Array()
+var _drawn_planes: Array[PackedVector2Array] = []
+var _drawn_dimensions: Array[Dictionary] = []
+
+var _header: HBoxContainer
+var _title: Label
+var _fit: Button
+var _auto: CheckBox
+var _canvas: Control
+var _footer: Label
+var _empty: VBoxContainer
+var _empty_text: Label
+var _build: Button
+
+
+func _init() -> void:
+	name = "CrossSectionView"
+	size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_theme_constant_override(&"separation", 4)
+	_header = HBoxContainer.new()
+	_header.name = "Header"
+	add_child(_header)
+	_title = Label.new()
+	_title.name = "Station"
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title.clip_text = true
+	_header.add_child(_title)
+	_auto = CheckBox.new()
+	_auto.name = "AutoRebuild"
+	_auto.text = tr("Auto rebuild")
+	_auto.tooltip_text = tr("Build the corridor again as soon as an edit makes it stale. Off: build it with Build corridor.")
+	_header.add_child(_auto)
+	_fit = Button.new()
+	_fit.name = "Fit"
+	_fit.text = tr("Fit")
+	_fit.tooltip_text = tr("Fit the cross-section into the view. The scale then stays as it is from one station to the next.")
+	_fit.pressed.connect(fit)
+	_header.add_child(_fit)
+	_canvas = Control.new()
+	_canvas.name = "Canvas"
+	_canvas.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_canvas.custom_minimum_size = Vector2(0.0, 160.0)
+	_canvas.clip_contents = true
+	_canvas.mouse_filter = Control.MOUSE_FILTER_STOP
+	_canvas.draw.connect(_draw_canvas)
+	_canvas.gui_input.connect(_on_canvas_input)
+	# The scale is kept from station to station; a new size of the panel fits the section shown again.
+	_canvas.resized.connect(func() -> void: if not _section.is_empty(): fit())
+	_canvas.mouse_exited.connect(func() -> void: _set_hover(-1))
+	_canvas.resized.connect(func() -> void: _canvas.queue_redraw())
+	add_child(_canvas)
+	_footer = Label.new()
+	_footer.name = "Footer"
+	_footer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(_footer)
+	_empty = VBoxContainer.new()
+	_empty.name = "NoCorridor"
+	_empty_text = Label.new()
+	_empty_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_empty.add_child(_empty_text)
+	_build = Button.new()
+	_build.name = "BuildCorridor"
+	_build.text = tr("Build corridor")
+	_build.tooltip_text = tr("Build the corridor of this design from its sections.")
+	_build.pressed.connect(func() -> void: build_requested.emit())
+	_empty.add_child(_build)
+	add_child(_empty)
+	_refresh_state()
+
+
+func set_request(request: Callable) -> void:
+	_request = request
+
+
+func auto_rebuild_box() -> CheckBox:
+	return _auto
+
+
+func build_button() -> Button:
+	return _build
+
+
+func fit_button() -> Button:
+	return _fit
+
+
+func canvas() -> Control:
+	return _canvas
+
+
+func footer() -> Label:
+	return _footer
+
+
+func message() -> String:
+	return _empty_text.text if _empty.visible else ""
+
+
+## The design shown, and whether its corridor is built: without a corridor the view says so and offers "Build corridor". `spacing_m` is
+## the corridor's spacing, the wheel's step.
+func show_design(design_id: String, built: bool, spacing_m: float = 1.0) -> void:
+	var changed := design_id != _design_id
+	_design_id = design_id
+	_built = built
+	_spacing_m = spacing_m if spacing_m > 0.0 else 1.0
+	if changed:
+		_section = {}
+		_scale = 0.0
+		_station = NAN
+	_refresh_state()
+	if _built and not is_nan(_wanted):
+		request_station(_wanted)
+
+
+func design_id() -> String:
+	return _design_id
+
+
+func is_built() -> bool:
+	return _built
+
+
+## The station of the section shown, NaN before the first.
+func station() -> float:
+	return _station
+
+
+func section() -> Dictionary:
+	return _section
+
+
+func view_scale() -> float:
+	return _scale
+
+
+func fetch_count() -> int:
+	return _fetches
+
+
+## The answers dropped because a newer station was asked for while they were in flight.
+func dropped_count() -> int:
+	return _dropped
+
+
+func last_sequence() -> int:
+	return _seq
+
+
+## Coroutine. Asks for the section at `station`. While a request is in flight the station is only kept; the newest one kept is fetched when
+## that request answers.
+func request_station(station_m: float) -> void:
+	if is_nan(station_m):
+		return
+	_wanted = station_m
+	_seq = maxi(_seq + 1, Time.get_ticks_usec())
+	if not _built or _design_id.is_empty() or _in_flight:
+		return
+	_in_flight = true
+	while is_instance_valid(self) and _built and not _design_id.is_empty():
+		var seq := _seq
+		var asked := _wanted
+		var design := _design_id
+		_fetches += 1
+		var request := _request if _request.is_valid() else Callable(Backend, "request")
+		var envelope: IpcEnvelope = await request.call("corridor.section", {"design_id": design, "station": asked})
+		if not is_instance_valid(self):
+			return
+		if seq != _seq or design != _design_id:
+			_dropped += 1
+			continue  # a newer station was asked for: fetch it now
+		if envelope != null and envelope.type == "res":
+			_show(envelope.result, seq)
+		elif envelope != null:
+			_footer.text = String(envelope.error.get("message", ""))
+		break
+	_in_flight = false
+
+
+## Refetches the section shown (the corridor was built again, or an edit moved it).
+func refresh() -> void:
+	if not is_nan(_wanted):
+		await request_station(_wanted)
+
+
+## Fits the section into the view: its points, its daylight points and the ground between them.
+func fit() -> void:
+	var bounds := _bounds()
+	var area := _canvas.size
+	if bounds.size.x <= 0.0 or area.x <= 0.0 or area.y <= 0.0:
+		return
+	var grown := bounds.grow_individual(bounds.size.x * FIT_MARGIN, bounds.size.y * FIT_MARGIN + 1.0,
+		bounds.size.x * FIT_MARGIN, bounds.size.y * FIT_MARGIN + 1.0)
+	_scale = clampf(minf(area.x / grown.size.x, area.y / maxf(grown.size.y, 1e-6)), MIN_SCALE, MAX_SCALE)
+	_centre = grown.get_center()
+	_canvas.queue_redraw()
+
+
+## The pixel of (offset, height) in the canvas: offsets left positive draw to the left, as seen looking along the track.
+func to_canvas(offset: float, height: float) -> Vector2:
+	var datum := _datum()
+	return _canvas.size * 0.5 + Vector2(-(offset - _centre.x), -((height - datum) - _centre.y)) * _scale
+
+
+## The points drawn by the last draw, the track planes and the spacing dimensions: what the tests read.
+func drawn_points() -> PackedVector2Array:
+	return _drawn_points
+
+
+func drawn_planes() -> Array[PackedVector2Array]:
+	return _drawn_planes
+
+
+func drawn_dimensions() -> Array[Dictionary]:
+	return _drawn_dimensions
+
+
+## The index of the point under the pointer, or -1.
+func hovered_point() -> int:
+	return _hover
+
+
+## The text shown for the point `index`: its code, else its component key.
+func point_text(index: int) -> String:
+	var codes: Array = _section.get("code", [])
+	var keys: Array = _section.get("key", [])
+	if index < 0 or index >= codes.size():
+		return ""
+	var code := String(codes[index])
+	var key := String(keys[index]) if index < keys.size() else ""
+	return code if not code.is_empty() else key
+
+
+func _show(result: Dictionary, seq: int) -> void:
+	var first := _section.is_empty() or _scale <= 0.0
+	_section = result
+	_section_seq = seq
+	_station = float(result.get("station", _wanted))
+	_hover = -1
+	if first:
+		_centre = Vector2.ZERO
+		fit()
+	_footer.text = footer_text(result)
+	_title.text = Fmt.station(_station)
+	_canvas.queue_redraw()
+	section_shown.emit(_station)
+
+
+## The footer of a section: its section's region, its cut and fill areas, its cant, and why it has no earthworks when it has none.
+static func footer_text(result: Dictionary) -> String:
+	var parts := PackedStringArray()
+	var flags := int(result.get("flags", 0))
+	if flags & FLAG_STRUCTURE:
+		parts.append(TranslationServer.translate("Inside a structure: no earthworks."))
+	elif flags & FLAG_NO_GROUND:
+		parts.append(TranslationServer.translate("No ground here: no earthworks."))
+	else:
+		parts.append(TranslationServer.translate("Cut %s m² · Fill %s m²") % [
+			Fmt.number(float(result.get("cut_area", 0.0)), 2), Fmt.number(float(result.get("fill_area", 0.0)), 2)])
+	parts.append(TranslationServer.translate("Region %s") % Fmt.count(int(result.get("region", 0)) + 1))
+	var roll := float(result.get("roll", 0.0))
+	if roll != 0.0:
+		parts.append(TranslationServer.translate("Track plane %s°") % Fmt.number(rad_to_deg(roll), 2))
+	var transition := float(result.get("transition", 1.0))
+	if transition < 1.0:
+		parts.append(TranslationServer.translate("Transition %s %%") % Fmt.number(transition * 100.0, 0))
+	return " · ".join(parts)
+
+
+func _refresh_state() -> void:
+	var shows := _built and not _design_id.is_empty()
+	_canvas.visible = shows
+	_footer.visible = shows
+	_fit.disabled = not shows
+	_empty.visible = not shows
+	if _design_id.is_empty():
+		_empty_text.text = tr("Select a design to see its cross-sections.")
+		_build.visible = false
+	elif not _built:
+		_empty_text.text = tr("No corridor is built for this design yet.")
+		_build.visible = true
+	_title.text = Fmt.station(_station) if not is_nan(_station) else tr("Cross-section")
+
+
+func _datum() -> float:
+	var heights: Array = _section.get("height", [])
+	return float(heights[0]) if not heights.is_empty() else 0.0
+
+
+## The extent of the section in (offset, height above the datum): its points, its daylight points and its ground between them.
+func _bounds() -> Rect2:
+	var offsets: Array = _section.get("offset", [])
+	var heights: Array = _section.get("height", [])
+	if offsets.is_empty():
+		return Rect2()
+	var datum := _datum()
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for i in offsets.size():
+		var p := Vector2(float(offsets[i]), float(heights[i]) - datum)
+		lo = lo.min(p)
+		hi = hi.max(p)
+	var ground_offsets: Array = _section.get("ground_offset", [])
+	var ground_heights: Array = _section.get("ground_height", [])
+	for i in ground_offsets.size():
+		var o := float(ground_offsets[i])
+		if ground_heights[i] == null or o < lo.x or o > hi.x:
+			continue
+		var h := float(ground_heights[i]) - datum
+		lo.y = minf(lo.y, h)
+		hi.y = maxf(hi.y, h)
+	return Rect2(lo, hi - lo)
+
+
+func _colour_of(code: String) -> Color:
+	return COLOURS.get(code, COLOURS["other"])
+
+
+func _draw_canvas() -> void:
+	_drawn_points = PackedVector2Array()
+	_drawn_planes.clear()
+	_drawn_dimensions.clear()
+	if _section.is_empty() or _scale <= 0.0:
+		return
+	var font := _canvas.get_theme_default_font()
+	var font_size := _canvas.get_theme_default_font_size()
+	_draw_ground()
+	var offsets: Array = _section.get("offset", [])
+	var heights: Array = _section.get("height", [])
+	for i in offsets.size():
+		_drawn_points.append(to_canvas(float(offsets[i]), float(heights[i])))
+	var links: Array = _section.get("links", [])
+	var link_codes: Array = _section.get("link_code", [])
+	for i in links.size():
+		var pair: Array = links[i]
+		var a := int(pair[0])
+		var b := int(pair[1])
+		if a < 0 or b < 0 or a >= _drawn_points.size() or b >= _drawn_points.size():
+			continue
+		_canvas.draw_line(_drawn_points[a], _drawn_points[b], _colour_of(String(link_codes[i]) if i < link_codes.size() else ""), 2.0, true)
+	for p in _drawn_points:
+		_canvas.draw_circle(p, POINT_PX, COLOURS["point"])
+	_draw_planes()
+	_draw_daylight()
+	_draw_dimensions(font, font_size)
+	if _hover >= 0 and _hover < _drawn_points.size():
+		var text := point_text(_hover)
+		var at := _drawn_points[_hover] + Vector2(8.0, -8.0)
+		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		at.x = minf(at.x, _canvas.size.x - w - 4.0)
+		_canvas.draw_rect(Rect2(at - Vector2(2.0, font.get_ascent(font_size) + 1.0), Vector2(w + 4.0, font.get_height(font_size) + 2.0)),
+			Color(1.0, 1.0, 1.0, 0.85))
+		_canvas.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, COLOURS["point"])
+		_canvas.draw_circle(_drawn_points[_hover], POINT_PX + 2.0, COLOURS["daylight"], false, 1.5)
+
+
+func _draw_ground() -> void:
+	var offsets: Array = _section.get("ground_offset", [])
+	var heights: Array = _section.get("ground_height", [])
+	var run := PackedVector2Array()
+	for i in offsets.size():
+		if heights[i] == null:
+			if run.size() >= 2:
+				_canvas.draw_polyline(run, COLOURS["ground"], 1.5, true)
+			run = PackedVector2Array()
+			continue
+		run.append(to_canvas(float(offsets[i]), float(heights[i])))
+	if run.size() >= 2:
+		_canvas.draw_polyline(run, COLOURS["ground"], 1.5, true)
+
+
+## Each track's plane: the line through its two rail heads, drawn a little past them. The rail heads lie in the plane the backend tilted
+## by the track's cant, so a canted track's line is tilted.
+func _draw_planes() -> void:
+	var codes: Array = _section.get("code", [])
+	var keys: Array = _section.get("key", [])
+	var planes: Array = _section.get("plane", [])
+	var heads := {}  # component -> point indices
+	for i in codes.size():
+		if String(codes[i]) != "rail_head" or (i < planes.size() and String(planes[i]) != "track"):
+			continue
+		var component := String(keys[i]).get_slice(".", 0) if i < keys.size() else ""
+		if not heads.has(component):
+			heads[component] = []
+		(heads[component] as Array).append(i)
+	for component: String in heads:
+		var found: Array = heads[component]
+		if found.size() != 2:
+			continue
+		var a := _drawn_points[int(found[0])]
+		var b := _drawn_points[int(found[1])]
+		var along := b - a
+		var line := PackedVector2Array([a - along * PLANE_EXTEND, b + along * PLANE_EXTEND])
+		_canvas.draw_dashed_line(line[0], line[1], COLOURS["plane"], 1.5, 6.0)
+		_drawn_planes.append(line)
+
+
+func _draw_daylight() -> void:
+	var offsets: Array = _section.get("daylight_offset", [])
+	var heights: Array = _section.get("daylight_height", [])
+	for side in offsets.size():
+		if offsets[side] == null or side >= heights.size() or heights[side] == null:
+			continue
+		var p := to_canvas(float(offsets[side]), float(heights[side]))
+		var d := DAYLIGHT_PX
+		_canvas.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -d), p + Vector2(d, 0), p + Vector2(0, d), p + Vector2(-d, 0)]),
+			COLOURS["daylight"])
+
+
+## The spacing to each target the section binds: a dimension line from this track's centre (offset 0) to the target's, above the highest
+## point, with the backend's offset as its text.
+func _draw_dimensions(font: Font, font_size: int) -> void:
+	var targets: Array = _section.get("targets", [])
+	if targets.is_empty() or _drawn_points.is_empty():
+		return
+	var top := INF
+	for p in _drawn_points:
+		top = minf(top, p.y)
+	var y := top - DIMENSION_RISE_PX
+	var row := 0
+	for target: Dictionary in targets:
+		var offset := float(target.get("offset", 0.0))
+		var x0 := to_canvas(0.0, _datum()).x
+		var x1 := to_canvas(offset, _datum()).x
+		var at := y - float(row) * (font.get_height(font_size) + 6.0)
+		row += 1
+		_canvas.draw_line(Vector2(x0, at), Vector2(x1, at), COLOURS["dimension"], 1.0)
+		_canvas.draw_line(Vector2(x0, at - TICK_PX), Vector2(x0, at + TICK_PX), COLOURS["dimension"], 1.0)
+		_canvas.draw_line(Vector2(x1, at - TICK_PX), Vector2(x1, at + TICK_PX), COLOURS["dimension"], 1.0)
+		var text := Fmt.length_m(absf(offset), 3)
+		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		var tx := clampf((x0 + x1) * 0.5 - w * 0.5, 2.0, maxf(_canvas.size.x - w - 2.0, 2.0))
+		_canvas.draw_string(font, Vector2(tx, at - 3.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, COLOURS["dimension"])
+		_drawn_dimensions.append({"role": String(target.get("role", "")), "offset": offset, "from": Vector2(x0, at), "to": Vector2(x1, at),
+			"text": text})
+
+
+func _on_canvas_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		_set_hover(_nearest((event as InputEventMouseMotion).position))
+		return
+	var button := event as InputEventMouseButton
+	if button == null or not button.pressed:
+		return
+	if button.button_index != MOUSE_BUTTON_WHEEL_UP and button.button_index != MOUSE_BUTTON_WHEEL_DOWN:
+		return
+	_canvas.accept_event()
+	step(1 if button.button_index == MOUSE_BUTTON_WHEEL_UP else -1, button.shift_pressed)
+
+
+## Steps the station by the spacing (`shift`: by 100 m) `direction` times, from the station asked for last.
+func step(direction: int, shift: bool) -> void:
+	var from := _wanted if not is_nan(_wanted) else _station
+	if is_nan(from):
+		return
+	var next := from + float(direction) * (STEP_SHIFT_M if shift else _spacing_m)
+	station_stepped.emit(next)
+	request_station(next)
+
+
+func _nearest(at: Vector2) -> int:
+	var best := -1
+	var best_d := HOVER_PX
+	for i in _drawn_points.size():
+		var d := _drawn_points[i].distance_to(at)
+		if d <= best_d:
+			best_d = d
+			best = i
+	return best
+
+
+func _set_hover(index: int) -> void:
+	if index == _hover:
+		return
+	_hover = index
+	_canvas.queue_redraw()

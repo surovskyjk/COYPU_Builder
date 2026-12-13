@@ -44,6 +44,9 @@ const LIBRARY_GROUP := &"library"
 const SNAP_GROUP := &"snap"
 ## The Structures group (T-195): bridges, tunnels, culverts and walls over station ranges, on Construct after the Variant group.
 const STRUCTURES_GROUP := &"structures"
+## The Sections group (T-180): Build corridor and the cross-section view, on Construct after the Structures group. The Home tab's
+## Corridor group keeps only Export envelope: the Engineering Home tab has 33 px to spare at 1280 px.
+const SECTIONS_GROUP := &"sections"
 ## The Systems group (T-198): a control another addon brings ([method add_group]), on the Model tab after the snap toggles.
 const SYSTEMS_GROUP := &"systems"
 ## The Junctions tab's groups (T-188): the family picker with Import family…, the five placement tools, and Validate topology.
@@ -51,7 +54,7 @@ const JUNCTION_FAMILY_GROUP := &"junction_family"
 const JUNCTION_TOOLS_GROUP := &"junction_tools"
 const TOPOLOGY_GROUP := &"topology"
 const GROUP_ORDER: Array[StringName] = [
-	FILE_GROUP, &"import", &"corridor", ALIGNMENT_GROUP, VARIANT_GROUP, STRUCTURES_GROUP, CHECKS_GROUP, JUNCTION_FAMILY_GROUP,
+	FILE_GROUP, &"import", &"corridor", ALIGNMENT_GROUP, VARIANT_GROUP, STRUCTURES_GROUP, SECTIONS_GROUP, CHECKS_GROUP, JUNCTION_FAMILY_GROUP,
 	JUNCTION_TOOLS_GROUP, TOPOLOGY_GROUP, LIBRARY_GROUP, SNAP_GROUP, SYSTEMS_GROUP, RUNS_GROUP, &"view", &"app",
 ]
 ## The width the family picker's slot keeps (T-188): the Junctions addon fills the slot, so the ribbon is as wide with the picker as
@@ -92,6 +95,8 @@ const CMD_IMPORT_CSV := &"alignment.import_csv"
 const CMD_EXPORT_CSV := &"alignment.export_csv"
 const CMD_ADD_PARALLEL := &"alignment.add_parallel"
 const CMD_PLACE_STRUCTURE := &"structure.place"
+const CMD_BUILD_CORRIDOR := &"corridor.build"
+const CMD_CROSS_SECTION := &"corridor.cross_section"
 const CMD_RUNS_COMPUTE := &"runs.compute"
 const CMD_LIBRARY := &"model.library"
 const CMD_PLACE := &"model.place"
@@ -239,6 +244,16 @@ static func default_commands() -> Array[Dictionary]:
 			"full": TranslationServer.translate("Place a structure…"), "short": TranslationServer.translate("Structure"), "icon": "structure_bridge",
 			"check": true,
 			"tip": TranslationServer.translate("Place a bridge, tunnel, culvert or wall on the selected design: pick its family, then click its start and its end on the track. Esc cancels."),
+		},
+		{
+			"id": CMD_BUILD_CORRIDOR, "group": SECTIONS_GROUP, "tab": TAB_CONSTRUCT, "label": TranslationServer.translate("Build corridor"),
+			"short": TranslationServer.translate("Build"), "icon": "corridor_build", "icon_only": true,
+			"tip": TranslationServer.translate("Build the corridor of the selected design from its sections: its surfaces in 3D and its volumes. Press again to cancel."),
+		},
+		{
+			"id": CMD_CROSS_SECTION, "group": SECTIONS_GROUP, "tab": TAB_CONSTRUCT, "label": TranslationServer.translate("Cross-section"),
+			"short": TranslationServer.translate("Section"), "icon": "cross_section", "check": true, "icon_only": true,
+			"tip": TranslationServer.translate("Show the cross-section at the cursor's station. The wheel steps along the track, Shift+wheel by 100 m."),
 		},
 		{
 			"id": CMD_RUNS_COMPUTE, "group": RUNS_GROUP, "tab": TAB_ANIMATE, "label": TranslationServer.translate("Compute runs"),
@@ -908,6 +923,7 @@ static func group_titles() -> Dictionary:
 	return {
 		FILE_GROUP: TranslationServer.translate("File"), &"import": TranslationServer.translate("Import", "ribbon group"), &"corridor": TranslationServer.translate("Corridor"),
 		ALIGNMENT_GROUP: TranslationServer.translate("Alignment"), STRUCTURES_GROUP: TranslationServer.translate("Structures"),
+		SECTIONS_GROUP: TranslationServer.translate("Sections"),
 		VARIANT_GROUP: TranslationServer.translate("Variant"),
 		RUNS_GROUP: TranslationServer.translate("Runs", "ribbon group"),
 		CHECKS_GROUP: TranslationServer.translate("Checks"),

@@ -70,6 +70,8 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
     trolejbusových vodičů nebo přejezdu podle pravidla, náhled, tažené nástupiště, oddíl pravidla v Inspektoru
 21. [Výhybky a křížení](21-junctions.md) — rodiny spojení a jejich import, umístění výhybek, kolejových spojek,
     křížení a křižovatkových výhybek, Inspector, označená spojení, značky v půdorysu, kontrola topologie
+22. [Příčné řezy a zemní práce](22-sections-and-earthworks.md) — úseky řezů, parametry řezu a soubor řezu,
+    sestavení koridoru, zastaralý koridor, panel příčného řezu, řádek Volumes
 
 ---
 

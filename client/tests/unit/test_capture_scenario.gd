@@ -1513,3 +1513,35 @@ func test_the_junction_place_block_reads_its_fields_and_defaults_and_states_its_
 		assert_bool(shipped.is_valid()).append_failure_message("%s: %s" % [file, str(shipped.errors())]).is_true()
 		assert_bool(shipped.has_junction_place()).is_true()
 	assert_int(Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/junction_place_1280.json")).resolution.x).is_equal(1280)
+
+
+## T-180: the double-track corridor block reads its section, cant, widening override and camera with defaults, and states its errors;
+## the shipped scenarios, at 1600 and at 1280 px, are valid.
+func test_the_double_track_section_block_reads_its_fields_and_defaults_and_states_its_errors() -> void:
+	var valid := Scenario.parse(
+		'{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "double_track_section": {"cant_pi": 5, "formation_half_width": "5 m"}}'
+	)
+	assert_bool(valid.is_valid()).append_failure_message(str(valid.errors())).is_true()
+	assert_bool(valid.has_double_track_section()).is_true()
+	assert_str(str(valid.double_track_section["presets"])).is_equal(str(["engineering", "sandbox"]))
+	assert_int(int(valid.double_track_section["cant_pi"])).is_equal(5)
+	assert_str(String(valid.double_track_section["formation_half_width"])).is_equal("5 m")
+	assert_str(String(valid.double_track_section["section"])).is_equal("heavy_rail_ballasted_double")
+	assert_float(float(valid.double_track_section["spacing_m"])).is_equal(4.0)
+	assert_float(float(valid.double_track_section["transition_m"])).is_equal(50.0)
+	assert_float(float(valid.double_track_section["boundary_m"])).is_equal(0.0)
+	assert_bool(Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}]}').has_double_track_section()).is_false()
+	var bad := Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "double_track_section": '
+		+ '{"presets": ["cab"], "spacing_m": -4, "cant_pi": 0, "section": "", "terrain_opacity": 120, "boundary_m": -1, "kind": 1}}')
+	_assert_error_mentions(bad, "double_track_section: presets must name")
+	_assert_error_mentions(bad, "spacing_m must be positive")
+	_assert_error_mentions(bad, "cant_pi must be an inner PI")
+	_assert_error_mentions(bad, "section must be a non-empty string")
+	_assert_error_mentions(bad, "terrain_opacity must be within 0..100")
+	_assert_error_mentions(bad, "boundary_m must not be negative")
+	_assert_error_mentions(bad, "unknown key 'kind'")
+	for file: String in ["double_track_section.json", "double_track_section_1280.json"]:
+		var shipped := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/" + file))
+		assert_bool(shipped.is_valid()).append_failure_message("%s: %s" % [file, str(shipped.errors())]).is_true()
+		assert_bool(shipped.has_double_track_section()).is_true()
+	assert_int(Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/double_track_section_1280.json")).resolution.x).is_equal(1280)

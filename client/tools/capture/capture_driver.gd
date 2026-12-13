@@ -224,6 +224,8 @@ func _capture_all() -> void:
 		await _capture_assembly_editor()
 	if _scenario.has_junction_place():
 		await _capture_junction_place()
+	if _scenario.has_double_track_section():
+		await _capture_double_track_section()
 	if _scenario.has_perf() and not perf_first:
 		await _record_perf(_scenario.perf, _main.playback())
 
@@ -2968,6 +2970,189 @@ func _structures_in_preset(preset: String, block: Dictionary, design: String, ta
 	if not editor.rows().is_empty():
 		_errors.append("structures %s: the undo did not remove the structure" % preset)
 
+
+
+## T-180: the double-track corridor (scenario `double_track_section`). A design is derived from the longest import, PI `cant_pi` gets
+## `cant_mm` of cant, a parallel track is added `spacing_m` to its left with a widening row, and the design gets the double-track
+## section in two regions meeting at `boundary_m`, the second with a wider formation blended in over `transition_m`. The corridor is built once with Build
+## corridor; then, in each preset: the corridor in 3D with the cross-section panel at the most canted station, the profile's Volumes
+## row, and the corridor made stale by an edit (grey surfaces, the Layers badge), which is undone.
+func _capture_double_track_section() -> void:
+	var block: Dictionary = _scenario.double_track_section
+	var corridor: CorridorEditor = _main.corridor_editor()
+	var design := await _derive_longest_import(_main.alignment_editor())
+	if design.is_empty():
+		_errors.append("double_track_section: no imported alignment could be derived into a design")
+		return
+	var cant := {"kind": "set_cant", "pi_index": int(block["cant_pi"]), "cant_mm": float(block["cant_mm"])}
+	var canted := await Backend.request("design.edit", {"design_id": design, "edit": cant, "keep_chainage": true})
+	if canted.type != "res":
+		_errors.append("double_track_section: the cant could not be set: %s" % str(canted.error))
+		return
+	var rule := {"d": float(block["spacing_m"]), "widening": [{"max_radius_m": 320.0, "e_m": 0.0}, {"max_radius_m": 370.0, "e_m": 0.25}]}
+	var parallel := await Backend.request("design.add_parallel", {"reference_id": design, "side": 1, "rule": rule, "name": "Parallel"})
+	if parallel.type != "res":
+		_errors.append("double_track_section: the parallel track could not be added: %s" % str(parallel.error))
+		return
+	var other := String(parallel.result.get("design_id", ""))
+	await _wait_until(func() -> bool: return CorridorEditor.station_range(design).y > 0.0, 20.0)
+	var range_m := CorridorEditor.station_range(design)
+	var section_ref := ""
+	var listed := await Backend.request("section.list", {})
+	for row: Dictionary in (listed.result if listed.type == "res" else {}).get("sections", []):
+		if String(row.get("name", "")) == String(block["section"]):
+			section_ref = String(row.get("section_ref", ""))
+	if section_ref.is_empty():
+		_errors.append("double_track_section: no section is named %s" % block["section"])
+		return
+	var middle := float(block["boundary_m"])
+	if not (middle > range_m.x and middle < range_m.y):
+		middle = roundf((range_m.x + range_m.y) * 0.5)
+	var regions := [
+		{"station_from": range_m.x, "station_to": middle, "section_ref": section_ref, "bindings": {"other_track": other}},
+		{"station_from": middle, "station_to": range_m.y, "section_ref": section_ref, "bindings": {"other_track": other},
+			"parameter_overrides": {"formation_half_width": String(block["formation_half_width"])},
+			"transition_m": float(block["transition_m"])},
+	]
+	var assigned := await Backend.request("section.assign", {"design_id": design, "regions": regions})
+	if assigned.type != "res":
+		_errors.append("double_track_section: the regions could not be assigned: %s" % str(assigned.error))
+		return
+	# The build, as Build corridor runs it: the job, its progress, its surfaces and its volumes.
+	Session.selection().select(SelectionState.KIND_ALIGNMENT, design)
+	_shell.set_chrome_visible(true)
+	var started := Time.get_ticks_msec()
+	var built: IpcEnvelope = await corridor.build(design)
+	var build_ms := Time.get_ticks_msec() - started
+	if built == null or built.type != "res":
+		_errors.append("double_track_section: the corridor could not be built: %s" % (str(built.error) if built != null else "nothing sent"))
+		return
+	_record_check("double_track_section", "double_track_section_build", corridor.surfaces().chunk_indices("top").size() > 0, {
+		"build_ms": build_ms, "sections": built.result.get("section_count", 0), "chunks": built.result.get("chunk_count", 0),
+		"codes": built.result.get("codes", []), "surface_requests": corridor.surfaces().fetch_count(),
+		"volume_bins": (corridor.volumes().get("bins", []) as Array).size()})
+	print("capture: double_track_section built in %d ms, %d surface requests" % [build_ms, corridor.surfaces().fetch_count()])
+	var station := await _most_canted_station(design, int(block["cant_pi"]), range_m)
+	var table: AlignmentTable = await Session.fetch_alignment_table(design, 1.0)
+	if table == null:
+		_errors.append("double_track_section: the design's track could not be read")
+		return
+	for preset: String in block["presets"]:
+		await _double_track_in_preset(preset, block, corridor, design, table, station)
+	corridor.set_panel_shown(false)
+
+
+## Coroutine. The station of PI `pi_index`'s curve (`design.get`'s `pi_info`, from TS to ST), on a 10 m grid, where the track plane is
+## tilted the most and the section has earthworks: ground under it and no structure. The middle of `range_m` when none has.
+func _most_canted_station(design: String, pi_index: int, range_m: Vector2) -> float:
+	var best := (range_m.x + range_m.y) * 0.5
+	var got := await Backend.request("design.get", {"design_id": design})
+	if got.type != "res":
+		return best
+	var info: Array = got.result.get("pi_info", [])
+	if pi_index >= info.size():
+		return best
+	var curve := Vector2(float(info[pi_index].get("ts_m", 0.0)), float(info[pi_index].get("st_m", 0.0)))
+	var best_roll := 0.0
+	var station := ceilf(curve.x / 10.0) * 10.0
+	while station <= curve.y:
+		var reply := await Backend.request("corridor.section", {"design_id": design, "station": station})
+		var earthworks := reply.type == "res" and (int(reply.result.get("flags", 0)) & (CrossSectionView.FLAG_NO_GROUND | CrossSectionView.FLAG_STRUCTURE)) == 0
+		var roll := absf(float(reply.result.get("roll", 0.0))) if earthworks else 0.0
+		if roll > best_roll:
+			best_roll = roll
+			best = station
+		station += 10.0
+	return best
+
+
+## Coroutine. One preset of the double-track corridor: three pictures, and the stale corridor's edit undone.
+func _double_track_in_preset(preset: String, block: Dictionary, corridor: CorridorEditor, design: String, table: AlignmentTable,
+		station: float) -> void:
+	_shell.apply_preset(StringName(preset))
+	_shell.set_chrome_visible(true)
+	_shell.ribbon().set_active_tab(Ribbon.TAB_CONSTRUCT)
+	_shell.select_bottom_tab(UiShell.BOTTOM_TAB_TIMELINE)
+	Session.selection().select(SelectionState.KIND_ALIGNMENT, design)
+	var opacity := Session.layers().opacity(TerrainField.LAYER_ID)
+	Session.layers().set_opacity(TerrainField.LAYER_ID, float(block["terrain_opacity"]) / 100.0)
+	await corridor.set_panel_shown(true)
+	var view := corridor.view()
+	await view.request_station(station)
+	view.fit()
+	# The view: from the curve's inside, a little ahead along the track and above it, so both tracks' slopes and the cutting show.
+	var along := (table.position_at(station + 20.0) - table.position_at(station - 20.0)).normalized()
+	var side := Vector3(-along.z, 0.0, along.x).normalized()
+	var looking := (side + along * 0.7).normalized()
+	var camera_manager: CameraManager = _main.camera_manager()
+	var playback: PlaybackController = _main.playback()
+	if playback != null and is_instance_valid(playback):
+		playback.pause()
+		playback.seek_station(station)
+	camera_manager.set_mode(CameraManager.Mode.ORBIT)
+	camera_manager.fly_to(table.position_at(station))
+	var rig := camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
+	rig.set_view(atan2(looking.x, looking.z), _STRUCTURE_VIEW_PITCH, float(block["distance_m"]))
+	if not await _await_still_camera(camera_manager.active_camera()):
+		_errors.append("double_track_section %s: the camera did not come to rest within %.0f s" % [preset, _DRAG_STILL_TIMEOUT_S])
+		return
+	await _frames(20)
+	var section := view.section()
+	var dimensions := view.drawn_dimensions()
+	var tilted := 0
+	for line: PackedVector2Array in view.drawn_planes():
+		if line.size() == 2 and absf(line[1].y - line[0].y) > 0.5:
+			tilted += 1
+	_record_check("double_track_section", "double_track_section_%s_3d" % preset,
+		tilted >= 2 and not dimensions.is_empty() and float(section.get("roll", 0.0)) != 0.0, {
+			"station": station, "roll": section.get("roll", 0.0), "planes": view.drawn_planes().size(), "tilted": tilted,
+			"dimensions": dimensions.map(func(d: Dictionary) -> String: return String(d.get("text", ""))),
+			"footer": view.footer().text, "points": view.drawn_points().size()})
+	await _shot_png("double_track_section_%s_3d" % preset, "double_track_section")
+	# The profile in edit mode, with the Volumes row at the bottom of the bands.
+	var alignment_editor: AlignmentEditor = _main.alignment_editor()
+	if not await alignment_editor.enter(design):
+		_errors.append("double_track_section %s: the design could not be opened in the editor" % preset)
+		return
+	_shell.select_bottom_tab(UiShell.BOTTOM_TAB_PROFILE)
+	var profile := _shell.profile_panel()
+	profile.set_window_index(0)
+	_put_cursor_at(profile, station)
+	await _wait_until(func() -> bool: return not corridor.band().drawn_bars().is_empty(), 20.0)
+	await _frames(20)
+	# T-199's rule: every text of the row is drawn whole, inside the plot.
+	var band := corridor.band()
+	var plot_right := profile.plot_rect().end.x
+	var texts := band.drawn_text()
+	var inside := texts.all(func(item: Dictionary) -> bool: return (item["rect"] as Rect2).end.x <= plot_right + 0.5)
+	_record_check("double_track_section", "double_track_section_%s_volumes" % preset,
+		not band.drawn_bars().is_empty() and texts.size() >= 2 and inside and band.dropped_text().is_empty(), {
+		"bars": band.drawn_bars().size(), "haul_points": band.drawn_haul().size(), "bar_scale_m3": band.drawn_scale(),
+		"texts": texts.map(func(item: Dictionary) -> String: return "%s (%.0f px)" % [item["text"], (item["rect"] as Rect2).size.x]),
+		"dropped": Array(band.dropped_text()), "plot_width": profile.plot_rect().size.x})
+	await _shot_png("double_track_section_%s_volumes" % preset, "double_track_section")
+	alignment_editor.leave()
+	_shell.select_bottom_tab(UiShell.BOTTOM_TAB_TIMELINE)
+	camera_manager.fly_to(table.position_at(station))
+	rig.set_view(atan2(looking.x, looking.z), _STRUCTURE_VIEW_PITCH, float(block["distance_m"]))
+	await _await_still_camera(camera_manager.active_camera())
+	# A design edit makes the corridor stale: grey surfaces and the Layers badge; the undo makes it current again.
+	var cant := {"kind": "set_cant", "pi_index": int(block["cant_pi"]), "cant_mm": float(block["cant_mm"]) + 20.0}
+	var edited := await Backend.request("design.edit", {"design_id": design, "edit": cant, "keep_chainage": true})
+	if edited.type != "res":
+		_errors.append("double_track_section %s: the stale edit was refused: %s" % [preset, str(edited.error)])
+		return
+	await _wait_until(func() -> bool: return corridor.is_stale(), 20.0)
+	await _frames(20)
+	_record_check("double_track_section", "double_track_section_%s_stale" % preset,
+		corridor.is_stale() and corridor.surfaces().is_stale() and not _shell.layers_panel().corridor_stale().is_empty(), {
+			"badge": _shell.layers_panel().corridor_stale()})
+	await _shot_png("double_track_section_%s_stale" % preset, "double_track_section")
+	Session.layers().set_opacity(TerrainField.LAYER_ID, opacity)
+	await Session.undo()
+	await _wait_until(func() -> bool: return not corridor.is_stale(), 20.0)
+	if corridor.is_stale():
+		_errors.append("double_track_section %s: the undo did not make the corridor current again" % preset)
 
 
 ## Every track corridor in the scene: its alignment, the chunks it keeps and the nodes under it, so a chunk left behind by an edit shows

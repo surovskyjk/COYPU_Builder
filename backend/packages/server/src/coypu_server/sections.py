@@ -11,6 +11,12 @@ whatever happens to the file it came from.
 (`design_codec.RegionRecord`), and each section's text goes into the `definition` table the first time a
 design uses it. Both are row groups of the command (`ENTITY` and `DEFINITION`), so an undo takes both back.
 
+**Editing (T-180).** `section.update_parameters`, `section.replace_text` and `section.duplicate` change a
+section the project holds: its new text goes into the `definition` table under its new SHA-256, every region
+that named the old one names the new one, in every variant, and the old text leaves the table when nothing
+names it any more. A built-in section, or one the project does not hold, is edited only as a copy. A
+refusal of the text is a `DefinitionError` with its line and column; it changes nothing.
+
 **Corridors.** A built corridor is a result, not document state: it is kept by design id with the inputs it
 was built from (`inputs_of`). A read compares them with the current inputs, and reports the corridor
 `stale` when the design, its regions, a target or the terrain changed (ADR 0013 §5). A build after a design
@@ -23,7 +29,7 @@ from __future__ import annotations
 
 import functools
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from importlib import resources
 from pathlib import Path
 from typing import Any
@@ -32,15 +38,17 @@ import msgspec
 import numpy as np
 
 from coypu_design.earthworks import FLAG_NO_GROUND
+from coypu_design.sections import edit as section_edit
 from coypu_design.sections.evaluate import CorridorDesign, CrossSection, Heights, SectionRegion, check_regions
 from coypu_design.sections.schema import LOAD_ERRORS, SCHEMA_FILE, Section, SectionError, SectionLoader
 from coypu_design.sections.sweep import Corridor
-from coypu_design.sections.volumes import Volumes
+from coypu_design.sections.volumes import Volumes, binned_volumes
 from coypu_document.coypub import MAX_DEFINITION_BYTES, SECTION_DEFINITION_KIND
 from coypu_document.definitions import YAML_MEDIA_TYPE, DefinitionRecord
 from coypu_document.design_codec import RegionRecord
 from coypu_document.recorder import DEFINITION, ENTITY
 from coypu_kernel.geometry.alignment import Alignment
+from coypu_params import DefinitionError
 from coypu_protocol import messages as wire
 from coypu_protocol import paths
 from coypu_protocol.messages import ErrorCode
@@ -229,7 +237,7 @@ def corridor_design(
 # --- section.assign ----------------------------------------------------------------------------------------
 
 
-def _region_dto(record: RegionRecord) -> wire.SectionRegionDTO:
+def region_dto(record: RegionRecord) -> wire.SectionRegionDTO:
     return wire.SectionRegionDTO(
         station_from=record.station_from,
         station_to=record.station_to,
@@ -281,7 +289,7 @@ def _section_assign(session: Session, project: ProjectState, req: wire.SectionAs
         except SectionError as exc:
             raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from None
     reply = wire.SectionAssignResult(
-        design_id=req.design_id, revision=project.revision, regions=tuple(_region_dto(r) for r in records)
+        design_id=req.design_id, revision=project.revision, regions=tuple(region_dto(r) for r in records)
     )
     if records == entry.section_regions:
         return msgspec.to_builtins(reply), frozenset()
@@ -294,6 +302,220 @@ def _section_assign(session: Session, project: ProjectState, req: wire.SectionAs
             )
             keys.add((DEFINITION, sha))
     return msgspec.to_builtins(reply), frozenset(keys)
+
+
+# --- section.get_text and the edits (T-180) -----------------------------------------------------------------
+
+REFUSED_KEY = "section.refused"
+READ_ONLY_KEY = "section.read_only"
+
+
+@functools.cache
+def _builtin_refs() -> frozenset[str]:
+    return frozenset(item.section.sha256 for item in builtin_sections() if item.section is not None)
+
+
+def _source_of(project: ProjectState, sha256: str) -> str:
+    if sha256 in _builtin_refs():
+        return BUILTIN
+    if sha256 not in project.definitions and any(
+        item.section is not None and item.section.sha256 == sha256 for item in user_sections()
+    ):
+        return USER
+    if sha256 in project.definitions:
+        return PROJECT
+    return USER
+
+
+def is_read_only(project: ProjectState, sha256: str) -> bool:
+    """A built-in section, or one the project does not hold, is edited only as a copy."""
+    return sha256 in _builtin_refs() or sha256 not in project.definitions
+
+
+def get_text(project: ProjectState, sha256: str) -> dict[str, Any]:
+    section = section_by_ref(project, sha256)
+    rows = section_edit.parameter_rows(section)
+    reply = wire.SectionGetTextResult(
+        section_ref=sha256,
+        name=section.name,
+        title=section.title,
+        mode=section.mode,
+        source=_source_of(project, sha256),
+        read_only=is_read_only(project, sha256),
+        text=section.text,
+        parameters=tuple(wire.SectionParameterDTO(r.name, r.expression, r.value, r.unit) for r in rows),
+    )
+    return msgspec.to_builtins(reply)
+
+
+def refused(exc: DefinitionError) -> ProtocolError:
+    """A refused text as the client shows it: the sentence with the line and the column it names."""
+    return ProtocolError(
+        ErrorCode.BAD_PARAMS,
+        str(exc),
+        key=REFUSED_KEY,
+        args={"line": exc.line, "column": exc.column, "sentence": exc.message},
+    )
+
+
+def _editable(project: ProjectState, sha256: str) -> DefinitionRecord:
+    if sha256 in _builtin_refs():
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS,
+            "a built-in section is read-only: duplicate it to edit it",
+            key=READ_ONLY_KEY,
+        )
+    record = project.definitions.get(sha256)
+    if record is None or record.kind != SECTION_KIND:
+        section_by_ref(project, sha256)  # unknown everywhere: E_NOT_FOUND
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS,
+            "the project does not hold this section: duplicate it to edit it",
+            key=READ_ONLY_KEY,
+        )
+    return record
+
+
+def _named(project: ProjectState, sha256: str) -> bool:
+    return any(
+        record.section == sha256
+        for entry in project.alignment_designs().values()
+        for record in entry.section_regions
+    )
+
+
+def _repoint(
+    project: ProjectState, old: str, new: Section, design_ids: Iterable[str] | None = None
+) -> tuple[list[str], set[tuple[str, str]]]:
+    """Every region that names `old` names `new` instead, in the designs `design_ids` (every design of every
+    variant when None). The regions of a design of the active variant are checked as `section.assign`
+    checks them first; a refusal changes nothing."""
+    entries = project.alignment_designs()
+    wanted = set(entries) if design_ids is None else set(design_ids)
+    changed: list[tuple[str, DesignEntry, tuple[RegionRecord, ...]]] = []
+    for design_id in sorted(wanted & set(entries)):
+        entry = entries[design_id]
+        if not any(record.section == old for record in entry.section_regions):
+            continue
+        records = tuple(
+            replace(record, section=new.sha256) if record.section == old else record
+            for record in entry.section_regions
+        )
+        if active_entry(project, design_id) is not None:
+            sections = {
+                r.section: new if r.section == new.sha256 else section_by_ref(project, r.section)
+                for r in records
+            }
+            regions = tuple(
+                SectionRegion(
+                    r.station_from, r.station_to, sections[r.section], r.bindings, r.overrides, r.transition_m
+                )
+                for r in records
+            )
+            design = CorridorDesign(
+                design_alignment(project, entry),
+                regions,
+                targets=_targets(project, regions),
+                pivot=entry.design.pivot,
+            )
+            try:
+                check_regions(design)
+            except SectionError as exc:
+                raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from None
+        changed.append((design_id, entry, records))
+    keys: set[tuple[str, str]] = set()
+    for design_id, entry, records in changed:
+        store_entry(project, entry, entry.design, entry.status, regions=records)
+        keys.add((ENTITY, design_id))
+    return [design_id for design_id, _entry, _records in changed], keys
+
+
+def _store_text(
+    project: ProjectState, old: str, text: str, design_ids: Iterable[str] | None, *, keep_old: bool
+) -> CommandOutcome:
+    try:
+        section = section_edit.check(loader(), text, source=_source_name(project, old))
+    except DefinitionError as exc:
+        raise refused(exc) from None
+    reply = wire.SectionEditResult(
+        section_ref=section.sha256, previous_ref=old, revision=project.revision, designs=(), text=section.text
+    )
+    if section.sha256 == old:
+        return msgspec.to_builtins(reply), frozenset()
+    designs, keys = _repoint(project, old, section, design_ids)
+    if section.sha256 not in project.definitions:
+        project.definitions[section.sha256] = DefinitionRecord(
+            section.sha256, SECTION_KIND, section.name, None, YAML_MEDIA_TYPE, section.text
+        )
+        keys.add((DEFINITION, section.sha256))
+    if not keep_old and old in project.definitions and not _named(project, old):
+        del project.definitions[old]
+        keys.add((DEFINITION, old))
+    reply = msgspec.structs.replace(reply, designs=tuple(designs))
+    return msgspec.to_builtins(reply), frozenset(keys)
+
+
+def _source_name(project: ProjectState, sha256: str) -> str:
+    record = project.definitions.get(sha256)
+    if record is not None:
+        return record.name
+    return section_by_ref(project, sha256).name
+
+
+def _update_label(req: wire.SectionUpdateParametersParams) -> str:
+    return "Set section parameters"
+
+
+@command("section.update_parameters", wire.SectionUpdateParametersParams, _update_label)
+def _section_update_parameters(
+    session: Session, project: ProjectState, req: wire.SectionUpdateParametersParams
+) -> CommandOutcome:
+    """The form's change (T-180 contract 4): the parameters' lines of the file change and nothing else."""
+    record = _editable(project, req.section_ref)
+    try:
+        text = section_edit.set_parameters(loader(), record.text, req.values, source=record.name)
+    except DefinitionError as exc:
+        raise refused(exc) from None
+    return _store_text(project, req.section_ref, text, None, keep_old=False)
+
+
+def _replace_label(req: wire.SectionReplaceTextParams) -> str:
+    return "Edit a section as text"
+
+
+@command("section.replace_text", wire.SectionReplaceTextParams, _replace_label)
+def _section_replace_text(
+    session: Session, project: ProjectState, req: wire.SectionReplaceTextParams
+) -> CommandOutcome:
+    """The text editor's Save (T-180 contract 4): the text is checked as a section file, then replaces the
+    old one."""
+    _editable(project, req.section_ref)
+    return _store_text(project, req.section_ref, req.text, None, keep_old=False)
+
+
+def _duplicate_label(req: wire.SectionDuplicateParams) -> str:
+    return "Duplicate a section"
+
+
+@command("section.duplicate", wire.SectionDuplicateParams, _duplicate_label)
+def _section_duplicate(
+    session: Session, project: ProjectState, req: wire.SectionDuplicateParams
+) -> CommandOutcome:
+    """A copy of any section under a new name, held by the project, so it can be edited; with `design_id`,
+    that design's regions name the copy (T-180 contract 4: "Duplicate to edit")."""
+    section = section_by_ref(project, req.section_ref)
+    if req.design_id is not None:
+        entry_of(project, req.design_id)
+    taken = {item.section.name for item in catalogue(project) if item.section is not None}
+    name = section_edit.copy_name(section.name, taken)
+    try:
+        text = section_edit.duplicate(
+            loader(), section.text, name, f"{section.title} (copy)", source=section.name
+        )
+    except DefinitionError as exc:
+        raise refused(exc) from None
+    designs = () if req.design_id is None else (req.design_id,)
+    return _store_text(project, req.section_ref, text, designs, keep_old=True)
 
 
 # --- built corridors ---------------------------------------------------------------------------------------
@@ -361,6 +583,21 @@ def volumes_dto(volumes: Volumes) -> wire.CorridorVolumesDTO:
         ),
         no_ground_spans=tuple((float(a), float(b)) for a, b in volumes.no_ground_spans),
         structure_spans=tuple((float(a), float(b)) for a, b in volumes.structure_spans),
+    )
+
+
+def bins_dto(corridor: Corridor, bin_m: float) -> tuple[wire.VolumeBinDTO, ...]:
+    sections = corridor.sections
+    bins = binned_volumes(
+        corridor.stations,
+        corridor.regions,
+        np.array([s.cut_area for s in sections], dtype=np.float64),
+        np.array([s.fill_area for s in sections], dtype=np.float64),
+        np.array([s.flags for s in sections], dtype=np.int64),
+        bin_m,
+    )
+    return tuple(
+        wire.VolumeBinDTO(b.station_from, b.station_to, b.cut_m3, b.fill_m3, b.mass_haul_m3) for b in bins
     )
 
 

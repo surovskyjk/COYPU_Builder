@@ -1,0 +1,398 @@
+class_name SectionRegionsPanel
+extends VBoxContainer
+## The section regions of a design (T-180, contract 3): one block per region of `design.get`'s `section_regions`, with its range, its
+## section, the alignment bound to each role the section names, and its transition length. "Add region", "Split at cursor", "Merge with
+## next" and "Delete" each send the whole new list with `section.assign`, one history entry; so does a change of a section, a binding or a
+## transition. The `other_track` role offers the design's derived tracks (those whose `design.get` names this design as their reference).
+##
+## The list edits are plain list operations on the backend's own regions ([method split], [method merge], [method removed],
+## [method added]): the stations come from the regions and the cursor, never from geometry. The backend checks the result, and a refusal
+## leaves the regions as they were and shows its sentence.
+##
+## [param request] is a Callable `(method, params) -> IpcEnvelope` (a coroutine): `Backend.request` in the application.
+
+## A region was chosen: the parameter form shows its section.
+signal region_selected(index: int)
+## `section.assign` answered (`envelope`): the controller reads the design again.
+signal assigned(envelope: IpcEnvelope)
+
+## The role a double-track section binds to the other track: a key of `bindings`, never shown (its caption is "Other track").
+const OTHER_TRACK_ROLE := "other_track"
+const MIN_LENGTH_M := 1.0
+const SELECTED_COLOUR := Color(0.16, 0.42, 0.75)
+const ERROR_COLOUR := Color(0.7059, 0.1373, 0.0941)
+
+var _request := Callable()
+var _design_id := ""
+var _regions: Array = []
+var _sections: Array = []
+var _derived: Array = []
+var _range := Vector2.ZERO
+var _cursor := NAN
+var _selected := 0
+var _list: VBoxContainer
+var _error: Label
+var _add: Button
+var _sending := false
+var _sent: Array = []
+
+
+func _init() -> void:
+	name = "SectionRegionsPanel"
+	add_theme_constant_override(&"separation", 4)
+	var head := HBoxContainer.new()
+	head.name = "Head"
+	var title := Label.new()
+	title.theme_type_variation = &"PanelTitle"
+	title.text = tr("Section regions")
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	_add = Button.new()
+	_add.name = "AddRegion"
+	_add.text = tr("Add region")
+	_add.tooltip_text = tr("Add a region after the last one, to the design's end; with none, one over the whole design.")
+	_add.pressed.connect(func() -> void: add_region())
+	head.add_child(_add)
+	add_child(head)
+	_list = VBoxContainer.new()
+	_list.name = "Regions"
+	_list.add_theme_constant_override(&"separation", 6)
+	add_child(_list)
+	_error = Label.new()
+	_error.name = "Error"
+	_error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_error.add_theme_color_override(&"font_color", ERROR_COLOUR)
+	_error.visible = false
+	add_child(_error)
+
+
+func set_request(request: Callable) -> void:
+	_request = request
+
+
+## Shows the regions of `design_id`: `regions` as `design.get` gives them, `sections` the rows of `section.list`, `derived` the design's
+## derived tracks (`{id, name}` each), `station_range` the design's first and last station, `cursor` the shared cursor's station (NaN: none).
+func show_regions(design_id: String, regions: Array, sections: Array, derived: Array, station_range: Vector2, cursor: float = NAN) -> void:
+	_design_id = design_id
+	_regions = regions.duplicate(true)
+	_sections = sections
+	_derived = derived
+	_range = station_range
+	_cursor = cursor
+	_selected = clampi(_selected, 0, maxi(_regions.size() - 1, 0))
+	_draw_rows()
+
+
+func set_cursor(station: float) -> void:
+	_cursor = station
+
+
+func regions() -> Array:
+	return _regions
+
+
+func selected() -> int:
+	return _selected if not _regions.is_empty() else -1
+
+
+## The regions of the last `section.assign` this panel sent: what the tests read.
+func last_sent() -> Array:
+	return _sent
+
+
+func error_text() -> String:
+	return _error.text if _error.visible else ""
+
+
+func select(index: int) -> void:
+	if index < 0 or index >= _regions.size():
+		return
+	_selected = index
+	_draw_rows()
+	region_selected.emit(index)
+
+
+## The section name `section.list` gives for `section_ref`, else a short form of the reference.
+func section_name(section_ref: String) -> String:
+	for row: Dictionary in _sections:
+		if String(row.get("section_ref", "")) == section_ref:
+			return String(row.get("title", "")) if not String(row.get("title", "")).is_empty() else String(row.get("name", ""))
+	return section_ref.left(8)
+
+
+func _roles_of(section_ref: String) -> Array:
+	for row: Dictionary in _sections:
+		if String(row.get("section_ref", "")) == section_ref:
+			return row.get("roles", [])
+	return []
+
+
+## `regions` with region `index` split at `station` into two of the same content; the second starts with no transition. Empty when the
+## station does not lie inside the region by more than [constant MIN_LENGTH_M] on each side.
+static func split(regions: Array, index: int, station: float) -> Array:
+	if index < 0 or index >= regions.size() or is_nan(station):
+		return []
+	var region: Dictionary = regions[index]
+	if station <= float(region["station_from"]) + MIN_LENGTH_M or station >= float(region["station_to"]) - MIN_LENGTH_M:
+		return []
+	var first := region.duplicate(true)
+	var second := region.duplicate(true)
+	first["station_to"] = station
+	second["station_from"] = station
+	second["transition_m"] = 0.0
+	var out := regions.duplicate(true)
+	out[index] = first
+	out.insert(index + 1, second)
+	return out
+
+
+## `regions` with region `index` and the next one as one region: the first's content over both ranges. Empty when there is no next.
+static func merge(regions: Array, index: int) -> Array:
+	if index < 0 or index + 1 >= regions.size():
+		return []
+	var out := regions.duplicate(true)
+	var joined: Dictionary = out[index]
+	joined["station_to"] = float((out[index + 1] as Dictionary)["station_to"])
+	out.remove_at(index + 1)
+	return out
+
+
+static func removed(regions: Array, index: int) -> Array:
+	var out := regions.duplicate(true)
+	if index >= 0 and index < out.size():
+		out.remove_at(index)
+	return out
+
+
+## `regions` with a region of `section_ref` added after the last, to `station_end`; with none, from `station_start`. Empty when the last
+## region already reaches the end.
+static func added(regions: Array, section_ref: String, station_start: float, station_end: float) -> Array:
+	var start := station_start
+	if not regions.is_empty():
+		start = float((regions[regions.size() - 1] as Dictionary)["station_to"])
+	if station_end - start < MIN_LENGTH_M:
+		return []
+	var out := regions.duplicate(true)
+	out.append({"station_from": start, "station_to": station_end, "section_ref": section_ref, "bindings": {}, "parameter_overrides": {},
+		"transition_m": 0.0})
+	return out
+
+
+## Coroutine. Adds a region with the first section of the design's mode, or of the region before.
+func add_region() -> void:
+	var section_ref := ""
+	if not _regions.is_empty():
+		section_ref = String((_regions[_regions.size() - 1] as Dictionary).get("section_ref", ""))
+	elif not _sections.is_empty():
+		section_ref = String((_sections[0] as Dictionary).get("section_ref", ""))
+	var next := added(_regions, section_ref, _range.x, _range.y)
+	if next.is_empty():
+		_show_error(tr("The regions reach the design's end: split one at the cursor to add another."))
+		return
+	await assign(next)
+
+
+func split_at_cursor(index: int) -> void:
+	var next := split(_regions, index, _cursor)
+	if next.is_empty():
+		_show_error(tr("Put the cursor inside this region first: hover the profile or step the cross-section to the station."))
+		return
+	await assign(next)
+
+
+func merge_with_next(index: int) -> void:
+	var next := merge(_regions, index)
+	if next.is_empty():
+		return
+	await assign(next)
+
+
+func delete_region(index: int) -> void:
+	await assign(removed(_regions, index))
+
+
+## Coroutine. Sends `regions` as the design's regions (`section.assign`). A refusal shows its sentence and keeps the regions shown.
+func assign(regions: Array) -> IpcEnvelope:
+	if _design_id.is_empty() or _sending:
+		return null
+	_sending = true
+	_sent = regions
+	var request := _request if _request.is_valid() else Callable(Backend, "request")
+	var envelope: IpcEnvelope = await request.call("section.assign", {"design_id": _design_id, "regions": regions})
+	_sending = false
+	if not is_instance_valid(self):
+		return envelope
+	if envelope != null and envelope.type == "res":
+		_error.visible = false
+		_regions = (envelope.result.get("regions", regions) as Array).duplicate(true)
+		_selected = clampi(_selected, 0, maxi(_regions.size() - 1, 0))
+		# Deferred: the edit may have come from a control of the rows, whose signal can still be on the stack.
+		_draw_rows.call_deferred()
+	elif envelope != null:
+		_show_error(String(envelope.error.get("message", "")))
+	assigned.emit(envelope)
+	return envelope
+
+
+func _show_error(text: String) -> void:
+	_error.text = text
+	_error.visible = not text.is_empty()
+
+
+func _draw_rows() -> void:
+	for child: Node in _list.get_children():
+		_list.remove_child(child)
+		child.free()
+	if _regions.is_empty():
+		var none := Label.new()
+		none.name = "None"
+		none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		none.text = tr("No section region on this design. Add one to build its corridor.")
+		_list.add_child(none)
+		return
+	for index in _regions.size():
+		_list.add_child(_region_block(index, _regions[index]))
+
+
+func _region_block(index: int, region: Dictionary) -> Control:
+	var block := VBoxContainer.new()
+	block.name = "Region%d" % index
+	var head := HBoxContainer.new()
+	var pick := Button.new()
+	pick.name = "Pick"
+	pick.flat = true
+	pick.toggle_mode = true
+	pick.button_pressed = index == _selected
+	pick.text = tr("%s  %s – %s", "a section region: its number, its first and its last station") % [
+		Fmt.count(index + 1), Fmt.station(float(region["station_from"])), Fmt.station(float(region["station_to"]))]
+	pick.tooltip_text = tr("Show this region's section in the form below.")
+	pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pick.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	if index == _selected:
+		pick.add_theme_color_override(&"font_color", SELECTED_COLOUR)
+		pick.add_theme_color_override(&"font_pressed_color", SELECTED_COLOUR)
+	pick.pressed.connect(select.bind(index))
+	head.add_child(pick)
+	block.add_child(head)
+	var section := OptionButton.new()
+	section.name = "Section"
+	section.tooltip_text = tr("The section this region uses.")
+	section.fit_to_longest_item = false
+	section.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var current := String(region.get("section_ref", ""))
+	var found := false
+	for row: Dictionary in _sections:
+		var ref: Variant = row.get("section_ref")
+		if ref == null:
+			continue
+		section.add_item(section_name(String(ref)))
+		section.set_item_metadata(section.item_count - 1, String(ref))
+		if String(ref) == current:
+			section.select(section.item_count - 1)
+			found = true
+	if not found:
+		section.add_item(section_name(current))
+		section.set_item_metadata(section.item_count - 1, current)
+		section.select(section.item_count - 1)
+	section.item_selected.connect(func(item: int) -> void: _set_field(index, "section_ref", String(section.get_item_metadata(item))))
+	block.add_child(section)
+	var bindings: Dictionary = region.get("bindings", {})
+	for role: Variant in _roles_of(current):
+		block.add_child(_binding_row(index, String(role), String(bindings.get(String(role), ""))))
+	var transition := HBoxContainer.new()
+	transition.name = "Transition"
+	var caption := Label.new()
+	caption.text = tr("Transition")
+	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	transition.add_child(caption)
+	var field := NumberField.new()
+	field.name = "Length"
+	field.minimum = 0.0
+	field.custom_minimum_size = Vector2(72.0, 0.0)
+	field.set_value(float(region.get("transition_m", 0.0)))
+	field.tooltip_text = tr("Over this length at the region's start the section before blends into this one.")
+	field.text_submitted.connect(func(_text: String) -> void: _commit_transition(index, field))
+	field.focus_exited.connect(func() -> void: _commit_transition(index, field))
+	transition.add_child(field)
+	var unit := Label.new()
+	unit.text = tr("m")
+	transition.add_child(unit)
+	block.add_child(transition)
+	var actions := HFlowContainer.new()
+	actions.name = "Actions"
+	actions.add_child(_action(tr("Split at cursor"), tr("Split this region in two at the cursor's station."), split_at_cursor.bind(index)))
+	var merge_button := _action(tr("Merge with next"), tr("Join this region and the next one: this region's section over both."),
+		merge_with_next.bind(index))
+	merge_button.disabled = index + 1 >= _regions.size()
+	actions.add_child(merge_button)
+	actions.add_child(_action(tr("Delete"), tr("Delete this region. Undo brings it back."), delete_region.bind(index)))
+	block.add_child(actions)
+	return block
+
+
+## The caption of a binding role: "Other track" for the double-track role, else the role's key as the section file names it.
+static func role_title(role: String) -> String:
+	if role == OTHER_TRACK_ROLE:
+		return TranslationServer.translate("Other track")
+	return role
+
+
+func _binding_row(index: int, role: String, bound: String) -> Control:
+	var row := HBoxContainer.new()
+	row.name = "Role_%s" % role
+	var caption := Label.new()
+	caption.text = role_title(role)
+	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(caption)
+	var picker := OptionButton.new()
+	picker.name = "Binding"
+	picker.tooltip_text = tr("The track this role follows: one of the design's derived tracks.")
+	picker.add_item(tr("(none)"))
+	picker.set_item_metadata(0, "")
+	var found := bound.is_empty()
+	for track: Dictionary in _derived:
+		picker.add_item(String(track.get("name", "")))
+		picker.set_item_metadata(picker.item_count - 1, String(track.get("id", "")))
+		if String(track.get("id", "")) == bound:
+			picker.select(picker.item_count - 1)
+			found = true
+	if not found:
+		picker.add_item(bound.left(8))
+		picker.set_item_metadata(picker.item_count - 1, bound)
+		picker.select(picker.item_count - 1)
+	picker.item_selected.connect(func(item: int) -> void: _set_binding(index, role, String(picker.get_item_metadata(item))))
+	row.add_child(picker)
+	return row
+
+
+func _action(label: String, tip: String, call: Callable) -> Button:
+	var button := Button.new()
+	button.text = label
+	button.tooltip_text = tip
+	button.pressed.connect(func() -> void: call.call())
+	return button
+
+
+func _set_field(index: int, key: String, value: Variant) -> void:
+	var next := _regions.duplicate(true)
+	(next[index] as Dictionary)[key] = value
+	assign(next)
+
+
+func _set_binding(index: int, role: String, alignment_id: String) -> void:
+	var next := _regions.duplicate(true)
+	var bindings: Dictionary = ((next[index] as Dictionary).get("bindings", {}) as Dictionary).duplicate()
+	if alignment_id.is_empty():
+		bindings.erase(role)
+	else:
+		bindings[role] = alignment_id
+	(next[index] as Dictionary)["bindings"] = bindings
+	assign(next)
+
+
+func _commit_transition(index: int, field: NumberField) -> void:
+	if not field.is_inside_tree() or not field.is_valid() or index >= _regions.size():
+		return
+	if field.value() == float((_regions[index] as Dictionary).get("transition_m", 0.0)):
+		return
+	_set_field(index, "transition_m", field.value())

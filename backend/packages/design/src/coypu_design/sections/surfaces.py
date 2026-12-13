@@ -3,7 +3,12 @@
 Between two consecutive sections of one region, each link that both hold under the same key becomes a quad of
 two triangles. The `top` surface (finished ground, I6) takes the `top` links and every daylight link (`ditch`,
 `slope`, `berm`); any other code takes its own links. A link that only one of the two sections holds (a ditch
-that appears where the cut starts, a berm that appears with height) leaves a gap there.
+that appears where the cut starts, a berm that appears with height) leaves a gap there. No surface joins a
+section inside a structure's cleared range (flag 32, T-195): the surfaces stop at a bridge or a tunnel, as
+the earthworks do (T-180).
+
+A build that reused sections of the one before (`sweep.Rebuild`) names the chunks whose meshes changed
+(`changed_chunks`), so a client refetches only those.
 
 The chunks are cut by station like `alignment.track_mesh`: every `chunk_length_m` from the first section. Each
 chunk's vertices are relative to its tile origin, the rounded point of its middle section's axis, in domain
@@ -20,6 +25,7 @@ from typing import Final
 
 import numpy as np
 
+from coypu_design.earthworks import FLAG_STRUCTURE
 from coypu_design.sections.evaluate import DAYLIGHT_CODES, TOP_CODE, CrossSection
 
 DEFAULT_CHUNK_LENGTH_M: Final = 250.0
@@ -86,6 +92,83 @@ def chunk_count(sections: Sequence[CrossSection], chunk_length_m: float = DEFAUL
     return max(1, int(np.ceil((sections[-1].station - sections[0].station) / chunk_length_m)))
 
 
+def _bounds(sections: Sequence[CrossSection], count: int, chunk_length_m: float) -> np.ndarray:
+    bounds = sections[0].station + np.arange(count + 1) * chunk_length_m
+    bounds[-1] = sections[-1].station
+    return bounds
+
+
+def _pairs(
+    sections: Sequence[CrossSection], bounds: np.ndarray
+) -> list[tuple[int, CrossSection, CrossSection]]:
+    """The consecutive sections a surface joins, each with its chunk: two sections of one region at two
+    stations, neither inside a structure's cleared range (flag 32, T-195), so the surfaces stop at a bridge or
+    a tunnel as the earthworks do."""
+    count = len(bounds) - 1
+    found = []
+    for a, b in zip(sections[:-1], sections[1:], strict=True):
+        if a.region != b.region or not b.station > a.station:
+            continue
+        if (a.flags | b.flags) & FLAG_STRUCTURE:
+            continue
+        middle = (a.station + b.station) / 2.0
+        index = min(count - 1, max(0, int(np.searchsorted(bounds, middle, side="right")) - 1))
+        found.append((index, a, b))
+    return found
+
+
+def _middle(sections: Sequence[CrossSection], at: np.ndarray, lo: float, hi: float) -> CrossSection:
+    return sections[min(len(sections) - 1, int(np.searchsorted(at, (lo + hi) / 2.0)))]
+
+
+def chunk_members(
+    sections: Sequence[CrossSection], chunk_length_m: float = DEFAULT_CHUNK_LENGTH_M
+) -> tuple[tuple[float, float, tuple[CrossSection, ...]], ...]:
+    """What each chunk of every surface is made of: its station range and the sections its triangles and its
+    tile origin come from, in order. Two builds whose chunk holds the same section objects over the same range
+    have the same mesh there, whatever the surface."""
+    count = chunk_count(sections, chunk_length_m)
+    if count == 0:
+        return ()
+    bounds = _bounds(sections, count, chunk_length_m)
+    members: list[list[CrossSection]] = [[] for _ in range(count)]
+    for index, a, b in _pairs(sections, bounds):
+        members[index].extend((a, b))
+    at = np.array([s.station for s in sections])
+    out = []
+    for index in range(count):
+        lo, hi = float(bounds[index]), float(bounds[index + 1])
+        out.append((lo, hi, (*members[index], _middle(sections, at, lo, hi))))
+    return tuple(out)
+
+
+def changed_chunks(
+    previous: Sequence[CrossSection],
+    sections: Sequence[CrossSection],
+    chunk_length_m: float = DEFAULT_CHUNK_LENGTH_M,
+) -> tuple[int, ...]:
+    """The chunks of `sections` whose meshes differ from those of `previous`, a build this one reused sections
+    of (`sweep.Rebuild`): a chunk is unchanged only when it spans the same stations from the same section
+    objects. A chunk `previous` does not have is changed."""
+    old = chunk_members(previous, chunk_length_m)
+    new = chunk_members(sections, chunk_length_m)
+    changed = []
+    for index, (lo, hi, members) in enumerate(new):
+        if index >= len(old):
+            changed.append(index)
+            continue
+        old_lo, old_hi, old_members = old[index]
+        same = (
+            lo == old_lo
+            and hi == old_hi
+            and len(members) == len(old_members)
+            and all(a is b for a, b in zip(members, old_members, strict=True))
+        )
+        if not same:
+            changed.append(index)
+    return tuple(changed)
+
+
 def surface_chunks(
     sections: Sequence[CrossSection],
     code: str,
@@ -100,17 +183,17 @@ def surface_chunks(
     if chunk_index is not None and not 0 <= chunk_index < count:
         raise ValueError(f"chunk_index {chunk_index} is not a chunk of this corridor, which has {count}")
     codes = _codes_of(code)
-    start, end = sections[0].station, sections[-1].station
-    bounds = start + np.arange(count + 1) * chunk_length_m
-    bounds[-1] = end
-    pairs: list[list[tuple[CrossSection, CrossSection]]] = [[] for _ in range(count)]
-    for a, b in zip(sections[:-1], sections[1:], strict=True):
-        if a.region != b.region or not b.station > a.station:
-            continue
-        middle = (a.station + b.station) / 2.0
-        index = min(count - 1, max(0, int(np.searchsorted(bounds, middle, side="right")) - 1))
-        pairs[index].append((a, b))
+    bounds = _bounds(sections, count, chunk_length_m)
     at = np.array([s.station for s in sections])
+    joined: Sequence[CrossSection] = sections
+    if chunk_index is not None:
+        # One chunk's pairs lie between the sections around its bounds: only those are paired.
+        first = max(0, int(np.searchsorted(at, bounds[chunk_index], side="left")) - 1)
+        last = min(len(sections), int(np.searchsorted(at, bounds[chunk_index + 1], side="right")) + 1)
+        joined = sections[first:last]
+    pairs: list[list[tuple[CrossSection, CrossSection]]] = [[] for _ in range(count)]
+    for index, a, b in _pairs(joined, bounds):
+        pairs[index].append((a, b))
     chunks = []
     for index in range(count) if chunk_index is None else (chunk_index,):
         quads, offsets, stations = [], [], []
@@ -121,7 +204,7 @@ def surface_chunks(
                 offsets.append(o)
                 stations.append(np.tile([a.station, a.station, b.station, b.station], (len(q), 1)))
         lo, hi = float(bounds[index]), float(bounds[index + 1])
-        mid = sections[min(len(sections) - 1, int(np.searchsorted(at, (lo + hi) / 2.0)))]
+        mid = _middle(sections, at, lo, hi)
         level = float(np.nanmean(mid.height)) if np.isfinite(mid.height).any() else 0.0
         origin = np.round(np.array([mid.centre[0], mid.centre[1], level]))
         if not quads:

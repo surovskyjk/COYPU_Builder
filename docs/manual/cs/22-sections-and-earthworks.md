@@ -1,0 +1,117 @@
+# 22. Příčné řezy a zemní práce
+
+[Obsah](index.md) · [English](../en/22-sections-and-earthworks.md)
+
+**Vzorový příčný řez** popisuje příčný řez kolejí: kolejnice, kolejové lože, pláň, stezku a to, jak svahy
+klesají nebo stoupají k terénu. Návrh dostává řezy po **úsecích**: každý úsek je rozsah staničení s jedním
+řezem. Z úseků a z terénu sestaví Builder **koridor**: příčný řez na každém metru, plochy mezi nimi ve 3D
+pohledu a kubatury výkopů a násypů.
+
+Builder dodává syntetické ukázkové řezy pro železnici, tramvaj a trolejbus. Jejich rozměry jsou zaokrouhlené
+ukázkové hodnoty, nepřevzaté z žádné normy ani předpisu; než se budete na kubatury spoléhat, nastavte je podle
+svých pravidel.
+
+Příkazy jsou ve skupině **Sections** na kartě **Construct** pásu karet:
+
+| Příkaz | Co dělá |
+|---|---|
+| **Build corridor** | Sestaví koridor vybraného návrhu. Dalším stisknutím během výpočtu jej zastavíte |
+| **Cross-section** | Zobrazí nebo skryje panel příčného řezu |
+
+## Úseky řezů
+
+Vyberte návrh (na panelu Layers nebo v pohledu) a podívejte se do **Inspektoru**: pod řádky návrhu je seznam
+**Section regions** s každým úsekem, jeho staničením, řezem, kolejí, kterou sleduje každá jeho role, a délkou
+přechodu **Transition**.
+
+- **Add region** přidá úsek za poslední, až na konec návrhu; u návrhu bez úseků jeden přes celý návrh.
+- **Split at cursor** rozdělí úsek na dva ve staničení sdíleného kurzoru. Kurzor tam nejprve umístěte: najeďte
+  na profil, nebo posuňte příčný řez na dané staničení.
+- **Merge with next** spojí úsek s následujícím; řez prvního úseku platí pro oba.
+- **Delete** úsek odstraní.
+- Seznam řezů volí řez úseku. Dvoukolejný řez má roli **Other track**: zvolte v ní jednu ze souběžných kolejí
+  návrhu (viz [Souběžné koleje](16-parallel-tracks.md)) a kolejové lože a pláň druhé koleje ji budou sledovat,
+  v její osové vzdálenosti, výšce a s jejím převýšením.
+- **Transition** prolne řez předchozího úseku do tohoto na zadaném počtu metrů od začátku úseku, takže širší
+  pláň nezačíná skokem.
+
+Každá změna je jeden záznam historie: **Ctrl+Z** ji vrátí.
+
+## Parametry řezu
+
+Klepnutím na staničení úseku zobrazíte pod seznamem **parametry** jeho řezu: každý s výrazem tak, jak je zapsán
+v souboru (číslo s jednotkou, nebo vzorec z jiných parametrů), a s hodnotou, kterou z něj Builder spočítal,
+i s jednotkou.
+
+Změňte výraz a stiskněte **Enter**: Builder přepíše jen tento řádek souboru řezu a všechny ostatní řádky
+ponechá, i s komentáři. Když novou hodnotu nelze použít, například délku bez jednotky, nesouhlasící jednotku
+nebo dva parametry závislé jeden na druhém, pole ukáže proč, s řádkem a sloupcem v souboru, a stará hodnota
+zůstane.
+
+**Edit as text…** otevře celý soubor řezu s čísly řádků: jeho součásti, spojnice, napojení na terén a pravidla
+svahů. **Save** soubor nejprve zkontroluje. Když jej nelze přečíst, seznam pod editorem ukáže každou chybu jako
+`řádek:sloupec` s důvodem; klepnutím na ni přesunete kurzor na dané místo. Dokud není uložení přijato, nic se
+nezmění. Formulář i text upravují tentýž soubor a každé uložení je jeden záznam historie.
+
+Ukázkové řezy jsou jen pro čtení. **Duplicate to edit** zkopíruje řez do projektu pod novým názvem a úseky
+tohoto návrhu přesměruje na kopii, kterou pak můžete měnit.
+
+## Sestavení koridoru
+
+Vyberte návrh a klepněte na **Build corridor**. Stavový řádek ukazuje, kolik příčných řezů je hotovo; dalším
+stisknutím příkazu (během výpočtu se jmenuje **Stop building**) výpočet zastavíte. Zastavený výpočet nic
+nezmění: dosavadní koridor zůstane, jak byl.
+
+Po dokončení:
+
+- 3D pohled ukáže plochy koridoru: upravený terén a svahy. Skupina **Corridor** na panelu Layers má pro každou
+  plochu jednu vrstvu; zapnutím vrstvy **Formation** uvidíte pláň pod kolejovým ložem;
+- uvnitř mostu nebo tunelu nejsou zemní práce, takže plochy na objektu končí (viz [Objekty](19-structures.md));
+- pásy profilu dostanou řádek **Volumes** (viz níže).
+
+### Zastaralý koridor
+
+Po úpravě návrhu, jeho řezů, souběžné koleje, kterou sleduje, objektu na něm nebo terénu je koridor
+**zastaralý**: už neodpovídá návrhu. Plochy zešednou a zprůhlední a skupina **Corridor** na panelu Layers
+ukáže výstražnou značku. Klepnutím na **Build corridor** jej sestavíte znovu. Builder přepočítá jen příčné řezy,
+které úprava změnila, a 3D pohled načte jen kusy ploch kolem nich, takže nové sestavení po malé úpravě je
+rychlé.
+
+Chcete-li koridor sestavovat znovu hned po každé úpravě, zaškrtněte **Auto rebuild** v panelu příčného řezu.
+Ve výchozím stavu je vypnuto.
+
+## Panel příčného řezu
+
+**Cross-section** otevře panel pod Inspektorem (ve stylu Sandbox jako kartu vedle Inspektoru). Ukazuje
+příčný řez vybraného návrhu ve staničení sdíleného kurzoru: veďte ukazatel po profilu nebo po koleji ve 3D či
+půdorysném pohledu a panel jej sleduje.
+
+- Terén je hnědý, každá plocha má svou barvu a body jsou tečky. Podržením ukazatele nad bodem uvidíte jeho kód.
+- Rovina každé koleje je modrá čárkovaná čára přes hlavy jejích kolejnic: v oblouku s převýšením jsou skloněné
+  obě roviny.
+- Osová vzdálenost k druhé koleji je kóta nad řezem.
+- Červené kosočtverce jsou body, kde se svahy napojují na terén.
+- Zápatí udává plochy výkopu a násypu, úsek, sklon roviny koleje a uvnitř přechodu, jak daleko přechod
+  pokročil. Uvnitř objektu uvádí, že tam nejsou zemní práce.
+
+Kolečko myši posouvá staničení o krok koridoru (1 m); **Shift**+kolečko o 100 m. Měřítko zůstává stejné
+z jednoho staničení na druhé, takže je můžete porovnávat; **Fit** řez do panelu znovu přizpůsobí.
+
+Bez koridoru to panel oznámí a nabídne **Build corridor**.
+
+## Řádek Volumes
+
+Pásy pod profilem (viz [Editor podélného profilu a půdorysný pohled](15-profile-and-plan-view.md)) končí řádkem
+**Volumes**: na každých 100 m koridoru sloupec výkopu (oranžový, nad čarou) a sloupec násypu (modrý, pod ní),
+kreslené v měřítku největšího sloupce v zobrazeném úseku, takže řádek vyplní všude, kam se díváte; řádek
+uvádí, čemu odpovídá plný sloupec („Bars to … m³“). Čára je **křivka hmot**: výkop minus násyp od začátku
+koridoru, v jednom měřítku pro celý koridor, popsaná svou hodnotou u pravého okraje zobrazeného úseku. Pod nimi
+první řádek udává celkový výkop, násyp a jejich bilanci koridoru a druhý revizi, při které byl sestaven,
+s označením „(stale)“, je-li koridor zastaralý. Text, který se do úzkého okna nevejde, se vynechá, nikdy se
+neusekne.
+
+Úsek bez zemních prací, například most, sloupce nemá.
+
+---
+
+Předchozí: [Výhybky a křížení](21-junctions.md) · [Obsah](index.md)

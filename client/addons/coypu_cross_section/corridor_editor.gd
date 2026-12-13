@@ -1,0 +1,552 @@
+class_name CorridorEditor
+extends Node
+## Sections and the corridor in the client (T-180): the Construct tab's Sections group, Build corridor and Cross-section; the corridor's
+## surfaces in the 3D view ([CorridorSurfaces]); the cross-section dock ([CrossSectionView]); the volumes row under the profile
+## ([VolumesBand]); and the Inspector's section regions ([SectionRegionsPanel]) and section parameters ([SectionParameterForm]) under a
+## design.
+##
+## "Build corridor" runs the `corridor.build` job: its progress goes to the status bar, and a second press cancels it. A build that answers
+## replaces the corridor shown, fetching only the chunks it names (`changed_chunks`); a cancelled or failed one leaves the corridor shown as
+## it was. Whether the corridor shown is stale is the backend's answer: after every `document.changed` the controller reads
+## `corridor.volumes` again, whose `stale` flag compares the corridor's inputs with the document's (ADR 0013 §8), and whose bins feed the
+## volumes row. A stale corridor is drawn subdued, with a badge on its Layers group; it is built again on demand, or at once when the
+## "Auto rebuild" setting is on (off by default).
+##
+## The client computes no geometry here: the surfaces, the sections, the volumes and the staleness are the backend's.
+
+## A build answered and its surfaces are shown: `fetched` is how many surface requests it sent.
+signal corridor_built(design_id: String, fetched: int)
+## The volumes of `design_id` were read again: `stale` is the backend's flag.
+signal volumes_read(design_id: String, stale: bool)
+
+const PANEL_ID := &"cross_section"
+const DOCK_SPLIT := 0.5
+## The cross-section's card when the panels float (the Sandbox style), and its gap to the Inspector's card.
+const FLOATING_SIZE := Vector2(460.0, 360.0)
+const FLOATING_GAP_PX := 8.0
+## The least height of the floating card, kept even when the bottom panel reaches higher: its header, its footer and a section a few
+## metres high at the scale its width gives. At 1280 x 720 the Profile tab's edit height leaves it 132 px.
+const FLOATING_MIN_HEIGHT_PX := 120.0
+const BUILD_TIMEOUT_SEC := 900.0
+const SPACING_M := 1.0
+const BIN_M := 100.0
+const NOT_FOUND := "E_NOT_FOUND"
+
+## Test seam: a Callable `() -> bool` that stands for the "Auto rebuild" setting. Nothing in the application sets it.
+var auto_rebuild_override := Callable()
+
+var _main: Node
+var _world: SubViewport
+var _shell: UiShell
+var _request := Callable()
+var _surfaces := CorridorSurfaces.new()
+var _view := CrossSectionView.new()
+var _band := VolumesBand.new()
+var _dialog := SectionTextDialog.new()
+var _dock: DockPanel
+var _panel_shown := false
+var _job := ""
+var _building := ""
+var _stopping := false
+var _builds: Dictionary = {}  # design id -> the last `corridor.build` result shown
+var _volumes: Dictionary = {}
+var _stale := false
+var _reading := false
+var _read_again := false
+var _cursor: Dictionary = {}  # design id -> the shared cursor's last station on it
+var _selected_region: Dictionary = {}  # design id -> region index
+var _inspector: VBoxContainer
+var _regions_panel: SectionRegionsPanel
+var _form: SectionParameterForm
+var _inspector_design := ""
+var _volume_reads := 0
+
+
+func _init() -> void:
+	name = "CorridorEditor"
+
+
+func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
+	_main = main
+	_world = world
+	_shell = shell
+	_request = Callable()
+	if _world != null:
+		_world.add_child(_surfaces)
+	else:
+		add_child(_surfaces)
+	_dock = DockPanel.create(PANEL_ID, tr("Cross-section"), "")
+	_dock.placeholder_label().visible = false
+	_dock.body().add_child(_view)
+	_dock.visible = false
+	add_child(_dock)
+	add_child(_band)
+	_dialog.saved.connect(func(_old: String, _new: String) -> void: _reload_inspector())
+	(_shell as Node if _shell != null else self as Node).add_child(_dialog)
+	_view.build_requested.connect(func() -> void: build(_view.design_id()))
+	_view.station_stepped.connect(_on_station_stepped)
+	_view.auto_rebuild_box().toggled.connect(_on_auto_toggled)
+	if _shell != null:
+		_band.setup(_shell.profile_panel().strip(), Callable(_shell.profile_panel(), "design_id"))
+		_shell.inspector_panel().rebuilt.connect(_on_inspector_rebuilt)
+		_shell.preset_changed.connect(func(_id: StringName) -> void: _place_panel())
+		if _shell.settings() != null:
+			_view.auto_rebuild_box().set_pressed_no_signal(_shell.settings().corridor_auto_rebuild())
+	_set_request_on_parts()
+	Backend.document_changed.connect(_on_document_changed)
+	Backend.job_progress.connect(_on_job_progress)
+	EventBus.project_changed.connect(_on_project_changed)
+	EventBus.selection_changed.connect(_on_selection_changed)
+	EventBus.station_hovered.connect(_on_station_hovered)
+	_refresh_ribbon()
+
+
+## Test seam: the Callable `(method, params) -> IpcEnvelope` every request goes through. Empty restores `Backend.request`.
+func set_request_override(override: Callable) -> void:
+	_request = override
+	_set_request_on_parts()
+
+
+func _set_request_on_parts() -> void:
+	var send := Callable(self, "_send")
+	_surfaces.set_request(send)
+	_view.set_request(send)
+	_dialog.set_request(send)
+
+
+func surfaces() -> CorridorSurfaces:
+	return _surfaces
+
+
+func view() -> CrossSectionView:
+	return _view
+
+
+func dock() -> DockPanel:
+	return _dock
+
+
+func band() -> VolumesBand:
+	return _band
+
+
+func text_dialog() -> SectionTextDialog:
+	return _dialog
+
+
+func regions_panel() -> SectionRegionsPanel:
+	return _regions_panel if _regions_panel != null and is_instance_valid(_regions_panel) else null
+
+
+func parameter_form() -> SectionParameterForm:
+	return _form if _form != null and is_instance_valid(_form) else null
+
+
+func is_building() -> bool:
+	return not _job.is_empty()
+
+
+func job_id() -> String:
+	return _job
+
+
+func is_stale() -> bool:
+	return _stale
+
+
+func volumes() -> Dictionary:
+	return _volumes
+
+
+func volume_reads() -> int:
+	return _volume_reads
+
+
+## The last build shown for `design_id`, or an empty dictionary.
+func build_of(design_id: String) -> Dictionary:
+	return _builds.get(design_id, {})
+
+
+func on_command(id: StringName) -> void:
+	if id == Ribbon.CMD_BUILD_CORRIDOR:
+		if is_building():
+			await cancel()
+		else:
+			await build()
+	elif id == Ribbon.CMD_CROSS_SECTION:
+		set_panel_shown(not _panel_shown)
+
+
+## The design the corridor commands act on: the selected design, or the design of the selected imported alignment, else the project's only
+## design.
+static func target_design() -> String:
+	var designs: Array[String] = []
+	var selected := Session.selection().id() if Session.selection().kind() == SelectionState.KIND_ALIGNMENT else ""
+	for entry: Dictionary in Session.alignments():
+		if not bool(entry.get("design", false)):
+			continue
+		var id := String(entry.get("alignment_id", ""))
+		designs.append(id)
+		if not selected.is_empty() and (id == selected or String(entry.get("source_alignment_id", "")) == selected):
+			return id
+	return designs[0] if designs.size() == 1 else ""
+
+
+## The first and the last station of `alignment_id`, from the project's alignments.
+static func station_range(alignment_id: String) -> Vector2:
+	for entry: Dictionary in Session.alignments():
+		if String(entry.get("alignment_id", "")) == alignment_id:
+			return Vector2(float(entry.get("station_start", 0.0)), float(entry.get("station_end", 0.0)))
+	return Vector2.ZERO
+
+
+## Shows or hides the cross-section dock.
+func set_panel_shown(shown: bool) -> void:
+	_panel_shown = shown
+	_place_panel()
+	_refresh_ribbon()
+	if shown:
+		await _show_target()
+
+
+func is_panel_shown() -> bool:
+	return _panel_shown
+
+
+## Coroutine. Builds the corridor of `design_id` (the target design when empty) as a job. Returns the reply, or null when nothing was sent.
+func build(design_id: String = "") -> IpcEnvelope:
+	var design := design_id if not design_id.is_empty() else target_design()
+	if design.is_empty():
+		EventBus.status_message.emit(tr("Select a design to build its corridor."))
+		return null
+	if is_building():
+		return null
+	var job := Backend.new_job_id()
+	_job = job
+	_building = design
+	_stopping = false
+	_show_busy(true)
+	EventBus.status_message.emit(tr("Building the corridor…"))
+	var envelope: IpcEnvelope = await _send("corridor.build", {"design_id": design, "spacing_m": SPACING_M, "job_id": job}, BUILD_TIMEOUT_SEC)
+	if not is_instance_valid(self):
+		return envelope
+	_job = ""
+	_building = ""
+	_stopping = false
+	_show_busy(false)
+	if Backend.is_cancelled(envelope):
+		EventBus.status_message.emit(tr("The build was stopped; the corridor shown is as it was."))
+		return envelope
+	if envelope == null or envelope.type != "res":
+		var message := String(envelope.error.get("message", "")) if envelope != null else ""
+		EventBus.status_message.emit(tr("Build corridor failed: %s") % message)
+		return envelope
+	var result: Dictionary = envelope.result
+	if not await _surfaces.show_build(design, result):
+		EventBus.status_message.emit(tr("The corridor's surfaces could not be read; the corridor shown is as it was."))
+		return envelope
+	_builds[design] = result
+	corridor_built.emit(design, _surfaces.last_fetched().size())
+	await read_volumes(design)
+	if _view.design_id() == design:
+		_view.show_design(design, true, float(result.get("spacing_m", SPACING_M)))
+		await _view.refresh()
+	EventBus.status_message.emit(tr("Corridor built: %s sections, %s computed, %s surface chunks read.") % [
+		Fmt.count(int(result.get("section_count", 0))), Fmt.count(int(result.get("recomputed", 0))), Fmt.count(_surfaces.last_fetched().size())])
+	return envelope
+
+
+## Coroutine. Stops the build in flight (`job.cancel`): the backend keeps nothing of it, so the corridor shown stays as it was.
+func cancel() -> void:
+	if _job.is_empty() or _stopping:
+		return
+	_stopping = true
+	EventBus.status_message.emit(tr("Stopping the build…"))
+	await _send("job.cancel", {"job_id": _job}, Backend.JOB_CANCEL_TIMEOUT_SEC)
+
+
+## Coroutine. Reads `corridor.volumes` of `design_id` (the corridor shown when empty): the volumes row, and whether the corridor is stale.
+## Reads that overlap are coalesced into one more read.
+func read_volumes(design_id: String = "") -> void:
+	if _reading:
+		_read_again = true
+		return
+	_reading = true
+	while true:
+		_read_again = false
+		await _read_volumes_once(design_id if not design_id.is_empty() else _surfaces.design_id())
+		if not _read_again or not is_instance_valid(self):
+			break
+	_reading = false
+
+
+func _read_volumes_once(design: String) -> void:
+	if design.is_empty():
+		return
+	var envelope: IpcEnvelope = await _send("corridor.volumes", {"design_id": design, "bin_m": BIN_M})
+	if not is_instance_valid(self) or envelope == null:
+		return
+	_volume_reads += 1
+	if envelope.type != "res":
+		if String(envelope.error.get("code", "")) == NOT_FOUND:
+			_volumes = {}
+			_band.set_volumes({})
+			_set_stale(false)
+		return
+	_volumes = envelope.result
+	_band.set_volumes(_volumes)
+	var stale := bool(_volumes.get("stale", false)) and design == _surfaces.design_id()
+	_set_stale(stale)
+	volumes_read.emit(design, stale)
+	if stale and auto_rebuild() and not is_building():
+		build(design)
+
+
+func auto_rebuild() -> bool:
+	if auto_rebuild_override.is_valid():
+		return bool(auto_rebuild_override.call())
+	return _shell != null and _shell.settings() != null and _shell.settings().corridor_auto_rebuild()
+
+
+func _set_stale(on: bool) -> void:
+	_stale = on
+	_surfaces.set_stale(on)
+	_band.set_stale(on)
+	if _shell != null:
+		_shell.layers_panel().set_corridor_stale(
+			tr("The corridor is stale: the design, its sections or the ground changed since it was built. Build it again.") if on else "")
+
+
+func _send(method: String, params: Dictionary, timeout_sec: float = Backend.REQUEST_TIMEOUT_SEC) -> IpcEnvelope:
+	if _request.is_valid():
+		return await _request.call(method, params)
+	return await Backend.request(method, params, timeout_sec)
+
+
+func _show_busy(busy: bool) -> void:
+	if _shell == null or _shell.ribbon() == null:
+		return
+	if busy:
+		_shell.ribbon().relabel(Ribbon.CMD_BUILD_CORRIDOR, tr("Stop building"), tr("Stop the build in progress. The corridor shown stays as it was."))
+	else:
+		_shell.ribbon().relabel(Ribbon.CMD_BUILD_CORRIDOR, tr("Build corridor"),
+			tr("Build the corridor of the selected design from its sections: its surfaces in 3D and its volumes. Press again to cancel."))
+
+
+func _on_job_progress(job: String, progress: Dictionary) -> void:
+	if job.is_empty() or job != _job or _stopping:
+		return
+	EventBus.status_message.emit(progress_text(progress))
+
+
+## The status bar's line for one `job.progress` of a build.
+static func progress_text(progress: Dictionary) -> String:
+	var done: Variant = progress.get("done")
+	var total: Variant = progress.get("total")
+	if done != null and total != null and int(total) > 0:
+		return TranslationServer.translate("Building the corridor: %s of %s sections…") % [Fmt.count(int(done)), Fmt.count(int(total))]
+	return TranslationServer.translate("Building the corridor…")
+
+
+func _on_document_changed(_change: Dictionary) -> void:
+	if not _surfaces.design_id().is_empty():
+		await read_volumes(_surfaces.design_id())
+	if _panel_shown and _view.is_built():
+		await _view.refresh()
+
+
+func _on_project_changed() -> void:
+	_surfaces.clear()
+	_builds.clear()
+	_volumes = {}
+	_band.set_volumes({})
+	_cursor.clear()
+	_selected_region.clear()
+	_set_stale(false)
+	_view.show_design("", false)
+
+
+func _on_selection_changed() -> void:
+	if _panel_shown:
+		await _show_target()
+
+
+## Coroutine. Points the cross-section view at the target design: built when this session built it, or when `corridor.volumes` finds a
+## corridor for it.
+func _show_target() -> void:
+	var design := target_design()
+	var built := _builds.has(design)
+	if not design.is_empty() and not built:
+		var probe: IpcEnvelope = await _send("corridor.volumes", {"design_id": design, "bin_m": BIN_M})
+		built = probe != null and probe.type == "res"
+	var spacing := float((_builds.get(design, {}) as Dictionary).get("spacing_m", SPACING_M))
+	_view.show_design(design, built, spacing)
+	if built and is_nan(_view.station()):
+		var at := float(_cursor.get(design, NAN))
+		if is_nan(at):
+			at = station_range(design).x
+		await _view.request_station(at)
+
+
+func _on_station_hovered(alignment_id: String, station: float, source: StringName) -> void:
+	if source == CrossSectionView.CURSOR_SOURCE or is_nan(station):
+		return
+	_cursor[alignment_id] = station
+	if _regions_panel != null and is_instance_valid(_regions_panel) and alignment_id == _inspector_design:
+		_regions_panel.set_cursor(station)
+	if _panel_shown and alignment_id == _view.design_id():
+		await _view.request_station(station)
+
+
+func _on_station_stepped(station: float) -> void:
+	var design := _view.design_id()
+	_cursor[design] = station
+	if _regions_panel != null and is_instance_valid(_regions_panel) and design == _inspector_design:
+		_regions_panel.set_cursor(station)
+	EventBus.station_hovered.emit(design, station, CrossSectionView.CURSOR_SOURCE)
+
+
+func _on_auto_toggled(on: bool) -> void:
+	if _shell == null or _shell.settings() == null:
+		return
+	_shell.settings().set_corridor_auto_rebuild(on)
+	_shell.settings().save()
+	if on and _stale and not is_building():
+		await build(_surfaces.design_id())
+
+
+func _on_inspector_rebuilt(kind: StringName, id: String) -> void:
+	_inspector = null
+	_regions_panel = null
+	_form = null
+	_inspector_design = ""
+	if kind != &"alignment" or _shell == null:
+		return
+	var design := ""
+	for entry: Dictionary in Session.alignments():
+		if bool(entry.get("design", false)) and String(entry.get("alignment_id", "")) == id:
+			design = id
+	if design.is_empty():
+		return
+	var content := _shell.inspector_panel().content()
+	if content == null:
+		return
+	_inspector = VBoxContainer.new()
+	_inspector.name = "SectionsInspectorSection"
+	_inspector.add_theme_constant_override(&"separation", 8)
+	_regions_panel = SectionRegionsPanel.new()
+	_regions_panel.set_request(Callable(self, "_send"))
+	_regions_panel.region_selected.connect(_on_region_selected)
+	_inspector.add_child(_regions_panel)
+	_form = SectionParameterForm.new()
+	_form.set_request(Callable(self, "_send"))
+	_form.set_dialog(_dialog)
+	_inspector.add_child(_form)
+	content.add_child(_inspector)
+	_inspector_design = design
+	await _load_inspector(design)
+
+
+func _reload_inspector() -> void:
+	if not _inspector_design.is_empty():
+		await _load_inspector(_inspector_design)
+
+
+## Coroutine. Fills the Inspector's sections of `design`: its regions (`design.get`), the sections (`section.list`), its derived tracks
+## (each design's `design.get` that names it as its reference) and the chosen region's section.
+func _load_inspector(design: String) -> void:
+	var got: IpcEnvelope = await _send("design.get", {"design_id": design})
+	var listed: IpcEnvelope = await _send("section.list", {})
+	if _regions_panel == null or not is_instance_valid(_regions_panel) or design != _inspector_design:
+		return
+	var regions: Array = got.result.get("section_regions", []) if got != null and got.type == "res" else []
+	var mode := ""
+	for entry: Dictionary in Session.alignments():
+		if String(entry.get("alignment_id", "")) == design:
+			mode = String(entry.get("mode", ""))
+	var sections: Array = []
+	if listed != null and listed.type == "res":
+		for row: Dictionary in listed.result.get("sections", []):
+			if row.get("section_ref") != null and (mode.is_empty() or String(row.get("mode", "")) == mode):
+				sections.append(row)
+	var derived: Array = []
+	for entry: Dictionary in Session.alignments():
+		var other := String(entry.get("alignment_id", ""))
+		if not bool(entry.get("design", false)) or other == design:
+			continue
+		var record: IpcEnvelope = await _send("design.get", {"design_id": other})
+		if record == null or record.type != "res":
+			continue
+		var link: Variant = record.result.get("derived")
+		if link is Dictionary and String((link as Dictionary).get("reference_id", "")) == design:
+			derived.append({"id": other, "name": String(entry.get("name", other.left(8)))})
+	if _regions_panel == null or not is_instance_valid(_regions_panel) or design != _inspector_design:
+		return
+	_regions_panel.show_regions(design, regions, sections, derived, station_range(design), float(_cursor.get(design, NAN)))
+	var index := clampi(int(_selected_region.get(design, 0)), 0, maxi(regions.size() - 1, 0))
+	if regions.size() > 0:
+		_regions_panel.select(index)
+	elif _form != null and is_instance_valid(_form):
+		await _form.show_section("", design)
+
+
+func _on_region_selected(index: int) -> void:
+	if _regions_panel == null or _form == null or not is_instance_valid(_form):
+		return
+	_selected_region[_inspector_design] = index
+	var regions := _regions_panel.regions()
+	if index >= 0 and index < regions.size():
+		await _form.show_section(String((regions[index] as Dictionary).get("section_ref", "")), _inspector_design)
+
+
+## Docked, the cross-section panel takes the lower half of the Inspector's column. Floating, it is a card left of the Inspector's, at its
+## top, and ends above the bottom panel (which grows when the Profile tab is open): a floating card is see-through, so one laid over
+## another panel would mix the two panels' text. The shell sets a floating card's rect on every layout, so the card follows both.
+func _place_panel() -> void:
+	if _shell == null:
+		_dock.visible = _panel_shown
+		return
+	var inspector := _shell.panel(UiShell.PANEL_INSPECTOR)
+	var bottom := _shell.panel(UiShell.PANEL_TIMELINE)
+	for neighbour: Control in [inspector, bottom]:
+		if not neighbour.item_rect_changed.is_connected(_on_inspector_moved):
+			neighbour.item_rect_changed.connect(_on_inspector_moved)
+	var floating := _shell.preset().panel_mode == UiPreset.PanelMode.FLOATING
+	var target := inspector.get_parent() as Control
+	if _dock.get_parent() != target:
+		if _dock.get_parent() != null:
+			_dock.reparent(target, false)
+		else:
+			target.add_child(_dock)
+	_dock.apply_style(floating, _shell.panel_opacity(), _shell.preset().corner_radius_px)
+	_dock.visible = _panel_shown
+	if floating:
+		var at := inspector.position
+		var card := Vector2(FLOATING_SIZE.x, minf(FLOATING_SIZE.y, inspector.size.y))
+		var spot := Vector2(maxf(at.x - card.x - FLOATING_GAP_PX, FLOATING_GAP_PX), at.y)
+		var below := bottom.get_rect()
+		if bottom.visible and bottom.get_parent() == target and below.position.x < spot.x + card.x and below.end.x > spot.x:
+			card.y = clampf(below.position.y - FLOATING_GAP_PX - spot.y, FLOATING_MIN_HEIGHT_PX, card.y)
+		_dock.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		_dock.position = spot
+		_dock.size = card
+		return
+	inspector.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if not _panel_shown:
+		return
+	inspector.anchor_bottom = DOCK_SPLIT
+	inspector.offset_bottom = 0.0
+	_dock.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_dock.anchor_top = DOCK_SPLIT
+	_dock.offset_top = 0.0
+
+
+func _on_inspector_moved() -> void:
+	if _panel_shown and _shell != null and _shell.preset().panel_mode == UiPreset.PanelMode.FLOATING:
+		_place_panel()
+
+
+func _refresh_ribbon() -> void:
+	if _shell == null or _shell.ribbon() == null:
+		return
+	_shell.ribbon().set_checked(Ribbon.CMD_CROSS_SECTION, _panel_shown)

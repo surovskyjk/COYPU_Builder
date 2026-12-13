@@ -139,6 +139,12 @@ triangles.
 - **Vertices** are float64, in domain axes, relative to the chunk's tile origin (the rounded axis point of its
   middle section).
 - **Triangles** are counter-clockwise seen from their normal, and point up where they are not vertical.
+- **No surface joins a pair across a region boundary or with a section a structure clears** (flag 32, T-180), so
+  the surfaces stop at a bridge or a tunnel as the volumes do.
+- **One chunk alone** (`chunk_index`) pairs only the sections around its bounds, and is the same, array for array,
+  as that chunk of the whole surface.
+- **Changed chunks.** A chunk is unchanged from a previous build when it spans the same stations and is made of
+  the same section objects, which `sweep.Rebuild` reuses (`changed_chunks`, T-180). A rebuild names the others.
 
 The server maps vertices to Godot axes and float32, as it does for `alignment.track_mesh`.
 
@@ -154,6 +160,11 @@ and in total.
   as `structure_spans` (T-195).
 - A walled side (a wall, T-195) ends at a vertical face from the formation edge down or up to the ground, so the
   walled section's areas are the volume's.
+- **Bins** (T-180, the profile's Volumes row). With `bin_m`, the bins run from the multiple of `bin_m` at or
+  before the first section to the last one. Each pair the totals use gives its average end area to the bins it
+  spans, in proportion to its length in each, so the bins sum to the totals. Each bin gives its cut, its fill,
+  and the mass haul at its end: the cut less the fill from the corridor's start. A pair the totals do not use
+  gives nothing, so a bin inside a structure or with no ground is zero.
 
 ## Storage
 
@@ -167,7 +178,9 @@ and in total.
   always sweeps the exact text its regions name. A file holds at most 1024 definitions of at most 1 MiB each,
   and a row whose text does not match its SHA-256 is refused on open.
 - **Edits.** `section.assign` writes the design row and any new definition row in one command, so an undo
-  takes both back. A design edit moves the region boundaries at or past the old end of its changed span by
+  takes both back. The edits of a section's text (below) do the same: the new text is a new definition, every
+  region of the project that named the old text names the new one, and the old text leaves the project when
+  nothing names it. A design edit moves the region boundaries at or past the old end of its changed span by
   `Δ`, with the ground beyond (ADR 0015 §6), keeps those before or inside it, and keeps every boundary on the
   alignment; a region left with no length is dropped.
 
@@ -180,18 +193,34 @@ and in total.
   (`source:line:column: message`) for a file that cannot be loaded.
 - `section.assign {design_id, regions}` replaces a design's regions. Every region is checked as the sweep
   would check it; a refusal changes nothing.
+- `section.get_text {section_ref}` gives a section's text exactly as stored, whether it is read-only (a built-in),
+  with its name, title, mode and source, and its parameters: name, expression as typed, value in SI units, and
+  unit (T-180). Read-only.
+- `section.update_parameters {section_ref, parameters}` (a command) sets the expressions of named parameters. It
+  rewrites only the token of each one's line, so every other line, comments included, is kept byte for byte.
+- `section.replace_text {section_ref, text}` (a command) checks a whole new text and puts it in place of the old.
+- `section.duplicate {section_ref, design_id?}` (a command) copies a section, a built-in one included, into the
+  project under a new name, and with `design_id` points that design's regions that use it at the copy.
+- A refusal of any of these names the `line` and `column` of the text and the sentence, and changes nothing.
+  An undo restores the previous text byte for byte, also after a save and a reopen.
 - `corridor.build {design_id, station_from?, station_to?, spacing_m = 1}` is a job (T-163): it runs in a worker
   thread under the job's token, reports `job.progress` in the phase `sections`, and keeps nothing when it is
   cancelled. It changes no document state: the corridor is a result, kept by design id with the inputs it was
   built from, and its reply carries the document `revision` it was built at. A build with the same request and
   terrain reuses the previous build's sections as the span rebuild above does, from the changed spans of the
-  design edits since.
+  design edits since. The reply lists the surfaces' `codes`, the `chunk_count`, and `changed_chunks`: the chunks
+  whose meshes differ from the previous build's, or null when every chunk is new (the first build, another
+  chunk count). A client refetches only those.
 - `corridor.section {design_id, station}` evaluates one section now, on the current design and terrain.
   Offsets are across the line, left positive, and heights are absolute; a missing ground height is null.
 - `corridor.surface_mesh {design_id, code, chunk_index?}` serves the chunks of one surface like
   `alignment.track_mesh`: blobs `vertices_<i>`, `normals_<i>` and `uvs_<i>` (float32, tile-local, Godot axes
   `x = E, y = H, z = −N`) and `indices_<i>` (int32, clockwise seen from the normal side, as Godot culls).
-- `corridor.volumes {design_id}` gives the volumes per region and in total.
+  A whole surface of a long corridor can exceed the frame limit, so the client asks one chunk at a time. A
+  reply over the limit is refused with `E_BAD_PARAMS` before it is encoded; without `chunk_index` the message
+  gives its size and the limit and says to ask `chunk_index` 0 to `chunk_count − 1` instead.
+- `corridor.volumes {design_id, bin_m?}` gives the volumes per region and in total, and with `bin_m` (1 to
+  10000 m) the bins above.
 - **Staleness** (ADR 0013 §5). `corridor.surface_mesh` and `corridor.volumes` say `stale: true` when the
   design, its regions, a bound alignment or the terrain changed since the build. An undo back to the inputs
   the corridor was built from makes it current again. A read of a design with no build is refused with

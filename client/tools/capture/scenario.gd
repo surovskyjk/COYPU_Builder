@@ -62,7 +62,7 @@ const LUMA_STD_MIN := 0.005
 const LUMA_MEAN_MIN := 0.05
 const LUMA_MEAN_MAX := 0.95
 
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "library_placement", "structures", "systems", "assembly_editor", "junction_place"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section"]
 ## The keys of a `round_trip` block (T-145 B).
 const _ROUND_TRIP_KEYS: Array[String] = ["reopen_before"]
 const _SHOT_KEYS: Array[String] = [
@@ -131,6 +131,8 @@ var structures: Dictionary = {}
 var systems: Dictionary = {}
 ## T-188: the junction pictures (see [method _read_junction_place]); empty when the file has none.
 var junction_place: Dictionary = {}
+## T-180: the double-track corridor pictures (see [method _read_double_track_section]); empty when the file has none.
+var double_track_section: Dictionary = {}
 
 var _errors := PackedStringArray()
 
@@ -293,6 +295,10 @@ func has_assembly_editor() -> bool:
 
 func has_junction_place() -> bool:
 	return not junction_place.is_empty()
+
+
+func has_double_track_section() -> bool:
+	return not double_track_section.is_empty()
 
 
 ## Checks that depend on what the project turned out to contain. Returns the new errors (also appended to
@@ -466,6 +472,12 @@ func _read(root: Dictionary) -> void:
 			_read_junction_place(root["junction_place"] as Dictionary)
 		else:
 			_errors.append("junction_place must be an object")
+
+	if root.has("double_track_section"):
+		if root["double_track_section"] is Dictionary:
+			_read_double_track_section(root["double_track_section"] as Dictionary)
+		else:
+			_errors.append("double_track_section must be an object")
 
 	if root.has("round_trip"):
 		_read_round_trip(root["round_trip"])
@@ -959,6 +971,9 @@ const _STRUCTURES_KEYS: Array[String] = ["presets", "family", "range_m", "distan
 ## The keys of a `systems` block (T-198).
 const _SYSTEMS_KEYS: Array[String] = ["presets", "catenary_half_length_m", "platform_half_length_m", "cant_mm"]
 const _JUNCTION_PLACE_KEYS: Array[String] = ["presets", "station_m", "spacing_m", "flag_station_m", "flag_pi", "flag_transition_m"]
+## The keys of a `double_track_section` block (T-180).
+const _DOUBLE_TRACK_SECTION_KEYS: Array[String] = ["presets", "section", "spacing_m", "cant_pi", "cant_mm", "formation_half_width",
+	"transition_m", "boundary_m", "distance_m", "terrain_opacity"]
 
 
 ## T-170 B2: a shot's `runs` block (Compute runs, driven before the shot) and its `run_picker` ("open" opens the run picker for the
@@ -1461,6 +1476,63 @@ func _read_structures(raw: Dictionary) -> void:
 			elif value != null:
 				block[key] = value
 	structures = block
+
+
+## T-180: `double_track_section` derives a design from the longest import, cants PI `cant_pi` by `cant_mm`, adds a parallel track
+## `spacing_m` to its left with a widening row, and gives the design the double-track `section` in two regions that meet at `boundary_m`
+## (the design's middle when 0), the second with a wider formation (`formation_half_width`, an expression with its unit) blended over
+## `transition_m`. It builds the corridor once, then
+## pictures, in each preset, the corridor in 3D from `distance_m`, the cross-section panel in the canted curve, and the profile's
+## Volumes row. `terrain_opacity` (percent) is the terrain's opacity in the 3D picture.
+func _read_double_track_section(raw: Dictionary) -> void:
+	_reject_unknown_keys("double_track_section", raw, _DOUBLE_TRACK_SECTION_KEYS)
+	var block := {
+		"presets": PRESETS.duplicate(), "section": "heavy_rail_ballasted_double", "spacing_m": 4.0, "cant_pi": 4, "cant_mm": 100.0,
+		"formation_half_width": "4.5 m", "transition_m": 50.0, "boundary_m": 0.0, "distance_m": 55.0, "terrain_opacity": 60.0,
+	}
+	if raw.has("presets"):
+		var presets: Array[String] = []
+		if raw["presets"] is Array and not (raw["presets"] as Array).is_empty():
+			for preset: Variant in raw["presets"]:
+				if preset is String and PRESETS.has(preset):
+					presets.append(preset)
+				else:
+					_errors.append("double_track_section: presets must name %s, got %s" % [", ".join(PRESETS), JSON.stringify(preset)])
+		else:
+			_errors.append("double_track_section: presets must be a non-empty array")
+		block["presets"] = presets
+	for key: String in ["section", "formation_half_width"]:
+		if raw.has(key):
+			if raw[key] is String and not String(raw[key]).strip_edges().is_empty():
+				block[key] = raw[key]
+			else:
+				_errors.append("double_track_section: %s must be a non-empty string" % key)
+	for key: String in ["spacing_m", "cant_mm", "transition_m", "distance_m"]:
+		if raw.has(key):
+			var value: Variant = _number("double_track_section: %s" % key, raw[key])
+			if value != null and value <= 0.0:
+				_errors.append("double_track_section: %s must be positive, got %s" % [key, str(raw[key])])
+			elif value != null:
+				block[key] = value
+	if raw.has("boundary_m"):
+		var boundary: Variant = _number("double_track_section: boundary_m", raw["boundary_m"])
+		if boundary != null and boundary < 0.0:
+			_errors.append("double_track_section: boundary_m must not be negative, got %s" % str(raw["boundary_m"]))
+		elif boundary != null:
+			block["boundary_m"] = boundary
+	if raw.has("cant_pi"):
+		var index: Variant = _integer("double_track_section: cant_pi", raw["cant_pi"])
+		if index != null and index < 1:
+			_errors.append("double_track_section: cant_pi must be an inner PI (1 or more), got %s" % str(raw["cant_pi"]))
+		elif index != null:
+			block["cant_pi"] = index
+	if raw.has("terrain_opacity"):
+		var opacity: Variant = _number("double_track_section: terrain_opacity", raw["terrain_opacity"])
+		if opacity != null and (opacity < 0.0 or opacity > 100.0):
+			_errors.append("double_track_section: terrain_opacity must be within 0..100, got %s" % str(raw["terrain_opacity"]))
+		elif opacity != null:
+			block["terrain_opacity"] = opacity
+	double_track_section = block
 
 
 func _reject_unknown_keys(label: String, raw: Dictionary, allowed: Array[String]) -> void:

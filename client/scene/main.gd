@@ -75,6 +75,7 @@ var _terrain: TerrainField
 var _context: ContextField
 var _alignment_editor: AlignmentEditor  # the design editing of the Alignment addon (T-174)
 var _structure_editor: StructureEditor  # the structures of the Structures addon (T-195)
+var _corridor_editor: CorridorEditor  # the sections, the corridor and the cross-section of the Cross-section addon (T-180)
 var _plan_view: PlanViewMode  # the plan view's camera (T-175)
 var _plan_annotations: PlanAnnotations  # the plan view's overlay and the shared cursor on the track (T-175)
 var _issue_overlay: IssueOverlay  # the checks' bands and markers in the 3D and the plan view (T-190)
@@ -262,6 +263,10 @@ func _ready() -> void:
 	add_child(_structure_editor)
 	_structure_editor.setup(self, _world as SubViewport, _shell)
 	_shell.ribbon().command_invoked.connect(_structure_editor.on_command)
+	_corridor_editor = CorridorEditor.new()
+	add_child(_corridor_editor)
+	_corridor_editor.setup(self, _world as SubViewport, _shell)
+	_shell.ribbon().command_invoked.connect(_corridor_editor.on_command)
 	wire_plan_and_profile()
 	wire_checks()
 	_library_editor = LibraryEditor.new()
@@ -341,6 +346,11 @@ func shell() -> UiShell:
 ## The structures of the Construct tab (T-195): the capture driver places a bridge through it.
 func structure_editor() -> StructureEditor:
 	return _structure_editor
+
+
+## The sections and the corridor (T-180): the capture driver builds a corridor through it.
+func corridor_editor() -> CorridorEditor:
+	return _corridor_editor
 
 
 ## The 3D viewport the view mode and the render settings apply to (T-144 A): the view area's SubViewport, never the window.

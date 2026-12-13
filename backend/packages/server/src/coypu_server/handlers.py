@@ -44,7 +44,7 @@ from coypu_design.placement import generators as placement_generators
 from coypu_design.placement.errors import PlacementError
 from coypu_design.sections.evaluate import section_at
 from coypu_design.sections.schema import SectionError
-from coypu_design.sections.surfaces import chunk_count, surface_chunks, surface_codes
+from coypu_design.sections.surfaces import changed_chunks, chunk_count, surface_chunks, surface_codes
 from coypu_design.sections.sweep import MIN_SPACING_M, Corridor, Rebuild, sweep
 from coypu_document import cache as provider_cache
 from coypu_document import (
@@ -323,6 +323,7 @@ from coypu_protocol.messages import (
     RunListResult,
     RunSummary,
     ScatterSpecDTO,
+    SectionGetTextParams,
     SessionHelloParams,
     SessionHelloResult,
     SessionPingParams,
@@ -3743,6 +3744,17 @@ def handle_section_list(session: Session, params: dict[str, Any] | None) -> Hand
     return corridor_sections.section_list(_require_project(session)), {}
 
 
+def handle_section_get_text(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """A section's text and its parameters, for the form and the text editor (T-180). Read-only."""
+    project = _require_project(session)
+    req = _convert(params, SectionGetTextParams)
+    return corridor_sections.get_text(project, req.section_ref), {}
+
+
+MIN_BIN_M = 1.0
+MAX_BIN_M = 10_000.0
+
+
 def _bare_ground(stack: TerrainStack):
     return lambda e, n: stack.heights_and_source(e, n, bare_ground=True)
 
@@ -3784,8 +3796,8 @@ async def handle_corridor_build(session: Session, params: dict[str, Any] | None)
     job = current_job()
     token = None if job is None else job.token
 
-    def work() -> Corridor:
-        return sweep(
+    def work() -> tuple[Corridor, tuple[int, ...] | None]:
+        built = sweep(
             design,
             station_from=req.station_from,
             station_to=req.station_to,
@@ -3795,9 +3807,11 @@ async def handle_corridor_build(session: Session, params: dict[str, Any] | None)
             rebuild=rebuild,
             revision=revision,
         )
+        changed = None if rebuild is None else changed_chunks(rebuild.previous.sections, built.sections)
+        return built, changed
 
     try:
-        corridor = await _offload(session, work)
+        corridor, changed = await _offload(session, work)
     except SectionError as exc:
         raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from None
     check_job()
@@ -3816,6 +3830,7 @@ async def handle_corridor_build(session: Session, params: dict[str, Any] | None)
         chunk_count=chunk_count(corridor.sections),
         volumes=corridor_sections.volumes_dto(corridor.volumes),
         terrain_revision=cache.revision,
+        changed_chunks=changed,
     )
     return msgspec.to_builtins(result), {}
 
@@ -3843,7 +3858,8 @@ async def handle_corridor_section(session: Session, params: dict[str, Any] | Non
 
 async def handle_corridor_surface_mesh(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     """The chunks of one surface of the built corridor, tile-local float32 in Godot axes, wound clockwise
-    as `alignment.track_mesh` is (contract 4). The triangulation runs in a worker thread."""
+    as `alignment.track_mesh` is (contract 4). The triangulation runs in a worker thread. A reply over
+    MAX_FRAME_BYTES is refused before it is encoded; without `chunk_index` the error says to page by chunk."""
     project = _require_project(session)
     req = _convert(params, CorridorSurfaceMeshParams)
     entry = design_commands.entry_of(project, req.design_id)
@@ -3885,15 +3901,34 @@ async def handle_corridor_surface_mesh(session: Session, params: dict[str, Any] 
             chunk_count=count,
             chunks=tuple(infos),
         )
-        return msgspec.to_builtins(result), blobs
+        reply = msgspec.to_builtins(result)
+        size = frame_size(reply, blobs, method="corridor.surface_mesh")
+        if size > MAX_FRAME_BYTES:
+            message = _surface_too_large(req.code, req.chunk_index, count, size)
+            raise ProtocolError(ErrorCode.BAD_PARAMS, message)
+        return reply, blobs
 
     return await _offload(session, work)
+
+
+def _surface_too_large(code: str, chunk_index: int | None, count: int, size: int) -> str:
+    limit = f"more than the limit of {MAX_FRAME_BYTES} bytes"
+    if chunk_index is None:
+        return (
+            f"the whole surface '{code}' would need {size} bytes, {limit}; "
+            f"request it a chunk at a time, chunk_index 0 to {count - 1}"
+        )
+    return f"chunk {chunk_index} of the surface '{code}' would need {size} bytes, {limit}"
 
 
 def handle_corridor_volumes(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     """The volumes of the built corridor, per region and in total (contract 4). Read-only."""
     project = _require_project(session)
     req = _convert(params, CorridorVolumesParams)
+    if not (math.isfinite(req.bin_m) and MIN_BIN_M <= req.bin_m <= MAX_BIN_M):
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS, f"bin_m must be {MIN_BIN_M:g} to {MAX_BIN_M:g} m, got {req.bin_m}"
+        )
     entry = design_commands.entry_of(project, req.design_id)
     build = corridor_sections.built(project, req.design_id)
     corridor = build.corridor
@@ -3905,6 +3940,8 @@ def handle_corridor_volumes(session: Session, params: dict[str, Any] | None) -> 
         station_start=float(corridor.sections[0].station),
         station_end=float(corridor.sections[-1].station),
         volumes=corridor_sections.volumes_dto(corridor.volumes),
+        bin_m=req.bin_m,
+        bins=corridor_sections.bins_dto(corridor, req.bin_m),
     )
     return msgspec.to_builtins(result), {}
 
@@ -6101,6 +6138,7 @@ def handle_design_get(session: Session, params: dict[str, Any] | None) -> Handle
         if entry.continues is None
         else ContinuesDTO(leg=entry.continues.leg, end=entry.continues.end, flag=entry.continues.flag),
         line_speed_kmh=entry.line_speed_kmh,
+        section_regions=tuple(corridor_sections.region_dto(r) for r in entry.section_regions),
     )
     return msgspec.to_builtins(reply), {"pi_position": positions}
 
@@ -6621,6 +6659,10 @@ DISPATCH: dict[str, Handler] = {
     "design.export_csv": handle_design_export_csv,
     "section.list": handle_section_list,
     "section.assign": _command_handler("section.assign"),
+    "section.get_text": handle_section_get_text,
+    "section.update_parameters": _command_handler("section.update_parameters"),
+    "section.replace_text": _command_handler("section.replace_text"),
+    "section.duplicate": _command_handler("section.duplicate"),
     "corridor.build": handle_corridor_build,
     "corridor.section": handle_corridor_section,
     "corridor.surface_mesh": handle_corridor_surface_mesh,

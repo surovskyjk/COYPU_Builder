@@ -402,6 +402,9 @@ def test_the_method_registry_says_what_changes_state_and_what_can_be_busy():
         "variant.set_note",
         "variant.set_preferred",
         "section.assign",  # T-179
+        "section.update_parameters",  # T-180: a section's text edited in the form, as text, or copied
+        "section.replace_text",
+        "section.duplicate",
         "catalogue.import",  # T-191: the placement commands
         "object.place",
         "object.move",

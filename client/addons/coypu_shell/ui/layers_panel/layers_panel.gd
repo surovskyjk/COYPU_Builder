@@ -30,7 +30,7 @@ const ROW_BASEMAP_LAYER := &"basemap_layer"
 ## The group ids, top to bottom. A group whose layer is not defined has no row. A group's id is also the kind of the sources it lists.
 ## The context kinds (T-155): their layers are defined by the context field, and their group has a row when the project holds a source
 ## of that kind.
-const GROUP_ORDER: Array[String] = ["track", "junctions", "objects", "terrain", "imagery", "basemap", "buildings", "vegetation", "water"]
+const GROUP_ORDER: Array[String] = ["track", "junctions", "objects", "corridor", "terrain", "imagery", "basemap", "buildings", "vegetation", "water"]
 ## The placed junctions (T-188): the Junctions addon defines the group's layer and hands the panel one row per junction
 ## ([method set_junction_rows]). A flagged junction's row has the warning icon, and its tooltip gives the reason.
 const JUNCTIONS_GROUP := "junctions"
@@ -39,6 +39,10 @@ const ICON_WARNING := "junction_warning"
 ## The placed objects (T-193): the Library addon defines the group's layer and one layer per kind, `objects.<kind>`, each a row under it.
 const OBJECTS_GROUP := "objects"
 const OBJECT_KIND_PREFIX := "objects."
+## The built corridor (T-180): the Sections addon defines the group's layer and one layer per surface code, `corridor.<code>`, each a row
+## under it. While the corridor shown is stale ([method set_corridor_stale]) the group's row has the warning icon, and its tooltip says so.
+const CORRIDOR_GROUP := "corridor"
+const CORRIDOR_CODE_PREFIX := "corridor."
 const CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water"]
 static func context_titles() -> Dictionary:
 	return {
@@ -67,9 +71,24 @@ static func layer_title(layer_id: String, name: String) -> String:
 			return TranslationServer.translate("Objects")
 		JUNCTIONS_GROUP:
 			return TranslationServer.translate("Junctions")
+		CORRIDOR_GROUP:
+			return TranslationServer.translate("Corridor")
+	if layer_id.begins_with(CORRIDOR_CODE_PREFIX):
+		return String(corridor_code_titles().get(layer_id.trim_prefix(CORRIDOR_CODE_PREFIX), name))
 	if layer_id.begins_with(OBJECT_KIND_PREFIX):
 		return String(object_kind_titles().get(layer_id.trim_prefix(OBJECT_KIND_PREFIX), name))
 	return name
+
+
+## The headings of the corridor's surface codes (T-180); a code not named here keeps its own name.
+static func corridor_code_titles() -> Dictionary:
+	return {
+		"top": TranslationServer.translate("Finished ground"),
+		"slope": TranslationServer.translate("Slopes"),
+		"formation": TranslationServer.translate("Formation"),
+		"ditch": TranslationServer.translate("Ditches"),
+		"berm": TranslationServer.translate("Berms"),
+	}
 
 
 ## The headings of the object kinds a catalogue item declares (T-193).
@@ -159,6 +178,7 @@ var _last_error := ""
 var _rebuild_queued := false
 ## The junctions' rows (T-188): `{id, text, flagged, tooltip}` each, in the order the Junctions addon gives them.
 var _junction_rows: Array[Dictionary] = []
+var _corridor_stale := ""
 ## Test seam: how long a shown change may wait for its listing, in seconds.
 var pending_timeout_s := PENDING_TIMEOUT_S
 
@@ -742,9 +762,12 @@ func _add_group(root: TreeItem, layer: Dictionary, alignments: Array[Dictionary]
 		for junction_row: Dictionary in _junction_rows:
 			_add_junction(group, junction_row, not shown)
 		return
-	if group_id == OBJECTS_GROUP:
+	if group_id == OBJECTS_GROUP or group_id == CORRIDOR_GROUP:
+		var prefix := OBJECT_KIND_PREFIX if group_id == OBJECTS_GROUP else CORRIDOR_CODE_PREFIX
+		if group_id == CORRIDOR_GROUP and not _corridor_stale.is_empty():
+			_badge(group, _corridor_stale)
 		for kind_layer: Dictionary in Session.layers().layers():
-			if String(kind_layer.get("layer_id", "")).begins_with(OBJECT_KIND_PREFIX):
+			if String(kind_layer.get("layer_id", "")).begins_with(prefix):
 				_add_kind_layer(group, kind_layer, not shown)
 		return
 	for source: Dictionary in sources:
@@ -763,6 +786,27 @@ func _add_kind_layer(group: TreeItem, layer: Dictionary, group_hidden: bool) -> 
 	_add_eye(item, shown, false)
 	if group_hidden or not shown:
 		item.set_custom_color(0, _colour(&"dimmed"))
+
+
+## Marks the corridor's group stale (T-180): `reason` is the tooltip of its warning badge; empty clears the badge.
+func set_corridor_stale(reason: String) -> void:
+	if reason == _corridor_stale:
+		return
+	_corridor_stale = reason
+	_queue_rebuild()
+
+
+func corridor_stale() -> String:
+	return _corridor_stale
+
+
+func _badge(item: TreeItem, reason: String) -> void:
+	var icon := Ribbon.load_icon(ICON_WARNING)
+	if icon != null:
+		item.set_icon(0, _tinted(icon, _colour(&"warning")))
+		item.set_icon_max_width(0, 16)
+	item.set_custom_color(0, _colour(&"warning"))
+	item.set_tooltip_text(0, reason)
 
 
 ## The junctions' rows (T-188): each `{id, text, flagged, tooltip}`. The panel draws them under the Junctions group.

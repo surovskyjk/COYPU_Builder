@@ -52,6 +52,68 @@ def average_end_area(stations: np.ndarray, areas: np.ndarray, valid: np.ndarray)
     return float(np.sum(((a[:-1] + a[1:]) / 2.0 * np.diff(s))[pair]))
 
 
+@dataclass(frozen=True)
+class VolumeBin:
+    """The cut and fill between two stations (T-180, the volumes band), and the mass haul at its end: the
+    cut less the fill from the corridor's start through this bin."""
+
+    station_from: float
+    station_to: float
+    cut_m3: float
+    fill_m3: float
+    mass_haul_m3: float
+
+
+def binned_volumes(
+    stations: np.ndarray,
+    regions: np.ndarray,
+    cut: np.ndarray,
+    fill: np.ndarray,
+    flags: np.ndarray,
+    bin_m: float,
+) -> tuple[VolumeBin, ...]:
+    """The volumes of `corridor_volumes` in bins of `bin_m` metres, from the multiple of `bin_m` at or before
+    the first station to the last station. Each pair of sections that `corridor_volumes` uses gives its
+    average end area to the bins it spans, in proportion to the length it has in each, so the bins sum to the
+    totals. A pair that is not used (across regions, without ground, in a structure's cleared range) gives
+    nothing: the bins there are zero."""
+    if not (np.isfinite(bin_m) and bin_m > 0.0):
+        raise ValueError(f"bin_m must be above 0, got {bin_m}")
+    s = np.asarray(stations, dtype=np.float64)
+    if len(s) < 2:
+        return ()
+    region = np.asarray(regions, dtype=np.int64)
+    bits = np.asarray(flags, dtype=np.int64)
+    valid = (bits & (FLAG_NO_GROUND | FLAG_STRUCTURE)) == 0
+    a_cut = np.asarray(cut, dtype=np.float64)
+    a_fill = np.asarray(fill, dtype=np.float64)
+    used = valid[:-1] & valid[1:] & (region[:-1] == region[1:]) & (np.diff(s) > 0.0)
+    pair_cut = np.where(used, (a_cut[:-1] + a_cut[1:]) / 2.0 * np.diff(s), 0.0)
+    pair_fill = np.where(used, (a_fill[:-1] + a_fill[1:]) / 2.0 * np.diff(s), 0.0)
+    first = float(np.floor(s[0] / bin_m) * bin_m)
+    count = max(1, int(np.ceil((s[-1] - first) / bin_m - 1e-9)))
+    edges = first + np.arange(count + 1, dtype=np.float64) * bin_m
+    edges[-1] = max(edges[-1], float(s[-1]))
+    bins_cut = np.zeros(count)
+    bins_fill = np.zeros(count)
+    for k in np.flatnonzero(used):
+        lo, hi = float(s[k]), float(s[k + 1])
+        a = max(0, int(np.searchsorted(edges, lo, side="right")) - 1)
+        b = min(count - 1, max(a, int(np.searchsorted(edges, hi, side="left")) - 1))
+        for j in range(a, b + 1):
+            share = (min(hi, edges[j + 1]) - max(lo, edges[j])) / (hi - lo)
+            if share > 0.0:
+                bins_cut[j] += pair_cut[k] * share
+                bins_fill[j] += pair_fill[k] * share
+    haul = np.cumsum(bins_cut - bins_fill)
+    return tuple(
+        VolumeBin(
+            float(edges[j]), float(edges[j + 1]), float(bins_cut[j]), float(bins_fill[j]), float(haul[j])
+        )
+        for j in range(count)
+    )
+
+
 def corridor_volumes(
     stations: np.ndarray,
     regions: np.ndarray,

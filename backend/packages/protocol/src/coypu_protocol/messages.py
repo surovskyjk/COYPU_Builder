@@ -1883,6 +1883,7 @@ class DesignGetResult(msgspec.Struct, frozen=True):
     generated: GeneratedDTO | None = None  # set for a junction's generated leg (T-187)
     continues: ContinuesDTO | None = None  # set for a design that continues from a leg (T-187)
     line_speed_kmh: float | None = None  # the design's line speed (T-190); null when it has none
+    section_regions: tuple[SectionRegionDTO, ...] = ()  # the regions `section.assign` set (T-180)
 
 
 # --- derived parallel tracks (T-178, ADR 0015 §8) ---------------------------------------------------------
@@ -2114,6 +2115,56 @@ class SectionAssignResult(msgspec.Struct, frozen=True):
     regions: tuple[SectionRegionDTO, ...]
 
 
+class SectionGetTextParams(msgspec.Struct, frozen=True):
+    section_ref: str  # the SHA-256 `section.list` gives
+
+
+class SectionParameterDTO(msgspec.Struct, frozen=True):
+    name: str
+    expression: str  # as typed in the file
+    value: float  # in SI units
+    unit: str  # the SI unit of `value`: "m" for a length, "" for a ratio
+
+
+class SectionGetTextResult(msgspec.Struct, frozen=True):
+    """A section's file as the project holds it, with its parameters as a form shows them (T-180)."""
+
+    section_ref: str
+    name: str
+    title: str
+    mode: str
+    source: str  # "builtin", "user" or "project"
+    read_only: bool  # a built-in section, or one the project does not hold: duplicate it to edit
+    text: str
+    parameters: tuple[SectionParameterDTO, ...]
+
+
+class SectionUpdateParametersParams(msgspec.Struct, frozen=True):
+    section_ref: str  # a section the project holds, not a built-in one
+    values: dict[str, str]  # parameter -> expression text; only these lines of the file change
+
+
+class SectionReplaceTextParams(msgspec.Struct, frozen=True):
+    section_ref: str  # a section the project holds, not a built-in one
+    text: str  # the whole new file; checked as `section.list` loads one before anything changes
+
+
+class SectionDuplicateParams(msgspec.Struct, frozen=True):
+    section_ref: str  # any section `section.list` gives, a built-in one included
+    design_id: str | None = None  # when given, the design's regions that use the section use the copy
+
+
+class SectionEditResult(msgspec.Struct, frozen=True):
+    """A section's new text, stored in the project under its new SHA-256 (T-180). Every design region that
+    named the old one names the new one; the old text leaves the project when nothing names it."""
+
+    section_ref: str  # the new SHA-256
+    previous_ref: str
+    revision: int
+    designs: tuple[str, ...]  # the designs whose regions now name `section_ref`
+    text: str
+
+
 class CorridorBuildParams(msgspec.Struct, frozen=True):
     design_id: str
     station_from: float | None = None  # None: the start of the first region
@@ -2154,6 +2205,9 @@ class CorridorBuildResult(msgspec.Struct, frozen=True):
     volumes: CorridorVolumesDTO
     terrain_revision: int
     started_revision: int = 0
+    # the chunks whose meshes this build changed (T-180): a client refetches only these; None when it built
+    # without a previous corridor of the same request and terrain, so every chunk is new
+    changed_chunks: tuple[int, ...] | None = None
 
 
 class CorridorSectionParams(msgspec.Struct, frozen=True):
@@ -2229,6 +2283,15 @@ class CorridorSurfaceMeshResult(msgspec.Struct, frozen=True):
 
 class CorridorVolumesParams(msgspec.Struct, frozen=True):
     design_id: str
+    bin_m: float = 100.0  # the length of the bins of `bins` (T-180), 1..10 000 m
+
+
+class VolumeBinDTO(msgspec.Struct, frozen=True):
+    station_from: float  # a multiple of `bin_m`, but the first may start before the corridor
+    station_to: float
+    cut_m3: float
+    fill_m3: float
+    mass_haul_m3: float  # cut less fill from the corridor's start through this bin
 
 
 class CorridorVolumesResult(msgspec.Struct, frozen=True):
@@ -2239,6 +2302,8 @@ class CorridorVolumesResult(msgspec.Struct, frozen=True):
     station_start: float
     station_end: float
     volumes: CorridorVolumesDTO
+    bin_m: float = 100.0
+    bins: tuple[VolumeBinDTO, ...] = ()  # the volumes per `bin_m`, which sum to the totals (T-180)
 
 
 class AlignmentGetParams(msgspec.Struct, frozen=True):
@@ -6284,6 +6349,76 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
         ),
     ),
     MethodSpec(
+        name="section.get_text",
+        summary=(
+            "A section's file as the project holds it, the built-in and the user's own included, with its "
+            "parameters: each as typed, its value in SI units and its unit. `read_only` marks a section that "
+            "is edited only as a copy (`section.duplicate`). Read-only."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=SectionGetTextParams,
+        result=SectionGetTextResult,
+        errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.NOT_FOUND),
+    ),
+    MethodSpec(
+        name="section.update_parameters",
+        summary=(
+            "Set parameters of a section the project holds, as the form does: only their lines of the file "
+            "change, and its comments and layout stay. The new text replaces the old in every region that "
+            "names it. Refused, with the sentence and its line and column, for a unit error, a cycle or "
+            "anything a section file may not hold; a refusal changes nothing. Undoable."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=SectionUpdateParametersParams,
+        result=SectionEditResult,
+        errors=(
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.NOT_FOUND,
+            ErrorCode.INTERNAL,
+        ),
+    ),
+    MethodSpec(
+        name="section.replace_text",
+        summary=(
+            "Replace the text of a section the project holds, as the text editor does: the text is checked "
+            "as a section file first, and replaces the old in every region that names it. Refused, with the "
+            "sentence and its line and column, when it does not load; a refusal changes nothing. Undoable."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=SectionReplaceTextParams,
+        result=SectionEditResult,
+        errors=(
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.NOT_FOUND,
+            ErrorCode.INTERNAL,
+        ),
+    ),
+    MethodSpec(
+        name="section.duplicate",
+        summary=(
+            "Copy a section into the project under a new name, `<name>_copy`, so that a built-in section can "
+            "be edited: with `design_id`, that design's regions name the copy. Undoable."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=SectionDuplicateParams,
+        result=SectionEditResult,
+        errors=(
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.NOT_FOUND,
+            ErrorCode.INTERNAL,
+        ),
+    ),
+    MethodSpec(
         name="corridor.build",
         summary=(
             "Sweep a design's sections along it: a section at every round displayed chainage and every key "
@@ -6326,7 +6461,9 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
         name="corridor.surface_mesh",
         summary=(
             "The mesh chunks of one surface of the built corridor, tile-local float32 in Godot axes, like "
-            "`alignment.track_mesh`. `stale` says the corridor no longer matches the document. Read-only."
+            "`alignment.track_mesh`. `stale` says the corridor no longer matches the document. A reply over "
+            "the frame limit (15 MiB) is refused with `E_BAD_PARAMS` before it is encoded; without "
+            "`chunk_index` the message says to ask a chunk at a time. Read-only."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=False,
@@ -6343,14 +6480,15 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
     MethodSpec(
         name="corridor.volumes",
         summary=(
-            "The cut, fill and topsoil volumes of the built corridor, per region and in total. `stale` says "
-            "the corridor no longer matches the document. Read-only."
+            "The cut, fill and topsoil volumes of the built corridor, per region, in total and in bins of "
+            "`bin_m` metres with the running mass haul. `stale` says the corridor no longer matches the "
+            "document. Read-only."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=False,
         params=CorridorVolumesParams,
         result=CorridorVolumesResult,
-        errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.NOT_FOUND),
+        errors=(ErrorCode.BAD_PARAMS, ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.NOT_FOUND),
     ),
     *_PLACEMENT_METHODS,
     *_STRUCTURE_METHODS,
