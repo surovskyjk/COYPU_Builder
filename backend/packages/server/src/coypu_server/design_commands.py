@@ -44,7 +44,7 @@ from coypu_document import coypub, design_codec
 from coypu_document.coypub import StoredDesign
 from coypu_document.design_codec import RegionRecord, design_key
 from coypu_document.design_tables import DesignRow, status_after_edit
-from coypu_document.recorder import ENTITY
+from coypu_document.recorder import ENTITY, RowKey
 from coypu_kernel.modes import Mode
 from coypu_params.template import Template
 from coypu_protocol import messages as wire
@@ -240,6 +240,17 @@ def span_dto(design_id: str, result: EditResult) -> wire.SpanDTO:
     )
 
 
+def span_dto_of(change: SpanChange) -> wire.SpanDTO:
+    return wire.SpanDTO(
+        alignment_id=change.alignment_id,
+        before_start=change.before[0],
+        before_end=change.before[1],
+        after_start=change.after[0],
+        after_end=change.after[1],
+        delta=change.delta,
+    )
+
+
 def span_change(design_id: str, result: EditResult) -> SpanChange:
     span = result.span
     before = (float(span.before[0]), float(span.before[1]))
@@ -331,9 +342,55 @@ def _store(project: ProjectState, row: DesignRow, stored: StoredDesign) -> str:
         key=design_key(stored.design),
         derived=stored.derived,
         section_regions=stored.section_regions,
+        generated=stored.generated,
+        continues=stored.continues,
     )
     project.decoded_designs[row.id] = entry
     return entry.key
+
+
+_KEEP: Any = object()
+
+
+def store_entry(
+    project: ProjectState,
+    entry: DesignEntry,
+    design: AlignmentDesign,
+    status: str,
+    *,
+    derived: Any = _KEEP,
+    continues: Any = _KEEP,
+    regions: Any = _KEEP,
+) -> str:
+    """Store a new design for an existing design row, keeping its derivation, its lineage and its records (a
+    derived track's, a generated leg's and a continuation's, T-187, and its section regions, T-179) unless
+    given. Returns its content key."""
+    derived = entry.derived if derived is _KEEP else derived
+    continues = entry.continues if continues is _KEEP else continues
+    regions = entry.section_regions if regions is _KEEP else regions
+    stored = StoredDesign(
+        design,
+        entry.source_alignment_id,
+        entry.derivation,
+        entry.variant_id,
+        entry.lineage,
+        status,
+        derived,
+        regions,
+        entry.generated,
+        continues,
+    )
+    data = design_codec.data_text(
+        design, entry.derivation, derived, regions, generated=entry.generated, continues=continues
+    )
+    return _store(project, replace(entry.row, data=data, status=status), stored)
+
+
+def junction_follow() -> Any:
+    """The junction follow (T-187), imported when first used: it builds on this module."""
+    from coypu_server import junction_follow as module
+
+    return module
 
 
 def keep_default(status: str) -> bool:
@@ -370,11 +427,15 @@ def _design_create(session: Session, project: ProjectState, req: wire.DesignCrea
         evaluation = evaluate_full(design)
     except (Infeasible, LockedEdit, IndexError, ValueError) as exc:
         raise refusal_of(exc) from None
+    continues = (
+        None if req.continues is None else junction_follow().continues_of(project, design, req.continues)
+    )
     stored = StoredDesign(
         design=design,
         variant_id=project.active_variant_id(),
         lineage=str(uuid.uuid4()),
         status="new",
+        continues=continues,
     )
     key = _store(project, coypub.alignment_design_row(design_id, stored), stored)
     project.evaluations.put(design_id, key, evaluation)
@@ -463,6 +524,7 @@ def _design_edit(session: Session, project: ProjectState, req: wire.DesignEditPa
     edit one of them cannot follow is refused as a whole, with that track's sentence."""
     entry = entry_of(project, req.design_id)
     refuse_derived_edit(project, entry)
+    junction_follow().refuse_locked(entry)
     keep = keep_default(entry.status) if req.keep_chainage is None else req.keep_chainage
     base = evaluation_of(project.evaluations, req.design_id, entry.design)
     result = apply_edit(entry.design, req.edit, base)
@@ -479,25 +541,8 @@ def _design_edit(session: Session, project: ProjectState, req: wire.DesignEditPa
         return msgspec.to_builtins(reply) | {SPANS_KEY: ()}, frozenset()
     status = status_after_edit(entry.status) or entry.status  # D51: one rule decides it (T-167)
     evaluation = replace(result.evaluation, design=design)
-    followers = regenerated(project, entry, evaluation)
-    regions = regions_after(entry, result, evaluation)
-    row = replace(
-        entry.row,
-        data=design_codec.data_text(design, entry.derivation, entry.derived, regions),
-        status=status,
-    )
-    stored = StoredDesign(
-        design,
-        entry.source_alignment_id,
-        entry.derivation,
-        entry.variant_id,
-        entry.lineage,
-        status,
-        entry.derived,
-        regions,
-    )
-    project.evaluations.put(req.design_id, _store(project, row, stored), evaluation)
-    keys = {(ENTITY, req.design_id), *store_updates(project, followers)}
+    span = span_change(req.design_id, result)
+    keys, changes = store_and_follow(project, entry, design, evaluation, status, span)
     own_span = span_dto(req.design_id, result)
     reply = wire.DesignEditResult(
         design_id=req.design_id,
@@ -506,14 +551,55 @@ def _design_edit(session: Session, project: ProjectState, req: wire.DesignEditPa
         span=own_span,
         keep_chainage=keep,
         warnings=warnings_of(evaluation),
-        spans=(own_span, *(span_dto(u.entry.row.id, u.result) for u in followers)),
+        spans=(own_span, *(span_dto_of(change) for change in changes[1:])),
     )
-    changes = (
-        span_change(req.design_id, result),
-        *(span_change(u.entry.row.id, u.result) for u in followers),
-    )
-    keys |= placement_commands.follow_spans(project, changes)  # T-191: the objects follow in this command
     return msgspec.to_builtins(reply) | {SPANS_KEY: changes}, frozenset(keys)
+
+
+# --- the hooks of a design change ---------------------------------------------------------------------------
+
+
+def store_and_follow(
+    project: ProjectState,
+    entry: DesignEntry,
+    design: AlignmentDesign,
+    evaluation: Evaluation,
+    status: str,
+    span: SpanChange | None,
+) -> tuple[set[RowKey], tuple[SpanChange, ...]]:
+    """Store a new design for `entry` and run what follows it, in one order for `design.edit` and
+    `design.import_csv`: the tracks derived from it are rebuilt (T-178); it is stored with its section regions
+    moved through `span` (T-179), and the derived tracks with theirs (`store_updates`); then `follow_changes`.
+    Returns the row groups it touched and the spans, the design's own first (when there is one)."""
+    followers = regenerated(project, entry, evaluation)
+    alignment = evaluation.alignment
+    regions = (
+        entry.section_regions
+        if span is None
+        else follow_regions(entry.section_regions, span, alignment.station_start, alignment.station_end)
+    )
+    key = store_entry(project, entry, design, status, regions=regions)
+    project.evaluations.put(entry.row.id, key, evaluation)
+    keys: set[RowKey] = {(ENTITY, entry.row.id), *store_updates(project, followers)}
+    own = () if span is None else (span,)
+    changes = (*own, *(span_change(u.entry.row.id, u.result) for u in followers))
+    followed, changes = follow_changes(project, changes)
+    return keys | followed, changes
+
+
+def follow_changes(
+    project: ProjectState, changes: tuple[SpanChange, ...]
+) -> tuple[set[RowKey], tuple[SpanChange, ...]]:
+    """What follows the designs `changes` moved, once they are stored, in the same command: the junctions on
+    them are solved again, with their legs and the designs continuing from those, each stored with its section
+    regions moved (T-187, T-179); then the placed objects and the generators follow every span (T-191, T-197).
+    `commands.run` then commits one revision, and adds the corridor spans and the live checks (T-189). Returns
+    the row groups it touched and all the spans, `changes` first."""
+    junctions = junction_follow().propagate(project, changes)
+    keys = set(junctions.keys)
+    changes = (*changes, *junctions.spans)
+    keys |= placement_commands.follow_spans(project, changes)
+    return keys, changes
 
 
 # --- design.delete ---------------------------------------------------------------------------------------
@@ -526,6 +612,7 @@ def _design_delete(session: Session, project: ProjectState, req: wire.DesignDele
     that is gone. Undo attaches the run again. The tracks derived from it are detached in the same command
     (T-178): they keep their geometry, and undo attaches them again."""
     entry = entry_of(project, req.design_id)
+    junction_follow().refuse_locked(entry)
     followers = dependents_of(project, entry)
     del project.design[req.design_id]
     project.decoded_designs.pop(req.design_id, None)
@@ -541,6 +628,7 @@ def _design_delete(session: Session, project: ProjectState, req: wire.DesignDele
         *((ENTITY, run_id) for run_id in attached),
         *((ENTITY, follower.row.id) for follower in followers),
         *placement_commands.detach_design(project, req.design_id),  # T-191: kept and flagged
+        *junction_follow().track_deleted(project, req.design_id),  # T-187: kept with their legs, flagged
     }
     return msgspec.to_builtins(reply), frozenset(rows)
 
@@ -665,23 +753,9 @@ def _store_derived(
     derived: DerivedTrack | None,
     status: str,
     evaluation: Evaluation | None = None,
-    regions: tuple[RegionRecord, ...] | None = None,
+    regions: Any = _KEEP,
 ) -> None:
-    regions = entry.section_regions if regions is None else regions
-    row = replace(
-        entry.row, data=design_codec.data_text(design, entry.derivation, derived, regions), status=status
-    )
-    stored = StoredDesign(
-        design,
-        entry.source_alignment_id,
-        entry.derivation,
-        entry.variant_id,
-        entry.lineage,
-        status,
-        derived,
-        regions,
-    )
-    key = _store(project, row, stored)
+    key = store_entry(project, entry, design, status, derived=derived, regions=regions)
     if evaluation is not None:
         project.evaluations.put(entry.row.id, key, replace(evaluation, design=design))
 
@@ -816,8 +890,8 @@ def _design_set_spacing_rule(
         warnings=warnings_of(result.evaluation),
         spans=tuple(span_dto(u.entry.row.id, u.result) for u in updates),
     )
-    changes = tuple(span_change(u.entry.row.id, u.result) for u in updates)
-    keys |= placement_commands.follow_spans(project, changes)  # T-191: the objects follow in this command
+    followed, changes = follow_changes(project, tuple(span_change(u.entry.row.id, u.result) for u in updates))
+    keys |= followed
     return msgspec.to_builtins(reply) | {SPANS_KEY: changes}, frozenset(keys)
 
 

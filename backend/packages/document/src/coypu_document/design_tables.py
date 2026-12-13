@@ -12,10 +12,10 @@ from __future__ import annotations
 
 import sqlite3
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, replace
 
-from coypu_document import migrations
+from coypu_document import design_codec, migrations
 
 ENTITY_COLUMNS: tuple[str, ...] = (
     "id",
@@ -91,8 +91,18 @@ class UnregisteredDesignRows(RuntimeError):
     all of them. The message names the variant."""
 
 
-def copy_entity_row(row: DesignRow, new_id: str, variant_id: str) -> DesignRow:
-    return replace(row, id=new_id, variant_id=variant_id)
+def copy_entity_row(
+    row: DesignRow, new_id: str, variant_id: str, copied_ids: Collection[str] = frozenset()
+) -> DesignRow:
+    """The copy of a row. A junction's generated leg names the copy of its junction, and a design that
+    continues from a leg names the copy of the leg (T-187), as the same variant copy makes them. A section
+    region bound to a design among `copied_ids` (the rows the same copy makes) names that design's copy
+    (T-179)."""
+    copied = replace(row, id=new_id, variant_id=variant_id)
+    if row.kind != migrations.ALIGNMENT_DESIGN_KIND:
+        return copied
+    data = design_codec.remap_ids(row.data, lambda identity: copy_id(variant_id, identity), copied_ids)
+    return copied if data == row.data else replace(copied, data=data)
 
 
 def read_design_row(conn: sqlite3.Connection, row_id: str) -> DesignRow | None:
@@ -185,10 +195,16 @@ def copy_rows(conn: sqlite3.Connection, source_variant: str, target_variant: str
     """The copies of every design row of `source_variant` in `target_variant`, each made by its table's
     `copy_row`. Context rows are never copied: they are not design rows."""
     copies: list[DesignRow] = []
-    for row in rows_of_variant(conn, source_variant):
+    rows = rows_of_variant(conn, source_variant)
+    source_ids = frozenset(row.id for row in rows)
+    for row in rows:
         table = _table_of_kind(row.kind)
         copy_row = table.copy_row if table is not None else copy_entity_row
-        copies.append(copy_row(row, copy_id(target_variant, row.id), target_variant))
+        new_id = copy_id(target_variant, row.id)
+        if copy_row is copy_entity_row:
+            copies.append(copy_entity_row(row, new_id, target_variant, source_ids))
+        else:
+            copies.append(copy_row(row, new_id, target_variant))
     return tuple(copies)
 
 

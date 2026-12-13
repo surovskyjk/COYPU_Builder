@@ -8,11 +8,16 @@ boundary ring so neighbours meet with no seam. Every chunk's vertices are stored
 stations of each chunk, the tile origins and the exact vertex and index counts. `bake_track_chunks` bakes
 only the chunks it is asked for from a layout (T-185), and `bake_track_mesh` is that bake over every chunk, so
 a chunk baked alone is bit-identical to the same chunk of the whole bake.
+
+`excluded` station ranges (the junctions on the track, T-187) leave the rails out: their ends become sample
+stations, and a rail surface is swept as one tube per run of stations outside them. The ballast is kept. A
+chunk no range touches is swept exactly as without them.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Iterable
+from dataclasses import dataclass, fields
 
 import numpy as np
 
@@ -21,10 +26,11 @@ from coypu_io_mesh.sweep import sweep_profile, tube_indices
 from coypu_kernel.crs import vector_to_godot
 from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.geometry.cant import RotationPivot
-from coypu_kernel.lrs import frames
+from coypu_kernel.lrs import TrackFrames, frames
 from coypu_kernel.sampling import bake_stations
 
 _DUPLICATE_STATION_EPS_M = 1e-9
+RAIL_SURFACES = ("rail_left", "rail_right")
 
 
 @dataclass(frozen=True)
@@ -61,6 +67,7 @@ class TrackMeshLayout:
     first: np.ndarray  # (c,) int64 index into `stations` of each chunk's first station
     stop: np.ndarray  # (c,) int64 index one past each chunk's last station
     tile_origins: np.ndarray  # (c, 3) float64 (E, N, H), project CRS
+    excluded: tuple[tuple[float, float], ...] = ()  # station ranges with no rails, sorted and disjoint
 
     @property
     def chunk_count(self) -> int:
@@ -76,13 +83,56 @@ class TrackMeshLayout:
     def surface_counts(self, chunk_index: int) -> tuple[tuple[str, int, int], ...]:
         """`(surface, vertex_count, index_count)` of each surface of the chunk, exactly as its bake has them:
         one vertex per ring and profile point, and two triangles per profile point between neighbouring
-        rings."""
+        rings. A rail surface counts the rings of its runs outside the excluded ranges."""
         rings = self.ring_count(chunk_index)
+        runs = self.rail_runs(chunk_index)
         counts = []
         for surface, profile in self.surfaces:
             k = profile.points.shape[0]
-            counts.append((surface, rings * k, max(rings - 1, 0) * k * 6))
+            if surface in RAIL_SURFACES and runs is not None:
+                lengths = [stop - start for start, stop in runs]
+                counts.append((surface, sum(lengths) * k, sum(n - 1 for n in lengths) * k * 6))
+            else:
+                counts.append((surface, rings * k, max(rings - 1, 0) * k * 6))
         return tuple(counts)
+
+    def chunk_stations(self, chunk_index: int) -> np.ndarray:
+        """The stations chunk `chunk_index` is swept through, its first and last forced to its boundaries."""
+        s_lo, s_hi = self.station_range(chunk_index)
+        stations = self.stations[self.first[chunk_index] : self.stop[chunk_index]].copy()
+        # Force bit-identical endpoints so this chunk's last ring and the next chunk's first ring are
+        # computed from the exact same station value, regardless of which near-duplicate the merge kept.
+        stations[0] = s_lo
+        stations[-1] = s_hi
+        return stations
+
+    def excluded_in(self, chunk_index: int) -> tuple[tuple[float, float], ...]:
+        """The excluded ranges that overlap the chunk (a range that only meets its boundary does not)."""
+        s_lo, s_hi = self.station_range(chunk_index)
+        return tuple((lo, hi) for lo, hi in self.excluded if lo < s_hi and hi > s_lo)
+
+    def rail_runs(self, chunk_index: int) -> tuple[tuple[int, int], ...] | None:
+        """The runs `[start, stop)` of the chunk's rings its rails are swept through, or None when no excluded
+        range touches the chunk (one tube over every ring). A run has at least two rings."""
+        inside = self.excluded_in(chunk_index)
+        if not inside:
+            return None
+        stations = self.chunk_stations(chunk_index)
+        middles = (stations[:-1] + stations[1:]) / 2.0
+        kept = np.ones(len(middles), dtype=bool)
+        for lo, hi in inside:
+            kept &= ~((middles > lo) & (middles < hi))
+        runs: list[tuple[int, int]] = []
+        start = None
+        for index, keep in enumerate(kept.tolist()):
+            if keep and start is None:
+                start = index
+            elif not keep and start is not None:
+                runs.append((start, index + 1))
+                start = None
+        if start is not None:
+            runs.append((start, len(stations)))
+        return tuple(runs)
 
 
 def _chunk_boundaries(alignment: Alignment, chunk_length_m: float) -> np.ndarray:
@@ -94,12 +144,42 @@ def _chunk_boundaries(alignment: Alignment, chunk_length_m: float) -> np.ndarray
 
 
 def _stations_with_boundaries(
-    alignment: Alignment, spacing_m: float, max_chord_error_m: float | None, boundaries: np.ndarray
+    alignment: Alignment,
+    spacing_m: float,
+    max_chord_error_m: float | None,
+    boundaries: np.ndarray,
+    cuts: np.ndarray | None = None,
 ) -> np.ndarray:
     base = bake_stations(alignment, spacing_m, max_chord_error_m)
     merged = np.union1d(base, boundaries)
     keep = np.concatenate([[True], np.diff(merged) > _DUPLICATE_STATION_EPS_M])
-    return merged[keep]
+    merged = merged[keep]
+    if cuts is None or len(cuts) == 0:
+        return merged
+    # An excluded range's end becomes a station of its own unless one lies within the tolerance already, so
+    # the stations of every chunk that no range reaches are untouched.
+    after = np.clip(np.searchsorted(merged, cuts), 0, len(merged) - 1)
+    before = np.clip(after - 1, 0, len(merged) - 1)
+    near = np.minimum(np.abs(merged[after] - cuts), np.abs(merged[before] - cuts))
+    return np.union1d(merged, cuts[near > _DUPLICATE_STATION_EPS_M])
+
+
+def merge_ranges(
+    ranges: Iterable[tuple[float, float]], start: float, end: float
+) -> tuple[tuple[float, float], ...]:
+    """Station ranges clipped to [start, end], sorted, with overlapping ones joined; empty ones dropped."""
+    clipped = sorted(
+        (max(float(lo), start), min(float(hi), end))
+        for lo, hi in ranges
+        if min(float(hi), end) > max(float(lo), start)
+    )
+    merged: list[tuple[float, float]] = []
+    for lo, hi in clipped:
+        if merged and lo <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], hi))
+        else:
+            merged.append((lo, hi))
+    return tuple(merged)
 
 
 def track_mesh_layout(
@@ -110,14 +190,18 @@ def track_mesh_layout(
     max_chord_error_m: float = 0.002,
     gauge_mm: float | None = None,
     pivot: RotationPivot | None = None,
+    excluded: Iterable[tuple[float, float]] = (),
 ) -> TrackMeshLayout:
     """The chunks of `alignment`'s track mesh, their stations, tile origins and counts. It evaluates frames at
-    the chunks' middle stations only, never sweeps a profile."""
+    the chunks' middle stations only, never sweeps a profile. `excluded` lists the station ranges whose rails
+    are left out."""
     gauge_mm = gauge_mm if gauge_mm is not None else alignment.cant.gauge_mm
     pivot = pivot or alignment.cant.pivot
 
     boundaries = _chunk_boundaries(alignment, chunk_length_m)
-    stations = _stations_with_boundaries(alignment, spacing_m, max_chord_error_m, boundaries)
+    ranges = merge_ranges(excluded, alignment.station_start, alignment.station_end)
+    cuts = np.array(sorted({s for pair in ranges for s in pair}), dtype=np.float64)
+    stations = _stations_with_boundaries(alignment, spacing_m, max_chord_error_m, boundaries, cuts)
     # The stations are sorted, so each chunk's stations within the duplicate tolerance of its boundaries are
     # one contiguous run of them.
     first = np.searchsorted(stations, boundaries[:-1] - _DUPLICATE_STATION_EPS_M, side="left")
@@ -140,6 +224,29 @@ def track_mesh_layout(
         first=first.astype(np.int64),
         stop=stop.astype(np.int64),
         tile_origins=tile_origins,
+        excluded=ranges,
+    )
+
+
+def _sliced(fr: TrackFrames, start: int, stop: int) -> TrackFrames:
+    return TrackFrames(*(getattr(fr, item.name)[start:stop] for item in fields(TrackFrames)))
+
+
+def _runs(
+    profile: Profile, chunk_frames: TrackFrames, runs: tuple[tuple[int, int], ...]
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """One tube per run of rings, in one vertex and one index buffer, wound as `tube_indices` winds."""
+    k = profile.points.shape[0]
+    if not runs:
+        return np.zeros((0, 3)), np.zeros((0, 3)), np.zeros((0, 2)), np.zeros(0, dtype=np.int32)
+    parts = [sweep_profile(profile, _sliced(chunk_frames, start, stop)) for start, stop in runs]
+    offsets = np.cumsum([0, *((stop - start) * k for start, stop in runs)])
+    triangles = [tube_indices(stop - start, k) + offsets[i] for i, (start, stop) in enumerate(runs)]
+    return (
+        np.concatenate([part[0] for part in parts]),
+        np.concatenate([part[1] for part in parts]),
+        np.concatenate([part[2] for part in parts]),
+        np.concatenate(triangles).astype(np.int32),
     )
 
 
@@ -157,17 +264,16 @@ def bake_track_chunks(layout: TrackMeshLayout, chunk_indices) -> tuple[MeshChunk
     chunks: list[MeshChunk] = []
     for chunk_index in indices:
         s_lo, s_hi = layout.station_range(chunk_index)
-        chunk_stations = layout.stations[layout.first[chunk_index] : layout.stop[chunk_index]].copy()
-        # Force bit-identical endpoints so this chunk's last ring and the next chunk's first ring are
-        # computed from the exact same station value, regardless of which near-duplicate the merge kept.
-        chunk_stations[0] = s_lo
-        chunk_stations[-1] = s_hi
-
-        chunk_frames = frames(layout.alignment, chunk_stations, layout.pivot)
+        chunk_frames = frames(layout.alignment, layout.chunk_stations(chunk_index), layout.pivot)
         tile_origin = layout.tile_origins[chunk_index].copy()
+        runs = layout.rail_runs(chunk_index)
 
         for surface, profile in layout.surfaces:
-            vertices, normals, uvs = sweep_profile(profile, chunk_frames)
+            if surface in RAIL_SURFACES and runs is not None:
+                vertices, normals, uvs, triangles = _runs(profile, chunk_frames, runs)
+            else:
+                vertices, normals, uvs = sweep_profile(profile, chunk_frames)
+                triangles = tube_indices(len(chunk_frames), profile.points.shape[0])
             local = vertices - tile_origin
             chunks.append(
                 MeshChunk(
@@ -178,7 +284,7 @@ def bake_track_chunks(layout: TrackMeshLayout, chunk_indices) -> tuple[MeshChunk
                     vertices=vector_to_godot(local, dtype=np.float32),
                     normals=vector_to_godot(normals, dtype=np.float32),
                     uvs=uvs.astype(np.float32),
-                    indices=_clockwise(tube_indices(len(chunk_frames), profile.points.shape[0])),
+                    indices=_clockwise(triangles),
                     surface=surface,
                 )
             )
@@ -193,6 +299,7 @@ def bake_track_mesh(
     max_chord_error_m: float = 0.002,
     gauge_mm: float | None = None,
     pivot: RotationPivot | None = None,
+    excluded: Iterable[tuple[float, float]] = (),
 ) -> tuple[MeshChunk, ...]:
     layout = track_mesh_layout(
         alignment,
@@ -201,5 +308,6 @@ def bake_track_mesh(
         max_chord_error_m=max_chord_error_m,
         gauge_mm=gauge_mm,
         pivot=pivot,
+        excluded=excluded,
     )
     return bake_track_chunks(layout, range(layout.chunk_count))

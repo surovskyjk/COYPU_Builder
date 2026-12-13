@@ -29,7 +29,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from coypu_document import cache as provider_cache
-from coypu_document import coypub, design_tables, history, migrations, placement_rows, recorder
+from coypu_document import coypub, design_tables, history, junction_rows, migrations, placement_rows, recorder
 from coypu_document.coypub import StageRecord, StoredAlignment, StoredRun, StoredSource, VariantRecord
 from coypu_document.definitions import DefinitionRecord
 from coypu_document.design_tables import DesignRow
@@ -260,7 +260,13 @@ def read_state(conn: sqlite3.Connection, view: View, keys: Iterable[RowKey]) -> 
 def _check_design(row: DesignRow) -> None:
     """An alignment design's row must decode (T-173): refused before the step commits, so memory never takes
     a row the session cannot serve. The session decodes the row again when it serves the design. An object's
-    or a generator's row must decode too (T-191)."""
+    or a generator's row must decode too (T-191), and a junction's (T-187)."""
+    if row.kind == junction_rows.JUNCTION_KIND:
+        try:
+            junction_rows.junction_of(row.data)
+        except junction_rows.JunctionRowError as exc:
+            raise ProtocolError(ErrorCode.INTERNAL, f"junction '{row.id}' does not decode: {exc}") from exc
+        return
     if row.kind in placement_rows.PLACEMENT_KINDS:
         try:
             placement_rows.record_of(row)

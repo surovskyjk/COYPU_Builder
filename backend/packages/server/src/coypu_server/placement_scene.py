@@ -72,7 +72,7 @@ class Library:
 
     def record(self, sha256: str) -> DefinitionRecord | None:
         found = self.project.definitions.get(sha256)
-        if found is not None:
+        if found is not None and found.kind in placement_rows.DEFINITION_KINDS:
             return found
         entry = catalogue.builtin().get(sha256)
         return None if entry is None else entry.record

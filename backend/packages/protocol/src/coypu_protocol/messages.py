@@ -965,6 +965,9 @@ class TrackMeshChunkInfo(msgspec.Struct, frozen=True):
 class AlignmentTrackMeshResult(msgspec.Struct, frozen=True):
     alignment_id: str
     chunks: tuple[TrackMeshChunkInfo, ...]
+    # The station ranges of the junctions on this alignment (T-187): its rails are left out there, and so are
+    # its sleepers, which the client places; the junction meshes take their place (`junction.mesh`)
+    excluded: tuple[tuple[float, float], ...] = ()
 
 
 # --- alignment.ground_profile ----------------------------------------------------------------------------
@@ -1591,12 +1594,30 @@ class CurveCantDTO(msgspec.Struct, frozen=True):
     ramp_out: RampDTO | None = None
 
 
+class ContinuesDTO(msgspec.Struct, frozen=True):
+    """A design that continues from an end of a junction's generated leg (T-187): the leg's design id and
+    which end, "start" or "end". `flag` is the key of why it could not be re-anchored to the leg, or None."""
+
+    leg: str
+    end: str = "end"
+    flag: str | None = None
+
+
+class GeneratedDTO(msgspec.Struct, frozen=True):
+    """A junction's generated leg (T-187): the junction's id and the leg's key."""
+
+    junction: str
+    role: str
+
+
 class DesignCreateParams(msgspec.Struct, frozen=True):
     name: str
     pis: tuple[PIDTO, ...]
     mode: str = "heavy_rail"
     vpis: tuple[VPIDTO, ...] = ()
     cant: tuple[CurveCantDTO, ...] = ()
+    # T-187: the design starts at this end of a generated leg; its first PI must lie there within 1 mm
+    continues: ContinuesDTO | None = None
 
 
 class MovePIEdit(msgspec.Struct, frozen=True, tag_field="kind", tag="move_pi"):
@@ -1812,6 +1833,8 @@ class DesignGetResult(msgspec.Struct, frozen=True):
     vpi_info: tuple[VPIInfoDTO, ...]
     issues: tuple[IssueDTO, ...] = ()
     derived: DerivedDTO | None = None  # set for a derived parallel track (T-178)
+    generated: GeneratedDTO | None = None  # set for a junction's generated leg (T-187)
+    continues: ContinuesDTO | None = None  # set for a design that continues from a leg (T-187)
 
 
 # --- derived parallel tracks (T-178, ADR 0015 §8) ---------------------------------------------------------
@@ -2619,6 +2642,261 @@ class ChecksUpdatedEvent(msgspec.Struct, frozen=True):
     counts_by_severity: dict[str, int]
 
 
+# --- junctions (T-187, ADR 0020) ----------------------------------------------------------------------------
+# A junction is placed on a design by station; its family is a `coypu/junction/1` text kept in the project by
+# SHA-256. See docs/data-contracts/junctions.md.
+
+
+class JunctionPlacementDTO(msgspec.Struct, frozen=True):
+    """Where a junction goes (T-186's `JunctionPlacement`): its main track's design id, the station of its toe
+    (or of its crossing, for a diamond or a slip), its kind (the family's when empty), the hand the leg leaves
+    to seen in its direction, the direction (+1 towards increasing stations, -1 decreasing) and the second
+    track."""
+
+    main: str
+    station: float
+    kind: str = ""  # "" is the family's own kind
+    hand: str = "left"
+    direction: int = 1
+    second: str | None = None
+
+
+class JunctionFamilyDTO(msgspec.Struct, frozen=True):
+    """A junction family and its summary: R, the crossing ratio 1:n, a and b (None where a kind has none)."""
+
+    name: str
+    kind: str
+    mode: str
+    sha256: str
+    source: str  # "builtin" or "project"
+    gauge_m: float
+    radius_m: float | None = None
+    crossing_ratio: float | None = None
+    a_m: float | None = None
+    b_m: float | None = None
+    turnout: str | None = None  # a crossover's or a scissors' turnout family, by name
+    description: str = ""
+
+
+class JunctionFamiliesParams(msgspec.Struct, frozen=True):
+    mode: str | None = None
+
+
+class JunctionFamiliesResult(msgspec.Struct, frozen=True):
+    families: tuple[JunctionFamilyDTO, ...] = ()
+
+
+class JunctionFamilyImportParams(msgspec.Struct, frozen=True):
+    text: str
+
+
+class JunctionFamilyImportResult(msgspec.Struct, frozen=True):
+    name: str
+    kind: str
+    sha256: str
+    revision: int
+    added: bool  # False when the project held the family already
+
+
+class ExtentDTO(msgspec.Struct, frozen=True):
+    track: str  # a design id
+    station_start: float
+    station_end: float
+
+
+class LegOutlineDTO(msgspec.Struct, frozen=True):
+    """One leg of a preview: its key and role, and how many rows of `leg_points` are its centre line."""
+
+    key: str
+    role: str
+    count: int
+
+
+class RailOutlineDTO(msgspec.Struct, frozen=True):
+    """One rail line of a preview: its role, the track id or leg key it belongs to, and its rows of
+    `rail_points`."""
+
+    role: str
+    track: str
+    count: int
+
+
+class JunctionPreviewParams(msgspec.Struct, frozen=True):
+    family: str  # a SHA-256 or a family name
+    placement: JunctionPlacementDTO
+    seq: int
+
+
+class JunctionPreviewResult(msgspec.Struct, frozen=True):
+    seq: int
+    superseded: bool = False
+    feasible: bool = False
+    key: str = ""  # why it is not feasible (a message key), "" when it is
+    args: dict[str, str | int | float] = {}
+    message: str = ""
+    warnings: tuple[str, ...] = ()  # the English of each keyed reference (ADR 0019)
+    warning_refs: tuple[MessageRef, ...] = ()
+    legs: tuple[LegOutlineDTO, ...] = ()
+    rails: tuple[RailOutlineDTO, ...] = ()
+    bearer_count: int = 0
+    extent: tuple[ExtentDTO, ...] = ()
+
+
+class JunctionPlaceParams(msgspec.Struct, frozen=True):
+    family: str  # a SHA-256 or a family name
+    placement: JunctionPlacementDTO
+
+
+class JunctionPlaceResult(msgspec.Struct, frozen=True):
+    junction_id: str
+    revision: int
+    status: str
+    legs: dict[str, str] = {}  # leg key -> design id
+    node_ids: tuple[str, ...] = ()
+    warnings: tuple[str, ...] = ()  # the English of each keyed reference (ADR 0019)
+    warning_refs: tuple[MessageRef, ...] = ()
+    # the station it was placed at (a symmetrical turnout snaps to the track end)
+    station: float | None = None
+
+
+class JunctionSetParams(msgspec.Struct, frozen=True):
+    id: str
+    station: float | None = None
+    hand: str | None = None
+    direction: int | None = None
+    family: str | None = None  # a SHA-256 or a family name of the same kind
+
+
+class JunctionSetResult(msgspec.Struct, frozen=True):
+    junction_id: str
+    revision: int
+    status: str
+    legs: dict[str, str] = {}
+    warnings: tuple[str, ...] = ()  # the English of each keyed reference (ADR 0019)
+    warning_refs: tuple[MessageRef, ...] = ()
+
+
+class JunctionDeleteParams(msgspec.Struct, frozen=True):
+    id: str
+
+
+class JunctionDeleteResult(msgspec.Struct, frozen=True):
+    junction_id: str
+    revision: int
+    deleted_legs: tuple[str, ...] = ()
+    detached: tuple[str, ...] = ()  # the designs that continued from a leg, kept and detached
+    warnings: tuple[str, ...] = ()  # the English of each keyed reference (ADR 0019)
+    warning_refs: tuple[MessageRef, ...] = ()
+
+
+class JunctionDTO(msgspec.Struct, frozen=True):
+    id: str
+    family_hash: str
+    family_name: str
+    kind: str
+    placement: JunctionPlacementDTO
+    status: str  # "ok" or "flagged"
+    reason: MessageRef | None = None  # why it is flagged
+    legs: dict[str, str] = {}
+    node_ids: tuple[str, ...] = ()
+    extent: tuple[ExtentDTO, ...] = ()
+    turnout_hash: str | None = None
+
+
+class JunctionListParams(msgspec.Struct, frozen=True):
+    pass
+
+
+class JunctionListResult(msgspec.Struct, frozen=True):
+    revision: int
+    junctions: tuple[JunctionDTO, ...] = ()
+
+
+class JunctionGetParams(msgspec.Struct, frozen=True):
+    id: str
+
+
+class JunctionGetResult(msgspec.Struct, frozen=True):
+    revision: int
+    junction: JunctionDTO
+
+
+class RouteDTO(msgspec.Struct, frozen=True):
+    """A route through a node: from one link end to another; `end` is "start" or "end" of that link."""
+
+    from_link: str
+    from_end: str
+    to_link: str
+    to_end: str
+
+
+class NetworkNodeDTO(msgspec.Struct, frozen=True):
+    id: str
+    kind: str  # a JunctionKind ("turnout", "crossing", "slip", "connection", "buffer_stop"), or ""
+    position: tuple[float, float, float]  # E, N, H in the project CRS
+    routes: tuple[RouteDTO, ...] = ()
+    junction: str | None = None  # the junction entity it belongs to
+    role: str | None = None
+    slip_routes: tuple[str, ...] = ()
+
+
+class NetworkLinkDTO(msgspec.Struct, frozen=True):
+    id: str
+    alignment_id: str  # a design id
+    start_node: str
+    end_node: str
+    s_start: float
+    s_end: float
+
+
+class NetworkGetParams(msgspec.Struct, frozen=True):
+    mode: str = "heavy_rail"
+
+
+class NetworkGetResult(msgspec.Struct, frozen=True):
+    revision: int
+    mode: str
+    nodes: tuple[NetworkNodeDTO, ...] = ()
+    links: tuple[NetworkLinkDTO, ...] = ()
+
+
+class TopologyValidateParams(msgspec.Struct, frozen=True):
+    mode: str = "heavy_rail"
+
+
+class TopologyWarningDTO(msgspec.Struct, frozen=True):
+    key: str
+    args: dict[str, str | int | float] = {}
+    message: str = ""
+    node_id: str | None = None
+    link_id: str | None = None
+
+
+class TopologyValidateResult(msgspec.Struct, frozen=True):
+    revision: int
+    mode: str
+    warnings: tuple[str, ...] = ()  # the English of each warning (ADR 0019)
+    warning_refs: tuple[TopologyWarningDTO, ...] = ()  # keyed, each with its node or link
+
+
+class JunctionMeshParams(msgspec.Struct, frozen=True):
+    id: str
+
+
+class JunctionMeshChunkDTO(msgspec.Struct, frozen=True):
+    chunk_index: int
+    tile_origin: tuple[float, float, float]  # Godot axes, relative to the project base point
+    vertex_count: int
+    index_count: int
+
+
+class JunctionMeshResult(msgspec.Struct, frozen=True):
+    junction_id: str
+    revision: int
+    materials: tuple[str, ...] = ()  # a triangle's `material_<i>` value indexes this: rail roles, "bearer"
+    chunks: tuple[JunctionMeshChunkDTO, ...] = ()
+
+
 class MethodSpec(msgspec.Struct, frozen=True):
     name: str
     summary: str  # one line, imperative
@@ -2899,6 +3177,189 @@ _PLACEMENT_METHODS: tuple[MethodSpec, ...] = (
             ),
         ),
         errors=_READ_ERRORS,
+    ),
+)
+
+_JUNCTION_SENTENCE = (
+    " A design command that changes a junction's track solves the junction again in the same command: its "
+    "station is remapped through the edit's span, its legs keep their ids, and a failed solve keeps the last "
+    "good legs and flags the junction with the key (ADR 0020 §5)."
+)
+_JUNCTION_METHODS: tuple[MethodSpec, ...] = (
+    MethodSpec(
+        name="junction.families",
+        summary=(
+            "The junction families that can be placed (T-187): the built-in synthetic catalogue and the "
+            "project's own, each with its name, kind, mode, SHA-256 and a summary (R, 1:n, a, b). `mode` "
+            "filters the list. Read-only."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=JunctionFamiliesParams,
+        result=JunctionFamiliesResult,
+        errors=(ErrorCode.BAD_PARAMS, ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT),
+    ),
+    MethodSpec(
+        name="junction.family_import",
+        summary=(
+            "Add a junction family (`coypu/junction/1`) to the project from its text, kept by its SHA-256 in "
+            "the project file. A family that does not load is refused with its key (`family.*`) and "
+            "arguments. One history entry."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=JunctionFamilyImportParams,
+        result=JunctionFamilyImportResult,
+        errors=_PLACE_ERRORS,
+    ),
+    MethodSpec(
+        name="junction.preview",
+        summary=(
+            "The ghost of a junction (D32): whether it can be placed, the refusal's key and arguments when "
+            "it cannot, its warnings, each leg's centre line (at most one point per metre), the rails as "
+            "polylines, the bearers as quads and the extent. Previews are coalesced like `design.preview`: "
+            "one superseded by a newer `seq` is answered `superseded`. Read-only."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=JunctionPreviewParams,
+        result=JunctionPreviewResult,
+        blobs=(
+            BlobSpec(
+                "leg_points",
+                "<f4",
+                "(n, 3)",
+                "The legs' centre lines, leg by leg in the order of `legs`, in Godot axes relative to the "
+                "project base point.",
+            ),
+            BlobSpec(
+                "rail_points",
+                "<f4",
+                "(n, 3)",
+                "The rails' gauge-face lines, rail by rail in the order of `rails`, on the track plane, in "
+                "Godot axes relative to the project base point.",
+            ),
+            BlobSpec(
+                "bearer_quads",
+                "<f4",
+                "(4 * bearer_count, 3)",
+                "Four corners per bearer on the track plane, in Godot axes relative to the project base "
+                "point.",
+            ),
+        ),
+        errors=(*_READ_ERRORS, ErrorCode.BUSY),
+    ),
+    MethodSpec(
+        name="junction.place",
+        summary=(
+            "Place a junction on a design of the active variant: it is solved, its family is kept in the "
+            "project by SHA-256, and its legs are stored as generated alignment designs. A refusal leaves "
+            "nothing behind and carries its key (`junction.*`) and arguments. A symmetrical turnout sits "
+            "where its main track ends, within 1 mm. One history entry."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=JunctionPlaceParams,
+        result=JunctionPlaceResult,
+        errors=_PLACE_ERRORS,
+    ),
+    MethodSpec(
+        name="junction.set",
+        summary=(
+            "Change a junction's station, hand, direction or family (of the same kind) and solve it again. "
+            "A refusal changes nothing and carries its key. One history entry."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=JunctionSetParams,
+        result=JunctionSetResult,
+        errors=_PLACE_ERRORS,
+    ),
+    MethodSpec(
+        name="junction.delete",
+        summary=(
+            "Delete a junction and its generated legs. A design that continues from a leg is kept and "
+            "detached, with a warning. One history entry."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=JunctionDeleteParams,
+        result=JunctionDeleteResult,
+        errors=_PLACE_ERRORS,
+    ),
+    MethodSpec(
+        name="junction.list",
+        summary=(
+            "The junctions of the active variant, with their placements, status, legs and extents. Read-only."
+            + _JUNCTION_SENTENCE
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=JunctionListParams,
+        result=JunctionListResult,
+        errors=_READ_ERRORS,
+    ),
+    MethodSpec(
+        name="junction.get",
+        summary="One junction of the active variant. Read-only.",
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=JunctionGetParams,
+        result=JunctionGetResult,
+        errors=_READ_ERRORS,
+    ),
+    MethodSpec(
+        name="network.get",
+        summary=(
+            "The network of one mode in the active variant, derived from its designs, derived tracks, "
+            "generated legs and junctions (ADR 0020 §4): nodes with their kind, position and routes, and "
+            "links with their design and station range. Ends that meet within 1 mm and 1e-6 rad get a "
+            "`connection` node, free ends a `buffer_stop`. Cached by document revision. Read-only."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=NetworkGetParams,
+        result=NetworkGetResult,
+        errors=_READ_ERRORS,
+    ),
+    MethodSpec(
+        name="topology.validate",
+        summary=(
+            "The warnings of the derived network of one mode, each a message key and its arguments with "
+            "the node or link it names: the structural checks of the topology graph, a link's station range "
+            "outside its design, ends that nearly meet, and flagged junctions. Read-only."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=TopologyValidateParams,
+        result=TopologyValidateResult,
+        errors=_READ_ERRORS,
+    ),
+    MethodSpec(
+        name="junction.mesh",
+        summary=(
+            "The mesh of one junction, chunked like `alignment.track_mesh` (float32, tile-local, Godot "
+            "axes): rails as extruded rail-head profiles along their gauge-face lines and bearers as boxes, "
+            "mapped through the main track's frames so cant and the pivot apply, with a material per role. "
+            "Read-only."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=JunctionMeshParams,
+        result=JunctionMeshResult,
+        blobs=(
+            BlobSpec(
+                "vertices_<i>",
+                "<f4",
+                "(n, 3)",
+                "Chunk `<i>`'s positions in Godot axes, relative to that chunk's `tile_origin`.",
+            ),
+            BlobSpec("normals_<i>", "<f4", "(n, 3)", "Unit vertex normals in Godot axes."),
+            BlobSpec("uvs_<i>", "<f4", "(n, 2)", "`u` around the profile, `v` the main track's station [m]."),
+            BlobSpec("indices_<i>", "<i4", "(m,)", "Triangle indices, clockwise from outside."),
+            BlobSpec("material_<i>", "<u2", "(m / 3,)", "Each triangle's index into `materials`."),
+        ),
+        errors=(*_READ_ERRORS, ErrorCode.BUSY),
     ),
 )
 
@@ -5108,6 +5569,7 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
         result=ChecksNoteResult,
         errors=(ErrorCode.BAD_PARAMS, ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.INTERNAL),
     ),
+    *_JUNCTION_METHODS,
 )
 METHODS: tuple[MethodSpec, ...] = _with_jobs(_with_read_only(_METHODS_AS_DECLARED))
 JOB_METHODS = frozenset(spec.name for spec in METHODS if _takes_job_id(spec))

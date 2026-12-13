@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import functools
 from collections.abc import Iterable
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from importlib import resources
 from pathlib import Path
 from typing import Any
@@ -36,8 +36,7 @@ from coypu_design.sections.evaluate import CorridorDesign, CrossSection, Heights
 from coypu_design.sections.schema import LOAD_ERRORS, SCHEMA_FILE, Section, SectionError, SectionLoader
 from coypu_design.sections.sweep import Corridor
 from coypu_design.sections.volumes import Volumes
-from coypu_document import design_codec
-from coypu_document.coypub import MAX_DEFINITION_BYTES, SECTION_DEFINITION_KIND, StoredDesign
+from coypu_document.coypub import MAX_DEFINITION_BYTES, SECTION_DEFINITION_KIND
 from coypu_document.definitions import YAML_MEDIA_TYPE, DefinitionRecord
 from coypu_document.design_codec import RegionRecord
 from coypu_document.recorder import DEFINITION, ENTITY
@@ -47,7 +46,7 @@ from coypu_protocol import paths
 from coypu_protocol.messages import ErrorCode
 from coypu_server.commands import CommandOutcome, SpanChange, command
 from coypu_server.design_cache import evaluation_of
-from coypu_server.design_commands import _store, active_entry, entry_of
+from coypu_server.design_commands import active_entry, entry_of, store_entry
 from coypu_server.errors import ProtocolError
 from coypu_server.session import DesignEntry, ProjectState, Session
 
@@ -283,20 +282,7 @@ def _section_assign(session: Session, project: ProjectState, req: wire.SectionAs
     )
     if records == entry.section_regions:
         return msgspec.to_builtins(reply), frozenset()
-    row = replace(
-        entry.row, data=design_codec.data_text(entry.design, entry.derivation, entry.derived, records)
-    )
-    stored = StoredDesign(
-        entry.design,
-        entry.source_alignment_id,
-        entry.derivation,
-        entry.variant_id,
-        entry.lineage,
-        entry.status,
-        entry.derived,
-        records,
-    )
-    _store(project, row, stored)
+    store_entry(project, entry, entry.design, entry.status, regions=records)  # keeps T-187's records
     keys: set[tuple[str, str]] = {(ENTITY, req.design_id)}
     for sha, section in sections.items():
         if sha not in project.definitions:

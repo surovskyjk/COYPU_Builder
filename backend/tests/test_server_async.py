@@ -412,6 +412,10 @@ def test_the_method_registry_says_what_changes_state_and_what_can_be_busy():
         "rules.import",
         "rules.set_active",
         "checks.note",
+        "junction.family_import",  # T-187: the junction commands
+        "junction.place",
+        "junction.set",
+        "junction.delete",
     }
     for spec in METHODS:
         if inspect.iscoroutinefunction(handlers.DISPATCH[spec.name]):

@@ -18,7 +18,7 @@ from coypu_design.alignment.parallel import DerivedTrack
 from coypu_document import coypub, migrations
 from coypu_document.coypub import StageRecord, StoredReading, VariantRecord
 from coypu_document.definitions import DefinitionRecord
-from coypu_document.design_codec import RegionRecord, design_key
+from coypu_document.design_codec import Continues, Generated, RegionRecord, design_key
 from coypu_document.design_tables import DesignRow
 from coypu_document.lock import HeldLock, LockHolder
 from coypu_document.store import ProjectStore, StoredFile
@@ -37,6 +37,7 @@ from coypu_kinematics.vehicle import CoypuVehicleRows
 from coypu_model.context import CONTEXT_KINDS, ObjectOverride
 from coypu_model.sources import ChangeReport, SourceDataset, SourceKind
 from coypu_server.design_cache import EvaluationCache
+from coypu_server.junction_cache import JunctionCache
 from coypu_server.placement_cache import PlacementCache
 from coypu_server.track_mesh_cache import TrackMeshCache
 
@@ -86,6 +87,9 @@ class DesignEntry:
     key: str
     derived: DerivedTrack | None = None
     section_regions: tuple[RegionRecord, ...] = ()
+    # A junction's generated leg, and a design that continues from a leg's end (T-187)
+    generated: Generated | None = None
+    continues: Continues | None = None
 
     @property
     def variant_id(self) -> str:
@@ -400,6 +404,8 @@ class ProjectState:
     # holds the content key it was built from, so a read after an edit reports it stale.
     corridors: dict[str, Any] = field(default_factory=dict, repr=False)
     placement: PlacementCache = field(default_factory=PlacementCache, repr=False)  # T-191's placement caches
+    # The parsed junction families, the solutions and the derived networks (T-187)
+    junctions: JunctionCache = field(default_factory=JunctionCache, repr=False)
     # The rule packs and the notes on issues (T-189, ADR 0021): saved as context rows.
     rules: coypub.RulesSetting = field(default_factory=coypub.RulesSetting)
     issue_notes: dict[str, coypub.IssueNote] = field(default_factory=dict)
@@ -476,6 +482,8 @@ class ProjectState:
                 key=design_key(stored.design),
                 derived=stored.derived,
                 section_regions=stored.section_regions,
+                generated=stored.generated,
+                continues=stored.continues,
             )
         self.decoded_designs[design_id] = entry
         return entry

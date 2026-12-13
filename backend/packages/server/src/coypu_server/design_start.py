@@ -22,7 +22,7 @@ from coypu_design.alignment.alignment_design import (
     evaluate_full,
 )
 from coypu_design.alignment.start import CurveDefaults, design_from_points, horizontal_end
-from coypu_document import coypub, design_codec
+from coypu_document import coypub
 from coypu_document.coypub import StoredDesign
 from coypu_document.design_tables import status_after_edit
 from coypu_document.recorder import ENTITY
@@ -32,8 +32,8 @@ from coypu_kernel.modes import Mode
 from coypu_params.template import Template
 from coypu_protocol import messages as wire
 from coypu_protocol.messages import ErrorCode
-from coypu_server import design_commands, placement_commands, placement_scene, templates
-from coypu_server.commands import CommandOutcome, SpanChange, command
+from coypu_server import design_commands, placement_scene, templates
+from coypu_server.commands import SPANS_KEY, CommandOutcome, SpanChange, command
 from coypu_server.errors import ProtocolError
 from coypu_server.session import ProjectState, Session
 
@@ -237,6 +237,7 @@ def _import_into(project: ProjectState, req: CsvImportRequest) -> CommandOutcome
     assert design_id is not None
     entry = design_commands.entry_of(project, design_id)
     design_commands.refuse_derived_edit(project, entry)  # a derived track follows its reference (T-178)
+    design_commands.junction_follow().refuse_locked(entry)  # a generated leg is its junction's (T-187)
     if req.pis is None and req.vpis is None:
         raise _refusal("give pis_path, vpis_path or both")
     defaults = curve_defaults(req.template)
@@ -276,9 +277,8 @@ def _import_into(project: ProjectState, req: CsvImportRequest) -> CommandOutcome
     status = status_after_edit(entry.status) or entry.status
     before = placement_scene.alignment_of(project, design_id)
     after = evaluation.alignment
-    # The whole design is replaced, so what follows it follows its whole length as one span (T-191). The
-    # hooks run in the order of `design.edit`: the derived tracks are regenerated (T-178), the section regions
-    # follow (T-179), then the placed objects (T-191); `commands.run` adds the live checks last (T-189).
+    # The whole design is replaced, so what follows it follows its whole length as one span (T-191), through
+    # the hooks of `design.edit` (`design_commands.store_and_follow`).
     span = (
         None
         if before is None
@@ -289,36 +289,7 @@ def _import_into(project: ProjectState, req: CsvImportRequest) -> CommandOutcome
             after.station_end - before.station_end,
         )
     )
-    followers = design_commands.regenerated(project, entry, evaluation)
-    regions = (
-        entry.section_regions
-        if span is None
-        else design_commands.follow_regions(
-            entry.section_regions, span, after.station_start, after.station_end
-        )
-    )
-    row = replace(
-        entry.row,
-        data=design_codec.data_text(design, entry.derivation, entry.derived, regions),
-        status=status,
-    )
-    stored = StoredDesign(
-        design,
-        entry.source_alignment_id,
-        entry.derivation,
-        entry.variant_id,
-        entry.lineage,
-        status,
-        entry.derived,
-        regions,
-    )
-    project.evaluations.put(design_id, design_commands._store(project, row, stored), evaluation)
-    keys = {(ENTITY, design_id), *design_commands.store_updates(project, followers)}
-    changes = (
-        *(() if span is None else (span,)),
-        *(design_commands.span_change(u.entry.row.id, u.result) for u in followers),
-    )
-    keys |= placement_commands.follow_spans(project, changes)
+    keys, changes = design_commands.store_and_follow(project, entry, design, evaluation, status, span)
     result = wire.DesignImportCsvResult(
         design_id=design_id,
         revision=project.revision,
@@ -328,7 +299,7 @@ def _import_into(project: ProjectState, req: CsvImportRequest) -> CommandOutcome
         vpi_count=len(design.vpis),
         warnings=design_commands.warnings_of(evaluation),
     )
-    return msgspec.to_builtins(result), frozenset(keys)
+    return msgspec.to_builtins(result) | {SPANS_KEY: changes}, frozenset(keys)
 
 
 # --- paths ------------------------------------------------------------------------------------------------

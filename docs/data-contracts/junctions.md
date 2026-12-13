@@ -234,6 +234,107 @@ Every coordinate is `(s, y)` in the main track's LRS: `s` an absolute station, `
 
 An edit of another track returns the placement unchanged. Solving again is the caller's job.
 
+## Storage (T-187)
+
+A placed junction lives in the document; the server modules are `coypu_server/junction_*.py` and the rows
+`coypu_document/junction_rows.py`.
+
+- **The junction row.** An `entity` row of kind `junction` that names its variant. Its `data` is canonical
+  JSON (sorted keys, no NaN), so an undo restores it byte for byte:
+
+  | Field | Content |
+  |---|---|
+  | `family_hash` | SHA-256 of the family's text |
+  | `turnout_hash` | the turnout family of a crossover or a scissors, else `null` |
+  | `placement` | `{kind, main, station, hand, direction, second}`; the tracks are the document's design ids, never a `Design.id` read from a derived design |
+  | `status` | `ok`, or `flagged` when the last solve failed |
+  | `reason` | `{key, args}` of that failure, or `null` |
+  | `legs` | leg key → the id of its generated design |
+  | `node_ids` | `<junction id>/<node role>` |
+  | `extent` | `[[track id, lo, hi], …]` in stations |
+
+- **Family texts.** Each family a junction uses is stored once in the `definition` table, kind `junction`, by
+  the SHA-256 of its text. A project opens and solves its junctions with no catalogue installed. Placement and
+  catalogue records keep their own definition kinds; the catalogue lists only those.
+- **Legs.** Each leg is an `alignment_design` row of the junction's variant whose `data` holds
+  `generated: {junction, role}`. A solve writes the legs by key: a kept key keeps its design id, a new key makes
+  a new design, a dropped key drops its design.
+- **Continuations.** A design made with `design.create {continues: {leg, end}}` starts at that leg end, within
+  1 mm, and holds `continues: {leg, end, flag}`. When the leg moves, the design's first two PIs are carried by
+  the end's move and turn and its first VPI by the end's rise. When it cannot follow, its `flag` is
+  `design.continues_not_anchored`. Deleting the junction detaches it, with the warning
+  `junction.continuation_detached`.
+- **Variant copies** remap the track, leg and continuation ids to their copies.
+
+### Regeneration
+
+Every design command that changes designs (edits, `design.set_spacing_rule`, imports, T-178's derived tracks)
+calls the propagation after it stores them, inside the same command and history entry:
+
+- The junctions on a changed design, as `main` or `second`, are solved again at their placement mapped by
+  `remap` through the main track's span.
+- A success rewrites the legs that changed and keeps the junction `ok`. A failure keeps the last good legs and
+  flags the junction with the solver's key.
+- A moved leg carries the designs that continue from it, and regenerates the tracks derived from it. The
+  junctions on those follow in turn.
+- The order is topological over designs → junctions → legs → continuations and derived tracks. A cycle refuses
+  the command with `junction.cycle`.
+
+A generated leg belongs to its junction. Every edit and every deletion of it is refused with
+`design.locked_by_junction {junction, design}`.
+
+**Symmetrical turnouts.** A symmetrical turnout is accepted only with its toe at its main track's end, within
+1 mm. Otherwise it is refused with `junction.symmetrical_not_at_track_end {station, track_end}`. It is solved
+on the main track continued straight past its end. A turnout placed on a leg must lie beyond what the leg's
+junction occupies:
+
+- the whole leg for a crossover's connecting leg;
+- for a turnout's leg, from its start to the last nose plus half the check rail.
+
+Otherwise it is refused with `junction.inside_junction`.
+
+### Derived network
+
+`network.get {mode}` builds the network of a mode from the active variant's designs of that mode, which
+include derived tracks and continuations. Each design is one link, `<design id>`, from `<design id>/start` to
+`<design id>/end`. `apply_junctions` then adds the `ok` junctions, with their legs named by their design ids.
+
+- Free ends within 1 mm whose outward headings are opposite within 1e-6 rad become one `connection` node.
+- Any other free end becomes a `buffer_stop`.
+- Two free ends within 1 m that are not joined are reported as `topology.ends_not_joined`.
+- A flagged junction is left out and reported as `topology.junction_flagged`.
+
+Positions are `(E, N, H)` in the project CRS. The network is cached per variant and mode at the document
+revision.
+
+`topology.validate` keys each sentence of `coypu_model.topology.graph.validate`
+(`topology.duplicate_id`, `dangling_start`, `dangling_end`, `zero_length`, `undeclared_junction`,
+`degree_mismatch`, or `topology.issue` for a sentence it does not know). It adds `topology.station_outside`
+for a link whose station range leaves its design.
+
+### Meshes
+
+- **`junction.mesh {id}`** builds one chunk. It contains:
+  - rails, each an extruded rail silhouette beside its gauge face;
+  - bearers, as boxes under the rails;
+  - a material index per triangle into `materials`: the rail roles, then `bearer`.
+
+  Everything is mapped through the main track's `lrs.frames`, so the rail heads lie in its track plane, with
+  cant and pivot. The blobs are:
+  - `vertices_0`, `normals_0` and `uvs_0`, which are float32, tile-local and in Godot axes; `uvs_0[:, 1]` is
+    the main track's station;
+  - `indices_0` (`<i4`), wound clockwise;
+  - `material_0` (`<u2`).
+
+  A flagged junction is refused with its key.
+- **`alignment.track_mesh`** leaves out a design's rails inside the extents of the junctions on it. A generated
+  leg leaves out its whole length. The ends of those ranges become ring stations, and each rail is swept as one
+  tube per run outside them. The ballast runs through. The reply's `excluded` lists the merged ranges. The
+  backend bakes no sleepers, so a client that places sleepers must skip these ranges too.
+- **The chunk cache.** A chunk's cache key holds only the ranges that overlap it. Placing a junction therefore
+  re-bakes only the chunks its extent touches. A range that only meets a chunk boundary does not touch that
+  chunk.
+
 ## Built-in catalogue
 
 These 13 synthetic families each open with the synthetic-example comment. They use round values and no

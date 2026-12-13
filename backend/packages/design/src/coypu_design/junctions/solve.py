@@ -41,6 +41,7 @@ from coypu_design.alignment.alignment_design import (
     VPI,
     AlignmentDesign,
     EditSpan,
+    _build_horizontal,
     _moved,
 )
 from coypu_design.junctions import components as comp
@@ -299,7 +300,7 @@ def _leg_design(
 ) -> AlignmentDesign:
     pis = tuple(PI(e, n, r, locks=KNOWN_LOCKS) for e, n, r in path.vertices())
     cant = main.alignment.cant
-    return AlignmentDesign(
+    design = AlignmentDesign(
         id=key,
         name=f"{family.name} {key}",
         mode=family.mode,
@@ -310,6 +311,12 @@ def _leg_design(
         gauge_mm=family.gauge_m * 1000.0,
         base_mm=cant.superelevation_base_mm,
     )
+    # The last VPI sits at the end the design's own horizontal evaluates to: the closed-form length can
+    # differ from it by rounding, and a VPI past the end makes the design infeasible (T-187).
+    built = _build_horizontal(design).horizontal
+    if built is None:
+        return design
+    return replace(design, vpis=(VPI(0.0, h_start), VPI(built.station_end, h_end)))
 
 
 # --- turnouts --------------------------------------------------------------------------------------------

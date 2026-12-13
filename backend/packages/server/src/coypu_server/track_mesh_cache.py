@@ -5,6 +5,9 @@ the base point. The content is the design's content hash (`design_key`) for a de
 alignment's stored form for an import. An edit changes the content, so a chunk baked before it is never
 served after it, while an undo that restores a design finds the chunks it had. The chunk layouts (the chunk
 list) are kept the same way. A bake runs on a worker thread, so every access is guarded by a lock.
+
+The station ranges the junctions on a track occupy (T-187) are part of the key: a layout is keyed by all of
+them, and a chunk by those that overlap it, so placing a junction re-bakes only the chunks its extent touches.
 """
 
 from __future__ import annotations
@@ -25,13 +28,18 @@ CHUNK_BYTES = 64 * 1024 * 1024  # the most the baked chunks hold: about 190 Kral
 LAYOUTS = 16
 CONTENT_KEYS = 32
 
-type LayoutKey = tuple[str, float, float, tuple[float, float, float]]
+type Ranges = tuple[tuple[float, float], ...]
+type LayoutKey = tuple[str, float, float, tuple[float, float, float], Ranges]
 
 
 def layout_key(
-    content_key: str, chunk_length_m: float, spacing_m: float, base: tuple[float, float, float]
+    content_key: str,
+    chunk_length_m: float,
+    spacing_m: float,
+    base: tuple[float, float, float],
+    excluded: Ranges = (),
 ) -> LayoutKey:
-    return (content_key, float(chunk_length_m), float(spacing_m), base)
+    return (content_key, float(chunk_length_m), float(spacing_m), base, excluded)
 
 
 def design_content_key(key: str) -> str:

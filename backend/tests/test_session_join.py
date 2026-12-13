@@ -549,6 +549,13 @@ READ_SCOPE_ALLOWED = frozenset(
         "rules.list",
         "checks.run",
         "checks.issues",
+        "junction.families",  # T-187: the junction reads
+        "junction.preview",
+        "junction.list",
+        "junction.get",
+        "junction.mesh",
+        "network.get",
+        "topology.validate",
     }
 )
 

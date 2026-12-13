@@ -190,16 +190,14 @@ def nose_point(point: np.ndarray, first: np.ndarray, second: np.ndarray, rail: R
 def _rail_offsets(line: RailLine, stations: np.ndarray) -> np.ndarray:
     """The offset of `line` at each station where it runs, NaN elsewhere."""
     s, y = line.points[:, 0], line.points[:, 1]
-    out = np.full(stations.shape, np.nan)
     if len(s) < 2:
-        return out
-    step = np.diff(s)
-    if np.all(step > 0.0) or np.all(step < 0.0):
-        if step[0] < 0.0:
-            s, y = s[::-1], y[::-1]
-        inside = (stations >= s[0]) & (stations <= s[-1])
-        out[inside] = np.interp(stations[inside], s, y)
-        return out
+        return np.full(stations.shape, np.nan)
+    step = s[1:] - s[:-1]
+    if step.min() > 0.0:
+        return np.interp(stations, s, y, left=np.nan, right=np.nan)
+    if step.max() < 0.0:
+        return np.interp(stations, s[::-1], y[::-1], left=np.nan, right=np.nan)
+    out = np.full(stations.shape, np.nan)
     for k in range(len(s) - 1):
         a, b = s[k], s[k + 1]
         if a == b:
@@ -235,7 +233,7 @@ def bearers(
         stations = zone.lo + (np.arange(count) + 0.5) * rule.spacing_m
         table = np.vstack([_rail_offsets(rails[i], stations) for i in zone.rails])
         finite = np.isfinite(table)
-        present = finite.any(axis=0)
+        present = finite.any(axis=0).tolist()
         reach = rail.head_width_m + rule.overhang_m
         ordered = np.sort(table, axis=0)  # NaN sorts last
         counts = finite.sum(axis=0)
@@ -252,16 +250,20 @@ def bearers(
         high_1 = np.minimum(ordered[cut, rows] + reach, middle)
         low_2 = np.maximum(ordered[np.minimum(cut + 1, len(ordered) - 1), rows] - reach, middle)
         lengths_1, lengths_2 = _rounded(high_1 - low, step), _rounded(high - low_2, step)
+        # plain floats for the per-station loop: indexing numpy arrays one element at a time dominates it
+        whole = ((lengths <= rule.max_length_m + 1e-9) | (counts < 2)).tolist()
+        split = (np.maximum(lengths_1, lengths_2) <= rule.max_length_m + 1e-9).tolist()
+        centre = (0.5 * (low + high)).tolist()
+        centre_1, centre_2 = (high_1 - lengths_1 / 2.0).tolist(), (low_2 + lengths_2 / 2.0).tolist()
+        length, length_1, length_2 = lengths.tolist(), lengths_1.tolist(), lengths_2.tolist()
         for k, s in enumerate(stations.tolist()):
             if not present[k]:
                 continue
-            if lengths[k] <= rule.max_length_m + 1e-9 or counts[k] < 2:
-                out.append(Bearer(s, 0.5 * float(low[k] + high[k]), float(lengths[k]), rule.width_m))
-            elif max(lengths_1[k], lengths_2[k]) <= rule.max_length_m + 1e-9:
-                out.append(
-                    Bearer(s, float(high_1[k] - lengths_1[k] / 2.0), float(lengths_1[k]), rule.width_m)
-                )
-                out.append(Bearer(s, float(low_2[k] + lengths_2[k] / 2.0), float(lengths_2[k]), rule.width_m))
+            if whole[k]:
+                out.append(Bearer(s, centre[k], length[k], rule.width_m))
+            elif split[k]:
+                out.append(Bearer(s, centre_1[k], length_1[k], rule.width_m))
+                out.append(Bearer(s, centre_2[k], length_2[k], rule.width_m))
             else:
                 for centre, length in _sleepers(ordered[: counts[k], k].tolist(), rule, reach):
                     out.append(Bearer(s, centre, length, rule.width_m))

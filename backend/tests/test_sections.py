@@ -36,6 +36,7 @@ from coypu_design.sections.evaluate import (
 )
 from coypu_design.sections.schema import SCHEMA_FILE, SectionError, SectionLoader, resolve
 from coypu_design.sections.sweep import sweep
+from coypu_document import design_codec
 from coypu_kernel.geometry.arc import CircularArc
 from coypu_kernel.geometry.cant import RotationPivot
 from coypu_kernel.lrs import frames
@@ -630,6 +631,38 @@ async def test_a_csv_import_onto_a_reference_regenerates_its_derived_track_and_i
     assert "detach it to edit it" in message
 
 
+async def test_a_variant_copy_binds_its_regions_to_the_copies_of_their_designs(tmp_path):
+    """Integration 7: a region bound to a design of the variant names that design's copy in a variant
+    copied from it, so the copy sweeps against its own track; an imported alignment is not copied and keeps
+    its id."""
+    wire = Wire()
+    design_id, start, end = await line_design(wire)
+    parallel = {"reference_id": design_id, "side": 1, "rule": {"d": 4.0}}
+    other = (await wire.ok("design.add_parallel", parallel))["design_id"]
+    double = next(
+        s["section_ref"]
+        for s in (await wire.ok("section.list"))["sections"]
+        if s["name"] == "heavy_rail_ballasted_double"
+    )
+    bindings = {"other_track": other}
+    region = {"station_from": start, "station_to": end, "section_ref": double, "bindings": bindings}
+    await wire.ok("section.assign", {"design_id": design_id, "regions": [region]})
+    variant = (await wire.ok("variant.create", {"name": "B"}))["id"]
+    await wire.ok("variant.activate", {"id": variant})
+    copies = {entry.lineage: design for design, entry in wire.project.alignment_designs().items()}
+    copy = copies[wire.project.design_entry(design_id).lineage]
+    other_copy = copies[wire.project.design_entry(other).lineage]
+    assert copy != design_id and other_copy != other
+    (bound,) = wire.project.design_entry(copy).section_regions
+    assert dict(bound.bindings) == {"other_track": other_copy}
+    (original,) = wire.project.design_entry(design_id).section_regions
+    assert dict(original.bindings) == {"other_track": other}
+    kept = design_codec.remap_ids(
+        wire.project.design[design_id].data, lambda identity: f"copy-of-{identity}", frozenset({"elsewhere"})
+    )
+    assert design_codec.regions_from_text(kept)[0].bindings == (("other_track", other),)
+
+
 async def test_section_assign_refuses_a_region_that_cannot_be_swept_and_records_nothing(
     monkeypatch, tmp_path
 ):
@@ -747,12 +780,13 @@ async def test_a_definition_row_whose_text_is_not_its_sha256_or_a_region_naming_
 async def test_one_definition_table_holds_sections_items_and_rule_packs_through_undo_redo_and_a_reopen(
     monkeypatch, tmp_path
 ):
-    """Integration 6: one `definition` table and one recorder group for it. A section (T-179) and an item
-    (T-191) are the document's definitions: the command that adds one records its row, an undo takes it out of
-    the table and the project, a redo puts it back, and a save and an open keep both. A rule pack (T-189) is
-    written once by its content outside the commands: an undo leaves its row, and the document never holds
-    it."""
+    """Integration 6: one `definition` table and one recorder group for it. A section (T-179), an item (T-191)
+    and a junction family (T-187, integration 7) are the document's definitions: the command that adds one
+    records its row, an undo takes it out of the table and the project, a redo puts it back, and a save and an
+    open keep them all. A rule pack (T-189) is written once by its content outside the commands: an undo
+    leaves its row, and the document never holds it."""
     from test_checks_live import _spacing_pack
+    from test_junction_commands import LONG_TURNOUT
     from test_object_commands import LAMP
 
     ref = user_section(monkeypatch, tmp_path, PHASE_ONE)
@@ -762,26 +796,30 @@ async def test_one_definition_table_holds_sections_items_and_rule_packs_through_
     await wire.ok("section.assign", {"design_id": design_id, "regions": [region]})
     item = (await wire.ok("catalogue.import", {"text": LAMP}))["sha256"]
     await wire.ok("rules.import", {"text": _spacing_pack()})
+    family = (await wire.ok("junction.family_import", {"text": LONG_TURNOUT}))["sha256"]
 
     def kinds() -> dict[str, str]:
         return {row[0]: row[1] for row in _design_rows(wire)["definition"]}
 
-    assert sorted(kinds().values()) == ["item", "rules", "section"]
-    assert set(wire.project.definitions) == {ref, item}
+    assert sorted(kinds().values()) == ["item", "junction", "rules", "section"]
+    assert set(wire.project.definitions) == {ref, item, family}
     pack = next(sha for sha, kind in kinds().items() if kind == "rules")
+    await wire.ok("history.undo")  # junction.family_import
+    assert family not in kinds() and set(wire.project.definitions) == {ref, item}
     await wire.ok("history.undo")  # rules.import: the pack's row stays, unused
     assert pack in kinds()
     await wire.ok("history.undo")  # catalogue.import
     assert item not in kinds() and set(wire.project.definitions) == {ref}
     await wire.ok("history.undo")  # section.assign
     assert ref not in kinds() and wire.project.definitions == {}
-    for _ in range(3):
+    for _ in range(4):
         await wire.ok("history.redo")
-    assert set(wire.project.definitions) == {ref, item}
-    assert sorted(kinds().values()) == ["item", "rules", "section"]
+    assert set(wire.project.definitions) == {ref, item, family}
+    assert sorted(kinds().values()) == ["item", "junction", "rules", "section"]
     path = tmp_path / "definitions.coypub"
     await wire.ok("project.save", {"path": str(path)})
     opened = Wire()
     await opened.ok("project.open", {"path": str(path)})
-    assert set(opened.project.definitions) == {ref, item}
+    assert set(opened.project.definitions) == {ref, item, family}
     assert opened.project.definitions[ref].text == PHASE_ONE and opened.project.definitions[item].text == LAMP
+    assert opened.project.definitions[family].text == LONG_TURNOUT

@@ -4,9 +4,10 @@
 An alignment design is a design row (ADR 0014 §5): an `entity` row of kind `alignment_design` with a variant.
 Its `data` is `{"derivation": <report or null>, "design": <design>}`, plus `"derived": {"reference", "side",
 "rule"}` for a derived parallel track (T-178), plus `"section_regions": [...]` when sections are assigned
-to it (T-179, `docs/data-contracts/sections.md`), and its `provenance` names the imported
-alignment it was derived from, as `{"derived_from": "<alignment id>"}`, or is null for a design made in the
-app.
+to it (T-179, `docs/data-contracts/sections.md`), `"generated": {"junction", "role"}` for a junction's
+generated leg and `"continues": {"leg", "end"}` for a design that continues from a leg's end (T-187, ADR 0020
+§3), and its `provenance` names the imported alignment it was derived from, as
+`{"derived_from": "<alignment id>"}`, or is null for a design made in the app.
 
 The text is canonical: keys are sorted, lock names are sorted, and every float is written with `repr`, the
 shortest text that reads back to the same float. So a design decoded from its row and encoded again gives the
@@ -25,8 +26,8 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Collection, Mapping, Sequence
+from dataclasses import dataclass, replace
 from typing import Any
 
 from coypu_design.alignment.alignment_design import (
@@ -50,6 +51,28 @@ from coypu_kernel.modes import Mode
 
 class DesignCodecError(ValueError):
     """A design text the file refuses: the message names the field and the rule."""
+
+
+LEG_ENDS = ("start", "end")
+
+
+@dataclass(frozen=True)
+class Generated:
+    """A junction's generated leg (T-187, ADR 0020 §3): the junction's id and the leg's key (its role, with
+    `_2` for a second leg of the same role)."""
+
+    junction: str
+    role: str
+
+
+@dataclass(frozen=True)
+class Continues:
+    """A design that continues from an end of a generated leg (T-187): the leg's design id and which end.
+    `flag` is the message key of why it could not be re-anchored to the leg's end, or None."""
+
+    leg: str
+    end: str
+    flag: str | None = None
 
 
 def _number(value: Any, where: str) -> float:
@@ -381,17 +404,32 @@ def data_text(
     derivation: Mapping[str, Any] | None,
     derived: DerivedTrack | None = None,
     regions: Sequence[RegionRecord] = (),
+    *,
+    generated: Generated | None = None,
+    continues: Continues | None = None,
 ) -> str:
     """The `data` of an alignment design's row: the design and its derivation report, canonical. A derived
     track (T-178) also holds its `derived` record, and a design with sections its `section_regions` (T-179);
-    a design without either holds no such member, so its row is the row it was before T-179."""
+    a design without either holds no such member, so its row is the row it was before T-179. A junction's
+    generated leg holds `generated`, and a design that continues from a leg holds `continues` (T-187)."""
     report = None if derivation is None else dict(derivation)
     value: dict[str, Any] = {"derivation": report, "design": design_to_builtin(design)}
     if derived is not None:
         value["derived"] = derived_to_builtin(derived)
     if regions:
         value["section_regions"] = [region_to_builtin(region) for region in regions]
+    if generated is not None:
+        value["generated"] = {"junction": generated.junction, "role": generated.role}
+    if continues is not None:
+        held: dict[str, Any] = {"leg": continues.leg, "end": continues.end}
+        if continues.flag is not None:
+            held["flag"] = continues.flag
+        value["continues"] = held
     return _canonical(value)
+
+
+_REQUIRED_MEMBERS = frozenset({"derivation", "design"})
+_OPTIONAL_MEMBERS = frozenset({"derived", "section_regions", "generated", "continues"})
 
 
 def _row_value(text: str) -> dict[str, Any]:
@@ -400,14 +438,70 @@ def _row_value(text: str) -> dict[str, Any]:
     except json.JSONDecodeError as exc:
         raise DesignCodecError(f"the design row is not JSON: {exc}") from None
     item = _mapping(value, "the design row")
-    if not {"derivation", "design"} <= set(item) <= {"derivation", "design", "derived", "section_regions"}:
+    if not _REQUIRED_MEMBERS <= set(item) <= _REQUIRED_MEMBERS | _OPTIONAL_MEMBERS:
         raise DesignCodecError(
-            "the design row must hold exactly 'design' and 'derivation', and may hold 'derived' and "
-            "'section_regions'"
+            "the design row must hold exactly 'design' and 'derivation', and may hold 'derived', "
+            "'section_regions', 'generated' and 'continues'"
         )
     if "section_regions" in item and not _list(item["section_regions"], "the section regions"):
         raise DesignCodecError("the design row holds 'section_regions' only when it has a region")
     return item
+
+
+def _generated_from(value: Any) -> Generated:
+    item = _mapping(value, "the generated leg")
+    if set(item) != {"junction", "role"} or not all(isinstance(item[k], str) for k in item):
+        raise DesignCodecError("a generated leg must hold exactly the texts 'junction' and 'role'")
+    return Generated(item["junction"], item["role"])
+
+
+def _continues_from(value: Any) -> Continues:
+    item = _mapping(value, "the continuation")
+    if not {"leg", "end"} <= set(item) <= {"leg", "end", "flag"}:
+        raise DesignCodecError("a continuation must hold 'leg' and 'end', and may hold 'flag'")
+    flag = item.get("flag")
+    if not isinstance(item["leg"], str) or item["end"] not in LEG_ENDS or not isinstance(flag, str | None):
+        raise DesignCodecError("a continuation names a leg by its id and its 'start' or 'end'")
+    return Continues(item["leg"], item["end"], flag)
+
+
+def generated_from_text(text: str) -> Generated | None:
+    """The junction a generated leg belongs to, or None for a design that is not a leg (T-187)."""
+    item = _row_value(text)
+    return _generated_from(item["generated"]) if "generated" in item else None
+
+
+def continues_from_text(text: str) -> Continues | None:
+    """The leg end a design continues from, or None (T-187)."""
+    item = _row_value(text)
+    return _continues_from(item["continues"]) if "continues" in item else None
+
+
+def remap_ids(text: str, moved: Callable[[str], str], copied: Collection[str] = frozenset()) -> str:
+    """The row's `data` with the junction its leg belongs to and the leg it continues from renamed by `moved`
+    (a variant copy names the copies, T-167), and each section region's bound alignment renamed too when it
+    is one of the `copied` rows (T-179; an imported alignment is not copied, so it keeps its id). A text that
+    names none of them is returned as it is. A derived track names its reference by lineage, which a copy
+    keeps."""
+    if '"generated"' not in text and '"continues"' not in text and '"section_regions"' not in text:
+        return text
+    item = _row_value(text)
+    if "generated" in item:
+        item["generated"] = {**item["generated"], "junction": moved(item["generated"]["junction"])}
+    if "continues" in item:
+        item["continues"] = {**item["continues"], "leg": moved(item["continues"]["leg"])}
+    if "section_regions" in item:
+        item["section_regions"] = [
+            _rebound(region_from_builtin(value, k), moved, copied)
+            for k, value in enumerate(item["section_regions"])
+        ]
+    remapped = _canonical(item)
+    return text if remapped == text else remapped
+
+
+def _rebound(region: RegionRecord, moved: Callable[[str], str], copied: Collection[str]) -> dict[str, Any]:
+    bindings = tuple((role, moved(a) if a in copied else a) for role, a in region.bindings)
+    return region_to_builtin(replace(region, bindings=bindings))
 
 
 def data_from_text(text: str, design_id: str) -> tuple[AlignmentDesign, dict[str, Any] | None]:

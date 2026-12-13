@@ -140,7 +140,7 @@ from coypu_io_mesh.terrain_tiles import (
     tile_edge,
     tiles_for_coverage,
 )
-from coypu_io_mesh.track import TrackMeshLayout, bake_track_chunks, track_mesh_layout
+from coypu_io_mesh.track import TrackMeshLayout, bake_track_chunks, merge_ranges, track_mesh_layout
 from coypu_kernel import __version__
 from coypu_kernel.cancel import Cancelled, CancelToken
 from coypu_kernel.crs import (
@@ -222,6 +222,7 @@ from coypu_protocol.messages import (
     ContextTileResult,
     ContextTilesParams,
     ContextTilesResult,
+    ContinuesDTO,
     CorridorBuildParams,
     CorridorBuildResult,
     CorridorClipDTO,
@@ -260,6 +261,7 @@ from coypu_protocol.messages import (
     ErrorCode,
     FileOriginDTO,
     FormationTemplateDTO,
+    GeneratedDTO,
     GeneratorCreateParams,
     GeneratorSetParams,
     GroundProfileParams,
@@ -370,6 +372,8 @@ from coypu_server import (
     design_commands,
     design_start,
     design_views,
+    junction_core,
+    junction_views,
     placement_commands,
     placement_scene,
     placement_views,
@@ -3627,17 +3631,20 @@ async def handle_alignment_track_mesh(session: Session, params: dict[str, Any] |
     requested = _requested_chunks(req)
     base = project.base_point or BasePoint(0.0, 0.0, 0.0)
     cache = project.track_meshes
+    # T-187: the rails inside the junctions on the track are the junctions' own
+    excluded = merge_ranges(
+        junction_core.excluded_on(project, req.alignment_id), alignment.station_start, alignment.station_end
+    )
 
     def work() -> HandlerResult:
-        key: LayoutKey = layout_key(
-            content_key or cache.content_key(alignment),
-            req.chunk_length_m,
-            req.spacing_m,
-            (base.easting, base.northing, base.height),
-        )
+        content = content_key or cache.content_key(alignment)
+        origin = (base.easting, base.northing, base.height)
+        key: LayoutKey = layout_key(content, req.chunk_length_m, req.spacing_m, origin, excluded)
 
         def build() -> tuple[TrackMeshLayout, tuple[tuple[TrackMeshChunkInfo, ...], ...]]:
-            layout = track_mesh_layout(alignment, chunk_length_m=req.chunk_length_m, spacing_m=req.spacing_m)
+            layout = track_mesh_layout(
+                alignment, chunk_length_m=req.chunk_length_m, spacing_m=req.spacing_m, excluded=excluded
+            )
             return layout, _track_chunk_infos(layout, base)
 
         layout, infos_by_chunk = cache.layout(key, build)
@@ -3658,11 +3665,18 @@ async def handle_alignment_track_mesh(session: Session, params: dict[str, Any] |
         for chunk_index in chosen:
             infos.extend(infos_by_chunk[chunk_index])
             if not req.metadata_only:
+                # a chunk is keyed by the ranges that touch it, so one no junction reaches is kept
+                touching = layout.excluded_in(chunk_index)
+                chunk_key = layout_key(content, req.chunk_length_m, req.spacing_m, origin, touching)
                 blobs.update(
-                    cache.chunk(key, chunk_index, lambda index=chunk_index: _track_chunk_blobs(layout, index))
+                    cache.chunk(
+                        chunk_key, chunk_index, lambda index=chunk_index: _track_chunk_blobs(layout, index)
+                    )
                 )
 
-        result = AlignmentTrackMeshResult(alignment_id=req.alignment_id, chunks=tuple(infos))
+        result = AlignmentTrackMeshResult(
+            alignment_id=req.alignment_id, chunks=tuple(infos), excluded=layout.excluded
+        )
         return msgspec.to_builtins(result), blobs
 
     return await _offload(session, work)
@@ -6021,6 +6035,12 @@ def handle_design_get(session: Session, params: dict[str, Any] | None) -> Handle
         vpi_info=tuple(design_views.vpi_details(evaluation)),
         issues=tuple(design_commands.issue_dto(item) for item in evaluation.warnings),
         derived=design_commands.derived_dto(project, entry),
+        generated=None
+        if entry.generated is None
+        else GeneratedDTO(junction=entry.generated.junction, role=entry.generated.role),
+        continues=None
+        if entry.continues is None
+        else ContinuesDTO(leg=entry.continues.leg, end=entry.continues.end, flag=entry.continues.flag),
     )
     return msgspec.to_builtins(reply), {"pi_position": positions}
 
@@ -6486,4 +6506,15 @@ DISPATCH: dict[str, Handler] = {
     "checks.run": rule_checks.handle_checks_run,
     "checks.issues": rule_checks.handle_checks_issues,
     "checks.note": _command_handler("checks.note"),
+    "junction.families": junction_views.handle_junction_families,
+    "junction.family_import": _command_handler("junction.family_import"),
+    "junction.preview": junction_views.handle_junction_preview,
+    "junction.place": _command_handler("junction.place"),
+    "junction.set": _command_handler("junction.set"),
+    "junction.delete": _command_handler("junction.delete"),
+    "junction.list": junction_views.handle_junction_list,
+    "junction.get": junction_views.handle_junction_get,
+    "network.get": junction_views.handle_network_get,
+    "topology.validate": junction_views.handle_topology_validate,
+    "junction.mesh": junction_views.handle_junction_mesh,
 }

@@ -36,7 +36,7 @@ import numpy as np
 from coypu_design.alignment.alignment_design import AlignmentDesign
 from coypu_design.alignment.parallel import DerivedTrack
 from coypu_document import cache as provider_cache
-from coypu_document import codec, design_codec, migrations, placement_rows
+from coypu_document import codec, design_codec, junction_rows, migrations, placement_rows
 from coypu_document import store as project_store
 from coypu_document.definitions import DefinitionRecord
 from coypu_document.design_tables import DesignRow
@@ -213,6 +213,9 @@ class StoredDesign:
     status: str = "new"
     derived: DerivedTrack | None = None
     section_regions: tuple[design_codec.RegionRecord, ...] = ()
+    # A junction's generated leg, and a design that continues from a leg's end (T-187, ADR 0020 §3)
+    generated: design_codec.Generated | None = None
+    continues: design_codec.Continues | None = None
 
 
 @dataclass(frozen=True)
@@ -228,11 +231,13 @@ class VariantRecord:
 
 
 SECTION_DEFINITION_KIND = "section"  # a section assembly a design uses (T-179)
-DOCUMENT_DEFINITION_KINDS = frozenset({SECTION_DEFINITION_KIND}) | placement_rows.DEFINITION_KINDS
+DOCUMENT_DEFINITION_KINDS = (
+    frozenset({SECTION_DEFINITION_KIND, junction_rows.FAMILY_KIND}) | placement_rows.DEFINITION_KINDS
+)
 """The kinds of `definition` row the document holds and the commands record (ADR 0014 §4): the sections the
-designs use (T-179) and the items and assemblies the placed objects name (T-191). A template's row (T-176) and
-a rule pack's (T-189) are written outside the commands, once by their content, and read from the working copy;
-the document leaves them in the table untouched."""
+designs use (T-179), the junction families the junctions name (T-187) and the items and assemblies the placed
+objects name (T-191). A template's row (T-176) and a rule pack's (T-189) are written outside the commands,
+once by their content, and read from the working copy; the document leaves them in the table untouched."""
 MAX_DEFINITIONS = 1024
 MAX_DEFINITION_BYTES = 1024 * 1024  # the definition loader's own cap (`coypu_params.loader.MAX_BYTES`)
 
@@ -734,7 +739,14 @@ def alignment_design_row(design_id: str, stored: StoredDesign) -> DesignRow:
         id=design_id,
         kind=migrations.ALIGNMENT_DESIGN_KIND,
         parent=None,
-        data=design_codec.data_text(stored.design, stored.derivation, stored.derived, stored.section_regions),
+        data=design_codec.data_text(
+            stored.design,
+            stored.derivation,
+            stored.derived,
+            stored.section_regions,
+            generated=stored.generated,
+            continues=stored.continues,
+        ),
         variant_id=stored.variant_id,
         lineage=stored.lineage,
         status=stored.status,
@@ -759,6 +771,8 @@ def stored_design(row: DesignRow) -> StoredDesign:
         status=row.status,
         derived=design_codec.derived_from_text(row.data),
         section_regions=design_codec.regions_from_text(row.data),
+        generated=design_codec.generated_from_text(row.data),
+        continues=design_codec.continues_from_text(row.data),
     )
 
 
@@ -1906,6 +1920,7 @@ def _decode_document(conn: sqlite3.Connection, name: str, readers: ReaderCatalog
     overrides, override_warnings = _decode_overrides(conn, sources)
     definitions = _decode_definitions(conn, name)
     _check_placement_rows(name, design, definitions)
+    _check_junction_rows(name, design, definitions)
     return ProjectDocument(
         project_id=project_id,
         name=row_name,
@@ -1959,10 +1974,26 @@ def _check_placement_rows(
             raise _damaged(name, "entity", f"{row.kind} '{row_id}' names a definition the file does not hold")
 
 
+def _check_junction_rows(
+    name: str, design: Mapping[str, DesignRow], definitions: Mapping[str, DefinitionRecord]
+) -> None:
+    """Every junction row decodes, and the families it names are in the file (T-187), so a reopen solves it
+    with no catalogue installed."""
+    for row_id, row in design.items():
+        if row.kind != junction_rows.JUNCTION_KIND:
+            continue
+        try:
+            record = junction_rows.junction_of(row.data)
+        except junction_rows.JunctionRowError as exc:
+            raise _damaged(name, "entity", f"junction '{row_id}': {exc}") from None
+        if any(sha not in definitions for sha in junction_rows.named_hashes(record)):
+            raise _damaged(name, "entity", f"junction '{row_id}' names a family the file does not hold")
+
+
 def _decode_definitions(conn: sqlite3.Connection, name: str) -> dict[str, DefinitionRecord]:
-    """The definitions of `DOCUMENT_DEFINITION_KINDS`: sections (T-179), items and assemblies (T-191). A file
-    holds at most `MAX_DEFINITIONS` rows of any kind, each at most 1 MiB, and each row's digest must be the
-    SHA-256 of its text, so a reopen sweeps and places exactly what was saved."""
+    """The definitions of `DOCUMENT_DEFINITION_KINDS`: sections (T-179), junction families (T-187), items and
+    assemblies (T-191). A file holds at most `MAX_DEFINITIONS` rows of any kind, each at most 1 MiB, and each
+    row's digest must be the SHA-256 of its text, so a reopen sweeps and places exactly what was saved."""
     tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
     if "definition" not in tables:
         return {}

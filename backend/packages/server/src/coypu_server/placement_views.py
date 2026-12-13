@@ -21,6 +21,7 @@ from coypu_design.placement.assembly import Definitions
 from coypu_design.placement.errors import PlacementError
 from coypu_design.placement.item import Item
 from coypu_design.placement.pose import as_matrix
+from coypu_document import placement_rows
 from coypu_document.design_tables import DesignRow
 from coypu_document.placement_rows import GeneratorRecord, ObjectRecord
 from coypu_kernel.crs import BasePoint
@@ -119,6 +120,8 @@ def handle_catalogue_list(session: Session, params: dict[str, Any] | None) -> Ha
     entries: list[wire.CatalogueEntryDTO] = []
     seen: set[str] = set()
     for sha, record in sorted(project.definitions.items(), key=lambda pair: (pair[1].name, pair[0])):
+        if record.kind not in placement_rows.DEFINITION_KINDS:
+            continue  # a junction family (T-187)
         entries.append(entry_dto(library, sha, library.parsed(record), catalogue.PROJECT))
         seen.add(sha)
     for sha, entry in catalogue.builtin().items():

@@ -885,6 +885,7 @@ Bake two swept rails plus one default ballast prism for one alignment, chunked a
 |---|---|---|
 | `alignment_id` | `str` | required |
 | `chunks` | `tuple[TrackMeshChunkInfo, ...]` | required |
+| `excluded` | `tuple[tuple[float, float], ...]` | `()` |
 
 **Blobs**
 
@@ -2149,6 +2150,7 @@ Create an alignment design in the active variant from its PIs, VPIs and cant set
 | `mode` | `str` | `'heavy_rail'` |
 | `vpis` | `tuple[VPIDTO, ...]` | `()` |
 | `cant` | `tuple[CurveCantDTO, ...]` | `()` |
+| `continues` | `ContinuesDTO | None` | `None` |
 
 **Result**
 
@@ -2317,6 +2319,8 @@ A design with its derived values: each PI's position, deflection, tangent length
 | `vpi_info` | `tuple[VPIInfoDTO, ...]` | required |
 | `issues` | `tuple[IssueDTO, ...]` | `()` |
 | `derived` | `DerivedDTO | None` | `None` |
+| `generated` | `GeneratedDTO | None` | `None` |
+| `continues` | `ContinuesDTO | None` | `None` |
 
 **Blobs**
 
@@ -3256,3 +3260,289 @@ Write the user's note on an issue, and whether it is accepted, as one undoable c
 | `removed` | `bool` | `False` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `junction.families`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The junction families that can be placed (T-187): the built-in synthetic catalogue and the project's own, each with its name, kind, mode, SHA-256 and a summary (R, 1:n, a, b). `mode` filters the list. Read-only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `mode` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `families` | `tuple[JunctionFamilyDTO, ...]` | `()` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`
+
+### `junction.family_import`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Add a junction family (`coypu/junction/1`) to the project from its text, kept by its SHA-256 in the project file. A family that does not load is refused with its key (`family.*`) and arguments. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `text` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `name` | `str` | required |
+| `kind` | `str` | required |
+| `sha256` | `str` | required |
+| `revision` | `int` | required |
+| `added` | `bool` | required |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `junction.preview`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The ghost of a junction (D32): whether it can be placed, the refusal's key and arguments when it cannot, its warnings, each leg's centre line (at most one point per metre), the rails as polylines, the bearers as quads and the extent. Previews are coalesced like `design.preview`: one superseded by a newer `seq` is answered `superseded`. Read-only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `family` | `str` | required |
+| `placement` | `JunctionPlacementDTO` | required |
+| `seq` | `int` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `seq` | `int` | required |
+| `superseded` | `bool` | `False` |
+| `feasible` | `bool` | `False` |
+| `key` | `str` | `''` |
+| `args` | `dict[str, str | int | float]` | `{}` |
+| `message` | `str` | `''` |
+| `warnings` | `tuple[str, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
+| `legs` | `tuple[LegOutlineDTO, ...]` | `()` |
+| `rails` | `tuple[RailOutlineDTO, ...]` | `()` |
+| `bearer_count` | `int` | `0` |
+| `extent` | `tuple[ExtentDTO, ...]` | `()` |
+
+**Blobs**
+
+| Name | dtype | Shape | Description |
+|---|---|---|---|
+| `leg_points` | `<f4` | `(n, 3)` | The legs' centre lines, leg by leg in the order of `legs`, in Godot axes relative to the project base point. |
+| `rail_points` | `<f4` | `(n, 3)` | The rails' gauge-face lines, rail by rail in the order of `rails`, on the track plane, in Godot axes relative to the project base point. |
+| `bearer_quads` | `<f4` | `(4 * bearer_count, 3)` | Four corners per bearer on the track plane, in Godot axes relative to the project base point. |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`
+
+### `junction.place`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Place a junction on a design of the active variant: it is solved, its family is kept in the project by SHA-256, and its legs are stored as generated alignment designs. A refusal leaves nothing behind and carries its key (`junction.*`) and arguments. A symmetrical turnout sits where its main track ends, within 1 mm. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `family` | `str` | required |
+| `placement` | `JunctionPlacementDTO` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `junction_id` | `str` | required |
+| `revision` | `int` | required |
+| `status` | `str` | required |
+| `legs` | `dict[str, str]` | `{}` |
+| `node_ids` | `tuple[str, ...]` | `()` |
+| `warnings` | `tuple[str, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
+| `station` | `float | None` | `None` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `junction.set`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Change a junction's station, hand, direction or family (of the same kind) and solve it again. A refusal changes nothing and carries its key. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `station` | `float | None` | `None` |
+| `hand` | `str | None` | `None` |
+| `direction` | `int | None` | `None` |
+| `family` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `junction_id` | `str` | required |
+| `revision` | `int` | required |
+| `status` | `str` | required |
+| `legs` | `dict[str, str]` | `{}` |
+| `warnings` | `tuple[str, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `junction.delete`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Delete a junction and its generated legs. A design that continues from a leg is kept and detached, with a warning. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `junction_id` | `str` | required |
+| `revision` | `int` | required |
+| `deleted_legs` | `tuple[str, ...]` | `()` |
+| `detached` | `tuple[str, ...]` | `()` |
+| `warnings` | `tuple[str, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `junction.list`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The junctions of the active variant, with their placements, status, legs and extents. Read-only. A design command that changes a junction's track solves the junction again in the same command: its station is remapped through the edit's span, its legs keep their ids, and a failed solve keeps the last good legs and flags the junction with the key (ADR 0020 §5).
+
+**Params**
+
+No fields.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `revision` | `int` | required |
+| `junctions` | `tuple[JunctionDTO, ...]` | `()` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
+
+### `junction.get`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+One junction of the active variant. Read-only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `revision` | `int` | required |
+| `junction` | `JunctionDTO` | required |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
+
+### `network.get`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The network of one mode in the active variant, derived from its designs, derived tracks, generated legs and junctions (ADR 0020 §4): nodes with their kind, position and routes, and links with their design and station range. Ends that meet within 1 mm and 1e-6 rad get a `connection` node, free ends a `buffer_stop`. Cached by document revision. Read-only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `mode` | `str` | `'heavy_rail'` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `revision` | `int` | required |
+| `mode` | `str` | required |
+| `nodes` | `tuple[NetworkNodeDTO, ...]` | `()` |
+| `links` | `tuple[NetworkLinkDTO, ...]` | `()` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
+
+### `topology.validate`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The warnings of the derived network of one mode, each a message key and its arguments with the node or link it names: the structural checks of the topology graph, a link's station range outside its design, ends that nearly meet, and flagged junctions. Read-only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `mode` | `str` | `'heavy_rail'` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `revision` | `int` | required |
+| `mode` | `str` | required |
+| `warnings` | `tuple[str, ...]` | `()` |
+| `warning_refs` | `tuple[TopologyWarningDTO, ...]` | `()` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
+
+### `junction.mesh`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The mesh of one junction, chunked like `alignment.track_mesh` (float32, tile-local, Godot axes): rails as extruded rail-head profiles along their gauge-face lines and bearers as boxes, mapped through the main track's frames so cant and the pivot apply, with a material per role. Read-only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `junction_id` | `str` | required |
+| `revision` | `int` | required |
+| `materials` | `tuple[str, ...]` | `()` |
+| `chunks` | `tuple[JunctionMeshChunkDTO, ...]` | `()` |
+
+**Blobs**
+
+| Name | dtype | Shape | Description |
+|---|---|---|---|
+| `vertices_<i>` | `<f4` | `(n, 3)` | Chunk `<i>`'s positions in Godot axes, relative to that chunk's `tile_origin`. |
+| `normals_<i>` | `<f4` | `(n, 3)` | Unit vertex normals in Godot axes. |
+| `uvs_<i>` | `<f4` | `(n, 2)` | `u` around the profile, `v` the main track's station [m]. |
+| `indices_<i>` | `<i4` | `(m,)` | Triangle indices, clockwise from outside. |
+| `material_<i>` | `<u2` | `(m / 3,)` | Each triangle's index into `materials`. |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`
