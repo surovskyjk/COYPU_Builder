@@ -1927,7 +1927,24 @@ func _parallel_view(editor: AlignmentEditor, index: int, distance_m: float, pres
 	if not editor.handles().in_view(index):
 		_errors.append("parallel_track %s: PI %d is not in view" % [preset, index])
 		return false
+	# Integration 6: edit mode opens the Profile tab at its edit height (T-175), which in a preset with floating panels covers the middle
+	# of the 3D view, where the PI stands. The Timeline tab leaves it free, as it did when this scenario was written (T-178).
+	if _under_a_panel(_window_point(editor.handles().screen_position(index))):
+		_shell.select_bottom_tab(UiShell.BOTTOM_TAB_TIMELINE)
+		await _frames(4)
+		if _under_a_panel(_window_point(editor.handles().screen_position(index))):
+			_errors.append("parallel_track %s: PI %d is under a panel" % [preset, index])
+			return false
 	return true
+
+
+## Whether a window point lies under a dock or floating panel that covers part of the 3D view.
+func _under_a_panel(window_point: Vector2) -> bool:
+	var origin := _shell.view_rect().position
+	for rect: Rect2 in _shell.view_exclusions():
+		if Rect2(rect.position + origin, rect.size).has_point(window_point):
+			return true
+	return false
 
 
 ## The window point of a point of the 3D view: the view is a container's child, so its events map through the container's rect.

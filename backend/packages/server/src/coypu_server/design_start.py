@@ -236,6 +236,7 @@ def _import_into(project: ProjectState, req: CsvImportRequest) -> CommandOutcome
     design_id = req.params.design_id
     assert design_id is not None
     entry = design_commands.entry_of(project, design_id)
+    design_commands.refuse_derived_edit(project, entry)  # a derived track follows its reference (T-178)
     if req.pis is None and req.vpis is None:
         raise _refusal("give pis_path, vpis_path or both")
     defaults = curve_defaults(req.template)
@@ -274,22 +275,50 @@ def _import_into(project: ProjectState, req: CsvImportRequest) -> CommandOutcome
         return msgspec.to_builtins(result), frozenset()
     status = status_after_edit(entry.status) or entry.status
     before = placement_scene.alignment_of(project, design_id)
-    row = replace(entry.row, data=design_codec.data_text(design, entry.derivation), status=status)
-    stored = StoredDesign(
-        design, entry.source_alignment_id, entry.derivation, entry.variant_id, entry.lineage, status
-    )
-    project.evaluations.put(design_id, design_commands._store(project, row, stored), evaluation)
-    keys = {(ENTITY, design_id)}
-    if before is not None:
-        # T-191: the whole design is replaced, so its objects follow the whole length as one span
-        after = evaluation.alignment
-        span = SpanChange(
+    after = evaluation.alignment
+    # The whole design is replaced, so what follows it follows its whole length as one span (T-191). The
+    # hooks run in the order of `design.edit`: the derived tracks are regenerated (T-178), the section regions
+    # follow (T-179), then the placed objects (T-191); `commands.run` adds the live checks last (T-189).
+    span = (
+        None
+        if before is None
+        else SpanChange(
             design_id,
             (before.station_start, before.station_end),
             (after.station_start, after.station_end),
             after.station_end - before.station_end,
         )
-        keys |= placement_commands.follow_spans(project, (span,))
+    )
+    followers = design_commands.regenerated(project, entry, evaluation)
+    regions = (
+        entry.section_regions
+        if span is None
+        else design_commands.follow_regions(
+            entry.section_regions, span, after.station_start, after.station_end
+        )
+    )
+    row = replace(
+        entry.row,
+        data=design_codec.data_text(design, entry.derivation, entry.derived, regions),
+        status=status,
+    )
+    stored = StoredDesign(
+        design,
+        entry.source_alignment_id,
+        entry.derivation,
+        entry.variant_id,
+        entry.lineage,
+        status,
+        entry.derived,
+        regions,
+    )
+    project.evaluations.put(design_id, design_commands._store(project, row, stored), evaluation)
+    keys = {(ENTITY, design_id), *design_commands.store_updates(project, followers)}
+    changes = (
+        *(() if span is None else (span,)),
+        *(design_commands.span_change(u.entry.row.id, u.result) for u in followers),
+    )
+    keys |= placement_commands.follow_spans(project, changes)
     result = wire.DesignImportCsvResult(
         design_id=design_id,
         revision=project.revision,

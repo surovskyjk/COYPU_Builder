@@ -587,6 +587,49 @@ async def test_section_assign_undoes_and_redoes_byte_for_byte_and_the_project_ke
     assert cleared["definition"] == assigned["definition"]  # the text stays, for the history and a reuse
 
 
+async def test_a_csv_import_onto_a_reference_regenerates_its_derived_track_and_its_regions_follow(
+    monkeypatch, tmp_path
+):
+    """Integration 6: `design.import_csv` onto a design runs the hooks of `design.edit` in one command: its
+    derived track is regenerated and keeps its record, and its section regions follow the change of length. A
+    derived track itself is refused, as `design.edit` refuses it."""
+    ref = user_section(monkeypatch, tmp_path, PHASE_ONE)
+    wire = Wire()
+    design_id, start, end = await line_design(wire)
+    region = {"station_from": start, "station_to": end, "section_ref": ref}
+    await wire.ok("section.assign", {"design_id": design_id, "regions": [region]})
+    parallel = {"reference_id": design_id, "side": 1, "rule": {"d": 4.0}}
+    derived_id = (await wire.ok("design.add_parallel", parallel))["design_id"]
+    regions_before = wire.project.design_entry(design_id).section_regions
+    derived_before = wire.project.design_entry(derived_id)
+    pis_path = tmp_path / "pis.csv"
+    await wire.ok("design.export_csv", {"design_id": design_id, "pis_path": str(pis_path)})
+    lines = pis_path.read_bytes().decode("utf-8").split("\n")
+    header = next(i for i, line in enumerate(lines) if line and not line.startswith("#"))
+    east = lines[header].split(",").index("e")
+    last = max(i for i, line in enumerate(lines) if i > header and line and not line.startswith("#"))
+    cells = lines[last].split(",")
+    cells[east] = repr(float(cells[east]) * 1.05)  # the last PI moves 150 m along the line: a longer design
+    lines[last] = ",".join(cells)
+    pis_path.write_bytes("\n".join(lines).encode("utf-8"))
+    revision = wire.project.revision
+    reply = await wire.ok("design.import_csv", {"design_id": design_id, "pis_path": str(pis_path)})
+    assert reply["created"] is False and wire.project.revision == revision + 1  # one command
+    info = {a["alignment_id"]: a for a in (await wire.ok("project.get"))["alignments"]}[design_id]
+    assert info["station_end"] > end + 100.0
+    (followed,) = wire.project.design_entry(design_id).section_regions
+    assert followed.station_from == start and followed.station_to == info["station_end"]
+    assert followed.section == ref
+    derived = wire.project.design_entry(derived_id)
+    assert derived.derived == derived_before.derived  # still derived, with its rule
+    assert derived.design != derived_before.design  # and regenerated in the same command
+    await wire.ok("history.undo")
+    assert wire.project.design_entry(design_id).section_regions == regions_before
+    assert wire.project.design_entry(derived_id).design == derived_before.design
+    message = await wire.refused("design.import_csv", {"design_id": derived_id, "pis_path": str(pis_path)})
+    assert "detach it to edit it" in message
+
+
 async def test_section_assign_refuses_a_region_that_cannot_be_swept_and_records_nothing(
     monkeypatch, tmp_path
 ):
@@ -699,3 +742,46 @@ async def test_a_definition_row_whose_text_is_not_its_sha256_or_a_region_naming_
         conn.close()
     reply, _blobs, _events = await Wire().call("project.open", {"path": str(renamed)})
     assert reply.type == "err" and "SHA-256 in lower-case hex" in reply.error.message
+
+
+async def test_one_definition_table_holds_sections_items_and_rule_packs_through_undo_redo_and_a_reopen(
+    monkeypatch, tmp_path
+):
+    """Integration 6: one `definition` table and one recorder group for it. A section (T-179) and an item
+    (T-191) are the document's definitions: the command that adds one records its row, an undo takes it out of
+    the table and the project, a redo puts it back, and a save and an open keep both. A rule pack (T-189) is
+    written once by its content outside the commands: an undo leaves its row, and the document never holds
+    it."""
+    from test_checks_live import _spacing_pack
+    from test_object_commands import LAMP
+
+    ref = user_section(monkeypatch, tmp_path, PHASE_ONE)
+    wire = Wire()
+    design_id, start, end = await line_design(wire)
+    region = {"station_from": start, "station_to": end, "section_ref": ref}
+    await wire.ok("section.assign", {"design_id": design_id, "regions": [region]})
+    item = (await wire.ok("catalogue.import", {"text": LAMP}))["sha256"]
+    await wire.ok("rules.import", {"text": _spacing_pack()})
+
+    def kinds() -> dict[str, str]:
+        return {row[0]: row[1] for row in _design_rows(wire)["definition"]}
+
+    assert sorted(kinds().values()) == ["item", "rules", "section"]
+    assert set(wire.project.definitions) == {ref, item}
+    pack = next(sha for sha, kind in kinds().items() if kind == "rules")
+    await wire.ok("history.undo")  # rules.import: the pack's row stays, unused
+    assert pack in kinds()
+    await wire.ok("history.undo")  # catalogue.import
+    assert item not in kinds() and set(wire.project.definitions) == {ref}
+    await wire.ok("history.undo")  # section.assign
+    assert ref not in kinds() and wire.project.definitions == {}
+    for _ in range(3):
+        await wire.ok("history.redo")
+    assert set(wire.project.definitions) == {ref, item}
+    assert sorted(kinds().values()) == ["item", "rules", "section"]
+    path = tmp_path / "definitions.coypub"
+    await wire.ok("project.save", {"path": str(path)})
+    opened = Wire()
+    await opened.ok("project.open", {"path": str(path)})
+    assert set(opened.project.definitions) == {ref, item}
+    assert opened.project.definitions[ref].text == PHASE_ONE and opened.project.definitions[item].text == LAMP
