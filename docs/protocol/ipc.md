@@ -3625,7 +3625,7 @@ The ghost of a junction (D32): whether it can be placed, the refusal's key and a
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
-Place a junction on a design of the active variant: it is solved, its family is kept in the project by SHA-256, and its legs are stored as generated alignment designs. A refusal leaves nothing behind and carries its key (`junction.*`) and arguments. A symmetrical turnout sits where its main track ends, within 1 mm. One history entry.
+Place a junction on a design of the active variant: it is solved, its family is kept in the project by SHA-256, and its legs are stored as generated alignment designs. A refusal leaves nothing behind and carries its key (`junction.*`) and arguments. A symmetrical turnout sits where its main track ends, within 1 mm. One history entry. What stands on the designs it moves follows in the same command, as after a design edit: the placed objects and generators, the signals of the junction's mode, and the structures (flagged `structure.station_outside` when their range leaves the design). `spans` names every design it moved, and `checks` carries the live checks on them.
 
 **Params**
 
@@ -3646,6 +3646,8 @@ Place a junction on a design of the active variant: it is solved, its family is 
 | `warnings` | `tuple[str, ...]` | `()` |
 | `warning_refs` | `tuple[MessageRef, ...]` | `()` |
 | `station` | `float | None` | `None` |
+| `spans` | `tuple[SpanDTO, ...]` | `()` |
+| `checks` | `ChecksDTO | None` | `None` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
 
@@ -3653,7 +3655,7 @@ Place a junction on a design of the active variant: it is solved, its family is 
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
-Change a junction's station, hand, direction or family (of the same kind) and solve it again. A refusal changes nothing and carries its key. One history entry.
+Change a junction's station, hand, direction or family (of the same kind) and solve it again. A refusal changes nothing and carries its key. One history entry. What stands on the designs it moves follows in the same command, as after a design edit: the placed objects and generators, the signals of the junction's mode, and the structures (flagged `structure.station_outside` when their range leaves the design). `spans` names every design it moved, and `checks` carries the live checks on them.
 
 **Params**
 
@@ -3675,6 +3677,8 @@ Change a junction's station, hand, direction or family (of the same kind) and so
 | `legs` | `dict[str, str]` | `{}` |
 | `warnings` | `tuple[str, ...]` | `()` |
 | `warning_refs` | `tuple[MessageRef, ...]` | `()` |
+| `spans` | `tuple[SpanDTO, ...]` | `()` |
+| `checks` | `ChecksDTO | None` | `None` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
 
@@ -3682,7 +3686,7 @@ Change a junction's station, hand, direction or family (of the same kind) and so
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
-Delete a junction and its generated legs. A design that continues from a leg is kept and detached, with a warning. One history entry.
+Delete a junction and its generated legs. A design that continues from a leg is kept and detached, with a warning. The objects and structures on a deleted leg are kept and flagged, and the signals of its mode run again. One history entry.
 
 **Params**
 
@@ -3700,6 +3704,8 @@ Delete a junction and its generated legs. A design that continues from a leg is 
 | `detached` | `tuple[str, ...]` | `()` |
 | `warnings` | `tuple[str, ...]` | `()` |
 | `warning_refs` | `tuple[MessageRef, ...]` | `()` |
+| `spans` | `tuple[SpanDTO, ...]` | `()` |
+| `checks` | `ChecksDTO | None` | `None` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
 

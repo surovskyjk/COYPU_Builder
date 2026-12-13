@@ -22,6 +22,9 @@ signal tail_refresh_done
 
 signal edit_mode_entered(design_id: String)
 signal edit_mode_left()
+## The design in edit mode is a junction's generated leg, or no longer is (T-188): `reason` is the sentence its locked handles show, or
+## "". The composition root locks the profile's VPI handles with it.
+signal leg_lock_changed(reason: String)
 
 const SPACING_M := 1.0
 ## The most blob bytes one `alignment.track_mesh` reply of a span patch carries: half the socket's 16 MiB inbound buffer (F17).
@@ -81,6 +84,7 @@ var _parallel_dialog: ParallelTrackDialog
 var _derived_section: DerivedTrackSection
 var _hover_seq := 0
 var _cross_reference: Dictionary = {}
+var _leg_lock := ""  # the sentence of a junction leg's locked handles, or "" (T-188)
 
 
 func _init() -> void:
@@ -312,6 +316,9 @@ func leave() -> void:
 	_cross_reference = {}
 	_parallel.clear()
 	_handles.set_locked("")
+	if not _leg_lock.is_empty():
+		_leg_lock = ""
+		leg_lock_changed.emit("")
 	if _section != null and is_instance_valid(_section):
 		_section.clear()
 	if _derived_section != null and is_instance_valid(_derived_section):
@@ -506,7 +513,7 @@ func _input(event: InputEvent) -> void:
 		elif not (_escape_handler.is_valid() and bool(_escape_handler.call())):
 			leave()
 		get_viewport().set_input_as_handled()
-	elif key.keycode == KEY_DELETE and not _tool.is_active() and _selected >= 0 and _session != null and not _session.is_derived():
+	elif key.keycode == KEY_DELETE and not _tool.is_active() and _selected >= 0 and _session != null and not _session.is_locked():
 		if not _session.is_end_pi(_selected):
 			get_viewport().set_input_as_handled()
 			_delete_selected()
@@ -518,7 +525,7 @@ func _process(_delta: float) -> void:
 
 
 func _on_handle_pressed(index: int, screen: Vector2, _ctrl: bool, _shift: bool) -> void:
-	if not _active or _tool.is_active() or _session == null or _session.is_derived():
+	if not _active or _tool.is_active() or _session == null or _session.is_locked():
 		return
 	var hit: Variant = _handles.plane_point(screen, _session.world_position(index).y)
 	if hit == null:
@@ -608,7 +615,8 @@ func _show_derived_card(index: int, screen: Vector2) -> void:
 		lines.append(tr("Station %s") % Fmt.station(float(station)))
 	_card.show_lines(title, lines, false)
 	_card.follow(screen, _world_size())
-	if station == null:
+	# A junction's leg (T-188) follows its junction, not a reference: there is no reference station to read.
+	if station == null or not _session.is_derived():
 		return
 	var seq := _hover_seq
 	var envelope: IpcEnvelope = await _request.call("design.reference_station", {"design_id": _design_id, "stations": [float(station)]})
@@ -964,7 +972,7 @@ func _refresh_section() -> void:
 			_derived_section.clear()
 	if _section == null or not is_instance_valid(_section) or _session == null:
 		return
-	if _session.is_derived():
+	if _session.is_locked():
 		_section.clear()
 	elif _selected >= 0:
 		_section.show_pi(_session, _selected)
@@ -977,10 +985,26 @@ func _refresh_section() -> void:
 
 ## Locks the handles of a derived track, whose PIs follow its reference, with the sentence of their tooltip; unlocks any other.
 func _apply_lock() -> void:
+	var leg_reason := leg_lock_reason()
+	if leg_reason != _leg_lock:
+		_leg_lock = leg_reason
+		leg_lock_changed.emit(leg_reason)
+	if not leg_reason.is_empty():
+		_handles.set_locked(leg_reason)
+		return
 	if _session == null or not _session.is_derived():
 		_handles.set_locked("")
 		return
 	_handles.set_locked(tr("Derived from “%s”; detach it to edit.") % _reference_name())
+
+
+## The sentence of a junction leg's locked handles (T-188): `design.locked_by_junction`'s, the same template the Junctions addon shows for
+## the key. "" when the design in edit mode is not a generated leg.
+func leg_lock_reason() -> String:
+	if _session == null or not _session.is_generated():
+		return ""
+	var template := tr("This design is a leg of the junction “{junction}”: edit the junction instead.")
+	return Messages.fill(template, {"junction": String(_session.generated.get("junction", "")), "design": _design_id})
 
 
 ## The name of the design the derived track in edit mode follows, as the Layers panel shows it.

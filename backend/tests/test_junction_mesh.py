@@ -17,11 +17,12 @@ from coypu_io_mesh.junction_mesh import BEARER, MATERIALS, junction_mesh
 from coypu_kernel.lrs import frames
 from coypu_server import junction_core, junction_views
 from coypu_server.session import Session
-from fixtures.synthetic.junctions import STRAIGHT_STATION, place
+from fixtures.synthetic.junctions import STRAIGHT_STATION, kralupy_tracks, place
 from fixtures.synthetic.placement import call, kralupy, ok, refused
 
 TURNOUT = "heavy_rail_turnout_r500_1in12"
 CURVED_TURNOUT = "heavy_rail_turnout_r190_1in7_5"  # may be bent onto a main arc of 600 m or more
+CROSSOVER = "heavy_rail_crossover_r300_1in9"
 CANT_MM = 80.0
 PLANE_TOL_M = 1e-6
 RAIL_SURFACES = ("rail_left", "rail_right")
@@ -218,3 +219,29 @@ async def test_an_unknown_junction_has_no_mesh(tmp_path):
     error = await refused(session, "junction.mesh", {"id": "no-such-junction"})
     assert error.key == "junction.unknown"
     assert error.message_args == {"id": "no-such-junction"}
+
+
+async def test_a_crossovers_rail_sides_project_only_the_stretch_it_covers(tmp_path, monkeypatch):
+    """T-188: a rail's side is found on the stretch of its track the junction covers, not on the whole track,
+    so a crossover's mesh between Kralupy's design and its parallel no longer takes about 25 s; the sides are
+    those the whole track gives."""
+    session, design, parallel = await kralupy_tracks(tmp_path / "k.coypub")
+    placed = await place(session, CROSSOVER, design, STRAIGHT_STATION, hand="left", second=parallel)
+    project = _project(session)
+    _row, record = junction_core.row_of(project, placed["junction_id"])
+    solved = junction_core.solve_record(project, placed["junction_id"], record)
+    projected: list[int] = []
+    real = junction_views.project_xy
+
+    def counting(alignment, xy, *args, **kwargs):
+        projected.append(len(np.atleast_2d(xy)))
+        return real(alignment, xy, *args, **kwargs)
+
+    monkeypatch.setattr(junction_views, "project_xy", counting)
+    sides = junction_views.rail_sides(project, solved)
+    near = max(projected)
+    with monkeypatch.context() as whole:
+        whole.setattr(junction_views, "_CENTRE_MARGIN_M", math.inf)
+        projected.clear()
+        assert junction_views.rail_sides(project, solved) == sides
+    assert max(projected) > 20 * near  # the whole parallel track is kilometres long; its stretch is not

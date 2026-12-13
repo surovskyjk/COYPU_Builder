@@ -25,6 +25,8 @@ const SUBJECT_SOURCE := &"source"
 const SUBJECT_CONTEXT := &"context"
 ## A placed object (T-193): the panel draws only its heading, and the Library addon appends its section after [signal rebuilt].
 const SUBJECT_OBJECT := &"object"
+## A placed junction (T-188): the panel draws only its heading, and the Junctions addon appends its section after [signal rebuilt].
+const SUBJECT_JUNCTION := &"junction"
 static func context_headings() -> Dictionary:
 	return {
 		"buildings": TranslationServer.translate("Building"),
@@ -291,7 +293,7 @@ func _rebuild() -> void:
 			_build_source(id)
 		SUBJECT_CONTEXT:
 			_build_context()
-		SUBJECT_OBJECT:
+		SUBJECT_OBJECT, SUBJECT_JUNCTION:
 			pass
 		_:
 			_build_project()
@@ -347,6 +349,8 @@ func _heading_text() -> String:
 			return context_headings().get(String(info.get("kind", "")), tr("Context object"))
 		SUBJECT_OBJECT:
 			return tr("Placed object")
+		SUBJECT_JUNCTION:
+			return tr("Junction")
 	return tr("Project")
 
 
@@ -627,7 +631,7 @@ static func _value_text(value: Variant) -> String:
 
 ## The Details below the rows: the toggle, then the rows of the shown subject's detail when they are open.
 func _build_details(kind: StringName, id: String) -> void:
-	if kind == SUBJECT_CONTEXT or kind == SUBJECT_OBJECT:
+	if kind == SUBJECT_CONTEXT or kind == SUBJECT_OBJECT or kind == SUBJECT_JUNCTION:
 		return
 	_details_button = Button.new()
 	_details_button.name = "DetailsToggle"
@@ -1243,6 +1247,8 @@ func _resolve_subject() -> Array:
 		return [SUBJECT_CONTEXT, context_id]
 	if selection.kind() == SelectionState.KIND_OBJECT:
 		return [SUBJECT_OBJECT, selection.id()]
+	if selection.kind() == SelectionState.KIND_JUNCTION:
+		return [SUBJECT_JUNCTION, selection.id()]
 	return [SUBJECT_PROJECT, ""]
 
 

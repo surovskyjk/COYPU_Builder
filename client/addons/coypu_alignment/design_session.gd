@@ -21,6 +21,8 @@ var issues: Array = []
 var pi_positions := PackedVector3Array()
 ## The record of a derived parallel track (T-178): `reference_id`, `side` (+1 left, -1 right) and `rule`. Empty for any other design.
 var derived: Dictionary = {}
+## The junction a generated leg belongs to (T-187, T-188): `junction` and `role`. Empty for any other design.
+var generated: Dictionary = {}
 
 
 func _init(id: String = "") -> void:
@@ -53,6 +55,8 @@ func apply(envelope: IpcEnvelope) -> void:
 	pi_positions = envelope.blobs.get("pi_position", PackedVector3Array())
 	var record: Variant = result.get("derived")
 	derived = record if record is Dictionary else {}
+	var leg: Variant = result.get("generated")
+	generated = leg if leg is Dictionary else {}
 
 
 func pi_count() -> int:
@@ -124,6 +128,17 @@ func is_end_pi(index: int) -> bool:
 ## Whether the design is a derived parallel track (T-178): it follows its reference and is not edited by its PIs.
 func is_derived() -> bool:
 	return not derived.is_empty()
+
+
+## Whether the design is a junction's generated leg (T-188): the junction owns its PIs and VPIs, so every edit of it is refused
+## (`design.locked_by_junction`).
+func is_generated() -> bool:
+	return not generated.is_empty()
+
+
+## Whether the design's own PIs are locked: a derived track follows its reference, and a leg follows its junction.
+func is_locked() -> bool:
+	return is_derived() or is_generated()
 
 
 ## The id of the design a derived track follows; "" for any other design, or when the reference is not in the variant.

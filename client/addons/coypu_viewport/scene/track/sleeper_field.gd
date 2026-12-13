@@ -86,13 +86,16 @@ static func _fade_code(coverage: bool) -> String:
 
 
 ## Places one instance per sleeper station across `[from_station, to_station]` (inclusive of
-## `from_station`, up to the last multiple of `spacing_m` that does not exceed `to_station`).
+## `from_station`, up to the last multiple of `spacing_m` that does not exceed `to_station`). A station inside one of the
+## `excluded` ranges (`[lo, hi]` pairs: the junctions' extents that `alignment.track_mesh` lists, T-188) gets no sleeper: the
+## junction's own bearers take its place.
 func populate(
 	table: AlignmentTable,
 	from_station: float,
 	to_station: float,
 	spacing_m: float = DEFAULT_SPACING_M,
-	tile_origin: Vector3 = Vector3.ZERO
+	tile_origin: Vector3 = Vector3.ZERO,
+	excluded: Array = []
 ) -> void:
 	position = tile_origin
 
@@ -102,9 +105,21 @@ func populate(
 		count = int(floor(span / spacing_m)) + 1
 
 	var placed := transforms(table, from_station, spacing_m, count, tile_origin)
-	multimesh.instance_count = count
+	var kept: Array[Transform3D] = []
 	for i in count:
-		multimesh.set_instance_transform(i, placed[i])
+		if not is_excluded(from_station + float(i) * spacing_m, excluded):
+			kept.append(placed[i])
+	multimesh.instance_count = kept.size()
+	for i in kept.size():
+		multimesh.set_instance_transform(i, kept[i])
+
+
+## Whether `station` lies inside one of the `excluded` ranges, each a `[lo, hi]` pair (T-188).
+static func is_excluded(station: float, excluded: Array) -> bool:
+	for pair: Variant in excluded:
+		if pair is Array and (pair as Array).size() >= 2 and station >= float(pair[0]) and station <= float(pair[1]):
+			return true
+	return false
 
 
 ## The tile-local transforms of `count` sleepers from `from_station`, `spacing_m` apart: [method transform_for_station] at each of

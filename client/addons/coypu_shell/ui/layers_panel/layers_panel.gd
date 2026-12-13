@@ -30,7 +30,12 @@ const ROW_BASEMAP_LAYER := &"basemap_layer"
 ## The group ids, top to bottom. A group whose layer is not defined has no row. A group's id is also the kind of the sources it lists.
 ## The context kinds (T-155): their layers are defined by the context field, and their group has a row when the project holds a source
 ## of that kind.
-const GROUP_ORDER: Array[String] = ["track", "objects", "terrain", "imagery", "basemap", "buildings", "vegetation", "water"]
+const GROUP_ORDER: Array[String] = ["track", "junctions", "objects", "terrain", "imagery", "basemap", "buildings", "vegetation", "water"]
+## The placed junctions (T-188): the Junctions addon defines the group's layer and hands the panel one row per junction
+## ([method set_junction_rows]). A flagged junction's row has the warning icon, and its tooltip gives the reason.
+const JUNCTIONS_GROUP := "junctions"
+const ROW_JUNCTION := &"junction"
+const ICON_WARNING := "junction_warning"
 ## The placed objects (T-193): the Library addon defines the group's layer and one layer per kind, `objects.<kind>`, each a row under it.
 const OBJECTS_GROUP := "objects"
 const OBJECT_KIND_PREFIX := "objects."
@@ -60,6 +65,8 @@ static func layer_title(layer_id: String, name: String) -> String:
 			return TranslationServer.translate("Water")
 		OBJECTS_GROUP:
 			return TranslationServer.translate("Objects")
+		JUNCTIONS_GROUP:
+			return TranslationServer.translate("Junctions")
 	if layer_id.begins_with(OBJECT_KIND_PREFIX):
 		return String(object_kind_titles().get(layer_id.trim_prefix(OBJECT_KIND_PREFIX), name))
 	return name
@@ -150,6 +157,8 @@ var _status_text := ""
 var _last_error := ""
 ## Whether a rebuild is already queued for the end of this frame (see [method _queue_rebuild]).
 var _rebuild_queued := false
+## The junctions' rows (T-188): `{id, text, flagged, tooltip}` each, in the order the Junctions addon gives them.
+var _junction_rows: Array[Dictionary] = []
 ## Test seam: how long a shown change may wait for its listing, in seconds.
 var pending_timeout_s := PENDING_TIMEOUT_S
 
@@ -354,6 +363,8 @@ func select_row(item: TreeItem) -> void:
 			Session.selection().select(SelectionState.KIND_ALIGNMENT, row_id)
 		ROW_SOURCE:
 			Session.selection().select(SelectionState.KIND_SOURCE, row_id)
+		ROW_JUNCTION:
+			Session.selection().select(SelectionState.KIND_JUNCTION, row_id)
 		_:
 			Session.selection().clear()
 
@@ -727,6 +738,10 @@ func _add_group(root: TreeItem, layer: Dictionary, alignments: Array[Dictionary]
 		for index in alignments.size():
 			_add_alignment(group, alignments[index], index, not shown)
 		return
+	if group_id == JUNCTIONS_GROUP:
+		for junction_row: Dictionary in _junction_rows:
+			_add_junction(group, junction_row, not shown)
+		return
 	if group_id == OBJECTS_GROUP:
 		for kind_layer: Dictionary in Session.layers().layers():
 			if String(kind_layer.get("layer_id", "")).begins_with(OBJECT_KIND_PREFIX):
@@ -747,6 +762,34 @@ func _add_kind_layer(group: TreeItem, layer: Dictionary, group_hidden: bool) -> 
 	item.set_selectable(0, true)
 	_add_eye(item, shown, false)
 	if group_hidden or not shown:
+		item.set_custom_color(0, _colour(&"dimmed"))
+
+
+## The junctions' rows (T-188): each `{id, text, flagged, tooltip}`. The panel draws them under the Junctions group.
+func set_junction_rows(rows: Array[Dictionary]) -> void:
+	_junction_rows = rows.duplicate(true)
+	_queue_rebuild()
+
+
+func junction_rows() -> Array[Dictionary]:
+	return _junction_rows.duplicate(true)
+
+
+## One placed junction under the Junctions group (T-188): a click selects it; a flagged one has the warning icon and colour, and its
+## tooltip says why.
+func _add_junction(group: TreeItem, junction_row: Dictionary, group_hidden: bool) -> void:
+	var item := _tree.create_item(group)
+	item.set_text(0, String(junction_row.get("text", "")))
+	item.set_metadata(0, {"kind": ROW_JUNCTION, "id": String(junction_row.get("id", ""))})
+	item.set_selectable(0, true)
+	item.set_tooltip_text(0, String(junction_row.get("tooltip", "")))
+	if bool(junction_row.get("flagged", false)):
+		var icon := Ribbon.load_icon(ICON_WARNING)
+		if icon != null:
+			item.set_icon(0, _tinted(icon, _colour(&"warning")))
+			item.set_icon_max_width(0, 16)
+		item.set_custom_color(0, _colour(&"warning"))
+	elif group_hidden:
 		item.set_custom_color(0, _colour(&"dimmed"))
 
 
@@ -953,6 +996,8 @@ func _sync_selection_highlight() -> void:
 		target = row(ROW_ALIGNMENT, selection.id())
 	elif selection.kind() == SelectionState.KIND_SOURCE:
 		target = row(ROW_SOURCE, selection.id())
+	elif selection.kind() == SelectionState.KIND_JUNCTION:
+		target = row(ROW_JUNCTION, selection.id())
 	elif not _chosen_row.is_empty():
 		target = row(StringName(_chosen_row.get("kind", &"")), String(_chosen_row.get("id", "")))
 	# Tree.set_selected emits item_selected, which is for the user's choice (T-162): this change is the panel's own.

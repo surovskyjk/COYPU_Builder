@@ -20,6 +20,8 @@ extends RefCounted
 ##
 ## The library's favourites (T-193) are in `[library]`: the SHA-256 of each favourite catalogue entry, at most
 ## [constant FAVOURITES_MAX], in the order they were marked.
+##
+## The junction family the Junctions tab's picker chose last (T-188) is in `[junctions]`, by its SHA-256.
 
 const DEFAULT_PATH := "user://settings.cfg"
 const SECTION := "interface"
@@ -42,6 +44,7 @@ const DIAGNOSTIC_LIMIT_KEYS: Array[String] = ["cant_mm", "min_radius_m", "gradie
 ## user enters is kept here, in the user's own file, never in a project. [constant OVERPASS_MAX_CHARS] is the backend's limit.
 const OVERPASS_SECTION := "overpass"
 const LIBRARY_SECTION := "library"
+const JUNCTIONS_SECTION := "junctions"
 const FAVOURITES_MAX := 256
 const _FAVOURITE_KEY_PREFIX := "favourite_"
 const OVERPASS_DEFAULT_ENDPOINT := "https://overpass-api.de/api/interpreter"
@@ -67,6 +70,7 @@ var _recent := PackedStringArray()
 var _limits := default_diagnostics_limits()  # T-144 C: mode -> {cant_mm, min_radius_m, gradient_permille}
 var _overpass_endpoint := OVERPASS_DEFAULT_ENDPOINT  # T-154 C: the Overpass server the OSM provider queries
 var _favourites := PackedStringArray()  # T-193: the library's favourite entries, by SHA-256
+var _junction_family := ""  # T-188: the junction family chosen last, by SHA-256
 
 
 ## The Diagnostics limits every mode starts with (T-144 C, the user's values of 2026-12-03). A user's saved values still win.
@@ -375,6 +379,20 @@ static func is_favourite_key(key: String) -> bool:
 	return true
 
 
+## The junction family the picker chose last, by its SHA-256 (T-188), or "".
+func junction_family() -> String:
+	return _junction_family
+
+
+## Keeps the junction family the picker chose, by its SHA-256 (T-188). A key that is not a SHA-256 is ignored; emits [signal changed]
+## only on a real change. The caller saves.
+func set_junction_family(key: String) -> void:
+	if not is_favourite_key(key) or key == _junction_family:
+		return
+	_junction_family = key
+	changed.emit()
+
+
 ## Writes the file. False when memory-only or when the write fails (the caller may carry on: a preference
 ## that cannot be stored is not worth interrupting the user for).
 func save() -> bool:
@@ -399,6 +417,8 @@ func save() -> bool:
 	config.set_value(OVERPASS_SECTION, "endpoint", _overpass_endpoint)
 	for index in _favourites.size():
 		config.set_value(LIBRARY_SECTION, "%s%d" % [_FAVOURITE_KEY_PREFIX, index], _favourites[index])
+	if not _junction_family.is_empty():
+		config.set_value(JUNCTIONS_SECTION, "family", _junction_family)
 	var err := config.save(_path)
 	if err != OK:
 		push_warning("UserSettings: could not write %s (%s)" % [_path, error_string(err)])
@@ -441,6 +461,10 @@ func _load() -> void:
 			continue
 		if section == LIBRARY_SECTION:
 			_load_library(key, value)
+			continue
+		if section == JUNCTIONS_SECTION:
+			if key == "family" and is_favourite_key(_unquoted(value)):
+				_junction_family = _unquoted(value)
 			continue
 		if section != SECTION:
 			continue

@@ -146,6 +146,8 @@ func test_ribbon_holds_only_commands_that_exist() -> void:
 		Ribbon.CMD_CAMERA_CAB, Ribbon.CMD_VIEW_MODE, Ribbon.CMD_SOURCE_BOUNDARIES, Ribbon.CMD_SETTINGS,
 		Ribbon.CMD_LIBRARY, Ribbon.CMD_PLACE, Ribbon.CMD_ARRAY, Ribbon.CMD_SCATTER, Ribbon.CMD_IMPORT_MODEL,
 		Ribbon.CMD_SNAP_TRACK, Ribbon.CMD_SNAP_HEIGHT, Ribbon.CMD_SNAP_ATTACH,
+		Ribbon.CMD_JUNCTION_IMPORT_FAMILY, Ribbon.CMD_JUNCTION_TURNOUT, Ribbon.CMD_JUNCTION_CROSSOVER, Ribbon.CMD_JUNCTION_SCISSORS,
+		Ribbon.CMD_JUNCTION_DIAMOND, Ribbon.CMD_JUNCTION_SLIP, Ribbon.CMD_TOPOLOGY_VALIDATE,
 	])
 	for id in ids:
 		var command_button := ribbon.button(id)

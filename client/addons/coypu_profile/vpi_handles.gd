@@ -25,6 +25,7 @@ const READOUT_MAX_LINES := 2
 
 const _COLOURS := {
 	"handle": Color(0.95, 0.75, 0.15),
+	"handle_locked": Color(0.55, 0.68, 0.85),
 	"handle_selected": Color(0.98, 0.45, 0.1),
 	"tangent": Color(0.2, 0.22, 0.28, 0.85),
 	"ghost": Color(0.1, 0.55, 0.95),
@@ -51,6 +52,7 @@ var _reference: Dictionary = {}
 var _commit_started_usec := -1
 var _last_commit_ms := -1.0
 var _waiting_commit := false
+var _lock_reason := ""  # a junction leg's VPIs are locked with this sentence (T-188)
 
 
 func _init() -> void:
@@ -287,6 +289,10 @@ func handle_input(event: InputEvent) -> bool:
 func press(at: Vector2, alt: bool, ctrl: bool) -> bool:
 	if _tool.is_active():
 		return true
+	# A junction's leg (T-188): its VPIs are the junction's, so a press starts no edit and sends nothing; the status line says why.
+	if is_locked() and (pick(at) >= 0 or (ctrl and pick_tangent(at) >= 0)):
+		edit_refused.emit(_lock_reason)
+		return true
 	var index := pick(at)
 	if index >= 0:
 		select(index)
@@ -384,12 +390,27 @@ func insert_on_tangent(tangent: int, station: float) -> IpcEnvelope:
 
 ## Coroutine. Deletes the selected VPI when it is an inner one. Returns the reply, or null when nothing was sent.
 func delete_selected() -> IpcEnvelope:
-	if _selected < 0 or _selected >= vpi_count() or is_end_vpi(_selected) or _tool.is_active():
+	if _selected < 0 or _selected >= vpi_count() or is_end_vpi(_selected) or _tool.is_active() or is_locked():
 		return null
 	var index := _selected
 	_selected = -1
 	vpi_selected.emit(-1)
 	return await _send_edit({"kind": "delete_vpi", "index": index})
+
+
+## Locks the VPI handles with `reason`, the sentence of their tooltip, or unlocks them with "" (T-188: a junction's generated leg).
+func set_locked(reason: String) -> void:
+	_lock_reason = reason
+	tooltip_text = reason
+	queue_redraw()
+
+
+func is_locked() -> bool:
+	return not _lock_reason.is_empty()
+
+
+func lock_reason() -> String:
+	return _lock_reason
 
 
 func _send_edit(edit: Dictionary) -> IpcEnvelope:
@@ -523,6 +544,8 @@ func _draw() -> void:
 		if not plot.grow(HANDLE_RADIUS_PX).has_point(at):
 			continue
 		var colour := _colour("handle_selected") if index == _selected else _colour("handle")
+		if is_locked():
+			colour = _colour("handle_locked")
 		var r := HANDLE_RADIUS_PX + (1.5 if index == _hover else 0.0)
 		draw_circle(at, r, colour, true, -1.0, true)
 		draw_circle(at, r, _colour("readout"), false, 1.0, true)

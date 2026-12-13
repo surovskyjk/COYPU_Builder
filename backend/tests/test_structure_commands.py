@@ -218,14 +218,25 @@ async def test_deleting_its_design_flags_a_structure_and_an_undo_brings_both_bac
 def test_the_follow_hook_runs_in_every_design_command_that_reports_spans():
     import inspect
 
-    from coypu_server import design_commands, design_start
+    from coypu_server import design_commands, design_start, junction_commands
 
-    # Integration 8: the hooks run in one place, `design_commands.follow_changes` (integration 7's order):
-    # the junctions are solved again, then the placed objects follow every span, then the structures.
-    hooks = inspect.getsource(design_commands.follow_changes)
-    propagate = hooks.index("junction_follow().propagate")
+    # Integration 8: the hooks run in one place (integration 7's order): `follow_changes` solves the junctions
+    # again, then `follow_solved` makes the placed objects follow every span, reruns the signals, then the
+    # structures follow. The junction commands solve their junctions, then call the same `follow_solved`.
+    changes = inspect.getsource(design_commands.follow_changes)
+    assert changes.index("junction_follow().propagate") < changes.index("follow_solved(")
+    hooks = inspect.getsource(design_commands.follow_solved)
     placement = hooks.index("placement_commands.follow_spans")
-    assert propagate < placement < hooks.index("structure_commands.follow_spans")
+    assert placement < hooks.index("rerun_signals") < hooks.index("structure_commands.follow_spans")
+    followed = inspect.getsource(junction_commands._followed)
+    assert followed.index("junction_follow.propagate") < followed.index("design_commands.follow_solved(")
+    for function in (
+        junction_commands._junction_place,
+        junction_commands._junction_set,
+        junction_commands._junction_delete,
+    ):
+        source = inspect.getsource(function)
+        assert "_followed" in source and "_with_spans(reply, applied, corridor)" in source
     store = inspect.getsource(design_commands.store_and_follow)
     assert store.index("store_updates") < store.index("follow_changes(")  # after the designs are stored
     spacing = inspect.getsource(design_commands._design_set_spacing_rule)

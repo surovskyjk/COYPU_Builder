@@ -120,6 +120,12 @@ flagged `structure.station_outside` and kept; a change that puts it back on the 
 a design flags its structures `structure.alignment_missing`, in the same change. A flagged structure is neither
 drawn nor applied to the earthworks.
 
+The junction commands (`junction.place`, `junction.set`, `junction.delete`) run the same follow after they
+solve their junctions (integration 8). A regenerated leg and a carried continuation each change as one span
+over their whole length, so a structure on a leg that a new family shortens moves in proportion and stays on
+the leg. A leg dropped with its junction flags its structures `structure.alignment_missing`. The replies carry
+`spans` and the live checks, as a design edit's do.
+
 ## Profile and bands (contract 5)
 
 - `alignment.ground_profile` returns `structures`: for each structure on the design, its kind, name, range and

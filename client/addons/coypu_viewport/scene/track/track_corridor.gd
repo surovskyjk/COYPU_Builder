@@ -261,6 +261,8 @@ func _build_chunk_group(envelope: IpcEnvelope, table: AlignmentTable, chunks: Ar
 		var normals: PackedVector3Array = envelope.blobs.get("normals_%s" % suffix, PackedVector3Array())
 		var uvs := _decode_uvs(envelope.blobs.get("uvs_%s" % suffix, PackedFloat32Array()))
 		var indices: PackedInt32Array = envelope.blobs.get("indices_%s" % suffix, PackedInt32Array())
+		if vertices.is_empty() or indices.is_empty():
+			continue  # T-188: a junction's leg can lie wholly inside the junction's excluded range, so a surface can be empty
 
 		var mesh_chunk := TrackChunk.build(info, vertices, normals, uvs, indices, TrackMaterials.for_surface(surface))
 		wrapper.add_child(mesh_chunk)
@@ -273,7 +275,8 @@ func _build_chunk_group(envelope: IpcEnvelope, table: AlignmentTable, chunks: Ar
 
 	var sleeper_field := SleeperField.new()
 	sleeper_field.name = "Sleepers"
-	sleeper_field.populate(table, station_start, station_end, SLEEPER_SPACING_M, tile_origin)
+	# The junctions' extents carry no sleepers (T-188): the backend leaves the rails out there, and the junction's bearers stand in.
+	sleeper_field.populate(table, station_start, station_end, SLEEPER_SPACING_M, tile_origin, envelope.result.get("excluded", []))
 	wrapper.add_child(sleeper_field)
 
 	_wrappers.append(wrapper)

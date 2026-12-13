@@ -86,6 +86,14 @@ func show_lines(title: String, lines: PackedStringArray, keep_chainage: bool = t
 	visible = true
 
 
+## Shows `sentences` under the lines already shown (T-188): warnings with the amber mark, or a refusal in red when `refused`.
+func show_issues(sentences: PackedStringArray, refused: bool) -> void:
+	var issues: Array = []
+	for sentence in sentences:
+		issues.append({"sentence": sentence, "severity": "error" if refused else "warning"})
+	_show_issues(issues, not refused)
+
+
 func hide_card() -> void:
 	visible = false
 

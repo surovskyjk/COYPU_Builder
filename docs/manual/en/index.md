@@ -72,6 +72,8 @@ COYPU. It does not change those files. Its own project file is `.coypub` (see
     earthworks, the profile and the bands, how structures follow a design edit
 20. [Systems by rule](20-systems.md) — the Systems group, placing catenary, a platform, trolleybus wires or a
     level crossing by rule, its ghost, the swept platform, the rule's section in the Inspector
+21. [Junctions](21-junctions.md) — junction families and importing them, placing turnouts, crossovers,
+    diamonds and slips, the Inspector, flagged junctions, the plan view's symbols, validating the topology
 
 ---
 

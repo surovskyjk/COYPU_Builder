@@ -19,8 +19,8 @@ from coypu_design.junctions import FamilyError, JunctionInfeasible, JunctionPlac
 from coypu_document.recorder import DEFINITION, ENTITY, RowKey
 from coypu_protocol import messages as wire
 from coypu_protocol.messages import ErrorCode
-from coypu_server import junction_core, junction_follow, placement_commands
-from coypu_server.commands import SPANS_KEY, CommandOutcome, command
+from coypu_server import design_commands, junction_core, junction_follow, placement_commands
+from coypu_server.commands import CORRIDOR_SPANS_KEY, SPANS_KEY, CommandOutcome, SpanChange, command
 from coypu_server.junction_core import FamilyEntry, Solved
 from coypu_server.session import ProjectState, Session
 
@@ -75,19 +75,28 @@ def solved_or_refused(
         raise junction_core.refusal_of(exc) from None
 
 
-def _reply_spans(applied: junction_follow.Applied) -> tuple:
-    return tuple(applied.spans)
+def _followed(
+    project: ProjectState, applied: junction_follow.Applied, modes: set[str] | None = None
+) -> tuple[set[RowKey], tuple[SpanChange, ...]]:
+    """The junctions downstream of the legs and designs the command moved, solved again; then what follows
+    every span, as a design command runs it (`design_commands.follow_solved`): the placed objects and the
+    generators, the signals generators of the changed junctions' modes (T-197), and the structures (T-195).
+    `modes` stands in for the modes of a junction the command deleted. Returns the row groups and the ranges
+    whose corridor sections the structures changed."""
+    applied.add(junction_follow.propagate(project, applied.spans))
+    if modes is None:
+        rules = placement_commands.rule_generators()
+        modes = rules.junction_modes(project, (identity for _group, identity in applied.keys))
+    keys, corridor = design_commands.follow_solved(project, tuple(applied.spans), modes)
+    return applied.keys | keys, corridor
 
 
-def _followed(project: ProjectState, applied: junction_follow.Applied) -> set[RowKey]:
-    """The objects on the legs and designs the command moved, and the junctions downstream of them; then the
-    signals generators of the changed junctions' modes (T-197), which read the network."""
-    downstream = junction_follow.propagate(project, applied.spans)
-    applied.add(downstream)
-    keys = applied.keys | placement_commands.follow_spans(project, applied.spans)
-    rules = placement_commands.rule_generators()
-    modes = rules.junction_modes(project, (identity for _group, identity in applied.keys))
-    return keys | rules.rerun_signals(project, modes, ran=(span.alignment_id for span in applied.spans))
+def _with_spans(reply: msgspec.Struct, applied: junction_follow.Applied, corridor: tuple) -> dict:
+    """A junction command's reply as a design command's: the spans it moved, which `commands.run` moves into
+    `document.changed`, and the corridor ranges the structures changed, which it adds to the next builds."""
+    spans = tuple(applied.spans)
+    wired = msgspec.structs.replace(reply, spans=tuple(design_commands.span_dto_of(span) for span in spans))
+    return msgspec.to_builtins(wired) | {SPANS_KEY: spans, CORRIDOR_SPANS_KEY: corridor}
 
 
 # --- junction.family_import -------------------------------------------------------------------------------
@@ -129,7 +138,8 @@ def _junction_place(session: Session, project: ProjectState, req: wire.JunctionP
     junction_follow.check_acyclic(project, row.id, row, probe)
     keys = keep_families(project, family, solved.turnout)
     record, applied, _moved = junction_follow.write_solved(project, row, None, solved)
-    keys |= _followed(project, applied)
+    followed, corridor = _followed(project, applied)
+    keys |= followed
     reply = wire.JunctionPlaceResult(
         junction_id=row.id,
         revision=project.revision,
@@ -140,7 +150,7 @@ def _junction_place(session: Session, project: ProjectState, req: wire.JunctionP
         warning_refs=tuple(applied.warnings),
         station=float(record.placement.station),
     )
-    return msgspec.to_builtins(reply) | {SPANS_KEY: _reply_spans(applied)}, frozenset(keys)
+    return _with_spans(reply, applied, corridor), frozenset(keys)
 
 
 # --- junction.set -----------------------------------------------------------------------------------------
@@ -171,7 +181,8 @@ def _junction_set(session: Session, project: ProjectState, req: wire.JunctionSet
     solved = solved_or_refused(project, family, placement, junction_id=row.id)
     keys = keep_families(project, family, solved.turnout)
     new_record, applied, moved = junction_follow.write_solved(project, row, record, solved)
-    keys |= _followed_with_legs(project, applied, moved)
+    followed, corridor = _followed_with_legs(project, applied, moved)
+    keys |= followed
     reply = wire.JunctionSetResult(
         junction_id=row.id,
         revision=project.revision,
@@ -180,10 +191,12 @@ def _junction_set(session: Session, project: ProjectState, req: wire.JunctionSet
         warnings=tuple(ref.message for ref in applied.warnings),
         warning_refs=tuple(applied.warnings),
     )
-    return msgspec.to_builtins(reply) | {SPANS_KEY: _reply_spans(applied)}, frozenset(keys)
+    return _with_spans(reply, applied, corridor), frozenset(keys)
 
 
-def _followed_with_legs(project: ProjectState, applied: junction_follow.Applied, moved) -> set[RowKey]:
+def _followed_with_legs(
+    project: ProjectState, applied: junction_follow.Applied, moved
+) -> tuple[set[RowKey], tuple[SpanChange, ...]]:
     """After a junction's own legs moved: the designs continuing from them, then everything downstream."""
     for leg_id, (before, after) in sorted(moved.items()):
         for entry in junction_follow.continuations_of(project, leg_id):
@@ -214,7 +227,8 @@ def _junction_delete(
         deleted.append(leg_id)
     project.design.pop(row.id, None)
     applied.keys.add((ENTITY, row.id))
-    applied.keys |= rules.rerun_signals(project, modes)  # T-197: the network lost the junction's nodes
+    # T-197: the network lost the junction's nodes, so the signals of its mode run again
+    keys, corridor = _followed(project, applied, modes)
     reply = wire.JunctionDeleteResult(
         junction_id=row.id,
         revision=project.revision,
@@ -223,4 +237,4 @@ def _junction_delete(
         warnings=tuple(ref.message for ref in applied.warnings),
         warning_refs=tuple(applied.warnings),
     )
-    return msgspec.to_builtins(reply), frozenset(applied.keys)
+    return _with_spans(reply, applied, corridor), frozenset(keys)

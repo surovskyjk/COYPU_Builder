@@ -18,10 +18,18 @@ from pathlib import Path
 
 import numpy as np
 
+from coypu_design.placement import follow
 from coypu_document import junction_rows
-from coypu_server import junction_core, junction_follow
+from coypu_server import commands, junction_core, junction_follow
 from coypu_server.session import Session
-from fixtures.synthetic.junctions import kralupy_tracks, place, point_on, save_dump, station_end
+from fixtures.synthetic.junctions import (
+    STRAIGHT_STATION,
+    kralupy_tracks,
+    place,
+    point_on,
+    save_dump,
+    station_end,
+)
 from fixtures.synthetic.placement import call, kralupy, ok, refused
 
 TURNOUT = "heavy_rail_turnout_r500_1in12"
@@ -273,3 +281,103 @@ async def test_one_undo_of_a_placement_restores_the_file_and_the_ghost_answers_a
         {"family": TURNOUT, "placement": {"main": design, "station": 3000.0}, "seq": 1},
     )
     assert reply["feasible"]
+
+
+# --- integration 8: the junction commands run the design commands' follow ---------------------------------
+
+
+WALL = "retaining_wall_l"
+SHORT_TURNOUT = "heavy_rail_turnout_r300_1in9"
+
+
+def _raw_replies(monkeypatch, method: str) -> list[dict]:
+    """The replies of `method` as its executor returns them, before `commands.run` takes its keys out."""
+    replies: list[dict] = []
+    run = commands.run
+
+    def recording(session, project, cmd, req, raw, snapshot):
+        if cmd.name == method:
+            execute = cmd.execute
+
+            def recorded(session_, project_, req_):
+                result, keys = execute(session_, project_, req_)
+                replies.append(dict(result))
+                return result, keys
+
+            cmd = replace(cmd, execute=recorded)
+        return run(session, project, cmd, req, raw, snapshot)
+
+    monkeypatch.setattr(commands, "run", recording)
+    return replies
+
+
+async def _structure_on(session: Session, design_id: str) -> tuple[float, float, tuple]:
+    (found,) = [
+        s for s in (await ok(session, "structure.list"))["structures"] if s["alignment_id"] == design_id
+    ]
+    return found["s_from"], found["s_to"], tuple(found["flags"])
+
+
+async def test_a_wall_on_a_carried_siding_follows_its_span_and_the_reply_carries_both_span_keys(
+    tmp_path, monkeypatch
+):
+    """`junction.set` moves the turnout, so the siding continuing from its leg is carried: the wall on the
+    siding follows the siding's span as after a design edit (here the siding moves whole, so its stations
+    stay), and the reply carries the spans and the corridor ranges as `design.edit`'s does, with `spans` and
+    the live checks on the wire."""
+    session, design = await kralupy(tmp_path / "k.coypub")
+    placed = await place(session, SHORT_TURNOUT, design, 3000.0, hand="left")
+    leg_id = placed["legs"]["diverging"]
+    siding = (await ok(session, "design.create", _siding(session, leg_id)))["design_id"]
+    await ok(
+        session, "structure.place", {"alignment_id": siding, "s_from": 150.0, "s_to": 190.0, "family": WALL}
+    )
+    raw = _raw_replies(monkeypatch, "junction.set")
+    reply = await ok(session, "junction.set", {"id": placed["junction_id"], "station": 3040.0})
+    (executed,) = raw
+    assert commands.SPANS_KEY in executed and commands.CORRIDOR_SPANS_KEY in executed
+    (span,) = [change for change in executed[commands.SPANS_KEY] if change.alignment_id == siding]
+    assert [wire["alignment_id"] for wire in reply["spans"]] == [
+        change.alignment_id for change in executed[commands.SPANS_KEY]
+    ]
+    assert "checks" in reply
+    moved = follow.Span(siding, span.before, span.delta)
+    s_from, s_to, flags = await _structure_on(session, siding)
+    assert abs(s_from - follow.remap(150.0, moved)) <= 1e-9 and abs(s_to - follow.remap(190.0, moved)) <= 1e-9
+    assert flags == ()
+
+
+async def test_a_family_change_that_shortens_a_leg_carries_the_wall_on_it_through_the_legs_span(
+    tmp_path, monkeypatch
+):
+    """The phase 1 edge case: `junction.set` to a shorter family regenerates the leg 17.8 m shorter. A wall
+    near the old leg's end no longer stays past the new end: it follows the leg's span, the whole leg remapped
+    over its new length (`junction_follow._span`), as a structure follows a design edit, so it lands inside
+    the leg unflagged, and its new range reaches the next corridor build. Undo restores the file."""
+    path = tmp_path / "k.coypub"
+    session, design = await kralupy(path)
+    placed = await place(session, TURNOUT, design, STRAIGHT_STATION)
+    leg_id = placed["legs"]["diverging"]
+    end = station_end(session, leg_id)
+    await ok(
+        session,
+        "structure.place",
+        {"alignment_id": leg_id, "s_from": end - 12.0, "s_to": end - 2.0, "family": WALL},
+    )
+    before = await save_dump(session, path)
+    raw = _raw_replies(monkeypatch, "junction.set")
+    reply = await ok(session, "junction.set", {"id": placed["junction_id"], "family": SHORT_TURNOUT})
+    assert reply["legs"]["diverging"] == leg_id
+    new_end = station_end(session, leg_id)
+    assert new_end < end - 2.0 - 10.0  # the old range lies past the new end
+    (executed,) = raw
+    (span,) = [change for change in executed[commands.SPANS_KEY] if change.alignment_id == leg_id]
+    moved = follow.Span(leg_id, span.before, span.delta)
+    s_from, s_to, flags = await _structure_on(session, leg_id)
+    assert abs(s_from - follow.remap(end - 12.0, moved)) <= 1e-9
+    assert abs(s_to - follow.remap(end - 2.0, moved)) <= 1e-9
+    assert 0.0 < s_from < s_to <= new_end and flags == ()
+    corridor = [(change.alignment_id, change.after) for change in executed[commands.CORRIDOR_SPANS_KEY]]
+    assert corridor == [(leg_id, (s_from, s_to))]
+    await ok(session, "history.undo")
+    assert await save_dump(session, path) == before

@@ -222,6 +222,8 @@ func _capture_all() -> void:
 		await _capture_systems()
 	if _scenario.has_assembly_editor():
 		await _capture_assembly_editor()
+	if _scenario.has_junction_place():
+		await _capture_junction_place()
 	if _scenario.has_perf() and not perf_first:
 		await _record_perf(_scenario.perf, _main.playback())
 
@@ -2361,6 +2363,189 @@ func _capture_systems() -> void:
 		await _frames(20)
 		await _shot_png("systems_dialog_%s" % preset, "systems")
 		systems.dialog().hide()
+
+
+## T-188: the junction pictures (see [method CaptureScenario._read_junction_place]). The tools are driven by pointer and key events
+## through the app's own input, on a design derived from the longest import and a parallel track to its left.
+func _capture_junction_place() -> void:
+	var block: Dictionary = _scenario.junction_place
+	var junctions: JunctionEditor = _main.junction_editor()
+	var design_id := await _derive_longest_import(_main.alignment_editor())
+	if design_id.is_empty():
+		_errors.append("junction_place: no imported alignment could be derived into a design")
+		return
+	var parallel := await Backend.request("design.add_parallel",
+		{"reference_id": design_id, "side": 1, "rule": {"d": float(block["spacing_m"])}, "name": "Parallel"})
+	if parallel.type != "res":
+		_errors.append("junction_place: the parallel track could not be added: %s" % str(parallel.error))
+		return
+	Session.selection().clear()
+	_shell.set_chrome_visible(true)
+	var table := await Session.fetch_alignment_table(design_id)
+	if table == null or table.row_count() < 2:
+		_errors.append("junction_place: the design has no frame table")
+		return
+	await junctions.refresh()
+	for preset: String in block["presets"]:
+		if not await _junctions_in_preset(preset, junctions, design_id, table, block):
+			return
+	Session.selection().clear()
+
+
+## Coroutine. One preset's junction pictures; every change is undone at the end. False when a step failed (the error is recorded).
+func _junctions_in_preset(preset: String, junctions: JunctionEditor, design_id: String, table: AlignmentTable, block: Dictionary) -> bool:
+	_shell.apply_preset(StringName(preset))
+	_shell.ribbon().set_active_tab(Ribbon.TAB_JUNCTIONS)
+	var camera_manager: CameraManager = _main.camera_manager()
+	camera_manager.set_mode(CameraManager.Mode.ORBIT)
+	var rig := camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
+	var station := float(block["station_m"])
+	var undo := 0
+	# The turnout tool's ghost and card, 1 m left of the design at the station.
+	camera_manager.fly_to(table.position_at(station))
+	rig.set_view(_DRAG_VIEW_YAW, 0.75, 70.0)
+	var camera := camera_manager.active_camera()
+	if not await _await_still_camera(camera):
+		_errors.append("junction_place %s: the camera did not come to rest" % preset)
+		return false
+	junctions.picker().choose(_family_sha(junctions, "heavy_rail_turnout_r300_1in9"))
+	await junctions.start_tool(JunctionTool.TOOL_TURNOUT)
+	var at := _view_point(camera, _beside_station(table, station, 1.0))
+	_move_pointer_free(at, at)
+	await _wait_until(func() -> bool: return junctions.tool().in_flight() == 0 and not junctions.tool().last_reply().is_empty(), 10.0)
+	await _frames(20)
+	var reply := junctions.tool().last_reply()
+	await _shot_png("junction_%s_turnout_ghost" % preset, "junction_place")
+	_record_check("junction_ghost", "junction_%s_turnout_ghost" % preset, bool(reply.get("feasible", false)) and junctions.card().visible,
+		{"points": junctions.ghost().drawn_points().size(), "card": "\n".join(junctions.readout_lines()), "hand": junctions.tool().hand()})
+	# The click places it; it is drawn, selected, with its Inspector section.
+	var commit_before := junctions.last_commit_ms()
+	_send_button(MOUSE_BUTTON_LEFT, true, at)
+	_send_button(MOUSE_BUTTON_LEFT, false, at)
+	await _wait_until(func() -> bool: return junctions.last_commit_ms() != commit_before, 30.0)
+	await _wait_until(func() -> bool: return junctions.section() != null and is_instance_valid(junctions.section()), 5.0)
+	undo += 1
+	await _frames(30)
+	await _shot_png("junction_%s_turnout_placed" % preset, "junction_place")
+	_record_check("junction_commit", "junction_%s_turnout_placed" % preset, junctions.last_commit_ms() != commit_before,
+		{"commit_ms": junctions.last_commit_ms(), "junctions": junctions.layer().junctions().size(), "inspector": junctions.section() != null})
+	# The crossover tool: the first click fixes the design at a station behind the turnout, the pointer then rests on the parallel track.
+	var crossover_station := station - 150.0
+	camera_manager.fly_to(table.position_at(crossover_station))
+	rig.set_view(_DRAG_VIEW_YAW, 0.75, 70.0)
+	await _await_still_camera(camera)
+	junctions.picker().choose(_family_sha(junctions, "heavy_rail_crossover_r300_1in9"))
+	await junctions.start_tool(JunctionTool.TOOL_CROSSOVER)
+	var main_at := _view_point(camera, _beside_station(table, crossover_station, 1.0))
+	_move_pointer_free(main_at, at)
+	await _frames(5)
+	_send_button(MOUSE_BUTTON_LEFT, true, main_at)
+	_send_button(MOUSE_BUTTON_LEFT, false, main_at)
+	await _frames(2)
+	var second_at := _view_point(camera, _beside_station(table, crossover_station + 20.0, float(block["spacing_m"])))
+	_move_pointer_free(second_at, main_at)
+	await _wait_until(func() -> bool: return junctions.tool().in_flight() == 0 and not junctions.tool().last_reply().is_empty(), 15.0)
+	await _frames(20)
+	await _shot_png("junction_%s_crossover_ghost" % preset, "junction_place")
+	_record_check("junction_crossover_ghost", "junction_%s_crossover_ghost" % preset,
+		bool(junctions.tool().last_reply().get("feasible", false)), {"card": "\n".join(junctions.readout_lines())})
+	_send_key(KEY_ESCAPE)
+	await _frames(2)
+	# The plan view: the turnout's symbol, name and station.
+	camera_manager.fly_to(table.position_at(station))
+	camera_manager.set_mode(CameraManager.Mode.PLAN)
+	var plan: PlanViewMode = _main.plan_view()
+	plan.set_view_size(250.0)
+	plan.take_focus(table.position_at(station))
+	await _frames(_PLAN_SETTLE_FRAMES)
+	await _shot_png("junction_%s_plan" % preset, "junction_place")
+	_record_check("junction_plan", "junction_%s_plan" % preset, not junctions.plan_marks().drawn_symbols().is_empty(),
+		{"symbols": junctions.plan_marks().drawn_symbols().size(), "labels": junctions.plan_marks().drawn_label_texts()})
+	camera_manager.set_mode(CameraManager.Mode.ORBIT)
+	# A turnout the main track's edit flags: its marker, the Layers warning, the Inspector's reason, then the topology dialog.
+	var flag_station := float(block["flag_station_m"])
+	camera_manager.fly_to(table.position_at(flag_station))
+	rig.set_view(_DRAG_VIEW_YAW, 0.75, 90.0)
+	await _await_still_camera(camera)
+	junctions.picker().choose(_family_sha(junctions, "heavy_rail_turnout_r500_1in12"))
+	await junctions.start_tool(JunctionTool.TOOL_TURNOUT)
+	var flag_at := _view_point(camera, _beside_station(table, flag_station, 1.0))
+	_move_pointer_free(flag_at, second_at)
+	await _wait_until(func() -> bool: return junctions.tool().in_flight() == 0 and not junctions.tool().last_reply().is_empty(), 10.0)
+	commit_before = junctions.last_commit_ms()
+	_send_button(MOUSE_BUTTON_LEFT, true, flag_at)
+	_send_button(MOUSE_BUTTON_LEFT, false, flag_at)
+	await _wait_until(func() -> bool: return junctions.last_commit_ms() != commit_before, 30.0)
+	undo += 1
+	var flagged_id := Session.selection().id()
+	var design := await Backend.request("design.get", {"design_id": design_id})
+	var pis: Array = design.result.get("pis", [])
+	var index := int(block["flag_pi"])
+	var entry: Variant = (pis[index] as Dictionary).get("entry") if index < pis.size() else null
+	var kind := String((entry as Dictionary).get("kind", "clothoid")) if entry is Dictionary else "clothoid"
+	var edited := await Backend.request("design.edit", {"design_id": design_id,
+		"edit": {"kind": "set_transition", "index": index, "entry": {"kind": kind, "length": float(block["flag_transition_m"])}}})
+	if edited.type == "res":
+		undo += 1
+	await _wait_until(func() -> bool: return junctions.layer().is_flagged(flagged_id), 30.0)
+	Session.selection().clear()
+	Session.selection().select(SelectionState.KIND_JUNCTION, flagged_id)
+	await _wait_until(func() -> bool: return junctions.section() != null and is_instance_valid(junctions.section()), 5.0)
+	await _frames(30)
+	var rows := _shell.layers_panel().junction_rows()
+	var flagged_rows := rows.filter(func(row: Dictionary) -> bool: return bool(row.get("flagged", false)))
+	var marker := junctions.layer().marker(flagged_id)
+	await _shot_png("junction_%s_flagged" % preset, "junction_place")
+	_record_check("junction_flagged", "junction_%s_flagged" % preset,
+		edited.type == "res" and marker != null and marker.visible and flagged_rows.size() == 1 and junctions.section() != null,
+		{"reason": String(marker.get_meta("reason", "")) if marker != null else "", "rows": rows.size(),
+		"inspector": junctions.section().status_text() if junctions.section() != null else "", "edit": str(edited.error)})
+	await junctions.validate_topology()
+	await _frames(20)
+	await _shot_png("junction_%s_topology" % preset, "junction_place")
+	_record_check("junction_topology", "junction_%s_topology" % preset, junctions.topology_dialog().visible
+		and not junctions.topology_warnings().is_empty(), {"warnings": junctions.topology_dialog().row_texts()})
+	junctions.topology_dialog().hide()
+	Session.selection().clear()
+	for step in undo:
+		await Backend.request("history.undo", {})
+	await _wait_until(func() -> bool: return junctions.layer().junctions().is_empty(), 30.0)
+	await _frames(10)
+	print("capture: junction_place %s: %d changes undone" % [preset, undo])
+	return true
+
+
+## Coroutine. Derives the longest imported alignment into a design and returns the design's id, or "" (T-188: the junctions sit on
+## the long straight of the longest one, as the backend's junction tests place them).
+func _derive_longest_import(editor: AlignmentEditor) -> String:
+	var longest := ""
+	var length := 0.0
+	for entry: Dictionary in Session.alignments():
+		if not bool(entry.get("design", false)) and float(entry.get("length", 0.0)) > length:
+			length = float(entry.get("length", 0.0))
+			longest = String(entry.get("alignment_id", ""))
+	if longest.is_empty():
+		return ""
+	Session.selection().select(SelectionState.KIND_ALIGNMENT, longest)
+	await editor.derive_selected()
+	var selected := Session.selection().id()
+	if Session.selection().kind() == SelectionState.KIND_ALIGNMENT and not selected.is_empty() and selected != longest:
+		return selected
+	return ""
+
+
+static func _family_sha(junctions: JunctionEditor, family_name: String) -> String:
+	for family: Dictionary in junctions.picker().shown():
+		if String(family.get("name", "")) == family_name:
+			return String(family.get("sha256", ""))
+	return ""
+
+
+## The point `offset` metres left of the track of `table` at `station`, in Godot axes.
+static func _beside_station(table: AlignmentTable, station: float, offset: float) -> Vector3:
+	var sample := table.sample(station)
+	var tangent := -Basis(sample.rotation).z
+	return sample.position + Vector3(tangent.z, 0.0, -tangent.x).normalized() * offset
 
 
 static func _entry_sha(library: LibraryEditor, entry_name: String) -> String:

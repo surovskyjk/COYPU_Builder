@@ -3230,6 +3230,10 @@ class JunctionPlaceResult(msgspec.Struct, frozen=True):
     warning_refs: tuple[MessageRef, ...] = ()
     # the station it was placed at (a symmetrical turnout snaps to the track end)
     station: float | None = None
+    # As a design command's (integration 8): the span of every design the command moved (legs, continuations,
+    # designs downstream), and the live checks on them (T-189).
+    spans: tuple[SpanDTO, ...] = ()
+    checks: ChecksDTO | None = None
 
 
 class JunctionSetParams(msgspec.Struct, frozen=True):
@@ -3247,6 +3251,10 @@ class JunctionSetResult(msgspec.Struct, frozen=True):
     legs: dict[str, str] = {}
     warnings: tuple[str, ...] = ()  # the English of each keyed reference (ADR 0019)
     warning_refs: tuple[MessageRef, ...] = ()
+    # As a design command's (integration 8): the span of every design the command moved (legs, continuations,
+    # designs downstream), and the live checks on them (T-189).
+    spans: tuple[SpanDTO, ...] = ()
+    checks: ChecksDTO | None = None
 
 
 class JunctionDeleteParams(msgspec.Struct, frozen=True):
@@ -3260,6 +3268,10 @@ class JunctionDeleteResult(msgspec.Struct, frozen=True):
     detached: tuple[str, ...] = ()  # the designs that continued from a leg, kept and detached
     warnings: tuple[str, ...] = ()  # the English of each keyed reference (ADR 0019)
     warning_refs: tuple[MessageRef, ...] = ()
+    # As a design command's (integration 8): the span of every design the command moved (legs, continuations,
+    # designs downstream), and the live checks on them (T-189).
+    spans: tuple[SpanDTO, ...] = ()
+    checks: ChecksDTO | None = None
 
 
 class JunctionDTO(msgspec.Struct, frozen=True):
@@ -3758,6 +3770,12 @@ _JUNCTION_SENTENCE = (
     "station is remapped through the edit's span, its legs keep their ids, and a failed solve keeps the last "
     "good legs and flags the junction with the key (ADR 0020 §5)."
 )
+_JUNCTION_FOLLOW_SENTENCE = (
+    " What stands on the designs it moves follows in the same command, as after a design edit: the placed "
+    "objects and generators, the signals of the junction's mode, and the structures (flagged "
+    "`structure.station_outside` when their range leaves the design). `spans` names every design it moved, "
+    "and `checks` carries the live checks on them."
+)
 _JUNCTION_METHODS: tuple[MethodSpec, ...] = (
     MethodSpec(
         name="junction.families",
@@ -3828,7 +3846,7 @@ _JUNCTION_METHODS: tuple[MethodSpec, ...] = (
             "Place a junction on a design of the active variant: it is solved, its family is kept in the "
             "project by SHA-256, and its legs are stored as generated alignment designs. A refusal leaves "
             "nothing behind and carries its key (`junction.*`) and arguments. A symmetrical turnout sits "
-            "where its main track ends, within 1 mm. One history entry."
+            "where its main track ends, within 1 mm. One history entry." + _JUNCTION_FOLLOW_SENTENCE
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=True,
@@ -3840,7 +3858,7 @@ _JUNCTION_METHODS: tuple[MethodSpec, ...] = (
         name="junction.set",
         summary=(
             "Change a junction's station, hand, direction or family (of the same kind) and solve it again. "
-            "A refusal changes nothing and carries its key. One history entry."
+            "A refusal changes nothing and carries its key. One history entry." + _JUNCTION_FOLLOW_SENTENCE
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=True,
@@ -3852,7 +3870,8 @@ _JUNCTION_METHODS: tuple[MethodSpec, ...] = (
         name="junction.delete",
         summary=(
             "Delete a junction and its generated legs. A design that continues from a leg is kept and "
-            "detached, with a warning. One history entry."
+            "detached, with a warning. The objects and structures on a deleted leg are kept and flagged, "
+            "and the signals of its mode run again. One history entry."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=True,

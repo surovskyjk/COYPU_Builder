@@ -89,6 +89,7 @@ const BASEMAP_LABEL_MOVE_M := 5.0
 const BASEMAP_LAYER_ID := "basemap"
 var _library_editor: LibraryEditor  # the library and the placement tools of the Library addon (T-193)
 var _systems_editor: SystemsEditor  # the systems by rule of the Systems addon (T-198)
+var _junction_editor: JunctionEditor  # the junctions of the Junctions addon (T-188)
 
 var _timeline: TimelineState
 var _playback: PlaybackController
@@ -271,6 +272,10 @@ func _ready() -> void:
 	add_child(_systems_editor)
 	_systems_editor.setup(self, _world as SubViewport, _shell, _library_editor)
 	_systems_editor.go_requested.connect(frame_station)
+	_junction_editor = JunctionEditor.new()
+	add_child(_junction_editor)
+	_junction_editor.setup(self, _world as SubViewport, _shell)
+	_shell.ribbon().command_invoked.connect(_junction_editor.on_command)
 
 	# A scene reload (T-145 B) finds the backend up already: it starts nothing, and bootstraps from the backend's project.
 	if Backend.state() == Backend.State.DISCONNECTED:
@@ -323,6 +328,10 @@ func library_editor() -> LibraryEditor:
 ## The systems editor (T-198): the capture driver opens a rule's dialog and commits it through it.
 func systems_editor() -> SystemsEditor:
 	return _systems_editor
+
+
+func junction_editor() -> JunctionEditor:
+	return _junction_editor
 
 
 func shell() -> UiShell:
@@ -472,6 +481,8 @@ func wire_plan_and_profile() -> void:
 	profile.editor().edit_refused.connect(func(sentence: String) -> void: EventBus.status_message.emit(sentence))
 	# The profile draws the structures from its ground profile and bands (T-195): it reads them again when they change.
 	_structure_editor.structures_changed.connect(func(alignment_id: String) -> void: profile.refresh_structures(alignment_id))
+	# A junction's generated leg (T-188): its VPIs are locked as its PIs are, with the same sentence.
+	_alignment_editor.leg_lock_changed.connect(profile.editor().set_locked)
 
 
 ## The checks (T-190): their overlay joins the 3D view (it draws in the plan view too), their row joins the bands under the profile, and

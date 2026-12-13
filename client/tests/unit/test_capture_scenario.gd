@@ -1486,3 +1486,30 @@ func test_the_assembly_editor_block_reads_its_fields_and_defaults_and_states_its
 	var shipped := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/assembly_editor.json"))
 	assert_array(Array(shipped.errors())).is_empty()
 	assert_str(str(shipped.assembly_editor["presets"])).is_equal(str(["engineering", "sandbox"]))
+
+
+## T-188: the junction block reads its presets, stations and the flagging edit with defaults, and states its errors; a shot may name
+## the Junctions tab; the shipped scenarios, at 1600 and at 1280 px, are valid.
+func test_the_junction_place_block_reads_its_fields_and_defaults_and_states_its_errors() -> void:
+	var valid := Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "junction_place": {"station_m": 2400}}')
+	assert_bool(valid.is_valid()).append_failure_message(str(valid.errors())).is_true()
+	assert_bool(valid.has_junction_place()).is_true()
+	assert_str(str(valid.junction_place["presets"])).is_equal(str(["engineering", "sandbox"]))
+	assert_float(float(valid.junction_place["station_m"])).is_equal(2400.0)
+	assert_float(float(valid.junction_place["spacing_m"])).is_equal(4.0)
+	assert_int(int(valid.junction_place["flag_pi"])).is_equal(4)
+	assert_bool(Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}]}').has_junction_place()).is_false()
+	var bad := Scenario.parse(
+		'{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "junction_place": {"presets": ["cab"], "station_m": -1, "flag_pi": 0, "kind": 1}}'
+	)
+	_assert_error_mentions(bad, "junction_place: presets must name")
+	_assert_error_mentions(bad, "station_m must be positive")
+	_assert_error_mentions(bad, "flag_pi must be an inner PI")
+	_assert_error_mentions(bad, "unknown key 'kind'")
+	var tab := _shot('{"name": "a", "camera": "orbit", "ui": "visible", "ribbon_tab": "junctions"}')
+	assert_str(tab.shots[0]["ribbon_tab"]).is_equal("junctions")
+	for file: String in ["junction_place.json", "junction_place_1280.json"]:
+		var shipped := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/" + file))
+		assert_bool(shipped.is_valid()).append_failure_message("%s: %s" % [file, str(shipped.errors())]).is_true()
+		assert_bool(shipped.has_junction_place()).is_true()
+	assert_int(Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/junction_place_1280.json")).resolution.x).is_equal(1280)

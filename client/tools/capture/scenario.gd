@@ -62,7 +62,7 @@ const LUMA_STD_MIN := 0.005
 const LUMA_MEAN_MIN := 0.05
 const LUMA_MEAN_MAX := 0.95
 
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "library_placement", "structures", "systems", "assembly_editor"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "library_placement", "structures", "systems", "assembly_editor", "junction_place"]
 ## The keys of a `round_trip` block (T-145 B).
 const _ROUND_TRIP_KEYS: Array[String] = ["reopen_before"]
 const _SHOT_KEYS: Array[String] = [
@@ -129,6 +129,8 @@ var structures: Dictionary = {}
 
 ## T-198: the systems by rule pictures (see [method _read_systems]); empty when the file has none.
 var systems: Dictionary = {}
+## T-188: the junction pictures (see [method _read_junction_place]); empty when the file has none.
+var junction_place: Dictionary = {}
 
 var _errors := PackedStringArray()
 
@@ -287,6 +289,10 @@ func has_systems() -> bool:
 
 func has_assembly_editor() -> bool:
 	return not assembly_editor.is_empty()
+
+
+func has_junction_place() -> bool:
+	return not junction_place.is_empty()
 
 
 ## Checks that depend on what the project turned out to contain. Returns the new errors (also appended to
@@ -454,6 +460,12 @@ func _read(root: Dictionary) -> void:
 			_read_assembly_editor(root["assembly_editor"] as Dictionary)
 		else:
 			_errors.append("assembly_editor must be an object")
+
+	if root.has("junction_place"):
+		if root["junction_place"] is Dictionary:
+			_read_junction_place(root["junction_place"] as Dictionary)
+		else:
+			_errors.append("junction_place must be an object")
 
 	if root.has("round_trip"):
 		_read_round_trip(root["round_trip"])
@@ -930,8 +942,8 @@ func _read_camera(label: String, raw: Dictionary) -> String:
 
 
 ## T-174 round 2: the tabs a shot can show on the ribbon (ribbon.gd: Home, Construct and, since T-170 B2, Animate; T-193 Model;
-## integration 7 Review).
-const RIBBON_TABS: Array[String] = ["home", "construct", "review", "model", "animate"]
+## integration 7 Review; T-188 Junctions).
+const RIBBON_TABS: Array[String] = ["home", "construct", "review", "junctions", "model", "animate"]
 ## T-170 B2: the keys of a shot's `runs` block, and the values of its `compute` step.
 const _RUNS_KEYS: Array[String] = ["cancel", "await", "play", "edit", "compute"]
 const RUNS_COMPUTE_STEPS: Array[String] = ["in_progress", "done"]
@@ -946,6 +958,7 @@ const MODEL_EXTENSIONS: Array[String] = ["gltf", "glb", "obj", "ifc"]
 const _STRUCTURES_KEYS: Array[String] = ["presets", "family", "range_m", "distance_m", "fallback_offset_m", "terrain_opacity"]
 ## The keys of a `systems` block (T-198).
 const _SYSTEMS_KEYS: Array[String] = ["presets", "catenary_half_length_m", "platform_half_length_m", "cant_mm"]
+const _JUNCTION_PLACE_KEYS: Array[String] = ["presets", "station_m", "spacing_m", "flag_station_m", "flag_pi", "flag_transition_m"]
 
 
 ## T-170 B2: a shot's `runs` block (Compute runs, driven before the shot) and its `run_picker` ("open" opens the run picker for the
@@ -1167,6 +1180,42 @@ static func is_repository_model(path: String) -> bool:
 	if path.split("/").has(".."):
 		return false
 	return MODEL_EXTENSIONS.has(path.get_extension().to_lower())
+
+
+## T-188: the junction pictures, in each preset, on a design derived from the first import with a parallel track `spacing_m` to its
+## left: the Junctions tab, the turnout tool's ghost and card at `station_m`, the placed turnout selected with its Inspector section,
+## the crossover tool's ghost to the parallel track, the plan view's symbols and labels, and a turnout at `flag_station_m` flagged by
+## lengthening the transition into PI `flag_pi`'s curve to `flag_transition_m` (its marker, the Layers warning, the Inspector's reason
+## and the topology dialog). Every change is undone after the preset's pictures.
+func _read_junction_place(raw: Dictionary) -> void:
+	_reject_unknown_keys("junction_place", raw, _JUNCTION_PLACE_KEYS)
+	var block := {"presets": PRESETS.duplicate(), "station_m": 2500.0, "spacing_m": 4.0, "flag_station_m": 3400.0, "flag_pi": 4,
+		"flag_transition_m": 150.0}
+	if raw.has("presets"):
+		var presets: Array[String] = []
+		if raw["presets"] is Array and not (raw["presets"] as Array).is_empty():
+			for preset: Variant in raw["presets"]:
+				if preset is String and PRESETS.has(preset):
+					presets.append(preset)
+				else:
+					_errors.append("junction_place: presets must name %s, got %s" % [", ".join(PRESETS), JSON.stringify(preset)])
+		else:
+			_errors.append("junction_place: presets must be a non-empty array")
+		block["presets"] = presets
+	for key: String in ["station_m", "spacing_m", "flag_station_m", "flag_transition_m"]:
+		if raw.has(key):
+			var value: Variant = _number("junction_place: " + key, raw[key])
+			if value != null and value <= 0.0:
+				_errors.append("junction_place: %s must be positive, got %s" % [key, str(raw[key])])
+			elif value != null:
+				block[key] = value
+	if raw.has("flag_pi"):
+		var index: Variant = _integer("junction_place: flag_pi", raw["flag_pi"])
+		if index != null and index < 1:
+			_errors.append("junction_place: flag_pi must be an inner PI (1 or more), got %s" % str(raw["flag_pi"]))
+		elif index != null:
+			block["flag_pi"] = index
+	junction_place = block
 
 
 ## T-176: the design starts of the capture, in each preset: the New project dialog with the template start chosen, the Draw design

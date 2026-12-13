@@ -33,7 +33,8 @@ func _spy(id: StringName) -> void:
 func test_the_ribbon_holds_the_home_and_construct_tabs_and_the_alignment_command_is_on_construct() -> void:
 	var shell := await _make_shell()
 	var ribbon := shell.ribbon()
-	assert_array(ribbon.tab_ids()).is_equal([Ribbon.TAB_HOME, Ribbon.TAB_CONSTRUCT, Ribbon.TAB_REVIEW, Ribbon.TAB_MODEL, Ribbon.TAB_ANIMATE])
+	assert_array(ribbon.tab_ids()).is_equal([Ribbon.TAB_HOME, Ribbon.TAB_CONSTRUCT, Ribbon.TAB_REVIEW, Ribbon.TAB_JUNCTIONS, Ribbon.TAB_MODEL,
+		Ribbon.TAB_ANIMATE])
 	assert_str(String(ribbon.tab_of(Ribbon.CMD_EDIT_DESIGN))).is_equal("construct")
 	assert_str(String(ribbon.tab_of(Ribbon.CMD_FILE_NEW))).is_equal("home")
 	assert_str(String(ribbon.tab_of(Ribbon.CMD_CAMERA_ORBIT))).is_equal("home")
@@ -229,6 +230,7 @@ func test_a_command_on_a_hidden_tab_still_reaches_the_command_signal() -> void:
 
 ## The compact (Sandbox) ribbon is one row: the tab headers sit beside the commands, so the floating ribbon is no taller than a command
 ## and the windows placed under it keep their room (T-174 round 3). The labelled (Engineering) ribbon keeps the headers above the commands.
+## T-188 (contract 9): the compact headers are one menu, which sits where they sat.
 func test_the_compact_ribbon_holds_the_tab_headers_in_the_row_of_the_commands() -> void:
 	var ribbon := Ribbon.new()
 	add_child(ribbon)
@@ -238,7 +240,7 @@ func test_the_compact_ribbon_holds_the_tab_headers_in_the_row_of_the_commands() 
 		ribbon.set_compact(compact)
 		await get_tree().process_frame
 		await get_tree().process_frame
-		var header := ribbon.tab_button(Ribbon.TAB_HOME).get_global_rect()
+		var header := (ribbon.tab_menu() if compact else ribbon.tab_button(Ribbon.TAB_HOME)).get_global_rect()
 		var command := ribbon.button(Ribbon.CMD_CAMERA_ORBIT).get_global_rect()
 		if compact:
 			assert_float(absf(header.get_center().y - command.get_center().y)).append_failure_message(
@@ -268,3 +270,93 @@ func test_the_plan_command_is_on_construct_and_every_tab_fits_both_presets_at_12
 				assert_float(width).append_failure_message("%s tab %s at %d px" % [preset, tab, int(width_px)]).is_less_equal(limit)
 		ribbon.set_active_tab(Ribbon.TAB_CONSTRUCT)
 		shell.apply_preset(&"engineering")
+
+
+## T-188 (contract 9): the compact (Sandbox) tab headers are one menu button that names the current tab and lists every tab, the current
+## one checked; choosing one shows it. The labelled (Engineering) ribbon keeps its tab strip and hides the menu. The menu takes no keyboard
+## focus, as the headers it stands for take none: the keyboard reaches it as it reached the strip.
+func test_the_compact_tab_headers_are_one_menu_that_names_the_current_tab() -> void:
+	var shell := await _make_shell()
+	var ribbon := shell.ribbon()
+	shell.apply_preset(&"sandbox")
+	ribbon.set_active_tab(Ribbon.TAB_REVIEW)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var menu := ribbon.tab_menu()
+	assert_bool(menu.is_visible_in_tree()).is_true()
+	assert_int(menu.focus_mode).is_equal(Control.FOCUS_NONE)
+	assert_str(menu.text).starts_with(Ribbon.tab_title(Ribbon.TAB_REVIEW))
+	for tab in ribbon.tab_ids():
+		assert_bool(ribbon.tab_button(tab).is_visible_in_tree()).append_failure_message(String(tab)).is_false()
+	var popup := menu.get_popup()
+	assert_int(popup.item_count).is_equal(ribbon.tab_ids().size())
+	for index in popup.item_count:
+		var tab: StringName = popup.get_item_metadata(index)
+		assert_str(popup.get_item_text(index)).is_equal(Ribbon.tab_title(tab))
+		assert_bool(popup.is_item_checked(index)).is_equal(tab == Ribbon.TAB_REVIEW)
+	var junctions_index := ribbon.tab_ids().find(Ribbon.TAB_JUNCTIONS)
+	popup.id_pressed.emit(popup.get_item_id(junctions_index))
+	await get_tree().process_frame
+	assert_str(String(ribbon.active_tab())).is_equal("junctions")
+	assert_str(menu.text).starts_with(Ribbon.tab_title(Ribbon.TAB_JUNCTIONS))
+	assert_bool(popup.is_item_checked(junctions_index)).is_true()
+	assert_bool(ribbon.button(Ribbon.CMD_JUNCTION_TURNOUT).is_visible_in_tree()).is_true()
+	var width := menu.size.x
+	ribbon.set_active_tab(Ribbon.TAB_HOME)
+	await get_tree().process_frame
+	assert_float(menu.size.x).append_failure_message("the menu changes width with the tab").is_equal(width)
+	shell.apply_preset(&"engineering")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_bool(menu.is_visible_in_tree()).is_false()
+	for tab in ribbon.tab_ids():
+		assert_bool(ribbon.tab_button(tab).is_visible_in_tree()).append_failure_message(String(tab)).is_true()
+
+
+## T-188 (contract items 8 and 9): the Junctions tab holds the Family group (the picker's slot and Import family…), the Place group (the
+## five tools) and the Network group (Validate topology), and fits the ribbon's limits at 1280 px in both presets; every Sandbox tab keeps
+## at least 150 px within its limit at 1280 px. The widths are printed for the report.
+func test_the_junctions_tab_fits_1280_px_and_every_sandbox_tab_keeps_150_px() -> void:
+	var window_size := get_window().size
+	get_window().size = Vector2i(1280, 720)
+	var shell := await _make_shell(Vector2(1280.0, 720.0))
+	var ribbon := shell.ribbon()
+	assert_array(ribbon.groups_of(Ribbon.TAB_JUNCTIONS)).is_equal(
+		[Ribbon.JUNCTION_FAMILY_GROUP, Ribbon.JUNCTION_TOOLS_GROUP, Ribbon.TOPOLOGY_GROUP])
+	for id: StringName in [Ribbon.CMD_JUNCTION_TURNOUT, Ribbon.CMD_JUNCTION_CROSSOVER, Ribbon.CMD_JUNCTION_SCISSORS,
+			Ribbon.CMD_JUNCTION_DIAMOND, Ribbon.CMD_JUNCTION_SLIP, Ribbon.CMD_JUNCTION_IMPORT_FAMILY, Ribbon.CMD_TOPOLOGY_VALIDATE]:
+		assert_str(String(ribbon.tab_of(id))).append_failure_message(String(id)).is_equal("junctions")
+		assert_object(ribbon.button(id).icon).append_failure_message(String(id)).is_not_null()
+	assert_object(ribbon.family_slot()).is_not_null()
+	# The family picker, as the Junctions addon adds it, with the longest built-in names: it fills the slot and never widens it.
+	var picker := FamilyPicker.new()
+	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ribbon.family_slot().add_child(picker)
+	picker.set_families([
+		{"name": "heavy_rail_double_slip_1in9_r190", "kind": "double_slip", "mode": "heavy_rail", "sha256": "d".repeat(64), "radius_m": 190.0,
+			"crossing_ratio": 9.0},
+		{"name": "heavy_rail_turnout_r190_1in7_5", "kind": "turnout", "mode": "heavy_rail", "sha256": "e".repeat(64), "radius_m": 190.0,
+			"crossing_ratio": 7.5},
+	])
+	for preset: StringName in [&"engineering", &"sandbox"]:
+		shell.apply_preset(preset)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var limit := 1280.0 - 24.0 if preset == &"engineering" else 1280.0
+		for tab: StringName in ribbon.tab_ids():
+			ribbon.set_active_tab(tab)
+			await get_tree().process_frame
+			await get_tree().process_frame
+			var width := ribbon.get_combined_minimum_size().x
+			print("T-188 ribbon at 1280 px, %s, tab %s: %.1f px (limit %.1f, spare %.1f)" % [preset, tab, width, limit, limit - width])
+			assert_float(width).append_failure_message("%s tab %s" % [preset, tab]).is_less_equal(limit)
+			if preset == &"sandbox":
+				assert_float(limit - width).append_failure_message("sandbox tab %s keeps %.1f px" % [tab, limit - width]).is_greater_equal(150.0)
+		ribbon.set_active_tab(Ribbon.TAB_JUNCTIONS)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var expected := Ribbon.FAMILY_SLOT_COMPACT_PX if preset == &"sandbox" else Ribbon.FAMILY_SLOT_PX
+		assert_float(ribbon.family_slot().size.x).is_equal_approx(expected, 0.5)
+		assert_float(ribbon.button(Ribbon.CMD_TOPOLOGY_VALIDATE).get_global_rect().end.x).is_less_equal(1280.0)
+	shell.apply_preset(&"engineering")
+	get_window().size = window_size

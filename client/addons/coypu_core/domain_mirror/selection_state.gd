@@ -13,6 +13,8 @@ const KIND_SOURCE := &"source"
 const KIND_CONTEXT := &"context"
 ## A placed object (T-193): its id is the object's entity id; the Library addon's Inspector section shows it.
 const KIND_OBJECT := &"object"
+## A placed junction (T-188): its id is the junction's entity id; the Junctions addon's Inspector section shows it.
+const KIND_JUNCTION := &"junction"
 
 var _kind: StringName = KIND_NONE
 var _id := ""

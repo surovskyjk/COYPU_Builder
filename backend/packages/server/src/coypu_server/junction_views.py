@@ -36,6 +36,8 @@ RAIL_SPACING_M = 0.5
 """A rail line in a preview: a point at least every half metre."""
 FLANGE_SIDED = frozenset({"check", "wing"})
 """The rails whose body lies on the far side of a flangeway from their running line, towards its centre."""
+_CENTRE_MARGIN_M = 50.0
+"""How far past its stretch in the junction's extent a track's centre line is projected for a rail's side."""
 
 
 def base_of(project: ProjectState) -> BasePoint:
@@ -299,6 +301,14 @@ def _centre_y(project: ProjectState, solved: Solved, track: str, stations: np.nd
     if alignment is None:
         return np.zeros_like(stations)
     samples = bake_stations(alignment, 0.5, None)
+    # Only the stretch of the track the junction covers: projecting the whole of a second track onto the main
+    # one took about 25 s per crossover on Kralupy (T-188).
+    for extent_track, lo, hi in solved.solution.extent:
+        if extent_track == track:
+            near = samples[(samples >= lo - _CENTRE_MARGIN_M) & (samples <= hi + _CENTRE_MARGIN_M)]
+            if len(near) >= 2:
+                samples = near
+            break
     xy = alignment.horizontal.point(samples)
     s, y = project_xy(main, xy)
     order = np.argsort(s)

@@ -57,9 +57,9 @@ CORRIDOR_SPANS_KEY = "_corridor_spans"
 """A reply may carry this key too: station ranges whose corridor sections a command changed without changing
 the design (a structure placed, moved or deleted, or followed through an edit; T-195). `run` takes it out of
 the reply and adds the ranges to the corridor builds' spans, so the next build rebuilds them."""
-LIVE_CHECKS_PREFIX = "design."
+LIVE_CHECKS_PREFIX = ("design.", "junction.place", "junction.set", "junction.delete")
 """The commands whose reply carries the live checks on their span (T-189, ADR 0021 §4): every design
-command."""
+command, and the junction commands that move designs (integration 8), by the start of their names."""
 CHECKS_KEY = "checks"
 Executor = Callable[[Session, ProjectState, Any], CommandOutcome]
 """A command's executor: it changes the project and returns its outcome."""

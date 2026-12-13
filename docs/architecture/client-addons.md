@@ -19,6 +19,7 @@ and scene against those declarations. The composition root (`client/scene/main.t
 | `coypu_library` | the library and placement (T-193): the catalogue filter and favourites (`library_catalogue.gd`), the library panel and its cached thumbnails, the Place, Array and Scatter tools and their preview loop, the ghost, the object layer (one MultiMesh per mesh key per tile), the object gizmo and the object Inspector section, and the Import model dialog (`model_import_dialog.gd`, T-193 Part B); `library_editor.gd` wires them to the ribbon's Model tab | `coypu_core`, `coypu_viewport`, `coypu_shell` |
 | `coypu_structures` | the structures (T-195): the Structure tool and its ghost (`structure_tool.gd`), the placed structures' meshes (`structure_meshes.gd`), the Inspector's Structures section (`structure_inspector_section.gd`) and the controller that wires them to the ribbon and the Inspector (`structure_editor.gd`). The profile draws the structures itself, from `alignment.ground_profile`; `main.gd` tells it when they change | `coypu_core`, `coypu_viewport`, `coypu_shell` |
 | `coypu_systems` | systems by rule (T-198): the Systems group of the ribbon (`systems_group.gd`), the dialog per rule (`rule_dialog.gd`), the rule's ghost and its preview loops (`rule_ghost.gd`), the swept meshes drawn from `generator.mesh` (`swept_meshes.gd`), the rule's Inspector section (`rule_inspector_section.gd`) and its sentences (`systems_text.gd`); `systems_editor.gd` wires them to the ribbon's Model tab and the Inspector | `coypu_core`, `coypu_viewport`, `coypu_shell`, `coypu_library`, `coypu_checks` |
+| `coypu_junctions` | placing and editing junctions (T-188): the placement tool's state machine and its preview loop (`junction_tool.gd`), the picks on the frame tables (`junction_picks.gd`), the ghost (`junction_ghost.gd`), the junction layer with its meshes, legs, flagged markers and outlines (`junction_layer.gd`), the plan view's symbols and labels (`junction_plan_marks.gd`), the family picker (`family_picker.gd`), the Inspector section (`junction_inspector_section.gd`) and the translated sentences of the backend's keys (`junction_messages.gd`); `junction_editor.gd` wires them to the ribbon's Junctions tab, the Layers panel and the topology dialog | `coypu_core`, `coypu_viewport`, `coypu_shell`, `coypu_alignment`, `coypu_plan` |
 
 Later feature addons (alignment, sections, junctions, library and placement, and so on) follow the same rules,
 and `xr` is one more addon.
@@ -43,6 +44,13 @@ imports demanded it.
   bands. The shell hosts it in its Profile tab, so the shell depends on the profile. The profile does not depend on
   `coypu_alignment`, nor the plan view on either: the composition root (`main.gd`) connects the alignment editor's
   edit mode to the profile, and the two views share the station cursor through `EventBus.station_hovered`.
+- `coypu_junctions` (T-188) sits above the shell, as `coypu_library` does: the ribbon keeps the Junctions tab with an empty
+  slot for the family picker (`Ribbon.family_slot`), the Layers panel a Junctions group the addon fills
+  (`LayersPanel.set_junction_rows`), and the shell's dialogs the topology dialog, so the shell stays free of junction
+  code. The addon uses `coypu_alignment` for the readout card it shares with the alignment tools, and `coypu_plan` for
+  the plan view's projection and its label rectangles, so its symbols leave room for the plan's own labels. The legs'
+  locked handles live where the handles do: `DesignSession.is_locked` and `AlignmentEditor.leg_lock_reason` in
+  `coypu_alignment`, `VpiHandles.set_locked` in `coypu_profile`, joined by the composition root.
 - `coypu_checks` (T-190) sits under the shell, which hosts its list and its ribbon group. Its Checks row joins the
   bands through `BandsStrip.add_row`, a seam of `coypu_profile`, and its overlay projects the frame tables itself
   rather than through `coypu_plan`. The composition root adds the overlay to the 3D view, the row to the profile,

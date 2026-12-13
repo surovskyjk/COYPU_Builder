@@ -2,7 +2,8 @@ class_name Ribbon
 extends PanelContainer
 ## The command strip of the shell (T-140): a ribbon in the Engineering style, one floating top bar in the
 ## Sandbox style. Both are this one node built from one command list ([method default_commands]); only
-## [method set_compact] differs (icon beside a short label, no group captions).
+## [method set_compact] differs (icon beside a short label, no group captions, and the tab headers as one menu button that names
+## the current tab, [method tab_menu], T-188).
 ##
 ## A group appears only once a task has put a command in it. The File group (T-145 B) is the first: New, Open, Save, Save As,
 ## Open run and Recent, labelled in the Engineering ribbon, which must fit 1280 px with 24 px to spare. A label's tooltip carries
@@ -45,21 +46,31 @@ const SNAP_GROUP := &"snap"
 const STRUCTURES_GROUP := &"structures"
 ## The Systems group (T-198): a control another addon brings ([method add_group]), on the Model tab after the snap toggles.
 const SYSTEMS_GROUP := &"systems"
+## The Junctions tab's groups (T-188): the family picker with Import family…, the five placement tools, and Validate topology.
+const JUNCTION_FAMILY_GROUP := &"junction_family"
+const JUNCTION_TOOLS_GROUP := &"junction_tools"
+const TOPOLOGY_GROUP := &"topology"
 const GROUP_ORDER: Array[StringName] = [
-	FILE_GROUP, &"import", &"corridor", ALIGNMENT_GROUP, VARIANT_GROUP, STRUCTURES_GROUP, CHECKS_GROUP, LIBRARY_GROUP, SNAP_GROUP,
-	SYSTEMS_GROUP, RUNS_GROUP, &"view", &"app",
+	FILE_GROUP, &"import", &"corridor", ALIGNMENT_GROUP, VARIANT_GROUP, STRUCTURES_GROUP, CHECKS_GROUP, JUNCTION_FAMILY_GROUP,
+	JUNCTION_TOOLS_GROUP, TOPOLOGY_GROUP, LIBRARY_GROUP, SNAP_GROUP, SYSTEMS_GROUP, RUNS_GROUP, &"view", &"app",
 ]
+## The width the family picker's slot keeps (T-188): the Junctions addon fills the slot, so the ribbon is as wide with the picker as
+## without it, and the tests of the shell alone measure it.
+const FAMILY_SLOT_PX := 190.0
+const FAMILY_SLOT_COMPACT_PX := 150.0
 
 ## The tabs of the ribbon (T-174 round 2): Home holds the groups the shell shipped with, Construct holds the alignment design and the
-## variant switcher (T-182), Review the checks (T-190, integration 7), Model the library and the placement tools (T-193), Animate the
-## runs the shared engines compute (T-170 B2).
+## variant switcher (T-182), Review the checks (T-190, integration 7), Junctions the junction tools (T-188), Model the library and the
+## placement tools (T-193), Animate the runs the shared engines compute (T-170 B2).
 const TAB_HOME := &"home"
 const TAB_CONSTRUCT := &"construct"
 const TAB_REVIEW := &"review"
 ## The Model tab (T-193, D14): the library browser, the placement tools and their snap toggles.
 const TAB_MODEL := &"model"
+## The Junctions tab (T-188, D25): the family picker, the placement tools and the topology check.
+const TAB_JUNCTIONS := &"junctions"
 const TAB_ANIMATE := &"animate"
-const TAB_ORDER: Array[StringName] = [TAB_HOME, TAB_CONSTRUCT, TAB_REVIEW, TAB_MODEL, TAB_ANIMATE]
+const TAB_ORDER: Array[StringName] = [TAB_HOME, TAB_CONSTRUCT, TAB_REVIEW, TAB_JUNCTIONS, TAB_MODEL, TAB_ANIMATE]
 ## The groups that hold a control instead of commands, each with its tab. Such a group is built only when its tab is: a tab with
 ## commands, or a tab of [constant CONTROL_TABS] whose partner tab holds commands.
 const CONTROL_GROUPS := {VARIANT_GROUP: TAB_CONSTRUCT, CHECKS_GROUP: TAB_REVIEW}
@@ -90,6 +101,13 @@ const CMD_IMPORT_MODEL := &"model.import_model"
 const CMD_SNAP_TRACK := &"model.snap_track"
 const CMD_SNAP_HEIGHT := &"model.snap_height"
 const CMD_SNAP_ATTACH := &"model.snap_attach"
+const CMD_JUNCTION_TURNOUT := &"junction.turnout"
+const CMD_JUNCTION_CROSSOVER := &"junction.crossover"
+const CMD_JUNCTION_SCISSORS := &"junction.scissors"
+const CMD_JUNCTION_DIAMOND := &"junction.diamond"
+const CMD_JUNCTION_SLIP := &"junction.slip"
+const CMD_JUNCTION_IMPORT_FAMILY := &"junction.import_family"
+const CMD_TOPOLOGY_VALIDATE := &"junction.validate_topology"
 const CMD_CAMERA_ORBIT := &"view.camera_orbit"
 const CMD_CAMERA_WAYSIDE := &"view.camera_wayside"
 const CMD_CAMERA_CAB := &"view.camera_cab"
@@ -135,6 +153,9 @@ var _view_scale: StringName = ViewState.RAMP
 var _variant_picker: VariantPicker
 var _checks_group: ChecksGroup
 var _added_groups := {}             # group id -> {tab, control}: the groups other addons bring (T-198)
+var _family_slot: HBoxContainer
+## The compact ribbon's tab headers as one menu (T-188, contract 9): it names the current tab and lists the tabs.
+var _tab_menu: MenuButton
 
 
 ## The commands this task ships. `action` is the input action that gives the shortcut; `toggle` marks a
@@ -265,6 +286,42 @@ static func default_commands() -> Array[Dictionary]:
 			"tip": TranslationServer.translate("Snap to an attach point of a placed object within 0.5 m, such as a mast's bracket."),
 		},
 		{
+			"id": CMD_JUNCTION_IMPORT_FAMILY, "group": JUNCTION_FAMILY_GROUP, "tab": TAB_JUNCTIONS, "label": TranslationServer.translate("Import family…"),
+			"full": TranslationServer.translate("Import a junction family…"), "short": TranslationServer.translate("Import"), "icon": "junction_family_import",
+			"icon_only": true,
+			"tip": TranslationServer.translate("Read a junction family file (coypu/junction/1) into the project, so that it can be placed."),
+		},
+		{
+			"id": CMD_JUNCTION_TURNOUT, "group": JUNCTION_TOOLS_GROUP, "tab": TAB_JUNCTIONS, "label": TranslationServer.translate("Turnout"),
+			"short": TranslationServer.translate("Turnout"), "icon": "junction_turnout", "check": true,
+			"tip": TranslationServer.translate("Place a turnout of the chosen family: point at a track, and the side you point at gives the hand. Tab turns the direction, Shift snaps to 0.1 m, Alt does not snap. Click to place, Esc ends."),
+		},
+		{
+			"id": CMD_JUNCTION_CROSSOVER, "group": JUNCTION_TOOLS_GROUP, "tab": TAB_JUNCTIONS, "label": TranslationServer.translate("Crossover"),
+			"short": TranslationServer.translate("Crossover"), "icon": "junction_crossover", "check": true,
+			"tip": TranslationServer.translate("Place a crossover: click the first track at the station, then point at the second track and click. Esc ends."),
+		},
+		{
+			"id": CMD_JUNCTION_SCISSORS, "group": JUNCTION_TOOLS_GROUP, "tab": TAB_JUNCTIONS, "label": TranslationServer.translate("Scissors"),
+			"short": TranslationServer.translate("Scissors"), "icon": "junction_scissors", "check": true,
+			"tip": TranslationServer.translate("Place a scissors crossover: click the first track at the station, then point at the second track and click. Esc ends."),
+		},
+		{
+			"id": CMD_JUNCTION_DIAMOND, "group": JUNCTION_TOOLS_GROUP, "tab": TAB_JUNCTIONS, "label": TranslationServer.translate("Diamond"),
+			"short": TranslationServer.translate("Diamond"), "icon": "junction_diamond", "check": true,
+			"tip": TranslationServer.translate("Place a diamond where two tracks cross: the tool snaps to the crossing nearest the pointer, within 20 m. Click to place, Esc ends."),
+		},
+		{
+			"id": CMD_JUNCTION_SLIP, "group": JUNCTION_TOOLS_GROUP, "tab": TAB_JUNCTIONS, "label": TranslationServer.translate("Slip"),
+			"short": TranslationServer.translate("Slip"), "icon": "junction_slip", "check": true,
+			"tip": TranslationServer.translate("Place a single or double slip where two straight tracks cross, within 20 m of the pointer. Tab turns a single slip. Click to place, Esc ends."),
+		},
+		{
+			"id": CMD_TOPOLOGY_VALIDATE, "group": TOPOLOGY_GROUP, "tab": TAB_JUNCTIONS, "label": TranslationServer.translate("Validate topology"),
+			"full": TranslationServer.translate("Validate the topology"), "short": TranslationServer.translate("Validate"), "icon": "topology_validate",
+			"tip": TranslationServer.translate("Check the network of the active mode, derived from its tracks and junctions, and list what is wrong."),
+		},
+		{
 			"id": CMD_CAMERA_ORBIT, "group": &"view", "label": TranslationServer.translate("Orbit"), "short": TranslationServer.translate("Orbit"), "icon": "camera_orbit",
 			# Integration 7: the compact (Sandbox) ribbon shows the three camera toggles as icons, their names in the tooltips, so the Home row
 			# keeps inside 1280 px beside the Review tab's header.
@@ -349,6 +406,8 @@ func build(commands: Array[Dictionary]) -> void:
 	_tab_rows.clear()
 	_variant_picker = null
 	_checks_group = null
+	_family_slot = null
+	_tab_menu = null
 	_commands = commands
 	for entry: Dictionary in _added_groups.values():
 		var added: Control = entry["control"]
@@ -365,6 +424,14 @@ func build(commands: Array[Dictionary]) -> void:
 	_tab_bar.name = "Tabs"
 	_tab_bar.add_theme_constant_override(&"separation", 4)
 	layout.add_child(_tab_bar)
+	_tab_menu = MenuButton.new()
+	_tab_menu.name = "TabMenu"
+	# As the tab headers it stands for, the menu takes no keyboard focus: the focus moves only between the shell's regions (T-162).
+	_tab_menu.focus_mode = Control.FOCUS_NONE
+	_tab_menu.theme_type_variation = &"RibbonButton"
+	_tab_menu.tooltip_text = tr("The ribbon's tabs")
+	_tab_menu.get_popup().id_pressed.connect(_on_tab_menu_pressed)
+	_tab_bar.add_child(_tab_menu)
 
 	for tab in TAB_ORDER:
 		if _tab_has_commands(tab, commands) or _tab_has_commands(CONTROL_TABS.get(tab, &""), commands):
@@ -383,9 +450,13 @@ func build(commands: Array[Dictionary]) -> void:
 			var divider := VSeparator.new()
 			row.add_child(divider)
 			_separators.append(divider)
-		row.add_child(_build_group(group, members) if not members.is_empty() else _build_control_group(group))
+		if group == JUNCTION_FAMILY_GROUP:
+			row.add_child(_build_family_group(members))
+		else:
+			row.add_child(_build_group(group, members) if not members.is_empty() else _build_control_group(group))
 	for group: StringName in _added_groups:
 		_insert_added(group)
+	_fill_tab_menu()
 	_set_active_tab(_active_tab)
 	_apply_compact()
 
@@ -509,6 +580,8 @@ static func tab_title(tab: StringName) -> String:
 			return TranslationServer.translate("Review")
 		TAB_MODEL:
 			return TranslationServer.translate("Model")
+		TAB_JUNCTIONS:
+			return TranslationServer.translate("Junctions")
 		TAB_ANIMATE:
 			return TranslationServer.translate("Animate")
 		_:
@@ -530,6 +603,54 @@ func _set_active_tab(tab: StringName) -> void:
 	for id: StringName in _tab_rows:
 		(_tab_rows[id] as Control).visible = id == tab
 		(_tab_buttons[id] as Button).set_pressed_no_signal(id == tab)
+	_sync_tab_menu()
+
+
+## The compact ribbon's tab menu (T-188, contract 9): one radio item per tab, in order, its metadata the tab's id.
+func _fill_tab_menu() -> void:
+	if _tab_menu == null:
+		return
+	var popup := _tab_menu.get_popup()
+	popup.clear()
+	for tab in tab_ids():
+		var index := popup.item_count
+		popup.add_radio_check_item(tab_title(tab), index)
+		popup.set_item_metadata(index, tab)
+	_fit_tab_menu()
+
+
+## The menu names the current tab and checks its item.
+func _sync_tab_menu() -> void:
+	if _tab_menu == null:
+		return
+	_tab_menu.text = tab_title(_active_tab) + MENU_MARK
+	var popup := _tab_menu.get_popup()
+	for index in popup.item_count:
+		popup.set_item_checked(index, popup.get_item_metadata(index) == _active_tab)
+
+
+## One width for the menu, that of its widest tab title, so the commands beside it do not move when the tab changes.
+func _fit_tab_menu() -> void:
+	if _tab_menu == null:
+		return
+	_tab_menu.custom_minimum_size.x = 0.0
+	var widest := 0.0
+	for tab in tab_ids():
+		_tab_menu.text = tab_title(tab) + MENU_MARK
+		widest = maxf(widest, _tab_menu.get_combined_minimum_size().x)
+	_tab_menu.custom_minimum_size.x = widest
+	_sync_tab_menu()
+
+
+func _on_tab_menu_pressed(id: int) -> void:
+	var popup := _tab_menu.get_popup()
+	var tab: StringName = popup.get_item_metadata(popup.get_item_index(id))
+	_set_active_tab(tab)
+
+
+## The compact ribbon's tab menu (T-188, contract 9), shown in place of the tab headers in the compact preset; null before a build.
+func tab_menu() -> MenuButton:
+	return _tab_menu
 
 
 func _first_tab() -> StringName:
@@ -550,6 +671,22 @@ func variant_picker() -> VariantPicker:
 ## The Checks group on the Construct tab (T-190), or null when the ribbon holds no Construct tab.
 func checks_group() -> ChecksGroup:
 	return _checks_group
+
+
+## The slot of the Junctions tab's family picker (T-188): the Junctions addon adds its picker here. Null when the ribbon holds no
+## Junctions tab.
+func family_slot() -> HBoxContainer:
+	return _family_slot
+
+
+## Enables or disables the button of one command (T-188: a junction tool is enabled only for a family of its kind).
+func set_command_enabled(id: StringName, enabled: bool) -> void:
+	if _buttons.has(id):
+		(_buttons[id] as Button).disabled = not enabled
+
+
+func is_command_enabled(id: StringName) -> bool:
+	return _buttons.has(id) and not (_buttons[id] as Button).disabled
 
 
 ## The tab that holds the group `group`, or &"" for a group the ribbon does not hold.
@@ -697,6 +834,27 @@ func _build_checks_group() -> Control:
 	return column
 
 
+## The Family group (T-188): the slot the Junctions addon puts its family picker in, at a fixed width, and Import family… beside it.
+func _build_family_group(members: Array[Dictionary]) -> Control:
+	var column := _group_column(JUNCTION_FAMILY_GROUP)
+	var row := HBoxContainer.new()
+	row.name = "Commands"
+	row.add_theme_constant_override(&"separation", 2)
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(row)
+	_family_slot = HBoxContainer.new()
+	_family_slot.name = "FamilySlot"
+	_family_slot.size_flags_vertical = Control.SIZE_SHRINK_CENTER | Control.SIZE_EXPAND
+	_family_slot.custom_minimum_size.x = FAMILY_SLOT_COMPACT_PX if _compact else FAMILY_SLOT_PX
+	row.add_child(_family_slot)
+	for command in members:
+		var command_button := _build_button(command)
+		row.add_child(command_button)
+		_buttons[command["id"]] = command_button
+	_add_caption(column, JUNCTION_FAMILY_GROUP)
+	return column
+
+
 func _unfocus_picker(picker: VariantPicker) -> void:
 	picker.dropdown().focus_mode = Control.FOCUS_NONE
 	picker.manage_button().focus_mode = Control.FOCUS_NONE
@@ -755,6 +913,8 @@ static func group_titles() -> Dictionary:
 		CHECKS_GROUP: TranslationServer.translate("Checks"),
 		LIBRARY_GROUP: TranslationServer.translate("Library", "ribbon group"), SNAP_GROUP: TranslationServer.translate("Snap"),
 		SYSTEMS_GROUP: TranslationServer.translate("Systems"),
+		JUNCTION_FAMILY_GROUP: TranslationServer.translate("Family"), JUNCTION_TOOLS_GROUP: TranslationServer.translate("Place", "ribbon group"),
+		TOPOLOGY_GROUP: TranslationServer.translate("Network"),
 		&"view": TranslationServer.translate("View"), &"app": TranslationServer.translate("Application"),
 	}
 
@@ -924,6 +1084,13 @@ func _apply_compact() -> void:
 		_tab_bar.add_theme_constant_override(&"separation", 0 if _compact else 4)
 		for header: Button in _tab_buttons.values():
 			header.theme_type_variation = &"RibbonButton" if _compact else &""
+			# The compact ribbon shows its tab headers as one menu (T-188, contract 9); the labelled ribbon keeps its tab strip.
+			header.visible = not _compact
+		if _tab_menu != null:
+			_tab_menu.visible = _compact
+			_fit_tab_menu()
+	if _family_slot != null:
+		_family_slot.custom_minimum_size.x = FAMILY_SLOT_COMPACT_PX if _compact else FAMILY_SLOT_PX
 	for caption in _captions:
 		caption.visible = not _compact
 	if _checks_group != null:

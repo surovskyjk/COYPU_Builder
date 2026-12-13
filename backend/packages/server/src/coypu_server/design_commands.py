@@ -609,15 +609,27 @@ def follow_changes(
     spans, the structures' ranges among them, and the live checks (T-189). Returns the row groups it touched,
     all the spans, `changes` first, and the ranges whose corridor sections the structures changed."""
     junctions = junction_follow().propagate(project, changes)
-    keys = set(junctions.keys)
     changes = (*changes, *junctions.spans)
-    keys |= placement_commands.follow_spans(project, changes)
+    modes = placement_commands.rule_generators().junction_modes(
+        project, (identity for _group, identity in junctions.keys)
+    )
+    followed, corridor = follow_solved(project, changes, modes)
+    return set(junctions.keys) | followed, changes, corridor
+
+
+def follow_solved(
+    project: ProjectState, changes: tuple[SpanChange, ...], modes: set[str]
+) -> tuple[set[RowKey], tuple[SpanChange, ...]]:
+    """What follows the spans `changes` once the junctions on them are solved again, for the design commands
+    (`follow_changes`) and the junction commands alike: the placed objects and the generators follow every
+    span, the signals generators of `modes` (those of the junctions solved again) run on the new network, and
+    then the structures follow. Returns the row groups it touched and the ranges whose corridor sections the
+    structures changed."""
+    keys = placement_commands.follow_spans(project, changes)
     rules = placement_commands.rule_generators()
-    modes = rules.junction_modes(project, (identity for _group, identity in junctions.keys))
     keys |= rules.rerun_signals(project, modes, ran=(change.alignment_id for change in changes))
     moved, corridor = structure_commands.follow_spans(project, changes)
-    keys |= moved
-    return keys, changes, corridor
+    return keys | moved, corridor
 
 
 # --- design.delete ---------------------------------------------------------------------------------------
