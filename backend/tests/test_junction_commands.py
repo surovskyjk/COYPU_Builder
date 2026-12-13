@@ -276,6 +276,26 @@ async def test_deleting_a_junction_detaches_its_continuations(tmp_path):
     assert await save_dump(session, path) == before
 
 
+async def test_deleting_a_junction_flags_a_structure_on_its_leg_and_an_undo_restores_both(tmp_path):
+    """Integration 8 (T-187 with T-195): a leg dropped with its junction keeps the structures on it, flagged,
+    as `design.delete` does; on `junction.set` the leg keeps its own stations, so a structure on it stays."""
+    path = tmp_path / "k.coypub"
+    session, design = await kralupy(path)
+    placed = await place(session, TURNOUT, design, STRAIGHT_STATION)
+    leg_id = placed["legs"]["diverging"]
+    wall = {"alignment_id": leg_id, "s_from": 5.0, "s_to": 15.0, "family": "retaining_wall_l"}
+    await ok(session, "structure.place", wall)
+    await ok(session, "junction.set", {"id": placed["junction_id"], "station": STRAIGHT_STATION + 25.0})
+    (kept,) = (await ok(session, "structure.list"))["structures"]
+    assert (kept["s_from"], kept["s_to"], kept["flags"]) == (5.0, 15.0, ())
+    before = await save_dump(session, path)
+    await ok(session, "junction.delete", {"id": placed["junction_id"]})
+    (flagged,) = (await ok(session, "structure.list"))["structures"]
+    assert "structure.alignment_missing" in flagged["flags"]
+    await ok(session, "history.undo")
+    assert await save_dump(session, path) == before
+
+
 async def test_junction_set_keeps_its_leg_ids_and_refuses_another_kind(tmp_path):
     path = tmp_path / "k.coypub"
     session, design = await kralupy(path)

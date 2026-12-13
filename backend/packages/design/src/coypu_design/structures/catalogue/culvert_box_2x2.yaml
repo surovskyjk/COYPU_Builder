@@ -1,0 +1,19 @@
+# An example structure family shipped with COYPU Builder. Its values are round, plausible numbers made up
+# for this file: they are not taken from any standard or rule book. Your own families govern, so import them
+# before you rely on a layout.
+schema: coypu/structure/1
+name: culvert_box_2x2
+description: A box culvert of 2 m by 2 m under the embankment, square to the track unless skewed.
+kind: culvert
+modes:
+  - heavy_rail
+  - light_rail_tram
+  - trolleybus
+  - road_service
+parameters:
+  skew_deg: 0
+  extension_m: 1
+opening:
+  shape: box
+  width_m: 2
+  height_m: 2

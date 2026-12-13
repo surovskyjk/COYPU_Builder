@@ -36,7 +36,7 @@ import numpy as np
 from coypu_design.alignment.alignment_design import AlignmentDesign
 from coypu_design.alignment.parallel import DerivedTrack
 from coypu_document import cache as provider_cache
-from coypu_document import codec, design_codec, junction_rows, migrations, placement_rows
+from coypu_document import codec, design_codec, junction_rows, migrations, placement_rows, structure_rows
 from coypu_document import store as project_store
 from coypu_document.definitions import DefinitionRecord
 from coypu_document.design_tables import DesignRow
@@ -236,12 +236,14 @@ SECTION_DEFINITION_KIND = "section"  # a section assembly a design uses (T-179)
 DOCUMENT_DEFINITION_KINDS = (
     frozenset({SECTION_DEFINITION_KIND, junction_rows.FAMILY_KIND, placement_rows.MODEL_KIND})
     | placement_rows.DEFINITION_KINDS
+    | structure_rows.DEFINITION_KINDS
 )
 """The kinds of `definition` row the document holds and the commands record (ADR 0014 §4): the sections the
 designs use (T-179), the junction families the junctions name (T-187), the items and assemblies the placed
-objects name (T-191), the layout rules the rule generators name (T-197) and the imported models (T-192). A
-template's row (T-176) and a rule pack's (T-189) are written outside the commands, once by their content, and
-read from the working copy; the document leaves them in the table untouched."""
+objects name (T-191), the layout rules the rule generators name (T-197), the imported models (T-192) and the
+structure families (T-195). A template's row (T-176) and a rule pack's (T-189) are written outside the
+commands, once by their content, and read from the working copy; the document leaves them in the table
+untouched."""
 MAX_DEFINITIONS = 1024
 MAX_DEFINITION_BYTES = 1024 * 1024  # the definition loader's own cap (`coypu_params.loader.MAX_BYTES`)
 
@@ -1967,8 +1969,19 @@ def read_definition(conn: sqlite3.Connection, sha256: str) -> DefinitionRecord |
 def _check_placement_rows(
     name: str, design: Mapping[str, DesignRow], definitions: Mapping[str, DefinitionRecord]
 ) -> None:
-    """Every object and generator row decodes, and every definition it names is in the file (T-191)."""
+    """Every object, generator and structure row decodes, and every definition it names is in the file (T-191,
+    T-195)."""
     for row_id, row in design.items():
+        if row.kind in structure_rows.STRUCTURE_KINDS:
+            try:
+                structure = structure_rows.structure_of(row.data)
+            except structure_rows.StructureRowError as exc:
+                raise _damaged(name, "entity", f"{row.kind} '{row_id}': {exc}") from None
+            if any(sha not in definitions for sha in structure_rows.named_hashes(structure)):
+                raise _damaged(
+                    name, "entity", f"{row.kind} '{row_id}' names a definition the file does not hold"
+                )
+            continue
         if row.kind not in placement_rows.PLACEMENT_KINDS:
             continue
         try:

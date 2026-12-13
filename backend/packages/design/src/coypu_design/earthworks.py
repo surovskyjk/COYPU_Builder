@@ -18,7 +18,7 @@ Pure numpy, float64 throughout, and no I/O: the heights come in as a callable
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -29,6 +29,7 @@ from coypu_kernel.terrain_surface import NO_SOURCE
 FLAG_NO_GROUND = 1  # no ground under the centreline: no area, ground_h is NaN
 FLAG_OPEN_SIDE = 2  # a side whose template finds no daylight within max_half_width_m
 FLAG_PARTIAL = 4  # some ground across the section is missing: the areas use only the ground there is
+FLAG_STRUCTURE = 32  # inside a bridge's or tunnel's cleared range (T-195): no earthworks, no volume
 
 MAX_SAMPLES_PER_SIDE = 10_000  # bounds the cost of one section: max_half_width_m / sample_spacing_m
 _CHUNK_POINTS = 200_000  # sample points per call to the heights callable
@@ -360,4 +361,34 @@ def with_corridor_areas(
         fill_volume_m3=end_area_volume(at, new_fill, valid),
         no_ground_spans=no_ground_spans(at, ~valid),
         basis=BASIS_CORRIDOR,
+    )
+
+
+def with_structures(profile: GroundProfile, cleared: Sequence[tuple[float, float]]) -> GroundProfile:
+    """The profile with the earthworks removed where a bridge or a tunnel clears them (T-195, contract 3): a
+    station strictly inside a cleared range is flag 32, has no cut or fill, and no volume pair uses it, as
+    no pair uses a station without ground. The ground line, the other flags and the basis are kept."""
+    at = profile.station
+    inside = np.zeros(len(at), dtype=bool)
+    for lo, hi in cleared:
+        inside |= (at > lo + _STATION_TOLERANCE_M) & (at < hi - _STATION_TOLERANCE_M)
+    if not inside.any():
+        return profile
+    flags = profile.flags.copy()
+    flags[inside] |= FLAG_STRUCTURE
+    cut = np.where(inside, 0.0, profile.cut_area)
+    fill = np.where(inside, 0.0, profile.fill_area)
+    valid = (flags & (FLAG_NO_GROUND | FLAG_STRUCTURE)) == 0
+    return GroundProfile(
+        station=profile.station,
+        rail_h=profile.rail_h,
+        ground_h=profile.ground_h,
+        source=profile.source,
+        cut_area=cut,
+        fill_area=fill,
+        flags=flags,
+        cut_volume_m3=end_area_volume(at, cut, valid),
+        fill_volume_m3=end_area_volume(at, fill, valid),
+        no_ground_spans=profile.no_ground_spans,
+        basis=profile.basis,
     )

@@ -74,6 +74,7 @@ var _view_capture: ViewCapture  # answers the backend's screenshot requests (T-1
 var _terrain: TerrainField
 var _context: ContextField
 var _alignment_editor: AlignmentEditor  # the design editing of the Alignment addon (T-174)
+var _structure_editor: StructureEditor  # the structures of the Structures addon (T-195)
 var _plan_view: PlanViewMode  # the plan view's camera (T-175)
 var _plan_annotations: PlanAnnotations  # the plan view's overlay and the shared cursor on the track (T-175)
 var _issue_overlay: IssueOverlay  # the checks' bands and markers in the 3D and the plan view (T-190)
@@ -255,6 +256,10 @@ func _ready() -> void:
 	add_child(_alignment_editor)
 	_alignment_editor.setup(self, _world as SubViewport, _shell)
 	_shell.ribbon().command_invoked.connect(_alignment_editor.on_command)
+	_structure_editor = StructureEditor.new()
+	add_child(_structure_editor)
+	_structure_editor.setup(self, _world as SubViewport, _shell)
+	_shell.ribbon().command_invoked.connect(_structure_editor.on_command)
 	wire_plan_and_profile()
 	wire_checks()
 	_library_editor = LibraryEditor.new()
@@ -312,6 +317,11 @@ func library_editor() -> LibraryEditor:
 
 func shell() -> UiShell:
 	return _shell
+
+
+## The structures of the Construct tab (T-195): the capture driver places a bridge through it.
+func structure_editor() -> StructureEditor:
+	return _structure_editor
 
 
 ## The 3D viewport the view mode and the render settings apply to (T-144 A): the view area's SubViewport, never the window.
@@ -450,6 +460,8 @@ func wire_plan_and_profile() -> void:
 	_alignment_editor.set_escape_handler(Callable(profile, "cancel_design_drag"))
 	profile.editor().vpi_selected.connect(_alignment_editor.select_vpi)
 	profile.editor().edit_refused.connect(func(sentence: String) -> void: EventBus.status_message.emit(sentence))
+	# The profile draws the structures from its ground profile and bands (T-195): it reads them again when they change.
+	_structure_editor.structures_changed.connect(func(alignment_id: String) -> void: profile.refresh_structures(alignment_id))
 
 
 ## The checks (T-190): their overlay joins the 3D view (it draws in the plan view too), their row joins the bands under the profile, and

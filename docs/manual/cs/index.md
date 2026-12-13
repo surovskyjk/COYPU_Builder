@@ -64,6 +64,8 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
     úpravách, seznam vad, kontroly v pohledu a v pásech, traťová rychlost návrhu
 18. [Knihovna a umísťování objektů](18-library-and-placement.md) — panel knihovny, umístění jednoho objektu,
     řada podél koleje, rozptýlení v ploše, úchyty, objekty sledující úpravu koleje
+19. [Objekty](19-structures.md) — umístění mostu, tunelu, propustku nebo zdi dvěma kliknutími, vliv na zemní práce,
+    profil a pásy, jak objekty sledují úpravu návrhu
 
 ---
 

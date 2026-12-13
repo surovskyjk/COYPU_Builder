@@ -49,7 +49,12 @@ const FORMATION_DEPTH_M := 0.8
 const FLAG_NO_GROUND := 1
 ## Flag 8 comes only with flag 1: the row has no bare ground, but a surface model covers it (T-137 Part C).
 const FLAG_SURFACE_MODEL := 8
+## Flag 32 (T-195): a bridge or a tunnel clears the earthworks there. The ground line stays; the row has no cut or fill.
+const FLAG_STRUCTURE := 32
 const SOURCE_NONE := 255
+## The line widths of the structures (T-195): the deck soffit and the tunnel crown, and a pier.
+const STRUCTURE_WIDTH_PX := 2.0
+const PIER_WIDTH_PX := 3.0
 ## Row states: what [method row_states] packs into one byte per row, and the run ends [method sample_rows] keeps.
 const STATE_GROUND := 1
 const STATE_CUT := 2
@@ -92,6 +97,7 @@ const _COLOURS := {
 	"hover": Color(0.3725, 0.4118, 0.4667, 0.9),
 	"formation": Color(0.3, 0.55, 0.35),
 	"background": Color(1.0, 1.0, 1.0),
+	"structure": Color(0.36, 0.38, 0.44),
 }
 
 var _controller: PlaybackController
@@ -110,6 +116,7 @@ var _exaggeration_index := DEFAULT_EXAGGERATION_INDEX
 var _alignment_start := 0.0
 var _alignment_end := 0.0
 var _draw_calls := 0
+var _structure_lines := 0
 var _drawn_texts: Array[Rect2] = []
 var _drawn_strings := PackedStringArray()
 var _drawn_plates: Array[Rect2] = []
@@ -684,7 +691,8 @@ static func _clip_half_plane(polygon: PackedVector2Array, edge: float, keep_abov
 ## One polygon per maximal run of the rows `indices` (ascending) where the ground is on the cut side of the formation (`cut`) or
 ## the fill side, between the ground and the formation `rail - depth`. Consecutive indices are joined by a straight segment, so
 ## the rows may be a sample of the window (see [method sample_rows]). A run is cut where the ground crosses the formation, so the
-## polygon's edges are the ground and the formation between the crossings. Degenerate runs are dropped.
+## polygon's edges are the ground and the formation between the crossings. Degenerate runs are dropped. A row without bare ground,
+## or one a bridge or a tunnel clears (flag 32, T-195), ends a run: it has no earthworks to shade.
 static func band_runs(stations: PackedFloat64Array, ground: PackedFloat64Array, flags: PackedByteArray,
 		rail: PackedFloat64Array, depth: float, indices: PackedInt32Array, cut: bool) -> Array:
 	var polygons: Array = []
@@ -717,7 +725,8 @@ static func _band_spans(stations: PackedFloat64Array, ground: PackedFloat64Array
 		var g1 := ground[i1]
 		var f0 := rail[i] - depth
 		var f1 := rail[i1] - depth
-		if is_nan(g0) or is_nan(g1) or _flagged(flags, i) or _flagged(flags, i1):
+		var cleared := structure_flagged(flags, i) or structure_flagged(flags, i1)
+		if is_nan(g0) or is_nan(g1) or _flagged(flags, i) or _flagged(flags, i1) or cleared:
 			if top.size() >= 2:
 				spans.append([top, bottom])
 			top = PackedVector2Array()
@@ -886,6 +895,11 @@ static func _first_after(stations: PackedFloat64Array, station: float) -> int:
 
 static func _flagged(flags: PackedByteArray, index: int) -> bool:
 	return index < flags.size() and (flags[index] & FLAG_NO_GROUND) != 0
+
+
+## Whether a bridge or a tunnel clears the earthworks at row `index` (flag 32, T-195).
+static func structure_flagged(flags: PackedByteArray, index: int) -> bool:
+	return index < flags.size() and (flags[index] & FLAG_STRUCTURE) != 0
 
 
 static func _surface_flagged(flags: PackedByteArray, index: int) -> bool:
@@ -1247,8 +1261,9 @@ func _refresh_readout() -> void:
 	else:
 		_set_readout("ground", "Ground " + tr("no ground data"))
 		_set_readout("difference", "Ground − rail —")
-	# A row with no bare ground has no cut or fill to report, so its areas read "—", not 0.0 m².
-	if _flagged(_profile["flags"], int(readout["row"])):
+	# A row with no bare ground has no cut or fill to report, so its areas read "—", not 0.0 m², and neither has a row a bridge or a
+	# tunnel clears (T-195).
+	if _flagged(_profile["flags"], int(readout["row"])) or structure_flagged(_profile["flags"], int(readout["row"])):
 		_set_readout("cut", "Cut —")
 		_set_readout("fill", "Fill —")
 	else:
@@ -1506,6 +1521,7 @@ func _draw() -> void:
 		_draw_line(run, plot, window, vertical, _colour("ground"), GROUND_WIDTH_PX)
 	_draw_line(_line_points(stations, rail, 0.0, drawn), plot, window, vertical, _colour("rail"), RAIL_WIDTH_PX)
 	_draw_line(_line_points(stations, rail, -depth, drawn), plot, window, vertical, _colour("formation"), 1.0)
+	_draw_structures(plot, window, vertical)
 	if _has_cursor:
 		var x := _x_of(_cursor, plot, window)
 		draw_line(Vector2(x, plot.position.y), Vector2(x, plot.end.y), _colour("cursor"), CURSOR_WIDTH_PX, true)
@@ -1611,6 +1627,71 @@ static func _line_points(stations: PackedFloat64Array, heights: PackedFloat64Arr
 		var i := indices[k]
 		out[k] = Vector2(stations[i], heights[i] + offset)
 	return out
+
+
+## The lines the profile draws for the structures of a ground profile (T-195, contract 5), in data units: every position is the
+## backend's layout. Each is a dictionary with `item` ("soffit", "pier", "crown" or "wall"), `id` and `points` ((station, height)
+## pairs): the deck soffit and the tunnel crown as polylines, each pier as the vertical from the soffit to its foundation's foot (to
+## the ground when it has none), and a wall's top. A structure whose range left its track is not in the reply, so it is not drawn.
+static func structure_marks(structures: Array) -> Array:
+	var marks: Array = []
+	for structure: Dictionary in structures:
+		var id := String(structure.get("id", ""))
+		for item: String in ["soffit", "crown", "wall_top"]:
+			var line := PackedVector2Array()
+			for point: Array in structure.get(item, []):
+				line.append(Vector2(float(point[0]), float(point[1])))
+			if line.size() >= 2:
+				marks.append({"item": "wall" if item == "wall_top" else item, "id": id, "points": line})
+		for pier: Dictionary in structure.get("piers", []):
+			var station := float(pier["station"])
+			var foot: Variant = pier.get("bottom_h")
+			if foot == null:
+				foot = pier.get("ground_h")
+			if foot == null:
+				continue
+			marks.append({
+				"item": "pier", "id": id,
+				"points": PackedVector2Array([Vector2(station, float(pier["top_h"])), Vector2(station, float(foot))]),
+			})
+	return marks
+
+
+## How many structure lines the last draw drew (T-195): what the tests check.
+func drawn_structure_lines() -> int:
+	return _structure_lines
+
+
+## Reads again the ground profile and the bands of `alignment_id` when the panel shows it (T-195): its structures changed, and the
+## backend's ground profile carries their layout.
+func refresh_structures(alignment_id: String) -> void:
+	Session.forget_ground_profile(alignment_id)
+	if alignment_id != _alignment_id:
+		return
+	await _refetch_profile_quiet()
+	if alignment_id == _design_id:
+		await refresh_bands()
+
+
+func _draw_structures(plot: Rect2, window: Vector2, vertical: Vector2) -> void:
+	_structure_lines = 0
+	var colour := _colour("structure")
+	for mark: Dictionary in structure_marks(_profile.get("structures", [])):
+		var points: PackedVector2Array = mark["points"]
+		var item := String(mark["item"])
+		if item == "pier":
+			var station := points[0].x
+			if station < window.x or station > window.y:
+				continue
+			var top := Vector2(_x_of(station, plot, window), _y_of(points[0].y, plot, vertical))
+			var foot := Vector2(top.x, _y_of(points[1].y, plot, vertical))
+			draw_line(top, foot, colour, PIER_WIDTH_PX, true)
+			_structure_lines += 1
+			continue
+		var clipped := clip_polyline_x(points, window.x, window.y)
+		if clipped.size() >= 2:
+			draw_polyline(_to_pixels(clipped, plot, window, vertical), colour, STRUCTURE_WIDTH_PX, true)
+			_structure_lines += 1
 
 
 ## Draws a polyline of (station, height) points, clipped to the window's stations, in the drawing's pixels.

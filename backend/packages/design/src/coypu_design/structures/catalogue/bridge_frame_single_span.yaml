@@ -1,0 +1,26 @@
+# An example structure family shipped with COYPU Builder. Its values are round, plausible numbers made up
+# for this file: they are not taken from any standard or rule book. Your own families govern, so import them
+# before you rely on a layout.
+schema: coypu/structure/1
+name: bridge_frame_single_span
+description: A frame bridge of one span of at most 20 m between its two abutments.
+kind: bridge
+modes:
+  - heavy_rail
+  - light_rail_tram
+  - trolleybus
+  - road_service
+parameters:
+  max_span_m: 20
+  max_spans: 1
+  abutment_length_m: 6
+  foundation_depth_m: 3
+  formation_depth_m: 0.8
+deck:
+  - [-5, 0]
+  - [5, 0]
+  - [5, -1]
+  - [-5, -1]
+pier:
+  width_m: 1
+  length_m: 6

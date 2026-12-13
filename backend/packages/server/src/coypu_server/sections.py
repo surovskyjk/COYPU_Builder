@@ -49,6 +49,8 @@ from coypu_server.design_cache import evaluation_of
 from coypu_server.design_commands import active_entry, entry_of, store_entry
 from coypu_server.errors import ProtocolError
 from coypu_server.session import DesignEntry, ProjectState, Session
+from coypu_server.structure_scene import clearances_of
+from coypu_server.structure_scene import inputs_of as structure_inputs
 
 CATALOGUE_PACKAGE = "coypu_design.sections"
 CATALOGUE_FOLDER = "catalogue"
@@ -215,6 +217,7 @@ def corridor_design(
         heights=heights,
         chainage_breaks=entry.design.chainage_breaks,
         pivot=entry.design.pivot,
+        structures=clearances_of(project, entry.row.id),
     )
     try:
         check_regions(design)
@@ -310,7 +313,8 @@ class CorridorBuild:
 
 def inputs_of(project: ProjectState, entry: DesignEntry, terrain_revision: int) -> tuple:
     """What a corridor depends on: the design's content key, its regions, each bound alignment (a design by
-    its content key, an imported alignment by its object, which an import replaces) and the terrain."""
+    its content key, an imported alignment by its object, which an import replaces), the terrain, and the
+    structures on the design (T-195)."""
     bound: list[tuple[str, object]] = []
     for alignment_id in sorted({a for record in entry.section_regions for _role, a in record.bindings}):
         design = active_entry(project, alignment_id)
@@ -321,7 +325,8 @@ def inputs_of(project: ProjectState, entry: DesignEntry, terrain_revision: int) 
             bound.append((alignment_id, id(imported.alignment)))
         else:
             bound.append((alignment_id, None))
-    return (entry.key, entry.section_regions, tuple(bound), terrain_revision)
+    structures = structure_inputs(project, entry.row.id)
+    return (entry.key, entry.section_regions, tuple(bound), terrain_revision, structures)
 
 
 def built(project: ProjectState, design_id: str) -> CorridorBuild:
@@ -355,6 +360,7 @@ def volumes_dto(volumes: Volumes) -> wire.CorridorVolumesDTO:
             for r in volumes.regions
         ),
         no_ground_spans=tuple((float(a), float(b)) for a, b in volumes.no_ground_spans),
+        structure_spans=tuple((float(a), float(b)) for a, b in volumes.structure_spans),
     )
 
 

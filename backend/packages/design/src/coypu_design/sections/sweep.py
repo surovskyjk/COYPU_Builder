@@ -31,6 +31,7 @@ import numpy as np
 
 from coypu_design.alignment.alignment_design import ChainageBreak
 from coypu_design.sections.evaluate import (
+    CLEAR,
     STATION_TOL_M,
     CorridorDesign,
     CrossSection,
@@ -39,6 +40,7 @@ from coypu_design.sections.evaluate import (
     evaluate_sections,
     frames_at,
     region_at,
+    structure_state,
     transition_at,
 )
 from coypu_design.sections.schema import SectionError
@@ -122,8 +124,9 @@ def displayed_grid(
 
 
 def key_stations(design: CorridorDesign) -> np.ndarray:
-    """The stations a sweep never skips: element boundaries, vertical key stations, cant ramp ends, and region
-    boundaries and transition ends."""
+    """The stations a sweep never skips: element boundaries, vertical key stations, cant ramp ends, region
+    boundaries and transition ends, and the ends of every structure's clearance (T-195), with the middle of a
+    cleared range, so a cleared range always holds a section of its own."""
     alignment = design.alignment
     keys = [
         alignment.horizontal.stations,
@@ -135,6 +138,12 @@ def key_stations(design: CorridorDesign) -> np.ndarray:
         keys.append(np.array([region.station_from, region.station_to]))
         if region.transition_m > 0.0:
             keys.append(np.array([region.station_from + region.transition_m]))
+    start, end = alignment.station_start, alignment.station_end
+    for clearance in design.structures:
+        ends = [clearance.station_from, clearance.station_to]
+        if clearance.effect == CLEAR:
+            ends.append(0.5 * (clearance.station_from + clearance.station_to))
+        keys.append(np.array([s for s in ends if start <= s <= end], dtype=np.float64))
     return np.unique(np.concatenate([np.asarray(k, dtype=np.float64) for k in keys]))
 
 
@@ -260,8 +269,9 @@ def volumes_of(sections: Sequence[CrossSection]) -> Volumes:
 
 def _reuse(work: Work, design: CorridorDesign, rebuild: Rebuild) -> list[CrossSection | None]:
     """The previous sections this sweep can keep: outside the changed span, at the same station before it and
-    at `station - delta` after it, with the same region content and transition fraction, and built on the same
-    frames (`frame_fingerprint`), so a target that changed on its own is rebuilt too."""
+    at `station - delta` after it, with the same region content and transition fraction, in the same structure
+    state (T-195), and built on the same frames (`frame_fingerprint`), so a target that changed on its own is
+    rebuilt too."""
     previous = rebuild.previous.sections
     old_stations = np.array([x.station for x in previous], dtype=np.float64)
     s0, s1 = rebuild.changed
@@ -272,9 +282,14 @@ def _reuse(work: Work, design: CorridorDesign, rebuild: Rebuild) -> list[CrossSe
         old = station if station < s0 else station - rebuild.delta
         lo = int(np.searchsorted(old_stations, old - STATION_TOL_M))
         key = design.regions[int(region)].content_key
+        state = structure_state(design.structures, float(station))
         while lo < len(previous) and old_stations[lo] <= old + STATION_TOL_M:
             candidate = previous[lo]
-            if candidate.context[0] == key and abs(candidate.context[1] - float(t)) <= REUSE_T_TOL:
+            if (
+                candidate.context[0] == key
+                and abs(candidate.context[1] - float(t)) <= REUSE_T_TOL
+                and candidate.structure == state
+            ):
                 out[k] = candidate
                 break
             lo += 1

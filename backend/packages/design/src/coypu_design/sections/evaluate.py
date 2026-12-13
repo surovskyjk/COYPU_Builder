@@ -21,6 +21,12 @@ points, and each side's daylight rule beyond them. Each side is classed cut or f
 point, walked outward to its daylight, and the areas are integrated from daylight to daylight, split at every
 crossing. A side that finds no ground within the reach is open: flag 2, and its areas run to the reach.
 
+**Structures** (T-195) change the earthworks over their station ranges (`Clearance`, made by
+`coypu_design.structures.earthworks`). Strictly inside a `clear` range (a bridge between its abutments, a
+tunnel between its portals) a section has no earthworks: no daylight, no areas, flag 32 (`FLAG_STRUCTURE`).
+Over a `wall` range the wall's side has a vertical face at its daylight start point in place of its slope: its
+daylight is that point at the ground's height, coded `wall`, and the areas stop there.
+
 Pure: numpy and the kernel only. The ground comes in as a callable (`TerrainStack.heights_and_source` in the
 server).
 """
@@ -36,7 +42,7 @@ from typing import Final
 import numpy as np
 
 from coypu_design.alignment.alignment_design import ChainageBreak
-from coypu_design.earthworks import FLAG_NO_GROUND, FLAG_OPEN_SIDE, FLAG_PARTIAL
+from coypu_design.earthworks import FLAG_NO_GROUND, FLAG_OPEN_SIDE, FLAG_PARTIAL, FLAG_STRUCTURE
 from coypu_design.sections.schema import (
     AXIS,
     DaylightValues,
@@ -54,6 +60,10 @@ from coypu_kernel.lrs import frames, project_xy
 
 FLAG_TARGET_MISSING: Final = 16
 """A target the section line does not cross at this station: its components are left out."""
+CLEAR: Final = "clear"
+WALL: Final = "wall"
+WALL_CODE: Final = "wall"
+"""The code of a wall's vertical face: a daylight link with a surface of its own (not part of `top`)."""
 
 DATUM_CODES: Final = frozenset({"formation"})
 """The link codes the earthworks datum is built from, between the daylight start points."""
@@ -102,10 +112,46 @@ class SectionRegion:
         return dict(self.bindings).get(role)
 
 
+@dataclass(frozen=True)
+class Clearance:
+    """What a structure does to the sweep over `[station_from, station_to]` (T-195, contract 3): `clear`
+    removes the earthworks strictly inside the range; `wall` gives the side `side` (1 left, -1 right) a
+    vertical face over the closed range."""
+
+    station_from: float
+    station_to: float
+    effect: str
+    side: int = 0
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "station_from", float(self.station_from))
+        object.__setattr__(self, "station_to", float(self.station_to))
+        if self.effect not in (CLEAR, WALL):
+            raise SectionError(f"a clearance is '{CLEAR}' or '{WALL}', not '{self.effect}'")
+        if self.effect == WALL and self.side not in (1, -1):
+            raise SectionError("a wall stands on side 1 (left) or -1 (right)")
+
+    def holds(self, station: float) -> bool:
+        if self.effect == CLEAR:
+            return self.station_from + STATION_TOL_M < station < self.station_to - STATION_TOL_M
+        return self.station_from - STATION_TOL_M <= station <= self.station_to + STATION_TOL_M
+
+
+def structure_state(clearances: Sequence[Clearance], station: float) -> tuple:
+    """What the structures do to the section at `station`: `()` for nothing, `("clear",)` inside a cleared
+    range, else each walled side as `("wall", side)`. A span rebuild reuses a section only in the same
+    state."""
+    if any(c.effect == CLEAR and c.holds(station) for c in clearances):
+        return (CLEAR,)
+    sides = sorted({c.side for c in clearances if c.effect == WALL and c.holds(station)})
+    return tuple((WALL, side) for side in sides)
+
+
 @dataclass(frozen=True, eq=False)
 class CorridorDesign:
     """Everything a section needs besides the station: the alignment, its regions, the alignments the targets
-    are bound to (by id), the ground, and the chainage breaks that place the sweep's round stations."""
+    are bound to (by id), the ground, the chainage breaks that place the sweep's round stations, and what the
+    structures on the alignment do to its earthworks (T-195)."""
 
     alignment: Alignment
     regions: tuple[SectionRegion, ...]
@@ -113,10 +159,12 @@ class CorridorDesign:
     heights: Heights | None = None
     chainage_breaks: tuple[ChainageBreak, ...] = ()
     pivot: RotationPivot | None = None
+    structures: tuple[Clearance, ...] = ()
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "regions", tuple(self.regions))
         object.__setattr__(self, "chainage_breaks", tuple(self.chainage_breaks))
+        object.__setattr__(self, "structures", tuple(self.structures))
 
     @cached_property
     def prepared(self) -> tuple[_Prepared, ...]:
@@ -164,6 +212,7 @@ class CrossSection:
     parameters: Mapping[str, float]
     context: tuple
     frame: np.ndarray  # the frames it was built on: `frame_fingerprint`
+    structure: tuple = ()  # what the structures did to it: `structure_state`
 
     def point(self, key: str) -> tuple[float, float]:
         index = self.key.index(key)
@@ -721,9 +770,13 @@ def _gather(values: np.ndarray, index: np.ndarray, valid: np.ndarray) -> np.ndar
     return np.where(valid, out, np.nan)
 
 
-def _earthworks(rule: _Rule, lay: _Layouts, g: np.ndarray) -> list[_EarthResult]:
+def _earthworks(
+    rule: _Rule, lay: _Layouts, g: np.ndarray, walled: np.ndarray | None = None
+) -> list[_EarthResult]:
     """Phase 1's daylight walk and areas (`earthworks.section_areas`), on a general datum and daylight, for
-    every section of a group at once. `g` holds the ground at the offsets, NaN where there is none."""
+    every section of a group at once. `g` holds the ground at the offsets, NaN where there is none. `walled`
+    (m, 2), left then right, marks the sides a wall closes at their start point (T-195): no slope, no area
+    beyond the start, and the daylight at the start point on the ground."""
     m = len(lay.count)
     results = [_EarthResult() for _ in range(m)]
     x = lay.x
@@ -742,6 +795,7 @@ def _earthworks(rule: _Rule, lay: _Layouts, g: np.ndarray) -> list[_EarthResult]
     width_total = np.zeros(m)
     flags = np.zeros(m, dtype=np.int64)
     for slot, side in ((0, 1), (1, -1)):
+        wall = np.zeros(m, dtype=bool) if walled is None else np.asarray(walled[:, slot], dtype=bool)
         edge = lay.left if side > 0 else lay.right
         xe = lay.xl if side > 0 else lay.xr
         he = lay.hl if side > 0 else lay.hr
@@ -766,16 +820,16 @@ def _earthworks(rule: _Rule, lay: _Layouts, g: np.ndarray) -> list[_EarthResult]
         hit[:, 0] = False
         found = hit.any(axis=1)
         last = np.where(found, np.argmax(hit, axis=1), count - 1)
-        flags[live & ~found] |= FLAG_OPEN_SIDE
+        flags[live & ~found & ~wall] |= FLAG_OPEN_SIDE
         piece = steps[None, :-1] < last[:, None]
         finite_pair = np.isfinite(gs[:, :-1]) & np.isfinite(gs[:, 1:])
-        flags[live & np.any(piece & ~finite_pair, axis=1)] |= FLAG_PARTIAL
+        flags[live & ~wall & np.any(piece & ~finite_pair, axis=1)] |= FLAG_PARTIAL
         width = np.abs(xs[:, 1:] - xs[:, :-1])
         da = d[:, :-1].copy()
         db = d[:, 1:].copy()
         end_x = xs[rows, last]
         end_h = side_template[rows, last]
-        inside = live & found & (s[rows, np.maximum(last, 1)] < 0.0) & (last >= 1)
+        inside = live & ~wall & found & (s[rows, np.maximum(last, 1)] < 0.0) & (last >= 1)
         for r in np.nonzero(inside)[0]:
             k = int(last[r]) - 1
             f = float(d[r, k] / (d[r, k] - d[r, k + 1])) if math.isfinite(d[r, k]) else 1.0
@@ -783,7 +837,7 @@ def _earthworks(rule: _Rule, lay: _Layouts, g: np.ndarray) -> list[_EarthResult]
             db[r, k] = 0.0
             end_x[r] = xs[r, k] + f * (xs[r, k + 1] - xs[r, k])
             end_h[r] = side_template[r, k] + f * (side_template[r, k + 1] - side_template[r, k])
-        use = piece & finite_pair & live[:, None]
+        use = piece & finite_pair & (live & ~wall)[:, None]
         rr, kk = np.nonzero(use)
         c, fl = _linear_parts(width[rr, kk], da[rr, kk], db[rr, kk])
         cut_total += np.bincount(rr, weights=c, minlength=m)
@@ -791,6 +845,12 @@ def _earthworks(rule: _Rule, lay: _Layouts, g: np.ndarray) -> list[_EarthResult]
         width_total += np.bincount(rr, weights=width[rr, kk], minlength=m)
         for r in np.nonzero(live)[0]:
             result = results[r]
+            if wall[r]:
+                face = (float(xe[r]), float(g_edge[r]))
+                result.daylight_offset[slot], result.daylight_height[slot] = face
+                result.kind[slot] = WALL
+                result.paths[slot] = [(float(xe[r]), float(he[r])), face]
+                continue
             result.daylight_offset[slot] = float(end_x[r])
             result.daylight_height[slot] = float(end_h[r])
             result.kind[slot] = "cut" if cut[r] else "fill"
@@ -832,7 +892,10 @@ def _earthworks(rule: _Rule, lay: _Layouts, g: np.ndarray) -> list[_EarthResult]
 
 
 def _daylight_codes(rule: DaylightValues, kind: str, path: Sequence[tuple[float, float]]) -> list[str]:
-    """The code of each daylight link along `path`: the ditch's links, then the slope's and the berms'."""
+    """The code of each daylight link along `path`: the ditch's links, then the slope's and the berms'; a
+    wall's one face."""
+    if kind == WALL:
+        return [WALL_CODE] * (len(path) - 1)
     xe = path[0][0]
     ditch_run = -math.inf
     if kind == "cut" and rule.ditch is not None:
@@ -949,6 +1012,7 @@ class _Group:
     rows: np.ndarray  # chunk rows
     points: np.ndarray  # (m, k, 2) output points
     missing: bool
+    states: tuple[tuple, ...] = ()  # `structure_state` of each row
     rule: _Rule | None = None
     layouts: _Layouts | None = None
     ground: np.ndarray | None = None
@@ -1009,7 +1073,8 @@ def evaluate_sections(
                         [_axis_points(f, plane, fr, group_rows) for f, plane in skeleton.axes], axis=1
                     )
                     points = np.concatenate([points, axis], axis=1)
-                group = _Group(template, skeleton, group_rows, points, bool(pattern.any()))
+                states = tuple(structure_state(design.structures, float(stations[k])) for k in group_rows)
+                group = _Group(template, skeleton, group_rows, points, bool(pattern.any()), states)
                 if template.daylight is not None:
                     group.rule = rules.get(template.daylight)
                     if group.rule is None:
@@ -1093,7 +1158,11 @@ def _ground(design: CorridorDesign, fr: _Frames, groups: Sequence[_Group]) -> No
         if ok.any():
             index = np.nonzero(ok)[0]
             sub = _Layouts(**{name: value[index] for name, value in vars(group.layouts).items()})
-            for i, result in zip(index.tolist(), _earthworks(group.rule, sub, g[index]), strict=True):
+            walled = np.array(
+                [[(WALL, 1) in group.states[i], (WALL, -1) in group.states[i]] for i in index.tolist()],
+                dtype=bool,
+            ).reshape(-1, 2)
+            for i, result in zip(index.tolist(), _earthworks(group.rule, sub, g[index], walled), strict=True):
                 group.results[i] = result
 
 
@@ -1113,7 +1182,18 @@ def _assemble(where: _Row, fr: _Frames, group: _Group, i: int, frame: np.ndarray
     ground_offset = ground_height = _EMPTY
     ground_h = math.nan
     cut = fill = topsoil = 0.0
-    if rule is not None:
+    state = group.states[i] if group.states else ()
+    cleared = state == (CLEAR,)
+    if cleared:
+        flags |= FLAG_STRUCTURE
+        result = group.results[i] if rule is not None and group.results is not None else None
+        if result is not None:
+            lay = group.layouts
+            size = int(lay.count[i])
+            ground_offset, ground_height = lay.x[i, :size], group.ground[i, :size]
+            ground_h = float(group.ground[i, lay.centre[i]])
+            flags |= result.flags & FLAG_NO_GROUND
+    elif rule is not None:
         result = group.results[i] if group.results is not None else None
         if result is None:
             flags |= FLAG_PARTIAL
@@ -1196,6 +1276,7 @@ def _assemble(where: _Row, fr: _Frames, group: _Group, i: int, frame: np.ndarray
         parameters=template.parameters,
         context=template.context,
         frame=frame,
+        structure=state,
     )
 
 

@@ -85,6 +85,7 @@ most 10 000 samples per side (`max_half_width_m / sample_spacing_m`).
 | 2 | no daylight point in the ground that exists on a side. This also holds where the ground ends before `max_half_width_m`, for example at a clip edge, and then comes with flag 4. It does not mean steep terrain |
 | 4 | partial: some ground across the section is missing. A pair with a NaN end is skipped; a side whose edge has no ground is skipped entirely |
 | 8 | a surface model covers the centreline at a flag-1 station (F57). Flag 1 comes alone, or with 8, and never 8 alone |
+| 32 | inside a bridge's or a tunnel's cleared range (T-195, [structures](structures.md)): the ground stays, both areas are 0, and volumes skip it as they skip flag 1 |
 
 A section with ground on only one side is flagged 4, and its areas use only the ground that exists.
 

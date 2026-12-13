@@ -142,7 +142,7 @@ func test_ribbon_holds_only_commands_that_exist() -> void:
 		Ribbon.CMD_FILE_NEW, Ribbon.CMD_FILE_OPEN, Ribbon.CMD_FILE_SAVE, Ribbon.CMD_FILE_SAVE_AS,
 		Ribbon.CMD_FILE_OPEN_RUN, Ribbon.CMD_FILE_RECENT,
 		Ribbon.CMD_IMPORT_SOURCES, Ribbon.CMD_EXPORT_ENVELOPE, Ribbon.CMD_EDIT_DESIGN, Ribbon.CMD_DRAW_DESIGN, Ribbon.CMD_IMPORT_CSV,
-		Ribbon.CMD_EXPORT_CSV, Ribbon.CMD_ADD_PARALLEL, Ribbon.CMD_CAMERA_PLAN, Ribbon.CMD_RUNS_COMPUTE, Ribbon.CMD_CAMERA_ORBIT, Ribbon.CMD_CAMERA_WAYSIDE,
+		Ribbon.CMD_EXPORT_CSV, Ribbon.CMD_ADD_PARALLEL, Ribbon.CMD_CAMERA_PLAN, Ribbon.CMD_PLACE_STRUCTURE, Ribbon.CMD_RUNS_COMPUTE, Ribbon.CMD_CAMERA_ORBIT, Ribbon.CMD_CAMERA_WAYSIDE,
 		Ribbon.CMD_CAMERA_CAB, Ribbon.CMD_VIEW_MODE, Ribbon.CMD_SOURCE_BOUNDARIES, Ribbon.CMD_SETTINGS,
 		Ribbon.CMD_LIBRARY, Ribbon.CMD_PLACE, Ribbon.CMD_ARRAY, Ribbon.CMD_SCATTER, Ribbon.CMD_IMPORT_MODEL,
 		Ribbon.CMD_SNAP_TRACK, Ribbon.CMD_SNAP_HEIGHT, Ribbon.CMD_SNAP_ATTACH,
@@ -777,7 +777,7 @@ func test_the_construct_tab_holds_the_variant_picker_inside_the_limits() -> void
 		await get_tree().process_frame
 		await get_tree().process_frame
 		var ribbon := shell.ribbon()
-		assert_array(ribbon.groups_of(Ribbon.TAB_CONSTRUCT)).is_equal([Ribbon.ALIGNMENT_GROUP, Ribbon.VARIANT_GROUP])
+		assert_array(ribbon.groups_of(Ribbon.TAB_CONSTRUCT)).is_equal([Ribbon.ALIGNMENT_GROUP, Ribbon.VARIANT_GROUP, Ribbon.STRUCTURES_GROUP])
 		assert_array(ribbon.groups_of(Ribbon.TAB_REVIEW)).is_equal([Ribbon.CHECKS_GROUP])
 		for preset in [&"engineering", &"sandbox"]:
 			shell.apply_preset(preset)

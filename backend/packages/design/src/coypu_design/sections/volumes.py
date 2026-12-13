@@ -6,7 +6,9 @@ area that changes linearly along the alignment, and is Phase 1's (`earthworks.en
 
 A pair is never formed across regions: where one region ends and the next starts, each has its own section at
 that station, so an abrupt change of section is counted on both sides with each region's own area. A pair with
-a station without ground under the axis (flag 1) is never used, so a gap in the ground is never bridged.
+a station without ground under the axis (flag 1) is never used, so a gap in the ground is never bridged. A
+section inside a structure's cleared range (flag 32, T-195) is treated the same way: a bridge or a tunnel has
+no earthworks, so no pair with such a section is used, and its runs are reported as `structure_spans`.
 """
 
 from __future__ import annotations
@@ -15,7 +17,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from coypu_design.earthworks import FLAG_NO_GROUND, no_ground_spans
+from coypu_design.earthworks import FLAG_NO_GROUND, FLAG_STRUCTURE, no_ground_spans
 
 
 @dataclass(frozen=True)
@@ -35,6 +37,7 @@ class Volumes:
     fill_m3: float
     topsoil_m3: float
     no_ground_spans: tuple[tuple[float, float], ...]
+    structure_spans: tuple[tuple[float, float], ...] = ()
 
 
 def average_end_area(stations: np.ndarray, areas: np.ndarray, valid: np.ndarray) -> float:
@@ -61,7 +64,10 @@ def corridor_volumes(
     order (by station, and by region where two sections share a station)."""
     s = np.asarray(stations, dtype=np.float64)
     region = np.asarray(regions, dtype=np.int64)
-    valid = (np.asarray(flags, dtype=np.int64) & FLAG_NO_GROUND) == 0
+    bits = np.asarray(flags, dtype=np.int64)
+    missing = (bits & FLAG_NO_GROUND) != 0
+    cleared = (bits & FLAG_STRUCTURE) != 0
+    valid = ~(missing | cleared)
     per_region: list[RegionVolumes] = []
     for index in sorted(set(region.tolist())):
         mask = region == index
@@ -83,5 +89,6 @@ def corridor_volumes(
         cut_m3=float(sum(item.cut_m3 for item in per_region)),
         fill_m3=float(sum(item.fill_m3 for item in per_region)),
         topsoil_m3=float(sum(item.topsoil_m3 for item in per_region)),
-        no_ground_spans=no_ground_spans(s[unique], ~valid[unique]) if len(s) else (),
+        no_ground_spans=no_ground_spans(s[unique], missing[unique]) if len(s) else (),
+        structure_spans=no_ground_spans(s[unique], cleared[unique]) if len(s) else (),
     )

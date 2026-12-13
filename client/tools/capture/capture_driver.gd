@@ -60,6 +60,8 @@ const _MAIN := preload("res://scene/main.gd")
 ## show the PI and the 300 m of the drag's path at once.
 const _DRAG_VIEW_YAW := 0.0
 const _DRAG_VIEW_PITCH := 1.2
+## T-195: the structures are pictured from their side, this far above the horizontal (radians).
+const _STRUCTURE_VIEW_PITCH := 0.45
 const _DRAG_VIEW_DISTANCE_M := 900.0
 const _DRAG_STILL_FRAMES := 10
 const _DRAG_STILL_TIMEOUT_S := 30.0
@@ -212,6 +214,8 @@ func _capture_all() -> void:
 		await _capture_checks()
 	if _scenario.has_library_placement():
 		await _capture_library_placement()
+	if _scenario.has_structures():
+		await _capture_structures()
 	if _scenario.has_perf() and not perf_first:
 		await _record_perf(_scenario.perf, _main.playback())
 
@@ -2245,6 +2249,145 @@ func _parallel_in_preset(preset: String, editor: AlignmentEditor, block: Diction
 	await _frames(10)
 	if editor.session().plan_e(index) != start_e:
 		_errors.append("parallel_track %s: the undo did not bring PI %d back" % [preset, index])
+
+
+## T-195: a structure placed with the Structure tool (scenario `structures`). A design is derived from the first import; the range is
+## the first stretch of `range_m` with ground under all of it. In each preset: the ghost between the two clicks, the placed structure
+## in 3D, the profile in edit mode with its structure and the Structures band, and the Inspector's Structures section. The placement is
+## undone after each preset.
+func _capture_structures() -> void:
+	var block: Dictionary = _scenario.structures
+	var design := await _derive_first_import(_main.alignment_editor())
+	if design.is_empty():
+		_errors.append("structures: no imported alignment could be derived into a design")
+		return
+	var table: AlignmentTable = await Session.fetch_alignment_table(design, 1.0)
+	if table == null:
+		_errors.append("structures: the design's track could not be read")
+		return
+	var range_m := float(block["range_m"])
+	var s_from := await _structure_start(design, table, range_m, float(block["fallback_offset_m"]))
+	_record_check("structures", "structures_range", true, {"design": design, "s_from": s_from, "s_to": s_from + range_m})
+	for preset: String in block["presets"]:
+		await _structures_in_preset(preset, block, design, table, s_from, s_from + range_m)
+
+
+## Coroutine. The whole-10-m station that starts the stretch of `range_m` where the track stands highest above the ground: of the
+## stretches with ground under all of it, the one whose lowest clearance (rail minus ground) is the largest. The design's start plus
+## `fallback_m` when no stretch has ground under all of it.
+func _structure_start(design: String, table: AlignmentTable, range_m: float, fallback_m: float) -> float:
+	var profile: Dictionary = await Session.fetch_ground_profile(design, 10.0)
+	var stations: PackedFloat64Array = profile.get("station", PackedFloat64Array())
+	var ground: PackedFloat64Array = profile.get("ground_h", PackedFloat64Array())
+	var rail: PackedFloat64Array = profile.get("rail_h", PackedFloat64Array())
+	var best := NAN
+	var best_clearance := -INF
+	for i in stations.size():
+		var start := ceilf(stations[i] / 10.0) * 10.0
+		var lowest := INF
+		var covered := false
+		for j in range(i, stations.size()):
+			if is_nan(ground[j]):
+				break
+			lowest = minf(lowest, rail[j] - ground[j])
+			if stations[j] >= start + range_m:
+				covered = true
+				break
+		if covered and lowest > best_clearance:
+			best_clearance = lowest
+			best = start
+	return best if not is_nan(best) else ceilf(table.station_start() / 10.0) * 10.0 + fallback_m
+
+
+## Coroutine. One preset of the structures: the four pictures, then the undo.
+func _structures_in_preset(preset: String, block: Dictionary, design: String, table: AlignmentTable, s_from: float, s_to: float) -> void:
+	var editor: StructureEditor = _main.structure_editor()
+	_shell.apply_preset(StringName(preset))
+	_shell.set_chrome_visible(true)
+	_shell.ribbon().set_active_tab(Ribbon.TAB_CONSTRUCT)
+	_shell.select_bottom_tab(UiShell.BOTTOM_TAB_TIMELINE)
+	Session.selection().select(SelectionState.KIND_ALIGNMENT, design)
+	var opacity := Session.layers().opacity(TerrainField.LAYER_ID)
+	Session.layers().set_opacity(TerrainField.LAYER_ID, float(block["terrain_opacity"]) / 100.0)
+	await _frames(2)
+	# The view: from the side of the range, a little above it, so the deck, the piers and the ground under them show.
+	var middle := (s_from + s_to) * 0.5
+	var along := table.position_at(s_to) - table.position_at(s_from)
+	var side := Vector3(-along.z, 0.0, along.x).normalized()
+	var camera_manager: CameraManager = _main.camera_manager()
+	camera_manager.fly_to(table.position_at(middle))
+	var rig := camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
+	rig.set_view(atan2(side.x, side.z), _STRUCTURE_VIEW_PITCH, float(block["distance_m"]))
+	if not await _await_still_camera(camera_manager.active_camera()):
+		_errors.append("structures %s: the camera did not come to rest within %.0f s" % [preset, _DRAG_STILL_TIMEOUT_S])
+		return
+	# The ghost: the first click, then the pointer along the track to the end.
+	if not await editor.start(String(block["family"]), design):
+		_errors.append("structures %s: the Structure tool could not start on the design" % preset)
+		return
+	var tool := editor.tool()
+	await tool.click_station(s_from)
+	for step in 20:
+		tool.hover_station(roundf(lerpf(s_from + 50.0, s_to, float(step + 1) / 20.0)))
+		await _frames(2)
+	await _wait_until(func() -> bool: return float((tool.last_preview().get("layout", {}) as Dictionary).get("s_to", 0.0)) == s_to, 10.0)
+	await _frames(6)
+	var layout: Dictionary = tool.last_preview().get("layout", {})
+	_record_check("structures", "structures_%s_ghost" % preset, tool.ghost().visible and float(layout.get("s_to", 0.0)) == s_to, {
+		"ghost_updates": tool.ghost_update_count(), "spans": layout.get("spans", []), "warnings": layout.get("warnings", []),
+		"prompt": tool.prompt()})
+	await _shot_png("structures_%s_ghost" % preset, "structures")
+	# The second click places it.
+	var placed: IpcEnvelope = await tool.click_station(s_to)
+	if placed == null or placed.type != "res":
+		_errors.append("structures %s: the structure was refused: %s" % [preset, tool.last_sentence()])
+		tool.cancel()
+		return
+	await _wait_until(func() -> bool: return editor.meshes().structure_ids().size() == 1, 20.0)
+	await _frames(10)
+	_record_check("structures", "structures_%s_placed" % preset, editor.meshes().structure_ids().size() == 1, {
+		"rows": editor.rows(), "mesh_fetches": editor.meshes().fetch_count()})
+	await _shot_png("structures_%s_placed" % preset, "structures")
+	Session.layers().set_opacity(TerrainField.LAYER_ID, opacity)
+	# The profile in edit mode: the deck, the piers and the Structures band.
+	var alignment_editor: AlignmentEditor = _main.alignment_editor()
+	if not await alignment_editor.enter(design):
+		_errors.append("structures %s: the design could not be opened in the editor" % preset)
+		return
+	_shell.select_bottom_tab(UiShell.BOTTOM_TAB_PROFILE)
+	var profile := _shell.profile_panel()
+	await _wait_until(func() -> bool: return (profile.profile().get("structures", []) as Array).size() == 1 \
+		and (profile.design_bands().get("structures", []) as Array).size() == 1, 20.0)
+	profile.set_window_index(0)
+	_put_cursor_at(profile, middle)
+	await _frames(20)
+	var piers := 0
+	for row: Dictionary in profile.profile().get("structures", []):
+		piers += (row.get("piers", []) as Array).size()
+	_record_check("structures", "structures_%s_profile" % preset,
+		profile.drawn_structure_lines() > 0 and profile.strip().structure_bars().size() == 1, {
+			"structure_lines": profile.drawn_structure_lines(), "band_bars": profile.strip().structure_bars().size(), "piers": piers})
+	await _shot_png("structures_%s_profile" % preset, "structures")
+	# The Inspector's Structures section, under the design's rows.
+	Session.selection().select(SelectionState.KIND_ALIGNMENT, design)
+	await _frames(10)
+	var section := editor.section()
+	if section != null:
+		var scroll: Node = section.get_parent()
+		while scroll != null and not (scroll is ScrollContainer):
+			scroll = scroll.get_parent()
+		if scroll != null:
+			(scroll as ScrollContainer).ensure_control_visible(section)
+		await _frames(4)
+	_record_check("structures", "structures_%s_inspector" % preset, section != null and section.rows().size() == 1, {
+		"shown": section != null and section.is_visible_in_tree()})
+	await _shot_png("structures_%s_inspector" % preset, "structures")
+	alignment_editor.leave()
+	await Session.undo()
+	await _wait_until(func() -> bool: return editor.rows().is_empty() and editor.meshes().structure_ids().is_empty(), 20.0)
+	if not editor.rows().is_empty():
+		_errors.append("structures %s: the undo did not remove the structure" % preset)
+
 
 
 ## Every track corridor in the scene: its alignment, the chunks it keeps and the nodes under it, so a chunk left behind by an edit shows

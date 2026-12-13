@@ -8,7 +8,7 @@ extends Control
 ## The bands, top to bottom: Stations (a label every 100 m, km marks), Horizontal (the curvature diagram: straights on the axis, left
 ## curves above and right below, with R= and A= labels), Gradients (‰ and length per grade, the curve R at each VPI), Cant (the cant
 ## diagram, with mm at each plateau), Heights (design and ground at each tick, a dash where there is no ground) and Kilometrage (the
-## chainage breaks). An element's label sits at the middle of the part of it inside the window, so a long one keeps its label. Each band can be hidden; [method visibility] and [method set_visibility] are what the panel saves.
+## chainage breaks), then Structures (T-195: each bridge, tunnel, culvert and wall a bar over its range, with its kind). An element's label sits at the middle of the part of it inside the window, so a long one keeps its label. Each band can be hidden; [method visibility] and [method set_visibility] are what the panel saves.
 ##
 ## Labels never overlap. All candidate labels of the strip are placed in priority order (km marks before 500 m, 500 m before 100 m,
 ## 100 m before element boundaries); a label that would touch one already placed, or leave the plot's width, is dropped. Text is
@@ -20,9 +20,12 @@ extends Control
 ## The row keys changed (a row was added): the panel's menu and saved choice follow [method row_keys].
 signal rows_changed()
 
-const BAND_ORDER: Array[StringName] = [&"stations", &"horizontal", &"gradients", &"cant", &"heights", &"kilometrage"]
+const BAND_ORDER: Array[StringName] = [
+	&"stations", &"horizontal", &"gradients", &"cant", &"heights", &"kilometrage", &"structures",
+]
 const BAND_LINES := {
 	&"stations": 1.0, &"horizontal": 1.5, &"gradients": 1.0, &"cant": 1.0, &"heights": 2.0, &"kilometrage": 1.0,
+	&"structures": 1.0,
 }
 const LINE_PAD_PX := 2.0
 const BAND_PAD_PX := 3.0
@@ -42,6 +45,7 @@ const _COLOURS := {
 	"ground": Color(0.45, 0.32, 0.18),
 	"band_left": Color(0.16, 0.42, 0.75),
 	"band_right": Color(0.78, 0.33, 0.16),
+	"structure": Color(0.36, 0.38, 0.44, 0.35),
 }
 
 var _bands: Dictionary = {}
@@ -156,6 +160,8 @@ static func band_title(key: StringName) -> String:
 			return TranslationServer.translate("Cant")
 		&"heights":
 			return TranslationServer.translate("Heights")
+		&"structures":
+			return TranslationServer.translate("Structures")
 		_:
 			return TranslationServer.translate("Kilometrage")
 
@@ -173,6 +179,8 @@ static func band_caption(key: StringName) -> String:
 			return TranslationServer.translate("Cant")
 		&"heights":
 			return TranslationServer.translate("H")
+		&"structures":
+			return TranslationServer.translate("Str.", "bands caption")
 		_:
 			return TranslationServer.translate("Chain.")
 
@@ -299,6 +307,8 @@ func label_candidates() -> Array:
 				_cant_labels(out, band, font, font_size)
 			&"heights":
 				_height_labels(out, band, font, font_size)
+			&"structures":
+				_structure_labels(out, band, font, font_size)
 			_:
 				_chainage_labels(out, band, font, font_size)
 	return out
@@ -439,6 +449,49 @@ func _chainage_labels(out: Array, band: Rect2, font: Font, font_size: int) -> vo
 		_label(out, &"kilometrage", PackedStringArray([text]), x_of(station), top, PRIORITY_KM, font, font_size)
 
 
+## The kind of each structure, at the middle of its part in the window (T-195).
+func _structure_labels(out: Array, band: Rect2, font: Font, font_size: int) -> void:
+	var top := band.position.y + BAND_PAD_PX
+	for row: Dictionary in _bands.get("structures", []):
+		var s0 := float(row["s0"])
+		var s1 := float(row["s1"])
+		if not _in_window(s0, s1):
+			continue
+		var text := structure_text(String(row.get("kind", "")))
+		_label(out, &"structures", PackedStringArray([text]), _visible_centre(s0, s1), top, PRIORITY_KM, font, font_size)
+
+
+## The word the Structures row writes for a kind.
+static func structure_text(kind: String) -> String:
+	match kind:
+		"bridge":
+			return TranslationServer.translate("Bridge")
+		"tunnel":
+			return TranslationServer.translate("Tunnel")
+		"culvert":
+			return TranslationServer.translate("Culvert")
+		"wall":
+			return TranslationServer.translate("Wall")
+	return TranslationServer.translate("Structure")
+
+
+## The bars of the Structures row, one per structure in the window, from its `s0` to its `s1` (T-195).
+func structure_bars() -> Array[Rect2]:
+	var bars: Array[Rect2] = []
+	var band := band_rect(&"structures")
+	if band.size.y <= 0.0:
+		return bars
+	for row: Dictionary in _bands.get("structures", []):
+		var s0 := float(row["s0"])
+		var s1 := float(row["s1"])
+		if not _in_window(s0, s1):
+			continue
+		var x0 := _clip_x(x_of(s0))
+		var x1 := _clip_x(x_of(s1))
+		bars.append(Rect2(x0, band.position.y + 1.0, maxf(x1 - x0, 1.0), band.size.y - 2.0))
+	return bars
+
+
 # --- drawing --------------------------------------------------------------------------------------------------------
 
 func _draw() -> void:
@@ -476,6 +529,8 @@ func _draw() -> void:
 				_draw_cant(band)
 			&"heights":
 				_draw_tick_lines(band, grid)
+			&"structures":
+				_draw_structures()
 			_:
 				_draw_breaks(band)
 	for label: Dictionary in placed_labels():
@@ -601,6 +656,12 @@ func _draw_tick_lines(band: Rect2, colour: Color) -> void:
 			continue
 		var x := x_of(station)
 		draw_line(Vector2(x, band.position.y), Vector2(x, band.position.y + 3.0), colour, 1.0)
+
+
+func _draw_structures() -> void:
+	for bar: Rect2 in structure_bars():
+		draw_rect(bar, _colour("structure"))
+		draw_rect(bar, _colour("rail"), false, 1.0)
 
 
 func _draw_breaks(band: Rect2) -> void:

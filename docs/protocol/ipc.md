@@ -933,6 +933,7 @@ Sample the terrain analysis surface, bare ground only, under one alignment: the 
 | `warnings` | `tuple[str, ...]` | `()` |
 | `warning_refs` | `tuple[MessageRef, ...]` | `()` |
 | `basis` | `str` | `'template'` |
+| `structures` | `tuple[StructureProfileDTO, ...]` | `()` |
 
 **Blobs**
 
@@ -977,6 +978,7 @@ Read the bands under a longitudinal profile, for an imported alignment or a desi
 | `cant` | `tuple[CantBandDTO, ...]` | required |
 | `ticks` | `tuple[TickBandDTO, ...]` | required |
 | `chainage_breaks` | `tuple[ChainageBreakDTO, ...]` | `()` |
+| `structures` | `tuple[StructureBandDTO, ...]` | `()` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_INTERNAL`, `E_BUSY`
 
@@ -3204,6 +3206,192 @@ The objects to draw, grouped by mesh key for a MultiMesh: one transform per obje
 | `transforms` | `<f4` | `(n, 12)` | One row per instance, by group: the 3 x 4 transform [R | t], row by row, that maps a point of the mesh to Godot axes relative to the project base point. |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
+
+### `structure.list`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The structures of the active variant (bridges, tunnels, culverts and walls over station ranges, T-195), each with its family, range, parameters, cleared range and flags; and the families that can be placed: the project's own and the built-in examples, whose values are round and not taken from any standard. `alignment_id` keeps the structures on one design. Read-only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `alignment_id` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `structures` | `tuple[StructureDTO, ...]` | `()` |
+| `families` | `tuple[StructureFamilyDTO, ...]` | `()` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
+
+### `structure.get`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+One structure with its layout (contract 2): equal spans of at most `max_span_m`, piers from the deck soffit to the ground less the foundation depth, the abutments, a tunnel's portals and its `structure.low_cover` warnings, a culvert's centre line out to the corridor's toes, a wall's rows. Read-only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `structure` | `StructureDTO` | required |
+| `layout` | `StructureLayoutDTO | None` | `None` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`
+
+### `structure.preview`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The ghost of a structure over a range before it is placed: its layout and its mesh. A range the family cannot take is answered with its `key` and `message`, not refused. Previews are coalesced: one superseded by a newer `seq` is answered `superseded`. Read-only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `alignment_id` | `str` | required |
+| `s_from` | `float` | required |
+| `s_to` | `float` | required |
+| `family` | `str` | required |
+| `parameters` | `dict[str, float]` | `{}` |
+| `seq` | `int` | `0` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `seq` | `int` | required |
+| `superseded` | `bool` | `False` |
+| `layout` | `StructureLayoutDTO | None` | `None` |
+| `mesh` | `StructureMeshInfo | None` | `None` |
+| `key` | `str` | `''` |
+| `message` | `str` | `''` |
+| `args` | `dict[str, str | int | float]` | `{}` |
+
+**Blobs**
+
+| Name | dtype | Shape | Description |
+|---|---|---|---|
+| `vertices` | `<f4` | `(n, 3)` | Vertex positions in Godot axes, relative to `mesh.origin`. |
+| `normals` | `<f4` | `(n, 3)` | Unit vertex normals in Godot axes. |
+| `indices` | `<i4` | `(m,)` | Triangle indices, three per triangle, clockwise seen from the normal. |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`
+
+### `structure.place`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Place a structure on a design of the active variant over `[s_from, s_to]`, from a family (by its SHA-256 or name) with parameter overrides. The family's text is kept in the project by its SHA-256. A model reference (T-192) is refused with `structure.model_not_available` for now. One history entry. A structure follows its track through every design edit: its range is remapped through the edit's span in the same command (ADR 0022 §6), and flagged `structure.station_outside`, not deleted, when it leaves the track. The next `corridor.build` rebuilds the sections over the ranges it changed.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `alignment_id` | `str` | required |
+| `s_from` | `float` | required |
+| `s_to` | `float` | required |
+| `family` | `str | None` | `None` |
+| `model` | `str | None` | `None` |
+| `parameters` | `dict[str, float]` | `{}` |
+| `name` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `structure_id` | `str` | required |
+| `guid` | `str` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `structure.set`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Change a structure's range, parameter overrides or name. A move clears its `structure.station_outside` flag once the range lies on its track. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `s_from` | `float | None` | `None` |
+| `s_to` | `float | None` | `None` |
+| `parameters` | `dict[str, float] | None` | `None` |
+| `name` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `structure.delete`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Delete structures. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `ids` | `tuple[str, ...]` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `ids` | `tuple[str, ...]` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `structure.mesh`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The triangles of one placed structure, tile-local float32 in Godot axes: a bridge's deck, piers and abutment walls, a tunnel's lining, a culvert's barrel, a wall's slab. `mesh` is null when the structure cannot be shown now (its track is missing or its range is off it). Read-only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `kind` | `str` | required |
+| `revision` | `int` | required |
+| `mesh` | `StructureMeshInfo | None` | `None` |
+
+**Blobs**
+
+| Name | dtype | Shape | Description |
+|---|---|---|---|
+| `vertices` | `<f4` | `(n, 3)` | Vertex positions in Godot axes, relative to `mesh.origin`. |
+| `normals` | `<f4` | `(n, 3)` | Unit vertex normals in Godot axes. |
+| `indices` | `<i4` | `(m,)` | Triangle indices, three per triangle, clockwise seen from the normal. |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`
 
 ### `rules.list`
 

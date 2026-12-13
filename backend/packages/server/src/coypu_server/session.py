@@ -363,6 +363,15 @@ def _now_iso() -> str:
 
 
 @dataclass
+class StructurePreviewState:
+    """The newest `structure.preview` sequence number, and the lock that evaluates one preview at a time, so
+    the previews that queue behind it can see a newer one (T-195)."""
+
+    seq: int = 0
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+
+
+@dataclass
 class ProjectState:
     project_id: str
     crs: ProjectCRS | None = None
@@ -408,6 +417,9 @@ class ProjectState:
     placement: PlacementCache = field(default_factory=PlacementCache, repr=False)  # T-191's placement caches
     # The parsed junction families, the solutions and the derived networks (T-187)
     junctions: JunctionCache = field(default_factory=JunctionCache, repr=False)
+    structure_preview: StructurePreviewState = field(
+        default_factory=StructurePreviewState, repr=False
+    )  # T-195
     # The rule packs and the notes on issues (T-189, ADR 0021): saved as context rows.
     rules: coypub.RulesSetting = field(default_factory=coypub.RulesSetting)
     issue_notes: dict[str, coypub.IssueNote] = field(default_factory=dict)

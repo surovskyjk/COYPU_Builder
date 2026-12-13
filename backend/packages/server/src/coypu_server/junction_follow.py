@@ -49,7 +49,13 @@ from coypu_document.junction_rows import FLAGGED, JUNCTION_KIND, OK, JunctionRec
 from coypu_document.recorder import ENTITY, RowKey
 from coypu_kernel.geometry.alignment import Alignment
 from coypu_protocol import messages as wire
-from coypu_server import design_commands, junction_core, junction_messages, placement_commands
+from coypu_server import (
+    design_commands,
+    junction_core,
+    junction_messages,
+    placement_commands,
+    structure_commands,
+)
 from coypu_server.commands import SpanChange
 from coypu_server.design_cache import evaluation_of
 from coypu_server.junction_core import Solved
@@ -109,10 +115,13 @@ def _regions_after(entry: DesignEntry, span: SpanChange, after: Alignment) -> tu
 
 
 def drop_design(project: ProjectState, design_id: str) -> set[RowKey]:
+    """A leg removed with its junction or by a new solve: the objects and the structures on it are kept and
+    flagged, as `design.delete` keeps them (T-191, T-195)."""
     project.design.pop(design_id, None)
     project.decoded_designs.pop(design_id, None)
     project.evaluations.drop(design_id)
-    return {(ENTITY, design_id)} | placement_commands.detach_design(project, design_id)
+    keys = {(ENTITY, design_id)} | placement_commands.detach_design(project, design_id)
+    return keys | structure_commands.detach_design(project, design_id)
 
 
 def write_legs(

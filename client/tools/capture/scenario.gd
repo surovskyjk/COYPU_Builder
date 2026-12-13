@@ -62,7 +62,7 @@ const LUMA_STD_MIN := 0.005
 const LUMA_MEAN_MIN := 0.05
 const LUMA_MEAN_MAX := 0.95
 
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "library_placement"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "library_placement", "structures"]
 ## The keys of a `round_trip` block (T-145 B).
 const _ROUND_TRIP_KEYS: Array[String] = ["reopen_before"]
 const _SHOT_KEYS: Array[String] = [
@@ -121,6 +121,9 @@ var parallel_track: Dictionary = {}
 
 ## T-193: the library and placement pictures (see [method _read_library_placement]); empty when the file has none.
 var library_placement: Dictionary = {}
+
+## T-195: a structure placed with the Structure tool (see [method _read_structures]); empty when the file has none.
+var structures: Dictionary = {}
 
 var _errors := PackedStringArray()
 
@@ -269,6 +272,10 @@ func has_library_placement() -> bool:
 	return not library_placement.is_empty()
 
 
+func has_structures() -> bool:
+	return not structures.is_empty()
+
+
 ## Checks that depend on what the project turned out to contain. Returns the new errors (also appended to
 ## [method errors]): any `time_s`, `between_stops` or timeline pointer, or the cab camera, without a run, and any `time_s` beyond the
 ## run's duration. The driver stops before the first shot when there is one, so no shot touches a missing playback.
@@ -395,6 +402,11 @@ func _read(root: Dictionary) -> void:
 			_read_parallel_track(root["parallel_track"] as Dictionary)
 		else:
 			_errors.append("parallel_track must be an object")
+	if root.has("structures"):
+		if root["structures"] is Dictionary:
+			_read_structures(root["structures"] as Dictionary)
+		else:
+			_errors.append("structures must be an object")
 
 	for block_name: String in ["profile_vpi_drag", "plan_view"]:
 		if not root.has(block_name):
@@ -902,6 +914,8 @@ const _ALIGNMENT_DRAG_KEYS: Array[String] = ["presets", "pi_index", "duration_s"
 const _DESIGN_START_KEYS: Array[String] = ["presets", "draw_points"]
 const _PARALLEL_TRACK_KEYS: Array[String] = ["presets", "side", "spacing_m", "pi_index", "drag_east_m", "distance_m"]
 const _LIBRARY_PLACEMENT_KEYS: Array[String] = ["presets", "array_half_length_m", "offset_m", "spacing", "trees"]
+## The keys of a `structures` block (T-195).
+const _STRUCTURES_KEYS: Array[String] = ["presets", "family", "range_m", "distance_m", "fallback_offset_m", "terrain_opacity"]
 
 
 ## T-170 B2: a shot's `runs` block (Compute runs, driven before the shot) and its `run_picker` ("open" opens the run picker for the
@@ -1250,6 +1264,48 @@ func _read_checks(raw: Dictionary) -> void:
 		elif radius != null:
 			block["radius_min_m"] = radius
 	checks = block
+
+
+## T-195: `structures` places one structure of `family` over `range_m` on the design derived from the first import, where the
+## ground profile has ground under the whole range (else `fallback_offset_m` past the design's start), and pictures, in each preset,
+## the ghost between the two clicks, the placed structure in 3D, the profile with its bands, and the Inspector; the placement is
+## undone after each preset. `terrain_opacity` (percent) is the terrain's opacity in the 3D pictures, so a structure in a cutting shows.
+func _read_structures(raw: Dictionary) -> void:
+	_reject_unknown_keys("structures", raw, _STRUCTURES_KEYS)
+	var block := {
+		"presets": PRESETS.duplicate(), "family": "bridge_beam_spans_max30", "range_m": 300.0, "distance_m": 420.0,
+		"fallback_offset_m": 1000.0, "terrain_opacity": 100.0,
+	}
+	if raw.has("presets"):
+		var presets: Array[String] = []
+		if raw["presets"] is Array and not (raw["presets"] as Array).is_empty():
+			for preset: Variant in raw["presets"]:
+				if preset is String and PRESETS.has(preset):
+					presets.append(preset)
+				else:
+					_errors.append("structures: presets must name %s, got %s" % [", ".join(PRESETS), JSON.stringify(preset)])
+		else:
+			_errors.append("structures: presets must be a non-empty array")
+		block["presets"] = presets
+	if raw.has("family"):
+		if raw["family"] is String and not String(raw["family"]).is_empty():
+			block["family"] = raw["family"]
+		else:
+			_errors.append("structures: family must be a family's name")
+	if raw.has("terrain_opacity"):
+		var opacity: Variant = _number("structures: terrain_opacity", raw["terrain_opacity"])
+		if opacity != null and (opacity < 0.0 or opacity > 100.0):
+			_errors.append("structures: terrain_opacity must be within 0..100, got %s" % str(raw["terrain_opacity"]))
+		elif opacity != null:
+			block["terrain_opacity"] = opacity
+	for key in ["range_m", "distance_m", "fallback_offset_m"]:
+		if raw.has(key):
+			var value: Variant = _number("structures: %s" % key, raw[key])
+			if value != null and value <= 0.0:
+				_errors.append("structures: %s must be positive, got %s" % [key, str(raw[key])])
+			elif value != null:
+				block[key] = value
+	structures = block
 
 
 func _reject_unknown_keys(label: String, raw: Dictionary, allowed: Array[String]) -> void:

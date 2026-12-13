@@ -778,6 +778,18 @@ func fetch_ground_profile(alignment_id: String, spacing_m: float = 10.0) -> Dict
 	return profile
 
 
+## Forgets the cached ground profiles of `alignment_id` (T-195): its structures changed without a change to the design itself, so
+## the next [method fetch_ground_profile] reads it again.
+func forget_ground_profile(alignment_id: String) -> void:
+	var dropped := false
+	for key: String in _ground_profiles.keys():
+		if key.begins_with(alignment_id + "|"):
+			_ground_profiles.erase(key)
+			dropped = true
+	if dropped:
+		_ground_profile_generation += 1
+
+
 ## The sentence of the last failed [method fetch_ground_profile], or "" after a success.
 func ground_profile_error() -> String:
 	return _ground_profile_error

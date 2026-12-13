@@ -53,6 +53,10 @@ CommandOutcome = tuple[dict[str, Any], frozenset[RowKey]]
 carry the key `SPANS_KEY`: the changed spans of a design edit, which `run` moves into `document.changed` and
 takes out of the reply."""
 SPANS_KEY = "_spans"
+CORRIDOR_SPANS_KEY = "_corridor_spans"
+"""A reply may carry this key too: station ranges whose corridor sections a command changed without changing
+the design (a structure placed, moved or deleted, or followed through an edit; T-195). `run` takes it out of
+the reply and adds the ranges to the corridor builds' spans, so the next build rebuilds them."""
 LIVE_CHECKS_PREFIX = "design."
 """The commands whose reply carries the live checks on their span (T-189, ADR 0021 §4): every design
 command."""
@@ -373,6 +377,7 @@ def run(
     group's entry instead."""
     result, keys = cmd.execute(session, project, req)
     spans: tuple[SpanChange, ...] = tuple(result.pop(SPANS_KEY, ()))
+    corridor_spans: tuple[SpanChange, ...] = tuple(result.pop(CORRIDOR_SPANS_KEY, ()))
     if not keys:
         return result
     params = json.dumps(raw or {}, sort_keys=True, ensure_ascii=False)
@@ -394,7 +399,9 @@ def run(
             result["revision"] = project.revision  # the reply names the revision the commit made
         if spans and session.pending_change is not None:
             session.pending_change = replace(session.pending_change, spans=spans)
-        for span in spans:  # the next corridor build of the design reuses what lies outside them (T-179)
+        # the next corridor build of a design reuses what lies outside them (T-179), and rebuilds the ranges
+        # of the structures the command placed, changed or moved (T-195)
+        for span in (*spans, *corridor_spans):
             build = project.corridors.get(span.alignment_id)
             if build is not None:
                 build.spans.append(span)

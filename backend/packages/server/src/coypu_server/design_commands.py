@@ -49,8 +49,8 @@ from coypu_kernel.modes import Mode
 from coypu_params.template import Template
 from coypu_protocol import messages as wire
 from coypu_protocol.messages import ErrorCode
-from coypu_server import placement_commands, templates
-from coypu_server.commands import SPANS_KEY, CommandOutcome, SpanChange, command
+from coypu_server import placement_commands, structure_commands, templates
+from coypu_server.commands import CORRIDOR_SPANS_KEY, SPANS_KEY, CommandOutcome, SpanChange, command
 from coypu_server.design_cache import evaluation_of
 from coypu_server.errors import ProtocolError
 from coypu_server.session import DesignEntry, ProjectState, Session
@@ -552,7 +552,7 @@ def _design_edit(session: Session, project: ProjectState, req: wire.DesignEditPa
     status = status_after_edit(entry.status) or entry.status  # D51: one rule decides it (T-167)
     evaluation = replace(result.evaluation, design=design)
     span = span_change(req.design_id, result)
-    keys, changes = store_and_follow(project, entry, design, evaluation, status, span)
+    keys, changes, corridor = store_and_follow(project, entry, design, evaluation, status, span)
     own_span = span_dto(req.design_id, result)
     reply = wire.DesignEditResult(
         design_id=req.design_id,
@@ -563,7 +563,7 @@ def _design_edit(session: Session, project: ProjectState, req: wire.DesignEditPa
         warnings=warnings_of(evaluation),
         spans=(own_span, *(span_dto_of(change) for change in changes[1:])),
     )
-    return msgspec.to_builtins(reply) | {SPANS_KEY: changes}, frozenset(keys)
+    return msgspec.to_builtins(reply) | {SPANS_KEY: changes, CORRIDOR_SPANS_KEY: corridor}, frozenset(keys)
 
 
 # --- the hooks of a design change ---------------------------------------------------------------------------
@@ -576,11 +576,12 @@ def store_and_follow(
     evaluation: Evaluation,
     status: str,
     span: SpanChange | None,
-) -> tuple[set[RowKey], tuple[SpanChange, ...]]:
+) -> tuple[set[RowKey], tuple[SpanChange, ...], tuple[SpanChange, ...]]:
     """Store a new design for `entry` and run what follows it, in one order for `design.edit` and
     `design.import_csv`: the tracks derived from it are rebuilt (T-178); it is stored with its section regions
     moved through `span` (T-179), and the derived tracks with theirs (`store_updates`); then `follow_changes`.
-    Returns the row groups it touched and the spans, the design's own first (when there is one)."""
+    Returns the row groups it touched, the spans, the design's own first (when there is one), and the ranges
+    whose corridor sections the structures changed (T-195)."""
     followers = regenerated(project, entry, evaluation)
     alignment = evaluation.alignment
     regions = (
@@ -593,23 +594,26 @@ def store_and_follow(
     keys: set[RowKey] = {(ENTITY, entry.row.id), *store_updates(project, followers)}
     own = () if span is None else (span,)
     changes = (*own, *(span_change(u.entry.row.id, u.result) for u in followers))
-    followed, changes = follow_changes(project, changes)
-    return keys | followed, changes
+    followed, changes, corridor = follow_changes(project, changes)
+    return keys | followed, changes, corridor
 
 
 def follow_changes(
     project: ProjectState, changes: tuple[SpanChange, ...]
-) -> tuple[set[RowKey], tuple[SpanChange, ...]]:
+) -> tuple[set[RowKey], tuple[SpanChange, ...], tuple[SpanChange, ...]]:
     """What follows the designs `changes` moved, once they are stored, in the same command: the junctions on
     them are solved again, with their legs and the designs continuing from those, each stored with its section
-    regions moved (T-187, T-179); then the placed objects and the generators follow every span (T-191, T-197).
-    `commands.run` then commits one revision, and adds the corridor spans and the live checks (T-189). Returns
-    the row groups it touched and all the spans, `changes` first."""
+    regions moved (T-187, T-179); then the placed objects and the generators follow every span (T-191, T-197),
+    and then the structures (T-195). `commands.run` then commits one revision, and adds the corridor spans,
+    the structures' ranges among them, and the live checks (T-189). Returns the row groups it touched, all
+    the spans, `changes` first, and the ranges whose corridor sections the structures changed."""
     junctions = junction_follow().propagate(project, changes)
     keys = set(junctions.keys)
     changes = (*changes, *junctions.spans)
     keys |= placement_commands.follow_spans(project, changes)
-    return keys, changes
+    moved, corridor = structure_commands.follow_spans(project, changes)
+    keys |= moved
+    return keys, changes, corridor
 
 
 # --- design.delete ---------------------------------------------------------------------------------------
@@ -639,6 +643,7 @@ def _design_delete(session: Session, project: ProjectState, req: wire.DesignDele
         *((ENTITY, follower.row.id) for follower in followers),
         *placement_commands.detach_design(project, req.design_id),  # T-191: kept and flagged
         *junction_follow().track_deleted(project, req.design_id),  # T-187: kept with their legs, flagged
+        *structure_commands.detach_design(project, req.design_id),  # T-195: kept and flagged
     }
     return msgspec.to_builtins(reply), frozenset(rows)
 
@@ -900,9 +905,11 @@ def _design_set_spacing_rule(
         warnings=warnings_of(result.evaluation),
         spans=tuple(span_dto(u.entry.row.id, u.result) for u in updates),
     )
-    followed, changes = follow_changes(project, tuple(span_change(u.entry.row.id, u.result) for u in updates))
+    followed, changes, corridor = follow_changes(
+        project, tuple(span_change(u.entry.row.id, u.result) for u in updates)
+    )
     keys |= followed
-    return msgspec.to_builtins(reply) | {SPANS_KEY: changes}, frozenset(keys)
+    return msgspec.to_builtins(reply) | {SPANS_KEY: changes, CORRIDOR_SPANS_KEY: corridor}, frozenset(keys)
 
 
 @command("design.detach", wire.DesignDetachParams, lambda req: "Detach a parallel track")

@@ -33,7 +33,7 @@ from coypu_params.template import Template
 from coypu_protocol import messages as wire
 from coypu_protocol.messages import ErrorCode
 from coypu_server import design_commands, placement_scene, templates
-from coypu_server.commands import SPANS_KEY, CommandOutcome, SpanChange, command
+from coypu_server.commands import CORRIDOR_SPANS_KEY, SPANS_KEY, CommandOutcome, SpanChange, command
 from coypu_server.errors import ProtocolError
 from coypu_server.session import ProjectState, Session
 
@@ -289,7 +289,9 @@ def _import_into(project: ProjectState, req: CsvImportRequest) -> CommandOutcome
             after.station_end - before.station_end,
         )
     )
-    keys, changes = design_commands.store_and_follow(project, entry, design, evaluation, status, span)
+    keys, changes, corridor = design_commands.store_and_follow(
+        project, entry, design, evaluation, status, span
+    )
     result = wire.DesignImportCsvResult(
         design_id=design_id,
         revision=project.revision,
@@ -299,7 +301,7 @@ def _import_into(project: ProjectState, req: CsvImportRequest) -> CommandOutcome
         vpi_count=len(design.vpis),
         warnings=design_commands.warnings_of(evaluation),
     )
-    return msgspec.to_builtins(result) | {SPANS_KEY: changes}, frozenset(keys)
+    return msgspec.to_builtins(result) | {SPANS_KEY: changes, CORRIDOR_SPANS_KEY: corridor}, frozenset(keys)
 
 
 # --- paths ------------------------------------------------------------------------------------------------

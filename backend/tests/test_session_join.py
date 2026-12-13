@@ -546,6 +546,10 @@ READ_SCOPE_ALLOWED = frozenset(
         "object.get",
         "object.mesh",
         "object.instances",
+        "structure.list",  # T-195: the structure reads
+        "structure.get",
+        "structure.preview",
+        "structure.mesh",
         "rules.list",
         "checks.run",
         "checks.issues",

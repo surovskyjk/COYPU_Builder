@@ -38,6 +38,7 @@ from coypu_design.earthworks import (
     section_line,
     station_grid,
     with_corridor_areas,
+    with_structures,
 )
 from coypu_design.placement import generators as placement_generators
 from coypu_design.placement.errors import PlacementError
@@ -183,6 +184,7 @@ from coypu_model.sources import (
     SourceKind,
 )
 from coypu_protocol import PROTOCOL_VERSION
+from coypu_protocol import messages as wire
 from coypu_protocol.codec import encode_frame, frame_size
 from coypu_protocol.messages import (
     HISTORY_PAGE_MAX,
@@ -384,6 +386,8 @@ from coypu_server import (
     rule_checks,
     rule_generators,
     steps,
+    structure_commands,  # noqa: F401  (registers the structure commands, T-195)
+    structure_views,
 )
 from coypu_server import sections as corridor_sections
 from coypu_server.basemap import (
@@ -4012,6 +4016,8 @@ async def handle_alignment_ground_profile(session: Session, params: dict[str, An
     )
     warnings = _rendered_warnings(project, cache)
     build = corridor_sections.current(project, req.alignment_id)
+    bare = None if stack is None else _bare_ground(stack)
+    placed = structure_views.placed_on(project, req.alignment_id, bare)  # T-195: a design's structures
 
     def work() -> HandlerResult:
         profile = ground_profile(
@@ -4019,6 +4025,7 @@ async def handle_alignment_ground_profile(session: Session, params: dict[str, An
         )
         if build is not None:
             profile = _with_corridor(profile, build)
+        profile = with_structures(profile, structure_views.cleared_ranges(placed))
         source, flags = _surface_model_marks(stack, alignment, stations, profile)
         blobs = {
             "station": profile.station,
@@ -4044,6 +4051,7 @@ async def handle_alignment_ground_profile(session: Session, params: dict[str, An
             attributions=attributions,
             warnings=warnings,
             basis=profile.basis,
+            structures=structure_views.profile_rows(placed, bare),
         )
         return msgspec.to_builtins(result), blobs
 
@@ -4069,6 +4077,7 @@ async def handle_alignment_bands(session: Session, params: dict[str, Any] | None
     revision = project.revision
     cache = await _ensure_terrain(session, project)
     stack = cache.stack
+    structure_rows = structure_views.band_rows(project, req.alignment_id)  # T-195: the Structures row
 
     def work() -> HandlerResult:
         try:
@@ -4084,7 +4093,8 @@ async def handle_alignment_bands(session: Session, params: dict[str, Any] | None
             )
         except ValueError as exc:
             raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
-        return msgspec.to_builtins(result), {}
+        shown = structure_views.in_range(structure_rows, result.station_from, result.station_to)
+        return msgspec.to_builtins(msgspec.structs.replace(result, structures=shown)), {}
 
     return await _offload(session, work)
 
@@ -6392,6 +6402,55 @@ async def handle_object_preview(session: Session, params: dict[str, Any] | None)
         return await _offload(session, placement_views.preview_work, project, req, ground)
 
 
+# --- structures (T-195) -------------------------------------------------------------------------------------
+
+
+async def _structure_heights(session: Session, project: ProjectState):
+    """The bare ground of the terrain stack current when the request was ordered; None without a stack."""
+    cache = await _ensure_terrain(session, project)
+    return None if cache.stack is None else _bare_ground(cache.stack)
+
+
+def handle_structure_list(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = _require_project(session)
+    req = _convert(params, wire.StructureListParams)
+    return msgspec.to_builtins(structure_views.list_result(project, req)), {}
+
+
+async def handle_structure_get(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """One structure with its layout, laid out off the event loop."""
+    project = _require_project(session)
+    req = _convert(params, wire.StructureGetParams)
+    structure_views.structure_row(project, req.id)  # refused before the terrain is built
+    heights = await _structure_heights(session, project)
+    row, record, item = structure_views.get_request(project, req, heights)
+    return await _offload(session, structure_views.get_work, project, item, row, record, heights)
+
+
+async def handle_structure_mesh(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = _require_project(session)
+    req = _convert(params, wire.StructureMeshParams)
+    structure_views.structure_row(project, req.id)
+    heights = await _structure_heights(session, project)
+    row, _record, item = structure_views.get_request(project, wire.StructureGetParams(req.id), heights)
+    return await _offload(session, structure_views.mesh_work, project, item, row, heights)
+
+
+async def handle_structure_preview(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """The ghost of a structure over a range (T-195). Previews are evaluated one at a time, and one that a
+    newer one has superseded is answered `superseded`, as `object.preview` does."""
+    project = _require_project(session)
+    req = _convert(params, wire.StructurePreviewParams)
+    state = project.structure_preview
+    state.seq = max(state.seq, req.seq)
+    heights = await _structure_heights(session, project)
+    async with state.lock:
+        if state.seq != req.seq:
+            return msgspec.to_builtins(wire.StructurePreviewResult(seq=req.seq, superseded=True)), {}
+        inputs = structure_views.preview_inputs(project, req, heights)
+        return await _offload(session, structure_views.preview_work, inputs, req, heights)
+
+
 async def _scatter_heights(session: Session, project: ProjectState, spec: Any) -> tuple[float, ...]:
     """The ground under a scatter's points, in their seeded order; nothing for an array."""
     if not isinstance(spec, ScatterSpecDTO):
@@ -6569,4 +6628,11 @@ DISPATCH: dict[str, Handler] = {
     "junction.mesh": junction_views.handle_junction_mesh,
     "model.import": handle_model_import,
     "model.make_item": _command_handler("model.make_item"),
+    "structure.list": handle_structure_list,
+    "structure.get": handle_structure_get,
+    "structure.preview": handle_structure_preview,
+    "structure.place": _command_handler("structure.place"),
+    "structure.set": _command_handler("structure.set"),
+    "structure.delete": _command_handler("structure.delete"),
+    "structure.mesh": handle_structure_mesh,
 }

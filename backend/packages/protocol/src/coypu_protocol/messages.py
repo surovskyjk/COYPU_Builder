@@ -993,6 +993,38 @@ class GroundProfileParams(msgspec.Struct, frozen=True):
     template: FormationTemplateDTO | None = None  # None = the defaults
 
 
+class StructurePierDTO(msgspec.Struct, frozen=True):
+    """A pier of a bridge (T-195): its station, the deck soffit at its top and its foundation's foot (the
+    ground less the foundation depth); null where there is no ground."""
+
+    station: float
+    top_h: float
+    bottom_h: float | None = None
+    ground_h: float | None = None
+
+
+class StructureProfileDTO(msgspec.Struct, frozen=True):
+    """A structure as the profile draws it (T-195, contract 5): every position from the backend's layout.
+    `soffit` is the deck soffit line and `crown` the tunnel crown, as (station, height) points; `piers` are
+    vertical lines; `abutments` and `portals` are their station ranges; `cleared` the range whose earthworks
+    the structure removes; `low_cover` the runs a tunnel has too little cover over."""
+
+    id: str
+    kind: str  # "bridge", "tunnel", "culvert" or "wall"
+    name: str
+    s_from: float
+    s_to: float
+    cleared: tuple[float, float] | None = None
+    soffit: tuple[tuple[float, float], ...] = ()
+    piers: tuple[StructurePierDTO, ...] = ()
+    abutments: tuple[tuple[float, float], ...] = ()
+    portals: tuple[tuple[float, float], ...] = ()
+    crown: tuple[tuple[float, float], ...] = ()
+    low_cover: tuple[tuple[float, float], ...] = ()
+    wall_top: tuple[tuple[float, float], ...] = ()  # (station, top height) of a wall
+    flags: tuple[str, ...] = ()
+
+
 class GroundProfileResult(msgspec.Struct, frozen=True):
     alignment_id: str
     row_count: int
@@ -1012,6 +1044,8 @@ class GroundProfileResult(msgspec.Struct, frozen=True):
     warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
     # "template", or "corridor" when a design's cut and fill come from its built corridor (T-179)
     basis: str = "template"
+    # the structures on a design (T-195): flag 32 marks the stations whose earthworks they remove
+    structures: tuple[StructureProfileDTO, ...] = ()
 
 
 # --- alignment.bands -------------------------------------------------------------------------------------
@@ -1068,6 +1102,17 @@ class ChainageBreakDTO(msgspec.Struct, frozen=True):
     ahead: float  # and after it
 
 
+class StructureBandDTO(msgspec.Struct, frozen=True):
+    """One structure of the Structures row (T-195): its kind, name and range."""
+
+    id: str
+    kind: str
+    name: str
+    s0: float
+    s1: float
+    flags: tuple[str, ...] = ()
+
+
 class AlignmentBandsResult(msgspec.Struct, frozen=True):
     alignment_id: str
     revision: int  # the document revision the bands were computed from
@@ -1082,6 +1127,7 @@ class AlignmentBandsResult(msgspec.Struct, frozen=True):
     cant: tuple[CantBandDTO, ...]  # each interval of the cant profile overlapping the range
     ticks: tuple[TickBandDTO, ...]  # every 100 m and every element boundary inside the range
     chainage_breaks: tuple[ChainageBreakDTO, ...] = ()  # a design's breaks; none for an import
+    structures: tuple[StructureBandDTO, ...] = ()  # the Structures row (T-195), in station order
 
 
 # --- terrain.tiles / terrain.tile ------------------------------------------------------------------------
@@ -2090,6 +2136,8 @@ class CorridorVolumesDTO(msgspec.Struct, frozen=True):
     topsoil_m3: float
     regions: tuple[RegionVolumesDTO, ...]
     no_ground_spans: tuple[tuple[float, float], ...]
+    # [first, last] station of each run of sections a bridge or a tunnel clears (flag 32, T-195)
+    structure_spans: tuple[tuple[float, float], ...] = ()
 
 
 class CorridorBuildResult(msgspec.Struct, frozen=True):
@@ -2625,6 +2673,175 @@ class RuleListParams(msgspec.Struct, frozen=True):
 
 class RuleListResult(msgspec.Struct, frozen=True):
     rules: tuple[RuleDTO, ...] = ()
+
+
+# --- structures over station ranges (T-195) -----------------------------------------------------------------
+# See docs/data-contracts/structures.md. Stations are absolute metres on the structure's track; parameters are
+# SI numbers by name (metres, degrees for a culvert's skew, a plain number for a side or a count).
+
+
+class StructureFamilyDTO(msgspec.Struct, frozen=True):
+    name: str
+    sha256: str
+    kind: str  # "bridge", "tunnel", "culvert" or "wall"
+    source: str  # "builtin" or "project"
+    modes: tuple[str, ...] = ()
+    description: str = ""
+    parameters: dict[str, float] = {}  # the defaults
+
+
+class StructureDTO(msgspec.Struct, frozen=True):
+    id: str
+    guid: str
+    name: str
+    kind: str
+    alignment_id: str
+    s_from: float
+    s_to: float
+    family: str | None = None  # the SHA-256 of its family
+    family_name: str = ""
+    model: str | None = None  # the SHA-256 of an imported model (T-192)
+    parameters: dict[str, float] = {}  # the overrides; the family's defaults fill the rest
+    flags: tuple[str, ...] = ()  # keys, e.g. "structure.station_outside"
+    cleared: tuple[float, float] | None = None  # the range whose earthworks it removes
+    length_m: float | None = None  # a culvert's own length; the range's for the others
+    status: str | None = None
+    variant_id: str = ""
+
+
+class StructureListParams(msgspec.Struct, frozen=True):
+    alignment_id: str | None = None  # only the structures on this design
+
+
+class StructureListResult(msgspec.Struct, frozen=True):
+    structures: tuple[StructureDTO, ...] = ()
+    families: tuple[StructureFamilyDTO, ...] = ()
+
+
+class StructurePlaceParams(msgspec.Struct, frozen=True):
+    alignment_id: str
+    s_from: float
+    s_to: float
+    family: str | None = None  # a family's SHA-256 or name
+    model: str | None = None  # an imported model's SHA-256 (T-192): refused for now
+    parameters: dict[str, float] = {}
+    name: str | None = None
+
+
+class StructurePlaceResult(msgspec.Struct, frozen=True):
+    structure_id: str
+    guid: str
+    revision: int
+
+
+class StructureSetParams(msgspec.Struct, frozen=True):
+    id: str
+    s_from: float | None = None
+    s_to: float | None = None
+    parameters: dict[str, float] | None = None  # replaces the overrides
+    name: str | None = None
+
+
+class StructureSetResult(msgspec.Struct, frozen=True):
+    id: str
+    revision: int
+
+
+class StructureDeleteParams(msgspec.Struct, frozen=True):
+    ids: tuple[str, ...]
+
+
+class StructureDeleteResult(msgspec.Struct, frozen=True):
+    ids: tuple[str, ...]
+    revision: int
+
+
+class StructureGetParams(msgspec.Struct, frozen=True):
+    id: str
+
+
+class StructureWarningDTO(msgspec.Struct, frozen=True):
+    key: str  # e.g. "structure.low_cover"
+    message: str
+    station_from: float
+    station_to: float
+    args: dict[str, float] = {}
+
+
+class CulvertDTO(msgspec.Struct, frozen=True):
+    """A culvert's centre line: where it crosses the track, its ends (E, N) and its length along it."""
+
+    station: float
+    skew_deg: float
+    left: tuple[float, float]
+    right: tuple[float, float]
+    length_m: float
+    invert_h: float | None = None
+
+
+class StructureLayoutDTO(msgspec.Struct, frozen=True):
+    """A structure's layout (T-195, contract 2): equal `spans`, `piers` from the soffit to their foundation,
+    the `abutments` and `portals`, the soffit and crown lines, a culvert's centre line, a wall's rows as
+    (station, offset, foot, top), and the warnings, such as `structure.low_cover`."""
+
+    kind: str
+    s_from: float
+    s_to: float
+    cleared: tuple[float, float] | None = None
+    spans: tuple[float, ...] = ()
+    piers: tuple[StructurePierDTO, ...] = ()
+    abutments: tuple[tuple[float, float], ...] = ()
+    portals: tuple[tuple[float, float], ...] = ()
+    soffit: tuple[tuple[float, float], ...] = ()
+    crown: tuple[tuple[float, float], ...] = ()
+    culvert: CulvertDTO | None = None
+    wall: tuple[tuple[float, float, float, float], ...] = ()
+    warnings: tuple[StructureWarningDTO, ...] = ()
+    warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
+
+
+class StructureGetResult(msgspec.Struct, frozen=True):
+    structure: StructureDTO
+    layout: StructureLayoutDTO | None = None  # None when its track is missing or its range is off it
+
+
+class StructurePreviewParams(msgspec.Struct, frozen=True):
+    alignment_id: str
+    s_from: float
+    s_to: float
+    family: str  # a family's SHA-256 or name
+    parameters: dict[str, float] = {}
+    seq: int = 0
+
+
+class StructureMeshInfo(msgspec.Struct, frozen=True):
+    """The mesh in the blobs: `origin` in Godot axes relative to the project base point, the vertices relative
+    to it."""
+
+    origin: tuple[float, float, float]
+    vertex_count: int
+    index_count: int
+
+
+class StructurePreviewResult(msgspec.Struct, frozen=True):
+    seq: int
+    superseded: bool = False
+    layout: StructureLayoutDTO | None = None
+    mesh: StructureMeshInfo | None = None
+    key: str = ""  # why there is no layout, e.g. "structure.too_short"
+    message: str = ""
+    args: dict[str, str | int | float] = {}
+
+
+class StructureMeshParams(msgspec.Struct, frozen=True):
+    id: str
+
+
+class StructureMeshResult(msgspec.Struct, frozen=True):
+    id: str
+    kind: str
+    revision: int
+    mesh: StructureMeshInfo | None = None  # None when the structure cannot be shown now
 
 
 # --- rule packs and checks (T-189, ADR 0021) ---------------------------------------------------------------
@@ -3612,6 +3829,128 @@ _MODEL_METHODS: tuple[MethodSpec, ...] = (
         errors=_PLACE_ERRORS,
     ),
 )
+
+_STRUCTURE_FOLLOW_SENTENCE = (
+    " A structure follows its track through every design edit: its range is remapped through the edit's span "
+    "in the same command (ADR 0022 §6), and flagged `structure.station_outside`, not deleted, when it leaves "
+    "the track. The next `corridor.build` rebuilds the sections over the ranges it changed."
+)
+_STRUCTURE_METHODS: tuple[MethodSpec, ...] = (
+    MethodSpec(
+        name="structure.list",
+        summary=(
+            "The structures of the active variant (bridges, tunnels, culverts and walls over station ranges, "
+            "T-195), each with its family, range, parameters, cleared range and flags; and the families that "
+            "can be placed: the project's own and the built-in examples, whose values are round and not "
+            "taken from any standard. `alignment_id` keeps the structures on one design. Read-only."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=StructureListParams,
+        result=StructureListResult,
+        errors=_READ_ERRORS,
+    ),
+    MethodSpec(
+        name="structure.get",
+        summary=(
+            "One structure with its layout (contract 2): equal spans of at most `max_span_m`, piers from the "
+            "deck soffit to the ground less the foundation depth, the abutments, a tunnel's portals and its "
+            "`structure.low_cover` warnings, a culvert's centre line out to the corridor's toes, a wall's "
+            "rows. Read-only."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=StructureGetParams,
+        result=StructureGetResult,
+        errors=(*_READ_ERRORS, ErrorCode.BUSY),
+    ),
+    MethodSpec(
+        name="structure.preview",
+        summary=(
+            "The ghost of a structure over a range before it is placed: its layout and its mesh. A range the "
+            "family cannot take is answered with its `key` and `message`, not refused. Previews are "
+            "coalesced: one superseded by a newer `seq` is answered `superseded`. Read-only."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=StructurePreviewParams,
+        result=StructurePreviewResult,
+        blobs=(
+            BlobSpec(
+                "vertices", "<f4", "(n, 3)", "Vertex positions in Godot axes, relative to `mesh.origin`."
+            ),
+            BlobSpec("normals", "<f4", "(n, 3)", "Unit vertex normals in Godot axes."),
+            BlobSpec(
+                "indices",
+                "<i4",
+                "(m,)",
+                "Triangle indices, three per triangle, clockwise seen from the normal.",
+            ),
+        ),
+        errors=(*_READ_ERRORS, ErrorCode.BUSY),
+    ),
+    MethodSpec(
+        name="structure.place",
+        summary=(
+            "Place a structure on a design of the active variant over `[s_from, s_to]`, from a family (by "
+            "its SHA-256 or name) with parameter overrides. The family's text is kept in the project by its "
+            "SHA-256. A model reference (T-192) is refused with `structure.model_not_available` for now. "
+            "One history entry." + _STRUCTURE_FOLLOW_SENTENCE
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=StructurePlaceParams,
+        result=StructurePlaceResult,
+        errors=_PLACE_ERRORS,
+    ),
+    MethodSpec(
+        name="structure.set",
+        summary=(
+            "Change a structure's range, parameter overrides or name. A move clears its "
+            "`structure.station_outside` flag once the range lies on its track. One history entry."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=StructureSetParams,
+        result=StructureSetResult,
+        errors=_PLACE_ERRORS,
+    ),
+    MethodSpec(
+        name="structure.delete",
+        summary="Delete structures. One history entry.",
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=StructureDeleteParams,
+        result=StructureDeleteResult,
+        errors=_PLACE_ERRORS,
+    ),
+    MethodSpec(
+        name="structure.mesh",
+        summary=(
+            "The triangles of one placed structure, tile-local float32 in Godot axes: a bridge's deck, piers "
+            "and abutment walls, a tunnel's lining, a culvert's barrel, a wall's slab. `mesh` is null when "
+            "the structure cannot be shown now (its track is missing or its range is off it). Read-only."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=StructureMeshParams,
+        result=StructureMeshResult,
+        blobs=(
+            BlobSpec(
+                "vertices", "<f4", "(n, 3)", "Vertex positions in Godot axes, relative to `mesh.origin`."
+            ),
+            BlobSpec("normals", "<f4", "(n, 3)", "Unit vertex normals in Godot axes."),
+            BlobSpec(
+                "indices",
+                "<i4",
+                "(m,)",
+                "Triangle indices, three per triangle, clockwise seen from the normal.",
+            ),
+        ),
+        errors=(*_READ_ERRORS, ErrorCode.BUSY),
+    ),
+)
+
 
 _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
     MethodSpec(
@@ -5750,6 +6089,7 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
         errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.NOT_FOUND),
     ),
     *_PLACEMENT_METHODS,
+    *_STRUCTURE_METHODS,
     MethodSpec(
         name="rules.list",
         summary=(

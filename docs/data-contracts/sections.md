@@ -98,7 +98,9 @@ The plane is Phase 1's (`earthworks.md`). A point is `(offset, height)`. The off
   - **Flags** are Phase 1's:
     - 1: no ground under the axis;
     - 2: a side open within the reach, with its areas computed to the reach;
-    - 4: partial ground.
+    - 4: partial ground;
+    - 32: inside a bridge's or a tunnel's cleared range (T-195, [structures](structures.md)). The section has
+      no earthworks there: no daylight, both areas 0.
   - **Daylight links** are added after the components', coded `ditch`, `slope` or `berm`.
 
 A file reproducing Phase 1's default template gives Phase 1's areas, flags and volumes. On Kralupy at 10 m they
@@ -148,6 +150,10 @@ and in total.
 - An abrupt change of section counts each side with its own area.
 - A pair with a no-ground section (flag 1) is never used.
 - The runs of no-ground sections are reported as `no_ground_spans`.
+- A pair with a section a structure clears (flag 32) is never used either, the same way. Its runs are reported
+  as `structure_spans` (T-195).
+- A walled side (a wall, T-195) ends at a vertical face from the formation edge down or up to the ground, so the
+  walled section's areas are the volume's.
 
 ## Storage
 

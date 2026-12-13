@@ -41,9 +41,11 @@ const CHECKS_GROUP := &"checks"
 ## The Model tab's groups (T-193): the library and its placement tools, then the snap toggles.
 const LIBRARY_GROUP := &"library"
 const SNAP_GROUP := &"snap"
+## The Structures group (T-195): bridges, tunnels, culverts and walls over station ranges, on Construct after the Variant group.
+const STRUCTURES_GROUP := &"structures"
 const GROUP_ORDER: Array[StringName] = [
-	FILE_GROUP, &"import", &"corridor", ALIGNMENT_GROUP, VARIANT_GROUP, CHECKS_GROUP, LIBRARY_GROUP, SNAP_GROUP, RUNS_GROUP, &"view",
-	&"app",
+	FILE_GROUP, &"import", &"corridor", ALIGNMENT_GROUP, VARIANT_GROUP, STRUCTURES_GROUP, CHECKS_GROUP, LIBRARY_GROUP, SNAP_GROUP,
+	RUNS_GROUP, &"view", &"app",
 ]
 
 ## The tabs of the ribbon (T-174 round 2): Home holds the groups the shell shipped with, Construct holds the alignment design and the
@@ -76,6 +78,7 @@ const CMD_DRAW_DESIGN := &"alignment.draw_design"
 const CMD_IMPORT_CSV := &"alignment.import_csv"
 const CMD_EXPORT_CSV := &"alignment.export_csv"
 const CMD_ADD_PARALLEL := &"alignment.add_parallel"
+const CMD_PLACE_STRUCTURE := &"structure.place"
 const CMD_RUNS_COMPUTE := &"runs.compute"
 const CMD_LIBRARY := &"model.library"
 const CMD_PLACE := &"model.place"
@@ -206,6 +209,12 @@ static func default_commands() -> Array[Dictionary]:
 			"id": CMD_CAMERA_PLAN, "group": ALIGNMENT_GROUP, "tab": TAB_CONSTRUCT, "label": TranslationServer.translate("Plan view"), "short": TranslationServer.translate("Plan"),
 			"icon": "camera_plan", "toggle": true,
 			"tip": TranslationServer.translate("Look straight down, north up, with the chainage and the curves labelled. Middle-drag or Space+drag pans, the wheel zooms. Orbit returns to 3D."),
+		},
+		{
+			"id": CMD_PLACE_STRUCTURE, "group": STRUCTURES_GROUP, "tab": TAB_CONSTRUCT, "label": TranslationServer.translate("Structure…"),
+			"full": TranslationServer.translate("Place a structure…"), "short": TranslationServer.translate("Structure"), "icon": "structure_bridge",
+			"check": true,
+			"tip": TranslationServer.translate("Place a bridge, tunnel, culvert or wall on the selected design: pick its family, then click its start and its end on the track. Esc cancels."),
 		},
 		{
 			"id": CMD_RUNS_COMPUTE, "group": RUNS_GROUP, "tab": TAB_ANIMATE, "label": TranslationServer.translate("Compute runs"),
@@ -685,7 +694,8 @@ static func view_mode_label(mode: StringName) -> String:
 static func group_titles() -> Dictionary:
 	return {
 		FILE_GROUP: TranslationServer.translate("File"), &"import": TranslationServer.translate("Import", "ribbon group"), &"corridor": TranslationServer.translate("Corridor"),
-		ALIGNMENT_GROUP: TranslationServer.translate("Alignment"), VARIANT_GROUP: TranslationServer.translate("Variant"),
+		ALIGNMENT_GROUP: TranslationServer.translate("Alignment"), STRUCTURES_GROUP: TranslationServer.translate("Structures"),
+		VARIANT_GROUP: TranslationServer.translate("Variant"),
 		RUNS_GROUP: TranslationServer.translate("Runs", "ribbon group"),
 		CHECKS_GROUP: TranslationServer.translate("Checks"),
 		LIBRARY_GROUP: TranslationServer.translate("Library", "ribbon group"), SNAP_GROUP: TranslationServer.translate("Snap"),

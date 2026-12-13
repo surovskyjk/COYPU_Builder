@@ -1,0 +1,27 @@
+# An example structure family shipped with COYPU Builder. Its values are round, plausible numbers made up
+# for this file: they are not taken from any standard or rule book. Your own families govern, so import them
+# before you rely on a layout.
+schema: coypu/structure/1
+name: bridge_beam_spans_max30
+description: A beam bridge of equal spans of at most 30 m on piers, with an abutment at each end.
+kind: bridge
+modes:
+  - heavy_rail
+  - light_rail_tram
+  - trolleybus
+  - road_service
+parameters:
+  max_span_m: 30
+  abutment_length_m: 10
+  foundation_depth_m: 4
+  formation_depth_m: 0.8
+deck:
+  - [-4.5, 0]
+  - [4.5, 0]
+  - [4.5, -0.5]
+  - [3, -2]
+  - [-3, -2]
+  - [-4.5, -0.5]
+pier:
+  width_m: 1.5
+  length_m: 5

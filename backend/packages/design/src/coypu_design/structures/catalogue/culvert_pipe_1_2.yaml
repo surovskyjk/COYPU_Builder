@@ -1,0 +1,18 @@
+# An example structure family shipped with COYPU Builder. Its values are round, plausible numbers made up
+# for this file: they are not taken from any standard or rule book. Your own families govern, so import them
+# before you rely on a layout.
+schema: coypu/structure/1
+name: culvert_pipe_1_2
+description: A pipe culvert of 1.2 m diameter under the embankment, square to the track unless skewed.
+kind: culvert
+modes:
+  - heavy_rail
+  - light_rail_tram
+  - trolleybus
+  - road_service
+parameters:
+  skew_deg: 0
+  extension_m: 0.5
+opening:
+  shape: pipe
+  diameter_m: 1.2
