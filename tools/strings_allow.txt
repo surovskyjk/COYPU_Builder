@@ -25,6 +25,9 @@ client/addons/coypu_shell/ui/shell/ui_shell.gd	Ctrl\+Shift\+D
 # ChecksSession.severity_title() at the point of use.
 client/addons/coypu_checks/checks_session.gd	error|warning|info
 
+# The assembly editor's turn and pass-down buttons show arrows: symbols, the same in every language (their tooltips are
+# translated).
+client/addons/coypu_library/assembly_editor/assembly_editor.gd	↺|↻|⇣
 
 [passthrough]
 # Messages.text: the key is a backend message key, translated where the backend declares its template (ADR 0019).

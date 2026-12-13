@@ -220,6 +220,8 @@ func _capture_all() -> void:
 		await _capture_structures()
 	if _scenario.has_systems():
 		await _capture_systems()
+	if _scenario.has_assembly_editor():
+		await _capture_assembly_editor()
 	if _scenario.has_perf() and not perf_first:
 		await _record_perf(_scenario.perf, _main.playback())
 
@@ -2006,6 +2008,96 @@ func _capture_library_placement() -> void:
 		library.show_panel(true)
 		await _frames(30)
 		await _shot_png("library_panel_%s" % preset, "library_placement")
+
+
+## T-194: the assembly editor in each preset (see [method CaptureScenario._read_assembly_editor]). The library with New assembly… and
+## Edit assembly…; the editor opened by New assembly… and the starter's parts brought in by drops at the preview's pixels 0.3 m beside
+## their points; the last drag before it lands, its candidate highlighted; the cantilever chosen and turned 15°, highlighted with its
+## grid; the frame times while the preview orbits; and a refused expression marked at its line in the Text tab.
+func _capture_assembly_editor() -> void:
+	var block: Dictionary = _scenario.assembly_editor
+	var library: LibraryEditor = _main.library_editor()
+	Session.selection().clear()
+	_shell.set_chrome_visible(true)
+	for preset: Variant in block["presets"]:
+		var tag := String(preset)
+		_shell.apply_preset(StringName(tag))
+		_shell.ribbon().set_active_tab(Ribbon.TAB_MODEL)
+		await library.refresh()
+		library.show_panel(true)
+		library.choose(_entry_sha(library, "catenary_mast_assembly"))
+		await _frames(30)
+		await _shot_png("assembly_library_%s" % tag, "assembly_editor")
+		var panel := library.panel()
+		_record_check("assembly_library_buttons", "assembly_library_%s" % tag,
+			panel.new_assembly_button().is_visible_in_tree() and not panel.edit_assembly_button().disabled,
+			{"new_rect": var_to_str(panel.new_assembly_button().get_global_rect()), "edit_rect": var_to_str(panel.edit_assembly_button().get_global_rect())})
+		var editor := await library.open_assembly_editor("")
+		var drops: Array = []
+		var dropped := true
+		for step: Array in [["foundation_block", ""], ["catenary_mast_h", "foundation_block.top"], ["cantilever_simple", "catenary_mast_h.bracket"],
+				["insulator_simple", "cantilever_simple.a"]]:
+			dropped = await _assembly_drop(editor, library, String(step[0]), String(step[1])) and dropped
+			drops.append(editor.last_drop_ms())
+		# The last drag, before it lands: the points marked and the candidate highlighted.
+		var at := _assembly_pointer(editor, "cantilever_simple.b")
+		var hover := editor.hover_at(_entry_sha(library, "insulator_simple"), at)
+		await _frames(20)
+		await _shot_png("assembly_editor_drag_%s" % tag, "assembly_editor")
+		_record_check("assembly_drag", "assembly_editor_drag_%s" % tag, String(hover.get("name", "")) == "cantilever_simple.b",
+			{"candidate": str(hover)})
+		dropped = await editor.drop_at(_entry_sha(library, "insulator_simple"), at) and dropped
+		drops.append(editor.last_drop_ms())
+		editor.select_part("cantilever_simple")
+		await editor.rotate_selected(1)
+		await _frames(30)
+		await _shot_png("assembly_editor_%s" % tag, "assembly_editor")
+		var slowest := 0.0
+		for milliseconds: float in drops:
+			slowest = maxf(slowest, milliseconds)
+		_record_check("assembly_drops", "assembly_editor_%s" % tag, dropped and editor.parts().size() == 5 and slowest <= 100.0,
+			{"drops_ms": drops, "parts": editor.parts().size(), "rotation_deg": editor.part("cantilever_simple").get("rotation_deg", 0.0)})
+		_frame_ms.clear()
+		_last_frame_usec = 0
+		_recording_frames = true
+		var started := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - started < int(float(block["orbit_s"]) * 1000.0):
+			editor.orbit(0.02, 0.0)
+			await get_tree().process_frame
+		_recording_frames = false
+		var stats := frame_stats(_frame_ms)
+		_record_check("assembly_orbit", "assembly_editor_%s" % tag, float(stats["p95_ms"]) <= _OVER_60HZ_MS, stats)
+		# A refused expression: the text and the field keep their values, the sentence shows, the line is marked in the Text tab.
+		editor.select_part("catenary_mast_h")
+		var before := editor.text()
+		var taken := await editor.set_parameter("catenary_mast_h", "height", "mast_height +")
+		editor.tabs().current_tab = 1
+		await _frames(30)
+		await _shot_png("assembly_editor_refusal_%s" % tag, "assembly_editor")
+		_record_check("assembly_refusal", "assembly_editor_refusal_%s" % tag,
+			not taken and editor.text() == before and editor.text_view().marked_line() >= 0 and not editor.status_text().is_empty(),
+			{"status": editor.status_text(), "line": editor.text_view().marked_line() + 1})
+		editor.tabs().current_tab = 0
+		editor.hide()
+		library.show_panel(false)
+		await _frames(5)
+
+
+## The preview's pixel 0.3 m beside the attach point `point` across the view, or its centre for "".
+static func _assembly_pointer(editor: AssemblyEditor, point: String) -> Vector2:
+	var camera := editor.preview_camera()
+	var target: Variant = editor.snap().position_of(point) if not point.is_empty() else null
+	if target == null:
+		return Vector2(editor.preview_viewport().size) * 0.5
+	return camera.unproject_position((target as Vector3) + camera.global_basis.x * 0.3)
+
+
+func _assembly_drop(editor: AssemblyEditor, library: LibraryEditor, entry_name: String, point: String) -> bool:
+	var taken := await editor.drop_at(_entry_sha(library, entry_name), _assembly_pointer(editor, point))
+	if not taken:
+		_errors.append("assembly_editor: %s did not attach to %s: %s" % [entry_name, point, editor.status_text()])
+	await _frames(5)
+	return taken
 
 
 ## T-193 Part B: the Import model dialog with the scenario's synthetic `model` (repository-relative): its fields, the backend's refusal of

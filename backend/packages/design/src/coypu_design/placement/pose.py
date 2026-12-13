@@ -51,7 +51,7 @@ def matrix_of(translation: Sequence[float], angles_rad: Sequence[float]) -> np.n
 
 
 def as_tuple(matrix: np.ndarray) -> Transform:
-    return tuple(float(value) for value in np.asarray(matrix, dtype=np.float64).ravel())
+    return tuple(np.asarray(matrix, dtype=np.float64).ravel().tolist())
 
 
 def as_matrix(transform: Transform) -> np.ndarray:

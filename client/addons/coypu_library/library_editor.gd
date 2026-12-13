@@ -10,7 +10,8 @@ extends Node
 ## reference and an attach point,
 ## and returns the transforms the ghost draws. Every commit is one command, so Ctrl+Z undoes it; the objects layer patches what the
 ## command changed when `document.changed` names it, a follow after a track edit included. Import model… opens the
-## [ModelImportDialog]; the item it makes is chosen in the library.
+## [ModelImportDialog]; the item it makes is chosen in the library. New assembly… and Edit assembly… in the library open the
+## [AssemblyEditor] (T-194); an assembly it saves is chosen in the library.
 
 ## A commit's reply was drawn: its time from the click or the Enter to the patched layer [ms].
 signal commit_drawn(method: String, milliseconds: float)
@@ -58,6 +59,7 @@ var _snap_track := true
 var _snap_attach := false
 var _catalogue_loaded := false
 var _import_dialog: ModelImportDialog
+var _assembly_editor: AssemblyEditor
 
 
 func _init() -> void:
@@ -128,6 +130,9 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	_import_dialog = ModelImportDialog.new()
 	(_shell if _shell != null else self as Node).add_child(_import_dialog)
 	_import_dialog.imported.connect(_on_model_imported)
+	_panel.new_assembly_requested.connect(func() -> void: open_assembly_editor(""))
+	_panel.edit_assembly_requested.connect(func(sha: String) -> void:
+		open_assembly_editor(String(_catalogue.entry(sha).get("text", ""))))
 	_dock = DockPanel.create(PANEL_ID, tr("Library"), "")
 	_dock.placeholder_label().visible = false
 	_dock.body().add_child(_panel)
@@ -155,6 +160,8 @@ func set_request_override(override: Callable) -> void:
 	_scatter.set_request(_request)
 	if _import_dialog != null:
 		_import_dialog.requester = override if override.is_valid() else Callable(_import_dialog, "_backend_request")
+	if _assembly_editor != null:
+		_assembly_editor.requester = _request
 
 
 func catalogue() -> LibraryCatalogue:
@@ -207,6 +214,28 @@ func scatter_tool() -> ScatterTool:
 
 func import_dialog() -> ModelImportDialog:
 	return _import_dialog
+
+
+## The assembly editor's window, made the first time it opens; null before.
+func assembly_editor() -> AssemblyEditor:
+	return _assembly_editor
+
+
+## Coroutine. Opens the assembly editor on `text` (an assembly's), or on a new assembly when it is empty.
+func open_assembly_editor(text: String) -> AssemblyEditor:
+	end_tool()
+	if _assembly_editor == null:
+		_assembly_editor = AssemblyEditor.new(_meshes, _catalogue)
+		_assembly_editor.requester = _request
+		(_shell if _shell != null else self as Node).add_child(_assembly_editor)
+		_assembly_editor.saved.connect(_on_assembly_saved)
+	if not _catalogue_loaded:
+		await refresh_catalogue()
+	if text.is_empty():
+		await _assembly_editor.open_new()
+	else:
+		await _assembly_editor.open_text(text)
+	return _assembly_editor
 
 
 func section() -> ObjectInspectorSection:
@@ -316,6 +345,14 @@ func _on_model_imported(item_sha256: String, _item_name: String) -> void:
 	await refresh_catalogue()
 	show_panel(true)
 	choose(item_sha256)
+
+
+## Coroutine. The assembly editor saved an assembly into the project: the catalogue is read again and the assembly is chosen, so the
+## tools place it.
+func _on_assembly_saved(sha256: String, _assembly_name: String) -> void:
+	await refresh_catalogue()
+	show_panel(true)
+	choose(sha256)
 
 
 ## Picks the item the tools place.

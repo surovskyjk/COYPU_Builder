@@ -32,6 +32,8 @@ V rozvržení Engineering je panel pod panelem Layers, v rozvržení Sandbox se 
 - **Hvězdička** označí položku jako oblíbenou. Oblíbené jsou na začátku seznamu a volba **Favourites only**
   skryje ostatní. Oblíbené se ukládají do nastavení, takže při dalším spuštění aplikace zůstanou.
 - Kliknutím položku vyberete pro nástroje, dvojklikem ji vyberete a rovnou spustíte **Place**.
+- **New assembly…** a **Edit assembly…** otevřou editor sestav (viz
+  [Sestavení sestavy](#sestavení-sestavy)).
 
 Obrázky se vykreslí při prvním zobrazení položky a uloží se, takže se seznam příště otevře rychle.
 
@@ -64,6 +66,64 @@ neuloží.
 
 Model může mít až 5 000 000 trojúhelníků, 512 MiB dat a 64 úrovní vnořených částí. Textury se
 nevykreslují: každý materiál si ponechá svou barvu.
+
+## Sestavení sestavy
+
+**Sestava** je skupina položek knihovny, které se umísťují společně, například stožár na základu s konzolou
+a jejími izolátory. Sestavu vytvoříte v **editoru sestav**: tlačítko **New assembly…** pod seznamem
+knihovny ho otevře s prázdnou sestavou a **Edit assembly…** (nebo pravé tlačítko myši na řádku sestavy)
+otevře vybranou sestavu.
+
+Editor má tři sloupce:
+
+- **Parts** vypisuje části, každou pod částí, ke které je připojená. Pod nimi jsou položky a sestavy
+  knihovny; **Search the library** ponechá ty, jejichž název obsahuje všechna zadaná slova.
+- **Preview** ukazuje sestavu ve vlastním 3D pohledu. Tažením levým tlačítkem myši pohled otáčíte,
+  pravým nebo prostředním ho posouváte a kolečkem přibližujete. Každý **připojovací bod** je vykreslen
+  jako tři krátké čáry: červená x, zelená y a modrá z. Kliknutím část vyberete; zvýrazní se oranžově.
+  **Text** ukazuje text sestavy (viz níže).
+- Pravý sloupec ukazuje vybranou část, nebo samotnou sestavu, když není vybraná žádná část.
+
+Část přidáte tažením položky nebo sestavy ze seznamu do náhledu. První část žádný bod nepotřebuje: stane
+se kořenem sestavy. Každá další část se připojí k připojovacímu bodu části, která už v sestavě je. Během
+tažení jsou body označené a ten nejbližší ukazateli se zvýrazní, když je ukazatel do 0,5 m od něj; řádek nad
+pohledem pojmenuje dvojici bodů, například *Attach by base to mast.bracket*. Tam část pusťte. Část se
+připojí vlastním bodem *base*, a když ho nemá, bodem *root*. Puštěná mimo všechny body se část nepřidá.
+
+U vybrané části pravý sloupec ukazuje:
+
+- **Name**: zadejte nový název malými písmeny, číslicemi a podtržítky a stiskněte Enter. Nová část nese
+  název své položky, dokud ji nepřejmenujete.
+- **Attached**: bod, ke kterému je připojená, a její vlastní bod.
+- **Rotation**: otáčí část kolem osy z (modré) jejího připojovacího bodu. Dvě tlačítka se šipkami ji otočí
+  o 15°, s podrženou klávesou Shift o 5°; úhel můžete také zapsat a stisknout Enter.
+- **Parameters passed down**: parametry položky dané části. Prázdný parametr si ponechá výchozí hodnotu
+  položky, zobrazenou šedě. Zadejte hodnotu s jednotkou, například `8 m`, nebo výraz z parametrů sestavy,
+  například `mast_height` nebo `mast_height + 0.5 m`, a stiskněte Enter. Nabídka se šipkou vedle parametru
+  doplní jeden z parametrů sestavy.
+- **Remove part** část odebere. Část, ke které jsou připojené jiné části, nelze odebrat, dokud se
+  neodeberou ony.
+
+Když není vybraná žádná část, pravý sloupec ukazuje vlastní **Parameters** sestavy: změňte hodnotu
+a stiskněte Enter, nebo zadejte název a hodnotu a klikněte na **Add**. Prázdná hodnota parametr odebere.
+
+Karta **Text** ukazuje sestavu tak, jak se uloží. Každá změna v částech, v náhledu nebo v pravém sloupci se
+v ní hned projeví a řádky, kterých se změna netýká, zůstanou přesně jak byly, včetně komentářů. Do textu
+můžete i psát: mění se v něm název, popis, licence a autor. **Apply** (nebo Ctrl+Enter) text zkontroluje
+a udělá z něj text sestavy; **Revert** zobrazí text sestavy znovu.
+
+Když je změna odmítnutá, například neplatný výraz, neexistující bod nebo část nad limit 256 částí, editor
+pod pohledem uvede důvod a sestavu ponechá beze změny; pole ukáže původní hodnotu a karta Text vyznačí řádek
+dané části. Text odmítnutý po **Apply** se vyznačí na chybném řádku a sloupci.
+
+**Undo** a **Redo** (Ctrl+Z a Ctrl+Y) procházejí změny provedené v editoru. **Save to project** (Ctrl+S)
+přidá sestavu do knihovny projektu, zapsanou v jejím standardním tvaru; je to jeden krok historie
+projektu, takže ji **Undo** projektu vrátí. Knihovna ji pak ukáže vybranou a připravenou pro **Place**,
+**Array** nebo **Scatter**. **Save as file…** zapíše stejný text do souboru `.yaml`. Zavření editoru
+s neuloženými změnami se nejprve zeptá.
+
+Uložením vestavěné **catenary_mast_assembly** beze změny vznikne stejná sestava, takže ji knihovna má jen
+jednou; uložená se změnou se stane novou sestavou projektu.
 
 ## Umístění jednoho objektu
 
@@ -147,6 +207,10 @@ parts** nebo **Vegetation**. Ikona oka je skryje nebo zobrazí.
 | Enter | Array, Scatter | Umístí řadu; uzavře plochu a potom umístí rozptýlení |
 | Backspace | Scatter | Odebere poslední vrchol |
 | Esc | Všechny nástroje | Ukončí nástroj nebo zruší tažení úchytu |
+| Ctrl+Z, Ctrl+Y | Editor sestav | Vrátí nebo zopakuje změnu sestavy |
+| Ctrl+S | Editor sestav | Uloží sestavu do projektu |
+| Ctrl+Enter | Editor sestav, Text | Použije zapsaný text |
+| Delete | Editor sestav, Parts | Odebere vybranou část |
 
 ---
 

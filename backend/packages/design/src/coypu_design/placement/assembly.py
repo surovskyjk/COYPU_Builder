@@ -8,13 +8,15 @@ the list when it has none. The first part is the root: it sits at the assembly's
 nothing.
 
 A point of a part that is itself an assembly is named `<subpart>.<point>`, so the points of an assembly are
-`<part>.<point>` all the way down. `flatten` resolves every part, places it, and returns one `Instance` per
-item, in the assembly's frame. A cycle, an unknown point, a part that cannot be resolved, more than 256 parts,
+`<part>.<point>` all the way down. An attach may turn the part about the z axis of the attach frame by
+`rotation` degrees (T-194). `flatten` resolves every part, places it, and returns one `Instance` per item, in
+the assembly's frame. A cycle, an unknown point, a part that cannot be resolved, more than 256 parts,
 more than 8 levels and more than 4096 instances are refused, each with its key.
 """
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, Final
@@ -38,7 +40,7 @@ from coypu_design.placement.item import (
     parameter_scope,
     text_hash,
 )
-from coypu_design.placement.pose import IDENTITY, Transform, as_matrix, as_tuple, inverse
+from coypu_design.placement.pose import IDENTITY, Transform, as_matrix, as_tuple, inverse, rotation
 from coypu_params import DefinitionError, ExpressionError, UnitError, compile_expr
 from coypu_params.expr import Expr
 from coypu_params.loader import Definition
@@ -72,6 +74,7 @@ _PART: Final = {
             "properties": {
                 "to": {"type": "string", "minLength": 3, "maxLength": 200},
                 "point": {"type": "string", "minLength": 1, "maxLength": 200},
+                "rotation": {"type": "number", "minimum": -360, "maximum": 360},
             },
         },
     },
@@ -133,6 +136,7 @@ class Part:
     parameters: tuple[PartValue, ...] = ()
     attach_to: tuple[str, str] | None = None
     attach_point: str | None = None
+    attach_rotation: float = 0.0  # radians about the z axis of the attach frame (T-194)
 
 
 @dataclass(frozen=True)
@@ -232,6 +236,7 @@ def assembly_of(definition: Definition, text: str) -> Assembly:
             values.append(PartValue(key, expr=expression))
         attach_to = None
         attach_point = None
+        attach_rotation = 0.0
         if "attach" in raw:
             if index == 0:
                 raise at(
@@ -251,8 +256,11 @@ def assembly_of(definition: Definition, text: str) -> Assembly:
                     point=raw["attach"]["to"],
                 )
             attach_point = str(raw["attach"]["point"])
+            attach_rotation = math.radians(float(raw["attach"].get("rotation", 0.0)))
         names.add(name)
-        parts.append(Part(name, ref_kind, str(raw[ref_kind]), tuple(values), attach_to, attach_point))
+        parts.append(
+            Part(name, ref_kind, str(raw[ref_kind]), tuple(values), attach_to, attach_point, attach_rotation)
+        )
     return Assembly(
         name=data["name"],
         parameters=parameters,
@@ -343,8 +351,13 @@ def _expand(
                     f"'{child.name}' has no parameter '{value.name}' (part '{part.name}')",
                     parameter=value.name,
                     owner=child.name,
+                    part=part.name,
                 )
-            quantity = value.get(scope)
+            try:
+                quantity = value.get(scope)
+            except PlacementError as error:
+                error.args_map["part"] = part.name
+                raise
             if quantity.dimension != target.dimension:
                 raise PlacementError(
                     errors.PARAMETER,
@@ -352,6 +365,7 @@ def _expand(
                     f"but '{child.name}' declares {target.dimension}",
                     parameter=value.name,
                     owner=child.name,
+                    part=part.name,
                 )
             passed[value.name] = quantity.value
         label = part.name if not prefix else f"{prefix}.{part.name}"
@@ -377,7 +391,8 @@ def _expand(
                     point=str(part.attach_point),
                     part=part.name,
                 )
-            placed = parent @ inverse(own)
+            turned = parent if part.attach_rotation == 0.0 else parent @ about_z(part.attach_rotation)
+            placed = turned @ inverse(own)
         for instance in sub_instances:
             moved = placed @ as_matrix(instance.local_transform)
             instances.append(
@@ -387,6 +402,13 @@ def _expand(
             points[f"{part.name}.{name}"] = placed @ transform
     assert root is not None  # an assembly has at least one part
     return instances, points, root
+
+
+def about_z(angle: float) -> np.ndarray:
+    """The 4 x 4 turn by `angle` radians about the z axis: the turn of a part about its attach axis."""
+    out = np.eye(4)
+    out[:3, :3] = rotation(0.0, 0.0, angle)
+    return out
 
 
 def flatten_full(
@@ -401,7 +423,8 @@ def flatten(
     assembly: Definitions, parameters: Mapping[str, float] | None, resolve: Resolver
 ) -> tuple[Instance, ...]:
     """One `Instance(item_hash, parameters, local_transform)` per item of `assembly`, in its frame. Each part
-    sits where its own attach point meets its parent's: `T_part = T_parent · P_parent_point · P_own⁻¹`."""
+    sits where its own attach point meets its parent's, turned by its attach rotation about that point's z
+    axis: `T_part = T_parent · P_parent_point · Rz(rotation) · P_own⁻¹`."""
     return flatten_full(assembly, parameters, resolve).instances
 
 

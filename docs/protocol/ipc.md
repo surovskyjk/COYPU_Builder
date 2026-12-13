@@ -3923,3 +3923,82 @@ Make a catalogue item (`coypu/item/1`) of an imported model: its geometry is the
 | `added` | `tuple[str, ...]` | `()` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `assembly.preview`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The assembly editor's view of an assembly's text (T-194), which need not be imported: the text is validated and flattened against the project's definitions and the built-in catalogue, and the reply gives its parts as the tree shows them, each item instance with its mesh key, and each attach point's frame. A text with no parts yet (`parts: []`) gives its parts and nothing to draw. A refused text gives no instances and its first `refusal`, with its key, line and column. An assembly that names itself is a cycle. Previews are coalesced: one superseded by a newer `seq` is answered `superseded`. Read-only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `text` | `str` | required |
+| `parameters` | `dict[str, float]` | `{}` |
+| `seq` | `int` | `0` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `seq` | `int` | required |
+| `superseded` | `bool` | `False` |
+| `name` | `str` | `''` |
+| `parameters` | `tuple[AssemblyValueDTO, ...]` | `()` |
+| `parts` | `tuple[AssemblyPartDTO, ...]` | `()` |
+| `instances` | `tuple[AssemblyInstanceDTO, ...]` | `()` |
+| `points` | `tuple[str, ...]` | `()` |
+| `refusal` | `AssemblyRefusalDTO | None` | `None` |
+
+**Blobs**
+
+| Name | dtype | Shape | Description |
+|---|---|---|---|
+| `transforms` | `<f4` | `(n, 12)` | One row per instance, parallel to `instances`: the 3 x 4 transform [R | t], row by row, from the item's frame to Godot axes about the assembly's origin (no base point). |
+| `points` | `<f4` | `(m, 12)` | One row per attach point, parallel to `points`: its frame as a 3 x 4 [R | t], row by row, in Godot axes about the assembly's origin. |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`
+
+### `assembly.edit`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+Apply one structured edit to an assembly's text and return the new text (T-194): `add_part`, `remove_part`, `set_rotation` (degrees about the part's attach axis, the z axis of its attach frame), `set_parameter` (a part's, or with an empty `name` the assembly's own) or `rename` (the attaches that name the part follow). Every line the edit does not change keeps its bytes, comments and key order included; the lines it adds follow the schema's order. The result is validated and flattened: a cycle, an unknown point or part, a bad expression, more than 256 parts and a text over 1 MiB are refused with their keys, and with the line and column where they have one. Nothing in the project changes. Read-only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `text` | `str` | required |
+| `op` | `AddPartOpDTO | RemovePartOpDTO | SetRotationOpDTO | SetParameterOpDTO | RenameOpDTO` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `text` | `str` | required |
+| `sha256` | `str` | required |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
+
+### `assembly.format`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The canonical text of an assembly (T-194): the keys in the schema's order, each number in its shortest round-trip form, block style, indents of 2, LF, and every comment kept. A canonical text formats to itself. It is what "Save to project" imports with `catalogue.import`, and its `sha256` is the definition's identity there. A text `assembly.preview` refuses is refused with its key. Read-only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `text` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `text` | `str` | required |
+| `sha256` | `str` | required |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`

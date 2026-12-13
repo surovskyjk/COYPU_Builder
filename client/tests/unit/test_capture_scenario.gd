@@ -1467,3 +1467,22 @@ func test_the_systems_block_reads_its_fields_and_defaults_and_states_its_errors(
 	var file := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/systems.json"))
 	assert_array(Array(file.errors())).is_empty()
 	assert_bool(file.has_systems()).is_true()
+
+
+## T-194: the assembly editor block reads its presets and orbit time, with defaults, and states its errors; the scenario file is valid.
+func test_the_assembly_editor_block_reads_its_fields_and_defaults_and_states_its_errors() -> void:
+	var valid := Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "assembly_editor": {"presets": ["sandbox"]}}')
+	assert_bool(valid.has_assembly_editor()).is_true()
+	assert_str(str(valid.assembly_editor["presets"])).is_equal(str(["sandbox"]))
+	assert_float(float(valid.assembly_editor["orbit_s"])).is_equal(2.0)
+	for message: String in valid.errors():
+		assert_bool(message.contains("assembly_editor")).append_failure_message("unexpected error: %s" % message).is_false()
+	assert_bool(Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}]}').has_assembly_editor()).is_false()
+	var invalid := Scenario.parse(
+		'{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "assembly_editor": {"presets": ["cab"], "orbit_s": 0, "extra": 1}}')
+	_assert_error_mentions(invalid, "assembly_editor: presets must name")
+	_assert_error_mentions(invalid, "orbit_s must be positive")
+	_assert_error_mentions(invalid, "assembly_editor: unknown key 'extra'")
+	var shipped := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/assembly_editor.json"))
+	assert_array(Array(shipped.errors())).is_empty()
+	assert_str(str(shipped.assembly_editor["presets"])).is_equal(str(["engineering", "sandbox"]))

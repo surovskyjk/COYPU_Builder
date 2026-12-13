@@ -96,6 +96,7 @@ def entry_dto(library: Library, sha: str, definition: Definitions, source: str) 
     flat = library.flattened(sha, library.placeable(sha).refs, {})
     named = definition.attach_points if isinstance(definition, Item) else flat.attach_points
     points = tuple(sorted(named))
+    record = library.record(sha)
     shown = instance_matrices(flat, np.eye(4))
     rotation = GODOT_AXES @ shown[:, :3, :3]
     translation = shown[:, :3, 3] @ GODOT_AXES.T
@@ -117,6 +118,7 @@ def entry_dto(library: Library, sha: str, definition: Definitions, source: str) 
         description=definition.description,
         mesh_keys=tuple(mesh_keys(library.project, flat)),
         instance_transforms=tuple(tuple(float(value) for value in row) for row in rows),
+        text=record.text if record is not None and not isinstance(definition, Item) else "",
     )
 
 

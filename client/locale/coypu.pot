@@ -572,6 +572,14 @@ msgstr ""
 msgid "A value is kept on Enter or when its field loses focus."
 msgstr ""
 
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1205
+msgid "A value with its unit, such as 8 m."
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1194
+msgid "A value with its unit, such as 8 m. Empty removes the parameter."
+msgstr ""
+
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2557
 msgid "A vector file does not say what it holds. Change this under Import as on the Source step."
 msgstr ""
@@ -604,12 +612,16 @@ msgstr ""
 msgid "Accept…"
 msgstr ""
 
-#: client/addons/coypu_alignment/parallel_track_dialog.gd:35
+#: client/addons/coypu_alignment/parallel_track_dialog.gd:35 client/addons/coypu_library/assembly_editor/assembly_editor.gd:1209
 msgid "Add"
 msgstr ""
 
 #: client/addons/coypu_alignment/parallel_track_dialog.gd:34
 msgid "Add a parallel track"
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1210
+msgid "Add a parameter of the assembly, which its parts can pass down by its name."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/variants/stages_dialog.gd:69
@@ -624,7 +636,11 @@ msgstr ""
 msgid "Add parallel track…"
 msgstr ""
 
-#: client/addons/coypu_library/library_panel.gd:165
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:890
+msgid "Add the assembly to the project's library in its canonical form. One step of the project's undo."
+msgstr ""
+
+#: client/addons/coypu_library/library_panel.gd:222
 msgid "Add to the favourites"
 msgstr ""
 
@@ -684,11 +700,11 @@ msgstr ""
 msgid "All families"
 msgstr ""
 
-#: client/addons/coypu_library/library_panel.gd:146
+#: client/addons/coypu_library/library_panel.gd:203
 msgid "All kinds"
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:352 client/addons/coypu_library/library_panel.gd:147
+#: client/addons/coypu_checks/issue_list.gd:352 client/addons/coypu_library/library_panel.gd:204
 msgid "All modes"
 msgstr ""
 
@@ -702,6 +718,14 @@ msgstr ""
 
 #: client/addons/coypu_library/model_import_dialog.gd:485
 msgid "Along a track"
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:202
+msgid "An assembly flattens to at most {limit} items."
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:198
+msgid "An assembly holds at most {limit} parts; this would make {count}."
 msgstr ""
 
 #: client/addons/coypu_core/core/session.gd:1221
@@ -760,6 +784,10 @@ msgstr ""
 msgid "Application"
 msgstr ""
 
+#: client/addons/coypu_library/assembly_editor/assembly_text_view.gd:46
+msgid "Apply"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/dialogs/provider_reimport_dialog.gd:59
 msgid "Area: %s."
 msgstr ""
@@ -772,7 +800,7 @@ msgstr ""
 msgid "Array along a track"
 msgstr ""
 
-#: client/addons/coypu_library/library_editor.gd:646
+#: client/addons/coypu_library/library_editor.gd:683
 msgid "Array of %s"
 msgstr ""
 
@@ -782,6 +810,22 @@ msgstr ""
 
 #: client/addons/coypu_alignment/csv_design_dialog.gd:231
 msgid "As the project CRS"
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:200
+msgid "Assemblies nest at most {limit} levels deep."
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1094 client/addons/coypu_library/assembly_editor/assembly_editor.gd:1183
+msgid "Assembly"
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:844
+msgid "Assembly (YAML)"
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:118 client/addons/coypu_library/assembly_editor/assembly_editor.gd:1345
+msgid "Assembly editor"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/history_panel/history_panel.gd:201
@@ -800,6 +844,18 @@ msgstr ""
 msgid "Attach"
 msgstr ""
 
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:718
+msgid "Attach by {own} to {point}"
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1236
+msgid "Attached"
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1143
+msgid "Attaches by {own}; points: {points}"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1982 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1988
 msgid "Attribute name"
 msgstr ""
@@ -812,7 +868,7 @@ msgstr ""
 msgid "Attribution (required)"
 msgstr ""
 
-#: client/addons/coypu_library/library_panel.gd:198
+#: client/addons/coypu_library/library_panel.gd:256
 msgid "Attribution: %s"
 msgstr ""
 
@@ -914,6 +970,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:376 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2969
 msgid "Buffer half-width"
+msgstr ""
+
+#: client/addons/coypu_library/library_panel.gd:88
+msgid "Build an assembly from the library's items in the assembly editor."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:144 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:30
@@ -1056,6 +1116,10 @@ msgstr ""
 msgid "Check the server in Settings, under OpenStreetMap server."
 msgstr ""
 
+#: client/addons/coypu_library/assembly_editor/assembly_text_view.gd:47
+msgid "Check the text and make it the assembly (Ctrl+Enter). A refusal is marked at its line."
+msgstr ""
+
 #: client/addons/coypu_checks/issue_list.gd:305
 msgid "Checking…"
 msgstr ""
@@ -1108,7 +1172,7 @@ msgstr ""
 msgid "Choose a template that loads."
 msgstr ""
 
-#: client/addons/coypu_library/library_editor.gd:333
+#: client/addons/coypu_library/library_editor.gd:370
 msgid "Choose an item in the library first."
 msgstr ""
 
@@ -1232,12 +1296,20 @@ msgstr ""
 msgid "Close"
 msgstr ""
 
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:848
+msgid "Close the assembly editor"
+msgstr ""
+
 #: client/addons/coypu_checks/issue_list.gd:402
 msgid "Close the issue list"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/top_bar/ribbon.gd:147
 msgid "Close the open project and start an empty one. Unsaved changes are asked about first."
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:850
+msgid "Close without saving"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/shell/project_files.gd:478
@@ -1412,6 +1484,10 @@ msgstr ""
 msgid "Declared CRS"
 msgstr ""
 
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1230
+msgid "Definition"
+msgstr ""
+
 #: client/addons/coypu_alignment/alignment_editor.gd:589 client/addons/coypu_alignment/readout_card.gd:136
 msgid "Deflection %s°"
 msgstr ""
@@ -1552,6 +1628,10 @@ msgstr ""
 msgid "Download limit"
 msgstr ""
 
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:944
+msgid "Drag an item or an assembly onto an attach point in the view. The first part needs no point."
+msgstr ""
+
 #: client/addons/coypu_alignment/readout_card.gd:61
 msgid "Dragging PI %d"
 msgstr ""
@@ -1578,6 +1658,18 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1967
 msgid "Drawing unit"
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:720
+msgid "Drop on a highlighted attach point"
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:520
+msgid "Drop the part on an attach point: within {radius} of one of the points shown."
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:720
+msgid "Drop to make it the first part"
 msgstr ""
 
 #: client/addons/coypu_alignment/design_inspector_section.gd:221
@@ -1608,6 +1700,10 @@ msgstr ""
 msgid "EPSG code; empty = 4326 (GeoJSON) or the project CRS (Shapefile)"
 msgstr ""
 
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:922
+msgid "Each part under the part it attaches to. Choose one to see its properties; Delete removes it."
+msgstr ""
+
 #: client/addons/coypu_checks/checks_session.gd:516
 msgid "Earthworks and drainage"
 msgstr ""
@@ -1618,6 +1714,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/top_bar/ribbon.gd:187
 msgid "Edit"
+msgstr ""
+
+#: client/addons/coypu_library/library_panel.gd:93 client/addons/coypu_library/library_panel.gd:101
+msgid "Edit assembly…"
 msgstr ""
 
 #: client/addons/coypu_alignment/alignment_editor.gd:1067 client/addons/coypu_shell/ui/top_bar/ribbon.gd:187
@@ -1634,6 +1734,10 @@ msgstr ""
 
 #: client/addons/coypu_alignment/derived_track_section.gd:217
 msgid "Empty: the cant of the reference's curve, %s mm. A value is this track's own cant."
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1279
+msgid "Empty: the definition's default, {default}. A value with its unit, or an expression of the assembly's parameters."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/shell/ui_preset.gd:49
@@ -1792,7 +1896,7 @@ msgstr ""
 msgid "Extent"
 msgstr ""
 
-#: client/addons/coypu_library/library_panel.gd:52
+#: client/addons/coypu_library/library_panel.gd:64
 msgid "Favourites only"
 msgstr ""
 
@@ -1972,11 +2076,11 @@ msgstr ""
 msgid "H [m]"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_session.gd:523 client/addons/coypu_library/library_panel.gd:257 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:374 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:57 client/addons/coypu_systems/systems_text.gd:66
+#: client/addons/coypu_checks/checks_session.gd:523 client/addons/coypu_library/library_panel.gd:315 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:374 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:57 client/addons/coypu_systems/systems_text.gd:66
 msgid "Heavy rail"
 msgstr ""
 
-#: client/addons/coypu_alignment/design_inspector_section.gd:239 client/addons/coypu_library/library_editor.gd:790 client/addons/coypu_library/model_import_dialog.gd:487 client/addons/coypu_shell/ui/top_bar/ribbon.gd:258 client/addons/coypu_shell/ui/top_bar/ribbon.gd:259
+#: client/addons/coypu_alignment/design_inspector_section.gd:239 client/addons/coypu_library/library_editor.gd:827 client/addons/coypu_library/model_import_dialog.gd:487 client/addons/coypu_shell/ui/top_bar/ribbon.gd:258 client/addons/coypu_shell/ui/top_bar/ribbon.gd:259
 msgid "Height"
 msgstr ""
 
@@ -2270,7 +2374,7 @@ msgstr ""
 msgid "Kind"
 msgstr ""
 
-#: client/addons/coypu_library/library_panel.gd:195
+#: client/addons/coypu_library/library_panel.gd:253
 msgid "Kind: %s"
 msgstr ""
 
@@ -2326,8 +2430,12 @@ msgstr ""
 msgid "Level crossing"
 msgstr ""
 
-#: client/addons/coypu_library/library_editor.gd:131 client/addons/coypu_shell/ui/top_bar/ribbon.gd:228 client/addons/coypu_shell/ui/top_bar/ribbon.gd:229
+#: client/addons/coypu_library/library_editor.gd:136 client/addons/coypu_shell/ui/top_bar/ribbon.gd:228 client/addons/coypu_shell/ui/top_bar/ribbon.gd:229
 msgid "Library"
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:933
+msgid "Library: drag onto a point"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2554 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2581 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2927 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:415 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:417
@@ -2338,7 +2446,7 @@ msgstr ""
 msgid "Licence (required)"
 msgstr ""
 
-#: client/addons/coypu_library/library_panel.gd:196 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1792
+#: client/addons/coypu_library/library_panel.gd:254 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1792
 msgid "Licence: %s"
 msgstr ""
 
@@ -2412,6 +2520,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/variants/variants_dialog.gd:82
 msgid "Make preferred"
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:873
+msgid "Make the change undone last again (Ctrl+Y)."
 msgstr ""
 
 #: client/addons/coypu_systems/rule_dialog.gd:590
@@ -2546,6 +2658,10 @@ msgstr ""
 msgid "Modified"
 msgstr ""
 
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:214
+msgid "More than one definition is named {name}. Edit the text to name it by its SHA-256."
+msgstr ""
+
 #: client/addons/coypu_shell/ui/variants/stages_dialog.gd:111
 msgid "Move its objects to"
 msgstr ""
@@ -2578,7 +2694,7 @@ msgstr ""
 msgid "N, E"
 msgstr ""
 
-#: client/addons/coypu_library/model_import_dialog.gd:473 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2820 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:357 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:377 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:401 client/addons/coypu_shell/ui/variants/variants_dialog.gd:64
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1226 client/addons/coypu_library/model_import_dialog.gd:473 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2820 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:357 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:377 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:401 client/addons/coypu_shell/ui/variants/variants_dialog.gd:64
 msgid "Name"
 msgstr ""
 
@@ -2588,6 +2704,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/inspector_panel/design_sections.gd:57 client/addons/coypu_shell/ui/top_bar/ribbon.gd:145 client/addons/coypu_shell/ui/variants/variants_dialog.gd:79
 msgid "New"
+msgstr ""
+
+#: client/addons/coypu_library/library_panel.gd:87
+msgid "New assembly…"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:45
@@ -2618,6 +2738,10 @@ msgstr ""
 msgid "Next stop (Ctrl+Right)"
 msgstr ""
 
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1144
+msgid "No attach point: it can only be the first part."
+msgstr ""
+
 #: client/addons/coypu_shell/ui/shell/ui_shell.gd:2329
 msgid "No attribution recorded for this file."
 msgstr ""
@@ -2646,7 +2770,7 @@ msgstr ""
 msgid "No ground data, e.g. water under a bridge"
 msgstr ""
 
-#: client/addons/coypu_library/library_panel.gd:177
+#: client/addons/coypu_library/library_panel.gd:234
 msgid "No item matches the search and the filters."
 msgstr ""
 
@@ -2830,7 +2954,7 @@ msgstr ""
 msgid "Nothing was sent to the backend, so the project is unchanged."
 msgstr ""
 
-#: client/addons/coypu_library/library_editor.gd:796
+#: client/addons/coypu_library/library_editor.gd:833
 msgid "Now: %s"
 msgstr ""
 
@@ -2938,12 +3062,16 @@ msgstr ""
 msgid "Open or create a project first — imported data belongs to a project"
 msgstr ""
 
-#: client/addons/coypu_library/model_import_dialog.gd:117
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:172 client/addons/coypu_library/model_import_dialog.gd:117
 msgid "Open or create a project first."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/top_bar/ribbon.gd:165
 msgid "Open run…"
+msgstr ""
+
+#: client/addons/coypu_library/library_panel.gd:94
+msgid "Open the chosen assembly in the assembly editor. Saving it adds the edited assembly to the project."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/shell/ui_shell.gd:1165
@@ -3022,8 +3150,28 @@ msgstr ""
 msgid "Parallel track…"
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:164 client/addons/coypu_systems/rule_dialog.gd:385 client/addons/coypu_systems/rule_inspector_section.gd:298
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1188 client/addons/coypu_library/object_inspector_section.gd:164 client/addons/coypu_systems/rule_dialog.gd:385 client/addons/coypu_systems/rule_inspector_section.gd:298
 msgid "Parameters"
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1265
+msgid "Parameters passed down"
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1220
+msgid "Part"
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:913
+msgid "Parts"
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1289
+msgid "Pass one of the assembly's parameters down to this one."
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1294
+msgid "Passed down from the assembly: {value}"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:244
@@ -3046,7 +3194,7 @@ msgstr ""
 msgid "Place"
 msgstr ""
 
-#: client/addons/coypu_library/library_editor.gd:644
+#: client/addons/coypu_library/library_editor.gd:681
 msgid "Place %s"
 msgstr ""
 
@@ -3136,6 +3284,10 @@ msgstr ""
 
 #: client/addons/coypu_systems/systems_text.gd:46
 msgid "Poles and a pair of trolleybus wires along a road range."
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1014
+msgid "Preview"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:526
@@ -3274,6 +3426,10 @@ msgstr ""
 msgid "Recorded only — heights are not transformed."
 msgstr ""
 
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:872
+msgid "Redo"
+msgstr ""
+
 #: client/addons/coypu_alignment/alignment_editor.gd:621
 msgid "Reference station %s"
 msgstr ""
@@ -3286,12 +3442,20 @@ msgstr ""
 msgid "Remove from project…"
 msgstr ""
 
-#: client/addons/coypu_library/library_panel.gd:165 client/addons/coypu_library/library_panel.gd:188
+#: client/addons/coypu_library/library_panel.gd:222 client/addons/coypu_library/library_panel.gd:246
 msgid "Remove from the favourites"
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1301
+msgid "Remove part"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/remove_source_dialog.gd:13
 msgid "Remove source"
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1302
+msgid "Remove the part. A part others attach to is kept until they are removed."
 msgstr ""
 
 #: client/addons/coypu_systems/rule_dialog.gd:561
@@ -3386,6 +3550,10 @@ msgstr ""
 msgid "Retry"
 msgstr ""
 
+#: client/addons/coypu_library/assembly_editor/assembly_text_view.gd:41
+msgid "Revert"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/top_bar/ribbon.gd:509
 msgid "Review"
 msgstr ""
@@ -3412,6 +3580,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:459
 msgid "Roof elevation"
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1264
+msgid "Rotation"
 msgstr ""
 
 #: client/addons/coypu_systems/rule_dialog.gd:354
@@ -3470,12 +3642,20 @@ msgstr ""
 msgid "Save As…"
 msgstr ""
 
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:882
+msgid "Save as file…"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/dialogs/unsaved_changes_dialog.gd:44 client/tests/integration/test_pseudolocale.gd:49
 msgid "Save changes to %s?"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:446
 msgid "Save corridor envelope"
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:843
+msgid "Save the assembly as a file"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/shell/project_files.gd:188
@@ -3494,8 +3674,20 @@ msgstr ""
 msgid "Save to"
 msgstr ""
 
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:889
+msgid "Save to project"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/shell/project_files.gd:48 client/addons/coypu_shell/ui/shell/project_files.gd:775
 msgid "Saved %s"
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:470
+msgid "Saved as {file}."
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:454
+msgid "Saved to the project as {name}."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/shell/project_files.gd:763
@@ -3506,7 +3698,7 @@ msgstr ""
 msgid "Scatter"
 msgstr ""
 
-#: client/addons/coypu_library/library_editor.gd:648
+#: client/addons/coypu_library/library_editor.gd:685
 msgid "Scatter %s"
 msgstr ""
 
@@ -3522,7 +3714,7 @@ msgstr ""
 msgid "Search results"
 msgstr ""
 
-#: client/addons/coypu_library/library_panel.gd:32
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:936 client/addons/coypu_library/library_panel.gd:44
 msgid "Search the library"
 msgstr ""
 
@@ -3550,7 +3742,7 @@ msgstr ""
 msgid "Server %s, protocol %s"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_session.gd:529 client/addons/coypu_library/library_panel.gd:263 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:377 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:60 client/addons/coypu_systems/systems_text.gd:72
+#: client/addons/coypu_checks/checks_session.gd:529 client/addons/coypu_library/library_panel.gd:321 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:377 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:60 client/addons/coypu_systems/systems_text.gd:72
 msgid "Service road"
 msgstr ""
 
@@ -3602,12 +3794,16 @@ msgstr ""
 msgid "Show earlier changes…"
 msgstr ""
 
-#: client/addons/coypu_library/library_panel.gd:39
+#: client/addons/coypu_library/library_panel.gd:51
 msgid "Show one kind of item"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:822
 msgid "Show or hide this DXF layer"
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_text_view.gd:42
+msgid "Show the assembly's text again, without the changes typed since the last Apply."
 msgstr ""
 
 #: client/addons/coypu_checks/issue_list.gd:432
@@ -3626,7 +3822,7 @@ msgstr ""
 msgid "Show the issues of one severity"
 msgstr ""
 
-#: client/addons/coypu_library/library_panel.gd:44
+#: client/addons/coypu_library/library_panel.gd:56
 msgid "Show the items of one mode"
 msgstr ""
 
@@ -3802,6 +3998,10 @@ msgstr ""
 msgid "Status"
 msgstr ""
 
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:867
+msgid "Step back to the assembly's text before the last change (Ctrl+Z)."
+msgstr ""
+
 #: client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:746
 msgid "Stop"
 msgstr ""
@@ -3918,12 +4118,24 @@ msgstr ""
 msgid "Terrain source"
 msgstr ""
 
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1017
+msgid "Text"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:168
 msgid "That alignment is no longer in the project. Close this window, reopen it and choose again."
 msgstr ""
 
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:190
+msgid "That is not an attach point here. Drop the part on one of the points shown."
+msgstr ""
+
 #: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:187
 msgid "That output CRS cannot be used. Enter a projected or geographic 2D EPSG code such as 4326 or 5514, or leave it empty."
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:192
+msgid "That value is refused: give a number with its unit, such as 8 m, or an expression of the assembly's parameters, such as mast_height + 0.5 m. The old value stays."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:418
@@ -3948,6 +4160,18 @@ msgstr ""
 
 #: client/addons/coypu_checks/checks_session.gd:629
 msgid "The arc of PI {pi} is shorter than the minimum"
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:849
+msgid "The assembly has changes that are not saved. Close it anyway?"
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:208
+msgid "The assembly has no part named {part}."
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:186
+msgid "The assembly would contain itself through the part {part}. An assembly cannot be a part of itself."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:354
@@ -3978,7 +4202,7 @@ msgstr ""
 msgid "The backend did not answer."
 msgstr ""
 
-#: client/addons/coypu_library/model_import_dialog.gd:125
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:178 client/addons/coypu_library/model_import_dialog.gd:125
 msgid "The backend did not answer. Wait for it to reconnect, then try again."
 msgstr ""
 
@@ -3994,7 +4218,7 @@ msgstr ""
 msgid "The backend is busy with other work; try again when it finishes."
 msgstr ""
 
-#: client/addons/coypu_library/model_import_dialog.gd:123
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:176 client/addons/coypu_library/model_import_dialog.gd:123
 msgid "The backend is busy. Try again in a moment."
 msgstr ""
 
@@ -4062,6 +4286,10 @@ msgstr ""
 msgid "The cant excess at PI {pi} at {speed_kmh} is above the maximum"
 msgstr ""
 
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1321
+msgid "The change was refused."
+msgstr ""
+
 #: client/addons/coypu_checks/checks_group.gd:127
 msgid "The checks are running; cancel keeps the previous result"
 msgstr ""
@@ -4084,6 +4312,10 @@ msgstr ""
 
 #: client/addons/coypu_alignment/parallel_track_dialog.gd:64
 msgid "The default is the template “%s”."
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1297
+msgid "The definition has no parameters."
 msgstr ""
 
 #: client/addons/coypu_alignment/alignment_editor.gd:391
@@ -4150,6 +4382,10 @@ msgstr ""
 msgid "The file could not be written there. Check that the folder exists and can be written to, or choose another folder."
 msgstr ""
 
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:466
+msgid "The file could not be written: {reason}."
+msgstr ""
+
 #: client/addons/coypu_shell/ui/shell/project_files.gd:203
 msgid "The file holds several alignments. Which one becomes the design?"
 msgstr ""
@@ -4190,7 +4426,7 @@ msgstr ""
 msgid "The ground profile could not be computed"
 msgstr ""
 
-#: client/addons/coypu_library/library_editor.gd:795 client/addons/coypu_shell/ui/top_bar/ribbon.gd:260
+#: client/addons/coypu_library/library_editor.gd:832 client/addons/coypu_shell/ui/top_bar/ribbon.gd:260
 msgid "The height an object is placed at: the item's own, the top of rail, the formation, the ground, or the pointer's. H changes it."
 msgstr ""
 
@@ -4274,7 +4510,7 @@ msgstr ""
 msgid "The length of one unit of the file. glTF, OBJ and IFC files are read in metres unless you choose another unit."
 msgstr ""
 
-#: client/addons/coypu_library/library_panel.gd:177
+#: client/addons/coypu_library/library_panel.gd:234
 msgid "The library is empty."
 msgstr ""
 
@@ -4346,6 +4582,10 @@ msgstr ""
 msgid "The name the source has in the project. Leave it empty for no name."
 msgstr ""
 
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1186
+msgid "The name, the description, the licence and the attribution are edited in the Text tab."
+msgstr ""
+
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:936
 msgid "The near band must be from 0 to 1000 m"
 msgstr ""
@@ -4386,6 +4626,14 @@ msgstr ""
 msgid "The part of the file that is imported. None imports everything the file holds."
 msgstr ""
 
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1224
+msgid "The part's name: small letters, digits and _. Enter renames it."
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1252
+msgid "The part's turn about the z axis of its attach point [°]."
+msgstr ""
+
 #: client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:419
 msgid "The project changed after this run was computed. Compute runs again to bring it up to date."
 msgstr ""
@@ -4412,6 +4660,10 @@ msgstr ""
 
 #: client/addons/coypu_library/model_import_dialog.gd:119
 msgid "The project is open read-only, so no model can be imported into it."
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:174
+msgid "The project is open read-only, so the assembly cannot be saved into it."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/provider_reimport_dialog.gd:60
@@ -4566,6 +4818,10 @@ msgstr ""
 msgid "The terms the data is shared under."
 msgstr ""
 
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:204
+msgid "The text is {bytes} bytes; an assembly's text may have at most {limit}."
+msgstr ""
+
 #: client/addons/coypu_alignment/derived_track_section.gd:221
 msgid "The track has no curves."
 msgstr ""
@@ -4608,6 +4864,10 @@ msgstr ""
 
 #: client/addons/coypu_checks/checks_session.gd:623
 msgid "The {ramp} cant ramp of PI {pi} is too steep"
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:206
+msgid "There is already a part named {part}. Choose another name."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:162
@@ -4718,7 +4978,7 @@ msgstr ""
 msgid "Track, terrain (ČÚZK DMR 5G) and imagery layers will list here, each with a visibility toggle and an opacity slider."
 msgstr ""
 
-#: client/addons/coypu_checks/checks_session.gd:525 client/addons/coypu_library/library_panel.gd:259 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:375 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:58 client/addons/coypu_systems/systems_text.gd:68
+#: client/addons/coypu_checks/checks_session.gd:525 client/addons/coypu_library/library_panel.gd:317 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:375 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:58 client/addons/coypu_systems/systems_text.gd:68
 msgid "Tram"
 msgstr ""
 
@@ -4746,7 +5006,7 @@ msgstr ""
 msgid "Treetops and rooftops, not bare ground. Earthworks ignore it."
 msgstr ""
 
-#: client/addons/coypu_checks/checks_session.gd:527 client/addons/coypu_library/library_panel.gd:261 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:376 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:59 client/addons/coypu_systems/systems_text.gd:70
+#: client/addons/coypu_checks/checks_session.gd:527 client/addons/coypu_library/library_panel.gd:319 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:376 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:59 client/addons/coypu_systems/systems_text.gd:70
 msgid "Trolleybus"
 msgstr ""
 
@@ -4766,6 +5026,14 @@ msgstr ""
 msgid "Turn [°]"
 msgstr ""
 
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1259
+msgid "Turn the part -15° about its attach axis; with Shift, -5°."
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1242
+msgid "Turn the part 15° about its attach axis; with Shift, 5°."
+msgstr ""
+
 #: client/addons/coypu_plan/plan_annotations.gd:77
 msgid "Turn the plan a quarter anticlockwise"
 msgstr ""
@@ -4778,7 +5046,7 @@ msgstr ""
 msgid "Type a number."
 msgstr ""
 
-#: client/addons/coypu_library/library_editor.gd:627 client/addons/coypu_library/object_inspector_section.gd:108
+#: client/addons/coypu_library/library_editor.gd:664 client/addons/coypu_library/object_inspector_section.gd:108
 msgid "Type a spacing in metres, such as 60, or a table, such as 0: 45; 2000: 60."
 msgstr ""
 
@@ -4796,6 +5064,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:139
 msgid "Unclassified"
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:866
+msgid "Undo"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/history_panel/history_panel.gd:278
@@ -4914,6 +5186,10 @@ msgstr ""
 msgid "View mode"
 msgstr ""
 
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:389
+msgid "Wait for the last change to finish."
+msgstr ""
+
 #: client/addons/coypu_profile/bands_strip.gd:474 client/addons/coypu_structures/structure_inspector_section.gd:36
 msgid "Wall"
 msgstr ""
@@ -5030,6 +5306,10 @@ msgstr ""
 msgid "Write the PIs and VPIs of the selected design to CSV files."
 msgstr ""
 
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:883
+msgid "Write the assembly's text to a .yaml file, to share it or keep it outside the project."
+msgstr ""
+
 #: client/addons/coypu_shell/ui/top_bar/ribbon.gd:184
 msgid "Write the corridor buffer as GeoJSON or Shapefile, to find terrain and imagery sheets."
 msgstr ""
@@ -5072,6 +5352,14 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/provider_reimport_dialog.gd:150
 msgid "a corridor of %s m around %s"
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1095
+msgid "assembly"
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1106
+msgid "at {point} by {own}"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:92
@@ -5186,6 +5474,10 @@ msgstr ""
 msgid "levels"
 msgstr ""
 
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1200
+msgid "name"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:200
 msgid "no files"
 msgstr ""
@@ -5276,6 +5568,10 @@ msgstr ""
 msgid "the area stored with this source"
 msgstr ""
 
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1105 client/addons/coypu_library/assembly_editor/assembly_editor.gd:1234
+msgid "the assembly's root"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/dialogs/provider_reimport_dialog.gd:117
 msgid "the default corridor around the track"
 msgstr ""
@@ -5320,12 +5616,44 @@ msgstr ""
 msgid "unbounded"
 msgstr ""
 
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1204
+msgid "value"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/variants/compare_dialog.gd:249
 msgid "work breakdown"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:92
 msgid "yours"
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:210
+msgid "{by} is attached to {part}. Remove {by} first, or attach it elsewhere."
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:525
+msgid "{name} has no attach point, so it cannot be attached."
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:195
+msgid "{owner} has no parameter {parameter}."
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:196
+msgid "{parameter} is not a parameter name: small letters, digits and _."
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1235
+msgid "{point} by {own}"
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:189
+msgid "{point} is not an attach point here. Drop the part on one of the points shown."
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:212
+msgid "{ref} is not an item or an assembly of the library."
 msgstr ""
 
 #: client/addons/coypu_viewport/scene/context/context_field.gd:80

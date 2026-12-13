@@ -141,6 +141,8 @@ class PlacementCache:
         self.preview_seq = 0
         # The newest `generator.preview` sequence number, coalesced the same way under the same lock (T-193)
         self.generator_seq = 0
+        # The newest `assembly.preview` sequence number, coalesced the same way under the same lock (T-194)
+        self.assembly_seq = 0
         self.preview_lock = asyncio.Lock()
 
     def definition(self, sha256: str, parse: Callable[[], Definitions]) -> Definitions:

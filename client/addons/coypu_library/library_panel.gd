@@ -4,13 +4,21 @@ extends VBoxContainer
 ## entries as rows. A row shows the entry's thumbnail and name, its licence, and a star that marks it as a favourite; favourites
 ## come first. Choosing a row picks the item the placement tools place; a double click starts the Place tool with it. The panel is
 ## the body of a dock panel in the Engineering preset and of a pop-over in the Sandbox one; [LibraryEditor] moves it.
+##
+## New assembly… and Edit assembly… (T-194) open the assembly editor: the second, and a right click on an assembly's row, edit the
+## chosen assembly's text.
 
 ## A row was chosen: the item the tools place.
 signal entry_chosen(sha256: String)
 ## A row was double-clicked: place it.
 signal entry_activated(sha256: String)
+## New assembly… was pressed.
+signal new_assembly_requested()
+## Edit assembly… was chosen for the assembly `sha256`.
+signal edit_assembly_requested(sha256: String)
 
 const STAR_BUTTON := 1
+const MENU_EDIT_ASSEMBLY := 1
 const THUMB_PX := 40
 
 var _catalogue: LibraryCatalogue
@@ -21,6 +29,10 @@ var _mode := OptionButton.new()
 var _favourites := CheckBox.new()
 var _tree := Tree.new()
 var _empty := Label.new()
+var _new_assembly := Button.new()
+var _edit_assembly := Button.new()
+var _row_menu := PopupMenu.new()
+var _menu_sha := ""
 var _rows: Array[String] = []
 var _chosen := ""
 
@@ -69,6 +81,30 @@ func _init() -> void:
 	_empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_empty.visible = false
 	add_child(_empty)
+	var assemblies := HBoxContainer.new()
+	assemblies.name = "Assemblies"
+	_new_assembly.name = "NewAssembly"
+	_new_assembly.text = tr("New assembly…")
+	_new_assembly.tooltip_text = tr("Build an assembly from the library's items in the assembly editor.")
+	_new_assembly.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_new_assembly.pressed.connect(func() -> void: new_assembly_requested.emit())
+	assemblies.add_child(_new_assembly)
+	_edit_assembly.name = "EditAssembly"
+	_edit_assembly.text = tr("Edit assembly…")
+	_edit_assembly.tooltip_text = tr("Open the chosen assembly in the assembly editor. Saving it adds the edited assembly to the project.")
+	_edit_assembly.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_edit_assembly.disabled = true
+	_edit_assembly.pressed.connect(func() -> void: edit_assembly_requested.emit(_chosen))
+	assemblies.add_child(_edit_assembly)
+	add_child(assemblies)
+	_row_menu.name = "RowMenu"
+	_row_menu.add_item(tr("Edit assembly…"), MENU_EDIT_ASSEMBLY)
+	_row_menu.id_pressed.connect(func(id: int) -> void:
+		if id == MENU_EDIT_ASSEMBLY:
+			edit_assembly_requested.emit(_menu_sha))
+	add_child(_row_menu)
+	_tree.allow_rmb_select = true
+	_tree.item_mouse_selected.connect(_on_item_mouse_selected)
 
 
 func bind(catalogue: LibraryCatalogue, thumbnails: LibraryThumbnails = null) -> void:
@@ -131,7 +167,28 @@ func choose(sha256: String) -> void:
 		item.select(0)
 		_tree.scroll_to_item(item)
 	_chosen = sha256
+	_edit_assembly.disabled = not is_editable_assembly(sha256)
 	entry_chosen.emit(sha256)
+
+
+func new_assembly_button() -> Button:
+	return _new_assembly
+
+
+func edit_assembly_button() -> Button:
+	return _edit_assembly
+
+
+func row_menu() -> PopupMenu:
+	return _row_menu
+
+
+## Whether the entry `sha256` is an assembly whose text the editor can open.
+func is_editable_assembly(sha256: String) -> bool:
+	if _catalogue == null:
+		return false
+	var entry := _catalogue.entry(sha256)
+	return String(entry.get("definition", "")) == "assembly" and not String(entry.get("text", "")).is_empty()
 
 
 ## Marks or unmarks the row's entry as a favourite, as its star does.
@@ -175,6 +232,7 @@ func rebuild() -> void:
 		_rows.append(sha)
 	_empty.visible = _rows.is_empty()
 	_empty.text = tr("No item matches the search and the filters.") if not _catalogue.entries().is_empty() else tr("The library is empty.")
+	_edit_assembly.disabled = not is_editable_assembly(_chosen)
 
 
 ## The licence text a row shows for `sha256`.
@@ -285,6 +343,7 @@ func _on_item_selected() -> void:
 	if item == null:
 		return
 	_chosen = String(item.get_metadata(0))
+	_edit_assembly.disabled = not is_editable_assembly(_chosen)
 	entry_chosen.emit(_chosen)
 
 
@@ -297,3 +356,17 @@ func _on_item_activated() -> void:
 func _on_button_clicked(item: TreeItem, _column: int, id: int, _mouse_button: int) -> void:
 	if id == STAR_BUTTON:
 		toggle_favourite(String(item.get_metadata(0)))
+
+
+## A right click on an assembly's row offers Edit assembly….
+func _on_item_mouse_selected(at: Vector2, mouse_button: int) -> void:
+	var item := _tree.get_selected()
+	if mouse_button != MOUSE_BUTTON_RIGHT or item == null:
+		return
+	var sha := String(item.get_metadata(0))
+	if not is_editable_assembly(sha):
+		return
+	_menu_sha = sha
+	_row_menu.position = Vector2i(_tree.get_screen_position() + at)
+	_row_menu.reset_size()
+	_row_menu.popup()

@@ -32,6 +32,8 @@ In the Engineering layout the panel sits below the Layers panel; in the Sandbox 
 - The **star** marks an item as a favourite. Favourites come first, and **Favourites only** hides the rest.
   Favourites are kept in your settings, so they are there the next time you start the application.
 - Click an item to choose it for the tools; double-click it to choose it and start **Place**.
+- **New assembly…** and **Edit assembly…** open the assembly editor (see
+  [Building an assembly](#building-an-assembly)).
 
 The pictures are drawn the first time an item is shown and kept, so the list opens quickly afterwards.
 
@@ -65,6 +67,66 @@ when a model is refused.
 
 A model can have up to 5 000 000 triangles, 512 MiB of data and 64 levels of nested parts. Textures are
 not drawn: each material keeps its colour.
+
+## Building an assembly
+
+An **assembly** is a group of library items that are placed together, such as a mast on its foundation with
+a cantilever and its insulators. You build one in the **assembly editor**: **New assembly…** below the
+library list opens it on an empty assembly, and **Edit assembly…** (or a right click on an assembly's row)
+opens the chosen assembly.
+
+The editor has three columns:
+
+- **Parts** lists the parts, each under the part it is attached to. Below it, the library's items and
+  assemblies; **Search the library** keeps those whose name contains every word you type.
+- **Preview** shows the assembly in its own 3D view. Drag with the left mouse button to turn the view,
+  with the right or middle button to move it, and use the wheel to zoom. Each **attach point** is drawn as
+  three short lines: red x, green y and blue z. Click a part to choose it; it is highlighted in orange.
+  **Text** shows the assembly's text (see below).
+- The right column shows the chosen part, or the assembly itself when no part is chosen.
+
+To add a part, drag an item or an assembly from the list onto the preview. The first part needs no
+point: it becomes the assembly's root. Every later part attaches to an attach point of a part already
+there. While you drag, the points are marked, and the one nearest the pointer is highlighted when the
+pointer is within 0.5 m of it; the line above the view names the pair, such as *Attach by base to
+mast.bracket*. Drop it there. A part attaches by its own point *base*, or *root* when it has no *base*.
+Dropped away from every point, the part is not added.
+
+For a chosen part, the right column shows:
+
+- **Name**: type a new name, in small letters, digits and underscores, and press Enter. A new part takes
+  its item's name until you rename it.
+- **Attached**: the point it is attached to, and its own point.
+- **Rotation**: turns the part about the z axis (blue) of its attach point. The two arrow buttons turn it
+  by 15°, or by 5° with Shift held; you can also type the angle and press Enter.
+- **Parameters passed down**: the parameters of the part's item. Empty, a parameter keeps the item's
+  default, shown in grey. Type a value with its unit, such as `8 m`, or an expression of the assembly's
+  parameters, such as `mast_height` or `mast_height + 0.5 m`, and press Enter. The arrow menu beside a
+  parameter fills in one of the assembly's parameters.
+- **Remove part** removes the part. A part that others are attached to cannot be removed until they are.
+
+With no part chosen, the right column shows the assembly's own **Parameters**: change a value and press
+Enter, or type a name and a value and click **Add**. An empty value removes the parameter.
+
+The **Text** tab shows the assembly as it is saved. Every change in the parts, the preview or the right
+column shows there at once, and the lines it did not change are kept exactly as they were, comments
+included. You can also type in it: the name, the description, the licence and the attribution are changed
+there. **Apply** (or Ctrl+Enter) checks the text and makes it the assembly's; **Revert** shows the
+assembly's text again.
+
+When a change is refused, such as an expression that is not valid, a point that is not there, or a part
+over the limit of 256 parts, the editor says why under the view and keeps the assembly as it was; the field
+shows its old value, and the Text tab marks the line of the part. A text refused on **Apply** is marked at
+the line and column that are wrong.
+
+**Undo** and **Redo** (Ctrl+Z and Ctrl+Y) step through the changes made in the editor. **Save to project**
+(Ctrl+S) adds the assembly to the project's library, written in its standard form; it is one step of the
+project's history, so the project's **Undo** takes it back. The library then shows it, chosen and ready for
+**Place**, **Array** or **Scatter**. **Save as file…** writes the same text to a `.yaml` file. Closing the
+editor with changes not saved asks first.
+
+Saving the built-in **catenary_mast_assembly** unchanged gives the same assembly, so the library keeps
+one; saved with a change, it becomes a new assembly of the project.
 
 ## Placing one object
 
@@ -146,6 +208,10 @@ or **Vegetation**. The eye hides or shows them.
 | Enter | Array, Scatter | Places the row; closes the area, then places the scatter |
 | Backspace | Scatter | Removes the last corner |
 | Esc | Every tool | Ends the tool, or cancels a handle drag |
+| Ctrl+Z, Ctrl+Y | Assembly editor | Undoes or redoes a change of the assembly |
+| Ctrl+S | Assembly editor | Saves the assembly to the project |
+| Ctrl+Enter | Assembly editor, Text | Applies the typed text |
+| Delete | Assembly editor, Parts | Removes the chosen part |
 
 ---
 

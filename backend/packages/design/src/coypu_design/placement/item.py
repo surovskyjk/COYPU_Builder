@@ -26,6 +26,8 @@ from __future__ import annotations
 import hashlib
 import math
 import re
+import threading
+from collections import OrderedDict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Final
@@ -629,11 +631,43 @@ class Item:
         return parameter_scope(self.parameters, overrides, self.name)
 
     def resolve(self, overrides: Mapping[str, float] | None = None) -> ResolvedItem:
-        """The item for the given parameters, every primitive checked. Raises `PlacementError`."""
+        """The item for the given parameters, every primitive checked. Raises `PlacementError`. A result is
+        kept by the item's hash and the parameters, so an assembly that repeats a part resolves it once."""
+        key = _resolve_key(self.sha256, overrides)
+        if key is not None:
+            with _RESOLVED_LOCK:
+                found = _RESOLVED.get(key)
+                if found is not None and found.item is self:
+                    _RESOLVED.move_to_end(key)
+                    return found
         scope = self.scope(overrides)
         primitives = tuple(resolve_shape(shape, scope) for shape in self.shapes)
         points = {name: as_tuple(frame.matrix(scope)) for name, frame in self.attach_points.items()}
-        return ResolvedItem(self, scope_values(scope), primitives, points)
+        resolved = ResolvedItem(self, scope_values(scope), primitives, points)
+        if key is not None:
+            with _RESOLVED_LOCK:
+                _RESOLVED[key] = resolved
+                while len(_RESOLVED) > RESOLVED_CACHE_SIZE:
+                    _RESOLVED.popitem(last=False)
+        return resolved
+
+
+RESOLVED_CACHE_SIZE: Final = 1024
+_RESOLVED: OrderedDict[tuple[str, tuple[tuple[str, str], ...]], ResolvedItem] = OrderedDict()
+_RESOLVED_LOCK: Final = threading.Lock()
+
+
+def _resolve_key(
+    sha256: str, overrides: Mapping[str, float] | None
+) -> tuple[str, tuple[tuple[str, str], ...]] | None:
+    """The key of a resolved item: its hash and each override's exact value (its type and repr, so -0.0 and
+    0.0 differ). None when an override is not a plain number; such a call is refused, not kept."""
+    values: list[tuple[str, str]] = []
+    for name, value in (overrides or {}).items():
+        if type(value) is not float and type(value) is not int:
+            return None
+        values.append((str(name), f"{type(value).__name__}:{value!r}"))
+    return sha256, tuple(sorted(values))
 
 
 def item_of(definition: Definition, text: str) -> Item:

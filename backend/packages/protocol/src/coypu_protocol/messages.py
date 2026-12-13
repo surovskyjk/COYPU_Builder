@@ -2303,6 +2303,8 @@ class CatalogueEntryDTO(msgspec.Struct, frozen=True):
     # about the entry's own origin (no base point).
     mesh_keys: tuple[str, ...] = ()
     instance_transforms: tuple[tuple[float, ...], ...] = ()
+    # T-194: an assembly's text, which "Edit assembly…" opens; empty for an item
+    text: str = ""
 
 
 class CatalogueListParams(msgspec.Struct, frozen=True):
@@ -2324,6 +2326,119 @@ class CatalogueImportResult(msgspec.Struct, frozen=True):
     sha256: str
     revision: int
     added: tuple[str, ...] = ()  # the SHA-256 of each definition the project did not hold
+
+
+# --- assembly.* (T-194): the assembly editor's reads of an assembly's text ---------------------------------
+
+
+class AssemblyValueDTO(msgspec.Struct, frozen=True):
+    """A parameter as the text writes it: a value with its unit (`8 m`), an expression (`mast_height`) or a
+    number."""
+
+    name: str
+    text: str
+
+
+class AssemblyPartDTO(msgspec.Struct, frozen=True):
+    """A part of an assembly as the editor's tree shows it."""
+
+    name: str
+    ref_kind: str  # "item" or "assembly"
+    ref: str  # a name or a SHA-256, as the text writes it
+    parent: str = ""  # the earlier part it attaches to; "" for the root
+    parent_point: str = ""
+    own_point: str = ""
+    rotation_deg: float = 0.0  # its turn about its attach axis, the z axis of the attach frame
+    parameters: tuple[AssemblyValueDTO, ...] = ()  # what it passes down
+    line: int = 0  # the 1-based line of the part in the text
+
+
+class AssemblyInstanceDTO(msgspec.Struct, frozen=True):
+    part: str  # its path of part names, such as `mast`, or `sub.mast` inside a nested assembly
+    item: str  # the item's SHA-256
+    mesh_key: str  # the `object.mesh` key of the item with its parameters
+
+
+class AssemblyRefusalDTO(msgspec.Struct, frozen=True):
+    """The first refusal of a text: its stable key, its sentence, the 1-based line and column it names (0
+    when it names none) and its raw arguments (ADR 0019)."""
+
+    key: str
+    message: str
+    line: int = 0
+    column: int = 0
+    args: dict[str, str | int | float] = {}
+
+
+class AssemblyPreviewParams(msgspec.Struct, frozen=True):
+    text: str
+    parameters: dict[str, float] = {}  # SI values of the assembly's own parameters; the others take defaults
+    seq: int = 0
+
+
+class AssemblyPreviewResult(msgspec.Struct, frozen=True):
+    seq: int
+    superseded: bool = False
+    name: str = ""
+    parameters: tuple[AssemblyValueDTO, ...] = ()  # the assembly's own
+    parts: tuple[AssemblyPartDTO, ...] = ()
+    instances: tuple[AssemblyInstanceDTO, ...] = ()  # one per row of `transforms`
+    points: tuple[str, ...] = ()  # each attach point, `<part>.<point>`, one per row of `points`
+    refusal: AssemblyRefusalDTO | None = None
+
+
+class AddPartOpDTO(msgspec.Struct, frozen=True, tag="add_part", tag_field="kind"):
+    """Add a part at the end: `ref` (an item or an assembly, by name or SHA-256) attached by its `own_point`
+    to `parent_point` of the earlier part `parent`. The first part is the root: `parent` is empty. Without a
+    `name` the part takes the definition's, made unique."""
+
+    ref: str
+    parent: str = ""
+    parent_point: str = ""
+    own_point: str = ""
+    name: str | None = None
+
+
+class RemovePartOpDTO(msgspec.Struct, frozen=True, tag="remove_part", tag_field="kind"):
+    name: str
+
+
+class SetRotationOpDTO(msgspec.Struct, frozen=True, tag="set_rotation", tag_field="kind"):
+    """The part's turn about its attach axis, in degrees; 0 removes it."""
+
+    name: str
+    about_deg: float
+
+
+class SetParameterOpDTO(msgspec.Struct, frozen=True, tag="set_parameter", tag_field="kind"):
+    """A parameter the part `name` passes down (an empty `name`: the assembly's own). An empty or null
+    `value` removes it."""
+
+    name: str
+    key: str
+    value: str | float | None = None
+
+
+class RenameOpDTO(msgspec.Struct, frozen=True, tag="rename", tag_field="kind"):
+    name: str
+    to: str
+
+
+AssemblyEditOpDTO = AddPartOpDTO | RemovePartOpDTO | SetRotationOpDTO | SetParameterOpDTO | RenameOpDTO
+
+
+class AssemblyEditParams(msgspec.Struct, frozen=True):
+    text: str
+    op: AssemblyEditOpDTO
+
+
+class AssemblyTextResult(msgspec.Struct, frozen=True):
+    text: str
+    sha256: str  # of the text's UTF-8 bytes: its identity once imported
+
+
+class AssemblyFormatParams(msgspec.Struct, frozen=True):
+    text: str
 
 
 class PointerDTO(msgspec.Struct, frozen=True):
@@ -4005,6 +4120,77 @@ _STRUCTURE_METHODS: tuple[MethodSpec, ...] = (
     ),
 )
 
+
+_ASSEMBLY_ERRORS = (ErrorCode.BAD_PARAMS, ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.NOT_FOUND)
+
+_ASSEMBLY_METHODS: tuple[MethodSpec, ...] = (
+    MethodSpec(
+        name="assembly.preview",
+        summary=(
+            "The assembly editor's view of an assembly's text (T-194), which need not be imported: the text "
+            "is validated and flattened against the project's definitions and the built-in catalogue, and "
+            "the reply gives its parts as the tree shows them, each item instance with its mesh key, and "
+            "each attach point's frame. A text with no parts yet (`parts: []`) gives its parts and nothing "
+            "to draw. A refused text gives no instances and its first `refusal`, with its key, line and "
+            "column. An assembly that names itself is a cycle. Previews are coalesced: one superseded by a "
+            "newer `seq` is answered `superseded`. Read-only."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=AssemblyPreviewParams,
+        result=AssemblyPreviewResult,
+        blobs=(
+            BlobSpec(
+                "transforms",
+                "<f4",
+                "(n, 12)",
+                "One row per instance, parallel to `instances`: the 3 x 4 transform [R | t], row by row, "
+                "from the item's frame to Godot axes about the assembly's origin (no base point).",
+            ),
+            BlobSpec(
+                "points",
+                "<f4",
+                "(m, 12)",
+                "One row per attach point, parallel to `points`: its frame as a 3 x 4 [R | t], row by row, "
+                "in Godot axes about the assembly's origin.",
+            ),
+        ),
+        errors=(*_ASSEMBLY_ERRORS, ErrorCode.BUSY),
+    ),
+    MethodSpec(
+        name="assembly.edit",
+        summary=(
+            "Apply one structured edit to an assembly's text and return the new text (T-194): `add_part`, "
+            "`remove_part`, `set_rotation` (degrees about the part's attach axis, the z axis of its attach "
+            "frame), `set_parameter` (a part's, or with an empty `name` the assembly's own) or `rename` (the "
+            "attaches that name the part follow). Every line the edit does not change keeps its bytes, "
+            "comments and key order included; the lines it adds follow the schema's order. The result is "
+            "validated and flattened: a cycle, an unknown point or part, a bad expression, more than 256 "
+            "parts and a text over 1 MiB are refused with their keys, and with the line and column where "
+            "they have one. Nothing in the project changes. Read-only."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=AssemblyEditParams,
+        result=AssemblyTextResult,
+        errors=_ASSEMBLY_ERRORS,
+    ),
+    MethodSpec(
+        name="assembly.format",
+        summary=(
+            "The canonical text of an assembly (T-194): the keys in the schema's order, each number in its "
+            "shortest round-trip form, block style, indents of 2, LF, and every comment kept. A canonical "
+            'text formats to itself. It is what "Save to project" imports with `catalogue.import`, and its '
+            "`sha256` is the definition's identity there. A text `assembly.preview` refuses is refused with "
+            "its key. Read-only."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=AssemblyFormatParams,
+        result=AssemblyTextResult,
+        errors=(ErrorCode.BAD_PARAMS, ErrorCode.NO_SESSION),
+    ),
+)
 
 _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
     MethodSpec(
@@ -6237,6 +6423,7 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
     ),
     *_JUNCTION_METHODS,
     *_MODEL_METHODS,
+    *_ASSEMBLY_METHODS,
 )
 METHODS: tuple[MethodSpec, ...] = _with_jobs(_with_read_only(_METHODS_AS_DECLARED))
 JOB_METHODS = frozenset(spec.name for spec in METHODS if _takes_job_id(spec))

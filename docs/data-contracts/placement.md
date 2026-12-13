@@ -64,12 +64,50 @@ attribution: COYPU Builder project
 
 A part's `name` is optional (its index by default) and unique. `attach.to` names an earlier part's attach
 point. Flattening places each part so its own `point` lies exactly on the parent's point:
-`T_part = T_parent · P_parent_point · P_own_point⁻¹`. The flattened assembly is a list of
-`Instance(item_hash, parameters, local_transform)` and its attach points named `<part>.<point>`.
+`T_part = T_parent · P_parent_point · Rz(rotation) · P_own_point⁻¹`. `attach.rotation` (T-194, optional,
+degrees in [-360, 360], none when 0) turns the part about the z axis of the parent's point. The flattened
+assembly is a list of `Instance(item_hash, parameters, local_transform)` and its attach points named
+`<part>.<point>`.
 
 Caps and refusals: at most 256 parts, 8 levels and 4096 instances; `placement.cycle`,
 `placement.unknown_point`, `placement.missing_part`, `placement.duplicate_part`, `placement.too_many_parts`,
 `placement.too_large`, `placement.definition` (anything the definition language refuses).
+
+### The assembly editor's methods (T-194)
+
+The editor holds an assembly's text and changes it only through the backend; the client never composes a
+transform. A text need not be imported: it is read against the project's definitions and the built-in
+catalogue, and a part that names the edited assembly itself is a `placement.cycle`.
+
+- `assembly.preview {text, parameters, seq}` (read-only, coalesced by `seq` per connection: an older one is
+  answered `superseded`): the parts as the tree shows them (`name`, `ref_kind`, `ref`, `parent`,
+  `parent_point`, `own_point`, `rotation_deg`, the `parameters` it passes down as written, its 1-based
+  `line`), the assembly's own `parameters`, one `instances` entry per row of the `transforms` blob (its part
+  path, item SHA-256 and mesh key), and the attach points named in `points`, one per row of the `points`
+  blob. Both blobs are `<f4` (n, 12), `[R | t]` row by row, in Godot axes about the assembly's origin (no
+  base point). A text with `parts: []` gives its parts and nothing to draw. A refused text gives its first
+  `refusal`: `key`, `message`, 1-based `line` and `column` (0 when it names none) and `args`.
+- `assembly.format {text}` → `{text, sha256}`: the canonical text: keys in schema order, numbers in their
+  shortest round-trip form, block style with a two-space indent, LF, comments kept. The starters are their
+  own canonical text. Saving is `catalogue.import` of this text: one history entry.
+- `assembly.edit {text, op}` → `{text, sha256}`, read-only: one structured edit, with the lines it does not
+  touch, comments included, kept byte for byte. `op.kind` is
+  - `add_part {ref, parent, parent_point, own_point, name?}`: appended; `ref` names an item or an assembly
+    by name or SHA-256; the first part has no `parent`; without `name` it takes the definition's name, made
+    unique with `_2`, `_3`, …;
+  - `remove_part {name}`: with the comment lines just above it; `placement.part_in_use` (`part`, `by`) while
+    another part attaches to it;
+  - `set_rotation {name, about_deg}`: kept in (-180, 180]; 0 removes the key; the root has no attach axis
+    (`placement.unknown_point`);
+  - `set_parameter {name, key, value}`: a parameter the part passes down, or with an empty `name` one of the
+    assembly's own; a numeric text is written as a number, an empty or null `value` removes it;
+  - `rename {name, to}`: the `attach.to` of the parts attached to it follow.
+
+  The edited text is validated as `assembly.preview` validates it: a refusal (`E_BAD_PARAMS`) carries its key,
+  its arguments and, when it names one, `line` and `column` in the edited text; the text sent is unchanged.
+  An unknown part is `placement.unknown_part`, an unknown `ref` `placement.unknown_ref` (`E_NOT_FOUND`).
+
+`catalogue.list` gives an assembly entry's `text` (empty for an item), which Edit assembly… opens.
 
 ## Objects and generators
 

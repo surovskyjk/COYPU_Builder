@@ -563,6 +563,9 @@ READ_SCOPE_ALLOWED = frozenset(
         "rule.list",
         "generator.preview",  # T-193: the array and scatter ghosts
         "generator.mesh",  # T-198: a platform's swept mesh, read as junction.mesh is
+        "assembly.preview",  # T-194: the assembly editor reads and writes only texts it is sent
+        "assembly.edit",
+        "assembly.format",
     }
 )
 

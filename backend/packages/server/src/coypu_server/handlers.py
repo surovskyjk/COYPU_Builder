@@ -200,6 +200,8 @@ from coypu_protocol.messages import (
     AlignmentTrackMeshParams,
     AlignmentTrackMeshResult,
     AlignmentUpdateParams,
+    AssemblyPreviewParams,
+    AssemblyPreviewResult,
     BaseMapGetParams,
     BaseMapGetResult,
     BaseMapLayerInfo,
@@ -373,6 +375,7 @@ from coypu_protocol.messages import (
     ViewCaptureResultParams,
 )
 from coypu_server import (
+    assembly_editor,
     commands,
     computed_runs,
     design_commands,
@@ -6453,6 +6456,19 @@ async def handle_structure_preview(session: Session, params: dict[str, Any] | No
         return await _offload(session, structure_views.preview_work, inputs, req, heights)
 
 
+async def handle_assembly_preview(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """The assembly editor's view of a text (T-194). Previews are evaluated one at a time, and one that a
+    newer one has superseded is answered `superseded`, as `object.preview` does."""
+    project = _require_project(session)
+    req = _convert(params, AssemblyPreviewParams)
+    cache = project.placement
+    cache.assembly_seq = max(cache.assembly_seq, req.seq)
+    async with cache.preview_lock:
+        if cache.assembly_seq != req.seq:
+            return msgspec.to_builtins(AssemblyPreviewResult(seq=req.seq, superseded=True)), {}
+        return await _offload(session, assembly_editor.preview_work, project, req)
+
+
 async def _scatter_heights(session: Session, project: ProjectState, spec: Any) -> tuple[float, ...]:
     """The ground under a scatter's points, in their seeded order; nothing for an array."""
     if not isinstance(spec, ScatterSpecDTO):
@@ -6640,4 +6656,7 @@ DISPATCH: dict[str, Handler] = {
     "structure.set": _command_handler("structure.set"),
     "structure.delete": _command_handler("structure.delete"),
     "structure.mesh": handle_structure_mesh,
+    "assembly.preview": handle_assembly_preview,
+    "assembly.edit": assembly_editor.handle_assembly_edit,
+    "assembly.format": assembly_editor.handle_assembly_format,
 }

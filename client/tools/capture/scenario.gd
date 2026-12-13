@@ -62,7 +62,7 @@ const LUMA_STD_MIN := 0.005
 const LUMA_MEAN_MIN := 0.05
 const LUMA_MEAN_MAX := 0.95
 
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "library_placement", "structures", "systems"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "library_placement", "structures", "systems", "assembly_editor"]
 ## The keys of a `round_trip` block (T-145 B).
 const _ROUND_TRIP_KEYS: Array[String] = ["reopen_before"]
 const _SHOT_KEYS: Array[String] = [
@@ -121,6 +121,8 @@ var parallel_track: Dictionary = {}
 
 ## T-193: the library and placement pictures (see [method _read_library_placement]); empty when the file has none.
 var library_placement: Dictionary = {}
+## T-194: the assembly editor's pictures (see [method _read_assembly_editor]); empty when the file has none.
+var assembly_editor: Dictionary = {}
 
 ## T-195: a structure placed with the Structure tool (see [method _read_structures]); empty when the file has none.
 var structures: Dictionary = {}
@@ -283,6 +285,10 @@ func has_systems() -> bool:
 	return not systems.is_empty()
 
 
+func has_assembly_editor() -> bool:
+	return not assembly_editor.is_empty()
+
+
 ## Checks that depend on what the project turned out to contain. Returns the new errors (also appended to
 ## [method errors]): any `time_s`, `between_stops` or timeline pointer, or the cab camera, without a run, and any `time_s` beyond the
 ## run's duration. The driver stops before the first shot when there is one, so no shot touches a missing playback.
@@ -442,6 +448,12 @@ func _read(root: Dictionary) -> void:
 			_read_systems(root["systems"] as Dictionary)
 		else:
 			_errors.append("systems must be an object")
+
+	if root.has("assembly_editor"):
+		if root["assembly_editor"] is Dictionary:
+			_read_assembly_editor(root["assembly_editor"] as Dictionary)
+		else:
+			_errors.append("assembly_editor must be an object")
 
 	if root.has("round_trip"):
 		_read_round_trip(root["round_trip"])
@@ -927,6 +939,7 @@ const _ALIGNMENT_DRAG_KEYS: Array[String] = ["presets", "pi_index", "duration_s"
 const _DESIGN_START_KEYS: Array[String] = ["presets", "draw_points"]
 const _PARALLEL_TRACK_KEYS: Array[String] = ["presets", "side", "spacing_m", "pi_index", "drag_east_m", "distance_m"]
 const _LIBRARY_PLACEMENT_KEYS: Array[String] = ["presets", "array_half_length_m", "offset_m", "spacing", "trees", "model"]
+const _ASSEMBLY_EDITOR_KEYS: Array[String] = ["presets", "orbit_s"]
 ## The files `library_placement.model` may name (T-193 Part B): the formats `model.import` reads.
 const MODEL_EXTENSIONS: Array[String] = ["gltf", "glb", "obj", "ifc"]
 ## The keys of a `structures` block (T-195).
@@ -1119,6 +1132,32 @@ func _read_library_placement(raw: Dictionary) -> void:
 		else:
 			_errors.append("library_placement: model must be a repository-relative .gltf, .glb, .obj or .ifc file, got %s" % JSON.stringify(model))
 	library_placement = block
+
+
+## T-194: the assembly editor in each of `presets` (default both): the library's New assembly… and Edit assembly…, the editor with
+## the starter built by drops (a drag's candidate highlighted, the chosen part and its grid), a refusal at its line in the Text tab,
+## and the frame times while the preview orbits for `orbit_s` seconds (default 2).
+func _read_assembly_editor(raw: Dictionary) -> void:
+	_reject_unknown_keys("assembly_editor", raw, _ASSEMBLY_EDITOR_KEYS)
+	var block := {"presets": PRESETS.duplicate(), "orbit_s": 2.0}
+	if raw.has("presets"):
+		var presets: Array[String] = []
+		if raw["presets"] is Array and not (raw["presets"] as Array).is_empty():
+			for preset: Variant in raw["presets"]:
+				if preset is String and PRESETS.has(preset):
+					presets.append(preset)
+				else:
+					_errors.append("assembly_editor: presets must name %s, got %s" % [", ".join(PRESETS), JSON.stringify(preset)])
+		else:
+			_errors.append("assembly_editor: presets must be a non-empty array")
+		block["presets"] = presets
+	if raw.has("orbit_s"):
+		var value: Variant = _number("assembly_editor: orbit_s", raw["orbit_s"])
+		if value != null and value <= 0.0:
+			_errors.append("assembly_editor: orbit_s must be positive, got %s" % str(raw["orbit_s"]))
+		elif value != null:
+			block["orbit_s"] = value
+	assembly_editor = block
 
 
 ## Whether `path` names a model file inside the repository: relative, without `..`, a drive or a scheme, of a format the import reads.
