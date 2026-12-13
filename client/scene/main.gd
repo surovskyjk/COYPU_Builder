@@ -57,6 +57,9 @@ const DIAGNOSTICS_ON_PARAM := &"diagnostics_on"
 const XRAY_RADIUS_FACTOR := 0.6
 const XRAY_RADIUS_MIN_M := 40.0
 const XRAY_RADIUS_MAX_M := 1500.0
+## Going to an issue (T-190): the view shows its range this many times over, and the plan view at least this many metres.
+const ISSUE_FRAME_MARGIN := 1.4
+const ISSUE_FRAME_MIN_M := 80.0
 
 @onready var _shell: UiShell = $UiShell
 
@@ -73,6 +76,8 @@ var _context: ContextField
 var _alignment_editor: AlignmentEditor  # the design editing of the Alignment addon (T-174)
 var _plan_view: PlanViewMode  # the plan view's camera (T-175)
 var _plan_annotations: PlanAnnotations  # the plan view's overlay and the shared cursor on the track (T-175)
+var _issue_overlay: IssueOverlay  # the checks' bands and markers in the 3D and the plan view (T-190)
+var _limit_bands: LimitBands  # the checks' row of the bands under the profile (T-190)
 var _corridor_table: AlignmentTable  # the frame table the corridor was last built from
 ## The base map layers (T-183, Part C) by source id, and the camera position the labels were last chosen for.
 var _basemaps: Dictionary = {}
@@ -250,6 +255,7 @@ func _ready() -> void:
 	_alignment_editor.setup(self, _world as SubViewport, _shell)
 	_shell.ribbon().command_invoked.connect(_alignment_editor.on_command)
 	wire_plan_and_profile()
+	wire_checks()
 
 	# A scene reload (T-145 B) finds the backend up already: it starts nothing, and bootstraps from the backend's project.
 	if Backend.state() == Backend.State.DISCONNECTED:
@@ -434,6 +440,65 @@ func wire_plan_and_profile() -> void:
 	_alignment_editor.set_escape_handler(Callable(profile, "cancel_design_drag"))
 	profile.editor().vpi_selected.connect(_alignment_editor.select_vpi)
 	profile.editor().edit_refused.connect(func(sentence: String) -> void: EventBus.status_message.emit(sentence))
+
+
+## The checks (T-190): their overlay joins the 3D view (it draws in the plan view too), their row joins the bands under the profile, and
+## going to an issue selects its object, moves the station cursor and frames its range in the view shown.
+func wire_checks() -> void:
+	var checks := _shell.checks()
+	_issue_overlay = IssueOverlay.new()
+	_world.add_child(_issue_overlay)
+	_issue_overlay.setup(checks, Callable(_camera_manager, "active_camera"), Callable(self, "checked_table"))
+	_limit_bands = LimitBands.new()
+	add_child(_limit_bands)
+	var profile := _shell.profile_panel()
+	_limit_bands.setup(profile.strip(), checks, Callable(profile, "design_id"))
+	checks.go_requested.connect(go_to_issue)
+
+
+func issue_overlay() -> IssueOverlay:
+	return _issue_overlay
+
+
+func limit_bands() -> LimitBands:
+	return _limit_bands
+
+
+## The frame table an issue's stations are on (T-190): the design edited takes its patched table, the corridor's alignment its own,
+## any other the session's cached one.
+func checked_table(object_id: String) -> AlignmentTable:
+	if _alignment_editor != null and _alignment_editor.is_active() and _alignment_editor.design_id() == object_id and _alignment_editor.table() != null:
+		return _alignment_editor.table()
+	if object_id == _corridor_alignment_id and _corridor_table != null:
+		return _corridor_table
+	return Session.alignment_table(object_id)
+
+
+## Goes to `issue` (T-190, contract item 2): its object is selected, the station cursor moves to the start of its range, and the view shown
+## frames the range: the plan view centres on it and fits its length, the 3D view flies to its middle and holds there.
+func go_to_issue(issue: Dictionary) -> void:
+	var object_id := ChecksSession.issue_design(issue)
+	if object_id.is_empty():
+		return
+	Session.selection().select(SelectionState.KIND_ALIGNMENT, object_id)
+	var table := checked_table(object_id)
+	if table == null:
+		table = await Session.fetch_alignment_table(object_id)
+	if table == null or table.row_count() == 0:
+		return
+	var has_range := issue.get("s_from") != null and issue.get("s_to") != null
+	var s_from: float = float(issue["s_from"]) if has_range else table.station_start()
+	var s_to: float = float(issue["s_to"]) if has_range else s_from
+	EventBus.station_hovered.emit(object_id, s_from, ChecksSession.CURSOR_SOURCE)
+	var middle := table.position_at((s_from + s_to) * 0.5)
+	if _camera_manager.mode() == CameraManager.Mode.PLAN and _plan_view != null:
+		_plan_view.set_centre(middle)
+		_plan_view.set_view_size(maxf((s_to - s_from) * ISSUE_FRAME_MARGIN, ISSUE_FRAME_MIN_M))
+	else:
+		var orbit := _camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
+		if orbit != null:
+			orbit.set_view(orbit.yaw(), orbit.pitch(), maxf((s_to - s_from) * ISSUE_FRAME_MARGIN, ISSUE_FRAME_MIN_M))
+		_shell.frame_point(middle)
 
 
 func plan_view() -> PlanViewMode:

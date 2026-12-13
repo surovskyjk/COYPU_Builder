@@ -22,6 +22,9 @@ signal document_changed(change: Dictionary)
 ## A `job.progress` event (T-163 Part B) of a request this client sent with a `job_id`: `progress` holds `phase`, `done`
 ## and `total` (null when unknown). At most 10 a second per job; one may be dropped.
 signal job_progress(job_id: String, progress: Dictionary)
+## The reply to a request of [method request] (T-190): `method` is the request's method and `envelope` its `res` or `err`, emitted as it
+## arrives and before the caller resumes. The checks read the live checks of every design command's reply here, whichever panel sent it.
+signal reply_received(method: String, envelope: IpcEnvelope)
 
 const HEARTBEAT_INTERVAL_SEC := 2.0                # ADR 0003
 const HEARTBEAT_MISS_LIMIT := 3
@@ -169,7 +172,7 @@ func request(
 		return _error_envelope("", method, "E_DISCONNECTED", "not connected to backend")
 
 	var request_id := _client.send_request(method, params, blobs)
-	var pending := {"resolved": false, "envelope": null}
+	var pending := {"resolved": false, "envelope": null, "method": method}
 	_pending_requests[request_id] = pending
 
 	var elapsed := 0.0
@@ -227,6 +230,7 @@ func _on_envelope_received(envelope: IpcEnvelope) -> void:
 		var pending: Dictionary = _pending_requests[envelope.id]
 		pending["resolved"] = true
 		pending["envelope"] = envelope
+		reply_received.emit(String(pending.get("method", "")), envelope)
 
 
 func _spawn_and_connect() -> void:

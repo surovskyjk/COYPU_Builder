@@ -35,16 +35,26 @@ const ALIGNMENT_GROUP := &"alignment"
 ## The variant switcher's group (T-182): it holds the [VariantPicker], not command buttons, on Construct after the Alignment group.
 const VARIANT_GROUP := &"variant"
 const RUNS_GROUP := &"runs"
-const GROUP_ORDER: Array[StringName] = [FILE_GROUP, &"import", &"corridor", ALIGNMENT_GROUP, VARIANT_GROUP, RUNS_GROUP, &"view", &"app"]
+## The Checks group (T-190): the [ChecksGroup] (the active pack, "Run checks", the open issues), on the Review tab (integration 7: on
+## Construct it took the compact ribbon past 1280 px).
+const CHECKS_GROUP := &"checks"
+const GROUP_ORDER: Array[StringName] = [
+	FILE_GROUP, &"import", &"corridor", ALIGNMENT_GROUP, VARIANT_GROUP, CHECKS_GROUP, RUNS_GROUP, &"view", &"app",
+]
 
 ## The tabs of the ribbon (T-174 round 2): Home holds the groups the shell shipped with, Construct holds the alignment design and the
-## variant switcher (T-182), Animate the runs the shared engines compute (T-170 B2).
+## variant switcher (T-182), Review the checks (T-190, integration 7), Animate the runs the shared engines compute (T-170 B2).
 const TAB_HOME := &"home"
 const TAB_CONSTRUCT := &"construct"
+const TAB_REVIEW := &"review"
 const TAB_ANIMATE := &"animate"
-const TAB_ORDER: Array[StringName] = [TAB_HOME, TAB_CONSTRUCT, TAB_ANIMATE]
-## The groups that hold a control instead of commands, each with its tab. Such a group is built only when its tab holds commands.
-const CONTROL_GROUPS := {VARIANT_GROUP: TAB_CONSTRUCT}
+const TAB_ORDER: Array[StringName] = [TAB_HOME, TAB_CONSTRUCT, TAB_REVIEW, TAB_ANIMATE]
+## The groups that hold a control instead of commands, each with its tab. Such a group is built only when its tab is: a tab with
+## commands, or a tab of [constant CONTROL_TABS] whose partner tab holds commands.
+const CONTROL_GROUPS := {VARIANT_GROUP: TAB_CONSTRUCT, CHECKS_GROUP: TAB_REVIEW}
+## The tabs that hold only control groups, each with the tab whose commands bring it: Review comes with Construct, as the designs it
+## checks do.
+const CONTROL_TABS := {TAB_REVIEW: TAB_CONSTRUCT}
 
 const CMD_FILE_NEW := &"file.new"
 const CMD_FILE_OPEN := &"file.open"
@@ -69,7 +79,9 @@ const CMD_SOURCE_BOUNDARIES := &"view.source_boundaries"
 const CMD_SETTINGS := &"app.settings"
 
 ## The Mode menu's mode items, in order, which V cycles through too (Realistic, Wireframe, X-ray, Diagnostics; T-144 A to C).
-const VIEW_MODE_ITEMS: Array[StringName] = [ViewState.REALISTIC, ViewState.WIREFRAME, ViewState.XRAY, ViewState.DIAGNOSTICS]
+const VIEW_MODE_ITEMS: Array[StringName] = [
+	ViewState.REALISTIC, ViewState.WIREFRAME, ViewState.XRAY, ViewState.DIAGNOSTICS, ViewState.CHECKS,
+]
 ## The Diagnostics radio groups (T-144 C), under a separator after the modes: what is drawn, then how it is coloured.
 const QUANTITY_ITEMS: Array[StringName] = [ViewState.CURVATURE, ViewState.CANT, ViewState.GRADIENT]
 const SCALE_ITEMS: Array[StringName] = [ViewState.RAMP, ViewState.LIMITS]
@@ -101,6 +113,7 @@ var _view_mode: StringName = ViewState.REALISTIC
 var _view_quantity: StringName = ViewState.CURVATURE
 var _view_scale: StringName = ViewState.RAMP
 var _variant_picker: VariantPicker
+var _checks_group: ChecksGroup
 
 
 ## The commands this task ships. `action` is the input action that gives the shortcut; `toggle` marks a
@@ -186,17 +199,19 @@ static func default_commands() -> Array[Dictionary]:
 		},
 		{
 			"id": CMD_CAMERA_ORBIT, "group": &"view", "label": TranslationServer.translate("Orbit"), "short": TranslationServer.translate("Orbit"), "icon": "camera_orbit",
-			"action": "camera_mode_orbit", "toggle": true,
+			# Integration 7: the compact (Sandbox) ribbon shows the three camera toggles as icons, their names in the tooltips, so the Home row
+			# keeps inside 1280 px beside the Review tab's header.
+			"action": "camera_mode_orbit", "toggle": true, "icon_only": true,
 			"tip": TranslationServer.translate("Orbit camera: drag to rotate, wheel to zoom, middle-drag to pan."),
 		},
 		{
 			"id": CMD_CAMERA_WAYSIDE, "group": &"view", "label": TranslationServer.translate("Wayside"), "short": TranslationServer.translate("Wayside"),
-			"icon": "camera_wayside", "action": "camera_mode_wayside", "toggle": true,
+			"icon": "camera_wayside", "action": "camera_mode_wayside", "toggle": true, "icon_only": true,
 			"tip": TranslationServer.translate("Wayside camera: a fixed observer beside the track that watches the train pass."),
 		},
 		{
 			"id": CMD_CAMERA_CAB, "group": &"view", "label": TranslationServer.translate("Cab"), "short": TranslationServer.translate("Cab"), "icon": "camera_cab",
-			"action": "camera_mode_cab", "toggle": true,
+			"action": "camera_mode_cab", "toggle": true, "icon_only": true,
 			"tip": TranslationServer.translate("Cab camera: the driver's view from the lead car."),
 		},
 		{
@@ -265,6 +280,7 @@ func build(commands: Array[Dictionary]) -> void:
 	_tab_buttons.clear()
 	_tab_rows.clear()
 	_variant_picker = null
+	_checks_group = null
 	_commands = commands
 
 	var layout := BoxContainer.new()
@@ -279,7 +295,7 @@ func build(commands: Array[Dictionary]) -> void:
 	layout.add_child(_tab_bar)
 
 	for tab in TAB_ORDER:
-		if _tab_has_commands(tab, commands):
+		if _tab_has_commands(tab, commands) or _tab_has_commands(CONTROL_TABS.get(tab, &""), commands):
 			_add_tab(tab, layout)
 
 	for group in GROUP_ORDER:
@@ -295,7 +311,7 @@ func build(commands: Array[Dictionary]) -> void:
 			var divider := VSeparator.new()
 			row.add_child(divider)
 			_separators.append(divider)
-		row.add_child(_build_group(group, members) if not members.is_empty() else _build_variant_group())
+		row.add_child(_build_group(group, members) if not members.is_empty() else _build_control_group(group))
 	_set_active_tab(_active_tab)
 	_apply_compact()
 
@@ -368,6 +384,8 @@ static func tab_title(tab: StringName) -> String:
 	match tab:
 		TAB_CONSTRUCT:
 			return TranslationServer.translate("Construct")
+		TAB_REVIEW:
+			return TranslationServer.translate("Review")
 		TAB_ANIMATE:
 			return TranslationServer.translate("Animate")
 		_:
@@ -404,6 +422,11 @@ func button(id: StringName) -> Button:
 ## The variant switcher on the Construct tab (T-182), or null when the ribbon holds no Construct tab.
 func variant_picker() -> VariantPicker:
 	return _variant_picker
+
+
+## The Checks group on the Construct tab (T-190), or null when the ribbon holds no Construct tab.
+func checks_group() -> ChecksGroup:
+	return _checks_group
 
 
 ## The tab that holds the group `group`, or &"" for a group the ribbon does not hold.
@@ -534,6 +557,23 @@ func _build_variant_group() -> Control:
 	return column
 
 
+## A group that holds a control (T-182, T-190): the variant switcher or the checks' controls.
+func _build_control_group(group: StringName) -> Control:
+	if group == CHECKS_GROUP:
+		return _build_checks_group()
+	return _build_variant_group()
+
+
+## The Checks group (T-190): its controls take no keyboard focus, as the ribbon's buttons do not (T-162).
+func _build_checks_group() -> Control:
+	var column := _group_column(CHECKS_GROUP)
+	_checks_group = ChecksGroup.new()
+	_checks_group.set_compact(_compact)
+	column.add_child(_checks_group)
+	_add_caption(column, CHECKS_GROUP)
+	return column
+
+
 func _unfocus_picker(picker: VariantPicker) -> void:
 	picker.dropdown().focus_mode = Control.FOCUS_NONE
 	picker.manage_button().focus_mode = Control.FOCUS_NONE
@@ -578,6 +618,8 @@ static func view_mode_label(mode: StringName) -> String:
 			return TranslationServer.translate("X-ray")
 		ViewState.DIAGNOSTICS:
 			return TranslationServer.translate("Diagnostics")
+		ViewState.CHECKS:
+			return TranslationServer.translate("Checks")
 	return TranslationServer.translate("Realistic")
 
 
@@ -586,6 +628,7 @@ static func group_titles() -> Dictionary:
 		FILE_GROUP: TranslationServer.translate("File"), &"import": TranslationServer.translate("Import", "ribbon group"), &"corridor": TranslationServer.translate("Corridor"),
 		ALIGNMENT_GROUP: TranslationServer.translate("Alignment"), VARIANT_GROUP: TranslationServer.translate("Variant"),
 		RUNS_GROUP: TranslationServer.translate("Runs", "ribbon group"),
+		CHECKS_GROUP: TranslationServer.translate("Checks"),
 		&"view": TranslationServer.translate("View"), &"app": TranslationServer.translate("Application"),
 	}
 
@@ -755,6 +798,8 @@ func _apply_compact() -> void:
 			header.theme_type_variation = &"RibbonButton" if _compact else &""
 	for caption in _captions:
 		caption.visible = not _compact
+	if _checks_group != null:
+		_checks_group.set_compact(_compact)
 	for divider in _separators:
 		divider.visible = true
 	for command in _commands:

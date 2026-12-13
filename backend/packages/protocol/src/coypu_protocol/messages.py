@@ -1835,6 +1835,7 @@ class DesignGetResult(msgspec.Struct, frozen=True):
     derived: DerivedDTO | None = None  # set for a derived parallel track (T-178)
     generated: GeneratedDTO | None = None  # set for a junction's generated leg (T-187)
     continues: ContinuesDTO | None = None  # set for a design that continues from a leg (T-187)
+    line_speed_kmh: float | None = None  # the design's line speed (T-190); null when it has none
 
 
 # --- derived parallel tracks (T-178, ADR 0015 §8) ---------------------------------------------------------
@@ -1924,6 +1925,18 @@ class DesignDetachResult(msgspec.Struct, frozen=True):
     design_id: str
     revision: int
     checks: ChecksDTO | None = None  # the live checks on the command's span (T-189)
+
+
+class DesignSetLineSpeedParams(msgspec.Struct, frozen=True):
+    design_id: str
+    line_speed_kmh: float | None  # above 0 and at most 400 km/h; null: the design has no line speed
+
+
+class DesignSetLineSpeedResult(msgspec.Struct, frozen=True):
+    design_id: str
+    revision: int
+    line_speed_kmh: float | None
+    checks: ChecksDTO | None = None  # the live checks on the whole design (T-189)
 
 
 class DesignReferenceStationParams(msgspec.Struct, frozen=True):
@@ -5323,6 +5336,28 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
         mutates=True,
         params=DesignDetachParams,
         result=DesignDetachResult,
+        errors=(
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.NOT_FOUND,
+            ErrorCode.FORBIDDEN,
+            ErrorCode.INTERNAL,
+        ),
+    ),
+    MethodSpec(
+        name="design.set_line_speed",
+        summary=(
+            "Set or clear a design's line speed, in km/h, as one undoable command (T-190). The checks then "
+            "use it as the speed of the design's curves and straights instead of the speed the rule pack "
+            "permits. A value at or below 0, or above 400 km/h, is refused with the key "
+            "`design.line_speed_refused` (args `value`, `max`). The reply carries the live checks of the "
+            "whole design."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=DesignSetLineSpeedParams,
+        result=DesignSetLineSpeedResult,
         errors=(
             ErrorCode.BAD_PARAMS,
             ErrorCode.NO_SESSION,

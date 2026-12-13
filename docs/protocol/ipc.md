@@ -2321,6 +2321,7 @@ A design with its derived values: each PI's position, deflection, tangent length
 | `derived` | `DerivedDTO | None` | `None` |
 | `generated` | `GeneratedDTO | None` | `None` |
 | `continues` | `ContinuesDTO | None` | `None` |
+| `line_speed_kmh` | `float | None` | `None` |
 
 **Blobs**
 
@@ -2423,6 +2424,30 @@ Make a derived track an independent design: its geometry stays as it is, it can 
 |---|---|---|
 | `design_id` | `str` | required |
 | `revision` | `int` | required |
+| `checks` | `ChecksDTO | None` | `None` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `design.set_line_speed`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Set or clear a design's line speed, in km/h, as one undoable command (T-190). The checks then use it as the speed of the design's curves and straights instead of the speed the rule pack permits. A value at or below 0, or above 400 km/h, is refused with the key `design.line_speed_refused` (args `value`, `max`). The reply carries the live checks of the whole design.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+| `line_speed_kmh` | `float | None` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+| `revision` | `int` | required |
+| `line_speed_kmh` | `float | None` | required |
 | `checks` | `ChecksDTO | None` | `None` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`

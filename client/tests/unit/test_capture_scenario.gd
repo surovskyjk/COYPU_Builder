@@ -1374,3 +1374,24 @@ func test_the_parallel_track_block_reads_its_values_and_defaults_and_states_its_
 	_assert_error_mentions(bad, "pi_index must not be negative")
 	_assert_error_mentions(bad, "unknown key 'colour'")
 	assert_bool(Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}]}').has_parallel_track()).is_false()
+
+
+## T-190: the checks block reads its presets and its raised radius, and states its errors; the shipped scenario is valid at 1280 px.
+func test_the_checks_block_reads_its_presets_and_states_its_errors() -> void:
+	var valid := Scenario.parse(
+		'{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "checks": {"presets": ["sandbox"], "radius_min_m": 450}}'
+	)
+	assert_bool(valid.is_valid()).append_failure_message(str(valid.errors())).is_true()
+	assert_bool(valid.has_checks()).is_true()
+	assert_array(valid.checks["presets"]).is_equal(["sandbox"])
+	assert_float(valid.checks["radius_min_m"]).is_equal(450.0)
+	assert_bool(Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}]}').has_checks()).is_false()
+	var bad := Scenario.parse(
+		'{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "checks": {"presets": ["cab"], "radius_min_m": -1, "pack": "x"}}'
+	)
+	_assert_error_mentions(bad, "checks: presets must be among")
+	_assert_error_mentions(bad, "radius_min_m must be positive")
+	_assert_error_mentions(bad, "unknown key 'pack'")
+	var shipped := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/checks.json"))
+	assert_bool(shipped.is_valid()).append_failure_message(str(shipped.errors())).is_true()
+	assert_array(shipped.checks["presets"]).is_equal(["engineering", "sandbox"])

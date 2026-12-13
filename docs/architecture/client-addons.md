@@ -14,13 +14,14 @@ and scene against those declarations. The composition root (`client/scene/main.t
 | `coypu_viewport` | cameras (`cameras/`); the playback controller (`playback/playback_controller.gd`); the 3D scene: terrain, track, vehicles, context, gizmos, world (`scene/`); view capture and view-mode materials (`view/`, `view_modes/`) | `coypu_core` |
 | `coypu_profile` | the Profile panel (`profile_panel.gd`), its edit layer for VPIs (`vpi_handles.gd`, `vpi_drag_tool.gd`) and the bands under it (`bands_strip.gd`) | `coypu_core`, `coypu_viewport` |
 | `coypu_plan` | the plan view: its camera rig (`plan_view_mode.gd`) and its overlay of chainage, curve marks, scale bar and north arrow (`plan_annotations.gd`) | `coypu_core`, `coypu_viewport` |
-| `coypu_shell` | the UI: shell, ribbon, docks, presets, themes, dialogs, panels, widgets (`ui/`); user preferences (`settings/`); the icons (`assets/`) | `coypu_core`, `coypu_viewport`, `coypu_profile` |
+| `coypu_checks` | the checks (T-190): the client's copy of the results and the packs (`checks_session.gd`), the issue list (`issue_list.gd`), the Checks group of the ribbon (`checks_group.gd`), the issues in the 3D and the plan view (`issue_overlay.gd`) and the Checks row of the bands (`limit_bands.gd`) | `coypu_core`, `coypu_viewport`, `coypu_profile` |
+| `coypu_shell` | the UI: shell, ribbon, docks, presets, themes, dialogs, panels, widgets (`ui/`); user preferences (`settings/`); the icons (`assets/`) | `coypu_core`, `coypu_viewport`, `coypu_profile`, `coypu_checks` |
 
 Later feature addons (alignment, sections, junctions, library and placement, and so on) follow the same rules,
 and `xr` is one more addon.
 
-The layer order is `coypu_core` ← `coypu_viewport` ← `coypu_profile` ← `coypu_shell`; `coypu_plan` sits on
-`coypu_viewport` beside them. The graph is acyclic.
+The layer order is `coypu_core` ← `coypu_viewport` ← `coypu_profile` ← `coypu_checks` ← `coypu_shell`; `coypu_plan`
+sits on `coypu_viewport` beside them. The graph is acyclic.
 
 ## Layer choices
 
@@ -39,6 +40,10 @@ imports demanded it.
   bands. The shell hosts it in its Profile tab, so the shell depends on the profile. The profile does not depend on
   `coypu_alignment`, nor the plan view on either: the composition root (`main.gd`) connects the alignment editor's
   edit mode to the profile, and the two views share the station cursor through `EventBus.station_hovered`.
+- `coypu_checks` (T-190) sits under the shell, which hosts its list and its ribbon group. Its Checks row joins the
+  bands through `BandsStrip.add_row`, a seam of `coypu_profile`, and its overlay projects the frame tables itself
+  rather than through `coypu_plan`. The composition root adds the overlay to the 3D view, the row to the profile,
+  and goes to an issue (selection, station cursor, camera).
 
 ## Rules that the checker enforces
 

@@ -33,10 +33,53 @@ func _spy(id: StringName) -> void:
 func test_the_ribbon_holds_the_home_and_construct_tabs_and_the_alignment_command_is_on_construct() -> void:
 	var shell := await _make_shell()
 	var ribbon := shell.ribbon()
-	assert_array(ribbon.tab_ids()).is_equal([Ribbon.TAB_HOME, Ribbon.TAB_CONSTRUCT, Ribbon.TAB_ANIMATE])
+	assert_array(ribbon.tab_ids()).is_equal([Ribbon.TAB_HOME, Ribbon.TAB_CONSTRUCT, Ribbon.TAB_REVIEW, Ribbon.TAB_ANIMATE])
 	assert_str(String(ribbon.tab_of(Ribbon.CMD_EDIT_DESIGN))).is_equal("construct")
 	assert_str(String(ribbon.tab_of(Ribbon.CMD_FILE_NEW))).is_equal("home")
 	assert_str(String(ribbon.tab_of(Ribbon.CMD_CAMERA_ORBIT))).is_equal("home")
+
+
+## Integration 7: the Checks group (T-190) is the Review tab, right after Construct, so Construct keeps inside 1280 px in the compact
+## ribbon. Review holds no command of its own: it comes with Construct, and a ribbon without Construct's commands has neither.
+func test_the_checks_group_is_the_review_tab_after_construct_and_comes_with_it() -> void:
+	var shell := await _make_shell()
+	var ribbon := shell.ribbon()
+	assert_str(String(ribbon.tab_of_group(Ribbon.CHECKS_GROUP))).is_equal("review")
+	assert_array(ribbon.groups_of(Ribbon.TAB_REVIEW)).is_equal([Ribbon.CHECKS_GROUP])
+	assert_array(ribbon.groups_of(Ribbon.TAB_CONSTRUCT)).not_contains([Ribbon.CHECKS_GROUP])
+	assert_int(ribbon.tab_ids().find(Ribbon.TAB_REVIEW)).is_equal(ribbon.tab_ids().find(Ribbon.TAB_CONSTRUCT) + 1)
+	assert_str(ribbon.tab_button(Ribbon.TAB_REVIEW).text).is_equal(Ribbon.tab_title(Ribbon.TAB_REVIEW))
+	ribbon.set_active_tab(Ribbon.TAB_REVIEW)
+	await get_tree().process_frame
+	assert_bool(ribbon.checks_group().is_visible_in_tree()).is_true()
+	var home_only: Array[Dictionary] = []
+	for command in Ribbon.default_commands():
+		if not command.has("tab"):
+			home_only.append(command)
+	var bare: Ribbon = auto_free(Ribbon.new())
+	add_child(bare)
+	assert_object(bare.checks_group()).is_not_null()
+	bare.build(home_only)
+	assert_array(bare.tab_ids()).is_equal([Ribbon.TAB_HOME])
+	assert_object(bare.checks_group()).append_failure_message("a rebuild without Review kept the old Checks group").is_null()
+
+
+## Integration 7: the compact (Sandbox) ribbon shows the camera toggles as icons with their names in the tooltips, so Home keeps
+## inside 1280 px beside the Review header; the docked ribbon keeps their names.
+func test_the_compact_ribbon_shows_the_camera_toggles_as_icons_named_in_their_tooltips() -> void:
+	var shell := await _make_shell()
+	var ribbon := shell.ribbon()
+	var names := {Ribbon.CMD_CAMERA_ORBIT: "Orbit", Ribbon.CMD_CAMERA_WAYSIDE: "Wayside", Ribbon.CMD_CAMERA_CAB: "Cab"}
+	shell.apply_preset(&"sandbox")
+	await get_tree().process_frame
+	for id: StringName in names:
+		assert_str(ribbon.button(id).text).append_failure_message(String(id)).is_empty()
+		assert_object(ribbon.button(id).icon).is_not_null()
+		assert_str(ribbon.button(id).tooltip_text).starts_with(names[id])
+	shell.apply_preset(&"engineering")
+	await get_tree().process_frame
+	for id: StringName in names:
+		assert_str(ribbon.button(id).text).is_equal(names[id])
 
 
 ## Integration 4: the variant switcher (T-182) is the Variant group on Construct, after the Alignment group, never on Home. Like the

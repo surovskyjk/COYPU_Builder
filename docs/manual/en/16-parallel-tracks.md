@@ -69,4 +69,5 @@ Deleting a reference detaches its derived tracks in the same change.
 
 ---
 
-Previous: [The profile editor and the plan view](15-profile-and-plan-view.md) · [Contents](index.md)
+Previous: [The profile editor and the plan view](15-profile-and-plan-view.md) · [Contents](index.md) · Next:
+[Checks](17-checks.md)

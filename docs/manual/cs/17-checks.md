@@ -1,0 +1,86 @@
+# 17. Kontroly
+
+[Obsah](index.md) · [English](../en/17-checks.md)
+
+Builder kontroluje každý návrh podle **balíčku pravidel** (rule pack): souboru mezních hodnot, jako je nejmenší
+poloměr, největší převýšení nebo nejmenší vzdálenost os dvou kolejí. Kontroly vypíšou každé místo, kde návrh mez
+překračuje, vyznačí ho ve 3D pohledu, v půdorysném pohledu i v pásech pod profilem a sledují vaše úpravy, jak je
+děláte. Každou vadu počítá backend; okno je jen zobrazuje.
+
+## Balíčky pravidel
+
+Dokud pro režim návrhu (heavy rail, tramvaj, trolejbus nebo účelová komunikace) není aktivní žádný balíček,
+nekontroluje se nic. Skupina **Checks** (Kontroly) na kartě **Review** pásu karet ukazuje aktivní balíček
+režimu vybraného návrhu:
+
+- rozbalovací seznam jmenuje aktivní balíček, nebo **No rule pack** (žádný balíček). Nabízí balíčky projektu a
+  ukázkové balíčky a končí položkou **Import rule pack…** (import balíčku);
+- **Import rule pack…** načte soubor balíčku (`.yaml`) do projektu. Pokrývá-li balíček režim, stane se jeho
+  aktivním balíčkem. Balíček s chybou se odmítne a stavový řádek uvede řádek a sloupec;
+- výběr jiného balíčku nebo **No rule pack** je jedna změna: **Ctrl+Z** ji vrátí.
+
+Builder obsahuje čtyři **ukázkové balíčky**, jeden pro každý režim. Jejich hodnoty jsou kulatá čísla vymyšlená
+pro vyzkoušení kontrol: nepocházejí z žádné normy. Rozhoduje balíček pravidel vašeho projektu. Než se na kontrolu
+spolehnete, naimportujte ho a nastavte jako aktivní.
+
+## Spuštění kontrol
+
+- **Run checks** (spustit kontroly) zkontroluje všechny návrhy podle aktivních balíčků. Během běhu tlačítko
+  ukazuje postup a nese popisek **Cancel**; zrušený běh ponechá předchozí výsledek.
+- Tlačítko vedle ukazuje otevřené vady podle závažnosti: červené chyby, oranžová varování a modré informace.
+  Stiskem otevřete seznam vad.
+- Každá změna projektu sama spustí za okamžik nový běh, je-li aktivní některý balíček.
+
+## Průběžné kontroly při úpravách
+
+Každá úprava návrhu, například tažení PI, poloměr, převýšení nebo traťová rychlost, se vrací s kontrolami
+staničení, která změnila. Seznam, pohled i pásy je ukážou hned. Zbytek výsledku je označen **stale** (zastaralý),
+dokud nedoběhne další běh celého projektu. **Ctrl+Z** vezme průběžné vady vracené úpravy zpět s ní.
+
+## Seznam vad
+
+Seznam se v obou stylech otevře pod Inspectorem, který mu přenechá dolní polovinu svého sloupce.
+
+- Záhlaví jmenuje balíček, prvních osm znaků jeho otisku a zkontrolovanou revizi, a dokud je výsledek starší než
+  projekt, také **stale**.
+- Každý řádek ukazuje závažnost, co je špatně (například *The radius at PI 4 is below the minimum*, poloměr u PI 4
+  je pod minimem), návrh, staničení v km a hodnotu proti mezi s jednotkami.
+- Řádky jsou seřazeny podle závažnosti, návrhu a staničení. Rozbalovací seznamy nad řádky ukážou jen jeden režim,
+  jednu skupinu kontrol, jednu závažnost nebo jeden návrh.
+- **Go to** (nebo **Enter**) vybere návrh, přesune kurzor staničení na začátek vady a ukáže její staničení:
+  3D pohled k nim přeletí, půdorysný pohled je vystředí.
+- **Accept…** (přijmout) požádá o poznámku a označí vadu jako přijatou. Přijatá vada zešedne, přesune se na konec
+  a nepočítá se mezi otevřené. **Reopen…** přijetí zruší. Obojí lze vrátit.
+- **Not checked** (nezkontrolováno) dole vypisuje kontroly, které neproběhly, protože pro ně balíček nemá mez.
+  Taková kontrola neprošla: neprovedla se.
+
+Není-li aktivní žádný balíček, seznam to řekne a nabídne čtyři ukázkové balíčky.
+
+## Kontroly v pohledu a v pásech
+
+- Ve 3D pohledu i v půdorysném pohledu je vada se staničením barevný pás podél návrhu přes tato staničení,
+  v barvě své závažnosti. Vada bez staničení je kulatá značka. Ukažte na ni a přečtete si, co je špatně.
+- **Checks** v nabídce režimů zobrazení (klávesa **V** na něj také přejde) ztlumí scénu a ukáže jen značku u každé
+  vady.
+- V režimu úprav končí pásy pod profilem řádkem **Checks**: jeden barevný úsek pro každou vadu přes její staničení.
+  Skryjete ho v nabídce **Bands** jako kterýkoli jiný pás.
+
+## Traťová rychlost návrhu
+
+Inspector návrhu trasy má pole **Line speed** (traťová rychlost) v km/h. Prázdné znamená žádnou: každý oblouk pak
+bere rychlost z balíčku pravidel. Traťová rychlost je rychlost, se kterou počítá každá kontrola návrhu, například
+nedostatek převýšení každého oblouku. Musí být větší než 0 a nejvýše 400 km/h. Její nastavení je jedna změna
+a odpověď přináší průběžné kontroly návrhu.
+
+## Klávesy
+
+| Klávesa | V seznamu vad |
+|---|---|
+| **F6** | Přesouvá klávesy mezi oblastmi; otevřený seznam vad je jednou z nich |
+| **Šipka nahoru**, **Šipka dolů** | Pohyb mezi řádky |
+| **Enter** | Přejde na vadu řádku |
+| **Esc** | Vrátí klávesy pohledu |
+
+---
+
+Předchozí: [Souběžné koleje](16-parallel-tracks.md) · [Obsah](index.md)

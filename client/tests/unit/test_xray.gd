@@ -214,10 +214,11 @@ func test_the_terrain_opacity_is_saved_clamped_and_restored() -> void:
 
 ## X-ray is the Mode menu's third radio item, and the menu offers the three modes that V cycles through.
 func test_xray_is_the_third_radio_item_of_the_mode_menu() -> void:
-	assert_array(Ribbon.VIEW_MODE_ITEMS).is_equal([ViewState.REALISTIC, ViewState.WIREFRAME, ViewState.XRAY, ViewState.DIAGNOSTICS])
+	assert_array(Ribbon.VIEW_MODE_ITEMS).is_equal(
+		[ViewState.REALISTIC, ViewState.WIREFRAME, ViewState.XRAY, ViewState.DIAGNOSTICS, ViewState.CHECKS])
 	_shell = await _make_shell()
 	var popup := _shell.ribbon().view_mode_popup()
-	assert_int(popup.item_count).is_equal(11)
+	assert_int(popup.item_count).is_equal(12)
 	assert_str(popup.get_item_text(2)).is_equal("X-ray")
 	assert_bool(popup.is_item_radio_checkable(2)).is_true()
 
@@ -242,6 +243,8 @@ func test_v_cycles_through_xray() -> void:
 	assert_str(_shell.ribbon().button(Ribbon.CMD_VIEW_MODE).text).is_equal("X-ray ▾")
 	await _press_key(KEY_V)
 	assert_str(String(Session.view().mode())).is_equal("diagnostics")
+	await _press_key(KEY_V)
+	assert_str(String(Session.view().mode())).is_equal("checks")
 	await _press_key(KEY_V)
 	assert_str(String(Session.view().mode())).is_equal("realistic")
 

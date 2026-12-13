@@ -13,6 +13,12 @@ extends Control
 ## Labels never overlap. All candidate labels of the strip are placed in priority order (km marks before 500 m, 500 m before 100 m,
 ## 100 m before element boundaries); a label that would touch one already placed, or leave the plot's width, is dropped. Text is
 ## drawn at the theme's default size and never smaller.
+##
+## Another addon may add rows after these ([method add_row], T-190: the checks): each brings its title, caption, height in lines and
+## a drawer the strip calls inside its own draw. The rows are hidden and kept like the strip's own.
+
+## The row keys changed (a row was added): the panel's menu and saved choice follow [method row_keys].
+signal rows_changed()
 
 const BAND_ORDER: Array[StringName] = [&"stations", &"horizontal", &"gradients", &"cant", &"heights", &"kilometrage"]
 const BAND_LINES := {
@@ -47,6 +53,7 @@ var _caption_w := 0.0
 var _drawn_rects: Array[Rect2] = []
 var _drawn_texts := PackedStringArray()
 var _font_size_used := 0
+var _extra_rows: Array[Dictionary] = []
 
 
 func _init() -> void:
@@ -96,12 +103,45 @@ func visibility() -> Dictionary:
 
 
 func set_visibility(choice: Dictionary) -> void:
-	for key: StringName in BAND_ORDER:
+	for key: StringName in row_keys():
 		if choice.has(key):
 			_visible[key] = bool(choice[key])
 		elif choice.has(String(key)):
 			_visible[key] = bool(choice[String(key)])
 	queue_redraw()
+
+
+## Adds a row after the strip's own (T-190). `drawer` is called as `drawer(strip, rect)` while the strip draws, with the row's
+## rectangle, and draws through the strip's own draw calls. A key already used is refused. The row starts shown.
+func add_row(key: StringName, title: String, caption: String, lines: float, drawer: Callable) -> bool:
+	if row_keys().has(key):
+		return false
+	_extra_rows.append({"key": key, "title": title, "caption": caption, "lines": lines, "drawer": drawer})
+	_visible[key] = true
+	rows_changed.emit()
+	queue_redraw()
+	return true
+
+
+## Every row, top to bottom: the strip's own bands, then the added rows.
+func row_keys() -> Array[StringName]:
+	var keys: Array[StringName] = BAND_ORDER.duplicate()
+	for row: Dictionary in _extra_rows:
+		keys.append(row["key"])
+	return keys
+
+
+## The title of a row as the panel's menu names it.
+func row_title(key: StringName) -> String:
+	var row := _extra_row(key)
+	return String(row["title"]) if not row.is_empty() else band_title(key)
+
+
+func _extra_row(key: StringName) -> Dictionary:
+	for row: Dictionary in _extra_rows:
+		if row["key"] == key:
+			return row
+	return {}
 
 
 static func band_title(key: StringName) -> String:
@@ -143,13 +183,14 @@ func line_height() -> float:
 
 ## The height of one band, from the lines of text it holds.
 func band_height(key: StringName) -> float:
-	return ceilf(float(BAND_LINES[key]) * line_height() + 2.0 * BAND_PAD_PX)
+	var lines: float = float(BAND_LINES[key]) if BAND_LINES.has(key) else float(_extra_row(key).get("lines", 1.0))
+	return ceilf(lines * line_height() + 2.0 * BAND_PAD_PX)
 
 
 ## The strip's height: the visible bands stacked. Zero when every band is hidden.
 func strip_height() -> float:
 	var total := 0.0
-	for key: StringName in BAND_ORDER:
+	for key: StringName in row_keys():
 		if is_band_visible(key):
 			total += band_height(key)
 	return total
@@ -158,7 +199,7 @@ func strip_height() -> float:
 ## The rectangle of the band `key` in the strip's own coordinates, across the whole strip; empty when the band is hidden.
 func band_rect(key: StringName) -> Rect2:
 	var top := 0.0
-	for each: StringName in BAND_ORDER:
+	for each: StringName in row_keys():
 		if not is_band_visible(each):
 			continue
 		var h := band_height(each)
@@ -410,16 +451,20 @@ func _draw() -> void:
 	var font_size := _font_size()
 	var ink := _colour("rail")
 	var grid := _colour("grid")
-	for key: StringName in BAND_ORDER:
+	for key: StringName in row_keys():
 		if not is_band_visible(key):
 			continue
 		var band := band_rect(key)
 		draw_line(Vector2(0.0, band.position.y), Vector2(_plot_x + _plot_w, band.position.y), grid, 1.0)
-		var caption := band_caption(key)
+		var extra := _extra_row(key)
+		var caption := String(extra["caption"]) if not extra.is_empty() else band_caption(key)
 		var caption_w := font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 		if caption_w + CAPTION_PAD_PX <= _caption_w:
 			var baseline := band.position.y + BAND_PAD_PX + font.get_ascent(font_size)
 			draw_string(font, Vector2(_caption_w - caption_w - CAPTION_PAD_PX, baseline), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ink)
+		if not extra.is_empty():
+			(extra["drawer"] as Callable).call(self, band)
+			continue
 		match key:
 			&"stations":
 				_draw_station_ticks(band, grid)

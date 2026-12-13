@@ -384,6 +384,7 @@ def test_the_method_registry_says_what_changes_state_and_what_can_be_busy():
         "design.add_parallel",
         "design.set_spacing_rule",
         "design.detach",
+        "design.set_line_speed",
         "history.undo",
         "history.redo",
         "history.goto",

@@ -184,8 +184,9 @@ class SessionView:
         return self.references.get(design_id)
 
     def line_speed_kmh(self, design_id: str) -> float | None:
-        """A design has no line speed field yet, so the permitted speed applies."""
-        return None
+        """The design's own line speed (T-190), or None: the speed the pack permits then applies."""
+        entry = self.entries.get(design_id)
+        return None if entry is None else entry.line_speed_kmh
 
 
 def session_view(project: ProjectState) -> SessionView:

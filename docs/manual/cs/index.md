@@ -43,7 +43,7 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
 3. [Projekty, trasy a základní bod projektu](03-projects-and-alignments.md) — otevírání `.coypub`, `.coypu` a
    LandXML, souřadnicové systémy, ukládání
 4. [Okno, kamery a režimy zobrazení](04-viewport-and-navigation.md) — pás karet, panely, stavový řádek,
-   Orbit / Wayside / Cab, Realistic / Wireframe / X-ray / Diagnostics, nastavení
+   Orbit / Wayside / Cab, Realistic / Wireframe / X-ray / Diagnostics, nastavení (Checks: kapitola 16)
 5. [Přehrávání jízdy vlaku](05-kinematic-playback.md) — časová osa, zastavení, rychlost přehrávání, klávesy
 6. [Terén, letecké snímky a podélný řez terénem](06-terrain-and-imagery.md) — import souborů a online
    zdrojů, vrstvy, uvádění autorství dat, karta Profile
@@ -60,6 +60,8 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
 15. [Editor podélného profilu a půdorysný pohled](15-profile-and-plan-view.md) — tažení VPI, pásy pod profilem,
     půdorysný pohled a jeho popisy, sdílený kurzor
 16. [Souběžné koleje](16-parallel-tracks.md) — přidání odvozené koleje, osová vzdálenost a rozšíření, zamčené úchyty, odpojení
+17. [Kontroly](17-checks.md) — balíčky pravidel a ukázkové balíčky, spuštění kontrol, průběžné kontroly při
+    úpravách, seznam vad, kontroly v pohledu a v pásech, traťová rychlost návrhu
 
 ---
 

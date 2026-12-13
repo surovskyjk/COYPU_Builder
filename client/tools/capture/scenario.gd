@@ -62,7 +62,7 @@ const LUMA_STD_MIN := 0.005
 const LUMA_MEAN_MIN := 0.05
 const LUMA_MEAN_MAX := 0.95
 
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks"]
 ## The keys of a `round_trip` block (T-145 B).
 const _ROUND_TRIP_KEYS: Array[String] = ["reopen_before"]
 const _SHOT_KEYS: Array[String] = [
@@ -110,6 +110,8 @@ var alignment_drag: Dictionary = {}
 var profile_vpi_drag: Dictionary = {}
 ## T-175: the plan view's shots (see [method _read_plan_view]); empty when the file has none.
 var plan_view: Dictionary = {}
+## T-190: the checks' shots (see [method _read_checks]); empty when the file has none.
+var checks: Dictionary = {}
 
 ## T-176: the design starts (see [method _read_design_start]); empty when the file has none.
 var design_start: Dictionary = {}
@@ -256,6 +258,10 @@ func has_parallel_track() -> bool:
 	return not parallel_track.is_empty()
 
 
+func has_checks() -> bool:
+	return not checks.is_empty()
+
+
 ## Checks that depend on what the project turned out to contain. Returns the new errors (also appended to
 ## [method errors]): any `time_s`, `between_stops` or timeline pointer, or the cab camera, without a run, and any `time_s` beyond the
 ## run's duration. The driver stops before the first shot when there is one, so no shot touches a missing playback.
@@ -392,6 +398,12 @@ func _read(root: Dictionary) -> void:
 			_read_profile_vpi_drag(root[block_name] as Dictionary)
 		else:
 			_read_plan_view(root[block_name] as Dictionary)
+
+	if root.has("checks"):
+		if root["checks"] is Dictionary:
+			_read_checks(root["checks"] as Dictionary)
+		else:
+			_errors.append("checks must be an object")
 
 	if root.has("round_trip"):
 		_read_round_trip(root["round_trip"])
@@ -868,7 +880,7 @@ func _read_camera(label: String, raw: Dictionary) -> String:
 
 
 ## T-174 round 2: the tabs a shot can show on the ribbon (ribbon.gd: Home, Construct and, since T-170 B2, Animate).
-const RIBBON_TABS: Array[String] = ["home", "construct", "animate"]
+const RIBBON_TABS: Array[String] = ["home", "construct", "review", "animate"]
 ## T-170 B2: the keys of a shot's `runs` block, and the values of its `compute` step.
 const _RUNS_KEYS: Array[String] = ["cancel", "await", "play", "edit", "compute"]
 const RUNS_COMPUTE_STEPS: Array[String] = ["in_progress", "done"]
@@ -1019,6 +1031,7 @@ func _read_design_start(raw: Dictionary) -> void:
 
 const _PROFILE_VPI_DRAG_KEYS: Array[String] = ["presets", "vpi_index", "duration_s", "path_px", "normal_s"]
 const _PLAN_VIEW_KEYS: Array[String] = ["preset", "view_sizes_m", "focus_station_m", "edit_view_size_m"]
+const _CHECKS_KEYS: Array[String] = ["presets", "radius_min_m"]
 
 
 ## T-175: the VPI drag of the capture. The design of the first imported alignment is opened in the alignment editor, which puts the
@@ -1157,6 +1170,32 @@ func _read_parallel_track(raw: Dictionary) -> void:
 		if east != null:
 			block["drag_east_m"] = east
 	parallel_track = block
+
+
+## T-190: the checks. The design of the first import is opened in the editor; in each of `presets` a picture shows the issue list with
+## no pack active, then the example heavy-rail pack with every band's `radius.min` raised to `radius_min_m` is made active and run, and
+## pictures show the list and the issues in 3D, in the plan view and in the Checks view mode.
+func _read_checks(raw: Dictionary) -> void:
+	_reject_unknown_keys("checks", raw, _CHECKS_KEYS)
+	var block := {"presets": PRESETS.duplicate(), "radius_min_m": 400.0}
+	if raw.has("presets"):
+		var presets: Array = []
+		if raw["presets"] is Array:
+			for preset: Variant in raw["presets"]:
+				if preset is String and PRESETS.has(preset):
+					presets.append(preset)
+				else:
+					_errors.append("checks: presets must be among %s, got %s" % [", ".join(PRESETS), JSON.stringify(preset)])
+		if presets.is_empty():
+			_errors.append("checks: presets must be a non-empty list")
+		block["presets"] = presets
+	if raw.has("radius_min_m"):
+		var radius: Variant = _number("checks: radius_min_m", raw["radius_min_m"])
+		if radius != null and radius <= 0.0:
+			_errors.append("checks: radius_min_m must be positive, got %s" % str(raw["radius_min_m"]))
+		elif radius != null:
+			block["radius_min_m"] = radius
+	checks = block
 
 
 func _reject_unknown_keys(label: String, raw: Dictionary, allowed: Array[String]) -> void:

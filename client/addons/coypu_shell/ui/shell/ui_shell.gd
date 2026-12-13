@@ -99,6 +99,11 @@ const REGION_VIEW := &"view"
 const REGION_LAYERS := &"layers"
 const REGION_INSPECTOR := &"inspector"
 const REGION_BOTTOM := &"bottom"
+## The issue list (T-190): a region of its own while it is shown, after the bottom dock.
+const REGION_ISSUES := &"issues"
+const PANEL_ISSUES := &"issues"
+## The issue list's share of the right column when docked, and its card's width and greatest height when floating (T-190).
+const ISSUES_DOCK_SHARE := 0.5
 ## Set on a control whose mouse click must not move the focus off the view (T-162): the transport buttons and the scrub. A click on one
 ## while the view has the focus leaves the view focused, so the arrow keys still step the run.
 const KEEPS_VIEW_FOCUS_META := &"keeps_view_focus"
@@ -214,6 +219,9 @@ var _layers_panel: LayersPanel        # the Layers dock's content (T-142)
 var _opacity_save_timer: Timer
 const OPACITY_SAVE_DELAY_S := 0.5
 var _inspector_panel: InspectorPanel  # the Inspector dock's content (T-143)
+var _checks: ChecksSession  # the checks' results, packs and run (T-190)
+var _issues_panel: DockPanel  # the issue list's panel: docked under the Inspector, or a floating card (T-190)
+var _issue_list: IssueList
 var _remove_dialog: RemoveSourceDialog
 ## The re-import's change report, the hidden objects and the height override (T-156 B1), and the context field a fly-to selects through.
 var _change_report: ChangeReportDialog
@@ -249,6 +257,8 @@ func _ready() -> void:
 		_view_container.set("focus_neighbor_" + side, NodePath("."))
 	_build_status_bar()
 	_build_data_popover()
+	_checks = ChecksSession.new()
+	add_child(_checks)
 	_ribbon = Ribbon.new()
 	_ribbon.name = "Ribbon"
 	_ribbon.command_invoked.connect(_on_command)
@@ -260,6 +270,9 @@ func _ready() -> void:
 	_ribbon.set_view_diagnostics(Session.view().quantity(), Session.view().scale())
 	_ribbon.minimum_size_changed.connect(_queue_relayout)
 	_ribbon_slot.add_child(_ribbon)
+	if _ribbon.checks_group() != null:
+		_ribbon.checks_group().setup(_checks)
+		_ribbon.checks_group().list_requested.connect(toggle_issue_list)
 
 	_panels[PANEL_LAYERS] = DockPanel.create(
 		PANEL_LAYERS, tr("Layers"),
@@ -276,6 +289,7 @@ func _ready() -> void:
 	_build_bottom_tabs()
 	_build_layers_dock()
 	_build_inspector_dock()
+	_build_issue_list()
 
 	_export_dialog = EnvelopeExportDialog.new()
 	_export_dialog.exported.connect(_on_exported)
@@ -364,6 +378,7 @@ func _build_focus_model() -> void:
 	_focus.register(REGION_LAYERS, _panels[PANEL_LAYERS], 1)
 	_focus.register(REGION_INSPECTOR, _panels[PANEL_INSPECTOR], 2)
 	_focus.register(REGION_BOTTOM, _bottom_tabs, 3)
+	_focus.register(REGION_ISSUES, _issues_panel, 4)
 	_focus.region_changed.connect(_on_region_changed)
 
 	_focus_outline = Control.new()
@@ -840,6 +855,7 @@ func apply_preset(id: StringName, opacity: float = -1.0) -> void:
 		dock_panel.apply_style(floating, _opacity, radius)
 	DockPanel.fit_panel_style(_ribbon, floating, _opacity, _preset.corner_radius_px)
 	DockPanel.fit_panel_style(_status_bar, floating, _opacity, 0)
+	_place_issue_list(floating)
 	_view_container.mouse_filter = Control.MOUSE_FILTER_STOP
 
 	_relayout()
@@ -853,6 +869,7 @@ func set_panel_opacity(value: float) -> void:
 	for panel_id: StringName in _panels:
 		var dock_panel: DockPanel = _panels[panel_id]
 		dock_panel.apply_style(floating, _opacity, PILL_RADIUS_PX if panel_id == PANEL_TIMELINE else _preset.corner_radius_px)
+	_issues_panel.apply_style(floating, _opacity, _preset.corner_radius_px)
 	DockPanel.fit_panel_style(_ribbon, floating, _opacity, _preset.corner_radius_px)
 	DockPanel.fit_panel_style(_status_bar, floating, _opacity, 0)
 
@@ -1185,6 +1202,8 @@ func docked_chrome_rects() -> Array[Rect2]:
 		rects.append(_ribbon.get_global_rect())
 		for panel_id: StringName in _panels:
 			rects.append((_panels[panel_id] as Control).get_global_rect())
+		if _issues_panel.visible:
+			rects.append(_issues_panel.get_global_rect())
 	if _overlay != null:
 		rects.append(_overlay.get_global_rect())
 	if _data_popover != null and _data_popover.visible:
@@ -1445,6 +1464,12 @@ func _on_layers_fly_to(alignment_id: String) -> void:
 	_camera_manager.fly_to(table.position_at(table.station_start()), _framing_offset_px())
 
 
+## Flies the orbit camera to `point` and holds it there, framed in the part of the view the chrome leaves free (T-190: going to an issue).
+func frame_point(point: Vector3) -> void:
+	if _camera_manager != null:
+		_camera_manager.fly_to(point, _framing_offset_px())
+
+
 func _on_fly_to_requested(target: Dictionary) -> void:
 	if _camera_manager == null:
 		return
@@ -1640,7 +1665,10 @@ func _relayout() -> void:
 		var bottom_h := _bottom_height(false)
 		_set_rect(_ribbon_slot, Rect2(0.0, 0.0, width, ribbon_h))
 		_set_rect(_left_slot, Rect2(0.0, ribbon_h, DOCK_LEFT_W, middle_h))
-		_set_rect(_right_slot, Rect2(width - DOCK_RIGHT_W, ribbon_h, DOCK_RIGHT_W, middle_h))
+		var issues_h := floorf(middle_h * ISSUES_DOCK_SHARE) if _issues_panel.visible else 0.0
+		_set_rect(_right_slot, Rect2(width - DOCK_RIGHT_W, ribbon_h, DOCK_RIGHT_W, middle_h - issues_h))
+		if _issues_panel.visible:
+			_set_rect(_issues_panel, Rect2(width - DOCK_RIGHT_W, ribbon_h + middle_h - issues_h, DOCK_RIGHT_W, issues_h))
 		_set_rect(_bottom_slot, Rect2(DOCK_LEFT_W, height - status_h - bottom_h, centre_w, bottom_h))
 		inner = Rect2(DOCK_LEFT_W, ribbon_h, centre_w, middle_h - bottom_h)
 		ribbon_bottom = ribbon_h
@@ -1653,10 +1681,14 @@ func _relayout() -> void:
 		var bottom := height - status_h - FLOAT_MARGIN
 		var card_w := floating_card_width(width)
 		_set_rect(_panels[PANEL_LAYERS], Rect2(FLOAT_MARGIN, top, card_w, bottom - top))
-		_set_rect(_panels[PANEL_INSPECTOR], Rect2(width - FLOAT_MARGIN - card_w, top, card_w, bottom - top))
+		var issues_card_h := floorf((bottom - top - FLOAT_MARGIN) * ISSUES_DOCK_SHARE) if _issues_panel.visible else 0.0
+		var inspector_h := bottom - top - (issues_card_h + FLOAT_MARGIN if _issues_panel.visible else 0.0)
+		_set_rect(_panels[PANEL_INSPECTOR], Rect2(width - FLOAT_MARGIN - card_w, top, card_w, inspector_h))
 		var pill_x := FLOAT_MARGIN * 2.0 + card_w
 		var pill_h := _bottom_height(true)
 		_set_rect(_panels[PANEL_TIMELINE], Rect2(pill_x, bottom - pill_h, width - 2.0 * pill_x, pill_h))
+		if _issues_panel.visible:
+			_set_rect(_issues_panel, Rect2(width - FLOAT_MARGIN - card_w, bottom - issues_card_h, card_w, issues_card_h))
 		inner = Rect2(0.0, ribbon_bottom, width, height - ribbon_bottom - status_h)
 		# The floating Layers card fills the left column down to the timeline pill, so the legend sits right of it, above the pill.
 		legend_left = FLOAT_MARGIN + card_w + FLOAT_MARGIN
@@ -1665,6 +1697,68 @@ func _relayout() -> void:
 	var view_rect := Rect2(0.0, 0.0, width, height) if _preset.viewport_full_bleed else inner
 	_set_rect(_view_container, view_rect)
 	_place_diagnostics_legend(legend_left, legend_bottom)
+
+
+## The issue list (T-190): its panel, hidden until the Checks group's count button shows it. Docked, it takes the lower half of the right
+## column under the Inspector; floating, it is a card in the lower half of the Inspector's column, and the Inspector card shortens.
+func _build_issue_list() -> void:
+	_issues_panel = DockPanel.create(PANEL_ISSUES, tr("Issues"), "")
+	_issues_panel.placeholder_label().visible = false
+	_issue_list = IssueList.new()
+	_issues_panel.body().add_child(_issue_list)
+	_issue_list.setup(_checks)
+	_issue_list.close_requested.connect(show_issue_list.bind(false))
+	_issues_panel.visible = false
+	_chrome.add_child(_issues_panel)
+
+
+func _place_issue_list(floating: bool) -> void:
+	var target: Control = _floating_layer if floating else _chrome
+	if _issues_panel.get_parent() != target:
+		_issues_panel.reparent(target, false)
+
+
+## The windows of the checks' controls (T-190): while one is open the keys are the dialog's.
+func _checks_windows() -> Array[Window]:
+	var windows: Array[Window] = []
+	if _issue_list != null:
+		windows.append_array(_issue_list.windows())
+	if _ribbon != null and _ribbon.checks_group() != null:
+		windows.append_array(_ribbon.checks_group().windows())
+	return windows
+
+
+func checks() -> ChecksSession:
+	return _checks
+
+
+func issue_list() -> IssueList:
+	return _issue_list
+
+
+func issues_panel() -> DockPanel:
+	return _issues_panel
+
+
+## Shows or hides the issue list (T-190). Shown, it takes the keys, on its rows (contract item 1: in the F6 cycle).
+func show_issue_list(on: bool) -> void:
+	if _issues_panel.visible == on:
+		return
+	_issues_panel.visible = on
+	_relayout()
+	if on:
+		_issue_list.refresh()
+		_focus.focus(REGION_ISSUES)
+	elif _focus.current() == REGION_ISSUES or _focus.current().is_empty():
+		_focus.focus(REGION_VIEW)
+
+
+func is_issue_list_open() -> bool:
+	return _issues_panel.visible
+
+
+func toggle_issue_list() -> void:
+	show_issue_list(not _issues_panel.visible)
 
 
 ## The Diagnostics legend's card, with its left edge at `left` and its bottom edge at `bottom` (T-144 C). The anchor is the 3D view's lower-left
@@ -1999,6 +2093,9 @@ func _modal_open() -> bool:
 			return true
 	if _data_popover.visible:
 		return true
+	for window: Window in _checks_windows():
+		if window.visible:
+			return true
 	return _timeline_bar != null and (_timeline_bar.run_picker().get_popup().visible or _timeline_bar.rate_menu().get_popup().visible)
 
 

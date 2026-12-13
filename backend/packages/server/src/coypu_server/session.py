@@ -77,7 +77,8 @@ class DesignEntry:
     content key (`design_key`), computed from the decoded row: its evaluation is cached under it
     (`design_cache`), and a run attached to the design records it. `derived` is the record of a derived
     parallel track (T-178): its reference's lineage, its side and its spacing rule. `section_regions` are
-    the sections assigned to it (T-179), each naming its section by the SHA-256 of a `definition` row."""
+    the sections assigned to it (T-179), each naming its section by the SHA-256 of a `definition` row.
+    `line_speed_kmh` is the design's line speed (T-190), or None."""
 
     row: DesignRow
     design: AlignmentDesign
@@ -90,6 +91,7 @@ class DesignEntry:
     # A junction's generated leg, and a design that continues from a leg's end (T-187)
     generated: Generated | None = None
     continues: Continues | None = None
+    line_speed_kmh: float | None = None
 
     @property
     def variant_id(self) -> str:
@@ -484,6 +486,7 @@ class ProjectState:
                 section_regions=stored.section_regions,
                 generated=stored.generated,
                 continues=stored.continues,
+                line_speed_kmh=stored.line_speed_kmh,
             )
         self.decoded_designs[design_id] = entry
         return entry

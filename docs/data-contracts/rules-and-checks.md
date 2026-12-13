@@ -82,9 +82,18 @@ The permitted speed of a curve is `V = sqrt(R · (D + I) / C)` in km/h, with `R`
 deficiency `I` in mm, and `C = 11.8` at a 1500 mm base (`C` scales with the base). It agrees with the shared
 COYPU engine's `calculateSpeed` to 1e-12 relative.
 
-A design carries no line speed yet, so the speed of a curve is the pack's: the fastest band whose
+A design without a line speed takes the speed of a curve from the pack: the fastest band whose
 `cant_deficiency.max` permits a speed above the band before it, capped at that band's `v_max_kmh`. A straight
-runs at the top band. With no `cant_deficiency.max` the speed is unknown, and every band limit is
+runs at the top band.
+
+**The line speed (T-190).** A design may carry its own line speed, `line_speed_kmh`, set and cleared with
+`design.set_line_speed` as one undoable command. It is stored in the design's row beside the design (the
+`line_speed_kmh` member of the row's `data`, written only when there is one), so it changes neither the
+geometry nor the design's content key, and `design.get` returns it. With a line speed every check of the design
+reads it as the speed of each curve and straight: it chooses the band, and `cant_deficiency.max` measures
+`C·V²/R − D` at it, so a curve too sharp for the line speed is an issue, which the speed the pack permits never
+is. A value at or below 0, or above 400 km/h, is refused with the key `design.line_speed_refused` (args `value`
+and `max`). The reply carries the live checks of the whole design. With no `cant_deficiency.max` the speed is unknown, and every band limit is
 `not_checked` with the reason `cant_deficiency.max`. A check over a station range uses the arc's speed when
 the range lies on one arc, and the straight speed otherwise.
 

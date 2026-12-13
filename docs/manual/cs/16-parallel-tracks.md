@@ -71,4 +71,5 @@ Smazání referenční koleje odpojí její odvozené koleje ve stejné změně.
 
 ---
 
-Předchozí: [Editor podélného profilu a půdorysný pohled](15-profile-and-plan-view.md) · [Obsah](index.md)
+Předchozí: [Editor podélného profilu a půdorysný pohled](15-profile-and-plan-view.md) · [Obsah](index.md) · Další:
+[Kontroly](17-checks.md)

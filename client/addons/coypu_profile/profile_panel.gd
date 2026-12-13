@@ -1886,15 +1886,15 @@ func _build_edit() -> void:
 	_bands_menu.tooltip_text = tr("The bands shown under the profile")
 	_bands_menu.visible = false
 	var popup := _bands_menu.get_popup()
-	for i in BandsStrip.BAND_ORDER.size():
-		popup.add_check_item(BandsStrip.band_title(BandsStrip.BAND_ORDER[i]), i)
 	popup.hide_on_checkable_item_selection = false
 	popup.id_pressed.connect(_on_band_toggled)
 	_controls.add_child(_bands_menu)
 	_strip = BandsStrip.new()
 	_strip.name = "BandsStrip"
 	_strip.visible = false
+	_strip.rows_changed.connect(_on_strip_rows_changed)
 	add_child(_strip)
+	_fill_band_menu()
 	_editor = VpiHandles.new()
 	_editor.name = "VpiHandles"
 	_editor.bind(self)
@@ -1905,21 +1905,38 @@ func _build_edit() -> void:
 
 
 func _on_band_toggled(id: int) -> void:
-	var key := BandsStrip.BAND_ORDER[id]
+	var key := _strip.row_keys()[id]
 	set_band_visible(key, not _strip.is_band_visible(key))
+
+
+## The Bands menu names every row of the strip, its own and the added ones (T-190).
+func _fill_band_menu() -> void:
+	var popup := _bands_menu.get_popup()
+	popup.clear()
+	var keys := _strip.row_keys()
+	for i in keys.size():
+		popup.add_check_item(_strip.row_title(keys[i]), i)
+
+
+## A row was added to the strip: the menu names it, its saved choice applies, and the panel makes room for it.
+func _on_strip_rows_changed() -> void:
+	_fill_band_menu()
+	_load_band_choice()
+	_layout()
 
 
 func _sync_band_menu() -> void:
 	var popup := _bands_menu.get_popup()
-	for i in BandsStrip.BAND_ORDER.size():
-		popup.set_item_checked(popup.get_item_index(i), _strip.is_band_visible(BandsStrip.BAND_ORDER[i]))
+	var keys := _strip.row_keys()
+	for i in keys.size():
+		popup.set_item_checked(popup.get_item_index(i), _strip.is_band_visible(keys[i]))
 
 
 func _load_band_choice() -> void:
 	var config := ConfigFile.new()
 	var choice := {}
 	var loaded := config.load(_settings_path) == OK
-	for key: StringName in BandsStrip.BAND_ORDER:
+	for key: StringName in _strip.row_keys():
 		choice[key] = bool(config.get_value("bands", String(key), true)) if loaded else true
 	_strip.set_visibility(choice)
 	_sync_band_menu()
@@ -1928,7 +1945,7 @@ func _load_band_choice() -> void:
 func _save_band_choice() -> void:
 	var config := ConfigFile.new()
 	config.load(_settings_path)
-	for key: StringName in BandsStrip.BAND_ORDER:
+	for key: StringName in _strip.row_keys():
 		config.set_value("bands", String(key), _strip.is_band_visible(key))
 	config.save(_settings_path)
 

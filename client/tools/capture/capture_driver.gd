@@ -208,6 +208,8 @@ func _capture_all() -> void:
 		await _capture_plan_view()
 	if _scenario.has_parallel_track():
 		await _capture_parallel_track()
+	if _scenario.has_checks():
+		await _capture_checks()
 	if _scenario.has_perf() and not perf_first:
 		await _record_perf(_scenario.perf, _main.playback())
 
@@ -1585,6 +1587,9 @@ func _vpi_drag_in_preset(preset: String, panel: ProfilePanel, block: Dictionary)
 ## T-175: the plan view (scenario `plan_view`). The view is switched to plan through the ribbon's command; a picture is taken at each
 ## view size, centred on the focus station, and checked: north up, labels drawn and none overlapping. Then the design is opened in the
 ## editor for a picture of T-174's handles in plan, and the view goes back to 3D, which keeps the selection and the profile's cursor.
+const _EXAMPLE_PACK_PATH := "../backend/packages/design/src/coypu_design/rules/catalogue/example_heavy_rail.yaml"
+
+
 func _capture_plan_view() -> void:
 	var block: Dictionary = _scenario.plan_view
 	_shell.set_chrome_visible(true)
@@ -1635,6 +1640,83 @@ func _capture_plan_view() -> void:
 	_record_check("plan_view", "plan_view_back_to_3d", kept, {"selection": selection, "cursor": cursor, "mode": camera_manager.mode()})
 	if not kept:
 		_errors.append("plan_view: going back to 3D lost the selection or the cursor")
+	editor.leave()
+	await _frames(10)
+
+
+## T-190: the checks (scenario `checks`). See [method CaptureScenario._read_checks]. The full run is started by the shot itself, so
+## each picture shows a finished result.
+func _capture_checks() -> void:
+	var block: Dictionary = _scenario.checks
+	var checks := _shell.checks()
+	checks.set_auto_run_delay(-1.0)
+	var editor: AlignmentEditor = _main.alignment_editor()
+	var design_id := await _open_first_design(editor, "checks")
+	if design_id.is_empty():
+		return
+	var camera_manager: CameraManager = _main.camera_manager()
+	for preset: String in block["presets"]:
+		_shell.apply_preset(StringName(preset))
+		_shell.ribbon().set_active_tab(Ribbon.TAB_REVIEW)
+		Session.view().set_mode(ViewState.REALISTIC)
+		camera_manager.set_mode(CameraManager.Mode.ORBIT)
+		await checks.set_active_pack(ChecksSession.DEFAULT_MODE, "")
+		await checks.run_checks()
+		await _wait_until(func() -> bool: return not checks.is_stale(), _DRAG_COMMIT_TIMEOUT_S)
+		_shell.show_issue_list(true)
+		await _frames(10)
+		await _shot_png("checks_%s_no_pack" % preset, "checks")
+		_record_check("checks", "checks_%s_no_pack" % preset, _shell.issue_list().no_pack_box().visible,
+			{"example_packs": _shell.issue_list().example_buttons().size()})
+		var text := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join(_EXAMPLE_PACK_PATH).simplify_path())
+		text = text.replace("name: example heavy rail", "name: capture raised radius")
+		for radius: String in ["radius.min: 250 m", "radius.min: 500 m", "radius.min: 1000 m"]:
+			text = text.replace(radius, "radius.min: %d m" % int(round(float(block["radius_min_m"]))))
+		var imported := await checks.import_pack(text, ChecksSession.DEFAULT_MODE)
+		if imported == null or imported.type != "res":
+			_errors.append("checks: the raised pack was refused: %s" % (str(imported.error) if imported != null else "no reply"))
+			return
+		var run := await checks.run_checks()
+		if run == null or run.type != "res":
+			_errors.append("checks: the run failed: %s" % (str(run.error) if run != null else "no reply"))
+			return
+		await _wait_until(func() -> bool: return not checks.is_stale(), _DRAG_COMMIT_TIMEOUT_S)
+		var list := _shell.issue_list()
+		_shell.show_issue_list(true)
+		await _frames(5)
+		var first := -1
+		for index in list.shown().size():
+			if String(list.shown()[index].get("check", "")) == "radius.min":
+				first = index
+				break
+		if first < 0:
+			_errors.append("checks: the run found no radius issue")
+			return
+		list.select_row(first)
+		list.go_to_selected()
+		var item := list.selected_issue()
+		var target: Vector3 = (_main.checked_table(design_id) as AlignmentTable).position_at(0.5 * (float(item["s_from"]) + float(item["s_to"])))
+		await _wait_until(func() -> bool: return camera_manager.focus_point().distance_to(target) < 1.0, _DRAG_STILL_TIMEOUT_S)
+		await _frames(20)
+		var overlay: IssueOverlay = _main.issue_overlay()
+		var details := {"issues": checks.issues().size(), "open": checks.open_counts(), "header": list.header_text(),
+			"overlay_items": overlay.drawn_items().size(), "band_spans": _main.limit_bands().drawn_spans().size()}
+		await _shot_png("checks_%s_list_3d" % preset, "checks")
+		_record_check("checks", "checks_%s_list_3d" % preset, overlay.drawn_items().size() > 0 and not checks.is_stale(), details)
+		camera_manager.set_mode(CameraManager.Mode.PLAN)
+		list.go_to_selected()
+		await _frames(_PLAN_SETTLE_FRAMES)
+		await _shot_png("checks_%s_plan" % preset, "checks")
+		_record_check("checks", "checks_%s_plan" % preset, overlay.drawn_items().size() > 0, {"overlay_items": overlay.drawn_items().size()})
+		camera_manager.set_mode(CameraManager.Mode.ORBIT)
+		Session.view().set_mode(ViewState.CHECKS)
+		await _frames(20)
+		await _shot_png("checks_%s_view_mode" % preset, "checks")
+		var markers := overlay.drawn_items().filter(func(drawn: Dictionary) -> bool: return drawn["kind"] == "marker").size()
+		_record_check("checks", "checks_%s_view_mode" % preset, markers == overlay.drawn_items().size() and markers > 0, {"markers": markers})
+		Session.view().set_mode(ViewState.REALISTIC)
+		print("capture: checks %s %s" % [preset, JSON.stringify(details)])
+	_shell.show_issue_list(false)
 	editor.leave()
 	await _frames(10)
 

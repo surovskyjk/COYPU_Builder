@@ -1,0 +1,13 @@
+{
+  "project": "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu",
+  "resolution": [1280, 800],
+  "ready_timeout_s": 300,
+  "imports": [],
+  "shots": [
+    {"name": "checks_construct_tab", "camera": "wayside", "time_s": 900.0, "settle_frames": 60, "ui": "visible", "preset": "engineering", "ribbon_tab": "construct"}
+  ],
+  "checks": {
+    "presets": ["engineering", "sandbox"],
+    "radius_min_m": 400
+  }
+}

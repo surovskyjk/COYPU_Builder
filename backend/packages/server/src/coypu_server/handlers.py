@@ -6042,6 +6042,7 @@ def handle_design_get(session: Session, params: dict[str, Any] | None) -> Handle
         continues=None
         if entry.continues is None
         else ContinuesDTO(leg=entry.continues.leg, end=entry.continues.end, flag=entry.continues.flag),
+        line_speed_kmh=entry.line_speed_kmh,
     )
     return msgspec.to_builtins(reply), {"pi_position": positions}
 
@@ -6472,6 +6473,7 @@ DISPATCH: dict[str, Handler] = {
     "design.add_parallel": _command_handler("design.add_parallel"),
     "design.set_spacing_rule": _command_handler("design.set_spacing_rule"),
     "design.detach": _command_handler("design.detach"),
+    "design.set_line_speed": _command_handler("design.set_line_speed"),
     "design.reference_station": handle_design_reference_station,
     "design.parallel_default": handle_design_parallel_default,
     "design.preview": handle_design_preview,

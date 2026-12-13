@@ -1,0 +1,324 @@
+extends GdUnitTestSuite
+## The issue list (T-190, contract items 1 and 6, acceptance criteria 4, 5 and 6) on fake results: its rows, order, filters and notes,
+## its header and footer, the state with no pack active, and its keys in the shell's focus cycle.
+
+const _SHELL_SCENE := "res://addons/coypu_shell/ui/shell/ui_shell.tscn"
+const DESIGN_A := "design-a"
+const DESIGN_B := "design-b"
+const HASH := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+var _sent: Array[Dictionary] = []
+var _replies := {}
+var _saved_alignments: Array[Dictionary] = []
+var _gone: Array[Dictionary] = []
+
+
+func before_test() -> void:
+	_sent.clear()
+	_replies.clear()
+	_gone.clear()
+	_saved_alignments = Session._alignments.duplicate()
+	var alignments: Array[Dictionary] = [
+		{"alignment_id": DESIGN_A, "name": "Alpha", "mode": "heavy_rail"},
+		{"alignment_id": DESIGN_B, "name": "Bravo", "mode": "light_rail_tram"},
+	]
+	Session._alignments = alignments
+
+
+func after_test() -> void:
+	Session._alignments = _saved_alignments
+
+
+func _fake(method: String, params: Dictionary) -> IpcEnvelope:
+	_sent.append({"method": method, "params": params})
+	await get_tree().process_frame
+	var reply: Variant = _replies.get(method)
+	if reply is IpcEnvelope:
+		return reply
+	return ChecksFakes.envelope("res", {})
+
+
+func _session() -> ChecksSession:
+	var checks := ChecksSession.new()
+	checks.set_auto_run_delay(-1.0)
+	checks.set_request_override(_fake)
+	add_child(checks)
+	auto_free(checks)
+	return checks
+
+
+func _list(checks: ChecksSession) -> IssueList:
+	var list := IssueList.new()
+	list.size = Vector2(320.0, 600.0)
+	add_child(list)
+	auto_free(list)
+	list.setup(checks)
+	return list
+
+
+func _with_pack(checks: ChecksSession) -> void:
+	checks._active = [{"mode": "heavy_rail", "hash": HASH, "name": "Example heavy rail"}]
+
+
+func _result(checks: ChecksSession, issues: Array, revision := 7, stale := false, not_checked: Array = []) -> void:
+	checks.apply_issues({
+		"issues": issues, "not_checked": not_checked, "revision": revision, "stale": stale,
+		"packs": [{"mode": "heavy_rail", "hash": HASH, "name": "Example heavy rail"}],
+	})
+
+
+func _ids(list: IssueList) -> Array:
+	return list.shown().map(func(item: Dictionary) -> String: return String(item["id"]))
+
+
+# --- rows ---------------------------------------------------------------------------------------------------------------------------
+
+## A row shows the sentence, the object, the stations in km and the value against the limit with units, and its severity's icon.
+func test_a_row_shows_the_sentence_object_stations_and_value_against_limit() -> void:
+	var checks := _session()
+	_with_pack(checks)
+	var list := _list(checks)
+	_result(checks, [ChecksFakes.issue("r", DESIGN_A, 3530.0, 3740.0)])
+	assert_str(list.row_text(0)).is_equal("The radius at PI 2 is below the minimum\nAlpha · km 3.530 – km 3.740 · 200.0 m, limit 250 m")
+	var icon := list.tree().get_root().get_child(0).get_icon(0)
+	assert_object(icon).is_same(IssueList.severity_icon("error"))
+	var centre := icon.get_image().get_pixel(IssueList.ICON_PX / 2, IssueList.ICON_PX / 2)
+	var expected := ChecksSession.severity_colour("error")
+	for channel in 3:
+		assert_float(centre[channel]).is_equal_approx(expected[channel], 1.0 / 255.0)
+
+
+## An accepted issue is grey, sorted last, and shows its note; an open issue with a note shows it too.
+func test_an_accepted_issue_is_grey_last_and_shows_its_note() -> void:
+	var checks := _session()
+	_with_pack(checks)
+	var list := _list(checks)
+	var accepted := ChecksFakes.issue("accepted", DESIGN_A, 1.0, 2.0)
+	accepted["accepted"] = true
+	accepted["note"] = "agreed"
+	var noted := ChecksFakes.issue("noted", DESIGN_B, 5.0, 6.0, "warning")
+	noted["note"] = "look again"
+	_result(checks, [accepted, noted, ChecksFakes.issue("open", DESIGN_B, 9.0, 10.0)])
+	assert_array(_ids(list)).is_equal(["open", "noted", "accepted"])
+	assert_str(list.row_text(2)).ends_with("\nAccepted: agreed")
+	assert_str(list.row_text(1)).ends_with("\nNote: look again")
+	assert_object(list.row_colour(2)).is_equal(IssueList.ACCEPTED_COLOUR)
+
+
+## The filter controls narrow the rows by mode, family, severity and object.
+func test_the_filter_controls_narrow_the_rows() -> void:
+	var checks := _session()
+	_with_pack(checks)
+	var list := _list(checks)
+	_result(checks, [
+		ChecksFakes.issue("a", DESIGN_A, 1.0, 2.0), ChecksFakes.issue("b", DESIGN_B, 1.0, 2.0, "warning"),
+	])
+	var severity := list.filter_controls()[2]
+	for index in severity.item_count:
+		if String(severity.get_item_metadata(index)) == "warning":
+			severity.select(index)
+			severity.item_selected.emit(index)
+	assert_array(_ids(list)).is_equal(["b"])
+	list.set_filter("severity", "")
+	list.set_filter("mode", "heavy_rail")
+	assert_array(_ids(list)).is_equal(["a"])
+	list.set_filter("mode", "")
+	list.set_filter("object", DESIGN_B)
+	assert_array(_ids(list)).is_equal(["b"])
+
+
+# --- header, footer, no pack ---------------------------------------------------------------------------------------------------
+
+## The header names the pack with the first 8 hex of its hash and the revision, and the list says "stale" until the run of the
+## current revision is read.
+func test_the_header_names_the_pack_hash_and_revision_and_stale_clears() -> void:
+	var checks := _session()
+	_with_pack(checks)
+	var list := _list(checks)
+	_result(checks, [], 7, true)
+	assert_str(list.header_text()).is_equal("Example heavy rail (01234567) · revision 7")
+	assert_str(list.state_text()).contains("stale")
+	_result(checks, [], 7, false)
+	assert_str(list.state_text()).not_contains("stale")
+	checks.apply_reply("entity.set_status", {"revision": 8})
+	assert_str(list.state_text()).contains("stale")
+
+
+## Acceptance criterion 5: a pack without `vertical_radius.min` lists it in the footer, never as a pass.
+func test_a_check_the_pack_lacks_is_listed_as_not_checked() -> void:
+	var checks := _session()
+	_with_pack(checks)
+	var list := _list(checks)
+	_result(checks, [], 7, false, [{"check": "vertical_radius.min", "limit": "vertical_radius.min"}])
+	assert_bool(list.footer_toggle().visible).is_true()
+	assert_str(list.footer_toggle().text).contains("Not checked (1)")
+	list.footer_toggle().pressed.emit()
+	assert_str(list.footer_text()).is_equal("Minimum vertical radius: the pack sets no limit")
+	assert_array(list.shown()).is_empty()
+
+
+## With no pack active the list says so, offers the four example packs, says they carry made-up values and that the project's own pack
+## governs; pressing one sends one `rules.set_active` of its hash.
+func test_with_no_pack_the_list_offers_the_four_example_packs() -> void:
+	var checks := _session()
+	var packs: Array[Dictionary] = []
+	for mode: String in ChecksSession.MODES:
+		packs.append({"name": "example " + mode, "modes": [mode], "hash": mode + "-hash", "source": "builtin", "active_for": [], "error": null})
+	packs.append({"name": "own", "modes": ["heavy_rail"], "hash": "own-hash", "source": "project", "active_for": [], "error": null})
+	checks._rule_packs = packs
+	var list := _list(checks)
+	assert_bool(list.no_pack_box().visible).is_true()
+	assert_bool(list.tree().visible).is_false()
+	var text := ""
+	for child: Node in list.no_pack_box().get_children():
+		if child is Label:
+			text += (child as Label).text + "\n"
+	assert_str(text).contains("No rule pack is active")
+	assert_str(text).contains("examples with made-up values")
+	assert_str(text).contains("the project's own rule pack governs")
+	assert_str(list.header_text()).append_failure_message("the header repeats the box").is_empty()
+	var buttons := list.example_buttons()
+	assert_int(buttons.size()).is_equal(4)
+	_replies["rules.list"] = ChecksFakes.envelope("res", {"packs": packs, "active": [{"mode": "heavy_rail", "hash": "heavy_rail-hash", "name": "x"}]})
+	buttons[0].pressed.emit()
+	for frame in 60:
+		if checks.has_active_pack():
+			break
+		await get_tree().process_frame
+	var sets := _sent.filter(func(sent: Dictionary) -> bool: return sent["method"] == "rules.set_active")
+	assert_array(sets.map(func(sent: Dictionary) -> Dictionary: return sent["params"])).is_equal([{"mode": "heavy_rail", "hash": "heavy_rail-hash"}])
+	assert_bool(list.no_pack_box().visible).is_false()
+
+
+## A result older than the project is "stale" whether or not a pack is still active: a pack switched off does not make the last
+## run's issues current.
+func test_an_old_result_is_stale_after_its_pack_is_switched_off() -> void:
+	var checks := _session()
+	var list := _list(checks)
+	_result(checks, [ChecksFakes.issue("e", DESIGN_A, 5.0, 6.0)], 7)
+	checks._known_revision = 8
+	checks.changed.emit()
+	assert_bool(checks.has_active_pack()).is_false()
+	assert_str(list.state_text()).contains("stale")
+	assert_str(list.header_text()).ends_with("· revision 7")
+
+
+# --- notes (contract item 6) ---------------------------------------------------------------------------------------------------
+
+## "Accept…" asks for a note and sends `checks.note`; the row takes the note from the reply and moves last, grey.
+func test_accept_asks_for_a_note_and_the_row_updates_from_the_reply() -> void:
+	var checks := _session()
+	_with_pack(checks)
+	var list := _list(checks)
+	_result(checks, [ChecksFakes.issue("x", DESIGN_A, 1.0, 2.0), ChecksFakes.issue("y", DESIGN_B, 1.0, 2.0)])
+	list.select_row(0)
+	assert_str(list.accept_button().text).is_equal("Accept…")
+	list.accept_button().pressed.emit()
+	assert_bool(list.note_dialog().visible).is_true()
+	list.note_field().text = "kept by agreement"
+	_replies["checks.note"] = ChecksFakes.envelope("res", {"issue_id": "x", "revision": 8, "removed": false})
+	list.note_dialog().get_ok_button().pressed.emit()
+	await await_millis(100)
+	assert_dict(_sent[-1]).is_equal({"method": "checks.note", "params": {"issue_id": "x", "text": "kept by agreement", "accepted": true}})
+	assert_array(_ids(list)).is_equal(["y", "x"])
+	assert_str(list.row_text(1)).ends_with("Accepted: kept by agreement")
+
+
+# --- keys (acceptance criterion 6) -----------------------------------------------------------------------------------------------
+
+func _make_shell() -> UiShell:
+	var host := Control.new()
+	host.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	host.size = Vector2(1600.0, 900.0)
+	add_child(host)
+	auto_free(host)
+	var shell := (load(_SHELL_SCENE) as PackedScene).instantiate() as UiShell
+	host.add_child(shell)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	return shell
+
+
+func _press(keycode: Key, shift := false) -> void:
+	var key := InputEventKey.new()
+	key.keycode = keycode
+	key.physical_keycode = keycode
+	key.pressed = true
+	key.shift_pressed = shift
+	Input.parse_input_event(key)
+	await get_tree().process_frame
+	var release := key.duplicate() as InputEventKey
+	release.pressed = false
+	Input.parse_input_event(release)
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
+## F6 reaches the list's rows; Down moves to the next row, Enter goes to its issue, Esc gives the keys back to the view. The arrows in
+## the list never reach the transport.
+func test_f6_reaches_the_list_and_arrows_enter_and_esc_work_there() -> void:
+	var shell := await _make_shell()
+	var checks := shell.checks()
+	checks.set_auto_run_delay(-1.0)
+	checks.set_request_override(_fake)
+	_with_pack(checks)
+	_result(checks, [ChecksFakes.issue("first", DESIGN_A, 1.0, 2.0), ChecksFakes.issue("second", DESIGN_A, 5.0, 6.0)])
+	checks.go_requested.connect(func(item: Dictionary) -> void: _gone.append(item))
+	shell.show_issue_list(true)
+	await get_tree().process_frame
+	shell.focus_regions().focus(UiShell.REGION_VIEW)
+	await get_tree().process_frame
+	var regions: Array[StringName] = []
+	for step in 6:
+		await _press(KEY_F6)
+		regions.append(shell.focus_regions().current())
+		if regions[-1] == UiShell.REGION_ISSUES:
+			break
+	assert_array(regions).contains([UiShell.REGION_ISSUES])
+	assert_object(get_viewport().gui_get_focus_owner()).is_same(shell.issue_list().tree())
+	await _press(KEY_RIGHT)
+	await _press(KEY_LEFT)
+	assert_str(String(shell.focus_regions().current())).is_equal(String(UiShell.REGION_ISSUES))
+	shell.issue_list().select_row(0)
+	await _press(KEY_DOWN)
+	assert_str(String(shell.issue_list().selected_issue().get("id", ""))).is_equal("second")
+	await _press(KEY_ENTER)
+	assert_array(_gone.map(func(item: Dictionary) -> String: return String(item["id"]))).is_equal(["second"])
+	await _press(KEY_ESCAPE)
+	assert_str(String(shell.focus_regions().current())).is_equal(String(UiShell.REGION_VIEW))
+
+
+## The Checks group's count button opens and closes the list; the list, shown, takes the lower half of the Inspector's column in both
+## styles, and its rows wrap rather than cut their sentence.
+func test_the_count_button_opens_the_list_under_the_inspector() -> void:
+	var shell := await _make_shell()
+	var checks := shell.checks()
+	checks.set_auto_run_delay(-1.0)
+	checks.set_request_override(_fake)
+	_with_pack(checks)
+	var accepted := ChecksFakes.issue("a", DESIGN_A, 1.0, 2.0)
+	accepted["accepted"] = true
+	_result(checks, [ChecksFakes.issue("e", DESIGN_A, 5.0, 6.0), ChecksFakes.issue("w", DESIGN_A, 5.0, 6.0, "warning"), accepted])
+	var group := shell.ribbon().checks_group()
+	assert_dict(group.count_texts()).is_equal({"error": "1", "warning": "1", "info": "0"})
+	assert_bool(shell.is_issue_list_open()).is_false()
+	group.count_button().pressed.emit()
+	await get_tree().process_frame
+	assert_bool(shell.is_issue_list_open()).is_true()
+	var panel := shell.issues_panel().get_global_rect()
+	var inspector := (shell._panels[UiShell.PANEL_INSPECTOR] as Control).get_global_rect()
+	assert_float(panel.position.x).is_equal_approx(inspector.position.x, 0.5)
+	assert_float(panel.position.y).is_greater_equal(inspector.end.y - 0.5)
+	var row := shell.issue_list().tree().get_root().get_child(0)
+	assert_int(row.get_autowrap_mode(0)).is_equal(TextServer.AUTOWRAP_WORD_SMART)
+	shell.apply_preset(&"sandbox")
+	await get_tree().process_frame
+	panel = shell.issues_panel().get_global_rect()
+	inspector = (shell._panels[UiShell.PANEL_INSPECTOR] as Control).get_global_rect()
+	assert_float(panel.position.x).is_equal_approx(inspector.position.x, 0.5)
+	assert_float(panel.size.x).is_equal_approx(inspector.size.x, 0.5)
+	assert_float(panel.position.y).is_greater(inspector.end.y)
+	assert_float(panel.size.y).is_greater(200.0)
+	group.count_button().pressed.emit()
+	await get_tree().process_frame
+	assert_bool(shell.is_issue_list_open()).is_false()

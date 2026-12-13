@@ -6,7 +6,8 @@ Its `data` is `{"derivation": <report or null>, "design": <design>}`, plus `"der
 "rule"}` for a derived parallel track (T-178), plus `"section_regions": [...]` when sections are assigned
 to it (T-179, `docs/data-contracts/sections.md`), `"generated": {"junction", "role"}` for a junction's
 generated leg and `"continues": {"leg", "end"}` for a design that continues from a leg's end (T-187, ADR 0020
-§3), and its `provenance` names the imported alignment it was derived from, as
+§3), and `"line_speed_kmh": <number>` for a design with a line speed (T-190; none is written when it has
+none), and its `provenance` names the imported alignment it was derived from, as
 `{"derived_from": "<alignment id>"}`, or is null for a design made in the app.
 
 The text is canonical: keys are sorted, lock names are sorted, and every float is written with `repr`, the
@@ -407,11 +408,13 @@ def data_text(
     *,
     generated: Generated | None = None,
     continues: Continues | None = None,
+    line_speed_kmh: float | None = None,
 ) -> str:
     """The `data` of an alignment design's row: the design and its derivation report, canonical. A derived
     track (T-178) also holds its `derived` record, and a design with sections its `section_regions` (T-179);
     a design without either holds no such member, so its row is the row it was before T-179. A junction's
-    generated leg holds `generated`, and a design that continues from a leg holds `continues` (T-187)."""
+    generated leg holds `generated`, a design that continues from a leg holds `continues` (T-187), and a
+    design with a line speed holds its `line_speed_kmh` (T-190)."""
     report = None if derivation is None else dict(derivation)
     value: dict[str, Any] = {"derivation": report, "design": design_to_builtin(design)}
     if derived is not None:
@@ -425,11 +428,13 @@ def data_text(
         if continues.flag is not None:
             held["flag"] = continues.flag
         value["continues"] = held
+    if line_speed_kmh is not None:
+        value["line_speed_kmh"] = _number(line_speed_kmh, "the line speed")
     return _canonical(value)
 
 
-_REQUIRED_MEMBERS = frozenset({"derivation", "design"})
-_OPTIONAL_MEMBERS = frozenset({"derived", "section_regions", "generated", "continues"})
+REQUIRED_MEMBERS = frozenset({"derivation", "design"})
+OPTIONAL_MEMBERS = frozenset({"derived", "section_regions", "generated", "continues", "line_speed_kmh"})
 
 
 def _row_value(text: str) -> dict[str, Any]:
@@ -438,10 +443,10 @@ def _row_value(text: str) -> dict[str, Any]:
     except json.JSONDecodeError as exc:
         raise DesignCodecError(f"the design row is not JSON: {exc}") from None
     item = _mapping(value, "the design row")
-    if not _REQUIRED_MEMBERS <= set(item) <= _REQUIRED_MEMBERS | _OPTIONAL_MEMBERS:
+    if not REQUIRED_MEMBERS <= set(item) <= REQUIRED_MEMBERS | OPTIONAL_MEMBERS:
         raise DesignCodecError(
             "the design row must hold exactly 'design' and 'derivation', and may hold 'derived', "
-            "'section_regions', 'generated' and 'continues'"
+            "'section_regions', 'generated', 'continues' and 'line_speed_kmh'"
         )
     if "section_regions" in item and not _list(item["section_regions"], "the section regions"):
         raise DesignCodecError("the design row holds 'section_regions' only when it has a region")
@@ -524,6 +529,14 @@ def derived_from_text(text: str) -> DerivedTrack | None:
     """The derived track's record of a row's `data`, or None for a design that is not derived (T-178)."""
     item = _row_value(text)
     return derived_from_builtin(item["derived"]) if "derived" in item else None
+
+
+def line_speed_from_text(text: str) -> float | None:
+    """The line speed in km/h of a row's `data`, or None for a design without one (T-190)."""
+    item = _row_value(text)
+    if "line_speed_kmh" not in item:
+        return None
+    return _number(item["line_speed_kmh"], "the line speed")
 
 
 def provenance_text(source_alignment_id: str | None) -> str | None:

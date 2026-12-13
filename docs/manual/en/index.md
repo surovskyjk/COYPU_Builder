@@ -43,7 +43,7 @@ COYPU. It does not change those files. Its own project file is `.coypub` (see
 3. [Projects, alignments and the Project Base Point](03-projects-and-alignments.md) — opening `.coypub`,
    `.coypu` and LandXML, coordinate systems, saving
 4. [The window, the cameras and the view modes](04-viewport-and-navigation.md) — ribbon, panels, status bar,
-   Orbit / Wayside / Cab, Realistic / Wireframe / X-ray / Diagnostics, settings
+   Orbit / Wayside / Cab, Realistic / Wireframe / X-ray / Diagnostics, settings (Checks: chapter 16)
 5. [Playing a train run](05-kinematic-playback.md) — the timeline, stops, playback rate, shortcuts
 6. [Terrain, imagery and the ground profile](06-terrain-and-imagery.md) — importing files and online
    sources, layers, attribution, the Profile tab
@@ -64,6 +64,8 @@ COYPU. It does not change those files. Its own project file is `.coypub` (see
     profile, the plan view and its labels, the shared cursor
 16. [Parallel tracks](16-parallel-tracks.md) — adding a derived track, its spacing and widening, the locked
     handles, detaching
+17. [Checks](17-checks.md) — rule packs and the example packs, running the checks, live checks while editing,
+    the issue list, checks in the view and the bands, a design's line speed
 
 ---
 

@@ -775,6 +775,7 @@ func test_the_construct_tab_holds_the_variant_picker_inside_the_limits() -> void
 		await get_tree().process_frame
 		var ribbon := shell.ribbon()
 		assert_array(ribbon.groups_of(Ribbon.TAB_CONSTRUCT)).is_equal([Ribbon.ALIGNMENT_GROUP, Ribbon.VARIANT_GROUP])
+		assert_array(ribbon.groups_of(Ribbon.TAB_REVIEW)).is_equal([Ribbon.CHECKS_GROUP])
 		for preset in [&"engineering", &"sandbox"]:
 			shell.apply_preset(preset)
 			ribbon.set_active_tab(Ribbon.TAB_CONSTRUCT)

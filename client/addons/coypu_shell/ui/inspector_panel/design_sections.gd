@@ -10,6 +10,10 @@ extends VBoxContainer
 ## follows its spec when the schema gives one (`{"type": "text" | "number" | "choice" | "yes_no", "unit", "choices"}`), and otherwise
 ## its stored value: a yes/no value is a check box, a number a number field (its unit read from the key's suffix), anything else
 ## text. A text or number field commits on Enter or when the focus leaves it; a check box or a choice at once.
+##
+## An alignment design also shows its Line speed (T-190): the speed in km/h every check of the design takes, read with `design.get`
+## and set with `design.set_line_speed`, one history entry. An empty field means none: the checks take each curve's speed from the
+## rule pack.
 
 ## Emitted when "Stages…" is pressed: the shell opens the Stages dialog.
 signal stages_requested()
@@ -17,6 +21,9 @@ signal stages_requested()
 signal edit_finished()
 
 const STATUSES := ["existing", "new", "modified", "to_be_removed"]
+const ALIGNMENT_DESIGN_KIND := "alignment_design"
+## The line speed the backend accepts (T-190): above 0, at most this.
+const MAX_LINE_SPEED_KMH := 400.0
 ## The unit a number field shows for a key that ends with the suffix.
 const UNIT_SUFFIXES := {"_mm": "mm", "_m2": "m²", "_m3": "m³", "_m": "m", "_kg": "kg", "_t": "t", "_kn": "kN", "_deg": "°",
 	"_pct": "%"}
@@ -33,6 +40,10 @@ var _stage: OptionButton
 var _stage_error: Label
 var _stages_button: Button
 var _props_box: VBoxContainer
+var _line_speed: NumberField
+var _line_speed_error: Label
+var _line_speed_section: Control
+var _line_speed_value: Variant = null
 ## "set.key" -> {"control": Control, "error": Label, "type": String}
 var _prop_fields := {}
 var _loading := false
@@ -91,6 +102,29 @@ func _ready() -> void:
 	stage_row.add_child(_stages_button)
 	_stage_error = _error_label()
 	_add_section(&"stage", tr("Stage"), stage_row, _stage_error)
+	var speed_row := HBoxContainer.new()
+	speed_row.name = "LineSpeedRow"
+	_line_speed = NumberField.new()
+	_line_speed.name = "LineSpeed"
+	_line_speed.minimum = 0.0
+	_line_speed.minimum_exclusive = true
+	_line_speed.maximum = MAX_LINE_SPEED_KMH
+	_line_speed.arrow_step = 10.0
+	_line_speed.focus_mode = Control.FOCUS_ALL
+	_line_speed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_line_speed.placeholder_text = tr("None")
+	_line_speed.tooltip_text = tr("The speed every check of this design takes. Empty: each curve's speed comes from the rule pack.")
+	_line_speed.text_submitted.connect(func(_text: String) -> void: _commit_line_speed())
+	_line_speed.focus_exited.connect(_commit_line_speed)
+	speed_row.add_child(_line_speed)
+	var speed_unit := Label.new()
+	speed_unit.name = "Unit"
+	speed_unit.text = tr("km/h")
+	speed_row.add_child(speed_unit)
+	_line_speed_error = _error_label()
+	_add_section(&"line_speed", tr("Line speed"), speed_row, _line_speed_error)
+	_line_speed_section = get_node("Section_line_speed")
+	_line_speed_section.visible = false
 	var heading := Label.new()
 	heading.name = "PropertiesHeading"
 	heading.text = tr("Properties")
@@ -135,6 +169,19 @@ func stages_button() -> Button:
 
 func status_error() -> Label:
 	return _status_error
+
+
+func line_speed_field() -> NumberField:
+	return _line_speed
+
+
+func line_speed_error() -> Label:
+	return _line_speed_error
+
+
+## Whether the Line speed section shows: for an alignment design only.
+func shows_line_speed() -> bool:
+	return _line_speed_section.visible
 
 
 func stage_error() -> Label:
@@ -195,6 +242,13 @@ func reload() -> void:
 	var listed := await Session.design_request("stage.list", {})
 	if generation != _generation:
 		return
+	_line_speed_value = null
+	if kind == ALIGNMENT_DESIGN_KIND:
+		var design := await Session.design_request("design.get", {"design_id": object_id})
+		if generation != _generation:
+			return
+		if design.type == "res":
+			_line_speed_value = design.result.get("line_speed_kmh")
 	_loading = false
 	_object = got.result
 	_schema = schema.result if schema.type == "res" else {}
@@ -250,7 +304,45 @@ func _show_columns() -> void:
 	_stage.add_item(tr("No stage"))
 	_stage.set_item_metadata(_stage.item_count - 1, null)
 	_stage.select(_stage_index(_object.get("stage_id")))
+	_line_speed_section.visible = has and String(_object.get("kind", "")) == ALIGNMENT_DESIGN_KIND
+	_line_speed.editable = _pending == 0
+	_put_line_speed()
 	_draw_props()
+
+
+func _put_line_speed() -> void:
+	if _line_speed_value is float or _line_speed_value is int:
+		_line_speed.set_value(float(_line_speed_value))
+	else:
+		_line_speed.text = ""
+
+
+## Sends the typed line speed (`design.set_line_speed`), unless it equals the stored one; an empty field clears it. A value the backend
+## would refuse is refused here with the same bounds, and the stored value comes back.
+func _commit_line_speed() -> void:
+	edit_finished.emit()
+	if _object.is_empty() or not _line_speed_section.visible:
+		return
+	var text := _line_speed.text.strip_edges()
+	var value: Variant = null
+	if not text.is_empty():
+		if not _line_speed.is_valid():
+			_put_line_speed()
+			_show_error(_line_speed_error, tr("Type a speed above 0 and at most %s km/h, or leave the field empty for none.") % Fmt.number(MAX_LINE_SPEED_KMH, -1))
+			return
+		value = _line_speed.value()
+	var stored: Variant = _line_speed_value
+	if (value == null and stored == null) or (value != null and stored != null and float(stored) == float(value)):
+		_line_speed_error.visible = false
+		return
+	_line_speed_error.visible = false
+	var object_id := _object_id
+	var envelope := await _send("design.set_line_speed", {"design_id": _object_id, "line_speed_kmh": value}, _line_speed_error)
+	if object_id != _object_id:
+		return
+	if envelope.type == "res":
+		_line_speed_value = envelope.result.get("line_speed_kmh")
+	_put_line_speed()
 
 
 func _stage_index(stage_id: Variant) -> int:

@@ -344,6 +344,7 @@ def _store(project: ProjectState, row: DesignRow, stored: StoredDesign) -> str:
         section_regions=stored.section_regions,
         generated=stored.generated,
         continues=stored.continues,
+        line_speed_kmh=stored.line_speed_kmh,
     )
     project.decoded_designs[row.id] = entry
     return entry.key
@@ -361,13 +362,15 @@ def store_entry(
     derived: Any = _KEEP,
     continues: Any = _KEEP,
     regions: Any = _KEEP,
+    line_speed_kmh: Any = _KEEP,
 ) -> str:
     """Store a new design for an existing design row, keeping its derivation, its lineage and its records (a
-    derived track's, a generated leg's and a continuation's, T-187, and its section regions, T-179) unless
-    given. Returns its content key."""
+    derived track's, a generated leg's and a continuation's, T-187, its section regions, T-179, and its line
+    speed, T-190) unless given. Returns its content key."""
     derived = entry.derived if derived is _KEEP else derived
     continues = entry.continues if continues is _KEEP else continues
     regions = entry.section_regions if regions is _KEEP else regions
+    speed = entry.line_speed_kmh if line_speed_kmh is _KEEP else line_speed_kmh
     stored = StoredDesign(
         design,
         entry.source_alignment_id,
@@ -379,9 +382,16 @@ def store_entry(
         regions,
         entry.generated,
         continues,
+        speed,
     )
     data = design_codec.data_text(
-        design, entry.derivation, derived, regions, generated=entry.generated, continues=continues
+        design,
+        entry.derivation,
+        derived,
+        regions,
+        generated=entry.generated,
+        continues=continues,
+        line_speed_kmh=speed,
     )
     return _store(project, replace(entry.row, data=data, status=status), stored)
 
@@ -902,4 +912,42 @@ def _design_detach(session: Session, project: ProjectState, req: wire.DesignDeta
     entry = derived_entry_of(project, req.design_id)
     _store_derived(project, entry, entry.design, None, entry.status)
     reply = wire.DesignDetachResult(design_id=req.design_id, revision=project.revision)
+    return msgspec.to_builtins(reply), frozenset({(ENTITY, req.design_id)})
+
+
+# --- the line speed (T-190) -------------------------------------------------------------------------------
+
+MAX_LINE_SPEED_KMH = 400.0
+LINE_SPEED_REFUSED_KEY = "design.line_speed_refused"
+
+
+def _line_speed_of(value: float | None) -> float | None:
+    """The line speed to store, or None to clear it. Refused, with its key, at or below 0, above the most a
+    design may carry, or when it is not a finite number."""
+    if value is None:
+        return None
+    if not math.isfinite(value) or value <= 0.0 or value > MAX_LINE_SPEED_KMH:
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS,
+            f"a line speed must be above 0 and at most {MAX_LINE_SPEED_KMH:g} km/h, got {value:g}",
+            key=LINE_SPEED_REFUSED_KEY,
+            args={"value": value if math.isfinite(value) else str(value), "max": MAX_LINE_SPEED_KMH},
+        )
+    return float(value)
+
+
+@command("design.set_line_speed", wire.DesignSetLineSpeedParams, lambda req: "Set the line speed")
+def _design_set_line_speed(
+    session: Session, project: ProjectState, req: wire.DesignSetLineSpeedParams
+) -> CommandOutcome:
+    """A design's line speed set or cleared: the design's row keeps it beside the design, so its geometry and
+    its content key do not change. The checks read it as the speed of the design (ADR 0021 §5)."""
+    entry = entry_of(project, req.design_id)
+    speed = _line_speed_of(req.line_speed_kmh)
+    reply = wire.DesignSetLineSpeedResult(
+        design_id=req.design_id, revision=project.revision, line_speed_kmh=speed
+    )
+    if speed == entry.line_speed_kmh:
+        return msgspec.to_builtins(reply), frozenset()
+    store_entry(project, entry, entry.design, entry.status, line_speed_kmh=speed)
     return msgspec.to_builtins(reply), frozenset({(ENTITY, req.design_id)})

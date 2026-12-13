@@ -13,7 +13,9 @@ const REALISTIC := &"realistic"
 const WIREFRAME := &"wireframe"
 const XRAY := &"xray"
 const DIAGNOSTICS := &"diagnostics"
-const MODES: Array[StringName] = [REALISTIC, WIREFRAME, XRAY, DIAGNOSTICS]
+## The checks' view (T-190): the scene dimmed under the issues' marks, which the checks' overlay draws.
+const CHECKS := &"checks"
+const MODES: Array[StringName] = [REALISTIC, WIREFRAME, XRAY, DIAGNOSTICS, CHECKS]
 
 const CURVATURE := &"curvature"
 const CANT := &"cant"

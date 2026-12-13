@@ -203,7 +203,8 @@ class StoredDesign:
     derivation report (the row's `data`), the imported alignment it was derived from (its `provenance`), and
     the row's `variant_id`, `lineage` and `status`. The row itself is a `DesignRow` of
     `ProjectDocument.design`; this is its decoded view (`stored_design`, `alignment_design_row`). A derived
-    parallel track (T-178) also holds its `derived` record, which names its reference by lineage."""
+    parallel track (T-178) also holds its `derived` record, which names its reference by lineage. A design
+    with a line speed (T-190) holds it in km/h."""
 
     design: AlignmentDesign
     source_alignment_id: str | None = None
@@ -216,6 +217,7 @@ class StoredDesign:
     # A junction's generated leg, and a design that continues from a leg's end (T-187, ADR 0020 §3)
     generated: design_codec.Generated | None = None
     continues: design_codec.Continues | None = None
+    line_speed_kmh: float | None = None
 
 
 @dataclass(frozen=True)
@@ -747,6 +749,7 @@ def alignment_design_row(design_id: str, stored: StoredDesign) -> DesignRow:
             stored.section_regions,
             generated=stored.generated,
             continues=stored.continues,
+            line_speed_kmh=stored.line_speed_kmh,
         ),
         variant_id=stored.variant_id,
         lineage=stored.lineage,
@@ -774,6 +777,7 @@ def stored_design(row: DesignRow) -> StoredDesign:
         section_regions=design_codec.regions_from_text(row.data),
         generated=design_codec.generated_from_text(row.data),
         continues=design_codec.continues_from_text(row.data),
+        line_speed_kmh=design_codec.line_speed_from_text(row.data),
     )
 
 
