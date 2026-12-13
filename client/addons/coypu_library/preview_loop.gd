@@ -7,7 +7,8 @@ extends RefCounted
 ## a newer one superseded is answered `superseded` without work.
 ##
 ## The sequence numbers rise across every loop of the client: the backend coalesces the previews of a connection by the newest number
-## it has seen, so a tool started after another must not count from 1 again.
+## it has seen, so a tool started after another must not count from 1 again. Each is `max(previous + 1, Time.get_ticks_usec())`,
+## T-175's rule (T-198), so a client started again after another still counts above it.
 ##
 ## [param request] is `(method, params) -> IpcEnvelope` (a coroutine); [param on_reply] is `(seq, envelope) -> void`, called once for
 ## each reply drawn, a refusal included, so the tool can show its sentence.
@@ -120,7 +121,7 @@ func _send() -> void:
 	_flights += 1
 	_max_flights = maxi(_max_flights, _flights)
 	_dirty = false
-	_last_seq += 1
+	_last_seq = maxi(_last_seq + 1, Time.get_ticks_usec())
 	_sent_seq = _last_seq
 	_previews_sent += 1
 	var seq := _sent_seq

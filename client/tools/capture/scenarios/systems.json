@@ -1,0 +1,15 @@
+{
+  "project": "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu",
+  "resolution": [1280, 720],
+  "ready_timeout_s": 300,
+  "imports": [],
+  "shots": [
+    {"name": "systems_overview_engineering_model", "camera": "orbit", "time_s": 900.0, "settle_frames": 60, "ui": "visible", "preset": "engineering", "ribbon_tab": "model"}
+  ],
+  "systems": {
+    "presets": ["engineering", "sandbox"],
+    "catenary_half_length_m": 250.0,
+    "platform_half_length_m": 100.0,
+    "cant_mm": 100.0
+  }
+}

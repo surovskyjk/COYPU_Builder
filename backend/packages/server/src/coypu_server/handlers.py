@@ -315,6 +315,7 @@ from coypu_protocol.messages import (
     PropSetDTO,
     PropsSchemaResult,
     ProviderOriginDTO,
+    RuleSpecDTO,
     RunGetParams,
     RunGetResult,
     RunListResult,
@@ -385,6 +386,7 @@ from coypu_server import (
     placement_views,
     rule_checks,
     rule_generators,
+    rule_meshes,
     steps,
     structure_commands,  # noqa: F401  (registers the structure commands, T-195)
     structure_views,
@@ -6474,6 +6476,8 @@ async def handle_generator_preview(session: Session, params: dict[str, Any] | No
     async with cache.preview_lock:
         if cache.generator_seq != req.seq:
             return msgspec.to_builtins(GeneratorPreviewResult(seq=req.seq, superseded=True)), {}
+        if isinstance(req.spec, RuleSpecDTO):
+            return await _offload(session, rule_generators.preview_work, project, req)
         return await _offload(session, placement_views.generator_preview_work, project, req, heights)
 
 
@@ -6609,6 +6613,7 @@ DISPATCH: dict[str, Handler] = {
     "object.mesh": placement_views.handle_object_mesh,
     "object.instances": placement_views.handle_object_instances,
     "rule.list": rule_generators.handle_rule_list,
+    "generator.mesh": rule_meshes.handle_generator_mesh,
     "rules.list": rule_checks.handle_rules_list,
     "rules.import": _command_handler("rules.import"),
     "rules.set_active": _command_handler("rules.set_active"),

@@ -1,0 +1,257 @@
+class_name SystemsText
+extends RefCounted
+## The words of the Systems addon (T-198, ADR 0019): the rule kinds, the modes, the limits a rule reads, and the sentence of each key the
+## backend sends for a rule (a refusal, a generator's flag, a place it could not fill). A sentence is the client's own translatable
+## template of the key, filled with the key's arguments through [Fmt]; a key the client does not know shows the backend's English. No
+## English is ever parsed.
+
+const CATENARY := "catenary"
+const PLATFORM := "platform"
+const TROLLEYBUS := "trolleybus"
+const SIGNALS := "signals"
+const CROSSING := "crossing"
+## The rule kinds, in the order the Systems group shows them.
+const KINDS: Array[String] = [CATENARY, PLATFORM, TROLLEYBUS, SIGNALS, CROSSING]
+const RAIL_MODES: Array[String] = ["heavy_rail", "light_rail_tram"]
+const ROAD_MODES: Array[String] = ["trolleybus", "road_service"]
+## The arguments that are lengths in metres.
+const LENGTH_ARGS: Array[String] = ["length", "limit", "span"]
+## The arguments that are stations, shown in km as the Inspector shows a station.
+const STATION_ARGS: Array[String] = ["station", "start", "end"]
+
+
+static func kind_title(kind: String) -> String:
+	match kind:
+		CATENARY:
+			return TranslationServer.translate("Catenary")
+		PLATFORM:
+			return TranslationServer.translate("Platform")
+		TROLLEYBUS:
+			return TranslationServer.translate("Trolleybus wires")
+		SIGNALS:
+			return TranslationServer.translate("Signals")
+		CROSSING:
+			return TranslationServer.translate("Level crossing")
+	return kind.capitalize()
+
+
+## What a kind's button or menu item does, for its tooltip.
+static func kind_tip(kind: String) -> String:
+	match kind:
+		CATENARY:
+			return TranslationServer.translate("Masts and contact wire along a track range, spaced by the rule pack's span limits.")
+		PLATFORM:
+			return TranslationServer.translate("A platform along a track range, its edge at the rule pack's offset and height in the canted track plane.")
+		TROLLEYBUS:
+			return TranslationServer.translate("Poles and a pair of trolleybus wires along a road range.")
+		SIGNALS:
+			return TranslationServer.translate("Signals at the approach distances of the rule pack.")
+		CROSSING:
+			return TranslationServer.translate("A level crossing where a road crosses a track: the deck and a barrier on each side.")
+	return ""
+
+
+## Why a kind's button is disabled: every rule of the kind says `available: false`, or there is no rule of the kind.
+static func unavailable_reason(kind: String, has_rules: bool) -> String:
+	if not has_rules:
+		return TranslationServer.translate("No rule of this kind is in the project or the examples.")
+	if kind == SIGNALS:
+		return TranslationServer.translate("Not available yet: signals are listed but this version does not place them.")
+	return TranslationServer.translate("Not available yet: this version does not place this kind.")
+
+
+static func mode_title(mode: String) -> String:
+	match mode:
+		"heavy_rail":
+			return TranslationServer.translate("Heavy rail")
+		"light_rail_tram":
+			return TranslationServer.translate("Tram")
+		"trolleybus":
+			return TranslationServer.translate("Trolleybus")
+		"road_service":
+			return TranslationServer.translate("Service road")
+	return mode.capitalize()
+
+
+static func source_title(source: String) -> String:
+	return TranslationServer.translate("Built-in example") if source == "builtin" else TranslationServer.translate("The project's own")
+
+
+static func limit_title(name: String) -> String:
+	match name:
+		"catenary.stagger_m":
+			return TranslationServer.translate("Stagger")
+		"catenary.max_offset_m":
+			return TranslationServer.translate("Largest wire offset")
+		"catenary.max_span_m":
+			return TranslationServer.translate("Longest span")
+		"catenary.min_span_m":
+			return TranslationServer.translate("Shortest span")
+		"platform.edge_offset_m":
+			return TranslationServer.translate("Platform edge offset")
+		"platform.height_above_rail_m":
+			return TranslationServer.translate("Platform height above rail")
+		"signals.approach_distance_m":
+			return TranslationServer.translate("Signal approach distance")
+		"crossing.barrier_distance_m":
+			return TranslationServer.translate("Barrier distance")
+	return name
+
+
+static func parameter_title(name: String) -> String:
+	match name:
+		"mast_offset":
+			return TranslationServer.translate("Mast offset")
+		"contact_height":
+			return TranslationServer.translate("Contact wire height")
+		"width":
+			return TranslationServer.translate("Width")
+		"wire_spacing_m":
+			return TranslationServer.translate("Wire spacing")
+		"pole_offset":
+			return TranslationServer.translate("Pole offset")
+		"offset":
+			return TranslationServer.translate("Offset")
+		"road_width":
+			return TranslationServer.translate("Road width")
+		"barrier_offset":
+			return TranslationServer.translate("Barrier offset")
+	return name.capitalize()
+
+
+## The template of a rule key, with `{name}` for each argument; "" for a key the client does not know.
+static func template_of(key: String) -> String:
+	match key:
+		"rule.limit_missing":
+			return TranslationServer.translate("The active rule pack of {mode} lacks the limit “{name}”, which the rule reads. Make a pack with it active.")
+		"rule.limits_inconsistent":
+			return TranslationServer.translate("The rule pack's limits contradict each other: the wire offset must exceed the stagger, and the shortest span must not exceed the longest.")
+		"rule.range_too_short":
+			return TranslationServer.translate("The range is {length} long, shorter than the shortest span of {limit}.")
+		"rule.span_below_min":
+			return TranslationServer.translate("A curve in the range allows no span as long as the shortest span.")
+		"rule.station_range":
+			return TranslationServer.translate("The range must lie on its track, its start before its end.")
+		"rule.mode":
+			return TranslationServer.translate("This design's mode does not suit the rule.")
+		"rule.inputs":
+			return TranslationServer.translate("The inputs are incomplete: name a track range, a side, and for a crossing its road, one range per track.")
+		"rule.no_intersection":
+			return TranslationServer.translate("The road does not cross the track within the range, or runs along it.")
+		"rule.not_available":
+			return TranslationServer.translate("This kind of rule is not available yet.")
+		"rule.track_missing":
+			return TranslationServer.translate("A design the rule reads is missing.")
+		"rule.unknown_rule":
+			return TranslationServer.translate("The rule is not in the project or the examples.")
+		"rule.parameter":
+			return TranslationServer.translate("The value of {parameter} must be a number of at least 0.")
+		"rule.refused":
+			return TranslationServer.translate("The rule refused its inputs when it ran again.")
+		"rule.signal_before_start":
+			return TranslationServer.translate("Signal not placed: it would stand at {station}, before the start of {design} ({start}–{end}).")
+		"placement.alignment_missing":
+			return TranslationServer.translate("A design the rule reads was deleted: its objects are kept and not drawn.")
+	return ""
+
+
+## The sentence of `key` with `args`: the client's template filled with the arguments as the user reads them (a length in metres, a
+## station in km, a mode, a limit and a design by their names, the design's from `designs` (`alignment_id`, `name`) when it is there),
+## or `fallback` (the backend's English) for a key the client does not know.
+static func sentence(key: String, args: Dictionary, fallback: String = "", designs: Array = []) -> String:
+	var template := template_of(key)
+	if template.is_empty():
+		return fallback if not fallback.is_empty() else key
+	var shown := {}
+	for name: Variant in args.keys():
+		var value: Variant = args[name]
+		match String(name):
+			"mode":
+				shown[name] = mode_title(String(value))
+			"name":
+				shown[name] = limit_title(String(value))
+			"parameter":
+				shown[name] = parameter_title(String(value))
+			"design":
+				shown[name] = design_title(String(value), designs)
+			_:
+				if LENGTH_ARGS.has(String(name)) and (value is float or value is int):
+					shown[name] = Fmt.length_m(float(value))
+				elif STATION_ARGS.has(String(name)) and (value is float or value is int):
+					shown[name] = Fmt.station(float(value))
+				else:
+					shown[name] = value
+	return Messages.fill(template, shown)
+
+
+## The sentence of a refusal `error` (an envelope's `error`): from its key and arguments, else its English.
+static func refusal(error: Dictionary) -> String:
+	var args: Dictionary = error.get("args", {}) if error.get("args") is Dictionary else {}
+	return sentence(String(error.get("key", "")), args, String(error.get("message", "")))
+
+
+## The name of design `design_id` in `designs` (`alignment_id`, `name`), else the id.
+static func design_title(design_id: String, designs: Array = []) -> String:
+	for design: Variant in designs:
+		if design is Dictionary and String((design as Dictionary).get("alignment_id", "")) == design_id:
+			var title := String((design as Dictionary).get("name", ""))
+			return title if not title.is_empty() else design_id
+	return design_id
+
+
+## A place a rule could not fill, as the Inspector lists it: what it is, then why. `designs` names the designs the reason mentions.
+static func not_placed_sentence(item: Dictionary, designs: Array = []) -> String:
+	var args: Dictionary = item.get("args", {}) if item.get("args") is Dictionary else {}
+	var slot := String(item.get("slot", ""))
+	var what := slot_title(slot)
+	var key := String(item.get("key", ""))
+	if key == "rule.station_range" and args.has("station"):
+		return TranslationServer.translate("%s: its station, %s, lies off the design it stands on.") % [what, Fmt.station(float(args["station"]))]
+	if key == "rule.signal_before_start":
+		# Its sentence names what was not placed.
+		return sentence(key, args, String(item.get("message", "")), designs)
+	return TranslationServer.translate("%s: %s") % [what, sentence(key, args, String(item.get("message", "")), designs)]
+
+
+## The name of a slot key's role, as the user reads it: "barrier before the crossing", "mast 4", ….
+static func slot_title(slot: String) -> String:
+	var role := slot.get_slice("@", 0)
+	var rest := slot.get_slice("@", 1)
+	var tail := rest.get_slice(":", 1) if rest.contains(":") else ""
+	match role:
+		"mast":
+			return TranslationServer.translate("Mast %s") % tail
+		"pole":
+			return TranslationServer.translate("Pole %s") % tail
+		"wire":
+			return TranslationServer.translate("Wire %s") % tail
+		"platform":
+			return TranslationServer.translate("Platform")
+		"deck":
+			return TranslationServer.translate("Crossing deck")
+		"barrier":
+			return TranslationServer.translate("Barrier before the crossing") if tail == "before" else TranslationServer.translate("Barrier after the crossing")
+		"signal":
+			return TranslationServer.translate("Signal")
+	return slot
+
+
+## The SHA-256 of the rule an `object.list` generator runs: its spec's rule, which the backend stores as the hash, else its `ref`.
+static func rule_sha(generator: Dictionary) -> String:
+	var spec: Dictionary = generator.get("spec", {}) if generator.get("spec") is Dictionary else {}
+	return String(spec.get("rule", generator.get("ref", "")))
+
+
+## Whether `generator` (an `object.list` generator) runs a rule.
+static func is_rule_generator(generator: Dictionary) -> bool:
+	var spec: Dictionary = generator.get("spec", {}) if generator.get("spec") is Dictionary else {}
+	return String(spec.get("kind", "")) == "rule"
+
+
+## The design a slot stands on: a barrier on its crossing's road, any other slot on the design its key names.
+static func slot_design(slot: String) -> String:
+	var role := slot.get_slice("@", 0)
+	var rest := slot.get_slice("@", 1).get_slice(":", 0)
+	if rest.contains("+"):
+		return rest.get_slice("+", 1) if role == "barrier" else rest.get_slice("+", 0)
+	return rest

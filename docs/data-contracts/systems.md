@@ -203,6 +203,26 @@ A rerun that the rule refuses (the new pack lacks a limit, a range is now too sh
 flags the generator with the refusal's key; the next run that succeeds clears the flag. Deleting a design
 flags the generator `placement.alignment_missing`.
 
+### Previews and swept meshes (T-198)
+
+`generator.preview {kind: "rule", ref, spec: {kind: "rule", rule, inputs}, parameters, seq}` is the ghost of a
+rule generator: the run `generator.create` would make for the same inputs, prepared the same way so a refusal
+carries the same key, and nothing written. Its result is that of a placement preview, the instances grouped by
+mesh key with their slots in slot order, plus `not_placed` (`NotPlacedDTO(slot, key, message, args)`), the
+places the run could not fill. A barrier off the road's end carries `args.station`. The client keeps at most
+one preview in flight and sends `seq = max(previous + 1, Time.get_ticks_usec())`.
+
+`generator.mesh {id}` returns the swept meshes of a generator whose rule sweeps a section; today only a
+platform rule does. Each generated `platform_section` is one chunk,
+`SweptMeshChunkDTO(chunk_index, tile_origin, vertex_count, index_count, object_id, slot)`, with the blobs
+`vertices_<i>`, `normals_<i>`, `uvs_<i>`, `indices_<i>` and `material_<i>` laid out as `junction.mesh`'s,
+tile-local. The result is `GeneratorMeshResult(generator_id, revision, materials, chunks)`, where a triangle's
+`material_<i>` value indexes `materials`. The section's extrusion profile is carried along `platform.edge`,
+in the canted track plane, at the track mesh's stations within the range and at both ends; a section on the
+right is mirrored, and its profile reversed so its faces still point out. Any other generator is refused
+with `generator.no_swept_mesh`. The object keeps its straight instance in `object.instances` for picking and
+the Inspector; the client draws the swept chunk in its place and leaves the instance out of its MultiMesh.
+
 `catalogue.import` takes a layout rule too (its schema line names `coypu/layout/`): it is kept in the
 project's definitions by its hash, kind `layout`, and listed by `rule.list {mode?, kind?}`, not by
 `catalogue.list`. `rule.list` sends the project's rules first, then the built-in ones.

@@ -62,7 +62,7 @@ const LUMA_STD_MIN := 0.005
 const LUMA_MEAN_MIN := 0.05
 const LUMA_MEAN_MAX := 0.95
 
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "library_placement", "structures"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "library_placement", "structures", "systems"]
 ## The keys of a `round_trip` block (T-145 B).
 const _ROUND_TRIP_KEYS: Array[String] = ["reopen_before"]
 const _SHOT_KEYS: Array[String] = [
@@ -124,6 +124,9 @@ var library_placement: Dictionary = {}
 
 ## T-195: a structure placed with the Structure tool (see [method _read_structures]); empty when the file has none.
 var structures: Dictionary = {}
+
+## T-198: the systems by rule pictures (see [method _read_systems]); empty when the file has none.
+var systems: Dictionary = {}
 
 var _errors := PackedStringArray()
 
@@ -274,6 +277,10 @@ func has_library_placement() -> bool:
 
 func has_structures() -> bool:
 	return not structures.is_empty()
+
+
+func has_systems() -> bool:
+	return not systems.is_empty()
 
 
 ## Checks that depend on what the project turned out to contain. Returns the new errors (also appended to
@@ -429,6 +436,12 @@ func _read(root: Dictionary) -> void:
 			_read_library_placement(root["library_placement"] as Dictionary)
 		else:
 			_errors.append("library_placement must be an object")
+
+	if root.has("systems"):
+		if root["systems"] is Dictionary:
+			_read_systems(root["systems"] as Dictionary)
+		else:
+			_errors.append("systems must be an object")
 
 	if root.has("round_trip"):
 		_read_round_trip(root["round_trip"])
@@ -918,6 +931,8 @@ const _LIBRARY_PLACEMENT_KEYS: Array[String] = ["presets", "array_half_length_m"
 const MODEL_EXTENSIONS: Array[String] = ["gltf", "glb", "obj", "ifc"]
 ## The keys of a `structures` block (T-195).
 const _STRUCTURES_KEYS: Array[String] = ["presets", "family", "range_m", "distance_m", "fallback_offset_m", "terrain_opacity"]
+## The keys of a `systems` block (T-198).
+const _SYSTEMS_KEYS: Array[String] = ["presets", "catenary_half_length_m", "platform_half_length_m", "cant_mm"]
 
 
 ## T-170 B2: a shot's `runs` block (Compute runs, driven before the shot) and its `run_picker` ("open" opens the run picker for the
@@ -1024,6 +1039,39 @@ func _read_alignment_drag(raw: Dictionary) -> void:
 		elif normal != null:
 			block["normal_s"] = normal
 	alignment_drag = block
+
+
+## T-198: `{presets, catenary_half_length_m, platform_half_length_m, cant_mm}`. A catenary picked with two clicks either side of the
+## sharpest curve (its dialog, its ghost, the committed masts and wires), a platform on that curve with the given cant (drawn swept), the
+## Inspector of a mast with a pack lacking the stagger active (its flag), and the ribbon's Systems group in each preset.
+func _read_systems(raw: Dictionary) -> void:
+	_reject_unknown_keys("systems", raw, _SYSTEMS_KEYS)
+	var block := {"presets": PRESETS.duplicate(), "catenary_half_length_m": 250.0, "platform_half_length_m": 100.0, "cant_mm": 100.0}
+	if raw.has("presets"):
+		var presets: Array[String] = []
+		if raw["presets"] is Array and not (raw["presets"] as Array).is_empty():
+			for preset: Variant in raw["presets"]:
+				if preset is String and PRESETS.has(preset):
+					presets.append(preset)
+				else:
+					_errors.append("systems: presets must name %s, got %s" % [", ".join(PRESETS), JSON.stringify(preset)])
+		else:
+			_errors.append("systems: presets must be a non-empty array")
+		block["presets"] = presets
+	for key: String in ["catenary_half_length_m", "platform_half_length_m"]:
+		if raw.has(key):
+			var value: Variant = _number("systems: " + key, raw[key])
+			if value != null and value <= 0.0:
+				_errors.append("systems: %s must be positive, got %s" % [key, str(raw[key])])
+			elif value != null:
+				block[key] = value
+	if raw.has("cant_mm"):
+		var cant: Variant = _number("systems: cant_mm", raw["cant_mm"])
+		if cant != null and cant < 0.0:
+			_errors.append("systems: cant_mm must not be negative, got %s" % str(raw["cant_mm"]))
+		elif cant != null:
+			block["cant_mm"] = cant
+	systems = block
 
 
 ## T-193: the library and placement pictures. On the derived design's sharpest curve, in the first preset: the library panel, the

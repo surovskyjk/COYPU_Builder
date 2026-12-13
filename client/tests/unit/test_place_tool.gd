@@ -36,7 +36,9 @@ func _fake(method: String, params: Dictionary) -> IpcEnvelope:
 	if method == "object.place":
 		return _reply({"object_id": "object-1", "guid": "g", "revision": 7, "mesh_keys": ["k1"]})
 	var seq := int(params.get("seq", 0))
-	if seq == _superseded_for:
+	# The first preview at or above the mark is superseded: a sequence number follows the clock (T-198), so it is not known before.
+	if _superseded_for >= 0 and seq >= _superseded_for:
+		_superseded_for = -1
 		return _reply({"seq": seq, "superseded": true})
 	var pointer: Dictionary = params["pointer"]
 	var placement := {"kind": "lrs", "alignment_id": "track-1", "s": float(pointer["e"]), "y": 2.5, "z": 0.0,
@@ -127,7 +129,7 @@ func test_a_superseded_or_stale_reply_is_not_drawn() -> void:
 	tool.set_pointer(1.0, 0.0, 0.0)
 	await _wait(0.12)
 	assert_int(_drawn.size()).is_equal(0)
-	var next := _superseded_for + 10
+	var next := PlacementPreviewLoop._last_seq + 10
 	tool.loop().receive_reply(next + 1, _reply({"seq": next + 1, "placement": {"kind": "world", "e": 5.0, "n": 0.0, "h": 0.0}}))
 	tool.loop().receive_reply(next, _reply({"seq": next, "placement": {"kind": "world", "e": 4.0, "n": 0.0, "h": 0.0}}))
 	assert_int(_drawn.size()).is_equal(1)

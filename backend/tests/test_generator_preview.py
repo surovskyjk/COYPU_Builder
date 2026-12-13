@@ -7,16 +7,20 @@ from __future__ import annotations
 
 import math
 
+import msgspec
 import numpy as np
 import pytest
 
 from coypu_design.placement.errors import GENERATOR_KIND
 from coypu_design.placement.snap import Track
+from coypu_design.systems.layout import LIMIT_MISSING, SIGNAL_BEFORE_START, STATION_RANGE
 from coypu_kernel.lrs import frames
 from coypu_protocol.messages import ErrorCode
 from coypu_server import placement_scene
+from fixtures.synthetic.junctions import place
 from fixtures.synthetic.placement import bend_session, call, ok, refused, rows_of
-from fixtures.synthetic.systems import rule_params
+from fixtures.synthetic.systems import activate, design, new_project, objects, rule_params
+from test_network_derived import TURNOUT
 
 TABLE = [{"radius_min_m": 0.0, "spacing_m": 45.0}, {"radius_min_m": 2000.0, "spacing_m": 60.0}]
 
@@ -133,15 +137,91 @@ async def test_a_generator_preview_is_refused_as_the_create_is():
     assert error.code == ErrorCode.NOT_FOUND
 
 
-async def test_a_rule_generator_preview_is_refused_with_its_key_and_writes_nothing():
-    """Integration 7: `generator.preview` shows an array or a scatter (T-193). A rule generator's spec (T-197)
-    is refused with `placement.generator_kind`, not an internal error, and nothing is written."""
+async def test_a_rule_preview_is_exactly_what_the_create_makes():
+    """T-198: `generator.preview` runs a rule spec as `generator.create` does. Every slot's transforms of the
+    preview equal `object.instances` of the objects the create made, bit for bit, masts and wires alike."""
     session, design_id = await bend_session()
+    await activate(session, "heavy_rail")
+    params = rule_params("example_catenary", [(design_id, 100.0, 1400.0)])
+    await _preview_then_create(session, "rule", "", params["spec"])
+
+
+async def test_a_rule_preview_writes_nothing_and_names_what_it_could_not_place():
+    """A crossing whose barrier would fall off the road: the preview names the slot in `not_placed`, exactly
+    as the create's reply does, and nothing is written."""
+    session = await new_project()
+    rail = await design(session, "Rail", [(0.0, 0.0, None), (600.0, 0.0, None)], "heavy_rail")
+    road = await design(session, "Road", [(300.0, -3.0, None), (300.0, 200.0, None)], "road_service")
+    await activate(session, "heavy_rail")
+    params = rule_params("example_crossing", [(rail, 0.0, 600.0)], road=road)
+    revision, rows = session.project.revision, dict(session.project.design)
+    preview = await ok(session, "generator.preview", {**params, "seq": 1})
+    assert session.project.revision == revision and dict(session.project.design) == rows
+    created = await ok(session, "generator.create", params)
+    (missing,) = preview["not_placed"]
+    assert missing["key"] == STATION_RANGE and missing["slot"] == f"barrier@{rail}+{road}:before"
+    assert [msgspec.to_builtins(item) for item in preview["not_placed"]] == [
+        msgspec.to_builtins(item) for item in created["not_placed"]
+    ]
+    assert sorted(preview["slots"]) == sorted(objects(session, created["generator_id"]))
+
+
+async def test_a_rule_preview_is_refused_with_the_key_the_create_gets():
+    """Without an active pack the rule lacks its limits: the preview is refused with `rule.limit_missing` and
+    its arguments, as the create is, and a parallel road with `rule.no_intersection`. Nothing is written."""
+    session, design_id = await bend_session()
+    params = rule_params("example_catenary", [(design_id, 100.0, 900.0)])
     revision = session.project.revision
-    params = {**rule_params("example_catenary", [(design_id, 100.0, 900.0)]), "seq": 1}
-    error = await refused(session, "generator.preview", params)
-    assert (error.code, error.key) == (ErrorCode.BAD_PARAMS, GENERATOR_KIND)
+    previewed = await refused(session, "generator.preview", {**params, "seq": 1})
+    created = await refused(session, "generator.create", params)
+    assert previewed.key == created.key == LIMIT_MISSING
+    assert previewed.message_args == created.message_args and previewed.message_args["mode"] == "heavy_rail"
+    wrong_kind = await refused(session, "generator.preview", {**params, "kind": "array", "seq": 2})
+    assert wrong_kind.key == GENERATOR_KIND
     assert session.project.revision == revision
+
+
+async def test_a_superseded_rule_preview_is_answered_without_work():
+    session, design_id = await bend_session()
+    await activate(session, "heavy_rail")
+    session.project.placement.generator_seq = 9
+    params = rule_params("example_catenary", [(design_id, 100.0, 900.0)])
+    reply, blobs = await call(session, "generator.preview", {**params, "seq": 3})
+    assert reply["superseded"] is True and not blobs
+
+
+async def test_a_signals_rule_spec_previews_its_posts_and_names_the_signals_it_could_not_place():
+    """Integration 8: T-197 Part B's signals rule through T-198's rule-spec preview. On a 600 m straight, a
+    turnout whose toe lies 300 m in gets a post per route 200 m back from the toe; one 100 m in would put
+    them before the track's start, so the preview names both in `not_placed` with `rule.signal_before_start`
+    and the station they would have had. Nothing is written, and the create makes exactly the previewed
+    posts."""
+    session = await new_project()
+    rail = await design(session, "Rail", [(0.0, 0.0, None), (600.0, 0.0, None)], "heavy_rail")
+    signalled = await place(session, TURNOUT, rail, 300.0, hand="left")
+    early = await place(session, TURNOUT, rail, 100.0, hand="left")
+    await activate(session, "heavy_rail")
+    params = rule_params("example_signals", [(rail, 0.0, 600.0)])
+    revision, rows = session.project.revision, dict(session.project.design)
+    preview, blobs = await call(session, "generator.preview", {**params, "seq": 1})
+    assert session.project.revision == revision and dict(session.project.design) == rows
+    posts = sorted(f"signal@{signalled['junction_id']}/turnout:{k}" for k in (0, 1))
+    assert sorted(preview["slots"]) == posts
+    assert len(rows_of(blobs)) == len(posts)
+    missing = sorted(preview["not_placed"], key=lambda item: item["slot"])
+    assert [(item["slot"], item["key"]) for item in missing] == [
+        (f"signal@{early['junction_id']}/turnout:{k}", SIGNAL_BEFORE_START) for k in (0, 1)
+    ]
+    for item in missing:
+        assert item["args"]["design"] == rail
+        assert abs(item["args"]["station"] - (100.0 - 200.0)) <= 1e-9
+    created = await ok(session, "generator.create", params)
+    found = objects(session, created["generator_id"])
+    assert sorted(found) == posts
+    assert all(abs(found[slot]["placement"]["s"] - (300.0 - 200.0)) <= 1e-9 for slot in posts)
+    assert [msgspec.to_builtins(item) for item in missing] == sorted(
+        (msgspec.to_builtins(item) for item in created["not_placed"]), key=lambda item: item["slot"]
+    )
 
 
 async def test_the_preview_turns_and_holds_a_track_placement():

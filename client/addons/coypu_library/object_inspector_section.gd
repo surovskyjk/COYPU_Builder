@@ -165,10 +165,12 @@ func _build() -> void:
 		for parameter: Dictionary in _entry.get("parameters", []):
 			var parameter_name := String(parameter.get("name", ""))
 			_number(parameter_name.capitalize(), "parameter." + parameter_name, float(parameters.get(parameter_name, 0.0)))
-	if not _generator.is_empty():
+	# A rule generator's fields are the Systems addon's own section (T-198).
+	var spec_kind := String((_generator.get("spec", {}) as Dictionary).get("kind", ""))
+	if not _generator.is_empty() and spec_kind != "rule":
 		var spec: Dictionary = _generator.get("spec", {})
 		_caption(tr("Generator: %s") % String(_generator.get("name", "")))
-		if String(spec.get("kind", "")) == "array":
+		if spec_kind == "array":
 			_number(tr("From station [m]"), "generator.s_from", float(spec.get("s_from", 0.0)))
 			_number(tr("To station [m]"), "generator.s_to", float(spec.get("s_to", 0.0)))
 			_number(tr("Side (1 left, -1 right)"), "generator.side", float(spec.get("side", 1)))

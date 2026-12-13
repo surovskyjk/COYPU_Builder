@@ -88,6 +88,7 @@ const BASEMAP_LABEL_MOVE_M := 5.0
 ## The Layers panel's group of base maps: its eye shows or hides every base map.
 const BASEMAP_LAYER_ID := "basemap"
 var _library_editor: LibraryEditor  # the library and the placement tools of the Library addon (T-193)
+var _systems_editor: SystemsEditor  # the systems by rule of the Systems addon (T-198)
 
 var _timeline: TimelineState
 var _playback: PlaybackController
@@ -266,6 +267,10 @@ func _ready() -> void:
 	add_child(_library_editor)
 	_library_editor.setup(self, _world as SubViewport, _shell)
 	_shell.ribbon().command_invoked.connect(_library_editor.on_command)
+	_systems_editor = SystemsEditor.new()
+	add_child(_systems_editor)
+	_systems_editor.setup(self, _world as SubViewport, _shell, _library_editor)
+	_systems_editor.go_requested.connect(frame_station)
 
 	# A scene reload (T-145 B) finds the backend up already: it starts nothing, and bootstraps from the backend's project.
 	if Backend.state() == Backend.State.DISCONNECTED:
@@ -313,6 +318,11 @@ func alignment_editor() -> AlignmentEditor:
 ## The library and placement editor (T-193): the capture driver places and drags objects through it.
 func library_editor() -> LibraryEditor:
 	return _library_editor
+
+
+## The systems editor (T-198): the capture driver opens a rule's dialog and commits it through it.
+func systems_editor() -> SystemsEditor:
+	return _systems_editor
 
 
 func shell() -> UiShell:
@@ -511,12 +521,31 @@ func go_to_issue(issue: Dictionary) -> void:
 	var has_range := issue.get("s_from") != null and issue.get("s_to") != null
 	var s_from: float = float(issue["s_from"]) if has_range else table.station_start()
 	var s_to: float = float(issue["s_to"]) if has_range else s_from
+	_frame_range(object_id, table, s_from, s_to)
+
+
+## Goes to station `s` on the design `object_id` without selecting it (T-198, a place a rule could not fill): the station cursor moves to
+## it, and the plan view and the 3D view both frame it.
+func frame_station(object_id: String, s: float) -> void:
+	var table := checked_table(object_id)
+	if table == null:
+		table = await Session.fetch_alignment_table(object_id)
+	if table == null or table.row_count() == 0:
+		return
+	var at := clampf(s, table.station_start(), table.station_end())
+	_frame_range(object_id, table, at, at, true)
+
+
+## Moves the station cursor to `s_from` on `object_id` and frames the range in the view shown. With `both_views` the plan view is framed
+## too while the 3D view is shown, so either view shows the range when the user switches to it.
+func _frame_range(object_id: String, table: AlignmentTable, s_from: float, s_to: float, both_views := false) -> void:
 	EventBus.station_hovered.emit(object_id, s_from, ChecksSession.CURSOR_SOURCE)
 	var middle := table.position_at((s_from + s_to) * 0.5)
-	if _camera_manager.mode() == CameraManager.Mode.PLAN and _plan_view != null:
+	var in_plan := _camera_manager.mode() == CameraManager.Mode.PLAN
+	if (in_plan or both_views) and _plan_view != null:
 		_plan_view.set_centre(middle)
 		_plan_view.set_view_size(maxf((s_to - s_from) * ISSUE_FRAME_MARGIN, ISSUE_FRAME_MIN_M))
-	else:
+	if not in_plan or _plan_view == null:
 		var orbit := _camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
 		if orbit != null:
 			orbit.set_view(orbit.yaw(), orbit.pitch(), maxf((s_to - s_from) * ISSUE_FRAME_MARGIN, ISSUE_FRAME_MIN_M))

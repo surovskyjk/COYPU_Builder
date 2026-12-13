@@ -1,0 +1,81 @@
+# 20. Systems by rule
+
+[Česky](../cs/20-systems.md) · [Contents](index.md)
+
+A **system** is a set of objects that a **rule** places for you: masts and contact wire along a track, a
+platform along a track, poles and wires along a road, or a level crossing where a road crosses a track. You
+pick the range and the side, and the rule works out where each object stands from the limits of the active
+rule pack (see [Checks](17-checks.md)). The objects follow when you edit the track, and the rule runs again
+when its rule pack changes.
+
+The rules in this build are **examples**, not standards: they show how a rule reads a rule pack, and their
+numbers are not taken from any railway's regulations.
+
+## The Systems group
+
+The **Systems** group is on the ribbon's **Model** tab. In the Engineering layout it has one button per
+kind; in the Sandbox layout it is one **Systems ▾** menu.
+
+| Button | Places |
+|---|---|
+| **Catenary** | Masts and a contact wire per span along a track range, spaced by the pack's span limits |
+| **Platform** | A platform along a track range, its edge at the pack's offset and height in the canted track plane |
+| **Trolleybus wires** | Poles and a pair of trolleybus wires along a road range |
+| **Signals** | Not available in this build: the button is greyed out and its tooltip says why |
+| **Level crossing** | The deck where a road crosses a track, and a barrier on each side |
+
+A button is greyed out when no rule of its kind is in the project or among the examples; its tooltip gives
+the reason.
+
+## Placing a system
+
+1. Click the kind's button. The dialog **"<kind> by rule"** opens.
+2. **Rule** lists the rules of that kind, with their source (built-in example or the project's own), modes
+   and licence.
+3. Click **Pick a range on a track**. The dialog steps aside, and the status bar asks for the start.
+   Click the start on the track, then move the pointer along it: a see-through **ghost** of every object the
+   rule would place follows the pointer. Click the end on the same track. The dialog comes back with the
+   range under **Track ranges**, in km; you can type the stations, or **Remove** a range. **Esc** cancels the
+   pick.
+4. Choose the **Side**, left or right of the track in its direction of increasing station.
+5. For a **Level crossing**, choose the **Road**: a design in the service road, tram or trolleybus mode
+   that crosses the track within the range. Draw the road first (see
+   [Starting a design](13-starting-a-design.md)); without one the list says so.
+6. **Parameters** are the rule's own numbers, such as the mast offset or the platform width.
+7. **Limits from the rule pack** names the limits the rule reads and the pack they are read from: the
+   active pack of the design's mode.
+8. Click **Place**. All objects are placed as one step, which **Undo** removes again.
+
+When the rule refuses its inputs, the dialog stays open and its sentence stands beside the field it is
+about: a range shorter than the shortest span beside the range, a road that does not cross the track beside
+the road, a value below zero beside that parameter.
+
+**No rule pack.** When no rule pack is active for the design's mode, the dialog says so and offers
+**Use the example pack "…"** for each example pack of that mode; a click makes it active.
+
+## How it is drawn
+
+Masts, poles, barriers and decks are drawn like the library's objects (see
+[Library and placement](18-library-and-placement.md)). A **platform** follows the track's curve and cant,
+so it is drawn as one swept shape made by the backend along the platform edge, not as a row of straight
+pieces.
+
+## A system in the Inspector
+
+Select any object a rule placed. Below the object's own fields, the Inspector shows a **Systems** section
+for its rule:
+
+- the rule, its kind and mode;
+- a **flag** when the rule cannot run as it is, in words: for example, a rule pack without a limit the rule
+  reads ("The active rule pack of Heavy rail lacks the limit "Stagger" …"). The flag clears when the rule
+  runs cleanly again, for example after you make a complete pack active;
+- the **inputs**, the ranges and side and, for a crossing, the road, and the rule's **parameters**. Change a
+  value and press Enter: the rule runs again and its objects move as one step. A value the rule refuses is
+  put back, with the reason beside the field;
+- how many objects the rule placed, and the **places not filled**: each place the rule could not fill, such
+  as a barrier that would stand off the road's end, with the reason and a **Go to** button. **Go to** moves
+  the cursor to that place and frames it in the 3D view and the plan view.
+
+---
+
+Previous: [Library and placement](18-library-and-placement.md) · [Contents](index.md)

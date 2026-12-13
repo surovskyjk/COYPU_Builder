@@ -3023,7 +3023,7 @@ The layout rules (`coypu/layout/1`, T-197): the built-in examples and the projec
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
-What `generator.create` would make, without making it (T-193's array and scatter ghosts): the generator runs on the same inputs and nothing is written. Each slot's instances come grouped by mesh key, with the transforms its objects would get. Previews are coalesced: one superseded by a newer `seq` is answered `superseded`. Read-only.
+What `generator.create` would make, without making it (T-193's array and scatter ghosts, T-198's rule ghosts): the generator runs on the same inputs and nothing is written. Each slot's instances come grouped by mesh key, with the transforms its objects would get; a rule's preview also names the places it could not fill (`not_placed`), and is refused with the rule's key as the create would be. Previews are coalesced: one superseded by a newer `seq` is answered `superseded`. Read-only.
 
 **Params**
 
@@ -3043,6 +3043,7 @@ What `generator.create` would make, without making it (T-193's array and scatter
 | `superseded` | `bool` | `False` |
 | `slots` | `tuple[str, ...]` | `()` |
 | `groups` | `tuple[SlotGroupDTO, ...]` | `()` |
+| `not_placed` | `tuple[NotPlacedDTO, ...]` | `()` |
 
 **Blobs**
 
@@ -3764,6 +3765,39 @@ The network of one mode in the active variant, derived from its designs, derived
 | `links` | `tuple[NetworkLinkDTO, ...]` | `()` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
+
+### `generator.mesh`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The swept meshes of a rule generator whose layout sweeps a section (T-198; today the platform): each generated section's extrusion profile carried along its edge (`platform.edge`) in the canted track plane, one chunk per object, with the blob layout and `tile_origin` of `junction.mesh`. The object's straight instance stays in `object.instances` for picking; the client draws this mesh in its place. Any other generator is refused with `generator.no_swept_mesh`. Read-only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `generator_id` | `str` | required |
+| `revision` | `int` | required |
+| `materials` | `tuple[str, ...]` | `()` |
+| `chunks` | `tuple[SweptMeshChunkDTO, ...]` | `()` |
+
+**Blobs**
+
+| Name | dtype | Shape | Description |
+|---|---|---|---|
+| `vertices_<i>` | `<f4` | `(n, 3)` | Chunk `<i>`'s positions in Godot axes, relative to that chunk's `tile_origin`. |
+| `normals_<i>` | `<f4` | `(n, 3)` | Unit vertex normals in Godot axes. |
+| `uvs_<i>` | `<f4` | `(n, 2)` | `u` around the profile, `v` the station [m]. |
+| `indices_<i>` | `<i4` | `(m,)` | Triangle indices, clockwise from outside. |
+| `material_<i>` | `<u2` | `(m / 3,)` | Each triangle's index into `materials`. |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`
 
 ### `topology.validate`
 

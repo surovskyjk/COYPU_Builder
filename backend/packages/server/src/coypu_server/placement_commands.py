@@ -652,12 +652,13 @@ def prepare_generator(
 ) -> PreparedGenerator:
     """What `generator.create` makes, without writing anything: `generator.preview` runs the same steps
     (T-193), so a preview shows exactly the slots the command makes. A rule generator's spec (T-197) is not
-    an array's or a scatter's: `generator.create` hands it to the rule generators before this."""
+    an array's or a scatter's: `generator.create` and `generator.preview` hand it to the rule generators
+    before this (T-198)."""
     if isinstance(spec_dto, wire.RuleSpecDTO):
         raise refused(
             ErrorCode.BAD_PARAMS,
             errors.GENERATOR_KIND,
-            "a preview shows an array or a scatter; a rule generator has none",
+            "a rule generator's spec is run by its rule, not as an array or a scatter",
             kind=kind,
         )
     library = Library(project)

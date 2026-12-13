@@ -562,6 +562,7 @@ READ_SCOPE_ALLOWED = frozenset(
         "topology.validate",
         "rule.list",
         "generator.preview",  # T-193: the array and scatter ghosts
+        "generator.mesh",  # T-198: a platform's swept mesh, read as junction.mesh is
     }
 )
 

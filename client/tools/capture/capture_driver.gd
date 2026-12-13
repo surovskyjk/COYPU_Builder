@@ -59,6 +59,8 @@ const _MAIN := preload("res://scene/main.gd")
 ## T-174 round 3: the orbit view of the alignment drag. Yaw 0 looks north, so the screen's right is east; the pitch and the distance
 ## show the PI and the 300 m of the drag's path at once.
 const _DRAG_VIEW_YAW := 0.0
+## T-198: the example heavy-rail pack, the base of the pack without the stagger.
+const _SYSTEMS_PACK_RELATIVE_PATH := "../backend/packages/design/src/coypu_design/rules/catalogue/example_heavy_rail.yaml"
 const _DRAG_VIEW_PITCH := 1.2
 ## T-195: the structures are pictured from their side, this far above the horizontal (radians).
 const _STRUCTURE_VIEW_PITCH := 0.45
@@ -216,6 +218,8 @@ func _capture_all() -> void:
 		await _capture_library_placement()
 	if _scenario.has_structures():
 		await _capture_structures()
+	if _scenario.has_systems():
+		await _capture_systems()
 	if _scenario.has_perf() and not perf_first:
 		await _record_perf(_scenario.perf, _main.playback())
 
@@ -2068,6 +2072,203 @@ func _capture_model_import(library: LibraryEditor, model: String, positions: Pac
 	_record_check("library_imported_placed", "library_imported_placed",
 		placed.size() == 1 and String(library.layer().object(String(placed[0])).get("ref", "")) == library.chosen(),
 		{"placed": placed.size(), "drawn": drawn, "curve": var_to_str(positions[curve])})
+
+
+## T-198: the systems by rule pictures (see [method CaptureScenario._read_systems]). The example heavy-rail pack is made active; a catenary
+## range is picked with two clicks either side of the sharpest curve through the app's own input, its ghost shot while the end follows the
+## pointer, then committed; a platform on that curve, with cant, is drawn swept; a mast's Inspector shows the flag of a pack lacking the
+## stagger; and the ribbon's Systems group is shot in each preset.
+func _capture_systems() -> void:
+	var block: Dictionary = _scenario.systems
+	var systems: SystemsEditor = _main.systems_editor()
+	var library: LibraryEditor = _main.library_editor()
+	var checks := _shell.checks()
+	var design_id := await _derive_first_import(_main.alignment_editor())
+	if design_id.is_empty():
+		_errors.append("systems: no imported alignment could be derived into a design")
+		return
+	Session.selection().clear()
+	_shell.set_chrome_visible(true)
+	await checks.refresh_packs()
+	var example := ""
+	for pack: Dictionary in checks.example_packs():
+		if (pack.get("modes", []) as Array).has("heavy_rail"):
+			example = String(pack.get("hash", ""))
+	await checks.set_active_pack("heavy_rail", example)
+	var table := await Backend.request("alignment.frame_table", {"alignment_id": design_id, "spacing_m": 5.0})
+	var stations: PackedFloat32Array = table.blobs.get("station", PackedFloat32Array())
+	var positions: PackedVector3Array = table.blobs.get("position", PackedVector3Array())
+	var curvature: PackedFloat32Array = table.blobs.get("curvature", PackedFloat32Array())
+	if positions.size() < 3:
+		_errors.append("systems: the design has no frame table")
+		return
+	var curve := 0
+	for row in curvature.size():
+		if absf(curvature[row]) > absf(curvature[curve]):
+			curve = row
+	var presets: Array = block["presets"]
+	_shell.apply_preset(StringName(String(presets[0])))
+	_shell.ribbon().set_active_tab(Ribbon.TAB_MODEL)
+	await systems.refresh()
+	var camera_manager: CameraManager = _main.camera_manager()
+	camera_manager.fly_to(positions[curve])
+	var rig := camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
+	rig.set_view(_DRAG_VIEW_YAW, 0.9, 520.0)
+	var camera := camera_manager.active_camera()
+	if not await _await_still_camera(camera):
+		_errors.append("systems: the camera did not come to rest")
+		return
+	systems.set_pick_height(positions[curve].y)
+	await _frames(20)
+	await _shot_png("systems_ribbon_%s" % presets[0], "systems")
+	# The catenary dialog, then the two clicks of its range with the ghost following the pointer.
+	await systems.open_dialog(SystemsText.CATENARY)
+	await _frames(20)
+	await _shot_png("systems_dialog", "systems")
+	_record_check("systems_dialog", "systems_dialog", systems.dialog().visible and not systems.dialog().rule().is_empty(),
+		{"rule": String(systems.dialog().rule().get("name", ""))})
+	systems.start_pick()
+	var half := float(block["catenary_half_length_m"])
+	var first := _row_near(stations, stations[curve] - half)
+	var end := _row_near(stations, stations[curve] + half)
+	var last := _view_point(camera, positions[first])
+	_move_pointer_free(last, last)
+	await _wait_s(0.4)
+	_send_button(MOUSE_BUTTON_LEFT, true, last)
+	_send_button(MOUSE_BUTTON_LEFT, false, last)
+	await _frames(2)
+	# The end follows the pointer past the curve, a new position every frame, seen close enough for the masts to show.
+	var from_row := float(_row_near(stations, stations[curve] + 0.5 * half))
+	camera_manager.fly_to(positions[(int(from_row) + end) / 2])
+	rig.set_view(_DRAG_VIEW_YAW, 0.8, 190.0)
+	await _await_still_camera(camera)
+	last = _view_point(camera, positions[int(from_row)])
+	var updates := systems.ghost().updates()
+	var refusals := [0]
+	var count_refusal := func(_error: Dictionary) -> void: refusals[0] += 1
+	systems.ghost().refused.connect(count_refusal)
+	var rule_sent := systems.ghost().rule_loop().previews_sent()
+	_frame_ms.clear()
+	_last_frame_usec = 0
+	_recording_frames = true
+	var started := Time.get_ticks_msec()
+	var moves := 0
+	while Time.get_ticks_msec() - started < 2000:
+		var along := lerpf(from_row, float(end), float(Time.get_ticks_msec() - started) / 2000.0)
+		var at := _view_point(camera, _beside_at(positions, along, 0.0))
+		_move_pointer_free(at, last)
+		last = at
+		moves += 1
+		await get_tree().process_frame
+	_recording_frames = false
+	systems.ghost().refused.disconnect(count_refusal)
+	var hover_stats := frame_stats(_frame_ms)
+	var rate := float(systems.ghost().updates() - updates) / 2.0
+	await _wait_s(0.3)
+	await _shot_png("systems_ghost", "systems")
+	_record_check("systems_ghost_rate", "systems_ghost", rate >= 30.0 and systems.ghost().rule_loop().max_in_flight() == 1,
+		{"ghost_updates_per_s": rate, "max_in_flight": systems.ghost().rule_loop().max_in_flight(),
+		"instances": systems.ghost().ghost().instance_count(), "pointer_moves": moves, "frame_p50_ms": hover_stats["p50_ms"],
+		"frame_p95_ms": hover_stats["p95_ms"], "previews_sent": systems.ghost().rule_loop().previews_sent() - rule_sent,
+		"refused": refusals[0]})
+	camera_manager.fly_to(positions[curve])
+	rig.set_view(_DRAG_VIEW_YAW, 0.9, 520.0)
+	await _await_still_camera(camera)
+	var end_point := _view_point(camera, positions[end])
+	_move_pointer_free(end_point, last)
+	await _wait_s(0.4)
+	_send_button(MOUSE_BUTTON_LEFT, true, end_point)
+	_send_button(MOUSE_BUTTON_LEFT, false, end_point)
+	await _wait_s(0.6)
+	await _shot_png("systems_dialog_range", "systems")
+	var revision := library.layer().revision()
+	var created := await systems.dialog().submit()
+	var deadline := Time.get_ticks_msec() + 10000
+	while library.layer().revision() <= revision and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	camera_manager.fly_to(positions[curve])
+	rig.set_view(_DRAG_VIEW_YAW + 0.4, 0.55, 140.0)
+	await _await_still_camera(camera)
+	await _frames(30)
+	var catenary := ""
+	for generator_id: String in library.layer().generator_ids():
+		if systems.rule_kind(SystemsText.rule_sha(library.layer().generator(generator_id))) == SystemsText.CATENARY:
+			catenary = generator_id
+	var objects := library.layer().object_ids().filter(func(object_id: String) -> bool:
+		return String(library.layer().object(object_id).get("generator", "")) == catenary)
+	await _shot_png("systems_catenary_committed", "systems")
+	_record_check("systems_catenary_commit", "systems_catenary_committed", created and objects.size() > 0, {"objects": objects.size()})
+	# A platform on the curve, canted: drawn from its swept mesh.
+	var design := await Backend.request("design.get", {"design_id": design_id})
+	var pis: Array = design.result.get("pis", [])
+	var plan := Origin.plan_of(positions[curve].x, positions[curve].z)
+	var nearest := 1
+	for index in range(1, pis.size() - 1):
+		if Vector2(float(pis[index]["e"]) - plan[0], float(pis[index]["n"]) - plan[1]).length() \
+				< Vector2(float(pis[nearest]["e"]) - plan[0], float(pis[nearest]["n"]) - plan[1]).length():
+			nearest = index
+	await Backend.request("design.edit", {"design_id": design_id, "edit": {"kind": "set_cant", "pi_index": nearest,
+		"cant_mm": float(block["cant_mm"])}})
+	await _wait_s(0.5)
+	var platform_half := float(block["platform_half_length_m"])
+	await systems.open_dialog(SystemsText.PLATFORM)
+	systems.dialog().add_range(design_id, stations[curve] - platform_half, stations[curve] + platform_half)
+	systems.dialog().set_side(-1 if curvature[curve] > 0.0 else 1)
+	revision = library.layer().revision()
+	await systems.dialog().submit()
+	deadline = Time.get_ticks_msec() + 10000
+	while (library.layer().revision() <= revision or systems.swept().chunk_count() == 0) and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	camera_manager.fly_to(_beside(positions, curve, 0.0))
+	rig.set_view(_DRAG_VIEW_YAW + 0.6, 0.45, 70.0)
+	await _await_still_camera(camera)
+	await _frames(30)
+	await _shot_png("systems_platform_swept", "systems")
+	_record_check("systems_platform_swept", "systems_platform_swept", systems.swept().chunk_count() > 0,
+		{"swept": systems.swept().chunk_count()})
+	# A pack without the stagger made active: the catenary is flagged, and a mast's Inspector says what is missing.
+	var path := ProjectSettings.globalize_path("res://").path_join(_SYSTEMS_PACK_RELATIVE_PATH).simplify_path()
+	var text := FileAccess.get_file_as_string(path).replace("name: example heavy rail", "name: no stagger") \
+		.replace("  catenary.stagger_m: 0.2 m\n", "")
+	revision = library.layer().revision()
+	var imported := await checks.import_pack(text, "heavy_rail")
+	deadline = Time.get_ticks_msec() + 10000
+	while library.layer().revision() <= revision and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	var mast := ""
+	for object_id: String in objects:
+		if String(library.layer().object(object_id).get("slot", "")).begins_with("mast@"):
+			mast = object_id
+			break
+	if not mast.is_empty():
+		var base: Transform3D = library.layer().transforms_of(mast)[0]
+		camera_manager.fly_to(base.origin)
+		rig.set_view(_DRAG_VIEW_YAW, 0.6, 45.0)
+		await _await_still_camera(camera)
+		Session.selection().select(SelectionState.KIND_OBJECT, mast)
+	await _wait_s(1.0)
+	await _frames(20)
+	await _shot_png("systems_inspector_flag", "systems")
+	var flag := systems.section().flag_text() if systems.section() != null else ""
+	_record_check("systems_inspector_flag", "systems_inspector_flag", imported.type == "res" and not flag.is_empty(), {"flag": flag})
+	Session.selection().clear()
+	await checks.set_active_pack("heavy_rail", example)
+	await _wait_s(0.5)
+	# The Systems group in each preset, and the dialog in the other presets.
+	for preset: Variant in presets:
+		_shell.apply_preset(StringName(String(preset)))
+		_shell.ribbon().set_active_tab(Ribbon.TAB_MODEL)
+		await _frames(20)
+		await _shot_png("systems_ribbon_%s" % preset, "systems")
+		var width := _shell.ribbon().get_combined_minimum_size().x
+		var limit := float(get_window().size.x) - (24.0 if String(preset) == "engineering" else 0.0)
+		_record_check("systems_ribbon_width", "systems_ribbon_%s" % preset, width <= limit, {"model_tab_px": width, "limit_px": limit})
+	for preset: Variant in presets.slice(1):
+		_shell.apply_preset(StringName(String(preset)))
+		await systems.open_dialog(SystemsText.CROSSING)
+		await _frames(20)
+		await _shot_png("systems_dialog_%s" % preset, "systems")
+		systems.dialog().hide()
 
 
 static func _entry_sha(library: LibraryEditor, entry_name: String) -> String:

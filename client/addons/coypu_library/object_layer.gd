@@ -41,6 +41,9 @@ var _refreshing := false
 var _refresh_again := false
 var _revision := -1
 var _layers: LayerState
+var _elsewhere := {}  # object id -> true: drawn by another layer in place of its instance (T-198)
+var _last_listed := {}
+var _last_instances: IpcEnvelope
 
 
 func _init() -> void:
@@ -174,8 +177,27 @@ func is_refreshing() -> bool:
 	return _refreshing
 
 
+## Objects another layer draws in place of their instance (T-198: a platform section's swept mesh). They keep their rows for picking
+## and the Inspector, but no MultiMesh draws them. A change patches the layer at once.
+func set_drawn_elsewhere(ids: Array) -> void:
+	var next := {}
+	for object_id: Variant in ids:
+		next[String(object_id)] = true
+	if next == _elsewhere:
+		return
+	_elsewhere = next
+	if _last_instances != null:
+		apply(_last_listed, _last_instances)
+
+
+func is_drawn_elsewhere(object_id: String) -> bool:
+	return _elsewhere.has(object_id)
+
+
 ## Applies an `object.list` result and an `object.instances` reply: one patch.
 func apply(listed: Dictionary, instances: IpcEnvelope) -> void:
+	_last_listed = listed
+	_last_instances = instances
 	_objects.clear()
 	for entry: Dictionary in listed.get("objects", []):
 		_objects[String(entry.get("id", ""))] = entry
@@ -193,6 +215,11 @@ func apply(listed: Dictionary, instances: IpcEnvelope) -> void:
 			var object_id := String(ids[offset])
 			var at := first + offset
 			var row := transforms.slice(12 * at, 12 * at + 12)
+			if not _rows.has(object_id):
+				_rows[object_id] = []
+			(_rows[object_id] as Array).append([key, ObjectMeshes.transform_of(row, 0)])
+			if _elsewhere.has(object_id):
+				continue
 			var kind := _kind(object_id)
 			var tile := Vector2i(floori(row[3] / TILE_M), floori(row[11] / TILE_M))
 			var group_key := "%s|%s|%d|%d" % [kind, key, tile.x, tile.y]
@@ -206,9 +233,6 @@ func apply(listed: Dictionary, instances: IpcEnvelope) -> void:
 			var buffer: PackedFloat32Array = held["buffer"]
 			buffer.append_array(row)
 			held["buffer"] = buffer
-			if not _rows.has(object_id):
-				_rows[object_id] = []
-			(_rows[object_id] as Array).append([key, ObjectMeshes.transform_of(row, 0)])
 	var changed := 0
 	for group_key: String in _groups.keys():
 		if not wanted.has(group_key):

@@ -70,6 +70,8 @@ COYPU. It does not change those files. Its own project file is `.coypub` (see
     object, an array along a track, scattering in an area, the handles, objects following a track edit
 19. [Structures](19-structures.md) — placing a bridge, tunnel, culvert or wall with two clicks, its effect on the
     earthworks, the profile and the bands, how structures follow a design edit
+20. [Systems by rule](20-systems.md) — the Systems group, placing catenary, a platform, trolleybus wires or a
+    level crossing by rule, its ghost, the swept platform, the rule's section in the Inspector
 
 ---
 

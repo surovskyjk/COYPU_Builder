@@ -66,6 +66,8 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
     objektu, řada podél koleje, rozptýlení v ploše, úchyty, objekty sledující úpravu koleje
 19. [Objekty](19-structures.md) — umístění mostu, tunelu, propustku nebo zdi dvěma kliknutími, vliv na zemní práce,
     profil a pásy, jak objekty sledují úpravu návrhu
+20. [Systémy podle pravidla](20-systems.md) — skupina Systems, umístění trakčního vedení, nástupiště,
+    trolejbusových vodičů nebo přejezdu podle pravidla, náhled, tažené nástupiště, oddíl pravidla v Inspektoru
 
 ---
 

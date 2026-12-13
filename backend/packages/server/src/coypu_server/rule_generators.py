@@ -34,6 +34,7 @@ from importlib import resources
 from typing import Any, Final
 
 import msgspec
+import numpy as np
 
 from coypu_design.placement import errors, follow
 from coypu_design.placement.assembly import is_sha256
@@ -59,8 +60,18 @@ from coypu_server import check_view, junction_network
 from coypu_server import placement_commands as placement
 from coypu_server.commands import CommandOutcome, SpanChange
 from coypu_server.errors import ProtocolError
-from coypu_server.placement_scene import Library, Placeable, alignment_of, refusal, refused
-from coypu_server.placement_views import convert, require_project
+from coypu_server.placement_scene import (
+    Library,
+    Placeable,
+    alignment_of,
+    godot_rows,
+    instance_matrices,
+    mesh_keys,
+    poses,
+    refusal,
+    refused,
+)
+from coypu_server.placement_views import base_of, convert, require_project
 from coypu_server.session import ProjectState, Session
 
 PACKAGE: Final = "coypu_design.systems"
@@ -451,6 +462,69 @@ def _parameters(rule: Layout, raw: Mapping[str, float]) -> tuple[tuple[str, floa
 
 def _clear_rule_flags(flags: Iterable[str]) -> tuple[str, ...]:
     return tuple(sorted(flag for flag in flags if not flag.startswith(RULE_FLAG_PREFIX)))
+
+
+# --- generator.preview of a rule (T-198) --------------------------------------------------------------------
+
+
+def preview_work(project: ProjectState, req: wire.GeneratorPreviewParams) -> tuple[dict[str, Any], dict]:
+    """The ghost of a rule generator: the run `generator.create` would make for the same inputs, nothing
+    written. It is prepared exactly as the create is, so a refusal carries the same key; each slot's instances
+    are grouped by mesh key in slot order, and the places the rule could not fill come as `not_placed`."""
+    dto = req.spec
+    assert isinstance(dto, wire.RuleSpecDTO)
+    if req.kind != KIND:
+        raise refused(
+            ErrorCode.BAD_PARAMS, errors.GENERATOR_KIND, f"kind is '{req.kind}' but the spec is 'rule'"
+        )
+    entry = rule_entry(project, dto.rule)
+    if req.ref and req.ref not in (dto.rule, entry.record.sha256, entry.layout.name):
+        raise refused(
+            ErrorCode.BAD_PARAMS,
+            layout.INPUTS,
+            "a rule generator's ref is empty or names its rule",
+            ref=req.ref,
+        )
+    spec = spec_of(dto, entry.record.sha256)
+    parameters = _parameters(entry.layout, req.parameters)
+    prepared = prepare(project, entry, None)
+    run = run_of(project, entry.layout, spec, dict(parameters))
+    library = Library(project)
+    flats = [
+        library.flattened(
+            prepared.roles[item.role].sha256, prepared.roles[item.role].refs, dict(item.parameters)
+        )
+        for item in run.slots.values()
+    ]
+    world, ok = poses(
+        project,
+        [(item.placement, flat.root.follows) for item, flat in zip(run.slots.values(), flats, strict=True)],
+    )
+    by_key: dict[str, tuple[list[str], list[np.ndarray]]] = {}
+    for index, (key, flat) in enumerate(zip(run.slots, flats, strict=True)):
+        if not ok[index]:
+            continue
+        for mesh_key, matrix in zip(
+            mesh_keys(project, flat), instance_matrices(flat, world[index]), strict=True
+        ):
+            held_slots, held = by_key.setdefault(mesh_key, ([], []))
+            held_slots.append(key)
+            held.append(matrix)
+    groups: list[wire.SlotGroupDTO] = []
+    stacked: list[np.ndarray] = []
+    first = 0
+    for mesh_key in sorted(by_key):
+        held_slots, held = by_key[mesh_key]
+        groups.append(
+            wire.SlotGroupDTO(mesh_key=mesh_key, first=first, count=len(held), slots=tuple(held_slots))
+        )
+        stacked.extend(held)
+        first += len(held)
+    rows = godot_rows(np.stack(stacked), base_of(project)) if stacked else np.zeros((0, 12), dtype="<f4")
+    reply = wire.GeneratorPreviewResult(
+        seq=req.seq, slots=tuple(run.slots), groups=tuple(groups), not_placed=_not_placed(run)
+    )
+    return msgspec.to_builtins(reply), {"transforms": rows}
 
 
 # --- the commands -------------------------------------------------------------------------------------------

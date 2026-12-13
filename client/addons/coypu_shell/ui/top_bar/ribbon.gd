@@ -43,9 +43,11 @@ const LIBRARY_GROUP := &"library"
 const SNAP_GROUP := &"snap"
 ## The Structures group (T-195): bridges, tunnels, culverts and walls over station ranges, on Construct after the Variant group.
 const STRUCTURES_GROUP := &"structures"
+## The Systems group (T-198): a control another addon brings ([method add_group]), on the Model tab after the snap toggles.
+const SYSTEMS_GROUP := &"systems"
 const GROUP_ORDER: Array[StringName] = [
 	FILE_GROUP, &"import", &"corridor", ALIGNMENT_GROUP, VARIANT_GROUP, STRUCTURES_GROUP, CHECKS_GROUP, LIBRARY_GROUP, SNAP_GROUP,
-	RUNS_GROUP, &"view", &"app",
+	SYSTEMS_GROUP, RUNS_GROUP, &"view", &"app",
 ]
 
 ## The tabs of the ribbon (T-174 round 2): Home holds the groups the shell shipped with, Construct holds the alignment design and the
@@ -132,6 +134,7 @@ var _view_quantity: StringName = ViewState.CURVATURE
 var _view_scale: StringName = ViewState.RAMP
 var _variant_picker: VariantPicker
 var _checks_group: ChecksGroup
+var _added_groups := {}             # group id -> {tab, control}: the groups other addons bring (T-198)
 
 
 ## The commands this task ships. `action` is the input action that gives the shortcut; `toggle` marks a
@@ -347,6 +350,10 @@ func build(commands: Array[Dictionary]) -> void:
 	_variant_picker = null
 	_checks_group = null
 	_commands = commands
+	for entry: Dictionary in _added_groups.values():
+		var added: Control = entry["control"]
+		if added.get_parent() != null:
+			added.get_parent().remove_child(added)
 
 	var layout := BoxContainer.new()
 	layout.name = "Layout"
@@ -377,8 +384,56 @@ func build(commands: Array[Dictionary]) -> void:
 			row.add_child(divider)
 			_separators.append(divider)
 		row.add_child(_build_group(group, members) if not members.is_empty() else _build_control_group(group))
+	for group: StringName in _added_groups:
+		_insert_added(group)
 	_set_active_tab(_active_tab)
 	_apply_compact()
+
+
+## Adds a group another addon builds (T-198: the Systems group): `control` sits in `tab`'s row at the group's place in
+## [constant GROUP_ORDER], with its caption. A control with `set_compact(bool)` follows the compact style. A rebuild keeps it; a tab the
+## ribbon does not hold keeps it parked until a rebuild brings the tab.
+func add_group(group: StringName, tab: StringName, control: Control) -> void:
+	_added_groups[group] = {"tab": tab, "control": control}
+	_insert_added(group)
+	_apply_compact()
+
+
+## The control another addon added as `group`, or null.
+func added_group(group: StringName) -> Control:
+	var entry: Dictionary = _added_groups.get(group, {})
+	return entry.get("control")
+
+
+func _insert_added(group: StringName) -> void:
+	var entry: Dictionary = _added_groups[group]
+	var row: HBoxContainer = _tab_rows.get(entry["tab"])
+	if row == null:
+		return
+	var column := _group_column(group)
+	column.add_child(entry["control"] as Control)
+	_add_caption(column, group)
+	var at := row.get_child_count()
+	for child: Node in row.get_children():
+		if child.has_meta(&"group") and GROUP_ORDER.find(child.get_meta(&"group")) > GROUP_ORDER.find(group):
+			at = child.get_index()
+			break
+	if at == row.get_child_count():
+		if at > 0:
+			row.add_child(_added_divider())
+		row.add_child(column)
+	else:
+		row.add_child(column)
+		row.move_child(column, at)
+		var divider := _added_divider()
+		row.add_child(divider)
+		row.move_child(divider, at + 1)
+
+
+func _added_divider() -> VSeparator:
+	var divider := VSeparator.new()
+	_separators.append(divider)
+	return divider
 
 
 ## A tab of the ribbon (ribbon.gd, T-174 round 2): Home holds the groups of the commands the shell shipped before, Construct
@@ -699,6 +754,7 @@ static func group_titles() -> Dictionary:
 		RUNS_GROUP: TranslationServer.translate("Runs", "ribbon group"),
 		CHECKS_GROUP: TranslationServer.translate("Checks"),
 		LIBRARY_GROUP: TranslationServer.translate("Library", "ribbon group"), SNAP_GROUP: TranslationServer.translate("Snap"),
+		SYSTEMS_GROUP: TranslationServer.translate("Systems"),
 		&"view": TranslationServer.translate("View"), &"app": TranslationServer.translate("Application"),
 	}
 
@@ -872,6 +928,10 @@ func _apply_compact() -> void:
 		caption.visible = not _compact
 	if _checks_group != null:
 		_checks_group.set_compact(_compact)
+	for entry: Dictionary in _added_groups.values():
+		var added: Control = entry["control"]
+		if added.has_method(&"set_compact"):
+			added.call(&"set_compact", _compact)
 	for divider in _separators:
 		divider.visible = true
 	for command in _commands:

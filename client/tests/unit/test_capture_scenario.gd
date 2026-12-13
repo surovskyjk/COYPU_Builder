@@ -1444,3 +1444,26 @@ func test_the_library_placement_model_is_a_repository_relative_model_file() -> v
 	var model := String(shipped.library_placement["model"])
 	assert_bool(Scenario.is_repository_model(model)).is_true()
 	assert_bool(FileAccess.file_exists(ProjectSettings.globalize_path("res://").path_join("..").path_join(model).simplify_path())).is_true()
+
+
+## T-198: the systems block reads its fields and defaults, and states its errors.
+func test_the_systems_block_reads_its_fields_and_defaults_and_states_its_errors() -> void:
+	var valid := Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "systems": {"catenary_half_length_m": 300, "cant_mm": 0}}')
+	assert_bool(valid.has_systems()).is_true()
+	assert_str(str(valid.systems["presets"])).is_equal(str(["engineering", "sandbox"]))
+	assert_float(float(valid.systems["catenary_half_length_m"])).is_equal(300.0)
+	assert_float(float(valid.systems["platform_half_length_m"])).is_equal(100.0)
+	assert_float(float(valid.systems["cant_mm"])).is_equal(0.0)
+	for message in valid.errors():
+		assert_bool(message.contains("systems")).append_failure_message("unexpected error: %s" % message).is_false()
+	assert_bool(Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}]}').has_systems()).is_false()
+	var bad := Scenario.parse(
+		'{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "systems": {"presets": ["cab"], "platform_half_length_m": 0, "cant_mm": -5, "extra": 1}}'
+	)
+	_assert_error_mentions(bad, "presets must name")
+	_assert_error_mentions(bad, "platform_half_length_m must be positive")
+	_assert_error_mentions(bad, "cant_mm must not be negative")
+	_assert_error_mentions(bad, "unknown key 'extra'")
+	var file := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/systems.json"))
+	assert_array(Array(file.errors())).is_empty()
+	assert_bool(file.has_systems()).is_true()

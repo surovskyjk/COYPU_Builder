@@ -2515,7 +2515,7 @@ class SlotGroupDTO(msgspec.Struct, frozen=True):
 
 
 class GeneratorPreviewParams(msgspec.Struct, frozen=True):
-    kind: str  # "array" or "scatter": the spec's own kind
+    kind: str  # "array", "scatter" or "rule": the spec's own kind
     ref: str
     spec: GeneratorSpecDTO
     parameters: dict[str, float] = {}
@@ -2527,6 +2527,7 @@ class GeneratorPreviewResult(msgspec.Struct, frozen=True):
     superseded: bool = False
     slots: tuple[str, ...] = ()  # the slot keys the run makes, in order
     groups: tuple[SlotGroupDTO, ...] = ()
+    not_placed: tuple[NotPlacedDTO, ...] = ()  # a rule's places it could not fill (T-198)
 
 
 class GeneratorRunResult(msgspec.Struct, frozen=True):
@@ -2537,6 +2538,28 @@ class GeneratorRunResult(msgspec.Struct, frozen=True):
     created: int = 0
     deleted: int = 0
     not_placed: tuple[NotPlacedDTO, ...] = ()  # a rule generator's places it could not fill
+
+
+class GeneratorMeshParams(msgspec.Struct, frozen=True):
+    id: str
+
+
+class SweptMeshChunkDTO(msgspec.Struct, frozen=True):
+    """One swept object's mesh (T-198): the blobs `<name>_<chunk_index>`, tile-local like `junction.mesh`."""
+
+    chunk_index: int
+    tile_origin: tuple[float, float, float]  # Godot axes, relative to the project base point
+    vertex_count: int
+    index_count: int
+    object_id: str  # the generated object the mesh draws in place of its straight instance
+    slot: str = ""
+
+
+class GeneratorMeshResult(msgspec.Struct, frozen=True):
+    generator_id: str
+    revision: int
+    materials: tuple[str, ...] = ()  # a triangle's `material_<i>` value indexes this
+    chunks: tuple[SweptMeshChunkDTO, ...] = ()
 
 
 class GeneratorSetParams(msgspec.Struct, frozen=True):
@@ -3506,10 +3529,12 @@ _PLACEMENT_METHODS: tuple[MethodSpec, ...] = (
     MethodSpec(
         name="generator.preview",
         summary=(
-            "What `generator.create` would make, without making it (T-193's array and scatter ghosts): the "
-            "generator runs on the same inputs and nothing is written. Each slot's instances come grouped by "
-            "mesh key, with the transforms its objects would get. Previews are coalesced: one superseded by "
-            "a newer `seq` is answered `superseded`. Read-only."
+            "What `generator.create` would make, without making it (T-193's array and scatter ghosts, "
+            "T-198's rule ghosts): the generator runs on the same inputs and nothing is written. Each slot's "
+            "instances come grouped by mesh key, with the transforms its objects would get; a rule's preview "
+            "also names the places it could not fill (`not_placed`), and is refused with the rule's key as "
+            "the create would be. Previews are coalesced: one superseded by a newer `seq` is answered "
+            "`superseded`. Read-only."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=False,
@@ -3754,6 +3779,34 @@ _JUNCTION_METHODS: tuple[MethodSpec, ...] = (
         params=NetworkGetParams,
         result=NetworkGetResult,
         errors=_READ_ERRORS,
+    ),
+    MethodSpec(
+        name="generator.mesh",
+        summary=(
+            "The swept meshes of a rule generator whose layout sweeps a section (T-198; today the platform): "
+            "each generated section's extrusion profile carried along its edge (`platform.edge`) in the "
+            "canted track plane, one chunk per object, with the blob layout and `tile_origin` of "
+            "`junction.mesh`. The object's straight instance stays in `object.instances` for picking; the "
+            "client draws this mesh in its place. Any other generator is refused with "
+            "`generator.no_swept_mesh`. Read-only."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=GeneratorMeshParams,
+        result=GeneratorMeshResult,
+        blobs=(
+            BlobSpec(
+                "vertices_<i>",
+                "<f4",
+                "(n, 3)",
+                "Chunk `<i>`'s positions in Godot axes, relative to that chunk's `tile_origin`.",
+            ),
+            BlobSpec("normals_<i>", "<f4", "(n, 3)", "Unit vertex normals in Godot axes."),
+            BlobSpec("uvs_<i>", "<f4", "(n, 2)", "`u` around the profile, `v` the station [m]."),
+            BlobSpec("indices_<i>", "<i4", "(m,)", "Triangle indices, clockwise from outside."),
+            BlobSpec("material_<i>", "<u2", "(m / 3,)", "Each triangle's index into `materials`."),
+        ),
+        errors=(*_READ_ERRORS, ErrorCode.BUSY),
     ),
     MethodSpec(
         name="topology.validate",
