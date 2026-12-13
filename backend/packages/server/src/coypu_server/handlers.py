@@ -3728,7 +3728,11 @@ async def handle_alignment_track_mesh(session: Session, params: dict[str, Any] |
         )
         return msgspec.to_builtins(result), blobs
 
-    return await _offload(session, work)
+    if req.metadata_only:  # the chunk list bakes nothing, so it never waits behind a bake
+        return await _offload(session, work)
+    # T-196: the bakes queue for their own gate, so they never hold every slot of the offload's
+    async with session.bake_gate:
+        return await _offload(session, work)
 
 
 # --- section.* / corridor.* (T-179, Part B) ---------------------------------------------------------------

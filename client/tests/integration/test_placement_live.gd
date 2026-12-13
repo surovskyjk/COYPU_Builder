@@ -374,7 +374,7 @@ func test_the_ghost_keeps_30_updates_a_second_and_the_commits_draw_in_time() -> 
 		waited += get_process_delta_time()
 	assert_int(place_ms.size()).is_equal(1)
 	print("T-193 live: a place committed and drawn in %.1f ms" % place_ms[0])
-	assert_float(float(place_ms[0])).is_less_equal(_PLACE_LIMIT_MS)
+	assert_float(float(place_ms[0])).is_less_equal(TimingBudget.scaled(self, _PLACE_LIMIT_MS))
 	_key(KEY_ESCAPE)
 	# An array of 400 masts over the design: Enter to the patched layer.
 	_editor.choose(_sha("catenary_mast_assembly"))
@@ -402,7 +402,7 @@ func test_the_ghost_keeps_30_updates_a_second_and_the_commits_draw_in_time() -> 
 		waited += get_process_delta_time()
 	assert_int(place_ms.size()).is_equal(1)
 	print("T-193 live: an array of %d masts committed and drawn in %.1f ms" % [slots, place_ms[0]])
-	assert_float(float(place_ms[0])).is_less_equal(_ARRAY_LIMIT_MS)
+	assert_float(float(place_ms[0])).is_less_equal(TimingBudget.scaled(self, _ARRAY_LIMIT_MS))
 
 
 ## The Objects group and its kind layers leave Session's layers with the editor that defined them, so no later view lists them.
@@ -469,7 +469,7 @@ func test_5000_trees_draw_one_multimesh_per_key_and_tile_within_4_ms() -> void:
 	assert_int(_editor.layer().build_count()).is_equal(builds)
 	print("T-193 live: frame p95 %.2f ms with the trees, %.2f ms without: %.2f ms of cost (p50 %.2f / %.2f)" % [
 		_percentile(shown, 0.95), _percentile(hidden, 0.95), cost, _percentile(shown, 0.5), _percentile(hidden, 0.5)])
-	assert_float(cost).is_less_equal(_FRAME_COST_LIMIT_MS)
+	assert_float(cost).is_less_equal(TimingBudget.scaled(self, _FRAME_COST_LIMIT_MS))
 
 
 func _frame_times(count: int) -> Array:

@@ -51,6 +51,36 @@ static func splice(old: IpcEnvelope, fresh: IpcEnvelope, span_start: float, span
 	return out
 
 
+## The table to draw at once after a span patch that moved the stations after the span by `delta` (T-196): the rows of `old` before
+## `span_start`, the rows of `fresh` (the backend's rows for the span alone), then the rows of `old` after `span_end_before`, their
+## stations moved by `delta`. The tail's geometry did not change, only its stations: until it is read again ([method splice] with the
+## tail), its stations are the old ones moved, in float32. The result is shaped as an `alignment.frame_table` reply.
+static func splice_shifted(old: IpcEnvelope, fresh: IpcEnvelope, span_start: float, span_end_before: float, delta: float) -> IpcEnvelope:
+	var out := splice(old, fresh, span_start, span_end_before, false)
+	var old_stations: PackedFloat32Array = old.blobs.get(STATIONS, PackedFloat32Array())
+	var fresh_stations: PackedFloat32Array = fresh.blobs.get(STATIONS, PackedFloat32Array())
+	# The fresh rows end at a new station: the tail starts after it, moved back into the old stations.
+	var tail_from := _count_upto(old_stations, span_end_before)
+	if not fresh_stations.is_empty():
+		tail_from = _count_upto(old_stations, fresh_stations[fresh_stations.size() - 1] - delta)
+	for name: String in old.blobs:
+		if not out.blobs.has(name):
+			continue
+		var before: Variant = old.blobs[name]
+		var width := _width(before, old_stations.size())
+		var tail: Variant = _cut(before, tail_from * width, old_stations.size() * width)
+		if name == STATIONS:
+			var moved := PackedFloat32Array(tail)
+			for i in moved.size():
+				moved[i] = moved[i] + delta
+			tail = moved
+		out.blobs[name] = _join(out.blobs[name], tail)
+	var kept: PackedFloat32Array = out.blobs.get(STATIONS, PackedFloat32Array())
+	out.result["row_count"] = kept.size()
+	out.result["station_end"] = float(old.result.get("station_end", 0.0)) + delta
+	return out
+
+
 ## The indices of the track chunks (the `chunks` metadata of `alignment.track_mesh`) that overlap the station range `low`..`high`,
 ## sorted. With a finite `after`, every chunk that starts at or beyond it is named too.
 static func chunks_overlapping(chunks: Array, low: float, high: float, after := INF) -> Array[int]:

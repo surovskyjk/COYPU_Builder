@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass, fields
+from functools import lru_cache
 
 import numpy as np
 
@@ -50,6 +51,15 @@ def _clockwise(indices: np.ndarray) -> np.ndarray:
     """`tube_indices` emits counter-clockwise triangles (see `sweep.py`); Godot's front face is clockwise, so
     each triangle's last two corners are swapped. The vertices and the normals are untouched."""
     return indices.reshape(-1, 3)[:, [0, 2, 1]].reshape(-1)
+
+
+@lru_cache(maxsize=1024)
+def _clockwise_tube(n_stations: int, k: int) -> np.ndarray:
+    """`_clockwise(tube_indices(n_stations, k))`, kept per pair of sizes and shared like `tube_indices`
+    (T-196): read-only."""
+    indices = _clockwise(tube_indices(n_stations, k))
+    indices.flags.writeable = False
+    return indices
 
 
 @dataclass(frozen=True, eq=False)
@@ -271,9 +281,10 @@ def bake_track_chunks(layout: TrackMeshLayout, chunk_indices) -> tuple[MeshChunk
         for surface, profile in layout.surfaces:
             if surface in RAIL_SURFACES and runs is not None:
                 vertices, normals, uvs, triangles = _runs(profile, chunk_frames, runs)
+                indices = _clockwise(triangles)
             else:
                 vertices, normals, uvs = sweep_profile(profile, chunk_frames)
-                triangles = tube_indices(len(chunk_frames), profile.points.shape[0])
+                indices = _clockwise_tube(len(chunk_frames), profile.points.shape[0])
             local = vertices - tile_origin
             chunks.append(
                 MeshChunk(
@@ -284,7 +295,7 @@ def bake_track_chunks(layout: TrackMeshLayout, chunk_indices) -> tuple[MeshChunk
                     vertices=vector_to_godot(local, dtype=np.float32),
                     normals=vector_to_godot(normals, dtype=np.float32),
                     uvs=uvs.astype(np.float32),
-                    indices=_clockwise(triangles),
+                    indices=indices,
                     surface=surface,
                 )
             )

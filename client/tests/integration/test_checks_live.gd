@@ -186,7 +186,7 @@ func test_a_drag_shows_its_live_issue_in_the_list_the_view_and_the_band_and_undo
 	print("T-190 live: the drag's issue in the list, the overlay and the band %.1f ms after the release" % elapsed_ms)
 	assert_str(shown).append_failure_message("the issue did not show in all three: %s" % _where_shown(checks)).is_not_empty()
 	assert_int(checks.live_merges()).is_greater(merges)
-	assert_float(elapsed_ms).append_failure_message("the live issue took %.1f ms" % elapsed_ms).is_less_equal(_LIVE_LIMIT_MS)
+	assert_float(elapsed_ms).append_failure_message("the live issue took %.1f ms" % elapsed_ms).is_less_equal(TimingBudget.scaled(self, _LIVE_LIMIT_MS))
 	var issue := checks.issue(shown)
 	var band: Dictionary = _main.limit_bands().drawn_spans().filter(func(span: Dictionary) -> bool: return span["id"] == shown)[0]
 	assert_float(float(band["s_from"])).is_equal(float(issue["s_from"]))

@@ -17,6 +17,15 @@ extends Node3D
 ## file holds no expression of how the backend chunks an alignment (a fixed length today, perhaps a vertex
 ## budget or key-station-aligned cuts tomorrow): a client that guessed the count would silently render a
 ## truncated corridor, which looks like the data ending early rather than like a bug.
+##
+## **T-196**: [method build] keeps up to [constant PIPELINE_DEPTH] chunk requests in flight, the chunks nearest the camera first, and a
+## newer build or [method clear] drops the requests it has not sent yet. A span patch that moves the stations after it keeps the
+## chunks there as they are drawn and re-keys them by the change in length ([method rekey]): each chunk keeps the table its stations
+## were read from and the shift since, so [method station_at] reads the new stations of a re-keyed chunk exactly. They stay until the
+## chunks fetched for them cover them ([method drop_covered_stale]).
+
+## Emitted when one of a build's request lines ends (T-196); [method build] waits on it.
+signal _pipeline_step
 
 const LAYER_ID := "track"
 
@@ -31,6 +40,14 @@ const SLEEPER_SPACING_M := SleeperField.DEFAULT_SPACING_M
 ## Phase 1 does not need a mesh-simplification pipeline on top of it.
 const SLEEPER_LOD_NEAR_M := 400.0
 const CHUNK_LOD_FAR_M := 3000.0
+## How many chunk requests a build keeps in flight (T-196).
+const PIPELINE_DEPTH := 4
+## The most time the track builds spend building chunks in one frame before they wait for the next (T-196, as T-185's tail refresh): a
+## reply from [Session]'s cache arrives at once, and a whole corridor built in one frame would stall it. The budget is one for every
+## corridor and every refresh ([method frame_budget_left]), so two tracks loading or refreshing together share it.
+const BUILD_FRAME_BUDGET_USEC := 4000
+## How near two stations must be to count as the same, in the station arithmetic of a re-keyed corridor (T-196).
+const STATION_EPS_M := 1e-6
 
 var _alignment_id := ""
 var _wrappers: Array[Node3D] = []
@@ -41,6 +58,20 @@ var _vertex_counts := PackedInt32Array()
 var _total_vertex_count := 0
 var _table: AlignmentTable
 var _diagnostics_on := false
+# Per chunk shown, beside the arrays above (T-196): the table its stations were read from, its station range in that table, the shift
+# of its stations since, and whether it is a re-keyed chunk waiting to be replaced.
+var _pick_tables: Array[AlignmentTable] = []
+var _pick_ranges := PackedFloat64Array()  # (from, to) per chunk
+var _shifts := PackedFloat64Array()
+var _stale := PackedByteArray()
+var _build_generation := 0
+var _list_source := Callable()
+var _page_source := Callable()
+var _focus_source := Callable()
+# The frame the shared build budget was last charged in, what was charged in it, and the last charge.
+static var _budget_frame := -1
+static var _budget_used_usec := 0
+static var _last_charge_usec := 0
 
 
 func _ready() -> void:
@@ -84,9 +115,93 @@ func chunk_count() -> int:
 	return _wrappers.size()
 
 
-## The `chunk_index` of every chunk shown, in the order they were built.
+## The `chunk_index` of every chunk shown, ascending.
 func chunk_indices() -> PackedInt32Array:
 	return _chunk_indices
+
+
+## Test seam (T-196): `list` is a Callable `(alignment_id, chunk_length_m, spacing_m) -> Array` and `page` one
+## `(alignment_id, chunk_index, chunk_length_m, spacing_m) -> IpcEnvelope`, both coroutines. Empty Callables restore [Session]'s.
+func set_sources(list: Callable, page: Callable) -> void:
+	_list_source = list
+	_page_source = page
+
+
+## Where a build starts: a Callable `() -> Vector3` giving the point the nearest chunks are asked for first. Empty uses the viewport's
+## camera.
+func set_focus_source(source: Callable) -> void:
+	_focus_source = source
+
+
+## Whether the `i`-th chunk shown is re-keyed and waits to be replaced ([method rekey]).
+func is_stale_at(i: int) -> bool:
+	return _stale[i] != 0
+
+
+## How many re-keyed chunks wait to be replaced.
+func stale_count() -> int:
+	return _stale.count(1)
+
+
+## The `i`-th chunk shown: its wrapper node, which keeps its surfaces and its sleepers.
+func wrapper_at(i: int) -> Node3D:
+	return _wrappers[i]
+
+
+## The station at `point` (Godot axes, base-point-relative) on the track drawn: the nearest chunk's own table, projected onto its
+## nearest row pair, plus the shift of that chunk's stations since it was built (T-196). NAN when nothing is drawn. A re-keyed chunk
+## gives its old station plus the change in length, in float64, so a pick there reads the new station exactly.
+func station_at(point: Vector3) -> float:
+	var best := INF
+	var station := NAN
+	for i in _wrappers.size():
+		var found := project_onto(_pick_tables[i], point, _pick_ranges[2 * i], _pick_ranges[2 * i + 1])
+		if found[0] < best:
+			best = found[0]
+			station = found[1] + _shifts[i]
+	return station
+
+
+## The nearest point of `table` to `point` among its rows with a station in [from, to]: [distance, station], the station interpolated
+## in float64 between the two rows it falls between. [INF, NAN] when no row lies in the range.
+static func project_onto(table: AlignmentTable, point: Vector3, from: float, to: float) -> PackedFloat64Array:
+	var found := PackedFloat64Array([INF, NAN])
+	if table == null or table.row_count() == 0:
+		return found
+	var stations := table.stations()
+	var positions := table.positions()
+	var first := maxi(table.index_of(from), 0)
+	var last := table.index_of(to)
+	if last < first:
+		return found
+	var nearest := first
+	var nearest_d2 := INF
+	for i in range(first, last + 1):
+		var d2 := positions[i].distance_squared_to(point)
+		if d2 < nearest_d2:
+			nearest_d2 = d2
+			nearest = i
+	found[0] = sqrt(nearest_d2)
+	found[1] = stations[nearest]
+	for j in [nearest - 1, nearest + 1]:
+		if j < first or j > last:
+			continue
+		var a := positions[mini(nearest, j)]
+		var b := positions[maxi(nearest, j)]
+		var along := b - a
+		var length2 := along.length_squared()
+		if length2 <= 0.0:
+			continue
+		var t := clampf(along.dot(point - a) / length2, 0.0, 1.0)
+		var d := (a + along * t).distance_to(point)
+		if d < found[0]:
+			var s0: float = stations[mini(nearest, j)]
+			var s1: float = stations[maxi(nearest, j)]
+			found[0] = d
+			found[1] = s0 + t * (s1 - s0)
+	return found
+
+
 
 
 ## Chunk `i`'s tile origin (Godot axes, base-point-relative) -- the same value every one of that chunk's
@@ -112,31 +227,115 @@ func sleeper_instance_count() -> int:
 ## Coroutine. Replaces any previously built corridor with `alignment_id`'s track mesh: asks the backend for
 ## the chunk list (F18), pages each listed chunk by `chunk_index` (see F17 above) and places one
 ## [SleeperField] per chunk from `table`. `chunk_length_m` is only the value passed to the backend; the
-## number of chunks built is whatever the backend lists.
+## number of chunks built is whatever the backend lists. Up to [constant PIPELINE_DEPTH] requests are in flight at once, the chunks
+## nearest the focus ([method set_focus_source]) asked for first, and each chunk is built as its reply arrives (T-196). A newer build
+## or [method clear] supersedes this one: it sends nothing more and builds no reply that arrives after.
 func build(alignment_id: String, table: AlignmentTable, chunk_length_m: float = CHUNK_LENGTH_M) -> void:
 	_clear()
+	_build_generation += 1
+	var generation := _build_generation
 	_alignment_id = alignment_id
 	_table = table
 
-	var listed := await Session.fetch_track_mesh_chunks(alignment_id, chunk_length_m, FRAME_SPACING_M)
-	var chunk_indices: Array[int] = []
-	for info: Dictionary in listed:
-		var listed_index := int(info.get("chunk_index", 0))
-		if not chunk_indices.has(listed_index):
-			chunk_indices.append(listed_index)
-	chunk_indices.sort()
-
-	for chunk_index in chunk_indices:
-		var envelope := await Session.fetch_track_mesh(alignment_id, chunk_index, chunk_length_m, FRAME_SPACING_M)
-		if envelope == null:
-			break
-		_build_chunk_group(envelope, table)
+	var listed: Array = await _list(alignment_id, chunk_length_m)
+	if generation != _build_generation:
+		return
+	var line := {"queue": nearest_first(listed, _focus()), "running": 0}
+	for i in mini(PIPELINE_DEPTH, (line["queue"] as Array).size()):
+		line["running"] = int(line["running"]) + 1
+		_request_line(line, generation, alignment_id, table, chunk_length_m)
+	while int(line["running"]) > 0:
+		await _pipeline_step
+	if generation != _build_generation:
+		return
 
 	EventBus.track_mesh_ready.emit(alignment_id)
 
 
-## Removes the built corridor and forgets its alignment (T-166 B2: an undo took the alignment away).
+## The distinct chunk indices of the chunk list `listed`, the chunk whose tile origin is nearest `focus` first (ties by index).
+static func nearest_first(listed: Array, focus: Vector3) -> Array[int]:
+	var distance := {}
+	for info: Dictionary in listed:
+		var index := int(info.get("chunk_index", 0))
+		var origin: Array = info.get("tile_origin", [0.0, 0.0, 0.0])
+		var d := focus.distance_to(Vector3(origin[0], origin[1], origin[2]))
+		distance[index] = minf(float(distance.get(index, INF)), d)
+	var order: Array[int] = []
+	for index: int in distance:
+		order.append(index)
+	order.sort_custom(func(a: int, b: int) -> bool:
+		return distance[a] < distance[b] or (distance[a] == distance[b] and a < b))
+	return order
+
+
+## Coroutine, started without `await` by [method build]: one of its request lines. It takes the next chunk of the build's queue, asks
+## for it, builds it when it arrives, and goes on until the queue is empty, a request fails, or a newer build supersedes this one.
+func _request_line(line: Dictionary, generation: int, alignment_id: String, table: AlignmentTable, chunk_length_m: float) -> void:
+	var queue: Array = line["queue"]
+	while not queue.is_empty() and generation == _build_generation:
+		var chunk_index: int = queue.pop_front()
+		var envelope: IpcEnvelope = await _page(alignment_id, chunk_index, chunk_length_m)
+		if generation != _build_generation:
+			break
+		if envelope == null:
+			queue.clear()
+			break
+		while is_inside_tree() and not frame_budget_left() and generation == _build_generation:
+			await get_tree().process_frame
+		if generation != _build_generation:
+			break
+		var started := Time.get_ticks_usec()
+		_build_chunk_group(envelope, table)
+		charge_frame_budget(Time.get_ticks_usec() - started)
+	line["running"] = int(line["running"]) - 1
+	_pipeline_step.emit()
+
+
+## Whether this frame's track builds, of every corridor and refresh, have time left of [constant BUILD_FRAME_BUDGET_USEC] for one more
+## chunk (T-196): the first chunk of a frame always, a further one when a chunk as long as the last one charged still fits.
+static func frame_budget_left() -> bool:
+	_roll_frame_budget()
+	return _budget_used_usec == 0 or _budget_used_usec + _last_charge_usec <= BUILD_FRAME_BUDGET_USEC
+
+
+## Charges `usec` spent building track chunks to this frame's budget.
+static func charge_frame_budget(usec: int) -> void:
+	_roll_frame_budget()
+	_budget_used_usec += usec
+	_last_charge_usec = usec
+
+
+static func _roll_frame_budget() -> void:
+	var frame := Engine.get_process_frames()
+	if frame != _budget_frame:
+		_budget_frame = frame
+		_budget_used_usec = 0
+
+
+func _list(alignment_id: String, chunk_length_m: float) -> Array:
+	if _list_source.is_valid():
+		return await _list_source.call(alignment_id, chunk_length_m, FRAME_SPACING_M)
+	return await Session.fetch_track_mesh_chunks(alignment_id, chunk_length_m, FRAME_SPACING_M)
+
+
+func _page(alignment_id: String, chunk_index: int, chunk_length_m: float) -> IpcEnvelope:
+	if _page_source.is_valid():
+		return await _page_source.call(alignment_id, chunk_index, chunk_length_m, FRAME_SPACING_M)
+	return await Session.fetch_track_mesh(alignment_id, chunk_index, chunk_length_m, FRAME_SPACING_M)
+
+
+func _focus() -> Vector3:
+	if _focus_source.is_valid():
+		return _focus_source.call()
+	var viewport := get_viewport() if is_inside_tree() else null
+	var camera := viewport.get_camera_3d() if viewport != null else null
+	return camera.global_position if camera != null else Vector3.ZERO
+
+
+## Removes the built corridor and forgets its alignment (T-166 B2: an undo took the alignment away). A build still running sends
+## nothing more.
 func clear() -> void:
+	_build_generation += 1
 	_clear()
 	_alignment_id = ""
 	_table = null
@@ -180,9 +379,90 @@ func rebuild_chunk(table: AlignmentTable, envelope: IpcEnvelope, chunk_index: in
 	_build_chunk_group(envelope, table, infos)
 
 
+## The station range the `i`-th chunk shown covers now, its shift included (T-196): (start, end) in float64.
+func station_range_at(i: int) -> PackedFloat64Array:
+	return PackedFloat64Array([_pick_ranges[2 * i] + _shifts[i], _pick_ranges[2 * i + 1] + _shifts[i]])
+
+
+## What [method rekey] would do for a span from `span_start` to `span_end_before` (its old end), without doing it: [the lowest station a
+## removed chunk covers, the lowest station a kept chunk starts at], each INF when there is none.
+func rekey_plan(span_start: float, span_end_before: float) -> PackedFloat64Array:
+	var plan := PackedFloat64Array([INF, INF])
+	for i in _wrappers.size():
+		var start := _pick_ranges[2 * i] + _shifts[i]
+		var end := _pick_ranges[2 * i + 1] + _shifts[i]
+		if start >= span_end_before - STATION_EPS_M:
+			plan[1] = minf(plan[1], start)
+		elif end >= span_start - STATION_EPS_M:
+			plan[0] = minf(plan[0], start)
+	return plan
+
+
+## The station ranges of the re-keyed chunks that wait to be replaced, each (start, end) as they are now.
+func stale_ranges() -> Array[PackedFloat64Array]:
+	var found: Array[PackedFloat64Array] = []
+	for i in _wrappers.size():
+		if _stale[i] != 0:
+			found.append(station_range_at(i))
+	return found
+
+
+## A span patch that moved the stations after it, before its chunks are rebuilt (T-196): the chunks that start at or after the span's
+## old end `span_end_before` keep their meshes and are re-keyed by `delta` (their stations move; their geometry did not), and wait to be
+## replaced; every other chunk that reaches the span's start `span_start` goes, as the span changed it. Returns the lowest station the
+## removed chunks covered (INF when none was removed), from which the replacements are needed.
+func rekey(span_start: float, span_end_before: float, delta: float) -> float:
+	var removed_from := INF
+	for i in range(_wrappers.size() - 1, -1, -1):
+		var start := _pick_ranges[2 * i] + _shifts[i]
+		var end := _pick_ranges[2 * i + 1] + _shifts[i]
+		if start >= span_end_before - STATION_EPS_M:
+			_shifts[i] += delta
+			_stale[i] = 1
+			for child in _wrappers[i].get_children():
+				if child is TrackChunk:
+					(child as TrackChunk).shift_stations(delta)
+		elif end >= span_start - STATION_EPS_M:
+			removed_from = minf(removed_from, start)
+			_remove_chunk_at(i)
+	return removed_from
+
+
+## Removes the re-keyed chunks that the other chunks shown now cover from end to end (T-196): their replacements are in.
+func drop_covered_stale() -> void:
+	var fresh: Array[PackedFloat64Array] = []
+	for i in _wrappers.size():
+		if _stale[i] == 0:
+			fresh.append(station_range_at(i))
+	fresh.sort_custom(func(a: PackedFloat64Array, b: PackedFloat64Array) -> bool: return a[0] < b[0])
+	for i in range(_wrappers.size() - 1, -1, -1):
+		if _stale[i] != 0 and _covered(fresh, station_range_at(i)):
+			_remove_chunk_at(i)
+
+
+## Removes every re-keyed chunk still shown (T-196): the refresh that replaces them has ended.
+func drop_stale() -> void:
+	for i in range(_wrappers.size() - 1, -1, -1):
+		if _stale[i] != 0:
+			_remove_chunk_at(i)
+
+
+## Whether the ranges `sorted` (by start) cover `wanted` with no gap wider than [constant STATION_EPS_M].
+static func _covered(sorted: Array[PackedFloat64Array], wanted: PackedFloat64Array) -> bool:
+	var reached := wanted[0]
+	for part in sorted:
+		if part[0] > reached + STATION_EPS_M:
+			return false
+		reached = maxf(reached, part[1])
+		if reached >= wanted[1] - STATION_EPS_M:
+			return true
+	return false
+
+
+## Removes the chunk `chunk_index` built from the current stations; a re-keyed chunk of the same index stays until it is covered.
 func _remove_chunk(chunk_index: int) -> void:
 	for i in range(_chunk_indices.size() - 1, -1, -1):
-		if _chunk_indices[i] == chunk_index:
+		if _chunk_indices[i] == chunk_index and _stale[i] == 0:
 			_remove_chunk_at(i)
 
 
@@ -196,6 +476,11 @@ func _remove_chunk_at(i: int) -> void:
 	_tile_origins.remove_at(i)
 	_chunk_indices.remove_at(i)
 	_vertex_counts.remove_at(i)
+	_pick_tables.remove_at(i)
+	_pick_ranges.remove_at(2 * i + 1)
+	_pick_ranges.remove_at(2 * i)
+	_shifts.remove_at(i)
+	_stale.remove_at(i)
 
 
 func set_visible_layer(should_be_visible: bool) -> void:
@@ -233,6 +518,10 @@ func _clear() -> void:
 	_chunk_indices.clear()
 	_vertex_counts.clear()
 	_total_vertex_count = 0
+	_pick_tables.clear()
+	_pick_ranges.clear()
+	_shifts.clear()
+	_stale.clear()
 
 
 ## One chunk's surfaces (up to 3: rail_left, rail_right, ballast) plus the one [SleeperField] that spans the same station range,
@@ -279,12 +568,21 @@ func _build_chunk_group(envelope: IpcEnvelope, table: AlignmentTable, chunks: Ar
 	sleeper_field.populate(table, station_start, station_end, SLEEPER_SPACING_M, tile_origin, envelope.result.get("excluded", []))
 	wrapper.add_child(sleeper_field)
 
-	_wrappers.append(wrapper)
-	_sleeper_fields.append(sleeper_field)
-	_tile_origins.append(tile_origin)
-	_chunk_indices.append(chunk_index)
-	_vertex_counts.append(vertex_count)
+	# The chunks are kept in the order of their index, whatever order they arrive in (T-196).
+	var at := _chunk_indices.size()
+	while at > 0 and _chunk_indices[at - 1] > chunk_index:
+		at -= 1
+	_wrappers.insert(at, wrapper)
+	_sleeper_fields.insert(at, sleeper_field)
+	_tile_origins.insert(at, tile_origin)
+	_chunk_indices.insert(at, chunk_index)
+	_vertex_counts.insert(at, vertex_count)
 	_total_vertex_count += vertex_count
+	_pick_tables.insert(at, table)
+	_pick_ranges.insert(2 * at, station_end)
+	_pick_ranges.insert(2 * at, station_start)
+	_shifts.insert(at, 0.0)
+	_stale.insert(at, 0)
 
 
 ## `uvs_<i>_<surface>` decodes to a flat `PackedFloat32Array` (`IpcEnvelope._decode_array` only builds a

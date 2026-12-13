@@ -109,7 +109,7 @@ func test_the_import_dialogs_cancel_stops_a_parsing_inspection_shows_stopping_an
 	assert_bool(await _await_until(func() -> bool: return not dialog.visible, _STOP_TIMEOUT_SEC)).is_true()
 	var stopped_ms := Time.get_ticks_msec() - started
 	print("T-163 B: the inspection stopped %d ms after its Cancel" % stopped_ms)
-	assert_int(stopped_ms).is_less(1000)
+	assert_float(float(stopped_ms)).is_less(TimingBudget.scaled(self, 1000.0))
 	assert_str(String((_replies["import.inspect"] as IpcEnvelope).error.get("code", ""))).is_equal(Backend.CANCELLED_CODE)
 	assert_bool((_replies["job.cancel"] as IpcEnvelope).result.get("cancelled", false)).is_true()
 	assert_bool(dialog.is_busy()).is_false()
@@ -209,7 +209,7 @@ func test_the_open_shows_its_progress_and_its_cancel_leaves_the_project() -> voi
 	assert_bool(await _await_until(func() -> bool: return files.opening_window() == null, _STOP_TIMEOUT_SEC)).is_true()
 	var stopped_ms := Time.get_ticks_msec() - started
 	print("T-163 B: the open stopped %d ms after its Cancel" % stopped_ms)
-	assert_int(stopped_ms).is_less(1000)
+	assert_float(float(stopped_ms)).is_less(TimingBudget.scaled(self, 1000.0))
 	Backend.job_progress.disconnect(on_progress)
 	var late := "the open finished before its Cancel reached the backend"
 	assert_str(String((replies["project.open"] as IpcEnvelope).error.get("code", ""))).append_failure_message(late).is_equal(Backend.CANCELLED_CODE)

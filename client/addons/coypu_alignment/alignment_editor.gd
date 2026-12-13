@@ -32,9 +32,6 @@ const TRACK_PAGE_BYTES := 8 * 1024 * 1024
 ## The most blob bytes one reply of a tail refresh carries (T-185 round 3): a few chunks, so that decoding a reply does not stall a frame
 ## the way an 8 MiB one does (about 45 ms).
 const TAIL_PAGE_BYTES := 1024 * 1024
-## The most time a tail refresh spends rebuilding chunks in one frame before it waits for the next (T-185 round 3): a chunk takes about
-## 3 ms to build, so a frame builds one or two.
-const TAIL_FRAME_BUDGET_USEC := 4000
 
 var _main: Node
 var _world: SubViewport
@@ -124,6 +121,7 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	_csv.done.connect(_on_csv_done)
 	_parallel.set_request(_request)
 	_parallel.set_camera_source(Callable(self, "_active_camera"))
+	_parallel.set_generation_source(func() -> int: return _tail_generation)
 	_world.add_child(_parallel)
 	_handles.locked_pressed.connect(_on_locked_pressed)
 	_parallel_dialog = ParallelTrackDialog.new()
@@ -221,7 +219,8 @@ func last_commit_ms() -> float:
 
 ## The stages of the last commit, each the milliseconds from the release to its end (T-185): `document_changed`, `design_get`,
 ## `frame_table`, `corridor` and `handles`, and beside the design and the frame table, `chunk_list` and `track_pages`. The section's
-## refresh runs from `handles` to [method last_commit_ms].
+## refresh runs from `handles` to `section`, and the spans of the tracks beside the design from `section` to `parallel` (T-196), which
+## ends at [method last_commit_ms].
 func last_commit_stages() -> Dictionary:
 	return _last_commit_stages
 
@@ -691,16 +690,27 @@ func _run_patch() -> void:
 
 ## Coroutine. Brings the session, the frame table and the track to a change the backend made: a span patch when the change names
 ## one span of this design, and a full reload otherwise (an undo or a redo, which the backend describes without spans). The tracks drawn
-## beside it follow (T-178): each one the change names is patched by its own span, or read again.
+## beside it follow (T-178): each one the change names is patched by its own span, or read again. The commit counts done once the
+## design's span and the span of each track beside it are drawn (T-196); the chunks after a span whose stations moved are read again
+## after it, the design's by [method _refresh_tail] and a derived track's by its own refresh, both superseded by a newer change.
 func _apply_change(change: Dictionary) -> void:
 	_mark_stage("document_changed")
 	if _session == null or not _active:
 		return
-	if _touches_design(change):
+	var generation := _tail_generation
+	var released_usec := -1
+	var tail: Array[int] = []
+	var touches_design := _touches_design(change)
+	var span_patch := false
+	if touches_design:
 		var spans := _spans_of(change)
-		var span_patch := spans.size() == 1 and not bool(change.get("full", false))
+		span_patch = spans.size() == 1 and not bool(change.get("full", false))
 		if span_patch:
 			_run_track_job(spans[0])
+	# The span requests of the tracks beside the design go out with the design's own (T-196).
+	_parallel.prefetch(change)
+	if touches_design:
+		var spans := _spans_of(change)
 		if not await _session.refresh(_request) or not _active:
 			if span_patch:
 				await _track_job_result()
@@ -708,7 +718,6 @@ func _apply_change(change: Dictionary) -> void:
 		_mark_stage("design_get")
 		var revision := int(change.get("revision", _applied_revision))
 		var patched := false
-		var tail: Array[int] = []
 		if span_patch:
 			patched = await _patch_span(spans[0])
 			if patched:
@@ -723,14 +732,17 @@ func _apply_change(change: Dictionary) -> void:
 		_mark_stage("handles")
 		_refresh_section()
 		_mark_stage("section")
-		# The design's own commit ends here (T-185), and its tail refresh starts after it; the tracks beside it follow after both.
-		var released_usec := _commit_started_usec
-		_end_commit()
-		if not tail.is_empty():
-			_refresh_tail(_track_job_chunks, tail, _table, released_usec)
+		released_usec = _commit_started_usec
+	var chunks := _track_job_chunks
+	var table := _table
 	await _sync_parallel(change)
-	if _active:
-		_end_commit()
+	if not _active:
+		return
+	_mark_stage("parallel")
+	# The commit ends once the tracks beside the design have their spans drawn (T-196); the refreshes after the spans follow it.
+	_end_commit()
+	if not tail.is_empty() and not _tail_superseded(generation):
+		_refresh_tail(chunks, tail, table, released_usec)
 
 
 ## Ends the timing of a committed drag, when one is timed: the commit's time and stages are kept, and the ghost goes.
@@ -830,11 +842,12 @@ func _span_track_pages(span: Dictionary) -> Variant:
 ## chainage is kept: their stations moved, so until they are rebuilt each meets its rebuilt neighbours with a gap or an overlap of the
 ## change in length. They are asked for in `alignment.track_mesh` requests of at most [constant TAIL_PAGE_BYTES], sent one after
 ## another while the replies already in are applied ([method _fetch_tail_pages]). A reply is applied from the frame after it arrived,
-## chunk by chunk, for at most [constant TAIL_FRAME_BUDGET_USEC] in a frame. A newer change, a reload or leaving edit mode supersedes
-## the refresh ([method _supersede_tail]); a superseded refresh applies nothing more. `released_usec` is the committed drag's release,
-## or -1.
+## chunk by chunk, within the frame budget all track builds share ([method TrackCorridor.frame_budget_left], T-196): a chunk takes
+## about 3 ms to build, so a frame builds one or two. A newer change, a reload or leaving edit mode supersedes the refresh
+## ([method _supersede_tail]); a superseded refresh applies nothing more. `released_usec` is the committed drag's release, or -1.
 func _refresh_tail(chunks: Array, indices: Array[int], table: AlignmentTable, released_usec: int) -> void:
-	_tail_generation += 1
+	# The generation is the change's: [method _on_document_changed] moved it on when the change arrived (T-196), and the tracks beside
+	# the design refresh under the same one.
 	var generation := _tail_generation
 	_tail_busy = true
 	var batches := DesignPatch.track_batches(chunks, indices, TAIL_PAGE_BYTES)
@@ -848,14 +861,14 @@ func _refresh_tail(chunks: Array, indices: Array[int], table: AlignmentTable, re
 		var page: IpcEnvelope = pages[b]
 		if page == null or page.type != "res":
 			break
-		var frame_start := Time.get_ticks_usec()
 		for chunk_index: int in batches[b]:
-			if Time.get_ticks_usec() - frame_start >= TAIL_FRAME_BUDGET_USEC:
+			while not TrackCorridor.frame_budget_left():
 				await get_tree().process_frame
 				if _tail_superseded(generation):
 					return
-				frame_start = Time.get_ticks_usec()
+			var started := Time.get_ticks_usec()
 			_main.corridor().rebuild_chunk(table, page, chunk_index)
+			TrackCorridor.charge_frame_budget(Time.get_ticks_usec() - started)
 	if _tail_superseded(generation):
 		return
 	_tail_busy = false
@@ -1019,9 +1032,13 @@ func _reference_name() -> String:
 
 
 ## Coroutine. Shows the tracks related to the design in edit mode beside it and brings them to `change` ([ParallelTracks]): the designs
-## derived from it, and the one it is derived from. Which designs are related is read from each design's `design.get`.
+## derived from it, and the one it is derived from. Which designs are related is read from each design's `design.get`, unless the change
+## only moved designs (T-196): then the tracks shown are still the related ones, and only follow it.
 func _sync_parallel(change: Dictionary) -> void:
 	if not _active or _session == null:
+		return
+	if _only_moves_designs(change):
+		await _parallel.apply_change(change)
 		return
 	var design_id := _design_id
 	var references := {design_id: _session.reference_id()}
@@ -1047,6 +1064,28 @@ func _sync_parallel(change: Dictionary) -> void:
 	var built := await _parallel.show_only(ParallelTracks.companions_of(design_id, references))
 	if _active and _design_id == design_id and not change.is_empty():
 		await _parallel.apply_change(change, built)
+
+
+## Whether `change` adds and removes nothing and names every design it changed by a span: an edit of the geometry, which cannot change
+## which designs follow which (a detach or a new rule changes a design without a span).
+func _only_moves_designs(change: Dictionary) -> bool:
+	if change.is_empty() or bool(change.get("full", false)):
+		return false
+	if not (change.get("added", []) as Array).is_empty() or not (change.get("removed", []) as Array).is_empty():
+		return false
+	var designs := {_design_id: true}
+	for entry: Dictionary in Session.alignments():
+		if bool(entry.get("design", false)):
+			designs[String(entry.get("alignment_id", ""))] = true
+	for id in _parallel.ids():
+		designs[id] = true
+	var spanned := {}
+	for span: Dictionary in change.get("spans", []):
+		spanned[String(span.get("alignment_id", ""))] = true
+	for id: Variant in change.get("changed", []):
+		if designs.has(String(id)) and not spanned.has(String(id)):
+			return false
+	return true
 
 
 func _constraint_direction() -> Vector2:

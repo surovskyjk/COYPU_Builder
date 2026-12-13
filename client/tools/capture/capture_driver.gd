@@ -2711,11 +2711,21 @@ func _capture_parallel_track() -> void:
 func _parallel_in_preset(preset: String, editor: AlignmentEditor, block: Dictionary, reference: String, derived: String) -> void:
 	_shell.apply_preset(StringName(preset))
 	var index := int(block["pi_index"])
-	# The double track, with the reference in edit mode and the derived track drawn beside it.
+	# The double track, with the reference in edit mode and the derived track drawn beside it. Both tracks load through the pipelined
+	# build, whose frames are timed (T-196).
 	Session.selection().select(SelectionState.KIND_ALIGNMENT, reference)
-	if not await editor.enter(reference):
+	_frame_ms.clear()
+	_last_frame_usec = 0
+	_recording_frames = true
+	var entered := await editor.enter(reference)
+	_recording_frames = false
+	if not entered:
 		_errors.append("parallel_track %s: the reference could not be opened in the editor" % preset)
 		return
+	var load_stats := frame_stats(_frame_ms)
+	_record_check("parallel_track", "parallel_track_%s_load_frames" % preset, true, {
+		"frames": load_stats["frames"], "frame_p95_ms": load_stats["p95_ms"], "frame_max_ms": load_stats["max_ms"]})
+	print("capture: parallel_track %s  load: %d frames, p95=%.2f max=%.2f ms" % [preset, load_stats["frames"], load_stats["p95_ms"], load_stats["max_ms"]])
 	if not await _parallel_view(editor, index, float(block["distance_m"]), preset):
 		return
 	_record_check("parallel_track", "parallel_track_%s_double_track_corridors" % preset, true, {"corridors": _corridor_census()})
@@ -2774,16 +2784,39 @@ func _parallel_in_preset(preset: String, editor: AlignmentEditor, block: Diction
 	await _frames(20)
 	await _shot_png("parallel_track_%s_drag" % preset, "parallel_track")
 	_send_button(MOUSE_BUTTON_LEFT, false, last)
-	# The derived track's patch refetches every chunk past the edit when its length changes, which on an 18 km line takes longer than a
-	# drag of the reference alone, so the wait here is longer.
+	# The commit waits for the derived track's span too; the chunks after it follow in the background (T-196).
 	var commit_deadline := Time.get_ticks_msec() + int(_PARALLEL_COMMIT_TIMEOUT_S * 1000.0)
 	while (editor.last_commit_ms() == commit_before or editor.is_patching()) and Time.get_ticks_msec() < commit_deadline:
 		await get_tree().process_frame
+	# The derived track's chunks after its span, and the design's tail, are read again after the commit (T-196): their frames are timed.
+	var refresh_started := Time.get_ticks_msec()
+	_frame_ms.clear()
+	_last_frame_usec = 0
+	_recording_frames = true
+	while (editor.parallel_tracks().is_refreshing_any() or editor.is_refreshing_tail()) and Time.get_ticks_msec() < commit_deadline:
+		await get_tree().process_frame
+	_recording_frames = false
+	var refresh_stats := frame_stats(_frame_ms)
+	var refresh_ms := Time.get_ticks_msec() - refresh_started
 	await _frames(20)
+	# The same view at rest, to tell the drawing's own frame time from the refresh's.
+	_frame_ms.clear()
+	_last_frame_usec = 0
+	_recording_frames = true
+	await _frames(60)
+	_recording_frames = false
+	var rest_stats := frame_stats(_frame_ms)
 	var followed := editor.parallel_tracks().patch_count() + editor.parallel_tracks().load_count() > patches_before + loads_before
 	_record_check("parallel_track", "parallel_track_%s_follow" % preset, editor.last_commit_ms() != commit_before and followed, {
-		"commit_ms": editor.last_commit_ms(), "derived_patches": editor.parallel_tracks().patch_count() - patches_before,
-		"derived_loads": editor.parallel_tracks().load_count() - loads_before, "corridors": _corridor_census()})
+		"commit_ms": editor.last_commit_ms(), "commit_stages": editor.last_commit_stages(),
+		"derived_patches": editor.parallel_tracks().patch_count() - patches_before,
+		"derived_deferred": editor.parallel_tracks().deferred_count(), "derived_loads": editor.parallel_tracks().load_count() - loads_before,
+		"refresh_ms": refresh_ms, "refresh_frames": refresh_stats["frames"], "refresh_frame_p95_ms": refresh_stats["p95_ms"],
+		"refresh_frame_max_ms": refresh_stats["max_ms"], "rest_frame_p50_ms": rest_stats["p50_ms"], "rest_frame_p95_ms": rest_stats["p95_ms"],
+		"corridors": _corridor_census()})
+	print("capture: parallel_track %s  commit %.1f ms; refresh after it %d ms, %d frames, p95=%.2f max=%.2f ms; at rest p50=%.2f p95=%.2f ms" % [
+		preset, editor.last_commit_ms(), refresh_ms, refresh_stats["frames"], refresh_stats["p95_ms"], refresh_stats["max_ms"],
+		rest_stats["p50_ms"], rest_stats["p95_ms"]])
 	await _shot_png("parallel_track_%s_follow" % preset, "parallel_track")
 	if editor.last_commit_ms() == commit_before:
 		_errors.append("parallel_track %s: the release made no commit" % preset)

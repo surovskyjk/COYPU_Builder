@@ -293,6 +293,9 @@ func test_rebuild_chunks_replaces_every_chunk_of_one_multi_chunk_reply() -> void
 		if wrappers.size() == 1:
 			assert_int((wrappers[0] as Node).get_child_count()).append_failure_message(
 				"chunk %d lacks a surface or its sleepers" % wanted).is_equal(4)
+	# The replaced chunks 2 and 3 are freed at the end of the frame (`queue_free`): the test lives to see it, so gdUnit4 does not count
+	# them as orphans.
+	await get_tree().process_frame
 
 
 func test_layer_state_visibility_hides_and_restores_the_corridor() -> void:

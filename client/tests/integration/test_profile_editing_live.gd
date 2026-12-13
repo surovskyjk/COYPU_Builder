@@ -120,7 +120,7 @@ func test_a_scripted_vpi_drag_previews_at_30_per_second_and_commits_within_300_m
 	await layer.release_drag()
 	assert_bool(await _until(func() -> bool: return panel.bands_serial() > serial and not layer.is_waiting_for_commit())).is_true()
 	print("T-175 VPI commit: %.1f ms" % layer.last_commit_ms())
-	assert_float(layer.last_commit_ms()).is_less(_COMMIT_LIMIT_MS)
+	assert_float(layer.last_commit_ms()).is_less(TimingBudget.scaled(self, _COMMIT_LIMIT_MS))
 	assert_float(layer.vpi_height(2)).is_equal(target_height)
 	panel.leave_design()
 

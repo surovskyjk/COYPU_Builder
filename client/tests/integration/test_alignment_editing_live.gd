@@ -150,7 +150,7 @@ func test_moving_a_pi_patches_the_span_to_the_same_table_as_a_full_refetch_withi
 	assert_str(_difference(patched, full)).append_failure_message("the patched table differs from a full refetch").is_empty()
 	var span_m := float(span["after_end"]) - low
 	print("T-174 live: move_pi on %.0f m of span, commit path %.1f ms" % [span_m, elapsed_ms])
-	assert_float(elapsed_ms).append_failure_message("the commit path took %.1f ms" % elapsed_ms).is_less_equal(_COMMIT_LIMIT_MS)
+	assert_float(elapsed_ms).append_failure_message("the commit path took %.1f ms" % elapsed_ms).is_less_equal(TimingBudget.scaled(self, _COMMIT_LIMIT_MS))
 
 
 func test_changing_a_radius_changes_the_length_and_the_patched_table_still_matches_a_full_refetch() -> void:

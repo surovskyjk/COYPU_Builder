@@ -18,10 +18,12 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
+import pytest
 
+from coypu_design.checks import run as run_checks
 from coypu_design.placement import follow
 from coypu_document import junction_rows
-from coypu_server import commands, junction_core, junction_follow
+from coypu_server import check_view, commands, junction_core, junction_follow
 from coypu_server.session import Session
 from fixtures.synthetic.junctions import (
     STRAIGHT_STATION,
@@ -32,6 +34,7 @@ from fixtures.synthetic.junctions import (
     station_end,
 )
 from fixtures.synthetic.placement import call, kralupy, ok, refused
+from test_checks_live import _spacing_pack
 
 TURNOUT = "heavy_rail_turnout_r500_1in12"
 CROSSOVER = "heavy_rail_crossover_r300_1in9"
@@ -416,3 +419,39 @@ async def test_a_group_of_a_junction_change_and_a_design_edit_appends_their_span
     assert session.pending_change is not None and list(session.pending_change.spans) == spans
     for design_id, build in builds.items():
         assert build.spans == [span for span in (*spans, *ranges) if span.alignment_id == design_id]
+
+
+async def test_a_family_change_live_check_with_the_memo_gives_the_spacing_issues_of_a_run_without_it(
+    tmp_path, monkeypatch
+):
+    """Integration 8 with T-196: the junction commands run the live checks, and the spacing check keeps each
+    pair's samples in the project's memo. A family change regenerates the leg 17.8 m shorter; the live check
+    of `junction.set`, run with the memo `junction.place` filled, gives the spacing issues, ids and values of
+    a run without the memo on the same span, against the main track and against the parallel one."""
+    session, design, _parallel = await kralupy_tracks(tmp_path / "k.coypub")
+    imported = await ok(session, "rules.import", {"text": _spacing_pack()})
+    await ok(session, "rules.set_active", {"mode": "heavy_rail", "hash": imported["hash"]})
+    placed = await place(session, TURNOUT, design, STRAIGHT_STATION)
+    leg_id = placed["legs"]["diverging"]
+    project = _project(session)
+    assert any(leg_id in pair for pair in project.check_memo)  # the place's live check filled it
+    runs: list[tuple] = []
+    live = check_view.live
+
+    def recording(project_, spans, keys):
+        spans, keys = tuple(spans), tuple(keys)
+        reply = live(project_, spans, keys)
+        view = check_view.session_view(project_)
+        span = check_view.live_span(project_, spans, keys)
+        runs.append((reply, run_checks(view, check_view.active_packs(project_), span, memo=None)))
+        return reply
+
+    monkeypatch.setattr(check_view, "live", recording)
+    await ok(session, "junction.set", {"id": placed["junction_id"], "family": SHORT_TURNOUT})
+    ((reply, full),) = runs
+    got = [issue for issue in reply["issues_in_span"] if issue["check"] == "track_spacing.min"]
+    want = [issue for issue in full.issues if issue.check == "track_spacing.min"]
+    assert sum(leg_id in issue["objects"] for issue in got) == 2  # beside the main track and the parallel one
+    assert [issue["id"] for issue in got] == [issue.id for issue in want]
+    for a, b in zip(got, want, strict=True):
+        assert (a["s_from"], a["s_to"], a["value"]) == pytest.approx((b.s_from, b.s_to, b.value), abs=1e-6)

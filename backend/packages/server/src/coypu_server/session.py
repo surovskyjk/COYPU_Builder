@@ -50,6 +50,10 @@ CONTEXT_TILE_CACHE_SIZE = 64
 CONTEXT_CACHE_BYTES = 256 * 1024 * 1024  # the draped tiles of one project, by their arrays' size (T-150)
 MAX_EXECUTING = 4  # coroutine requests of one connection that do their blocking work at once
 MAX_NETWORK = 4  # compositions of one connection that wait for a streamed imagery service at once (F50)
+# Track-mesh bakes of one session at once (T-196). They pass through `gate` too, so they never hold more of it
+# than this: the other slots stay free for a ghost's preview. One bake thread also leaves the event loop the
+# GIL more often than several, so a small read is answered while chunks bake.
+MAX_BAKES = 1
 _REVISIONS = itertools.count(1)  # process-wide, so a revision is never reused across projects
 _GENERATIONS = itertools.count(1)  # process-wide: a source entry's generation is never reused (T-150, F9)
 
@@ -507,6 +511,9 @@ class ProjectState:
     issue_notes: dict[str, coypub.IssueNote] = field(default_factory=dict)
     # The newest full check run (T-189): derived data, never saved; stale once the revision moves.
     check_result: object | None = field(default=None, repr=False)
+    # What the checks keep from one run to the next (T-196): the spacing samples of each pair of tracks, with
+    # the geometry they were measured on, so a live run measures only where an edit changed a track.
+    check_memo: dict = field(default_factory=dict, repr=False)
     # The variant the session edits in: a session state, never saved. None is the preferred variant (T-167).
     active_variant: str | None = None
     revision: int = 0  # the document revision: every commit, undo and redo counts one (ADR 0013 §5)
@@ -856,6 +863,8 @@ class Session:
     gate: asyncio.Semaphore = field(default_factory=lambda: asyncio.Semaphore(MAX_EXECUTING), repr=False)
     # Imagery compositions that wait for a streamed service pass through `net_gate`, not `gate` (F50).
     net_gate: asyncio.Semaphore = field(default_factory=lambda: asyncio.Semaphore(MAX_NETWORK), repr=False)
+    # Track-mesh bakes wait here before they take a slot of `gate` (T-196).
+    bake_gate: asyncio.Semaphore = field(default_factory=lambda: asyncio.Semaphore(MAX_BAKES), repr=False)
     # The connections attached to this session: its own, and any that joined it (T-146, Part C).
     members: set = field(default_factory=set, repr=False)
     # The last state change of any connection: every change of the session waits for it, in arrival order.

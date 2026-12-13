@@ -5,6 +5,8 @@ frame (`coypu_kernel/lrs.py: TrackFrames`). Positions come straight from `frames
 
 from __future__ import annotations
 
+from functools import lru_cache
+
 import numpy as np
 
 from coypu_io_mesh.profiles import Profile
@@ -38,6 +40,19 @@ def _perimeter_u(points: np.ndarray) -> np.ndarray:
     return np.concatenate([[0.0], np.cumsum(seg)])
 
 
+@lru_cache(maxsize=64)
+def _profile_terms(points: bytes, k: int) -> tuple[np.ndarray, np.ndarray]:
+    """The outward normal and the perimeter distance of each of the `k` points of a profile, given by the
+    bytes of its float64 `(k, 2)` points: they depend on the profile alone, so one pair is kept per profile
+    and shared by every sweep of it (T-196). Read-only."""
+    ring = np.frombuffer(points, dtype=np.float64).reshape(k, 2)
+    normals = _vertex_normals(ring)
+    perimeter = _perimeter_u(ring)
+    normals.flags.writeable = False
+    perimeter.flags.writeable = False
+    return normals, perimeter
+
+
 def sweep_profile(profile: Profile, frames: TrackFrames) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """`profile.points` (k, 2) swept along every row of `frames` (n rows) -> `(vertices, normals, uvs)`,
     each float64 and row-major with the profile point index varying fastest: row `i*k + j` is frame `i`,
@@ -57,19 +72,22 @@ def sweep_profile(profile: Profile, frames: TrackFrames) -> tuple[np.ndarray, np
         + z[None, :, None] * frames.up[:, None, :]
     ).reshape(n * k, 3)
 
-    local_normals = _vertex_normals(profile.points)
+    local_normals, perimeter = _profile_terms(
+        np.ascontiguousarray(profile.points, dtype=np.float64).tobytes(), k
+    )
     ny, nz = local_normals[:, 0], local_normals[:, 1]
     normals = (
         ny[None, :, None] * frames.left[:, None, :] + nz[None, :, None] * frames.up[:, None, :]
     ).reshape(n * k, 3)
 
-    u = np.tile(_perimeter_u(profile.points), n)
+    u = np.tile(perimeter, n)
     v = np.repeat(frames.station, k)
     uvs = np.column_stack([u, v])
 
     return vertices, normals, uvs
 
 
+@lru_cache(maxsize=1024)
 def tube_indices(n_stations: int, k: int) -> np.ndarray:
     """Flat `(m,)` int32 triangle indices for `n_stations` swept rings of `k` closed profile points: for
     ring `i` and profile point `j`, quad corners `a=(i,j)`, `b=(i,j+1)`, `c=(i+1,j)`, `d=(i+1,j+1)` split
@@ -78,6 +96,9 @@ def tube_indices(n_stations: int, k: int) -> np.ndarray:
     counter-clockwise** (`y` as the x-axis, `z` as the y-axis) -- unlike the normals, which are correct for
     either winding, this fixed triangle order is not self-correcting, so every `Profile` in `profiles.py`
     is deliberately authored counter-clockwise.
+
+    The indices depend on the two sizes alone, so one array is kept per pair and shared by every call that
+    asks for it (T-196): it is read-only.
     """
     i = np.arange(n_stations - 1)
     j = np.arange(k)
@@ -90,4 +111,6 @@ def tube_indices(n_stations: int, k: int) -> np.ndarray:
     d = ((ii + 1) * k + jjn).ravel()
     tri1 = np.column_stack([a, b, c])
     tri2 = np.column_stack([b, d, c])
-    return np.concatenate([tri1, tri2], axis=0).astype(np.int32).reshape(-1)
+    indices = np.concatenate([tri1, tri2], axis=0).astype(np.int32).reshape(-1)
+    indices.flags.writeable = False
+    return indices

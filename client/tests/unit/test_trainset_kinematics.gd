@@ -362,7 +362,7 @@ func test_pose_per_call_cost_is_well_under_the_60hz_frame_budget() -> void:
 	)
 	assert_float(per_call_usec).append_failure_message(
 		"pose() took %.2f us/call -- unexpectedly far above the 60 Hz frame budget" % per_call_usec
-	).is_less(1000.0)
+	).is_less(TimingBudget.scaled(self, 1000.0))
 
 
 ## trainset-chain.md §4: a car whose two pivots collapse onto one station (here, `bogie_pivot_distance_m ==

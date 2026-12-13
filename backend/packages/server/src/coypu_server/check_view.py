@@ -314,7 +314,7 @@ def live_span(
 
 def live_result(project: ProjectState, spans: Iterable[Any], keys: Iterable[RowKey]) -> CheckResult:
     span = live_span(project, spans, keys)
-    return run_checks(session_view(project), active_packs(project), span)
+    return run_checks(session_view(project), active_packs(project), span, memo=project.check_memo)
 
 
 def live(project: ProjectState, spans: Iterable[Any], keys: Iterable[RowKey]) -> dict[str, Any] | None:

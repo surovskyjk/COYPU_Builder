@@ -17,7 +17,7 @@ derived track, and a design's line speed when it has one. The server implements 
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, MutableMapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Final, Protocol
 
@@ -98,12 +98,16 @@ class Context:
         packs: Mapping[str, RulePack],
         span: tuple[SpanRange, ...] | None,
         checkpoint: Callable[[], None] | None = None,
+        memo: MutableMapping[object, object] | None = None,
     ) -> None:
         self.view = view
         self.packs = packs
         self.span = span
         self.missing: set[tuple[str, str]] = set()
         self.cache: dict[object, object] = {}
+        # What a check keeps from one run to the next (T-196): the caller holds it, the checks read and
+        # refresh it. A check must give the same issues with it as without it.
+        self.memo = memo
         self._checkpoint = checkpoint
 
     def checkpoint(self) -> None:
@@ -134,18 +138,43 @@ class Context:
         across. None for a full run (no restriction)."""
         if self.span is None:
             return None
-        found: list[tuple[float, float]] = []
+        return list(self._ranges(design_id, objects))
+
+    def _ranges(self, design_id: str, objects: Iterable[str]) -> Iterator[tuple[float, float]]:
+        """The span on `design_id`'s stations, its own ranges first: the others are mapped across only when
+        they are asked for (T-196)."""
+        assert self.span is not None
         others = set(objects) - {design_id}
         for span_id, a, b in self.span:
             if span_id == design_id:
-                found.append((a, b))
-            elif span_id in others:
+                yield (a, b)
+        for span_id, a, b in self.span:
+            if span_id in others:
                 mapped = self._mapped(span_id, design_id, a, b)
                 if mapped is not None:
-                    found.append(mapped)
-        return found
+                    yield mapped
+
+    def names(self, design_id: str, objects: Iterable[str] = ()) -> bool:
+        """Whether the span has a range on `design_id`'s stations (always, for a full run): its own, or one of
+        the other `objects` that can be mapped across."""
+        if self.span is None:
+            return True
+        others = set(objects) - {design_id}
+        for span_id, _a, _b in self.span:
+            if span_id == design_id:
+                return True
+            if span_id in others and self.view.evaluation(span_id) is not None:
+                if self.view.evaluation(design_id) is not None:
+                    return True
+        return False
 
     def _mapped(self, source_id: str, target_id: str, a: float, b: float) -> tuple[float, float] | None:
+        key = ("mapped", source_id, target_id, a, b)
+        if key not in self.cache:
+            self.cache[key] = self._map(source_id, target_id, a, b)
+        return self.cache[key]  # type: ignore[return-value]
+
+    def _map(self, source_id: str, target_id: str, a: float, b: float) -> tuple[float, float] | None:
         source = self.view.evaluation(source_id)
         target = self.view.evaluation(target_id)
         if source is None or target is None:
@@ -162,13 +191,13 @@ class Context:
     def meets_span(self, issue: Issue) -> bool:
         """Whether an issue's station range meets the span (always, for a full run)."""
         design_id = str(issue.args.get(DESIGN_ARG, issue.objects[0] if issue.objects else ""))
-        intervals = self.intervals(design_id, issue.objects)
-        if intervals is None:
+        if self.span is None:
             return True
         if issue.s_from is None or issue.s_to is None:
-            return bool(intervals)
+            return self.names(design_id, issue.objects)
         return any(
-            issue.s_from <= b + OVERLAP_EPS_M and issue.s_to >= a - OVERLAP_EPS_M for a, b in intervals
+            issue.s_from <= b + OVERLAP_EPS_M and issue.s_to >= a - OVERLAP_EPS_M
+            for a, b in self._ranges(design_id, issue.objects)
         )
 
 
@@ -244,14 +273,16 @@ def run(
     *,
     progress: Callable[[int, int], None] | None = None,
     checkpoint: Callable[[], None] | None = None,
+    memo: MutableMapping[object, object] | None = None,
 ) -> CheckResult:
     """Run the checks. `pack` is one pack (it serves the modes it names) or a pack per mode. With `span`, only
     the span-local checks run and only the issues meeting the span are kept. `progress(done, total)` is called
-    after each design; `checkpoint()` is called between steps and raises to cancel the run."""
+    after each design; `checkpoint()` is called between steps and raises to cancel the run. `memo` is what the
+    checks keep across runs (`Context.memo`); the issues are the same with it as without it."""
     registered = checks()
     packs = packs_by_mode(pack)
     ranges = None if span is None else tuple((str(d), float(a), float(b)) for d, a, b in span)
-    ctx = Context(view, packs, ranges, checkpoint)
+    ctx = Context(view, packs, ranges, checkpoint, memo)
     ids = list(view.design_ids())
     found: list[Issue] = []
     for done, design_id in enumerate(ids, start=1):

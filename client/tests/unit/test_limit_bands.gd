@@ -57,7 +57,9 @@ func test_the_checks_row_comes_after_the_strip_s_bands_and_there_is_no_speed_row
 	assert_str(String(keys[-1])).is_equal(String(LimitBands.ROW_KEY))
 	assert_int(keys.size()).is_equal(BandsStrip.BAND_ORDER.size() + 1)
 	assert_str(strip.row_title(LimitBands.ROW_KEY)).is_equal("Checks")
-	assert_float(strip.band_rect(LimitBands.ROW_KEY).position.y).is_equal_approx(strip.band_rect(&"kilometrage").end.y, 1e-6)
+	# from the end of the strip's last band, whichever it is, so that a band added to the strip keeps the row after it
+	var last_band: StringName = BandsStrip.BAND_ORDER[-1]
+	assert_float(strip.band_rect(LimitBands.ROW_KEY).position.y).is_equal_approx(strip.band_rect(last_band).end.y, 1e-6)
 
 
 ## Acceptance criterion 8: each span lies over exactly its issue's stations, in its severity's colour; an issue of another design and

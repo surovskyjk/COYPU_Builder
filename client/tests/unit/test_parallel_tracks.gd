@@ -18,6 +18,8 @@ var _statuses: Array[String] = []
 var _refuse: Dictionary = {}
 var _e0 := 0.0
 var _n0 := 0.0
+## The derived track's length at each version past 1 (T-196): a version not named keeps the 100 m.
+var _der_lengths := {}
 
 
 class FakeCorridor extends RefCounted:
@@ -44,6 +46,20 @@ class FakeCameras extends RefCounted:
 		return camera
 
 
+## A real corridor whose build pages from the fake backend, and which keeps the version each chunk it applies was asked for at (T-196).
+class RecordingCorridor extends TrackCorridor:
+	var applied: Array[int] = []
+
+	func rebuild_chunks(table: AlignmentTable, envelopes: Array, chunk_count: int = -1) -> void:
+		for envelope: IpcEnvelope in envelopes:
+			applied.append(int(envelope.result.get("revision", -1)))
+		super(table, envelopes, chunk_count)
+
+	func rebuild_chunk(table: AlignmentTable, envelope: IpcEnvelope, chunk_index: int) -> void:
+		applied.append(int(envelope.result.get("revision", -1)))
+		super(table, envelope, chunk_index)
+
+
 class FakeMain extends Node:
 	var corridor_stub := FakeCorridor.new()
 	var cameras := FakeCameras.new()
@@ -64,6 +80,7 @@ func before_test() -> void:
 	_refuse = {}
 	_e0 = 0.0
 	_n0 = 0.0
+	_der_lengths = {}
 	EventBus.status_message.connect(_record_status)
 	Session.set_import_coypu_result({"alignments": [
 		{"alignment_id": _REF, "name": _REF_NAME, "mode": "heavy_rail", "station_start": 0.0, "station_end": 100.0, "length": 100.0, "design": true},
@@ -126,7 +143,7 @@ func _table_reply(id: String, version: int, low: float, high: float) -> IpcEnvel
 	var roll := PackedFloat32Array()
 	var segment := PackedInt32Array()
 	var north := 4.0 if id == _DER else 0.0
-	for index in 101:
+	for index in int(_length_of(id, version)) + 1:
 		var station := float(index)
 		if station < low or station > high:
 			continue
@@ -150,9 +167,47 @@ func _table_reply(id: String, version: int, low: float, high: float) -> IpcEnvel
 	}, blobs)
 
 
+func _length_of(id: String, version: int) -> float:
+	return float(_der_lengths.get(version, 100.0)) if id == _DER else 100.0
+
+
+## The derived track's chunks at `version` (T-196): 25 m each, the last ending at the track's end. All of them for the chunk list, else
+## those `wanted` names, each a triangle of the ballast. A reply carries the version it was asked for at as its `revision`.
+func _der_track_reply(version: int, wanted: Array, listing: bool) -> IpcEnvelope:
+	var length := _length_of(_DER, version)
+	var chunks: Array = []
+	var blobs := {}
+	for index in ceili(length / 25.0):
+		if not listing and not wanted.has(index):
+			continue
+		chunks.append({
+			"chunk_index": index, "surface": "ballast", "station_start": 25.0 * index, "station_end": minf(25.0 * (index + 1), length),
+			"tile_origin": [25.0 * index, 0.0, -4.0], "vertex_count": 3, "index_count": 3,
+		})
+		if listing:
+			continue
+		var suffix := "%d_ballast" % index
+		blobs["vertices_" + suffix] = PackedVector3Array([Vector3.ZERO, Vector3(25.0, 0.0, 0.0), Vector3(0.0, 0.0, 1.0)])
+		blobs["normals_" + suffix] = PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP])
+		blobs["uvs_" + suffix] = PackedFloat32Array([0.0, 0.0, 1.0, 0.0, 0.0, 1.0])
+		blobs["indices_" + suffix] = PackedInt32Array([0, 1, 2])
+	return _ok({"alignment_id": _DER, "chunks": chunks, "revision": version}, blobs)
+
+
+func _der_list(_id: String, _chunk_length_m: float, _spacing_m: float) -> Array:
+	await get_tree().process_frame
+	return _der_track_reply(_version, [], true).result["chunks"]
+
+
+func _der_page(_id: String, chunk_index: int, _chunk_length_m: float, _spacing_m: float) -> IpcEnvelope:
+	await get_tree().process_frame
+	return _der_track_reply(_version, [chunk_index], false)
+
+
 ## The fake backend: a coroutine, as `Backend.request` is.
 func _fake(method: String, params: Dictionary) -> IpcEnvelope:
 	_sent.append({"method": method, "params": params.duplicate(true)})
+	var asked_at := _version  # a reply gives the document as it was when it was asked for
 	await get_tree().process_frame
 	if _refuse.has(method):
 		return _fail(String(_refuse[method]))
@@ -160,7 +215,7 @@ func _fake(method: String, params: Dictionary) -> IpcEnvelope:
 		"design.get":
 			return _design_get(String(params.get("design_id", "")))
 		"alignment.frame_table":
-			return _table_reply(String(params.get("alignment_id", "")), _version, float(params.get("station_from", 0.0)), float(params.get("station_to", INF)))
+			return _table_reply(String(params.get("alignment_id", "")), asked_at, float(params.get("station_from", 0.0)), float(params.get("station_to", INF)))
 		"design.reference_station":
 			var mapped: Array = []
 			for station: Variant in params.get("stations", []):
@@ -176,6 +231,9 @@ func _fake(method: String, params: Dictionary) -> IpcEnvelope:
 			return _ok({"seq": int(params.get("seq", 0)), "feasible": true, "issues": []})
 		"design.edit":
 			return _ok({"design_id": params.get("design_id"), "revision": _revision, "status": "modified"})
+		"alignment.track_mesh":
+			if String(params.get("alignment_id", "")) == _DER:
+				return _der_track_reply(asked_at, params.get("chunk_indices", []), bool(params.get("metadata_only", false)))
 	return _fail("unknown method %s" % method)
 
 
@@ -310,6 +368,127 @@ func test_a_track_added_while_its_reference_is_in_edit_mode_is_drawn_beside_it()
 	assert_array(editor.parallel_tracks().ids()).is_equal([_DER])
 	await editor._on_document_changed({"revision": 3, "added": [], "changed": [], "removed": [_DER], "spans": [], "full": false})
 	assert_array(editor.parallel_tracks().ids()).is_empty()
+
+
+# --- the deferred refresh of a derived track (T-196) -----------------------------------------------------------
+
+## Coroutine: the reference in edit mode, its derived track drawn by a [RecordingCorridor] that pages from the fake backend.
+func _editor_with_real_derived_track() -> AlignmentEditor:
+	var editor := AlignmentEditor.new()
+	add_child(editor)
+	auto_free(editor)
+	var world := SubViewport.new()
+	add_child(world)
+	auto_free(world)
+	var main := FakeMain.new()
+	add_child(main)
+	auto_free(main)
+	editor.setup(main, world, null)
+	editor.set_request_override(Callable(self, "_fake"))
+	editor.parallel_tracks().set_corridor_factory(func() -> Object:
+		var corridor := RecordingCorridor.new()
+		corridor.set_sources(Callable(self, "_der_list"), Callable(self, "_der_page"))
+		return corridor)
+	assert_bool(await editor.enter(_REF)).is_true()
+	return editor
+
+
+## The reference edit of version `version`: the reference keeps its length, the derived track's span ends `delta` further on.
+func _reference_edit(editor: AlignmentEditor, version: int, before_end: float, delta: float) -> void:
+	_version = version
+	_revision = version
+	var spans := [
+		{"alignment_id": _REF, "before_start": 40.0, "before_end": 60.0, "after_start": 40.0, "after_end": 60.0, "delta": 0.0},
+		{"alignment_id": _DER, "before_start": 40.0, "before_end": before_end, "after_start": 40.0, "after_end": before_end + delta, "delta": delta},
+	]
+	await editor._on_document_changed({"revision": version, "added": [], "changed": [_REF, _DER], "removed": [], "spans": spans, "full": false})
+
+
+## The derived track's chunk indices asked for by `chunk_indices` since the `from`-th request.
+func _der_pages_asked(from: int) -> Array:
+	var found: Array = []
+	for call: Dictionary in _sent.slice(from):
+		if call["method"] == "alignment.track_mesh" and call["params"].get("alignment_id") == _DER and call["params"].has("chunk_indices"):
+			found.append(Array(call["params"]["chunk_indices"]))
+	return found
+
+
+## Contract 1: a reference edit that lengthens the derived track's span by 2 m commits with only the derived span's chunks rebuilt: the
+## chunks that reach into the span and those up to the first one kept (1 to 3), asked for in one request. The chunk after them is asked
+## for only after the commit, by the refresh, which then leaves the track as a full build draws it. Kills the mutant "the derived tail
+## refreshed synchronously".
+func test_a_derived_tracks_chunks_after_its_span_are_read_after_the_commit() -> void:
+	var editor := await _editor_with_real_derived_track()
+	var tracks := editor.parallel_tracks()
+	var corridor := tracks.corridor(_DER) as RecordingCorridor
+	assert_array(Array(corridor.chunk_indices())).is_equal([0, 1, 2, 3])
+	_der_lengths = {2: 102.0}
+	var sent_before := _sent.size()
+	await _reference_edit(editor, 2, 60.0, 2.0)
+	assert_int(tracks.deferred_count()).is_equal(1)
+	assert_bool(tracks.is_refreshing(_DER)).append_failure_message("the refresh ended before the commit did").is_true()
+	assert_array(_der_pages_asked(sent_before)).append_failure_message("the commit asked for more than the span's chunks").is_equal([[1, 2, 3]])
+	assert_int(corridor.stale_count()).append_failure_message("the chunk after the span was not kept until its refresh").is_equal(1)
+	var frames := tracks.frames(_DER)
+	assert_float(float(frames.result["station_end"])).is_equal(102.0)
+	await _await_refresh(tracks)
+	assert_bool(tracks.is_refreshing(_DER)).is_false()
+	assert_array(_der_pages_asked(sent_before)).is_equal([[1, 2, 3], [4]])
+	assert_array(Array(corridor.chunk_indices())).is_equal([0, 1, 2, 3, 4])
+	assert_int(corridor.stale_count()).is_equal(0)
+	var full := _table_reply(_DER, 2, 0.0, INF)
+	for key in full.blobs:
+		assert_bool(tracks.frames(_DER).blobs.get(key) == full.blobs[key]).append_failure_message(
+			"after the refresh the derived track's %s differs from a full fetch" % key).is_true()
+	await get_tree().process_frame  # the chunks removed are freed
+
+
+## Contract 1: a newer change supersedes a running refresh. Nothing the first refresh asked for is applied after the second change
+## arrived, and once the second refresh ends the track is the second version's. Kills the mutant "a superseded refresh not cancelled".
+func test_a_newer_change_supersedes_the_derived_tracks_running_refresh() -> void:
+	var editor := await _editor_with_real_derived_track()
+	var tracks := editor.parallel_tracks()
+	var corridor := tracks.corridor(_DER) as RecordingCorridor
+	_der_lengths = {2: 102.0, 3: 103.0}
+	await _reference_edit(editor, 2, 60.0, 2.0)
+	assert_bool(tracks.is_refreshing(_DER)).append_failure_message("the test needs the first refresh running").is_true()
+	var applied_before := corridor.applied.size()
+	var sent_before := _sent.size()
+	await _reference_edit(editor, 3, 62.0, 1.0)
+	await _await_refresh(tracks)
+	assert_array(_der_pages_asked(sent_before)).append_failure_message(
+		"the first refresh went on asking after the second change arrived").is_equal([[1, 2, 3], [4]])
+	var later := corridor.applied.slice(applied_before)
+	assert_bool(later.is_empty()).is_false()
+	assert_array(later.filter(func(version: int) -> bool: return version != 3)).append_failure_message(
+		"a reply of the first refresh was applied after the second change: %s" % str(later)).is_empty()
+	assert_array(Array(corridor.chunk_indices())).is_equal([0, 1, 2, 3, 4])
+	assert_int(corridor.stale_count()).is_equal(0)
+	assert_float(float(tracks.frames(_DER).result["station_end"])).is_equal(103.0)
+	await get_tree().process_frame  # the chunks removed are freed
+
+
+## A move of the editor's generation counter (leaving edit mode, a reload) ends the derived track's refresh too.
+func test_the_editors_generation_ends_the_derived_tracks_refresh() -> void:
+	var editor := await _editor_with_real_derived_track()
+	var tracks := editor.parallel_tracks()
+	var corridor := tracks.corridor(_DER) as RecordingCorridor
+	_der_lengths = {2: 102.0}
+	await _reference_edit(editor, 2, 60.0, 2.0)
+	assert_bool(tracks.is_refreshing(_DER)).is_true()
+	var applied_before := corridor.applied.size()
+	editor._supersede_tail()
+	for i in 10:
+		await get_tree().process_frame
+	assert_int(corridor.applied.size()).append_failure_message("the refresh went on after the generation moved").is_equal(applied_before)
+	assert_bool(tracks.is_refreshing(_DER)).append_failure_message("the ended refresh is still reported as running").is_false()
+
+
+func _await_refresh(tracks: ParallelTracks) -> void:
+	for i in 120:
+		if not tracks.is_refreshing_any():
+			return
+		await get_tree().process_frame
 
 
 # --- the locked handles and the readout card -----------------------------------------------------------------

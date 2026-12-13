@@ -35,10 +35,8 @@ const _FLAG_TRANSITION_M := 150.0
 const _POINTER_OFFSET_M := 1.0
 const _GHOST_RATE_MIN := 30.0
 const _HOVER_SEC := 2.0
-## The commit timing rule: the median of the samples within the limit, and nine in ten within the tail limit.
+## The commit timing rule ([TimingBudget]): the median of the samples within the limit, and nine in ten within 1.5 times it.
 const _COMMIT_MEDIAN_LIMIT_MS := 300.0
-const _COMMIT_TAIL_LIMIT_MS := 450.0
-const _COMMIT_TAIL_SHARE := 0.9
 ## The commits timed: one turnout at each station, on the long straight and clear of the crossing design. Ten, so the nine-in-ten
 ## rule leaves room for one slow commit.
 const _COMMIT_STATIONS: Array[float] = [2420.0, 2440.0, 2460.0, 2480.0, 2500.0, 2520.0, 2540.0, 2560.0, 2580.0, 2600.0]
@@ -422,16 +420,13 @@ func test_the_commits_draw_with_a_median_within_300_ms_and_nine_in_ten_within_45
 		assert_int(commit_ms.size()).append_failure_message("no commit drawn at %s" % station).is_equal(before + 1)
 		await Backend.request("history.undo", {})
 		await _wait_until(func() -> bool: return _editor.layer().junctions().is_empty())
-	var median := _percentile(commit_ms, 0.5)
-	var within_tail := commit_ms.filter(func(ms: float) -> bool: return ms <= _COMMIT_TAIL_LIMIT_MS).size()
 	var samples := PackedStringArray()
 	for ms: float in commit_ms:
 		samples.append("%.1f" % ms)
-	print("T-188 live: %d commits drawn in [%s] ms, median %.1f ms, %d within %.0f ms" % [
-		commit_ms.size(), ", ".join(samples), median, within_tail, _COMMIT_TAIL_LIMIT_MS])
+	print("T-188 live: %d commits drawn in [%s] ms" % [commit_ms.size(), ", ".join(samples)])
 	assert_int(commit_ms.size()).is_equal(_COMMIT_STATIONS.size())
-	assert_float(median).is_less_equal(_COMMIT_MEDIAN_LIMIT_MS)
-	assert_float(float(within_tail) / float(commit_ms.size())).is_greater_equal(_COMMIT_TAIL_SHARE)
+	# the project's one timing rule ([TimingBudget]): the median within 300 ms, nine in ten within 450 ms, both scaled
+	TimingBudget.assert_within_budget(self, commit_ms, _COMMIT_MEDIAN_LIMIT_MS, "junction commit drawn")
 
 
 ## Criterion 5.

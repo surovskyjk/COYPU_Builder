@@ -266,7 +266,7 @@ async def handle_checks_run(session: Session, params: dict[str, Any] | None) -> 
 
     async with session.gate:
         result = await asyncio.to_thread(
-            run_checks, view, packs, None, progress=progress, checkpoint=check_job
+            run_checks, view, packs, None, progress=progress, checkpoint=check_job, memo=project.check_memo
         )
     check_job()
     fresh = CachedRun(result, modes, active)

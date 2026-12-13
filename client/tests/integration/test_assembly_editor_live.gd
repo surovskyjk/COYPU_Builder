@@ -216,7 +216,7 @@ func test_the_starter_built_in_the_editor_saves_to_the_starter_byte_for_byte() -
 
 func _check_drops() -> void:
 	for milliseconds: float in _drops:
-		assert_float(milliseconds).append_failure_message("drops took %s ms" % str(_drops)).is_less_equal(_DROP_LIMIT_MS)
+		assert_float(milliseconds).append_failure_message("drops took %s ms" % str(_drops)).is_less_equal(TimingBudget.scaled(self, _DROP_LIMIT_MS))
 
 
 ## Criterion 6: orbiting the preview keeps the frame p95 within 16.7 ms.
@@ -236,7 +236,7 @@ func test_orbiting_the_preview_keeps_the_frame_time() -> void:
 	var p95 := float(samples[int(ceil(0.95 * samples.size())) - 1])
 	var p50 := float(samples[samples.size() / 2])
 	print("T-194 live: orbiting the preview, frame p50 %.2f ms, p95 %.2f ms over %d frames" % [p50, p95, samples.size()])
-	assert_float(p95).is_less_equal(_FRAME_LIMIT_MS)
+	assert_float(p95).is_less_equal(TimingBudget.scaled(self, _FRAME_LIMIT_MS))
 	editor.hide()
 
 

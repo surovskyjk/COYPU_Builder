@@ -177,9 +177,11 @@ async def test_the_span_local_result_equals_the_full_run_restricted_to_the_span(
         assert [issue["id"] for issue in reply["checks"]["issues_in_span"]] == [
             issue.id for issue in expected
         ]
-        assert [issue["value"] for issue in reply["checks"]["issues_in_span"]] == [
-            issue.value for issue in expected
-        ]
+        # T-196: the live run reuses the samples an edit did not move, measured on the geometry before it, so
+        # a value agrees with the full run's to rounding
+        assert [issue["value"] for issue in reply["checks"]["issues_in_span"]] == pytest.approx(
+            [issue.value for issue in expected], abs=1e-9
+        )
         seen_spacing |= any(issue.check == "track_spacing.min" for issue in expected)
         assert {item["alignment_id"] for item in reply["spans"]} == {design_id, parallel["design_id"]}
     assert seen_spacing

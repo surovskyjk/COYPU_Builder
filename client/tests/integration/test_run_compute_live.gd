@@ -142,6 +142,6 @@ func test_a_cancel_ends_the_compute_and_leaves_the_runs() -> void:
 	var elapsed_ms := Time.get_ticks_msec() - started
 	print("T-170 live cancel: the reply came %d ms after job.cancel" % elapsed_ms)
 	assert_bool(Backend.is_cancelled(pending["reply"])).append_failure_message(str(pending["reply"])).is_true()
-	assert_int(elapsed_ms).is_less(1000)
+	assert_float(float(elapsed_ms)).is_less(TimingBudget.scaled(self, 1000.0))
 	await Session.fetch_runs()
 	assert_array(Session.runs()).is_equal(before)

@@ -35,10 +35,20 @@ const DEADLINE_CODE := "E_DEADLINE"
 const JOB_CANCEL_TIMEOUT_SEC := 5.0
 
 const _CONNECT_TIMEOUT_SEC := 10.0
-const _POLL_STEP_SEC := 0.02
 const _RECONNECT_BACKOFF_SEC: Array[float] = [1.0, 2.0, 4.0, 8.0, 10.0]
 const _CLIENT_NAME := "coypu-builder-client"
 const _CLIENT_VERSION := "0.1.0"
+
+
+## What [method request] waits on (T-196): a reply wakes its caller as soon as it is read rather than at the next poll step. The wake is
+## raised deferred, so the caller resumes after the envelope's handlers have returned, and on this object rather than on the node, so a
+## caller may free the node once it has its reply.
+class _Waker extends RefCounted:
+	signal settled
+
+	func wake() -> void:
+		settled.emit.call_deferred()
+
 
 var _state: State = State.DISCONNECTED
 var _attach_mode := false
@@ -59,8 +69,8 @@ var _heartbeat_in_flight := false
 var _connect_timeout_timer: Timer
 var _reconnect_timer: Timer
 
-## request_id (String) -> {"resolved": bool, "envelope": IpcEnvelope}. Polled by [method request]'s
-## await loop and resolved early by [method _fail_all_pending] on disconnect.
+## request_id (String) -> {"resolved": bool, "envelope": IpcEnvelope, "waker": _Waker}. Checked by [method request]'s
+## await loop at each wake of its waker and resolved early by [method _fail_all_pending] on disconnect.
 var _pending_requests := {}
 
 static var _job_serial := 0
@@ -172,13 +182,19 @@ func request(
 		return _error_envelope("", method, "E_DISCONNECTED", "not connected to backend")
 
 	var request_id := _client.send_request(method, params, blobs)
-	var pending := {"resolved": false, "envelope": null, "method": method}
+	var waker := _Waker.new()
+	var pending := {"resolved": false, "envelope": null, "method": method, "waker": waker, "timed_out": false}
 	_pending_requests[request_id] = pending
 
-	var elapsed := 0.0
-	while not bool(pending["resolved"]) and elapsed < timeout_sec:
-		await get_tree().create_timer(_POLL_STEP_SEC).timeout
-		elapsed += _POLL_STEP_SEC
+	var expire := func() -> void:
+		pending["timed_out"] = true
+		waker.wake()
+	var timer := get_tree().create_timer(timeout_sec)
+	timer.timeout.connect(expire)
+	while not bool(pending["resolved"]) and not bool(pending["timed_out"]):
+		await waker.settled
+	if timer.timeout.is_connected(expire):
+		timer.timeout.disconnect(expire)
 	_pending_requests.erase(request_id)
 
 	if pending["resolved"]:
@@ -231,6 +247,7 @@ func _on_envelope_received(envelope: IpcEnvelope) -> void:
 		pending["resolved"] = true
 		pending["envelope"] = envelope
 		reply_received.emit(String(pending.get("method", "")), envelope)
+		(pending["waker"] as _Waker).wake()
 
 
 func _spawn_and_connect() -> void:
@@ -401,6 +418,7 @@ func _fail_all_pending() -> void:
 		if not pending["resolved"]:
 			pending["resolved"] = true
 			pending["envelope"] = _error_envelope(id, "", "E_DISCONNECTED", "connection lost")
+			(pending["waker"] as _Waker).wake()
 
 
 func _set_state(new_state: State) -> void:

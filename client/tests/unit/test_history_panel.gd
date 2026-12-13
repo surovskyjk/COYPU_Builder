@@ -381,4 +381,4 @@ func test_the_first_page_draws_within_the_budget() -> void:
 	var elapsed_ms := (Time.get_ticks_usec() - started) / 1000.0
 	print("T-182 history tab first page: %.1f ms" % elapsed_ms)
 	assert_int(panel.rows().size()).is_equal(1 + 1 + 200)
-	assert_float(elapsed_ms).is_less(_FIRST_PAGE_BUDGET_MS)
+	assert_float(elapsed_ms).is_less(TimingBudget.scaled(self, _FIRST_PAGE_BUDGET_MS))

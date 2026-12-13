@@ -686,7 +686,7 @@ msgstr ""
 msgid "Added %s · Removed %s · Changed %s · The same %s"
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:451
+#: client/addons/coypu_alignment/alignment_editor.gd:450
 msgid "Added the parallel track."
 msgstr ""
 
@@ -1310,7 +1310,7 @@ msgstr ""
 msgid "Click the end of the range on the same track."
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:412
+#: client/addons/coypu_alignment/alignment_editor.gd:411
 msgid "Click the points of the design; double-click or press Enter to finish."
 msgstr ""
 
@@ -1542,7 +1542,7 @@ msgstr ""
 msgid "Definition"
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:596 client/addons/coypu_alignment/readout_card.gd:144
+#: client/addons/coypu_alignment/alignment_editor.gd:595 client/addons/coypu_alignment/readout_card.gd:144
 msgid "Deflection %s°"
 msgstr ""
 
@@ -1610,11 +1610,11 @@ msgstr ""
 msgid "Derive a design"
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:1070
+#: client/addons/coypu_alignment/alignment_editor.gd:1109
 msgid "Derive design"
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:1089
+#: client/addons/coypu_alignment/alignment_editor.gd:1128
 msgid "Derive design…"
 msgstr ""
 
@@ -1622,11 +1622,11 @@ msgstr ""
 msgid "Derived from “%s”"
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:998
+#: client/addons/coypu_alignment/alignment_editor.gd:1011
 msgid "Derived from “%s”; detach it to edit."
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:411
+#: client/addons/coypu_alignment/alignment_editor.gd:410
 msgid "Design %s"
 msgstr ""
 
@@ -1798,11 +1798,11 @@ msgstr ""
 msgid "Edit assembly…"
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:1091 client/addons/coypu_shell/ui/top_bar/ribbon.gd:208
+#: client/addons/coypu_alignment/alignment_editor.gd:1130 client/addons/coypu_shell/ui/top_bar/ribbon.gd:208
 msgid "Edit design"
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:1091 client/addons/coypu_shell/ui/top_bar/ribbon.gd:210
+#: client/addons/coypu_alignment/alignment_editor.gd:1130 client/addons/coypu_shell/ui/top_bar/ribbon.gd:210
 msgid "Edit the selected alignment design: drag a PI in the 3D view, or type its values in the Inspector. Esc leaves."
 msgstr ""
 
@@ -2660,7 +2660,7 @@ msgstr ""
 msgid "MSAA %s×"
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:1089
+#: client/addons/coypu_alignment/alignment_editor.gd:1128
 msgid "Make an editable design from the selected imported alignment. The import itself is kept."
 msgstr ""
 
@@ -3288,7 +3288,7 @@ msgstr ""
 msgid "Override height…"
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:597 client/addons/coypu_alignment/alignment_editor.gd:611 client/addons/coypu_alignment/derived_track_section.gd:212 client/addons/coypu_alignment/design_inspector_section.gd:219
+#: client/addons/coypu_alignment/alignment_editor.gd:596 client/addons/coypu_alignment/alignment_editor.gd:610 client/addons/coypu_alignment/derived_track_section.gd:212 client/addons/coypu_alignment/design_inspector_section.gd:219
 msgid "PI %d"
 msgstr ""
 
@@ -3508,7 +3508,7 @@ msgstr ""
 msgid "R"
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:594 client/addons/coypu_alignment/readout_card.gd:140 client/addons/coypu_junctions/family_picker.gd:87 client/addons/coypu_junctions/junction_editor.gd:589 client/addons/coypu_plan/plan_annotations.gd:467 client/addons/coypu_profile/vpi_handles.gd:495
+#: client/addons/coypu_alignment/alignment_editor.gd:593 client/addons/coypu_alignment/readout_card.gd:140 client/addons/coypu_junctions/family_picker.gd:87 client/addons/coypu_junctions/junction_editor.gd:589 client/addons/coypu_plan/plan_annotations.gd:467 client/addons/coypu_profile/vpi_handles.gd:495
 msgid "R %s"
 msgstr ""
 
@@ -3620,7 +3620,7 @@ msgstr ""
 msgid "Redo"
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:629
+#: client/addons/coypu_alignment/alignment_editor.gd:628
 msgid "Reference station %s"
 msgstr ""
 
@@ -4048,7 +4048,7 @@ msgstr ""
 msgid "Side (1 left, -1 right)"
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:192 client/tests/unit/test_parallel_tracks.gd:436
+#: client/addons/coypu_alignment/derived_track_section.gd:192 client/tests/unit/test_parallel_tracks.gd:615
 msgid "Side: left"
 msgstr ""
 
@@ -4132,7 +4132,7 @@ msgstr ""
 msgid "Something went wrong in the backend — the log has the details"
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_inspector_section.gd:128 client/tests/integration/test_junction_placement_live.gd:449 client/tests/integration/test_junction_placement_live.gd:460 client/tests/integration/test_junction_placement_live.gd:483
+#: client/addons/coypu_junctions/junction_inspector_section.gd:128 client/tests/integration/test_junction_placement_live.gd:444 client/tests/integration/test_junction_placement_live.gd:455 client/tests/integration/test_junction_placement_live.gd:478
 msgid "Sound"
 msgstr ""
 
@@ -4184,7 +4184,7 @@ msgstr ""
 msgid "Station"
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:615 client/addons/coypu_junctions/junction_editor.gd:584
+#: client/addons/coypu_alignment/alignment_editor.gd:614 client/addons/coypu_junctions/junction_editor.gd:584
 msgid "Station %s"
 msgstr ""
 
@@ -4552,7 +4552,7 @@ msgstr ""
 msgid "The design could not be anchored again to the end of the leg “{leg}”."
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:398
+#: client/addons/coypu_alignment/alignment_editor.gd:397
 msgid "The design could not be derived."
 msgstr ""
 
@@ -4560,7 +4560,7 @@ msgstr ""
 msgid "The design could not be made."
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:270 client/addons/coypu_alignment/alignment_editor.gd:274
+#: client/addons/coypu_alignment/alignment_editor.gd:269 client/addons/coypu_alignment/alignment_editor.gd:273
 msgid "The design could not be read."
 msgstr ""
 
@@ -4596,7 +4596,7 @@ msgstr ""
 msgid "The download limit must be above 0 MB"
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:1189 client/addons/coypu_profile/vpi_handles.gd:502
+#: client/addons/coypu_alignment/alignment_editor.gd:1228 client/addons/coypu_profile/vpi_handles.gd:502
 msgid "The edit is not possible."
 msgstr ""
 
@@ -5296,7 +5296,7 @@ msgstr ""
 msgid "These files already exist:\n\n%s\n\nReplace them?"
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:1071
+#: client/addons/coypu_alignment/alignment_editor.gd:1110
 msgid "This alignment cannot be expressed as a design."
 msgstr ""
 
@@ -5304,7 +5304,7 @@ msgstr ""
 msgid "This change cannot be undone; earlier changes are kept as they are."
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:1006 client/addons/coypu_junctions/junction_messages.gd:151
+#: client/addons/coypu_alignment/alignment_editor.gd:1019 client/addons/coypu_junctions/junction_messages.gd:151
 msgid "This design is a leg of the junction “{junction}”: edit the junction instead."
 msgstr ""
 
@@ -5920,7 +5920,7 @@ msgstr ""
 msgid "in %s"
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:1018
+#: client/addons/coypu_alignment/alignment_editor.gd:1031
 msgid "its reference"
 msgstr ""
 

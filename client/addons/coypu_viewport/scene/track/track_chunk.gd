@@ -72,5 +72,11 @@ func station_end() -> float:
 	return _station_end
 
 
+## Moves the station range by `delta` (T-196): the chunk was re-keyed after a span patch moved the stations after the span.
+func shift_stations(delta: float) -> void:
+	_station_start += delta
+	_station_end += delta
+
+
 func surface() -> String:
 	return _surface
