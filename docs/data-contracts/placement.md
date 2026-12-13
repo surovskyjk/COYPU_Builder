@@ -1,0 +1,149 @@
+# Placement: items, assemblies, objects and generators (T-191)
+
+ADR 0022. The pure code is `backend/packages/design/src/coypu_design/placement/`: `item.py`, `assembly.py`,
+`primitives.py`, `pose.py`, `generators.py`, `follow.py`, `snap.py` and the starter catalogue in
+`catalogue/`. The rows are `backend/packages/document/src/coypu_document/placement_rows.py`. The commands and
+reads are `backend/packages/server/src/coypu_server/placement_*.py`. The wire methods are in
+[the protocol reference](../protocol/ipc.md).
+
+## Definitions
+
+Item and assembly texts are definitions in the restricted YAML of
+[the definition language](definition-language.md), with its caps (1 MiB, 25 000 nodes, no anchors, aliases,
+merge keys or tags). A definition's identity is the SHA-256 of its UTF-8 bytes. A project keeps every
+definition one of its objects or generators names in the `definition` table, by that hash, so a project opens
+without any catalogue.
+
+### `coypu/item/1`
+
+| Field | Value |
+|---|---|
+| `name` | `^[a-z_][a-z0-9_]{0,63}$` |
+| `kind` | `equipment`, `furniture`, `structure_part`, `vegetation` or `vehicle` |
+| `modes` | the modes the item serves (`heavy_rail`, `light_rail_tram`, `trolleybus`, `road_service`) |
+| `parameters` | at most 64, each a value with its unit (`5 m`, `90 deg`, `3`) or an expression of the parameters declared before it |
+| `geometry` | at most 256 primitives, each one key of the list below plus `translation` [m], `rotation` [deg, about z, then y, then x] and `material` |
+| `attach_points` | at most 64 named frames: `translation` and `rotation` as above |
+| `anchoring` | `lrs` (on a track, follows it) or `world` (east, north, height, yaw; never follows) |
+| `height_ref` | `top_of_rail`, `formation`, `ground` or `absolute`: the default height reference when snapping |
+| `follows` | `track_plane` (the item rolls with the cant) or `level` (only the heading) |
+| `licence`, `attribution` | required |
+| `ifc`, `quantities` | optional: the IFC class and the quantity rules, kept for the export |
+
+Primitives, in item-local axes (x forward along the track, y left, z up), metres:
+
+| Primitive | Shape |
+|---|---|
+| `box {size: [x, y, z]}` | centred on x and y, from z = 0 up |
+| `cylinder {radius, height, segments}` | about z from z = 0 up; a prism of `segments` sides (3 to 256, 16 by default), the first vertex at angle 0 |
+| `extrusion {profile: [[u, v], ...], length}` | a simple closed profile in the (y, z) plane, along +x from 0 |
+| `sweep {profile, path: [[x, y, z], ...]}` | the profile carried along a polyline, mitred at its corners |
+| `model {sha256, transform}` | an imported model (T-192); no primitive geometry |
+
+A size, radius, height or length must be positive, and a profile must not cross itself. Each is checked when
+the item loads with its default parameters, and again for every placement's parameters. Refusals carry the
+keys `placement.primitive_size`, `placement.primitive_segments`, `placement.profile` and so on.
+
+### `coypu/assembly/1`
+
+```yaml
+schema: coypu/assembly/1
+name: catenary_mast_assembly
+parameters:
+  mast_height: 8 m
+parts:
+  - name: foundation          # the first part is the root
+    item: foundation_block
+  - name: mast
+    item: catenary_mast_h     # or `assembly: <name or sha256>`
+    parameters: {height: mast_height}
+    attach: {to: foundation.top, point: base}
+licence: CC0-1.0
+attribution: COYPU Builder project
+```
+
+A part's `name` is optional (its index by default) and unique. `attach.to` names an earlier part's attach
+point. Flattening places each part so its own `point` lies exactly on the parent's point:
+`T_part = T_parent · P_parent_point · P_own_point⁻¹`. The flattened assembly is a list of
+`Instance(item_hash, parameters, local_transform)` and its attach points named `<part>.<point>`.
+
+Caps and refusals: at most 256 parts, 8 levels and 4096 instances; `placement.cycle`,
+`placement.unknown_point`, `placement.missing_part`, `placement.duplicate_part`, `placement.too_many_parts`,
+`placement.too_large`, `placement.definition` (anything the definition language refuses).
+
+## Objects and generators
+
+Both are design-table rows (`entity` with `kind` `object` or `generator`), so they belong to a variant, carry
+a status and are undone with the rest of the design. The `data` column is canonical JSON (sorted keys, no NaN).
+
+Object:
+
+| Key | Value |
+|---|---|
+| `guid` | kept for the object's life, through moves, follows and regeneration |
+| `ref`, `ref_kind` | the SHA-256 of its definition and `item` or `assembly` |
+| `refs` | each part name its definition uses, mapped to the hash it resolved to when placed |
+| `name` | a label |
+| `placement` | `{"kind": "lrs", "alignment_id", "s", "y", "z", "heading_offset"}` or `{"kind": "world", "e", "n", "h", "yaw"}`; angles in radians, `yaw` counter-clockwise from +E |
+| `parameters` | SI values by name; a missing parameter takes its default |
+| `generator`, `slot` | the generator and slot key of a generated object, else null |
+| `overrides` | `placement`, `parameters`: what the user changed on a generated object; regeneration keeps it |
+| `flags` | `placement.station_outside` (its station left the track and is kept), `placement.alignment_missing` (its design was deleted) |
+
+Generator:
+
+| Key | Value |
+|---|---|
+| `guid`, `ref`, `ref_kind`, `refs`, `name`, `parameters` | as an object's; its objects take its parameters |
+| `spec` | below |
+| `suppressed` | the slot keys of generated objects the user deleted: regeneration makes nothing there |
+| `flags` | as an object's |
+
+`array {alignment, s_from, s_to, side, offset_y, z, spacing}`: `side` is 1 (left) or −1 (right, the object
+turned by π). `spacing` is metres, or a table `[{radius_min_m, spacing_m}]` with a row for radius 0: the row
+with the largest `radius_min_m` not above |R| at the station the march leaves (a straight's |R| is infinite).
+The march starts at `s_from` and steps by that spacing; a station is placed only at or before `s_to`. Slot
+keys are `array:<i>`.
+
+`scatter {polygon, density_per_ha, min_distance_m, seed}`: Poisson-disc samples inside a simple polygon in
+project coordinates, no two closer than `min_distance_m`, the same for the same seed. Sampling stops at
+`round(area_ha · density_per_ha)` points, or after thirty times that many tries when `min_distance_m` leaves no
+room for more. Each takes the terrain height and a yaw from the seed. Slot keys are `scatter:<i>`.
+
+A run is matched to the generator's objects by slot key: a kept slot keeps its object, an updated one keeps
+its id, GUID and overrides, a new slot makes an object, and a slot that is gone deletes its object. A run
+with unchanged inputs writes nothing.
+
+## Follow
+
+A design edit runs the follow in the same command, so the edit is one history entry. Each changed span
+`(a, b)` with length change Δ remaps a station on that design (ADR 0015): `s ≤ a` stays,
+`a < s ≤ b` maps to `a + (s − a)(b + Δ − a)/(b − a)`, `s > b` maps to `s + Δ`. Free LRS objects and generated
+objects with a placement override are remapped; arrays have `s_from` and `s_to` remapped, then run again and
+matched. A station outside the new track is flagged and kept. World anchors and objects on other tracks are
+never touched. Deleting a design flags its objects `placement.alignment_missing`; they are kept and not drawn.
+
+## Snapping
+
+`object.preview` snaps a pointer `(e, n, h)`: to an existing object's attach point within 0.5 m (3D), else to
+the nearest design within 20 m in plan (`(s, y)` from `parallel.project_stations`, rounded to
+`station_step` and `offset_step`), else to the pointer itself. An LRS item needs a track
+(`placement.no_track`). Heights: `top_of_rail` is the track plane (`z = 0`); `formation` needs a section and is
+`placement.formation_not_available` until one exists; `ground` samples the terrain
+(`placement.ground_not_available` where there is none); `absolute` is the pointer's height.
+
+## Wire
+
+Every position is float32, relative to the project base point, in Godot axes (`x = E − E0`, `y = H − H0`,
+`z = −(N − N0)`). `object.preview` and `object.instances` send `transforms`, `<f4` of shape (n, 12): each row
+is the 3 × 4 matrix `[R | t]` row by row in Godot axes. `object.instances` groups the rows by mesh key.
+`object.mesh` sends one item mesh in its local axes (x forward, y left, z up), wound clockwise from outside:
+`positions` and `normals` `<f4` (n, 3), `indices` `<u4`, `material` `<u2` per triangle. A mesh key is the
+SHA-256 of the item hash and its SI parameter values, so the server meshes each pair once.
+
+## Starter catalogue
+
+`coypu_design/placement/catalogue/*.yaml`: catenary_mast_h, foundation_block, cantilever_simple,
+insulator_simple, catenary_mast_assembly, signal_post, platform_edge_block, fence_panel, bollard, bench,
+tree_simple, trolleybus_pole and tram_pole_bracket. Each is original and procedural with round example values,
+`CC0-1.0`, attribution "COYPU Builder project".

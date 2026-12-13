@@ -1,0 +1,37 @@
+# A starter assembly of COYPU Builder: original and procedural. Its values are round examples made up for
+# this file, not taken from any standard, catalogue or product.
+schema: coypu/assembly/1
+name: catenary_mast_assembly
+description: A foundation, an H-section mast, a cantilever and two insulators.
+parameters:
+  mast_height: 8 m
+  reach: 3 m
+parts:
+  - name: foundation
+    item: foundation_block
+  - name: mast
+    item: catenary_mast_h
+    parameters:
+      height: mast_height
+    attach:
+      to: foundation.top
+      point: base
+  - name: cantilever
+    item: cantilever_simple
+    parameters:
+      reach: reach
+    attach:
+      to: mast.bracket
+      point: root
+  - name: insulator_a
+    item: insulator_simple
+    attach:
+      to: cantilever.a
+      point: base
+  - name: insulator_b
+    item: insulator_simple
+    attach:
+      to: cantilever.b
+      point: base
+licence: CC0-1.0
+attribution: COYPU Builder project

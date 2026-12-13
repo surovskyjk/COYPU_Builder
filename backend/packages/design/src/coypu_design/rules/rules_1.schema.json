@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "coypu/rules/1: a rule pack",
+  "type": "object",
+  "required": [
+    "schema",
+    "name",
+    "modes"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "coypu/rules/1"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 400
+    },
+    "modes": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "heavy_rail",
+          "light_rail_tram",
+          "trolleybus",
+          "road_service"
+        ]
+      }
+    },
+    "common": {
+      "$ref": "#/$defs/limits"
+    },
+    "bands": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "type": "object",
+        "required": [
+          "v_max_kmh",
+          "limits"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "v_max_kmh": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1000
+          },
+          "limits": {
+            "$ref": "#/$defs/limits"
+          }
+        }
+      }
+    },
+    "gauges": {
+      "type": "object",
+      "maxProperties": 32,
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]{0,39}$"
+      },
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 512,
+        "items": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "number",
+            "minimum": -100,
+            "maximum": 100
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "limits": {
+      "type": "object",
+      "maxProperties": 64,
+      "propertyNames": {
+        "minLength": 1,
+        "maxLength": 64
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 400
+      }
+    }
+  }
+}

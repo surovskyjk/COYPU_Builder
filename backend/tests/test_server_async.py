@@ -401,6 +401,17 @@ def test_the_method_registry_says_what_changes_state_and_what_can_be_busy():
         "variant.set_note",
         "variant.set_preferred",
         "section.assign",  # T-179
+        "catalogue.import",  # T-191: the placement commands
+        "object.place",
+        "object.move",
+        "object.set",
+        "object.delete",
+        "generator.create",
+        "generator.set",
+        "generator.delete",
+        "rules.import",
+        "rules.set_active",
+        "checks.note",
     }
     for spec in METHODS:
         if inspect.iscoroutinefunction(handlers.DISPATCH[spec.name]):

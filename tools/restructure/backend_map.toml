@@ -607,7 +607,7 @@ dist = "coypu-design"
 tier = 2
 pure = true
 description = "Corridors and earthworks, analysis, sections and assemblies. Pure."
-deps = ["coypu-kernel"]
+deps = ["coypu-kernel", "coypu-model", "coypu-params"]
 third = ["numpy>=2.2"]
 
 [packages.protocol]

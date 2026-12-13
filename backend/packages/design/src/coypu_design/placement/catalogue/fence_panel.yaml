@@ -1,0 +1,39 @@
+# A starter item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: fence_panel
+description: A fence panel between two posts, along its local x axis.
+kind: furniture
+modes: [heavy_rail, light_rail_tram, trolleybus, road_service]
+parameters:
+  length: 2 m
+  height: 1.5 m
+geometry:
+  - cylinder:
+      radius: 0.04 m
+      height: height
+      segments: 8
+    material: steel
+  - cylinder:
+      radius: 0.04 m
+      height: height
+      segments: 8
+    translation: [length, 0, 0]
+    material: steel
+  - box:
+      size: [length, 0.02 m, "height - 0.2 m"]
+    translation: ["length / 2", 0, 0.1]
+    material: mesh
+attach_points:
+  start:
+    translation: [0, 0, 0]
+  end:
+    translation: [length, 0, 0]
+anchoring: world
+height_ref: ground
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcRailing
+  predefined_type: FENCE

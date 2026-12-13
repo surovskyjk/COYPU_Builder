@@ -156,6 +156,19 @@ Sent to every connection of the session when `variant.activate` changes the vari
 |---|---|---|
 | `variant_id` | `str` | required |
 
+### `checks.updated`
+
+**Stability**: `experimental`  ·  **Sent by**: the server, never in reply to a request
+
+Sent to every connection of the session when a full check run (`checks.run`) finishes: the revision it checked and its issue counts by severity. `checks.issues` then lists them.
+
+**Payload** (the envelope's `result`; the envelope's `id` is empty)
+
+| Field | Type | Default |
+|---|---|---|
+| `revision` | `int` | required |
+| `counts_by_severity` | `dict[str, int]` | required |
+
 ### `session.ended`
 
 **Stability**: `experimental`  ·  **Sent by**: the server, never in reply to a request
@@ -2146,6 +2159,7 @@ Create an alignment design in the active variant from its PIs, VPIs and cant set
 | `status` | `str` | required |
 | `warnings` | `tuple[IssueDTO, ...]` | `()` |
 | `warning_refs` | `tuple[MessageRef, ...]` | `()` |
+| `checks` | `ChecksDTO | None` | `None` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
 
@@ -2174,6 +2188,7 @@ Derive an alignment design from an imported alignment (ADR 0015 §7). On success
 | `design_id` | `str | None` | `None` |
 | `revision` | `int | None` | `None` |
 | `status` | `str | None` | `None` |
+| `checks` | `ChecksDTO | None` | `None` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
 
@@ -2203,6 +2218,7 @@ Apply one edit to a design as one history entry (ADR 0013). A design with an err
 | `warnings` | `tuple[IssueDTO, ...]` | `()` |
 | `warning_refs` | `tuple[MessageRef, ...]` | `()` |
 | `spans` | `tuple[SpanDTO, ...]` | `()` |
+| `checks` | `ChecksDTO | None` | `None` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
 
@@ -2224,6 +2240,7 @@ Delete an alignment design. Undo restores it with its id, its status and its lin
 |---|---|---|
 | `design_id` | `str` | required |
 | `revision` | `int` | required |
+| `checks` | `ChecksDTO | None` | `None` |
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
 
@@ -2333,6 +2350,7 @@ Derive a parallel track from a design of the active variant (ADR 0015 §8): its 
 | `status` | `str` | required |
 | `warnings` | `tuple[IssueDTO, ...]` | `()` |
 | `warning_refs` | `tuple[MessageRef, ...]` | `()` |
+| `checks` | `ChecksDTO | None` | `None` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
 
@@ -2379,6 +2397,7 @@ Replace a derived track's spacing rule and regenerate it, with the tracks derive
 | `warnings` | `tuple[IssueDTO, ...]` | `()` |
 | `warning_refs` | `tuple[MessageRef, ...]` | `()` |
 | `spans` | `tuple[SpanDTO, ...]` | `()` |
+| `checks` | `ChecksDTO | None` | `None` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
 
@@ -2400,6 +2419,7 @@ Make a derived track an independent design: its geometry stays as it is, it can 
 |---|---|---|
 | `design_id` | `str` | required |
 | `revision` | `int` | required |
+| `checks` | `ChecksDTO | None` | `None` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
 
@@ -2495,6 +2515,7 @@ Draw a new design through clicked points, as one command: the first and last poi
 | `status` | `str` | required |
 | `warnings` | `tuple[IssueDTO, ...]` | `()` |
 | `warning_refs` | `tuple[MessageRef, ...]` | `()` |
+| `checks` | `ChecksDTO | None` | `None` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_FORBIDDEN`, `E_INTERNAL`, `E_BUSY`, `E_READ_ONLY`
 
@@ -2525,6 +2546,7 @@ Read the PIs, the VPIs or both of a design from CSV files (`docs/data-contracts/
 | `vpi_count` | `int` | required |
 | `warnings` | `tuple[IssueDTO, ...]` | `()` |
 | `warning_refs` | `tuple[MessageRef, ...]` | `()` |
+| `checks` | `ChecksDTO | None` | `None` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_BUSY`, `E_READ_ONLY`
 
@@ -2729,3 +2751,508 @@ The cut, fill and topsoil volumes of the built corridor, per region and in total
 | `volumes` | `CorridorVolumesDTO` | required |
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
+
+### `catalogue.list`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The items and assemblies that can be placed (T-191): the project's own definitions and the built-in starter catalogue, each with its SHA-256, licence, anchoring and parameters with their defaults. `mode` and `kind` filter the list. Read-only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `mode` | `str | None` | `None` |
+| `kind` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `entries` | `tuple[CatalogueEntryDTO, ...]` | `()` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`
+
+### `catalogue.import`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Add an item (`coypu/item/1`) or an assembly (`coypu/assembly/1`) to the project from its text, kept by its SHA-256 in the project file, with every definition its parts name. A definition that does not load is refused with its key, line and column. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `text` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `name` | `str` | required |
+| `definition` | `str` | required |
+| `sha256` | `str` | required |
+| `revision` | `int` | required |
+| `added` | `tuple[str, ...]` | `()` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `object.preview`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+Where an item or assembly would go at the pointer (D28's ghost): the backend snaps it to an attach point within 0.5 m, else to the nearest design within 20 m (its station and offset rounded to the steps), else leaves it at the pointer. The height follows the height reference: `top_of_rail`, `formation` (not available without a section), `ground` (the terrain) or `absolute`. Previews are coalesced: one superseded by a newer `seq` is answered `superseded`. Read-only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `ref` | `str` | required |
+| `pointer` | `PointerDTO` | required |
+| `parameters` | `dict[str, float]` | `{}` |
+| `snap` | `SnapDTO` | `SnapDTO(track=True, station_step=0.0, offset_step=0.0, height_ref=None, attach=False)` |
+| `seq` | `int` | `0` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `seq` | `int` | required |
+| `superseded` | `bool` | `False` |
+| `placement` | `LrsPlacementDTO | WorldPlacementDTO | None` | `None` |
+| `snap_kind` | `str` | `'none'` |
+| `height_ref` | `str` | `''` |
+| `height_available` | `bool` | `True` |
+| `key` | `str` | `''` |
+| `message` | `str` | `''` |
+| `track_id` | `str | None` | `None` |
+| `s` | `float | None` | `None` |
+| `y` | `float | None` | `None` |
+| `target` | `str | None` | `None` |
+| `mesh_keys` | `tuple[str, ...]` | `()` |
+
+**Blobs**
+
+| Name | dtype | Shape | Description |
+|---|---|---|---|
+| `transforms` | `<f4` | `(n, 12)` | One row per instance of the ghost, parallel to `mesh_keys`: the 3 x 4 transform [R | t], row by row, from the item's frame to Godot axes relative to the project base point. |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`
+
+### `object.place`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Place an item or an assembly in the active variant: an LRS item on a track (`lrs`), a world item in the world (`world`). The definition is kept in the project by its SHA-256. One history entry. An object on a track keeps its station through a design edit: it is remapped through the edit's span in the same command (ADR 0022 §6).
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `ref` | `str` | required |
+| `placement` | `LrsPlacementDTO | WorldPlacementDTO` | required |
+| `parameters` | `dict[str, float]` | `{}` |
+| `name` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `object_id` | `str` | required |
+| `guid` | `str` | required |
+| `revision` | `int` | required |
+| `mesh_keys` | `tuple[str, ...]` | `()` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `object.move`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Move objects to a placement, or each by a delta in its own anchoring. A generated object that is moved keeps its new placement through regenerations (an override). One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `ids` | `tuple[str, ...]` | required |
+| `placement` | `LrsPlacementDTO | WorldPlacementDTO | None` | `None` |
+| `delta` | `MoveDeltaDTO | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `ids` | `tuple[str, ...]` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `object.set`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Set an object's parameters (SI numbers; the others keep their defaults). A generated object keeps them through regenerations (an override). One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `parameters` | `dict[str, float]` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `revision` | `int` | required |
+| `mesh_keys` | `tuple[str, ...]` | `()` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `object.delete`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Delete objects. Deleting a generated object suppresses its slot, so it stays deleted when the generator runs again. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `ids` | `tuple[str, ...]` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `ids` | `tuple[str, ...]` | required |
+| `revision` | `int` | required |
+| `suppressed` | `tuple[str, ...]` | `()` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `generator.create`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Make a generator and its objects: an `array` along a track (a constant spacing or a table by |R|; slots `array:<i>`) or a `scatter` in a polygon (seeded Poisson-disc; slots `scatter:<i>`, heights from the terrain, 0 without one). One history entry. An array follows its track through every design edit: its range is remapped through the span, it runs again, and its objects are matched by slot, keeping their ids and GUIDs.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `kind` | `str` | required |
+| `ref` | `str` | required |
+| `spec` | `ArraySpecDTO | ScatterSpecDTO` | required |
+| `parameters` | `dict[str, float]` | `{}` |
+| `name` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `generator_id` | `str` | required |
+| `revision` | `int` | required |
+| `kept` | `int` | `0` |
+| `updated` | `int` | `0` |
+| `created` | `int` | `0` |
+| `deleted` | `int` | `0` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_BUSY`, `E_READ_ONLY`
+
+### `generator.set`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Change a generator's parameters or spec and run it again: its objects are matched by slot key, so a kept slot keeps its object, GUID and overrides, and a suppressed slot stays deleted. A run with unchanged inputs writes nothing. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `parameters` | `dict[str, float] | None` | `None` |
+| `spec` | `ArraySpecDTO | ScatterSpecDTO | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `generator_id` | `str` | required |
+| `revision` | `int` | required |
+| `kept` | `int` | `0` |
+| `updated` | `int` | `0` |
+| `created` | `int` | `0` |
+| `deleted` | `int` | `0` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_BUSY`, `E_READ_ONLY`
+
+### `generator.delete`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Delete a generator and its objects. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `generator_id` | `str` | required |
+| `revision` | `int` | required |
+| `deleted` | `int` | `0` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `object.list`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The objects and generators of the active variant, with their placements, parameters, slots, overrides and flags. Read-only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `generator` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `objects` | `tuple[ObjectDTO, ...]` | `()` |
+| `generators` | `tuple[GeneratorDTO, ...]` | `()` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
+
+### `object.get`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+One object with its mesh keys and its attach points in the project CRS. Read-only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `object` | `ObjectDTO` | required |
+| `mesh_keys` | `tuple[str, ...]` | `()` |
+| `attach_points` | `tuple[AttachPointDTO, ...]` | `()` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
+
+### `object.mesh`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The triangles of one mesh key in its item's own frame (x forward, y left, z up), wound clockwise from outside. A mesh is built once per item and parameters, and cached. Read-only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `key` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `key` | `str` | required |
+| `item` | `str` | required |
+| `vertex_count` | `int` | required |
+| `index_count` | `int` | required |
+| `materials` | `tuple[str, ...]` | `()` |
+
+**Blobs**
+
+| Name | dtype | Shape | Description |
+|---|---|---|---|
+| `positions` | `<f4` | `(n, 3)` | Vertex positions in the item's frame [m]. |
+| `normals` | `<f4` | `(n, 3)` | Unit vertex normals in the item's frame. |
+| `indices` | `<u4` | `(m,)` | Triangle indices, three per triangle. |
+| `material` | `<u2` | `(m / 3,)` | Each triangle's index into `materials`. |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
+
+### `object.instances`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The objects to draw, grouped by mesh key for a MultiMesh: one transform per object and mesh, from the item's frame to Godot axes relative to the project base point. `tile` keeps the objects whose origin is in one 512 m context tile. Read-only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `tile` | `tuple[int, int] | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `revision` | `int` | required |
+| `groups` | `tuple[InstanceGroupDTO, ...]` | `()` |
+| `skipped` | `tuple[str, ...]` | `()` |
+
+**Blobs**
+
+| Name | dtype | Shape | Description |
+|---|---|---|---|
+| `transforms` | `<f4` | `(n, 12)` | One row per instance, by group: the 3 x 4 transform [R | t], row by row, that maps a point of the mesh to Godot axes relative to the project base point. |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
+
+### `rules.list`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The rule packs (ADR 0021): the built-in example packs, then the packs imported into the project, each with its name, modes, hash and the modes it is active for. The built-in packs carry round example values, not taken from any standard: the user's own pack governs.
+
+**Params**
+
+None.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `packs` | `tuple[RulePackDTO, ...]` | `()` |
+| `active` | `tuple[ActivePackDTO, ...]` | `()` |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`
+
+### `rules.import`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Import a `coypu/rules/1` pack into the project as one undoable command: its text is stored by its hash. A pack that does not load is refused with `file:line:column: message` and the key `rules.refused` (args `line`, `column`, `reason`). Importing does not make it active.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `text` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `name` | `str` | required |
+| `modes` | `tuple[str, ...]` | required |
+| `hash` | `str` | required |
+| `revision` | `int` | required |
+| `added` | `bool` | required |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `rules.set_active`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Make a pack the active one of a mode, as one undoable command: a built-in pack is stored in the project too. A null `hash` leaves the mode with no active pack, so its checks report `not_checked`. A pack that does not cover the mode is refused.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `mode` | `str` | required |
+| `hash` | `str | None` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `mode` | `str` | required |
+| `hash` | `str | None` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `checks.run`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+Run every check on the active variant's designs against the active packs, in a worker thread, with `job.progress` per design (phase `designs`). The result is cached by document revision: a second run of the same revision answers from the cache. When it finishes, `checks.updated` is sent to the session. A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `job_id` | `Annotated[str, msgspec.Meta(pattern='^[A-Za-z0-9_.:-]+$', min_length=1, max_length=64)] | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `revision` | `int` | required |
+| `counts_by_severity` | `dict[str, int]` | required |
+| `issue_count` | `int` | required |
+| `not_checked` | `tuple[NotCheckedDTO, ...]` | `()` |
+| `cached` | `bool` | `False` |
+| `started_revision` | `int` | `0` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_BUSY`, `E_INTERNAL`, `E_CANCELLED`, `E_DEADLINE`
+
+### `checks.issues`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The issues of the newest full check run, filtered by mode, family, severity and object, each with the user's note. `stale` is true until a run of the current revision finishes; `not_checked` names the checks the active pack lacked a limit for, which never pass.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `mode` | `str | None` | `None` |
+| `family` | `str | None` | `None` |
+| `severity` | `str | None` | `None` |
+| `object` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `issues` | `tuple[CheckIssueDTO, ...]` | `()` |
+| `not_checked` | `tuple[NotCheckedDTO, ...]` | `()` |
+| `revision` | `int | None` | `None` |
+| `stale` | `bool` | `True` |
+| `packs` | `tuple[ActivePackDTO, ...]` | `()` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`
+
+### `checks.note`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Write the user's note on an issue, and whether it is accepted, as one undoable command. The note is an `issue_note` keyed by the issue's stable id, so it survives a re-run. An empty text that is not accepted removes the note.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `issue_id` | `str` | required |
+| `text` | `str` | `''` |
+| `accepted` | `bool` | `False` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `issue_id` | `str` | required |
+| `revision` | `int` | required |
+| `removed` | `bool` | `False` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_INTERNAL`, `E_READ_ONLY`

@@ -36,8 +36,9 @@ import numpy as np
 from coypu_design.alignment.alignment_design import AlignmentDesign
 from coypu_design.alignment.parallel import DerivedTrack
 from coypu_document import cache as provider_cache
-from coypu_document import codec, design_codec, migrations
+from coypu_document import codec, design_codec, migrations, placement_rows
 from coypu_document import store as project_store
+from coypu_document.definitions import DefinitionRecord
 from coypu_document.design_tables import DesignRow
 from coypu_document.migrations import MigrationError
 from coypu_document.readers import NO_READERS, ReaderCatalogue
@@ -67,6 +68,12 @@ APP_ID = "coypu-builder"
 SUFFIX = ".coypub"
 REQUIRED_TABLES = ("project", "entity", "blob", "source_dataset", "source_file")
 STOPS_ROW_ID = "stops"
+RULES_KIND = "rules_setting"  # the entity kind of the project's rule-pack setting (T-189, ADR 0021 §1)
+RULES_ROW_ID = "rules_setting"  # its one row
+ISSUE_NOTE_KIND = "issue_note"  # the entity kind of a note on a check's issue (T-189, ADR 0021 §3)
+ISSUE_NOTE_PREFIX = "issue_note:"  # an issue note's row id is this prefix and the issue's id
+MAX_ISSUE_NOTE_CHARS = 2_000  # the longest note a user can write on an issue
+MAX_RULE_PACKS = 256  # the most rule packs a project names
 MAX_JSON_DEPTH = 64
 MAX_SOURCES = 256  # a file with more sources is refused, so a crafted file cannot cause many provider fetches
 OVERRIDE_KIND = (
@@ -220,20 +227,12 @@ class VariantRecord:
     note: str
 
 
-@dataclass(frozen=True)
-class DefinitionRecord:
-    """One row of the `definition` table (ADR 0014 §4, ADR 0016): a definition file's text, keyed by the
-    SHA-256 of that text, with its kind (`section` for T-179), name, version and media type. A row is never
-    changed: a different text is a different row."""
-
-    sha256: str
-    kind: str
-    name: str
-    version: str | None
-    media_type: str
-    text: str
-
-
+SECTION_DEFINITION_KIND = "section"  # a section assembly a design uses (T-179)
+DOCUMENT_DEFINITION_KINDS = frozenset({SECTION_DEFINITION_KIND}) | placement_rows.DEFINITION_KINDS
+"""The kinds of `definition` row the document holds and the commands record (ADR 0014 §4): the sections the
+designs use (T-179) and the items and assemblies the placed objects name (T-191). A template's row (T-176) and
+a rule pack's (T-189) are written outside the commands, once by their content, and read from the working copy;
+the document leaves them in the table untouched."""
 MAX_DEFINITIONS = 1024
 MAX_DEFINITION_BYTES = 1024 * 1024  # the definition loader's own cap (`coypu_params.loader.MAX_BYTES`)
 
@@ -264,6 +263,37 @@ def base_variant(project_id: str, created: str) -> VariantRecord:
 
 
 @dataclass(frozen=True)
+class RulesSetting:
+    """The project's rule packs (T-189, ADR 0021 §1): the hashes of the packs it holds, in the order they were
+    added, and the active pack of each mode, as (mode, hash) pairs by mode. Each pack's text is in the
+    `definition` table, by its hash."""
+
+    packs: tuple[str, ...] = ()
+    active: tuple[tuple[str, str], ...] = ()
+
+    @property
+    def is_default(self) -> bool:
+        return not self.packs and not self.active
+
+    def active_hash(self, mode: str) -> str | None:
+        return dict(self.active).get(mode)
+
+
+@dataclass(frozen=True)
+class IssueNote:
+    """A user's note on a check's issue (T-189, ADR 0021 §3), keyed by the issue's stable id, so it outlives
+    the issue's regeneration."""
+
+    issue_id: str
+    text: str
+    accepted: bool
+
+
+def issue_note_row_id(issue_id: str) -> str:
+    return ISSUE_NOTE_PREFIX + issue_id
+
+
+@dataclass(frozen=True)
 class ProjectDocument:
     """A project as the file holds it: plain domain values, keyed by their ids. `overrides` are the object
     overrides by object GUID; `override_warnings` name the rows that were dropped on read (T-156).
@@ -291,8 +321,13 @@ class ProjectDocument:
     # An alignment design is one of these rows (T-173): `alignment_designs` decodes them.
     design: dict[str, DesignRow] = field(default_factory=dict)
     stages: tuple[StageRecord, ...] = ()
-    # The definition files the designs use (T-179: sections), by the SHA-256 of their text.
+    # The definitions of `DOCUMENT_DEFINITION_KINDS` the file holds, by the SHA-256 of their text: the
+    # sections the designs use (T-179) and the items and assemblies the placed objects and generators name
+    # (T-191), so a reopen needs no installed catalogue.
     definitions: dict[str, DefinitionRecord] = field(default_factory=dict)
+    # The rule packs and the notes on issues (T-189): context rows, one for the setting and one per note.
+    rules: RulesSetting = field(default_factory=RulesSetting)
+    issue_notes: dict[str, IssueNote] = field(default_factory=dict)
 
     def alignment_designs(self) -> dict[str, StoredDesign]:
         """The alignment designs among the design rows, decoded, by id."""
@@ -347,7 +382,8 @@ def emit_rows(conn: sqlite3.Connection, images: Iterable[RowImage]) -> None:
     for table, columns, values in images:
         placeholders = ", ".join("?" for _ in columns)
         names = ", ".join(f'"{column}"' for column in columns)  # quoted: `order` is a keyword (stage table)
-        verb = "INSERT OR IGNORE" if table == "blob" else "INSERT"
+        # a blob and a definition are named by their content: one already held is the same row
+        verb = "INSERT OR IGNORE" if table in ("blob", "definition") else "INSERT"
         _insert(conn, f"{verb} INTO {table} ({names}) VALUES ({placeholders})", values)
 
 
@@ -488,56 +524,6 @@ def variant_image(variant: VariantRecord) -> RowImage:
     )
 
 
-def definition_image(record: DefinitionRecord) -> RowImage:
-    return _image(
-        "definition",
-        {
-            "sha256": record.sha256,
-            "kind": record.kind,
-            "name": record.name,
-            "version": record.version,
-            "media_type": record.media_type,
-            "text": record.text,
-        },
-    )
-
-
-def definition_record(kind: str, name: str, text: str, version: str | None = None) -> DefinitionRecord:
-    """The record of a definition file's text, keyed by the SHA-256 of its UTF-8 bytes."""
-    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
-    return DefinitionRecord(digest, kind, name, version, "application/yaml", text)
-
-
-def read_definition(conn: sqlite3.Connection, sha256: str) -> DefinitionRecord | None:
-    """One `definition` row, or None when it is absent (the undo of the assignment that added it)."""
-    row = conn.execute(
-        "SELECT sha256, kind, name, version, media_type, text FROM definition WHERE sha256 = ?", (sha256,)
-    ).fetchone()
-    return None if row is None else DefinitionRecord(*row)
-
-
-def _decode_definitions(conn: sqlite3.Connection, name: str) -> dict[str, DefinitionRecord]:
-    count = conn.execute("SELECT COUNT(*) FROM definition").fetchone()[0]
-    if count > MAX_DEFINITIONS:
-        raise _damaged(name, "definition", f"a project file holds at most {MAX_DEFINITIONS} definitions")
-    records: dict[str, DefinitionRecord] = {}
-    for row in conn.execute(
-        "SELECT sha256, kind, name, version, media_type, text FROM definition ORDER BY sha256"
-    ).fetchall():
-        with _refusing(name, "definition"):
-            for value in (row[0], row[1], row[2], row[4], row[5]):
-                _text(value)
-            if row[3] is not None:
-                _text(row[3])
-        record = DefinitionRecord(*row)
-        if len(record.text.encode("utf-8")) > MAX_DEFINITION_BYTES:
-            raise _damaged(name, "definition", f"definition '{record.name}' is larger than 1 MiB")
-        if hashlib.sha256(record.text.encode("utf-8")).hexdigest() != record.sha256:
-            raise _damaged(name, "definition", f"definition '{record.name}' does not match its SHA-256")
-        records[record.sha256] = record
-    return records
-
-
 def stage_images(stages: Iterable[StageRecord]) -> list[RowImage]:
     return [
         _image(
@@ -560,6 +546,15 @@ def _base_point_text(document: ProjectDocument) -> str | None:
     if base is None:
         return None
     return json.dumps({"easting": base.easting, "northing": base.northing, "height": base.height})
+
+
+DEFINITION_COLUMNS = ("sha256", "kind", "name", "version", "media_type", "text")
+
+
+def definition_image(record: DefinitionRecord) -> RowImage:
+    """A `definition` row: a section's (T-179), an item's or an assembly's (T-191) text by its SHA-256."""
+    values = (record.sha256, record.kind, record.name, record.version, record.media_type, record.text)
+    return "definition", DEFINITION_COLUMNS, values
 
 
 def place_image(document: ProjectDocument) -> RowImage:
@@ -683,6 +678,50 @@ def override_images(object_id: str, override: ObjectOverride) -> list[RowImage]:
     return _entity_images(object_id, OVERRIDE_KIND, override.source_id, data, {})
 
 
+def rules_images(setting: RulesSetting) -> list[RowImage]:
+    """The rule-pack setting's row; none while it is the default (no pack), so older files read the same."""
+    if setting.is_default:
+        return []
+    data = {"packs": list(setting.packs), "active": dict(setting.active)}
+    return _entity_images(RULES_ROW_ID, RULES_KIND, None, data, {})
+
+
+def issue_note_images(note: IssueNote) -> list[RowImage]:
+    data = {"issue_id": note.issue_id, "text": note.text, "accepted": note.accepted}
+    return _entity_images(issue_note_row_id(note.issue_id), ISSUE_NOTE_KIND, None, data, {})
+
+
+def _digest(value: Any) -> str:
+    if not isinstance(value, str) or not _SHA256.fullmatch(value):
+        raise TypeError("a SHA-256 digest is needed")
+    return value
+
+
+def _rules_setting(data: Any) -> RulesSetting:
+    if not isinstance(data, dict) or set(data) != {"packs", "active"}:
+        raise TypeError("the rule-pack setting's fields are not valid")
+    packs = data["packs"]
+    active = data["active"]
+    if not isinstance(packs, list) or len(packs) > MAX_RULE_PACKS or not isinstance(active, dict):
+        raise TypeError("the rule-pack setting is not valid")
+    digests = tuple(_digest(item) for item in packs)
+    if len(set(digests)) != len(digests):
+        raise TypeError("the rule-pack setting names a pack twice")
+    pairs = tuple(sorted((_text(mode), _digest(digest)) for mode, digest in active.items()))
+    if any(digest not in digests for _mode, digest in pairs):
+        raise TypeError("an active rule pack is not one of the project's packs")
+    return RulesSetting(digests, pairs)
+
+
+def _issue_note(row_id: str, data: Any) -> IssueNote:
+    if not isinstance(data, dict) or set(data) != {"issue_id", "text", "accepted"}:
+        raise TypeError("an issue note's fields are not valid")
+    note = IssueNote(_text(data["issue_id"]), _text(data["text"]), _flag(data["accepted"]))
+    if row_id != issue_note_row_id(note.issue_id) or len(note.text) > MAX_ISSUE_NOTE_CHARS:
+        raise TypeError("an issue note is not valid")
+    return note
+
+
 def alignment_design_row(design_id: str, stored: StoredDesign) -> DesignRow:
     """The design row of an alignment design (T-173 in T-167's design rows, ADR 0014 §5): an `entity` row of
     kind `alignment_design` whose `data` holds the design and its derivation report, and whose `provenance`
@@ -750,7 +789,6 @@ def _insert_rows(
     emit_rows(conn, [project_image(document, saved_at)])
     emit_rows(conn, variant_images(document))
     emit_rows(conn, stage_images(document.stages))
-    emit_rows(conn, [definition_image(record) for record in document.definitions.values()])
     for alignment_id, stored in document.alignments.items():
         emit_rows(conn, alignment_images(alignment_id, stored))
     for run_id, stored in document.runs.items():
@@ -768,6 +806,11 @@ def _insert_rows(
             write_body(conn, file, working=working)
     for object_id, override in document.overrides.items():
         emit_rows(conn, override_images(object_id, override))
+    for record in document.definitions.values():
+        emit_rows(conn, [definition_image(record)])
+    emit_rows(conn, rules_images(document.rules))
+    for note in document.issue_notes.values():
+        emit_rows(conn, issue_note_images(note))
 
 
 def _write_database(target: Path, document: ProjectDocument, saved_at: str) -> None:
@@ -1156,6 +1199,8 @@ def _decode_entities(
     runs_raw: list[tuple[str, str | None, Any]] = []
     trainsets: dict[str, Trainset] = {}
     stops: tuple[Stop, ...] = ()
+    rules = RulesSetting()
+    notes: dict[str, IssueNote] = {}
     # The override rows are not read here: `_decode_overrides` reads them, and drops a damaged row (F2).
     rows = conn.execute(
         "SELECT id, kind, parent, data FROM entity WHERE kind <> ? AND variant_id IS NULL", (OVERRIDE_KIND,)
@@ -1175,6 +1220,10 @@ def _decode_entities(
                 trainsets[row_id] = codec.decode(Trainset, data, blobs)
             elif kind == "stops":
                 stops = codec.decode(tuple[Stop, ...], data, blobs)
+            elif kind == RULES_KIND and row_id == RULES_ROW_ID:
+                rules = _rules_setting(data)
+            elif kind == ISSUE_NOTE_KIND:
+                notes[row_id] = _issue_note(row_id, data)
     runs: dict[str, StoredRun] = {}
     for run_id, parent, data in runs_raw:
         with _refusing(name, "entity"):
@@ -1191,7 +1240,7 @@ def _decode_entities(
         if trainset_id is not None and trainset_id not in trainsets:
             raise _damaged(name, "entity", "a run refers to a trainset the file does not hold")
         runs[run_id] = StoredRun(run, source, parent, trainset_id, attached_key)
-    return alignments, runs, trainsets, stops
+    return alignments, runs, trainsets, stops, rules, notes
 
 
 def _file_row(
@@ -1835,7 +1884,6 @@ def _decode_document(conn: sqlite3.Connection, name: str, readers: ReaderCatalog
     cursor = _decode_count(name, "project", cursor, "history cursor")
     variants = _decode_variants(conn, name)
     stages = _decode_stages(conn, name)
-    definitions = _decode_definitions(conn, name)
     with _refusing(name, "project"):
         _text(project_id)
         _text(row_name)
@@ -1849,11 +1897,15 @@ def _decode_document(conn: sqlite3.Connection, name: str, readers: ReaderCatalog
     alignment_design_ids = {
         row_id for row_id, row in design.items() if row.kind == migrations.ALIGNMENT_DESIGN_KIND
     }
-    alignments, runs, trainsets, stops = _decode_entities(conn, name, blobs, alignment_design_ids)
+    alignments, runs, trainsets, stops, rules, notes = _decode_entities(
+        conn, name, blobs, alignment_design_ids
+    )
     _check_alignment_designs(name, design, alignments)
     file_rows = _decode_file_rows(conn, name)
     sources, report_warnings = _decode_sources(conn, name, blobs, file_rows, readers)
     overrides, override_warnings = _decode_overrides(conn, sources)
+    definitions = _decode_definitions(conn, name)
+    _check_placement_rows(name, design, definitions)
     return ProjectDocument(
         project_id=project_id,
         name=row_name,
@@ -1875,7 +1927,68 @@ def _decode_document(conn: sqlite3.Connection, name: str, readers: ReaderCatalog
         design=design,
         stages=stages,
         definitions=definitions,
+        rules=rules,
+        issue_notes=notes,
     )
+
+
+def read_definition(conn: sqlite3.Connection, sha256: str) -> DefinitionRecord | None:
+    """One `definition` row of a kind the document holds (`DOCUMENT_DEFINITION_KINDS`), or None when the table
+    holds none with this digest: the undo of the command that added it."""
+    row = conn.execute(
+        "SELECT sha256, kind, name, version, media_type, text FROM definition WHERE sha256 = ?", (sha256,)
+    ).fetchone()
+    if row is None or row[1] not in DOCUMENT_DEFINITION_KINDS:
+        return None
+    return DefinitionRecord(*row)
+
+
+def _check_placement_rows(
+    name: str, design: Mapping[str, DesignRow], definitions: Mapping[str, DefinitionRecord]
+) -> None:
+    """Every object and generator row decodes, and every definition it names is in the file (T-191)."""
+    for row_id, row in design.items():
+        if row.kind not in placement_rows.PLACEMENT_KINDS:
+            continue
+        try:
+            record = placement_rows.record_of(row)
+        except placement_rows.PlacementRowError as exc:
+            raise _damaged(name, "entity", f"{row.kind} '{row_id}': {exc}") from None
+        missing = sorted(sha for sha in placement_rows.named_hashes(record) if sha not in definitions)
+        if missing:
+            raise _damaged(name, "entity", f"{row.kind} '{row_id}' names a definition the file does not hold")
+
+
+def _decode_definitions(conn: sqlite3.Connection, name: str) -> dict[str, DefinitionRecord]:
+    """The definitions of `DOCUMENT_DEFINITION_KINDS`: sections (T-179), items and assemblies (T-191). A file
+    holds at most `MAX_DEFINITIONS` rows of any kind, each at most 1 MiB, and each row's digest must be the
+    SHA-256 of its text, so a reopen sweeps and places exactly what was saved."""
+    tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    if "definition" not in tables:
+        return {}
+    count = conn.execute("SELECT COUNT(*) FROM definition").fetchone()[0]
+    if count > MAX_DEFINITIONS:
+        raise _damaged(name, "definition", f"a project file holds at most {MAX_DEFINITIONS} definitions")
+    kinds = tuple(sorted(DOCUMENT_DEFINITION_KINDS))
+    rows = conn.execute(
+        "SELECT sha256, kind, name, version, media_type, text FROM definition"
+        f" WHERE kind IN ({', '.join('?' for _ in kinds)}) ORDER BY sha256",
+        kinds,
+    ).fetchall()
+    found: dict[str, DefinitionRecord] = {}
+    for row in rows:
+        with _refusing(name, "definition"):
+            for value in (row[0], row[1], row[2], row[4], row[5]):
+                _text(value)
+            if row[3] is not None:
+                _text(row[3])
+        record = DefinitionRecord(*row)
+        if len(record.text.encode("utf-8")) > MAX_DEFINITION_BYTES:
+            raise _damaged(name, "definition", f"definition '{record.name}' is larger than 1 MiB")
+        if hashlib.sha256(record.text.encode("utf-8")).hexdigest() != record.sha256:
+            raise _damaged(name, "definition", f"definition '{record.name}' does not match its SHA-256")
+        found[record.sha256] = record
+    return found
 
 
 def _check_file(conn: sqlite3.Connection, name: str) -> int:
@@ -2180,8 +2293,9 @@ def decode_entity(
     text: str,
     blobs: dict[str, np.ndarray],
     sources: Mapping[str, Any],
-) -> StoredAlignment | Trainset | ObjectOverride:
-    """One entity row as the value the session holds: an alignment, a trainset or an object override.
+) -> Any:
+    """One entity row as the value the session holds: an alignment, a trainset, a run, the stops, an object
+    override, the rule-pack setting or an issue note.
     `sources`
     maps each source id to an object with a `dataset`, for an override's kind check (T-166 B1)."""
     if kind == OVERRIDE_KIND:
@@ -2211,6 +2325,10 @@ def decode_entity(
             )
         if kind == "stops":
             return codec.decode(tuple[Stop, ...], data, blobs)
+        if kind == RULES_KIND and row_id == RULES_ROW_ID:
+            return _rules_setting(data)
+        if kind == ISSUE_NOTE_KIND:
+            return _issue_note(row_id, data)
     raise _damaged(name, "entity", f"a row of kind '{kind}' is not one this build edits")
 
 

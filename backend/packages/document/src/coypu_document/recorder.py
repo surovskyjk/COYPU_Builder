@@ -2,15 +2,18 @@
 
 A command names the row groups it touches, as keys. A group is one of:
 
-- `("entity", id)`: an entity row (an alignment, a run, a trainset, the stops, an object override, or a
-  design row, which names a variant: an alignment design is one, T-167 and T-173);
+- `("entity", id)`: an entity row (an alignment, a run, a trainset, the stops, an object override, the
+  rule-pack setting, an issue note (T-189), or a design row, which names a variant: an alignment design is
+  one, T-167 and T-173);
 - `("variant", id)` and `("stage", id)`: one variant row and one construction stage row (T-167);
 - `("source", id)`: a source's header row: its record without its objects, with its settings, report
   and flags;
 - `("source_objects", id)`: a source's object rows;
 - `("source_files", id)`: a source's file rows, whose bytes are in `file_body` by their digest;
 - `("project", "")`: the project's coordinate system and base point;
-- `("definition", sha256)`: one definition file's row (T-179: a section a design uses).
+- `("definition", sha256)`: one definition file's row: a section a design uses (T-179), or an item or an
+  assembly a placed object names (T-191). A rule pack's or a template's row is written outside the commands,
+  once by its content, and never undone (T-189, T-176).
 
 Before a commit the recorder reads each group's rows from the working copy, which still holds the state
 before the command, and serialises the group from the in-memory document, which the command has changed. A
@@ -129,6 +132,10 @@ def key_images(document: ProjectDocument, key: RowKey) -> tuple[RowImage, ...]:
             return tuple(coypub.override_images(identity, document.overrides[identity]))
         if identity == coypub.STOPS_ROW_ID:
             return tuple(coypub.stops_images(document.stops))
+        if identity == coypub.RULES_ROW_ID:
+            return tuple(coypub.rules_images(document.rules))
+        if identity in document.issue_notes:
+            return tuple(coypub.issue_note_images(document.issue_notes[identity]))
         return ()
     if group == SOURCE:
         if identity in document.sources:
@@ -206,6 +213,8 @@ def _in_document_order(document: ProjectDocument, keys: Iterable[RowKey]) -> lis
         *((ENTITY, identity) for identity in document.runs),
         *((ENTITY, identity) for identity in document.overrides),
         *((ENTITY, identity) for identity in document.design),
+        (ENTITY, coypub.RULES_ROW_ID),
+        *((ENTITY, identity) for identity in document.issue_notes),
     )
     for position, key in enumerate(held):
         rank.setdefault(key, position)

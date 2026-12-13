@@ -1,0 +1,34 @@
+# An example rule pack shipped with COYPU Builder. Its values are round, plausible numbers made up for this
+# file: they are not taken from any standard or rule book. The rule pack of your own project governs, so
+# import it and make it the active pack before you rely on a check.
+schema: coypu/rules/1
+name: example trolleybus
+description: Example limits for a trolleybus route, with round values. Not a standard; your own pack governs.
+modes:
+  - trolleybus
+common:
+  cant.max: 70 mm
+  cant_ramp.max_gradient: 5 ‰
+  element_length.min_curve: 5 m
+  element_length.min_straight: 5 m
+  track_spacing.min: 3 m
+  track_spacing.max_search_m: 10 m
+bands:
+  - v_max_kmh: 30
+    limits:
+      radius.min: 15 m
+      cant_deficiency.max: 150 mm
+      gradient.max: 80 ‰
+      vertical_radius.min: 300 m
+  - v_max_kmh: 50
+    limits:
+      radius.min: 40 m
+      cant_deficiency.max: 150 mm
+      gradient.max: 70 ‰
+      vertical_radius.min: 500 m
+  - v_max_kmh: 70
+    limits:
+      radius.min: 100 m
+      cant_deficiency.max: 120 mm
+      gradient.max: 60 ‰
+      vertical_radius.min: 1000 m

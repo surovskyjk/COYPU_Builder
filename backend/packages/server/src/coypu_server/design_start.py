@@ -32,8 +32,8 @@ from coypu_kernel.modes import Mode
 from coypu_params.template import Template
 from coypu_protocol import messages as wire
 from coypu_protocol.messages import ErrorCode
-from coypu_server import design_commands, templates
-from coypu_server.commands import CommandOutcome, command
+from coypu_server import design_commands, placement_commands, placement_scene, templates
+from coypu_server.commands import CommandOutcome, SpanChange, command
 from coypu_server.errors import ProtocolError
 from coypu_server.session import ProjectState, Session
 
@@ -273,11 +273,23 @@ def _import_into(project: ProjectState, req: CsvImportRequest) -> CommandOutcome
         )
         return msgspec.to_builtins(result), frozenset()
     status = status_after_edit(entry.status) or entry.status
+    before = placement_scene.alignment_of(project, design_id)
     row = replace(entry.row, data=design_codec.data_text(design, entry.derivation), status=status)
     stored = StoredDesign(
         design, entry.source_alignment_id, entry.derivation, entry.variant_id, entry.lineage, status
     )
     project.evaluations.put(design_id, design_commands._store(project, row, stored), evaluation)
+    keys = {(ENTITY, design_id)}
+    if before is not None:
+        # T-191: the whole design is replaced, so its objects follow the whole length as one span
+        after = evaluation.alignment
+        span = SpanChange(
+            design_id,
+            (before.station_start, before.station_end),
+            (after.station_start, after.station_end),
+            after.station_end - before.station_end,
+        )
+        keys |= placement_commands.follow_spans(project, (span,))
     result = wire.DesignImportCsvResult(
         design_id=design_id,
         revision=project.revision,
@@ -287,7 +299,7 @@ def _import_into(project: ProjectState, req: CsvImportRequest) -> CommandOutcome
         vpi_count=len(design.vpis),
         warnings=design_commands.warnings_of(evaluation),
     )
-    return msgspec.to_builtins(result), frozenset({(ENTITY, design_id)})
+    return msgspec.to_builtins(result), frozenset(keys)
 
 
 # --- paths ------------------------------------------------------------------------------------------------

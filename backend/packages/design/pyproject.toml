@@ -4,7 +4,7 @@ name = "coypu-design"
 version = "0.1.0"
 description = "Corridors and earthworks, analysis, sections and assemblies. Pure."
 requires-python = ">=3.13,<3.14"
-dependencies = ["numpy>=2.2", "coypu-kernel", "coypu-params"]
+dependencies = ["numpy>=2.2", "coypu-kernel", "coypu-model", "coypu-params"]
 
 [build-system]
 requires = ["hatchling>=1.27"]
@@ -15,6 +15,7 @@ packages = ["src/coypu_design"]
 
 [tool.uv.sources]
 coypu-kernel = { workspace = true }
+coypu-model = { workspace = true }
 coypu-params = { workspace = true }
 
 [tool.coypu]

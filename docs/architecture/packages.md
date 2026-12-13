@@ -12,7 +12,7 @@ The backend is a uv workspace (ADR 0012). Each package lives in `backend/package
 | `engines` (foreign) | 0 | yes | COYPU's vehicle and speed engines, vendored byte-identical | none |
 | `kinematics` | 1 | yes | runs, run tables, trainsets, vehicle definitions | kernel |
 | `model` | 1 | yes | entities, design fields, network and topology, sources | kernel |
-| `design` | 2 | yes | alignment design, sections, corridors, earthworks, analysis | kernel |
+| `design` | 2 | yes | alignment design, sections, corridors, earthworks, analysis, placement (items, assemblies, generators) | kernel, model, params |
 | `protocol` | 2 | no | the msgspec wire messages; the user folders (`paths`) | model |
 | `document` | 3 | no | the `.coypub` codec, migrations, repository and store | kernel, model, kinematics, design, protocol |
 | `mcp` | 3 | no | the MCP server, a client of the protocol | protocol |

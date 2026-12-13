@@ -16,7 +16,8 @@ from typing import TYPE_CHECKING, Any
 from coypu_design.alignment.alignment_design import AlignmentDesign
 from coypu_design.alignment.parallel import DerivedTrack
 from coypu_document import coypub, migrations
-from coypu_document.coypub import DefinitionRecord, StageRecord, StoredReading, VariantRecord
+from coypu_document.coypub import StageRecord, StoredReading, VariantRecord
+from coypu_document.definitions import DefinitionRecord
 from coypu_document.design_codec import RegionRecord, design_key
 from coypu_document.design_tables import DesignRow
 from coypu_document.lock import HeldLock, LockHolder
@@ -36,6 +37,7 @@ from coypu_kinematics.vehicle import CoypuVehicleRows
 from coypu_model.context import CONTEXT_KINDS, ObjectOverride
 from coypu_model.sources import ChangeReport, SourceDataset, SourceKind
 from coypu_server.design_cache import EvaluationCache
+from coypu_server.placement_cache import PlacementCache
 from coypu_server.track_mesh_cache import TrackMeshCache
 
 if TYPE_CHECKING:
@@ -390,11 +392,19 @@ class ProjectState:
     # The design rows (entity rows with a variant, T-167) and the construction stages, in memory (D52, D53).
     design: dict[str, DesignRow] = field(default_factory=dict)
     stages: tuple[StageRecord, ...] = ()
-    # The definition files the designs use (T-179: sections), by the SHA-256 of their text.
+    # The definition files the document holds, by the SHA-256 of their text (one `definition` table, ADR
+    # 0014 §4): the sections the designs use (T-179) and the items and assemblies the placed objects name
+    # (T-191).
     definitions: dict[str, DefinitionRecord] = field(default_factory=dict)
     # The corridors `corridor.build` built, by design id: a result, never saved (ADR 0013 §8). Each
     # holds the content key it was built from, so a read after an edit reports it stale.
     corridors: dict[str, Any] = field(default_factory=dict, repr=False)
+    placement: PlacementCache = field(default_factory=PlacementCache, repr=False)  # T-191's placement caches
+    # The rule packs and the notes on issues (T-189, ADR 0021): saved as context rows.
+    rules: coypub.RulesSetting = field(default_factory=coypub.RulesSetting)
+    issue_notes: dict[str, coypub.IssueNote] = field(default_factory=dict)
+    # The newest full check run (T-189): derived data, never saved; stale once the revision moves.
+    check_result: object | None = field(default=None, repr=False)
     # The variant the session edits in: a session state, never saved. None is the preferred variant (T-167).
     active_variant: str | None = None
     revision: int = 0  # the document revision: every commit, undo and redo counts one (ADR 0013 §5)
@@ -764,5 +774,8 @@ class Session:
     # The variant the request being answered activated, if any: `session.variant_changed` is sent to every
     # member of the session after the reply (T-167). Set and cleared on the event loop.
     pending_variant: str | None = field(default=None, repr=False)
+    # The full check run the request being answered finished, if any: `checks.updated` is sent to every member
+    # of the session after the reply (T-189). Set and cleared on the event loop.
+    pending_checks: object | None = field(default=None, repr=False)
     # The requests of the session's connections that run under a `job_id` (T-163 Part B).
     jobs: JobRegistry = field(default_factory=JobRegistry, repr=False)

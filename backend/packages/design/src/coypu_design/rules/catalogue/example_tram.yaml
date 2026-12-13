@@ -1,0 +1,30 @@
+# An example rule pack shipped with COYPU Builder. Its values are round, plausible numbers made up for this
+# file: they are not taken from any standard or rule book. The rule pack of your own project governs, so
+# import it and make it the active pack before you rely on a check.
+schema: coypu/rules/1
+name: example tram
+description: Example limits for a tramway, with round values. Not a standard; your own pack governs.
+modes:
+  - light_rail_tram
+common:
+  cant.max: 100 mm
+  cant_excess.max: 100 mm
+  cant_ramp.max_gradient: 3 ‰
+  element_length.min_curve: 10 m
+  element_length.min_straight: 10 m
+  track_spacing.min: 2.8 m
+  track_spacing.max_search_m: 10 m
+  x_min_speed_kmh: 15 km/h
+bands:
+  - v_max_kmh: 40
+    limits:
+      radius.min: 25 m
+      cant_deficiency.max: 100 mm
+      gradient.max: 60 ‰
+      vertical_radius.min: 500 m
+  - v_max_kmh: 70
+    limits:
+      radius.min: 100 m
+      cant_deficiency.max: 80 mm
+      gradient.max: 40 ‰
+      vertical_radius.min: 1500 m

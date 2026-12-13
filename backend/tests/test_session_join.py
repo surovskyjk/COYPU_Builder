@@ -540,6 +540,15 @@ READ_SCOPE_ALLOWED = frozenset(
         "corridor.section",
         "corridor.surface_mesh",
         "corridor.volumes",
+        "catalogue.list",  # T-191: the placement reads
+        "object.preview",
+        "object.list",
+        "object.get",
+        "object.mesh",
+        "object.instances",
+        "rules.list",
+        "checks.run",
+        "checks.issues",
     }
 )
 

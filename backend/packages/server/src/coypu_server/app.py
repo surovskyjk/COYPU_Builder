@@ -355,6 +355,13 @@ def _announce_variant(session: Session, variant_id: str) -> None:
         _send(member, frame)
 
 
+def _announce_checks(session: Session, event: msgspec.Struct) -> None:
+    """Queue `checks.updated` to every member of the session when a full check run finishes (T-189)."""
+    frame = _named_event_frame("checks.updated", event)
+    for member in list(session.members):
+        _send(member, frame)
+
+
 UNSAVED_WORK_MESSAGE = "the app's project has unsaved changes; save it in the app, then ask again"
 # a joined connection may not discard unsaved work
 REPLACING_METHODS = frozenset({"project.open", "project.new"})
@@ -490,6 +497,10 @@ async def _reply_as(conn: Connection, session: Session, envelope: Envelope, job:
     session.pending_variant = None
     if variant is not None:
         _announce_variant(session, variant)
+    checks = session.pending_checks
+    session.pending_checks = None
+    if checks is not None:
+        _announce_checks(session, checks)
     if MUTATES.get(envelope.method) and project_state_key(session) != before and session.project is not None:
         _announce_change(session, conn)
 

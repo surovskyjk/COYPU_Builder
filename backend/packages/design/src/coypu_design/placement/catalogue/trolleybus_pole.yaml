@@ -1,0 +1,32 @@
+# A starter item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: trolleybus_pole
+description: A round pole for a trolleybus overhead line.
+kind: structure_part
+modes: [trolleybus]
+parameters:
+  height: 8 m
+  radius: 0.12 m
+geometry:
+  - cylinder:
+      radius: radius
+      height: height
+      segments: 16
+    material: steel
+attach_points:
+  base:
+    translation: [0, 0, 0]
+  top:
+    translation: [0, 0, height]
+  span:
+    translation: [0, 0, "height - 0.5 m"]
+    rotation: [0, 0, -90]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcColumn
+  predefined_type: COLUMN

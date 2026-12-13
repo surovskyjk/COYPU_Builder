@@ -44,7 +44,7 @@ from coypu_document.recorder import (
 )
 from coypu_document.working_copy import WorkingCopy
 from coypu_protocol.messages import ErrorCode
-from coypu_server import steps
+from coypu_server import check_view, steps
 from coypu_server.errors import ProtocolError
 from coypu_server.session import ProjectState, Session
 
@@ -53,6 +53,10 @@ CommandOutcome = tuple[dict[str, Any], frozenset[RowKey]]
 carry the key `SPANS_KEY`: the changed spans of a design edit, which `run` moves into `document.changed` and
 takes out of the reply."""
 SPANS_KEY = "_spans"
+LIVE_CHECKS_PREFIX = "design."
+"""The commands whose reply carries the live checks on their span (T-189, ADR 0021 §4): every design
+command."""
+CHECKS_KEY = "checks"
 Executor = Callable[[Session, ProjectState, Any], CommandOutcome]
 """A command's executor: it changes the project and returns its outcome."""
 Snapshot = Callable[[ProjectState], ProjectDocument]
@@ -374,7 +378,7 @@ def run(
     group_open = _OPEN_GROUP.get()
     if group_open is not None:
         group_open.add(cmd.name, params, frozenset(keys), session, project, snapshot, None)
-        return result
+        return _with_live_checks(project, cmd, result, spans, keys)
     plan = make_plan(
         project,
         names=(cmd.name,),
@@ -393,6 +397,20 @@ def run(
             build = project.corridors.get(span.alignment_id)
             if build is not None:
                 build.spans.append(span)
+    return _with_live_checks(project, cmd, result, spans, keys)
+
+
+def _with_live_checks(
+    project: ProjectState,
+    cmd: Command,
+    result: dict[str, Any],
+    spans: tuple[SpanChange, ...],
+    keys: Iterable[RowKey],
+) -> dict[str, Any]:
+    """A design command's reply with the live checks on its span (T-189): the span-local checks run after the
+    change, on the spans the command changed, inside its commit path."""
+    if cmd.name.startswith(LIVE_CHECKS_PREFIX):
+        result[CHECKS_KEY] = check_view.live(project, spans, keys)
     return result
 
 

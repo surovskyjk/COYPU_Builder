@@ -49,7 +49,7 @@ from coypu_kernel.modes import Mode
 from coypu_params.template import Template
 from coypu_protocol import messages as wire
 from coypu_protocol.messages import ErrorCode
-from coypu_server import templates
+from coypu_server import placement_commands, templates
 from coypu_server.commands import SPANS_KEY, CommandOutcome, SpanChange, command
 from coypu_server.design_cache import evaluation_of
 from coypu_server.errors import ProtocolError
@@ -512,6 +512,7 @@ def _design_edit(session: Session, project: ProjectState, req: wire.DesignEditPa
         span_change(req.design_id, result),
         *(span_change(u.entry.row.id, u.result) for u in followers),
     )
+    keys |= placement_commands.follow_spans(project, changes)  # T-191: the objects follow in this command
     return msgspec.to_builtins(reply) | {SPANS_KEY: changes}, frozenset(keys)
 
 
@@ -539,6 +540,7 @@ def _design_delete(session: Session, project: ProjectState, req: wire.DesignDele
         (ENTITY, req.design_id),
         *((ENTITY, run_id) for run_id in attached),
         *((ENTITY, follower.row.id) for follower in followers),
+        *placement_commands.detach_design(project, req.design_id),  # T-191: kept and flagged
     }
     return msgspec.to_builtins(reply), frozenset(rows)
 
@@ -815,6 +817,7 @@ def _design_set_spacing_rule(
         spans=tuple(span_dto(u.entry.row.id, u.result) for u in updates),
     )
     changes = tuple(span_change(u.entry.row.id, u.result) for u in updates)
+    keys |= placement_commands.follow_spans(project, changes)  # T-191: the objects follow in this command
     return msgspec.to_builtins(reply) | {SPANS_KEY: changes}, frozenset(keys)
 
 

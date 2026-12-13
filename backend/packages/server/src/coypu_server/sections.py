@@ -37,7 +37,8 @@ from coypu_design.sections.schema import LOAD_ERRORS, SCHEMA_FILE, Section, Sect
 from coypu_design.sections.sweep import Corridor
 from coypu_design.sections.volumes import Volumes
 from coypu_document import design_codec
-from coypu_document.coypub import MAX_DEFINITION_BYTES, DefinitionRecord, StoredDesign
+from coypu_document.coypub import MAX_DEFINITION_BYTES, SECTION_DEFINITION_KIND, StoredDesign
+from coypu_document.definitions import YAML_MEDIA_TYPE, DefinitionRecord
 from coypu_document.design_codec import RegionRecord
 from coypu_document.recorder import DEFINITION, ENTITY
 from coypu_kernel.geometry.alignment import Alignment
@@ -54,7 +55,7 @@ CATALOGUE_PACKAGE = "coypu_design.sections"
 CATALOGUE_FOLDER = "catalogue"
 USER_FOLDER = "sections"
 MAX_USER_SECTIONS = 256
-SECTION_KIND = "section"
+SECTION_KIND = SECTION_DEFINITION_KIND
 BUILTIN, USER, PROJECT = "builtin", "user", "project"
 
 
@@ -300,7 +301,7 @@ def _section_assign(session: Session, project: ProjectState, req: wire.SectionAs
     for sha, section in sections.items():
         if sha not in project.definitions:
             project.definitions[sha] = DefinitionRecord(
-                sha, SECTION_KIND, section.name, None, "application/yaml", section.text
+                sha, SECTION_KIND, section.name, None, YAML_MEDIA_TYPE, section.text
             )
             keys.add((DEFINITION, sha))
     return msgspec.to_builtins(reply), frozenset(keys)

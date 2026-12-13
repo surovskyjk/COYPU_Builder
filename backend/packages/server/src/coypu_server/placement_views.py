@@ -1,0 +1,345 @@
+"""The read-only placement methods (T-191, ADR 0022): `catalogue.list`, `object.list`, `object.get`,
+`object.mesh` and `object.instances`, and the work of `object.preview`, whose coalescing handler is in
+`handlers`.
+
+Instances are grouped by mesh key for a MultiMesh: one 3 x 4 float32 transform per object and mesh, from the
+item's frame (x forward, y left, z up) to Godot axes relative to the project base point. A mesh is sent once
+per key, in the item's frame (`object.mesh`).
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Callable
+from typing import Any
+
+import msgspec
+import numpy as np
+
+from coypu_design.placement import snap as snapping
+from coypu_design.placement.assembly import Definitions
+from coypu_design.placement.errors import PlacementError
+from coypu_design.placement.item import Item
+from coypu_design.placement.pose import as_matrix
+from coypu_document.design_tables import DesignRow
+from coypu_document.placement_rows import GeneratorRecord, ObjectRecord
+from coypu_kernel.crs import BasePoint
+from coypu_params.units import LENGTH
+from coypu_protocol import messages as wire
+from coypu_protocol.messages import ErrorCode
+from coypu_server import placement_catalogue as catalogue
+from coypu_server import placement_commands as commands_
+from coypu_server.context import tile_of
+from coypu_server.errors import ProtocolError
+from coypu_server.placement_scene import (
+    Library,
+    attach_targets,
+    generators_of,
+    godot_rows,
+    instance_matrices,
+    mesh_keys,
+    objects_of,
+    poses,
+    refusal,
+    scene,
+    tracks,
+)
+from coypu_server.session import ProjectState, Session
+
+HandlerResult = tuple[dict[str, Any], dict[str, np.ndarray]]
+Ground = Callable[[float, float], float | None]
+
+
+def require_project(session: Session) -> ProjectState:
+    if not session.hello_received:
+        raise ProtocolError(ErrorCode.NO_SESSION, "session.hello must be sent first")
+    if session.project is None:
+        raise ProtocolError(ErrorCode.NO_PROJECT, "no project open; call project.new first")
+    return session.project
+
+
+def convert(params: dict[str, Any] | None, kind: type) -> Any:
+    try:
+        return msgspec.convert(params or {}, type=kind)
+    except msgspec.ValidationError as exc:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
+    except (SystemError, OverflowError) as exc:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, "a number is out of range") from exc
+
+
+def base_of(project: ProjectState) -> BasePoint:
+    return project.base_point or BasePoint(0.0, 0.0, 0.0)
+
+
+# --- catalogue.list -----------------------------------------------------------------------------------------
+
+
+def _dimension(text: str, dimension: object) -> str:
+    if dimension == LENGTH:
+        return "length"
+    if any(unit in text for unit in ("deg", "rad")):
+        return "angle"
+    return "number"
+
+
+def entry_dto(library: Library, sha: str, definition: Definitions, source: str) -> wire.CatalogueEntryDTO:
+    flat_root = library.placeable(sha).root
+    assert flat_root is not None
+    parameters = tuple(
+        wire.ParameterDTO(item.name, float(item.default), _dimension(item.text, item.dimension), item.text)
+        for item in definition.parameters
+    )
+    points = (
+        tuple(sorted(definition.attach_points))
+        if isinstance(definition, Item)
+        else tuple(sorted(library.flattened(sha, library.placeable(sha).refs, {}).attach_points))
+    )
+    return wire.CatalogueEntryDTO(
+        name=definition.name,
+        definition="item" if isinstance(definition, Item) else "assembly",
+        kind=flat_root.kind,
+        sha256=sha,
+        source=source,
+        licence=definition.licence,
+        attribution=definition.attribution,
+        anchoring=flat_root.anchoring,
+        height_ref=flat_root.height_ref,
+        follows=flat_root.follows,
+        modes=tuple(flat_root.modes),
+        parameters=parameters,
+        attach_points=points,
+        description=definition.description,
+    )
+
+
+def handle_catalogue_list(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = require_project(session)
+    req = convert(params, wire.CatalogueListParams)
+    library = Library(project)
+    entries: list[wire.CatalogueEntryDTO] = []
+    seen: set[str] = set()
+    for sha, record in sorted(project.definitions.items(), key=lambda pair: (pair[1].name, pair[0])):
+        entries.append(entry_dto(library, sha, library.parsed(record), catalogue.PROJECT))
+        seen.add(sha)
+    for sha, entry in catalogue.builtin().items():
+        if sha not in seen:
+            entries.append(entry_dto(library, sha, entry.definition, catalogue.BUILTIN))
+    kept = [
+        entry
+        for entry in entries
+        if (req.mode is None or req.mode in entry.modes)
+        and (req.kind is None or req.kind in (entry.kind, entry.definition))
+    ]
+    return msgspec.to_builtins(wire.CatalogueListResult(entries=tuple(kept))), {}
+
+
+# --- object.list and object.get -----------------------------------------------------------------------------
+
+
+def object_dto(row: DesignRow, record: ObjectRecord) -> wire.ObjectDTO:
+    return wire.ObjectDTO(
+        id=row.id,
+        guid=record.guid,
+        name=record.name,
+        ref=record.ref,
+        definition=record.ref_kind,
+        placement=commands_.placement_dto(record.placement),
+        parameters=dict(record.parameters),
+        generator=record.generator,
+        slot=record.slot,
+        overrides=tuple(record.overrides),
+        flags=tuple(record.flags),
+        status=row.status,
+        variant_id=row.variant_id,
+    )
+
+
+def generator_dto(row: DesignRow, record: GeneratorRecord, count: int) -> wire.GeneratorDTO:
+    return wire.GeneratorDTO(
+        id=row.id,
+        guid=record.guid,
+        name=record.name,
+        ref=record.ref,
+        definition=record.ref_kind,
+        spec=commands_.spec_dto(record.spec),
+        parameters=dict(record.parameters),
+        suppressed=tuple(record.suppressed),
+        flags=tuple(record.flags),
+        count=count,
+        variant_id=row.variant_id,
+    )
+
+
+def handle_object_list(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = require_project(session)
+    req = convert(params, wire.ObjectListParams)
+    objects = objects_of(project)
+    counts: dict[str, int] = {}
+    for _row, record in objects:
+        if record.generator is not None:
+            counts[record.generator] = counts.get(record.generator, 0) + 1
+    shown = [pair for pair in objects if req.generator is None or pair[1].generator == req.generator]
+    reply = wire.ObjectListResult(
+        objects=tuple(object_dto(row, record) for row, record in shown),
+        generators=tuple(
+            generator_dto(row, record, counts.get(row.id, 0))
+            for row, record in generators_of(project)
+            if req.generator is None or row.id == req.generator
+        ),
+    )
+    return msgspec.to_builtins(reply), {}
+
+
+def handle_object_get(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = require_project(session)
+    req = convert(params, wire.ObjectGetParams)
+    row, record = commands_.object_row(project, req.id)
+    posed = scene(project, [(row, record)])
+    flat = Library(project).flattened(record.ref, record.refs, record.parameter_map())
+    points: list[wire.AttachPointDTO] = []
+    if posed.ids:
+        world = posed.worlds[0]
+        for name, transform in sorted(flat.attach_points.items()):
+            point = world @ as_matrix(transform)[:, 3]
+            points.append(wire.AttachPointDTO(name, float(point[0]), float(point[1]), float(point[2])))
+    reply = wire.ObjectGetResult(
+        object=object_dto(row, record), mesh_keys=tuple(mesh_keys(project, flat)), attach_points=tuple(points)
+    )
+    return msgspec.to_builtins(reply), {}
+
+
+# --- object.mesh and object.instances -----------------------------------------------------------------------
+
+
+def handle_object_mesh(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = require_project(session)
+    req = convert(params, wire.ObjectMeshParams)
+    inputs = project.placement.inputs(req.key)
+    if inputs is None:
+        raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown mesh key '{req.key}'")
+    item_hash, parameters = inputs
+    library = Library(project)
+    record = library.record(item_hash)
+    definition = None if record is None else library.parsed(record)
+    if not isinstance(definition, Item):
+        raise ProtocolError(ErrorCode.NOT_FOUND, f"the mesh key '{req.key}' names no item of the project")
+    mesh = project.placement.mesh(req.key, definition, parameters)
+    reply = wire.ObjectMeshResult(
+        key=req.key,
+        item=item_hash,
+        vertex_count=int(len(mesh.positions)),
+        index_count=int(len(mesh.indices)),
+        materials=mesh.materials,
+    )
+    blobs = {
+        "positions": mesh.positions,
+        "normals": mesh.normals,
+        "indices": mesh.indices,
+        "material": mesh.material,
+    }
+    return msgspec.to_builtins(reply), blobs
+
+
+def instances(
+    project: ProjectState, tile: tuple[int, int] | None
+) -> tuple[wire.ObjectInstancesResult, np.ndarray]:
+    """The instance groups of the active variant's objects and their transforms, group by group."""
+    posed = scene(project, objects_of(project))
+    by_key: dict[str, tuple[list[str], list[np.ndarray]]] = {}
+    for object_id, flat, world in zip(posed.ids, posed.flats, posed.worlds, strict=True):
+        if tile is not None and tile_of((float(world[0, 3]), float(world[1, 3]))) != tuple(tile):
+            continue
+        matrices = instance_matrices(flat, world)
+        for key, matrix in zip(mesh_keys(project, flat), matrices, strict=True):
+            ids, held = by_key.setdefault(key, ([], []))
+            ids.append(object_id)
+            held.append(matrix)
+    groups: list[wire.InstanceGroupDTO] = []
+    stacked: list[np.ndarray] = []
+    first = 0
+    for key in sorted(by_key):
+        ids, held = by_key[key]
+        groups.append(wire.InstanceGroupDTO(mesh_key=key, first=first, count=len(ids), object_ids=tuple(ids)))
+        stacked.extend(held)
+        first += len(ids)
+    rows = godot_rows(np.stack(stacked), base_of(project)) if stacked else np.zeros((0, 12), dtype="<f4")
+    result = wire.ObjectInstancesResult(
+        revision=project.revision, groups=tuple(groups), skipped=tuple(posed.skipped)
+    )
+    return result, rows
+
+
+def handle_object_instances(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = require_project(session)
+    req = convert(params, wire.ObjectInstancesParams)
+    result, rows = instances(project, req.tile)
+    return msgspec.to_builtins(result), {"transforms": rows}
+
+
+# --- object.preview -----------------------------------------------------------------------------------------
+
+
+def preview_height_ref(project: ProjectState, req: wire.ObjectPreviewParams) -> str:
+    """The height reference a preview uses: the request's, else its definition's."""
+    if req.snap.height_ref is not None:
+        return req.snap.height_ref
+    root = Library(project).placeable(req.ref).root
+    assert root is not None
+    return root.height_ref
+
+
+def preview_work(
+    project: ProjectState, req: wire.ObjectPreviewParams, ground: Ground | None
+) -> HandlerResult:
+    """The snapped placement of a ghost and its instance transforms. Nothing is changed."""
+    for value in (req.pointer.e, req.pointer.n, req.pointer.h):
+        if not math.isfinite(value):
+            raise ProtocolError(ErrorCode.BAD_PARAMS, "the pointer needs finite coordinates")
+    library = Library(project)
+    placeable = library.placeable(req.ref)
+    parameters = commands_.parameters_of(req.parameters)
+    flat = library.flattened(placeable.sha256, placeable.refs, dict(parameters))
+    root = flat.root
+    request = snapping.SnapRequest(
+        track=req.snap.track,
+        station_step=float(req.snap.station_step),
+        offset_step=float(req.snap.offset_step),
+        height_ref=req.snap.height_ref,
+        attach=req.snap.attach,
+    )
+    try:
+        snapped = snapping.snap(
+            (req.pointer.e, req.pointer.n, req.pointer.h),
+            anchoring=root.anchoring,
+            follows=root.follows,
+            height_ref=root.height_ref,
+            request=request,
+            tracks=tracks(project),
+            targets=attach_targets(project) if req.snap.attach else (),
+            ground=ground,
+            formation=None,  # no section model yet: a formation height is not available (T-191)
+        )
+    except PlacementError as exc:
+        raise refusal(exc) from None
+    keys: tuple[str, ...] = ()
+    rows = np.zeros((0, 12), dtype="<f4")
+    if snapped.placement is not None:
+        world, ok = poses(project, [(snapped.placement, root.follows)])
+        if ok[0]:
+            keys = tuple(mesh_keys(project, flat))
+            rows = godot_rows(instance_matrices(flat, world[0]), base_of(project))
+    reply = wire.ObjectPreviewResult(
+        seq=req.seq,
+        placement=None if snapped.placement is None else commands_.placement_dto(snapped.placement),
+        snap_kind=snapped.kind,
+        height_ref=snapped.height_ref,
+        height_available=snapped.height_available,
+        key=snapped.key,
+        message=snapped.message,
+        track_id=snapped.track_id,
+        s=snapped.s,
+        y=snapped.y,
+        target=snapped.target,
+        mesh_keys=keys,
+    )
+    return msgspec.to_builtins(reply), {"transforms": rows}

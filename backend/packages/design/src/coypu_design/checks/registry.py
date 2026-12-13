@@ -1,0 +1,287 @@
+"""The check registry and the run (ADR 0021 §2 and §4).
+
+A check is a pure function of a document view, the active packs and an optional span. Each declares its
+family, the entity kinds it reads, the limit names it needs and whether it can run on a station span. A
+check whose limit the active pack lacks is skipped, and the result reports it in `not_checked`: it never
+passes.
+
+`run(view, pack, span=None)` runs every registered check on every design of the view. With a span (a live run
+after a commit), only the span-local checks run, and the result holds only the issues whose station range
+meets the span. A check computes each issue from the whole design, never from the span alone, so a live run
+gives exactly the issues of a full run that meet its span.
+
+`DocumentView` is what a check reads: the designs by id, their evaluations, their mode, the reference of a
+derived track, and a design's line speed when it has one. The server implements it over the project.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
+from typing import Final, Protocol
+
+import numpy as np
+
+from coypu_design.alignment.alignment_design import AlignmentDesign, Evaluation
+from coypu_design.alignment.parallel import cross_stations
+from coypu_design.checks.issues import CheckResult, Issue, SpanRange, issue_id
+from coypu_design.checks.speed import DEFICIENCY
+from coypu_design.rules.pack import RulePack
+
+OVERLAP_EPS_M: Final = 1e-6
+DESIGN_ARG: Final = "design"
+
+
+class DocumentView(Protocol):
+    """The document as the checks read it."""
+
+    @property
+    def revision(self) -> int | None: ...
+
+    def design_ids(self) -> Sequence[str]:
+        """The ids of the designs to check, in a fixed order."""
+        ...
+
+    def design(self, design_id: str) -> AlignmentDesign: ...
+
+    def evaluation(self, design_id: str) -> Evaluation | None:
+        """The design's evaluation; None for a design that cannot be built (it is not checked)."""
+        ...
+
+    def mode(self, design_id: str) -> str: ...
+
+    def reference(self, design_id: str) -> str | None:
+        """The design a derived track follows, by id; None for a design that is not a derived track."""
+        ...
+
+    def line_speed_kmh(self, design_id: str) -> float | None:
+        """The design's line speed; None when it has none, so the permitted speed applies."""
+        ...
+
+
+@dataclass(frozen=True)
+class StaticView:
+    """A `DocumentView` over evaluations held in memory."""
+
+    evaluations: Mapping[str, Evaluation]
+    references: Mapping[str, str] = field(default_factory=dict)
+    line_speeds: Mapping[str, float] = field(default_factory=dict)
+    revision: int | None = None
+
+    def design_ids(self) -> Sequence[str]:
+        return sorted(self.evaluations)
+
+    def design(self, design_id: str) -> AlignmentDesign:
+        return self.evaluations[design_id].design
+
+    def evaluation(self, design_id: str) -> Evaluation | None:
+        return self.evaluations.get(design_id)
+
+    def mode(self, design_id: str) -> str:
+        return str(self.evaluations[design_id].design.mode)
+
+    def reference(self, design_id: str) -> str | None:
+        return self.references.get(design_id)
+
+    def line_speed_kmh(self, design_id: str) -> float | None:
+        return self.line_speeds.get(design_id)
+
+
+class Context:
+    """What a check reads while it runs: the view, the pack of each mode, the span, and where it reports the
+    limits it lacked. `checkpoint` raises when the run is cancelled."""
+
+    def __init__(
+        self,
+        view: DocumentView,
+        packs: Mapping[str, RulePack],
+        span: tuple[SpanRange, ...] | None,
+        checkpoint: Callable[[], None] | None = None,
+    ) -> None:
+        self.view = view
+        self.packs = packs
+        self.span = span
+        self.missing: set[tuple[str, str]] = set()
+        self.cache: dict[object, object] = {}
+        self._checkpoint = checkpoint
+
+    def checkpoint(self) -> None:
+        if self._checkpoint is not None:
+            self._checkpoint()
+
+    def pack(self, mode: str) -> RulePack | None:
+        return self.packs.get(mode)
+
+    def not_checked(self, check: str, name: str) -> None:
+        self.missing.add((check, name))
+
+    def limit(self, check: str, name: str, mode: str, speed_kmh: float | None) -> float | None:
+        """The limit `name` at `speed_kmh`, or None after reporting the check as not checked: for the limit
+        itself, or for `cant_deficiency.max` when the speed that chooses the band is unknown."""
+        pack = self.pack(mode)
+        value = None if pack is None else pack.limit(name, mode, speed_kmh)
+        if value is None:
+            unknown_speed = speed_kmh is None or math.isnan(speed_kmh)
+            reason = DEFICIENCY if pack is not None and unknown_speed and pack.defines(name) else name
+            self.not_checked(check, reason)
+        return value
+
+    # --- the span ---------------------------------------------------------------------------------------
+
+    def intervals(self, design_id: str, objects: Iterable[str] = ()) -> list[tuple[float, float]] | None:
+        """The span on `design_id`'s stations: its own ranges, and those of the other `objects` mapped onto it
+        across. None for a full run (no restriction)."""
+        if self.span is None:
+            return None
+        found: list[tuple[float, float]] = []
+        others = set(objects) - {design_id}
+        for span_id, a, b in self.span:
+            if span_id == design_id:
+                found.append((a, b))
+            elif span_id in others:
+                mapped = self._mapped(span_id, design_id, a, b)
+                if mapped is not None:
+                    found.append(mapped)
+        return found
+
+    def _mapped(self, source_id: str, target_id: str, a: float, b: float) -> tuple[float, float] | None:
+        source = self.view.evaluation(source_id)
+        target = self.view.evaluation(target_id)
+        if source is None or target is None:
+            return None
+        ends, _offsets = cross_stations(
+            source.alignment.horizontal, target.alignment.horizontal, np.array([a, b], dtype=np.float64)
+        )
+        return float(ends.min()), float(ends.max())
+
+    def touches(self, design_id: str) -> bool:
+        """Whether the span names `design_id` itself (always, for a full run)."""
+        return self.span is None or any(span_id == design_id for span_id, _a, _b in self.span)
+
+    def meets_span(self, issue: Issue) -> bool:
+        """Whether an issue's station range meets the span (always, for a full run)."""
+        design_id = str(issue.args.get(DESIGN_ARG, issue.objects[0] if issue.objects else ""))
+        intervals = self.intervals(design_id, issue.objects)
+        if intervals is None:
+            return True
+        if issue.s_from is None or issue.s_to is None:
+            return bool(intervals)
+        return any(
+            issue.s_from <= b + OVERLAP_EPS_M and issue.s_to >= a - OVERLAP_EPS_M for a, b in intervals
+        )
+
+
+CheckFn = Callable[[Context, str], Iterable[Issue]]
+
+
+@dataclass(frozen=True)
+class Check:
+    """A registered check: its id, its family, the entity kinds it reads, the limits it needs, whether it can
+    run on a span, and its function, called once per design."""
+
+    id: str
+    family: str
+    reads: frozenset[str]
+    limits: tuple[str, ...]
+    span_local: bool
+    fn: CheckFn
+
+
+_CHECKS: dict[str, Check] = {}
+
+
+def register(check: Check) -> Check:
+    """Add `check` to the registry; a second check with the same id is refused."""
+    if check.id in _CHECKS and _CHECKS[check.id] is not check:
+        raise ValueError(f"a check '{check.id}' is registered already")
+    _CHECKS[check.id] = check
+    return check
+
+
+def checks() -> tuple[Check, ...]:
+    """The registered checks, in registration order."""
+    _load()
+    return tuple(_CHECKS.values())
+
+
+def _load() -> None:
+    from coypu_design.checks import alignment, spacing  # noqa: F401  (registration on import)
+
+
+def packs_by_mode(pack: RulePack | Mapping[str, RulePack] | None) -> dict[str, RulePack]:
+    """The pack of each mode: one pack serves the modes it names; a mapping is taken as it is."""
+    if pack is None:
+        return {}
+    if isinstance(pack, RulePack):
+        return dict.fromkeys(pack.modes, pack)
+    return {mode: item for mode, item in pack.items() if mode in item.modes}
+
+
+def _unique(issues: list[Issue]) -> list[Issue]:
+    """Two issues of one check on the same objects that start in the same 10 m bucket would share an id. The
+    later one in station order takes its bucket with a sequence number (`issues.issue_id`)."""
+    seen: dict[str, int] = {}
+    out: list[Issue] = []
+    for issue in issues:
+        count = seen.get(issue.id, 0)
+        seen[issue.id] = count + 1
+        if count:
+            issue = replace(issue, id=issue_id(issue.check, issue.objects, issue.s_from, sequence=count))
+        out.append(issue)
+    return out
+
+
+def _order(issue: Issue) -> tuple:
+    s = -math.inf if issue.s_from is None else issue.s_from
+    return (str(issue.args.get(DESIGN_ARG, "")), s, issue.check, issue.s_to or 0.0, issue.id)
+
+
+def run(
+    view: DocumentView,
+    pack: RulePack | Mapping[str, RulePack] | None,
+    span: Sequence[SpanRange] | None = None,
+    *,
+    progress: Callable[[int, int], None] | None = None,
+    checkpoint: Callable[[], None] | None = None,
+) -> CheckResult:
+    """Run the checks. `pack` is one pack (it serves the modes it names) or a pack per mode. With `span`, only
+    the span-local checks run and only the issues meeting the span are kept. `progress(done, total)` is called
+    after each design; `checkpoint()` is called between steps and raises to cancel the run."""
+    registered = checks()
+    packs = packs_by_mode(pack)
+    ranges = None if span is None else tuple((str(d), float(a), float(b)) for d, a, b in span)
+    ctx = Context(view, packs, ranges, checkpoint)
+    ids = list(view.design_ids())
+    found: list[Issue] = []
+    for done, design_id in enumerate(ids, start=1):
+        ctx.checkpoint()
+        if view.evaluation(design_id) is not None:
+            mode = view.mode(design_id)
+            for check in registered:
+                if ranges is not None and not check.span_local:
+                    continue
+                if ctx.pack(mode) is None:
+                    if ctx.touches(design_id):
+                        for name in check.limits:
+                            ctx.not_checked(check.id, name)
+                    continue
+                own = _unique(sorted(check.fn(ctx, design_id), key=_order))
+                found.extend(issue for issue in own if ctx.meets_span(issue))
+        if progress is not None:
+            progress(done, len(ids))
+    found.sort(key=_order)
+    return CheckResult(
+        issues=tuple(_unique(found)),
+        not_checked=tuple(sorted(ctx.missing)),
+        revision=view.revision,
+        pack_hash={mode: item.hash for mode, item in sorted(packs.items())},
+        span=ranges,
+    )
+
+
+def restrict(result: CheckResult, view: DocumentView, span: Sequence[SpanRange]) -> tuple[Issue, ...]:
+    """The issues of `result` that meet `span`, as a live run on that span keeps them."""
+    ranges = tuple((str(d), float(a), float(b)) for d, a, b in span)
+    ctx = Context(view, {}, ranges)
+    return tuple(issue for issue in result.issues if ctx.meets_span(issue))

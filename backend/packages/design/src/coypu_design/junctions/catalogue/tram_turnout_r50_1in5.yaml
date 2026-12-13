@@ -1,0 +1,25 @@
+# Synthetic example: round textbook values for tests and demonstrations, not taken from any standard,
+# rule book or operator. Real junction types belong in the user's own catalogue files.
+schema: coypu/junction/1
+name: tram_turnout_r50_1in5
+description: A tram turnout in grooved rail.
+kind: turnout
+mode: light_rail_tram
+gauge_m: 1.435
+radius_m: 50
+crossing_ratio: 5
+a_m: 5
+b_m: 10
+switch_length_m: 3
+bearer:
+  spacing_m: 0.75
+  width_m: 0.24
+  overhang_m: 0.4
+  length_step_m: 0.1
+  max_length_m: 5.0
+rail:
+  head_width_m: 0.06
+  name: grooved_rail
+  nose_offset_m: 0.05
+  flangeway_m: 0.03
+  check_length_m: 3.0

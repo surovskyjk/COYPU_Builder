@@ -1,0 +1,269 @@
+"""Rule packs (ADR 0021 §1): `load_pack` reads a `coypu/rules/1` definition, and `RulePack.limit` gives a
+limit for a mode at a speed.
+
+A pack's limits are values with units, written in the definition language. `common` holds the limits of every
+band; each band holds those that apply up to its `v_max_kmh`, and overrides a common one of the same name. A
+value may be an expression of the pack's other values: `limits["radius.min"]` names another limit (a band's
+own, else a common one), and in a band `V` is the band's top speed. Each value is checked for its dimension
+before it is computed, and refused with its line and column when it has the wrong one.
+
+The loader is the definition language's (`coypu_params.load`), so its caps hold: 1 MiB, 25 000 lines, 25 000
+nodes, no anchor, alias, tag or merge key. Every refusal is a `DefinitionError`,
+`source:line:column: message`.
+The pack's hash is the SHA-256 of its text, the key the project stores it under (ADR 0014 §4).
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import hashlib
+import math
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from typing import Any, Final
+
+from coypu_design.rules.schema import EXTENSION_PREFIX, KIND, LIMITS, MAJOR, RATIO, registry
+from coypu_params.errors import DefinitionError, ExpressionError, UnitError
+from coypu_params.expr import Expr, Lookup, Number, Unary, compile_expr
+from coypu_params.loader import Definition, load, locate
+from coypu_params.units import LENGTH, TIME, Dimension, Quantity, quantity, to_unit
+
+LIMITS_TABLE: Final = "limits"
+SPEED_NAME: Final = "V"
+VELOCITY: Final = LENGTH.over(TIME)
+_REGISTRY: Final = registry()
+_DESCRIBED: Final[Mapping[Dimension, str]] = {LENGTH: "a length", VELOCITY: "a speed"}
+
+
+def pack_hash(text: str) -> str:
+    """The SHA-256 of a pack's text, as its UTF-8 bytes: the key it is stored under."""
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+@dataclass(frozen=True)
+class Band:
+    """The limits up to `v_max_kmh`: each in the unit `schema.LIMITS` names, and the user extensions as
+    quantities."""
+
+    v_max_kmh: float
+    limits: Mapping[str, float] = field(default_factory=dict)
+    extensions: Mapping[str, Quantity] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class RulePack:
+    """A loaded and checked `coypu/rules/1`."""
+
+    name: str
+    modes: tuple[str, ...]
+    common: Mapping[str, float]
+    bands: tuple[Band, ...]
+    gauges: Mapping[str, tuple[tuple[float, float], ...]]
+    hash: str
+    description: str = ""
+    common_extensions: Mapping[str, Quantity] = field(default_factory=dict)
+    source: str = ""
+
+    def band_for(self, speed_kmh: float | None) -> Band | None:
+        """The band a speed falls in: the first whose `v_max_kmh` is at or above it. None for an unknown speed
+        and for one above the highest band."""
+        if speed_kmh is None or math.isnan(speed_kmh):
+            return None
+        for band in self.bands:
+            if speed_kmh <= band.v_max_kmh:
+                return band
+        return None
+
+    def limit(self, name: str, mode: str, speed_kmh: float | None) -> float | None:
+        """The limit `name` for `mode` at `speed_kmh`, in its unit (`schema.LIMITS`): the band's own value,
+        else the common one. None when the pack does not cover the mode or does not define the limit there."""
+        if mode not in self.modes:
+            return None
+        band = self.band_for(speed_kmh)
+        if band is not None and name in band.limits:
+            return band.limits[name]
+        return self.common.get(name)
+
+    def extension(self, name: str, mode: str, speed_kmh: float | None) -> Quantity | None:
+        """A user extension (`x_...`) for `mode` at `speed_kmh`, as a quantity; None when it is undefined."""
+        if mode not in self.modes:
+            return None
+        band = self.band_for(speed_kmh)
+        if band is not None and name in band.extensions:
+            return band.extensions[name]
+        return self.common_extensions.get(name)
+
+    def defines(self, name: str) -> bool:
+        """Whether any band, or `common`, defines `name`."""
+        return name in self.common or any(name in band.limits for band in self.bands)
+
+    @property
+    def top_speed_kmh(self) -> float | None:
+        """The highest band's `v_max_kmh`; None for a pack without bands."""
+        return self.bands[-1].v_max_kmh if self.bands else None
+
+
+@dataclass(frozen=True)
+class _Entry:
+    name: str
+    text: str
+    path: tuple[str | int, ...]
+
+
+def _lookups(root: Any) -> set[str]:
+    """The limit names an expression reads through `limits["..."]`."""
+    found: set[str] = set()
+    stack = [root]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, Lookup):
+            if node.table == LIMITS_TABLE:
+                found.add(node.key)
+            continue
+        for item in dataclasses.fields(node):
+            value = getattr(node, item.name)
+            children = value if isinstance(value, tuple) else (value,)
+            stack.extend(child for child in children if dataclasses.is_dataclass(child))
+    return found
+
+
+def _bare_number(root: Any) -> bool:
+    while isinstance(root, Unary):
+        root = root.operand
+    return isinstance(root, Number) and not root.unit
+
+
+class _Reader:
+    """Reads one definition's limit tables, each refusal at its line and column."""
+
+    def __init__(self, definition: Definition) -> None:
+        self.definition = definition
+
+    def error(self, path: tuple[str | int, ...], message: str, *, at_key: bool = False) -> DefinitionError:
+        line, column = locate(self.definition.document, path, at_key=at_key)
+        return DefinitionError(self.definition.source, line, column, message)
+
+    def table(
+        self,
+        entries: list[_Entry],
+        known: Mapping[str, Quantity],
+        speed: Quantity | None,
+    ) -> tuple[dict[str, float], dict[str, Quantity], dict[str, Quantity]]:
+        """The values of one table: the limits in their units, the extensions, and every value as a quantity
+        (for the tables that read this one). `known` holds the quantities this table may read."""
+        compiled: dict[str, tuple[_Entry, Expr]] = {}
+        for entry in entries:
+            if entry.name not in LIMITS and not entry.name.startswith(EXTENSION_PREFIX):
+                raise self.error(
+                    entry.path,
+                    f"'{entry.name}' is not a limit this build knows; prefix a name of your own with "
+                    f"'{EXTENSION_PREFIX}' to keep it as an extension",
+                    at_key=True,
+                )
+            try:
+                compiled[entry.name] = (entry, compile_expr(entry.text))
+            except ExpressionError as error:
+                raise self.error(entry.path, f"{entry.name}: {error.message}") from error
+        values: dict[str, Quantity] = {}
+        pending = {name: _lookups(expr.root) for name, (_entry, expr) in compiled.items()}
+        while pending:
+            ready = [name for name, needs in pending.items() if not needs & set(pending)]
+            if not ready:
+                name = sorted(pending)[0]
+                raise self.error(compiled[name][0].path, f"{name}: the limits refer to each other in a cycle")
+            for name in sorted(ready):
+                entry, expr = compiled[name]
+                values[name] = self._value(entry, expr, {**known, **values}, speed)
+                del pending[name]
+        limits: dict[str, float] = {}
+        extensions: dict[str, Quantity] = {}
+        for name, value in values.items():
+            if name.startswith(EXTENSION_PREFIX):
+                extensions[name] = value
+                continue
+            symbol = LIMITS[name][1]
+            limits[name] = value.value if symbol == RATIO else to_unit(value, symbol)
+        return limits, extensions, values
+
+    def _value(self, entry: _Entry, expr: Expr, known: Mapping[str, Quantity], speed: Quantity | None):
+        scope: dict[str, Any] = {LIMITS_TABLE: dict(known)}
+        if speed is not None:
+            scope[SPEED_NAME] = speed
+        try:
+            dimension = expr.check(scope)
+            value = expr.evaluate(scope)
+        except (ExpressionError, UnitError) as error:
+            text = error.message if isinstance(error, ExpressionError) else str(error)
+            raise self.error(entry.path, f"{entry.name}: {text}") from error
+        if entry.name.startswith(EXTENSION_PREFIX):
+            return value
+        expected = LIMITS[entry.name][0]
+        if dimension != expected:
+            wanted = _DESCRIBED.get(expected, "a ratio, such as ‰, % or 1:n")
+            raise self.error(
+                entry.path,
+                f"{entry.name} must be {wanted}, but '{entry.text}' has the dimension {dimension}",
+            )
+        if expected.is_dimensionless and _bare_number(expr.root):
+            raise self.error(entry.path, f"{entry.name}: write the unit, such as ‰, % or 1:n")
+        if value.value < 0.0:
+            raise self.error(entry.path, f"{entry.name} must not be negative, but is {entry.text}")
+        return value
+
+
+def _entries(table: Mapping[str, str] | None, path: tuple[str | int, ...]) -> list[_Entry]:
+    return [_Entry(name, text, (*path, name)) for name, text in (table or {}).items()]
+
+
+def pack_of(definition: Definition, text: str) -> RulePack:
+    """Check a loaded definition against `coypu/rules/1`, its limits against their names and units, and its
+    bands against their order."""
+    data = _REGISTRY.validate(definition)
+    reader = _Reader(definition)
+    common, common_extensions, common_values = reader.table(
+        _entries(data.get("common"), ("common",)), {}, None
+    )
+    bands: list[Band] = []
+    for index, raw in enumerate(data.get("bands", [])):
+        v_max = float(raw["v_max_kmh"])
+        if bands and not v_max > bands[-1].v_max_kmh:
+            raise reader.error(
+                ("bands", index, "v_max_kmh"),
+                f"bands/{index}/v_max_kmh must be above the band before it ({bands[-1].v_max_kmh:g} km/h): "
+                "list the bands from the slowest",
+            )
+        limits, extensions, _values = reader.table(
+            _entries(raw["limits"], ("bands", index, "limits")), common_values, quantity(v_max, "km/h")
+        )
+        bands.append(Band(v_max, limits, extensions))
+    gauges = {
+        name: tuple((float(y), float(z)) for y, z in points)
+        for name, points in data.get("gauges", {}).items()
+    }
+    return RulePack(
+        name=data["name"],
+        modes=tuple(data["modes"]),
+        common=common,
+        bands=tuple(bands),
+        gauges=gauges,
+        hash=pack_hash(text),
+        description=data.get("description", ""),
+        common_extensions=common_extensions,
+        source=definition.source,
+    )
+
+
+def load_pack(text: str, *, source: str = "rules") -> RulePack:
+    """Read a rule pack from `text`. Every refusal is a `DefinitionError`, `source:line:column: message`: the
+    language's caps and banned constructs, the schema, an unknown limit name, a value of the wrong unit, and
+    speed bands out of order."""
+    definition = load(text, source=source)
+    if definition.schema.kind != KIND:
+        line, column = locate(definition.document, ("schema",))
+        raise DefinitionError(
+            source,
+            line,
+            column,
+            f"a rule pack declares schema: coypu/{KIND}/{MAJOR}, not {definition.schema}",
+        )
+    return pack_of(definition, text)

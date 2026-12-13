@@ -1,0 +1,25 @@
+# Synthetic example: round textbook values for tests and demonstrations, not taken from any standard,
+# rule book or operator. Real junction types belong in the user's own catalogue files.
+schema: coypu/junction/1
+name: heavy_rail_single_slip_1in9_r190
+description: A diamond at 1 in 9 with one slip route.
+kind: single_slip
+mode: heavy_rail
+gauge_m: 1.435
+b_m: 20
+slip_radius_m: 190
+angle:
+  ratio: 9
+  tolerance_deg: 0.5
+bearer:
+  spacing_m: 0.6
+  width_m: 0.26
+  overhang_m: 0.5
+  length_step_m: 0.1
+  max_length_m: 6.0
+rail:
+  head_width_m: 0.07
+  name: vignole_rail
+  nose_offset_m: 0.1
+  flangeway_m: 0.04
+  check_length_m: 6.0

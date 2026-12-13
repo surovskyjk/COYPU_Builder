@@ -29,15 +29,9 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from coypu_document import cache as provider_cache
-from coypu_document import coypub, design_tables, history, migrations, recorder
-from coypu_document.coypub import (
-    DefinitionRecord,
-    StageRecord,
-    StoredAlignment,
-    StoredRun,
-    StoredSource,
-    VariantRecord,
-)
+from coypu_document import coypub, design_tables, history, migrations, placement_rows, recorder
+from coypu_document.coypub import StageRecord, StoredAlignment, StoredRun, StoredSource, VariantRecord
+from coypu_document.definitions import DefinitionRecord
 from coypu_document.design_tables import DesignRow
 from coypu_document.recorder import (
     DEFINITION,
@@ -265,7 +259,14 @@ def read_state(conn: sqlite3.Connection, view: View, keys: Iterable[RowKey]) -> 
 
 def _check_design(row: DesignRow) -> None:
     """An alignment design's row must decode (T-173): refused before the step commits, so memory never takes
-    a row the session cannot serve. The session decodes the row again when it serves the design."""
+    a row the session cannot serve. The session decodes the row again when it serves the design. An object's
+    or a generator's row must decode too (T-191)."""
+    if row.kind in placement_rows.PLACEMENT_KINDS:
+        try:
+            placement_rows.record_of(row)
+        except placement_rows.PlacementRowError as exc:
+            raise ProtocolError(ErrorCode.INTERNAL, f"{row.kind} '{row.id}' does not decode: {exc}") from exc
+        return
     if row.kind != migrations.ALIGNMENT_DESIGN_KIND:
         return
     try:
@@ -389,6 +390,8 @@ def _apply_stage(project: ProjectState, identity: str, stage: StageRecord | None
 def _apply_entity(project: ProjectState, identity: str, value: Any) -> None:
     if identity == coypub.STOPS_ROW_ID:
         project.stops = () if value is None else value
+    elif identity == coypub.RULES_ROW_ID:
+        project.rules = coypub.RulesSetting() if value is None else value
     elif value is None:
         _drop_entity(project, identity)
     elif isinstance(value, DesignRow):
@@ -403,6 +406,8 @@ def _apply_entity(project: ProjectState, identity: str, value: Any) -> None:
         project.runs[identity] = RunEntry(
             value.run, value.source, value.alignment_id, value.trainset_id, value.attached_key
         )
+    elif isinstance(value, coypub.IssueNote):
+        project.issue_notes[identity] = value
     elif isinstance(value, ObjectOverride):
         for entry in project.sources.values():
             if identity in entry.overrides:
@@ -421,6 +426,7 @@ def _drop_entity(project: ProjectState, identity: str) -> None:
     project.alignments.pop(identity, None)
     project.trainsets.pop(identity, None)
     project.runs.pop(identity, None)
+    project.issue_notes.pop(identity, None)
     for entry in project.sources.values():
         if identity in entry.overrides:
             entry.overrides = {k: v for k, v in entry.overrides.items() if k != identity}

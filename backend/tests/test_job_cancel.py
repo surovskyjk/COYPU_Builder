@@ -138,6 +138,7 @@ def test_the_long_requests_are_jobs_and_job_cancel_is_answered_by_the_read_loop(
         "import.kinematics",
         "corridor.build",  # T-179
         "kinematics.compute",  # T-170 B2: the shared engines in a child process
+        "checks.run",
     }
     assert set(JOB_METHODS) == expected
     specs = {spec.name: spec for spec in METHODS}

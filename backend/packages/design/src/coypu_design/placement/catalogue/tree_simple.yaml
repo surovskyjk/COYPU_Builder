@@ -1,0 +1,29 @@
+# A starter item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: tree_simple
+description: A trunk and a crown, for scatters.
+kind: vegetation
+modes: [heavy_rail, light_rail_tram, trolleybus, road_service]
+parameters:
+  height: 10 m
+  crown: 2 m
+geometry:
+  - cylinder:
+      radius: 0.2 m
+      height: "height / 2"
+      segments: 8
+    material: bark
+  - cylinder:
+      radius: crown
+      height: "height / 2"
+      segments: 8
+    translation: [0, 0, "height / 2"]
+    material: foliage
+anchoring: world
+height_ref: ground
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcGeographicElement

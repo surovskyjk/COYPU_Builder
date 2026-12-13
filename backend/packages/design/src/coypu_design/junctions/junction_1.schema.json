@@ -1,0 +1,205 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "coypu/junction/1: a junction family",
+  "type": "object",
+  "required": [
+    "schema",
+    "name",
+    "kind",
+    "mode",
+    "gauge_m"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "coypu/junction/1"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 400
+    },
+    "kind": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "mode": {
+      "enum": [
+        "heavy_rail",
+        "light_rail_tram",
+        "trolleybus",
+        "road_service"
+      ]
+    },
+    "gauge_m": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "radius_m": {
+      "type": "number"
+    },
+    "crossing_ratio": {
+      "type": "number"
+    },
+    "a_m": {
+      "oneOf": [
+        {
+          "type": "number"
+        },
+        {
+          "const": "t"
+        }
+      ]
+    },
+    "b_m": {
+      "oneOf": [
+        {
+          "type": "number"
+        },
+        {
+          "const": "t"
+        }
+      ]
+    },
+    "switch_length_m": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "bearer": {
+      "type": "object",
+      "required": [
+        "spacing_m",
+        "width_m",
+        "overhang_m",
+        "length_step_m",
+        "max_length_m"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "spacing_m": {
+          "type": "number"
+        },
+        "width_m": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "overhang_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "length_step_m": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "max_length_m": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "rail": {
+      "type": "object",
+      "required": [
+        "head_width_m",
+        "name",
+        "nose_offset_m"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "head_width_m": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "nose_offset_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "flangeway_m": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "check_length_m": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "curved": {
+      "type": "object",
+      "required": [
+        "min_main_radius_m",
+        "min_leg_radius_m"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "min_main_radius_m": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "min_leg_radius_m": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "turnout": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "angle": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "ratio",
+            "tolerance_deg"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "ratio": {
+              "type": "number"
+            },
+            "tolerance_deg": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "min_deg",
+            "max_deg"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "min_deg": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 90
+            },
+            "max_deg": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 90
+            }
+          }
+        }
+      ]
+    },
+    "slip_radius_m": {
+      "type": "number"
+    }
+  }
+}

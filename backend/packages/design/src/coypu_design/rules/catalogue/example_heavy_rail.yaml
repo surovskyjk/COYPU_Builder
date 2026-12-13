@@ -1,0 +1,38 @@
+# An example rule pack shipped with COYPU Builder. Its values are round, plausible numbers made up for this
+# file: they are not taken from any standard or rule book. The rule pack of your own project governs, so
+# import it and make it the active pack before you rely on a check.
+schema: coypu/rules/1
+name: example heavy rail
+description: Example limits for heavy rail, with round values. Not a standard; your own pack governs.
+modes:
+  - heavy_rail
+common:
+  cant.max: 150 mm
+  cant_excess.max: 110 mm
+  cant_ramp.max_gradient: 2 ‰
+  vertical_radius.min: 2000 m
+  element_length.min_curve: 20 m
+  element_length.min_straight: 20 m
+  track_spacing.min: 4 m
+  track_spacing.max_search_m: 10 m
+  x_min_speed_kmh: 40 km/h
+bands:
+  - v_max_kmh: 80
+    limits:
+      radius.min: 250 m
+      cant_deficiency.max: 130 mm
+      gradient.max: 25 ‰
+  - v_max_kmh: 120
+    limits:
+      radius.min: 500 m
+      cant_deficiency.max: 110 mm
+      gradient.max: 20 ‰
+      vertical_radius.min: 5000 m
+  - v_max_kmh: 160
+    limits:
+      radius.min: 1000 m
+      cant_deficiency.max: 100 mm
+      gradient.max: 15 ‰
+      vertical_radius.min: 10000 m
+      # an expression of the band's top speed V: the length run in one second at V
+      element_length.min_curve: max(20 m, 1 s * V)

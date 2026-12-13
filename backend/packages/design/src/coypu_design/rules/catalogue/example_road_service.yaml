@@ -1,0 +1,28 @@
+# An example rule pack shipped with COYPU Builder. Its values are round, plausible numbers made up for this
+# file: they are not taken from any standard or rule book. The rule pack of your own project governs, so
+# import it and make it the active pack before you rely on a check.
+schema: coypu/rules/1
+name: example service road
+description: Example limits for a service road, with round values. Not a standard; your own pack governs.
+modes:
+  - road_service
+common:
+  cant.max: 90 mm
+  cant_ramp.max_gradient: 5 ‰
+  element_length.min_curve: 5 m
+  element_length.min_straight: 5 m
+  track_spacing.min: 3 m
+  track_spacing.max_search_m: 10 m
+bands:
+  - v_max_kmh: 30
+    limits:
+      radius.min: 25 m
+      cant_deficiency.max: 150 mm
+      gradient.max: 100 ‰
+      vertical_radius.min: 200 m
+  - v_max_kmh: 50
+    limits:
+      radius.min: 50 m
+      cant_deficiency.max: 150 mm
+      gradient.max: 80 ‰
+      vertical_radius.min: 400 m

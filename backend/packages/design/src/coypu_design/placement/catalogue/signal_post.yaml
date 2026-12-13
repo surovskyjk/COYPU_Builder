@@ -1,0 +1,32 @@
+# A starter item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: signal_post
+description: A round post with a box head.
+kind: equipment
+modes: [heavy_rail, light_rail_tram]
+parameters:
+  height: 4 m
+  head: 0.8 m
+geometry:
+  - cylinder:
+      radius: 0.1 m
+      height: height
+      segments: 16
+    material: steel
+  - box:
+      size: [0.3 m, 0.4 m, head]
+    translation: [0, 0, height]
+    material: signal_head
+attach_points:
+  base:
+    translation: [0, 0, 0]
+  top:
+    translation: [0, 0, "height + head"]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcSignal

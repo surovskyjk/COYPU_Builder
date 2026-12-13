@@ -1,0 +1,117 @@
+"""The schema `coypu/rules/1` (ADR 0021 §1, ADR 0016): a rule pack's limits per mode and speed band.
+
+The JSON Schema is held here as data, so the package reads no file; `rules_1.schema.json` beside this module
+is the same schema as a document, and a test keeps the two equal. The schema checks the shape.
+`pack.load_pack` checks the rest: each limit name, each value's unit, and the order of the speed bands.
+
+Each limit is a value with its unit, written in the definition language (`300 m`, `2 ‰`, `1:400`). A known
+limit has one dimension and is read in one unit (`LIMITS`). A name prefixed `x_` is a user extension: it is
+kept with any dimension, and no check reads it except `x_min_speed_kmh`, the speed the cant-excess check uses.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any, Final
+
+from coypu_params.schema import Schema
+from coypu_params.units import DIMENSIONLESS, LENGTH, Dimension
+
+KIND: Final = "rules"
+MAJOR: Final = 1
+MODES: Final = ("heavy_rail", "light_rail_tram", "trolleybus", "road_service")
+EXTENSION_PREFIX: Final = "x_"
+MAX_BANDS: Final = 32
+MAX_LIMITS: Final = 64
+MAX_GAUGES: Final = 32
+MAX_GAUGE_POINTS: Final = 512
+MAX_V_KMH: Final = 1000
+
+RATIO: Final = ""
+"""The unit of a plain ratio (a cut slope): the value is the dimensionless number itself."""
+
+LIMITS: Final[Mapping[str, tuple[Dimension, str]]] = {
+    "radius.min": (LENGTH, "m"),
+    "cant.max": (LENGTH, "mm"),
+    "cant_deficiency.max": (LENGTH, "mm"),
+    "cant_excess.max": (LENGTH, "mm"),
+    "cant_ramp.max_gradient": (DIMENSIONLESS, "‰"),
+    "gradient.max": (DIMENSIONLESS, "‰"),
+    "vertical_radius.min": (LENGTH, "m"),
+    "element_length.min_curve": (LENGTH, "m"),
+    "element_length.min_straight": (LENGTH, "m"),
+    "track_spacing.min": (LENGTH, "m"),
+    "track_spacing.max_search_m": (LENGTH, "m"),
+    "cut_slope.max": (DIMENSIONLESS, RATIO),
+    "drainage_gradient.min": (DIMENSIONLESS, "‰"),
+    "clearance.min": (LENGTH, "m"),
+}
+"""Every limit name ADR 0021 lists that holds one value, its dimension and the unit `RulePack.limit` returns
+it in. A cant ramp's gradient in mm/m is a per-mil value. ADR 0021's `gauge.<name>` outlines are not
+values: they are the pack's `gauges`."""
+
+_LIMIT_TABLE: Final[Mapping[str, Any]] = {
+    "type": "object",
+    "maxProperties": MAX_LIMITS,
+    "propertyNames": {"minLength": 1, "maxLength": 64},
+    "additionalProperties": {"type": "string", "minLength": 1, "maxLength": 400},
+}
+
+RULES_SCHEMA_1: Final[Mapping[str, Any]] = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "coypu/rules/1: a rule pack",
+    "type": "object",
+    "required": ["schema", "name", "modes"],
+    "additionalProperties": False,
+    "properties": {
+        "schema": {"const": "coypu/rules/1"},
+        "name": {"type": "string", "minLength": 1, "maxLength": 80},
+        "description": {"type": "string", "maxLength": 400},
+        "modes": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": len(MODES),
+            "uniqueItems": True,
+            "items": {"enum": list(MODES)},
+        },
+        "common": {"$ref": "#/$defs/limits"},
+        "bands": {
+            "type": "array",
+            "maxItems": MAX_BANDS,
+            "items": {
+                "type": "object",
+                "required": ["v_max_kmh", "limits"],
+                "additionalProperties": False,
+                "properties": {
+                    "v_max_kmh": {"type": "number", "exclusiveMinimum": 0, "maximum": MAX_V_KMH},
+                    "limits": {"$ref": "#/$defs/limits"},
+                },
+            },
+        },
+        "gauges": {
+            "type": "object",
+            "maxProperties": MAX_GAUGES,
+            "propertyNames": {"pattern": "^[a-z][a-z0-9_]{0,39}$"},
+            "additionalProperties": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": MAX_GAUGE_POINTS,
+                "items": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "items": {"type": "number", "minimum": -100, "maximum": 100},
+                },
+            },
+        },
+    },
+    "$defs": {"limits": _LIMIT_TABLE},
+}
+"""The JSON Schema of `coypu/rules/1`. `rules_1.schema.json` holds the same document."""
+
+
+def registry() -> Schema:
+    """A schema registry that knows `coypu/rules/1`."""
+    schema = Schema()
+    schema.register(KIND, MAJOR, RULES_SCHEMA_1)
+    return schema

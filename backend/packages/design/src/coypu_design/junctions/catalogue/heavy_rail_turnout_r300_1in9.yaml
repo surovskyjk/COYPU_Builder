@@ -1,0 +1,25 @@
+# Synthetic example: round textbook values for tests and demonstrations, not taken from any standard,
+# rule book or operator. Real junction types belong in the user's own catalogue files.
+schema: coypu/junction/1
+name: heavy_rail_turnout_r300_1in9
+description: A simple turnout whose arc runs from its start to its end, so a = b = t.
+kind: turnout
+mode: heavy_rail
+gauge_m: 1.435
+radius_m: 300
+crossing_ratio: 9
+a_m: t
+b_m: t
+switch_length_m: 10
+bearer:
+  spacing_m: 0.6
+  width_m: 0.26
+  overhang_m: 0.5
+  length_step_m: 0.1
+  max_length_m: 6.0
+rail:
+  head_width_m: 0.07
+  name: vignole_rail
+  nose_offset_m: 0.1
+  flangeway_m: 0.04
+  check_length_m: 6.0

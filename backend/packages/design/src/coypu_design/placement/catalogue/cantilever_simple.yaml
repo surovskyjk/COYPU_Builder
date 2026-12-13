@@ -1,0 +1,35 @@
+# A starter item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: cantilever_simple
+description: A straight tube reaching out from a mast along its local x axis, with two hanging points.
+kind: equipment
+modes: [heavy_rail]
+parameters:
+  reach: 3 m
+  radius: 0.03 m
+  spacing: 1 m
+geometry:
+  - cylinder:
+      radius: radius
+      height: reach
+      segments: 12
+    rotation: [0, 90, 0]
+    material: steel
+attach_points:
+  root:
+    translation: [0, 0, 0]
+  a:
+    translation: ["reach - spacing", 0, 0]
+    rotation: [180, 0, 0]
+  b:
+    translation: [reach, 0, 0]
+    rotation: [180, 0, 0]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcMember
+  predefined_type: MEMBER

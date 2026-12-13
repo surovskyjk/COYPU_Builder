@@ -1686,6 +1686,7 @@ class DesignCreateResult(msgspec.Struct, frozen=True):
     status: str
     warnings: tuple[IssueDTO, ...] = ()
     warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
+    checks: ChecksDTO | None = None  # the live checks on the command's span (T-189)
 
 
 class DesignDeriveParams(msgspec.Struct, frozen=True):
@@ -1713,6 +1714,7 @@ class DesignDeriveResult(msgspec.Struct, frozen=True):
     design_id: str | None = None
     revision: int | None = None
     status: str | None = None
+    checks: ChecksDTO | None = None  # the live checks on the command's span (T-189)
 
 
 class DesignEditResult(msgspec.Struct, frozen=True):
@@ -1726,6 +1728,7 @@ class DesignEditResult(msgspec.Struct, frozen=True):
     # The span of every alignment the command changed: the edited design's, then each derived track that was
     # regenerated with it (T-178). Empty when nothing changed.
     spans: tuple[SpanDTO, ...] = ()
+    checks: ChecksDTO | None = None  # the live checks on the command's span (T-189)
 
 
 class DesignDeleteParams(msgspec.Struct, frozen=True):
@@ -1735,6 +1738,7 @@ class DesignDeleteParams(msgspec.Struct, frozen=True):
 class DesignDeleteResult(msgspec.Struct, frozen=True):
     design_id: str
     revision: int
+    checks: ChecksDTO | None = None  # the live checks on the command's span (T-189)
 
 
 class DesignPreviewParams(msgspec.Struct, frozen=True):
@@ -1861,6 +1865,7 @@ class DesignAddParallelResult(msgspec.Struct, frozen=True):
     status: str
     warnings: tuple[IssueDTO, ...] = ()
     warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
+    checks: ChecksDTO | None = None  # the live checks on the command's span (T-189)
 
 
 class DesignParallelDefaultResult(msgspec.Struct, frozen=True):
@@ -1885,6 +1890,7 @@ class DesignSetSpacingRuleResult(msgspec.Struct, frozen=True):
     warnings: tuple[IssueDTO, ...] = ()
     warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
     spans: tuple[SpanDTO, ...] = ()  # the derived track's span, then each track derived from it
+    checks: ChecksDTO | None = None  # the live checks on the command's span (T-189)
 
 
 class DesignDetachParams(msgspec.Struct, frozen=True):
@@ -1894,6 +1900,7 @@ class DesignDetachParams(msgspec.Struct, frozen=True):
 class DesignDetachResult(msgspec.Struct, frozen=True):
     design_id: str
     revision: int
+    checks: ChecksDTO | None = None  # the live checks on the command's span (T-189)
 
 
 class DesignReferenceStationParams(msgspec.Struct, frozen=True):
@@ -1966,6 +1973,7 @@ class DesignImportCsvResult(msgspec.Struct, frozen=True):
     vpi_count: int
     warnings: tuple[IssueDTO, ...] = ()
     warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
+    checks: ChecksDTO | None = None  # the live checks on the command's span (T-189)
 
 
 class DesignExportCsvParams(msgspec.Struct, frozen=True):
@@ -2156,6 +2164,461 @@ class AlignmentListResult(msgspec.Struct, frozen=True):
     alignments: tuple[AlignmentSummary, ...] = ()
 
 
+# --- catalogue items, assemblies, placement and generators (T-191, ADR 0022) -------------------------------
+# See docs/data-contracts/placement.md. Parameters on the wire are SI numbers: metres for a length, radians
+# for an angle, a plain number for a count.
+
+
+class LrsPlacementDTO(msgspec.Struct, frozen=True, tag="lrs", tag_field="kind"):
+    """An object on a track: its station (absolute metres), its offset `y` (left positive) and height `z`
+    (above the top of rail), and its turn about the vertical [rad, counter-clockwise]."""
+
+    alignment_id: str
+    s: float
+    y: float = 0.0
+    z: float = 0.0
+    heading_offset: float = 0.0
+
+
+class WorldPlacementDTO(msgspec.Struct, frozen=True, tag="world", tag_field="kind"):
+    """An object in the project CRS (E, N, H) [m], turned by `yaw` [rad, counter-clockwise from +E]."""
+
+    e: float
+    n: float
+    h: float
+    yaw: float = 0.0
+
+
+PlacementDTO = LrsPlacementDTO | WorldPlacementDTO
+
+
+class ParameterDTO(msgspec.Struct, frozen=True):
+    name: str
+    default: float  # SI
+    dimension: str  # "length", "angle" or "number"
+    text: str  # as the definition writes it, e.g. "8 m"
+
+
+class CatalogueEntryDTO(msgspec.Struct, frozen=True):
+    name: str
+    definition: str  # "item" or "assembly"
+    kind: str  # the item's kind; an assembly's is its root part's
+    sha256: str
+    source: str  # "project" or "builtin"
+    licence: str
+    attribution: str
+    anchoring: str  # "lrs" or "world"
+    height_ref: str
+    follows: str
+    modes: tuple[str, ...]
+    parameters: tuple[ParameterDTO, ...] = ()
+    attach_points: tuple[str, ...] = ()
+    description: str = ""
+
+
+class CatalogueListParams(msgspec.Struct, frozen=True):
+    mode: str | None = None
+    kind: str | None = None
+
+
+class CatalogueListResult(msgspec.Struct, frozen=True):
+    entries: tuple[CatalogueEntryDTO, ...] = ()
+
+
+class CatalogueImportParams(msgspec.Struct, frozen=True):
+    text: str
+
+
+class CatalogueImportResult(msgspec.Struct, frozen=True):
+    name: str
+    definition: str
+    sha256: str
+    revision: int
+    added: tuple[str, ...] = ()  # the SHA-256 of each definition the project did not hold
+
+
+class PointerDTO(msgspec.Struct, frozen=True):
+    e: float
+    n: float
+    h: float
+
+
+class SnapDTO(msgspec.Struct, frozen=True):
+    track: bool = True  # snap to the nearest design within 20 m
+    station_step: float = 0.0  # 0: the projected station as it is
+    offset_step: float = 0.0
+    height_ref: str | None = None  # None: the item's own
+    attach: bool = False  # snap to an attach point of an object within 0.5 m
+
+
+class ObjectPreviewParams(msgspec.Struct, frozen=True):
+    ref: str  # a definition's SHA-256 or name
+    pointer: PointerDTO
+    parameters: dict[str, float] = {}
+    snap: SnapDTO = SnapDTO()
+    seq: int = 0
+
+
+class ObjectPreviewResult(msgspec.Struct, frozen=True):
+    seq: int
+    superseded: bool = False
+    placement: PlacementDTO | None = None
+    snap_kind: str = "none"  # "track", "attach", "free" or "none"
+    height_ref: str = ""
+    height_available: bool = True
+    key: str = ""  # why the height or the placement is missing
+    message: str = ""
+    track_id: str | None = None
+    s: float | None = None
+    y: float | None = None
+    target: str | None = None  # "<object_id>.<point>" of an attach snap
+    mesh_keys: tuple[str, ...] = ()  # one per row of `transforms`
+
+
+class ObjectPlaceParams(msgspec.Struct, frozen=True):
+    ref: str
+    placement: PlacementDTO
+    parameters: dict[str, float] = {}
+    name: str | None = None
+
+
+class ObjectPlaceResult(msgspec.Struct, frozen=True):
+    object_id: str
+    guid: str
+    revision: int
+    mesh_keys: tuple[str, ...] = ()
+
+
+class MoveDeltaDTO(msgspec.Struct, frozen=True):
+    """A move of each object by its own anchoring: `ds`, `dy`, `dz`, `dheading` for one on a track, `de`,
+    `dn`, `dh`, `dyaw` for one in the world."""
+
+    ds: float = 0.0
+    dy: float = 0.0
+    dz: float = 0.0
+    dheading: float = 0.0
+    de: float = 0.0
+    dn: float = 0.0
+    dh: float = 0.0
+    dyaw: float = 0.0
+
+
+class ObjectMoveParams(msgspec.Struct, frozen=True):
+    ids: tuple[str, ...]
+    placement: PlacementDTO | None = None
+    delta: MoveDeltaDTO | None = None
+
+
+class ObjectMoveResult(msgspec.Struct, frozen=True):
+    ids: tuple[str, ...]
+    revision: int
+
+
+class ObjectSetParams(msgspec.Struct, frozen=True):
+    id: str
+    parameters: dict[str, float]
+
+
+class ObjectSetResult(msgspec.Struct, frozen=True):
+    id: str
+    revision: int
+    mesh_keys: tuple[str, ...] = ()
+
+
+class ObjectDeleteParams(msgspec.Struct, frozen=True):
+    ids: tuple[str, ...]
+
+
+class ObjectDeleteResult(msgspec.Struct, frozen=True):
+    ids: tuple[str, ...]
+    revision: int
+    suppressed: tuple[str, ...] = ()  # "<generator_id>:<slot>" of each generated object deleted
+
+
+class SpacingRowDTO(msgspec.Struct, frozen=True):
+    radius_min_m: float
+    spacing_m: float
+
+
+class ArraySpecDTO(msgspec.Struct, frozen=True, tag="array", tag_field="kind"):
+    """Objects along a track: from `s_from`, each step the spacing at the station it leaves, every station at
+    or before `s_to`. `spacing` is a constant or a table chosen by |R| (a straight is an infinite radius).
+    `side` is 1 (left) or -1 (right)."""
+
+    alignment: str
+    s_from: float
+    s_to: float
+    spacing: float | tuple[SpacingRowDTO, ...] = 50.0
+    side: int = 1
+    offset_y: float = 0.0
+    z: float = 0.0
+
+
+class ScatterSpecDTO(msgspec.Struct, frozen=True, tag="scatter", tag_field="kind"):
+    """Objects in a polygon (E, N): seeded Poisson-disc sampling."""
+
+    polygon: tuple[tuple[float, float], ...]
+    density_per_ha: float
+    min_distance_m: float = 0.0
+    seed: int = 0
+
+
+GeneratorSpecDTO = ArraySpecDTO | ScatterSpecDTO
+
+
+class GeneratorCreateParams(msgspec.Struct, frozen=True):
+    kind: str  # "array" or "scatter": the spec's own kind
+    ref: str
+    spec: GeneratorSpecDTO
+    parameters: dict[str, float] = {}
+    name: str | None = None
+
+
+class GeneratorRunResult(msgspec.Struct, frozen=True):
+    generator_id: str
+    revision: int
+    kept: int = 0
+    updated: int = 0
+    created: int = 0
+    deleted: int = 0
+
+
+class GeneratorSetParams(msgspec.Struct, frozen=True):
+    id: str
+    parameters: dict[str, float] | None = None
+    spec: GeneratorSpecDTO | None = None
+
+
+class GeneratorDeleteParams(msgspec.Struct, frozen=True):
+    id: str
+
+
+class GeneratorDeleteResult(msgspec.Struct, frozen=True):
+    generator_id: str
+    revision: int
+    deleted: int = 0
+
+
+class ObjectDTO(msgspec.Struct, frozen=True):
+    id: str
+    guid: str
+    name: str
+    ref: str  # the SHA-256 of its definition
+    definition: str  # "item" or "assembly"
+    placement: PlacementDTO
+    parameters: dict[str, float] = {}
+    generator: str | None = None
+    slot: str | None = None
+    overrides: tuple[str, ...] = ()
+    flags: tuple[str, ...] = ()  # keys, e.g. "placement.station_outside"
+    status: str | None = None
+    variant_id: str = ""
+
+
+class GeneratorDTO(msgspec.Struct, frozen=True):
+    id: str
+    guid: str
+    name: str
+    ref: str
+    definition: str
+    spec: GeneratorSpecDTO
+    parameters: dict[str, float] = {}
+    suppressed: tuple[str, ...] = ()
+    flags: tuple[str, ...] = ()
+    count: int = 0
+    variant_id: str = ""
+
+
+class ObjectListParams(msgspec.Struct, frozen=True):
+    generator: str | None = None  # only the objects of this generator
+
+
+class ObjectListResult(msgspec.Struct, frozen=True):
+    objects: tuple[ObjectDTO, ...] = ()
+    generators: tuple[GeneratorDTO, ...] = ()
+
+
+class ObjectGetParams(msgspec.Struct, frozen=True):
+    id: str
+
+
+class AttachPointDTO(msgspec.Struct, frozen=True):
+    name: str
+    e: float
+    n: float
+    h: float
+
+
+class ObjectGetResult(msgspec.Struct, frozen=True):
+    object: ObjectDTO
+    mesh_keys: tuple[str, ...] = ()
+    attach_points: tuple[AttachPointDTO, ...] = ()
+
+
+class ObjectMeshParams(msgspec.Struct, frozen=True):
+    key: str
+
+
+class ObjectMeshResult(msgspec.Struct, frozen=True):
+    key: str
+    item: str  # the item's SHA-256
+    vertex_count: int
+    index_count: int
+    materials: tuple[str, ...] = ()  # indexed by the `material` blob
+
+
+class ObjectInstancesParams(msgspec.Struct, frozen=True):
+    tile: tuple[int, int] | None = None  # a context tile (512 m, `context.tile_of`); None: every object
+
+
+class InstanceGroupDTO(msgspec.Struct, frozen=True):
+    """The instances of one mesh: rows `first` to `first + count - 1` of `transforms`, one per object."""
+
+    mesh_key: str
+    first: int
+    count: int
+    object_ids: tuple[str, ...] = ()
+
+
+class ObjectInstancesResult(msgspec.Struct, frozen=True):
+    revision: int
+    groups: tuple[InstanceGroupDTO, ...] = ()
+    skipped: tuple[str, ...] = ()  # objects that cannot be shown now: their track is missing
+
+
+# --- rule packs and checks (T-189, ADR 0021) ---------------------------------------------------------------
+
+
+class CheckIssueDTO(msgspec.Struct, frozen=True):
+    """One issue of a check run (ADR 0021 §3). `id` is stable across re-runs (the check, the sorted objects
+    and the 10 m station bucket of `s_from`). `key` and `args` are the keyed message (ADR 0019); `message`
+    is its English. `value` and `limit` are in `unit`; `value` is null where it is unbounded (a cant ramp of
+    no length). `args.design` names the design whose stations `s_from` and `s_to` are. `note` and `accepted`
+    are the user's `issue_note`, when there is one."""
+
+    id: str
+    check: str
+    family: str  # "alignment" or "clearance" so far
+    severity: str  # "error", "warning" or "info"
+    key: str
+    objects: tuple[str, ...]
+    unit: str
+    args: dict[str, str | int | float] = msgspec.field(default_factory=dict)
+    message: str = ""
+    s_from: float | None = None
+    s_to: float | None = None
+    value: float | None = None
+    limit: float | None = None
+    note: str = ""
+    accepted: bool = False
+
+
+class NotCheckedDTO(msgspec.Struct, frozen=True):
+    """A check that did not run because the active pack lacks a limit it needs: never a pass."""
+
+    check: str
+    limit: str
+
+
+class ChecksDTO(msgspec.Struct, frozen=True):
+    """The live checks of a design command (ADR 0021 §4): the issues that meet the command's span, and the
+    checks that did not run."""
+
+    issues_in_span: tuple[CheckIssueDTO, ...] = ()
+    not_checked: tuple[NotCheckedDTO, ...] = ()
+
+
+class RulePackDTO(msgspec.Struct, frozen=True):
+    name: str  # the pack's own name; the file's stem when a built-in file does not load
+    modes: tuple[str, ...]
+    hash: str  # the SHA-256 of the pack's text, the key it is stored under
+    source: str  # "builtin" (shipped as an example) or "project" (imported into this project)
+    description: str = ""
+    active_for: tuple[str, ...] = ()  # the modes it is the active pack of
+    error: str | None = None  # "file:line:column: message" when a built-in file does not load
+
+
+class ActivePackDTO(msgspec.Struct, frozen=True):
+    mode: str
+    hash: str
+    name: str = ""
+
+
+class RulesListResult(msgspec.Struct, frozen=True):
+    packs: tuple[RulePackDTO, ...] = ()
+    active: tuple[ActivePackDTO, ...] = ()  # by mode
+
+
+class RulesImportParams(msgspec.Struct, frozen=True):
+    text: str  # a `coypu/rules/1` definition, at most 1 MiB
+
+
+class RulesImportResult(msgspec.Struct, frozen=True):
+    name: str
+    modes: tuple[str, ...]
+    hash: str
+    revision: int
+    added: bool  # false when the project holds the pack already
+
+
+class RulesSetActiveParams(msgspec.Struct, frozen=True):
+    mode: str
+    hash: str | None  # a built-in pack or one of the project's; null: no active pack for the mode
+
+
+class RulesSetActiveResult(msgspec.Struct, frozen=True):
+    mode: str
+    hash: str | None
+    revision: int
+
+
+class ChecksRunParams(msgspec.Struct, frozen=True):
+    job_id: JobId | None = None  # names the request for `job.cancel` and `job.progress` (T-163)
+
+
+class ChecksRunResult(msgspec.Struct, frozen=True):
+    revision: int  # the document revision the run checked
+    counts_by_severity: dict[str, int]
+    issue_count: int
+    not_checked: tuple[NotCheckedDTO, ...] = ()
+    cached: bool = False  # true when the run of this revision was cached already
+    started_revision: int = 0  # the document revision the job started from (T-163, ADR 0013 §5)
+
+
+class ChecksIssuesParams(msgspec.Struct, frozen=True):
+    mode: str | None = None
+    family: str | None = None
+    severity: str | None = None
+    object: str | None = None  # an entity id the issue names
+
+
+class ChecksIssuesResult(msgspec.Struct, frozen=True):
+    issues: tuple[CheckIssueDTO, ...] = ()
+    not_checked: tuple[NotCheckedDTO, ...] = ()
+    revision: int | None = None  # the revision of the newest full run; null before the first
+    stale: bool = True  # true until a full run of the current revision finishes
+    packs: tuple[ActivePackDTO, ...] = ()  # the pack each mode was checked against
+
+
+class ChecksNoteParams(msgspec.Struct, frozen=True):
+    issue_id: str
+    text: str = ""
+    accepted: bool = False
+
+
+class ChecksNoteResult(msgspec.Struct, frozen=True):
+    issue_id: str
+    revision: int
+    removed: bool = False  # an empty text that is not accepted removes the note
+
+
+class ChecksUpdatedEvent(msgspec.Struct, frozen=True):
+    """Sent to every connection of the session when a full check run finishes (T-189)."""
+
+    revision: int
+    counts_by_severity: dict[str, int]
+
+
 class MethodSpec(msgspec.Struct, frozen=True):
     name: str
     summary: str  # one line, imperative
@@ -2223,6 +2686,221 @@ class EventSpec(msgspec.Struct, frozen=True):
     stability: Stability
     payload: type
 
+
+_PLACE_ERRORS = (
+    ErrorCode.BAD_PARAMS,
+    ErrorCode.NO_SESSION,
+    ErrorCode.NO_PROJECT,
+    ErrorCode.NOT_FOUND,
+    ErrorCode.FORBIDDEN,
+    ErrorCode.INTERNAL,
+)
+_READ_ERRORS = (ErrorCode.BAD_PARAMS, ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.NOT_FOUND)
+_FOLLOW_SENTENCE = (
+    " An object on a track keeps its station through a design edit: it is remapped through the edit's span "
+    "in the same command (ADR 0022 §6)."
+)
+
+_PLACEMENT_METHODS: tuple[MethodSpec, ...] = (
+    MethodSpec(
+        name="catalogue.list",
+        summary=(
+            "The items and assemblies that can be placed (T-191): the project's own definitions and the "
+            "built-in starter catalogue, each with its SHA-256, licence, anchoring and parameters with their "
+            "defaults. `mode` and `kind` filter the list. Read-only."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=CatalogueListParams,
+        result=CatalogueListResult,
+        errors=(ErrorCode.BAD_PARAMS, ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT),
+    ),
+    MethodSpec(
+        name="catalogue.import",
+        summary=(
+            "Add an item (`coypu/item/1`) or an assembly (`coypu/assembly/1`) to the project from its text, "
+            "kept by its SHA-256 in the project file, with every definition its parts name. A definition "
+            "that does not load is refused with its key, line and column. One history entry."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=CatalogueImportParams,
+        result=CatalogueImportResult,
+        errors=_PLACE_ERRORS,
+    ),
+    MethodSpec(
+        name="object.preview",
+        summary=(
+            "Where an item or assembly would go at the pointer (D28's ghost): the backend snaps it to an "
+            "attach point within 0.5 m, else to the nearest design within 20 m (its station and offset "
+            "rounded to the steps), else leaves it at the pointer. The height follows the height reference: "
+            "`top_of_rail`, `formation` (not available without a section), `ground` (the terrain) or "
+            "`absolute`. Previews are coalesced: one superseded by a newer `seq` is answered `superseded`. "
+            "Read-only."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=ObjectPreviewParams,
+        result=ObjectPreviewResult,
+        blobs=(
+            BlobSpec(
+                "transforms",
+                "<f4",
+                "(n, 12)",
+                "One row per instance of the ghost, parallel to `mesh_keys`: the 3 x 4 transform [R | t], "
+                "row by row, from the item's frame to Godot axes relative to the project base point.",
+            ),
+        ),
+        errors=(*_READ_ERRORS, ErrorCode.BUSY),
+    ),
+    MethodSpec(
+        name="object.place",
+        summary=(
+            "Place an item or an assembly in the active variant: an LRS item on a track (`lrs`), a world "
+            "item in the world (`world`). The definition is kept in the project by its SHA-256. One history "
+            "entry." + _FOLLOW_SENTENCE
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=ObjectPlaceParams,
+        result=ObjectPlaceResult,
+        errors=_PLACE_ERRORS,
+    ),
+    MethodSpec(
+        name="object.move",
+        summary=(
+            "Move objects to a placement, or each by a delta in its own anchoring. A generated object that "
+            "is moved keeps its new placement through regenerations (an override). One history entry."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=ObjectMoveParams,
+        result=ObjectMoveResult,
+        errors=_PLACE_ERRORS,
+    ),
+    MethodSpec(
+        name="object.set",
+        summary=(
+            "Set an object's parameters (SI numbers; the others keep their defaults). A generated object "
+            "keeps them through regenerations (an override). One history entry."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=ObjectSetParams,
+        result=ObjectSetResult,
+        errors=_PLACE_ERRORS,
+    ),
+    MethodSpec(
+        name="object.delete",
+        summary=(
+            "Delete objects. Deleting a generated object suppresses its slot, so it stays deleted when the "
+            "generator runs again. One history entry."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=ObjectDeleteParams,
+        result=ObjectDeleteResult,
+        errors=_PLACE_ERRORS,
+    ),
+    MethodSpec(
+        name="generator.create",
+        summary=(
+            "Make a generator and its objects: an `array` along a track (a constant spacing or a table by "
+            "|R|; slots `array:<i>`) or a `scatter` in a polygon (seeded Poisson-disc; slots `scatter:<i>`, "
+            "heights from the terrain, 0 without one). One history entry. An array follows its track "
+            "through every design edit: its range is remapped through the span, it runs again, and its "
+            "objects are matched by slot, keeping their ids and GUIDs."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=GeneratorCreateParams,
+        result=GeneratorRunResult,
+        errors=(*_PLACE_ERRORS, ErrorCode.BUSY),
+    ),
+    MethodSpec(
+        name="generator.set",
+        summary=(
+            "Change a generator's parameters or spec and run it again: its objects are matched by slot key, "
+            "so a kept slot keeps its object, GUID and overrides, and a suppressed slot stays deleted. A "
+            "run with unchanged inputs writes nothing. One history entry."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=GeneratorSetParams,
+        result=GeneratorRunResult,
+        errors=(*_PLACE_ERRORS, ErrorCode.BUSY),
+    ),
+    MethodSpec(
+        name="generator.delete",
+        summary="Delete a generator and its objects. One history entry.",
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=GeneratorDeleteParams,
+        result=GeneratorDeleteResult,
+        errors=_PLACE_ERRORS,
+    ),
+    MethodSpec(
+        name="object.list",
+        summary=(
+            "The objects and generators of the active variant, with their placements, parameters, slots, "
+            "overrides and flags. Read-only."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=ObjectListParams,
+        result=ObjectListResult,
+        errors=_READ_ERRORS,
+    ),
+    MethodSpec(
+        name="object.get",
+        summary="One object with its mesh keys and its attach points in the project CRS. Read-only.",
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=ObjectGetParams,
+        result=ObjectGetResult,
+        errors=_READ_ERRORS,
+    ),
+    MethodSpec(
+        name="object.mesh",
+        summary=(
+            "The triangles of one mesh key in its item's own frame (x forward, y left, z up), wound "
+            "clockwise from outside. A mesh is built once per item and parameters, and cached. Read-only."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=ObjectMeshParams,
+        result=ObjectMeshResult,
+        blobs=(
+            BlobSpec("positions", "<f4", "(n, 3)", "Vertex positions in the item's frame [m]."),
+            BlobSpec("normals", "<f4", "(n, 3)", "Unit vertex normals in the item's frame."),
+            BlobSpec("indices", "<u4", "(m,)", "Triangle indices, three per triangle."),
+            BlobSpec("material", "<u2", "(m / 3,)", "Each triangle's index into `materials`."),
+        ),
+        errors=_READ_ERRORS,
+    ),
+    MethodSpec(
+        name="object.instances",
+        summary=(
+            "The objects to draw, grouped by mesh key for a MultiMesh: one transform per object and mesh, "
+            "from the item's frame to Godot axes relative to the project base point. `tile` keeps the "
+            "objects whose origin is in one 512 m context tile. Read-only."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=ObjectInstancesParams,
+        result=ObjectInstancesResult,
+        blobs=(
+            BlobSpec(
+                "transforms",
+                "<f4",
+                "(n, 12)",
+                "One row per instance, by group: the 3 x 4 transform [R | t], row by row, that maps a point "
+                "of the mesh to Godot axes relative to the project base point.",
+            ),
+        ),
+        errors=_READ_ERRORS,
+    ),
+)
 
 _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
     MethodSpec(
@@ -4338,6 +5016,98 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
         result=CorridorVolumesResult,
         errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.NOT_FOUND),
     ),
+    *_PLACEMENT_METHODS,
+    MethodSpec(
+        name="rules.list",
+        summary=(
+            "The rule packs (ADR 0021): the built-in example packs, then the packs imported into the "
+            "project, each with its name, modes, hash and the modes it is active for. The built-in packs "
+            "carry round example values, not taken from any standard: the user's own pack governs."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=None,
+        result=RulesListResult,
+        errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT),
+    ),
+    MethodSpec(
+        name="rules.import",
+        summary=(
+            "Import a `coypu/rules/1` pack into the project as one undoable command: its text is stored by "
+            "its hash. A pack that does not load is refused with `file:line:column: message` and the key "
+            "`rules.refused` (args `line`, `column`, `reason`). Importing does not make it active."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=RulesImportParams,
+        result=RulesImportResult,
+        errors=(ErrorCode.BAD_PARAMS, ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.INTERNAL),
+    ),
+    MethodSpec(
+        name="rules.set_active",
+        summary=(
+            "Make a pack the active one of a mode, as one undoable command: a built-in pack is stored in "
+            "the project too. A null `hash` leaves the mode with no active pack, so its checks report "
+            "`not_checked`. A pack that does not cover the mode is refused."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=RulesSetActiveParams,
+        result=RulesSetActiveResult,
+        errors=(
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.NOT_FOUND,
+            ErrorCode.INTERNAL,
+        ),
+    ),
+    MethodSpec(
+        name="checks.run",
+        summary=(
+            "Run every check on the active variant's designs against the active packs, in a worker thread, "
+            "with `job.progress` per design (phase `designs`). The result is cached by document revision: a "
+            "second run of the same revision answers from the cache. When it finishes, `checks.updated` is "
+            "sent to the session."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=ChecksRunParams,
+        result=ChecksRunResult,
+        errors=(
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.BUSY,
+            ErrorCode.INTERNAL,
+        ),
+    ),
+    MethodSpec(
+        name="checks.issues",
+        summary=(
+            "The issues of the newest full check run, filtered by mode, family, severity and object, each "
+            "with the user's note. `stale` is true until a run of the current revision finishes; "
+            "`not_checked` names the checks the active pack lacked a limit for, which never pass."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=ChecksIssuesParams,
+        result=ChecksIssuesResult,
+        errors=(ErrorCode.BAD_PARAMS, ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT),
+    ),
+    MethodSpec(
+        name="checks.note",
+        summary=(
+            "Write the user's note on an issue, and whether it is accepted, as one undoable command. The "
+            "note is an `issue_note` keyed by the issue's stable id, so it survives a re-run. An empty text "
+            "that is not accepted removes the note."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=ChecksNoteParams,
+        result=ChecksNoteResult,
+        errors=(ErrorCode.BAD_PARAMS, ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.INTERNAL),
+    ),
 )
 METHODS: tuple[MethodSpec, ...] = _with_jobs(_with_read_only(_METHODS_AS_DECLARED))
 JOB_METHODS = frozenset(spec.name for spec in METHODS if _takes_job_id(spec))
@@ -4395,6 +5165,15 @@ EVENTS: tuple[EventSpec, ...] = (
         ),
         stability=Stability.EXPERIMENTAL,
         payload=VariantChangedEvent,
+    ),
+    EventSpec(
+        name="checks.updated",
+        summary=(
+            "Sent to every connection of the session when a full check run (`checks.run`) finishes: the "
+            "revision it checked and its issue counts by severity. `checks.issues` then lists them."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        payload=ChecksUpdatedEvent,
     ),
     EventSpec(
         name="session.ended",

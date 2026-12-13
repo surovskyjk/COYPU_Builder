@@ -1,0 +1,9 @@
+# Synthetic example: round textbook values for tests and demonstrations, not taken from any standard,
+# rule book or operator. Real junction types belong in the user's own catalogue files.
+schema: coypu/junction/1
+name: heavy_rail_crossover_r300_1in9
+description: A crossover of two turnouts between parallel tracks.
+kind: crossover
+mode: heavy_rail
+gauge_m: 1.435
+turnout: heavy_rail_turnout_r300_1in9

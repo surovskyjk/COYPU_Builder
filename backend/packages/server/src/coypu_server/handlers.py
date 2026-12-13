@@ -39,12 +39,23 @@ from coypu_design.earthworks import (
     station_grid,
     with_corridor_areas,
 )
+from coypu_design.placement import generators as placement_generators
+from coypu_design.placement.errors import PlacementError
 from coypu_design.sections.evaluate import section_at
 from coypu_design.sections.schema import SectionError
 from coypu_design.sections.surfaces import chunk_count, surface_chunks, surface_codes
 from coypu_design.sections.sweep import MIN_SPACING_M, Corridor, Rebuild, sweep
 from coypu_document import cache as provider_cache
-from coypu_document import coypub, definitions, design_tables, migrations, props, recorder, variants
+from coypu_document import (
+    coypub,
+    definitions,
+    design_tables,
+    migrations,
+    placement_rows,
+    props,
+    recorder,
+    variants,
+)
 from coypu_document import lock as project_lock
 from coypu_document import store as project_store
 from coypu_document.coypub import StageRecord, VariantRecord
@@ -249,6 +260,8 @@ from coypu_protocol.messages import (
     ErrorCode,
     FileOriginDTO,
     FormationTemplateDTO,
+    GeneratorCreateParams,
+    GeneratorSetParams,
     GroundProfileParams,
     GroundProfileResult,
     HistoryEntryDTO,
@@ -282,6 +295,8 @@ from coypu_protocol.messages import (
     LineageDiffDTO,
     LockHolderDTO,
     MeshSurfaceInfo,
+    ObjectPreviewParams,
+    ObjectPreviewResult,
     ObjectRecordDTO,
     PluginInfoDTO,
     PluginsListResult,
@@ -297,6 +312,7 @@ from coypu_protocol.messages import (
     RunGetResult,
     RunListResult,
     RunSummary,
+    ScatterSpecDTO,
     SessionHelloParams,
     SessionHelloResult,
     SessionPingParams,
@@ -348,7 +364,18 @@ from coypu_protocol.messages import (
     ViewCaptureResult,
     ViewCaptureResultParams,
 )
-from coypu_server import commands, computed_runs, design_commands, design_start, design_views, steps
+from coypu_server import (
+    commands,
+    computed_runs,
+    design_commands,
+    design_start,
+    design_views,
+    placement_commands,
+    placement_scene,
+    placement_views,
+    rule_checks,
+    steps,
+)
 from coypu_server import sections as corridor_sections
 from coypu_server.basemap import (
     BASEMAP_MIN_PAGE_BYTES,
@@ -1193,6 +1220,8 @@ def _document_of(project: ProjectState, name: str) -> coypub.ProjectDocument:
         variants=project.variants,
         revision=project.revision,
         history_cursor=project.history_cursor,
+        rules=project.rules,
+        issue_notes=dict(project.issue_notes),
         design=dict(project.design),
         stages=project.stages,
         definitions=dict(project.definitions),
@@ -1679,7 +1708,9 @@ def _memory_keys(
     keys += [(recorder.ENTITY, identity) for identity in document.runs]
     keys += [(recorder.ENTITY, identity) for identity in document.trainsets]
     keys += [(recorder.ENTITY, identity) for identity in document.overrides]
+    keys += [(recorder.ENTITY, identity) for identity in document.issue_notes]
     keys.append((recorder.ENTITY, coypub.STOPS_ROW_ID))
+    keys.append((recorder.ENTITY, coypub.RULES_ROW_ID))
     for identity in document.sources:
         skip = recorder.SOURCE_OBJECTS if identity in unchanged else None
         keys += [(group, identity) for group in SOURCE_GROUPS if group != skip]
@@ -1907,6 +1938,8 @@ async def handle_project_open(session: Session, params: dict[str, Any] | None) -
             design=dict(document.design),
             stages=document.stages,
             definitions=dict(document.definitions),
+            rules=document.rules,
+            issue_notes=dict(document.issue_notes),
             # the file's revision, and one more when the re-reads changed an editable project: it is then
             # unsaved
             # (T-156). A read-only session writes nothing, so it keeps the file's revision and is clean.
@@ -6271,6 +6304,76 @@ async def handle_design_export_csv(session: Session, params: dict[str, Any] | No
     return msgspec.to_builtins(reply), {}
 
 
+# --- placement (T-191, ADR 0022) ------------------------------------------------------------------------
+
+
+async def _ground_sampler(session: Session, project: ProjectState) -> placement_views.Ground | None:
+    """The bare-ground height at one point, None where no terrain covers it; None without terrain."""
+    if not _terrain_snapshot(project):
+        return None
+    cache = await _ensure_terrain(session, project)
+    stack = cache.stack
+    if stack is None or not stack.surfaces:
+        return None
+
+    def ground(e: float, n: float) -> float | None:
+        heights, _ = stack.heights_and_source(np.array([e]), np.array([n]), bare_ground=True)
+        value = float(heights[0])
+        return value if math.isfinite(value) else None
+
+    return ground
+
+
+async def handle_object_preview(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """The ghost of an item at the pointer (T-191). Previews are evaluated one at a time, and one that a
+    newer one has superseded is answered `superseded`, as `design.preview` does."""
+    project = _require_project(session)
+    req = _convert(params, ObjectPreviewParams)
+    cache = project.placement
+    cache.preview_seq = max(cache.preview_seq, req.seq)
+    reference = placement_views.preview_height_ref(project, req)
+    ground = await _ground_sampler(session, project) if reference == "ground" else None
+    async with cache.preview_lock:
+        if cache.preview_seq != req.seq:
+            return msgspec.to_builtins(ObjectPreviewResult(seq=req.seq, superseded=True)), {}
+        return await _offload(session, placement_views.preview_work, project, req, ground)
+
+
+async def _scatter_heights(session: Session, project: ProjectState, spec: Any) -> tuple[float, ...]:
+    """The ground under a scatter's points, in their seeded order; nothing for an array."""
+    if not isinstance(spec, ScatterSpecDTO):
+        return ()
+    domain = placement_commands.spec_of(spec)
+    try:
+        points, _yaw = await _offload(session, placement_generators.scatter_points, domain)
+    except PlacementError as exc:
+        raise placement_scene.refusal(exc) from None
+    return tuple(await _ground_heights(session, project, [(float(e), float(n)) for e, n in points]))
+
+
+async def handle_generator_create(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = _require_project(session)
+    req = _convert(params, GeneratorCreateParams)
+    heights = await _scatter_heights(session, project, req.spec)
+    request = placement_commands.GeneratorRequest(req, heights)
+    return commands.run(
+        session, project, commands.COMMANDS["generator.create"], request, params, _snapshot
+    ), {}
+
+
+async def handle_generator_set(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = _require_project(session)
+    req = _convert(params, GeneratorSetParams)
+    spec: Any = req.spec
+    if spec is None:
+        row = project.design.get(req.id)
+        if row is not None and row.kind == placement_rows.GENERATOR_KIND:
+            spec = placement_commands.spec_dto(placement_rows.generator_of(row.data).spec)
+    heights = await _scatter_heights(session, project, spec)
+    request = placement_commands.GeneratorRequest(req, heights)
+    return commands.run(session, project, commands.COMMANDS["generator.set"], request, params, _snapshot), {}
+
+
 DISPATCH: dict[str, Handler] = {
     "session.hello": handle_session_hello,
     "session.ping": handle_session_ping,
@@ -6363,4 +6466,24 @@ DISPATCH: dict[str, Handler] = {
     "corridor.section": handle_corridor_section,
     "corridor.surface_mesh": handle_corridor_surface_mesh,
     "corridor.volumes": handle_corridor_volumes,
+    "catalogue.list": placement_views.handle_catalogue_list,
+    "catalogue.import": _command_handler("catalogue.import"),
+    "object.preview": handle_object_preview,
+    "object.place": _command_handler("object.place"),
+    "object.move": _command_handler("object.move"),
+    "object.set": _command_handler("object.set"),
+    "object.delete": _command_handler("object.delete"),
+    "generator.create": handle_generator_create,
+    "generator.set": handle_generator_set,
+    "generator.delete": _command_handler("generator.delete"),
+    "object.list": placement_views.handle_object_list,
+    "object.get": placement_views.handle_object_get,
+    "object.mesh": placement_views.handle_object_mesh,
+    "object.instances": placement_views.handle_object_instances,
+    "rules.list": rule_checks.handle_rules_list,
+    "rules.import": _command_handler("rules.import"),
+    "rules.set_active": _command_handler("rules.set_active"),
+    "checks.run": rule_checks.handle_checks_run,
+    "checks.issues": rule_checks.handle_checks_issues,
+    "checks.note": _command_handler("checks.note"),
 }
