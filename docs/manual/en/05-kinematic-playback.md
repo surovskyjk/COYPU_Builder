@@ -62,6 +62,10 @@ after its name:
 
 The mark's tooltip says the same in a sentence.
 
+A compute replaces the earlier computed runs of the same vehicles and directions; the imported runs stay. The
+runs belong to the step of the history they were computed at: an undo brings back the runs computed before
+the last change, marked **computed** again, and a redo brings back the newer ones.
+
 ## The Timeline tab
 
 ![The Timeline tab: transport buttons, the rate list showing 1×, the loop button, the readout 3:05.3 / 19:19.1, km 3.082, 104.7 km/h, and below it the scrub row with the speed curve and the stop markers; a tooltip names the stop Neratovice, km 0.376, dwell 30 s](../img/05-timeline.png)

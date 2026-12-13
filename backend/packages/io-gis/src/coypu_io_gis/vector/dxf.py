@@ -813,8 +813,19 @@ class DxfReader:
 
     format_id = FORMAT_ID
     # what this reader makes of a file; bump it when that changes (T-181). A survey keeps its terrain
-    # points as products; a base map keeps none, as the product codec has no layout for its types
+    # points as products, and a base map its records (T-200)
     READING_VERSION = 1
+    # the settings it does not read (T-200): it reads `height_attribute` (a survey block's height), and never
+    # the base map's display settings, so hiding a layer or changing the height mode keeps the parse
+    UNREAD_SETTINGS = (
+        "surface_model",
+        "floors_attribute",
+        "near_band_m",
+        "tree_spacing_m",
+        "height_mode",
+        "flat_height_m",
+        "hidden_layers",
+    )
     kinds = frozenset({SourceKind.BASEMAP, SourceKind.TERRAIN})
     suffixes = SUFFIXES
     native_order = "EN"

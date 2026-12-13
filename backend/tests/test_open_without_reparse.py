@@ -14,6 +14,7 @@ machine."""
 # ruff: noqa: F811
 from __future__ import annotations
 
+import dataclasses
 import gc
 import hashlib
 import json
@@ -36,13 +37,14 @@ from coypu_document import coypub
 from coypu_io_gis.providers import clip_to_query
 from coypu_io_gis.sources import payload_codec as pc
 from coypu_io_gis.sources import runner
-from coypu_io_gis.vector import osm_xml
+from coypu_io_gis.vector import dxf, osm_xml
 from coypu_io_gis.vector.geojson import GeoJsonReader
 from coypu_kernel.cancel import CancelToken
 from coypu_kernel.crs import ProjectCRS
 from coypu_kernel.terrain import TerrainGrid, TerrainPoints, TerrainTin
+from coypu_model.basemap import BaseMapPolyline
 from coypu_model.context import ContextFeature, GeometryType
-from coypu_model.sources import ObjectRecord, SourceKind
+from coypu_model.sources import ImportSettings, ObjectRecord, SourceKind
 from coypu_server import handlers
 from fixtures.synthetic.project_wire import FIXTURES, LAS_BOX, _write_las
 from fixtures.synthetic.terrain import sample_irregular
@@ -369,19 +371,90 @@ async def test_a_dxf_survey_opens_from_its_products_as_a_forced_reread_opens_it(
     await _assert_open_from_products_is_a_reread(wire, target, monkeypatch, parses, context=False)
 
 
-async def test_a_dxf_base_map_keeps_no_products_and_is_read_again_on_open_without_a_warning(tmp_path, parses):
-    """The product codec has no layout for a base map's lines and texts, so a base map keeps no reading and
-    its DXF is parsed on each open, as before T-181, without the read-again sentence."""
+async def _base_map_project(tmp_path: Path) -> tuple[Wire, Path, Path]:
     wire = await _new()
     path = tmp_path / "map.dxf"
-    write_drawing(path, [((-746_900.0, -1_024_400.0, 0.0), (-746_800.0, -1_024_300.0, 0.0))])
+    lines = [((-746_900.0, -1_024_400.0, 0.0), (-746_800.0, -1_024_300.0, 0.0))]
+    write_drawing(path, lines, texts=[((-746_850.0, -1_024_350.0, 0.0), "Kralupy")])
     imported = await wire.ok("import.run", _file_params(path, "basemap"))
-    assert wire.project.sources[imported["source_id"]].reading is None
-    target = await _saved(wire, tmp_path / "map.coypub")
+    entry = wire.project.sources[imported["source_id"]]
+    assert entry.reading is not None and entry.reading.products, "the import keeps its parse's products"
+    return wire, await _saved(wire, tmp_path / "map.coypub"), path
+
+
+async def test_a_dxf_base_map_opens_from_its_products_without_parsing_the_drawing(
+    tmp_path, parses, monkeypatch
+):
+    """T-200 item 4: a base map keeps its records as products, keyed by its file's SHA-256, so a reopen of an
+    unchanged drawing parses nothing; hiding a layer, a display setting, keeps the parse."""
+    drawings: list[str] = []
+    real = dxf._recover
+
+    def counting(*args, **kwargs):
+        drawings.append("parse")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(dxf, "_recover", counting)
+    wire, target, _path = await _base_map_project(tmp_path)
+    assert drawings == ["parse"]  # the spy sees the parse ezdxf makes
     parses.clear()
+    drawings.clear()
     loaded, opened = await _open(target, "loaded.coypub")
-    assert parses == ["run_import"] and opened["warnings"] == []
+    assert (parses, drawings, opened["warnings"]) == ([], [], [])
     _assert_same_payloads(_payloads_of(loaded), _payloads_of(wire))
+    (source_id,) = loaded.project.sources
+    await loaded.ok("source.update", {"source_id": source_id, "hidden_layers": ["ROADS"]})
+    hidden = await _saved(loaded, tmp_path / "hidden.coypub")
+    _reopened, opened = await _open(hidden, "hidden-loaded.coypub")
+    assert (parses, drawings, opened["warnings"]) == ([], [], [])
+
+
+def test_the_dxf_reader_reads_height_attribute_and_leaves_the_base_maps_display_settings_unread():
+    """T-200 item 4: a survey block's height comes from `height_attribute`, so a change of it is a change of
+    the options and the survey is read again; a base map's display settings are never read, so a change of
+    one keeps the parse. Every other reader keeps the runner's list."""
+    unread = runner.unread_settings(dxf.DxfReader())
+    base = ImportSettings(horizontal_crs="EPSG:5514")
+
+    def options(**changes: Any) -> dict[str, Any]:
+        settings = dataclasses.replace(base, **changes)
+        crs = ProjectCRS("EPSG:5514")
+        return runner.reading_options(SourceKind.TERRAIN, settings, crs, None, None, None, unread)
+
+    assert options(height_attribute="HEIGHT") != options()
+    for change in ({"hidden_layers": ("ROADS",)}, {"height_mode": "flat"}, {"flat_height_m": 3.0}):
+        assert options(**change) == options(), change
+    assert runner.unread_settings(GeoJsonReader()) == runner.UNREAD_SETTINGS
+    assert "height_attribute" in runner.UNREAD_SETTINGS
+
+
+async def test_a_changed_dxf_base_map_is_parsed_once_and_then_opens_from_its_new_products(tmp_path, parses):
+    wire, target, _path = await _base_map_project(tmp_path)
+    edited_dir = tmp_path / "edited"
+    edited_dir.mkdir()
+    edited = edited_dir / "map.dxf"
+    write_drawing(edited, [((-746_900.0, -1_024_400.0, 0.0), (-746_700.0, -1_024_200.0, 0.0))])
+    body = edited.read_bytes()
+    digest = hashlib.sha256(body).hexdigest()
+    source_id, data = _source_data(target)
+    _rows(target, "INSERT INTO file_body (sha256, size, data) VALUES (?, ?, ?)", (digest, len(body), body))
+    _rows(
+        target,
+        "UPDATE source_file SET sha256 = ?, size = ?, body = ? WHERE source_id = ?",
+        (digest, len(body), digest, source_id),
+    )
+    data["dataset"]["origin"]["sha256"] = [digest]
+    _set_source_data(target, source_id, data)
+    parses.clear()
+    reopened, opened = await _open(target, "reopened.coypub")
+    assert parses == ["run_import"]
+    assert _read_again(_name_of(wire), runner.FILES_CHANGED) in opened["warnings"]
+    lines = [p for p in _payloads_of(reopened)[source_id].values() if isinstance(p, BaseMapPolyline)]
+    assert [line.points[-1, :2].tolist() for line in lines] == [[-746_700.0, -1_024_200.0]]
+    again = await _saved(reopened, tmp_path / "again.coypub")
+    parses.clear()
+    _third, opened = await _open(again, "third.coypub")
+    assert (parses, opened["warnings"]) == ([], [])
 
 
 async def test_a_project_saved_after_an_open_from_products_opens_from_them_again(tmp_path, parses):

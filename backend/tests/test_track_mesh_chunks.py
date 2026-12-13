@@ -37,6 +37,7 @@ from coypu_server.session import AlignmentEntry, Session
 from coypu_server.track_mesh_cache import TrackMeshCache, layout_key
 from fixtures.synthetic.project_samples import clothoid_alignment
 from fixtures.synthetic.project_wire import KRALUPY_COYPU, Client, _kralupy
+from timing_budget import assert_within_budget, measuring
 
 ROOT = Path(__file__).resolve().parents[2]
 SURFACES = ("rail_left", "rail_right", "ballast")
@@ -517,7 +518,8 @@ async def server_url():
 
 
 async def test_track_mesh_budgets_over_ipc(server_url):
-    """The same budgets over a loopback WebSocket, the reply read whole."""
+    """The same budgets over a loopback WebSocket, the reply read whole: the median of 20 within each budget,
+    and 18 of the 20 within 1.5 times it (`timing_budget`)."""
     async with connect(server_url, max_size=None) as ws:
         client = Client(ws)
         await client.new_project()
@@ -532,32 +534,33 @@ async def test_track_mesh_budgets_over_ipc(server_url):
         one_ms: list[float] = []
         span_sizes: list[int] = []
         pi = (await client.ok("get", "design.get", {"design_id": design_id}))["pis"][1]
-        for step in range(BUDGET_STEPS):
-            moved = _move_pi_1(design_id, pi["e"] - (4.0 + 0.1 * step), pi["n"])
-            edited = await client.ok(f"e{step}", "design.edit", moved)
-            started = time.perf_counter()
-            listed = await client.ok(
-                f"l{step}", "alignment.track_mesh", {"alignment_id": design_id, "metadata_only": True}
-            )
-            listing_ms.append((time.perf_counter() - started) * 1000.0)
-            chosen = _span_chunks(listed["chunks"], edited["span"])
-            span_sizes.append(len(chosen))
-            started = time.perf_counter()
-            reply, blobs = await client.call(
-                f"s{step}", "alignment.track_mesh", {"alignment_id": design_id, "chunk_indices": chosen}
-            )
-            span_ms.append((time.perf_counter() - started) * 1000.0)
-            assert reply.type == "res", reply.error
-            assert len(blobs) == len(chosen) * len(SURFACES) * len(BLOB_FIELDS)
-            started = time.perf_counter()
-            await client.ok(
-                f"o{step}", "alignment.track_mesh", {"alignment_id": design_id, "chunk_index": 40}
-            )
-            one_ms.append((time.perf_counter() - started) * 1000.0)
+        with measuring():
+            for step in range(BUDGET_STEPS):
+                moved = _move_pi_1(design_id, pi["e"] - (4.0 + 0.1 * step), pi["n"])
+                edited = await client.ok(f"e{step}", "design.edit", moved)
+                started = time.perf_counter()
+                listed = await client.ok(
+                    f"l{step}", "alignment.track_mesh", {"alignment_id": design_id, "metadata_only": True}
+                )
+                listing_ms.append((time.perf_counter() - started) * 1000.0)
+                chosen = _span_chunks(listed["chunks"], edited["span"])
+                span_sizes.append(len(chosen))
+                started = time.perf_counter()
+                reply, blobs = await client.call(
+                    f"s{step}", "alignment.track_mesh", {"alignment_id": design_id, "chunk_indices": chosen}
+                )
+                span_ms.append((time.perf_counter() - started) * 1000.0)
+                assert reply.type == "res", reply.error
+                assert len(blobs) == len(chosen) * len(SURFACES) * len(BLOB_FIELDS)
+                started = time.perf_counter()
+                await client.ok(
+                    f"o{step}", "alignment.track_mesh", {"alignment_id": design_id, "chunk_index": 40}
+                )
+                one_ms.append((time.perf_counter() - started) * 1000.0)
     print(_report("chunk list over IPC", listing_ms))
     print(_report(f"span of {max(span_sizes)} chunks over IPC", span_ms))
     print(_report("one chunk over IPC", one_ms))
     assert min(span_sizes) >= 12
-    assert statistics.median(listing_ms) < CHUNK_LIST_BUDGET_MS
-    assert statistics.median(span_ms) < SPAN_CHUNKS_BUDGET_MS
-    assert statistics.median(one_ms) < ONE_CHUNK_BUDGET_MS
+    assert_within_budget(listing_ms, CHUNK_LIST_BUDGET_MS, "chunk list over IPC")
+    assert_within_budget(span_ms, SPAN_CHUNKS_BUDGET_MS, "span's chunks over IPC")
+    assert_within_budget(one_ms, ONE_CHUNK_BUDGET_MS, "one chunk over IPC")

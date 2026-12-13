@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import statistics
 import time
 import uuid
 from collections.abc import AsyncIterator
@@ -26,6 +27,7 @@ from coypu_document.props import KindProps, PropSet
 from coypu_server.app import serve
 from fixtures.synthetic.project_wire import LAS_BOX, Client, _kralupy, _write_las
 from fixtures.synthetic.terrain import sample_irregular
+from timing_budget import LONG_REPEATS, assert_median_within_budget, measuring
 
 WALL = "test_wall"
 """A synthetic design kind. Only the tests register it."""
@@ -405,26 +407,34 @@ async def test_a_read_only_session_refuses_every_variant_command(server_url, tmp
 
 async def test_variant_create_undo_and_compare_meet_the_budget_at_one_thousand_rows(server_url, tmp_path):
     """Acceptance 8: `variant.create` of 1,000 design rows commits in under 500 ms, its undo takes under
-    500 ms, and `variant.compare` of two 1,000-row variants takes under 200 ms."""
+    500 ms, and `variant.compare` of two 1,000-row variants takes under 200 ms. Each is a long operation,
+    repeated `LONG_REPEATS` times and judged by its median (`timing_budget`): the create is undone each time,
+    so each repeat creates the same variant from the same document."""
     path, _ = await project_file(server_url, tmp_path, walls=1000)
     base = variant_ids(path)["Base"]
-    async with opened(server_url, path) as client:
-        started = time.perf_counter()
-        created = await client.ok("c", "variant.create", {"name": "Big"})
-        create_s = time.perf_counter() - started
-        started = time.perf_counter()
-        await client.ok("u", "history.undo")
-        undo_s = time.perf_counter() - started
-        await client.ok("r", "history.redo")
-        started = time.perf_counter()
-        result = await client.ok("cmp", "variant.compare", {"a": base, "b": created["id"]})
-        compare_s = time.perf_counter() - started
+    create_ms: list[float] = []
+    undo_ms: list[float] = []
+    compare_ms: list[float] = []
+    with measuring():
+        async with opened(server_url, path) as client:
+            for repeat in range(LONG_REPEATS):
+                started = time.perf_counter()
+                created = await client.ok(f"c{repeat}", "variant.create", {"name": "Big"})
+                create_ms.append((time.perf_counter() - started) * 1000.0)
+                started = time.perf_counter()
+                await client.ok(f"u{repeat}", "history.undo")
+                undo_ms.append((time.perf_counter() - started) * 1000.0)
+            await client.ok("r", "history.redo")
+            for repeat in range(LONG_REPEATS):
+                started = time.perf_counter()
+                result = await client.ok(f"cmp{repeat}", "variant.compare", {"a": base, "b": created["id"]})
+                compare_ms.append((time.perf_counter() - started) * 1000.0)
     assert len(result["rows"]) == 1000
     assert all(row["state"] == "same" for row in result["rows"])
     print(
-        f"1000 rows: variant.create {create_s * 1000:.1f} ms, undo {undo_s * 1000:.1f} ms, "
-        f"compare {compare_s * 1000:.1f} ms"
+        f"1000 rows, medians of {LONG_REPEATS}: variant.create {statistics.median(create_ms):.1f} ms, "
+        f"undo {statistics.median(undo_ms):.1f} ms, compare {statistics.median(compare_ms):.1f} ms"
     )
-    assert create_s < 0.5
-    assert undo_s < 0.5
-    assert compare_s < 0.2
+    assert_median_within_budget(create_ms, 500.0, "variant.create")
+    assert_median_within_budget(undo_ms, 500.0, "undo of variant.create")
+    assert_median_within_budget(compare_ms, 200.0, "variant.compare")

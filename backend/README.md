@@ -12,6 +12,9 @@ uv run coypu-builder-backend inspect tests\fixtures\kralupy\kralupy_neratovice_0
 uv sync --extra gis --extra ifc           # optional: rasterio/OWSLib and IfcOpenShell
 ```
 
+On a slow or low-clock machine, `COYPU_TIMING_SCALE` (a float, default 1.0) multiplies every timing budget the
+tests check through `tests/timing_budget.py`; CI does not set it.
+
 Package layout: the workspace packages under `packages/` (ADR 0012). The pure packages (`kernel`, `kinematics`,
 `model`, `design`) do no I/O. The format families are `io-landxml`, `io-coypu`, `io-gis`, `io-mesh` and `io-ifc`.
 `protocol` and `server` carry the IPC, and `cli` holds the console entry points.

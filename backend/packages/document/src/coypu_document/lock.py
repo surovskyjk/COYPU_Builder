@@ -26,6 +26,12 @@ A process releases its locks when they are released, and at exit (`atexit`). A k
 behind, and the next opener takes it over. A guard left by a killed process is removed when its process is
 gone,
 or after `_GUARD_STALE_S` seconds.
+
+On Windows a file that a process holds open cannot be deleted unless it was opened with delete sharing, which
+Python's `open` does not ask for. Every read of a lock or a guard here asks for it (`_read_bytes`), so another
+process that reads the guard while waiting for it never makes its holder's removal fail with a sharing
+violation (WinError 32), which left the guard behind for `_GUARD_STALE_S` seconds. A removal also tries again
+for `_UNLINK_RETRY_S` while another program holds the file open without delete sharing (T-200).
 """
 
 from __future__ import annotations
@@ -35,12 +41,14 @@ import getpass
 import json
 import os
 import socket
+import sys
 import time
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import cache
 from pathlib import Path
 
 from coypu_kernel import __version__
@@ -53,6 +61,9 @@ _GUARD_TRIES = 300  # a guard is held for milliseconds: this many waits of `_GUA
 _GUARD_WAIT_S = 0.01
 _GUARD_STALE_S = 10.0  # a guard older than this, whose holder is not seen to run, is removed
 _WRITING_WINDOW_S = 2.0  # an unreadable lock younger than this is still being written: it is live (T-166 B1)
+_UNLINK_RETRY_S = 1.0  # a removal that meets a sharing violation is tried again for this long (T-200)
+_UNLINK_WAIT_S = 0.005
+_SHARING_VIOLATION = 32  # ERROR_SHARING_VIOLATION: another process has the file open without delete sharing
 _FIELDS = ("host", "user", "time", "app_version")
 
 
@@ -155,10 +166,72 @@ def _encode(holder: LockHolder) -> bytes:
     return (json.dumps(record, sort_keys=True, ensure_ascii=True) + "\n").encode("ascii")
 
 
+def _read_bytes(path: Path) -> bytes:
+    """The bytes of `path`, read so that another process may delete the file meanwhile: on Windows the file is
+    opened with delete sharing, so a reader never blocks the removal of a lock or a guard (T-200). Raises
+    OSError as `Path.read_bytes` does, FileNotFoundError when there is no file."""
+    if sys.platform != "win32":
+        return path.read_bytes()
+    import ctypes
+    import msvcrt
+
+    kernel32 = _kernel32()
+    generic_read, share_all, open_existing, normal = 0x80000000, 0x7, 3, 0x80
+    handle = kernel32.CreateFileW(str(path), generic_read, share_all, None, open_existing, normal, None)
+    if handle is None or handle == _INVALID_HANDLE:
+        code = ctypes.get_last_error()
+        raise OSError(None, ctypes.FormatError(code), str(path), code)
+    try:
+        descriptor = msvcrt.open_osfhandle(handle, os.O_RDONLY)
+    except OSError:
+        kernel32.CloseHandle(handle)
+        raise
+    with os.fdopen(descriptor, "rb") as stream:
+        return stream.read()
+
+
+_INVALID_HANDLE = (1 << 64) - 1  # INVALID_HANDLE_VALUE, as ctypes gives a HANDLE of -1 on 64-bit Windows
+
+
+@cache
+def _kernel32():
+    """`CreateFileW` and `CloseHandle`, with their argument types (Windows only)."""
+    import ctypes
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateFileW.restype = wintypes.HANDLE
+    kernel32.CreateFileW.argtypes = (
+        wintypes.LPCWSTR,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.LPVOID,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.HANDLE,
+    )
+    kernel32.CloseHandle.argtypes = (wintypes.HANDLE,)
+    return kernel32
+
+
+def _unlink(path: Path, *, missing_ok: bool = True) -> None:
+    """Remove `path`. A sharing violation (another program holds the file open without delete sharing) is
+    tried again for `_UNLINK_RETRY_S`, then raised (T-200)."""
+    deadline = time.monotonic() + _UNLINK_RETRY_S
+    while True:
+        try:
+            path.unlink(missing_ok=missing_ok)
+            return
+        except PermissionError as exc:
+            if getattr(exc, "winerror", None) != _SHARING_VIOLATION or time.monotonic() >= deadline:
+                raise
+        time.sleep(_UNLINK_WAIT_S)
+
+
 def _read(path: Path) -> LockHolder:
     """The record of the lock at `path`. Raises FileNotFoundError when there is none, and ValueError when its
     content is not a lock record."""
-    return _parse(path.read_bytes())
+    return _parse(_read_bytes(path))
 
 
 def _parse(data: bytes) -> LockHolder:
@@ -254,7 +327,7 @@ def _guarded(guard: Path, mine: LockHolder) -> Iterator[None]:
 def _clear_stale_guard(guard: Path) -> None:
     """Remove a guard whose holder is gone, or that is older than `_GUARD_STALE_S` seconds."""
     try:
-        data = guard.read_bytes()
+        data = _read_bytes(guard)
     except OSError:
         return
     try:
@@ -266,14 +339,14 @@ def _clear_stale_guard(guard: Path) -> None:
     if holder is None and not _older_than(guard, _GUARD_STALE_S):
         return
     with suppress(OSError):
-        guard.unlink(missing_ok=True)
+        _unlink(guard)
 
 
 def _remove_own(path: Path, holder: LockHolder) -> None:
     """Remove the file at `path` if it still holds `holder`'s record. Never raises."""
     try:
         if _read(path) == holder:
-            path.unlink(missing_ok=True)
+            _unlink(path)
     except (OSError, ValueError):
         pass
 
@@ -294,7 +367,7 @@ def _claim(path: Path, mine: LockHolder) -> Acquisition | None:
     """One round under the guard: create the lock, or find the live holder, or replace a stale record. None
     when the round should be tried again (another process changed the file meanwhile)."""
     try:
-        stale: bytes | None = path.read_bytes()
+        stale: bytes | None = _read_bytes(path)
     except FileNotFoundError:
         stale = None
     except OSError:  # another process has the file open (WinError 32): try again
@@ -310,10 +383,8 @@ def _claim(path: Path, mine: LockHolder) -> Acquisition | None:
     if holder is None and _young(path):
         return Acquisition(held=None, writing=True)
     try:
-        path.unlink()
-    except FileNotFoundError:
-        return None
-    except OSError:
+        _unlink(path, missing_ok=False)
+    except OSError:  # gone meanwhile, or held open by another program: try again
         return None
     return _create_held(path, mine, took_over=True, previous=holder)
 
@@ -323,7 +394,7 @@ def _peek(path: Path) -> Acquisition | None:
     without
     a guard, since a live holder does not go away. None otherwise (the guarded rounds decide)."""
     try:
-        data = path.read_bytes()
+        data = _read_bytes(path)
     except OSError:
         return None
     try:

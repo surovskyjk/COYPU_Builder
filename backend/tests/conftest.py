@@ -147,7 +147,10 @@ def tram_alignments(tram_fixture):
 
 def pytest_configure(config):
     config.addinivalue_line("markers", "network: touches the live ČÚZK services; run with -m network")
-    config.addinivalue_line("markers", "slow: a long measurement (a 100 MB save, T-166 B1); run with -m slow")
+    config.addinivalue_line(
+        "markers",
+        "slow: a long test (a 100 MB save, T-166 B1; a long walk's further seeds, T-200); run with -m slow",
+    )
 
 
 def pytest_collection_modifyitems(config, items):

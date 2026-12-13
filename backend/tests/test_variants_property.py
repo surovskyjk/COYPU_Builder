@@ -25,7 +25,8 @@ from test_variants import opened, project_file, server, server_url, wall_kind  #
 pytestmark = pytest.mark.usefixtures("wall_kind")
 
 SEEDS = (11, 23, 47)
-"""The seeds of the walk. Each is replayed the same way on every run."""
+"""The seeds of the walk. Each is replayed the same way on every run. The first runs by default; the others
+take minutes each and run with -m slow (T-200)."""
 STEPS = 500
 """Random steps per seed, not counting the final undo and redo."""
 STATUSES = ("existing", "new", "modified", "to_be_removed")
@@ -325,7 +326,9 @@ def _plan(
     return _plan("stage_create", rng, model, ids, context_id, counter)
 
 
-@pytest.mark.parametrize("seed", SEEDS)
+@pytest.mark.parametrize(
+    "seed", [SEEDS[0], *(pytest.param(seed, marks=pytest.mark.slow) for seed in SEEDS[1:])]
+)
 async def test_seeded_walk_matches_the_model_then_undoes_and_redoes_to_the_ends(
     server_url,  # noqa: F811
     tmp_path,

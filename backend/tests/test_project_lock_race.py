@@ -6,13 +6,17 @@ together onto one stale lock, round after round."""
 from __future__ import annotations
 
 import errno
+import io
 import json
 import os
 import socket
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
+
+import pytest
 
 from coypu_document import lock
 from coypu_kernel import __version__
@@ -190,3 +194,63 @@ def test_a_live_process_on_this_host_keeps_its_lock_against_a_second_acquire(tmp
     assert second.held is None and second.holder is not None
     assert second.holder.pid == os.getpid()
     lock.release(first.held)
+
+
+# --- T-200 item 5: a reader of a lock or a guard never blocks its removal on Windows ------------------------
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="delete sharing is a Windows matter")
+def test_a_waiter_reading_the_guard_never_blocks_its_holder_from_removing_it(tmp_path, monkeypatch):
+    """A process waiting for the guard reads it to see whether its holder is gone. While that read holds the
+    file open, the holder releases the guard: the removal succeeds at once. Before T-200 the read opened the
+    file without delete sharing, the removal failed with WinError 32 and was swallowed, and the guard stayed
+    for `_GUARD_STALE_S` seconds."""
+    guard = lock.guard_path(tmp_path / "project.coypub")
+    mine = lock._this_holder()
+    guard.write_bytes(lock._encode(mine))
+    reading, removed = threading.Event(), threading.Event()
+    waiter: list[threading.Thread] = []
+    real_open = io.open
+
+    def held_open(*args, **kwargs):
+        stream = real_open(*args, **kwargs)
+        if waiter and threading.current_thread() is waiter[0]:
+            reading.set()  # the file is open in the waiter: hold it open until the holder has tried
+            removed.wait(10.0)
+        return stream
+
+    monkeypatch.setattr(io, "open", held_open)
+    waiter.append(threading.Thread(target=lock._clear_stale_guard, args=(guard,)))
+    waiter[0].start()
+    try:
+        assert reading.wait(10.0)
+        started = time.monotonic()
+        lock._remove_own(guard, mine)
+        elapsed = time.monotonic() - started
+        assert not guard.exists(), "the holder's removal failed while the waiter read the guard"
+        assert elapsed < lock._UNLINK_RETRY_S
+    finally:
+        removed.set()
+        waiter[0].join(10.0)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="sharing violations are a Windows matter")
+def test_a_removal_tries_again_while_another_program_holds_the_file_and_then_gives_up(tmp_path, monkeypatch):
+    """Another program (an indexer, a virus scanner) may hold the file open without delete sharing: the
+    removal tries again until it lets go, and raises once `_UNLINK_RETRY_S` has passed."""
+    path = tmp_path / "project.coypub.lock"
+    path.write_bytes(b"{}")
+    stream = open(path, "rb")  # Python's open asks for no delete sharing
+    timer = threading.Timer(0.2, stream.close)
+    timer.start()
+    try:
+        lock._unlink(path)
+    finally:
+        timer.join()
+    assert not path.exists()
+    path.write_bytes(b"{}")
+    monkeypatch.setattr(lock, "_UNLINK_RETRY_S", 0.1)
+    with open(path, "rb"), pytest.raises(PermissionError) as raised:
+        lock._unlink(path)
+    assert raised.value.winerror == 32
+    assert path.exists()

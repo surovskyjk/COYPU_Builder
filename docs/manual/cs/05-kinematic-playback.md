@@ -69,6 +69,10 @@ názvem:
 
 Popisek značky říká totéž celou větou.
 
+Výpočet nahradí dřívější vypočtené jízdy týchž vozidel a směrů; importované jízdy zůstanou. Jízdy patří ke
+kroku historie, v němž byly vypočteny: vrácení kroku vrátí jízdy vypočtené před poslední změnou, opět se
+značkou **computed**, a opakování kroku vrátí ty novější.
+
 ## Karta Timeline
 
 ![Karta Timeline: ovládací tlačítka, seznam rychlosti přehrávání s hodnotou 1×, tlačítko opakování, údaje 3:05.3 / 19:19.1, km 3.082, 104.7 km/h a pod nimi posuvný řádek s průběhem rychlosti a značkami zastavení; popisek uvádí zastavení Neratovice, km 0.376, pobyt 30 s](../img/05-timeline.png)

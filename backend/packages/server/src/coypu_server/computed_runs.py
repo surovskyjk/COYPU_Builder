@@ -4,8 +4,13 @@ A compute reads its inputs on the event loop, at one document revision, then run
 process through `coypu_io_gis.jobs.run_job` under the request's job token, so a cancel kills the child within
 the job poll (contract 6). Its result is derived data (ADR 0013 §4): it is never journalled and leaves the
 project clean. The session keeps it by the hash of its inputs, so the same inputs, after an undo for example,
-are served again without running the engines, and publishes it as the alignment's current computed set,
-stamped with the revision it read. A newer revision marks that set stale (§8) until a new compute finishes.
+are served again without running the engines, and publishes it stamped with the revision and the history
+position it read.
+
+A compute replaces the runs that earlier computes at the same history position made for the same alignment,
+trainset and direction; imported runs are never replaced (T-200). An undo or a redo serves the runs computed
+at the position it reaches. Runs computed at another position than the document's are stale (§8) until a new
+compute finishes.
 
 The inputs follow contract 2 and 3:
 - the text is the source file an import of this session read for the alignment, else `write_landxml` of the
@@ -300,9 +305,15 @@ def speed_refs(result: EngineResult) -> tuple[MessageRef, ...]:
     )
 
 
+def position_of(project: ProjectState) -> tuple[int, int]:
+    """The history position of the document: its cursor and the revision of the entry there (T-166 B1)."""
+    return project.history_cursor, project.cursor_revision
+
+
 def is_stale(project: ProjectState, computed: ComputedSet) -> bool:
-    """A computed set is stale once the document has a newer revision than the one its compute read."""
-    return project.revision > computed.revision
+    """A computed set is stale while the document is at another history position than its compute read: an
+    edit moves it, and an undo back to that position makes the set current again (T-200)."""
+    return computed.position != position_of(project)
 
 
 def computed_summary(project: ProjectState, computed: ComputedSet, index: int) -> RunSummary:
@@ -327,16 +338,15 @@ def computed_summary(project: ProjectState, computed: ComputedSet, index: int) -
 
 
 def computed_summaries(project: ProjectState) -> tuple[RunSummary, ...]:
-    """Every computed run of the project, alignment by alignment, in compute order."""
+    """The computed runs the document's history position serves, in compute order."""
     return tuple(
         computed_summary(project, computed, index)
-        for computed in project.computed.current.values()
-        for index in range(len(computed.run_ids))
+        for computed, index in project.computed.runs_at(position_of(project))
     )
 
 
 def computed_run(project: ProjectState, run_id: str) -> tuple[KinematicsRun, ComputedSet] | None:
-    found = project.computed.run(run_id)
+    found = project.computed.run(run_id, position_of(project))
     if found is None:
         return None
     computed, index = found
@@ -344,8 +354,14 @@ def computed_run(project: ProjectState, run_id: str) -> tuple[KinematicsRun, Com
 
 
 def _publish(
-    project: ProjectState, inputs: ComputeInputs, key: str, revision: int, result: EngineResult
+    project: ProjectState,
+    inputs: ComputeInputs,
+    key: str,
+    read: tuple[int, tuple[int, int]],
+    result: EngineResult,
 ) -> ComputedSet:
+    """Publishes the result of a compute that read the revision and history position `read`."""
+    revision, position = read
     run_ids = tuple(_run_id(inputs.alignment_id, key, index) for index in range(len(result.runs)))
     trainset_ids = tuple(
         inputs.trainset_ids[run.vehicle_index] if run.vehicle_index < len(inputs.trainset_ids) else None
@@ -359,6 +375,12 @@ def _publish(
         run_ids=run_ids,
         trainset_ids=trainset_ids,
         settings_origin=inputs.settings_origin,
+        position=position,
+        combos=frozenset(
+            (trainset_id, int(direction))
+            for trainset_id in inputs.trainset_ids
+            for direction in inputs.request.directions
+        ),
     )
     project.computed.publish(computed)
     return computed
@@ -375,6 +397,7 @@ async def compute(
     progress is "computing" 0 of 1, as the engines start: a job sends at most one progress per interval, so a
     report just before it would hold it back, and the client would not learn that the engines run."""
     revision = project.revision
+    position = position_of(project)
     inputs = compute_inputs(project, req)
     key = inputs.key()
     result = project.computed.cached(key)
@@ -394,7 +417,7 @@ async def compute(
         check_job()  # a cancel discards the result: nothing is kept or published
         project.computed.keep(key, result)
     report_progress("computing", 1, 1)
-    computed = _publish(project, inputs, key, revision, result)
+    computed = _publish(project, inputs, key, (revision, position), result)
     runs = tuple(computed_summary(project, computed, index) for index in range(len(computed.run_ids)))
     refs = (
         *inputs.refs,
@@ -417,8 +440,9 @@ async def compute(
 
 
 def speeds(project: ProjectState, req: SpeedsGetParams) -> tuple[SpeedsGetResult, dict[str, np.ndarray]]:
-    """`speeds.get`: the alignment's last computed cant design, every tier, as float32 blobs."""
-    computed = project.computed.current.get(req.alignment_id)
+    """`speeds.get`: the cant design of the alignment's compute that the history position serves, every tier,
+    as float32 blobs."""
+    computed = project.computed.current_at(req.alignment_id, position_of(project))
     if computed is None:
         raise ProtocolError(
             ErrorCode.NOT_FOUND,

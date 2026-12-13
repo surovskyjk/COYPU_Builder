@@ -148,20 +148,24 @@ its source unavailable, with the reason
   companions, or a snapshot's recorded bodies.
 - `options` is the JSON of the import options that affect the parse: the kind, the settings a reader reads (all of
   `ImportSettings` but `surface_model`, `height_attribute`, `floors_attribute`, `near_band_m` and
-  `tree_spacing_m`, which describe the data or how it is shown), the project CRS, the SHA-256 of the WKB of the clip
-  polygon the read used (so a moved alignment changes a corridor clip), the attribute scheme, the provider id and
-  PROJ's version. It is compared as canonical JSON (sorted keys, no spaces).
+  `tree_spacing_m`, which describe the data or how it is shown; the DXF reader reads `height_attribute` and leaves
+  the base map's `height_mode`, `flat_height_m` and `hidden_layers` out, T-200), the project CRS, the SHA-256 of
+  the WKB of the clip polygon the read used (so a moved alignment changes a corridor clip), the attribute scheme,
+  the provider id and PROJ's version. It is compared as canonical JSON (sorted keys, no spaces).
 - `codec` is the payload codec's version (`coypu_io_gis/sources/payload_codec.py`).
 - `products` lists the source's parse products in order. Each `blob` names a `blob` row with `dtype` `|u1`, `shape`
   `[<length>]` and the product's bytes, named by its content (`arr:` and the SHA-256 of the bytes), as every array
-  is. `type` is one of `terrain-points`, `terrain-grid`, `terrain-tin`, `imagery-raster` and `context-features`.
+  is. `type` is one of `terrain-points`, `terrain-grid`, `terrain-tin`, `imagery-raster`, `context-features` and
+  `basemap-items` (a DXF base map's layers, lines, points and texts, T-200).
 
 A product is `COYPUPR1` (8 bytes), a flag byte (0 raw, 1 zlib), the raw length (8 bytes, little-endian), then the
 raw form, compressed when the flag says so: a header length (4 bytes, little-endian), the header (msgpack of a
 fixed msgspec Struct that lists each array's dtype and shape), then the arrays, little-endian and C-order, end to
 end. A terrain or imagery product holds whole payloads; context features are held in columns (geometry codes,
 coordinates, parts and polygons with their start offsets, anchors), at most 50 000 features or 64 MiB of arrays in
-one product, so an open can stop between products. The codec never uses pickle, marshal or eval. Decoding refuses a
+one product, so an open can stop between products. Base-map records are held in columns too (type, layer, colour,
+text, numbers, and the vertices with their start offsets), and each is built through its own constructor.
+The codec never uses pickle, marshal or eval. Decoding refuses a
 product before any array is made when: its raw length is over 1 GiB or over what zlib can give from its data; a
 dtype is not the one its field takes, from the fixed set `<f8`, `<i4`, `<i8`, `|u1`, `|b1` (an object dtype is never
 read); a shape has the wrong rank or a negative or non-integer size; or the arrays do not fill the bytes after the

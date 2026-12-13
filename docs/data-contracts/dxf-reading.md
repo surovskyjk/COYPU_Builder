@@ -33,7 +33,9 @@ survey.
 - Clipping: the `clip` option defaults to the corridor buffer the other context sources use; `none` turns it off.
   Entities wholly outside are dropped, and lines are cut at the boundary.
 - Cancellation: the cancel token is checked every 10,000 entities and through the import's deadline.
-- Parse cache: the inspect and the import of one file parse it once, keyed on the file's content.
+- Parse cache: the inspect and the import of one file parse it once, keyed on the file's content. A base map and a
+  survey keep their parse in the project as products (T-181, T-200), keyed by the file's SHA-256, so a reopen of an
+  unchanged file parses nothing.
 - Re-import: the key of an object is its entity handle, and the record index only when a handle is missing. A
   CAD re-export that changes one entity keeps every other key, so the change report and the GUIDs survive.
 

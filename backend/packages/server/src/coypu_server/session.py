@@ -143,9 +143,14 @@ class EngineSources:
 
 @dataclass(frozen=True)
 class ComputedSet:
-    """The last `kinematics.compute` of one alignment (T-170 B2): the engines' result, the revision the
-    compute read, and per run its id and trainset. `key` is the hash of every input. Derived data, never
-    journalled (ADR 0013 §4)."""
+    """One `kinematics.compute` of one alignment (T-170 B2): the engines' result, the revision the compute
+    read, and per run its id and trainset. `key` is the hash of every input. Derived data, never journalled
+    (ADR 0013 §4).
+
+    `position` is the history position the compute read, `(history_cursor, cursor_revision)`, the pair that
+    names a state of the document (T-166 B1). `combos` are the (trainset, direction) pairs the compute was
+    for, and `shown` the indices of the runs that a later compute at the same position has not replaced, None
+    for all of them (T-200)."""
 
     alignment_id: str
     key: str
@@ -154,21 +159,48 @@ class ComputedSet:
     run_ids: tuple[str, ...]
     trainset_ids: tuple[str | None, ...]
     settings_origin: str  # "defaults" or "archive"
+    position: tuple[int, int] = (0, 0)
+    combos: frozenset[tuple[str | None, int]] = frozenset()
+    shown: tuple[int, ...] | None = None
+
+    def indices(self) -> tuple[int, ...]:
+        return tuple(range(len(self.run_ids))) if self.shown is None else self.shown
+
+    def combo(self, index: int) -> tuple[str | None, int]:
+        """The trainset and the direction of the run at `index`."""
+        return self.trainset_ids[index], int(self.result.runs[index].direction)
+
+    def covered(self) -> frozenset[tuple[str | None, int]]:
+        """The (trainset, direction) pairs this compute answers for: those it was for, a vehicle that got no
+        run for its tiers included, and those of its runs."""
+        return self.combos | {self.combo(index) for index in self.indices()}
+
+
+def _rank(order: int, computed: ComputedSet, position: tuple[int, int]) -> tuple[bool, int, int]:
+    """How a compute ranks at `position`: one made there first, then the newest revision it read, then the
+    later one."""
+    return computed.position == position, computed.revision, order
 
 
 # The engine results the session keeps by their input hash, so an undo finds its result again
 COMPUTED_RESULTS = 8
+COMPUTED_SETS = 16  # the computes the session keeps, across history positions; the oldest go first
 
 
 @dataclass
 class ComputedRuns:
     """The computed runs and speeds of one project (T-170 B2, ADR 0013 §4 and §8). `results` holds the
-    engines' results by the hash of their inputs, newest last, at most `COMPUTED_RESULTS`. `current` holds the
-    last compute of each alignment, which `run.list`, `run.get` and `speeds.get` serve. A set is stale once
-    the project's revision is newer than the one it read."""
+    engines' results by the hash of their inputs, newest last, at most `COMPUTED_RESULTS`. `sets` holds the
+    computes, oldest first, at most `COMPUTED_SETS`.
+
+    A compute belongs to the history position it read (T-200). At a position, `run.list` and `run.get` serve,
+    per alignment, trainset and direction, the runs of the newest compute made there for them (none, when its
+    vehicle got no run); where none was made there, those of the compute that read the newest revision, which
+    are stale. `speeds.get` serves the alignment's compute by the same rule. So an undo or a redo serves again
+    the runs computed at the position it reaches."""
 
     results: OrderedDict[str, EngineResult] = field(default_factory=OrderedDict)
-    current: dict[str, ComputedSet] = field(default_factory=dict)
+    sets: list[ComputedSet] = field(default_factory=list)
 
     def cached(self, key: str) -> EngineResult | None:
         result = self.results.get(key)
@@ -183,19 +215,69 @@ class ComputedRuns:
             self.results.popitem(last=False)
 
     def publish(self, computed: ComputedSet) -> bool:
-        """Makes `computed` the alignment's current set, unless the set there read a newer revision. Returns
-        whether it did."""
-        held = self.current.get(computed.alignment_id)
-        if held is not None and held.revision > computed.revision:
+        """Adds `computed`, unless a compute of its alignment at its position read a newer revision. Returns
+        whether it did. It replaces the runs that the earlier computes at its position made for the trainsets
+        and directions it was for (T-200); an earlier compute left with no run goes. Computes at other
+        positions are kept: an undo or a redo serves them again."""
+        same = [
+            held
+            for held in self.sets
+            if held.alignment_id == computed.alignment_id and held.position == computed.position
+        ]
+        if any(held.revision > computed.revision for held in same):
             return False
-        self.current[computed.alignment_id] = computed
+        kept: list[ComputedSet] = []
+        for held in self.sets:
+            if any(held is other for other in same):
+                shown = tuple(index for index in held.indices() if held.combo(index) not in computed.combos)
+                if held.indices() and not shown:
+                    continue
+                held = replace(held, shown=shown)
+            kept.append(held)
+        kept.append(computed)
+        self.sets = kept[-COMPUTED_SETS:]
         return True
 
-    def run(self, run_id: str) -> tuple[ComputedSet, int] | None:
-        """The set that holds the computed run `run_id`, and the run's index in it."""
-        for computed in self.current.values():
-            if run_id in computed.run_ids:
-                return computed, computed.run_ids.index(run_id)
+    @property
+    def current(self) -> dict[str, ComputedSet]:
+        """Per alignment, the compute that read the newest revision, at any position."""
+        newest: dict[str, ComputedSet] = {}
+        for computed in self.sets:
+            held = newest.get(computed.alignment_id)
+            if held is None or computed.revision >= held.revision:
+                newest[computed.alignment_id] = computed
+        return newest
+
+    def current_at(self, alignment_id: str, position: tuple[int, int]) -> ComputedSet | None:
+        """The compute whose speeds `speeds.get` serves for the alignment at `position`."""
+        found = [
+            (_rank(order, computed, position), computed)
+            for order, computed in enumerate(self.sets)
+            if computed.alignment_id == alignment_id
+        ]
+        return max(found, key=lambda pair: pair[0])[1] if found else None
+
+    def runs_at(self, position: tuple[int, int]) -> list[tuple[ComputedSet, int]]:
+        """The computed runs served at `position`, as (compute, index), in compute order."""
+        chosen: dict[tuple[str, str | None, int], tuple[tuple[bool, int, int], int]] = {}
+        for order, computed in enumerate(self.sets):
+            rank = _rank(order, computed, position)
+            for trainset_id, direction in computed.covered():
+                combo = (computed.alignment_id, trainset_id, direction)
+                if combo not in chosen or rank > chosen[combo][0]:
+                    chosen[combo] = (rank, order)
+        return [
+            (computed, index)
+            for order, computed in enumerate(self.sets)
+            for index in computed.indices()
+            if chosen[(computed.alignment_id, *computed.combo(index))][1] == order
+        ]
+
+    def run(self, run_id: str, position: tuple[int, int]) -> tuple[ComputedSet, int] | None:
+        """The compute that holds the run `run_id` served at `position`, and the run's index in it."""
+        for computed, index in self.runs_at(position):
+            if computed.run_ids[index] == run_id:
+                return computed, index
         return None
 
 

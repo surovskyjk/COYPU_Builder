@@ -20,10 +20,11 @@ from websockets.asyncio.client import connect
 from coypu_design.checks import restrict
 from coypu_design.checks import run as run_checks
 from coypu_design.rules import pack_hash
+from coypu_document import coypub
 from coypu_protocol import PROTOCOL_VERSION
 from coypu_protocol.codec import decode_frame, encode_frame
 from coypu_protocol.messages import Envelope, ErrorCode
-from coypu_server import check_view, rule_checks
+from coypu_server import check_view, handlers, rule_checks
 from coypu_server.app import serve
 from coypu_server.commands import SpanChange
 from fixtures.synthetic.project_wire import KRALUPY_COYPU
@@ -297,6 +298,22 @@ async def test_a_note_on_an_issue_survives_a_rerun_and_is_undoable(kralupy_wire)
     await wire.ok("history.undo")
     assert wire.project.issue_notes == {}
     await wire.refused("checks.note", {"issue_id": "not-hex", "text": "x"})
+
+
+async def test_a_failed_method_that_changed_an_issue_note_counts_as_a_change():
+    """T-200 item 2: an issue note is document content that `checks.note` changes in place, so the content
+    snapshot holds a copy of the notes, and a mutating method that is not a command and fails after changing
+    one is recorded as an untracked change. The same failure with nothing changed records nothing."""
+    wire = Wire()
+    await wire.ok("project.new", {"crs": "EPSG:5514"})
+    unchanged = handlers.content_snapshot(wire.session)
+    assert not await handlers.mark_dirty_after_failure(wire.session, "plugin.edit", unchanged, False)
+    assert wire.project.history_cursor == 0
+    before = handlers.content_snapshot(wire.session)
+    issue_id = "0123456789abcdef"
+    wire.project.issue_notes[coypub.issue_note_row_id(issue_id)] = coypub.IssueNote(issue_id, "noted", True)
+    assert await handlers.mark_dirty_after_failure(wire.session, "plugin.edit", before, False)
+    assert wire.project.history_cursor == 1 and wire.project.dirty
 
 
 async def test_notes_and_the_rule_setting_survive_save_and_open(kralupy_wire, tmp_path):

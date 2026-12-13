@@ -453,6 +453,77 @@ async def test_an_undo_and_a_redo_mark_them_stale_too(tmp_path):
     assert (await _stale_flags(wire, alignment_id))[0] == [True, True]
 
 
+# --- T-200 item 3: a compute replaces the earlier computed runs of its trainsets and directions -------------
+
+
+async def _imported_run(wire: Wire, alignment_id: str, tmp_path: Path) -> str:
+    """A short run imported from a CSV onto the alignment: an imported run, which no compute replaces."""
+    path = tmp_path / "imported_run.csv"
+    rows = [
+        "stationM,timeS,speedMs,accelMs2,forceTracKN,forceBrakeKN,forceResKN",
+        "0.0,0.0,10.0,0.0,,,",
+        "100.0,10.0,10.0,0.0,,,",
+        "200.0,20.0,10.0,0.0,,,",
+    ]
+    path.write_bytes(("\n".join(rows) + "\n").encode("utf-8"))
+    imported = await wire.ok("import.kinematics", {"path": str(path), "alignment_id": alignment_id})
+    return imported["runs"][0]["run_id"]
+
+
+async def _listed(wire: Wire) -> tuple[list[str], dict[str, bool]]:
+    """The imported run ids, and each computed run's id with its stale flag."""
+    runs = (await wire.ok("run.list"))["runs"]
+    imported = [run["run_id"] for run in runs if run["origin"] == "imported"]
+    return imported, {run["run_id"]: run["stale"] for run in runs if run["origin"] == "computed"}
+
+
+async def test_a_second_compute_replaces_the_first_and_one_undo_serves_the_first_again(tmp_path):
+    """Acceptance 3: two computes, with an edit between them, leave one set of computed runs; one undo serves
+    the first set again, current, and a redo the second. The imported run stays through all of it."""
+    wire, alignment_id, _ids = await _synthetic_wire(tmp_path)
+    imported = await _imported_run(wire, alignment_id, tmp_path)
+    first = await wire.ok("kinematics.compute", {"alignment_id": alignment_id, "tiers": ["I150"]})
+    first_ids = {run["run_id"]: False for run in first["runs"]}
+    assert await _listed(wire) == ([imported], first_ids)
+    await wire.ok("alignment.update", {"alignment_id": alignment_id, "name": "renamed"})
+    second = await wire.ok("kinematics.compute", {"alignment_id": alignment_id, "tiers": ["I130"]})
+    second_ids = {run["run_id"]: False for run in second["runs"]}
+    assert first_ids.keys().isdisjoint(second_ids)
+    assert await _listed(wire) == ([imported], second_ids)
+    await wire.ok("history.undo")
+    assert await _listed(wire) == ([imported], first_ids)
+    speeds = await wire.ok("speeds.get", {"alignment_id": alignment_id})
+    assert (speeds["tiers"], speeds["stale"]) == (first["tiers"], False)
+    got = await wire.ok("run.get", {"run_id": next(iter(first_ids))})
+    assert (got["stale"], got["revision"]) == (False, first["revision"])
+    await wire.ok("history.redo")
+    assert await _listed(wire) == ([imported], second_ids)
+    await wire.ok("alignment.update", {"alignment_id": alignment_id, "name": "renamed again"})
+    assert await _listed(wire) == ([imported], dict.fromkeys(second_ids, True))
+
+
+async def test_a_compute_replaces_only_its_own_trainsets_runs_at_one_history_position(tmp_path):
+    """The runs of a trainset that a compute was not for stay; the runs of the trainset it was for are
+    replaced, whatever their tier."""
+    wire, alignment_id, (a, b) = await _synthetic_wire(tmp_path)
+
+    async def compute(trainset_id: str, tier: str) -> set[str]:
+        params = {"alignment_id": alignment_id, "vehicle_ids": [trainset_id], "tiers": [tier]}
+        return {run["run_id"] for run in (await wire.ok("kinematics.compute", params))["runs"]}
+
+    a_150 = await compute(a, "I150")
+    b_130 = await compute(b, "I130")
+    assert set((await _listed(wire))[1]) == a_150 | b_130
+    a_130 = await compute(a, "I130")
+    listed = (await _listed(wire))[1]
+    assert set(listed) == b_130 | a_130 and not any(listed.values())
+    summaries = {run["run_id"]: run for run in (await wire.ok("run.list"))["runs"]}
+    assert sorted((summaries[i]["trainset_id"], summaries[i]["direction"]) for i in a_130) == sorted(
+        [(a, 1), (a, -1)]
+    )
+    assert len(wire.project.computed.sets) == 2  # the first compute had no run left, so it went
+
+
 def _result(*, converged: bool) -> EngineResult:
     stations = np.array([0.0, 10.0])
     tiers = tuple(
@@ -488,9 +559,9 @@ def test_an_unconverged_tier_has_a_keyed_warning_that_names_it_and_its_iteration
 async def test_speeds_get_carries_the_unconverged_warning_beside_the_tiers(tmp_path):
     wire, alignment_id, _ids = await _synthetic_wire(tmp_path)
     project = wire.project
-    project.computed.current[alignment_id] = ComputedSet(
-        alignment_id, "k", project.revision, _result(converged=False), (), (), "defaults"
-    )
+    position = computed_runs.position_of(project)
+    computed = ComputedSet(alignment_id, "k", project.revision, _result(converged=False), (), (), "defaults")
+    assert project.computed.publish(replace(computed, position=position))
     got = await wire.ok("speeds.get", {"alignment_id": alignment_id})
     assert [tier["converged"] for tier in got["tiers"]] == [True, True, True, False]
     assert [ref["key"] for ref in got["warning_refs"]] == ["speeds.unconverged"]

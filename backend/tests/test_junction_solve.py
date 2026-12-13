@@ -29,6 +29,7 @@ from coypu_kernel.geometry.clothoid import Clothoid
 from coypu_kernel.geometry.horizontal import HorizontalAlignment
 from coypu_kernel.geometry.line import Line
 from coypu_kernel.lrs import project_xy
+from timing_budget import assert_within_budget, measuring
 
 THETA = 0.3
 X0, Y0 = 1000.0, 2000.0
@@ -647,14 +648,14 @@ def test_a_kralupy_turnout_on_a_vertical_curve_is_warned(kralupy_design):
     ]
 
 
-def median_ms(run, count: int = 50) -> float:
+def times_ms(run, count: int = 50) -> list[float]:
     run()
     times = []
     for _ in range(count):
         start = time.perf_counter()
         run()
         times.append((time.perf_counter() - start) * 1000.0)
-    return statistics.median(times)
+    return times
 
 
 def test_solving_with_components_on_kralupy_meets_the_budget(kralupy_design):
@@ -687,7 +688,9 @@ def test_solving_with_components_on_kralupy_meets_the_budget(kralupy_design):
             ),
         ),
     }
-    measured = {name: median_ms(run) for name, (_, run) in budgets.items()}
-    print("junction solve medians (ms):", {name: round(value, 2) for name, value in measured.items()})
+    with measuring():
+        measured = {name: times_ms(run) for name, (_, run) in budgets.items()}
+    medians = {name: round(statistics.median(times), 2) for name, times in measured.items()}
+    print("junction solve medians (ms):", medians)
     for name, (budget, _) in budgets.items():
-        assert measured[name] <= budget, (name, measured[name])
+        assert_within_budget(measured[name], budget, f"{name} solve", inclusive=True)

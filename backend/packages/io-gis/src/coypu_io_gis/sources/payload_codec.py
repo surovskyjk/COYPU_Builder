@@ -10,7 +10,8 @@ where `data` is the raw form, compressed with zlib when the flag `ZLIB` is set. 
 
 The header lists each array by its dtype and shape. The arrays are little-endian, C-order bytes, laid end to
 end in the header's order. A product holds payloads of one type: the terrain and imagery payloads one entry
-each, and the context features in columns, so a source of many features is a few products.
+each, and the context features and the base-map records (T-200) in columns, so a source of many features is a
+few products.
 
 Decoding checks, before anything is allocated: the raw length against what zlib can give from the data and
 against `MAX_RAW_BYTES`; each dtype against the one its field takes, from a fixed set; each shape's rank and
@@ -32,6 +33,7 @@ import numpy as np
 from coypu_document import codec as document_codec
 from coypu_kernel.imagery import ImageryRaster
 from coypu_kernel.terrain import TerrainGrid, TerrainPoints, TerrainTin
+from coypu_model.basemap import BaseMapLayer, BaseMapPoint, BaseMapPolyline, BaseMapText
 from coypu_model.context import MAX_ATTRIBUTES, ContextFeature, GeometryType
 
 CODEC = 1
@@ -56,6 +58,7 @@ TERRAIN_GRID = "terrain-grid"
 TERRAIN_TIN = "terrain-tin"
 IMAGERY_RASTER = "imagery-raster"
 CONTEXT_FEATURES = "context-features"
+BASEMAP_ITEMS = "basemap-items"
 
 
 class ProductRefused(ValueError):
@@ -88,7 +91,22 @@ class _Features(msgspec.Struct, tag_field="layout", tag="features", frozen=True)
     arrays: list[_Array]
 
 
-_Header = _Objects | _Features
+class _BaseMap(msgspec.Struct, tag_field="layout", tag="basemap", frozen=True):
+    """Base-map records in columns (T-200): per record its key, its type (`_BASEMAP_TYPES`), its layer (a
+    layer record's own name), its colour, its text (a point's label or a text's string, else None) and its
+    numbers (a text's height and rotation, else none), and two arrays for all of them: the vertices, (n, 3),
+    and where each record's vertices start."""
+
+    keys: list[str]
+    types: list[int]
+    layers: list[str]
+    colours: list[list[int]]
+    texts: list[str | None]
+    numbers: list[list[float]]
+    arrays: list[_Array]
+
+
+_Header = _Objects | _Features | _BaseMap
 _DECODER = msgspec.msgpack.Decoder(_Header)
 
 
@@ -133,7 +151,11 @@ _FEATURE_ARRAYS = (
 )
 _GEOMETRIES = (GeometryType.POINT, GeometryType.LINE, GeometryType.POLYGON)
 _GEOMETRY_CODE = {geometry: code for code, geometry in enumerate(_GEOMETRIES)}
-PRODUCT_TYPES = frozenset({*_LAYOUTS, CONTEXT_FEATURES})
+_BASEMAP_ARRAYS = (_Field("vertices", "<f8", 2), _Field("vertex_starts", "<i8", 1))
+_BASEMAP_TYPES = (BaseMapLayer, BaseMapPolyline, BaseMapPoint, BaseMapText)
+_BASEMAP_CODE = {cls: code for code, cls in enumerate(_BASEMAP_TYPES)}
+_COLUMNS = frozenset({CONTEXT_FEATURES, BASEMAP_ITEMS})
+PRODUCT_TYPES = frozenset({*_LAYOUTS, *_COLUMNS})
 
 
 def payload_type(payload: object) -> str | None:
@@ -143,6 +165,8 @@ def payload_type(payload: object) -> str | None:
             return name
     if type(payload) is ContextFeature:
         return CONTEXT_FEATURES
+    if type(payload) in _BASEMAP_CODE:
+        return BASEMAP_ITEMS
     return None
 
 
@@ -216,12 +240,59 @@ def _features_raw(items: Sequence[tuple[str, object]]) -> tuple[_Features, list[
     return header, chunks
 
 
+def _basemap_vertices(payload: object) -> np.ndarray:
+    if isinstance(payload, BaseMapPolyline):
+        return payload.points
+    if isinstance(payload, BaseMapPoint):
+        return payload.point.reshape(1, 3)
+    if isinstance(payload, BaseMapText):
+        return payload.anchor.reshape(1, 3)
+    return np.zeros((0, 3), dtype=np.float64)
+
+
+def _basemap_raw(items: Sequence[tuple[str, object]]) -> tuple[_BaseMap, list[bytes]]:
+    texts: list[str | None] = []
+    numbers: list[list[float]] = []
+    for _key, payload in items:
+        if isinstance(payload, BaseMapText):
+            texts.append(payload.text)
+            numbers.append([float(payload.height_m), float(payload.rotation_deg)])
+        else:
+            texts.append(payload.label if isinstance(payload, BaseMapPoint) else None)
+            numbers.append([])
+    vertices = [_basemap_vertices(payload) for _key, payload in items]
+    columns = {
+        "vertices": np.concatenate(vertices).reshape(-1, 3),
+        "vertex_starts": _starts([len(part) for part in vertices]),
+    }
+    specs: list[_Array] = []
+    chunks: list[bytes] = []
+    for field in _BASEMAP_ARRAYS:
+        spec, data = _array_bytes(columns[field.name], field)
+        specs.append(spec)
+        chunks.append(data)
+    header = _BaseMap(
+        keys=[key for key, _payload in items],
+        types=[_BASEMAP_CODE[type(payload)] for _key, payload in items],
+        layers=[
+            payload.name if isinstance(payload, BaseMapLayer) else payload.layer for _key, payload in items
+        ],
+        colours=[list(payload.colour) for _key, payload in items],
+        texts=texts,
+        numbers=numbers,
+        arrays=specs,
+    )
+    return header, chunks
+
+
 def encode_product(kind: str, items: Sequence[tuple[str, object]], level: int = LEVEL) -> bytes:
     """One product of payloads of type `kind`, each with its object key. `level` 0 stores it uncompressed.
     Raises `TypeError` or `ValueError` for a payload the codec cannot keep (an attribute value of another
     type, an integer msgpack cannot hold)."""
     if kind == CONTEXT_FEATURES:
         header, chunks = _features_raw(items)
+    elif kind == BASEMAP_ITEMS:
+        header, chunks = _basemap_raw(items)
     elif kind in _LAYOUTS:
         header, chunks = _objects_raw(kind, items)
     else:
@@ -237,6 +308,8 @@ def _nbytes(payload: object, kind: str) -> int:
     if kind == CONTEXT_FEATURES:
         feature: ContextFeature = payload  # type: ignore[assignment]
         return int(feature.coords.nbytes + feature.parts.nbytes + feature.polygons.nbytes) + 64
+    if kind == BASEMAP_ITEMS:
+        return int(_basemap_vertices(payload).nbytes) + 64
     return sum(
         int(value.nbytes)
         for field in _LAYOUTS[kind].arrays
@@ -246,8 +319,8 @@ def _nbytes(payload: object, kind: str) -> int:
 
 def batches(items: Sequence[tuple[str, object]]) -> Iterator[tuple[str, list[tuple[str, object]]]]:
     """The payloads grouped into products, in order: consecutive payloads of one type, closed at
-    `BATCH_RAW_BYTES` of arrays (or `BATCH_FEATURES` features). Raises `ValueError` for a payload type the
-    codec does not keep."""
+    `BATCH_RAW_BYTES` of arrays (or `BATCH_FEATURES` features or base-map records). Raises `ValueError` for a
+    payload type the codec does not keep."""
     current: list[tuple[str, object]] = []
     kind: str | None = None
     size = 0
@@ -255,7 +328,7 @@ def batches(items: Sequence[tuple[str, object]]) -> Iterator[tuple[str, list[tup
         found = payload_type(payload)
         if found is None:
             raise ValueError(f"a payload of type {type(payload).__name__} is not kept")
-        full = size >= BATCH_RAW_BYTES or (found == CONTEXT_FEATURES and len(current) >= BATCH_FEATURES)
+        full = size >= BATCH_RAW_BYTES or (found in _COLUMNS and len(current) >= BATCH_FEATURES)
         if current and (found != kind or full):
             yield kind, current  # type: ignore[misc]
             current, size = [], 0
@@ -356,6 +429,10 @@ def decode_product(data: bytes, kind: str) -> list[tuple[str, object]]:
             if kind != CONTEXT_FEATURES:
                 raise ProductRefused("the product holds another type than its record states")
             return _decode_features(header, raw, start, available)
+        if isinstance(header, _BaseMap):
+            if kind != BASEMAP_ITEMS:
+                raise ProductRefused("the product holds another type than its record states")
+            return _decode_basemap(header, raw, start, available)
         if header.type != kind or kind not in _LAYOUTS:
             raise ProductRefused("the product holds another type than its record states")
         return _decode_objects(header, raw, start, available)
@@ -503,3 +580,43 @@ def _feature(key, geometry, coords, parts, polygons, attributes, anchor, subclas
         subclass=subclass,
     )
     return feature
+
+
+def _decode_basemap(header: _BaseMap, raw: bytes, start: int, available: int) -> list[tuple[str, object]]:
+    """The base-map records of a product, each built through its own constructor, so its own checks run: the
+    colour, the shape of its vertices, the length of its text, a text's height and rotation."""
+    count = len(header.keys)
+    lists = (header.types, header.layers, header.colours, header.texts, header.numbers)
+    if any(len(column) != count for column in lists):
+        raise ProductRefused("the product's lists do not have one entry per payload")
+    (offsets,) = _laid_out([(header.arrays, _BASEMAP_ARRAYS)], start, available)
+    vertices, starts = (
+        _array(raw, offset, spec) for spec, offset in zip(header.arrays, offsets, strict=True)
+    )
+    if vertices.shape[1:] != (3,):
+        raise ProductRefused("the product's columns do not have one entry per payload")
+    _check_starts(starts, len(vertices), count)
+    at = starts.tolist()
+    payloads: list[tuple[str, object]] = []
+    for index, key in enumerate(header.keys):
+        code, layer, text, numbers = (
+            header.types[index],
+            header.layers[index],
+            header.texts[index],
+            header.numbers[index],
+        )
+        colour = tuple(header.colours[index])
+        part = vertices[at[index] : at[index + 1]]
+        single = len(part) == 1
+        if code == 0 and not len(part) and text is None and not numbers:
+            payload: object = BaseMapLayer(layer, colour)  # type: ignore[arg-type]
+        elif code == 1 and text is None and not numbers:
+            payload = BaseMapPolyline(layer, colour, part)  # type: ignore[arg-type]
+        elif code == 2 and single and not numbers:
+            payload = BaseMapPoint(layer, colour, part[0], text)  # type: ignore[arg-type]
+        elif code == 3 and single and isinstance(text, str) and len(numbers) == 2:
+            payload = BaseMapText(layer, colour, part[0], text, numbers[0], numbers[1])  # type: ignore[arg-type]
+        else:
+            raise ProductRefused("a payload of the product is not valid")
+        payloads.append((key, payload))
+    return payloads

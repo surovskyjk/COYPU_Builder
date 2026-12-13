@@ -384,6 +384,8 @@ def run(
     group_open = _OPEN_GROUP.get()
     if group_open is not None:
         group_open.add(cmd.name, params, frozenset(keys), session, project, snapshot, None)
+        group_open.spans.extend(spans)
+        group_open.corridor_spans.extend(corridor_spans)
         return _with_live_checks(project, cmd, result, spans, keys)
     plan = make_plan(
         project,
@@ -394,18 +396,31 @@ def run(
         document=snapshot(project),
     )
     record(session, project, plan)
-    if project.revision == plan.revision:  # the commit wrote an entry
-        if "revision" in result:
-            result["revision"] = project.revision  # the reply names the revision the commit made
-        if spans and session.pending_change is not None:
-            session.pending_change = replace(session.pending_change, spans=spans)
-        # the next corridor build of a design reuses what lies outside them (T-179), and rebuilds the ranges
-        # of the structures the command placed, changed or moved (T-195)
-        for span in (*spans, *corridor_spans):
-            build = project.corridors.get(span.alignment_id)
-            if build is not None:
-                build.spans.append(span)
+    if project.revision == plan.revision and "revision" in result:  # the commit wrote an entry
+        result["revision"] = project.revision  # the reply names the revision the commit made
+    _committed_spans(session, project, plan, spans, corridor_spans)
     return _with_live_checks(project, cmd, result, spans, keys)
+
+
+def _committed_spans(
+    session: Session,
+    project: ProjectState,
+    plan: Plan,
+    spans: tuple[SpanChange, ...],
+    corridor_spans: tuple[SpanChange, ...] = (),
+) -> None:
+    """After the commit of `plan`, a single command's or a whole group's (T-200): when it wrote an entry, its
+    changed spans go into `document.changed`, and into the corridor builds of their designs, whose next build
+    reuses what lies outside them (T-179); the ranges of the structures it placed, changed or moved go into
+    those builds too, so they are rebuilt (T-195)."""
+    if project.revision != plan.revision:
+        return
+    if spans and session.pending_change is not None:
+        session.pending_change = replace(session.pending_change, spans=spans)
+    for span in (*spans, *corridor_spans):
+        build = project.corridors.get(span.alignment_id)
+        if build is not None:
+            build.spans.append(span)
 
 
 def _with_live_checks(
@@ -424,12 +439,15 @@ def _with_live_checks(
 
 @dataclass
 class _Group:
-    """The commands of one `group` block: their groups and their names, recorded as one entry when it ends."""
+    """The commands of one `group` block: their groups, their names and the spans of their design edits,
+    recorded as one entry when it ends."""
 
     label: str
     names: list[str] = field(default_factory=list)
     params: list[str] = field(default_factory=list)
     keys: set[RowKey] = field(default_factory=set)
+    spans: list[SpanChange] = field(default_factory=list)
+    corridor_spans: list[SpanChange] = field(default_factory=list)
     session: Session | None = None
     project: ProjectState | None = None
     snapshot: Snapshot | None = None
@@ -497,6 +515,13 @@ async def group(label: str) -> AsyncIterator[None]:
         await record_offloaded(open_group.session, open_group.project, plan, open_group.offload)
     else:
         record(open_group.session, open_group.project, plan)
+    _committed_spans(
+        open_group.session,
+        open_group.project,
+        plan,
+        tuple(open_group.spans),
+        tuple(open_group.corridor_spans),
+    )
 
 
 def untracked_plan(project: ProjectState, method: str, snapshot: Snapshot) -> UntrackedPlan:

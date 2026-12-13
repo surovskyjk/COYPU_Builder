@@ -39,7 +39,7 @@ from coypu_kernel.crs import BasePoint
 from coypu_kernel.modes import Mode
 from coypu_protocol.codec import decode_frame
 from coypu_protocol.messages import ErrorCode
-from coypu_server import handlers
+from coypu_server import commands, handlers
 from coypu_server.app import serve
 from coypu_server.session import TerrainCache
 from fixtures.synthetic.project_wire import FIXTURES
@@ -658,6 +658,35 @@ async def test_a_build_after_a_pi_drag_recomputes_only_the_sections_in_its_span(
         assert rebuilt["volumes"][name] == pytest.approx(full["volumes"][name], rel=1e-9, abs=1e-9)
     again = await wire.ok("corridor.build", build)
     assert again["recomputed"] == 0  # nothing moved since
+
+
+async def test_a_group_of_two_design_edits_appends_both_spans_to_the_corridor_build(monkeypatch, tmp_path):
+    """T-200 item 1: the edits of a `group` block commit as one entry when the block ends, and their spans go
+    to the design's corridor build then, through the path a single commit takes, so the next build recomputes
+    the sections in both spans."""
+    use_ground(monkeypatch, flat)
+    ref = user_section(monkeypatch, tmp_path, FLAT, "flat.yaml")
+    wire = Wire()
+    await wire.ok("project.new", {"crs": "EPSG:5514"})
+    design_id = (await wire.ok("design.create", _create_params(long_design())))["design_id"]
+    info = {a["alignment_id"]: a for a in (await wire.ok("project.get"))["alignments"]}[design_id]
+    region = {"station_from": info["station_start"], "station_to": info["station_end"], "section_ref": ref}
+    await wire.ok("section.assign", {"design_id": design_id, "regions": [region]})
+    build = {"design_id": design_id, "spacing_m": 5.0}
+    await wire.ok("corridor.build", build)
+    entries = len(_journal(wire))
+    replies = []
+    async with commands.group("two drags"):
+        for index, offset in ((4, 20.0), (14, 30.0)):
+            edit = {"kind": "move_pi", "index": index, "e": 500.0 * index, "n": offset}
+            replies.append(await wire.ok("design.edit", {"design_id": design_id, "edit": edit}))
+        assert wire.project.corridors[design_id].spans == []  # nothing is committed inside the block
+    assert len(_journal(wire)) == entries + 1
+    got = [(span.after, span.delta) for span in wire.project.corridors[design_id].spans]
+    want = [((r["span"]["after_start"], r["span"]["after_end"]), r["span"]["delta"]) for r in replies]
+    assert got == want and len(got) == 2
+    assert wire.session.pending_change is not None
+    assert [(span.after, span.delta) for span in wire.session.pending_change.spans] == want
 
 
 async def test_corridor_surface_mesh_is_tile_local_float32_in_godot_axes_wound_clockwise(

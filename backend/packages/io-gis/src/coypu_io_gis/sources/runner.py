@@ -1219,14 +1219,16 @@ PRODUCTS_MAX_BYTES = 2 * 1024**3
 PRODUCT_MAX_BYTES = 512 * 1024 * 1024
 """One product's bytes, well under SQLite's blob limit; a larger single payload keeps no products."""
 UNREAD_SETTINGS = ("surface_model", "height_attribute", "floors_attribute", "near_band_m", "tree_spacing_m")
-"""The settings no reader reads: they describe the data or how it is shown, so a change of one keeps the
-parse. Every other setting, a new one included, is part of the options."""
+"""The settings a reader does not read: they describe the data or how it is shown, so a change of one keeps
+the parse. Every other setting, a new one included, is part of the options. A reader that reads one of them,
+or leaves others unread, declares its own `UNREAD_SETTINGS` (the DXF reader, T-200)."""
 _PRODUCT_TYPES: dict[SourceKind, frozenset[str]] = {
     SourceKind.TERRAIN: frozenset(
         {payload_codec.TERRAIN_POINTS, payload_codec.TERRAIN_GRID, payload_codec.TERRAIN_TIN}
     ),
     SourceKind.IMAGERY: frozenset({payload_codec.IMAGERY_RASTER}),
     **{kind: frozenset({payload_codec.CONTEXT_FEATURES}) for kind in CONTEXT_KINDS},
+    SourceKind.BASEMAP: frozenset({payload_codec.BASEMAP_ITEMS}),
 }
 
 NO_READING = "the project file keeps no stored reading of it"
@@ -1258,6 +1260,12 @@ def _crs_key(crs: ProjectCRS) -> str:
     return f"EPSG:{crs.epsg}" if crs.epsg is not None else crs.crs.to_wkt()
 
 
+def unread_settings(reader: SourceReader) -> tuple[str, ...]:
+    """The settings `reader` does not read: its own `UNREAD_SETTINGS`, else the runner's."""
+    unread = getattr(reader, "UNREAD_SETTINGS", UNREAD_SETTINGS)
+    return tuple(unread) if isinstance(unread, tuple) else UNREAD_SETTINGS
+
+
 def reading_options(
     kind: SourceKind,
     settings: ImportSettings,
@@ -1265,14 +1273,15 @@ def reading_options(
     polygon: object | None,
     scheme: str | None,
     provider_id: str | None,
+    unread: Sequence[str] = UNREAD_SETTINGS,
 ) -> dict[str, Any]:
-    """The import options that affect a parse, as JSON: the kind, the settings a reader reads, the project's
-    coordinate system, the clip as the read used it (its polygon's WKB digest, so a moved alignment changes a
-    corridor clip), the attribute scheme, the provider and PROJ's version."""
+    """The import options that affect a parse, as JSON: the kind, the settings a reader reads (all but
+    `unread`), the project's coordinate system, the clip as the read used it (its polygon's WKB digest, so a
+    moved alignment changes a corridor clip), the attribute scheme, the provider and PROJ's version."""
     import pyproj
 
     encoded, _no_arrays = document_codec.encode(settings)
-    for name in UNREAD_SETTINGS:
+    for name in unread:
         encoded.pop(name, None)
     clip = None
     if polygon is not None:
@@ -1332,7 +1341,9 @@ def make_reading(
         "reader": reader.format_id,
         "reading_version": version,
         "files": list(files),
-        "options": reading_options(kind, settings, project_crs, polygon, scheme, provider_id),
+        "options": reading_options(
+            kind, settings, project_crs, polygon, scheme, provider_id, unread_settings(reader)
+        ),
         "codec": payload_codec.CODEC,
         "products": entries,
     }
@@ -1380,8 +1391,8 @@ def stored_payloads(
     The reading must match the current reader, its reading version, the stored files' SHA-256, the options
     and the codec. Each product must be held, be the content its id names, and pass the codec's checks; the
     products must hold each of the source's objects once, and no other. `token` is checked between products,
-    and a cancel raises `Cancelled`. A source without a reading whose reader or kind keeps none (a base map,
-    T-183) gives no reason: it is read again as before T-181."""
+    and a cancel raises `Cancelled`. A source without a reading whose reader or kind keeps none (a plugin's
+    reader) gives no reason: it is read again as before T-181."""
     if reading is None:
         try:
             reader = reader_for(Path(dataset.name), format_id=dataset.format_id)
@@ -1415,7 +1426,13 @@ def stored_payloads(
     polygon = clip_polygon(dataset.settings.clip, alignments)
     provider_id = None if provider is None else provider.provider_id
     options = reading_options(
-        dataset.kind, dataset.settings, project_crs, polygon, _scheme_of(reader, provider), provider_id
+        dataset.kind,
+        dataset.settings,
+        project_crs,
+        polygon,
+        _scheme_of(reader, provider),
+        provider_id,
+        unread_settings(reader),
     )
     if _canonical(record.get("options")) != _canonical(options):
         return None, OPTIONS_CHANGED

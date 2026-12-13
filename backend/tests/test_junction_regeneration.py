@@ -15,6 +15,7 @@ from __future__ import annotations
 import math
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -290,13 +291,13 @@ WALL = "retaining_wall_l"
 SHORT_TURNOUT = "heavy_rail_turnout_r300_1in9"
 
 
-def _raw_replies(monkeypatch, method: str) -> list[dict]:
-    """The replies of `method` as its executor returns them, before `commands.run` takes its keys out."""
+def _raw_replies(monkeypatch, *methods: str) -> list[dict]:
+    """The replies of `methods` as their executors return them, before `commands.run` takes its keys out."""
     replies: list[dict] = []
     run = commands.run
 
     def recording(session, project, cmd, req, raw, snapshot):
-        if cmd.name == method:
+        if cmd.name in methods:
             execute = cmd.execute
 
             def recorded(session_, project_, req_):
@@ -381,3 +382,37 @@ async def test_a_family_change_that_shortens_a_leg_carries_the_wall_on_it_throug
     assert corridor == [(leg_id, (s_from, s_to))]
     await ok(session, "history.undo")
     assert await save_dump(session, path) == before
+
+
+async def test_a_group_of_a_junction_change_and_a_design_edit_appends_their_spans_and_ranges_at_its_end(
+    tmp_path, monkeypatch
+):
+    """Integration 8 with T-200: inside a `group` block a junction command and a design command commit as one
+    entry when the block ends, and then their spans go into `document.changed` and, with the ranges of the
+    structures they moved, into the corridor builds of their designs, as one commit of either would."""
+    session, design = await kralupy(tmp_path / "k.coypub")
+    placed = await place(session, TURNOUT, design, STRAIGHT_STATION)
+    leg_id = placed["legs"]["diverging"]
+    end = station_end(session, leg_id)
+    await ok(
+        session,
+        "structure.place",
+        {"alignment_id": leg_id, "s_from": end - 12.0, "s_to": end - 2.0, "family": WALL},
+    )
+    project = _project(session)
+    builds = {design_id: SimpleNamespace(spans=[]) for design_id in (design, leg_id)}
+    project.corridors.update(builds)
+    cursor = await _history(session)
+    raw = _raw_replies(monkeypatch, "junction.set", "design.edit")
+    async with commands.group("a junction and an edit"):
+        await ok(session, "junction.set", {"id": placed["junction_id"], "family": SHORT_TURNOUT})
+        await ok(session, "design.edit", _move_upstream(session, design, MOVE_M))
+        assert all(build.spans == [] for build in builds.values())  # nothing is committed inside the block
+    assert await _history(session) == cursor + 1
+    spans = [span for reply in raw for span in reply[commands.SPANS_KEY]]
+    ranges = [span for reply in raw for span in reply.get(commands.CORRIDOR_SPANS_KEY, ())]
+    assert [span.alignment_id for span in ranges] == [leg_id]  # the wall the family change moved
+    assert {span.alignment_id for span in spans} >= {design, leg_id}
+    assert session.pending_change is not None and list(session.pending_change.spans) == spans
+    for design_id, build in builds.items():
+        assert build.spans == [span for span in (*spans, *ranges) if span.alignment_id == design_id]

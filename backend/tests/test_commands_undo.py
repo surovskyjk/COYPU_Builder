@@ -211,7 +211,10 @@ async def test_history_list_shows_each_entry_with_its_label_and_applied_state(se
 # ----------------------------------------------------------
 
 
-@pytest.mark.parametrize("seed", [1, 2, 3])
+# seed 1 runs by default; the others take minutes each and run with -m slow (T-200)
+@pytest.mark.parametrize(
+    "seed", [1, pytest.param(2, marks=pytest.mark.slow), pytest.param(3, marks=pytest.mark.slow)]
+)
 async def test_500_random_commands_undos_and_redos_track_a_replay_model(server_url, edit_file, seed):
     path, ids = edit_file
     rng = random.Random(seed)

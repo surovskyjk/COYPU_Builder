@@ -40,6 +40,7 @@ from fixtures.synthetic.junctions import (
 )
 from fixtures.synthetic.placement import call, dump, kralupy, ok, refused
 from fixtures.synthetic.project_wire import KRALUPY_COYPU, Client
+from timing_budget import assert_within_budget, measuring
 
 TURNOUT = "heavy_rail_turnout_r500_1in12"
 SCISSORS = "heavy_rail_scissors_r300_1in9"
@@ -332,14 +333,15 @@ async def _preview_ms(session: Session, family: str, placement: dict, first_seq:
 
 async def test_the_ghost_budget_in_process(tmp_path):
     session, design, parallel = await kralupy_tracks(tmp_path / "k.coypub")
-    turnout = await _preview_ms(session, TURNOUT, {"main": design, "station": STRAIGHT_STATION}, 1000)
-    scissors = await _preview_ms(
-        session, SCISSORS, {"main": design, "station": STRAIGHT_STATION, "second": parallel}, 2000
-    )
+    with measuring():
+        turnout = await _preview_ms(session, TURNOUT, {"main": design, "station": STRAIGHT_STATION}, 1000)
+        scissors = await _preview_ms(
+            session, SCISSORS, {"main": design, "station": STRAIGHT_STATION, "second": parallel}, 2000
+        )
     print(f"turnout preview: median {statistics.median(turnout):.2f} ms")
     print(f"scissors preview: median {statistics.median(scissors):.2f} ms")
-    assert statistics.median(turnout) <= TURNOUT_PREVIEW_MS
-    assert statistics.median(scissors) <= SCISSORS_PREVIEW_MS
+    assert_within_budget(turnout, TURNOUT_PREVIEW_MS, "turnout preview", inclusive=True)
+    assert_within_budget(scissors, SCISSORS_PREVIEW_MS, "scissors preview", inclusive=True)
 
 
 async def test_a_preview_gives_points_per_metre_and_its_refusal(tmp_path):

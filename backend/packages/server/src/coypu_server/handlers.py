@@ -1102,7 +1102,14 @@ def content_snapshot(session: Session) -> tuple | None:
     `source.update` and `alignment.update` are the exception (T-157): they change an entry in place, so the
     snapshot cannot see them. Both check every field before the first assignment, so a refused call changes
     nothing and needs no dirty check after it. See `mark_dirty_after_failure`.
-    The last item is the document's revision, which a committed command raises."""
+    The last item is the document's revision, which a committed command raises.
+
+    Its one user is `mark_dirty_after_failure`. A failed command is judged by the revision alone; the
+    contents are compared for a mutating method that is neither a command nor in `UNMARKED_METHODS`. The
+    issue notes are document changes (ADR 0021 §3) kept in a dict that `checks.note` changes in place, so the
+    snapshot holds a copy of it (T-200). The rules setting (`project.rules`) is left out: a rule pack's text
+    is a definition, held above by its hash, and the setting that names the active packs is replaced only by
+    the commands `rules.import` and `rules.set_active`, whose change the revision shows."""
     project = session.project
     if project is None:
         return None
@@ -1112,6 +1119,7 @@ def content_snapshot(session: Session) -> tuple | None:
         dict(project.trainsets),
         dict(project.design),
         dict(project.definitions),
+        dict(project.issue_notes),
         project.stops,
         dict(project.sources),
         project.crs,

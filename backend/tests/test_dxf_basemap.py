@@ -196,22 +196,40 @@ async def test_basemap_get_returns_tiles_whose_segments_index_their_vertices(tmp
     assert len(blobs["text_xyz"]) == 1 and blobs["text_height"].dtype == np.float32
 
 
+async def _roads_hidden(wire: Wire, source_id: str) -> tuple[tuple[str, ...], list[bool], list[int]]:
+    """The source's hidden layers, the `hidden` flag `basemap.get` gives the ROADS layer, and the layer
+    index of each segment it serves, which the client hides by."""
+    reply, blobs, _events = await wire.call("basemap.get", {"source_id": source_id})
+    assert reply.type == "res", reply.error
+    flags = [layer["hidden"] for layer in reply.result["layers"] if layer["name"] == "ROADS"]
+    settings = wire.project.sources[source_id].dataset.settings
+    return settings.hidden_layers, flags, sorted(set(blobs["segment_layer"].tolist()))
+
+
 async def test_source_update_hides_a_layer_and_undo_shows_it_again(tmp_path):
+    """T-183, checked again by T-200 item 4: the hide is a command, so an undo brings the shown layer back and
+    a redo hides it again, while the drawing's records stay as they were."""
     wire = Wire()
     await wire.ok("project.new", {"crs": UTM})
+    wire.project.base_point = BASE
     path = tmp_path / "toggle.dxf"
     write_drawing(path, [((1010.0, 2010.0, 0.0), (1020.0, 2010.0, 0.0))])
-    outcome = drawing(path)
-    wire.project.sources[outcome.dataset.id] = SourceEntry(
-        outcome.dataset, outcome.payloads, outcome.warnings, None, outcome.resolution_m
-    )
-    source_id = outcome.dataset.id
+    params = {"path": str(path), "kind": "basemap", "format_id": "dxf", "settings": {"horizontal_crs": UTM}}
+    source_id = (await wire.ok("import.run", params))["source_id"]
+    payloads = dict(wire.project.sources[source_id].payloads)
+    shown = await _roads_hidden(wire, source_id)
+    assert shown[:2] == ((), [False])
     hidden = await wire.ok("source.update", {"source_id": source_id, "hidden_layers": ["ROADS"]})
     assert hidden["hidden_layers"] == ["ROADS"]
     assert [layer["hidden"] for layer in hidden["layers"] if layer["name"] == "ROADS"] == [True]
-    shown = await wire.ok("source.update", {"source_id": source_id, "hidden_layers": []})
-    assert shown["hidden_layers"] == []
-    assert wire.project.sources[source_id].dataset.settings.hidden_layers == ()
+    assert await _roads_hidden(wire, source_id) == (("ROADS",), [True], shown[2])
+    await wire.ok("history.undo")
+    assert await _roads_hidden(wire, source_id) == shown
+    assert wire.project.sources[source_id].payloads.keys() == payloads.keys()
+    await wire.ok("history.redo")
+    assert await _roads_hidden(wire, source_id) == (("ROADS",), [True], shown[2])
+    await wire.ok("source.update", {"source_id": source_id, "hidden_layers": []})
+    assert await _roads_hidden(wire, source_id) == shown
 
 
 def test_hidden_layers_are_part_of_the_saved_settings_and_come_back_on_read():

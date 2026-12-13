@@ -19,6 +19,7 @@ import pytest
 from coypu_io_gis.sources import payload_codec as pc
 from coypu_kernel.imagery import ImageryRaster
 from coypu_kernel.terrain import TerrainGrid, TerrainPoints, TerrainTin
+from coypu_model.basemap import BaseMapLayer, BaseMapPoint, BaseMapPolyline, BaseMapText
 from coypu_model.context import ContextFeature, GeometryType
 
 # --- payloads ---------------------------------------------------------------------------------------------
@@ -115,6 +116,23 @@ def _features() -> list[tuple[str, object]]:
     ]
 
 
+def _basemap() -> list[tuple[str, object]]:
+    """Every base-map record type, a label and its absence, a text in a non-ASCII script, a closed line."""
+    ring = np.array([[0.0, 0.0, 0.0], [5.0, 0.0, 0.25], [5.0, 5.0, -1e-300], [0.0, 0.0, 0.0]])
+    return [
+        ("1A", BaseMapPolyline("ROADS", (255, 0, 0), ring)),
+        ("1B", BaseMapPoint("POINTS", (0, 128, 255), np.array([1.5, -2.5, 300.125]), "P 12")),
+        ("1C", BaseMapPoint("POINTS", (0, 0, 0), np.array([3.0, 4.0, 0.0]), None)),
+        (
+            "1D",
+            BaseMapText(
+                "NAMES", (10, 20, 30), np.array([7.0, 8.0, 9.0]), "Kralupy nad Vltavou č. 7", 2.5, -30.0
+            ),
+        ),
+        ("layer/ROADS", BaseMapLayer("ROADS", (255, 0, 0))),
+    ]
+
+
 # --- comparison -------------------------------------------------------------------------------------------
 
 
@@ -169,6 +187,7 @@ def test_every_payload_type_round_trips_bit_for_bit(level):
         ("tin", _tin()),
         ("image", _raster()),
         *_features(),
+        *_basemap(),
     ]
     _assert_round_trip(items, level)
 
@@ -222,6 +241,42 @@ def test_a_change_of_type_starts_a_new_product():
         ("g2", _grid_with_holes()),
     ]
     assert [kind for kind, _ in pc.batches(items)] == [pc.TERRAIN_GRID, pc.TERRAIN_POINTS, pc.TERRAIN_GRID]
+
+
+def test_base_map_records_of_every_type_are_one_product_of_their_own():
+    items = [*_basemap(), ("cloud", _points()), *_basemap()]
+    assert [(kind, len(batch)) for kind, batch in pc.batches(items)] == [
+        (pc.BASEMAP_ITEMS, 5),
+        (pc.TERRAIN_POINTS, 1),
+        (pc.BASEMAP_ITEMS, 5),
+    ]
+    assert pc.BASEMAP_ITEMS in pc.PRODUCT_TYPES
+
+
+def _basemap_header(data: bytes) -> tuple[msgspec.Struct, bytes]:
+    raw = data[struct.calcsize("<8sBQ") :]
+    (length,) = struct.unpack_from("<I", raw)
+    return msgspec.msgpack.decode(raw[4 : 4 + length], type=pc._BaseMap), raw[4 + length :]
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        (lambda h: msgspec.structs.replace(h, types=[9, *h.types[1:]]), "not valid"),
+        (lambda h: msgspec.structs.replace(h, types=[2, *h.types[1:]]), "not valid"),  # a point of 4 vertices
+        (lambda h: msgspec.structs.replace(h, colours=[[256, 0, 0], *h.colours[1:]]), "not valid"),
+        (lambda h: msgspec.structs.replace(h, numbers=[[1.0], *h.numbers[1:]]), "not valid"),
+        (lambda h: msgspec.structs.replace(h, texts=h.texts[:-1]), "one entry per payload"),
+    ],
+    ids=["unknown-type", "type-of-another-shape", "colour", "numbers", "short-list"],
+)
+def test_a_base_map_record_that_breaks_its_rules_is_refused(change, message):
+    header, body = _basemap_header(pc.encode_product(pc.BASEMAP_ITEMS, _basemap(), 0))
+    assert len(pc.decode_product(_product(header, body), pc.BASEMAP_ITEMS)) == 5
+    with pytest.raises(pc.ProductRefused, match=message):
+        pc.decode_product(_product(change(header), body), pc.BASEMAP_ITEMS)
+    with pytest.raises(pc.ProductRefused, match="another type"):
+        pc.decode_product(_product(header, body), pc.CONTEXT_FEATURES)
 
 
 def test_a_payload_the_codec_does_not_keep_is_named():

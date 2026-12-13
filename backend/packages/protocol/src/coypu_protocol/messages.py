@@ -1460,7 +1460,7 @@ class RunSummary(msgspec.Struct, frozen=True):
     warnings: tuple[str, ...] = ()
     warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
     # An imported run: attached to a design that has changed since the attachment, or whose design is gone.
-    # A computed run: the document has a newer revision than the one its compute read (T-170 B2).
+    # A computed run: the document is at another history position than the one its compute read (T-200).
     stale: bool = False
     origin: str = "imported"  # "imported", or "computed" by `kinematics.compute` (T-170 B2)
     revision: int | None = None  # a computed run: the document revision its compute read; null when imported
@@ -1489,7 +1489,8 @@ class RunGetResult(msgspec.Struct, frozen=True):
 
 # --- kinematics.compute / speeds.get (T-170 B2) -------------------------------------------------------------
 # The shared COYPU engines, run by the backend: the cant design and permissible speeds of every tier, and the
-# vehicle runs of the asked tiers. Derived data: nothing is journalled, and a newer revision marks it stale.
+# vehicle runs of the asked tiers. Derived data: nothing is journalled, and it is stale while the document is
+# at another history position than the one the compute read (T-200).
 
 
 class KinematicsComputeParams(msgspec.Struct, frozen=True):
@@ -1532,7 +1533,7 @@ class SpeedsGetParams(msgspec.Struct, frozen=True):
 class SpeedsGetResult(msgspec.Struct, frozen=True):
     alignment_id: str
     revision: int  # the document revision the compute read
-    stale: bool  # the document has a newer revision
+    stale: bool  # the document is at another history position than the compute read (T-200)
     mode: str
     tiers: tuple[SpeedTierSummary, ...]
     warnings: tuple[str, ...] = ()
@@ -5341,10 +5342,13 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
             "alignment or alignment design with the shared COYPU engines, in a child process (T-170 B2). "
             "The vehicles are the project's trainsets (or `vehicle_ids`), both directions, the asked tiers "
             "(else the settings' design tier) and the project's stops (or `stops`). A vehicle certified "
-            "below a tier's cant deficiency ceiling gets no run for it. The runs replace the alignment's "
-            'earlier computed runs in `run.list` with `origin` "computed", and `speeds.get` serves the '
-            "tiers. Derived data: nothing is journalled, the project stays clean, and a newer document "
-            "revision marks the results stale. The same inputs are served from the session's cache. "
+            "below a tier's cant deficiency ceiling gets no run for it. The runs appear in `run.list` with "
+            '`origin` "computed", and `speeds.get` serves the tiers. They replace the computed runs that '
+            "earlier computes at the same history position made for the same alignment, trainset and "
+            "direction; imported runs are never replaced, and an undo or a redo serves again the runs "
+            "computed at the position it reaches (T-200). Derived data: nothing is journalled, the project "
+            "stays clean, and the results are stale while the document is at another history position than "
+            "the one the compute read. The same inputs are served from the session's cache. "
             "A run of a Builder catalogue vehicle carries the `run.not_coypu_comparable` warning, and a "
             "tier that did not converge carries `speeds.unconverged`."
         ),
@@ -5366,10 +5370,11 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
     MethodSpec(
         name="speeds.get",
         summary=(
-            "Fetch the cant design of the alignment's last `kinematics.compute`, every tier, as float32 "
-            "blobs relative to nothing: each blob holds the tiers one after the other, a tier's `count` "
-            "values from its `offset`. `stale` is true once the document has a newer revision than the "
-            "compute read (T-170 B2)."
+            "Fetch the cant design of the alignment's `kinematics.compute` that the document's history "
+            "position serves (its newest compute there, else the one that read the newest revision), every "
+            "tier, as float32 blobs relative to nothing: each blob holds the tiers one after the other, a "
+            "tier's `count` values from its `offset`. `stale` is true while the document is at another "
+            "history position than the compute read (T-170 B2, T-200)."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=False,
