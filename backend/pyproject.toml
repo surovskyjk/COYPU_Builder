@@ -5,11 +5,11 @@ description = "COYPU Builder backend: the meta-package. It depends on every memb
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.13,<3.14"
-dependencies = ["coypu-kernel", "coypu-kinematics", "coypu-model", "coypu-design", "coypu-document", "coypu-protocol", "coypu-io-landxml", "coypu-io-mesh", "coypu-io-ifc", "coypu-io-coypu", "coypu-io-gis", "coypu-server", "coypu-cli", "coypu-engines", "coypu-params"]
+dependencies = ["coypu-kernel", "coypu-kinematics", "coypu-model", "coypu-design", "coypu-document", "coypu-protocol", "coypu-io-landxml", "coypu-io-mesh", "coypu-io-ifc", "coypu-io-model", "coypu-io-coypu", "coypu-io-gis", "coypu-server", "coypu-cli", "coypu-engines", "coypu-params"]
 
 [project.optional-dependencies]
 gis = ["coypu-io-gis[gis]", "coypu-io-mesh[gis]", "coypu-server[gis]"]
-ifc = ["coypu-io-ifc[ifc]"]
+ifc = ["coypu-io-ifc[ifc]", "coypu-io-model[ifc]"]
 mcp = ["coypu-mcp"]
 
 [dependency-groups]
@@ -39,6 +39,7 @@ coypu-protocol = { workspace = true }
 coypu-io-landxml = { workspace = true }
 coypu-io-mesh = { workspace = true }
 coypu-io-ifc = { workspace = true }
+coypu-io-model = { workspace = true }
 coypu-io-coypu = { workspace = true }
 coypu-io-gis = { workspace = true }
 coypu-server = { workspace = true }
@@ -57,7 +58,7 @@ filterwarnings = ["error::DeprecationWarning:coypu_.*"]
 # `ruff format --check . ../tools` from this directory.
 line-length = 110
 target-version = "py313"
-src = ["src", "tests", "../tools", "packages/kernel/src", "packages/kinematics/src", "packages/model/src", "packages/design/src", "packages/document/src", "packages/protocol/src", "packages/io-landxml/src", "packages/io-mesh/src", "packages/io-ifc/src", "packages/io-coypu/src", "packages/io-gis/src", "packages/server/src", "packages/cli/src", "packages/mcp/src", "packages/engines/src", "packages/params/src"]
+src = ["src", "tests", "../tools", "packages/kernel/src", "packages/kinematics/src", "packages/model/src", "packages/design/src", "packages/document/src", "packages/protocol/src", "packages/io-landxml/src", "packages/io-mesh/src", "packages/io-ifc/src", "packages/io-model/src", "packages/io-coypu/src", "packages/io-gis/src", "packages/server/src", "packages/cli/src", "packages/mcp/src", "packages/engines/src", "packages/params/src"]
 extend-exclude = ["packages/engines/src/coypu_engines/vehicle_engine.py", "packages/engines/src/coypu_engines/geometry_engine.py"]
 
 [tool.ruff.lint]

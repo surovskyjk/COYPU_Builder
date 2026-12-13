@@ -85,6 +85,7 @@ PINNED: dict[str, Pin] = {
     "coypu_io_landxml": Pin(4, False),
     "coypu_io_mesh": Pin(4, False),
     "coypu_io_ifc": Pin(4, False),
+    "coypu_io_model": Pin(4, False),
     "coypu_io_coypu": Pin(5, False),
     "coypu_io_gis": Pin(6, False),
     "coypu_server": Pin(7, False),

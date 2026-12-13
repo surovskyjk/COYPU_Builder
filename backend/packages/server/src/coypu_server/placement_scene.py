@@ -72,6 +72,7 @@ class Library:
 
     def record(self, sha256: str) -> DefinitionRecord | None:
         found = self.project.definitions.get(sha256)
+        # a junction family (T-187) or an imported model (T-192) is not an item or an assembly to place
         if found is not None and found.kind in placement_rows.DEFINITION_KINDS:
             return found
         entry = catalogue.builtin().get(sha256)

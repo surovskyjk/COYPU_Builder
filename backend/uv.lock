@@ -14,6 +14,7 @@ members = [
     "coypu-io-ifc",
     "coypu-io-landxml",
     "coypu-io-mesh",
+    "coypu-io-model",
     "coypu-kernel",
     "coypu-kinematics",
     "coypu-mcp",
@@ -178,6 +179,7 @@ dependencies = [
     { name = "coypu-io-ifc" },
     { name = "coypu-io-landxml" },
     { name = "coypu-io-mesh" },
+    { name = "coypu-io-model" },
     { name = "coypu-kernel" },
     { name = "coypu-kinematics" },
     { name = "coypu-model" },
@@ -194,6 +196,7 @@ gis = [
 ]
 ifc = [
     { name = "coypu-io-ifc", extra = ["ifc"] },
+    { name = "coypu-io-model", extra = ["ifc"] },
 ]
 mcp = [
     { name = "coypu-mcp" },
@@ -220,6 +223,8 @@ requires-dist = [
     { name = "coypu-io-landxml", editable = "packages/io-landxml" },
     { name = "coypu-io-mesh", editable = "packages/io-mesh" },
     { name = "coypu-io-mesh", extras = ["gis"], marker = "extra == 'gis'", editable = "packages/io-mesh" },
+    { name = "coypu-io-model", editable = "packages/io-model" },
+    { name = "coypu-io-model", extras = ["ifc"], marker = "extra == 'ifc'", editable = "packages/io-model" },
     { name = "coypu-kernel", editable = "packages/kernel" },
     { name = "coypu-kinematics", editable = "packages/kinematics" },
     { name = "coypu-mcp", marker = "extra == 'mcp'", editable = "packages/mcp" },
@@ -459,6 +464,30 @@ requires-dist = [
 provides-extras = ["gis"]
 
 [[package]]
+name = "coypu-io-model"
+version = "0.1.0"
+source = { editable = "packages/io-model" }
+dependencies = [
+    { name = "coypu-design" },
+    { name = "coypu-kernel" },
+    { name = "numpy" },
+]
+
+[package.optional-dependencies]
+ifc = [
+    { name = "ifcopenshell" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "coypu-design", editable = "packages/design" },
+    { name = "coypu-kernel", editable = "packages/kernel" },
+    { name = "ifcopenshell", marker = "extra == 'ifc'", specifier = ">=0.8" },
+    { name = "numpy", specifier = ">=2.2" },
+]
+provides-extras = ["ifc"]
+
+[[package]]
 name = "coypu-kernel"
 version = "0.1.0"
 source = { editable = "packages/kernel" }
@@ -573,6 +602,7 @@ dependencies = [
     { name = "coypu-io-gis" },
     { name = "coypu-io-landxml" },
     { name = "coypu-io-mesh" },
+    { name = "coypu-io-model" },
     { name = "coypu-kernel" },
     { name = "coypu-kinematics" },
     { name = "coypu-model" },
@@ -597,6 +627,7 @@ requires-dist = [
     { name = "coypu-io-gis", editable = "packages/io-gis" },
     { name = "coypu-io-landxml", editable = "packages/io-landxml" },
     { name = "coypu-io-mesh", editable = "packages/io-mesh" },
+    { name = "coypu-io-model", editable = "packages/io-model" },
     { name = "coypu-kernel", editable = "packages/kernel" },
     { name = "coypu-kinematics", editable = "packages/kinematics" },
     { name = "coypu-model", editable = "packages/model" },

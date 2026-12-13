@@ -38,7 +38,7 @@ Primitives, in item-local axes (x forward along the track, y left, z up), metres
 | `cylinder {radius, height, segments}` | about z from z = 0 up; a prism of `segments` sides (3 to 256, 16 by default), the first vertex at angle 0 |
 | `extrusion {profile: [[u, v], ...], length}` | a simple closed profile in the (y, z) plane, along +x from 0 |
 | `sweep {profile, path: [[x, y, z], ...]}` | the profile carried along a polyline, mitred at its corners |
-| `model {sha256, transform}` | an imported model (T-192); no primitive geometry |
+| `model {sha256, transform}` | an imported model's mesh blob, by its SHA-256 ([models](models.md), T-192) |
 
 A size, radius, height or length must be positive, and a profile must not cross itself. Each is checked when
 the item loads with its default parameters, and again for every placement's parameters. Refusals carry the
@@ -143,7 +143,8 @@ Every position is float32, relative to the project base point, in Godot axes (`x
 is the 3 × 4 matrix `[R | t]` row by row in Godot axes. `object.instances` groups the rows by mesh key.
 `object.mesh` sends one item mesh in its local axes (x forward, y left, z up), wound clockwise from outside:
 `positions` and `normals` `<f4` (n, 3), `indices` `<u4`, `material` `<u2` per triangle. A mesh key is the
-SHA-256 of the item hash and its SI parameter values, so the server meshes each pair once.
+SHA-256 of the item hash and its SI parameter values, so the server meshes each pair once. An item's `model`
+geometry appends the model's mesh blob, and `colors` gives the RGBA of its materials ([models](models.md)).
 
 ## Starter catalogue
 

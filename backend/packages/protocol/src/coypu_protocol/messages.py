@@ -2536,6 +2536,8 @@ class ObjectMeshResult(msgspec.Struct, frozen=True):
     vertex_count: int
     index_count: int
     materials: tuple[str, ...] = ()  # indexed by the `material` blob
+    # The base colour (RGBA, 0..1) of each material an imported model defines, by its name (T-192)
+    colors: dict[str, tuple[float, float, float, float]] = {}
 
 
 class ObjectInstancesParams(msgspec.Struct, frozen=True):
@@ -2976,6 +2978,58 @@ class JunctionMeshResult(msgspec.Struct, frozen=True):
     chunks: tuple[JunctionMeshChunkDTO, ...] = ()
 
 
+# --- model.* (T-192) ----------------------------------------------------------------------------------------
+
+
+class ModelImportParams(msgspec.Struct, frozen=True, kw_only=True):
+    path: str  # absolute: a .gltf, .glb, .obj or .ifc file
+    licence: str = ""  # required (D46): an empty licence is refused with `model.licence_required`
+    attribution: str = ""  # required: an empty attribution is refused with `model.attribution_required`
+    up_axis: str | None = None  # "y" or "z"; None: the format's own (glTF and OBJ y, IFC z)
+    unit: float | None = None  # metres per source unit; None: 1
+    ifc_guid: str | None = None  # IFC only: the one element to import
+    ifc_classes: tuple[
+        str, ...
+    ] = ()  # IFC only: the classes to import, with their subclasses; () = IfcElement
+    job_id: JobId | None = None  # names the request for `job.cancel` and `job.progress` (T-163)
+
+
+class ModelMaterialDTO(msgspec.Struct, frozen=True):
+    name: str
+    rgba: tuple[float, float, float, float]
+
+
+class ModelElementDTO(msgspec.Struct, frozen=True):
+    guid: str
+    ifc_class: str
+
+
+class ModelImportResult(msgspec.Struct, frozen=True):
+    sha256: str  # the mesh blob's SHA-256: an item's `model` reference
+    name: str  # the model's name, from its file
+    triangle_count: int
+    vertex_count: int
+    bounds_min: tuple[float, float, float]  # z-up metres in the model's own frame
+    bounds_max: tuple[float, float, float]
+    materials: tuple[ModelMaterialDTO, ...]
+    stored: bool  # False when the project held this model with this licence and attribution already
+    revision: int
+    elements: tuple[ModelElementDTO, ...] = ()  # IFC only: each element imported, one material each
+    started_revision: int = 0  # the document revision the job started from (T-163, ADR 0013 §5)
+
+
+class ModelMakeItemParams(msgspec.Struct, frozen=True, kw_only=True):
+    model: str  # the SHA-256 `model.import` gave
+    name: str  # the item's name, ^[a-z_][a-z0-9_]{0,63}$
+    kind: str  # equipment, furniture, structure_part, vegetation or vehicle
+    anchoring: str  # "lrs" or "world"
+    height_ref: str  # top_of_rail, formation, ground or absolute
+    licence: str = ""  # required (D46): an empty licence is refused with `model.licence_required`
+    attribution: str = ""  # required: an empty attribution is refused with `model.attribution_required`
+    modes: tuple[str, ...] = ()  # the modes the item serves; () = every mode
+    follows: str = "level"  # "level" or "track_plane"
+
+
 class MethodSpec(msgspec.Struct, frozen=True):
     name: str
     summary: str  # one line, imperative
@@ -3240,7 +3294,9 @@ _PLACEMENT_METHODS: tuple[MethodSpec, ...] = (
         name="object.mesh",
         summary=(
             "The triangles of one mesh key in its item's own frame (x forward, y left, z up), wound "
-            "clockwise from outside. A mesh is built once per item and parameters, and cached. Read-only."
+            "clockwise from outside. A mesh is built once per item and parameters, and cached. An item's "
+            "`model` geometry is the imported model's mesh blob (T-192), its materials' colours in `colors`. "
+            "Read-only."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=False,
@@ -3458,6 +3514,41 @@ _JUNCTION_METHODS: tuple[MethodSpec, ...] = (
             BlobSpec("material_<i>", "<u2", "(m / 3,)", "Each triangle's index into `materials`."),
         ),
         errors=(*_READ_ERRORS, ErrorCode.BUSY),
+    ),
+)
+
+_MODEL_METHODS: tuple[MethodSpec, ...] = (
+    MethodSpec(
+        name="model.import",
+        summary=(
+            "Import a 3D model (T-192): a glTF 2.0 or GLB file, an OBJ with its MTL colours, or IFC elements "
+            "(with the optional ifcopenshell). The file is read in a killable worker process, mapped to z-up "
+            "metres (`up_axis` and `unit` override the format's own) and stored once in the project as a "
+            "mesh blob by its SHA-256, the reference an item's `model` geometry names. A licence and an "
+            "attribution are required. Caps: 5 000 000 triangles, 512 MiB of buffers, 64 levels of "
+            "nodes; a buffer outside the model's folder, a truncated or malformed file, an accessor or an "
+            "index out of range, and a required extension such as Draco are refused with their keys, and "
+            "nothing is stored. Progress phases: `reading`, then `storing`. One history entry, none when the "
+            "project holds the model already."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=ModelImportParams,
+        result=ModelImportResult,
+        errors=(*_PLACE_ERRORS, ErrorCode.BUSY),
+    ),
+    MethodSpec(
+        name="model.make_item",
+        summary=(
+            "Make a catalogue item (`coypu/item/1`) of an imported model: its geometry is the model, and it "
+            "carries the licence and attribution, which are required. The item is kept in the project by its "
+            "SHA-256, as `catalogue.import` keeps one, and is placed with `object.place`. One history entry."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=ModelMakeItemParams,
+        result=CatalogueImportResult,
+        errors=_PLACE_ERRORS,
     ),
 )
 
@@ -5690,6 +5781,7 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
         errors=(ErrorCode.BAD_PARAMS, ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.INTERNAL),
     ),
     *_JUNCTION_METHODS,
+    *_MODEL_METHODS,
 )
 METHODS: tuple[MethodSpec, ...] = _with_jobs(_with_read_only(_METHODS_AS_DECLARED))
 JOB_METHODS = frozenset(spec.name for spec in METHODS if _takes_job_id(spec))

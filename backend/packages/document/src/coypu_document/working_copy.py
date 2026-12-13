@@ -29,8 +29,10 @@ _NAMED_TEXTS = (
     "SELECT data FROM source_dataset",
     "SELECT data FROM source_object",
     "SELECT change_set FROM history",
+    "SELECT text FROM definition",
 )
-"""Where the names of the arrays and bodies live: rows, and the change sets of the journal (T-166 B2)."""
+"""Where the names of the arrays and bodies live: rows, the change sets of the journal (T-166 B2), and the
+definitions, where an imported model names its mesh blob (T-192)."""
 
 
 def _source_uri(path: Path) -> str:

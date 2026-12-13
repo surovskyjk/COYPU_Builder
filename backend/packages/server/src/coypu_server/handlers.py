@@ -297,6 +297,7 @@ from coypu_protocol.messages import (
     LineageDiffDTO,
     LockHolderDTO,
     MeshSurfaceInfo,
+    ModelImportParams,
     ObjectPreviewParams,
     ObjectPreviewResult,
     ObjectRecordDTO,
@@ -374,6 +375,7 @@ from coypu_server import (
     design_views,
     junction_core,
     junction_views,
+    model_import,
     placement_commands,
     placement_scene,
     placement_views,
@@ -2250,6 +2252,33 @@ async def handle_import_landxml(session: Session, params: dict[str, Any] | None)
     keys = {_PLACE_KEY, *((recorder.ENTITY, alignment_id) for alignment_id in alignment_ids)}
     await _record_command(session, project, "import.landxml", params, "Import LandXML", keys)
     return msgspec.to_builtins(ImportLandxmlResult(tuple(summaries))), {}
+
+
+async def handle_model_import(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """`model.import` (T-192): the model is read in the killable worker, its blob checked, stored once by its
+    SHA-256 and named by a `model` definition row, in one history entry. A model the project holds with the
+    same credit stores nothing. A refusal, a cancel or a failed worker changes nothing."""
+    project = _require_project(session)
+    req = _convert(params, ModelImportParams)
+    licence, attribution = model_import.credit(req.licence, req.attribution)
+    path = model_import.model_path(req.path)
+    working = _require_working(project)
+    report_progress("reading", 0)
+    data = await _offload(session, model_import.parse_in_worker, path, req)
+    blob = model_import.checked(data)
+    check_job()  # a cancel stops the import here, before it changes the project (T-163 Part B)
+    report_progress("storing", 0, 1)
+    record = model_import.manifest(blob, model_import.model_name(path), licence, attribution)
+    stored = record.sha256 not in project.definitions
+    if stored:
+        await _offload(session, model_import.write_blob, working, blob)
+        project.definitions[record.sha256] = record
+        keys = {(recorder.DEFINITION, record.sha256)}
+        await _record_command(session, project, "model.import", params, "Import a model", keys)
+    project.placement.keep_model(blob)
+    report_progress("storing", 1, 1)
+    kind = model_import.format_of(path)
+    return model_import.import_result(blob, record, stored, project.revision, kind), {}
 
 
 def _read_landxml_file(path: Path) -> tuple[list[LandXmlAlignment], bytes]:
@@ -6521,4 +6550,6 @@ DISPATCH: dict[str, Handler] = {
     "network.get": junction_views.handle_network_get,
     "topology.validate": junction_views.handle_topology_validate,
     "junction.mesh": junction_views.handle_junction_mesh,
+    "model.import": handle_model_import,
+    "model.make_item": _command_handler("model.make_item"),
 }

@@ -3110,7 +3110,7 @@ One object with its mesh keys and its attach points in the project CRS. Read-onl
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
-The triangles of one mesh key in its item's own frame (x forward, y left, z up), wound clockwise from outside. A mesh is built once per item and parameters, and cached. Read-only.
+The triangles of one mesh key in its item's own frame (x forward, y left, z up), wound clockwise from outside. A mesh is built once per item and parameters, and cached. An item's `model` geometry is the imported model's mesh blob (T-192), its materials' colours in `colors`. Read-only.
 
 **Params**
 
@@ -3127,6 +3127,7 @@ The triangles of one mesh key in its item's own frame (x forward, y left, z up),
 | `vertex_count` | `int` | required |
 | `index_count` | `int` | required |
 | `materials` | `tuple[str, ...]` | `()` |
+| `colors` | `dict[str, tuple[float, float, float, float]]` | `{}` |
 
 **Blobs**
 
@@ -3594,3 +3595,72 @@ The mesh of one junction, chunked like `alignment.track_mesh` (float32, tile-loc
 | `material_<i>` | `<u2` | `(m / 3,)` | Each triangle's index into `materials`. |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`
+
+### `model.import`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Import a 3D model (T-192): a glTF 2.0 or GLB file, an OBJ with its MTL colours, or IFC elements (with the optional ifcopenshell). The file is read in a killable worker process, mapped to z-up metres (`up_axis` and `unit` override the format's own) and stored once in the project as a mesh blob by its SHA-256, the reference an item's `model` geometry names. A licence and an attribution are required. Caps: 5 000 000 triangles, 512 MiB of buffers, 64 levels of nodes; a buffer outside the model's folder, a truncated or malformed file, an accessor or an index out of range, and a required extension such as Draco are refused with their keys, and nothing is stored. Progress phases: `reading`, then `storing`. One history entry, none when the project holds the model already. A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `path` | `str` | required |
+| `licence` | `str` | `''` |
+| `attribution` | `str` | `''` |
+| `up_axis` | `str | None` | `None` |
+| `unit` | `float | None` | `None` |
+| `ifc_guid` | `str | None` | `None` |
+| `ifc_classes` | `tuple[str, ...]` | `()` |
+| `job_id` | `Annotated[str, msgspec.Meta(pattern='^[A-Za-z0-9_.:-]+$', min_length=1, max_length=64)] | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `sha256` | `str` | required |
+| `name` | `str` | required |
+| `triangle_count` | `int` | required |
+| `vertex_count` | `int` | required |
+| `bounds_min` | `tuple[float, float, float]` | required |
+| `bounds_max` | `tuple[float, float, float]` | required |
+| `materials` | `tuple[ModelMaterialDTO, ...]` | required |
+| `stored` | `bool` | required |
+| `revision` | `int` | required |
+| `elements` | `tuple[ModelElementDTO, ...]` | `()` |
+| `started_revision` | `int` | `0` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_BUSY`, `E_READ_ONLY`, `E_CANCELLED`, `E_DEADLINE`
+
+### `model.make_item`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Make a catalogue item (`coypu/item/1`) of an imported model: its geometry is the model, and it carries the licence and attribution, which are required. The item is kept in the project by its SHA-256, as `catalogue.import` keeps one, and is placed with `object.place`. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `model` | `str` | required |
+| `name` | `str` | required |
+| `kind` | `str` | required |
+| `anchoring` | `str` | required |
+| `height_ref` | `str` | required |
+| `licence` | `str` | `''` |
+| `attribution` | `str` | `''` |
+| `modes` | `tuple[str, ...]` | `()` |
+| `follows` | `str` | `'level'` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `name` | `str` | required |
+| `definition` | `str` | required |
+| `sha256` | `str` | required |
+| `revision` | `int` | required |
+| `added` | `tuple[str, ...]` | `()` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`

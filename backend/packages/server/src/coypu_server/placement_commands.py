@@ -327,6 +327,11 @@ def _catalogue_import(
     return msgspec.to_builtins(reply), frozenset(keys)
 
 
+def import_text(session: Session, project: ProjectState, text: str) -> CommandOutcome:
+    """`catalogue.import` of a definition's text, for a command that writes one (`model.make_item`, T-192)."""
+    return _catalogue_import(session, project, wire.CatalogueImportParams(text=text))
+
+
 # --- objects ------------------------------------------------------------------------------------------------
 
 

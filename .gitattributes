@@ -15,4 +15,5 @@
 *.scn binary
 *.coypu binary
 *.coypub binary
+*.glb binary
 backend/packages/engines/src/coypu_engines/*_engine.py -whitespace

@@ -27,6 +27,7 @@ from coypu_kernel.crs import BasePoint
 from coypu_params.units import LENGTH
 from coypu_protocol import messages as wire
 from coypu_protocol.messages import ErrorCode
+from coypu_server import model_import
 from coypu_server import placement_catalogue as catalogue
 from coypu_server import placement_commands as commands_
 from coypu_server.context import tile_of
@@ -120,7 +121,9 @@ def handle_catalogue_list(session: Session, params: dict[str, Any] | None) -> Ha
     seen: set[str] = set()
     for sha, record in sorted(project.definitions.items(), key=lambda pair: (pair[1].name, pair[0])):
         if record.kind not in ("item", "assembly"):
-            continue  # a junction family (T-187); a layout rule (T-197) is listed by `rule.list`
+            # a junction family (T-187); a layout rule (T-197) is listed by `rule.list`; an imported model
+            # (T-192) is placed through an item made of it
+            continue
         entries.append(entry_dto(library, sha, library.parsed(record), catalogue.PROJECT))
         seen.add(sha)
     for sha, entry in catalogue.builtin().items():
@@ -225,13 +228,14 @@ def handle_object_mesh(session: Session, params: dict[str, Any] | None) -> Handl
     definition = None if record is None else library.parsed(record)
     if not isinstance(definition, Item):
         raise ProtocolError(ErrorCode.NOT_FOUND, f"the mesh key '{req.key}' names no item of the project")
-    mesh = project.placement.mesh(req.key, definition, parameters)
+    mesh = project.placement.mesh(req.key, definition, parameters, model_import.loader(project))
     reply = wire.ObjectMeshResult(
         key=req.key,
         item=item_hash,
         vertex_count=int(len(mesh.positions)),
         index_count=int(len(mesh.indices)),
         materials=mesh.materials,
+        colors=dict(mesh.colors),
     )
     blobs = {
         "positions": mesh.positions,

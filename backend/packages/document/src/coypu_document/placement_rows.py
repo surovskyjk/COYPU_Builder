@@ -40,6 +40,9 @@ PLACEMENT_KINDS = frozenset({OBJECT_KIND, GENERATOR_KIND})
 DEFINITION_KINDS = frozenset({"item", "assembly", "layout"})
 """The `definition` kinds the placed objects and generators name (`coypu_design.placement.item.KIND`,
 `assembly.KIND`, and the layout rule of a rule generator, `coypu_design.systems.layout.SCHEMA_KIND`)."""
+MODEL_KIND = "model"
+"""The `definition` kind of an imported model (T-192): JSON that names its mesh blob in the `blob` table.
+The document holds it with the others (`coypu_document.coypub.DOCUMENT_DEFINITION_KINDS`)."""
 OVERRIDE_PARAMETERS = "parameters"
 OVERRIDE_PLACEMENT = "placement"
 RECORD_CACHE = 1 << 16

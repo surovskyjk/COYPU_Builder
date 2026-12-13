@@ -780,13 +780,14 @@ async def test_a_definition_row_whose_text_is_not_its_sha256_or_a_region_naming_
 async def test_one_definition_table_holds_sections_items_and_rule_packs_through_undo_redo_and_a_reopen(
     monkeypatch, tmp_path
 ):
-    """Integration 6: one `definition` table and one recorder group for it. A section (T-179), an item (T-191)
-    and a junction family (T-187, integration 7) are the document's definitions: the command that adds one
-    records its row, an undo takes it out of the table and the project, a redo puts it back, and a save and an
-    open keep them all. A rule pack (T-189) is written once by its content outside the commands: an undo
-    leaves its row, and the document never holds it."""
+    """Integration 6: one `definition` table and one recorder group for it. A section (T-179), an item
+    (T-191), a junction family (T-187, integration 7) and an imported model (T-192, integration 7) are the
+    document's definitions: the command that adds one records its row, an undo takes it out of the table and
+    the project, a redo puts it back, and a save and an open keep them all. A rule pack (T-189) is written
+    once by its content outside the commands: an undo leaves its row, and the document never holds it."""
     from test_checks_live import _spacing_pack
     from test_junction_commands import LONG_TURNOUT
+    from test_model_import_job import body as model_body
     from test_object_commands import LAMP
 
     ref = user_section(monkeypatch, tmp_path, PHASE_ONE)
@@ -797,13 +798,17 @@ async def test_one_definition_table_holds_sections_items_and_rule_packs_through_
     item = (await wire.ok("catalogue.import", {"text": LAMP}))["sha256"]
     await wire.ok("rules.import", {"text": _spacing_pack()})
     family = (await wire.ok("junction.family_import", {"text": LONG_TURNOUT}))["sha256"]
+    await wire.ok("model.import", model_body("box.gltf"))
 
     def kinds() -> dict[str, str]:
         return {row[0]: row[1] for row in _design_rows(wire)["definition"]}
 
-    assert sorted(kinds().values()) == ["item", "junction", "rules", "section"]
-    assert set(wire.project.definitions) == {ref, item, family}
+    assert sorted(kinds().values()) == ["item", "junction", "model", "rules", "section"]
+    model = next(sha for sha, kind in kinds().items() if kind == "model")
+    assert set(wire.project.definitions) == {ref, item, family, model}
     pack = next(sha for sha, kind in kinds().items() if kind == "rules")
+    await wire.ok("history.undo")  # model.import
+    assert model not in kinds() and set(wire.project.definitions) == {ref, item, family}
     await wire.ok("history.undo")  # junction.family_import
     assert family not in kinds() and set(wire.project.definitions) == {ref, item}
     await wire.ok("history.undo")  # rules.import: the pack's row stays, unused
@@ -812,14 +817,15 @@ async def test_one_definition_table_holds_sections_items_and_rule_packs_through_
     assert item not in kinds() and set(wire.project.definitions) == {ref}
     await wire.ok("history.undo")  # section.assign
     assert ref not in kinds() and wire.project.definitions == {}
-    for _ in range(4):
+    for _ in range(5):
         await wire.ok("history.redo")
-    assert set(wire.project.definitions) == {ref, item, family}
-    assert sorted(kinds().values()) == ["item", "junction", "rules", "section"]
+    assert set(wire.project.definitions) == {ref, item, family, model}
+    assert sorted(kinds().values()) == ["item", "junction", "model", "rules", "section"]
     path = tmp_path / "definitions.coypub"
     await wire.ok("project.save", {"path": str(path)})
     opened = Wire()
     await opened.ok("project.open", {"path": str(path)})
-    assert set(opened.project.definitions) == {ref, item, family}
+    assert set(opened.project.definitions) == {ref, item, family, model}
     assert opened.project.definitions[ref].text == PHASE_ONE and opened.project.definitions[item].text == LAMP
     assert opened.project.definitions[family].text == LONG_TURNOUT
+    assert opened.project.definitions[model].text == wire.project.definitions[model].text

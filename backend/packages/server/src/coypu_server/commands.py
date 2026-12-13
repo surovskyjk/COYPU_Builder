@@ -102,10 +102,11 @@ def command(name: str, params: type, label: Callable[[Any], str]) -> Callable[[E
 
 
 RECORDED_METHODS = frozenset(
-    {"import.landxml", "import.coypu", "import.kinematics", "import.run", "source.remove"}
+    {"import.landxml", "import.coypu", "import.kinematics", "import.run", "source.remove", "model.import"}
 )
-"""The commands whose executor is a coroutine (T-166 B2): an import and a source removal. Their handlers
-change memory and record the groups they touched through `record_async`, so they are never untracked."""
+"""The commands whose executor is a coroutine (T-166 B2): an import (a model's too, T-192) and a source
+removal. Their handlers change memory and record the groups they touched through `record_async`, so they are
+never untracked."""
 
 
 def is_command(method: str) -> bool:
