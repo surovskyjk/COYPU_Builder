@@ -58,6 +58,7 @@ band. From the top:
 | Heights | The design height at each tick, and the ground height under it, or a dash where there is no terrain |
 | Kilometrage | The chainage breaks, as the stations either side |
 | Structures | Each bridge, tunnel, culvert and wall as a bar over its range, with its kind (see [Structures](19-structures.md)) |
+| Speeds | The permissible speed of each cant design tier and the line speed (see [The Speeds band in the profile](05-kinematic-playback.md#the-speeds-band-in-the-profile)) |
 
 Press **Bands** above the profile to show or hide each band. The choice is kept for the next session. When
 labels would overlap, the less important ones are left out first: a 100 m label before a 500 m label, and

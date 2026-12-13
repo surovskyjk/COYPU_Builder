@@ -20,6 +20,7 @@ const KEY_NOT_COMPARABLE := "run.not_coypu_comparable"
 const KEY_UNCONVERGED := "speeds.unconverged"
 const KEY_UNUSABLE := "kinematics.vehicle_unusable"
 const KEY_REFUSED := "kinematics.vehicle_refused"
+const KEY_SOURCE_FALLBACK := "kinematics.source_text_fallback"
 const EMPTY_CODE := "E_EMPTY"
 const PHASE_READING := "reading"
 const PHASE_COMPUTING := "computing"
@@ -161,6 +162,8 @@ static func outcome_text(envelope: IpcEnvelope) -> String:
 		notes.append(TranslationServer.translate_plural("%s vehicle was left out.", "%s vehicles were left out.", left_out) % Fmt.count(left_out))
 	if _count_keys(result.get("warning_refs", []), [KEY_UNCONVERGED]) > 0:
 		notes.append(TranslationServer.translate("A speed tier did not converge, so its speeds are provisional."))
+	if _count_keys(result.get("warning_refs", []), [KEY_SOURCE_FALLBACK]) > 0:
+		notes.append(TranslationServer.translate("The engines read Builder's own geometry, not the imported file, so the runs may not match COYPU's bit for bit."))
 	for run: Variant in runs:
 		if run is Dictionary and _count_keys((run as Dictionary).get("warning_refs", []), [KEY_NOT_COMPARABLE]) > 0:
 			notes.append(TranslationServer.translate("Runs of Builder catalogue vehicles are not COYPU-comparable."))

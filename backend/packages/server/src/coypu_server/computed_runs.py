@@ -13,13 +13,20 @@ at the position it reaches. Runs computed at another position than the document'
 compute finishes.
 
 The inputs follow contract 2 and 3:
-- the text is the source file an import of this session read for the alignment, else `write_landxml` of the
-  alignment as the session evaluates it, with the writer's defaults;
+- the text is the source file the import of the alignment read, while the alignment is the one that import
+  made, else `write_landxml` of the alignment as the session evaluates it, with the writer's defaults. An
+  imported alignment whose text the project does not keep is computed from the writer's text, with the
+  `kinematics.source_text_fallback` warning that says why;
 - a COYPU vehicle runs on the raw rows its import kept, a Builder catalogue vehicle on `rows_from_spec`, and
   its runs carry the "not COYPU-comparable" warning;
 - the stops are the project's, in km as the archive stored them while they are the imported ones, else
   `s_m / 1000`;
 - the settings are the last imported archive's, else COYPU v0.4.0's defaults.
+
+The texts, the vehicle rows, the settings and the stop rows are the project's (T-170 B2c): the import that
+keeps them records the `engine_sources` row (`coypu_document.engine_sources`), so a save and a reopen compute
+from the same bytes, and an undo of the import drops them. A text is kept up to `KEPT_TEXT_MAX_BYTES`, and the
+project's texts up to `KEPT_TEXTS_MAX_BYTES` in all, the caps of a source's stored products (T-181).
 """
 
 from __future__ import annotations
@@ -33,6 +40,8 @@ from typing import Any
 
 import numpy as np
 
+from coypu_document import engine_sources as kept_sources
+from coypu_document import recorder
 from coypu_io_coypu.catalogue.vehicles import Catalogue, load_catalogue, resolve
 from coypu_io_coypu.engine_adapter import NOT_COYPU_COMPARABLE_WARNING, stops_from_builder
 from coypu_io_coypu.engine_job import (
@@ -45,6 +54,7 @@ from coypu_io_coypu.engine_job import (
 )
 from coypu_io_coypu.vehicles import rows_from_spec
 from coypu_io_gis import jobs as parse_jobs
+from coypu_io_gis.sources import runner as source_runner
 from coypu_io_gis.sources.registry import ReaderFailure
 from coypu_io_landxml.writer import write_landxml
 from coypu_kinematics.run import KinematicsRun, RunDirection, Stop
@@ -65,6 +75,8 @@ from coypu_server.design_cache import evaluation_of
 from coypu_server.errors import ProtocolError
 from coypu_server.session import (
     ComputedSet,
+    EngineSources,
+    KeptSourceText,
     ProjectState,
     Session,
     check_job,
@@ -89,6 +101,24 @@ KEY_UNUSABLE = "kinematics.vehicle_unusable"
 KEY_WARNING = "kinematics.warning"
 KEY_NO_VEHICLES = "kinematics.no_vehicles"
 KEY_NO_RESULT = "speeds.not_computed"
+KEY_SOURCE_FALLBACK = "kinematics.source_text_fallback"
+
+ENGINE_SOURCES_KEY = (recorder.ENTITY, kept_sources.ROW_ID)
+"""The row group of the project's engine sources, which each import that keeps them records (T-170 B2c)."""
+KEPT_TEXT_MAX_BYTES = source_runner.PRODUCT_MAX_BYTES
+"""A source text over this is not kept: the cap of one stored product (T-181)."""
+KEPT_TEXTS_MAX_BYTES = source_runner.PRODUCTS_MAX_BYTES
+"""The project's kept texts hold at most this in all: a text that would pass it is not kept."""
+
+FALLBACK_WHY = {
+    kept_sources.SAVED_BEFORE: "the project was saved by a version that did not keep source texts",
+    kept_sources.SEVERAL_ALIGNMENTS: "its file holds several alignments",
+    kept_sources.OPTIMISED: "it is the optimised geometry of a COYPU archive, not its file",
+    kept_sources.TOO_LARGE: "its file is over the {limit} MiB a kept text may hold",
+    kept_sources.OVER_BUDGET: "the project's kept texts would pass the {budget} MiB they may hold in all",
+    kept_sources.DAMAGED: "the project file's record of it could not be read",
+}
+"""Why an imported alignment's text is not kept, by the reason key of `coypu_document.engine_sources`."""
 
 _catalogue_singleton: Catalogue | None = None
 
@@ -136,13 +166,67 @@ def _ref(key: str, message: str, **args: str | int | float) -> MessageRef:
     return MessageRef(key=key, args=args, message=message)
 
 
-def _alignment_text(project: ProjectState, alignment_id: str) -> tuple[bytes, int]:
-    """The LandXML text the adapter reads for the alignment (contract 2), and the alignment's index in it."""
+def _kept_bytes(kept: EngineSources) -> int:
+    return sum(len(text.text) for text in kept.texts.values())
+
+
+def keep_source_text(
+    project: ProjectState, alignment_ids: Sequence[str], data: bytes | None, reason: str | None = None
+) -> None:
+    """Keeps the text the imported alignments were read from, for `kinematics.compute` (contract 2), or why it
+    is not kept. Only a file of one alignment is kept: COYPU picks an alignment by its position among every
+    element named `...Alignment`, which may differ from Builder's count, so a file of several is written again
+    instead. `reason` says why `data` is None. A text over `KEPT_TEXT_MAX_BYTES`, or one that would take the
+    project's texts over `KEPT_TEXTS_MAX_BYTES`, is not kept (T-170 B2c, contract 4). The caller records
+    `ENGINE_SOURCES_KEY` with the import."""
+    kept = project.engine_sources
+    why = reason
+    if data is not None and len(alignment_ids) != 1:
+        why = kept_sources.SEVERAL_ALIGNMENTS
+    elif data is not None and len(data) > KEPT_TEXT_MAX_BYTES:
+        why = kept_sources.TOO_LARGE
+    elif data is not None and _kept_bytes(kept) + len(data) > KEPT_TEXTS_MAX_BYTES:
+        why = kept_sources.OVER_BUDGET
+    if data is None or why is not None:
+        for alignment_id in alignment_ids:
+            kept.unkept[alignment_id] = why or kept_sources.SEVERAL_ALIGNMENTS
+        return
+    alignment_id = alignment_ids[0]
+    key = kept_sources.alignment_key(project.alignments[alignment_id].alignment)
+    kept.texts[alignment_id] = KeptSourceText(data, 0, key)
+
+
+def fallback_ref(project: ProjectState, alignment_id: str) -> MessageRef:
+    """The warning of an imported alignment computed from the writer's text because its own is not kept."""
+    sources = project.engine_sources
+    reason = sources.unkept.get(alignment_id)
+    if reason is None:
+        reason = kept_sources.DAMAGED if sources.damage is not None else kept_sources.SAVED_BEFORE
+    why = FALLBACK_WHY[reason].format(
+        limit=KEPT_TEXT_MAX_BYTES // (1024 * 1024), budget=KEPT_TEXTS_MAX_BYTES // (1024 * 1024)
+    )
+    return _ref(
+        KEY_SOURCE_FALLBACK,
+        f"the engines read Builder's own LandXML of this alignment, not its source file, because {why}; the "
+        "results may not match COYPU's bit for bit",
+        reason=reason,
+    )
+
+
+def _alignment_text(project: ProjectState, alignment_id: str) -> tuple[bytes, int, tuple[MessageRef, ...]]:
+    """The LandXML text the adapter reads for the alignment (contract 2), the alignment's index in it, and
+    the fallback warning of an imported alignment whose own text is not kept. The kept text is read while the
+    alignment is the one its import made (`alignment_key`): an edit of its geometry switches to the
+    writer's text, and an undo back to the imported state reads the kept text again (T-170 B2c, contract
+    3)."""
     entry = project.alignments.get(alignment_id)
+    refs: tuple[MessageRef, ...] = ()
     if entry is not None:
         kept = project.engine_sources.texts.get(alignment_id)
-        if kept is not None and kept.generation == entry.generation:
-            return kept.text, kept.index
+        if kept is None:
+            refs = (fallback_ref(project, alignment_id),)
+        elif kept.alignment_key == kept_sources.alignment_key(entry.alignment):
+            return kept.text, kept.index, ()
         alignment = entry.alignment
     else:
         design = design_commands.active_entry(project, alignment_id)
@@ -153,7 +237,7 @@ def _alignment_text(project: ProjectState, alignment_id: str) -> tuple[bytes, in
         raise ProtocolError(
             ErrorCode.CRS_REQUIRED, "the project has no CRS, so its alignment cannot be written"
         )
-    return write_landxml([alignment], project.crs), 0
+    return write_landxml([alignment], project.crs), 0, refs
 
 
 def _vehicles(
@@ -212,7 +296,7 @@ def compute_inputs(project: ProjectState, req: KinematicsComputeParams) -> Compu
         tiers = request_tiers(req.tiers, settings)
     except ValueError as exc:
         raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
-    text, index = _alignment_text(project, req.alignment_id)
+    text, index, text_refs = _alignment_text(project, req.alignment_id)
     rows, trainset_ids, refs = _vehicles(project, req.vehicle_ids)
     if not rows:
         raise ProtocolError(
@@ -240,7 +324,7 @@ def compute_inputs(project: ProjectState, req: KinematicsComputeParams) -> Compu
         request=request,
         trainset_ids=tuple(trainset_ids),
         settings_origin=SETTINGS_DEFAULTS if settings is None else SETTINGS_ARCHIVE,
-        refs=tuple(refs),
+        refs=(*text_refs, *refs),
     )
 
 

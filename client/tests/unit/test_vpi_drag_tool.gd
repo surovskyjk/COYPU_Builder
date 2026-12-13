@@ -372,8 +372,9 @@ func test_the_ghost_is_mapped_over_the_window_with_one_point_either_side() -> vo
 ## stays inside the plot rather than over the readout column beside it.
 func test_a_refusal_wider_than_the_plot_wraps_inside_the_plot() -> void:
 	var panel := _panel()
-	panel.custom_minimum_size = Vector2(560.0, 430.0)
-	panel.size = Vector2(560.0, 430.0)
+	# 500 px tall: the plot keeps the height it had before the Speeds row (T-170 B2b) joined the bands under it.
+	panel.custom_minimum_size = Vector2(560.0, 500.0)
+	panel.size = Vector2(560.0, 500.0)
 	await panel.enter_design("design-1")
 	panel.show_profile(_profile(), "design-1")
 	await _frames(2)

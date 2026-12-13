@@ -39,6 +39,7 @@ from coypu_document import (
     recorder,
     structure_rows,
 )
+from coypu_document import engine_sources as kept_sources
 from coypu_document.coypub import StageRecord, StoredAlignment, StoredRun, StoredSource, VariantRecord
 from coypu_document.definitions import DefinitionRecord
 from coypu_document.design_tables import DesignRow
@@ -64,7 +65,14 @@ from coypu_model.context import ObjectOverride
 from coypu_model.sources import ProviderOrigin, SourceKind
 from coypu_protocol.messages import ErrorCode
 from coypu_server.errors import ProtocolError
-from coypu_server.session import AlignmentEntry, ProjectState, RunEntry, SourceEntry, next_generation
+from coypu_server.session import (
+    AlignmentEntry,
+    EngineSources,
+    ProjectState,
+    RunEntry,
+    SourceEntry,
+    next_generation,
+)
 
 Reopen = Callable[..., tuple[SourceEntry, ImportOutcome | None]]
 """The handler's rebuild of one source from its stored record and files (`handlers._reopen_source`)."""
@@ -413,6 +421,8 @@ def _apply_entity(project: ProjectState, identity: str, value: Any) -> None:
         project.stops = () if value is None else value
     elif identity == coypub.RULES_ROW_ID:
         project.rules = coypub.RulesSetting() if value is None else value
+    elif identity == kept_sources.ROW_ID:
+        project.engine_sources = EngineSources.from_stored(value)  # T-170 B2c: undone with its import
     elif value is None:
         _drop_entity(project, identity)
     elif isinstance(value, DesignRow):

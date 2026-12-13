@@ -20,6 +20,7 @@ from coypu_document.coypub import StageRecord, StoredReading, VariantRecord
 from coypu_document.definitions import DefinitionRecord
 from coypu_document.design_codec import Continues, Generated, RegionRecord, design_key
 from coypu_document.design_tables import DesignRow
+from coypu_document.engine_sources import KeptSourceText, StoredEngineSources
 from coypu_document.lock import HeldLock, LockHolder
 from coypu_document.store import ProjectStore, StoredFile
 from coypu_document.working_copy import WorkingCopy
@@ -117,32 +118,50 @@ class RunEntry:
     )
 
 
-@dataclass(frozen=True)
-class KeptSourceText:
-    """The LandXML text an imported alignment was read from (T-170 B2, contract 2): the bytes the import read,
-    and the alignment's index among the file's alignments. It belongs to one alignment entry, by its
-    generation: an entry made again (an undo and redo, a re-import) no longer matches it."""
-
-    generation: int
-    text: bytes
-    index: int
-
-
 @dataclass
 class EngineSources:
-    """COYPU's own inputs that the imports of this session read, kept for `kinematics.compute` (T-170 B2): the
-    alignments' source texts, the raw rows of each COYPU vehicle by the trainset made for it, the settings of
-    the last imported `.coypu` archive, and its stop rows in km with the stops they became.
+    """COYPU's own inputs that the imports read, kept for `kinematics.compute` (T-170 B2): the alignments'
+    source texts, the raw rows of each COYPU vehicle by the trainset made for it, the settings of the last
+    imported `.coypu` archive, and its stop rows in km with the stops they became. `unkept` names why an
+    imported alignment's text is not kept.
 
-    They are the session's, not the document's: the project file does not hold them yet, so a project opened
-    from its file computes from the writer's text, COYPU v0.4.0's settings and the stops in metres, and its
-    COYPU vehicles are refused until their archive is imported again."""
+    They are the document's (T-170 B2c): the import that keeps them records the `engine_sources` row, so they
+    are saved, read back on open, and undone with their import (`stored` and `from_stored`). `damage` is the
+    reason a file's record could not be read; nothing is kept then."""
 
     texts: dict[str, KeptSourceText] = field(default_factory=dict)
+    unkept: dict[str, str] = field(default_factory=dict)
     vehicle_rows: dict[str, CoypuVehicleRows] = field(default_factory=dict)
     settings: dict[str, Any] | None = None
     stop_rows: tuple[tuple[Any, ...], ...] | None = None
     stops: tuple[Stop, ...] | None = None  # the project stops `stop_rows` became when they were imported
+    damage: str | None = None
+
+    def stored(self) -> StoredEngineSources | None:
+        """The record the project file holds; None when nothing is kept, so no row is written."""
+        record = StoredEngineSources(
+            texts=dict(self.texts),
+            unkept=dict(self.unkept),
+            vehicle_rows=dict(self.vehicle_rows),
+            settings=self.settings,
+            stop_rows=self.stop_rows,
+            stops=self.stops,
+        )
+        return None if record.is_empty else record
+
+    @classmethod
+    def from_stored(cls, record: StoredEngineSources | None) -> EngineSources:
+        if record is None:
+            return cls()
+        return cls(
+            texts=dict(record.texts),
+            unkept=dict(record.unkept),
+            vehicle_rows=dict(record.vehicle_rows),
+            settings=None if record.settings is None else dict(record.settings),
+            stop_rows=record.stop_rows,
+            stops=record.stops,
+            damage=record.damage,
+        )
 
 
 @dataclass(frozen=True)

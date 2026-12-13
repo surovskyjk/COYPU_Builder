@@ -5415,7 +5415,12 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
             "stays clean, and the results are stale while the document is at another history position than "
             "the one the compute read. The same inputs are served from the session's cache. "
             "A run of a Builder catalogue vehicle carries the `run.not_coypu_comparable` warning, and a "
-            "tier that did not converge carries `speeds.unconverged`."
+            "tier that did not converge carries `speeds.unconverged`. An imported alignment that has not "
+            "been edited is read from the source file's text the project keeps (T-170 B2c), so a compute "
+            "after a save and a reopen reads the same bytes; one whose text the project does not keep is "
+            "read from Builder's own LandXML, with the `kinematics.source_text_fallback` warning, whose "
+            "`reason` arg says why (`saved_before`, `several_alignments`, `optimised`, `too_large`, "
+            "`over_budget` or `damaged`)."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=False,

@@ -50,6 +50,16 @@ The first compute takes a few seconds more than the engines alone, because they 
 process. Computing again with nothing changed is immediate: Builder keeps the last results of the session.
 Computed runs are not saved in the project file; compute them again after opening the project.
 
+The project file keeps what the engines read: the imported LandXML text of the alignment, the COYPU vehicles
+and the settings and stops of the archive. So a compute after opening the project gives bit for bit the same
+runs and speeds as before it was saved. Renaming an imported alignment changes nothing here. Once its
+geometry changes, the engines read Builder's own LandXML of it; an undo back to the imported alignment reads the imported text
+again. The text is not kept when the file holds several alignments, when the alignment is the optimised
+geometry of a COYPU archive, when the file is over the size a kept text may have, or when the project was
+saved by an earlier version of Builder. Then the engines read Builder's own LandXML, and the status bar adds
+*The engines read Builder's own geometry, not the imported file, so the runs may not match COYPU's bit for
+bit.*
+
 ### Computed and stale runs in the run picker
 
 The run picker at the left of the scrub row lists the computed runs after the imported ones, each with a mark
@@ -65,6 +75,27 @@ The mark's tooltip says the same in a sentence.
 A compute replaces the earlier computed runs of the same vehicles and directions; the imported runs stay. The
 runs belong to the step of the history they were computed at: an undo brings back the runs computed before
 the last change, marked **computed** again, and a redo brings back the newer ones.
+
+### The Speeds band in the profile
+
+While a design is open in the profile's edit mode (see
+[The profile editor and the plan view](15-profile-and-plan-view.md)), the **Speeds** band under the other
+bands draws the permissible speeds the engines computed for the design, in km/h:
+
+- one line for each cant design tier (I100, I130, I150 and K) in its own colour, named above the band. A
+  tier that did not converge is named *provisional*;
+- the design's line speed as a dashed line, labelled for example *Line speed 120 km/h*;
+- the number at the top left is the top of the band's speed axis, which starts at 0.
+
+The tier list above the profile (**All tiers**, **Tier I150**, …) shows one tier or all of them. Point at the
+band to read the station and the speed of the nearest line. The band follows the shared station cursor too,
+and reads each tier's speed there.
+
+When the design has no computed speeds, the band says *No speeds computed for this design.* and offers
+**Compute speeds** right of it, which computes the design as **Compute runs** does. After an edit, an undo or
+a redo, the lines turn faint and the band says *Stale: compute again*, with **Compute speeds** beside it; an
+undo back to the computed state makes them current again. Hide the band from the **Bands** menu like any
+other band.
 
 ## The Timeline tab
 

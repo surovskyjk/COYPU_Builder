@@ -36,7 +36,15 @@ import numpy as np
 from coypu_design.alignment.alignment_design import AlignmentDesign
 from coypu_design.alignment.parallel import DerivedTrack
 from coypu_document import cache as provider_cache
-from coypu_document import codec, design_codec, junction_rows, migrations, placement_rows, structure_rows
+from coypu_document import (
+    codec,
+    design_codec,
+    junction_rows,
+    migrations,
+    placement_rows,
+    structure_rows,
+)
+from coypu_document import engine_sources as kept_sources
 from coypu_document import store as project_store
 from coypu_document.definitions import DefinitionRecord
 from coypu_document.design_tables import DesignRow
@@ -339,6 +347,9 @@ class ProjectDocument:
     # The rule packs and the notes on issues (T-189): context rows, one for the setting and one per note.
     rules: RulesSetting = field(default_factory=RulesSetting)
     issue_notes: dict[str, IssueNote] = field(default_factory=dict)
+    # COYPU's own inputs the imports kept for `kinematics.compute` (T-170 B2c): one context row; None when the
+    # project keeps none, so a project that never imported one writes no row.
+    engine_sources: kept_sources.StoredEngineSources | None = None
 
     def alignment_designs(self) -> dict[str, StoredDesign]:
         """The alignment designs among the design rows, decoded, by id."""
@@ -697,6 +708,13 @@ def rules_images(setting: RulesSetting) -> list[RowImage]:
     return _entity_images(RULES_ROW_ID, RULES_KIND, None, data, {})
 
 
+def engine_sources_images(stored: kept_sources.StoredEngineSources) -> list[RowImage]:
+    """The `engine_sources` row (T-170 B2c): its record, and each kept text and the other inputs as `|u1`
+    blobs named by their content, so a change set names them and never carries them."""
+    data, blobs = kept_sources.encode(stored)
+    return _entity_images(kept_sources.ROW_ID, kept_sources.KIND, None, data, blobs)
+
+
 def issue_note_images(note: IssueNote) -> list[RowImage]:
     data = {"issue_id": note.issue_id, "text": note.text, "accepted": note.accepted}
     return _entity_images(issue_note_row_id(note.issue_id), ISSUE_NOTE_KIND, None, data, {})
@@ -833,6 +851,8 @@ def _insert_rows(
     emit_rows(conn, rules_images(document.rules))
     for note in document.issue_notes.values():
         emit_rows(conn, issue_note_images(note))
+    if document.engine_sources is not None:
+        emit_rows(conn, engine_sources_images(document.engine_sources))
 
 
 def _write_database(target: Path, document: ProjectDocument, saved_at: str) -> None:
@@ -1223,6 +1243,7 @@ def _decode_entities(
     stops: tuple[Stop, ...] = ()
     rules = RulesSetting()
     notes: dict[str, IssueNote] = {}
+    kept: kept_sources.StoredEngineSources | None = None
     # The override rows are not read here: `_decode_overrides` reads them, and drops a damaged row (F2).
     rows = conn.execute(
         "SELECT id, kind, parent, data FROM entity WHERE kind <> ? AND variant_id IS NULL", (OVERRIDE_KIND,)
@@ -1246,6 +1267,8 @@ def _decode_entities(
                 rules = _rules_setting(data)
             elif kind == ISSUE_NOTE_KIND:
                 notes[row_id] = _issue_note(row_id, data)
+            elif kind == kept_sources.KIND and row_id == kept_sources.ROW_ID:
+                kept = kept_sources.decode(data, blobs)
     runs: dict[str, StoredRun] = {}
     for run_id, parent, data in runs_raw:
         with _refusing(name, "entity"):
@@ -1262,7 +1285,7 @@ def _decode_entities(
         if trainset_id is not None and trainset_id not in trainsets:
             raise _damaged(name, "entity", "a run refers to a trainset the file does not hold")
         runs[run_id] = StoredRun(run, source, parent, trainset_id, attached_key)
-    return alignments, runs, trainsets, stops, rules, notes
+    return alignments, runs, trainsets, stops, rules, notes, kept
 
 
 def _file_row(
@@ -1919,7 +1942,7 @@ def _decode_document(conn: sqlite3.Connection, name: str, readers: ReaderCatalog
     alignment_design_ids = {
         row_id for row_id, row in design.items() if row.kind == migrations.ALIGNMENT_DESIGN_KIND
     }
-    alignments, runs, trainsets, stops, rules, notes = _decode_entities(
+    alignments, runs, trainsets, stops, rules, notes, kept = _decode_entities(
         conn, name, blobs, alignment_design_ids
     )
     _check_alignment_designs(name, design, alignments)
@@ -1952,6 +1975,7 @@ def _decode_document(conn: sqlite3.Connection, name: str, readers: ReaderCatalog
         definitions=definitions,
         rules=rules,
         issue_notes=notes,
+        engine_sources=kept,
     )
 
 
@@ -2380,6 +2404,8 @@ def decode_entity(
             return _rules_setting(data)
         if kind == ISSUE_NOTE_KIND:
             return _issue_note(row_id, data)
+        if kind == kept_sources.KIND and row_id == kept_sources.ROW_ID:
+            return kept_sources.decode(data, blobs)
     raise _damaged(name, "entity", f"a row of kind '{kind}' is not one this build edits")
 
 

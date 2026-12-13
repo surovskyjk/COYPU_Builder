@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## The checks' row of the bands under the profile (T-190, contract item 4, acceptance criterion 8): "Checks" comes after T-175's bands,
 ## draws one span per issue of the design shown over exactly its stations in its severity's colour, and is hidden and kept like the
-## strip's own bands. There is no "Speed" row: the backend sends no speed profile.
+## strip's own bands. The checks draw no speeds: those have their own row ([SpeedBand], T-170 B2b).
 
 const DESIGN := "design-k"
 const SETTINGS := "user://test_limit_bands.cfg"
@@ -99,7 +99,9 @@ func test_the_row_hides_and_is_kept_like_the_other_bands() -> void:
 	auto_free(bands)
 	bands.setup(panel.strip(), _checks([ChecksFakes.issue("err", DESIGN, 300.0, 520.0)]), func() -> String: return DESIGN)
 	var popup := panel.bands_menu().get_popup()
-	assert_int(popup.item_count).is_equal(BandsStrip.BAND_ORDER.size() + 1)
+	# The panel's own rows come first: the strip's bands and the Speeds row (T-170 B2b).
+	assert_int(popup.item_count).is_equal(panel.strip().row_keys().size())
+	assert_str(String(panel.strip().row_keys()[-1])).is_equal(String(LimitBands.ROW_KEY))
 	assert_str(popup.get_item_text(popup.item_count - 1)).is_equal("Checks")
 	var full := panel.strip().strip_height()
 	panel.set_band_visible(LimitBands.ROW_KEY, false)

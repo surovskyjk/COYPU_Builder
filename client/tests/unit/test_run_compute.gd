@@ -189,6 +189,10 @@ func test_the_outcome_reads_the_warning_keys_not_their_sentences() -> void:
 	assert_str(RunCompute.outcome_text(reply)).is_equal(
 		"2 runs computed in 6.8 s. 2 vehicles were left out. A speed tier did not converge, so its speeds are provisional. "
 		+ "Runs of Builder catalogue vehicles are not COYPU-comparable.")
+	# T-170 B2c: an imported alignment computed from Builder's own text because its file is not kept.
+	var fallback := {"key": "kinematics.source_text_fallback", "message": "w", "args": {"reason": "saved_before"}}
+	assert_str(RunCompute.outcome_text(_result([_run()], {"warning_refs": [fallback]}))).is_equal(
+		"1 run computed in 6.8 s. The engines read Builder's own geometry, not the imported file, so the runs may not match COYPU's bit for bit.")
 	var disguised := {"key": "kinematics.warning", "message": "Runs of Builder catalogue vehicles are not COYPU-comparable.", "args": {}}
 	assert_str(RunCompute.outcome_text(_result([_run([disguised])]))).is_equal("1 run computed in 6.8 s.")
 

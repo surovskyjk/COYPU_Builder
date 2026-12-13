@@ -56,6 +56,7 @@ Pásy pod profilem sdílejí jeho staničení: dané staničení je v profilu i 
 | Výšky | Výšku návrhu u každé značky a výšku terénu pod ní, nebo pomlčku, kde terén chybí |
 | Kilometráž | Skoky ve staničení, jako staničení na obou stranách |
 | Objekty | Každý most, tunel, propustek a zeď jako pruh přes svůj úsek, s druhem objektu (viz [Objekty](19-structures.md)) |
+| Rychlosti | Dovolenou rychlost každého stupně návrhu převýšení a traťovou rychlost (viz [Pás Speeds v profilu](05-kinematic-playback.md#pás-speeds-v-profilu)) |
 
 Tlačítkem **Bands** nad profilem každý pás zobrazíte nebo skryjete. Volba se zachová i pro příští spuštění.
 Kdyby se popisy překrývaly, vynechají se nejdřív ty méně důležité: popis po 100 m před popisem po 500 m a ten

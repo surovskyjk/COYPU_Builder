@@ -1497,6 +1497,12 @@ func _capture_profile_vpi_drag() -> void:
 	if not await _wait_until(shown, _DRAG_COMMIT_TIMEOUT_S):
 		_errors.append("profile_vpi_drag: the Profile panel did not show the design's profile and bands")
 		return
+	# T-170 B2b: the design's speeds are computed from the Speeds row, so the pictures show its lines; each drag then marks them stale
+	# and its undo makes them current again.
+	var speeds := panel.speed_band()
+	await speeds.compute()
+	if speeds.status() != SpeedBand.Status.READY:
+		_errors.append("profile_vpi_drag: the Speeds row did not compute the design's speeds: %s" % speeds.message())
 	for preset in block["presets"]:
 		await _vpi_drag_in_preset(String(preset), panel, block)
 	editor.leave()

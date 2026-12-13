@@ -313,7 +313,8 @@ async def test_the_journal_of_an_import_keeps_no_local_path():
     assert [command for command, _params in journal] == ["import.landxml", "import.coypu"]
     landxml, coypu = (json.loads(params) for _command, params in journal)
     assert landxml == {"crs": "EPSG:5514"}
-    assert [json.loads(part) for part in coypu] == [{}, {}, {}]  # a group keeps each part's parameters
+    # a group keeps each part's parameters: alignments, stops, runs, kept engine sources (T-170 B2c)
+    assert [json.loads(part) for part in coypu] == [{}, {}, {}, {}]
     for _command, params in journal:
         assert KRALUPY_XML.name not in params and KRALUPY_COYPU.name not in params
 

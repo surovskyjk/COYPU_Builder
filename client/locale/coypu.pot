@@ -12,7 +12,7 @@ msgstr ""
 msgid "  (%s)"
 msgstr ""
 
-#: client/addons/coypu_profile/profile_panel.gd:1246
+#: client/addons/coypu_profile/profile_panel.gd:1247
 msgid " (pointer)"
 msgstr ""
 
@@ -48,7 +48,7 @@ msgstr ""
 msgid " — COYPU Builder"
 msgstr ""
 
-#: client/addons/coypu_profile/profile_panel.gd:1190 client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:283 client/addons/coypu_shell/ui/top_bar/ribbon.gd:774
+#: client/addons/coypu_profile/profile_panel.gd:1191 client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:283 client/addons/coypu_shell/ui/top_bar/ribbon.gd:774
 msgid "%s\n%s"
 msgstr ""
 
@@ -94,6 +94,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/variants/variant_picker.gd:74
 msgid "%s (preferred)"
+msgstr ""
+
+#: client/addons/coypu_profile/speed_band.gd:510
+msgid "%s (provisional)"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:647
@@ -236,13 +240,13 @@ msgid_plural "%s runs"
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_shell/ui/shell/run_compute.gd:155
+#: client/addons/coypu_shell/ui/shell/run_compute.gd:156
 msgid "%s run computed in %s s."
 msgid_plural "%s runs computed in %s s."
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_shell/ui/shell/run_compute.gd:151
+#: client/addons/coypu_shell/ui/shell/run_compute.gd:152
 msgid "%s run computed, from the results kept in this session."
 msgid_plural "%s runs computed, from the results kept in this session."
 msgstr[0] ""
@@ -278,7 +282,7 @@ msgstr ""
 msgid "%s tracks"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/run_compute.gd:161
+#: client/addons/coypu_shell/ui/shell/run_compute.gd:162
 msgid "%s vehicle was left out."
 msgid_plural "%s vehicles were left out."
 msgstr[0] ""
@@ -466,7 +470,7 @@ msgstr ""
 msgid "0 turns the near band off. A value below 6 m is widened to the 6 m track clearance."
 msgstr ""
 
-#: client/addons/coypu_profile/profile_panel.gd:451
+#: client/addons/coypu_profile/profile_panel.gd:452
 msgid "1 km"
 msgstr ""
 
@@ -482,7 +486,7 @@ msgstr ""
 msgid "3D models"
 msgstr ""
 
-#: client/addons/coypu_profile/profile_panel.gd:451
+#: client/addons/coypu_profile/profile_panel.gd:452
 msgid "5 km"
 msgstr ""
 
@@ -582,7 +586,7 @@ msgstr ""
 msgid "A spacing in metres, such as 60, or a table by radius, such as 0: 45; 2000: 60 (from R 0 m every 45 m, from R 2000 m every 60 m)."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/run_compute.gd:163
+#: client/addons/coypu_shell/ui/shell/run_compute.gd:164
 msgid "A speed tier did not converge, so its speeds are provisional."
 msgstr ""
 
@@ -764,6 +768,10 @@ msgstr ""
 
 #: client/addons/coypu_checks/issue_list.gd:355
 msgid "All severities"
+msgstr ""
+
+#: client/addons/coypu_profile/speed_band.gd:351
+msgid "All tiers"
 msgstr ""
 
 #: client/addons/coypu_library/model_import_dialog.gd:485
@@ -954,7 +962,7 @@ msgstr ""
 msgid "Balance %s m³"
 msgstr ""
 
-#: client/addons/coypu_profile/profile_panel.gd:1965
+#: client/addons/coypu_profile/profile_panel.gd:1973
 msgid "Bands"
 msgstr ""
 
@@ -1458,28 +1466,44 @@ msgstr ""
 msgid "Compute"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/run_compute.gd:114 client/addons/coypu_shell/ui/top_bar/ribbon.gd:259
+#: client/addons/coypu_shell/ui/shell/run_compute.gd:115 client/addons/coypu_shell/ui/top_bar/ribbon.gd:259
 msgid "Compute runs"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/run_compute.gd:144
+#: client/addons/coypu_shell/ui/shell/run_compute.gd:145
 msgid "Compute runs failed: %s"
+msgstr ""
+
+#: client/addons/coypu_profile/speed_band.gd:97
+msgid "Compute speeds"
+msgstr ""
+
+#: client/addons/coypu_profile/speed_band.gd:423
+msgid "Compute speeds failed."
+msgstr ""
+
+#: client/addons/coypu_profile/speed_band.gd:429
+msgid "Compute speeds failed: %s"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:422
 msgid "Computed by the shared COYPU engines from the project as it is now."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/run_compute.gd:131
+#: client/addons/coypu_shell/ui/shell/run_compute.gd:132
 msgid "Computing runs: publishing the results…"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/run_compute.gd:133
+#: client/addons/coypu_shell/ui/shell/run_compute.gd:134
 msgid "Computing runs: reading the inputs…"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/run_compute.gd:132
+#: client/addons/coypu_shell/ui/shell/run_compute.gd:133
 msgid "Computing runs: the engines are running…"
+msgstr ""
+
+#: client/addons/coypu_profile/speed_band.gd:599
+msgid "Computing speeds: the engines are running…"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/top_bar/ribbon.gd:593
@@ -1598,7 +1622,7 @@ msgstr ""
 msgid "Curvature (1/m)"
 msgstr ""
 
-#: client/addons/coypu_profile/profile_panel.gd:951
+#: client/addons/coypu_profile/profile_panel.gd:952
 msgid "Cut"
 msgstr ""
 
@@ -1606,7 +1630,7 @@ msgstr ""
 msgid "Cut %s"
 msgstr ""
 
-#: client/addons/coypu_profile/profile_panel.gd:1270
+#: client/addons/coypu_profile/profile_panel.gd:1271
 msgid "Cut %s m²"
 msgstr ""
 
@@ -2126,7 +2150,7 @@ msgstr ""
 msgid "Files…"
 msgstr ""
 
-#: client/addons/coypu_profile/profile_panel.gd:952
+#: client/addons/coypu_profile/profile_panel.gd:953
 msgid "Fill"
 msgstr ""
 
@@ -2134,7 +2158,7 @@ msgstr ""
 msgid "Fill %s"
 msgstr ""
 
-#: client/addons/coypu_profile/profile_panel.gd:1271
+#: client/addons/coypu_profile/profile_panel.gd:1272
 msgid "Fill %s m²"
 msgstr ""
 
@@ -2142,7 +2166,7 @@ msgstr ""
 msgid "Finished ground"
 msgstr ""
 
-#: client/addons/coypu_cross_section/cross_section_view.gd:104 client/addons/coypu_profile/profile_panel.gd:455
+#: client/addons/coypu_cross_section/cross_section_view.gd:104 client/addons/coypu_profile/profile_panel.gd:456
 msgid "Fit"
 msgstr ""
 
@@ -2282,11 +2306,11 @@ msgstr ""
 msgid "Ground"
 msgstr ""
 
-#: client/addons/coypu_profile/profile_panel.gd:1255
+#: client/addons/coypu_profile/profile_panel.gd:1256
 msgid "Ground %s m"
 msgstr ""
 
-#: client/addons/coypu_profile/profile_panel.gd:1256
+#: client/addons/coypu_profile/profile_panel.gd:1257
 msgid "Ground − rail %s"
 msgstr ""
 
@@ -2466,7 +2490,7 @@ msgstr ""
 msgid "Import a junction family…"
 msgstr ""
 
-#: client/addons/coypu_profile/profile_panel.gd:1186
+#: client/addons/coypu_profile/profile_panel.gd:1187
 msgid "Import an alignment to see its ground profile"
 msgstr ""
 
@@ -2752,6 +2776,10 @@ msgstr ""
 msgid "Line speed"
 msgstr ""
 
+#: client/addons/coypu_profile/speed_band.gd:523
+msgid "Line speed %s"
+msgstr ""
+
 #: client/addons/coypu_alignment/design_inspector_section.gd:327
 msgid "Linear"
 msgstr ""
@@ -2764,7 +2792,7 @@ msgstr ""
 msgid "List truncated at %s"
 msgstr ""
 
-#: client/addons/coypu_profile/profile_panel.gd:1188
+#: client/addons/coypu_profile/profile_panel.gd:1189
 msgid "Loading the ground profile…"
 msgstr ""
 
@@ -3060,11 +3088,11 @@ msgstr ""
 msgid "No family"
 msgstr ""
 
-#: client/addons/coypu_profile/profile_panel.gd:953
+#: client/addons/coypu_profile/profile_panel.gd:954
 msgid "No ground data"
 msgstr ""
 
-#: client/addons/coypu_profile/profile_panel.gd:953
+#: client/addons/coypu_profile/profile_panel.gd:954
 msgid "No ground data, e.g. water under a bridge"
 msgstr ""
 
@@ -3132,6 +3160,14 @@ msgstr ""
 msgid "No section region on this design. Add one to build its corridor."
 msgstr ""
 
+#: client/addons/coypu_profile/speed_band.gd:597
+msgid "No speeds computed for this design."
+msgstr ""
+
+#: client/addons/coypu_profile/speed_band.gd:512
+msgid "No speeds for this tier."
+msgstr ""
+
 #: client/addons/coypu_shell/ui/inspector_panel/design_sections.gd:304 client/addons/coypu_shell/ui/variants/stages_dialog.gd:267 client/tests/unit/test_inspector_design_fields.gd:220 client/tests/unit/test_inspector_design_fields.gd:423
 msgid "No stage"
 msgstr ""
@@ -3144,11 +3180,11 @@ msgstr ""
 msgid "No structure on this track. Place one with Structure… on the Construct tab."
 msgstr ""
 
-#: client/addons/coypu_profile/profile_panel.gd:1212
+#: client/addons/coypu_profile/profile_panel.gd:1213
 msgid "No terrain covers this alignment — import terrain to see the ground"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/run_compute.gd:143
+#: client/addons/coypu_profile/speed_band.gd:428 client/addons/coypu_shell/ui/shell/run_compute.gd:144
 msgid "No vehicle of the project can be run by the engines. Open a COYPU run to bring its vehicles."
 msgstr ""
 
@@ -3320,7 +3356,7 @@ msgstr ""
 msgid "Online source: %s"
 msgstr ""
 
-#: client/addons/coypu_profile/profile_panel.gd:1213
+#: client/addons/coypu_profile/profile_panel.gd:1214
 msgid "Only a surface model covers this alignment (%s) — import bare-ground terrain for cut and fill"
 msgstr ""
 
@@ -3696,7 +3732,7 @@ msgstr ""
 msgid "Rail"
 msgstr ""
 
-#: client/addons/coypu_profile/profile_panel.gd:1253
+#: client/addons/coypu_profile/profile_panel.gd:1254
 msgid "Rail %s m"
 msgstr ""
 
@@ -3758,6 +3794,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/shell/project_files.gd:905 client/addons/coypu_shell/ui/shell/project_files.gd:934
 msgid "Reading the project…"
+msgstr ""
+
+#: client/addons/coypu_profile/speed_band.gd:595
+msgid "Reading the speeds…"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/top_bar/ribbon.gd:357 client/addons/coypu_shell/ui/top_bar/ribbon.gd:919
@@ -3904,7 +3944,7 @@ msgstr ""
 msgid "Result"
 msgstr ""
 
-#: client/addons/coypu_profile/profile_panel.gd:985 client/addons/coypu_shell/ui/dialogs/provider_reimport_dialog.gd:44
+#: client/addons/coypu_profile/profile_panel.gd:986 client/addons/coypu_shell/ui/dialogs/provider_reimport_dialog.gd:44
 msgid "Retry"
 msgstr ""
 
@@ -3980,15 +4020,19 @@ msgstr ""
 msgid "Run checks"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/run_compute.gd:115 client/addons/coypu_shell/ui/top_bar/ribbon.gd:261
+#: client/addons/coypu_shell/ui/shell/run_compute.gd:116 client/addons/coypu_shell/ui/top_bar/ribbon.gd:261
 msgid "Run the shared COYPU engines on the selected alignment with the project's vehicles. Press again to cancel."
+msgstr ""
+
+#: client/addons/coypu_profile/speed_band.gd:98
+msgid "Run the shared COYPU engines on this design with the project's vehicles."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:575
 msgid "Run to play"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/run_compute.gd:166
+#: client/addons/coypu_shell/ui/shell/run_compute.gd:169
 msgid "Runs of Builder catalogue vehicles are not COYPU-comparable."
 msgstr ""
 
@@ -4136,7 +4180,7 @@ msgstr ""
 msgid "Select a design to see its cross-sections."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/run_compute.gd:76
+#: client/addons/coypu_shell/ui/shell/run_compute.gd:77
 msgid "Select an alignment to compute its runs."
 msgstr ""
 
@@ -4380,6 +4424,10 @@ msgstr ""
 msgid "Spacing [m]"
 msgstr ""
 
+#: client/addons/coypu_profile/speed_band.gd:103
+msgid "Speeds"
+msgstr ""
+
 #: client/addons/coypu_cross_section/section_regions_panel.gd:323
 msgid "Split at cursor"
 msgstr ""
@@ -4398,6 +4446,14 @@ msgstr ""
 
 #: client/addons/coypu_systems/systems_text.gd:83
 msgid "Stagger"
+msgstr ""
+
+#: client/addons/coypu_profile/speed_band.gd:582
+msgid "Stale"
+msgstr ""
+
+#: client/addons/coypu_profile/speed_band.gd:504
+msgid "Stale: compute again"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/history_panel/history_panel.gd:230
@@ -4452,7 +4508,7 @@ msgstr ""
 msgid "Stop building"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/run_compute.gd:110
+#: client/addons/coypu_shell/ui/shell/run_compute.gd:111
 msgid "Stop computing"
 msgstr ""
 
@@ -4460,7 +4516,7 @@ msgstr ""
 msgid "Stop the build in progress. The corridor shown stays as it was."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/run_compute.gd:110
+#: client/addons/coypu_shell/ui/shell/run_compute.gd:111
 msgid "Stop the compute in progress. The runs stay as they were."
 msgstr ""
 
@@ -4468,7 +4524,7 @@ msgstr ""
 msgid "Stopping the build…"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/run_compute.gd:100
+#: client/addons/coypu_shell/ui/shell/run_compute.gd:101
 msgid "Stopping the compute…"
 msgstr ""
 
@@ -4568,7 +4624,7 @@ msgstr ""
 msgid "Terrain opacity"
 msgstr ""
 
-#: client/addons/coypu_profile/profile_panel.gd:1274
+#: client/addons/coypu_profile/profile_panel.gd:1275
 msgid "Terrain revision %s"
 msgstr ""
 
@@ -4716,7 +4772,7 @@ msgstr ""
 msgid "The backend stayed busy — try again in a moment."
 msgstr ""
 
-#: client/addons/coypu_profile/profile_panel.gd:1967
+#: client/addons/coypu_profile/profile_panel.gd:1975
 msgid "The bands shown under the profile"
 msgstr ""
 
@@ -4768,7 +4824,11 @@ msgstr ""
 msgid "The checks the pack sets no limit for: they did not run, so they did not pass"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/run_compute.gd:139
+#: client/addons/coypu_profile/speed_band.gd:425
+msgid "The compute was stopped."
+msgstr ""
+
+#: client/addons/coypu_shell/ui/shell/run_compute.gd:140
 msgid "The compute was stopped; the runs are as they were."
 msgstr ""
 
@@ -4864,8 +4924,12 @@ msgstr ""
 msgid "The ends {node} and {other} are {gap_m} m apart: they are not joined."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/run_compute.gd:149
+#: client/addons/coypu_shell/ui/shell/run_compute.gd:150
 msgid "The engines made no run: no vehicle is certified for the design tier's cant."
+msgstr ""
+
+#: client/addons/coypu_shell/ui/shell/run_compute.gd:166
+msgid "The engines read Builder's own geometry, not the imported file, so the runs may not match COYPU's bit for bit."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:357
@@ -4952,7 +5016,7 @@ msgstr ""
 msgid "The grade from VPI {vpi} to VPI {vpi_next} is above the maximum"
 msgstr ""
 
-#: client/addons/coypu_profile/profile_panel.gd:1190
+#: client/addons/coypu_profile/profile_panel.gd:1191
 msgid "The ground profile could not be computed"
 msgstr ""
 
@@ -5408,6 +5472,18 @@ msgstr ""
 msgid "The speed every check of this design takes. Empty: each curve's speed comes from the rule pack."
 msgstr ""
 
+#: client/addons/coypu_profile/speed_band.gd:332
+msgid "The speed tiers the Speeds band shows"
+msgstr ""
+
+#: client/addons/coypu_profile/speed_band.gd:237
+msgid "The speeds could not be read."
+msgstr ""
+
+#: client/addons/coypu_profile/speed_band.gd:254
+msgid "The speeds could not be read: %s"
+msgstr ""
+
 #: client/addons/coypu_systems/rule_dialog.gd:555
 msgid "The station in km, as snapped to the track; type another to move the end."
 msgstr ""
@@ -5618,6 +5694,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/provider_reimport_dialog.gd:92
 msgid "This version of Builder does not know the provider “%s”, so “%s” cannot be fetched again. Update Builder, or remove the source from the project."
+msgstr ""
+
+#: client/addons/coypu_profile/speed_band.gd:354
+msgid "Tier %s"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/history_panel/history_panel.gd:50
@@ -5900,7 +5980,7 @@ msgstr ""
 msgid "Vertical curve %s"
 msgstr ""
 
-#: client/addons/coypu_profile/profile_panel.gd:935
+#: client/addons/coypu_profile/profile_panel.gd:936
 msgid "Vertical exaggeration"
 msgstr ""
 
@@ -5908,7 +5988,7 @@ msgstr ""
 msgid "Vertical profile is idealised"
 msgstr ""
 
-#: client/addons/coypu_profile/profile_panel.gd:972
+#: client/addons/coypu_profile/profile_panel.gd:973
 msgid "Vertical profile is idealised in this dataset"
 msgstr ""
 
@@ -5996,7 +6076,7 @@ msgstr ""
 msgid "Who to credit when the data is shown"
 msgstr ""
 
-#: client/addons/coypu_profile/profile_panel.gd:451
+#: client/addons/coypu_profile/profile_panel.gd:452
 msgid "Whole line"
 msgstr ""
 
@@ -6016,7 +6096,7 @@ msgstr ""
 msgid "Width %s"
 msgstr ""
 
-#: client/addons/coypu_profile/profile_panel.gd:925
+#: client/addons/coypu_profile/profile_panel.gd:926
 msgid "Window width"
 msgstr ""
 
@@ -6220,7 +6300,7 @@ msgstr ""
 msgid "km %s"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/inspector_panel/design_sections.gd:122
+#: client/addons/coypu_profile/speed_band.gd:103 client/addons/coypu_shell/ui/inspector_panel/design_sections.gd:122
 msgid "km/h"
 msgstr ""
 
@@ -6252,11 +6332,11 @@ msgstr ""
 msgid "no files"
 msgstr ""
 
-#: client/addons/coypu_profile/profile_panel.gd:1262
+#: client/addons/coypu_profile/profile_panel.gd:1263
 msgid "no ground data"
 msgstr ""
 
-#: client/addons/coypu_profile/profile_panel.gd:1733 client/addons/coypu_profile/profile_panel.gd:1753
+#: client/addons/coypu_profile/profile_panel.gd:1734 client/addons/coypu_profile/profile_panel.gd:1754
 msgid "no ground data (e.g. water)"
 msgstr ""
 
@@ -6330,11 +6410,11 @@ msgstr ""
 msgid "status"
 msgstr ""
 
-#: client/addons/coypu_profile/profile_panel.gd:1222
+#: client/addons/coypu_profile/profile_panel.gd:1223
 msgid "surface model"
 msgstr ""
 
-#: client/addons/coypu_profile/profile_panel.gd:1259
+#: client/addons/coypu_profile/profile_panel.gd:1260
 msgid "surface model only"
 msgstr ""
 
@@ -6502,7 +6582,7 @@ msgstr ""
 msgid "‰"
 msgstr ""
 
-#: client/addons/coypu_profile/profile_panel.gd:510
+#: client/addons/coypu_profile/profile_panel.gd:511
 msgid "≈ %s×"
 msgstr ""
 

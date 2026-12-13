@@ -57,6 +57,7 @@ from coypu_document import (
     recorder,
     variants,
 )
+from coypu_document import engine_sources as kept_sources
 from coypu_document import lock as project_lock
 from coypu_document import store as project_store
 from coypu_document.coypub import StageRecord, VariantRecord
@@ -430,8 +431,8 @@ from coypu_server.session import (
     AlignmentEntry,
     ContextCache,
     DesignEntry,
+    EngineSources,
     ImageryCache,
-    KeptSourceText,
     PendingCapture,
     ProjectState,
     RunEntry,
@@ -1252,6 +1253,7 @@ def _document_of(project: ProjectState, name: str) -> coypub.ProjectDocument:
         design=dict(project.design),
         stages=project.stages,
         definitions=dict(project.definitions),
+        engine_sources=project.engine_sources.stored(),
     )
 
 
@@ -1738,6 +1740,7 @@ def _memory_keys(
     keys += [(recorder.ENTITY, identity) for identity in document.issue_notes]
     keys.append((recorder.ENTITY, coypub.STOPS_ROW_ID))
     keys.append((recorder.ENTITY, coypub.RULES_ROW_ID))
+    keys.append(computed_runs.ENGINE_SOURCES_KEY)
     for identity in document.sources:
         skip = recorder.SOURCE_OBJECTS if identity in unchanged else None
         keys += [(group, identity) for group in SOURCE_GROUPS if group != skip]
@@ -1967,6 +1970,7 @@ async def handle_project_open(session: Session, params: dict[str, Any] | None) -
             definitions=dict(document.definitions),
             rules=document.rules,
             issue_notes=dict(document.issue_notes),
+            engine_sources=EngineSources.from_stored(document.engine_sources),
             # the file's revision, and one more when the re-reads changed an editable project: it is then
             # unsaved
             # (T-156). A read-only session writes nothing, so it keeps the file's revision and is clean.
@@ -2268,8 +2272,12 @@ async def handle_import_landxml(session: Session, params: dict[str, Any] | None)
         raise ProtocolError(ErrorCode.EMPTY, "file carries no <Alignment> elements")
     check_job()  # a cancel stops the import here, before it changes the project (T-163 Part B)
     summaries, alignment_ids = _import_alignments(project, raws, req.crs, req.profile_idealised)
-    _keep_source_text(project, alignment_ids, data)
-    keys = {_PLACE_KEY, *((recorder.ENTITY, alignment_id) for alignment_id in alignment_ids)}
+    computed_runs.keep_source_text(project, alignment_ids, data)
+    keys = {
+        _PLACE_KEY,
+        computed_runs.ENGINE_SOURCES_KEY,
+        *((recorder.ENTITY, alignment_id) for alignment_id in alignment_ids),
+    }
     await _record_command(session, project, "import.landxml", params, "Import LandXML", keys)
     return msgspec.to_builtins(ImportLandxmlResult(tuple(summaries))), {}
 
@@ -2310,24 +2318,14 @@ def _read_landxml_file(path: Path) -> tuple[list[LandXmlAlignment], bytes]:
     return read_landxml(data, token=token), data
 
 
-def _keep_source_text(project: ProjectState, alignment_ids: list[str], data: bytes | None) -> None:
-    """Keeps the text one imported alignment was read from, for `kinematics.compute` (T-170 B2, contract 2).
-    Only a file of one alignment is kept: COYPU picks an alignment by its position among every element named
-    `...Alignment`, which may differ from Builder's count, so a file of several is written again instead."""
-    if data is None or len(alignment_ids) != 1:
-        return
-    alignment_id = alignment_ids[0]
-    entry = project.alignments[alignment_id]
-    project.engine_sources.texts[alignment_id] = KeptSourceText(entry.generation, data, 0)
-
-
 @dataclass(frozen=True)
 class _CoypuEngineSources:
     """COYPU's own inputs an archive holds for `kinematics.compute` (T-170 B2): the LandXML text of its one
-    alignment (None for several, or for an optimised archive), each run's vehicle rows by run index, the
-    settings, and the `trainStops` rows in km."""
+    alignment (None for several, or for an optimised archive, with the reason in `text_reason`), each run's
+    vehicle rows by run index, the settings, and the `trainStops` rows in km."""
 
     text: bytes | None
+    text_reason: str | None
     vehicle_rows: tuple[CoypuVehicleRows | None, ...]
     settings: dict[str, Any]
     stop_rows: tuple[tuple[Any, ...], ...] | None  # None for an optimised archive: its stops moved
@@ -2392,10 +2390,12 @@ def _read_coypu_bundle_with_sources(path: Path):
         trainset, warning = _trainset_for_vehicle(coypu_project, index)
         runs.append((run, trainset, warning))
     shown_stops = coypu_project.map_stops_to_active(stops) if on_active else stops
+    one_text = len(xml_texts) == 1 and len(raws) == 1
     sources = _CoypuEngineSources(
-        text=xml_texts[0].encode("utf-8")
-        if len(xml_texts) == 1 and len(raws) == 1 and not on_active
-        else None,
+        text=xml_texts[0].encode("utf-8") if one_text and not on_active else None,
+        text_reason=None
+        if one_text and not on_active
+        else (kept_sources.OPTIMISED if on_active else kept_sources.SEVERAL_ALIGNMENTS),
         vehicle_rows=tuple(_archive_vehicle_rows(coypu_project, index) for index in range(len(runs))),
         settings=copy.deepcopy(dict(coypu_project.settings)),
         stop_rows=None if on_active else coypu_project.train_stop_rows(),
@@ -2423,8 +2423,12 @@ async def handle_import_coypu(session: Session, params: dict[str, Any] | None) -
     # the archive's files are imported part by part, and the parts are one history entry (T-166 B2)
     async with commands.group("Import COYPU project"):
         result = await _import_coypu_parts(session, project, params, req, raws, stops, bundle)
-    alignment_summaries, run_summaries, trainset_summaries, warnings = result
-    _keep_coypu_sources(project, sources, alignment_summaries, run_summaries, stops)
+        alignment_summaries, run_summaries, trainset_summaries, warnings = result
+        check_job()
+        # the archive's own inputs for `kinematics.compute` are a part of the same entry (T-170 B2c)
+        _keep_coypu_sources(project, sources, alignment_summaries, run_summaries, stops)
+        keys = {computed_runs.ENGINE_SOURCES_KEY}
+        await _record_command(session, project, "import.coypu", params, "Import COYPU project", keys)
     warnings = [*archive_warnings, *warnings]
     result = ImportCoypuResult(
         alignments=tuple(alignment_summaries),
@@ -2447,9 +2451,11 @@ def _keep_coypu_sources(
 ) -> None:
     """Keeps COYPU's own inputs of a completed `import.coypu` for `kinematics.compute` (T-170 B2): the text of
     its alignment, each vehicle's rows by the trainset made for it, the settings, and the stop rows in km with
-    the stops they became. A cancelled import never gets here."""
+    the stops they became. It runs inside the import's group, and the caller records the `engine_sources` row
+    with it, so they are saved with the import and undone with it (T-170 B2c)."""
     kept = project.engine_sources
-    _keep_source_text(project, [summary.alignment_id for summary in alignments], sources.text)
+    alignment_ids = [summary.alignment_id for summary in alignments]
+    computed_runs.keep_source_text(project, alignment_ids, sources.text, sources.text_reason)
     for summary, rows in zip(runs, sources.vehicle_rows, strict=False):
         if summary.trainset_id is not None and rows is not None:
             kept.vehicle_rows[summary.trainset_id] = rows

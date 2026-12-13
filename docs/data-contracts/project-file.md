@@ -65,6 +65,21 @@ Rows of each kind in `entity`:
   and `parent` its source id. `data` is `{"hidden": bool, "height_m": number | null, "note": string}`. An
   override whose three fields are at their defaults is not written. A row read from a file with those values is
   skipped without a warning.
+- **`engine_sources`** (T-170 B2c): at most one row, with `id` `"engine_sources"`: COYPU's own inputs the imports
+  kept for `kinematics.compute` (`coypu_document/engine_sources.py`). `data` is `{"codec": 1, "texts": {<alignment
+  id>: {"text": {"$blob": "arr:<sha256>"}, "index": int, "alignment": <sha256 hex>}}, "unkept": {<alignment id>:
+  <reason>}, "inputs": {"$blob": "arr:<sha256>"} | null}`. Each text is the bytes the import read, as a `|u1`
+  blob; `index` is the alignment's place among the file's alignments, and `alignment` the SHA-256 of the
+  alignment's encoding as the import made it, its name left blank, so the text is used while the alignment's
+  geometry is unedited, after a rename too. `unkept` names why an imported alignment has no text:
+  `several_alignments`, `optimised`, `too_large` (over the 512 MiB of one stored product) or `over_budget` (the
+  project's texts over 2 GiB in all). `inputs` is a `|u1` blob of
+  the JSON `{"settings": <the archive's settingsData> | null, "stop_rows": [[km, dwell s, name], ...] | null,
+  "stops": [<Stop>] | null, "vehicles": {<trainset id>: <the vehicle's raw rows>}}`. The import that keeps them
+  records the row in its own history entry, so its undo drops them. A file without the row (saved before
+  T-170 B2c) opens unchanged: its imported alignments compute from Builder's own LandXML, with the
+  `kinematics.source_text_fallback` warning, reason `saved_before`. A row this version cannot read (another
+  `codec`, a field of the wrong type) opens as kept nothing, with the reason `damaged`; it never refuses the file.
 
 `source_dataset` rows: `data` is `{"dataset": <SourceDataset>, "warnings": [...], "resolution_m": number |
 null, "clip": <ClipRegion> | null, "shown": bool, "fetched_at": string | null}`. The clip is the one the import used, which is also

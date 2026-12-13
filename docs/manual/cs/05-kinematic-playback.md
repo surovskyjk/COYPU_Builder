@@ -56,6 +56,16 @@ První výpočet trvá o několik sekund déle než samotná výpočetní jádra
 procesu. Opakovaný výpočet bez jakékoli změny je okamžitý: Builder si poslední výsledky v rámci relace
 pamatuje. Vypočtené jízdy se do souboru projektu neukládají; po otevření projektu je vypočtěte znovu.
 
+Soubor projektu si ponechává to, co výpočetní jádra čtou: importovaný text LandXML trasy, vozidla COYPU
+a nastavení a zastavení archivu. Výpočet po otevření projektu proto dá bit po bitu tytéž jízdy a rychlosti
+jako před uložením. Přejmenování importované trasy na tom nic nemění. Jakmile se změní její geometrie,
+výpočetní jádra čtou LandXML, které o ní zapíše Builder; vrácení kroku zpět k importované trase znovu čte importovaný text. Text se
+neponechá, obsahuje-li soubor více tras, je-li trasa optimalizovanou geometrií archivu COYPU, přesahuje-li
+soubor velikost, jakou smí ponechaný text mít, nebo uložila-li projekt starší verze aplikace Builder. Pak
+výpočetní jádra čtou LandXML aplikace Builder a stavový řádek připojí *The engines read Builder's own
+geometry, not the imported file, so the runs may not match COYPU's bit for bit.* (jádra četla geometrii
+aplikace Builder, ne importovaný soubor, takže jízdy nemusí bit po bitu odpovídat COYPU).
+
 ### Vypočtené a zastaralé jízdy ve výběru jízdy
 
 Výběr jízdy na levém konci posuvného řádku uvádí vypočtené jízdy za importovanými, každou se značkou za
@@ -72,6 +82,27 @@ Popisek značky říká totéž celou větou.
 Výpočet nahradí dřívější vypočtené jízdy týchž vozidel a směrů; importované jízdy zůstanou. Jízdy patří ke
 kroku historie, v němž byly vypočteny: vrácení kroku vrátí jízdy vypočtené před poslední změnou, opět se
 značkou **computed**, a opakování kroku vrátí ty novější.
+
+### Pás Speeds v profilu
+
+Je-li návrh otevřen v profilu v režimu úprav (viz
+[Editor podélného profilu a půdorysný pohled](15-profile-and-plan-view.md)), pás **Speeds** (rychlosti) pod
+ostatními pásy kreslí dovolené rychlosti, které pro návrh vypočetla výpočetní jádra, v km/h:
+
+- jednu čáru pro každý stupeň návrhu převýšení (I100, I130, I150 a K) vlastní barvou, s názvem nad pásem.
+  Stupeň, jehož výpočet nekonvergoval, nese označení *provisional* (předběžný);
+- traťovou rychlost návrhu jako čárkovanou čáru s popiskem, například *Line speed 120 km/h*;
+- číslo vlevo nahoře je horní mez rychlostní osy pásu, která začíná na 0.
+
+Seznam stupňů nad profilem (**All tiers** – všechny stupně, **Tier I150** – stupeň I150, …) ukáže jeden stupeň
+nebo všechny. Najetím ukazatelem na pás přečtete staničení a rychlost nejbližší čáry. Pás sleduje i sdílený
+kurzor staničení a čte rychlost každého stupně v jeho místě.
+
+Nemá-li návrh vypočtené rychlosti, pás to oznámí větou *No speeds computed for this design.* (pro tento návrh
+nejsou vypočteny rychlosti) a vpravo od toho nabídne **Compute speeds** (vypočítat rychlosti), které návrh
+vypočte stejně jako **Compute runs**. Po úpravě, vrácení nebo opakování kroku čáry zesvětlí a pás uvede
+*Stale: compute again* (zastaralé, vypočtěte znovu) a vedle toho **Compute speeds**; vrácení kroku zpět do
+vypočteného stavu je opět zaktualizuje. Pás skryjete z nabídky **Bands** jako kterýkoli jiný pás.
 
 ## Karta Timeline
 

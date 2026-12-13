@@ -3,8 +3,8 @@
 A command names the row groups it touches, as keys. A group is one of:
 
 - `("entity", id)`: an entity row (an alignment, a run, a trainset, the stops, an object override, the
-  rule-pack setting, an issue note (T-189), or a design row, which names a variant: an alignment design is
-  one, T-167 and T-173);
+  rule-pack setting, an issue note (T-189), the kept engine sources (T-170 B2c), or a design row, which
+  names a variant: an alignment design is one, T-167 and T-173);
 - `("variant", id)` and `("stage", id)`: one variant row and one construction stage row (T-167);
 - `("source", id)`: a source's header row: its record without its objects, with its settings, report
   and flags;
@@ -34,6 +34,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from coypu_document import coypub, history, migrations
+from coypu_document import engine_sources as kept_sources
 from coypu_document.coypub import ProjectDocument, RowImage
 from coypu_document.store import StoredFile
 
@@ -136,6 +137,9 @@ def key_images(document: ProjectDocument, key: RowKey) -> tuple[RowImage, ...]:
             return tuple(coypub.rules_images(document.rules))
         if identity in document.issue_notes:
             return tuple(coypub.issue_note_images(document.issue_notes[identity]))
+        if identity == kept_sources.ROW_ID:
+            stored = document.engine_sources
+            return () if stored is None else tuple(coypub.engine_sources_images(stored))
         return ()
     if group == SOURCE:
         if identity in document.sources:

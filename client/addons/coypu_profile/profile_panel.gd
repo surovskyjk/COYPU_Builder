@@ -153,6 +153,7 @@ var _bands_generation := 0
 var _bands_applied := 0
 var _editor: VpiHandles
 var _strip: BandsStrip
+var _speed_band: SpeedBand
 var _bands_menu: MenuButton
 var _settings_path := BANDS_SETTINGS_PATH
 
@@ -1888,6 +1889,11 @@ func strip() -> BandsStrip:
 	return _strip
 
 
+## The Speeds row of the strip (T-170 B2b).
+func speed_band() -> SpeedBand:
+	return _speed_band
+
+
 func bands_menu() -> MenuButton:
 	return _bands_menu
 
@@ -1917,6 +1923,8 @@ func set_request_override(override: Callable) -> void:
 	_backend_request = override if override.is_valid() else Callable(Backend, "request")
 	if _editor != null:
 		_editor.set_request_override(override)
+	if _speed_band != null:
+		_speed_band.set_request_override(override)
 
 
 ## Test seam: the file the band choice is kept in. The choice is read from it again.
@@ -1983,6 +1991,10 @@ func _build_edit() -> void:
 	_editor.set_request_override(_backend_request)
 	add_child(_editor)
 	_load_band_choice()
+	_speed_band = SpeedBand.new()  # its own row of the strip (T-170 B2b)
+	add_child(_speed_band)
+	_speed_band.setup(self)
+	_speed_band.set_request_override(_backend_request)
 
 
 func _on_band_toggled(id: int) -> void:
