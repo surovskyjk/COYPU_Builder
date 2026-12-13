@@ -129,6 +129,7 @@ func choose(sha256: String) -> void:
 	var item := row(sha256)
 	if item != null:
 		item.select(0)
+		_tree.scroll_to_item(item)
 	_chosen = sha256
 	entry_chosen.emit(sha256)
 

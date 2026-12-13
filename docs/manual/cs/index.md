@@ -62,8 +62,8 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
 16. [Souběžné koleje](16-parallel-tracks.md) — přidání odvozené koleje, osová vzdálenost a rozšíření, zamčené úchyty, odpojení
 17. [Kontroly](17-checks.md) — balíčky pravidel a ukázkové balíčky, spuštění kontrol, průběžné kontroly při
     úpravách, seznam vad, kontroly v pohledu a v pásech, traťová rychlost návrhu
-18. [Knihovna a umísťování objektů](18-library-and-placement.md) — panel knihovny, umístění jednoho objektu,
-    řada podél koleje, rozptýlení v ploše, úchyty, objekty sledující úpravu koleje
+18. [Knihovna a umísťování objektů](18-library-and-placement.md) — panel knihovny, import modelu, umístění jednoho
+    objektu, řada podél koleje, rozptýlení v ploše, úchyty, objekty sledující úpravu koleje
 19. [Objekty](19-structures.md) — umístění mostu, tunelu, propustku nebo zdi dvěma kliknutími, vliv na zemní práce,
     profil a pásy, jak objekty sledují úpravu návrhu
 

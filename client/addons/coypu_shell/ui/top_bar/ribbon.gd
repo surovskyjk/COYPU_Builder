@@ -243,8 +243,8 @@ static func default_commands() -> Array[Dictionary]:
 		},
 		{
 			"id": CMD_IMPORT_MODEL, "group": LIBRARY_GROUP, "tab": TAB_MODEL, "label": TranslationServer.translate("Import model…"),
-			"short": TranslationServer.translate("Import"), "icon": "import_model", "disabled": true,
-			"tip": TranslationServer.translate("Import a 3D model into the library. This comes in a later version."),
+			"short": TranslationServer.translate("Import"), "icon": "import_model",
+			"tip": TranslationServer.translate("Import a 3D model (glTF, GLB, OBJ or IFC) into the library, with its licence and attribution."),
 		},
 		{
 			"id": CMD_SNAP_TRACK, "group": SNAP_GROUP, "tab": TAB_MODEL, "label": TranslationServer.translate("Track"),
@@ -833,7 +833,7 @@ func _build_button(command: Dictionary) -> Button:
 		command_button.toggled.connect(_on_checked.bind(command["id"]))
 	else:
 		command_button.pressed.connect(_on_pressed.bind(command["id"]))
-	# A command a later task brings (T-193's Import model…) is shown disabled, and its tooltip says so.
+	# A command a later task brings is shown disabled, and its tooltip says so.
 	command_button.disabled = bool(command.get("disabled", false))
 	return command_button
 

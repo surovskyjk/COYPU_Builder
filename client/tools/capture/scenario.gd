@@ -913,7 +913,9 @@ const RUNS_COMPUTE_STEPS: Array[String] = ["in_progress", "done"]
 const _ALIGNMENT_DRAG_KEYS: Array[String] = ["presets", "pi_index", "duration_s", "path_m", "normal_s"]
 const _DESIGN_START_KEYS: Array[String] = ["presets", "draw_points"]
 const _PARALLEL_TRACK_KEYS: Array[String] = ["presets", "side", "spacing_m", "pi_index", "drag_east_m", "distance_m"]
-const _LIBRARY_PLACEMENT_KEYS: Array[String] = ["presets", "array_half_length_m", "offset_m", "spacing", "trees"]
+const _LIBRARY_PLACEMENT_KEYS: Array[String] = ["presets", "array_half_length_m", "offset_m", "spacing", "trees", "model"]
+## The files `library_placement.model` may name (T-193 Part B): the formats `model.import` reads.
+const MODEL_EXTENSIONS: Array[String] = ["gltf", "glb", "obj", "ifc"]
 ## The keys of a `structures` block (T-195).
 const _STRUCTURES_KEYS: Array[String] = ["presets", "family", "range_m", "distance_m", "fallback_offset_m", "terrain_opacity"]
 
@@ -1027,10 +1029,12 @@ func _read_alignment_drag(raw: Dictionary) -> void:
 ## T-193: the library and placement pictures. On the derived design's sharpest curve, in the first preset: the library panel, the
 ## Place tool's ghost, the Array tool's ghost over `array_half_length_m` either side of the curve at `offset_m` with `spacing` (a
 ## constant or a table, as the readout card takes it), the placed masts, the masts after a PI drag, the gizmo of a selected mast and,
-## when `trees` is above 0, that many scattered trees with the frame times shown and hidden. In every other preset, the library panel.
+## when `trees` is above 0, that many scattered trees with the frame times shown and hidden. With `model`, a repository-relative model
+## file (a synthetic one, from `tools/make_model_fixtures.py`), the Import model dialog: refused without a licence, then imported and
+## placed (T-193 Part B). In every other preset, the library panel.
 func _read_library_placement(raw: Dictionary) -> void:
 	_reject_unknown_keys("library_placement", raw, _LIBRARY_PLACEMENT_KEYS)
-	var block := {"presets": PRESETS.duplicate(), "array_half_length_m": 300.0, "offset_m": 3.5, "spacing": "60", "trees": 0}
+	var block := {"presets": PRESETS.duplicate(), "array_half_length_m": 300.0, "offset_m": 3.5, "spacing": "60", "trees": 0, "model": ""}
 	if raw.has("presets"):
 		var presets: Array[String] = []
 		if raw["presets"] is Array and not (raw["presets"] as Array).is_empty():
@@ -1060,7 +1064,22 @@ func _read_library_placement(raw: Dictionary) -> void:
 			_errors.append("library_placement: trees must not be negative, got %s" % str(raw["trees"]))
 		elif trees != null:
 			block["trees"] = trees
+	if raw.has("model"):
+		var model: Variant = raw["model"]
+		if model is String and is_repository_model(model):
+			block["model"] = model
+		else:
+			_errors.append("library_placement: model must be a repository-relative .gltf, .glb, .obj or .ifc file, got %s" % JSON.stringify(model))
 	library_placement = block
+
+
+## Whether `path` names a model file inside the repository: relative, without `..`, a drive or a scheme, of a format the import reads.
+static func is_repository_model(path: String) -> bool:
+	if path.strip_edges() != path or path.is_empty() or path.is_absolute_path() or path.contains(":") or path.contains("\\"):
+		return false
+	if path.split("/").has(".."):
+		return false
+	return MODEL_EXTENSIONS.has(path.get_extension().to_lower())
 
 
 ## T-176: the design starts of the capture, in each preset: the New project dialog with the template start chosen, the Draw design

@@ -9,7 +9,8 @@ extends Node
 ## height of the camera's focus when the tool starts (the client has no terrain ray cast); the backend snaps it to a track, a height
 ## reference and an attach point,
 ## and returns the transforms the ghost draws. Every commit is one command, so Ctrl+Z undoes it; the objects layer patches what the
-## command changed when `document.changed` names it, a follow after a track edit included.
+## command changed when `document.changed` names it, a follow after a track edit included. Import model… opens the
+## [ModelImportDialog]; the item it makes is chosen in the library.
 
 ## A commit's reply was drawn: its time from the click or the Enter to the patched layer [ms].
 signal commit_drawn(method: String, milliseconds: float)
@@ -56,6 +57,7 @@ var _last_commit_ms := -1.0
 var _snap_track := true
 var _snap_attach := false
 var _catalogue_loaded := false
+var _import_dialog: ModelImportDialog
 
 
 func _init() -> void:
@@ -123,6 +125,9 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	_panel.entry_activated.connect(func(sha: String) -> void:
 		choose(sha)
 		start_tool(PLACE))
+	_import_dialog = ModelImportDialog.new()
+	(_shell if _shell != null else self as Node).add_child(_import_dialog)
+	_import_dialog.imported.connect(_on_model_imported)
 	_dock = DockPanel.create(PANEL_ID, tr("Library"), "")
 	_dock.placeholder_label().visible = false
 	_dock.body().add_child(_panel)
@@ -148,6 +153,8 @@ func set_request_override(override: Callable) -> void:
 	_place.set_request(_request)
 	_array.set_request(_request)
 	_scatter.set_request(_request)
+	if _import_dialog != null:
+		_import_dialog.requester = override if override.is_valid() else Callable(_import_dialog, "_backend_request")
 
 
 func catalogue() -> LibraryCatalogue:
@@ -196,6 +203,10 @@ func array_tool() -> ArrayTool:
 
 func scatter_tool() -> ScatterTool:
 	return _scatter
+
+
+func import_dialog() -> ModelImportDialog:
+	return _import_dialog
 
 
 func section() -> ObjectInspectorSection:
@@ -264,6 +275,9 @@ func on_command(id: StringName) -> void:
 			start_tool(ARRAY)
 		Ribbon.CMD_SCATTER:
 			start_tool(SCATTER)
+		Ribbon.CMD_IMPORT_MODEL:
+			end_tool()
+			_import_dialog.open()
 		Ribbon.CMD_SNAP_TRACK:
 			set_snap_track(not _snap_track)
 		Ribbon.CMD_SNAP_HEIGHT:
@@ -294,6 +308,14 @@ func show_panel(on: bool) -> void:
 		refresh_catalogue()
 	_place_panel()
 	_refresh_ribbon()
+
+
+## Coroutine. A model was imported and its item made (T-193 Part B): the catalogue is read again, the library opens, and the new item
+## is chosen in it, so its row shows with its thumbnail and the tools place it.
+func _on_model_imported(item_sha256: String, _item_name: String) -> void:
+	await refresh_catalogue()
+	show_panel(true)
+	choose(item_sha256)
 
 
 ## Picks the item the tools place.

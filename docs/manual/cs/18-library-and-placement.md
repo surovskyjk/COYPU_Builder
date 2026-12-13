@@ -15,7 +15,7 @@ Vše najdete na kartě pásu karet **Model** (aplikace je zatím jen anglicky, p
 | | **Place** | Umístí vybranou položku, jeden objekt po druhém |
 | | **Array** | Umístí vybranou položku podél koleje v daných roztečích |
 | | **Scatter** | Rozptýlí vybranou položku v ploše |
-| | **Import model…** | V tomto sestavení není k dispozici, přijde v pozdější verzi |
+| | **Import model…** | Přenese do knihovny vlastní 3D model (viz [Import modelu](#import-modelu)) |
 | Snap | **Track** | Přichytí ukazatel k nejbližší koleji do 20 m |
 | | **Height** | Výška, do které se objekt umístí; aktuální volbu uvádí popisek tlačítka |
 | | **Attach** | Přichytí k bodu připojení umístěného objektu do 0,5 m, například ke konzole stožáru |
@@ -34,6 +34,36 @@ V rozvržení Engineering je panel pod panelem Layers, v rozvržení Sandbox se 
 - Kliknutím položku vyberete pro nástroje, dvojklikem ji vyberete a rovnou spustíte **Place**.
 
 Obrázky se vykreslí při prvním zobrazení položky a uloží se, takže se seznam příště otevře rychle.
+
+## Import modelu
+
+**Import model…** přenese do knihovny vlastní 3D model jako novou položku: soubor glTF (`.gltf` nebo
+`.glb`), soubor OBJ s barvami ze souboru MTL nebo prvky souboru IFC.
+
+1. Klikněte na **Import model…** a tlačítkem **Choose…** vyberte soubor, nebo zadejte jeho úplnou cestu.
+2. **Up axis** a **Unit** určují, jak se soubor vykreslí. Ponechte volbu *The format's own*, pokud model
+   nevychází položený na boku nebo ve špatném měřítku: soubory glTF a OBJ se čtou s osou y nahoru
+   v metrech, soubory IFC s osou z nahoru v metrech.
+3. **Name** je název položky v knihovně, malými písmeny, číslicemi a podtržítky; když ho nevyplníte, použije
+   se název souboru. **Kind** zařadí položku do druhu. **Placed** určuje, zda objekt zůstane tam, kam ho
+   umístíte (*Anywhere*), nebo si na koleji pamatuje staničení a odsun (*Along a track*). **Height** je
+   výška, do které se umístí.
+4. Vyplňte **Licence**, například `CC-BY-4.0`, a **Attribution**, tedy autora modelu. Obojí je povinné:
+   přenáší se s každým objektem z modelu do uloženého projektu a knihovna u položky licenci zobrazuje.
+5. Klikněte na **Import**. Ukazatel průběhu zobrazí čtení souboru a pak jeho ukládání do projektu.
+   **Cancel** import zastaví a nic se neuloží.
+
+Po dokončení se dialog zavře, otevře se knihovna a nová položka je v ní vybraná i s obrázkem, připravená
+pro **Place**, **Array** nebo **Scatter**. Import i nová položka jsou kroky historie, takže je **Undo**
+vrátí.
+
+Když backend import odmítne, dialog uvede důvod a zůstane otevřený, abyste mohli údaje opravit. Prázdná
+licence nebo autor se vyznačí u svého pole. Poškozený soubor, model, který potřebuje kompresní rozšíření
+glTF jako Draco, nebo model s daty mimo vlastní složku mají každý vlastní hlášení. Odmítnutý model se
+neuloží.
+
+Model může mít až 5 000 000 trojúhelníků, 512 MiB dat a 64 úrovní vnořených částí. Textury se
+nevykreslují: každý materiál si ponechá svou barvu.
 
 ## Umístění jednoho objektu
 

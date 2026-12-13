@@ -5,7 +5,8 @@ extends RefCounted
 ## sending another. The mesh is the backend's, in its item's frame (x forward, y left, z up), wound clockwise from outside as Godot
 ## draws a front face; the instance transforms map that frame to Godot axes, so nothing here moves a vertex.
 ##
-## A triangle's material names a colour from [method colour_of]; one surface per material the mesh uses.
+## A triangle's material names a colour from [method colour_of], or the RGBA the reply's `colors` gives it (an imported model's
+## materials, T-192); one surface per material the mesh uses.
 
 ## A fetch of `key` ended; `mesh` is null when the backend refused it.
 signal fetched(key: String, mesh: ArrayMesh)
@@ -78,6 +79,7 @@ func build(envelope: IpcEnvelope) -> ArrayMesh:
 	var normals: PackedVector3Array = envelope.blobs.get("normals", PackedVector3Array())
 	var indices: PackedInt32Array = envelope.blobs.get("indices", PackedInt32Array())
 	var materials: Array = envelope.result.get("materials", [])
+	var colours: Dictionary = envelope.result.get("colors", {}) if envelope.result.get("colors") is Dictionary else {}
 	var per_triangle := triangle_materials(envelope.blobs.get("material", PackedByteArray()), indices.size() / 3)
 	var by_material := {}
 	for triangle in indices.size() / 3:
@@ -100,7 +102,10 @@ func build(envelope: IpcEnvelope) -> ArrayMesh:
 		arrays[Mesh.ARRAY_INDEX] = by_material[material]
 		mesh_built.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		var material_name := String(materials[material]) if material < materials.size() else ""
-		mesh_built.surface_set_material(mesh_built.get_surface_count() - 1, _material(material_name))
+		var surface_material := _material(material_name)
+		if colours.has(material_name):
+			surface_material = _model_material(material_name, colours[material_name])
+		mesh_built.surface_set_material(mesh_built.get_surface_count() - 1, surface_material)
 	return mesh_built
 
 
@@ -130,6 +135,24 @@ static func transform_of(rows: PackedFloat32Array, index: int) -> Transform3D:
 		Vector3(rows[at + 2], rows[at + 6], rows[at + 10]),
 	)
 	return Transform3D(basis, Vector3(rows[at + 3], rows[at + 7], rows[at + 11]))
+
+
+## The material of an imported model's `material_name` in the colour `rgba` the backend sent, shared by name and colour; see-through
+## when its alpha is below 1.
+func _model_material(material_name: String, rgba: Variant) -> StandardMaterial3D:
+	var values: Array = rgba if rgba is Array else []
+	if values.size() != 4:
+		return _material(material_name)
+	var colour := Color(float(values[0]), float(values[1]), float(values[2]), float(values[3]))
+	var key := "%s|%s" % [material_name, colour.to_html()]
+	if not _materials.has(key):
+		var made := StandardMaterial3D.new()
+		made.albedo_color = colour
+		made.roughness = 0.85
+		if colour.a < 1.0:
+			made.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_materials[key] = made
+	return _materials[key]
 
 
 func _material(material_name: String) -> StandardMaterial3D:

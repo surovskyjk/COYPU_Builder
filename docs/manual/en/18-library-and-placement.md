@@ -15,7 +15,7 @@ All of it is on the ribbon's **Model** tab:
 | | **Place** | Places the chosen item, one object at a time |
 | | **Array** | Places the chosen item along a track at a spacing |
 | | **Scatter** | Scatters the chosen item in an area |
-| | **Import model…** | Not available in this build; it comes in a later version |
+| | **Import model…** | Brings a 3D model of your own into the library (see [Importing a model](#importing-a-model)) |
 | Snap | **Track** | Snaps the pointer to the nearest track within 20 m |
 | | **Height** | The height an object is placed at; its tooltip names the current one |
 | | **Attach** | Snaps to an attach point of a placed object within 0.5 m, such as a mast's bracket |
@@ -34,6 +34,37 @@ In the Engineering layout the panel sits below the Layers panel; in the Sandbox 
 - Click an item to choose it for the tools; double-click it to choose it and start **Place**.
 
 The pictures are drawn the first time an item is shown and kept, so the list opens quickly afterwards.
+
+## Importing a model
+
+**Import model…** brings a 3D model of your own into the library as a new item: a glTF file (`.gltf` or
+`.glb`), an OBJ file with the colours of its MTL file, or the elements of an IFC file.
+
+1. Click **Import model…**, then **Choose…** the file, or type its full path.
+2. **Up axis** and **Unit** say how the file is drawn. Leave them on *The format's own* unless the model
+   comes in lying on its side or at the wrong size: glTF and OBJ files are read y-up in metres, IFC files
+   z-up in metres.
+3. **Name** is the item's name in the library, in small letters, digits and underscores; left empty, it is
+   the file's name. **Kind** files the item under a kind. **Placed** says whether an object of it stays
+   where you put it (*Anywhere*) or keeps its station and offset on a track (*Along a track*). **Height** is
+   the height it is placed at.
+4. Type the **Licence**, such as `CC-BY-4.0`, and the **Attribution**, who made the model. Both are
+   required: they go with every object made of the model into the saved project, and the library shows the
+   licence beside the item.
+5. Click **Import**. A bar shows the import reading the file, then storing it in the project. **Cancel**
+   stops it, and nothing is stored.
+
+When it is done, the dialog closes, the library opens, and the new item is chosen in it with its picture,
+ready for **Place**, **Array** or **Scatter**. The import and the new item are steps of the history, so
+**Undo** takes them back.
+
+When the import is refused, the dialog says why and stays open, so you can correct it. An empty licence or
+attribution is marked at its field. A damaged file, a model that needs a glTF compression extension such as
+Draco, or a model whose data lies outside its own folder each have their own message. Nothing is stored
+when a model is refused.
+
+A model can have up to 5 000 000 triangles, 512 MiB of data and 64 levels of nested parts. Textures are
+not drawn: each material keeps its colour.
 
 ## Placing one object
 

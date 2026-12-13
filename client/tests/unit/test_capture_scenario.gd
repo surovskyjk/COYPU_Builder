@@ -1423,3 +1423,24 @@ func test_the_library_placement_block_reads_its_fields_and_defaults_and_states_i
 	_assert_error_mentions(bad, "unknown key 'extra'")
 	var model := _shot('{"name": "a", "camera": "orbit", "ui": "visible", "ribbon_tab": "model"}')
 	assert_str(model.shots[0]["ribbon_tab"]).is_equal("model")
+
+
+## T-193 Part B: the library placement block's `model` is a repository-relative model file, empty by default; an absolute path, a drive,
+## a parent folder or another format is refused. The shipped scenario names a model file the repository holds.
+func test_the_library_placement_model_is_a_repository_relative_model_file() -> void:
+	var none := Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "library_placement": {}}')
+	assert_str(String(none.library_placement["model"])).is_empty()
+	var named := Scenario.parse(
+		'{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "library_placement": {"model": "models/box.glb"}}')
+	assert_str(String(named.library_placement["model"])).is_equal("models/box.glb")
+	assert_array(Array(named.errors()).filter(func(message: String) -> bool: return message.contains("model must be"))).is_empty()
+	for refused: String in ["/models/box.glb", "../box.glb", "models/../../box.glb", "models/box.stl", "res://box.glb", ""]:
+		var bad := Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "library_placement": {"model": %s}}'
+			% JSON.stringify(refused))
+		assert_array(Array(bad.errors()).filter(func(message: String) -> bool: return message.contains("model must be"))) \
+			.append_failure_message(refused).has_size(1)
+	var shipped := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/library_placement.json"))
+	assert_bool(shipped.is_valid()).append_failure_message(str(shipped.errors())).is_true()
+	var model := String(shipped.library_placement["model"])
+	assert_bool(Scenario.is_repository_model(model)).is_true()
+	assert_bool(FileAccess.file_exists(ProjectSettings.globalize_path("res://").path_join("..").path_join(model).simplify_path())).is_true()

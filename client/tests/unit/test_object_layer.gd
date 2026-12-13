@@ -241,3 +241,24 @@ func test_a_mesh_has_one_surface_per_material() -> void:
 	assert_array(Array(mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX])).is_equal([0, 2, 3])
 	assert_array(Array(mesh.surface_get_arrays(1)[Mesh.ARRAY_INDEX])).is_equal([0, 1, 2])
 	assert_object((mesh.surface_get_material(1) as StandardMaterial3D).albedo_color).is_equal(ObjectMeshes.colour_of("concrete"))
+
+
+## T-193 Part B: an imported model's materials take the RGBA the reply's `colors` gives them (T-192's `object.mesh`), a see-through one
+## included; a material without one keeps the library's colour.
+func test_a_model_material_takes_the_colour_the_backend_sends() -> void:
+	var meshes := ObjectMeshes.new()
+	var envelope := _reply({"materials": ["steel", "paint", "glass"], "colors": {"paint": [0.8, 0.2, 0.1, 1.0], "glass": [0.2, 0.4, 0.6, 0.5]}}, {
+		"positions": PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.UP, Vector3.BACK]),
+		"normals": PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP]),
+		"indices": PackedInt32Array([0, 1, 2, 0, 2, 3, 1, 2, 3]),
+		"material": PackedByteArray([0, 0, 1, 0, 2, 0]),
+	})
+	var mesh := meshes.build(envelope)
+	assert_int(mesh.get_surface_count()).is_equal(3)
+	assert_object((mesh.surface_get_material(0) as StandardMaterial3D).albedo_color).is_equal(ObjectMeshes.colour_of("steel"))
+	var paint := mesh.surface_get_material(1) as StandardMaterial3D
+	assert_object(paint.albedo_color).is_equal(Color(0.8, 0.2, 0.1, 1.0))
+	assert_int(paint.transparency).is_equal(BaseMaterial3D.TRANSPARENCY_DISABLED)
+	var glass := mesh.surface_get_material(2) as StandardMaterial3D
+	assert_object(glass.albedo_color).is_equal(Color(0.2, 0.4, 0.6, 0.5))
+	assert_int(glass.transparency).is_equal(BaseMaterial3D.TRANSPARENCY_ALPHA)

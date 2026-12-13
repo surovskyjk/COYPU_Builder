@@ -149,8 +149,8 @@ func test_ribbon_holds_only_commands_that_exist() -> void:
 	])
 	for id in ids:
 		var command_button := ribbon.button(id)
-		# T-193: Import model… waits for T-192, shown disabled; every other command works.
-		assert_bool(command_button.disabled).append_failure_message(String(id)).is_equal(id == Ribbon.CMD_IMPORT_MODEL)
+		# T-193 Part B: Import model… works too, so no command is shown disabled.
+		assert_bool(command_button.disabled).append_failure_message(String(id)).is_false()
 		assert_str(command_button.tooltip_text).is_not_empty()
 		# T-162: no button carries a Godot Shortcut: the shell's one gate matches every ribbon key (UiShell._ribbon_key), so each key
 		# is decided in one place. The tooltip still prints the key.
@@ -798,9 +798,9 @@ func test_the_construct_tab_holds_the_variant_picker_inside_the_limits() -> void
 
 
 ## T-193: the Model tab holds the Library group (Library, Place, Array, Scatter, Import model…) and the Snap group (Track, Height, Attach),
-## and fits the ribbon's limits at 1280 px in both presets: the Engineering ribbon keeps its 24 px to spare. Import model… is shown
-## disabled, and its tooltip says it comes later.
-func test_the_model_tab_fits_1280_px_and_its_import_waits() -> void:
+## and fits the ribbon's limits at 1280 px in both presets: the Engineering ribbon keeps its 24 px to spare. Import model… is enabled
+## (T-193 Part B), and its tooltip names the formats and the credit it asks for.
+func test_the_model_tab_fits_1280_px_and_its_import_is_enabled() -> void:
 	var window_size := get_window().size
 	get_window().size = Vector2i(1280, 720)
 	var host := Control.new()
@@ -815,8 +815,8 @@ func test_the_model_tab_fits_1280_px_and_its_import_waits() -> void:
 	assert_array(ribbon.tab_ids()).contains([Ribbon.TAB_MODEL])
 	assert_array(ribbon.groups_of(Ribbon.TAB_MODEL)).is_equal([Ribbon.LIBRARY_GROUP, Ribbon.SNAP_GROUP])
 	var import_model := ribbon.button(Ribbon.CMD_IMPORT_MODEL)
-	assert_bool(import_model.disabled).is_true()
-	assert_str(import_model.tooltip_text).contains("later version")
+	assert_bool(import_model.disabled).is_false()
+	assert_str(import_model.tooltip_text).contains("glTF").contains("licence")
 	for preset in [&"engineering", &"sandbox"]:
 		shell.apply_preset(preset)
 		ribbon.set_active_tab(Ribbon.TAB_MODEL)

@@ -1959,6 +1959,9 @@ func _capture_library_placement() -> void:
 	_record_check("library_gizmo", "library_gizmo", library.gizmo().visible and library.section() != null,
 		{"handles": library.gizmo().handle_names().size()})
 	Session.selection().clear()
+	# The imported model, before the trees: the pointer picks a placed object first, and a tree under the curve's view would take the hit.
+	if not String(block["model"]).is_empty():
+		await _capture_model_import(library, String(block["model"]), positions, curve)
 	# The trees: scattered beside the curve, and the frame cost of drawing them.
 	var trees := int(block["trees"])
 	if trees > 0:
@@ -1999,6 +2002,72 @@ func _capture_library_placement() -> void:
 		library.show_panel(true)
 		await _frames(30)
 		await _shot_png("library_panel_%s" % preset, "library_placement")
+
+
+## T-193 Part B: the Import model dialog with the scenario's synthetic `model` (repository-relative): its fields, the backend's refusal of
+## an empty licence beside the licence field, then the import with a licence, the new item chosen in the library, and the item placed
+## on the curve's centre line at its height, clear of the scattered trees beside it.
+func _capture_model_import(library: LibraryEditor, model: String, positions: PackedVector3Array, curve: int) -> void:
+	var camera_manager: CameraManager = _main.camera_manager()
+	var rig := camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
+	var camera := camera_manager.active_camera()
+	camera_manager.fly_to(positions[curve])
+	rig.set_view(_DRAG_VIEW_YAW, 0.6, 20.0)
+	if not await _await_still_camera(camera):
+		_errors.append("library_placement: the camera did not come to rest")
+		return
+	library.set_pick_height(positions[curve].y)
+	library.on_command(Ribbon.CMD_IMPORT_MODEL)
+	var dialog := library.import_dialog()
+	dialog.set_file(_repository_root().path_join(model).simplify_path())
+	dialog.attribution_field().text = "COYPU Builder synthetic test model"
+	await _frames(20)
+	await _shot_png("library_import_dialog", "library_placement")
+	var refused := not await dialog.submit()
+	await _frames(20)
+	await _shot_png("library_import_refused", "library_placement")
+	_record_check("library_import_refused", "library_import_refused", refused and dialog.flagged_field() == dialog.licence_field(),
+		{"message": dialog.error_text()})
+	dialog.licence_field().text = "CC0-1.0"
+	dialog.licence_field().text_changed.emit(dialog.licence_field().text)
+	var entries_before := library.catalogue().entries().size()
+	var imported := await dialog.submit()
+	var deadline := Time.get_ticks_msec() + 10000
+	while library.catalogue().entries().size() <= entries_before and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	await _frames(30)
+	var item := library.catalogue().entry(library.chosen())
+	await _shot_png("library_imported", "library_placement")
+	_record_check("library_imported", "library_imported",
+		imported and library.catalogue().entries().size() == entries_before + 1 and library.panel().chosen() == library.chosen(),
+		{"item": item.get("name", ""), "licence": item.get("licence", ""), "error": dialog.error_text()})
+	if not imported:
+		return
+	library.set_snap_track(false)
+	library.start_tool(LibraryEditor.PLACE)
+	library.place_tool().set_height_ref("absolute")
+	var at := _view_point(camera, positions[curve])
+	_move_pointer_free(at, at + Vector2(40.0, 0.0))
+	await _wait_s(0.5)
+	var revision := library.layer().revision()
+	var objects_before := library.layer().object_ids()
+	_send_button(MOUSE_BUTTON_LEFT, true, at)
+	_send_button(MOUSE_BUTTON_LEFT, false, at)
+	deadline = Time.get_ticks_msec() + 10000
+	while library.layer().revision() <= revision and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	_send_key(KEY_ESCAPE)
+	library.set_snap_track(true)
+	await _frames(30)
+	var placed: Array = library.layer().object_ids().filter(func(object_id: String) -> bool: return not objects_before.has(object_id))
+	await _shot_png("library_imported_placed", "library_placement")
+	var drawn: Array = []
+	for object_id: Variant in placed:
+		for transform: Transform3D in library.layer().transforms_of(String(object_id)):
+			drawn.append({"at": var_to_str(transform.origin), "screen": var_to_str(camera.unproject_position(transform.origin))})
+	_record_check("library_imported_placed", "library_imported_placed",
+		placed.size() == 1 and String(library.layer().object(String(placed[0])).get("ref", "")) == library.chosen(),
+		{"placed": placed.size(), "drawn": drawn, "curve": var_to_str(positions[curve])})
 
 
 static func _entry_sha(library: LibraryEditor, entry_name: String) -> String:

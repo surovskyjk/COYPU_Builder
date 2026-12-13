@@ -12,6 +12,7 @@
     "array_half_length_m": 150.0,
     "offset_m": 3.5,
     "spacing": "0: 40; 1000: 60",
-    "trees": 5000
+    "trees": 5000,
+    "model": "backend/tests/fixtures/models/box.glb"
   }
 }
