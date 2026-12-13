@@ -65,6 +65,27 @@ Není-li aktivní žádný balíček, seznam to řekne a nabídne čtyři ukázk
 - V režimu úprav končí pásy pod profilem řádkem **Checks**: jeden barevný úsek pro každou vadu přes její staničení.
   Skryjete ho v nabídce **Bands** jako kterýkoli jiný pás.
 
+## Objekty: průjezdný průřez a kolize
+
+Dvě kontroly čtou objekty projektu: objekty, které umístíte, objekty, které vytvoří pravidlo (stožáry trolejového
+vedení, návěstidla, nástupiště), a mosty a tunely.
+
+- **Gauge clearance** (volnost průjezdného průřezu) protne každý objekt u návrhu napříč kolejí na jeho koncích
+  a nejméně po metru, s převýšením koleje, a řez porovná s obrysem průjezdného průřezu, který jmenuje balíček.
+  Objekt, který se k obrysu přiblíží víc, než dovoluje volnost z balíčku, nebo do něj zasáhne, je vadou přes
+  staničení, kde se to děje. Její hodnota je nejmenší vzdálenost v metrech, uvnitř obrysu záporná. Dává-li
+  balíček rozšíření v obloucích, obrys se o ně rozšíří; nedává-li žádné, použije se obrys tak, jak je, a vada to
+  řekne.
+- **Object clashes** (kolize objektů) najde dva objekty, které se překrývají víc, než dovoluje tolerance kolizí
+  z balíčku. Objekty jednoho generátoru spolu nikdy nekolidují, a stejně tak dva objekty připojené k sobě
+  (stožár a jeho základ). Nástupiště, mostovka a ostění tunelu se počítají jako svůj tvar tažený podél koleje.
+
+Umístění, posunutí, změna nebo smazání objektu, běh generátoru a umístění nebo změna stavby se každé vracejí
+s průběžnými kontrolami staničení, na kterých objekty stojí, před změnou i po ní.
+
+V seznamu vad **Go to** (nebo **Enter**) u vady objektu vybere objekt a 3D pohled k němu přeletí; kolize vybere
+první ze svých dvou objektů. V pohledu je taková vada kulatá značka u objektu.
+
 ## Traťová rychlost návrhu
 
 Inspector návrhu trasy má pole **Line speed** (traťová rychlost) v km/h. Prázdné znamená žádnou: každý oblouk pak

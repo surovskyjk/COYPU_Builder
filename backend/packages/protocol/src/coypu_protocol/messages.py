@@ -2564,6 +2564,7 @@ class ObjectPlaceResult(msgspec.Struct, frozen=True):
     guid: str
     revision: int
     mesh_keys: tuple[str, ...] = ()
+    checks: ChecksDTO | None = None  # the live checks on the objects it touched (T-203)
 
 
 class MoveDeltaDTO(msgspec.Struct, frozen=True):
@@ -2589,6 +2590,7 @@ class ObjectMoveParams(msgspec.Struct, frozen=True):
 class ObjectMoveResult(msgspec.Struct, frozen=True):
     ids: tuple[str, ...]
     revision: int
+    checks: ChecksDTO | None = None  # the live checks on the objects it touched (T-203)
 
 
 class ObjectSetParams(msgspec.Struct, frozen=True):
@@ -2600,6 +2602,7 @@ class ObjectSetResult(msgspec.Struct, frozen=True):
     id: str
     revision: int
     mesh_keys: tuple[str, ...] = ()
+    checks: ChecksDTO | None = None  # the live checks on the objects it touched (T-203)
 
 
 class ObjectDeleteParams(msgspec.Struct, frozen=True):
@@ -2610,6 +2613,7 @@ class ObjectDeleteResult(msgspec.Struct, frozen=True):
     ids: tuple[str, ...]
     revision: int
     suppressed: tuple[str, ...] = ()  # "<generator_id>:<slot>" of each generated object deleted
+    checks: ChecksDTO | None = None  # the live checks on the objects it touched (T-203)
 
 
 class SpacingRowDTO(msgspec.Struct, frozen=True):
@@ -2719,6 +2723,7 @@ class GeneratorRunResult(msgspec.Struct, frozen=True):
     created: int = 0
     deleted: int = 0
     not_placed: tuple[NotPlacedDTO, ...] = ()  # a rule generator's places it could not fill
+    checks: ChecksDTO | None = None  # the live checks on the objects it touched (T-203)
 
 
 class GeneratorMeshParams(msgspec.Struct, frozen=True):
@@ -2757,6 +2762,7 @@ class GeneratorDeleteResult(msgspec.Struct, frozen=True):
     generator_id: str
     revision: int
     deleted: int = 0
+    checks: ChecksDTO | None = None  # the live checks on the objects it touched (T-203)
 
 
 class ObjectDTO(msgspec.Struct, frozen=True):
@@ -2936,6 +2942,7 @@ class StructurePlaceResult(msgspec.Struct, frozen=True):
     structure_id: str
     guid: str
     revision: int
+    checks: ChecksDTO | None = None  # the live checks on the objects it touched (T-203)
 
 
 class StructureSetParams(msgspec.Struct, frozen=True):
@@ -2949,6 +2956,7 @@ class StructureSetParams(msgspec.Struct, frozen=True):
 class StructureSetResult(msgspec.Struct, frozen=True):
     id: str
     revision: int
+    checks: ChecksDTO | None = None  # the live checks on the objects it touched (T-203)
 
 
 class StructureDeleteParams(msgspec.Struct, frozen=True):
@@ -2958,6 +2966,7 @@ class StructureDeleteParams(msgspec.Struct, frozen=True):
 class StructureDeleteResult(msgspec.Struct, frozen=True):
     ids: tuple[str, ...]
     revision: int
+    checks: ChecksDTO | None = None  # the live checks on the objects it touched (T-203)
 
 
 class StructureGetParams(msgspec.Struct, frozen=True):
@@ -3056,11 +3065,13 @@ class CheckIssueDTO(msgspec.Struct, frozen=True):
     and the 10 m station bucket of `s_from`). `key` and `args` are the keyed message (ADR 0019); `message`
     is its English. `value` and `limit` are in `unit`; `value` is null where it is unbounded (a cant ramp of
     no length). `args.design` names the design whose stations `s_from` and `s_to` are. `note` and `accepted`
-    are the user's `issue_note`, when there is one."""
+    are the user's `issue_note`, when there is one. An object check's `objects` are entity ids (T-203): the
+    object and its design for a gauge infringement, both objects (placed, generated, platform or structure)
+    for a clash. A clash of objects near no design has an empty `args.design` and no stations."""
 
     id: str
     check: str
-    family: str  # "alignment" or "clearance" so far
+    family: str  # "alignment", "clearance" or "clashes" (D31's families)
     severity: str  # "error", "warning" or "info"
     key: str
     objects: tuple[str, ...]
@@ -3082,12 +3093,22 @@ class NotCheckedDTO(msgspec.Struct, frozen=True):
     limit: str
 
 
+class CheckRangeDTO(msgspec.Struct, frozen=True):
+    """One station range a live run checked (T-203): absolute metres on a design."""
+
+    design_id: str
+    s_from: float
+    s_to: float
+
+
 class ChecksDTO(msgspec.Struct, frozen=True):
-    """The live checks of a design command (ADR 0021 §4): the issues that meet the command's span, and the
-    checks that did not run."""
+    """The live checks of a design, placement, generator or structure command (ADR 0021 §4, T-203): the
+    issues that meet the command's span, the checks that did not run, and the span itself, so a client can
+    replace what the run checked."""
 
     issues_in_span: tuple[CheckIssueDTO, ...] = ()
     not_checked: tuple[NotCheckedDTO, ...] = ()
+    ranges: tuple[CheckRangeDTO, ...] = ()
 
 
 class RulePackDTO(msgspec.Struct, frozen=True):

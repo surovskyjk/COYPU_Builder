@@ -7,9 +7,11 @@ extends Node
 ## - **The full result** is `checks.issues`, read again on `checks.updated` (sent when a run finishes) and after each run this client
 ##   starts. It names its revision; it is stale until a run of the current document revision finishes.
 ## - **Live results.** A design command's reply carries `checks.issues_in_span`, the issues that meet the command's span after its
-##   change. The span is the reply's `spans` (an edit) or the whole design the command named (a create, a detach, a line speed). Each
-##   such reply is kept as a patch, with its revision: the issues of the full result that meet the patch's span go, and the patch's
-##   issues come in. A full result of a later revision makes the patches before it unneeded, and they are dropped.
+##   change. The span is the reply's `spans` (an edit) or the whole design the command named (a create, a detach, a line speed). A
+##   placement, generator or structure command's reply carries them too (T-203), with the station ranges it checked in `checks.ranges`
+##   (the objects it touched, before and after, on every design they come near). Each such reply is kept as a patch, with its
+##   revision: the issues of the full result that meet the patch's span go, and the patch's issues come in. A full result of a later
+##   revision makes the patches before it unneeded, and they are dropped.
 ## - **The full run** is started by "Run checks", and by itself a moment after the revision moves while a pack is active (ADR 0021
 ##   §4: "whenever the revision moves"). One run at a time: a move during a run starts another when it ends. A cancel keeps the
 ##   previous result.
@@ -24,7 +26,7 @@ signal packs_changed()
 ## A run started or ended, or its progress moved.
 signal run_changed()
 ## An issue was chosen (Enter on a row of the list, or "Go to"): the composition root selects its object, moves the station cursor
-## and frames the range.
+## and frames the range; an object check's issue (T-203) selects and frames its object.
 signal go_requested(issue: Dictionary)
 
 const ERROR := "error"
@@ -41,6 +43,13 @@ const HASH_DIGITS := 8
 const AUTO_RUN_DELAY_S := 0.8
 const RUN_TIMEOUT_SEC := 300.0
 const OVERLAP_EPS_M := 1e-6
+## The command families whose replies carry live checks: design commands (T-189), and placement, generator and structure commands
+## (T-203).
+const LIVE_PREFIXES: Array[String] = ["design.", "object.", "generator.", "structure."]
+## The checks of objects (T-203), and the arguments that name their objects.
+const GAUGE_CHECK := "clearance.gauge"
+const CLASH_CHECK := "clash.objects"
+const OBJECT_ARGS: Array[String] = ["object", "a", "b"]
 ## The colours of the severities. Red and amber are T-144's diagnostics colours (over the limit, near it); info is a blue.
 const SEVERITY_COLOURS := {
 	ERROR: TrackDiagnostics.OVER_COLOUR,
@@ -73,6 +82,8 @@ var _fetch_generation := 0
 var _packs_generation := 0
 var _live_merges := 0
 var _fetches := 0
+## `(object_id) -> String`: an object's name as the client shows it (the composition root reads its object layer), "" when unknown.
+static var _object_labels := Callable()
 
 
 func _init() -> void:
@@ -283,7 +294,7 @@ func apply_reply(method: String, result: Dictionary) -> bool:
 			_step_history(method == "history.undo", reply_revision)
 		changed.emit()
 		return false
-	if not method.begins_with("design."):
+	if not carries_checks(method):
 		if mutated:
 			_mark({})
 		if reply_revision > _known_revision:
@@ -340,21 +351,34 @@ func _has_patch(at_revision: int) -> bool:
 	return false
 
 
-## The patch of one design command's reply: its revision, the station ranges it checked (`[design, from, to]`), the designs it checked
-## whole, the designs it removed, and its issues and not-checked items. Empty when the reply checked nothing.
+## Whether a reply of `method` may carry live checks: a design, placement, generator or structure command's.
+static func carries_checks(method: String) -> bool:
+	for prefix: String in LIVE_PREFIXES:
+		if method.begins_with(prefix):
+			return true
+	return false
+
+
+## The patch of one command's reply: its revision, the station ranges it checked (`[design, from, to]`: a design command's `spans`,
+## and the `checks.ranges` of any command), the designs it checked whole, the designs it removed, and its issues and not-checked items.
+## Empty when the reply checked nothing.
 static func patch_of(method: String, result: Dictionary) -> Dictionary:
 	var checks: Dictionary = result.get("checks", {})
 	var ranges: Array = []
 	for span: Variant in result.get("spans", []):
 		if span is Dictionary:
 			ranges.append([String(span.get("alignment_id", "")), float(span.get("after_start", 0.0)), float(span.get("after_end", 0.0))])
+	var design_command := method.begins_with("design.")
 	var whole: Array = []
 	var removed: Array = []
 	var design_id := String(result.get("design_id", "")) if result.get("design_id") is String else ""
 	if method == "design.delete":
 		removed.append(design_id)
-	elif ranges.is_empty() and not design_id.is_empty() and method != "design.edit" and method != "design.set_spacing_rule":
+	elif design_command and ranges.is_empty() and not design_id.is_empty() and method != "design.edit" and method != "design.set_spacing_rule":
 		whole.append(design_id)
+	for checked: Variant in checks.get("ranges", []):
+		if checked is Dictionary:
+			ranges.append([String(checked.get("design_id", "")), float(checked.get("s_from", 0.0)), float(checked.get("s_to", 0.0))])
 	if ranges.is_empty() and whole.is_empty() and removed.is_empty():
 		return {}
 	var found: Array[Dictionary] = []
@@ -596,7 +620,26 @@ static func design_modes() -> Dictionary:
 
 static func object_name(object_id: String) -> String:
 	var name := String(object_names().get(object_id, ""))
+	if name.is_empty() and _object_labels.is_valid():
+		name = String(_object_labels.call(object_id))
 	return name if not name.is_empty() else object_id.left(HASH_DIGITS)
+
+
+## Where [method object_name] reads a placed object's name (`(object_id) -> String`, "" when unknown); the composition root sets it from
+## its object layer. Empty forgets it.
+static func set_object_labels(source: Callable) -> void:
+	_object_labels = source
+
+
+## The objects an object check's issue names (T-203): a gauge infringement's object, a clash's two; empty for any other issue.
+static func issue_objects(item: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	var args: Dictionary = item.get("args", {}) if item.get("args") is Dictionary else {}
+	for name: String in OBJECT_ARGS:
+		var value := String(args.get(name, ""))
+		if not value.is_empty() and not out.has(value):
+			out.append(value)
+	return out
 
 
 ## The sentence of an issue, from its key and its arguments (ADR 0019): the client's own translatable template of each check key,
@@ -604,6 +647,9 @@ static func object_name(object_id: String) -> String:
 static func sentence(item: Dictionary) -> String:
 	var key := String(item.get("key", ""))
 	var template := template_of(key)
+	var args: Dictionary = item.get("args", {}) if item.get("args") is Dictionary else {}
+	if key == "checks.gauge_infringement" and args.has("widened") and int(args["widened"]) == 0:
+		template = TranslationServer.translate("{object} comes too close to the gauge of {design} at {at}; the pack gives no widening, so the outline is not widened")
 	if template.is_empty():
 		return String(item.get("message", key))
 	return Messages.fill(template, display_args(item))
@@ -631,6 +677,10 @@ static func template_of(key: String) -> String:
 			return TranslationServer.translate("The straight from PI {pi} to PI {pi_next} is shorter than the minimum")
 		"check.track_spacing.min":
 			return TranslationServer.translate("The spacing to {other} is below the minimum")
+		"checks.gauge_infringement":
+			return TranslationServer.translate("{object} comes too close to the gauge of {design} at {at}")
+		"checks.clash":
+			return TranslationServer.translate("{a} and {b} overlap")
 	return ""
 
 
@@ -657,6 +707,10 @@ static func check_title(check: String) -> String:
 			return TranslationServer.translate("Minimum straight length")
 		"track_spacing.min":
 			return TranslationServer.translate("Minimum track spacing")
+		GAUGE_CHECK:
+			return TranslationServer.translate("Gauge clearance")
+		CLASH_CHECK:
+			return TranslationServer.translate("Object clashes")
 	return check
 
 
@@ -670,8 +724,10 @@ static func display_args(item: Dictionary) -> Dictionary:
 		match String(name):
 			"speed_kmh":
 				shown[name] = TranslationServer.translate("%s km/h") % Fmt.number(float(value), 0)
-			"other":
+			"other", "design", "object", "a", "b":
 				shown[name] = object_name(String(value))
+			"at":
+				shown[name] = Fmt.station(float(value))
 			"ramp":
 				shown[name] = TranslationServer.translate("entry") if String(value) == "in" else TranslationServer.translate("exit")
 			_:
@@ -691,7 +747,7 @@ static func value_text(item: Dictionary) -> String:
 
 
 static func value_decimals(check: String, unit: String) -> int:
-	if check == "track_spacing.min":
+	if check == "track_spacing.min" or check == GAUGE_CHECK or check == CLASH_CHECK:
 		return 3
 	match unit:
 		"mm":

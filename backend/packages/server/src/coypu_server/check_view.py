@@ -3,9 +3,12 @@
 - The built-in packs are `coypu_design.rules`' package data, read through `importlib.resources`. A project's
   own packs are in its `definition` table, by hash. A loaded pack is kept by hash: the hash names the text.
 - `SessionView` is the `DocumentView` the checks read: the designs of the active variant, taken on the event
-  loop, and their evaluations from the session's cache, which a worker thread may read too.
+  loop, and their evaluations from the session's cache, which a worker thread may read too. Its objects
+  (T-203) are built by `check_objects` on the event loop; a full run takes them detached when the view is
+  made.
 - `live` runs the span-local checks after a design command's commit, on the command's spans, and gives the
-  reply's `checks`.
+  reply's `checks`. After a placement, generator or structure command (T-203) the span is also each touched
+  object's station ranges, before and after the command, on every design it comes near.
 
 This module imports nothing of `commands`, so `commands.run` can call it.
 """
@@ -24,13 +27,15 @@ from typing import Any, Final
 import msgspec
 
 from coypu_design.alignment.alignment_design import AlignmentDesign, Evaluation, Infeasible
-from coypu_design.checks import CheckResult, Issue
+from coypu_design.checks import CheckObject, CheckResult, Issue
 from coypu_design.checks import run as run_checks
+from coypu_design.checks.objects import prefetch
 from coypu_design.rules import CATALOGUE, RulePack, load_pack, pack_hash
 from coypu_document import coypub, definitions, migrations
 from coypu_document.recorder import ENTITY, RowKey
 from coypu_params import DefinitionError
 from coypu_protocol import messages as wire
+from coypu_server import check_objects
 from coypu_server.design_cache import evaluation_of
 from coypu_server.session import DesignEntry, ProjectState
 
@@ -156,6 +161,7 @@ class SessionView:
     references: Mapping[str, str]
     revision: int
     _evaluations: dict[str, Evaluation | None] = field(default_factory=dict)
+    snapshot: tuple[CheckObject, ...] | None = None
 
     def design_ids(self) -> Sequence[str]:
         return list(self.entries)
@@ -188,9 +194,17 @@ class SessionView:
         entry = self.entries.get(design_id)
         return None if entry is None else entry.line_speed_kmh
 
+    def objects(self) -> Sequence[CheckObject]:
+        """The objects the gauge and clash checks read (T-203): the detached ones taken with the view, else
+        built now from the project, which is only done on the event loop."""
+        if self.snapshot is None:
+            self.snapshot = check_objects.objects(self.project, self)
+        return self.snapshot
 
-def session_view(project: ProjectState) -> SessionView:
-    """The view of the project as it is now: call it on the event loop."""
+
+def session_view(project: ProjectState, *, detached: bool = False) -> SessionView:
+    """The view of the project as it is now: call it on the event loop. A `detached` view takes its objects
+    now, with station ranges of their own, for a run on a worker thread."""
     entries = active_designs(project)
     by_lineage = {entry.lineage: design_id for design_id, entry in entries.items()}
     references: dict[str, str] = {}
@@ -200,7 +214,10 @@ def session_view(project: ProjectState) -> SessionView:
         reference = by_lineage.get(entry.derived.reference)
         if reference is not None and reference != design_id:
             references[design_id] = reference
-    return SessionView(project, entries, references, project.revision)
+    view = SessionView(project, entries, references, project.revision)
+    if detached:
+        view.snapshot = check_objects.detached(check_objects.objects(project, view), view)
+    return view
 
 
 # --- the wire form ----------------------------------------------------------------------------------------
@@ -232,7 +249,14 @@ _MESSAGES: Final[Mapping[str, str]] = {
         "shorter than the limit of {limit:g} m"
     ),
     "track_spacing.min": "the spacing to '{other}' falls to {value:.3f} m, below the limit of {limit:g} m",
+    "clearance.gauge": (
+        "an object comes within {value:.3f} m of the gauge outline (negative inside), below the clearance of "
+        "{limit:g} m"
+    ),
+    "clash.objects": "two objects overlap by {value:.3f} m, more than the tolerance of {limit:g} m",
 }
+UNWIDENED: Final = "; the pack gives no gauge widening, so the outline is not widened on curves"
+"""Added to a gauge infringement's sentence when the pack has no `gauge.widening` (T-203 contract item 2)."""
 
 
 def message_of(issue: Issue) -> str:
@@ -240,9 +264,12 @@ def message_of(issue: Issue) -> str:
     template = _MESSAGES.get(issue.check)
     if template is not None and issue.value is not None and issue.limit is not None:
         try:
-            return template.format(value=issue.value, limit=issue.limit, **issue.args)
+            text = template.format(value=issue.value, limit=issue.limit, **issue.args)
         except (KeyError, ValueError, TypeError):
             pass
+        else:
+            unwidened = issue.check == "clearance.gauge" and not issue.args.get("widened")
+            return text + UNWIDENED if unwidened else text
     shown = "unbounded" if issue.value is None else f"{issue.value:g} {issue.unit}"
     return f"{issue.check}: {shown} against the limit of {issue.limit:g} {issue.unit}"
 
@@ -287,13 +314,27 @@ def not_checked_dtos(result: CheckResult) -> tuple[wire.NotCheckedDTO, ...]:
 # --- the live checks --------------------------------------------------------------------------------------
 
 
+OBJECT_COMMANDS: Final = ("object.", "generator.", "structure.")
+"""The commands whose span is the station ranges of the objects they touched (T-203)."""
+
+
 def live_span(
-    project: ProjectState, spans: Iterable[Any], keys: Iterable[RowKey]
+    project: ProjectState,
+    spans: Iterable[Any],
+    keys: Iterable[RowKey],
+    view: SessionView | None = None,
+    *,
+    objects: bool = False,
 ) -> tuple[tuple[str, float, float], ...]:
     """The span of a design command: each changed span after the edit, and the whole of each other design of
-    the active variant the command touched (one it created, derived or detached)."""
+    the active variant the command touched (one it created, derived or detached). With `objects` (a
+    placement, generator or structure command), also each touched object's station range on every design it
+    comes near, as it was before the command and as it is after, merged per design."""
     designs = active_designs(project)
-    view = SessionView(project, designs, {}, project.revision)
+    keys = tuple(keys)
+    before = check_objects.previous(project) if objects else {}
+    if view is None:
+        view = SessionView(project, designs, {}, project.revision)
     ranges: list[tuple[str, float, float]] = []
     covered: set[str] = set()
     for span in spans:
@@ -309,24 +350,73 @@ def live_span(
         if evaluation is not None:
             alignment = evaluation.alignment
             ranges.append((identity, float(alignment.station_start), float(alignment.station_end)))
+    if objects:
+        ranges.extend(_object_ranges(view, keys, before, designs))
     return tuple(ranges)
 
 
-def live_result(project: ProjectState, spans: Iterable[Any], keys: Iterable[RowKey]) -> CheckResult:
-    span = live_span(project, spans, keys)
-    return run_checks(session_view(project), active_packs(project), span, memo=project.check_memo)
+def _object_ranges(
+    view: SessionView,
+    keys: Sequence[RowKey],
+    before: Mapping[str, CheckObject],
+    designs: Mapping[str, DesignEntry],
+) -> list[tuple[str, float, float]]:
+    touched = {identity for group, identity in keys if group == ENTITY and identity not in designs}
+    if not touched:
+        return []
+    now = {obj.id: obj for obj in view.objects() if obj.id in touched}
+    both = [obj for identity in sorted(touched) for obj in (before.get(identity), now.get(identity)) if obj]
+    for design_id in view.design_ids():
+        prefetch(both, design_id)  # one projection per design for every touched object
+    found: dict[str, list[tuple[float, float]]] = {}
+    for identity in sorted(touched):
+        for obj in (before.get(identity), now.get(identity)):
+            if obj is None:
+                continue
+            for design_id in view.design_ids():
+                if design_id in obj.stations:
+                    found.setdefault(design_id, []).append(obj.stations[design_id])
+    out: list[tuple[str, float, float]] = []
+    for design_id in view.design_ids():
+        for a, b in _merged(found.get(design_id, [])):
+            out.append((design_id, a, b))
+    return out
 
 
-def live(project: ProjectState, spans: Iterable[Any], keys: Iterable[RowKey]) -> dict[str, Any] | None:
-    """The reply's `checks` after a design command's commit: the live checks on its span. A failure of the
-    checks never fails the command, which is recorded already: it is logged and the reply carries none."""
+def _merged(ranges: Sequence[tuple[float, float]]) -> list[tuple[float, float]]:
+    out: list[tuple[float, float]] = []
+    for a, b in sorted(ranges):
+        if out and a <= out[-1][1]:
+            out[-1] = (out[-1][0], max(out[-1][1], b))
+        else:
+            out.append((float(a), float(b)))
+    return out
+
+
+def live_result(
+    project: ProjectState, spans: Iterable[Any], keys: Iterable[RowKey], *, objects: bool = False
+) -> CheckResult:
+    view = session_view(project)
+    span = live_span(project, spans, keys, view, objects=objects)
+    return run_checks(view, active_packs(project), span, memo=project.check_memo)
+
+
+def live(
+    project: ProjectState, spans: Iterable[Any], keys: Iterable[RowKey], *, objects: bool = False
+) -> dict[str, Any] | None:
+    """The reply's `checks` after a design command's commit: the live checks on its span, and the span. A
+    failure of the checks never fails the command, which is recorded already: it is logged and the reply
+    carries none."""
     try:
-        result = live_result(project, spans, keys)
+        result = live_result(project, spans, keys, objects=objects)
     except Exception:
         LOG.exception("the live checks failed")
         return None
     dto = wire.ChecksDTO(
         issues_in_span=tuple(issue_dto(issue, project.issue_notes) for issue in result.issues),
         not_checked=not_checked_dtos(result),
+        ranges=tuple(
+            wire.CheckRangeDTO(design_id=design_id, s_from=a, s_to=b) for design_id, a, b in result.span or ()
+        ),
     )
     return msgspec.to_builtins(dto)

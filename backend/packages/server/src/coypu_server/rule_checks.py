@@ -255,7 +255,7 @@ async def handle_checks_run(session: Session, params: dict[str, Any] | None) -> 
     cached = project.check_result
     if isinstance(cached, CachedRun) and cached.result.revision == project.revision:
         return _run_reply(cached, from_cache=True), {}
-    view = check_view.session_view(project)
+    view = check_view.session_view(project, detached=True)
     packs = check_view.active_packs(project)
     active = _active_dtos(project)
     modes = {design_id: view.mode(design_id) for design_id in view.design_ids()}

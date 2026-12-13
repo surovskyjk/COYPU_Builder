@@ -60,6 +60,8 @@ const XRAY_RADIUS_MAX_M := 1500.0
 ## Going to an issue (T-190): the view shows its range this many times over, and the plan view at least this many metres.
 const ISSUE_FRAME_MARGIN := 1.4
 const ISSUE_FRAME_MIN_M := 80.0
+## The view an object check's issue is framed in (T-203): an object is small, so the 3D view comes closer than for a station range.
+const OBJECT_FRAME_M := 30.0
 
 @onready var _shell: UiShell = $UiShell
 
@@ -511,12 +513,13 @@ func wire_checks() -> void:
 	var checks := _shell.checks()
 	_issue_overlay = IssueOverlay.new()
 	_world.add_child(_issue_overlay)
-	_issue_overlay.setup(checks, Callable(_camera_manager, "active_camera"), Callable(self, "checked_table"))
 	_limit_bands = LimitBands.new()
 	add_child(_limit_bands)
 	var profile := _shell.profile_panel()
 	_limit_bands.setup(profile.strip(), checks, Callable(profile, "design_id"))
 	checks.go_requested.connect(go_to_issue)
+	_issue_overlay.setup(checks, Callable(_camera_manager, "active_camera"), Callable(self, "checked_table"), Callable(self, "issue_position"))
+	ChecksSession.set_object_labels(Callable(self, "object_label"))
 
 
 func issue_overlay() -> IssueOverlay:
@@ -538,8 +541,11 @@ func checked_table(object_id: String) -> AlignmentTable:
 
 
 ## Goes to `issue` (T-190, contract item 2): its object is selected, the station cursor moves to the start of its range, and the view shown
-## frames the range: the plan view centres on it and fits its length, the 3D view flies to its middle and holds there.
+## frames the range: the plan view centres on it and fits its length, the 3D view flies to its middle and holds there. An object check's
+## issue (T-203) selects its first placed object (T-193's selection) and frames that object's position.
 func go_to_issue(issue: Dictionary) -> void:
+	if not ChecksSession.issue_objects(issue).is_empty() and await _go_to_object(issue):
+		return
 	var object_id := ChecksSession.issue_design(issue)
 	if object_id.is_empty():
 		return
@@ -553,6 +559,61 @@ func go_to_issue(issue: Dictionary) -> void:
 	var s_from: float = float(issue["s_from"]) if has_range else table.station_start()
 	var s_to: float = float(issue["s_to"]) if has_range else s_from
 	_frame_range(object_id, table, s_from, s_to)
+
+
+## Coroutine. Selects the first object of an object check's issue that the object layer draws, moves the station cursor to the issue's
+## start on its design and frames the object; with no such object (a structure, or a platform the layer does not hold) the issue's design
+## is selected and its middle framed. Returns false when there is nowhere to go.
+func _go_to_object(issue: Dictionary) -> bool:
+	var layer := _library_editor.layer() if _library_editor != null else null
+	var chosen := ""
+	for object_id: String in ChecksSession.issue_objects(issue):
+		if layer != null and not layer.object(object_id).is_empty():
+			chosen = object_id
+			break
+	var design_id := ChecksSession.issue_design(issue)
+	var position: Variant = issue_position(issue)
+	if chosen.is_empty() and not (position is Vector3):
+		return false
+	if chosen.is_empty():
+		Session.selection().select(SelectionState.KIND_ALIGNMENT, design_id)
+	else:
+		Session.selection().select(SelectionState.KIND_OBJECT, chosen)
+	if not design_id.is_empty() and issue.get("s_from") != null:
+		EventBus.station_hovered.emit(design_id, float(issue["s_from"]), ChecksSession.CURSOR_SOURCE)
+	var at: Vector3 = position
+	if _camera_manager.mode() == CameraManager.Mode.PLAN and _plan_view != null:
+		_plan_view.set_centre(at)
+		_plan_view.set_view_size(OBJECT_FRAME_M)
+	else:
+		var orbit := _camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
+		if orbit != null:
+			orbit.set_view(orbit.yaw(), orbit.pitch(), OBJECT_FRAME_M)
+		_shell.frame_point(at)
+	return true
+
+
+## Where an object check's issue is in the view (T-203, the overlay's marker and the go-to's frame): the centre of the first of its
+## objects the object layer draws, else the middle of its range on its design; null for any other issue, or when neither is known.
+func issue_position(issue: Dictionary) -> Variant:
+	var layer := _library_editor.layer() if _library_editor != null else null
+	for object_id: String in ChecksSession.issue_objects(issue):
+		var centre: Variant = layer.centre_of(object_id) if layer != null else null
+		if centre is Vector3:
+			return centre
+	var design_id := ChecksSession.issue_design(issue)
+	if design_id.is_empty() or issue.get("s_from") == null or issue.get("s_to") == null:
+		return null
+	var table := checked_table(design_id)
+	if table == null or table.row_count() == 0:
+		return null
+	return table.position_at((float(issue["s_from"]) + float(issue["s_to"])) * 0.5)
+
+
+## The name an object check's sentence gives a placed object (T-203): its `object.list` name, "" when the layer does not hold it.
+func object_label(object_id: String) -> String:
+	var layer := _library_editor.layer() if _library_editor != null else null
+	return String(layer.object(object_id).get("name", "")) if layer != null else ""
 
 
 ## Goes to station `s` on the design `object_id` without selecting it (T-198, a place a rule could not fill): the station cursor moves to

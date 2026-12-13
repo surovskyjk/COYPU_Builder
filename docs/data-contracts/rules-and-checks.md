@@ -33,8 +33,15 @@ bands:                       # ascending; a speed belongs to the first band whos
     limits:
       radius.min: 1000 m
       element_length.min_curve: max(20 m, 1 s * V)   # V is the band's v_max
-gauges: {}                   # named point lists, kept for the clearance checks
+gauges:                      # named (y, z) outlines in the track frame [m], for the gauge check (T-203)
+  my_outline: [[-1.5, 0.0], [1.5, 0.0], [1.5, 3.5], [-1.5, 3.5]]
 ```
+
+Two entries of `common` or of a band's `limits` are not values (T-203). `gauge.default: my_outline` names the
+outline of `gauges` the gauge check uses; a name that is not one of them is refused at its line.
+`gauge.widening: min(0.3 m, 30 m * 1 m / R)` is an expression in `R`, a curve's radius, giving the outline's
+widening on that curve; it may read `limits[...]` and, in a band, `V`. It must be a length, and it is computed
+once when the pack loads, so a mistake is refused at its line. A band's own entry wins over the common one.
 
 - **Values carry units** and are expressions: `250 m`, `2 ‰`, `1:400`, `limits["radius.min"] / 10`,
   `1 s * V`. A value of the wrong dimension, a bare number, a negative value or a cycle of `limits[...]`
@@ -62,7 +69,9 @@ gauges: {}                   # named point lists, kept for the clearance checks
 | `element_length.min_straight` | m | `element_length.min_straight` |
 | `track_spacing.min` | m | `track_spacing.min` |
 | `track_spacing.max_search_m` | m | the pairing of `track_spacing.min` (default 10 m) |
-| `cut_slope.max`, `drainage_gradient.min`, `clearance.min` | ratio, ‰, m | reserved for later checks |
+| `clearance.min` | m | `clearance.gauge` (T-203): the least distance from an object to the gauge outline |
+| `clash.tolerance` | m | `clash.objects` (T-203): the overlap two objects may have without a clash |
+| `cut_slope.max`, `drainage_gradient.min` | ratio, ‰ | reserved for later checks |
 | `catenary.stagger_m`, `catenary.max_offset_m`, `catenary.max_span_m`, `catenary.min_span_m` | m | the catenary and trolleybus layout rules (T-197, `systems.md`) |
 | `platform.edge_offset_m`, `platform.height_above_rail_m` | m | the platform layout rule (T-197) |
 | `crossing.barrier_distance_m` | m | the level-crossing layout rule (T-197) |
@@ -111,6 +120,8 @@ the range lies on one arc, and the straight speed otherwise.
 | `element_length.min_curve` | alignment | CS − SC | SC to CS |
 | `element_length.min_straight` | alignment | the straight between two curves | ST to the next TS |
 | `track_spacing.min` | clearance | the least distance to the partner track | one issue per run below the limit |
+| `clearance.gauge` | clearance | an object's least signed distance to the widened gauge outline | the run of cuts below `clearance.min` |
+| `clash.objects` | clashes | the penetration depth of two objects | where both stand on the design |
 
 **Track spacing.** Two designs of one mode are a pair when one is derived from the other, or when their
 boxes lie within `track_spacing.max_search_m`. The lower id of an underived pair, or the derived design, is
@@ -118,13 +129,32 @@ sampled every 5 m and at every key point of either design; each sample takes the
 other design and the limit of its own speed. A run of samples below the limit, less a 1 mm tolerance, is one
 issue whose value is the least spacing and whose range runs between the last samples that met it.
 
+**Objects (T-203).** The object checks read `DocumentView.objects()`: placed and generated objects as world
+boxes (each item's local bounds, kept by mesh key beside its mesh, placed by the object's pose), a platform
+section as its extrusion profile swept over its stations, a bridge as its deck below the formation and a
+tunnel as its lining ring, both swept over the structure's range. A generated object's `group` is its
+generator; an object whose origin lies on another's attach point names it in `contacts`.
+
+**Gauge.** Every object within 10 m of a design's axis is cut by the plane normal to the track at its ends,
+every 1 m or less between them and at each box's centre, with the frame of `lrs.frames` (cant included). The
+cut is compared with the outline `gauge.default` names, widened by `gauge.widening` at the cut's curvature
+(on a straight, or without a widening, it is not widened; `args.widened` says which). A run of cuts closer
+than `clearance.min`, or inside, is one issue: `objects` the object and the design, `value` the least signed
+distance (negative inside), `key` `checks.gauge_infringement`.
+
+**Clash.** Pairs come from each design's station buckets, and from a 25 m world grid for objects near no
+design (full runs only: such a clash has no stations and an empty `args.design`). Two boxes are measured by
+the separating-axis test on all 15 axes; a box or a profile against a profile by cross-sections every 1 m or
+less. A pair is an issue when its depth exceeds `clash.tolerance`, unless both share a `group` or either lists
+the other in `contacts`: `objects` both, `value` the depth, `key` `checks.clash`.
+
 ## Issues
 
 | Field | Meaning |
 |---|---|
 | `id` | the first 16 hex digits of SHA-256 over `[check, sorted objects, floor(s_from / 10 m)]` |
-| `check`, `family`, `severity`, `key`, `args` | what was found; `key` is `check.<check>` and `args` fill its message |
-| `objects` | the ids of the designs involved, sorted |
+| `check`, `family`, `severity`, `key`, `args` | what was found; `key` is `check.<check>` (`checks.gauge_infringement` and `checks.clash` for the object checks) and `args` fill its message |
+| `objects` | the ids of the designs involved, sorted; an object check's object and design, or its two objects |
 | `s_from`, `s_to` | the station range, in metres, on the design `args.design` |
 | `value`, `limit`, `unit` | what was measured, against what |
 
@@ -139,7 +169,10 @@ an `accepted` flag. An empty, unaccepted note removes it. Notes are undoable and
 ## When checks run
 
 - **Live.** Each design command (`design.*`) checks the span it changed after the edit, plus the whole of any
-  design it created, derived or detached, and returns `checks: {issues_in_span, not_checked}` in its reply.
+  design it created, derived or detached, and returns `checks: {issues_in_span, not_checked, ranges}` in its
+  reply. A placement, generator or structure command (`object.*`, `generator.*`, `structure.*`, T-203) does
+  the same over the station ranges of the objects it touched, before and after it, on every design they come
+  near. `ranges` lists what was checked as `{design_id, s_from, s_to}`.
   A span-local run gives exactly the issues of a full run that meet the span. A failure of a live check is
   logged and leaves the command's own reply intact.
 - **Full.** `checks.run {job_id}` runs every check over the active designs in a worker thread, with
@@ -151,4 +184,6 @@ an `accepted` flag. An empty, unaccepted note removes it. Notes are undoable and
   counts_by_severity}`.
 
 Budgets: a live check of a 2 km span of Kralupy takes at most 30 ms (median); a full run over Kralupy and a
-derived track at most 2 s; a cancel is answered within 0.5 s.
+derived track at most 2 s; a cancel is answered within 0.5 s. With the example systems on two tracks (T-203:
+catenary, signals, platforms and a bridge), a live gauge and clash check of a 2 km span stays within 30 ms
+(median), the full run within 2 s, and a placement commit with its live checks within 300 ms.

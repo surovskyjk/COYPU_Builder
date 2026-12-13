@@ -18,6 +18,10 @@ common:
   catenary.max_offset_m: 0.3 m
   catenary.max_span_m: 35 m
   catenary.min_span_m: 10 m
+  # the gauge and clash checks: round example values
+  clearance.min: 0.2 m
+  gauge.default: example_envelope
+  clash.tolerance: 0.01 m
 bands:
   - v_max_kmh: 30
     limits:
@@ -37,3 +41,10 @@ bands:
       cant_deficiency.max: 120 mm
       gradient.max: 60 ‰
       vertical_radius.min: 1000 m
+gauges:
+  # an example vehicle envelope (y across, z above the road, in metres): round values made up for this file
+  example_envelope:
+    - [-1.5, 0.1]
+    - [1.5, 0.1]
+    - [1.5, 3.8]
+    - [-1.5, 3.8]

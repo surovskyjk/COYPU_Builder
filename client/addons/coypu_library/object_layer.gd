@@ -130,6 +130,17 @@ func transforms_of(object_id: String) -> Array:
 	return found
 
 
+## The centre of `object_id` in the view (T-203: where a check's marker sits and the camera flies): the middle of its first instance's
+## mesh bounds placed by its transform, or the instance's origin while the mesh is not fetched; null when the layer has no instance of it.
+func centre_of(object_id: String) -> Variant:
+	var rows: Array = _rows.get(object_id, [])
+	if rows.is_empty():
+		return null
+	var transform: Transform3D = rows[0][1]
+	var mesh := _meshes.cached(String(rows[0][0])) if _meshes != null else null
+	return transform * mesh.get_aabb().get_center() if mesh != null else transform.origin
+
+
 ## The rows drawn for `object_id`, 12 floats each, exactly as the MultiMesh buffers hold them.
 func rows_of(object_id: String) -> PackedFloat32Array:
 	var out := PackedFloat32Array()

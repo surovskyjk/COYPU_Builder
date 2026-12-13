@@ -66,6 +66,27 @@ With no pack active, the list says so and offers the four example packs.
 - In edit mode, the bands under the profile end with a **Checks** row: one coloured span per issue over its
   stations. Hide it from the **Bands** menu like any other band.
 
+## Objects: the gauge and clashes
+
+Two checks read the objects of the project: the objects you place, the ones a rule generates (catenary masts,
+signals, platforms), and the bridges and tunnels.
+
+- **Gauge clearance** cuts each object near a design across the track at its ends and at least every metre,
+  with the track's cant, and compares the cut with the structure gauge outline the pack names. An object that
+  comes closer to the outline than the pack's clearance, or enters it, is an issue over the stations where it
+  does. Its value is the smallest distance in metres, negative inside the outline. When the pack gives a
+  widening for curves, the outline is widened by it; when it gives none, the outline is used as it is and the
+  issue says so.
+- **Object clashes** finds two objects that overlap by more than the pack's clash tolerance. Objects of one
+  generator never clash with each other, and neither do two objects attached to each other (a mast and its
+  foundation). A platform, a bridge deck and a tunnel lining count as their shape swept along the track.
+
+Placing, moving, changing or deleting an object, running a generator and placing or changing a structure each
+come back with the live checks of the stations the objects stand on, before and after the change.
+
+In the issue list, **Go to** (or **Enter**) on an object's issue selects the object and flies the 3D view to
+it; a clash selects the first of its two objects. In the view, such an issue is a round marker at the object.
+
 ## The line speed of a design
 
 The Inspector of an alignment design has a **Line speed** field in km/h. Empty means none: each curve then takes

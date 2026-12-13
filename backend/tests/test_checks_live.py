@@ -192,7 +192,8 @@ async def test_every_design_command_reply_carries_its_checks(kralupy_wire):
     parallel = await wire.ok(
         "design.add_parallel", {"reference_id": design_id, "side": 1, "rule": {"d": 4.0}}
     )
-    assert set(parallel["checks"]) == {"issues_in_span", "not_checked"}
+    assert set(parallel["checks"]) == {"issues_in_span", "not_checked", "ranges"}  # the span (T-203)
+    assert {item["design_id"] for item in parallel["checks"]["ranges"]} == {parallel["design_id"]}
     spacing = await wire.ok(
         "design.set_spacing_rule", {"design_id": parallel["design_id"], "rule": {"d": 4.5}}
     )
@@ -200,7 +201,7 @@ async def test_every_design_command_reply_carries_its_checks(kralupy_wire):
     detached = await wire.ok("design.detach", {"design_id": parallel["design_id"]})
     assert detached["checks"] is not None
     deleted = await wire.ok("design.delete", {"design_id": parallel["design_id"]})
-    assert deleted["checks"] == {"issues_in_span": [], "not_checked": []}
+    assert deleted["checks"] == {"issues_in_span": [], "not_checked": [], "ranges": []}
 
 
 async def test_without_an_active_pack_every_check_is_not_checked_never_passed():
@@ -488,4 +489,4 @@ async def test_the_live_spacing_check_beside_a_derived_track_is_measured(kralupy
 async def test_live_checks_of_a_command_that_names_no_design_are_empty():
     wire = Wire()
     await wire.ok("project.new", {"crs": "EPSG:5514"})
-    assert check_view.live(wire.project, (), ()) == {"issues_in_span": (), "not_checked": ()}
+    assert check_view.live(wire.project, (), ()) == {"issues_in_span": (), "not_checked": (), "ranges": ()}

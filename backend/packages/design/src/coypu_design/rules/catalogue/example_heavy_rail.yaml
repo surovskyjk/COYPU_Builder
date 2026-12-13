@@ -25,6 +25,12 @@ common:
   signals.approach_distance_m: 200 m
   crossing.barrier_distance_m: 6 m
   x_min_speed_kmh: 40 km/h
+  # the gauge and clash checks: the outline named below, the clearance kept from it, its widening on a curve
+  # (an expression of the radius R) and the overlap two objects may have: round example values
+  clearance.min: 0.1 m
+  gauge.default: example_outline
+  gauge.widening: min(0.3 m, 30 m * 1 m / R)
+  clash.tolerance: 0.01 m
 bands:
   - v_max_kmh: 80
     limits:
@@ -45,3 +51,17 @@ bands:
       vertical_radius.min: 10000 m
       # an expression of the band's top speed V: the length run in one second at V
       element_length.min_curve: max(20 m, 1 s * V)
+gauges:
+  # an example structure gauge outline (y across, z above the top of rail, in metres): round values made up
+  # for this file, not an outline from any standard
+  example_outline:
+    - [-1.5, 0.1]
+    - [1.5, 0.1]
+    - [1.5, 0.6]
+    - [1.7, 1.1]
+    - [1.7, 3.6]
+    - [1.2, 4.6]
+    - [-1.2, 4.6]
+    - [-1.7, 3.6]
+    - [-1.7, 1.1]
+    - [-1.5, 0.6]

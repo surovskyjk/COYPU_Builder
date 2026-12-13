@@ -35,8 +35,9 @@ static func straight_table() -> AlignmentTable:
 	return AlignmentTable.from_envelope(envelope)
 
 
-## A view looking straight down on the whole track, an overlay in it, and a session holding `issues`.
-func _scene(issues: Array) -> Array:
+## A view looking straight down on the whole track, an overlay in it, and a session holding `issues`. `positions` gives an object
+## check's object position by the issue's first object (T-203).
+func _scene(issues: Array, positions := {}) -> Array:
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(800, 800)
 	add_child(viewport)
@@ -55,7 +56,10 @@ func _scene(issues: Array) -> Array:
 	var table := straight_table()
 	var overlay := IssueOverlay.new()
 	viewport.add_child(overlay)
-	overlay.setup(checks, func() -> Camera3D: return camera, func(id: String) -> AlignmentTable: return table if id == DESIGN else null)
+	var position_of := func(issue: Dictionary) -> Variant:
+		var objects := ChecksSession.issue_objects(issue)
+		return positions.get(objects[0]) if not objects.is_empty() else null
+	overlay.setup(checks, func() -> Camera3D: return camera, func(id: String) -> AlignmentTable: return table if id == DESIGN else null, position_of)
 	checks.apply_issues({"issues": issues, "not_checked": [], "revision": 3, "stale": false, "packs": []})
 	return [overlay, camera, table]
 
@@ -136,6 +140,28 @@ func test_an_accepted_issue_is_faint_and_hover_picks_the_band_under_the_pointer(
 	assert_str(overlay.hovered_id()).is_equal("err")
 	overlay.set_pointer(camera.unproject_position(table.position_at(400.0)))
 	assert_str(overlay.hovered_id()).is_empty()
+
+
+## T-203: an object check's issue is a marker at its object's position, in both view modes, and a clash near no design is drawn there
+## too; one whose object has no position falls back to its band.
+func test_an_object_check_s_marker_sits_at_its_object() -> void:
+	var mast := Vector3(3.0, 4.0, -250.0)
+	var far := Vector3(-40.0, 2.0, -700.0)
+	var unplaced := ChecksFakes.gauge_issue("unplaced", "gone", DESIGN, 500.0, 501.0)
+	var parts := _scene([
+		ChecksFakes.gauge_issue("gauge", "mast", DESIGN, 249.0, 251.0), ChecksFakes.clash_issue("loose", "far", "other", "", 0.0, 0.0), unplaced,
+	], {"mast": mast, "far": far})
+	var overlay: IssueOverlay = parts[0]
+	var camera: Camera3D = parts[1]
+	for mode: StringName in [ViewState.REALISTIC, ViewState.CHECKS]:
+		Session.view().set_mode(mode)
+		var items := await _drawn(overlay)
+		var gauge := _by_id(items, "gauge")
+		assert_str(String(gauge["kind"])).is_equal("marker")
+		assert_vector((gauge["points"] as PackedVector2Array)[0]).is_equal_approx(camera.unproject_position(mast), Vector2.ONE * 0.01)
+		assert_vector((_by_id(items, "loose")["points"] as PackedVector2Array)[0]).is_equal_approx(camera.unproject_position(far), Vector2.ONE * 0.01)
+	Session.view().set_mode(ViewState.REALISTIC)
+	assert_str(String(_by_id(await _drawn(overlay), "unplaced")["kind"])).is_equal("band")
 
 
 ## A band is drawn through the stations of its range, both ends kept, at most 64 points.

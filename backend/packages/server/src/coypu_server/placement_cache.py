@@ -1,5 +1,7 @@
 """The placement caches of a project (T-191, ADR 0022 §7): parsed definitions by SHA-256, flattened
-definitions by their inputs, and instance meshes by mesh key, least recently used first.
+definitions by their inputs, and instance meshes by mesh key, least recently used first. Beside each mesh key
+it keeps the item's local bounds (T-203): one box per primitive in the item's frame, which the gauge and clash
+checks place by each object's pose.
 
 A mesh key is the SHA-256 of an item's hash and the SI value of each of its parameters, so the same item with
 the same parameters is meshed once, however many objects show it, and an undo that restores a parameter finds
@@ -19,6 +21,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from coypu_design.checks.objects import LocalBox, item_bounds, points_bounds
 from coypu_design.placement.assembly import Definitions, Flattened
 from coypu_design.placement.item import Item, Primitive
 from coypu_design.placement.pose import as_matrix
@@ -28,6 +31,7 @@ from coypu_io_model.mesh_blob import MeshBlob
 from coypu_kernel.geometry.alignment import Alignment
 
 MESH_BYTES = 128 * 1024 * 1024
+BOUNDS = 4096
 MODEL_BYTES = 256 * 1024 * 1024
 FLATTENED = 512
 DEFINITIONS = 1024
@@ -120,6 +124,24 @@ def mesh_arrays(item: Item, parameters: Parameters, models: ModelLoader | None =
     )
 
 
+def local_bounds(
+    item: Item, parameters: Parameters, models: ModelLoader | None = None
+) -> tuple[LocalBox, ...]:
+    """An item's bounds for its parameters: one box per primitive in the item's frame. A procedural
+    primitive's come from its resolved values (`checks.objects.item_bounds`); an imported model's from its
+    blob's positions, in the frame its transform places (none when its blob cannot be read)."""
+    resolved = item.resolve(dict(parameters))
+    found = list(item_bounds(resolved))
+    for primitive in resolved.primitives:
+        if primitive.kind != "model" or models is None:
+            continue
+        blob = models(primitive.sha256)
+        bounds = points_bounds(np.asarray(blob.positions, dtype=np.float64), primitive.transform)
+        if bounds is not None:
+            found.append(bounds)
+    return tuple(found)
+
+
 class PlacementCache:
     def __init__(self, mesh_bytes: int = MESH_BYTES) -> None:
         self.lock = threading.Lock()
@@ -127,6 +149,8 @@ class PlacementCache:
         self._definitions: OrderedDict[str, Definitions] = OrderedDict()
         self._flattened: OrderedDict[FlatKey, Flattened] = OrderedDict()
         self._meshes: OrderedDict[str, MeshArrays] = OrderedDict()
+        # Each mesh key's item bounds (T-203), least recently used first
+        self._bounds: OrderedDict[str, tuple[LocalBox, ...]] = OrderedDict()
         self._held = 0
         self._inputs: dict[str, tuple[str, Parameters]] = {}
         # Imported models' mesh blobs by SHA-256 (T-192), least recently used first
@@ -243,3 +267,19 @@ class PlacementCache:
                 _, dropped = self._meshes.popitem(last=False)
                 self._held -= dropped.nbytes
             return self._meshes.get(key, arrays)
+
+    def bounds(
+        self, key: str, item: Item, parameters: Parameters, models: ModelLoader | None = None
+    ) -> tuple[LocalBox, ...]:
+        """The item's local bounds for its parameters, kept by mesh key beside its mesh (T-203)."""
+        with self.lock:
+            found = self._bounds.get(key)
+            if found is not None:
+                self._bounds.move_to_end(key)
+                return found
+        bounds = local_bounds(item, parameters, models)
+        with self.lock:
+            self._bounds[key] = bounds
+            while len(self._bounds) > BOUNDS:
+                self._bounds.popitem(last=False)
+        return bounds

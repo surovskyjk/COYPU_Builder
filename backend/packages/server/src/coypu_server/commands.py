@@ -57,7 +57,13 @@ CORRIDOR_SPANS_KEY = "_corridor_spans"
 """A reply may carry this key too: station ranges whose corridor sections a command changed without changing
 the design (a structure placed, moved or deleted, or followed through an edit; T-195). `run` takes it out of
 the reply and adds the ranges to the corridor builds' spans, so the next build rebuilds them."""
-LIVE_CHECKS_PREFIX = ("design.", "junction.place", "junction.set", "junction.delete")
+LIVE_CHECKS_PREFIX = (
+    "design.",
+    "junction.place",
+    "junction.set",
+    "junction.delete",
+    *check_view.OBJECT_COMMANDS,
+)
 """The commands whose reply carries the live checks on their span (T-189, ADR 0021 §4): every design
 command, and the junction commands that move designs (integration 8), by the start of their names."""
 CHECKS_KEY = "checks"
@@ -431,9 +437,13 @@ def _with_live_checks(
     keys: Iterable[RowKey],
 ) -> dict[str, Any]:
     """A design command's reply with the live checks on its span (T-189): the span-local checks run after the
-    change, on the spans the command changed, inside its commit path."""
+    change, on the spans the command changed, inside its commit path. A placement, generator or structure
+    command's span is the ranges of the objects it touched (T-203)."""
     if cmd.name.startswith(LIVE_CHECKS_PREFIX):
-        result[CHECKS_KEY] = check_view.live(project, spans, keys)
+        if cmd.name.startswith(check_view.OBJECT_COMMANDS):
+            result[CHECKS_KEY] = check_view.live(project, spans, keys, objects=True)
+        else:
+            result[CHECKS_KEY] = check_view.live(project, spans, keys)
     return result
 
 

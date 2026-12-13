@@ -73,6 +73,30 @@ func test_a_design_reply_s_live_checks_replace_that_span_at_once() -> void:
 	assert_int(checks.live_merges()).is_equal(1)
 
 
+## T-203: a placement, generator or structure command's reply is merged as a design command's is, over the station ranges it names in
+## `checks.ranges`: the gauge issue of the moved mast goes, an issue of the same design outside the ranges stays, and the reply's new
+## clash comes in.
+func test_an_object_command_s_live_checks_replace_the_ranges_it_checked() -> void:
+	var checks := _session()
+	_base(checks, [ChecksFakes.gauge_issue("gauge", "mast", DESIGN_A, 300.0, 300.5), ChecksFakes.issue("far", DESIGN_A, 900.0, 950.0)], 5)
+	for method: String in ["object.move", "generator.run", "structure.set"]:
+		assert_bool(ChecksSession.carries_checks(method)).is_true()
+	assert_bool(ChecksSession.carries_checks("project.save")).is_false()
+	var merged := checks.apply_reply("object.move", {
+		"ids": ["mast"], "revision": 6,
+		"checks": {
+			"issues_in_span": [ChecksFakes.clash_issue("clash", "mast", "other", DESIGN_A, 301.0, 301.2)], "not_checked": [],
+			"ranges": [{"design_id": DESIGN_A, "s_from": 299.0, "s_to": 302.0}],
+		},
+	})
+	assert_bool(merged).is_true()
+	assert_array(_ids(checks.issues())).contains_exactly_in_any_order(["clash", "far"])
+	var patch := ChecksSession.patch_of("object.move", {"revision": 7, "checks": {"ranges": [{"design_id": DESIGN_B, "s_from": 1.0, "s_to": 2.0}]}})
+	assert_array(patch["ranges"]).is_equal([[DESIGN_B, 1.0, 2.0]])
+	assert_array(patch["whole"]).is_empty()
+	assert_dict(ChecksSession.patch_of("object.move", {"revision": 7, "checks": {"ranges": []}})).is_empty()
+
+
 ## A reply that checked the whole design (a create, a line speed: no spans) replaces every issue on that design's stations.
 func test_a_reply_without_spans_replaces_the_whole_design() -> void:
 	var checks := _session()
@@ -300,6 +324,25 @@ func test_the_sentence_value_and_range_come_from_the_key_and_arguments() -> void
 	var unknown := ChecksFakes.issue("u", DESIGN_A, null, null, "error", "made_up.check")
 	assert_str(ChecksSession.sentence(unknown)).is_equal("english")
 	assert_str(ChecksSession.range_text(unknown)).is_empty()
+
+
+## T-203: an object check's sentence names its objects and its design, and says when the pack gives no widening; its objects are the
+## ones its arguments name, and its checks have their own titles.
+func test_an_object_check_s_sentence_names_its_objects_and_says_when_the_outline_is_not_widened() -> void:
+	ChecksSession.set_object_labels(func(id: String) -> String: return "Mast 7" if id == "mast" else "")
+	var gauge := ChecksFakes.gauge_issue("g", "mast", DESIGN_A, 1234.0, 1235.0)
+	assert_str(ChecksSession.sentence(gauge)).is_equal("Mast 7 comes too close to the gauge of Alpha at km 1.234")
+	assert_str(ChecksSession.value_text(gauge)).is_equal("-0.050 m, limit 0.1 m")
+	var plain := ChecksFakes.gauge_issue("p", "mast", DESIGN_A, 1234.0, 1235.0, 0)
+	assert_str(ChecksSession.sentence(plain)).contains("the outline is not widened")
+	var clash := ChecksFakes.clash_issue("c", "mast", "0123456789abcdef", DESIGN_A, 10.0, 10.2)
+	assert_str(ChecksSession.sentence(clash)).is_equal("Mast 7 and 01234567 overlap")
+	assert_array(ChecksSession.issue_objects(clash)).is_equal(["mast", "0123456789abcdef"])
+	assert_array(ChecksSession.issue_objects(gauge)).is_equal(["mast"])
+	assert_array(ChecksSession.issue_objects(ChecksFakes.issue("r", DESIGN_A, 1.0, 2.0))).is_empty()
+	assert_str(ChecksSession.check_title("clearance.gauge")).is_equal("Gauge clearance")
+	assert_str(ChecksSession.check_title("clash.objects")).is_equal("Object clashes")
+	ChecksSession.set_object_labels(Callable())
 
 
 ## The severities' colours: error is T-144's over-the-limit red, warning its amber, info a blue.

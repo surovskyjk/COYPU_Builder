@@ -1,0 +1,482 @@
+"""The objects the gauge and clash checks read (T-203), built from the document on the event loop.
+
+- **A placed or generated object** is one `CheckObject` with a box per primitive of each item its definition
+  flattens to: the item's local bounds (`PlacementCache.bounds`, kept by mesh key beside the mesh) placed by
+  the object's pose (`placement_scene.poses`, the pose the scene draws). A generated object's `group` is its
+  generator, so the outputs of one generator never clash with each other. An object whose origin lies on an
+  attach point of another (within `CONTACT_M`), as attach snapping places it, names it in its `contacts`.
+- **A platform** (the object of a platform rule, slot `platform@<design>`) is its section's extrusion profile
+  swept over the stations the section covers (`systems.platform.extent`), so it follows the track's curve and
+  cant as the section does.
+- **A structure** is a swept profile over its range: a bridge its deck below the formation, a tunnel the ring
+  between its inside profile and that profile pushed out by `TUNNEL_LINING_M`. A wall (laid out from the
+  corridor and the ground), a culvert (across the track below the formation) and an imported model are not
+  checked.
+
+The geometry of each row is kept in `ProjectState.check_memo`, by the row's text and the alignment it is
+anchored on, so a run rebuilds only what changed. Station ranges are worked out per design when a check first
+asks for them, and kept while that design's alignment is the same.
+"""
+
+from __future__ import annotations
+
+import math
+import threading
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from typing import Final
+
+import numpy as np
+
+from coypu_design.checks.objects import (
+    GENERATED,
+    PLACED,
+    PLATFORM,
+    STRUCTURE,
+    AlignmentStations,
+    BoxArrays,
+    CheckObject,
+    LazyStations,
+    SweptProfile,
+    boxed,
+    derived,
+)
+from coypu_design.placement.assembly import Instance
+from coypu_design.placement.item import Item
+from coypu_design.placement.pose import as_matrix
+from coypu_design.systems import platform as platforms
+from coypu_document.design_tables import DesignRow
+from coypu_document.placement_rows import OBJECT_KIND, ObjectRecord
+from coypu_document.structure_rows import STRUCTURE_KIND, StructureRecord
+from coypu_kernel.geometry.alignment import Alignment
+from coypu_model.anchor import LrsAnchor
+from coypu_server import structure_scene
+from coypu_server.errors import ProtocolError
+from coypu_server.placement_scene import Library, alignment_of, objects_of, poses
+from coypu_server.session import ProjectState
+
+MEMO_KEY: Final = ("check objects",)
+CONTACT_M: Final = 1e-3
+TUNNEL_LINING_M: Final = 0.4
+PLATFORM_SLOT: Final = "platform@"
+BRIDGE: Final = "bridge"
+TUNNEL: Final = "tunnel"
+FORMATION_DEPTH: Final = "formation_depth_m"
+INSTANCES: Final = 4096
+
+
+@dataclass(frozen=True, eq=False)
+class Built:
+    """One row's geometry: its object (no contacts, no stations yet), its origin and its attach points in
+    project coordinates (an object's; a structure has none)."""
+
+    obj: CheckObject
+    origin: np.ndarray | None = None
+    points: np.ndarray | None = None
+
+
+class ObjectCache:
+    """The rows' geometry and the objects of the newest build, kept in the project's check memo. The live
+    checks build on the event loop; a full run takes a detached copy (`detached`)."""
+
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self.rows: dict[str, tuple[RowKey, Built | None]] = {}
+        self.final: dict[str, tuple[Built, frozenset[str], CheckObject]] = {}
+        self.source = AlignmentStations({})
+        self.last: dict[str, CheckObject] = {}
+        self.contacts: dict[str, frozenset[str]] | None = None
+        # Each flattened instance's boxes in its definition's frame: matrices, local centres, half extents
+        self.instances: dict[Instance, tuple[np.ndarray, np.ndarray, np.ndarray]] = {}
+        # The rows, the alignments and the design order of the newest build, and its objects
+        self.built: (
+            tuple[list[DesignRow], dict[str, Alignment], tuple[str, ...], tuple[CheckObject, ...]] | None
+        )
+        self.built = None
+
+
+def cache_of(project: ProjectState) -> ObjectCache:
+    found = project.check_memo.get(MEMO_KEY)
+    if not isinstance(found, ObjectCache):
+        found = ObjectCache()
+        project.check_memo[MEMO_KEY] = found
+    return found
+
+
+def previous(project: ProjectState) -> Mapping[str, CheckObject]:
+    """The objects of the newest build, by id (none before the first)."""
+    return dict(cache_of(project).last)
+
+
+# --- one row ------------------------------------------------------------------------------------------------
+
+
+def _vec(values: np.ndarray) -> tuple[float, float, float]:
+    return (float(values[0]), float(values[1]), float(values[2]))
+
+
+def _item(library: Library, item_hash: str) -> Item | None:
+    record = library.record(item_hash)
+    definition = None if record is None else library.parsed(record)
+    return definition if isinstance(definition, Item) else None
+
+
+def _instance_boxes(
+    project: ProjectState, library: Library, instance: Instance
+) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
+    """An instance's boxes in its definition's frame, kept in the object cache: each box's matrix (the
+    instance's transform, then its primitive's), its centre in that matrix's frame and its half extents.
+    None when its item or its model's blob is missing (not kept, so it is found once it is there)."""
+    from coypu_server import model_import  # it imports the commands, which import this module
+
+    held = cache_of(project).instances.get(instance)
+    if held is not None:
+        return held
+    item = _item(library, instance.item_hash)
+    if item is None:
+        return None
+    key = project.placement.key_for(instance.item_hash, instance.parameters)
+    try:
+        bounds = project.placement.bounds(key, item, instance.parameters, model_import.loader(project))
+    except ProtocolError:
+        return None  # a model whose blob is missing: the object has none of its boxes
+    lo = np.array([local.lo for local in bounds], dtype=np.float64).reshape(-1, 3)
+    hi = np.array([local.hi for local in bounds], dtype=np.float64).reshape(-1, 3)
+    matrices = np.array([as_matrix(local.transform) for local in bounds]).reshape(-1, 4, 4)
+    found = (
+        as_matrix(instance.local_transform),
+        matrices,
+        np.concatenate([(lo + hi) / 2.0, (hi - lo) / 2.0], 1),
+    )
+    instances = cache_of(project).instances
+    if len(instances) >= INSTANCES:
+        instances.clear()
+    instances[instance] = found
+    return found
+
+
+def _flat_boxes(project: ProjectState, library: Library, flat) -> tuple[np.ndarray, np.ndarray]:
+    """A flattened definition's boxes in its own frame: each box's matrix (B, 4, 4) and its centre in that
+    matrix's frame with its half extents (B, 6)."""
+    matrices: list[np.ndarray] = []
+    extents: list[np.ndarray] = []
+    for instance in flat.instances:
+        found = _instance_boxes(project, library, instance)
+        if found is not None and len(found[1]):
+            matrices.append(found[0] @ found[1])
+            extents.append(found[2])
+    if not matrices:
+        return np.zeros((0, 4, 4)), np.zeros((0, 6))
+    return np.concatenate(matrices), np.concatenate(extents)
+
+
+def _boxes(matrices: np.ndarray, extents: np.ndarray, world: np.ndarray) -> list[BoxArrays]:
+    """The boxes of `(matrices, extents)` placed by each pose of `world` (k, 4, 4), as `world_boxes` places
+    bounds: one `BoxArrays` per pose."""
+    placed = world[:, None, :, :] @ matrices[None, :, :, :]
+    rotation = placed[..., :3, :3]
+    centres = np.einsum("kbij,bj->kbi", rotation, extents[:, :3]) + placed[..., :3, 3]
+    axes = np.swapaxes(rotation, -1, -2)
+    half = extents[:, 3:]
+    return [BoxArrays(centres[k], axes[k], half) for k in range(len(world))]
+
+
+def _platform(library: Library, record: ObjectRecord, flat) -> SweptProfile | None:
+    """A platform section as its extrusion's profile swept over the stations it covers; None when its
+    definition is not one extrusion along its length."""
+    placement = record.placement
+    if not isinstance(placement, LrsAnchor) or len(flat.instances) != 1:
+        return None
+    instance = flat.instances[0]
+    item = _item(library, instance.item_hash)
+    if item is None:
+        return None
+    primitives = item.resolve(dict(instance.parameters)).primitives
+    if len(primitives) != 1 or primitives[0].kind != "extrusion":
+        return None
+    primitive = primitives[0]
+    matrix = as_matrix(instance.local_transform) @ as_matrix(primitive.transform)
+    if abs(matrix[0, 0] - 1.0) > 1e-9:
+        return None  # the extrusion does not run along the track
+    side = 1.0 if math.cos(placement.heading_offset) >= 0.0 else -1.0
+    polygon = []
+    for u, v in primitive.profile:
+        local = matrix @ np.array([0.0, u, v, 1.0])
+        polygon.append((placement.y + side * float(local[1]), placement.z + float(local[2])))
+    s_from, s_to = platforms.extent(placement, float(primitive.length))
+    return SweptProfile(placement.alignment_id, s_from, s_to, tuple(polygon))
+
+
+def _ring(inside: Sequence[tuple[float, float]], lining: float) -> tuple[tuple[float, float], ...]:
+    """The ring between a closed profile and that profile pushed out by `lining` from its centroid, as one
+    polygon joined at its first point (the even-odd rule leaves the inside out)."""
+    points = np.asarray(inside, dtype=np.float64)
+    centre = points.mean(axis=0)
+    rel = points - centre
+    length = np.linalg.norm(rel, axis=1, keepdims=True)
+    outside = centre + rel * (1.0 + lining / np.maximum(length, 1e-9))
+    ring = [*points, points[0], outside[0], *outside[:0:-1], outside[0]]
+    return tuple((float(p[0]), float(p[1])) for p in ring)
+
+
+def _structure(project: ProjectState, row: DesignRow, record: StructureRecord) -> Built | None:
+    if not structure_scene.is_shown(record):
+        return None
+    try:
+        both = structure_scene.placed(project, record)
+    except ProtocolError:
+        return None
+    if both is None:
+        return None  # an imported model
+    entry, params = both
+    family = entry.family
+    if family.kind == BRIDGE and family.deck:
+        depth = float(params.get(FORMATION_DEPTH, 0.0))
+        polygon = tuple((float(y), float(z) - depth) for y, z in family.deck)
+    elif family.kind == TUNNEL and family.profile:
+        polygon = _ring(family.profile, TUNNEL_LINING_M)
+    else:
+        return None
+    profile = SweptProfile(record.alignment_id, float(record.s_from), float(record.s_to), polygon)
+    return Built(CheckObject(row.id, record.guid, STRUCTURE, family.kind, profile=profile))
+
+
+# --- the build ----------------------------------------------------------------------------------------------
+
+
+RowKey = tuple[str, Alignment | None]
+"""What a row's geometry is built from: its text, and the alignment it is anchored on (compared by identity:
+the evaluation cache gives a design's alignment again while the design is the same)."""
+
+
+class _Anchors:
+    """The alignment of each design objects are anchored on, the view's where it has one, each looked up
+    once per build."""
+
+    def __init__(self, project: ProjectState, alignments: Mapping[str, Alignment]) -> None:
+        self.project = project
+        self.found: dict[str, Alignment | None] = dict(alignments)
+
+    def get(self, design_id: str) -> Alignment | None:
+        if design_id not in self.found:
+            self.found[design_id] = alignment_of(self.project, design_id)
+        return self.found[design_id]
+
+
+def _object_key(anchors: _Anchors, row: DesignRow, record: ObjectRecord) -> RowKey:
+    placement = record.placement
+    anchor = anchors.get(placement.alignment_id) if isinstance(placement, LrsAnchor) else None
+    return (row.data, anchor)
+
+
+def _attach(flat, world: np.ndarray) -> np.ndarray:
+    """The attach points of a flattened definition placed by each pose of `world` (k, 4, 4): (k, P, 3)."""
+    local = np.array([as_matrix(t) for t in flat.attach_points.values()]).reshape(-1, 4, 4)
+    return (world[:, None, :, :] @ local[None, :, :, :])[..., :3, 3]
+
+
+def _same(a: RowKey, b: RowKey) -> bool:
+    return a[0] == b[0] and a[1] is b[1]
+
+
+def _build_objects(
+    project: ProjectState, rows: Sequence[tuple[DesignRow, ObjectRecord]]
+) -> dict[str, Built | None]:
+    library = Library(project)
+    flats = []
+    kept: list[tuple[DesignRow, ObjectRecord]] = []
+    out: dict[str, Built | None] = {}
+    for row, record in rows:
+        try:
+            flats.append(library.flattened(record.ref, record.refs, record.parameter_map()))
+            kept.append((row, record))
+        except ProtocolError:
+            out[row.id] = None
+    if not kept:
+        return out
+    world, ok = poses(
+        project,
+        [(record.placement, flat.root.follows) for (_row, record), flat in zip(kept, flats, strict=True)],
+    )
+    # The objects of one flattened definition are placed together, as most come from one generator.
+    shared: dict[int, list[int]] = {}
+    for index, ((row, record), flat) in enumerate(zip(kept, flats, strict=True)):
+        out[row.id] = None
+        if not ok[index]:
+            continue
+        profile = None
+        if record.slot is not None and record.slot.startswith(PLATFORM_SLOT):
+            profile = _platform(library, record, flat)
+        if profile is None:
+            shared.setdefault(id(flat), []).append(index)
+            continue
+        obj = CheckObject(row.id, record.guid, PLATFORM, flat.root.kind, record.generator, profile=profile)
+        out[row.id] = Built(obj, world[index, :3, 3].copy(), _attach(flat, world[index : index + 1])[0])
+    for indices in shared.values():
+        flat = flats[indices[0]]
+        matrices, extents = _flat_boxes(project, library, flat)
+        if not len(matrices):
+            continue
+        group = world[indices]
+        points = _attach(flat, group)
+        for k, (index, arrays) in enumerate(zip(indices, _boxes(matrices, extents, group), strict=True)):
+            row, record = kept[index]
+            kind = PLACED if record.generator is None else GENERATED
+            fields = {
+                "id": row.id,
+                "guid": record.guid,
+                "category": flat.root.kind,
+                "group": record.generator,
+            }
+            out[row.id] = Built(boxed(arrays, kind=kind, **fields), group[k, :3, 3].copy(), points[k])
+    return out
+
+
+def contacts_of(built: Mapping[str, Built]) -> dict[str, frozenset[str]]:
+    """Each object's contacts: the objects one of whose attach points its origin lies on (within
+    `CONTACT_M`), and those whose origin lies on one of its attach points."""
+    ids = list(built)
+    point_owner: list[np.ndarray] = []
+    points: list[np.ndarray] = []
+    origin_owner: list[int] = []
+    origins: list[np.ndarray] = []
+    for index, object_id in enumerate(ids):
+        item = built[object_id]
+        if item.points is not None and len(item.points):
+            points.append(item.points)
+            point_owner.append(np.full(len(item.points), index))
+        if item.origin is not None:
+            origins.append(item.origin)
+            origin_owner.append(index)
+    if not points or not origins:
+        return {}
+    at = np.concatenate(points)
+    at_owner = np.concatenate(point_owner)
+    origin = np.array(origins)
+    owner = np.array(origin_owner)
+    grid: dict[tuple[int, int, int], list[int]] = {}
+    for j, cell in enumerate(np.floor(at / CONTACT_M).astype(np.int64).tolist()):
+        grid.setdefault(tuple(cell), []).append(j)
+    found: dict[str, set[str]] = {}
+    for k, (x, y, z) in enumerate(np.floor(origin / CONTACT_M).astype(np.int64).tolist()):
+        for dx, dy, dz in _OFFSETS:
+            for j in grid.get((x + dx, y + dy, z + dz), ()):
+                a, b = int(owner[k]), int(at_owner[j])
+                if a != b and float(np.linalg.norm(at[j] - origin[k])) <= CONTACT_M:
+                    found.setdefault(ids[a], set()).add(ids[b])
+                    found.setdefault(ids[b], set()).add(ids[a])
+    return {object_id: frozenset(items) for object_id, items in found.items()}
+
+
+_OFFSETS: Final = tuple((dx, dy, dz) for dx in (-1, 0, 1) for dy in (-1, 0, 1) for dz in (-1, 0, 1))
+
+
+def alignments_of(view) -> dict[str, Alignment]:
+    """The alignment of each design of a check view that has one."""
+    out: dict[str, Alignment] = {}
+    for design_id in view.design_ids():
+        ev = view.evaluation(design_id)
+        if ev is not None:
+            out[design_id] = ev.alignment
+    return out
+
+
+def objects(project: ProjectState, view) -> tuple[CheckObject, ...]:
+    """The objects of the active variant for the checks, in id order: built where their row or their track
+    changed since the last build, with station ranges on `view`'s designs worked out when first asked for.
+    Call it on the event loop."""
+    cache = cache_of(project)
+    alignments = alignments_of(view)
+    variant = project.active_variant_id()
+    rows = [
+        row
+        for row in project.design.values()
+        if row.variant_id == variant and row.kind in (OBJECT_KIND, STRUCTURE_KIND)
+    ]
+    with cache.lock:
+        held = cache.built
+        if (
+            held is not None
+            and len(held[0]) == len(rows)
+            and all(a is b for a, b in zip(held[0], rows, strict=True))
+            and held[1].keys() == alignments.keys()
+            and all(held[1][d] is alignment for d, alignment in alignments.items())
+            and held[2] == tuple(view.design_ids())
+        ):
+            return held[3]
+        out = _objects(project, view, cache, alignments)
+        cache.built = (rows, alignments, tuple(view.design_ids()), out)
+        return out
+
+
+def _objects(
+    project: ProjectState, view, cache: ObjectCache, alignments: Mapping[str, Alignment]
+) -> tuple[CheckObject, ...]:
+    rows = objects_of(project)
+    structures = structure_scene.structures_of(project)
+    anchors = _Anchors(project, alignments)
+    keys: dict[str, RowKey] = {}
+    stale: list[tuple[DesignRow, ObjectRecord]] = []
+    for row, record in rows:
+        key = _object_key(anchors, row, record)
+        keys[row.id] = key
+        held = cache.rows.get(row.id)
+        if held is None or not _same(held[0], key):
+            stale.append((row, record))
+    rebuilt = _build_objects(project, stale) if stale else {}
+    for row, _record in stale:
+        cache.rows[row.id] = (keys[row.id], rebuilt.get(row.id))
+    for row, record in structures:
+        key = (row.data, anchors.get(record.alignment_id))
+        keys[row.id] = key
+        held = cache.rows.get(row.id)
+        if held is None or not _same(held[0], key):
+            cache.rows[row.id] = (key, _structure(project, row, record))
+            stale.append((row, record))  # type: ignore[arg-type]
+    gone = set(cache.rows) - set(keys)
+    for row_id in gone:
+        del cache.rows[row_id]
+    built = {row_id: held[1] for row_id, held in sorted(cache.rows.items()) if held[1] is not None}
+    if stale or gone or cache.contacts is None:
+        cache.contacts = contacts_of(built)
+    contacts = cache.contacts
+    changed = cache.source.rebind(alignments, list(view.design_ids()))
+    out: list[CheckObject] = []
+    final: dict[str, tuple[Built, frozenset[str], CheckObject]] = {}
+    for row_id, item in built.items():
+        touching = contacts.get(row_id, frozenset())
+        held = cache.final.get(row_id)
+        if held is not None and held[0] is item:
+            lazy = held[2].stations
+            assert isinstance(lazy, LazyStations)
+            lazy.forget(changed)
+            obj = held[2] if held[1] == touching else derived(held[2], contacts=touching)
+        else:
+            lazy = LazyStations(
+                cache.source, item.obj.arrays if item.obj.boxes else None, item.obj.aabb, item.obj.profile
+            )
+            obj = derived(item.obj, contacts=touching, stations=lazy)
+        final[row_id] = (item, touching, obj)
+        out.append(obj)
+    cache.final = final
+    cache.last = {obj.id: obj for obj in out}
+    return tuple(out)
+
+
+def detached(items: Sequence[CheckObject], view) -> tuple[CheckObject, ...]:
+    """The objects with station ranges of their own over `view`'s designs, for a run on a worker thread: the
+    ranges the live builds worked out are copied where their design's alignment is the one `view` has."""
+    alignments = alignments_of(view)
+    source = AlignmentStations(alignments, list(view.design_ids()))
+    out = []
+    for obj in items:
+        old = obj.stations
+        lazy = LazyStations(source, obj.arrays if obj.boxes else None, obj.aabb, obj.profile)
+        if isinstance(old, LazyStations) and isinstance(old.source, AlignmentStations):
+            for design_id, found in list(old.found.items()):
+                if old.source.alignments.get(design_id) is alignments.get(design_id) is not None:
+                    lazy.found[design_id] = found
+                    if design_id in old.centres:
+                        lazy.centres[design_id] = old.centres[design_id]
+        out.append(derived(obj, stations=lazy))
+    return tuple(out)

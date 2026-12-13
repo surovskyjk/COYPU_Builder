@@ -4,7 +4,8 @@ extends Control
 ## are, so it draws in the 3D view and in the plan view alike. An issue with a station range is a coloured band along its object over
 ## the range (red error, amber warning, blue info: T-144's diagnostics colours for the first two); an issue without one is a marker at
 ## the object's start. Hovering a band or a marker shows the issue's sentence. In the Checks view mode the scene is dimmed and only the
-## markers are drawn, one at the middle of each issue's range, so the places with issues stand out.
+## markers are drawn, one at the middle of each issue's range, so the places with issues stand out. An object check's issue (T-203) is a
+## marker at its object's position, as the composition root's position source gives it, in both modes.
 ##
 ## It computes no geometry: a point of a band is the frame table's position at a station ([method AlignmentTable.position_at]) of the
 ## issue's own range, projected to the view with the behind-camera and far-plane guards T-174's handles keep.
@@ -23,6 +24,7 @@ const PLATE_PAD_PX := 4.0
 
 var _camera_source := Callable()
 var _table_source := Callable()
+var _position_source := Callable()
 var _checks: ChecksSession
 var _drawn: Array[Dictionary] = []
 var _hovered := ""
@@ -36,11 +38,13 @@ func _init() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
-## `camera_source` returns the view's active [Camera3D]; `table_source(object_id)` the frame table an object's stations are on, or null.
-func setup(checks: ChecksSession, camera_source: Callable, table_source: Callable) -> void:
+## `camera_source` returns the view's active [Camera3D]; `table_source(object_id)` the frame table an object's stations are on, or null;
+## `position_source(issue)` the world position of an object check's object (a [Vector3]), or null when the issue has none.
+func setup(checks: ChecksSession, camera_source: Callable, table_source: Callable, position_source := Callable()) -> void:
 	_checks = checks
 	_camera_source = camera_source
 	_table_source = table_source
+	_position_source = position_source
 	checks.changed.connect(queue_redraw)
 	EventBus.view_changed.connect(queue_redraw)
 
@@ -129,13 +133,17 @@ func _draw() -> void:
 	var shown := _checks.issues().duplicate()
 	shown.reverse()
 	for item: Dictionary in shown:
-		var table := _table_of(ChecksSession.issue_design(item))
-		if table == null or table.row_count() == 0:
-			continue
 		var severity := String(item.get("severity", ChecksSession.ERROR))
 		var colour := ChecksSession.severity_colour(severity)
 		if bool(item.get("accepted", false)):
 			colour.a = ACCEPTED_ALPHA
+		var position: Variant = _position_source.call(item) if _position_source.is_valid() and not ChecksSession.issue_objects(item).is_empty() else null
+		if position is Vector3:
+			_draw_marker_at(item, cam, position, colour, severity)
+			continue
+		var table := _table_of(ChecksSession.issue_design(item))
+		if table == null or table.row_count() == 0:
+			continue
 		var ranged := item.get("s_from") != null and item.get("s_to") != null
 		if ranged and not dim:
 			_draw_band(item, table, cam, colour, severity)
@@ -176,7 +184,11 @@ func _flush_band(points: PackedVector2Array, colour: Color) -> void:
 
 
 func _draw_marker(item: Dictionary, table: AlignmentTable, cam: Camera3D, station: float, colour: Color, severity: String) -> void:
-	var pixel: Variant = project(cam, table.position_at(station))
+	_draw_marker_at(item, cam, table.position_at(station), colour, severity)
+
+
+func _draw_marker_at(item: Dictionary, cam: Camera3D, world: Vector3, colour: Color, severity: String) -> void:
+	var pixel: Variant = project(cam, world)
 	if pixel == null:
 		return
 	var at: Vector2 = pixel

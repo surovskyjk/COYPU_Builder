@@ -11,7 +11,9 @@ meets the span. A check computes each issue from the whole design, never from th
 gives exactly the issues of a full run that meet its span.
 
 `DocumentView` is what a check reads: the designs by id, their evaluations, their mode, the reference of a
-derived track, and a design's line speed when it has one. The server implements it over the project.
+derived track, and a design's line speed when it has one, and the objects (T-203): placed and generated
+objects, structures and platforms as `objects.CheckObject`, numbers only. The server implements it over the
+project.
 """
 
 from __future__ import annotations
@@ -26,6 +28,7 @@ import numpy as np
 from coypu_design.alignment.alignment_design import AlignmentDesign, Evaluation
 from coypu_design.alignment.parallel import cross_stations
 from coypu_design.checks.issues import CheckResult, Issue, SpanRange, issue_id
+from coypu_design.checks.objects import CheckObject
 from coypu_design.checks.speed import DEFICIENCY
 from coypu_design.rules.pack import RulePack
 
@@ -59,15 +62,21 @@ class DocumentView(Protocol):
         """The design's line speed; None when it has none, so the permitted speed applies."""
         ...
 
+    def objects(self) -> Sequence[CheckObject]:
+        """The objects the gauge and clash checks read, in a fixed order (T-203)."""
+        ...
+
 
 @dataclass(frozen=True)
 class StaticView:
-    """A `DocumentView` over evaluations held in memory."""
+    """A `DocumentView` over evaluations held in memory, and the objects as a field (T-203; empty by default,
+    so a view of designs alone checks no object)."""
 
     evaluations: Mapping[str, Evaluation]
     references: Mapping[str, str] = field(default_factory=dict)
     line_speeds: Mapping[str, float] = field(default_factory=dict)
     revision: int | None = None
+    objects: Sequence[CheckObject] = ()
 
     def design_ids(self) -> Sequence[str]:
         return sorted(self.evaluations)
@@ -86,6 +95,15 @@ class StaticView:
 
     def line_speed_kmh(self, design_id: str) -> float | None:
         return self.line_speeds.get(design_id)
+
+
+def view_objects(view: DocumentView) -> tuple[CheckObject, ...]:
+    """The objects of a view: its `objects()`, or a `StaticView`'s `objects` field; none for a view that has
+    neither."""
+    found = getattr(view, "objects", ())
+    if callable(found):
+        found = found()
+    return tuple(found)
 
 
 class Context:
@@ -116,6 +134,13 @@ class Context:
 
     def pack(self, mode: str) -> RulePack | None:
         return self.packs.get(mode)
+
+    def objects(self) -> tuple[CheckObject, ...]:
+        """The view's objects, read once per run."""
+        key = ("objects",)
+        if key not in self.cache:
+            self.cache[key] = view_objects(self.view)
+        return self.cache[key]  # type: ignore[return-value]
 
     def not_checked(self, check: str, name: str) -> None:
         self.missing.add((check, name))
@@ -235,7 +260,12 @@ def checks() -> tuple[Check, ...]:
 
 
 def _load() -> None:
-    from coypu_design.checks import alignment, spacing  # noqa: F401  (registration on import)
+    from coypu_design.checks import (  # noqa: F401  (registration on import)
+        alignment,
+        clash,
+        clearance,
+        spacing,
+    )
 
 
 def packs_by_mode(pack: RulePack | Mapping[str, RulePack] | None) -> dict[str, RulePack]:

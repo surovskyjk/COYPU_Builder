@@ -45,6 +45,7 @@ LIMITS: Final[Mapping[str, tuple[Dimension, str]]] = {
     "cut_slope.max": (DIMENSIONLESS, RATIO),
     "drainage_gradient.min": (DIMENSIONLESS, "‰"),
     "clearance.min": (LENGTH, "m"),
+    "clash.tolerance": (LENGTH, "m"),
     # the optional groups the layout rules read (T-197); no check reads them yet
     "catenary.stagger_m": (LENGTH, "m"),
     "catenary.max_offset_m": (LENGTH, "m"),
@@ -58,6 +59,15 @@ LIMITS: Final[Mapping[str, tuple[Dimension, str]]] = {
 """Every limit name ADR 0021 lists that holds one value, its dimension and the unit `RulePack.limit` returns
 it in. A cant ramp's gradient in mm/m is a per-mil value. ADR 0021's `gauge.<name>` outlines are not
 values: they are the pack's `gauges`."""
+
+GAUGE_DEFAULT: Final = "gauge.default"
+"""The name of the pack's outline (one of its `gauges`) the gauge check uses (T-203): a name, not a value."""
+GAUGE_WIDENING: Final = "gauge.widening"
+"""The outline's widening on a curve (T-203): an expression in `R`, the curve's radius, giving a length."""
+RADIUS_NAME: Final = "R"
+GAUGE_NAMES: Final = (GAUGE_DEFAULT, GAUGE_WIDENING)
+"""The two entries of a limit table that are not values with one unit (`pack.load_pack` reads them apart)."""
+GAUGE_NAME_PATTERN: Final = "^[a-z][a-z0-9_]{0,39}$"
 
 _LIMIT_TABLE: Final[Mapping[str, Any]] = {
     "type": "object",

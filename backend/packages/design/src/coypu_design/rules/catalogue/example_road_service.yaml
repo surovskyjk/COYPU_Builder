@@ -15,6 +15,10 @@ common:
   track_spacing.max_search_m: 10 m
   # the layout rules' crossing group: a round example value
   crossing.barrier_distance_m: 5 m
+  # the gauge and clash checks: round example values
+  clearance.min: 0.3 m
+  gauge.default: example_envelope
+  clash.tolerance: 0.01 m
 bands:
   - v_max_kmh: 30
     limits:
@@ -28,3 +32,10 @@ bands:
       cant_deficiency.max: 150 mm
       gradient.max: 80 ‰
       vertical_radius.min: 400 m
+gauges:
+  # an example vehicle envelope (y across, z above the road, in metres): round values made up for this file
+  example_envelope:
+    - [-1.5, 0.1]
+    - [1.5, 0.1]
+    - [1.5, 4.0]
+    - [-1.5, 4.0]

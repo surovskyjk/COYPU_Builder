@@ -3004,6 +3004,7 @@ Place an item or an assembly in the active variant: an LRS item on a track (`lrs
 | `guid` | `str` | required |
 | `revision` | `int` | required |
 | `mesh_keys` | `tuple[str, ...]` | `()` |
+| `checks` | `ChecksDTO | None` | `None` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
 
@@ -3027,6 +3028,7 @@ Move objects to a placement, or each by a delta in its own anchoring. A generate
 |---|---|---|
 | `ids` | `tuple[str, ...]` | required |
 | `revision` | `int` | required |
+| `checks` | `ChecksDTO | None` | `None` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
 
@@ -3050,6 +3052,7 @@ Set an object's parameters (SI numbers; the others keep their defaults). A gener
 | `id` | `str` | required |
 | `revision` | `int` | required |
 | `mesh_keys` | `tuple[str, ...]` | `()` |
+| `checks` | `ChecksDTO | None` | `None` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
 
@@ -3072,6 +3075,7 @@ Delete objects. Deleting a generated object suppresses its slot, so it stays del
 | `ids` | `tuple[str, ...]` | required |
 | `revision` | `int` | required |
 | `suppressed` | `tuple[str, ...]` | `()` |
+| `checks` | `ChecksDTO | None` | `None` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
 
@@ -3102,6 +3106,7 @@ Make a generator and its objects: an `array` along a track (a constant spacing o
 | `created` | `int` | `0` |
 | `deleted` | `int` | `0` |
 | `not_placed` | `tuple[NotPlacedDTO, ...]` | `()` |
+| `checks` | `ChecksDTO | None` | `None` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_BUSY`, `E_READ_ONLY`
 
@@ -3185,6 +3190,7 @@ Change a generator's parameters or spec and run it again: its objects are matche
 | `created` | `int` | `0` |
 | `deleted` | `int` | `0` |
 | `not_placed` | `tuple[NotPlacedDTO, ...]` | `()` |
+| `checks` | `ChecksDTO | None` | `None` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_BUSY`, `E_READ_ONLY`
 
@@ -3207,6 +3213,7 @@ Delete a generator and its objects. One history entry.
 | `generator_id` | `str` | required |
 | `revision` | `int` | required |
 | `deleted` | `int` | `0` |
+| `checks` | `ChecksDTO | None` | `None` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
 
@@ -3421,6 +3428,7 @@ Place a structure on a design of the active variant over `[s_from, s_to]`, from 
 | `structure_id` | `str` | required |
 | `guid` | `str` | required |
 | `revision` | `int` | required |
+| `checks` | `ChecksDTO | None` | `None` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
 
@@ -3446,6 +3454,7 @@ Change a structure's range, parameter overrides or name. A move clears its `stru
 |---|---|---|
 | `id` | `str` | required |
 | `revision` | `int` | required |
+| `checks` | `ChecksDTO | None` | `None` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
 
@@ -3467,6 +3476,7 @@ Delete structures. One history entry.
 |---|---|---|
 | `ids` | `tuple[str, ...]` | required |
 | `revision` | `int` | required |
+| `checks` | `ChecksDTO | None` | `None` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
 

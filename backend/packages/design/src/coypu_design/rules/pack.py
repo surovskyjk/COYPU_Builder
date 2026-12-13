@@ -7,6 +7,11 @@ value may be an expression of the pack's other values: `limits["radius.min"]` na
 own, else a common one), and in a band `V` is the band's top speed. Each value is checked for its dimension
 before it is computed, and refused with its line and column when it has the wrong one.
 
+Two entries of a limit table are not values (T-203). `gauge.default` names one of the pack's `gauges`, the
+structure gauge outline the gauge check uses; `gauge.widening` is an expression in `R`, a curve's radius, that
+gives the outline's widening on that curve in metres. Each is checked when the pack loads: the name must be
+one of the pack's outlines, and the expression must give a length for a radius.
+
 The loader is the definition language's (`coypu_params.load`), so its caps hold: 1 MiB, 25 000 lines, 25 000
 nodes, no anchor, alias, tag or merge key. Every refusal is a `DefinitionError`,
 `source:line:column: message`.
@@ -18,11 +23,24 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import math
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Final
 
-from coypu_design.rules.schema import EXTENSION_PREFIX, KIND, LIMITS, MAJOR, RATIO, registry
+from coypu_design.rules.schema import (
+    EXTENSION_PREFIX,
+    GAUGE_DEFAULT,
+    GAUGE_NAME_PATTERN,
+    GAUGE_NAMES,
+    GAUGE_WIDENING,
+    KIND,
+    LIMITS,
+    MAJOR,
+    RADIUS_NAME,
+    RATIO,
+    registry,
+)
 from coypu_params.errors import DefinitionError, ExpressionError, UnitError
 from coypu_params.expr import Expr, Lookup, Number, Unary, compile_expr
 from coypu_params.loader import Definition, load, locate
@@ -33,6 +51,8 @@ SPEED_NAME: Final = "V"
 VELOCITY: Final = LENGTH.over(TIME)
 _REGISTRY: Final = registry()
 _DESCRIBED: Final[Mapping[Dimension, str]] = {LENGTH: "a length", VELOCITY: "a speed"}
+_GAUGE_NAME: Final = re.compile(GAUGE_NAME_PATTERN)
+_PROBE_RADIUS_M: Final = 1000.0
 
 
 def pack_hash(text: str) -> str:
@@ -41,13 +61,34 @@ def pack_hash(text: str) -> str:
 
 
 @dataclass(frozen=True)
+class Widening:
+    """`gauge.widening`: an expression in `R` (a radius) that gives a length, with the limits it may read and
+    the band's top speed `V` when it is a band's."""
+
+    text: str
+    expr: Expr
+    known: tuple[tuple[str, Quantity], ...] = ()
+    speed: Quantity | None = None
+
+    def at(self, radius_m: float) -> float:
+        """The widening in metres on a curve of radius `radius_m` (its size); never below zero."""
+        scope: dict[str, Any] = {LIMITS_TABLE: dict(self.known), RADIUS_NAME: quantity(abs(radius_m), "m")}
+        if self.speed is not None:
+            scope[SPEED_NAME] = self.speed
+        value = to_unit(self.expr.evaluate(scope), "m")
+        return max(0.0, value) if math.isfinite(value) else 0.0
+
+
+@dataclass(frozen=True)
 class Band:
     """The limits up to `v_max_kmh`: each in the unit `schema.LIMITS` names, and the user extensions as
-    quantities."""
+    quantities. `gauge_default` and `widening` are the band's own `gauge.default` and `gauge.widening`."""
 
     v_max_kmh: float
     limits: Mapping[str, float] = field(default_factory=dict)
     extensions: Mapping[str, Quantity] = field(default_factory=dict)
+    gauge_default: str | None = None
+    widening: Widening | None = None
 
 
 @dataclass(frozen=True)
@@ -63,6 +104,8 @@ class RulePack:
     description: str = ""
     common_extensions: Mapping[str, Quantity] = field(default_factory=dict)
     source: str = ""
+    gauge_default: str | None = None
+    widening: Widening | None = None
 
     def band_for(self, speed_kmh: float | None) -> Band | None:
         """The band a speed falls in: the first whose `v_max_kmh` is at or above it. None for an unknown speed
@@ -92,6 +135,31 @@ class RulePack:
         if band is not None and name in band.extensions:
             return band.extensions[name]
         return self.common_extensions.get(name)
+
+    def gauge_name(self, mode: str, speed_kmh: float | None) -> str | None:
+        """The name of the outline `gauge.default` names for `mode` at `speed_kmh`: the band's own, else the
+        common one; None when the pack names none."""
+        if mode not in self.modes:
+            return None
+        band = self.band_for(speed_kmh)
+        if band is not None and band.gauge_default is not None:
+            return band.gauge_default
+        return self.gauge_default
+
+    def gauge(self, mode: str, speed_kmh: float | None) -> tuple[tuple[float, float], ...] | None:
+        """The structure gauge outline `(y, z)` for `mode` at `speed_kmh`; None when the pack names none."""
+        name = self.gauge_name(mode, speed_kmh)
+        return None if name is None else self.gauges.get(name)
+
+    def widening_of(self, mode: str, speed_kmh: float | None) -> Widening | None:
+        """`gauge.widening` for `mode` at `speed_kmh`: the band's own, else the common one; None without
+        it."""
+        if mode not in self.modes:
+            return None
+        band = self.band_for(speed_kmh)
+        if band is not None and band.widening is not None:
+            return band.widening
+        return self.widening
 
     def defines(self, name: str) -> bool:
         """Whether any band, or `common`, defines `name`."""
@@ -215,14 +283,68 @@ def _entries(table: Mapping[str, str] | None, path: tuple[str | int, ...]) -> li
     return [_Entry(name, text, (*path, name)) for name, text in (table or {}).items()]
 
 
+def _split(entries: list[_Entry]) -> tuple[list[_Entry], dict[str, _Entry]]:
+    """A table's value entries, and its `gauge.default` and `gauge.widening` entries by name."""
+    values = [entry for entry in entries if entry.name not in GAUGE_NAMES]
+    gauge = {entry.name: entry for entry in entries if entry.name in GAUGE_NAMES}
+    return values, gauge
+
+
+def _gauge_default(reader: _Reader, entry: _Entry | None, gauges: Mapping[str, object]) -> str | None:
+    if entry is None:
+        return None
+    name = entry.text.strip()
+    if not _GAUGE_NAME.fullmatch(name) or name not in gauges:
+        known = ", ".join(sorted(gauges)) or "none"
+        raise reader.error(
+            entry.path, f"{GAUGE_DEFAULT} must name one of the pack's gauges ({known}), not '{entry.text}'"
+        )
+    return name
+
+
+def _widening(
+    reader: _Reader, entry: _Entry | None, known: Mapping[str, Quantity], speed: Quantity | None
+) -> Widening | None:
+    """`gauge.widening`, checked for its dimension with a radius in scope and computed once on a probe radius,
+    so an expression that cannot be computed is refused when the pack loads."""
+    if entry is None:
+        return None
+    try:
+        expr = compile_expr(entry.text)
+    except ExpressionError as error:
+        raise reader.error(entry.path, f"{GAUGE_WIDENING}: {error.message}") from error
+    widening = Widening(entry.text, expr, tuple(sorted(known.items())), speed)
+    scope: dict[str, Any] = {LIMITS_TABLE: dict(known), RADIUS_NAME: quantity(_PROBE_RADIUS_M, "m")}
+    if speed is not None:
+        scope[SPEED_NAME] = speed
+    try:
+        dimension = expr.check(scope)
+        if dimension != LENGTH:
+            raise reader.error(
+                entry.path,
+                f"{GAUGE_WIDENING} must be a length computed from the radius R, but '{entry.text}' has the "
+                f"dimension {dimension}",
+            )
+        widening.at(_PROBE_RADIUS_M)
+    except (ExpressionError, UnitError) as error:
+        text = error.message if isinstance(error, ExpressionError) else str(error)
+        raise reader.error(entry.path, f"{GAUGE_WIDENING}: {text}") from error
+    return widening
+
+
 def pack_of(definition: Definition, text: str) -> RulePack:
     """Check a loaded definition against `coypu/rules/1`, its limits against their names and units, and its
     bands against their order."""
     data = _REGISTRY.validate(definition)
     reader = _Reader(definition)
-    common, common_extensions, common_values = reader.table(
-        _entries(data.get("common"), ("common",)), {}, None
-    )
+    gauges = {
+        name: tuple((float(y), float(z)) for y, z in points)
+        for name, points in data.get("gauges", {}).items()
+    }
+    common_entries, common_gauge = _split(_entries(data.get("common"), ("common",)))
+    common, common_extensions, common_values = reader.table(common_entries, {}, None)
+    common_default = _gauge_default(reader, common_gauge.get(GAUGE_DEFAULT), gauges)
+    common_widening = _widening(reader, common_gauge.get(GAUGE_WIDENING), common_values, None)
     bands: list[Band] = []
     for index, raw in enumerate(data.get("bands", [])):
         v_max = float(raw["v_max_kmh"])
@@ -232,14 +354,18 @@ def pack_of(definition: Definition, text: str) -> RulePack:
                 f"bands/{index}/v_max_kmh must be above the band before it ({bands[-1].v_max_kmh:g} km/h): "
                 "list the bands from the slowest",
             )
-        limits, extensions, _values = reader.table(
-            _entries(raw["limits"], ("bands", index, "limits")), common_values, quantity(v_max, "km/h")
+        band_entries, band_gauge = _split(_entries(raw["limits"], ("bands", index, "limits")))
+        speed = quantity(v_max, "km/h")
+        limits, extensions, values = reader.table(band_entries, common_values, speed)
+        bands.append(
+            Band(
+                v_max,
+                limits,
+                extensions,
+                _gauge_default(reader, band_gauge.get(GAUGE_DEFAULT), gauges),
+                _widening(reader, band_gauge.get(GAUGE_WIDENING), {**common_values, **values}, speed),
+            )
         )
-        bands.append(Band(v_max, limits, extensions))
-    gauges = {
-        name: tuple((float(y), float(z)) for y, z in points)
-        for name, points in data.get("gauges", {}).items()
-    }
     return RulePack(
         name=data["name"],
         modes=tuple(data["modes"]),
@@ -250,6 +376,8 @@ def pack_of(definition: Definition, text: str) -> RulePack:
         description=data.get("description", ""),
         common_extensions=common_extensions,
         source=definition.source,
+        gauge_default=common_default,
+        widening=common_widening,
     )
 
 
