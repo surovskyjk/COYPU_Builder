@@ -46,8 +46,10 @@ from coypu_document.design_codec import RegionRecord, design_key
 from coypu_document.design_tables import DesignRow, status_after_edit
 from coypu_document.recorder import ENTITY
 from coypu_kernel.modes import Mode
+from coypu_params.template import Template
 from coypu_protocol import messages as wire
 from coypu_protocol.messages import ErrorCode
+from coypu_server import templates
 from coypu_server.commands import SPANS_KEY, CommandOutcome, SpanChange, command
 from coypu_server.design_cache import evaluation_of
 from coypu_server.errors import ProtocolError
@@ -693,9 +695,32 @@ def store_updates(project: ProjectState, updates: list[DerivedUpdate]) -> set[tu
     return {(ENTITY, update.entry.row.id) for update in updates}
 
 
-NO_RULE_SENTENCE = (
-    "give the spacing rule of the parallel track: there is no template to take a default from yet"
+NO_TEMPLATE_KEY = "design.parallel.no_template"
+NO_SPACING_KEY = "design.parallel.no_track_spacing"
+NO_TEMPLATE_SENTENCE = (
+    "give the spacing rule of the parallel track: the project was made without a template, so there is no "
+    "default spacing"
 )
+
+
+def default_rule(template: Template | None) -> tuple[SpacingRule | None, wire.MessageRef | None]:
+    """The spacing rule of a parallel track given none (T-176): the template's `track_spacing_m` with its
+    `widening` table. Without one, None and the keyed sentence that says why."""
+    if template is None:
+        return None, wire.MessageRef(NO_TEMPLATE_KEY, {}, NO_TEMPLATE_SENTENCE)
+    if template.track_spacing_m is None:
+        sentence = (
+            f"give the spacing rule of the parallel track: the project's template '{template.name}' has no "
+            "track_spacing_m"
+        )
+        return None, wire.MessageRef(NO_SPACING_KEY, {"template": template.name}, sentence)
+    rows = tuple(WideningRow(row.max_radius_m, row.e_m) for row in template.widening)
+    return SpacingRule(d=template.track_spacing_m, widening=rows), None
+
+
+def project_template(project: ProjectState) -> Template | None:
+    """The template the project was made from, read from its `definition` table; None without one."""
+    return None if project.working is None else templates.recorded_template(project.working.open())
 
 
 @command("design.add_parallel", wire.DesignAddParallelParams, lambda req: "Add a parallel track")
@@ -703,16 +728,20 @@ def _design_add_parallel(
     session: Session, project: ProjectState, req: wire.DesignAddParallelParams
 ) -> CommandOutcome:
     """A track derived from a design of the active variant (ADR 0015 §8): a new design that follows its
-    reference. Refused, with its sentences, when it cannot be built."""
+    reference. Without a rule it takes the project template's spacing and widening. Refused, with its
+    sentences, when it cannot be built."""
     reference = entry_of(project, req.reference_id)
     try:
         parallel.check_side(req.side)
     except ValueError as exc:
         raise _refusal(_sentence_of(exc)) from None
     if req.rule is None:
-        # The one place the template's default spacing (T-176) plugs in.
-        raise _refusal(NO_RULE_SENTENCE)
-    rule = rule_of(req.rule)
+        rule, missing = default_rule(project_template(project))
+        if rule is None:
+            assert missing is not None
+            raise _refusal(missing.message)
+    else:
+        rule = rule_of(req.rule)
     design_id = str(uuid.uuid4())
     where = "left" if req.side == parallel.LEFT else "right"
     name = req.name if req.name is not None else f"{reference.design.name} ({where})"

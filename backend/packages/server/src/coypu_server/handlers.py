@@ -232,6 +232,7 @@ from coypu_protocol.messages import (
     DesignGetResult,
     DesignImportCsvParams,
     DesignObjectDTO,
+    DesignParallelDefaultResult,
     DesignPreviewParams,
     DesignPreviewResult,
     DesignReferenceStationParams,
@@ -5920,6 +5921,21 @@ def handle_design_reference_station(session: Session, params: dict[str, Any] | N
     return msgspec.to_builtins(reply), {}
 
 
+def handle_design_parallel_default(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """The spacing rule `design.add_parallel` takes when it is given none (T-178): the project template's, or
+    the keyed reason there is none. The client's dialog shows it as the default, and never reads the
+    template itself."""
+    project = _require_project(session)
+    template = design_commands.project_template(project)
+    rule, missing = design_commands.default_rule(template)
+    reply = DesignParallelDefaultResult(
+        template=None if template is None else template.name,
+        rule=None if rule is None else design_commands.rule_to_dto(rule),
+        missing=missing,
+    )
+    return msgspec.to_builtins(reply), {}
+
+
 def _refusal_issue(edit: Any, sentence: str) -> IssueDTO:
     """The issue of a refused preview: it names the vertical or horizontal element the edit touches."""
     vpi = design_views.vpi_index_of(edit)
@@ -6227,6 +6243,7 @@ DISPATCH: dict[str, Handler] = {
     "design.set_spacing_rule": _command_handler("design.set_spacing_rule"),
     "design.detach": _command_handler("design.detach"),
     "design.reference_station": handle_design_reference_station,
+    "design.parallel_default": handle_design_parallel_default,
     "design.preview": handle_design_preview,
     "design.get": handle_design_get,
     "design.export_landxml": handle_design_export,

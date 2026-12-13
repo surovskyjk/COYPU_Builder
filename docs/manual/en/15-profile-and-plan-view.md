@@ -100,4 +100,5 @@ Undo and redo restore the profile and the bands exactly as they were.
 
 ---
 
-Previous: [History, variants and construction stages](14-history-and-variants.md) · [Contents](index.md)
+Previous: [History, variants and construction stages](14-history-and-variants.md) · [Contents](index.md) · Next:
+[Parallel tracks](16-parallel-tracks.md)

@@ -62,7 +62,7 @@ const LUMA_STD_MIN := 0.005
 const LUMA_MEAN_MIN := 0.05
 const LUMA_MEAN_MAX := 0.95
 
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track"]
 ## The keys of a `round_trip` block (T-145 B).
 const _ROUND_TRIP_KEYS: Array[String] = ["reopen_before"]
 const _SHOT_KEYS: Array[String] = [
@@ -113,6 +113,9 @@ var plan_view: Dictionary = {}
 
 ## T-176: the design starts (see [method _read_design_start]); empty when the file has none.
 var design_start: Dictionary = {}
+
+## T-178: the parallel track (see [method _read_parallel_track]); empty when the file has none.
+var parallel_track: Dictionary = {}
 
 var _errors := PackedStringArray()
 
@@ -249,6 +252,10 @@ func has_plan_view() -> bool:
 	return not plan_view.is_empty()
 
 
+func has_parallel_track() -> bool:
+	return not parallel_track.is_empty()
+
+
 ## Checks that depend on what the project turned out to contain. Returns the new errors (also appended to
 ## [method errors]): any `time_s`, `between_stops` or timeline pointer, or the cab camera, without a run, and any `time_s` beyond the
 ## run's duration. The driver stops before the first shot when there is one, so no shot touches a missing playback.
@@ -370,6 +377,11 @@ func _read(root: Dictionary) -> void:
 			_read_design_start(root["design_start"] as Dictionary)
 		else:
 			_errors.append("design_start must be an object")
+	if root.has("parallel_track"):
+		if root["parallel_track"] is Dictionary:
+			_read_parallel_track(root["parallel_track"] as Dictionary)
+		else:
+			_errors.append("parallel_track must be an object")
 
 	for block_name: String in ["profile_vpi_drag", "plan_view"]:
 		if not root.has(block_name):
@@ -857,6 +869,7 @@ func _read_camera(label: String, raw: Dictionary) -> String:
 const RIBBON_TABS: Array[String] = ["home", "construct"]
 const _ALIGNMENT_DRAG_KEYS: Array[String] = ["presets", "pi_index", "duration_s", "path_m", "normal_s"]
 const _DESIGN_START_KEYS: Array[String] = ["presets", "draw_points"]
+const _PARALLEL_TRACK_KEYS: Array[String] = ["presets", "side", "spacing_m", "pi_index", "drag_east_m", "distance_m"]
 
 
 ## T-174 round 2: a shot shows one ribbon tab. It needs the visible shell, since the ribbon is part of it.
@@ -1065,6 +1078,50 @@ func _read_plan_view(raw: Dictionary) -> void:
 		elif edit_size != null:
 			block["edit_view_size_m"] = edit_size
 	plan_view = block
+
+
+## T-178: the parallel track of the capture. A track is derived on `side` (+1 left, -1 right) at `spacing_m` from the design of the first
+## imported alignment, through the Add parallel track dialog. In each preset the double track, the derived track's Inspector, the tooltip
+## of its locked handle at PI `pi_index`, and a drag of the reference's PI `pi_index` by `drag_east_m` with the derived track following
+## are shot, from an orbit camera `distance_m` from the PI.
+func _read_parallel_track(raw: Dictionary) -> void:
+	_reject_unknown_keys("parallel_track", raw, _PARALLEL_TRACK_KEYS)
+	var block := {"presets": PRESETS.duplicate(), "side": 1, "spacing_m": 4.0, "pi_index": 1, "drag_east_m": -40.0, "distance_m": 160.0}
+	if raw.has("presets"):
+		var presets: Array[String] = []
+		if raw["presets"] is Array and not (raw["presets"] as Array).is_empty():
+			for preset: Variant in raw["presets"]:
+				if preset is String and PRESETS.has(preset):
+					presets.append(preset)
+				else:
+					_errors.append("parallel_track: presets must name %s, got %s" % [", ".join(PRESETS), JSON.stringify(preset)])
+		else:
+			_errors.append("parallel_track: presets must be a non-empty array")
+		block["presets"] = presets
+	if raw.has("side"):
+		var side: Variant = _integer("parallel_track: side", raw["side"])
+		if side != null and side != 1 and side != -1:
+			_errors.append("parallel_track: side must be 1 (left) or -1 (right), got %s" % str(raw["side"]))
+		elif side != null:
+			block["side"] = side
+	for key in ["spacing_m", "distance_m"]:
+		if raw.has(key):
+			var value: Variant = _number("parallel_track: %s" % key, raw[key])
+			if value != null and value <= 0.0:
+				_errors.append("parallel_track: %s must be positive, got %s" % [key, str(raw[key])])
+			elif value != null:
+				block[key] = value
+	if raw.has("pi_index"):
+		var index: Variant = _integer("parallel_track: pi_index", raw["pi_index"])
+		if index != null and index < 0:
+			_errors.append("parallel_track: pi_index must not be negative, got %s" % str(raw["pi_index"]))
+		elif index != null:
+			block["pi_index"] = index
+	if raw.has("drag_east_m"):
+		var east: Variant = _number("parallel_track: drag_east_m", raw["drag_east_m"])
+		if east != null:
+			block["drag_east_m"] = east
+	parallel_track = block
 
 
 func _reject_unknown_keys(label: String, raw: Dictionary, allowed: Array[String]) -> void:

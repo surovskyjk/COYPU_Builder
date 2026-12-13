@@ -19,6 +19,8 @@ var pi_info: Array = []
 var vpi_info: Array = []
 var issues: Array = []
 var pi_positions := PackedVector3Array()
+## The record of a derived parallel track (T-178): `reference_id`, `side` (+1 left, -1 right) and `rule`. Empty for any other design.
+var derived: Dictionary = {}
 
 
 func _init(id: String = "") -> void:
@@ -49,6 +51,8 @@ func apply(envelope: IpcEnvelope) -> void:
 	vpi_info = result.get("vpi_info", [])
 	issues = result.get("issues", [])
 	pi_positions = envelope.blobs.get("pi_position", PackedVector3Array())
+	var record: Variant = result.get("derived")
+	derived = record if record is Dictionary else {}
 
 
 func pi_count() -> int:
@@ -115,3 +119,25 @@ func plan_offset(from: int, to: int) -> Vector2:
 ## Whether PI `index` is an end of the alignment, which cannot be deleted.
 func is_end_pi(index: int) -> bool:
 	return index == 0 or index == pi_count() - 1
+
+
+## Whether the design is a derived parallel track (T-178): it follows its reference and is not edited by its PIs.
+func is_derived() -> bool:
+	return not derived.is_empty()
+
+
+## The id of the design a derived track follows; "" for any other design, or when the reference is not in the variant.
+func reference_id() -> String:
+	var id: Variant = derived.get("reference_id")
+	return String(id) if id != null else ""
+
+
+## The side of a derived track: +1 left of its reference's direction of travel, -1 right; 0 for any other design.
+func side() -> int:
+	return int(derived.get("side", 0))
+
+
+## The spacing rule of a derived track as the backend gives it: `d`, `widening`, `overrides` and `cant`; empty for any other design.
+func spacing_rule() -> Dictionary:
+	var rule: Variant = derived.get("rule")
+	return rule if rule is Dictionary else {}

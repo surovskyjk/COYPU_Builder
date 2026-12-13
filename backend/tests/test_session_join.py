@@ -516,6 +516,7 @@ READ_SCOPE_ALLOWED = frozenset(
         "design.get",
         "design.preview",
         "design.reference_station",
+        "design.parallel_default",
         "terrain.tiles",
         "terrain.tile",
         "imagery.tiles",

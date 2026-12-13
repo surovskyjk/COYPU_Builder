@@ -219,9 +219,13 @@ func _on_layers_changed() -> void:
 	set_visible_layer(Session.layers().is_visible(LAYER_ID))
 
 
+## The chunks leave the tree at once, not at the end of the frame: a build straight after, from cached pages, adds its chunks in the
+## same frame, and a `ChunkN` still in the tree would rename the new one, which [method rebuild_chunks] then could not find (T-178).
 func _clear() -> void:
 	for wrapper in _wrappers:
 		if is_instance_valid(wrapper):
+			if wrapper.get_parent() == self:
+				remove_child(wrapper)
 			wrapper.queue_free()
 	_wrappers.clear()
 	_sleeper_fields.clear()

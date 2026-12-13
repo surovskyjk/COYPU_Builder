@@ -98,4 +98,5 @@ projektu. Zpět a znovu vrátí profil i pásy přesně do předchozího stavu.
 
 ---
 
-Předchozí: [Historie, varianty a stavební etapy](14-history-and-variants.md) · [Obsah](index.md)
+Předchozí: [Historie, varianty a stavební etapy](14-history-and-variants.md) · [Obsah](index.md) · Další:
+[Souběžné koleje](16-parallel-tracks.md)

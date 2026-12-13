@@ -64,6 +64,7 @@ const _DRAG_VIEW_DISTANCE_M := 900.0
 const _DRAG_STILL_FRAMES := 10
 const _DRAG_STILL_TIMEOUT_S := 30.0
 const _DRAG_COMMIT_TIMEOUT_S := 30.0
+const _PARALLEL_COMMIT_TIMEOUT_S := 120.0
 
 var _main: Node
 var _scenario: Scenario
@@ -205,6 +206,8 @@ func _capture_all() -> void:
 		await _capture_profile_vpi_drag()
 	if _scenario.has_plan_view():
 		await _capture_plan_view()
+	if _scenario.has_parallel_track():
+		await _capture_parallel_track()
 	if _scenario.has_perf() and not perf_first:
 		await _record_perf(_scenario.perf, _main.playback())
 
@@ -1674,6 +1677,179 @@ func _capture_design_start() -> void:
 		await _shot_png("design_start_%s_csv_export" % preset, "design_start")
 		csv.hide()
 		await _frames(2)
+
+
+## T-178: the parallel track of the capture (scenario `parallel_track`). A design is derived from the first imported alignment and a
+## parallel track is added to it through the Add parallel track dialog. In each preset four pictures are taken: the double track with
+## the reference in edit mode, the derived track's Inspector, the tooltip of a locked handle of the derived track, and a drag of the
+## reference's PI with the derived track following it, mid-drag and after the commit. The commit is undone after each preset.
+func _capture_parallel_track() -> void:
+	var block: Dictionary = _scenario.parallel_track
+	var editor: AlignmentEditor = _main.alignment_editor()
+	var reference := await _derive_first_import(editor)
+	if reference.is_empty():
+		_errors.append("parallel_track: no imported alignment could be derived into a design")
+		return
+	_shell.set_chrome_visible(true)
+	Session.selection().select(SelectionState.KIND_ALIGNMENT, reference)
+	await _frames(2)
+	var dialog := editor.parallel_dialog()
+	await dialog.open_for(reference)
+	dialog.side_choice().select(0 if int(block["side"]) > 0 else 1)
+	dialog.spacing_field().set_value(float(block["spacing_m"]))
+	if not await dialog.submit():
+		_errors.append("parallel_track: the track was refused: %s" % dialog.error_text())
+		dialog.hide()
+		return
+	var derived := ""
+	var deadline := Time.get_ticks_msec() + int(_DRAG_COMMIT_TIMEOUT_S * 1000.0) * 4
+	while Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+		if editor.is_active() and editor.design_id() != reference and editor.parallel_tracks().has_track(reference):
+			derived = editor.design_id()
+			break
+	_record_check("parallel_track", "parallel_track_added", not derived.is_empty(), {"reference": reference, "derived": derived})
+	if derived.is_empty():
+		_errors.append("parallel_track: the added track was not opened in edit mode beside its reference")
+		return
+	for preset: String in block["presets"]:
+		await _parallel_in_preset(preset, editor, block, reference, derived)
+
+
+## Coroutine. One preset of the parallel track: the four pictures and the drag.
+func _parallel_in_preset(preset: String, editor: AlignmentEditor, block: Dictionary, reference: String, derived: String) -> void:
+	_shell.apply_preset(StringName(preset))
+	var index := int(block["pi_index"])
+	# The double track, with the reference in edit mode and the derived track drawn beside it.
+	Session.selection().select(SelectionState.KIND_ALIGNMENT, reference)
+	if not await editor.enter(reference):
+		_errors.append("parallel_track %s: the reference could not be opened in the editor" % preset)
+		return
+	if not await _parallel_view(editor, index, float(block["distance_m"]), preset):
+		return
+	_record_check("parallel_track", "parallel_track_%s_double_track_corridors" % preset, true, {"corridors": _corridor_census()})
+	await _shot_png("parallel_track_%s_double_track" % preset, "parallel_track")
+	# The derived track: its Inspector, and the tooltip of its locked handle.
+	Session.selection().select(SelectionState.KIND_ALIGNMENT, derived)
+	if not await editor.enter(derived):
+		_errors.append("parallel_track %s: the derived track could not be opened in the editor" % preset)
+		return
+	if not await _parallel_view(editor, index, float(block["distance_m"]), preset):
+		return
+	await _frames(10)
+	var section := editor.derived_section()
+	var shown := section != null and section.is_visible_in_tree()
+	_record_check("parallel_track", "parallel_track_%s_inspector" % preset, shown, {"source": section.source_text() if section != null else ""})
+	await _shot_png("parallel_track_%s_inspector" % preset, "parallel_track")
+	var handles := editor.handles()
+	var at := _window_point(handles.screen_position(index))
+	_move_pointer(at, at - Vector2(30.0, 0.0))
+	# The backend answers `design.reference_station` after any track chunks it is still sending, so the wait is the commit's.
+	var hover_deadline := Time.get_ticks_msec() + int(_PARALLEL_COMMIT_TIMEOUT_S * 1000.0)
+	while editor.cross_reference().get("index", -1) != index and Time.get_ticks_msec() < hover_deadline:
+		await get_tree().process_frame
+	await _frames(4)
+	var tip := editor.card().readout_text()
+	var mapped: bool = int(editor.cross_reference().get("index", -1)) == index
+	_record_check("parallel_track", "parallel_track_%s_tooltip" % preset, handles.is_locked() and tip.contains(handles.lock_reason()) and mapped,
+		{"card": tip, "cross_reference": editor.cross_reference()})
+	await _shot_png("parallel_track_%s_tooltip" % preset, "parallel_track")
+	_move_pointer(at + Vector2(200.0, 120.0), at)
+	await _frames(2)
+	# A drag of the reference's PI, with the derived track following on the commit.
+	Session.selection().select(SelectionState.KIND_ALIGNMENT, reference)
+	if not await editor.enter(reference):
+		_errors.append("parallel_track %s: the reference could not be opened again" % preset)
+		return
+	if not await _parallel_view(editor, index, float(block["distance_m"]) * 2.0, preset):
+		return
+	var camera := handles.camera()
+	var start_e := editor.session().plan_e(index)
+	var patches_before := editor.parallel_tracks().patch_count()
+	var loads_before := editor.parallel_tracks().load_count()
+	var commit_before := editor.last_commit_ms()
+	var press := _window_point(handles.screen_position(index))
+	var metres_per_px := handles.metres_per_pixel(camera, editor.session().world_position(index))
+	var scale := _view_scale()
+	var target := press + Vector2(float(block["drag_east_m"]) / metres_per_px, 0.0) * scale
+	_send_button(MOUSE_BUTTON_LEFT, true, press)
+	await _frames(2)
+	var last := press
+	for step in 20:
+		var point := press.lerp(target, float(step + 1) / 20.0)
+		_move_pointer(point, last)
+		last = point
+		await _frames(2)
+	await _frames(20)
+	await _shot_png("parallel_track_%s_drag" % preset, "parallel_track")
+	_send_button(MOUSE_BUTTON_LEFT, false, last)
+	# The derived track's patch refetches every chunk past the edit when its length changes, which on an 18 km line takes longer than a
+	# drag of the reference alone, so the wait here is longer.
+	var commit_deadline := Time.get_ticks_msec() + int(_PARALLEL_COMMIT_TIMEOUT_S * 1000.0)
+	while (editor.last_commit_ms() == commit_before or editor.is_patching()) and Time.get_ticks_msec() < commit_deadline:
+		await get_tree().process_frame
+	await _frames(20)
+	var followed := editor.parallel_tracks().patch_count() + editor.parallel_tracks().load_count() > patches_before + loads_before
+	_record_check("parallel_track", "parallel_track_%s_follow" % preset, editor.last_commit_ms() != commit_before and followed, {
+		"commit_ms": editor.last_commit_ms(), "derived_patches": editor.parallel_tracks().patch_count() - patches_before,
+		"derived_loads": editor.parallel_tracks().load_count() - loads_before, "corridors": _corridor_census()})
+	await _shot_png("parallel_track_%s_follow" % preset, "parallel_track")
+	if editor.last_commit_ms() == commit_before:
+		_errors.append("parallel_track %s: the release made no commit" % preset)
+		return
+	await Session.undo()
+	var undo_deadline := Time.get_ticks_msec() + int(_PARALLEL_COMMIT_TIMEOUT_S * 1000.0)
+	while (editor.session().plan_e(index) != start_e or editor.is_patching()) and Time.get_ticks_msec() < undo_deadline:
+		await get_tree().process_frame
+	# The undo's companion reload ends after the reference's own patch; the next preset waits for it.
+	await _frames(10)
+	if editor.session().plan_e(index) != start_e:
+		_errors.append("parallel_track %s: the undo did not bring PI %d back" % [preset, index])
+
+
+## Every track corridor in the scene: its alignment, the chunks it keeps and the nodes under it, so a chunk left behind by an edit shows
+## as nodes the corridor does not keep.
+func _corridor_census() -> Array:
+	var found: Array = []
+	var pending: Array[Node] = [get_tree().root]
+	while not pending.is_empty():
+		var node: Node = pending.pop_back()
+		if node is TrackCorridor:
+			var corridor := node as TrackCorridor
+			found.append({"alignment": corridor.alignment_id().left(8), "kept": corridor.chunk_count(), "nodes": corridor.get_child_count(),
+				"visible": corridor.is_visible_in_tree()})
+		pending.append_array(node.get_children())
+	return found
+
+
+## Coroutine. Holds the orbit camera over PI `index` of the design in edit mode, looking down from the south at `distance_m`, and waits
+## until it stands still with the PI in view. False, with the reason recorded, otherwise.
+func _parallel_view(editor: AlignmentEditor, index: int, distance_m: float, preset: String) -> bool:
+	var camera_manager: CameraManager = _main.camera_manager()
+	camera_manager.fly_to(editor.session().world_position(index))
+	var rig := camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
+	rig.set_view(_DRAG_VIEW_YAW, _DRAG_VIEW_PITCH, distance_m)
+	if not await _await_still_camera(camera_manager.active_camera()):
+		_errors.append("parallel_track %s: the camera did not come to rest within %.0f s" % [preset, _DRAG_STILL_TIMEOUT_S])
+		return false
+	if not editor.handles().in_view(index):
+		_errors.append("parallel_track %s: PI %d is not in view" % [preset, index])
+		return false
+	return true
+
+
+## The window point of a point of the 3D view: the view is a container's child, so its events map through the container's rect.
+func _window_point(view_point: Vector2) -> Vector2:
+	var container := _main.world_viewport().get_parent() as Control
+	var rect := container.get_global_rect() if container != null else Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size)
+	return rect.position + view_point * _view_scale()
+
+
+func _view_scale() -> Vector2:
+	var world_size := Vector2(_main.world_viewport().size)
+	var container := _main.world_viewport().get_parent() as Control
+	var rect := container.get_global_rect() if container != null else Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size)
+	return rect.size / world_size
 
 
 func _send_button(button: MouseButton, pressed: bool, position: Vector2) -> void:

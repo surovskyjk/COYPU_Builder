@@ -1328,3 +1328,31 @@ func test_the_plan_view_block_reads_its_view_sizes_and_states_its_errors() -> vo
 	var shipped := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/plan_view.json"))
 	assert_bool(shipped.is_valid()).append_failure_message(str(shipped.errors())).is_true()
 	assert_int((shipped.plan_view["view_sizes_m"] as Array).size()).is_equal(3)
+
+
+## T-178: the parallel track block takes its side, spacing, PI, drag and distance, with defaults, and states each error.
+func test_the_parallel_track_block_reads_its_values_and_defaults_and_states_its_errors() -> void:
+	var valid := Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "parallel_track": {}}')
+	assert_bool(valid.has_parallel_track()).is_true()
+	assert_str(str(valid.parallel_track["presets"])).is_equal(str(["engineering", "sandbox"]))
+	assert_int(int(valid.parallel_track["side"])).is_equal(1)
+	assert_float(float(valid.parallel_track["spacing_m"])).is_greater(0.0)
+	for message: String in valid.errors():
+		assert_bool(message.contains("parallel_track")).append_failure_message("unexpected error: %s" % message).is_false()
+	var chosen := Scenario.parse(
+		'{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "parallel_track": {"presets": ["sandbox"], "side": -1, "spacing_m": 4.5, "pi_index": 2, "drag_east_m": 30, "distance_m": 200}}'
+	)
+	assert_str(str(chosen.parallel_track["presets"])).is_equal(str(["sandbox"]))
+	assert_int(int(chosen.parallel_track["side"])).is_equal(-1)
+	assert_float(float(chosen.parallel_track["spacing_m"])).is_equal(4.5)
+	assert_int(int(chosen.parallel_track["pi_index"])).is_equal(2)
+	assert_float(float(chosen.parallel_track["drag_east_m"])).is_equal(30.0)
+	assert_float(float(chosen.parallel_track["distance_m"])).is_equal(200.0)
+	var bad := Scenario.parse(
+		'{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "parallel_track": {"side": 0, "spacing_m": -1, "pi_index": -2, "colour": 1}}'
+	)
+	_assert_error_mentions(bad, "side must be 1")
+	_assert_error_mentions(bad, "spacing_m must be positive")
+	_assert_error_mentions(bad, "pi_index must not be negative")
+	_assert_error_mentions(bad, "unknown key 'colour'")
+	assert_bool(Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}]}').has_parallel_track()).is_false()

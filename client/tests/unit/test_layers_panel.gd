@@ -249,6 +249,18 @@ func test_a_group_whose_layer_is_not_defined_has_no_row() -> void:
 	assert_object(panel.row(LayersPanel.ROW_LAYER, "imagery")).is_null()
 
 
+## T-178: a derived parallel track is listed by its own name, which the backend gives ("<reference> (left)" by default).
+func test_a_derived_parallel_track_is_listed_by_its_own_name() -> void:
+	var derived := _ALIGNMENT_1.duplicate(true)
+	derived["alignment_id"] = "al-1-left"
+	derived["name"] = "Kralupy line (left)"
+	derived["design"] = true
+	Session.set_import_coypu_result({"alignments": [_ALIGNMENT_1, derived], "runs": []})
+	var panel := await _make_panel()
+	assert_str(panel.row(LayersPanel.ROW_ALIGNMENT, "al-1").get_text(0)).is_equal(String(_ALIGNMENT_1["name"]))
+	assert_str(panel.row(LayersPanel.ROW_ALIGNMENT, "al-1-left").get_text(0)).is_equal(String(derived["name"]))
+
+
 func test_texts_tooltips_and_suffix_are_right() -> void:
 	_seed_fixture()
 	var panel := await _make_panel()

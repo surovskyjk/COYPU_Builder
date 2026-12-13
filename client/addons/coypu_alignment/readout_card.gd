@@ -62,6 +62,7 @@ func show_preview(reply: Dictionary, kind: StringName, index: int) -> void:
 	_readouts.text = "\n".join(_readout_lines(reply, kind))
 	var issues: Array = reply.get("issues", [])
 	_show_issues(issues, bool(reply.get("feasible", true)))
+	_keep.visible = true
 	visible = true
 
 
@@ -75,16 +76,22 @@ func show_refusal(sentence: String) -> void:
 	visible = true
 
 
-## Shows a title and plain lines, for a hover over a handle (the PI's R and deflection, from the design's values).
-func show_lines(title: String, lines: PackedStringArray) -> void:
+## Shows a title and plain lines, for a hover over a handle (the PI's R and deflection, from the design's values). Without
+## `keep_chainage` the checkbox is hidden: a locked handle of a derived track (T-178) starts no edit it could apply to.
+func show_lines(title: String, lines: PackedStringArray, keep_chainage: bool = true) -> void:
 	_title.text = title
 	_readouts.text = "\n".join(lines)
 	_show_issues([], true)
+	_keep.visible = keep_chainage
 	visible = true
 
 
 func hide_card() -> void:
 	visible = false
+
+
+func keep_chainage_shown() -> bool:
+	return _keep.visible
 
 
 func keep_chainage() -> bool:

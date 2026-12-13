@@ -59,6 +59,7 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
     přepínač variant, dialogy Variants, Compare a Stages, stav, etapa a vlastnosti objektu návrhu
 15. [Editor podélného profilu a půdorysný pohled](15-profile-and-plan-view.md) — tažení VPI, pásy pod profilem,
     půdorysný pohled a jeho popisy, sdílený kurzor
+16. [Souběžné koleje](16-parallel-tracks.md) — přidání odvozené koleje, osová vzdálenost a rozšíření, zamčené úchyty, odpojení
 
 ---
 

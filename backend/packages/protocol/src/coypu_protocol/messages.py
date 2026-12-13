@@ -1793,7 +1793,7 @@ class DerivedDTO(msgspec.Struct, frozen=True):
 class DesignAddParallelParams(msgspec.Struct, frozen=True):
     reference_id: str
     side: int  # +1 left of the reference's direction of travel, -1 right
-    rule: SpacingRuleDTO | None = None  # required until templates give a default spacing
+    rule: SpacingRuleDTO | None = None  # None: the project template's spacing and widening (T-176)
     name: str | None = None  # None: the reference's name with the side
 
 
@@ -1803,6 +1803,16 @@ class DesignAddParallelResult(msgspec.Struct, frozen=True):
     status: str
     warnings: tuple[IssueDTO, ...] = ()
     warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
+
+
+class DesignParallelDefaultResult(msgspec.Struct, frozen=True):
+    """The spacing rule `design.add_parallel` takes when it is given none: the project template's track
+    spacing and widening table. `rule` is None when there is no default, and `missing` then says why, keyed
+    (`design.parallel.no_template` or `design.parallel.no_track_spacing`) with its sentence."""
+
+    template: str | None = None  # the name of the project's template; None when it was made without one
+    rule: SpacingRuleDTO | None = None
+    missing: MessageRef | None = None
 
 
 class DesignSetSpacingRuleParams(msgspec.Struct, frozen=True):
@@ -3918,8 +3928,10 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
             "offset by the rule's spacing on `side` (+1 left, -1 right), its arcs concentric with the "
             "reference's, widened by the rule, and its transitions of the same kinds solved to keep them "
             "concentric. The profile and cant follow the reference. The new design is `new` and follows "
-            "its reference: an edit of the reference regenerates it. `rule` is required for now. A track "
-            "that cannot be built is refused with sentences naming its PIs."
+            "its reference: an edit of the reference regenerates it. Without `rule`, the project "
+            "template's `track_spacing_m` and `widening` are the rule; a project with no template, or "
+            "whose template has no spacing, is refused. A track that cannot be built is refused with "
+            "sentences naming its PIs."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=True,
@@ -3933,6 +3945,19 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
             ErrorCode.FORBIDDEN,
             ErrorCode.INTERNAL,
         ),
+    ),
+    MethodSpec(
+        name="design.parallel_default",
+        summary=(
+            "The spacing rule `design.add_parallel` takes when it is given none: the project template's "
+            "`track_spacing_m` and `widening` table, with the template's name. Without a default, `rule` is "
+            "null and `missing` says why, with a stable key. Read-only."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=None,
+        result=DesignParallelDefaultResult,
+        errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT),
     ),
     MethodSpec(
         name="design.set_spacing_rule",

@@ -2241,7 +2241,7 @@ A design with its derived values: each PI's position, deflection, tangent length
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
-Derive a parallel track from a design of the active variant (ADR 0015 §8): its straights offset by the rule's spacing on `side` (+1 left, -1 right), its arcs concentric with the reference's, widened by the rule, and its transitions of the same kinds solved to keep them concentric. The profile and cant follow the reference. The new design is `new` and follows its reference: an edit of the reference regenerates it. `rule` is required for now. A track that cannot be built is refused with sentences naming its PIs.
+Derive a parallel track from a design of the active variant (ADR 0015 §8): its straights offset by the rule's spacing on `side` (+1 left, -1 right), its arcs concentric with the reference's, widened by the rule, and its transitions of the same kinds solved to keep them concentric. The profile and cant follow the reference. The new design is `new` and follows its reference: an edit of the reference regenerates it. Without `rule`, the project template's `track_spacing_m` and `widening` are the rule; a project with no template, or whose template has no spacing, is refused. A track that cannot be built is refused with sentences naming its PIs.
 
 **Params**
 
@@ -2263,6 +2263,26 @@ Derive a parallel track from a design of the active variant (ADR 0015 §8): its 
 | `warning_refs` | `tuple[MessageRef, ...]` | `()` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `design.parallel_default`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The spacing rule `design.add_parallel` takes when it is given none: the project template's `track_spacing_m` and `widening` table, with the template's name. Without a default, `rule` is null and `missing` says why, with a stable key. Read-only.
+
+**Params**
+
+None.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `template` | `str | None` | `None` |
+| `rule` | `SpacingRuleDTO | None` | `None` |
+| `missing` | `MessageRef | None` | `None` |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`
 
 ### `design.set_spacing_rule`
 

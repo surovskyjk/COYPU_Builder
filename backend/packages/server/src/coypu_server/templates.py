@@ -8,11 +8,12 @@ the one used: the user's folder is searched first.
 
 from __future__ import annotations
 
+import sqlite3
 from dataclasses import dataclass
 from importlib import resources
 from pathlib import Path
 
-from coypu_document.definitions import DefinitionRecord, record_of
+from coypu_document.definitions import DefinitionRecord, read_definitions, record_of
 from coypu_params import DefinitionError
 from coypu_params.loader import MAX_BYTES
 from coypu_params.template import KIND, MAJOR, Template, load_template
@@ -105,3 +106,14 @@ def find_template(name: str) -> TemplateEntry:
     if broken is not None:
         raise ValueError(broken.error or f"the template '{name}' does not load")
     raise KeyError(name)
+
+
+def recorded_template(conn: sqlite3.Connection) -> Template | None:
+    """The template a project was made from: the text its `definition` table holds (ADR 0016 §5), so a project
+    keeps its defaults when the file on disk changes. None when it was made without one."""
+    for record in read_definitions(conn, KIND):
+        try:
+            return load_template(record.text, source=record.name)
+        except DefinitionError:
+            continue
+    return None

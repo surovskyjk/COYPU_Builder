@@ -64,6 +64,26 @@ func test_the_variant_picker_is_on_construct_after_the_alignment_group_and_opens
 	shell.variants_dialog().hide()
 
 
+## T-178: Add parallel track is one button, on Construct, in the Alignment group right after the CSV commands. Integration 6: the
+## Plan view toggle (T-175) closes the group, after it.
+func test_add_parallel_track_is_one_button_in_the_alignment_group_of_construct() -> void:
+	var shell := await _make_shell()
+	var ribbon := shell.ribbon()
+	assert_str(String(ribbon.tab_of(Ribbon.CMD_ADD_PARALLEL))).is_equal("construct")
+	var button := ribbon.button(Ribbon.CMD_ADD_PARALLEL)
+	var group := ribbon.find_child("AlignmentGroup", true, false)
+	assert_object(button.get_parent().get_parent()).is_same(group)
+	assert_int(button.get_index()).is_equal(ribbon.button(Ribbon.CMD_EXPORT_CSV).get_index() + 1)
+	assert_int(ribbon.button(Ribbon.CMD_CAMERA_PLAN).get_index()).is_equal(button.get_index() + 1)
+	assert_object(button.get_parent()).is_same(ribbon.button(Ribbon.CMD_EXPORT_CSV).get_parent())
+	assert_bool(button.toggle_mode).is_false()
+	assert_object(button.icon).is_not_null()
+	ribbon.command_invoked.connect(_spy)
+	button.pressed.emit()
+	ribbon.command_invoked.disconnect(_spy)
+	assert_array(_received).is_equal([Ribbon.CMD_ADD_PARALLEL])
+
+
 func test_one_tab_is_shown_and_its_header_takes_no_keyboard_focus() -> void:
 	var shell := await _make_shell()
 	var ribbon := shell.ribbon()

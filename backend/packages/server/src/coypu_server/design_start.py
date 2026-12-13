@@ -22,16 +22,14 @@ from coypu_design.alignment.alignment_design import (
     evaluate_full,
 )
 from coypu_design.alignment.start import CurveDefaults, design_from_points, horizontal_end
-from coypu_document import coypub, definitions, design_codec
+from coypu_document import coypub, design_codec
 from coypu_document.coypub import StoredDesign
 from coypu_document.design_tables import status_after_edit
 from coypu_document.recorder import ENTITY
 from coypu_io_landxml import design_csv
 from coypu_io_landxml.design_csv import PiRow, VpiRow
 from coypu_kernel.modes import Mode
-from coypu_params import DefinitionError
-from coypu_params.template import KIND as TEMPLATE_KIND
-from coypu_params.template import Template, load_template
+from coypu_params.template import Template
 from coypu_protocol import messages as wire
 from coypu_protocol.messages import ErrorCode
 from coypu_server import design_commands, templates
@@ -76,15 +74,7 @@ def named_template(name: str) -> templates.TemplateEntry:
 def project_template(project: ProjectState) -> Template | None:
     """The template the project was made from: the text its `definition` table holds (ADR 0016 §5), so a
     project keeps its defaults when the file on disk changes. None when it was made without one."""
-    if project.working is None:
-        return None
-    records = definitions.read_definitions(project.working.open(), TEMPLATE_KIND)
-    for record in records:
-        try:
-            return load_template(record.text, source=record.name)
-        except DefinitionError:
-            continue
-    return None
+    return None if project.working is None else templates.recorded_template(project.working.open())
 
 
 def template_for(project: ProjectState, name: str | None) -> Template | None:

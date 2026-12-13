@@ -6,6 +6,9 @@ extends Node3D
 ##
 ## The handles only read the backend's values (positions in Godot axes, stations) and the frame table's positions. A press on
 ## a handle, or a Ctrl press on a tangent, is consumed here, so the camera does not orbit; any other press reaches the camera.
+##
+## The handles of a derived parallel track are locked (T-178, [method set_locked]): drawn in their own colour, a press on one starts no
+## drag and inserts no PI, and the reason, which the editor shows as the handle's tooltip, says how to edit it.
 
 ## A press on a PI handle, with the Shift and Ctrl state of the press.
 signal pressed(index: int, screen: Vector2, ctrl: bool, shift: bool)
@@ -17,6 +20,8 @@ signal dragged(screen: Vector2)
 signal released(screen: Vector2)
 ## The handle under the pointer changed; -1 when none is.
 signal hovered(index: int, screen: Vector2)
+## A press on a locked handle (T-178): it starts no drag. The press is consumed, so the camera does not orbit either.
+signal locked_pressed(index: int, screen: Vector2)
 
 const PICK_RADIUS_PX := 10.0
 const INNER_MARKER_PX := 9.0
@@ -32,6 +37,7 @@ const HOVER_COLOUR := Color(1.0, 1.0, 1.0)
 const SELECTED_COLOUR := Color(1.0, 0.5, 0.15)
 const TANGENT_COLOUR := Color(0.82, 0.82, 0.82, 0.75)
 const TICK_COLOUR := Color(0.95, 0.4, 0.9)
+const LOCKED_COLOUR := Color(0.55, 0.68, 0.85)
 
 var _camera_source := Callable()
 var _markers: Array[MeshInstance3D] = []
@@ -50,6 +56,7 @@ var _selected := -1
 var _pressing := false
 var _pressed_index := -1
 var _tangent_vertices := 0
+var _lock_reason := ""
 
 
 func _ready() -> void:
@@ -135,6 +142,25 @@ func set_hover(index: int) -> void:
 func set_selected(index: int) -> void:
 	_selected = index
 	_update_marker_colours()
+
+
+## Locks the handles with `reason`, the sentence their tooltip shows, or unlocks them with "" (T-178: a derived track's PIs follow its
+## reference). A locked handle is drawn in [constant LOCKED_COLOUR] and a press on it starts no drag.
+func set_locked(reason: String) -> void:
+	_lock_reason = reason
+	if is_locked():
+		_pressing = false
+		_pressed_index = -1
+	_update_marker_colours()
+
+
+func is_locked() -> bool:
+	return not _lock_reason.is_empty()
+
+
+## The sentence a locked handle's tooltip shows; "" when the handles are not locked.
+func lock_reason() -> String:
+	return _lock_reason
 
 
 ## The PI whose handle is within [constant PICK_RADIUS_PX] of `screen`, the nearest one; -1 when none is. A handle behind the
@@ -306,13 +332,17 @@ func _input_button(button: InputEventMouseButton) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	var index := pick(button.position)
+	if index >= 0 and is_locked():
+		locked_pressed.emit(index, button.position)
+		get_viewport().set_input_as_handled()
+		return
 	if index >= 0:
 		_pressing = true
 		_pressed_index = index
 		pressed.emit(index, button.position, button.ctrl_pressed, button.shift_pressed)
 		get_viewport().set_input_as_handled()
 		return
-	if button.ctrl_pressed:
+	if button.ctrl_pressed and not is_locked():
 		var segment := pick_segment(button.position)
 		if segment >= 0:
 			segment_pressed.emit(segment, button.position)
@@ -383,6 +413,8 @@ func _update_marker_colours() -> void:
 	for index in _markers.size():
 		var end := index == 0 or index == _markers.size() - 1
 		var colour := END_COLOUR if end else INNER_COLOUR
+		if is_locked():
+			colour = LOCKED_COLOUR
 		if index == _selected:
 			colour = SELECTED_COLOUR
 		elif index == _hover:

@@ -8,6 +8,12 @@ extends Node
 ##
 ## Keys (Esc, Delete) are read here, on the root tree, so they reach the editor before the shell. Mouse presses are read by the
 ## handles, which are in the 3D view's tree.
+##
+## Derived parallel tracks (T-178, ADR 0015 §8): "Add parallel track…" derives one from the design in edit mode or the selected one.
+## The tracks related to the design in edit mode are drawn beside it ([ParallelTracks]): those derived from it, and the design it is
+## derived from. After a command, every alignment its spans name is patched through the same span path. A derived track's own handles
+## are locked, its Inspector section is its spacing rule with Detach, and the readout card over its PI gives the reference's station
+## there (`design.reference_station`).
 
 ## Emitted when the track chunks of a span patch are in ([method _run_track_job]).
 signal track_job_done
@@ -70,6 +76,11 @@ var _draw := DrawDesignTool.new()
 var _csv: CsvDesignDialog
 var _selected_vpi := -1
 var _escape_handler := Callable()
+var _parallel := ParallelTracks.new()
+var _parallel_dialog: ParallelTrackDialog
+var _derived_section: DerivedTrackSection
+var _hover_seq := 0
+var _cross_reference: Dictionary = {}
 
 
 func _init() -> void:
@@ -107,6 +118,15 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	_csv.requester = func(method: String, params: Dictionary) -> IpcEnvelope:
 		return await _request.call(method, params)
 	_csv.done.connect(_on_csv_done)
+	_parallel.set_request(_request)
+	_parallel.set_camera_source(Callable(self, "_active_camera"))
+	_world.add_child(_parallel)
+	_handles.locked_pressed.connect(_on_locked_pressed)
+	_parallel_dialog = ParallelTrackDialog.new()
+	(_shell if _shell != null else self as Node).add_child(_parallel_dialog)
+	_parallel_dialog.requester = func(method: String, params: Dictionary) -> IpcEnvelope:
+		return await _request.call(method, params)
+	_parallel_dialog.added.connect(_on_parallel_added)
 	if _shell != null:
 		_shell.inspector_panel().rebuilt.connect(_on_inspector_rebuilt)
 	Backend.document_changed.connect(_on_document_changed)
@@ -121,6 +141,7 @@ func set_request_override(override: Callable) -> void:
 	_request = override if override.is_valid() else Callable(Backend, "request")
 	_tool = PiDragTool.new(_request, Callable(self, "_on_preview_reply"))
 	_draw.set_request(_request)
+	_parallel.set_request(_request)
 
 
 func is_active() -> bool:
@@ -167,6 +188,27 @@ func draw_tool() -> DrawDesignTool:
 ## The dialog of Import CSV… and Export CSV… (T-176).
 func csv_dialog() -> CsvDesignDialog:
 	return _csv
+
+
+## The tracks drawn beside the design in edit mode (T-178).
+func parallel_tracks() -> ParallelTracks:
+	return _parallel
+
+
+## The dialog of Add parallel track… (T-178).
+func parallel_dialog() -> ParallelTrackDialog:
+	return _parallel_dialog
+
+
+## The Inspector's section of a derived track (T-178), or null before edit mode attached one.
+func derived_section() -> DerivedTrackSection:
+	return _derived_section
+
+
+## The station cross-reference the readout card shows (T-178): `index`, `station` (the derived track's) and `reference_station`;
+## empty when the card shows none (the pointer left the handle, or edit mode ended).
+func cross_reference() -> Dictionary:
+	return _cross_reference
 
 
 func last_commit_ms() -> float:
@@ -236,6 +278,7 @@ func enter(design_id: String) -> bool:
 	_active = true
 	_applied_revision = session.revision
 	await _show_design_track()
+	_apply_lock()
 	_handles.rebuild(_session, _table)
 	_handles.visible = true
 	_selected = -1
@@ -243,6 +286,7 @@ func enter(design_id: String) -> bool:
 	_attach_section()
 	_refresh_ribbon()
 	edit_mode_entered.emit(design_id)
+	await _sync_parallel({})
 	return true
 
 
@@ -264,8 +308,14 @@ func leave() -> void:
 	_design_id = ""
 	_session = null
 	_commit_started_usec = -1
+	_hover_seq += 1
+	_cross_reference = {}
+	_parallel.clear()
+	_handles.set_locked("")
 	if _section != null and is_instance_valid(_section):
 		_section.clear()
+	if _derived_section != null and is_instance_valid(_derived_section):
+		_derived_section.clear()
 	_refresh_ribbon()
 	edit_mode_left.emit()
 
@@ -309,6 +359,11 @@ func on_command(id: StringName) -> void:
 			var design := _active_or_selected_design()
 			if not design.is_empty():
 				_csv.open_export(design)
+			return
+		Ribbon.CMD_ADD_PARALLEL:
+			var reference := _active_or_selected_design()
+			if not reference.is_empty():
+				await _parallel_dialog.open_for(reference)
 			return
 		Ribbon.CMD_EDIT_DESIGN:
 			pass
@@ -383,6 +438,16 @@ func _on_draw_cancelled() -> void:
 	_refresh_ribbon()
 
 
+## A parallel track was added: it is selected and opened in edit mode, where its spacing rule is in the Inspector and its reference is
+## drawn beside it.
+func _on_parallel_added(design_id: String, _reference_id: String) -> void:
+	EventBus.status_message.emit(tr("Added the parallel track."))
+	if design_id.is_empty():
+		return
+	Session.selection().select(SelectionState.KIND_ALIGNMENT, design_id)
+	await enter(design_id)
+
+
 func _on_csv_done(method: String, result: Dictionary, summary: String) -> void:
 	EventBus.status_message.emit(summary)
 	if method == "design.import_csv" and bool(result.get("created", false)):
@@ -441,7 +506,7 @@ func _input(event: InputEvent) -> void:
 		elif not (_escape_handler.is_valid() and bool(_escape_handler.call())):
 			leave()
 		get_viewport().set_input_as_handled()
-	elif key.keycode == KEY_DELETE and not _tool.is_active() and _selected >= 0 and _session != null:
+	elif key.keycode == KEY_DELETE and not _tool.is_active() and _selected >= 0 and _session != null and not _session.is_derived():
 		if not _session.is_end_pi(_selected):
 			get_viewport().set_input_as_handled()
 			_delete_selected()
@@ -453,7 +518,7 @@ func _process(_delta: float) -> void:
 
 
 func _on_handle_pressed(index: int, screen: Vector2, _ctrl: bool, _shift: bool) -> void:
-	if not _active or _tool.is_active() or _session == null:
+	if not _active or _tool.is_active() or _session == null or _session.is_derived():
 		return
 	var hit: Variant = _handles.plane_point(screen, _session.world_position(index).y)
 	if hit == null:
@@ -504,11 +569,16 @@ func _on_segment_pressed(segment: int, screen: Vector2) -> void:
 
 func _on_hovered(index: int, screen: Vector2) -> void:
 	_hovering = index
+	_hover_seq += 1
+	_cross_reference = {}
 	_handles.set_hover(index)
 	if _tool.is_active() or _session == null:
 		return
 	if index < 0:
 		_card.hide_card()
+		return
+	if _handles.is_locked():
+		await _show_derived_card(index, screen)
 		return
 	var pi := _session.pi(index)
 	var detail := _session.pi_detail(index)
@@ -519,6 +589,37 @@ func _on_hovered(index: int, screen: Vector2) -> void:
 		lines.append(tr("Deflection %s°") % Fmt.number(rad_to_deg(float(detail["deflection_rad"])), 2))
 	_card.show_lines(tr("PI %d") % index, lines)
 	_card.follow(screen, _world_size())
+
+
+## A press on a locked handle of a derived track starts no drag: the card shows why, and the status line says it too.
+func _on_locked_pressed(index: int, screen: Vector2) -> void:
+	EventBus.status_message.emit(_handles.lock_reason())
+	_hover_seq += 1
+	await _show_derived_card(index, screen)
+
+
+## Coroutine. The readout card over PI `index` of a derived track: the handle's tooltip, the PI's station, and the station of the
+## reference there, which the backend maps (`design.reference_station`). A reply that arrives after the pointer moved on is dropped.
+func _show_derived_card(index: int, screen: Vector2) -> void:
+	var title := tr("PI %d") % index
+	var lines := PackedStringArray([_handles.lock_reason()])
+	var station: Variant = _session.pi_detail(index).get("station_m")
+	if station != null:
+		lines.append(tr("Station %s") % Fmt.station(float(station)))
+	_card.show_lines(title, lines, false)
+	_card.follow(screen, _world_size())
+	if station == null:
+		return
+	var seq := _hover_seq
+	var envelope: IpcEnvelope = await _request.call("design.reference_station", {"design_id": _design_id, "stations": [float(station)]})
+	if seq != _hover_seq or not _active or envelope == null or envelope.type != "res":
+		return
+	var mapped: Array = envelope.result.get("stations", [])
+	if mapped.is_empty():
+		return
+	_cross_reference = {"index": index, "station": float(station), "reference_station": float(mapped[0])}
+	lines.append(tr("Reference station %s") % Fmt.station(float(mapped[0])))
+	_card.show_lines(title, lines, false)
 
 
 func _on_preview_reply(_seq: int, envelope: IpcEnvelope) -> void:
@@ -554,12 +655,13 @@ func _on_inspector_rebuilt(_kind: StringName, id: String) -> void:
 func _on_document_changed(change: Dictionary) -> void:
 	if not _active or _design_id.is_empty():
 		return
-	if not _touches_design(change):
+	if not _touches_design(change) and not _touches_parallel(change):
 		return
 	if (change.get("removed", []) as Array).has(_design_id):
 		leave()
 		return
-	_supersede_tail()
+	if _touches_design(change):
+		_supersede_tail()
 	_pending_change = change
 	if _patching:
 		_patch_again = true
@@ -580,42 +682,57 @@ func _run_patch() -> void:
 
 
 ## Coroutine. Brings the session, the frame table and the track to a change the backend made: a span patch when the change names
-## one span of this design, and a full reload otherwise (an undo or a redo, which the backend describes without spans).
+## one span of this design, and a full reload otherwise (an undo or a redo, which the backend describes without spans). The tracks drawn
+## beside it follow (T-178): each one the change names is patched by its own span, or read again.
 func _apply_change(change: Dictionary) -> void:
 	_mark_stage("document_changed")
-	var spans := _spans_of(change)
-	var span_patch := spans.size() == 1 and not bool(change.get("full", false)) and _session != null and _active
-	if span_patch:
-		_run_track_job(spans[0])
-	if _session == null or not _active or not await _session.refresh(_request) or not _active:
+	if _session == null or not _active:
+		return
+	if _touches_design(change):
+		var spans := _spans_of(change)
+		var span_patch := spans.size() == 1 and not bool(change.get("full", false))
 		if span_patch:
-			await _track_job_result()
+			_run_track_job(spans[0])
+		if not await _session.refresh(_request) or not _active:
+			if span_patch:
+				await _track_job_result()
+			return
+		_mark_stage("design_get")
+		var revision := int(change.get("revision", _applied_revision))
+		var patched := false
+		var tail: Array[int] = []
+		if span_patch:
+			patched = await _patch_span(spans[0])
+			if patched:
+				tail = DesignPatch.tail_chunks(_track_job_chunks, spans[0], _keep, _track_job_fetched)
+		if not patched and _active:
+			patched = await _reload_all()
+		if not patched or not _active:
+			return
+		_applied_revision = revision
+		_apply_lock()
+		_handles.rebuild(_session, _table)
+		_mark_stage("handles")
+		_refresh_section()
+		_mark_stage("section")
+		# The design's own commit ends here (T-185), and its tail refresh starts after it; the tracks beside it follow after both.
+		var released_usec := _commit_started_usec
+		_end_commit()
+		if not tail.is_empty():
+			_refresh_tail(_track_job_chunks, tail, _table, released_usec)
+	await _sync_parallel(change)
+	if _active:
+		_end_commit()
+
+
+## Ends the timing of a committed drag, when one is timed: the commit's time and stages are kept, and the ghost goes.
+func _end_commit() -> void:
+	if _commit_started_usec < 0:
 		return
-	_mark_stage("design_get")
-	var revision := int(change.get("revision", _applied_revision))
-	var patched := false
-	var tail: Array[int] = []
-	if span_patch:
-		patched = await _patch_span(spans[0])
-		if patched:
-			tail = DesignPatch.tail_chunks(_track_job_chunks, spans[0], _keep, _track_job_fetched)
-	if not patched and _active:
-		patched = await _reload_all()
-	if not patched or not _active:
-		return
-	_applied_revision = revision
-	_handles.rebuild(_session, _table)
-	_mark_stage("handles")
-	_refresh_section()
-	_mark_stage("section")
-	var released_usec := _commit_started_usec
-	if _commit_started_usec >= 0:
-		_last_commit_ms = float(Time.get_ticks_usec() - _commit_started_usec) / 1000.0
-		_last_commit_stages = _commit_stages.duplicate()
-		_commit_started_usec = -1
-		_ghost.hide_ghost()
-	if not tail.is_empty():
-		_refresh_tail(_track_job_chunks, tail, _table, released_usec)
+	_last_commit_ms = float(Time.get_ticks_usec() - _commit_started_usec) / 1000.0
+	_last_commit_stages = _commit_stages.duplicate()
+	_commit_started_usec = -1
+	_ghost.hide_ghost()
 
 
 ## Coroutine. Patches the span `span` (a `SpanDTO` dictionary) into the frame table and refetches the track chunks it touches (ADR
@@ -829,6 +946,9 @@ func _attach_section() -> void:
 	var content := _shell.inspector_panel().content()
 	if content == null:
 		return
+	_derived_section = DerivedTrackSection.new()
+	_derived_section.bind(func(method: String, params: Dictionary) -> IpcEnvelope: return await _request.call(method, params))
+	content.add_child(_derived_section)
 	_section = DesignInspectorSection.new()
 	_section.bind(Callable(self, "send_quiet"))
 	_section.keep_chainage_toggled.connect(_on_keep_toggled)
@@ -837,15 +957,72 @@ func _attach_section() -> void:
 
 
 func _refresh_section() -> void:
+	if _derived_section != null and is_instance_valid(_derived_section) and _session != null:
+		if _session.is_derived():
+			_derived_section.show_track(_session, _reference_name())
+		else:
+			_derived_section.clear()
 	if _section == null or not is_instance_valid(_section) or _session == null:
 		return
-	if _selected >= 0:
+	if _session.is_derived():
+		_section.clear()
+	elif _selected >= 0:
 		_section.show_pi(_session, _selected)
 	elif _selected_vpi >= 0 and _selected_vpi < _session.vpis.size():
 		_section.show_vpi(_session, _selected_vpi)
 	else:
 		_section.clear()
 	_section.set_keep_chainage(_keep)
+
+
+## Locks the handles of a derived track, whose PIs follow its reference, with the sentence of their tooltip; unlocks any other.
+func _apply_lock() -> void:
+	if _session == null or not _session.is_derived():
+		_handles.set_locked("")
+		return
+	_handles.set_locked(tr("Derived from “%s”; detach it to edit.") % _reference_name())
+
+
+## The name of the design the derived track in edit mode follows, as the Layers panel shows it.
+func _reference_name() -> String:
+	var id := _session.reference_id() if _session != null else ""
+	for entry: Dictionary in Session.alignments():
+		if String(entry.get("alignment_id", "")) == id and not id.is_empty():
+			var found := String(entry.get("name", "")).strip_edges()
+			if not found.is_empty():
+				return found
+	return tr("its reference")
+
+
+## Coroutine. Shows the tracks related to the design in edit mode beside it and brings them to `change` ([ParallelTracks]): the designs
+## derived from it, and the one it is derived from. Which designs are related is read from each design's `design.get`.
+func _sync_parallel(change: Dictionary) -> void:
+	if not _active or _session == null:
+		return
+	var design_id := _design_id
+	var references := {design_id: _session.reference_id()}
+	var removed: Array = change.get("removed", [])
+	var candidates: Array[String] = []
+	for entry: Dictionary in Session.alignments():
+		if bool(entry.get("design", false)):
+			candidates.append(String(entry.get("alignment_id", "")))
+	for id: Variant in change.get("added", []):
+		candidates.append(String(id))
+	candidates.append_array(_parallel.ids())
+	for id in candidates:
+		if id.is_empty() or references.has(id) or removed.has(id):
+			continue
+		var envelope: IpcEnvelope = await _request.call("design.get", {"design_id": id})
+		if not _active or _design_id != design_id:
+			return
+		if envelope == null or envelope.type != "res":
+			continue
+		var record: Variant = envelope.result.get("derived")
+		var reference: Variant = record.get("reference_id") if record is Dictionary else null
+		references[id] = String(reference) if reference != null else ""
+	var built := await _parallel.show_only(ParallelTracks.companions_of(design_id, references))
+	if _active and _design_id == design_id and not change.is_empty():
+		await _parallel.apply_change(change, built)
 
 
 func _constraint_direction() -> Vector2:
@@ -895,6 +1072,9 @@ func _refresh_ribbon() -> void:
 	var export := ribbon.button(Ribbon.CMD_EXPORT_CSV)
 	if export != null:
 		export.disabled = _active_or_selected_design().is_empty()
+	var parallel := ribbon.button(Ribbon.CMD_ADD_PARALLEL)
+	if parallel != null:
+		parallel.disabled = _active_or_selected_design().is_empty()
 
 
 ## The design the selection names: the selected design itself, or the design derived from the selected import; "" when there is none.
@@ -939,6 +1119,20 @@ func _spans_of(change: Dictionary) -> Array:
 		if String(span.get("alignment_id", "")) == _design_id:
 			found.append(span)
 	return found
+
+
+## Whether `change` adds a design, or names a track drawn beside the design in edit mode (T-178).
+func _touches_parallel(change: Dictionary) -> bool:
+	if not (change.get("added", []) as Array).is_empty():
+		return true
+	for key in ["changed", "removed"]:
+		for id: Variant in change.get(key, []):
+			if _parallel.has_track(String(id)):
+				return true
+	for span: Dictionary in change.get("spans", []):
+		if _parallel.has_track(String(span.get("alignment_id", ""))):
+			return true
+	return false
 
 
 func _touches_design(change: Dictionary) -> bool:

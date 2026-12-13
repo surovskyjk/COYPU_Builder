@@ -62,6 +62,8 @@ COYPU. It does not change those files. Its own project file is `.coypub` (see
     properties
 15. [The profile editor and the plan view](15-profile-and-plan-view.md) — dragging VPIs, the bands under the
     profile, the plan view and its labels, the shared cursor
+16. [Parallel tracks](16-parallel-tracks.md) — adding a derived track, its spacing and widening, the locked
+    handles, detaching
 
 ---
 

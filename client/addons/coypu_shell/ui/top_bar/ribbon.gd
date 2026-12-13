@@ -56,6 +56,7 @@ const CMD_EDIT_DESIGN := &"alignment.edit_design"
 const CMD_DRAW_DESIGN := &"alignment.draw_design"
 const CMD_IMPORT_CSV := &"alignment.import_csv"
 const CMD_EXPORT_CSV := &"alignment.export_csv"
+const CMD_ADD_PARALLEL := &"alignment.add_parallel"
 const CMD_CAMERA_ORBIT := &"view.camera_orbit"
 const CMD_CAMERA_WAYSIDE := &"view.camera_wayside"
 const CMD_CAMERA_CAB := &"view.camera_cab"
@@ -164,6 +165,11 @@ static func default_commands() -> Array[Dictionary]:
 			"id": CMD_EXPORT_CSV, "group": ALIGNMENT_GROUP, "tab": TAB_CONSTRUCT, "label": TranslationServer.translate("Export CSV…"), "full": TranslationServer.translate("Export PIs and VPIs to CSV…"),
 			"short": TranslationServer.translate("CSV out"), "icon": "csv_export",
 			"tip": TranslationServer.translate("Write the PIs and VPIs of the selected design to CSV files."),
+		},
+		{
+			"id": CMD_ADD_PARALLEL, "group": ALIGNMENT_GROUP, "tab": TAB_CONSTRUCT, "label": TranslationServer.translate("Parallel track…"),
+			"full": TranslationServer.translate("Add parallel track…"), "short": TranslationServer.translate("Parallel"), "icon": "parallel_track",
+			"tip": TranslationServer.translate("Add a track derived from the selected design, on its left or right at a spacing: it follows every edit of the design until it is detached."),
 		},
 		{
 			"id": CMD_CAMERA_PLAN, "group": ALIGNMENT_GROUP, "tab": TAB_CONSTRUCT, "label": TranslationServer.translate("Plan view"), "short": TranslationServer.translate("Plan"),

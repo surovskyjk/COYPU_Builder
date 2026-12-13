@@ -14,7 +14,7 @@ import math
 import sqlite3
 import time
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -59,6 +59,7 @@ from coypu_kernel.geometry.line import Line
 from coypu_kernel.lrs import frames
 from coypu_kernel.modes import Mode
 from coypu_kernel.sampling import bake_frame_table
+from coypu_server import templates as server_templates
 from coypu_server.app import serve
 from fixtures.synthetic.project_wire import Client, _kralupy
 from test_design_commands import _end_move
@@ -522,6 +523,87 @@ async def test_add_parallel_needs_a_rule_and_refuses_an_infeasible_track(server_
         )
         assert "PI 1" in reply.error.message
         assert len(await _saved_rows(client, path)) == 1
+
+
+@asynccontextmanager
+async def _templated(server_url: str, template: str, monkeypatch, tmp_path: Path) -> AsyncIterator[Client]:
+    """A new project made from the built-in template `template`, with the user's own templates folder empty,
+    so the machine's files do not take part."""
+    folder = tmp_path / "user_templates"
+    folder.mkdir(exist_ok=True)
+    monkeypatch.setattr(server_templates, "user_templates_dir", lambda: folder)
+    async with connect(server_url) as ws:
+        client = Client(ws)
+        hello, _ = await client.call("hello", "session.hello", {"client": "pytest", "client_version": "0"})
+        assert hello.type == "res", hello.error
+        await client.ok("n", "project.new", {"template": template})
+        yield client
+
+
+async def test_add_parallel_without_a_rule_takes_the_templates_spacing_and_widening(
+    server_url, tmp_path, monkeypatch
+):
+    template = server_templates.find_template("heavy_rail_double").template
+    assert template is not None and template.track_spacing_m is not None and len(template.widening) >= 2
+    expected_rule = SpacingRule(
+        template.track_spacing_m, tuple(WideningRow(row.max_radius_m, row.e_m) for row in template.widening)
+    )
+    async with _templated(server_url, "heavy_rail_double", monkeypatch, tmp_path) as client:
+        default = await client.ok("d", "design.parallel_default")
+        assert default["template"] == "heavy_rail_double"
+        assert default["missing"] is None
+        assert default["rule"] == {
+            "d": template.track_spacing_m,
+            "widening": [{"max_radius_m": row.max_radius_m, "e_m": row.e_m} for row in template.widening],
+            "overrides": [],
+            "cant": [],
+        }
+        reference = (await client.ok("c", "design.create", _create_params(_reference(0.0))))["design_id"]
+        added = await client.ok("p", "design.add_parallel", {"reference_id": reference, "side": RIGHT})
+        got = await client.ok("g", "design.get", {"design_id": added["design_id"]})
+        assert got["derived"]["rule"] == default["rule"]
+        assert got["derived"]["side"] == RIGHT
+        assert got["name"] == "Reference (right)"
+        path = tmp_path / "templated.coypub"
+        await client.ok("s", "project.save", {"path": str(path)})
+    stored = _designs(path)
+    assert stored[added["design_id"]].derived.rule == expected_rule
+    built = derive_parallel(stored[reference].design, expected_rule, RIGHT)
+    expected = replace(built, id=added["design_id"], name="Reference (right)")
+    assert stored[added["design_id"]].design == expected
+
+
+@pytest.mark.parametrize(
+    ("template", "key", "words"),
+    [
+        (None, "design.parallel.no_template", ("without a template",)),
+        ("heavy_rail_single", "design.parallel.no_track_spacing", ("'heavy_rail_single'", "track_spacing_m")),
+    ],
+    ids=["no_template", "no_spacing"],
+)
+async def test_add_parallel_without_a_rule_is_refused_with_no_template_or_no_spacing(
+    server_url, tmp_path, monkeypatch, template, key, words
+):
+    async with AsyncExitStack() as stack:
+        if template is None:
+            ws = await stack.enter_async_context(connect(server_url))
+            client = Client(ws)
+            await client.new_project()
+        else:
+            client = await stack.enter_async_context(_templated(server_url, template, monkeypatch, tmp_path))
+        default = await client.ok("d", "design.parallel_default")
+        assert default["rule"] is None
+        assert default["template"] == template
+        assert default["missing"]["key"] == key
+        assert default["missing"]["args"] == ({} if template is None else {"template": template})
+        reference = (await client.ok("c", "design.create", _create_params(_reference(0.0))))["design_id"]
+        reply, _ = await client.call("p", "design.add_parallel", {"reference_id": reference, "side": LEFT})
+        assert reply.type == "err" and reply.error.code == "E_BAD_PARAMS"
+        assert reply.error.message == default["missing"]["message"]
+        for word in words:
+            assert word in reply.error.message
+        listed = await client.ok("l", "alignment.list")
+        assert [entry["alignment_id"] for entry in listed["alignments"]] == [reference]
 
 
 def _move(design: dict[str, Any], index: int, by: float) -> dict[str, Any]:
