@@ -30,9 +30,17 @@ from typing import Any
 
 from coypu_document import cache as provider_cache
 from coypu_document import coypub, design_tables, history, migrations, recorder
-from coypu_document.coypub import StageRecord, StoredAlignment, StoredRun, StoredSource, VariantRecord
+from coypu_document.coypub import (
+    DefinitionRecord,
+    StageRecord,
+    StoredAlignment,
+    StoredRun,
+    StoredSource,
+    VariantRecord,
+)
 from coypu_document.design_tables import DesignRow
 from coypu_document.recorder import (
+    DEFINITION,
     ENTITY,
     PROJECT,
     SOURCE,
@@ -156,6 +164,7 @@ class Install:
     sources: dict[str, SourceStep] = field(default_factory=dict)
     variants: dict[str, VariantRecord | None] = field(default_factory=dict)
     stages: dict[str, StageRecord | None] = field(default_factory=dict)
+    definitions: dict[str, DefinitionRecord | None] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -193,6 +202,8 @@ def read_state(conn: sqlite3.Connection, view: View, keys: Iterable[RowKey]) -> 
             install.variants[identity] = coypub.read_variant(conn, identity)
         elif group == STAGE:
             install.stages[identity] = coypub.read_stage(conn, identity)
+        elif group == DEFINITION:
+            install.definitions[identity] = coypub.read_definition(conn, identity)
     for group, identity in keys:
         if group != ENTITY:
             continue
@@ -344,6 +355,11 @@ def apply_install(project: ProjectState, install: Install) -> None:
         _apply_variant(project, variant_id, record)
     for stage_id, stage in install.stages.items():
         _apply_stage(project, stage_id, stage)
+    for sha256, record in install.definitions.items():
+        if record is None:
+            project.definitions.pop(sha256, None)
+        else:
+            project.definitions[sha256] = record
     for identity, value in install.entities.items():
         _apply_entity(project, identity, value)
 

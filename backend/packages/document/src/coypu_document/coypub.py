@@ -205,6 +205,7 @@ class StoredDesign:
     lineage: str | None = None
     status: str = "new"
     derived: DerivedTrack | None = None
+    section_regions: tuple[design_codec.RegionRecord, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -217,6 +218,24 @@ class VariantRecord:
     parent_id: str | None
     created: str
     note: str
+
+
+@dataclass(frozen=True)
+class DefinitionRecord:
+    """One row of the `definition` table (ADR 0014 §4, ADR 0016): a definition file's text, keyed by the
+    SHA-256 of that text, with its kind (`section` for T-179), name, version and media type. A row is never
+    changed: a different text is a different row."""
+
+    sha256: str
+    kind: str
+    name: str
+    version: str | None
+    media_type: str
+    text: str
+
+
+MAX_DEFINITIONS = 1024
+MAX_DEFINITION_BYTES = 1024 * 1024  # the definition loader's own cap (`coypu_params.loader.MAX_BYTES`)
 
 
 @dataclass(frozen=True)
@@ -272,6 +291,8 @@ class ProjectDocument:
     # An alignment design is one of these rows (T-173): `alignment_designs` decodes them.
     design: dict[str, DesignRow] = field(default_factory=dict)
     stages: tuple[StageRecord, ...] = ()
+    # The definition files the designs use (T-179: sections), by the SHA-256 of their text.
+    definitions: dict[str, DefinitionRecord] = field(default_factory=dict)
 
     def alignment_designs(self) -> dict[str, StoredDesign]:
         """The alignment designs among the design rows, decoded, by id."""
@@ -467,6 +488,56 @@ def variant_image(variant: VariantRecord) -> RowImage:
     )
 
 
+def definition_image(record: DefinitionRecord) -> RowImage:
+    return _image(
+        "definition",
+        {
+            "sha256": record.sha256,
+            "kind": record.kind,
+            "name": record.name,
+            "version": record.version,
+            "media_type": record.media_type,
+            "text": record.text,
+        },
+    )
+
+
+def definition_record(kind: str, name: str, text: str, version: str | None = None) -> DefinitionRecord:
+    """The record of a definition file's text, keyed by the SHA-256 of its UTF-8 bytes."""
+    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    return DefinitionRecord(digest, kind, name, version, "application/yaml", text)
+
+
+def read_definition(conn: sqlite3.Connection, sha256: str) -> DefinitionRecord | None:
+    """One `definition` row, or None when it is absent (the undo of the assignment that added it)."""
+    row = conn.execute(
+        "SELECT sha256, kind, name, version, media_type, text FROM definition WHERE sha256 = ?", (sha256,)
+    ).fetchone()
+    return None if row is None else DefinitionRecord(*row)
+
+
+def _decode_definitions(conn: sqlite3.Connection, name: str) -> dict[str, DefinitionRecord]:
+    count = conn.execute("SELECT COUNT(*) FROM definition").fetchone()[0]
+    if count > MAX_DEFINITIONS:
+        raise _damaged(name, "definition", f"a project file holds at most {MAX_DEFINITIONS} definitions")
+    records: dict[str, DefinitionRecord] = {}
+    for row in conn.execute(
+        "SELECT sha256, kind, name, version, media_type, text FROM definition ORDER BY sha256"
+    ).fetchall():
+        with _refusing(name, "definition"):
+            for value in (row[0], row[1], row[2], row[4], row[5]):
+                _text(value)
+            if row[3] is not None:
+                _text(row[3])
+        record = DefinitionRecord(*row)
+        if len(record.text.encode("utf-8")) > MAX_DEFINITION_BYTES:
+            raise _damaged(name, "definition", f"definition '{record.name}' is larger than 1 MiB")
+        if hashlib.sha256(record.text.encode("utf-8")).hexdigest() != record.sha256:
+            raise _damaged(name, "definition", f"definition '{record.name}' does not match its SHA-256")
+        records[record.sha256] = record
+    return records
+
+
 def stage_images(stages: Iterable[StageRecord]) -> list[RowImage]:
     return [
         _image(
@@ -624,7 +695,7 @@ def alignment_design_row(design_id: str, stored: StoredDesign) -> DesignRow:
         id=design_id,
         kind=migrations.ALIGNMENT_DESIGN_KIND,
         parent=None,
-        data=design_codec.data_text(stored.design, stored.derivation, stored.derived),
+        data=design_codec.data_text(stored.design, stored.derivation, stored.derived, stored.section_regions),
         variant_id=stored.variant_id,
         lineage=stored.lineage,
         status=stored.status,
@@ -648,6 +719,7 @@ def stored_design(row: DesignRow) -> StoredDesign:
         lineage=row.lineage,
         status=row.status,
         derived=design_codec.derived_from_text(row.data),
+        section_regions=design_codec.regions_from_text(row.data),
     )
 
 
@@ -678,6 +750,7 @@ def _insert_rows(
     emit_rows(conn, [project_image(document, saved_at)])
     emit_rows(conn, variant_images(document))
     emit_rows(conn, stage_images(document.stages))
+    emit_rows(conn, [definition_image(record) for record in document.definitions.values()])
     for alignment_id, stored in document.alignments.items():
         emit_rows(conn, alignment_images(alignment_id, stored))
     for run_id, stored in document.runs.items():
@@ -1762,6 +1835,7 @@ def _decode_document(conn: sqlite3.Connection, name: str, readers: ReaderCatalog
     cursor = _decode_count(name, "project", cursor, "history cursor")
     variants = _decode_variants(conn, name)
     stages = _decode_stages(conn, name)
+    definitions = _decode_definitions(conn, name)
     with _refusing(name, "project"):
         _text(project_id)
         _text(row_name)
@@ -1800,6 +1874,7 @@ def _decode_document(conn: sqlite3.Connection, name: str, readers: ReaderCatalog
         history_cursor=cursor,
         design=design,
         stages=stages,
+        definitions=definitions,
     )
 
 

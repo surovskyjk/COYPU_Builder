@@ -35,6 +35,8 @@ _CHUNK_POINTS = 200_000  # sample points per call to the heights callable
 MAX_PROFILE_STATIONS = 100_000  # the work budget of one profile: stations ...
 MAX_PROFILE_SAMPLES = 12_000_000  # ... and terrain samples, stations times samples per section (about 20 s)
 _STATION_TOLERANCE_M = 1e-6  # a chainage this close to an end of the range is that end, not a row of its own
+BASIS_TEMPLATE = "template"  # the areas come from the formation template (Phase 1)
+BASIS_CORRIDOR = "corridor"  # the areas come from a built corridor's sections (T-179, contract 7)
 
 
 @dataclass(frozen=True)
@@ -82,6 +84,7 @@ class GroundProfile:
     cut_volume_m3: float
     fill_volume_m3: float
     no_ground_spans: tuple[tuple[float, float], ...]  # (first, last) station of each run of FLAG_NO_GROUND
+    basis: str = BASIS_TEMPLATE  # where the cut and fill come from: BASIS_TEMPLATE or BASIS_CORRIDOR
 
 
 Heights = Callable[[np.ndarray, np.ndarray], tuple[np.ndarray, np.ndarray]]
@@ -314,4 +317,47 @@ def ground_profile(
         cut_volume_m3=end_area_volume(s, cut, valid),
         fill_volume_m3=end_area_volume(s, fill, valid),
         no_ground_spans=no_ground_spans(s, ~valid),
+    )
+
+
+def with_corridor_areas(
+    profile: GroundProfile, stations: np.ndarray, cut: np.ndarray, fill: np.ndarray, no_ground: np.ndarray
+) -> GroundProfile:
+    """The profile with its cut and fill taken from a corridor's sections (T-179, contract 7). `stations` are
+    the sections' stations, non-decreasing, and must cover the profile's. Where two sections share a station
+    (a region boundary), the later one is used. An area is linear between the two sections around a profile
+    station, and exact at a station a section stands on. A profile station next to a section with no ground
+    has no area and is flag 1, as the template's own no-ground stations are. The volumes are the average end
+    area of the new areas, by the template basis's rule; the ground line and the other flags are kept."""
+    s = np.asarray(stations, dtype=np.float64)
+    if s.ndim != 1 or s.size < 2 or np.any(np.diff(s) < 0.0):
+        raise ValueError("the corridor's stations must be a non-decreasing 1-D array of at least two")
+    at = profile.station
+    if at[0] < s[0] - _STATION_TOLERANCE_M or at[-1] > s[-1] + _STATION_TOLERANCE_M:
+        raise ValueError("the corridor does not cover the profile's stations")
+    last = np.append(s[1:] != s[:-1], True)
+    s = s[last]
+    c = np.asarray(cut, dtype=np.float64)[last]
+    f = np.asarray(fill, dtype=np.float64)[last]
+    missing = np.asarray(no_ground, dtype=bool)[last]
+    right = np.clip(np.searchsorted(s, at - _STATION_TOLERANCE_M, side="left"), 0, len(s) - 1)
+    exact = np.abs(s[right] - at) <= _STATION_TOLERANCE_M
+    left = np.where(exact, right, np.maximum(right - 1, 0))
+    flags = profile.flags.copy()
+    flags[missing[left] | missing[right]] |= FLAG_NO_GROUND
+    valid = (flags & FLAG_NO_GROUND) == 0
+    new_cut = np.where(valid, np.interp(at, s, c), 0.0)
+    new_fill = np.where(valid, np.interp(at, s, f), 0.0)
+    return GroundProfile(
+        station=profile.station,
+        rail_h=profile.rail_h,
+        ground_h=profile.ground_h,
+        source=profile.source,
+        cut_area=new_cut,
+        fill_area=new_fill,
+        flags=flags,
+        cut_volume_m3=end_area_volume(at, new_cut, valid),
+        fill_volume_m3=end_area_volume(at, new_fill, valid),
+        no_ground_spans=no_ground_spans(at, ~valid),
+        basis=BASIS_CORRIDOR,
     )

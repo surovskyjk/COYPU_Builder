@@ -389,6 +389,10 @@ def run(
             result["revision"] = project.revision  # the reply names the revision the commit made
         if spans and session.pending_change is not None:
             session.pending_change = replace(session.pending_change, spans=spans)
+        for span in spans:  # the next corridor build of the design reuses what lies outside them (T-179)
+            build = project.corridors.get(span.alignment_id)
+            if build is not None:
+                build.spans.append(span)
     return result
 
 

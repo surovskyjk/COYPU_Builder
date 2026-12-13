@@ -1,0 +1,695 @@
+"""The `section/1` definition (T-179, ADR 0016): load a section file into a checked `Section`, and resolve its
+parameters into numbers.
+
+A section file is read through `coypu_params`: its restricted loader and caps, then the JSON Schema of
+`section_1.schema.json`, then the checks no JSON Schema can express. Each refusal is a `DefinitionError` with
+the line of the node it names:
+
+- an expression that does not parse, names a parameter that does not exist, or has a unit error;
+- a cycle between parameters, named in its order;
+- a value of the wrong dimension: an offset that is not a length, a slope that is not a ratio;
+- a component that attaches to a code no earlier component on its side holds, two components with one id, a
+  target with an attach other than `axis`, a link to a point that does not exist;
+- a daylight that starts from a code no component holds.
+
+`design` is pure: this module never reads a file. The caller hands it the schema's JSON text and the section's
+YAML text (the server reads both with `importlib.resources`, a test with its own reader). The format is
+up in `docs/data-contracts/sections.md`.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Any, Final
+
+from coypu_params import (
+    DefinitionError,
+    Expr,
+    ExpressionError,
+    ParamsError,
+    Quantity,
+    Schema,
+    compile_expr,
+    load,
+)
+from coypu_params.loader import locate
+from coypu_params.units import DIMENSIONLESS, LENGTH, Dimension
+
+SCHEMA_KIND: Final = "section"
+SCHEMA_MAJOR: Final = 1
+SCHEMA_FILE: Final = "section_1.schema.json"
+"""The JSON Schema beside this module, which the caller reads and hands to `SectionLoader`."""
+
+AXIS: Final = "axis"
+ATTACH: Final = "attach"
+SIDES: Final = ("left", "right", "both")
+PLANES: Final = ("track", "level")
+DEFAULT_SAMPLE_SPACING_M: Final = 0.5
+MAX_SAMPLES_PER_SIDE: Final = 10_000
+MESSAGE_LIMIT: Final = 200
+
+
+class SectionError(ValueError):
+    """A section, an assignment or a set of overrides that cannot be used; the message is the sentence a user
+    reads."""
+
+
+LOAD_ERRORS: Final = (ParamsError, SectionError)
+"""What loading a section file raises when it refuses the file, so a caller outside `design` (the server's
+catalogue) can list the file with its sentence without importing `coypu_params` itself."""
+
+
+@dataclass(frozen=True)
+class PointDef:
+    """A point of a component: its offsets from the component's attach point, measured outward from the axis
+    (`dx`) and up (`dy`)."""
+
+    code: str | None
+    dx: Expr
+    dy: Expr
+
+
+@dataclass(frozen=True)
+class LinkDef:
+    """A link between two points of one component; an end of -1 is the component's attach point."""
+
+    start: int
+    end: int
+    code: str
+
+
+@dataclass(frozen=True)
+class ComponentDef:
+    id: str
+    side: str
+    attach: str
+    plane: str
+    target: str | None
+    points: tuple[PointDef, ...]
+    links: tuple[LinkDef, ...]
+
+    @property
+    def sides(self) -> tuple[int, ...]:
+        """The instances of the component: +1 left, -1 right; `both` is mirrored."""
+        return {"left": (1,), "right": (-1,), "both": (1, -1)}[self.side]
+
+
+@dataclass(frozen=True)
+class DitchDef:
+    width: Expr
+    depth: Expr
+    slope_in: Expr
+    slope_out: Expr
+
+
+@dataclass(frozen=True)
+class DaylightDef:
+    start_code: str
+    max_reach_m: float
+    sample_spacing_m: float
+    cut_slope: Expr
+    ditch: DitchDef | None
+    fill_slope: Expr
+    berm_every_m: float | None
+    berm_width: Expr | None
+    topsoil_depth: Expr | None
+
+
+@dataclass(frozen=True, eq=False)
+class Section:
+    """A loaded, checked section. `sha256` is the SHA-256 of its text, the key the project keeps it under (ADR
+    0014's `definition` table)."""
+
+    name: str
+    title: str
+    mode: str
+    note: str
+    parameters: tuple[tuple[str, Expr], ...]
+    order: tuple[str, ...]
+    components: tuple[ComponentDef, ...]
+    daylight: DaylightDef | None
+    text: str = field(repr=False)
+    sha256: str
+    source: str
+
+    @property
+    def roles(self) -> frozenset[str]:
+        """The target roles the section names; each must be bound when the section is assigned."""
+        return frozenset(c.target for c in self.components if c.target is not None)
+
+    def component(self, component_id: str) -> ComponentDef | None:
+        for component in self.components:
+            if component.id == component_id:
+                return component
+        return None
+
+
+@dataclass(frozen=True)
+class DitchValues:
+    width: float
+    depth: float
+    slope_in: float
+    slope_out: float
+
+
+@dataclass(frozen=True)
+class DaylightValues:
+    """A daylight rule in numbers: slopes are gradients (rise over run), lengths are metres."""
+
+    start_code: str
+    max_reach_m: float
+    sample_spacing_m: float
+    cut_slope: float
+    ditch: DitchValues | None
+    fill_slope: float
+    berm_every_m: float | None
+    berm_width: float
+    topsoil_depth: float
+
+
+@dataclass(frozen=True)
+class ComponentValues:
+    """A component's point offsets in metres, as the file writes them (outward and up)."""
+
+    dx: tuple[float, ...]
+    dy: tuple[float, ...]
+
+
+@dataclass(frozen=True)
+class SectionValues:
+    """A section's parameters resolved to SI numbers, and its geometry in numbers."""
+
+    parameters: Mapping[str, float]
+    components: tuple[ComponentValues, ...]
+    daylight: DaylightValues | None
+
+
+def _cut(text: str) -> str:
+    return text if len(text) <= MESSAGE_LIMIT else text[:MESSAGE_LIMIT] + "…"
+
+
+def _dimension_name(dimension: Dimension) -> str:
+    if dimension == LENGTH:
+        return "a length"
+    if dimension == DIMENSIONLESS:
+        return "a ratio"
+    return f"of dimension {dimension}"
+
+
+class SectionLoader:
+    """Loads `section/1` files against the JSON Schema it was given."""
+
+    def __init__(self, schema_text: str) -> None:
+        self._schema = Schema()
+        self._schema.register(SCHEMA_KIND, SCHEMA_MAJOR, json.loads(schema_text))
+
+    def load(self, text: str, *, source: str) -> Section:
+        """The checked section, or `DefinitionError` naming the line of the first problem."""
+        definition = load(text, source=source)
+        if definition.schema.kind != SCHEMA_KIND:
+            raise DefinitionError(
+                source, 1, 1, f"{definition.schema} is not a section: a section declares coypu/section/1"
+            )
+        data = self._schema.validate(definition)
+        return _Compiler(definition.document, source, data, text).section()
+
+
+class _Compiler:
+    def __init__(self, document: Any, source: str, data: dict[str, Any], text: str) -> None:
+        self.document = document
+        self.source = source
+        self.data = data
+        self.text = text
+
+    def fail(self, path: Sequence[str | int], message: str) -> DefinitionError:
+        line, column = locate(self.document, path)
+        return DefinitionError(self.source, line, column, _cut(message))
+
+    def expr(self, text: str, path: Sequence[str | int]) -> Expr:
+        try:
+            return compile_expr(text)
+        except ExpressionError as error:
+            raise self.fail(path, f"{_where(path)}: {error.message}") from None
+
+    def section(self) -> Section:
+        data = self.data
+        raw_parameters = data.get("parameters", {})
+        parameters = tuple(
+            (name, self.expr(text, ("parameters", name))) for name, text in raw_parameters.items()
+        )
+        order = self.order(parameters)
+        values = self.values(parameters, order)
+        components = self.components(data["components"], values)
+        daylight = self.daylight(data.get("daylight"), components, values)
+        return Section(
+            name=data["name"],
+            title=data.get("title", data["name"]),
+            mode=data["mode"],
+            note=data.get("note", ""),
+            parameters=parameters,
+            order=order,
+            components=components,
+            daylight=daylight,
+            text=self.text,
+            sha256=hashlib.sha256(self.text.encode("utf-8")).hexdigest(),
+            source=self.source,
+        )
+
+    def order(self, parameters: tuple[tuple[str, Expr], ...]) -> tuple[str, ...]:
+        """The parameters in an order where each comes after the ones it names. Refuses an unknown name and a
+        cycle, naming the cycle in its order."""
+        names = {name for name, _ in parameters}
+        uses = {name: sorted(expr.names) for name, expr in parameters}
+        for name, used in uses.items():
+            for other in used:
+                if other not in names:
+                    raise self.fail(
+                        ("parameters", name), f"parameter '{name}' names '{other}', which is not a parameter"
+                    )
+        return _topological(uses, lambda cycle: self.fail(("parameters", cycle[0]), _cycle_sentence(cycle)))
+
+    def values(self, parameters: tuple[tuple[str, Expr], ...], order: tuple[str, ...]) -> dict[str, Quantity]:
+        exprs = dict(parameters)
+        scope: dict[str, Quantity] = {}
+        for name in order:
+            try:
+                scope[name] = exprs[name].evaluate(scope)
+            except ExpressionError as error:
+                raise self.fail(("parameters", name), f"parameter '{name}': {error.message}") from None
+        return scope
+
+    def quantity(
+        self, expr: Expr, scope: Mapping[str, Quantity], path: Sequence[str | int], dimension: Dimension
+    ) -> Quantity:
+        try:
+            value = expr.evaluate(scope)
+        except ExpressionError as error:
+            raise self.fail(path, f"{_where(path)}: {error.message}") from None
+        if value.dimension != dimension:
+            raise self.fail(
+                path,
+                f"{_where(path)} is {_dimension_name(value.dimension)}, not {_dimension_name(dimension)} "
+                "(a unit error)",
+            )
+        return value
+
+    def components(
+        self, raw: list[dict[str, Any]], scope: Mapping[str, Quantity]
+    ) -> tuple[ComponentDef, ...]:
+        seen_ids: set[str] = set()
+        codes_by_side: dict[int, set[str]] = {1: set(), -1: set()}
+        result: list[ComponentDef] = []
+        for i, item in enumerate(raw):
+            path: tuple[str | int, ...] = ("components", i)
+            if item["id"] in seen_ids:
+                raise self.fail((*path, "id"), f"two components are called '{item['id']}'")
+            seen_ids.add(item["id"])
+            attach = item.get("attach", AXIS)
+            target = item.get("target")
+            if target is not None and attach != AXIS:
+                raise self.fail(
+                    (*path, "attach"),
+                    f"component '{item['id']}' follows a target, so it attaches to the target's axis: "
+                    "write attach: axis",
+                )
+            points = []
+            for j, point in enumerate(item["points"]):
+                dx = self.expr(point["dx"], (*path, "points", j, "dx"))
+                dy = self.expr(point["dy"], (*path, "points", j, "dy"))
+                self.quantity(dx, scope, (*path, "points", j, "dx"), LENGTH)
+                self.quantity(dy, scope, (*path, "points", j, "dy"), LENGTH)
+                points.append(PointDef(point.get("code"), dx, dy))
+            links = []
+            for j, link in enumerate(item.get("links", [])):
+                ends = []
+                for key in ("from", "to"):
+                    end = link[key]
+                    index = -1 if end == ATTACH else int(end)
+                    if index >= len(points):
+                        raise self.fail(
+                            (*path, "links", j, key),
+                            f"link {j} of '{item['id']}' names point {index}, but the component has "
+                            f"{len(points)} point(s)",
+                        )
+                    ends.append(index)
+                if ends[0] == ends[1]:
+                    raise self.fail(
+                        (*path, "links", j), f"link {j} of '{item['id']}' joins a point to itself"
+                    )
+                links.append(LinkDef(ends[0], ends[1], link["code"]))
+            component = ComponentDef(
+                id=item["id"],
+                side=item["side"],
+                attach=attach,
+                plane=item["plane"],
+                target=target,
+                points=tuple(points),
+                links=tuple(links),
+            )
+            if attach != AXIS:
+                for side in component.sides:
+                    if attach not in codes_by_side[side]:
+                        where = "left" if side > 0 else "right"
+                        raise self.fail(
+                            (*path, "attach"),
+                            f"component '{item['id']}' attaches to '{attach}', which no earlier component "
+                            f"holds on the {where}",
+                        )
+            for side in component.sides:
+                codes_by_side[side].update(p.code for p in points if p.code is not None)
+            result.append(component)
+        return tuple(result)
+
+    def daylight(
+        self, raw: dict[str, Any] | None, components: tuple[ComponentDef, ...], scope: Mapping[str, Quantity]
+    ) -> DaylightDef | None:
+        if raw is None:
+            return None
+        start = raw["from"]
+        codes = {p.code for c in components for p in c.points if p.code is not None}
+        if start not in codes:
+            raise self.fail(
+                ("daylight", "from"), f"the daylight starts from '{start}', which no component holds"
+            )
+        spacing = float(raw.get("sample_spacing_m", DEFAULT_SAMPLE_SPACING_M))
+        reach = float(raw["max_reach_m"])
+        if reach / spacing > MAX_SAMPLES_PER_SIDE:
+            raise self.fail(
+                ("daylight", "max_reach_m"),
+                f"more than {MAX_SAMPLES_PER_SIDE} samples a side: raise sample_spacing_m or lower "
+                "max_reach_m",
+            )
+
+        def positive(path: tuple[str | int, ...], dimension: Dimension, *, zero: bool = False) -> Expr:
+            node: Any = raw
+            for key in path[1:]:
+                node = node[key]
+            expr = self.expr(node, path)
+            value = self.quantity(expr, scope, path, dimension).value
+            if not (value > 0.0 or (zero and value == 0.0)):
+                rule = "at least 0" if zero else "above 0"
+                raise self.fail(path, f"{_where(path)} must be {rule}")
+            return expr
+
+        cut, fill = raw["cut"], raw["fill"]
+        ditch = None
+        if "ditch" in cut:
+            base = ("daylight", "cut", "ditch")
+            ditch = DitchDef(
+                width=positive((*base, "width"), LENGTH, zero=True),
+                depth=positive((*base, "depth"), LENGTH),
+                slope_in=positive((*base, "slope_in"), DIMENSIONLESS),
+                slope_out=positive((*base, "slope_out"), DIMENSIONLESS),
+            )
+        berm_width = None
+        if "berm_width" in fill:
+            berm_width = positive(("daylight", "fill", "berm_width"), LENGTH, zero=True)
+        topsoil = None
+        if "topsoil_depth" in raw:
+            topsoil = positive(("daylight", "topsoil_depth"), LENGTH, zero=True)
+        berm_every = fill.get("berm_every_m")
+        return DaylightDef(
+            start_code=start,
+            max_reach_m=reach,
+            sample_spacing_m=spacing,
+            cut_slope=positive(("daylight", "cut", "slope"), DIMENSIONLESS),
+            ditch=ditch,
+            fill_slope=positive(("daylight", "fill", "slope"), DIMENSIONLESS),
+            berm_every_m=None if berm_every is None else float(berm_every),
+            berm_width=berm_width,
+            topsoil_depth=topsoil,
+        )
+
+
+def _where(path: Sequence[str | int]) -> str:
+    return "/".join(str(segment) for segment in path)
+
+
+def _cycle_sentence(cycle: Sequence[str]) -> str:
+    return "the parameters form a cycle: " + " -> ".join([*cycle, cycle[0]])
+
+
+def _topological(uses: Mapping[str, Sequence[str]], fail) -> tuple[str, ...]:
+    """Depth-first order of `uses` (name -> the names it uses), in the order of the names; `fail(cycle)`
+    builds the exception for a cycle."""
+    state: dict[str, int] = {}
+    order: list[str] = []
+    for root in uses:
+        if state.get(root) == 2:
+            continue
+        stack: list[tuple[str, int]] = [(root, 0)]
+        path: list[str] = [root]
+        state[root] = 1
+        while stack:
+            name, index = stack[-1]
+            used = uses[name]
+            if index < len(used):
+                stack[-1] = (name, index + 1)
+                other = used[index]
+                if state.get(other) == 1:
+                    raise fail(path[path.index(other) :])
+                if state.get(other) != 2:
+                    state[other] = 1
+                    stack.append((other, 0))
+                    path.append(other)
+                continue
+            state[name] = 2
+            order.append(name)
+            stack.pop()
+            path.pop()
+    return tuple(order)
+
+
+# --- resolving the numbers --------------------------------------------------------------------------------
+
+
+def resolve(section: Section, overrides: Mapping[str, str] | None = None) -> SectionValues:
+    """The section's numbers, with `overrides` (parameter name -> expression text) in place of its own
+    expressions. Raises `SectionError` with its sentence for an unknown parameter, a cycle, a unit error, an
+    override of another dimension, or a value the section refuses."""
+    exprs = dict(section.parameters)
+    defaults = _scope(section, exprs, section.order)
+    for name, text in (overrides or {}).items():
+        if name not in exprs:
+            raise SectionError(f"'{section.name}' has no parameter '{name}' to override")
+        try:
+            exprs[name] = compile_expr(text)
+        except ExpressionError as error:
+            raise SectionError(f"the override of '{name}': {error.message}") from None
+    if overrides:
+        uses = {name: sorted(expr.names) for name, expr in exprs.items()}
+        for name, used in uses.items():
+            unknown = [other for other in used if other not in exprs]
+            if unknown:
+                raise SectionError(f"the override of '{name}' names '{unknown[0]}', which is not a parameter")
+
+        def cycle(path: Sequence[str]) -> SectionError:
+            return SectionError(_cycle_sentence(path))
+
+        order = _topological(uses, cycle)
+        scope = _scope(section, exprs, order, {name: defaults[name] for name in overrides})
+    else:
+        scope = defaults
+    return _numbers(section, scope)
+
+
+def _scope(
+    section: Section,
+    exprs: Mapping[str, Expr],
+    order: Sequence[str],
+    replaced: Mapping[str, Quantity] | None = None,
+) -> dict[str, Quantity]:
+    """The parameters' values in `order`. An override (`replaced` holds the value it replaces) must keep its
+    parameter's dimension; it is checked before any parameter that uses it."""
+    scope: dict[str, Quantity] = {}
+    for name in order:
+        try:
+            scope[name] = exprs[name].evaluate(scope)
+        except ExpressionError as error:
+            raise SectionError(f"parameter '{name}' of '{section.name}': {error.message}") from None
+        if replaced and name in replaced and scope[name].dimension != replaced[name].dimension:
+            raise SectionError(
+                f"the override of '{name}' is {_dimension_name(scope[name].dimension)}, but the parameter "
+                f"is {_dimension_name(replaced[name].dimension)} (a unit error)"
+            )
+    return scope
+
+
+def _value(
+    section: Section, expr: Expr, scope: Mapping[str, Quantity], what: str, dimension: Dimension
+) -> float:
+    try:
+        value = expr.evaluate(scope)
+    except ExpressionError as error:
+        raise SectionError(f"{what} of '{section.name}': {error.message}") from None
+    if value.dimension != dimension:
+        raise SectionError(
+            f"{what} of '{section.name}' is {_dimension_name(value.dimension)}, not "
+            f"{_dimension_name(dimension)} (a unit error)"
+        )
+    if not math.isfinite(value.value):
+        raise SectionError(f"{what} of '{section.name}' is not finite")
+    return value.value
+
+
+def _numbers(section: Section, scope: Mapping[str, Quantity]) -> SectionValues:
+    components = []
+    for component in section.components:
+        dx = tuple(
+            _value(section, p.dx, scope, f"dx of point {j} of '{component.id}'", LENGTH)
+            for j, p in enumerate(component.points)
+        )
+        dy = tuple(
+            _value(section, p.dy, scope, f"dy of point {j} of '{component.id}'", LENGTH)
+            for j, p in enumerate(component.points)
+        )
+        components.append(ComponentValues(dx, dy))
+    daylight = None
+    rule = section.daylight
+    if rule is not None:
+
+        def positive(expr: Expr, what: str, dimension: Dimension, *, zero: bool = False) -> float:
+            value = _value(section, expr, scope, what, dimension)
+            if not (value > 0.0 or (zero and value == 0.0)):
+                raise SectionError(
+                    f"{what} of '{section.name}' must be {'at least 0' if zero else 'above 0'}"
+                )
+            return value
+
+        ditch = None
+        if rule.ditch is not None:
+            ditch = DitchValues(
+                width=positive(rule.ditch.width, "the ditch width", LENGTH, zero=True),
+                depth=positive(rule.ditch.depth, "the ditch depth", LENGTH),
+                slope_in=positive(rule.ditch.slope_in, "the ditch's inner slope", DIMENSIONLESS),
+                slope_out=positive(rule.ditch.slope_out, "the ditch's outer slope", DIMENSIONLESS),
+            )
+        daylight = DaylightValues(
+            start_code=rule.start_code,
+            max_reach_m=rule.max_reach_m,
+            sample_spacing_m=rule.sample_spacing_m,
+            cut_slope=positive(rule.cut_slope, "the cut slope", DIMENSIONLESS),
+            ditch=ditch,
+            fill_slope=positive(rule.fill_slope, "the fill slope", DIMENSIONLESS),
+            berm_every_m=rule.berm_every_m,
+            berm_width=0.0
+            if rule.berm_width is None
+            else positive(rule.berm_width, "the berm width", LENGTH, zero=True),
+            topsoil_depth=0.0
+            if rule.topsoil_depth is None
+            else positive(rule.topsoil_depth, "the topsoil depth", LENGTH, zero=True),
+        )
+    return SectionValues(
+        parameters={name: scope[name].value for name in section.order},
+        components=tuple(components),
+        daylight=daylight,
+    )
+
+
+def check_transition(previous: Section, section: Section) -> None:
+    """Refuses a transition between two sections whose components do not correspond: a component that only
+    one of them holds, or one whose side, plane, target, attach, points or links differ (ADR 0018 §5). The
+    sentence names the component; the user inserts an explicit region instead."""
+    before = {c.id: c for c in previous.components}
+    after = {c.id: c for c in section.components}
+    for name in [*before, *after]:
+        if name not in before or name not in after:
+            holder, other = (section, previous) if name in after else (previous, section)
+            raise SectionError(
+                f"component '{name}' exists in '{holder.name}' but not in '{other.name}', so the two cannot "
+                "blend over a transition: insert a region of its own instead"
+            )
+        a, b = before[name], after[name]
+        shape_a = (
+            a.side,
+            a.plane,
+            a.target,
+            a.attach,
+            len(a.points),
+            [(k.start, k.end, k.code) for k in a.links],
+        )
+        shape_b = (
+            b.side,
+            b.plane,
+            b.target,
+            b.attach,
+            len(b.points),
+            [(k.start, k.end, k.code) for k in b.links],
+        )
+        if shape_a != shape_b:
+            raise SectionError(
+                f"component '{name}' is built differently in '{previous.name}' and '{section.name}', so they "
+                "cannot blend over a transition: insert a region of its own instead"
+            )
+    if (previous.daylight is None) != (section.daylight is None):
+        raise SectionError(
+            f"only one of '{previous.name}' and '{section.name}' has a daylight, so they cannot blend over a "
+            "transition: insert a region of its own instead"
+        )
+    if previous.daylight is not None and section.daylight is not None:
+        a_rule, b_rule = previous.daylight, section.daylight
+        if (
+            a_rule.start_code != b_rule.start_code
+            or (a_rule.ditch is None) != (b_rule.ditch is None)
+            or (a_rule.berm_every_m is None) != (b_rule.berm_every_m is None)
+        ):
+            raise SectionError(
+                f"the daylights of '{previous.name}' and '{section.name}' are built differently, so the two "
+                "cannot blend over a transition: insert a region of its own instead"
+            )
+
+
+def blend(previous: SectionValues, values: SectionValues, t: float) -> SectionValues:
+    """The numbers a fraction `t` of the way from `previous` to `values`: each varies linearly (ADR 0018
+    §5). A parameter only one of them holds keeps its own value. They must correspond (`check_transition`)."""
+    if t <= 0.0:
+        return previous
+    if t >= 1.0:
+        return values
+
+    def mix(a: float, b: float) -> float:
+        return (1.0 - t) * a + t * b
+
+    parameters = dict(values.parameters)
+    for name, value in previous.parameters.items():
+        if name in parameters:
+            parameters[name] = mix(value, parameters[name])
+        else:
+            parameters[name] = value
+    components = tuple(
+        ComponentValues(
+            tuple(mix(a, b) for a, b in zip(ca.dx, cb.dx, strict=True)),
+            tuple(mix(a, b) for a, b in zip(ca.dy, cb.dy, strict=True)),
+        )
+        for ca, cb in zip(previous.components, values.components, strict=True)
+    )
+    daylight = values.daylight
+    if previous.daylight is not None and values.daylight is not None:
+        a, b = previous.daylight, values.daylight
+        ditch = None
+        if a.ditch is not None and b.ditch is not None:
+            ditch = DitchValues(
+                mix(a.ditch.width, b.ditch.width),
+                mix(a.ditch.depth, b.ditch.depth),
+                mix(a.ditch.slope_in, b.ditch.slope_in),
+                mix(a.ditch.slope_out, b.ditch.slope_out),
+            )
+        berm_every = None
+        if a.berm_every_m is not None and b.berm_every_m is not None:
+            berm_every = mix(a.berm_every_m, b.berm_every_m)
+        daylight = DaylightValues(
+            start_code=b.start_code,
+            max_reach_m=max(a.max_reach_m, b.max_reach_m),
+            sample_spacing_m=min(a.sample_spacing_m, b.sample_spacing_m),
+            cut_slope=mix(a.cut_slope, b.cut_slope),
+            ditch=ditch,
+            fill_slope=mix(a.fill_slope, b.fill_slope),
+            berm_every_m=berm_every,
+            berm_width=mix(a.berm_width, b.berm_width),
+            topsoil_depth=mix(a.topsoil_depth, b.topsoil_depth),
+        )
+    return SectionValues(parameters=parameters, components=components, daylight=daylight)

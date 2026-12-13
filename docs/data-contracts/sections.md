@@ -1,0 +1,195 @@
+# Sections, corridors and corridor volumes (T-179)
+
+What a section file says, how a section is evaluated at a station, how the corridor sweep places its sections,
+and how its surfaces and volumes are formed. The code is `coypu_design/sections/` (pure: numpy and the kernel,
+no I/O, no protocol). The server reads the schema and the built-in files with `importlib.resources` and passes
+their text in. Stations are absolute metres (`coordinate-conventions.md`).
+
+## The file: `section/1`
+
+A section is a definition file (`definition-language.md`), loaded through `coypu_params` with its caps. A file
+the loader refuses raises `DefinitionError` with a line and a column. The schema is
+`coypu_design/sections/section_1.schema.json`.
+
+- `schema: coypu/section/1`, `name` (an identifier), `mode` (`heavy_rail`, `light_rail_tram`, `trolleybus`,
+  `road_service`), optional `title` and `note`.
+- `parameters`: name to expression, with units (`0.8 m`, `4 %`, `1:1.5`, `formation_depth + 0.2 m`). Up to 200.
+  An expression may use the parameters before or after it; a cycle is refused, naming it.
+- `components`, in order. Each has:
+  - `id`;
+  - `side`: `left`, `right`, or `both`, mirrored;
+  - `attach`: `axis`, or the code of a point that an earlier component holds on the same side;
+  - `plane`: `track` or `level`;
+  - optional `target: <role>`, which needs `attach: axis`;
+  - `points`: `dx` and `dy` as length expressions, each with an optional `code`;
+  - `links`: `from` and `to` as `attach` or a point index, each with a `code`.
+- `daylight` (optional): `from` (the code of the start points), `max_reach_m` (from the axis),
+  `sample_spacing_m` (default 0.5), optional `topsoil_depth`, then:
+  - `cut`: a `slope`, with an optional `ditch` (`width`, `depth`, `slope_in`, `slope_out`);
+  - `fill`: a `slope`, with optional `berm_every_m` and `berm_width`.
+
+  A slope is a gradient: `1:1.5` rises 1 m in 1.5 m.
+
+The loader refuses, each with a sentence and a position:
+
+- a unit error: a length where a ratio is needed, or the reverse;
+- an unknown parameter;
+- a cycle;
+- an attach to a code that no earlier component holds;
+- a link index out of range;
+- a `from` code no component holds;
+- more samples per side than 10 000.
+
+A section's key is the SHA-256 of its text.
+
+**Built-in sections** (`catalogue/*.yaml`) are synthetic examples:
+
+- `heavy_rail_ballasted_single`;
+- `heavy_rail_ballasted_double`, whose second track follows the role `other_track`;
+- `tram_embedded`;
+- `tram_grass`;
+- `trolleybus_road`.
+
+Each file says it is an example. Its numbers are round values, not taken from any standard.
+
+## Regions
+
+A design's regions are `(station_from, station_to, section, bindings, parameter_overrides, transition_m)`, in
+station order, not overlapping, and on the alignment.
+
+- **Bindings** map each target role to an alignment id. A derived track (T-178) is an ordinary alignment and is
+  bound by its id. An unbound role is refused.
+- **Overrides** replace a parameter's expression. They keep its dimension.
+- **Transitions.** A region with `transition_m > 0` starts where the region before it ends. Over its first
+  `transition_m`, every number of the two sections varies linearly: the parameters, the point offsets, and the
+  daylight values. The two sections must hold the same components, built the same way, with the same bindings.
+  A component in only one of them is refused, naming it. Insert a region of its own instead (ADR 0018 §5).
+
+## A section at a station (`section_at`)
+
+The plane is Phase 1's (`earthworks.md`). A point is `(offset, height)`. The offset is horizontal along
+`(-sin θ, cos θ)`, positive to the left of travel. The height is absolute.
+
+- **Cant** comes from `lrs.frames` only. Its frame gives the track-plane centre, whose height depends on the
+  rotation pivot, and its roll.
+  - A `track` point on the axis is `centre + R(roll) · (side · dx, dy)`.
+  - A `level` point on the axis is `(0, elevation) + (side · dx, dy)`.
+  - An attached point is placed relative to its attach point. It is rotated by the attach point's frame roll
+    only when its own plane is `track`.
+  - With `LOW_RAIL`, the low rail head stays on the profile. With `CENTERLINE`, the track-plane centre does.
+- **Targets.** A component with `target: role` is placed on the bound alignment, where the section line crosses
+  it. That crossing is solved on the target's own stations, by Newton's method from its nearest point, and is
+  never read at this station number. The component uses the target's own level, roll and pivot.
+  - A line that does not cross the target within its stations leaves that target's components out.
+  - It sets flag 16.
+- **Keys.** Every point and link carries a key such as `ballast.L.2`, `daylight.R.0`, or
+  `axis.alignment.track`, so the sweep can join the same point across sections.
+- **Earthworks** generalise Phase 1.
+  - **Ground samples.** The ground is sampled at Phase 1's offsets (multiples of `sample_spacing_m` up to
+    `max_reach_m`, and the reach), plus every break of the datum and of the two daylight rules. It is linear in
+    between.
+  - **The datum** is the upper envelope of the `formation` links between the outermost left and right
+    `from` points.
+  - **The daylight.** Each side is classed cut or fill by the ground at its start point. It is walked outward
+    on its rule (ditch then cut slope, or fill slope with berms) to the first sample where the rule meets the
+    ground. The crossing is interpolated.
+  - **Areas.** Cut and fill are integrated between the two daylights and split at every zero crossing. The
+    topsoil strip is `topsoil_depth` times the width integrated.
+  - **Flags** are Phase 1's:
+    - 1: no ground under the axis;
+    - 2: a side open within the reach, with its areas computed to the reach;
+    - 4: partial ground.
+  - **Daylight links** are added after the components', coded `ditch`, `slope` or `berm`.
+
+A file reproducing Phase 1's default template gives Phase 1's areas, flags and volumes. On Kralupy at 10 m they
+agree within 1e-6 relative.
+
+## The sweep
+
+- **Stations.** Every round *displayed* chainage of `spacing_m` (default 1 m), from the design's chainage
+  breaks (ADR 0015 §5); without breaks, Phase 1's `station_grid`, bit for bit. Every key station is added:
+  - the horizontal element boundaries;
+  - the vertical key stations;
+  - the cant key stations;
+  - the region boundaries and transition ends.
+
+  A round station within 1e-6 m of a key station is that key station. At a boundary between regions, each
+  region has its own section.
+- **Explicit stations.** `stations=` evaluates exactly those.
+- **Limits.** At most 200 000 sections; the spacing is at least 0.1 m.
+- **Jobs.** The sweep checks a `CancelToken` before each chunk of 512 sections, and reports `progress(done,
+  total)` after each chunk. A cancelled sweep raises `Cancelled` and returns nothing. On Kralupy, the double
+  section at 1 m (18 280 sections) builds in about 7 s, and stops within about 0.2 s of a cancel.
+- **Span rebuilds** (ADR 0013 §7). After an edit with changed span `[s0', s1']` and change in length `Δ`, a
+  station outside the span reuses the previous corridor's section from the same station (before the span) or
+  from `station − Δ` (after it). The reused section must have the same region content and transition fraction,
+  and the same frames (the section line, the alignment's frame, and each target's crossing and frame). A target
+  that changed on its own is therefore rebuilt. The result counts the sections it computed. With the downstream
+  km kept (ADR 0015 §6), only the span is rebuilt.
+
+## Surfaces
+
+Between consecutive sections of one region, each link both hold under the same key becomes a quad of two
+triangles.
+
+- `top` takes the `top` links and every daylight link. Any other code takes its own links.
+- **Chunks** run every 250 m from the first section, and keep their index even when empty.
+- **Vertices** are float64, in domain axes, relative to the chunk's tile origin (the rounded axis point of its
+  middle section).
+- **Triangles** are counter-clockwise seen from their normal, and point up where they are not vertical.
+
+The server maps vertices to Godot axes and float32, as it does for `alignment.track_mesh`.
+
+## Volumes
+
+Cut, fill and topsoil are computed by average end area between consecutive sections of one region, per region
+and in total.
+
+- An abrupt change of section counts each side with its own area.
+- A pair with a no-ground section (flag 1) is never used.
+- The runs of no-ground sections are reported as `no_ground_spans`.
+
+## Storage
+
+- **Regions** live in the design row's `data` (ADR 0014 §5), as `"section_regions"`: a list of
+  `{station_from, station_to, section, bindings, overrides, transition_m}`, in station order. `section` is the
+  SHA-256 of the section file's text, in lower-case hex. A design without sections has no such member, so its
+  row is byte for byte the row it was before T-179.
+- **Section texts** live in ADR 0014's `definition` table (schema 2, so no migration): one row per text, keyed
+  by its SHA-256, of kind `section`, with the file's `name` and media type `application/yaml`. A text is added
+  the first time a design uses it. It stays when the file it came from changes or is deleted, so a project
+  always sweeps the exact text its regions name. A file holds at most 1024 definitions of at most 1 MiB each,
+  and a row whose text does not match its SHA-256 is refused on open.
+- **Edits.** `section.assign` writes the design row and any new definition row in one command, so an undo
+  takes both back. A design edit moves the region boundaries at or past the old end of its changed span by
+  `Δ`, with the ground beyond (ADR 0015 §6), keeps those before or inside it, and keeps every boundary on the
+  alignment; a region left with no length is dropped.
+
+## On the wire
+
+- `section.list` lists the built-in sections (package data, read with `importlib.resources`), the user's own
+  (the `*.yaml` files of the `sections` folder in the per-user config folder, at most 256, each at most
+  1 MiB), and the sections only the project holds. Each entry gives `name`, `source` (`builtin`, `user` or
+  `project`), `section_ref` (the SHA-256), `title`, `mode`, `roles`, `parameters`, and `error`
+  (`source:line:column: message`) for a file that cannot be loaded.
+- `section.assign {design_id, regions}` replaces a design's regions. Every region is checked as the sweep
+  would check it; a refusal changes nothing.
+- `corridor.build {design_id, station_from?, station_to?, spacing_m = 1}` is a job (T-163): it runs in a worker
+  thread under the job's token, reports `job.progress` in the phase `sections`, and keeps nothing when it is
+  cancelled. It changes no document state: the corridor is a result, kept by design id with the inputs it was
+  built from, and its reply carries the document `revision` it was built at. A build with the same request and
+  terrain reuses the previous build's sections as the span rebuild above does, from the changed spans of the
+  design edits since.
+- `corridor.section {design_id, station}` evaluates one section now, on the current design and terrain.
+  Offsets are across the line, left positive, and heights are absolute; a missing ground height is null.
+- `corridor.surface_mesh {design_id, code, chunk_index?}` serves the chunks of one surface like
+  `alignment.track_mesh`: blobs `vertices_<i>`, `normals_<i>` and `uvs_<i>` (float32, tile-local, Godot axes
+  `x = E, y = H, z = −N`) and `indices_<i>` (int32, clockwise seen from the normal side, as Godot culls).
+- `corridor.volumes {design_id}` gives the volumes per region and in total.
+- **Staleness** (ADR 0013 §5). `corridor.surface_mesh` and `corridor.volumes` say `stale: true` when the
+  design, its regions, a bound alignment or the terrain changed since the build. An undo back to the inputs
+  the corridor was built from makes it current again. A read of a design with no build is refused with
+  `E_NOT_FOUND`.
+- **The ground profile** (contract 7). `alignment.ground_profile` of a design with sections and a current
+  corridor that covers the profile's stations takes its cut and fill from the corridor, and says
+  `basis: "corridor"` (`earthworks.md`).

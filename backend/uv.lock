@@ -271,12 +271,14 @@ version = "0.1.0"
 source = { editable = "packages/design" }
 dependencies = [
     { name = "coypu-kernel" },
+    { name = "coypu-params" },
     { name = "numpy" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "coypu-kernel", editable = "packages/kernel" },
+    { name = "coypu-params", editable = "packages/params" },
     { name = "numpy", specifier = ">=2.2" },
 ]
 

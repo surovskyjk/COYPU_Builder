@@ -1,0 +1,77 @@
+# A synthetic example section shipped with COYPU Builder. Its dimensions are round, plausible textbook values
+# chosen for the example; they are not taken from any standard, rule book or operator. Set the parameters to
+# the rules that apply to your project before you rely on the volumes.
+schema: coypu/section/1
+name: trolleybus_road
+title: Trolleybus road, two lanes
+mode: trolleybus
+note: >-
+  Example only. A two-lane road with a crossfall falling outward from the axis, paved shoulders, a verge down
+  to the formation edge, and a daylight with a ditch in cut. Roads have crossfall instead of cant, so every
+  component is level. Every dimension is a round example value.
+parameters:
+  lane_width: 3.5 m
+  lane_crossfall: 2.5 %
+  shoulder_width: 0.5 m
+  shoulder_crossfall: 4 %
+  pavement_depth: 0.5 m
+  formation_half_width: 4.5 m
+  formation_crossfall: 2.5 %
+  shoulder_drop: lane_width * lane_crossfall + shoulder_width * shoulder_crossfall
+  formation_edge_depth: pavement_depth + formation_half_width * formation_crossfall
+components:
+  - id: carriageway
+    side: both
+    plane: level
+    points:
+      - dx: 0 m
+        dy: 0 m
+      - code: carriageway_edge
+        dx: lane_width
+        dy: -lane_width * lane_crossfall
+    links:
+      - {from: 0, to: 1, code: top}
+  - id: shoulder
+    side: both
+    attach: carriageway_edge
+    plane: level
+    points:
+      - code: shoulder_edge
+        dx: shoulder_width
+        dy: -shoulder_width * shoulder_crossfall
+    links:
+      - {from: attach, to: 0, code: top}
+  - id: verge
+    side: both
+    attach: shoulder_edge
+    plane: level
+    points:
+      - code: verge_edge
+        dx: formation_half_width - lane_width - shoulder_width
+        dy: shoulder_drop - formation_edge_depth
+    links:
+      - {from: attach, to: 0, code: top}
+  - id: formation
+    side: both
+    plane: level
+    points:
+      - dx: 0 m
+        dy: -pavement_depth
+      - code: formation_edge
+        dx: formation_half_width
+        dy: -formation_edge_depth
+    links:
+      - {from: 0, to: 1, code: formation}
+daylight:
+  from: formation_edge
+  max_reach_m: 30
+  sample_spacing_m: 0.5
+  cut:
+    slope: "1:2"
+    ditch:
+      width: 0.5 m
+      depth: 0.6 m
+      slope_in: "1:1.5"
+      slope_out: "1:1.5"
+  fill:
+    slope: "1:2"

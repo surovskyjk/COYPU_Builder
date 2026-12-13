@@ -42,7 +42,7 @@ from coypu_design.alignment.parallel import (
 )
 from coypu_document import coypub, design_codec
 from coypu_document.coypub import StoredDesign
-from coypu_document.design_codec import design_key
+from coypu_document.design_codec import RegionRecord, design_key
 from coypu_document.design_tables import DesignRow, status_after_edit
 from coypu_document.recorder import ENTITY
 from coypu_kernel.modes import Mode
@@ -245,6 +245,37 @@ def span_change(design_id: str, result: EditResult) -> SpanChange:
     return SpanChange(design_id, before, after, float(span.delta))
 
 
+REGION_TOL_M = 1e-6  # a region boundary this close to the end of a span is at it (the sweep's tolerance)
+
+
+def follow_regions(
+    regions: tuple[RegionRecord, ...], change: SpanChange, start: float, end: float
+) -> tuple[RegionRecord, ...]:
+    """A design's section regions after an edit (T-179): a boundary at or past the old end of the changed span
+    moves with the ground beyond it, by Δ (ADR 0015 §6); one before or inside the span stays. Each boundary is
+    then kept on the alignment `[start, end]`, and a region left with no length is dropped."""
+    if not regions:
+        return regions
+    s1, delta = change.before[1], change.delta
+
+    def moved(station: float) -> float:
+        shifted = station + delta if station >= s1 - REGION_TOL_M else station
+        return min(max(shifted, start), end)
+
+    kept = []
+    for region in regions:
+        lo, hi = moved(region.station_from), moved(region.station_to)
+        if hi - lo > REGION_TOL_M:
+            kept.append(replace(region, station_from=lo, station_to=hi))
+    return tuple(kept)
+
+
+def regions_after(entry: DesignEntry, result: EditResult, evaluation: Evaluation) -> tuple[RegionRecord, ...]:
+    alignment = evaluation.alignment
+    change = span_change(entry.row.id, result)
+    return follow_regions(entry.section_regions, change, alignment.station_start, alignment.station_end)
+
+
 def warnings_of(evaluation: Evaluation) -> tuple[wire.IssueDTO, ...]:
     return tuple(issue_dto(item) for item in evaluation.warnings)
 
@@ -297,6 +328,7 @@ def _store(project: ProjectState, row: DesignRow, stored: StoredDesign) -> str:
         status=stored.status,
         key=design_key(stored.design),
         derived=stored.derived,
+        section_regions=stored.section_regions,
     )
     project.decoded_designs[row.id] = entry
     return entry.key
@@ -446,8 +478,11 @@ def _design_edit(session: Session, project: ProjectState, req: wire.DesignEditPa
     status = status_after_edit(entry.status) or entry.status  # D51: one rule decides it (T-167)
     evaluation = replace(result.evaluation, design=design)
     followers = regenerated(project, entry, evaluation)
+    regions = regions_after(entry, result, evaluation)
     row = replace(
-        entry.row, data=design_codec.data_text(design, entry.derivation, entry.derived), status=status
+        entry.row,
+        data=design_codec.data_text(design, entry.derivation, entry.derived, regions),
+        status=status,
     )
     stored = StoredDesign(
         design,
@@ -457,6 +492,7 @@ def _design_edit(session: Session, project: ProjectState, req: wire.DesignEditPa
         entry.lineage,
         status,
         entry.derived,
+        regions,
     )
     project.evaluations.put(req.design_id, _store(project, row, stored), evaluation)
     keys = {(ENTITY, req.design_id), *store_updates(project, followers)}
@@ -625,10 +661,21 @@ def _store_derived(
     derived: DerivedTrack | None,
     status: str,
     evaluation: Evaluation | None = None,
+    regions: tuple[RegionRecord, ...] | None = None,
 ) -> None:
-    row = replace(entry.row, data=design_codec.data_text(design, entry.derivation, derived), status=status)
+    regions = entry.section_regions if regions is None else regions
+    row = replace(
+        entry.row, data=design_codec.data_text(design, entry.derivation, derived, regions), status=status
+    )
     stored = StoredDesign(
-        design, entry.source_alignment_id, entry.derivation, entry.variant_id, entry.lineage, status, derived
+        design,
+        entry.source_alignment_id,
+        entry.derivation,
+        entry.variant_id,
+        entry.lineage,
+        status,
+        derived,
+        regions,
     )
     key = _store(project, row, stored)
     if evaluation is not None:
@@ -639,7 +686,10 @@ def store_updates(project: ProjectState, updates: list[DerivedUpdate]) -> set[tu
     """Store each rebuilt derived track, with its evaluation cached; the row groups they touched."""
     for update in updates:
         result = update.result
-        _store_derived(project, update.entry, result.design, update.derived, update.status, result.evaluation)
+        regions = regions_after(update.entry, result, result.evaluation)
+        _store_derived(
+            project, update.entry, result.design, update.derived, update.status, result.evaluation, regions
+        )
     return {(ENTITY, update.entry.row.id) for update in updates}
 
 

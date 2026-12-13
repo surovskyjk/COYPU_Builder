@@ -9,7 +9,8 @@ A command names the row groups it touches, as keys. A group is one of:
   and flags;
 - `("source_objects", id)`: a source's object rows;
 - `("source_files", id)`: a source's file rows, whose bytes are in `file_body` by their digest;
-- `("project", "")`: the project's coordinate system and base point.
+- `("project", "")`: the project's coordinate system and base point;
+- `("definition", sha256)`: one definition file's row (T-179: a section a design uses).
 
 Before a commit the recorder reads each group's rows from the working copy, which still holds the state
 before the command, and serialises the group from the in-memory document, which the command has changed. A
@@ -44,6 +45,7 @@ PROJECT = "project"
 PROJECT_KEY = ""
 VARIANT = "variant"
 STAGE = "stage"
+DEFINITION = "definition"
 BLOB_TABLE = "blob"
 ENTITY_EXTRA_COLUMNS: tuple[str, ...] = tuple(column.split()[0] for column in migrations.ENTITY_COLUMNS)
 """The entity columns the document does not model (ADR 0014 §4), by name."""
@@ -89,6 +91,8 @@ def _scope(key: RowKey) -> tuple[str, str, tuple[object, ...]] | None:
         return "variant", "id = ?", (identity,)
     if group == STAGE:
         return "stage", "id = ?", (identity,)
+    if group == DEFINITION:
+        return "definition", "sha256 = ?", (identity,)
     raise ValueError(f"no row group '{group}'")
 
 
@@ -144,6 +148,9 @@ def key_images(document: ProjectDocument, key: RowKey) -> tuple[RowImage, ...]:
         return tuple(image for image in coypub.variant_images(document) if image[2][0] == identity)
     if group == STAGE:
         return tuple(image for image in coypub.stage_images(document.stages) if image[2][0] == identity)
+    if group == DEFINITION:
+        record = document.definitions.get(identity)
+        return () if record is None else (coypub.definition_image(record),)
     raise ValueError(f"no row group '{group}'")
 
 
@@ -192,6 +199,7 @@ def _in_document_order(document: ProjectDocument, keys: Iterable[RowKey]) -> lis
     rank: dict[RowKey, int] = {}
     held = (
         *((VARIANT, variant.id) for variant in document.variants),
+        *((DEFINITION, sha256) for sha256 in document.definitions),
         *((SOURCE, source_id) for source_id in document.sources),
         *((ENTITY, identity) for identity in document.alignments),
         *((ENTITY, identity) for identity in document.trainsets),

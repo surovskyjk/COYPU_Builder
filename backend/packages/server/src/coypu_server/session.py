@@ -16,8 +16,8 @@ from typing import TYPE_CHECKING, Any
 from coypu_design.alignment.alignment_design import AlignmentDesign
 from coypu_design.alignment.parallel import DerivedTrack
 from coypu_document import coypub, migrations
-from coypu_document.coypub import StageRecord, StoredReading, VariantRecord
-from coypu_document.design_codec import design_key
+from coypu_document.coypub import DefinitionRecord, StageRecord, StoredReading, VariantRecord
+from coypu_document.design_codec import RegionRecord, design_key
 from coypu_document.design_tables import DesignRow
 from coypu_document.lock import HeldLock, LockHolder
 from coypu_document.store import ProjectStore, StoredFile
@@ -71,7 +71,8 @@ class DesignEntry:
     row's `data`, and its source alignment from the row's `provenance`. `key` is the design's
     content key (`design_key`), computed from the decoded row: its evaluation is cached under it
     (`design_cache`), and a run attached to the design records it. `derived` is the record of a derived
-    parallel track (T-178): its reference's lineage, its side and its spacing rule."""
+    parallel track (T-178): its reference's lineage, its side and its spacing rule. `section_regions` are
+    the sections assigned to it (T-179), each naming its section by the SHA-256 of a `definition` row."""
 
     row: DesignRow
     design: AlignmentDesign
@@ -80,6 +81,7 @@ class DesignEntry:
     status: str
     key: str
     derived: DerivedTrack | None = None
+    section_regions: tuple[RegionRecord, ...] = ()
 
     @property
     def variant_id(self) -> str:
@@ -297,6 +299,11 @@ class ProjectState:
     # The design rows (entity rows with a variant, T-167) and the construction stages, in memory (D52, D53).
     design: dict[str, DesignRow] = field(default_factory=dict)
     stages: tuple[StageRecord, ...] = ()
+    # The definition files the designs use (T-179: sections), by the SHA-256 of their text.
+    definitions: dict[str, DefinitionRecord] = field(default_factory=dict)
+    # The corridors `corridor.build` built, by design id: a result, never saved (ADR 0013 §8). Each
+    # holds the content key it was built from, so a read after an edit reports it stale.
+    corridors: dict[str, Any] = field(default_factory=dict, repr=False)
     # The variant the session edits in: a session state, never saved. None is the preferred variant (T-167).
     active_variant: str | None = None
     revision: int = 0  # the document revision: every commit, undo and redo counts one (ADR 0013 §5)
@@ -367,6 +374,7 @@ class ProjectState:
                 status=stored.status,
                 key=design_key(stored.design),
                 derived=stored.derived,
+                section_regions=stored.section_regions,
             )
         self.decoded_designs[design_id] = entry
         return entry

@@ -36,7 +36,12 @@ from coypu_design.earthworks import (
     ground_profile,
     section_line,
     station_grid,
+    with_corridor_areas,
 )
+from coypu_design.sections.evaluate import section_at
+from coypu_design.sections.schema import SectionError
+from coypu_design.sections.surfaces import chunk_count, surface_chunks, surface_codes
+from coypu_design.sections.sweep import MIN_SPACING_M, Corridor, Rebuild, sweep
 from coypu_document import cache as provider_cache
 from coypu_document import coypub, definitions, design_tables, migrations, props, recorder, variants
 from coypu_document import lock as project_lock
@@ -126,7 +131,14 @@ from coypu_io_mesh.terrain_tiles import (
 from coypu_io_mesh.track import TrackMeshLayout, bake_track_chunks, track_mesh_layout
 from coypu_kernel import __version__
 from coypu_kernel.cancel import Cancelled, CancelToken
-from coypu_kernel.crs import BasePoint, ProjectCRS, basis_to_godot, points_to_godot, quaternion_from_matrix
+from coypu_kernel.crs import (
+    BasePoint,
+    ProjectCRS,
+    basis_to_godot,
+    points_to_godot,
+    quaternion_from_matrix,
+    vector_to_godot,
+)
 from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.geometry.cant import RotationPivot
 from coypu_kernel.imagery import ImageryLayer, bounds_meet
@@ -198,7 +210,15 @@ from coypu_protocol.messages import (
     ContextTileResult,
     ContextTilesParams,
     ContextTilesResult,
+    CorridorBuildParams,
+    CorridorBuildResult,
     CorridorClipDTO,
+    CorridorMeshChunkInfo,
+    CorridorSectionParams,
+    CorridorSurfaceMeshParams,
+    CorridorSurfaceMeshResult,
+    CorridorVolumesParams,
+    CorridorVolumesResult,
     CoypuLineDTO,
     CrsSearchEntryDTO,
     CrsSearchParams,
@@ -325,6 +345,7 @@ from coypu_protocol.messages import (
     ViewCaptureResultParams,
 )
 from coypu_server import commands, design_commands, design_start, design_views, steps
+from coypu_server import sections as corridor_sections
 from coypu_server.basemap import (
     BASEMAP_MIN_PAGE_BYTES,
     BASEMAP_TILE_SLACK,
@@ -368,6 +389,7 @@ from coypu_server.session import (
     SourceWarning,
     TerrainCache,
     check_job,
+    current_job,
     job_cancelled,
     next_generation,
     report_progress,
@@ -1039,6 +1061,7 @@ def content_snapshot(session: Session) -> tuple | None:
         dict(project.runs),
         dict(project.trainsets),
         dict(project.design),
+        dict(project.definitions),
         project.stops,
         dict(project.sources),
         project.crs,
@@ -1167,6 +1190,7 @@ def _document_of(project: ProjectState, name: str) -> coypub.ProjectDocument:
         history_cursor=project.history_cursor,
         design=dict(project.design),
         stages=project.stages,
+        definitions=dict(project.definitions),
     )
 
 
@@ -1877,6 +1901,7 @@ async def handle_project_open(session: Session, params: dict[str, Any] | None) -
             variants=document.variants,
             design=dict(document.design),
             stages=document.stages,
+            definitions=dict(document.definitions),
             # the file's revision, and one more when the re-reads changed an editable project: it is then
             # unsaved
             # (T-156). A read-only session writes nothing, so it keeps the file's revision and is clean.
@@ -3536,6 +3561,180 @@ async def handle_alignment_track_mesh(session: Session, params: dict[str, Any] |
     return await _offload(session, work)
 
 
+# --- section.* / corridor.* (T-179, Part B) ---------------------------------------------------------------
+
+
+def handle_section_list(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """The built-in sections, the user's own and the project's own (contract 6). Read-only."""
+    return corridor_sections.section_list(_require_project(session)), {}
+
+
+def _bare_ground(stack: TerrainStack):
+    return lambda e, n: stack.heights_and_source(e, n, bare_ground=True)
+
+
+def _rebuild_of(previous: corridor_sections.CorridorBuild) -> Rebuild:
+    """What the next sweep may reuse of the previous build: the hull of the spans the edits since changed,
+    and their total change in length. With no span (an undo, a target or nothing changed), nothing moved
+    along the line, and the sweep keeps every section whose frames are unchanged."""
+    spans = previous.spans
+    if not spans:
+        first = previous.corridor.sections[0].station
+        return Rebuild(previous.corridor, changed=(first - 1.0, first - 1.0), delta=0.0)
+    lo = min(span.after[0] for span in spans)
+    hi = max(span.after[1] for span in spans)
+    return Rebuild(previous.corridor, changed=(lo, hi), delta=float(sum(span.delta for span in spans)))
+
+
+async def handle_corridor_build(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """A job (contract 4): the sweep runs in a worker thread under the job's token, and reports its progress.
+    A cancelled build raises `Cancelled` from the worker and keeps nothing: the corridor is stored only once
+    the sweep returns. A build with the previous one's request and terrain reuses its sections where their
+    frames and region content are unchanged (`sweep.Rebuild`)."""
+    project = _require_project(session)
+    req = _convert(params, CorridorBuildParams)
+    entry = design_commands.entry_of(project, req.design_id)
+    if not (math.isfinite(req.spacing_m) and req.spacing_m >= MIN_SPACING_M):
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS, f"spacing_m must be at least {MIN_SPACING_M:g} m, got {req.spacing_m}"
+        )
+    cache = await _ensure_terrain(session, project)
+    design = corridor_sections.corridor_design(project, entry, _bare_ground(cache.stack))
+    inputs = corridor_sections.inputs_of(project, entry, cache.revision)
+    request = (req.station_from, req.station_to, req.spacing_m)
+    previous = project.corridors.get(req.design_id)
+    rebuild = None
+    if previous is not None and previous.request == request and previous.terrain_revision == cache.revision:
+        rebuild = _rebuild_of(previous)  # the sweep keeps a section only on unchanged frames and content
+    revision = project.revision
+    job = current_job()
+    token = None if job is None else job.token
+
+    def work() -> Corridor:
+        return sweep(
+            design,
+            station_from=req.station_from,
+            station_to=req.station_to,
+            spacing_m=req.spacing_m,
+            token=token,
+            progress=lambda done, total: report_progress("sections", done, total),
+            rebuild=rebuild,
+            revision=revision,
+        )
+
+    try:
+        corridor = await _offload(session, work)
+    except SectionError as exc:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from None
+    check_job()
+    project.corridors[req.design_id] = corridor_sections.CorridorBuild(
+        corridor, inputs, cache.revision, request
+    )
+    result = CorridorBuildResult(
+        design_id=req.design_id,
+        revision=revision,
+        section_count=len(corridor.sections),
+        recomputed=corridor.recomputed,
+        station_start=float(corridor.sections[0].station),
+        station_end=float(corridor.sections[-1].station),
+        spacing_m=req.spacing_m,
+        codes=surface_codes(corridor.sections),
+        chunk_count=chunk_count(corridor.sections),
+        volumes=corridor_sections.volumes_dto(corridor.volumes),
+        terrain_revision=cache.revision,
+    )
+    return msgspec.to_builtins(result), {}
+
+
+async def handle_corridor_section(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """One cross-section, evaluated now on the current design and terrain (contract 5). Read-only."""
+    project = _require_project(session)
+    req = _convert(params, CorridorSectionParams)
+    entry = design_commands.entry_of(project, req.design_id)
+    if not math.isfinite(req.station):
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"station must be finite, got {req.station}")
+    cache = await _ensure_terrain(session, project)
+    design = corridor_sections.corridor_design(project, entry, _bare_ground(cache.stack))
+
+    def work() -> HandlerResult:
+        try:
+            section = section_at(design, req.station)
+        except SectionError as exc:
+            raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from None
+        reply = corridor_sections.section_dto(req.design_id, design, section, cache.revision)
+        return msgspec.to_builtins(reply), {}
+
+    return await _offload(session, work)
+
+
+async def handle_corridor_surface_mesh(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """The chunks of one surface of the built corridor, tile-local float32 in Godot axes, wound clockwise
+    as `alignment.track_mesh` is (contract 4). The triangulation runs in a worker thread."""
+    project = _require_project(session)
+    req = _convert(params, CorridorSurfaceMeshParams)
+    entry = design_commands.entry_of(project, req.design_id)
+    build = corridor_sections.built(project, req.design_id)
+    sections = build.corridor.sections
+    if req.code not in surface_codes(sections):
+        raise ProtocolError(ErrorCode.NOT_FOUND, f"the corridor has no surface '{req.code}'")
+    count = chunk_count(sections)
+    if req.chunk_index is not None and not 0 <= req.chunk_index < count:
+        raise ProtocolError(ErrorCode.NOT_FOUND, f"no chunk with chunk_index {req.chunk_index}")
+    base = project.base_point or BasePoint(0.0, 0.0, 0.0)
+    stale = corridor_sections.is_stale(project, entry, build)
+
+    def work() -> HandlerResult:
+        infos: list[CorridorMeshChunkInfo] = []
+        blobs: dict[str, np.ndarray] = {}
+        for chunk in surface_chunks(sections, req.code, chunk_index=req.chunk_index):
+            origin = points_to_godot(chunk.tile_origin[None, :], base, dtype=np.float64)[0]
+            infos.append(
+                CorridorMeshChunkInfo(
+                    chunk_index=chunk.chunk_index,
+                    station_start=chunk.station_start,
+                    station_end=chunk.station_end,
+                    tile_origin=(float(origin[0]), float(origin[1]), float(origin[2])),
+                    vertex_count=len(chunk.vertices),
+                    index_count=len(chunk.indices),
+                )
+            )
+            i = chunk.chunk_index
+            blobs[f"vertices_{i}"] = vector_to_godot(chunk.vertices, dtype=np.float32)
+            blobs[f"normals_{i}"] = vector_to_godot(chunk.normals, dtype=np.float32)
+            blobs[f"uvs_{i}"] = chunk.uvs.astype(np.float32)
+            blobs[f"indices_{i}"] = chunk.indices.reshape(-1, 3)[:, [0, 2, 1]].reshape(-1).astype(np.int32)
+        result = CorridorSurfaceMeshResult(
+            design_id=req.design_id,
+            code=req.code,
+            revision=build.corridor.revision or 0,
+            stale=stale,
+            chunk_count=count,
+            chunks=tuple(infos),
+        )
+        return msgspec.to_builtins(result), blobs
+
+    return await _offload(session, work)
+
+
+def handle_corridor_volumes(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """The volumes of the built corridor, per region and in total (contract 4). Read-only."""
+    project = _require_project(session)
+    req = _convert(params, CorridorVolumesParams)
+    entry = design_commands.entry_of(project, req.design_id)
+    build = corridor_sections.built(project, req.design_id)
+    corridor = build.corridor
+    result = CorridorVolumesResult(
+        design_id=req.design_id,
+        revision=corridor.revision or 0,
+        stale=corridor_sections.is_stale(project, entry, build),
+        section_count=len(corridor.sections),
+        station_start=float(corridor.sections[0].station),
+        station_end=float(corridor.sections[-1].station),
+        volumes=corridor_sections.volumes_dto(corridor.volumes),
+    )
+    return msgspec.to_builtins(result), {}
+
+
 # --- alignment.ground_profile (T-137, Part A) ------------------------------------------------------------
 
 GROUND_PROFILE_MIN_SPACING_M = 1.0
@@ -3621,6 +3820,16 @@ def _surface_model_marks(
     return source, flags
 
 
+def _with_corridor(profile: GroundProfile, build: corridor_sections.CorridorBuild) -> GroundProfile:
+    """The profile's cut and fill from the design's built corridor when it covers the profile's stations
+    (contract 7); else the template's, as before."""
+    stations, cut, fill, missing = corridor_sections.profile_areas(build.corridor)
+    try:
+        return with_corridor_areas(profile, stations, cut, fill, missing)
+    except ValueError:
+        return profile
+
+
 async def handle_alignment_ground_profile(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     """Read-only, off the event loop.
     The terrain stack is the analysis surface of the revision current when the request was ordered
@@ -3649,11 +3858,14 @@ async def handle_alignment_ground_profile(session: Session, params: dict[str, An
         for source_id in cache.source_ids
     )
     warnings = _rendered_warnings(project, cache)
+    build = corridor_sections.current(project, req.alignment_id)
 
     def work() -> HandlerResult:
         profile = ground_profile(
             alignment, lambda e, n: stack.heights_and_source(e, n, bare_ground=True), stations, template
         )
+        if build is not None:
+            profile = _with_corridor(profile, build)
         source, flags = _surface_model_marks(stack, alignment, stations, profile)
         blobs = {
             "station": profile.station,
@@ -3678,6 +3890,7 @@ async def handle_alignment_ground_profile(session: Session, params: dict[str, An
             source_names=source_names,
             attributions=attributions,
             warnings=warnings,
+            basis=profile.basis,
         )
         return msgspec.to_builtins(result), blobs
 
@@ -6021,4 +6234,10 @@ DISPATCH: dict[str, Handler] = {
     "design.create_from_points": handle_design_create_from_points,
     "design.import_csv": handle_design_import_csv,
     "design.export_csv": handle_design_export_csv,
+    "section.list": handle_section_list,
+    "section.assign": _command_handler("section.assign"),
+    "corridor.build": handle_corridor_build,
+    "corridor.section": handle_corridor_section,
+    "corridor.surface_mesh": handle_corridor_surface_mesh,
+    "corridor.volumes": handle_corridor_volumes,
 }

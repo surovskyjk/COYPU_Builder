@@ -3,7 +3,8 @@
 
 An alignment design is a design row (ADR 0014 §5): an `entity` row of kind `alignment_design` with a variant.
 Its `data` is `{"derivation": <report or null>, "design": <design>}`, plus `"derived": {"reference", "side",
-"rule"}` for a derived parallel track (T-178), and its `provenance` names the imported
+"rule"}` for a derived parallel track (T-178), plus `"section_regions": [...]` when sections are assigned
+to it (T-179, `docs/data-contracts/sections.md`), and its `provenance` names the imported
 alignment it was derived from, as `{"derived_from": "<alignment id>"}`, or is null for a design made in the
 app.
 
@@ -24,7 +25,8 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any
 
 from coypu_design.alignment.alignment_design import (
@@ -319,15 +321,76 @@ def derived_from_builtin(value: Any) -> DerivedTrack:
         raise DesignCodecError(f"the derived track is not valid: {exc}") from None
 
 
+@dataclass(frozen=True)
+class RegionRecord:
+    """One section region of a design as its row keeps it (T-179): the stations, the section by the SHA-256
+    of its definition text (the `definition` table, ADR 0014), the target bindings (role -> alignment id),
+    the parameter overrides (name -> expression text) and the transition length."""
+
+    station_from: float
+    station_to: float
+    section: str
+    bindings: tuple[tuple[str, str], ...] = ()
+    overrides: tuple[tuple[str, str], ...] = ()
+    transition_m: float = 0.0
+
+
+_REGION_KEYS = {"station_from", "station_to", "section", "bindings", "overrides", "transition_m"}
+
+
+def region_to_builtin(region: RegionRecord) -> dict[str, Any]:
+    return {
+        "station_from": _number(region.station_from, "a section region's station_from"),
+        "station_to": _number(region.station_to, "a section region's station_to"),
+        "section": region.section,
+        "bindings": dict(sorted(region.bindings)),
+        "overrides": dict(sorted(region.overrides)),
+        "transition_m": _number(region.transition_m, "a section region's transition_m"),
+    }
+
+
+def _texts(value: Any, where: str) -> tuple[tuple[str, str], ...]:
+    item = _mapping(value, where)
+    if not all(isinstance(k, str) and isinstance(v, str) for k, v in item.items()):
+        raise DesignCodecError(f"{where} must map texts to texts")
+    return tuple(sorted(item.items()))
+
+
+def region_from_builtin(value: Any, k: int) -> RegionRecord:
+    where = f"section region {k}"
+    item = _mapping(value, where)
+    if set(item) != _REGION_KEYS:
+        raise DesignCodecError(f"{where} must hold exactly {', '.join(sorted(_REGION_KEYS))}")
+    section = item["section"]
+    if not (
+        isinstance(section, str) and len(section) == 64 and all(c in "0123456789abcdef" for c in section)
+    ):
+        raise DesignCodecError(f"{where} must name its section by a SHA-256 in lower-case hex")
+    return RegionRecord(
+        station_from=_number(item["station_from"], f"{where}'s station_from"),
+        station_to=_number(item["station_to"], f"{where}'s station_to"),
+        section=section,
+        bindings=_texts(item["bindings"], f"{where}'s bindings"),
+        overrides=_texts(item["overrides"], f"{where}'s overrides"),
+        transition_m=_number(item["transition_m"], f"{where}'s transition_m"),
+    )
+
+
 def data_text(
-    design: AlignmentDesign, derivation: Mapping[str, Any] | None, derived: DerivedTrack | None = None
+    design: AlignmentDesign,
+    derivation: Mapping[str, Any] | None,
+    derived: DerivedTrack | None = None,
+    regions: Sequence[RegionRecord] = (),
 ) -> str:
     """The `data` of an alignment design's row: the design and its derivation report, canonical. A derived
-    track (T-178) also holds its `derived` record; a design that is not derived holds no such member."""
+    track (T-178) also holds its `derived` record, and a design with sections its `section_regions` (T-179);
+    a design without either holds no such member, so its row is the row it was before T-179."""
     report = None if derivation is None else dict(derivation)
     value: dict[str, Any] = {"derivation": report, "design": design_to_builtin(design)}
     if derived is not None:
         value["derived"] = derived_to_builtin(derived)
+    if regions:
+        value["section_regions"] = [region_to_builtin(region) for region in regions]
     return _canonical(value)
 
 
@@ -337,10 +400,13 @@ def _row_value(text: str) -> dict[str, Any]:
     except json.JSONDecodeError as exc:
         raise DesignCodecError(f"the design row is not JSON: {exc}") from None
     item = _mapping(value, "the design row")
-    if set(item) not in ({"derivation", "design"}, {"derivation", "design", "derived"}):
+    if not {"derivation", "design"} <= set(item) <= {"derivation", "design", "derived", "section_regions"}:
         raise DesignCodecError(
-            "the design row must hold exactly 'design' and 'derivation', and may hold 'derived'"
+            "the design row must hold exactly 'design' and 'derivation', and may hold 'derived' and "
+            "'section_regions'"
         )
+    if "section_regions" in item and not _list(item["section_regions"], "the section regions"):
+        raise DesignCodecError("the design row holds 'section_regions' only when it has a region")
     return item
 
 
@@ -351,6 +417,13 @@ def data_from_text(text: str, design_id: str) -> tuple[AlignmentDesign, dict[str
     report = item["derivation"]
     derivation = None if report is None else _mapping(report, "the derivation")
     return design_from_builtin(item["design"], design_id), derivation
+
+
+def regions_from_text(text: str) -> tuple[RegionRecord, ...]:
+    """The section regions of a row's `data` (T-179), in their order; empty for a design without sections."""
+    item = _row_value(text)
+    values = _list(item.get("section_regions", []), "the section regions")
+    return tuple(region_from_builtin(value, k) for k, value in enumerate(values))
 
 
 def derived_from_text(text: str) -> DerivedTrack | None:

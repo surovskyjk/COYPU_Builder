@@ -532,6 +532,11 @@ READ_SCOPE_ALLOWED = frozenset(
         "entity.get",
         "stage.list",
         "template.list",
+        "section.list",  # T-179: the reads, and a build, which keeps a result and changes no document state
+        "corridor.build",
+        "corridor.section",
+        "corridor.surface_mesh",
+        "corridor.volumes",
     }
 )
 

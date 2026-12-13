@@ -128,6 +128,23 @@ data, not a design error. An alignment is marked `profile_idealised` by its impo
 (`import.landxml`, `import.coypu`; default `false`) and the flag is returned in `alignment` summaries. It is
 never keyed on a fixture name.
 
+## Basis (T-179, contract 7)
+
+The result's `basis` says where the cut and fill come from:
+
+- `template` (the default): this page's formation template, as in Phase 1.
+- `corridor`: the profile is of a design with section regions whose built corridor (`corridor.build`) is
+  current and covers the profile's stations. Each station's cut and fill are then the corridor's sections'
+  areas (`sections.md`):
+  - exact at a station a section stands on, and linear between the two sections around any other;
+  - at a region boundary, where two sections share a station, the later region's;
+  - a station next to a section with no ground is flag 1, with no area.
+
+  The volumes are the average end area of those areas, by the rule above. The ground line, the source and the
+  other flags are this page's, and `template` still names the template the ground line was sampled with.
+  A corridor that is stale (the design, its sections, a bound alignment or the terrain changed since it was
+  built) is not used: the basis is `template` again until the corridor is built anew.
+
 ## Wire
 
 `alignment.ground_profile` (`experimental`, `mutates: false`, off the event loop): see `docs/protocol/ipc.md`.

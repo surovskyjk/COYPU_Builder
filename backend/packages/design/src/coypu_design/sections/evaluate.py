@@ -1,0 +1,1214 @@
+"""A section at a station (T-179): its points and links, its daylight, the ground line and the cut and fill.
+
+**The cross-section plane** at station `s` is the vertical plane across the alignment, as in Phase 1
+(`docs/data-contracts/earthworks.md`): its points are `(offset, height)`, the offset measured level along
+`(-sin θ, cos θ)` from the alignment point, positive to the left of travel, and the height absolute.
+
+**Cant** comes from `lrs.frames`, the one place it is applied (CLAUDE.md, ADR 0006). The frame gives the track
+plane's centre (its height depends on the rotation pivot) and its roll. A `track` component's offsets rotate
+by the roll about its attach point; on the axis that is the track plane's centre. A `level` component's points
+are not rotated, and its axis is the profile point `(0, elevation)`. The pitch tilts the track plane along the
+alignment, out of the cross-section plane, so it does not enter the section.
+
+**Targets.** A component with `target: <role>` is placed on the axis of the alignment its region binds to that
+role: where the section line crosses that alignment, at that alignment's own frame (its level, roll and
+pivot). The crossing is solved on the target's own stations, never read at the reference's station number.
+
+**Earthworks** follow Phase 1's rules, generalised: the ground is sampled at the round offsets of
+`sample_spacing_m` out to `max_reach_m`, plus every break of the datum and of the daylight rules, and taken as
+linear between samples. The datum is the upper envelope of the `formation` links between the daylight start
+points, and each side's daylight rule beyond them. Each side is classed cut or fill by the ground at its start
+point, walked outward to its daylight, and the areas are integrated from daylight to daylight, split at every
+crossing. A side that finds no ground within the reach is open: flag 2, and its areas run to the reach.
+
+Pure: numpy and the kernel only. The ground comes in as a callable (`TerrainStack.heights_and_source` in the
+server).
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
+from functools import cached_property
+from typing import Final
+
+import numpy as np
+
+from coypu_design.alignment.alignment_design import ChainageBreak
+from coypu_design.earthworks import FLAG_NO_GROUND, FLAG_OPEN_SIDE, FLAG_PARTIAL
+from coypu_design.sections.schema import (
+    AXIS,
+    DaylightValues,
+    Section,
+    SectionError,
+    SectionValues,
+    blend,
+    check_transition,
+    resolve,
+)
+from coypu_kernel.cancel import CancelToken
+from coypu_kernel.geometry.alignment import Alignment
+from coypu_kernel.geometry.cant import RotationPivot
+from coypu_kernel.lrs import frames, project_xy
+
+FLAG_TARGET_MISSING: Final = 16
+"""A target the section line does not cross at this station: its components are left out."""
+
+DATUM_CODES: Final = frozenset({"formation"})
+"""The link codes the earthworks datum is built from, between the daylight start points."""
+DAYLIGHT_CODES: Final = ("ditch", "slope", "berm")
+"""The codes the daylight gives its own links. The `top` surface takes them as well as the `top` links."""
+TOP_CODE: Final = "top"
+DAYLIGHT_CODE: Final = "daylight"
+STATION_TOL_M: Final = 1e-6
+_CHUNK_POINTS: Final = 200_000
+_TARGET_ITERATIONS: Final = 30
+_TARGET_TOL_M: Final = 1e-9
+_SAMPLE_TOL: Final = 1e-9  # in units of the sample spacing: an offset this close to a break is that break
+
+Heights = Callable[[np.ndarray, np.ndarray], tuple[np.ndarray, np.ndarray]]
+Progress = Callable[[int, int], None]
+
+
+@dataclass(frozen=True)
+class SectionRegion:
+    """A section assigned over `[station_from, station_to]` of an alignment (contract 2). `bindings` maps each
+    target role to an alignment id; `parameter_overrides` maps a parameter to an expression that replaces its
+    own. A `transition_m` above 0 blends the region before into this one over its first `transition_m`."""
+
+    station_from: float
+    station_to: float
+    section: Section
+    bindings: tuple[tuple[str, str], ...] = ()
+    parameter_overrides: tuple[tuple[str, str], ...] = ()
+    transition_m: float = 0.0
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "station_from", float(self.station_from))
+        object.__setattr__(self, "station_to", float(self.station_to))
+        object.__setattr__(self, "transition_m", float(self.transition_m))
+        for name in ("bindings", "parameter_overrides"):
+            value = getattr(self, name)
+            pairs = value.items() if isinstance(value, Mapping) else value
+            object.__setattr__(self, name, tuple(sorted((str(k), str(v)) for k, v in pairs)))
+
+    @property
+    def content_key(self) -> tuple:
+        """What the region's sections depend on, besides the station: equal keys give equal sections."""
+        return (self.section.sha256, self.bindings, self.parameter_overrides, self.transition_m)
+
+    def binding(self, role: str) -> str | None:
+        return dict(self.bindings).get(role)
+
+
+@dataclass(frozen=True, eq=False)
+class CorridorDesign:
+    """Everything a section needs besides the station: the alignment, its regions, the alignments the targets
+    are bound to (by id), the ground, and the chainage breaks that place the sweep's round stations."""
+
+    alignment: Alignment
+    regions: tuple[SectionRegion, ...]
+    targets: Mapping[str, Alignment] = field(default_factory=dict)
+    heights: Heights | None = None
+    chainage_breaks: tuple[ChainageBreak, ...] = ()
+    pivot: RotationPivot | None = None
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "regions", tuple(self.regions))
+        object.__setattr__(self, "chainage_breaks", tuple(self.chainage_breaks))
+
+    @cached_property
+    def prepared(self) -> tuple[_Prepared, ...]:
+        return prepare(self)
+
+
+@dataclass(frozen=True)
+class _Prepared:
+    region: SectionRegion
+    values: SectionValues
+    previous: SectionValues | None
+
+
+@dataclass(frozen=True, eq=False)
+class CrossSection:
+    """One cross-section (contract 3). Points are `(offset, height)` with their codes, and their keys say what
+    component instance and point each is, so the sweep can join the same point across sections. The daylight
+    points, and the daylight links (`ditch`, `slope`, `berm`), come after the components'."""
+
+    station: float
+    region: int
+    transition: float
+    centre: tuple[float, float]
+    across: tuple[float, float]
+    roll: float
+    offset: np.ndarray
+    height: np.ndarray
+    code: tuple[str, ...]
+    key: tuple[str, ...]
+    plane: tuple[str, ...]
+    links: np.ndarray
+    link_code: tuple[str, ...]
+    link_key: tuple[str, ...]
+    daylight_offset: np.ndarray
+    daylight_height: np.ndarray
+    daylight_kind: tuple[str, str]
+    ground_offset: np.ndarray
+    ground_height: np.ndarray
+    ground_h: float
+    cut_area: float
+    fill_area: float
+    topsoil_area: float
+    flags: int
+    targets: tuple[tuple[str, float, float, float], ...]
+    parameters: Mapping[str, float]
+    context: tuple
+    frame: np.ndarray  # the frames it was built on: `frame_fingerprint`
+
+    def point(self, key: str) -> tuple[float, float]:
+        index = self.key.index(key)
+        return float(self.offset[index]), float(self.height[index])
+
+
+# --- checking and preparing -------------------------------------------------------------------------------
+
+
+def check_regions(design: CorridorDesign) -> None:
+    """Refuses regions that cannot be swept, with the sentence the user reads: regions out of order or
+    overlapping, outside the alignment, a transition with no region right before it or longer than its region,
+    two sections that cannot blend, a role that is not bound or bound to an alignment not given, and an
+    override the section refuses."""
+    prepare(design)
+
+
+def prepare(design: CorridorDesign) -> tuple[_Prepared, ...]:
+    alignment = design.alignment
+    start, end = alignment.station_start, alignment.station_end
+    prepared: list[_Prepared] = []
+    previous: SectionRegion | None = None
+    for index, region in enumerate(design.regions):
+        label = f"region {index + 1} ('{region.section.name}')"
+        lo, hi = region.station_from, region.station_to
+        if not (math.isfinite(lo) and math.isfinite(hi) and lo < hi):
+            raise SectionError(f"{label} must start before it ends")
+        if lo < start - STATION_TOL_M or hi > end + STATION_TOL_M:
+            raise SectionError(f"{label} must lie on the alignment, from {start:g} to {end:g}")
+        if previous is not None and lo < previous.station_to - STATION_TOL_M:
+            raise SectionError(f"{label} overlaps the region before it: regions run in station order")
+        if not (math.isfinite(region.transition_m) and region.transition_m >= 0.0):
+            raise SectionError(f"the transition of {label} must be a length of at least 0")
+        if region.transition_m > hi - lo + STATION_TOL_M:
+            raise SectionError(f"the transition of {label} is longer than the region")
+        for role in sorted(region.section.roles):
+            bound = region.binding(role)
+            if bound is None:
+                raise SectionError(f"{label} needs the target '{role}' bound to an alignment")
+            if bound not in design.targets:
+                raise SectionError(f"{label} binds '{role}' to '{bound}', which is not an alignment here")
+        values = resolve(region.section, dict(region.parameter_overrides))
+        before = None
+        if region.transition_m > 0.0:
+            if previous is None or abs(previous.station_to - lo) > STATION_TOL_M:
+                raise SectionError(f"the transition of {label} needs a region that ends where it starts")
+            check_transition(previous.section, region.section)
+            if previous.bindings != region.bindings:
+                raise SectionError(
+                    f"the transition of {label} needs the same target bindings as the region before it"
+                )
+            before = prepared[-1].values
+        prepared.append(_Prepared(region, values, before))
+        previous = region
+    return tuple(prepared)
+
+
+def region_at(design: CorridorDesign, station: float) -> int:
+    """The index of the region holding `station`; where one region ends and the next starts, the next. -1 when
+    no region holds it."""
+    found = -1
+    for index, region in enumerate(design.regions):
+        if region.station_from - STATION_TOL_M <= station <= region.station_to + STATION_TOL_M:
+            found = index
+    return found
+
+
+def transition_at(region: SectionRegion, station: float) -> float:
+    """The fraction of the way from the region before into this one: 1 outside the transition."""
+    if region.transition_m <= 0.0:
+        return 1.0
+    return float(min(1.0, max(0.0, (station - region.station_from) / region.transition_m)))
+
+
+def parameters_at(design: CorridorDesign, station: float) -> dict[str, float]:
+    """The section's parameters at `station`, blended in a transition (ADR 0018 §5), in SI units."""
+    index = region_at(design, station)
+    if index < 0:
+        raise SectionError(f"no section is assigned at station {station:g}")
+    return dict(_values(design.prepared[index], transition_at(design.regions[index], station)).parameters)
+
+
+def _values(prepared: _Prepared, t: float) -> SectionValues:
+    if prepared.previous is None or t >= 1.0:
+        return prepared.values
+    return blend(prepared.previous, prepared.values, t)
+
+
+# --- the template of one section --------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class _Instance:
+    """One side of one component, in numbers: its attach (the axis, or a point of an earlier instance), its
+    frame (None for the alignment's, else the id of the alignment its target role is bound to), its plane and
+    its signed offsets."""
+
+    component: str
+    side: int
+    frame: str | None
+    attach: int | None  # an index into the template's points, or None for the axis
+    plane: str
+    local: np.ndarray  # (k, 2) offsets: side * dx, dy
+    codes: tuple[str, ...]
+    keys: tuple[str, ...]
+    first: int  # the index of its first point in the template
+    links: tuple[tuple[int, int, str, str], ...]  # template point indices (-1: its attach), code, key
+
+
+@dataclass(frozen=True)
+class _Template:
+    instances: tuple[_Instance, ...]
+    daylight: DaylightValues | None
+    parameters: Mapping[str, float]
+    point_count: int
+    owner: tuple[int, ...]  # the instance each point belongs to
+    roles: tuple[tuple[str, str], ...]  # (role, alignment id) of the region's bindings
+    context: tuple
+
+
+def _template(region: SectionRegion, values: SectionValues, context: tuple) -> _Template:
+    section = region.section
+    bindings = dict(region.bindings)
+    instances: list[_Instance] = []
+    count = 0
+    owner_frames: list[str | None] = []
+    for component, numbers in zip(section.components, values.components, strict=True):
+        for side in component.sides:
+            attach: int | None = None
+            frame = None if component.target is None else bindings[component.target]
+            if component.attach != AXIS:
+                attach, frame = _find_attach(instances, owner_frames, component.attach, side)
+            mark = "L" if side > 0 else "R"
+            local = np.column_stack([side * np.asarray(numbers.dx), np.asarray(numbers.dy)])
+            codes = tuple(p.code or "" for p in component.points)
+            keys = tuple(f"{component.id}.{mark}.{j}" for j in range(len(component.points)))
+            links = tuple(
+                (
+                    -1 if link.start < 0 else count + link.start,
+                    -1 if link.end < 0 else count + link.end,
+                    link.code,
+                    f"{component.id}.{mark}.{j}",
+                )
+                for j, link in enumerate(component.links)
+            )
+            instances.append(
+                _Instance(
+                    component.id, side, frame, attach, component.plane, local, codes, keys, count, links
+                )
+            )
+            owner_frames.extend([frame] * len(component.points))
+            count += len(component.points)
+    return _Template(
+        instances=tuple(instances),
+        daylight=values.daylight,
+        parameters=values.parameters,
+        point_count=count,
+        owner=tuple(i for i, instance in enumerate(instances) for _ in range(len(instance.local))),
+        roles=tuple((role, bindings[role]) for role in sorted(section.roles)),
+        context=context,
+    )
+
+
+def _find_attach(
+    instances: Sequence[_Instance], owner_frames: Sequence[str | None], code: str, side: int
+) -> tuple[int, str | None]:
+    for instance in reversed(instances):
+        if instance.side != side:
+            continue
+        if code in instance.codes:
+            index = instance.first + instance.codes.index(code)
+            return index, owner_frames[index]
+    raise SectionError(f"no earlier component holds '{code}'")  # the loader refuses this first
+
+
+# --- frames of the alignment and its targets --------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class _Frames:
+    """Per station: the section line, and each frame as (offset, track-plane centre height, profile
+    elevation, roll); a target's station on its own alignment, NaN where the line does not cross it."""
+
+    centre: np.ndarray  # (n, 2)
+    across: np.ndarray  # (n, 2)
+    main: np.ndarray  # (n, 4)
+    targets: Mapping[
+        str, np.ndarray
+    ]  # alignment id -> (n, 5): offset, centre height, elevation, roll, station
+
+
+def _frames(design: CorridorDesign, stations: np.ndarray, target_ids: Iterable[str]) -> _Frames:
+    alignment = design.alignment
+    fr = frames(alignment, stations, design.pivot)
+    centre = fr.origin[:, :2].copy()
+    across = np.column_stack([-np.sin(fr.heading), np.cos(fr.heading)])
+    main = np.column_stack([np.zeros(len(stations)), fr.origin[:, 2], fr.elevation, fr.roll])
+    targets: dict[str, np.ndarray] = {}
+    for alignment_id in target_ids:
+        target = design.targets[alignment_id]
+        t, offset = target_crossing(alignment, target, stations)
+        out = np.full((len(stations), 5), np.nan)
+        ok = np.isfinite(t)
+        if ok.any():
+            tf = frames(target, t[ok])
+            out[ok, 0] = offset[ok]
+            out[ok, 1] = tf.origin[:, 2]
+            out[ok, 2] = tf.elevation
+            out[ok, 3] = tf.roll
+            out[ok, 4] = t[ok]
+        targets[alignment_id] = out
+    return _Frames(centre, across, main, targets)
+
+
+def target_crossing(
+    alignment: Alignment, target: Alignment, stations: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """Where the section line of `alignment` at each station crosses `target`: the station on the target and
+    the signed offset along the section line (left positive). NaN where the line does not cross the target
+    within its stations.
+
+    The crossing solves `(P_target(t) - C(s)) · T(s) = 0` by Newton's method on the target's own stations,
+    seeded by the target point nearest to `C(s)`."""
+    s = np.asarray(stations, dtype=np.float64)
+    h, th = alignment.horizontal, target.horizontal
+    c = h.point(s)
+    heading = h.heading(s)
+    tangent = np.column_stack([np.cos(heading), np.sin(heading)])
+    normal = np.column_stack([-np.sin(heading), np.cos(heading)])
+    lo, hi = th.stations[0], th.station_end
+    t, _ = project_xy(target, c)
+    for _ in range(_TARGET_ITERATIONS):
+        p = th.point(t)
+        g = th.heading(t)
+        f = ((p - c) * tangent).sum(axis=1)
+        df = np.cos(g) * tangent[:, 0] + np.sin(g) * tangent[:, 1]
+        df = np.where(np.abs(df) < 1e-6, 1e-6, df)
+        step = f / df
+        t = np.clip(t - step, lo, hi)
+        if np.all(np.abs(step) < _TARGET_TOL_M):
+            break
+    p = th.point(t)
+    miss = np.abs(((p - c) * tangent).sum(axis=1)) > 1e-6
+    offset = ((p - c) * normal).sum(axis=1)
+    t = np.where(miss, np.nan, t)
+    return t, np.where(miss, np.nan, offset)
+
+
+# --- placing the points ----------------------------------------------------------------------------------
+
+
+def _place(
+    template: _Template, main: np.ndarray, targets: Mapping[str, np.ndarray], rows: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """The points of the sections at `rows` of a chunk, (m, k, 2) with NaN for a missing instance, and which
+    instances are missing at each row, (m, instances): a target the section line misses, or an instance
+    attached to one. A track-plane instance is rotated by its frame's roll about its anchor; a level one is
+    not."""
+    m = len(rows)
+    positions = np.full((m, template.point_count, 2), np.nan)
+    live = np.zeros((m, len(template.instances)), dtype=bool)
+    rolls: list[np.ndarray] = []
+    for index, instance in enumerate(template.instances):
+        if instance.attach is None:
+            frame = main[rows] if instance.frame is None else targets[instance.frame][rows]
+            ok = np.isfinite(frame[:, 0])
+            roll = frame[:, 3]
+            ax = frame[:, 0]
+            ah = frame[:, 1] if instance.plane == "track" else frame[:, 2]
+        else:
+            owner = template.owner[instance.attach]
+            ok = live[:, owner]
+            roll = rolls[owner]
+            ax = positions[:, instance.attach, 0]
+            ah = positions[:, instance.attach, 1]
+        live[:, index] = ok
+        rolls.append(roll)
+        lx, ly = instance.local[:, 0], instance.local[:, 1]
+        if instance.plane == "track":
+            c, s = np.cos(roll)[:, None], np.sin(roll)[:, None]
+            px = ax[:, None] + (lx * c - ly * s)
+            py = ah[:, None] + (lx * s + ly * c)
+        else:
+            px = ax[:, None] + lx
+            py = ah[:, None] + ly
+        stop = instance.first + len(instance.local)
+        positions[:, instance.first : stop, 0] = np.where(ok[:, None], px, np.nan)
+        positions[:, instance.first : stop, 1] = np.where(ok[:, None], py, np.nan)
+    return positions, ~live
+
+
+# --- ground and earthworks -------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, eq=False)
+class _Profile:
+    """A daylight rule outward from its start point: a piecewise linear r -> dh through its breaks, from
+    (0, 0), continued past the last break at `slope_after`."""
+
+    rs: np.ndarray
+    hs: np.ndarray
+    slopes: np.ndarray
+
+    def __call__(self, r: np.ndarray) -> np.ndarray:
+        i = np.clip(np.searchsorted(self.rs, r, side="right") - 1, 0, len(self.rs) - 1)
+        return self.hs[i] + (r - self.rs[i]) * self.slopes[i]
+
+
+def _segment_profile(breaks: Sequence[tuple[float, float]], slope_after: float) -> _Profile:
+    rs = np.array([b[0] for b in breaks], dtype=np.float64)
+    hs = np.array([b[1] for b in breaks], dtype=np.float64)
+    slopes = np.empty(len(rs))
+    if len(rs) > 1:
+        slopes[:-1] = np.diff(hs) / np.diff(rs)
+    slopes[-1] = slope_after
+    return _Profile(rs, hs, slopes)
+
+
+def _cut_profile(rule: DaylightValues) -> _Profile:
+    """The cut rule: the ditch, if any, then the cut slope up."""
+    if rule.ditch is None:
+        return _segment_profile([(0.0, 0.0)], rule.cut_slope)
+    d = rule.ditch
+    a = d.depth / d.slope_in
+    b = a + d.width
+    breaks = [(0.0, 0.0), (a, -d.depth)]
+    if d.width > 0.0:
+        breaks.append((b, -d.depth))
+    breaks.append((b + d.depth / d.slope_out, 0.0))
+    return _segment_profile(breaks, rule.cut_slope)
+
+
+def _fill_profile(rule: DaylightValues) -> _Profile:
+    """The fill rule: the fill slope down, with a berm after every `berm_every_m` of height, out to twice the
+    reach."""
+    if rule.berm_every_m is None or rule.berm_width <= 0.0:
+        return _segment_profile([(0.0, 0.0)], -rule.fill_slope)
+    run = rule.berm_every_m / rule.fill_slope
+    breaks = [(0.0, 0.0)]
+    r = h = 0.0
+    while r <= 2.0 * rule.max_reach_m:
+        r, h = r + run, h - rule.berm_every_m
+        breaks.append((r, h))
+        r = r + rule.berm_width
+        breaks.append((r, h))
+    return _segment_profile(breaks, -rule.fill_slope)
+
+
+def _base_offsets(rule: DaylightValues) -> np.ndarray:
+    """Phase 1's offsets (`earthworks.section_offsets`): every multiple of the spacing short of the reach, and
+    the reach, mirrored."""
+    limit, spacing = rule.max_reach_m, rule.sample_spacing_m
+    grid = np.arange(0.0, limit, spacing)
+    grid = grid[limit - grid > _SAMPLE_TOL * spacing]
+    positive = np.concatenate([grid, [limit]])
+    return np.concatenate([-positive[:0:-1], positive])
+
+
+@dataclass(frozen=True, eq=False)
+class _Rule:
+    """A daylight rule with its two profiles and its sample grid, built once per rule."""
+
+    values: DaylightValues
+    cut: _Profile
+    fill: _Profile
+    base: np.ndarray
+    breaks: np.ndarray  # the runs of both profiles' breaks
+
+    @staticmethod
+    def of(values: DaylightValues) -> _Rule:
+        cut, fill = _cut_profile(values), _fill_profile(values)
+        return _Rule(values, cut, fill, _base_offsets(values), np.concatenate([cut.rs, fill.rs]))
+
+
+def _linear_parts(width: np.ndarray, da: np.ndarray, db: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """(cut, fill) of pieces on which ground minus datum runs linearly from `da` to `db`, split at the zero
+    crossing: Phase 1's `_linear_parts`, on arrays."""
+    cut = np.zeros_like(width)
+    fill = np.zeros_like(width)
+    above = (da >= 0.0) & (db >= 0.0)
+    below = ~above & (da <= 0.0) & (db <= 0.0)
+    mixed = ~(above | below)
+    cut[above] = (da[above] + db[above]) * width[above] / 2.0
+    fill[below] = -(da[below] + db[below]) * width[below] / 2.0
+    if mixed.any():
+        a, b, w = da[mixed], db[mixed], width[mixed]
+        f = a / (a - b)
+        up = a > 0.0
+        cut[mixed] = np.where(up, a * f * w / 2.0, b * (1.0 - f) * w / 2.0)
+        fill[mixed] = np.where(up, -b * (1.0 - f) * w / 2.0, -a * f * w / 2.0)
+    return cut, fill
+
+
+def _sorted_rows(values: np.ndarray, *carried: np.ndarray) -> tuple[np.ndarray, ...]:
+    """Each row sorted ascending with NaN last, and the arrays in `carried` in the same order."""
+    order = np.argsort(values, axis=1, kind="stable")
+    return tuple(np.take_along_axis(a, order, axis=1) for a in (values, *carried))
+
+
+def _envelope(
+    x0: np.ndarray, h0: np.ndarray, x1: np.ndarray, h1: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """The upper envelope of the datum links of each row, (m, d) each, as (x, h) breaks: every link end and
+    every crossing of two links, each at the highest link there; the envelope is linear between its breaks.
+    Rows are (m, c), sorted, without repeats, NaN-padded."""
+    m, d = x0.shape
+    i, j = np.triu_indices(d, k=1)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        sa = (h1[:, i] - h0[:, i]) / (x1[:, i] - x0[:, i])
+        sb = (h1[:, j] - h0[:, j]) / (x1[:, j] - x0[:, j])
+        cross = (h0[:, j] - h0[:, i] + sa * x0[:, i] - sb * x0[:, j]) / (sa - sb)
+    lo = np.maximum(np.minimum(x0[:, i], x1[:, i]), np.minimum(x0[:, j], x1[:, j]))
+    hi = np.minimum(np.maximum(x0[:, i], x1[:, i]), np.maximum(x0[:, j], x1[:, j]))
+    valid = (
+        (lo < hi) & (x1[:, i] != x0[:, i]) & (x1[:, j] != x0[:, j]) & (sa != sb) & (lo < cross) & (cross < hi)
+    )
+    xs = np.concatenate([x0, x1, np.where(valid, cross, np.nan)], axis=1)
+    (xs,) = _sorted_rows(xs)
+    repeat = np.zeros_like(xs, dtype=bool)
+    repeat[:, 1:] = xs[:, 1:] == xs[:, :-1]
+    xs = np.where(repeat, np.nan, xs)
+    (xs,) = _sorted_rows(xs)
+    at = xs[:, :, None]
+    a0, b0, a1, b1 = x0[:, None, :], h0[:, None, :], x1[:, None, :], h1[:, None, :]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        along = b0 + (at - a0) * (b1 - b0) / (a1 - a0)
+    h = np.where(at == a0, np.where(a1 == a0, np.maximum(b0, b1), b0), np.where(at == a1, b1, along))
+    inside = (at >= np.minimum(a0, a1)) & (at <= np.maximum(a0, a1))
+    heights = np.where(inside, h, -np.inf).max(axis=2, initial=-np.inf)
+    return xs, np.where(np.isfinite(xs), heights, np.nan)
+
+
+@dataclass(frozen=True, eq=False)
+class _Layouts:
+    """The earthworks input of the sections of one group, NaN-padded rows: the sampled offsets, the datum from
+    the right daylight start to the left one, the start points, and the index among the offsets of each start
+    and of the axis. `ok` is False for a section without a daylight start point."""
+
+    x: np.ndarray  # (m, n)
+    count: np.ndarray
+    left: np.ndarray
+    right: np.ndarray
+    centre: np.ndarray
+    datum_x: np.ndarray  # (m, d)
+    datum_h: np.ndarray
+    datum_count: np.ndarray
+    xl: np.ndarray
+    hl: np.ndarray
+    xr: np.ndarray
+    hr: np.ndarray
+    ok: np.ndarray
+
+
+def _nearest(x: np.ndarray, to: np.ndarray) -> np.ndarray:
+    return np.argmin(np.where(np.isfinite(x), np.abs(x - to[:, None]), np.inf), axis=1)
+
+
+def _layouts(rule: _Rule, points: np.ndarray, starts: np.ndarray, datum: np.ndarray) -> _Layouts:
+    """The earthworks input of a group of sections sharing one skeleton: `points` (m, k, 2) are their output
+    points, `starts` the indices of the daylight start points and `datum` (d, 2) the ends of the datum links.
+
+    The offsets are Phase 1's base offsets with every datum break and every daylight rule break from either
+    start added exactly; a base offset within 1e-9 spacings of a break is that break, and breaks within that
+    of each other are one."""
+    m = points.shape[0]
+    rows = np.arange(m)
+    sx = points[:, starts, 0] if len(starts) else np.full((m, 0), np.nan)
+    finite = np.isfinite(sx)
+    ok = finite.any(axis=1)
+    li = (
+        starts[np.argmax(np.where(finite, sx, -np.inf), axis=1)]
+        if len(starts)
+        else np.zeros(m, dtype=np.int64)
+    )
+    ri = (
+        starts[np.argmin(np.where(finite, sx, np.inf), axis=1)]
+        if len(starts)
+        else np.zeros(m, dtype=np.int64)
+    )
+    xl, hl = points[rows, li, 0], points[rows, li, 1]
+    xr, hr = points[rows, ri, 0], points[rows, ri, 1]
+    if len(datum):
+        ex, eh = _envelope(
+            points[:, datum[:, 0], 0],
+            points[:, datum[:, 0], 1],
+            points[:, datum[:, 1], 0],
+            points[:, datum[:, 1], 1],
+        )
+        inside = (ex > xr[:, None]) & (ex < xl[:, None])
+        ex, eh = np.where(inside, ex, np.nan), np.where(inside, eh, np.nan)
+    else:
+        ex = eh = np.full((m, 0), np.nan)
+    dx, dh = _sorted_rows(
+        np.concatenate([xr[:, None], ex, xl[:, None]], axis=1),
+        np.concatenate([hr[:, None], eh, hl[:, None]], axis=1),
+    )
+    datum_count = np.isfinite(dx).sum(axis=1)
+    width = int(datum_count.max(initial=0))
+    dx, dh = dx[:, :width], dh[:, :width]
+    values = rule.values
+    breaks = np.concatenate([dx, xl[:, None] + rule.breaks, xr[:, None] - rule.breaks], axis=1)
+    breaks = np.where(np.abs(breaks) <= values.max_reach_m, breaks, np.nan)
+    (breaks,) = _sorted_rows(breaks)
+    tol = _SAMPLE_TOL * values.sample_spacing_m
+    first = np.ones_like(breaks, dtype=bool)
+    first[:, 1:] = ~(breaks[:, 1:] - breaks[:, :-1] <= tol)
+    breaks = np.where(first, breaks, np.nan)
+    base = np.broadcast_to(rule.base, (m, len(rule.base)))
+    merged, is_break = _sorted_rows(
+        np.concatenate([base, breaks], axis=1),
+        np.concatenate([np.zeros(base.shape, dtype=bool), np.isfinite(breaks)], axis=1),
+    )
+    w = merged.shape[1]
+    index = np.arange(w)
+    before = np.maximum.accumulate(np.where(is_break, index, -1), axis=1)
+    after = np.minimum.accumulate(np.where(is_break, index, w)[:, ::-1], axis=1)[:, ::-1]
+    near_before = np.where(before >= 0, np.take_along_axis(merged, np.clip(before, 0, w - 1), axis=1), np.nan)
+    near_after = np.where(after < w, np.take_along_axis(merged, np.clip(after, 0, w - 1), axis=1), np.nan)
+    near = np.fmin(np.abs(merged - near_before), np.abs(merged - near_after))
+    drop = ~is_break & (near <= tol)
+    (x,) = _sorted_rows(np.where(drop, np.nan, merged))
+    count = np.isfinite(x).sum(axis=1)
+    x = x[:, : int(count.max(initial=0))]
+    return _Layouts(
+        x=x,
+        count=count,
+        left=_nearest(x, xl),
+        right=_nearest(x, xr),
+        centre=_nearest(x, np.zeros(m)),
+        datum_x=dx,
+        datum_h=dh,
+        datum_count=datum_count,
+        xl=xl,
+        hl=hl,
+        xr=xr,
+        hr=hr,
+        ok=ok,
+    )
+
+
+@dataclass
+class _EarthResult:
+    cut: float = 0.0
+    fill: float = 0.0
+    topsoil: float = 0.0
+    flags: int = 0
+    daylight_offset: list[float] = field(default_factory=lambda: [math.nan, math.nan])
+    daylight_height: list[float] = field(default_factory=lambda: [math.nan, math.nan])
+    kind: list[str] = field(default_factory=lambda: ["none", "none"])
+    paths: list[list[tuple[float, float]]] = field(default_factory=lambda: [[], []])
+
+
+def _gather(values: np.ndarray, index: np.ndarray, valid: np.ndarray) -> np.ndarray:
+    out = np.take_along_axis(values, np.clip(index, 0, values.shape[1] - 1), axis=1)
+    return np.where(valid, out, np.nan)
+
+
+def _earthworks(rule: _Rule, lay: _Layouts, g: np.ndarray) -> list[_EarthResult]:
+    """Phase 1's daylight walk and areas (`earthworks.section_areas`), on a general datum and daylight, for
+    every section of a group at once. `g` holds the ground at the offsets, NaN where there is none."""
+    m = len(lay.count)
+    results = [_EarthResult() for _ in range(m)]
+    x = lay.x
+    lengths = lay.count
+    template = np.full(x.shape, np.nan)
+    for r in range(m):
+        inner = slice(int(lay.right[r]), int(lay.left[r]) + 1)
+        n = int(lay.datum_count[r])
+        template[r, inner] = np.interp(x[r, inner], lay.datum_x[r, :n], lay.datum_h[r, :n])
+    rows = np.arange(m)
+    grounded = np.isfinite(g[rows, lay.centre])
+    for r in np.nonzero(~grounded)[0]:
+        results[r].flags = FLAG_NO_GROUND
+    cut_total = np.zeros(m)
+    fill_total = np.zeros(m)
+    width_total = np.zeros(m)
+    flags = np.zeros(m, dtype=np.int64)
+    for slot, side in ((0, 1), (1, -1)):
+        edge = lay.left if side > 0 else lay.right
+        xe = lay.xl if side > 0 else lay.xr
+        he = lay.hl if side > 0 else lay.hr
+        count = lengths - edge if side > 0 else edge + 1
+        steps = np.arange(int(count.max()))
+        index = edge[:, None] + side * steps[None, :]
+        valid = steps[None, :] < count[:, None]
+        xs = _gather(x, index, valid)
+        gs = _gather(g, index, valid)
+        g_edge = g[rows, edge]
+        live = grounded & np.isfinite(g_edge)
+        flags[grounded & ~np.isfinite(g_edge)] |= FLAG_PARTIAL
+        cut = g_edge >= he
+        sign = np.where(cut, 1.0, -1.0)
+        run = np.abs(xs - xe[:, None])
+        safe = np.where(valid, run, 0.0)
+        side_template = he[:, None] + np.where(cut[:, None], rule.cut(safe), rule.fill(safe))
+        side_template = np.where(valid, side_template, np.nan)
+        d = gs - side_template
+        s = sign[:, None] * d
+        hit = np.isfinite(s) & (s <= 0.0)
+        hit[:, 0] = False
+        found = hit.any(axis=1)
+        last = np.where(found, np.argmax(hit, axis=1), count - 1)
+        flags[live & ~found] |= FLAG_OPEN_SIDE
+        piece = steps[None, :-1] < last[:, None]
+        finite_pair = np.isfinite(gs[:, :-1]) & np.isfinite(gs[:, 1:])
+        flags[live & np.any(piece & ~finite_pair, axis=1)] |= FLAG_PARTIAL
+        width = np.abs(xs[:, 1:] - xs[:, :-1])
+        da = d[:, :-1].copy()
+        db = d[:, 1:].copy()
+        end_x = xs[rows, last]
+        end_h = side_template[rows, last]
+        inside = live & found & (s[rows, np.maximum(last, 1)] < 0.0) & (last >= 1)
+        for r in np.nonzero(inside)[0]:
+            k = int(last[r]) - 1
+            f = float(d[r, k] / (d[r, k] - d[r, k + 1])) if math.isfinite(d[r, k]) else 1.0
+            width[r, k] *= f
+            db[r, k] = 0.0
+            end_x[r] = xs[r, k] + f * (xs[r, k + 1] - xs[r, k])
+            end_h[r] = side_template[r, k] + f * (side_template[r, k + 1] - side_template[r, k])
+        use = piece & finite_pair & live[:, None]
+        rr, kk = np.nonzero(use)
+        c, fl = _linear_parts(width[rr, kk], da[rr, kk], db[rr, kk])
+        cut_total += np.bincount(rr, weights=c, minlength=m)
+        fill_total += np.bincount(rr, weights=fl, minlength=m)
+        width_total += np.bincount(rr, weights=width[rr, kk], minlength=m)
+        for r in np.nonzero(live)[0]:
+            result = results[r]
+            result.daylight_offset[slot] = float(end_x[r])
+            result.daylight_height[slot] = float(end_h[r])
+            result.kind[slot] = "cut" if cut[r] else "fill"
+            profile = rule.cut if cut[r] else rule.fill
+            reach = abs(float(end_x[r]) - float(xe[r]))
+            bends = (profile.rs > 0.0) & (profile.rs < reach)
+            result.paths[slot] = [
+                (float(xe[r]), float(he[r])),
+                *(
+                    (float(xe[r]) + side * float(rb), float(he[r]) + float(hb))
+                    for rb, hb in zip(profile.rs[bends], profile.hs[bends], strict=True)
+                ),
+                (float(end_x[r]), float(end_h[r])),
+            ]
+    span = lay.left - lay.right
+    if span.max(initial=0) > 0:
+        steps = np.arange(int(span.max()))
+        index = lay.right[:, None] + steps[None, :]
+        valid = steps[None, :] < span[:, None]
+        xa, xb = _gather(x, index, valid), _gather(x, index + 1, valid)
+        ga, gb = _gather(g, index, valid), _gather(g, index + 1, valid)
+        ta, tb = _gather(template, index, valid), _gather(template, index + 1, valid)
+        finite_pair = np.isfinite(ga) & np.isfinite(gb)
+        flags[grounded & np.any(valid & ~finite_pair, axis=1)] |= FLAG_PARTIAL
+        use = valid & finite_pair & grounded[:, None]
+        rr, kk = np.nonzero(use)
+        width = (xb - xa)[rr, kk]
+        c, fl = _linear_parts(width, (ga - ta)[rr, kk], (gb - tb)[rr, kk])
+        cut_total += np.bincount(rr, weights=c, minlength=m)
+        fill_total += np.bincount(rr, weights=fl, minlength=m)
+        width_total += np.bincount(rr, weights=width, minlength=m)
+    for r in np.nonzero(grounded)[0]:
+        result = results[r]
+        result.cut = float(cut_total[r])
+        result.fill = float(fill_total[r])
+        result.topsoil = rule.values.topsoil_depth * float(width_total[r])
+        result.flags = int(flags[r])
+    return results
+
+
+def _daylight_codes(rule: DaylightValues, kind: str, path: Sequence[tuple[float, float]]) -> list[str]:
+    """The code of each daylight link along `path`: the ditch's links, then the slope's and the berms'."""
+    xe = path[0][0]
+    ditch_run = -math.inf
+    if kind == "cut" and rule.ditch is not None:
+        d = rule.ditch
+        ditch_run = d.depth / d.slope_in + d.width + d.depth / d.slope_out
+    codes = []
+    for (_x0, h0), (x1, h1) in zip(path[:-1], path[1:], strict=True):
+        if abs(x1 - xe) <= ditch_run * (1.0 + 1e-12):
+            codes.append("ditch")
+        elif kind == "fill" and h0 == h1:
+            codes.append("berm")
+        else:
+            codes.append("slope")
+    return codes
+
+
+# --- the sections ----------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Work:
+    """The stations to evaluate, each with its region and its transition fraction."""
+
+    stations: np.ndarray
+    regions: np.ndarray
+    transitions: np.ndarray
+
+
+@dataclass(frozen=True, eq=False)
+class _Skeleton:
+    """What every section of one template with the same missing instances shares: the order of its points,
+    their codes, keys and planes, its links, the axis points its links need, the daylight start points and the
+    datum links."""
+
+    order: np.ndarray  # template point indices, in output order
+    codes: tuple[str, ...]
+    keys: tuple[str, ...]
+    planes: tuple[str, ...]
+    axes: tuple[tuple[str | None, str], ...]  # (frame, plane) of each axis point, after the points
+    links: np.ndarray  # (k, 2) output indices
+    link_codes: tuple[str, ...]
+    link_keys: tuple[str, ...]
+    starts: np.ndarray  # output indices of the daylight start points
+    datum: np.ndarray  # (d, 2) output indices of the ends of the datum links
+
+
+def _skeleton(template: _Template, missing: frozenset[int]) -> _Skeleton:
+    order: list[int] = []
+    codes: list[str] = []
+    keys: list[str] = []
+    planes: list[str] = []
+    remap: dict[int, int] = {}
+    for index, instance in enumerate(template.instances):
+        if index in missing:
+            continue
+        for j in range(len(instance.local)):
+            remap[instance.first + j] = len(order)
+            order.append(instance.first + j)
+            codes.append(instance.codes[j])
+            keys.append(instance.keys[j])
+            planes.append(instance.plane)
+    axes: list[tuple[str | None, str]] = []
+    links: list[tuple[int, int]] = []
+    link_codes: list[str] = []
+    link_keys: list[str] = []
+    for index, instance in enumerate(template.instances):
+        if index in missing:
+            continue
+        for a, b, code, key in instance.links:
+            ends = []
+            for end in (a, b):
+                if end >= 0:
+                    ends.append(remap.get(end, -1))
+                elif instance.attach is not None:
+                    ends.append(remap.get(instance.attach, -1))
+                else:
+                    axis = (instance.frame, instance.plane)
+                    if axis not in axes:
+                        axes.append(axis)
+                    ends.append(len(order) + axes.index(axis))
+            if min(ends) < 0:
+                continue
+            links.append((ends[0], ends[1]))
+            link_codes.append(code)
+            link_keys.append(key)
+    start_code = None if template.daylight is None else template.daylight.start_code
+    starts = [i for i, code in enumerate(codes) if code == start_code]
+    for frame, plane in axes:
+        codes.append(AXIS)
+        keys.append(f"{AXIS}.{frame or 'alignment'}.{plane}")
+        planes.append(plane)
+    link_array = np.asarray(links, dtype=np.int32).reshape(-1, 2)
+    datum = [k for k, code in enumerate(link_codes) if code in DATUM_CODES]
+    return _Skeleton(
+        order=np.asarray(order, dtype=np.int64),
+        codes=tuple(codes),
+        keys=tuple(keys),
+        planes=tuple(planes),
+        axes=tuple(axes),
+        links=link_array,
+        link_codes=tuple(link_codes),
+        link_keys=tuple(link_keys),
+        starts=np.asarray(starts, dtype=np.int64),
+        datum=link_array[datum].astype(np.int64),
+    )
+
+
+@dataclass(eq=False)
+class _Group:
+    """The sections of a chunk that share a template and its missing instances."""
+
+    template: _Template
+    skeleton: _Skeleton
+    rows: np.ndarray  # chunk rows
+    points: np.ndarray  # (m, k, 2) output points
+    missing: bool
+    rule: _Rule | None = None
+    layouts: _Layouts | None = None
+    ground: np.ndarray | None = None
+    results: list[_EarthResult] | None = None
+
+
+def evaluate_sections(
+    design: CorridorDesign,
+    work: Work,
+    *,
+    token: CancelToken | None = None,
+    progress: Progress | None = None,
+    chunk: int = 512,
+) -> list[CrossSection]:
+    """The cross-section at every station of `work`. The token is checked before each chunk of stations, and
+    `progress(done, total)` is called after each chunk."""
+    prepared = design.prepared
+    total = len(work.stations)
+    out: list[CrossSection] = []
+    templates: dict[tuple[int, float], _Template] = {}
+    skeletons: dict[tuple[int, bytes], _Skeleton] = {}
+    rules: dict[DaylightValues, _Rule] = {}
+    target_ids = sorted({alignment_id for p in prepared for _role, alignment_id in p.region.bindings})
+    for lo in range(0, total, chunk):
+        if token is not None:
+            token.check()
+        hi = min(total, lo + chunk)
+        stations = work.stations[lo:hi]
+        fr = _frames(design, stations, target_ids)
+        prints = frame_fingerprint(fr, target_ids)
+        by_template: dict[tuple[int, float], list[int]] = {}
+        for k in range(hi - lo):
+            key = (int(work.regions[lo + k]), float(work.transitions[lo + k]))
+            by_template.setdefault(key, []).append(k)
+        groups: list[_Group] = []
+        for key, members in by_template.items():
+            template = templates.get(key)
+            if template is None:
+                p = prepared[key[0]]
+                template = templates[key] = _template(
+                    p.region, _values(p, key[1]), (p.region.content_key, key[1])
+                )
+            rows = np.asarray(members, dtype=np.int64)
+            positions, missing = _place(template, fr.main, fr.targets, rows)
+            patterns, inverse = np.unique(missing, axis=0, return_inverse=True)
+            for p_index, pattern in enumerate(patterns):
+                sel = np.nonzero(inverse.reshape(-1) == p_index)[0]
+                skey = (id(template), pattern.tobytes())
+                skeleton = skeletons.get(skey)
+                if skeleton is None:
+                    skeleton = skeletons[skey] = _skeleton(
+                        template, frozenset(np.nonzero(pattern)[0].tolist())
+                    )
+                group_rows = rows[sel]
+                points = positions[sel][:, skeleton.order]
+                if skeleton.axes:
+                    axis = np.stack(
+                        [_axis_points(f, plane, fr, group_rows) for f, plane in skeleton.axes], axis=1
+                    )
+                    points = np.concatenate([points, axis], axis=1)
+                group = _Group(template, skeleton, group_rows, points, bool(pattern.any()))
+                if template.daylight is not None:
+                    group.rule = rules.get(template.daylight)
+                    if group.rule is None:
+                        group.rule = rules[template.daylight] = _Rule.of(template.daylight)
+                    group.layouts = _layouts(group.rule, points, skeleton.starts, skeleton.datum)
+                groups.append(group)
+        _ground(design, fr, groups)
+        rows_out: list[CrossSection | None] = [None] * (hi - lo)
+        for group in groups:
+            for i, k in enumerate(group.rows.tolist()):
+                where = _Row(
+                    float(stations[k]), int(work.regions[lo + k]), float(work.transitions[lo + k]), k
+                )
+                rows_out[k] = _assemble(where, fr, group, i, prints[k])
+        out.extend(rows_out)  # type: ignore[arg-type]
+        if progress is not None:
+            progress(hi, total)
+    return out
+
+
+@dataclass(frozen=True)
+class _Row:
+    station: float
+    region: int
+    transition: float
+    row: int
+
+
+def frame_fingerprint(fr: _Frames, target_ids: Sequence[str]) -> np.ndarray:
+    """What a section depends on besides its region, per station: the section line, the alignment's frame and
+    each target's crossing and frame. Two sections with equal fingerprints and equal region content are equal,
+    so a span rebuild reuses a section only where its fingerprint has not changed."""
+    parts = [fr.centre, fr.across, fr.main, *(fr.targets[i] for i in target_ids)]
+    return np.concatenate(parts, axis=1)
+
+
+def frames_at(design: CorridorDesign, stations: np.ndarray) -> np.ndarray:
+    """`frame_fingerprint` at `stations`, without evaluating any section."""
+    target_ids = sorted({alignment_id for p in design.prepared for _role, alignment_id in p.region.bindings})
+    return frame_fingerprint(_frames(design, np.asarray(stations, dtype=np.float64), target_ids), target_ids)
+
+
+def _axis_points(frame_id: str | None, plane: str, fr: _Frames, rows: np.ndarray) -> np.ndarray:
+    frame = fr.main[rows] if frame_id is None else fr.targets[frame_id][rows]
+    return np.column_stack([frame[:, 0], frame[:, 1] if plane == "track" else frame[:, 2]])
+
+
+def _ground(design: CorridorDesign, fr: _Frames, groups: Sequence[_Group]) -> None:
+    """The ground at the sampled offsets of every group with a daylight, one call to the heights per chunk of
+    points, then each group's earthworks in one vectorised pass."""
+    pending = [g for g in groups if g.layouts is not None]
+    if not pending:
+        return
+    es: list[np.ndarray] = []
+    ns: list[np.ndarray] = []
+    masks: list[np.ndarray] = []
+    for group in pending:
+        lay = group.layouts
+        finite = np.isfinite(lay.x) & lay.ok[:, None]
+        centre = fr.centre[group.rows]
+        across = fr.across[group.rows]
+        es.append((centre[:, 0:1] + lay.x * across[:, 0:1])[finite])
+        ns.append((centre[:, 1:2] + lay.x * across[:, 1:2])[finite])
+        masks.append(finite)
+    e = np.concatenate(es)
+    n = np.concatenate(ns)
+    heights = np.full(len(e), np.nan)
+    if design.heights is not None:
+        for lo in range(0, len(e), _CHUNK_POINTS):
+            h, _source = design.heights(e[lo : lo + _CHUNK_POINTS], n[lo : lo + _CHUNK_POINTS])
+            heights[lo : lo + _CHUNK_POINTS] = np.asarray(h, dtype=np.float64)
+    at = 0
+    for group, finite in zip(pending, masks, strict=True):
+        g = np.full(finite.shape, np.nan)
+        size = int(finite.sum())
+        g[finite] = heights[at : at + size]
+        at += size
+        group.ground = g
+        ok = group.layouts.ok
+        group.results = [None] * len(ok)  # type: ignore[list-item]
+        if ok.any():
+            index = np.nonzero(ok)[0]
+            sub = _Layouts(**{name: value[index] for name, value in vars(group.layouts).items()})
+            for i, result in zip(index.tolist(), _earthworks(group.rule, sub, g[index]), strict=True):
+                group.results[i] = result
+
+
+def _assemble(where: _Row, fr: _Frames, group: _Group, i: int, frame: np.ndarray) -> CrossSection:
+    row = where.row
+    skeleton = group.skeleton
+    template = group.template
+    offset = group.points[i, :, 0]
+    height = group.points[i, :, 1]
+    codes, keys, planes = skeleton.codes, skeleton.keys, skeleton.planes
+    links, link_codes, link_keys = skeleton.links, skeleton.link_codes, skeleton.link_keys
+    flags = FLAG_TARGET_MISSING if group.missing else 0
+    rule = template.daylight
+    daylight_offset = np.full(2, np.nan)
+    daylight_height = np.full(2, np.nan)
+    kinds = ("none", "none")
+    ground_offset = ground_height = _EMPTY
+    ground_h = math.nan
+    cut = fill = topsoil = 0.0
+    if rule is not None:
+        result = group.results[i] if group.results is not None else None
+        if result is None:
+            flags |= FLAG_PARTIAL
+        else:
+            lay = group.layouts
+            size = int(lay.count[i])
+            ground_offset, ground_height = lay.x[i, :size], group.ground[i, :size]
+            ground_h = float(group.ground[i, lay.centre[i]])
+            cut, fill, topsoil = result.cut, result.fill, result.topsoil
+            flags |= result.flags
+            daylight_offset[:] = result.daylight_offset
+            daylight_height[:] = result.daylight_height
+            kinds = (result.kind[0], result.kind[1])
+            extra_x: list[float] = []
+            extra_h: list[float] = []
+            extra_codes: list[str] = []
+            extra_keys: list[str] = []
+            extra_links: list[tuple[int, int]] = []
+            extra_link_codes: list[str] = []
+            extra_link_keys: list[str] = []
+            base = len(offset)
+            for slot, mark in ((0, "L"), (1, "R")):
+                path = result.paths[slot]
+                if not path:
+                    continue
+                first = base + len(extra_x)
+                for j, (x, h) in enumerate(path):
+                    extra_x.append(x)
+                    extra_h.append(h)
+                    extra_codes.append(DAYLIGHT_CODE if j == len(path) - 1 else "")
+                    extra_keys.append(f"{DAYLIGHT_CODE}.{mark}.{j}")
+                for j, name in enumerate(_daylight_codes(rule, kinds[slot], path)):
+                    extra_links.append((first + j, first + j + 1))
+                    extra_link_codes.append(name)
+                    extra_link_keys.append(f"{DAYLIGHT_CODE}.{mark}.{kinds[slot]}.{j}")
+            if extra_x:
+                offset = np.concatenate([offset, extra_x])
+                height = np.concatenate([height, extra_h])
+                codes = codes + tuple(extra_codes)
+                keys = keys + tuple(extra_keys)
+                planes = planes + ("level",) * len(extra_x)
+                links = np.concatenate([links, np.asarray(extra_links, dtype=np.int32).reshape(-1, 2)])
+                link_codes = link_codes + tuple(extra_link_codes)
+                link_keys = link_keys + tuple(extra_link_keys)
+    targets = tuple(
+        (
+            role,
+            float(fr.targets[alignment_id][row, 4]),
+            float(fr.targets[alignment_id][row, 0]),
+            float(fr.targets[alignment_id][row, 1]),
+        )
+        for role, alignment_id in template.roles
+    )
+    return CrossSection(
+        station=where.station,
+        region=where.region,
+        transition=where.transition,
+        centre=(float(fr.centre[row, 0]), float(fr.centre[row, 1])),
+        across=(float(fr.across[row, 0]), float(fr.across[row, 1])),
+        roll=float(fr.main[row, 3]),
+        offset=offset,
+        height=height,
+        code=codes,
+        key=keys,
+        plane=planes,
+        links=links,
+        link_code=link_codes,
+        link_key=link_keys,
+        daylight_offset=daylight_offset,
+        daylight_height=daylight_height,
+        daylight_kind=kinds,
+        ground_offset=ground_offset,
+        ground_height=ground_height,
+        ground_h=ground_h,
+        cut_area=cut,
+        fill_area=fill,
+        topsoil_area=topsoil,
+        flags=flags,
+        targets=targets,
+        parameters=template.parameters,
+        context=template.context,
+        frame=frame,
+    )
+
+
+_EMPTY = np.empty(0)
+
+
+def section_at(design: CorridorDesign, station: float, region: int | None = None) -> CrossSection:
+    """The cross-section at `station` (contract 3). Where one region ends and the next starts, the next one's,
+    unless `region` names one. Raises `SectionError` where no region is assigned."""
+    s = float(station)
+    index = region_at(design, s) if region is None else int(region)
+    if index < 0 or index >= len(design.regions):
+        raise SectionError(f"no section is assigned at station {s:g}")
+    t = transition_at(design.regions[index], s)
+    work = Work(np.array([s]), np.array([index]), np.array([t]))
+    return evaluate_sections(design, work)[0]

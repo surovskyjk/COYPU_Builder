@@ -918,6 +918,7 @@ Sample the terrain analysis surface, bare ground only, under one alignment: the 
 | `attributions` | `dict[str, str]` | required |
 | `warnings` | `tuple[str, ...]` | `()` |
 | `warning_refs` | `tuple[MessageRef, ...]` | `()` |
+| `basis` | `str` | `'template'` |
 
 **Blobs**
 
@@ -2461,3 +2462,178 @@ Write a design's PIs, VPIs or both to CSV files (`docs/data-contracts/design-csv
 | `warning_refs` | `tuple[MessageRef, ...]` | `()` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_INTERNAL`, `E_BUSY`
+
+### `section.list`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The sections a design can be given: the built-in ones, the user's own from the per-user `sections` folder, and those only the project holds. A file that cannot be loaded is listed with its error. Read-only.
+
+**Params**
+
+None.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `sections` | `tuple[SectionInfo, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`
+
+### `section.assign`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Set a design's section regions, replacing its own: each names a section by the SHA-256 `section.list` gives, binds the section's target roles and may override parameters and blend from the region before. The project keeps each section's text. Refused as a whole, with the sentence, when a region cannot be swept. Undoable.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+| `regions` | `tuple[SectionRegionDTO, ...]` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+| `revision` | `int` | required |
+| `regions` | `tuple[SectionRegionDTO, ...]` | required |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `corridor.build`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+Sweep a design's sections along it: a section at every round displayed chainage and every key station, the surfaces by link code and the cut and fill by average end area. The result is kept for `corridor.surface_mesh` and `corridor.volumes`, stamped with the document revision; it changes no document state. A build after an edit recomputes only the sections whose frames changed. A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+| `station_from` | `float | None` | `None` |
+| `station_to` | `float | None` | `None` |
+| `spacing_m` | `float` | `1.0` |
+| `job_id` | `Annotated[str, msgspec.Meta(pattern='^[A-Za-z0-9_.:-]+$', min_length=1, max_length=64)] | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+| `revision` | `int` | required |
+| `section_count` | `int` | required |
+| `recomputed` | `int` | required |
+| `station_start` | `float` | required |
+| `station_end` | `float` | required |
+| `spacing_m` | `float` | required |
+| `codes` | `tuple[str, ...]` | required |
+| `chunk_count` | `int` | required |
+| `volumes` | `CorridorVolumesDTO` | required |
+| `terrain_revision` | `int` | required |
+| `started_revision` | `int` | `0` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`, `E_CANCELLED`, `E_DEADLINE`
+
+### `corridor.section`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+One cross-section of a design at a station, evaluated now on the current design and terrain: its points, links, daylight, ground line, areas and targets. Read-only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+| `station` | `float` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+| `station` | `float` | required |
+| `region` | `int` | required |
+| `section_ref` | `str` | required |
+| `transition` | `float` | required |
+| `roll` | `float` | required |
+| `offset` | `tuple[float, ...]` | required |
+| `height` | `tuple[float, ...]` | required |
+| `code` | `tuple[str, ...]` | required |
+| `key` | `tuple[str, ...]` | required |
+| `plane` | `tuple[str, ...]` | required |
+| `links` | `tuple[tuple[int, int], ...]` | required |
+| `link_code` | `tuple[str, ...]` | required |
+| `daylight_offset` | `tuple[float | None, float | None]` | required |
+| `daylight_height` | `tuple[float | None, float | None]` | required |
+| `daylight_kind` | `tuple[str, str]` | required |
+| `ground_offset` | `tuple[float, ...]` | required |
+| `ground_height` | `tuple[float | None, ...]` | required |
+| `ground_h` | `float | None` | required |
+| `cut_area` | `float` | required |
+| `fill_area` | `float` | required |
+| `topsoil_area` | `float` | required |
+| `flags` | `int` | required |
+| `targets` | `tuple[SectionTargetDTO, ...]` | required |
+| `parameters` | `dict[str, float]` | required |
+| `terrain_revision` | `int` | required |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`
+
+### `corridor.surface_mesh`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The mesh chunks of one surface of the built corridor, tile-local float32 in Godot axes, like `alignment.track_mesh`. `stale` says the corridor no longer matches the document. Read-only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+| `code` | `str` | required |
+| `chunk_index` | `int | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+| `code` | `str` | required |
+| `revision` | `int` | required |
+| `stale` | `bool` | required |
+| `chunk_count` | `int` | required |
+| `chunks` | `tuple[CorridorMeshChunkInfo, ...]` | required |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`
+
+### `corridor.volumes`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The cut, fill and topsoil volumes of the built corridor, per region and in total. `stale` says the corridor no longer matches the document. Read-only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+| `revision` | `int` | required |
+| `stale` | `bool` | required |
+| `section_count` | `int` | required |
+| `station_start` | `float` | required |
+| `station_end` | `float` | required |
+| `volumes` | `CorridorVolumesDTO` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`

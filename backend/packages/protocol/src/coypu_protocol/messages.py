@@ -1007,6 +1007,8 @@ class GroundProfileResult(msgspec.Struct, frozen=True):
     attributions: dict[str, str]  # source id -> attribution, for each of `source_ids` that is in the project
     warnings: tuple[str, ...] = ()  # the terrain build's warnings, as `terrain.tiles` reports them
     warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
+    # "template", or "corridor" when a design's cut and fill come from its built corridor (T-179)
+    basis: str = "template"
 
 
 # --- alignment.bands -------------------------------------------------------------------------------------
@@ -1911,6 +1913,171 @@ class DesignExportCsvResult(msgspec.Struct, frozen=True):
     order: str
     warnings: tuple[str, ...] = ()
     warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
+
+
+# --- section.* / corridor.* (T-179) -------------------------------------------------------------------------
+# Sections assigned to a design, the corridor swept along it, its surfaces and volumes.
+# See docs/data-contracts/sections.md.
+
+
+class SectionInfo(msgspec.Struct, frozen=True):
+    name: str  # the file's `name`, or its file name when it could not be loaded
+    source: str  # "builtin", "user" (the per-user sections folder) or "project" (held by the project only)
+    section_ref: str | None  # the SHA-256 of the file's text: what `section.assign` names; None with `error`
+    title: str = ""
+    mode: str = ""  # heavy_rail | light_rail_tram | trolleybus | road_service
+    roles: tuple[str, ...] = ()  # the target roles a region must bind
+    parameters: tuple[str, ...] = ()  # the parameter names, in the file's order
+    error: str | None = None  # `source:line:column: message` when the file could not be loaded
+
+
+class SectionListResult(msgspec.Struct, frozen=True):
+    sections: tuple[SectionInfo, ...]
+
+
+class SectionRegionDTO(msgspec.Struct, frozen=True):
+    station_from: float  # absolute metres
+    station_to: float
+    section_ref: str  # the SHA-256 `section.list` gives
+    bindings: dict[str, str] = {}  # target role -> alignment id (an imported alignment or a design)
+    parameter_overrides: dict[str, str] = {}  # parameter -> expression that replaces the file's own
+    transition_m: float = 0.0  # blends the region before into this one over its first metres
+
+
+class SectionAssignParams(msgspec.Struct, frozen=True):
+    design_id: str
+    regions: tuple[SectionRegionDTO, ...]  # in station order; they replace the design's regions (none: clear)
+
+
+class SectionAssignResult(msgspec.Struct, frozen=True):
+    design_id: str
+    revision: int
+    regions: tuple[SectionRegionDTO, ...]
+
+
+class CorridorBuildParams(msgspec.Struct, frozen=True):
+    design_id: str
+    station_from: float | None = None  # None: the start of the first region
+    station_to: float | None = None  # None: the end of the last region
+    spacing_m: float = 1.0  # round displayed chainages, plus every key station
+    job_id: JobId | None = None
+
+
+class RegionVolumesDTO(msgspec.Struct, frozen=True):
+    region: int  # the index into the design's regions
+    station_from: float
+    station_to: float
+    cut_m3: float
+    fill_m3: float
+    topsoil_m3: float
+
+
+class CorridorVolumesDTO(msgspec.Struct, frozen=True):
+    cut_m3: float  # by average end area, never across a section with no ground
+    fill_m3: float
+    topsoil_m3: float
+    regions: tuple[RegionVolumesDTO, ...]
+    no_ground_spans: tuple[tuple[float, float], ...]
+
+
+class CorridorBuildResult(msgspec.Struct, frozen=True):
+    design_id: str
+    revision: int  # the document revision the corridor was built at
+    section_count: int
+    recomputed: int  # the sections this build computed; the others were reused (ADR 0013 §7)
+    station_start: float
+    station_end: float
+    spacing_m: float
+    codes: tuple[str, ...]  # the surface codes `corridor.surface_mesh` serves
+    chunk_count: int
+    volumes: CorridorVolumesDTO
+    terrain_revision: int
+    started_revision: int = 0
+
+
+class CorridorSectionParams(msgspec.Struct, frozen=True):
+    design_id: str
+    station: float
+
+
+class SectionTargetDTO(msgspec.Struct, frozen=True):
+    role: str
+    station: float  # the station on the target where the section line crosses it
+    offset: float  # along the section line, left positive
+    height: float  # the target's track-plane centre height there
+
+
+class CorridorSectionResult(msgspec.Struct, frozen=True):
+    """One cross-section, in its own plane: offsets across (left positive) and absolute heights. A null height
+    is a ground sample with no ground."""
+
+    design_id: str
+    station: float
+    region: int
+    section_ref: str
+    transition: float  # the fraction of the way from the region before: 1 outside a transition
+    roll: float  # the track plane's roll [rad]
+    offset: tuple[float, ...]  # the points
+    height: tuple[float, ...]
+    code: tuple[str, ...]
+    key: tuple[str, ...]
+    plane: tuple[str, ...]  # "track" or "level", per point
+    links: tuple[tuple[int, int], ...]  # point indices
+    link_code: tuple[str, ...]
+    daylight_offset: tuple[float | None, float | None]  # left, right; null where the side found no ground
+    daylight_height: tuple[float | None, float | None]
+    daylight_kind: tuple[str, str]
+    ground_offset: tuple[float, ...]
+    ground_height: tuple[float | None, ...]
+    ground_h: float | None  # the ground under the centreline
+    cut_area: float
+    fill_area: float
+    topsoil_area: float
+    flags: int  # 1 no ground, 2 open side, 4 partial ground, 16 a target not crossed
+    targets: tuple[SectionTargetDTO, ...]
+    parameters: dict[str, float]  # in SI units
+    terrain_revision: int
+
+
+class CorridorSurfaceMeshParams(msgspec.Struct, frozen=True):
+    design_id: str
+    code: str  # a surface code `corridor.build` lists
+    chunk_index: int | None = None  # None: every chunk
+
+
+class CorridorMeshChunkInfo(msgspec.Struct, frozen=True):
+    chunk_index: int
+    station_start: float
+    station_end: float
+    tile_origin: tuple[float, float, float]  # Godot axes, relative to the project base point
+    vertex_count: int
+    index_count: int
+
+
+class CorridorSurfaceMeshResult(msgspec.Struct, frozen=True):
+    """Blobs `vertices_<i>`, `normals_<i>`, `uvs_<i>` (float32, tile-local Godot axes) and `indices_<i>`
+    (int32, clockwise seen from the normal side, as Godot culls) for each chunk `i`."""
+
+    design_id: str
+    code: str
+    revision: int  # the document revision the corridor was built at
+    stale: bool  # the design, its sections, a target or the terrain changed since: build again
+    chunk_count: int
+    chunks: tuple[CorridorMeshChunkInfo, ...]
+
+
+class CorridorVolumesParams(msgspec.Struct, frozen=True):
+    design_id: str
+
+
+class CorridorVolumesResult(msgspec.Struct, frozen=True):
+    design_id: str
+    revision: int
+    stale: bool
+    section_count: int
+    station_start: float
+    station_end: float
+    volumes: CorridorVolumesDTO
 
 
 class AlignmentGetParams(msgspec.Struct, frozen=True):
@@ -3933,6 +4100,108 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
             ErrorCode.BUSY,
         ),
         effects=("file_write",),
+    ),
+    MethodSpec(
+        name="section.list",
+        summary=(
+            "The sections a design can be given: the built-in ones, the user's own from the per-user "
+            "`sections` folder, and those only the project holds. A file that cannot be loaded is listed "
+            "with its error. Read-only."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=None,
+        result=SectionListResult,
+        errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT),
+    ),
+    MethodSpec(
+        name="section.assign",
+        summary=(
+            "Set a design's section regions, replacing its own: each names a section by the SHA-256 "
+            "`section.list` gives, binds the section's target roles and may override parameters and blend "
+            "from the region before. The project keeps each section's text. Refused as a whole, with the "
+            "sentence, when a region cannot be swept. Undoable."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=SectionAssignParams,
+        result=SectionAssignResult,
+        errors=(
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.NOT_FOUND,
+            ErrorCode.INTERNAL,
+        ),
+    ),
+    MethodSpec(
+        name="corridor.build",
+        summary=(
+            "Sweep a design's sections along it: a section at every round displayed chainage and every key "
+            "station, the surfaces by link code and the cut and fill by average end area. The result is "
+            "kept for `corridor.surface_mesh` and `corridor.volumes`, stamped with the document revision; "
+            "it changes no document state. A build after an edit recomputes only the sections whose frames "
+            "changed."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=CorridorBuildParams,
+        result=CorridorBuildResult,
+        errors=(
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.NOT_FOUND,
+            ErrorCode.BUSY,
+        ),
+    ),
+    MethodSpec(
+        name="corridor.section",
+        summary=(
+            "One cross-section of a design at a station, evaluated now on the current design and terrain: "
+            "its points, links, daylight, ground line, areas and targets. Read-only."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=CorridorSectionParams,
+        result=CorridorSectionResult,
+        errors=(
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.NOT_FOUND,
+            ErrorCode.BUSY,
+        ),
+    ),
+    MethodSpec(
+        name="corridor.surface_mesh",
+        summary=(
+            "The mesh chunks of one surface of the built corridor, tile-local float32 in Godot axes, like "
+            "`alignment.track_mesh`. `stale` says the corridor no longer matches the document. Read-only."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=CorridorSurfaceMeshParams,
+        result=CorridorSurfaceMeshResult,
+        errors=(
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.NOT_FOUND,
+            ErrorCode.BUSY,
+        ),
+    ),
+    MethodSpec(
+        name="corridor.volumes",
+        summary=(
+            "The cut, fill and topsoil volumes of the built corridor, per region and in total. `stale` says "
+            "the corridor no longer matches the document. Read-only."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=CorridorVolumesParams,
+        result=CorridorVolumesResult,
+        errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.NOT_FOUND),
     ),
 )
 METHODS: tuple[MethodSpec, ...] = _with_jobs(_with_read_only(_METHODS_AS_DECLARED))
