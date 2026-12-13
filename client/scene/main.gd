@@ -91,6 +91,7 @@ const BASEMAP_LAYER_ID := "basemap"
 var _library_editor: LibraryEditor  # the library and the placement tools of the Library addon (T-193)
 var _systems_editor: SystemsEditor  # the systems by rule of the Systems addon (T-198)
 var _junction_editor: JunctionEditor  # the junctions of the Junctions addon (T-188)
+var _measure_editor: MeasureEditor  # the measure tool of the Measure addon (T-202)
 
 var _timeline: TimelineState
 var _playback: PlaybackController
@@ -281,6 +282,10 @@ func _ready() -> void:
 	add_child(_junction_editor)
 	_junction_editor.setup(self, _world as SubViewport, _shell)
 	_shell.ribbon().command_invoked.connect(_junction_editor.on_command)
+	_measure_editor = MeasureEditor.new()
+	add_child(_measure_editor)
+	_measure_editor.setup(self, _world as SubViewport, _shell)
+	_shell.ribbon().command_invoked.connect(_measure_editor.on_command)
 
 	# A scene reload (T-145 B) finds the backend up already: it starts nothing, and bootstraps from the backend's project.
 	if Backend.state() == Backend.State.DISCONNECTED:
@@ -337,6 +342,11 @@ func systems_editor() -> SystemsEditor:
 
 func junction_editor() -> JunctionEditor:
 	return _junction_editor
+
+
+## The measure tool of the Review tab (T-202): the capture driver measures through it.
+func measure_editor() -> MeasureEditor:
+	return _measure_editor
 
 
 func shell() -> UiShell:

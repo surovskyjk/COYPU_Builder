@@ -8,8 +8,12 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1056
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1064
 msgid "  (%s)"
+msgstr ""
+
+#: client/addons/coypu_measure/measure_text.gd:96
+msgid " (past the design's end)"
 msgstr ""
 
 #: client/addons/coypu_profile/profile_panel.gd:1247
@@ -48,7 +52,19 @@ msgstr ""
 msgid " — COYPU Builder"
 msgstr ""
 
-#: client/addons/coypu_profile/profile_panel.gd:1191 client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:283 client/addons/coypu_shell/ui/top_bar/ribbon.gd:774
+#: client/addons/coypu_measure/measure_text.gd:169
+msgid "%d corner"
+msgid_plural "%d corners"
+msgstr[0] ""
+msgstr[1] ""
+
+#: client/addons/coypu_measure/measure_text.gd:166
+msgid "%d point"
+msgid_plural "%d points"
+msgstr[0] ""
+msgstr[1] ""
+
+#: client/addons/coypu_profile/profile_panel.gd:1191 client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:283 client/addons/coypu_shell/ui/top_bar/ribbon.gd:782
 msgid "%s\n%s"
 msgstr ""
 
@@ -72,7 +88,7 @@ msgstr ""
 msgid "%s %s %s %s too many tiles to list; %s"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_group.gd:116 client/addons/coypu_checks/issue_list.gd:294 client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:284 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2162 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:970 client/addons/coypu_shell/ui/shell/project_files.gd:149 client/addons/coypu_shell/ui/shell/ui_shell.gd:2201 client/addons/coypu_systems/rule_dialog.gd:597
+#: client/addons/coypu_checks/checks_group.gd:116 client/addons/coypu_checks/issue_list.gd:294 client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:284 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2162 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:970 client/addons/coypu_shell/ui/shell/project_files.gd:149 client/addons/coypu_shell/ui/shell/ui_shell.gd:2202 client/addons/coypu_systems/rule_dialog.gd:597
 msgid "%s (%s)"
 msgstr ""
 
@@ -112,7 +128,7 @@ msgstr ""
 msgid "%s UTC"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2594
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2595
 msgid "%s [%s] %s m"
 msgstr ""
 
@@ -342,7 +358,7 @@ msgstr ""
 msgid "%s ‰"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1056
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1064
 msgid "%s%s\n%s"
 msgstr ""
 
@@ -354,6 +370,10 @@ msgstr ""
 msgid "%s, limit %s"
 msgstr ""
 
+#: client/addons/coypu_measure/measure_text.gd:90
+msgid "%s, offset %s, %s above the top of rail"
+msgstr ""
+
 #: client/addons/coypu_library/place_tool.gd:197
 msgid "%s, offset %s, height %s"
 msgstr ""
@@ -362,7 +382,7 @@ msgstr ""
 msgid "%s. %s"
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:240 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:912 client/addons/coypu_systems/systems_text.gd:213
+#: client/addons/coypu_checks/issue_list.gd:240 client/addons/coypu_measure/measure_text.gd:181 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:912 client/addons/coypu_systems/systems_text.gd:213
 msgid "%s: %s"
 msgstr ""
 
@@ -466,6 +486,10 @@ msgstr ""
 msgid ", a default"
 msgstr ""
 
+#: client/addons/coypu_measure/measure_text.gd:94
+msgid ", cant %s mm"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2840
 msgid "0 turns the near band off. A value below 6 m is widened to the 6 m track clearance."
 msgstr ""
@@ -550,6 +574,10 @@ msgstr ""
 msgid "A light theme with a ribbon and docked panels around the 3D view."
 msgstr ""
 
+#: client/addons/coypu_measure/measure_tool.gd:429
+msgid "A measurement needs at least two points."
+msgstr ""
+
 #: client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:1182
 msgid "A name needs 1 to 120 characters, with no line breaks or control characters."
 msgstr ""
@@ -596,6 +624,10 @@ msgstr ""
 
 #: client/addons/coypu_junctions/junction_messages.gd:143
 msgid "A symmetrical turnout sits where its main track ends ({track_end}), not at {station}."
+msgstr ""
+
+#: client/addons/coypu_measure/measure_panel.gd:111
+msgid "A track snap rounds the station to this step; 0 keeps the station under the pointer."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:327
@@ -678,11 +710,11 @@ msgstr ""
 msgid "Add a stage at the end of the list."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:235
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:238
 msgid "Add a track derived from the selected design, on its left or right at a spacing: it follows every edit of the design until it is detached."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:234
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:237
 msgid "Add parallel track…"
 msgstr ""
 
@@ -718,7 +750,7 @@ msgstr ""
 msgid "Adding the item to the library…"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:263 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:369 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:341 client/addons/coypu_shell/ui/top_bar/ribbon.gd:925
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:263 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:369 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:341 client/addons/coypu_shell/ui/top_bar/ribbon.gd:933
 msgid "Alignment"
 msgstr ""
 
@@ -730,15 +762,15 @@ msgstr ""
 msgid "Alignment design"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2597
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2598
 msgid "Alignment: %s, %s km"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2599
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2600
 msgid "Alignments: %s, %s km"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2587
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2588
 msgid "Alignments: none"
 msgstr ""
 
@@ -776,6 +808,10 @@ msgstr ""
 
 #: client/addons/coypu_library/model_import_dialog.gd:485
 msgid "Along a track"
+msgstr ""
+
+#: client/addons/coypu_measure/measure_tool.gd:426
+msgid "An area needs at least three corners."
 msgstr ""
 
 #: client/addons/coypu_library/assembly_editor/assembly_editor.gd:202
@@ -822,7 +858,7 @@ msgstr ""
 msgid "An online source is cut to a corridor around an alignment — import an alignment first"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:601
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:609
 msgid "Animate"
 msgstr ""
 
@@ -838,7 +874,7 @@ msgstr ""
 msgid "Anywhere keeps the object where it is placed. Along a track keeps its station and offset, so it follows the track."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:934
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:942
 msgid "Application"
 msgstr ""
 
@@ -846,15 +882,31 @@ msgstr ""
 msgid "Apply"
 msgstr ""
 
+#: client/addons/coypu_measure/measure_text.gd:22 client/addons/coypu_measure/measure_text.gd:145
+msgid "Area"
+msgstr ""
+
+#: client/addons/coypu_measure/measure_text.gd:122 client/addons/coypu_measure/measure_text.gd:144
+msgid "Area %s"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/dialogs/provider_reimport_dialog.gd:59
 msgid "Area: %s."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:274 client/addons/coypu_shell/ui/top_bar/ribbon.gd:275
+#: client/addons/coypu_measure/measure_tool.gd:416
+msgid "Area: click the first corner. Esc leaves the tool."
+msgstr ""
+
+#: client/addons/coypu_measure/measure_tool.gd:417
+msgid "Area: click the next corner. Enter or a double click closes it, Esc cancels."
+msgstr ""
+
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:282 client/addons/coypu_shell/ui/top_bar/ribbon.gd:283
 msgid "Array"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:275
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:283
 msgid "Array along a track"
 msgstr ""
 
@@ -898,7 +950,7 @@ msgstr ""
 msgid "At the pointer"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:299 client/addons/coypu_shell/ui/top_bar/ribbon.gd:300
+#: client/addons/coypu_measure/measure_panel.gd:94 client/addons/coypu_shell/ui/top_bar/ribbon.gd:307 client/addons/coypu_shell/ui/top_bar/ribbon.gd:308
 msgid "Attach"
 msgstr ""
 
@@ -950,11 +1002,15 @@ msgstr ""
 msgid "Automatic drapes the base map on the terrain when the project has terrain and the file has no Z."
 msgstr ""
 
+#: client/addons/coypu_measure/measure_panel.gd:92
+msgid "Axis"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1377
 msgid "Backend busy, retrying…"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2568
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2569
 msgid "Backend: %s"
 msgstr ""
 
@@ -990,7 +1046,7 @@ msgstr ""
 msgid "Bars to %s m³"
 msgstr ""
 
-#: client/scene/main.gd:253
+#: client/scene/main.gd:254
 msgid "Base map"
 msgstr ""
 
@@ -1050,7 +1106,7 @@ msgstr ""
 msgid "Buffer half-width"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:250
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:253
 msgid "Build"
 msgstr ""
 
@@ -1058,7 +1114,7 @@ msgstr ""
 msgid "Build an assembly from the library's items in the assembly editor."
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:332 client/addons/coypu_cross_section/cross_section_view.gd:132 client/addons/coypu_shell/ui/top_bar/ribbon.gd:249
+#: client/addons/coypu_cross_section/corridor_editor.gd:332 client/addons/coypu_cross_section/cross_section_view.gd:132 client/addons/coypu_shell/ui/top_bar/ribbon.gd:252
 msgid "Build corridor"
 msgstr ""
 
@@ -1070,7 +1126,7 @@ msgstr ""
 msgid "Build the corridor again as soon as an edit makes it stale. Off: build it with Build corridor."
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:333 client/addons/coypu_shell/ui/top_bar/ribbon.gd:251
+#: client/addons/coypu_cross_section/corridor_editor.gd:333 client/addons/coypu_shell/ui/top_bar/ribbon.gd:254
 msgid "Build the corridor of the selected design from its sections: its surfaces in 3D and its volumes. Press again to cancel."
 msgstr ""
 
@@ -1122,7 +1178,7 @@ msgstr ""
 msgid "CRS %s"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2579
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2580
 msgid "CRS: %s"
 msgstr ""
 
@@ -1130,19 +1186,19 @@ msgstr ""
 msgid "CSV file"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:224
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:227
 msgid "CSV in"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:229
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:232
 msgid "CSV out"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:352
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:360
 msgid "Cab"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:354
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:362
 msgid "Cab camera: the driver's view from the lead car."
 msgstr ""
 
@@ -1166,7 +1222,7 @@ msgstr ""
 msgid "Canopy height"
 msgstr ""
 
-#: client/addons/coypu_alignment/design_inspector_section.gd:230 client/addons/coypu_profile/bands_strip.gd:160 client/addons/coypu_profile/bands_strip.gd:179 client/addons/coypu_shell/ui/top_bar/ribbon.gd:939
+#: client/addons/coypu_alignment/design_inspector_section.gd:230 client/addons/coypu_profile/bands_strip.gd:160 client/addons/coypu_profile/bands_strip.gd:179 client/addons/coypu_shell/ui/top_bar/ribbon.gd:947
 msgid "Cant"
 msgstr ""
 
@@ -1226,7 +1282,7 @@ msgstr ""
 msgid "Check every design against the active rule packs"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:337
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:345
 msgid "Check the network of the active mode, derived from its tracks and junctions, and list what is wrong."
 msgstr ""
 
@@ -1246,7 +1302,7 @@ msgstr ""
 msgid "Checking… %s of %s"
 msgstr ""
 
-#: client/addons/coypu_checks/limit_bands.gd:27 client/addons/coypu_shell/ui/top_bar/ribbon.gd:918 client/addons/coypu_shell/ui/top_bar/ribbon.gd:929
+#: client/addons/coypu_checks/limit_bands.gd:27 client/addons/coypu_shell/ui/top_bar/ribbon.gd:926 client/addons/coypu_shell/ui/top_bar/ribbon.gd:937
 msgid "Checks"
 msgstr ""
 
@@ -1362,6 +1418,10 @@ msgstr ""
 msgid "Classification"
 msgstr ""
 
+#: client/addons/coypu_measure/measure_panel.gd:143
+msgid "Clear"
+msgstr ""
+
 #: client/addons/coypu_checks/checks_session.gd:512
 msgid "Clearance and spacing"
 msgstr ""
@@ -1390,6 +1450,10 @@ msgstr ""
 msgid "Click the end of the range on the same track."
 msgstr ""
 
+#: client/addons/coypu_measure/measure_tool.gd:428
+msgid "Click the point to measure."
+msgstr ""
+
 #: client/addons/coypu_alignment/alignment_editor.gd:411
 msgid "Click the points of the design; double-click or press Enter to finish."
 msgstr ""
@@ -1406,7 +1470,7 @@ msgstr ""
 msgid "Click the start of the range on a track. Esc cancels."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2201
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2202
 msgid "Click to see where the terrain, imagery, buildings, vegetation and water come from."
 msgstr ""
 
@@ -1414,7 +1478,7 @@ msgstr ""
 msgid "Clip"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:65 client/addons/coypu_shell/ui/dialogs/hidden_objects_dialog.gd:32 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1643 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:39 client/addons/coypu_shell/ui/dialogs/topology_dialog.gd:27 client/addons/coypu_shell/ui/shell/ui_shell.gd:2259 client/addons/coypu_shell/ui/variants/compare_dialog.gd:45 client/addons/coypu_shell/ui/variants/stages_dialog.gd:34 client/addons/coypu_shell/ui/variants/variants_dialog.gd:39
+#: client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:65 client/addons/coypu_shell/ui/dialogs/hidden_objects_dialog.gd:32 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1643 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:39 client/addons/coypu_shell/ui/dialogs/topology_dialog.gd:27 client/addons/coypu_shell/ui/shell/ui_shell.gd:2260 client/addons/coypu_shell/ui/variants/compare_dialog.gd:45 client/addons/coypu_shell/ui/variants/stages_dialog.gd:34 client/addons/coypu_shell/ui/variants/variants_dialog.gd:39
 msgid "Close"
 msgstr ""
 
@@ -1426,7 +1490,7 @@ msgstr ""
 msgid "Close the issue list"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:173
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:176
 msgid "Close the open project and start an empty one. Unsaved changes are asked about first."
 msgstr ""
 
@@ -1462,11 +1526,11 @@ msgstr ""
 msgid "Compare with"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:260
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:268
 msgid "Compute"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/run_compute.gd:115 client/addons/coypu_shell/ui/top_bar/ribbon.gd:259
+#: client/addons/coypu_shell/ui/shell/run_compute.gd:115 client/addons/coypu_shell/ui/top_bar/ribbon.gd:267
 msgid "Compute runs"
 msgstr ""
 
@@ -1506,7 +1570,7 @@ msgstr ""
 msgid "Computing speeds: the engines are running…"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:593
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:601
 msgid "Construct"
 msgstr ""
 
@@ -1534,11 +1598,27 @@ msgstr ""
 msgid "Copied from"
 msgstr ""
 
+#: client/addons/coypu_measure/measure_panel.gd:232
+msgid "Copy"
+msgstr ""
+
+#: client/addons/coypu_measure/measure_panel.gd:138
+msgid "Copy all"
+msgstr ""
+
+#: client/addons/coypu_measure/measure_panel.gd:139
+msgid "Copy every result as text."
+msgstr ""
+
 #: client/addons/coypu_cross_section/section_parameter_form.gd:60
 msgid "Copy this built-in section into the project, and point this design's regions at the copy, to edit it."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:101 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:75 client/addons/coypu_shell/ui/top_bar/ribbon.gd:924 client/addons/coypu_viewport/scene/corridor/corridor_surfaces.gd:128
+#: client/addons/coypu_measure/measure_panel.gd:233
+msgid "Copy this result as text."
+msgstr ""
+
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:101 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:75 client/addons/coypu_shell/ui/top_bar/ribbon.gd:932 client/addons/coypu_viewport/scene/corridor/corridor_surfaces.gd:128
 msgid "Corridor"
 msgstr ""
 
@@ -1590,7 +1670,7 @@ msgstr ""
 msgid "Created, never classified"
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:78 client/addons/coypu_cross_section/cross_section_view.gd:350 client/addons/coypu_shell/ui/top_bar/ribbon.gd:254
+#: client/addons/coypu_cross_section/corridor_editor.gd:78 client/addons/coypu_cross_section/cross_section_view.gd:350 client/addons/coypu_shell/ui/top_bar/ribbon.gd:257
 msgid "Cross-section"
 msgstr ""
 
@@ -1602,7 +1682,7 @@ msgstr ""
 msgid "Crossing deck"
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:191 client/addons/coypu_shell/ui/top_bar/ribbon.gd:315 client/addons/coypu_shell/ui/top_bar/ribbon.gd:316
+#: client/addons/coypu_junctions/junction_messages.gd:191 client/addons/coypu_shell/ui/top_bar/ribbon.gd:323 client/addons/coypu_shell/ui/top_bar/ribbon.gd:324
 msgid "Crossover"
 msgstr ""
 
@@ -1614,7 +1694,7 @@ msgstr ""
 msgid "Culvert"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:939
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:947
 msgid "Curvature"
 msgstr ""
 
@@ -1642,7 +1722,7 @@ msgstr ""
 msgid "Data"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2236
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2237
 msgid "Data sources"
 msgstr ""
 
@@ -1746,6 +1826,10 @@ msgstr ""
 msgid "Derived from “%s”; detach it to edit."
 msgstr ""
 
+#: client/addons/coypu_measure/measure_panel.gd:79
+msgid "Design"
+msgstr ""
+
 #: client/addons/coypu_alignment/alignment_editor.gd:410
 msgid "Design %s"
 msgstr ""
@@ -1778,7 +1862,7 @@ msgstr ""
 msgid "Detect reads the files and finds their kind. Choose a kind only when that is wrong."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:916
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:924
 msgid "Diagnostics"
 msgstr ""
 
@@ -1786,7 +1870,7 @@ msgstr ""
 msgid "Diagnostics limits"
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:195 client/addons/coypu_shell/ui/top_bar/ribbon.gd:325 client/addons/coypu_shell/ui/top_bar/ribbon.gd:326
+#: client/addons/coypu_junctions/junction_messages.gd:195 client/addons/coypu_shell/ui/top_bar/ribbon.gd:333 client/addons/coypu_shell/ui/top_bar/ribbon.gd:334
 msgid "Diamond"
 msgstr ""
 
@@ -1800,6 +1884,22 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3047 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:686
 msgid "Display resolution"
+msgstr ""
+
+#: client/addons/coypu_measure/measure_text.gd:18
+msgid "Distance"
+msgstr ""
+
+#: client/addons/coypu_measure/measure_text.gd:139
+msgid "Distance %s"
+msgstr ""
+
+#: client/addons/coypu_measure/measure_tool.gd:408
+msgid "Distance: click the first point. Esc leaves the tool."
+msgstr ""
+
+#: client/addons/coypu_measure/measure_tool.gd:409
+msgid "Distance: click the second point, or type a length (Tab: an angle) and press Enter. Esc cancels."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:89
@@ -1846,15 +1946,15 @@ msgstr ""
 msgid "Drape on the terrain"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:218
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:221
 msgid "Draw"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:220
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:223
 msgid "Draw a new design: click its points in the 3D view, double-click or press Enter to finish. Backspace removes the last point, Esc cancels."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:218
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:221
 msgid "Draw design"
 msgstr ""
 
@@ -1918,7 +2018,7 @@ msgstr ""
 msgid "East-North"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:213
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:216
 msgid "Edit"
 msgstr ""
 
@@ -1930,11 +2030,11 @@ msgstr ""
 msgid "Edit assembly…"
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:1130 client/addons/coypu_shell/ui/top_bar/ribbon.gd:213
+#: client/addons/coypu_alignment/alignment_editor.gd:1130 client/addons/coypu_shell/ui/top_bar/ribbon.gd:216
 msgid "Edit design"
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:1130 client/addons/coypu_shell/ui/top_bar/ribbon.gd:215
+#: client/addons/coypu_alignment/alignment_editor.gd:1130 client/addons/coypu_shell/ui/top_bar/ribbon.gd:218
 msgid "Edit the selected alignment design: drag a PI in the 3D view, or type its values in the Inspector. Esc leaves."
 msgstr ""
 
@@ -1952,6 +2052,10 @@ msgstr ""
 
 #: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1279
 msgid "Empty: the definition's default, {default}. A value with its unit, or an expression of the assembly's parameters."
+msgstr ""
+
+#: client/addons/coypu_measure/measure_panel.gd:93
+msgid "Ends"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/shell/ui_preset.gd:49
@@ -2026,7 +2130,7 @@ msgstr ""
 msgid "Entry transition"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:209
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:212
 msgid "Envelope"
 msgstr ""
 
@@ -2074,11 +2178,11 @@ msgstr ""
 msgid "Export"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:228
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:231
 msgid "Export CSV…"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:228
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:231
 msgid "Export PIs and VPIs to CSV…"
 msgstr ""
 
@@ -2086,11 +2190,11 @@ msgstr ""
 msgid "Export corridor envelope"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:208
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:211
 msgid "Export corridor envelope…"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:208
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:211
 msgid "Export envelope…"
 msgstr ""
 
@@ -2110,7 +2214,7 @@ msgstr ""
 msgid "Extent"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:932
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:940
 msgid "Family"
 msgstr ""
 
@@ -2138,7 +2242,7 @@ msgstr ""
 msgid "Fetch today’s data for “%s”? No server is set for it, so it cannot be fetched yet. Set its address under “OpenStreetMap server (Overpass)” in Settings."
 msgstr ""
 
-#: client/addons/coypu_library/model_import_dialog.gd:456 client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:302 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:369 client/addons/coypu_shell/ui/top_bar/ribbon.gd:924
+#: client/addons/coypu_library/model_import_dialog.gd:456 client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:302 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:369 client/addons/coypu_shell/ui/top_bar/ribbon.gd:932
 msgid "File"
 msgstr ""
 
@@ -2214,7 +2318,7 @@ msgstr ""
 msgid "Format"
 msgstr ""
 
-#: client/addons/coypu_library/model_import_dialog.gd:487 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:88
+#: client/addons/coypu_library/model_import_dialog.gd:487 client/addons/coypu_measure/measure_panel.gd:337 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:88
 msgid "Formation"
 msgstr ""
 
@@ -2290,7 +2394,7 @@ msgstr ""
 msgid "Grade out %s %%"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:939
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:947
 msgid "Gradient"
 msgstr ""
 
@@ -2302,7 +2406,7 @@ msgstr ""
 msgid "Gradients"
 msgstr ""
 
-#: client/addons/coypu_library/model_import_dialog.gd:487 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:140
+#: client/addons/coypu_library/model_import_dialog.gd:487 client/addons/coypu_measure/measure_panel.gd:339 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:140
 msgid "Ground"
 msgstr ""
 
@@ -2338,7 +2442,7 @@ msgstr ""
 msgid "Heavy rail"
 msgstr ""
 
-#: client/addons/coypu_alignment/design_inspector_section.gd:239 client/addons/coypu_library/library_editor.gd:827 client/addons/coypu_library/model_import_dialog.gd:487 client/addons/coypu_shell/ui/top_bar/ribbon.gd:294 client/addons/coypu_shell/ui/top_bar/ribbon.gd:295
+#: client/addons/coypu_alignment/design_inspector_section.gd:239 client/addons/coypu_library/library_editor.gd:827 client/addons/coypu_library/model_import_dialog.gd:487 client/addons/coypu_measure/measure_panel.gd:99 client/addons/coypu_shell/ui/top_bar/ribbon.gd:302 client/addons/coypu_shell/ui/top_bar/ribbon.gd:303
 msgid "Height"
 msgstr ""
 
@@ -2354,7 +2458,7 @@ msgstr ""
 msgid "Height attribute"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:295
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:303
 msgid "Height reference"
 msgstr ""
 
@@ -2422,12 +2526,20 @@ msgstr ""
 msgid "History"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:603
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:611
 msgid "Home"
 msgstr ""
 
 #: client/addons/coypu_profile/bands_strip.gd:156
 msgid "Horizontal"
+msgstr ""
+
+#: client/addons/coypu_measure/measure_text.gd:167
+msgid "Horizontal %s"
+msgstr ""
+
+#: client/addons/coypu_measure/measure_text.gd:113 client/addons/coypu_measure/measure_text.gd:163
+msgid "Horizontal %s, rise %s, grade %s"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2776
@@ -2442,7 +2554,7 @@ msgstr ""
 msgid "How much of the 3D view shows through the floating panels of the Sandbox style (40 % to 100 % opaque)."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:359
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:367
 msgid "How the 3D view draws the scene. The panels and the ribbon do not change."
 msgstr ""
 
@@ -2462,23 +2574,23 @@ msgstr ""
 msgid "Imagery source"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2196 client/addons/coypu_shell/ui/shell/ui_shell.gd:2399
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2197 client/addons/coypu_shell/ui/shell/ui_shell.gd:2400
 msgid "Imagery warnings"
 msgstr ""
 
-#: client/addons/coypu_alignment/csv_design_dialog.gd:114 client/addons/coypu_library/model_import_dialog.gd:68 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:93 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1641 client/addons/coypu_shell/ui/top_bar/ribbon.gd:203 client/addons/coypu_shell/ui/top_bar/ribbon.gd:285 client/addons/coypu_shell/ui/top_bar/ribbon.gd:305
+#: client/addons/coypu_alignment/csv_design_dialog.gd:114 client/addons/coypu_library/model_import_dialog.gd:68 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:93 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1641 client/addons/coypu_shell/ui/top_bar/ribbon.gd:206 client/addons/coypu_shell/ui/top_bar/ribbon.gd:293 client/addons/coypu_shell/ui/top_bar/ribbon.gd:313
 msgid "Import"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:223
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:226
 msgid "Import CSV…"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:223
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:226
 msgid "Import PIs and VPIs from CSV…"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:286
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:294
 msgid "Import a 3D model (glTF, GLB, OBJ or IFC) into the library, with its licence and attribution."
 msgstr ""
 
@@ -2486,7 +2598,7 @@ msgstr ""
 msgid "Import a design from CSV"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:305
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:313
 msgid "Import a junction family…"
 msgstr ""
 
@@ -2502,7 +2614,7 @@ msgstr ""
 msgid "Import data"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:304
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:312
 msgid "Import family…"
 msgstr ""
 
@@ -2514,7 +2626,7 @@ msgstr ""
 msgid "Import model"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:284
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:292
 msgid "Import model…"
 msgstr ""
 
@@ -2526,11 +2638,11 @@ msgstr ""
 msgid "Import rule pack…"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:205
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:208
 msgid "Import terrain or imagery from files: inspect them, confirm the settings, then import."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:203
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:206
 msgid "Import terrain or imagery…"
 msgstr ""
 
@@ -2554,7 +2666,7 @@ msgstr ""
 msgid "Imported the junction family “%s”."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:203
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:206
 msgid "Import…"
 msgstr ""
 
@@ -2590,7 +2702,7 @@ msgstr ""
 msgid "Interface style"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:371
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:379
 msgid "Interface style and panel translucency."
 msgstr ""
 
@@ -2604,7 +2716,7 @@ msgid_plural "Its %s widening rows are kept."
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2357
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2358
 msgid "Its colour in the source boundaries overlay"
 msgstr ""
 
@@ -2644,7 +2756,7 @@ msgstr ""
 msgid "Junction families"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:73 client/addons/coypu_shell/ui/top_bar/ribbon.gd:599
+#: client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:73 client/addons/coypu_shell/ui/top_bar/ribbon.gd:607
 msgid "Junctions"
 msgstr ""
 
@@ -2704,6 +2816,10 @@ msgstr ""
 msgid "Largest wire offset"
 msgstr ""
 
+#: client/addons/coypu_measure/measure_text.gd:119
+msgid "Last side %s, %s"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3028 client/addons/coypu_shell/ui/shell/ui_shell.gd:278
 msgid "Layers"
 msgstr ""
@@ -2724,7 +2840,7 @@ msgstr ""
 msgid "Length"
 msgstr ""
 
-#: client/addons/coypu_alignment/readout_card.gd:136
+#: client/addons/coypu_alignment/readout_card.gd:136 client/addons/coypu_measure/measure_text.gd:112 client/addons/coypu_measure/measure_text.gd:118
 msgid "Length %s"
 msgstr ""
 
@@ -2736,7 +2852,7 @@ msgstr ""
 msgid "Level crossing"
 msgstr ""
 
-#: client/addons/coypu_library/library_editor.gd:136 client/addons/coypu_shell/ui/top_bar/ribbon.gd:264 client/addons/coypu_shell/ui/top_bar/ribbon.gd:265
+#: client/addons/coypu_library/library_editor.gd:136 client/addons/coypu_shell/ui/top_bar/ribbon.gd:272 client/addons/coypu_shell/ui/top_bar/ribbon.gd:273
 msgid "Library"
 msgstr ""
 
@@ -2756,7 +2872,7 @@ msgstr ""
 msgid "Licence: %s"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2375
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2376
 msgid "Licensed under "
 msgstr ""
 
@@ -2764,7 +2880,7 @@ msgstr ""
 msgid "Limit to part of the alignment"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:943
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:951
 msgid "Limits"
 msgstr ""
 
@@ -2804,7 +2920,7 @@ msgstr ""
 msgid "Longest span"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:240
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:243
 msgid "Look straight down, north up, with the chainage and the curves labelled. Middle-drag or Space+drag pans, the wheel zooms. Orbit returns to 3D."
 msgstr ""
 
@@ -2900,6 +3016,18 @@ msgstr ""
 msgid "Maximum grade"
 msgstr ""
 
+#: client/addons/coypu_measure/measure_panel.gd:58 client/addons/coypu_shell/ui/top_bar/ribbon.gd:262 client/addons/coypu_shell/ui/top_bar/ribbon.gd:263
+msgid "Measure"
+msgstr ""
+
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:264
+msgid "Measure distances, paths, areas and offsets in the 3D or the plan view, snapped to tracks, structure ends and objects. Esc cancels, a second Esc leaves."
+msgstr ""
+
+#: client/addons/coypu_measure/measure_editor.gd:325
+msgid "Measure ended."
+msgstr ""
+
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:142
 msgid "Medium Vegetation"
 msgstr ""
@@ -2964,7 +3092,7 @@ msgstr ""
 msgid "Mode"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:597
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:605
 msgid "Model"
 msgstr ""
 
@@ -3016,11 +3144,11 @@ msgstr ""
 msgid "Near band"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:933
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:941
 msgid "Network"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/inspector_panel/design_sections.gd:57 client/addons/coypu_shell/ui/top_bar/ribbon.gd:171 client/addons/coypu_shell/ui/variants/variants_dialog.gd:79
+#: client/addons/coypu_shell/ui/inspector_panel/design_sections.gd:57 client/addons/coypu_shell/ui/top_bar/ribbon.gd:174 client/addons/coypu_shell/ui/variants/variants_dialog.gd:79
 msgid "New"
 msgstr ""
 
@@ -3032,7 +3160,7 @@ msgstr ""
 msgid "New project"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:171
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:174
 msgid "New project…"
 msgstr ""
 
@@ -3060,7 +3188,7 @@ msgstr ""
 msgid "No attach point: it can only be the first part."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2329
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2330
 msgid "No attribution recorded for this file."
 msgstr ""
 
@@ -3078,6 +3206,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3061
 msgid "No data"
+msgstr ""
+
+#: client/addons/coypu_measure/measure_text.gd:128 client/addons/coypu_measure/measure_text.gd:176
+msgid "No design within reach"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1315
@@ -3180,8 +3312,16 @@ msgstr ""
 msgid "No structure on this track. Place one with Structure… on the Construct tab."
 msgstr ""
 
+#: client/addons/coypu_measure/measure_text.gd:79
+msgid "No terrain covers the point: the pointer's height is kept."
+msgstr ""
+
 #: client/addons/coypu_profile/profile_panel.gd:1213
 msgid "No terrain covers this alignment — import terrain to see the ground"
+msgstr ""
+
+#: client/addons/coypu_measure/measure_text.gd:77
+msgid "No track within 20 m gives that height: the pointer's height is kept."
 msgstr ""
 
 #: client/addons/coypu_profile/speed_band.gd:428 client/addons/coypu_shell/ui/shell/run_compute.gd:144
@@ -3248,7 +3388,7 @@ msgstr ""
 msgid "Not recorded"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:368 client/addons/coypu_shell/ui/shell/ui_shell.gd:2577
+#: client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:368 client/addons/coypu_shell/ui/shell/ui_shell.gd:2578
 msgid "Not saved yet"
 msgstr ""
 
@@ -3280,7 +3420,7 @@ msgstr ""
 msgid "Nothing chosen yet."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2322
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2323
 msgid "Nothing imported is shown, so there are no sources to list."
 msgstr ""
 
@@ -3336,8 +3476,12 @@ msgstr ""
 msgid "Off"
 msgstr ""
 
-#: client/addons/coypu_systems/systems_text.gd:114
+#: client/addons/coypu_measure/measure_text.gd:24 client/addons/coypu_measure/measure_text.gd:150 client/addons/coypu_systems/systems_text.gd:114
 msgid "Offset"
+msgstr ""
+
+#: client/addons/coypu_measure/measure_text.gd:149
+msgid "Offset %s"
 msgstr ""
 
 #: client/addons/coypu_library/array_tool.gd:251
@@ -3346,6 +3490,14 @@ msgstr ""
 
 #: client/addons/coypu_library/object_inspector_section.gd:153 client/addons/coypu_library/object_inspector_section.gd:177
 msgid "Offset [m]"
+msgstr ""
+
+#: client/addons/coypu_measure/measure_tool.gd:419
+msgid "Offset: click a point to read its station, offset and height on the design. Esc leaves the tool."
+msgstr ""
+
+#: client/addons/coypu_measure/measure_panel.gd:352
+msgid "One point's station, offset and height above the top of rail, cant included, on the chosen design."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2705
@@ -3364,7 +3516,7 @@ msgstr ""
 msgid "Only part of the alignment"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:176
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:179
 msgid "Open"
 msgstr ""
 
@@ -3376,7 +3528,7 @@ msgstr ""
 msgid "Open a COYPU Builder project"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:178
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:181
 msgid "Open a COYPU Builder project file (.coypub). Unsaved changes are asked about first."
 msgstr ""
 
@@ -3384,7 +3536,7 @@ msgstr ""
 msgid "Open a COYPU run"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:194
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:197
 msgid "Open a COYPU run (.coypu) as a new project and import it. Unsaved changes are asked about first."
 msgstr ""
 
@@ -3392,7 +3544,7 @@ msgstr ""
 msgid "Open a COYPU run to play it here"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:191
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:194
 msgid "Open a COYPU run…"
 msgstr ""
 
@@ -3416,7 +3568,7 @@ msgstr ""
 msgid "Open or create a project first."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:191
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:194
 msgid "Open run…"
 msgstr ""
 
@@ -3436,11 +3588,11 @@ msgstr ""
 msgid "OpenStreetMap server (Overpass)"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2137
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2138
 msgid "Opened with %s warnings — see Data sources"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2136
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2137
 msgid "Opened with 1 warning — see Data sources"
 msgstr ""
 
@@ -3448,15 +3600,15 @@ msgstr ""
 msgid "Opening %s…"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:176
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:179
 msgid "Open…"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:340
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:348
 msgid "Orbit"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:344
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:352
 msgid "Orbit camera: drag to rotate, wheel to zoom, middle-drag to pan."
 msgstr ""
 
@@ -3496,7 +3648,7 @@ msgstr ""
 msgid "Panel translucency"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:234
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:237
 msgid "Parallel"
 msgstr ""
 
@@ -3504,7 +3656,7 @@ msgstr ""
 msgid "Parallel track"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:233
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:236
 msgid "Parallel track…"
 msgstr ""
 
@@ -3532,8 +3684,28 @@ msgstr ""
 msgid "Passed down from the assembly: {value}"
 msgstr ""
 
+#: client/addons/coypu_measure/measure_text.gd:20
+msgid "Path"
+msgstr ""
+
+#: client/addons/coypu_measure/measure_text.gd:141
+msgid "Path %s"
+msgstr ""
+
+#: client/addons/coypu_measure/measure_tool.gd:412
+msgid "Path: click the first point. Esc leaves the tool."
+msgstr ""
+
+#: client/addons/coypu_measure/measure_tool.gd:413
+msgid "Path: click the next point, or type a length (Tab: an angle). Enter or a double click ends it, Esc cancels."
+msgstr ""
+
 #: client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:244
 msgid "Pause (Space)"
+msgstr ""
+
+#: client/addons/coypu_measure/measure_text.gd:123 client/addons/coypu_measure/measure_text.gd:170
+msgid "Perimeter %s"
 msgstr ""
 
 #: client/addons/coypu_systems/rule_dialog.gd:365
@@ -3548,7 +3720,7 @@ msgstr ""
 msgid "Picking the range cancelled."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:269 client/addons/coypu_shell/ui/top_bar/ribbon.gd:270 client/addons/coypu_systems/rule_dialog.gd:74
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:277 client/addons/coypu_shell/ui/top_bar/ribbon.gd:278 client/addons/coypu_systems/rule_dialog.gd:74
 msgid "Place"
 msgstr ""
 
@@ -3556,43 +3728,43 @@ msgstr ""
 msgid "Place %s"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:246
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:249
 msgid "Place a bridge, tunnel, culvert or wall on the selected design: pick its family, then click its start and its end on the track. Esc cancels."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:317
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:325
 msgid "Place a crossover: click the first track at the station, then point at the second track and click. Esc ends."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:327
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:335
 msgid "Place a diamond where two tracks cross: the tool snaps to the crossing nearest the pointer, within 20 m. Click to place, Esc ends."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:322
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:330
 msgid "Place a scissors crossover: click the first track at the station, then point at the second track and click. Esc ends."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:332
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:340
 msgid "Place a single or double slip where two straight tracks cross, within 20 m of the pointer. Tab turns a single slip. Click to place, Esc ends."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:244
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:247
 msgid "Place a structure…"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:312
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:320
 msgid "Place a turnout of the chosen family: point at a track, and the side you point at gives the hand. Tab turns the direction, Shift snaps to 0.1 m, Alt does not snap. Click to place, Esc ends."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:270
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:278
 msgid "Place an object"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:276
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:284
 msgid "Place the chosen item along a track: click the start and the end, set the side, offset and spacing, then press Enter."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:271
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:279
 msgid "Place the chosen library item: click to place it, Ctrl+click to place another. R turns it, H changes the height reference, Esc ends."
 msgstr ""
 
@@ -3612,11 +3784,11 @@ msgstr ""
 msgid "Placement on the track"
 msgstr ""
 
-#: client/addons/coypu_profile/bands_strip.gd:175 client/addons/coypu_shell/ui/top_bar/ribbon.gd:238
+#: client/addons/coypu_profile/bands_strip.gd:175 client/addons/coypu_shell/ui/top_bar/ribbon.gd:241
 msgid "Plan"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:238
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:241
 msgid "Plan view"
 msgstr ""
 
@@ -3640,12 +3812,20 @@ msgstr ""
 msgid "Playback rate ([ and ] step through them)"
 msgstr ""
 
+#: client/addons/coypu_measure/measure_text.gd:183
+msgid "Point %d on %s: %s"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2624
 msgid "Point class"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3019 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:685
 msgid "Point classes"
+msgstr ""
+
+#: client/addons/coypu_measure/measure_panel.gd:340
+msgid "Pointer"
 msgstr ""
 
 #: client/addons/coypu_library/model_import_dialog.gd:487
@@ -3684,11 +3864,11 @@ msgstr ""
 msgid "Project"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2196 client/addons/coypu_shell/ui/shell/ui_shell.gd:2386
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2197 client/addons/coypu_shell/ui/shell/ui_shell.gd:2387
 msgid "Project warnings"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2575
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2576
 msgid "Project: %s"
 msgstr ""
 
@@ -3702,6 +3882,10 @@ msgstr ""
 
 #: client/addons/coypu_cross_section/section_regions_panel.gd:198
 msgid "Put the cursor inside this region first: hover the profile or step the cross-section to the station."
+msgstr ""
+
+#: client/addons/coypu_measure/measure_panel.gd:92
+msgid "Put the point on the track's axis: offset 0."
 msgstr ""
 
 #: client/addons/coypu_alignment/design_inspector_section.gd:224
@@ -3736,7 +3920,7 @@ msgstr ""
 msgid "Rail %s m"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:943
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:951
 msgid "Ramp"
 msgstr ""
 
@@ -3768,7 +3952,7 @@ msgstr ""
 msgid "Re-import…"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:307
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:315
 msgid "Read a junction family file (coypu/junction/1) into the project, so that it can be placed."
 msgstr ""
 
@@ -3776,7 +3960,7 @@ msgstr ""
 msgid "Read from “%s”, the active pack of %s:"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:225
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:228
 msgid "Read the PIs and VPIs of a design from CSV files: a new design, or the selected design's replaced."
 msgstr ""
 
@@ -3800,7 +3984,7 @@ msgstr ""
 msgid "Reading the speeds…"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:357 client/addons/coypu_shell/ui/top_bar/ribbon.gd:919
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:365 client/addons/coypu_shell/ui/top_bar/ribbon.gd:927
 msgid "Realistic"
 msgstr ""
 
@@ -3808,11 +3992,11 @@ msgstr ""
 msgid "Reason"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:197
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:200
 msgid "Recent"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:197
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:200
 msgid "Recent files ▸"
 msgstr ""
 
@@ -3834,6 +4018,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/remove_source_dialog.gd:14 client/addons/coypu_systems/rule_dialog.gd:560
 msgid "Remove"
+msgstr ""
+
+#: client/addons/coypu_measure/measure_panel.gd:144
+msgid "Remove every result. Measurements are not saved in the project."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:768 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:228 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:423
@@ -3892,7 +4080,7 @@ msgstr ""
 msgid "Reopen"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:200
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:203
 msgid "Reopen one of the last eight project files."
 msgstr ""
 
@@ -3952,7 +4140,7 @@ msgstr ""
 msgid "Revert"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:595
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:603
 msgid "Review"
 msgstr ""
 
@@ -4008,7 +4196,7 @@ msgstr ""
 msgid "Rule packs"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:191
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:194
 msgid "Run"
 msgstr ""
 
@@ -4020,7 +4208,7 @@ msgstr ""
 msgid "Run checks"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/run_compute.gd:116 client/addons/coypu_shell/ui/top_bar/ribbon.gd:261
+#: client/addons/coypu_shell/ui/shell/run_compute.gd:116 client/addons/coypu_shell/ui/top_bar/ribbon.gd:269
 msgid "Run the shared COYPU engines on the selected alignment with the project's vehicles. Press again to cancel."
 msgstr ""
 
@@ -4040,15 +4228,15 @@ msgstr ""
 msgid "Sandbox"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_text_dialog.gd:28 client/addons/coypu_shell/ui/dialogs/unsaved_changes_dialog.gd:20 client/addons/coypu_shell/ui/top_bar/ribbon.gd:181
+#: client/addons/coypu_cross_section/section_text_dialog.gd:28 client/addons/coypu_shell/ui/dialogs/unsaved_changes_dialog.gd:20 client/addons/coypu_shell/ui/top_bar/ribbon.gd:184
 msgid "Save"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:186
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:189
 msgid "Save As"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:186
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:189
 msgid "Save As…"
 msgstr ""
 
@@ -4072,11 +4260,11 @@ msgstr ""
 msgid "Save the project as"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:188
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:191
 msgid "Save the project to a new .coypub file, which then becomes the project's file."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:183
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:186
 msgid "Save the project to its file. A project never saved asks for a name first."
 msgstr ""
 
@@ -4104,7 +4292,7 @@ msgstr ""
 msgid "Saving %s…"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:279 client/addons/coypu_shell/ui/top_bar/ribbon.gd:280
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:287 client/addons/coypu_shell/ui/top_bar/ribbon.gd:288
 msgid "Scatter"
 msgstr ""
 
@@ -4112,15 +4300,15 @@ msgstr ""
 msgid "Scatter %s"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:280
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:288
 msgid "Scatter in an area"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:281
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:289
 msgid "Scatter the chosen item in an area: click its corners, press Enter to close it, set the density, then press Enter again."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:320 client/addons/coypu_shell/ui/top_bar/ribbon.gd:321
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:328 client/addons/coypu_shell/ui/top_bar/ribbon.gd:329
 msgid "Scissors"
 msgstr ""
 
@@ -4136,7 +4324,7 @@ msgstr ""
 msgid "Search the library"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:255
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:258
 msgid "Section"
 msgstr ""
 
@@ -4156,7 +4344,7 @@ msgstr ""
 msgid "Section regions"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:926
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:934
 msgid "Sections"
 msgstr ""
 
@@ -4192,7 +4380,7 @@ msgstr ""
 msgid "Selects the leg's design."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2570
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2571
 msgid "Server %s, protocol %s"
 msgstr ""
 
@@ -4216,11 +4404,11 @@ msgstr ""
 msgid "Set the display resolution"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:93 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:38 client/addons/coypu_shell/ui/top_bar/ribbon.gd:367
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:93 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:38 client/addons/coypu_shell/ui/top_bar/ribbon.gd:375
 msgid "Settings"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:367
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:375
 msgid "Settings…"
 msgstr ""
 
@@ -4260,7 +4448,7 @@ msgstr ""
 msgid "Show the assembly's text again, without the changes typed since the last Apply."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:256
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:259
 msgid "Show the cross-section at the cursor's station. The wheel steps along the track, Shift+wheel by 100 m."
 msgstr ""
 
@@ -4284,7 +4472,7 @@ msgstr ""
 msgid "Show the items of one mode"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:266
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:274
 msgid "Show the library: search the items and assemblies, filter them by kind and mode, and mark favourites."
 msgstr ""
 
@@ -4340,7 +4528,7 @@ msgstr ""
 msgid "Single slip"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:330 client/addons/coypu_shell/ui/top_bar/ribbon.gd:331
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:338 client/addons/coypu_shell/ui/top_bar/ribbon.gd:339
 msgid "Slip"
 msgstr ""
 
@@ -4356,23 +4544,35 @@ msgstr ""
 msgid "Smooths shimmering edges further. It can blur motion."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:930
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:938
 msgid "Snap"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:291
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:299
 msgid "Snap the pointer to the nearest track within 20 m."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:301
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:309
 msgid "Snap to an attach point of a placed object within 0.5 m, such as a mast's bracket."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:300
+#: client/addons/coypu_measure/measure_panel.gd:94
+msgid "Snap to an attach point of a placed object within 0.5 m."
+msgstr ""
+
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:308
 msgid "Snap to attach points"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:290
+#: client/addons/coypu_measure/measure_panel.gd:93
+msgid "Snap to the end of a bridge, tunnel, culvert or wall within 3 m."
+msgstr ""
+
+#: client/addons/coypu_measure/measure_panel.gd:91
+msgid "Snap to the nearest track within 20 m, its station rounded to the step."
+msgstr ""
+
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:298
 msgid "Snap to tracks"
 msgstr ""
 
@@ -4404,11 +4604,11 @@ msgstr ""
 msgid "Source"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:362
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:370
 msgid "Source boundaries"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:362
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:370
 msgid "Sources"
 msgstr ""
 
@@ -4496,6 +4696,10 @@ msgstr ""
 msgid "Status"
 msgstr ""
 
+#: client/addons/coypu_measure/measure_panel.gd:110
+msgid "Step [m]"
+msgstr ""
+
 #: client/addons/coypu_library/assembly_editor/assembly_editor.gd:867
 msgid "Step back to the assembly's text before the last change (Ctrl+Z)."
 msgstr ""
@@ -4536,7 +4740,7 @@ msgstr ""
 msgid "Storing the model in the project…"
 msgstr ""
 
-#: client/addons/coypu_profile/bands_strip.gd:475 client/addons/coypu_shell/ui/top_bar/ribbon.gd:244 client/addons/coypu_structures/structure_inspector_section.gd:37
+#: client/addons/coypu_profile/bands_strip.gd:475 client/addons/coypu_shell/ui/top_bar/ribbon.gd:247 client/addons/coypu_structures/structure_inspector_section.gd:37
 msgid "Structure"
 msgstr ""
 
@@ -4556,11 +4760,11 @@ msgstr ""
 msgid "Structure placed. Undo removes it."
 msgstr ""
 
-#: client/addons/coypu_profile/bands_strip.gd:164 client/addons/coypu_shell/ui/top_bar/ribbon.gd:925 client/addons/coypu_structures/structure_inspector_section.gd:20
+#: client/addons/coypu_profile/bands_strip.gd:164 client/addons/coypu_shell/ui/top_bar/ribbon.gd:933 client/addons/coypu_structures/structure_inspector_section.gd:20
 msgid "Structures"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:243
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:246
 msgid "Structure…"
 msgstr ""
 
@@ -4588,7 +4792,7 @@ msgstr ""
 msgid "Symmetrical turnout"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:931 client/addons/coypu_systems/systems_group.gd:116
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:939 client/addons/coypu_systems/systems_group.gd:116
 msgid "Systems"
 msgstr ""
 
@@ -4860,6 +5064,10 @@ msgstr ""
 msgid "The definition has no parameters."
 msgstr ""
 
+#: client/addons/coypu_measure/measure_panel.gd:83
+msgid "The design Offset reads the station, offset and height on."
+msgstr ""
+
 #: client/addons/coypu_junctions/junction_messages.gd:157
 msgid "The design could not be anchored again to the end of the leg “{leg}”."
 msgstr ""
@@ -4902,6 +5110,10 @@ msgstr ""
 
 #: client/addons/coypu_alignment/derived_track_section.gd:194
 msgid "The distance between the two tracks' centre lines on straights, in metres."
+msgstr ""
+
+#: client/addons/coypu_measure/measure_panel.gd:346
+msgid "The distance between two points: its length, horizontal length, rise and grade."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:934
@@ -5024,7 +5236,11 @@ msgstr ""
 msgid "The hand “{hand}” is neither left nor right."
 msgstr ""
 
-#: client/addons/coypu_library/library_editor.gd:832 client/addons/coypu_shell/ui/top_bar/ribbon.gd:296
+#: client/addons/coypu_measure/measure_panel.gd:104
+msgid "The height a snapped point takes: the pointer's, the top of rail (cant included), the formation or the ground."
+msgstr ""
+
+#: client/addons/coypu_library/library_editor.gd:832 client/addons/coypu_shell/ui/top_bar/ribbon.gd:304
 msgid "The height an object is placed at: the item's own, the top of rail, the formation, the ground, or the pointer's. H changes it."
 msgstr ""
 
@@ -5034,6 +5250,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:390
 msgid "The heights are a design approximation, not measured. The Profile tab says so."
+msgstr ""
+
+#: client/addons/coypu_measure/measure_panel.gd:350
+msgid "The horizontal area of a polygon: click its corners, Enter or a double click closes it."
 msgstr ""
 
 #: client/addons/coypu_junctions/junction_messages.gd:159
@@ -5144,6 +5364,10 @@ msgstr ""
 msgid "The leg's radius {radius} m is below the family's {minimum} m."
 msgstr ""
 
+#: client/addons/coypu_measure/measure_panel.gd:348
+msgid "The length of a polyline: click its points, Enter or a double click ends it."
+msgstr ""
+
 #: client/addons/coypu_library/model_import_dialog.gd:472
 msgid "The length of one unit of the file. glTF, OBJ and IFC files are read in metres unless you choose another unit."
 msgstr ""
@@ -5186,6 +5410,10 @@ msgstr ""
 
 #: client/addons/coypu_junctions/junction_messages.gd:109
 msgid "The main track's radius {radius} m is below the family's {minimum} m."
+msgstr ""
+
+#: client/addons/coypu_measure/measure_tool.gd:304
+msgid "The measurement could not be made."
 msgstr ""
 
 #: client/addons/coypu_library/model_import_dialog.gd:171
@@ -5300,6 +5528,10 @@ msgstr ""
 msgid "The part's turn about the z axis of its attach point [°]."
 msgstr ""
 
+#: client/addons/coypu_measure/measure_tool.gd:268
+msgid "The point could not be measured."
+msgstr ""
+
 #: client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:419
 msgid "The project changed after this run was computed. Compute runs again to bring it up to date."
 msgstr ""
@@ -5380,7 +5612,7 @@ msgstr ""
 msgid "The regions reach the design's end: split one at the cursor to add another."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:447
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:455
 msgid "The ribbon's tabs"
 msgstr ""
 
@@ -5536,6 +5768,10 @@ msgstr ""
 msgid "The track has no curves."
 msgstr ""
 
+#: client/addons/coypu_measure/measure_text.gd:81
+msgid "The track has no formation there: the pointer's height is kept."
+msgstr ""
+
 #: client/addons/coypu_cross_section/section_regions_panel.gd:349
 msgid "The track this role follows: one of the design's derived tracks."
 msgstr ""
@@ -5592,7 +5828,7 @@ msgstr ""
 msgid "The value of {parameter} must be a number of at least 0."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2472
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2473
 msgid "The variant you edit in. Click to manage the variants."
 msgstr ""
 
@@ -5708,7 +5944,7 @@ msgstr ""
 msgid "Timeline"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:364
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:372
 msgid "Tint each terrain source (ČÚZK DMR 5G, Copernicus, imported files) and draw its edges on the imagery."
 msgstr ""
 
@@ -5736,7 +5972,7 @@ msgstr ""
 msgid "Tool version"
 msgstr ""
 
-#: client/addons/coypu_library/model_import_dialog.gd:487
+#: client/addons/coypu_library/model_import_dialog.gd:487 client/addons/coypu_measure/measure_panel.gd:335
 msgid "Top of rail"
 msgstr ""
 
@@ -5752,7 +5988,7 @@ msgstr ""
 msgid "Topology: {message}"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:59 client/addons/coypu_shell/ui/top_bar/ribbon.gd:289 client/addons/coypu_shell/ui/top_bar/ribbon.gd:290
+#: client/addons/coypu_measure/measure_panel.gd:91 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:59 client/addons/coypu_shell/ui/top_bar/ribbon.gd:297 client/addons/coypu_shell/ui/top_bar/ribbon.gd:298
 msgid "Track"
 msgstr ""
 
@@ -5844,7 +6080,7 @@ msgstr ""
 msgid "Turn the plan a quarter clockwise"
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:187 client/addons/coypu_shell/ui/top_bar/ribbon.gd:310 client/addons/coypu_shell/ui/top_bar/ribbon.gd:311
+#: client/addons/coypu_junctions/junction_messages.gd:187 client/addons/coypu_shell/ui/top_bar/ribbon.gd:318 client/addons/coypu_shell/ui/top_bar/ribbon.gd:319
 msgid "Turnout"
 msgstr ""
 
@@ -5858,6 +6094,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/inspector_panel/design_sections.gd:331
 msgid "Type a speed above 0 and at most %s km/h, or leave the field empty for none."
+msgstr ""
+
+#: client/addons/coypu_measure/measure_editor.gd:300
+msgid "Typed: length %s m, angle %s°"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:839
@@ -5932,19 +6172,19 @@ msgstr ""
 msgid "VPIs file"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:336
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:344
 msgid "Validate"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:336
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:344
 msgid "Validate the topology"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:335
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:343
 msgid "Validate topology"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:927
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:935
 msgid "Variant"
 msgstr ""
 
@@ -5952,7 +6192,7 @@ msgstr ""
 msgid "Variant note"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2581
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2582
 msgid "Variant: %s"
 msgstr ""
 
@@ -5996,7 +6236,7 @@ msgstr ""
 msgid "Vertical radius"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/ui_shell.gd:412 client/addons/coypu_shell/ui/shell/ui_shell.gd:438 client/addons/coypu_shell/ui/top_bar/ribbon.gd:934
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:412 client/addons/coypu_shell/ui/shell/ui_shell.gd:438 client/addons/coypu_shell/ui/top_bar/ribbon.gd:942
 msgid "View"
 msgstr ""
 
@@ -6004,7 +6244,7 @@ msgstr ""
 msgid "View as text…"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:357
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:365
 msgid "View mode"
 msgstr ""
 
@@ -6032,11 +6272,11 @@ msgstr ""
 msgid "Water"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:347
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:355
 msgid "Wayside"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:349
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:357
 msgid "Wayside camera: a fixed observer beside the track that watches the train pass."
 msgstr ""
 
@@ -6056,7 +6296,7 @@ msgstr ""
 msgid "Where terrain sources overlap, the upper one is used: the finest first, your own files before online services, then the newest."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2243
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2244
 msgid "Where the terrain, imagery, buildings, vegetation and water on screen come from."
 msgstr ""
 
@@ -6120,7 +6360,7 @@ msgstr ""
 msgid "Wire-structure Connector"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:912
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:920
 msgid "Wireframe"
 msgstr ""
 
@@ -6128,7 +6368,7 @@ msgstr ""
 msgid "Write a note on the selected variant."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:230
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:233
 msgid "Write the PIs and VPIs of the selected design to CSV files."
 msgstr ""
 
@@ -6136,11 +6376,11 @@ msgstr ""
 msgid "Write the assembly's text to a .yaml file, to share it or keep it outside the project."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:210
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:213
 msgid "Write the corridor buffer as GeoJSON or Shapefile, to find terrain and imagery sheets."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:914
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:922
 msgid "X-ray"
 msgstr ""
 
@@ -6188,12 +6428,20 @@ msgstr ""
 msgid "a corridor of %s m around %s"
 msgstr ""
 
+#: client/addons/coypu_measure/measure_text.gd:62
+msgid "as typed"
+msgstr ""
+
 #: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1095
 msgid "assembly"
 msgstr ""
 
 #: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1106
 msgid "at {point} by {own}"
+msgstr ""
+
+#: client/addons/coypu_measure/measure_text.gd:53
+msgid "attach point"
 msgstr ""
 
 #: client/addons/coypu_junctions/junction_messages.gd:95
@@ -6344,7 +6592,7 @@ msgstr ""
 msgid "no limit"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2575 client/addons/coypu_shell/ui/shell/ui_shell.gd:2579
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:2576 client/addons/coypu_shell/ui/shell/ui_shell.gd:2580
 msgid "none"
 msgstr ""
 
@@ -6368,6 +6616,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/variants/compare_dialog.gd:247
 msgid "parent"
+msgstr ""
+
+#: client/addons/coypu_measure/measure_text.gd:61
+msgid "pointer"
 msgstr ""
 
 #: client/addons/coypu_library/place_tool.gd:232
@@ -6408,6 +6660,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/variants/compare_dialog.gd:237
 msgid "status"
+msgstr ""
+
+#: client/addons/coypu_measure/measure_text.gd:55
+msgid "structure end"
 msgstr ""
 
 #: client/addons/coypu_profile/profile_panel.gd:1223
@@ -6460,6 +6716,14 @@ msgstr ""
 
 #: client/addons/coypu_library/place_tool.gd:226
 msgid "top of rail"
+msgstr ""
+
+#: client/addons/coypu_measure/measure_text.gd:59
+msgid "track"
+msgstr ""
+
+#: client/addons/coypu_measure/measure_text.gd:57
+msgid "track axis"
 msgstr ""
 
 #: client/addons/coypu_junctions/junction_messages.gd:209
@@ -6619,22 +6883,22 @@ msgctxt "object kind"
 msgid "Vegetation"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:924
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:932
 msgctxt "ribbon group"
 msgid "Import"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:930
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:938
 msgctxt "ribbon group"
 msgid "Library"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:932
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:940
 msgctxt "ribbon group"
 msgid "Place"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:928
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:936
 msgctxt "ribbon group"
 msgid "Runs"
 msgstr ""

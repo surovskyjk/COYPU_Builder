@@ -75,6 +75,7 @@ These work in any region, except while a text field has the focus or a dialog or
 | Ctrl+I | Import sources |
 | Ctrl+E | Export the envelope |
 | Ctrl+, | Settings |
+| M | The measure tool (see [Measuring](23-measure.md)) |
 
 While a dialog or a menu is open, F6 does not move the focus, and the view keys do nothing. Close the dialog
 or menu first.

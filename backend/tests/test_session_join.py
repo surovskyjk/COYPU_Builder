@@ -567,6 +567,7 @@ READ_SCOPE_ALLOWED = frozenset(
         "assembly.preview",  # T-194: the assembly editor reads and writes only texts it is sent
         "assembly.edit",
         "assembly.format",
+        "measure.points",  # T-202: the measure tool measures and snaps, and changes nothing
     }
 )
 

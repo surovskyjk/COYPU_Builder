@@ -4115,3 +4115,34 @@ The canonical text of an assembly (T-194): the keys in the schema's order, each 
 | `sha256` | `str` | required |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`
+
+### `measure.points`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+Measure points (T-202), in float64: each point's station, offset and height above the top of rail on a design, cant included (its LRS coordinates through `lrs.frames`), against `design_id` or else the nearest design within 20 m; each segment's 3D, horizontal and vertical length and grade; the polyline's length; and, `closed`, the horizontal area. A point with `snap` is snapped first: to an attach point within 0.5 m, an end of a structure within 3 m, or the nearest design within 20 m (the station rounded to `station_step`, the offset to `offset_step` or 0 on the axis), at the height reference's height. At most 10 000 points. Requests with a `seq` above 0 are coalesced: one superseded by a newer `seq` is answered `superseded`. Read-only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `points` | `tuple[MeasureInputDTO, ...]` | required |
+| `design_id` | `str | None` | `None` |
+| `closed` | `bool` | `False` |
+| `snap` | `MeasureSnapDTO` | `MeasureSnapDTO(track=True, station_step=0.0, offset_step=0.0, axis=False, height_ref=None, attach=False, structure_ends=False)` |
+| `seq` | `int` | `0` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `seq` | `int` | required |
+| `superseded` | `bool` | `False` |
+| `points` | `tuple[MeasuredPointDTO, ...]` | `()` |
+| `segments` | `tuple[MeasureSegmentDTO, ...]` | `()` |
+| `length` | `float` | `0.0` |
+| `horizontal_length` | `float` | `0.0` |
+| `area` | `float | None` | `None` |
+| `closed` | `bool` | `False` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`

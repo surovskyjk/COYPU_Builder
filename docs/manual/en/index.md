@@ -76,6 +76,8 @@ COYPU. It does not change those files. Its own project file is `.coypub` (see
     diamonds and slips, the Inspector, flagged junctions, the plan view's symbols, validating the topology
 22. [Sections and earthworks](22-sections-and-earthworks.md) — section regions, section parameters and the section
     file, building the corridor, a stale corridor, the cross-section panel, the Volumes row
+23. [Measuring](23-measure.md) — distances, paths, areas and a point's station, offset and height on a design,
+    snapping, typed lengths and angles, copying the results
 
 ---
 

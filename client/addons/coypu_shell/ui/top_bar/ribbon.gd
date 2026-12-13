@@ -39,6 +39,8 @@ const RUNS_GROUP := &"runs"
 ## The Checks group (T-190): the [ChecksGroup] (the active pack, "Run checks", the open issues), on the Review tab (integration 7: on
 ## Construct it took the compact ribbon past 1280 px).
 const CHECKS_GROUP := &"checks"
+## The Measure group (T-202): the measure tool, on the Review tab after the Checks group.
+const MEASURE_GROUP := &"measure"
 ## The Model tab's groups (T-193): the library and its placement tools, then the snap toggles.
 const LIBRARY_GROUP := &"library"
 const SNAP_GROUP := &"snap"
@@ -54,8 +56,8 @@ const JUNCTION_FAMILY_GROUP := &"junction_family"
 const JUNCTION_TOOLS_GROUP := &"junction_tools"
 const TOPOLOGY_GROUP := &"topology"
 const GROUP_ORDER: Array[StringName] = [
-	FILE_GROUP, &"import", &"corridor", ALIGNMENT_GROUP, VARIANT_GROUP, STRUCTURES_GROUP, SECTIONS_GROUP, CHECKS_GROUP, JUNCTION_FAMILY_GROUP,
-	JUNCTION_TOOLS_GROUP, TOPOLOGY_GROUP, LIBRARY_GROUP, SNAP_GROUP, SYSTEMS_GROUP, RUNS_GROUP, &"view", &"app",
+	FILE_GROUP, &"import", &"corridor", ALIGNMENT_GROUP, VARIANT_GROUP, STRUCTURES_GROUP, SECTIONS_GROUP, CHECKS_GROUP, MEASURE_GROUP,
+	JUNCTION_FAMILY_GROUP, JUNCTION_TOOLS_GROUP, TOPOLOGY_GROUP, LIBRARY_GROUP, SNAP_GROUP, SYSTEMS_GROUP, RUNS_GROUP, &"view", &"app",
 ]
 ## The width the family picker's slot keeps (T-188): the Junctions addon fills the slot, so the ribbon is as wide with the picker as
 ## without it, and the tests of the shell alone measure it.
@@ -98,6 +100,7 @@ const CMD_PLACE_STRUCTURE := &"structure.place"
 const CMD_BUILD_CORRIDOR := &"corridor.build"
 const CMD_CROSS_SECTION := &"corridor.cross_section"
 const CMD_RUNS_COMPUTE := &"runs.compute"
+const CMD_MEASURE := &"review.measure"
 const CMD_LIBRARY := &"model.library"
 const CMD_PLACE := &"model.place"
 const CMD_ARRAY := &"model.array"
@@ -254,6 +257,11 @@ static func default_commands() -> Array[Dictionary]:
 			"id": CMD_CROSS_SECTION, "group": SECTIONS_GROUP, "tab": TAB_CONSTRUCT, "label": TranslationServer.translate("Cross-section"),
 			"short": TranslationServer.translate("Section"), "icon": "cross_section", "check": true, "icon_only": true,
 			"tip": TranslationServer.translate("Show the cross-section at the cursor's station. The wheel steps along the track, Shift+wheel by 100 m."),
+		},
+		{
+			"id": CMD_MEASURE, "group": MEASURE_GROUP, "tab": TAB_REVIEW, "label": TranslationServer.translate("Measure"),
+			"short": TranslationServer.translate("Measure"), "icon": "measure", "action": "tool_measure", "check": true,
+			"tip": TranslationServer.translate("Measure distances, paths, areas and offsets in the 3D or the plan view, snapped to tracks, structure ends and objects. Esc cancels, a second Esc leaves."),
 		},
 		{
 			"id": CMD_RUNS_COMPUTE, "group": RUNS_GROUP, "tab": TAB_ANIMATE, "label": TranslationServer.translate("Compute runs"),

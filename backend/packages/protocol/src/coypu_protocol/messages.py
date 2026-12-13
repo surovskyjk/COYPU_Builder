@@ -3500,6 +3500,70 @@ class ModelMakeItemParams(msgspec.Struct, frozen=True, kw_only=True):
     follows: str = "level"  # "level" or "track_plane"
 
 
+# --- measure.points (T-202) ---------------------------------------------------------------------------------
+
+
+class MeasureInputDTO(msgspec.Struct, frozen=True):
+    e: float
+    n: float
+    h: float
+    snap: bool = False  # snap this point by `snap`; False takes it as given
+
+
+class MeasureSnapDTO(msgspec.Struct, frozen=True):
+    track: bool = True  # snap to the nearest design within 20 m
+    station_step: float = 0.0  # 0: the projected station as it is
+    offset_step: float = 0.0
+    axis: bool = False  # on the track's axis: offset 0
+    height_ref: str | None = None  # top_of_rail, formation, ground or absolute; None: the pointer's height
+    attach: bool = False  # an attach point of a placed object within 0.5 m
+    structure_ends: bool = False  # an end of a structure within 3 m in plan
+
+
+class MeasurePointsParams(msgspec.Struct, frozen=True):
+    points: tuple[MeasureInputDTO, ...]
+    design_id: str | None = None  # relate every point to this design; None: each to the nearest within 20 m
+    closed: bool = False  # a polygon: a segment back to the first point, and its area
+    snap: MeasureSnapDTO = MeasureSnapDTO()
+    # Above 0: a ghost's request, coalesced (a newer `seq` supersedes it); it relates its last point only,
+    # the others come back without a design.
+    seq: int = 0
+
+
+class MeasuredPointDTO(msgspec.Struct, frozen=True):
+    e: float
+    n: float
+    h: float
+    snap_kind: str = "none"  # "attach", "structure_end", "axis", "track", "free", or "none" (as given)
+    target: str | None = None  # "<object_id>.<point>" or "<structure_id>.<start|end>"
+    key: str = ""  # why a height was not available
+    message: str = ""
+    design_id: str | None = None  # the design the point is related to; None: no design within reach
+    s: float | None = None  # station [m]
+    y: float | None = None  # offset across the track plane [m], left positive
+    z: float | None = None  # height above the top of rail, normal to the track plane [m]
+    cant_mm: float | None = None
+    outside: bool = False  # past an end of the design: s is that end's station
+
+
+class MeasureSegmentDTO(msgspec.Struct, frozen=True):
+    length: float  # 3D [m]
+    horizontal: float  # [m]
+    vertical: float  # the rise, up positive [m]
+    grade: float | None  # rise over horizontal length; None on a vertical segment
+
+
+class MeasurePointsResult(msgspec.Struct, frozen=True):
+    seq: int
+    superseded: bool = False
+    points: tuple[MeasuredPointDTO, ...] = ()
+    segments: tuple[MeasureSegmentDTO, ...] = ()
+    length: float = 0.0  # the sum of the segments' 3D lengths [m]
+    horizontal_length: float = 0.0
+    area: float | None = None  # horizontal [m²], of a closed polygon of 3 points or more
+    closed: bool = False
+
+
 class MethodSpec(msgspec.Struct, frozen=True):
     name: str
     summary: str  # one line, imperative
@@ -4274,6 +4338,28 @@ _ASSEMBLY_METHODS: tuple[MethodSpec, ...] = (
         params=AssemblyFormatParams,
         result=AssemblyTextResult,
         errors=(ErrorCode.BAD_PARAMS, ErrorCode.NO_SESSION),
+    ),
+)
+
+_MEASURE_METHODS: tuple[MethodSpec, ...] = (
+    MethodSpec(
+        name="measure.points",
+        summary=(
+            "Measure points (T-202), in float64: each point's station, offset and height above the top of "
+            "rail on a design, cant included (its LRS coordinates through `lrs.frames`), against "
+            "`design_id` or else the nearest design within 20 m; each segment's 3D, horizontal and vertical "
+            "length and grade; the polyline's length; and, `closed`, the horizontal area. A point with "
+            "`snap` is snapped first: to an attach point within 0.5 m, an end of a structure within 3 m, or "
+            "the nearest design "
+            "within 20 m (the station rounded to `station_step`, the offset to `offset_step` or 0 on the "
+            "axis), at the height reference's height. At most 10 000 points. Requests with a `seq` above 0 "
+            "are coalesced: one superseded by a newer `seq` is answered `superseded`. Read-only."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=MeasurePointsParams,
+        result=MeasurePointsResult,
+        errors=(*_READ_ERRORS, ErrorCode.BUSY),
     ),
 )
 
@@ -6591,6 +6677,7 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
     *_JUNCTION_METHODS,
     *_MODEL_METHODS,
     *_ASSEMBLY_METHODS,
+    *_MEASURE_METHODS,
 )
 METHODS: tuple[MethodSpec, ...] = _with_jobs(_with_read_only(_METHODS_AS_DECLARED))
 JOB_METHODS = frozenset(spec.name for spec in METHODS if _takes_job_id(spec))

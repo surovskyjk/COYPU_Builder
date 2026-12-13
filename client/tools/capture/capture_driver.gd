@@ -226,6 +226,8 @@ func _capture_all() -> void:
 		await _capture_junction_place()
 	if _scenario.has_double_track_section():
 		await _capture_double_track_section()
+	if _scenario.has_measure():
+		await _capture_measure()
 	if _scenario.has_perf() and not perf_first:
 		await _record_perf(_scenario.perf, _main.playback())
 
@@ -3159,6 +3161,180 @@ func _double_track_in_preset(preset: String, block: Dictionary, corridor: Corrid
 	await _wait_until(func() -> bool: return not corridor.is_stale(), 20.0)
 	if corridor.is_stale():
 		_errors.append("double_track_section %s: the undo did not make the corridor current again" % preset)
+
+
+## T-202: the measure tool (scenario `measure`). See [method CaptureScenario._read_measure]. A bridge is placed with the Structure
+## tool, so a point can snap to its start; the measurements change nothing, and one undo removes the bridge at the end.
+func _capture_measure() -> void:
+	var block: Dictionary = _scenario.measure
+	var design := await _derive_first_import(_main.alignment_editor())
+	if design.is_empty():
+		_errors.append("measure: no imported alignment could be derived into a design")
+		return
+	var table: AlignmentTable = await Session.fetch_alignment_table(design, 1.0)
+	if table == null:
+		_errors.append("measure: the design's track could not be read")
+		return
+	var s_from := ceilf(table.station_start() / 10.0) * 10.0 + float(block["bridge_offset_m"])
+	var s_to := s_from + float(block["range_m"])
+	var structures: StructureEditor = _main.structure_editor()
+	if not await structures.start("bridge_beam_spans_max30", design):
+		_errors.append("measure: the Structure tool could not start on the design")
+		return
+	await structures.tool().click_station(s_from)
+	var placed: IpcEnvelope = await structures.tool().click_station(s_to)
+	if placed == null or placed.type != "res":
+		_errors.append("measure: the bridge was refused: %s" % structures.tool().last_sentence())
+		structures.tool().cancel()
+		return
+	await _wait_until(func() -> bool: return structures.meshes().structure_ids().size() == 1, 20.0)
+	for preset: String in block["presets"]:
+		await _measure_in_preset(preset, block, design, table, s_from)
+	await Session.undo()
+	await _wait_until(func() -> bool: return structures.rows().is_empty(), 20.0)
+
+
+## The view's pixel of the point `side` metres left of the axis at `station`, at the track's height; the pick plane is put there.
+func _measure_screen(editor: MeasureEditor, table: AlignmentTable, station: float, side: float) -> Vector2:
+	var at := table.position_at(station)
+	var ahead := table.position_at(station + 1.0) - table.position_at(station - 1.0)
+	var left := Vector3.UP.cross(Vector3(ahead.x, 0.0, ahead.z).normalized())
+	editor.set_pick_height(at.y)
+	return editor.active_camera().unproject_position(at + left * side)
+
+
+## Coroutine. The pointer moves to `screen` and, with `click`, presses there; waits until the ghost has a reply for it.
+func _measure_pointer(editor: MeasureEditor, screen: Vector2, click: bool) -> void:
+	var motion := InputEventMouseMotion.new()
+	motion.position = screen
+	var before := editor.tool().ghost_updates()
+	editor.handle_world_event(motion)
+	await _wait_until(func() -> bool: return editor.tool().ghost_updates() > before and editor.tool().loop().in_flight() == 0, 5.0)
+	if not click:
+		return
+	var points := editor.tool().point_count()
+	var results := editor.panel().result_count()
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.position = screen
+	editor.handle_world_event(press)
+	await _wait_until(func() -> bool: return (editor.tool().point_count() != points or editor.panel().result_count() != results) \
+		and not editor.tool().is_busy(), 5.0)
+
+
+## Coroutine. One preset of the measure tool: the distance in 3D, then the results in the plan view.
+func _measure_in_preset(preset: String, block: Dictionary, design: String, table: AlignmentTable, s_from: float) -> void:
+	var editor: MeasureEditor = _main.measure_editor()
+	var ribbon := _shell.ribbon()
+	_shell.apply_preset(StringName(preset))
+	_shell.set_chrome_visible(true)
+	ribbon.set_active_tab(Ribbon.TAB_REVIEW)
+	Session.selection().select(SelectionState.KIND_ALIGNMENT, design)
+	var revision := int((await Backend.request("project.get", {})).result.get("revision", -1))
+	# The 3D view: from the side of the stretch before the bridge, a little above it.
+	ribbon.button(Ribbon.CMD_CAMERA_ORBIT).set_pressed(true)
+	var first := s_from - 120.0
+	var middle := (first + s_from) * 0.5
+	var along := table.position_at(s_from) - table.position_at(first)
+	var side := Vector3(-along.z, 0.0, along.x).normalized()
+	var camera_manager: CameraManager = _main.camera_manager()
+	# The focus a little towards the camera, so the track stands above the middle and the running value's card fits under it.
+	camera_manager.fly_to(table.position_at(middle) + side * 25.0)
+	var rig := camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
+	rig.set_view(atan2(side.x, side.z), _STRUCTURE_VIEW_PITCH, float(block["distance_m"]))
+	if not await _await_still_camera(camera_manager.active_camera()):
+		_errors.append("measure %s: the camera did not come to rest within %.0f s" % [preset, _DRAG_STILL_TIMEOUT_S])
+		return
+	# The Review tab's Measure command starts the tool, as M does.
+	ribbon.button(Ribbon.CMD_MEASURE).button_pressed = true
+	await _frames(2)
+	if not editor.is_active():
+		_errors.append("measure %s: the Measure command did not start the tool" % preset)
+		return
+	var tool := editor.tool()
+	editor.panel().clear_results()
+	editor.set_mode(MeasureText.DISTANCE)
+	tool.snap_axis = true
+	tool.station_step = 1.0
+	editor.panel().sync_from_tool()
+	await _measure_pointer(editor, _measure_screen(editor, table, first, 1.5), true)
+	await _measure_pointer(editor, _measure_screen(editor, table, s_from + 1.0, 1.5), false)
+	await _frames(6)
+	var reply := tool.reply()
+	var replied: Array = reply.get("points", [])
+	var snapped := replied.size() == 2 and String(replied[1].get("snap_kind", "")) == "structure_end"
+	_record_check("measure", "measure_%s_distance_3d" % preset, tool.point_count() == 1 and snapped and editor.ghost().visible, {
+		"first": Array(tool.points()[0]) if tool.point_count() > 0 else [], "reply": reply, "card": editor.card().lines_text()})
+	await _shot_png("measure_%s_distance_3d" % preset, "measure")
+	await _measure_pointer(editor, _measure_screen(editor, table, s_from + 1.0, 1.5), true)
+	# The plan view: an offset and a path, then an area's ghost beside the track, clear of the panel at the top left.
+	ribbon.button(Ribbon.CMD_CAMERA_PLAN).set_pressed(true)
+	await _frames(5)
+	var plan: PlanViewMode = _main.plan_view()
+	plan.set_view_size(float(block["plan_view_size_m"]))
+	# The middle of the measured stretch goes to the middle of the view's part right of the panel, so no click lands on it.
+	var at_middle := table.position_at(middle)
+	plan.set_centre(at_middle)
+	await _frames(_PLAN_SETTLE_FRAMES)
+	var camera := editor.active_camera()
+	var view_px := Vector2(camera.get_viewport().get_visible_rect().size)
+	var panel_rect := editor.panel().get_global_rect()
+	var target := Vector2((panel_rect.end.x + view_px.x) * 0.5, view_px.y * 0.55)
+	var down := Vector3.UP.cross(plan.screen_right())
+	var at_screen := camera.unproject_position(at_middle)
+	var px_per_m := (camera.unproject_position(at_middle + plan.screen_right()) - at_screen).length()
+	if (camera.unproject_position(at_middle + down) - at_screen).y < 0.0:
+		down = -down
+	var shift := (target - at_screen) / maxf(px_per_m, 1e-6)
+	plan.set_centre(at_middle - plan.screen_right() * shift.x - down * shift.y)
+	await _frames(_PLAN_SETTLE_FRAMES)
+	tool.snap_axis = false
+	tool.station_step = 0.0
+	var key := InputEventKey.new()
+	key.keycode = KEY_ENTER
+	key.pressed = true
+	editor.set_mode(MeasureText.OFFSET)
+	editor.panel().sync_from_tool()
+	await _measure_pointer(editor, _measure_screen(editor, table, middle, -3.0), true)
+	editor.set_mode(MeasureText.PATH)
+	editor.panel().sync_from_tool()
+	var on_panel := 0
+	for corner: Vector2 in [Vector2(middle - 30.0, -8.0), Vector2(middle, -14.0), Vector2(middle + 30.0, -8.0)]:
+		var screen := _measure_screen(editor, table, corner.x, corner.y)
+		on_panel += int(editor.panel().get_global_rect().has_point(screen))
+		await _measure_pointer(editor, screen, true)
+	var results := editor.panel().result_count()
+	editor.handle_key(key)
+	await _wait_until(func() -> bool: return editor.panel().result_count() > results, 5.0)
+	editor.set_mode(MeasureText.AREA)
+	editor.panel().sync_from_tool()
+	# The corner under the pointer is the last along the track and the farthest from it, so the card below it leaves the area clear.
+	for corner: Vector2 in [Vector2(middle - 25.0, 30.0), Vector2(middle - 25.0, 8.0), Vector2(middle + 25.0, 8.0)]:
+		var screen := _measure_screen(editor, table, corner.x, corner.y)
+		on_panel += int(editor.panel().get_global_rect().has_point(screen))
+		await _measure_pointer(editor, screen, true)
+	await _measure_pointer(editor, _measure_screen(editor, table, middle + 25.0, 30.0), false)
+	await _frames(6)
+	var texts: Array[String] = []
+	for index in editor.panel().result_count():
+		texts.append(editor.panel().result_text(index))
+	var after := int((await Backend.request("project.get", {})).result.get("revision", -1))
+	var area: Variant = tool.reply().get("area")
+	_record_check("measure", "measure_%s_plan_results" % preset, editor.panel().result_count() == 3 and after == revision \
+		and area != null and editor.ghost().is_closed() and on_panel == 0, {
+		"results": texts, "revision_before": revision, "revision_after": after, "card": editor.card().lines_text(),
+		"clicks_on_panel": on_panel})
+	await _shot_png("measure_%s_plan_results" % preset, "measure")
+	# Esc cancels the area, a second Esc leaves the tool.
+	key.keycode = KEY_ESCAPE
+	editor.handle_key(key)
+	editor.handle_key(key)
+	await _frames(2)
+	if editor.is_active():
+		_errors.append("measure %s: two Esc did not leave the tool" % preset)
+	ribbon.button(Ribbon.CMD_CAMERA_ORBIT).set_pressed(true)
+	await _frames(5)
 
 
 ## Every track corridor in the scene: its alignment, the chunks it keeps and the nodes under it, so a chunk left behind by an edit shows

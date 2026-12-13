@@ -1922,7 +1922,8 @@ func _ribbon_key(key: InputEventKey) -> bool:
 			return false
 	elif not shortcuts_allowed():
 		return false
-	_on_command(command)
+	# Through the ribbon's signal (T-202), so a command an addon carries out (the Measure tool's M) reaches it as its button would.
+	_ribbon.command_invoked.emit(command)
 	return true
 
 

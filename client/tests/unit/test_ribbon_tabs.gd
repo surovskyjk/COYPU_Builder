@@ -41,12 +41,12 @@ func test_the_ribbon_holds_the_home_and_construct_tabs_and_the_alignment_command
 
 
 ## Integration 7: the Checks group (T-190) is the Review tab, right after Construct, so Construct keeps inside 1280 px in the compact
-## ribbon. Review holds no command of its own: it comes with Construct, and a ribbon without Construct's commands has neither.
+## ribbon. Review comes with Construct, and a ribbon without Construct's commands has neither. T-202 puts the Measure group after Checks.
 func test_the_checks_group_is_the_review_tab_after_construct_and_comes_with_it() -> void:
 	var shell := await _make_shell()
 	var ribbon := shell.ribbon()
 	assert_str(String(ribbon.tab_of_group(Ribbon.CHECKS_GROUP))).is_equal("review")
-	assert_array(ribbon.groups_of(Ribbon.TAB_REVIEW)).is_equal([Ribbon.CHECKS_GROUP])
+	assert_array(ribbon.groups_of(Ribbon.TAB_REVIEW)).is_equal([Ribbon.CHECKS_GROUP, Ribbon.MEASURE_GROUP])
 	assert_array(ribbon.groups_of(Ribbon.TAB_CONSTRUCT)).not_contains([Ribbon.CHECKS_GROUP])
 	assert_int(ribbon.tab_ids().find(Ribbon.TAB_REVIEW)).is_equal(ribbon.tab_ids().find(Ribbon.TAB_CONSTRUCT) + 1)
 	assert_str(ribbon.tab_button(Ribbon.TAB_REVIEW).text).is_equal(Ribbon.tab_title(Ribbon.TAB_REVIEW))

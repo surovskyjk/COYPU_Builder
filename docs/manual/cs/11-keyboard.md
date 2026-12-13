@@ -74,6 +74,7 @@ Fungují v každé oblasti, kromě případu, kdy má zaostření textové pole 
 | Ctrl+I | Importovat zdroje |
 | Ctrl+E | Exportovat obálku |
 | Ctrl+, | Nastavení |
+| M | Nástroj měření (viz [Měření](23-measure.md)) |
 
 Dokud je otevřený dialog nebo nabídka, F6 zaostření nepřesune a klávesy pohledu nedělají nic. Nejdřív
 dialog nebo nabídku zavřete.

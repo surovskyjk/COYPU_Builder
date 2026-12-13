@@ -20,6 +20,7 @@ and scene against those declarations. The composition root (`client/scene/main.t
 | `coypu_structures` | the structures (T-195): the Structure tool and its ghost (`structure_tool.gd`), the placed structures' meshes (`structure_meshes.gd`), the Inspector's Structures section (`structure_inspector_section.gd`) and the controller that wires them to the ribbon and the Inspector (`structure_editor.gd`). The profile draws the structures itself, from `alignment.ground_profile`; `main.gd` tells it when they change | `coypu_core`, `coypu_viewport`, `coypu_shell` |
 | `coypu_systems` | systems by rule (T-198): the Systems group of the ribbon (`systems_group.gd`), the dialog per rule (`rule_dialog.gd`), the rule's ghost and its preview loops (`rule_ghost.gd`), the swept meshes drawn from `generator.mesh` (`swept_meshes.gd`), the rule's Inspector section (`rule_inspector_section.gd`) and its sentences (`systems_text.gd`); `systems_editor.gd` wires them to the ribbon's Model tab and the Inspector | `coypu_core`, `coypu_viewport`, `coypu_shell`, `coypu_library`, `coypu_checks` |
 | `coypu_junctions` | placing and editing junctions (T-188): the placement tool's state machine and its preview loop (`junction_tool.gd`), the picks on the frame tables (`junction_picks.gd`), the ghost (`junction_ghost.gd`), the junction layer with its meshes, legs, flagged markers and outlines (`junction_layer.gd`), the plan view's symbols and labels (`junction_plan_marks.gd`), the family picker (`family_picker.gd`), the Inspector section (`junction_inspector_section.gd`) and the translated sentences of the backend's keys (`junction_messages.gd`); `junction_editor.gd` wires them to the ribbon's Junctions tab, the Layers panel and the topology dialog | `coypu_core`, `coypu_viewport`, `coypu_shell`, `coypu_alignment`, `coypu_plan` |
+| `coypu_measure` | the measure tool (T-202): the tool's modes, points, typed input and ghost loop (`measure_tool.gd`), the ghost line, markers and pointer cross (`measure_ghost.gd`), the panel with the snap settings and the results (`measure_panel.gd`) and the sentences of the values (`measure_text.gd`); `measure_editor.gd` wires them to the ribbon's Review tab and the 3D view. Every value is `measure.points`'s | `coypu_core`, `coypu_viewport`, `coypu_shell`, `coypu_library` |
 
 Later feature addons (alignment, sections, junctions, library and placement, and so on) follow the same rules,
 and `xr` is one more addon.
@@ -55,6 +56,10 @@ imports demanded it.
   bands through `BandsStrip.add_row`, a seam of `coypu_profile`, and its overlay projects the frame tables itself
   rather than through `coypu_plan`. The composition root adds the overlay to the 3D view, the row to the profile,
   and goes to an issue (selection, station cursor, camera).
+- `coypu_measure` (T-202) sits above the shell, as `coypu_library` does: the ribbon holds its Measure command on the
+  Review tab, and the shell sends a ribbon key (M) through `Ribbon.command_invoked`, as a button does, so an addon's
+  command reaches it. It uses `coypu_library` for the preview loop (one request in flight, newest wins) and the
+  readout card the placement tools share.
 
 ## Rules that the checker enforces
 

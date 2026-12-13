@@ -62,7 +62,7 @@ const LUMA_STD_MIN := 0.005
 const LUMA_MEAN_MIN := 0.05
 const LUMA_MEAN_MAX := 0.95
 
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure"]
 ## The keys of a `round_trip` block (T-145 B).
 const _ROUND_TRIP_KEYS: Array[String] = ["reopen_before"]
 const _SHOT_KEYS: Array[String] = [
@@ -133,6 +133,8 @@ var systems: Dictionary = {}
 var junction_place: Dictionary = {}
 ## T-180: the double-track corridor pictures (see [method _read_double_track_section]); empty when the file has none.
 var double_track_section: Dictionary = {}
+## T-202: the measure tool's pictures (see [method _read_measure]); empty when the file has none.
+var measure: Dictionary = {}
 
 var _errors := PackedStringArray()
 
@@ -299,6 +301,10 @@ func has_junction_place() -> bool:
 
 func has_double_track_section() -> bool:
 	return not double_track_section.is_empty()
+
+
+func has_measure() -> bool:
+	return not measure.is_empty()
 
 
 ## Checks that depend on what the project turned out to contain. Returns the new errors (also appended to
@@ -478,6 +484,12 @@ func _read(root: Dictionary) -> void:
 			_read_double_track_section(root["double_track_section"] as Dictionary)
 		else:
 			_errors.append("double_track_section must be an object")
+
+	if root.has("measure"):
+		if root["measure"] is Dictionary:
+			_read_measure(root["measure"] as Dictionary)
+		else:
+			_errors.append("measure must be an object")
 
 	if root.has("round_trip"):
 		_read_round_trip(root["round_trip"])
@@ -970,6 +982,8 @@ const MODEL_EXTENSIONS: Array[String] = ["gltf", "glb", "obj", "ifc"]
 const _STRUCTURES_KEYS: Array[String] = ["presets", "family", "range_m", "distance_m", "fallback_offset_m", "terrain_opacity"]
 ## The keys of a `systems` block (T-198).
 const _SYSTEMS_KEYS: Array[String] = ["presets", "catenary_half_length_m", "platform_half_length_m", "cant_mm"]
+## The keys of a `measure` block (T-202).
+const _MEASURE_KEYS: Array[String] = ["presets", "bridge_offset_m", "range_m", "distance_m", "plan_view_size_m"]
 const _JUNCTION_PLACE_KEYS: Array[String] = ["presets", "station_m", "spacing_m", "flag_station_m", "flag_pi", "flag_transition_m"]
 ## The keys of a `double_track_section` block (T-180).
 const _DOUBLE_TRACK_SECTION_KEYS: Array[String] = ["presets", "section", "spacing_m", "cant_pi", "cant_mm", "formation_half_width",
@@ -1231,6 +1245,36 @@ func _read_junction_place(raw: Dictionary) -> void:
 		elif index != null:
 			block["flag_pi"] = index
 	junction_place = block
+
+
+## T-202: `measure` places a bridge of `range_m` at `bridge_offset_m` past the start of the design derived from the first import,
+## then pictures, in each preset, the measure tool from the Review tab: in the 3D view (from `distance_m`), a distance whose first
+## point snapped to the track's axis and whose ghost snaps to the bridge's start, with the running value; in the plan view
+## (`plan_view_size_m` high), the results panel after a distance, an offset and a path, with an area's ghost. The bridge is undone
+## at the end.
+func _read_measure(raw: Dictionary) -> void:
+	_reject_unknown_keys("measure", raw, _MEASURE_KEYS)
+	var block := {"presets": PRESETS.duplicate(), "bridge_offset_m": 1000.0, "range_m": 300.0, "distance_m": 220.0,
+		"plan_view_size_m": 200.0}
+	if raw.has("presets"):
+		var presets: Array[String] = []
+		if raw["presets"] is Array and not (raw["presets"] as Array).is_empty():
+			for preset: Variant in raw["presets"]:
+				if preset is String and PRESETS.has(preset):
+					presets.append(preset)
+				else:
+					_errors.append("measure: presets must name %s, got %s" % [", ".join(PRESETS), JSON.stringify(preset)])
+		else:
+			_errors.append("measure: presets must be a non-empty array")
+		block["presets"] = presets
+	for key in ["bridge_offset_m", "range_m", "distance_m", "plan_view_size_m"]:
+		if raw.has(key):
+			var value: Variant = _number("measure: %s" % key, raw[key])
+			if value != null and value <= 0.0:
+				_errors.append("measure: %s must be positive, got %s" % [key, str(raw[key])])
+			elif value != null:
+				block[key] = value
+	measure = block
 
 
 ## T-176: the design starts of the capture, in each preset: the New project dialog with the template start chosen, the Draw design

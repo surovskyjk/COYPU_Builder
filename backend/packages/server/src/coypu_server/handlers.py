@@ -385,6 +385,7 @@ from coypu_server import (
     design_views,
     junction_core,
     junction_views,
+    measure_views,
     model_import,
     placement_commands,
     placement_scene,
@@ -6463,6 +6464,26 @@ async def handle_object_preview(session: Session, params: dict[str, Any] | None)
         return await _offload(session, placement_views.preview_work, project, req, ground)
 
 
+# --- measure.points (T-202) ---------------------------------------------------------------------------------
+
+
+async def handle_measure_points(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """The measure tool's points (T-202). A ghost's request (`seq` above 0) is evaluated one at a time, and
+    one that a newer one has superseded is answered `superseded`, as `object.preview` does."""
+    project = _require_project(session)
+    req = _convert(params, wire.MeasurePointsParams)
+    snapping = any(point.snap for point in req.points)
+    ground = await _ground_sampler(session, project) if snapping and req.snap.height_ref == "ground" else None
+    if req.seq <= 0:
+        return await _offload(session, measure_views.points_work, project, req, ground)
+    state = project.measure_preview
+    state.seq = max(state.seq, req.seq)
+    async with state.lock:
+        if state.seq != req.seq:
+            return msgspec.to_builtins(wire.MeasurePointsResult(seq=req.seq, superseded=True)), {}
+        return await _offload(session, measure_views.points_work, project, req, ground)
+
+
 # --- structures (T-195) -------------------------------------------------------------------------------------
 
 
@@ -6719,4 +6740,5 @@ DISPATCH: dict[str, Handler] = {
     "assembly.preview": handle_assembly_preview,
     "assembly.edit": assembly_editor.handle_assembly_edit,
     "assembly.format": assembly_editor.handle_assembly_format,
+    "measure.points": handle_measure_points,
 }

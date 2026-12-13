@@ -525,6 +525,8 @@ class ProjectState:
     structure_preview: StructurePreviewState = field(
         default_factory=StructurePreviewState, repr=False
     )  # T-195
+    # The newest ghost `measure.points` sequence number and its lock (T-202), as a structure preview's
+    measure_preview: StructurePreviewState = field(default_factory=StructurePreviewState, repr=False)
     # The rule packs and the notes on issues (T-189, ADR 0021): saved as context rows.
     rules: coypub.RulesSetting = field(default_factory=coypub.RulesSetting)
     issue_notes: dict[str, coypub.IssueNote] = field(default_factory=dict)
