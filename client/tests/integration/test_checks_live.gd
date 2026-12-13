@@ -93,6 +93,8 @@ func _scene() -> bool:
 	assert_str(imported.type).append_failure_message(str(imported.error)).is_equal("res")
 	assert_str(checks.active_hash(_MODE)).is_equal(String(imported.result["hash"]))
 	assert_bool(await editor.enter(_design_id)).is_true()
+	# Integration 7: the Checks band is drawn only while its strip shows, so the Profile tab is chosen here, not left to edit mode.
+	shell.select_bottom_tab(UiShell.BOTTOM_TAB_PROFILE)
 	var profile := shell.profile_panel()
 	elapsed = 0.0
 	while profile.bands_serial() == 0 and elapsed < 10.0:
@@ -118,6 +120,31 @@ func _radius_issue(list: Array[Dictionary]) -> Dictionary:
 
 func _ids_of(items: Array) -> Array:
 	return items.map(func(item: Dictionary) -> String: return String(item["id"]))
+
+
+## Integration 7: which of the three show the radius issue of PI 4, for a failure message.
+func _where_shown(checks: ChecksSession) -> String:
+	var id := String(_radius_issue(checks.issues()).get("id", ""))
+	if id.is_empty():
+		return "the checks hold no radius issue of PI %d" % _SHARP_PI
+	return "list %s, overlay %s, band %s (the band strip shows %s)" % [
+		not _radius_issue(_main.shell().issue_list().shown()).is_empty(), _ids_of(_main.issue_overlay().drawn_items()).has(id),
+		_ids_of(_main.limit_bands().drawn_spans()).has(id), _main.limit_bands().strip().is_visible_in_tree(),
+	]
+
+
+## Coroutine. Integration 7: waits until the design's frame table has stayed the same for 10 frames (at most 2 s), so a station read
+## from it is the one the scene uses after the drag's reply.
+func _settled_table(design_id: String) -> AlignmentTable:
+	var table: AlignmentTable = _main.checked_table(design_id)
+	var same := 0
+	var started := Time.get_ticks_msec()
+	while same < 10 and Time.get_ticks_msec() - started < 2000:
+		await get_tree().process_frame
+		var now: AlignmentTable = _main.checked_table(design_id)
+		same = same + 1 if now == table else 0
+		table = now
+	return table
 
 
 ## Whether the radius issue of PI 4 shows in all three: the list's rows, the overlay and the Checks band. Returns its id or "".
@@ -157,7 +184,7 @@ func test_a_drag_shows_its_live_issue_in_the_list_the_view_and_the_band_and_undo
 			break
 	var elapsed_ms := float(Time.get_ticks_usec() - started) / 1000.0
 	print("T-190 live: the drag's issue in the list, the overlay and the band %.1f ms after the release" % elapsed_ms)
-	assert_str(shown).append_failure_message("the issue did not show in all three").is_not_empty()
+	assert_str(shown).append_failure_message("the issue did not show in all three: %s" % _where_shown(checks)).is_not_empty()
 	assert_int(checks.live_merges()).is_greater(merges)
 	assert_float(elapsed_ms).append_failure_message("the live issue took %.1f ms" % elapsed_ms).is_less_equal(_LIVE_LIMIT_MS)
 	var issue := checks.issue(shown)
@@ -191,7 +218,7 @@ func test_enter_on_a_row_selects_moves_the_cursor_and_frames_the_range_in_3d_and
 	var list := shell.issue_list()
 	var row := _ids_of(list.shown()).find(String(issue["id"]))
 	var camera_manager: CameraManager = _main.camera_manager()
-	var table: AlignmentTable = _main.checked_table(_design_id)
+	var table: AlignmentTable = await _settled_table(_design_id)
 	var middle := table.position_at((float(issue["s_from"]) + float(issue["s_to"])) * 0.5)
 	EventBus.station_hovered.connect(_on_hovered)
 	for mode: CameraManager.Mode in [CameraManager.Mode.ORBIT, CameraManager.Mode.PLAN]:

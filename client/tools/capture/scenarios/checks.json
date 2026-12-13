@@ -4,7 +4,7 @@
   "ready_timeout_s": 300,
   "imports": [],
   "shots": [
-    {"name": "checks_construct_tab", "camera": "wayside", "time_s": 900.0, "settle_frames": 60, "ui": "visible", "preset": "engineering", "ribbon_tab": "construct"}
+    {"name": "checks_review_tab", "camera": "wayside", "time_s": 900.0, "settle_frames": 60, "ui": "visible", "preset": "engineering", "ribbon_tab": "review"}
   ],
   "checks": {
     "presets": ["engineering", "sandbox"],

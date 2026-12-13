@@ -52,6 +52,11 @@ var _hover_station := NAN
 var _line: Array = []
 var _edges: Array = [[], []]
 var _line_key: Array = []
+var _edges_key: Array = []
+# The table's line in world space, sampled once per table: [stations, centre, left edge, right edge].
+var _world: Array = []
+var _world_key: Array = []
+var _world_samplings := 0
 var _drawn_rects: Array[Rect2] = []
 var _drawn_texts := PackedStringArray()
 var _rotate_left: Button
@@ -208,7 +213,22 @@ static func line_stations(stations: PackedFloat32Array, max_points: int) -> Pack
 	return out
 
 
-## The projected centreline: an array of `[station, pixel or null]`, recomputed only when the camera, the table or the view moved.
+## The view pixels of `points` as [method project] gives them, with the camera's inverse taken once: the hover re-projects the
+## whole line whenever the camera moves, so this runs per pointer move while a run is followed.
+static func project_all(cam: Camera3D, points: PackedVector3Array) -> Array:
+	var out: Array = []
+	out.resize(points.size())
+	var inverse := cam.global_transform.affine_inverse()
+	for i in points.size():
+		var world := points[i]
+		if cam.is_position_behind(world) or -(inverse * world).z > cam.far:
+			continue
+		out[i] = cam.unproject_position(world)
+	return out
+
+
+## The projected centreline: an array of `[station, pixel or null]`, recomputed only when the camera, the table or the view moved. The
+## table is sampled once per table; a camera move only projects again.
 func projected_line() -> Array:
 	var cam := camera()
 	var tbl := table()
@@ -218,21 +238,51 @@ func projected_line() -> Array:
 	if key == _line_key:
 		return _line
 	_line_key = key
+	var world := _world_line(tbl)
+	var stations: PackedFloat64Array = world[0]
+	var pixels := project_all(cam, world[1])
 	_line = []
-	_edges = [[], []]
-	for station: float in line_stations(tbl.stations(), MAX_LINE_POINTS):
-		var sample := tbl.sample(station)
-		_line.append([station, project(cam, sample.position)])
-		var lateral := Basis(sample.rotation).x * FORMATION_HALF_WIDTH_M
-		_edges[0].append(project(cam, sample.position - lateral))
-		_edges[1].append(project(cam, sample.position + lateral))
+	_line.resize(stations.size())
+	for i in stations.size():
+		_line[i] = [stations[i], pixels[i]]
 	return _line
 
 
-## The projected outline of the formation, left and right, as [method projected_line] computed it: arrays of pixels or null.
+## The projected outline of the formation, left and right, for the camera [method projected_line] last used: arrays of pixels or
+## null. Only the plan view draws it, so the hover in 3D never projects it.
 func projected_edges() -> Array:
 	projected_line()
+	if _edges_key != _line_key:
+		_edges_key = _line_key
+		var cam := camera()
+		var world := _world_line(table())
+		_edges = [project_all(cam, world[2]), project_all(cam, world[3])]
 	return _edges
+
+
+## How many times a table was sampled into the world line (a test reads it: a camera move must not sample again).
+func world_samplings() -> int:
+	return _world_samplings
+
+
+func _world_line(tbl: AlignmentTable) -> Array:
+	var key := [tbl, tbl.row_count()]
+	if key == _world_key:
+		return _world
+	_world_key = key
+	_world_samplings += 1
+	var stations := line_stations(tbl.stations(), MAX_LINE_POINTS)
+	var centre := PackedVector3Array()
+	var left := PackedVector3Array()
+	var right := PackedVector3Array()
+	for station: float in stations:
+		var sample := tbl.sample(station)
+		var lateral := Basis(sample.rotation).x * FORMATION_HALF_WIDTH_M
+		centre.append(sample.position)
+		left.append(sample.position - lateral)
+		right.append(sample.position + lateral)
+	_world = [stations, centre, left, right]
+	return _world
 
 
 ## The station of the track under the view pixel `at`: the nearest point of the projected centreline within [constant HOVER_PICK_PX],

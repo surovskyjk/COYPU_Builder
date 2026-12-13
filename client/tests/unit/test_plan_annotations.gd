@@ -258,6 +258,55 @@ func test_hovering_the_track_tells_the_profile_the_station_and_the_profile_marks
 	assert_bool(is_nan(_annotations.marker_station())).is_true()
 
 
+## Integration 7: a hover re-projects the line whenever the camera moved, and the orbit camera eases on by fractions of a millimetre
+## long after it looks still, so a camera move projects the line again without sampling the table again.
+func test_a_camera_move_projects_the_line_again_without_sampling_the_table_again() -> void:
+	_scene()
+	await _settle()
+	var cam := _rig.camera()
+	_annotations.hover_at(cam.unproject_position(_table.position_at(1234.0)))
+	var sampled := _annotations.world_samplings()
+	var before: Array = _annotations.projected_line()
+	_rig.set_centre(_table.position_at(1100.0))
+	_rig.update(0.0)
+	_annotations.hover_at(cam.unproject_position(_table.position_at(1234.0)))
+	assert_float(_annotations.hover_station()).is_equal_approx(1234.0, 1.0)
+	var line: Array = _annotations.projected_line()
+	assert_bool(line == before).append_failure_message("the camera moved, so the line is projected again").is_false()
+	assert_int(_annotations.world_samplings()).is_equal(sampled)
+	assert_int(sampled).is_equal(1)
+
+
+## Integration 7: the projection with the inverse taken once gives the pixels [method PlanAnnotations.project] gives, nulls included.
+func test_the_line_and_the_edges_are_projected_as_each_point_alone_would_be() -> void:
+	_scene()
+	await _settle()
+	var cam := _rig.camera()
+	_rig.set_centre(_table.position_at(300.0))
+	_rig.update(0.0)
+	var line: Array = _annotations.projected_line()
+	var edges: Array = _annotations.projected_edges()
+	assert_int((edges[0] as Array).size()).is_equal(line.size())
+	assert_int((edges[1] as Array).size()).is_equal(line.size())
+	var shown := 0
+	for i in line.size():
+		var sample := _table.sample(float(line[i][0]))
+		var lateral := Basis(sample.rotation).x * PlanAnnotations.FORMATION_HALF_WIDTH_M
+		var expected := [PlanAnnotations.project(cam, sample.position), PlanAnnotations.project(cam, sample.position - lateral),
+			PlanAnnotations.project(cam, sample.position + lateral)]
+		var got := [line[i][1], edges[0][i], edges[1][i]]
+		for k in 3:
+			assert_bool(got[k] == null).append_failure_message("point %d, %d" % [i, k]).is_equal(expected[k] == null)
+			if expected[k] != null:
+				assert_vector(got[k] as Vector2).is_equal_approx(expected[k] as Vector2, Vector2.ONE * 1e-3)
+		shown += 1 if expected[0] != null else 0
+	assert_int(shown).is_greater(0)
+	var behind := PackedVector3Array([_table.position_at(1000.0) + Vector3(0.0, 20000.0, 0.0), _table.position_at(1000.0)])
+	var pixels := PlanAnnotations.project_all(cam, behind)
+	assert_object(pixels[0]).is_null()
+	assert_object(pixels[1]).is_not_null()
+
+
 func test_the_profile_follows_a_station_hovered_on_the_track_and_never_echoes_it() -> void:
 	var panel := ProfilePanel.new()
 	add_child(panel)

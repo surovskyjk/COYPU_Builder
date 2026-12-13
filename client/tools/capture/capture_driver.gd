@@ -1348,6 +1348,14 @@ func _drag_in_preset(preset: String, editor: AlignmentEditor, block: Dictionary)
 	if not handles.in_view(index):
 		_errors.append("alignment_drag %s: PI %d is not in view at %s" % [preset, index, str(handles.screen_position(index))])
 		return
+	# Integration 7: edit mode opens the Profile tab at its edit height (T-175), which in a preset with floating panels covers the PI,
+	# so the press met the panel. The Timeline tab leaves it free, as in `_parallel_view`.
+	if _under_a_panel(_window_point(handles.screen_position(index))):
+		_shell.select_bottom_tab(UiShell.BOTTOM_TAB_TIMELINE)
+		await _frames(4)
+		if _under_a_panel(_window_point(handles.screen_position(index))):
+			_errors.append("alignment_drag %s: PI %d is under a panel" % [preset, index])
+			return
 	# The 3D viewport is a container's child: a window event maps into it through the container's own global rect, which is measured
 	# here, after the preset's layout has settled, rather than the shell's view rect.
 	var world_size := Vector2(_main.world_viewport().size)

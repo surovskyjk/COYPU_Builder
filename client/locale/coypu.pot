@@ -178,7 +178,7 @@ msgstr[1] ""
 msgid "%s items"
 msgstr ""
 
-#: client/addons/coypu_plan/plan_annotations.gd:583
+#: client/addons/coypu_plan/plan_annotations.gd:633
 msgid "%s km"
 msgstr ""
 
@@ -2086,7 +2086,7 @@ msgstr ""
 msgid "Kind: %s"
 msgstr ""
 
-#: client/addons/coypu_plan/plan_annotations.gd:419
+#: client/addons/coypu_plan/plan_annotations.gd:469
 msgid "L %s / %s"
 msgstr ""
 
@@ -2466,7 +2466,7 @@ msgstr ""
 msgid "None needed"
 msgstr ""
 
-#: client/addons/coypu_plan/plan_annotations.gd:70
+#: client/addons/coypu_plan/plan_annotations.gd:75
 msgid "North up"
 msgstr ""
 
@@ -2834,7 +2834,7 @@ msgstr ""
 msgid "R"
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:587 client/addons/coypu_alignment/readout_card.gd:132 client/addons/coypu_plan/plan_annotations.gd:417 client/addons/coypu_profile/vpi_handles.gd:474
+#: client/addons/coypu_alignment/alignment_editor.gd:587 client/addons/coypu_alignment/readout_card.gd:132 client/addons/coypu_plan/plan_annotations.gd:467 client/addons/coypu_profile/vpi_handles.gd:474
 msgid "R %s"
 msgstr ""
 
@@ -4074,11 +4074,11 @@ msgstr ""
 msgid "Turn [°]"
 msgstr ""
 
-#: client/addons/coypu_plan/plan_annotations.gd:72
+#: client/addons/coypu_plan/plan_annotations.gd:77
 msgid "Turn the plan a quarter anticlockwise"
 msgstr ""
 
-#: client/addons/coypu_plan/plan_annotations.gd:74
+#: client/addons/coypu_plan/plan_annotations.gd:79
 msgid "Turn the plan a quarter clockwise"
 msgstr ""
 
@@ -4418,7 +4418,7 @@ msgstr ""
 msgid "km"
 msgstr ""
 
-#: client/addons/coypu_plan/plan_annotations.gd:488 client/addons/coypu_profile/bands_strip.gd:359
+#: client/addons/coypu_plan/plan_annotations.gd:538 client/addons/coypu_profile/bands_strip.gd:359
 msgid "km %s"
 msgstr ""
 
