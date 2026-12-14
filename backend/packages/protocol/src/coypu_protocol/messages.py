@@ -2222,6 +2222,16 @@ class SectionTargetDTO(msgspec.Struct, frozen=True):
     height: float  # the target's track-plane centre height there
 
 
+class SectionCutDTO(msgspec.Struct, frozen=True):
+    """An object's cut at the station, in the section's plane (T-203 Part B): its id, the polygon of the cut
+    as
+    `(offset, height)` points, and whether it comes within the clearance of the gauge outline there."""
+
+    id: str
+    polygon: tuple[tuple[float, float], ...]
+    infringes: bool
+
+
 class CorridorSectionResult(msgspec.Struct, frozen=True):
     """One cross-section, in its own plane: offsets across (left positive) and absolute heights. A null height
     is a ground sample with no ground."""
@@ -2252,6 +2262,10 @@ class CorridorSectionResult(msgspec.Struct, frozen=True):
     targets: tuple[SectionTargetDTO, ...]
     parameters: dict[str, float]  # in SI units
     terrain_revision: int
+    # the mode's gauge outline at this station, widened and tilted by cant as the section is, in its plane
+    # (T-203 Part B); empty when the active pack names no gauge for the mode
+    gauge: tuple[tuple[float, float], ...] = ()
+    objects: tuple[SectionCutDTO, ...] = ()
 
 
 class CorridorSurfaceMeshParams(msgspec.Struct, frozen=True):

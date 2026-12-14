@@ -27,15 +27,16 @@ from typing import Any, Final
 import msgspec
 
 from coypu_design.alignment.alignment_design import AlignmentDesign, Evaluation, Infeasible
-from coypu_design.checks import CheckObject, CheckResult, Issue
+from coypu_design.checks import CheckObject, CheckResult, Issue, JunctionExtent
 from coypu_design.checks import run as run_checks
 from coypu_design.checks.objects import prefetch
 from coypu_design.rules import CATALOGUE, RulePack, load_pack, pack_hash
+from coypu_design.sections.sweep import Corridor
 from coypu_document import coypub, definitions, migrations
 from coypu_document.recorder import ENTITY, RowKey
 from coypu_params import DefinitionError
 from coypu_protocol import messages as wire
-from coypu_server import check_objects
+from coypu_server import check_objects, junction_core
 from coypu_server.design_cache import evaluation_of
 from coypu_server.session import DesignEntry, ProjectState
 
@@ -162,6 +163,8 @@ class SessionView:
     revision: int
     _evaluations: dict[str, Evaluation | None] = field(default_factory=dict)
     snapshot: tuple[CheckObject, ...] | None = None
+    corridor_snapshot: dict[str, Corridor | None] | None = None
+    junction_extents: tuple[JunctionExtent, ...] = ()
 
     def design_ids(self) -> Sequence[str]:
         return list(self.entries)
@@ -201,10 +204,51 @@ class SessionView:
             self.snapshot = check_objects.objects(self.project, self)
         return self.snapshot
 
+    def corridor(self, design_id: str) -> Corridor | None:
+        """The design's current corridor (T-203 Part B): the one a full run took on the event loop, else
+        the one the project holds now; None when it has none, or it is stale."""
+        if self.corridor_snapshot is not None:
+            return self.corridor_snapshot.get(design_id)
+        return current_corridor(self.project, design_id)
+
+    def junctions(self) -> Sequence[JunctionExtent]:
+        """The junctions' extents on their tracks, taken with the view (T-203 Part B)."""
+        return self.junction_extents
+
+
+def current_corridor(project: ProjectState, design_id: str) -> Corridor | None:
+    """The corridor of a design from its current build (T-179), or None. The sections module imports
+    `commands`, which imports this one, so it is imported here, where it is called."""
+    from coypu_server import sections as corridor_sections  # noqa: PLC0415  (a cycle through `commands`)
+
+    build = corridor_sections.current(project, design_id)
+    return None if build is None else build.corridor
+
+
+def corridor_signature(project: ProjectState) -> tuple[tuple[str, object], ...]:
+    """Each active design with its current corridor build (the build object itself, or None): a full run is
+    kept while these are the same objects, since a new build or a stale one changes the earthworks checks."""
+    return tuple((design_id, _build_of(project, design_id)) for design_id in sorted(active_designs(project)))
+
+
+def _build_of(project: ProjectState, design_id: str) -> object:
+    from coypu_server import sections as corridor_sections  # noqa: PLC0415  (a cycle through `commands`)
+
+    return corridor_sections.current(project, design_id)
+
+
+def junction_extents(project: ProjectState) -> tuple[JunctionExtent, ...]:
+    """The extents of the active variant's junctions on each track, as their records hold them (T-187)."""
+    found: list[JunctionExtent] = []
+    for junction_id, (_row, record) in junction_core.rows(project).items():
+        for track, lo, hi in record.extent:
+            found.append(JunctionExtent(junction_id, track, float(lo), float(hi)))
+    return tuple(found)
+
 
 def session_view(project: ProjectState, *, detached: bool = False) -> SessionView:
     """The view of the project as it is now: call it on the event loop. A `detached` view takes its objects
-    now, with station ranges of their own, for a run on a worker thread."""
+    and its corridors now, with station ranges of their own, for a run on a worker thread."""
     entries = active_designs(project)
     by_lineage = {entry.lineage: design_id for design_id, entry in entries.items()}
     references: dict[str, str] = {}
@@ -214,9 +258,12 @@ def session_view(project: ProjectState, *, detached: bool = False) -> SessionVie
         reference = by_lineage.get(entry.derived.reference)
         if reference is not None and reference != design_id:
             references[design_id] = reference
-    view = SessionView(project, entries, references, project.revision)
+    view = SessionView(
+        project, entries, references, project.revision, junction_extents=junction_extents(project)
+    )
     if detached:
         view.snapshot = check_objects.detached(check_objects.objects(project, view), view)
+        view.corridor_snapshot = {design_id: current_corridor(project, design_id) for design_id in entries}
     return view
 
 
@@ -254,6 +301,24 @@ _MESSAGES: Final[Mapping[str, str]] = {
         "{limit:g} m"
     ),
     "clash.objects": "two objects overlap by {value:.3f} m, more than the tolerance of {limit:g} m",
+    "earthworks.cut_slope": (
+        "the cut slope at {at:.1f} m rises {value:.3f} m per m of run, steeper than the limit of {limit:g}"
+    ),
+    "earthworks.fill_slope": (
+        "the fill slope at {at:.1f} m rises {value:.3f} m per m of run, steeper than the limit of {limit:g}"
+    ),
+    "earthworks.formation": (
+        "the formation at {at:.1f} m is {value:.2f} m wide, narrower than the limit of {limit:g} m"
+    ),
+    "drainage.gradient": (
+        "the formation or side drain is flat for {value:.1f} m, below {gradient_min:g} ‰ throughout, "
+        "longer than the limit of {limit:g} m"
+    ),
+    "junction.spacing": (
+        "junction '{first}' and junction '{second}' are {value:.2f} m apart, "
+        "closer than the limit of {limit:g} m"
+    ),
+    "junction.in_transition": "junction '{junction}' lies {value:.1f} m in a {kind}",
 }
 UNWIDENED: Final = "; the pack gives no gauge widening, so the outline is not widened on curves"
 """Added to a gauge infringement's sentence when the pack has no `gauge.widening` (T-203 contract item 2)."""

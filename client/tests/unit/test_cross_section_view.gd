@@ -220,3 +220,70 @@ func test_the_footer_gives_the_areas_and_says_when_a_structure_clears_them() -> 
 	var inside := CrossSectionView.footer_text(section_at(10.0, 0.0, CrossSectionView.FLAG_STRUCTURE))
 	assert_str(inside).contains("Inside a structure: no earthworks.")
 	assert_str(inside).not_contains("Cut")
+
+
+## T-203 Part B: the mode's gauge outline and each object's cut are drawn where the reply gives them, and an infringing cut
+## is marked as one (drawn in the issue colour); a reply without them draws none.
+func test_the_gauge_outline_and_the_object_cuts_are_drawn_from_the_reply() -> void:
+	var view := _view()
+	await get_tree().process_frame
+	view.show_design(DESIGN, true)
+	var reply := section_at(300.0)
+	reply["gauge"] = [[-1.5, 100.1], [1.5, 100.1], [1.5, 101.1], [-1.5, 101.1]]
+	reply["objects"] = [
+		{"id": "mast", "infringes": true, "polygon": [[1.4, 100.2], [1.6, 100.2], [1.6, 103.0], [1.4, 103.0]]},
+		{"id": "far", "infringes": false, "polygon": [[3.0, 100.2], [3.2, 100.2], [3.2, 103.0]]},
+	]
+	view._show(reply, view.last_sequence())
+	view.canvas().queue_redraw()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_int(view.drawn_gauge().size()).is_equal(4)
+	var cuts := view.drawn_cuts()
+	assert_int(cuts.size()).is_equal(2)
+	assert_str(String(cuts[0]["id"])).is_equal("mast")
+	assert_bool(bool(cuts[0]["infringes"])).is_true()
+	assert_bool(bool(cuts[1]["infringes"])).is_false()
+	view._show(section_at(301.0), view.last_sequence())
+	view.canvas().queue_redraw()
+	await get_tree().process_frame
+	assert_int(view.drawn_gauge().size()).is_equal(0)
+	assert_int(view.drawn_cuts().size()).is_equal(0)
+
+
+## T-203 Part B: the fit frames the gauge outline and every object cut too: an outline taller than the section, and a cut
+## taller than the section, each stay inside the view after Fit.
+func _fitted_with(gauge: Array, polygon: Array) -> CrossSectionView:
+	var view := _view()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	view.show_design(DESIGN, true)
+	var reply := section_at(300.0)
+	reply["gauge"] = gauge
+	reply["objects"] = [{"id": "mast", "infringes": false, "polygon": polygon}] if not polygon.is_empty() else []
+	view._show(reply, view.last_sequence())
+	view.fit()
+	await get_tree().process_frame
+	view.canvas().queue_redraw()
+	await get_tree().process_frame
+	return view
+
+
+func _assert_inside(view: CrossSectionView, points: Array) -> void:
+	assert_bool(view.canvas().size.x > 0.0 and view.canvas().size.y > 0.0).is_true()
+	assert_float(view.view_scale()).is_greater(0.0)
+	var inside := Rect2(Vector2.ZERO, view.canvas().size)
+	for pair in points:
+		assert_bool(inside.has_point(view.to_canvas(float(pair[0]), float(pair[1])))).is_true()
+
+
+func test_the_fit_keeps_a_gauge_outline_taller_than_the_section_inside_the_view() -> void:
+	var outline := [[-1.5, 100.0], [1.5, 100.0], [1.5, 112.0], [-1.5, 112.0]]
+	var view := await _fitted_with(outline, [])
+	_assert_inside(view, outline)
+
+
+func test_the_fit_keeps_an_object_cut_taller_than_the_section_inside_the_view() -> void:
+	var cut := [[1.0, 100.2], [1.2, 100.2], [1.2, 116.0], [1.0, 116.0]]
+	var view := await _fitted_with([], cut)
+	_assert_inside(view, cut)

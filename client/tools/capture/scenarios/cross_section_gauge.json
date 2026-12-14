@@ -1,0 +1,15 @@
+{
+  "project": "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu",
+  "resolution": [1280, 720],
+  "ready_timeout_s": 300,
+  "imports": [],
+  "shots": [
+    {"name": "cross_section_gauge_1280_ribbon", "camera": "orbit", "time_s": 900.0, "settle_frames": 60, "ui": "visible", "preset": "engineering", "ribbon_tab": "construct"}
+  ],
+  "cross_section_gauge": {
+    "presets": ["engineering", "sandbox"],
+    "half_width_m": 2.5,
+    "range_m": [5000.0, 5300.0],
+    "side": -1
+  }
+}

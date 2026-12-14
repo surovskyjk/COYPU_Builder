@@ -71,7 +71,11 @@ once when the pack loads, so a mistake is refused at its line. A band's own entr
 | `track_spacing.max_search_m` | m | the pairing of `track_spacing.min` (default 10 m) |
 | `clearance.min` | m | `clearance.gauge` (T-203): the least distance from an object to the gauge outline |
 | `clash.tolerance` | m | `clash.objects` (T-203): the overlap two objects may have without a clash |
-| `cut_slope.max`, `drainage_gradient.min` | ratio, ‰ | reserved for later checks |
+| `cut_slope.max`, `fill_slope.max` | ratio, rise per run (`1:2` is 0.5) | `earthworks.cut_slope`, `earthworks.fill_slope` (T-203 Part B) |
+| `formation.min_width` | m | `earthworks.formation` (T-203 Part B) |
+| `drainage_gradient.min` | ‰ | `drainage.gradient` (T-203 Part B) |
+| `drainage.flat_length.max` | m | `drainage.gradient` (T-203 Part B) |
+| `junction_spacing.min` | m | `junction.spacing` (T-203 Part B) |
 | `catenary.stagger_m`, `catenary.max_offset_m`, `catenary.max_span_m`, `catenary.min_span_m` | m | the catenary and trolleybus layout rules (T-197, `systems.md`) |
 | `platform.edge_offset_m`, `platform.height_above_rail_m` | m | the platform layout rule (T-197) |
 | `crossing.barrier_distance_m` | m | the level-crossing layout rule (T-197) |
@@ -122,6 +126,12 @@ the range lies on one arc, and the straight speed otherwise.
 | `track_spacing.min` | clearance | the least distance to the partner track | one issue per run below the limit |
 | `clearance.gauge` | clearance | an object's least signed distance to the widened gauge outline | the run of cuts below `clearance.min` |
 | `clash.objects` | clashes | the penetration depth of two objects | where both stand on the design |
+| `earthworks.cut_slope` | earthworks | a cut slope's rise per run | a run of sections steeper than `cut_slope.max` (full run) |
+| `earthworks.fill_slope` | earthworks | a fill slope's rise per run | a run of sections steeper than `fill_slope.max` (full run) |
+| `earthworks.formation` | earthworks | the width of the formation (its `formation` links) | a run narrower than `formation.min_width` (full run) |
+| `drainage.gradient` | earthworks | the flat run of the formation or a side drain | a run flatter than `drainage_gradient.min` longer than `drainage.flat_length.max` (full run) |
+| `junction.spacing` | alignment | the gap from the end of one junction to the start of the next on one track | a gap below `junction_spacing.min` |
+| `junction.in_transition` | alignment | the overlap of a junction with a horizontal transition, a cant ramp or a vertical curve | any overlap over 1 mm (limit 0) |
 
 **Track spacing.** Two designs of one mode are a pair when one is derived from the other, or when their
 boxes lie within `track_spacing.max_search_m`. The lower id of an underived pair, or the derived design, is
@@ -147,6 +157,29 @@ design (full runs only: such a clash has no stations and an empty `args.design`)
 the separating-axis test on all 15 axes; a box or a profile against a profile by cross-sections every 1 m or
 less. A pair is an issue when its depth exceeds `clash.tolerance`, unless both share a `group` or either lists
 the other in `contacts`: `objects` both, `value` the depth, `key` `checks.clash`.
+
+**Earthworks and drainage (T-203 Part B).** They read the design's current corridor build (`corridor.build`,
+T-179): the sections, their daylight links (`daylight.<side>.<cut|fill>.<j>`, code `slope`) and their formation
+links (code `formation`). A design with no current build, or a stale one, reports `not_checked` with the reason
+`checks.corridor_not_built` and never passes. The `not_checked` pair does not name the design, so one design
+without a build gives it for the whole run.
+- **Slope convention.** A slope is its rise per run, `rise / run` in the section's own plane: a section file's
+  `1:1.5` (rises 1 m in 1.5 m) is 0.667, and a pack's `cut_slope.max: 1:2` is 0.5. A slope is steeper than its
+  limit when its rise per run is above the limit (by more than 1e-9). The formation template's `cut_slope` and
+  `fill_slope` (`earthworks.py`) are horizontal : vertical, 1.5 meaning 1:1.5, so a template slope's rise per run
+  is 1 over its value.
+- **Formation width.** The offset between the outermost ends of a section's `formation` links, which the sweep
+  builds the earthworks on; a width below `formation.min_width` is an issue.
+- **Drainage level, per side.** Each side (`L`, `R`, from the link keys) has its own level: the lowest point of
+  its `ditch` links when it has a ditch, else of its `formation` links on that side. The sides are never mixed.
+  Between neighbouring sections a side's level changes at `|Δh| / Δs` per mille; a run of gaps below
+  `drainage_gradient.min` that is longer than `drainage.flat_length.max` is one issue on that side, valued at its
+  length, with `side` in its args. A section with no ground or inside a structure's cleared range breaks a run.
+- **Junctions.** The junction checks read each junction's extent on its tracks, from its record (a crossover is
+  on both of its tracks). Spacing is the gap from the end of one junction to the start of the next on one
+  track; a junction in a transition overlaps a clothoid, cubic parabola or Bloss curve, a cant ramp (an interval
+  over which the cant changes) or a vertical curve (its station ± half its length).
+- **Not span-local.** The earthworks and drainage checks run only in the full run; the junction checks run live.
 
 ## Issues
 

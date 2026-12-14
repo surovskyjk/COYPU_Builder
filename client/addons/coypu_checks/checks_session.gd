@@ -681,6 +681,18 @@ static func template_of(key: String) -> String:
 			return TranslationServer.translate("{object} comes too close to the gauge of {design} at {at}")
 		"checks.clash":
 			return TranslationServer.translate("{a} and {b} overlap")
+		"check.earthworks.cut_slope":
+			return TranslationServer.translate("The cut slope is steeper than the maximum")
+		"check.earthworks.fill_slope":
+			return TranslationServer.translate("The fill slope is steeper than the maximum")
+		"check.earthworks.formation":
+			return TranslationServer.translate("The formation is narrower than the minimum")
+		"check.drainage.gradient":
+			return TranslationServer.translate("The formation or side drain is flat for longer than the maximum")
+		"check.junction.spacing":
+			return TranslationServer.translate("Two junctions on one track are closer than the minimum")
+		"check.junction.in_transition":
+			return TranslationServer.translate("A junction lies in a transition")
 	return ""
 
 
@@ -711,6 +723,18 @@ static func check_title(check: String) -> String:
 			return TranslationServer.translate("Gauge clearance")
 		CLASH_CHECK:
 			return TranslationServer.translate("Object clashes")
+		"earthworks.cut_slope":
+			return TranslationServer.translate("Maximum cut slope")
+		"earthworks.fill_slope":
+			return TranslationServer.translate("Maximum fill slope")
+		"earthworks.formation":
+			return TranslationServer.translate("Minimum formation width")
+		"drainage.gradient":
+			return TranslationServer.translate("Drainage gradient")
+		"junction.spacing":
+			return TranslationServer.translate("Junction spacing")
+		"junction.in_transition":
+			return TranslationServer.translate("Junction in a transition")
 	return check
 
 

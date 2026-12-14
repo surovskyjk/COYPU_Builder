@@ -31,6 +31,7 @@ from coypu_design.checks.speed import coefficient, curve_speed
 from coypu_design.rules import load_pack
 from coypu_engines.geometry_engine import GeometryCalculator
 from coypu_kernel.modes import Mode
+from fixtures.synthetic.check_objects import without_corridor
 
 PACK = """\
 schema: coypu/rules/1
@@ -44,6 +45,12 @@ common:
   element_length.min_curve: 20 m
   element_length.min_straight: 20 m
   x_min_speed_kmh: 80 km/h
+  cut_slope.max: 1:1.25
+  fill_slope.max: 1:1.25
+  formation.min_width: 6 m
+  drainage_gradient.min: 2 ‰
+  drainage.flat_length.max: 200 m
+  junction_spacing.min: 50 m
 bands:
   - v_max_kmh: 100
     limits:
@@ -102,7 +109,7 @@ def _run(design: AlignmentDesign, pack_text: str = PACK, line_speed: float | Non
 
 def _one(result, check: str):
     assert [issue.check for issue in result.issues] == [check], result.issues
-    assert result.not_checked == ()
+    assert without_corridor(result.not_checked) == ()
     return result.issues[0]
 
 
@@ -117,7 +124,7 @@ def _arc(design: AlignmentDesign, k: int) -> tuple[float, float]:
 def test_a_design_inside_every_limit_gives_no_issue_and_checks_everything():
     result = _run(_design())
     assert result.issues == ()
-    assert result.not_checked == ()
+    assert without_corridor(result.not_checked) == ()
     assert result.pack_hash == {"heavy_rail": load_pack(PACK).hash}
     assert result.span is None
 
@@ -244,14 +251,14 @@ def test_a_limit_missing_from_the_pack_is_not_checked_never_passed():
     without = PACK.replace("      radius.min: 300 m\n", "").replace("      radius.min: 800 m\n", "")
     result = _run(design, without)
     assert result.issues == ()
-    assert result.not_checked == (("radius.min", "radius.min"),)
+    assert without_corridor(result.not_checked) == (("radius.min", "radius.min"),)
 
 
 def test_cant_excess_without_a_minimum_speed_is_not_run():
     design = _design(cant=(CurveCant(1, 100.0), CurveCant(2, 140.0)))
     result = _run(design, PACK.replace("  x_min_speed_kmh: 80 km/h\n", ""))
     assert result.issues == ()
-    assert result.not_checked == (("cant_excess.max", "x_min_speed_kmh"),)
+    assert without_corridor(result.not_checked) == (("cant_excess.max", "x_min_speed_kmh"),)
 
 
 def test_without_a_cant_deficiency_limit_the_band_limits_are_not_checked():
@@ -259,15 +266,15 @@ def test_without_a_cant_deficiency_limit_the_band_limits_are_not_checked():
     text = PACK.replace("      cant_deficiency.max: 100 mm\n", "")
     result = _run(_design(pis=_pis(r1=700.0)), text)
     assert result.issues == ()
-    assert ("radius.min", "cant_deficiency.max") in result.not_checked
-    assert ("cant_deficiency.max", "cant_deficiency.max") in result.not_checked
+    assert ("radius.min", "cant_deficiency.max") in without_corridor(result.not_checked)
+    assert ("cant_deficiency.max", "cant_deficiency.max") in without_corridor(result.not_checked)
 
 
 def test_a_mode_without_an_active_pack_reports_every_limit():
     tram = replace(_design(), mode=Mode.LIGHT_RAIL_TRAM)
     result = run(StaticView({"d": evaluate_full(tram)}), load_pack(PACK))
     assert result.issues == ()
-    assert {check for check, _limit in result.not_checked} >= {
+    assert {check for check, _limit in without_corridor(result.not_checked)} >= {
         "radius.min",
         "gradient.max",
         "track_spacing.min",

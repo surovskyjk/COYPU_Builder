@@ -50,6 +50,8 @@ const COLOURS := {
 	"berm": Color(0.55, 0.50, 0.25),
 	"ditch": Color(0.20, 0.45, 0.65),
 	"other": Color(0.35, 0.35, 0.40),
+	"gauge": Color(0.45, 0.20, 0.55),
+	"object": Color(0.40, 0.42, 0.47),
 }
 
 var _request := Callable()
@@ -70,6 +72,8 @@ var _hover := -1
 var _drawn_points := PackedVector2Array()
 var _drawn_planes: Array[PackedVector2Array] = []
 var _drawn_dimensions: Array[Dictionary] = []
+var _drawn_gauge := PackedVector2Array()
+var _drawn_cuts: Array[Dictionary] = []
 
 var _header: HBoxContainer
 var _title: Label
@@ -251,7 +255,8 @@ func refresh() -> void:
 		await request_station(_wanted)
 
 
-## Fits the section into the view: its points, its daylight points and the ground between them.
+## Fits the section into the view: its points, its daylight points, the ground between them, and the gauge outline and
+## every object cut at the station, so an outline taller than the section stays in the view.
 func fit() -> void:
 	var bounds := _bounds()
 	var area := _canvas.size
@@ -377,6 +382,15 @@ func _bounds() -> Rect2:
 		var h := float(ground_heights[i]) - datum
 		lo.y = minf(lo.y, h)
 		hi.y = maxf(hi.y, h)
+	for pair in _section.get("gauge", []):
+		var g := Vector2(float(pair[0]), float(pair[1]) - datum)
+		lo = lo.min(g)
+		hi = hi.max(g)
+	for cut: Dictionary in _section.get("objects", []):
+		for pair in cut.get("polygon", []):
+			var c := Vector2(float(pair[0]), float(pair[1]) - datum)
+			lo = lo.min(c)
+			hi = hi.max(c)
 	return Rect2(lo, hi - lo)
 
 
@@ -388,11 +402,14 @@ func _draw_canvas() -> void:
 	_drawn_points = PackedVector2Array()
 	_drawn_planes.clear()
 	_drawn_dimensions.clear()
+	_drawn_gauge = PackedVector2Array()
+	_drawn_cuts.clear()
 	if _section.is_empty() or _scale <= 0.0:
 		return
 	var font := _canvas.get_theme_default_font()
 	var font_size := _canvas.get_theme_default_font_size()
 	_draw_ground()
+	_draw_gauge()
 	var offsets: Array = _section.get("offset", [])
 	var heights: Array = _section.get("height", [])
 	for i in offsets.size():
@@ -420,6 +437,33 @@ func _draw_canvas() -> void:
 			Color(1.0, 1.0, 1.0, 0.85))
 		_canvas.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, COLOURS["point"])
 		_canvas.draw_circle(_drawn_points[_hover], POINT_PX + 2.0, COLOURS["daylight"], false, 1.5)
+
+
+## The mode's gauge outline and the objects' cuts at this station (T-203 Part B): drawn where the backend gives them, an
+## infringing cut in the issue colour. The outline comes already widened and tilted by cant, in the section's plane.
+func _draw_gauge() -> void:
+	for pair in _section.get("gauge", []):
+		_drawn_gauge.append(to_canvas(float(pair[0]), float(pair[1])))
+	if _drawn_gauge.size() >= 2:
+		_canvas.draw_polyline(_drawn_gauge + PackedVector2Array([_drawn_gauge[0]]), COLOURS["gauge"], 1.5, true)
+	for cut: Dictionary in _section.get("objects", []):
+		var points := PackedVector2Array()
+		for pair in cut.get("polygon", []):
+			points.append(to_canvas(float(pair[0]), float(pair[1])))
+		if points.size() < 3:
+			continue
+		var infringes := bool(cut.get("infringes", false))
+		var colour: Color = TrackDiagnostics.OVER_COLOUR if infringes else COLOURS["object"]
+		_canvas.draw_polyline(points + PackedVector2Array([points[0]]), colour, 2.5 if infringes else 1.5, true)
+		_drawn_cuts.append({"id": String(cut.get("id", "")), "infringes": infringes, "points": points})
+
+
+func drawn_gauge() -> PackedVector2Array:
+	return _drawn_gauge
+
+
+func drawn_cuts() -> Array[Dictionary]:
+	return _drawn_cuts
 
 
 func _draw_ground() -> void:

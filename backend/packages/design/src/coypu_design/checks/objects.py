@@ -695,6 +695,18 @@ def cut_stations(
 # --- cross-sections ----------------------------------------------------------------------------------------
 
 
+@dataclass(frozen=True)
+class JunctionExtent:
+    """A junction's stations on one track, as its record holds them (T-187): the junction's id, the design of
+    the track and the station range it occupies there. The junction checks read these numbers, never a
+    solution."""
+
+    id: str
+    track: str
+    s_from: float
+    s_to: float
+
+
 @dataclass(frozen=True, eq=False)
 class Planes:
     """Cutting planes: each one's origin, normal (the track's tangent) and in-plane axes (the track frame's

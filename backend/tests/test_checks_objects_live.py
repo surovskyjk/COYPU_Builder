@@ -25,6 +25,7 @@ import pytest
 from coypu_design.checks import registry, restrict, run
 from coypu_design.checks.clash import CLASH
 from coypu_design.checks.clearance import GAUGE
+from coypu_design.checks.junctions import IN_TRANSITION, SPACING
 from coypu_design.checks.objects import GENERATED, PLACED, PLATFORM, STRUCTURE, CheckObject, world_boxes
 from coypu_design.placement.pose import as_matrix
 from coypu_server import check_objects, check_view, placement_cache, placement_scene
@@ -296,41 +297,44 @@ async def test_a_pack_loaded_from_a_file_gives_a_radius_issue_a_gauge_infringeme
 # --- criterion 10: Kralupy with the example systems ------------------------------------------------------
 
 
+async def _kralupy_systems() -> tuple[Session, str, str]:
+    """Kralupy derived, a parallel track 4 m to its left, the heavy-rail example pack, catenary and signals on
+    both tracks, a platform on each at 5000 to 5300 m and a bridge at 8000 to 8200 m on the first."""
+    session = Session(session_id="kralupy systems", expected_token=None, hello_received=True)
+    await ok(session, "project.new", {"crs": "EPSG:5514"})
+    await ok(session, "import.coypu", {"path": str(KRALUPY_COYPU), "profile_idealised": False})
+    alignment_id = (await ok(session, "project.get"))["alignments"][0]["alignment_id"]
+    d1 = (await ok(session, "design.derive", {"alignment_id": alignment_id}))["design_id"]
+    d2 = (await ok(session, "design.add_parallel", {"reference_id": d1, "side": 1, "rule": {"d": 4.0}}))[
+        "design_id"
+    ]
+    await activate(session, "heavy_rail")
+    for design_id, side in ((d1, -1), (d2, 1)):
+        end = check_view.session_view(session.project).evaluation(design_id).alignment.station_end
+        for rule in ("example_catenary", "example_signals"):
+            await ok(
+                session, "generator.create", rule_params(rule, [(design_id, 0.0, end - 50.0)], side=side)
+            )
+        await ok(
+            session,
+            "generator.create",
+            rule_params("example_platform", [(design_id, 5000.0, 5300.0)], side=side),
+        )
+    await ok(
+        session,
+        "structure.place",
+        {"alignment_id": d1, "s_from": 8000.0, "s_to": 8200.0, "family": "bridge_beam_spans_max30"},
+    )
+    return session, d1, d2
+
+
 @pytest.fixture(scope="module")
 def kralupy_systems():
     """Kralupy derived, a parallel track 4 m to its left, the heavy-rail example pack, catenary and signals on
     both tracks, a platform on each at 5000 to 5300 m and a bridge at 8000 to 8200 m on the first."""
     import asyncio
 
-    async def build() -> tuple[Session, str, str]:
-        session = Session(session_id="kralupy systems", expected_token=None, hello_received=True)
-        await ok(session, "project.new", {"crs": "EPSG:5514"})
-        await ok(session, "import.coypu", {"path": str(KRALUPY_COYPU), "profile_idealised": False})
-        alignment_id = (await ok(session, "project.get"))["alignments"][0]["alignment_id"]
-        d1 = (await ok(session, "design.derive", {"alignment_id": alignment_id}))["design_id"]
-        d2 = (await ok(session, "design.add_parallel", {"reference_id": d1, "side": 1, "rule": {"d": 4.0}}))[
-            "design_id"
-        ]
-        await activate(session, "heavy_rail")
-        for design_id, side in ((d1, -1), (d2, 1)):
-            end = check_view.session_view(session.project).evaluation(design_id).alignment.station_end
-            for rule in ("example_catenary", "example_signals"):
-                await ok(
-                    session, "generator.create", rule_params(rule, [(design_id, 0.0, end - 50.0)], side=side)
-                )
-            await ok(
-                session,
-                "generator.create",
-                rule_params("example_platform", [(design_id, 5000.0, 5300.0)], side=side),
-            )
-        await ok(
-            session,
-            "structure.place",
-            {"alignment_id": d1, "s_from": 8000.0, "s_to": 8200.0, "family": "bridge_beam_spans_max30"},
-        )
-        return session, d1, d2
-
-    return asyncio.run(build())
+    return asyncio.run(_kralupy_systems())
 
 
 def test_kralupy_with_systems_finds_its_clashes_and_meets_the_live_and_full_budgets(
@@ -373,6 +377,54 @@ def test_kralupy_with_systems_finds_its_clashes_and_meets_the_live_and_full_budg
                 issue.id for issue in expected if issue.check in (GAUGE_CHECK, CLASH_CHECK)
             ]
     assert_within_budget(live_ms, LIVE_BUDGET_MS, "live gauge and clash check of a 2 km span", inclusive=True)
+
+
+JUNCTION_FAMILY = "heavy_rail_turnout_r300_1in9"
+# a kilometre apart, short of the platform at 5000 m and the bridge at 8000 m
+JUNCTION_STATIONS = (2000.0, 3000.0)
+JUNCTION_CHECKS = (GAUGE, CLASH, SPACING, IN_TRANSITION)
+
+
+@pytest.fixture(scope="module")
+def kralupy_junctions():
+    """Kralupy with its systems and two turnouts on the first track, placed through `junction.place`."""
+    import asyncio
+
+    async def build() -> tuple[Session, str, str]:
+        session, d1, d2 = await _kralupy_systems()
+        for station in JUNCTION_STATIONS:
+            placement = {"main": d1, "station": station}
+            await ok(session, "junction.place", {"family": JUNCTION_FAMILY, "placement": placement})
+        return session, d1, d2
+
+    return asyncio.run(build())
+
+
+def test_kralupy_live_gauge_clash_and_junction_checks_meet_the_live_budget(kralupy_junctions, monkeypatch):
+    session, d1, _d2 = kralupy_junctions
+    project = session.project
+    packs = check_view.active_packs(project)
+    assert len(check_view.junction_extents(project)) >= len(JUNCTION_STATIONS)
+    full = run(check_view.session_view(project, detached=True), packs, None, memo=project.check_memo)
+    monkeypatch.setattr(registry, "checks", lambda: JUNCTION_CHECKS)
+    end = check_view.session_view(project).evaluation(d1).alignment.station_end
+    starts = np.linspace(0.0, end - SPAN_M, SAMPLES + 1)
+    run(check_view.session_view(project), packs, [(d1, 0.0, SPAN_M)], memo=project.check_memo)
+    live_ms: list[float] = []
+    kept = {check.id for check in JUNCTION_CHECKS}
+    with measuring():
+        for start in starts[1:]:
+            started = time.perf_counter()
+            span = [(d1, float(start), float(start) + SPAN_M)]
+            live = run(check_view.session_view(project), packs, span, memo=project.check_memo)
+            live_ms.append((time.perf_counter() - started) * 1000.0)
+            expected = restrict(full, check_view.session_view(project), span)
+            assert [issue.id for issue in live.issues] == [
+                issue.id for issue in expected if issue.check in kept
+            ]
+    assert_within_budget(
+        live_ms, LIVE_BUDGET_MS, "live gauge, clash and junction checks of a 2 km span", inclusive=True
+    )
 
 
 def test_an_object_move_on_kralupy_with_systems_commits_within_its_budget(kralupy_systems):

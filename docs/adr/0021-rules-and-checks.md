@@ -43,6 +43,22 @@ question O6).
      - Both checks run live after object, generator and structure commits. Their reply names the spans they
        covered (`checks.ranges`).
      - A document without objects needs none of these limits, so it reports no `not checked` for them.
+   - **Earthworks, drainage and junctions (amended 2026-12-13, T-203 Part B).**
+     - **New limit names:** `fill_slope.max`, `formation.min_width` (m), `drainage.flat_length.max` (m) and
+       `junction_spacing.min` (m). The names `cut_slope.max` and `drainage_gradient.min` were reserved before;
+       checks now use them.
+     - **Slopes are rise over run:** a limit of `1:2` is stored as 0.5. A slope is steeper than its limit
+       when it exceeds the limit by more than 1e-9.
+     - **Earthworks and drainage** read the corridor build, so they run only in the full run.
+       - The results record which build they used. A newer build makes them `stale`, as a newer revision
+         does; a build does not move the revision.
+       - A design without a current build reports them `not checked` with `checks.corridor_not_built`.
+       - Drainage takes each side on its own: that side's ditch invert where it has a ditch, otherwise that
+         side's formation edge.
+     - **Junction spacing and a junction inside a transition** are span-local, so they run live.
+       - The in-transition check needs no pack limit. Any overlap of more than 1 mm is an issue.
+     - **The cross-section** (`corridor.section`) carries the gauge outline at the station and each object's
+       cut, marking those that infringe.
    - **Which pack applies:** one active pack per mode is a project setting. Changing it is an undoable
      command.
    - **Built-in packs** are labelled examples with round, plausible values for each mode. They are not

@@ -29,6 +29,14 @@ common:
   gauge.default: example_outline
   gauge.widening: min(0.4 m, 10 m * 1 m / R)
   clash.tolerance: 0.01 m
+  # the earthworks, drainage and junction checks (T-203 Part B): round example values, the slopes as
+  # rise per run (1:1.25 is steeper than 1:1.5)
+  cut_slope.max: 1:1.25
+  fill_slope.max: 1:1.5
+  formation.min_width: 5 m
+  drainage_gradient.min: 2 ‰
+  drainage.flat_length.max: 150 m
+  junction_spacing.min: 30 m
 bands:
   - v_max_kmh: 40
     limits:

@@ -219,6 +219,11 @@ and in total.
   A whole surface of a long corridor can exceed the frame limit, so the client asks one chunk at a time. A
   reply over the limit is refused with `E_BAD_PARAMS` before it is encoded; without `chunk_index` the message
   gives its size and the limit and says to ask `chunk_index` 0 to `chunk_count − 1` instead.
+- **The gauge in the section** (T-203 Part B). `corridor.section` also gives `gauge`: the mode's gauge outline
+  at the station, widened on a curve as the gauge check widens it, and mapped through the station's frame so
+  the cant tilts it as it tilts the section's points; and `objects`: each object whose cut lies at the station,
+  as `{id, polygon, infringes}` in the same plane, `infringes` where its cut comes within `clearance.min` of
+  the outline. Both are empty when the active pack of the design's mode names no gauge.
 - `corridor.volumes {design_id, bin_m?}` gives the volumes per region and in total, and with `bin_m` (1 to
   10000 m) the bins above.
 - **Staleness** (ADR 0013 §5). `corridor.surface_mesh` and `corridor.volumes` say `stale: true` when the

@@ -2831,6 +2831,8 @@ One cross-section of a design at a station, evaluated now on the current design 
 | `targets` | `tuple[SectionTargetDTO, ...]` | required |
 | `parameters` | `dict[str, float]` | required |
 | `terrain_revision` | `int` | required |
+| `gauge` | `tuple[tuple[float, float], ...]` | `()` |
+| `objects` | `tuple[SectionCutDTO, ...]` | `()` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`
 

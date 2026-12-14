@@ -214,6 +214,8 @@ func _capture_all() -> void:
 		await _capture_parallel_track()
 	if _scenario.has_checks():
 		await _capture_checks()
+	if _scenario.has_cross_section_gauge():
+		await _capture_cross_section_gauge()
 	if _scenario.has_library_placement():
 		await _capture_library_placement()
 	if _scenario.has_structures():
@@ -640,12 +642,20 @@ func _run_context_checks(shot: Dictionary, viewport: SubViewport) -> void:
 
 
 ## Writes one check into the manifest and prints it. A failed check is an error, so the capture exits 1.
+## One manifest entry per check and shot: a picture's save (`_shot_png`) already holds an entry with its file, and the
+## caller's check of the same picture merges its details into that entry, so the status is FAIL when either failed.
 func _record_check(check: String, shot_name: String, passed: bool, details: Dictionary) -> void:
-	var entry := details.duplicate(true)
-	entry["name"] = check
-	entry["shot"] = shot_name
-	entry["status"] = "PASS" if passed else "FAIL"
-	_manifest_checks.append(entry)
+	var entry: Dictionary = {}
+	for held: Dictionary in _manifest_checks:
+		if String(held.get("name", "")) == check and String(held.get("shot", "")) == shot_name:
+			entry = held
+			break
+	if entry.is_empty():
+		entry = {"name": check, "shot": shot_name, "status": "PASS"}
+		_manifest_checks.append(entry)
+	for key: String in details.keys():
+		entry[key] = details[key]
+	entry["status"] = "PASS" if String(entry["status"]) == "PASS" and passed else "FAIL"
 	print("capture: check %s %s %s" % [check, entry["status"], JSON.stringify(details)])
 	if not passed:
 		_errors.append("shot '%s': check %s failed" % [shot_name, check])
@@ -2978,6 +2988,111 @@ func _structures_in_preset(preset: String, block: Dictionary, design: String, ta
 	if not editor.rows().is_empty():
 		_errors.append("structures %s: the undo did not remove the structure" % preset)
 
+
+
+## T-203 Part B: the cross-section's gauge outline and an infringing object's cut, in each preset. The example heavy-rail
+## pack is imported with its outline widened to `half_width_m` (round values made up for the picture, as the checks capture
+## raises a radius), catenary and a platform are placed over `range_m` on `side`, a single-track section is built over the
+## design, the checks are run, and the cross-section panel is opened at the first gauge issue in the range. The panel's
+## outline and cuts are read and recorded with each picture.
+func _capture_cross_section_gauge() -> void:
+	var block: Dictionary = _scenario.cross_section_gauge
+	var checks := _shell.checks()
+	checks.set_auto_run_delay(-1.0)
+	var editor: AlignmentEditor = _main.alignment_editor()
+	var design := await _open_first_design(editor, "cross_section_gauge")
+	if design.is_empty():
+		return
+	var text := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join(_EXAMPLE_PACK_PATH).simplify_path())
+	var imported := await checks.import_pack(_widened_outline(text, float(block["half_width_m"])), ChecksSession.DEFAULT_MODE)
+	if imported == null or imported.type != "res":
+		_errors.append("cross_section_gauge: the widened pack was refused: %s" % (str(imported.error) if imported != null else "no reply"))
+		return
+	var range_m: Array = block["range_m"]
+	var side := int(block["side"])
+	for rule: String in ["example_catenary", "example_platform"]:
+		var spec := {"kind": "rule", "rule": rule, "inputs": {"tracks": [{"design": design, "s_from": float(range_m[0]), "s_to": float(range_m[1])}], "side": side}}
+		var made := await Backend.request("generator.create", {"kind": "rule", "ref": "", "spec": spec})
+		if made == null or made.type != "res":
+			_errors.append("cross_section_gauge: %s could not be placed: %s" % [rule, str(made.error) if made != null else "no reply"])
+			return
+	await _wait_until(func() -> bool: return CorridorEditor.station_range(design).y > 0.0, 20.0)
+	var corridor: CorridorEditor = _main.corridor_editor()
+	var section_ref := ""
+	var listed := await Backend.request("section.list", {})
+	for row: Dictionary in (listed.result if listed.type == "res" else {}).get("sections", []):
+		if String(row.get("name", "")) == "heavy_rail_ballasted_single":
+			section_ref = String(row.get("section_ref", ""))
+	if section_ref.is_empty():
+		_errors.append("cross_section_gauge: no section is named heavy_rail_ballasted_single")
+		return
+	var whole := CorridorEditor.station_range(design)
+	var assigned := await Backend.request("section.assign", {"design_id": design, "regions": [{"station_from": whole.x, "station_to": whole.y, "section_ref": section_ref, "bindings": {}}]})
+	if assigned.type != "res":
+		_errors.append("cross_section_gauge: the section could not be assigned: %s" % str(assigned.error))
+		return
+	Session.selection().select(SelectionState.KIND_ALIGNMENT, design)
+	var built: IpcEnvelope = await corridor.build(design)
+	if built == null or built.type != "res":
+		_errors.append("cross_section_gauge: the corridor could not be built: %s" % (str(built.error) if built != null else "nothing sent"))
+		return
+	await checks.run_checks()
+	await _wait_until(func() -> bool: return not checks.is_stale(), _DRAG_COMMIT_TIMEOUT_S)
+	var station := NAN
+	for item: Dictionary in checks.issues():
+		var at := 0.5 * (float(item.get("s_from", 0.0)) + float(item.get("s_to", 0.0)))
+		if String(item.get("check", "")) == "clearance.gauge" and at >= float(range_m[0]) and at <= float(range_m[1]):
+			station = at
+			break
+	if is_nan(station):
+		_errors.append("cross_section_gauge: the checks found no gauge issue in the range")
+		return
+	for preset: String in block["presets"]:
+		_shell.apply_preset(StringName(preset))
+		_shell.set_chrome_visible(true)
+		_shell.ribbon().set_active_tab(Ribbon.TAB_CONSTRUCT)
+		await corridor.set_panel_shown(true)
+		var view := corridor.view()
+		await view.request_station(station)
+		view.fit()
+		await _frames(30)
+		var outline := view.drawn_gauge()
+		var cuts := view.drawn_cuts()
+		var infringing := 0
+		for cut: Dictionary in cuts:
+			if bool(cut.get("infringes", false)):
+				infringing += 1
+		await _shot_png("cross_section_gauge_%s" % preset, "cross_section_gauge")
+		_record_check("cross_section_gauge", "cross_section_gauge_%s" % preset, outline.size() >= 3 and infringing > 0, {
+			"station": station, "outline": outline.size(), "cuts": cuts.size(), "infringing": infringing})
+	corridor.set_panel_shown(false)
+
+
+## The pack's text with its example outline widened: `half` at the points that bound the track's clearance, and
+## `half - 0.3` at the two upper shoulders. The text is unchanged when it has no example outline.
+static func _widened_outline(text: String, half: float) -> String:
+	var start := text.find("example_outline:")
+	var closing := "[-1.5, 0.6]"
+	var end := text.find(closing)
+	if start < 0 or end < 0:
+		return text
+	end += closing.length()
+	var wide := "%.2f" % half
+	var narrow := "%.2f" % (half - 0.3)
+	var outline := "\n".join([
+		"example_outline:",
+		"    - [-%s, 0.1]" % wide,
+		"    - [%s, 0.1]" % wide,
+		"    - [%s, 0.6]" % wide,
+		"    - [%s, 1.1]" % wide,
+		"    - [%s, 3.6]" % wide,
+		"    - [%s, 4.6]" % narrow,
+		"    - [-%s, 4.6]" % narrow,
+		"    - [-%s, 3.6]" % wide,
+		"    - [-%s, 1.1]" % wide,
+		"    - [-%s, 0.6]" % wide,
+	])
+	return text.substr(0, start) + outline + text.substr(end)
 
 
 ## T-180: the double-track corridor (scenario `double_track_section`). A design is derived from the longest import, PI `cant_pi` gets

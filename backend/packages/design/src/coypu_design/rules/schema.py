@@ -43,7 +43,11 @@ LIMITS: Final[Mapping[str, tuple[Dimension, str]]] = {
     "track_spacing.min": (LENGTH, "m"),
     "track_spacing.max_search_m": (LENGTH, "m"),
     "cut_slope.max": (DIMENSIONLESS, RATIO),
+    "fill_slope.max": (DIMENSIONLESS, RATIO),
+    "formation.min_width": (LENGTH, "m"),
     "drainage_gradient.min": (DIMENSIONLESS, "‰"),
+    "drainage.flat_length.max": (LENGTH, "m"),
+    "junction_spacing.min": (LENGTH, "m"),
     "clearance.min": (LENGTH, "m"),
     "clash.tolerance": (LENGTH, "m"),
     # the optional groups the layout rules read (T-197); no check reads them yet

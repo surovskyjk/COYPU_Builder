@@ -317,6 +317,8 @@ if (Test-Path -LiteralPath $manifestPath) {
         if ($null -ne $shot.luma_mean) {
             $orbit = if ($null -ne $shot.orbit_pitch) { "  pitch {0:N2} dist {1:N0} m above={2}" -f $shot.orbit_pitch, $shot.orbit_distance_m, $shot.camera_above_focus } else { "" }
             Write-Host ("  {0,-24} {1,-8} t={2,8} s  lead={3,9} m  scene {4:P2}  luma mean {5:N3} std {6:N3}{7}" -f $shot.file, $shot.camera, $shot.time_s, $shot.lead_station_m, $shot.scene_fraction, $shot.luma_mean, $shot.luma_std, $orbit)
+        } elseif (Test-Path -LiteralPath (Join-Path $Out $shot.file) -PathType Leaf) {
+            Write-Host ("  {0,-24} saved (no frame metrics)" -f $shot.file)
         } else {
             Write-Host ("  {0,-24} {1,-8} NOT SAVED" -f $shot.file, $shot.camera)
         }
@@ -347,6 +349,8 @@ if (Test-Path -LiteralPath $manifestPath) {
     foreach ($check in $manifest.checks) {
         $detail = if ($null -ne $check.checked) {
             "checked {0}, mismatches {1}" -f $check.checked, $check.mismatches
+        } elseif ($null -eq $check.targets) {
+            "details in godot_stdout.log"
         } else {
             (@($check.targets) | ForEach-Object {
                 if ($_.found) { "{0} margin {1:N3}" -f $_.label, $_.margin } else { "{0} not found" -f $_.label }

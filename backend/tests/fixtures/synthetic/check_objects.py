@@ -149,6 +149,16 @@ def view(evaluations: Mapping[str, Evaluation], objects: Sequence[CheckObject]) 
     return StaticView(evaluations, objects=with_stations(objects, alignments, sorted(evaluations)))
 
 
+CORRIDOR_NOT_BUILT = "checks.corridor_not_built"
+
+
+def without_corridor(not_checked) -> tuple:
+    """The not-checked entries that are not for a missing corridor build (T-203 Part B): a test of the
+    alignment or object checks reads those, and the earthworks checks report the missing build on every design
+    without one."""
+    return tuple(entry for entry in not_checked if entry[1] != CORRIDOR_NOT_BUILT)
+
+
 def of(result, check: str) -> list:
     return [issue for issue in result.issues if issue.check == check]
 

@@ -21,16 +21,19 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Iterable, Iterator, Mapping, MutableMapping, Sequence
 from dataclasses import dataclass, field, replace
-from typing import Final, Protocol
+from typing import TYPE_CHECKING, Final, Protocol
 
 import numpy as np
 
 from coypu_design.alignment.alignment_design import AlignmentDesign, Evaluation
 from coypu_design.alignment.parallel import cross_stations
 from coypu_design.checks.issues import CheckResult, Issue, SpanRange, issue_id
-from coypu_design.checks.objects import CheckObject
+from coypu_design.checks.objects import CheckObject, JunctionExtent
 from coypu_design.checks.speed import DEFICIENCY
 from coypu_design.rules.pack import RulePack
+
+if TYPE_CHECKING:
+    from coypu_design.sections.sweep import Corridor
 
 OVERLAP_EPS_M: Final = 1e-6
 DESIGN_ARG: Final = "design"
@@ -66,6 +69,16 @@ class DocumentView(Protocol):
         """The objects the gauge and clash checks read, in a fixed order (T-203)."""
         ...
 
+    def corridor(self, design_id: str) -> Corridor | None:
+        """The design's corridor, from its current build (T-179 Part B); None when it has no current build, so
+        the
+        earthworks checks report it not checked."""
+        ...
+
+    def junctions(self) -> Sequence[JunctionExtent]:
+        """The junctions' stations on their tracks, in a fixed order (T-203 Part B)."""
+        ...
+
 
 @dataclass(frozen=True)
 class StaticView:
@@ -77,9 +90,17 @@ class StaticView:
     line_speeds: Mapping[str, float] = field(default_factory=dict)
     revision: int | None = None
     objects: Sequence[CheckObject] = ()
+    corridors: Mapping[str, Corridor] = field(default_factory=dict)
+    junction_extents: Sequence[JunctionExtent] = ()
 
     def design_ids(self) -> Sequence[str]:
         return sorted(self.evaluations)
+
+    def corridor(self, design_id: str) -> Corridor | None:
+        return self.corridors.get(design_id)
+
+    def junctions(self) -> Sequence[JunctionExtent]:
+        return tuple(self.junction_extents)
 
     def design(self, design_id: str) -> AlignmentDesign:
         return self.evaluations[design_id].design
@@ -101,6 +122,20 @@ def view_objects(view: DocumentView) -> tuple[CheckObject, ...]:
     """The objects of a view: its `objects()`, or a `StaticView`'s `objects` field; none for a view that has
     neither."""
     found = getattr(view, "objects", ())
+    if callable(found):
+        found = found()
+    return tuple(found)
+
+
+def view_corridor(view: DocumentView, design_id: str) -> Corridor | None:
+    """The corridor of a design in a view, or None; a view without corridors has none (T-203 Part B)."""
+    found = getattr(view, "corridor", None)
+    return None if found is None else found(design_id)
+
+
+def view_junctions(view: DocumentView) -> tuple[JunctionExtent, ...]:
+    """The junction extents of a view; none for a view that holds none."""
+    found = getattr(view, "junctions", ())
     if callable(found):
         found = found()
     return tuple(found)
@@ -140,6 +175,20 @@ class Context:
         key = ("objects",)
         if key not in self.cache:
             self.cache[key] = view_objects(self.view)
+        return self.cache[key]  # type: ignore[return-value]
+
+    def corridor(self, design_id: str) -> Corridor | None:
+        """The design's corridor, read once per run."""
+        key = ("corridor", design_id)
+        if key not in self.cache:
+            self.cache[key] = view_corridor(self.view, design_id)
+        return self.cache[key]  # type: ignore[return-value]
+
+    def junctions(self) -> tuple[JunctionExtent, ...]:
+        """The view's junction extents, read once per run."""
+        key = ("junctions",)
+        if key not in self.cache:
+            self.cache[key] = view_junctions(self.view)
         return self.cache[key]  # type: ignore[return-value]
 
     def not_checked(self, check: str, name: str) -> None:
@@ -264,6 +313,8 @@ def _load() -> None:
         alignment,
         clash,
         clearance,
+        earthworks,
+        junctions,
         spacing,
     )
 

@@ -28,6 +28,8 @@ import msgspec
 import numpy as np
 
 from coypu_design.alignment import parallel
+from coypu_design.checks.registry import Context
+from coypu_design.checks.sectional import gauge_section
 from coypu_design.earthworks import (
     FLAG_NO_GROUND,
     FormationTemplate,
@@ -376,6 +378,7 @@ from coypu_protocol.messages import (
 )
 from coypu_server import (
     assembly_editor,
+    check_view,
     commands,
     computed_runs,
     design_commands,
@@ -3861,6 +3864,9 @@ async def handle_corridor_section(session: Session, params: dict[str, Any] | Non
         raise ProtocolError(ErrorCode.BAD_PARAMS, f"station must be finite, got {req.station}")
     cache = await _ensure_terrain(session, project)
     design = corridor_sections.corridor_design(project, entry, _bare_ground(cache.stack))
+    packs = check_view.active_packs(project)
+    gauged = str(entry.design.mode) in packs
+    view = check_view.session_view(project, detached=True) if gauged else None
 
     def work() -> HandlerResult:
         try:
@@ -3868,6 +3874,13 @@ async def handle_corridor_section(session: Session, params: dict[str, Any] | Non
         except SectionError as exc:
             raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from None
         reply = corridor_sections.section_dto(req.design_id, design, section, cache.revision)
+        if view is not None:
+            found = gauge_section(Context(view, packs, None), req.design_id, req.station)
+            cuts = tuple(
+                wire.SectionCutDTO(id=cut.id, polygon=cut.polygon, infringes=cut.infringes)
+                for cut in found.cuts
+            )
+            reply = msgspec.structs.replace(reply, gauge=found.outline, objects=cuts)
         return msgspec.to_builtins(reply), {}
 
     return await _offload(session, work)

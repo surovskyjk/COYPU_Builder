@@ -19,6 +19,14 @@ common:
   clearance.min: 0.3 m
   gauge.default: example_envelope
   clash.tolerance: 0.01 m
+  # the earthworks, drainage and junction checks (T-203 Part B): round example values, the slopes as
+  # rise per run (1:1.25 is steeper than 1:1.5)
+  cut_slope.max: 1:1.5
+  fill_slope.max: 1:2
+  formation.min_width: 6 m
+  drainage_gradient.min: 5 ‰
+  drainage.flat_length.max: 100 m
+  junction_spacing.min: 20 m
 bands:
   - v_max_kmh: 30
     limits:

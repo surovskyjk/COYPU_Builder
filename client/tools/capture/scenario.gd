@@ -62,7 +62,7 @@ const LUMA_STD_MIN := 0.005
 const LUMA_MEAN_MIN := 0.05
 const LUMA_MEAN_MAX := 0.95
 
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure"]
 ## The keys of a `round_trip` block (T-145 B).
 const _ROUND_TRIP_KEYS: Array[String] = ["reopen_before"]
 const _SHOT_KEYS: Array[String] = [
@@ -112,6 +112,8 @@ var profile_vpi_drag: Dictionary = {}
 var plan_view: Dictionary = {}
 ## T-190: the checks' shots (see [method _read_checks]); empty when the file has none.
 var checks: Dictionary = {}
+## T-203 Part B: the `cross_section_gauge` block (see [method _read_cross_section_gauge]); empty when the file has none.
+var cross_section_gauge: Dictionary = {}
 
 ## T-176: the design starts (see [method _read_design_start]); empty when the file has none.
 var design_start: Dictionary = {}
@@ -277,6 +279,10 @@ func has_parallel_track() -> bool:
 
 func has_checks() -> bool:
 	return not checks.is_empty()
+
+
+func has_cross_section_gauge() -> bool:
+	return not cross_section_gauge.is_empty()
 
 
 func has_library_placement() -> bool:
@@ -454,6 +460,12 @@ func _read(root: Dictionary) -> void:
 			_read_checks(root["checks"] as Dictionary)
 		else:
 			_errors.append("checks must be an object")
+
+	if root.has("cross_section_gauge"):
+		if root["cross_section_gauge"] is Dictionary:
+			_read_cross_section_gauge(root["cross_section_gauge"] as Dictionary)
+		else:
+			_errors.append("cross_section_gauge must be an object")
 
 	if root.has("library_placement"):
 		if root["library_placement"] is Dictionary:
@@ -1314,6 +1326,7 @@ func _read_design_start(raw: Dictionary) -> void:
 const _PROFILE_VPI_DRAG_KEYS: Array[String] = ["presets", "vpi_index", "duration_s", "path_px", "normal_s"]
 const _PLAN_VIEW_KEYS: Array[String] = ["preset", "view_sizes_m", "focus_station_m", "edit_view_size_m"]
 const _CHECKS_KEYS: Array[String] = ["presets", "radius_min_m"]
+const _CROSS_SECTION_GAUGE_KEYS: Array[String] = ["presets", "half_width_m", "range_m", "side"]
 
 
 ## T-175: the VPI drag of the capture. The design of the first imported alignment is opened in the alignment editor, which puts the
@@ -1457,6 +1470,48 @@ func _read_parallel_track(raw: Dictionary) -> void:
 ## T-190: the checks. The design of the first import is opened in the editor; in each of `presets` a picture shows the issue list with
 ## no pack active, then the example heavy-rail pack with every band's `radius.min` raised to `radius_min_m` is made active and run, and
 ## pictures show the list and the issues in 3D, in the plan view and in the Checks view mode.
+## T-203 Part B: `cross_section_gauge` places catenary and a platform on one `side` over `range_m` (metres of station),
+## widens the example heavy-rail pack's outline to `half_width_m` so they infringe it, builds a single-track section
+## over the design, and opens the cross-section panel at the first gauge issue in the range, in each preset.
+func _read_cross_section_gauge(raw: Dictionary) -> void:
+	_reject_unknown_keys("cross_section_gauge", raw, _CROSS_SECTION_GAUGE_KEYS)
+	var block := {"presets": PRESETS.duplicate(), "half_width_m": 2.5, "range_m": [5000.0, 5300.0], "side": -1}
+	if raw.has("presets"):
+		var presets: Array = []
+		if raw["presets"] is Array:
+			for preset: Variant in raw["presets"]:
+				if preset is String and PRESETS.has(preset):
+					presets.append(preset)
+				else:
+					_errors.append("cross_section_gauge: presets must be among %s, got %s" % [", ".join(PRESETS), JSON.stringify(preset)])
+		if presets.is_empty():
+			_errors.append("cross_section_gauge: presets must be a non-empty list")
+		block["presets"] = presets
+	if raw.has("half_width_m"):
+		var half: Variant = _number("cross_section_gauge: half_width_m", raw["half_width_m"])
+		if half != null and half <= 0.0:
+			_errors.append("cross_section_gauge: half_width_m must be positive, got %s" % str(raw["half_width_m"]))
+		elif half != null:
+			block["half_width_m"] = half
+	if raw.has("range_m"):
+		if raw["range_m"] is Array and (raw["range_m"] as Array).size() == 2:
+			var low: Variant = _number("cross_section_gauge: range_m", raw["range_m"][0])
+			var high: Variant = _number("cross_section_gauge: range_m", raw["range_m"][1])
+			if low != null and high != null and low < high:
+				block["range_m"] = [low, high]
+			elif low != null and high != null:
+				_errors.append("cross_section_gauge: range_m must run from low to high, got %s" % JSON.stringify(raw["range_m"]))
+		else:
+			_errors.append("cross_section_gauge: range_m must be [from, to] in metres")
+	if raw.has("side"):
+		var side: Variant = _number("cross_section_gauge: side", raw["side"])
+		if side != null and (side == 1.0 or side == -1.0):
+			block["side"] = int(side)
+		elif side != null:
+			_errors.append("cross_section_gauge: side must be 1 or -1, got %s" % str(raw["side"]))
+	cross_section_gauge = block
+
+
 func _read_checks(raw: Dictionary) -> void:
 	_reject_unknown_keys("checks", raw, _CHECKS_KEYS)
 	var block := {"presets": PRESETS.duplicate(), "radius_min_m": 400.0}
