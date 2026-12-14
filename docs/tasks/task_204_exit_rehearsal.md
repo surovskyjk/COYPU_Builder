@@ -165,3 +165,16 @@ the file in a **new backend process** and asserts against the reopened project, 
 - Build recipes and the CLI build (Phase 4). Keep the step functions movable.
 - Performance work. T-205 takes the timings this task records.
 - New catalogue content beyond what a step needs to run. A missing family is a reported gap.
+
+## Decisions made during the work (2026-12-14)
+
+- **P3-2.** The bench is world-anchored by ADR 0022, so it is placed by world coordinates beside the fence. The
+  signal post is the step's LRS object. This amends the step above.
+- **P2-6.** `alignment.frame_table` is float32 on the wire by design. The 1e-9 comparison reads the design in
+  float64 from the saved file, element by element.
+- **P3-6.** The branch is a tram design that continues from the turnout's leg. The crossing of the far track
+  is a strict xfail: no geometry within the example pack's radii meets `tram_street_crossing`'s rule. T-206
+  Part C decides it.
+- **The capture.** One scenario per project and size, `exit_tour_{station,tram}_{1280,1600}`. The station
+  project gets the synthetic terrain and a raised radius pack for its issue list. The tram project has no run,
+  so it has no Compute shot.

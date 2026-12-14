@@ -81,3 +81,24 @@ user-facing backend sentence once, as a keyed template, and removes every Englis
 
 Deviations first; each acceptance criterion with its evidence and test names; the count of keys per package;
 the allow-lists; the mutant table; the counts.
+
+## Part A outcome and Part B (2026-12-14)
+
+**Part A** landed the infrastructure and one slice end to end:
+
+- the table type, `render`, `keyed` and `MessageError` in `coypu_kernel.messages`, not `coypu_protocol`,
+  because pure packages may not import protocol (ADR 0012). The error's values are `message_args`, since
+  `args` would overwrite `BaseException.args`;
+- the tables of `coypu_server` and `coypu_io_gis`, the generator `tools/gen_messages_doc.py` with its CI check;
+- the envelope export, keyed from the raise sites to the client's dialog, which compares keys.
+
+The wire's English is unchanged: the same 540 distinct sentences before and after, normalised. The keyed
+messages rose from 25 to 43.
+
+**Part B** is the rest of this specification:
+
+- the sweep of the modules that `PENDING_MODULES` in `tests/test_message_keys.py` lists;
+- `warning_refs` in the import inspection's result, and the no-CRS warning matched by key;
+- the client's last English matches (`_with_server_hint`, the licence line, `NO_CRS_WARNING_PREFIX`);
+- the design's station sentences;
+- the capture driver's `locale` key and the pseudolocale capture.

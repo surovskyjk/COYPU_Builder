@@ -50,6 +50,11 @@ Numbers are formatted by hand, in several places, with a fixed decimal point.
    - **The backend never translates.**
    - **The client** shows the translation of the key when one exists, and the English otherwise.
    - **Matching.** The client recognises a message by its key or error code, never by its text.
+   - **Where the tables live** (T-184 Part A). The table type (`MessageTable`), `render`, `keyed` and
+     `MessageError` are in `coypu_kernel.messages`. A table is plain data, so every package holds its own, the
+     pure ones included. A `MessageError` carries its `key`, its raw `message_args` and its English `message`;
+     only `server` turns it into a wire error. `tools/gen_messages_doc.py` writes `docs/protocol/messages.md`
+     from the tables, and CI runs its `--check`.
 3. **One number formatter.** `Fmt` in `coypu_core` formats every number, length, chainage, speed, duration and
    count from the active locale. Units after a number are not translated.
 4. **Tooling.**
