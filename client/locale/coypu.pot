@@ -150,7 +150,7 @@ msgid_plural "%s alignments"
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:204
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:216
 msgid "%s and %s more files"
 msgstr ""
 
@@ -558,7 +558,7 @@ msgstr ""
 msgid "A file could not be found — choose it again"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:179
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:191
 msgid "A file with that name already exists. Choose another name, or export again and confirm replacing it."
 msgstr ""
 
@@ -626,7 +626,7 @@ msgstr ""
 msgid "A speed tier did not converge, so its speeds are provisional."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:532
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:544
 msgid "A station range applies to one alignment: choose it above."
 msgstr ""
 
@@ -758,7 +758,7 @@ msgstr ""
 msgid "Adding the item to the library…"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:263 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:369 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:341 client/addons/coypu_shell/ui/top_bar/ribbon.gd:933
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:275 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:381 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:341 client/addons/coypu_shell/ui/top_bar/ribbon.gd:933
 msgid "Alignment"
 msgstr ""
 
@@ -786,7 +786,7 @@ msgstr ""
 msgid "All"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:260
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:272
 msgid "All alignments"
 msgstr ""
 
@@ -1106,11 +1106,11 @@ msgstr ""
 msgid "Bridge Deck"
 msgstr ""
 
-#: client/addons/coypu_alignment/csv_design_dialog.gd:266 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:430 client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:309
+#: client/addons/coypu_alignment/csv_design_dialog.gd:266 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:442 client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:309
 msgid "Browse…"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:376 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2969
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:388 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2969
 msgid "Buffer half-width"
 msgstr ""
 
@@ -1326,7 +1326,7 @@ msgstr ""
 msgid "Choose a file of PIs, a file of VPIs, or both."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:426
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:438
 msgid "Choose a file; it must be outside the project folder"
 msgstr ""
 
@@ -2014,7 +2014,7 @@ msgstr ""
 msgid "E, N"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:418
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:430
 msgid "EPSG code; empty = 4326 (GeoJSON) or the project CRS (Shapefile)"
 msgstr ""
 
@@ -2106,7 +2106,7 @@ msgstr ""
 msgid "Enter or a double-click goes to the chosen change: the later changes are undone, or the earlier ones redone."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:177
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:189
 msgid "Enter the full path of the file, including its folder."
 msgstr ""
 
@@ -2146,7 +2146,7 @@ msgstr ""
 msgid "Envelope"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:205
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:217
 msgid "Envelope written: %s (%s) | %s km² | %s vertices"
 msgstr ""
 
@@ -2186,7 +2186,7 @@ msgstr ""
 msgid "Exit transition"
 msgstr ""
 
-#: client/addons/coypu_alignment/csv_design_dialog.gd:127 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:61 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:564
+#: client/addons/coypu_alignment/csv_design_dialog.gd:127 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:61 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:576
 msgid "Export"
 msgstr ""
 
@@ -2218,7 +2218,7 @@ msgstr ""
 msgid "Exported the design to CSV"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:564
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:576
 msgid "Exporting…"
 msgstr ""
 
@@ -2334,7 +2334,7 @@ msgstr ""
 msgid "For a survey: the block attribute that gives a block's height. Blank uses the block's Z."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:386 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2544
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:398 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2544
 msgid "Format"
 msgstr ""
 
@@ -2342,7 +2342,7 @@ msgstr ""
 msgid "Formation"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:405
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:417
 msgid "From"
 msgstr ""
 
@@ -2804,7 +2804,7 @@ msgstr ""
 msgid "Keep the downstream chainage"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:453
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:465
 msgid "Keep the existing file"
 msgstr ""
 
@@ -2908,7 +2908,7 @@ msgstr ""
 msgid "Licensed under "
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:397
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:409
 msgid "Limit to part of the alignment"
 msgstr ""
 
@@ -3672,7 +3672,7 @@ msgstr ""
 msgid "Other track"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:416
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:428
 msgid "Output CRS"
 msgstr ""
 
@@ -4144,11 +4144,11 @@ msgstr ""
 msgid "Reopen…"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:452
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:464
 msgid "Replace"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:451
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:463
 msgid "Replace existing file?"
 msgstr ""
 
@@ -4300,7 +4300,7 @@ msgstr ""
 msgid "Save changes to %s?"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:446
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:458
 msgid "Save corridor envelope"
 msgstr ""
 
@@ -4320,7 +4320,7 @@ msgstr ""
 msgid "Save the project to its file. A project never saved asks for a name first."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:422
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:434
 msgid "Save to"
 msgstr ""
 
@@ -4732,7 +4732,7 @@ msgstr ""
 msgid "Station end"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:395
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:407
 msgid "Station range"
 msgstr ""
 
@@ -4892,7 +4892,7 @@ msgstr ""
 msgid "Text"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:168
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:180
 msgid "That alignment is no longer in the project. Close this window, reopen it and choose again."
 msgstr ""
 
@@ -4900,7 +4900,7 @@ msgstr ""
 msgid "That is not an attach point here. Drop the part on one of the points shown."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:187
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:199
 msgid "That output CRS cannot be used. Enter a projected or geographic 2D EPSG code such as 4326 or 5514, or leave it empty."
 msgstr ""
 
@@ -4952,7 +4952,7 @@ msgstr ""
 msgid "The backend did not accept those settings — check them and try again."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:188
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:200
 msgid "The backend did not accept those settings. Check the values and try again."
 msgstr ""
 
@@ -4964,7 +4964,7 @@ msgstr ""
 msgid "The backend did not answer in time."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:158
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:170
 msgid "The backend did not answer in time. Try again, with a smaller buffer or a station range if the corridor is long."
 msgstr ""
 
@@ -4980,11 +4980,11 @@ msgstr ""
 msgid "The backend did not answer. Wait for it to reconnect, then try again."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:172
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:184
 msgid "The backend hit an unexpected problem and did not write the file. Try again; if it repeats, check the backend log."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:160
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:172
 msgid "The backend is busy with other work. Wait a moment, then export again."
 msgstr ""
 
@@ -4996,7 +4996,7 @@ msgstr ""
 msgid "The backend is busy. Try again in a moment."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:171
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:183
 msgid "The backend is missing its GIS add-on. Run \"uv sync --extra gis\" in the backend folder, restart, then try again."
 msgstr ""
 
@@ -5008,7 +5008,7 @@ msgstr ""
 msgid "The backend is not running — wait for it to reconnect, then try again"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:156
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:168
 msgid "The backend is not running, so nothing was exported. Wait for it to reconnect, then try again."
 msgstr ""
 
@@ -5040,7 +5040,7 @@ msgstr ""
 msgid "The block attribute whose value labels a point. Blank for none."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:82 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:183
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:82 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:195
 msgid "The buffer half-width must be between %s and %s m."
 msgstr ""
 
@@ -5200,11 +5200,11 @@ msgstr ""
 msgid "The engines read Builder's own geometry, not the imported file, so the runs may not match COYPU's bit for bit."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:357
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:369
 msgid "The envelope is a buffer polygon around the track. Load it in the ČÚZK Geoprohlížeč to find the terrain and imagery sheets that cover your corridor."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:189
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:201
 msgid "The export failed. Try again; if it repeats, check the backend log."
 msgstr ""
 
@@ -5240,7 +5240,7 @@ msgstr ""
 msgid "The file could not be read."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:181
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:193
 msgid "The file could not be written there. Check that the folder exists and can be written to, or choose another folder."
 msgstr ""
 
@@ -5260,7 +5260,7 @@ msgstr ""
 msgid "The file is shorter than it says it is: it may have been cut off. Copy it again."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:175
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:187
 msgid "The file must be saved outside the project folder. Choose another folder, for example Documents."
 msgstr ""
 
@@ -5604,7 +5604,7 @@ msgstr ""
 msgid "The project changed after this run was computed. Compute runs again to bring it up to date."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:164
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:176
 msgid "The project has no alignments to export. Import an alignment first."
 msgstr ""
 
@@ -5612,7 +5612,7 @@ msgstr ""
 msgid "The project has no coordinate system yet — import an alignment first"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:166
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:178
 msgid "The project has no coordinate system. Import an alignment that defines one, then try again."
 msgstr ""
 
@@ -5792,7 +5792,7 @@ msgstr ""
 msgid "The station of the junction on its main track, in metres. Enter moves it."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:185
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:197
 msgid "The station range is reversed or outside the alignment. Use a From smaller than To, within the alignment."
 msgstr ""
 
@@ -5936,11 +5936,11 @@ msgstr ""
 msgid "There is no network of the mode “{mode}”."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:162
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:174
 msgid "There is no project open yet. Import an alignment first, then export its envelope."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:343
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:355
 msgid "These files already exist:\n\n%s\n\nReplace them?"
 msgstr ""
 
@@ -6016,7 +6016,7 @@ msgstr ""
 msgid "Tint each terrain source (ČÚZK DMR 5G, Copernicus, imported files) and draw its edges on the imagery."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:410
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:422
 msgid "To"
 msgstr ""
 
@@ -6648,7 +6648,7 @@ msgstr ""
 msgid "name"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:200
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:212
 msgid "no files"
 msgstr ""
 

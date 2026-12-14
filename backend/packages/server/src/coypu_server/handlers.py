@@ -89,6 +89,7 @@ from coypu_io_gis.catalogue import INSTALLED
 from coypu_io_gis.envelope import (
     EnvelopeOptions,
     GisExtraMissing,
+    OverwriteRefused,
     check_overwrite,
     default_epsg,
     export_corridor_envelope,
@@ -97,6 +98,7 @@ from coypu_io_gis.envelope import (
 from coypu_io_gis.imagery import layer_for_payload, register_imagery_readers
 from coypu_io_gis.imagery.cuzk_wmts import tile_report
 from coypu_io_gis.imagery.mesh_tiles import ImageryTile, compose_tile, height_range
+from coypu_io_gis.message_keys import MESSAGES as GIS_MESSAGES
 from coypu_io_gis.providers import is_snapshot, provider_known, provider_reader, register_builtin_providers
 from coypu_io_gis.sources.hints import ProductHints, product_hints
 from coypu_io_gis.sources.registry import PROVIDER_ID_FORM, InspectReport, plugin_report
@@ -157,6 +159,7 @@ from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.geometry.cant import RotationPivot
 from coypu_kernel.imagery import ImageryLayer, bounds_meet
 from coypu_kernel.lrs import frames
+from coypu_kernel.messages import keyed
 from coypu_kernel.sampling import FrameTable, bake_frame_table, bake_stations
 from coypu_kernel.terrain import TerrainGrid, TerrainPoints, TerrainTin
 from coypu_kernel.terrain_surface import (
@@ -429,6 +432,8 @@ from coypu_server.context import (
 )
 from coypu_server.design_cache import evaluation_of
 from coypu_server.errors import ProtocolError
+from coypu_server.message_keys import MESSAGES as SERVER_MESSAGES
+from coypu_server.message_keys import refusal, refusal_of
 from coypu_server.session import (
     AlignmentEntry,
     ContextCache,
@@ -5262,10 +5267,13 @@ def _checked_output_path(raw: str) -> Path:
     overwriting tracked files (golden data, editor settings) through a relative or in-tree path."""
     path = Path(raw)
     if not path.is_absolute():
-        raise ProtocolError(ErrorCode.BAD_PARAMS, f"path must be absolute, got '{raw}'")
+        raise refusal(ErrorCode.BAD_PARAMS, keyed(SERVER_MESSAGES, "output.path_not_absolute", path=raw))
     root = _repository_root()
     if root is not None and path.resolve().is_relative_to(root):
-        raise ProtocolError(ErrorCode.BAD_PARAMS, f"path must be outside the repository ({root}): '{raw}'")
+        raise refusal(
+            ErrorCode.BAD_PARAMS,
+            keyed(SERVER_MESSAGES, "output.path_in_repository", root=str(root), path=raw),
+        )
     return path
 
 
@@ -5275,25 +5283,28 @@ async def handle_alignment_envelope(session: Session, params: dict[str, Any] | N
     project = _require_project(session)
     req = _convert(params, AlignmentEnvelopeParams)
     if project.crs is None:
-        raise ProtocolError(ErrorCode.CRS_REQUIRED, "project has no CRS; import an alignment first")
+        raise refusal(ErrorCode.CRS_REQUIRED, keyed(SERVER_MESSAGES, "envelope.no_project_crs"))
     if req.alignment_ids is None:
         entries = list(project.alignments.values())
         if not entries:
-            raise ProtocolError(ErrorCode.EMPTY, "project has no alignments")
+            raise refusal(ErrorCode.EMPTY, keyed(SERVER_MESSAGES, "envelope.no_alignments"))
     else:
         if not req.alignment_ids:
-            raise ProtocolError(ErrorCode.BAD_PARAMS, "alignment_ids must not be empty")
+            raise refusal(ErrorCode.BAD_PARAMS, keyed(SERVER_MESSAGES, "envelope.alignment_ids_empty"))
         entries = []
         for alignment_id in req.alignment_ids:
             entry = project.alignments.get(alignment_id)
             if entry is None:
-                raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown alignment_id '{alignment_id}'")
+                raise refusal(
+                    ErrorCode.NOT_FOUND,
+                    keyed(SERVER_MESSAGES, "envelope.unknown_alignment", alignment_id=alignment_id),
+                )
             entries.append(entry)
     if req.cap not in ("round", "flat"):
-        raise ProtocolError(ErrorCode.BAD_PARAMS, f"cap must be 'round' or 'flat', got '{req.cap}'")
+        raise refusal(ErrorCode.BAD_PARAMS, keyed(GIS_MESSAGES, "envelope.cap", cap=req.cap))
     out_path = _checked_output_path(req.path)
     if default_epsg(out_path, project.crs) is None and req.epsg is None:
-        raise ProtocolError(ErrorCode.BAD_PARAMS, "the project CRS has no EPSG code; pass epsg")
+        raise refusal(ErrorCode.BAD_PARAMS, keyed(SERVER_MESSAGES, "envelope.epsg_required"))
     alignments = [e.alignment for e in entries]
     project_crs = project.crs
 
@@ -5314,11 +5325,19 @@ async def handle_alignment_envelope(session: Session, params: dict[str, Any] | N
     try:
         result = await _offload(session, work)
     except GisExtraMissing as exc:
-        raise ProtocolError(ErrorCode.INTERNAL, str(exc)) from exc
+        raise ProtocolError(ErrorCode.INTERNAL, str(exc), key=exc.key, args=exc.message_args) from exc
     except (ValueError, ProjError) as exc:
-        raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
+        raise refusal_of(ErrorCode.BAD_PARAMS, exc) from exc
+    except OverwriteRefused as exc:
+        raise refusal(
+            ErrorCode.BAD_PARAMS,
+            keyed(SERVER_MESSAGES, "envelope.overwrite_refused", path=str(out_path), names=exc.names),
+        ) from exc
     except OSError as exc:
-        raise ProtocolError(ErrorCode.BAD_PARAMS, f"cannot write {out_path}: {exc}") from exc
+        raise refusal(
+            ErrorCode.BAD_PARAMS,
+            keyed(SERVER_MESSAGES, "envelope.cannot_write", path=str(out_path), reason=str(exc)),
+        ) from exc
 
     wire = AlignmentEnvelopeResult(
         files=[str(f) for f in result.files],

@@ -142,15 +142,27 @@ static func existing_outputs(path: String) -> PackedStringArray:
 	return existing
 
 
+## The backend's key for a refusal that the file already exists (T-184: the client compares keys, never English).
+const OVERWRITE_KEY := "envelope.overwrite_refused"
+## The keys whose sentence is about the output CRS (the backend's CRS and projection refusals).
+const CRS_KEYS := ["envelope.unknown_crs", "envelope.crs_not_horizontal", "envelope.build_failed", "envelope.prj_not_writable", "envelope.non_finite", "envelope.no_epsg", "envelope.epsg_required"]
+## The keys of a path the backend will not write to, and of a station range it cannot use.
+const PATH_OUTSIDE_KEY := "output.path_in_repository"
+const PATH_RELATIVE_KEY := "output.path_not_absolute"
+const CANNOT_WRITE_KEY := "envelope.cannot_write"
+const BUFFER_KEY := "envelope.buffer_range"
+const RANGE_KEY := "envelope.range_needs_one"
+const GIS_MISSING_KEY := "gis.extra_missing"
+
+
 ## True when the backend's refusal means "that file already exists".
-static func is_overwrite_refusal(code: String, message: String) -> bool:
-	return code == "E_BAD_PARAMS" and message.contains("refusing to overwrite")
+static func is_overwrite_refusal(code: String, key: String) -> bool:
+	return code == "E_BAD_PARAMS" and (key == OVERWRITE_KEY or key == "envelope.refuse_overwrite")
 
 
-## One plain sentence, with the next step, for a backend error. The raw message is only used to tell causes
-## apart; it is never shown.
-static func plain_error(code: String, message: String) -> String:
-	var lower := message.to_lower()
+## One plain sentence, with the next step, for a backend error. The key tells the causes apart; the raw message is
+## never shown.
+static func plain_error(code: String, key: String) -> String:
 	match code:
 		"E_DISCONNECTED":
 			return TranslationServer.translate("The backend is not running, so nothing was exported. Wait for it to reconnect, then try again.")
@@ -167,23 +179,23 @@ static func plain_error(code: String, message: String) -> String:
 		"E_NOT_FOUND":
 			return TranslationServer.translate("That alignment is no longer in the project. Close this window, reopen it and choose again.")
 		"E_INTERNAL":
-			if lower.contains("extra gis") or lower.contains("shapely") or lower.contains("pyshp"):
+			if key == GIS_MISSING_KEY:
 				return TranslationServer.translate("The backend is missing its GIS add-on. Run \"uv sync --extra gis\" in the backend folder, restart, then try again.")
 			return TranslationServer.translate("The backend hit an unexpected problem and did not write the file. Try again; if it repeats, check the backend log.")
 		"E_BAD_PARAMS":
-			if lower.contains("outside the repository"):
+			if key == PATH_OUTSIDE_KEY:
 				return TranslationServer.translate("The file must be saved outside the project folder. Choose another folder, for example Documents.")
-			if lower.contains("must be absolute"):
+			if key == PATH_RELATIVE_KEY:
 				return TranslationServer.translate("Enter the full path of the file, including its folder.")
-			if lower.contains("refusing to overwrite"):
+			if key == OVERWRITE_KEY or key == "envelope.refuse_overwrite":
 				return TranslationServer.translate("A file with that name already exists. Choose another name, or export again and confirm replacing it.")
-			if lower.contains("cannot write"):
+			if key == CANNOT_WRITE_KEY:
 				return TranslationServer.translate("The file could not be written there. Check that the folder exists and can be written to, or choose another folder.")
-			if lower.contains("buffer"):
+			if key == BUFFER_KEY:
 				return TranslationServer.translate("The buffer half-width must be between %s and %s m.") % [Fmt.number(BUFFER_MIN_M, 0), Fmt.number(BUFFER_MAX_M, 0)]
-			if lower.contains("station") or lower.contains("range"):
+			if key == RANGE_KEY:
 				return TranslationServer.translate("The station range is reversed or outside the alignment. Use a From smaller than To, within the alignment.")
-			if lower.contains("epsg") or lower.contains("crs"):
+			if CRS_KEYS.has(key):
 				return TranslationServer.translate("That output CRS cannot be used. Enter a projected or geographic 2D EPSG code such as 4326 or 5514, or leave it empty.")
 			return TranslationServer.translate("The backend did not accept those settings. Check the values and try again.")
 	return TranslationServer.translate("The export failed. Try again; if it repeats, check the backend log.")
@@ -310,7 +322,7 @@ func run_export() -> Dictionary:
 	_set_busy(true)
 	var reply: IpcEnvelope = await requester.call("alignment.envelope", params)
 	if reply.type != "res" and not bool(params.get("overwrite", false)) \
-			and is_overwrite_refusal(String(reply.error.get("code", "")), String(reply.error.get("message", ""))):
+			and is_overwrite_refusal(String(reply.error.get("code", "")), String(reply.error.get("key", ""))):
 		_set_busy(false)
 		if await _ask_overwrite(PackedStringArray([String(params["path"]).get_file()])):
 			params["overwrite"] = true
@@ -321,7 +333,7 @@ func run_export() -> Dictionary:
 	_set_busy(false)
 
 	if reply.type != "res":
-		var sentence := plain_error(String(reply.error.get("code", "")), String(reply.error.get("message", "")))
+		var sentence := plain_error(String(reply.error.get("code", "")), String(reply.error.get("key", "")))
 		_show_error(sentence)
 		return {"ok": false, "cancelled": false, "message": sentence, "result": {}}
 

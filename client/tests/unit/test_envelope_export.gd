@@ -4,10 +4,10 @@ extends GdUnitTestSuite
 ## requester. The live-backend half is `integration/test_envelope_export_live.gd`.
 
 
-func _error_envelope(code: String, message: String) -> IpcEnvelope:
+func _error_envelope(code: String, message: String, key: String = "") -> IpcEnvelope:
 	var envelope := IpcEnvelope.new()
 	envelope.type = "err"
-	envelope.error = {"code": code, "message": message}
+	envelope.error = {"code": code, "message": message, "key": key}
 	return envelope
 
 
@@ -76,17 +76,25 @@ func test_backend_errors_become_plain_sentences() -> void:
 		assert_str(sentence).is_not_empty()
 		assert_bool(sentence.contains("E_")).is_false()
 		assert_bool(sentence.ends_with(".")).is_true()
-	assert_str(EnvelopeExportDialog.plain_error("E_BAD_PARAMS", "path must be outside the repository (/projects/x): '/projects/x/a'")) \
+	assert_str(EnvelopeExportDialog.plain_error("E_BAD_PARAMS", "output.path_in_repository")) \
 		.contains("outside the project folder")
-	assert_str(EnvelopeExportDialog.plain_error("E_INTERNAL", "install it with uv sync --extra gis")).contains("uv sync")
+	assert_str(EnvelopeExportDialog.plain_error("E_INTERNAL", "gis.extra_missing")).contains("uv sync")
 	assert_str(EnvelopeExportDialog.plain_error("E_BUSY", "")).contains("busy")
 
 
+func test_backend_keys_pick_their_sentence() -> void:
+	assert_str(EnvelopeExportDialog.plain_error("E_BAD_PARAMS", "output.path_not_absolute")).contains("full path")
+	assert_str(EnvelopeExportDialog.plain_error("E_BAD_PARAMS", "envelope.cannot_write")).contains("could not be written")
+	assert_str(EnvelopeExportDialog.plain_error("E_BAD_PARAMS", "envelope.buffer_range")).contains("buffer half-width")
+	assert_str(EnvelopeExportDialog.plain_error("E_BAD_PARAMS", "envelope.range_needs_one")).contains("station range")
+	assert_str(EnvelopeExportDialog.plain_error("E_BAD_PARAMS", "envelope.unknown_crs")).contains("EPSG code")
+	assert_str(EnvelopeExportDialog.plain_error("E_BAD_PARAMS", "envelope.cap")).contains("did not accept")
+
+
 func test_overwrite_refusal_is_recognised() -> void:
-	assert_bool(EnvelopeExportDialog.is_overwrite_refusal(
-		"E_BAD_PARAMS", "cannot write x: refusing to overwrite existing file(s): a.geojson; set overwrite"
-	)).is_true()
-	assert_bool(EnvelopeExportDialog.is_overwrite_refusal("E_BAD_PARAMS", "buffer_m must be > 0")).is_false()
+	assert_bool(EnvelopeExportDialog.is_overwrite_refusal("E_BAD_PARAMS", "envelope.overwrite_refused")).is_true()
+	assert_bool(EnvelopeExportDialog.is_overwrite_refusal("E_BAD_PARAMS", "envelope.buffer_range")).is_false()
+	assert_bool(EnvelopeExportDialog.is_overwrite_refusal("E_INTERNAL", "envelope.overwrite_refused")).is_false()
 
 
 func test_summary_names_files_area_and_vertices() -> void:
@@ -123,7 +131,7 @@ func test_a_file_that_appears_late_goes_through_the_overwrite_question_once() ->
 	dialog.requester = func(_method: String, params: Dictionary) -> IpcEnvelope:
 		calls.append(params.get("overwrite", false))
 		if not params.get("overwrite", false):
-			return _error_envelope("E_BAD_PARAMS", "cannot write x: refusing to overwrite existing file(s): a.geojson")
+			return _error_envelope("E_BAD_PARAMS", "cannot write x: refusing to overwrite existing file(s): a.geojson", "envelope.overwrite_refused")
 		var ok := IpcEnvelope.new()
 		ok.type = "res"
 		ok.result = {"files": ["x/a.geojson"], "area_m2": 1.0e6, "vertex_count": 5}

@@ -24,9 +24,11 @@ from uuid import uuid4
 import numpy as np
 
 from coypu_design.corridor import plan_centreline
+from coypu_io_gis.message_keys import MESSAGES
 from coypu_kernel import __version__
 from coypu_kernel.crs import ProjectCRS
 from coypu_kernel.geometry.alignment import Alignment
+from coypu_kernel.messages import keyed, render
 
 GEOJSON_SUFFIXES = (".geojson", ".json")
 SHAPEFILE_SUFFIX = ".shp"
@@ -40,16 +42,30 @@ SHAPEFILE_PARTS = (".shp", ".shx", ".dbf", ".prj", ".cpg")
 
 
 class GisExtraMissing(RuntimeError):
-    """An optional GIS dependency is not installed; the message names the command that installs it."""
+    """An optional GIS dependency is not installed; the message names the command that installs it. `key` and
+    `message_args` are its message key and raw values (ADR 0019), empty when the sentence is not keyed."""
+
+    def __init__(self, message: str, key: str = "", args: Mapping[str, Any] | None = None) -> None:
+        super().__init__(message)
+        self.key = key
+        self.message_args = {} if args is None else dict(args)
+
+
+class OverwriteRefused(FileExistsError):
+    """An existing output file that `overwrite` does not allow replacing; `names` lists the files."""
+
+    def __init__(self, names: str) -> None:
+        super().__init__(render(MESSAGES, "envelope.refuse_overwrite", {"names": names}))
+        self.names = names
 
 
 def require(module: str) -> Any:
     try:
         return import_module(module)
     except ImportError as exc:
+        args = {"module": module}
         raise GisExtraMissing(
-            f"the '{module}' package is not installed; install the optional GIS dependencies with "
-            "`uv sync --extra gis`"
+            render(MESSAGES, "gis.extra_missing", args), key="gis.extra_missing", args=args
         ) from exc
 
 
@@ -61,10 +77,10 @@ def validate_output_crs(epsg: int) -> ProjectCRS:
     try:
         crs = ProjectCRS(epsg)
     except ProjError as exc:
-        raise ValueError(f"unknown output CRS EPSG:{epsg}: {exc}") from exc
+        raise keyed(MESSAGES, "envelope.unknown_crs", epsg=epsg, reason=str(exc)) from exc
     horizontal = (crs.crs.is_projected or crs.crs.is_geographic) and not crs.crs.is_compound
     if not horizontal or len(crs.crs.axis_info) != 2:
-        raise ValueError(f"EPSG:{epsg} is not a horizontal 2D CRS (projected or geographic)")
+        raise keyed(MESSAGES, "envelope.crs_not_horizontal", epsg=epsg)
     return crs
 
 
@@ -82,10 +98,7 @@ def check_overwrite(path: Path, overwrite: bool) -> None:
         return
     existing = [f for f in output_files(path) if f.exists()]
     if existing:
-        names = ", ".join(f.name for f in existing)
-        raise FileExistsError(
-            f"refusing to overwrite existing file(s): {names}; set overwrite (CLI: --force) to replace"
-        )
+        raise OverwriteRefused(", ".join(f.name for f in existing))
 
 
 @dataclass(frozen=True)
@@ -99,13 +112,13 @@ class EnvelopeOptions:
 
     def __post_init__(self) -> None:
         if not 0.0 < self.buffer_m <= MAX_BUFFER_M:
-            raise ValueError(f"buffer_m must be > 0 and at most {MAX_BUFFER_M:g} m, got {self.buffer_m}")
+            raise keyed(MESSAGES, "envelope.buffer_range", max_m=MAX_BUFFER_M, buffer_m=self.buffer_m)
         if self.cap not in ("round", "flat"):
-            raise ValueError(f"cap must be 'round' or 'flat', got '{self.cap}'")
+            raise keyed(MESSAGES, "envelope.cap", cap=self.cap)
         if self.simplify_m < 0.0:
-            raise ValueError(f"simplify_m must be >= 0, got {self.simplify_m}")
+            raise keyed(MESSAGES, "envelope.simplify_negative", simplify_m=self.simplify_m)
         if not self.densify_m > 0.0:
-            raise ValueError(f"densify_m must be > 0, got {self.densify_m}")
+            raise keyed(MESSAGES, "envelope.densify_not_positive", densify_m=self.densify_m)
 
 
 @dataclass(frozen=True)
@@ -121,10 +134,10 @@ def corridor_envelope(alignments: Sequence[Alignment], options: EnvelopeOptions)
     """Shapely Polygon or MultiPolygon in the project CRS: the union of each alignment's buffer."""
     shapely = require("shapely")
     if not alignments:
-        raise ValueError("at least one alignment is required")
+        raise keyed(MESSAGES, "envelope.no_alignment")
     ranged = options.station_from is not None or options.station_to is not None
     if ranged and len(alignments) != 1:
-        raise ValueError("a station range is only valid with exactly one alignment")
+        raise keyed(MESSAGES, "envelope.range_needs_one")
 
     try:
         buffers = []
@@ -136,7 +149,7 @@ def corridor_envelope(alignments: Sequence[Alignment], options: EnvelopeOptions)
         if options.simplify_m > 0.0:
             geometry = shapely.simplify(geometry, options.simplify_m, preserve_topology=True)
     except shapely.errors.ShapelyError as exc:
-        raise ValueError(f"cannot build the corridor geometry: {exc}") from exc
+        raise keyed(MESSAGES, "envelope.corridor_geometry", reason=str(exc)) from exc
     return geometry
 
 
@@ -192,12 +205,12 @@ def write_envelope(
     suffix = path.suffix.lower()
     is_geojson = suffix in GEOJSON_SUFFIXES
     if not is_geojson and suffix != SHAPEFILE_SUFFIX:
-        raise ValueError(f"unsupported envelope format '{path.suffix}'; use .geojson, .json or .shp")
+        raise keyed(MESSAGES, "envelope.unsupported_format", suffix=path.suffix)
     if geometry.is_empty:
-        raise ValueError("the envelope geometry is empty")
+        raise keyed(MESSAGES, "envelope.empty")
     out_epsg = epsg if epsg is not None else default_epsg(path, project_crs)
     if out_epsg is None:
-        raise ValueError("the project CRS has no EPSG code; pass an output epsg")
+        raise keyed(MESSAGES, "envelope.no_epsg")
     target = validate_output_crs(out_epsg)
     check_overwrite(path, overwrite)
     prj_wkt = None
@@ -217,7 +230,7 @@ def write_envelope(
         polygons = [shapely.geometry.polygon.orient(p, sign=sign) for p in polygons]
         union = shapely.MultiPolygon(polygons)
     except (ProjError, shapely.errors.ShapelyError) as exc:
-        raise ValueError(f"cannot build the envelope in EPSG:{out_epsg}: {exc}") from exc
+        raise keyed(MESSAGES, "envelope.build_failed", epsg=out_epsg, reason=str(exc)) from exc
 
     path.parent.mkdir(parents=True, exist_ok=True)
     token = uuid4().hex[:12]
@@ -257,7 +270,7 @@ def _esri_wkt(target: ProjectCRS) -> str:
     try:
         return target.crs.to_wkt(WktVersion.WKT1_ESRI)
     except ProjError as exc:
-        raise ValueError(f"EPSG:{target.epsg} cannot be written as an ESRI .prj: {exc}") from exc
+        raise keyed(MESSAGES, "envelope.prj_not_writable", epsg=target.epsg, reason=str(exc)) from exc
 
 
 def _reproject(geometry, source: ProjectCRS, target: ProjectCRS, densify_m: float, shapely):
@@ -267,7 +280,7 @@ def _reproject(geometry, source: ProjectCRS, target: ProjectCRS, densify_m: floa
     coords = shapely.get_coordinates(dense)
     x, y = source.to_crs(target.crs, coords[:, 0], coords[:, 1])
     if not (np.all(np.isfinite(x)) and np.all(np.isfinite(y))):
-        raise ValueError("reprojection produced non-finite coordinates; the envelope lies outside the CRS")
+        raise keyed(MESSAGES, "envelope.non_finite")
     return shapely.set_coordinates(dense, np.column_stack([x, y]))
 
 
