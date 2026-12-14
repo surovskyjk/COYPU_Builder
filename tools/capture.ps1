@@ -24,7 +24,8 @@
   folder that is deleted afterwards. A scenario that names ${COYPU_CAPTURE_SAMPLES} gets the synthetic import samples
   (tools/write_import_samples.py) written to a temporary folder, which is set as that variable for the run and deleted
   afterwards; a scenario whose project is ${COYPU_CAPTURE_SAMPLES}/history_variants.coypub also gets that project
-  (tools/write_history_sample.py) in the same folder.
+  (tools/write_history_sample.py) in the same folder; a scenario whose project is ${COYPU_CAPTURE_SAMPLES}/exit_*.coypub
+  gets the two exit tour projects (tools/write_exit_tour_samples.py) in the same folder.
 .PARAMETER Scenario
   A scenario name (client/tools/capture/scenarios/<name>.json) or a path to a scenario file.
 .PARAMETER Out
@@ -201,6 +202,11 @@ if ($scenarioText.Contains('${COYPU_CAPTURE_SAMPLES}')) {
         if ($scenarioText.Contains('${COYPU_CAPTURE_SAMPLES}/history_variants.coypub')) {
             & $uv run --no-sync --directory (Join-Path $root "backend") python -X utf8 (Join-Path $root "tools\write_history_sample.py") $samplesDir
             if ($LASTEXITCODE -ne 0) { throw "write_history_sample.py failed (exit $LASTEXITCODE)" }
+        }
+        # T-204: the two exit tour projects (the Kralupy station and the blank tram project) through the backend.
+        if ($scenarioText.Contains('${COYPU_CAPTURE_SAMPLES}/exit_')) {
+            & $uv run --no-sync --directory (Join-Path $root "backend") python -X utf8 (Join-Path $root "tools\write_exit_tour_samples.py") $samplesDir
+            if ($LASTEXITCODE -ne 0) { throw "write_exit_tour_samples.py failed (exit $LASTEXITCODE)" }
         }
     } catch {
         Remove-Item -LiteralPath $samplesDir -Recurse -Force -ErrorAction SilentlyContinue

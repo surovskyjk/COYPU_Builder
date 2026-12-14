@@ -285,6 +285,21 @@ async def test_keep_chainage_adds_a_break_and_downstream_chainage_stays(edit_ipc
     assert '"chainage_breaks":[{' in row[0]
 
 
+async def test_a_keep_chainage_break_encodes_on_the_wire_so_bands_are_read(edit_ipc):
+    """T-204 gap (P3-1, P3-5): the break an edit leaves is numpy values, which the wire encoder refuses, so
+    alignment.bands failed on every design whose edit changed its length. Its stations must be plain
+    floats."""
+    client, _path, design_id = edit_ipc
+    design = await _design(client, design_id)
+    pi = design["pis"][4]
+    move = {"kind": "move_pi", "index": 4, "e": pi["e"], "n": pi["n"] + 3.0}
+    await client.ok("e", "design.edit", {"design_id": design_id, "edit": move, "keep_chainage": True})
+    bands = await client.ok("b", "alignment.bands", {"alignment_id": design_id})
+    assert len(bands["chainage_breaks"]) == 1
+    brk = bands["chainage_breaks"][0]
+    assert all(isinstance(brk[key], float) for key in ("station", "back", "ahead"))
+
+
 async def test_an_edit_that_changes_only_the_cant_changes_the_frames(edit_ipc):
     """Criterion 8 (the cache key ignoring the cant): a cant-only edit must show in the frame table's
     rotation, and undoing it must bring the old frames back, so the cached evaluation is not served. The
@@ -517,3 +532,34 @@ async def test_an_import_onto_a_design_is_one_entry_whose_undo_detaches_and_redo
     # memory holds the key too: an edit of the design makes the redone run stale
     await client.ok("e", "design.edit", {"design_id": design_id, "edit": _long_move(design_json, -5.0)})
     assert (await _runs_by_id(client))[run_id]["stale"] is True
+
+
+async def test_designs_are_listed_in_id_order_before_and_after_a_reopen(derived, server_url):
+    """T-204 gap (P2-1, P2-4): a reopened project listed its designs in the order it stored them, not the
+    order they were made in, so `project.get` changed across a save. The designs are listed by id, in both
+    sessions."""
+    path, _alignment_id, design_id = derived
+    made = [design_id]
+    async with connect(server_url) as ws:
+        client = Client(ws)
+        await client.new_project()
+        await client.ok("o", "project.open", {"path": str(path)})
+        for distance in (4.0, 8.0, 12.0):
+            for side in (1, -1):
+                parallel = await client.ok(
+                    "p",
+                    "design.add_parallel",
+                    {"reference_id": design_id, "side": side, "rule": {"d": distance}, "name": "Parallel"},
+                )
+                made.append(parallel["design_id"])
+        before = await client.ok("g1", "project.get")
+        await client.ok("s", "project.save", {"path": str(path)})
+    async with connect(server_url) as ws:
+        client = Client(ws)
+        await client.new_project()
+        await client.ok("o2", "project.open", {"path": str(path)})
+        after = await client.ok("g2", "project.get")
+    listed_before = [a["alignment_id"] for a in before["alignments"] if a["alignment_id"] in made]
+    listed_after = [a["alignment_id"] for a in after["alignments"] if a["alignment_id"] in made]
+    assert listed_before == sorted(made)
+    assert listed_after == listed_before

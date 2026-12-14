@@ -1,0 +1,37 @@
+{
+  "project": "${COYPU_CAPTURE_SAMPLES}/exit_tram.coypub",
+  "resolution": [
+    1280,
+    800
+  ],
+  "ready_timeout_s": 300,
+  "imports": [],
+  "shots": [
+    {
+      "name": "exit_tram_1280_profile",
+      "camera": "orbit",
+      "settle_frames": 60,
+      "ui": "visible",
+      "preset": "engineering",
+      "bottom_tab": "profile",
+      "select_alignment": 1
+    },
+    {
+      "name": "exit_tram_1280_3d_turnout",
+      "camera": "orbit",
+      "focus_station_m": 500.0,
+      "settle_frames": 60,
+      "ui": "visible",
+      "preset": "engineering",
+      "ribbon_tab": "construct"
+    }
+  ],
+  "plan_view": {
+    "preset": "engineering",
+    "view_sizes_m": [
+      1500.0,
+      400.0
+    ],
+    "edit_view_size_m": 800.0
+  }
+}

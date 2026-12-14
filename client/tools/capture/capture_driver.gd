@@ -1336,6 +1336,21 @@ func _capture_alignment_drag() -> void:
 		await _drag_in_preset(String(preset), editor, block)
 
 
+## The design a project holds already: the first derived from an imported alignment, else the first of all (a template's or a drawn
+## design, whose source is null); "" when the project holds none.
+func _held_design() -> String:
+	var first := ""
+	for entry: Dictionary in Session.alignments():
+		if not bool(entry.get("design", false)):
+			continue
+		var source: Variant = entry.get("source_alignment_id")
+		if source is String and not (source as String).is_empty():
+			return String(entry.get("alignment_id", ""))
+		if first.is_empty():
+			first = String(entry.get("alignment_id", ""))
+	return first
+
+
 ## Coroutine. Derives a design from the first imported alignment through the editor's own command path; "" when none can be derived.
 func _derive_first_import(editor: AlignmentEditor) -> String:
 	for entry: Dictionary in Session.alignments():
@@ -1521,9 +1536,12 @@ func _capture_profile_vpi_drag() -> void:
 	await _frames(10)
 
 
-## Coroutine. Derives a design from the first imported alignment and opens it in the editor, with the shell visible; "" on failure.
+## Coroutine. Opens a design in the editor, with the shell visible: the one a saved project holds already (the T-204 exit projects), or
+## one derived now from the first imported alignment; "" on failure.
 func _open_first_design(editor: AlignmentEditor, label: String) -> String:
-	var design_id := await _derive_first_import(editor)
+	var design_id := _held_design()
+	if design_id.is_empty():
+		design_id = await _derive_first_import(editor)
 	if design_id.is_empty():
 		_errors.append("%s: no imported alignment could be derived into a design" % label)
 		return ""
@@ -1696,6 +1714,8 @@ func _capture_checks() -> void:
 	var design_id := await _open_first_design(editor, "checks")
 	if design_id.is_empty():
 		return
+	# A saved project may hold packs of its own (the T-204 exit projects), so the picture without a pack is taken only when it holds none.
+	var held_packs := checks.has_active_pack()
 	var camera_manager: CameraManager = _main.camera_manager()
 	for preset: String in block["presets"]:
 		_shell.apply_preset(StringName(preset))
@@ -1703,13 +1723,14 @@ func _capture_checks() -> void:
 		Session.view().set_mode(ViewState.REALISTIC)
 		camera_manager.set_mode(CameraManager.Mode.ORBIT)
 		await checks.set_active_pack(ChecksSession.DEFAULT_MODE, "")
-		await checks.run_checks()
-		await _wait_until(func() -> bool: return not checks.is_stale(), _DRAG_COMMIT_TIMEOUT_S)
-		_shell.show_issue_list(true)
-		await _frames(10)
-		await _shot_png("checks_%s_no_pack" % preset, "checks")
-		_record_check("checks", "checks_%s_no_pack" % preset, _shell.issue_list().no_pack_box().visible,
-			{"example_packs": _shell.issue_list().example_buttons().size()})
+		if not held_packs:
+			await checks.run_checks()
+			await _wait_until(func() -> bool: return not checks.is_stale(), _DRAG_COMMIT_TIMEOUT_S)
+			_shell.show_issue_list(true)
+			await _frames(10)
+			await _shot_png("checks_%s_no_pack" % preset, "checks")
+			_record_check("checks", "checks_%s_no_pack" % preset, _shell.issue_list().no_pack_box().visible,
+				{"example_packs": _shell.issue_list().example_buttons().size()})
 		var text := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join(_EXAMPLE_PACK_PATH).simplify_path())
 		text = text.replace("name: example heavy rail", "name: capture raised radius")
 		for radius: String in ["radius.min: 250 m", "radius.min: 500 m", "radius.min: 1000 m"]:

@@ -218,10 +218,10 @@ def keep_chainage(before: AlignmentDesign, result: EditResult) -> AlignmentDesig
     span = result.span
     if span.delta == 0.0:
         return result.design
-    new_station = span.after[1]
-    old_station_chainage = displayed_station(before.chainage_breaks, span.before[1])
+    new_station = float(span.after[1])
+    old_station_chainage = float(displayed_station(before.chainage_breaks, span.before[1]))
     others = tuple(item for item in result.design.chainage_breaks if item.station != new_station)
-    back = displayed_station(others, new_station)
+    back = float(displayed_station(others, new_station))
     breaks = sorted(
         (*others, ChainageBreak(new_station, back, old_station_chainage)), key=lambda b: b.station
     )
@@ -306,11 +306,12 @@ def active_entry(project: ProjectState, design_id: str) -> DesignEntry | None:
 
 
 def active_designs(project: ProjectState) -> dict[str, DesignEntry]:
-    """The alignment designs of the session's active variant, by id."""
+    """The alignment designs of the session's active variant, by id, in id order: the order a project keeps
+    when it is reopened, so `project.get` lists the same designs before a save and after one."""
     variant_id = project.active_variant_id()
     return {
         design_id: entry
-        for design_id, entry in project.alignment_designs().items()
+        for design_id, entry in sorted(project.alignment_designs().items(), key=lambda item: item[0])
         if entry.variant_id == variant_id
     }
 
