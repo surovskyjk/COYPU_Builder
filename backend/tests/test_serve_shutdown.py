@@ -286,10 +286,14 @@ def test_sigusr1_writes_every_stack_and_the_backend_keeps_serving(runtime_root):
     try:
         started = json.loads(proc.stdout.readline())
         token = started["token"]
+        url = f"ws://127.0.0.1:{started['port']}"
+        # The warm-up thread starts just after the started line (T-201). A dump that meets a thread still
+        # being set up stops at it, so the signal waits for a first reply: by then that thread has started.
+        assert _hello(url, token).type == "res"
         proc.send_signal(signal.SIGUSR1)
         time.sleep(1.0)
         assert proc.poll() is None, "SIGUSR1 must not stop the backend"
-        reply = _hello(f"ws://127.0.0.1:{started['port']}", token)
+        reply = _hello(url, token)
         assert reply.type == "res", redact(str(reply.error), (token,))
         stop_cleanly(proc)
         code = finish_backend(proc, timeout=SHUTDOWN_DEADLINE_S, secrets=(token, TOKEN))
