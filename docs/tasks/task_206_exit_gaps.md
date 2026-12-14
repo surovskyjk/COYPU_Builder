@@ -83,3 +83,19 @@ T-204 ran both exits end to end and left two strict xfails and one finding:
 
 - The commit tails that T-204 measured (F115).
 - Any junction family other than `tram_branch_crossing`, or a real tram catalogue.
+
+## Decisions made during the work (2026-12-14)
+
+- **The span.** `variant_span` applies the span rule of an edit to two designs with no shared history: the
+  units, cant windows and VPIs that differ, and the profile they touch. The Compare dialog's Go to centres the
+  camera on the span's middle in the second variant. It does not zoom to fit the span (F119).
+- **The joined track.** Only the second track is joined, and only for a design that continues from a leg's end.
+  The rule is in ADR 0020 §5.
+- **The crossing search.** When its window holds no sign change, the search for a gauge crossing doubles the
+  window, up to four times. A curved branch meets the gauge face further along than a straight one. Only
+  placements that were refused before can change.
+- **P3-6.** `tram_branch_crossing` is placed at 520.31 m on the far track, where the branch crosses at
+  17.16° (1:3.24). Its extent is 514.34–524.34 m on the far track, 14.62–14.97 m on the leg and 0.00–9.65 m on
+  the branch. `tram_street_crossing` refuses the same place, at 17.16° against its 30°.
+- **The tests.** `test_every_builtin_family_places_on_kralupy` places the tram families on a tram twin of the
+  Kralupy design, since a tram junction no longer takes a heavy-rail track.

@@ -132,6 +132,21 @@ of ADR 0013 §7: the placed objects and generators, then the signals generators,
 checks, like `design.edit`. A structure on a regenerated leg is carried through the leg's span in proportion,
 as a placed object is (ADR 0022). So it never falls off the leg's end.
 
+**The tracks a junction takes (amended 2026-12-14, T-206).**
+- A junction takes only designs of its family's mode. `junction.place` refuses a design of another mode with
+  `junction.mode_mismatch` before it solves anything. A saved project that holds such a junction opens, and the
+  junction is flagged with the same key.
+- A junction may take, as its second track, a design that continues from the end of a generated leg
+  (`continues`, T-187). The solver joins the leg and the continuation into one track, in the continuation's
+  stations, and measures the extent along it. An extent that starts on the leg and ends on the continuation is
+  one junction.
+- On such a joined track, lines and arcs may change inside the extent, because the solver follows each piece.
+  A transition may not. On any other track, a change of element inside the extent is refused
+  (`junction.main_not_uniform`).
+- The record, the preview and the leg checks split the extent at the join. Each design is then named in its
+  own stations, and the mesh exclusion covers both designs.
+- A main track is never joined. A continuing design chosen as the main track is measured alone (F120).
+
 ### 6. Components are generated in the main track's LRS
 
 The solver returns the components as positions `(s, y)` in the main track's LRS (ADR 0006):

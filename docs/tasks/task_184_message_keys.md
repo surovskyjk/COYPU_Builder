@@ -102,3 +102,41 @@ messages rose from 25 to 43.
 - the client's last English matches (`_with_server_hint`, the licence line, `NO_CRS_WARNING_PREFIX`);
 - the design's station sentences;
 - the capture driver's `locale` key and the pseudolocale capture.
+
+## Part B outcome and Part C (2026-12-14)
+
+**Part B** landed a slice of the sweep and the client side:
+
+- the vertical design's station, curve and overlap sentences, keyed in a new `coypu_design` table, and carried
+  on `Issue` and `IssueDTO` as `key` and `args`. A refusal with one keyed error keeps its key;
+- the OpenStreetMap and import sentences of `coypu_io_gis`, and `warning_refs` in the import inspection's
+  result, parallel to `warnings`;
+- the client: `Messages.of_error` and `Messages.sentence_of` wherever a backend error or issue is shown. The
+  import dialog matches the no-CRS warning and the server hint by key, so `NO_CRS_WARNING_PREFIX` is gone;
+- the capture driver's `locale` key, with a pseudolocale catalogue (`client/tools/capture/capture_locale.gd`).
+
+`messages.md` lists 40 keys: 21 in `coypu_io_gis`, 10 in `coypu_server` (one is T-206's) and 9 in
+`coypu_design`. The wire's English is unchanged. The full suite's 991 distinct sentences, normalised, are the
+same before and after.
+
+Acceptance 5 is not met. The pseudolocale capture showed English twice:
+
+- The import report hides the keyed no-CRS warning, because the dialog shows its own notice in its place.
+- The refused drag broke two rules at once. `design_commands.refusal_of` joins several errors into one
+  sentence with no key.
+
+**Part C** is the rest:
+
+1. **The walk becomes a ratchet.** It walks every backend module, not a list of swept ones. A module that
+   still builds English inline is listed with its number of sites, and that number may only fall. A new module,
+   Phase 4's included, is checked from its first commit (F122).
+2. **The sweep** of the listed modules, smallest first. It may land in slices, each with its byte-identity
+   check against the base commit.
+3. **Multi-error refusals** (F121). `ErrorInfo` gains `refs: list[MessageRef]`, one per error, in order,
+   beside the joined English `message`. The client shows the refs' texts joined by "; " when there are refs.
+   This is additive on the wire. ADR 0019 is amended when it lands.
+4. **The pseudolocale capture** meets acceptance 5:
+   - an import whose report shows a keyed backend warning, for example two files in different CRSs
+     (`import.crs_differs`);
+   - a refused edit, either with one error or with the refs of item 3.
+5. **The client's last fallbacks.** The `get("message")` reads that remain go through `Messages`.
