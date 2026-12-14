@@ -44,7 +44,7 @@ func update_table(table: AlignmentTable) -> void:
 func focus_station(s: float) -> void:
 	if _table == null or _table.row_count() == 0:
 		return
-	_centre = _table.position_at(s)
+	_centre = _framed(_table.position_at(s))
 
 
 ## The camera manager hands over the focus of the mode it leaves (T-175: plan and 3D keep the same place), as a point in world axes.
@@ -72,6 +72,22 @@ func view_size() -> float:
 
 func set_view_size(metres: float) -> void:
 	_size = clampf(metres, MIN_SIZE_M, MAX_SIZE_M)
+
+
+## Frames `point` at `size_m` metres of height, as a fly-to frames its target in the 3D view (T-199 item 2): the view's centre moves so that
+## `point` lands in the centre of the view's free rectangle, which the floating panels leave ([ViewClearance.framing_offset_px]), so a plan
+## centring is not hidden behind a card.
+func frame_point(point: Vector3, size_m: float) -> void:
+	set_view_size(size_m)
+	_centre = _framed(point)
+
+
+## The view centre that puts `point` in the centre of the free rectangle (T-199 item 2): the focus of a station and a fly-to both use it,
+## so the plan's own centring never hides the point under a card.
+func _framed(point: Vector3) -> Vector3:
+	var offset_px := ViewClearance.framing_offset_px(self)
+	var mpp := metres_per_pixel()
+	return point - screen_right() * offset_px.x * mpp + screen_up() * offset_px.y * mpp
 
 
 ## How many quarter turns the view is rotated clockwise from north up: 0 to 3.

@@ -586,8 +586,7 @@ func _go_to_object(issue: Dictionary) -> bool:
 		EventBus.station_hovered.emit(design_id, float(issue["s_from"]), ChecksSession.CURSOR_SOURCE)
 	var at: Vector3 = position
 	if _camera_manager.mode() == CameraManager.Mode.PLAN and _plan_view != null:
-		_plan_view.set_centre(at)
-		_plan_view.set_view_size(OBJECT_FRAME_M)
+		_plan_view.frame_point(at, OBJECT_FRAME_M)
 	else:
 		var orbit := _camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
 		if orbit != null:
@@ -638,8 +637,7 @@ func _frame_range(object_id: String, table: AlignmentTable, s_from: float, s_to:
 	var middle := table.position_at((s_from + s_to) * 0.5)
 	var in_plan := _camera_manager.mode() == CameraManager.Mode.PLAN
 	if (in_plan or both_views) and _plan_view != null:
-		_plan_view.set_centre(middle)
-		_plan_view.set_view_size(maxf((s_to - s_from) * ISSUE_FRAME_MARGIN, ISSUE_FRAME_MIN_M))
+		_plan_view.frame_point(middle, maxf((s_to - s_from) * ISSUE_FRAME_MARGIN, ISSUE_FRAME_MIN_M))
 	if not in_plan or _plan_view == null:
 		var orbit := _camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
 		if orbit != null:

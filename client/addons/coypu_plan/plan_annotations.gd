@@ -59,6 +59,8 @@ var _world_key: Array = []
 var _world_samplings := 0
 var _drawn_rects: Array[Rect2] = []
 var _drawn_texts := PackedStringArray()
+# The view's pixels the floating panels cover this frame: nothing of the overlay is drawn inside them (T-199 item 1).
+var _covered: Array[Rect2] = []
 var _rotate_left: Button
 var _rotate_right: Button
 var _north: Button
@@ -183,6 +185,8 @@ func _process(_delta: float) -> void:
 	for button: Button in [_north, _rotate_left, _rotate_right]:
 		if button != null:
 			button.visible = plan and _rig != null
+	# The compass and its buttons keep to the free rectangle, which a floating card moves (T-199 item 2): they are placed every frame.
+	_place_buttons()
 	queue_redraw()
 
 
@@ -502,6 +506,7 @@ func _colour(item: String) -> Color:
 func _draw() -> void:
 	_drawn_rects.clear()
 	_drawn_texts = PackedStringArray()
+	_covered = ViewClearance.blocked(self)
 	var cam := camera()
 	var tbl := table()
 	if cam == null or tbl == null or tbl.row_count() == 0:
@@ -510,7 +515,7 @@ func _draw() -> void:
 		_draw_plan(cam, tbl)
 	if not is_nan(_marker_station):
 		var at: Variant = project(cam, tbl.position_at(_marker_station))
-		if at != null:
+		if at != null and ViewClearance.point_clear(at, _covered):
 			draw_circle(at, MARKER_RADIUS_PX, _colour("marker"), false, 2.5, true)
 			draw_circle(at, 2.0, _colour("marker"), true, -1.0, true)
 
@@ -551,7 +556,7 @@ func _draw_plan(cam: Camera3D, tbl: AlignmentTable) -> void:
 			continue
 		var at: Vector2 = normal[0]
 		var n: Vector2 = normal[1]
-		if not Rect2(Vector2.ZERO, size).has_point(at):
+		if not Rect2(Vector2.ZERO, size).has_point(at) or not ViewClearance.point_clear(at, _covered):
 			continue
 		draw_line(at - n * TICK_PX, at + n * TICK_PX, _colour("tick"), 1.5, true)
 		if is_zero_approx(fmod(station, labels)):
@@ -611,14 +616,15 @@ func _screen_normal(cam: Camera3D, tbl: AlignmentTable, station: float) -> Varia
 	return [here, Vector2(-tangent.y, tangent.x)]
 
 
-## Draws `text` centred on `centre` on a plate, unless it would touch a label already drawn or leave the view.
+## Draws `text` centred on `centre` on a plate, unless it would touch a label already drawn, leave the view, or lie under a floating panel
+## (T-199 item 1: a translucent card would show it through).
 func _place_text(font: Font, font_size: int, text: String, centre: Vector2, taken: Array[Rect2]) -> void:
 	if text.is_empty():
 		return
 	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 	var height := font.get_height(font_size)
 	var rect := Rect2(centre.x - width * 0.5, centre.y - height * 0.5, width, height)
-	if not Rect2(Vector2.ZERO, size).encloses(rect):
+	if not Rect2(Vector2.ZERO, size).encloses(rect) or not ViewClearance.rect_clear(rect, _covered):
 		return
 	for other: Rect2 in taken:
 		if rect.grow(LABEL_GAP_PX * 0.5).intersects(other.grow(LABEL_GAP_PX * 0.5)):

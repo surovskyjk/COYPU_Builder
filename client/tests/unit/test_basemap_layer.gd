@@ -315,6 +315,10 @@ func _check_view_exclusions(shell: UiShell, preset: String) -> int:
 		var panel := shell.panel(id)
 		if panel.is_visible_in_tree() and panel.get_global_rect().intersection(view).has_area():
 			overlapping += 1
+	# The ribbon and the status bar float over a full-bleed view (Sandbox), so they cover it too (T-199 item 1).
+	for chrome: Control in [shell.ribbon(), shell.status_bar()]:
+		if chrome.is_visible_in_tree() and chrome.get_global_rect().intersection(view).has_area():
+			overlapping += 1
 	var rects := shell.view_exclusions()
 	assert_int(rects.size()).append_failure_message("%s: rect count" % preset).is_equal(overlapping)
 	var local := Rect2(Vector2.ZERO, view.size)

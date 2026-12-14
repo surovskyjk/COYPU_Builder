@@ -54,7 +54,7 @@ func _free_window() -> Rect2:
 
 
 func _target() -> Vector2:
-	return _shell.view_rect().get_center() + _shell._framing_offset_px()
+	return _shell.view_rect().get_center() + _shell.framing_offset_px()
 
 
 ## Every rectangle the fly-to must keep clear: the floating docks and the windows the shell draws over the view, in window coordinates.
@@ -165,7 +165,7 @@ func test_a_fly_to_at_a_reachable_size_clears_every_card_with_a_long_or_dragged_
 func test_with_no_report_open_in_engineering_a_fly_to_holds_at_the_centre_as_before() -> void:
 	for size: Vector2i in _SIZES:
 		await _shell_in(size, _ENGINEERING)
-		assert_vector(_shell._framing_offset_px()).append_failure_message(str(size)).is_equal_approx(Vector2.ZERO, Vector2.ONE)
+		assert_vector(_shell.framing_offset_px()).append_failure_message(str(size)).is_equal_approx(Vector2.ZERO, Vector2.ONE)
 		_shell.close_dialogs()
 		_shell = null
 
@@ -195,3 +195,141 @@ func test_a_rectangle_outside_the_bounds_takes_nothing() -> void:
 	var bounds := Rect2(0.0, 0.0, 1000.0, 600.0)
 	var outside: Array[Rect2] = [Rect2(1000.0, 0.0, 200.0, 600.0), Rect2(-300.0, -300.0, 100.0, 100.0)]
 	_assert_rect(UiShell.largest_free_rect(bounds, outside), bounds)
+
+
+## A straight alignment north from the origin, `length` metres long, as the frame table the plan view reads.
+func _straight_table(length: float) -> AlignmentTable:
+	var rows := int(length / 10.0) + 1
+	var stations := PackedFloat32Array()
+	var positions := PackedVector3Array()
+	var rotations := PackedFloat32Array()
+	var zeros := PackedFloat32Array()
+	for i in rows:
+		stations.append(10.0 * i)
+		positions.append(Vector3(0.0, 0.0, -10.0 * i))
+		rotations.append_array(PackedFloat32Array([0.0, 0.0, 0.0, 1.0]))
+		zeros.append(0.0)
+	var envelope := IpcEnvelope.new()
+	envelope.result = {"alignment_id": "framing-test", "row_count": rows, "station_start": 0.0, "station_end": length}
+	envelope.blobs = {"station": stations, "position": positions, "rotation": rotations, "roll": zeros, "pitch": zeros,
+		"cant_mm": zeros, "curvature": zeros, "gradient": zeros, "elevation": zeros}
+	return AlignmentTable.from_envelope(envelope)
+
+
+## A plan centring (T-199 item 2, the Go to on an issue in the plan view) puts its target in the free rectangle as a 3D fly-to does: the
+## target's point in the view is the free rectangle's centre, at least 40 px inside each of its edges, in both presets and sizes.
+func test_a_plan_centring_lands_in_the_free_rectangle_in_sandbox() -> void:
+	for size: Vector2i in _SIZES:
+		await _shell_in(size, _SANDBOX)
+		_shell.call("_show_change_report", "Harbour", _CHANGES, [] as Array[Dictionary], true)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var label := str(size)
+		var table := _straight_table(2000.0)
+		var rig := PlanViewMode.new()
+		_shell.world_root().add_child(rig)
+		auto_free(rig)
+		rig.bind_corridor(null, table)
+		rig.camera().current = true
+		var target := table.position_at(1000.0)
+		rig.frame_point(target, 2500.0)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		rig.update(0.0)
+		var free := _shell.free_view_rect()
+		var point := rig.camera().unproject_position(target)
+		assert_vector(point).append_failure_message("%s: plan target %s not at the free centre %s" % [label, str(point), str(free.get_center())]) \
+			.is_equal_approx(free.get_center(), Vector2.ONE)
+		assert_float(point.x - free.position.x).append_failure_message(label + ": plan target too near the left edge").is_greater_equal(_MARGIN_PX)
+		assert_float(free.end.x - point.x).append_failure_message(label + ": plan target too near the right edge").is_greater_equal(_MARGIN_PX)
+		assert_float(point.y - free.position.y).append_failure_message(label + ": plan target too near the top edge").is_greater_equal(_MARGIN_PX)
+		assert_float(free.end.y - point.y).append_failure_message(label + ": plan target too near the bottom edge").is_greater_equal(_MARGIN_PX)
+		for rect: Rect2 in _shell.view_exclusions():
+			assert_bool(rect.has_point(point)).append_failure_message("%s: plan target inside %s" % [label, str(rect)]).is_false()
+		# One shell at a time: the group lookup of the view's clearance finds the first shell in the tree, so the last one goes first.
+		_shell.close_dialogs()
+		_shell.get_parent().queue_free()
+		_shell = null
+		await get_tree().process_frame
+		await get_tree().process_frame
+
+
+## The plan's own focus (a station from the profile or the timeline) uses the same free-rectangle centre as a fly-to, so the station
+## the user is looking at is not hidden under the Profile card in Sandbox (T-199 item 2; the capture plan_view_edit found it).
+func test_a_plan_focus_station_lands_in_the_free_rectangle_in_sandbox() -> void:
+	await _shell_in(Vector2i(1600, 900), _SANDBOX)
+	_shell.call("_show_change_report", "Harbour", _CHANGES, [] as Array[Dictionary], true)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var table := _straight_table(2000.0)
+	var rig := PlanViewMode.new()
+	_shell.world_root().add_child(rig)
+	auto_free(rig)
+	rig.bind_corridor(null, table)
+	rig.camera().current = true
+	rig.set_view_size(2500.0)
+	rig.focus_station(1000.0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	rig.update(0.0)
+	var free := _shell.free_view_rect()
+	var point := rig.camera().unproject_position(table.position_at(1000.0))
+	assert_vector(point).append_failure_message("plan focus %s not at the free centre %s" % [str(point), str(free.get_center())]) \
+		.is_equal_approx(free.get_center(), Vector2.ONE)
+	for rect: Rect2 in _shell.view_exclusions():
+		assert_bool(rect.has_point(point)).append_failure_message("plan focus inside %s" % str(rect)).is_false()
+	_shell.close_dialogs()
+	_shell.get_parent().queue_free()
+	_shell = null
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
+## Engineering's plan centring keeps the view's centre, as before: nothing covers the view there (T-199 item 2, no change beyond 1 px).
+func test_a_plan_centring_in_engineering_keeps_the_view_centre() -> void:
+	await _shell_in(Vector2i(1280, 720), _ENGINEERING)
+	var table := _straight_table(2000.0)
+	var rig := PlanViewMode.new()
+	_shell.world_root().add_child(rig)
+	auto_free(rig)
+	rig.bind_corridor(null, table)
+	rig.camera().current = true
+	var target := table.position_at(1000.0)
+	rig.frame_point(target, 2500.0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	rig.update(0.0)
+	var point := rig.camera().unproject_position(target)
+	var centre := Vector2(_shell.view_rect().size) * 0.5
+	assert_vector(point).append_failure_message("engineering plan target %s moved from the view centre %s" % [str(point), str(centre)]) \
+		.is_equal_approx(centre, Vector2.ONE)
+	_shell.close_dialogs()
+	_shell = null
+
+
+## A card a floating layer shows over the view counts as covering it, whichever addon floats it: the Cross-section card and the Library's
+## pop-over are DockPanels in the floating layer, not the shell's own panels (T-199 item 1). The card is put over the point a fly-to would
+## land on, so the target has to move out of it.
+func test_a_floating_card_of_another_addon_covers_the_view_and_the_target_keeps_clear() -> void:
+	await _shell_in(Vector2i(1280, 720), _SANDBOX)
+	var before := _target()
+	var card := DockPanel.create(&"probe_card", "Probe", "")
+	_shell._floating_layer.add_child(card)
+	auto_free(card)
+	card.apply_style(true, 1.0, 12)
+	card.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	card.position = before - Vector2(120.0, 100.0)
+	card.size = Vector2(240.0, 200.0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var covered := false
+	for rect: Rect2 in _shell.view_exclusions():
+		covered = covered or rect.intersects(Rect2(card.position - _shell.view_rect().position, card.size))
+	assert_bool(covered).append_failure_message("the probe card is not among the view's exclusions").is_true()
+	var target := _target()
+	assert_bool(card.get_global_rect().has_point(before)).append_failure_message("the probe card does not cover the first target").is_true()
+	assert_bool(card.get_global_rect().has_point(target)).append_failure_message("the target %s lies in the probe card" % str(target)).is_false()
+	_shell.close_dialogs()
+	_shell = null

@@ -257,6 +257,9 @@ var _pointer_focus := false
 
 func _ready() -> void:
 	add_to_group(UI_SHELL_GROUP)
+	# A slot clips what it holds to its own rectangle (T-199 item 4): a dock wider than its column never draws into the 3D view.
+	for slot: Control in [_left_slot, _right_slot, _bottom_slot]:
+		slot.clip_contents = true
 	# The view takes the focus (T-162) and keeps it: its neighbours are itself, so the arrow keys step the run and never move the GUI focus.
 	_view_container.focus_mode = Control.FOCUS_ALL
 	for side: String in ["left", "right", "top", "bottom"]:
@@ -529,18 +532,41 @@ func view_rect() -> Rect2:
 
 ## The parts of the visible dock and floating panels that lie over the 3D view, in the view's own pixels (its top-left corner is the
 ## origin). A docked panel beside the view covers nothing and is left out. The base-map labels under a panel are hidden against these
-## rectangles (T-183).
+## rectangles (T-183), and so is every other 2D overlay of the view (T-199 item 1, [ViewClearance]). Every dock panel counts, not only the
+## shell's own: the Cross-section card, the Library and the issue list are floating [DockPanel]s too, and each covers the view when it floats.
 func view_exclusions() -> Array[Rect2]:
 	var rects: Array[Rect2] = []
 	var view := _view_container.get_global_rect()
-	for id: StringName in _panels:
-		var panel := _panels[id] as DockPanel
-		if panel == null or not panel.is_visible_in_tree():
-			continue
-		var over := panel.get_global_rect().intersection(view)
+	var covers: Array[Rect2] = []
+	for panel: DockPanel in _dock_panels():
+		if panel.is_visible_in_tree():
+			covers.append(panel.get_global_rect())
+	# The ribbon and the status bar float over a full-bleed view too (Sandbox), so the overlay keeps off them as off a card (T-199 item 1).
+	if _chrome_visible and _ribbon != null and _status_bar != null:
+		covers.append(_ribbon.get_global_rect())
+		covers.append(_status_bar.get_global_rect())
+	for cover: Rect2 in covers:
+		var over := cover.intersection(view)
 		if over.has_area():
 			rects.append(Rect2(over.position - view.position, over.size))
 	return rects
+
+
+## Every [DockPanel] the shell can show: its own panels, the issue list, and any panel another addon floats in the floating layer (the
+## Cross-section card and the Library's pop-over sit there when the panels float). Each panel once.
+func _dock_panels() -> Array[DockPanel]:
+	var panels: Array[DockPanel] = []
+	for id: StringName in _panels:
+		var own := _panels[id] as DockPanel
+		if own != null and not panels.has(own):
+			panels.append(own)
+	if _issues_panel != null and not panels.has(_issues_panel):
+		panels.append(_issues_panel)
+	for child: Node in _floating_layer.get_children():
+		var card := child as DockPanel
+		if card != null and not panels.has(card):
+			panels.append(card)
+	return panels
 
 
 ## The largest rectangle of the 3D view, in the view's own pixels, that no floating dock, no open data popover and no open change report
@@ -554,7 +580,6 @@ func free_view_rect() -> Rect2:
 		windows.append(covered)
 	if _data_popover != null and _data_popover.visible:
 		windows.append(Rect2(Vector2(_data_popover.position), Vector2(_data_popover.size)))
-	windows.append(_status_bar.get_global_rect())
 	for window: Rect2 in windows:
 		var over := window.intersection(view)
 		if over.has_area():
@@ -1516,20 +1541,20 @@ func _on_layers_fly_to(alignment_id: String) -> void:
 		table = await Session.fetch_alignment_table(alignment_id)
 	if table == null or _camera_manager == null:
 		return
-	_camera_manager.fly_to(table.position_at(table.station_start()), _framing_offset_px())
+	_camera_manager.fly_to(table.position_at(table.station_start()), framing_offset_px())
 
 
 ## Flies the orbit camera to `point` and holds it there, framed in the part of the view the chrome leaves free (T-190: going to an issue).
 func frame_point(point: Vector3) -> void:
 	if _camera_manager != null:
-		_camera_manager.fly_to(point, _framing_offset_px())
+		_camera_manager.fly_to(point, framing_offset_px())
 
 
 func _on_fly_to_requested(target: Dictionary) -> void:
 	if _camera_manager == null:
 		return
 	var anchor: Vector3 = target["anchor"]
-	_camera_manager.fly_to(anchor, _framing_offset_px())
+	_camera_manager.fly_to(anchor, framing_offset_px())
 	EventBus.status_message.emit(tr("Camera held at the object. Press %s to follow the train again.") % _follow_key_text())
 	if String(target["mode"]) == "removed":
 		Session.selection().clear()
@@ -1542,7 +1567,7 @@ func _on_fly_to_requested(target: Dictionary) -> void:
 
 ## The screen offset, in pixels from the view's centre (right and down positive), that puts a fly-to's target at the centre of the largest
 ## free rectangle of the view ([method free_view_rect]; T-199 item 1). Zero when nothing covers the view.
-func _framing_offset_px() -> Vector2:
+func framing_offset_px() -> Vector2:
 	var free := free_view_rect()
 	if free.size == Vector2.ZERO:
 		return Vector2.ZERO

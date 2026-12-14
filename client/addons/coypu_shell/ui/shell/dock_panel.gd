@@ -8,6 +8,8 @@ extends PanelContainer
 ## Floating panels draw the theme's panel box with the preset's corner radius and a translucent
 ## background ([method apply_style]); docked panels use the theme's box as it is.
 
+## The slot of the bottom panel, which keeps its width: its tab bar and its Profile tab are sized to the window (T-199 item 3).
+const BOTTOM_PANEL_ID := &"timeline"
 var _id: StringName = &""
 var _title_label: Label
 var _header: PanelContainer
@@ -220,7 +222,9 @@ func _build(panel_title: String, placeholder: String) -> void:
 	_scroll = ScrollContainer.new()
 	_scroll.name = "Scroll"
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# A side panel scrolls sideways inside its own width when a row is wider than it (T-199 item 3). With the scroll disabled the scroll's
+	# minimum width is its content's, so the panel would grow past the window to fit one wide row. The bottom panel keeps its width.
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if _id == BOTTOM_PANEL_ID else ScrollContainer.SCROLL_MODE_AUTO
 	column.add_child(_scroll)
 
 	_margin = MarginContainer.new()

@@ -999,7 +999,7 @@ const _MEASURE_KEYS: Array[String] = ["presets", "bridge_offset_m", "range_m", "
 const _JUNCTION_PLACE_KEYS: Array[String] = ["presets", "station_m", "spacing_m", "flag_station_m", "flag_pi", "flag_transition_m"]
 ## The keys of a `double_track_section` block (T-180).
 const _DOUBLE_TRACK_SECTION_KEYS: Array[String] = ["presets", "section", "spacing_m", "cant_pi", "cant_mm", "formation_half_width",
-	"transition_m", "boundary_m", "distance_m", "terrain_opacity"]
+	"transition_m", "boundary_m", "distance_m", "terrain_opacity", "expect_collapsed"]
 
 
 ## T-170 B2: a shot's `runs` block (Compute runs, driven before the shot) and its `run_picker` ("open" opens the run picker for the
@@ -1600,6 +1600,12 @@ func _read_double_track_section(raw: Dictionary) -> void:
 		else:
 			_errors.append("double_track_section: presets must be a non-empty array")
 		block["presets"] = presets
+	# T-199 item 15: a shot whose Cross-section card must be folded to its header at this window size, checked as the picture is taken.
+	if raw.has("expect_collapsed"):
+		if raw["expect_collapsed"] is bool:
+			block["expect_collapsed"] = raw["expect_collapsed"]
+		else:
+			_errors.append("double_track_section: expect_collapsed must be true or false, got %s" % JSON.stringify(raw["expect_collapsed"]))
 	for key: String in ["section", "formation_half_width"]:
 		if raw.has(key):
 			if raw[key] is String and not String(raw[key]).strip_edges().is_empty():

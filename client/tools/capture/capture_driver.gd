@@ -3254,6 +3254,20 @@ func _double_track_in_preset(preset: String, block: Dictionary, corridor: Corrid
 		"texts": texts.map(func(item: Dictionary) -> String: return "%s (%.0f px)" % [item["text"], (item["rect"] as Rect2).size.x]),
 		"dropped": Array(band.dropped_text()), "plot_width": profile.plot_rect().size.x})
 	await _shot_png("double_track_section_%s_volumes" % preset, "double_track_section")
+	# T-199 item 6: the floating Cross-section card, folded to its header with its control to open it again. At this window the card is
+	# taller than the fold threshold (corridor_editor FLOATING_COLLAPSE_BELOW_PX), so the card's own Fold control is pressed, as a user would.
+	if bool(block.get("expect_collapsed", false)):
+		var card := corridor.dock()
+		var fold := card.find_child("Collapse", true, false) as Button
+		if fold != null and not card.is_collapsed():
+			fold.pressed.emit()
+		await _frames(_PLAN_SETTLE_FRAMES)
+		var folded := card.is_collapsed() and not card.scroll().visible and card.size.y <= card.header_height() + 0.5
+		_record_check("cross_section_collapsed", "cross_section_collapsed_%s" % preset, folded, {
+			"card_height": card.size.y, "header_height": card.header_height(), "view": _shell.view_rect().size})
+		if not folded:
+			_errors.append("cross_section_collapsed %s: the card is %.1f px high, not its %.1f px header" % [preset, card.size.y, card.header_height()])
+		await _shot_png("cross_section_collapsed_%s" % preset, "cross_section_collapsed")
 	alignment_editor.leave()
 	_shell.select_bottom_tab(UiShell.BOTTOM_TAB_TIMELINE)
 	camera_manager.fly_to(table.position_at(station))

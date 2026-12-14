@@ -28,6 +28,7 @@ var _position_source := Callable()
 var _checks: ChecksSession
 var _drawn: Array[Dictionary] = []
 var _hovered := ""
+var _covered: Array[Rect2] = []  # the view's pixels the floating panels cover this frame (T-199 item 1)
 var _pointer := Vector2(-INF, -INF)
 var _fetching := {}
 
@@ -124,6 +125,8 @@ func _draw() -> void:
 	_drawn.clear()
 	if _checks == null:
 		return
+	# Nothing of the overlay is drawn under a floating panel (T-199 item 1): a translucent card would show its markers through.
+	_covered = ViewClearance.blocked(self)
 	var dim := dims()
 	if dim:
 		draw_rect(Rect2(Vector2.ZERO, size), DIM_COLOUR)
@@ -189,7 +192,7 @@ func _draw_marker(item: Dictionary, table: AlignmentTable, cam: Camera3D, statio
 
 func _draw_marker_at(item: Dictionary, cam: Camera3D, world: Vector3, colour: Color, severity: String) -> void:
 	var pixel: Variant = project(cam, world)
-	if pixel == null:
+	if pixel == null or not ViewClearance.point_clear(pixel, _covered):
 		return
 	var at: Vector2 = pixel
 	draw_circle(at, MARKER_RADIUS_PX + 1.5, OUTLINE_COLOUR)
@@ -213,7 +216,10 @@ func _draw_hover() -> void:
 	var corner := _pointer + Vector2(14.0, 18.0)
 	corner.x = clampf(corner.x, 0.0, maxf(size.x - text_size.x - 2.0 * PLATE_PAD_PX, 0.0))
 	corner.y = clampf(corner.y, 0.0, maxf(size.y - text_size.y - 2.0 * PLATE_PAD_PX, 0.0))
-	draw_rect(Rect2(corner, text_size + Vector2.ONE * 2.0 * PLATE_PAD_PX), PLATE_COLOUR)
+	var plate := Rect2(corner, text_size + Vector2.ONE * 2.0 * PLATE_PAD_PX)
+	if not ViewClearance.rect_clear(plate, _covered):
+		return
+	draw_rect(plate, PLATE_COLOUR)
 	draw_string(font, corner + Vector2(PLATE_PAD_PX, PLATE_PAD_PX + font.get_ascent(font_size)), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, TEXT_COLOUR)
 
 

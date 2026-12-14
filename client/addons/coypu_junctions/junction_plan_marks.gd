@@ -22,6 +22,7 @@ var _taken := Callable()
 var _drawn_rects: Array[Rect2] = []
 var _drawn_texts := PackedStringArray()
 var _symbols := {}  # junction id -> [kind of symbol, centre]
+var _covered: Array[Rect2] = []  # the view's pixels the floating panels cover this frame (T-199 item 1)
 
 
 func _init() -> void:
@@ -82,6 +83,8 @@ func _draw() -> void:
 	if _taken.is_valid():
 		for rect: Rect2 in _taken.call():
 			taken.append(rect)
+	# A junction under a floating panel draws nothing (T-199 item 1): the panel is translucent, and its text would show through.
+	_covered = ViewClearance.blocked(self)
 	var font := get_theme_default_font()
 	var font_size := get_theme_default_font_size()
 	for junction: Dictionary in _layer.junctions():
@@ -91,7 +94,7 @@ func _draw() -> void:
 			continue
 		var here: Variant = PlanAnnotations.project(cam, anchor)
 		var ahead: Variant = PlanAnnotations.project(cam, (anchor as Vector3) + _layer.heading_of(id))
-		if here == null or ahead == null or not Rect2(Vector2.ZERO, size).has_point(here):
+		if here == null or ahead == null or not Rect2(Vector2.ZERO, size).has_point(here) or not ViewClearance.point_clear(here, _covered):
 			continue
 		var forward: Vector2 = (ahead as Vector2) - (here as Vector2)
 		forward = forward.normalized() if forward.length() > 1e-6 else Vector2.RIGHT
@@ -122,7 +125,7 @@ func _place_text(font: Font, font_size: int, text: String, centre: Vector2, take
 	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 	var height := font.get_height(font_size)
 	var rect := Rect2(centre.x - width * 0.5, centre.y - height * 0.5, width, height)
-	if not Rect2(Vector2.ZERO, size).encloses(rect):
+	if not Rect2(Vector2.ZERO, size).encloses(rect) or not ViewClearance.rect_clear(rect, _covered):
 		return
 	for other: Rect2 in taken:
 		if rect.grow(LABEL_GAP_PX * 0.5).intersects(other.grow(LABEL_GAP_PX * 0.5)):
