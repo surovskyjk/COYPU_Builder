@@ -169,6 +169,16 @@ it.
 
    It is regenerated when the reference changes, and it is an `AlignmentDesign` of its own with its own
    LRS.
+   - **Span-local re-derivation (amended 2026-12-14, T-205).** When the reference changed in one span,
+     only the derived PIs whose offset reads a changed reference PI are derived again: the changed PI's
+     neighbours, k−1 to k+1, and the new ends. The horizontal is rebuilt from the units the old track
+     had.
+   - The profile is projected again only at the stations whose reference point moved or that lie in the
+     changed span. Every other station is its old derived station shifted by Δ (§6). Where the
+     reference profile's shape changed, the whole profile is projected.
+   - `derive_parallel_full` stays the reference. The span-local result equals it within 1e-9 m in
+     position and in profile station: a profile station comes from a Newton projection, so 1e-12 is
+     out of reach.
 9. **Ghost readouts (I2)** are computed by the preview, not by kinematics:
    - length, angle, R, A, gradient;
    - the permitted speed: from R, the applied cant and the rule pack's cant deficiency limit,

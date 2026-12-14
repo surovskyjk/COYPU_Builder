@@ -93,6 +93,23 @@ Phase 4 adds quantities, sheets and IFC on top of these paths. They need the mar
 9. Goldens unchanged. The golden corridor tests that need 1 m spacing ask for `uniform: true`.
 10. Both full suites pass: the backend's, and then the client's (never at the same time).
 
+## Decisions made during the work (2026-12-14)
+
+- **Criterion 2's tolerance.** Profile stations agree within 1e-9, not 1e-12: they come from a Newton
+  projection. Positions agree within 1e-9 m.
+- **Criterion 1 is open.** The backend's part fell from 67 to 23–30 ms, but the client's median is
+  239 ms (100 of 100 within 300 ms). The rest is client round trips: roadmap finding F107.
+- **Criterion 4.** Chunk keys are not saved. A reopened project builds fresh keys, and two equal
+  documents give equal keys; the test checks that instead.
+- **The error bound** is 0.5 % of the bin, or of 1 % of the largest bin when the bin is smaller than that,
+  so a near-empty bin cannot fail it.
+- **Spacing.** The fine spacing is the smaller of the requested spacing and 1 m; the coarse one is 5 m.
+  The server builds adaptively by default; the library's `sweep()` stays uniform by default.
+- Criterion 5 times the whole `corridor.build` (3.1 s adaptive, 5.6 s uniform, under the machine
+  lock), not only the sweep.
+- Integration 9 found that the client fetched the whole corridor after every edit (F108). The fix
+  landed in this task's commit.
+
 ## Out of scope
 
 - Track-mesh bakes in a process pool. The GIL limits bake threads to one (ADR 0003); processes are a later

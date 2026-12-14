@@ -150,6 +150,16 @@ together, since they share the shell's layout code. It changes no backend method
 - The band strip reads `alignment.bands` for any alignment, which already serves imported alignments as well as
   designs, so the read-only rows need no backend change.
 
+## Decisions made during the work (2026-12-14)
+
+- **One active tool.** Starting any tool ends the one that was active. A test walks every pair of the
+  tools (42 pairs); it found that the Systems pick never ended.
+- **A band row without data collapses to one line.**
+- **Part D, from the closing captures.** The view's free area excludes the floating panels, the ribbon
+  and the status bar (`ViewClearance`). Plan framing and the station focus use the free area, so an
+  issue framed from the list is never under a panel. The side docks scroll sideways rather than clip.
+- Leftovers are F109 in the roadmap.
+
 ## Out of scope
 
 - Any backend change.

@@ -73,7 +73,9 @@ deltas.
    - Target: 300 ms from the request to the patched view for a 2 km span. Undo and redo meet the same target.
    - **What follows a moved design, in one order (amended 2026-12-13, T-187, T-191, T-195, T-197).** A command
      that moves a design runs everything that depends on it in the same command, and so in one revision:
-     1. The tracks derived from the design are rebuilt.
+     1. The tracks derived from the design are rebuilt. `regenerate` takes the reference's previous
+        evaluation when it has one and derives span-locally (ADR 0015 §8, amended 2026-12-14,
+        T-205). Without it, it derives from the whole reference.
      2. The design is stored with its section regions moved through the changed span, and the derived tracks
         with theirs.
      3. The junctions on the moved spans are solved again. Their legs, and the designs that continue from

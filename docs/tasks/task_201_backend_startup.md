@@ -70,6 +70,13 @@ task extends that rule to the server's start-up path.
 4. The full backend suite passes, and so do the client's live tests, `check_deps`, ruff, the protocol docs
    check and the golden check. The golden values are unchanged.
 
+## Outcome (2026-12-14)
+
+- READY fell from 10.75 s to 5.79 s (quiet medians of 5), and the import time from 10.71 s to 5.31 s.
+  The 2 s target is not met, and criterion 2's explanation is roadmap finding F106: the eager handler
+  registry imports every feature.
+- During the warm-up every ping is answered within 100 ms.
+
 ## Out of scope
 
 - Changing any geometry, or replacing scipy or networkx.

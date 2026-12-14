@@ -59,6 +59,15 @@ their codes. The format is decided here, before P2.M3.
      refusal: the user inserts an explicit region instead.
 6. **The corridor sweep** evaluates the section at every spacing station (1 m by default) and at every key
    station: element and region boundaries, the ends of vertical curves and of cant ramps.
+   - **Adaptive spacing (amended 2026-12-14, T-205).** The server's build spaces sections by what
+     changes: at most 1 m (or the requested spacing, if finer) where the curvature, the cant, the
+     section or a structure boundary changes, and in transitions; up to 5 m where nothing changes and
+     the ground's cross slope is uniform. Every key station keeps a section at its exact station.
+     - Against the 1 m build, the cut and fill per 100 m bin differ by at most 0.5 % of the bin, or of
+       1 % of the largest bin when the bin is smaller than that. The daylight lines differ by at most
+       0.05 m in plan.
+     - `corridor.build {uniform: true}` keeps the 1 m build. The library's `sweep()` defaults to it,
+       for the golden tests.
    - **Surfaces** are triangulated by link code between consecutive sections, and served as mesh chunks like
      the track mesh.
    - **`top` is finished ground (I6).** It becomes an analysis surface beside the terrain.
@@ -67,6 +76,14 @@ their codes. The format is decided here, before P2.M3.
      not replace average end area in the MVP.
    - **The sweep is a background job** (ADR 0013 §8), stamped with the revision. An edit rebuilds only the
      sections in its span (§7).
+   - **Chunk keys through an edit (amended 2026-12-14, T-205).** A chunk that lies wholly before or after
+     the edit's span keeps its key and its mesh, and the client does not fetch it again. A chunk the
+     span touches is rebuilt with a new key. After the rebuild, a chunk longer than 2 ×
+     `chunk_length_m` is split, and one shorter than 0.5 × is merged with its neighbour.
+     - Keys are not saved. A reopened project builds fresh keys, and two equal documents give equal
+       keys.
+     - The client fetches the chunks a build names. It fetches the whole corridor again only when the
+       build lists a key that it neither holds nor names.
 7. **The packages.**
    - Evaluation, the sweep, surfaces and volumes live in `coypu_design`, which is pure: it parses text that it
      is handed.
