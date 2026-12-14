@@ -35,11 +35,8 @@ from types import ModuleType
 from typing import Any, BinaryIO
 
 import numpy as np
-from pyproj import CRS
-from pyproj.exceptions import CRSError
 
 from coypu_io_gis.envelope import GisExtraMissing
-from coypu_io_gis.jobs import default_token
 from coypu_io_gis.sources.registry import (
     CrsTransform,
     ImportedObject,
@@ -194,6 +191,9 @@ def _cpg_encoding(cpg: Path, name: str, messages: list[str]) -> str | None:
 def _declared_crs(prj: Path, name: str, messages: list[str]) -> str | None:
     """The CRS a `.prj` WKT names: its EPSG code when pyproj identifies one, else its WKT. A text that does
     not start with a WKT keyword is refused before pyproj reads it."""
+    from pyproj import CRS
+    from pyproj.exceptions import CRSError  # deferred: pyproj is slow to import at start-up
+
     size = prj.stat().st_size
     if size > MAX_PRJ_BYTES:
         raise _Refusal(
@@ -552,6 +552,8 @@ def _read(shp: Path, encoding: str, declared: str | None, messages: list[str], t
 
 
 def _parse_document(shp: Path, token: CancelToken | None = None) -> _Parsed:
+    from coypu_io_gis.jobs import default_token  # deferred (ADR 0012)
+
     name = shp.name
     token = default_token(name) if token is None else token
     if _sibling(shp, ".dbf") is None:
@@ -617,6 +619,8 @@ class ShapefileReader:
         return tuple(companion for companion in found if companion is not None)
 
     def inspect(self, path: Path) -> InspectReport:
+        from coypu_io_gis.jobs import default_token  # deferred (ADR 0012)
+
         token = default_token(Path(path).name)
         parsed = _parse_file(Path(path), token)
         warnings_out = tuple(parsed.messages)
@@ -636,6 +640,8 @@ class ShapefileReader:
     def read(
         self, path: Path, settings: ImportSettings, transform: CrsTransform, clip_polygon: object | None
     ) -> Iterable[ImportedObject]:
+        from coypu_io_gis.jobs import default_token  # deferred (ADR 0012)
+
         token = default_token(Path(path).name)
         parsed = _parse_file(Path(path), token)
         for message in parsed.messages:

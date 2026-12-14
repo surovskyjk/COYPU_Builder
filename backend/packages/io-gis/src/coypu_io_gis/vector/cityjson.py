@@ -29,7 +29,6 @@ from typing import TYPE_CHECKING, Any
 import msgspec
 import numpy as np
 
-from coypu_io_gis import jobs
 from coypu_io_gis.vector.features import RawFeature, open_ring, raw_from_shapely, shapely, usable_polygons
 from coypu_io_gis.vector.packed import (
     ParsedFile,
@@ -398,6 +397,8 @@ def parse_file(path: Path, *, token: CancelToken | None = None) -> ParsedFile:
 
     A module-level function, so a large file is parsed in a child process (`coypu_io_gis/jobs.py`). It checks
     `token` between buildings (T-163)."""
+    from coypu_io_gis import jobs  # deferred (ADR 0012)
+
     path = Path(path)
     name = path.name
     token = jobs.default_token(name) if token is None else token

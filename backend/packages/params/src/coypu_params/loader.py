@@ -22,31 +22,21 @@ as text, so `dump` writes them back exactly; the body is written with the indent
 from __future__ import annotations
 
 import copy
+import functools
 import io
 import math
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import Any, Final, TypeVar
-
-from ruamel.yaml import YAML
-from ruamel.yaml.comments import CommentedMap, CommentedSeq
-from ruamel.yaml.error import MarkedYAMLError, YAMLError
-from ruamel.yaml.events import (
-    AliasEvent,
-    CollectionEndEvent,
-    CollectionStartEvent,
-    DocumentStartEvent,
-    MappingStartEvent,
-    ScalarEvent,
-)
-from ruamel.yaml.nodes import ScalarNode
-from ruamel.yaml.resolver import VersionedResolver
-from ruamel.yaml.scalarbool import ScalarBoolean
-from ruamel.yaml.scalarstring import DoubleQuotedScalarString
-from ruamel.yaml.tag import Tag
+from typing import TYPE_CHECKING, Any, Final, TypeVar
 
 from coypu_params.errors import DefinitionError
+
+if TYPE_CHECKING:
+    from ruamel.yaml import YAML
+    from ruamel.yaml.comments import CommentedMap
+    from ruamel.yaml.error import YAMLError
+    from ruamel.yaml.events import ScalarEvent
 
 MAX_BYTES: Final = 1024 * 1024
 MAX_LINES: Final = 25_000
@@ -176,6 +166,8 @@ class Definition:
         as
         the same value; otherwise the document is left unchanged and a `DefinitionError` is raised.
         """
+        from ruamel.yaml.comments import CommentedMap, CommentedSeq  # deferred (ADR 0012)
+
         segments = self._segments(path)
         if segments == (SCHEMA_KEY,):
             raise self._error(segments, "the 'schema' key is set by the file, not by a form")
@@ -221,6 +213,8 @@ class Definition:
         return int(segment)
 
     def _child(self, parent: Any, segment: str, segments: Sequence[str]) -> Any:
+        from ruamel.yaml.comments import CommentedMap, CommentedSeq  # deferred (ADR 0012)
+
         if isinstance(parent, CommentedMap):
             if segment not in parent:
                 raise self._error(segments, f"no key {_quoted(segment)} here; add it in the form or the file")
@@ -231,6 +225,8 @@ class Definition:
 
 
 def _read(document: Any, segments: Sequence[str]) -> Any:
+    from ruamel.yaml.comments import CommentedMap  # deferred (ADR 0012)
+
     node: Any = document
     for segment in segments:
         node = node[segment] if isinstance(node, CommentedMap) else node[int(segment)]
@@ -238,6 +234,8 @@ def _read(document: Any, segments: Sequence[str]) -> Any:
 
 
 def _storable(value: Any, fail: Callable[[str], DefinitionError]) -> Any:
+    from ruamel.yaml.scalarstring import DoubleQuotedScalarString  # deferred (ADR 0012)
+
     if value is None or isinstance(value, bool):
         return value
     if isinstance(value, int):
@@ -308,19 +306,31 @@ def _plain_refusal(value: str, *, is_key: bool) -> str | None:
     return None
 
 
-class _CoreResolver(VersionedResolver):
-    """Types unquoted scalars by the YAML 1.2 core schema, and every other scalar as a string."""
+@functools.cache
+def _core_resolver() -> type:
+    """The resolver of the reader and the writer, built on first use (ADR 0012).
 
-    def resolve(self, kind: Any, value: Any, implicit: Any) -> Any:
-        if kind is ScalarNode and implicit[0]:
-            return Tag(suffix=_CORE_TAGS[_plain_core(value)])
-        return super().resolve(kind, value, implicit)
+    It types unquoted scalars by the YAML 1.2 core schema, and every other scalar as a string.
+    """
+    from ruamel.yaml.nodes import ScalarNode
+    from ruamel.yaml.resolver import VersionedResolver
+    from ruamel.yaml.tag import Tag
+
+    class CoreResolver(VersionedResolver):
+        def resolve(self, kind: Any, value: Any, implicit: Any) -> Any:
+            if kind is ScalarNode and implicit[0]:
+                return Tag(suffix=_CORE_TAGS[_plain_core(value)])
+            return super().resolve(kind, value, implicit)
+
+    return CoreResolver
 
 
 def _writer(layout: tuple[int, int, int]) -> YAML:
+    from ruamel.yaml import YAML
+
     mapping, sequence, offset = layout
     yaml = YAML(typ="rt")
-    yaml.Resolver = _CoreResolver
+    yaml.Resolver = _core_resolver()
     yaml.preserve_quotes = True
     yaml.indent(mapping=mapping, sequence=sequence, offset=offset)
     yaml.width = _LINE_WIDTH
@@ -337,6 +347,15 @@ class _EventScan:
         self._frames: list[list[bool]] = []
 
     def feed(self, event: Any) -> None:
+        from ruamel.yaml.events import (  # deferred (ADR 0012)
+            AliasEvent,
+            CollectionEndEvent,
+            CollectionStartEvent,
+            DocumentStartEvent,
+            MappingStartEvent,
+            ScalarEvent,
+        )
+
         mark = event.start_mark
         if isinstance(event, DocumentStartEvent):
             self._documents += 1
@@ -424,6 +443,8 @@ def _prescan(text: str, source: str) -> None:
 
 
 def _from_yaml_error(source: str, text: str, error: YAMLError) -> DefinitionError:
+    from ruamel.yaml.error import MarkedYAMLError  # deferred (ADR 0012)
+
     if isinstance(error, MarkedYAMLError):
         mark = getattr(error, "problem_mark", None) or getattr(error, "context_mark", None)
         message = _message(str(error.problem or error.context or "the YAML is not valid"))
@@ -441,6 +462,8 @@ def _from_yaml_error(source: str, text: str, error: YAMLError) -> DefinitionErro
 
 def _guarded[R](source: str, text: str, action: Callable[[], R]) -> R:
     """Run a parser or writer step; every failure it raises becomes a `DefinitionError`."""
+    from ruamel.yaml.error import YAMLError  # deferred (ADR 0012)
+
     try:
         return action()
     except DefinitionError:
@@ -453,6 +476,8 @@ def _guarded[R](source: str, text: str, action: Callable[[], R]) -> R:
 
 def _scan_events(text: str, source: str) -> None:
     """Refuse every banned construct and structural cap from the parser's events, before a value is built."""
+    from ruamel.yaml import YAML  # deferred (ADR 0012)
+
     scan = _EventScan(source)
 
     def run() -> None:
@@ -463,8 +488,10 @@ def _scan_events(text: str, source: str) -> None:
 
 
 def _construct(text: str, source: str) -> CommentedMap:
+    from ruamel.yaml import YAML  # deferred (ADR 0012)
+
     loader = YAML(typ="rt")
-    loader.Resolver = _CoreResolver
+    loader.Resolver = _core_resolver()
     loader.preserve_quotes = True
     loader.allow_duplicate_keys = False
     return _guarded(source, text, lambda: loader.load(text))
@@ -477,6 +504,8 @@ def _pair(found: Any) -> tuple[int, int] | None:
 
 
 def _header(document: Any, source: str) -> SchemaId:
+    from ruamel.yaml.comments import CommentedMap  # deferred (ADR 0012)
+
     if not isinstance(document, CommentedMap) or len(document) == 0:
         raise DefinitionError(source, 1, 1, "a definition is a mapping whose first key is 'schema'")
     first = next(iter(document))
@@ -532,6 +561,8 @@ def _framing(text: str, source: str) -> tuple[str, str]:
 def _detect_layout(document: CommentedMap) -> tuple[int, int, int]:
     """The mapping indent, the sequence indent and the sequence offset, read from the first nested mapping and
     the first sequence under a key. The defaults are 2, 4 and 2."""
+    from ruamel.yaml.comments import CommentedMap, CommentedSeq  # deferred (ADR 0012)
+
     mapping: int | None = None
     sequence: int | None = None
     offset: int | None = None
@@ -561,6 +592,9 @@ def _detect_layout(document: CommentedMap) -> tuple[int, int, int]:
 
 
 def _plain(node: Any) -> Any:
+    from ruamel.yaml.comments import CommentedMap, CommentedSeq  # deferred (ADR 0012)
+    from ruamel.yaml.scalarbool import ScalarBoolean
+
     if isinstance(node, CommentedMap):
         return {str(key): _plain(value) for key, value in node.items()}
     if isinstance(node, CommentedSeq):
@@ -620,6 +654,8 @@ def dump(definition: Definition) -> str:
 def locate(document: Any, path: Sequence[str | int], *, at_key: bool = False) -> tuple[int, int]:
     """The 1-based line and column of the node at `path`. When the path does not exist, the deepest node that
     does. With `at_key`, the last segment's key is the position, rather than its value."""
+    from ruamel.yaml.comments import CommentedMap, CommentedSeq  # deferred (ADR 0012)
+
     line, column = 1, 1
     if isinstance(document, CommentedMap | CommentedSeq) and document.lc.line is not None:
         line, column = document.lc.line + 1, document.lc.col + 1

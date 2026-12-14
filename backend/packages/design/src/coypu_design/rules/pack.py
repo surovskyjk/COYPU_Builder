@@ -44,12 +44,13 @@ from coypu_design.rules.schema import (
 from coypu_params.errors import DefinitionError, ExpressionError, UnitError
 from coypu_params.expr import Expr, Lookup, Number, Unary, compile_expr
 from coypu_params.loader import Definition, load, locate
+from coypu_params.schema import LazySchema
 from coypu_params.units import LENGTH, TIME, Dimension, Quantity, quantity, to_unit
 
 LIMITS_TABLE: Final = "limits"
 SPEED_NAME: Final = "V"
 VELOCITY: Final = LENGTH.over(TIME)
-_REGISTRY: Final = registry()
+_REGISTRY: Final = LazySchema(registry)
 _DESCRIBED: Final[Mapping[Dimension, str]] = {LENGTH: "a length", VELOCITY: "a speed"}
 _GAUGE_NAME: Final = re.compile(GAUGE_NAME_PATTERN)
 _PROBE_RADIUS_M: Final = 1000.0

@@ -23,7 +23,6 @@ import math
 from dataclasses import dataclass, field
 
 import numpy as np
-from scipy.special import hyp2f1
 
 from coypu_kernel.geometry._common import s_array
 
@@ -42,6 +41,8 @@ tolerance of 1e-15, which would run every call to the step limit."""
 
 def _arc_unit(t: np.ndarray, q: float) -> np.ndarray:
     """∫₀ᵗ √(1 + q²τ⁴) dτ = t·₂F₁(−½, ¼; 5/4; −q²t⁴) for each t, in chunks of `_CHUNK` values."""
+    from scipy.special import hyp2f1  # deferred, as in clothoid.py
+
     t = np.asarray(t, dtype=np.float64)
     out = np.empty_like(t)
     for lo in range(0, t.size, _CHUNK):
@@ -52,6 +53,8 @@ def _arc_unit(t: np.ndarray, q: float) -> np.ndarray:
 
 def _arc_unit_dq(q: float) -> float:
     """∂/∂q of ∫₀¹ √(1 + q²τ⁴) dτ = (q/5)·₂F₁(½, 5/4; 9/4; −q²)."""
+    from scipy.special import hyp2f1  # deferred, as in clothoid.py
+
     return q / 5.0 * float(hyp2f1(0.5, 1.25, 2.25, -(q * q)))
 
 

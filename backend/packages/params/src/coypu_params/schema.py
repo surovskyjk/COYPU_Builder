@@ -12,17 +12,18 @@ from __future__ import annotations
 
 import copy
 import re
+import threading
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final
-
-from jsonschema import Draft202012Validator
-from jsonschema.exceptions import SchemaError, ValidationError, best_match
 
 from coypu_params.errors import DefinitionError
 from coypu_params.loader import MESSAGE_LIMIT, QUOTE_LIMIT, SCHEMA_KEY, SchemaId, locate
 
 if TYPE_CHECKING:
+    from jsonschema import Draft202012Validator
+    from jsonschema.exceptions import ValidationError
+
     from coypu_params.loader import Definition
 
 MigrateFrom = Callable[[dict[str, Any]], Mapping[str, Any]]
@@ -72,6 +73,9 @@ class Schema:
         versions = self._kinds.get(kind, {})
         if major in versions:
             raise ValueError(f"coypu/{kind}/{major} is already registered")
+        from jsonschema import Draft202012Validator  # deferred: about half a second at start-up (ADR 0012)
+        from jsonschema.exceptions import SchemaError
+
         try:
             Draft202012Validator.check_schema(json_schema)
         except SchemaError as error:
@@ -147,6 +151,8 @@ class Schema:
     def _schema_error(
         self, definition: Definition, errors: list[ValidationError], context: str
     ) -> DefinitionError:
+        from jsonschema.exceptions import best_match  # deferred with the rest of jsonschema (ADR 0012)
+
         worst = best_match(errors)
         if worst is None:
             return self._error(definition, (), "the data is not valid")
@@ -177,3 +183,26 @@ class Schema:
     def _error(self, definition: Definition, path: Sequence[str | int], message: str) -> DefinitionError:
         line, column = locate(definition.document, path)
         return DefinitionError(definition.source, line, column, _cut(message, MESSAGE_LIMIT))
+
+
+class LazySchema:
+    """A registry built on its first use (ADR 0012), so a module-level registry costs nothing at import.
+
+    `build` registers the kinds. Their JSON Schemas are checked and compiled when a definition is first
+    validated.
+    """
+
+    def __init__(self, build: Callable[[], Schema]) -> None:
+        self._build = build
+        self._lock = threading.Lock()
+        self._built: Schema | None = None
+
+    def validate(self, definition: Definition) -> dict[str, Any]:
+        """Check a definition as `Schema.validate` does."""
+        return self._schema().validate(definition)
+
+    def _schema(self) -> Schema:
+        with self._lock:
+            if self._built is None:
+                self._built = self._build()
+            return self._built

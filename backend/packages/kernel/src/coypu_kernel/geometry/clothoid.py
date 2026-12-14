@@ -11,7 +11,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.special import fresnel
 
 from coypu_kernel.geometry._common import CURVATURE_EPS, s_array
 from coypu_kernel.geometry.arc import CircularArc
@@ -64,6 +63,8 @@ class Clothoid:
         sigma = 1.0 if dk > 0 else -1.0
         a2 = 1.0 / abs(dk)
         a = np.sqrt(np.pi * a2)
+        from scipy.special import fresnel  # deferred: scipy costs about 2 s at start-up (ADR 0012)
+
         s_fr, c_fr = fresnel(u / a)
         return a * c_fr, sigma * a * s_fr, sigma * u * u / (2.0 * a2)
 

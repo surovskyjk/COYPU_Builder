@@ -26,7 +26,6 @@ from uuid import uuid4
 
 import msgspec
 import numpy as np
-from pyproj.exceptions import ProjError
 
 from coypu_design.alignment import parallel
 from coypu_design.earthworks import (
@@ -84,7 +83,6 @@ from coypu_io_coypu.geometry import (
 from coypu_io_coypu.kinematics_csv import read_kinematics_csv, read_stops_csv
 from coypu_io_coypu.vehicles import dynamics_from_coypu, merge_dynamics
 from coypu_io_gis import crs_search
-from coypu_io_gis import jobs as parse_jobs
 from coypu_io_gis.catalogue import INSTALLED
 from coypu_io_gis.envelope import (
     EnvelopeOptions,
@@ -1697,6 +1695,8 @@ def _open_blocking(
     after each source: a source the cancel cut short would open unavailable, so the open stops instead. The
     job's token goes into each source too (T-181), so a cancel is also seen between its files and products."""
     report_progress("reading", 0)
+    from coypu_io_gis import jobs as parse_jobs  # deferred: numpy costs about a second at start-up (ADR 0012)
+
     token = parse_jobs.current_token()
     working = WorkingCopy.from_file(path, store.root)
     document = coypub.read_document(working.path, store, readers=INSTALLED, name=path.name)
@@ -2314,6 +2314,8 @@ def _read_landxml_file(path: Path) -> tuple[list[LandXmlAlignment], bytes]:
     """Blocking: the alignments of a LandXML file, read under the parse token of the job it runs for, so a
     cancel of the job stops the read (T-163 Part B), and the file's bytes, which `kinematics.compute` reads as
     COYPU would (T-170 B2)."""
+    from coypu_io_gis import jobs as parse_jobs  # deferred: numpy costs about a second at start-up (ADR 0012)
+
     token = parse_jobs.default_token(path.name)
     data = path.read_bytes()
     return read_landxml(data, token=token), data
@@ -2361,6 +2363,8 @@ def _read_coypu_bundle_with_sources(path: Path):
     xml_texts = [text for name, text in coypu_project.raw_assets.items() if name.endswith(".xml")]
     if not xml_texts:
         raise ProtocolError(ErrorCode.EMPTY, "archive carries no embedded assets/*.xml LandXML")
+    from coypu_io_gis import jobs as parse_jobs  # deferred: numpy costs about a second at start-up (ADR 0012)
+
     raws = [
         raw
         for text in xml_texts
@@ -2731,6 +2735,8 @@ def _provider_query(query: dict[str, Any] | None) -> dict[str, Any]:
 def _provider_error(exc: Exception) -> ProtocolError:
     """The error code for what a provider inspect or import raised: the same mapping as for files, plus the
     corridor-clip cases."""
+    from pyproj.exceptions import ProjError  # deferred: pyproj is slow to import at start-up
+
     if isinstance(exc, ProtocolError):
         return exc
     if isinstance(exc, CrsRequired):
@@ -2795,6 +2801,8 @@ def _refuse_unholdable(paths: Sequence[Path | str], reader_suffixes: Sequence[st
 
 
 async def handle_import_inspect(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    from pyproj.exceptions import ProjError  # deferred: pyproj is slow to import at start-up
+
     _require_hello(session)
     req = _convert(params, ImportInspectParams)
     _check_source_choice(req.path, req.paths, req.provider, req.query)
@@ -2862,6 +2870,8 @@ def _run_provider_with_coverage(
 
 
 async def handle_import_run(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    from pyproj.exceptions import ProjError  # deferred: pyproj is slow to import at start-up
+
     project = _require_project(session)
     req = _convert(params, ImportRunParams)
     for field, sent in (("name", req.name), ("attribution", req.attribution), ("licence", req.licence)):
@@ -5236,6 +5246,8 @@ def _checked_output_path(raw: str) -> Path:
 
 
 async def handle_alignment_envelope(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    from pyproj.exceptions import ProjError  # deferred: pyproj is slow to import at start-up
+
     project = _require_project(session)
     req = _convert(params, AlignmentEnvelopeParams)
     if project.crs is None:

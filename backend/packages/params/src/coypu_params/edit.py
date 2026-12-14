@@ -22,11 +22,6 @@ import math
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
-from ruamel.yaml.comments import CommentedMap, CommentedSeq
-from ruamel.yaml.scalarbool import ScalarBoolean
-from ruamel.yaml.scalarfloat import ScalarFloat
-from ruamel.yaml.scalarint import ScalarInt
-
 from coypu_params.loader import Definition
 
 DEFAULT_LAYOUT = (2, 4, 2)
@@ -34,6 +29,8 @@ DEFAULT_LAYOUT = (2, 4, 2)
 
 def mapping(pairs: Mapping[str, Any] | Iterable[tuple[str, Any]] = ()) -> dict[str, Any]:
     """A new mapping for a document, written in block style. Nested plain dicts become mappings too."""
+    from ruamel.yaml.comments import CommentedMap  # deferred (ADR 0012)
+
     out = CommentedMap()
     items = pairs.items() if isinstance(pairs, Mapping) else pairs
     for key, value in items:
@@ -46,6 +43,8 @@ def mapping(pairs: Mapping[str, Any] | Iterable[tuple[str, Any]] = ()) -> dict[s
 
 def sequence(items: Iterable[Any] = ()) -> list[Any]:
     """A new list for a document, written in block style."""
+    from ruamel.yaml.comments import CommentedSeq  # deferred (ADR 0012)
+
     out = CommentedSeq(items)
     out.fa.set_block_style()
     return out
@@ -61,12 +60,16 @@ def is_sequence(node: Any) -> bool:
 
 def is_flow(node: Any) -> bool:
     """Whether a document's mapping or list is written in flow style (`{a: 1}`, `[1, 2]`)."""
+    from ruamel.yaml.comments import CommentedMap, CommentedSeq  # deferred (ADR 0012)
+
     return isinstance(node, CommentedMap | CommentedSeq) and bool(node.fa.flow_style())
 
 
 def insert_key(target: dict[str, Any], key: str, value: Any, order: Sequence[str]) -> None:
     """Add `key` to `target` after the last key that comes before it in `order` (at the start when none
     does), or set it where it is when `target` has it already. Keys not in `order` are not moved."""
+    from ruamel.yaml.comments import CommentedMap  # deferred (ADR 0012)
+
     if key in target:
         target[key] = value
         return
@@ -88,6 +91,8 @@ def insert_key(target: dict[str, Any], key: str, value: Any, order: Sequence[str
 def reorder(target: dict[str, Any], order: Sequence[str]) -> None:
     """Put the keys of `target` in `order`; keys `order` does not name follow, in their own order. Each key
     keeps its comments."""
+    from ruamel.yaml.comments import CommentedMap  # deferred (ADR 0012)
+
     rank = {name: index for index, name in enumerate(order)}
     keys = sorted(target, key=lambda name: (rank.get(name, len(order)), list(target).index(name)))
     for key in keys:
@@ -99,6 +104,8 @@ def reorder(target: dict[str, Any], order: Sequence[str]) -> None:
 
 def block_style(node: Any) -> None:
     """Write `node` and every collection in it in block style. An empty collection stays `{}` or `[]`."""
+    from ruamel.yaml.comments import CommentedMap, CommentedSeq  # deferred (ADR 0012)
+
     if isinstance(node, CommentedMap | CommentedSeq):
         if len(node) > 0:
             node.fa.set_block_style()
@@ -111,6 +118,10 @@ def block_style(node: Any) -> None:
 
 
 def _shortest(value: Any) -> Any:
+    from ruamel.yaml.scalarbool import ScalarBoolean  # deferred (ADR 0012)
+    from ruamel.yaml.scalarfloat import ScalarFloat
+    from ruamel.yaml.scalarint import ScalarInt
+
     if isinstance(value, bool | ScalarBoolean):
         return value
     if isinstance(value, ScalarInt) or (isinstance(value, int) and type(value) is not int):
@@ -155,6 +166,8 @@ def block_layout(document: Any) -> tuple[int, int, int]:
     """The mapping indent, the sequence indent and the sequence offset of a document's block collections, read
     from the first nested block mapping and the first block list under a key. A flow collection says nothing
     about them. The defaults are 2, 4 and 2."""
+    from ruamel.yaml.comments import CommentedMap, CommentedSeq  # deferred (ADR 0012)
+
     found: dict[str, int] = {}
     queue: list[Any] = [document]
     for node in queue:
@@ -232,6 +245,8 @@ def remove_item(definition: Definition, text: str, path: Sequence[str], index: i
     above the item (up to a blank line) to its last line. The comment and blank lines that end it stay, as
     they stand before the next item or key. None when the list is in flow style, the item shares a line with
     another node, or the path names no such item."""
+    from ruamel.yaml.comments import CommentedSeq  # deferred (ADR 0012)
+
     node: Any = definition.document
     parent: Any = None
     for segment in path:

@@ -27,7 +27,6 @@ from coypu_design.placement.item import ANCHORINGS, HEIGHT_REFS, ITEM_KINDS, MOD
 from coypu_document.definitions import DefinitionRecord, record_of
 from coypu_document.placement_rows import MODEL_KIND, canonical
 from coypu_document.working_copy import WorkingCopy
-from coypu_io_gis import jobs
 from coypu_io_gis.sources.registry import ReaderFailure
 from coypu_io_model import errors as model_errors
 from coypu_io_model import ifc_elements, mesh_blob
@@ -118,6 +117,8 @@ def parse_in_worker(path: Path, req: wire.ModelImportParams) -> bytes:
     the reader keeps its key; a child that fails or ends without a result is `model.worker_failed`."""
     args = (str(path), req.up_axis, req.unit, req.ifc_guid, tuple(req.ifc_classes))
     try:
+        from coypu_io_gis import jobs  # deferred: numpy costs about a second at start-up (ADR 0012)
+
         result = jobs.run_job(MODEL_IMPORT_TARGET, args, PARSE_DEADLINE_S, path.name)
     except ReaderFailure as exc:
         raise ProtocolError(

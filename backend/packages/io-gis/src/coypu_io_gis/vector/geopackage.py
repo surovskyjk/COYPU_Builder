@@ -23,11 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, NoReturn
 
-from pyproj import CRS
-from pyproj.exceptions import CRSError
-
 from coypu_document.coypub import configure_reader
-from coypu_io_gis.jobs import check_deadline, default_token
 from coypu_io_gis.sources.registry import (
     CrsTransform,
     ImportedObject,
@@ -107,6 +103,8 @@ class _Db:
         return list(self._connection.execute(sql, params).fetchall())
 
     def stream(self, sql: str, params: tuple[Any, ...] = ()) -> Iterator[tuple[Any, ...]]:
+        from coypu_io_gis.jobs import check_deadline  # deferred (ADR 0012)
+
         self._guard.arm()
         cursor = self._connection.execute(sql, params)
         while True:
@@ -168,6 +166,8 @@ def _open(path: Path, token: CancelToken | None = None) -> Iterator[_Db]:
     """A read-only connection to the file, with the deadline, the cell limit and the reader's settings.
     The read takes `token` (T-163), by default `PARSE_DEADLINE_S` from the call. A SQLite failure is a
     `ValueError` that names the file; a deadline that expires says so, and a cancel raises `Cancelled`."""
+    from coypu_io_gis.jobs import check_deadline, default_token  # deferred (ADR 0012)
+
     name = Path(path).name
     token = default_token(name) if token is None else token
     check_deadline(token)  # the start: refused before SQLite runs
@@ -231,6 +231,9 @@ def _layers(db: _Db, tables: set[str]) -> list[_Layer]:
 
 
 def _declared_crs(db: _Db, layer: _Layer, messages: list[str], tables: set[str]) -> str | None:
+    from pyproj import CRS
+    from pyproj.exceptions import CRSError  # deferred: pyproj is slow to import at start-up
+
     if layer.srs_id is None or "gpkg_spatial_ref_sys" not in tables:
         return None
     rows = db.all(

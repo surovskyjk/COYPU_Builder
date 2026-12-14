@@ -44,7 +44,7 @@ from coypu_design.placement.pose import IDENTITY, Transform, as_matrix, as_tuple
 from coypu_params import DefinitionError, ExpressionError, UnitError, compile_expr
 from coypu_params.expr import Expr
 from coypu_params.loader import Definition
-from coypu_params.schema import Schema
+from coypu_params.schema import LazySchema, Schema
 from coypu_params.units import DIMENSIONLESS, Quantity
 
 KIND: Final = "assembly"
@@ -104,7 +104,7 @@ def _registry() -> Schema:
     return schema
 
 
-_REGISTRY: Final = _registry()
+_REGISTRY: Final = LazySchema(_registry)
 
 
 @dataclass(frozen=True)

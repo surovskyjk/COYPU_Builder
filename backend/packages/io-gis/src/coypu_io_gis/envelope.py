@@ -22,7 +22,6 @@ from typing import Any, Literal
 from uuid import uuid4
 
 import numpy as np
-from pyproj.exceptions import ProjError
 
 from coypu_design.corridor import plan_centreline
 from coypu_kernel import __version__
@@ -57,6 +56,8 @@ def require(module: str) -> Any:
 def validate_output_crs(epsg: int) -> ProjectCRS:
     """The output CRS must be a horizontal 2D CRS: projected or geographic, never vertical, geocentric,
     compound or engineering. Raises `ValueError` otherwise."""
+    from pyproj.exceptions import ProjError  # deferred: pyproj is slow to import at start-up
+
     try:
         crs = ProjectCRS(epsg)
     except ProjError as exc:
@@ -204,6 +205,8 @@ def write_envelope(
         require("shapefile")
         prj_wkt = _esri_wkt(target)
 
+    from pyproj.exceptions import ProjError  # deferred, as in validate_output_crs
+
     try:
         area_m2 = float(geometry.area)
         projected = _reproject(geometry, project_crs, target, densify_m, shapely)
@@ -249,6 +252,7 @@ def write_envelope(
 
 def _esri_wkt(target: ProjectCRS) -> str:
     from pyproj.enums import WktVersion
+    from pyproj.exceptions import ProjError
 
     try:
         return target.crs.to_wkt(WktVersion.WKT1_ESRI)

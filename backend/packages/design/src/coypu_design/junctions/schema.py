@@ -15,7 +15,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, Final
 
-from coypu_params.schema import Schema
+from coypu_params.schema import LazySchema, Schema
 
 KIND: Final = "junction"
 MAJOR: Final = 1
@@ -111,4 +111,4 @@ def registry() -> Schema:
     return schema
 
 
-REGISTRY: Final = registry()
+REGISTRY: Final = LazySchema(registry)

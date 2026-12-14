@@ -183,6 +183,7 @@ def _load_plugins() -> None:
 
 async def _serve(port: int, parent_pid: int | None = None, deadline: ShutdownDeadline | None = None) -> None:
     from coypu_protocol.discovery import DiscoveryRecord, live_records, remove_record, write_record
+    from coypu_server import warm_up
     from coypu_server.app import serve as ws_serve
     from coypu_server.app import shutdown_store_work
 
@@ -238,6 +239,7 @@ async def _serve(port: int, parent_pid: int | None = None, deadline: ShutdownDea
             record_path = ""
             discovery_failed(exc)
         print(_startup_line(bound_port, pid, token, record_path), flush=True)
+        warm_up.start()  # after READY: deferred imports load behind the first requests (T-201)
         if parent_pid is not None:
             from coypu_server.watchdog import watch_parent
 

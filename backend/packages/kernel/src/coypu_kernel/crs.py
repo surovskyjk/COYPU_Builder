@@ -15,9 +15,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from functools import lru_cache
+from typing import TYPE_CHECKING
 
 import numpy as np
-from pyproj import CRS, Transformer
+
+if TYPE_CHECKING:
+    from pyproj import CRS, Transformer
 
 # S-JTSK / Křovák family. 2065 and 5513 use south/west-positive axes (the "engineering" Křovák X, Y);
 # 5514 and 8353 are the east/north (negative-valued) variants. LandXML files in Czech practice carry the
@@ -43,6 +46,8 @@ class BasePoint:
 
 @lru_cache(maxsize=64)
 def _transformer(source: str, target: str) -> Transformer:
+    from pyproj import CRS, Transformer  # deferred: pyproj costs about 0.6 s at start-up (ADR 0012)
+
     return Transformer.from_crs(CRS.from_user_input(source), CRS.from_user_input(target), always_xy=True)
 
 
@@ -52,6 +57,8 @@ class ProjectCRS:
     __slots__ = ("crs",)
 
     def __init__(self, definition: str | int | CRS):
+        from pyproj import CRS  # deferred, as in _transformer
+
         self.crs = definition if isinstance(definition, CRS) else CRS.from_user_input(definition)
 
     @property

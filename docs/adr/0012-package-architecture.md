@@ -53,7 +53,9 @@ should be shareable with the other COYPU tools (I1). Mods are out of the MVP (D3
      never a name prefix.
 2. **A package may import only what its `pyproject.toml` declares.** `tools/check_deps.py` (standard library,
    `ast`) checks every import in every package against its declared workspace dependencies and the layer order
-   above. CI fails on a violation. The `pyproject` files are the one place the rules live.
+   above. CI fails on a violation. The `pyproject` files are the one place the rules live. The server's
+   start-up path imports only what READY needs; a module that one feature needs is imported on first use, and
+   `backend/tests/test_startup_imports.py` guards the list (T-201).
 3. **The client becomes feature addons.**
    - Each lives in `client/addons/coypu_<feature>/`:
      - `core`: autoloads, IPC, origin, translation, and the domain mirror;

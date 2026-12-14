@@ -18,6 +18,7 @@ import ezdxf
 import numpy as np
 import pytest
 
+from coypu_io_gis import jobs
 from coypu_io_gis.sources import registry
 from coypu_io_gis.sources.runner import run_import
 from coypu_io_gis.vector import dxf as dxf_module
@@ -288,7 +289,7 @@ def test_a_cancel_during_the_walk_is_honoured_within_a_second(monkeypatch, tmp_p
     path = tmp_path / "many.dxf"
     _write_lines(path, 60_000)
     token = CancelToken(None, "many.dxf")
-    monkeypatch.setattr(dxf_module, "default_token", lambda name: token)
+    monkeypatch.setattr(jobs, "default_token", lambda name: token)
     cancelled_at: list[float] = []
     original = dxf_module.Walker.run
 
@@ -312,7 +313,7 @@ def test_a_cancel_while_ezdxf_loads_the_drawing_is_honoured_within_a_second(monk
     """T-163 Part B: ezdxf reads a drawing in one call, so the reader waits for it on its token; a cancel ends
     the wait at once although the load itself runs on."""
     token = CancelToken(None, "basic.dxf")
-    monkeypatch.setattr(dxf_module, "default_token", lambda name: token)
+    monkeypatch.setattr(jobs, "default_token", lambda name: token)
     release = threading.Event()
     original = dxf_module._recover
 

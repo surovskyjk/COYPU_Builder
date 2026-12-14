@@ -23,7 +23,7 @@ from coypu_design.placement.item import NAME_PATTERN, SHA256_PATTERN
 from coypu_design.rules.schema import LIMITS
 from coypu_params import DefinitionError, ExpressionError, UnitError, compile_expr, load
 from coypu_params.loader import MAX_BYTES, Definition, locate
-from coypu_params.schema import Schema
+from coypu_params.schema import LazySchema, Schema
 from coypu_params.units import LENGTH, Dimension
 
 SCHEMA_KIND: Final = "layout"
@@ -186,7 +186,7 @@ def _registry() -> Schema:
     return schema
 
 
-_REGISTRY: Final = _registry()
+_REGISTRY: Final = LazySchema(_registry)
 
 
 @dataclass(frozen=True)

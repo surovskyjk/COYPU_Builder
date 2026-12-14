@@ -45,7 +45,6 @@ from xml.etree.ElementTree import ParseError
 import numpy as np
 
 from coypu_io_gis.envelope import GisExtraMissing
-from coypu_io_gis.jobs import check_deadline, default_token
 from coypu_io_gis.sources.registry import CrsTransform, ImportedObject, InspectReport, parsed_once
 from coypu_io_gis.sources.runner import import_kind, note
 from coypu_io_gis.vector.features import (
@@ -588,6 +587,8 @@ class _Stream:
         return np.array([self.nodes[ref] for ref in ring[:-1]], dtype=np.float64)
 
     def finish(self, token: CancelToken) -> _Parsed:
+        from coypu_io_gis.jobs import check_deadline  # deferred (ADR 0012)
+
         parsed = _Parsed(declared_crs=DECLARED_CRS)
         for index, item in enumerate(self.pending.values()):
             if index % _EVENTS_PER_DEADLINE_CHECK == 0:
@@ -619,6 +620,8 @@ def _parse_document(path: Path, kind: SourceKind | None, token: CancelToken | No
     `_EVENTS_PER_DEADLINE_CHECK` events and once per feature when the file is finished, so a crafted body
     inside
     the caps is refused on time. The default token is `PARSE_DEADLINE_S` from the call."""
+    from coypu_io_gis.jobs import check_deadline, default_token  # deferred (ADR 0012)
+
     name = path.name
     size = path.stat().st_size
     if size > MAX_OSM_BYTES:

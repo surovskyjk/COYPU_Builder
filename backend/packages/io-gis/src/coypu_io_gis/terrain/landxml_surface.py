@@ -18,11 +18,8 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from pyproj import CRS
-from pyproj.exceptions import CRSError
 
 from coypu_io_gis.envelope import GisExtraMissing
-from coypu_io_gis.jobs import check_deadline, default_token
 from coypu_io_gis.sources.registry import CrsTransform, ImportedObject, InspectReport
 from coypu_io_gis.sources.runner import note, sha256_file
 from coypu_io_gis.terrain.archive import open_source, peek
@@ -108,6 +105,9 @@ def _declared_crs(attributes: dict[str, str]) -> tuple[str | None, str | None]:
         if not found:
             continue
         text = f"EPSG:{int(found.group())}"
+        from pyproj import CRS
+        from pyproj.exceptions import CRSError  # deferred: pyproj is slow to import at start-up
+
         try:
             CRS.from_user_input(text)
         except CRSError:
@@ -120,6 +120,8 @@ def _parse(path: Path, token: CancelToken) -> _Document:
     """The surfaces of a LandXML file, streamed. The token is checked every `_EVENTS_PER_DEADLINE_CHECK`
     parser
     events (T-163)."""
+    from coypu_io_gis.jobs import check_deadline  # deferred (ADR 0012)
+
     safe_et = _defused()
     document = _Document()
     stack: list[str] = []
@@ -261,6 +263,8 @@ class LandXmlSurfaceReader:
         return b"<landxml" in head[:_ROOT_HEAD].lower() and _SURFACE_TAG.search(head) is not None
 
     def inspect(self, path: Path) -> InspectReport:
+        from coypu_io_gis.jobs import default_token  # deferred (ADR 0012)
+
         token = default_token(Path(path).name)
         with open_source(path, MEMBER_SUFFIXES) as source:
             document = _parse(source.path, token)
@@ -313,6 +317,8 @@ class LandXmlSurfaceReader:
     def read(
         self, path: Path, settings: ImportSettings, transform: CrsTransform, clip_polygon: object | None
     ) -> Iterable[ImportedObject]:
+        from coypu_io_gis.jobs import check_deadline, default_token  # deferred (ADR 0012)
+
         token = default_token(Path(path).name)
         check_deadline(token)  # the start of the read: an expired deadline refuses before the file opens
         with open_source(path, MEMBER_SUFFIXES) as source:

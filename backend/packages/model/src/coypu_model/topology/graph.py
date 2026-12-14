@@ -6,10 +6,13 @@ so nothing here can drift from the entities it was built from.
 
 from __future__ import annotations
 
-import networkx as nx
+from typing import TYPE_CHECKING
 
 from coypu_kernel.ids import EntityId
 from coypu_model.network import JunctionKind, Link, Network
+
+if TYPE_CHECKING:
+    import networkx as nx
 
 _MIN_JUNCTION_DEGREE: dict[JunctionKind, int] = {
     JunctionKind.TURNOUT: 3,
@@ -23,6 +26,8 @@ def build_graph(network: Network) -> nx.MultiGraph:
     """Undirected multigraph: nodes keyed by EntityId, edges carrying their `Link` (and its length as
     `weight`) so that a node pair joined by more than one link — e.g. a passing loop — keeps both edges.
     """
+    import networkx as nx  # deferred: networkx costs about 2 s at start-up (ADR 0012)
+
     graph = nx.MultiGraph()
     for node in network.nodes:
         graph.add_node(node.id, node=node)
@@ -34,12 +39,16 @@ def build_graph(network: Network) -> nx.MultiGraph:
 
 
 def connected_components(network: Network) -> list[set[EntityId]]:
+    import networkx as nx  # deferred, as in build_graph
+
     graph = build_graph(network)
     return [set(component) for component in nx.connected_components(graph)]
 
 
 def shortest_path_links(network: Network, start: EntityId, end: EntityId) -> list[Link]:
     """The minimum-total-length chain of links from `start` to `end`, in traversal order."""
+    import networkx as nx  # deferred, as in build_graph
+
     graph = build_graph(network)
     node_path = nx.shortest_path(graph, start, end, weight="weight")
     links = []

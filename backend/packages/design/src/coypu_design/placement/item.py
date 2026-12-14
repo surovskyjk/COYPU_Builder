@@ -41,7 +41,7 @@ from coypu_kernel.modes import Mode
 from coypu_params import DefinitionError, ExpressionError, UnitError, compile_expr, load
 from coypu_params.expr import Expr
 from coypu_params.loader import MAX_BYTES, Definition, locate
-from coypu_params.schema import Schema
+from coypu_params.schema import LazySchema, Schema
 from coypu_params.units import DIMENSIONLESS, LENGTH, Dimension, Quantity
 
 KIND: Final = "item"
@@ -203,7 +203,7 @@ def _registry() -> Schema:
     return schema
 
 
-_REGISTRY: Final = _registry()
+_REGISTRY: Final = LazySchema(_registry)
 
 
 def text_hash(text: str) -> str:

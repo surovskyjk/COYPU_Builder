@@ -19,13 +19,10 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from importlib import import_module
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 import numpy as np
-from pyproj import CRS, Transformer
-from pyproj.exceptions import CRSError, ProjError
-from pyproj.transformer import TransformerGroup
 
 from coypu_document import cache as provider_cache
 from coypu_document import codec as document_codec
@@ -73,6 +70,9 @@ from coypu_model.sources import (
     change_report,
     reconcile,
 )
+
+if TYPE_CHECKING:
+    from pyproj import CRS, Transformer
 
 _NOTES: ContextVar[list[str] | None] = ContextVar("import_notes", default=None)
 _FETCH_NOTES: ContextVar[list[str] | None] = ContextVar("fetch_notes", default=None)
@@ -221,6 +221,8 @@ def fetch_note(message: str) -> None:
 
 
 def _call_reader[T](label: str, call: Callable[[], T]) -> T:
+    from pyproj.exceptions import ProjError  # deferred: pyproj is slow to import at start-up
+
     try:
         return call()
     except (ValueError, OSError, ProjError, GisExtraMissing, CrsRequired, Cancelled):
@@ -378,6 +380,9 @@ def _inspect(reader: SourceReader, path: Path) -> InspectReport:
 
 
 def _parse_crs(text: str, what: str) -> CRS:
+    from pyproj import CRS
+    from pyproj.exceptions import CRSError  # deferred, as in _call_reader
+
     try:
         return CRS.from_user_input(text)
     except CRSError as exc:
@@ -409,6 +414,9 @@ def _operation(
     operations compete, so the applied one is identified instead: the candidate in `TransformerGroup` that
     reproduces the result of `Transformer.from_crs` at `probe` (a point in the target CRS, normally where the
     project lies), or failing that at the centre of the target CRS's area of use."""
+    from pyproj import Transformer
+    from pyproj.transformer import TransformerGroup  # deferred, as in _call_reader
+
     chosen = Transformer.from_crs(source, target, always_xy=True)
     candidates = TransformerGroup(source, target, always_xy=True).transformers
     point = None
@@ -476,6 +484,9 @@ def resolve_transform(
             )
     if settings.vertical_crs is not None:
         _parse_crs(settings.vertical_crs, "vertical_crs")
+
+    from pyproj import CRS
+    from pyproj.exceptions import ProjError  # deferred, as in _call_reader
 
     twin = _KROVAK_EAST_NORTH.get(source.to_epsg() or 0)
     source_crs = ProjectCRS(CRS.from_epsg(twin) if twin is not None else source)

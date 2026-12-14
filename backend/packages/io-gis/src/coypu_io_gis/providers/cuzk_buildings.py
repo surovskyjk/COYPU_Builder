@@ -25,7 +25,6 @@ from pathlib import Path
 from typing import Any, cast
 
 from coypu_document import cache as provider_cache
-from coypu_io_gis import jobs
 from coypu_io_gis.providers import check_keys, clip_from_query, clip_in_crs, clip_to_query, fetch, tiling, wfs
 from coypu_io_gis.sources.registry import InspectReport
 from coypu_io_gis.sources.runner import fetch_note, provider_context
@@ -91,6 +90,7 @@ def _read(path: Path, label: str | None = None) -> tuple[int, ParsedFile]:
     answer that is not a feature collection, has a DTD, nests too deep, or has a vertex bomb; the CRS rule
     applies when the answer holds features. Returns the feature count, which the halving tests, and the parse,
     which the provider merges. A refusal for size or time names `label` (the box) and not the cache file."""
+    from coypu_io_gis import jobs  # deferred (ADR 0012)
     from coypu_io_gis.vector.inspire_bu import ANSWER_TARGET, MAX_INSPIRE_BYTES
 
     try:

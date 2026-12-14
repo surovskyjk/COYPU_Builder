@@ -14,7 +14,6 @@ import math
 from typing import Any
 
 import numpy as np
-from scipy.spatial import cKDTree
 
 from coypu_io_coypu.archive import CoypuProject, baseline_to_active_m
 from coypu_io_landxml.reader import LandXmlAlignment, RawCant, RawElement, to_alignment
@@ -223,6 +222,8 @@ def _sampled_axis(horizontal_point, station_start: float, station_end: float) ->
 def _distance_to_polyline_m(points: np.ndarray, polyline: np.ndarray) -> np.ndarray:
     """Distance from each point to the polyline: the nearest vertices are found with a k-d tree, and the
     distance is taken to the segments that touch them, so a point between two samples is not overstated."""
+    from scipy.spatial import cKDTree  # deferred: scipy costs about 2 s at start-up (ADR 0012)
+
     tree = cKDTree(polyline)
     _, nearest = tree.query(points, k=min(3, len(polyline)))
     nearest = np.atleast_2d(nearest).reshape(len(points), -1)

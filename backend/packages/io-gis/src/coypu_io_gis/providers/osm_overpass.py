@@ -38,10 +38,8 @@ from xml.etree import ElementTree as ET
 from xml.etree.ElementTree import ParseError
 
 import numpy as np
-from pyproj.exceptions import ProjError
 
 from coypu_document import cache as provider_cache
-from coypu_io_gis import jobs
 from coypu_io_gis.envelope import GisExtraMissing
 from coypu_io_gis.providers import check_keys, clip_from_query, clip_in_crs, clip_to_query, fetch, tiling
 from coypu_io_gis.providers.tiling import Box
@@ -343,6 +341,8 @@ def _children(path: Path, label: str, token: CancelToken) -> Iterator[Any]:
     not
     `osm` is refused.
     """
+    from coypu_io_gis import jobs  # deferred (ADR 0012)
+
     etree, common = _xml()
     try:
         with path.open("rb") as handle:
@@ -392,6 +392,8 @@ def _children(path: Path, label: str, token: CancelToken) -> Iterator[Any]:
 def has_error_remark(path: Path, label: str, token: CancelToken | None = None) -> bool:
     """True when the answer carries a `runtime error:` remark (a timeout or a memory limit). The scan takes
     `token`, by default `jobs.PARSE_DEADLINE_S` from its start (T-163)."""
+    from coypu_io_gis import jobs  # deferred (ADR 0012)
+
     if token is None:
         token = jobs.default_token(label)
     error = False
@@ -415,6 +417,8 @@ def merge_answers(answers: Sequence[tuple[Path, str]], out: Path, token: CancelT
     fails. The three passes share one token, by default `jobs.PARSE_DEADLINE_S` from the call (T-163). Returns
     the element count.
     """
+    from coypu_io_gis import jobs  # deferred (ADR 0012)
+
     if token is None:
         token = jobs.default_token(out.name)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -461,6 +465,8 @@ def _public_failure(exc: Exception, endpoint: str | None) -> Exception:
     it is built outside the handler that caught `exc`, so it carries no `__context__` or `__cause__` to the
     original.
     """
+    from pyproj.exceptions import ProjError  # deferred: pyproj is slow to import at start-up
+
     label = _label(endpoint) if endpoint else "the Overpass server"
     if isinstance(exc, fetch.RedirectLimitError):
         return OSError(f"{label}: more than {fetch.MAX_REDIRECTS} redirects")

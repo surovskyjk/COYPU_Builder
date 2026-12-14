@@ -21,9 +21,6 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Final
 
-from pyproj.database import query_crs_info
-from pyproj.enums import PJType
-
 CRS_KINDS: Final[tuple[str, ...]] = ("projected", "geographic", "vertical", "compound")
 # What `kind` may be: one of the kinds of a result, or "horizontal" (projected plus 2D geographic).
 KIND_FILTERS: Final[tuple[str, ...]] = (*CRS_KINDS, "horizontal")
@@ -45,13 +42,12 @@ MIN_LIMIT: Final = 1
 MAX_LIMIT: Final = 200
 ALIASES: Final[dict[int, tuple[str, ...]]] = {5705: ("bpv",)}
 
-_KIND_OF_TYPE: Final[dict[PJType, str]] = {
-    PJType.PROJECTED_CRS: "projected",
-    PJType.GEOGRAPHIC_2D_CRS: "geographic",
-    PJType.GEOGRAPHIC_3D_CRS: "geographic",
-    PJType.VERTICAL_CRS: "vertical",
-    PJType.COMPOUND_CRS: "compound",
-}
+
+def query_crs_info(**kwargs):
+    """`pyproj.database.query_crs_info`, imported on the first call (pyproj is slow to import at start-up)."""
+    from pyproj.database import query_crs_info as read
+
+    return read(**kwargs)
 
 
 def fold(text: str) -> str:
@@ -104,9 +100,18 @@ def _box_area(area) -> float:
 def catalogue() -> tuple[CrsEntry, ...]:
     """Every EPSG CRS of one of `CRS_KINDS`, one entry per code, deprecated ones included (flagged). PROJ
     gives one row per area of use; the row whose bounding box is widest is kept. Read once, then cached."""
+    from pyproj.enums import PJType  # deferred, as in query_crs_info
+
+    kind_of_type = {
+        PJType.PROJECTED_CRS: "projected",
+        PJType.GEOGRAPHIC_2D_CRS: "geographic",
+        PJType.GEOGRAPHIC_3D_CRS: "geographic",
+        PJType.VERTICAL_CRS: "vertical",
+        PJType.COMPOUND_CRS: "compound",
+    }
     rows_by_code: dict[int, tuple[float, object]] = {}
     for row in query_crs_info(auth_name="EPSG", allow_deprecated=True):
-        if _KIND_OF_TYPE.get(row.type) is None:
+        if kind_of_type.get(row.type) is None:
             continue
         number = int(row.code)
         score = _box_area(row.area_of_use)
@@ -122,7 +127,7 @@ def catalogue() -> tuple[CrsEntry, ...]:
             CrsEntry(
                 number=number,
                 name=row.name,
-                kind=_KIND_OF_TYPE[row.type],
+                kind=kind_of_type[row.type],
                 three_d=row.type is PJType.GEOGRAPHIC_3D_CRS,
                 area=row.area_of_use.name if row.area_of_use is not None else None,
                 deprecated=bool(row.deprecated),

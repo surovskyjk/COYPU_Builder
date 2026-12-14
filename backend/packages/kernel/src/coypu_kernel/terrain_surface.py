@@ -16,7 +16,6 @@ from functools import cached_property
 from typing import Protocol
 
 import numpy as np
-from scipy.spatial import Delaunay, QhullError
 
 from coypu_kernel.terrain import TerrainGrid, TerrainPayload, TerrainPoints, TerrainTin
 
@@ -257,6 +256,8 @@ def tin_from_points(
         raise ValueError(f"a TIN needs at least 3 distinct points, got {len(pts)}")
     if max_edge_m is not None and not (math.isfinite(max_edge_m) and max_edge_m > 0.0):
         raise ValueError(f"max_edge_m must be finite and > 0, got {max_edge_m}")
+    from scipy.spatial import Delaunay, QhullError  # deferred: scipy costs about 2 s at start-up (ADR 0012)
+
     centre = pts[:, :2].mean(axis=0)
     xy = pts[:, :2] - centre
     try:

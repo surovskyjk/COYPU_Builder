@@ -53,7 +53,6 @@ from coypu_io_coypu.engine_job import (
     request_tiers,
 )
 from coypu_io_coypu.vehicles import rows_from_spec
-from coypu_io_gis import jobs as parse_jobs
 from coypu_io_gis.sources import runner as source_runner
 from coypu_io_gis.sources.registry import ReaderFailure
 from coypu_io_landxml.writer import write_landxml
@@ -332,6 +331,8 @@ def run_engines(request: EngineRequest) -> tuple[EngineResult, float]:
     """Blocking: the engines in a child process, under the job token of the calling request, so a cancel kills
     the child (contract 6). Returns the decoded result and the seconds from the start of the child to it."""
     started = time.perf_counter()
+    from coypu_io_gis import jobs as parse_jobs  # deferred: numpy costs about a second at start-up (ADR 0012)
+
     payload = parse_jobs.run_job(ENGINE_JOB_TARGET, (request,), COMPUTE_DEADLINE_S, COMPUTE_LABEL)
     if type(payload) is not bytes:
         raise EngineReplyError("the engine job's reply is not bytes")

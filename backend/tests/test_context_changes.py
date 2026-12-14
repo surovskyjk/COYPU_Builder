@@ -24,7 +24,6 @@ from coypu_document import coypub
 from coypu_io_gis.sources import registry, runner
 from coypu_io_gis.terrain import register_builtin_readers
 from coypu_io_gis.vector import register_vector_readers
-from coypu_kernel import terrain_surface
 from coypu_kernel.terrain import TerrainGrid, TerrainPoints, TerrainTin
 from coypu_model.context import ObjectOverride, refused_character
 from coypu_model.sources import (
@@ -1241,16 +1240,18 @@ def _removed_anchor(payload, height_at, key: str = "gone"):
 
 
 def test_a_removed_terrain_object_builds_no_triangulation(monkeypatch):
+    from scipy import spatial  # tin_from_points imports Delaunay from here at call time (T-201)
+
     rng = np.random.default_rng(7)
     points = np.column_stack([rng.uniform(0, 100, 5000), rng.uniform(0, 100, 5000), rng.uniform(0, 10, 5000)])
     built: list[int] = []
-    original = terrain_surface.Delaunay
+    original = spatial.Delaunay
 
     def counting(*args, **kwargs):
         built.append(1)
         return original(*args, **kwargs)
 
-    monkeypatch.setattr(terrain_surface, "Delaunay", counting)
+    monkeypatch.setattr(spatial, "Delaunay", counting)
     anchor = _removed_anchor(TerrainPoints(points, None), lambda e, n: np.full(len(e), 0.0))
     assert anchor is not None
     assert built == []

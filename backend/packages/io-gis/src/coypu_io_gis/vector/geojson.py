@@ -17,10 +17,7 @@ from typing import TYPE_CHECKING, Any
 
 import msgspec
 import numpy as np
-from pyproj import CRS
-from pyproj.exceptions import CRSError
 
-from coypu_io_gis.jobs import check_deadline, default_token
 from coypu_io_gis.vector.features import RawFeature, open_ring, raw_pieces
 from coypu_io_gis.vector.packed import (
     ParsedFile,
@@ -80,6 +77,9 @@ def _load(path: Path) -> Any:
 
 
 def _declared_crs(document: dict[str, Any], messages: list[str]) -> str | None:
+    from pyproj import CRS
+    from pyproj.exceptions import CRSError  # deferred: pyproj is slow to import at start-up
+
     crs = document.get("crs")
     if crs is None:
         return "EPSG:4326"  # RFC 7946: WGS 84, longitude first
@@ -189,6 +189,8 @@ def _rings(rings: list[Any], unclosed: list[int]) -> list[np.ndarray]:
 def parse_file(path: Path, *, token: CancelToken | None = None) -> ParsedFile:
     """The file's features and warnings. A module-level function, so a large file is parsed in a child process
     (`coypu_io_gis/jobs.py`). It checks `token` before the decode and before each feature (T-163)."""
+    from coypu_io_gis.jobs import check_deadline, default_token  # deferred (ADR 0012)
+
     token = default_token(Path(path).name) if token is None else token
     check_deadline(token)
     document = _load(path)

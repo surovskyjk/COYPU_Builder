@@ -22,8 +22,6 @@ from websockets.asyncio.server import serve as ws_serve
 from websockets.exceptions import ConnectionClosed
 
 from coypu_document import store as project_store
-from coypu_io_gis import crs_search
-from coypu_io_gis import jobs as parse_jobs
 from coypu_kernel.cancel import Cancelled, CancelToken, DeadlineExceeded
 from coypu_protocol import PROTOCOL_VERSION
 from coypu_protocol.codec import decode_frame, encode_frame, pack_blobs
@@ -113,6 +111,8 @@ async def _dispatch(
     (T-166 B1). The request's task holds it for its whole run. `job` is the request's job (T-163 Part B): it
     is the current job, and its token is the parent of the token of every parse and fetch the request runs,
     in this task and in the worker threads it starts."""
+    from coypu_io_gis import jobs as parse_jobs  # deferred: numpy costs about a second at start-up (ADR 0012)
+
     token = commands.REQUEST_ORIGIN.set(origin)
     current = set_current_job(job)
     try:
@@ -869,9 +869,6 @@ async def serve(
     elif allow_no_token:
         raise ValueError("allow_no_token=True contradicts an explicit token")
 
-    # The EPSG list is read from PROJ once (about 0.1 s, holding the GIL), here and not on a client's first
-    # `crs.search`, so that no request waits for it.
-    crs_search.catalogue()
     project_store.run_in_background(project_store.remove_stale)  # stores unused for seven days (T-145, A2)
     project_store.keep_stores_fresh()  # the held stores stay fresh while it runs (review decision 11)
     hub = SessionHub()

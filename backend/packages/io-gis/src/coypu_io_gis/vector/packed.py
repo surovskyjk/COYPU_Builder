@@ -27,8 +27,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
-from pyproj import CRS, Transformer
-from pyproj.exceptions import CRSError, ProjError
 
 from coypu_io_gis.vector.features import RawFeature, build_features, extent_of
 from coypu_model.buildings import suggested_attribute_names
@@ -159,6 +157,9 @@ def epsg_code(name: str) -> str | None:
     The first code in the name is the one taken, so a compound name takes its horizontal part: a URN of a
     horizontal and a vertical CRS, or `EPSG:25832+5783`. A versioned URN (`EPSG:6.12:25832`) and the URL form
     (`http://www.opengis.net/def/crs/EPSG/0/4326`) both give their code."""
+    from pyproj import CRS
+    from pyproj.exceptions import CRSError  # deferred: pyproj is slow to import at start-up
+
     match = _EPSG.search(name)
     if match is None:
         return None
@@ -172,6 +173,8 @@ def epsg_code(name: str) -> str | None:
 
 def north_first(code: str) -> bool:
     """True when the first axis of the CRS is north or south, that is, its coordinates are latitude first."""
+    from pyproj import CRS
+
     direction = CRS.from_user_input(code).axis_info[0].direction
     return direction in ("north", "south")
 
@@ -345,6 +348,9 @@ def _order_warning(
 ) -> str | None:
     """One warning when the file's coordinates lie outside the area of use of their CRS read in the order
     the file says, and inside it read the other way round (T-151 B, S5). It is never an automatic swap."""
+    from pyproj import CRS, Transformer
+    from pyproj.exceptions import ProjError
+
     extent = extent_of(raws)
     crs = transform.source_crs.crs
     area = crs.area_of_use

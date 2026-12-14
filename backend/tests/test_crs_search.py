@@ -15,6 +15,7 @@ from coypu_io_gis import crs_search
 from coypu_protocol import PROTOCOL_VERSION
 from coypu_protocol.codec import decode_frame, encode_frame
 from coypu_protocol.messages import METHODS, Envelope, Stability
+from coypu_server import warm_up
 from coypu_server.app import serve
 
 CZECH_PRACTICE = (
@@ -175,14 +176,24 @@ async def server_url():
         await srv.wait_closed()
 
 
-async def test_serve_builds_the_catalogue_before_any_request():
+async def test_serve_leaves_the_catalogue_to_the_warm_up():
+    # T-201: pyproj is imported after READY, by the warm-up thread, not on the start-up path of `serve`.
     crs_search.catalogue.cache_clear()
     srv = await serve(host="127.0.0.1", port=0, allow_no_token=True)
     try:
-        assert crs_search.catalogue.cache_info().currsize == 1
+        assert crs_search.catalogue.cache_info().currsize == 0
     finally:
         srv.close()
         await srv.wait_closed()
+
+
+def test_the_warm_up_reads_the_catalogue_once():
+    crs_search.catalogue.cache_clear()
+    try:
+        warm_up.load()
+        assert crs_search.catalogue.cache_info().currsize == 1
+    finally:
+        crs_search.catalogue.cache_clear()
 
 
 def test_crs_search_is_registered_as_experimental_and_read_only():

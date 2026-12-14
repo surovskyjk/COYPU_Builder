@@ -35,7 +35,6 @@ from typing import Any
 import numpy as np
 
 from coypu_io_gis.envelope import GisExtraMissing
-from coypu_io_gis.jobs import check_deadline, default_token
 from coypu_io_gis.sources.registry import (
     CrsTransform,
     ImportedObject,
@@ -141,6 +140,8 @@ def _load_on(token: CancelToken | None, load: Callable[[], Any]) -> Any:
     """`load()`, waited for on `token` (T-163 Part B): `ezdxf` reads a drawing in one call that nothing can
     interrupt, so the call runs on a worker thread and a cancel or the token's deadline ends the wait within
     `LOAD_POLL_S`; the thread's drawing is then dropped when it ends. Without a token, `load()` here."""
+    from coypu_io_gis.jobs import check_deadline  # deferred (ADR 0012)
+
     if token is None:
         return load()
     box: dict[str, Any] = {}
@@ -356,6 +357,8 @@ class Batch:
         self._items.append(pending)
 
     def flush(self) -> None:
+        from coypu_io_gis.jobs import check_deadline  # deferred (ADR 0012)
+
         if not self._items:
             return
         check_deadline(self._token)
@@ -490,6 +493,8 @@ class Walker:
         self._layer_colours: dict[str, tuple[int, int, int]] = {}
 
     def tick(self) -> None:
+        from coypu_io_gis.jobs import check_deadline  # deferred (ADR 0012)
+
         self._ticks += 1
         if self._ticks % CHECK_EVERY == 0:
             check_deadline(self.token)
@@ -840,6 +845,8 @@ class DxfReader:
         return is_dxf_head(head)
 
     def inspect(self, path: Path) -> InspectReport:
+        from coypu_io_gis.jobs import default_token  # deferred (ADR 0012)
+
         messages: list[str] = []
         name = Path(path).name
         drawing = load_drawing(path, messages, default_token(name))
@@ -882,6 +889,8 @@ def read_basemap(
     path: Path, settings: ImportSettings, transform: CrsTransform, clip_polygon: object | None
 ) -> list[ImportedObject]:
     """The base map of a drawing: one record per primitive, and one per layer for its colour."""
+    from coypu_io_gis.jobs import default_token  # deferred (ADR 0012)
+
     token = default_token(Path(path).name)
     messages: list[str] = []
     drawing = load_drawing(path, messages, token)

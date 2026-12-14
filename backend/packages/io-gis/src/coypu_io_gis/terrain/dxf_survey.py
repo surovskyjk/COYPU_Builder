@@ -23,7 +23,6 @@ from pathlib import Path
 
 import numpy as np
 
-from coypu_io_gis.jobs import check_deadline, default_token
 from coypu_io_gis.sources.registry import CrsTransform, ImportedObject
 from coypu_io_gis.sources.runner import note
 from coypu_io_gis.vector.dxf import (
@@ -105,6 +104,8 @@ class _Survey:
         return self.layers is None or self._layer(entity) in self.layers
 
     def run(self, scale: float) -> None:
+        from coypu_io_gis.jobs import check_deadline  # deferred (ADR 0012)
+
         for index, entity in enumerate(self.drawing.modelspace()):
             if index % CHECK_EVERY == 0:
                 check_deadline(self.token)
@@ -170,6 +171,8 @@ def read_survey(
     path: Path, settings: ImportSettings, transform: CrsTransform, clip_polygon: object | None
 ) -> list[ImportedObject]:
     """The survey of a DXF drawing as terrain objects, one per point, per block and per breakline."""
+    from coypu_io_gis.jobs import default_token  # deferred (ADR 0012)
+
     token = default_token(Path(path).name)
     messages: list[str] = []
     name = Path(path).name

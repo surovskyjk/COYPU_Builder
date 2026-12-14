@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from coypu_io_gis import jobs
 from coypu_io_gis.vector import inspire_bu
 from coypu_io_gis.vector.inspire_bu import InspireBuReader, parse_answer, parse_file
 from coypu_io_gis.vector.packed import north_first, unpack_raws
@@ -657,7 +658,7 @@ def test_the_deadline_is_checked_at_each_feature_close_and_at_each_building_unde
     tmp_path, monkeypatch
 ):
     calls: list[str | None] = []
-    real = inspire_bu.jobs.check_deadline
+    real = jobs.check_deadline
 
     def spy(token):
         calls.append(token.label)
@@ -665,7 +666,7 @@ def test_the_deadline_is_checked_at_each_feature_close_and_at_each_building_unde
             raise ValueError(f"'{token.label}' took too long")
         real(token)
 
-    monkeypatch.setattr(inspire_bu.jobs, "check_deadline", spy)
+    monkeypatch.setattr(jobs, "check_deadline", spy)
     with pytest.raises(ValueError) as refused:
         parse_answer(write(tmp_path, answer(feature("Building", "B40", square(0, 0, 2, 2)))), LABEL)
     assert str(refused.value) == f"'{LABEL}' took too long"
@@ -675,13 +676,13 @@ def test_the_deadline_is_checked_at_each_feature_close_and_at_each_building_unde
 def test_every_periodic_deadline_check_carries_the_label(tmp_path, monkeypatch):
     monkeypatch.setattr(inspire_bu, "_EVENTS_PER_DEADLINE_CHECK", 1)
     calls: list[str | None] = []
-    real = inspire_bu.jobs.check_deadline
+    real = jobs.check_deadline
 
     def spy(token):
         calls.append(token.label)
         real(token)
 
-    monkeypatch.setattr(inspire_bu.jobs, "check_deadline", spy)
+    monkeypatch.setattr(jobs, "check_deadline", spy)
     parse_file(write(tmp_path, answer(feature("Building", "B41", square(0, 0, 2, 2)))), LABEL)
     assert len(calls) > 3  # one check at every event, besides the feature and the Building checks
     assert set(calls) == {LABEL}

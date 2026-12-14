@@ -20,12 +20,10 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
-from ruamel.yaml.comments import CommentedMap
-
 from coypu_params.errors import DefinitionError, ExpressionError, UnitError
 from coypu_params.expr import Expr, compile_expr
 from coypu_params.loader import Definition, load, locate
-from coypu_params.schema import Schema
+from coypu_params.schema import LazySchema, Schema
 from coypu_params.units import LENGTH, TIME, Dimension, Quantity, quantity
 
 KIND: Final = "template"
@@ -111,7 +109,7 @@ def registry() -> Schema:
     return schema
 
 
-_REGISTRY: Final = registry()
+_REGISTRY: Final = LazySchema(registry)
 
 
 @dataclass(frozen=True)
@@ -181,6 +179,8 @@ def _expression_error(
 ) -> DefinitionError:
     """A refusal at the character `offset` of the expression at `path`. A quoted value starts one column
     after its quote."""
+    from ruamel.yaml.comments import CommentedMap  # deferred (ADR 0012)
+
     line, column = locate(definition.document, path)
     node: Any = definition.document
     for segment in path[:-1]:

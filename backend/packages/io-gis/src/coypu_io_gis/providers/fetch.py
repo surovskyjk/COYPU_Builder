@@ -24,7 +24,6 @@ from typing import Any
 from urllib.parse import urljoin, urlsplit
 
 from coypu_io_gis.envelope import require
-from coypu_io_gis.jobs import current_token
 from coypu_kernel import __version__
 from coypu_kernel.cancel import CancelToken
 
@@ -205,6 +204,8 @@ def fetch_token(token: CancelToken | None = None) -> CancelToken:
     Part B), else one that is never cancelled, as before."""
     if token is not None:
         return token
+    from coypu_io_gis.jobs import current_token  # deferred: the job module loads numpy (ADR 0012)
+
     job = current_token()
     return CancelToken() if job is None else job
 

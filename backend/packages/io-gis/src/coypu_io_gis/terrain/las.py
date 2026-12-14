@@ -13,19 +13,20 @@ from __future__ import annotations
 from collections.abc import Iterable
 from importlib import import_module
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
-from pyproj import CRS
 
 from coypu_io_gis.envelope import GisExtraMissing
-from coypu_io_gis.jobs import check_deadline, default_token
 from coypu_io_gis.sources.registry import CrsTransform, ImportedObject, InspectReport
 from coypu_io_gis.sources.runner import note, sha256_file
 from coypu_io_gis.terrain.archive import open_source, peek
 from coypu_kernel.cancel import CancelToken
 from coypu_kernel.terrain import TerrainPoints
 from coypu_model.sources import ImportSettings, SourceKind
+
+if TYPE_CHECKING:
+    from pyproj import CRS
 
 FORMAT_ID = "las"
 MEMBER_SUFFIXES = (".las", ".laz")
@@ -69,6 +70,8 @@ class LasReader:
         return head == _MAGIC
 
     def inspect(self, path: Path) -> InspectReport:
+        from coypu_io_gis.jobs import default_token  # deferred (ADR 0012)
+
         laspy = _laspy()
         warnings: list[str] = []
         token = default_token(Path(path).name)
@@ -116,6 +119,8 @@ class LasReader:
     def read(
         self, path: Path, settings: ImportSettings, transform: CrsTransform, clip_polygon: object | None
     ) -> Iterable[ImportedObject]:
+        from coypu_io_gis.jobs import default_token  # deferred (ADR 0012)
+
         laspy = _laspy()
         token = default_token(Path(path).name)
         with open_source(path, MEMBER_SUFFIXES) as source:
@@ -133,6 +138,8 @@ def _sample_classes(reader: Any, count: int, token: CancelToken) -> np.ndarray:
     """Classification codes of the whole file when it is small, else of `SAMPLE_BLOCKS` blocks spread evenly
     over it (so a file sorted by class still shows its classes). The token is checked before each chunk or
     block (T-163)."""
+    from coypu_io_gis.jobs import check_deadline  # deferred (ADR 0012)
+
     if count <= SAMPLE_POINTS:
         parts = []
         for chunk in reader.chunk_iterator(CHUNK_POINTS):
@@ -168,6 +175,8 @@ def _load(
     clip_polygon: Any,
     token: CancelToken,
 ) -> TerrainPoints | None:
+    from coypu_io_gis.jobs import check_deadline  # deferred (ADR 0012)
+
     check_deadline(token)  # before the first chunk, so an expired deadline refuses at the start
     wanted = None if settings.point_classes is None else np.asarray(settings.point_classes, dtype=np.int64)
     if clip_polygon is not None:

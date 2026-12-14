@@ -34,7 +34,6 @@ from typing import TYPE_CHECKING, Any
 from urllib.parse import parse_qsl, urlsplit
 from xml.etree.ElementTree import ParseError
 
-from coypu_io_gis import jobs
 from coypu_io_gis.vector.features import RawFeature, raw_from_shapely, usable_polygons
 from coypu_io_gis.vector.gml import (
     ID_LIMIT,
@@ -345,6 +344,8 @@ class _Collector:
         """The answer's buildings. Each skip reason and each counted line (`COUNT_LINES`) is a count in
         `counts`, and its line is built from that count by `count_line`, so a provider adds the counts of its
         answers into one line per kind."""
+        from coypu_io_gis import jobs  # deferred (ADR 0012)
+
         drawn = {entry.key: entry for entry in self.entries if entry.kind == "BuildingPart"}
         buildings = [entry for entry in self.entries if entry.kind == "Building"]
         naming: dict[str, list[_Entry]] = {}
@@ -410,6 +411,8 @@ def parse_file(path: Path, label: str | None = None, *, token: CancelToken | Non
     a WFS answer goes through `parse_answer`, which refuses what is not a feature collection. A refusal for
     time names `label` when one is given, else the file's name. It checks `token` at each feature close, each
     building and every `_EVENTS_PER_DEADLINE_CHECK` events (T-163)."""
+    from coypu_io_gis import jobs  # deferred (ADR 0012)
+
     path = Path(path)
     size = path.stat().st_size
     if size > MAX_INSPIRE_BYTES:

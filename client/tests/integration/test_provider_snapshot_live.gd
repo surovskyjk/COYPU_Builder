@@ -5,7 +5,7 @@ extends GdUnitTestSuite
 ## with "unavailable" in its own column after its name; its eye is disabled; its tooltip and the Inspector give the backend's reason; and
 ## the project warnings name it. The test never skips.
 
-const _READY_TIMEOUT_SEC := 15.0
+var _READY_TIMEOUT_SEC := IpcProcessSupervisor.startup_timeout_sec()
 const _WAIT_SEC := 30.0
 const _THEME := "res://addons/coypu_shell/ui/theme/engineering_theme.tres"
 ## The backend project and the helper that writes the project, both relative to the client folder (the repository layout). The helper
@@ -15,9 +15,13 @@ const _WRITER := "../tools/make_provider_snapshot_live_project.py"
 const _PROVIDER_NAME := "Live test buildings"
 
 var _folder := ""
+var _path := ""
 
 
 func before() -> void:
+	# The writer runs before the backend starts. Run while the backend is connected, its blocking OS.execute would
+	# hold the main thread past the heartbeat limit, and the backend would drop the connection (T-201).
+	_path = _write_project()
 	Backend.start()
 	await _wait_until(func() -> bool: return Backend.state() == Backend.State.READY, _READY_TIMEOUT_SEC)
 
@@ -62,7 +66,7 @@ func _remove_folder() -> void:
 
 
 func test_an_online_source_saved_without_its_cache_opens_greyed_with_its_reason() -> void:
-	var path := _write_project()
+	var path := _path
 	assert_str(path).append_failure_message("the backend's writer did not write the project").is_not_empty()
 	if path.is_empty():
 		return

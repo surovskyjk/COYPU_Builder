@@ -23,7 +23,6 @@ import math
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
-from xml.sax.saxutils import escape
 
 import numpy as np
 
@@ -71,6 +70,8 @@ class _Node:
 
 
 def _render(node: _Node, depth: int, lines: list[str]) -> None:
+    from xml.sax.saxutils import escape  # deferred: this stdlib module imports urllib.request (start-up cost)
+
     pad = "  " * depth
     attrs = "".join(f' {key}="{escape(value, {chr(34): "&quot;"})}"' for key, value in node.attrs.items())
     if not node.children and node.text is None:

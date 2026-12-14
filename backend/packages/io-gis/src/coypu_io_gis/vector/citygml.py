@@ -27,7 +27,6 @@ from xml.etree.ElementTree import ParseError
 
 import numpy as np
 
-from coypu_io_gis import jobs
 from coypu_io_gis.vector.features import RawFeature, raw_from_shapely, usable_polygons
 from coypu_io_gis.vector.gml import (
     ID_LIMIT,
@@ -251,6 +250,8 @@ def parse_file(path: Path, *, token: CancelToken | None = None) -> ParsedFile:
     """The buildings of a CityGML file, streamed. A module-level function, so a large file is parsed in a
     child process (`coypu_io_gis/jobs.py`). It checks `token` every `_EVENTS_PER_DEADLINE_CHECK` events and at
     each building (T-163)."""
+    from coypu_io_gis import jobs  # deferred (ADR 0012)
+
     path = Path(path)
     name = path.name
     size = path.stat().st_size

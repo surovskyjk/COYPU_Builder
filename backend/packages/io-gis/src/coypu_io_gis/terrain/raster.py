@@ -21,7 +21,6 @@ from typing import Any
 import numpy as np
 
 from coypu_io_gis.envelope import GisExtraMissing
-from coypu_io_gis.jobs import check_deadline, default_token
 from coypu_io_gis.sources.registry import CrsTransform, ImportedObject, InspectReport
 from coypu_io_gis.sources.runner import cast_nodata, companions_beside, content_hash, note, raster_driver
 from coypu_io_gis.terrain.archive import open_source, peek
@@ -131,6 +130,8 @@ class GeoTiffReader:
     def read(
         self, path: Path, settings: ImportSettings, transform: CrsTransform, clip_polygon: object | None
     ) -> Iterable[ImportedObject]:
+        from coypu_io_gis.jobs import default_token  # deferred (ADR 0012)
+
         rasterio = _rasterio()
         token = default_token(Path(path).name)
         with open_source(path, MEMBER_SUFFIXES) as source:
@@ -155,6 +156,8 @@ def _crs_string(crs: Any) -> str | None:
 def _read_grid(
     ds: Any, name: str, settings: ImportSettings, tr: CrsTransform, polygon: Any, token: CancelToken
 ) -> TerrainGrid | None:
+    from coypu_io_gis.jobs import check_deadline  # deferred (ADR 0012)
+
     check_deadline(token)
     t = ds.transform
     if t.is_identity:
@@ -191,6 +194,8 @@ def _raw_heights(ds: Any, window: Any, settings: ImportSettings, token: CancelTo
     converted on its own, so the bands give the same heights as one read of the window."""
     from rasterio.windows import Window
 
+    from coypu_io_gis.jobs import check_deadline  # deferred (ADR 0012)
+
     nodata = None if settings.nodata is None else cast_nodata(settings.nodata, str(ds.dtypes[0]))
     heights = np.empty((window.height, window.width), dtype=np.float64)
     step = max(1, BLOCK_CELLS // max(window.width, 1))
@@ -217,6 +222,8 @@ def _read_direct(
     ds: Any, settings: ImportSettings, tr: CrsTransform, polygon: Any, token: CancelToken
 ) -> TerrainGrid | None:
     from rasterio.windows import Window
+
+    from coypu_io_gis.jobs import check_deadline  # deferred (ADR 0012)
 
     check_deadline(token)
     t, unit = ds.transform, tr.linear_unit_m
@@ -246,6 +253,8 @@ def _read_direct(
 def _mask_outside(grid: TerrainGrid, polygon: Any, token: CancelToken) -> None:
     """Set the cells whose centre is outside `polygon` to NaN, a block of rows at a time. The token is checked
     before each block (T-163)."""
+    from coypu_io_gis.jobs import check_deadline  # deferred (ADR 0012)
+
     if polygon is None:
         return
     from shapely import contains_xy
@@ -281,6 +290,8 @@ def _read_resampled(
     ds: Any, settings: ImportSettings, tr: CrsTransform, polygon: Any, token: CancelToken
 ) -> TerrainGrid | None:
     from rasterio.windows import Window
+
+    from coypu_io_gis.jobs import check_deadline  # deferred (ADR 0012)
 
     check_deadline(token)
 
