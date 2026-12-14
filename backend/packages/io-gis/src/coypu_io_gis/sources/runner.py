@@ -29,6 +29,7 @@ from coypu_document import codec as document_codec
 from coypu_document.coypub import StoredReading
 from coypu_document.store import ProjectStore, StagedImport, StoredFile, aliased_inputs, oversize, quoted
 from coypu_io_gis.envelope import EnvelopeOptions, GisExtraMissing, corridor_envelope
+from coypu_io_gis.message_keys import MESSAGES as GIS_MESSAGES
 from coypu_io_gis.providers import canonical_query, clip_from_query, fetch, is_snapshot
 from coypu_io_gis.providers.fetch import ServiceUnreachable
 from coypu_io_gis.sources import payload_codec
@@ -51,6 +52,7 @@ from coypu_kernel.cancel import Cancelled, CancelToken
 from coypu_kernel.crs import ProjectCRS
 from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.ids import EntityId, new_id
+from coypu_kernel.messages import render
 from coypu_kernel.terrain import TerrainGrid, TerrainPoints, TerrainTin
 from coypu_kernel.terrain_surface import source_resolution_m
 from coypu_model.context import CONTEXT_KINDS, ContextFeature, check_limits, classify, feature_hash
@@ -70,6 +72,7 @@ from coypu_model.sources import (
     change_report,
     reconcile,
 )
+from coypu_protocol.messages import MessageRef
 
 if TYPE_CHECKING:
     from pyproj import CRS, Transformer
@@ -103,9 +106,6 @@ RASTER_DRIVERS: dict[str, str] = {
     ".jpeg": "JPEG",
     ".png": "PNG",
 }
-# The start of the warning `inspect_source` adds to a source with no declared CRS. Clients match this prefix,
-# not the whole sentence, so the wording after it can change.
-NO_CRS_WARNING_PREFIX = "the source declares no coordinate reference system"
 
 
 class CrsRequired(Exception):
@@ -306,11 +306,28 @@ def inspect_source(
     # a reader of several kinds reports the kind asked for (T-150)
     if kind is not None and len(reader.kinds) > 1:
         report = replace(report, kind=kind)
+    report = replace(report, warning_refs=warning_refs_of(report))
     if report.declared_crs is None:
-        warning = f"{NO_CRS_WARNING_PREFIX}; choose one in the import settings, it will not be guessed"
+        warning = render(GIS_MESSAGES, "import.no_crs", {})
         if warning not in report.warnings:
-            report = replace(report, warnings=(*report.warnings, warning))
+            report = replace(
+                report,
+                warnings=(*report.warnings, warning),
+                warning_refs=(*warning_refs_of(report), _keyed("import.no_crs", warning)),
+            )
     return reader, report
+
+
+def _keyed(key: str, message: str, args: Mapping[str, str | int | float] | None = None) -> MessageRef:
+    return MessageRef(key=key, args=dict(args or {}), message=message)
+
+
+def warning_refs_of(report: InspectReport) -> tuple[MessageRef, ...]:
+    """The keyed form of each warning of `report`, parallel to `warnings` (ADR 0019): the reader's own
+    references when it gave one for each warning, else an unkeyed reference carrying the English of each."""
+    if len(report.warning_refs) == len(report.warnings):
+        return report.warning_refs
+    return tuple(_keyed("", warning) for warning in report.warnings)
 
 
 def _merge_reports(paths: Sequence[Path], reports: Sequence[InspectReport]) -> InspectReport:
@@ -319,23 +336,30 @@ def _merge_reports(paths: Sequence[Path], reports: Sequence[InspectReport]) -> I
     first = reports[0]
     declared = {r.declared_crs for r in reports}
     warnings: dict[str, list[str]] = {}
+    refs: dict[str, MessageRef] = {}
     for path, report in zip(paths, reports, strict=True):
-        for warning in report.warnings:
+        for warning, ref in zip(report.warnings, warning_refs_of(report), strict=True):
             warnings.setdefault(warning, []).append(path.name)
+            refs.setdefault(warning, ref)
     merged: list[str] = []
+    merged_refs: list[MessageRef] = []
     for warning, names in warnings.items():
         if len(names) == len(reports):
             merged.append(warning)
+            merged_refs.append(refs[warning])
         else:
             shown = ", ".join(names[:3]) + (f" and {len(names) - 3} more" if len(names) > 3 else "")
             merged.append(f"{warning} [{shown}]")
+            if refs[warning].key == "import.no_crs":
+                merged_refs.append(_keyed("import.no_crs_files", merged[-1], {"files": shown}))
+            else:
+                merged_refs.append(_keyed("", merged[-1]))
     declared_crs = first.declared_crs
     if len(declared) > 1:
         declared_crs = None
         listing = ", ".join(sorted(d if d is not None else "none" for d in declared))
-        merged.append(
-            f"the files declare different coordinate reference systems ({listing}); none is assumed"
-        )
+        merged.append(render(GIS_MESSAGES, "import.crs_differs", {"listing": listing}))
+        merged_refs.append(_keyed("import.crs_differs", merged[-1], {"listing": listing}))
     counts: dict[str, int] = {}
     for report in reports:
         for key, value in report.counts.items():
@@ -366,6 +390,7 @@ def _merge_reports(paths: Sequence[Path], reports: Sequence[InspectReport]) -> I
         first.licence_hint if len(licences) == 1 else None,
         tuple(merged),
         nodata_dtype=first.nodata_dtype if len(dtypes) == 1 else None,
+        warning_refs=tuple(merged_refs),
     )
 
 

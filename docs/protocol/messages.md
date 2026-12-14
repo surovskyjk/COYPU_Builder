@@ -4,6 +4,20 @@
 
 Every user-facing backend sentence is a template with a stable key (ADR 0019). The client shows the translation of the key when one exists, and the English of the template otherwise. The arguments are named and carry raw values; a template may format its own number.
 
+## coypu_design
+
+| Key | Arguments | English template |
+| --- | --- | --- |
+| `design.curve_ends_fixed` | — | `the first and last VPI cannot carry a curve` |
+| `design.overlap_between` | `index`, `next`, `over`, `half`, `span` | `the vertical curves at VPI {index} and VPI {next} overlap by {over:.1f} m (their half lengths total {half:.1f} m across a {span:.1f} m gap); reduce a radius or move the VPIs {over:.1f} m apart` |
+| `design.overlap_end` | `index`, `over`, `half`, `span` | `the vertical curve at VPI {index} runs {over:.1f} m past the end VPI (their half lengths total {half:.1f} m across a {span:.1f} m gap); reduce a radius or move the VPIs {over:.1f} m apart` |
+| `design.overlap_start` | `over`, `half`, `span` | `the vertical curve at VPI 1 runs {over:.1f} m past the start VPI (their half lengths total {half:.1f} m across a {span:.1f} m gap); reduce a radius or move the VPIs {over:.1f} m apart` |
+| `design.too_few_vpis` | — | `a design needs a start VPI and an end VPI` |
+| `design.vpi_not_after` | `index`, `station`, `previous` | `VPI {index} at station {station:.3f} m is not after VPI {previous}` |
+| `design.vpi_not_finite` | `index` | `VPI {index} has a non-finite station or height` |
+| `design.vpi_outside` | `index`, `station` | `VPI {index} at station {station:.3f} m lies outside the alignment` |
+| `design.vpi_radius_not_positive` | `index`, `radius` | `VPI {index} has radius {radius:g} m, which is not a positive radius` |
+
 ## coypu_io_gis
 
 | Key | Arguments | English template |
@@ -25,6 +39,10 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `envelope.unknown_crs` | `epsg`, `reason` | `unknown output CRS EPSG:{epsg}: {reason}` |
 | `envelope.unsupported_format` | `suffix` | `unsupported envelope format '{suffix}'; use .geojson, .json or .shp` |
 | `gis.extra_missing` | `module` | `` the '{module}' package is not installed; install the optional GIS dependencies with `uv sync --extra gis` `` |
+| `import.crs_differs` | `listing` | `the files declare different coordinate reference systems ({listing}); none is assumed` |
+| `import.no_crs` | — | `the source declares no coordinate reference system; choose one in the import settings, it will not be guessed` |
+| `import.no_crs_files` | `files` | `the source declares no coordinate reference system; choose one in the import settings, it will not be guessed [{files}]` |
+| `osm.bad_gateway` | `status` | `HTTP {status} from the Overpass server: try later, or choose another server in Settings.` |
 
 ## coypu_server
 

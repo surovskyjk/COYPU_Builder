@@ -1506,7 +1506,7 @@ func _on_show_again_requested(object_id: String) -> void:
 		object_id, _kind_of_source(source_id), false, override.get("height_m"), String(override.get("note", ""))
 	)
 	if reply.has("error"):
-		EventBus.status_message.emit("Could not show the object: %s" % String(reply.get("message", "")))
+		EventBus.status_message.emit("Could not show the object: %s" % Messages.of_error(reply))
 		return
 	_hidden_dialog.show_for(_name_of_source(source_id), Session.overrides_of_source(source_id))
 
@@ -1525,7 +1525,7 @@ func _on_height_confirmed(object_id: String, height_m: float, note: String) -> v
 		object_id, "buildings", bool(override.get("hidden", false)), height_m, note
 	)
 	if reply.has("error"):
-		_height_dialog.show_error(String(reply.get("message", "")))
+		_height_dialog.show_error(Messages.of_error(reply))
 		return
 	_height_dialog.hide()
 

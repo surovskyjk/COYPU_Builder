@@ -51,11 +51,21 @@ def user_agent(provider: str) -> str:
 
 
 class HttpError(OSError):
-    """A response or budget that the layer refuses. `status` is the HTTP status, None for a size or budget."""
+    """A response or budget that the layer refuses. `status` is the HTTP status, None for a size or budget.
+    `key` and `message_args` are the message's stable key and raw values when the sentence is keyed."""
 
-    def __init__(self, message: str, status: int | None = None):
+    def __init__(
+        self,
+        message: str,
+        status: int | None = None,
+        *,
+        key: str = "",
+        message_args: Mapping[str, str | int | float] | None = None,
+    ):
         super().__init__(message)
         self.status = status
+        self.key = key
+        self.message_args = dict(message_args or {})
 
 
 class RedirectLimitError(OSError):

@@ -142,7 +142,7 @@ static func outcome_text(envelope: IpcEnvelope) -> String:
 		var error: Dictionary = envelope.error
 		if String(error.get("code", "")) == EMPTY_CODE and String(error.get("key", "")) == KEY_NO_VEHICLES:
 			return TranslationServer.translate("No vehicle of the project can be run by the engines. Open a COYPU run to bring its vehicles.")
-		return TranslationServer.translate("Compute runs failed: %s") % String(error.get("message", ""))
+		return TranslationServer.translate("Compute runs failed: %s") % Messages.of_error(error)
 	var result: Dictionary = envelope.result
 	var runs: Array = result.get("runs", [])
 	var text := ""

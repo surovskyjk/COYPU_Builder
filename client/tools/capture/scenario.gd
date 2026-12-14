@@ -62,7 +62,8 @@ const LUMA_STD_MIN := 0.005
 const LUMA_MEAN_MIN := 0.05
 const LUMA_MEAN_MAX := 0.95
 
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure"]
+const LOCALES: Array[String] = ["pseudo"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure"]
 ## The keys of a `round_trip` block (T-145 B).
 const _ROUND_TRIP_KEYS: Array[String] = ["reopen_before"]
 const _SHOT_KEYS: Array[String] = [
@@ -100,6 +101,10 @@ var imports: Array[Dictionary] = []
 ## T-137 B: the project's vertical profile is idealised (`--profile-idealised`), which `capture.ps1` passes for a scenario that
 ## sets it. Read by the capture only; the Profile tab shows the note it marks.
 var profile_idealised := false
+## T-184 B: the `locale` key (`"pseudo"`) takes the capture with pseudolocalisation on: the translation catalogue of
+## `CaptureLocale` is installed and the locale set before the scene is built, so the keyed backend sentences show through
+## their keys. Empty for the default English.
+var locale := ""
 ## T-145 B: the `round_trip` block. When present the driver saves the project to a temporary `.coypub` after the imports,
 ## and reopens it (New, then Open) just before the shot named `reopen_before`. Empty when the file has none.
 var round_trip: Dictionary = {}
@@ -390,6 +395,12 @@ func _read(root: Dictionary) -> void:
 
 	if root.has("resolution"):
 		_read_resolution(root["resolution"])
+
+	if root.has("locale"):
+		if root["locale"] is String and LOCALES.has(root["locale"]):
+			locale = root["locale"]
+		else:
+			_errors.append("locale must be one of %s, got %s" % [", ".join(LOCALES), JSON.stringify(root["locale"])])
 
 	if root.has("profile_idealised"):
 		if root["profile_idealised"] is bool:

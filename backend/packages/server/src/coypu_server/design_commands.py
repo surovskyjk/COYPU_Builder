@@ -92,6 +92,8 @@ def issue_dto(issue: Issue) -> wire.IssueDTO:
         index=int(issue.index),
         severity=str(issue.severity),
         sentence=str(issue.sentence),
+        key=issue.key,
+        args=dict(issue.args),
     )
 
 
@@ -136,8 +138,12 @@ def refusal_of(exc: Exception) -> ProtocolError:
     """The refusal of a design that cannot be built or an edit that cannot be applied. An infeasible design is
     refused with the sentences of its errors; warnings do not refuse (ADR 0015 §2)."""
     if isinstance(exc, Infeasible):
-        sentences = [item.sentence for item in exc.items if item.severity == "error"]
-        return _refusal("; ".join(sentences) or "the design is infeasible")
+        errors = [item for item in exc.items if item.severity == "error"]
+        sentence = "; ".join(item.sentence for item in errors) or "the design is infeasible"
+        if len(errors) == 1 and errors[0].key:
+            # one keyed error keeps its key and raw values; sentences joined in one line have no single key
+            return ProtocolError(ErrorCode.BAD_PARAMS, sentence, key=errors[0].key, args=dict(errors[0].args))
+        return _refusal(sentence)
     if isinstance(exc, LockedEdit | IndexError | ValueError):
         return _refusal(str(exc))
     raise exc

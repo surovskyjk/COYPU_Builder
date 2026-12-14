@@ -497,6 +497,6 @@ def test_the_vertical_overlap_sentence_gives_the_half_length_sum_and_a_remedy():
         2000.0,
     )
     assert profile is None
-    text = next(sentence for index, sentence in issues if index == 1)
+    text = str(next(error for index, error in issues if index == 1))
     assert "their half lengths total 525.0 m across a 100.0 m gap" in text
     assert "reduce a radius" in text

@@ -391,7 +391,7 @@ func _send(key: String, edit: Dictionary) -> void:
 	var envelope: IpcEnvelope = await _commit.call(edit)
 	if envelope == null or envelope.type == "res":
 		return
-	_show_error(key, String(envelope.error.get("message", tr("The edit was refused."))))
+	_show_error(key, Messages.of_error(envelope.error) if envelope.error.has("message") else tr("The edit was refused."))
 	_restore(key)
 
 

@@ -187,7 +187,7 @@ static func sentence(key: String, args: Dictionary, fallback: String = "", desig
 ## The sentence of a refusal `error` (an envelope's `error`): from its key and arguments, else its English.
 static func refusal(error: Dictionary) -> String:
 	var args: Dictionary = error.get("args", {}) if error.get("args") is Dictionary else {}
-	return sentence(String(error.get("key", "")), args, String(error.get("message", "")))
+	return sentence(String(error.get("key", "")), args, Messages.of_error(error))
 
 
 ## The name of design `design_id` in `designs` (`alignment_id`, `name`), else the id.

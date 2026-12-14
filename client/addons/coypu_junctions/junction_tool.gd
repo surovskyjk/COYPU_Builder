@@ -324,7 +324,7 @@ func receive_reply(seq: int, envelope: IpcEnvelope) -> void:
 		return
 	_drawn_seq = seq
 	if envelope.type != "res":
-		var failed := {"feasible": false, "message": String(envelope.error.get("message", "")), "key": String(envelope.error.get("key", "")),
+		var failed := {"feasible": false, "message": Messages.of_error(envelope.error), "key": String(envelope.error.get("key", "")),
 			"args": envelope.error.get("args", {})}
 		_last_reply = failed
 		preview_drawn.emit(failed, envelope)

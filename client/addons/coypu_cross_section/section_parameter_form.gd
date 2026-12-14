@@ -146,7 +146,7 @@ static func refusal_text(error: Dictionary) -> String:
 	var args: Dictionary = error.get("args", {}) if error.get("args") is Dictionary else {}
 	if String(error.get("key", "")) == REFUSED_KEY and args.has("line"):
 		return "%d:%d: %s" % [int(args.get("line", 0)), int(args.get("column", 0)), String(args.get("sentence", error.get("message", "")))]
-	return String(error.get("message", ""))
+	return Messages.of_error(error)
 
 
 ## Coroutine. Commits the expression of `parameter` (`section.update_parameters`). Returns the reply, or null when nothing was sent.

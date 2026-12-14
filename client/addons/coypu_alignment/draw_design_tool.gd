@@ -181,8 +181,8 @@ func finish() -> IpcEnvelope:
 		return envelope
 	if envelope == null or envelope.type != "res":
 		var message := tr("The design could not be made.")
-		if envelope != null and not String(envelope.error.get("message", "")).is_empty():
-			message = String(envelope.error.get("message", ""))
+		if envelope != null and not Messages.of_error(envelope.error).is_empty():
+			message = Messages.of_error(envelope.error)
 		_refuse(message)
 		return envelope
 	_active = false

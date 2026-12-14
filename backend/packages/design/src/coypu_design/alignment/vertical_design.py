@@ -12,21 +12,31 @@ import math
 
 import numpy as np
 
+from coypu_design.message_keys import MESSAGES
 from coypu_kernel.geometry.vertical import VerticalAlignment, VerticalCurve
+from coypu_kernel.messages import MessageError, keyed
 
 OVERLAP_EPS_M = 1e-9
 
 
-def _overlap_sentence(i: int, n: int, half: float, span: float) -> str:
+def _overlap_error(i: int, n: int, half: float, span: float) -> MessageError:
     """The overlap of the curves on the grade between VPI i and VPI i+1, with the sum and the remedy."""
     over = half - span
-    sum_text = f"their half lengths total {half:.1f} m across a {span:.1f} m gap"
-    remedy = f"reduce a radius or move the VPIs {over:.1f} m apart"
     if i == 0:
-        return f"the vertical curve at VPI 1 runs {over:.1f} m past the start VPI ({sum_text}); {remedy}"
+        return keyed(MESSAGES, "design.overlap_start", over=float(over), half=float(half), span=float(span))
     if i + 1 == n - 1:
-        return f"the vertical curve at VPI {i} runs {over:.1f} m past the end VPI ({sum_text}); {remedy}"
-    return f"the vertical curves at VPI {i} and VPI {i + 1} overlap by {over:.1f} m ({sum_text}); {remedy}"
+        return keyed(
+            MESSAGES, "design.overlap_end", index=i, over=float(over), half=float(half), span=float(span)
+        )
+    return keyed(
+        MESSAGES,
+        "design.overlap_between",
+        index=i,
+        next=i + 1,
+        over=float(over),
+        half=float(half),
+        span=float(span),
+    )
 
 
 def build_vertical(
@@ -35,32 +45,39 @@ def build_vertical(
     radii: list[float | None],
     station_start: float,
     station_end: float | None,
-) -> tuple[VerticalAlignment | None, list[tuple[int, str]]]:
+) -> tuple[VerticalAlignment | None, list[tuple[int, MessageError]]]:
     """(profile, issues). `issues` pairs a VPI index with a sentence. The profile is None if any is."""
-    issues: list[tuple[int, str]] = []
+    issues: list[tuple[int, MessageError]] = []
     n = len(stations)
     if n < 2:
-        return None, [(0, "a design needs a start VPI and an end VPI")]
+        return None, [(0, keyed(MESSAGES, "design.too_few_vpis"))]
     for i, (s, h) in enumerate(zip(stations, heights, strict=True)):
         if not (math.isfinite(s) and math.isfinite(h)):
-            issues.append((i, f"VPI {i} has a non-finite station or height"))
+            issues.append((i, keyed(MESSAGES, "design.vpi_not_finite", index=i)))
     if issues:
         return None, issues
     for i in range(1, n):
         if not stations[i] > stations[i - 1]:
-            issues.append((i, f"VPI {i} at station {stations[i]:.3f} m is not after VPI {i - 1}"))
+            issues.append(
+                (
+                    i,
+                    keyed(
+                        MESSAGES, "design.vpi_not_after", index=i, station=float(stations[i]), previous=i - 1
+                    ),
+                )
+            )
     if issues:
         return None, issues
     if station_end is not None:
         for i, s in enumerate(stations):
             if s < station_start - OVERLAP_EPS_M or s > station_end + OVERLAP_EPS_M:
-                issues.append((i, f"VPI {i} at station {s:.3f} m lies outside the alignment"))
+                issues.append((i, keyed(MESSAGES, "design.vpi_outside", index=i, station=float(s))))
     if radii[0] is not None or radii[-1] is not None:
-        issues.append((0 if radii[0] is not None else n - 1, "the first and last VPI cannot carry a curve"))
+        issues.append((0 if radii[0] is not None else n - 1, keyed(MESSAGES, "design.curve_ends_fixed")))
     for i in range(1, n - 1):
         r = radii[i]
         if r is not None and not (math.isfinite(r) and r > 0.0):
-            issues.append((i, f"VPI {i} has radius {r:g} m, which is not a positive radius"))
+            issues.append((i, keyed(MESSAGES, "design.vpi_radius_not_positive", index=i, radius=float(r))))
     if issues:
         return None, issues
 
@@ -80,7 +97,7 @@ def build_vertical(
         span = stations[i + 1] - stations[i]
         half = lengths[i] / 2.0 + lengths[i + 1] / 2.0
         if half > span + OVERLAP_EPS_M:
-            issues.append((i, _overlap_sentence(i, n, half, span)))
+            issues.append((i, _overlap_error(i, n, half, span)))
     if issues:
         return None, issues
     profile = VerticalAlignment(np.array(stations), np.array(heights), tuple(curves))

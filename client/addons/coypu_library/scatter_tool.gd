@@ -179,7 +179,7 @@ func commit() -> IpcEnvelope:
 		created.emit(String(envelope.result.get("generator_id", "")), envelope)
 		end()
 	elif envelope != null:
-		_message = String(envelope.error.get("message", ""))
+		_message = Messages.of_error(envelope.error)
 	return envelope
 
 
@@ -220,7 +220,7 @@ func _preview() -> void:
 
 func _on_reply(_seq: int, envelope: IpcEnvelope) -> void:
 	if envelope.type != "res":
-		_message = String(envelope.error.get("message", ""))
+		_message = Messages.of_error(envelope.error)
 		return
 	_message = ""
 	_reply = envelope.result

@@ -271,8 +271,8 @@ func place() -> IpcEnvelope:
 		return envelope
 	if envelope == null or envelope.type != "res":
 		var message := tr("The structure could not be placed.")
-		if envelope != null and not String(envelope.error.get("message", "")).is_empty():
-			message = String(envelope.error.get("message", ""))
+		if envelope != null and not Messages.of_error(envelope.error).is_empty():
+			message = Messages.of_error(envelope.error)
 		_last_sentence = message
 		_step = Step.END
 		refused.emit(message)

@@ -1300,9 +1300,11 @@ func test_warnings_come_before_the_class_table() -> void:
 func test_no_crs_warning_is_not_repeated_under_the_notice() -> void:
 	var backend := _backend()
 	var report := _las_report(null)
-	report.result["warnings"] = [
-		ImportDialog.NO_CRS_WARNING_PREFIX + "; choose one in the import settings, it will not be guessed",
-		"other",
+	var no_crs := "the source declares no coordinate reference system; choose one in the import settings, it will not be guessed"
+	report.result["warnings"] = [no_crs, "other"]
+	report.result["warning_refs"] = [
+		{"key": "import.no_crs", "args": {}, "message": no_crs},
+		{"key": "", "args": {}, "message": "other"},
 	]
 	backend.reply("import.inspect", [report])
 	var dialog := _dialog(backend)
@@ -1314,9 +1316,7 @@ func test_no_crs_warning_is_not_repeated_under_the_notice() -> void:
 	var texts := Array(dialog.report_texts())
 	assert_int(texts.count("No coordinate system declared — choose one in Settings")).append_failure_message("the notice is not shown once").is_equal(1)
 	assert_array(texts).append_failure_message("the other warning is missing").contains(["other"])
-	for text: String in texts:
-		assert_bool(text.begins_with(ImportDialog.NO_CRS_WARNING_PREFIX)) \
-			.append_failure_message("the no-CRS warning is repeated: %s" % text).is_false()
+	assert_bool(texts.has(no_crs)).append_failure_message("the no-CRS warning is repeated under the notice").is_false()
 
 
 ## A report too long for either screen, so its scroll is capped and the cap is what this test measures.
@@ -2607,21 +2607,21 @@ func test_the_server_hint_follows_a_sentence_with_a_full_stop_unless_it_has_one(
 	dialog.prepare(_one_alignment(0.0, 1000.0))
 	dialog.show_online_sources()
 	dialog.choose_provider("osm-overpass")
-	assert_str(dialog._with_server_hint("the request was refused")).is_equal("the request was refused. " + "Check the server in Settings, under OpenStreetMap server.")
-	assert_str(dialog._with_server_hint("the request was refused!")).is_equal("the request was refused! " + "Check the server in Settings, under OpenStreetMap server.")
-	assert_str(dialog._with_server_hint("the request was refused?")).is_equal("the request was refused? " + "Check the server in Settings, under OpenStreetMap server.")
+	assert_str(dialog._with_server_hint("the request was refused", "")).is_equal("the request was refused. " + "Check the server in Settings, under OpenStreetMap server.")
+	assert_str(dialog._with_server_hint("the request was refused!", "")).is_equal("the request was refused! " + "Check the server in Settings, under OpenStreetMap server.")
+	assert_str(dialog._with_server_hint("the request was refused?", "")).is_equal("the request was refused? " + "Check the server in Settings, under OpenStreetMap server.")
 
 
-## T-154 C fix 3 (N2): a message that already names Settings gets no second hint, so the Settings pointer is not said twice.
-func test_a_message_that_already_names_settings_gets_no_second_hint() -> void:
+## T-154 C fix 3 (N2): a sentence whose backend key already names Settings gets no second hint (ADR 0019: keys decide).
+func test_a_sentence_whose_key_names_settings_gets_no_second_hint() -> void:
 	var backend := _osm_backend()
 	var dialog := _dialog(backend)
 	dialog.prepare(_one_alignment(0.0, 1000.0))
 	dialog.show_online_sources()
 	dialog.choose_provider("osm-overpass")
-	var sentence := "Choose another server in Settings."
-	assert_str(dialog._with_server_hint(sentence)).is_equal(sentence)
-	assert_str(dialog._with_server_hint("")).is_equal("Check the server in Settings, under OpenStreetMap server.")
+	var sentence := "HTTP 502 from the Overpass server: try later, or choose another server in Settings."
+	assert_str(dialog._with_server_hint(sentence, "osm.bad_gateway")).is_equal(sentence)
+	assert_str(dialog._with_server_hint("", "")).is_equal("Check the server in Settings, under OpenStreetMap server.")
 
 
 ## T-154 C fix 2 (N3): the inspect sends the clip the user chose on the Source page, and the run sends the same clip. The

@@ -189,7 +189,7 @@ static func refusal_text(error: Dictionary) -> String:
 		var label := String(args.get("label", ""))
 		if not label.is_empty():
 			return TranslationServer.translate("Cannot go there: “%s” cannot be undone, so the history stops at it.") % label
-	return String(error.get("message", ""))
+	return Messages.of_error(error)
 
 
 ## The name the Origin column gives `origin`: empty for the app, which is not shown.

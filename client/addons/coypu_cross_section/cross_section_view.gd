@@ -244,7 +244,7 @@ func request_station(station_m: float) -> void:
 		if envelope != null and envelope.type == "res":
 			_show(envelope.result, seq)
 		elif envelope != null:
-			_footer.text = String(envelope.error.get("message", ""))
+			_footer.text = Messages.of_error(envelope.error)
 		break
 	_in_flight = false
 

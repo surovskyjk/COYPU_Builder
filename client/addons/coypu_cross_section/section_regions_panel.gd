@@ -229,7 +229,7 @@ func assign(regions: Array) -> IpcEnvelope:
 		# Deferred: the edit may have come from a control of the rows, whose signal can still be on the stack.
 		_draw_rows.call_deferred()
 	elif envelope != null:
-		_show_error(String(envelope.error.get("message", "")))
+		_show_error(Messages.of_error(envelope.error))
 	assigned.emit(envelope)
 	return envelope
 

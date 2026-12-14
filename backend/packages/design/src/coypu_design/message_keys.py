@@ -1,0 +1,35 @@
+"""The keyed sentences of coypu_design (ADR 0019, T-184): the vertical design's station, curve and overlap
+refusals.
+
+Each key is a stable dotted name and its template holds the English of the sentence; `{name}` fields are the
+named arguments, with raw values (a template formats its own number). The English of a key is byte-identical
+to the sentence the code produced before it was keyed.
+"""
+
+from __future__ import annotations
+
+from typing import Final
+
+MESSAGES: Final[dict[str, str]] = {
+    "design.too_few_vpis": "a design needs a start VPI and an end VPI",
+    "design.vpi_not_finite": "VPI {index} has a non-finite station or height",
+    "design.vpi_not_after": "VPI {index} at station {station:.3f} m is not after VPI {previous}",
+    "design.vpi_outside": "VPI {index} at station {station:.3f} m lies outside the alignment",
+    "design.curve_ends_fixed": "the first and last VPI cannot carry a curve",
+    "design.vpi_radius_not_positive": "VPI {index} has radius {radius:g} m, which is not a positive radius",
+    "design.overlap_start": (
+        "the vertical curve at VPI 1 runs {over:.1f} m past the start VPI "
+        "(their half lengths total {half:.1f} m across a {span:.1f} m gap); "
+        "reduce a radius or move the VPIs {over:.1f} m apart"
+    ),
+    "design.overlap_end": (
+        "the vertical curve at VPI {index} runs {over:.1f} m past the end VPI "
+        "(their half lengths total {half:.1f} m across a {span:.1f} m gap); "
+        "reduce a radius or move the VPIs {over:.1f} m apart"
+    ),
+    "design.overlap_between": (
+        "the vertical curves at VPI {index} and VPI {next} overlap by {over:.1f} m "
+        "(their half lengths total {half:.1f} m across a {span:.1f} m gap); "
+        "reduce a radius or move the VPIs {over:.1f} m apart"
+    ),
+}

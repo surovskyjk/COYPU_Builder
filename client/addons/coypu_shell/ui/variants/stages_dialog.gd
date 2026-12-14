@@ -312,7 +312,7 @@ func _run(method: String, params: Dictionary, select_after: String) -> void:
 
 
 func _show_problem(error: Dictionary) -> void:
-	_problem.text = Messages.text(String(error.get("key", "")), error.get("args", {}), String(error.get("message", "")))
+	_problem.text = Messages.of_error(error)
 	_problem.visible = true
 
 

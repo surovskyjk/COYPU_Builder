@@ -13,9 +13,9 @@ naming a PI or VPI index and a sentence.
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from typing import Final, Literal
+from typing import Any, Final, Literal
 
 import numpy as np
 
@@ -148,6 +148,8 @@ class Issue:
     sentence: str
     severity: Severity = "error"
     """An "error" refuses the design. A "warning" is built as designed and carried by the evaluation."""
+    key: str = ""  # the message key of `sentence` (ADR 0019); "" while it is not keyed
+    args: Mapping[str, Any] = field(default_factory=dict)  # the raw named values of `key`
 
 
 class Infeasible(Exception):
@@ -503,7 +505,9 @@ def _finish(design: AlignmentDesign, h: _Horizontal) -> Evaluation:
     radii = [v.radius for v in design.vpis]
     s1 = h.horizontal.station_end if h.horizontal is not None else None
     vertical, vissues = vertical_design.build_vertical(stations, heights, radii, design.station_start, s1)
-    issues.extend(Issue("VPI", i, text) for i, text in vissues)
+    issues.extend(
+        Issue("VPI", i, error.message, key=error.key, args=error.message_args) for i, error in vissues
+    )
     windows: list[cant_design.CantWindow] = []
     cant_profile: CantProfile | None = None
     if h.horizontal is not None:

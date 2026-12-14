@@ -332,7 +332,7 @@ func fetch_runs() -> bool:
 		return true  # the project was replaced while the list was read: its reply is not stored (F70)
 	if envelope.type != "res":
 		if envelope.error.get("code", "") != "E_NO_PROJECT":
-			EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), envelope.error.get("message", ""))
+			EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), Messages.of_error(envelope.error))
 			return false
 	var before := _runs.duplicate(true)
 	_runs.clear()
@@ -384,7 +384,7 @@ func fetch_alignment_table(alignment_id: String, spacing_m: float = 1.0) -> Alig
 		"alignment.frame_table", {"alignment_id": alignment_id, "spacing_m": spacing_m}
 	)
 	if envelope.type != "res":
-		EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), envelope.error.get("message", ""))
+		EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), Messages.of_error(envelope.error))
 		return null
 
 	var table := AlignmentTable.from_envelope(envelope)
@@ -411,7 +411,7 @@ func fetch_run_table(run_id: String, dt: float = 0.05) -> RunTable:
 
 	var envelope := await Backend.request("run.get", {"run_id": run_id, "dt": dt})
 	if envelope.type != "res":
-		EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), envelope.error.get("message", ""))
+		EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), Messages.of_error(envelope.error))
 		return null
 
 	var table := RunTable.from_envelope(envelope)
@@ -444,7 +444,7 @@ func fetch_track_mesh(
 
 	var envelope := await Backend.request("alignment.track_mesh", params)
 	if envelope.type != "res":
-		EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), envelope.error.get("message", ""))
+		EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), Messages.of_error(envelope.error))
 		return null
 
 	pages[page_key] = {"chunk_length_m": chunk_length_m, "spacing_m": spacing_m, "envelope": envelope}
@@ -472,7 +472,7 @@ func fetch_track_mesh_chunks(
 	}
 	var envelope := await Backend.request("alignment.track_mesh", params)
 	if envelope.type != "res":
-		EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), envelope.error.get("message", ""))
+		EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), Messages.of_error(envelope.error))
 		return []
 
 	var chunks: Array = envelope.result.get("chunks", [])
@@ -528,7 +528,7 @@ func _report_terrain_failure(envelope: IpcEnvelope) -> void:
 	# A listing refused for too many tiles is one status message from the field, not a backend error (T-135 Part C).
 	if code == "E_BAD_PARAMS" and (envelope.method == "terrain.tiles" or envelope.method == "imagery.tiles"):
 		return
-	EventBus.backend_error.emit(code, envelope.error.get("message", ""))
+	EventBus.backend_error.emit(code, Messages.of_error(envelope.error))
 
 
 ## Coroutine. `imagery.tiles` for one level (0 to 4): the `IpcEnvelope` as the backend answered it, so the caller can
@@ -606,7 +606,7 @@ func _report_context_failure(envelope: IpcEnvelope) -> void:
 		return
 	if code == "E_BAD_PARAMS" and envelope.method == "context.mesh":
 		return
-	EventBus.backend_error.emit(code, envelope.error.get("message", ""))
+	EventBus.backend_error.emit(code, Messages.of_error(envelope.error))
 
 
 ## The context object selected in the 3D view (T-155), or an empty Dictionary. Its `id` is the selection's id.
@@ -706,7 +706,7 @@ func set_imagery_warnings(warnings: PackedStringArray) -> void:
 func fetch_catalogue() -> void:
 	var envelope := await Backend.request("catalogue.vehicles", {})
 	if envelope.type != "res":
-		EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), envelope.error.get("message", ""))
+		EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), Messages.of_error(envelope.error))
 		return
 
 	_catalogue.clear()
@@ -731,7 +731,7 @@ func fetch_trainset(trainset_id: String) -> Variant:
 
 	var envelope := await Backend.request("trainset.get", {"trainset_id": trainset_id})
 	if envelope.type != "res":
-		EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), envelope.error.get("message", ""))
+		EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), Messages.of_error(envelope.error))
 		return null
 
 	_trainsets[trainset_id] = envelope.result
@@ -748,7 +748,7 @@ func create_trainset(spec_key: String, units: int = 1, name: String = "") -> Var
 		"trainset.create", {"spec_key": spec_key, "units": units, "name": name}
 	)
 	if envelope.type != "res":
-		EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), envelope.error.get("message", ""))
+		EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), Messages.of_error(envelope.error))
 		return null
 
 	var trainset_id := str(envelope.result.get("trainset_id", ""))
@@ -771,7 +771,7 @@ func fetch_ground_profile(alignment_id: String, spacing_m: float = 10.0) -> Dict
 	var generation := _ground_profile_generation
 	var envelope := await _ground_profile_request({"alignment_id": alignment_id, "spacing_m": spacing_m})
 	if envelope.type != "res":
-		var message := String(envelope.error.get("message", ""))
+		var message := Messages.of_error(envelope.error)
 		_ground_profile_error = message
 		EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), message)
 		return {}
@@ -845,7 +845,7 @@ func import_coypu(path: String, params: Dictionary = {}) -> bool:
 	var envelope := await Backend.request("import.coypu", request)
 	if envelope.type != "res":
 		if not Backend.is_cancelled(envelope):
-			EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), envelope.error.get("message", ""))
+			EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), Messages.of_error(envelope.error))
 		return false
 	set_import_coypu_result(envelope.result)
 	return true
@@ -986,9 +986,9 @@ func _history_step(method: String, done_text: String) -> bool:
 	var envelope := await Backend.request(method, {})
 	if envelope.type != "res":
 		if String(envelope.error.get("code", "")) == "E_BAD_PARAMS":
-			EventBus.status_message.emit(String(envelope.error.get("message", "")))  # nothing to do, or an untracked entry
+			EventBus.status_message.emit(Messages.of_error(envelope.error))  # nothing to do, or an untracked entry
 		else:
-			EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), envelope.error.get("message", ""))
+			EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), Messages.of_error(envelope.error))
 		return false
 	_document_revision = int(envelope.result.get("revision", _document_revision))
 	EventBus.status_message.emit(done_text)
@@ -1202,7 +1202,7 @@ func refresh_mirror() -> void:
 	if got.type != "res":
 		var code := String(got.error.get("code", "E_INTERNAL"))
 		if code != "E_NO_PROJECT" and code != "E_NO_SESSION":
-			EventBus.backend_error.emit(code, String(got.error.get("message", "")))
+			EventBus.backend_error.emit(code, Messages.of_error(got.error))
 		return
 	if String(got.result.get("project_id", "")) != started:
 		return
@@ -1320,7 +1320,7 @@ func _fetch_sources(emit_unchanged: bool) -> bool:
 			_sources.clear()
 			_after_sources_replaced()
 			return true
-		EventBus.backend_error.emit(code, envelope.error.get("message", ""))
+		EventBus.backend_error.emit(code, Messages.of_error(envelope.error))
 		return false
 	var before := _sources.duplicate(true)
 	_sources.clear()
@@ -1376,7 +1376,7 @@ func update_source(source_id: String, fields: Dictionary) -> Variant:
 	params["source_id"] = source_id
 	var envelope := await _source_request("source.update", params)
 	if envelope.type != "res":
-		EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), envelope.error.get("message", ""))
+		EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), Messages.of_error(envelope.error))
 		return null
 	var summary: Dictionary = envelope.result.duplicate(true)
 	var index := _index_of_source(source_id)
@@ -1394,7 +1394,7 @@ func update_source(source_id: String, fields: Dictionary) -> Variant:
 func remove_source(source_id: String) -> bool:
 	var envelope := await _source_request("source.remove", {"source_id": source_id})
 	if envelope.type != "res":
-		EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), envelope.error.get("message", ""))
+		EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), Messages.of_error(envelope.error))
 		return false
 	var kind := String(envelope.result.get("kind", ""))
 	var index := _index_of_source(source_id)
@@ -1415,7 +1415,7 @@ func update_alignment(alignment_id: String, fields: Dictionary) -> Variant:
 	params["alignment_id"] = alignment_id
 	var envelope := await _source_request("alignment.update", params)
 	if envelope.type != "res":
-		EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), envelope.error.get("message", ""))
+		EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), Messages.of_error(envelope.error))
 		return null
 	var summary: Dictionary = envelope.result.duplicate(true)
 	for index in _alignments.size():
@@ -1434,7 +1434,7 @@ func fetch_source_detail(source_id: String) -> Dictionary:
 	var generation := _source_detail_generation
 	var envelope := await _source_request("source.get", {"source_id": source_id})
 	if envelope.type != "res":
-		EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), envelope.error.get("message", ""))
+		EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), Messages.of_error(envelope.error))
 		return {}
 	var detail: Dictionary = envelope.result.duplicate(true)
 	if generation == _source_detail_generation:
@@ -1447,7 +1447,7 @@ func fetch_source_detail(source_id: String) -> Dictionary:
 func fetch_source_changes(source_id: String) -> Dictionary:
 	var envelope := await _source_request("source.changes", {"source_id": source_id})
 	if envelope.type != "res":
-		EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), envelope.error.get("message", ""))
+		EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), Messages.of_error(envelope.error))
 		return {}
 	var changes: Variant = envelope.result.get("changes")
 	return (changes as Dictionary).duplicate(true) if changes is Dictionary else {}
@@ -1484,7 +1484,7 @@ func read_provider_catalogue() -> Dictionary:
 	var listed: Array = []
 	var envelope := await _source_request("import.formats", {})
 	if envelope.type != "res":
-		EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), envelope.error.get("message", ""))
+		EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), Messages.of_error(envelope.error))
 		return {"answered": false, "providers": listed}
 	for entry: Variant in envelope.result.get("providers", []):
 		if entry is Dictionary:
@@ -1593,7 +1593,7 @@ func set_context_override(object_id: String, kind: String, hidden: bool, height_
 	var params := {"object_id": object_id, "hidden": hidden, "height_m": null if height_m == null else float(height_m), "note": note}
 	var envelope := await _context_request("context.override", params)
 	if envelope.type != "res":
-		return {"error": envelope.error.get("code", "E_INTERNAL"), "message": envelope.error.get("message", "")}
+		return {"error": envelope.error.get("code", "E_INTERNAL"), "message": Messages.of_error(envelope.error)}
 	var override: Variant = envelope.result.get("override")
 	if override is Dictionary:
 		_overrides[object_id] = (override as Dictionary).duplicate(true)

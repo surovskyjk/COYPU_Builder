@@ -101,7 +101,7 @@ func _switch(variant_id: String) -> void:
 	var envelope := await Session.activate_variant(variant_id)
 	_switching = false
 	if envelope.type != "res":
-		EventBus.status_message.emit(String(envelope.error.get("message", "")))
+		EventBus.status_message.emit(Messages.of_error(envelope.error))
 	else:
 		EventBus.status_message.emit(tr("Switched to the variant “%s”.") % Session.active_variant_name())
 	_rebuild()

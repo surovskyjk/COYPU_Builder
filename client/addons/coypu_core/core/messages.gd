@@ -16,6 +16,17 @@ static func text(key: String, args: Dictionary, fallback: String) -> String:
 	return fill(template, args)
 
 
+## The text of a backend error (`code`, `key`, `args`, `message`): the client's template for its key, else the backend's English.
+static func of_error(error: Dictionary) -> String:
+	return text(String(error.get("key", "")), error.get("args", {}), String(error.get("message", "")))
+
+
+## The sentence of an issue or reason dictionary (`key`, `args`, `sentence`): the client's template for its key, else the
+## backend's English `sentence`.
+static func sentence_of(item: Dictionary) -> String:
+	return text(String(item.get("key", "")), item.get("args", {}), String(item.get("sentence", "")))
+
+
 ## Fills each `{name}` in `template` with the matching value of `args`: an int is counted, a float is shown as it is,
 ## and any other value is shown as text.
 static func fill(template: String, args: Dictionary) -> String:

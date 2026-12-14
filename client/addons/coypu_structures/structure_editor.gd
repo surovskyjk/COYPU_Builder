@@ -292,7 +292,7 @@ func _on_delete_requested(structure_id: String) -> void:
 	if envelope == null or envelope.type != "res":
 		var message := tr("The structure could not be deleted.")
 		if envelope != null:
-			message = String(envelope.error.get("message", message))
+			message = Messages.of_error(envelope.error) if envelope.error.has("message") else message
 		EventBus.status_message.emit(message)
 
 

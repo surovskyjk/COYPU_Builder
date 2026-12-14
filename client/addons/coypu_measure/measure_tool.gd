@@ -432,7 +432,7 @@ func _too_few_sentence() -> String:
 func _sentence_of(envelope: IpcEnvelope, fallback: String) -> String:
 	if envelope != null and envelope.type != "res":
 		var key := String(envelope.error.get("key", ""))
-		var english := String(envelope.error.get("message", ""))
+		var english := Messages.of_error(envelope.error)
 		var sentence := MeasureText.key_sentence(key, english)
 		if not sentence.is_empty():
 			return sentence

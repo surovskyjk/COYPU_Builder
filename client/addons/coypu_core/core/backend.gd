@@ -361,7 +361,7 @@ func _do_handshake() -> void:
 		return
 	if hello.type != "res":
 		push_error("Backend: session.hello failed: %s" % str(hello.error))
-		EventBus.backend_error.emit(hello.error.get("code", "E_INTERNAL"), hello.error.get("message", ""))
+		EventBus.backend_error.emit(hello.error.get("code", "E_INTERNAL"), Messages.of_error(hello.error))
 		_client.close()
 		_handle_connection_lost()
 		return

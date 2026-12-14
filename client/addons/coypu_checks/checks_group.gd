@@ -246,4 +246,4 @@ func _report(envelope: IpcEnvelope) -> void:
 	if envelope == null or envelope.type == "res":
 		return
 	var error := envelope.error
-	EventBus.status_message.emit(Messages.text(String(error.get("key", "")), error.get("args", {}), String(error.get("message", ""))))
+	EventBus.status_message.emit(Messages.of_error(error))

@@ -368,7 +368,7 @@ func release_drag() -> void:
 		_waiting_commit = false
 		_ghost = PackedVector2Array()
 		_readout = ""
-		_refusal = String(envelope.error.get("message", ""))
+		_refusal = Messages.of_error(envelope.error)
 		edit_refused.emit(_refusal)
 		queue_redraw()
 
@@ -425,7 +425,7 @@ func lock_reason() -> String:
 func _send_edit(edit: Dictionary) -> IpcEnvelope:
 	var envelope: IpcEnvelope = await _request.call("design.edit", {"design_id": _design_id, "edit": edit})
 	if envelope != null and envelope.type != "res":
-		_refusal = String(envelope.error.get("message", ""))
+		_refusal = Messages.of_error(envelope.error)
 		edit_refused.emit(_refusal)
 		queue_redraw()
 	return envelope
@@ -507,7 +507,7 @@ static func readout_for(reply: Dictionary, edit: Dictionary = {}, start_height: 
 
 static func _first_sentence(issues: Array) -> String:
 	for issue: Dictionary in issues:
-		return String(issue.get("sentence", ""))
+		return Messages.sentence_of(issue)
 	return TranslationServer.translate("The edit is not possible.")
 
 

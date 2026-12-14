@@ -118,7 +118,7 @@ func commit(key: String, value: Variant) -> IpcEnvelope:
 			return null
 	var envelope: IpcEnvelope = await _send.call(method, params)
 	if envelope != null and envelope.type != "res":
-		_message.text = String(envelope.error.get("message", ""))
+		_message.text = Messages.of_error(envelope.error)
 	elif envelope != null:
 		_message.text = ""
 	committed.emit(method, envelope)

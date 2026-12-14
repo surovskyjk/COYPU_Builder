@@ -254,7 +254,7 @@ func apply_speeds(envelope: IpcEnvelope) -> void:
 			_message = ""
 		else:
 			_status = Status.FAILED
-			_message = tr("The speeds could not be read: %s") % String(error.get("message", ""))
+			_message = tr("The speeds could not be read: %s") % Messages.of_error(error)
 	_applied += 1
 	_sync_selector()
 	_redraw()
@@ -436,7 +436,7 @@ func _compute_failure(envelope: IpcEnvelope) -> String:
 	var error: Dictionary = envelope.error
 	if String(error.get("code", "")) == EMPTY_CODE and String(error.get("key", "")) == KEY_NO_VEHICLES:
 		return tr("No vehicle of the project can be run by the engines. Open a COYPU run to bring its vehicles.")
-	return tr("Compute speeds failed: %s") % String(error.get("message", ""))
+	return tr("Compute speeds failed: %s") % Messages.of_error(error)
 
 
 func _on_compute_pressed() -> void:

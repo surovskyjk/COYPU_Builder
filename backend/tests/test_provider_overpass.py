@@ -984,8 +984,12 @@ def test_four_502s_fail_naming_the_status_and_never_halve_the_box(overpass, monk
     script.answer = lambda data: (502, b"bad gateway", {})
     with pytest.raises(fetch.HttpError) as info:
         _fetch(monkeypatch, base, _inset_clip(_cell_box(*_kralupy_cell())), SourceKind.BUILDINGS, tmp_path)
-    assert str(info.value) == osm_overpass.BAD_GATEWAY_TEXT
-    assert "502" in str(info.value)
+    assert (
+        str(info.value)
+        == "HTTP 502 from the Overpass server: try later, or choose another server in Settings."
+    )
+    assert info.value.key == "osm.bad_gateway"
+    assert info.value.message_args == {"status": 502}
     assert sleeps == [10.0, 30.0, 60.0]
     assert len(script.posts) == 4
 

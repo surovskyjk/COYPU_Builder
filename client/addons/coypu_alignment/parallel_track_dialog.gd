@@ -143,8 +143,8 @@ func submit() -> bool:
 	get_ok_button().disabled = false
 	if envelope == null or envelope.type != "res":
 		var message := tr("The backend did not answer.")
-		if envelope != null and not String(envelope.error.get("message", "")).is_empty():
-			message = String(envelope.error.get("message", ""))
+		if envelope != null and not Messages.of_error(envelope.error).is_empty():
+			message = Messages.of_error(envelope.error)
 		_show_error(message)
 		return false
 	_show_error("")

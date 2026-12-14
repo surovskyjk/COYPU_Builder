@@ -1747,6 +1747,8 @@ class IssueDTO(msgspec.Struct, frozen=True):
     index: int
     severity: str  # "error" refuses the design; "warning" is built as drawn
     sentence: str
+    key: str = ""  # the message key of `sentence` (ADR 0019); "" while it is not keyed
+    args: dict[str, str | int | float] = msgspec.field(default_factory=dict)  # the raw named values of `key`
 
 
 class DesignCreateResult(msgspec.Struct, frozen=True):

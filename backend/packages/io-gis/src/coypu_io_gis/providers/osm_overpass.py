@@ -41,6 +41,7 @@ import numpy as np
 
 from coypu_document import cache as provider_cache
 from coypu_io_gis.envelope import GisExtraMissing
+from coypu_io_gis.message_keys import MESSAGES as GIS_MESSAGES
 from coypu_io_gis.providers import check_keys, clip_from_query, clip_in_crs, clip_to_query, fetch, tiling
 from coypu_io_gis.providers.tiling import Box
 from coypu_io_gis.sources.registry import InspectReport
@@ -49,6 +50,7 @@ from coypu_io_gis.vector.osm_xml import DECLARED_CRS, MAX_OSM_BYTES
 from coypu_io_gis.vector.osm_xml import FORMAT_ID as OSM_FORMAT_ID
 from coypu_kernel.cancel import CancelToken
 from coypu_kernel.crs import ProjectCRS
+from coypu_kernel.messages import render
 from coypu_model.context import MAX_VERTICES, OSM_RULES, OSM_SCHEME
 from coypu_model.sources import ImportSettings, SourceKind
 
@@ -85,7 +87,6 @@ MAX_HALVINGS = 2  # a box is halved at most twice: one box becomes at most 16 re
 # A 502 from the public server is waited out on the shared schedule and never halves the box: only a 504 or an
 # error remark does (T-154 C fix 2). The shared SERVER_BUSY_STATUSES stay (429, 503) for the other providers.
 OVERPASS_BUSY_STATUSES = (429, 502, 503)
-BAD_GATEWAY_TEXT = "HTTP 502 from the Overpass server: try later, or choose another server in Settings."
 MERGE_ORDER = ("node", "way", "relation")
 MERGE_HEADER = b'<?xml version="1.0" encoding="UTF-8"?>\n<osm version="0.6">\n'
 MERGE_FOOTER = b"</osm>\n"
@@ -475,7 +476,7 @@ def _public_failure(exc: Exception, endpoint: str | None) -> Exception:
         if url:
             text = text.replace(url, shown(url))
     if isinstance(exc, fetch.HttpError):
-        return fetch.HttpError(text, exc.status)
+        return fetch.HttpError(text, exc.status, key=exc.key, message_args=exc.message_args)
     if isinstance(exc, (GisExtraMissing, ProjError)) or type(exc) is ValueError:
         return type(exc)(text)
     if isinstance(exc, OSError):
@@ -617,7 +618,12 @@ class _Fetch:
         except fetch.HttpError as exc:
             if exc.status != 502:
                 raise
-            raise fetch.HttpError(BAD_GATEWAY_TEXT, 502) from None
+            raise fetch.HttpError(
+                render(GIS_MESSAGES, "osm.bad_gateway", {"status": 502}),
+                502,
+                key="osm.bad_gateway",
+                message_args={"status": 502},
+            ) from None
         try:
             if response.status_code == 504:
                 raise _Overloaded()

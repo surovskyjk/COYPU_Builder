@@ -29,6 +29,7 @@ from coypu_io_gis.config import UserConfig, load_user_config
 from coypu_io_landxml.dialects import resolve_coordinates
 from coypu_kernel.crs import ProjectCRS
 from coypu_model.sources import ImportSettings, SourceKind
+from coypu_protocol.messages import MessageRef
 
 READER_GROUP = "coypu_builder.readers"
 PROVIDER_GROUP = "coypu_builder.providers"
@@ -302,6 +303,8 @@ class InspectReport:
     # A raster's sample type, when the reader has one (F51): a confirmed nodata is cast to it before it is
     # compared and recorded. None for every other source.
     nodata_dtype: str | None = None
+    # the keyed form of each warning, parallel to `warnings` (ADR 0019); empty until the inspection gives them
+    warning_refs: tuple[MessageRef, ...] = ()
 
 
 @dataclass(frozen=True)

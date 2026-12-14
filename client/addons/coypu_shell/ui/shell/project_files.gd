@@ -1014,7 +1014,7 @@ func _message(envelope: IpcEnvelope) -> String:
 	var code := String(envelope.error.get("code", ""))
 	if sentence_by_code().has(code):
 		return String(sentence_by_code()[code])
-	var message := String(envelope.error.get("message", ""))
+	var message := Messages.of_error(envelope.error)
 	if message.is_empty():
 		message = code if not code.is_empty() else ERROR_CODE_FALLBACK
 	return message

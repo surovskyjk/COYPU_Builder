@@ -149,6 +149,9 @@ func _run(scenario_path: String) -> void:
 		return
 
 	if _errors.is_empty():
+		# T-184 B: a `locale` scenario installs its catalogue before any scene is built, so every keyed sentence shows through its key.
+		if not _scenario.locale.is_empty():
+			CaptureLocale.install()
 		# T-135 Part C: a variable an import path names is read here, so a scenario run without tools/capture.ps1 still
 		# expands it. An unset one skips the whole scenario, which exits 0 with its reason.
 		var values := {}

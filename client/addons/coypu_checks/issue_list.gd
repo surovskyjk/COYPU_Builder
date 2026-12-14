@@ -208,7 +208,7 @@ func confirm_note() -> void:
 	var envelope := await _checks.note(_note_issue, _note_field.text.strip_edges(), accept)
 	if envelope != null and envelope.type != "res":
 		var error := envelope.error
-		EventBus.status_message.emit(Messages.text(String(error.get("key", "")), error.get("args", {}), String(error.get("message", ""))))
+		EventBus.status_message.emit(Messages.of_error(error))
 
 
 # --- the rows -----------------------------------------------------------------------------------------------------------
@@ -522,4 +522,4 @@ func _on_example_pressed(pack: Dictionary) -> void:
 	var envelope := await _checks.set_active_pack(mode, String(pack.get("hash", "")))
 	if envelope != null and envelope.type != "res":
 		var error := envelope.error
-		EventBus.status_message.emit(Messages.text(String(error.get("key", "")), error.get("args", {}), String(error.get("message", ""))))
+		EventBus.status_message.emit(Messages.of_error(error))

@@ -101,6 +101,7 @@ from coypu_io_gis.imagery.cuzk_wmts import tile_report
 from coypu_io_gis.imagery.mesh_tiles import ImageryTile, compose_tile, height_range
 from coypu_io_gis.message_keys import MESSAGES as GIS_MESSAGES
 from coypu_io_gis.providers import is_snapshot, provider_known, provider_reader, register_builtin_providers
+from coypu_io_gis.providers.fetch import HttpError
 from coypu_io_gis.sources.hints import ProductHints, product_hints
 from coypu_io_gis.sources.registry import PROVIDER_ID_FORM, InspectReport, plugin_report
 from coypu_io_gis.sources.registry import providers as registered_providers
@@ -127,6 +128,7 @@ from coypu_io_gis.sources.runner import (
     run_snapshot_import,
     snapshot_cache_files,
     stored_payloads,
+    warning_refs_of,
 )
 from coypu_io_gis.terrain import register_builtin_readers
 from coypu_io_gis.vector import register_vector_readers
@@ -160,7 +162,7 @@ from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.geometry.cant import RotationPivot
 from coypu_kernel.imagery import ImageryLayer, bounds_meet
 from coypu_kernel.lrs import frames
-from coypu_kernel.messages import keyed
+from coypu_kernel.messages import MessageError, keyed
 from coypu_kernel.sampling import FrameTable, bake_frame_table, bake_stations
 from coypu_kernel.terrain import TerrainGrid, TerrainPoints, TerrainTin
 from coypu_kernel.terrain_surface import (
@@ -2708,6 +2710,13 @@ def _source_kind(raw: str) -> SourceKind:
         raise ProtocolError(ErrorCode.BAD_PARAMS, f"unknown kind '{raw}' (one of: {known})") from exc
 
 
+def _keyed_fields(exc: BaseException) -> dict[str, Any]:
+    """The key and raw values of a keyed refusal (ADR 0019), for a `ProtocolError`; none if unkeyed."""
+    if isinstance(exc, MessageError | HttpError):
+        return {"key": exc.key, "args": dict(exc.message_args)}
+    return {}
+
+
 def _inspect_result(report: InspectReport, hints: ProductHints | None = None) -> ImportInspectResult:
     """The wire answer.
     `hints` are the file-name guesses of F53: they fill `licence_hint` only where the reader gave none, and
@@ -2724,6 +2733,7 @@ def _inspect_result(report: InspectReport, hints: ProductHints | None = None) ->
         suggested_settings=_settings_to_dto(report.suggested),
         licence_hint=licence_hint,
         warnings=tuple(report.warnings),
+        warning_refs=warning_refs_of(report),
         attribution_hint=None if hints is None else hints.attribution,
     )
 
@@ -2830,7 +2840,7 @@ async def handle_import_inspect(session: Session, params: dict[str, Any] | None)
     except (GisExtraMissing, ReaderFailure) as exc:
         raise ProtocolError(ErrorCode.INTERNAL, str(exc)) from exc
     except (ValueError, OSError, ProjError) as exc:
-        raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
+        raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc), **_keyed_fields(exc)) from exc
     except Exception as exc:  # a plugin's malformed answer must not drop the connection
         raise ProtocolError(ErrorCode.INTERNAL, f"import failed: {type(exc).__name__}: {exc}") from exc
     check_job()  # a reader that swallowed the cancel still answers E_CANCELLED (T-163 Part B)
@@ -2960,7 +2970,7 @@ async def handle_import_run(session: Session, params: dict[str, Any] | None) -> 
     except (GisExtraMissing, ReaderFailure) as exc:
         raise ProtocolError(ErrorCode.INTERNAL, store.scrub(str(exc))) from exc
     except (ValueError, OSError, ProjError) as exc:
-        raise ProtocolError(ErrorCode.BAD_PARAMS, store.scrub(str(exc))) from exc
+        raise ProtocolError(ErrorCode.BAD_PARAMS, store.scrub(str(exc)), **_keyed_fields(exc)) from exc
     except Exception as exc:  # a plugin's malformed answer must not drop the connection
         raise ProtocolError(
             ErrorCode.INTERNAL, f"import failed: {type(exc).__name__}: {store.scrub(str(exc))}"
@@ -3113,6 +3123,7 @@ async def _import_answer(
         unchanged=len(recon.unchanged),
         removed=len(recon.removed),
         warnings=outcome.warnings,
+        warning_refs=tuple(wire.MessageRef(key="", message=text) for text in outcome.warnings),
         changes=changes,
     )
     return msgspec.to_builtins(result), {}
@@ -6287,15 +6298,18 @@ def handle_design_parallel_default(session: Session, params: dict[str, Any] | No
     return msgspec.to_builtins(reply), {}
 
 
-def _refusal_issue(edit: Any, sentence: str) -> IssueDTO:
-    """The issue of a refused preview: it names the vertical or horizontal element the edit touches."""
+def _refusal_issue(edit: Any, sentence: str, error: BaseException | None = None) -> IssueDTO:
+    """The issue of a refused preview: it names the vertical or horizontal element the edit touches, and
+    carries the key and raw values of its sentence when the refusal is keyed (ADR 0019)."""
+    key = getattr(error, "key", "")
+    args = dict(getattr(error, "message_args", {}))
     vpi = design_views.vpi_index_of(edit)
     if vpi is not None:
-        return IssueDTO(element="VPI", index=vpi, severity="error", sentence=sentence)
+        return IssueDTO(element="VPI", index=vpi, severity="error", sentence=sentence, key=key, args=args)
     pi = design_views.pi_index_of(edit)
     if pi is not None:
-        return IssueDTO(element="PI", index=pi, severity="error", sentence=sentence)
-    return IssueDTO(element="CANT", index=0, severity="error", sentence=sentence)
+        return IssueDTO(element="PI", index=pi, severity="error", sentence=sentence, key=key, args=args)
+    return IssueDTO(element="CANT", index=0, severity="error", sentence=sentence, key=key, args=args)
 
 
 def _preview_work(project: ProjectState, req: DesignPreviewParams, base: BasePoint) -> HandlerResult:
@@ -6308,7 +6322,7 @@ def _preview_work(project: ProjectState, req: DesignPreviewParams, base: BasePoi
         result = design_commands.apply_edit(entry.design, req.edit, evaluation)
     except ProtocolError as exc:
         reply = DesignPreviewResult(
-            seq=req.seq, feasible=False, issues=(_refusal_issue(req.edit, exc.message),)
+            seq=req.seq, feasible=False, issues=(_refusal_issue(req.edit, exc.message, exc),)
         )
         return msgspec.to_builtins(reply), {}
     span = result.span

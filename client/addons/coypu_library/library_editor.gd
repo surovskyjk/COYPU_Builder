@@ -585,7 +585,7 @@ func _commit_place(keep: bool) -> void:
 	if envelope == null or envelope.type != "res":
 		_pending_commit = {}
 		if envelope != null:
-			EventBus.status_message.emit(String(envelope.error.get("message", "")))
+			EventBus.status_message.emit(Messages.of_error(envelope.error))
 
 
 func _commit_array() -> void:
@@ -616,7 +616,7 @@ func _release_gizmo() -> void:
 	if envelope == null or envelope.type != "res":
 		_pending_commit = {}
 		if envelope != null:
-			EventBus.status_message.emit(String(envelope.error.get("message", "")))
+			EventBus.status_message.emit(Messages.of_error(envelope.error))
 
 
 func _await_commit(method: String, envelope: IpcEnvelope) -> void:

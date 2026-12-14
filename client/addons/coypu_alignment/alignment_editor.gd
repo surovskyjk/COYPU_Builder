@@ -395,7 +395,7 @@ func derive_selected() -> void:
 		return
 	var envelope: IpcEnvelope = await _request.call("design.derive", {"alignment_id": source})
 	if envelope == null or envelope.type != "res":
-		EventBus.status_message.emit(String(envelope.error.get("message", "")) if envelope != null else tr("The design could not be derived."))
+		EventBus.status_message.emit(Messages.of_error(envelope.error) if envelope != null else tr("The design could not be derived."))
 		return
 	var result: Dictionary = envelope.result
 	if not bool(result.get("stored", false)):
@@ -481,7 +481,7 @@ func _design_count() -> int:
 func send_edit(edit: Dictionary) -> IpcEnvelope:
 	var envelope := await send_quiet(edit)
 	if envelope != null and envelope.type != "res":
-		EventBus.status_message.emit(String(envelope.error.get("message", "")))
+		EventBus.status_message.emit(Messages.of_error(envelope.error))
 	return envelope
 
 
@@ -951,7 +951,7 @@ func _commit_drag() -> void:
 	if envelope.type != "res":
 		_ghost.hide_ghost()
 		_commit_started_usec = -1
-		EventBus.status_message.emit(String(envelope.error.get("message", "")))
+		EventBus.status_message.emit(Messages.of_error(envelope.error))
 
 
 func _cancel_drag() -> void:
@@ -1240,5 +1240,5 @@ func _text_field_has_focus() -> bool:
 
 func _first_sentence(issues: Array) -> String:
 	for issue: Dictionary in issues:
-		return String(issue.get("sentence", ""))
+		return Messages.sentence_of(issue)
 	return tr("The edit is not possible.")

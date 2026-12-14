@@ -1,0 +1,35 @@
+{
+  "project": "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu",
+  "resolution": [1600, 900],
+  "ready_timeout_s": 300,
+  "locale": "pseudo",
+  "imports": [],
+  "shots": [
+    {
+      "name": "pseudo_import_no_crs_report",
+      "camera": "orbit",
+      "time_s": 208.0,
+      "settle_frames": 60,
+      "ui": "visible",
+      "preset": "engineering",
+      "dialog": "import",
+      "import_dialog": {"step": "report", "files": ["${COYPU_CAPTURE_SAMPLES}/sample_terrain_nocrs.tif"]}
+    },
+    {
+      "name": "pseudo_profile_after_refused_drag",
+      "camera": "wayside",
+      "time_s": 900.0,
+      "settle_frames": 60,
+      "ui": "visible",
+      "preset": "engineering",
+      "bottom_tab": "profile"
+    }
+  ],
+  "profile_vpi_drag": {
+    "presets": ["engineering"],
+    "vpi_index": 2,
+    "duration_s": 2.5,
+    "normal_s": 1.2,
+    "path_px": [[0.0, 0.0], [1.0, 300.0], [1.6, 600.0], [2.5, 600.0]]
+  }
+}

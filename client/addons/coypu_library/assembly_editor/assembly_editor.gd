@@ -170,7 +170,7 @@ static func refusal_text(error: Dictionary) -> String:
 			return TranslationServer.translate("The backend is busy. Try again in a moment.")
 		"E_TIMEOUT", "E_DISCONNECTED":
 			return TranslationServer.translate("The backend did not answer. Wait for it to reconnect, then try again.")
-	return Messages.text(key, args, String(error.get("message", "")))
+	return Messages.of_error(error)
 
 
 ## The editor's template of a refusal key, with `{name}` for each argument; "" for a key it does not know.

@@ -160,7 +160,7 @@ func _show_issues(issues: Array, feasible: bool) -> void:
 	var sentences := PackedStringArray()
 	var refused := false
 	for issue: Dictionary in issues:
-		sentences.append(String(issue.get("sentence", "")))
+		sentences.append(Messages.sentence_of(issue))
 		refused = refused or String(issue.get("severity", "")) == "error"
 	_issues.text = "\n".join(sentences)
 	_mark.visible = true

@@ -241,7 +241,7 @@ func _resend() -> void:
 
 func _on_reply(_seq: int, envelope: IpcEnvelope) -> void:
 	if envelope.type != "res":
-		_reply = {"snap_kind": "none", "message": String(envelope.error.get("message", ""))}
+		_reply = {"snap_kind": "none", "message": Messages.of_error(envelope.error)}
 	else:
 		_reply = envelope.result
 	_ghost_updates += 1

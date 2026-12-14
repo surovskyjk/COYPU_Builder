@@ -243,7 +243,7 @@ func build(design_id: String = "") -> IpcEnvelope:
 		EventBus.status_message.emit(tr("The build was stopped; the corridor shown is as it was."))
 		return envelope
 	if envelope == null or envelope.type != "res":
-		var message := String(envelope.error.get("message", "")) if envelope != null else ""
+		var message := Messages.of_error(envelope.error) if envelope != null else ""
 		EventBus.status_message.emit(tr("Build corridor failed: %s") % message)
 		return envelope
 	var result: Dictionary = envelope.result

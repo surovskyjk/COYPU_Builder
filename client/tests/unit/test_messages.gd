@@ -32,3 +32,26 @@ func test_a_text_argument_is_shown_as_it_is() -> void:
 	assert_str(Messages.fill("The layer {name} is empty.", {"name": "Kralupy line"})).is_equal(
 		"The layer Kralupy line is empty."
 	)
+
+
+func test_an_error_without_a_key_shows_its_backend_message() -> void:
+	assert_str(Messages.of_error({"code": "E_X", "key": "", "message": "Three things."})).is_equal("Three things.")
+
+
+func test_an_error_with_a_translated_key_shows_the_template_filled() -> void:
+	var catalogue := Translation.new()
+	catalogue.locale = "qq"
+	catalogue.add_message("demo.count", "{count} pieces")
+	TranslationServer.add_translation(catalogue)
+	var before := TranslationServer.get_locale()
+	TranslationServer.set_locale("qq")
+	var shown := Messages.of_error({"code": "E_X", "key": "demo.count", "args": {"count": 3}, "message": "Three pieces."})
+	TranslationServer.set_locale(before)
+	TranslationServer.remove_translation(catalogue)
+	assert_str(shown).is_equal("3 pieces")
+
+
+func test_an_issue_without_a_key_shows_its_sentence() -> void:
+	assert_str(Messages.sentence_of({"element": "VPI", "index": 2, "sentence": "VPI 2 is not after VPI 1"})).is_equal(
+		"VPI 2 is not after VPI 1"
+	)

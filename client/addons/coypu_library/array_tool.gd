@@ -215,7 +215,7 @@ func commit() -> IpcEnvelope:
 		created.emit(String(envelope.result.get("generator_id", "")), envelope)
 		end()
 	elif envelope != null:
-		_message = String(envelope.error.get("message", ""))
+		_message = Messages.of_error(envelope.error)
 	return envelope
 
 
@@ -269,7 +269,7 @@ func _preview_array() -> void:
 
 func _on_snap_reply(_seq: int, envelope: IpcEnvelope) -> void:
 	if envelope.type != "res":
-		_message = String(envelope.error.get("message", ""))
+		_message = Messages.of_error(envelope.error)
 		return
 	_snap = envelope.result
 	_message = String(_snap.get("message", ""))
@@ -291,7 +291,7 @@ func _on_snap_reply(_seq: int, envelope: IpcEnvelope) -> void:
 
 func _on_array_reply(_seq: int, envelope: IpcEnvelope) -> void:
 	if envelope.type != "res":
-		_message = String(envelope.error.get("message", ""))
+		_message = Messages.of_error(envelope.error)
 		if _on_ghost.is_valid():
 			_on_ghost.call(&"refused", {}, envelope)
 		return

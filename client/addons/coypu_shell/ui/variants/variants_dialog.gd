@@ -297,7 +297,7 @@ func _run(method: String, params: Dictionary, select_after: String) -> void:
 	_busy = false
 	if envelope.type != "res":
 		var error: Dictionary = envelope.error
-		_problem.text = Messages.text(String(error.get("key", "")), error.get("args", {}), String(error.get("message", "")))
+		_problem.text = Messages.of_error(error)
 		_problem.visible = true
 		_update_buttons()
 		return

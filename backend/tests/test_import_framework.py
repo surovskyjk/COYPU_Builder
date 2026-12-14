@@ -41,7 +41,6 @@ from coypu_io_gis.sources.registry import (
     register_reader,
 )
 from coypu_io_gis.sources.runner import (
-    NO_CRS_WARNING_PREFIX,
     CrsRequired,
     NoAlignments,
     UnknownAlignment,
@@ -290,14 +289,17 @@ def test_inspect_reports_a_missing_crs_with_a_warning(tmp_path):
     assert report.counts["points"] == 1600
 
 
-def test_no_crs_warning_has_the_stable_prefix_and_no_protocol_name(tmp_path):
+def test_no_crs_warning_has_its_key_and_the_stable_sentence_and_no_protocol_name(tmp_path):
     _reader, report = inspect_source(_file(tmp_path, declared=None))
-    warnings = [w for w in report.warnings if w.startswith(NO_CRS_WARNING_PREFIX)]
-    assert len(warnings) == 1
-    assert "horizontal_crs" not in warnings[0]
-    assert warnings[0] == (
-        f"{NO_CRS_WARNING_PREFIX}; choose one in the import settings, it will not be guessed"
+    refs = [ref for ref in report.warning_refs if ref.key == "import.no_crs"]
+    assert len(refs) == 1
+    assert len(report.warning_refs) == len(report.warnings)
+    assert "horizontal_crs" not in refs[0].message
+    assert refs[0].message == (
+        "the source declares no coordinate reference system; choose one in the import settings, "
+        "it will not be guessed"
     )
+    assert refs[0].message in report.warnings
 
 
 def test_import_without_any_crs_is_refused_and_with_one_it_succeeds(tmp_path):

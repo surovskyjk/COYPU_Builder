@@ -132,7 +132,7 @@ func open(a: String, b: String) -> void:
 	if _a != a or _b != b:
 		return
 	if envelope.type != "res":
-		_problem.text = String(envelope.error.get("message", ""))
+		_problem.text = Messages.of_error(envelope.error)
 		_problem.visible = true
 		return
 	_rows = joined_rows(envelope.result)
@@ -317,7 +317,7 @@ func activate_row(row: Dictionary) -> void:
 	var envelope := await Session.activate_variant(String(target["variant"]))
 	_activating = false
 	if envelope.type != "res":
-		_problem.text = String(envelope.error.get("message", ""))
+		_problem.text = Messages.of_error(envelope.error)
 		_problem.visible = true
 		return
 	Session.selection().select(SelectionState.KIND_ALIGNMENT, String(target["object"]))

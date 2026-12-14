@@ -51,9 +51,11 @@ const CORRIDOR_DEFAULT_M := 250.0
 const UNIT_SUFFIX := "m"
 const RESOLUTION_DEFAULT_M := 1.0
 const NODATA_DEFAULT := -9999.0
-## The start of the backend's warning for a source with no declared CRS (runner.NO_CRS_WARNING_PREFIX). The red notice says
-## the same, so the report skips that warning while it shows the notice.
-const NO_CRS_WARNING_PREFIX := "the source declares no coordinate reference system"
+## The backend keys of the warning for a source with no declared CRS (io-gis `import.no_crs`, and `import.no_crs_files` when
+## it names files). The red notice says the same, so the report skips that warning while it shows the notice.
+const NO_CRS_KEYS := ["import.no_crs", "import.no_crs_files"]
+## The backend keys of the sentences that already point to Settings, so the server hint is not added to them.
+const SETTINGS_POINTING_KEYS := ["osm.bad_gateway"]
 ## The backend's transformation for a source already in the project's CRS (`io/sources/runner.py`): none was applied.
 const NO_TRANSFORMATION := "none"
 const SCREEN_SHARE := 0.9
@@ -1248,7 +1250,7 @@ func _inspect() -> void:
 	if reply.type != "res":
 		_set_busy(false, "")
 		_report = {}
-		_inspect_error = _with_server_hint(_error_sentence(_code_of(reply), _message_of(reply)))
+		_inspect_error = _with_server_hint(_error_sentence(_code_of(reply), _message_of(reply)), _key_of(reply))
 		_render_report()
 		_refresh_buttons()
 		return
@@ -1447,12 +1449,12 @@ func _fail_import(reply: IpcEnvelope) -> void:
 		# source is as it was; after a time-out or a lost connection the import may still finish (fix round 1, item 4). A request that
 		# was never sent says so (fix round 2, S11).
 		if _never_sent(reply):
-			_show_failed_reimport(_with_server_hint(sentence), tr("Nothing was sent to the backend, so the project is unchanged."))
+			_show_failed_reimport(_with_server_hint(sentence, _key_of(reply)), tr("Nothing was sent to the backend, so the project is unchanged."))
 		elif UNCERTAIN_CODES.has(code):
 			_read_source_list_at_next_change()
-			_show_failed_reimport(_with_server_hint(sentence), tr("The import may still finish. The source list is read again at the next project change."))
+			_show_failed_reimport(_with_server_hint(sentence, _key_of(reply)), tr("The import may still finish. The source list is read again at the next project change."))
 		else:
-			_show_failed_reimport(_with_server_hint(sentence), tr("Nothing was changed: the source is as it was."))
+			_show_failed_reimport(_with_server_hint(sentence, _key_of(reply)), tr("Nothing was changed: the source is as it was."))
 		return
 	if code == "E_NOT_FOUND" or _is_project_crs_error(code):
 		# Neither is fixed in Settings: a file that is gone is chosen again, and a project without a CRS needs an alignment.
@@ -1463,7 +1465,7 @@ func _fail_import(reply: IpcEnvelope) -> void:
 		_source_error_label.visible = true
 		_enter_step(STEP_SOURCE)
 	else:
-		sentence = _with_server_hint(sentence)
+		sentence = _with_server_hint(sentence, _key_of(reply))
 		_settings_error = sentence
 		_settings_error_label.text = sentence
 		_settings_error_label.visible = true
@@ -1533,7 +1535,11 @@ func _code_of(reply: IpcEnvelope) -> String:
 
 
 func _message_of(reply: IpcEnvelope) -> String:
-	return String(reply.error.get("message", ""))
+	return Messages.of_error(reply.error)
+
+
+func _key_of(reply: IpcEnvelope) -> String:
+	return String(reply.error.get("key", ""))
 
 
 ## The sentence for a failed request: the project's sentence for the project's `E_CRS_REQUIRED`, else [method plain_error].
@@ -1542,11 +1548,12 @@ func _error_sentence(code: String, message: String) -> String:
 
 
 ## A failure of the OpenStreetMap source names the one thing Settings can change: the Overpass server it asks. The hint is
-## joined with a full stop unless the sentence already ends with one (T-154 C fix 2, nit 7).
-func _with_server_hint(sentence: String) -> String:
+## joined with a full stop unless the sentence already ends with one (T-154 C fix 2, nit 7). A sentence whose backend key
+## already points to Settings gets no second hint (ADR 0019: keys, not English, decide).
+func _with_server_hint(sentence: String, key: String) -> String:
 	if _provider_id != OSM_PROVIDER_ID:
 		return sentence
-	if sentence.contains("Settings"):
+	if SETTINGS_POINTING_KEYS.has(key):
 		return sentence  # the message already points to Settings: a second hint would say it twice
 	if sentence.is_empty():
 		return tr("Check the server in Settings, under OpenStreetMap server.")
@@ -2560,10 +2567,13 @@ func _fill_report() -> void:
 	if declared == null:
 		_report_box.add_child(_wrapped_label(tr("No coordinate system declared — choose one in Settings"), &"ErrorLabel"))
 	var warnings: Array = _report.get("warnings", [])
-	for warning: Variant in warnings:
-		if declared == null and String(warning).begins_with(NO_CRS_WARNING_PREFIX):
+	var refs: Array = _report.get("warning_refs", [])
+	for index in warnings.size():
+		var ref: Dictionary = refs[index] if index < refs.size() else {}
+		var key := String(ref.get("key", ""))
+		if declared == null and NO_CRS_KEYS.has(key):
 			continue  # the red notice above says it
-		_report_box.add_child(_wrapped_label(String(warning)))
+		_report_box.add_child(_wrapped_label(Messages.text(key, ref.get("args", {}), String(warnings[index]))))
 	if not _sample_classes().is_empty():
 		_report_box.add_child(_class_table())
 

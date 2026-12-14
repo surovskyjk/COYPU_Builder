@@ -18,7 +18,7 @@ from pyproj import Transformer
 
 from coypu_document import store as project_store
 from coypu_io_gis.sources import registry
-from coypu_io_gis.sources.runner import NO_CRS_WARNING_PREFIX, CrsRequired, inspect_source, run_import
+from coypu_io_gis.sources.runner import CrsRequired, inspect_source, run_import
 from coypu_io_gis.vector import osm_xml as osm_module
 from coypu_io_gis.vector import register_vector_readers
 from coypu_io_gis.vector import shapefile as shapefile_reader_module
@@ -119,7 +119,7 @@ def test_without_a_prj_no_crs_is_declared_and_the_import_is_refused_without_a_se
     path = _polygon_shapefile(tmp_path, prj=False)
     report = inspect_source([path], None, SourceKind.BUILDINGS)[1]
     assert report.declared_crs is None
-    assert any(w.startswith(NO_CRS_WARNING_PREFIX) for w in report.warnings)
+    assert any(ref.key == "import.no_crs" for ref in report.warning_refs)
     with pytest.raises(CrsRequired):
         _import(path, crs=None)
 

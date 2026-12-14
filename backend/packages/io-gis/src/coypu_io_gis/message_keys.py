@@ -13,6 +13,20 @@ from __future__ import annotations
 from typing import Final
 
 MESSAGES: Final[dict[str, str]] = {
+    "import.no_crs": (
+        "the source declares no coordinate reference system; choose one in the import settings, "
+        "it will not be guessed"
+    ),
+    "import.no_crs_files": (
+        "the source declares no coordinate reference system; choose one in the import settings, "
+        "it will not be guessed [{files}]"
+    ),
+    "import.crs_differs": (
+        "the files declare different coordinate reference systems ({listing}); none is assumed"
+    ),
+    "osm.bad_gateway": (
+        "HTTP {status} from the Overpass server: try later, or choose another server in Settings."
+    ),
     "gis.extra_missing": (
         "the '{module}' package is not installed; install the optional GIS dependencies "
         "with `uv sync --extra gis`"

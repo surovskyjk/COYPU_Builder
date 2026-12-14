@@ -330,7 +330,7 @@ func _send_rule(rule: Dictionary) -> void:
 	_busy = false
 	if envelope != null and envelope.type == "res":
 		return
-	_error.text = String(envelope.error.get("message", "")) if envelope != null else tr("The backend did not answer.")
+	_error.text = Messages.of_error(envelope.error) if envelope != null else tr("The backend did not answer.")
 	_restore()
 
 
@@ -342,7 +342,7 @@ func _on_detach_pressed() -> void:
 	var envelope: IpcEnvelope = await _request.call("design.detach", {"design_id": _session.design_id})
 	_busy = false
 	if envelope == null or envelope.type != "res":
-		_error.text = String(envelope.error.get("message", "")) if envelope != null else tr("The backend did not answer.")
+		_error.text = Messages.of_error(envelope.error) if envelope != null else tr("The backend did not answer.")
 
 
 ## Puts every field back to the value the backend holds, keeping the refusal's sentence.
