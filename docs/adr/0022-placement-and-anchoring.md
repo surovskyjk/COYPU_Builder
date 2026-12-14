@@ -43,6 +43,9 @@ I3 asks that generated objects keep their GUIDs when their inputs change.
 3. **An assembly is an `assembly/1` file.** It is a tree of items and assemblies joined at attach points, with
    parameters passed down. An assembly is itself placeable, and it flattens to item instances at place time. A
    cycle is refused.
+   - **A part may turn about its attach point (amended 2026-12-13, T-194).** `attach.rotation` is optional, in
+     degrees within [-360, 360], and turns the part about the z axis of the parent's point. No rotation is
+     applied when it is 0 or absent, so files written before it flatten to the same bits.
 4. **A placement is an `object` entity.** It holds:
    - the item or assembly hash;
    - its parameters;
@@ -64,6 +67,11 @@ I3 asks that generated objects keep their GUIDs when their inputs change.
    - If an object's station leaves its alignment, it is flagged, as junctions are (ADR 0020 §5). It is not
      deleted.
    - Generators run again on their remapped ranges in the same command.
+   - **The order, and junction legs (amended 2026-12-13, T-191, T-195, T-197).** Placed objects and
+     generators follow before the signals generators and the structures, in the order of ADR 0013 §7. The
+     junction commands run the same follow. A regenerated leg, or a continuation carried with it, changes as
+     one span over its whole length. So an object or a structure on a leg that a new family shortens moves in
+     proportion and stays on the leg. A leg dropped with its junction flags what was on it.
 7. **Meshing uses instances.** The server meshes each distinct `(hash, parameters)` once. The client draws
    instances with per-object transforms: float32, relative to the base point, in Godot axes. A large array is
    one `MultiMesh` on the client.

@@ -57,7 +57,13 @@ tools\run_dev.ps1                          # backend + client together
   - Code lives in feature addons, `client/addons/coypu_<feature>/` (`core`, `shell`, `viewport`, then one per authoring feature).
   - Each addon's `addon.cfg` declares the addons it may use, and `tools/check_deps.py` checks it.
   - `client/scene/main.tscn` and `project.godot` are the composition root; the autoloads live in `coypu_core`.
+  - Commit the `.uid` file of every new script, tests included.
 - Cross-language behaviour (frame interpolation, trainset chain, origin mapping) is validated against `shared/golden/*.json` on both sides.
+  A test compares a golden float within a tolerance, never with `==`: a golden is written on one platform and read on all.
+- Timing tests use `backend/tests/timing_budget.py` or `client/tests/helpers/timing_budget.gd`.
+  - A test passes when the median is within the budget and at least 90 % of the samples are within 1.5 × the budget.
+  - `COYPU_TIMING_SCALE` (default 1) multiplies every budget, for a slower machine. Hang guards stay unscaled.
+  - Every script or test that starts a backend has a deadline, so a hang fails instead of waiting.
 - ADRs in `docs/adr/` (numbered); update the relevant ADR when an invariant changes.
 - No local absolute paths (a user profile folder, a personal data drive) in any committed file. Refer to the
   user's data folder as `${COYPU_DATA}` (an environment variable), and make tests skip when it is unset.

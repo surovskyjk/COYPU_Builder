@@ -58,6 +58,18 @@ shapes. Feeding the engines from `Alignment` would differ in the last bits, and 
      exported to COYPU gives the same speeds there.
    - **Vehicles, stops and settings.** Vehicles and stops from COYPU keep their raw rows and km values.
      Settings are COYPU v0.4.0's defaults, or the settings carried by an imported archive.
+   - **The project keeps these inputs (amended 2026-12-13, T-170 B2c).** The import that reads them records
+     the source texts, the vehicle rows, the stop rows and the settings in the `engine_sources` row of the
+     project file. So a compute after a save and a reopen reads the same bytes and gives bit-identical runs.
+     An undo of the import drops them.
+     - "Not edited" means the alignment's content key (`engine_sources.alignment_key`) still equals the
+       key the import recorded. The key leaves the name out, so a rename is not an edit.
+     - A text is kept up to the cap of one stored product, and the project's kept texts up to the cap of
+       all its products (ADR 0014, T-181).
+     - When an imported alignment's text is not kept, the compute reads Builder's writer instead. It warns
+       with `kinematics.source_text_fallback`, which names the reason: a project saved before texts were
+       kept, a file with several alignments, an archive's optimised geometry, a text over a cap, or a
+       damaged record.
    - **Where the port departs from COYPU, on purpose.** The port refuses, with a sentence, where COYPU raises,
      and also where COYPU's result is undefined:
      - non-finite numbers;

@@ -31,6 +31,18 @@ question O6).
      `cant_excess.max`, `cant_ramp.max_gradient`, `gradient.max`, `vertical_radius.min`,
      `element_length.min_curve`, `track_spacing.min`, `cut_slope.max`, `drainage_gradient.min`, `gauge.<name>`
      (structure gauge outlines) and `clearance.min`.
+   - **Gauges and clashes (amended 2026-12-13, T-203 Part A).** A pack's outlines live in its `gauges` table,
+     as closed `(y, z)` polygons in the track frame. `gauge.default` names the outline a mode uses.
+     `gauge.widening` is optional: an expression of the radius `R`, added on each side on a curve. Without
+     it, the outline is used as it is, and each issue says so. `clash.tolerance` is the overlap two objects
+     may have before they clash.
+     - The gauge check cuts each object near a track at least every metre, through `lrs.frames`, so cant
+       applies as everywhere else.
+     - The clash check exempts the parts of one assembly instance, the outputs of one generator, and objects
+       joined at an attach point.
+     - Both checks run live after object, generator and structure commits. Their reply names the spans they
+       covered (`checks.ranges`).
+     - A document without objects needs none of these limits, so it reports no `not checked` for them.
    - **Which pack applies:** one active pack per mode is a project setting. Changing it is an undoable
      command.
    - **Built-in packs** are labelled examples with round, plausible values for each mode. They are not

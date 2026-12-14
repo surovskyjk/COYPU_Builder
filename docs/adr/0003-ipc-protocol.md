@@ -110,6 +110,17 @@ for the network, not the CPU. It passes through a second per-connection gate of 
 a slow service never holds the slots that terrain bakes and imports need. The `E_BUSY` limit counts both kinds
 of request together.
 
+**Track-mesh bakes (amended 2026-12-13, T-196).** A track-mesh chunk bake passes through a third per-session
+gate, `session.bake_gate`, of one slot, inside the off-loop gate. So bakes never hold more than one off-loop
+slot, and the others stay free for a ghost's preview. A bake holds the GIL for most of its time, so two bake
+threads only slowed each other and every reply behind them. More bake parallelism needs worker processes, not
+threads. A chunk list (`metadata_only`) bakes nothing and never waits at this gate.
+
+**The client wakes on the reply (amended 2026-12-13, T-196).** `Backend.request` resumes its caller when the
+reply is read, through a per-request waker, and not at a polling step. The wake is deferred to the end of the
+frame, so the caller resumes after the reply's own handlers. Every feature awaits replies through
+`Backend.request`; none keeps a reply path of its own.
+
 **Sequential consistency per connection.** Within one connection, every request observes all state changes
 made by requests sent before it on that connection, and none made by requests sent after it.
 `session.ping` is always answered immediately.

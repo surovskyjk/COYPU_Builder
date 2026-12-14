@@ -125,6 +125,13 @@ key and its arguments. It is never deleted silently. Examples of a failed solve:
 - the main radius left the family's range;
 - two tracks are now too close for a crossover.
 
+**What follows a junction command (amended 2026-12-13, T-188 integration).** `junction.place`, `junction.set`
+and `junction.delete` change the legs, and everything placed on them follows in the same command, in the order
+of ADR 0013 §7: the placed objects and generators, then the signals generators, then the structures
+(`design_commands.follow_solved`). Their replies carry the changed spans, the corridor ranges and the live
+checks, like `design.edit`. A structure on a regenerated leg is carried through the leg's span in proportion,
+as a placed object is (ADR 0022). So it never falls off the leg's end.
+
 ### 6. Components are generated in the main track's LRS
 
 The solver returns the components as positions `(s, y)` in the main track's LRS (ADR 0006):
@@ -133,6 +140,11 @@ The solver returns the components as positions `(s, y)` in the main track's LRS 
 
 Meshing maps them through `lrs.frames`, so the track plane, cant and the rotation pivot apply as they do to
 plain track. A slip or a diamond uses its first track's LRS.
+
+A rail's side is found from the centre line of the track it belongs to, projected onto the main track
+(amended 2026-12-13, T-188). Only the stretch inside the junction's extent is projected, plus 50 m at each end
+(`junction_views._CENTRE_MARGIN_M`). Projecting a whole second track took about 25 s per crossover on the
+Kralupy corridor.
 
 Cant in a junction follows the main track. A diverging leg that curves against the main track's cant would need
 reverse cant, which F98 cannot represent yet, so the solver emits a warning for it.

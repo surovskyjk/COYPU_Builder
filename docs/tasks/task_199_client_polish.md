@@ -1,6 +1,7 @@
 # T-199 — Client polish: framing beside panels, clipped text, derived-track locks, one preview sequence
 
-**Milestone:** P3 polish. **Depends on:** integration 7 (T-174, T-175, T-178, T-182, T-190 and T-193 merged).
+**Milestone:** P3 polish. **Depends on:** integration 8 (T-174, T-175, T-178, T-182, T-188, T-190, T-193, T-195
+and T-198 merged).
 **ADRs:** 0013 (ghosts and commits), 0012 (client addons), 0019 (localisation), 0001.
 
 ## Context
@@ -55,6 +56,54 @@ together, since they share the shell's layout code. It changes no backend method
      against `view_exclusions()`, and choose the Timeline tab if it is covered.
    - Also run `checks`, `plan_view`, `parallel_track` and `library_placement`. In Sandbox each must show its
      target in the free area.
+   - In `checks_sandbox_plan` the floating Profile panel covers most of the plan view. The plan view keeps to the
+     free rectangle of item 1, like the 3D view.
+10. **One way to await a reply.** T-196 made `Backend.request` wake its caller through a deferred per-request
+    waker when the reply arrives, instead of polling every 20 ms. T-198's `SystemsEditor.backend_request` still
+    keeps its own path that listens for `Backend.reply_received`. Remove that path and use `Backend.request`.
+11. **Picking placed objects.** `LibraryEditor.pointer_hit` tests placed objects before the ground plane. On a
+    project without terrain, trees standing at H 0 catch clicks far from where the user points. Test objects
+    only near the pointer's hit on the terrain or the plane, or the terrain first, whichever the tests show is
+    right.
+12. **Stations in the Inspector.** A junction's station shows its full float (for example 3399.9639680445835)
+    after the backend re-anchors it. Item 4's number-field rule covers it; check the junction section, the
+    structure section and the systems section too.
+13. **Live checks after a junction edit.** Since integration 8, `junction.place`, `junction.set` and
+    `junction.delete` reply with `spans` and `checks`, as `design.edit` does. `checks_session.gd` reads live checks
+    only from `design.*` replies, and marks them stale after a junction command. Read them from the junction
+    replies too.
+14. **Small windows.**
+    - At 1280×720 with the Profile tab open, the 3D view shrinks to about 90 px, and the profile plot to about
+      20 px under the band stack: Plan, ‰, Cant, H, Chain., Str., m³, the speed band and Checks.
+    - Give the 3D view and the plot each a minimum height, and let the band strip scroll when it doesn't fit.
+    - Lower the Profile tab's edit height for small windows.
+    - Prove it at 1280×720 and 1600×900 in both presets.
+    - T-170 B2b raised `test_vpi_drag_tool::test_a_refusal_wider_than_the_plot_wraps_inside_the_plot`'s panel
+      from 430 px to 500 px, because the plot reached 0 px. Put it back to 430 px once the strip scrolls.
+    - The Speeds row exists only in design edit mode, so an imported alignment shows no speed line. Show the
+      bands' read-only rows (speeds, volumes, checks) for any alignment.
+15. **The floating cross-section card** (Sandbox, T-180) gets only 132 px at 1280×720 with the Profile tab
+    open. Collapse it to its header there, with a control to expand it, rather than scrolling the section
+    inside a sliver.
+16. **The status bar.** A long message, such as "Corridor built: … sections, … computed, … surfaces", is cut
+    by the next status item. Elide it with "…" and give it the whole text as a tooltip; it must never be
+    overdrawn.
+17. **Names in Layers.** An import and the design derived from it are both listed as "Track 1". Name the
+    derived design so the two can be told apart, for example by a "design" tag in the row, without renaming
+    the user's data.
+
+18. **One active tool.** Starting a tool (Measure, Library placement, Structures, Junctions, Systems, a PI or
+    VPI drag tool) ends the one that is active, as Esc would. Today Measure starts beside another tool (T-202).
+19. **The running-value card.** `PlacementCard.follow` keeps the card inside the free rectangle of item 1,
+    clear of floating docks, and off the ghost it describes where there is room. Measure's own workaround
+    (`MeasureEditor.card_spot`) is then removed, so every tool places its card one way.
+20. **Shared tool pieces.** `PlacementCard` and `PlacementPreviewLoop` move from `coypu_library` to
+    `coypu_shell` (or `coypu_core` for the loop), so `coypu_measure` no longer depends on `coypu_library`.
+    Update both `addon.cfg` files; `tools/check_deps.py` must pass.
+
+21. **Go to during a corridor build.** A corridor rebuild that is still running resets the view's focus to the
+    track's start when it binds (`bind_corridor`), so it can undo a Go to the user just made (T-203 finding).
+    A rebuild keeps the current focus.
 
 ## Acceptance criteria
 
@@ -69,6 +118,37 @@ together, since they share the shell's layout code. It changes no backend method
 5. A suite run leaves `Origin`'s base point unchanged after every test. The mutant "a test sets E = 1 and does
    not restore it" is caught by the new check.
 6. The full client suite passes, and every ribbon tab stays within its limit.
+7. The systems ghost keeps at least 30 updates a second through `Backend.request` alone, and no addon keeps its
+   own reply path.
+8. On a project without terrain, a click 100 m from every placed object selects nothing. A click on an
+   object selects it.
+
+9. Starting any tool while another is active leaves exactly one active. A named test covers Measure with
+   Library placement.
+10. With the Sandbox Inspector floating over the view, a tool's card never overlaps it. A named test covers
+    Library placement and Measure.
+11. `coypu_measure/addon.cfg` does not list `coypu_library`, and `check_deps.py` passes.
+
+12. A Go to on an issue made while a corridor rebuild runs keeps its framing after the rebuild binds. A named
+    test covers it.
+
+## Decisions made during the work (2026-12-13)
+
+- **Dropdowns keep their widths.** The variant switcher keeps its fixed width whatever the names
+  (`test_variants_ui`). A user-chosen name is clipped and shown whole as a tooltip; only the fixed translated
+  items must fit. An Inspector section stays within the narrowest Inspector, 240 px (`test_design_inspector`).
+  An Inspector choice whose longest translated item does not fit the field puts its caption above the field.
+  Captions wrap; they are never clipped. "As wide as the longest item" was tried and refused.
+- **Precision.** Stations show to the millimetre in the project's station format (`Fmt.station` with a
+  decimals argument). Lengths in metres show 3 decimals and cant 1, all through `Fmt`, so cs gets a decimal
+  comma. Only the display is rounded; the value stays float64, and after a reply the field shows the
+  backend's value.
+- **Focus.** A rebuild of the focused alignment keeps the focus. A new or opened project resets it, even
+  when its alignment has the same id (`Session.project_epoch()`).
+- **Item 7** needed no change: every chapter heading already matched its file. **Item 16** was already in place.
+- **cs.** The clipped-text test takes a locale. cs is checked once a cs catalogue exists (T-184).
+- The band strip reads `alignment.bands` for any alignment, which already serves imported alignments as well as
+  designs, so the read-only rows need no backend change.
 
 ## Out of scope
 
