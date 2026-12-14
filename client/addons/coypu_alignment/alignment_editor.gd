@@ -1165,7 +1165,8 @@ func _selected_design_id() -> String:
 			continue
 		if String(entry.get("alignment_id", "")) == id:
 			return id
-		if String(entry.get("source_alignment_id", "")) == id:
+		var source: Variant = entry.get("source_alignment_id")
+		if source is String and source == id:
 			return String(entry.get("alignment_id", ""))
 	return ""
 

@@ -191,7 +191,8 @@ static func target_design() -> String:
 			continue
 		var id := String(entry.get("alignment_id", ""))
 		designs.append(id)
-		if not selected.is_empty() and (id == selected or String(entry.get("source_alignment_id", "")) == selected):
+		var source: Variant = entry.get("source_alignment_id")
+		if not selected.is_empty() and (id == selected or source is String and source == selected):
 			return id
 	return designs[0] if designs.size() == 1 else ""
 

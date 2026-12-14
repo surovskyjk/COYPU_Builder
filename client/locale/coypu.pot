@@ -1122,11 +1122,11 @@ msgstr ""
 msgid "Build an assembly from the library's items in the assembly editor."
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:336 client/addons/coypu_cross_section/cross_section_view.gd:136 client/addons/coypu_shell/ui/top_bar/ribbon.gd:252
+#: client/addons/coypu_cross_section/corridor_editor.gd:337 client/addons/coypu_cross_section/cross_section_view.gd:136 client/addons/coypu_shell/ui/top_bar/ribbon.gd:252
 msgid "Build corridor"
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:246
+#: client/addons/coypu_cross_section/corridor_editor.gd:247
 msgid "Build corridor failed: %s"
 msgstr ""
 
@@ -1134,7 +1134,7 @@ msgstr ""
 msgid "Build the corridor again as soon as an edit makes it stale. Off: build it with Build corridor."
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:337 client/addons/coypu_shell/ui/top_bar/ribbon.gd:254
+#: client/addons/coypu_cross_section/corridor_editor.gd:338 client/addons/coypu_shell/ui/top_bar/ribbon.gd:254
 msgid "Build the corridor of the selected design from its sections: its surfaces in 3D and its volumes. Press again to cancel."
 msgstr ""
 
@@ -1146,11 +1146,11 @@ msgstr ""
 msgid "Building"
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:351
+#: client/addons/coypu_cross_section/corridor_editor.gd:352
 msgid "Building the corridor: %s of %s sections…"
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:233 client/addons/coypu_cross_section/corridor_editor.gd:352
+#: client/addons/coypu_cross_section/corridor_editor.gd:234 client/addons/coypu_cross_section/corridor_editor.gd:353
 msgid "Building the corridor…"
 msgstr ""
 
@@ -1630,7 +1630,7 @@ msgstr ""
 msgid "Corridor"
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:258
+#: client/addons/coypu_cross_section/corridor_editor.gd:259
 msgid "Corridor built: %s sections, %s computed, %s surface chunks read."
 msgstr ""
 
@@ -4404,7 +4404,7 @@ msgstr ""
 msgid "Seed"
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:224
+#: client/addons/coypu_cross_section/corridor_editor.gd:225
 msgid "Select a design to build its corridor."
 msgstr ""
 
@@ -4760,7 +4760,7 @@ msgstr ""
 msgid "Stop"
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:334
+#: client/addons/coypu_cross_section/corridor_editor.gd:335
 msgid "Stop building"
 msgstr ""
 
@@ -4768,7 +4768,7 @@ msgstr ""
 msgid "Stop computing"
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:334
+#: client/addons/coypu_cross_section/corridor_editor.gd:335
 msgid "Stop the build in progress. The corridor shown stays as it was."
 msgstr ""
 
@@ -4776,7 +4776,7 @@ msgstr ""
 msgid "Stop the compute in progress. The runs stay as they were."
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:268
+#: client/addons/coypu_cross_section/corridor_editor.gd:269
 msgid "Stopping the build…"
 msgstr ""
 
@@ -4808,7 +4808,7 @@ msgstr ""
 msgid "Structure parts"
 msgstr ""
 
-#: client/addons/coypu_structures/structure_editor.gd:240
+#: client/addons/coypu_structures/structure_editor.gd:241
 msgid "Structure placed. Undo removes it."
 msgstr ""
 
@@ -5052,7 +5052,7 @@ msgstr ""
 msgid "The buffer must be at most 5000 m"
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:242
+#: client/addons/coypu_cross_section/corridor_editor.gd:243
 msgid "The build was stopped; the corridor shown is as it was."
 msgstr ""
 
@@ -5096,11 +5096,11 @@ msgstr ""
 msgid "The corridor around the alignments, in metres."
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:321
+#: client/addons/coypu_cross_section/corridor_editor.gd:322
 msgid "The corridor is stale: the design, its sections or the ground changed since it was built. Build it again."
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:250
+#: client/addons/coypu_cross_section/corridor_editor.gd:251
 msgid "The corridor's surfaces could not be read; the corridor shown is as it was."
 msgstr ""
 
@@ -5176,7 +5176,7 @@ msgstr ""
 msgid "The download limit must be above 0 MB"
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:1243 client/addons/coypu_profile/vpi_handles.gd:511
+#: client/addons/coypu_alignment/alignment_editor.gd:1244 client/addons/coypu_profile/vpi_handles.gd:511
 msgid "The edit is not possible."
 msgstr ""
 
@@ -5808,7 +5808,7 @@ msgstr ""
 msgid "The straight from PI {pi} to PI {pi_next} is shorter than the minimum"
 msgstr ""
 
-#: client/addons/coypu_structures/structure_editor.gd:292
+#: client/addons/coypu_structures/structure_editor.gd:293
 msgid "The structure could not be deleted."
 msgstr ""
 
