@@ -137,7 +137,7 @@ func after_test() -> void:
 ## Every request of the systems editor, recorded, then sent as the editor sends it.
 func _record(method: String, params: Dictionary) -> IpcEnvelope:
 	_sent.append({"method": method, "params": params.duplicate(true)})
-	return await _editor.backend_request(method, params)
+	return await Backend.request(method, params)
 
 
 func _sent_methods(method: String) -> Array:

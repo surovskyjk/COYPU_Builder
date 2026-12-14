@@ -345,17 +345,16 @@ func test_a_click_under_the_running_value_s_card_still_adds_the_point() -> void:
 	assert_int(_calls.size()).is_greater(0)
 
 
-## The running value's card keeps clear of a panel floating over the view: beside the Inspector it goes left of the pointer.
+## The running value's card keeps clear of a panel floating over the view: beside the Inspector it goes left of the pointer. The card's
+## placement is the one every tool uses (T-199 item 19), so Measure has no placement of its own.
 func test_the_running_value_s_card_moves_off_a_floating_panel() -> void:
-	var bounds := Vector2(1280.0, 720.0)
+	var area := Rect2(Vector2.ZERO, Vector2(1280.0, 720.0))
 	var box := Vector2(260.0, 120.0)
 	var inspector := Rect2(1008.0, 64.0, 260.0, 620.0)
 	var pointer := Vector2(800.0, 300.0)
-	var followed := pointer + PlacementCard.OFFSET_PX
-	var spot := MeasureEditor.card_spot(pointer, followed, box, bounds, [inspector])
-	assert_vector(spot).is_equal(Vector2(pointer.x - PlacementCard.OFFSET_PX.x - box.x, followed.y))
+	var spot := PlacementCard.spot(pointer, box, area, [inspector] as Array[Rect2])
+	assert_vector(spot).is_equal(Vector2(pointer.x - PlacementCard.OFFSET_PX.x - box.x, pointer.y + PlacementCard.OFFSET_PX.y))
 	assert_bool(Rect2(spot, box).intersects(inspector)).is_false()
 	assert_bool(Rect2(spot, box).has_point(pointer)).is_false()
 	var free := Vector2(300.0, 300.0)
-	assert_vector(MeasureEditor.card_spot(free, free + PlacementCard.OFFSET_PX, box, bounds, [inspector])) \
-		.is_equal(free + PlacementCard.OFFSET_PX)
+	assert_vector(PlacementCard.spot(free, box, area, [inspector] as Array[Rect2])).is_equal(free + PlacementCard.OFFSET_PX)

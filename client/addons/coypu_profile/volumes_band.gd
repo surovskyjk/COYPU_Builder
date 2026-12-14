@@ -15,6 +15,8 @@ extends Node
 
 const ROW_KEY := &"volumes"
 const ROW_LINES := 4.0
+## The row without a corridor of the design shown: one line, with the note that none is built (T-199).
+const NO_DATA_LINES := 1.0
 ## The lines of text under the plot; the plot takes the rest of the row.
 const TEXT_LINES := 2
 const INSET_PX := 2.0
@@ -40,6 +42,7 @@ var _drawn_haul := PackedVector2Array()
 var _drawn_text: Array[Dictionary] = []
 var _dropped_text := PackedStringArray()
 var _drawn_scale := 0.0
+var _drawn_note := ""
 
 
 ## Adds the row to `strip`; `design_of` returns the design the strip shows, and only that design's volumes are drawn.
@@ -48,6 +51,8 @@ func setup(strip: BandsStrip, design_of: Callable) -> void:
 	_strip = strip
 	_design_of = design_of
 	strip.add_row(ROW_KEY, tr("Volumes"), tr("m³", "volumes band caption"), ROW_LINES, _draw_row)
+	strip.bands_changed.connect(_sync_height)
+	_sync_height()
 
 
 func strip() -> BandsStrip:
@@ -57,8 +62,25 @@ func strip() -> BandsStrip:
 ## The reply of `corridor.volumes` (its result dictionary), or an empty one to clear the row.
 func set_volumes(result: Dictionary) -> void:
 	_result = result
+	_sync_height()
 	if _strip != null:
 		_strip.queue_redraw()
+
+
+## Whether the row holds the volumes of the design the strip shows: without them it is one line high and says none is built.
+func has_data() -> bool:
+	var design_id := String(_design_of.call()) if _design_of.is_valid() else ""
+	return not _result.is_empty() and not design_id.is_empty() and String(_result.get("design_id", "")) == design_id
+
+
+## The note the row draws in place of the bars when it has no data: empty when it has some.
+func drawn_note() -> String:
+	return _drawn_note
+
+
+func _sync_height() -> void:
+	if _strip != null:
+		_strip.set_row_lines(ROW_KEY, ROW_LINES if has_data() else NO_DATA_LINES)
 
 
 func volumes() -> Dictionary:
@@ -179,13 +201,19 @@ func _draw_row(strip_node: BandsStrip, band: Rect2) -> void:
 	_drawn_text.clear()
 	_dropped_text = PackedStringArray()
 	_drawn_scale = 0.0
-	var design_id := String(_design_of.call()) if _design_of.is_valid() else ""
-	if _result.is_empty() or design_id.is_empty() or String(_result.get("design_id", "")) != design_id:
-		return
+	_drawn_note = ""
 	var font := strip_node.get_theme_default_font()
 	var font_size := strip_node.get_theme_default_font_size()
 	var line_h := strip_node.line_height()
 	var ink := ink_of(strip_node)
+	if not has_data():
+		var note := tr("No corridor is built for this design yet.")
+		var x := band.position.x + INSET_PX
+		var fitted := SpeedBand.elide(font, font_size, note, band.size.x - 2.0 * INSET_PX)
+		strip_node.draw_string(font, Vector2(x, band.position.y + (band.size.y - line_h) * 0.5 + font.get_ascent(font_size)), fitted,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ink)
+		_drawn_note = fitted
+		return
 	var plot := Rect2(band.position.x, band.position.y + INSET_PX, band.size.x, band.size.y - TEXT_LINES * line_h - 2.0 * INSET_PX)
 	var window := strip_node.window()
 	var left := strip_node.x_of(window.x)

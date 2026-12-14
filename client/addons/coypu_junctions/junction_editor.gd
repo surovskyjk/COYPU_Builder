@@ -91,6 +91,7 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	_tool.refused.connect(_on_refused)
 	_tool.main_fixed.connect(func(_track: String, _station: float) -> void: _hover_at(_pointer))
 	_tool.state_changed.connect(func(_state: JunctionTool.State) -> void: _refresh_ribbon())
+	EventBus.tool_started.connect(_on_tool_started)
 	Session.layers().define(LAYER_ID, "Junctions")
 	_layer_defined = true
 	_layer.setup(_request)
@@ -248,6 +249,7 @@ func start_tool(tool_id: StringName) -> bool:
 	var family := _picker.chosen()
 	if family.is_empty() or JunctionTool.tool_of(String(family.get("kind", ""))) != tool_id:
 		return false
+	EventBus.tool_started.emit(self)
 	if _tool.is_active():
 		end_tool()
 	await load_tracks(String(family.get("mode", "")))
@@ -257,6 +259,12 @@ func start_tool(tool_id: StringName) -> bool:
 	_card.hide_card()
 	_refresh_ribbon()
 	return true
+
+
+## Another tool started: this one ends, as Esc would (T-199 item 18).
+func _on_tool_started(owner: Object) -> void:
+	if owner != self and _active_tool != &"":
+		end_tool()
 
 
 ## Esc: the tool goes to idle, and its ghost and card go.

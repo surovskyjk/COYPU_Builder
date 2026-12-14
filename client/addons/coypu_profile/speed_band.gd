@@ -20,6 +20,8 @@ signal speeds_applied()
 const ROW_KEY := &"speeds"
 ## A line of text and a plot of one and a half lines, as tall as the strip's own curvature diagram with its text.
 const ROW_LINES := 2.5
+## Without computed speeds the row is one line high, with its note and the Compute button on that line (T-199).
+const NO_RUN_LINES := 1.0
 const TIERS: Array[String] = ["I100", "I130", "I150", "K"]
 ## The selector's first item: every tier.
 const ALL_TIERS := ""
@@ -101,6 +103,7 @@ func setup(panel: ProfilePanel) -> void:
 	_compute_button.pressed.connect(_on_compute_pressed)
 	_overlay.add_child(_compute_button)
 	_strip.add_row(ROW_KEY, tr("Speeds"), tr("km/h"), ROW_LINES, _draw_row)
+	_sync_height()
 	_strip.draw.connect(_sync_overlay, CONNECT_DEFERRED)
 	_strip.visibility_changed.connect(_sync_overlay)
 	panel.edit_mode_changed.connect(_on_edit_mode_changed)
@@ -319,8 +322,15 @@ func _clear() -> void:
 
 
 func _redraw() -> void:
+	_sync_height()
 	if _strip != null:
 		_strip.queue_redraw()
+
+
+## The row is one line high while it has no speeds to draw, and its full height when it has them.
+func _sync_height() -> void:
+	if _strip != null:
+		_strip.set_row_lines(ROW_KEY, ROW_LINES if _status == Status.READY else NO_RUN_LINES)
 
 
 # --- the selector ---------------------------------------------------------------------------------------------------------
@@ -606,11 +616,11 @@ func _wants_button() -> bool:
 	return _status == Status.NOT_COMPUTED or _status == Status.COMPUTING or _status == Status.FAILED or (_status == Status.READY and _stale)
 
 
-## Where the compute button sits, in the row's own coordinates: right of the plot, in the readout column the strip leaves free, at the
-## top of the row, so it never covers a line.
+## Where the compute button sits, in the row's own coordinates: right of the plot, in the readout column the strip leaves free, centred
+## vertically in the row, so a one-line row keeps it on its line.
 func _button_rect(row_size: Vector2) -> Rect2:
 	var minimum := _compute_button.get_combined_minimum_size()
-	return Rect2(Vector2(row_size.x + TEXT_GAP_PX, 2.0), minimum)
+	return Rect2(Vector2(row_size.x + TEXT_GAP_PX, maxf(0.0, (row_size.y - minimum.y) * 0.5)), minimum)
 
 
 ## After each draw of the strip: the layer covers the row while it is shown, and the compute button shows while there are no speeds

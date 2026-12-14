@@ -271,8 +271,8 @@ func _build() -> void:
 	for index in tracks.size():
 		var track: Dictionary = tracks[index]
 		var design_name := _design_name(String(track.get("design", "")))
-		_number(tr("%s from [km]") % design_name, "track.%d.from" % index, float(track.get("s_from", 0.0)) / 1000.0)
-		_number(tr("%s to [km]") % design_name, "track.%d.to" % index, float(track.get("s_to", 0.0)) / 1000.0)
+		_number(tr("%s from [km]") % design_name, "track.%d.from" % index, float(track.get("s_from", 0.0)) / 1000.0, 6)
+		_number(tr("%s to [km]") % design_name, "track.%d.to" % index, float(track.get("s_to", 0.0)) / 1000.0, 6)
 	var side := OptionButton.new()
 	side.add_item(tr("Left"))
 	side.add_item(tr("Right"))
@@ -298,7 +298,7 @@ func _build() -> void:
 		_caption(tr("Parameters"))
 		for parameter: Dictionary in _rule.get("parameters", []):
 			var name_key := String(parameter.get("name", ""))
-			_number(tr("%s [m]") % SystemsText.parameter_title(name_key), PARAMETER_PREFIX + name_key, float(parameters.get(name_key, 0.0)))
+			_number(tr("%s [m]") % SystemsText.parameter_title(name_key), PARAMETER_PREFIX + name_key, float(parameters.get(name_key, 0.0)), 3)
 	_fill_places()
 	visible = true
 
@@ -375,8 +375,9 @@ func _caption_in(parent: Node, text: String) -> void:
 	parent.add_child(label)
 
 
-func _number(caption: String, key: String, value: float) -> void:
+func _number(caption: String, key: String, value: float, decimals := -1) -> void:
 	var number := NumberField.new()
+	number.display_decimals = decimals
 	number.set_value(value)
 	number.set_meta(&"shown", value)
 	if key.begins_with(PARAMETER_PREFIX):
@@ -399,7 +400,7 @@ func _add_row(caption: String, control: Control) -> void:
 	label.tooltip_text = caption
 	label.mouse_filter = Control.MOUSE_FILTER_PASS
 	label.custom_minimum_size = Vector2(CAPTION_WIDTH_PX, 0.0)
-	label.clip_text = true
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	row.add_child(label)
 	control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(control)

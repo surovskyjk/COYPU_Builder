@@ -1565,3 +1565,14 @@ func test_the_cross_section_gauge_block_takes_its_values_and_refuses_bad_ones() 
 	_assert_error_mentions(Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit", "ui": "visible"}], "cross_section_gauge": {"side": 0}}'), "side must be 1 or -1")
 	_assert_error_mentions(Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit", "ui": "visible"}], "cross_section_gauge": {"range_m": [5300, 5000]}}'), "must run from low to high")
 	_assert_error_mentions(Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit", "ui": "visible"}], "cross_section_gauge": {"half_width_m": 0}}'), "half_width_m must be positive")
+
+
+## T-199 item 3: the 1280 px variants of the structures, profile and alignment scenarios, and the Sandbox plan view, are shipped and valid.
+func test_the_t199_size_and_preset_variants_of_the_scenarios_are_shipped_and_valid() -> void:
+	for file: String in ["structures.json", "structures_1280.json", "profile_vpi_drag.json", "profile_vpi_drag_1280.json",
+			"alignment_drag.json", "alignment_drag_1280.json", "plan_view.json", "plan_view_sandbox_1600.json"]:
+		var shipped := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/" + file))
+		assert_bool(shipped.is_valid()).append_failure_message("%s: %s" % [file, str(shipped.errors())]).is_true()
+	for file: String in ["structures_1280.json", "profile_vpi_drag_1280.json", "alignment_drag_1280.json"]:
+		assert_int(Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/" + file)).resolution.x).append_failure_message(file).is_equal(1280)
+	assert_int(Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/plan_view_sandbox_1600.json")).resolution.x).is_equal(1600)

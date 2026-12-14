@@ -32,6 +32,8 @@ const RESEAT_TRIGGER_M := 40.0
 
 var _table: AlignmentTable
 var _controller: PlaybackController
+var _focused := false
+var _focus_epoch := -1  # the project epoch the focus was taken in (T-199 item 21)
 
 var _station := 0.0
 var _damped_look_at := Vector3.ZERO
@@ -42,9 +44,13 @@ var _has_prev_lead := false
 var _travel_sign := 1.0
 
 
+## A bind of the alignment already focused is a rebuild (T-199 item 21): the observer keeps its station. Any other bind starts at the
+## alignment's start.
 func bind_corridor(_corridor: TrackCorridor, table: AlignmentTable) -> void:
+	var rebuilt := _focused and _focus_epoch == Session.project_epoch() and _table != null and table != null \
+		and _table.alignment_id() == table.alignment_id()
 	_table = table
-	if table != null:
+	if table != null and not rebuilt:
 		focus_station(table.station_start())
 
 
@@ -77,6 +83,8 @@ func focus_station(s: float) -> void:
 	if _table == null:
 		return
 	_station = clampf(s, _table.station_start(), _table.station_end())
+	_focused = true
+	_focus_epoch = Session.project_epoch()
 	_place_observer()
 	_has_look_at = false
 

@@ -129,8 +129,8 @@ func focus_station(s: float) -> void:
 
 ## Flies the orbit camera to `point` and holds it there (T-156 B1): the view switches to the orbit camera, which eases to the point
 ## and stays until following resumes. The point is in world axes (the rig's own frame). `offset_px` puts the point that many pixels right of
-## the view's centre (T-156 B2, see [method OrbitCamera.hold_at]).
-func fly_to(point: Vector3, offset_px: float = 0.0) -> void:
+## the view's centre, and down by `offset_px.y` (T-199 item 1, see [method OrbitCamera.hold_at]).
+func fly_to(point: Vector3, offset_px: Vector2 = Vector2.ZERO) -> void:
 	set_mode(Mode.ORBIT)
 	_orbit().hold_at(point, offset_px)
 

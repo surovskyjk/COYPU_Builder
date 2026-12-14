@@ -142,7 +142,7 @@ func test_a_refusal_shows_its_sentence_under_the_field_and_keeps_the_old_value()
 	await get_tree().create_timer(0.05).timeout
 	assert_str(section.error_text("e")).is_equal("the curves at PI 1 and PI 2 overlap by 23.4 m")
 	assert_float(field.value()).is_equal(100.0)
-	assert_str(field.text).is_equal("100")
+	assert_str(field.text).is_equal("100.000")
 	_refusal = ""
 
 
@@ -167,3 +167,29 @@ func test_the_section_fits_the_narrowest_inspector() -> void:
 	assert_bool((section.find_child("Row_ramp_in_shape", true, false) as Control) != null).is_true()
 	assert_float(section.get_combined_minimum_size().x).append_failure_message(
 		"the section is %.1f px wide" % section.get_combined_minimum_size().x).is_less_equal(DesignInspectorSection.MAX_WIDTH_PX)
+
+
+## T-199 item 3: a translated choice wider than its field stacks its row (the caption above, the picker at full width); the shipped
+## choices keep the row beside its caption.
+func test_a_choice_wider_than_its_field_stacks_its_row() -> void:
+	var section := _section(_session())
+	await get_tree().process_frame
+	section._add_choice("probe_wide", "Probe", "none", ["cubic_parabola"], "kind")
+	section._add_choice("probe_short", "Probe", "none", ["none"], "kind")
+	assert_bool(section.find_child("Row_probe_wide", true, false) is VBoxContainer).append_failure_message("the wide row did not stack").is_true()
+	assert_bool(section.find_child("Row_probe_short", true, false) is HBoxContainer).is_true()
+
+
+## T-199 item 3, measured in en: every choice row of the section holds its longest item within its field, or stacks.
+func test_every_choice_row_fits_its_field_or_stacks() -> void:
+	var section := _section(_session())
+	await get_tree().process_frame
+	for key in ["ramp_in_shape", "ramp_out_shape"]:
+		var row := section.find_child("Row_" + key, true, false) as BoxContainer
+		assert_object(row).is_not_null()
+		var picker := row.find_child("Choice", false, false) as OptionButton
+		var widest := 0.0
+		for i in picker.item_count:
+			widest = maxf(widest, picker.get_theme_font(&"font").get_string_size(picker.get_item_text(i), HORIZONTAL_ALIGNMENT_LEFT, -1, picker.get_theme_font_size(&"font_size")).x)
+		var room := picker.size.x if row is VBoxContainer else DesignInspectorSection.FIELD_WIDTH_PX - DesignInspectorSection.CHOICE_ARROW_PX
+		assert_float(widest).append_failure_message("%s: %s is %.1f px in a %.1f px field" % [key, picker.get_item_text(0), widest, room]).is_less_equal(room + 0.5 if row is VBoxContainer else room)

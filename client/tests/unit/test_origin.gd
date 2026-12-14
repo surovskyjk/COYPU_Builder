@@ -24,6 +24,17 @@ func before_test() -> void:
 	Origin.set_base_point(0.0, 0.0, 0.0)
 
 
+## The suite-level check (T-199 item 8): every test of this suite ends with Origin's base point at the zero it started with. A test that
+## sets another base point restores it (see [method _restore_base_point]). One that does not fails here, and the base point is cleared
+## so the next test and the next suite start from the engine's default.
+func after_test() -> void:
+	var left := Origin.base_point()
+	assert_bool(Origin.has_base_point() and left.is_zero_approx()).append_failure_message(
+		"the test left Origin's base point at %s" % str(left)
+	).is_true()
+	Origin.clear_base_point()
+
+
 func test_golden_fixture_loaded() -> void:
 	assert_bool(_golden.is_empty()).is_false()
 
@@ -31,6 +42,10 @@ func test_golden_fixture_loaded() -> void:
 func _set_base_point_from_golden() -> void:
 	var base: Dictionary = _golden.get("base_point", {})
 	Origin.set_base_point(base.get("easting", 0.0), base.get("northing", 0.0), base.get("height", 0.0))
+
+
+func _restore_base_point() -> void:
+	Origin.set_base_point(0.0, 0.0, 0.0)
 
 
 func test_to_godot_reproduces_every_golden_point() -> void:
@@ -46,7 +61,7 @@ func test_to_godot_reproduces_every_golden_point() -> void:
 		assert_vector(computed).append_failure_message(
 			"enh=%s expected=%s computed=%s" % [enh, expected, computed]
 		).is_equal_approx(expected, _TOLERANCE)
-
+	_restore_base_point()
 
 func test_from_godot_reproduces_every_golden_point() -> void:
 	_set_base_point_from_golden()
@@ -61,7 +76,7 @@ func test_from_godot_reproduces_every_golden_point() -> void:
 		assert_vector(computed).append_failure_message(
 			"godot=%s expected(enh)=%s computed=%s" % [godot_xyz, expected, computed]
 		).is_equal_approx(expected, _TOLERANCE)
-
+	_restore_base_point()
 
 func test_round_trip_from_godot_of_to_godot_matches_source_point() -> void:
 	_set_base_point_from_golden()
@@ -74,7 +89,7 @@ func test_round_trip_from_godot_of_to_godot_matches_source_point() -> void:
 		assert_vector(round_tripped).append_failure_message(
 			"enh=%s round_tripped=%s" % [enh, round_tripped]
 		).is_equal_approx(expected, _TOLERANCE)
-
+	_restore_base_point()
 
 func test_basis_from_frame_reproduces_every_golden_frame() -> void:
 	var frames: Array = _golden.get("frames", [])
@@ -109,7 +124,7 @@ func test_set_base_point_marks_it_present_and_base_point_reads_it_back() -> void
 	Origin.set_base_point(1.0, 2.0, 3.0)
 	assert_bool(Origin.has_base_point()).is_true()
 	assert_vector(Origin.base_point()).is_equal_approx(Vector3(1.0, 2.0, 3.0), Vector3(1e-4, 1e-4, 1e-4))
-
+	_restore_base_point()
 
 func test_set_base_point_emits_base_point_changed() -> void:
 	# `false`: Origin is the shared autoload singleton, not a test-owned instance — it must not be
@@ -117,3 +132,4 @@ func test_set_base_point_emits_base_point_changed() -> void:
 	var monitored := monitor_signals(Origin, false)
 	Origin.set_base_point(5.0, 6.0, 7.0)
 	await assert_signal(monitored).is_emitted("base_point_changed", [5.0, 6.0, 7.0])
+	_restore_base_point()

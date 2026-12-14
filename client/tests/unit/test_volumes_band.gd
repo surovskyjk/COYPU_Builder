@@ -224,3 +224,54 @@ func test_another_design_s_volumes_draw_nothing() -> void:
 	band.set_volumes(volumes())
 	await _draw(strip)
 	assert_array(band.drawn_bars()).is_empty()
+
+
+## T-199: a row with no corridor of the design shown is one line high and says that none is built; a row with volumes keeps its
+## four lines, and the strip reports the change of height.
+func test_a_row_without_a_corridor_is_one_line_high_and_says_so() -> void:
+	var parts := _strip_with_row()
+	var strip: BandsStrip = parts[0]
+	var band: VolumesBand = parts[1]
+	var one_line := ceilf(strip.line_height() + 2.0 * BandsStrip.BAND_PAD_PX)
+	assert_bool(band.has_data()).is_false()
+	assert_float(strip.band_height(VolumesBand.ROW_KEY)).is_equal(one_line)
+	await _draw(strip)
+	assert_str(band.drawn_note()).contains("No corridor")
+	assert_array(band.drawn_bars()).is_empty()
+
+
+func test_a_row_with_volumes_keeps_its_four_lines_and_reports_the_change() -> void:
+	var parts := _strip_with_row()
+	var strip: BandsStrip = parts[0]
+	var band: VolumesBand = parts[1]
+	var heights := [0]
+	strip.heights_changed.connect(func() -> void: heights[0] += 1)
+	band.set_volumes(volumes())
+	assert_bool(band.has_data()).is_true()
+	assert_float(strip.band_height(VolumesBand.ROW_KEY)).is_equal(ceilf(VolumesBand.ROW_LINES * strip.line_height() + 2.0 * BandsStrip.BAND_PAD_PX))
+	assert_int(heights[0]).is_equal(1)
+	band.set_volumes({})
+	assert_float(strip.band_height(VolumesBand.ROW_KEY)).is_equal(ceilf(strip.line_height() + 2.0 * BandsStrip.BAND_PAD_PX))
+	assert_int(heights[0]).is_equal(2)
+	await _draw(strip)
+	assert_str(band.drawn_note()).is_not_empty()
+
+
+func test_a_row_collapses_when_the_strip_moves_to_another_design() -> void:
+	var shown := [DESIGN]
+	var strip := BandsStrip.new()
+	add_child(strip)
+	auto_free(strip)
+	strip.set_bands(GoldenLoader.load_golden("bands")["kralupy"])
+	var band := VolumesBand.new()
+	add_child(band)
+	auto_free(band)
+	band.setup(strip, func() -> String: return shown[0])
+	strip.size = Vector2(PLOT_X + PLOT_W, strip.strip_height())
+	strip.set_view(Vector2(0.0, 400.0), PLOT_X, PLOT_W)
+	band.set_volumes(volumes())
+	assert_float(strip.band_height(VolumesBand.ROW_KEY)).is_equal(ceilf(VolumesBand.ROW_LINES * strip.line_height() + 2.0 * BandsStrip.BAND_PAD_PX))
+	shown[0] = "another-design"
+	strip.set_bands(GoldenLoader.load_golden("bands")["kralupy"])
+	assert_bool(band.has_data()).is_false()
+	assert_float(strip.band_height(VolumesBand.ROW_KEY)).is_equal(ceilf(strip.line_height() + 2.0 * BandsStrip.BAND_PAD_PX))

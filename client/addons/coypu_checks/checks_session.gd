@@ -45,7 +45,7 @@ const RUN_TIMEOUT_SEC := 300.0
 const OVERLAP_EPS_M := 1e-6
 ## The command families whose replies carry live checks: design commands (T-189), and placement, generator and structure commands
 ## (T-203).
-const LIVE_PREFIXES: Array[String] = ["design.", "object.", "generator.", "structure."]
+const LIVE_PREFIXES: Array[String] = ["design.", "object.", "generator.", "structure.", "junction."]
 ## The checks of objects (T-203), and the arguments that name their objects.
 const GAUGE_CHECK := "clearance.gauge"
 const CLASH_CHECK := "clash.objects"

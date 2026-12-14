@@ -841,6 +841,9 @@ func _add_alignment(group: TreeItem, alignment: Dictionary, index: int, group_hi
 	var item := _tree.create_item(group)
 	var alignment_name := String(alignment.get("name", "")).strip_edges()
 	var text := alignment_name if not alignment_name.is_empty() else tr("Unnamed alignment")
+	# A design shares its import's name, so its row carries a tag (T-199 item 17); the name itself stays as the user gave it.
+	if bool(alignment.get("design", false)):
+		text += tr(" · design")
 	item.set_text(0, text)
 	item.set_metadata(0, {"kind": ROW_ALIGNMENT, "id": String(alignment.get("alignment_id", ""))})
 	item.set_selectable(0, true)

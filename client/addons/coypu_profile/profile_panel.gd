@@ -38,6 +38,9 @@ const FIT_MIN_SPAN_M := 2.0
 const READOUT_WIDTH_PX := 250.0
 const READOUT_MARGIN_PX := 4.0
 const GAP_PX := 8.0
+## The plot keeps this height above its axis; the band strip scrolls in what is left (T-199 item 14).
+const PLOT_MIN_H_PX := 120.0
+const STRIP_MIN_H_PX := 40.0
 const AXIS_LEFT_PX := 56.0
 const AXIS_BOTTOM_PX := 22.0
 const UNIT_GAP_PX := 6.0
@@ -153,6 +156,7 @@ var _bands_generation := 0
 var _bands_applied := 0
 var _editor: VpiHandles
 var _strip: BandsStrip
+var _strip_scroll: ScrollContainer
 var _speed_band: SpeedBand
 var _bands_menu: MenuButton
 var _settings_path := BANDS_SETTINGS_PATH
@@ -243,6 +247,10 @@ func profile() -> Dictionary:
 ## by the capture, which read the same data the panel holds.
 func show_profile(data: Dictionary, alignment_id: String) -> void:
 	_generation += 1
+	if alignment_id != _alignment_id:
+		_bands = {}
+		_strip.set_bands({})
+		_strip.visible = false
 	_alignment_id = alignment_id
 	_store_profile(data)
 	_error = ""
@@ -253,6 +261,8 @@ func show_profile(data: Dictionary, alignment_id: String) -> void:
 	_update_status()
 	_refresh_readout()
 	queue_redraw()
+	if _design_id.is_empty():
+		refresh_bands()
 
 
 func _store_profile(data: Dictionary) -> void:
@@ -410,7 +420,8 @@ func plot_rect() -> Rect2:
 func strip_height() -> float:
 	if _strip == null or not _strip.visible:
 		return 0.0
-	return _strip.strip_height()
+	var top := _controls.size.y + GAP_PX if _controls != null else 0.0
+	return maxf(STRIP_MIN_H_PX, minf(_strip.strip_height(), size.y - AXIS_BOTTOM_PX - top - PLOT_MIN_H_PX))
 
 
 ## What the capture records for a shot: the state, the window, the cursor and the readout at the cursor.
@@ -1868,6 +1879,7 @@ func leave_design() -> void:
 	_strip.visible = false
 	_bands_menu.visible = false
 	_refresh_alignment()
+	refresh_bands()
 	_layout()
 	_maybe_request()
 	edit_mode_changed.emit(false)
@@ -1938,26 +1950,34 @@ func cancel_design_drag() -> bool:
 	return _editor != null and _editor.cancel_drag()
 
 
-## Coroutine. Reads the bands of the design edited again (`alignment.bands`, the whole design) and shows them. A reply for a design
-## no longer edited, or older than one asked for since, is dropped.
+## Coroutine. Reads the bands of the alignment shown (`alignment.bands`) and shows them under the profile: read-only for any alignment,
+## editable in design edit mode (T-199 item 14). A reply for an alignment no longer shown, or older than one asked for since, is dropped.
 func refresh_bands() -> void:
-	if _design_id.is_empty():
+	var subject := _bands_subject()
+	if subject.is_empty():
 		return
 	_bands_generation += 1
 	var generation := _bands_generation
-	var id := _design_id
-	var envelope: IpcEnvelope = await _backend_request.call("alignment.bands", {"alignment_id": id})
-	if not is_instance_valid(self) or generation != _bands_generation or id != _design_id:
+	var envelope: IpcEnvelope = await _backend_request.call("alignment.bands", {"alignment_id": subject})
+	if not is_instance_valid(self) or generation != _bands_generation or subject != _bands_subject():
 		return
 	if envelope == null or envelope.type != "res":
 		return
 	_bands = envelope.result
 	_bands_applied += 1
 	_strip.set_bands(_bands)
-	_editor.show_design(id, _bands)
-	_editor.note_applied()
+	_strip.visible = true
+	_bands_menu.visible = true
+	if not _design_id.is_empty():
+		_editor.show_design(subject, _bands)
+		_editor.note_applied()
 	_layout()
 	queue_redraw()
+
+
+## The alignment whose bands are shown: the design edited, else the alignment shown.
+func _bands_subject() -> String:
+	return _design_id if not _design_id.is_empty() else _alignment_id
 
 
 func set_band_visible(key: StringName, on: bool) -> void:
@@ -1978,11 +1998,17 @@ func _build_edit() -> void:
 	popup.hide_on_checkable_item_selection = false
 	popup.id_pressed.connect(_on_band_toggled)
 	_controls.add_child(_bands_menu)
+	_strip_scroll = ScrollContainer.new()
+	_strip_scroll.name = "BandsScroll"
+	_strip_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_strip_scroll.visible = false
+	add_child(_strip_scroll)
 	_strip = BandsStrip.new()
 	_strip.name = "BandsStrip"
 	_strip.visible = false
 	_strip.rows_changed.connect(_on_strip_rows_changed)
-	add_child(_strip)
+	_strip.heights_changed.connect(_layout)
+	_strip_scroll.add_child(_strip)
 	_fill_band_menu()
 	_editor = VpiHandles.new()
 	_editor.name = "VpiHandles"
@@ -2050,8 +2076,12 @@ func _layout_edit() -> void:
 	_editor.size = size
 	var plot := plot_rect()
 	var h := strip_height()
-	_strip.position = Vector2(0.0, size.y - h)
-	_strip.size = Vector2(plot.end.x, h)
+	_strip_scroll.visible = _strip.visible
+	_strip_scroll.position = Vector2(0.0, size.y - h)
+	_strip_scroll.size = Vector2(plot.end.x, h)
+	_strip.position = Vector2.ZERO
+	_strip.custom_minimum_size = Vector2(plot.end.x, _strip.strip_height())
+	_strip.size = _strip.custom_minimum_size
 	_sync_edit_view()
 
 

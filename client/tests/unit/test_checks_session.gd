@@ -97,6 +97,28 @@ func test_an_object_command_s_live_checks_replace_the_ranges_it_checked() -> voi
 	assert_dict(ChecksSession.patch_of("object.move", {"revision": 7, "checks": {"ranges": []}})).is_empty()
 
 
+## T-199 item 13: a junction command's reply carries `spans` and `checks` as a design command's does, so its live checks replace the
+## ranges it checked, and the issues outside them stay. Its `junction.list` read carries none and merges nothing.
+func test_a_junction_command_s_live_checks_replace_the_ranges_it_checked() -> void:
+	var checks := _session()
+	_base(checks, [ChecksFakes.issue("old", DESIGN_A, 300.0, 301.0), ChecksFakes.issue("far", DESIGN_A, 900.0, 950.0)], 5)
+	for method: String in ["junction.place", "junction.set", "junction.delete"]:
+		assert_bool(ChecksSession.carries_checks(method)).is_true()
+	assert_bool(checks.apply_reply("junction.list", {"revision": 5, "junctions": []})).is_false()
+	assert_int(checks.live_merges()).is_equal(0)
+	var merged := checks.apply_reply("junction.place", {
+		"revision": 6,
+		"spans": [{"alignment_id": DESIGN_A, "after_start": 299.0, "after_end": 302.0}],
+		"checks": {
+			"issues_in_span": [ChecksFakes.issue("new", DESIGN_A, 300.5, 300.8)], "not_checked": [],
+			"ranges": [{"design_id": DESIGN_A, "s_from": 299.0, "s_to": 302.0}],
+		},
+	})
+	assert_bool(merged).is_true()
+	assert_array(_ids(checks.issues())).contains_exactly_in_any_order(["new", "far"])
+	assert_int(checks.live_merges()).is_equal(1)
+
+
 ## A reply that checked the whole design (a create, a line speed: no spans) replaces every issue on that design's stations.
 func test_a_reply_without_spans_replaces_the_whole_design() -> void:
 	var checks := _session()

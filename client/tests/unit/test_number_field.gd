@@ -253,3 +253,16 @@ func test_enter_shows_the_exact_text_of_the_number() -> void:
 	field.text_submitted.emit("250.00")
 	assert_str(field.text).is_equal("250")
 	assert_float(field.value()).is_equal(250.0)
+
+
+## T-199 item 12: a field with display decimals shows the rounded value, and the stored float stays whole. Typing,
+## with a decimal comma, replaces the value.
+func test_a_display_precision_shows_the_rounded_value_and_keeps_the_float() -> void:
+	var field := _field()
+	field.display_decimals = 3
+	field.set_value(3399.9639680445835)
+	assert_str(field.text).is_equal("3399.964")
+	assert_float(field.value()).is_equal(3399.9639680445835)
+	_type(field, "12,5")
+	assert_bool(field.is_valid()).is_true()
+	assert_float(field.value()).is_equal(12.5)

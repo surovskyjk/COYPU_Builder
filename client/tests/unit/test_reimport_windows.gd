@@ -24,7 +24,7 @@ class SpyCamera extends CameraManager:
 	func forward_input(event: InputEvent) -> void:
 		forwarded.append(event)
 
-	func fly_to(point: Vector3, _offset_px: float = 0.0) -> void:
+	func fly_to(point: Vector3, _offset_px: Vector2 = Vector2.ZERO) -> void:
 		flown.append(point)
 
 

@@ -73,6 +73,9 @@ var _reconnect_timer: Timer
 ## await loop at each wake of its waker and resolved early by [method _fail_all_pending] on disconnect.
 var _pending_requests := {}
 
+## The newest preview `seq` sent (T-199 item 6): every preview sender takes its number from [method next_preview_seq].
+var _preview_seq := 0
+
 static var _job_serial := 0
 
 
@@ -205,6 +208,14 @@ func request(
 	return _error_envelope(
 		request_id, method, "E_TIMEOUT", "no reply to '%s' within %ss" % [method, Fmt.number(timeout_sec, 1)]
 	)
+
+
+## The `seq` of the next preview sent on this connection (T-199 item 6). The backend coalesces each preview method by the newest `seq`, so
+## every preview of every tool takes its number from this one source: strictly increasing, and never below the monotonic clock's
+## microseconds, so a number sent later always outranks one sent earlier, whichever tool sent it.
+func next_preview_seq() -> int:
+	_preview_seq = maxi(_preview_seq + 1, Time.get_ticks_usec())
+	return _preview_seq
 
 
 ## A new `job_id` for a long request (T-163 Part B): unique within this client's run, in the server's job-id alphabet.

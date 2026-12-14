@@ -68,3 +68,63 @@ func test_a_pin_stands_at_its_anchor_and_frees_after_its_time() -> void:
 	assert_bool(pin.is_queued_for_deletion()).is_false()
 	pin._process(3.0)
 	assert_bool(pin.is_queued_for_deletion()).is_true()
+
+
+## A straight alignment of `station_end` metres named `alignment_id`, as the backend's table gives it.
+func _straight_table(alignment_id: String, station_end: float) -> AlignmentTable:
+	var envelope := IpcEnvelope.new()
+	envelope.result = {"alignment_id": alignment_id, "row_count": 2, "station_start": 0.0, "station_end": station_end}
+	envelope.blobs = {
+		"station": PackedFloat32Array([0.0, station_end]),
+		"position": PackedVector3Array([Vector3.ZERO, Vector3(0.0, 0.0, -station_end)]),
+		"rotation": PackedFloat32Array([0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]),
+		"roll": PackedFloat32Array([0.0, 0.0]),
+		"pitch": PackedFloat32Array([0.0, 0.0]),
+		"cant_mm": PackedFloat32Array([0.0, 0.0]),
+		"curvature": PackedFloat32Array([0.0, 0.0]),
+		"gradient": PackedFloat32Array([0.0, 0.0]),
+		"elevation": PackedFloat32Array([0.0, 0.0]),
+	}
+	return AlignmentTable.from_envelope(envelope)
+
+
+## T-199 item 21: a Go to made while a corridor rebuild runs keeps its framing when the rebuild binds. The rebuild binds the alignment
+## already focused, so the focus the user chose stays.
+func test_a_go_to_made_during_a_rebuild_keeps_its_framing_after_the_rebuild_binds() -> void:
+	var table := _straight_table("unit-test-rebuild", 1000.0)
+	var rig: OrbitCamera = _in_tree(OrbitCamera.new())
+	rig.bind_corridor(null, table)
+	rig.hold_at(_POINT)
+	rig.bind_corridor(null, table)
+	rig.update(10.0)
+	assert_bool(rig.is_held()).is_true()
+	assert_float(rig.focus_point().distance_to(_POINT)).is_less(0.01)
+
+
+## A bind of another alignment still starts at that alignment's start: only a rebuild of the focused one keeps the focus.
+func test_a_bind_of_another_alignment_still_starts_at_its_start() -> void:
+	var first := _straight_table("unit-test-first", 1000.0)
+	var second := _straight_table("unit-test-second", 1000.0)
+	var rig: OrbitCamera = _in_tree(OrbitCamera.new())
+	rig.bind_corridor(null, first)
+	rig.hold_at(_POINT)
+	rig.bind_corridor(null, second)
+	rig.update(10.0)
+	assert_bool(rig.is_held()).is_false()
+	assert_vector(rig.focus_point()).is_equal_approx(second.position_at(second.station_start()), Vector3.ONE * 0.01)
+
+
+## A project open or new project resets the focus even for an alignment with the same id (T-199 item 21, decision): the project's epoch
+## changed, so the bind is not a rebuild of this project's track.
+func test_a_project_change_resets_the_focus_even_for_the_same_alignment_id() -> void:
+	var table := _straight_table("unit-test-project", 1000.0)
+	var rig: OrbitCamera = _in_tree(OrbitCamera.new())
+	rig.bind_corridor(null, table)
+	rig.hold_at(_POINT)
+	var epoch: int = Session.project_epoch()
+	Session.set("_epoch", epoch + 1)
+	rig.bind_corridor(null, _straight_table("unit-test-project", 1000.0))
+	Session.set("_epoch", epoch)
+	rig.update(10.0)
+	assert_bool(rig.is_held()).is_false()
+	assert_vector(rig.focus_point()).is_equal_approx(table.position_at(table.station_start()), Vector3.ONE * 0.01)

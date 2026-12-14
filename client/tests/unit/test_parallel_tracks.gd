@@ -707,7 +707,7 @@ func test_a_refused_rule_shows_the_backends_sentence_and_puts_the_value_back() -
 	await section._commit("d")
 	assert_str(section.error_text()).is_equal("the widening of 0.3 m at PI 1 needs a longer transition")
 	assert_float(section.field("d").value()).is_equal(4.0)
-	assert_str(section.field("d").text).is_equal(NumberField.exact_text(4.0))
+	assert_str(section.field("d").text).is_equal(Fmt.number(4.0, 3))
 
 
 func test_detach_sends_design_detach() -> void:

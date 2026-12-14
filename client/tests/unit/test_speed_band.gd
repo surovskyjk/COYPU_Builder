@@ -300,3 +300,26 @@ func test_the_row_follows_the_shared_cursor_and_the_pointer_reads_station_speed_
 	band.pointer_at(Vector2(NAN, NAN))
 	await _drawn(panel)
 	assert_str(band.readout()).is_empty()
+
+
+## T-199: without computed speeds the Speeds row is one line high, its note and the Compute button on that line; with speeds it keeps
+## its full height.
+func test_the_speeds_row_is_one_line_without_runs_and_full_height_with_them() -> void:
+	_computed = false
+	var panel := await _panel()
+	var band := panel.speed_band()
+	var strip := panel.strip()
+	var line := strip.line_height()
+	assert_float(strip.band_height(SpeedBand.ROW_KEY)).is_equal(ceilf(SpeedBand.NO_RUN_LINES * line + 2.0 * BandsStrip.BAND_PAD_PX))
+	await _drawn(panel)
+	var row := strip.band_rect(SpeedBand.ROW_KEY)
+	var button := band.compute_button()
+	var at := button.get_global_rect()
+	var strip_at := strip.get_global_rect()
+	assert_float(at.position.y).is_greater_equal(strip_at.position.y + row.position.y)
+	assert_float(at.end.y).append_failure_message("the button %s is taller than the one-line row %s" % [at, row]).is_less_equal(
+		strip_at.position.y + row.end.y)
+	_computed = true
+	band.refresh()
+	assert_bool(await _until(func() -> bool: return band.status() == SpeedBand.Status.READY)).is_true()
+	assert_float(strip.band_height(SpeedBand.ROW_KEY)).is_equal(ceilf(SpeedBand.ROW_LINES * line + 2.0 * BandsStrip.BAND_PAD_PX))

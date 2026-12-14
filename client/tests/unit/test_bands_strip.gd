@@ -168,8 +168,11 @@ func test_the_strip_maps_a_station_to_the_same_x_as_the_plot() -> void:
 	assert_vector(panel.strip().window()).is_equal(window)
 	for station: float in [window.x, 0.5 * (window.x + window.y), window.y]:
 		assert_float(panel.strip().x_of(station)).is_equal_approx(ProfilePanel._x_of(station, plot, window), 1e-6)
-	assert_float(panel.strip().position.y + panel.strip().size.y).is_equal_approx(panel.size.y, 1e-6)
-	assert_float(plot.end.y).is_less_equal(panel.strip().position.y)
+	# T-199 item 14: the strip scrolls in its own container at the foot of the panel, below the plot.
+	var scroll := panel.strip().get_parent() as Control
+	assert_object(scroll).is_instanceof(ScrollContainer)
+	assert_float(scroll.position.y + scroll.size.y).is_equal_approx(panel.size.y, 1e-6)
+	assert_float(plot.end.y).is_less_equal(scroll.position.y)
 	panel.leave_design()
 
 

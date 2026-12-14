@@ -57,6 +57,7 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	Backend.document_changed.connect(_on_document_changed)
 	EventBus.project_changed.connect(_on_project_changed)
 	EventBus.selection_changed.connect(_refresh_ribbon)
+	EventBus.tool_started.connect(_on_tool_started)
 	_refresh_ribbon()
 
 
@@ -144,10 +145,18 @@ func start(family: String, design_id: String = "") -> bool:
 	for entry: Dictionary in _families:
 		if String(entry.get("sha256", "")) == family or String(entry.get("name", "")) == family:
 			name_of = String(entry.get("name", family))
+	EventBus.tool_started.emit(self)
 	_tool.begin(design, family, table, name_of)
 	EventBus.status_message.emit(_tool.prompt())
 	_refresh_ribbon()
 	return true
+
+
+## Another tool started: this one ends, as Esc would (T-199 item 18).
+func _on_tool_started(owner: Object) -> void:
+	if owner != self and _tool.is_active():
+		_tool.cancel()
+		_refresh_ribbon()
 
 
 ## The design a structure goes on: the selected design, else the only design of the project.

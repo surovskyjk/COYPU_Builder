@@ -21,6 +21,10 @@ var _margin: MarginContainer
 var _placeholder_text := ""
 var _pill := false
 var _header_shown := true
+## The header's fold control was pressed: the owner decides whether the body folds or opens (T-199 item 15).
+signal collapse_pressed
+var _collapse_button: Button
+var _collapsed := false
 ## The body's top and bottom margins when a panel sets them (T-137 B); (-1, -1) keeps the style's own.
 var _body_margins := Vector2i(-1, -1)
 
@@ -102,6 +106,28 @@ func is_pill() -> bool:
 
 
 ## Shows or hides the title bar of the panel. The bottom slot hides it: its tab bar names its tabs instead (T-137 B).
+## Shows (or hides) the header's control that folds the body away and opens it again (T-199 item 15). The owner says what it does.
+func set_collapsible(on: bool) -> void:
+	_collapse_button.visible = on
+
+
+## Folds the body away: the header stays, with the control to open it again. The control's text says what it does next.
+func set_collapsed(collapsed: bool) -> void:
+	_collapsed = collapsed
+	_scroll.visible = not collapsed
+	_collapse_button.text = tr("Open") if collapsed else tr("Fold")
+	_collapse_button.tooltip_text = tr("Open the section") if collapsed else tr("Fold the section to its header")
+
+
+func is_collapsed() -> bool:
+	return _collapsed
+
+
+## The height of the header alone: what a folded panel takes.
+func header_height() -> float:
+	return _header.get_combined_minimum_size().y
+
+
 func set_header_visible(shown: bool) -> void:
 	_header_shown = shown
 	_header.visible = shown and not _pill
@@ -176,7 +202,20 @@ func _build(panel_title: String, placeholder: String) -> void:
 	_title_label.name = "Title"
 	_title_label.text = panel_title
 	_title_label.theme_type_variation = &"PanelTitle"
-	_header.add_child(_title_label)
+	var header_row := HBoxContainer.new()
+	header_row.name = "HeaderRow"
+	_header.add_child(header_row)
+	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header_row.add_child(_title_label)
+	_collapse_button = Button.new()
+	_collapse_button.name = "Collapse"
+	_collapse_button.flat = true
+	_collapse_button.focus_mode = Control.FOCUS_NONE
+	_collapse_button.visible = false
+	_collapse_button.pressed.connect(func() -> void: collapse_pressed.emit())
+	_collapse_button.text = tr("Fold")
+	_collapse_button.tooltip_text = tr("Fold the section to its header")
+	header_row.add_child(_collapse_button)
 
 	_scroll = ScrollContainer.new()
 	_scroll.name = "Scroll"

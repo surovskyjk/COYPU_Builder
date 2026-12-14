@@ -11,6 +11,8 @@ signal min_distance_edited(metres: float)
 signal seed_edited(value: int)
 
 const OFFSET_PX := Vector2(28.0, 22.0)
+## The pointer's own footprint, in pixels from its centre: the card keeps off it where there is room (the object a tool places is drawn there).
+const FOOTPRINT_HALF_PX := Vector2(24.0, 24.0)
 const MESSAGE_COLOUR := Color(1.0, 0.62, 0.12)
 
 enum Fields { NONE, SPACING, SCATTER }
@@ -132,10 +134,51 @@ func set_scatter_values(per_hectare: float, metres: float, seed_value: int) -> v
 	_seed.set_value(float(seed_value))
 
 
-## Moves the card beside the pointer at `screen`, inside `bounds`; a card that shows fields stays where it is.
-func follow(screen: Vector2, bounds: Vector2) -> void:
+## Moves the card beside the pointer at `screen` (T-199 item 19). Inside a shell the card stays in the shell's free area of the 3D view
+## and clear of its floating docks; without one it stays inside `bounds`. `extra` are the tool's own floating rectangles in the view's
+## pixels, which the card keeps clear of too. A card that shows fields stays where it is.
+func follow(screen: Vector2, bounds: Vector2, extra: Array[Rect2] = []) -> void:
 	if _fields != Fields.NONE and visible:
 		return
-	var target := screen + OFFSET_PX
-	var limit := bounds - size
-	position = Vector2(clampf(target.x, 0.0, maxf(limit.x, 0.0)), clampf(target.y, 0.0, maxf(limit.y, 0.0)))
+	var area := Rect2(Vector2.ZERO, bounds)
+	var blocked: Array[Rect2] = extra.duplicate()
+	var shell := _shell()
+	if shell != null:
+		area = shell.free_view_rect()
+		blocked.append_array(shell.view_exclusions())
+	position = PlacementCard.spot(screen, size, area, blocked)
+
+
+## The top-left corner of a card `box` pixels big beside the pointer at `pointer`, inside `area`. The first of right-below, left-below,
+## above-right and above-left that clears every rectangle of `blocked` and the pointer's footprint is taken; when none does, the first that
+## clears `blocked`; when none does, the first, clamped inside `area`.
+static func spot(pointer: Vector2, box: Vector2, area: Rect2, blocked: Array[Rect2]) -> Vector2:
+	var footprint := Rect2(pointer - FOOTPRINT_HALF_PX, FOOTPRINT_HALF_PX * 2.0)
+	var candidates: Array[Vector2] = [
+		pointer + OFFSET_PX,
+		Vector2(pointer.x - OFFSET_PX.x - box.x, pointer.y + OFFSET_PX.y),
+		Vector2(pointer.x + OFFSET_PX.x, pointer.y - OFFSET_PX.y - box.y),
+		pointer - OFFSET_PX - box,
+	]
+	var highest := area.position + (area.size - box).max(Vector2.ZERO)
+	var first := Vector2.INF
+	var clear := Vector2.INF
+	for candidate: Vector2 in candidates:
+		var at := candidate.clamp(area.position, highest)
+		var rect := Rect2(at, box)
+		var docked := blocked.any(func(other: Rect2) -> bool: return other.intersects(rect))
+		if not docked and not rect.intersects(footprint):
+			return at
+		if first == Vector2.INF:
+			first = at
+		if not docked and clear == Vector2.INF:
+			clear = at
+	if clear != Vector2.INF:
+		return clear
+	return first
+
+
+func _shell() -> UiShell:
+	if not is_inside_tree():
+		return null
+	return get_tree().get_first_node_in_group(UiShell.UI_SHELL_GROUP) as UiShell

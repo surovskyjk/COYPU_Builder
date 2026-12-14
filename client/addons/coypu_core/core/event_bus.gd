@@ -29,6 +29,7 @@ signal selection_changed()                        # Session.selection() changed 
 signal terrain_listed(terrain_revision: int, imagery_revision: int)  # TerrainField finished a listing (T-142)
 signal view_changed()                            # Session.view(): the mode, quantity or scale moved (T-144)
 signal variants_changed()                        # Session.variants() or the active variant changed (T-182)
+signal tool_started(owner: Object)               # a tool editor began a tool: every other editor ends its own active tool (T-199 item 18)
 # The shared cursor (T-175): a station of `alignment_id` hovered in the profile (source &"profile") or on the track in the 3D or
 # plan view (source &"view"); a NaN station ends the hover. Each side shows the other's station and never re-emits it.
 signal station_hovered(alignment_id: String, station: float, source: StringName)

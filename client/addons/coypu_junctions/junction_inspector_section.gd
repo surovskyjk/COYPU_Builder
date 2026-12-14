@@ -14,6 +14,9 @@ signal committed(method: String, envelope: IpcEnvelope)
 const REFUSAL_COLOUR := Color(1.0, 0.45, 0.42)
 const FLAG_COLOUR := Color(1.0, 0.62, 0.12)
 const CAPTION_WIDTH_PX := 110.0
+## Metres to the millimetre in the station field; the chainage in km to the metre's thousandth, which is the millimetre (T-199 item 12).
+const STATION_METRE_DECIMALS := 3
+const CHAINAGE_KM_DECIMALS := 6
 
 var _send := Callable()
 var _junction: Dictionary = {}
@@ -170,6 +173,7 @@ func _build() -> void:
 		_status.remove_theme_color_override(&"font_color")
 	_station = NumberField.new()
 	_station.name = "Station"
+	_station.display_decimals = STATION_METRE_DECIMALS
 	_station.set_value(float(placement.get("station", 0.0)))
 	_station.tooltip_text = tr("The station of the junction on its main track, in metres. Enter moves it.")
 	_station.text_submitted.connect(func(_text: String) -> void:
@@ -178,7 +182,7 @@ func _build() -> void:
 	_row(tr("Station [m]"), _station)
 	var station_label := Label.new()
 	station_label.name = "StationKm"
-	station_label.text = Fmt.station(float(placement.get("station", 0.0)))
+	station_label.text = Fmt.station(float(placement.get("station", 0.0)), CHAINAGE_KM_DECIMALS)
 	_row(tr("Chainage"), station_label)
 	var hand_label := Label.new()
 	hand_label.name = "Hand"
@@ -234,7 +238,7 @@ func _row(caption: String, field: Control) -> void:
 	var label := Label.new()
 	label.text = caption
 	label.custom_minimum_size = Vector2(CAPTION_WIDTH_PX, 0.0)
-	label.clip_text = true
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	row.add_child(label)
 	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(field)

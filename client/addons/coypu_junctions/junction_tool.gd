@@ -42,9 +42,8 @@ const TOOL_SCISSORS := &"scissors"
 const TOOL_DIAMOND := &"diamond"
 const TOOL_SLIP := &"slip"
 
-## The sequence number of the last preview any tool sent: the backend coalesces a project's previews by the newest it has seen, so a
-## tool started after another must not count from lower again.
-static var _last_seq := 0
+## The sequence number of the last preview this tool sent (T-199 item 6: the number itself comes from [method Backend.next_preview_seq]).
+var _last_seq := 0
 
 var _request: Callable
 var _state := State.IDLE
@@ -115,12 +114,6 @@ static func snap(station: float, shift: bool, alt: bool) -> float:
 ## faces `direction` (+1 towards increasing stations, -1 decreasing): the hand is seen in the direction.
 static func hand_of(side: int, direction: int) -> String:
 	return "left" if side * direction > 0 else "right"
-
-
-## The sequence number after `previous`: it rises by one at least, and is never below the clock, so a session started later never
-## sends a number the backend saw already.
-static func next_seq(previous: int) -> int:
-	return maxi(previous + 1, Time.get_ticks_usec())
 
 
 # --- the state --------------------------------------------------------------------------------------------------------
@@ -362,7 +355,7 @@ func _send() -> void:
 	_flights += 1
 	_max_flights = maxi(_max_flights, _flights)
 	_dirty = false
-	_last_seq = next_seq(_last_seq)
+	_last_seq = Backend.next_preview_seq()
 	var seq := _last_seq
 	_sent += 1
 	_sent_seqs.append(seq)

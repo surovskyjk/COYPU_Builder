@@ -209,7 +209,7 @@ func _build() -> void:
 			continue
 		curves += 1
 		var own: Variant = cant_override(rule, index)
-		var field := _add_field(_rows, "cant/%d" % index, tr("PI %d") % index, 0.0 if own == null else float(own), FIELD_WIDTH_PX, 0.0, false)
+		var field := _add_field(_rows, "cant/%d" % index, tr("PI %d") % index, 0.0 if own == null else float(own), FIELD_WIDTH_PX, 0.0, false, 1)
 		if own == null:
 			field.text = ""
 		var copied := float(_session.cant_of(index).get("cant_mm", 0.0))
@@ -245,7 +245,7 @@ func _add_widening_row(index: int, row: Dictionary) -> void:
 	_rows.add_child(line)
 
 
-func _add_field(parent: Container, key: String, caption: String, value: float, width: float, minimum: float, exclusive: bool) -> NumberField:
+func _add_field(parent: Container, key: String, caption: String, value: float, width: float, minimum: float, exclusive: bool, decimals := 3) -> NumberField:
 	var row: Container = parent
 	if parent == _rows:
 		row = HBoxContainer.new()
@@ -262,6 +262,7 @@ func _add_field(parent: Container, key: String, caption: String, value: float, w
 	edit.minimum = minimum
 	edit.minimum_exclusive = exclusive
 	edit.custom_minimum_size = Vector2(width, 0.0)
+	edit.display_decimals = decimals
 	edit.set_value(value)
 	edit.text_submitted.connect(func(_text: String) -> void: _commit(key))
 	edit.focus_exited.connect(func() -> void: _commit(key))

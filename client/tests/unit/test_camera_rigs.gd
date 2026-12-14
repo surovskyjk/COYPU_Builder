@@ -27,10 +27,10 @@ const _TRAM_CAR_A := {
 }
 
 
-func _build_straight_table(station_end: float) -> AlignmentTable:
+func _build_straight_table(station_end: float, alignment_id := "unit-test-straight") -> AlignmentTable:
 	var envelope := IpcEnvelope.new()
 	envelope.result = {
-		"alignment_id": "unit-test-straight",
+		"alignment_id": alignment_id,
 		"row_count": 2,
 		"station_start": 0.0,
 		"station_end": station_end,
@@ -331,8 +331,11 @@ func test_update_table_keeps_the_orbit_hold_and_the_wayside_station() -> void:
 	assert_bool(orbit.is_held()).append_failure_message("the patched table dropped the orbit's hold").is_true()
 	assert_float(wayside.station()).append_failure_message("the patched table moved the wayside observer").is_equal(700.0)
 	manager.bind_corridor(null, patched)
-	assert_bool(orbit.is_held()).is_false()
-	assert_float(wayside.station()).is_equal(0.0)
+	assert_bool(orbit.is_held()).append_failure_message("a rebuild of the focused alignment dropped the orbit's hold").is_true()
+	assert_float(wayside.station()).append_failure_message("a rebuild of the focused alignment moved the wayside observer").is_equal(700.0)
+	manager.bind_corridor(null, _build_straight_table(2000.0, "unit-test-other"))
+	assert_bool(orbit.is_held()).append_failure_message("a bind of another alignment kept the orbit's hold").is_false()
+	assert_float(wayside.station()).append_failure_message("a bind of another alignment did not start the wayside at its start").is_equal(0.0)
 
 
 # ---------------------------------------------------------------------------------------------------

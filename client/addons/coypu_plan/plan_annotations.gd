@@ -360,7 +360,27 @@ func _place_buttons() -> void:
 
 ## The centre of the compass: the top right of the view, far enough in that the N above its tip stays inside the view.
 func compass_centre() -> Vector2:
-	return Vector2(size.x - EDGE_PAD_PX - 52.0, EDGE_PAD_PX + ARROW_PX + 18.0)
+	var free := _free_area()
+	return Vector2(free.end.x - EDGE_PAD_PX - 52.0, free.position.y + EDGE_PAD_PX + ARROW_PX + 18.0)
+
+
+## The rectangle of this overlay the Sandbox shell leaves free of its floating docks, the open report and the status bar (T-199
+## item 2): the compass and the scale bar keep to it. The whole overlay when no shell is in the tree.
+func _free_area() -> Rect2:
+	var whole := Rect2(Vector2.ZERO, size)
+	if not is_inside_tree():
+		return whole
+	var shell: Node = get_tree().get_first_node_in_group(&"ui_shell")
+	if shell == null or not shell.has_method("free_view_rect"):
+		return whole
+	var free: Rect2 = shell.call("free_view_rect")
+	return free if free.has_area() else whole
+
+
+## The bottom-left corner the scale bar stands on, inside the free rectangle (T-199 item 2).
+func _bar_base() -> Vector2:
+	var free := _free_area()
+	return Vector2(free.position.x + EDGE_PAD_PX, free.end.y - EDGE_PAD_PX)
 
 
 ## The rectangles the overlay's own furniture takes: the compass with its N, the rotation buttons and the scale bar. No label is
@@ -616,7 +636,7 @@ func _scale_bar_rect(font: Font, font_size: int, mpp: float) -> Rect2:
 	var metres := scale_bar_metres(mpp)
 	if metres <= 0.0:
 		return Rect2()
-	var base := Vector2(EDGE_PAD_PX, size.y - EDGE_PAD_PX)
+	var base := _bar_base()
 	return Rect2(base - Vector2(4.0, font.get_height(font_size) + 10.0), Vector2(metres / mpp + 8.0, font.get_height(font_size) + 14.0))
 
 
@@ -625,7 +645,7 @@ func _draw_scale_bar(font: Font, font_size: int, mpp: float) -> void:
 	if metres <= 0.0:
 		return
 	var px := metres / mpp
-	var base := Vector2(EDGE_PAD_PX, size.y - EDGE_PAD_PX)
+	var base := _bar_base()
 	draw_rect(_scale_bar_rect(font, font_size, mpp), _colour("plate"))
 	draw_line(base, base + Vector2(px, 0.0), _colour("text"), 2.0)
 	draw_line(base, base - Vector2(0.0, 5.0), _colour("text"), 2.0)

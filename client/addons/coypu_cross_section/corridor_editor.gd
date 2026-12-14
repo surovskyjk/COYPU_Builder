@@ -27,6 +27,8 @@ const FLOATING_GAP_PX := 8.0
 ## The least height of the floating card, kept even when the bottom panel reaches higher: its header, its footer and a section a few
 ## metres high at the scale its width gives. At 1280 x 720 the Profile tab's edit height leaves it 132 px.
 const FLOATING_MIN_HEIGHT_PX := 120.0
+## A floating card shorter than this folds to its header (T-199 item 15), until its header's control opens it.
+const FLOATING_COLLAPSE_BELOW_PX := 160.0
 const BUILD_TIMEOUT_SEC := 900.0
 const SPACING_M := 1.0
 const BIN_M := 100.0
@@ -45,6 +47,8 @@ var _band := VolumesBand.new()
 var _dialog := SectionTextDialog.new()
 var _dock: DockPanel
 var _panel_shown := false
+## The user's fold of the floating card: -1 follows the height, 1 folds it, 0 opens it (T-199 item 15).
+var _user_fold := -1
 var _job := ""
 var _building := ""
 var _stopping := false
@@ -499,6 +503,12 @@ func _on_region_selected(index: int) -> void:
 		await _form.show_section(String((regions[index] as Dictionary).get("section_ref", "")), _inspector_design)
 
 
+## The header's control: a folded card opens, and an open one folds, whatever its height.
+func _on_card_fold() -> void:
+	_user_fold = 0 if _dock.is_collapsed() else 1
+	_place_panel()
+
+
 ## Docked, the cross-section panel takes the lower half of the Inspector's column. Floating, it is a card left of the Inspector's, at its
 ## top, and ends above the bottom panel (which grows when the Profile tab is open): a floating card is see-through, so one laid over
 ## another panel would mix the two panels' text. The shell sets a floating card's rect on every layout, so the card follows both.
@@ -520,6 +530,12 @@ func _place_panel() -> void:
 			target.add_child(_dock)
 	_dock.apply_style(floating, _shell.panel_opacity(), _shell.preset().corner_radius_px)
 	_dock.visible = _panel_shown
+	if not _dock.collapse_pressed.is_connected(_on_card_fold):
+		_dock.collapse_pressed.connect(_on_card_fold)
+	_dock.set_collapsible(floating and _panel_shown)
+	if not floating:
+		_user_fold = -1
+		_dock.set_collapsed(false)
 	if floating:
 		var at := inspector.position
 		var card := Vector2(FLOATING_SIZE.x, minf(FLOATING_SIZE.y, inspector.size.y))
@@ -527,6 +543,10 @@ func _place_panel() -> void:
 		var below := bottom.get_rect()
 		if bottom.visible and bottom.get_parent() == target and below.position.x < spot.x + card.x and below.end.x > spot.x:
 			card.y = clampf(below.position.y - FLOATING_GAP_PX - spot.y, FLOATING_MIN_HEIGHT_PX, card.y)
+		var folded := _user_fold == 1 or (_user_fold == -1 and card.y < FLOATING_COLLAPSE_BELOW_PX)
+		_dock.set_collapsed(folded)
+		if folded:
+			card.y = _dock.header_height()
 		_dock.set_anchors_preset(Control.PRESET_TOP_LEFT)
 		_dock.position = spot
 		_dock.size = card

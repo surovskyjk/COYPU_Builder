@@ -43,9 +43,10 @@ static func length_m(value: float, decimals := 2) -> String:
 	return number(value, decimals) + " m"
 
 
-## A chainage: `station_m` in metres, shown in km with three decimals: station(13450.0) is "km 13.450".
-static func station(station_m: float) -> String:
-	return "km " + number(station_m / 1000.0, 3)
+## A chainage: `station_m` in metres, shown in km with `decimals` decimals (three by default, metres; six is the millimetre):
+## station(13450.0) is "km 13.450", station(13450.0, 6) is "km 13.450000".
+static func station(station_m: float, decimals := 3) -> String:
+	return "km " + number(station_m / 1000.0, decimals)
 
 
 ## A speed given in metres per second, in km/h with one decimal: speed_kmh(20.0) is "72.0 km/h".

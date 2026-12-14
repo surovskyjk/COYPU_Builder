@@ -253,10 +253,70 @@ func test_the_panel_overlaps_no_other_panel_in_either_preset() -> void:
 				var card := editor.dock().get_global_rect()
 				var where := "%s, %s, %d px: the card at %s" % [preset, tab, screen.x, card]
 				assert_bool(editor.dock().is_visible_in_tree()).append_failure_message(where).is_true()
-				assert_float(card.size.y).append_failure_message(where).is_greater_equal(CorridorEditor.FLOATING_MIN_HEIGHT_PX)
+				# A card folded to its header (T-199 item 15) is as tall as its header; any other is at least the least height.
+				var least := editor.dock().header_height() if editor.dock().is_collapsed() else CorridorEditor.FLOATING_MIN_HEIGHT_PX
+				assert_float(card.size.y).append_failure_message(where).is_greater_equal(least - 0.5)
 				for panel_id: StringName in [UiShell.PANEL_INSPECTOR, UiShell.PANEL_TIMELINE, UiShell.PANEL_LAYERS]:
 					var other := shell.panel(panel_id).get_global_rect()
 					assert_bool(card.intersects(other)).append_failure_message("%s overlaps %s at %s" % [where, panel_id, other]).is_false()
 		editor.set_panel_shown(false)
 		host.free()
+	get_window().size = window_size
+
+
+## T-199 item 15: at 1280 x 720 with the Profile tab open, a floating card too short for its section folds to its header, and its control
+## opens it again.
+func test_a_short_floating_card_folds_to_its_header_and_opens_again() -> void:
+	var window_size := get_window().size
+	get_window().size = Vector2i(1280, 720)
+	var host := Control.new()
+	host.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	host.size = Vector2(1280, 720)
+	add_child(host)
+	var shell := (load("res://addons/coypu_shell/ui/shell/ui_shell.tscn") as PackedScene).instantiate() as UiShell
+	host.add_child(shell)
+	await get_tree().process_frame
+	var editor := CorridorEditor.new()
+	host.add_child(editor)
+	editor.setup(null, null, shell)
+	editor.set_request_override(_request)
+	await editor.set_panel_shown(true)
+	shell.set_profile_height(480.0)
+	shell.apply_preset(UiPreset.SANDBOX)
+	shell.select_bottom_tab(UiShell.BOTTOM_TAB_PROFILE)
+	for i in 4:
+		await get_tree().process_frame
+	var card := editor.dock()
+	assert_bool(card.is_collapsed()).append_failure_message("the short card did not fold").is_true()
+	assert_float(card.size.y).is_less(CorridorEditor.FLOATING_COLLAPSE_BELOW_PX)
+	var control := card.find_child("Collapse", true, false) as Button
+	assert_bool(control.visible).append_failure_message("the fold control is hidden").is_true()
+	control.pressed.emit()
+	for i in 4:
+		await get_tree().process_frame
+	assert_bool(card.is_collapsed()).append_failure_message("the control did not open the card").is_false()
+	assert_float(card.size.y).is_greater(card.header_height())
+	editor.set_panel_shown(false)
+	host.free()
+	get_window().size = window_size
+
+
+## T-199 item 14: at 1280 x 720 with the Profile tab in its edit height, the 3D view keeps its minimum height and the Profile slot gives way.
+func test_the_3d_view_keeps_its_minimum_height_with_the_profile_edit_height_at_1280() -> void:
+	var window_size := get_window().size
+	get_window().size = Vector2i(1280, 720)
+	var host := Control.new()
+	host.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	host.size = Vector2(1280, 720)
+	add_child(host)
+	var shell := (load("res://addons/coypu_shell/ui/shell/ui_shell.tscn") as PackedScene).instantiate() as UiShell
+	host.add_child(shell)
+	await get_tree().process_frame
+	shell.set_profile_height(480.0)
+	shell.select_bottom_tab(UiShell.BOTTOM_TAB_PROFILE)
+	for i in 4:
+		await get_tree().process_frame
+	var view := shell.find_child("ViewContainer", true, false) as Control
+	assert_float(view.size.y).append_failure_message("the 3D view is %.1f px tall" % view.size.y).is_greater_equal(UiShell.VIEW_MIN_H - 0.5)
+	host.free()
 	get_window().size = window_size

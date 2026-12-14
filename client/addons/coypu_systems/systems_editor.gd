@@ -16,9 +16,6 @@ signal rules_changed()
 
 enum Pick { NONE, START, END }
 
-## The previews [method backend_request] resumes as their reply arrives.
-const PREVIEW_METHODS: Array[String] = ["object.preview", "generator.preview"]
-
 var _main: Node
 var _world: SubViewport
 var _shell: UiShell
@@ -61,7 +58,7 @@ func setup(main: Node, world: SubViewport, shell: UiShell, library: LibraryEdito
 	_world = world
 	_shell = shell
 	_library = library
-	_request = Callable(self, "backend_request")
+	_request = Callable(Backend, "request")
 	_ghost.set_request(_request)
 	_ghost.set_meshes(library.meshes())
 	_world.add_child(_ghost)
@@ -89,11 +86,12 @@ func setup(main: Node, world: SubViewport, shell: UiShell, library: LibraryEdito
 		_checks.packs_changed.connect(_update_pack)
 	library.layer().patched.connect(_on_layer_patched)
 	EventBus.project_changed.connect(_on_project_changed)
+	EventBus.tool_started.connect(_on_tool_started)
 
 
-## Test seam: the Callable `(method, params) -> IpcEnvelope` the editor sends through. Empty restores [method backend_request].
+## Test seam: the Callable `(method, params) -> IpcEnvelope` the editor sends through. Empty restores [method Backend.request].
 func set_request_override(override: Callable) -> void:
-	_request = override if override.is_valid() else Callable(self, "backend_request")
+	_request = override if override.is_valid() else Callable(Backend, "request")
 	_ghost.set_request(_request)
 	_swept.set_request(_request)
 
@@ -130,29 +128,6 @@ func rules() -> Array:
 
 func pick_stage() -> Pick:
 	return _pick
-
-
-## Coroutine. Sends `method` to the backend. A preview (`object.preview`, `generator.preview`) resumes as its reply arrives:
-## [method Backend.request] looks for its reply every 20 ms, and the ghost's two previews follow each other (the pointer's snap names the
-## station the rule's preview runs to), so the waits would hold the ghost near 30 updates a second. The reply is the one whose `seq` is
-## the request's, seen on [signal Backend.reply_received]; a refusal, which carries no `seq`, comes through the request itself.
-func backend_request(method: String, params: Dictionary) -> IpcEnvelope:
-	if not PREVIEW_METHODS.has(method) or not params.has("seq"):
-		return await Backend.request(method, params)
-	var waiter := _Waiter.new()
-	var seq := int(params["seq"])
-	var listener := func(replied: String, envelope: IpcEnvelope) -> void:
-		if replied == method and envelope.type == "res" and envelope.result is Dictionary \
-				and int((envelope.result as Dictionary).get("seq", -1)) == seq:
-			waiter.finish(envelope)
-	Backend.reply_received.connect(listener)
-	var polled := func() -> void:
-		waiter.finish(await Backend.request(method, params))
-	polled.call()
-	if waiter.envelope == null:
-		await waiter.finished
-	Backend.reply_received.disconnect(listener)
-	return waiter.envelope
 
 
 ## The kind of the rule `sha256`, or "".
@@ -213,12 +188,20 @@ func open_dialog(kind: String) -> void:
 
 ## Starts picking a range: the dialog hides until the second click or Esc.
 func start_pick() -> void:
+	EventBus.tool_started.emit(self)
 	_pick = Pick.START
 	_pick_track = ""
 	if not _pick_y_known:
 		_pick_y = _focus_height()
 	_dialog.hide()
 	EventBus.status_message.emit(tr("Click the start of the range on a track. Esc cancels."))
+
+
+## Another tool started: a range pick in progress ends silently, so no dialog opens over that tool (T-199 item 18).
+func _on_tool_started(owner: Object) -> void:
+	if owner != self and _pick != Pick.NONE:
+		_pick = Pick.NONE
+		_pick_track = ""
 
 
 func cancel_pick() -> void:
@@ -403,20 +386,6 @@ func show_section(parent: Node, generator: Dictionary) -> RuleInspectorSection:
 	_section.show_generator(generator, rule_of(SystemsText.rule_sha(generator)), designs())
 	_section.refresh_status()
 	return _section
-
-
-## The first reply of one preview, from whichever path brings it first.
-class _Waiter:
-	extends RefCounted
-
-	signal finished()
-
-	var envelope: IpcEnvelope = null
-
-	func finish(reply: IpcEnvelope) -> void:
-		if envelope == null:
-			envelope = reply
-			finished.emit()
 
 
 ## Reads the pointer in the 3D view's own tree, as the library's tools do, and hands it to the editor.

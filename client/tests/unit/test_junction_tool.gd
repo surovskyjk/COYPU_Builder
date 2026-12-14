@@ -199,23 +199,6 @@ func test_at_most_one_preview_is_in_flight_and_the_newest_position_wins() -> voi
 	assert_float(float(tool.last_reply()["placement_station"])).is_equal(1178.0)
 
 
-func test_the_sequence_rises_by_one_at_least_and_never_falls_below_the_clock() -> void:
-	var before := Time.get_ticks_usec()
-	assert_int(JunctionTool.next_seq(5)).is_greater_equal(before)
-	var far := Time.get_ticks_usec() + 10_000_000_000
-	assert_int(JunctionTool.next_seq(far)).is_equal(far + 1)
-	var tool := _tool()
-	for step in 5:
-		tool.hover(_pick("main", 1200.0 + step, 1))
-		await _wait(0.07)
-	await _wait(0.1)
-	var seqs := tool.sent_seqs()
-	assert_int(seqs.size()).is_greater(1)
-	for i in range(1, seqs.size()):
-		assert_int(seqs[i]).is_greater(seqs[i - 1])
-	assert_int(seqs[0]).is_greater_equal(before)
-
-
 func test_a_superseded_or_older_reply_is_not_drawn() -> void:
 	var tool := _tool()
 	var drawn: Array = []

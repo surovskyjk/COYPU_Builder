@@ -26,6 +26,9 @@ const PLACE := &"place"
 const ARRAY := &"array"
 const SCATTER := &"scatter"
 const CORNER_COLOUR := Color(1.0, 0.85, 0.3)
+## How far, horizontally in metres, an object's hit may lie from the pointer's ground hit and still be the object under the pointer
+## (T-199 item 11). A tall object is hit above its base, so the allowance covers a crown seen at a shallow angle.
+const PICK_NEAR_M := 40.0
 
 var _main: Node
 var _world: SubViewport
@@ -87,6 +90,7 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	_shell = shell
 	_request = Callable(Backend, "request")
 	_catalogue = LibraryCatalogue.new(shell.settings() if shell != null else null)
+	EventBus.tool_started.connect(_on_tool_started)
 	_thumbnails = LibraryThumbnails.new(_meshes)
 	add_child(_thumbnails)
 	_meshes.set_request(_request)
@@ -250,6 +254,13 @@ func active_tool() -> StringName:
 	return _tool
 
 
+## Another tool started: this one ends, as Esc would (T-199 item 18).
+func _on_tool_started(owner: Object) -> void:
+	if owner != self and _tool != &"":
+		end_tool()
+		_refresh_ribbon()
+
+
 func chosen() -> String:
 	return _chosen
 
@@ -376,6 +387,7 @@ func start_tool(tool: StringName) -> bool:
 		return false
 	if not _pick_y_known:
 		_pick_y = _focus_height()
+	EventBus.tool_started.emit(self)
 	_tool = tool
 	match tool:
 		PLACE:
@@ -411,30 +423,35 @@ func end_tool() -> void:
 
 
 ## The hit of the pointer at `screen` (3D view pixels): (E, N, H) in 64 bits, or an empty array. A placed object under the pointer
-## is hit first; otherwise the horizontal plane at the pick height.
+## is hit first when it lies near the pointer's ground hit ([method _near_ground]); otherwise the horizontal plane at the pick height.
 func pointer_hit(screen: Vector2) -> PackedFloat64Array:
 	var camera := active_camera()
 	if camera == null:
 		return PackedFloat64Array()
-	var picked := _layer.pick(camera, screen)
-	var at: Variant = picked["point"] if not picked.is_empty() else ray_plane_hit(camera, screen, _pick_y)
+	var ground: Variant = ray_plane_hit(camera, screen, _pick_y)
+	var picked := _near_ground(_layer.pick(camera, screen), ground)
+	var at: Variant = picked["point"] if not picked.is_empty() else ground
 	if at == null:
 		return PackedFloat64Array()
 	var plan := Origin.plan_of(float(at.x), float(at.z))
 	return PackedFloat64Array([plan[0], plan[1], float(at.y) + float(Origin.base_point().z)])
 
 
+## The object [method ObjectLayer.pick] found, kept only when its hit lies within [constant PICK_NEAR_M] of the pointer's ground hit (T-199
+## item 11): on a project without terrain a tree at H 0 would otherwise catch clicks far from where the user points. Empty when the
+## pointer hits no ground, or no object is near it.
+static func _near_ground(picked: Dictionary, ground: Variant) -> Dictionary:
+	if picked.is_empty() or ground == null:
+		return {}
+	var at: Vector3 = picked["point"]
+	var across := Vector2(at.x - (ground as Vector3).x, at.z - (ground as Vector3).z)
+	return picked if across.length() <= PICK_NEAR_M else {}
+
+
 ## Where the ray of `camera` through `screen` meets the horizontal plane at Godot height `y`: a [Vector3], or null when it runs
 ## along the plane, away from it, or past the far plane. A perspective and an orthographic (plan) camera alike.
 static func ray_plane_hit(camera: Camera3D, screen: Vector2, y: float) -> Variant:
-	var origin := camera.project_ray_origin(screen)
-	var direction := camera.project_ray_normal(screen)
-	if absf(direction.y) < 1e-9:
-		return null
-	var t: float = (y - float(origin.y)) / float(direction.y)
-	if t <= 0.0 or t > camera.far:
-		return null
-	return Vector3(float(origin.x) + float(direction.x) * t, y, float(origin.z) + float(direction.z) * t)
+	return PointerRay.plane_hit(camera, screen, y)
 
 
 ## A pointer event of the 3D view, from the view's own input. True when the editor used it.
@@ -544,7 +561,10 @@ func _on_press(screen: Vector2, ctrl: bool) -> bool:
 		_gizmo.begin_drag(handle, screen)
 		return true
 	var camera := active_camera()
-	var picked := _layer.pick(camera, screen) if camera != null else {}
+	var picked := {}
+	if camera != null:
+		var ground_y := _pick_y if _pick_y_known else _focus_height()
+		picked = _near_ground(_layer.pick(camera, screen), ray_plane_hit(camera, screen, ground_y))
 	if not picked.is_empty():
 		Session.selection().select(SelectionState.KIND_OBJECT, String(picked["id"]))
 		return true

@@ -15,6 +15,8 @@ const SHAPES: Array[String] = ["", "linear", "bloss"]
 const REFUSAL_COLOUR := Color(1.0, 0.45, 0.42)
 const CAPTION_WIDTH_PX := 120.0
 const FIELD_WIDTH_PX := 110.0
+## The room a picker's arrow takes beside its longest item (T-199 item 3).
+const CHOICE_ARROW_PX := 40.0
 ## The widest the section may be: the caption column, the field and the row's separation, under the narrowest Inspector (T-174 round 3).
 const MAX_WIDTH_PX := 240.0
 
@@ -218,14 +220,14 @@ func _build() -> void:
 func _build_pi() -> void:
 	_heading.text = tr("PI %d") % _index
 	var pi := _session.pi(_index)
-	_add_number("e", tr("E"), float(pi.get("e", 0.0)), 2)
-	_add_number("n", tr("N"), float(pi.get("n", 0.0)), 2)
+	_add_number("e", tr("E"), float(pi.get("e", 0.0)), 3)
+	_add_number("n", tr("N"), float(pi.get("n", 0.0)), 3)
 	var radius: Variant = pi.get("radius")
-	_add_number("radius", tr("R"), float(radius) if radius != null else 0.0, 2, radius == null)
+	_add_number("radius", tr("R"), float(radius) if radius != null else 0.0, 3, radius == null)
 	_add_choice("entry_kind", tr("Entry transition"), pi.get("entry"), TRANSITION_KINDS, "kind")
-	_add_number("entry_length", tr("Entry length"), _length_of(pi.get("entry")), 2)
+	_add_number("entry_length", tr("Entry length"), _length_of(pi.get("entry")), 3)
 	_add_choice("exit_kind", tr("Exit transition"), pi.get("exit"), TRANSITION_KINDS, "kind")
-	_add_number("exit_length", tr("Exit length"), _length_of(pi.get("exit")), 2)
+	_add_number("exit_length", tr("Exit length"), _length_of(pi.get("exit")), 3)
 	var row := _session.cant_of(_index)
 	_add_number("cant", tr("Cant"), float(row.get("cant_mm", 0.0)), 1)
 	_add_choice("ramp_in_shape", tr("Entry ramp shape"), row.get("ramp_in"), SHAPES, "shape")
@@ -235,10 +237,10 @@ func _build_pi() -> void:
 func _build_vpi() -> void:
 	_heading.text = tr("VPI %d") % _index
 	var vpi := _session.vpi(_index)
-	_add_number("station", tr("Station"), float(vpi.get("station", 0.0)), 2)
-	_add_number("height", tr("Height"), float(vpi.get("height", 0.0)), 2)
+	_add_number("station", tr("Station"), float(vpi.get("station", 0.0)), 3)
+	_add_number("height", tr("Height"), float(vpi.get("height", 0.0)), 3)
 	var radius: Variant = vpi.get("radius")
-	_add_number("vradius", tr("Vertical radius"), float(radius) if radius != null else 0.0, 2, radius == null)
+	_add_number("vradius", tr("Vertical radius"), float(radius) if radius != null else 0.0, 3, radius == null)
 
 
 func _add_number(key: String, caption: String, value: float, decimals: int, blank := false) -> void:
@@ -251,6 +253,7 @@ func _add_number(key: String, caption: String, value: float, decimals: int, blan
 	var edit := NumberField.new()
 	edit.name = "Field"
 	edit.custom_minimum_size = Vector2(FIELD_WIDTH_PX, 0.0)
+	edit.display_decimals = decimals
 	if blank:
 		edit.text = ""
 	else:
@@ -263,27 +266,43 @@ func _add_number(key: String, caption: String, value: float, decimals: int, blan
 	_errors[key] = _add_error_label(key)
 
 
+## A choice row: the caption beside its picker. A translated item wider than the field stacks the row instead (the caption above, the
+## picker at full width), so no item is clipped and the section keeps the Inspector's width (T-199 item 3).
 func _add_choice(key: String, caption: String, current: Variant, options: Array[String], field_name: String) -> void:
-	var row := HBoxContainer.new()
-	row.name = "Row_" + key
 	var label := Label.new()
 	label.text = caption
 	_fit_caption(label)
-	row.add_child(label)
 	var picker := OptionButton.new()
 	picker.name = "Choice"
 	picker.fit_to_longest_item = false
 	picker.clip_text = true
-	picker.custom_minimum_size = Vector2(FIELD_WIDTH_PX, 0.0)
-	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for option in options:
 		picker.add_item(_choice_text(option))
+	var stacked := _longest_choice_px(picker, options) > FIELD_WIDTH_PX
+	var row: BoxContainer = VBoxContainer.new() if stacked else HBoxContainer.new()
+	row.name = "Row_" + key
+	row.add_child(label)
+	if stacked:
+		picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	else:
+		picker.custom_minimum_size = Vector2(FIELD_WIDTH_PX, 0.0)
+		picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	picker.select(_choice_index(current, options, field_name))
 	picker.item_selected.connect(func(item: int) -> void: _commit_choice(key, options[item]))
 	row.add_child(picker)
 	_rows.add_child(row)
 	_choices[key] = picker
 	_errors[key] = _add_error_label(key)
+
+
+## The width the longest translated item takes in the picker's font, with room for its arrow.
+func _longest_choice_px(picker: OptionButton, options: Array[String]) -> float:
+	var font := picker.get_theme_font(&"font")
+	var font_size := picker.get_theme_font_size(&"font_size")
+	var widest := 0.0
+	for option in options:
+		widest = maxf(widest, font.get_string_size(_choice_text(option), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
+	return widest + CHOICE_ARROW_PX
 
 
 ## A caption keeps its column and wraps a longer text, so no row is wider than the caption column and the field: the section fits the

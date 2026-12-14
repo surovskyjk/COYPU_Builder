@@ -62,6 +62,10 @@ var _panning := false
 var _held := false
 var _held_point := Vector3.ZERO
 
+## Whether a focus has been placed on the bound alignment (T-199 item 21): a rebuild of that alignment keeps it.
+var _focused := false
+var _focus_epoch := -1  # the project epoch the focus was taken in (T-199 item 21)
+
 
 func distance() -> float:
 	return _distance
@@ -88,10 +92,15 @@ func bind_subject(trainset: TrainsetNode, _controller: PlaybackController) -> vo
 
 
 ## The corridor mesh itself is irrelevant to the orbit camera; only the table's station range matters, to
-## give [method focus_station] something to place the pivot against as soon as one exists.
+## give [method focus_station] something to place the pivot against as soon as one exists. A rebuild of the alignment already focused
+## keeps the focus the user has (T-199 item 21): a Go to made while it runs is not undone when it binds.
+## A bind of the alignment already focused is a rebuild (T-199 item 21): the focus, a Go to included, stays. Any other bind starts
+## at the alignment's start.
 func bind_corridor(_corridor: TrackCorridor, table: AlignmentTable) -> void:
+	var rebuilt := _focused and _focus_epoch == Session.project_epoch() and _table != null and table != null \
+		and _table.alignment_id() == table.alignment_id()
 	_table = table
-	if table != null:
+	if table != null and not rebuilt:
 		focus_station(table.station_start())
 
 
@@ -106,20 +115,32 @@ func focus_station(s: float) -> void:
 	_anchor = _table.position_at(s)
 	_pan_offset = Vector3.ZERO
 	_damped_anchor = _anchor
+	_focused = true
+	_focus_epoch = Session.project_epoch()
 
 
 ## Holds the focus at `point` (T-156 B1): the camera eases there, at its current distance clamped to 80 to 400 m, and stays, until
 ## following resumes ([method resume_follow], a focus_station, or a mode change). `point` is in the rig's world axes.
-## `offset_px` (T-156 B2) puts `point` that many pixels right of the view's centre (left when negative), so a fly-to can frame its target in
-## the part of the view a window leaves free. The focus moves by the same distance along the camera's right, at the held distance.
-func hold_at(point: Vector3, offset_px: float = 0.0) -> void:
+## `offset_px` (T-156 B2, T-199 item 1) puts `point` that many pixels right of the view's centre and down by `offset_px.y` (left and up when
+## negative), so a fly-to frames its target in the part of the view a window leaves free, vertically as well as horizontally. The focus moves
+## the other way, along the camera's right and up, at the held distance.
+func hold_at(point: Vector3, offset_px: Vector2 = Vector2.ZERO) -> void:
 	_held = true
 	_pan_offset = Vector3.ZERO
 	_distance = clampf(_distance, HOLD_MIN_DISTANCE_M, HOLD_MAX_DISTANCE_M)
-	_held_point = point - Vector3(cos(_yaw), 0.0, -sin(_yaw)) * _shift_m(offset_px)
+	_held_point = point - _camera_right() * _shift_m(offset_px.x) + _camera_up() * _shift_m(offset_px.y)
 
 
-## The distance along the camera's right, in metres, that moves a point `offset_px` pixels across the view at the held distance: the
+## The camera's right and up directions in world axes, as [method update] places it.
+func _camera_right() -> Vector3:
+	return Vector3(cos(_yaw), 0.0, -sin(_yaw))
+
+
+func _camera_up() -> Vector3:
+	return Vector3(-sin(_pitch) * sin(_yaw), cos(_pitch), -sin(_pitch) * cos(_yaw))
+
+
+## The distance along the camera's right or up, in metres, that moves a point `offset_px` pixels across the view at the held distance: the
 ## vertical field of view spans the view's height in pixels (the camera keeps the height). Zero when the rig is not in a viewport.
 func _shift_m(offset_px: float) -> float:
 	if offset_px == 0.0 or not _camera.is_inside_tree():

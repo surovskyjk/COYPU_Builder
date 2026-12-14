@@ -290,7 +290,7 @@ func _run_previews() -> void:
 	while not is_nan(_pending) and _step == Step.END:
 		var station := _pending
 		_pending = NAN
-		_seq += 1
+		_seq = Backend.next_preview_seq()
 		var params := {
 			"alignment_id": _design_id, "family": _family, "s_from": minf(_start, station), "s_to": maxf(_start, station),
 			"seq": _seq,

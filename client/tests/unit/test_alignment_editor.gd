@@ -5,6 +5,7 @@ extends GdUnitTestSuite
 ## changes to shorten or lengthen the design.
 
 const _DESIGN := "design-1"
+const _LIBRARY_SHA := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
 var _version := 1
 var _revision := 1
@@ -714,3 +715,24 @@ func test_a_press_on_the_mirror_image_of_a_pi_behind_the_camera_starts_no_drag()
 	_push_button(world, mirror + Vector2(40.0, 0.0), false)
 	await get_tree().process_frame
 	assert_int(_sent_edits("design.edit").size()).is_equal(0)
+
+
+func test_a_pi_drag_started_beside_library_placement_leaves_exactly_one_active() -> void:
+	var parts: Array = await _view_from_above()
+	var editor: AlignmentEditor = parts[0]
+	var world: SubViewport = parts[1]
+	var library: LibraryEditor = auto_free(LibraryEditor.new())
+	add_child(library)
+	library.setup(null, world, null)
+	var catalogue: LibraryCatalogue = library.get("_catalogue")
+	catalogue.set_entries([{
+		"name": "catenary_mast_assembly", "kind": "structure_part", "sha256": _LIBRARY_SHA, "licence": "CC0-1.0",
+		"attribution": "", "modes": ["heavy_rail"], "description": "A mast.", "mesh_keys": ["k1"],
+		"instance_transforms": [[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0]],
+	}])
+	library.choose(_LIBRARY_SHA)
+	assert_bool(library.start_tool(LibraryEditor.PLACE)).is_true()
+	var press := editor.handles().screen_position(1)
+	editor._on_handle_pressed(1, press, false, false)
+	assert_bool(editor.tool().is_active()).append_failure_message("the press on PI 1 started no drag").is_true()
+	assert_bool(library.active_tool() == &"").append_failure_message("Library placement stayed active beside a PI drag").is_true()

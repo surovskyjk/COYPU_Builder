@@ -22,6 +22,11 @@ var _project_id := ""
 ## project info or an event says it.
 var _epoch := -1
 var _crs := ""
+
+
+## The mirror's project epoch (F72): -1 before a project is open. It rises when a project opens or a new project is made.
+func project_epoch() -> int:
+	return _epoch
 var _alignments: Array[Dictionary] = []
 var _runs: Array[Dictionary] = []
 var _catalogue: Array[Dictionary] = []

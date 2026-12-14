@@ -24,6 +24,8 @@ signal diagnostics_changed()
 ## The user picked a run on the timeline's run picker (T-146 D): the scene binds the playback to it.
 signal run_chosen(run_id: String)
 
+## The group of the shell: a placement card finds the free area of the 3D view through it (T-199 item 19).
+const UI_SHELL_GROUP := &"ui_shell"
 const PANEL_LAYERS := &"layers"
 const PANEL_INSPECTOR := &"inspector"
 const PANEL_TIMELINE := &"timeline"
@@ -33,6 +35,9 @@ const DOCK_RIGHT_W := 320.0
 const DOCK_BOTTOM_H := 150.0
 ## The bottom slot's height with the Profile tab selected (T-137 B), in both presets; the Timeline keeps its own height.
 const PROFILE_H := 260.0
+## The smallest 3D view and Profile slot of a docked window (T-199 item 14): the Profile slot gives way to the view above this height.
+const VIEW_MIN_H := 240.0
+const PROFILE_MIN_H := 200.0
 ## The timeline pill's height when floating (T-141): the transport row and the scrub row need more than the 56 px pill the
 ## placeholder had. The pill keeps its corner radius, half of [constant FLOAT_PILL_H].
 const TIMELINE_PILL_H := 124.0
@@ -251,6 +256,7 @@ var _pointer_focus := false
 
 
 func _ready() -> void:
+	add_to_group(UI_SHELL_GROUP)
 	# The view takes the focus (T-162) and keeps it: its neighbours are itself, so the arrow keys step the run and never move the GUI focus.
 	_view_container.focus_mode = Control.FOCUS_ALL
 	for side: String in ["left", "right", "top", "bottom"]:
@@ -535,6 +541,55 @@ func view_exclusions() -> Array[Rect2]:
 		if over.has_area():
 			rects.append(Rect2(over.position - view.position, over.size))
 	return rects
+
+
+## The largest rectangle of the 3D view, in the view's own pixels, that no floating dock, no open data popover and no open change report
+## covers (T-199 items 1 and 19). A fly-to centres its target there, and a placement card keeps to it.
+func free_view_rect() -> Rect2:
+	var view := view_rect()
+	var blocked := view_exclusions()
+	var windows: Array[Rect2] = []
+	var covered := _change_report.covered_rect()
+	if covered.size != Vector2.ZERO:
+		windows.append(covered)
+	if _data_popover != null and _data_popover.visible:
+		windows.append(Rect2(Vector2(_data_popover.position), Vector2(_data_popover.size)))
+	windows.append(_status_bar.get_global_rect())
+	for window: Rect2 in windows:
+		var over := window.intersection(view)
+		if over.has_area():
+			blocked.append(Rect2(over.position - view.position, over.size))
+	return largest_free_rect(Rect2(Vector2.ZERO, view.size), blocked)
+
+
+## The largest axis-aligned rectangle inside `bounds` that no rectangle of `blocked` overlaps, or an empty rectangle when every point is
+## covered (T-199 item 1). Each candidate's height runs between two horizontal edges of the rectangles, so a rectangle of the best area is
+## always found: its width is the widest free span of the strip it crosses.
+static func largest_free_rect(bounds: Rect2, blocked: Array[Rect2]) -> Rect2:
+	var clipped: Array[Rect2] = []
+	var edges: Array[float] = [bounds.position.y, bounds.end.y]
+	for rect: Rect2 in blocked:
+		var cut := rect.intersection(bounds)
+		if cut.has_area():
+			clipped.append(cut)
+			edges.append(cut.position.y)
+			edges.append(cut.end.y)
+	var best := Rect2()
+	for first: float in edges:
+		for second: float in edges:
+			var top := minf(first, second)
+			var bottom := maxf(first, second)
+			if bottom <= top:
+				continue
+			var strip: Array[Rect2] = []
+			for rect: Rect2 in clipped:
+				if rect.position.y < bottom and rect.end.y > top:
+					strip.append(rect)
+			var span := _widest_free_x(bounds, strip)
+			var area := (span.y - span.x) * (bottom - top)
+			if area > best.size.x * best.size.y:
+				best = Rect2(span.x, top, span.y - span.x, bottom - top)
+	return best
 
 
 ## The bar the T-103 overlay's information moved into; [method Main.status_overlay] returns it.
@@ -1485,28 +1540,29 @@ func _on_fly_to_requested(target: Dictionary) -> void:
 		_context_field.request_select(String(target["id"]), SELECT_WAIT_S)
 
 
-## The screen offset, in pixels right of the view's centre (T-156 B2, fix round 1), that puts a fly-to's target at the centre of the widest
-## horizontal band of the view that no chrome and no open report covers. The target sits at the view's centre height, so the band is
-## measured on that line. Zero when nothing covers the view there.
-func _framing_offset_px() -> float:
-	var blocked := docked_chrome_rects()
-	var covered := _change_report.covered_rect()
-	if covered.size != Vector2.ZERO:
-		blocked.append(covered)
-	var view := view_rect()
-	var band := widest_free_span(view, blocked, view.get_center().y)
-	if band == Vector2.ZERO:
-		return 0.0
-	return (band.x + band.y) * 0.5 - view.get_center().x
+## The screen offset, in pixels from the view's centre (right and down positive), that puts a fly-to's target at the centre of the largest
+## free rectangle of the view ([method free_view_rect]; T-199 item 1). Zero when nothing covers the view.
+func _framing_offset_px() -> Vector2:
+	var free := free_view_rect()
+	if free.size == Vector2.ZERO:
+		return Vector2.ZERO
+	return free.get_center() - Vector2(view_rect().size) * 0.5
 
 
 ## The widest horizontal interval (left, right) of `view` on the line `y` that no rectangle of `blocked` covers. Rectangles that miss the
 ## line or the view are ignored. Zero when everything is covered.
 static func widest_free_span(view: Rect2, blocked: Array[Rect2], y: float) -> Vector2:
+	var at_y: Array[Rect2] = []
+	for rect: Rect2 in blocked:
+		if y >= rect.position.y and y < rect.end.y:
+			at_y.append(rect)
+	return _widest_free_x(view, at_y)
+
+
+## The widest x span of `view` that no rectangle of `blocked` covers, whatever their heights (T-199 item 1). Ties keep the leftmost.
+static func _widest_free_x(view: Rect2, blocked: Array[Rect2]) -> Vector2:
 	var cuts: Array[Vector2] = []
 	for rect: Rect2 in blocked:
-		if y < rect.position.y or y >= rect.end.y:
-			continue
 		var left := clampf(rect.position.x, view.position.x, view.end.x)
 		var right := clampf(rect.end.x, view.position.x, view.end.x)
 		if right > left:
@@ -1662,7 +1718,7 @@ func _relayout() -> void:
 		var ribbon_h := ribbon_min.y
 		var middle_h := height - ribbon_h - status_h
 		var centre_w := width - DOCK_LEFT_W - DOCK_RIGHT_W
-		var bottom_h := _bottom_height(false)
+		var bottom_h := minf(_bottom_height(false), maxf(middle_h - VIEW_MIN_H, PROFILE_MIN_H))
 		_set_rect(_ribbon_slot, Rect2(0.0, 0.0, width, ribbon_h))
 		_set_rect(_left_slot, Rect2(0.0, ribbon_h, DOCK_LEFT_W, middle_h))
 		var issues_h := floorf(middle_h * ISSUES_DOCK_SHARE) if _issues_panel.visible else 0.0

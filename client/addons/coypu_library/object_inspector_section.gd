@@ -149,15 +149,15 @@ func _build() -> void:
 	var placement: Dictionary = _object.get("placement", {})
 	if String(placement.get("kind", "")) == "lrs":
 		_caption(tr("Placement on the track"))
-		_number(tr("Station [m]"), "placement.s", float(placement.get("s", 0.0)))
-		_number(tr("Offset [m]"), "placement.y", float(placement.get("y", 0.0)))
-		_number(tr("Height [m]"), "placement.z", float(placement.get("z", 0.0)))
+		_number(tr("Station [m]"), "placement.s", float(placement.get("s", 0.0)), 3)
+		_number(tr("Offset [m]"), "placement.y", float(placement.get("y", 0.0)), 3)
+		_number(tr("Height [m]"), "placement.z", float(placement.get("z", 0.0)), 3)
 		_number(tr("Turn [°]"), "placement.heading_offset", rad_to_deg(float(placement.get("heading_offset", 0.0))))
 	elif not placement.is_empty():
 		_caption(tr("Placement in the world"))
-		_number(tr("E [m]"), "placement.e", float(placement.get("e", 0.0)))
-		_number(tr("N [m]"), "placement.n", float(placement.get("n", 0.0)))
-		_number(tr("H [m]"), "placement.h", float(placement.get("h", 0.0)))
+		_number(tr("E [m]"), "placement.e", float(placement.get("e", 0.0)), 3)
+		_number(tr("N [m]"), "placement.n", float(placement.get("n", 0.0)), 3)
+		_number(tr("H [m]"), "placement.h", float(placement.get("h", 0.0)), 3)
 		_number(tr("Yaw [°]"), "placement.yaw", rad_to_deg(float(placement.get("yaw", 0.0))))
 	var parameters := _parameters()
 	if not parameters.is_empty():
@@ -171,14 +171,14 @@ func _build() -> void:
 		var spec: Dictionary = _generator.get("spec", {})
 		_caption(tr("Generator: %s") % String(_generator.get("name", "")))
 		if spec_kind == "array":
-			_number(tr("From station [m]"), "generator.s_from", float(spec.get("s_from", 0.0)))
-			_number(tr("To station [m]"), "generator.s_to", float(spec.get("s_to", 0.0)))
+			_number(tr("From station [m]"), "generator.s_from", float(spec.get("s_from", 0.0)), 3)
+			_number(tr("To station [m]"), "generator.s_to", float(spec.get("s_to", 0.0)), 3)
 			_number(tr("Side (1 left, -1 right)"), "generator.side", float(spec.get("side", 1)))
-			_number(tr("Offset [m]"), "generator.offset_y", float(spec.get("offset_y", 0.0)))
+			_number(tr("Offset [m]"), "generator.offset_y", float(spec.get("offset_y", 0.0)), 3)
 			_text(tr("Spacing [m]"), "generator.spacing", _spacing_text(spec.get("spacing", 0.0)))
 		else:
 			_number(tr("Density [per ha]"), "generator.density_per_ha", float(spec.get("density_per_ha", 0.0)))
-			_number(tr("Minimum distance [m]"), "generator.min_distance_m", float(spec.get("min_distance_m", 0.0)))
+			_number(tr("Minimum distance [m]"), "generator.min_distance_m", float(spec.get("min_distance_m", 0.0)), 3)
 			_number(tr("Seed"), "generator.seed", float(spec.get("seed", 0)))
 	visible = true
 
@@ -200,8 +200,9 @@ func _caption(text: String) -> void:
 	_rows.add_child(label)
 
 
-func _number(caption: String, key: String, value: float) -> void:
+func _number(caption: String, key: String, value: float, decimals := -1) -> void:
 	var field := NumberField.new()
+	field.display_decimals = decimals
 	field.set_value(value)
 	_add_row(caption, key, field)
 	field.text_submitted.connect(func(_text: String) -> void:
@@ -223,7 +224,7 @@ func _add_row(caption: String, key: String, field: LineEdit) -> void:
 	label.tooltip_text = caption
 	label.mouse_filter = Control.MOUSE_FILTER_PASS
 	label.custom_minimum_size = Vector2(CAPTION_WIDTH_PX, 0.0)
-	label.clip_text = true
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	row.add_child(label)
 	field.name = key.replace(".", "_")
 	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL

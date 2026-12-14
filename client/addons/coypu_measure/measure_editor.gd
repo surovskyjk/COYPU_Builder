@@ -47,6 +47,7 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	_tool.measured.connect(_on_measured)
 	_tool.refused.connect(func(sentence: String) -> void: EventBus.status_message.emit(sentence))
 	_tool.ended.connect(_on_tool_ended)
+	EventBus.tool_started.connect(_on_tool_started)
 	_ghost.set_camera_source(Callable(self, "active_camera"))
 	_panel.bind(_tool)
 	_panel.mode_chosen.connect(set_mode)
@@ -119,6 +120,7 @@ func on_command(id: StringName) -> void:
 ## Starts the tool in `mode` (a [MeasureText] mode).
 func start(mode: StringName = MeasureText.DISTANCE) -> void:
 	_mode = mode
+	EventBus.tool_started.emit(self)
 	_tool.begin(mode)
 	_refresh_designs()
 	_panel.sync_from_tool()
@@ -130,6 +132,12 @@ func start(mode: StringName = MeasureText.DISTANCE) -> void:
 
 func end_tool() -> void:
 	_tool.end()
+
+
+## Another tool started: this one ends, as Esc would (T-199 item 18).
+func _on_tool_started(owner: Object) -> void:
+	if owner != self and is_active():
+		end_tool()
 
 
 ## The mode the panel chose: the measurement in progress is dropped.
@@ -154,7 +162,7 @@ func pointer_hit(screen: Vector2) -> PackedFloat64Array:
 	if camera == null:
 		return PackedFloat64Array()
 	var y := _pick_y if _pick_y_set else _focus_height()
-	var at: Variant = LibraryEditor.ray_plane_hit(camera, screen, y)
+	var at: Variant = PointerRay.plane_hit(camera, screen, y)
 	if at == null:
 		return PackedFloat64Array()
 	var hit := at as Vector3
@@ -265,28 +273,16 @@ func _show_card(reply: Dictionary) -> void:
 
 
 func _follow_card(screen: Vector2) -> void:
-	_card.follow(screen, _world_size())
-	var blocked := view_blocked()
+	var extra: Array[Rect2] = []
 	if _panel.is_visible_in_tree():
-		blocked.append(_panel.get_global_rect())
-	_card.position = card_spot(screen, _card.position, _card.size, _world_size(), blocked)
+		extra.append(_view_local(_panel.get_global_rect()))
+	_card.follow(screen, _world_size(), extra)
 
 
-## Where the running value's card goes: `followed` (below right of the pointer) unless a panel floating over the view
-## covers it, then the first free of left of, above left of and above the pointer, inside `bounds`.
-static func card_spot(pointer: Vector2, followed: Vector2, box: Vector2, bounds: Vector2, blocked: Array[Rect2]) -> Vector2:
-	var offset := PlacementCard.OFFSET_PX
-	var limit := (bounds - box).max(Vector2.ZERO)
-	var candidates: Array[Vector2] = [followed,
-		Vector2(pointer.x - offset.x - box.x, followed.y),
-		pointer - offset - box,
-		Vector2(followed.x, pointer.y - offset.y - box.y)]
-	for candidate: Vector2 in candidates:
-		var spot := candidate.clamp(Vector2.ZERO, limit)
-		var rect := Rect2(spot, box)
-		if not rect.has_point(pointer) and blocked.all(func(other: Rect2) -> bool: return not other.intersects(rect)):
-			return spot
-	return followed
+## A window-coordinate rectangle in the 3D view's own pixels.
+func _view_local(rect: Rect2) -> Rect2:
+	var origin := _shell.view_rect().position if _shell != null else Vector2.ZERO
+	return Rect2(rect.position - origin, rect.size)
 
 
 ## The typed length and angle, the field being typed marked.

@@ -131,12 +131,6 @@ func _init(meshes: ObjectMeshes = null, catalogue: LibraryCatalogue = null) -> v
 
 # --- pure helpers (unit-tested) ----------------------------------------------------------------------------
 
-## The next preview's sequence number: above the previous one and at least the clock's microseconds, so numbers keep rising across
-## editors and restarts of the window (T-175's rule).
-static func next_seq(previous: int) -> int:
-	return maxi(previous + 1, Time.get_ticks_usec())
-
-
 ## One rotation step [°]: 15°, or 5° with Shift (contract item 3).
 static func rotation_step(fine: bool) -> float:
 	return FINE_ROTATION_STEP_DEG if fine else ROTATION_STEP_DEG
@@ -601,7 +595,7 @@ func preview_now() -> void:
 
 
 func _preview_request(assembly_text: String) -> IpcEnvelope:
-	_seq = next_seq(_seq)
+	_seq = Backend.next_preview_seq()
 	var seq := _seq
 	_previews += 1
 	_in_flight += 1

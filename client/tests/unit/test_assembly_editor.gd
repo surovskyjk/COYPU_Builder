@@ -170,15 +170,6 @@ func _editor(text: String = TEXT_MAST) -> AssemblyEditor:
 
 # --- pure helpers ------------------------------------------------------------------------------------------
 
-func test_the_preview_seq_rises_above_the_previous_one_and_the_clock() -> void:
-	var clock := Time.get_ticks_usec()
-	var first := AssemblyEditor.next_seq(0)
-	assert_int(first).is_greater_equal(clock)
-	assert_int(AssemblyEditor.next_seq(first)).is_greater(first)
-	var ahead := clock + 1_000_000_000
-	assert_int(AssemblyEditor.next_seq(ahead)).is_equal(ahead + 1)
-
-
 func test_the_own_point_is_base_then_root_then_the_first_by_name() -> void:
 	assert_str(AttachSnap.own_point({"attach_points": ["top", "base", "bracket"]})).is_equal("base")
 	assert_str(AttachSnap.own_point({"attach_points": ["a", "b", "root"]})).is_equal("root")

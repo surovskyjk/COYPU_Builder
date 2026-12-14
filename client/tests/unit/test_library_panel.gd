@@ -192,3 +192,18 @@ func test_the_panel_shows_each_thumbnail_as_its_row_icon() -> void:
 		assert_object(panel.row(sha).get_icon(0)).is_not_null()
 	panel.rebuild()
 	assert_int(thumbnails.render_count()).is_equal(3)
+
+
+## The licence column reads at 4.5 to 1 or better on the light surface of the engineering theme (T-199 item 4).
+func test_the_licence_column_reads_at_4_5_to_1_or_better_on_the_light_surface() -> void:
+	var catalogue := LibraryCatalogue.new(UserSettings.new())
+	catalogue.set_entries(_entries())
+	var panel: LibraryPanel = auto_free(LibraryPanel.new())
+	panel.theme = load("res://addons/coypu_shell/ui/theme/engineering_theme.tres") as Theme
+	add_child(panel)
+	panel.bind(catalogue, null)
+	var colour := panel.row(MAST).get_custom_color(1)
+	var surface := Color(1.0, 1.0, 1.0)
+	assert_float(LibraryPanel.contrast_ratio(colour, surface)).append_failure_message(
+		"the licence colour %s reads below 4.5 to 1 on %s" % [str(colour), str(surface)]).is_greater_equal(4.5)
+	assert_float(LibraryPanel.contrast_ratio(Color.BLACK, Color.WHITE)).is_equal_approx(21.0, 0.01)

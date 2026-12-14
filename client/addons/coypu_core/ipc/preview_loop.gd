@@ -13,8 +13,6 @@ extends RefCounted
 ## [param request] is `(method, params) -> IpcEnvelope` (a coroutine); [param on_reply] is `(seq, envelope) -> void`, called once for
 ## each reply drawn, a refusal included, so the tool can show its sentence.
 
-static var _last_seq := 0
-
 var _request: Callable
 var _method := ""
 var _on_reply: Callable
@@ -121,8 +119,7 @@ func _send() -> void:
 	_flights += 1
 	_max_flights = maxi(_max_flights, _flights)
 	_dirty = false
-	_last_seq = maxi(_last_seq + 1, Time.get_ticks_usec())
-	_sent_seq = _last_seq
+	_sent_seq = Backend.next_preview_seq()
 	_previews_sent += 1
 	var seq := _sent_seq
 	var params := _params.duplicate(true)

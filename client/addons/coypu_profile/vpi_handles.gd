@@ -59,6 +59,13 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_request = Callable(Backend, "request")
 	_tool = VpiDragTool.new(_request, Callable(self, "_on_preview_reply"))
+	EventBus.tool_started.connect(_on_tool_started)
+
+
+## Another tool started: a drag in progress ends, as Esc would, and sends nothing (T-199 item 18).
+func _on_tool_started(owner: Object) -> void:
+	if owner != self and _tool.is_active():
+		cancel_drag()
 
 
 func bind(panel: ProfilePanel) -> void:
@@ -304,9 +311,11 @@ func press(at: Vector2, alt: bool, ctrl: bool) -> bool:
 		if alt:
 			if is_end_vpi(index):
 				return true
+			EventBus.tool_started.emit(self)
 			_tool.begin_radius(_design_id, index, vpi_radius(index))
 			_tool.pump()
 		else:
+			EventBus.tool_started.emit(self)
 			_tool.begin(_design_id, index, vpi_station(index), vpi_height(index))
 		return true
 	if ctrl:

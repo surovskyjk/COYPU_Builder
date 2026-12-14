@@ -214,7 +214,8 @@ func rebuild() -> void:
 		item.set_metadata(0, sha)
 		item.set_text(0, String(entry.get("name", "")))
 		item.set_text(1, String(entry.get("licence", "")))
-		item.set_custom_color(1, get_theme_color(&"font_placeholder_color", &"LineEdit"))
+		# The theme's text colour: the placeholder grey was too faint on the light surface (T-199 item 4, at least 4.5 to 1).
+		item.set_custom_color(1, get_theme_color(&"font_color", &"Tree"))
 		item.set_tooltip_text(0, _tooltip(entry))
 		item.set_tooltip_text(1, _tooltip(entry))
 		var favourite := _catalogue.is_favourite(sha)
@@ -233,6 +234,20 @@ func rebuild() -> void:
 	_empty.visible = _rows.is_empty()
 	_empty.text = tr("No item matches the search and the filters.") if not _catalogue.entries().is_empty() else tr("The library is empty.")
 	_edit_assembly.disabled = not is_editable_assembly(_chosen)
+
+
+## The WCAG contrast ratio of two colours, from 1 to 21 (T-199 item 4).
+static func contrast_ratio(a: Color, b: Color) -> float:
+	var light := maxf(_luminance(a), _luminance(b))
+	var dark := minf(_luminance(a), _luminance(b))
+	return (light + 0.05) / (dark + 0.05)
+
+
+static func _luminance(colour: Color) -> float:
+	var linear := PackedFloat32Array()
+	for channel: float in [colour.r, colour.g, colour.b]:
+		linear.append(channel / 12.92 if channel <= 0.03928 else pow((channel + 0.055) / 1.055, 2.4))
+	return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
 
 
 ## The licence text a row shows for `sha256`.

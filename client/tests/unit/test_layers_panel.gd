@@ -258,7 +258,7 @@ func test_a_derived_parallel_track_is_listed_by_its_own_name() -> void:
 	Session.set_import_coypu_result({"alignments": [_ALIGNMENT_1, derived], "runs": []})
 	var panel := await _make_panel()
 	assert_str(panel.row(LayersPanel.ROW_ALIGNMENT, "al-1").get_text(0)).is_equal(String(_ALIGNMENT_1["name"]))
-	assert_str(panel.row(LayersPanel.ROW_ALIGNMENT, "al-1-left").get_text(0)).is_equal(String(derived["name"]))
+	assert_str(panel.row(LayersPanel.ROW_ALIGNMENT, "al-1-left").get_text(0)).is_equal(String(derived["name"]) + " · design")
 
 
 func test_texts_tooltips_and_suffix_are_right() -> void:
@@ -1489,7 +1489,7 @@ func test_removing_a_context_source_asks_for_it_like_a_terrain_source() -> void:
 class SpyCamera extends CameraManager:
 	var flown: Array[Vector3] = []
 
-	func fly_to(point: Vector3, _offset_px: float = 0.0) -> void:
+	func fly_to(point: Vector3, _offset_px: Vector2 = Vector2.ZERO) -> void:
 		flown.append(point)
 
 

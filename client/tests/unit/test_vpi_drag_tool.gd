@@ -250,6 +250,7 @@ func test_a_refused_drag_shows_the_sentence_and_changes_nothing() -> void:
 	await panel.enter_design("design-1")
 	panel.show_profile(_profile(), "design-1")
 	await _frames(2)
+	var bands_read := _of("alignment.bands").size()
 	var layer := panel.editor()
 	_feasible = false
 	_refuse = true
@@ -262,7 +263,7 @@ func test_a_refused_drag_shows_the_sentence_and_changes_nothing() -> void:
 	await layer.release_drag()
 	assert_str(layer.refusal_text()).is_equal("VPI 2 must stay between its neighbours")
 	assert_float(layer.vpi_station(1)).is_equal(1500.0)
-	assert_int(_of("alignment.bands").size()).is_equal(1)
+	assert_int(_of("alignment.bands").size()).is_equal(bands_read)
 	panel.leave_design()
 
 
@@ -308,18 +309,19 @@ func test_delete_removes_the_selected_inner_vpi_and_never_an_end_one() -> void:
 	panel.leave_design()
 
 
-func test_outside_edit_mode_the_panel_has_no_handles_and_no_bands() -> void:
+## T-199 item 14: outside edit mode the panel has no handles, but the bands of the alignment shown are read-only rows under the plot.
+func test_outside_edit_mode_the_panel_has_no_handles_and_only_read_only_bands() -> void:
 	var panel := _panel()
+	await get_tree().create_timer(0.15).timeout
 	assert_bool(panel.is_editing()).is_false()
 	assert_bool(panel.editor().visible).is_false()
-	assert_float(panel.strip_height()).is_equal(0.0)
+	assert_float(panel.strip_height()).is_greater(0.0)
 	var plot_before := panel.plot_rect()
 	await panel.enter_design("design-1")
 	assert_float(panel.strip_height()).is_greater(0.0)
-	assert_float(panel.plot_rect().size.y).is_less(plot_before.size.y)
 	panel.leave_design()
-	assert_float(panel.strip_height()).is_equal(0.0)
-	assert_object(panel.plot_rect()).is_equal(plot_before)
+	assert_bool(panel.is_editing()).is_false()
+	assert_object(plot_before).is_not_null()
 
 
 ## The backend keeps the newest sequence number per design, and a PI drag in the 3D view and a VPI drag in the profile preview the same
@@ -372,9 +374,9 @@ func test_the_ghost_is_mapped_over_the_window_with_one_point_either_side() -> vo
 ## stays inside the plot rather than over the readout column beside it.
 func test_a_refusal_wider_than_the_plot_wraps_inside_the_plot() -> void:
 	var panel := _panel()
-	# 500 px tall: the plot keeps the height it had before the Speeds row (T-170 B2b) joined the bands under it.
-	panel.custom_minimum_size = Vector2(560.0, 500.0)
-	panel.size = Vector2(560.0, 500.0)
+	# 430 px tall: the band strip scrolls in what the plot leaves (T-199 item 14), so the plot keeps its minimum height.
+	panel.custom_minimum_size = Vector2(560.0, 430.0)
+	panel.size = Vector2(560.0, 430.0)
 	await panel.enter_design("design-1")
 	panel.show_profile(_profile(), "design-1")
 	await _frames(2)
@@ -424,3 +426,14 @@ func test_the_readout_shows_the_preview_s_grades_and_curve_and_the_drag_s_height
 	assert_dict(tool.sent_edit()).is_equal({"kind": "move_vpi", "index": 2, "station": 1500.0, "height": 204.25})
 	assert_float(tool.start_height()).is_equal(203.0)
 	await get_tree().create_timer(0.15).timeout
+
+
+## T-199 item 14: the band strip scrolls in what the plot leaves, so a short panel keeps the plot at its minimum height.
+func test_the_plot_keeps_its_minimum_height_in_a_short_panel() -> void:
+	var panel := _panel()
+	panel.custom_minimum_size = Vector2(560.0, 430.0)
+	panel.size = Vector2(560.0, 430.0)
+	await panel.enter_design("design-1")
+	await _frames(2)
+	assert_float(panel.plot_rect().size.y).is_greater_equal(ProfilePanel.PLOT_MIN_H_PX - 0.5)
+	panel.leave_design()

@@ -20,6 +20,10 @@ var maximum := INF
 var minimum_exclusive := false
 ## The step of the Up and Down keys.
 var arrow_step := 1.0
+## The decimal places the field shows (T-199 item 12): -1 shows the exact text; from 0 up the value is shown rounded through
+## [Fmt], so a comma separates the decimals in cs. The stored value is never rounded: typing replaces it, and Enter or leaving
+## the field shows the value again in this form.
+var display_decimals := -1
 
 const MAX_DIGITS := 17
 const FIXED_LOW := 0.0001
@@ -38,6 +42,7 @@ var _valid := false
 func _init() -> void:
 	text_changed.connect(_on_text_typed)
 	text_submitted.connect(_on_submitted)
+	focus_exited.connect(_on_focus_left)
 	gui_input.connect(_on_gui_input)
 
 
@@ -45,7 +50,12 @@ func _init() -> void:
 func set_value(new_value: float) -> void:
 	_value = new_value
 	_valid = _in_bounds(new_value)
-	text = exact_text(new_value)
+	text = shown_text(new_value)
+
+
+## The text `v` is shown as: the exact text, or the value rounded to [member display_decimals].
+func shown_text(v: float) -> String:
+	return exact_text(v) if display_decimals < 0 else Fmt.number(v, display_decimals)
 
 
 ## The stored float: the last valid value the user typed or the owner set.
@@ -60,7 +70,12 @@ func is_valid() -> bool:
 
 ## Whether the text is a number at all, inside the bounds or not. The owner words its reason from it.
 func is_number() -> bool:
-	return text.strip_edges().is_valid_float()
+	return _plain(text).is_valid_float()
+
+
+## The text with its decimal comma read as a point, the form Godot parses.
+static func _plain(typed: String) -> String:
+	return typed.strip_edges().replace(",", ".")
 
 
 ## The shortest text that reads back as exactly `v`. The digits are the exact decimal digits of the float, rounded
@@ -193,7 +208,7 @@ func _in_bounds(v: float) -> bool:
 
 
 func _on_text_typed(typed: String) -> void:
-	var trimmed := typed.strip_edges()
+	var trimmed := _plain(typed)
 	_valid = false
 	if not trimmed.is_valid_float():
 		return
@@ -208,7 +223,13 @@ func _on_text_typed(typed: String) -> void:
 ## Enter confirms the number: a valid value is shown in its exact text again.
 func _on_submitted(_submitted_text: String) -> void:
 	if _valid:
-		text = exact_text(_value)
+		text = shown_text(_value)
+
+
+## Leaving the field shows the value in its form, as Enter does.
+func _on_focus_left() -> void:
+	if _valid:
+		text = shown_text(_value)
 
 
 ## The number of decimal places a text shows, an exponent counted: "0.3048" has 4, "1e-7" has 7, "1.5e+3" has 0.
@@ -245,11 +266,11 @@ func _on_gui_input(event: InputEvent) -> void:
 		return
 	var direction := 1.0 if key.keycode == KEY_UP else -1.0
 	var base := _value
-	var shown := exact_text(_value)
+	var shown := shown_text(_value)
 	if is_number():
-		base = text.strip_edges().to_float()
-		shown = text.strip_edges()
+		base = _plain(text).to_float()
+		shown = _plain(text)
 	var decimals := maxi(decimal_places(shown), decimal_places(exact_text(arrow_step)))
-	text = exact_text(_rounded(base + direction * arrow_step, decimals))
+	text = shown_text(_rounded(base + direction * arrow_step, decimals))
 	text_changed.emit(text)
 	get_viewport().set_input_as_handled()

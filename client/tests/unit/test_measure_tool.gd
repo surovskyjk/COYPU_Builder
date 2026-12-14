@@ -259,7 +259,7 @@ func test_a_reply_for_the_points_before_a_cancel_is_not_drawn() -> void:
 	tool.escape()
 	await _wait(0.12)
 	var updates := tool.ghost_updates()
-	tool.loop().receive_reply(PlacementPreviewLoop._last_seq + 5, _reply({"seq": 1, "points": [{"e": 0.0}, {"e": 5.0}]}))
+	tool.loop().receive_reply(Backend.next_preview_seq() + 5, _reply({"seq": 1, "points": [{"e": 0.0}, {"e": 5.0}]}))
 	assert_int(tool.ghost_updates()).is_equal(updates)
 	assert_bool(tool.reply().is_empty() or (tool.reply()["points"] as Array).size() == 1).is_true()
 

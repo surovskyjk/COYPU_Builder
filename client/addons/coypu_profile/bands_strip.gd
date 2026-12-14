@@ -19,6 +19,10 @@ extends Control
 
 ## The row keys changed (a row was added): the panel's menu and saved choice follow [method row_keys].
 signal rows_changed()
+## A row's height in lines changed ([method set_row_lines]): the panel makes room for the strip's new height.
+signal heights_changed()
+## The bands were replaced ([method set_bands]): a row that holds data of the design shown checks it again.
+signal bands_changed()
 
 const BAND_ORDER: Array[StringName] = [
 	&"stations", &"horizontal", &"gradients", &"cant", &"heights", &"kilometrage", &"structures",
@@ -70,6 +74,7 @@ func _init() -> void:
 func set_bands(result: Dictionary) -> void:
 	_bands = result
 	queue_redraw()
+	bands_changed.emit()
 
 
 func bands() -> Dictionary:
@@ -125,6 +130,16 @@ func add_row(key: StringName, title: String, caption: String, lines: float, draw
 	rows_changed.emit()
 	queue_redraw()
 	return true
+
+
+## Sets the height of an added row in lines (T-199: a row with no data is one line high). A change emits [signal heights_changed].
+func set_row_lines(key: StringName, lines: float) -> void:
+	var row := _extra_row(key)
+	if row.is_empty() or is_equal_approx(float(row["lines"]), lines):
+		return
+	row["lines"] = lines
+	queue_redraw()
+	heights_changed.emit()
 
 
 ## Every row, top to bottom: the strip's own bands, then the added rows.

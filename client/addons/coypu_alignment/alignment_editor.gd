@@ -81,7 +81,7 @@ var _parallel_dialog: ParallelTrackDialog
 var _derived_section: DerivedTrackSection
 var _hover_seq := 0
 var _cross_reference: Dictionary = {}
-var _leg_lock := ""  # the sentence of a junction leg's locked handles, or "" (T-188)
+var _leg_lock := ""  # the sentence of the locked handles (a junction leg's, T-188, or a derived track's, T-199), or ""
 
 
 func _init() -> void:
@@ -102,6 +102,7 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	_card = (load("res://addons/coypu_alignment/readout_card.tscn") as PackedScene).instantiate() as ReadoutCard
 	_world.add_child(_card)
 	_tool = PiDragTool.new(_request, Callable(self, "_on_preview_reply"))
+	EventBus.tool_started.connect(_on_tool_started)
 	_handles.pressed.connect(_on_handle_pressed)
 	_handles.dragged.connect(_on_dragged)
 	_handles.released.connect(_on_released)
@@ -523,6 +524,12 @@ func _process(_delta: float) -> void:
 		_tool.pump()
 
 
+## Another tool started: a drag in progress ends, as Esc would, and sends nothing (T-199 item 18).
+func _on_tool_started(owner: Object) -> void:
+	if owner != self and _tool != null and _tool.is_active():
+		_cancel_drag()
+
+
 func _on_handle_pressed(index: int, screen: Vector2, _ctrl: bool, _shift: bool) -> void:
 	if not _active or _tool.is_active() or _session == null or _session.is_locked():
 		return
@@ -535,6 +542,7 @@ func _on_handle_pressed(index: int, screen: Vector2, _ctrl: bool, _shift: bool) 
 	_pointer = screen
 	_drag_height = _session.world_position(index).y
 	_drag_start_hit = hit
+	EventBus.tool_started.emit(self)
 	_tool.begin(_design_id, index, _session.plan_e(index), _session.plan_n(index), _keep)
 	_handles.set_selected(index)
 	_refresh_section()
@@ -970,6 +978,8 @@ func _attach_section() -> void:
 	_derived_section = DerivedTrackSection.new()
 	_derived_section.bind(func(method: String, params: Dictionary) -> IpcEnvelope: return await _request.call(method, params))
 	content.add_child(_derived_section)
+	# Right after the heading, before Status, Stage and Properties: it decides whether the design can be edited (T-199 item 4).
+	content.move_child(_derived_section, 0)
 	_section = DesignInspectorSection.new()
 	_section.bind(Callable(self, "send_quiet"))
 	_section.keep_chainage_toggled.connect(_on_keep_toggled)
@@ -997,18 +1007,23 @@ func _refresh_section() -> void:
 
 
 ## Locks the handles of a derived track, whose PIs follow its reference, with the sentence of their tooltip; unlocks any other.
+## Locks the PI handles and, through [signal leg_lock_changed], the VPI handles of the profile (T-199 item 5): a junction's leg
+## names its junction, a derived track names its reference, and any other design is unlocked.
 func _apply_lock() -> void:
+	var reason := _lock_sentence()
+	if reason != _leg_lock:
+		_leg_lock = reason
+		leg_lock_changed.emit(reason)
+	_handles.set_locked(reason)
+
+
+func _lock_sentence() -> String:
 	var leg_reason := leg_lock_reason()
-	if leg_reason != _leg_lock:
-		_leg_lock = leg_reason
-		leg_lock_changed.emit(leg_reason)
 	if not leg_reason.is_empty():
-		_handles.set_locked(leg_reason)
-		return
+		return leg_reason
 	if _session == null or not _session.is_derived():
-		_handles.set_locked("")
-		return
-	_handles.set_locked(tr("Derived from “%s”; detach it to edit.") % _reference_name())
+		return ""
+	return tr("Derived from “%s”; detach it to edit.") % _reference_name()
 
 
 ## The sentence of a junction leg's locked handles (T-188): `design.locked_by_junction`'s, the same template the Junctions addon shows for

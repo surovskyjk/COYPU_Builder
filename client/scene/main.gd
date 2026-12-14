@@ -117,6 +117,9 @@ var _wireframe_seam := Callable()
 const MIN_WINDOW_SIZE := Vector2i(1280, 680)
 ## The Profile tab's height while a design is edited (T-175): the plot keeps about the height it has at 260 px, and the bands go under it.
 const PROFILE_EDIT_H := 480.0
+## The Profile tab's edit height in a window shorter than [constant SMALL_WINDOW_H] (T-199 item 14): the 3D view keeps its room.
+const PROFILE_EDIT_SMALL_H := 330.0
+const SMALL_WINDOW_H := 800
 ## Test seam (T-145 B): replaces the quit, so a test sees that a Cancel does not quit. Empty in the application.
 var _quit_seam := Callable()
 
@@ -666,7 +669,8 @@ func annotated_table() -> AlignmentTable:
 
 
 func _on_design_edit_entered(design_id: String) -> void:
-	_shell.set_profile_height(PROFILE_EDIT_H)
+	var small := get_window().size.y < SMALL_WINDOW_H
+	_shell.set_profile_height(PROFILE_EDIT_SMALL_H if small else PROFILE_EDIT_H)
 	_shell.select_bottom_tab(UiShell.BOTTOM_TAB_PROFILE)
 	await _shell.profile_panel().enter_design(design_id)
 

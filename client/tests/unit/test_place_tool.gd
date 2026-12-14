@@ -125,11 +125,11 @@ func test_the_sequence_rises_across_tools() -> void:
 
 func test_a_superseded_or_stale_reply_is_not_drawn() -> void:
 	var tool := _tool()
-	_superseded_for = PlacementPreviewLoop._last_seq + 1
+	_superseded_for = Backend.next_preview_seq() + 1
 	tool.set_pointer(1.0, 0.0, 0.0)
 	await _wait(0.12)
 	assert_int(_drawn.size()).is_equal(0)
-	var next := PlacementPreviewLoop._last_seq + 10
+	var next := Backend.next_preview_seq() + 10
 	tool.loop().receive_reply(next + 1, _reply({"seq": next + 1, "placement": {"kind": "world", "e": 5.0, "n": 0.0, "h": 0.0}}))
 	tool.loop().receive_reply(next, _reply({"seq": next, "placement": {"kind": "world", "e": 4.0, "n": 0.0, "h": 0.0}}))
 	assert_int(_drawn.size()).is_equal(1)
