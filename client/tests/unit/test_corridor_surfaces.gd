@@ -8,11 +8,13 @@ const CODES := ["formation", "slope", "top"]
 
 var _calls: Array = []
 var _fail_from := -1
+var _keys: Array = [0, 1, 2, 3]
 
 
 func before_test() -> void:
 	_calls = []
 	_fail_from = -1
+	_keys = [0, 1, 2, 3]
 
 
 func after_test() -> void:
@@ -34,15 +36,15 @@ func _request(method: String, params: Dictionary) -> IpcEnvelope:
 	_calls.append([method, params.duplicate()])
 	if _fail_from >= 0 and _calls.size() > _fail_from:
 		return ChecksFakes.envelope("err", {}, {"code": "E_INTERNAL", "message": "failed"})
-	var indices: Array = [params["chunk_index"]] if params.has("chunk_index") else [0, 1, 2, 3]
+	var indices: Array = [params["chunk_index"]] if params.has("chunk_index") else _keys
 	var chunks: Array = []
 	var reply := ChecksFakes.envelope("res", {})
 	for index: Variant in indices:
 		chunks.append({"chunk_index": int(index), "station_start": 250.0 * int(index), "station_end": 250.0 * (int(index) + 1),
 			"tile_origin": [0.0, 0.0, 0.0], "vertex_count": 3, "index_count": 3})
 		_blobs(int(index), reply.blobs)
-	reply.result = {"design_id": params["design_id"], "code": params["code"], "revision": 3, "stale": false, "chunk_count": 4,
-		"chunks": chunks}
+	reply.result = {"design_id": params["design_id"], "code": params["code"], "revision": 3, "stale": false,
+		"chunk_count": _keys.size(), "chunks": chunks}
 	return reply
 
 
@@ -149,3 +151,56 @@ func test_a_failed_fetch_leaves_the_corridor_shown_as_it_was() -> void:
 	assert_int(surfaces.get_node("Code_slope").get_child_count()).is_equal(children)
 	assert_bool(surfaces.is_stale()).is_true()
 	assert_int(surfaces.revision()).is_equal(3)
+
+
+## T-205 B: after an edit the chunks keep their keys, so they need not be 0 to count - 1. The build names its keys; a rebuild
+## that names one changed key refetches that key of each code, and the chunks of the other keys stay as they were.
+func test_chunk_keys_need_not_be_contiguous() -> void:
+	_keys = [0, 5, 6, 9]
+	var surfaces := _surfaces()
+	var build := _build(null)
+	build["chunk_keys"] = [0, 5, 6, 9]
+	assert_bool(await surfaces.show_build(DESIGN, build)).is_true()
+	for code: String in ["slope", "top"]:
+		var found := surfaces.chunk_indices(code)
+		found.sort()
+		assert_array(found).is_equal([0, 5, 6, 9])
+	var kept := surfaces.chunk("top", 0)
+	_calls = []
+	var rebuild := _build([6])
+	rebuild["chunk_keys"] = [0, 5, 6, 9]
+	assert_bool(await surfaces.show_build(DESIGN, rebuild)).is_true()
+	assert_int(_calls.size()).is_equal(2)
+	for call: Array in _calls:
+		assert_int(int((call[1] as Dictionary)["chunk_index"])).is_equal(6)
+	assert_object(surfaces.chunk("top", 0)).is_same(kept)
+
+
+## T-205 B: an edit gives the chunks it touched new keys and keeps the others. The rebuild fetches only the named new keys, keeps the
+## chunks whose keys survive, and drops the ones whose keys are gone; a key that is neither held nor named fetches the whole corridor.
+func test_a_rebuild_with_new_keys_fetches_only_the_named_chunks_and_keeps_the_others() -> void:
+	var surfaces := _surfaces()
+	var first := _build(null)
+	first["chunk_keys"] = [0, 1, 2, 3]
+	assert_bool(await surfaces.show_build(DESIGN, first)).is_true()
+	var kept := surfaces.chunk("top", 3)
+	_calls = []
+	_keys = [0, 7, 8, 3]
+	var rebuild := _build([7, 8])
+	rebuild["chunk_keys"] = [0, 7, 8, 3]
+	assert_bool(await surfaces.show_build(DESIGN, rebuild)).is_true()
+	var fetched: Array = []
+	for call: Array in _calls:
+		fetched.append(int((call[1] as Dictionary)["chunk_index"]))
+	fetched.sort()
+	assert_array(fetched).is_equal([7, 7, 8, 8])
+	assert_object(surfaces.chunk("top", 3)).is_same(kept)
+	var found := surfaces.chunk_indices("top")
+	found.sort()
+	assert_array(found).is_equal([0, 3, 7, 8])
+	_calls = []
+	_keys = [0, 7, 9, 3]
+	var unknown := _build([7])
+	unknown["chunk_keys"] = [0, 7, 9, 3]
+	assert_bool(await surfaces.show_build(DESIGN, unknown)).is_true()
+	assert_int(_calls.size()).append_failure_message("key 9 is neither held nor named").is_equal(2 * 4)

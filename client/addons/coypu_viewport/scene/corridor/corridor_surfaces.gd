@@ -6,8 +6,9 @@ extends Node3D
 ## `slope` surfaces are shown by default and the others, `formation` among them, are layers the user turns on. A code whose layer is
 ## hidden is fetched only once its layer is shown.
 ##
-## Every chunk is its own `corridor.surface_mesh` request (`chunk_index`), at most [constant MAX_IN_FLIGHT] at once. A build that names
-## the chunks it changed (`changed_chunks`) refetches only those chunks of each code; a build without that list (the first, or one after a
+## Every chunk is its own `corridor.surface_mesh` request (`chunk_index`, the chunk's key: T-205 B), at most [constant MAX_IN_FLIGHT] at
+## once. The build names its keys (`chunk_keys`), which need not be 0 to count - 1 once an edit has kept chunks. A build that names the
+## chunks it changed (`changed_chunks`) refetches only those chunks of each code; a build without that list (the first, or one after a
 ## change of the request) fetches every chunk. The new chunks are built off the tree and swapped in only once
 ## every request of the build has answered, so a failed fetch leaves the corridor shown before it, never part of a build.
 ##
@@ -46,6 +47,7 @@ var _request := Callable()
 var _design_id := ""
 var _codes: Array[String] = []
 var _chunk_count := 0
+var _keys: Array = []  # the chunk keys shown, in station order
 var _revision := -1
 var _stale := false
 ## code -> {chunk_index -> TrackChunk}
@@ -132,7 +134,7 @@ static func define_layers(codes_list: Array[String]) -> void:
 
 
 ## Coroutine. Shows the corridor of `build` (a `corridor.build` result) for `design`: the chunks it names, or every chunk when it names
-## none or the corridor shown is another design's, has other codes or another chunk count. Returns false, with the corridor shown before
+## none or the corridor shown is another design's, has other codes or other chunk keys. Returns false, with the corridor shown before
 ## kept as it was, when a fetch fails or a newer build supersedes this one.
 func show_build(design: String, build: Dictionary) -> bool:
 	_generation += 1
@@ -141,10 +143,13 @@ func show_build(design: String, build: Dictionary) -> bool:
 	for code: Variant in build.get("codes", []):
 		codes_list.append(String(code))
 	var count := int(build.get("chunk_count", 0))
+	var keys := _keys_of(build, count)
 	var named: Variant = build.get("changed_chunks")
-	var whole := named == null or design != _design_id or codes_list != _codes or count != _chunk_count
+	# An edit gives the chunks it touched new keys and keeps the others (T-205 B), so only a key that is neither held nor named needs
+	# the whole corridor fetched again.
+	var whole := named == null or design != _design_id or codes_list != _codes or not _covers(keys, named as Array)
 	define_layers(codes_list)
-	var indices: Array = range(count) if whole else (named as Array)
+	var indices: Array = keys if whole else (named as Array)
 	# A hidden code is fetched only once its layer is shown ([method _load_code]); one already held follows the build's chunks.
 	var pending := {}
 	var fetched: Array = []
@@ -153,7 +158,7 @@ func show_build(design: String, build: Dictionary) -> bool:
 		if not held and not is_code_shown(code):
 			pending[code] = true
 			continue
-		for index: Variant in (indices if held or whole else range(count)):
+		for index: Variant in (indices if held or whole else keys):
 			fetched.append([code, int(index)])
 	var replies := await _fetch_all(design, fetched)
 	var fresh := {}  # code -> {chunk_index -> TrackChunk}
@@ -171,6 +176,7 @@ func show_build(design: String, build: Dictionary) -> bool:
 	_design_id = design
 	_codes = codes_list
 	_chunk_count = count
+	_keys = keys
 	_revision = int(build.get("revision", -1))
 	for code in codes_list:
 		var group := _group(code)
@@ -184,7 +190,7 @@ func show_build(design: String, build: Dictionary) -> bool:
 			group.add_child(built)
 			kept[index] = built
 		for index: int in kept.keys():
-			if index >= count:
+			if not keys.has(index):
 				var gone: TrackChunk = kept[index]
 				group.remove_child(gone)
 				gone.free()
@@ -222,6 +228,7 @@ func clear() -> void:
 	_pending.clear()
 	_codes = []
 	_chunk_count = 0
+	_keys = []
 	_design_id = ""
 	_revision = -1
 	_stale = false
@@ -359,7 +366,7 @@ func _load_code(code: String) -> bool:
 	var generation := _generation
 	var design := _design_id
 	var fetched: Array = []
-	for index in _chunk_count:
+	for index in _keys:
 		fetched.append([code, index])
 	_pending.erase(code)
 	var replies := await _fetch_all(design, fetched)
@@ -382,6 +389,28 @@ func _load_code(code: String) -> bool:
 	_apply_materials()
 	_apply_visibility()
 	return true
+
+
+## Whether every key of `keys` is a chunk held now or one the build names, so that fetching the named chunks completes the corridor.
+func _covers(keys: Array, named: Array) -> bool:
+	var named_ints := named.map(func(index: Variant) -> int: return int(index))
+	for key: Variant in keys:
+		if not _keys.has(int(key)) and not named_ints.has(int(key)):
+			return false
+	return true
+
+
+## The chunk keys of `build` in station order: its `chunk_keys`, or 0 to `count` - 1 for a build that names none (a fresh one).
+static func _keys_of(build: Dictionary, count: int) -> Array:
+	var keys: Array = []
+	var named: Variant = build.get("chunk_keys")
+	if named == null:
+		for index in count:
+			keys.append(index)
+		return keys
+	for key: Variant in named:
+		keys.append(int(key))
+	return keys
 
 
 static func _decode_uvs(flat: PackedFloat32Array) -> PackedVector2Array:

@@ -471,7 +471,9 @@ func test_a_main_track_edit_flags_the_turnout_and_undo_clears_it() -> void:
 	assert_str((await Backend.request("history.undo", {})).type).is_equal("res")
 	assert_bool(await _wait_until(func() -> bool: return not _editor.layer().is_flagged(id) and _editor.layer().mesh_node(id) != null)) \
 		.append_failure_message("undo left it flagged").is_true()
-	await get_tree().process_frame
+	# The layer reports its refresh a frame after the nodes it freed are gone (T-205 E), and the Layers panel follows that report.
+	assert_bool(await _wait_until(func() -> bool: return not bool(_shell.layers_panel().junction_rows()[0]["flagged"]))) \
+		.append_failure_message("the Layers row stayed flagged after undo").is_true()
 	assert_object(_editor.layer().marker(id)).is_null()
 	rows = _shell.layers_panel().junction_rows()
 	assert_bool(bool(rows[0]["flagged"])).is_false()

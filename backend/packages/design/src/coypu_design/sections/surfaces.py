@@ -7,18 +7,24 @@ that appears where the cut starts, a berm that appears with height) leaves a gap
 section inside a structure's cleared range (flag 32, T-195): the surfaces stop at a bridge or a tunnel, as
 the earthworks do (T-180).
 
-A build that reused sections of the one before (`sweep.Rebuild`) names the chunks whose meshes changed
-(`changed_chunks`), so a client refetches only those.
+**Chunks (ADR 0018 §6, T-205 B).** A surface is cut into chunks by station. A `ChunkPlan` holds the chunks'
+station bounds and a key per chunk. A fresh plan cuts every `chunk_length_m` from the first section, with keys
+0, 1, 2 and so on. A plan carried through an edit (`mapped_plan`) keeps every chunk the edit's span does not
+touch: it keeps its key and its bounds, moved by the span's change in length beyond the span (ADR 0015 §6).
+The span's own chunks, and the chunks it leaves short or long, are cut again with new keys, and the rule of
+`MIN_CHUNK_FRACTION` and `MAX_CHUNK_FRACTION` then applies to every chunk but the last. The client names
+chunks by key, so an unchanged chunk keeps its key and its mesh across an edit.
 
-The chunks are cut by station like `alignment.track_mesh`: every `chunk_length_m` from the first section. Each
-chunk's vertices are relative to its tile origin, the rounded point of its middle section's axis, in domain
-(E, N, H) and float64; the server maps them to Godot axes and float32 for the wire. Triangles are
-counter-clockwise seen from the side their normal points to, and each quad's normal points up where it is not
-vertical. Pure numpy.
+A build that reused sections of the one before (`sweep.Rebuild`) names the chunks whose meshes changed
+(`changed_chunks`), so a client refetches only those. Each chunk's vertices are relative to its tile origin,
+the rounded point of its middle section's axis, in domain (E, N, H) and float64; the server maps them to Godot
+axes and float32 for the wire. Triangles are counter-clockwise seen from the side their normal points to, and
+each quad's normal points up where it is not vertical. Pure numpy.
 """
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Final
@@ -26,15 +32,19 @@ from typing import Final
 import numpy as np
 
 from coypu_design.earthworks import FLAG_STRUCTURE
-from coypu_design.sections.evaluate import DAYLIGHT_CODES, TOP_CODE, CrossSection
+from coypu_design.sections.evaluate import DAYLIGHT_CODES, STATION_TOL_M, TOP_CODE, CrossSection
 
 DEFAULT_CHUNK_LENGTH_M: Final = 250.0
+MIN_CHUNK_FRACTION: Final = 0.5
+"""A chunk shorter than this share of its plan's length is merged into a neighbour; the last one is exempt."""
+MAX_CHUNK_FRACTION: Final = 2.0
+"""A chunk longer than this share of its plan's length is split into equal parts."""
 
 
 @dataclass(frozen=True, eq=False)
 class SurfaceChunk:
     code: str
-    chunk_index: int
+    chunk_index: int  # the chunk's key
     station_start: float
     station_end: float
     tile_origin: np.ndarray  # (3,) E, N, H
@@ -42,6 +52,25 @@ class SurfaceChunk:
     normals: np.ndarray  # (n, 3) float64, unit
     uvs: np.ndarray  # (n, 2) float64: (offset, station - station_start)
     indices: np.ndarray  # (m,) int32 triangles, counter-clockwise seen from the normal's side
+
+
+@dataclass(frozen=True)
+class ChunkPlan:
+    """The chunks of a corridor's surfaces: `len(keys) + 1` station bounds and one key per chunk, in station
+    order. Keys are never reused along an edit lineage (`next_key` is the next unused one)."""
+
+    length_m: float
+    bounds: tuple[float, ...]
+    keys: tuple[int, ...]
+    next_key: int
+
+    def position(self, key: int) -> int:
+        try:
+            return self.keys.index(key)
+        except ValueError:
+            raise ValueError(
+                f"chunk_index {key} is not a chunk of this corridor, which has {len(self.keys)} chunks"
+            ) from None
 
 
 def _codes_of(code: str) -> frozenset[str]:
@@ -84,7 +113,8 @@ def _quads(a: CrossSection, b: CrossSection, codes: frozenset[str]) -> tuple[np.
 
 
 def chunk_count(sections: Sequence[CrossSection], chunk_length_m: float = DEFAULT_CHUNK_LENGTH_M) -> int:
-    """How many chunks a corridor's surfaces have: one per `chunk_length_m` from the first section."""
+    """How many chunks a corridor's surfaces have when cut fresh: one per `chunk_length_m` from the first
+    section."""
     if not chunk_length_m > 0.0:
         raise ValueError(f"chunk_length_m must be above 0, got {chunk_length_m}")
     if len(sections) < 2:
@@ -92,53 +122,159 @@ def chunk_count(sections: Sequence[CrossSection], chunk_length_m: float = DEFAUL
     return max(1, int(np.ceil((sections[-1].station - sections[0].station) / chunk_length_m)))
 
 
-def _bounds(sections: Sequence[CrossSection], count: int, chunk_length_m: float) -> np.ndarray:
+def _fresh_bounds(sections: Sequence[CrossSection], count: int, chunk_length_m: float) -> np.ndarray:
     bounds = sections[0].station + np.arange(count + 1) * chunk_length_m
     bounds[-1] = sections[-1].station
     return bounds
 
 
-def _pairs(
-    sections: Sequence[CrossSection], bounds: np.ndarray
-) -> list[tuple[int, CrossSection, CrossSection]]:
-    """The consecutive sections a surface joins, each with its chunk: two sections of one region at two
-    stations, neither inside a structure's cleared range (flag 32, T-195), so the surfaces stop at a bridge or
-    a tunnel as the earthworks do."""
+def fresh_plan(sections: Sequence[CrossSection], chunk_length_m: float = DEFAULT_CHUNK_LENGTH_M) -> ChunkPlan:
+    """The plan a build with no previous one has: every `chunk_length_m` from the first section, keyed by
+    position. Two builds of the same sections give the same plan."""
+    count = chunk_count(sections, chunk_length_m)
+    if count == 0:
+        return ChunkPlan(float(chunk_length_m), (), (), 0)
+    bounds = _fresh_bounds(sections, count, chunk_length_m)
+    return ChunkPlan(float(chunk_length_m), tuple(float(b) for b in bounds), tuple(range(count)), count)
+
+
+def _pieces(lo: float, hi: float, length: float) -> list[tuple[float, float]]:
+    """`[lo, hi]` cut into the fewest equal pieces of at most `length`."""
+    if not hi - lo > STATION_TOL_M:
+        return []
+    count = max(1, math.ceil((hi - lo) / length - 1e-9))
+    edges = lo + (hi - lo) * np.arange(count + 1) / count
+    edges[-1] = hi
+    return [(float(a), float(b)) for a, b in zip(edges[:-1], edges[1:], strict=True)]
+
+
+def _normalised(items: list[list], length: float, next_key: int) -> tuple[list[list], int]:
+    """Splits every chunk longer than `MAX_CHUNK_FRACTION` × length into equal parts, and merges every chunk
+    shorter than `MIN_CHUNK_FRACTION` × length into a neighbour (the previous one, or the next for the first),
+    keeping the neighbour's key. The last chunk may be short. Each merge removes one short chunk and a split
+    makes only valid ones, so this ends."""
+    low, high = MIN_CHUNK_FRACTION * length, MAX_CHUNK_FRACTION * length
+    while len(items) > 1 or (items and items[0][1] - items[0][0] > high + STATION_TOL_M):
+        found = None
+        for i, (lo, hi, _key) in enumerate(items):
+            size = hi - lo
+            if size > high + STATION_TOL_M:
+                found = ("split", i)
+                break
+            if size < low - STATION_TOL_M and i < len(items) - 1 and len(items) > 1:
+                found = ("merge", i)
+                break
+        if found is None:
+            break
+        action, i = found
+        if action == "merge":
+            if i > 0:
+                items[i - 1][1] = items[i][1]
+                del items[i]
+            else:
+                items[1][0] = items[0][0]
+                del items[0]
+        else:
+            lo, hi, key = items[i]
+            count = math.ceil((hi - lo) / high - 1e-9)
+            edges = lo + (hi - lo) * np.arange(count + 1) / count
+            edges[-1] = hi
+            parts = [[float(a), float(b), 0] for a, b in zip(edges[:-1], edges[1:], strict=True)]
+            parts[0][2] = key
+            for part in parts[1:]:
+                part[2] = next_key
+                next_key += 1
+            items[i : i + 1] = parts
+    return items, next_key
+
+
+def mapped_plan(
+    previous: ChunkPlan,
+    sections: Sequence[CrossSection],
+    span: tuple[float, float],
+    delta: float,
+) -> ChunkPlan:
+    """The plan of `sections` carried from `previous` through an edit (ADR 0015 §6): the chunks wholly before
+    `span` keep their keys and bounds, the chunks wholly after it keep their keys and move by `delta`, and the
+    stretch between them is cut afresh with new keys. `span` and `delta` are as `sweep.Rebuild` gives them, in
+    the new stations. A plan with no chunks or sections falls back to `fresh_plan`."""
+    length = previous.length_m
+    if len(sections) < 2 or not previous.keys:
+        return fresh_plan(sections, length)
+    a0, a1 = span[0], span[1] - delta
+    before: list[list] = []
+    after: list[list] = []
+    for pos, key in enumerate(previous.keys):
+        lo, hi = previous.bounds[pos], previous.bounds[pos + 1]
+        if hi <= a0 + STATION_TOL_M:
+            before.append([lo, hi, key])
+        elif lo >= a1 - STATION_TOL_M:
+            after.append([lo + delta, hi + delta, key])
+    first, last = float(sections[0].station), float(sections[-1].station)
+    r_lo = before[-1][1] if before else first
+    r_hi = max(after[0][0] if after else last, r_lo)
+    next_key = previous.next_key
+    items = before
+    for lo, hi in _pieces(r_lo, r_hi, length):
+        items.append([lo, hi, next_key])
+        next_key += 1
+    items = items + after
+    if not items:
+        return fresh_plan(sections, length)
+    items, next_key = _normalised(items, length, next_key)
+    bounds = (float(items[0][0]), *(float(hi) for _lo, hi, _key in items))
+    keys = tuple(int(key) for _lo, _hi, key in items)
+    return ChunkPlan(length, bounds, keys, next_key)
+
+
+def _joins(sections: Sequence[CrossSection], bounds: np.ndarray) -> list[tuple[int, int, int]]:
+    """The consecutive pairs of sections a surface joins, as (chunk position, index, index + 1). Two sections
+    of one region at two stations, neither inside a structure's cleared range (flag 32, T-195), so the
+    surfaces stop at a bridge or a tunnel as the earthworks do. A pair belongs to the chunk its middle lies
+    in."""
     count = len(bounds) - 1
     found = []
-    for a, b in zip(sections[:-1], sections[1:], strict=True):
+    for i in range(len(sections) - 1):
+        a, b = sections[i], sections[i + 1]
         if a.region != b.region or not b.station > a.station:
             continue
         if (a.flags | b.flags) & FLAG_STRUCTURE:
             continue
         middle = (a.station + b.station) / 2.0
-        index = min(count - 1, max(0, int(np.searchsorted(bounds, middle, side="right")) - 1))
-        found.append((index, a, b))
+        pos = min(count - 1, max(0, int(np.searchsorted(bounds, middle, side="right")) - 1))
+        found.append((pos, i, i + 1))
     return found
 
 
-def _middle(sections: Sequence[CrossSection], at: np.ndarray, lo: float, hi: float) -> CrossSection:
-    return sections[min(len(sections) - 1, int(np.searchsorted(at, (lo + hi) / 2.0)))]
+def _middle_index(stations: np.ndarray, bounds: np.ndarray, pos: int) -> int:
+    return min(len(stations) - 1, int(np.searchsorted(stations, (bounds[pos] + bounds[pos + 1]) / 2.0)))
+
+
+def _plan_or_fresh(
+    sections: Sequence[CrossSection], chunk_length_m: float, plan: ChunkPlan | None
+) -> ChunkPlan:
+    return fresh_plan(sections, chunk_length_m) if plan is None else plan
 
 
 def chunk_members(
-    sections: Sequence[CrossSection], chunk_length_m: float = DEFAULT_CHUNK_LENGTH_M
+    sections: Sequence[CrossSection],
+    chunk_length_m: float = DEFAULT_CHUNK_LENGTH_M,
+    plan: ChunkPlan | None = None,
 ) -> tuple[tuple[float, float, tuple[CrossSection, ...]], ...]:
     """What each chunk of every surface is made of: its station range and the sections its triangles and its
-    tile origin come from, in order. Two builds whose chunk holds the same section objects over the same range
-    have the same mesh there, whatever the surface."""
-    count = chunk_count(sections, chunk_length_m)
-    if count == 0:
+    tile origin come from, in order."""
+    plan = _plan_or_fresh(sections, chunk_length_m, plan)
+    if not plan.keys:
         return ()
-    bounds = _bounds(sections, count, chunk_length_m)
-    members: list[list[CrossSection]] = [[] for _ in range(count)]
-    for index, a, b in _pairs(sections, bounds):
-        members[index].extend((a, b))
+    bounds = np.array(plan.bounds)
     at = np.array([s.station for s in sections])
+    members: list[list[CrossSection]] = [[] for _ in plan.keys]
+    for pos, i, j in _joins(sections, bounds):
+        members[pos].extend((sections[i], sections[j]))
     out = []
-    for index in range(count):
-        lo, hi = float(bounds[index]), float(bounds[index + 1])
-        out.append((lo, hi, (*members[index], _middle(sections, at, lo, hi))))
+    for pos in range(len(plan.keys)):
+        middle = sections[_middle_index(at, bounds, pos)]
+        out.append((float(bounds[pos]), float(bounds[pos + 1]), (*members[pos], middle)))
     return tuple(out)
 
 
@@ -146,26 +282,38 @@ def changed_chunks(
     previous: Sequence[CrossSection],
     sections: Sequence[CrossSection],
     chunk_length_m: float = DEFAULT_CHUNK_LENGTH_M,
+    *,
+    previous_plan: ChunkPlan | None = None,
+    plan: ChunkPlan | None = None,
+    fresh: Sequence[bool] | None = None,
 ) -> tuple[int, ...]:
-    """The chunks of `sections` whose meshes differ from those of `previous`, a build this one reused sections
-    of (`sweep.Rebuild`): a chunk is unchanged only when it spans the same stations from the same section
-    objects. A chunk `previous` does not have is changed."""
-    old = chunk_members(previous, chunk_length_m)
-    new = chunk_members(sections, chunk_length_m)
+    """The keys of the chunks of `plan` (of `sections`) whose meshes differ from those of `previous_plan` (of
+    `previous`), a build this one reused sections of (`sweep.Rebuild`). A chunk is unchanged when its key is
+    in the previous plan with the same length and none of its sections was evaluated afresh. `fresh` marks the
+    fresh sections by index (the sweep's own mask). Without it, a section is fresh unless `previous` holds the
+    same object."""
+    old = _plan_or_fresh(previous, chunk_length_m, previous_plan)
+    new = _plan_or_fresh(sections, chunk_length_m, plan)
+    if fresh is None:
+        held = {id(section) for section in previous}
+        fresh = [id(section) not in held for section in sections]
+    old_size = {key: old.bounds[pos + 1] - old.bounds[pos] for pos, key in enumerate(old.keys)}
+    if not new.keys:
+        return ()
+    bounds = np.array(new.bounds)
+    at = np.array([s.station for s in sections])
+    members: list[list[int]] = [[] for _ in new.keys]
+    for pos, i, j in _joins(sections, bounds):
+        members[pos].extend((i, j))
     changed = []
-    for index, (lo, hi, members) in enumerate(new):
-        if index >= len(old):
-            changed.append(index)
+    for pos, key in enumerate(new.keys):
+        size = new.bounds[pos + 1] - new.bounds[pos]
+        if key not in old_size or abs(old_size[key] - size) > STATION_TOL_M:
+            changed.append(key)
             continue
-        old_lo, old_hi, old_members = old[index]
-        same = (
-            lo == old_lo
-            and hi == old_hi
-            and len(members) == len(old_members)
-            and all(a is b for a, b in zip(members, old_members, strict=True))
-        )
-        if not same:
-            changed.append(index)
+        members[pos].append(_middle_index(at, bounds, pos))
+        if any(fresh[k] for k in members[pos]):
+            changed.append(key)
     return tuple(changed)
 
 
@@ -174,41 +322,44 @@ def surface_chunks(
     code: str,
     chunk_length_m: float = DEFAULT_CHUNK_LENGTH_M,
     chunk_index: int | None = None,
+    plan: ChunkPlan | None = None,
 ) -> tuple[SurfaceChunk, ...]:
-    """The mesh chunks of one surface, or only the chunk `chunk_index`. A chunk is listed even with no
-    triangle, so its index is stable along the corridor."""
-    count = chunk_count(sections, chunk_length_m)
-    if count == 0:
+    """The mesh chunks of one surface, or only the chunk with key `chunk_index`. A chunk is listed even with
+    no triangle, so its key is stable along the corridor. Without `plan` the chunks are cut fresh."""
+    plan = _plan_or_fresh(sections, chunk_length_m, plan)
+    if not plan.keys:
         return ()
-    if chunk_index is not None and not 0 <= chunk_index < count:
-        raise ValueError(f"chunk_index {chunk_index} is not a chunk of this corridor, which has {count}")
-    codes = _codes_of(code)
-    bounds = _bounds(sections, count, chunk_length_m)
-    at = np.array([s.station for s in sections])
-    joined: Sequence[CrossSection] = sections
+    bounds = np.array(plan.bounds)
     if chunk_index is not None:
-        # One chunk's pairs lie between the sections around its bounds: only those are paired.
-        first = max(0, int(np.searchsorted(at, bounds[chunk_index], side="left")) - 1)
-        last = min(len(sections), int(np.searchsorted(at, bounds[chunk_index + 1], side="right")) + 1)
-        joined = sections[first:last]
-    pairs: list[list[tuple[CrossSection, CrossSection]]] = [[] for _ in range(count)]
-    for index, a, b in _pairs(joined, bounds):
-        pairs[index].append((a, b))
+        positions: Sequence[int] = (plan.position(chunk_index),)
+    else:
+        positions = range(len(plan.keys))
+    codes = _codes_of(code)
+    at = np.array([s.station for s in sections])
     chunks = []
-    for index in range(count) if chunk_index is None else (chunk_index,):
+    for pos in positions:
+        lo, hi = float(bounds[pos]), float(bounds[pos + 1])
+        # One chunk's pairs lie between the sections around its bounds: only those are paired.
+        first = max(0, int(np.searchsorted(at, bounds[pos], side="left")) - 1)
+        last = min(len(sections), int(np.searchsorted(at, bounds[pos + 1], side="right")) + 1)
+        joined = sections[first:last]
         quads, offsets, stations = [], [], []
-        for a, b in pairs[index]:
-            q, o = _quads(a, b, codes)
+        for p, i, j in _joins(joined, bounds):
+            if p != pos:
+                continue
+            q, o = _quads(joined[i], joined[j], codes)
             if len(q):
                 quads.append(q)
                 offsets.append(o)
-                stations.append(np.tile([a.station, a.station, b.station, b.station], (len(q), 1)))
-        lo, hi = float(bounds[index]), float(bounds[index + 1])
-        mid = _middle(sections, at, lo, hi)
+                start = joined[i].station
+                stop = joined[j].station
+                stations.append(np.tile([start, start, stop, stop], (len(q), 1)))
+        mid = sections[_middle_index(at, bounds, pos)]
         level = float(np.nanmean(mid.height)) if np.isfinite(mid.height).any() else 0.0
         origin = np.round(np.array([mid.centre[0], mid.centre[1], level]))
+        key = plan.keys[pos]
         if not quads:
-            chunks.append(_empty(code, index, lo, hi, origin))
+            chunks.append(_empty(code, key, lo, hi, origin))
             continue
         corners = np.concatenate(quads)
         normal = np.cross(corners[:, 1] - corners[:, 0], corners[:, 3] - corners[:, 0])
@@ -228,7 +379,7 @@ def surface_chunks(
         chunks.append(
             SurfaceChunk(
                 code=code,
-                chunk_index=index,
+                chunk_index=key,
                 station_start=lo,
                 station_end=hi,
                 tile_origin=origin,
@@ -241,10 +392,10 @@ def surface_chunks(
     return tuple(chunks)
 
 
-def _empty(code: str, index: int, lo: float, hi: float, origin: np.ndarray) -> SurfaceChunk:
+def _empty(code: str, key: int, lo: float, hi: float, origin: np.ndarray) -> SurfaceChunk:
     return SurfaceChunk(
         code=code,
-        chunk_index=index,
+        chunk_index=key,
         station_start=lo,
         station_end=hi,
         tile_origin=origin,

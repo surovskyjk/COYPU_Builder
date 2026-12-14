@@ -1626,7 +1626,7 @@ msgstr ""
 msgid "Copy this result as text."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:101 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:75 client/addons/coypu_shell/ui/top_bar/ribbon.gd:932 client/addons/coypu_viewport/scene/corridor/corridor_surfaces.gd:128
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:101 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:75 client/addons/coypu_shell/ui/top_bar/ribbon.gd:932 client/addons/coypu_viewport/scene/corridor/corridor_surfaces.gd:130
 msgid "Corridor"
 msgstr ""
 
@@ -4648,7 +4648,7 @@ msgstr ""
 msgid "Something went wrong in the backend — the log has the details"
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_inspector_section.gd:131 client/tests/integration/test_junction_placement_live.gd:444 client/tests/integration/test_junction_placement_live.gd:455 client/tests/integration/test_junction_placement_live.gd:478
+#: client/addons/coypu_junctions/junction_inspector_section.gd:131 client/tests/integration/test_junction_placement_live.gd:444 client/tests/integration/test_junction_placement_live.gd:455 client/tests/integration/test_junction_placement_live.gd:480
 msgid "Sound"
 msgstr ""
 

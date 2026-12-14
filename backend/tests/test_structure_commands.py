@@ -60,7 +60,7 @@ async def test_a_bridge_on_kralupy_takes_out_its_cleared_volume_and_an_undo_rest
     use_ground(monkeypatch, rolling)
     wire = Wire()
     design_id, start, end = await kralupy_with_corridor(wire)
-    build = {"design_id": design_id, "spacing_m": 5.0}
+    build = {"design_id": design_id, "spacing_m": 5.0, "uniform": True}
     await wire.ok("corridor.build", build)
     plain = wire.project.corridors[design_id].corridor
     before = await wire.ok("corridor.volumes", {"design_id": design_id})

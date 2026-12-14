@@ -7,6 +7,12 @@ boundaries and transition ends. Without chainage breaks the round chainages are 
 (`earthworks.station_grid`), bit for bit. A station within 1e-6 m of a key station is that key. Where a
 region ends and the next starts, each region gets its own section at the shared station.
 
+**Adaptive spacing (T-205 C).** The default sweep is `uniform=False`: where nothing changes, a straight or a
+circular arc with the same cant at both ends, outside vertical curves and transitions, and where the ground's
+cross slope and the sections agree over a block, the stations are at most `COARSE_SPACING_M` apart. Everywhere
+else the round chainages remain. `uniform=True` keeps the round chainages everywhere (the 1 m build of the
+comparison tests and of `corridor.build {uniform: true}`).
+
 **Span rebuilds (ADR 0013 §7).** A sweep can reuse a previous corridor. After an edit whose changed span is
 `[s0', s1']` with a change in length `delta`, a station before the span is reused from the old corridor at
 the same station, and one after it at `station - delta`, when the previous corridor holds a section there with
@@ -14,7 +20,11 @@ the same region content and transition fraction; it is restamped with its new st
 recomputed, and the result counts what it recomputed. An edit that keeps the displayed chainage after it (the
 default for an existing line, ADR 0015 §6) keeps every downstream round station on its ground, so only the
 span is rebuilt; an edit that moves the displayed chainage moves the round stations downstream, and those are
-rebuilt too.
+rebuilt too. A coarse stretch that the span cuts is cut from its own key station, so its stations after the
+span move and are recomputed with it.
+
+**Chunks (T-205 B).** Each corridor carries the `ChunkPlan` of its surfaces (`surfaces.mapped_plan`): the
+chunks the span does not touch keep their keys.
 
 **Jobs.** The sweep takes a cancel token, checked between chunks of stations, and reports progress through one
 callable. A cancelled sweep raises `Cancelled` and returns nothing.
@@ -37,6 +47,7 @@ from coypu_design.sections.evaluate import (
     CrossSection,
     Progress,
     Work,
+    _frames,
     evaluate_sections,
     frames_at,
     region_at,
@@ -44,6 +55,7 @@ from coypu_design.sections.evaluate import (
     transition_at,
 )
 from coypu_design.sections.schema import SectionError
+from coypu_design.sections.surfaces import ChunkPlan, fresh_plan, mapped_plan
 from coypu_design.sections.volumes import Volumes, corridor_volumes
 from coypu_kernel.cancel import CancelToken
 
@@ -54,17 +66,36 @@ REUSE_T_TOL: Final = 1e-9
 REUSE_FRAME_TOL: Final = 1e-7
 """How far a reused section's frames may lie from the new ones, in metres and radians."""
 
+COARSE_SPACING_M: Final = 5.0
+FINE_SPACING_M: Final = 1.0
+"""The finest spacing of an adaptive sweep, where something changes along the track (T-205 C). A smaller
+`spacing_m` is kept as it is."""
+"""The widest spacing of an adaptive sweep where nothing changes along the track (T-205 C)."""
+UNIFORM_BLOCK_M: Final = 25.0
+"""The stretch over which an adaptive sweep samples the ground's cross slope and tests linearity."""
+CROSS_SLOPE_TOL: Final = 0.002
+"""How far the ground's cross slope (rise over run) may differ between the two ends of a coarse block."""
+LINEAR_TOL_M: Final = 0.01
+"""How far a coarse block's section at its middle may lie from the average of its two end sections, in the
+daylight offsets and heights (metres). A daylight point that jumps to another break of the section inside a
+block is caught here, not by the cross slope."""
+GROUND_HALF_WIDTH_M: Final = 10.0
+"""The offsets either side of the line at which the ground's cross slope is sampled."""
+
 
 @dataclass(frozen=True, eq=False)
 class Corridor:
     """A swept corridor: its sections in station order, their volumes, the document revision it was built at,
-    and how many of its sections this sweep computed (the rest were reused)."""
+    and how many of its sections this sweep computed (the rest were reused). `chunks` is the chunk plan of its
+    surfaces (T-205 B), and `fresh` marks the sections this sweep evaluated rather than reused."""
 
     sections: tuple[CrossSection, ...]
     volumes: Volumes
     revision: int | None
     recomputed: int
     spacing_m: float
+    chunks: ChunkPlan | None = None
+    fresh: np.ndarray | None = None
 
     @property
     def stations(self) -> np.ndarray:
@@ -158,6 +189,132 @@ def _merge(grid: np.ndarray, keys: np.ndarray) -> np.ndarray:
     return np.unique(np.concatenate([grid[near > STATION_TOL_M], keys]))
 
 
+def _quiet_geometry(design: CorridorDesign, k0: np.ndarray, k1: np.ndarray) -> np.ndarray:
+    """Per interval `[k0, k1]` between key stations: whether nothing changes inside it. It must lie on one
+    horizontal segment of constant curvature (a line or a circular arc, not a transition), outside every
+    vertical curve, with the same cant at both ends, and outside every region's transition."""
+    alignment = design.alignment
+    mid = 0.5 * (k0 + k1)
+    horizontal = alignment.horizontal
+    constant = np.array(
+        [abs(segment.curvature_start - segment.curvature_end) <= 1e-12 for segment in horizontal.segments]
+    )
+    quiet = constant[horizontal.segment_index(mid)]
+    vertical = alignment.vertical
+    pvi, half = vertical.pvi_stations, vertical.curve_half_lengths()
+    if len(pvi):
+        in_curve = (half[None, :] > 0.0) & (np.abs(mid[:, None] - pvi[None, :]) < half[None, :])
+        quiet &= ~in_curve.any(axis=1)
+    quiet &= np.abs(alignment.cant.cant(k0) - alignment.cant.cant(k1)) <= 1e-12
+    for region in design.regions:
+        if region.transition_m > 0.0:
+            ends = region.station_from + region.transition_m
+            quiet &= ~((mid > region.station_from) & (mid < ends))
+    return quiet
+
+
+def _cross_slope(design: CorridorDesign, stations: np.ndarray) -> np.ndarray:
+    """The ground's cross slope at each station: the height across the line at `GROUND_HALF_WIDTH_M` either
+    side, over the width. Zero where the design has no ground model."""
+    if design.heights is None or len(stations) == 0:
+        return np.zeros(len(stations))
+    target_ids = sorted({alignment_id for p in design.prepared for _role, alignment_id in p.region.bindings})
+    fr = _frames(design, stations, target_ids)
+    centre, across = fr.centre, fr.across
+    half = GROUND_HALF_WIDTH_M
+    e = np.concatenate([centre[:, 0] + half * across[:, 0], centre[:, 0] - half * across[:, 0]])
+    n = np.concatenate([centre[:, 1] + half * across[:, 1], centre[:, 1] - half * across[:, 1]])
+    h, _source = design.heights(e, n)
+    h = np.asarray(h, dtype=np.float64)
+    count = len(stations)
+    return (h[:count] - h[count:]) / (2.0 * half)
+
+
+def _steps(a: float, b: float, step: float) -> np.ndarray:
+    """From `a` every `step` metres up to `b`, with `b` itself. Anchored at `a`, so a span edit beyond `b`
+    moves none of these stations, and the stretch before it is reused."""
+    count = math.floor((b - a) / step + 1e-9)
+    points = a + step * np.arange(count + 1, dtype=np.float64)
+    return np.append(points[points < b - STATION_TOL_M], b)
+
+
+def _linear_blocks(design: CorridorDesign, blocks: Sequence[tuple[float, float]]) -> list[bool]:
+    """Per block: whether its sections at both ends and in the middle lie on one straight line in the daylight
+    offsets and heights, with the same daylight kinds (`LINEAR_TOL_M`). Three sections a block are
+    evaluated."""
+    if not blocks:
+        return []
+    stations = np.array([v for a, b in blocks for v in (a, 0.5 * (a + b), b)], dtype=np.float64)
+    regions = np.array([region_at(design, float(v)) for v in stations], dtype=np.int64)
+    if np.any(regions < 0):
+        return [False] * len(blocks)
+    transitions = np.array(
+        [transition_at(design.regions[int(r)], float(v)) for r, v in zip(regions, stations, strict=True)]
+    )
+    sections = evaluate_sections(design, Work(stations, regions, transitions))
+    return [
+        _on_one_line(sections[3 * i], sections[3 * i + 1], sections[3 * i + 2]) for i in range(len(blocks))
+    ]
+
+
+def _on_one_line(a: CrossSection, m: CrossSection, b: CrossSection) -> bool:
+    if a.daylight_kind != b.daylight_kind or m.daylight_kind != a.daylight_kind:
+        return False
+    for name in ("daylight_offset", "daylight_height"):
+        x, y, z = (np.asarray(getattr(s, name), dtype=np.float64) for s in (a, m, b))
+        if not (np.all(np.isfinite(x)) and np.all(np.isfinite(y)) and np.all(np.isfinite(z))):
+            return False
+        if np.max(np.abs(y - 0.5 * (x + z))) > LINEAR_TOL_M:
+            return False
+    return True
+
+
+def adaptive_stations(
+    design: CorridorDesign, lo: float, hi: float, spacing_m: float, breaks: Sequence[ChainageBreak] = ()
+) -> np.ndarray:
+    """The stations of an adaptive sweep over `[lo, hi]` (T-205 C): the round displayed chainages of
+    `spacing_m` where something changes, and at most `COARSE_SPACING_M` apart where nothing does. A stretch
+    is coarse when it is quiet (`_quiet_geometry`), its ground's cross slope agrees at the ends of each
+    `UNIFORM_BLOCK_M` block (`CROSS_SLOPE_TOL`), and its sections are on one line across the block
+    (`_linear_blocks`). Every key station is kept exactly, and a coarse stretch is stepped from its own key
+    station."""
+    keys = np.unique(np.concatenate([[lo, hi], key_stations(design)]))
+    keys = keys[(keys >= lo) & (keys <= hi)]
+    fine = displayed_grid(lo, hi, spacing_m, breaks)
+    k0, k1 = keys[:-1], keys[1:]
+    keep = k1 - k0 > STATION_TOL_M
+    k0, k1 = k0[keep], k1[keep]
+    quiet = _quiet_geometry(design, k0, k1)
+    edges = [_steps(float(a), float(b), UNIFORM_BLOCK_M) for a, b in zip(k0[quiet], k1[quiet], strict=True)]
+    samples = np.concatenate(edges) if edges else np.empty(0)
+    slope = _cross_slope(design, samples)
+    candidates: list[tuple[float, float]] = []
+    at = 0
+    for edge in edges:
+        count = len(edge)
+        s = slope[at : at + count]
+        at += count
+        for j in range(count - 1):
+            if abs(s[j + 1] - s[j]) <= CROSS_SLOPE_TOL:  # NaN fails too: a block without ground is fine
+                candidates.append((float(edge[j]), float(edge[j + 1])))
+    linear = _linear_blocks(design, candidates)
+    coarse_lo: list[float] = []
+    coarse_hi: list[float] = []
+    coarse: list[np.ndarray] = []
+    for (a, b), ok in zip(candidates, linear, strict=True):
+        if ok:
+            coarse.append(_steps(a, b, COARSE_SPACING_M))
+            coarse_lo.append(a)
+            coarse_hi.append(b)
+    if not coarse:
+        return _merge(fine, keys)
+    fine_keep = np.ones(len(fine), dtype=bool)
+    for a, b in zip(coarse_lo, coarse_hi, strict=True):
+        fine_keep &= ~((fine > a + STATION_TOL_M) & (fine < b - STATION_TOL_M))
+    grid = np.unique(np.concatenate([fine[fine_keep], *coarse]))
+    return _merge(grid, keys)
+
+
 def plan(
     design: CorridorDesign,
     *,
@@ -165,9 +322,11 @@ def plan(
     station_to: float | None = None,
     spacing_m: float = 1.0,
     stations: np.ndarray | None = None,
+    uniform: bool = True,
 ) -> Work:
     """The stations a sweep evaluates, each with its region and transition fraction. With `stations` given,
-    exactly those (each in the region that holds it); otherwise the round stations and the key stations."""
+    exactly those (each in the region that holds it); otherwise the round stations and the key stations, or
+    with `uniform` False the adaptive stations of `adaptive_stations`."""
     alignment = design.alignment
     lo = alignment.station_start if station_from is None else float(station_from)
     hi = alignment.station_end if station_to is None else float(station_to)
@@ -177,7 +336,9 @@ def plan(
             f"{alignment.station_end:g}"
         )
     design.prepared  # noqa: B018 -- refuses regions that cannot be swept before any work
-    if stations is None:
+    if stations is None and not uniform:
+        candidates = adaptive_stations(design, lo, hi, min(spacing_m, FINE_SPACING_M), design.chainage_breaks)
+    elif stations is None:
         grid = displayed_grid(lo, hi, spacing_m, design.chainage_breaks)
         keys = key_stations(design)
         candidates = _merge(grid, keys[(keys >= lo) & (keys <= hi)])
@@ -224,12 +385,19 @@ def sweep(
     progress: Progress | None = None,
     rebuild: Rebuild | None = None,
     revision: int | None = None,
+    uniform: bool = True,
 ) -> Corridor:
     """The corridor of `design` (contract 4). `rebuild` reuses the sections of a previous corridor outside an
-    edit's span. Raises `SectionError` for regions or a range that cannot be swept, and `Cancelled` when the
-    token is cancelled; a cancelled sweep returns nothing."""
+    edit's span. `uniform` False spaces the sections adaptively (`adaptive_stations`); True keeps the round
+    stations of `spacing_m`. Raises `SectionError` for regions or a range that cannot be swept, and
+    `Cancelled` when the token is cancelled; a cancelled sweep returns nothing."""
     work = plan(
-        design, station_from=station_from, station_to=station_to, spacing_m=spacing_m, stations=stations
+        design,
+        station_from=station_from,
+        station_to=station_to,
+        spacing_m=spacing_m,
+        stations=stations,
+        uniform=uniform,
     )
     total = len(work.stations)
     reused: list[CrossSection | None] = [None] * total
@@ -247,12 +415,23 @@ def sweep(
         sections.append(next(fresh) if found is None else found)
     if progress is not None and not todo:
         progress(0, 0)
+    fresh_mask = np.zeros(total, dtype=bool)
+    fresh_mask[todo] = True
+    if rebuild is None:
+        chunks = fresh_plan(sections)
+    else:
+        base = rebuild.previous.chunks
+        if base is None:
+            base = fresh_plan(rebuild.previous.sections)
+        chunks = mapped_plan(base, sections, rebuild.changed, rebuild.delta)
     return Corridor(
         sections=tuple(sections),
         volumes=volumes_of(sections),
         revision=revision,
         recomputed=len(todo),
         spacing_m=spacing_m,
+        chunks=chunks,
+        fresh=fresh_mask,
     )
 
 

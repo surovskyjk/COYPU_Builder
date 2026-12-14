@@ -352,3 +352,63 @@ func test_a_junction_station_shows_the_millimetre_and_keeps_the_float() -> void:
 	assert_float(field.value()).is_equal(3399.9639680445835)
 	var chainage := section.find_child("StationKm", true, false) as Label
 	assert_str(chainage.text).is_equal("km 3.399964")
+
+
+## Acceptance criterion 7 (T-205 E): six junctions' meshes are fetched four at a time, and the layer shows all six at least 30 % sooner than
+## with one fetch at a time. The junctions are synthetic records of a row of six, as a user placing them would make; each mesh request
+## takes a few frames, and the test counts the frames of each refresh both ways.
+const SIX_LATENCY_FRAMES := 6
+const SIX_COUNT := 6
+var _in_flight := 0
+var _max_in_flight := 0
+
+
+func _six(method: String, params: Dictionary) -> IpcEnvelope:
+	_calls.append({"method": method, "params": params.duplicate(true)})
+	if method == "junction.mesh":
+		_in_flight += 1
+		_max_in_flight = maxi(_max_in_flight, _in_flight)
+		for i in SIX_LATENCY_FRAMES:
+			await get_tree().process_frame
+		_in_flight -= 1
+		return _mesh_reply()
+	if method == "junction.list":
+		var records: Array = []
+		for i in SIX_COUNT:
+			records.append(_record("j-%d" % i, 1000.0 + 200.0 * i, false))
+		return _reply({"revision": _list_revision, "junctions": records})
+	return _reply({"revision": _list_revision + 1})
+
+
+func _six_layer(limit: int) -> JunctionLayer:
+	var layer: JunctionLayer = auto_free(JunctionLayer.new())
+	add_child(layer)
+	layer.setup(Callable(self, "_six"))
+	layer.set_tables_override({"main": _straight("main", 2001, 1000.0)})
+	layer.set_mesh_in_flight(limit)
+	return layer
+
+
+func test_six_junction_meshes_come_four_at_a_time_and_thirty_percent_sooner() -> void:
+	_in_flight = 0
+	_max_in_flight = 0
+	var parallel := _six_layer(JunctionLayer.MESH_IN_FLIGHT)
+	var started := Engine.get_process_frames()
+	await parallel.refresh({"full": true})
+	var parallel_frames := Engine.get_process_frames() - started
+	assert_int(_max_in_flight).is_equal(JunctionLayer.MESH_IN_FLIGHT)
+	for i in SIX_COUNT:
+		assert_object(parallel.mesh_node("j-%d" % i)).is_not_null()
+	await get_tree().process_frame
+	_in_flight = 0
+	_max_in_flight = 0
+	var serial := _six_layer(1)
+	started = Engine.get_process_frames()
+	await serial.refresh({"full": true})
+	var serial_frames := Engine.get_process_frames() - started
+	assert_int(_max_in_flight).is_equal(1)
+	for i in SIX_COUNT:
+		assert_object(serial.mesh_node("j-%d" % i)).is_not_null()
+	print("six junction meshes: %d frames four at a time, %d one at a time" % [parallel_frames, serial_frames])
+	assert_float(float(parallel_frames)).append_failure_message("the meshes are not 30 % sooner").is_less_equal(0.7 * float(serial_frames))
+	await get_tree().process_frame

@@ -274,7 +274,7 @@ async def test_the_ground_profile_of_a_design_takes_its_built_corridors_cut_and_
     template, blobs = await profile()
     assert template["basis"] == "template"
     assert np.allclose(blobs["fill_area"], 6.0 * FILL + SLOPE * FILL**2, rtol=1e-12, atol=0.0)
-    await wire.ok("corridor.build", {"design_id": design_id, "spacing_m": 1.0})
+    await wire.ok("corridor.build", {"design_id": design_id, "spacing_m": 1.0, "uniform": True})
     corridor, blobs = await profile()
     assert corridor["basis"] == "corridor"
     area = fill_area(4.0)

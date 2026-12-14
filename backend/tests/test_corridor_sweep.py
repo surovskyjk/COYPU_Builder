@@ -524,7 +524,7 @@ async def test_corridor_build_of_kralupys_double_track_at_1_m_is_a_job_within_bu
     started, journal = wire.project.revision, _journal(wire)
     began = time.perf_counter()
     reply, _blobs, _events = await wire.call(
-        "corridor.build", {"design_id": reference, "spacing_m": 1.0, "job_id": "build-1"}
+        "corridor.build", {"design_id": reference, "spacing_m": 1.0, "uniform": True, "job_id": "build-1"}
     )
     elapsed = time.perf_counter() - began
     assert reply.type == "res", reply.error
@@ -639,7 +639,7 @@ async def test_a_build_after_a_pi_drag_recomputes_only_the_sections_in_its_span(
     info = {a["alignment_id"]: a for a in (await wire.ok("project.get"))["alignments"]}[design_id]
     region = {"station_from": info["station_start"], "station_to": info["station_end"], "section_ref": ref}
     await wire.ok("section.assign", {"design_id": design_id, "regions": [region]})
-    build = {"design_id": design_id, "spacing_m": 5.0}
+    build = {"design_id": design_id, "spacing_m": 5.0, "uniform": True}
     await wire.ok("corridor.build", build)
     edit = {"kind": "move_pi", "index": 10, "e": 5000.0, "n": 30.0}
     reply = await wire.ok("design.edit", {"design_id": design_id, "edit": edit, "keep_chainage": True})

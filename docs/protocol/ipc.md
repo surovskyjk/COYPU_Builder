@@ -2766,6 +2766,7 @@ Sweep a design's sections along it: a section at every round displayed chainage 
 | `station_from` | `float | None` | `None` |
 | `station_to` | `float | None` | `None` |
 | `spacing_m` | `float` | `1.0` |
+| `uniform` | `bool` | `False` |
 | `job_id` | `Annotated[str, msgspec.Meta(pattern='^[A-Za-z0-9_.:-]+$', min_length=1, max_length=64)] | None` | `None` |
 
 **Result**
@@ -2785,6 +2786,7 @@ Sweep a design's sections along it: a section at every round displayed chainage 
 | `terrain_revision` | `int` | required |
 | `started_revision` | `int` | `0` |
 | `changed_chunks` | `tuple[int, ...] | None` | `None` |
+| `chunk_keys` | `tuple[int, ...]` | `()` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`, `E_CANCELLED`, `E_DEADLINE`
 

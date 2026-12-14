@@ -24,6 +24,8 @@ const MARKER_TEXT := "⚠"
 const MARKER_LIFT_M := 4.0
 const PICK_RADIUS_PX := 28.0
 const BEARER := "bearer"
+## The junction meshes fetched at once (T-205 E), the same limit as the corridor's chunks (T-180).
+const MESH_IN_FLIGHT := 4
 
 var _request := Callable()
 var _revision := -1
@@ -41,6 +43,7 @@ var _selected := ""
 var _refreshing := false
 var _again := {}
 var _fetch_count := 0
+var _mesh_in_flight := MESH_IN_FLIGHT
 var _tables_override := {}  # test seam: design id -> AlignmentTable, read instead of the Session's cache
 
 
@@ -69,6 +72,11 @@ func setup(request: Callable) -> void:
 
 func set_request(request: Callable) -> void:
 	_request = request
+
+
+## Test seam: how many junction meshes are fetched at once; 1 fetches them one after another.
+func set_mesh_in_flight(limit: int) -> void:
+	_mesh_in_flight = maxi(1, limit)
 
 
 ## Test seam: the frame tables to read instead of the Session's (design id -> [AlignmentTable]); empty restores the Session's.
@@ -263,6 +271,7 @@ func _refresh_once(change: Dictionary) -> void:
 		if not seen.has(id) or not is_flagged(id):
 			_free_node(_markers[id])
 			_markers.erase(id)
+	var pending: Array = []  # [id, key] of each mesh to fetch
 	for id in _order:
 		var record: Dictionary = _junctions.get(id, {})
 		if record.is_empty():
@@ -280,14 +289,42 @@ func _refresh_once(change: Dictionary) -> void:
 			touched = touched or named.has(track)
 		if _meshes.has(id) and _mesh_keys.get(id, "") == key and not touched:
 			continue
-		await _fetch_mesh(id, key)
+		pending.append([id, key])
+	await _fetch_meshes(pending)
 	await _sync_legs(named, full)
 	_draw_outlines()
+	if is_inside_tree():
+		await get_tree().process_frame  # the nodes this refresh freed are gone when it returns
 	refreshed.emit(_order.size())
 
 
-func _fetch_mesh(id: String, key: String) -> void:
+## Coroutine. Fetches the meshes of `pending` ([id, key] pairs), at most [constant MESH_IN_FLIGHT] at once (T-205 E). Each reply is built
+## within the frame budget the track builds share (T-196), so a frame never takes more than its share.
+func _fetch_meshes(pending: Array) -> void:
+	var state := {"running": 0}
+	for pair: Array in pending:
+		while int(state["running"]) >= _mesh_in_flight and is_inside_tree():
+			await get_tree().process_frame
+		state["running"] = int(state["running"]) + 1
+		_fetch_mesh_into(String(pair[0]), String(pair[1]), state)
+	while int(state["running"]) > 0 and is_inside_tree():
+		await get_tree().process_frame
+
+
+func _fetch_mesh_into(id: String, key: String, state: Dictionary) -> void:
 	var envelope: IpcEnvelope = await _request.call("junction.mesh", {"id": id})
+	while is_inside_tree() and not TrackCorridor.frame_budget_left():
+		await get_tree().process_frame
+	if not is_inside_tree():
+		state["running"] = int(state["running"]) - 1
+		return
+	var started := Time.get_ticks_usec()
+	_adopt_mesh(id, key, envelope)
+	TrackCorridor.charge_frame_budget(Time.get_ticks_usec() - started)
+	state["running"] = int(state["running"]) - 1
+
+
+func _adopt_mesh(id: String, key: String, envelope: IpcEnvelope) -> void:
 	if not _junctions.has(id):
 		return
 	if _meshes.has(id):

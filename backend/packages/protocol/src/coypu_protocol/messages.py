@@ -2170,6 +2170,9 @@ class CorridorBuildParams(msgspec.Struct, frozen=True):
     station_from: float | None = None  # None: the start of the first region
     station_to: float | None = None  # None: the end of the last region
     spacing_m: float = 1.0  # round displayed chainages, plus every key station
+    # False: sections are spaced adaptively, at most 5 m where nothing changes (T-205 C); True: round
+    # chainages of spacing_m everywhere, the 1 m build of the comparison tests
+    uniform: bool = False
     job_id: JobId | None = None
 
 
@@ -2208,6 +2211,8 @@ class CorridorBuildResult(msgspec.Struct, frozen=True):
     # the chunks whose meshes this build changed (T-180): a client refetches only these; None when it built
     # without a previous corridor of the same request and terrain, so every chunk is new
     changed_chunks: tuple[int, ...] | None = None
+    # the key of each chunk, in station order (T-205 B): `corridor.surface_mesh` takes a key as chunk_index
+    chunk_keys: tuple[int, ...] = ()
 
 
 class CorridorSectionParams(msgspec.Struct, frozen=True):
@@ -2271,7 +2276,7 @@ class CorridorSectionResult(msgspec.Struct, frozen=True):
 class CorridorSurfaceMeshParams(msgspec.Struct, frozen=True):
     design_id: str
     code: str  # a surface code `corridor.build` lists
-    chunk_index: int | None = None  # None: every chunk
+    chunk_index: int | None = None  # a chunk key of the build (T-205 B); None: every chunk
 
 
 class CorridorMeshChunkInfo(msgspec.Struct, frozen=True):

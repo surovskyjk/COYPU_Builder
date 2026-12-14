@@ -45,7 +45,7 @@ from coypu_design.placement import generators as placement_generators
 from coypu_design.placement.errors import PlacementError
 from coypu_design.sections.evaluate import section_at
 from coypu_design.sections.schema import SectionError
-from coypu_design.sections.surfaces import changed_chunks, chunk_count, surface_chunks, surface_codes
+from coypu_design.sections.surfaces import changed_chunks, surface_chunks, surface_codes
 from coypu_design.sections.sweep import MIN_SPACING_M, Corridor, Rebuild, sweep
 from coypu_document import cache as provider_cache
 from coypu_document import (
@@ -3826,8 +3826,17 @@ async def handle_corridor_build(session: Session, params: dict[str, Any] | None)
             progress=lambda done, total: report_progress("sections", done, total),
             rebuild=rebuild,
             revision=revision,
+            uniform=req.uniform,
         )
-        changed = None if rebuild is None else changed_chunks(rebuild.previous.sections, built.sections)
+        changed = None
+        if rebuild is not None:
+            changed = changed_chunks(
+                rebuild.previous.sections,
+                built.sections,
+                previous_plan=rebuild.previous.chunks,
+                plan=built.chunks,
+                fresh=built.fresh,
+            )
         return built, changed
 
     try:
@@ -3847,10 +3856,11 @@ async def handle_corridor_build(session: Session, params: dict[str, Any] | None)
         station_end=float(corridor.sections[-1].station),
         spacing_m=req.spacing_m,
         codes=surface_codes(corridor.sections),
-        chunk_count=chunk_count(corridor.sections),
+        chunk_count=len(corridor.chunks.keys),
         volumes=corridor_sections.volumes_dto(corridor.volumes),
         terrain_revision=cache.revision,
         changed_chunks=changed,
+        chunk_keys=corridor.chunks.keys,
     )
     return msgspec.to_builtins(result), {}
 
@@ -3897,8 +3907,9 @@ async def handle_corridor_surface_mesh(session: Session, params: dict[str, Any] 
     sections = build.corridor.sections
     if req.code not in surface_codes(sections):
         raise ProtocolError(ErrorCode.NOT_FOUND, f"the corridor has no surface '{req.code}'")
-    count = chunk_count(sections)
-    if req.chunk_index is not None and not 0 <= req.chunk_index < count:
+    plan = build.corridor.chunks
+    count = len(plan.keys)
+    if req.chunk_index is not None and req.chunk_index not in plan.keys:
         raise ProtocolError(ErrorCode.NOT_FOUND, f"no chunk with chunk_index {req.chunk_index}")
     base = project.base_point or BasePoint(0.0, 0.0, 0.0)
     stale = corridor_sections.is_stale(project, entry, build)
@@ -3906,7 +3917,7 @@ async def handle_corridor_surface_mesh(session: Session, params: dict[str, Any] 
     def work() -> HandlerResult:
         infos: list[CorridorMeshChunkInfo] = []
         blobs: dict[str, np.ndarray] = {}
-        for chunk in surface_chunks(sections, req.code, chunk_index=req.chunk_index):
+        for chunk in surface_chunks(sections, req.code, chunk_index=req.chunk_index, plan=plan):
             origin = points_to_godot(chunk.tile_origin[None, :], base, dtype=np.float64)[0]
             infos.append(
                 CorridorMeshChunkInfo(
@@ -3934,7 +3945,7 @@ async def handle_corridor_surface_mesh(session: Session, params: dict[str, Any] 
         reply = msgspec.to_builtins(result)
         size = frame_size(reply, blobs, method="corridor.surface_mesh")
         if size > MAX_FRAME_BYTES:
-            message = _surface_too_large(req.code, req.chunk_index, count, size)
+            message = _surface_too_large(req.code, req.chunk_index, max(plan.keys, default=-1) + 1, size)
             raise ProtocolError(ErrorCode.BAD_PARAMS, message)
         return reply, blobs
 
