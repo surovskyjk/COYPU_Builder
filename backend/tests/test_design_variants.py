@@ -302,3 +302,34 @@ async def test_a_variant_delete_detaches_a_run_on_its_design_and_the_key_is_the_
         await client.ok("u", "history.undo")
         restored = (await _runs_by_id(client))[run_id]
         assert (restored["alignment_id"], restored["stale"]) == (design_id, False)
+
+
+async def test_variant_compare_gives_the_span_of_a_changed_design_and_none_for_an_added_one(
+    server_url, tmp_path
+):
+    """T-206 part A: a changed alignment design carries the span where the two variants differ (the start and
+    the end in each), and an added one carries none."""
+    path = tmp_path / "compare_span.coypub"
+    await _project(server_url, path)
+    async with _opened(server_url, path) as client:
+        base = await _base(client)
+        edited = (await client.ok("c1", "design.create", SIMPLE))["design_id"]
+        variant_b = (await client.ok("v", "variant.create", {"name": "B"}))["id"]
+        rows = await _rows(client, path)
+        await client.ok("a", "variant.activate", {"id": variant_b})
+        copy = _copy_of(rows, edited, variant_b)["id"]
+        await _move_end(client, copy, 25.0)
+        added = (await client.ok("c3", "design.create", {**SIMPLE, "name": "Added"}))["design_id"]
+
+        result = await client.ok("cmp", "variant.compare", {"a": base, "b": variant_b})
+        by_b = {obj["b_id"]: obj for obj in result["objects"] if obj["b_id"] is not None}
+        span = by_b[copy]["span"]
+        assert span is not None
+        assert span["alignment_id"] == copy
+        assert 0.0 <= span["before_start"] < span["before_end"] <= span["before_start"] + 1e6
+        assert span["after_end"] - span["after_start"] == pytest.approx(
+            span["before_end"] - span["before_start"] + span["delta"], abs=1e-6
+        )
+        assert span["delta"] > 0.0
+        assert by_b[added]["span"] is None
+        assert by_b[added]["a_id"] is None

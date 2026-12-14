@@ -27,6 +27,10 @@ MESSAGES: Final[dict[str, str]] = {
     "envelope.cannot_write": "cannot write {path}: {reason}",
     "output.path_not_absolute": "path must be absolute, got '{path}'",
     "output.path_in_repository": "path must be outside the repository ({root}): '{path}'",
+    "junction.mode_mismatch": (
+        "the design '{design}' is in mode '{design_mode}', but the junction family '{family}' takes designs "
+        "in mode '{family_mode}'"
+    ),
 }
 
 

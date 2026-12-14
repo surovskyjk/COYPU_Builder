@@ -34,10 +34,14 @@ Timings), so a slow machine shows up in the numbers, not in the result.
 Measured on the laptop used for the rehearsal. `% Processor Performance` was read before and after each series; in these
 series it was between 55 and 62 %, so the machine ran slower than its base clock. Nothing is asserted on time.
 
-- Default selection (`pytest tests/e2e`): 12 passed, 13 deselected, 1 xfailed; 101.02 s in pytest, 107 s wall.
+- Default selection (`pytest tests/e2e`, T-204): 12 passed, 13 deselected, 1 xfailed; 101.02 s in pytest, 107 s
+  wall.
 - Slow selection (`pytest tests/e2e -m slow`, with `COYPU_SOURCE` and `COYPU_PYTHON` set, so the COYPU reader step
   ran and passed): 12 passed, 13 deselected, 1 xfailed; 192.61 s in pytest, 199 s wall.
 - Together, about 5 min of wall time on this laptop.
+- After T-206 closed both xfails (the same laptop, 2026-12-14): the default selection gave 13 passed and 13
+  deselected, in 77.90 s in pytest. The slow selection, without `COYPU_SOURCE` and `COYPU_PYTHON`, gave 12
+  passed, 1 skipped (the COYPU reader step) and 13 deselected, in 151.33 s.
 
 Median wall time per kind of request, from the summary that `conftest.py` prints after a run (not asserted):
 
@@ -74,7 +78,7 @@ track; its 717 ms is one placement and was not profiled. A follow-up should prin
 | P2-2 | A design from the imported alignment; several previews with rising `seq`; a commit with `spans` and checks; a derived parallel track follows a PI move | default | pass |
 | P2-3 | Sections, one change of section, corridor volumes, cross-sections on a straight, a transition and the arc (cant shows); `section.replace_text` round-trips byte for byte | slow | pass |
 | P2-4 | Undo across save and reopen, step by step, restores geometry, sections and corridor; redo to the end equals the saved file table by table | default | pass |
-| P2-5 | Two variants, a PI moved in one, `variant.compare`, switch back leaves the first unchanged | slow | pass; the span of the change is an xfail (see gaps) |
+| P2-5 | Two variants, a PI moved in one, `variant.compare` gives the changed design's span, equal to the span the edit reported; switch back leaves the first unchanged | slow | pass |
 | P2-6 | `design.export_landxml` read back by Builder's reader (no warning; stations and length to 1e-9; every element's type, start, heading, length and curvatures to 1e-9), by `engine_inputs` without warnings, and by COYPU's reader | slow | pass; the COYPU part skips without `COYPU_*` |
 | P2-7 | `kinematics.compute` as a job; runs stale after an edit, current after a compute; undo restores; save, reopen and compute give bit-identical runs | slow | pass |
 | P3-1 | A turnout, a crossover to the parallel track, a single slip and a diamond (each with a short third track) on the station; each reply has `spans` and `checks`; `alignment.track_mesh` leaves out the junction rails; `topology.validate` passes; a PI move re-solves every junction, none is lost; a reopen keeps their statuses | slow | pass |
@@ -82,23 +86,23 @@ track; its 717 ms is one placement and was not profiled. A follow-up should prin
 | P3-3 | A catenary mast assembly arrayed along the curve with a spacing table by radius (60 m on the 363 m curve); a PI move keeps the GUIDs of the slots the array still reaches | slow | pass |
 | P3-4 | The example packs imported from their files (`rules.import`, `rules.set_active`); catenary, platform (its edge offset holds through a track edit), signals and the level-crossing barriers generate; the active packs survive a reopen | slow | pass |
 | P3-5 | A bridge over a range with `bridge_beam_spans_max30`; the earthworks inside its cleared range are gone from the volumes; the structure shows in the bands' structures row | slow | pass |
-| P3-6 | A blank tram project: a double tram track of 1 km with `tram_embedded`; a cross street at 75 degrees with `trolleybus_road`, its own mode, with no junction where it crosses the tram tracks; `tram_turnout_r50_1in5` on the near track; a tram branch that continues from the turnout's leg end (`continues`); a trolleybus link of 600 m with trolleybus wires by rule; each design keeps its mode; `topology.validate` passes in both the trolleybus and the tram mode; the branch's refusal at the far track names it | default | pass; the crossing of the far track is an xfail (see gaps) |
+| P3-6 | A blank tram project: a double tram track of 1 km with `tram_embedded`; a cross street at 75 degrees with `trolleybus_road`, its own mode, with no junction where it crosses the tram tracks; `tram_turnout_r50_1in5` on the near track; a tram branch that continues from the turnout's leg end (`continues`); a trolleybus link of 600 m with trolleybus wires by rule; each design keeps its mode; `topology.validate` passes in both the trolleybus and the tram mode; `tram_street_crossing` is refused where the branch meets the far track (about 17 degrees, under its 30); `tram_branch_crossing` (15 to 90 degrees) is placed there, and its extent covers the leg and the branch | default | pass |
 | P3-7 | Live checks show a radius under its limit, a signal post in the gauge and a mast through the bridge; the full check job lists them with their objects; each fix clears its issue; a save and reopen gives the same issue ids | slow | pass |
 | P3-8 | After a save and a reopen the whole state is the same: junctions, objects, generators, structures and their flags, the corridor's structure spans, the active packs and the issue list | slow | pass |
 
 ## Gaps and their xfails
 
-Each xfail is `strict=True`: it fails the run as soon as the gap is closed, so the mark must then be removed.
+No step is an xfail. T-204 left two, and T-206 closed both:
 
-| Gap | Where | Cause | Class |
-|---|---|---|---|
-| `variant.compare` gives no span of the change | P2-5 | `CompareObjectDTO` has no span field (a contract gap) | report, contract change |
-| The tram street crossing cannot be placed where the tram branch meets the far track | P3-6 | `tram_street_crossing` needs 30 to 90 degrees and a 5 m run of the branch either side of its station. The turnout's leg ends 1.96 m off the near track at 11.31 degrees and the far track is 3.0 m out, so the branch meets it about 2 m past the leg end. A 25 m curve (the example tram pack's radius.min for a 40 km/h band) meets it at about 20 degrees; a straight meets it at 11.31 degrees. The server refuses the diamond with `E_BAD_PARAMS` ("changes element inside the junction"). No geometry with the pack's radii and the template spacing meets the rule | report, geometry (a decision on the template spacing or on a kinked continuation) |
+- P2-5: `variant.compare` gives a changed alignment design's `span` (`CompareObjectDTO.span`), by the span rule of
+  an edit (ADR 0015 §6).
+- P3-6: a junction takes a design that continues from a generated leg as one track with that leg (ADR 0020), and
+  the synthetic `tram_branch_crossing` takes the shallow crossing. `tram_street_crossing` is unchanged.
 
-Finding, not an xfail: `junction.place` accepts a trolleybus design as the second track of a tram-mode diamond.
-`junction_core.solve_placement` checks that the designs exist and that the family's second track is present, but not
-that their modes match the family's mode, so a trolleybus street crosses a tram crossing with status `ok`. A fix needs a
-new refusal key with its strings (`extract_strings.py`, `check_strings.py`), so it is a separate change.
+T-206 also fixed the finding T-204 recorded here: `junction.place` now refuses a design whose mode is not the
+family's, with `junction.mode_mismatch`, and a saved project that holds such a junction opens with it flagged.
+
+A new xfail must be `strict=True`, so that it fails the run as soon as its gap is closed and the mark is removed.
 
 Not a gap: `alignment.frame_table` is float32 on the wire. That is the invariant "float64 domain, float32 wire"
 (CLAUDE.md), so P2-6 compares the design's geometry in float64, from the saved file, element by element.

@@ -163,14 +163,25 @@ def build_rails(requests: Sequence[RailRequest], to_lrs: ToLrs) -> list[RailLine
     ]
 
 
+_CROSSING_WIDENINGS: int = 4
+"""How many times the search for a gauge crossing doubles its window when the window holds no sign change
+(T-206: a curved branch meets a gauge face further along the track than a straight one)."""
+
+
 def crossing(path_a: Path, offset_a: float, path_b: Path, offset_b: float, lo: float, hi: float) -> float:
     """The arc length on `path_a` where its gauge face at `offset_a` meets the gauge face of `path_b` at
-    `offset_b`, inside [lo, hi] (either order) where they cross."""
+    `offset_b`, inside [lo, hi] (either order) where they cross. When [lo, hi] holds no sign change, the
+    window doubles about its middle, up to `_CROSSING_WIDENINGS` times, before the search gives up."""
 
     def gap(u: float) -> float:
         return path_b.project1(*path_a.gauge1(u, offset_a))[1] - offset_b
 
     a, b = min(lo, hi), max(lo, hi)
+    for _ in range(_CROSSING_WIDENINGS):
+        if (gap(a) > 0.0) != (gap(b) > 0.0) or gap(a) == 0.0 or gap(b) == 0.0:
+            return root(gap, a, b)
+        middle, half = 0.5 * (a + b), 0.5 * (b - a)
+        a, b = middle - 2.0 * half, middle + 2.0 * half
     return root(gap, a, b)
 
 

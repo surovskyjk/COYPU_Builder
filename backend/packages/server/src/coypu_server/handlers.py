@@ -28,6 +28,7 @@ import msgspec
 import numpy as np
 
 from coypu_design.alignment import parallel
+from coypu_design.alignment.alignment_design import Infeasible, variant_span
 from coypu_design.checks.registry import Context
 from coypu_design.checks.sectional import gauge_section
 from coypu_design.earthworks import (
@@ -5705,6 +5706,7 @@ def handle_variant_compare(session: Session, params: dict[str, Any] | None) -> H
             a_id=by_a[diff.lineage].id if diff.lineage in by_a else None,
             b_id=by_b[diff.lineage].id if diff.lineage in by_b else None,
             name=_design_name(by_b.get(diff.lineage) or by_a[diff.lineage]),
+            span=_compared_span(project, diff, by_a, by_b),
         )
         for diff in diffs
     )
@@ -5720,6 +5722,38 @@ def handle_variant_compare(session: Session, params: dict[str, Any] | None) -> H
         same=states[variants.STATE_SAME],
     )
     return msgspec.to_builtins(result), {}
+
+
+def _compared_span(
+    project: ProjectState, diff: variants.LineageDiff, by_a: dict[str, DesignRow], by_b: dict[str, DesignRow]
+) -> wire.SpanDTO | None:
+    """Where a changed alignment design differs between the two variants (T-206, ADR 0015 §6): the span rule
+    of an edit, over the two designs' element lists. None for an added, removed or unchanged object, and for
+    any object that is not an alignment design."""
+    if diff.state != variants.STATE_CHANGED or diff.lineage not in by_a or diff.lineage not in by_b:
+        return None
+    row_a, row_b = by_a[diff.lineage], by_b[diff.lineage]
+    if row_a.kind != migrations.ALIGNMENT_DESIGN_KIND or row_b.kind != migrations.ALIGNMENT_DESIGN_KIND:
+        return None
+    design_a = coypub.stored_design(row_a).design
+    design_b = coypub.stored_design(row_b).design
+    try:
+        span = variant_span(
+            evaluation_of(project.evaluations, row_a.id, design_a),
+            evaluation_of(project.evaluations, row_b.id, design_b),
+        )
+    except Infeasible:
+        return None
+    if span is None:
+        return None
+    return wire.SpanDTO(
+        alignment_id=row_b.id,
+        before_start=float(span.before[0]),
+        before_end=float(span.before[1]),
+        after_start=float(span.after[0]),
+        after_end=float(span.after[1]),
+        delta=float(span.delta),
+    )
 
 
 def _design_name(row: DesignRow) -> str:

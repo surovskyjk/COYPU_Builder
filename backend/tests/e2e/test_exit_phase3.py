@@ -711,6 +711,7 @@ async def test_p3_8_the_whole_station_project_reads_the_same_after_a_save_and_a_
 
 TRAM_TURNOUT = "tram_turnout_r50_1in5"
 TRAM_CROSSING = "tram_street_crossing"
+TRAM_BRANCH_CROSSING = "tram_branch_crossing"
 TURNOUT_OFFSET_M = 500.0  # the turnout's toe, on the near track
 STREET_OFFSET_M = 600.0  # the cross street's crossing of the tram tracks, clear of the turnout
 BRANCH_PI1_M = 4.0  # the branch's first PI, along the leg's end heading
@@ -719,13 +720,6 @@ BRANCH_HEADING_DEG = 20.0  # the branch's heading after its curve
 BRANCH_LENGTH_M = 80.0
 BRANCH_VPI_M = 60.0
 CROSSING_PROBE_M = 5.5  # a far-track station beside the branch's start, where the crossing is tried
-TRAM_CROSSING_GAP = (
-    "tram_street_crossing needs 30 to 90 degrees, and its extent reaches 5 m either side of its station "
-    "along the branch. The turnout's leg ends 1.96 m off the near track at 11.31 degrees, and the far track "
-    "is 3.0 m out, so the branch meets it about 2 m past the leg end: a 25 m curve meets it at about 20 "
-    "degrees, and a straight meets it at 11.31 degrees. No geometry with the example pack's radii and the "
-    "template spacing keeps a 5 m run before the crossing at 30 degrees or more."
-)
 
 
 def _line(
@@ -941,22 +935,28 @@ async def test_p3_6_the_tram_street_crossing_refuses_the_branch_at_the_far_track
         },
     )
     assert refusal.code == "E_BAD_PARAMS", refusal.code
-    assert tram_blank["branch"] in str(refusal), str(refusal)
+    # the branch crosses the far track at 17 degrees, under the family's 30 degree minimum
+    assert "degrees" in refusal.message, refusal.message
 
 
-@pytest.mark.xfail(strict=True, reason=TRAM_CROSSING_GAP)
-async def test_p3_6_the_tram_street_crossing_places_where_the_branch_meets_the_far_track(
+async def test_p3_6_the_tram_branch_crossing_places_where_the_branch_meets_the_far_track(
     tram_blank: dict[str, Any],
 ):
+    """T-206 part C: the branch continues from the turnout's leg, and the crossing's extent runs from the leg
+    onto the continuation. The junction holds both designs over that extent."""
     wire: Wire = tram_blank["wire"]
     far = await get_design(wire, tram_blank["far"])
     station = _station_of(far, tram_blank["leg_end"]["e"] + CROSSING_PROBE_M, TRAM_ORIGIN[1] + TRAM_SPACING_M)
-    await _place(
+    crossing = await _place(
         wire,
-        "P3-6 street crossing",
-        TRAM_CROSSING,
+        "P3-6 branch crossing",
+        TRAM_BRANCH_CROSSING,
         {"main": tram_blank["far"], "station": station, "second": tram_blank["branch"]},
     )
+    assert crossing["status"] == "ok"
+    junction = await wire.ok("junction.get", {"id": crossing["junction_id"]})
+    tracks = {extent["track"] for extent in junction["junction"]["extent"]}
+    assert {tram_blank["leg"], tram_blank["branch"]} <= tracks, tracks
 
 
 async def test_p3_6_topology_validates_the_tram_mode_with_the_turnout_and_its_branch(

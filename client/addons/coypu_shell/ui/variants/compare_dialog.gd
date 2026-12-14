@@ -6,7 +6,7 @@ extends AcceptDialog
 ## second one, or the first for a removed object), selects the object and asks the shell to fly to it. The comparison is the
 ## backend's; the dialog counts nothing it was not given (ADR 0001). Escape closes it, and the focus returns where it came from.
 
-## Emitted after a row was activated and its object selected: the shell flies to it.
+## Emitted after a row was activated and its object selected: the shell flies to it, and to the framed span if [method framed_span] has one.
 signal fly_to_requested(object_id: String)
 
 const STATE_ADDED := "only_b"
@@ -33,6 +33,7 @@ var _tally := {}
 var _loading := false
 var _activating := false
 var _return_focus: Control
+var _framed: Dictionary = {}
 
 
 func _init() -> void:
@@ -119,6 +120,7 @@ func open(a: String, b: String) -> void:
 	_rows.clear()
 	_tally = counts({})
 	_problem.visible = false
+	_framed = {}
 	_filter.select(0)
 	_heading.text = tr("“%s” compared with “%s”") % [_name_of(a), _name_of(b)]
 	_draw_rows()
@@ -141,6 +143,12 @@ func open(a: String, b: String) -> void:
 
 func tree() -> Tree:
 	return _tree
+
+
+## The span of the row last activated (T-206): `{"alignment_id", "after_start", "after_end"}` in the second variant's stations, or
+## empty when the row has none. The shell frames this span when it flies to the object.
+func framed_span() -> Dictionary:
+	return _framed
 
 
 func filter() -> OptionButton:
@@ -174,6 +182,11 @@ func shown_rows() -> Array[Dictionary]:
 	return found
 
 
+## The span a changed row shows (T-206): its stations in the second variant, as "km … – km …".
+static func span_text(span: Dictionary) -> String:
+	return TranslationServer.translate("%s – %s") % [Fmt.station(float(span.get("after_start", 0.0))), Fmt.station(float(span.get("after_end", 0.0)))]
+
+
 ## The rows of a `variant.compare` result, each with the ids and the name its parallel `objects` entry gives (matched by lineage).
 static func joined_rows(result: Dictionary) -> Array[Dictionary]:
 	var where := {}
@@ -189,6 +202,7 @@ static func joined_rows(result: Dictionary) -> Array[Dictionary]:
 		merged["a_id"] = found.get("a_id")
 		merged["b_id"] = found.get("b_id")
 		merged["name"] = String(found.get("name", ""))
+		merged["span"] = found.get("span")
 		joined.append(merged)
 	return joined
 
@@ -273,7 +287,10 @@ func _draw_rows() -> void:
 		var names := PackedStringArray()
 		for field: Variant in row.get("fields", []):
 			names.append(field_text(String(field)))
-		item.set_text(COLUMN_FIELDS, ", ".join(names))
+		var fields_text := ", ".join(names)
+		if row.get("span") is Dictionary and not (row["span"] as Dictionary).is_empty():
+			fields_text = tr("%s; %s") % [fields_text, span_text(row["span"] as Dictionary)]
+		item.set_text(COLUMN_FIELDS, fields_text)
 		item.set_tooltip_text(COLUMN_OBJECT, tr("Enter goes to this object in its variant."))
 
 
@@ -304,6 +321,11 @@ func activate_row(row: Dictionary) -> void:
 		_problem.visible = true
 		return
 	Session.selection().select(SelectionState.KIND_ALIGNMENT, String(target["object"]))
+	_framed = {}
+	if row.get("span") is Dictionary and not (row["span"] as Dictionary).is_empty():
+		var span := row["span"] as Dictionary
+		_framed = {"alignment_id": String(span.get("alignment_id", "")), "after_start": float(span.get("after_start", 0.0)),
+			"after_end": float(span.get("after_end", 0.0))}
 	fly_to_requested.emit(String(target["object"]))
 
 

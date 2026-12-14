@@ -180,7 +180,7 @@ def record_of_solve(
         reason=None,
         legs=legs,
         node_ids=tuple(f"{junction_id}/{node.role}" for node in solution.nodes),
-        extent=tuple((track, float(lo), float(hi)) for track, lo, hi in solution.extent),
+        extent=tuple((track, float(lo), float(hi)) for track, lo, hi in junction_core.design_extent(solved)),
         turnout_hash=turnout_hash,
     )
 

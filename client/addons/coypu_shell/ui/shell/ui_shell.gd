@@ -328,7 +328,7 @@ func _ready() -> void:
 	_variants_dialog.compare_requested.connect(open_compare)
 	add_child(_variants_dialog)
 	_compare_dialog = CompareDialog.new()
-	_compare_dialog.fly_to_requested.connect(_on_layers_fly_to)
+	_compare_dialog.fly_to_requested.connect(_on_compare_fly_to)
 	add_child(_compare_dialog)
 	_stages_dialog = StagesDialog.new()
 	_stages_dialog.visibility_changed.connect(_on_stages_dialog_visibility)
@@ -1535,6 +1535,22 @@ func _on_height_confirmed(object_id: String, height_m: float, note: String) -> v
 ## line says how to follow the train again.
 ## Enter on an alignment row, or a double-click (T-162): the camera flies to the alignment's start, taken from its baked table, and holds
 ## there as a change report's anchor is held. The table is fetched first when it is not cached. A source row never gets here.
+## Goes to the object a compare row named (T-206): when the row carries a span, the camera goes to the middle of that span in the
+## second variant, not to the start of the whole design.
+func _on_compare_fly_to(object_id: String) -> void:
+	var span := _compare_dialog.framed_span()
+	if span.is_empty():
+		_on_layers_fly_to(object_id)
+		return
+	var table := Session.alignment_table(object_id)
+	if table == null:
+		table = await Session.fetch_alignment_table(object_id)
+	if table == null or _camera_manager == null:
+		return
+	var middle := (float(span["after_start"]) + float(span["after_end"])) * 0.5
+	_camera_manager.fly_to(table.position_at(middle), framing_offset_px())
+
+
 func _on_layers_fly_to(alignment_id: String) -> void:
 	var table := Session.alignment_table(alignment_id)
 	if table == null:

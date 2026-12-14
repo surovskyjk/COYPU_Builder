@@ -8,6 +8,7 @@ from coypu_design.junctions.family import FamilyError, JunctionFamily, load_fami
 from coypu_design.junctions.network import apply_junctions
 from coypu_design.junctions.solve import (
     GeneratedLeg,
+    JoinedTrack,
     JunctionInfeasible,
     JunctionNode,
     JunctionPlacement,
@@ -19,6 +20,7 @@ from coypu_design.junctions.solve import (
 
 __all__ = [
     "Bearer",
+    "JoinedTrack",
     "FamilyError",
     "GeneratedLeg",
     "JunctionComponents",

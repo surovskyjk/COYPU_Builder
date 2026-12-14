@@ -472,6 +472,31 @@ func test_enter_on_a_compare_row_activates_the_variant_selects_the_object_and_fl
 	shell.close_dialogs()
 
 
+## T-206: a changed row with a span shows the span in its stations of the second variant, and going to it leaves the framed span
+## for the shell to frame; a row without one frames nothing.
+func test_a_changed_row_shows_its_span_and_going_to_it_frames_that_span() -> void:
+	await _seed()
+	var result := _compare_result()
+	var span := {"alignment_id": "d-other", "before_start": 16000.0, "before_end": 16400.0,
+		"after_start": 16010.0, "after_end": 16410.0, "delta": 10.0}
+	(result["objects"] as Array)[0]["span"] = span
+	_replies["variant.compare"] = _res(result)
+	_replies["variant.activate"] = _res({"id": _OTHER})
+	var shell := await _make_shell()
+	shell.open_compare(_BASE, _OTHER)
+	var compare := shell.compare_dialog()
+	await _until(func() -> bool: return not compare.is_loading())
+	assert_str(String(compare.shown_rows()[0]["fields"])).contains(CompareDialog.span_text(span))
+	assert_str(CompareDialog.span_text(span)).is_equal(tr("%s – %s") % [Fmt.station(16010.0), Fmt.station(16410.0)])
+	assert_dict(compare.framed_span()).is_empty()
+	await compare.activate_row(CompareDialog.joined_rows(result)[0])
+	assert_float(float(compare.framed_span()["after_start"])).is_equal(16010.0)
+	assert_float(float(compare.framed_span()["after_end"])).is_equal(16410.0)
+	await compare.activate_row(CompareDialog.joined_rows(result)[2])
+	assert_dict(compare.framed_span()).is_empty()
+	shell.close_dialogs()
+
+
 ## A refused activation selects nothing and flies nowhere.
 func test_a_refused_activation_from_compare_selects_nothing() -> void:
 	await _seed()

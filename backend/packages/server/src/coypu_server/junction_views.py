@@ -177,7 +177,10 @@ def preview_geometry(project: ProjectState, solved: Solved) -> tuple[wire.Juncti
         legs=tuple(legs_out),
         rails=tuple(rails_out),
         bearer_count=len(solution.components.bearers),
-        extent=tuple(wire.ExtentDTO(track, float(lo), float(hi)) for track, lo, hi in solution.extent),
+        extent=tuple(
+            wire.ExtentDTO(track, float(lo), float(hi))
+            for track, lo, hi in junction_core.design_extent(solved)
+        ),
     )
     blobs = {
         "leg_points": _godot(np.concatenate(leg_points) if leg_points else np.zeros((0, 3)), base),

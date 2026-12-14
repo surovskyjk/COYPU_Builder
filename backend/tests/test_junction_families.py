@@ -39,6 +39,7 @@ EXPECTED = {
     "tram_turnout_r50_1in5",
     "tram_turnout_r25_1in4_metre",
     "tram_street_crossing",
+    "tram_branch_crossing",
     "tram_crossover_r50",
 }
 

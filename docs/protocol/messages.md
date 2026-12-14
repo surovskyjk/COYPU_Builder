@@ -37,5 +37,6 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `envelope.no_project_crs` | — | `project has no CRS; import an alignment first` |
 | `envelope.overwrite_refused` | `path`, `names` | `cannot write {path}: refusing to overwrite existing file(s): {names}; set overwrite (CLI: --force) to replace` |
 | `envelope.unknown_alignment` | `alignment_id` | `unknown alignment_id '{alignment_id}'` |
+| `junction.mode_mismatch` | `design`, `design_mode`, `family`, `family_mode` | `the design '{design}' is in mode '{design_mode}', but the junction family '{family}' takes designs in mode '{family_mode}'` |
 | `output.path_in_repository` | `root`, `path` | `path must be outside the repository ({root}): '{path}'` |
 | `output.path_not_absolute` | `path` | `path must be absolute, got '{path}'` |

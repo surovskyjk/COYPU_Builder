@@ -156,16 +156,28 @@ def remap(placement: JunctionPlacement, edit_span: EditSpan) -> JunctionPlacemen
 
 
 @dataclass(frozen=True)
+class JoinedTrack:
+    """A track made of a leg and the design that continues from its end, in one station basis (T-206). Its
+    extent is measured as one path: its lines and arcs may change inside it, at the join or on either design,
+    and a transition may not."""
+
+    alignment: Alignment
+
+
+@dataclass(frozen=True)
 class _Track:
     id: str
     alignment: Alignment
     design: AlignmentDesign | None
+    joined: bool = False
 
 
 def _track(tracks, track_id: str | None) -> _Track:
     if track_id is None or track_id not in tracks:
         raise JunctionInfeasible("junction.track_missing", (track_id,))
     value: Any = tracks[track_id]
+    if isinstance(value, JoinedTrack):
+        return _Track(track_id, value.alignment, None, joined=True)
     if isinstance(value, Alignment):
         return _Track(track_id, value, None)
     if isinstance(value, tuple):
@@ -243,15 +255,30 @@ def _element(track: _Track, lo: float, hi: float) -> _Element:
         for i, j in zip(inside[:-1], inside[1:], strict=True)
         if not _same(h.segments[i], h.segments[j])
     ]
-    for i in inside:
-        if h.segments[i].kind not in ("line", "arc"):
-            changes.extend((float(bounds[i]), float(bounds[i + 1])))
-    if changes:
-        raise JunctionInfeasible("junction.main_not_uniform", (track.id, tuple(sorted(set(changes)))))
+    transitions = [
+        float(bound)
+        for i in inside
+        if h.segments[i].kind not in ("line", "arc")
+        for bound in bounds[i : i + 2]
+    ]
+    if transitions or (changes and not track.joined):
+        raise JunctionInfeasible(
+            "junction.main_not_uniform", (track.id, tuple(sorted(set(changes + transitions))))
+        )
     scale = float(h.station_scale[inside[0]])
     point = h.point(lo)[0]
     heading = float(h.heading(lo)[0])
     curvature = _segment_curvature(first)
+    if changes:
+        pieces = [
+            (
+                (min(hi, float(bounds[i + 1])) - max(lo, float(bounds[i]))) * float(h.station_scale[i]),
+                _segment_curvature(h.segments[i]),
+            )
+            for i in inside
+        ]
+        path = Path(float(point[0]), float(point[1]), heading, pieces)
+        return _Element(track, path, lo, hi, scale, curvature)
     length = max((hi - lo) * scale, 1e-6)
     path = Path(float(point[0]), float(point[1]), heading, [(length, curvature)])
     return _Element(track, path, lo, hi, scale, curvature)
@@ -1175,6 +1202,7 @@ def solve(
 
 __all__ = [
     "AFTER",
+    "JoinedTrack",
     "BEFORE",
     "CONNECTING",
     "CONNECTING_2",

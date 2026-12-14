@@ -348,6 +348,7 @@ class CompareObjectDTO(msgspec.Struct, frozen=True):
     a_id: str | None  # None when variant `a` does not hold the object
     b_id: str | None  # None when variant `b` does not hold the object
     name: str
+    span: SpanDTO | None = None  # T-206: where an alignment design changed; None for any other object
 
 
 class VariantCompareResult(msgspec.Struct, frozen=True):

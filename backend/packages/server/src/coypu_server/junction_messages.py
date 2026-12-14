@@ -11,6 +11,7 @@ from collections.abc import Sequence
 from typing import Any, Final
 
 from coypu_protocol import messages as wire
+from coypu_server.message_keys import MESSAGES
 
 ARG_NAMES: Final[dict[str, tuple[str, ...]]] = {
     # the family loader (T-186)
@@ -46,6 +47,7 @@ ARG_NAMES: Final[dict[str, tuple[str, ...]]] = {
     "junction.no_intersection": ("main", "second", "station"),
     "junction.angle_mismatch": ("angle_deg", "ratio"),
     "junction.kind_mismatch": ("placement", "family"),
+    "junction.mode_mismatch": ("design", "design_mode", "family", "family_mode"),
     "junction.bad_direction": ("direction",),
     "junction.bad_station": ("station",),
     "junction.bad_hand": ("hand",),
@@ -77,6 +79,8 @@ ARG_NAMES: Final[dict[str, tuple[str, ...]]] = {
 }
 
 SENTENCES: Final[dict[str, str]] = {
+    # the template is the server's keyed message (T-184), so one key has one sentence
+    "junction.mode_mismatch": MESSAGES["junction.mode_mismatch"],
     "family.definition": "the family does not load (line {line}, column {column}): {message}",
     "family.unknown_kind": "'{kind}' is not a junction kind",
     "family.field_missing": "a {kind} family needs '{field}'",

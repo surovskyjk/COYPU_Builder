@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import math
 import threading
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from importlib import resources
 from typing import Final
@@ -32,6 +32,7 @@ import numpy as np
 from coypu_design.alignment.alignment_design import Evaluation
 from coypu_design.junctions import (
     FamilyError,
+    JoinedTrack,
     JunctionFamily,
     JunctionInfeasible,
     JunctionPlacement,
@@ -44,7 +45,7 @@ from coypu_design.junctions.family import CROSSING_KINDS, CROSSOVER_KINDS, SYMME
 from coypu_document import junction_rows
 from coypu_document.definitions import DefinitionRecord, record_of
 from coypu_document.design_tables import DesignRow
-from coypu_document.junction_rows import JunctionRecord
+from coypu_document.junction_rows import FLAGGED, JunctionRecord
 from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.geometry.horizontal import HorizontalAlignment
 from coypu_kernel.geometry.line import Line
@@ -176,13 +177,31 @@ def turnout_for(project: ProjectState, family: FamilyEntry) -> FamilyEntry | Non
 
 
 def rows(project: ProjectState) -> dict[str, tuple[DesignRow, JunctionRecord]]:
-    """The junctions of the active variant, by id."""
+    """The junctions of the active variant, by id. A junction a saved project holds with a track of another
+    mode than its family's is flagged here with `junction.mode_mismatch` (T-206): the project still opens."""
     variant = project.active_variant_id()
-    return {
-        row_id: (row, junction_rows.junction_of(row.data))
-        for row_id, row in sorted(project.design.items())
-        if row.kind == junction_rows.JUNCTION_KIND and row.variant_id == variant
-    }
+    entries = active_designs(project)
+    found: dict[str, tuple[DesignRow, JunctionRecord]] = {}
+    for row_id, row in sorted(project.design.items()):
+        if row.kind != junction_rows.JUNCTION_KIND or row.variant_id != variant:
+            continue
+        record = junction_rows.junction_of(row.data)
+        found[row_id] = (row, _flagged_by_mode(project, record, entries))
+    return found
+
+
+def _flagged_by_mode(
+    project: ProjectState, record: JunctionRecord, entries: Mapping[str, DesignEntry]
+) -> JunctionRecord:
+    family = family_by_hash(project, record.family_hash)
+    if family is None:
+        return record
+    tracks = (record.placement.main, record.placement.second)
+    try:
+        check_modes(family, tracks, entries)
+    except JunctionInfeasible as exc:
+        return replace(record, status=FLAGGED, reason=(exc.key, tuple(exc.message_args)))
+    return record
 
 
 def row_of(project: ProjectState, junction_id: str) -> tuple[DesignRow, JunctionRecord]:
@@ -211,10 +230,21 @@ def evaluation(project: ProjectState, entry: DesignEntry) -> Evaluation:
 
 
 @dataclass(frozen=True)
+class Joint:
+    """A track that continues from a leg's end, solved as one track (T-206): the leg's stations are shifted by
+    `shift` into the continuation's basis, and the two meet at `station`, in the continuation's basis."""
+
+    track: str
+    leg: str
+    shift: float
+    station: float
+
+
+@dataclass(frozen=True)
 class Solved:
     """A solve: the solution (its legs' designs still named by their keys), the placement it was solved at,
-    the main track's alignment as solved (continued past its end for a symmetrical turnout), and the
-    families."""
+    the main track's alignment as solved (continued past its end for a symmetrical turnout), the families, and
+    the joint of a continued track (None for any other)."""
 
     solution: JunctionSolution
     placement: JunctionPlacement
@@ -222,6 +252,7 @@ class Solved:
     family: FamilyEntry
     turnout: FamilyEntry | None
     tracks: Mapping[str, Alignment]
+    joint: Joint | None = None
 
 
 def _continued(alignment: Alignment, length: float, at_end: bool) -> Alignment:
@@ -259,6 +290,50 @@ def _symmetrical(
     return replace(placement, station=track_end), _continued(alignment, length, at_end)
 
 
+def _joined(
+    project: ProjectState, entry: DesignEntry, alignment: Alignment
+) -> tuple[Alignment, Joint] | None:
+    """The track of a design that continues from a leg's end, as one alignment with the leg (T-206), with the
+    joint between them; None when the design does not continue from a leg, or does not start at its end."""
+    continues = entry.continues
+    if continues is None or continues.end != "end":
+        return None
+    leg_entry = project.design_entry(continues.leg)
+    if leg_entry is None or leg_entry.generated is None:
+        return None
+    leg = evaluation(project, leg_entry).alignment
+    lh, oh = leg.horizontal, alignment.horizontal
+    end = lh.point(lh.station_end)[0]
+    start = oh.point(oh.station_start)[0]
+    if float(np.hypot(*(start - end))) > END_TOLERANCE_M:
+        return None
+    shift = float(oh.station_start - lh.station_end)
+    bounds = np.concatenate([lh.stations[:-1] + shift, oh.stations])
+    horizontal = HorizontalAlignment(
+        (*lh.segments, *oh.segments), station_start=float(bounds[0]), station_bounds=bounds
+    )
+    joint = Joint(entry.row.id, continues.leg, shift, float(oh.station_start))
+    return replace(alignment, horizontal=horizontal), joint
+
+
+def design_extent(solved: Solved) -> tuple[tuple[str, float, float], ...]:
+    """The solution's extent in each design's own stations (T-206): a joined track's extent is split at its
+    joint, the part on the leg kept on the leg, so a record and the checks name each design."""
+    joint = solved.joint
+    if joint is None:
+        return solved.solution.extent
+    out: list[tuple[str, float, float]] = []
+    for track, lo, hi in solved.solution.extent:
+        if track != joint.track:
+            out.append((track, lo, hi))
+            continue
+        if lo < joint.station:
+            out.append((joint.leg, lo - joint.shift, min(hi, joint.station) - joint.shift))
+        if hi > joint.station:
+            out.append((track, max(lo, joint.station), hi))
+    return tuple(out)
+
+
 def _cache_key(family: FamilyEntry, turnout: FamilyEntry | None, placement, entries) -> tuple:
     keys = tuple((track, entries[track].key) for track in (placement.main, placement.second) if track)
     return (family.sha256, None if turnout is None else turnout.sha256, placement, keys)
@@ -281,6 +356,7 @@ def solve_placement(
         raise JunctionInfeasible("junction.track_missing", (placement.second,))
     if not needs_second and placement.second is not None:
         placement = replace(placement, second=None)
+    check_modes(family, (placement.main, placement.second), entries)
     key = _cache_key(family, turnout, placement, entries)
     _check_station_on_leg(project, entries, placement, junction_id)
 
@@ -290,19 +366,43 @@ def solve_placement(
         if family.family.kind == SYMMETRICAL_TURNOUT and placement.kind == SYMMETRICAL_TURNOUT:
             solved_at, main = _symmetrical(placement, main, family.family)
         tracks: dict[str, Alignment] = {placement.main: main}
+        solver_tracks: dict[str, object] = {placement.main: main}
+        joint: Joint | None = None
         if placement.second is not None:
-            tracks[placement.second] = evaluation(project, entries[placement.second]).alignment
+            second = entries[placement.second]
+            alignment = evaluation(project, second).alignment
+            joined = _joined(project, second, alignment)
+            if joined is None:
+                tracks[placement.second] = alignment
+                solver_tracks[placement.second] = alignment
+            else:
+                alignment, joint = joined
+                tracks[placement.second] = alignment
+                solver_tracks[placement.second] = JoinedTrack(alignment)
         solution = solve(
             family.family,
             solved_at,
-            tracks,
+            solver_tracks,
             turnout_family=None if turnout is None else turnout.family,
         )
-        return Solved(solution, solved_at, main, family, turnout, tracks)
+        return Solved(solution, solved_at, main, family, turnout, tracks, joint)
 
     solved = project.junctions.solution(key, build)
     _check_on_legs(project, entries, solved, junction_id)
     return solved
+
+
+def check_modes(
+    family: FamilyEntry, tracks: Iterable[str | None], entries: Mapping[str, DesignEntry]
+) -> None:
+    """A junction takes only designs of its family's mode (T-206): raises `junction.mode_mismatch` naming the
+    first track of another mode. A track that is not a design of the variant is left to the track checks."""
+    for track in tracks:
+        entry = entries.get(track) if track is not None else None
+        if entry is None or entry.design.mode == family.family.mode:
+            continue
+        values = (track, entry.design.mode.value, family.family.name, family.family.mode.value)
+        raise JunctionInfeasible("junction.mode_mismatch", values)
 
 
 def solve_record(project: ProjectState, junction_id: str, record: JunctionRecord) -> Solved:
@@ -383,7 +483,7 @@ def _check_station_on_leg(
 def _check_on_legs(
     project: ProjectState, entries: Mapping[str, DesignEntry], solved: Solved, junction_id: str | None
 ) -> None:
-    for track, lo, hi in solved.solution.extent:
+    for track, lo, hi in design_extent(solved):
         entry = entries.get(track)
         if entry is None or entry.generated is None or entry.generated.junction == junction_id:
             continue

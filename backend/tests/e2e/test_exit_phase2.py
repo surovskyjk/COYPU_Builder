@@ -456,13 +456,9 @@ async def _design_of_import(wire: Wire, alignment_id: str) -> str:
 
 
 @pytest.mark.slow
-@pytest.mark.xfail(
-    strict=True,
-    reason="the variant comparison carries no span of the changed design (CompareObjectDTO has no span): "
-    "a contract gap, reported for a later task",
-)
 async def test_p2_5_the_comparison_gives_the_span_of_the_change(phase2: Phase2):
-    """P2-5, the span: the comparison names the span that changed, not only the design."""
+    """P2-5, the span: the comparison names the span that changed, not only the design. The span is the moved
+    PI's stretch in each variant, and it is the span the edit itself reported."""
     await _double_track(phase2)
     wire = phase2.wire
     assert wire is not None
@@ -472,10 +468,18 @@ async def test_p2_5_the_comparison_gives_the_span_of_the_change(phase2: Phase2):
     try:
         design_b = await _design_of_import(wire, phase2.alignment_id)
         pre_edit = await get_design(wire, design_b)
-        await commit_edit(wire, "P2-5 span", design_b, move_pi_edit(pre_edit, PI_INDEX, east_m=5.0))
+        edited = await commit_edit(wire, "P2-5 span", design_b, move_pi_edit(pre_edit, PI_INDEX, east_m=5.0))
         compared = await wire.ok("variant.compare", {"a": first, "b": second})
         changed = next(obj for obj in compared["objects"] if obj["b_id"] == design_b)
-        assert "span" in changed
+        span = changed["span"]
+        assert span is not None and span["alignment_id"] == design_b
+        assert span["before_start"] < span["before_end"]
+        edit_span = edited["spans"][0]
+        for key in ("before_start", "before_end", "after_start", "after_end", "delta"):
+            assert span[key] == pytest.approx(edit_span[key], abs=1e-6), key
+        assert span["after_end"] - span["after_start"] == pytest.approx(
+            span["before_end"] - span["before_start"] + span["delta"], abs=1e-6
+        )
     finally:
         await wire.ok("variant.activate", {"id": first})
 

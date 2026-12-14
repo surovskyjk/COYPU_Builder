@@ -13,6 +13,7 @@ naming a PI or VPI index and a sentence.
 from __future__ import annotations
 
 import math
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Final, Literal
 
@@ -869,3 +870,134 @@ def apply_cant(
     lo = max(min(stations), old.alignment.station_start)
     hi = min(max(stations), old.alignment.station_end)
     return EditResult(trial, EditSpan(design.id, (lo, hi), (lo, hi), 0.0), evaluation)
+
+
+def _equal_items(a: object, b: object) -> bool:
+    return a == b
+
+
+def _diff_range(
+    old: Sequence[object],
+    new: Sequence[object],
+    same_suffix: Callable[[object, object], bool] = _equal_items,
+) -> tuple[range, range]:
+    """The items that differ between two lists, from the first difference to the last, in each (the element
+    lists of ADR 0015 §6): the common prefix holds items equal by value, and the common suffix holds items
+    that `same_suffix` accepts (equal by value by default)."""
+    mo, mn = len(old), len(new)
+    common = min(mo, mn)
+    p = 0
+    while p < common and old[p] == new[p]:
+        p += 1
+    q = 0
+    while q < common - p and same_suffix(old[mo - 1 - q], new[mn - 1 - q]):
+        q += 1
+    return range(p, mo - q), range(p, mn - q)
+
+
+def _same_vpi_shifted(a: VPI, b: VPI, delta: float) -> bool:
+    """Whether a VPI beyond a span is the same after it: its station moved by the span's change in length, and
+    its height, radius and kind did not change (apply_vertical keeps those anchors, ADR 0015 §6)."""
+    return (
+        abs((b.station - a.station) - delta) <= 1e-6
+        and a.height == b.height
+        and a.radius == b.radius
+        and a.kind == b.kind
+    )
+
+
+def _window_points(ev: Evaluation, other: Evaluation) -> list[tuple[float, float]]:
+    """The cant windows of `ev` that `other` does not hold, as station ranges."""
+    held = {w[1:] for w in other.cant_windows}
+    return [(w[2], w[5]) for w in ev.cant_windows if w[1:] not in held]
+
+
+def _vpi_span(ev: Evaluation, changed: range) -> tuple[float, float]:
+    """The profile span of a changed VPI range in `ev`: from the curve start of the VPI before it to the curve
+    end of the VPI after it (apply_vertical's rule), and the ends rule when the range reaches the first or the
+    last VPI."""
+    vpis = ev.design.vpis
+    stations = [v.station for v in vpis]
+    halves = ev.alignment.vertical.curve_half_lengths()
+    n = len(stations)
+    left = max(changed.start - 1, 0)
+    right = min(changed.stop, n - 1)
+    lo = stations[left] - float(halves[left])
+    hi = stations[right] + float(halves[right])
+    inside = [stations[i] for i in changed]
+    if inside:
+        lo, hi = min(lo, *inside), max(hi, *inside)
+    first = (stations[0], stations[0]) if changed.start <= 1 else None
+    last = (stations[-1], stations[-1]) if changed.stop >= n - 1 else None
+    s0, s1 = ev.alignment.station_start, ev.alignment.station_end
+    return _extend_to_ends(lo, hi, first, last, s0, s1)
+
+
+def _side_span(
+    ev: Evaluation,
+    other: Evaluation,
+    points: list[tuple[float, float]],
+    turned: bool,
+    changed_vpis: range,
+    delta: float,
+) -> tuple[float, float] | None:
+    """One side of a variant span: the horizontal extent of its changed points, widened to the profile it
+    touches (`_profile_extent`, index-paired with `other` when both hold the same number of VPIs), and joined
+    to the profile span of its changed VPIs."""
+    s0, s1 = ev.alignment.station_start, ev.alignment.station_end
+    lo_hi: tuple[float, float] | None = None
+    if points:
+        a = min(x for x, _ in points)
+        b = max(y for _, y in points)
+        if turned:
+            a = min(a, s0)
+        lo, hi = a, b
+        stations = [v.station for v in ev.design.vpis]
+        same_count = len(ev.design.vpis) == len(other.design.vpis)
+        inside = any(a < s <= b for s in stations)
+        if same_count and (inside or delta != 0.0):
+            lo, hi = _profile_extent(
+                stations,
+                ev.alignment.vertical.curve_half_lengths(),
+                other.alignment.vertical.curve_half_lengths(),
+                a,
+                b,
+                s0,
+                s1,
+            )
+        lo_hi = (lo, hi)
+    if changed_vpis and ev.design.vpis:
+        vlo, vhi = _vpi_span(ev, changed_vpis)
+        lo_hi = (vlo, vhi) if lo_hi is None else (min(lo_hi[0], vlo), max(lo_hi[1], vhi))
+    if lo_hi is None:
+        return None
+    return max(lo_hi[0], s0), min(lo_hi[1], s1)
+
+
+def variant_span(old: Evaluation, new: Evaluation) -> EditSpan | None:
+    """The span where two evaluated designs of one alignment differ, for two designs that share no edit
+    history (T-206, ADR 0015 §6). It is the span rule of an edit, `apply_horizontal` and `apply_vertical`,
+    applied to the two designs' element lists: the units and cant windows that differ, the VPIs that differ,
+    and the profile they touch. `before` is the span in `old` and `after` the span in `new`; `delta` is the
+    change in length. None when the two designs have the same geometry, profile and cant."""
+    old_h, new_h = old.horizontal, new.horizontal
+    assert old_h.horizontal is not None and new_h.horizontal is not None
+    delta = float(new_h.horizontal.length - old_h.horizontal.length)
+    range_old, range_new = _changed_ranges(old_h, new_h)
+    old_points = [_unit_range(old_h, k) for k in range_old] + _window_points(old, new)
+    new_points = [_unit_range(new_h, k) for k in range_new] + _window_points(new, old)
+    changed_old, changed_new = _diff_range(
+        old.design.vpis, new.design.vpis, lambda a, b: _same_vpi_shifted(a, b, delta)
+    )
+    if not old_points and not new_points and not changed_old and not changed_new and delta == 0.0:
+        return None
+    at_pi = next(
+        (k for k, (a, b) in enumerate(zip(old.design.pis, new.design.pis, strict=False)) if a != b),
+        min(len(old.design.pis), len(new.design.pis)),
+    )
+    turned = _first_straight_turned(old_h, new_h, at_pi, len(old.design.pis) != len(new.design.pis))
+    before = _side_span(old, new, old_points, turned, changed_old, delta)
+    after = _side_span(new, old, new_points, turned, changed_new, delta)
+    if before is None or after is None:
+        return None
+    return EditSpan(new.design.id, before, after, delta)

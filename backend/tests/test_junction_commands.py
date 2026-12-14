@@ -29,6 +29,7 @@ from coypu_server.app import serve
 from coypu_server.session import Session
 from fixtures.synthetic.junctions import (
     HEAVY_CROSSING_DEG,
+    SPACING_M,
     STRAIGHT_STATION,
     TRAM_CROSSING_DEG,
     crossing_design,
@@ -60,7 +61,7 @@ async def _families(session: Session) -> list[dict]:
     return list((await ok(session, "junction.families"))["families"])
 
 
-def _placement_of(family: dict, design: str, parallel: str, crossings: dict[str, str], end: float) -> dict:
+def _placement_of(family: dict, design: str, parallel: str, crossing: str, end: float) -> dict:
     kind = family["kind"]
     if kind == "turnout":
         return {"main": design, "station": STRAIGHT_STATION, "hand": "left"}
@@ -68,21 +69,52 @@ def _placement_of(family: dict, design: str, parallel: str, crossings: dict[str,
         return {"main": design, "station": end}
     if kind in ("crossover", "scissors"):
         return {"main": design, "station": STRAIGHT_STATION, "hand": "left", "second": parallel}
-    second = crossings["tram" if family["name"].startswith("tram") else "heavy"]
-    return {"main": design, "station": STRAIGHT_STATION, "second": second}
+    return {"main": design, "station": STRAIGHT_STATION, "second": crossing}
+
+
+async def _tram_tracks(session: Session, design: str) -> tuple[str, str]:
+    """A tram twin of the design (the same plan, in mode light_rail_tram) and its parallel track: a tram
+    junction takes only designs of the tram mode (T-206)."""
+    source = await ok(session, "design.get", {"design_id": design})
+    twin = await ok(
+        session,
+        "design.create",
+        {"name": "Tram twin", "mode": "light_rail_tram", "pis": source["pis"], "vpis": source["vpis"]},
+    )
+    parallel = await ok(
+        session,
+        "design.add_parallel",
+        {
+            "reference_id": twin["design_id"],
+            "side": 1,
+            "rule": {"d": SPACING_M},
+            "name": "Tram twin parallel",
+        },
+    )
+    return twin["design_id"], parallel["design_id"]
 
 
 async def test_every_builtin_family_places_on_kralupy(tmp_path):
     path = tmp_path / "kralupy.coypub"
     session, design, parallel = await kralupy_tracks(path)
-    crossings = {
-        "heavy": await crossing_design(session, design, STRAIGHT_STATION, HEAVY_CROSSING_DEG),
-        "tram": await crossing_design(session, design, STRAIGHT_STATION, TRAM_CROSSING_DEG),
-    }
-    end = station_end(session, design)
+    heavy = (
+        design,
+        parallel,
+        await crossing_design(session, design, STRAIGHT_STATION, HEAVY_CROSSING_DEG),
+        station_end(session, design),
+    )
+    tram_design, tram_parallel = await _tram_tracks(session, design)
+    tram = (
+        tram_design,
+        tram_parallel,
+        await crossing_design(
+            session, tram_design, STRAIGHT_STATION, TRAM_CROSSING_DEG, mode="light_rail_tram"
+        ),
+        station_end(session, tram_design),
+    )
     before = await save_dump(session, path)
     families = await _families(session)
-    assert len(families) == 13
+    assert len(families) == 14
     kinds = {family["kind"] for family in families}
     assert kinds == {
         "turnout",
@@ -95,7 +127,9 @@ async def test_every_builtin_family_places_on_kralupy(tmp_path):
     }
     for family in families:
         cursor = (await ok(session, "history.list"))["cursor"]
-        placement = _placement_of(family, design, parallel, crossings, end)
+        is_tram = family["name"].startswith("tram")
+        mode = "light_rail_tram" if is_tram else "heavy_rail"
+        placement = _placement_of(family, *(tram if is_tram else heavy))
         placed = await ok(session, "junction.place", {"family": family["name"], "placement": placement})
         assert placed["status"] == "ok", family["name"]
         assert placed["node_ids"], family["name"]
@@ -106,9 +140,9 @@ async def test_every_builtin_family_places_on_kralupy(tmp_path):
         history = await ok(session, "history.list")
         assert history["cursor"] == cursor + 1
         assert history["entries"][-1]["label"].startswith("Place junction")
-        validation = await ok(session, "topology.validate", {"mode": "heavy_rail"})
+        validation = await ok(session, "topology.validate", {"mode": mode})
         assert validation["warning_refs"] == (), (family["name"], validation["warning_refs"])
-        network = await ok(session, "network.get", {"mode": "heavy_rail"})
+        network = await ok(session, "network.get", {"mode": mode})
         node_ids = {node["id"] for node in network["nodes"]}
         assert set(placed["node_ids"]) <= node_ids, family["name"]
         after = await save_dump(session, path)
@@ -553,12 +587,12 @@ async def test_a_turnout_on_a_leg_is_placed_beyond_its_junction_and_refused_insi
     error = await refused(
         session,
         "junction.place",
-        {"family": "tram_turnout_r25_1in4_metre", "placement": {"main": leg_id, "station": end - 5.0}},
+        {"family": "heavy_rail_turnout_r300_1in9", "placement": {"main": leg_id, "station": end - 5.0}},
     )
     assert error.key == "junction.inside_junction"
     assert error.message_args["junction"] == placed["junction_id"]
     assert await save_dump(session, path) == before
-    beyond = await place(session, "tram_turnout_r25_1in4_metre", leg_id, end + 5.0)
+    beyond = await place(session, "heavy_rail_turnout_r300_1in9", leg_id, end + 5.0)
     assert beyond["status"] == "ok"
     assert (await ok(session, "topology.validate", {"mode": "heavy_rail"}))["warnings"] == ()
 
