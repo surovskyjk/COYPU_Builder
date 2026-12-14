@@ -300,4 +300,3 @@ func test_the_row_follows_the_shared_cursor_and_the_pointer_reads_station_speed_
 	band.pointer_at(Vector2(NAN, NAN))
 	await _drawn(panel)
 	assert_str(band.readout()).is_empty()
-

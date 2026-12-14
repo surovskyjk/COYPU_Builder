@@ -29,6 +29,7 @@ const CORNER_COLOUR := Color(1.0, 0.85, 0.3)
 
 var _main: Node
 var _world: SubViewport
+var _layers_defined := false
 var _shell: UiShell
 var _request := Callable()
 var _meshes := ObjectMeshes.new()
@@ -70,7 +71,8 @@ func _notification(what: int) -> void:
 	# The Objects group and its kinds leave the Layers panel with the editor that defined them.
 	if what != NOTIFICATION_PREDELETE:
 		return
-	if _world != null:
+	# Not `_world != null`: a world freed before the editor compares equal to null, and the group would stay behind.
+	if _layers_defined:
 		for layer: Dictionary in Session.layers().layers():
 			var layer_id := String(layer["layer_id"])
 			if layer_id == LAYER_ID or layer_id.begins_with(ObjectLayer.KIND_LAYER_PREFIX):
@@ -89,6 +91,7 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	add_child(_thumbnails)
 	_meshes.set_request(_request)
 	Session.layers().define(LAYER_ID, "Objects")
+	_layers_defined = true
 	_layer.setup(_request, _meshes, Callable(self, "kind_of"), Session.layers())
 	_world.add_child(_layer)
 	_ghost.set_meshes(_meshes)

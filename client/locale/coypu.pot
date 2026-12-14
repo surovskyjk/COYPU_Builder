@@ -910,7 +910,7 @@ msgstr ""
 msgid "Array along a track"
 msgstr ""
 
-#: client/addons/coypu_library/library_editor.gd:683
+#: client/addons/coypu_library/library_editor.gd:686
 msgid "Array of %s"
 msgstr ""
 
@@ -1350,7 +1350,7 @@ msgstr ""
 msgid "Choose a template that loads."
 msgstr ""
 
-#: client/addons/coypu_library/library_editor.gd:370
+#: client/addons/coypu_library/library_editor.gd:373
 msgid "Choose an item in the library first."
 msgstr ""
 
@@ -2446,7 +2446,7 @@ msgstr ""
 msgid "Heavy rail"
 msgstr ""
 
-#: client/addons/coypu_alignment/design_inspector_section.gd:239 client/addons/coypu_library/library_editor.gd:827 client/addons/coypu_library/model_import_dialog.gd:487 client/addons/coypu_measure/measure_panel.gd:99 client/addons/coypu_shell/ui/top_bar/ribbon.gd:302 client/addons/coypu_shell/ui/top_bar/ribbon.gd:303
+#: client/addons/coypu_alignment/design_inspector_section.gd:239 client/addons/coypu_library/library_editor.gd:830 client/addons/coypu_library/model_import_dialog.gd:487 client/addons/coypu_measure/measure_panel.gd:99 client/addons/coypu_shell/ui/top_bar/ribbon.gd:302 client/addons/coypu_shell/ui/top_bar/ribbon.gd:303
 msgid "Height"
 msgstr ""
 
@@ -2856,7 +2856,7 @@ msgstr ""
 msgid "Level crossing"
 msgstr ""
 
-#: client/addons/coypu_library/library_editor.gd:136 client/addons/coypu_shell/ui/top_bar/ribbon.gd:272 client/addons/coypu_shell/ui/top_bar/ribbon.gd:273
+#: client/addons/coypu_library/library_editor.gd:139 client/addons/coypu_shell/ui/top_bar/ribbon.gd:272 client/addons/coypu_shell/ui/top_bar/ribbon.gd:273
 msgid "Library"
 msgstr ""
 
@@ -3448,7 +3448,7 @@ msgstr ""
 msgid "Nothing was sent to the backend, so the project is unchanged."
 msgstr ""
 
-#: client/addons/coypu_library/library_editor.gd:833
+#: client/addons/coypu_library/library_editor.gd:836
 msgid "Now: %s"
 msgstr ""
 
@@ -3732,7 +3732,7 @@ msgstr ""
 msgid "Place"
 msgstr ""
 
-#: client/addons/coypu_library/library_editor.gd:681
+#: client/addons/coypu_library/library_editor.gd:684
 msgid "Place %s"
 msgstr ""
 
@@ -4304,7 +4304,7 @@ msgstr ""
 msgid "Scatter"
 msgstr ""
 
-#: client/addons/coypu_library/library_editor.gd:685
+#: client/addons/coypu_library/library_editor.gd:688
 msgid "Scatter %s"
 msgstr ""
 
@@ -5248,7 +5248,7 @@ msgstr ""
 msgid "The height a snapped point takes: the pointer's, the top of rail (cant included), the formation or the ground."
 msgstr ""
 
-#: client/addons/coypu_library/library_editor.gd:832 client/addons/coypu_shell/ui/top_bar/ribbon.gd:304
+#: client/addons/coypu_library/library_editor.gd:835 client/addons/coypu_shell/ui/top_bar/ribbon.gd:304
 msgid "The height an object is placed at: the item's own, the top of rail, the formation, the ground, or the pointer's. H changes it."
 msgstr ""
 
@@ -6096,7 +6096,7 @@ msgstr ""
 msgid "Type a number."
 msgstr ""
 
-#: client/addons/coypu_library/library_editor.gd:664 client/addons/coypu_library/object_inspector_section.gd:108
+#: client/addons/coypu_library/library_editor.gd:667 client/addons/coypu_library/object_inspector_section.gd:108
 msgid "Type a spacing in metres, such as 60, or a table, such as 0: 45; 2000: 60."
 msgstr ""
 

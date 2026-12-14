@@ -262,3 +262,25 @@ func test_a_model_material_takes_the_colour_the_backend_sends() -> void:
 	var glass := mesh.surface_get_material(2) as StandardMaterial3D
 	assert_object(glass.albedo_color).is_equal(Color(0.2, 0.4, 0.6, 0.5))
 	assert_int(glass.transparency).is_equal(BaseMaterial3D.TRANSPARENCY_ALPHA)
+
+
+## The Objects group leaves the Layers panel with the editor that defined it, even when the editor's world was freed first (batch 7
+## CI: a later suite still found the group defined).
+func test_the_objects_group_leaves_with_the_editor_even_after_its_world() -> void:
+	var world := SubViewport.new()
+	add_child(world)
+	var editor := LibraryEditor.new()
+	add_child(editor)
+	editor.setup(null, world, null)
+	assert_bool(_objects_layer_defined()).is_true()
+	world.free()
+	editor.free()
+	assert_bool(_objects_layer_defined()).append_failure_message("the Objects group stayed in Session.layers()").is_false()
+
+
+func _objects_layer_defined() -> bool:
+	for layer: Dictionary in Session.layers().layers():
+		var layer_id := String(layer["layer_id"])
+		if layer_id == LibraryEditor.LAYER_ID or layer_id.begins_with(ObjectLayer.KIND_LAYER_PREFIX):
+			return true
+	return false
