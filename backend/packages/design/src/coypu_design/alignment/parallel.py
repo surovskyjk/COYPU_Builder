@@ -49,6 +49,7 @@ from coypu_design.alignment.alignment_design import (
     Issue,
     TransitionSpec,
     _build_horizontal,
+    _cant_windows,
     _extend_to_ends,
     _finish,
     _first_straight,
@@ -256,26 +257,36 @@ def solve_length(kind: str, radius: float, target: float, guess: float, cap: flo
     return best
 
 
+def _normal(points: np.ndarray, i: int) -> np.ndarray:
+    """The left normal of the straight from PI `i` to PI `i + 1`."""
+    u = pi_solver.unit(points[i + 1] - points[i])[0]
+    return np.array([-u[1], u[0]])
+
+
+def _offset_at(points: np.ndarray, k: int, d: float, side: int) -> tuple[np.ndarray, str | None]:
+    """The offset point of PI `k` and, when its straights fold back on themselves, the sentence that says so
+    (the point is then PI `k`'s own). It reads only PIs k − 1 to k + 1."""
+    m = len(points)
+    if k == 0:
+        return points[0] + side * d * _normal(points, 0), None
+    if k == m - 1:
+        return points[m - 1] + side * d * _normal(points, m - 2), None
+    half = _normal(points, k - 1) + _normal(points, k)
+    norm = float(np.hypot(half[0], half[1]))
+    cos_half = norm / 2.0
+    if cos_half <= 1e-12:
+        return points[k].copy(), f"the straights at PI {k} fold back on themselves, so they have no offset PI"
+    return points[k] + (side * d / cos_half) * (half / norm), None
+
+
 def _offset_polygon(points: np.ndarray, d: float, side: int) -> tuple[np.ndarray, list[str | None]]:
     """The derived PIs: the ends moved by s·d along their straight's normal, and each inner PI along its angle
     bisector by d / cos(D/2), the intersection of the two offset straights. A sentence for a PI whose
     straights fold back on themselves."""
-    m = len(points)
-    units = [pi_solver.unit(points[i + 1] - points[i])[0] for i in range(m - 1)]
-    normals = [np.array([-u[1], u[0]]) for u in units]
     out = np.empty_like(points)
-    problems: list[str | None] = [None] * m
-    out[0] = points[0] + side * d * normals[0]
-    out[m - 1] = points[m - 1] + side * d * normals[m - 2]
-    for k in range(1, m - 1):
-        half = normals[k - 1] + normals[k]
-        norm = float(np.hypot(half[0], half[1]))
-        cos_half = norm / 2.0
-        if cos_half <= 1e-12:
-            problems[k] = f"the straights at PI {k} fold back on themselves, so they have no offset PI"
-            out[k] = points[k]
-            continue
-        out[k] = points[k] + (side * d / cos_half) * (half / norm)
+    problems: list[str | None] = [None] * len(points)
+    for k in range(len(points)):
+        out[k], problems[k] = _offset_at(points, k, d, side)
     return out, problems
 
 
@@ -350,6 +361,28 @@ def _curve(
     return replace(pi, radius=new_radius, entry=specs[0], exit=specs[1]), []
 
 
+def _derived_pi(
+    reference: AlignmentDesign,
+    points: np.ndarray,
+    k: int,
+    offset: np.ndarray,
+    problem: str | None,
+    rule: SpacingRule,
+    side: int,
+) -> tuple[PI, list[Issue]]:
+    """The derived PI `k` from its offset point and the reference's PIs: moved to `offset`, and given its
+    concentric curve when it has one and its straights do not fold back. Returns the PI and the issues of
+    its curve."""
+    pi = reference.pis[k]
+    moved = replace(pi, e=float(offset[0]), n=float(offset[1]))
+    if 0 < k < len(points) - 1 and pi.radius is not None and problem is None:
+        u_in, _ = pi_solver.unit(points[k] - points[k - 1])
+        u_out, _ = pi_solver.unit(points[k + 1] - points[k])
+        curve, found = _curve(k, moved, pi_solver.deflection(u_in, u_out), rule, side)
+        return (moved if curve is None else curve), found
+    return moved, []
+
+
 def _derived_pis(
     reference: AlignmentDesign, rule: SpacingRule, side: int
 ) -> tuple[tuple[PI, ...], list[Issue]]:
@@ -357,17 +390,10 @@ def _derived_pis(
     offset, problems = _offset_polygon(points, rule.d, side)
     issues = [Issue("PI", k, text) for k, text in enumerate(problems) if text is not None]
     pis: list[PI] = []
-    m = len(points)
-    for k, pi in enumerate(reference.pis):
-        moved = replace(pi, e=float(offset[k][0]), n=float(offset[k][1]))
-        if 0 < k < m - 1 and pi.radius is not None and problems[k] is None:
-            u_in, _ = pi_solver.unit(points[k] - points[k - 1])
-            u_out, _ = pi_solver.unit(points[k + 1] - points[k])
-            curve, found = _curve(k, moved, pi_solver.deflection(u_in, u_out), rule, side)
-            issues.extend(found)
-            pis.append(moved if curve is None else curve)
-        else:
-            pis.append(moved)
+    for k in range(len(points)):
+        pi, found = _derived_pi(reference, points, k, offset[k], problems[k], rule, side)
+        issues.extend(found)
+        pis.append(pi)
     return tuple(pis), issues
 
 
@@ -455,6 +481,22 @@ def _curve_radius(
     return length / change
 
 
+def _curved(count: int, halves) -> list[int]:
+    """The indices of the inner VPIs whose vertical curve has a length (their ends are projected too)."""
+    return [i for i in range(1, count - 1) if len(halves) == count and halves[i] > 0.0]
+
+
+def _profile_stations(
+    vpis: tuple[VPI, ...], breaks: tuple[ChainageBreak, ...], halves, curved: list[int]
+) -> list[float]:
+    """The stations `_projected_profile` maps: each VPI, each chainage break, then the begin of each curved
+    VPI and the end of each."""
+    stations = [v.station for v in vpis] + [c.station for c in breaks]
+    stations += [vpis[i].station - halves[i] for i in curved]
+    stations += [vpis[i].station + halves[i] for i in curved]
+    return stations
+
+
 def _projected_profile(
     reference: AlignmentDesign, ref_alignment: Alignment, target: HorizontalAlignment
 ) -> tuple[tuple[VPI, ...], tuple[ChainageBreak, ...]]:
@@ -464,10 +506,8 @@ def _projected_profile(
     assert ref_h is not None
     n = len(reference.vpis)
     halves = ref_alignment.vertical.curve_half_lengths()
-    curved = [i for i in range(1, n - 1) if len(halves) == n and halves[i] > 0.0]
-    stations = [v.station for v in reference.vpis] + [c.station for c in reference.chainage_breaks]
-    stations += [reference.vpis[i].station - halves[i] for i in curved]
-    stations += [reference.vpis[i].station + halves[i] for i in curved]
+    curved = _curved(n, halves)
+    stations = _profile_stations(reference.vpis, reference.chainage_breaks, halves, curved)
     if not stations:
         return (), ()
     inside = np.clip(np.array(stations), ref_h.stations[0], ref_h.station_end)
@@ -479,6 +519,79 @@ def _projected_profile(
         begin, end = mapped[m + j], mapped[m + len(curved) + j]
         vpis[i] = replace(vpis[i], radius=_curve_radius(vpis, i, begin, end, reference.vpis[i].radius))
     breaks = tuple(replace(c, station=mapped[n + i]) for i, c in enumerate(reference.chainage_breaks))
+    return tuple(vpis), breaks
+
+
+def _span_profile(
+    old: Evaluation,
+    old_reference: Evaluation,
+    new_reference: Evaluation,
+    target: HorizontalAlignment,
+    changed: tuple[float, float] | None,
+    delta: float,
+) -> tuple[tuple[VPI, ...], tuple[ChainageBreak, ...]] | None:
+    """`_projected_profile` for a derived track rebuilt from the span its reference edit changed (ADR 0015
+    §6).
+
+    A station is projected only where its point moved: where the reference's point at its station differs
+    from the old reference's at the old station, or where the derived track's old station of it lies in
+    `changed`, the old stations the derived track changed over. Every other station is its old derived
+    station, shifted by `delta` beyond the change (the derived geometry there is unchanged). None when the
+    reference's profile has a different shape from the old one's, so the caller projects them all."""
+    ref_new, ref_old = new_reference.alignment.horizontal, old_reference.alignment.horizontal
+    assert ref_new is not None and ref_old is not None
+    n, nb = len(new_reference.design.vpis), len(new_reference.design.chainage_breaks)
+    if (
+        len(old_reference.design.vpis) != n
+        or len(old_reference.design.chainage_breaks) != nb
+        or len(old.design.vpis) != n
+        or len(old.design.chainage_breaks) != nb
+    ):
+        return None
+    halves_new = new_reference.alignment.vertical.curve_half_lengths()
+    halves_old = old_reference.alignment.vertical.curve_half_lengths()
+    curved = _curved(n, halves_new)
+    if _curved(n, halves_old) != curved:
+        return None
+    new_stations = _profile_stations(
+        new_reference.design.vpis, new_reference.design.chainage_breaks, halves_new, curved
+    )
+    if not new_stations:
+        return (), ()
+    old_ref_stations = _profile_stations(
+        old_reference.design.vpis, old_reference.design.chainage_breaks, halves_old, curved
+    )
+    old_feet = np.array(
+        _profile_stations(
+            old.design.vpis, old.design.chainage_breaks, old.alignment.vertical.curve_half_lengths(), curved
+        )
+    )
+    new_clipped = np.clip(np.array(new_stations), ref_new.stations[0], ref_new.station_end)
+    old_clipped = np.clip(np.array(old_ref_stations), ref_old.stations[0], ref_old.station_end)
+    moved = np.hypot(*(ref_new.point(new_clipped) - ref_old.point(old_clipped)).T) > GEOMETRY_TOL_M
+    if changed is None:
+        in_changed = np.zeros(len(old_feet), dtype=bool)
+        mapped = old_feet
+    else:
+        a, b = changed
+        in_changed = (old_feet >= a) & (old_feet <= b)
+        mapped = old_feet + np.where(old_feet > b, delta, 0.0)
+    stations = [float(s) for s in mapped]
+    to_project = np.flatnonzero(in_changed | moved)
+    if to_project.size:
+        projected, _ = project_stations(target, ref_new.point(new_clipped[to_project]))
+        for j, p in zip(to_project, projected, strict=True):
+            stations[j] = _mapped_station(new_stations[j], ref_new, target, float(p))
+    m = n + nb
+    vpis = [replace(v, station=stations[i]) for i, v in enumerate(new_reference.design.vpis)]
+    for j, i in enumerate(curved):
+        begin, end = stations[m + j], stations[m + len(curved) + j]
+        vpis[i] = replace(
+            vpis[i], radius=_curve_radius(vpis, i, begin, end, new_reference.design.vpis[i].radius)
+        )
+    breaks = tuple(
+        replace(c, station=stations[n + i]) for i, c in enumerate(new_reference.design.chainage_breaks)
+    )
     return tuple(vpis), breaks
 
 
@@ -529,6 +642,99 @@ def derive_parallel(reference: AlignmentDesign, rule: SpacingRule, side: int) ->
     return result if isinstance(result, Infeasible) else result.design
 
 
+def _common_ends(old: tuple[PI, ...], new: tuple[PI, ...]) -> tuple[int, int]:
+    """The lengths of the PI lists' common prefix and common suffix (the suffix never overlaps the prefix)."""
+    common = min(len(old), len(new))
+    p = 0
+    while p < common and old[p] == new[p]:
+        p += 1
+    q = 0
+    while q < common - p and old[-1 - q] == new[-1 - q]:
+        q += 1
+    return p, q
+
+
+def _dirty_range(p: int, q: int, m_old: int, m_new: int) -> range:
+    """The new PI indices whose derived PI may differ: those whose offset reads a reference PI that changed
+    (PI k reads k − 1 to k + 1), that is from the first changed PI's neighbour to the last changed PI's
+    neighbour."""
+    if m_old == m_new and p == m_new:
+        return range(0)
+    return range(max(p - 1, 0), min(m_new - q, m_new - 1) + 1)
+
+
+def derive_span_local(
+    old: Evaluation,
+    old_reference: Evaluation,
+    new_reference: Evaluation,
+    rule: SpacingRule,
+    side: int,
+    *,
+    design_id: str | None = None,
+    name: str | None = None,
+) -> Evaluation | Infeasible:
+    """`derive_parallel_full` of `new_reference` with the derived track `old` (derived from `old_reference`)
+    as the starting point: only the derived PIs the reference edit could move are derived again, the
+    horizontal is built from the units `old` had, and the profile is projected only where it moved
+    (`_span_profile`). The result is the same derived track within rounding (ADR 0015 §6, T-205). Its own
+    changed span is the one `regenerate` reads."""
+    check_side(side)
+    if rule.overrides:
+        return Infeasible([Issue("PI", 0, OVERRIDES_SENTENCE)])
+    reference = new_reference.design
+    old_pis, new_pis = old_reference.design.pis, reference.pis
+    m_old, m_new = len(old_pis), len(new_pis)
+    p, q = _common_ends(old_pis, new_pis)
+    dirty = _dirty_range(p, q, m_old, m_new)
+    lo, hi = (dirty[0], dirty[-1]) if len(dirty) else (m_new, m_new - 1)
+    shift = m_old - m_new
+    points = np.array([[pi.e, pi.n] for pi in new_pis], dtype=np.float64)
+    pis: list[PI] = []
+    issues: list[Issue] = []
+    for k in range(m_new):
+        if lo <= k <= hi:
+            offset, problem = _offset_at(points, k, rule.d, side)
+            pi, found = _derived_pi(reference, points, k, offset, problem, rule, side)
+            issues.extend(found)
+            pis.append(pi)
+        else:
+            pis.append(old.design.pis[k if k < lo else k + shift])
+    if issues:
+        return Infeasible(_prefixed(issues, rule, side))
+    trial = replace(
+        reference,
+        id=reference.id if design_id is None else design_id,
+        name=reference.name if name is None else name,
+        pis=tuple(pis),
+        cant=_derived_cant(reference, tuple(pis), rule),
+    )
+    same_count = m_old == m_new
+    horizontal = _build_horizontal(
+        trial, old.horizontal if same_count else None, list(dirty) if same_count else None
+    )
+    if horizontal.issues or horizontal.horizontal is None:
+        return Infeasible(_prefixed(horizontal.issues, rule, side))
+    windows, _ = _cant_windows(trial, horizontal)
+    changed = _changed_stations(
+        old.horizontal,
+        horizontal,
+        old.design.cant,
+        trial.cant,
+        old.cant_windows,
+        tuple(windows),
+        old.alignment.station_start,
+    )
+    delta = float(horizontal.horizontal.length - old.horizontal.horizontal.length) if changed else 0.0
+    profile = _span_profile(old, old_reference, new_reference, horizontal.horizontal, changed, delta)
+    if profile is None:
+        profile = _projected_profile(reference, new_reference.alignment, horizontal.horizontal)
+    vpis, breaks = profile
+    try:
+        return _finish(replace(trial, vpis=vpis, chainage_breaks=breaks), horizontal)
+    except Infeasible as exc:
+        return Infeasible(_prefixed(exc.items, rule, side))
+
+
 # --- regeneration ------------------------------------------------------------------------------------------
 
 
@@ -556,16 +762,22 @@ def _same_unit(x: _Unit, y: _Unit) -> bool:
     )
 
 
+def _shared_or_same_unit(x: _Unit, y: _Unit) -> bool:
+    """Whether two units are one object (an incremental build keeps the units it did not rebuild) or the same
+    within the tolerances of `_same_unit`."""
+    return x is y or _same_unit(x, y)
+
+
 def _changed_units(old_h: _Horizontal, new_h: _Horizontal) -> tuple[range, range]:
     """`alignment_design._changed_ranges` with `_same_unit` for equality: the unit indices that differ, from
     the first to the last, in the old and new derived tracks."""
     mo, mn = len(old_h.units), len(new_h.units)
     common = min(mo, mn)
     p = 1
-    while p < common and _same_unit(old_h.units[p], new_h.units[p]):
+    while p < common and _shared_or_same_unit(old_h.units[p], new_h.units[p]):
         p += 1
     q = 0
-    while q < common - p and _same_unit(old_h.units[mo - 1 - q], new_h.units[mn - 1 - q]):
+    while q < common - p and _shared_or_same_unit(old_h.units[mo - 1 - q], new_h.units[mn - 1 - q]):
         q += 1
     return range(p, mo - q), range(p, mn - q)
 
@@ -583,20 +795,41 @@ def _first_straight_turned(old_h: _Horizontal, new_h: _Horizontal) -> bool:
 def _horizontal_range(old: Evaluation, new: Evaluation) -> tuple[float, float] | None:
     """The old stations [a, b] over which the derived track's plan or cant changed, as `apply_horizontal`
     finds them but with `_same_unit` for equality; None when neither changed."""
-    old_h, new_h = old.horizontal, new.horizontal
+    return _changed_stations(
+        old.horizontal,
+        new.horizontal,
+        old.design.cant,
+        new.design.cant,
+        old.cant_windows,
+        new.cant_windows,
+        old.alignment.station_start,
+    )
+
+
+def _changed_stations(
+    old_h: _Horizontal,
+    new_h: _Horizontal,
+    old_cant: tuple[CurveCant, ...],
+    new_cant: tuple[CurveCant, ...],
+    old_windows: tuple,
+    new_windows: tuple,
+    old_start: float,
+) -> tuple[float, float] | None:
+    """`_horizontal_range` from the parts of the two evaluations it reads: the old stations [a, b] over which
+    the plan, the cant or a ramp shape changed; None when none did."""
     assert old_h.horizontal is not None
     range_old, range_new = _changed_units(old_h, new_h)
     old_points = [_unit_range(old_h, k) for k in range_old]
     new_points = [_unit_range(new_h, k) for k in range_new]
-    old_cant = {c.pi_index: c for c in old.design.cant}
-    new_cant = {c.pi_index: c for c in new.design.cant}
-    cant_pis = {k for k in set(old_cant) | set(new_cant) if old_cant.get(k) != new_cant.get(k)}
-    old_shapes = _ramp_shapes(old_h, old.design.cant)
-    new_shapes = _ramp_shapes(new_h, new.design.cant)
+    old_cant_by = {c.pi_index: c for c in old_cant}
+    new_cant_by = {c.pi_index: c for c in new_cant}
+    cant_pis = {k for k in set(old_cant_by) | set(new_cant_by) if old_cant_by.get(k) != new_cant_by.get(k)}
+    old_shapes = _ramp_shapes(old_h, old_cant)
+    new_shapes = _ramp_shapes(new_h, new_cant)
     shape_pis = {k for k in set(old_shapes) | set(new_shapes) if old_shapes.get(k) != new_shapes.get(k)}
     window_pis = cant_pis | set(range_old) | set(range_new) | shape_pis
-    old_points += [(w[2], w[5]) for w in old.cant_windows if w[0] in window_pis]
-    new_points += [(w[2], w[5]) for w in new.cant_windows if w[0] in window_pis]
+    old_points += [(w[2], w[5]) for w in old_windows if w[0] in window_pis]
+    new_points += [(w[2], w[5]) for w in new_windows if w[0] in window_pis]
     if not old_points and not new_points:
         return None
     if not old_points:
@@ -606,7 +839,7 @@ def _horizontal_range(old: Evaluation, new: Evaluation) -> tuple[float, float] |
     a = min(x for x, _ in old_points)
     b = max(y for _, y in old_points)
     if _first_straight_turned(old_h, new_h):
-        a = min(a, old.alignment.station_start)
+        a = min(a, old_start)
     return a, b
 
 
@@ -679,21 +912,32 @@ def _vertical_region(
 
 
 def regenerate(
-    old: Evaluation, new_reference: Evaluation, rule: SpacingRule, side: int
+    old: Evaluation,
+    new_reference: Evaluation,
+    rule: SpacingRule,
+    side: int,
+    *,
+    old_reference: Evaluation | None = None,
 ) -> EditResult | None | Infeasible:
     """The derived track `old` rebuilt after its reference changed to `new_reference`: the new design (with
-    `old`'s id and name), its own changed span and Δ (ADR 0015 §6), and its evaluation. Outside that span the
-    derived track keeps its plan within GEOMETRY_TOL_M and its VPIs and chainage breaks their exact stations,
-    shifted by Δ beyond it. None when the derived track does not change; `Infeasible` with the derived
-    track's sentences when it cannot be built."""
-    full = derive_parallel_full(
-        new_reference.design,
-        rule,
-        side,
-        reference_evaluation=new_reference,
-        design_id=old.design.id,
-        name=old.design.name,
-    )
+    `old`'s id and name), its own changed span and Δ (ADR 0015 §6), and its evaluation. Outside that span
+    the derived track keeps its plan within GEOMETRY_TOL_M and its VPIs and chainage breaks their exact
+    stations, shifted by Δ beyond it. None when the derived track does not change; `Infeasible` with the
+    derived track's sentences when it cannot be built. With `old_reference` (the reference before the
+    edit) the track is derived span-locally (`derive_span_local`); without it, from the whole reference."""
+    if old_reference is None:
+        full = derive_parallel_full(
+            new_reference.design,
+            rule,
+            side,
+            reference_evaluation=new_reference,
+            design_id=old.design.id,
+            name=old.design.name,
+        )
+    else:
+        full = derive_span_local(
+            old, old_reference, new_reference, rule, side, design_id=old.design.id, name=old.design.name
+        )
     if isinstance(full, Infeasible):
         return full
     if full.design == old.design:

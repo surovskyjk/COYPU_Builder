@@ -354,21 +354,45 @@ def contacts_of(built: Mapping[str, Built]) -> dict[str, frozenset[str]]:
     at_owner = np.concatenate(point_owner)
     origin = np.array(origins)
     owner = np.array(origin_owner)
-    grid: dict[tuple[int, int, int], list[int]] = {}
-    for j, cell in enumerate(np.floor(at / CONTACT_M).astype(np.int64).tolist()):
-        grid.setdefault(tuple(cell), []).append(j)
+    # Candidates are the attach points in the origin's cell or one of its 26 neighbours, found by sorting the
+    # points' cell keys: a key collision only adds a candidate, which the distance test then drops.
+    at_keys = _cell_keys(np.floor(at / CONTACT_M).astype(np.int64))
+    order = np.argsort(at_keys, kind="stable")
+    sorted_keys = at_keys[order]
+    origin_cells = np.floor(origin / CONTACT_M).astype(np.int64)
+    queries = np.concatenate([_cell_keys(origin_cells + offset) for offset in _OFFSETS]).reshape(
+        len(_OFFSETS), len(origin)
+    )
+    lo = np.searchsorted(sorted_keys, queries, side="left")
+    hi = np.searchsorted(sorted_keys, queries, side="right")
+    counts = (hi - lo).reshape(-1)
+    query_origin = np.tile(np.arange(len(origin)), len(_OFFSETS))
+    total = int(counts.sum())
+    if total == 0:
+        return {}
+    pair_origin = np.repeat(query_origin, counts)
+    starts = np.repeat(lo.reshape(-1), counts)
+    within = np.arange(total) - np.repeat(np.cumsum(counts) - counts, counts)
+    candidates = order[starts + within]
+    a = owner[pair_origin]
+    b = at_owner[candidates]
+    near = (a != b) & (np.linalg.norm(at[candidates] - origin[pair_origin], axis=1) <= CONTACT_M)
     found: dict[str, set[str]] = {}
-    for k, (x, y, z) in enumerate(np.floor(origin / CONTACT_M).astype(np.int64).tolist()):
-        for dx, dy, dz in _OFFSETS:
-            for j in grid.get((x + dx, y + dy, z + dz), ()):
-                a, b = int(owner[k]), int(at_owner[j])
-                if a != b and float(np.linalg.norm(at[j] - origin[k])) <= CONTACT_M:
-                    found.setdefault(ids[a], set()).add(ids[b])
-                    found.setdefault(ids[b], set()).add(ids[a])
+    for x, y in zip(a[near].tolist(), b[near].tolist(), strict=True):
+        found.setdefault(ids[x], set()).add(ids[y])
+        found.setdefault(ids[y], set()).add(ids[x])
     return {object_id: frozenset(items) for object_id, items in found.items()}
 
 
-_OFFSETS: Final = tuple((dx, dy, dz) for dx in (-1, 0, 1) for dy in (-1, 0, 1) for dz in (-1, 0, 1))
+_OFFSETS: Final = tuple(
+    np.array((dx, dy, dz), dtype=np.int64) for dx in (-1, 0, 1) for dy in (-1, 0, 1) for dz in (-1, 0, 1)
+)
+_KEY_FACTORS: Final = np.array([1, 1 << 21, 1 << 42], dtype=np.uint64)
+
+
+def _cell_keys(cells: np.ndarray) -> np.ndarray:
+    """One key per integer cell (n, 3): the three coordinates mixed into 64 bits, wrapping on overflow."""
+    return (cells.astype(np.uint64) * _KEY_FACTORS).sum(axis=-1, dtype=np.uint64).astype(np.int64)
 
 
 def alignments_of(view) -> dict[str, Alignment]:

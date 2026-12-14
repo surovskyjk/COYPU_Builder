@@ -201,10 +201,13 @@ def alignment_of(project: ProjectState, design_id: str) -> Alignment | None:
 def objects_of(project: ProjectState, variant_id: str | None = None) -> list[tuple[DesignRow, ObjectRecord]]:
     """The objects of a variant (the active one by default), by id."""
     variant = project.active_variant_id() if variant_id is None else variant_id
-    return [
-        (row, placement_rows.object_of(row.data))
-        for row_id, row in sorted(project.design.items())
+    rows = [
+        (row_id, row)
+        for row_id, row in project.design.items()
         if row.kind == placement_rows.OBJECT_KIND and row.variant_id == variant
+    ]
+    return [
+        (row, placement_rows.object_of(row.data)) for _row_id, row in sorted(rows, key=lambda item: item[0])
     ]
 
 

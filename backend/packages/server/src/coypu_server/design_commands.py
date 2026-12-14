@@ -768,8 +768,9 @@ def regenerated(project: ProjectState, reference: DesignEntry, evaluation: Evalu
                 continue
             seen.add(follower.row.id)
             old = evaluation_of(project.evaluations, follower.row.id, follower.design)
+            old_reference = evaluation_of(project.evaluations, ref_entry.row.id, ref_entry.design)
             rule, side = follower.derived.rule, follower.derived.side
-            result = parallel.regenerate(old, new_reference, rule, side)
+            result = parallel.regenerate(old, new_reference, rule, side, old_reference=old_reference)
             if isinstance(result, Infeasible):
                 raise _follow_refusal(follower, result)
             if result is None:
