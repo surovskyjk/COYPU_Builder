@@ -8,35 +8,41 @@ sides of every method below.
 
 from __future__ import annotations
 
-from enum import StrEnum
 from typing import Annotated, Any, Literal
 
 import msgspec
 
 from coypu_model.vegetation import MAX_TREES_PER_TILE, NEAR_BAND_M, TREE_SPACING_M
+from coypu_protocol.messages_variants import (  # noqa: F401 (the variant wire names, re-exported)
+    VARIANT_METHODS,
+    CompareObjectDTO,
+    LineageDiffDTO,
+    VariantActivateResult,
+    VariantChangedEvent,
+    VariantCompareParams,
+    VariantCompareResult,
+    VariantCreateParams,
+    VariantDeleteResult,
+    VariantDTO,
+    VariantIdParams,
+    VariantListResult,
+    VariantRenameParams,
+    VariantSetNoteParams,
+)
+from coypu_protocol.spec import (  # noqa: F401 (the shared wire types, re-exported)
+    BlobSpec,
+    ErrorCode,
+    ErrorInfo,
+    EventSpec,
+    IdResult,
+    IssueDTO,
+    MessageRef,
+    MethodSpec,
+    SpanDTO,
+    Stability,
+)
 
 MessageType = Literal["req", "res", "evt", "err"]
-
-
-class ErrorCode(StrEnum):
-    """Wire values for `ErrorInfo.code`. Every raise site in `server/` uses these, never a bare string."""
-
-    BAD_FRAME = "E_BAD_FRAME"
-    BAD_PARAMS = "E_BAD_PARAMS"
-    UNKNOWN_METHOD = "E_UNKNOWN_METHOD"
-    UNAUTHORIZED = "E_UNAUTHORIZED"
-    NO_SESSION = "E_NO_SESSION"
-    NO_PROJECT = "E_NO_PROJECT"
-    NOT_FOUND = "E_NOT_FOUND"
-    EMPTY = "E_EMPTY"
-    CRS_REQUIRED = "E_CRS_REQUIRED"
-    INTERNAL = "E_INTERNAL"
-    BUSY = "E_BUSY"  # too many long requests in flight on this connection; retry later
-    FORBIDDEN = "E_FORBIDDEN"  # the connection's scope is "read" and the method changes state (Part C)
-    READ_ONLY = "E_READ_ONLY"  # the project is open read-only: another process holds its lock (ADR 0014 §3)
-    CANCELLED = "E_CANCELLED"  # the request's job was cancelled: `job.cancel`, or its connection closed
-    DEADLINE = "E_DEADLINE"  # the request's work ran past its deadline (T-163)
-    HISTORY_BLOCKED = "E_HISTORY_BLOCKED"  # a history jump would cross an entry no command made (T-182)
 
 
 class BlobRef(msgspec.Struct, frozen=True):
@@ -45,21 +51,6 @@ class BlobRef(msgspec.Struct, frozen=True):
     shape: tuple[int, ...]
     offset: int
     length: int
-
-
-class ErrorInfo(msgspec.Struct, frozen=True):
-    code: str
-    message: str
-    key: str = ""  # the stable message key (ADR 0019); "" while the sentence is not keyed
-    args: dict[str, str | int | float] = msgspec.field(default_factory=dict)
-
-
-class MessageRef(msgspec.Struct, frozen=True):
-    """A warning as a keyed message (ADR 0019): a stable `key`, raw named `args`, the English `message`."""
-
-    key: str
-    args: dict[str, str | int | float] = msgspec.field(default_factory=dict)
-    message: str = ""
 
 
 class Envelope(msgspec.Struct, frozen=True, omit_defaults=True):
@@ -273,102 +264,6 @@ class HistoryStepResult(msgspec.Struct, frozen=True):
 # --- variants, status, stages and property sets (T-167) ----------------------------------------------------
 
 
-class IdResult(msgspec.Struct, frozen=True):
-    """The id of the object a command created."""
-
-    id: str
-
-
-class VariantDTO(msgspec.Struct, frozen=True):
-    """One variant (D17, ADR 0014 §4). Exactly one variant of a project is preferred."""
-
-    id: str
-    name: str
-    preferred: bool
-    parent_id: str | None  # the variant it was copied from; null for the first variant
-    created: str  # ISO 8601, UTC
-    note: str
-    design_rows: int  # the design rows the variant holds
-
-
-class VariantCreateParams(msgspec.Struct, frozen=True):
-    name: str  # 1 to 80 characters after trimming; unique per project, ignoring case
-    parent_id: str | None = None  # the variant to copy the design rows of; default: the active variant
-    note: str = ""
-
-
-class VariantIdParams(msgspec.Struct, frozen=True):
-    id: str
-
-
-class VariantRenameParams(msgspec.Struct, frozen=True):
-    id: str
-    name: str
-
-
-class VariantSetNoteParams(msgspec.Struct, frozen=True):
-    id: str
-    note: str
-
-
-class VariantDeleteResult(msgspec.Struct, frozen=True):
-    id: str
-    removed_rows: int  # the design rows the variant held, all deleted with it
-
-
-class VariantListResult(msgspec.Struct, frozen=True):
-    active: str  # the variant this session edits in
-    variants: tuple[VariantDTO, ...]
-
-
-class VariantActivateResult(msgspec.Struct, frozen=True):
-    id: str
-
-
-class VariantCompareParams(msgspec.Struct, frozen=True):
-    a: str
-    b: str
-
-
-class LineageDiffDTO(msgspec.Struct, frozen=True):
-    """How one design object compares between two variants, matched by its lineage (ADR 0014 §6)."""
-
-    lineage: str
-    kind: str
-    state: str  # "only_a", "only_b", "same" or "changed"
-    fields: tuple[str, ...]  # for "changed": the names of the fields that differ
-
-
-class CompareObjectDTO(msgspec.Struct, frozen=True):
-    """Where one compared design object is (T-182): its id in each variant that holds it, and its name where
-    its kind has one (an alignment design's), from `b` first. The Compare dialog activates a variant and
-    selects the object by these ids."""
-
-    lineage: str
-    a_id: str | None  # None when variant `a` does not hold the object
-    b_id: str | None  # None when variant `b` does not hold the object
-    name: str
-    span: SpanDTO | None = None  # T-206: where an alignment design changed; None for any other object
-
-
-class VariantCompareResult(msgspec.Struct, frozen=True):
-    a: str
-    b: str
-    rows: tuple[LineageDiffDTO, ...]  # sorted by kind, then lineage
-    objects: tuple[CompareObjectDTO, ...] = ()  # parallel to `rows` (T-182)
-    added: int = 0  # the rows `only_b`: objects the second variant holds and the first does not (T-182)
-    removed: int = 0  # the rows `only_a`
-    changed: int = 0  # the rows `changed`
-    same: int = 0  # the rows `same`
-
-
-class VariantChangedEvent(msgspec.Struct, frozen=True):
-    """Sent to every connection of the session when the active variant changes (T-167). It is not a document
-    change: no revision moves."""
-
-    variant_id: str
-
-
 class EntitySetStatusParams(msgspec.Struct, frozen=True):
     ids: tuple[str, ...]
     status: str  # one of "existing", "new", "modified", "to_be_removed"
@@ -478,18 +373,6 @@ class AlignmentRangeDTO(msgspec.Struct, frozen=True):
     alignment_id: str
     station_start: float
     station_end: float
-
-
-class SpanDTO(msgspec.Struct, frozen=True):
-    """The changed span of a design edit (ADR 0015 §6, T-173): the span before and after the edit, and Δ, the
-    change in length. Everything beyond `before_end` moves by `delta`."""
-
-    alignment_id: str  # the design's entity id
-    before_start: float
-    before_end: float
-    after_start: float
-    after_end: float
-    delta: float
 
 
 class DocumentChangedEvent(msgspec.Struct, frozen=True):
@@ -1589,21 +1472,6 @@ class ImportKinematicsResult(msgspec.Struct, frozen=True):
 # `docs/protocol/ipc.md` from this; nothing generates into this file.
 
 
-class BlobSpec(msgspec.Struct, frozen=True):
-    name: str
-    dtype: str  # numpy dtype string as it appears on the wire, e.g. "<f4", "<i4"
-    shape: str  # documentation shape, e.g. "(n,)" or "(n, 3)" or "(n, 4)"
-    description: str
-
-
-class Stability(StrEnum):
-    """How much a caller may rely on a method (ADR 0010, decision 1)."""
-
-    INTERNAL = "internal"  # the Godot client only; may change any time
-    EXPERIMENTAL = "experimental"  # usable externally; may change with a release note
-    STABLE = "stable"  # changes only with a PROTOCOL_VERSION bump and a deprecation period
-
-
 # --- alignment designs (T-173, ADR 0015) ------------------------------------------------------------------
 # A design is authored by PIs and VPIs. Every field of these structs is in SI units: metres, radians for a
 # deflection, millimetres for a cant. A transition kind is "none", "clothoid", "cubic_parabola" or "bloss".
@@ -1740,15 +1608,6 @@ class DesignEditParams(msgspec.Struct, frozen=True):
     design_id: str
     edit: DesignEdit
     keep_chainage: bool | None = None  # None: on for an existing or modified design, off for a new one
-
-
-class IssueDTO(msgspec.Struct, frozen=True):
-    element: str  # "PI", "VPI" or "CANT"
-    index: int
-    severity: str  # "error" refuses the design; "warning" is built as drawn
-    sentence: str
-    key: str = ""  # the message key of `sentence` (ADR 0019); "" while it is not keyed
-    args: dict[str, str | int | float] = msgspec.field(default_factory=dict)  # the raw named values of `key`
 
 
 class DesignCreateResult(msgspec.Struct, frozen=True):
@@ -3607,21 +3466,6 @@ class MeasurePointsResult(msgspec.Struct, frozen=True):
     closed: bool = False
 
 
-class MethodSpec(msgspec.Struct, frozen=True):
-    name: str
-    summary: str  # one line, imperative
-    stability: Stability
-    mutates: bool  # changes session or project state: see the dispatch rules in docs/protocol/ipc.md
-    params: type | None
-    result: type | None
-    blobs: tuple[BlobSpec, ...] = ()
-    errors: tuple[ErrorCode, ...] = ()
-    # What a call can do outside the session (T-146, Part C): "file_write" writes a file the user named;
-    # "network" fetches from the network when its `provider` param is set. A read-scope connection is refused
-    # such a call (ADR 0010, decision 3).
-    effects: tuple[str, ...] = ()
-
-
 READ_ONLY_EXEMPT = frozenset({"session.hello", "project.new", "project.open"})
 """The mutating methods a read-only project still answers: the hello, and the two that replace the project
 (ADR 0014 §3). Every other mutating method is refused with `E_READ_ONLY` while the project is read-only."""
@@ -3664,15 +3508,6 @@ def _with_jobs(methods: tuple[MethodSpec, ...]) -> tuple[MethodSpec, ...]:
         else spec
         for spec in methods
     )
-
-
-class EventSpec(msgspec.Struct, frozen=True):
-    """A server-pushed `evt` envelope: its `method` names it and its `result` is `payload`."""
-
-    name: str
-    summary: str
-    stability: Stability
-    payload: type
 
 
 _PLACE_ERRORS = (
@@ -4405,6 +4240,12 @@ _MEASURE_METHODS: tuple[MethodSpec, ...] = (
         errors=(*_READ_ERRORS, ErrorCode.BUSY),
     ),
 )
+
+FEATURE_METHODS: tuple[tuple[MethodSpec, ...], ...] = (VARIANT_METHODS,)
+"""The feature modules' method tuples (T-208, Part D). Each `messages_<feature>.py` exposes its tuple; add it
+here and its methods join the table at the slot in `_METHODS_AS_DECLARED`. See docs/tasks/README.md, "Adding
+methods"."""
+_FEATURE_METHODS_FLAT: tuple[MethodSpec, ...] = tuple(spec for group in FEATURE_METHODS for spec in group)
 
 _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
     MethodSpec(
@@ -5813,128 +5654,7 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
             ErrorCode.BUSY,
         ),
     ),
-    MethodSpec(
-        name="variant.create",
-        summary=(
-            "Create a variant: a copy of the design rows of its parent (default: the active variant), "
-            "with new ids, the same lineage, status, stage, layer, WBS, provenance and props. Context is "
-            "never copied. The name is 1 to 80 characters after trimming and unique per project, ignoring "
-            "case. Returns the "
-            "new id. One history entry."
-        ),
-        stability=Stability.EXPERIMENTAL,
-        mutates=True,
-        params=VariantCreateParams,
-        result=IdResult,
-        errors=(
-            ErrorCode.NO_SESSION,
-            ErrorCode.NO_PROJECT,
-            ErrorCode.BAD_PARAMS,
-            ErrorCode.NOT_FOUND,
-            ErrorCode.INTERNAL,
-        ),
-    ),
-    MethodSpec(
-        name="variant.rename",
-        summary="Rename a variant; the new name follows the rules of `variant.create`. One history entry.",
-        stability=Stability.EXPERIMENTAL,
-        mutates=True,
-        params=VariantRenameParams,
-        result=VariantDTO,
-        errors=(
-            ErrorCode.NO_SESSION,
-            ErrorCode.NO_PROJECT,
-            ErrorCode.BAD_PARAMS,
-            ErrorCode.NOT_FOUND,
-            ErrorCode.INTERNAL,
-        ),
-    ),
-    MethodSpec(
-        name="variant.set_note",
-        summary="Set a variant's note (at most 500 characters). One history entry.",
-        stability=Stability.EXPERIMENTAL,
-        mutates=True,
-        params=VariantSetNoteParams,
-        result=VariantDTO,
-        errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.BAD_PARAMS, ErrorCode.NOT_FOUND),
-    ),
-    MethodSpec(
-        name="variant.set_preferred",
-        summary=(
-            "Make a variant the preferred one; the previous preferred variant stops being preferred, "
-            "in the same "
-            "entry. Exactly one variant is preferred at all times."
-        ),
-        stability=Stability.EXPERIMENTAL,
-        mutates=True,
-        params=VariantIdParams,
-        result=VariantDTO,
-        errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.NOT_FOUND, ErrorCode.INTERNAL),
-    ),
-    MethodSpec(
-        name="variant.delete",
-        summary=(
-            "Delete a variant and all its design rows, in one history entry. Refused for the preferred "
-            'variant ("make another variant preferred first") and for the last variant. Its child variants '
-            "are moved "
-            "up to its parent, and a run attached to one of its alignment designs is detached. Undo "
-            "restores the rows byte-identical."
-        ),
-        stability=Stability.EXPERIMENTAL,
-        mutates=True,
-        params=VariantIdParams,
-        result=VariantDeleteResult,
-        errors=(
-            ErrorCode.NO_SESSION,
-            ErrorCode.NO_PROJECT,
-            ErrorCode.BAD_PARAMS,
-            ErrorCode.NOT_FOUND,
-            ErrorCode.INTERNAL,
-        ),
-    ),
-    MethodSpec(
-        name="variant.list",
-        summary=(
-            "List the project's variants: id, name, preferred, parent, created, note and the design row "
-            "count, "
-            "and the variant this session edits in."
-        ),
-        stability=Stability.EXPERIMENTAL,
-        mutates=False,
-        params=None,
-        result=VariantListResult,
-        errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT),
-    ),
-    MethodSpec(
-        name="variant.activate",
-        summary=(
-            "Set the variant this session edits in. It is session state, not a document change: no history "
-            "entry and no revision. An open starts on the preferred variant. Sends "
-            "`session.variant_changed` to "
-            "every connection of the session."
-        ),
-        stability=Stability.EXPERIMENTAL,
-        mutates=True,
-        params=VariantIdParams,
-        result=VariantActivateResult,
-        errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.NOT_FOUND),
-    ),
-    MethodSpec(
-        name="variant.compare",
-        summary=(
-            "Compare two variants' design rows, matched by lineage: each lineage is `only_a`, `only_b`, "
-            "`same` or `changed`, and a changed one names the fields that differ. Fields are compared on "
-            "the encoded row, "
-            "without the id and the variant. `objects`, parallel to `rows`, names each object's id in each "
-            "variant that holds it, and its name where its kind has one; `added` (`only_b`), `removed` "
-            "(`only_a`), `changed` and `same` count the rows of each state."
-        ),
-        stability=Stability.EXPERIMENTAL,
-        mutates=False,
-        params=VariantCompareParams,
-        result=VariantCompareResult,
-        errors=(ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.NOT_FOUND, ErrorCode.INTERNAL),
-    ),
+    *_FEATURE_METHODS_FLAT,
     MethodSpec(
         name="entity.set_status",
         summary=(

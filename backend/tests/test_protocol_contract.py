@@ -17,6 +17,7 @@ from websockets.asyncio.client import connect
 from coypu_protocol import PROTOCOL_VERSION
 from coypu_protocol.codec import decode_frame, encode_frame
 from coypu_protocol.messages import METHODS, Envelope
+from coypu_server import features
 from coypu_server.app import serve
 from coypu_server.handlers import DISPATCH
 
@@ -37,8 +38,10 @@ def _load_generator():
     return module
 
 
-def test_methods_and_dispatch_have_identical_key_sets():
-    assert {spec.name for spec in METHODS} == set(DISPATCH)
+def test_every_method_has_exactly_one_handler_in_dispatch_or_the_feature_map():
+    # T-208, Part C: a method is in DISPATCH or in the lazy feature map (coypu_server.features), never both.
+    assert {spec.name for spec in METHODS} == set(DISPATCH) | set(features.FEATURE_HANDLERS)
+    assert not set(DISPATCH) & set(features.FEATURE_HANDLERS)
 
 
 def test_method_params_and_result_are_structs_or_none():

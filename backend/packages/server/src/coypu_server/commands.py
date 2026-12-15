@@ -44,7 +44,7 @@ from coypu_document.recorder import (
 )
 from coypu_document.working_copy import WorkingCopy
 from coypu_protocol.messages import ErrorCode
-from coypu_server import check_view, steps
+from coypu_server import check_view, features, steps
 from coypu_server.errors import ProtocolError
 from coypu_server.session import ProjectState, Session
 
@@ -120,7 +120,8 @@ never untracked."""
 
 
 def is_command(method: str) -> bool:
-    return method in COMMANDS or method in RECORDED_METHODS
+    entry = features.FEATURE_HANDLERS.get(method)  # a command of a feature module, known before its import
+    return method in COMMANDS or method in RECORDED_METHODS or (entry is not None and entry.command)
 
 
 @dataclass(frozen=True)

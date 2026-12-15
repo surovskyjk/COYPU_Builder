@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import functools
+import importlib
 import inspect
 import itertools
 import logging
@@ -42,7 +43,7 @@ from coypu_protocol.messages import (
     SpanDTO,
     VariantChangedEvent,
 )
-from coypu_server import commands
+from coypu_server import commands, features, profiling
 from coypu_server.handlers import (
     DISPATCH,
     ProtocolError,
@@ -77,6 +78,8 @@ log = logging.getLogger(__name__)
 
 METHOD_SPECS = {spec.name: spec for spec in METHODS}
 MUTATES = {spec.name: spec.mutates for spec in METHODS}
+features.check_disjoint(DISPATCH, features.FEATURE_HANDLERS)  # a method is in one table only (T-208, Part C)
+_FEATURE_FUNCTIONS: dict[str, Any] = {}  # method -> the handler a feature module gave, once imported
 MAX_PENDING = 64  # coroutine requests of one connection waiting for an execution slot; more is E_BUSY
 JOINED_SEND_QUEUE = 64  # frames a joined connection may hold for its socket; more closes it (item 3)
 SEND_HIGH_WATER = 256  # an unbounded connection's reader waits while its outbox holds this many frames
@@ -85,6 +88,23 @@ OVERFLOW_CLOSE_CODE = 1013  # "try again later": the connection did not keep up 
 WRITER_FAILED_CLOSE_CODE = 1011  # "internal error": a frame could not be sent, so the connection is closed
 SESSION_ENDED_REASON = "app_closed"
 SESSION_ENDED_MESSAGE = "the app closed its project session"
+
+
+def _handler_of(method: str) -> Any:
+    """The handler of `method` (T-208, Part C): from `DISPATCH`, else from its feature module, imported on the
+    method's first call. None when no table names the method."""
+    handler = DISPATCH.get(method)
+    if handler is not None:
+        return handler
+    cached = _FEATURE_FUNCTIONS.get(method)
+    if cached is not None:
+        return cached
+    entry = features.FEATURE_HANDLERS.get(method)
+    if entry is None:
+        return None
+    handler = getattr(importlib.import_module(entry.module), entry.function)
+    _FEATURE_FUNCTIONS[method] = handler
+    return handler
 
 
 def _error_frame(
@@ -117,7 +137,11 @@ async def _dispatch(
     current = set_current_job(job)
     try:
         with parse_jobs.job_scope(None if job is None else job.token):
-            return await _handle(session, envelope, job)
+            profile = profiling.begin(envelope.method)  # off unless COYPU_PROFILE_DIR is set (T-208, Part A)
+            try:
+                return await _handle(session, envelope, job)
+            finally:
+                profiling.end(profile)
     finally:
         reset_current_job(current)
         commands.REQUEST_ORIGIN.reset(token)
@@ -173,7 +197,7 @@ async def _handle(session: Session, envelope: Envelope, job: Job | None = None) 
     session token), so the connection stays up and the client is not left to time out. A job's failure that a
     cancel or a deadline caused is `E_CANCELLED` or `E_DEADLINE` (T-163 Part B), and a job's reply carries
     the document revision it started from (ADR 0013 §5)."""
-    handler = DISPATCH.get(envelope.method)
+    handler = _handler_of(envelope.method)
     if handler is None:
         return _error_frame(
             envelope.id, envelope.method, ErrorCode.UNKNOWN_METHOD, f"unknown method '{envelope.method}'"
@@ -816,7 +840,7 @@ async def _handle_connection(ws: ServerConnection, token: str | None, hub: Sessi
             if envelope.method == "job.cancel":
                 _send(conn, _job_cancel_reply(conn, envelope))
                 continue
-            handler = DISPATCH.get(envelope.method)
+            handler = _handler_of(envelope.method)
             if handler is None or envelope.method == "session.ping":
                 _send(conn, await _dispatch(conn.session, envelope))
                 continue

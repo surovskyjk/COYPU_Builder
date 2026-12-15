@@ -57,6 +57,7 @@ class Timing:
     step: str
     kind: str
     ms: float
+    started_ns: int = 0  # the wall-clock start: matches the backend's profile of the request (T-208, Part A)
 
 
 TIMINGS: list[Timing] = []
@@ -77,9 +78,10 @@ class Wire:
 
     async def timed(self, step: str, kind: str, method: str, params: dict[str, Any] | None = None) -> Reply:
         """A request whose wall time is recorded (criterion 6). The time is never asserted here."""
+        started_ns = time.time_ns()
         started = time.perf_counter()
         reply = await self.link.request(method, params)
-        TIMINGS.append(Timing(step, kind, (time.perf_counter() - started) * 1000.0))
+        TIMINGS.append(Timing(step, kind, (time.perf_counter() - started) * 1000.0, started_ns))
         return reply
 
     async def refused(self, method: str, params: dict[str, Any] | None = None) -> BackendError:
