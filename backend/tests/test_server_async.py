@@ -392,6 +392,7 @@ def test_the_method_registry_says_what_changes_state_and_what_can_be_busy():
         "entity.set_props",
         "entity.set_stage",
         "entity.set_status",
+        "entity.set_ifc",  # T-222: an entity's IFC class override
         "stage.create",
         "stage.delete",
         "stage.reorder",
@@ -426,9 +427,18 @@ def test_the_method_registry_says_what_changes_state_and_what_can_be_busy():
         "junction.delete",
         "model.import",  # T-192: imported models
         "model.make_item",
+        "wbs.create",  # T-210: the work breakdown structure's commands
+        "wbs.update",
+        "wbs.move",
+        "wbs.delete",
+        "wbs.apply_template",
+        "entity.set_wbs",
+        "project.set_setting",
     }
     for spec in METHODS:
-        if inspect.iscoroutinefunction(handlers.DISPATCH[spec.name]):
+        handler = app_module._handler_of(spec.name)  # the table or the feature module, as the app dispatches
+        assert handler is not None, spec.name
+        if inspect.iscoroutinefunction(handler):
             assert ErrorCode.BUSY in spec.errors, spec.name
         else:
             assert ErrorCode.BUSY not in spec.errors, spec.name

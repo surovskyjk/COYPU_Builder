@@ -78,12 +78,16 @@ def test_every_method_of_a_feature_module_is_in_the_method_table():
 
 
 def test_feature_methods_keep_their_place_in_the_table():
-    # The protocol docs list METHODS in order, so the slot must hold the variant block between the methods
-    # that came before it and the ones that came after (docs/protocol/ipc.md stays byte-identical).
+    # The protocol docs list METHODS in order, so the feature slot holds the blocks of FEATURE_METHODS, in
+    # their order, from where the variant block began; the core methods follow the last block.
     names = [spec.name for spec in METHODS]
-    start = names.index("variant.create")
-    assert names[start : start + 8] == [spec.name for spec in messages.VARIANT_METHODS]
-    assert names[start + 8] == "entity.set_status"
+    at = names.index("variant.create")
+    assert messages.FEATURE_METHODS[0] == messages.VARIANT_METHODS
+    for block in messages.FEATURE_METHODS:
+        block_names = [spec.name for spec in block]
+        assert names[at : at + len(block_names)] == block_names
+        at += len(block_names)
+    assert names[at] == "entity.set_status"
 
 
 def test_the_moved_names_are_still_importable_from_messages():

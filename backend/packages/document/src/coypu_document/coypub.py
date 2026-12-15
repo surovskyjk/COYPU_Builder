@@ -36,6 +36,7 @@ import numpy as np
 
 from coypu_design.alignment.alignment_design import AlignmentDesign
 from coypu_design.alignment.parallel import DerivedTrack
+from coypu_design.wbs.schema import KIND as WBS_KIND
 from coypu_document import cache as provider_cache
 from coypu_document import (
     codec,
@@ -246,13 +247,14 @@ DOCUMENT_DEFINITION_KINDS = (
     frozenset({SECTION_DEFINITION_KIND, junction_rows.FAMILY_KIND, placement_rows.MODEL_KIND})
     | placement_rows.DEFINITION_KINDS
     | structure_rows.DEFINITION_KINDS
+    | {WBS_KIND}
 )
 """The kinds of `definition` row the document holds and the commands record (ADR 0014 §4): the sections the
 designs use (T-179), the junction families the junctions name (T-187), the items and assemblies the placed
-objects name (T-191), the layout rules the rule generators name (T-197), the imported models (T-192) and the
-structure families (T-195). A template's row (T-176) and a rule pack's (T-189) are written outside the
-commands, once by their content, and read from the working copy; the document leaves them in the table
-untouched."""
+objects name (T-191), the layout rules the rule generators name (T-197), the imported models (T-192), the
+structure families (T-195) and the WBS templates the project applied (T-210). A rule pack's row (T-189) is
+written outside the commands, once by its content, and read from the working copy; the document leaves it in
+the table untouched."""
 MAX_DEFINITIONS = 1024
 MAX_DEFINITION_BYTES = 1024 * 1024  # the definition loader's own cap (`coypu_params.loader.MAX_BYTES`)
 
@@ -283,6 +285,18 @@ class StageRecord:
     planned_start: str | None
     planned_end: str | None
     note: str
+
+
+@dataclass(frozen=True)
+class WbsRecord:
+    """One row of the `wbs` table (ADR 0027 §6): a node of the work breakdown structure. `parent_id` is None
+    for a
+    top node. The tree is shared by every variant, so its rows are context rows."""
+
+    id: str
+    parent_id: str | None
+    code: str
+    name: str
 
 
 def base_variant(project_id: str, created: str) -> VariantRecord:
@@ -356,6 +370,11 @@ class ProjectDocument:
     # An alignment design is one of these rows (T-173): `alignment_designs` decodes them.
     design: dict[str, DesignRow] = field(default_factory=dict)
     stages: tuple[StageRecord, ...] = ()
+    # The work breakdown structure (T-210, ADR 0027 §6): its nodes in the file's order, and the project
+    # settings
+    # by key, as canonical JSON text (`settings.py`). A setting that is not set has no entry.
+    wbs: tuple[WbsRecord, ...] = ()
+    settings: dict[str, str] = field(default_factory=dict)
     # The definitions of `DOCUMENT_DEFINITION_KINDS` the file holds, by the SHA-256 of their text: the
     # sections the designs use (T-179) and the items and assemblies the placed objects and generators name
     # (T-191), so a reopen needs no installed catalogue.
@@ -440,6 +459,8 @@ def emit_rows(conn: sqlite3.Connection, images: Iterable[RowImage]) -> None:
         names = ", ".join(f'"{column}"' for column in columns)  # quoted: `order` is a keyword (stage table)
         # a blob and a definition are named by their content: one already held is the same row
         verb = "INSERT OR IGNORE" if table in ("blob", "definition") else "INSERT"
+        if table == migrations.PROJECT_SETTING_TABLE:
+            ensure_setting_table(conn)
         _insert(conn, f"{verb} INTO {table} ({names}) VALUES ({placeholders})", values)
 
 
@@ -612,6 +633,47 @@ def ifc_map_images(records: Iterable[IfcMapRecord]) -> list[RowImage]:
         )
         for record in records
     ]
+
+
+WBS_COLUMNS = ("id", "parent_id", "code", "name")
+SETTING_COLUMNS = ("key", "value")
+
+
+def wbs_image(record: WbsRecord) -> RowImage:
+    return "wbs", WBS_COLUMNS, (record.id, record.parent_id, record.code, record.name)
+
+
+def wbs_images(nodes: Iterable[WbsRecord]) -> list[RowImage]:
+    return [wbs_image(node) for node in nodes]
+
+
+def setting_image(key: str, text: str) -> RowImage:
+    """A `project_setting` row: the key and the canonical JSON text of its value (`settings.py`)."""
+    return migrations.PROJECT_SETTING_TABLE, SETTING_COLUMNS, (key, text)
+
+
+def setting_images(values: Mapping[str, str]) -> list[RowImage]:
+    return [setting_image(key, text) for key, text in values.items()]
+
+
+def has_table(conn: sqlite3.Connection, name: str) -> bool:
+    found = conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (name,))
+    return found.fetchone() is not None
+
+
+def ensure_setting_table(conn: sqlite3.Connection) -> None:
+    """Creates `project_setting` when a setting is written into a project that has none yet (T-210)."""
+    conn.execute(migrations.PROJECT_SETTING_TABLE_SQL)
+
+
+def drop_setting_table_if_empty(conn: sqlite3.Connection) -> None:
+    """Drops `project_setting` when it holds no row, so a project with no setting holds no such table: the
+    state
+    of a project is the same whether its last setting was set or undone (T-210)."""
+    if not has_table(conn, migrations.PROJECT_SETTING_TABLE):
+        return
+    if conn.execute(f"SELECT COUNT(*) FROM {migrations.PROJECT_SETTING_TABLE}").fetchone()[0] == 0:
+        conn.execute(f"DROP TABLE {migrations.PROJECT_SETTING_TABLE}")
 
 
 def _base_point_text(document: ProjectDocument) -> str | None:
@@ -881,6 +943,8 @@ def _insert_rows(
     emit_rows(conn, variant_images(document))
     emit_rows(conn, stage_images(document.stages))
     emit_rows(conn, ifc_map_images(document.ifc_map[key] for key in sorted(document.ifc_map)))
+    emit_rows(conn, wbs_images(document.wbs))
+    emit_rows(conn, setting_images(document.settings))
     for alignment_id, stored in document.alignments.items():
         emit_rows(conn, alignment_images(alignment_id, stored))
     for run_id, stored in document.runs.items():
@@ -1945,6 +2009,54 @@ def read_stage(conn: sqlite3.Connection, stage_id: str) -> StageRecord | None:
     return None if row is None else StageRecord(*row)
 
 
+def _decode_wbs(conn: sqlite3.Connection, name: str) -> tuple[WbsRecord, ...]:
+    """The `wbs` rows in their stored order. A file from before T-210 holds none."""
+    if not has_table(conn, "wbs"):
+        return ()
+    rows = conn.execute("SELECT id, parent_id, code, name FROM wbs ORDER BY rowid").fetchall()
+    nodes: list[WbsRecord] = []
+    for row_id, parent_id, code, row_name in rows:
+        with _refusing(name, "wbs"):
+            _text(row_id)
+            _text(code)
+            _text(row_name)
+            if parent_id is not None:
+                _text(parent_id)
+        nodes.append(WbsRecord(row_id, parent_id, code, row_name))
+    return tuple(nodes)
+
+
+def read_wbs(conn: sqlite3.Connection, node_id: str) -> WbsRecord | None:
+    """One `wbs` row, or None when it is absent (the undo of a node's creation)."""
+    row = conn.execute("SELECT id, parent_id, code, name FROM wbs WHERE id = ?", (node_id,)).fetchone()
+    return None if row is None else WbsRecord(*row)
+
+
+def read_setting(conn: sqlite3.Connection, key: str) -> str | None:
+    """The stored text of one setting, or None when it is not set (or the project holds no settings table)."""
+    if not has_table(conn, migrations.PROJECT_SETTING_TABLE):
+        return None
+    row = conn.execute(
+        f"SELECT value FROM {migrations.PROJECT_SETTING_TABLE} WHERE key = ?", (key,)
+    ).fetchone()
+    return None if row is None else row[0]
+
+
+def _decode_settings(conn: sqlite3.Connection, name: str) -> dict[str, str]:
+    """The project settings, by key. A file without the settings table has none."""
+    if not has_table(conn, migrations.PROJECT_SETTING_TABLE):
+        return {}
+    values: dict[str, str] = {}
+    for key, text in conn.execute(
+        f"SELECT key, value FROM {migrations.PROJECT_SETTING_TABLE} ORDER BY key"
+    ).fetchall():
+        with _refusing(name, migrations.PROJECT_SETTING_TABLE):
+            _text(key)
+            _text(text)
+        values[key] = text
+    return values
+
+
 def _decode_variants(conn: sqlite3.Connection, name: str) -> tuple[VariantRecord, ...]:
     rows = conn.execute("SELECT id, name, preferred, parent_id, created, note FROM variant").fetchall()
     variants: list[VariantRecord] = []
@@ -2005,6 +2117,8 @@ def _decode_document(conn: sqlite3.Connection, name: str, readers: ReaderCatalog
     variants = _decode_variants(conn, name)
     stages = _decode_stages(conn, name)
     ifc_map = _decode_ifc_map(conn, name)
+    wbs = _decode_wbs(conn, name)
+    project_settings = _decode_settings(conn, name)
     with _refusing(name, "project"):
         _text(project_id)
         _text(row_name)
@@ -2048,6 +2162,8 @@ def _decode_document(conn: sqlite3.Connection, name: str, readers: ReaderCatalog
         history_cursor=cursor,
         design=design,
         stages=stages,
+        wbs=wbs,
+        settings=project_settings,
         definitions=definitions,
         rules=rules,
         issue_notes=notes,

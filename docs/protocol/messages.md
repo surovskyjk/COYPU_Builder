@@ -20,6 +20,20 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `design.vpi_not_finite` | `index` | `VPI {index} has a non-finite station or height` |
 | `design.vpi_outside` | `index`, `station` | `VPI {index} at station {station:.3f} m lies outside the alignment` |
 | `design.vpi_radius_not_positive` | `index`, `radius` | `VPI {index} has radius {radius:g} m, which is not a positive radius` |
+| `wbs.code_outside_parent` | `code`, `parent` | `the code '{code}' does not start with its parent's code '{parent}' and a dot` |
+| `wbs.duplicate_code` | `code` | `the code '{code}' is already a node of this template` |
+| `wbs.match_quantity` | — | `a WBS rule cannot match a quantity: the 'quantity' key belongs to price items` |
+| `wbs.match_value` | `name`, `expected` | `the match key '{name}' takes {expected}` |
+| `wbs.not_a_template` | `schema` | `a WBS template declares schema {schema}, not coypu/wbs/1` |
+| `wbs.unknown_code` | `code` | `the rule names the code '{code}', which is not a node of this template` |
+| `wbs.unknown_match_key` | `name` | `'{name}' is not a match key` |
+
+## coypu_document
+
+| Key | Arguments | English template |
+| --- | --- | --- |
+| `setting.bad_value` | `name`, `expected` | `the project setting '{name}' takes {expected}` |
+| `setting.unknown_key` | `name` | `'{name}' is not a project setting` |
 
 ## coypu_io_gis
 
@@ -116,3 +130,14 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `recipe.symbol_undefined` | `symbol` | `'{symbol}' is used before a step names it with 'as'` |
 | `recipe.unknown_export` | `kind` | `unknown export '{kind}'` |
 | `recipe.unknown_method` | `method` | `unknown method '{method}'` |
+| `wbs.apply_one_of` | — | `give the template's text or its hash, not both and not neither` |
+| `wbs.bad_code` | — | `a code is 1 to 32 characters: a letter or a digit, then letters, digits, '.', '_' or '-'` |
+| `wbs.bad_name` | — | `a name is 1 to 200 characters` |
+| `wbs.code_taken` | `code` | `the code '{code}' is already used in the tree` |
+| `wbs.definition` | `line`, `column`, `message` | `the WBS template does not load (line {line}, column {column}): {message}` |
+| `wbs.in_use` | `count` | `{count} design rows use the node or its descendants: reassign them to another node first` |
+| `wbs.move_into_self` | — | `a node cannot move under itself or under one of its descendants` |
+| `wbs.reassign_into_subtree` | — | `the node that takes the rows cannot be one of the nodes being deleted` |
+| `wbs.template_unknown` | `hash` | `the project holds no WBS template with hash '{hash}'` |
+| `wbs.unknown_entity` | `id` | `'{id}' is not a design row of the project` |
+| `wbs.unknown_node` | `id` | `no WBS node '{id}' in the project` |

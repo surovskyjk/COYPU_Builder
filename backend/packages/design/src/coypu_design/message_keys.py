@@ -45,4 +45,12 @@ MESSAGES: Final[dict[str, str]] = {
         "reference: "
         "the nearest straight runs from {start:.3f} m to {stop:.3f} m"
     ),
+    # the WBS template and its match keys (T-210, ADR 0027 §6)
+    "wbs.not_a_template": "a WBS template declares schema {schema}, not coypu/wbs/1",
+    "wbs.duplicate_code": "the code '{code}' is already a node of this template",
+    "wbs.code_outside_parent": "the code '{code}' does not start with its parent's code '{parent}' and a dot",
+    "wbs.unknown_code": "the rule names the code '{code}', which is not a node of this template",
+    "wbs.match_quantity": "a WBS rule cannot match a quantity: the 'quantity' key belongs to price items",
+    "wbs.unknown_match_key": "'{name}' is not a match key",
+    "wbs.match_value": "the match key '{name}' takes {expected}",
 }

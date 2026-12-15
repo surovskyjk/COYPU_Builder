@@ -1862,6 +1862,209 @@ Compare two variants' design rows, matched by lineage: each lineage is `only_a`,
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_INTERNAL`
 
+### `wbs.list`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+List the work breakdown structure: each node's id, parent, code, name and the number of design rows assigned to it, in the natural order of their codes. Also the active template's name and hash.
+
+**Params**
+
+None.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `nodes` | `tuple[WbsNodeDTO, ...]` | required |
+| `template_name` | `str | None` | required |
+| `template_hash` | `str | None` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_INTERNAL`
+
+### `wbs.create`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Add a node. Its code is unique in the tree and starts with its parent's code and a dot. One history entry; undoable.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `code` | `str` | required |
+| `name` | `str` | required |
+| `parent_id` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `wbs.update`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Rename a node's code or name. A new code renames its descendants' prefixes in the same command. One history entry; undoable.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `code` | `str | None` | `None` |
+| `name` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `parent_id` | `str | None` | required |
+| `code` | `str` | required |
+| `name` | `str` | required |
+| `explicit` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `wbs.move`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Move a node under a new parent, with a new code. Its descendants' prefixes follow. A node cannot move under itself or under one of its descendants. One history entry; undoable.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `code` | `str` | required |
+| `parent_id` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `parent_id` | `str | None` | required |
+| `code` | `str` | required |
+| `name` | `str` | required |
+| `explicit` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `wbs.delete`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Delete a node and its descendants. Refused with `wbs.in_use` (count) while design rows use them, unless `reassign_to` names a node outside them, which takes those rows. One history entry; undoable.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `reassign_to` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `removed` | `int` | required |
+| `reassigned` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `wbs.apply_template`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Apply a `coypu/wbs/1` template, given as `text` or by `hash` of a template the project holds: it is embedded by hash, made active, and the nodes it names that the project lacks are created; existing nodes are kept. One history entry; undoable.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `text` | `str | None` | `None` |
+| `hash` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `hash` | `str` | required |
+| `name` | `str` | required |
+| `created` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `entity.set_wbs`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Assign design rows to a node, or clear their explicit assignment with a null `wbs_id`. The assignment is copied with the object when a variant is created. One history entry; undoable.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `ids` | `tuple[str, ...]` | required |
+| `wbs_id` | `str | None` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `changed` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `wbs.effective`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The effective WBS of design rows: each one's code and why it is there: `explicit` (its own node, or its generator's or junction's for a generated object), `rule <index>` (the first matching rule of the active template whose node exists), or `unassigned`.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `ids` | `tuple[str, ...]` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `items` | `tuple[WbsEffectiveDTO, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`
+
+### `project.set_setting`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Set one project setting. The keys and their values are listed in the data contract for WBS; a key that is not settable is refused. A null value removes the setting. One history entry; undoable.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `key` | `str` | required |
+| `value` | `Any` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `key` | `str` | required |
+| `value` | `Any` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
 ### `ifc.export`
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: `file_write`

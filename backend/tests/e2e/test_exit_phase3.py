@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import AsyncIterator
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -41,16 +42,19 @@ from e2e.steps import (
     build_corridor,
     commit_edit,
     create_crossing,
+    dump_tables,
     get_design,
     heading_of_straight,
     height_on,
     import_synthetic_ground,
     move_pi_edit,
+    redo,
     reopen,
     save_to,
     section_ref,
     start_backend,
     straight_point,
+    undo,
     write_synthetic_ground,
 )
 
@@ -576,6 +580,172 @@ async def test_p3_8_the_whole_station_project_reads_the_same_after_a_save_and_a_
     await _reopen(station)
     wire = _wire(station)
     assert await _state(wire, station.main) == before
+
+
+# --- P3-9 to P3-11: the work breakdown structure on the station (T-210)
+# -----------------------------------------------------------------------------------------------------------
+
+EXAMPLE_WBS = (
+    Path(__file__).resolve().parents[2] / "packages/design/src/coypu_design/wbs/catalogue/example_wbs.yaml"
+)
+EXPLICIT_CODE = "9"  # the example's "Other" node: no rule of the example names it
+MOVED_CODE = "1"  # the example's "Earthworks" node: the node a deleted explicit node's entities move to
+
+
+async def _nodes_by_code(wire: Wire) -> dict[str, str]:
+    return {node["code"]: node["id"] for node in (await wire.ok("wbs.list"))["nodes"]}
+
+
+async def _effective(wire: Wire, ids: list[str]) -> dict[str, tuple[str | None, str]]:
+    items = (await wire.ok("wbs.effective", {"ids": ids}))["items"]
+    return {item["id"]: (item["code"], item["why"]) for item in items}
+
+
+async def _legs_of(wire: Wire, junction_id: str) -> list[str]:
+    listed = (await wire.ok("junction.list"))["junctions"]
+    return [leg for item in listed if item["id"] == junction_id for leg in item["legs"].values()]
+
+
+async def _every_entity(wire: Wire, station: Station) -> list[str]:
+    """The design rows the station holds: its two tracks, its junctions and their legs, every object, every
+    generator and every structure."""
+    junctions = list(station.junctions.values())
+    legs = [leg for junction_id in junctions for leg in await _legs_of(wire, junction_id)]
+    listing = await wire.ok("object.list", {})
+    objects = [item["id"] for item in listing["objects"]]
+    generators = [item["id"] for item in listing["generators"]]
+    structures = [item["id"] for item in (await wire.ok("structure.list"))["structures"]]
+    return sorted({station.main, station.parallel, *junctions, *legs, *objects, *generators, *structures})
+
+
+async def _save_dump(wire: Wire, station: Station, name: str) -> dict[str, list]:
+    """The document's tables as a save writes them. The project row (its name, its counters) and the history
+    journal change with every undo and redo by design (ADR 0013), so they are left out of the comparison."""
+    path = station.workdir / f"{name}.coypub"
+    await save_to(wire, path)
+    return {table: rows for table, rows in dump_tables(path).items() if table not in ("project", "history")}
+
+
+@pytest.mark.slow
+async def test_p3_9_the_example_template_gives_every_entity_a_code_and_the_explicit_node_wins(
+    station: Station,
+):
+    await _ready(station)
+    wire = _wire(station)
+    assert station.generators.get("masts"), "P3-3 must have placed the masts before the WBS step"
+    applied = await wire.ok("wbs.apply_template", {"text": EXAMPLE_WBS.read_text(encoding="utf-8")})
+    assert applied["created"] == 13
+    entities = await _every_entity(wire, station)
+    effective = await _effective(wire, entities)
+    assert sorted(effective) == entities
+    assert [entity for entity, (code, _why) in effective.items() if code is None] == []
+
+    nodes = await _nodes_by_code(wire)
+    turnout = station.junctions["turnout"]
+    await wire.ok("entity.set_wbs", {"ids": [turnout], "wbs_id": nodes[EXPLICIT_CODE]})
+    assert (await _effective(wire, [turnout]))[turnout] == (EXPLICIT_CODE, "explicit")
+    for leg in await _legs_of(wire, turnout):
+        assert (await _effective(wire, [leg]))[leg] == (EXPLICIT_CODE, "explicit"), (
+            "a leg takes its junction's node"
+        )
+
+    generator = station.generators["masts"]
+    await wire.ok("entity.set_wbs", {"ids": [generator], "wbs_id": nodes[EXPLICIT_CODE]})
+    masts = list((await _object_placements(wire, generator)).keys())
+    assert masts, "the masts array must hold masts"
+    for mast, (code, why) in (await _effective(wire, masts)).items():
+        assert (code, why) == (EXPLICIT_CODE, "explicit"), mast
+
+
+@pytest.mark.slow
+async def test_p3_10_a_wbs_edit_undoes_and_redoes_and_a_delete_reassigns_then_undo_restores_both(
+    station: Station,
+):
+    await _ready(station)
+    wire = _wire(station)
+    nodes = await _nodes_by_code(wire)
+    turnout = station.junctions["turnout"]
+    generator = station.generators["masts"]
+    masts = list((await _object_placements(wire, generator)).keys())
+    entities = [turnout, generator, *masts, *(await _legs_of(wire, turnout))]
+
+    await wire.ok("entity.set_wbs", {"ids": [turnout, generator], "wbs_id": nodes[EXPLICIT_CODE]})
+    before_set = await _save_dump(wire, station, "p3_10_before_set")
+    await wire.ok("entity.set_wbs", {"ids": [turnout], "wbs_id": nodes[MOVED_CODE]})
+    after_set = await _save_dump(wire, station, "p3_10_after_set")
+    assert after_set != before_set
+    await undo(wire)
+    assert await _save_dump(wire, station, "p3_10_undo_set") == before_set
+    await redo(wire)
+    assert await _save_dump(wire, station, "p3_10_redo_set") == after_set
+
+    await wire.ok("entity.set_wbs", {"ids": [turnout], "wbs_id": nodes[EXPLICIT_CODE]})
+    held = await _effective(wire, entities)
+    tree_before = await wire.ok("wbs.list")
+    before_delete = await _save_dump(wire, station, "p3_10_before_delete")
+    deleted = await wire.ok("wbs.delete", {"id": nodes[EXPLICIT_CODE], "reassign_to": nodes[MOVED_CODE]})
+    assert deleted["reassigned"] == 2, "the turnout and the masts' generator hold the node"
+    moved = await _effective(wire, entities)
+    assert {entity: why for entity, (_code, why) in moved.items()} == {
+        entity: "explicit" for entity in entities
+    }
+    assert {code for code, _why in moved.values()} == {MOVED_CODE}
+    await undo(wire)
+    assert await _save_dump(wire, station, "p3_10_undo_delete") == before_delete
+    assert await _effective(wire, entities) == held
+    await redo(wire)
+    assert {code for code, _why in (await _effective(wire, entities)).values()} == {MOVED_CODE}
+    await undo(wire)
+
+    await save_to(wire, station.path)
+    await _reopen(station)
+    wire = _wire(station)
+    assert await wire.ok("wbs.list") == tree_before, "the tree reads back as it was saved"
+    assert await _effective(wire, entities) == held, "the explicit nodes read back as they were saved"
+
+
+@pytest.mark.slow
+async def test_p3_11_the_tree_is_shared_a_copy_keeps_its_node_and_compare_leaves_the_tree_out(
+    station: Station,
+):
+    await _ready(station)
+    wire = _wire(station)
+    nodes = await _nodes_by_code(wire)
+    base = (await wire.ok("variant.list"))["active"]
+    generator = station.generators["masts"]
+    await wire.ok("entity.set_wbs", {"ids": [generator], "wbs_id": nodes[EXPLICIT_CODE]})
+    mast = next(iter(await _object_placements(wire, generator)))
+    tree_before = await wire.ok("wbs.list")
+
+    await wire.ok("variant.create", {"name": "WBS copy"})
+    listed = (await wire.ok("variant.list"))["variants"]
+    copy = next(item["id"] for item in listed if item["name"] == "WBS copy")
+    assert await wire.ok("wbs.list") == tree_before, "the tree is shared: the new variant sees the same nodes"
+    compare_before_edit = await wire.ok("variant.compare", {"a": base, "b": copy})
+    await wire.ok("variant.activate", {"id": copy})
+    assert await wire.ok("wbs.list") == tree_before
+
+    copied = {item["a_id"]: item["b_id"] for item in compare_before_edit["objects"]}
+    assert mast in copied and copied[mast] is not None, "the mast is held by both variants"
+    assert (await _effective(wire, [copied[mast]]))[copied[mast]] == (EXPLICIT_CODE, "explicit")
+
+    await wire.ok("wbs.update", {"id": nodes["5"], "name": "Overhead line (renamed)"})
+    await wire.ok("wbs.create", {"code": "9.9", "name": "Spare", "parent_id": nodes[EXPLICIT_CODE]})
+    assert await wire.ok("variant.compare", {"a": base, "b": copy}) == compare_before_edit, (
+        "a WBS edit is not in the comparison"
+    )
+
+    turnout = station.junctions["turnout"]
+    await wire.ok("variant.activate", {"id": base})
+    await wire.ok("entity.set_wbs", {"ids": [turnout], "wbs_id": nodes[MOVED_CODE]})
+    diff = await wire.ok("variant.compare", {"a": base, "b": copy})
+    lineage = next(item["lineage"] for item in diff["objects"] if item["a_id"] == turnout)
+
+    def fields(compare: dict[str, Any]) -> set[str]:
+        return {name for row in compare["rows"] if row["lineage"] == lineage for name in row["fields"]}
+
+    assert "wbs_id" in fields(diff), "the row's own column names the new node"
+    assert fields(diff) - fields(compare_before_edit) == {"wbs_id"}, "the edit adds only its own column"
 
 
 # --- P3-6 (default selection: a blank project of its own)

@@ -30,6 +30,7 @@ from coypu_protocol.messages_variants import (  # noqa: F401 (the variant wire n
     VariantRenameParams,
     VariantSetNoteParams,
 )
+from coypu_protocol.messages_wbs import WBS_METHODS  # T-210: the work breakdown structure's wire names
 from coypu_protocol.spec import (  # noqa: F401 (the shared wire types, re-exported)
     BlobSpec,
     ErrorCode,
@@ -4271,7 +4272,13 @@ _MEASURE_METHODS: tuple[MethodSpec, ...] = (
     ),
 )
 
-FEATURE_METHODS: tuple[tuple[MethodSpec, ...], ...] = (VARIANT_METHODS, IFC_METHODS)
+FEATURE_METHODS: tuple[tuple[MethodSpec, ...], ...] = (
+    VARIANT_METHODS,
+    # T-210: the WBS tree, its templates, the assignments and the project settings
+    WBS_METHODS,
+    # T-222: the IFC export foundation
+    IFC_METHODS,
+)
 """The feature modules' method tuples (T-208, Part D). Each `messages_<feature>.py` exposes its tuple; add it
 here and its methods join the table at the slot in `_METHODS_AS_DECLARED`. See docs/tasks/README.md, "Adding
 methods"."""

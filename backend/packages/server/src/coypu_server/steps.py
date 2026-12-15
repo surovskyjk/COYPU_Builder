@@ -40,7 +40,14 @@ from coypu_document import (
     structure_rows,
 )
 from coypu_document import engine_sources as kept_sources
-from coypu_document.coypub import StageRecord, StoredAlignment, StoredRun, StoredSource, VariantRecord
+from coypu_document.coypub import (
+    StageRecord,
+    StoredAlignment,
+    StoredRun,
+    StoredSource,
+    VariantRecord,
+    WbsRecord,
+)
 from coypu_document.definitions import DefinitionRecord
 from coypu_document.design_tables import DesignRow
 from coypu_document.recorder import (
@@ -48,11 +55,13 @@ from coypu_document.recorder import (
     ENTITY,
     IFC_MAP,
     PROJECT,
+    SETTING,
     SOURCE,
     SOURCE_FILES,
     SOURCE_OBJECTS,
     STAGE,
     VARIANT,
+    WBS,
     Change,
     RowKey,
 )
@@ -178,6 +187,8 @@ class Install:
     stages: dict[str, StageRecord | None] = field(default_factory=dict)
     definitions: dict[str, DefinitionRecord | None] = field(default_factory=dict)
     ifc_map: dict[str, Any] = field(default_factory=dict)
+    wbs: dict[str, WbsRecord | None] = field(default_factory=dict)
+    settings: dict[str, str | None] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -219,6 +230,10 @@ def read_state(conn: sqlite3.Connection, view: View, keys: Iterable[RowKey]) -> 
             install.definitions[identity] = coypub.read_definition(conn, identity)
         elif group == IFC_MAP:
             install.ifc_map[identity] = coypub.read_ifc_map(conn, identity)
+        elif group == WBS:
+            install.wbs[identity] = coypub.read_wbs(conn, identity)
+        elif group == SETTING:
+            install.settings[identity] = coypub.read_setting(conn, identity)
     for group, identity in keys:
         if group != ENTITY:
             continue
@@ -389,6 +404,13 @@ def apply_install(project: ProjectState, install: Install) -> None:
         _apply_variant(project, variant_id, record)
     for stage_id, stage in install.stages.items():
         _apply_stage(project, stage_id, stage)
+    for node_id, node in install.wbs.items():
+        _apply_wbs(project, node_id, node)
+    for key, text in install.settings.items():
+        if text is None:
+            project.settings.pop(key, None)
+        else:
+            project.settings[key] = text
     for sha256, record in install.definitions.items():
         if record is None:
             project.definitions.pop(sha256, None)
@@ -423,6 +445,16 @@ def _apply_stage(project: ProjectState, identity: str, stage: StageRecord | None
         project.stages = tuple(stage if item.id == identity else item for item in project.stages)
     else:
         project.stages = (*project.stages, stage)
+
+
+def _apply_wbs(project: ProjectState, identity: str, node: WbsRecord | None) -> None:
+    """Replaces the node with the same id in place, or appends it; None drops it (T-210)."""
+    if node is None:
+        project.wbs = tuple(item for item in project.wbs if item.id != identity)
+    elif any(item.id == identity for item in project.wbs):
+        project.wbs = tuple(node if item.id == identity else item for item in project.wbs)
+    else:
+        project.wbs = (*project.wbs, node)
 
 
 def _apply_entity(project: ProjectState, identity: str, value: Any) -> None:

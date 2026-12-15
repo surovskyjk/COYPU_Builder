@@ -533,6 +533,8 @@ READ_SCOPE_ALLOWED = frozenset(
         "import.inspect",
         "view.capture",
         "variant.list",
+        "wbs.list",  # T-210: the WBS tree is read, never changed
+        "wbs.effective",  # T-210
         "variant.compare",
         "entity.props_schema",
         "entity.get",

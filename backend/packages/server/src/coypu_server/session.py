@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Any
 from coypu_design.alignment.alignment_design import AlignmentDesign
 from coypu_design.alignment.parallel import DerivedTrack
 from coypu_document import coypub, migrations
-from coypu_document.coypub import StageRecord, StoredReading, VariantRecord
+from coypu_document.coypub import StageRecord, StoredReading, VariantRecord, WbsRecord
 from coypu_document.definitions import DefinitionRecord
 from coypu_document.design_codec import Continues, Generated, RegionRecord, design_key
 from coypu_document.design_tables import DesignRow
@@ -513,6 +513,9 @@ class ProjectState:
     stages: tuple[StageRecord, ...] = ()
     # The IFC class overrides of the entities, by entity id (ADR 0024 §3, T-222): one `ifc_map` row each.
     ifc_map: dict[str, coypub.IfcMapRecord] = field(default_factory=dict)
+    # The work breakdown structure's nodes and the project settings (T-210, ADR 0027 §6): context rows.
+    wbs: tuple[WbsRecord, ...] = ()
+    settings: dict[str, str] = field(default_factory=dict)
     # The definition files the document holds, by the SHA-256 of their text (one `definition` table, ADR
     # 0014 §4): the sections the designs use (T-179) and the items and assemblies the placed objects name
     # (T-191).

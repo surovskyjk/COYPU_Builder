@@ -1,0 +1,84 @@
+# A synthetic example WBS template shipped with COYPU Builder. Its node codes and names are made up for this file:
+# they are not taken from any standard or organisation. Your own template governs your project, so import it and
+# apply it before you rely on quantities by WBS.
+schema: coypu/wbs/1
+name: Example WBS (synthetic)
+nodes:
+  - code: "1"
+    name: Earthworks
+  - code: "2"
+    name: Track
+  - code: "3"
+    name: Junctions
+  - code: "4"
+    name: Structures
+    children:
+      - code: "4.1"
+        name: Bridges
+      - code: "4.2"
+        name: Tunnels
+      - code: "4.3"
+        name: Culverts
+      - code: "4.4"
+        name: Retaining walls
+  - code: "5"
+    name: Overhead line
+  - code: "6"
+    name: Signalling and lineside
+  - code: "7"
+    name: Stations and platforms
+  - code: "8"
+    name: Roads and crossings
+  - code: "9"
+    name: Other
+rules:
+  - match: {kind: alignment_design}
+    wbs: "2"
+  - match: {kind: junction}
+    wbs: "3"
+  - match: {kind: structure, structure_kind: bridge}
+    wbs: "4.1"
+  - match: {kind: structure, structure_kind: tunnel}
+    wbs: "4.2"
+  - match: {kind: structure, structure_kind: culvert}
+    wbs: "4.3"
+  - match: {kind: structure, structure_kind: wall}
+    wbs: "4.4"
+  - match: {kind: generator}
+    wbs: "5"
+  - match: {item: catenary_mast_assembly}
+    wbs: "5"
+  - match: {item: catenary_mast_h}
+    wbs: "5"
+  - match: {item: contact_wire}
+    wbs: "5"
+  - match: {item: insulator_simple}
+    wbs: "5"
+  - match: {item: tram_pole_bracket}
+    wbs: "5"
+  - match: {item: trolleybus_pole}
+    wbs: "5"
+  - match: {item: signal_post}
+    wbs: "6"
+  - match: {item: barrier_arm}
+    wbs: "6"
+  - match: {item: platform_edge_block}
+    wbs: "7"
+  - match: {item: platform_section}
+    wbs: "7"
+  - match: {item: crossing_deck}
+    wbs: "8"
+  - match: {item: bench}
+    wbs: "9"
+  - match: {item: bollard}
+    wbs: "9"
+  - match: {item: cantilever_simple}
+    wbs: "9"
+  - match: {item: fence_panel}
+    wbs: "9"
+  - match: {item: foundation_block}
+    wbs: "9"
+  - match: {item: tree_simple}
+    wbs: "9"
+  - match: {kind: object}
+    wbs: "9"

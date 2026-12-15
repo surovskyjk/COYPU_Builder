@@ -63,6 +63,18 @@ PROJECT_COLUMNS: tuple[str, ...] = (
 )
 """The columns the `project` row gains (ADR 0014 §4)."""
 
+PROJECT_SETTING_TABLE = "project_setting"
+"""The table of the project settings (T-210, ADR 0027 §5 and §6). It is not part of schema 2: a project holds
+it
+only once a setting is set, so a file written before the table existed opens and saves unchanged, and the
+table is
+dropped again when its last row is undone. Its rows are `(key, value)`, with the value as canonical JSON
+text."""
+
+PROJECT_SETTING_TABLE_SQL = (
+    f"CREATE TABLE IF NOT EXISTS {PROJECT_SETTING_TABLE} (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
+)
+
 SOURCE_FILE_TABLE = (
     "CREATE TABLE source_file ("
     " source_id TEXT NOT NULL, ordinal INTEGER NOT NULL, name TEXT NOT NULL, sha256 TEXT NOT NULL,"

@@ -56,6 +56,19 @@ MESSAGES: Final[dict[str, str]] = {
     "build.step_failed": "step {index} (line {line}), {method}: {message}",
     "build.export_failed": "export '{kind}' failed: {message}",
     "build.time": "--time must be an ISO 8601 date and time, got '{text}'",
+    # the work breakdown structure (T-210, ADR 0027 §6); the template's own refusals are the design package's
+    "wbs.bad_code": "a code is 1 to 32 characters: a letter or a digit, then letters, digits, '.', '_' or "
+    "'-'",
+    "wbs.bad_name": "a name is 1 to 200 characters",
+    "wbs.code_taken": "the code '{code}' is already used in the tree",
+    "wbs.unknown_node": "no WBS node '{id}' in the project",
+    "wbs.unknown_entity": "'{id}' is not a design row of the project",
+    "wbs.in_use": "{count} design rows use the node or its descendants: reassign them to another node first",
+    "wbs.move_into_self": "a node cannot move under itself or under one of its descendants",
+    "wbs.reassign_into_subtree": "the node that takes the rows cannot be one of the nodes being deleted",
+    "wbs.apply_one_of": "give the template's text or its hash, not both and not neither",
+    "wbs.template_unknown": "the project holds no WBS template with hash '{hash}'",
+    "wbs.definition": "the WBS template does not load (line {line}, column {column}): {message}",
 }
 
 

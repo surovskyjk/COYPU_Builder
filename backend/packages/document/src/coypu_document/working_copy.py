@@ -18,7 +18,16 @@ from coypu_document import coypub, history, migrations
 from coypu_document.coypub import ProjectDocument, ProjectFileError
 
 WORKING_FILE = "working.coypub"
-DATA_TABLES = ("project", "variant", "stage", "entity", "source_dataset", "source_object", "source_file")
+DATA_TABLES = (
+    "project",
+    "variant",
+    "stage",
+    "wbs",
+    "entity",
+    "source_dataset",
+    "source_object",
+    "source_file",
+)
 """The tables a full rewrite clears and writes again. The `history` table is kept (see `write_all`), and
 so are `blob` and `file_body`: they are named by content, and a history entry may still name them (T-166
 B2)."""
@@ -125,7 +134,10 @@ class WorkingCopy:
         try:
             for table in DATA_TABLES:
                 conn.execute(f"DELETE FROM {table}")
+            if coypub.has_table(conn, migrations.PROJECT_SETTING_TABLE):
+                conn.execute(f"DELETE FROM {migrations.PROJECT_SETTING_TABLE}")
             coypub.insert_rows(conn, document, saved_at, working=True)
+            coypub.drop_setting_table_if_empty(conn)
             if entry is not None:
                 history.delete_after(conn, 0 if drop_after is None else drop_after)
                 history.append(conn, entry)

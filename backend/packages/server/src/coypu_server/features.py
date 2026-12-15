@@ -7,8 +7,8 @@ method is in `DISPATCH` or in this map, never both (`check_disjoint`), and every
 is in one of them. `commands.is_command` reads `command` from the entry, so a command is known before its
 module is imported.
 
-The map ships empty: the handlers of the features that exist are still in `handlers.py`. A Phase 4 feature
-adds its entries here (docs/tasks/README.md, "Adding methods").
+The map holds the Phase 4 features' methods: each adds its entries here (docs/tasks/README.md, "Adding
+methods").
 """
 
 from __future__ import annotations
@@ -30,6 +30,20 @@ class FeatureHandler:
 
 
 FEATURE_HANDLERS: dict[str, FeatureHandler] = {
+    # T-210: the work breakdown structure (ADR 0027 §6): the reads, then the commands and the project settings
+    "wbs.list": FeatureHandler("coypu_server.wbs_views", "handle_wbs_list"),
+    "wbs.effective": FeatureHandler("coypu_server.wbs_views", "handle_wbs_effective"),
+    "wbs.create": FeatureHandler("coypu_server.wbs_commands", "handle_wbs_create", command=True),
+    "wbs.update": FeatureHandler("coypu_server.wbs_commands", "handle_wbs_update", command=True),
+    "wbs.move": FeatureHandler("coypu_server.wbs_commands", "handle_wbs_move", command=True),
+    "wbs.delete": FeatureHandler("coypu_server.wbs_commands", "handle_wbs_delete", command=True),
+    "wbs.apply_template": FeatureHandler(
+        "coypu_server.wbs_commands", "handle_wbs_apply_template", command=True
+    ),
+    "entity.set_wbs": FeatureHandler("coypu_server.wbs_commands", "handle_entity_set_wbs", command=True),
+    "project.set_setting": FeatureHandler(
+        "coypu_server.wbs_commands", "handle_project_set_setting", command=True
+    ),
     # T-222: the IFC export foundation (ADR 0024)
     "ifc.export": FeatureHandler("coypu_server.ifc_views", "handle_ifc_export"),
     "ifc.validate": FeatureHandler("coypu_server.ifc_views", "handle_ifc_validate"),

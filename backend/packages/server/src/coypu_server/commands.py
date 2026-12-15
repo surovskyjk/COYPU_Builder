@@ -34,11 +34,13 @@ from coypu_document.coypub import ProjectDocument
 from coypu_document.recorder import (
     ENTITY,
     PROJECT,
+    SETTING,
     SOURCE,
     SOURCE_FILES,
     SOURCE_OBJECTS,
     STAGE,
     VARIANT,
+    WBS,
     Change,
     RowKey,
 )
@@ -686,8 +688,10 @@ def _describe(revision: int, changes: tuple[Change, ...]) -> DocumentChange:
     full = False
     for change in changes:
         group, identity = change.key
-        if group in (PROJECT, VARIANT, STAGE):
-            full = True  # the place, a variant or a stage is not an entity: the client reloads what it shows
+        if group in (PROJECT, VARIANT, STAGE, WBS, SETTING):
+            # the place, a variant, a stage, a WBS node or a setting is not an entity: the client
+            # reloads what it shows
+            full = True
             continue
         if group in (SOURCE, SOURCE_OBJECTS, SOURCE_FILES):
             sources.append(identity)

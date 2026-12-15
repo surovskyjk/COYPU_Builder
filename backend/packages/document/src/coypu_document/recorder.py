@@ -13,8 +13,10 @@ A command names the row groups it touches, as keys. A group is one of:
 - `("project", "")`: the project's coordinate system and base point;
 - `("ifc_map", entity_id)`: one IFC override row of an entity (ADR 0024 §3, T-222);
 - `("definition", sha256)`: one definition file's row: a section a design uses (T-179), or an item or an
-  assembly a placed object names (T-191). A rule pack's or a template's row is written outside the commands,
-  once by its content, and never undone (T-189, T-176).
+  assembly a placed object names (T-191), or a WBS template the project applied (T-210). A rule pack's or a
+  template's row is written outside the commands, once by its content, and never undone (T-189, T-176).
+- `("wbs", id)`: one node of the work breakdown structure (T-210, ADR 0027 §6);
+- `("setting", key)`: one project setting, a `project_setting` row (T-210, `settings.py`).
 
 Before a commit the recorder reads each group's rows from the working copy, which still holds the state
 before the command, and serialises the group from the in-memory document, which the command has changed. A
@@ -52,6 +54,8 @@ VARIANT = "variant"
 STAGE = "stage"
 DEFINITION = "definition"
 IFC_MAP = "ifc_map"
+WBS = "wbs"
+SETTING = "setting"
 BLOB_TABLE = "blob"
 ENTITY_EXTRA_COLUMNS: tuple[str, ...] = tuple(column.split()[0] for column in migrations.ENTITY_COLUMNS)
 """The entity columns the document does not model (ADR 0014 §4), by name."""
@@ -101,6 +105,10 @@ def _scope(key: RowKey) -> tuple[str, str, tuple[object, ...]] | None:
         return "definition", "sha256 = ?", (identity,)
     if group == IFC_MAP:
         return "ifc_map", "entity_id = ?", (identity,)
+    if group == WBS:
+        return "wbs", "id = ?", (identity,)
+    if group == SETTING:
+        return migrations.PROJECT_SETTING_TABLE, "key = ?", (identity,)
     raise ValueError(f"no row group '{group}'")
 
 
@@ -115,6 +123,8 @@ def read_rows(conn: sqlite3.Connection, key: RowKey) -> tuple[RowImage, ...]:
         crs, base_point = conn.execute("SELECT crs, base_point FROM project").fetchone()
         return (("project", ("crs", "base_point"), (crs, base_point)),)
     table, where, params = scope
+    if table == migrations.PROJECT_SETTING_TABLE and not coypub.has_table(conn, table):
+        return ()
     cursor = conn.execute(f"SELECT * FROM {table} WHERE {where}{_ORDER.get(table, '')}", params)
     columns = tuple(column[0] for column in cursor.description)
     return tuple((table, columns, tuple(row)) for row in cursor.fetchall())
@@ -169,6 +179,11 @@ def key_images(document: ProjectDocument, key: RowKey) -> tuple[RowImage, ...]:
     if group == IFC_MAP:
         record = document.ifc_map.get(identity)
         return () if record is None else tuple(coypub.ifc_map_images((record,)))
+    if group == WBS:
+        return tuple(coypub.wbs_image(node) for node in document.wbs if node.id == identity)
+    if group == SETTING:
+        text = document.settings.get(identity)
+        return () if text is None else (coypub.setting_image(identity, text),)
     raise ValueError(f"no row group '{group}'")
 
 
@@ -217,6 +232,8 @@ def _in_document_order(document: ProjectDocument, keys: Iterable[RowKey]) -> lis
     rank: dict[RowKey, int] = {}
     held = (
         *((VARIANT, variant.id) for variant in document.variants),
+        *((WBS, node.id) for node in document.wbs),
+        *((SETTING, key) for key in document.settings),
         *((DEFINITION, sha256) for sha256 in document.definitions),
         *((SOURCE, source_id) for source_id in document.sources),
         *((ENTITY, identity) for identity in document.alignments),
@@ -273,6 +290,11 @@ def apply_all(conn: sqlite3.Connection, groups: Iterable[tuple[RowKey, tuple[Row
     (the one preferred variant, ADR 0014 §4, swaps between two variant rows). The project row takes its place
     columns in place, and keeps the rest."""
     groups = list(groups)
+    touches_settings = any(key[0] == SETTING for key, _images in groups)
+    if touches_settings:
+        coypub.ensure_setting_table(
+            conn
+        )  # a setting's row is deleted and inserted in a table that may not exist
     for key, _images in groups:
         scope = _scope(key)
         if scope is not None:
@@ -284,6 +306,8 @@ def apply_all(conn: sqlite3.Connection, groups: Iterable[tuple[RowKey, tuple[Row
                 conn.execute("UPDATE project SET crs = ?, base_point = ?", values)
         else:
             coypub.emit_rows(conn, images)
+    if touches_settings:
+        coypub.drop_setting_table_if_empty(conn)
 
 
 def apply(conn: sqlite3.Connection, key: RowKey, images: tuple[RowImage, ...]) -> None:
