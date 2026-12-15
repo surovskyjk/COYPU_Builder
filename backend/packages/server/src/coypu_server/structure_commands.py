@@ -14,7 +14,6 @@ it is remapped and flagged `structure.station_outside`; it is never deleted.
 from __future__ import annotations
 
 import math
-import uuid
 from collections.abc import Iterable, Mapping
 from dataclasses import replace
 
@@ -30,6 +29,7 @@ from coypu_document.design_tables import DesignRow, status_after_edit
 from coypu_document.recorder import DEFINITION, ENTITY, RowKey
 from coypu_document.structure_rows import STRUCTURE_KIND, StructureRecord
 from coypu_kernel.geometry.alignment import Alignment
+from coypu_kernel.ids import new_id
 from coypu_protocol import messages as wire
 from coypu_protocol.messages import ErrorCode
 from coypu_server.commands import CORRIDOR_SPANS_KEY, CommandOutcome, SpanChange, command
@@ -147,7 +147,7 @@ def _structure_place(
     check_placement(project, entry, params, req.alignment_id, lo, hi)
     sha = entry.record.sha256
     record = StructureRecord(
-        guid=str(uuid.uuid4()),
+        guid=str(new_id()),
         name=req.name or entry.family.name,
         alignment_id=req.alignment_id,
         s_from=lo,
@@ -160,12 +160,12 @@ def _structure_place(
         project.definitions[sha] = entry.record
         keys.add((DEFINITION, sha))
     row = DesignRow(
-        id=str(uuid.uuid4()),
+        id=str(new_id()),
         kind=STRUCTURE_KIND,
         parent=None,
         data=structure_rows.structure_text(record),
         variant_id=project.active_variant_id(),
-        lineage=str(uuid.uuid4()),
+        lineage=str(new_id()),
         status=NEW,
     )
     project.design[row.id] = row

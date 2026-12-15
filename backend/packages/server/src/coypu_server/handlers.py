@@ -22,7 +22,6 @@ from datetime import date
 from functools import partial
 from pathlib import Path
 from typing import Any
-from uuid import uuid4
 
 import msgspec
 import numpy as np
@@ -160,6 +159,7 @@ from coypu_kernel.crs import (
 )
 from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.geometry.cant import RotationPivot
+from coypu_kernel.ids import new_id
 from coypu_kernel.imagery import ImageryLayer, bounds_meet
 from coypu_kernel.lrs import frames
 from coypu_kernel.messages import MessageError, keyed
@@ -806,7 +806,7 @@ def handle_project_new(session: Session, params: dict[str, Any] | None) -> Handl
         if req.base_point is not None
         else None
     )
-    project = ProjectState(project_id=str(uuid4()), crs=crs, base_point=base)
+    project = ProjectState(project_id=str(new_id()), crs=crs, base_point=base)
     project.variants = (coypub.base_variant(project.project_id, project.created_at),)
     store = ProjectStore.create()
     try:
@@ -2093,7 +2093,7 @@ def _import_alignments(
     for raw in raws:
         conversion = to_alignment(raw, crs)
         aln = conversion.alignment
-        alignment_id = str(uuid4())
+        alignment_id = str(new_id())
         project.alignments[alignment_id] = AlignmentEntry(
             aln, tuple(conversion.report.warnings), profile_idealised
         )
@@ -2528,7 +2528,7 @@ async def _import_coypu_parts(
             trainsets[trainset.id] = trainset
             trainset_id = trainset.id
             trainset_summaries.append(_trainset_summary(trainset))
-        run_id = str(uuid4())
+        run_id = str(new_id())
         entry = RunEntry(run=run, source="coypu", alignment_id=sole_alignment_id, trainset_id=trainset_id)
         runs[run_id] = entry
         run_summaries.append(_run_summary(run_id, entry))
@@ -2572,7 +2572,7 @@ async def handle_import_kinematics(session: Session, params: dict[str, Any] | No
     report_progress("reading", 0)
     run = await _offload(session, _read_kinematics, path, stops_path)
     check_job()  # a cancel stops the import here, before it changes the project (T-163 Part B)
-    run_id = str(uuid4())
+    run_id = str(new_id())
     entry = RunEntry(run=run, source="csv", alignment_id=req.alignment_id, attached_key=attached_key)
     project.runs[run_id] = entry
     keys = {(recorder.ENTITY, run_id)}
@@ -5597,7 +5597,7 @@ def _variant_create(session: Session, project: ProjectState, req: VariantCreateP
     _check_free_variant_name(project, name, None)
     note = _checked_text(req.note, "note", minimum=0, maximum=variants.NOTE_MAX)
     parent = _variant_of(project, req.parent_id if req.parent_id is not None else _active_variant_id(project))
-    variant_id = str(uuid4())
+    variant_id = str(new_id())
     copies = design_tables.copy_rows(_working_connection(project), parent.id, variant_id)
     record = VariantRecord(variant_id, name, False, parent.id, coypub.now_iso(), note)
     project.variants = (*project.variants, record)
@@ -5928,7 +5928,7 @@ def _stage_create(session: Session, project: ProjectState, req: StageCreateParam
     _check_span(start, end)
     note = _checked_text(req.note, "note", minimum=0, maximum=variants.NOTE_MAX)
     order = max((stage.order for stage in project.stages), default=-1) + 1
-    stage = StageRecord(str(uuid4()), name, order, start, end, note)
+    stage = StageRecord(str(new_id()), name, order, start, end, note)
     project.stages = (*project.stages, stage)
     return msgspec.to_builtins(IdResult(id=stage.id)), frozenset({(commands.STAGE, stage.id)})
 

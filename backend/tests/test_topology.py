@@ -16,15 +16,22 @@ from coypu_model.topology.graph import (
 
 
 def _malformed_network() -> Network:
-    n1, n2 = new_id(), new_id()
+    n1, n2 = new_id().hex, new_id().hex
     turnout = Node(id=n2, position=(0.0, 0.0, 0.0), junction=Junction(JunctionKind.TURNOUT))
     duplicate = Node(id=n1, position=(20.0, 0.0, 0.0))
     nodes = (Node(id=n1, position=(0.0, 0.0, 0.0)), turnout, duplicate)
     links = (
-        Link(id=new_id(), alignment_id=new_id(), start_node=n1, end_node=n2, s_start=0.0, s_end=10.0),
-        Link(id=new_id(), alignment_id=new_id(), start_node=n2, end_node="missing", s_start=10.0, s_end=10.0),
+        Link(id=new_id().hex, alignment_id=new_id().hex, start_node=n1, end_node=n2, s_start=0.0, s_end=10.0),
+        Link(
+            id=new_id().hex,
+            alignment_id=new_id().hex,
+            start_node=n2,
+            end_node="missing",
+            s_start=10.0,
+            s_end=10.0,
+        ),
     )
-    return Network(id=new_id(), mode=Mode.HEAVY_RAIL, nodes=nodes, links=links)
+    return Network(id=new_id().hex, mode=Mode.HEAVY_RAIL, nodes=nodes, links=links)
 
 
 def test_build_graph_is_a_multigraph_keyed_by_entity_id(tram_network):

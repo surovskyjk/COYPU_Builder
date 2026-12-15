@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "COYPU build recipe, version 1 (ADR 0028 §1)",
+  "type": "object",
+  "required": ["schema", "project", "steps"],
+  "properties": {
+    "schema": {"const": "coypu/build/1"},
+    "project": {
+      "type": "object",
+      "required": ["name", "crs", "base_point"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"type": "string", "minLength": 1, "maxLength": 200},
+        "crs": {"type": "string", "minLength": 1, "maxLength": 200},
+        "base_point": {
+          "oneOf": [
+            {"const": "auto"},
+            {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}
+          ]
+        },
+        "template": {"type": "string", "minLength": 1, "maxLength": 200}
+      }
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "minProperties": 1,
+        "properties": {
+          "as": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+          "wait": {"type": "boolean"}
+        }
+      }
+    },
+    "exports": {
+      "type": "array",
+      "items": {"type": "object", "minProperties": 1, "maxProperties": 1}
+    }
+  },
+  "additionalProperties": false
+}

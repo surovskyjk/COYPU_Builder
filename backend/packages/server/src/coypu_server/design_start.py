@@ -8,7 +8,6 @@ executor itself reads no file.
 
 from __future__ import annotations
 
-import uuid
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -28,6 +27,7 @@ from coypu_document.design_tables import status_after_edit
 from coypu_document.recorder import ENTITY
 from coypu_io_landxml import design_csv
 from coypu_io_landxml.design_csv import PiRow, VpiRow
+from coypu_kernel.ids import new_id
 from coypu_kernel.modes import Mode
 from coypu_params.template import Template
 from coypu_protocol import messages as wire
@@ -116,7 +116,7 @@ def _store_new(project: ProjectState, design: AlignmentDesign) -> wire.DesignCre
     stored = StoredDesign(
         design=design,
         variant_id=project.active_variant_id(),
-        lineage=str(uuid.uuid4()),
+        lineage=str(new_id()),
         status="new",
     )
     key = design_commands._store(project, coypub.alignment_design_row(design.id, stored), stored)
@@ -151,7 +151,7 @@ def _create_from_points(session: Session, project: ProjectState, req: DrawReques
     params = req.params
     if len(params.points) < 2:
         raise _refusal(f"a design needs at least 2 points, got {len(params.points)}")
-    design_id = str(uuid.uuid4())
+    design_id = str(new_id())
     try:
         design = design_from_points(
             id=design_id,
@@ -199,7 +199,7 @@ def _import_new(project: ProjectState, req: CsvImportRequest) -> CommandOutcome:
     if req.pis is None:
         raise _refusal("a new design needs pis_path")
     defaults = curve_defaults(req.template)
-    design_id = str(uuid.uuid4())
+    design_id = str(new_id())
     try:
         pis, cant = design_csv.pis_from_rows(req.pis, defaults=defaults)
         plan = AlignmentDesign(

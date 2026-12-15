@@ -24,8 +24,9 @@ import sqlite3
 import tempfile
 import time
 import uuid
-from collections.abc import Collection, Iterable, Iterator, Mapping
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from contextlib import contextmanager, nullcontext
+from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -377,8 +378,24 @@ class ProjectDocument:
         }
 
 
+_CLOCK: ContextVar[Callable[[], datetime] | None] = ContextVar("coypub_clock", default=None)
+"""A fixed clock for the dates a document holds (ADR 0028 §2, the CLI's `--time`); None reads the system
+clock."""
+
+
 def now_iso() -> str:
-    return datetime.now(UTC).isoformat(timespec="seconds")
+    clock = _CLOCK.get()
+    moment = datetime.now(UTC) if clock is None else clock()
+    return moment.isoformat(timespec="seconds")
+
+
+@contextmanager
+def use_clock(clock: Callable[[], datetime] | None) -> Iterator[None]:
+    token = _CLOCK.set(clock)
+    try:
+        yield
+    finally:
+        _CLOCK.reset(token)
 
 
 def _crs_text(crs: ProjectCRS | None) -> str | None:

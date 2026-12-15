@@ -572,9 +572,9 @@ async def test_imagery_revision_and_attribution(server_url, tmp_path, monkeypatc
 def test_copernicus_source_carries_its_liability_notice(monkeypatch):
     registry.register_provider(copernicus.CopernicusGlo30Provider())
     grid = TerrainGrid(TILE_W - 512.0, TILE_N + 512.0, 16.0, 16.0, np.full((96, 96), 150.0))
-    object_id = new_id()
+    object_id = new_id().hex
     dataset = SourceDataset(
-        id=new_id(),
+        id=new_id().hex,
         kind=SourceKind.TERRAIN,
         name="glo30",
         format_id="geotiff",
@@ -1098,9 +1098,9 @@ def test_warped_cells_sit_where_pyproj_puts_them(tmp_path, source_crs):
 
 
 def _entry(kind: SourceKind, origin, payloads: dict[str, object]) -> SourceEntry:
-    ids = {key: new_id() for key in payloads}
+    ids = {key: new_id().hex for key in payloads}
     dataset = SourceDataset(
-        id=new_id(),
+        id=new_id().hex,
         kind=kind,
         name=kind.value,
         format_id="test",

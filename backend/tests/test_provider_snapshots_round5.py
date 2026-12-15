@@ -720,7 +720,7 @@ def _terrain_params(las: Path) -> dict:
 
 def _report_with(anchor) -> ChangeReport:
     """A change report of one added object at `anchor`."""
-    added = ChangedObject(key="k1", id=new_id(), subclass="Building", anchor=anchor)
+    added = ChangedObject(key="k1", id=new_id().hex, subclass="Building", anchor=anchor)
     return ChangeReport(
         added=(added,),
         changed=(),
@@ -881,7 +881,7 @@ async def test_the_advisory_warnings_of_an_open_are_bounded(server_url, tmp_path
         template = json.loads(raw)
         template["fetched_at"] = "not a time"
         for _ in range(count):
-            copy_id = new_id()
+            copy_id = new_id().hex
             data = json.loads(json.dumps(template))
             data["dataset"]["id"] = copy_id
             conn.execute("INSERT INTO source_dataset (id, data) VALUES (?, ?)", (copy_id, json.dumps(data)))

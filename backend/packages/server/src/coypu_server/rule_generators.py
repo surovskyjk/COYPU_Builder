@@ -26,7 +26,6 @@ from __future__ import annotations
 import math
 import re
 import threading
-import uuid
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from functools import lru_cache
@@ -54,6 +53,7 @@ from coypu_document.placement_rows import (
     ObjectRecord,
 )
 from coypu_document.recorder import DEFINITION, ENTITY, RowKey
+from coypu_kernel.ids import new_id
 from coypu_protocol import messages as wire
 from coypu_protocol.messages import ErrorCode
 from coypu_server import check_view, junction_network
@@ -408,7 +408,7 @@ def regenerate(
 
 def _object(record: GeneratorRecord, generator_id: str, key: str, spec: ObjectSpec, chosen: Placeable):
     return ObjectRecord(
-        guid=str(uuid.uuid4()),
+        guid=str(new_id()),
         ref=chosen.sha256,
         ref_kind=chosen.kind,
         name=f"{record.name} {spec.role}",
@@ -552,7 +552,7 @@ def create(project: ProjectState, params: wire.GeneratorCreateParams) -> Command
     run = run_of(project, entry.layout, spec, dict(parameters))
     keys = _add_definitions(project, prepared)
     record = GeneratorRecord(
-        guid=str(uuid.uuid4()),
+        guid=str(new_id()),
         ref=entry.record.sha256,
         ref_kind=DEFINITION_KIND,
         name=params.name or entry.layout.name,

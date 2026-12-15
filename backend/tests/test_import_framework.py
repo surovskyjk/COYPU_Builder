@@ -1255,7 +1255,7 @@ def test_generated_docs_check_exits_zero():
 
 
 def test_new_ids_are_never_derived_from_keys():
-    assert new_id() != new_id()
+    assert new_id().hex != new_id().hex
     a = reconcile((), {"same-key": "h"})
     b = reconcile((), {"same-key": "h"})
     assert a.objects[0].id != b.objects[0].id

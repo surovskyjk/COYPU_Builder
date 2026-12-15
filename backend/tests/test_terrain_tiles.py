@@ -479,7 +479,7 @@ async def test_a_level_with_too_many_tiles_is_refused_with_a_hint(server_url, tm
 
 def test_a_source_set_directly_still_gets_a_new_cache_and_revision():
     dataset = SourceDataset(
-        id=new_id(),
+        id=new_id().hex,
         kind=SourceKind.TERRAIN,
         name="direct",
         format_id="test",
@@ -529,11 +529,11 @@ def test_a_sources_clip_polygon_cuts_its_triangles_in_the_stack():
     )  # fmt: skip  -- two 40 m arms with a 20 m gap, which no edge limit would cut
     sample = sample_irregular(clip.bounds, 3.0, seed=5)
     cloud = sample[shapely.contains_xy(clip, sample[:, 0], sample[:, 1])]
-    object_id = EntityId(new_id())
+    object_id = EntityId(new_id().hex)
 
     def project_with(coverage) -> ProjectState:
         dataset = SourceDataset(
-            id=new_id(), kind=SourceKind.TERRAIN, name="u", format_id="test", origin=FileOrigin((), ()),
+            id=new_id().hex, kind=SourceKind.TERRAIN, name="u", format_id="test", origin=FileOrigin((), ()),
             settings=ImportSettings(), declared_crs=None, effective_crs="EPSG:5514", transformation="none",
             transformation_accuracy_m=0.0, licence="", attribution="", imported_at="", tool_version="",
             objects=(ObjectRecord("u", object_id, "x"),),

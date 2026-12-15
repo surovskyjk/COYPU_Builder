@@ -33,7 +33,7 @@ class Trainset:
         between units as well as within them, since the same `coupling_gap_m` is reused throughout.
         """
         return cls(
-            id=new_id(),
+            id=new_id().hex,
             spec_key=spec.key,
             cars=spec.cars * units,
             coupling_gap_m=spec.coupling_gap_m,

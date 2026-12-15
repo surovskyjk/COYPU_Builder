@@ -15,7 +15,6 @@ An object whose station leaves its track is kept and flagged. A world-anchored o
 from __future__ import annotations
 
 import math
-import uuid
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
@@ -39,6 +38,7 @@ from coypu_document.placement_rows import (
     ObjectRecord,
 )
 from coypu_document.recorder import DEFINITION, ENTITY, RowKey
+from coypu_kernel.ids import new_id
 from coypu_model.anchor import LrsAnchor, Placement, WorldAnchor
 from coypu_protocol import messages as wire
 from coypu_protocol.messages import ErrorCode
@@ -205,12 +205,12 @@ def _put(project: ProjectState, row: DesignRow, data: str, *, edited: bool = Tru
 
 def _new_row(project: ProjectState, kind: str, data: str, variant_id: str, parent: str | None) -> DesignRow:
     row = DesignRow(
-        id=str(uuid.uuid4()),
+        id=str(new_id()),
         kind=kind,
         parent=parent,
         data=data,
         variant_id=variant_id,
-        lineage=str(uuid.uuid4()),
+        lineage=str(new_id()),
         status=NEW,
     )
     project.design[row.id] = row
@@ -345,7 +345,7 @@ def _object_place(session: Session, project: ProjectState, req: wire.ObjectPlace
     parameters = parameters_of(req.parameters)
     flat = library.flattened(placeable.sha256, placeable.refs, dict(parameters))
     record = ObjectRecord(
-        guid=str(uuid.uuid4()),
+        guid=str(new_id()),
         ref=placeable.sha256,
         ref_kind=placeable.kind,
         name=req.name or placeable.definition.name,
@@ -603,7 +603,7 @@ def regenerate(
         keys |= _drop(project, item.object_id)
     for slot in plan.create:
         new = ObjectRecord(
-            guid=str(uuid.uuid4()),
+            guid=str(new_id()),
             ref=record.ref,
             ref_kind=record.ref_kind,
             name=record.name,
@@ -682,7 +682,7 @@ def _generator_create(session: Session, project: ProjectState, req: GeneratorReq
     )
     placeable, spec, parameters = prepared.placeable, prepared.spec, prepared.parameters
     record = GeneratorRecord(
-        guid=str(uuid.uuid4()),
+        guid=str(new_id()),
         ref=placeable.sha256,
         ref_kind=placeable.kind,
         name=params.name or placeable.definition.name,

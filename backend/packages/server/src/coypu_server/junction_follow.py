@@ -27,7 +27,6 @@ leg's end, keeps its design and is flagged `design.continues_not_anchored`.
 from __future__ import annotations
 
 import math
-import uuid
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
@@ -48,6 +47,7 @@ from coypu_document.design_tables import DesignRow, status_after_edit
 from coypu_document.junction_rows import FLAGGED, JUNCTION_KIND, OK, JunctionRecord
 from coypu_document.recorder import ENTITY, RowKey
 from coypu_kernel.geometry.alignment import Alignment
+from coypu_kernel.ids import new_id
 from coypu_protocol import messages as wire
 from coypu_server import (
     design_commands,
@@ -136,12 +136,12 @@ def write_legs(
         leg_id = old_legs.get(key)
         entry = None if leg_id is None else project.design_entry(leg_id)
         if entry is None or entry.generated is None:
-            leg_id = str(uuid.uuid4())
+            leg_id = str(new_id())
             design = replace(leg.design, id=leg_id)
             stored = StoredDesign(
                 design=design,
                 variant_id=variant_id,
-                lineage=str(uuid.uuid4()),
+                lineage=str(new_id()),
                 status="new",
                 generated=Generated(junction_id, key),
             )
@@ -195,12 +195,12 @@ def put_junction(project: ProjectState, row: DesignRow, record: JunctionRecord) 
 
 def new_junction_row(project: ProjectState) -> DesignRow:
     return DesignRow(
-        id=str(uuid.uuid4()),
+        id=str(new_id()),
         kind=JUNCTION_KIND,
         parent=None,
         data="",
         variant_id=project.active_variant_id(),
-        lineage=str(uuid.uuid4()),
+        lineage=str(new_id()),
         status="new",
     )
 

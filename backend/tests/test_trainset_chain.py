@@ -61,7 +61,7 @@ def _car(**overrides) -> CarSpec:
 
 def _trainset(cars, coupling_gap_m: float = 1.0) -> Trainset:
     return Trainset(
-        id=new_id(),
+        id=new_id().hex,
         spec_key="test",
         cars=tuple(cars),
         coupling_gap_m=coupling_gap_m,
@@ -176,7 +176,7 @@ def test_clamping_near_either_end_is_flagged_and_stays_finite(kralupy, dmu_train
 def test_tram_fixture_poses_with_a_two_car_consist(catalogue, tram_alignments):
     tram_spec = catalogue["tram_generic"]
     two_car = Trainset(
-        id=new_id(),
+        id=new_id().hex,
         spec_key=tram_spec.key,
         cars=tram_spec.cars[:2],
         coupling_gap_m=tram_spec.coupling_gap_m,
@@ -310,7 +310,7 @@ def test_golden_tram_block_matches_a_fresh_pose_of_the_same_fixture(tram_alignme
 
     spec = catalogue["tram_generic"]
     two_car = Trainset(
-        id=new_id(),
+        id=new_id().hex,
         spec_key=spec.key,
         cars=spec.cars[:2],
         coupling_gap_m=spec.coupling_gap_m,

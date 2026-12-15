@@ -341,7 +341,7 @@ def derive(
         return Derivation(None, UNKNOWN, unrepresented)
 
     shape = AlignmentDesign(
-        id=id if id is not None else new_id(),
+        id=id if id is not None else new_id().hex,
         name=alignment.name,
         mode=alignment.mode,
         station_start=s0,

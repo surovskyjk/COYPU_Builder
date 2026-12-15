@@ -1,0 +1,55 @@
+schema: coypu/build/1
+project:
+  name: kralupy_smoke
+  crs: EPSG:5514
+  base_point: auto
+steps:
+  - import.landxml:
+      path:
+        file: kralupy_neratovice_092.xml
+    as: track
+  - design.derive:
+      alignment_id: $track
+    as: main
+  - section.assign:
+      design_id: $main.design_id
+      regions:
+        - station_from: 1000.0
+          station_to: 17000.0
+          section_ref: 4fbd05b5a3ab7e0c8c5f159aea3ecbf9ab38399dedbfb6af08500eeec996247b
+          bindings: {}
+          parameter_overrides: {}
+  - generator.create:
+      kind: array
+      ref: catenary_mast_h
+      spec:
+        kind: array
+        alignment: $main.design_id
+        s_from: 3900.0
+        s_to: 6200.0
+        spacing: 50.0
+      parameters: {}
+      name: catenary
+    as: catenary
+  - junction.place:
+      family: heavy_rail_turnout_r300_1in9
+      placement:
+        main: $main.design_id
+        station: 5000.0
+        hand: left
+        direction: 1
+    as: turnout
+  - variant.create:
+      name: Changed VPI
+    as: variant
+  - variant.activate:
+      id: $variant
+  - design.derive:
+      alignment_id: $track
+    as: variant_design
+  - design.edit:
+      design_id: $variant_design.design_id
+      edit:
+        kind: move_vpi
+        index: 1
+        height: 166.6

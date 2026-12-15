@@ -16,9 +16,10 @@ import time
 from collections.abc import Callable
 from datetime import UTC, datetime
 
-from coypu_kernel import __version__
+from coypu_kernel import __version__, ids
 from coypu_protocol import PROTOCOL_VERSION
 
+ID_SEED_VARIABLE = "COYPU_BUILDER_ID_SEED"  # a test's seed of the served backend's ids (ADR 0028 §3)
 SHUTDOWN_DEADLINE_S = 15.0  # the shutdown after stop has this long; then the backend ends itself (T-158)
 EXECUTOR_WAIT_S = 10.0  # the default executor's bounded wait, inside the deadline (T-158)
 DEADLINE_EXIT_CODE = 3  # "stopped by the shutdown deadline"; a clean stop exits 0
@@ -135,6 +136,12 @@ def build_parser() -> argparse.ArgumentParser:
     from coypu_cli.landxml import add_landxml_parser
 
     add_landxml_parser(sub)
+
+    from coypu_cli.build import add_build_parser
+    from coypu_cli.export import add_export_parser
+
+    add_build_parser(sub)
+    add_export_parser(sub)
 
     serve = sub.add_parser(
         "serve",
@@ -289,7 +296,18 @@ def main(argv: list[str] | None = None) -> int:
         from coypu_cli.landxml import run_landxml_export
 
         return run_landxml_export(args)
+    if args.command == "build":
+        from coypu_cli.build import run_build
+
+        return run_build(args)
+    if args.command == "export":
+        from coypu_cli.export import run_export
+
+        return run_export(args)
     if args.command == "serve":
+        seed = os.environ.get(ID_SEED_VARIABLE)
+        if seed:  # the app's backend is seeded only under a test (ADR 0028 §3)
+            ids.set_process_source(ids.seeded_source(seed))
         deadline = ShutdownDeadline(os.getpid())
         try:
             asyncio.run(_serve(args.port, args.exit_with_parent, deadline))

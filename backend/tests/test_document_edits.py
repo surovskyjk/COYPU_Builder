@@ -130,7 +130,7 @@ def _dataset(
     name: str, kind: SourceKind, origin, objects, settings: ImportSettings, **text: str
 ) -> SourceDataset:
     return SourceDataset(
-        id=new_id(),
+        id=new_id().hex,
         kind=kind,
         name=name,
         format_id="synthetic",
@@ -165,7 +165,7 @@ def _add_terrain(
     surface_model: bool = False,
     attribution: str = "Fine survey attribution",
 ) -> str:
-    object_id = new_id()
+    object_id = new_id().hex
     dataset = _dataset(
         name,
         SourceKind.TERRAIN,
@@ -182,7 +182,7 @@ def _add_terrain(
 
 
 def _add_imagery(wire: Wire, name: str, resolution_m: float | None, *, payload: bool = True) -> str:
-    object_id = new_id()
+    object_id = new_id().hex
     dataset = _dataset(
         name,
         SourceKind.IMAGERY,

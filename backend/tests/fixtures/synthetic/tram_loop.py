@@ -74,33 +74,41 @@ def build_tram_loop() -> tuple[Network, dict[EntityId, Alignment]]:
         mode=Mode.LIGHT_RAIL_TRAM,
     )
 
-    street_id, loop_id = new_id(), new_id()
+    street_id, loop_id = new_id().hex, new_id().hex
 
     node_terminus = Node(
-        new_id(), (0.0, 0.0, ELEVATION_M), junction=Junction(JunctionKind.BUFFER_STOP), name="terminus"
+        new_id().hex, (0.0, 0.0, ELEVATION_M), junction=Junction(JunctionKind.BUFFER_STOP), name="terminus"
     )
-    node_mid = Node(new_id(), _point(arc.end), name="street_mid")
+    node_mid = Node(new_id().hex, _point(arc.end), name="street_mid")
     node_entry = Node(
-        new_id(),
+        new_id().hex,
         _point(line2.end),
         junction=Junction(JunctionKind.TURNOUT, {"hand": "left", "radius_m": LOOP_RADIUS_M}),
         name="loop_entry",
     )
     far_side_station = (arc_start_s + arc_end_s) / 2.0
-    node_far_side = Node(new_id(), _point(loop_horizontal.point([far_side_station])[0]), name="loop_far_side")
+    node_far_side = Node(
+        new_id().hex, _point(loop_horizontal.point([far_side_station])[0]), name="loop_far_side"
+    )
 
     loop_end_s = loop_horizontal.station_end
     links = (
-        Link(new_id(), street_id, node_terminus.id, node_mid.id, 0.0, 100.0, name="street_in"),
-        Link(new_id(), street_id, node_mid.id, node_entry.id, 100.0, 150.0, name="street_out"),
-        Link(new_id(), loop_id, node_entry.id, node_far_side.id, 0.0, far_side_station, name="loop_out"),
+        Link(new_id().hex, street_id, node_terminus.id, node_mid.id, 0.0, 100.0, name="street_in"),
+        Link(new_id().hex, street_id, node_mid.id, node_entry.id, 100.0, 150.0, name="street_out"),
+        Link(new_id().hex, loop_id, node_entry.id, node_far_side.id, 0.0, far_side_station, name="loop_out"),
         Link(
-            new_id(), loop_id, node_far_side.id, node_entry.id, far_side_station, loop_end_s, name="loop_back"
+            new_id().hex,
+            loop_id,
+            node_far_side.id,
+            node_entry.id,
+            far_side_station,
+            loop_end_s,
+            name="loop_back",
         ),
     )
 
     network = Network(
-        id=new_id(),
+        id=new_id().hex,
         mode=Mode.LIGHT_RAIL_TRAM,
         nodes=(node_terminus, node_mid, node_entry, node_far_side),
         links=links,

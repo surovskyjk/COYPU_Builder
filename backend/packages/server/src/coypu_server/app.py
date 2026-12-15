@@ -23,6 +23,7 @@ from websockets.asyncio.server import serve as ws_serve
 from websockets.exceptions import ConnectionClosed
 
 from coypu_document import store as project_store
+from coypu_kernel import ids
 from coypu_kernel.cancel import Cancelled, CancelToken, DeadlineExceeded
 from coypu_protocol import PROTOCOL_VERSION
 from coypu_protocol.codec import decode_frame, encode_frame, pack_blobs
@@ -106,6 +107,11 @@ def _handler_of(method: str) -> Any:
     handler = getattr(importlib.import_module(entry.module), entry.function)
     _FEATURE_FUNCTIONS[method] = handler
     return handler
+
+
+def _history_cursor(session: Session) -> int:
+    """The history position a method runs at: its seeded ids are keyed by it (ADR 0028 §3)."""
+    return 0 if session.project is None else session.project.history_cursor
 
 
 def _error_frame(
@@ -213,9 +219,10 @@ async def _handle(session: Session, envelope: Envelope, job: Job | None = None) 
             job.token.check()  # cancelled while it waited for its turn: it starts nothing
         if mutates and envelope.method not in REPLACING_METHODS and session.project is not None:
             await settle_working(session, session.project)  # a stale copy is written from memory first
-        outcome = handler(session, envelope.params)
-        if inspect.isawaitable(outcome):
-            outcome = await outcome
+        with ids.method_scope(_history_cursor(session), envelope.method, envelope.params):
+            outcome = handler(session, envelope.params)
+            if inspect.isawaitable(outcome):
+                outcome = await outcome
         result, blobs = outcome
         if envelope.method in JOB_METHODS:
             result = {**result, "started_revision": started}

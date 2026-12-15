@@ -10,7 +10,6 @@ an edit (ADR 0015 §6). `design.preview` and the readers of a design live in `de
 from __future__ import annotations
 
 import math
-import uuid
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -46,6 +45,7 @@ from coypu_document.coypub import StoredDesign
 from coypu_document.design_codec import RegionRecord, design_key
 from coypu_document.design_tables import DesignRow, status_after_edit
 from coypu_document.recorder import ENTITY, RowKey
+from coypu_kernel.ids import new_id
 from coypu_kernel.modes import Mode
 from coypu_params.template import Template
 from coypu_protocol import messages as wire
@@ -437,7 +437,7 @@ def _design_create(session: Session, project: ProjectState, req: wire.DesignCrea
         mode = Mode(req.mode)
     except ValueError:
         raise _refusal(f"unknown mode '{req.mode}'") from None
-    design_id = str(uuid.uuid4())
+    design_id = str(new_id())
     try:
         design = AlignmentDesign(
             id=design_id,
@@ -457,7 +457,7 @@ def _design_create(session: Session, project: ProjectState, req: wire.DesignCrea
     stored = StoredDesign(
         design=design,
         variant_id=project.active_variant_id(),
-        lineage=str(uuid.uuid4()),
+        lineage=str(new_id()),
         status="new",
         continues=continues,
     )
@@ -513,7 +513,7 @@ def _design_derive(session: Session, project: ProjectState, req: wire.DesignDeri
         )
         if value is not None
     }
-    design_id = str(uuid.uuid4())
+    design_id = str(new_id())
     try:
         derivation = derive(source.alignment, id=design_id, **tolerances)
     except ValueError as exc:
@@ -527,7 +527,7 @@ def _design_derive(session: Session, project: ProjectState, req: wire.DesignDeri
         source_alignment_id=req.alignment_id,
         derivation=msgspec.to_builtins(report),
         variant_id=project.active_variant_id(),
-        lineage=str(uuid.uuid4()),
+        lineage=str(new_id()),
         status="existing",
     )
     _store(project, coypub.alignment_design_row(design_id, stored), stored)
@@ -887,7 +887,7 @@ def _design_add_parallel(
     else:
         rule = rule_of(req.rule)
     extent = extent_of(req.extent)
-    design_id = str(uuid.uuid4())
+    design_id = str(new_id())
     where = "left" if req.side == parallel.LEFT else "right"
     name = req.name if req.name is not None else f"{reference.design.name} ({where})"
     base = evaluation_of(project.evaluations, reference.row.id, reference.design)
@@ -905,7 +905,7 @@ def _design_add_parallel(
     stored = StoredDesign(
         design=evaluation.design,
         variant_id=reference.variant_id,
-        lineage=str(uuid.uuid4()),
+        lineage=str(new_id()),
         status="new",
         derived=DerivedTrack(reference=reference.lineage, side=req.side, rule=rule, extent=extent),
     )

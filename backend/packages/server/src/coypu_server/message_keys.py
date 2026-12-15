@@ -31,6 +31,31 @@ MESSAGES: Final[dict[str, str]] = {
         "the design '{design}' is in mode '{design_mode}', but the junction family '{family}' takes designs "
         "in mode '{family_mode}'"
     ),
+    "recipe.step_shape": (
+        "a step names one method, with optional 'as' and 'wait'; this step names {count} methods"
+    ),
+    "recipe.unknown_method": "unknown method '{method}'",
+    "recipe.method_excluded": "method '{method}' cannot be named in a recipe: {reason}",
+    "recipe.step_params": "the params of '{method}' must be a mapping",
+    "recipe.symbol_undefined": "'{symbol}' is used before a step names it with 'as'",
+    "recipe.symbol_duplicate": "the symbol '{symbol}' names two steps; each 'as' name is used once",
+    "recipe.symbol_no_id": "the step named '{symbol}' created no entity to name",
+    "recipe.symbol_no_field": "the step named '{symbol}' has no field '{field}'",
+    "recipe.data_unset": "the recipe needs the variable {variable}, which is not set",
+    "recipe.path_outside": (
+        "'{path}' leaves the recipe's folder; only a path under the data folder (COYPU_DATA) may do that"
+    ),
+    "recipe.file_missing": "the file '{path}' does not exist",
+    "recipe.file_name": "a file reference must name a file, as text",
+    "recipe.export_shape": "an export names one kind, with its options; this export names {count} kinds",
+    "recipe.unknown_export": "unknown export '{kind}'",
+    "recipe.export_options": "the options of export '{kind}' are not valid: {message}",
+    "build.output_exists": "'{path}' exists; give --force to replace it",
+    "build.output_folder": "the folder of '{path}' does not exist",
+    "build.output_suffix": "the project file must end in {suffix}, got '{path}'",
+    "build.step_failed": "step {index} (line {line}), {method}: {message}",
+    "build.export_failed": "export '{kind}' failed: {message}",
+    "build.time": "--time must be an ISO 8601 date and time, got '{text}'",
 }
 
 

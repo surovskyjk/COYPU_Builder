@@ -16,6 +16,11 @@ from enum import StrEnum
 from coypu_kernel.ids import EntityId, new_id
 from coypu_model.vegetation import NEAR_BAND_M, TREE_SPACING_M
 
+
+def _new_entity_id() -> EntityId:
+    return new_id().hex
+
+
 COORDINATE_ORDERS = ("auto", "EN", "NE")
 MAX_CORRIDOR_BUFFER_M = 5000.0
 MAX_ATTRIBUTE_NAME_LEN = (
@@ -330,7 +335,7 @@ def change_report(
 def reconcile(
     previous: Sequence[ObjectRecord],
     current: Mapping[str, str],
-    make_id: Callable[[], EntityId] = new_id,
+    make_id: Callable[[], EntityId] = _new_entity_id,
 ) -> Reconciliation:
     """Match a re-import to the previous import on the objects' own keys.
 

@@ -634,6 +634,10 @@ def _origin_refusal(previous: SourceDataset | None, provider_id: str | None) -> 
     return None
 
 
+def _new_entity_id() -> EntityId:
+    return new_id().hex
+
+
 def run_import(
     path: Path | str | Sequence[Path | str],
     kind: SourceKind,
@@ -644,7 +648,7 @@ def run_import(
     name: str | None = None,
     format_id: str | None = None,
     previous: SourceDataset | None = None,
-    make_id: Callable[[], EntityId] = new_id,
+    make_id: Callable[[], EntityId] = _new_entity_id,
     provider: tuple[str, str] | None = None,
     licence: str | None = None,
     attribution: str = "",
@@ -1052,7 +1056,7 @@ def run_provider_import(
     name: str | None = None,
     format_id: str | None = None,
     previous: SourceDataset | None = None,
-    make_id: Callable[[], EntityId] = new_id,
+    make_id: Callable[[], EntityId] = _new_entity_id,
     cache_dir: Path | None = None,
     offline_sha256: tuple[str, ...] | None = None,
     token: CancelToken | None = None,
