@@ -45,7 +45,8 @@ back.
 Two rules every file follows:
 
 - The first key is `schema`, with the value `coypu/<kind>/<major>`, for example `schema: coypu/section/1`.
-  `kind` is lower-case letters, digits and hyphens. `major` is an integer from 1.
+  `kind` is lower-case letters, digits, hyphens and underscores, starting with a letter. `major` is an integer
+  from 1.
 - Line breaks may be CR LF, CR, LF, NEL, LS or PS. Positions count all of them, as an editor does. The file is
   written with LF.
 

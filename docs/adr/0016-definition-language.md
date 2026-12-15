@@ -44,6 +44,7 @@ catalogues and unit prices (D22, D24, D45).
    - Every failure is a `DefinitionError` with a line and a column. No other exception escapes the loader,
      the writer or the evaluator, and text quoted from the file in a message is cut to 80 characters.
 2. **Every file declares its schema and version** in its first key: `schema: coypu/<kind>/<major>`.
+   `kind` is lower-case letters, digits, `-` and `_`, starting with a letter (amended 2026-12-15, T-215 A).
    - Each kind has a JSON Schema in `params`, which documents the format.
    - A file is validated before use.
    - A newer major version is refused with a message, and an older one is migrated in memory and kept as it

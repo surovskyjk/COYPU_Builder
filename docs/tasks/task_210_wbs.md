@@ -135,3 +135,15 @@ The Phase 4 conventions in `docs/tasks/README.md` apply to every check below.
 
 Deviations from the contract first, each with its reason; files changed outside the deliverables;
 each acceptance criterion with its evidence (a test name or a measured number); the mutant table.
+
+## Outcome (2026-12-15)
+
+Landed with batch P4-1 (7fe1a79):
+- The `wbs/1` template, its matching (`coypu_design.wbs`) and the example template. The loader's own refusals of
+  a file over 1 MiB and of a YAML anchor are unkeyed (F141).
+- The WBS commands and `project.set_setting`, each undoable, and the two reads. `wbs.list` counts the rows of
+  the active variant; `wbs.delete` refuses while any variant uses the node, because the tree is shared.
+- The effective WBS: the explicit node, then the first matching rule, then the generator's or the junction's
+  node. Checked on the Kralupy station in `tests/e2e/test_exit_phase3.py` (p3_9 to p3_11).
+- `variant.compare` reports a row's own `wbs_id` when two variants differ, and never the tree.
+- `project_setting` is created with the first setting (ADR 0014, amended). Node ids are `str(new_id())` (F142).

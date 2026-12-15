@@ -121,3 +121,12 @@ The Phase 4 conventions in `docs/tasks/README.md` apply to every check below.
 
 Deviations from the contract first, each with its reason; files changed outside the deliverables;
 each acceptance criterion with its evidence (a test name or a measured number); the mutant table.
+
+## Outcome (2026-12-15)
+
+Landed with batch P4-1 (3099442):
+- A station extent on `design.add_parallel` and `design.set_parallel_extent`, in `DISPATCH`, with its refusals
+  and undo. A whole track's record omits the extent.
+- Junctions keep T-186's rule: a crossover reaching 10 m past a partial track's end is refused with
+  `junction.outside_track`.
+- ADR 0015 §8 records the extent.

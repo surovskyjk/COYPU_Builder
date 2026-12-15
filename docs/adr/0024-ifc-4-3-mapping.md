@@ -104,6 +104,11 @@ What exists:
   A class or predefined type in this table that the 4.3 schema refuses is a defect of the table, found by the
   validation (§10), and fixed there. Tunnels have no facility class of their own in 4.3, which is why they are a
   facility part.
+
+  **Amended 2026-12-15 (T-222).** The table holds products only. A stage is a process, so it has no row;
+  T-225 writes the work schedule (§8). The 4.3 schema forced two rows: `IfcBuiltElement` has no predefined
+  type, so the tunnel lining names none and carries "TUNNEL_LINING" as its object type, and the contact
+  wire is `IfcCableSegment` (`CONTACTWIRESEGMENT`).
 - **Overrides.** A user may set the class and predefined type of one entity: the command `entity.set_ifc` writes
   `ifc_map (entity_id, ifc_class, predefined_type)`. An override is checked against the schema when it is set.
 
@@ -195,7 +200,8 @@ What exists:
 ### 10. Validation
 
 - **Offline, three layers**, run on every exported file in the tests and on request in the app:
-  1. ifcopenshell's validation of the schema: types, cardinalities, and the schema's rules;
+  1. ifcopenshell's validation of the schema: types, cardinalities, and the schema's rules, except
+     `IfcRoot.UR1` (unique GlobalIds), which layer 2 reports once (T-222);
   2. our structural rules, in `io-ifc`: every product is contained or aggregated exactly once; every GlobalId is
      unique; every linear placement names a curve of an alignment in the file; every alignment's segments are
      continuous in position and direction (1e-6 m, 1e-9 rad); every property value has its declared type;

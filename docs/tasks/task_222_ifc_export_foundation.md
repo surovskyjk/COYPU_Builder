@@ -172,3 +172,14 @@ The Phase 4 conventions in `docs/tasks/README.md` apply to every check below.
 
 Deviations from the contract first, each with its reason; files changed outside the deliverables;
 each acceptance criterion with its evidence (a test name or a measured number); the mutant table.
+
+## Outcome (2026-12-15)
+
+Landed with batch P4-1 (b69f143):
+- GlobalIds, the axes golden `shared/golden/ifc_axes.json`, the spatial structure, the mapping table with
+  overrides through `entity.set_ifc`, the common sets, the export job and validation layers 1 and 2.
+- The table holds products only, and two rows follow the 4.3 schema (ADR 0024, amended). Layer 1 leaves
+  `IfcRoot.UR1` to layer 2.
+- `ifc.export` and `ifc.validate` declare `E_BUSY` (F143). io-ifc's keys are in `coypu_io_ifc/message_keys.py`
+  (F144). CI and `CLAUDE.md` sync with `--extra ifc`.
+- Left open: no project height system (F146). Junctions are reported as deferred, and objects are T-224's.

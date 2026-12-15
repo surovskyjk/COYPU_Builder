@@ -230,3 +230,14 @@ The Phase 4 conventions in `docs/tasks/README.md` apply to every check below.
 - The audit table of contract 2 as committed.
 - The timings of criterion 2 and the jitter numbers of criterion 5, with `auto_shift` on and off.
 - The mutant table.
+
+## Part A outcome (2026-12-15)
+
+Landed with batch P4-1 (51ae4aa):
+- `InstanceGroupDTO` gains `tile` and `origin`. Every `origin` and `tile_origin` method stays within 1 024 m of
+  its origin on Kralupy at about 15 km; the largest is 552.81 m (`structure.mesh`).
+- `Origin` holds the render origin, the registry, `place`, `follow` and `shift_to`. The debug check of a node's
+  parent chain runs when the node enters the tree. Terrain, context, track, corridor and sleeper nodes are placed
+  from float64 anchors.
+- The LOD and the basemap labels read the camera through `Origin.render_to_base` (F149). `auto_shift` stays off.
+- Left for Part B: the picking precision and the registry of the object layer's group nodes (F150).

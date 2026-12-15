@@ -101,7 +101,8 @@ The Phase 4 specs (`task_210` to `task_244`) follow these rules. Each Verificati
 on wave 12, on master since 2026-12-15: T-208 C (the method map), T-208 D (`coypu_protocol/spec.py` and
 `FEATURE_METHODS`) and T-207 C (`tests/test_repo_hygiene.py`).
 
-- **Entity ids.** Parse every id with `uuid.UUID(text)`. Server ids are dashed text; `kernel.ids.new_id` gives 32 hex.
+- **Entity ids.** Parse every id with `uuid.UUID(text)`. `kernel.ids.new_id` returns a `uuid.UUID` (T-231 A):
+  the server stores `str(new_id())`, dashed text; the model and the GIS sources keep `new_id().hex`.
   An entity's GlobalId is `compress(uuid.UUID(id).hex)`. An object's GlobalId comes from its `guid` (ADR 0022 §4).
   Seeded ids come from `kernel.ids`, never from `uuid4` directly (ADR 0028 §3).
 - **History position.** A cache that must survive an undo is keyed by the history position, as computed runs key

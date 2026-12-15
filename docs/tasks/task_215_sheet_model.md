@@ -340,3 +340,20 @@ The Phase 4 conventions in `docs/tasks/README.md` apply to every check below.
 Deviations from the contract first, each with its reason; files changed outside the deliverables;
 each acceptance criterion with its evidence (a test name or a measured number); the composition times
 against ADR 0023's budgets; the mutant table.
+
+## Part A outcome (2026-12-15)
+
+Landed (722c78c):
+- Two packages: `coypu_drafting` (tier 3, pure) and `coypu_io_drawings` (tier 4), with reportlab declared as its
+  `pdf` extra and not yet imported. The built-in catalogue (five sheet templates, the English and Czech styles)
+  lives in `coypu_drafting/catalogue/` and is read by `coypu_io_drawings.catalogue` through `importlib.resources`.
+- Noto Sans 2.015 Regular and Bold and `OFL.txt` ship in `coypu_io_drawings/fonts/`, pinned by SHA-256 and size.
+  `.gitattributes` keeps the licence's whitespace.
+- Additive to the contract: `fit_text(..., max_height_mm=)`, `ViewportFrame.space` (`local` or `crs`),
+  `LabelRequest.hidden` and `Placement.hidden`, `text_origin` taking a `Text`, and `SetLayout` carrying the set's
+  name and fields. Label-key arguments are named `label`.
+- A schema kind may hold `_` (F152). Dates allow `%Y`, `%y`, `%m`, `%d` and `%%` only (F153). A hatch line on an
+  edge follows the half-open rule (F154). Every refusal and invariant is keyed in `coypu_drafting.message_keys`
+  (F155).
+- Left for later parts: the displayed-chainage move into `coypu_design` (T-216 B), the commands, cache and wire
+  (Part B), and the writers (T-219).

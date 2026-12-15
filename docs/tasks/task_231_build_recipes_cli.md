@@ -166,3 +166,13 @@ The Phase 4 conventions in `docs/tasks/README.md` apply to every check below.
 
 Deviations from the contract first, each with its reason; files changed outside the deliverables;
 each acceptance criterion with its evidence (a test name or a measured number); the mutant table.
+
+## Part A outcome (2026-12-15)
+
+Landed with batch P4-1 (4d47300):
+- `coypu_kernel.ids`: the seeded source, scoped per method by the history position and the canonical params,
+  carried into threads and process jobs. `new_id()` returns a `uuid.UUID`; every caller keeps its old form.
+- `build/1` recipes, the in-process session, and the CLI's `build` and `export`. The Kralupy smoke recipe and
+  its copy of the fixture moved in from Part B; a test keeps the copy equal to the original.
+- The kernel's own keys (`IDS_MESSAGES`) are developer errors and are not on the messages page.
+- Left for Part B: seeded ids of a command that adds no history entry (F147).

@@ -111,6 +111,11 @@ the DXF must show the same thing.
   `paper = frame_origin + (1000 / N) · R(θ) · (model − model_origin)`.
 - Each sheet's model is deterministic: the same document revision gives the same primitives in the same order,
   so writers can be tested byte for byte.
+- **Amended 2026-12-15 (T-215 A).** The composer's hatch lines come from `coypu_drafting.hatch`, with a
+  half-open rule in the hatch frame: a line on a polygon's lower edge is inside it, a line on its upper
+  edge is not. Two polygons sharing an edge therefore give the line along it once. The composed sheet and
+  the client's preview carry these lines. The writers fill a hatch their own way (T-219: a clip to the
+  polygon, or a DXF HATCH entity), where a line exactly on an edge is the renderer's to draw.
 
 ### 4. Views
 
@@ -160,6 +165,9 @@ the DXF must show the same thing.
   use it.
 - **Numbers** are formatted by the style's number format. The default is the English notation of the app
   ("km 13.000", a decimal point).
+- **Dates** follow the style's `date_format`, which allows only `%Y`, `%y`, `%m`, `%d` and `%%` besides
+  literal text. They are formatted without the machine's locale, so a sheet reads the same on every machine
+  (amended 2026-12-15, T-215 A).
 - **Label texts** come from templates in the style file, keyed (`label.radius`: `"R = {radius:.0f}"`). A drawing
   is data that the backend writes, so its language is the style's, not the client's (ADR 0019 keeps the backend
   locale-free; a style is a definition the user can translate). Two styles ship (P4-D12): English, the default

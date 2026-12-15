@@ -4,6 +4,10 @@ Status: decisions 1–5 accepted for Phase 4 by the user (2026-11-27). The targe
 as PC VR (Quest Link, Air Link, or Virtual Desktop), and XR stays in Phase 4. The seams under "Now" are
 adopted for M4.
 
+**Clarified 2026-12-15 (the user).** The Quest 3 is the reference headset: acceptance is measured on it. Builder
+renders through OpenXR alone, so any PC VR headset with an OpenXR runtime is expected to work, but only the
+reference headset is tested.
+
 **Amended 2026-12-10 (the Phase 2 definition, D16 and D49):**
 - VR is review-only in the advanced MVP: cab ride, walkthrough with teleport, a table-top model, measuring,
   and markups that become BCF issues.

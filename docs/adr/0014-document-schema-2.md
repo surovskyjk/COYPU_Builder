@@ -76,6 +76,11 @@ Adding the variant, status and stage later would migrate every design table, so 
    milestone that introduces it, so the IFC export (P4.M2) assembles declarations (D44).
    Amended 2026-12-15 by ADR 0024: the mapping is one table in io-ifc. An entity type adds its rows to that table.
 
+**Amended 2026-12-15 (T-210).** Project settings live in `project_setting (key, value)`, written through the
+recorder like every table. The table is created with the first setting and dropped with the last, so a project
+without settings is unchanged and the schema stays version 2. A save copies the whole working copy (§2), so an
+older build keeps the table.
+
 ## Alternatives rejected
 
 - **Variants as separate files.** Context and terrain would be duplicated, and comparison would need two
