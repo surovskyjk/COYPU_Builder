@@ -68,6 +68,14 @@ components:
         dy: -formation_edge_depth
     links:
       - {from: 0, to: 1, code: formation}
+# Example values only: the layer and the quantities below are synthetic round numbers, not taken from
+# any standard, rule book or operator.
+areas:
+  - code: slab
+    points: [slab_edge, formation_edge, formation_edge, slab_edge]
+quantities:
+  rail_length: 2 * length
+  slab_panels: length / 5 m
 daylight:
   from: formation_edge
   max_reach_m: 20

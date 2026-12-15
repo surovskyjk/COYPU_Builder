@@ -29,6 +29,13 @@ the loader refuses raises `DefinitionError` with a line and a column. The schema
   - `fill`: a `slope`, with optional `berm_every_m` and `berm_width`.
 
   A slope is a gradient: `1:1.5` rises 1 m in 1.5 m.
+- `areas` (optional, T-211): a list of `{code, points}`. `points` names the section's point codes in the order
+  of a closed polygon. A code named more than once takes the section's points of that code in turn: the first
+  occurrence the first point of that code in component order, the second occurrence the next one, and so on.
+  The polygon's area is evaluated at every swept section (ADR 0027 §3). Up to 32 areas of up to 100 points.
+- `quantities` (optional, T-211): name to expression, with `length` (the region's length in metres) and the
+  section's parameters in scope. Each value must be a length, an area, a volume, a mass or a count (a
+  dimensionless value). Up to 64 quantities.
 
 The loader refuses, each with a sentence and a position:
 
@@ -38,9 +45,16 @@ The loader refuses, each with a sentence and a position:
 - an attach to a code that no earlier component holds;
 - a link index out of range;
 - a `from` code no component holds;
-- more samples per side than 10 000.
+- more samples per side than 10 000;
+- an area of fewer than three points, or a point code the section holds fewer times than the area names it
+  (`section.area_points`);
+- a quantity whose dimension is not a length, an area, a volume, a mass or a count (`section.quantity_unit`).
 
-A section's key is the SHA-256 of its text.
+A quantity whose value has no number under a region's overrides is refused when the region is evaluated
+(`section.quantity_value`).
+
+A file without `areas` or `quantities` sweeps and hashes exactly as before. A section's key is the SHA-256 of
+its text.
 
 **Built-in sections** (`catalogue/*.yaml`) are synthetic examples:
 
@@ -50,7 +64,8 @@ A section's key is the SHA-256 of its text.
 - `tram_grass`;
 - `trolleybus_road`.
 
-Each file says it is an example. Its numbers are round values, not taken from any standard.
+Each file says it is an example. Its numbers are round values, not taken from any standard. Each has its
+`areas` and `quantities` (T-211), which the quantity engine measures (`quantities.md`).
 
 ## Regions
 

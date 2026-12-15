@@ -246,6 +246,29 @@ def _joins(sections: Sequence[CrossSection], bounds: np.ndarray) -> list[tuple[i
     return found
 
 
+def region_surface_areas(sections: Sequence[CrossSection]) -> dict[tuple[int, str], float]:
+    """The area of each surface of each region (T-211 A, ADR 0027 §2): the triangles `surface_chunks` cuts
+    between consecutive sections of one region, outside a structure's cleared range (the same joins). The
+    key is (region, surface code), with the surface codes of `surface_codes`; a surface with no triangle in a
+    region has no key. Each join's area is summed exactly with `math.fsum`."""
+    parts: dict[tuple[int, str], list[float]] = {}
+    codes = surface_codes(sections)
+    for i in range(len(sections) - 1):
+        a, b = sections[i], sections[i + 1]
+        if a.region != b.region or not b.station > a.station:
+            continue
+        if (a.flags | b.flags) & FLAG_STRUCTURE:
+            continue
+        for code in codes:
+            quads, _offsets = _quads(a, b, _codes_of(code))
+            if len(quads) == 0:
+                continue
+            first = np.linalg.norm(np.cross(quads[:, 1] - quads[:, 0], quads[:, 2] - quads[:, 0]), axis=1)
+            second = np.linalg.norm(np.cross(quads[:, 2] - quads[:, 0], quads[:, 3] - quads[:, 0]), axis=1)
+            parts.setdefault((a.region, code), []).append(float(math.fsum(0.5 * (first + second))))
+    return {key: math.fsum(values) for key, values in parts.items()}
+
+
 def _middle_index(stations: np.ndarray, bounds: np.ndarray, pos: int) -> int:
     return min(len(stations) - 1, int(np.searchsorted(stations, (bounds[pos] + bounds[pos + 1]) / 2.0)))
 

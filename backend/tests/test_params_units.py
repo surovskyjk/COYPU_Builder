@@ -10,6 +10,7 @@ import pytest
 from coypu_params import Dimension, Quantity, quantity, ratio, to_unit, unit
 from coypu_params.errors import DimensionError, UnitError
 from coypu_params.units import (
+    COUNT,
     DIMENSIONLESS,
     FORCE,
     LENGTH,
@@ -17,6 +18,7 @@ from coypu_params.units import (
     MAX_EXPONENT,
     TIME,
     UNITS,
+    VOLUME,
     approximately_equal,
 )
 
@@ -49,6 +51,9 @@ ACCELERATION = SPEED.over(TIME)
         ("t", 1000.0, MASS),
         ("N", 1.0, FORCE),
         ("kN", 1000.0, FORCE),
+        ("m2", 1.0, AREA),
+        ("m3", 1.0, VOLUME),
+        ("pcs", 1.0, COUNT),
     ],
 )
 def test_each_unit_has_its_si_factor_and_dimension(symbol, factor, dimension):
@@ -256,3 +261,25 @@ def test_a_radius_times_an_angle_is_a_length():
 
 def test_dimension_is_exact_with_fractions():
     assert LENGTH.power(Fraction(1, 3)).times(LENGTH.power(Fraction(2, 3))) == LENGTH
+
+
+def test_area_volume_and_count_units_have_their_dimensions_and_factors():
+    assert quantity(2, "m2") == Quantity(2.0, AREA)
+    assert quantity(2.5, "m3") == Quantity(2.5, VOLUME)
+    assert quantity(7, "pcs") == Quantity(7.0, COUNT)
+    assert AREA == LENGTH.times(LENGTH) and VOLUME == AREA.times(LENGTH)
+    assert COUNT.is_dimensionless
+
+
+def test_a_length_times_a_length_is_an_area_and_times_a_length_again_a_volume():
+    area = quantity(2, "m").mul(quantity(0.5, "m"))
+    assert area.dimension == AREA and area.value == pytest.approx(1.0, rel=1e-15)
+    volume = area.mul(quantity(1000, "m"))
+    assert volume.dimension == VOLUME
+    assert to_unit(volume, "m3") == pytest.approx(1000.0, rel=1e-12)
+
+
+def test_a_count_per_length_is_dimensionless_so_a_length_over_a_length_is_a_count():
+    sleepers = quantity(1000, "m").div(quantity(0.6, "m"))
+    assert sleepers.dimension == COUNT
+    assert to_unit(quantity(3, "pcs"), "pcs") == 3

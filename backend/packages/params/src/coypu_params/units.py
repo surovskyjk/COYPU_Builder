@@ -80,6 +80,10 @@ LENGTH: Final = Dimension(length=_ONE)
 MASS: Final = Dimension(mass=_ONE)
 TIME: Final = Dimension(time=_ONE)
 FORCE: Final = Dimension(length=_ONE, mass=_ONE, time=Fraction(-2))
+AREA: Final = LENGTH.times(LENGTH)
+VOLUME: Final = AREA.times(LENGTH)
+COUNT: Final = DIMENSIONLESS
+"""A count of pieces (`pcs`): dimensionless, as a length over a length is (ADR 0027 §1)."""
 
 
 @dataclass(frozen=True)
@@ -121,6 +125,9 @@ _UNIT_LIST: Final = (
     Unit("t", 1000.0, 1.0, MASS),
     Unit("N", 1.0, 1.0, FORCE),
     Unit("kN", 1000.0, 1.0, FORCE),
+    Unit("m2", 1.0, 1.0, AREA),
+    Unit("m3", 1.0, 1.0, VOLUME),
+    Unit("pcs", 1.0, 1.0, COUNT),
 )
 
 UNITS: Final[Mapping[str, Unit]] = MappingProxyType({unit.symbol: unit for unit in _UNIT_LIST})

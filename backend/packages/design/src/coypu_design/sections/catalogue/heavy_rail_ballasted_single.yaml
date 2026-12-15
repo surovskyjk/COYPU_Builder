@@ -64,6 +64,14 @@ components:
         dy: ballast_depth - formation_edge_depth
     links:
       - {from: attach, to: 0, code: top}
+# Example values only: the layer and the quantities below are synthetic round numbers, not taken from
+# any standard, rule book or operator.
+areas:
+  - code: ballast
+    points: [ballast_shoulder, ballast_toe, ballast_toe, ballast_shoulder]
+quantities:
+  rail_length: 2 * length
+  sleepers: length / 0.6 m
 daylight:
   from: formation_edge
   max_reach_m: 60

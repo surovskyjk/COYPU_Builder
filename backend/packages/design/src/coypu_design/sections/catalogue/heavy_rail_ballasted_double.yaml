@@ -81,10 +81,10 @@ components:
     points:
       - dx: 0 m
         dy: -ballast_top_depth
-      - code: ballast_shoulder
+      - code: ballast_shoulder_2
         dx: sleeper_half_length + ballast_shoulder
         dy: -ballast_top_depth
-      - code: ballast_toe
+      - code: ballast_toe_2
         dx: ballast_toe
         dy: -ballast_depth
     links:
@@ -104,7 +104,7 @@ components:
       - {from: 0, to: 1, code: formation}
   - id: cess_2
     side: both
-    attach: ballast_toe
+    attach: ballast_toe_2
     plane: level
     points:
       - code: cess_edge
@@ -112,6 +112,16 @@ components:
         dy: ballast_depth - formation_edge_depth
     links:
       - {from: attach, to: 0, code: top}
+# Example values only: the layer and the quantities below are synthetic round numbers, not taken from
+# any standard, rule book or operator.
+areas:
+  - code: ballast
+    points: [ballast_shoulder, ballast_toe, ballast_toe, ballast_shoulder]
+  - code: ballast_2
+    points: [ballast_shoulder_2, ballast_toe_2, ballast_toe_2, ballast_shoulder_2]
+quantities:
+  rail_length: 4 * length
+  sleepers: 2 * length / 0.6 m
 daylight:
   from: formation_edge
   max_reach_m: 60

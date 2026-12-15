@@ -53,4 +53,22 @@ MESSAGES: Final[dict[str, str]] = {
     "wbs.match_quantity": "a WBS rule cannot match a quantity: the 'quantity' key belongs to price items",
     "wbs.unknown_match_key": "'{name}' is not a match key",
     "wbs.match_value": "the match key '{name}' takes {expected}",
+    # the section's areas and quantities (T-211 A, ADR 0027 §3)
+    "section.area_points": (
+        "the area '{area}' has {count} point(s): it needs at least three, and each point code must be one "
+        "the section holds as often as the area names it (the code '{code}' is not)"
+    ),
+    "section.quantity_unit": (
+        "the quantity '{name}' has the dimension {dimension}, which is not a length, area, volume, mass "
+        "or count"
+    ),
+    "section.quantity_value": "the quantity '{name}' of '{section}' has no value: {reason}",
+    # the quantity engine (T-211 A, ADR 0027 §1)
+    "quantities.unknown_measure": "'{name}' is not a measure family of the quantity engine",
+    "quantities.unknown_key": "'{name}' is not a grouping key",
+    "quantities.key_depth": "only the WBS key takes a depth, of at least 1 (the key '{name}' does not)",
+    "quantities.dimension": (
+        "the quantity '{name}' of '{owner}' has the dimension {dimension}, which is not a length, area, "
+        "volume, mass or count"
+    ),
 }

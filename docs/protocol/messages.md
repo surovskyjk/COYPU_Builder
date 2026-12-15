@@ -20,6 +20,13 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `design.vpi_not_finite` | `index` | `VPI {index} has a non-finite station or height` |
 | `design.vpi_outside` | `index`, `station` | `VPI {index} at station {station:.3f} m lies outside the alignment` |
 | `design.vpi_radius_not_positive` | `index`, `radius` | `VPI {index} has radius {radius:g} m, which is not a positive radius` |
+| `quantities.dimension` | `name`, `owner`, `dimension` | `the quantity '{name}' of '{owner}' has the dimension {dimension}, which is not a length, area, volume, mass or count` |
+| `quantities.key_depth` | `name` | `only the WBS key takes a depth, of at least 1 (the key '{name}' does not)` |
+| `quantities.unknown_key` | `name` | `'{name}' is not a grouping key` |
+| `quantities.unknown_measure` | `name` | `'{name}' is not a measure family of the quantity engine` |
+| `section.area_points` | `area`, `count`, `code` | `the area '{area}' has {count} point(s): it needs at least three, and each point code must be one the section holds as often as the area names it (the code '{code}' is not)` |
+| `section.quantity_unit` | `name`, `dimension` | `the quantity '{name}' has the dimension {dimension}, which is not a length, area, volume, mass or count` |
+| `section.quantity_value` | `name`, `section`, `reason` | `the quantity '{name}' of '{section}' has no value: {reason}` |
 | `wbs.code_outside_parent` | `code`, `parent` | `the code '{code}' does not start with its parent's code '{parent}' and a dot` |
 | `wbs.duplicate_code` | `code` | `the code '{code}' is already a node of this template` |
 | `wbs.match_quantity` | — | `a WBS rule cannot match a quantity: the 'quantity' key belongs to price items` |

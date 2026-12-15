@@ -22,10 +22,13 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Final
 
+from coypu_design.message_keys import MESSAGES
+from coypu_kernel.messages import MessageError, keyed
 from coypu_params import (
     DefinitionError,
     Expr,
@@ -37,7 +40,7 @@ from coypu_params import (
     load,
 )
 from coypu_params.loader import locate
-from coypu_params.units import DIMENSIONLESS, LENGTH, Dimension
+from coypu_params.units import AREA, DIMENSIONLESS, LENGTH, MASS, VOLUME, Dimension
 
 SCHEMA_KIND: Final = "section"
 SCHEMA_MAJOR: Final = 1
@@ -61,6 +64,21 @@ class SectionError(ValueError):
 LOAD_ERRORS: Final = (ParamsError, SectionError)
 """What loading a section file raises when it refuses the file, so a caller outside `design` (the server's
 catalogue) can list the file with its sentence without importing `coypu_params` itself."""
+QUANTITY_DIMENSIONS: Final = frozenset({LENGTH, AREA, VOLUME, MASS, DIMENSIONLESS})
+"""The dimensions a section's quantity may have: a length, an area, a volume, a mass or a count (ADR 0027 §3).
+A count is dimensionless, so `length / 0.6 m` is a count."""
+LENGTH_NAME: Final = "length"
+"""The region's length, in scope in every quantity expression (ADR 0027 §3)."""
+
+
+class SectionDefinitionError(DefinitionError):
+    """A section file refused for a reason with a key (ADR 0019): `key` names the sentence and `message_args`
+    are its raw named values; the message is the English of that key, with the position in front."""
+
+    def __init__(self, source: str, line: int, column: int, error: MessageError) -> None:
+        super().__init__(source, line, column, error.message)
+        self.key = error.key
+        self.message_args = dict(error.message_args)
 
 
 @dataclass(frozen=True)
@@ -107,6 +125,24 @@ class DitchDef:
 
 
 @dataclass(frozen=True)
+class AreaDef:
+    """A closed polygon of the section's coded points (ADR 0027 §3): `code` names the layer (`layer.<code>`),
+    `points` are the point codes in order. A code named k times takes the k points of that code, in the order
+    the components hold them (each component's left instance before its right one)."""
+
+    code: str
+    points: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class QuantityDef:
+    """A per-region quantity, `name` with its expression; the expression sees `length` and the parameters."""
+
+    name: str
+    expr: Expr
+
+
+@dataclass(frozen=True)
 class DaylightDef:
     start_code: str
     max_reach_m: float
@@ -135,6 +171,8 @@ class Section:
     text: str = field(repr=False)
     sha256: str
     source: str
+    areas: tuple[AreaDef, ...] = ()
+    quantities: tuple[QuantityDef, ...] = ()
 
     @property
     def roles(self) -> frozenset[str]:
@@ -229,6 +267,10 @@ class _Compiler:
         line, column = locate(self.document, path)
         return DefinitionError(self.source, line, column, _cut(message))
 
+    def keyed_fail(self, path: Sequence[str | int], key: str, **args: Any) -> SectionDefinitionError:
+        line, column = locate(self.document, path)
+        return SectionDefinitionError(self.source, line, column, keyed(MESSAGES, key, **args))
+
     def expr(self, text: str, path: Sequence[str | int]) -> Expr:
         try:
             return compile_expr(text)
@@ -245,6 +287,8 @@ class _Compiler:
         values = self.values(parameters, order)
         components = self.components(data["components"], values)
         daylight = self.daylight(data.get("daylight"), components, values)
+        areas = self.areas(data.get("areas", []), components)
+        quantities = self.quantities(data.get("quantities", {}), values)
         return Section(
             name=data["name"],
             title=data.get("title", data["name"]),
@@ -257,7 +301,60 @@ class _Compiler:
             text=self.text,
             sha256=hashlib.sha256(self.text.encode("utf-8")).hexdigest(),
             source=self.source,
+            areas=areas,
+            quantities=quantities,
         )
+
+    def areas(self, raw: list[dict[str, Any]], components: tuple[ComponentDef, ...]) -> tuple[AreaDef, ...]:
+        """The areas, each a polygon of at least three point codes, every code held by the section as often as
+        the polygon names it (ADR 0027 §3). Refused with `section.area_points`."""
+        held: Counter[str] = Counter(
+            point.code
+            for component in components
+            for _side in component.sides
+            for point in component.points
+            if point.code is not None
+        )
+        result: list[AreaDef] = []
+        for i, item in enumerate(raw):
+            path: tuple[str | int, ...] = ("areas", i)
+            points: tuple[str, ...] = tuple(item["points"])
+            if len(points) < 3:
+                raise self.keyed_fail(
+                    (*path, "points"), "section.area_points", area=item["code"], count=len(points), code=""
+                )
+            used: Counter[str] = Counter()
+            for code in points:
+                used[code] += 1
+                if used[code] > held[code]:
+                    raise self.keyed_fail(
+                        (*path, "points"),
+                        "section.area_points",
+                        area=item["code"],
+                        count=len(points),
+                        code=code,
+                    )
+            result.append(AreaDef(item["code"], points))
+        return tuple(result)
+
+    def quantities(self, raw: dict[str, str], scope: Mapping[str, Quantity]) -> tuple[QuantityDef, ...]:
+        """The quantities, each an expression of a length, an area, a volume, a mass or a count. Checked at
+        load with the parameters and a region's length of one metre; refused with `section.quantity_unit`."""
+        trial = {**scope, LENGTH_NAME: Quantity(1.0, LENGTH)}
+        result: list[QuantityDef] = []
+        for name, text in raw.items():
+            path: tuple[str | int, ...] = ("quantities", name)
+            expr = self.expr(text, path)
+            try:
+                value = expr.evaluate(trial)
+            except ExpressionError as error:
+                raise self.fail(path, f"{_where(path)}: {error.message}") from None
+            if value.dimension not in QUANTITY_DIMENSIONS:
+                raise self.keyed_fail(
+                    path, "section.quantity_unit", name=name, dimension=str(value.dimension)
+                )
+            result.append(QuantityDef(name, expr))
+        return tuple(result)
 
     def order(self, parameters: tuple[tuple[str, Expr], ...]) -> tuple[str, ...]:
         """The parameters in an order where each comes after the ones it names. Refuses an unknown name and a
@@ -471,6 +568,33 @@ def resolve(section: Section, overrides: Mapping[str, str] | None = None) -> Sec
     """The section's numbers, with `overrides` (parameter name -> expression text) in place of its own
     expressions. Raises `SectionError` with its sentence for an unknown parameter, a cycle, a unit error, an
     override of another dimension, or a value the section refuses."""
+    return _numbers(section, _scope_of(section, overrides))
+
+
+def quantities_of(
+    section: Section, overrides: Mapping[str, str] | None, length_m: float
+) -> dict[str, Quantity]:
+    """The section's quantities for a region of `length_m` metres, with the region's `overrides` in place of
+    its parameters' expressions: each name to its value, with its dimension (ADR 0027 §3). Empty when the
+    section declares none. A value that has no number raises a keyed `MessageError`
+    (`section.quantity_value`)."""
+    if not section.quantities:
+        return {}
+    scope: dict[str, Quantity] = dict(_scope_of(section, overrides))
+    scope[LENGTH_NAME] = Quantity(length_m, LENGTH)
+    result: dict[str, Quantity] = {}
+    for item in section.quantities:
+        try:
+            result[item.name] = item.expr.evaluate(scope)
+        except ExpressionError as error:
+            raise keyed(
+                MESSAGES, "section.quantity_value", name=item.name, section=section.name, reason=error.message
+            ) from None
+    return result
+
+
+def _scope_of(section: Section, overrides: Mapping[str, str] | None) -> dict[str, Quantity]:
+    """The section's parameters as quantities, with the overrides applied (see `resolve`)."""
     exprs = dict(section.parameters)
     defaults = _scope(section, exprs, section.order)
     for name, text in (overrides or {}).items():
@@ -491,10 +615,8 @@ def resolve(section: Section, overrides: Mapping[str, str] | None = None) -> Sec
             return SectionError(_cycle_sentence(path))
 
         order = _topological(uses, cycle)
-        scope = _scope(section, exprs, order, {name: defaults[name] for name in overrides})
-    else:
-        scope = defaults
-    return _numbers(section, scope)
+        return _scope(section, exprs, order, {name: defaults[name] for name in overrides})
+    return defaults
 
 
 def _scope(
