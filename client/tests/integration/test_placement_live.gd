@@ -17,6 +17,7 @@ const _XML_RELATIVE_PATH := "../backend/tests/fixtures/kralupy/kralupy_neratovic
 const _SPACING_TABLE := "0: 40; 1000: 60"
 const _OFFSET_M := 3.5
 const _PLACE_LIMIT_MS := 300.0
+const _PLACES := 10
 const _ARRAY_LIMIT_MS := 500.0
 const _GHOST_RATE_MIN := 30.0
 const _HOVER_SEC := 2.0
@@ -363,18 +364,21 @@ func test_the_ghost_keeps_30_updates_a_second_and_the_commits_draw_in_time() -> 
 		rate, seconds, step, _percentile(frames, 0.5), _percentile(frames, 0.95)])
 	assert_float(rate).is_greater_equal(_GHOST_RATE_MIN)
 	assert_int(_editor.place_tool().loop().max_in_flight()).is_equal(1)
-	# A place: click to the patched layer.
-	await _hover(_beside(curve, 4.0))
+	# Places: click to the patched layer, _PLACES times 12 m apart (Ctrl keeps the tool), judged by their median and tail (F126).
 	var place_ms: Array = []
 	_editor.commit_drawn.connect(func(_method: String, ms: float) -> void: place_ms.append(ms))
-	_click(_beside(curve, 4.0), true)
 	var waited := 0.0
-	while place_ms.is_empty() and waited < 3.0:
-		await get_tree().process_frame
-		waited += get_process_delta_time()
-	assert_int(place_ms.size()).is_equal(1)
-	print("T-193 live: a place committed and drawn in %.1f ms" % place_ms[0])
-	assert_float(float(place_ms[0])).is_less_equal(TimingBudget.scaled(self, _PLACE_LIMIT_MS))
+	for place in _PLACES:
+		var at := _beside(_row_at(_stations[curve] - 54.0 + 12.0 * float(place)), 4.0)
+		await _hover(at)
+		_click(at, true)
+		waited = 0.0
+		while place_ms.size() <= place and waited < 3.0:
+			await get_tree().process_frame
+			waited += get_process_delta_time()
+		assert_int(place_ms.size()).is_equal(place + 1)
+	print("T-193 live: %d places committed and drawn in %s ms" % [place_ms.size(), str(place_ms)])
+	TimingBudget.assert_within_budget(self, place_ms, _PLACE_LIMIT_MS, "a place committed and drawn")
 	_key(KEY_ESCAPE)
 	# An array of 400 masts over the design: Enter to the patched layer.
 	_editor.choose(_sha("catenary_mast_assembly"))

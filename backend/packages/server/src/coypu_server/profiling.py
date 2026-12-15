@@ -54,7 +54,10 @@ def begin(method: str) -> RequestProfile | None:
     profiler = cProfile.Profile()
     started_ns = time.time_ns()
     started = time.perf_counter()
-    profiler.enable()
+    try:
+        profiler.enable()
+    except ValueError:  # another request's profile is running: one profiler per process (Python 3.12+)
+        return None
     return RequestProfile(method, Path(folder), over_ms, started_ns, started, profiler)
 
 

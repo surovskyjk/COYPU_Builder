@@ -136,7 +136,7 @@ def geometry_edit(monkeypatch) -> str:
     name = "test.flatten_profile"
     command = commands.Command(name, _FlattenParams, lambda req: "Flatten", _flatten_profile)
     monkeypatch.setitem(commands.COMMANDS, name, command)
-    monkeypatch.setitem(handlers.DISPATCH, name, handlers._command_handler(name))
+    monkeypatch.setitem(handlers.DISPATCH, name, handlers.command_handler(name))
     return name
 
 

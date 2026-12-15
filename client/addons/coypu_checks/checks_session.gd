@@ -42,6 +42,9 @@ const CURSOR_SOURCE := &"checks"
 const HASH_DIGITS := 8
 const AUTO_RUN_DELAY_S := 0.8
 const RUN_TIMEOUT_SEC := 300.0
+## How often a finished run reads its result: a read that a newer read overtook, or that the backend answered before the run's
+## result was stored, is followed by one more (F125).
+const RUN_FETCH_TRIES := 3
 const OVERLAP_EPS_M := 1e-6
 ## The command families whose replies carry live checks: design commands (T-189), and placement, generator and structure commands
 ## (T-203).
@@ -846,7 +849,12 @@ func run_checks() -> IpcEnvelope:
 	var envelope := await _call("checks.run", {"job_id": _job_id}, RUN_TIMEOUT_SEC)
 	_job_id = ""
 	if envelope != null and envelope.type == "res":
+		var run_revision := int(envelope.result.get("revision", -1))
 		await fetch_issues()
+		var tries := 1
+		while tries < RUN_FETCH_TRIES and (not _has_base or _base_revision < run_revision):
+			tries += 1
+			await fetch_issues()
 	else:
 		_last_error = String(envelope.error.get("code", "E_INTERNAL")) if envelope != null else "E_INTERNAL"
 	run_changed.emit()

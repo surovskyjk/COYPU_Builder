@@ -218,10 +218,11 @@ func test_enter_on_a_row_selects_moves_the_cursor_and_frames_the_range_in_3d_and
 	var list := shell.issue_list()
 	var row := _ids_of(list.shown()).find(String(issue["id"]))
 	var camera_manager: CameraManager = _main.camera_manager()
-	var table: AlignmentTable = await _settled_table(_design_id)
-	var middle := table.position_at((float(issue["s_from"]) + float(issue["s_to"])) * 0.5)
 	EventBus.station_hovered.connect(_on_hovered)
 	for mode: CameraManager.Mode in [CameraManager.Mode.ORBIT, CameraManager.Mode.PLAN]:
+		# The table is read again in each mode: a table that settled after the drag moves the middle (F125).
+		var table: AlignmentTable = await _settled_table(_design_id)
+		var middle := table.position_at((float(issue["s_from"]) + float(issue["s_to"])) * 0.5)
 		camera_manager.set_mode(mode)
 		Session.selection().clear()
 		_hovered.clear()
