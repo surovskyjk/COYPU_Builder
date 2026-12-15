@@ -32,6 +32,7 @@ func before() -> void:
 func after() -> void:
 	Origin.shift_to(0.0, 0.0, 0.0)
 	Origin.bind_world(null)
+	Origin.clear_base_point()
 	Backend.shutdown()
 	for path in [_FILE_TERRAIN, _FILE_BUILDINGS]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
@@ -57,6 +58,12 @@ func test_terrain_context_track_and_sleeper_nodes_keep_their_world_position_acro
 	assert_that(table).is_not_null()
 	if table == null:
 		return
+	# The import does not move Origin's base point (the project mirror does), so it is set from the project here, as the
+	# other live tests set it. Without it the test read whatever base point an earlier test had left.
+	var info := await Backend.request("project.get", {})
+	var base: Dictionary = info.result.get("base_point", {}) if info.result.get("base_point") != null else {}
+	assert_bool(base.is_empty()).append_failure_message("the imported project has no base point").is_false()
+	Origin.set_base_point(float(base.get("easting", 0.0)), float(base.get("northing", 0.0)), float(base.get("height", 0.0)))
 
 	_write(_FILE_TERRAIN, _TERRAIN_SUITE._surface_landxml(_TERRAIN_BOX, 0.0))
 	var terrain := await Backend.request("import.run", {
