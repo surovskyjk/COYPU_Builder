@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 
 MigrateFrom = Callable[[dict[str, Any]], Mapping[str, Any]]
 
-_KIND: Final = re.compile(r"[a-z][a-z0-9-]*")
+_KIND: Final = re.compile(r"[a-z][a-z0-9_-]*")
 
 
 @dataclass(frozen=True)

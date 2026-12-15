@@ -1,0 +1,229 @@
+"""Label templates and number formats of a drawing style (ADR 0023 §6; contract A6 and A7).
+
+A label template is text with `{name}` or `{name:spec}` fields. `{{` and `}}` are literal braces. There is
+no attribute access and no indexing. Each key's allowed fields are declared in `LABEL_FIELDS`, with the
+kind that formats them: every view task adds its keys there. A chainage field takes no spec:
+`number_formats.chainage` formats it.
+"""
+
+from __future__ import annotations
+
+import datetime
+import re
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Final
+
+from coypu_drafting.message_keys import MESSAGES
+from coypu_kernel.messages import keyed
+
+FIELD_KINDS: Final = ("text", "length", "height", "area", "grade", "radius", "angle", "chainage", "integer")
+SPEC: Final = re.compile(r"[+]?[0-9]*(\.[0-9]+)?[fd]?")
+FIELD_NAME: Final = re.compile(r"[a-z][a-z0-9_]*")
+CHAINAGE_UNITS: Final = ("km", "m")
+STATUSES: Final = ("existing", "new", "modified", "to_be_removed")
+DATE_FIELDS: Final = ("Y", "y", "m", "d")
+DATE_FLAGS: Final = ("-", "_", "0", "^", "#")
+ISO_DATE: Final = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+_SYMBOLS: Final = ("north_arrow", "mast", "signal", "turnout", "km_post")
+
+LABEL_FIELDS: Final[Mapping[str, Mapping[str, str]]] = {
+    "label.scale_mixed": {},
+    "label.datum": {},
+    "label.match_line": {"sheet": "text"},
+    "label.detail": {"name": "text"},
+    "label.radius": {"radius": "radius"},
+    "label.chainage": {"station": "chainage"},
+    "label.length": {"length": "length"},
+    "revision.rev": {},
+    "revision.date": {},
+    "revision.description": {},
+    "revision.by": {},
+    **{f"legend.status.{status}": {} for status in STATUSES},
+    **{f"legend.symbol.{name}": {} for name in _SYMBOLS},
+}
+
+
+@dataclass(frozen=True)
+class ChainageFormat:
+    """A chainage: its unit (`km` or `m`), its decimals and its prefix ("km " gives "km 13.000")."""
+
+    unit: str
+    decimals: int
+    prefix: str
+
+
+@dataclass(frozen=True)
+class NumberFormats:
+    """The decimal sign, the chainage format, each quantity's decimals, and the date format (`%Y`, `%y`, `%m`,
+    `%d` and `%%` only; see `date_parts`)."""
+
+    decimal_sign: str
+    chainage: ChainageFormat
+    length_decimals: int
+    height_decimals: int
+    area_decimals: int
+    grade_decimals: int
+    radius_decimals: int
+    angle_decimals: int
+    date_format: str
+
+    def decimals_for(self, kind: str) -> int:
+        return {
+            "length": self.length_decimals,
+            "height": self.height_decimals,
+            "area": self.area_decimals,
+            "grade": self.grade_decimals,
+            "radius": self.radius_decimals,
+            "angle": self.angle_decimals,
+        }.get(kind, 0)
+
+
+@dataclass(frozen=True)
+class LabelField:
+    name: str
+    spec: str
+
+
+type LabelToken = str | LabelField
+
+
+def format_chainage(metres: float, formats: NumberFormats) -> str:
+    """A chainage in metres, shown in the style's unit: "km 13.000" for 13 000 m in the English style."""
+    chainage = formats.chainage
+    value = metres / 1000.0 if chainage.unit == "km" else metres
+    text = f"{value:.{chainage.decimals}f}".replace(".", formats.decimal_sign)
+    return f"{chainage.prefix}{text}"
+
+
+def parse_label(key: str, text: str) -> tuple[LabelToken, ...]:
+    """The tokens of a label template. Refusals are `MessageError`s with the keys of `drawing_style.*`."""
+    allowed = LABEL_FIELDS.get(key)
+    if allowed is None:
+        raise keyed(MESSAGES, "drawing_style.label_key", label=key)
+    tokens: list[LabelToken] = []
+    literal: list[str] = []
+    position = 0
+    while position < len(text):
+        char = text[position]
+        following = text[position + 1 : position + 2]
+        if char == "{" and following == "{":
+            literal.append("{")
+            position += 2
+        elif char == "}" and following == "}":
+            literal.append("}")
+            position += 2
+        elif char == "{":
+            end = text.find("}", position + 1)
+            body = text[position + 1 : end] if end >= 0 else text[position + 1 :]
+            if end < 0 or "{" in body:
+                raise keyed(MESSAGES, "drawing_style.label_field", label=key, field=body)
+            name, _, spec = body.partition(":")
+            if FIELD_NAME.fullmatch(name) is None or name not in allowed:
+                raise keyed(MESSAGES, "drawing_style.label_field", label=key, field=name)
+            if SPEC.fullmatch(spec) is None or (allowed[name] == "chainage" and spec):
+                raise keyed(MESSAGES, "drawing_style.label_field", label=key, field=name)
+            if literal:
+                tokens.append("".join(literal))
+                literal = []
+            tokens.append(LabelField(name, spec))
+            position = end + 1
+        elif char == "}":
+            raise keyed(MESSAGES, "drawing_style.label_field", label=key, field="}")
+        else:
+            literal.append(char)
+            position += 1
+    if literal:
+        tokens.append("".join(literal))
+    return tuple(tokens)
+
+
+def _number(value: object, kind: str, spec: str, formats: NumberFormats) -> str:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise keyed(MESSAGES, "drafting.field_number", kind=kind, value=value)
+    if kind == "chainage":
+        return format_chainage(float(value), formats)
+    sign = "+" if spec.startswith("+") else ""
+    body = spec[len(sign) :]
+    if body.endswith("d"):
+        text = format(int(round(float(value))), f"{sign}d")
+    else:
+        digits = body.split(".", 1)[1].rstrip("f") if "." in body else ""
+        decimals = int(digits) if digits else formats.decimals_for(kind)
+        text = format(float(value), f"{sign}.{decimals}f")
+    return text.replace(".", formats.decimal_sign)
+
+
+def render_label(
+    key: str, template: tuple[LabelToken, ...], values: Mapping[str, object], formats: NumberFormats
+) -> str:
+    """The text of a parsed label, with its fields formatted: numbers by their kind, texts as they are."""
+    kinds = LABEL_FIELDS[key]
+    parts: list[str] = []
+    for token in template:
+        if isinstance(token, str):
+            parts.append(token)
+            continue
+        kind = kinds[token.name]
+        value = values[token.name]
+        if kind == "text":
+            parts.append(str(value))
+        else:
+            parts.append(_number(value, kind, token.spec, formats))
+    return "".join(parts)
+
+
+def _directive_at(text: str, position: int) -> str:
+    """The directive at `position` (a percent sign): the sign, an optional flag and one letter."""
+    end = position + 2
+    flag = text[position + 1 : end]
+    if flag and flag in DATE_FLAGS and text[end : end + 1]:
+        end += 1
+    return text[position:end]
+
+
+def date_parts(date_format: str) -> tuple[tuple[str, str], ...]:
+    """The parts of a date format: `("text", literal)` or `("field", Y|y|m|d)`. `%%` is a percent sign.
+    Any other directive is refused with `drawing_style.date_format`, naming it, so the text does not depend on
+    the machine's locale."""
+    parts: list[tuple[str, str]] = []
+    position = 0
+    while position < len(date_format):
+        char = date_format[position]
+        if char != "%":
+            _append_text(parts, char)
+            position += 1
+        elif date_format[position + 1 : position + 2] in DATE_FIELDS:
+            parts.append(("field", date_format[position + 1]))
+            position += 2
+        elif date_format[position + 1 : position + 2] == "%":
+            _append_text(parts, "%")
+            position += 2
+        else:
+            raise keyed(MESSAGES, "drawing_style.date_format", directive=_directive_at(date_format, position))
+    return tuple(parts)
+
+
+def _append_text(parts: list[tuple[str, str]], text: str) -> None:
+    if parts and parts[-1][0] == "text":
+        parts[-1] = ("text", parts[-1][1] + text)
+    else:
+        parts.append(("text", text))
+
+
+def format_date(iso: str, date_format: str) -> str:
+    """An ISO date (YYYY-MM-DD) in the style's date format. Other text stays as it is."""
+    if ISO_DATE.fullmatch(iso) is None:
+        return iso
+    try:
+        value = datetime.date.fromisoformat(iso)
+    except ValueError:
+        return iso
+    fields = {
+        "Y": f"{value.year:04d}",
+        "y": f"{value.year % 100:02d}",
+        "m": f"{value.month:02d}",
+        "d": f"{value.day:02d}",
+    }
+    return "".join(text if kind == "text" else fields[text] for kind, text in date_parts(date_format))

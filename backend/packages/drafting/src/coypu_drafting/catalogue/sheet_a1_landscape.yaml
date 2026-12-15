@@ -1,0 +1,45 @@
+# An example sheet template (ISO A1, landscape), synthetic: replace it with your own sheet/1 file.
+schema: coypu/sheet/1
+name: "A1 landscape (example)"
+paper: {size: A1, orientation: landscape}
+margins_mm: {left: 20, right: 10, top: 10, bottom: 10}
+frame: {pen: frame}
+title_block:
+  cells:
+    - {x_mm: 651, y_mm: 55, w_mm: 120, h_mm: 15, field: project.name, role: field, justify: ml}
+    - {x_mm: 771, y_mm: 55, w_mm: 60, h_mm: 15, field: set.name, role: field, justify: ml}
+    - {x_mm: 651, y_mm: 40, w_mm: 120, h_mm: 15, field: sheet.title, role: title, justify: ml}
+    - {x_mm: 771, y_mm: 40, w_mm: 60, h_mm: 15, field: sheet.number, role: field, justify: mc}
+    - {x_mm: 651, y_mm: 25, w_mm: 60, h_mm: 15, field: sheet.scale, role: field, justify: mc}
+    - {x_mm: 711, y_mm: 25, w_mm: 60, h_mm: 15, field: sheet.date, role: field, justify: mc}
+    - {x_mm: 771, y_mm: 25, w_mm: 60, h_mm: 15, field: sheet.index, role: field, justify: mc}
+    - {x_mm: 651, y_mm: 10, w_mm: 60, h_mm: 15, field: drawn_by, role: field, justify: ml}
+    - {x_mm: 711, y_mm: 10, w_mm: 60, h_mm: 15, field: checked_by, role: field, justify: ml}
+    - {x_mm: 771, y_mm: 10, w_mm: 60, h_mm: 15, field: variant.name, role: field, justify: ml}
+revision_table:
+  position: {x_mm: 669, y_mm: 75}
+  columns:
+    - {name: rev, width_mm: 12}
+    - {name: date, width_mm: 25}
+    - {name: description, width_mm: 100}
+    - {name: by, width_mm: 25}
+  row_height_mm: 7
+  max_rows: 8
+fields:
+  project.name: {label: Project, source: derived}
+  set.name: {label: Set, source: derived}
+  sheet.number: {label: Sheet, source: derived}
+  sheet.title: {label: Title, source: derived}
+  sheet.scale: {label: Scale, source: derived}
+  sheet.index: {label: Index, source: derived}
+  sheet.count: {label: Count, source: derived}
+  sheet.revision: {label: Revision, source: derived}
+  sheet.date: {label: Date, source: derived}
+  variant.name: {label: Variant, source: derived}
+  stage.name: {label: Stage, source: derived}
+  drawn_by: {label: Drawn, source: user, max_chars: 40}
+  checked_by: {label: Checked, source: user, max_chars: 40}
+slots:
+  north_arrow: {x_mm: 30, y_mm: 540, size_mm: 15}
+  scale_bar: {x_mm: 30, y_mm: 520, w_mm: 60}
+drawing_area: {x_mm: 20, y_mm: 145, w_mm: 811, h_mm: 439}

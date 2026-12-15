@@ -35,6 +35,53 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `setting.bad_value` | `name`, `expected` | `the project setting '{name}' takes {expected}` |
 | `setting.unknown_key` | `name` | `'{name}' is not a project setting` |
 
+## coypu_drafting
+
+| Key | Arguments | English template |
+| --- | --- | --- |
+| `drafting.digest_type` | `type_name` | `cannot encode {type_name} in a digest` |
+| `drafting.face_descender` | — | `the descender is zero or negative` |
+| `drafting.face_metrics` | — | `a face needs a positive units per em and a positive cap height` |
+| `drafting.field_number` | `kind`, `value` | `a {kind} field takes a number, not {value!r}` |
+| `drafting.fill_pattern_missing` | — | `a hatch fill needs its pattern` |
+| `drafting.fill_pattern_unexpected` | — | `a solid fill takes no pattern` |
+| `drafting.hatch_spacing` | `name` | `hatch {name!r} needs a positive spacing` |
+| `drafting.layer_name` | `name` | `layer name {name!r} must match [a-z0-9_.-]{{1,64}}` |
+| `drafting.linetype_dashes` | `name` | `linetype {name!r} needs non-zero dash lengths` |
+| `drafting.model_item_type` | `type_name` | `a model item is a path or an image, not {type_name}` |
+| `drafting.path_points` | — | `points are an (n, 2) array` |
+| `drafting.pen_colour` | `name`, `colour` | `pen {name!r} colour {colour!r} is not #rrggbb` |
+| `drafting.pen_width` | `name`, `width` | `pen {name!r} has width {width} mm, outside (0, 10]` |
+| `drafting.scale_denominator` | — | `a scale is 1:N with N >= 1` |
+| `drafting.text_face` | `face`, `allowed` | `face {face!r} is not one of {allowed}` |
+| `drafting.text_height` | — | `a text needs a positive cap height` |
+| `drafting.text_justify` | `justify`, `allowed` | `justify {justify!r} is not one of {allowed}` |
+| `drafting.text_role_face` | `name`, `face` | `text role {name!r} has face {face!r}` |
+| `drafting.text_role_height` | `name` | `text role {name!r} needs 0 < min_height_mm <= height_mm` |
+| `drafting.viewport_frame` | `viewport_id` | `viewport {viewport_id!r} has an empty frame` |
+| `drafting.viewport_kind` | `kind`, `allowed` | `viewport kind {kind!r} is not one of {allowed}` |
+| `drawing.glyph_missing` | `codepoint` | `the character with code point {codepoint} is not in the font` |
+| `drawing.legend_full` | `count` | `{count} legend entries do not fit in the legend frame` |
+| `drawing.pen_unknown` | `pen` | `the frame pen {pen} is not declared in the style; the layer's pen is used` |
+| `drawing.revisions_dropped` | `count` | `{count} older revision rows are not shown` |
+| `drawing.role_unknown` | `role` | `the text role {role} is not declared in the style; the field role is used` |
+| `drawing.text_cut` | `field` | `the text of {field} is cut to fit` |
+| `drawing.view_unavailable` | `kind` | `no composer is registered for the viewport kind {kind}` |
+| `drawing_style.date_format` | `directive` | `the date format may not use the directive {directive}: only %Y, %y, %m, %d and %% are allowed` |
+| `drawing_style.label_field` | `label`, `field` | `the label {label} may not use the field {field}` |
+| `drawing_style.label_key` | `label` | `the label key {label} is not a key of this drawing language` |
+| `drawing_style.layer_unknown` | `layer` | `the layer {layer} that the drawing needs is not declared in layers` |
+| `drawing_style.linetype_unknown` | `linetype` | `the line type {linetype} is not declared in linetypes` |
+| `drawing_style.pen_unknown` | `pen` | `the pen {pen} is not declared in pens` |
+| `drawing_style.role_unknown` | `role` | `the text role {role} is not declared in text_roles` |
+| `drawing_style.schema` | `detail` | `{detail}` |
+| `drawing_style.status_missing` | `status` | `the status {status} has no entry in statuses` |
+| `sheet.cell_outside` | `cell` | `the title block cell {cell} lies outside the frame` |
+| `sheet.field_unknown` | `field` | `the title block names the field {field}, which the fields do not declare` |
+| `sheet.overlap` | `first`, `second` | `the title block cells {first} and {second} overlap` |
+| `sheet.paper` | `detail` | `the paper is not an A size or a size between 50 and 5000 mm: {detail}` |
+| `sheet.schema` | `detail` | `{detail}` |
+
 ## coypu_io_gis
 
 | Key | Arguments | English template |

@@ -1,0 +1,385 @@
+"""The composer (ADR 0023 §10; contract A10): one sheet, in paper millimetres, with a digest.
+
+The order is: the frame and the title block; each viewport in sheet order through its registered composer
+(the legend last, as it reads the others); the label placement over all viewports; the sheet annotators. A
+kind with no composer draws its frame and gives `drawing.view_unavailable`. Model items are culled, not
+clipped: each writer clips to the frame. Every mapping is read in sorted order, so the result does not
+depend on insertion order.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import fnmatch
+import hashlib
+import math
+from collections.abc import Mapping
+from dataclasses import replace
+from typing import Final
+
+import numpy as np
+
+from coypu_drafting import legend as _legend  # noqa: F401  (registers the legend view)
+from coypu_drafting.annotate.labels import LabelRequest, apply_overrides, place_labels
+from coypu_drafting.definitions import DrawingDefinitions, DrawingStyle, SheetTemplate
+from coypu_drafting.formats import format_date, render_label
+from coypu_drafting.message_keys import MESSAGES
+from coypu_drafting.model import (
+    Angle,
+    ComposedSheet,
+    ComposedViewport,
+    DrawingIssue,
+    Image,
+    Path,
+    Sheet,
+    Symbol,
+    Text,
+    UnplacedLabel,
+    Viewport,
+    ViewportFrame,
+    WorldBox,
+)
+from coypu_drafting.text import FontMetrics, missing_codepoints
+from coypu_drafting.titleblock import rectangle, title_block_items
+from coypu_drafting.transform import ViewTransform
+from coypu_drafting.view import (
+    ComposeContext,
+    DrawingView,
+    SetLayout,
+    SheetContext,
+    ViewContent,
+    sheet_annotators,
+    view_composer,
+)
+from coypu_kernel.cancel import CancelToken
+from coypu_kernel.messages import keyed
+
+CHECK_EVERY: Final = 1000
+SCALE_KINDS: Final = ("plan", "profile", "cross_section", "detail")
+
+
+def _check(cancel: CancelToken | None) -> None:
+    if cancel is not None:
+        cancel.check()
+
+
+def viewport_frame(viewport: Viewport) -> ViewportFrame:
+    origin = (0.0, 0.0)
+    rotation = 0.0
+    if isinstance(viewport.target, WorldBox):
+        origin = (
+            (viewport.target.e0 + viewport.target.e1) / 2.0,
+            (viewport.target.n0 + viewport.target.n1) / 2.0,
+        )
+    if isinstance(viewport.orientation, Angle):
+        rotation = math.radians(viewport.orientation.degrees)
+    crs = viewport.kind == "plan" or (viewport.kind == "detail" and isinstance(viewport.target, WorldBox))
+    return ViewportFrame(
+        viewport_id=viewport.id,
+        kind=viewport.kind,
+        rect=viewport.rect,
+        scale_n=viewport.scale_n,
+        vertical_n=viewport.vertical_n,
+        model_origin=origin,
+        rotation_rad=rotation,
+        space="crs" if crs else "local",
+    )
+
+
+def _scale_text(sheet: Sheet, style: DrawingStyle) -> str:
+    pairs = {
+        (viewport.scale_n, viewport.vertical_n if viewport.kind == "profile" else None)
+        for viewport in sheet.viewports
+        if viewport.kind in SCALE_KINDS
+    }
+    if not pairs:
+        return ""
+    if len(pairs) > 1:
+        return render_label("label.scale_mixed", style.labels["label.scale_mixed"], {}, style.number_formats)
+    scale_n, vertical_n = next(iter(pairs))
+    text = f"1:{scale_n}"
+    if vertical_n is not None:
+        text += f"/1:{vertical_n}"
+    return text
+
+
+def field_values(
+    view: DrawingView, sheet: Sheet, layout: SetLayout, template: SheetTemplate, style: DrawingStyle
+) -> dict[str, str]:
+    """The values of the title-block fields: derived fields from the view, user fields from the sheet, then
+    the set."""
+    project = view.project_fields()
+    variant = view.variant_fields(sheet.variant_id)
+    index = next((info.index for info in layout.sheets if info.id == sheet.id), 1)
+    latest = sheet.revisions[-1] if sheet.revisions else None
+    derived = {
+        "project.name": str(project.get("project.name", "")),
+        "set.name": layout.name,
+        "sheet.number": str(sheet.number),
+        "sheet.title": sheet.title,
+        "sheet.scale": _scale_text(sheet, style),
+        "sheet.index": str(index),
+        "sheet.count": str(len(layout.sheets)),
+        "sheet.revision": latest.rev if latest is not None else "",
+        "sheet.date": format_date(latest.date, style.number_formats.date_format)
+        if latest is not None
+        else "",
+        "variant.name": str(variant.get("variant.name", "")),
+        "stage.name": str(variant.get("stage.name", "")),
+    }
+    values: dict[str, str] = {}
+    for key, spec in template.fields.items():
+        if spec.source == "derived":
+            values[key] = derived[key]
+        else:
+            values[key] = sheet.fields.get(key, layout.fields.get(key, ""))
+    return values
+
+
+def _bounds_meet(points: np.ndarray, rect: tuple[float, float, float, float]) -> bool:
+    x, y, width, height = rect
+    return bool(
+        points[:, 0].max() >= x
+        and points[:, 0].min() <= x + width
+        and points[:, 1].max() >= y
+        and points[:, 1].min() <= y + height
+    )
+
+
+def _visible_model(
+    content: ViewContent,
+    viewport: Viewport,
+    frame: ViewportFrame,
+    style: DrawingStyle,
+    cancel: CancelToken | None,
+) -> tuple[tuple[Path | Image, ...], tuple[float, float, float, float] | None]:
+    transform = ViewTransform(frame, frame.scale_n, frame.rotation_rad, frame.model_origin)
+    kept: list[Path | Image] = []
+    for count, item in enumerate(content.model_items):
+        if count % CHECK_EVERY == 0:
+            _check(cancel)
+        if not isinstance(item, (Path, Image)):
+            raise keyed(MESSAGES, "drafting.model_item_type", type_name=type(item).__name__)
+        layer = style.layer(item.layer)
+        if layer.max_n is not None and frame.scale_n > layer.max_n:
+            continue
+        if viewport.layers and not any(
+            fnmatch.fnmatchcase(item.layer, pattern) for pattern in viewport.layers
+        ):
+            continue
+        if isinstance(item, Path):
+            if viewport.statuses and item.status is not None and item.status not in viewport.statuses:
+                continue
+            if not _bounds_meet(transform.to_paper(item.points), frame.rect):
+                continue
+        else:
+            corners = np.array(
+                [[item.frame[0], item.frame[1]], [item.frame[2], item.frame[3]]], dtype=np.float64
+            )
+            if not _bounds_meet(transform.to_paper(corners), frame.rect):
+                continue
+        kept.append(item)
+    order = {layer.name: index for index, layer in enumerate(style.layers)}
+    kept.sort(key=lambda item: (order[item.layer], (item.key or "") if isinstance(item, Path) else ""))
+    bounds = _model_bounds(kept)
+    return tuple(kept), bounds
+
+
+def _model_bounds(items: list[Path | Image]) -> tuple[float, float, float, float] | None:
+    points: list[np.ndarray] = []
+    for item in items:
+        if isinstance(item, Path):
+            points.append(item.points)
+        else:
+            points.append(np.array([[item.frame[0], item.frame[1]], [item.frame[2], item.frame[3]]]))
+    if not points:
+        return None
+    stacked = np.concatenate(points)
+    return (
+        float(stacked[:, 0].min()),
+        float(stacked[:, 1].min()),
+        float(stacked[:, 0].max()),
+        float(stacked[:, 1].max()),
+    )
+
+
+def _rounded(value: float) -> str:
+    return format(round(value, 6) + 0.0, ".6f")
+
+
+def _encode(value: object, out: list[bytes]) -> None:
+    if value is None:
+        out.append(b"N;")
+    elif isinstance(value, bool):
+        out.append(b"B1;" if value else b"B0;")
+    elif isinstance(value, int):
+        out.append(f"I{value};".encode())
+    elif isinstance(value, float):
+        out.append(f"F{_rounded(value)};".encode())
+    elif isinstance(value, str):
+        data = value.encode("utf-8")
+        out.append(f"S{len(data)};".encode() + data)
+    elif isinstance(value, bytes):
+        out.append(f"Y{len(value)};".encode() + value)
+    elif isinstance(value, np.ndarray):
+        out.append(f"A{value.shape};".encode())
+        for element in value.ravel():
+            out.append(f"{_rounded(float(element))},".encode())
+    elif dataclasses.is_dataclass(value) and not isinstance(value, type):
+        out.append(f"D{type(value).__name__}(".encode())
+        for item in dataclasses.fields(value):
+            out.append(f"{item.name}=".encode())
+            _encode(getattr(value, item.name), out)
+        out.append(b")")
+    elif isinstance(value, Mapping):
+        out.append(f"M{len(value)}(".encode())
+        for key in sorted(value, key=lambda item: str(item)):
+            _encode(str(key), out)
+            _encode(value[key], out)
+        out.append(b")")
+    elif isinstance(value, (tuple, list)):
+        out.append(f"T{len(value)}(".encode())
+        for element in value:
+            _encode(element, out)
+        out.append(b")")
+    else:
+        raise keyed(MESSAGES, "drafting.digest_type", type_name=type(value).__name__)
+
+
+def digest_of(sheet: ComposedSheet) -> str:
+    """The SHA-256 of a composed sheet's members, except its digest: floats rounded to 1e-6."""
+    out: list[bytes] = []
+    for item in dataclasses.fields(sheet):
+        if item.name != "digest":
+            _encode(getattr(sheet, item.name), out)
+    return hashlib.sha256(b"".join(out)).hexdigest()
+
+
+def _label_requests(
+    sheet: Sheet, contents: Mapping[str, ViewContent]
+) -> tuple[tuple[LabelRequest, ...], tuple[np.ndarray, ...]]:
+    requests: list[LabelRequest] = []
+    protected: list[np.ndarray] = []
+    for viewport in sheet.viewports:
+        content = contents[viewport.id]
+        requests.extend(apply_overrides(content.label_requests, viewport.label_overrides))
+        protected.extend(content.protected)
+    return tuple(requests), tuple(protected)
+
+
+def compose_sheet(
+    view: DrawingView,
+    sheet: Sheet,
+    definitions: DrawingDefinitions,
+    metrics: FontMetrics,
+    *,
+    cancel: CancelToken | None = None,
+) -> ComposedSheet:
+    """Compose one sheet (contract A10). The result carries its digest; equal inputs give an equal digest."""
+    template = definitions.template(sheet.template)
+    style = definitions.style(sheet.style)
+    layout = view.set_layout(sheet.sheet_set_id)
+    values = field_values(view, sheet, layout, template, style)
+    issues: list[DrawingIssue] = []
+    frame_items, frame_issues = title_block_items(template, style, metrics, values, sheet.revisions)
+    issues.extend(frame_issues)
+    frames = {viewport.id: viewport_frame(viewport) for viewport in sheet.viewports}
+    order = [viewport for viewport in sheet.viewports if viewport.kind != "legend"]
+    order += [viewport for viewport in sheet.viewports if viewport.kind == "legend"]
+    contents: dict[str, ViewContent] = {}
+    earlier: list[tuple[str, ViewContent]] = []
+    for viewport in order:
+        _check(cancel)
+        frame = frames[viewport.id]
+        composer = view_composer(viewport.kind)
+        if composer is None:
+            issues.append(DrawingIssue("drawing.view_unavailable", {"kind": viewport.kind}, viewport.id))
+            content = ViewContent()
+        else:
+            transform = ViewTransform(frame, frame.scale_n, frame.rotation_rad, frame.model_origin)
+            context = ComposeContext(
+                transform=transform,
+                sheet=sheet,
+                template=template,
+                style=style,
+                metrics=metrics,
+                cancel=cancel,
+                earlier=tuple(earlier),
+                layout=layout,
+                values=values,
+            )
+            content = composer.compose(view, viewport, context)
+        model_items, model_bounds = _visible_model(content, viewport, frame, style, cancel)
+        settled = ViewContent(
+            model_items=model_items,
+            model_bounds=model_bounds,
+            paper_items=content.paper_items,
+            label_requests=content.label_requests,
+            protected=content.protected,
+            issues=content.issues,
+        )
+        contents[viewport.id] = settled
+        earlier.append((viewport.id, settled))
+        issues.extend(content.issues)
+    viewport_paper: list[Path | Text | Symbol | Image] = []
+    for viewport in sheet.viewports:
+        x, y, width, height = viewport.rect
+        viewport_paper.append(Path(rectangle(x, y, width, height), closed=True, layer="frame"))
+        viewport_paper.extend(contents[viewport.id].paper_items)
+    requests, protected = _label_requests(sheet, contents)
+    frame_map = {viewport_id: frames[viewport_id] for viewport_id in frames}
+    placement = place_labels(requests, protected, frame_map, metrics, style)
+    label_items: list[Path | Text | Symbol | Image] = list(placement.texts)
+    unplaced: list[UnplacedLabel] = list(placement.unplaced)
+    annotator_items: list[Path | Text | Symbol | Image] = []
+    for annotator in sheet_annotators():
+        _check(cancel)
+        annotation = SheetContext(
+            view=view,
+            sheet=sheet,
+            template=template,
+            style=style,
+            metrics=metrics,
+            frames=tuple(frames[viewport.id] for viewport in sheet.viewports),
+            contents=tuple((viewport.id, contents[viewport.id]) for viewport in sheet.viewports),
+            layout=layout,
+        )
+        items, found = annotator(annotation)
+        annotator_items.extend(items)
+        issues.extend(found)
+    paper_items: list[Path | Text | Symbol | Image] = [
+        *frame_items,
+        *viewport_paper,
+        *label_items,
+        *annotator_items,
+    ]
+    codepoints = sorted(
+        {
+            code
+            for item in paper_items
+            if isinstance(item, Text)
+            for code in missing_codepoints(metrics, item.text, item.face)
+        }
+    )
+    issues.extend(DrawingIssue("drawing.glyph_missing", {"codepoint": code}) for code in codepoints)
+    composed_viewports = tuple(
+        ComposedViewport(
+            frame=frames[viewport.id],
+            model_items=contents[viewport.id].model_items,
+            model_bounds=contents[viewport.id].model_bounds,
+        )
+        for viewport in sheet.viewports
+    )
+    unsigned = ComposedSheet(
+        sheet_id=sheet.id,
+        paper=(template.paper.width_mm, template.paper.height_mm),
+        layers=style.layers,
+        pens=tuple(style.pens[name] for name in sorted(style.pens)),
+        linetypes=tuple(style.linetypes[name] for name in sorted(style.linetypes)),
+        paper_items=tuple(paper_items),
+        viewports=composed_viewports,
+        unplaced=tuple(unplaced),
+        issues=tuple(issues),
+        digest="",
+    )
+    return replace(unsigned, digest=digest_of(unsigned))

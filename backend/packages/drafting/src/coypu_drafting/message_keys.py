@@ -1,0 +1,55 @@
+"""The keyed sentences of coypu_drafting (ADR 0019): the refusals of the sheet and style files, and the issues
+a composition reports. Each key is a stable dotted name and its template holds the English; `{name}` fields
+are the named arguments, with raw values (a template formats its own number).
+"""
+
+from __future__ import annotations
+
+from typing import Final
+
+MESSAGES: Final[dict[str, str]] = {
+    "sheet.schema": "{detail}",
+    "sheet.paper": "the paper is not an A size or a size between 50 and 5000 mm: {detail}",
+    "sheet.cell_outside": "the title block cell {cell} lies outside the frame",
+    "sheet.field_unknown": "the title block names the field {field}, which the fields do not declare",
+    "sheet.overlap": "the title block cells {first} and {second} overlap",
+    "drawing_style.schema": "{detail}",
+    "drawing_style.pen_unknown": "the pen {pen} is not declared in pens",
+    "drawing_style.linetype_unknown": "the line type {linetype} is not declared in linetypes",
+    "drawing_style.label_key": "the label key {label} is not a key of this drawing language",
+    "drawing_style.label_field": "the label {label} may not use the field {field}",
+    "drafting.linetype_dashes": "linetype {name!r} needs non-zero dash lengths",
+    "drafting.pen_width": "pen {name!r} has width {width} mm, outside (0, 10]",
+    "drafting.pen_colour": "pen {name!r} colour {colour!r} is not #rrggbb",
+    "drafting.layer_name": "layer name {name!r} must match [a-z0-9_.-]{{1,64}}",
+    "drafting.text_role_height": "text role {name!r} needs 0 < min_height_mm <= height_mm",
+    "drafting.text_role_face": "text role {name!r} has face {face!r}",
+    "drafting.hatch_spacing": "hatch {name!r} needs a positive spacing",
+    "drafting.fill_pattern_missing": "a hatch fill needs its pattern",
+    "drafting.fill_pattern_unexpected": "a solid fill takes no pattern",
+    "drafting.path_points": "points are an (n, 2) array",
+    "drafting.text_justify": "justify {justify!r} is not one of {allowed}",
+    "drafting.text_face": "face {face!r} is not one of {allowed}",
+    "drafting.text_height": "a text needs a positive cap height",
+    "drafting.viewport_frame": "viewport {viewport_id!r} has an empty frame",
+    "drafting.scale_denominator": "a scale is 1:N with N >= 1",
+    "drafting.viewport_kind": "viewport kind {kind!r} is not one of {allowed}",
+    "drafting.face_metrics": "a face needs a positive units per em and a positive cap height",
+    "drafting.face_descender": "the descender is zero or negative",
+    "drafting.field_number": "a {kind} field takes a number, not {value!r}",
+    "drafting.model_item_type": "a model item is a path or an image, not {type_name}",
+    "drafting.digest_type": "cannot encode {type_name} in a digest",
+    "drawing_style.date_format": (
+        "the date format may not use the directive {directive}: only %Y, %y, %m, %d and %% are allowed"
+    ),
+    "drawing_style.status_missing": "the status {status} has no entry in statuses",
+    "drawing_style.role_unknown": "the text role {role} is not declared in text_roles",
+    "drawing_style.layer_unknown": "the layer {layer} that the drawing needs is not declared in layers",
+    "drawing.text_cut": "the text of {field} is cut to fit",
+    "drawing.glyph_missing": "the character with code point {codepoint} is not in the font",
+    "drawing.revisions_dropped": "{count} older revision rows are not shown",
+    "drawing.view_unavailable": "no composer is registered for the viewport kind {kind}",
+    "drawing.legend_full": "{count} legend entries do not fit in the legend frame",
+    "drawing.pen_unknown": "the frame pen {pen} is not declared in the style; the layer's pen is used",
+    "drawing.role_unknown": "the text role {role} is not declared in the style; the field role is used",
+}

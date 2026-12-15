@@ -1,0 +1,93 @@
+# An example drawing style (English, the default), synthetic: replace it with your own drawing_style/1 file.
+schema: coypu/drawing_style/1
+name: "Neutral (English, example)"
+pens:
+  frame: {width_mm: 0.70, colour: "#000000"}
+  thin: {width_mm: 0.13, colour: "#000000"}
+  normal: {width_mm: 0.25, colour: "#000000"}
+  thick: {width_mm: 0.50, colour: "#000000"}
+  grey: {width_mm: 0.18, colour: "#808080"}
+  removal: {width_mm: 0.25, colour: "#c00000"}
+  text: {width_mm: 0.13, colour: "#000000"}
+linetypes:
+  dashed: [4.0, -1.5]
+  dotted: [0.5, -1.0]
+layers:
+  - {name: frame, pen: frame, protect: false, plot: true}
+  - {name: title_block, pen: thin, protect: false, plot: true}
+  - {name: legend, pen: thin, protect: false, plot: true}
+  - {name: annotation, pen: text, protect: false, plot: true}
+  - {name: track, pen: thick, protect: true, plot: true}
+  - {name: structure, pen: normal, protect: true, plot: true}
+  - {name: context, pen: grey, protect: false, plot: true, max_n: 2000}
+  - {name: ground, pen: grey, protect: false, plot: true}
+text_roles:
+  title: {height_mm: 7.0, min_height_mm: 5.0, face: bold}
+  field: {height_mm: 3.5, min_height_mm: 2.5, face: regular}
+  table: {height_mm: 2.5, min_height_mm: 1.8, face: regular}
+  label: {height_mm: 2.5, min_height_mm: 1.8, face: regular}
+  legend: {height_mm: 2.5, min_height_mm: 1.8, face: regular}
+  dimension: {height_mm: 2.5, min_height_mm: 1.8, face: regular}
+hatches:
+  ground: {angle_deg: 45, spacing_mm: 1.5, cross: false, pen: grey}
+symbols:
+  north_arrow:
+    paths:
+      - {points: [[0, 6], [-2.5, -4], [0, -2], [2.5, -4]], closed: true}
+  mast:
+    paths:
+      - {points: [[0, 0], [0, 6]], closed: false}
+    circles:
+      - {centre: [0, 0], radius: 0.8}
+  signal:
+    paths:
+      - {points: [[-2, 0], [2, 0], [0, 4]], closed: true}
+  turnout:
+    paths:
+      - {points: [[-4, 0], [4, 0]], closed: false}
+      - {points: [[0, 0], [3, 3]], closed: false}
+  km_post:
+    paths:
+      - {points: [[-1.5, -1.5], [1.5, -1.5], [1.5, 1.5], [-1.5, 1.5]], closed: true}
+number_formats:
+  decimal_sign: "."
+  chainage: {unit: km, decimals: 3, prefix: "km "}
+  length_decimals: 2
+  height_decimals: 2
+  area_decimals: 1
+  grade_decimals: 1
+  radius_decimals: 0
+  angle_decimals: 1
+  date_format: "%Y-%m-%d"
+labels:
+  label.scale_mixed: "mixed scales"
+  label.datum: "Datum"
+  label.match_line: "Match line {sheet}"
+  label.detail: "Detail {name}"
+  label.radius: "R = {radius:.0f}"
+  label.chainage: "{station}"
+  label.length: "L = {length}"
+  revision.rev: "Rev"
+  revision.date: "Date"
+  revision.description: "Description"
+  revision.by: "By"
+  legend.status.existing: "Existing"
+  legend.status.new: "New"
+  legend.status.modified: "Modified"
+  legend.status.to_be_removed: "To be removed"
+  legend.symbol.north_arrow: "North"
+  legend.symbol.mast: "Mast"
+  legend.symbol.signal: "Signal"
+  legend.symbol.turnout: "Turnout"
+  legend.symbol.km_post: "Km post"
+statuses:
+  existing: {colour: "#808080", width_factor: 0.5, linetype: null, marker: none, marker_spacing_mm: 0}
+  new: {colour: "#000000", width_factor: 1.0, linetype: null, marker: none, marker_spacing_mm: 0}
+  modified: {colour: "#000000", width_factor: 1.0, linetype: null, marker: tick, marker_spacing_mm: 5}
+  to_be_removed: {colour: "#c00000", width_factor: 1.0, linetype: dashed, marker: cross, marker_spacing_mm: 4}
+dimension:
+  terminator: arrow
+  terminator_size_mm: 2.0
+  text_role: dimension
+  extension_gap_mm: 1.0
+  extension_over_mm: 1.0

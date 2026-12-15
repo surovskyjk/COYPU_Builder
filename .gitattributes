@@ -17,3 +17,4 @@
 *.coypub binary
 *.glb binary
 backend/packages/engines/src/coypu_engines/*_engine.py -whitespace
+backend/packages/io-drawings/src/coypu_io_drawings/fonts/OFL.txt -whitespace

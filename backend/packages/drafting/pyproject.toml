@@ -1,0 +1,24 @@
+[project]
+name = "coypu-drafting"
+version = "0.1.0"
+description = "The drawing model of ADR 0023: sheets, viewports, text metrics, labels, hatches and the composer. Pure."
+requires-python = ">=3.13,<3.14"
+dependencies = ["numpy>=2.2", "coypu-kernel", "coypu-model", "coypu-params", "coypu-design"]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/coypu_drafting"]
+
+[tool.uv.sources]
+coypu-kernel = { workspace = true }
+coypu-model = { workspace = true }
+coypu-params = { workspace = true }
+coypu-design = { workspace = true }
+
+[tool.coypu]
+import_name = "coypu_drafting"
+tier = 3
+pure = true
