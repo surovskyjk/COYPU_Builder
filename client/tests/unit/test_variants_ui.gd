@@ -246,6 +246,16 @@ func test_the_switcher_keeps_its_width_whatever_the_names() -> void:
 	print("T-182 variant picker minimum width: %.0f px (dropdown %.0f px)" % [narrow, picker.dropdown().get_combined_minimum_size().x])
 
 
+## T-207 A (F114): the dropdown clips a long name, so its tooltip is the whole text as the list shows it, the preferred mark included.
+func test_the_switcher_tooltip_is_the_full_text_of_the_active_variant() -> void:
+	await _seed()
+	var picker := VariantPicker.create()
+	_make_host().add_child(picker)
+	await _settle()
+	assert_str(picker.dropdown().tooltip_text).contains(VariantPicker.item_text(_variants[0]))
+	assert_str(picker.dropdown().tooltip_text).contains("(preferred)")
+
+
 # --- the status bar ------------------------------------------------------------------------------------------------------
 
 ## Acceptance 4: the status bar shows the active variant's name after the alignment; a click opens the Variants dialog.

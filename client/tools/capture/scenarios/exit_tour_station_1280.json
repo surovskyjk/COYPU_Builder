@@ -8,8 +8,8 @@
   "imports": [
     {
       "kind": "terrain",
-      "path": "client/tests/fixtures/terrain/synthetic_tin_coarse.xml",
-      "name": "Synthetic coarse surface",
+      "path": "${COYPU_CAPTURE_SAMPLES}/exit_terrain.xml",
+      "name": "Synthetic exit tour ground",
       "settings": {
         "horizontal_crs": "EPSG:5514"
       }
@@ -24,7 +24,7 @@
       "ui": "visible",
       "preset": "engineering",
       "bottom_tab": "profile",
-      "select_alignment": 0
+      "select_alignment": "Track 1"
     },
     {
       "name": "exit_station_1280_3d_station",
@@ -34,7 +34,7 @@
       "ui": "visible",
       "preset": "engineering",
       "ribbon_tab": "construct",
-      "select_alignment": 0,
+      "select_alignment": "Track 1",
       "orbit_view": {
         "yaw": 0.0,
         "pitch": 0.5,
@@ -49,7 +49,7 @@
       "ui": "visible",
       "preset": "engineering",
       "ribbon_tab": "construct",
-      "select_alignment": 0,
+      "select_alignment": "Track 1",
       "orbit_view": {
         "yaw": 0.0,
         "pitch": 0.7,
@@ -67,7 +67,7 @@
       "runs": {
         "compute": "done"
       },
-      "select_alignment": 0
+      "select_alignment": "Track 1"
     },
     {
       "name": "exit_station_1280_compute",
@@ -82,7 +82,7 @@
         "play": "computed"
       },
       "run_picker": "open",
-      "select_alignment": 0
+      "select_alignment": "Track 1"
     }
   ],
   "plan_view": {

@@ -773,15 +773,24 @@ func _read_ui(label: String, raw: Dictionary, target: Dictionary, allow_dialog: 
 ## the driver hides for the shot and shows again after it. A `dialog` of "remove_source" needs `select_source`, the source it asks about.
 ## The names are looked up in the project by the driver: an unknown name is reported there, naming the source.
 ## T-143: `select_alignment` is an alignment's index (0 is the first) the driver selects for the Inspector; it excludes `select_source`.
+## T-207 D: it may also be an alignment's name (the first alignment with that name, in the order the project lists them), so a
+## sample written again (its designs listed by a new id) selects the same design.
 ## `inspector_details: true` opens the Details of the shown subject before the shot and waits for a source's detail reply.
 func _read_source_keys(label: String, raw: Dictionary, target: Dictionary) -> void:
 	if raw.has("select_alignment"):
-		var index: Variant = _integer(label + ": select_alignment", raw["select_alignment"])
-		if index != null:
-			if index < 0:
-				_errors.append("%s: select_alignment must not be negative, got %s" % [label, JSON.stringify(raw["select_alignment"])])
+		var value: Variant = raw["select_alignment"]
+		if value is String:
+			if (value as String).strip_edges().is_empty():
+				_errors.append("%s: select_alignment must be a number or an alignment's name, got \"\"" % label)
 			else:
-				target["select_alignment"] = index
+				target["select_alignment"] = value
+		else:
+			var index: Variant = _integer(label + ": select_alignment", value)
+			if index != null:
+				if index < 0:
+					_errors.append("%s: select_alignment must not be negative, got %s" % [label, JSON.stringify(value)])
+				else:
+					target["select_alignment"] = index
 		if raw.has("select_source"):
 			_errors.append("%s: select_alignment and select_source both select; give one" % label)
 	if raw.has("inspector_details"):

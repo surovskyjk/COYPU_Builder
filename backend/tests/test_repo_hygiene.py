@@ -461,3 +461,124 @@ def test_every_tracked_path_is_short_enough_for_a_git_install_on_windows():
 def test_a_tracked_path_over_the_limit_is_reported_with_its_length():
     name = "a/" * 60 + "x.gd"
     assert long_path_violations([name, "short.gd"]) == [f"{name} is 124 characters, over 110"]
+
+
+# F116 (T-207): a local absolute path in a committed text file names a machine and a person, so the contents
+# of every tracked and new text file are read. Three shapes are caught: a drive letter and a path after it, a
+# Windows user-profile folder, and a home folder. URLs are taken out of a line first, and so are placeholders,
+# which match none of the shapes (`${COYPU_DATA}`, `%USERPROFILE%`, `/projects/...`). The shapes below are
+# built from parts at run time, so this file holds none of the paths it looks for.
+_SEP = "\\"
+_URL = re.compile(r"[A-Za-z][A-Za-z0-9+.\-]*://\S*")
+_LOCAL_PATH_SHAPES = (
+    (
+        "a drive letter and a path",
+        re.compile(r"(?<![A-Za-z0-9_])[A-Za-z]:[\\/](?![\\/])(?![nrtfvab0](?![A-Za-z0-9_]))[A-Za-z0-9_$.~]"),
+    ),
+    ("a Windows user-profile folder", re.compile(r"[\\/]Users[\\/]+[A-Za-z0-9._$-]+", re.IGNORECASE)),
+    ("a home folder", re.compile(r"(?<![A-Za-z0-9_.])/home/[A-Za-z0-9._-]+")),
+)
+# The files that hold a local-looking path on purpose, each with its reason. A reason names the file's kind,
+# so a reader can judge the exception; the list is short, and an entry for a file of this project's own is a
+# finding, not a fix.
+LOCAL_PATH_EXCEPTIONS: dict[str, str] = {
+    "client/addons/gdUnit4/runtest.cmd": (
+        "vendored gdUnit4 help text (third-party, not edited here); C:\\path\\to\\godot.exe is a placeholder"
+    ),
+}
+
+
+def local_path_violations(
+    root: Path, names: list[str], exceptions: dict[str, str] | None = None
+) -> list[str]:
+    """Every local absolute path in the UTF-8 text files among `names`, as `file:line: shape`; empty when
+    clean.
+
+    Binary files (any NUL byte) and files that are not UTF-8 are skipped, and so are the files in
+    `exceptions`."""
+    allowed = LOCAL_PATH_EXCEPTIONS if exceptions is None else exceptions
+    problems: list[str] = []
+    for name in names:
+        normalised = name.replace("\\", "/")
+        if normalised in allowed:
+            continue
+        path = root / normalised
+        if not path.is_file():
+            continue
+        data = path.read_bytes()
+        if b"\0" in data:
+            continue
+        try:
+            text = data.decode("utf-8")
+        except UnicodeDecodeError:
+            continue
+        for number, line in enumerate(text.split("\n"), 1):
+            visible = _URL.sub(" ", line)
+            for shape, pattern in _LOCAL_PATH_SHAPES:
+                if pattern.search(visible):
+                    problems.append(f"{normalised}:{number}: {shape}")
+                    break
+    return problems
+
+
+def test_no_tracked_or_new_text_file_holds_a_local_absolute_path():
+    assert local_path_violations(REPO_ROOT, checked_files()) == []
+
+
+def test_every_local_path_exception_names_an_existing_file_and_a_reason():
+    for name, reason in LOCAL_PATH_EXCEPTIONS.items():
+        assert (REPO_ROOT / name).is_file(), name
+        assert reason.strip(), name
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        f"C:{_SEP}Users{_SEP}alice{_SEP}data",
+        f"open(r'D:{_SEP}projects{_SEP}data')",
+        f"dir = 'E:{'/'}survey{'/'}tiles'",
+        f"see {'/'}home{'/'}alice{'/'}notes",
+        f"{_SEP}{_SEP}server{_SEP}Users{_SEP}bob",
+    ],
+)
+def test_a_planted_local_path_is_reported_with_file_line_and_shape(tmp_path, line):
+    (tmp_path / "notes.md").write_text(f"ok\n{line}\n", encoding="utf-8")
+    problems = local_path_violations(tmp_path, ["notes.md"])
+    assert len(problems) == 1 and problems[0].startswith("notes.md:2: "), (line, problems)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "the data folder is ${COYPU_DATA}/Envelopes",
+        "set COYPU_BUILDER_HOME to %USERPROFILE%",
+        "read /projects/plan.coypub",
+        "see https://example.org/home/alice and file:///projects/x and ftp://host/Users/bob",
+        "a note: a:\\n\\tb: 1 and error at line 3:\\n",
+        "x = 'C:' + sep + 'Users'",
+    ],
+)
+def test_placeholders_urls_and_escapes_are_not_local_paths(tmp_path, line):
+    (tmp_path / "notes.md").write_text(line + "\n", encoding="utf-8")
+    assert local_path_violations(tmp_path, ["notes.md"]) == []
+
+
+def test_an_untracked_file_with_a_local_path_is_reported_until_the_placeholder_replaces_it(tmp_path):
+    _git(tmp_path, "init", "-q")
+    (tmp_path / "new.md").write_text(f"data: D:{_SEP}projects{_SEP}data\n", encoding="utf-8")
+    assert untracked_files(tmp_path) == ["new.md"]
+    assert local_path_violations(tmp_path, checked_files(tmp_path)) == ["new.md:1: a drive letter and a path"]
+    (tmp_path / "new.md").write_text("data: ${COYPU_DATA}/Envelopes\n", encoding="utf-8")
+    assert local_path_violations(tmp_path, checked_files(tmp_path)) == []
+
+
+def test_an_exception_covers_its_own_file_only(tmp_path):
+    (tmp_path / "allowed.txt").write_text(f"C:{_SEP}path\n", encoding="utf-8")
+    (tmp_path / "other.txt").write_text(f"C:{_SEP}path\n", encoding="utf-8")
+    problems = local_path_violations(tmp_path, ["allowed.txt", "other.txt"], {"allowed.txt": "a placeholder"})
+    assert problems == ["other.txt:1: a drive letter and a path"]
+
+
+def test_binary_files_are_not_scanned_for_local_paths(tmp_path):
+    (tmp_path / "picture.png").write_bytes(b"\x89PNG\x00" + f"D:{_SEP}x".encode())
+    assert local_path_violations(tmp_path, ["picture.png"]) == []

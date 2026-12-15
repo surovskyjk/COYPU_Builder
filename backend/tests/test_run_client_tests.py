@@ -257,3 +257,124 @@ def test_the_real_run_suite_hands_the_run_environment_to_its_child(tmp_path):
 
 def test_the_runner_file_is_lf_only():
     assert b"\r\n" not in RUNNER_PATH.read_bytes()
+
+
+def _client_tree(root: Path) -> Path:
+    """A client folder: three suite files, a helper that is no suite, and a file that is not `test_*.gd`."""
+    for name in ("tests/unit/test_alpha.gd", "tests/unit/test_beta.gd", "tests/integration/test_gamma.gd"):
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_bytes(b"extends GdUnitTestSuite\n")
+    (root / "tests/helpers").mkdir(parents=True)
+    (root / "tests/helpers/helper.gd").write_bytes(b"extends RefCounted\n")
+    (root / "tests/unit/notes.txt").write_bytes(b"not a suite\n")
+    return root
+
+
+def test_the_suite_files_are_the_test_files_sorted_by_path(tmp_path):
+    client = _client_tree(tmp_path)
+    assert runner.suite_files("tests", client) == [
+        "tests/integration/test_gamma.gd",
+        "tests/unit/test_alpha.gd",
+        "tests/unit/test_beta.gd",
+    ]
+
+
+def test_reverse_order_runs_the_suite_files_in_reverse_path_order(tmp_path):
+    client = _client_tree(tmp_path)
+    assert runner.ordered_suites(["tests"], "reverse", 0, client) == [
+        "tests/unit/test_beta.gd",
+        "tests/unit/test_alpha.gd",
+        "tests/integration/test_gamma.gd",
+    ]
+
+
+def test_default_order_keeps_the_directory_as_gdunit_lists_it(tmp_path):
+    client = _client_tree(tmp_path)
+    args = ["-a", "tests", "-c"]
+    assert runner.arguments_in_order(args, "default", 0, client) == args
+
+
+def test_a_shuffle_with_one_seed_gives_one_order_twice(tmp_path):
+    client = _client_tree(tmp_path)
+    for name in range(4, 14):
+        (client / f"tests/unit/test_extra_{name}.gd").write_bytes(b"extends GdUnitTestSuite\n")
+    first = runner.ordered_suites(["tests"], "shuffle", 20261215, client)
+    second = runner.ordered_suites(["tests"], "shuffle", 20261215, client)
+    assert first == second
+    assert sorted(first) == runner.suite_files("tests", client)
+    assert first != runner.suite_files("tests", client)
+    assert runner.ordered_suites(["tests"], "shuffle", 7, client) != first
+
+
+def test_order_applies_to_a_file_given_by_name_and_to_directories_together(tmp_path):
+    client = _client_tree(tmp_path)
+    args = [
+        "-i",
+        "tests/unit/test_beta.gd:skipped",
+        "-a",
+        "tests/unit",
+        "-a",
+        "tests/integration/test_gamma.gd",
+    ]
+    assert runner.arguments_in_order(args, "reverse", 0, client) == [
+        "-i",
+        "tests/unit/test_beta.gd:skipped",
+        "-a",
+        "tests/integration/test_gamma.gd",
+        "-a",
+        "tests/unit/test_beta.gd",
+        "-a",
+        "tests/unit/test_alpha.gd",
+    ]
+
+
+def test_order_without_suites_leaves_the_arguments_alone(tmp_path):
+    client = _client_tree(tmp_path)
+    assert runner.arguments_in_order(["-i", "x"], "reverse", 0, client) == ["-i", "x"]
+
+
+def test_the_reverse_order_reaches_gdunit_and_the_run_names_it(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("GODOT", "fake-godot")
+    monkeypatch.setattr(runner, "CLIENT", _client_tree(tmp_path / "client"))
+    calls: list = []
+    monkeypatch.setattr(runner, "run_suite", _fake_suite(calls, 0))
+    assert runner.main(["--root", str(tmp_path / "run"), "--order", "reverse", "-a", "tests"]) == 0
+    command = calls[0][0]
+    added = [command[index + 1] for index, arg in enumerate(command) if arg == "-a"]
+    assert added == [
+        "tests/unit/test_beta.gd",
+        "tests/unit/test_alpha.gd",
+        "tests/integration/test_gamma.gd",
+    ]
+    assert "run_client_tests: order reverse, 3 suite files" in capsys.readouterr().out
+
+
+def test_a_shuffle_without_a_seed_prints_the_seed_it_drew(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("GODOT", "fake-godot")
+    monkeypatch.setattr(runner, "CLIENT", _client_tree(tmp_path / "client"))
+    calls: list = []
+    monkeypatch.setattr(runner, "run_suite", _fake_suite(calls, 0))
+    runner.main(["--root", str(tmp_path / "run"), "--order", "shuffle", "-a", "tests"])
+    assert "run_client_tests: order shuffle, 3 suite files, seed " in capsys.readouterr().out
+
+
+def test_a_failing_case_does_not_end_its_file_by_default(monkeypatch, tmp_path):
+    monkeypatch.setenv("GODOT", "fake-godot")
+    calls: list = []
+    monkeypatch.setattr(runner, "run_suite", _fake_suite(calls, 0))
+    runner.main(["--root", str(tmp_path), "-a", "tests/unit"])
+    command = calls[0][0]
+    assert "-c" in command and command[-1] == "--ignoreHeadlessMode"
+
+
+def test_fail_fast_restores_gdunits_default_of_ending_a_file_at_its_first_failure(monkeypatch, tmp_path):
+    monkeypatch.setenv("GODOT", "fake-godot")
+    calls: list = []
+    monkeypatch.setattr(runner, "run_suite", _fake_suite(calls, 0))
+    runner.main(["--root", str(tmp_path), "--fail-fast", "-a", "tests/unit"])
+    assert "-c" not in calls[0][0]
+
+
+def test_an_unknown_order_is_refused(tmp_path):
+    with pytest.raises(SystemExit):
+        runner.main(["--root", str(tmp_path), "--order", "sideways", "-a", "tests"])

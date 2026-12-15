@@ -14,8 +14,14 @@ user's folders:
 - gdUnit4's reports go to `reports` under the root (`-rd`), so runs do not share `client/reports`.
 
 Options: `--root DIR` creates the run root inside DIR (default: the system temp folder); `--keep` keeps
-the root after the run. Every other argument goes to gdUnit4's command line; `--ignoreHeadlessMode` is
-added for you. A leading `--` is dropped, so `-- -a tests` works too.
+the root after the run. `--order default|reverse|shuffle` sets the order of the suites given with `-a`:
+`default` (the default) leaves gdUnit4's order; `reverse` runs the suite files in reverse path order;
+`shuffle` runs them in a seeded random order, `--seed N` naming the seed (one is drawn and printed when it
+is not given). The suites are listed by their `test_*.gd` files, sorted by path, before the order is applied.
+`--fail-fast` restores gdUnit4's default of ending a suite file at its first failed case: by default every
+case of a file runs and is reported (`-c`), so one failure does not hide the others (F111).
+Every other argument goes to gdUnit4's command line; `--ignoreHeadlessMode` is added for you. A leading
+`--` is dropped, so `-- -a tests` works too.
 The Godot binary is `$GODOT`, else `tools/godot/Godot_v4.7.2-stable_win64_console.exe`, else `godot` on PATH.
 
 The exit code is gdUnit4's. The output is streamed as it arrives, and gdUnit4's Overall Summary is printed
@@ -28,6 +34,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import random
 import re
 import shutil
 import subprocess
@@ -42,6 +49,10 @@ CLIENT = REPO_ROOT / "client"
 BUNDLED_GODOT = REPO_ROOT / "tools" / "godot" / "Godot_v4.7.2-stable_win64_console.exe"
 GDUNIT_TOOL = "addons/gdUnit4/bin/GdUnitCmdTool.gd"
 HEADLESS_FLAG = "--ignoreHeadlessMode"
+CONTINUE_FLAG = "-c"
+ADD_FLAGS = ("-a", "--add")
+SUITE_PATTERN = "test_*.gd"
+ORDERS = ("default", "reverse", "shuffle")
 HOME_VARIABLE = "COYPU_BUILDER_HOME"
 PORT_WAIT_VARIABLE = "COYPU_BUILDER_PORT_WAIT_SEC"
 PORT_WAIT_SEC = "60"
@@ -69,6 +80,58 @@ def environment_for(base: Mapping[str, str], root: Path) -> dict[str, str]:
     else:
         env["XDG_DATA_HOME"] = str(root / "xdg-data")
     return env
+
+
+def suite_files(directory: str, client: Path | None = None) -> list[str]:
+    """The `test_*.gd` files under `directory` (a path relative to the client folder), as client-relative
+    paths, sorted by path. gdUnit4 runs a file's cases in its own order, so the files are the unit of
+    ordering."""
+    client = CLIENT if client is None else client
+    return sorted(path.relative_to(client).as_posix() for path in (client / directory).rglob(SUITE_PATTERN))
+
+
+def ordered_suites(additions: Sequence[str], order: str, seed: int, client: Path | None = None) -> list[str]:
+    """The suites the `-a` values name, in the order asked for. A directory is expanded to its suite files;
+    a file stands for itself. `reverse` reverses the sorted list; `shuffle` permutes it with
+    `random.Random(seed)`, so one seed gives one order every time; `default` keeps the list as it was
+    written."""
+    client = CLIENT if client is None else client
+    files: list[str] = []
+    for item in additions:
+        if (client / item).is_dir():
+            files.extend(suite_files(item, client))
+        else:
+            files.append(item)
+    if order == "reverse":
+        files.reverse()
+    elif order == "shuffle":
+        random.Random(seed).shuffle(files)
+    return files
+
+
+def arguments_in_order(
+    gdunit_args: Sequence[str], order: str, seed: int, client: Path | None = None
+) -> list[str]:
+    """`gdunit_args` with its `-a` suites in the order asked for. The other arguments keep their places, and
+    the suites come after them. With `default`, or with no `-a`, the arguments come back unchanged."""
+    if order == "default":
+        return list(gdunit_args)
+    others: list[str] = []
+    additions: list[str] = []
+    args = list(gdunit_args)
+    index = 0
+    while index < len(args):
+        if args[index] in ADD_FLAGS and index + 1 < len(args):
+            additions.append(args[index + 1])
+            index += 2
+            continue
+        others.append(args[index])
+        index += 1
+    if not additions:
+        return list(gdunit_args)
+    for name in ordered_suites(additions, order, seed, client):
+        others += ["-a", name]
+    return others
 
 
 def gdunit_command(godot: str, gdunit_args: Sequence[str], report_dir: Path | None = None) -> list[str]:
@@ -153,6 +216,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument("--root", metavar="DIR", help="create the run root inside DIR (default: temp folder)")
     parser.add_argument("--keep", action="store_true", help="keep the run root after the run")
+    parser.add_argument(
+        "--order", choices=ORDERS, default="default", help="the order of the suites given with -a"
+    )
+    parser.add_argument("--seed", type=int, default=None, help="the seed of --order shuffle")
+    parser.add_argument(
+        "--fail-fast", action="store_true", help="end a suite file at its first failed case, as gdUnit4 does"
+    )
     options, gdunit_args = parser.parse_known_args(argv)
     if gdunit_args[:1] == ["--"]:
         gdunit_args = gdunit_args[1:]
@@ -161,6 +231,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     if godot is None:
         say("run_client_tests: no Godot binary; set GODOT, or run tools/install_godot.ps1")
         return EXIT_NOT_STARTED
+
+    seed = options.seed if options.seed is not None else random.randrange(2**32)
+    if options.order != "default":
+        gdunit_args = arguments_in_order(gdunit_args, options.order, seed)
+        suites = sum(1 for arg in gdunit_args if arg in ADD_FLAGS)
+        say(
+            f"run_client_tests: order {options.order}, {suites} suite files"
+            + (f", seed {seed}" if options.order == "shuffle" else "")
+        )
+    if not options.fail_fast and CONTINUE_FLAG not in gdunit_args:
+        gdunit_args = [*gdunit_args, CONTINUE_FLAG]
 
     root = make_root(options.root)
     code = EXIT_NOT_STARTED

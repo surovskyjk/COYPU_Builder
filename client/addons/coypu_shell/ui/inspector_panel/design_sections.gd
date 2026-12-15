@@ -89,6 +89,8 @@ func _ready() -> void:
 	_stage.name = "Stage"
 	_stage.focus_mode = Control.FOCUS_ALL
 	_stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# A stage's name is clipped, its whole text the tooltip: the row's width must not grow with the longest name (T-207 A, F119 Stages button).
+	_stage.fit_to_longest_item = false
 	_stage.clip_text = true
 	_stage.tooltip_text = tr("The construction stage the object is built or removed in.")
 	_stage.item_selected.connect(_on_stage_selected)

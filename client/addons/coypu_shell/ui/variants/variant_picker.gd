@@ -85,7 +85,9 @@ func _rebuild() -> void:
 	var index := _ids.find(active)
 	_dropdown.select(index)
 	_dropdown.disabled = _ids.is_empty() or _switching
-	_dropdown.tooltip_text = tr("The variant you edit in: %s") % Session.active_variant_name() if index >= 0 else tr("No project variants are listed yet.")
+	# The dropdown clips a long text, so its tooltip is the whole text as the list shows it, the preferred mark included (T-207 A, F114).
+	var active_text := item_text(Session.variant_by_id(active)) if index >= 0 else ""
+	_dropdown.tooltip_text = tr("The variant you edit in: %s") % active_text if index >= 0 else tr("No project variants are listed yet.")
 
 
 func _on_item_selected(index: int) -> void:

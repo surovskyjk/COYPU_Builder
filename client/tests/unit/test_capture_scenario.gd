@@ -860,8 +860,18 @@ func test_select_alignment_is_a_non_negative_whole_number() -> void:
 		"select_alignment must not be negative")
 	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "ui": "visible", "select_alignment": 1.5}'),
 		"select_alignment must be a whole number")
-	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "ui": "visible", "select_alignment": "first"}'),
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "ui": "visible", "select_alignment": true}'),
 		"select_alignment must be a number")
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "ui": "visible", "select_alignment": "  "}'),
+		"select_alignment must be a number or an alignment's name")
+
+
+func test_select_alignment_takes_a_name_as_well_as_an_index() -> void:
+	var scenario := _shot('{"name": "a", "camera": "orbit", "ui": "visible", "select_alignment": "Design A (base)"}')
+	assert_bool(scenario.is_valid()).append_failure_message(str(scenario.errors())).is_true()
+	assert_str(String(scenario.shots[0]["select_alignment"])).is_equal("Design A (base)")
+	var indexed := _shot('{"name": "a", "camera": "orbit", "ui": "visible", "select_alignment": 2}')
+	assert_int(int(indexed.shots[0]["select_alignment"])).is_equal(2)
 
 
 func test_select_alignment_and_select_source_exclude_each_other() -> void:

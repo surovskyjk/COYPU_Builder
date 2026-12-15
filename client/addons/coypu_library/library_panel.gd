@@ -51,11 +51,13 @@ func _init() -> void:
 	_kind.tooltip_text = tr("Show one kind of item")
 	_kind.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_kind.fit_to_longest_item = false
+	_kind.clip_text = true
 	_kind.item_selected.connect(_on_kind_selected)
 	_mode.name = "Mode"
 	_mode.tooltip_text = tr("Show the items of one mode")
 	_mode.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_mode.fit_to_longest_item = false
+	_mode.clip_text = true
 	_mode.item_selected.connect(_on_mode_selected)
 	filters.add_child(_kind)
 	filters.add_child(_mode)
@@ -87,12 +89,14 @@ func _init() -> void:
 	_new_assembly.text = tr("New assembly…")
 	_new_assembly.tooltip_text = tr("Build an assembly from the library's items in the assembly editor.")
 	_new_assembly.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_new_assembly.clip_text = true
 	_new_assembly.pressed.connect(func() -> void: new_assembly_requested.emit())
 	assemblies.add_child(_new_assembly)
 	_edit_assembly.name = "EditAssembly"
 	_edit_assembly.text = tr("Edit assembly…")
 	_edit_assembly.tooltip_text = tr("Open the chosen assembly in the assembly editor. Saving it adds the edited assembly to the project.")
 	_edit_assembly.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_edit_assembly.clip_text = true
 	_edit_assembly.disabled = true
 	_edit_assembly.pressed.connect(func() -> void: edit_assembly_requested.emit(_chosen))
 	assemblies.add_child(_edit_assembly)

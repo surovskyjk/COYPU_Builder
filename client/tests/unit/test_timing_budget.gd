@@ -26,3 +26,9 @@ func test_the_median_is_the_middle_sample_or_the_mean_of_the_middle_two() -> voi
 	assert_float(TimingBudget.median([5.0, 1.0, 3.0])).is_equal(3.0)
 	assert_float(TimingBudget.median([4.0, 1.0, 3.0, 2.0])).is_equal(2.5)
 	assert_bool(is_nan(TimingBudget.median([]))).is_true()
+
+
+func test_a_rate_minimum_is_divided_by_the_scale_so_a_slower_machine_is_asked_for_less() -> void:
+	assert_float(TimingBudget.min_rate_at_scale(30.0, 1.0)).is_equal_approx(30.0, 1e-9)
+	assert_float(TimingBudget.min_rate_at_scale(30.0, 2.0)).is_equal_approx(15.0, 1e-9)
+	assert_float(TimingBudget.min_rate_at_scale(30.0, 0.5)).is_equal_approx(60.0, 1e-9)

@@ -1547,8 +1547,13 @@ func _on_compare_fly_to(object_id: String) -> void:
 		table = await Session.fetch_alignment_table(object_id)
 	if table == null or _camera_manager == null:
 		return
-	var middle := (float(span["after_start"]) + float(span["after_end"])) * 0.5
-	_camera_manager.fly_to(table.position_at(middle), framing_offset_px())
+	_camera_manager.fly_to_span(
+		table.position_at(float(span["after_start"])),
+		table.position_at(float(span["after_end"])),
+		framing_offset_px(),
+		free_view_rect().size,
+		view_rect().size,
+	)
 
 
 func _on_layers_fly_to(alignment_id: String) -> void:

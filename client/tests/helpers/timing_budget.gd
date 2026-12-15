@@ -40,6 +40,18 @@ static func scaled(suite: GdUnitTestSuite, budget_ms: float) -> float:
 	return budget_ms * scale(suite)
 
 
+## A rate that must be at least `rate_per_s` (events a second) under `COYPU_TIMING_SCALE`. A rate is the inverse of a time, so a scale
+## that multiplies every time budget divides the rate: a machine scaled up for a slower clock is asked for a lower rate. The result
+## is NAN when the scale cannot be used (the suite is failed by [method scale]).
+static func min_rate(suite: GdUnitTestSuite, rate_per_s: float) -> float:
+	return min_rate_at_scale(rate_per_s, scale(suite))
+
+
+## The minimum rate for a scale already read: `rate_per_s` divided by `scale_value`.
+static func min_rate_at_scale(rate_per_s: float, scale_value: float) -> float:
+	return rate_per_s / scale_value
+
+
 ## The median of `samples`: the middle one, or the mean of the middle two.
 static func median(samples: Array) -> float:
 	var sorted := samples.duplicate()

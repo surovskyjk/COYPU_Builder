@@ -394,7 +394,7 @@ func test_a_catenary_range_picked_with_two_clicks_is_ghosted_committed_followed_
 	var rate := float(_editor.ghost().updates() - updates) / seconds
 	print("T-198 live: catenary ghost %.1f updates/s over %.2f s, %d pointer moves, %d previews sent" % [
 		rate, seconds, step, _editor.ghost().rule_loop().previews_sent()])
-	assert_float(rate).is_greater_equal(_GHOST_RATE_MIN)
+	assert_float(rate).is_greater_equal(TimingBudget.min_rate(self, _GHOST_RATE_MIN))
 	assert_int(_editor.ghost().rule_loop().max_in_flight()).is_equal(1)
 	assert_int(_editor.ghost().snap_loop().max_in_flight()).is_equal(1)
 	assert_array(_sent_methods("generator.create")).is_empty()

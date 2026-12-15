@@ -83,6 +83,10 @@ var _plan_annotations: PlanAnnotations  # the plan view's overlay and the shared
 var _issue_overlay: IssueOverlay  # the checks' bands and markers in the 3D and the plan view (T-190)
 var _limit_bands: LimitBands  # the checks' row of the bands under the profile (T-190)
 var _corridor_table: AlignmentTable  # the frame table the corridor was last built from
+var _drawn_tracks: ParallelTracks  # the rail designs beside the corridor, each a track mesh of its own (T-207 B)
+var _design_tables: Dictionary = {}  # alignment id -> its AlignmentTable, for the plan overlay's muted centrelines (T-207 B)
+var _design_refresh_busy := false
+var _design_refresh_again := false
 ## The base map layers (T-183, Part C) by source id, and the camera position the labels were last chosen for.
 var _basemaps: Dictionary = {}
 var _basemap_label_camera := Transform3D(Basis(), Vector3(INF, INF, INF))
@@ -241,11 +245,15 @@ func _ready() -> void:
 
 	_corridor = TrackCorridor.new()
 	_world.add_child(_corridor)
+	_drawn_tracks = ParallelTracks.new()
+	_world.add_child(_drawn_tracks)
+	_drawn_tracks.set_request(Callable(Backend, "request"))
 	Session.layers().define(TrackCorridor.LAYER_ID, "Track")
 
 	_camera_manager = CameraManager.new()
 	_world.add_child(_camera_manager)
 	_shell.bind_camera_manager(_camera_manager)
+	_drawn_tracks.set_camera_source(Callable(_camera_manager, "active_camera"))
 
 	_terrain = TerrainField.new()
 	_world.add_child(_terrain)
@@ -498,6 +506,7 @@ func wire_plan_and_profile() -> void:
 		Callable(self, "annotated_table"),
 		_plan_view,
 	)
+	_plan_annotations.set_other_designs(Callable(self, "_other_design_entries"))
 	var profile := _shell.profile_panel()
 	_alignment_editor.edit_mode_entered.connect(_on_design_edit_entered)
 	_alignment_editor.edit_mode_left.connect(_on_design_edit_left)
@@ -670,12 +679,64 @@ func _on_design_edit_entered(design_id: String) -> void:
 	var small := get_window().size.y < SMALL_WINDOW_H
 	_shell.set_profile_height(PROFILE_EDIT_SMALL_H if small else PROFILE_EDIT_H)
 	_shell.select_bottom_tab(UiShell.BOTTOM_TAB_PROFILE)
+	_refresh_design_views()
 	await _shell.profile_panel().enter_design(design_id)
 
 
 func _on_design_edit_left() -> void:
 	_shell.profile_panel().leave_design()
 	_shell.set_profile_height(UiShell.PROFILE_H)
+	_refresh_design_views()
+
+
+## Brings the designs beside the corridor to the document (T-207 B). Every rail design but the corridor's and the one edited is a track
+## mesh of its own, beside it; the alignment editor draws the companions of an edited design. Every alignment's frame table is kept for the
+## plan overlay's muted centrelines. A refresh asked while one runs is run once more after it, so the last document state is drawn.
+func _refresh_design_views() -> void:
+	if _design_refresh_busy:
+		_design_refresh_again = true
+		return
+	_design_refresh_busy = true
+	_design_refresh_again = true
+	while _design_refresh_again:
+		_design_refresh_again = false
+		await _refresh_design_views_once()
+	_design_refresh_busy = false
+
+
+func _refresh_design_views_once() -> void:
+	if _drawn_tracks == null:
+		return
+	var edited := annotated_alignment_id()
+	var companions: Array[String] = []
+	if _alignment_editor != null and _alignment_editor.is_active():
+		companions = _alignment_editor.parallel_tracks().ids()
+	var wanted: Array[String] = []
+	for alignment: Dictionary in Session.alignments():
+		var id := String(alignment.get("alignment_id", ""))
+		if id.is_empty() or id == _corridor_alignment_id or id == edited or companions.has(id):
+			continue
+		if TrackCorridor.has_track_mesh(String(alignment.get("mode", ""))):
+			wanted.append(id)
+	await _drawn_tracks.show_only(wanted)
+	var known: Dictionary = {}
+	for alignment: Dictionary in Session.alignments():
+		var id := String(alignment.get("alignment_id", ""))
+		known[id] = true
+		_design_tables[id] = await Session.fetch_alignment_table(id)
+	for id: String in _design_tables.keys():
+		if not known.has(id):
+			_design_tables.erase(id)
+
+
+## The designs for the plan overlay (T-207 B): each alignment's frame table, hidden while the Track layer is off, as the corridor is.
+func _other_design_entries() -> Array:
+	var hidden := not Session.layers().is_visible(TrackCorridor.LAYER_ID)
+	var entries: Array = []
+	for alignment: Dictionary in Session.alignments():
+		var id := String(alignment.get("alignment_id", ""))
+		entries.append({"id": id, "table": _design_tables.get(id), "hidden": hidden})
+	return entries
 
 
 ## The terrain's opacity reaches every terrain material through one global (T-144 B), written when its layer changes, not every frame.
@@ -848,6 +909,7 @@ func _bootstrap_session() -> void:
 ## `alignments_changed` naming a different first alignment replaces it; the same id is a no-op, since
 ## `Session.alignments_changed` can fire for reasons unrelated to the corridor (e.g. a rename).
 func _on_alignments_changed() -> void:
+	_refresh_design_views()
 	var alignments := Session.alignments()
 	if alignments.is_empty():
 		# Nothing to build: an empty project (a New one, for instance) is shown as soon as it is mirrored (T-145 B).

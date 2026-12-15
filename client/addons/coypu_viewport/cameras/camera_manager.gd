@@ -135,6 +135,12 @@ func fly_to(point: Vector3, offset_px: Vector2 = Vector2.ZERO) -> void:
 	_orbit().hold_at(point, offset_px)
 
 
+## T-207 A: flies to the span from `first` to `last` and holds its middle, beside the panels: see [method OrbitCamera.hold_span].
+func fly_to_span(first: Vector3, last: Vector3, offset_px: Vector2, free_px: Vector2, view_px: Vector2) -> void:
+	set_mode(Mode.ORBIT)
+	_orbit().hold_span(first, last, offset_px, free_px, view_px)
+
+
 ## Whether the orbit camera holds a point instead of following the train (T-156 B1).
 func is_held() -> bool:
 	return _orbit().is_held()

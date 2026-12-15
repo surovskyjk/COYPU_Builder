@@ -39,6 +39,8 @@ const DEFAULT_PITCH := 0.35
 ## The distance a fly-to keeps, clamped to these metres (T-156 B1): an object is neither lost in the view nor filling it.
 const HOLD_MIN_DISTANCE_M := 80.0
 const HOLD_MAX_DISTANCE_M := 400.0
+## T-207 A: a span fly-to fits its ends in this share of the free rectangle's width and of its height (the span fills the view).
+const SPAN_FILL := 0.8
 
 ## A few degrees short of PI/2: beyond that the view direction and the `Vector3.UP` hint `look_at` uses
 ## become parallel and the resulting basis degenerates (AC2's "no gimbal flip at the pole").
@@ -125,9 +127,31 @@ func focus_station(s: float) -> void:
 ## negative), so a fly-to frames its target in the part of the view a window leaves free, vertically as well as horizontally. The focus moves
 ## the other way, along the camera's right and up, at the held distance.
 func hold_at(point: Vector3, offset_px: Vector2 = Vector2.ZERO) -> void:
+	_distance = clampf(_distance, HOLD_MIN_DISTANCE_M, HOLD_MAX_DISTANCE_M)
+	_hold(point, offset_px)
+
+
+## Holds the middle of the span from `first` to `last` (T-207 A, the Compare dialog's Go to), at the distance that fits the span in the
+## part of the view the panels leave: `free_px` is that part and `view_px` the whole view, both in pixels. The span's extent across
+## and up the view is at most [constant SPAN_FILL] of the free rectangle, so its ends are inside it and it fills it. The distance is
+## the one the camera keeps, clamped to [constant MIN_DISTANCE_M] and [constant MAX_DISTANCE_M], not to the hold's range.
+func hold_span(first: Vector3, last: Vector3, offset_px: Vector2, free_px: Vector2, view_px: Vector2) -> void:
+	_distance = clampf(_span_distance(last - first, free_px, view_px), MIN_DISTANCE_M, MAX_DISTANCE_M)
+	_hold(0.5 * (first + last), offset_px)
+
+
+func _span_distance(extent: Vector3, free_px: Vector2, view_px: Vector2) -> float:
+	if free_px.x <= 0.0 or free_px.y <= 0.0 or view_px.y <= 0.0:
+		return _distance
+	var across := absf(extent.dot(_camera_right())) * view_px.y / (SPAN_FILL * free_px.x)
+	var up := absf(extent.dot(_camera_up())) * view_px.y / (SPAN_FILL * free_px.y)
+	var height_m := maxf(across, up)
+	return height_m / (2.0 * tan(deg_to_rad(_camera.fov) * 0.5))
+
+
+func _hold(point: Vector3, offset_px: Vector2) -> void:
 	_held = true
 	_pan_offset = Vector3.ZERO
-	_distance = clampf(_distance, HOLD_MIN_DISTANCE_M, HOLD_MAX_DISTANCE_M)
 	_held_point = point - _camera_right() * _shift_m(offset_px.x) + _camera_up() * _shift_m(offset_px.y)
 
 

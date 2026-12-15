@@ -14,7 +14,7 @@
       "ui": "visible",
       "preset": "engineering",
       "bottom_tab": "profile",
-      "select_alignment": 1
+      "select_alignment": "Tram near"
     },
     {
       "name": "exit_tram_1280_3d_turnout",

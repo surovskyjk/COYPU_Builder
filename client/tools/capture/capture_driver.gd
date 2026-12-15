@@ -922,15 +922,12 @@ func _wait_for_terrain(shot_name: String) -> void:
 
 
 ## T-142: selects the source a shot names (`select_source`), or clears the selection. The Layers panel shows the row it selects.
-## T-143: `select_alignment` selects the alignment at that index, which the Inspector shows.
+## T-143: `select_alignment` selects the alignment at that index, which the Inspector shows; T-207 D: or the alignment with that name.
 func _select_for_shot(block: Dictionary, shot_name: String) -> void:
 	if block.has("select_alignment"):
-		var alignments := Session.alignments()
-		var index := int(block["select_alignment"])
-		if index >= alignments.size():
-			_errors.append("shot '%s': the project has no alignment %d" % [shot_name, index])
-			return
-		Session.selection().select(SelectionState.KIND_ALIGNMENT, String(alignments[index].get("alignment_id", "")))
+		var id := _alignment_selected_by(block["select_alignment"], shot_name)
+		if not id.is_empty():
+			Session.selection().select(SelectionState.KIND_ALIGNMENT, id)
 		return
 	if not block.has("select_source"):
 		Session.selection().clear()
@@ -940,6 +937,24 @@ func _select_for_shot(block: Dictionary, shot_name: String) -> void:
 		_errors.append("shot '%s': no source named '%s' in the project" % [shot_name, String(block["select_source"])])
 		return
 	Session.selection().select(SelectionState.KIND_SOURCE, id)
+
+
+## T-207 D: the id of the alignment a `select_alignment` value names: an index (the order `project.get` lists them in), or a
+## name. A name selects the first alignment that has it in that order: the imports, then the designs by id, so a sample written
+## again selects the same one. "" when none has the name; the error names the shot.
+func _alignment_selected_by(value: Variant, shot_name: String) -> String:
+	var alignments := Session.alignments()
+	if value is String:
+		for alignment: Dictionary in alignments:
+			if String(alignment.get("name", "")) == String(value):
+				return String(alignment.get("alignment_id", ""))
+		_errors.append("shot '%s': the project has no alignment named '%s'" % [shot_name, String(value)])
+		return ""
+	var index := int(value)
+	if index >= alignments.size():
+		_errors.append("shot '%s': the project has no alignment %d" % [shot_name, index])
+		return ""
+	return String(alignments[index].get("alignment_id", ""))
 
 
 ## T-142: the id of the project's source named `source_name`, or "" when no source has that name.

@@ -22,6 +22,10 @@ var _size := DEFAULT_SIZE_M
 var _quarter := 0
 var _panning := false
 var _table: AlignmentTable
+# The view and the free rectangle's offset the centre was framed for (T-207 A): when either changes, the centre moves so the
+# ground point the framing put at the free rectangle's centre stays there, at the same height of view.
+var _framed_view := Vector2.ZERO
+var _framed_offset := Vector2.ZERO
 
 
 func _init() -> void:
@@ -86,8 +90,29 @@ func frame_point(point: Vector3, size_m: float) -> void:
 ## so the plan's own centring never hides the point under a card.
 func _framed(point: Vector3) -> Vector3:
 	var offset_px := ViewClearance.framing_offset_px(self)
-	var mpp := metres_per_pixel()
-	return point - screen_right() * offset_px.x * mpp + screen_up() * offset_px.y * mpp
+	_framed_view = _view_px()
+	_framed_offset = offset_px
+	return point - _clearance_m(_framed_view, offset_px)
+
+
+## The ground offset from the view's centre to the centre of the free rectangle, at the current height of view, for a view of `view`
+## pixels and a free rectangle `offset_px` from the view's centre (T-207 A).
+func _clearance_m(view: Vector2, offset_px: Vector2) -> Vector3:
+	var mpp := _size / view.y
+	return screen_right() * offset_px.x * mpp - screen_up() * offset_px.y * mpp
+
+
+## Moves the centre when a layout change (a dock, a floating panel, the window) moves the free rectangle, so the plan keeps the
+## station it is framed on at the same height of view (T-207 A). Nothing moves before a focus was framed.
+func _reframe_on_layout_change() -> void:
+	if _framed_view.y <= 0.0:
+		return
+	var view := _view_px()
+	var offset_px := ViewClearance.framing_offset_px(self)
+	if view != _framed_view or offset_px != _framed_offset:
+		_centre += _clearance_m(_framed_view, _framed_offset) - _clearance_m(view, offset_px)
+		_framed_view = view
+		_framed_offset = offset_px
 
 
 ## How many quarter turns the view is rotated clockwise from north up: 0 to 3.
@@ -132,6 +157,7 @@ func _view_px() -> Vector2:
 
 
 func update(_delta: float) -> void:
+	_reframe_on_layout_change()
 	var altitude := clampf(_size, MIN_ALTITUDE_M, MAX_ALTITUDE_M)
 	var up := screen_up()
 	var right := screen_right()

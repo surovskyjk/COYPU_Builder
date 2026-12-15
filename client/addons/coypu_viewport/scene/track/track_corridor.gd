@@ -83,6 +83,12 @@ func alignment_id() -> String:
 	return _alignment_id
 
 
+## Whether a design of `mode` is drawn as a track mesh (T-207 B): the rail modes are. A road or a trolleybus street has no track mesh and is
+## seen as its centreline in the plan view only. `mode` is the backend's Mode value (coypu_kernel/modes.py).
+static func has_track_mesh(mode: String) -> bool:
+	return mode == "heavy_rail" or mode == "light_rail_tram"
+
+
 ## The frame table the corridor was built from, or null before the build (T-144 C).
 func table() -> AlignmentTable:
 	return _table

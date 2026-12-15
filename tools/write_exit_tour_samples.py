@@ -4,7 +4,10 @@
   track and a parallel track 4 m to the left, the four junctions, the example rule packs, a signal post by
   station, and a fence and a bench by world coordinates beside it;
 - `exit_tram.coypub`: the blank tram project of P3-6: a double tram track, a turnout with its branch, a
-  trolleybus cross street and link, and the trolleybus wires.
+  trolleybus cross street and link, and the trolleybus wires;
+- `exit_terrain.xml`: a synthetic ground (LandXML TIN) over the station's plan extent, with round, made-up
+  heights: a plane through the design's height and round slopes. The station scenarios import it, so their
+  3D shots have ground. It is not survey data.
 
 Both are built through the rehearsal's own steps and builders (`backend/tests/e2e`), on a backend started by
 this script, so the files are the ones the rehearsal checks. Run through the backend's environment:
@@ -20,13 +23,14 @@ import argparse
 import asyncio
 import sys
 from pathlib import Path
+from typing import Any
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPOSITORY / "backend" / "tests"))
 
 from coypu_mcp.link import BackendError  # noqa: E402
 from e2e import steps  # noqa: E402
-from e2e.test_exit_phase3 import (  # noqa: E402
+from e2e.steps import (  # noqa: E402
     BENCH_OFFSET_M,
     BENCH_STATION,
     FENCE_OFFSET_M,
@@ -41,6 +45,12 @@ from e2e.test_exit_phase3 import (  # noqa: E402
 
 STATION = "exit_station.coypub"
 TRAM = "exit_tram.coypub"
+GROUND = "exit_terrain.xml"
+# The ground's heights: round, made up. The base sits this far under the design's mean VPI height;
+# the slopes are per metre.
+GROUND_DROP_M = 1.5
+GROUND_SLOPE_E = 0.002
+GROUND_SLOPE_N = -0.001
 
 
 async def _place_objects(wire: steps.Wire, main: str, design: dict) -> None:
@@ -77,6 +87,49 @@ async def _place_objects(wire: steps.Wire, main: str, design: dict) -> None:
         )
 
 
+def write_round_ground(path: Path, design: dict[str, Any]) -> Path:
+    """The synthetic ground of the station: a LandXML TIN over the design's plan extent and the margin the
+    rehearsal's ground uses, on a grid of `steps.GROUND_CELL_M`. Each height is a plane with round slopes,
+    through the design's mean VPI height less `GROUND_DROP_M`, so the track stands over the ground and the cut
+    shows. The file is written in the project's CRS, LandXML's order (north, east, height)."""
+    es = [pi["e"] for pi in design["pis"]]
+    ns = [pi["n"] for pi in design["pis"]]
+    e0, n0 = min(es) - steps.GROUND_MARGIN_M, min(ns) - steps.GROUND_MARGIN_M
+    e1, n1 = max(es) + steps.GROUND_MARGIN_M, max(ns) + steps.GROUND_MARGIN_M
+    heights_m = [float(vpi["height"]) for vpi in design["vpis"]]
+    base = sum(heights_m) / len(heights_m) - GROUND_DROP_M
+    cell = steps.GROUND_CELL_M
+    columns = int((e1 - e0) // cell) + 2
+    rows = int((n1 - n0) // cell) + 2
+    lines = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" version="1.2">',
+        '<Project name="Synthetic ground of the exit tour (T-207 D)" desc="Synthetic. Written by '
+        'tools/write_exit_tour_samples.py. Not survey data."/>',
+        '<Units><Metric linearUnit="meter" areaUnit="squareMeter" volumeUnit="cubicMeter"/></Units>',
+        f'<CoordinateSystem name="S-JTSK / Krovak East North" epsgCode="{steps.CRS.split(":")[1]}"/>',
+        '<Surfaces><Surface name="Synthetic exit tour ground"><Definition surfType="TIN"><Pnts>',
+    ]
+    for row in range(rows):
+        north = n0 + row * cell
+        for column in range(columns):
+            east = e0 + column * cell
+            height = base + GROUND_SLOPE_E * (east - e0) + GROUND_SLOPE_N * (north - n0)
+            point_id = row * columns + column + 1
+            lines.append(f'<P id="{point_id}">{north:.1f} {east:.1f} {height:.3f}</P>')
+    lines.append("</Pnts><Faces>")
+    for row in range(rows - 1):
+        for column in range(columns - 1):
+            a = row * columns + column + 1
+            b, c, d = a + 1, a + columns, a + columns + 1
+            lines.append(f"<F>{a} {b} {d}</F>")
+            lines.append(f"<F>{a} {d} {c}</F>")
+    lines.append("</Faces></Definition></Surface></Surfaces>")
+    lines.append("</LandXML>")
+    path.write_bytes(("\n".join(lines) + "\n").encode("utf-8"))
+    return path
+
+
 async def build_station(path: Path) -> None:
     state = Station(workdir=path.parent, path=path)
     await _ready(state)
@@ -84,7 +137,9 @@ async def build_station(path: Path) -> None:
         wire = state.wire
         assert wire is not None
         await _activate_example_packs(wire)
-        await _place_objects(wire, state.main, await steps.get_design(wire, state.main))
+        design = await steps.get_design(wire, state.main)
+        await _place_objects(wire, state.main, design)
+        write_round_ground(path.parent / GROUND, design)
         await steps.save_to(wire, path)
     finally:
         if state.wire is not None:
@@ -108,7 +163,7 @@ async def write(out_dir: Path) -> list[Path]:
     paths = [out_dir / STATION, out_dir / TRAM]
     await build_station(paths[0])
     await build_tram(paths[1])
-    return paths
+    return [*paths, out_dir / GROUND]
 
 
 def main(argv: list[str] | None = None) -> int:

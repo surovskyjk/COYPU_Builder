@@ -36,6 +36,7 @@ const _COLOURS := {
 	"text": Color(1.0, 1.0, 1.0),
 	"plate": Color(0.08, 0.09, 0.11, 0.72),
 	"marker": Color(0.1, 0.75, 0.95),
+	"muted": Color(0.72, 0.74, 0.78, 0.55),
 }
 
 var _camera_source := Callable()
@@ -55,6 +56,8 @@ var _line_key: Array = []
 var _edges_key: Array = []
 # The table's line in world space, sampled once per table: [stations, centre, left edge, right edge].
 var _world: Array = []
+var _other_designs := Callable()  # the other designs as {id, table, hidden} entries, read at each draw (T-207 B)
+var _muted_drawn := PackedStringArray()  # the ids whose muted centrelines the last draw drew, for a test
 var _world_key: Array = []
 var _world_samplings := 0
 var _drawn_rects: Array[Rect2] = []
@@ -506,12 +509,14 @@ func _colour(item: String) -> Color:
 func _draw() -> void:
 	_drawn_rects.clear()
 	_drawn_texts = PackedStringArray()
+	_muted_drawn = PackedStringArray()
 	_covered = ViewClearance.blocked(self)
 	var cam := camera()
 	var tbl := table()
 	if cam == null or tbl == null or tbl.row_count() == 0:
 		return
 	if is_plan_active():
+		_draw_other_designs(cam)
 		_draw_plan(cam, tbl)
 	if not is_nan(_marker_station):
 		var at: Variant = project(cam, tbl.position_at(_marker_station))
@@ -600,6 +605,45 @@ func _draw_track(line: Array) -> void:
 			edge.append(at)
 		if edge.size() >= 2:
 			draw_polyline(edge, _colour("outline"), 1.0, true)
+
+
+## Sets the source of the other designs: a Callable returning Array of `{id, table, hidden}` Dictionaries, read at each draw (T-207 B).
+## Every design but the annotated one is drawn as a muted centreline unless it is hidden, so a design without a track mesh is seen too.
+func set_other_designs(source: Callable) -> void:
+	_other_designs = source
+	queue_redraw()
+
+
+## The ids whose muted centrelines the last draw drew, in the source's order (a test reads it).
+func muted_centreline_ids() -> PackedStringArray:
+	return _muted_drawn
+
+
+## The other designs' centrelines in the muted colour (T-207 B). Each is its frame table's positions, projected as the track is: the
+## overlay computes no geometry of its own. The annotated design is skipped, since its own annotations draw it.
+func _draw_other_designs(cam: Camera3D) -> void:
+	if not _other_designs.is_valid():
+		return
+	var selected := alignment_id()
+	for entry: Dictionary in _other_designs.call():
+		var id := String(entry.get("id", ""))
+		var other := entry.get("table") as AlignmentTable
+		if bool(entry.get("hidden", false)) or id == selected or other == null or other.row_count() == 0:
+			continue
+		_muted_drawn.append(id)
+		var world := PackedVector3Array()
+		for station: float in line_stations(other.stations(), MAX_LINE_POINTS):
+			world.append(other.sample(station).position)
+		var points := PackedVector2Array()
+		for at: Variant in project_all(cam, world):
+			if at == null:
+				if points.size() >= 2:
+					draw_polyline(points, _colour("muted"), 1.5, true)
+				points = PackedVector2Array()
+				continue
+			points.append(at)
+		if points.size() >= 2:
+			draw_polyline(points, _colour("muted"), 1.5, true)
 
 
 ## The view pixel of the track at `station` and the unit normal of the projected line there, or null when the point is not in view.

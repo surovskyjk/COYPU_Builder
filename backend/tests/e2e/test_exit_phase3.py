@@ -10,24 +10,37 @@ from __future__ import annotations
 
 import math
 from collections.abc import AsyncIterator
-from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any
 
 import pytest
 import pytest_asyncio
 
 from e2e.steps import (
+    BENCH_OFFSET_M,
+    BENCH_STATION,
+    FENCE_OFFSET_M,
+    FENCE_STATION,
     GROUND_MARGIN_M,
+    MEASURE_TOL_M,
     SECTION_SINGLE,
-    Backend,
+    SIGNAL_OFFSET_M,
+    SIGNAL_STATION,
+    TRAM_ORIGIN,
+    TRAM_SPACING_M,
+    Station,
     Wire,
-    add_parallel,
+    _activate_example_packs,
+    _assert_mesh_leaves_out,
+    _build_tram_blank,
+    _place,
+    _ready,
+    _station_of,
+    _topology_passes,
+    _wire,
     alignment_span,
     build_corridor,
     commit_edit,
     create_crossing,
-    derive_design,
     get_design,
     heading_of_straight,
     height_on,
@@ -37,34 +50,14 @@ from e2e.steps import (
     save_to,
     section_ref,
     start_backend,
-    start_from_coypu,
-    start_template,
     straight_point,
     write_synthetic_ground,
 )
 
 pytestmark = pytest.mark.asyncio(loop_scope="module")
 
-RULE_PACKS = Path(__file__).resolve().parents[2] / "packages/design/src/coypu_design/rules/catalogue"
-TURNOUT = "heavy_rail_turnout_r500_1in12"
-CROSSOVER = "heavy_rail_crossover_r300_1in9"
-SLIP = "heavy_rail_single_slip_1in9_r190"
-DIAMOND = "heavy_rail_diamond_1in9"
-TURNOUT_STATION = 4300.0
-CROSSOVER_STATION = 4500.0
-SLIP_STATION = 4700.0
-DIAMOND_STATION = 4900.0
-CROSSING_DEG = math.degrees(math.atan(1.0 / 9.0))  # the 1:9 crossing of a slip or a diamond
-SHORT_CROSSING_HALF_M = 60.0  # the third track of a slip or a diamond: a short design
-MEASURE_TOL_M = 1e-6
 CURVE_PI = 4  # the curve on Kralupy's alignment, 3.6 km along, with straights on both sides
 MOVE_NORTH_M = 3.0
-SIGNAL_STATION = 5038.0
-SIGNAL_OFFSET_M = 2.5
-FENCE_STATION = 5038.0
-FENCE_OFFSET_M = -3.0
-BENCH_STATION = 5044.0
-BENCH_OFFSET_M = -4.5
 PLATFORM_RANGE = (3900.0, 4100.0)
 SIGNAL_RANGE = (3000.0, 5000.0)
 CROSSING_STATION = 5600.0
@@ -75,33 +68,9 @@ CORRIDOR_SPACING_M = 50.0
 CATENARY_RANGE = (3900.0, 6200.0)
 GAUGE_INFRINGING_OFFSET_M = 1.2  # inside the clearance envelope of the track (a signal post in the gauge)
 CLASH_OFFSET_M = -1.5  # a mast through the bridge's deck, where it clashes
-TRAM_ORIGIN = (-737000.0, -1023500.0)  # the Kralupy area, in EPSG:5514 (negative Křovák values)
-TRAM_LENGTH_M = 1000.0
-TRAM_SPACING_M = 3.0
-CROSS_HALF_M = 300.0  # the cross street is 600 m, crossing the tram line at 75 degrees
-CROSS_ANGLE_DEG = 75.0
-LINK_LENGTH_M = 600.0
 RADIUS_UNDER_LIMIT_M = (
     70.0  # under the heavy-rail example pack's radius limit, and feasible at PI 4 (transitions)
 )
-
-
-@dataclass
-class Station:
-    workdir: Path
-    path: Path
-    backend: Backend | None = None
-    wire: Wire | None = None
-    built: bool = False
-    main: str = ""
-    parallel: str = ""
-    junctions: dict[str, str] = field(default_factory=dict)  # the step's name -> junction id
-    statuses: dict[str, tuple[str, Any]] = field(default_factory=dict)  # junction id -> (status, reason)
-    objects: dict[str, str] = field(default_factory=dict)
-    generators: dict[str, str] = field(default_factory=dict)
-    structure_id: str = ""
-    radius_issue: str = ""
-    final: dict[str, Any] = field(default_factory=dict)
 
 
 @pytest_asyncio.fixture(scope="module", loop_scope="module")
@@ -115,103 +84,15 @@ async def station(tmp_path_factory) -> AsyncIterator[Station]:
         await state.backend.stop()
 
 
-def _wire(state: Station) -> Wire:
-    assert state.wire is not None
-    return state.wire
-
-
 async def _reopen(state: Station) -> None:
     """Save-free reopen: close the session and open the saved file in a new backend process (criterion 2)."""
     assert state.backend is not None and state.wire is not None
     state.backend, state.wire = await reopen(state.wire, state.backend, state.path)
 
 
-async def _ready(state: Station) -> None:
-    """The Kralupy project with its derived main track and a parallel track 4 m to the left, saved."""
-    if state.built:
-        return
-    state.backend = await start_backend("P3 start")
-    state.wire = await state.backend.connect()
-    imported = await start_from_coypu(state.wire)
-    state.main = await derive_design(state.wire, imported["alignments"][0]["alignment_id"])
-    state.parallel = (await add_parallel(state.wire, state.main, 1, 4.0))["design_id"]
-    await _place_junctions(state)
-    await save_to(state.wire, state.path)
-    state.built = True
-
-
-async def _place_junctions(state: Station) -> None:
-    """The station's junctions on the main track: a turnout, a crossover to the parallel track, and a single
-    slip and a diamond, each with a short third track that crosses the main track at 1:9."""
-    wire = _wire(state)
-    main = state.main
-    design = await get_design(wire, main)
-    state.junctions["turnout"] = (
-        await _place(
-            wire, "P3-1 turnout", TURNOUT, {"main": main, "station": TURNOUT_STATION, "hand": "left"}
-        )
-    )["junction_id"]
-    await _assert_mesh_leaves_out(wire, main, state.junctions["turnout"])
-    crossover = await _place(
-        wire,
-        "P3-1 crossover",
-        CROSSOVER,
-        {"main": main, "station": CROSSOVER_STATION, "hand": "left", "second": state.parallel},
-    )
-    state.junctions["crossover"] = crossover["junction_id"]
-    await _assert_mesh_leaves_out(wire, main, state.junctions["crossover"])
-
-    for name, family, at in (("slip", SLIP, SLIP_STATION), ("diamond", DIAMOND, DIAMOND_STATION)):
-        third = await create_crossing(wire, design, at, CROSSING_DEG, half_m=SHORT_CROSSING_HALF_M)
-        placed = await _place(wire, f"P3-1 {name}", family, {"main": main, "station": at, "second": third})
-        state.junctions[name] = placed["junction_id"]
-        await _assert_mesh_leaves_out(wire, main, state.junctions[name])
-    await _topology_passes(wire, "heavy_rail")
-
-
-async def _place(wire: Wire, step: str, family: str, placement: dict[str, Any]) -> dict[str, Any]:
-    reply = await wire.timed(
-        step, "junction.place", "junction.place", {"family": family, "placement": placement}
-    )
-    result = reply.result
-    assert result["status"] == "ok", result.get("warnings")
-    assert "spans" in result and "checks" in result, sorted(result)
-    return result
-
-
-async def _assert_mesh_leaves_out(wire: Wire, main: str, junction_id: str) -> None:
-    """The main track's mesh has no rails in the junction's extent: `alignment.track_mesh` names the range as
-    excluded (the reply names no changed span of the main track, so the step checks the mesh itself)."""
-    junction = (await wire.ok("junction.get", {"id": junction_id}))["junction"]
-    excluded = (await wire.ok("alignment.track_mesh", {"alignment_id": main, "metadata_only": True}))[
-        "excluded"
-    ]
-    for extent in junction["extent"]:
-        if extent["track"] != main:
-            continue
-        covered = any(
-            lo - MEASURE_TOL_M <= extent["station_start"] and extent["station_end"] <= hi + MEASURE_TOL_M
-            for lo, hi in excluded
-        )
-        assert covered, (extent, excluded)
-
-
 async def _statuses(wire: Wire) -> dict[str, tuple[str, Any]]:
     listed = (await wire.ok("junction.list"))["junctions"]
     return {junction["id"]: (junction["status"], junction.get("reason")) for junction in listed}
-
-
-async def _topology_passes(wire: Wire, mode: str) -> None:
-    result = await wire.ok("topology.validate", {"mode": mode})
-    assert result["warnings"] == [], result["warning_refs"]
-
-
-def _station_of(design: dict[str, Any], east: float, north: float) -> float:
-    """The absolute station of a point on the design's first straight, along its line."""
-    s0 = design["pi_info"][0]["st_m"]
-    e0, n0 = straight_point(design, s0)
-    heading = heading_of_straight(design, s0)
-    return s0 + (east - e0) * math.cos(heading) + (north - n0) * math.sin(heading)
 
 
 def _bounds(design: dict[str, Any]) -> tuple[float, float, float, float]:
@@ -234,15 +115,6 @@ async def _checked_issues(wire: Wire) -> list[dict[str, Any]]:
     """The issues of a full check run of the current document (the list is stale until a run finishes)."""
     await wire.ok("checks.run", {})
     return (await wire.ok("checks.issues", {}))["issues"]
-
-
-async def _activate_example_packs(wire: Wire) -> dict[str, str]:
-    """The example rule packs of the repository, imported from their files and made the active pack of each
-    mode (idempotent: an import of a pack already held answers its hash). Returns the active hash by mode."""
-    for pack in sorted(RULE_PACKS.glob("example_*.yaml")):
-        imported = await wire.ok("rules.import", {"text": pack.read_text(encoding="utf-8")})
-        await wire.ok("rules.set_active", {"mode": imported["modes"][0], "hash": imported["hash"]})
-    return {row["mode"]: row["hash"] for row in (await wire.ok("rules.list"))["active"]}
 
 
 # --- P3-1
@@ -709,29 +581,9 @@ async def test_p3_8_the_whole_station_project_reads_the_same_after_a_save_and_a_
 # --- P3-6 (default selection: a blank project of its own)
 # -----------------------------------------------------------
 
-TRAM_TURNOUT = "tram_turnout_r50_1in5"
 TRAM_CROSSING = "tram_street_crossing"
 TRAM_BRANCH_CROSSING = "tram_branch_crossing"
-TURNOUT_OFFSET_M = 500.0  # the turnout's toe, on the near track
-STREET_OFFSET_M = 600.0  # the cross street's crossing of the tram tracks, clear of the turnout
-BRANCH_PI1_M = 4.0  # the branch's first PI, along the leg's end heading
-BRANCH_RADIUS_M = 25.0  # the example tram pack's radius.min for a 40 km/h band
-BRANCH_HEADING_DEG = 20.0  # the branch's heading after its curve
-BRANCH_LENGTH_M = 80.0
-BRANCH_VPI_M = 60.0
 CROSSING_PROBE_M = 5.5  # a far-track station beside the branch's start, where the crossing is tried
-
-
-def _line(
-    origin: tuple[float, float], heading_deg: float, length: float
-) -> tuple[dict[str, float], dict[str, float]]:
-    e, n = origin
-    ca, sa = math.cos(math.radians(heading_deg)), math.sin(math.radians(heading_deg))
-    return {"e": e, "n": n}, {"e": e + length * ca, "n": n + length * sa}
-
-
-def _vpis(length: float) -> list[dict[str, float]]:
-    return [{"station": 0.0, "height": 200.0}, {"station": length, "height": 200.0}]
 
 
 @pytest_asyncio.fixture(scope="module", loop_scope="module")
@@ -747,159 +599,6 @@ async def tram_blank() -> AsyncIterator[dict[str, Any]]:
     finally:
         await wire.close()
         await backend.stop()
-
-
-async def _build_tram_blank(wire: Wire, state: dict[str, Any]) -> None:
-    await start_template(wire, "tram")
-    ox, oy = TRAM_ORIGIN
-    near_from, near_to = _line((ox, oy), 0.0, TRAM_LENGTH_M)
-    near = (
-        await wire.timed(
-            "P3-6 tram track",
-            "design.create",
-            "design.create",
-            {
-                "name": "Tram near",
-                "mode": "light_rail_tram",
-                "pis": [near_from, near_to],
-                "vpis": _vpis(TRAM_LENGTH_M),
-            },
-        )
-    ).result["design_id"]
-    far = (await add_parallel(wire, near, 1, TRAM_SPACING_M))["design_id"]
-    tram_section = await section_ref(wire, "tram_embedded")
-    for design in (near, far):
-        lo, hi = await alignment_span(wire, design)
-        assert abs((hi - lo) - TRAM_LENGTH_M) < 0.05 * TRAM_LENGTH_M, (lo, hi)
-        await wire.ok(
-            "section.assign",
-            {
-                "design_id": design,
-                "regions": [{"station_from": lo, "station_to": hi, "section_ref": tram_section}],
-            },
-        )
-    cross_x, cross_y = ox + STREET_OFFSET_M, oy
-    cross_from, cross_to = _line(
-        (
-            cross_x - CROSS_HALF_M * math.cos(math.radians(CROSS_ANGLE_DEG)),
-            cross_y - CROSS_HALF_M * math.sin(math.radians(CROSS_ANGLE_DEG)),
-        ),
-        CROSS_ANGLE_DEG,
-        2.0 * CROSS_HALF_M,
-    )
-    street = (
-        await wire.timed(
-            "P3-6 cross street",
-            "design.create",
-            "design.create",
-            {
-                "name": "Cross street",
-                "mode": "trolleybus",
-                "pis": [cross_from, cross_to],
-                "vpis": _vpis(2.0 * CROSS_HALF_M),
-            },
-        )
-    ).result["design_id"]
-    road_section = await section_ref(wire, "trolleybus_road")
-    lo, hi = await alignment_span(wire, street)
-    await wire.ok(
-        "section.assign",
-        {
-            "design_id": street,
-            "regions": [{"station_from": lo, "station_to": hi, "section_ref": road_section}],
-        },
-    )
-    turnout_station = _station_of(await get_design(wire, near), ox + TURNOUT_OFFSET_M, oy)
-    turnout = await _place(
-        wire, "P3-6 tram turnout", TRAM_TURNOUT, {"main": near, "station": turnout_station, "hand": "left"}
-    )
-    leg_id = turnout["legs"]["diverging"]
-    assert (await get_design(wire, leg_id))["generated"]["junction"] == turnout["junction_id"]
-    leg = await get_design(wire, leg_id)
-    leg_end, leg_before = leg["pis"][-1], leg["pis"][-2]
-    heading = math.atan2(leg_end["n"] - leg_before["n"], leg_end["e"] - leg_before["e"])
-    first = {
-        "e": leg_end["e"] + BRANCH_PI1_M * math.cos(heading),
-        "n": leg_end["n"] + BRANCH_PI1_M * math.sin(heading),
-        "radius": BRANCH_RADIUS_M,
-    }
-    turned = math.radians(BRANCH_HEADING_DEG)
-    second = {
-        "e": first["e"] + BRANCH_LENGTH_M * math.cos(turned),
-        "n": first["n"] + BRANCH_LENGTH_M * math.sin(turned),
-    }
-    branch = (
-        await wire.timed(
-            "P3-6 tram branch",
-            "design.create",
-            "design.create",
-            {
-                "name": "Tram branch",
-                "mode": "light_rail_tram",
-                "pis": [{"e": leg_end["e"], "n": leg_end["n"]}, first, second],
-                "vpis": _vpis(BRANCH_VPI_M),
-                "continues": {"leg": leg_id, "end": "end"},
-            },
-        )
-    ).result["design_id"]
-    link_from, link_to = _line((cross_to["e"], cross_to["n"]), CROSS_ANGLE_DEG, LINK_LENGTH_M)
-    link = (
-        await wire.timed(
-            "P3-6 trolleybus link",
-            "design.create",
-            "design.create",
-            {
-                "name": "Trolleybus link",
-                "mode": "trolleybus",
-                "pis": [link_from, link_to],
-                "vpis": _vpis(LINK_LENGTH_M),
-            },
-        )
-    ).result["design_id"]
-    lo, hi = await alignment_span(wire, link)
-    await wire.ok(
-        "section.assign",
-        {"design_id": link, "regions": [{"station_from": lo, "station_to": hi, "section_ref": road_section}]},
-    )
-    imported = await wire.ok(
-        "rules.import", {"text": (RULE_PACKS / "example_trolleybus.yaml").read_text(encoding="utf-8")}
-    )
-    await wire.ok("rules.set_active", {"mode": "trolleybus", "hash": imported["hash"]})
-    street_span = await alignment_span(wire, street)
-    link_span = await alignment_span(wire, link)
-    wires = await wire.timed(
-        "P3-6 trolleybus wires",
-        "generator.create",
-        "generator.create",
-        {
-            "kind": "rule",
-            "ref": "example_trolleybus",
-            "spec": {
-                "kind": "rule",
-                "rule": "example_trolleybus",
-                "inputs": {
-                    "tracks": [
-                        {"design": street, "s_from": street_span[0], "s_to": street_span[1]},
-                        {"design": link, "s_from": link_span[0], "s_to": link_span[1]},
-                    ],
-                    "side": 1,
-                    "road": None,
-                },
-            },
-        },
-    )
-    assert wires.result["created"] > 0
-    state.update(
-        near=near,
-        far=far,
-        street=street,
-        link=link,
-        turnout=turnout,
-        leg=leg_id,
-        leg_end=leg_end,
-        branch=branch,
-        wires=wires.result,
-    )
 
 
 async def test_p3_6_a_tram_turnout_with_its_branch_and_a_trolleybus_link_on_a_blank_project(
