@@ -70,7 +70,12 @@ jobs:
       # closed) can print without failing a single assertion — that's exactly how this class of bug hid
       # from CI before. Tee the output and grep it so those strings fail the build even when every test
       # happens to pass.
+      # F140: the Windows runner is slower and noisier than the machine the client budgets were set on. Three runs in
+      # a row failed a different timing test there, with samples from 28 to 539 ms in one series, while Ubuntu passed.
+      # Its budgets are doubled; Ubuntu and local runs keep a scale of 1, so a real regression still shows.
       - shell: bash
+        env:
+          COYPU_TIMING_SCALE: ${{ matrix.os == 'windows-latest' && '2' || '1' }}
         run: |
           set -euo pipefail
           uv run --no-sync --project backend python tools/run_client_tests.py -a tests 2>&1 | tee gdunit-output.log
