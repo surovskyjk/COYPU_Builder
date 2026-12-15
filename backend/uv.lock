@@ -410,6 +410,10 @@ provides-extras = ["gis"]
 name = "coypu-io-ifc"
 version = "0.1.0"
 source = { editable = "packages/io-ifc" }
+dependencies = [
+    { name = "coypu-kernel" },
+    { name = "numpy" },
+]
 
 [package.optional-dependencies]
 ifc = [
@@ -417,7 +421,11 @@ ifc = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "ifcopenshell", marker = "extra == 'ifc'", specifier = ">=0.8" }]
+requires-dist = [
+    { name = "coypu-kernel", editable = "packages/kernel" },
+    { name = "ifcopenshell", marker = "extra == 'ifc'", specifier = ">=0.8" },
+    { name = "numpy", specifier = ">=2.2" },
+]
 provides-extras = ["ifc"]
 
 [[package]]
@@ -600,6 +608,7 @@ dependencies = [
     { name = "coypu-document" },
     { name = "coypu-io-coypu" },
     { name = "coypu-io-gis" },
+    { name = "coypu-io-ifc" },
     { name = "coypu-io-landxml" },
     { name = "coypu-io-mesh" },
     { name = "coypu-io-model" },
@@ -625,6 +634,7 @@ requires-dist = [
     { name = "coypu-document", editable = "packages/document" },
     { name = "coypu-io-coypu", editable = "packages/io-coypu" },
     { name = "coypu-io-gis", editable = "packages/io-gis" },
+    { name = "coypu-io-ifc", editable = "packages/io-ifc" },
     { name = "coypu-io-landxml", editable = "packages/io-landxml" },
     { name = "coypu-io-mesh", editable = "packages/io-mesh" },
     { name = "coypu-io-model", editable = "packages/io-model" },

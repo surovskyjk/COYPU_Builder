@@ -44,6 +44,40 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `import.no_crs_files` | `files` | `the source declares no coordinate reference system; choose one in the import settings, it will not be guessed [{files}]` |
 | `osm.bad_gateway` | `status` | `HTTP {status} from the Overpass server: try later, or choose another server in Settings.` |
 
+## coypu_io_ifc
+
+| Key | Arguments | English template |
+| --- | --- | --- |
+| `ifc.bad_global_id` | `text` | `'{text}' is not a GlobalId` |
+| `ifc.bad_global_id_length` | `count` | `a GlobalId has 22 characters, got {count}` |
+| `ifc.bad_id` | `id` | `'{id}' is not an entity id` |
+| `ifc.bad_option` | `option`, `value` | `the option {option} cannot be {value}` |
+| `ifc.cannot_read` | `path`, `reason` | `cannot read {path}: {reason}` |
+| `ifc.cannot_write` | `path`, `reason` | `cannot write {path}: {reason}` |
+| `ifc.contained_twice` | `name`, `count` | `{name} is contained or aggregated {count} times, not once` |
+| `ifc.deferred` | `count`, `kind` | `{count} {kind} entities are not written by this export` |
+| `ifc.duplicate_global_id` | `global_id`, `count` | `the GlobalId {global_id} belongs to {count} objects` |
+| `ifc.no_crs` | — | `the project has no coordinate reference system; an IFC file needs one for its georeferencing` |
+| `ifc.no_facility` | `ifc_class`, `design_id` | `no facility of class {ifc_class} holds the design {design_id}` |
+| `ifc.not_contained` | `name` | `{name} is neither contained in nor aggregated by the spatial structure` |
+| `ifc.not_product` | `ifc_class` | `{ifc_class} is not a product class of IFC 4.3` |
+| `ifc.overwrite_refused` | `path` | `{path} exists; set overwrite to replace it` |
+| `ifc.path_not_absolute` | `path` | `the output path {path} is not absolute` |
+| `ifc.path_suffix` | `path` | `the output file {path} must end in .ifc` |
+| `ifc.property_type` | `set`, `property`, `actual`, `expected` | `{set}.{property} holds a {actual} where its template takes {expected}` |
+| `ifc.reserved_prefix` | `set` | `the property set {set} uses a reserved prefix, Pset_ or Qto_` |
+| `ifc.schema` | `message` | `{message}` |
+| `ifc.table_schema` | `found`, `expected` | `the product table is for {found}, not {expected}` |
+| `ifc.type_without_class` | — | `a predefined type needs a class: give ifc_class with predefined_type` |
+| `ifc.unavailable` | — | `IFC export needs the optional ifcopenshell, which is not installed: run uv sync --extra ifc` |
+| `ifc.unknown_class` | `ifc_class` | `{ifc_class} is not a class of IFC 4.3` |
+| `ifc.unknown_entity` | `id` | `no entity has the id {id}` |
+| `ifc.unknown_type` | `predefined_type`, `ifc_class` | `{predefined_type} is not a predefined type of {ifc_class}` |
+| `ifc.unknown_variant` | `id` | `no variant has the id {id}` |
+| `ifc.unmapped` | `count`, `kind` | `{count} {kind} entities have no IFC mapping and are not exported` |
+| `ifc.value_not_finite` | — | `a property number is not finite` |
+| `ifc.value_type` | `value_type` | `a property value is {value_type}, not text, a number or a boolean` |
+
 ## coypu_server
 
 | Key | Arguments | English template |

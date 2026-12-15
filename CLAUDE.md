@@ -6,8 +6,8 @@ Guidance for Claude Code when working in this repository.
 
 ```powershell
 # backend (run from backend/)
-uv sync --extra gis                        # Python 3.13 venv + dev deps + shapely/pyshp/rasterio (uv is a winget
-                                           # package; if the current shell lacks it:
+uv sync --extra gis --extra ifc            # Python 3.13 venv + dev deps + shapely/pyshp/rasterio + ifcopenshell
+                                           # (uv is a winget package; if the current shell lacks it:
                                            # %LOCALAPPDATA%\Microsoft\WinGet\Packages\astral-sh.uv_*\uv.exe)
 uv run pytest                              # all tests; golden fixtures live in tests/fixtures
 uv run pytest tests/test_lrs_golden.py -k dense

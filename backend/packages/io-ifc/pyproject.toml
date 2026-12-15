@@ -4,7 +4,7 @@ name = "coypu-io-ifc"
 version = "0.1.0"
 description = "IFC export. The ifcopenshell dependency is optional and imported lazily."
 requires-python = ">=3.13,<3.14"
-dependencies = []
+dependencies = ["numpy>=2.2", "coypu-kernel"]
 
 [project.optional-dependencies]
 ifc = ["ifcopenshell>=0.8"]

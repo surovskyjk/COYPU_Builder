@@ -29,7 +29,14 @@ class FeatureHandler:
     command: bool = False
 
 
-FEATURE_HANDLERS: dict[str, FeatureHandler] = {}
+FEATURE_HANDLERS: dict[str, FeatureHandler] = {
+    # T-222: the IFC export foundation (ADR 0024)
+    "ifc.export": FeatureHandler("coypu_server.ifc_views", "handle_ifc_export"),
+    "ifc.validate": FeatureHandler("coypu_server.ifc_views", "handle_ifc_validate"),
+    "ifc.mapping": FeatureHandler("coypu_server.ifc_views", "handle_ifc_mapping"),
+    "ifc.classes": FeatureHandler("coypu_server.ifc_views", "handle_ifc_classes"),
+    "entity.set_ifc": FeatureHandler("coypu_server.ifc_commands", "handle_entity_set_ifc", command=True),
+}
 
 
 def check_disjoint(dispatch: Collection[str], feature_handlers: Mapping[str, FeatureHandler]) -> None:

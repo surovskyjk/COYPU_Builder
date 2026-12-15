@@ -1862,6 +1862,118 @@ Compare two variants' design rows, matched by lineage: each lineage is `only_a`,
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_INTERNAL`
 
+### `ifc.export`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: `file_write`
+
+Write the IFC 4.3 file of a variant (default: the preferred one): its georeferencing, its spatial structure, one part per design and the common property sets. `path` must be absolute, outside the repository, end in .ifc, and an existing file is replaced only when `overwrite` is true. The file is written beside its target and renamed on success. It writes nothing to the document. Requires the backend's `ifc` extra; without it the call fails with `ifc.unavailable`. A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `path` | `str` | required |
+| `variant` | `str | None` | `None` |
+| `options` | `IfcOptionsDTO` | `IfcOptionsDTO(terrain=False, sleepers='none', time=None)` |
+| `overwrite` | `bool` | `False` |
+| `job_id` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `path` | `str` | required |
+| `bytes` | `int` | required |
+| `products` | `int` | required |
+| `unmapped` | `tuple[IfcKindCountDTO, ...]` | `()` |
+| `deferred` | `tuple[IfcKindCountDTO, ...]` | `()` |
+| `warnings` | `tuple[str, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`, `E_CRS_REQUIRED`, `E_INTERNAL`, `E_READ_ONLY`, `E_CANCELLED`, `E_DEADLINE`
+
+### `ifc.validate`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+Validate an IFC file offline: the schema's rules, then the structural rules (every product contained once, unique GlobalIds, the property value types, the reserved prefixes). Returns the findings, each with its key and English sentence. Requires the backend's `ifc` extra. A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `path` | `str` | required |
+| `job_id` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `findings` | `tuple[IfcFindingDTO, ...]` | `()` |
+| `counts` | `dict[str, int]` | `{}` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`, `E_INTERNAL`, `E_CANCELLED`, `E_DEADLINE`
+
+### `entity.set_ifc`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Set or clear the IFC class and predefined type of entities, as one undoable history entry. Both null clears the override. The class must be a product class of IFC 4.3; the type one of its enumeration, or any text, which is then written as USERDEFINED. A refused value changes nothing.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `ids` | `tuple[str, ...]` | required |
+| `ifc_class` | `str | None` | `None` |
+| `predefined_type` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `changed` | `int` | required |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_READ_ONLY`
+
+### `ifc.mapping`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The IFC class, predefined type and source of each entity, and the GlobalId the export writes for it, for the client's override picker. `source` is `override`, `item` or `table`, in that order of precedence.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `ids` | `tuple[str, ...]` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `entries` | `tuple[IfcMappingEntryDTO, ...]` | required |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
+
+### `ifc.classes`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The IFC 4.3 product classes and their predefined types, for the client's override picker. A class with no PredefinedType attribute has null types.
+
+**Params**
+
+None.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `classes` | `tuple[IfcClassDTO, ...]` | required |
+
+**Errors**: `E_INTERNAL`
+
 ### `entity.set_status`
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none

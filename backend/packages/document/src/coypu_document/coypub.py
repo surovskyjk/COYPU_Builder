@@ -257,6 +257,21 @@ MAX_DEFINITION_BYTES = 1024 * 1024  # the definition loader's own cap (`coypu_pa
 
 
 @dataclass(frozen=True)
+class IfcMapRecord:
+    """One row of the `ifc_map` table (ADR 0014 §4, amended by ADR 0024 §3 and §4).
+
+    It holds the IFC class and predefined type the user set for one entity. `global_id` is the entity's
+    GlobalId, computed from its id when the override is set, so the column is never null. `exported_at` is no
+    longer written: an export does not change the document.
+    """
+
+    entity_id: str
+    ifc_class: str
+    predefined_type: str | None
+    global_id: str
+
+
+@dataclass(frozen=True)
 class StageRecord:
     """One row of the `stage` table (ADR 0014 §4, D52): a construction stage with its planned dates (ISO
     `YYYY-MM-DD`, or null). `order` is its place in the list."""
@@ -350,6 +365,8 @@ class ProjectDocument:
     # COYPU's own inputs the imports kept for `kinematics.compute` (T-170 B2c): one context row; None when the
     # project keeps none, so a project that never imported one writes no row.
     engine_sources: kept_sources.StoredEngineSources | None = None
+    # The IFC class overrides of the entities (ADR 0024 §3), by entity id: one `ifc_map` row each.
+    ifc_map: dict[str, IfcMapRecord] = field(default_factory=dict)
 
     def alignment_designs(self) -> dict[str, StoredDesign]:
         """The alignment designs among the design rows, decoded, by id."""
@@ -560,6 +577,23 @@ def stage_images(stages: Iterable[StageRecord]) -> list[RowImage]:
             },
         )
         for stage in stages
+    ]
+
+
+def ifc_map_images(records: Iterable[IfcMapRecord]) -> list[RowImage]:
+    """The `ifc_map` rows of `records`; `exported_at` is written as null (ADR 0024 §4)."""
+    return [
+        _image(
+            "ifc_map",
+            {
+                "entity_id": record.entity_id,
+                "ifc_class": record.ifc_class,
+                "predefined_type": record.predefined_type,
+                "global_id": record.global_id,
+                "exported_at": None,
+            },
+        )
+        for record in records
     ]
 
 
@@ -829,6 +863,7 @@ def _insert_rows(
     emit_rows(conn, [project_image(document, saved_at)])
     emit_rows(conn, variant_images(document))
     emit_rows(conn, stage_images(document.stages))
+    emit_rows(conn, ifc_map_images(document.ifc_map[key] for key in sorted(document.ifc_map)))
     for alignment_id, stored in document.alignments.items():
         emit_rows(conn, alignment_images(alignment_id, stored))
     for run_id, stored in document.runs.items():
@@ -1854,6 +1889,29 @@ def _decode_stages(conn: sqlite3.Connection, name: str) -> tuple[StageRecord, ..
     return tuple(sorted(stages, key=lambda stage: (stage.order, stage.id)))
 
 
+def _decode_ifc_map(conn: sqlite3.Connection, name: str) -> dict[str, IfcMapRecord]:
+    rows = conn.execute("SELECT entity_id, ifc_class, predefined_type, global_id FROM ifc_map").fetchall()
+    records: dict[str, IfcMapRecord] = {}
+    for entity_id, ifc_class, predefined_type, global_id in rows:
+        with _refusing(name, "ifc_map"):
+            _text(entity_id)
+            _text(ifc_class)
+            _text(global_id)
+            if predefined_type is not None:
+                _text(predefined_type)
+        records[entity_id] = IfcMapRecord(entity_id, ifc_class, predefined_type, global_id)
+    return records
+
+
+def read_ifc_map(conn: sqlite3.Connection, entity_id: str) -> IfcMapRecord | None:
+    """One `ifc_map` row, or None when it is absent (the undo of an override's creation)."""
+    row = conn.execute(
+        "SELECT entity_id, ifc_class, predefined_type, global_id FROM ifc_map WHERE entity_id = ?",
+        (entity_id,),
+    ).fetchone()
+    return None if row is None else IfcMapRecord(*row)
+
+
 def read_variant(conn: sqlite3.Connection, variant_id: str) -> VariantRecord | None:
     """One `variant` row, or None when it is absent (the undo of a variant's creation)."""
     row = conn.execute(
@@ -1929,6 +1987,7 @@ def _decode_document(conn: sqlite3.Connection, name: str, readers: ReaderCatalog
     cursor = _decode_count(name, "project", cursor, "history cursor")
     variants = _decode_variants(conn, name)
     stages = _decode_stages(conn, name)
+    ifc_map = _decode_ifc_map(conn, name)
     with _refusing(name, "project"):
         _text(project_id)
         _text(row_name)
@@ -1976,6 +2035,7 @@ def _decode_document(conn: sqlite3.Connection, name: str, readers: ReaderCatalog
         rules=rules,
         issue_notes=notes,
         engine_sources=kept,
+        ifc_map=ifc_map,
     )
 
 

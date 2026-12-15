@@ -11,6 +11,7 @@ A command names the row groups it touches, as keys. A group is one of:
 - `("source_objects", id)`: a source's object rows;
 - `("source_files", id)`: a source's file rows, whose bytes are in `file_body` by their digest;
 - `("project", "")`: the project's coordinate system and base point;
+- `("ifc_map", entity_id)`: one IFC override row of an entity (ADR 0024 §3, T-222);
 - `("definition", sha256)`: one definition file's row: a section a design uses (T-179), or an item or an
   assembly a placed object names (T-191). A rule pack's or a template's row is written outside the commands,
   once by its content, and never undone (T-189, T-176).
@@ -50,6 +51,7 @@ PROJECT_KEY = ""
 VARIANT = "variant"
 STAGE = "stage"
 DEFINITION = "definition"
+IFC_MAP = "ifc_map"
 BLOB_TABLE = "blob"
 ENTITY_EXTRA_COLUMNS: tuple[str, ...] = tuple(column.split()[0] for column in migrations.ENTITY_COLUMNS)
 """The entity columns the document does not model (ADR 0014 §4), by name."""
@@ -97,6 +99,8 @@ def _scope(key: RowKey) -> tuple[str, str, tuple[object, ...]] | None:
         return "stage", "id = ?", (identity,)
     if group == DEFINITION:
         return "definition", "sha256 = ?", (identity,)
+    if group == IFC_MAP:
+        return "ifc_map", "entity_id = ?", (identity,)
     raise ValueError(f"no row group '{group}'")
 
 
@@ -162,6 +166,9 @@ def key_images(document: ProjectDocument, key: RowKey) -> tuple[RowImage, ...]:
     if group == DEFINITION:
         record = document.definitions.get(identity)
         return () if record is None else (coypub.definition_image(record),)
+    if group == IFC_MAP:
+        record = document.ifc_map.get(identity)
+        return () if record is None else tuple(coypub.ifc_map_images((record,)))
     raise ValueError(f"no row group '{group}'")
 
 
@@ -219,6 +226,7 @@ def _in_document_order(document: ProjectDocument, keys: Iterable[RowKey]) -> lis
         *((ENTITY, identity) for identity in document.design),
         (ENTITY, coypub.RULES_ROW_ID),
         *((ENTITY, identity) for identity in document.issue_notes),
+        *((IFC_MAP, identity) for identity in document.ifc_map),
     )
     for position, key in enumerate(held):
         rank.setdefault(key, position)

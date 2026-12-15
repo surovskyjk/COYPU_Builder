@@ -512,6 +512,8 @@ class ProjectState:
     # The design rows (entity rows with a variant, T-167) and the construction stages, in memory (D52, D53).
     design: dict[str, DesignRow] = field(default_factory=dict)
     stages: tuple[StageRecord, ...] = ()
+    # The IFC class overrides of the entities, by entity id (ADR 0024 §3, T-222): one `ifc_map` row each.
+    ifc_map: dict[str, coypub.IfcMapRecord] = field(default_factory=dict)
     # The definition files the document holds, by the SHA-256 of their text (one `definition` table, ADR
     # 0014 §4): the sections the designs use (T-179) and the items and assemblies the placed objects name
     # (T-191).

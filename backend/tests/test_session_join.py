@@ -504,6 +504,9 @@ READ_SCOPE_ALLOWED = frozenset(
         "source.changes",
         "context.overrides",
         "history.list",
+        "ifc.classes",  # T-222: the IFC class table, read only
+        "ifc.mapping",  # T-222: an entity's IFC class and GlobalId, read only
+        "ifc.validate",  # T-222: reads a file and writes nothing
         "plugins.list",
         "crs.search",
         "import.formats",

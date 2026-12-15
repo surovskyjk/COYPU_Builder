@@ -46,6 +46,7 @@ from coypu_document.design_tables import DesignRow
 from coypu_document.recorder import (
     DEFINITION,
     ENTITY,
+    IFC_MAP,
     PROJECT,
     SOURCE,
     SOURCE_FILES,
@@ -176,6 +177,7 @@ class Install:
     variants: dict[str, VariantRecord | None] = field(default_factory=dict)
     stages: dict[str, StageRecord | None] = field(default_factory=dict)
     definitions: dict[str, DefinitionRecord | None] = field(default_factory=dict)
+    ifc_map: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -215,6 +217,8 @@ def read_state(conn: sqlite3.Connection, view: View, keys: Iterable[RowKey]) -> 
             install.stages[identity] = coypub.read_stage(conn, identity)
         elif group == DEFINITION:
             install.definitions[identity] = coypub.read_definition(conn, identity)
+        elif group == IFC_MAP:
+            install.ifc_map[identity] = coypub.read_ifc_map(conn, identity)
     for group, identity in keys:
         if group != ENTITY:
             continue
@@ -390,6 +394,11 @@ def apply_install(project: ProjectState, install: Install) -> None:
             project.definitions.pop(sha256, None)
         else:
             project.definitions[sha256] = record
+    for identity, record in install.ifc_map.items():
+        if record is None:
+            project.ifc_map.pop(identity, None)
+        else:
+            project.ifc_map[identity] = record
     for identity, value in install.entities.items():
         _apply_entity(project, identity, value)
 

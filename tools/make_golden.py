@@ -30,6 +30,8 @@ from coypu_design.alignment.edits import move_pi
 from coypu_io_coypu.archive import read_coypu
 from coypu_io_coypu.catalogue.vehicles import load_catalogue
 from coypu_io_coypu.kinematics_csv import read_stops_csv
+from coypu_io_ifc.axes import to_godot, to_model
+from coypu_io_landxml.dialects import resolve_coordinates
 from coypu_io_landxml.reader import read_landxml, to_alignment
 from coypu_kernel.crs import BasePoint, ProjectCRS, basis_to_godot, points_to_godot, quaternion_from_matrix
 from coypu_kernel.geometry.bloss import BlossCurve
@@ -690,6 +692,39 @@ def bands() -> dict:
     }
 
 
+def ifc_axes() -> dict:
+    """T-222: the model and Godot coordinates of an IFC export, from the Kralupy alignment's base point. The
+    points are seven stations of the alignment, two positive Křovák token pairs (resolved as the LandXML
+    reader resolves them), and one point 30 km from the base. Each gives `(E - E0, N - N0, H - H0)` for IFC
+    and Godot's `(E - E0, H - H0, -(N - N0))`."""
+    raw = read_landxml(KRALUPY)[0]
+    crs = ProjectCRS(f"EPSG:{raw.epsg}")
+    aln = to_alignment(raw, crs).alignment
+    start = np.array([aln.station_start])
+    start_en = aln.horizontal.point(start)[0]
+    start_h = float(aln.vertical.elevation(start)[0])
+    base = BasePoint.rounded(float(start_en[0]), float(start_en[1]), start_h)
+    stations = aln.station_start + np.array([0.0, 40.0, 150.0, 333.0, 500.0, 712.5, 900.0])
+    along = aln.horizontal.point(stations)
+    heights = aln.vertical.elevation(stations)
+    tokens = resolve_coordinates(np.array([[1036100.0, 744900.0], [1036050.5, 744950.25]]), crs, "auto", "NE")
+    points = [(float(along[i, 0]), float(along[i, 1]), float(heights[i])) for i in range(len(stations))]
+    points += [(float(tokens[i, 0]), float(tokens[i, 1]), 180.0 + i) for i in range(2)]
+    points.append((base.easting + 30000.0, base.northing - 30000.0, base.height + 120.0))
+    east = np.array([p[0] for p in points])
+    north = np.array([p[1] for p in points])
+    height = np.array([p[2] for p in points])
+    model = to_model(east, north, height, base)
+    godot = to_godot(east, north, height, base)
+    return {
+        "source_note": "The IFC axes at the Kralupy base point: model (E-E0, N-N0, H-H0), z up; Godot.",
+        "base_point": {"easting": base.easting, "northing": base.northing, "height": base.height},
+        "points": [{"e": p[0], "n": p[1], "h": p[2]} for p in points],
+        "model": [[float(model[0][i]), float(model[1][i]), float(model[2][i])] for i in range(len(points))],
+        "godot": [[float(godot[0][i]), float(godot[1][i]), float(godot[2][i])] for i in range(len(points))],
+    }
+
+
 def main() -> None:
     GOLDEN.mkdir(parents=True, exist_ok=True)
     payloads = (
@@ -701,6 +736,7 @@ def main() -> None:
         ("transitions.json", transitions()),
         ("alignment_design.json", alignment_design()),
         ("bands.json", bands()),
+        ("ifc_axes.json", ifc_axes()),
     )
     for name, payload in payloads:
         (GOLDEN / name).write_text(json.dumps(payload, indent=2), encoding="utf-8", newline="\n")

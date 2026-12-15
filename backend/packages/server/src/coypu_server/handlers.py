@@ -1264,6 +1264,7 @@ def _document_of(project: ProjectState, name: str) -> coypub.ProjectDocument:
         stages=project.stages,
         definitions=dict(project.definitions),
         engine_sources=project.engine_sources.stored(),
+        ifc_map=dict(project.ifc_map),
     )
 
 
@@ -1750,6 +1751,7 @@ def _memory_keys(
     keys += [(recorder.ENTITY, identity) for identity in document.trainsets]
     keys += [(recorder.ENTITY, identity) for identity in document.overrides]
     keys += [(recorder.ENTITY, identity) for identity in document.issue_notes]
+    keys += [(recorder.IFC_MAP, identity) for identity in document.ifc_map]
     keys.append((recorder.ENTITY, coypub.STOPS_ROW_ID))
     keys.append((recorder.ENTITY, coypub.RULES_ROW_ID))
     keys.append(computed_runs.ENGINE_SOURCES_KEY)
@@ -1979,6 +1981,7 @@ async def handle_project_open(session: Session, params: dict[str, Any] | None) -
             variants=document.variants,
             design=dict(document.design),
             stages=document.stages,
+            ifc_map=dict(document.ifc_map),
             definitions=dict(document.definitions),
             rules=document.rules,
             issue_notes=dict(document.issue_notes),

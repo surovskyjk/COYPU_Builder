@@ -25,6 +25,7 @@ DOCS_PATH = ROOT / "docs" / "protocol" / "messages.md"
 TABLE_MODULES: tuple[tuple[str, str], ...] = (
     ("coypu_design", "coypu_design.message_keys"),
     ("coypu_io_gis", "coypu_io_gis.message_keys"),
+    ("coypu_io_ifc", "coypu_io_ifc.message_keys"),
     ("coypu_server", "coypu_server.message_keys"),
 )
 
