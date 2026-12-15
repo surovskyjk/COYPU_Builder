@@ -383,6 +383,7 @@ version = "0.1.0"
 source = { editable = "packages/io-drawings" }
 dependencies = [
     { name = "coypu-drafting" },
+    { name = "coypu-kernel" },
     { name = "ezdxf" },
     { name = "fonttools" },
 ]
@@ -395,6 +396,7 @@ pdf = [
 [package.metadata]
 requires-dist = [
     { name = "coypu-drafting", editable = "packages/drafting" },
+    { name = "coypu-kernel", editable = "packages/kernel" },
     { name = "ezdxf", specifier = ">=1.4" },
     { name = "fonttools", specifier = ">=4.50" },
     { name = "reportlab", marker = "extra == 'pdf'", specifier = ">=4.2" },

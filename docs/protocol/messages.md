@@ -108,6 +108,19 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `import.no_crs_files` | `files` | `the source declares no coordinate reference system; choose one in the import settings, it will not be guessed [{files}]` |
 | `osm.bad_gateway` | `status` | `HTTP {status} from the Overpass server: try later, or choose another server in Settings.` |
 
+## coypu_io_drawings
+
+| Key | Arguments | English template |
+| --- | --- | --- |
+| `drawing.cannot_write` | `path`, `reason` | `cannot write {path}: {reason}` |
+| `drawing.image_not_png` | `name` | `the image {name} is not a PNG file` |
+| `drawing.layer_conflict` | `layer` | `the layer {layer} is defined twice, with different pens` |
+| `drawing.layer_unknown` | `layer` | `the layer {layer} is not a layer of the drawing style` |
+| `drawing.linetype_conflict` | `linetype` | `the line type {linetype} is defined twice, with different dashes` |
+| `drawing.pdf_unavailable` | — | `PDF output needs the optional reportlab, which is not installed: run uv sync --extra pdf` |
+| `drawing.region_missing` | `viewport_id` | `the viewport {viewport_id} has model items but no model region` |
+| `drawing.symbol_unknown` | `name` | `the symbol {name} is not in the drawing style's symbol library` |
+
 ## coypu_io_ifc
 
 | Key | Arguments | English template |

@@ -3,7 +3,8 @@
 The drawing model turns a sheet of a set into paper: its title block, its viewports (plan, profile, cross-section,
 legend) and its labels, as primitives in millimetres. The code is `backend/packages/drafting/` (tier 3, pure: no I/O,
 numpy its only third-party package) and `backend/packages/io-drawings/` (tier 4: the embedded fonts and the built-in
-catalogue). The writers (DXF, PDF, SVG) are not in this page; they read the composed sheet and nothing else.
+catalogue). The writers read the composed sheet and nothing else: the DXF writer is described in "DXF output"
+below; the PDF and SVG writers are a later part.
 
 ## Units and frames
 
@@ -194,9 +195,53 @@ source and the line and column.
   viewport with model items is a `local` region, placed in one row 1 000 m east of the CRS bounds, 100 m apart, with
   its south edge level with the CRS south edge.
 
+## DXF output (`coypu_io_drawings.dxf`, T-219 A)
+
+`write_dxf(composed_sheets, model_regions, path, *, time=None, cancel=None, symbols=None, layout_names=None)` writes one
+DXF release 2018 file (AC1032) and returns a `WriteReport(files, sheets, entities)`. The report's `files` are the target
+first and then its images. The helpers live beside it: `report.py` (the report, `DrawingWriterUnavailable`) and
+`_files.py` (the atomic write).
+
+- **Header.** `$INSUNITS` = 6 (metres), `$MEASUREMENT` = 1, `$PSLTSCALE` = 1, `$LTSCALE` = 1. `$TDCREATE` and `$TDUPDATE`
+  are `time` as a Julian date. `$FINGERPRINTGUID` and `$VERSIONGUID` are `uuid5` values of the sheets' digests, in braces.
+  ezdxf stamps its own save time and random GUIDs at every write; the writer pins them, so equal input and `time` give
+  equal bytes. `time=None` takes the current time, and then the bytes differ between writes.
+- **Model space.** Each model path is an LWPOLYLINE in float64, at `point + region.offset` (metres). A path whose key was
+  already written at the same offset is skipped, so a piece two viewports show is there once.
+  - A filled path has its outline and one HATCH: a solid fill is a solid HATCH in the fill colour; a hatch is a HATCH
+    with a user-defined pattern. Its spacing is `spacing_mm · N / 1000` metres (N is the first viewport that shows the
+    item), and its angle is the hatch angle less the view's twist, so it reads at the hatch angle on paper.
+  - A model image is written as `<stem>_<n>.png` beside the file (n counts the images from 1), and an IMAGE entity
+    places it at its frame, offset by the region. The image definition holds the bare file name.
+- **Paper space.** One layout per sheet, in sheet order. Its name is `layout_names[sheet_id]` (the sheet id when none is
+  given), with characters that AutoCAD does not allow in a layout name replaced by `_`, and made unique case-insensitively
+  (`(2)`, `(3)` …). The layout has the sheet's paper size, no margins and a plot scale of 1:1. Paper paths are
+  LWPOLYLINEs; texts are TEXT entities in `COYPU_REGULAR` or `COYPU_BOLD` (the bundled faces, named by file name), with
+  the cap height as the height, the rotation, and the justification as the alignment, aligned to the anchor; symbols are
+  INSERTs of one BLOCK per symbol name, drawn in symbol millimetres.
+- **Viewports.** A viewport with model items is a VIEWPORT entity on the non-plotting layer `coypu.viewports`, locked
+  (zoom lock), with its centre and size from the frame, a view height of `frame height · N / 1000`, and a view twist of
+  the frame rotation in degrees. Its view target is the origin. The view centre is stored in display coordinates, as
+  AutoCAD stores it: `DCS = R(+twist) · (WCS − target)`, so it is `R(twist) · (model point + region offset)`, not the
+  unrotated model point. A paper point is then `centre + (height / view height) · (R(twist) · (model) − view centre)`,
+  which is the mapping ezdxf's `Viewport.get_transformation_matrix()` applies, and it equals the composer's
+  `ViewTransform.to_paper`. Legend and schematic viewports have no VIEWPORT entity.
+- **Layers and pens.** One layer per drawing layer, its name with each character outside `[A-Za-z0-9_.-]` replaced by
+  `_`. Its colour is the pen's true colour, its lineweight the nearest standard DXF lineweight to the pen's width (never
+  below 0.05 mm: 5, 13, 18, 25, 50, 70 … up to 211), and its line type the pen's. An item whose pen differs from its
+  layer's carries its own colour, lineweight and line type. A line type is an LTYPE with its dashes in paper
+  millimetres: `[sum of |dash|, dash …]`.
+- **Files.** The file goes to a temporary file beside the target, and the targets are renamed only when every temporary
+  file is complete (ADR 0010; the IFC export does the same). The token is checked every 1 000 entities and before each
+  write, so a cancelled write raises `Cancelled` and leaves no target, temporary file or image. A failed write raises
+  `drawing.cannot_write`.
+- **Refusals** (keys in `coypu_io_drawings/message_keys.py`): `drawing.region_missing` (a viewport with model items has
+  no region), `drawing.layer_unknown`, `drawing.layer_conflict`, `drawing.linetype_conflict`, `drawing.symbol_unknown`,
+  `drawing.image_not_png`, `drawing.cannot_write`, and `drawing.pdf_unavailable` for the PDF writer.
+
 ## What is not here
 
 - The chainage shown on a sheet is the server's function until the design package takes it (ADR 0023 §6); this page
   does not change it.
-- The DXF, PDF and SVG writers, the sheet and drawing-set tables and the server commands are later parts of T-215 and
-  T-219; this page describes the model they read.
+- The PDF and SVG writers, the sheet and drawing-set tables and the server commands are later parts of T-215 and
+  T-219; this page describes the model they read and the DXF writer.

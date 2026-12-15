@@ -3,7 +3,7 @@ name = "coypu-io-drawings"
 version = "0.1.0"
 description = "The drawing writers (DXF, PDF, SVG) and the bundled font's reader (ADR 0023). Not pure."
 requires-python = ">=3.13,<3.14"
-dependencies = ["coypu-drafting", "ezdxf>=1.4", "fonttools>=4.50"]
+dependencies = ["coypu-kernel", "coypu-drafting", "ezdxf>=1.4", "fonttools>=4.50"]
 
 [project.optional-dependencies]
 pdf = ["reportlab>=4.2"]
@@ -16,6 +16,7 @@ build-backend = "hatchling.build"
 packages = ["src/coypu_io_drawings"]
 
 [tool.uv.sources]
+coypu-kernel = { workspace = true }
 coypu-drafting = { workspace = true }
 
 [tool.coypu]
