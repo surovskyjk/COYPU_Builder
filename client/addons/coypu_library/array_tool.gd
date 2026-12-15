@@ -272,7 +272,7 @@ func _on_snap_reply(_seq: int, envelope: IpcEnvelope) -> void:
 		_message = Messages.of_error(envelope.error)
 		return
 	_snap = envelope.result
-	_message = String(_snap.get("message", ""))
+	_message = Messages.of_error(_snap)
 	match _stage:
 		Stage.START:
 			_ghost_updates += 1

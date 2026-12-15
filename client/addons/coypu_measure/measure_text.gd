@@ -128,7 +128,7 @@ static func running_lines(mode: StringName, reply: Dictionary) -> PackedStringAr
 		lines.append(TranslationServer.translate("No design within reach"))
 	var key := String(last.get("key", ""))
 	if not key.is_empty():
-		lines.append(key_sentence(key, String(last.get("message", ""))))
+		lines.append(key_sentence(key, Messages.of_error(last)))
 	return lines
 
 

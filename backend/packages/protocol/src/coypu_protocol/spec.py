@@ -46,25 +46,27 @@ class Stability(StrEnum):
     STABLE = "stable"  # changes only with a PROTOCOL_VERSION bump and a deprecation period
 
 
-class ErrorInfo(msgspec.Struct, frozen=True):
-    code: str
-    message: str
-    key: str = ""  # the stable message key (ADR 0019); "" while the sentence is not keyed
-    args: dict[str, str | int | float] = msgspec.field(default_factory=dict)
-
-
-class IdResult(msgspec.Struct, frozen=True):
-    """The id of the object a command created."""
-
-    id: str
-
-
 class MessageRef(msgspec.Struct, frozen=True):
     """A warning as a keyed message (ADR 0019): a stable `key`, raw named `args`, the English `message`."""
 
     key: str
     args: dict[str, str | int | float] = msgspec.field(default_factory=dict)
     message: str = ""
+
+
+class ErrorInfo(msgspec.Struct, frozen=True):
+    code: str
+    message: str  # the English of every error, joined with "; " when there are several (ADR 0019)
+    key: str = ""  # the stable message key (ADR 0019); "" while the sentence is not keyed, or several errors
+    args: dict[str, str | int | float] = msgspec.field(default_factory=dict)
+    # one reference per error, in order, when a refusal holds several errors (T-184 Part C); empty otherwise
+    refs: list[MessageRef] = msgspec.field(default_factory=list)
+
+
+class IdResult(msgspec.Struct, frozen=True):
+    """The id of the object a command created."""
+
+    id: str
 
 
 class SpanDTO(msgspec.Struct, frozen=True):

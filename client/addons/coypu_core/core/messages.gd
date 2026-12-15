@@ -16,9 +16,24 @@ static func text(key: String, args: Dictionary, fallback: String) -> String:
 	return fill(template, args)
 
 
-## The text of a backend error (`code`, `key`, `args`, `message`): the client's template for its key, else the backend's English.
+## The text of a backend error (`code`, `key`, `args`, `message`, `refs`). A refusal of several errors carries `refs`, one
+## keyed reference per error: their texts are joined with "; ". Otherwise the client's template for the key, else the
+## backend's English.
 static func of_error(error: Dictionary) -> String:
+	var refs: Array = error.get("refs", [])
+	if not refs.is_empty():
+		var parts := PackedStringArray()
+		for ref: Variant in refs:
+			if ref is Dictionary:
+				parts.append(ref_text(ref))
+		if not parts.is_empty():
+			return "; ".join(parts)
 	return text(String(error.get("key", "")), error.get("args", {}), String(error.get("message", "")))
+
+
+## The text of one keyed reference (`key`, `args`, `message`): the client's template for its key, else its English.
+static func ref_text(ref: Dictionary) -> String:
+	return text(String(ref.get("key", "")), ref.get("args", {}), String(ref.get("message", "")))
 
 
 ## The sentence of an issue or reason dictionary (`key`, `args`, `sentence`): the client's template for its key, else the

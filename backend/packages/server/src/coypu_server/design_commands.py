@@ -141,8 +141,14 @@ def refusal_of(exc: Exception) -> ProtocolError:
         errors = [item for item in exc.items if item.severity == "error"]
         sentence = "; ".join(item.sentence for item in errors) or "the design is infeasible"
         if len(errors) == 1 and errors[0].key:
-            # one keyed error keeps its key and raw values; sentences joined in one line have no single key
+            # one keyed error keeps its key and raw values
             return ProtocolError(ErrorCode.BAD_PARAMS, sentence, key=errors[0].key, args=dict(errors[0].args))
+        if len(errors) > 1:
+            # several errors: one keyed reference per error, in order, so a client shows each through its key
+            refs = [
+                wire.MessageRef(key=item.key, args=dict(item.args), message=item.sentence) for item in errors
+            ]
+            return ProtocolError(ErrorCode.BAD_PARAMS, sentence, refs=refs)
         return _refusal(sentence)
     if isinstance(exc, LockedEdit | IndexError | ValueError):
         return _refusal(str(exc))

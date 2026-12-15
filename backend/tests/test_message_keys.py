@@ -2,14 +2,16 @@
 
 Every warning list in the protocol has a parallel list of keyed references. The keyed fields default to empty,
 so an older client still reads the English. The keyed templates of io-gis and the server are checked
-by the tests below; the other packages' sentences are not keyed yet (see `PENDING_MODULES`).
+by the tests below. The ratchet (`PENDING`) holds the modules that still build English inline, with counts.
 """
 
 from __future__ import annotations
 
 import ast
+import fnmatch
 import inspect
 import re
+from collections.abc import Mapping
 from pathlib import Path
 
 import msgspec
@@ -26,8 +28,9 @@ from coypu_io_gis.sources.registry import InspectReport
 from coypu_kernel.messages import KEY_PATTERN, MessageError, argument_names, keyed, render
 from coypu_model.sources import ImportSettings, SourceKind
 from coypu_protocol import messages
+from coypu_protocol.codec import decode_frame
 from coypu_protocol.messages import MessageRef
-from coypu_server import design_commands, handlers
+from coypu_server import app, design_commands, handlers
 from coypu_server.errors import ProtocolError
 from coypu_server.message_keys import MESSAGES as SERVER_MESSAGES
 
@@ -49,7 +52,7 @@ def test_error_info_keeps_its_english_and_defaults_the_key_and_args() -> None:
     assert info.key == ""
     assert info.args == {}
     encoded = msgspec.json.decode(msgspec.json.encode(info))
-    assert encoded == {"code": "E_BAD_PARAMS", "message": "a sentence", "key": "", "args": {}}
+    assert encoded == {"code": "E_BAD_PARAMS", "message": "a sentence", "key": "", "args": {}, "refs": []}
 
 
 def test_error_info_carries_a_key_and_named_args() -> None:
@@ -81,8 +84,14 @@ def test_warning_refs_default_to_empty_so_existing_results_still_decode() -> Non
 #
 # The swept sites are the modules whose user-facing sentences are all keyed. The walk below reads each one,
 # and `SWEPT_MODULES` names the functions it covers (None: the whole module). `ALLOW_LIST` gives a reason for
-# any module that still builds a sentence outside a template; it is empty. `PENDING_MODULES` lists what is
-# not keyed yet, so a gap is written down rather than silent.
+# any module that still builds a sentence outside a template; it is empty.
+#
+# The ratchet (T-184 Part C, F122): every module under `backend/packages/*/src/` is walked, not a list.
+# `PENDING` names each module that still builds English inline, with its exact number of sites. A module
+# outside `PENDING` must have none; a listed module must have exactly its number; a module whose count falls
+# must have its number lowered in the same change; a module whose count reaches zero leaves the list. So a new
+# module, Phase 4's included, is checked from its first commit. `EXCLUDED` names generated or test-only
+# modules by a glob pattern, with its reason; it is empty, because no module is generated or test-only.
 REPO = Path(__file__).resolve().parents[2]
 SWEPT_MODULES: dict[str, tuple[str, ...] | None] = {
     "backend/packages/io-gis/src/coypu_io_gis/envelope.py": None,
@@ -93,13 +102,187 @@ SWEPT_MODULES: dict[str, tuple[str, ...] | None] = {
     "backend/packages/design/src/coypu_design/alignment/vertical_design.py": None,
 }
 ALLOW_LIST: dict[str, str] = {}
-PENDING_MODULES = (
-    "io-gis (except envelope.py and the keyed warnings of sources/runner.py), io-landxml, io-coypu, "
-    "io-model, "
-    "io-mesh, design (except vertical_design.py), document, kernel, model, params, kinematics, cli, mcp, "
-    "and server "
-    "(except the envelope handler, _checked_output_path and the keyed import and design refusals)"
-)
+EXCLUDED: dict[str, str] = {}
+
+PENDING: dict[str, int] = {
+    "backend/packages/cli/src/coypu_cli/__main__.py": 2,
+    "backend/packages/cli/src/coypu_cli/cuzk.py": 10,
+    "backend/packages/cli/src/coypu_cli/landxml.py": 6,
+    "backend/packages/design/src/coypu_design/alignment/alignment_design.py": 5,
+    "backend/packages/design/src/coypu_design/alignment/bands.py": 2,
+    "backend/packages/design/src/coypu_design/alignment/cant_design.py": 3,
+    "backend/packages/design/src/coypu_design/alignment/edits.py": 6,
+    "backend/packages/design/src/coypu_design/alignment/parallel.py": 6,
+    "backend/packages/design/src/coypu_design/alignment/pi_solver.py": 3,
+    "backend/packages/design/src/coypu_design/alignment/start.py": 1,
+    "backend/packages/design/src/coypu_design/checks/registry.py": 1,
+    "backend/packages/design/src/coypu_design/corridor.py": 2,
+    "backend/packages/design/src/coypu_design/earthworks.py": 13,
+    "backend/packages/design/src/coypu_design/junctions/_path.py": 2,
+    "backend/packages/design/src/coypu_design/junctions/components.py": 1,
+    "backend/packages/design/src/coypu_design/placement/assembly_text.py": 1,
+    "backend/packages/design/src/coypu_design/placement/item.py": 2,
+    "backend/packages/design/src/coypu_design/placement/primitives.py": 2,
+    "backend/packages/design/src/coypu_design/sections/edit.py": 1,
+    "backend/packages/design/src/coypu_design/sections/evaluate.py": 14,
+    "backend/packages/design/src/coypu_design/sections/schema.py": 13,
+    "backend/packages/design/src/coypu_design/sections/surfaces.py": 2,
+    "backend/packages/design/src/coypu_design/sections/sweep.py": 4,
+    "backend/packages/design/src/coypu_design/sections/volumes.py": 1,
+    "backend/packages/design/src/coypu_design/systems/layout.py": 1,
+    "backend/packages/design/src/coypu_design/systems/platform.py": 1,
+    "backend/packages/document/src/coypu_document/cache.py": 4,
+    "backend/packages/document/src/coypu_document/codec.py": 22,
+    "backend/packages/document/src/coypu_document/coypub.py": 44,
+    "backend/packages/document/src/coypu_document/design_codec.py": 30,
+    "backend/packages/document/src/coypu_document/design_tables.py": 3,
+    "backend/packages/document/src/coypu_document/engine_sources.py": 22,
+    "backend/packages/document/src/coypu_document/junction_rows.py": 10,
+    "backend/packages/document/src/coypu_document/locations.py": 1,
+    "backend/packages/document/src/coypu_document/lock.py": 3,
+    "backend/packages/document/src/coypu_document/placement_rows.py": 19,
+    "backend/packages/document/src/coypu_document/props.py": 9,
+    "backend/packages/document/src/coypu_document/recorder.py": 2,
+    "backend/packages/document/src/coypu_document/store.py": 10,
+    "backend/packages/document/src/coypu_document/structure_rows.py": 7,
+    "backend/packages/document/src/coypu_document/variants.py": 2,
+    "backend/packages/document/src/coypu_document/working_copy.py": 3,
+    "backend/packages/engines/src/coypu_engines/geometry_engine.py": 3,
+    "backend/packages/io-coypu/src/coypu_io_coypu/__init__.py": 1,
+    "backend/packages/io-coypu/src/coypu_io_coypu/archive.py": 12,
+    "backend/packages/io-coypu/src/coypu_io_coypu/catalogue/vehicles.py": 5,
+    "backend/packages/io-coypu/src/coypu_io_coypu/engine_adapter.py": 6,
+    "backend/packages/io-coypu/src/coypu_io_coypu/engine_inputs.py": 16,
+    "backend/packages/io-coypu/src/coypu_io_coypu/engine_job.py": 5,
+    "backend/packages/io-coypu/src/coypu_io_coypu/kinematics_csv.py": 4,
+    "backend/packages/io-coypu/src/coypu_io_coypu/vehicles.py": 8,
+    "backend/packages/io-gis/src/coypu_io_gis/crs_search.py": 1,
+    "backend/packages/io-gis/src/coypu_io_gis/cuzk_atom.py": 24,
+    "backend/packages/io-gis/src/coypu_io_gis/imagery/__init__.py": 1,
+    "backend/packages/io-gis/src/coypu_io_gis/imagery/cuzk_bulk.py": 3,
+    "backend/packages/io-gis/src/coypu_io_gis/imagery/cuzk_wmts.py": 37,
+    "backend/packages/io-gis/src/coypu_io_gis/imagery/raster_image.py": 12,
+    "backend/packages/io-gis/src/coypu_io_gis/jobs.py": 7,
+    "backend/packages/io-gis/src/coypu_io_gis/providers/__init__.py": 7,
+    "backend/packages/io-gis/src/coypu_io_gis/providers/copernicus.py": 17,
+    "backend/packages/io-gis/src/coypu_io_gis/providers/cuzk_buildings.py": 5,
+    "backend/packages/io-gis/src/coypu_io_gis/providers/cuzk_terrain.py": 4,
+    "backend/packages/io-gis/src/coypu_io_gis/providers/cuzk_zabaged.py": 2,
+    "backend/packages/io-gis/src/coypu_io_gis/providers/fetch.py": 11,
+    "backend/packages/io-gis/src/coypu_io_gis/providers/osm_overpass.py": 27,
+    "backend/packages/io-gis/src/coypu_io_gis/providers/tiling.py": 3,
+    "backend/packages/io-gis/src/coypu_io_gis/providers/wfs.py": 7,
+    "backend/packages/io-gis/src/coypu_io_gis/sources/payload_codec.py": 34,
+    "backend/packages/io-gis/src/coypu_io_gis/sources/registry.py": 13,
+    "backend/packages/io-gis/src/coypu_io_gis/sources/runner.py": 20,
+    "backend/packages/io-gis/src/coypu_io_gis/terrain/archive.py": 9,
+    "backend/packages/io-gis/src/coypu_io_gis/terrain/dxf_survey.py": 2,
+    "backend/packages/io-gis/src/coypu_io_gis/terrain/landxml_surface.py": 11,
+    "backend/packages/io-gis/src/coypu_io_gis/terrain/las.py": 2,
+    "backend/packages/io-gis/src/coypu_io_gis/terrain/raster.py": 9,
+    "backend/packages/io-gis/src/coypu_io_gis/vector/citygml.py": 4,
+    "backend/packages/io-gis/src/coypu_io_gis/vector/cityjson.py": 18,
+    "backend/packages/io-gis/src/coypu_io_gis/vector/dxf.py": 8,
+    "backend/packages/io-gis/src/coypu_io_gis/vector/geojson.py": 7,
+    "backend/packages/io-gis/src/coypu_io_gis/vector/geopackage.py": 18,
+    "backend/packages/io-gis/src/coypu_io_gis/vector/inspire_bu.py": 10,
+    "backend/packages/io-gis/src/coypu_io_gis/vector/osm_xml.py": 18,
+    "backend/packages/io-gis/src/coypu_io_gis/vector/packed.py": 9,
+    "backend/packages/io-gis/src/coypu_io_gis/vector/shapefile.py": 27,
+    "backend/packages/io-gis/src/coypu_io_gis/vector/wkb.py": 5,
+    "backend/packages/io-landxml/src/coypu_io_landxml/design_csv.py": 2,
+    "backend/packages/io-landxml/src/coypu_io_landxml/dialects.py": 1,
+    "backend/packages/io-landxml/src/coypu_io_landxml/reader.py": 5,
+    "backend/packages/io-landxml/src/coypu_io_landxml/writer.py": 12,
+    "backend/packages/io-mesh/src/coypu_io_mesh/__init__.py": 1,
+    "backend/packages/io-mesh/src/coypu_io_mesh/junction_mesh.py": 1,
+    "backend/packages/io-mesh/src/coypu_io_mesh/profiles.py": 1,
+    "backend/packages/io-mesh/src/coypu_io_mesh/terrain_tiles.py": 2,
+    "backend/packages/io-mesh/src/coypu_io_mesh/track.py": 1,
+    "backend/packages/io-model/src/coypu_io_model/gltf.py": 1,
+    "backend/packages/kernel/src/coypu_kernel/cancel.py": 1,
+    "backend/packages/kernel/src/coypu_kernel/geometry/arc.py": 1,
+    "backend/packages/kernel/src/coypu_kernel/geometry/bloss.py": 1,
+    "backend/packages/kernel/src/coypu_kernel/geometry/cant.py": 3,
+    "backend/packages/kernel/src/coypu_kernel/geometry/cubic_parabola.py": 3,
+    "backend/packages/kernel/src/coypu_kernel/geometry/horizontal.py": 3,
+    "backend/packages/kernel/src/coypu_kernel/geometry/vertical.py": 2,
+    "backend/packages/kernel/src/coypu_kernel/imagery.py": 6,
+    "backend/packages/kernel/src/coypu_kernel/relief.py": 1,
+    "backend/packages/kernel/src/coypu_kernel/terrain.py": 8,
+    "backend/packages/kernel/src/coypu_kernel/terrain_surface.py": 17,
+    "backend/packages/kinematics/src/coypu_kinematics/__init__.py": 1,
+    "backend/packages/kinematics/src/coypu_kinematics/run.py": 2,
+    "backend/packages/kinematics/src/coypu_kinematics/speeds.py": 4,
+    "backend/packages/mcp/src/coypu_mcp/link.py": 10,
+    "backend/packages/mcp/src/coypu_mcp/server.py": 1,
+    "backend/packages/mcp/src/coypu_mcp/tools.py": 3,
+    "backend/packages/model/src/coypu_model/basemap.py": 8,
+    "backend/packages/model/src/coypu_model/buildings.py": 1,
+    "backend/packages/model/src/coypu_model/context.py": 20,
+    "backend/packages/model/src/coypu_model/sources.py": 22,
+    "backend/packages/model/src/coypu_model/vegetation.py": 1,
+    "backend/packages/params/src/coypu_params/edit.py": 1,
+    "backend/packages/params/src/coypu_params/expr.py": 55,
+    "backend/packages/params/src/coypu_params/loader.py": 3,
+    "backend/packages/params/src/coypu_params/schema.py": 5,
+    "backend/packages/params/src/coypu_params/template.py": 2,
+    "backend/packages/params/src/coypu_params/units.py": 14,
+    "backend/packages/protocol/src/coypu_protocol/codec.py": 1,
+    "backend/packages/protocol/src/coypu_protocol/discovery.py": 4,
+    "backend/packages/server/src/coypu_server/app.py": 11,
+    "backend/packages/server/src/coypu_server/assembly_editor.py": 2,
+    "backend/packages/server/src/coypu_server/check_view.py": 1,
+    "backend/packages/server/src/coypu_server/commands.py": 6,
+    "backend/packages/server/src/coypu_server/computed_runs.py": 8,
+    "backend/packages/server/src/coypu_server/design_commands.py": 5,
+    "backend/packages/server/src/coypu_server/design_views.py": 1,
+    "backend/packages/server/src/coypu_server/features.py": 1,
+    "backend/packages/server/src/coypu_server/handlers.py": 168,
+    "backend/packages/server/src/coypu_server/junction_follow.py": 1,
+    "backend/packages/server/src/coypu_server/model_import.py": 11,
+    "backend/packages/server/src/coypu_server/placement_views.py": 7,
+    "backend/packages/server/src/coypu_server/rule_checks.py": 9,
+    "backend/packages/server/src/coypu_server/sections.py": 6,
+    "backend/packages/server/src/coypu_server/steps.py": 6,
+}
+
+PACKAGE_MODULES = "backend/packages/*/src/**/*.py"
+
+
+def _module_sites(root: Path) -> dict[str, int]:
+    """Every module under `root`'s package sources that builds a sentence inline, with its number of sites."""
+    found: dict[str, int] = {}
+    for path in sorted(root.glob(PACKAGE_MODULES)):
+        relative = path.relative_to(root).as_posix()
+        if any(fnmatch.fnmatch(relative, pattern) for pattern in EXCLUDED):
+            continue
+        count = len(_inline_sites(path.read_text(encoding="utf-8"), None))
+        if count:
+            found[relative] = count
+    return found
+
+
+def _ratchet_problems(found: Mapping[str, int], pending: Mapping[str, int]) -> list[str]:
+    """What the ratchet rejects: a module with sites that is not listed, a count that rose, a count that fell
+    without its number being lowered, and a listed module with no site left."""
+    problems: list[str] = []
+    for module, count in sorted(found.items()):
+        if module not in pending:
+            problems.append(f"{module}: {count} inline site(s), and not in PENDING")
+        elif count > pending[module]:
+            problems.append(
+                f"{module}: {count} inline sites, PENDING lists {pending[module]} (the count rose)"
+            )
+        elif count < pending[module]:
+            problems.append(
+                f"{module}: {count} inline sites, PENDING lists {pending[module]} (lower the number)"
+            )
+    for module in sorted(set(pending) - set(found)):
+        problems.append(f"{module}: listed in PENDING with no inline site (remove it)")
+    return problems
+
+
 _WORDS = re.compile(r"[A-Za-z]{2,}\s+[A-Za-z]")
 _RAISES = {"ValueError", "FileExistsError", "RuntimeError", "TypeError", "OSError"}
 
@@ -234,6 +417,42 @@ def test_the_envelope_sites_build_no_inline_english() -> None:
         assert _inline_sites(source, functions) == [], relative
 
 
+def test_the_ratchet_holds_every_backend_module_to_its_pending_count() -> None:
+    assert _ratchet_problems(_module_sites(REPO), PENDING) == []
+
+
+def test_the_walk_reads_every_package_module_not_a_list() -> None:
+    walked = {path.relative_to(REPO).as_posix() for path in REPO.glob(PACKAGE_MODULES)}
+    assert "backend/packages/kernel/src/coypu_kernel/messages.py" in walked
+    packages = {path.split("/")[2] for path in walked}
+    assert packages == {path.name for path in (REPO / "backend/packages").iterdir() if path.is_dir()}
+
+
+def test_a_new_module_with_one_inline_sentence_is_checked_from_its_first_commit(tmp_path: Path) -> None:
+    module = tmp_path / "backend/packages/phase4/src/coypu_phase4/new.py"
+    module.parent.mkdir(parents=True)
+    module.write_bytes(b'def f():\n    raise ValueError("the sentence is not keyed yet")\n')
+    found = _module_sites(tmp_path)
+    assert found == {"backend/packages/phase4/src/coypu_phase4/new.py": 1}
+    problems = _ratchet_problems(found, PENDING)
+    assert "backend/packages/phase4/src/coypu_phase4/new.py: 1 inline site(s), and not in PENDING" in problems
+
+
+def test_the_ratchet_rejects_a_rise_a_fall_and_a_module_left_in_the_list() -> None:
+    assert _ratchet_problems({"m.py": 3}, {"m.py": 2}) == [
+        "m.py: 3 inline sites, PENDING lists 2 (the count rose)"
+    ]
+    assert _ratchet_problems({"m.py": 1}, {"m.py": 2}) == [
+        "m.py: 1 inline sites, PENDING lists 2 (lower the number)"
+    ]
+    assert _ratchet_problems({}, {"m.py": 2}) == ["m.py: listed in PENDING with no inline site (remove it)"]
+    assert _ratchet_problems({"m.py": 2}, {"m.py": 2}) == []
+
+
+def test_the_ratchet_pending_counts_are_positive() -> None:
+    assert all(count >= 1 for count in PENDING.values())
+
+
 def test_the_walk_finds_inline_english_in_a_site_that_is_not_keyed() -> None:
     bad = 'def f(x):\n    raise ValueError(f"unknown {x}")\n'
     assert _inline_sites(bad, None) == [(2, "raise ValueError")]
@@ -348,6 +567,36 @@ def test_several_design_errors_in_one_refusal_have_no_single_key() -> None:
     assert refusal.message == "first; second"
 
 
+def test_a_multi_error_refusal_carries_one_keyed_reference_per_error_in_order() -> None:
+    first = Issue("VPI", 1, "first", key="design.vpi_outside", args={"index": 1, "station": 1.0})
+    second = Issue("VPI", 2, "second")
+    refusal = design_commands.refusal_of(Infeasible([first, second]))
+    assert refusal.message == "first; second"
+    assert refusal.refs == [
+        MessageRef(key="design.vpi_outside", args={"index": 1, "station": 1.0}, message="first"),
+        MessageRef(key="", args={}, message="second"),
+    ]
+
+
+def test_a_single_error_refusal_carries_no_references() -> None:
+    assert design_commands.refusal_of(Infeasible([Issue("VPI", 1, "only")])).refs == []
+    keyed = Issue("VPI", 1, "only", key="design.vpi_outside", args={"index": 1, "station": 1.0})
+    assert design_commands.refusal_of(Infeasible([keyed])).refs == []
+
+
+def test_the_refs_of_a_refusal_reach_the_wire_error_and_decode_back() -> None:
+    first = Issue("VPI", 1, "first", key="design.vpi_outside", args={"index": 1, "station": 1.0})
+    refusal = design_commands.refusal_of(Infeasible([first, Issue("VPI", 2, "second")]))
+    frame = app._refusal_frame("r-1", "design.move_pi", refusal)
+    envelope, _tail = decode_frame(frame)
+    assert envelope.error.message == "first; second"
+    assert envelope.error.refs == [
+        messages.MessageRef(key="design.vpi_outside", args={"index": 1, "station": 1.0}, message="first"),
+        messages.MessageRef(key="", args={}, message="second"),
+    ]
+    assert messages.ErrorInfo(code="E_X", message="m").refs == []
+
+
 def test_the_osm_bad_gateway_is_keyed_and_keeps_its_english() -> None:
     error = fetch.HttpError(
         render(GIS_MESSAGES, "osm.bad_gateway", {"status": 502}),
@@ -423,3 +672,58 @@ def test_the_import_dialog_compares_keys_not_english() -> None:
     assert 'contains("Settings")' not in dialog, "the server hint matches the English of a message"
     assert "NO_CRS_WARNING_PREFIX" not in dialog, "the no-CRS warning is matched by its English prefix"
     assert "NO_CRS_KEYS" in dialog and "SETTINGS_POINTING_KEYS" in dialog
+
+
+# --- T-184 Part C: the pseudolocale catalogue and the client's message reads ----------------------------
+
+CAPTURE_LOCALE = REPO / "client/tools/capture/capture_locale.gd"
+CLIENT_ADDONS = REPO / "client/addons"
+
+
+def _pseudo_catalogue() -> dict[str, str]:
+    source = CAPTURE_LOCALE.read_text(encoding="utf-8")
+    block = source[source.index("const CATALOGUE := {") :]
+    block = block[: block.index("\n}\n")]
+    return dict(re.findall(r'"([a-z][a-z0-9_.]*)": "([^"]*)"', block))
+
+
+def test_the_pseudolocale_catalogue_holds_declared_keys_with_their_named_fields() -> None:
+    tables = {**GIS_MESSAGES, **SERVER_MESSAGES, **DESIGN_MESSAGES}
+    catalogue = _pseudo_catalogue()
+    assert {
+        "import.crs_differs",
+        "design.overlap_start",
+        "design.overlap_end",
+        "design.overlap_between",
+    } <= set(catalogue)
+    for key, pseudo in catalogue.items():
+        assert key in tables, key
+        assert set(argument_names(pseudo)) == set(argument_names(tables[key])), key
+
+
+_MESSAGE_READ = re.compile(r'get\("message"|\["message"\]')
+
+
+def _bare_message_reads(source: str) -> list[int]:
+    """The lines that read a backend `message` field outside a `text(` call (a Messages call or a wrapper)."""
+    return [
+        number
+        for number, line in enumerate(source.splitlines(), 1)
+        if _MESSAGE_READ.search(line) and "text(" not in line
+    ]
+
+
+def test_the_client_reads_a_backend_message_only_through_a_messages_call() -> None:
+    offenders: list[str] = []
+    for path in sorted(CLIENT_ADDONS.rglob("*.gd")):
+        if "gdUnit4" in path.parts:
+            continue
+        for number in _bare_message_reads(path.read_text(encoding="utf-8")):
+            offenders.append(f"{path.relative_to(REPO).as_posix()}:{number}")
+    assert offenders == []
+
+
+def test_the_message_read_rule_finds_a_bare_read_and_passes_a_messages_call() -> None:
+    assert _bare_message_reads('var x = 1\nreturn String(item.get("message", key))\n') == [2]
+    assert _bare_message_reads('return Messages.text(key, args, String(item.get("message", key)))') == []
+    assert _bare_message_reads('return String(error["message"])') == [1]

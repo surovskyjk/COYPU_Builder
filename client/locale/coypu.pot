@@ -958,7 +958,7 @@ msgstr ""
 msgid "At inspection, the clip needed %s MB to download. The import is refused above this limit."
 msgstr ""
 
-#: client/addons/coypu_library/place_tool.gd:219
+#: client/addons/coypu_library/place_tool.gd:220
 msgid "At the pointer"
 msgstr ""
 
@@ -1686,7 +1686,7 @@ msgstr ""
 msgid "Cross-section"
 msgstr ""
 
-#: client/addons/coypu_junctions/family_picker.gd:99 client/addons/coypu_junctions/junction_editor.gd:599
+#: client/addons/coypu_junctions/family_picker.gd:99 client/addons/coypu_junctions/junction_editor.gd:598
 msgid "Crossing 1:%s"
 msgstr ""
 
@@ -1890,7 +1890,7 @@ msgstr ""
 msgid "Direction"
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_editor.gd:595
+#: client/addons/coypu_junctions/junction_editor.gd:594
 msgid "Direction: %s"
 msgstr ""
 
@@ -2458,7 +2458,7 @@ msgstr ""
 msgid "Hand"
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_editor.gd:594
+#: client/addons/coypu_junctions/junction_editor.gd:593
 msgid "Hand: %s"
 msgstr ""
 
@@ -3424,7 +3424,7 @@ msgstr ""
 msgid "Not known"
 msgstr ""
 
-#: client/addons/coypu_library/place_tool.gd:220
+#: client/addons/coypu_library/place_tool.gd:221
 msgid "Not placeable here"
 msgstr ""
 
@@ -3948,7 +3948,7 @@ msgstr ""
 msgid "R"
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:601 client/addons/coypu_alignment/readout_card.gd:140 client/addons/coypu_junctions/family_picker.gd:87 client/addons/coypu_junctions/junction_editor.gd:597 client/addons/coypu_plan/plan_annotations.gd:491 client/addons/coypu_profile/vpi_handles.gd:504
+#: client/addons/coypu_alignment/alignment_editor.gd:601 client/addons/coypu_alignment/readout_card.gd:140 client/addons/coypu_junctions/family_picker.gd:87 client/addons/coypu_junctions/junction_editor.gd:596 client/addons/coypu_plan/plan_annotations.gd:491 client/addons/coypu_profile/vpi_handles.gd:504
 msgid "R %s"
 msgstr ""
 
@@ -4632,11 +4632,11 @@ msgstr ""
 msgid "Snap to tracks"
 msgstr ""
 
-#: client/addons/coypu_library/place_tool.gd:215
+#: client/addons/coypu_library/place_tool.gd:216
 msgid "Snapped to a track"
 msgstr ""
 
-#: client/addons/coypu_library/place_tool.gd:217
+#: client/addons/coypu_library/place_tool.gd:218
 msgid "Snapped to an attach point"
 msgstr ""
 
@@ -4724,7 +4724,7 @@ msgstr ""
 msgid "Station"
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:622 client/addons/coypu_junctions/junction_editor.gd:592
+#: client/addons/coypu_alignment/alignment_editor.gd:622 client/addons/coypu_junctions/junction_editor.gd:591
 msgid "Station %s"
 msgstr ""
 
@@ -6072,7 +6072,7 @@ msgstr ""
 msgid "Track ranges"
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_editor.gd:603
+#: client/addons/coypu_junctions/junction_editor.gd:602
 msgid "Track spacing %s"
 msgstr ""
 
@@ -6560,7 +6560,7 @@ msgstr ""
 msgid "fetched at %s UTC"
 msgstr ""
 
-#: client/addons/coypu_library/place_tool.gd:228
+#: client/addons/coypu_library/place_tool.gd:229
 msgid "formation"
 msgstr ""
 
@@ -6576,7 +6576,7 @@ msgstr ""
 msgid "glTF models"
 msgstr ""
 
-#: client/addons/coypu_library/place_tool.gd:230
+#: client/addons/coypu_library/place_tool.gd:231
 msgid "ground"
 msgstr ""
 
@@ -6698,7 +6698,7 @@ msgstr ""
 msgid "pointer"
 msgstr ""
 
-#: client/addons/coypu_library/place_tool.gd:232
+#: client/addons/coypu_library/place_tool.gd:233
 msgid "pointer height"
 msgstr ""
 
@@ -6762,7 +6762,7 @@ msgstr ""
 msgid "the default corridor around the track"
 msgstr ""
 
-#: client/addons/coypu_library/place_tool.gd:233
+#: client/addons/coypu_library/place_tool.gd:234
 msgid "the item's own"
 msgstr ""
 
@@ -6790,7 +6790,7 @@ msgstr ""
 msgid "to km"
 msgstr ""
 
-#: client/addons/coypu_library/place_tool.gd:226
+#: client/addons/coypu_library/place_tool.gd:227
 msgid "top of rail"
 msgstr ""
 

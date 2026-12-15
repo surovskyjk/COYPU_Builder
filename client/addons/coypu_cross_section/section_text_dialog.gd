@@ -116,9 +116,9 @@ func _show_errors(found: Array) -> void:
 		var args: Dictionary = error.get("args", {}) if error.get("args") is Dictionary else {}
 		var line := int(args.get("line", 1))
 		var column := int(args.get("column", 1))
-		var sentence := String(args.get("sentence", error.get("message", "")))
-		if String(error.get("key", "")) != REFUSED_KEY:
-			sentence = Messages.of_error(error)
+		var sentence := Messages.of_error(error)
+		if String(error.get("key", "")) == REFUSED_KEY:
+			sentence = String(args.get("sentence", sentence))
 		_errors.add_item(tr("%d:%d: %s", "a section file's error: its line, its column and why") % [line, column, sentence])
 		_errors.set_item_metadata(_errors.item_count - 1, Vector2i(line, column))
 	_errors.visible = _errors.item_count > 0

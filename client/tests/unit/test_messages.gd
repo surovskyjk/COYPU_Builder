@@ -55,3 +55,41 @@ func test_an_issue_without_a_key_shows_its_sentence() -> void:
 	assert_str(Messages.sentence_of({"element": "VPI", "index": 2, "sentence": "VPI 2 is not after VPI 1"})).is_equal(
 		"VPI 2 is not after VPI 1"
 	)
+
+
+## T-184 Part C: a refusal of several errors carries one keyed reference per error. Each reference's text is shown through
+## its key, and the texts are joined with "; " in order, instead of the joined English.
+func test_a_refusal_with_refs_shows_each_refs_text_through_its_key_joined_in_order() -> void:
+	var catalogue := Translation.new()
+	catalogue.locale = "qq"
+	catalogue.add_message("demo.count", "{count} pieces")
+	TranslationServer.add_translation(catalogue)
+	var before := TranslationServer.get_locale()
+	TranslationServer.set_locale("qq")
+	var shown := Messages.of_error({
+		"code": "E_BAD_PARAMS",
+		"key": "",
+		"args": {},
+		"message": "Three pieces.; Another one.",
+		"refs": [
+			{"key": "demo.count", "args": {"count": 3}, "message": "Three pieces."},
+			{"key": "", "args": {}, "message": "Another one."},
+		],
+	})
+	TranslationServer.set_locale(before)
+	TranslationServer.remove_translation(catalogue)
+	assert_str(shown).is_equal("3 pieces; Another one.")
+
+
+func test_a_refusal_with_refs_and_no_translation_shows_the_refs_english_joined() -> void:
+	assert_str(Messages.of_error({
+		"code": "E_BAD_PARAMS",
+		"key": "",
+		"args": {},
+		"message": "first; second",
+		"refs": [{"key": "demo.first", "args": {}, "message": "first"}, {"key": "", "args": {}, "message": "second"}],
+	})).is_equal("first; second")
+
+
+func test_an_error_without_refs_still_shows_its_own_text() -> void:
+	assert_str(Messages.of_error({"code": "E_X", "key": "", "message": "one sentence", "refs": []})).is_equal("one sentence")

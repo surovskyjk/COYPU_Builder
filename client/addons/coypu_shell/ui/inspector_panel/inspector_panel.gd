@@ -1011,7 +1011,7 @@ func _send_override(hidden: bool, height_m: Variant, note: String) -> void:
 		String(info.get("id", "")), String(info.get("kind", "")), hidden, height_m, note
 	)
 	if reply.has("error"):
-		EventBus.status_message.emit(tr("Could not change this object: %s") % String(reply.get("message", "")))
+		EventBus.status_message.emit(tr("Could not change this object: %s") % Messages.of_error(reply))
 	_queue_rebuild()
 
 

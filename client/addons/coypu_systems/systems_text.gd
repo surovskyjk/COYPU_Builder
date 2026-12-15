@@ -209,8 +209,8 @@ static func not_placed_sentence(item: Dictionary, designs: Array = []) -> String
 		return TranslationServer.translate("%s: its station, %s, lies off the design it stands on.") % [what, Fmt.station(float(args["station"]))]
 	if key == "rule.signal_before_start":
 		# Its sentence names what was not placed.
-		return sentence(key, args, String(item.get("message", "")), designs)
-	return TranslationServer.translate("%s: %s") % [what, sentence(key, args, String(item.get("message", "")), designs)]
+		return sentence(key, args, Messages.of_error(item), designs)
+	return TranslationServer.translate("%s: %s") % [what, sentence(key, args, Messages.of_error(item), designs)]
 
 
 ## The name of a slot key's role, as the user reads it: "barrier before the crossing", "mast 4", ….

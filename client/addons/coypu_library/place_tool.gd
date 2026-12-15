@@ -204,8 +204,9 @@ static func readout_of(reply: Dictionary) -> PackedStringArray:
 	var reference := String(reply.get("height_ref", ""))
 	if not reference.is_empty():
 		lines.append(TranslationServer.translate("Height: %s") % height_ref_text(reference))
-	if not String(reply.get("message", "")).is_empty():
-		lines.append(String(reply.get("message", "")))
+	var reply_text := Messages.of_error(reply)
+	if not reply_text.is_empty():
+		lines.append(reply_text)
 	return lines
 
 

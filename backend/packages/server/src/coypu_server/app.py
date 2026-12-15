@@ -37,6 +37,7 @@ from coypu_protocol.messages import (
     JobCancelResult,
     JobId,
     JobProgressEvent,
+    MessageRef,
     MethodSpec,
     ProjectStateEvent,
     SessionEndedEvent,
@@ -114,14 +115,15 @@ def _error_frame(
     message: str,
     key: str = "",
     args: dict[str, str | int | float] | None = None,
+    refs: list[MessageRef] | None = None,
 ) -> bytes:
-    error = ErrorInfo(code, message, key, {} if args is None else args)
+    error = ErrorInfo(code, message, key, {} if args is None else args, [] if refs is None else refs)
     envelope = Envelope(v=PROTOCOL_VERSION, id=request_id, type="err", method=method, error=error)
     return encode_frame(envelope)
 
 
 def _refusal_frame(request_id: str, method: str, exc: ProtocolError) -> bytes:
-    return _error_frame(request_id, method, exc.code, exc.message, exc.key, exc.message_args)
+    return _error_frame(request_id, method, exc.code, exc.message, exc.key, exc.message_args, exc.refs)
 
 
 async def _dispatch(

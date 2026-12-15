@@ -310,7 +310,7 @@ func _apply_preview(envelope: IpcEnvelope) -> void:
 	var mesh := StructureMeshes.mesh_of(envelope.result.get("mesh"), envelope.blobs)
 	if mesh == null:
 		_ghost.visible = false
-		_last_sentence = String(envelope.result.get("message", ""))
+		_last_sentence = Messages.of_error(envelope.result)
 	else:
 		_ghost.mesh = mesh
 		_ghost.position = StructureMeshes.origin_of(envelope.result.get("mesh"))

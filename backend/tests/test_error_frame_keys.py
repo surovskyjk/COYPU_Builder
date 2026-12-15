@@ -32,7 +32,8 @@ def test_a_history_blocked_refusal_carries_its_key_and_args_once():
     assert refusal.args == ("blocked",)
     frame = app_module._refusal_frame("g", "history.goto", refusal)
     error = _error_of(frame)
-    assert set(error) == {"code", "message", "key", "args"}
+    assert set(error) == {"code", "message", "key", "args", "refs"}
+    assert error["refs"] == []
     assert error["code"] == ErrorCode.HISTORY_BLOCKED
     assert error["key"] == handlers.HISTORY_BLOCKED_KEY
     assert error["args"] == refusal.message_args
@@ -47,7 +48,8 @@ def test_a_cancelled_job_refusal_carries_its_key_and_args_once():
     assert refusal.code == ErrorCode.CANCELLED
     frame = app_module._refusal_frame("run", method, refusal)
     error = _error_of(frame)
-    assert set(error) == {"code", "message", "key", "args"}
+    assert set(error) == {"code", "message", "key", "args", "refs"}
+    assert error["refs"] == []
     assert error["code"] == ErrorCode.CANCELLED
     assert error["key"] == app_module.CANCELLED_KEY
     assert error["args"] == refusal.message_args

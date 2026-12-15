@@ -17,6 +17,14 @@ func test_the_catalogue_holds_the_import_warning_and_the_refused_vertical_edit()
 	assert_bool(CaptureLocale.CATALOGUE.has("design.vpi_not_after")).is_true()
 
 
+## T-184 Part C: the capture's two sentences are the keyed warning of two files in different CRSs and the keyed parts of a
+## refused edit with several errors, each a reference of its own.
+func test_the_catalogue_holds_the_differing_crs_warning_and_the_refused_edit_references() -> void:
+	assert_bool(CaptureLocale.CATALOGUE.has("import.crs_differs")).is_true()
+	for key in ["design.overlap_start", "design.overlap_end", "design.overlap_between"]:
+		assert_bool(CaptureLocale.CATALOGUE.has(key)).append_failure_message(key).is_true()
+
+
 func test_each_pseudo_template_keeps_its_named_fields_and_no_format_spec() -> void:
 	for key: String in CaptureLocale.CATALOGUE:
 		var template := String(CaptureLocale.CATALOGUE[key])

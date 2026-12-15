@@ -585,7 +585,7 @@ func _send(method: String, params: Dictionary, error: Label) -> IpcEnvelope:
 		EventBus.status_message.emit(tr("Done. Ctrl+Z undoes it."))
 		return envelope
 	var refusal: Dictionary = envelope.error
-	_show_error(error, Messages.text(String(refusal.get("key", "")), refusal.get("args", {}), String(refusal.get("message", ""))))
+	_show_error(error, Messages.of_error(refusal))
 	return envelope
 
 

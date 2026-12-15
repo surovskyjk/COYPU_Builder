@@ -1593,7 +1593,7 @@ func set_context_override(object_id: String, kind: String, hidden: bool, height_
 	var params := {"object_id": object_id, "hidden": hidden, "height_m": null if height_m == null else float(height_m), "note": note}
 	var envelope := await _context_request("context.override", params)
 	if envelope.type != "res":
-		return {"error": envelope.error.get("code", "E_INTERNAL"), "message": Messages.of_error(envelope.error)}
+		return {"error": envelope.error.get("code", "E_INTERNAL"), "message": Messages.of_error(envelope.error), "key": String(envelope.error.get("key", "")), "args": envelope.error.get("args", {})}
 	var override: Variant = envelope.result.get("override")
 	if override is Dictionary:
 		_overrides[object_id] = (override as Dictionary).duplicate(true)

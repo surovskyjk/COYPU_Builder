@@ -345,7 +345,7 @@ func warning_text(warning: Dictionary) -> String:
 		shown["junction"] = JunctionPlanMarks.label_of(record)
 		if not reason.is_empty():
 			shown["reason"] = JunctionMessages.text_of(reason)
-		return JunctionMessages.text("topology.junction_flagged", shown, String(warning.get("message", "")))
+		return JunctionMessages.text("topology.junction_flagged", shown, Messages.of_error(warning))
 	return JunctionMessages.text_of(warning)
 
 
@@ -575,8 +575,7 @@ func _update_card() -> void:
 	if _tool.placement().is_empty() or reply.is_empty():
 		return
 	if not bool(reply.get("feasible", false)):
-		_card.show_issues(PackedStringArray([JunctionMessages.text(String(reply.get("key", "")),
-			reply.get("args", {}) if reply.get("args") is Dictionary else {}, String(reply.get("message", "")))]), true)
+		_card.show_issues(PackedStringArray([JunctionMessages.text_of(reply)]), true)
 		return
 	var warnings := PackedStringArray()
 	for ref: Dictionary in reply.get("warning_refs", []):

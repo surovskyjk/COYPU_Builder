@@ -145,7 +145,7 @@ func show_section(section_ref: String, design_id: String) -> void:
 static func refusal_text(error: Dictionary) -> String:
 	var args: Dictionary = error.get("args", {}) if error.get("args") is Dictionary else {}
 	if String(error.get("key", "")) == REFUSED_KEY and args.has("line"):
-		return "%d:%d: %s" % [int(args.get("line", 0)), int(args.get("column", 0)), String(args.get("sentence", error.get("message", "")))]
+		return "%d:%d: %s" % [int(args.get("line", 0)), int(args.get("column", 0)), String(args.get("sentence", Messages.of_error(error)))]
 	return Messages.of_error(error)
 
 

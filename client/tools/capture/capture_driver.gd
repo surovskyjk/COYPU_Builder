@@ -309,7 +309,7 @@ func _run_imports() -> bool:
 				inspect_params[key] = params[key]
 		var inspected := await Backend.request("import.inspect", inspect_params, ImportDialog.request_timeout_sec("import.inspect"))
 		if inspected.type != "res":
-			var reason := String(inspected.error.get("message", ""))
+			var reason := Messages.of_error(inspected.error)
 			if _skip_unreachable_provider(params, reason, String(inspected.error.get("code", ""))):
 				continue
 			_errors.append("import of %s: import.inspect failed: %s" % [str(params.get("kind", "?")), reason])
@@ -319,7 +319,7 @@ func _run_imports() -> bool:
 		params["settings"] = settings
 		var ran := await Backend.request("import.run", params, ImportDialog.request_timeout_sec("import.run"))
 		if ran.type != "res":
-			var run_reason := String(ran.error.get("message", ""))
+			var run_reason := Messages.of_error(ran.error)
 			if _skip_unreachable_provider(params, run_reason, String(ran.error.get("code", ""))):
 				continue
 			_errors.append("import of %s: import.run failed: %s" % [str(params.get("kind", "?")), run_reason])

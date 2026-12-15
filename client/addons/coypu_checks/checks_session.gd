@@ -651,7 +651,7 @@ static func sentence(item: Dictionary) -> String:
 	if key == "checks.gauge_infringement" and args.has("widened") and int(args["widened"]) == 0:
 		template = TranslationServer.translate("{object} comes too close to the gauge of {design} at {at}; the pack gives no widening, so the outline is not widened")
 	if template.is_empty():
-		return String(item.get("message", key))
+		return Messages.text(key, display_args(item), String(item.get("message", key)))
 	return Messages.fill(template, display_args(item))
 
 

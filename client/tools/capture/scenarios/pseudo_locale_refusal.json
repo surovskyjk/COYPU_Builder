@@ -6,14 +6,14 @@
   "imports": [],
   "shots": [
     {
-      "name": "pseudo_import_no_crs_report",
+      "name": "pseudo_import_crs_differs_report",
       "camera": "orbit",
       "time_s": 208.0,
       "settle_frames": 60,
       "ui": "visible",
       "preset": "engineering",
       "dialog": "import",
-      "import_dialog": {"step": "report", "files": ["${COYPU_CAPTURE_SAMPLES}/sample_terrain_nocrs.tif"]}
+      "import_dialog": {"step": "report", "files": ["${COYPU_CAPTURE_SAMPLES}/sample_terrain_nocrs.tif", "${COYPU_CAPTURE_SAMPLES}/sample_terrain_5514.tif"]}
     },
     {
       "name": "pseudo_profile_after_refused_drag",
