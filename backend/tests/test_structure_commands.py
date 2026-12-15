@@ -239,13 +239,14 @@ def test_the_follow_hook_runs_in_every_design_command_that_reports_spans():
         assert "_followed" in source and "_with_spans(reply, applied, corridor)" in source
     store = inspect.getsource(design_commands.store_and_follow)
     assert store.index("store_updates") < store.index("follow_changes(")  # after the designs are stored
-    spacing = inspect.getsource(design_commands._design_set_spacing_rule)
+    # the rebuild both derived-track commands share (T-244)
+    spacing = inspect.getsource(design_commands._respace_track)
     assert spacing.index("store_updates") < spacing.index("follow_changes(")
     for function in (design_commands._design_edit, design_start._import_into):
         assert "store_and_follow(" in inspect.getsource(function)
     for function in (
         design_commands._design_edit,
-        design_commands._design_set_spacing_rule,
+        design_commands._respace_track,  # the rebuild of the two derived-track commands (T-244)
         design_start._import_into,
     ):
         assert "CORRIDOR_SPANS_KEY: corridor" in inspect.getsource(function)  # the ranges reach `run`

@@ -2450,7 +2450,7 @@ A design with its derived values: each PI's position, deflection, tangent length
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
-Derive a parallel track from a design of the active variant (ADR 0015 §8): its straights offset by the rule's spacing on `side` (+1 left, -1 right), its arcs concentric with the reference's, widened by the rule, and its transitions of the same kinds solved to keep them concentric. The profile and cant follow the reference. The new design is `new` and follows its reference: an edit of the reference regenerates it. Without `rule`, the project template's `track_spacing_m` and `widening` are the rule; a project with no template, or whose template has no spacing, is refused. A track that cannot be built is refused with sentences naming its PIs.
+Derive a parallel track from a design of the active variant (ADR 0015 §8): its straights offset by the rule's spacing on `side` (+1 left, -1 right), its arcs concentric with the reference's, widened by the rule, and its transitions of the same kinds solved to keep them concentric. The profile and cant follow the reference. The new design is `new` and follows its reference: an edit of the reference regenerates it. Without `rule`, the project template's `track_spacing_m` and `widening` are the rule; a project with no template, or whose template has no spacing, is refused. With `extent` (T-244) the track is cut to that range of reference stations. A track that cannot be built is refused with sentences naming its PIs.
 
 **Params**
 
@@ -2460,6 +2460,7 @@ Derive a parallel track from a design of the active variant (ADR 0015 §8): its 
 | `side` | `int` | required |
 | `rule` | `SpacingRuleDTO | None` | `None` |
 | `name` | `str | None` | `None` |
+| `extent` | `ParallelExtentDTO | None` | `None` |
 
 **Result**
 
@@ -2506,6 +2507,33 @@ Replace a derived track's spacing rule and regenerate it, with the tracks derive
 |---|---|---|
 | `design_id` | `str` | required |
 | `rule` | `SpacingRuleDTO` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+| `revision` | `int` | required |
+| `status` | `str` | required |
+| `warnings` | `tuple[IssueDTO, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
+| `spans` | `tuple[SpanDTO, ...]` | `()` |
+| `checks` | `ChecksDTO | None` | `None` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `design.set_parallel_extent`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Set or clear the station extent of a derived track (T-244): the track is cut to the reference stations `extent.station_from` to `extent.station_to`, and clearing `extent` makes it the whole length again. Both ends must lie on reference straights, at least 1 m from their tangent points, at least 50 m apart and inside the reference. The track and the tracks derived from it are rebuilt in one command, and the reply's spans name every changed alignment. A refused extent is refused with its keyed sentence, and nothing changes.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+| `extent` | `ParallelExtentDTO | None` | required |
 
 **Result**
 

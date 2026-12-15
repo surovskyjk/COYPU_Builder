@@ -6779,6 +6779,7 @@ DISPATCH: dict[str, Handler] = {
     "design.delete": command_handler("design.delete"),
     "design.add_parallel": command_handler("design.add_parallel"),
     "design.set_spacing_rule": command_handler("design.set_spacing_rule"),
+    "design.set_parallel_extent": command_handler("design.set_parallel_extent"),
     "design.detach": command_handler("design.detach"),
     "design.set_line_speed": command_handler("design.set_line_speed"),
     "design.reference_station": handle_design_reference_station,

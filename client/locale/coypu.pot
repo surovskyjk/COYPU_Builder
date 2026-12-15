@@ -702,11 +702,11 @@ msgstr ""
 msgid "Accept…"
 msgstr ""
 
-#: client/addons/coypu_alignment/parallel_track_dialog.gd:35 client/addons/coypu_library/assembly_editor/assembly_editor.gd:1203
+#: client/addons/coypu_alignment/parallel_track_dialog.gd:41 client/addons/coypu_library/assembly_editor/assembly_editor.gd:1203
 msgid "Add"
 msgstr ""
 
-#: client/addons/coypu_alignment/parallel_track_dialog.gd:34
+#: client/addons/coypu_alignment/parallel_track_dialog.gd:40
 msgid "Add a parallel track"
 msgstr ""
 
@@ -1218,7 +1218,7 @@ msgstr ""
 msgid "Camera held at the object. Press %s to follow the train again."
 msgstr ""
 
-#: client/addons/coypu_alignment/csv_design_dialog.gd:40 client/addons/coypu_alignment/parallel_track_dialog.gd:36 client/addons/coypu_checks/checks_group.gd:126 client/addons/coypu_library/model_import_dialog.gd:69 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:62 client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:47 client/addons/coypu_shell/ui/dialogs/provider_reimport_dialog.gd:37 client/addons/coypu_shell/ui/dialogs/remove_source_dialog.gd:15 client/addons/coypu_shell/ui/shell/project_files.gd:878 client/addons/coypu_shell/ui/variants/stages_dialog.gd:96 client/addons/coypu_shell/ui/variants/text_prompt.gd:22 client/addons/coypu_shell/ui/variants/variants_dialog.gd:125 client/addons/coypu_systems/rule_dialog.gd:75
+#: client/addons/coypu_alignment/csv_design_dialog.gd:40 client/addons/coypu_alignment/parallel_track_dialog.gd:42 client/addons/coypu_checks/checks_group.gd:126 client/addons/coypu_library/model_import_dialog.gd:69 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:62 client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:47 client/addons/coypu_shell/ui/dialogs/provider_reimport_dialog.gd:37 client/addons/coypu_shell/ui/dialogs/remove_source_dialog.gd:15 client/addons/coypu_shell/ui/shell/project_files.gd:878 client/addons/coypu_shell/ui/variants/stages_dialog.gd:96 client/addons/coypu_shell/ui/variants/text_prompt.gd:22 client/addons/coypu_shell/ui/variants/variants_dialog.gd:125 client/addons/coypu_systems/rule_dialog.gd:75
 msgid "Cancel"
 msgstr ""
 
@@ -2130,8 +2130,12 @@ msgstr ""
 msgid "Enter the output CRS as an EPSG number such as 4326, or leave it empty for the default."
 msgstr ""
 
-#: client/addons/coypu_alignment/parallel_track_dialog.gd:48
+#: client/addons/coypu_alignment/parallel_track_dialog.gd:72
 msgid "Enter the spacing of the new track, in metres."
+msgstr ""
+
+#: client/addons/coypu_alignment/parallel_track_dialog.gd:94
+msgid "Enter the stations of the extent as numbers, in metres."
 msgstr ""
 
 #: client/addons/coypu_alignment/design_inspector_section.gd:228
@@ -2282,6 +2286,10 @@ msgstr ""
 msgid "Fill %s m²"
 msgstr ""
 
+#: client/addons/coypu_alignment/parallel_track_dialog.gd:92
+msgid "Fill both stations of the extent, or leave both empty for the whole length."
+msgstr ""
+
 #: client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:86
 msgid "Finished ground"
 msgstr ""
@@ -2360,6 +2368,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:258
 msgid "From a template: its CRS and curve defaults, then draw the design"
+msgstr ""
+
+#: client/addons/coypu_alignment/parallel_track_dialog.gd:279
+msgid "From station"
 msgstr ""
 
 #: client/addons/coypu_library/object_inspector_section.gd:174
@@ -2574,6 +2586,10 @@ msgstr ""
 msgid "Horizontal CRS"
 msgstr ""
 
+#: client/addons/coypu_alignment/parallel_track_dialog.gd:232
+msgid "Hover the reference to take its station."
+msgstr ""
+
 #: client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:253
 msgid "How do you want to start?"
 msgstr ""
@@ -2738,7 +2754,7 @@ msgstr ""
 msgid "Issues"
 msgstr ""
 
-#: client/addons/coypu_alignment/parallel_track_dialog.gd:66
+#: client/addons/coypu_alignment/parallel_track_dialog.gd:106
 msgid "Its %s widening row is kept."
 msgid_plural "Its %s widening rows are kept."
 msgstr[0] ""
@@ -2860,11 +2876,15 @@ msgstr ""
 msgid "Layers"
 msgstr ""
 
+#: client/addons/coypu_alignment/parallel_track_dialog.gd:283
+msgid "Leave both empty for the whole length of the reference."
+msgstr ""
+
 #: client/addons/coypu_junctions/junction_inspector_section.gd:139 client/addons/coypu_systems/rule_dialog.gd:372 client/addons/coypu_systems/rule_inspector_section.gd:277
 msgid "Left"
 msgstr ""
 
-#: client/addons/coypu_alignment/parallel_track_dialog.gd:177
+#: client/addons/coypu_alignment/parallel_track_dialog.gd:261
 msgid "Left of the direction of travel"
 msgstr ""
 
@@ -4212,7 +4232,7 @@ msgstr ""
 msgid "Right"
 msgstr ""
 
-#: client/addons/coypu_alignment/parallel_track_dialog.gd:178
+#: client/addons/coypu_alignment/parallel_track_dialog.gd:262
 msgid "Right of the direction of travel"
 msgstr ""
 
@@ -4544,7 +4564,7 @@ msgstr ""
 msgid "Shrubs"
 msgstr ""
 
-#: client/addons/coypu_alignment/parallel_track_dialog.gd:172 client/addons/coypu_systems/rule_dialog.gd:376 client/addons/coypu_systems/rule_inspector_section.gd:281
+#: client/addons/coypu_alignment/parallel_track_dialog.gd:256 client/addons/coypu_systems/rule_dialog.gd:376 client/addons/coypu_systems/rule_inspector_section.gd:281
 msgid "Side"
 msgstr ""
 
@@ -4672,7 +4692,7 @@ msgstr ""
 msgid "Spacing"
 msgstr ""
 
-#: client/addons/coypu_alignment/parallel_track_dialog.gd:185
+#: client/addons/coypu_alignment/parallel_track_dialog.gd:269
 msgid "Spacing (m)"
 msgstr ""
 
@@ -4976,7 +4996,7 @@ msgstr ""
 msgid "The backend did not answer, so the server of “%s” is not known. Retry asks the backend again."
 msgstr ""
 
-#: client/addons/coypu_alignment/csv_design_dialog.gd:184 client/addons/coypu_alignment/derived_track_section.gd:333 client/addons/coypu_alignment/derived_track_section.gd:345 client/addons/coypu_alignment/parallel_track_dialog.gd:145
+#: client/addons/coypu_alignment/csv_design_dialog.gd:184 client/addons/coypu_alignment/derived_track_section.gd:333 client/addons/coypu_alignment/derived_track_section.gd:345 client/addons/coypu_alignment/parallel_track_dialog.gd:203
 msgid "The backend did not answer."
 msgstr ""
 
@@ -5116,7 +5136,7 @@ msgstr ""
 msgid "The cut slope is steeper than the maximum"
 msgstr ""
 
-#: client/addons/coypu_alignment/parallel_track_dialog.gd:64
+#: client/addons/coypu_alignment/parallel_track_dialog.gd:104
 msgid "The default is the template “%s”."
 msgstr ""
 
@@ -5620,7 +5640,7 @@ msgstr ""
 msgid "The project has no coordinate system. Import an alignment that defines one, then try again."
 msgstr ""
 
-#: client/addons/coypu_alignment/parallel_track_dialog.gd:75
+#: client/addons/coypu_alignment/parallel_track_dialog.gd:115
 msgid "The project has no template to take a spacing from: enter one."
 msgstr ""
 
@@ -5820,7 +5840,7 @@ msgstr ""
 msgid "The structure could not be placed."
 msgstr ""
 
-#: client/addons/coypu_alignment/parallel_track_dialog.gd:73
+#: client/addons/coypu_alignment/parallel_track_dialog.gd:113
 msgid "The template “%s” gives no spacing: enter one."
 msgstr ""
 
@@ -6036,6 +6056,10 @@ msgstr ""
 msgid "To start (Home)"
 msgstr ""
 
+#: client/addons/coypu_alignment/parallel_track_dialog.gd:280
+msgid "To station"
+msgstr ""
+
 #: client/addons/coypu_library/object_inspector_section.gd:175
 msgid "To station [m]"
 msgstr ""
@@ -6230,6 +6254,10 @@ msgstr ""
 
 #: client/addons/coypu_checks/issue_list.gd:335
 msgid "Use %s"
+msgstr ""
+
+#: client/addons/coypu_alignment/parallel_track_dialog.gd:318
+msgid "Use cursor"
 msgstr ""
 
 #: client/addons/coypu_systems/rule_dialog.gd:589

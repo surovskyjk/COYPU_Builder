@@ -42,6 +42,7 @@ from coypu_design.alignment.alignment_design import (
 from coypu_design.alignment.parallel import (
     CantOverride,
     DerivedTrack,
+    ParallelExtent,
     SpacingOverride,
     SpacingRule,
     WideningRow,
@@ -267,9 +268,10 @@ def _refuse_constant(token: str) -> Any:
 
 
 def derived_to_builtin(derived: DerivedTrack) -> dict[str, Any]:
-    """A derived track's reference, side and spacing rule (T-178), as JSON-compatible values."""
+    """A derived track's reference, side and spacing rule (T-178), as JSON-compatible values. Its `extent`
+    (T-244) is written only when it is set, so a whole track's record is the same as before."""
     rule = derived.rule
-    return {
+    record: dict[str, Any] = {
         "reference": derived.reference,
         "side": int(derived.side),
         "rule": {
@@ -289,6 +291,12 @@ def derived_to_builtin(derived: DerivedTrack) -> dict[str, Any]:
             "cant": [[int(item.pi_index), _number(item.cant_mm, "a cant override")] for item in rule.cant],
         },
     }
+    if derived.extent is not None:
+        record["extent"] = [
+            _number(derived.extent.station_from, "the extent's first station"),
+            _number(derived.extent.station_to, "the extent's last station"),
+        ]
+    return record
 
 
 def _rows(value: Any, where: str, width: int) -> list[list[Any]]:
@@ -308,13 +316,21 @@ def _index(value: Any, where: str) -> int:
 def derived_from_builtin(value: Any) -> DerivedTrack:
     """A derived track's record from its JSON-compatible values. Refuses a value the domain would refuse."""
     item = _mapping(value, "the derived track")
-    if set(item) != {"reference", "side", "rule"}:
-        raise DesignCodecError("the derived track must hold exactly 'reference', 'side' and 'rule'")
+    if set(item) not in ({"reference", "side", "rule"}, {"reference", "side", "rule", "extent"}):
+        raise DesignCodecError(
+            "the derived track must hold exactly 'reference', 'side' and 'rule', and 'extent'"
+        )
     rule = _mapping(item["rule"], "the spacing rule")
     if set(rule) != {"d", "widening", "overrides", "cant"}:
         raise DesignCodecError("the spacing rule must hold exactly 'd', 'widening', 'overrides' and 'cant'")
     if not isinstance(item["reference"], str):
         raise DesignCodecError("the derived track's reference is not a text")
+    extent = None
+    if "extent" in item:
+        first, last = _rows([item["extent"]], "the extent", 2)[0]
+        extent = ParallelExtent(
+            _number(first, "the extent's first station"), _number(last, "the extent's last station")
+        )
     try:
         return DerivedTrack(
             reference=item["reference"],
@@ -338,6 +354,7 @@ def derived_from_builtin(value: Any) -> DerivedTrack:
                     for k, mm in _rows(rule["cant"], "the cant overrides", 2)
                 ),
             ),
+            extent=extent,
         )
     except ValueError as exc:
         if isinstance(exc, DesignCodecError):

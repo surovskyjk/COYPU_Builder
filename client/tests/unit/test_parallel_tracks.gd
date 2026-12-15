@@ -804,3 +804,52 @@ func test_a_cleared_corridor_frees_its_chunk_names_at_once() -> void:
 	fresh.name = "Chunk0"
 	corridor.add_child(fresh)
 	assert_str(String(fresh.name)).is_equal("Chunk0")
+
+
+## T-244: the extent of a partial track. Both stations filled send the extent, both empty send none, and one filled is refused with a
+## sentence before anything is sent.
+func test_both_extent_stations_are_sent_when_both_are_filled() -> void:
+	var built := ParallelTrackDialog.add_params(_REF, ParallelTrackDialog.SIDE_LEFT, 4.0, _RULE, 1200.0, 3500.0)
+	assert_bool(built["params"].has("extent")).is_true()
+	assert_dict(built["params"]["extent"]).is_equal({"station_from": 1200.0, "station_to": 3500.0})
+
+
+func test_empty_extent_stations_send_no_extent_and_keep_the_whole_track_request() -> void:
+	var built := ParallelTrackDialog.add_params(_REF, ParallelTrackDialog.SIDE_LEFT, 4.0, _RULE, null, null)
+	assert_bool(built["params"].has("extent")).is_false()
+	assert_dict(built["params"]).is_equal({"reference_id": _REF, "side": ParallelTrackDialog.SIDE_LEFT})
+
+
+func test_one_filled_extent_station_is_refused_with_a_sentence_and_nothing_is_sent() -> void:
+	var one := ParallelTrackDialog.add_params(_REF, ParallelTrackDialog.SIDE_LEFT, 4.0, _RULE, 1200.0, null)
+	assert_bool(one.has("error")).is_true()
+	assert_str(String(one["error"])).contains("Fill both stations")
+	assert_bool(one.has("params")).is_false()
+	var other := ParallelTrackDialog.add_params(_REF, ParallelTrackDialog.SIDE_LEFT, 4.0, _RULE, null, 3500.0)
+	assert_bool(other.has("error")).is_true()
+
+
+func test_the_cursor_button_takes_the_shared_cursor_station_into_its_field() -> void:
+	var dialog := _dialog()
+	await dialog.open_for(_REF)
+	assert_bool(dialog.from_cursor_button().disabled).is_true()
+	EventBus.station_hovered.emit(_REF, 2000.5, &"view")
+	assert_bool(dialog.from_cursor_button().disabled).is_false()
+	dialog.from_cursor_button().pressed.emit()
+	assert_float(dialog.from_field().value()).is_equal(2000.5)
+	EventBus.station_hovered.emit(_DER, 9000.0, &"view")
+	dialog.to_cursor_button().pressed.emit()
+	assert_float(dialog.to_field().value()).is_equal(2000.5)
+	dialog.to_field().set_value(3500.0)
+	assert_bool(await dialog.submit()).is_true()
+	var sent := _sent_of("design.add_parallel")
+	assert_dict(sent[0]["params"]["extent"]).is_equal({"station_from": 2000.5, "station_to": 3500.0})
+	dialog.hide()
+
+
+func test_an_untouched_extent_sends_no_extent_on_submit() -> void:
+	var dialog := _dialog()
+	await dialog.open_for(_REF)
+	assert_bool(await dialog.submit()).is_true()
+	assert_bool(_sent_of("design.add_parallel")[0]["params"].has("extent")).is_false()
+	dialog.hide()

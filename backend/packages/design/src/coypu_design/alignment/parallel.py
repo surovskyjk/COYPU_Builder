@@ -58,12 +58,16 @@ from coypu_design.alignment.alignment_design import (
     _ramp_shapes,
     _Unit,
     _unit_range,
+    _vertex_station,
+    curve_stations,
     evaluate_full,
 )
+from coypu_design.message_keys import MESSAGES
 from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.geometry.cubic_parabola import arc_length_from_projected
 from coypu_kernel.geometry.horizontal import HorizontalAlignment
 from coypu_kernel.lrs import project_xy
+from coypu_kernel.messages import keyed
 
 LEFT: Final = 1
 RIGHT: Final = -1
@@ -87,6 +91,10 @@ _CUBIC_TURN_CAP_RAD: Final = 1.4
 OVERRIDES_SENTENCE: Final = (
     "station-range overrides of the spacing are not supported yet: give one spacing for the whole track"
 )
+EXTENT_MIN_M: Final = 50.0
+"""The shortest extent a partial derived track covers (T-244, contract 3)."""
+TANGENT_MARGIN_M: Final = 1.0
+"""An end of an extent lies at least this far from its straight's tangent points (T-244, contract 2)."""
 
 
 @dataclass(frozen=True)
@@ -165,14 +173,29 @@ class SpacingRule:
 
 
 @dataclass(frozen=True)
+class ParallelExtent:
+    """The reference stations [station_from, station_to] a partial derived track covers (T-244). Both ends
+    lie on reference straights; `derive_parallel_full` refuses an extent that does not."""
+
+    station_from: float
+    station_to: float
+
+    def __post_init__(self):
+        object.__setattr__(self, "station_from", float(self.station_from))
+        object.__setattr__(self, "station_to", float(self.station_to))
+
+
+@dataclass(frozen=True)
 class DerivedTrack:
     """What a derived track keeps beside its design: its reference, its side and its spacing rule. `reference`
     names the reference in its variant (the server keeps the reference row's lineage there, so a copy of both
-    in another variant points at the copy)."""
+    in another variant points at the copy). `extent` cuts the track to a station range of the reference; None
+    is the whole length (T-244)."""
 
     reference: str
     side: int
     rule: SpacingRule
+    extent: ParallelExtent | None = None
 
     def __post_init__(self):
         check_side(self.side)
@@ -595,6 +618,167 @@ def _span_profile(
     return tuple(vpis), breaks
 
 
+def _extent_refusal(key: str, **args) -> Infeasible:
+    """A refusal of an extent, keyed (ADR 0019); the derived track's PI 0 names it."""
+    error = keyed(MESSAGES, key, **args)
+    return Infeasible([Issue("PI", 0, error.message, key=error.key, args=error.message_args)])
+
+
+def _has_curve(ev: Evaluation, k: int) -> bool:
+    unit = ev.horizontal.units[k]
+    return unit.entry + unit.arc + unit.exit > 0
+
+
+def _span(ev: Evaluation, k: int) -> tuple[float, float]:
+    """The reference stations PI `k` occupies: its curve's TS and ST, or its vertex when it has no curve."""
+    if _has_curve(ev, k):
+        return curve_stations(ev, k)
+    station = _vertex_station(ev, k)
+    return station, station
+
+
+def _boundaries(ref: Evaluation) -> list[tuple[float, float, int]]:
+    """Where the reference's straights end: each inner curve's TS and ST, and each inner angle point's vertex,
+    as (lo, hi, PI index). A collinear inner PI without a curve ends no straight."""
+    out: list[tuple[float, float, int]] = []
+    for k in range(1, len(ref.design.pis) - 1):
+        if _has_curve(ref, k) or ref.horizontal.solves[k].deflection > 0.0:
+            lo, hi = _span(ref, k)
+            out.append((lo, hi, k))
+    return out
+
+
+def _straights(ref: Evaluation) -> list[tuple[float, float, int]]:
+    """The reference's straights as (start, end, index of the PI the straight leaves)."""
+    out: list[tuple[float, float, int]] = []
+    start, lead = ref.alignment.station_start, 0
+    for lo, hi, k in _boundaries(ref):
+        out.append((start, lo, lead))
+        start, lead = hi, k
+    out.append((start, ref.alignment.station_end, lead))
+    return out
+
+
+def _nearest_straight(straights: list[tuple[float, float, int]], station: float) -> tuple[float, float, int]:
+    def gap(item: tuple[float, float, int]) -> float:
+        a, b, _ = item
+        return 0.0 if a <= station <= b else min(abs(station - a), abs(station - b))
+
+    return min(straights, key=gap)
+
+
+def _tangent_refusal(ref: Evaluation, station: float) -> tuple[str, float, float] | None:
+    """Why `station` is not on a straight of the reference at least TANGENT_MARGIN_M from its tangent points:
+    the reason and the nearest straight's range. None when it is on one."""
+    for lo, hi, _ in _boundaries(ref):
+        if lo - TANGENT_MARGIN_M < station < hi + TANGENT_MARGIN_M:
+            reason = (
+                "in a transition or an arc" if lo < station < hi else "within 1 m of a tangent or angle point"
+            )
+            a, b, _ = _nearest_straight(_straights(ref), station)
+            return reason, a, b
+    return None
+
+
+def _derived_refusal(whole: Evaluation, station: float) -> str | None:
+    """Why a reference station that is on a straight still cannot end a partial track: it lies in a vertical
+    curve or a cant ramp of the full derived track. None when it does not."""
+    halves = whole.alignment.vertical.curve_half_lengths()
+    for i, vpi in enumerate(whole.design.vpis):
+        if halves[i] > 0.0 and abs(station - vpi.station) <= halves[i]:
+            return "in a vertical curve of the track"
+    for window in whole.cant_windows:
+        if window[2] <= station <= window[5]:
+            return "in a cant ramp of the track"
+    return None
+
+
+def _cut_track(
+    whole: Evaluation, ref: Evaluation, rule: SpacingRule, side: int, extent: ParallelExtent
+) -> Evaluation | Infeasible:
+    """The partial track: the full derived track `whole` cut at the extent's two ends (T-244, contract 2).
+    Each
+    end is the reference point at its station moved by side·d along its straight's normal, and the derived
+    PIs of the reference PIs inside the extent are kept with their curves. Its stations start at the extent's
+    first station; each vertical and each chainage break inside the extent keeps its place along the track."""
+    r0, r1 = extent.station_from, extent.station_to
+    if not (r0 < r1 and r1 - r0 >= EXTENT_MIN_M):
+        return _extent_refusal("design.parallel.extent_order", station_from=r0, station_to=r1)
+    start, stop = ref.alignment.station_start, ref.alignment.station_end
+    for which, station in (("first", r0), ("last", r1)):
+        if not start <= station <= stop:
+            return _extent_refusal(
+                "design.parallel.extent_outside", which=which, station=station, start=start, stop=stop
+            )
+    points = np.array([[p.e, p.n] for p in ref.design.pis], dtype=np.float64)
+    ref_h = ref.alignment.horizontal
+    whole_h = whole.alignment.horizontal
+    assert ref_h is not None and whole_h is not None
+    ends: list[tuple[np.ndarray, float]] = []
+    for which, station in (("first", r0), ("last", r1)):
+        refused = _tangent_refusal(ref, station)
+        if refused is not None:
+            reason, a, b = refused
+            return _extent_refusal(
+                "design.parallel.extent_not_on_straight",
+                which=which,
+                station=station,
+                reason=reason,
+                start=a,
+                stop=b,
+            )
+        a, b, lead = _nearest_straight(_straights(ref), station)
+        on_reference = np.asarray(ref_h.point(np.array([station])), dtype=np.float64).reshape(-1, 2)[0]
+        point = on_reference + side * rule.d * _normal(points, lead)
+        derived_station = float(project_stations(whole_h, point[None, :])[0][0])
+        blocked = _derived_refusal(whole, derived_station)
+        if blocked is not None:
+            return _extent_refusal(
+                "design.parallel.extent_not_on_straight",
+                which=which,
+                station=station,
+                reason=blocked,
+                start=a,
+                stop=b,
+            )
+        ends.append((point, derived_station))
+    (p0, s0), (p1, s1) = ends
+    spans = {k: _span(ref, k) for k in range(1, len(ref.design.pis) - 1)}
+    keep = [k for k, (lo, hi) in spans.items() if r0 < lo and hi < r1]
+    index = {k: j + 1 for j, k in enumerate(keep)}
+    pis = (
+        PI(float(p0[0]), float(p0[1]), None),
+        *(whole.design.pis[k] for k in keep),
+        PI(float(p1[0]), float(p1[1]), None),
+    )
+
+    def at(station: float) -> float:
+        return r0 + (station - s0)
+
+    cant = tuple(replace(c, pi_index=index[c.pi_index]) for c in whole.design.cant if c.pi_index in index)
+    base = replace(whole.design, station_start=r0, pis=pis, vpis=(), cant=cant, chainage_breaks=())
+    horizontal = _build_horizontal(base)
+    if horizontal.issues or horizontal.horizontal is None:
+        return Infeasible(horizontal.issues)
+    heights = whole.alignment.vertical
+    h0 = float(np.atleast_1d(heights.elevation(s0))[0])
+    h1 = float(np.atleast_1d(heights.elevation(s1))[0])
+    inner = [v for v in whole.design.vpis if s0 < v.station < s1]
+    vpis = (
+        VPI(r0, h0),
+        *(replace(v, station=at(v.station)) for v in inner),
+        VPI(horizontal.horizontal.station_end, h1),
+    )
+    breaks = tuple(
+        replace(c, station=at(c.station)) for c in whole.design.chainage_breaks if s0 < c.station < s1
+    )
+    design = replace(base, vpis=vpis, chainage_breaks=breaks)
+    try:
+        return _finish(design, horizontal)
+    except Infeasible as exc:
+        return exc
+
+
 def derive_parallel_full(
     reference: AlignmentDesign,
     rule: SpacingRule,
@@ -603,9 +787,12 @@ def derive_parallel_full(
     reference_evaluation: Evaluation | None = None,
     design_id: str | None = None,
     name: str | None = None,
+    extent: ParallelExtent | None = None,
 ) -> Evaluation | Infeasible:
     """The derived track's evaluation, or `Infeasible` with each reason named at its PI (see
-    `derive_parallel`). `design_id` and `name` name the derived design; they default to the reference's."""
+    `derive_parallel`). `design_id` and `name` name the derived design; they default to the reference's. With
+    an `extent` (T-244) it is the partial track over that reference range, or `Infeasible` with its keyed
+    refusal."""
     check_side(side)
     if rule.overrides:
         return Infeasible([Issue("PI", 0, OVERRIDES_SENTENCE)])
@@ -613,6 +800,21 @@ def derive_parallel_full(
         ref_eval = reference_evaluation if reference_evaluation is not None else evaluate_full(reference)
     except Infeasible as exc:
         return exc
+    whole = _whole_track(reference, rule, side, ref_eval, design_id, name)
+    if extent is None or isinstance(whole, Infeasible):
+        return whole
+    return _cut_track(whole, ref_eval, rule, side, extent)
+
+
+def _whole_track(
+    reference: AlignmentDesign,
+    rule: SpacingRule,
+    side: int,
+    ref_eval: Evaluation,
+    design_id: str | None,
+    name: str | None,
+) -> Evaluation | Infeasible:
+    """The whole derived track of `reference` (T-178), before any extent cuts it."""
     pis, issues = _derived_pis(reference, rule, side)
     if issues:
         return Infeasible(_prefixed(issues, rule, side))
@@ -672,15 +874,27 @@ def derive_span_local(
     *,
     design_id: str | None = None,
     name: str | None = None,
+    extent: ParallelExtent | None = None,
 ) -> Evaluation | Infeasible:
     """`derive_parallel_full` of `new_reference` with the derived track `old` (derived from `old_reference`)
     as the starting point: only the derived PIs the reference edit could move are derived again, the
     horizontal is built from the units `old` had, and the profile is projected only where it moved
     (`_span_profile`). The result is the same derived track within rounding (ADR 0015 §6, T-205). Its own
-    changed span is the one `regenerate` reads."""
+    changed span is the one `regenerate` reads. A partial track (`extent`, T-244) is derived in full: its PIs
+    are not those of the reference one for one."""
     check_side(side)
     if rule.overrides:
         return Infeasible([Issue("PI", 0, OVERRIDES_SENTENCE)])
+    if extent is not None:
+        return derive_parallel_full(
+            new_reference.design,
+            rule,
+            side,
+            reference_evaluation=new_reference,
+            design_id=design_id,
+            name=name,
+            extent=extent,
+        )
     reference = new_reference.design
     old_pis, new_pis = old_reference.design.pis, reference.pis
     m_old, m_new = len(old_pis), len(new_pis)
@@ -918,13 +1132,34 @@ def regenerate(
     side: int,
     *,
     old_reference: Evaluation | None = None,
+    extent: ParallelExtent | None = None,
 ) -> EditResult | None | Infeasible:
     """The derived track `old` rebuilt after its reference changed to `new_reference`: the new design (with
     `old`'s id and name), its own changed span and Δ (ADR 0015 §6), and its evaluation. Outside that span
     the derived track keeps its plan within GEOMETRY_TOL_M and its VPIs and chainage breaks their exact
     stations, shifted by Δ beyond it. None when the derived track does not change; `Infeasible` with the
     derived track's sentences when it cannot be built. With `old_reference` (the reference before the
-    edit) the track is derived span-locally (`derive_span_local`); without it, from the whole reference."""
+    edit) the track is derived span-locally (`derive_span_local`); without it, from the whole reference. A
+    partial track (`extent`) is derived again in full, over its whole length (T-244)."""
+    if extent is not None:
+        full = derive_parallel_full(
+            new_reference.design,
+            rule,
+            side,
+            reference_evaluation=new_reference,
+            design_id=old.design.id,
+            name=old.design.name,
+            extent=extent,
+        )
+        if isinstance(full, Infeasible):
+            return full
+        if full.design == old.design:
+            return None
+        start, end = old.alignment.station_start, old.alignment.station_end
+        delta = float(full.alignment.horizontal.length - old.alignment.horizontal.length)
+        return EditResult(
+            full.design, EditSpan(old.design.id, (start, end), (start, end + delta), delta), full
+        )
     if old_reference is None:
         full = derive_parallel_full(
             new_reference.design,
@@ -995,10 +1230,16 @@ def regenerate(
 
 
 def respace(
-    old: Evaluation, reference: Evaluation, rule: SpacingRule, side: int
+    old: Evaluation,
+    reference: Evaluation,
+    rule: SpacingRule,
+    side: int,
+    *,
+    extent: ParallelExtent | None = None,
 ) -> EditResult | None | Infeasible:
-    """The derived track `old` with a new spacing rule or side: rebuilt from `reference`, with the whole track
-    as its span. None when nothing changes; `Infeasible` with its sentences when it cannot be built."""
+    """The derived track `old` with a new spacing rule, side or extent: rebuilt from `reference`, with the
+    whole track as its span. None when nothing changes; `Infeasible` with its sentences when it cannot be
+    built."""
     full = derive_parallel_full(
         reference.design,
         rule,
@@ -1006,6 +1247,7 @@ def respace(
         reference_evaluation=reference,
         design_id=old.design.id,
         name=old.design.name,
+        extent=extent,
     )
     if isinstance(full, Infeasible):
         return full

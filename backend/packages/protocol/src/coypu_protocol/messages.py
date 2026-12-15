@@ -1779,12 +1779,22 @@ class SpacingRuleDTO(msgspec.Struct, frozen=True):
     cant: tuple[CantOverrideDTO, ...] = ()
 
 
-class DerivedDTO(msgspec.Struct, frozen=True):
-    """What a derived track follows. `reference_id` is None when its reference is not in the variant."""
+class ParallelExtentDTO(msgspec.Struct, frozen=True):
+    """The reference stations a partial derived track covers (T-244): its ends lie on reference straights, at
+    least 50 m apart, inside the reference's range."""
+
+    station_from: float  # reference stations [m], absolute
+    station_to: float
+
+
+class DerivedDTO(msgspec.Struct, frozen=True, omit_defaults=True):
+    """What a derived track follows. `reference_id` is None when its reference is not in the variant. `extent`
+    is None for the whole length of the reference (T-244) and is then left out of the wire."""
 
     reference_id: str | None
     side: int  # +1 left of the reference's direction of travel, -1 right
     rule: SpacingRuleDTO
+    extent: ParallelExtentDTO | None = None
 
 
 class DesignAddParallelParams(msgspec.Struct, frozen=True):
@@ -1792,6 +1802,7 @@ class DesignAddParallelParams(msgspec.Struct, frozen=True):
     side: int  # +1 left of the reference's direction of travel, -1 right
     rule: SpacingRuleDTO | None = None  # None: the project template's spacing and widening (T-176)
     name: str | None = None  # None: the reference's name with the side
+    extent: ParallelExtentDTO | None = None  # None: the whole length of the reference (T-244)
 
 
 class DesignAddParallelResult(msgspec.Struct, frozen=True):
@@ -1819,6 +1830,24 @@ class DesignSetSpacingRuleParams(msgspec.Struct, frozen=True):
 
 
 class DesignSetSpacingRuleResult(msgspec.Struct, frozen=True):
+    design_id: str
+    revision: int
+    status: str
+    warnings: tuple[IssueDTO, ...] = ()
+    warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
+    spans: tuple[SpanDTO, ...] = ()  # the derived track's span, then each track derived from it
+    checks: ChecksDTO | None = None  # the live checks on the command's span (T-189)
+
+
+class DesignSetParallelExtentParams(msgspec.Struct, frozen=True):
+    """A derived track's extent set, or cleared (None: the whole length of its reference), as one undoable
+    command (T-244)."""
+
+    design_id: str
+    extent: ParallelExtentDTO | None
+
+
+class DesignSetParallelExtentResult(msgspec.Struct, frozen=True):
     design_id: str
     revision: int
     status: str
@@ -5952,7 +5981,8 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
             "concentric. The profile and cant follow the reference. The new design is `new` and follows "
             "its reference: an edit of the reference regenerates it. Without `rule`, the project "
             "template's `track_spacing_m` and `widening` are the rule; a project with no template, or "
-            "whose template has no spacing, is refused. A track that cannot be built is refused with "
+            "whose template has no spacing, is refused. With `extent` (T-244) the track is cut to that "
+            "range of reference stations. A track that cannot be built is refused with "
             "sentences naming its PIs."
         ),
         stability=Stability.EXPERIMENTAL,
@@ -5992,6 +6022,29 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
         mutates=True,
         params=DesignSetSpacingRuleParams,
         result=DesignSetSpacingRuleResult,
+        errors=(
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.NOT_FOUND,
+            ErrorCode.FORBIDDEN,
+            ErrorCode.INTERNAL,
+        ),
+    ),
+    MethodSpec(
+        name="design.set_parallel_extent",
+        summary=(
+            "Set or clear the station extent of a derived track (T-244): the track is cut to the reference "
+            "stations `extent.station_from` to `extent.station_to`, and clearing `extent` makes it the whole "
+            "length again. Both ends must lie on reference straights, at least 1 m from their tangent "
+            "points, at least 50 m apart and inside the reference. The track and the tracks derived from it "
+            "are rebuilt in one command, and the reply's spans name every changed alignment. A refused "
+            "extent is refused with its keyed sentence, and nothing changes."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=DesignSetParallelExtentParams,
+        result=DesignSetParallelExtentResult,
         errors=(
             ErrorCode.BAD_PARAMS,
             ErrorCode.NO_SESSION,

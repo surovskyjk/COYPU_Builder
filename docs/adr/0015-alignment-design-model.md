@@ -180,7 +180,20 @@ it.
      position and in profile station: a profile station comes from a Newton projection, so 1e-12 is
      out of reach.
    - **Station extent (amended 2026-12-15, T-244).** A derived track may carry a station extent: a partial track covers
-     the stations `[from, to]` of its reference, and the rules of this item apply within them.
+     the reference stations `[from, to]`, and its geometry is the whole derived track's over that range.
+     - Both ends lie on reference straights, at least 1 m from their tangent points, outside the whole derived
+       track's vertical curves and cant ramps, at least 50 m apart, and inside the reference. Each end is the
+       reference point at its station moved by the spacing along its straight's normal. A refused extent is
+       keyed `design.parallel.extent_order`, `design.parallel.extent_outside` or
+       `design.parallel.extent_not_on_straight`, each with its station and the nearest straight's range.
+     - The partial PI polygon is its start point, the derived PIs of the reference PIs inside the extent with their
+       curves, cant and transitions, and its end point. Its profile is the whole track's VPIs inside the extent with
+       an end VPI at each cut, at the whole track's height there. Its stations start at `from`.
+     - A reference edit regenerates the partial track in full over its whole length, with the same extent, and the
+       track's span is the whole track. `design.set_parallel_extent` sets or clears the extent in one undoable
+       command. The record stores `extent` only when it is set, so a whole track's record is unchanged.
+     - A crossover follows the existing junction rules: it solves inside the extent, and outside it
+       `junction.outside_track` applies. No junction code depends on the extent.
 9. **Ghost readouts (I2)** are computed by the preview, not by kinematics:
    - length, angle, R, A, gradient;
    - the permitted speed: from R, the applied cant and the rule pack's cant deficiency limit,

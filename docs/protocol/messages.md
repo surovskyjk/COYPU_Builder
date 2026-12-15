@@ -12,6 +12,9 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `design.overlap_between` | `index`, `next`, `over`, `half`, `span` | `the vertical curves at VPI {index} and VPI {next} overlap by {over:.1f} m (their half lengths total {half:.1f} m across a {span:.1f} m gap); reduce a radius or move the VPIs {over:.1f} m apart` |
 | `design.overlap_end` | `index`, `over`, `half`, `span` | `the vertical curve at VPI {index} runs {over:.1f} m past the end VPI (their half lengths total {half:.1f} m across a {span:.1f} m gap); reduce a radius or move the VPIs {over:.1f} m apart` |
 | `design.overlap_start` | `over`, `half`, `span` | `the vertical curve at VPI 1 runs {over:.1f} m past the start VPI (their half lengths total {half:.1f} m across a {span:.1f} m gap); reduce a radius or move the VPIs {over:.1f} m apart` |
+| `design.parallel.extent_not_on_straight` | `which`, `station`, `reason`, `start`, `stop` | `the {which} station {station:.3f} m of the extent lies {reason}, not on a straight of the reference: the nearest straight runs from {start:.3f} m to {stop:.3f} m` |
+| `design.parallel.extent_order` | `station_from`, `station_to` | `the extent from {station_from:.3f} m to {station_to:.3f} m must run forward and be at least 50 m long` |
+| `design.parallel.extent_outside` | `which`, `station`, `start`, `stop` | `the {which} station {station:.3f} m of the extent lies outside the reference, which runs from {start:.3f} m to {stop:.3f} m` |
 | `design.too_few_vpis` | — | `a design needs a start VPI and an end VPI` |
 | `design.vpi_not_after` | `index`, `station`, `previous` | `VPI {index} at station {station:.3f} m is not after VPI {previous}` |
 | `design.vpi_not_finite` | `index` | `VPI {index} has a non-finite station or height` |

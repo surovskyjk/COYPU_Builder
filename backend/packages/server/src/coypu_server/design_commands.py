@@ -36,6 +36,7 @@ from coypu_design.alignment.derive import Derivation, derive
 from coypu_design.alignment.parallel import (
     CantOverride,
     DerivedTrack,
+    ParallelExtent,
     SpacingOverride,
     SpacingRule,
     WideningRow,
@@ -705,6 +706,17 @@ def rule_to_dto(rule: SpacingRule) -> wire.SpacingRuleDTO:
     )
 
 
+def extent_of(dto: wire.ParallelExtentDTO | None) -> ParallelExtent | None:
+    """The extent of a partial derived track from its wire form; None is the whole length (T-244)."""
+    return None if dto is None else ParallelExtent(dto.station_from, dto.station_to)
+
+
+def extent_to_dto(extent: ParallelExtent | None) -> wire.ParallelExtentDTO | None:
+    if extent is None:
+        return None
+    return wire.ParallelExtentDTO(extent.station_from, extent.station_to)
+
+
 def reference_of(project: ProjectState, entry: DesignEntry) -> DesignEntry | None:
     """The design a derived track follows: the alignment design of its variant with the lineage its record
     names, so the copy of both in another variant (T-167) follows the copied reference. None when the variant
@@ -738,6 +750,7 @@ def derived_dto(project: ProjectState, entry: DesignEntry) -> wire.DerivedDTO | 
         reference_id=None if reference is None else reference.row.id,
         side=entry.derived.side,
         rule=rule_to_dto(entry.derived.rule),
+        extent=extent_to_dto(entry.derived.extent),
     )
 
 
@@ -762,9 +775,14 @@ class DerivedUpdate:
 
 
 def _follow_refusal(entry: DesignEntry, exc: Infeasible) -> ProtocolError:
-    sentences = [item.sentence for item in exc.items if item.severity == "error"]
-    reason = "; ".join(sentences) or "it is infeasible"
-    return _refusal(f"the derived track '{entry.design.name}' cannot follow this change: {reason}")
+    """The refusal of a derived track that cannot follow a reference change. One keyed error keeps its key and
+    raw values, as a refusal of the track's own edit does (T-244: an extent's stations)."""
+    errors = [item for item in exc.items if item.severity == "error"]
+    reason = "; ".join(item.sentence for item in errors) or "it is infeasible"
+    message = f"the derived track '{entry.design.name}' cannot follow this change: {reason}"
+    if len(errors) == 1 and errors[0].key:
+        return ProtocolError(ErrorCode.BAD_PARAMS, message, key=errors[0].key, args=dict(errors[0].args))
+    return _refusal(message)
 
 
 def regenerated(project: ProjectState, reference: DesignEntry, evaluation: Evaluation) -> list[DerivedUpdate]:
@@ -783,7 +801,9 @@ def regenerated(project: ProjectState, reference: DesignEntry, evaluation: Evalu
             old = evaluation_of(project.evaluations, follower.row.id, follower.design)
             old_reference = evaluation_of(project.evaluations, ref_entry.row.id, ref_entry.design)
             rule, side = follower.derived.rule, follower.derived.side
-            result = parallel.regenerate(old, new_reference, rule, side, old_reference=old_reference)
+            result = parallel.regenerate(
+                old, new_reference, rule, side, old_reference=old_reference, extent=follower.derived.extent
+            )
             if isinstance(result, Infeasible):
                 raise _follow_refusal(follower, result)
             if result is None:
@@ -866,12 +886,19 @@ def _design_add_parallel(
             raise _refusal(missing.message)
     else:
         rule = rule_of(req.rule)
+    extent = extent_of(req.extent)
     design_id = str(uuid.uuid4())
     where = "left" if req.side == parallel.LEFT else "right"
     name = req.name if req.name is not None else f"{reference.design.name} ({where})"
     base = evaluation_of(project.evaluations, reference.row.id, reference.design)
     evaluation = parallel.derive_parallel_full(
-        reference.design, rule, req.side, reference_evaluation=base, design_id=design_id, name=name
+        reference.design,
+        rule,
+        req.side,
+        reference_evaluation=base,
+        design_id=design_id,
+        name=name,
+        extent=extent,
     )
     if isinstance(evaluation, Infeasible):
         raise refusal_of(evaluation)
@@ -880,7 +907,7 @@ def _design_add_parallel(
         variant_id=reference.variant_id,
         lineage=str(uuid.uuid4()),
         status="new",
-        derived=DerivedTrack(reference=reference.lineage, side=req.side, rule=rule),
+        derived=DerivedTrack(reference=reference.lineage, side=req.side, rule=rule, extent=extent),
     )
     key = _store(project, coypub.alignment_design_row(design_id, stored), stored)
     project.evaluations.put(design_id, key, evaluation)
@@ -916,23 +943,61 @@ def _design_set_spacing_rule(
             design_id=req.design_id, revision=project.revision, status=entry.status
         )
         return msgspec.to_builtins(reply) | {SPANS_KEY: ()}, frozenset()
-    old = evaluation_of(project.evaluations, req.design_id, entry.design)
+    return _respace_track(project, req.design_id, entry, derived, wire.DesignSetSpacingRuleResult)
+
+
+@command(
+    "design.set_parallel_extent",
+    wire.DesignSetParallelExtentParams,
+    lambda req: "Set the extent of a track" if req.extent is not None else "Make a track whole",
+)
+def _design_set_parallel_extent(
+    session: Session, project: ProjectState, req: wire.DesignSetParallelExtentParams
+) -> CommandOutcome:
+    """A derived track cut to a station extent of its reference, or made whole again (T-244): the track is
+    rebuilt and the tracks derived from it follow, in one command, so one undo restores both. Refused with its
+    keyed sentence, changing nothing, when it cannot be built."""
+    entry = derived_entry_of(project, req.design_id)
+    assert entry.derived is not None
+    if reference_of(project, entry) is None:
+        raise _refusal(f"'{entry.design.name}' has lost its reference: detach it to keep it as it is")
+    derived = replace(entry.derived, extent=extent_of(req.extent))
+    if derived == entry.derived:
+        reply = wire.DesignSetParallelExtentResult(
+            design_id=req.design_id, revision=project.revision, status=entry.status
+        )
+        return msgspec.to_builtins(reply) | {SPANS_KEY: ()}, frozenset()
+    return _respace_track(project, req.design_id, entry, derived, wire.DesignSetParallelExtentResult)
+
+
+def _respace_track(
+    project: ProjectState,
+    design_id: str,
+    entry: DesignEntry,
+    derived: DerivedTrack,
+    reply_type: type,
+) -> CommandOutcome:
+    """The derived track `entry` rebuilt with its new record `derived` and the tracks derived from it, in one
+    command (T-178). Its reply is of `reply_type`, which has the fields of `design.set_spacing_rule`'s."""
+    reference = reference_of(project, entry)
+    assert reference is not None
+    old = evaluation_of(project.evaluations, design_id, entry.design)
     ref_eval = evaluation_of(project.evaluations, reference.row.id, reference.design)
-    result = parallel.respace(old, ref_eval, rule, entry.derived.side)
+    result = parallel.respace(old, ref_eval, derived.rule, derived.side, extent=derived.extent)
     if isinstance(result, Infeasible):
         raise refusal_of(result)
     if result is None:
         _store_derived(project, entry, entry.design, derived, entry.status, old)
-        reply = wire.DesignSetSpacingRuleResult(
-            design_id=req.design_id, revision=project.revision, status=entry.status, warnings=warnings_of(old)
+        reply = reply_type(
+            design_id=design_id, revision=project.revision, status=entry.status, warnings=warnings_of(old)
         )
-        return msgspec.to_builtins(reply) | {SPANS_KEY: ()}, frozenset({(ENTITY, req.design_id)})
+        return msgspec.to_builtins(reply) | {SPANS_KEY: ()}, frozenset({(ENTITY, design_id)})
     status = status_after_edit(entry.status) or entry.status
     followers = regenerated(project, entry, result.evaluation)
     updates = [DerivedUpdate(entry, result, derived, status), *followers]
     keys = store_updates(project, updates)
-    reply = wire.DesignSetSpacingRuleResult(
-        design_id=req.design_id,
+    reply = reply_type(
+        design_id=design_id,
         revision=project.revision,
         status=status,
         warnings=warnings_of(result.evaluation),

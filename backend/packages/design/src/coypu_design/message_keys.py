@@ -32,4 +32,17 @@ MESSAGES: Final[dict[str, str]] = {
         "(their half lengths total {half:.1f} m across a {span:.1f} m gap); "
         "reduce a radius or move the VPIs {over:.1f} m apart"
     ),
+    "design.parallel.extent_order": (
+        "the extent from {station_from:.3f} m to {station_to:.3f} m must run forward and be at least 50 m "
+        "long"
+    ),
+    "design.parallel.extent_outside": (
+        "the {which} station {station:.3f} m of the extent lies outside the reference, which runs from "
+        "{start:.3f} m to {stop:.3f} m"
+    ),
+    "design.parallel.extent_not_on_straight": (
+        "the {which} station {station:.3f} m of the extent lies {reason}, not on a straight of the "
+        "reference: "
+        "the nearest straight runs from {start:.3f} m to {stop:.3f} m"
+    ),
 }
