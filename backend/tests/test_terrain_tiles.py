@@ -268,6 +268,15 @@ async def _collect(ws, count: int) -> dict[str, Envelope]:
     return replies
 
 
+async def _until(ws, wanted: set[str], replies: dict[str, Envelope]) -> dict[str, Envelope]:
+    """Reads frames into `replies` until every id in `wanted` has answered. A reply to another request in
+    flight is kept, so the order in which a busy server answers does not decide what the test reads."""
+    while not wanted <= replies.keys():
+        envelope, _tail, _size = await _recv(ws)
+        replies[envelope.id] = envelope
+    return replies
+
+
 @pytest.fixture
 async def server_url():
     srv = await serve(host="127.0.0.1", port=0, allow_no_token=True)
@@ -294,15 +303,24 @@ def _sheets(tmp_path: Path, seed: int = 7) -> list[str]:
     return [str(_write_las(tmp_path / f"S{i}.las", part)) for i, part in enumerate(parts)]
 
 
-async def _import(ws, request_id: str, paths: list[str], clip: dict | None = None, **extra):
+def _import_params(paths: list[str], clip: dict | None = None, **extra) -> dict[str, Any]:
     settings: dict[str, Any] = {"horizontal_crs": "EPSG:5514"}
     if clip is not None:
         settings["clip"] = clip
-    reply, _tail, _size = await _call(
-        ws, request_id, "import.run", {"paths": paths, "kind": "terrain", "settings": settings, **extra}
-    )
+    return {"paths": paths, "kind": "terrain", "settings": settings, **extra}
+
+
+async def _import(ws, request_id: str, paths: list[str], clip: dict | None = None, **extra):
+    reply, _tail, _size = await _call(ws, request_id, "import.run", _import_params(paths, clip, **extra))
     assert reply.type == "res", reply.error
     return reply.result
+
+
+async def _import_beside(ws, request_id: str, paths: list[str], replies: dict[str, Envelope]) -> None:
+    """Imports while another request is in flight: its reply may come first, so it is kept in `replies`."""
+    await _send(ws, request_id, "import.run", _import_params(paths))
+    await _until(ws, {request_id}, replies)
+    assert replies[request_id].type == "res", replies[request_id].error
 
 
 async def test_a_project_without_terrain_lists_nothing_and_has_no_tile(server_url):
@@ -676,8 +694,10 @@ async def test_a_listing_is_for_the_revision_it_was_ordered_after_and_a_supersed
         await _import(ws, "i1", older)
         await _send(ws, "first", "terrain.tiles", {"level": 0})
         await asyncio.sleep(0.2)  # the first build is in its worker thread
-        await _import(ws, "i2", newer)  # supersedes that revision; the thread cannot be stopped
-        first = (await _collect(ws, 1))["first"]
+        replies: dict[str, Envelope] = {}
+        # the import supersedes that revision; the thread cannot be stopped
+        await _import_beside(ws, "i2", newer, replies)
+        first = (await _until(ws, {"first"}, replies))["first"]
         assert first.type == "res", first.error
         # it was sent before the import: it lists the old state, under the old revision
         assert newer_tile not in {(t["ix"], t["iy"]) for t in first.result["tiles"]}
@@ -725,9 +745,10 @@ async def test_terrain_builds_never_overlap_even_when_a_newer_revision_is_asked_
         await _import(ws, "i1", older)
         await _send(ws, "first", "terrain.tiles", {"level": 0})
         await asyncio.sleep(0.2)  # the first build is in its worker thread
-        await _import(ws, "i2", newer)  # supersedes it, but the thread cannot be stopped
+        replies: dict[str, Envelope] = {}
+        await _import_beside(ws, "i2", newer, replies)  # supersedes it, but the thread cannot be stopped
         await _send(ws, "second", "terrain.tiles", {"level": 1})  # asks for the new revision at once
-        replies = await _collect(ws, 2)
+        await _until(ws, {"first", "second"}, replies)
         assert all(r.type == "res" for r in replies.values())
         assert replies["first"].result["revision"] != replies["second"].result["revision"]
     assert slow_build.peak == 1 and len(slow_build.calls) == 2
