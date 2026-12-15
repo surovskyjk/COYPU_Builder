@@ -249,3 +249,19 @@ func test_a_second_rekey_moves_the_chunks_still_waiting_again() -> void:
 ## Coroutine: the chunks a test removed are freed at the end of a frame.
 func _freed() -> void:
 	await get_tree().process_frame
+
+
+func after_test() -> void:
+	Origin.shift_to(0.0, 0.0, 0.0)
+
+
+## A corridor built after a shift places each chunk at its tile origin less the render origin: `_build_chunk_group` hands every chunk its
+## tile anchor, not zero (T-233).
+func test_chunks_built_after_a_shift_sit_at_their_tile_origin_less_the_render_origin() -> void:
+	Origin.shift_to(300.0, 0.0, 0.0)
+	var corridor := _corridor()
+	await corridor.build(_ID, _table())
+	assert_int(corridor.chunk_count()).is_equal(_CHUNKS)
+	for i in corridor.chunk_count():
+		var chunk := corridor.wrapper_at(i).get_child(0) as Node3D
+		assert_vector(chunk.position).is_equal_approx(Vector3(_CHUNK_M * i - 300.0, 0.0, 0.0), Vector3(1e-4, 1e-4, 1e-4))

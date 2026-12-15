@@ -11,7 +11,8 @@ static func _entry(origin: Vector3, digest: String = "d", edge: float = 512.0) -
 
 static func _job(key: Vector3i, revision: int, digest: String) -> Dictionary:
 	return {
-		"key": key, "revision": revision, "digest": digest, "origin": Vector3.ZERO,
+		"key": key, "revision": revision, "digest": digest,
+		"anchor": PackedFloat64Array([0.0, 0.0, 0.0]),
 		"objects": [], "surfaces": [], "built": [],
 	}  # fmt: skip
 
@@ -506,9 +507,9 @@ func test_a_terrain_or_imagery_source_is_not_a_context_entry_and_an_unattached_o
 func test_the_attached_source_ids_are_those_of_the_attached_tiles_each_once() -> void:
 	var field := _field_at_camera(4)
 	var one: ContextTile = auto_free(ContextTile.new())
-	one.setup("buildings", 0, 0, 1, Vector3.ZERO, [{"source_id": "a"}, {"source_id": "b"}])
+	one.setup("buildings", 0, 0, 1, PackedFloat64Array([0.0, 0.0, 0.0]), [{"source_id": "a"}, {"source_id": "b"}])
 	var two: ContextTile = auto_free(ContextTile.new())
-	two.setup("water", 1, 0, 1, Vector3.ZERO, [{"source_id": "b"}, {"source_id": "w"}])
+	two.setup("water", 1, 0, 1, PackedFloat64Array([0.0, 0.0, 0.0]), [{"source_id": "b"}, {"source_id": "w"}])
 	field._tiles[ContextField.key_of("buildings", 0, 0)] = one
 	field._tiles[ContextField.key_of("water", 1, 0)] = two
 	assert_array(field.attached_source_ids()).is_equal(["a", "b", "w"])
@@ -553,7 +554,7 @@ static func _named_source(id: String, name: String) -> Dictionary:
 func test_a_source_renamed_while_its_tiles_are_attached_is_credited_under_its_new_name() -> void:
 	var field: ContextField = auto_free(ContextField.new())
 	var tile: ContextTile = auto_free(ContextTile.new())
-	tile.setup("buildings", 0, 0, 1, Vector3.ZERO, [{"source_id": "src-a"}])
+	tile.setup("buildings", 0, 0, 1, PackedFloat64Array([0.0, 0.0, 0.0]), [{"source_id": "src-a"}])
 	field._tiles[ContextField.key_of("buildings", 0, 0)] = tile
 	# The field is not in the tree, so its _ready does not connect it: the test connects the handler and emits the bus signal.
 	EventBus.source_list_changed.connect(field._on_source_list_changed)

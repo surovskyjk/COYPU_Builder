@@ -18,6 +18,7 @@ func before_test() -> void:
 
 
 func after_test() -> void:
+	Origin.shift_to(0.0, 0.0, 0.0)
 	for code: String in CODES:
 		Session.layers().undefine(CorridorSurfaces.layer_of(code))
 	Session.layers().undefine(CorridorSurfaces.LAYER_ID)
@@ -204,3 +205,27 @@ func test_a_rebuild_with_new_keys_fetches_only_the_named_chunks_and_keeps_the_ot
 	unknown["chunk_keys"] = [0, 7, 9, 3]
 	assert_bool(await surfaces.show_build(DESIGN, unknown)).is_true()
 	assert_int(_calls.size()).append_failure_message("key 9 is neither held nor named").is_equal(2 * 4)
+
+
+## The reply of a chunk with no triangle: its info and its tile origin, and no blobs.
+func _empty_request(method: String, params: Dictionary) -> IpcEnvelope:
+	_calls.append([method, params.duplicate()])
+	var index := int(params["chunk_index"])
+	var reply := ChecksFakes.envelope("res", {})
+	reply.result = {"design_id": params["design_id"], "code": params["code"], "revision": 3, "stale": false, "chunk_count": 4,
+		"chunks": [{"chunk_index": index, "station_start": 250.0 * index, "station_end": 250.0 * (index + 1),
+			"tile_origin": [10250.0, 0.0, -1024.0], "vertex_count": 0, "index_count": 0}]}
+	return reply
+
+
+## An empty chunk (T-188: a leg wholly inside its excluded range) keeps its index, and it is placed through `Origin` at its tile origin less
+## the render origin, as a chunk with triangles is (T-233).
+func test_an_empty_chunk_sits_at_its_tile_origin_less_the_render_origin() -> void:
+	Origin.shift_to(10000.0, 0.0, -1000.0)
+	var surfaces := _surfaces()
+	surfaces.set_request(Callable(self, "_empty_request"))
+	assert_bool(await surfaces.show_build(DESIGN, _build(null))).is_true()
+	var chunk := surfaces.chunk("top", 0)
+	assert_object(chunk).is_not_null()
+	assert_vector(chunk.position).is_equal_approx(Vector3(250.0, 0.0, -24.0), Vector3(1e-4, 1e-4, 1e-4))
+	assert_bool(Origin.is_placed(chunk)).is_true()

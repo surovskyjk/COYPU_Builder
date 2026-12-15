@@ -5,6 +5,7 @@ extends GdUnitTestSuite
 
 const MAST := "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
 const TREE := "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+const TILE_M := 512.0
 
 var _calls: Array = []
 var _objects: Array = []
@@ -37,29 +38,39 @@ func _row(x: float, y: float, z: float, turn: float = 0.3) -> Array:
 	return [c, 0.0, s, x, 0.0, 1.0, 0.0, y, -s, 0.0, c, z]
 
 
-## The state the fake backend answers: objects, each with its rows by mesh key.
+## The state the fake backend answers: objects, each with its rows by mesh key. As the backend does (T-233), a group holds one mesh key
+## in one 512 m tile, its rows are relative to the tile's origin (`[tx * 512, 0, tz * 512]`, Godot axes), and the group says both.
 func _set_state(objects: Dictionary) -> void:
 	_objects.clear()
 	_groups.clear()
 	_rows = PackedFloat32Array()
-	var by_key := {}
+	var by_group := {}
 	for object_id: String in objects:
 		var object: Dictionary = objects[object_id]
 		_objects.append({"id": object_id, "ref": object["ref"], "placement": object.get("placement", {"kind": "world", "e": 0.0, "n": 0.0, "h": 0.0}),
 			"flags": object.get("flags", []), "parameters": {}, "name": object_id})
 		for pair: Array in object["rows"]:
-			if not by_key.has(pair[0]):
-				by_key[pair[0]] = []
-			by_key[pair[0]].append([object_id, pair[1]])
-	var keys := by_key.keys()
+			var row: Array = pair[1]
+			var tile := Vector2i(floori(row[3] / TILE_M), floori(row[11] / TILE_M))
+			var group_key := "%s|%d|%d" % [pair[0], tile.x, tile.y]
+			if not by_group.has(group_key):
+				by_group[group_key] = {"mesh_key": pair[0], "tile": tile, "pairs": []}
+			(by_group[group_key]["pairs"] as Array).append([object_id, row])
+	var keys := by_group.keys()
 	keys.sort()
-	for key: String in keys:
+	for group_key: String in keys:
+		var group: Dictionary = by_group[group_key]
+		var tile: Vector2i = group["tile"]
+		var origin := [tile.x * TILE_M, 0.0, tile.y * TILE_M]
 		var first := _rows.size() / 12
 		var ids: Array = []
-		for pair: Array in by_key[key]:
+		for pair: Array in group["pairs"]:
 			ids.append(pair[0])
-			_rows.append_array(pair[1])
-		_groups.append({"mesh_key": key, "first": first, "count": ids.size(), "object_ids": ids})
+			var relative: Array = (pair[1] as Array).duplicate()
+			relative[3] = float(relative[3]) - origin[0]
+			relative[11] = float(relative[11]) - origin[2]
+			_rows.append_array(PackedFloat32Array(relative))
+		_groups.append({"mesh_key": group["mesh_key"], "tile": [tile.x, tile.y], "origin": origin, "first": first, "count": ids.size(), "object_ids": ids})
 
 
 func _fake(method: String, params: Dictionary) -> IpcEnvelope:
@@ -284,3 +295,41 @@ func _objects_layer_defined() -> bool:
 		if layer_id == LibraryEditor.LAYER_ID or layer_id.begins_with(ObjectLayer.KIND_LAYER_PREFIX):
 			return true
 	return false
+
+
+func after_test() -> void:
+	Origin.shift_to(0.0, 0.0, 0.0)
+
+
+## One `object.instances` reply of the mast's pole: its group is at `origin`, its row is relative to it.
+func _instances(origin: Array) -> IpcEnvelope:
+	return _reply({"revision": 1, "groups": [{"mesh_key": "steel_pole", "tile": [0, 0], "origin": origin, "first": 0, "count": 1,
+		"object_ids": ["mast-1"]}]}, {"transforms": PackedFloat32Array(_row(10.0, 1.0, -5.0))})
+
+
+## A group's node sits at its origin less the render origin, so a layer built after a shift places every group where its rows go (T-233).
+func test_a_group_node_sits_at_its_origin_less_the_render_origin() -> void:
+	Origin.shift_to(512.0, 0.0, -512.0)
+	_set_state(_two_masts_and_trees())
+	var layer := _layer()
+	await layer.refresh()
+	assert_int(layer.group_count()).is_greater(0)
+	for group: Dictionary in layer.groups():
+		var origin: PackedFloat64Array = group["origin"]
+		var node: Node3D = group["node"]
+		assert_vector(node.position).is_equal_approx(Origin.local_of(origin), Vector3(1e-4, 1e-4, 1e-4))
+
+
+## A group is moved when a reply gives it another origin, even with the same rows: the layer compares the origin as well as the rows.
+func test_a_group_whose_origin_changes_is_moved_even_when_its_rows_do_not() -> void:
+	var listed := {"objects": [{"id": "mast-1", "ref": MAST, "placement": {"kind": "world", "e": 0.0, "n": 0.0, "h": 0.0},
+		"flags": [], "parameters": {}, "name": "mast-1"}], "generators": []}
+	var layer := _layer()
+	layer.apply(listed, _instances([0.0, 0.0, 0.0]))
+	assert_int(layer.groups().size()).is_equal(1)
+	var node: Node3D = layer.groups()[0]["node"]
+	assert_vector(node.position).is_equal(Vector3.ZERO)
+	layer.apply(listed, _instances([16.0, 0.0, -8.0]))
+	assert_int(layer.groups().size()).is_equal(1)
+	assert_object(layer.groups()[0]["node"]).is_same(node)
+	assert_vector(node.position).is_equal_approx(Vector3(16.0, 0.0, -8.0), Vector3(1e-4, 1e-4, 1e-4))

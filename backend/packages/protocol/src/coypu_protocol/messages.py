@@ -2752,12 +2752,16 @@ class ObjectInstancesParams(msgspec.Struct, frozen=True):
 
 
 class InstanceGroupDTO(msgspec.Struct, frozen=True):
-    """The instances of one mesh: rows `first` to `first + count - 1` of `transforms`, one per object."""
+    """The instances of one mesh in one 512 m tile: rows `first` to `first + count - 1` of `transforms`,
+    one per object. The rows are relative to `origin` (T-233, ADR 0026 §3), not to the project base point."""
 
     mesh_key: str
     first: int
     count: int
     object_ids: tuple[str, ...] = ()
+    tile: tuple[int, int] = (0, 0)  # the 512 m context tile (`context.tile_of`) of the group's objects
+    # Godot axes relative to the project base point: the tile's south-west corner (`context.tile_origin`)
+    origin: tuple[float, float, float] = (0.0, 0.0, 0.0)
 
 
 class ObjectInstancesResult(msgspec.Struct, frozen=True):
@@ -3783,9 +3787,11 @@ _PLACEMENT_METHODS: tuple[MethodSpec, ...] = (
     MethodSpec(
         name="object.instances",
         summary=(
-            "The objects to draw, grouped by mesh key for a MultiMesh: one transform per object and mesh, "
-            "from the item's frame to Godot axes relative to the project base point. `tile` keeps the "
-            "objects whose origin is in one 512 m context tile. Read-only."
+            "The objects to draw, grouped by mesh key and 512 m context tile for a MultiMesh: one transform "
+            "per object and mesh, from the item's frame to Godot axes. Each group's rows are relative to its "
+            "`origin` (the tile's south-west corner, relative to the project base point), so a group's "
+            "translation stays within one tile. `tile` keeps the objects whose origin is in one 512 m "
+            "context tile. Read-only."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=False,
@@ -3797,7 +3803,7 @@ _PLACEMENT_METHODS: tuple[MethodSpec, ...] = (
                 "<f4",
                 "(n, 12)",
                 "One row per instance, by group: the 3 x 4 transform [R | t], row by row, that maps a point "
-                "of the mesh to Godot axes relative to the project base point.",
+                "of the mesh to Godot axes relative to the group's `origin` (not to the project base point).",
             ),
         ),
         errors=_READ_ERRORS,

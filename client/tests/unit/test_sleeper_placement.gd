@@ -60,12 +60,16 @@ func _build_synthetic_table() -> AlignmentTable:
 	return AlignmentTable.from_envelope(envelope)
 
 
-func _expected_transform(station: float, tile_origin: Vector3) -> Transform3D:
+func _expected_transform(station: float, anchor: PackedFloat64Array) -> Transform3D:
 	var sample := _table.sample(station)
 	var basis := Basis(sample.rotation)
 	var drop := SleeperField.sleeper_drop_m()
-	var local_position := (sample.position - tile_origin) - basis.y * drop
+	var local_position := (sample.position - _vector_of(anchor)) - basis.y * drop
 	return Transform3D(basis, local_position)
+
+
+func _vector_of(anchor: PackedFloat64Array) -> Vector3:
+	return Vector3(anchor[0], anchor[1], anchor[2])
 
 
 func _assert_transform_matches(actual: Transform3D, expected: Transform3D, context: String) -> void:
@@ -87,12 +91,14 @@ func _assert_transform_matches(actual: Transform3D, expected: Transform3D, conte
 ## [method SleeperField.transform_for_station] gives it, bit for bit: over the flat, canted and climbing rows, clamped before the
 ## first row and past the last, and on an uneven table whose rows the sleepers meet exactly.
 func test_bulk_transforms_equal_transform_for_station_bit_for_bit() -> void:
-	var tile_origin := Vector3(3.0, -1.0, -40.0)
+	var tile_origin := PackedFloat64Array([3.0, -1.0, -40.0])
 	_assert_bulk_matches(_table, -1.3, 0.6, 180, tile_origin)
-	_assert_bulk_matches(_uneven_table(), 0.0, 0.5, 40, Vector3(0.7, 0.2, -3.1))
+	_assert_bulk_matches(_uneven_table(), 0.0, 0.5, 40, PackedFloat64Array([0.7, 0.2, -3.1]))
 
 
-func _assert_bulk_matches(table: AlignmentTable, from_station: float, spacing_m: float, count: int, tile_origin: Vector3) -> void:
+func _assert_bulk_matches(
+	table: AlignmentTable, from_station: float, spacing_m: float, count: int, tile_origin: PackedFloat64Array
+) -> void:
 	var placed := SleeperField.transforms(table, from_station, spacing_m, count, tile_origin)
 	assert_int(placed.size()).is_equal(count)
 	for i in placed.size():
@@ -126,13 +132,13 @@ func test_populate_creates_one_instance_per_spacing_step_across_the_span() -> vo
 
 func test_populate_sets_the_field_node_position_to_the_tile_origin() -> void:
 	var field: SleeperField = auto_free(SleeperField.new())
-	var tile_origin := Vector3(120.0, 0.0, -300.0)
+	var tile_origin := PackedFloat64Array([120.0, 0.0, -300.0])
 	field.populate(_table, 0.0, 40.0, 20.0, tile_origin)
-	assert_vector(field.position).is_equal_approx(tile_origin, Vector3(1e-6, 1e-6, 1e-6))
+	assert_vector(field.position).is_equal_approx(_vector_of(tile_origin), Vector3(1e-6, 1e-6, 1e-6))
 
 
 func test_transform_for_station_matches_alignment_table_sample_on_a_flat_span() -> void:
-	var tile_origin := Vector3(0.0, 0.0, -20.0)
+	var tile_origin := PackedFloat64Array([0.0, 0.0, -20.0])
 	for station in [0.0, 20.0, 40.0]:
 		var actual := SleeperField.transform_for_station(_table, station, tile_origin)
 		var expected := _expected_transform(station, tile_origin)
@@ -140,13 +146,13 @@ func test_transform_for_station_matches_alignment_table_sample_on_a_flat_span() 
 
 
 func test_sleeper_sits_below_the_track_plane_by_the_documented_rail_foot_depth() -> void:
-	var tile_origin := Vector3.ZERO
+	var tile_origin := PackedFloat64Array([0.0, 0.0, 0.0])
 	var xform := SleeperField.transform_for_station(_table, 0.0, tile_origin)
 
 	var sample := _table.sample(0.0)
 	var basis := Basis(sample.rotation)
 	var drop := SleeperField.sleeper_drop_m()
-	var delta := xform.origin - (sample.position - tile_origin)
+	var delta := xform.origin - (sample.position - _vector_of(tile_origin))
 
 	assert_float(delta.dot(basis.x)).append_failure_message("lateral drift").is_equal_approx(0.0, _POS_TOL)
 	assert_float(delta.dot(basis.z)).append_failure_message("longitudinal drift").is_equal_approx(0.0, _POS_TOL)
@@ -156,7 +162,7 @@ func test_sleeper_sits_below_the_track_plane_by_the_documented_rail_foot_depth()
 ## task_121 acceptance criterion 4: sleepers roll with cant. A canted sleeper's "up" axis tilts away from
 ## world-up by exactly the roll angle, taken straight from AlignmentTable.sample()'s rotation.
 func test_sleeper_rolls_with_cant_on_the_canted_span() -> void:
-	var xform := SleeperField.transform_for_station(_table, 50.0, Vector3.ZERO)
+	var xform := SleeperField.transform_for_station(_table, 50.0, PackedFloat64Array([0.0, 0.0, 0.0]))
 
 	var tilt := xform.basis.y.angle_to(Vector3.UP)
 	assert_float(tilt).append_failure_message(
@@ -167,7 +173,7 @@ func test_sleeper_rolls_with_cant_on_the_canted_span() -> void:
 
 ## task_121 acceptance criterion 4: sleepers pitch with gradient.
 func test_sleeper_pitches_with_gradient_on_the_climbing_span() -> void:
-	var xform := SleeperField.transform_for_station(_table, 100.0, Vector3.ZERO)
+	var xform := SleeperField.transform_for_station(_table, 100.0, PackedFloat64Array([0.0, 0.0, 0.0]))
 
 	var tangent := -xform.basis.z
 	assert_float(tangent.y).append_failure_message(
@@ -180,7 +186,7 @@ func test_sleeper_pitches_with_gradient_on_the_climbing_span() -> void:
 ## a correct instance origin is just the small downward drop to the rail foot; a regression that skips
 ## the subtraction (or applies it twice) would show up here as an origin off by ~50 m instead of ~0.25 m.
 func test_transform_is_tile_local_not_world_absolute() -> void:
-	var tile_origin := Vector3(0.0, 0.0, -50.0)
+	var tile_origin := PackedFloat64Array([0.0, 0.0, -50.0])
 	var xform := SleeperField.transform_for_station(_table, 50.0, tile_origin)
 
 	var drop := SleeperField.sleeper_drop_m()
@@ -193,7 +199,7 @@ func test_transform_is_tile_local_not_world_absolute() -> void:
 ## T-161 G1: the ballast top is drawn at -RAIL_FOOT_DEPTH_M (backend `profiles.py`), so a sleeper top at that height z-fights with it. The
 ## sleeper top sits SLEEPER_TOP_ABOVE_BALLAST_M above the ballast top, and the rail foot (at -RAIL_FOOT_DEPTH_M) lies inside the sleeper.
 func test_sleeper_top_sits_the_documented_distance_above_the_ballast_top_with_the_rail_foot_inside() -> void:
-	var xform := SleeperField.transform_for_station(_table, 0.0, Vector3.ZERO)
+	var xform := SleeperField.transform_for_station(_table, 0.0, PackedFloat64Array([0.0, 0.0, 0.0]))
 	var sample := _table.sample(0.0)
 	var basis := Basis(sample.rotation)
 

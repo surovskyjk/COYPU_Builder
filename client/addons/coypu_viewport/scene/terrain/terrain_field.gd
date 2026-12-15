@@ -231,7 +231,7 @@ func _process(_delta: float) -> void:
 	_poll_jobs()
 	_attach_ready()
 	if _camera != null and is_instance_valid(_camera):
-		var selected := TerrainLod.select_tiles(_camera.global_position, _lists, TerrainLod.DEFAULT_SPLIT_FACTOR)
+		var selected := TerrainLod.select_tiles(Origin.render_to_base_vector(_camera.global_position), _lists, TerrainLod.DEFAULT_SPLIT_FACTOR)
 		if selected != _selected:
 			_selected = selected
 			_visibility_dirty = true
@@ -593,7 +593,7 @@ func _start_job(key: Vector3i, envelope: IpcEnvelope, revision: int) -> void:
 		"kind": "terrain",
 		"key": key,
 		"revision": revision,
-		"origin": _vector3_of(envelope.result.get("tile_origin", [0.0, 0.0, 0.0])),
+		"anchor": Origin.anchor_of(envelope.result.get("tile_origin", [0.0, 0.0, 0.0])),
 		"edge_m": edge,
 		"heights": heights,
 		"skirt_m": TerrainTile.skirt_for(edge),
@@ -682,7 +682,7 @@ func _attach_ready() -> void:
 func _install(job: Dictionary) -> void:
 	var key: Vector3i = job["key"]
 	var fresh := TerrainTile.new()
-	fresh.setup(key, job["origin"], job["edge_m"], job["revision"], job["heights"])
+	fresh.setup(key, job["anchor"], job["edge_m"], job["revision"], job["heights"])
 	fresh.set_sources(job["source_ids"], job["source_index"], job["used_sources"])
 	fresh.set_arrays(job["arrays"])
 	fresh.set_casts_shadow(_casts_shadow)

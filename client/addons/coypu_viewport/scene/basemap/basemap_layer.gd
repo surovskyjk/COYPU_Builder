@@ -41,7 +41,7 @@ var _layer_names: PackedStringArray = PackedStringArray()
 var _hidden_names: PackedStringArray = PackedStringArray()  # the layers the user hides, by name
 var _hidden: Dictionary = {}          # layer index -> true, for the layers the user hides, resolved from the names
 var _tiles: Array[Dictionary] = []    # per tile: node, tile (its decoded arrays), lines, points, labels (Array of Label3D)
-var _labels: Array[Dictionary] = []   # per text, across the tiles: label (Label3D), anchor (Vector3), layer (int)
+var _labels: Array[Dictionary] = []   # per text, across the tiles: label (Label3D), node (its tile), local (Vector3), layer (int)
 ## The rectangles, in the 3D view's pixels, that a panel covers: a label whose anchor projects inside one is hidden.
 var _screen_exclusions: Array[Rect2] = []
 
@@ -105,6 +105,7 @@ static func page_tiles(result: Dictionary, blobs: Dictionary) -> Array[Dictionar
 		var origin: Array = info["origin"]
 		out.append({
 			"origin": Vector3(float(origin[0]), float(origin[1]), float(origin[2])),
+			"anchor": Origin.anchor_of(origin),
 			"line_xyz": lines,
 			"line_colour": line_colour,
 			"segments": local_segments,
@@ -261,7 +262,7 @@ func update_labels(camera: Vector3, projector: Camera3D = null) -> int:
 		(entry["label"] as Label3D).visible = false
 		if not _hidden.has(entry["layer"]):
 			eligible.append(index)
-			anchors.append(entry["anchor"])
+			anchors.append(_label_anchor(entry))
 	var shown := 0
 	for chosen: int in nearest_labels(anchors, camera, LABEL_LIMIT, LABEL_RADIUS_M):
 		var entry: Dictionary = _labels[eligible[chosen]]
@@ -273,6 +274,16 @@ func update_labels(camera: Vector3, projector: Camera3D = null) -> int:
 			_size_outline(label, projector, to_global(anchors[chosen]))
 		shown += 1
 	return shown
+
+
+## A label's anchor in the layer's space, now: its tile's position (which moves when the render origin shifts, T-233) plus the offset
+## the tile gave it. Kept tile-local so that a shift cannot leave a stale world anchor behind.
+func label_anchor(index: int) -> Vector3:
+	return _label_anchor(_labels[index])
+
+
+func _label_anchor(entry: Dictionary) -> Vector3:
+	return (entry["node"] as Node3D).position + (entry["local"] as Vector3)
 
 
 ## Sizes a label's outline so that its halo is [constant LABEL_HALO_PX] wide on the screen at the label's distance.
@@ -311,8 +322,8 @@ static func outline_colour(fill: Color) -> Color:
 
 func _make_tile(tile: Dictionary) -> Dictionary:
 	var node := Node3D.new()
-	node.position = tile["origin"]
 	add_child(node)
+	Origin.place(node, tile["anchor"])
 	var lines := MeshInstance3D.new()
 	lines.material_override = _line_material()
 	node.add_child(lines)
@@ -341,7 +352,7 @@ func _make_tile(tile: Dictionary) -> Dictionary:
 		label.visible = false
 		node.add_child(label)
 		labels.append(label)
-		_labels.append({"label": label, "anchor": node.position + anchor, "layer": int(tile["text_layer"][index])})
+		_labels.append({"label": label, "node": node, "local": anchor, "layer": int(tile["text_layer"][index])})
 	return {"node": node, "tile": tile, "lines": lines, "points": points, "labels": labels}
 
 

@@ -67,6 +67,9 @@ const OBJECT_FRAME_M := 30.0
 
 var _profile_idealised := false
 var _world: Node
+## The node the placed layers sit under (T-233, ADR 0026 §3): one Node3D under the SubViewport, with an identity transform. Every layer
+## [Origin] places is its child; the layers it holds are added to it, not to the SubViewport.
+var _world_node: Node3D
 
 var _corridor: TrackCorridor
 var _corridor_alignment_id := ""
@@ -231,6 +234,10 @@ func _ready() -> void:
 	_shell.use_settings(UserSettings.shared_memory() if not capture_scenario.is_empty() else UserSettings.for_user())
 	EventBus.layers_changed.connect(_on_layers_opacity_changed)
 	_world = _shell.world_root()
+	_world_node = Node3D.new()
+	_world_node.name = "World"
+	_world.add_child(_world_node)
+	Origin.bind_world(_world_node)
 	wire_view(_world as SubViewport, _shell)
 	_view_capture = ViewCapture.new()
 	add_child(_view_capture)
@@ -244,24 +251,24 @@ func _ready() -> void:
 	_shell.run_chosen.connect(_on_run_chosen)
 
 	_corridor = TrackCorridor.new()
-	_world.add_child(_corridor)
+	_world_node.add_child(_corridor)
 	_drawn_tracks = ParallelTracks.new()
-	_world.add_child(_drawn_tracks)
+	_world_node.add_child(_drawn_tracks)
 	_drawn_tracks.set_request(Callable(Backend, "request"))
 	Session.layers().define(TrackCorridor.LAYER_ID, "Track")
 
 	_camera_manager = CameraManager.new()
-	_world.add_child(_camera_manager)
+	_world_node.add_child(_camera_manager)
 	_shell.bind_camera_manager(_camera_manager)
 	_drawn_tracks.set_camera_source(Callable(_camera_manager, "active_camera"))
 
 	_terrain = TerrainField.new()
-	_world.add_child(_terrain)
+	_world_node.add_child(_terrain)
 	define_terrain_layer(_shell.settings())
 	_terrain.set_camera(_camera_manager.active_camera())
 	_shell.bind_terrain_field(_terrain)
 	_context = ContextField.new()
-	_world.add_child(_context)
+	_world_node.add_child(_context)
 	_context.set_camera(_camera_manager.active_camera())
 	_shell.bind_context_field(_context)
 	Session.layers().define(BASEMAP_LAYER_ID, tr("Base map"))
@@ -316,6 +323,11 @@ func _ready() -> void:
 
 func camera_manager() -> CameraManager:
 	return _camera_manager
+
+
+## The node the placed layers sit under (T-233): an identity transform, child of the 3D viewport.
+func world_node() -> Node3D:
+	return _world_node
 
 
 ## Null until a run is wired (a bare LandXML import has none).
@@ -498,7 +510,7 @@ func wire_plan_and_profile() -> void:
 	_plan_view.name = "PlanView"
 	_camera_manager.install_rig(CameraManager.Mode.PLAN, _plan_view)
 	_plan_annotations = PlanAnnotations.new()
-	_world.add_child(_plan_annotations)
+	_world_node.add_child(_plan_annotations)
 	_plan_annotations.setup(
 		Callable(_camera_manager, "active_camera"),
 		func() -> bool: return _camera_manager.mode() == CameraManager.Mode.PLAN,
@@ -524,7 +536,7 @@ func wire_plan_and_profile() -> void:
 func wire_checks() -> void:
 	var checks := _shell.checks()
 	_issue_overlay = IssueOverlay.new()
-	_world.add_child(_issue_overlay)
+	_world_node.add_child(_issue_overlay)
 	_limit_bands = LimitBands.new()
 	add_child(_limit_bands)
 	var profile := _shell.profile_panel()
@@ -770,7 +782,7 @@ func _on_basemaps_changed() -> void:
 			(_basemaps[source_id] as BaseMapLayer).set_hidden_layers(hidden)
 			continue
 		var layer := BaseMapLayer.new()
-		_world.add_child(layer)
+		_world_node.add_child(layer)
 		_basemaps[source_id] = layer
 		layer.set_hidden_layers(hidden)
 		layer.load_source(Session, source_id)
@@ -1093,11 +1105,11 @@ func _bind_run(table: AlignmentTable, run: RunTable, trainset_dto: Dictionary) -
 	if _trainset_node != null:
 		_trainset_node.queue_free()
 	_trainset_node = TrainsetNode.build(trainset_dto)
-	_world.add_child(_trainset_node)
+	_world_node.add_child(_trainset_node)
 
 	if _playback == null:
 		_playback = PlaybackController.new()
-		_world.add_child(_playback)
+		_world_node.add_child(_playback)
 	var timeline := TimelineState.new()
 	if _timeline != null:
 		timeline.set_rate(_timeline.rate())

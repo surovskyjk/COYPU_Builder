@@ -180,7 +180,7 @@ func test_the_field_reports_an_uncompressed_drape_once() -> void:
 	var key := Vector3i(0, 0, 0)
 	var tile := TerrainTile.new()
 	auto_free(tile)
-	tile.setup(key, Vector3.ZERO, 512.0, 1, _flat_heights())
+	tile.setup(key, PackedFloat64Array([0.0, 0.0, 0.0]), 512.0, 1, _flat_heights())
 	field._tiles[key] = tile
 	for compressed in [true, false, false]:
 		var job := {"kind": "imagery", "key": key, "revision": 1, "terrain_revision": 1, "source_ids": PackedStringArray(),
@@ -206,7 +206,7 @@ func test_compressed_drapes_are_never_reported() -> void:
 	var key := Vector3i(0, 0, 0)
 	var tile := TerrainTile.new()
 	auto_free(tile)
-	tile.setup(key, Vector3.ZERO, 512.0, 1, _flat_heights())
+	tile.setup(key, PackedFloat64Array([0.0, 0.0, 0.0]), 512.0, 1, _flat_heights())
 	field._tiles[key] = tile
 	for pass_index in 3:
 		var job := {"kind": "imagery", "key": key, "revision": 1, "terrain_revision": 1, "source_ids": PackedStringArray(),

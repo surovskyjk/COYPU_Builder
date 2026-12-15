@@ -1,6 +1,6 @@
 class_name TerrainTile
 extends Node3D
-## One terrain display tile (T-135): a node placed at its backend `tile_origin` (ADR 0004) with one
+## One terrain display tile (T-135): a node placed through [Origin] at its backend `tile_origin` (ADR 0004, ADR 0026 §3) with one
 ## `MeshInstance3D` whose vertices are tile-local (see [HeightfieldMesh]). The node keeps the heights and the
 ## source map it was built from, so the integration test can compare them with `terrain.tile` without reading the
 ## renderer.
@@ -31,6 +31,7 @@ var imagery_revision := -1
 var imagery_source_ids := PackedStringArray()
 
 var _terrain_sources := PackedStringArray()
+var _anchor := PackedFloat64Array([0.0, 0.0, 0.0])
 var _material: TerrainMaterial
 var _imagery_shown := true
 ## Whether the tile casts a shadow (T-144 B review item 3): off in X-ray, so the terrain's full-coverage shadow does not darken the buried rail.
@@ -57,14 +58,16 @@ static func neutral_material() -> ShaderMaterial:
 	return _neutral
 
 
-func setup(key: Vector3i, tile_origin: Vector3, edge: float, rev: int, samples: PackedFloat32Array) -> void:
+## Sets the tile's identity and heights, and places it at `anchor`, its float64 `tile_origin` in Godot axes relative to the base point (T-233).
+func setup(key: Vector3i, anchor: PackedFloat64Array, edge: float, rev: int, samples: PackedFloat32Array) -> void:
 	level = key.x
 	ix = key.y
 	iy = key.z
 	edge_m = edge
 	revision = rev
 	heights = samples
-	position = tile_origin
+	_anchor = anchor.duplicate()
+	Origin.place(self, anchor)
 
 
 ## The source map of the terrain tile: `source_ids`, the per-sample `source_index`, and `used`, the distinct indices
@@ -90,7 +93,7 @@ func key() -> Vector3i:
 
 
 func tile_origin() -> Vector3:
-	return position
+	return Vector3(_anchor[0], _anchor[1], _anchor[2])
 
 
 ## Main thread only. `arrays` is the [method HeightfieldMesh.build] result; an empty one leaves the tile

@@ -299,8 +299,7 @@ func _add_built(into: Dictionary, code: String, info: Dictionary, envelope: IpcE
 		# A chunk with no triangle (a structure's range, a code that is absent there) is kept as an empty node, so its index is held.
 		var empty := TrackChunk.new()
 		empty.name = "Chunk%d_%s" % [index, code]
-		var origin: Array = info.get("tile_origin", [0.0, 0.0, 0.0])
-		empty.position = Vector3(origin[0], origin[1], origin[2])
+		Origin.place(empty, Origin.anchor_of(info.get("tile_origin", [0.0, 0.0, 0.0])))
 		var holder := MeshInstance3D.new()
 		holder.name = "Mesh"
 		empty.add_child(holder)

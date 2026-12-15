@@ -18,7 +18,7 @@ from coypu_kernel.lrs import frames
 from coypu_protocol.messages import ErrorCode
 from coypu_server import placement_scene
 from fixtures.synthetic.junctions import place
-from fixtures.synthetic.placement import bend_session, call, ok, refused, rows_of
+from fixtures.synthetic.placement import bend_session, call, instance_rows, ok, refused, rows_of
 from fixtures.synthetic.systems import activate, design, new_project, objects, rule_params
 from test_network_derived import TURNOUT
 
@@ -46,6 +46,12 @@ def _scatter() -> dict:
         [e0 + 100.0, n0 - 180.0],
     ]
     return {"kind": "scatter", "polygon": square, "density_per_ha": 40.0, "min_distance_m": 4.0, "seed": 7}
+
+
+def _assert_same_transforms(row: np.ndarray, other: np.ndarray) -> None:
+    """The rotations are the same bits; a translation agrees to 0.5 mm, two float32 half-ULPs at 4 km."""
+    assert np.array_equal(row[:, :3], other[:, :3])
+    assert np.allclose(row[:, 3], other[:, 3], rtol=0.0, atol=5e-4)
 
 
 def _by_slot(
@@ -76,13 +82,13 @@ async def _preview_then_create(session, kind: str, ref: str, spec: dict) -> None
             for group in instances["groups"]
         ],
         slot_of,
-        rows_of(instance_blobs),
+        instance_rows(instances, instance_blobs),
     )
     shown = _by_slot(preview["groups"], {slot: slot for slot in preview["slots"]}, rows_of(preview_blobs))
     assert len(shown) == len(drawn) > 0
     assert shown.keys() == drawn.keys()
     for key, row in shown.items():
-        assert np.array_equal(row, drawn[key]), key
+        _assert_same_transforms(row, drawn[key])
 
 
 async def test_an_array_preview_is_exactly_what_the_create_makes():
@@ -249,8 +255,8 @@ async def test_the_preview_turns_and_holds_a_track_placement():
     placed = await ok(session, "object.place", {"ref": "catenary_mast_h", "placement": held["placement"]})
     instances, blobs = await call(session, "object.instances", {})
     group = next(g for g in instances["groups"] if placed["object_id"] in g["object_ids"])
-    row = rows_of(blobs)[group["first"] + group["object_ids"].index(placed["object_id"])]
-    assert np.array_equal(row, rows_of(held_blobs)[0])
+    row = instance_rows(instances, blobs)[group["first"] + group["object_ids"].index(placed["object_id"])]
+    _assert_same_transforms(row, rows_of(held_blobs)[0])
     assert not np.array_equal(row, rows_of(plain_blobs)[0])
 
 

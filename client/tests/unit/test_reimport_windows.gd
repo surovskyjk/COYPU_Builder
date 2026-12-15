@@ -627,7 +627,7 @@ static func _tinted_job(key: Vector3i, ids: Array) -> Dictionary:
 		"aabb": AABB(Vector3.ZERO, Vector3(1.0, 0.0, 1.0)),
 	}
 	return {
-		"key": key, "revision": 1, "digest": "d", "origin": Vector3.ZERO, "objects": objects,
+		"key": key, "revision": 1, "digest": "d", "anchor": PackedFloat64Array([0.0, 0.0, 0.0]), "objects": objects,
 		"built": [surface], "instances": [], "thinned": false,
 	}
 

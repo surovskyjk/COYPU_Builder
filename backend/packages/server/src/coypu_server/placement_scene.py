@@ -254,12 +254,16 @@ def poses(
     return out, ok
 
 
-def godot_rows(world: np.ndarray, base: BasePoint) -> np.ndarray:
+def godot_rows(world: np.ndarray, base: BasePoint, origins: np.ndarray | None = None) -> np.ndarray:
     """Transforms (n, 4, 4) in project coordinates as (n, 12) float32 rows of [R | t] in Godot axes, relative
-    to the base point: `p_godot = R p_local + t`."""
+    to the base point: `p_godot = R p_local + t`. With `origins` (n, 3) in Godot axes relative to the
+    base point, the translation is relative to each row's origin instead, subtracted in float64 before
+    the narrowing (T-233, ADR 0026 §3)."""
     world = np.asarray(world, dtype=np.float64).reshape(-1, 4, 4)
     rotation = GODOT_AXES @ world[:, :3, :3]
     translation = (world[:, :3, 3] - base.as_array()) @ GODOT_AXES.T
+    if origins is not None:
+        translation = translation - np.asarray(origins, dtype=np.float64).reshape(-1, 3)
     rows = np.concatenate([rotation, translation[:, :, None]], axis=2)
     return np.ascontiguousarray(rows.reshape(-1, 12), dtype="<f4")
 

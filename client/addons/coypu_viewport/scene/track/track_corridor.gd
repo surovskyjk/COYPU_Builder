@@ -210,8 +210,9 @@ static func project_onto(table: AlignmentTable, point: Vector3, from: float, to:
 
 
 
-## Chunk `i`'s tile origin (Godot axes, base-point-relative) -- the same value every one of that chunk's
-## TrackChunk/SleeperField nodes carries as its own `position` (ADR 0004).
+## Chunk `i`'s tile origin (Godot axes, relative to the base point), narrowed to a Vector3 for distances and display. It is not the
+## position of that chunk's nodes once the render origin is not zero: they are placed from the float64 anchor, at the anchor minus `O`
+## (T-233, `Origin.place`), so never place a node with this value (ADR 0004).
 func tile_origin_at(i: int) -> Vector3:
 	return _tile_origins[i]
 
@@ -494,12 +495,14 @@ func set_visible_layer(should_be_visible: bool) -> void:
 
 
 ## Distance-based visibility only (see [constant SLEEPER_LOD_NEAR_M]/[constant CHUNK_LOD_FAR_M]) -- no
-## decimation, no mesh rebuilding. Called from `_process`, which is legal (ADR 0007: this is local
-## arithmetic against already-baked node positions, not an RPC); it must not allocate, so it only indexes
+## decimation, no mesh rebuilding. `camera_position` is in render space (T-233): it is converted to the base-relative frame that
+## `_tile_origins` is kept in, once, before the loop. Called from `_process`, which is legal (ADR 0007: this is local
+## arithmetic against already-baked node positions, not an RPC); the loop does not allocate, it only indexes
 ## the packed arrays [method build] already populated.
 func update_lod(camera_position: Vector3) -> void:
+	var camera := Origin.render_to_base_vector(camera_position)
 	for i in _wrappers.size():
-		var distance := camera_position.distance_to(_tile_origins[i])
+		var distance := camera.distance_to(_tile_origins[i])
 		var chunk_visible := distance <= CHUNK_LOD_FAR_M
 		_wrappers[i].visible = chunk_visible
 		if chunk_visible:
@@ -544,7 +547,7 @@ func _build_chunk_group(envelope: IpcEnvelope, table: AlignmentTable, chunks: Ar
 	wrapper.name = "Chunk%d" % chunk_index
 	add_child(wrapper)
 
-	var tile_origin := Vector3.ZERO
+	var tile_anchor := PackedFloat64Array([0.0, 0.0, 0.0])
 	var vertex_count := 0
 	var station_start := INF
 	var station_end := -INF
@@ -563,15 +566,14 @@ func _build_chunk_group(envelope: IpcEnvelope, table: AlignmentTable, chunks: Ar
 		wrapper.add_child(mesh_chunk)
 		vertex_count += vertices.size()
 
-		var origin_arr: Array = info.get("tile_origin", [0.0, 0.0, 0.0])
-		tile_origin = Vector3(origin_arr[0], origin_arr[1], origin_arr[2])
+		tile_anchor = Origin.anchor_of(info.get("tile_origin", [0.0, 0.0, 0.0]))
 		station_start = minf(station_start, mesh_chunk.station_start())
 		station_end = maxf(station_end, mesh_chunk.station_end())
 
 	var sleeper_field := SleeperField.new()
 	sleeper_field.name = "Sleepers"
 	# The junctions' extents carry no sleepers (T-188): the backend leaves the rails out there, and the junction's bearers stand in.
-	sleeper_field.populate(table, station_start, station_end, SLEEPER_SPACING_M, tile_origin, envelope.result.get("excluded", []))
+	sleeper_field.populate(table, station_start, station_end, SLEEPER_SPACING_M, tile_anchor, envelope.result.get("excluded", []))
 	wrapper.add_child(sleeper_field)
 
 	# The chunks are kept in the order of their index, whatever order they arrive in (T-196).
@@ -580,7 +582,7 @@ func _build_chunk_group(envelope: IpcEnvelope, table: AlignmentTable, chunks: Ar
 		at -= 1
 	_wrappers.insert(at, wrapper)
 	_sleeper_fields.insert(at, sleeper_field)
-	_tile_origins.insert(at, tile_origin)
+	_tile_origins.insert(at, Vector3(tile_anchor[0], tile_anchor[1], tile_anchor[2]))
 	_chunk_indices.insert(at, chunk_index)
 	_vertex_counts.insert(at, vertex_count)
 	_total_vertex_count += vertex_count

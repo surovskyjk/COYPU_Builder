@@ -469,7 +469,7 @@ func _select() -> void:
 	_request_queue.clear()
 	if _camera == null or not is_instance_valid(_camera) or not Origin.has_base_point():
 		return
-	var nearest := select_tiles(_camera.global_position, _listed, range_m)
+	var nearest := select_tiles(Origin.render_to_base_vector(_camera.global_position), _listed, range_m)
 	var per_kind := {}
 	for key: Vector3i in nearest:
 		var taken: int = per_kind.get(key.x, 0)
@@ -707,7 +707,7 @@ func _start_job(key: Vector3i, envelope: IpcEnvelope, revision: int) -> void:
 		"key": key,
 		"revision": revision,
 		"digest": String(_listed[key]["digest"]) if _listed.has(key) else "",
-		"origin": _vector3_of(envelope.result.get("origin", [0.0, 0.0, 0.0])),
+		"anchor": Origin.anchor_of(envelope.result.get("origin", [0.0, 0.0, 0.0])),
 		"objects": envelope.result.get("objects", []),
 		"object_count": (envelope.result.get("objects", []) as Array).size(),
 		"surfaces": specs,
@@ -747,7 +747,7 @@ func _install(job: Dictionary) -> void:
 	var key: Vector3i = job["key"]
 	var fresh := ContextTile.new()
 	var objects: Array = job["objects"]
-	fresh.setup(kind_of(key), key.y, key.z, int(job["revision"]), job["origin"], objects)
+	fresh.setup(kind_of(key), key.y, key.z, int(job["revision"]), job["anchor"], objects)
 	fresh.digest = String(job["digest"])
 	fresh.thinned = bool(job.get("thinned", false))
 	fresh.set_built(job["built"])

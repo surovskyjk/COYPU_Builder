@@ -28,6 +28,7 @@ func before_test() -> void:
 ## sets another base point restores it (see [method _restore_base_point]). One that does not fails here, and the base point is cleared
 ## so the next test and the next suite start from the engine's default.
 func after_test() -> void:
+	Origin.auto_shift = false
 	var left := Origin.base_point()
 	assert_bool(Origin.has_base_point() and left.is_zero_approx()).append_failure_message(
 		"the test left Origin's base point at %s" % str(left)
@@ -132,4 +133,112 @@ func test_set_base_point_emits_base_point_changed() -> void:
 	var monitored := monitor_signals(Origin, false)
 	Origin.set_base_point(5.0, 6.0, 7.0)
 	await assert_signal(monitored).is_emitted("base_point_changed", [5.0, 6.0, 7.0])
+	_restore_base_point()
+
+
+## The floating origin (T-233, contract 3.1 to 3.3, 3.6, 3.7): the render origin starts at zero, is subtracted in float64, is
+## rounded to whole metres, and follows the viewpoint only when auto_shift is on.
+
+func _reset_render_origin() -> void:
+	Origin.auto_shift = false
+	Origin.shift_to(0.0, 0.0, 0.0)
+
+
+func test_render_origin_is_zero_until_the_first_shift() -> void:
+	_reset_render_origin()
+	assert_vector(Vector3(Origin.render_origin()[0], Origin.render_origin()[1], Origin.render_origin()[2])).is_equal(Vector3.ZERO)
+	assert_vector(Origin.local(12.5, -3.0, 4.0)).is_equal(Vector3(12.5, -3.0, 4.0))
+
+
+func test_shift_to_rounds_each_component_to_whole_metres() -> void:
+	_reset_render_origin()
+	Origin.shift_to(1500.4, 0.0, -1500.6)
+	var origin := Origin.render_origin()
+	assert_float(origin[0]).is_equal(1500.0)
+	assert_float(origin[1]).is_equal(0.0)
+	assert_float(origin[2]).is_equal(-1501.0)
+	_reset_render_origin()
+
+
+func test_shift_to_emits_origin_shifted_once_with_the_whole_metre_delta() -> void:
+	_reset_render_origin()
+	var deltas: Array = []
+	var record := func(delta: Vector3) -> void: deltas.append(delta)
+	Origin.origin_shifted.connect(record)
+	Origin.shift_to(1500.4, 0.0, -1500.6)
+	Origin.origin_shifted.disconnect(record)
+	assert_int(deltas.size()).is_equal(1)
+	assert_vector(deltas[0]).is_equal(Vector3(1500.0, 0.0, -1501.0))
+	_reset_render_origin()
+
+
+func test_local_of_subtracts_the_render_origin_in_float64() -> void:
+	_reset_render_origin()
+	Origin.shift_to(1000.0, 2.0, -1000.0)
+	var anchor := PackedFloat64Array([1500.25, 2.5, -1200.75])
+	assert_vector(Origin.local_of(anchor)).is_equal_approx(Vector3(500.25, 0.5, -200.75), Vector3(1e-4, 1e-4, 1e-4))
+	_reset_render_origin()
+
+
+func test_render_to_base_adds_the_render_origin_and_from_render_maps_to_enh() -> void:
+	# A base point of whole metres, so every value below is exact in float64 and in float32.
+	Origin.set_base_point(1000.0, 2000.0, 300.0)
+	_reset_render_origin()
+	Origin.shift_to(1000.0, 2.0, -1000.0)
+	var base := Origin.render_to_base(Vector3(500.0, 0.5, -200.0))
+	assert_float(base[0]).is_equal(1500.0)
+	assert_float(base[1]).is_equal(2.5)
+	assert_float(base[2]).is_equal(-1200.0)
+	var enh := Origin.from_render(Vector3(500.0, 0.5, -200.0))
+	assert_float(enh[0]).is_equal(2500.0)
+	assert_float(enh[1]).is_equal(3200.0)
+	assert_float(enh[2]).is_equal(302.5)
+	_reset_render_origin()
+	_restore_base_point()
+
+
+func test_follow_does_nothing_while_auto_shift_is_off() -> void:
+	_reset_render_origin()
+	assert_bool(Origin.follow(Vector3(5000.0, 0.0, 0.0))).is_false()
+	assert_vector(Vector3(Origin.render_origin()[0], Origin.render_origin()[1], Origin.render_origin()[2])).is_equal(Vector3.ZERO)
+
+
+## Exactly SHIFT_DISTANCE_M away is not farther than it: the origin stays; a metre beyond moves it (T-233, contract 3.5).
+func test_follow_at_exactly_the_shift_distance_does_not_move_the_origin() -> void:
+	_reset_render_origin()
+	Origin.auto_shift = true
+	assert_bool(Origin.follow(Vector3(Origin.SHIFT_DISTANCE_M, 0.0, 0.0))).is_false()
+	assert_bool(Origin.follow(Vector3(Origin.SHIFT_DISTANCE_M + 1.0, 0.0, 0.0))).is_true()
+
+
+func test_follow_moves_the_origin_past_the_shift_distance_only() -> void:
+	_reset_render_origin()
+	Origin.auto_shift = true
+	assert_bool(Origin.follow(Vector3(1000.0, 0.0, 0.0))).is_false()
+	assert_bool(Origin.follow(Vector3(1100.4, 0.0, 0.0))).is_true()
+	assert_float(Origin.render_origin()[0]).is_equal(1100.0)
+	_reset_render_origin()
+
+
+func test_follow_measures_from_the_render_origin_not_the_base_point() -> void:
+	_reset_render_origin()
+	Origin.auto_shift = true
+	Origin.shift_to(15000.0, 0.0, 0.0)
+	# 200 m from the render origin, 15 km from the base point: no shift.
+	assert_bool(Origin.follow(Vector3(200.0, 0.0, 0.0))).is_false()
+	assert_float(Origin.render_origin()[0]).is_equal(15000.0)
+	_reset_render_origin()
+
+
+func test_a_moved_base_point_resets_the_render_origin_and_says_so() -> void:
+	_reset_render_origin()
+	Origin.shift_to(1200.0, 0.0, 0.0)
+	var deltas: Array = []
+	var record := func(delta: Vector3) -> void: deltas.append(delta)
+	Origin.origin_shifted.connect(record)
+	Origin.set_base_point(5.0, 6.0, 7.0)
+	Origin.origin_shifted.disconnect(record)
+	assert_vector(Vector3(Origin.render_origin()[0], Origin.render_origin()[1], Origin.render_origin()[2])).is_equal(Vector3.ZERO)
+	assert_int(deltas.size()).is_equal(1)
+	assert_vector(deltas[0]).is_equal(Vector3(-1200.0, 0.0, 0.0))
 	_restore_base_point()

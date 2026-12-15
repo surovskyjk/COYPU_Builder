@@ -5,9 +5,8 @@ extends Node3D
 ## computed, it never derives it). Vertices/normals/uvs/indices arrive already tile-local and in Godot
 ## axes -- they go into the `ArrayMesh` unchanged.
 ##
-## **ADR 0004**: the tile origin goes on this node's own `position`; nothing here routes the incoming
-## arrays through [Origin] or folds the origin into the vertices -- doing either would double-apply (or
-## reintroduce) exactly the float32 shimmer tile-local rendering exists to prevent.
+## **ADR 0004**: the tile origin is placed through [Origin] (ADR 0026 §3, T-233) at its float64 anchor, and the
+## arrays are never folded into the origin: the vertices stay tile-local, so nothing is double-applied.
 
 var _station_start := 0.0
 var _station_end := 0.0
@@ -34,8 +33,7 @@ static func build(
 	chunk._station_end = float(info.get("station_end", 0.0))
 	chunk.name = "Chunk%d_%s" % [chunk_index, chunk._surface]
 
-	var origin: Array = info.get("tile_origin", [0.0, 0.0, 0.0])
-	chunk.position = Vector3(origin[0], origin[1], origin[2])
+	Origin.place(chunk, Origin.anchor_of(info.get("tile_origin", [0.0, 0.0, 0.0])))
 
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)

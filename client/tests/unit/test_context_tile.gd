@@ -60,7 +60,7 @@ func test_an_empty_surface_is_dropped_so_a_roofless_tile_builds_no_roof() -> voi
 
 func test_the_tile_builds_one_mesh_per_surface_with_the_blob_counts_at_its_origin() -> void:
 	var tile: ContextTile = auto_free(ContextTile.new())
-	tile.setup("buildings", -1458, -2004, 3, Vector3(100.0, 0.0, -50.0), [{"id": "a"}])
+	tile.setup("buildings", -1458, -2004, 3, PackedFloat64Array([100.0, 0.0, -50.0]), [{"id": "a"}])
 	tile.set_built(_built([_quad_spec("walls", "building_wall"), _quad_spec("roofs", "building_roof")]))
 	assert_vector(tile.position).is_equal(Vector3(100.0, 0.0, -50.0))
 	var walls := tile.mesh_instance("walls")
@@ -173,7 +173,7 @@ func test_a_vector_blob_decodes_to_its_known_vectors() -> void:
 
 func test_the_object_summary_is_read_by_its_index() -> void:
 	var tile: ContextTile = auto_free(ContextTile.new())
-	tile.setup("buildings", 0, 0, 1, Vector3.ZERO, [{"id": "a", "height_m": 9.0}, {"id": "b"}])
+	tile.setup("buildings", 0, 0, 1, PackedFloat64Array([0.0, 0.0, 0.0]), [{"id": "a", "height_m": 9.0}, {"id": "b"}])
 	assert_str(String(tile.object_summary(1)["id"])).is_equal("b")
 	assert_dict(tile.object_summary(2)).is_empty()
 	assert_dict(tile.object_summary(-1)).is_empty()
@@ -190,7 +190,7 @@ func _two_object_tile() -> ContextTile:
 	normals.fill(Vector3.UP)
 	var spec := _spec("walls", "building_wall", positions, normals, PackedInt32Array([0, 1, 2, 3, 4, 5]), PackedInt32Array([0, 3, 6]))
 	var tile: ContextTile = auto_free(ContextTile.new())
-	tile.setup("buildings", 0, 0, 1, Vector3(100.0, 0.0, 0.0), [{"id": "a"}, {"id": "b"}])
+	tile.setup("buildings", 0, 0, 1, PackedFloat64Array([100.0, 0.0, 0.0]), [{"id": "a"}, {"id": "b"}])
 	tile.set_built(_built([spec]))
 	return tile
 
@@ -293,7 +293,7 @@ func test_a_transform_blob_that_is_not_whole_transforms_is_dropped() -> void:
 
 func test_a_tree_is_picked_as_its_object_by_a_ray_through_its_crown() -> void:
 	var tile: ContextTile = auto_free(ContextTile.new())
-	tile.setup("vegetation", 0, 0, 1, Vector3(100.0, 0.0, 0.0), [{"id": "wood"}, {"id": "tree"}])
+	tile.setup("vegetation", 0, 0, 1, PackedFloat64Array([100.0, 0.0, 0.0]), [{"id": "wood"}, {"id": "tree"}])
 	var job := _built_with_trees([_tree_set("tree_broadleaf", [_tree_row(1.0, 2.0, Vector3(10.0, 0.0, -10.0))], [1])], 2)
 	tile.set_instance_sets(job["instances"])
 	var hit := tile.pick(Vector3(110.0, 1.0, 0.0), Vector3(0.0, 0.0, -1.0))
@@ -305,7 +305,7 @@ func test_a_tree_is_picked_as_its_object_by_a_ray_through_its_crown() -> void:
 
 func test_a_ray_beside_the_crown_picks_no_tree() -> void:
 	var tile: ContextTile = auto_free(ContextTile.new())
-	tile.setup("vegetation", 0, 0, 1, Vector3(100.0, 0.0, 0.0), [{"id": "tree"}])
+	tile.setup("vegetation", 0, 0, 1, PackedFloat64Array([100.0, 0.0, 0.0]), [{"id": "tree"}])
 	var job := _built_with_trees([_tree_set("tree_broadleaf", [_tree_row(1.0, 2.0, Vector3(10.0, 0.0, -10.0))], [0])], 1)
 	tile.set_instance_sets(job["instances"])
 	# Two metres east of the trunk, beyond its one-metre crown.
@@ -382,7 +382,7 @@ func test_a_crown_wall_below_the_ground_is_refused() -> void:
 
 func test_the_nearer_of_two_trees_is_picked_with_its_own_owner_not_the_first_instances() -> void:
 	var tile: ContextTile = auto_free(ContextTile.new())
-	tile.setup("vegetation", 0, 0, 1, Vector3(100.0, 0.0, 0.0), [{"id": "wood"}, {"id": "tree"}])
+	tile.setup("vegetation", 0, 0, 1, PackedFloat64Array([100.0, 0.0, 0.0]), [{"id": "wood"}, {"id": "tree"}])
 	var job := _built_with_trees([_tree_set("tree_broadleaf", [
 		_tree_row(1.0, 2.0, Vector3(10.0, 0.0, -10.0)),
 		_tree_row(1.0, 2.0, Vector3(30.0, 0.0, -10.0)),
@@ -457,7 +457,7 @@ func test_the_tree_shader_reads_the_owner_index_and_tints_the_selected_one() -> 
 ## F3: a camera inside one tree's crown, aimed at a second tree 100 m away, picks the second tree.
 func test_a_camera_inside_one_crown_picks_the_second_tree_a_hundred_metres_on() -> void:
 	var tile: ContextTile = auto_free(ContextTile.new())
-	tile.setup("vegetation", 0, 0, 1, Vector3.ZERO, [{"id": "tree"}, {"id": "tree"}])
+	tile.setup("vegetation", 0, 0, 1, PackedFloat64Array([0.0, 0.0, 0.0]), [{"id": "tree"}, {"id": "tree"}])
 	var job := _built_with_trees([_tree_set("tree_broadleaf", [
 		_tree_row(1.0, 2.0, Vector3(10.0, 0.0, -10.0)),
 		_tree_row(1.0, 2.0, Vector3(110.0, 0.0, -10.0)),
@@ -475,7 +475,7 @@ func test_a_camera_inside_one_crown_picks_the_second_tree_a_hundred_metres_on() 
 ## the camera at (2.0, 1.7, -10.0) aimed along -x). The trunk's wall at x = 0.32 m is met at t = 1.68.
 func test_a_camera_inside_a_tree_cylinder_outside_its_crown_picks_the_trunk_beside_it() -> void:
 	var tile: ContextTile = auto_free(ContextTile.new())
-	tile.setup("vegetation", 0, 0, 1, Vector3.ZERO, [{"id": "tree"}])
+	tile.setup("vegetation", 0, 0, 1, PackedFloat64Array([0.0, 0.0, 0.0]), [{"id": "tree"}])
 	var job := _built_with_trees([_tree_set("tree_broadleaf", [_tree_row(4.0, 10.0, Vector3(0.0, 0.0, -10.0))], [0])], 1)
 	tile.set_instance_sets(job["instances"])
 	var hit := tile.pick(Vector3(2.0, 1.7, -10.0), Vector3(-1.0, 0.0, 0.0))
@@ -487,7 +487,7 @@ func test_a_camera_inside_a_tree_cylinder_outside_its_crown_picks_the_trunk_besi
 ## F3: a camera inside a crown, aimed at the trunk beside it, picks nothing: the trunk's wall ahead does not count from inside the crown.
 func test_a_camera_inside_a_crown_aimed_at_its_own_trunk_picks_nothing() -> void:
 	var tile: ContextTile = auto_free(ContextTile.new())
-	tile.setup("vegetation", 0, 0, 1, Vector3.ZERO, [{"id": "tree"}])
+	tile.setup("vegetation", 0, 0, 1, PackedFloat64Array([0.0, 0.0, 0.0]), [{"id": "tree"}])
 	var job := _built_with_trees([_tree_set("tree_broadleaf", [_tree_row(4.0, 10.0, Vector3(0.0, 0.0, -10.0))], [0])], 1)
 	tile.set_instance_sets(job["instances"])
 	# (1.2, 3.0, -10) is unit (0.3, 0.3, 0): inside the crown, with the trunk wall 0.88 m ahead at that height.
@@ -497,7 +497,7 @@ func test_a_camera_inside_a_crown_aimed_at_its_own_trunk_picks_nothing() -> void
 ## F3: a camera inside a trunk picks nothing, even with the trunk's far wall ahead.
 func test_a_camera_inside_a_trunk_picks_nothing() -> void:
 	var tile: ContextTile = auto_free(ContextTile.new())
-	tile.setup("vegetation", 0, 0, 1, Vector3.ZERO, [{"id": "tree"}])
+	tile.setup("vegetation", 0, 0, 1, PackedFloat64Array([0.0, 0.0, 0.0]), [{"id": "tree"}])
 	var job := _built_with_trees([_tree_set("tree_broadleaf", [_tree_row(4.0, 10.0, Vector3(0.0, 0.0, -10.0))], [0])], 1)
 	tile.set_instance_sets(job["instances"])
 	# (0.1, 1.0, -10) is unit (0.025, 0.1, 0): inside the trunk (radius 0.32 m), outside the crown.
@@ -564,7 +564,7 @@ func test_the_worker_clusters_an_instance_set_by_its_32_metre_cell() -> void:
 ## F5: a ray that crosses only one cluster tests none of the other cluster's instances, and the count is the crossed cluster's members.
 func test_a_ray_that_crosses_one_cluster_tests_none_of_the_other_clusters_instances() -> void:
 	var tile: ContextTile = auto_free(ContextTile.new())
-	tile.setup("vegetation", 0, 0, 1, Vector3.ZERO, [{"id": "wood"}, {"id": "tree"}])
+	tile.setup("vegetation", 0, 0, 1, PackedFloat64Array([0.0, 0.0, 0.0]), [{"id": "wood"}, {"id": "tree"}])
 	var job := _built_with_trees([_tree_set("tree_broadleaf", [
 		_tree_row(1.0, 2.0, Vector3(5.0, 0.0, -5.0)),
 		_tree_row(1.0, 2.0, Vector3(10.0, 0.0, -5.0)),
@@ -585,7 +585,7 @@ func test_a_ray_that_crosses_one_cluster_tests_none_of_the_other_clusters_instan
 ## F5: a cluster the ray enters beyond the best hit so far is not tested: the nearest hit comes first, and the loop stops there.
 func test_a_cluster_the_ray_enters_beyond_the_best_hit_is_not_tested() -> void:
 	var tile: ContextTile = auto_free(ContextTile.new())
-	tile.setup("vegetation", 0, 0, 1, Vector3.ZERO, [{"id": "wood"}, {"id": "tree"}])
+	tile.setup("vegetation", 0, 0, 1, PackedFloat64Array([0.0, 0.0, 0.0]), [{"id": "wood"}, {"id": "tree"}])
 	# The same ray along z = -5 crosses the first cluster (trees at x 5 to 20) and then a second one at x 70, behind the first hit.
 	var job := _built_with_trees([_tree_set("tree_broadleaf", [
 		_tree_row(1.0, 2.0, Vector3(5.0, 0.0, -5.0)),
@@ -606,7 +606,7 @@ func test_a_cluster_the_ray_enters_beyond_the_best_hit_is_not_tested() -> void:
 ## C06 (round 3): a tree of radius 2 and height 8 stands at y = -16. A level ray at y = -12 meets its wall at t = 8.
 func test_a_tree_on_ground_at_minus_16_is_hit_on_its_wall_through_build_job_and_pick() -> void:
 	var tile: ContextTile = auto_free(ContextTile.new())
-	tile.setup("vegetation", 0, 0, 1, Vector3.ZERO, [{"id": "tree"}])
+	tile.setup("vegetation", 0, 0, 1, PackedFloat64Array([0.0, 0.0, 0.0]), [{"id": "tree"}])
 	var job := _built_with_trees([_tree_set("tree_broadleaf", [_tree_row(2.0, 8.0, Vector3(0.0, -16.0, 0.0))], [0])], 1)
 	tile.set_instance_sets(job["instances"])
 	var hit := tile.pick(Vector3(-10.0, -12.0, 0.0), Vector3(1.0, 0.0, 0.0))
@@ -618,7 +618,7 @@ func test_a_tree_on_ground_at_minus_16_is_hit_on_its_wall_through_build_job_and_
 ## C06 (round 3): the same tree, straight down from (0, 10, 0): its top cap at y = -8 is met at t = 18.
 func test_a_tree_on_ground_at_minus_16_is_hit_on_its_cap_through_build_job_and_pick() -> void:
 	var tile: ContextTile = auto_free(ContextTile.new())
-	tile.setup("vegetation", 0, 0, 1, Vector3.ZERO, [{"id": "tree"}])
+	tile.setup("vegetation", 0, 0, 1, PackedFloat64Array([0.0, 0.0, 0.0]), [{"id": "tree"}])
 	var job := _built_with_trees([_tree_set("tree_broadleaf", [_tree_row(2.0, 8.0, Vector3(0.0, -16.0, 0.0))], [0])], 1)
 	tile.set_instance_sets(job["instances"])
 	var hit := tile.pick(Vector3(0.0, 10.0, 0.0), Vector3(0.0, -1.0, 0.0))
@@ -629,7 +629,7 @@ func test_a_tree_on_ground_at_minus_16_is_hit_on_its_cap_through_build_job_and_p
 ## K06 (round 3): the crossed clusters come in the order far, farther, near; the pick is the near tree, at t = 14.
 func test_the_near_tree_is_picked_when_the_crossed_clusters_are_listed_far_farther_near() -> void:
 	var tile: ContextTile = auto_free(ContextTile.new())
-	tile.setup("vegetation", 0, 0, 1, Vector3.ZERO, [{"id": "wood"}, {"id": "tree"}, {"id": "tree"}])
+	tile.setup("vegetation", 0, 0, 1, PackedFloat64Array([0.0, 0.0, 0.0]), [{"id": "wood"}, {"id": "tree"}, {"id": "tree"}])
 	var job := _built_with_trees([_tree_set("tree_broadleaf", [
 		_tree_row(1.0, 2.0, Vector3(70.0, 0.0, -5.0)),
 		_tree_row(1.0, 2.0, Vector3(130.0, 0.0, -5.0)),
@@ -644,7 +644,7 @@ func test_the_near_tree_is_picked_when_the_crossed_clusters_are_listed_far_farth
 ## I04 (round 3): a camera 1.5 m from a crown's axis meets the drawn crown at its section, not the cylinder's wall at t = 0.5.
 func test_a_camera_just_outside_a_crown_hits_its_drawn_crown_at_its_section() -> void:
 	var tile: ContextTile = auto_free(ContextTile.new())
-	tile.setup("vegetation", 0, 0, 1, Vector3.ZERO, [{"id": "tree"}])
+	tile.setup("vegetation", 0, 0, 1, PackedFloat64Array([0.0, 0.0, 0.0]), [{"id": "tree"}])
 	var job := _built_with_trees([_tree_set("tree_broadleaf", [_tree_row(1.0, 2.0, Vector3(10.0, 0.0, -10.0))], [0])], 1)
 	tile.set_instance_sets(job["instances"])
 	var hit := tile.pick(Vector3(11.5, 1.0, -10.0), Vector3(-1.0, 0.0, 0.0))
@@ -656,7 +656,7 @@ func test_a_camera_just_outside_a_crown_hits_its_drawn_crown_at_its_section() ->
 ## sqrt(section^2 - 0.5^2) with section = sqrt(1 - (0.12 / 0.38)^2).
 func test_an_off_axis_ray_meets_the_drawn_crown_section_at_its_analytic_distance() -> void:
 	var tile: ContextTile = auto_free(ContextTile.new())
-	tile.setup("vegetation", 0, 0, 1, Vector3.ZERO, [{"id": "tree"}])
+	tile.setup("vegetation", 0, 0, 1, PackedFloat64Array([0.0, 0.0, 0.0]), [{"id": "tree"}])
 	var job := _built_with_trees([_tree_set("tree_broadleaf", [_tree_row(1.0, 2.0, Vector3(10.0, 0.0, -10.0))], [0])], 1)
 	tile.set_instance_sets(job["instances"])
 	var hit := tile.pick(Vector3(0.0, 1.0, -10.5), Vector3(1.0, 0.0, 0.0))
@@ -668,7 +668,7 @@ func test_an_off_axis_ray_meets_the_drawn_crown_section_at_its_analytic_distance
 ## F-fix3: a ray through the empty lower corner of a broadleaf's cylinder, below its crown's foot, picks no tree.
 func test_a_ray_through_the_empty_lower_corner_of_a_crown_cylinder_picks_no_tree() -> void:
 	var tile: ContextTile = auto_free(ContextTile.new())
-	tile.setup("vegetation", 0, 0, 1, Vector3.ZERO, [{"id": "tree"}])
+	tile.setup("vegetation", 0, 0, 1, PackedFloat64Array([0.0, 0.0, 0.0]), [{"id": "tree"}])
 	var job := _built_with_trees([_tree_set("tree_broadleaf", [_tree_row(1.0, 2.0, Vector3(10.0, 0.0, -10.0))], [0])], 1)
 	tile.set_instance_sets(job["instances"])
 	# 0.2 m of height is unit y 0.1, below the crown's foot at 0.24; 0.9 m off the axis, outside the trunk. The cylinder is crossed.
@@ -679,7 +679,7 @@ func test_a_ray_through_the_empty_lower_corner_of_a_crown_cylinder_picks_no_tree
 ## F-fix3: a crown of radius 3 m and height 12 m is hit on its own drawn section: at 10.8 m (unit y 0.9) the section is 3 m x 0.676.
 func test_a_tree_of_radius_three_and_height_twelve_is_hit_on_its_drawn_crown() -> void:
 	var tile: ContextTile = auto_free(ContextTile.new())
-	tile.setup("vegetation", 0, 0, 1, Vector3.ZERO, [{"id": "tree"}])
+	tile.setup("vegetation", 0, 0, 1, PackedFloat64Array([0.0, 0.0, 0.0]), [{"id": "tree"}])
 	var job := _built_with_trees([_tree_set("tree_broadleaf", [_tree_row(3.0, 12.0, Vector3(10.0, 0.0, -10.0))], [0])], 1)
 	tile.set_instance_sets(job["instances"])
 	var hit := tile.pick(Vector3(0.0, 10.8, -10.0), Vector3(1.0, 0.0, 0.0))
@@ -690,7 +690,7 @@ func test_a_tree_of_radius_three_and_height_twelve_is_hit_on_its_drawn_crown() -
 ## F-fix3: a conifer is picked on its cone, not on its cylinder's corner near the apex.
 func test_a_ray_near_a_conifer_apex_in_its_cylinder_corner_picks_no_tree() -> void:
 	var tile: ContextTile = auto_free(ContextTile.new())
-	tile.setup("vegetation", 0, 0, 1, Vector3.ZERO, [{"id": "tree"}])
+	tile.setup("vegetation", 0, 0, 1, PackedFloat64Array([0.0, 0.0, 0.0]), [{"id": "tree"}])
 	var job := _built_with_trees([_tree_set("tree_conifer", [_tree_row(1.0, 4.0, Vector3(10.0, 0.0, -10.0))], [0])], 1)
 	tile.set_instance_sets(job["instances"])
 	# At 3.8 m (unit y 0.95) the cone's radius is 0.0625 m; the ray is 0.7 m off the axis.
@@ -822,7 +822,7 @@ func test_a_selected_object_tints_the_trees_of_every_cell_of_its_wood() -> void:
 
 func test_a_tree_in_a_later_cell_is_picked_as_its_object() -> void:
 	var tile: ContextTile = auto_free(ContextTile.new())
-	tile.setup("vegetation", 0, 0, 1, Vector3.ZERO, [{"id": "near"}, {"id": "far"}])
+	tile.setup("vegetation", 0, 0, 1, PackedFloat64Array([0.0, 0.0, 0.0]), [{"id": "near"}, {"id": "far"}])
 	var job := _built_with_trees([_tree_set("tree_broadleaf", [_tree_row(1.0, 2.0, Vector3(10.0, 0.0, 10.0)), _tree_row(1.0, 2.0, Vector3(600.0, 0.0, 10.0))], [0, 1])], 2)
 	tile.set_instance_sets(job["instances"])
 	assert_int(tile.multimesh_instances("tree_broadleaf").size()).is_equal(2)
@@ -834,7 +834,7 @@ func test_a_tree_in_a_later_cell_is_picked_as_its_object() -> void:
 
 func test_the_tile_lists_the_source_ids_of_its_objects_once_each() -> void:
 	var tile: ContextTile = auto_free(ContextTile.new())
-	tile.setup("buildings", 0, 0, 1, Vector3.ZERO, [{"source_id": "a"}, {"source_id": "a"}, {"source_id": "b"}, {"id": "x"}])
+	tile.setup("buildings", 0, 0, 1, PackedFloat64Array([0.0, 0.0, 0.0]), [{"source_id": "a"}, {"source_id": "a"}, {"source_id": "b"}, {"id": "x"}])
 	assert_array(Array(tile.source_ids)).is_equal(["a", "b"])
 
 
@@ -855,7 +855,7 @@ func test_the_expected_readback_row_of_an_instance_is_its_buffer_layout_with_the
 ## N1: a tree cell beyond its range and the margin is not picked, as the renderer does not draw it; the same tree within it is.
 func test_a_tree_cell_beyond_its_range_plus_the_margin_is_not_picked_and_a_nearer_view_of_it_is() -> void:
 	var tile: ContextTile = auto_free(ContextTile.new())
-	tile.setup("vegetation", 0, 0, 1, Vector3.ZERO, [{"id": "wood"}])
+	tile.setup("vegetation", 0, 0, 1, PackedFloat64Array([0.0, 0.0, 0.0]), [{"id": "wood"}])
 	tile.set_instance_sets(_built_with_trees([_tree_set("tree_broadleaf", [_tree_row(1.0, 2.0, Vector3(1400.0, 0.0, 0.0))], [0])], 1)["instances"])
 	assert_bool(tile.pick(Vector3(1400.0, 1.0, 1500.0), Vector3(0.0, 0.0, -1.0)).is_empty()).is_true()
 	var near := tile.pick(Vector3(1400.0, 1.0, 1000.0), Vector3(0.0, 0.0, -1.0))
@@ -879,7 +879,7 @@ func test_a_surface_beyond_its_range_plus_the_margin_is_not_picked_and_the_same_
 ## S1: a tree hit is an instance and a surface hit is not, so a target can name the tree and refuse the canopy slab.
 func test_a_tree_hit_is_an_instance_and_a_surface_hit_is_not() -> void:
 	var tile: ContextTile = auto_free(ContextTile.new())
-	tile.setup("vegetation", 0, 0, 1, Vector3.ZERO, [{"id": "wood"}])
+	tile.setup("vegetation", 0, 0, 1, PackedFloat64Array([0.0, 0.0, 0.0]), [{"id": "wood"}])
 	tile.set_instance_sets(_built_with_trees([_tree_set("tree_broadleaf", [_tree_row(1.0, 2.0, Vector3(10.0, 0.0, -10.0))], [0])], 1)["instances"])
 	assert_bool(bool(tile.pick(Vector3(10.0, 50.0, -10.0), Vector3.DOWN)["instance"])).is_true()
 	tile.set_built(_built([_square_spec("canopy", ContextMaterials.CANOPY, 400.0)]))

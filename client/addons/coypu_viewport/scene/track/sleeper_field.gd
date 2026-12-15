@@ -7,9 +7,9 @@ extends MultiMeshInstance3D
 ## -- sleepers therefore inherit cant roll
 ## and gradient pitch exactly as the rails do, by construction, with no separate roll/pitch math here.
 ##
-## **ADR 0004**: like a [TrackChunk], a sleeper field is tile-local -- [method populate] subtracts
-## `tile_origin` from every instance position and puts the origin on this node's own `position`, or the
-## float32 instance transforms would shimmer at corridor scale exactly as un-tiled vertices would.
+## **ADR 0004**: like a [TrackChunk], a sleeper field is tile-local -- [method populate] subtracts the float64
+## tile `anchor` from every instance position in float64 and places the node through [Origin] at it (ADR 0026 §3),
+## or the float32 instance transforms would shimmer at corridor scale exactly as un-tiled vertices would.
 
 const DEFAULT_SPACING_M := 0.6  # sleeper pitch
 const SLEEPER_SIZE := Vector3(2.6, 0.16, 0.26)  # length across track, height, width along track
@@ -94,17 +94,17 @@ func populate(
 	from_station: float,
 	to_station: float,
 	spacing_m: float = DEFAULT_SPACING_M,
-	tile_origin: Vector3 = Vector3.ZERO,
+	anchor: PackedFloat64Array = PackedFloat64Array([0.0, 0.0, 0.0]),
 	excluded: Array = []
 ) -> void:
-	position = tile_origin
+	Origin.place(self, anchor)
 
 	var span := to_station - from_station
 	var count := 0
 	if spacing_m > 0.0 and span >= 0.0:
 		count = int(floor(span / spacing_m)) + 1
 
-	var placed := transforms(table, from_station, spacing_m, count, tile_origin)
+	var placed := transforms(table, from_station, spacing_m, count, anchor)
 	var kept: Array[Transform3D] = []
 	for i in count:
 		if not is_excluded(from_station + float(i) * spacing_m, excluded):
@@ -125,11 +125,11 @@ static func is_excluded(station: float, excluded: Array) -> bool:
 ## The tile-local transforms of `count` sleepers from `from_station`, `spacing_m` apart: [method transform_for_station] at each of
 ## their stations, from one bulk [method AlignmentTable.poses] walk (T-185), which a span patch's rebuild of a dozen chunks needs.
 static func transforms(
-	table: AlignmentTable, from_station: float, spacing_m: float, count: int, tile_origin: Vector3
+	table: AlignmentTable, from_station: float, spacing_m: float, count: int, anchor: PackedFloat64Array
 ) -> Array[Transform3D]:
 	var out: Array[Transform3D] = []
 	for pose in table.poses(from_station, spacing_m, count):
-		out.append(_placed(pose, tile_origin))
+		out.append(_placed(pose, anchor))
 	return out
 
 
@@ -140,14 +140,16 @@ static func transforms(
 ## which is what makes it directly unit-testable: the [MultiMesh]/RenderingServer's own instance-transform
 ## storage does not round-trip under Godot's headless dummy renderer, so tests assert against this
 ## function's return value instead of reading transforms back out of a built field.
-static func transform_for_station(table: AlignmentTable, station: float, tile_origin: Vector3) -> Transform3D:
+static func transform_for_station(table: AlignmentTable, station: float, anchor: PackedFloat64Array) -> Transform3D:
 	var sample := table.sample(station)
-	return _placed(Transform3D(Basis(sample.rotation), sample.position), tile_origin)
+	return _placed(Transform3D(Basis(sample.rotation), sample.position), anchor)
 
 
-## A sleeper at the frame `pose` (the sampled rotation and position): tile-local, and dropped along the frame's own up axis.
-static func _placed(pose: Transform3D, tile_origin: Vector3) -> Transform3D:
-	var local_position := (pose.origin - tile_origin) - pose.basis.y * sleeper_drop_m()
+## A sleeper at the frame `pose` (the sampled rotation and position): tile-local, and dropped along the frame's own up axis. The
+## origin is subtracted in float64, before the narrowing (T-233).
+static func _placed(pose: Transform3D, anchor: PackedFloat64Array) -> Transform3D:
+	var offset := Vector3(pose.origin.x - anchor[0], pose.origin.y - anchor[1], pose.origin.z - anchor[2])
+	var local_position := offset - pose.basis.y * sleeper_drop_m()
 	return Transform3D(pose.basis, local_position)
 
 

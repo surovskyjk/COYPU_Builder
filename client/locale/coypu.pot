@@ -1058,7 +1058,7 @@ msgstr ""
 msgid "Bars to %s m³"
 msgstr ""
 
-#: client/scene/main.gd:267
+#: client/scene/main.gd:274
 msgid "Base map"
 msgstr ""
 
@@ -1126,11 +1126,11 @@ msgstr ""
 msgid "Build an assembly from the library's items in the assembly editor."
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:337 client/addons/coypu_cross_section/cross_section_view.gd:136 client/addons/coypu_shell/ui/top_bar/ribbon.gd:252
+#: client/addons/coypu_cross_section/corridor_editor.gd:340 client/addons/coypu_cross_section/cross_section_view.gd:136 client/addons/coypu_shell/ui/top_bar/ribbon.gd:252
 msgid "Build corridor"
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:247
+#: client/addons/coypu_cross_section/corridor_editor.gd:250
 msgid "Build corridor failed: %s"
 msgstr ""
 
@@ -1138,7 +1138,7 @@ msgstr ""
 msgid "Build the corridor again as soon as an edit makes it stale. Off: build it with Build corridor."
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:338 client/addons/coypu_shell/ui/top_bar/ribbon.gd:254
+#: client/addons/coypu_cross_section/corridor_editor.gd:341 client/addons/coypu_shell/ui/top_bar/ribbon.gd:254
 msgid "Build the corridor of the selected design from its sections: its surfaces in 3D and its volumes. Press again to cancel."
 msgstr ""
 
@@ -1150,11 +1150,11 @@ msgstr ""
 msgid "Building"
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:352
+#: client/addons/coypu_cross_section/corridor_editor.gd:355
 msgid "Building the corridor: %s of %s sections…"
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:234 client/addons/coypu_cross_section/corridor_editor.gd:353
+#: client/addons/coypu_cross_section/corridor_editor.gd:237 client/addons/coypu_cross_section/corridor_editor.gd:356
 msgid "Building the corridor…"
 msgstr ""
 
@@ -1634,7 +1634,7 @@ msgstr ""
 msgid "Corridor"
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:259
+#: client/addons/coypu_cross_section/corridor_editor.gd:262
 msgid "Corridor built: %s sections, %s computed, %s surface chunks read."
 msgstr ""
 
@@ -1682,7 +1682,7 @@ msgstr ""
 msgid "Created, never classified"
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:82 client/addons/coypu_cross_section/cross_section_view.gd:355 client/addons/coypu_shell/ui/top_bar/ribbon.gd:257
+#: client/addons/coypu_cross_section/corridor_editor.gd:85 client/addons/coypu_cross_section/cross_section_view.gd:355 client/addons/coypu_shell/ui/top_bar/ribbon.gd:257
 msgid "Cross-section"
 msgstr ""
 
@@ -4428,7 +4428,7 @@ msgstr ""
 msgid "Seed"
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:225
+#: client/addons/coypu_cross_section/corridor_editor.gd:228
 msgid "Select a design to build its corridor."
 msgstr ""
 
@@ -4784,7 +4784,7 @@ msgstr ""
 msgid "Stop"
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:335
+#: client/addons/coypu_cross_section/corridor_editor.gd:338
 msgid "Stop building"
 msgstr ""
 
@@ -4792,7 +4792,7 @@ msgstr ""
 msgid "Stop computing"
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:335
+#: client/addons/coypu_cross_section/corridor_editor.gd:338
 msgid "Stop the build in progress. The corridor shown stays as it was."
 msgstr ""
 
@@ -4800,7 +4800,7 @@ msgstr ""
 msgid "Stop the compute in progress. The runs stay as they were."
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:269
+#: client/addons/coypu_cross_section/corridor_editor.gd:272
 msgid "Stopping the build…"
 msgstr ""
 
@@ -5076,7 +5076,7 @@ msgstr ""
 msgid "The buffer must be at most 5000 m"
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:243
+#: client/addons/coypu_cross_section/corridor_editor.gd:246
 msgid "The build was stopped; the corridor shown is as it was."
 msgstr ""
 
@@ -5120,11 +5120,11 @@ msgstr ""
 msgid "The corridor around the alignments, in metres."
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:322
+#: client/addons/coypu_cross_section/corridor_editor.gd:325
 msgid "The corridor is stale: the design, its sections or the ground changed since it was built. Build it again."
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:251
+#: client/addons/coypu_cross_section/corridor_editor.gd:254
 msgid "The corridor's surfaces could not be read; the corridor shown is as it was."
 msgstr ""
 

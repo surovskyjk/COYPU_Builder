@@ -32,7 +32,7 @@ from coypu_protocol.messages import ErrorCode
 from coypu_server import model_import
 from coypu_server import placement_catalogue as catalogue
 from coypu_server import placement_commands as commands_
-from coypu_server.context import tile_of
+from coypu_server.context import tile_of, tile_origin
 from coypu_server.errors import ProtocolError
 from coypu_server.placement_scene import (
     GODOT_AXES,
@@ -258,26 +258,45 @@ def handle_object_mesh(session: Session, params: dict[str, Any] | None) -> Handl
 def instances(
     project: ProjectState, tile: tuple[int, int] | None
 ) -> tuple[wire.ObjectInstancesResult, np.ndarray]:
-    """The instance groups of the active variant's objects and their transforms, group by group."""
+    """The instance groups of the active variant's objects and their transforms, group by group.
+    A group holds the objects of one mesh key in one 512 m context tile; its rows are relative to the
+    tile's origin (ADR 0026 §3)."""
+    base = base_of(project)
     posed = scene(project, objects_of(project))
-    by_key: dict[str, tuple[list[str], list[np.ndarray]]] = {}
+    by_group: dict[tuple[str, tuple[int, int]], tuple[list[str], list[np.ndarray]]] = {}
     for object_id, flat, world in zip(posed.ids, posed.flats, posed.worlds, strict=True):
-        if tile is not None and tile_of((float(world[0, 3]), float(world[1, 3]))) != tuple(tile):
+        cell = tile_of((float(world[0, 3]), float(world[1, 3])))
+        if tile is not None and cell != tuple(tile):
             continue
         matrices = instance_matrices(flat, world)
         for key, matrix in zip(mesh_keys(project, flat), matrices, strict=True):
-            ids, held = by_key.setdefault(key, ([], []))
+            ids, held = by_group.setdefault((key, cell), ([], []))
             ids.append(object_id)
             held.append(matrix)
     groups: list[wire.InstanceGroupDTO] = []
     stacked: list[np.ndarray] = []
     first = 0
-    for key in sorted(by_key):
-        ids, held = by_key[key]
-        groups.append(wire.InstanceGroupDTO(mesh_key=key, first=first, count=len(ids), object_ids=tuple(ids)))
+    for key, cell in sorted(by_group):
+        ids, held = by_group[(key, cell)]
+        origin = tile_origin(base, cell[0], cell[1])
+        groups.append(
+            wire.InstanceGroupDTO(
+                mesh_key=key,
+                first=first,
+                count=len(ids),
+                object_ids=tuple(ids),
+                tile=cell,
+                origin=origin,
+            )
+        )
         stacked.extend(held)
         first += len(ids)
-    rows = godot_rows(np.stack(stacked), base_of(project)) if stacked else np.zeros((0, 12), dtype="<f4")
+    if stacked:
+        origins = np.array([group.origin for group in groups], dtype=np.float64)
+        origins = np.repeat(origins, [group.count for group in groups], axis=0)
+        rows = godot_rows(np.stack(stacked), base, origins)
+    else:
+        rows = np.zeros((0, 12), dtype="<f4")
     result = wire.ObjectInstancesResult(
         revision=project.revision, groups=tuple(groups), skipped=tuple(posed.skipped)
     )

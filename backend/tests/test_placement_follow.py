@@ -17,7 +17,7 @@ from coypu_design.placement.generators import ArraySpec
 from coypu_kernel.lrs import frames
 from coypu_model.anchor import LrsAnchor, WorldAnchor
 from coypu_server import placement_scene
-from fixtures.synthetic.placement import call, kralupy, ok, rows_of, saved
+from fixtures.synthetic.placement import call, instance_rows, kralupy, ok, saved
 
 SPACING_TABLE = [{"radius_min_m": 0.0, "spacing_m": 40.0}, {"radius_min_m": 1000.0, "spacing_m": 60.0}]
 OFFSET_Y = 3.5
@@ -188,18 +188,23 @@ async def test_the_wire_transforms_put_each_mast_where_the_frames_say(tmp_path):
     project = session.project
     alignment = placement_scene.alignment_of(project, design_id)
     reply, blobs = await call(session, "object.instances", {})
-    rows = rows_of(blobs)
+    rows = instance_rows(reply, blobs)
     masts = _masts(session, generator_id)
     by_object = {o["id"]: o["placement"]["s"] for o in masts.values()}
     base = project.base_point.as_array()
-    foundation = None
+    # The masts of one mesh key, in every tile they fall in (a group is one mesh in one 512 m tile).
+    members: dict[str, list[tuple[str, np.ndarray]]] = {}
     for group in reply["groups"]:
-        ids = group["object_ids"]
-        if ids and ids[0] in by_object and len(ids) == len(by_object):
-            block = rows[group["first"] : group["first"] + group["count"]]
-            heights = block[:, 1, 3]
+        for offset, object_id in enumerate(group["object_ids"]):
+            if object_id in by_object:
+                members.setdefault(group["mesh_key"], []).append((object_id, rows[group["first"] + offset]))
+    foundation = None
+    for pairs in members.values():
+        if len(pairs) == len(by_object):
+            heights = np.array([row[1, 3] for _, row in pairs])
             if foundation is None or heights.mean() < foundation[1][:, 1, 3].mean():
-                foundation = (ids, block)
+                ids = [object_id for object_id, _ in pairs]
+                foundation = (ids, np.stack([row for _, row in pairs]))
     assert foundation is not None
     ids, block = foundation
     expected = _expected_poses(alignment, [by_object[i] for i in ids], OFFSET_Y) - base

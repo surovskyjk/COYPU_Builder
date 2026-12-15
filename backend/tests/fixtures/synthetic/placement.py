@@ -123,3 +123,13 @@ async def bend_session(origin: tuple[float, float] = (-740000.0, -1040000.0)) ->
 
 def rows_of(blobs: dict[str, np.ndarray]) -> np.ndarray:
     return np.asarray(blobs["transforms"], dtype=np.float64).reshape(-1, 3, 4)
+
+
+def instance_rows(reply: dict, blobs: dict[str, np.ndarray]) -> np.ndarray:
+    """The rows of an `object.instances` reply in the base-point frame, float64 (n, 3, 4): each group's rows
+    are relative to its `origin` (T-233), so the origin is added to their translations."""
+    rows = rows_of(blobs).copy()
+    for group in reply["groups"]:
+        first, count = group["first"], group["count"]
+        rows[first : first + count, :, 3] += np.asarray(group["origin"], dtype=np.float64)
+    return rows

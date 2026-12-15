@@ -3645,7 +3645,7 @@ The triangles of one mesh key in its item's own frame (x forward, y left, z up),
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
-The objects to draw, grouped by mesh key for a MultiMesh: one transform per object and mesh, from the item's frame to Godot axes relative to the project base point. `tile` keeps the objects whose origin is in one 512 m context tile. Read-only.
+The objects to draw, grouped by mesh key and 512 m context tile for a MultiMesh: one transform per object and mesh, from the item's frame to Godot axes. Each group's rows are relative to its `origin` (the tile's south-west corner, relative to the project base point), so a group's translation stays within one tile. `tile` keeps the objects whose origin is in one 512 m context tile. Read-only.
 
 **Params**
 
@@ -3665,7 +3665,7 @@ The objects to draw, grouped by mesh key for a MultiMesh: one transform per obje
 
 | Name | dtype | Shape | Description |
 |---|---|---|---|
-| `transforms` | `<f4` | `(n, 12)` | One row per instance, by group: the 3 x 4 transform [R | t], row by row, that maps a point of the mesh to Godot axes relative to the project base point. |
+| `transforms` | `<f4` | `(n, 12)` | One row per instance, by group: the 3 x 4 transform [R | t], row by row, that maps a point of the mesh to Godot axes relative to the group's `origin` (not to the project base point). |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
 

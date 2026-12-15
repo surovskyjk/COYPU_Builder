@@ -19,7 +19,17 @@ from coypu_server import placement_catalogue
 from coypu_server.app import serve
 from coypu_server.context import tile_of
 from coypu_server.session import Session
-from fixtures.synthetic.placement import BEND_PIS, bend_session, call, dump, ok, refused, rows_of, saved
+from fixtures.synthetic.placement import (
+    BEND_PIS,
+    bend_session,
+    call,
+    dump,
+    instance_rows,
+    ok,
+    refused,
+    rows_of,
+    saved,
+)
 from fixtures.synthetic.project_wire import Client
 
 PLACE_BUDGET_MS = 100.0
@@ -222,7 +232,9 @@ async def test_instance_meshes_are_built_once_per_item_and_parameters(tmp_path):
         for s in (100.0, 200.0, 300.0)
     ]
     instances, blobs = await call(session, "object.instances", {})
-    assert [(group["count"], len(group["object_ids"])) for group in instances["groups"]] == [(3, 3)]
+    groups = instances["groups"]
+    assert {group["mesh_key"] for group in groups} == {groups[0]["mesh_key"]}
+    assert sorted((group["count"], len(group["object_ids"])) for group in groups) == [(1, 1), (2, 2)]
     assert rows_of(blobs).shape == (3, 3, 4)
     key = instances["groups"][0]["mesh_key"]
     cache = session.project.placement
@@ -232,7 +244,8 @@ async def test_instance_meshes_are_built_once_per_item_and_parameters(tmp_path):
     assert cache.built - built <= 1
     await ok(session, "object.set", {"id": ids[1], "parameters": {"height": 7.0}})
     changed, _ = await call(session, "object.instances", {})
-    assert sorted(group["count"] for group in changed["groups"]) == [1, 2]
+    assert sum(group["count"] for group in changed["groups"]) == 3
+    assert len({group["mesh_key"] for group in changed["groups"]}) == 2
     await ok(session, "history.undo")
     restored, _ = await call(session, "object.instances", {})
     assert restored["groups"][0]["mesh_key"] == key
@@ -259,7 +272,7 @@ async def test_instances_of_a_tile_hold_only_its_objects(tmp_path):
     assert sum(group["count"] for group in everything["groups"]) == 2
     tile, blobs = await call(session, "object.instances", {"tile": list(tile_of((-740000.0, -1040000.0)))})
     assert sum(group["count"] for group in tile["groups"]) == 1
-    assert np.abs(rows_of(blobs)[0, :, 3]).max() < 1.0
+    assert np.abs(instance_rows(tile, blobs)[0, :, 3]).max() < 1.0
 
 
 @pytest.fixture

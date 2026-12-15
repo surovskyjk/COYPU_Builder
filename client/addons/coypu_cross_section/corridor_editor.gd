@@ -75,7 +75,10 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	_world = world
 	_shell = shell
 	_request = Callable()
-	if _world != null:
+	# The earthworks are placed through Origin (T-233), so they sit under the world node when one is bound.
+	if Origin.world_node() != null:
+		Origin.world_node().add_child(_surfaces)
+	elif _world != null:
 		_world.add_child(_surfaces)
 	else:
 		add_child(_surfaces)

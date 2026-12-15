@@ -9,13 +9,14 @@ extends Node3D
 ## buffer, and only the groups that hold a changed object are rebuilt. A follow after a track edit is one patch. Nothing is rebuilt
 ## per frame.
 ##
-## The tile is a 512 m square of the local (Godot) plan, so a large array or scatter is cut into nodes the renderer can cull. The kind
+## The tile is the backend's 512 m context tile (T-233): each group's rows are relative to its tile's `origin`, which the group node is
+## placed at, so a large array or scatter is cut into nodes the renderer can cull, and every position stays within one tile of its
+## origin. The kind
 ## is the object's catalogue kind; each kind has its own layer, `objects.<kind>`, under the `objects` layer (the Layers panel's
 ## Objects group). An object with a flag (its station left its track) shows a marker, and the Inspector says why.
 
 signal patched(changed_groups: int)
 
-const TILE_M := 512.0
 const LAYER_ID := "objects"
 const KIND_LAYER_PREFIX := "objects."
 const DEFAULT_KIND := "equipment"
@@ -26,7 +27,7 @@ const MARKER_RADIUS_M := 0.6
 var _request: Callable
 var _meshes: ObjectMeshes
 var _kind_of := Callable()  # (ref) -> kind
-var _groups := {}  # group key -> {kind, mesh_key, tile, ids: PackedStringArray, buffer: PackedFloat32Array, node}
+var _groups := {}  # group key -> {kind, mesh_key, tile, origin: PackedFloat64Array, ids: PackedStringArray, buffer: PackedFloat32Array, node}
 var _kind_roots := {}  # kind -> Node3D
 var _objects := {}  # object id -> ObjectDTO dictionary
 var _generators := {}  # generator id -> GeneratorDTO dictionary
@@ -141,15 +142,17 @@ func centre_of(object_id: String) -> Variant:
 	return transform * mesh.get_aabb().get_center() if mesh != null else transform.origin
 
 
-## The rows drawn for `object_id`, 12 floats each, exactly as the MultiMesh buffers hold them.
+## The rows drawn for `object_id` in the base point's frame, 12 floats each: the MultiMesh buffer's rows with their group's origin added to
+## the translation, in float64 before the narrowing (T-233).
 func rows_of(object_id: String) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	for group: Dictionary in _sorted_groups():
 		var ids: PackedStringArray = group["ids"]
 		var buffer: PackedFloat32Array = group["buffer"]
+		var origin: PackedFloat64Array = group["origin"]
 		for index in ids.size():
 			if ids[index] == object_id:
-				out.append_array(buffer.slice(12 * index, 12 * index + 12))
+				out.append_array(_base_row(buffer.slice(12 * index, 12 * index + 12), origin))
 	return out
 
 
@@ -205,7 +208,8 @@ func is_drawn_elsewhere(object_id: String) -> bool:
 	return _elsewhere.has(object_id)
 
 
-## Applies an `object.list` result and an `object.instances` reply: one patch.
+## Applies an `object.list` result and an `object.instances` reply: one patch. The reply's groups come split by tile, each with its
+## origin, so the layer keeps them as they are and splits a group only by kind.
 func apply(listed: Dictionary, instances: IpcEnvelope) -> void:
 	_last_listed = listed
 	_last_instances = instances
@@ -221,6 +225,8 @@ func apply(listed: Dictionary, instances: IpcEnvelope) -> void:
 	for group: Dictionary in instances.result.get("groups", []):
 		var key := String(group.get("mesh_key", ""))
 		var first := int(group.get("first", 0))
+		var tile := _tile_of(group)
+		var origin := Origin.anchor_of(group.get("origin", [0.0, 0.0, 0.0]))
 		var ids: Array = group.get("object_ids", [])
 		for offset in ids.size():
 			var object_id := String(ids[offset])
@@ -228,14 +234,20 @@ func apply(listed: Dictionary, instances: IpcEnvelope) -> void:
 			var row := transforms.slice(12 * at, 12 * at + 12)
 			if not _rows.has(object_id):
 				_rows[object_id] = []
-			(_rows[object_id] as Array).append([key, ObjectMeshes.transform_of(row, 0)])
+			(_rows[object_id] as Array).append([key, _base_transform(row, origin)])
 			if _elsewhere.has(object_id):
 				continue
 			var kind := _kind(object_id)
-			var tile := Vector2i(floori(row[3] / TILE_M), floori(row[11] / TILE_M))
 			var group_key := "%s|%s|%d|%d" % [kind, key, tile.x, tile.y]
 			if not wanted.has(group_key):
-				wanted[group_key] = {"kind": kind, "mesh_key": key, "tile": tile, "ids": PackedStringArray(), "buffer": PackedFloat32Array()}
+				wanted[group_key] = {
+					"kind": kind,
+					"mesh_key": key,
+					"tile": tile,
+					"origin": origin,
+					"ids": PackedStringArray(),
+					"buffer": PackedFloat32Array(),
+				}
 			# Packed arrays are values: each is taken out, grown and put back.
 			var held: Dictionary = wanted[group_key]
 			var ids_held: PackedStringArray = held["ids"]
@@ -255,8 +267,9 @@ func apply(listed: Dictionary, instances: IpcEnvelope) -> void:
 		var next: Dictionary = wanted[group_key]
 		if _groups.has(group_key):
 			var held: Dictionary = _groups[group_key]
-			if held["ids"] == next["ids"] and held["buffer"] == next["buffer"]:
+			if held["ids"] == next["ids"] and held["buffer"] == next["buffer"] and held["origin"] == next["origin"]:
 				continue
+			(held["node"] as MultiMeshInstance3D).position = Origin.local_of(next["origin"])
 			_fill(held["node"] as MultiMeshInstance3D, next)
 			next["node"] = held["node"]
 		else:
@@ -316,9 +329,31 @@ func _build(group: Dictionary) -> MultiMeshInstance3D:
 	var tile: Vector2i = group["tile"]
 	node.name = "%s_%d_%d" % [String(group["mesh_key"]).left(12), tile.x, tile.y]
 	node.multimesh = multimesh
+	var origin: PackedFloat64Array = group["origin"]
+	node.position = Origin.local_of(origin)
 	_kind_root(String(group["kind"])).add_child(node)
 	_fill(node, group)
 	return node
+
+
+## The tile of a group of `object.instances` (T-233): the backend's 512 m context tile, `[tx, ty]`.
+static func _tile_of(group: Dictionary) -> Vector2i:
+	var cell: Array = group.get("tile", [0, 0])
+	return Vector2i(int(cell[0]), int(cell[1]))
+
+
+## A row of a group's buffer (relative to the group's origin) in the base point's frame: its translation plus the origin, in float64.
+static func _base_row(row: PackedFloat32Array, origin: PackedFloat64Array) -> PackedFloat32Array:
+	var out := row.duplicate()
+	out[3] = row[3] + origin[0]
+	out[7] = row[7] + origin[1]
+	out[11] = row[11] + origin[2]
+	return out
+
+
+## The transform of one row of a group (relative to its origin), in the base point's frame (T-233).
+static func _base_transform(row: PackedFloat32Array, origin: PackedFloat64Array) -> Transform3D:
+	return ObjectMeshes.transform_of(_base_row(row, origin), 0)
 
 
 func _fill(node: MultiMeshInstance3D, group: Dictionary) -> void:
@@ -402,7 +437,7 @@ func _update_markers() -> void:
 			add_child(marker)
 			_markers[object_id] = marker
 		var first: Transform3D = (_rows[object_id] as Array)[0][1]
-		marker.position = first.origin + Vector3.UP * MARKER_LIFT_M
+		marker.position = Origin.local(first.origin.x, first.origin.y, first.origin.z) + Vector3.UP * MARKER_LIFT_M
 
 
 func _sorted_groups() -> Array:

@@ -234,7 +234,7 @@ func test_the_timeline_bar_is_bound_after_scene_ready_and_the_transport_moves_th
 	assert_float(controller.current_speed()).append_failure_message("the train stands in its dwell").is_equal_approx(0.0, 1e-6)
 
 	var trainset: TrainsetNode = null
-	for child: Node in main.shell().world_root().get_children():
+	for child: Node in main.world_node().get_children():
 		if child is TrainsetNode:
 			trainset = child
 	assert_that(trainset).is_not_null()
@@ -456,7 +456,7 @@ func _run_stop_count(run_id: String) -> int:
 
 func _trainset_nodes(main: Variant) -> int:
 	var count := 0
-	for child: Node in main.shell().world_root().get_children():
+	for child: Node in main.world_node().get_children():
 		if child is TrainsetNode:
 			count += 1
 	return count

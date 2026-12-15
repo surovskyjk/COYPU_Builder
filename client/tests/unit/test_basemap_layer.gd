@@ -165,7 +165,7 @@ func test_a_label_sits_its_lift_above_its_ground_anchor() -> void:
 	var entry: Dictionary = layer._labels[0]
 	var label := entry["label"] as Label3D
 	var node := label.get_parent() as Node3D
-	var anchor_local: Vector3 = (entry["anchor"] as Vector3) - node.position
+	var anchor_local: Vector3 = layer.label_anchor(0) - node.position
 	var height_m := label.pixel_size * float(BaseMapLayer.LABEL_FONT_SIZE)
 	var lift := label.position - anchor_local
 	var expected := Vector3(0.0, BaseMapLayer.LABEL_LIFT_FRACTION * height_m, 0.0).rotated(Vector3.BACK, label.rotation.z)
@@ -222,7 +222,7 @@ func test_a_label_outline_keeps_a_fixed_halo_width_on_the_screen_at_any_distance
 	var pair := _page(null)
 	layer.set_page(pair[0], pair[1])
 	var label := layer._labels[0]["label"] as Label3D
-	var anchor := layer.to_global(layer._labels[0]["anchor"] as Vector3)
+	var anchor := layer.to_global(layer.label_anchor(0))
 	var camera := Camera3D.new()
 	viewport.add_child(camera)
 	camera.current = true
@@ -266,7 +266,7 @@ func test_a_label_whose_anchor_projects_under_a_panel_is_hidden() -> void:
 	viewport.add_child(layer)
 	var pair := _page(null)
 	layer.set_page(pair[0], pair[1])
-	var anchor: Vector3 = layer._labels[0]["anchor"]
+	var anchor: Vector3 = layer.label_anchor(0)
 	camera.position = anchor + Vector3(0.0, 10.0, 20.0)
 	camera.look_at(anchor, Vector3.UP)
 	camera.current = true
@@ -327,3 +327,24 @@ func _check_view_exclusions(shell: UiShell, preset: String) -> int:
 			"%s: panel rect %s lies outside the view %s" % [preset, str(rect), str(local)]
 		).is_true()
 	return rects.size()
+
+
+func after_test() -> void:
+	Origin.shift_to(0.0, 0.0, 0.0)
+
+
+## A tile node is placed through `Origin`, and its labels are kept tile-local: a shift moves the node and the label anchor by the same
+## delta, and neither keeps the world anchor the tile was built at (T-233).
+func test_a_basemap_tile_and_its_labels_follow_a_shift_of_the_render_origin() -> void:
+	var layer := BaseMapLayer.new()
+	add_child(layer)
+	var pair := _page(null)
+	layer.set_page(pair[0], pair[1])
+	var tile_node := layer.get_child(0) as Node3D
+	var node_before := tile_node.position
+	var label_before := layer.label_anchor(0)
+	var delta := Vector3(100.0, 0.0, -50.0)
+	Origin.shift_to(delta.x, delta.y, delta.z)
+	assert_vector(tile_node.position).is_equal_approx(node_before - delta, Vector3(1e-4, 1e-4, 1e-4))
+	assert_vector(layer.label_anchor(0)).is_equal_approx(label_before - delta, Vector3(1e-4, 1e-4, 1e-4))
+	assert_bool(Origin.is_placed(tile_node)).is_true()

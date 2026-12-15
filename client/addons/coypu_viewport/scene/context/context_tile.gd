@@ -248,13 +248,14 @@ static func _ranges_fit(ranges: PackedInt32Array, index_count: int) -> bool:
 	return true
 
 
-## Sets the tile's identity and its object summaries. Its node is placed at `tile_origin` (Godot axes relative to the base point).
-func setup(tile_kind: String, tile_x: int, tile_y: int, tile_revision: int, tile_origin: Vector3, summaries: Array) -> void:
+## Sets the tile's identity and its object summaries. Its node is placed through [Origin] at `anchor`, the tile's float64 origin in Godot
+## axes relative to the base point (T-233).
+func setup(tile_kind: String, tile_x: int, tile_y: int, tile_revision: int, anchor: PackedFloat64Array, summaries: Array) -> void:
 	kind = tile_kind
 	tx = tile_x
 	ty = tile_y
 	revision = tile_revision
-	position = tile_origin
+	Origin.place(self, anchor)
 	objects.assign(summaries)
 	source_ids = PackedStringArray()
 	for summary: Dictionary in objects:

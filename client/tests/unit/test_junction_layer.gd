@@ -291,9 +291,9 @@ func test_the_sleepers_skip_the_excluded_ranges() -> void:
 	var table := _straight("main", 2001, 1000.0)
 	var field: SleeperField = auto_free(SleeperField.new())
 	add_child(field)
-	field.populate(table, 1000.0, 1100.0, 0.6, Vector3.ZERO)
+	field.populate(table, 1000.0, 1100.0, 0.6, PackedFloat64Array([0.0, 0.0, 0.0]))
 	var all := field.multimesh.instance_count
-	field.populate(table, 1000.0, 1100.0, 0.6, Vector3.ZERO, [[1020.0, 1050.0]])
+	field.populate(table, 1000.0, 1100.0, 0.6, PackedFloat64Array([0.0, 0.0, 0.0]), [[1020.0, 1050.0]])
 	var kept := field.multimesh.instance_count
 	var inside := 0
 	for i in all:

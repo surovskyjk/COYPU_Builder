@@ -318,8 +318,17 @@ func _backend_rows(envelope: IpcEnvelope, object_id: String) -> Array:
 		for offset in ids.size():
 			if String(ids[offset]) == object_id:
 				var at := int(group["first"]) + offset
-				out.append_array(rows.slice(12 * at, 12 * at + 12))
+				out.append_array(_in_base_frame(rows.slice(12 * at, 12 * at + 12), group))
 	return _row_set(out)
+
+
+## A row of a group (relative to the group's origin, T-233) in the base point's frame, the way the layer adds the origin.
+static func _in_base_frame(row: PackedFloat32Array, group: Dictionary) -> PackedFloat32Array:
+	var origin: Array = group.get("origin", [0.0, 0.0, 0.0])
+	row[3] = row[3] + float(origin[0])
+	row[7] = row[7] + float(origin[1])
+	row[11] = row[11] + float(origin[2])
+	return row
 
 
 ## The objects of `generator_id` drawn against `object.instances`, bit for bit: the first that differs, or "".

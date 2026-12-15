@@ -178,7 +178,10 @@ the nearest design within 20 m in plan (`(s, y)` from `parallel.project_stations
 
 Every position is float32, relative to the project base point, in Godot axes (`x = E − E0`, `y = H − H0`,
 `z = −(N − N0)`). `object.preview` and `object.instances` send `transforms`, `<f4` of shape (n, 12): each row
-is the 3 × 4 matrix `[R | t]` row by row in Godot axes. `object.instances` groups the rows by mesh key.
+is the 3 × 4 matrix `[R | t]` row by row in Godot axes. `object.instances` groups the rows by mesh key and 512 m
+context tile (`tile`), and each group carries its tile's south-west corner as `origin`: the group's rows are
+relative to that origin, not to the base point, so every translation stays within one tile of it (T-233,
+ADR 0026 §3). A client adds `origin` to a row's translation in float64 to get the base-point position.
 `object.mesh` sends one item mesh in its local axes (x forward, y left, z up), wound clockwise from outside:
 `positions` and `normals` `<f4` (n, 3), `indices` `<u4`, `material` `<u2` per triangle. A mesh key is the
 SHA-256 of the item hash and its SI parameter values, so the server meshes each pair once. An item's `model`
