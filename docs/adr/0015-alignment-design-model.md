@@ -179,6 +179,8 @@ it.
    - `derive_parallel_full` stays the reference. The span-local result equals it within 1e-9 m in
      position and in profile station: a profile station comes from a Newton projection, so 1e-12 is
      out of reach.
+   - **Station extent (amended 2026-12-15, T-244).** A derived track may carry a station extent: a partial track covers
+     the stations `[from, to]` of its reference, and the rules of this item apply within them.
 9. **Ghost readouts (I2)** are computed by the preview, not by kinematics:
    - length, angle, R, A, gradient;
    - the permitted speed: from R, the applied cant and the rule pack's cant deficiency limit,

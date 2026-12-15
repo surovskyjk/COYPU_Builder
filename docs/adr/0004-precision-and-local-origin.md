@@ -2,6 +2,9 @@
 
 Status: accepted (2026-09-06)
 
+Amended 2026-12-15 by ADR 0026 (§3): the base point stays fixed for a project. Its first import sets it, and nothing
+re-bakes it. Rebasing for very long corridors is outside the MVP.
+
 ## Context
 
 National grids place coordinates at 10^5–10^6 m. float32 has ~7 significant digits, so raw values shimmer

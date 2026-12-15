@@ -423,12 +423,15 @@ the MVP. There is no fixed date, and quality comes first (D40).
 - 0021, rules and checks: rule packs, pure span-local checks, live and full runs, the issue list (D22, D31);
 - 0022, placement and anchoring: `Placement = LrsAnchor | WorldAnchor`, generators that follow every span (D28, D29).
 
-ADRs still to write, each before its milestone:
-- model import;
-- drawings;
-- the IFC 4.3 mapping;
-- rendering and output;
-- XR and precision (amends ADR 0011's placement: VR review is in P4.M4, and the floating origin with it).
+Phase 4's ADRs, written 2026-12-13 and accepted 2026-12-15:
+- 0023, drawings;
+- 0024, the IFC 4.3 mapping (amends 0005 and 0014 §7);
+- 0025, rendering and output;
+- 0026, XR and precision (amends 0011 and 0004: VR review in P4.M4, and the floating origin);
+- 0027, quantities and cost (amends 0019 for the files the backend writes);
+- 0028, interoperability and automation: build recipes, reproducible ids, MCP authoring, BCF and glTF.
+
+Still to write: model import.
 
 **MVP exit (D41), two scenarios, end to end:**
 1. From the Kralupy COYPU file: double a section of line with a station, platforms, turnouts, crossovers,
@@ -526,9 +529,10 @@ Both use open or synthetic data only.
 | T-204 | The Phase 2 and Phase 3 exit rehearsal: both exits end to end over the wire, each reopen in a new backend — [task_204](docs/tasks/task_204_exit_rehearsal.md) | `done` (landed 2026-12-14, 71ab2cf: every step passes or is a strict xfail; P2-5's span and P3-6's crossing are T-206) | T-201, T-202, T-203 A |
 | T-206 | The exit rehearsal's gaps: the span of a variant change, junctions only of their family's mode, and a diamond on a continued branch — [task_206](docs/tasks/task_206_exit_gaps.md) | `done` (landed 2026-12-14, a19692d: P2-5 and P3-6 pass with no xfail; the rule for a continued branch and the mode check are in ADR 0020 §5) | T-204, T-184 A |
 | T-207 | Polish before Phase 4: layout leftovers, every design drawn, test tooling and the exit capture — [task_207](docs/tasks/task_207_pre_phase4_polish.md) | `todo` | T-206, T-184 B |
-| T-208 | Timing tails and the Phase 4 layout: commits named by step, the derived track's round trips, a lazy handler registry, and protocol feature modules — [task_208](docs/tasks/task_208_timing_tails.md) | `todo` | T-206, T-184 B |
+| T-208 | The Phase 4 layout and the timing record: protocol feature modules, a lazy map for feature modules, commits named by step (cut down 2026-12-15; the rest is T-209) — [task_208](docs/tasks/task_208_timing_tails.md) | `todo` | T-206, T-184 B |
+| T-209 | Timing tails, second pass: the attributed tails, the derived track's round trips, and moving the handlers out of `handlers.py` — [task_209](docs/tasks/task_209_timing_tails_2.md) | `todo` | T-208; T-184 C for Part C |
 
-### Phase 4 — Deliverables and review (the advanced MVP) · `planned`
+### Phase 4 — Deliverables and review (the advanced MVP) · `planned`, specified 2026-12-15
 
 *Exit:* D41's two scenarios, end to end.
 
@@ -539,6 +543,123 @@ Both use open or synthetic data only.
 | P4.M2 IFC 4.3 | Full semantic export (D44) with the common property sets and the stages as an IFC work schedule (D52, D53); import of IFC 4.x context and IFC 4.3 alignments (D18) | The scenario files pass an offline IfcOpenShell validation; GUIDs are stable across exports |
 | P4.M3 Interop and automation | glTF scene export; BCF 3.0 (D33); the headless CLI and MCP authoring (D36) | A project built by the CLI from files equals the same project built in the app (I11) |
 | P4.M4 Presentation and VR | Presentation preset; stills, camera-path video, 360° (D20, D48); the external render bridge (D50; Blender, installed by the user and never bundled, O4, 2026-12-13); the floating origin; VR review with markups to BCF (D16) | Scenario 1 reviewed on the target headset at its native rate; a VR markup opens as a BCF issue on its object; a still renders through the bridge |
+
+**Definition.** A dedicated definition session wrote ADRs 0023 to 0028 and the task specs T-210 to T-244
+with the user on 2026-12-13 and 2026-12-14. Two independent reviews checked them against the tree, and they
+were folded on 2026-12-15 with every finding resolved. The rules all Phase 4 specs share are in
+"Phase 4 conventions" in [docs/tasks/README.md](docs/tasks/README.md). Every Phase 4 task also needs wave 12
+(T-207, T-208) on master.
+
+**The user's Phase 4 decisions:**
+
+| # | Date | Decision |
+|---|---|---|
+| P4-D1 | 2026-12-13 | STEP import moves to Phase 5. glTF, OBJ and IFC elements cover the MVP |
+| P4-D2 | 2026-12-13 | Drawings use synthetic defaults: ISO A-series sheets and a neutral title block, as an editable definition file. The user's own templates can replace them later |
+| P4-D3 | 2026-12-13 | Scenario 2 is a synthetic street layout on open provider terrain, at an open-data location the architect picks |
+| P4-D4 | 2026-12-13 | The render bridge is Blender, an optional program the user installs. Builder hands it the scene and a script; nothing is bundled |
+| P4-D5 | 2026-12-13 | New dependencies need the user's approval. ADR 0023 compares the PDF writers |
+| P4-D6 | 2026-12-13 | Rule packs carry synthetic example values, not values copied from standards |
+| P4-D7 | 2026-12-13 | The VR target is the user's laptop with a mid-range laptop GPU. Its details stay out of the repository |
+| P4-D8 | 2026-12-13 | The headset is a consumer headset, streamed from the PC. A standalone build is Phase 5 |
+| P4-D9 | 2026-12-13 | VR acceptance is the headset's native refresh without reprojection, measured over cable |
+| P4-D10 | 2026-12-13 | Development works without the headset, through a simulated XR interface. The headset is needed only for 2–3 short sessions with the user at the end of P4.M4 |
+| P4-D11 | 2026-12-14 | The definition's defaults are accepted. openpyxl, reportlab and the Noto Sans font are approved for development. The VR rate is 90 Hz. The cable acceptance runs on the headset maker's own OpenXR runtime, with one check through the PC VR platform's runtime. Scenario 1 doubles about km 13.0 to 17.2 |
+| P4-D12 | 2026-12-14 | Drawings and reports ship in English by default and in Czech one choice away |
+| P4-D13 | 2026-12-14 | The committing agent may push openpyxl, reportlab and the font, with their licence notices, once their task passes review and the safety scans. Any other new dependency still asks the user |
+| P4-D14 | 2026-12-14 | Priority is balanced: drawings first as the longest chain, with quantities, IFC, automation and the VR chain beside them |
+| P4-D15 | 2026-12-14 | At each milestone's exit, the architect sends the user a short review pack: screenshots, sample files and the measured numbers. The user replies only if something should change |
+
+#### P4.M0 Quantities and cost (ADR 0027)
+
+| Task | Title | Status | Depends on |
+|---|---|---|---|
+| T-210 | The WBS: commands, `wbs/1` templates and the effective WBS (backend) — [task_210](docs/tasks/task_210_wbs.md) | `todo` | Phase 3 |
+| T-211 | The quantity engine: records, grouping, exact partitions and the built-in measures (backend), Parts A and B — [task_211](docs/tasks/task_211_quantity_engine.md) | `todo` | T-210 |
+| T-212 | Price lists, the estimate and the variant comparison (backend), Parts A and B — [task_212](docs/tasks/task_212_price_lists_estimate.md) | `todo` | T-211 |
+| T-213 | Quantity and cost reports: CSV and XLSX (backend) — [task_213](docs/tasks/task_213_quantity_reports.md) | `todo` | T-211, T-212 A and B |
+| T-214 | Quantities and cost in the app: the panel, the WBS editor, the estimate and the export (client), Parts A and B — [task_214](docs/tasks/task_214_quantities_client.md) | `todo` | A: T-211, T-212 A; B: T-210, T-212 B, T-213 |
+
+#### P4.M1 Drawings (ADR 0023)
+
+| Task | Title | Status | Depends on |
+|---|---|---|---|
+| T-215 | Sheets: the drawing model, templates, styles and fonts, and sheets in the document (backend), Parts A and B — [task_215](docs/tasks/task_215_sheet_model.md) | `todo` | A: Phase 3; B: A |
+| T-216 | Plan views and annotation: content by layer, status conventions, labels, chainage and dimensions (backend), Parts A and B — [task_216](docs/tasks/task_216_plan_views_annotation.md) | `todo` | A: T-215 A and B; B: A |
+| T-217 | Longitudinal profile views with bands, continued across sheets (backend) — [task_217](docs/tasks/task_217_profile_views.md) | `todo` | T-215, T-216 B |
+| T-218 | Cross-section sheets, details and the track schematic (backend), Parts A and B — [task_218](docs/tasks/task_218_sections_details_schematics.md) | `todo` | T-215, T-216 B, T-211 A |
+| T-219 | The drawing writers: DXF at true scale, PDF and SVG (backend), Parts A and B — [task_219](docs/tasks/task_219_drawing_writers.md) | `todo` | A: T-215 A; B: A |
+| T-220 | Drawing sets: `drawing_set/1`, generated sets, the export job, and the scenario-1 set at true scale (backend) — [task_220](docs/tasks/task_220_drawing_sets.md) | `todo` | T-215 B, T-216 B, T-217, T-218, T-219 |
+| T-221 | Sheets in the app: the Sheets page, preview, set generation, export, and editing on paper (client), Parts A and B — [task_221](docs/tasks/task_221_sheets_client.md) | `todo` | A: T-215 B, T-219, T-220; B: A, T-216 B |
+
+#### P4.M2 IFC 4.3 (ADR 0024)
+
+| Task | Title | Status | Depends on |
+|---|---|---|---|
+| T-222 | The IFC export foundation: georeferencing, spatial structure, GlobalIds, the mapping table, overrides, common sets, the export job and validation (backend) — [task_222](docs/tasks/task_222_ifc_export_foundation.md) | `todo` | Phase 3 |
+| T-223 | IFC 4.3 alignments: export, import, re-import and the round trip (backend), Parts A and B — [task_223](docs/tasks/task_223_ifc_alignments.md) | `todo` | A: T-222; B: A |
+| T-224 | IFC elements: tracks, junctions, objects, assemblies, structures, systems and quantity sets (backend and client), Parts A and B — [task_224](docs/tasks/task_224_ifc_elements.md) | `todo` | A: T-222, T-223 A; B: A, T-211 B |
+| T-225 | The IFC work schedule, and the terrain option (backend) — [task_225](docs/tasks/task_225_ifc_work_schedule.md) | `todo` | T-222 (T-224 A for the full assignment test) |
+| T-226 | IFC 4.x context import with GlobalIds (backend and client) — [task_226](docs/tasks/task_226_ifc_context_import.md) | `todo` | Phase 3 |
+| T-227 | IFC acceptance: the full fixture validated, GlobalId stability, the export dialog, class overrides and the import entries (backend and client) — [task_227](docs/tasks/task_227_ifc_acceptance.md) | `todo` | T-223, T-224 B, T-225, T-226 |
+
+#### P4.M3 Interoperability and automation (ADR 0028)
+
+| Task | Title | Status | Depends on |
+|---|---|---|---|
+| T-228 | The glTF scene export (backend) — [task_228](docs/tasks/task_228_gltf_scene_export.md) | `todo` | T-222 |
+| T-229 | BCF 3.0: review topics in the document, `io-bcf`, issues as topics, import and export (backend), Parts A and B — [task_229](docs/tasks/task_229_bcf.md) | `todo` | A: Phase 3; B: A, T-222 |
+| T-230 | Review topics in the app (client) — [task_230](docs/tasks/task_230_review_client.md) | `todo` | T-229 |
+| T-231 | Build recipes, the headless CLI, reproducible ids and the I11 proof (backend and client), Parts A and B — [task_231](docs/tasks/task_231_build_recipes_cli.md) | `todo` | A: Phase 3; B: A, and the exports as they land |
+| T-232 | MCP authoring: the generated tool table, its coverage test, resources and the authoring guide (backend) — [task_232](docs/tasks/task_232_mcp_authoring.md) | `todo` | T-231 A; late, in batch P4-8 |
+
+#### P4.M4 Presentation and VR (ADRs 0025 and 0026)
+
+| Task | Title | Status | Depends on |
+|---|---|---|---|
+| T-233 | The floating origin: tile-local wire data, the render origin and re-placing nodes (protocol and client), Parts A and B — [task_233](docs/tasks/task_233_floating_origin.md) | `todo` | A: Phase 3; B: A |
+| T-234 | The presentation look and the sun (backend and client) — [task_234](docs/tasks/task_234_presentation_look.md) | `todo` | T-233 A |
+| T-235 | Real-time output: settling, stills, 360° panoramas, camera paths and video (backend and client), Parts A and B — [task_235](docs/tasks/task_235_realtime_output.md) | `todo` | T-234, T-233 A |
+| T-236 | The Blender bridge: offline stills, panoramas and path renders, and encoding (backend and client), Parts A and B — [task_236](docs/tasks/task_236_blender_bridge.md) | `todo` | T-228, T-234, T-235 B |
+| T-237 | XR foundation: `coypu_xr`, VR mode, the rig, the simulated interface, the VR look, frame timing and comfort (client) — [task_237](docs/tasks/task_237_xr_foundation.md) | `todo` | T-233 B, T-234 |
+| T-238 | VR review: the wrist panel, cab ride, walkthrough with teleport, the table-top model and measuring (client), Parts A and B — [task_238](docs/tasks/task_238_vr_review_modes.md) | `todo` | T-237 |
+| T-239 | VR markups to review topics and BCF (client) — [task_239](docs/tasks/task_239_vr_markups.md) | `todo` | T-238 A, T-229 B, T-230, T-231 A |
+| T-240 | VR performance pass and the headset sessions (client, with the user) — [task_240](docs/tasks/task_240_vr_performance_sessions.md) | `todo` | T-238 B, T-239, T-241 A |
+
+#### MVP exit (D41)
+
+| Task | Title | Status | Depends on |
+|---|---|---|---|
+| T-244 | Partial derived tracks: a station extent on `design.add_parallel` (backend and client) — [task_244](docs/tasks/task_244_partial_derived_tracks.md) | `todo` | Phase 3 |
+| T-241 | Scenario 1: doubling a section of the Kralupy line, end to end (backend, then client), Parts A and B — [task_241](docs/tasks/task_241_scenario_1.md) | `todo` | T-244, T-212 B, T-213, T-220, T-225, T-227, T-228, T-229 B, T-231 B; B also T-234, T-239 |
+| T-242 | Scenario 2: a tram line, a trolleybus link and a service road on a blank project (backend) — [task_242](docs/tasks/task_242_scenario_2.md) | `todo` | T-241 A, T-213, T-220, T-227, T-231 B |
+| T-243 | The MVP exit gate: both scenarios both ways, the budgets, the headset review and the report — [task_243](docs/tasks/task_243_mvp_exit_gate.md) | `todo` | T-241, T-242, T-231 B, T-232, T-235 B, T-236 B, T-240 |
+| T-245–T-249 | Reserved: fix rounds for findings from the scenarios and the headset sessions, or splits of a task that runs over | — | — |
+
+**Why T-244 exists.** Scenario 1 doubles only a few kilometres of the line, but a derived track runs the
+reference's whole length. T-244 adds an optional station extent whose ends lie on straights, so that the
+second track stays live. It amends ADR 0015 §8.
+
+**Batches.** About 52 work units and 400 worker hours. Six streams hold files the others do not.
+
+| Batch | Tasks |
+|---|---|
+| P4-1 | T-210, T-215 A, T-231 A, T-233 A, T-222, T-244 |
+| P4-2 | T-211 A, T-215 B, T-219 A, T-229 A, T-233 B, T-223 A |
+| P4-3 | T-211 B, T-216 A, T-219 B, T-224 A, T-228, T-234, T-225 |
+| P4-4 | T-212 A, T-212 B, T-216 B, T-224 B, T-229 B, T-237, T-226 |
+| P4-5 | T-213, T-217, T-218 A, T-223 B, T-230, T-238 A, T-235 A |
+| P4-6 | T-214 A, T-218 B, T-227, T-231 B, T-238 B, T-235 B |
+| P4-7 | T-220, T-214 B, T-239, T-236 A, T-241 A |
+| P4-8 | T-221 A, T-232, T-236 B, T-241 B, T-242, T-240 (headset sessions 1 and 2) |
+| P4-9 | T-221 B, T-243 (session 3 only if needed), the fix rounds |
+
+- T-233 places nearly every node in the world, so it runs early. Anything that places nodes after it uses
+  `Origin`.
+- T-232's coverage test fails on every method added after it, so it runs late, and later tasks add their own
+  rows.
+- The critical path is the drawings chain to the exit, about 80 worker hours. The VR chain, about 60 hours
+  plus the sessions, runs beside it.
 
 ### Phase 5 — Beyond the MVP (backlog)
 
@@ -579,7 +700,7 @@ Both use open or synthetic data only.
 | F118 | Kralupy's curves are under the example heavy-rail pack's `radius.min` before any edit: its 363 m curve against 500 m in the band up to 120 km/h and 1000 m up to 160 km/h, so the radius checks fire on the unedited design | T-204 report, 2026-12-14 | **Open, low.** Give the fixture project a line speed its curves meet, or document the example bands as such |
 | F117 | Timing tests fail on this laptop since 2026-12-14 07:57, with the clock held at 55–70 % of base: the derived-track commit latency, the catenary ghost rate, `test_checks_objects_live` (two cases, about 1 in 3 on both trees) and `test_import_dialog_live`'s two-table GeoPackage case. CI passes them | Integration 10, 2026-12-14 | **Open, low (the machine).** Judge local timing failures against a control run on the base tree in the same lock window |
 | F116 | The hygiene test does not read file contents for local absolute paths. T-204's README held two, found in review | T-204 review, 2026-12-14 | **Open, low.** A content scan of tracked text files for drive-letter and user-profile paths |
-| F115 | The exit rehearsal's commits have long tails on the station project: `design.edit` up to 2443 ms (median 71), `generator.create` up to 3076 ms (median 450), one `object.place` 717 ms; previews take 77 ms over the wire. The timings name the kind of request, not the step | T-204, 2026-12-14 | **Open, medium.** Name the step in each timing, then attribute the tails (a T-205 follow-up) |
+| F115 | The exit rehearsal's commits have long tails on the station project: `design.edit` up to 2443 ms (median 71), `generator.create` up to 3076 ms (median 450), one `object.place` 717 ms; previews take 77 ms over the wire. The timings name the kind of request, not the step | T-204, 2026-12-14 | **Open, medium.** T-208 names the step in each timing; T-209 A fixes the tails |
 | F114 | The exit tour captures: the tram project's plan view draws the opened design and the junction marker, not the other tram designs; the synthetic terrain does not cover the station stretch, so its 3D views have no ground; the variant picker shows "Base (preferre" clipped at 1280 and 1600; and a capture that selects an alignment by index meets a different design each time a sample is written, since designs are listed by id | Integration 10, 2026-12-14 | **Open, low.** With F109's polish; the driver could select by name |
 | F113 | The capture driver could not open a project that already holds designs: every block derived a new design from an import, which the editor declines when the import has one. Its checks block also expected no pack, and the exit project holds four | Integration 10, 2026-12-14 | **Fixed in T-204's commit.** The driver opens a design the project holds, and takes the no-pack picture only when none is held |
 | F112 | A design with no import arrives with `source_alignment_id: null`, and three editors read it with `String()`, an invalid call on null that aborted the lookup of the selection's design (a script error in the T-204 captures) | Integration 10, 2026-12-14 | **Fixed** by L50 (2d63312), with a test per editor and killed mutants |
@@ -587,8 +708,8 @@ Both use open or synthetic data only.
 | F110 | Two workers' suites overlapped on 2026-12-14. One worker removed a lock it had not taken, after its own `mkdir` failed. Another ran a control suite after it had reported that it was done with the machine | Architect, wave 9, 2026-12-14 | **Closed (process).** Briefs give the exact lock snippet: `mkdir` in a loop, an owner file, and `rm` only of a lock the worker took. A worker that has reported it is done uses the machine no more; a control run takes the lock too. The affected samples were measured again |
 | F109 | T-199's leftovers, seen in the closing captures: the plan view does not re-frame its focus after a layout change; "Stages…" is clipped in the Inspector, which then scrolls sideways; the Library dock shows a horizontal scrollbar | T-199 D review, 2026-12-14 | **Open, low.** A polish task before the Phase 4 captures |
 | F108 | T-205 B gave the client chunk keys, and the corridor surfaces compared the build's key list with the one they held. An edit always gives the chunks it touches new keys, so every span-local rebuild refetched the whole corridor (148 requests instead of 104 on Kralupy). The worker ran only its own suites; the live suite `test_sections_corridor_live` caught it in integration 9 | Integration 9, 2026-12-14 | **Fixed in T-205's commit.** The whole corridor is fetched again only when a key is neither held nor named; a unit test kills the old rule. Briefs: a part that changes a field the client keys on runs the live client suites that read it |
-| F107 | T-205 A's client target is not met: the derived-track commit's median is 239 ms against 200 ms (100 of 100 within 300 ms). The backend's part fell from 67 to 23–30 ms; the rest is the client's round trips (the chunk list, then the track pages, about 88 ms; the parallel track, about 66 ms) | T-205 report, 2026-12-14 | **Open, medium.** A client task: the derived track's span patch in fewer round trips, or overlapped with the edited track's |
-| F106 | Backend start-up is 5.79 s to READY after T-201 (from 10.75 s), against a 2 s target. No hot spot is left: 632 modules load, 265 of them Builder's (3.3 s), and 3.7 s is in modules under 20 ms each. The cost is the eager handler registry, which imports every feature | T-201 review, 2026-12-14 | **Open, low.** A lazy handler registry (method → module, imported on first call; the frame-rate methods stay eager), target READY ≤ 2 s |
+| F107 | T-205 A's client target is not met: the derived-track commit's median is 239 ms against 200 ms (100 of 100 within 300 ms). The backend's part fell from 67 to 23–30 ms; the rest is the client's round trips (the chunk list, then the track pages, about 88 ms; the parallel track, about 66 ms) | T-205 report, 2026-12-14 | **Open, medium.** T-209 B: the derived track's span patch in fewer round trips, or overlapped with the edited track's |
+| F106 | Backend start-up is 5.79 s to READY after T-201 (from 10.75 s), against a 2 s target. No hot spot is left: 632 modules load, 265 of them Builder's (3.3 s), and 3.7 s is in modules under 20 ms each. The cost is the eager handler registry, which imports every feature | T-201 review, 2026-12-14 | **Open, low.** T-208 adds the lazy map for new feature modules; T-209 C moves the existing handlers into it, target READY ≤ 2 s |
 | F105 | Batch 7's CI was red on Ubuntu only: `test_layers_panel` found an extra "Objects" group. The library editor's clean-up checked `_world != null`, and a freed world compares equal to null, so the group stayed. Ubuntu runs the leaking suites earlier than Windows | CI of batch 7, 2026-12-14 | **Fixed** by the L42 hotfix, with a test and a killed mutant. **Open, low:** run the client suite once per integration in a second order as well, so order-dependent leaks show before CI |
 | F104 | The first CI run with T-160's client matrix was red on Windows: the class-cache step ran under PowerShell, which treats setup-godot's extensionless `godot` link as a document, returned at once and built nothing, so gdUnit4 could not resolve `GdUnitTestCIRunner`. Fail-fast then cancelled the Ubuntu client job, which had passed 707 tests | CI run of batch 1, 2026-12-10 | **Fixed** by the CI commit after batch 1: the step runs under bash on both systems and fails itself if the cache is missing, and `fail-fast` is off on both matrices. Reproduced and verified locally with an extensionless link to the GUI build. (gdUnit4 printing the Ubuntu reports path under `client/tmp` is a display quirk: the run root was `/tmp`.) |
 | F103 | T-172's span rule added a cant window to an edit's span only when that PI's cant setting changed. An explicit ramp longer than its transition, or a kind change that flips the default ramp shape, changed the cant by up to 4.8 mm just outside the reported span, which the client's span patching (T-174) relies on | T-177 review, 2026-12-10 | **Fixed by T-177**: the span takes the cant windows of every PI whose geometry or default ramp shape changed, before and after the edit; two deterministic regression tests fail under the old rule |

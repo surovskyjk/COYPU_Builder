@@ -67,6 +67,9 @@ Numbers are formatted by hand, in several places, with a fixed decimal point.
 6. **New code follows the rule from its first line.** `docs/tasks/README.md` says so, and the CI check
    enforces it.
 
+**Amended 2026-12-15 by ADR 0027 (§8).** For files the backend writes, a report's labels come from io-reports'
+keyed table for the request's `language`. IPC replies stay untranslated.
+
 ## Consequences
 
 - English output is unchanged.

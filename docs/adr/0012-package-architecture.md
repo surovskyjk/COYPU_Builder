@@ -28,8 +28,13 @@ should be shareable with the other COYPU tools (I1). Mods are out of the MVP (D3
      | `engines` | COYPU's vehicle engine and permissible-speed and cant design, vendored byte-identical (D13, D55, T-170); a foreign member the restructure never edits | numpy, pyclothoids |
      | `model` | entities, the common design fields, network and topology, anchors, assets, layers, WBS, sources and context features | `kernel` |
      | `design` | alignment design, sections and assemblies, corridors and earthworks, analysis, junction families, structures, placement and the rule engine, checks | `kernel`, `model`, `params`, `kinematics` |
+     | `drafting` | the drawing model of ADR 0023: sheets, viewports, annotation and the composer; pure, tier 3 | `kernel`, `params`, `model`, `design`; numpy |
      | `document` | the `.coypub` repository and store, codec, migrations, history journal, variants, embedded definitions | `kernel`, `model`, `kinematics`, `design`, `protocol` (the user folders only) |
      | `io-<family>` | one package per format family: `landxml`, `coypu`, `gis` (rasters, vectors, providers, imagery, and for now the import framework), `mesh`, `ifc`, and later `dxf`, `bcf`, `drawings`, `reports`, `render` | the layers above, other `io-*` packages below it that the restructure map lists, plus their heavy optional dependencies, imported lazily |
+     | `io-drawings` | the DXF, PDF and SVG writers (ADR 0023); tier 4 | `drafting`, ezdxf, fontTools; reportlab behind a `pdf` extra, imported lazily |
+     | `io-reports` | the CSV and XLSX report writers (ADR 0027 §8); tier 4 | `design`; openpyxl behind an `xlsx` extra, imported lazily |
+     | `io-bcf` | BCF 3.0 archives (ADR 0028 §5); tier 4, pure of I/O libraries | the standard library and `kernel` |
+     | `io-render` | the render bridge's job files and process (ADR 0025 §8); tier 5, above io-mesh | `io-mesh` |
      | `imports` | the import framework (registry, runner, jobs, staging, change reports). **Deferred** (amended 2026-12-10, T-164 review): the io-gis readers use the framework's helpers throughout, and the runner orchestrates providers, envelopes and archives, so a package above `io-*` would form a cycle. The framework stays in io-gis until a second reader family (DXF) arrives. Then its contract (registry, terms, hints, jobs and the reader helpers) moves to a package below `io-*`, and the orchestration stays above. Until then the registry's import path, which plugins use (ADR 0010), is not stable | — |
      | `protocol` | the msgspec wire messages, and the user folders (`paths`: config, runtime, cache; `COYPU_BUILDER_HOME` moves them all) | `kernel`, `model` (types only) |
      | `server` | IPC transport, sessions, command dispatch, handlers | everything above |

@@ -17,6 +17,26 @@ T-205 bought most of the commit margin. Three measurements are still over their 
 
 The rehearsal's timings name the kind of request, not the step, so its tails are not yet attributed.
 
+## Scope cut during the work (2026-12-15)
+
+The worker found Part C large:
+- `handlers.py` has 6 847 lines and 143 dispatch entries;
+- about 50 test files reference `handlers.<name>`;
+- T-184 Part C edits the same file in parallel.
+
+Part B needs either a cached-page scheme or a protocol change. So T-208 keeps:
+- Part D, as written. The variants are its example feature.
+- From Part A, the step-named timing record and the profiling hook (`COYPU_PROFILE_DIR`, off by default).
+  Also the warm-up of the modules that requests imported on first use.
+- Part C, narrowed to **a lazy map for feature modules**:
+  - `coypu_server/features.py` holds `FEATURE_HANDLERS`, which maps a method to its module, its function
+    and whether it is a command;
+  - dispatch resolves an entry on its first call;
+  - `commands.is_command` answers from the map without an import;
+  - the existing handlers stay in `handlers.py`.
+
+The tail fixes, Part B and the move of the existing handlers are T-209.
+
 ## Deliverables
 
 ### A. Commits named by step, and their tails attributed (F115)

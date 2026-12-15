@@ -47,7 +47,8 @@ Adding the variant, status and stage later would migrate every design table, so 
    - `stage`: `id`, `name`, `order`, `planned_start`, `planned_end` (dates or null), `note`.
    - `wbs`: `id`, `parent_id`, `code`, `name`.
    - `ifc_map`: `entity_id`, `ifc_class`, `predefined_type`, `global_id` (stable across exports), and the
-     time of the last export.
+     time of the last export. Amended 2026-12-15 by ADR 0024: `ifc_map` holds the user's overrides only. `global_id`
+     is computed, and `exported_at` is no longer written.
    - `definition`: embedded catalogues, rule packs, price lists and templates. It holds `sha256` as the key,
      `kind`, `name`, `version`, `media_type` and `text`. Entities refer to a definition by hash, and a newer
      version of a definition is reported but never applied silently, as T-156 does for sources.
@@ -73,6 +74,7 @@ Adding the variant, status and stage later would migrate every design table, so 
    - The context is never copied.
 7. **Every entity type declares its IFC mapping** (class, predefined type, property and quantity sets) in the
    milestone that introduces it, so the IFC export (P4.M2) assembles declarations (D44).
+   Amended 2026-12-15 by ADR 0024: the mapping is one table in io-ifc. An entity type adds its rows to that table.
 
 ## Alternatives rejected
 

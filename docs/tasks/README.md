@@ -94,3 +94,34 @@ Adopted 2026-10-06; models reassigned 2026-10-17. Rule 5 is unchanged for worker
 - Godot lives in the git-ignored `tools\godot\` after `tools\install_godot.ps1`. Use the `_console.exe`
   variant when you need to read stdout.
 - The Windows console is cp1250 — use `python -X utf8` for scripts that print non-ASCII.
+
+## Phase 4 conventions
+
+The Phase 4 specs (`task_210` to `task_244`) follow these rules. Each Verification cites this section. The rules need
+the wave 12 specs on master first: T-208 C (the method map), T-208 D (`coypu_protocol/spec.py` and `FEATURE_METHODS`)
+and T-207 C (`tests/test_repo_hygiene.py`).
+
+- **Entity ids.** Parse every id with `uuid.UUID(text)`. Server ids are dashed text; `kernel.ids.new_id` gives 32 hex.
+  An entity's GlobalId is `compress(uuid.UUID(id).hex)`. An object's GlobalId comes from its `guid` (ADR 0022 §4).
+  Seeded ids come from `kernel.ids`, never from `uuid4` directly (ADR 0028 §3).
+- **History position.** A cache that must survive an undo is keyed by the history position, as computed runs key
+  theirs (T-166 B1). The revision changes on every undo and redo (ADR 0013 §5), so it is not a key.
+- **Methods, messages and handlers.** A feature's methods and DTOs live in `coypu_protocol/messages_<feature>.py`. Its
+  tuple is added to `FEATURE_METHODS` (T-208 D). Its handlers live in the feature's server modules (`<feature>_commands.py`, `<feature>_views.py`), listed
+  in `FEATURE_HANDLERS` (`coypu_server/features.py`, T-208 C) and loaded on first call. Every new error
+  key goes in its package's `message_keys` table (ADR 0019; T-184 C checks every module).
+  `tools/gen_messages_doc.py --check` runs whenever keys are added.
+- **Backend files are localised.** A report's labels and a drawing style come from keyed tables for the request's
+  `language` (ADR 0027 §8). IPC replies stay untranslated.
+- **Project settings.** A project-level setting is a `project_setting` row, set by the undoable command
+  `project.set_setting {key, value}` (T-210). No other setting mechanism is added.
+- **World placement.** Everything placed in the world goes through `Origin`, under the world node. Only the world node
+  may be transformed (ADR 0026 §3).
+- **Manual chapters.** A spec that adds a manual chapter uses the number its spec names. Numbers 24 to 30 are taken by
+  the Phase 4 specs; a later chapter takes the next free number.
+- **Export rows.** Each export task adds its own row to `EXPORTS` (T-231 A).
+- **CI extras.** The task that needs an extra (`--extra ifc`, `--extra xlsx`, `--extra pdf`) adds it to
+  `.github/workflows/ci.yml` and to the `uv sync` line of `CLAUDE.md`.
+- **Packages.** The task that creates a package adds its `PINNED` line in `tools/check_deps.py`, with the tier of
+  ADR 0012. `tools/check_deps.py` runs whenever a package or an addon changes.
+- **Timing budgets.** Timing tests use `backend/tests/timing_budget.py` or `client/tests/helpers/timing_budget.gd`.

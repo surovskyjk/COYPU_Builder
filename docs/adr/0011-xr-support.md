@@ -10,6 +10,9 @@ adopted for M4.
 - It lands in P4.M4, together with the floating origin and ADR 0004's base-point rebasing.
 - Decisions 1–5 stand. Editing in VR and a standalone headset are Phase 5 backlog.
 
+**Amended 2026-12-15 by ADR 0026:** its placement (ADR 0026 §1) is amended, its launch is as ADR 0026 §7 sets it,
+and its decision 4 is replaced by the floating origin (ADR 0026 §3).
+
 ## Context
 
 The user asked for VR support to be considered. The roadmap already names it as Phase 4, "Immersion":
