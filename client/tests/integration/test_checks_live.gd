@@ -15,6 +15,7 @@ const _MAIN_SCENE_PATH := "res://scene/main.tscn"
 const _SHARP_PI := 4
 const _RAISED_RADIUS := "radius.min: 400 m"
 const _LIVE_LIMIT_MS := 300.0
+const _LIVE_SAMPLES := 10
 const _MODE := "heavy_rail"
 
 var _main: Node
@@ -169,35 +170,40 @@ func test_a_drag_shows_its_live_issue_in_the_list_the_view_and_the_band_and_undo
 	var shell: UiShell = _main.shell()
 	var checks := shell.checks()
 	var editor: AlignmentEditor = _main.alignment_editor()
-	assert_dict(_radius_issue(checks.issues())).append_failure_message("the issue showed before the drag").is_empty()
-	var merges := checks.live_merges()
 	var tool := editor.tool()
-	tool.begin(_design_id, _SHARP_PI, editor.session().plan_e(_SHARP_PI), editor.session().plan_n(_SHARP_PI), true)
-	tool.set_pointer(Vector2(0.5, 0.0), Vector2.ZERO)
-	var started := Time.get_ticks_usec()
-	editor._on_released(Vector2.ZERO)
-	var shown := ""
-	while Time.get_ticks_usec() - started < 2_000_000:
-		await get_tree().process_frame
-		shown = _shown_everywhere()
-		if not shown.is_empty():
-			break
-	var elapsed_ms := float(Time.get_ticks_usec() - started) / 1000.0
-	print("T-190 live: the drag's issue in the list, the overlay and the band %.1f ms after the release" % elapsed_ms)
-	assert_str(shown).append_failure_message("the issue did not show in all three: %s" % _where_shown(checks)).is_not_empty()
-	assert_int(checks.live_merges()).is_greater(merges)
-	assert_float(elapsed_ms).append_failure_message("the live issue took %.1f ms" % elapsed_ms).is_less_equal(TimingBudget.scaled(self, _LIVE_LIMIT_MS))
-	var issue := checks.issue(shown)
-	var band: Dictionary = _main.limit_bands().drawn_spans().filter(func(span: Dictionary) -> bool: return span["id"] == shown)[0]
-	assert_float(float(band["s_from"])).is_equal(float(issue["s_from"]))
-	assert_float(float(band["s_to"])).is_equal(float(issue["s_to"]))
-	assert_bool(checks.is_stale()).is_true()
+	var samples: Array = []
+	# The drag and its undo, _LIVE_SAMPLES times: the time is judged by its median and tail, not by one sample (F126).
+	for sample in _LIVE_SAMPLES:
+		assert_dict(_radius_issue(checks.issues())).append_failure_message("the issue showed before drag %d" % sample).is_empty()
+		var merges := checks.live_merges()
+		tool.begin(_design_id, _SHARP_PI, editor.session().plan_e(_SHARP_PI), editor.session().plan_n(_SHARP_PI), true)
+		tool.set_pointer(Vector2(0.5, 0.0), Vector2.ZERO)
+		var started := Time.get_ticks_usec()
+		editor._on_released(Vector2.ZERO)
+		var shown := ""
+		while Time.get_ticks_usec() - started < 2_000_000:
+			await get_tree().process_frame
+			shown = _shown_everywhere()
+			if not shown.is_empty():
+				break
+		samples.append(float(Time.get_ticks_usec() - started) / 1000.0)
+		assert_str(shown).append_failure_message("the issue did not show in all three: %s" % _where_shown(checks)).is_not_empty()
+		if shown.is_empty():
+			return
+		assert_int(checks.live_merges()).is_greater(merges)
+		var issue := checks.issue(shown)
+		var band: Dictionary = _main.limit_bands().drawn_spans().filter(func(span: Dictionary) -> bool: return span["id"] == shown)[0]
+		assert_float(float(band["s_from"])).is_equal(float(issue["s_from"]))
+		assert_float(float(band["s_to"])).is_equal(float(issue["s_to"]))
+		assert_bool(checks.is_stale()).is_true()
 
-	assert_bool(await Session.undo()).is_true()
-	await _frames(4)
-	assert_dict(_radius_issue(shell.issue_list().shown())).append_failure_message("undo left the row").is_empty()
-	assert_array(_ids_of(_main.issue_overlay().drawn_items())).not_contains([shown])
-	assert_array(_ids_of(_main.limit_bands().drawn_spans())).not_contains([shown])
+		assert_bool(await Session.undo()).is_true()
+		await _frames(4)
+		assert_dict(_radius_issue(shell.issue_list().shown())).append_failure_message("undo left the row").is_empty()
+		assert_array(_ids_of(_main.issue_overlay().drawn_items())).not_contains([shown])
+		assert_array(_ids_of(_main.limit_bands().drawn_spans())).not_contains([shown])
+	print("T-190 live: the drag's issue in the list, the overlay and the band after the release, ms: %s" % str(samples))
+	TimingBudget.assert_within_budget(self, samples, _LIVE_LIMIT_MS, "the drag's live issue in the list, the overlay and the band")
 
 
 ## Acceptance criterion 3: Enter on the issue's row selects its design, moves the station cursor to the issue's start and frames its range,
