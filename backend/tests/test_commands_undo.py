@@ -33,6 +33,7 @@ from test_context_changes import (  # the buildings helpers of the context tests
 )
 from test_project_sources import isolated_providers  # noqa: F401 (the provider cache is private to the test)
 from test_provider_overpass import _cell_box, _inset_clip, _kralupy_cell, overpass  # noqa: F401 (fixtures)
+from timing_budget import assert_within_budget, measuring
 
 TABLES = ("entity", "blob", "source_dataset", "source_object", "source_file", "file_body", "variant")
 SPEC_KEY = "generic_bemu"
@@ -257,27 +258,24 @@ async def test_500_random_commands_undos_and_redos_track_a_replay_model(server_u
 async def test_a_commit_and_an_undo_or_redo_take_under_50_ms_at_the_median(server_url, edit_file):
     path, ids = edit_file
     commits, steps = [], []
-    async with _opened(server_url, path) as client:
-        for index in range(25):
-            started = time.perf_counter()
-            await client.ok(
-                f"c{index}", "source.update", {"source_id": ids["source"], "name": f"name {index}"}
-            )
-            commits.append(time.perf_counter() - started)
-        for index in range(25):
-            started = time.perf_counter()
-            await client.ok(f"u{index}", "history.undo")
-            steps.append(time.perf_counter() - started)
-        for index in range(25):
-            started = time.perf_counter()
-            await client.ok(f"r{index}", "history.redo")
-            steps.append(time.perf_counter() - started)
-    print(
-        f"commit median {statistics.median(commits) * 1000:.1f} ms, "
-        f"undo/redo median {statistics.median(steps) * 1000:.1f} ms"
-    )
-    assert statistics.median(commits) < 0.05
-    assert statistics.median(steps) < 0.05
+    with measuring():
+        async with _opened(server_url, path) as client:
+            for index in range(25):
+                started = time.perf_counter()
+                await client.ok(
+                    f"c{index}", "source.update", {"source_id": ids["source"], "name": f"name {index}"}
+                )
+                commits.append((time.perf_counter() - started) * 1000.0)
+            for index in range(25):
+                started = time.perf_counter()
+                await client.ok(f"u{index}", "history.undo")
+                steps.append((time.perf_counter() - started) * 1000.0)
+            for index in range(25):
+                started = time.perf_counter()
+                await client.ok(f"r{index}", "history.redo")
+                steps.append((time.perf_counter() - started) * 1000.0)
+    assert_within_budget(commits, 50.0, "commit")
+    assert_within_budget(steps, 50.0, "undo or redo")
 
 
 # --- the T-156 guarantees through undo: GUIDs, overrides and the change report (item 4) ---------------------
