@@ -72,6 +72,7 @@ from coypu_io_gis.sources.runner import ImportOutcome, pin_provider_source
 from coypu_kernel.crs import BasePoint, ProjectCRS
 from coypu_kinematics.trainset_def import Trainset
 from coypu_model.context import ObjectOverride
+from coypu_model.review import ReviewTopic
 from coypu_model.sources import ProviderOrigin, SourceKind
 from coypu_protocol.messages import ErrorCode
 from coypu_server.errors import ProtocolError
@@ -480,6 +481,8 @@ def _apply_entity(project: ProjectState, identity: str, value: Any) -> None:
         )
     elif isinstance(value, coypub.IssueNote):
         project.issue_notes[identity] = value
+    elif isinstance(value, ReviewTopic):
+        project.review_topics[identity] = value
     elif isinstance(value, ObjectOverride):
         for entry in project.sources.values():
             if identity in entry.overrides:
@@ -499,6 +502,7 @@ def _drop_entity(project: ProjectState, identity: str) -> None:
     project.trainsets.pop(identity, None)
     project.runs.pop(identity, None)
     project.issue_notes.pop(identity, None)
+    project.review_topics.pop(identity, None)
     for entry in project.sources.values():
         if identity in entry.overrides:
             entry.overrides = {k: v for k, v in entry.overrides.items() if k != identity}

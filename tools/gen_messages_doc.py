@@ -26,6 +26,7 @@ TABLE_MODULES: tuple[tuple[str, str], ...] = (
     ("coypu_design", "coypu_design.message_keys"),
     ("coypu_document", "coypu_document.message_keys"),
     ("coypu_drafting", "coypu_drafting.message_keys"),
+    ("coypu_io_bcf", "coypu_io_bcf.message_keys"),
     ("coypu_io_gis", "coypu_io_gis.message_keys"),
     ("coypu_io_drawings", "coypu_io_drawings.message_keys"),
     ("coypu_io_ifc", "coypu_io_ifc.message_keys"),

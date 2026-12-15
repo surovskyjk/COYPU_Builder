@@ -540,6 +540,9 @@ READ_SCOPE_ALLOWED = frozenset(
         "drawing.templates",  # T-215 B: the built-in and held definitions, read only
         "drawing.font",  # T-215 B: the bundled font bytes, read only
         "drawing.compose",  # T-215 B: a composition reads the document and writes nothing
+        "review.list",  # T-229 A: the review topics are read, never changed
+        "review.get",  # T-229 A
+        "review.snapshot",  # T-229 A
         "variant.compare",
         "entity.props_schema",
         "entity.get",

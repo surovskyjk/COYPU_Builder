@@ -1,0 +1,278 @@
+"""T-229 A (ADR 0013, ADR 0028 §5): each review command undoes and redoes to the same file and the same
+memory. The topics survive a save and a reopen, are listed in every variant and never compared, and each
+refusal is keyed and leaves the project as it was. The file is compared as the entity rows and the file bodies
+it holds; the memory as `review.list` and `review.get` answer."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any
+
+import pytest
+from websockets.asyncio.client import connect
+
+from coypu_server.app import serve
+from fixtures.synthetic.project_wire import Client
+
+TABLES = ("entity", "file_body", "project_setting")
+PIER = {
+    "kind": "perspective",
+    "position": [10.0, 2.0, 3.0],
+    "direction": [0.0, 0.0, -1.0],
+    "up": [0.0, 1.0, 0.0],
+    "field_of_view": 60.0,
+}
+
+
+@pytest.fixture
+async def server():
+    srv = await serve(host="127.0.0.1", port=0, allow_no_token=True)
+    try:
+        yield srv
+    finally:
+        srv.close()
+        await srv.wait_closed()
+
+
+@pytest.fixture
+def server_url(server) -> str:
+    port = server.sockets[0].getsockname()[1]
+    return f"ws://127.0.0.1:{port}"
+
+
+@pytest.fixture
+async def project_file(server_url, tmp_path) -> Path:
+    path = tmp_path / "review.coypub"
+    async with connect(server_url) as ws:
+        client = Client(ws)
+        await client.new_project()
+        await client.ok("s", "project.save", {"path": str(path)})
+    return path
+
+
+@asynccontextmanager
+async def _session(server_url: str, path: Path) -> AsyncIterator[Client]:
+    async with connect(server_url) as ws:
+        client = Client(ws)
+        await client.new_project()
+        await client.ok("o", "project.open", {"path": str(path)})
+        yield client
+
+
+async def _call(client: Client, request_id: str, method: str, params: dict[str, Any] | None = None):
+    reply, _ = await client.call(request_id, method, params)
+    assert reply.type == "res", reply.error
+    return reply.result
+
+
+def _dump(path: Path) -> dict[str, list]:
+    conn = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
+    try:
+        present = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        dump: dict[str, list] = {}
+        for table in TABLES:
+            if table not in present:
+                dump[table] = []
+                continue
+            names = ", ".join(row[1] for row in conn.execute(f"PRAGMA table_info({table})"))
+            dump[table] = sorted(conn.execute(f"SELECT {names} FROM {table}").fetchall(), key=repr)
+        return dump
+    finally:
+        conn.close()
+
+
+async def _memory(client: Client) -> dict[str, Any]:
+    listed = await _call(client, "rl", "review.list")
+    return {
+        "list": listed,
+        "topics": {
+            row["id"]: await _call(client, "rg", "review.get", {"id": row["id"]}) for row in listed["topics"]
+        },
+    }
+
+
+async def _state(client: Client, path: Path) -> tuple[dict[str, list], dict[str, Any]]:
+    await _call(client, "s", "project.save")
+    return _dump(path), await _memory(client)
+
+
+async def _base(client: Client) -> str:
+    created = await _call(
+        client,
+        "c0",
+        "review.create",
+        {
+            "title": "Clash at pier 3",
+            "labels": ["structure"],
+            "pin": [1.0, 2.0, 3.0],
+            "viewpoint": {"camera": PIER},
+        },
+    )
+    return created["id"]
+
+
+CASES = [
+    ("review.create", "create", lambda topic: {"title": "Cover check", "labels": ["cover"]}),
+    (
+        "review.update",
+        "update",
+        lambda topic: {"id": topic, "fields": {"status": "Closed", "title": "Resolved"}},
+    ),
+    (
+        "review.comment",
+        "comment",
+        lambda topic: {"id": topic, "text": "Looks fine", "viewpoint": {"camera": PIER}},
+    ),
+    ("review.delete", "delete", lambda topic: {"ids": [topic]}),
+]
+
+
+@pytest.mark.parametrize(("method", "label", "params_of"), CASES, ids=[case[1] for case in CASES])
+async def test_each_review_command_undoes_and_redoes_to_the_same_file_and_memory(
+    server_url, project_file, method, label, params_of
+):
+    async with _session(server_url, project_file) as client:
+        topic = await _base(client)
+        before = await _state(client, project_file)
+        await _call(client, "c", method, params_of(topic))
+        after = await _state(client, project_file)
+        assert after != before, f"{method} changed nothing"
+        await _call(client, "u", "history.undo")
+        assert await _state(client, project_file) == before
+        await _call(client, "r", "history.redo")
+        assert await _state(client, project_file) == after
+
+
+async def test_topics_survive_a_save_and_a_reopen(server_url, project_file):
+    async with _session(server_url, project_file) as client:
+        topic = await _base(client)
+        await _call(client, "k", "review.comment", {"id": topic, "text": "Reinforce the cover"})
+        await _call(client, "s", "project.save")
+        before = await _memory(client)
+    async with _session(server_url, project_file) as client:
+        assert await _memory(client) == before
+        assert len(before["topics"][topic]["comments"]) == 1
+
+
+async def test_a_topic_is_listed_in_every_variant_and_never_compared(server_url, project_file):
+    async with _session(server_url, project_file) as client:
+        topic = await _base(client)
+        other = (await _call(client, "v", "variant.create", {"name": "B"}))["id"]
+        await _call(client, "a", "variant.activate", {"id": other})
+        listed = await _call(client, "rl", "review.list")
+        assert [row["id"] for row in listed["topics"]] == [topic]
+        base = (await _call(client, "vl", "variant.list"))["variants"][0]["id"]
+        compared = await _call(client, "cmp", "variant.compare", {"a": base, "b": other})
+        assert topic not in json.dumps(compared)
+
+
+async def test_list_filters_and_sorts_newest_first(server_url, project_file):
+    async with _session(server_url, project_file) as client:
+        first = (await _call(client, "c1", "review.create", {"title": "A", "labels": ["cover"]}))["id"]
+        await _call(client, "c2", "review.create", {"title": "B", "labels": ["structure"]})
+        await _call(client, "c3", "review.create", {"title": "C", "status": "Closed"})
+        cover = await _call(client, "f1", "review.list", {"label": "cover"})
+        assert [row["id"] for row in cover["topics"]] == [first]
+        closed = await _call(client, "f2", "review.list", {"status": "Closed"})
+        assert len(closed["topics"]) == 1
+        everything = await _call(client, "all", "review.list")
+        created = [
+            (await _call(client, "g", "review.get", {"id": row["id"]}))["created"]
+            for row in everything["topics"]
+        ]
+        assert created == sorted(created, reverse=True)
+
+
+REFUSALS = [
+    ("review.create", {"title": "   "}, "review.bad_title"),
+    ("review.create", {"title": "X", "origin": "bcf"}, "review.origin_made_here"),
+    ("review.create", {"title": "X", "components": ["not-an-id"]}, "review.id_not_entity"),
+    (
+        "review.create",
+        {"title": "X", "viewpoint": {"camera": {**PIER, "field_of_view": None}}},
+        "review.camera_form",
+    ),
+    (
+        "review.create",
+        {"title": "X", "viewpoint": {"camera": {**PIER, "direction": [0.0, 0.0, 0.0]}}},
+        "review.camera_zero",
+    ),
+    ("review.create", {"title": "X", "labels": ["a"] * 40}, "review.bad_labels"),
+    (
+        "review.create",
+        {"title": "X", "viewpoint": {"camera": PIER, "snapshot": "f" * 64}},
+        "review.snapshot_unknown",
+    ),
+    ("review.comment", {"id": "TOPIC", "text": "   "}, "review.bad_text"),
+    ("review.update", {"id": "TOPIC", "fields": {"title": "x\x07"}}, "review.bad_title"),
+    ("review.update", {"id": "missing", "fields": {}}, "review.id_not_entity"),
+    ("review.update", {"id": "00000000-0000-4000-8000-000000000000", "fields": {}}, "review.unknown_topic"),
+    ("review.delete", {"ids": []}, "review.no_ids"),
+]
+
+
+@pytest.mark.parametrize(("method", "params", "key"), REFUSALS, ids=[row[2] for row in REFUSALS])
+async def test_a_refusal_is_keyed_and_leaves_the_project_as_it_was(
+    server_url, project_file, method, params, key
+):
+    async with _session(server_url, project_file) as client:
+        topic = await _base(client)
+        params = json.loads(json.dumps(params).replace("TOPIC", topic))
+        before = await _memory(client)
+        reply, _ = await client.call("bad", method, params)
+        assert reply.type == "err"
+        assert reply.error.key == key, reply.error
+        assert await _memory(client) == before
+
+
+async def test_clearing_the_due_date_the_assignee_and_the_pin_undoes_and_redoes_byte_for_byte(
+    server_url, project_file
+):
+    async with _session(server_url, project_file) as client:
+        created = await _call(
+            client,
+            "c0",
+            "review.create",
+            {
+                "title": "Clash",
+                "assignee": "a@example.test",
+                "due_date": "2027-01-15",
+                "pin": [1.0, 2.0, 3.0],
+            },
+        )
+        topic = created["id"]
+        before = await _state(client, project_file)
+        await _call(
+            client,
+            "clear",
+            "review.update",
+            {"id": topic, "fields": {"due_date": None, "assignee": None, "pin": None}},
+        )
+        after = await _state(client, project_file)
+        cleared = await _call(client, "g", "review.get", {"id": topic})
+        assert cleared["due_date"] is None and cleared["assignee"] is None and cleared["pin"] is None
+        assert after != before
+        await _call(client, "u", "history.undo")
+        assert await _state(client, project_file) == before
+        await _call(client, "r", "history.redo")
+        assert await _state(client, project_file) == after
+
+
+@pytest.mark.parametrize(
+    "name", ["title", "topic_type", "status", "priority", "labels", "description", "stage"]
+)
+async def test_a_null_required_field_is_refused_with_its_key_and_the_project_is_unchanged(
+    server_url, project_file, name
+):
+    async with _session(server_url, project_file) as client:
+        topic = await _base(client)
+        before = await _memory(client)
+        reply, _ = await client.call("bad", "review.update", {"id": topic, "fields": {name: None}})
+        assert reply.type == "err"
+        assert reply.error.key == "review.field_required", reply.error
+        assert reply.error.args == {"field": name}
+        assert await _memory(client) == before

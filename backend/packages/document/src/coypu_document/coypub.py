@@ -44,6 +44,7 @@ from coypu_document import (
     junction_rows,
     migrations,
     placement_rows,
+    review_rows,
     sheet_rows,
     structure_rows,
 )
@@ -60,6 +61,7 @@ from coypu_kernel.geometry.alignment import Alignment
 from coypu_kinematics.run import KinematicsRun, Stop
 from coypu_kinematics.trainset_def import Trainset
 from coypu_model.context import CONTEXT_KINDS, ObjectOverride, refused_character
+from coypu_model.review import ReviewTopic
 from coypu_model.sources import (
     ANCHOR_MAX_M,
     MAX_REPORTED_CHANGES,
@@ -101,7 +103,9 @@ FETCHED_AT_SLACK = provider_cache.FETCHED_AT_SLACK  # a fetch time may run this 
 _BODY_NAME = re.compile(r"body([1-9][0-9]{0,5})(\.[a-z0-9]{1,16})", re.ASCII)  # a snapshot's body, exactly
 REPORT_COUNT_MAX = 10**9  # the largest count a stored change report may hold (F8)
 _SHA256 = re.compile(r"[0-9a-f]{64}")
+_SHA256_TOKEN = re.compile(r"(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])")
 ClipRegion = CorridorClip | BBoxClip
+FILE_BODY_TABLE = "file_body"  # the bytes of an embedded file or a snapshot, by SHA-256 (ADR 0014 §4)
 
 REQUIRED_TABLES_V2 = (
     "variant",
@@ -390,6 +394,10 @@ class ProjectDocument:
     engine_sources: kept_sources.StoredEngineSources | None = None
     # The IFC class overrides of the entities (ADR 0024 §3), by entity id: one `ifc_map` row each.
     ifc_map: dict[str, IfcMapRecord] = field(default_factory=dict)
+    # The review topics (T-229 A, ADR 0028 §5): context rows shared by every variant, by entity id. The PNG
+    # snapshots they name are in `review_snapshots` by SHA-256: each one a `file_body` row.
+    review_topics: dict[str, ReviewTopic] = field(default_factory=dict)
+    review_snapshots: dict[str, bytes] = field(default_factory=dict, repr=False)
 
     def alignment_designs(self) -> dict[str, StoredDesign]:
         """The alignment designs among the design rows, decoded, by id."""
@@ -461,10 +469,26 @@ def emit_rows(conn: sqlite3.Connection, images: Iterable[RowImage]) -> None:
         placeholders = ", ".join("?" for _ in columns)
         names = ", ".join(f'"{column}"' for column in columns)  # quoted: `order` is a keyword (stage table)
         # a blob and a definition are named by their content: one already held is the same row
-        verb = "INSERT OR IGNORE" if table in ("blob", "definition") else "INSERT"
+        verb = "INSERT OR IGNORE" if table in ("blob", "definition", FILE_BODY_TABLE) else "INSERT"
         if table == migrations.PROJECT_SETTING_TABLE:
             ensure_setting_table(conn)
         _insert(conn, f"{verb} INTO {table} ({names}) VALUES ({placeholders})", values)
+
+
+def review_images(topic: ReviewTopic, bodies: Mapping[str, bytes]) -> list[RowImage]:
+    """A review topic's row, and the `file_body` row of each snapshot it names that `bodies` holds (T-229 A).
+    A snapshot that is already in the file is not written again: `emit_rows` keeps the first row."""
+    images = [
+        _image(
+            "entity",
+            {"id": topic.id, "kind": review_rows.KIND, "parent": None, "data": review_rows.topic_text(topic)},
+        )
+    ]
+    for sha256 in review_rows.snapshot_hashes(topic):
+        data = bodies.get(sha256)
+        if data is not None:
+            images.append(_image(FILE_BODY_TABLE, {"sha256": sha256, "size": len(data), "data": data}))
+    return images
 
 
 def _entity_images(
@@ -972,6 +996,8 @@ def _insert_rows(
         emit_rows(conn, issue_note_images(note))
     if document.engine_sources is not None:
         emit_rows(conn, engine_sources_images(document.engine_sources))
+    for topic in document.review_topics.values():
+        emit_rows(conn, review_images(topic, document.review_snapshots))
 
 
 def _write_database(target: Path, document: ProjectDocument, saved_at: str) -> None:
@@ -1363,6 +1389,7 @@ def _decode_entities(
     rules = RulesSetting()
     notes: dict[str, IssueNote] = {}
     kept: kept_sources.StoredEngineSources | None = None
+    reviews: dict[str, ReviewTopic] = {}
     # The override rows are not read here: `_decode_overrides` reads them, and drops a damaged row (F2).
     rows = conn.execute(
         "SELECT id, kind, parent, data FROM entity WHERE kind <> ? AND variant_id IS NULL", (OVERRIDE_KIND,)
@@ -1388,6 +1415,8 @@ def _decode_entities(
                 notes[row_id] = _issue_note(row_id, data)
             elif kind == kept_sources.KIND and row_id == kept_sources.ROW_ID:
                 kept = kept_sources.decode(data, blobs)
+            elif kind == review_rows.KIND:
+                reviews[row_id] = review_rows.topic_of(row_id, data)
     runs: dict[str, StoredRun] = {}
     for run_id, parent, data in runs_raw:
         with _refusing(name, "entity"):
@@ -1404,7 +1433,31 @@ def _decode_entities(
         if trainset_id is not None and trainset_id not in trainsets:
             raise _damaged(name, "entity", "a run refers to a trainset the file does not hold")
         runs[run_id] = StoredRun(run, source, parent, trainset_id, attached_key)
-    return alignments, runs, trainsets, stops, rules, notes, kept
+    return alignments, runs, trainsets, stops, rules, notes, kept, reviews
+
+
+def _review_bodies(
+    conn: sqlite3.Connection, name: str, topics: Mapping[str, ReviewTopic]
+) -> dict[str, bytes]:
+    """The snapshot bodies a file's review topics name, and those its history names (T-229 A): a redo of a
+    command that added a topic the file no longer holds needs its bytes too. A history entry names a snapshot
+    only when its change set mentions a review topic, so only those entries are scanned for digests."""
+    wanted: set[str] = set()
+    for topic in topics.values():
+        wanted.update(review_rows.snapshot_hashes(topic))
+    for (text,) in conn.execute(
+        "SELECT change_set FROM history WHERE instr(change_set, ?) > 0", (review_rows.KIND,)
+    ).fetchall():
+        wanted.update(_SHA256_TOKEN.findall(text))
+    bodies: dict[str, bytes] = {}
+    for sha256 in sorted(wanted):
+        row = conn.execute(f"SELECT data FROM {FILE_BODY_TABLE} WHERE sha256 = ?", (sha256,)).fetchone()
+        if row is not None:
+            bodies[sha256] = bytes(row[0])
+    for topic in topics.values():
+        if any(sha256 not in bodies for sha256 in review_rows.snapshot_hashes(topic)):
+            raise _damaged(name, FILE_BODY_TABLE, "a snapshot of a review topic has no body in the file")
+    return bodies
 
 
 def _file_row(
@@ -2135,9 +2188,10 @@ def _decode_document(conn: sqlite3.Connection, name: str, readers: ReaderCatalog
     alignment_design_ids = {
         row_id for row_id, row in design.items() if row.kind == migrations.ALIGNMENT_DESIGN_KIND
     }
-    alignments, runs, trainsets, stops, rules, notes, kept = _decode_entities(
+    alignments, runs, trainsets, stops, rules, notes, kept, reviews = _decode_entities(
         conn, name, blobs, alignment_design_ids
     )
+    snapshots = _review_bodies(conn, name, reviews)
     _check_alignment_designs(name, design, alignments)
     file_rows = _decode_file_rows(conn, name)
     sources, report_warnings = _decode_sources(conn, name, blobs, file_rows, readers)
@@ -2173,6 +2227,8 @@ def _decode_document(conn: sqlite3.Connection, name: str, readers: ReaderCatalog
         issue_notes=notes,
         engine_sources=kept,
         ifc_map=ifc_map,
+        review_topics=reviews,
+        review_snapshots=snapshots,
     )
 
 
@@ -2618,6 +2674,8 @@ def decode_entity(
             return _issue_note(row_id, data)
         if kind == kept_sources.KIND and row_id == kept_sources.ROW_ID:
             return kept_sources.decode(data, blobs)
+        if kind == review_rows.KIND:
+            return review_rows.topic_of(row_id, data)
     raise _damaged(name, "entity", f"a row of kind '{kind}' is not one this build edits")
 
 

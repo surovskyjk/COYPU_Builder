@@ -398,6 +398,11 @@ def test_the_method_registry_says_what_changes_state_and_what_can_be_busy():
         "stage.reorder",
         "stage.update",
         "variant.activate",
+        "review.create",  # T-229 A: the review topics change the document
+        "review.update",
+        "review.comment",
+        "review.delete",
+        "review.attach_snapshot",  # it changes the session's uploads
         "variant.create",
         "variant.delete",
         "variant.rename",

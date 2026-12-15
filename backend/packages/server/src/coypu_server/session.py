@@ -35,6 +35,7 @@ from coypu_kinematics.run import KinematicsRun, Stop
 from coypu_kinematics.trainset_def import Trainset
 from coypu_kinematics.vehicle import CoypuVehicleRows
 from coypu_model.context import CONTEXT_KINDS, ObjectOverride
+from coypu_model.review import ReviewTopic
 from coypu_model.sources import ChangeReport, SourceDataset, SourceKind
 from coypu_server.design_cache import EvaluationCache
 from coypu_server.drawing_cache import DrawingCache
@@ -537,6 +538,10 @@ class ProjectState:
     # The rule packs and the notes on issues (T-189, ADR 0021): saved as context rows.
     rules: coypub.RulesSetting = field(default_factory=coypub.RulesSetting)
     issue_notes: dict[str, coypub.IssueNote] = field(default_factory=dict)
+    # The review topics (T-229 A, ADR 0028 §5): context rows shared by every variant, by entity id, and the
+    # PNG snapshots they name by SHA-256: the `file_body` rows, which a command writes.
+    review_topics: dict[str, ReviewTopic] = field(default_factory=dict)
+    review_snapshots: dict[str, bytes] = field(default_factory=dict, repr=False)
     # The newest full check run (T-189): derived data, never saved; stale once the revision moves.
     check_result: object | None = field(default=None, repr=False)
     # What the checks keep from one run to the next (T-196): the spacing samples of each pair of tracks, with
@@ -880,6 +885,19 @@ class PendingCapture:
     refusal: Exception | None = None
 
 
+@dataclass(eq=False)
+class ReviewUpload:
+    """One PNG snapshot sent in parts (T-229 A, `review.attach_snapshot`). `chunks` are the parts received
+    so far, in order. Once the last part is in and the PNG is checked, `sha256` and `png` are set, and
+    `expires` is the clock time the upload is dropped at unless a command names its digest first."""
+
+    parts: int
+    chunks: list[bytes] = field(default_factory=list, repr=False)
+    sha256: str | None = None
+    png: bytes | None = field(default=None, repr=False)
+    expires: float = 0.0
+
+
 @dataclass
 class Session:
     session_id: str
@@ -910,6 +928,8 @@ class Session:
     app_send: Callable[[bytes], None] | None = field(default=None, repr=False)
     # The capture in progress, if any: at most one per session (T-146, Part B).
     capture: PendingCapture | None = field(default=None, repr=False)
+    # The snapshot uploads of this session, by upload id, until a command names them or they expire (T-229 A).
+    review_uploads: dict[str, ReviewUpload] = field(default_factory=dict, repr=False)
     # The document change of the request being answered, if it changed the document: `document.changed` is
     # sent to every member of the session after the reply (T-166 B1). Set and cleared on the event loop.
     pending_change: object | None = field(default=None, repr=False)

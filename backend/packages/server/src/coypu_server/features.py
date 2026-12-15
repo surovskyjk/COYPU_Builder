@@ -73,6 +73,15 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     ),
     "drawing.compose": FeatureHandler("coypu_server.drawing_views", "handle_drawing_compose"),
     "drawing.font": FeatureHandler("coypu_server.drawing_views", "handle_drawing_font"),
+    # T-229 A: the review topics and their snapshots (ADR 0028 §5)
+    "review.list": FeatureHandler("coypu_server.review_commands", "handle_review_list"),
+    "review.get": FeatureHandler("coypu_server.review_commands", "handle_review_get"),
+    "review.snapshot": FeatureHandler("coypu_server.review_commands", "handle_review_snapshot"),
+    "review.create": FeatureHandler("coypu_server.review_commands", "handle_review_create", command=True),
+    "review.update": FeatureHandler("coypu_server.review_commands", "handle_review_update", command=True),
+    "review.comment": FeatureHandler("coypu_server.review_commands", "handle_review_comment", command=True),
+    "review.delete": FeatureHandler("coypu_server.review_commands", "handle_review_delete", command=True),
+    "review.attach_snapshot": FeatureHandler("coypu_server.review_commands", "handle_review_attach_snapshot"),
 }
 
 

@@ -3,8 +3,8 @@
 A command names the row groups it touches, as keys. A group is one of:
 
 - `("entity", id)`: an entity row (an alignment, a run, a trainset, the stops, an object override, the
-  rule-pack setting, an issue note (T-189), the kept engine sources (T-170 B2c), or a design row, which
-  names a variant: an alignment design is one, T-167 and T-173);
+  rule-pack setting, an issue note (T-189), the kept engine sources (T-170 B2c), a review topic (T-229 A), or
+  a design row, which names a variant: an alignment design is one, T-167 and T-173);
 - `("variant", id)` and `("stage", id)`: one variant row and one construction stage row (T-167);
 - `("source", id)`: a source's header row: its record without its objects, with its settings, report
   and flags;
@@ -57,6 +57,8 @@ IFC_MAP = "ifc_map"
 WBS = "wbs"
 SETTING = "setting"
 BLOB_TABLE = "blob"
+SIDE_TABLES = (BLOB_TABLE, coypub.FILE_BODY_TABLE)
+"""The tables whose rows a commit writes beside the change, named by content: arrays and file bodies."""
 ENTITY_EXTRA_COLUMNS: tuple[str, ...] = tuple(column.split()[0] for column in migrations.ENTITY_COLUMNS)
 """The entity columns the document does not model (ADR 0014 §4), by name."""
 
@@ -154,6 +156,8 @@ def key_images(document: ProjectDocument, key: RowKey) -> tuple[RowImage, ...]:
         if identity == kept_sources.ROW_ID:
             stored = document.engine_sources
             return () if stored is None else tuple(coypub.engine_sources_images(stored))
+        if identity in document.review_topics:
+            return tuple(coypub.review_images(document.review_topics[identity], document.review_snapshots))
         return ()
     if group == SOURCE:
         if identity in document.sources:
@@ -243,6 +247,7 @@ def _in_document_order(document: ProjectDocument, keys: Iterable[RowKey]) -> lis
         *((ENTITY, identity) for identity in document.design),
         (ENTITY, coypub.RULES_ROW_ID),
         *((ENTITY, identity) for identity in document.issue_notes),
+        *((ENTITY, identity) for identity in document.review_topics),
         *((IFC_MAP, identity) for identity in document.ifc_map),
     )
     for position, key in enumerate(held):
@@ -263,8 +268,8 @@ def make_changes(
         images = key_images(document, key)
         if key[0] == ENTITY:
             images = carry_entity_columns(before, images)
-        after = tuple(image for image in images if image[0] != BLOB_TABLE)
-        blobs = tuple(image for image in images if image[0] == BLOB_TABLE)
+        after = tuple(image for image in images if image[0] not in SIDE_TABLES)
+        blobs = tuple(image for image in images if image[0] in SIDE_TABLES)
         if not _differs(before, after):
             continue
         bodies: tuple[StoredFile, ...] = ()

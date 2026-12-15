@@ -39,6 +39,17 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 
 | Key | Arguments | English template |
 | --- | --- | --- |
+| `review.bad_id` | — | `a review topic's id is not a UUID` |
+| `review.bad_origin` | `origin` | `'{origin}' is not a topic origin` |
+| `review.bad_sha` | — | `a snapshot is not a SHA-256` |
+| `review.camera_kind` | `kind` | `'{kind}' is not a camera kind` |
+| `review.lists` | — | `a topic's viewpoints and comments are not lists` |
+| `review.not_finite` | `name` | `'{name}' is not a finite number` |
+| `review.not_list` | `name` | `'{name}' is not a list` |
+| `review.not_record` | `what` | `{what} is not a record` |
+| `review.not_text` | `name` | `'{name}' is not text` |
+| `review.not_vector` | `name` | `'{name}' is not three numbers` |
+| `review.record` | — | `a review topic is not a record` |
 | `setting.bad_value` | `name`, `expected` | `the project setting '{name}' takes {expected}` |
 | `setting.unknown_key` | `name` | `'{name}' is not a project setting` |
 | `sheet.row_shape` | `what` | `the sheet row is not valid: {what}` |
@@ -90,6 +101,35 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `sheet.overlap` | `first`, `second` | `the title block cells {first} and {second} overlap` |
 | `sheet.paper` | `detail` | `the paper is not an A size or a size between 50 and 5000 mm: {detail}` |
 | `sheet.schema` | `detail` | `{detail}` |
+
+## coypu_io_bcf
+
+| Key | Arguments | English template |
+| --- | --- | --- |
+| `bcf.archive_too_large` | `size`, `limit` | `the archive's members hold {size} bytes, more than the limit of {limit}` |
+| `bcf.bad_camera` | `member` | `the camera of {member} is neither a perspective nor an orthogonal one` |
+| `bcf.bad_guid` | `text` | `'{text}' is not a GUID` |
+| `bcf.bad_number` | `text`, `member` | `'{text}' in {member} is not a finite number` |
+| `bcf.bad_value` | `element`, `member`, `text` | `{element} in {member} holds '{text}', which is not valid` |
+| `bcf.cannot_read` | `path`, `reason` | `cannot read {path}: {reason}` |
+| `bcf.cannot_write` | `path`, `reason` | `cannot write {path}: {reason}` |
+| `bcf.duplicate_member` | `member` | `the archive holds the member {member} twice` |
+| `bcf.member_too_large` | `member`, `size`, `limit` | `the member {member} holds {size} bytes, more than the limit of {limit}` |
+| `bcf.missing_member` | `member`, `owner` | `{member} is named by {owner} but the archive has no such member` |
+| `bcf.missing_version` | — | `the archive has no bcf.version` |
+| `bcf.not_zip` | `path` | `{path} is not a BCF archive, which is a zip file` |
+| `bcf.schema.camera` | `member`, `count` | `{member}: a viewpoint holds {count} cameras, not one` |
+| `bcf.schema.element_missing` | `member`, `element` | `{member}: the required element {element} is missing` |
+| `bcf.schema.guid` | `member`, `text` | `{member}: '{text}' is not a GUID` |
+| `bcf.schema.guid_folder` | `member`, `guid` | `{member}: the topic GUID {guid} does not name its folder` |
+| `bcf.schema.member_missing` | `member`, `owner` | `{member} is named by {owner} but the archive has no such member` |
+| `bcf.schema.order` | `member`, `element` | `{member}: {element} comes out of schema order` |
+| `bcf.schema.version` | `found` | `the BCF version is {found}, not 3.0` |
+| `bcf.schema.xml` | `member`, `reason` | `{member} is not well-formed XML: {reason}` |
+| `bcf.too_many_members` | `count`, `limit` | `the archive holds {count} members, more than the limit of {limit}` |
+| `bcf.unsafe_name` | `member` | `the member name {member} is absolute or leaves the archive` |
+| `bcf.version_unsupported` | `found` | `the BCF version is {found}; only 3.0 is read` |
+| `bcf.xml` | `member`, `reason` | `{member} is not well-formed XML: {reason}` |
 
 ## coypu_io_gis
 
@@ -206,6 +246,32 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `recipe.symbol_undefined` | `symbol` | `'{symbol}' is used before a step names it with 'as'` |
 | `recipe.unknown_export` | `kind` | `unknown export '{kind}'` |
 | `recipe.unknown_method` | `method` | `unknown method '{method}'` |
+| `review.bad_author` | `limit` | `an author is 1 to {limit} characters, with no control character` |
+| `review.bad_description` | `limit` | `a description is at most {limit} characters` |
+| `review.bad_label` | `limit` | `a label is 1 to {limit} characters, with no control character` |
+| `review.bad_labels` | `limit` | `a topic takes at most {limit} labels` |
+| `review.bad_name` | `limit` | `a name is 1 to {limit} characters, with no control character` |
+| `review.bad_parts` | `max`, `part`, `parts` | `a snapshot has 1 to {max} parts, and part {part} of {parts} is not one of them` |
+| `review.bad_pin` | — | `a pin is three finite numbers: easting, northing and height` |
+| `review.bad_stage` | `limit` | `a stage is at most {limit} characters` |
+| `review.bad_text` | `limit` | `a comment is 1 to {limit} characters, with no control character` |
+| `review.bad_title` | `limit` | `a title is 1 to {limit} characters, with no control character` |
+| `review.bad_word` | `field`, `limit` | `'{field}' is 1 to {limit} characters, with no control character` |
+| `review.camera_form` | `kind` | `'{kind}' is not a valid camera: perspective takes a field of view, orthogonal a scale` |
+| `review.camera_value` | `name` | `the camera's {name} is not a finite number in its range` |
+| `review.camera_zero` | `name` | `the camera's {name} is a zero vector` |
+| `review.field_required` | `field` | `'{field}' cannot be cleared: a review topic keeps its {field}` |
+| `review.id_not_entity` | `text` | `'{text}' is not an entity id` |
+| `review.no_ids` | — | `give at least one review topic id` |
+| `review.not_png` | — | `the snapshot is not a PNG` |
+| `review.origin_made_here` | `origin` | `a topic made here has the origin app or vr, not '{origin}'` |
+| `review.part_out_of_order` | `part`, `next` | `part {part} came out of order: the next part of this upload is {next}` |
+| `review.part_too_large` | `part`, `size` | `part {part} holds {size} bytes, more than 512 KiB` |
+| `review.sha_not_digest` | `text` | `'{text}' is not a SHA-256 (64 lower-case hexadecimal digits)` |
+| `review.snapshot_missing` | `sha256` | `the project holds no snapshot with the SHA-256 {sha256}` |
+| `review.snapshot_too_large` | `limit` | `a snapshot holds at most {limit} bytes (15 MiB)` |
+| `review.snapshot_unknown` | `sha256` | `no snapshot has the SHA-256 {sha256}: attach it first, or it has expired` |
+| `review.unknown_topic` | `id` | `no review topic has the id {id}` |
 | `sheet.field_key` | `key` | `the field key '{key}' is not valid: a letter, then letters, digits, '.' or '_'` |
 | `sheet.field_value` | `key` | `the value of the field '{key}' is too long or holds a control character` |
 | `sheet.fields` | `limit` | `a sheet holds at most {limit} user fields` |

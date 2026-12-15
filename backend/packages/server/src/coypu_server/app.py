@@ -669,13 +669,21 @@ def _capture_part_reply(conn: Connection, hub: SessionHub, envelope: Envelope, t
 
 
 def _png_blob(envelope: Envelope, tail: bytes) -> bytes:
-    """The one blob of a capture part: `png`, of bytes, lying inside the frame."""
+    """The one blob of a capture or snapshot part: `png`, of bytes, lying inside the frame."""
     ref = next((ref for ref in envelope.blobs if ref.name == "png"), None)
     if ref is None or ref.dtype != CAPTURE_PART_DTYPE or len(ref.shape) != 1:
-        raise ProtocolError(ErrorCode.BAD_PARAMS, "view.capture_result needs one png blob of bytes")
+        raise ProtocolError(ErrorCode.BAD_PARAMS, f"{envelope.method} needs one png blob of bytes")
     if ref.offset < 0 or ref.length < 0 or ref.offset + ref.length > len(tail):
         raise ProtocolError(ErrorCode.BAD_PARAMS, "the png blob lies outside the frame")
     return bytes(tail[ref.offset : ref.offset + ref.length])
+
+
+def _with_png_part(envelope: Envelope, tail: bytes) -> Envelope:
+    """A `review.attach_snapshot` request with its part's blob `png` put into its params (T-229 A): the
+    handler takes the bytes as a param, as the blob is only read here."""
+    params = dict(envelope.params) if isinstance(envelope.params, dict) else {}
+    params["png"] = _png_blob(envelope, tail)
+    return msgspec.structs.replace(envelope, params=params)
 
 
 async def _route(conn: Connection, envelope: Envelope, handler) -> None:
@@ -869,6 +877,12 @@ async def _handle_connection(ws: ServerConnection, token: str | None, hub: Sessi
             if locked is not None:  # the project is open read-only: another process holds its lock (ADR 0014)
                 _send(conn, _error_frame(envelope.id, envelope.method, locked.code, locked.message))
                 continue
+            if envelope.method == "review.attach_snapshot":
+                try:
+                    envelope = _with_png_part(envelope, tail)
+                except ProtocolError as exc:
+                    _send(conn, _error_frame(envelope.id, envelope.method, exc.code, exc.message))
+                    continue
             await _route(conn, envelope, handler)
     except ConnectionClosed:
         pass

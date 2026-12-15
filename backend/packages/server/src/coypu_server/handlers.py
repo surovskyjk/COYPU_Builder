@@ -847,13 +847,15 @@ UNMARKED_METHODS = frozenset(
         "history.redo",
         "history.goto",
         "variant.activate",
+        "review.attach_snapshot",
     }
 )
 """Mutating methods that are not recorded as an untracked change: the hello changes only the session, the
 three
 project methods replace or save the project, and the two history steps record their own change in the working
 copy (ADR 0013 §4), so recording them again would drop the redo entries. The variant activation changes only
-the session (T-167), so it has no history entry either."""
+the session (T-167), so it has no history entry either. The snapshot upload (T-229 A) changes only the
+session's uploads, for the same reason."""
 
 SOURCE_UNAVAILABLE_WARNING = "'{name}': its files are not in this project file"
 _NO_FILES = "its files are not in this project file"  # the reason a source with no files shows (T-156 A2)
@@ -1132,6 +1134,7 @@ def content_snapshot(session: Session) -> tuple | None:
         dict(project.design),
         dict(project.definitions),
         dict(project.issue_notes),
+        dict(project.review_topics),
         project.stops,
         dict(project.sources),
         project.crs,
@@ -1267,6 +1270,8 @@ def _document_of(project: ProjectState, name: str) -> coypub.ProjectDocument:
         definitions=dict(project.definitions),
         engine_sources=project.engine_sources.stored(),
         ifc_map=dict(project.ifc_map),
+        review_topics=dict(project.review_topics),
+        review_snapshots=dict(project.review_snapshots),
     )
 
 
@@ -1753,6 +1758,7 @@ def _memory_keys(
     keys += [(recorder.ENTITY, identity) for identity in document.trainsets]
     keys += [(recorder.ENTITY, identity) for identity in document.overrides]
     keys += [(recorder.ENTITY, identity) for identity in document.issue_notes]
+    keys += [(recorder.ENTITY, identity) for identity in document.review_topics]
     keys += [(recorder.IFC_MAP, identity) for identity in document.ifc_map]
     keys.append((recorder.ENTITY, coypub.STOPS_ROW_ID))
     keys.append((recorder.ENTITY, coypub.RULES_ROW_ID))
@@ -1989,6 +1995,8 @@ async def handle_project_open(session: Session, params: dict[str, Any] | None) -
             definitions=dict(document.definitions),
             rules=document.rules,
             issue_notes=dict(document.issue_notes),
+            review_topics=dict(document.review_topics),
+            review_snapshots=dict(document.review_snapshots),
             engine_sources=EngineSources.from_stored(document.engine_sources),
             # the file's revision, and one more when the re-reads changed an editable project: it is then
             # unsaved

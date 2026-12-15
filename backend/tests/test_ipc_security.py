@@ -46,7 +46,10 @@ def test_every_method_declares_a_tier_and_only_the_session_pair_is_stable():
         assert isinstance(spec.stability, Stability), spec.name
     stable = {spec.name for spec in METHODS if spec.stability is Stability.STABLE}
     assert stable == {"session.hello", "session.ping"}
-    client_only = {"view.capture_result"}  # the app's answer to a capture: internal, like its event (T-146 B)
+    client_only = {
+        "view.capture_result",  # the app's answer to a capture: internal, like its event (T-146 B)
+        "review.attach_snapshot",  # the app's upload of a snapshot part (T-229 A): internal, sent by the app
+    }
     assert {s.stability for s in METHODS if s.name not in stable | client_only} == {Stability.EXPERIMENTAL}
     assert {s.stability for s in METHODS if s.name in client_only} == {Stability.INTERNAL}
     assert next(s for s in METHODS if s.name == "alignment.envelope").stability is Stability.EXPERIMENTAL

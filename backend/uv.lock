@@ -10,6 +10,7 @@ members = [
     "coypu-document",
     "coypu-drafting",
     "coypu-engines",
+    "coypu-io-bcf",
     "coypu-io-coypu",
     "coypu-io-drawings",
     "coypu-io-gis",
@@ -177,6 +178,7 @@ dependencies = [
     { name = "coypu-document" },
     { name = "coypu-drafting" },
     { name = "coypu-engines" },
+    { name = "coypu-io-bcf" },
     { name = "coypu-io-coypu" },
     { name = "coypu-io-drawings" },
     { name = "coypu-io-gis" },
@@ -220,6 +222,7 @@ requires-dist = [
     { name = "coypu-document", editable = "packages/document" },
     { name = "coypu-drafting", editable = "packages/drafting" },
     { name = "coypu-engines", editable = "packages/engines" },
+    { name = "coypu-io-bcf", editable = "packages/io-bcf" },
     { name = "coypu-io-coypu", editable = "packages/io-coypu" },
     { name = "coypu-io-drawings", editable = "packages/io-drawings" },
     { name = "coypu-io-gis", editable = "packages/io-gis" },
@@ -353,6 +356,17 @@ requires-dist = [
     { name = "numpy", specifier = ">=2.4.2,<3" },
     { name = "pyclothoids", specifier = ">=0.2.0,<0.3" },
 ]
+
+[[package]]
+name = "coypu-io-bcf"
+version = "0.1.0"
+source = { editable = "packages/io-bcf" }
+dependencies = [
+    { name = "coypu-kernel" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "coypu-kernel", editable = "packages/kernel" }]
 
 [[package]]
 name = "coypu-io-coypu"

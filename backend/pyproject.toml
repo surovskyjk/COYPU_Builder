@@ -5,7 +5,7 @@ description = "COYPU Builder backend: the meta-package. It depends on every memb
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.13,<3.14"
-dependencies = ["coypu-kernel", "coypu-kinematics", "coypu-model", "coypu-design", "coypu-document", "coypu-protocol", "coypu-io-landxml", "coypu-io-mesh", "coypu-io-ifc", "coypu-io-model", "coypu-io-coypu", "coypu-io-gis", "coypu-server", "coypu-cli", "coypu-engines", "coypu-params", "coypu-drafting", "coypu-io-drawings"]
+dependencies = ["coypu-kernel", "coypu-kinematics", "coypu-model", "coypu-design", "coypu-document", "coypu-protocol", "coypu-io-landxml", "coypu-io-mesh", "coypu-io-ifc", "coypu-io-model", "coypu-io-coypu", "coypu-io-gis", "coypu-server", "coypu-cli", "coypu-engines", "coypu-params", "coypu-drafting", "coypu-io-drawings", "coypu-io-bcf"]
 
 [project.optional-dependencies]
 gis = ["coypu-io-gis[gis]", "coypu-io-mesh[gis]", "coypu-server[gis]"]
@@ -49,6 +49,7 @@ coypu-engines = { workspace = true }
 coypu-params = { workspace = true }
 coypu-drafting = { workspace = true }
 coypu-io-drawings = { workspace = true }
+coypu-io-bcf = { workspace = true }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -60,7 +61,7 @@ filterwarnings = ["error::DeprecationWarning:coypu_.*"]
 # `ruff format --check . ../tools` from this directory.
 line-length = 110
 target-version = "py313"
-src = ["src", "tests", "../tools", "packages/kernel/src", "packages/kinematics/src", "packages/model/src", "packages/design/src", "packages/document/src", "packages/protocol/src", "packages/io-landxml/src", "packages/io-mesh/src", "packages/io-ifc/src", "packages/io-model/src", "packages/io-coypu/src", "packages/io-gis/src", "packages/server/src", "packages/cli/src", "packages/mcp/src", "packages/engines/src", "packages/params/src", "packages/drafting/src", "packages/io-drawings/src"]
+src = ["src", "tests", "../tools", "packages/kernel/src", "packages/kinematics/src", "packages/model/src", "packages/design/src", "packages/document/src", "packages/protocol/src", "packages/io-landxml/src", "packages/io-mesh/src", "packages/io-ifc/src", "packages/io-model/src", "packages/io-coypu/src", "packages/io-gis/src", "packages/server/src", "packages/cli/src", "packages/mcp/src", "packages/engines/src", "packages/params/src", "packages/drafting/src", "packages/io-drawings/src", "packages/io-bcf/src"]
 extend-exclude = ["packages/engines/src/coypu_engines/vehicle_engine.py", "packages/engines/src/coypu_engines/geometry_engine.py"]
 
 [tool.ruff.lint]

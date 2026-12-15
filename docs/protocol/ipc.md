@@ -2578,6 +2578,225 @@ The bundled font's TrueType bytes (blob `font`, as `|u1`) for a face (`regular` 
 
 **Errors**: `E_BAD_PARAMS`, `E_INTERNAL`
 
+### `review.list`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+List the review topics, newest first, without their viewpoints' detail. Topics are shared by every variant. Optional filters: a status, a label, a component (an entity id).
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `status` | `str | None` | `None` |
+| `label` | `str | None` | `None` |
+| `component` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `topics` | `tuple[ReviewTopicSummaryDTO, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`
+
+### `review.get`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+One review topic, complete: its fields, components, viewpoints (cameras, selections and snapshot digests) and comments. The snapshots' bytes come from `review.snapshot`.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `guid` | `str` | required |
+| `title` | `str` | required |
+| `topic_type` | `str` | required |
+| `status` | `str` | required |
+| `priority` | `str` | required |
+| `labels` | `tuple[str, ...]` | required |
+| `description` | `str` | required |
+| `assignee` | `str | None` | required |
+| `due_date` | `str | None` | required |
+| `stage` | `str` | required |
+| `author` | `str` | required |
+| `created` | `str` | required |
+| `modified_author` | `str` | required |
+| `modified` | `str` | required |
+| `components` | `tuple[str, ...]` | required |
+| `unresolved_global_ids` | `tuple[str, ...]` | required |
+| `pin` | `tuple[float, float, float] | None` | required |
+| `viewpoints` | `tuple[ViewpointDTO, ...]` | required |
+| `comments` | `tuple[CommentDTO, ...]` | required |
+| `origin` | `str` | required |
+| `related_issue` | `str | None` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`
+
+### `review.snapshot`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The PNG of a snapshot the project holds, by its SHA-256, as the blob `png`.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `sha256` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `sha256` | `str` | required |
+| `size` | `int` | required |
+
+**Blobs**
+
+| Name | dtype | Shape | Description |
+|---|---|---|---|
+| `png` | `<u1` | `(n,)` | The PNG's bytes. |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`
+
+### `review.create`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Add a review topic, with an optional viewpoint and components. Its id is the new entity id, and its GUID is the same UUID. One history entry; undoable. A snapshot is named by the SHA-256 that `review.attach_snapshot` returned.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `title` | `str` | required |
+| `topic_type` | `str` | `'Issue'` |
+| `status` | `str` | `'Open'` |
+| `priority` | `str` | `'Normal'` |
+| `labels` | `tuple[str, ...]` | `()` |
+| `description` | `str` | `''` |
+| `assignee` | `str | None` | `None` |
+| `due_date` | `str | None` | `None` |
+| `stage` | `str` | `''` |
+| `pin` | `tuple[float, float, float] | None` | `None` |
+| `viewpoint` | `ViewpointInDTO | None` | `None` |
+| `components` | `tuple[str, ...]` | `()` |
+| `origin` | `str` | `'app'` |
+| `related_issue` | `str | None` | `None` |
+| `author` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `review.update`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Change the fields of a review topic that are given. The server sets `modified` and `modified_author`. One history entry; undoable.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `fields` | `ReviewFields` | required |
+| `author` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `review.comment`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Add a comment to a review topic, with its viewpoint when one is given. The comment's GUID is new. One history entry; undoable.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `text` | `str` | required |
+| `viewpoint` | `ViewpointInDTO | None` | `None` |
+| `author` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `comment` | `str` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `review.delete`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Delete review topics by id. One history entry; undoable.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `ids` | `tuple[str, ...]` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `removed` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `review.attach_snapshot`
+
+**Stability**: `internal`  ·  **Changes state**: yes  ·  **Effects**: none
+
+One part of a PNG for a review topic's viewpoint, sent before the command that names it: parts from 0 in order, at most 32, each one blob `png` of at most 512 KiB. The last part checks the PNG (its signature and size) and answers its SHA-256. An upload no command names within 10 minutes, or by the end of the session, is dropped. A part out of order or repeated, one too large, or a PNG that is not one, fails with its key.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `upload_id` | `str` | required |
+| `part` | `int` | required |
+| `parts` | `int` | required |
+| `png` | `bytes` | `b''` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `sha256` | `str | None` | `None` |
+
+**Blobs**
+
+| Name | dtype | Shape | Description |
+|---|---|---|---|
+| `png` | `<u1` | `(n,)` | One part of the PNG, at most 512 KiB. |
+
+**Errors**: `E_NO_SESSION`, `E_BAD_PARAMS`, `E_INTERNAL`, `E_READ_ONLY`
+
 ### `entity.set_status`
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
