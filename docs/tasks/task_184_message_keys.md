@@ -140,3 +140,31 @@ Acceptance 5 is not met. The pseudolocale capture showed English twice:
      (`import.crs_differs`);
    - a refused edit, either with one error or with the refs of item 3.
 5. **The client's last fallbacks.** The `get("message")` reads that remain go through `Messages`.
+
+## Part C first slice outcome and the second slice (2026-12-15)
+
+**The first slice** landed with wave 12 (14eb787):
+- **Item 1, the ratchet (F122).** `tests/test_message_keys.py` walks every module under `backend/packages/*/src/`:
+  139 modules, 1 221 inline sites. `PENDING` holds each module's exact count. The largest are `handlers.py` (168),
+  `params/expr.py` (55) and `document/coypub.py` (44).
+- **Item 3, multi-error refusals (F121).** `ErrorInfo.refs` carries one `MessageRef` per error, in order. ADR 0019
+  is amended.
+- **Item 4, the capture**, in part. The import shot opens two samples, one declaring no CRS and one declaring
+  EPSG:5514, so its report shows the keyed `import.crs_differs` warning pseudolocalised. The refusal's refs show
+  pseudolocalised and joined by "; ".
+- **Item 5.** Every client read of a backend message goes through `Messages`, and a backend test checks it.
+
+**The second slice** is the rest:
+1. **The sweep** (item 2) of the `PENDING` modules, smallest first, in slices. Each slice checks that the wire's
+   English is byte-identical to the base commit's.
+2. **Argument kinds (F129).** Each argument of a key names its kind: a length with its decimals, a chainage, a
+   count, a text, a code. `Messages.fill` formats each through `Fmt`, as the English does, and
+   `docs/protocol/messages.md` lists the kinds. A non-finite value is sent as text (F123).
+3. **Developer errors (F127).** An error that only a developer can meet, such as an import-time table check, is
+   raised as a category that the walk skips, with its reason. It is not keyed.
+4. **The capture's gaps.**
+   - The Profile readout shows a refusal of several errors in full (F130).
+   - The pseudolocale catalogue covers the client's own strings from `coypu.pot` as well as the backend keys, so
+     the import dialog's notice and labels show pseudolocalised (F131).
+   - The capture's provider skip matches a key, not English (F132).
+   - The refused-release step expects the refusal. Check it on the base first (F133).

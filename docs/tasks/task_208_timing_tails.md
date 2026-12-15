@@ -125,3 +125,19 @@ messages in its own module and touches the shared files at one line.
 
 - New targets. This task meets the existing ones.
 - Track-mesh bakes in a process pool (T-205's out-of-scope note stands).
+
+## Outcome (2026-12-15)
+
+Landed with wave 12 (2d1583b):
+- **D.** `coypu_protocol/spec.py` holds the shared types. `messages.py` re-exports them and builds `METHODS` with
+  `FEATURE_METHODS`. The variants moved to `messages_variants.py` as the example. The protocol docs and the MCP
+  tool list (72 tools) are byte-identical.
+- **C.** `coypu_server/features.py`: `FeatureHandler(module, function, command=False)` and `FEATURE_HANDLERS`,
+  empty in production, with `check_disjoint`. `app._handler_of` resolves a method from `DISPATCH`, then from the
+  map, importing the module on the first call. `commands.is_command` reads the entry's flag. Undo, redo and
+  history jumps need no map: they replay from the journal's before-images (ADR 0013 §2).
+- **A.** The e2e timings name the step of every sample. `coypu_server/profiling.py` writes a profile of each
+  request over `COYPU_PROFILE_OVER_MS` (300 ms) when `COYPU_PROFILE_DIR` is set.
+
+Not done: the warm-up of the modules that first requests import. The worker never got the machine lock for its
+trace, so it moved to T-209 A. "Adding methods" in `docs/tasks/README.md` gives the steps for a new method.

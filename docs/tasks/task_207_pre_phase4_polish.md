@@ -110,3 +110,14 @@ Find out why, and report the cause before you fix it.
   definition.
 - F63, the panel focus model. It is a design question, for its own task.
 - Timing work: T-208.
+
+## Outcome (2026-12-15)
+
+Landed with wave 12 (30bcd74). Met: the plan's re-framing after a layout change, the span framing of Go to, the
+stage list and the Library dock at 1280 × 800, every rail design drawn in 3D and muted in the plan, the runner's
+`--order` and `--seed` and its default `-c`, the hygiene scan for local paths, and the exit tour's four scenarios
+on round ground (eight runs, all exit 0). The Track group's eye stands for "a design hidden in the Layers panel",
+since the panel has no eye per design.
+
+Not met, and recorded as findings: the variant picker's ellipsis (F135), and the exit tour shots of the six tram
+designs, the second tram track and the station's track (F136).

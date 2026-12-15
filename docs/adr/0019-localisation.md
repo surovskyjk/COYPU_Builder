@@ -70,6 +70,12 @@ Numbers are formatted by hand, in several places, with a fixed decimal point.
 **Amended 2026-12-15 by ADR 0027 (§8).** For files the backend writes, a report's labels come from io-reports'
 keyed table for the request's `language`. IPC replies stay untranslated.
 
+**Amended 2026-12-15 (T-184 Part C).** A refusal of several errors carries `refs` on its `ErrorInfo`: one
+`MessageRef` per error, in order, each with the error's key and raw values. An unkeyed error has an empty key and
+its English. `message` stays the English of all the errors, joined with "; ". A client shows the refs through
+`Messages.text`, joined with "; ", when there are refs. `refs` is empty on every other error, so the change is
+additive on the wire.
+
 ## Consequences
 
 - English output is unchanged.

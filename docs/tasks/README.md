@@ -97,9 +97,9 @@ Adopted 2026-10-06; models reassigned 2026-10-17. Rule 5 is unchanged for worker
 
 ## Phase 4 conventions
 
-The Phase 4 specs (`task_210` to `task_244`) follow these rules. Each Verification cites this section. The rules need
-the wave 12 specs on master first: T-208 C (the method map), T-208 D (`coypu_protocol/spec.py` and `FEATURE_METHODS`)
-and T-207 C (`tests/test_repo_hygiene.py`).
+The Phase 4 specs (`task_210` to `task_244`) follow these rules. Each Verification cites this section. The rules rest
+on wave 12, on master since 2026-12-15: T-208 C (the method map), T-208 D (`coypu_protocol/spec.py` and
+`FEATURE_METHODS`) and T-207 C (`tests/test_repo_hygiene.py`).
 
 - **Entity ids.** Parse every id with `uuid.UUID(text)`. Server ids are dashed text; `kernel.ids.new_id` gives 32 hex.
   An entity's GlobalId is `compress(uuid.UUID(id).hex)`. An object's GlobalId comes from its `guid` (ADR 0022 §4).
@@ -108,7 +108,7 @@ and T-207 C (`tests/test_repo_hygiene.py`).
   theirs (T-166 B1). The revision changes on every undo and redo (ADR 0013 §5), so it is not a key.
 - **Methods, messages and handlers.** A feature's methods and DTOs live in `coypu_protocol/messages_<feature>.py`. Its
   tuple is added to `FEATURE_METHODS` (T-208 D). Its handlers live in the feature's server modules (`<feature>_commands.py`, `<feature>_views.py`), listed
-  in `FEATURE_HANDLERS` (`coypu_server/features.py`, T-208 C) and loaded on first call. Every new error
+  in `FEATURE_HANDLERS` (`coypu_server/features.py`, T-208 C) and loaded on first call ("Adding methods", below). Every new error
   key goes in its package's `message_keys` table (ADR 0019; T-184 C checks every module).
   `tools/gen_messages_doc.py --check` runs whenever keys are added.
 - **Backend files are localised.** A report's labels and a drawing style come from keyed tables for the request's
@@ -125,3 +125,25 @@ and T-207 C (`tests/test_repo_hygiene.py`).
 - **Packages.** The task that creates a package adds its `PINNED` line in `tools/check_deps.py`, with the tier of
   ADR 0012. `tools/check_deps.py` runs whenever a package or an addon changes.
 - **Timing budgets.** Timing tests use `backend/tests/timing_budget.py` or `client/tests/helpers/timing_budget.gd`.
+
+## Adding methods
+
+A method's handler is in `handlers.DISPATCH` or in the feature map, `features.FEATURE_HANDLERS`, never in both.
+The features that existed before Phase 4 are in `DISPATCH`, which loads with the server. A new feature uses the
+map, so its modules load on the method's first call (F106). A Phase 4 feature adds a method in five steps:
+
+1. **The wire.** Put the feature's DTOs and its tuple of `MethodSpec`s (params, result, errors, stability) in
+   `coypu_protocol/messages_<feature>.py`. The module imports `coypu_protocol.spec` and the DTOs it shares, never
+   `messages.py`. Add the tuple to `FEATURE_METHODS` in `messages.py`. `messages_variants.py` is the example.
+2. **The command.** For a method that changes the document, write the executor in
+   `coypu_server/<feature>_commands.py` with `@commands.command(name, Params, label)` (ADR 0013). A view, which
+   only reads, needs no command.
+3. **The handler.** In the same module, a command's handler is `handlers.command_handler(name)`, made after the
+   decorator has run. A view's handler is a function `(session, params) -> (result, blobs)` in
+   `<feature>_views.py`.
+4. **The map entry.** Add `"<method>": FeatureHandler("coypu_server.<feature>_commands", "<handler>",
+   command=True)` to `FEATURE_HANDLERS`, or `command=False` for a view. `commands.is_command` reads the flag
+   without importing the module.
+5. **The checks.** `tests/test_protocol_contract.py` checks that every method of `METHODS` is in exactly one
+   table, and `tests/test_feature_map.py` checks the map. Regenerate the protocol pages with
+   `tools/gen_protocol_docs.py`, and run `tools/gen_messages_doc.py --check` when you add keys.
