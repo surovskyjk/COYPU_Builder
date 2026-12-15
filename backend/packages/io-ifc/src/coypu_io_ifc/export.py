@@ -17,13 +17,14 @@ import os
 import tempfile
 import uuid
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
 
-from coypu_io_ifc import mapping, schema_table, spatial
+from coypu_io_ifc import alignment_export, mapping, schema_table, spatial
 from coypu_io_ifc.errors import MESSAGES, refuse
+from coypu_io_ifc.guid import global_id
 from coypu_io_ifc.psets import PropertyWriter
 from coypu_io_ifc.view import EntityInfo, IfcExportView
 from coypu_kernel.cancel import Cancelled, CancelToken
@@ -140,6 +141,7 @@ def export(
     writer = PropertyWriter(file, skeleton.project_id)
     tally = _Tally()
     designs = [entity for entity in entities if entity.kind == DESIGN_KIND]
+    origin = project.base_point or (0.0, 0.0, 0.0)
     for entity in sorted(designs, key=lambda e: (_design_role(e), _part_gid(skeleton, e))):
         token.check()
         resolved = mapping.effective_class(
@@ -149,7 +151,10 @@ def export(
             tally.unmapped[entity.kind] += 1
             continue
         ifc_class, predefined, _source = resolved
-        _write_part(skeleton, writer, entity, ifc_class, predefined, variant.name, revision)
+        design = replace(entity, reference_track=_reference_gid(entity.reference_track))
+        part = _write_part(skeleton, writer, design, ifc_class, predefined, variant.name, revision)
+        if design.alignment is not None:
+            alignment_export.write_alignment(skeleton, design, design.alignment, part, origin)
     for entity in entities:
         if entity.kind == DESIGN_KIND:
             continue
@@ -180,7 +185,7 @@ def _write_part(
     predefined: str | None,
     variant_name: str,
     revision: int,
-) -> None:
+) -> Any:
     if not schema_table.is_product_class(ifc_class):
         raise refuse("ifc.not_product", ifc_class=ifc_class)
     written, object_type = mapping.written_type(ifc_class, predefined)
@@ -188,6 +193,12 @@ def _write_part(
     if object_type is not None:
         part.ObjectType = object_type
     writer.attach(part, entity, ifc_class, written, variant_name, revision)
+    return part
+
+
+def _reference_gid(reference: str | None) -> str | None:
+    """A derived track's reference, as the GlobalId of its design (COYPU_Design.ReferenceTrack)."""
+    return None if reference is None else global_id(reference)
 
 
 def _part_gid(skeleton: spatial.Skeleton, entity: EntityInfo) -> str:

@@ -39,4 +39,18 @@ MESSAGES: Final[dict[str, str]] = {
     "ifc.duplicate_global_id": "the GlobalId {global_id} belongs to {count} objects",
     "ifc.property_type": "{set}.{property} holds a {actual} where its template takes {expected}",
     "ifc.reserved_prefix": "the property set {set} uses a reserved prefix, Pset_ or Qto_",
+    "ifc.unknown_kernel_segment": (
+        "the alignment has a segment of kind {kind}, which the IFC export does not write"
+    ),
+    "ifc.unknown_segment_type": "the horizontal segment type {predefined} is not an IFC horizontal type",
+    "ifc.no_axis_context": "the IFC file has no Axis subcontext for the alignment",
+    "ifc.alignment_gap": (
+        "{name}: the {layout} segment {index} does not meet the next one, {distance} m apart"
+    ),
+    "ifc.alignment_kink": "{name}: the {layout} segment {index} turns against the next one by {angle} rad",
+    "ifc.alignment_final_segment": "{name}: the {layout} layout does not end with a zero-length segment",
+    "ifc.alignment_unreferenced": "{name} is not {what}",
+    "ifc.alignment_geometry": (
+        "{name}: horizontal segment {index} does not start where its curve segment does"
+    ),
 }

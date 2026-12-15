@@ -12,6 +12,17 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 from coypu_io_ifc.mapping import Pair
+from coypu_kernel.geometry.alignment import Alignment
+
+
+@dataclass(frozen=True)
+class BreakInfo:
+    """A chainage break of a design (ADR 0015): where it is on the horizontal's station axis, the station back
+    before it and the station ahead of it. The alignment's referent takes the ahead station as `Station`."""
+
+    station: float
+    back: float
+    ahead: float
 
 
 @dataclass(frozen=True)
@@ -40,7 +51,11 @@ class EntityInfo:
     `modified`; `stage` is the stage's name. `props` holds the entity's property sets, by set name, each a
     mapping of key to a text, number or boolean value. `item_ifc` is the class its item declares and
     `override` the class the user set (`ifc_map`), each a pair, or None. `global_id` is the GlobalId of an
-    object, taken from its `guid` (ADR 0022 §4); None means the GlobalId of the entity's id."""
+    object, taken from its `guid` (ADR 0022 §4); None means the GlobalId of the entity's id.
+
+    A track design also carries its evaluated `alignment` (the kernel's, in absolute project coordinates; None
+    when the design cannot be built), its `breaks`, its `reference_track` (the id of the design it is derived
+    from, or None) and `generated`, which is True for a junction's generated leg."""
 
     id: str
     kind: str
@@ -58,6 +73,9 @@ class EntityInfo:
     item_ifc: Pair | None = None
     override: Pair | None = None
     global_id: str | None = None
+    alignment: Alignment | None = None
+    breaks: tuple[BreakInfo, ...] = ()
+    generated: bool = False
 
 
 class IfcExportView(Protocol):

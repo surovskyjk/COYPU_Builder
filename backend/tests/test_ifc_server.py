@@ -185,3 +185,62 @@ async def test_the_mapping_read_gives_the_table_class_and_the_global_id(tmp_path
     classes = await wire.ok("ifc.classes")
     names = {c["ifc_class"]: c["predefined_types"] for c in classes["classes"]}
     assert "CARRIAGEWAY" in names["IfcRoadPart"]
+
+
+async def test_each_track_and_road_design_is_an_ifc_alignment_with_its_start_referent(tmp_path):
+    wire = Wire()
+    await _kralupy(wire)
+    out = tmp_path / "out" / "alignments.ifc"
+    out.parent.mkdir()
+    await wire.ok("ifc.export", {"path": str(out), "options": {"time": TIME}})
+    file = _open(out)
+    alignments = file.by_type("IfcAlignment")
+    assert len(alignments) == 4
+    for alignment in alignments:
+        assert alignment.Representation is not None
+        kinds = {r.RepresentationType for r in alignment.Representation.Representations}
+        assert kinds == {"Curve2D", "Curve3D"}
+    referents = file.by_type("IfcReferent")
+    assert len(referents) == 4
+    assert all(r.PredefinedType == "STATION" for r in referents)
+    assert all(r.Name == "Start" for r in referents)
+
+
+async def test_a_parallel_track_and_a_junction_leg_are_ifc_alignments_with_their_own_referents(tmp_path):
+    wire = Wire()
+    ids = await _kralupy(wire)
+    design = ids["kralupy"]
+    parallel = (
+        await wire.ok(
+            "design.add_parallel",
+            {"reference_id": design, "side": 1, "rule": {"d": 4.0}, "name": "Parallel"},
+        )
+    )["design_id"]
+    placed = await wire.ok(
+        "junction.place",
+        {
+            "family": "heavy_rail_crossover_r300_1in9",
+            "placement": {"main": design, "station": 2000.0, "hand": "left", "second": parallel},
+        },
+    )
+    assert placed["status"] == "ok"
+    legs = placed["legs"]
+    assert legs
+    out = tmp_path / "out" / "parallel.ifc"
+    out.parent.mkdir()
+    await wire.ok("ifc.export", {"path": str(out), "options": {"time": TIME}})
+    file = _open(out)
+    alignments = file.by_type("IfcAlignment")
+    assert len(alignments) == 4 + 1 + len(legs)
+    assert len({alignment.GlobalId for alignment in alignments}) == len(alignments)
+    assert sum(alignment.ObjectType == "Generated junction leg" for alignment in alignments) == len(legs)
+    assert sum(alignment.ObjectType == "Derived track" for alignment in alignments) == 1
+    for alignment in alignments:
+        kinds = {r.RepresentationType for r in alignment.Representation.Representations}
+        assert kinds == {"Curve2D", "Curve3D"}
+    referents = file.by_type("IfcReferent")
+    assert len(referents) == len(alignments)
+    assert all(r.PredefinedType == "STATION" and r.Name == "Start" for r in referents)
+    report = await wire.ok("ifc.validate", {"path": str(out)})
+    assert report["findings"] == []
+    assert report["counts"] == {}

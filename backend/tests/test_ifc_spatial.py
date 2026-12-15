@@ -20,8 +20,14 @@ async def test_the_kralupy_skeleton_has_one_project_site_railway_and_road(tmp_pa
     out = tmp_path / "out" / "kralupy.ifc"
     out.parent.mkdir()
     result = await wire.ok("ifc.export", {"path": str(out), "options": {"time": TIME}})
-    assert result["products"] == 7  # four parts, the site, the railway and the road
     file = _open(out)
+    assert result["products"] == len(file.by_type("IfcProduct"))
+    # the alignments with their layouts, segments and referents (T-223) are products too
+    positioning = [
+        p for p in file.by_type("IfcProduct") if p.is_a("IfcPositioningElement") or p.is_a("IfcLinearElement")
+    ]
+    assert file.by_type("IfcAlignment") and positioning
+    assert result["products"] - len(positioning) == 7  # four parts, the site, the railway and the road
     assert len(file.by_type("IfcProject")) == 1
     assert len(file.by_type("IfcSite")) == 1
     railway = file.by_type("IfcRailway")

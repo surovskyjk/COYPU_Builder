@@ -14,11 +14,13 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from coypu_design.alignment.alignment_design import Infeasible
 from coypu_document import migrations
 from coypu_io_ifc import spatial
 from coypu_io_ifc.errors import refuse
-from coypu_io_ifc.view import EntityInfo, ProjectInfo, VariantInfo
+from coypu_io_ifc.view import BreakInfo, EntityInfo, ProjectInfo, VariantInfo
 from coypu_protocol.spec import ErrorCode
+from coypu_server.design_cache import evaluation_of
 from coypu_server.errors import ProtocolError
 from coypu_server.session import ProjectState
 
@@ -103,13 +105,49 @@ def _override_pair(project: ProjectState, row_id: str) -> tuple[str, str | None]
     return None if record is None else (record.ifc_class, record.predefined_type)
 
 
+def _reference_of(entry: Any) -> str | None:
+    """The id of a derived track's reference design (its lineage), or None for a design that is not
+    derived."""
+    if entry.derived is None:
+        return None
+    try:
+        return str(uuid.UUID(entry.derived.reference))
+    except ValueError:
+        return None
+
+
+def _design_geometry(project: ProjectState, row_id: str) -> dict[str, Any]:
+    """The alignment, chainage breaks, reference and generated flag of a design row (T-223 A); empty for a
+    design that cannot be built, so its part is still written and its alignment is not."""
+    entry = project.design_entry(row_id)
+    if entry is None:
+        return {}
+    alignment = None
+    try:
+        alignment = evaluation_of(project.evaluations, row_id, entry.design).alignment
+    except Infeasible:
+        alignment = None
+    reference = _reference_of(entry)
+    return {
+        "alignment": alignment,
+        "breaks": tuple(
+            BreakInfo(station=item.station, back=item.back, ahead=item.ahead)
+            for item in entry.design.chainage_breaks
+        ),
+        "reference_track": reference,
+        "generated": entry.generated is not None,
+    }
+
+
 def _entity(project: ProjectState, row: Any) -> EntityInfo:
     name, mode, role = row.kind, None, NO_ROLE
+    geometry: dict[str, Any] = {}
     if row.kind == migrations.ALIGNMENT_DESIGN_KIND:
         entry = project.design_entry(row.id)
         if entry is not None:
             name, mode = entry.design.name, entry.design.mode.value
             role = "carriageway" if entry.design.mode.value in spatial.ROAD_MODES else "track"
+            geometry = _design_geometry(project, row.id)
     elif row.kind == JUNCTION_KIND:
         role = JUNCTION_KIND
     stage = next((stage.name for stage in project.stages if stage.id == row.stage_id), None)
@@ -125,6 +163,7 @@ def _entity(project: ProjectState, row: Any) -> EntityInfo:
         lineage=row.lineage,
         props={key: dict(value) for key, value in _props(row.props).items() if isinstance(value, dict)},
         override=_override_pair(project, row.id),
+        **geometry,
     )
 
 

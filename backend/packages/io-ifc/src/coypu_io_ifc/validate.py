@@ -8,13 +8,14 @@ alignment round trip, is T-223's. Nothing is downloaded: the schema is the one i
 
 from __future__ import annotations
 
+import math
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final
 
-from coypu_io_ifc import psets
+from coypu_io_ifc import alignment_export, psets
 from coypu_io_ifc.errors import refuse
 from coypu_kernel.cancel import CancelToken
 
@@ -76,13 +77,18 @@ def _name(entity: Any) -> str:
 def contained_once(file: Any) -> Iterable[Finding]:
     """Every product is contained in a spatial structure or aggregated by one, exactly once.
 
-    The project is the root and is not counted.
+    The project is the root and is not counted. An object nested in another (an alignment's layouts, a
+    layout's
+    segments and an alignment's referents, T-223) is counted by its `IfcRelNests`.
     """
     count: Counter[int] = Counter()
     for relation in file.by_type("IfcRelContainedInSpatialStructure"):
         for element in relation.RelatedElements or ():
             count[element.id()] += 1
     for relation in file.by_type("IfcRelAggregates"):
+        for related in relation.RelatedObjects or ():
+            count[related.id()] += 1
+    for relation in file.by_type("IfcRelNests"):
         for related in relation.RelatedObjects or ():
             count[related.id()] += 1
     for product in file.by_type("IfcProduct"):
@@ -184,6 +190,211 @@ def reserved_prefixes(file: Any) -> Iterable[Finding]:
             message,
             pset_entity.GlobalId,
         )
+
+
+ALIGNMENT_LENGTH_TOLERANCE_M: Final = 1e-6
+"""The position tolerance of the alignment rules (ADR 0024 §10, T-223 contract 4)."""
+ALIGNMENT_ANGLE_TOLERANCE_RAD: Final = 1e-9
+"""The direction tolerance of the alignment rules."""
+_LAYOUTS: Final = (
+    ("IfcAlignmentHorizontal", "horizontal"),
+    ("IfcAlignmentVertical", "vertical"),
+    ("IfcAlignmentCant", "cant"),
+)
+
+
+def _nested_by_parent(file: Any) -> dict[int, list[Any]]:
+    children: dict[int, list[Any]] = {}
+    for relation in file.by_type("IfcRelNests"):
+        children.setdefault(relation.RelatingObject.id(), []).extend(relation.RelatedObjects or ())
+    return children
+
+
+def _horizontal_of(parameters: Any) -> Any:
+    x, y = parameters.StartPoint.Coordinates[0], parameters.StartPoint.Coordinates[1]
+    return alignment_export.HorizontalSpec(
+        parameters.PredefinedType,
+        float(x),
+        float(y),
+        float(parameters.StartDirection),
+        float(parameters.StartRadiusOfCurvature),
+        float(parameters.EndRadiusOfCurvature),
+        float(parameters.SegmentLength),
+    )
+
+
+def _vertical_of(parameters: Any) -> Any:
+    return alignment_export.VerticalSpec(
+        parameters.PredefinedType,
+        float(parameters.StartDistAlong),
+        float(parameters.HorizontalLength),
+        float(parameters.StartHeight),
+        float(parameters.StartGradient),
+        float(parameters.EndGradient),
+    )
+
+
+def _angle_of(direction: Any) -> float:
+    ratios = direction.DirectionRatios if direction is not None else (1.0, 0.0)
+    return math.atan2(float(ratios[1]), float(ratios[0]))
+
+
+def _segment_findings(
+    alignment: Any, layout_name: str, layout_gid: str, segments: list[Any]
+) -> Iterable[Finding]:
+    parameters = [segment.DesignParameters for segment in segments]
+    if not parameters:
+        return
+    final = parameters[-1]
+    final_length = final.SegmentLength if layout_name == "horizontal" else final.HorizontalLength
+    if abs(float(final_length)) > ALIGNMENT_LENGTH_TOLERANCE_M:
+        message = refuse("ifc.alignment_final_segment", name=_name(alignment), layout=layout_name).message
+        yield Finding(
+            STRUCTURAL_LAYER,
+            "ifc.alignment_final_segment",
+            {"name": _name(alignment), "layout": layout_name},
+            message,
+            layout_gid,
+        )
+    for index in range(len(parameters) - 1):
+        yield from _joint_findings(alignment, layout_name, segments, parameters, index)
+
+
+def _joint_findings(
+    alignment: Any, layout_name: str, segments: list[Any], parameters: list[Any], index: int
+) -> Iterable[Finding]:
+    gid = segments[index].GlobalId
+    name = _name(alignment)
+    if layout_name == "horizontal":
+        current = _horizontal_of(parameters[index])
+        following = _horizontal_of(parameters[index + 1])
+        element = alignment_export.horizontal_element(current)
+        end = element.end
+        gap = math.hypot(float(end[0]) - following.x, float(end[1]) - following.y)
+        turn = float(_wrap(element.heading_end - following.direction))
+        if gap > ALIGNMENT_LENGTH_TOLERANCE_M:
+            yield _finding(
+                "ifc.alignment_gap",
+                {"name": name, "layout": layout_name, "index": index, "distance": gap},
+                gid,
+            )
+        if abs(turn) > ALIGNMENT_ANGLE_TOLERANCE_RAD:
+            yield _finding(
+                "ifc.alignment_kink",
+                {"name": name, "layout": layout_name, "index": index, "angle": abs(turn)},
+                gid,
+            )
+        return
+    if layout_name == "vertical":
+        current = _vertical_of(parameters[index])
+        following = _vertical_of(parameters[index + 1])
+        height = alignment_export.vertical_end_height(current)
+        gap = abs(height - following.height)
+        kink = abs(current.end_gradient - following.start_gradient)
+        if gap > ALIGNMENT_LENGTH_TOLERANCE_M:
+            yield _finding(
+                "ifc.alignment_gap",
+                {"name": name, "layout": layout_name, "index": index, "distance": gap},
+                gid,
+            )
+        if kink > ALIGNMENT_ANGLE_TOLERANCE_RAD:
+            yield _finding(
+                "ifc.alignment_kink",
+                {"name": name, "layout": layout_name, "index": index, "angle": kink},
+                gid,
+            )
+
+
+def _wrap(angle: float) -> float:
+    return (angle + math.pi) % (2.0 * math.pi) - math.pi
+
+
+def _finding(key: str, args: dict[str, Any], global_id: str) -> Finding:
+    message = refuse(key, **args).message
+    return Finding(STRUCTURAL_LAYER, key, args, message, global_id)
+
+
+@register_rule
+def alignment_structure(file: Any) -> Iterable[Finding]:
+    """Each alignment's layouts end in a zero-length segment, and consecutive segments of each layout meet: an
+    end point within 1e-6 m and a direction within 1e-9 rad (horizontal), a height within 1e-6 m and a
+    gradient
+    within 1e-9 (vertical and cant rails are not joined by a position)."""
+    children = _nested_by_parent(file)
+    for alignment in file.by_type("IfcAlignment"):
+        for ifc_class, layout_name in _LAYOUTS:
+            layout = next((c for c in children.get(alignment.id(), []) if c.is_a(ifc_class)), None)
+            if layout is None:
+                continue
+            segments = [s for s in children.get(layout.id(), []) if s.is_a("IfcAlignmentSegment")]
+            yield from _segment_findings(alignment, layout_name, layout.GlobalId, segments)
+
+
+@register_rule
+def alignment_geometry(file: Any) -> Iterable[Finding]:
+    """Each horizontal segment starts where its curve segment does (1e-6 m and 1e-9 rad). The curve is the 2D
+    composite of the alignment's `Curve2D` representation, with one curve segment per horizontal segment."""
+    children = _nested_by_parent(file)
+    for alignment in file.by_type("IfcAlignment"):
+        layout = next((c for c in children.get(alignment.id(), []) if c.is_a("IfcAlignmentHorizontal")), None)
+        if layout is None:
+            continue
+        composite = _composite_2d(alignment)
+        segments = [s for s in children.get(layout.id(), []) if s.is_a("IfcAlignmentSegment")]
+        curves = [] if composite is None else list(composite.Segments or ())
+        for index, segment in enumerate(segments[: len(curves)]):
+            spec = _horizontal_of(segment.DesignParameters)
+            curve = curves[index]
+            location = curve.Placement.Location.Coordinates
+            offset = math.hypot(float(location[0]) - spec.x, float(location[1]) - spec.y)
+            turn = abs(_wrap(_angle_of(curve.Placement.RefDirection) - spec.direction))
+            name = _name(alignment)
+            if offset > ALIGNMENT_LENGTH_TOLERANCE_M:
+                yield _finding(
+                    "ifc.alignment_geometry",
+                    {"name": name, "index": index, "distance": offset},
+                    segment.GlobalId,
+                )
+            elif turn > ALIGNMENT_ANGLE_TOLERANCE_RAD:
+                yield _finding(
+                    "ifc.alignment_geometry",
+                    {"name": name, "index": index, "angle": turn},
+                    segment.GlobalId,
+                )
+
+
+def _composite_2d(alignment: Any) -> Any:
+    if alignment.Representation is None:
+        return None
+    for representation in alignment.Representation.Representations or ():
+        if representation.RepresentationType == "Curve2D" and representation.Items:
+            return representation.Items[0]
+    return None
+
+
+@register_rule
+def alignment_references(file: Any) -> Iterable[Finding]:
+    """Each alignment is aggregated by the project and referenced by a facility part (its track)."""
+    aggregated: set[int] = set()
+    for relation in file.by_type("IfcRelAggregates"):
+        if relation.RelatingObject.is_a("IfcProject"):
+            aggregated.update(related.id() for related in relation.RelatedObjects or ())
+    referenced: set[int] = set()
+    for relation in file.by_type("IfcRelReferencedInSpatialStructure"):
+        referenced.update(related.id() for related in relation.RelatedElements or ())
+    for alignment in file.by_type("IfcAlignment"):
+        if alignment.id() not in aggregated:
+            yield _finding(
+                "ifc.alignment_unreferenced",
+                {"name": _name(alignment), "what": "aggregated by the project"},
+                alignment.GlobalId,
+            )
+        if alignment.id() not in referenced:
+            yield _finding(
+                "ifc.alignment_unreferenced",
+                {"name": _name(alignment), "what": "referenced by a facility part"},
+                alignment.GlobalId,
+            )
 
 
 SUPERSEDED_BY_STRUCTURE = "Rule IfcRoot.UR1:"

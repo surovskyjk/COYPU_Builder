@@ -24,6 +24,14 @@ same project and the same design give the same GlobalIds on every export.
 | the relation of a set to its object | `rel/defines/<set GlobalId>` |
 | a classification association | `rel/classification/<object GlobalId>` |
 | a material association | `rel/material/<object GlobalId>` |
+| an alignment of a track or carriageway design | `global_id(design id)` (GlobalId of the entity) |
+| a layout of an alignment | `layout/<horizontal\|vertical\|cant>/<design id>` |
+| a segment of a layout | `segment/<horizontal\|vertical\|cant>/<design id>/<index>` |
+| a stationing referent | `referent/<design id>/<index>` |
+| the nesting of layouts, and of segments in a layout | `rel/nests/<parent GlobalId>` |
+| the nesting of referents under the alignment | `rel/nests/<alignment GlobalId>/referents` |
+| the reference of an alignment to its track part | `rel/referenced/<alignment GlobalId>` |
+| the stationing set of a referent | `pset/<referent GlobalId>/Pset_Stationing` |
 
 ## Spatial structure
 
@@ -111,6 +119,9 @@ The common `Status` set takes the design status as an IFC value: `existing` is `
 `to_be_removed` is `DEMOLISH` and `modified` is `OTHER`. The railway and road part classes have no common set with a
 `Status` in the 4.3 templates, so their status is written in `COYPU_Design` only.
 
+A vertical curve segment of an alignment (T-223) carries its own `COYPU_Design` set with one property, `VerticalCurveKind`
+(`circular` or `parabolic`), which the reader needs to restore the design; the set is written on the segment, not on a product.
+
 ## Export
 
 `ifc.export` is a job. It reads a snapshot of the variant at its start, writes the file beside its target and renames
@@ -130,5 +141,142 @@ as `ifc.duplicate_global_id`. Layer 2 holds the structural rules of `STRUCTURAL_
 - `ifc.property_type`: a value of an export set has the wrong type;
 - `ifc.reserved_prefix`: a custom property set uses the `Pset_` or `Qto_` prefix.
 
-Layer 3, the alignment round trip, is T-223. Validation is offline: it reads the schema ifcopenshell ships and no file
-from the network.
+A nested object (a layout, a segment, a referent) is counted by its `IfcRelNests`, as a contained one is by its spatial
+structure. The alignment rules of T-223 are layer 2 as well:
+
+- `ifc.alignment_gap`: a horizontal or vertical segment's end is more than 1e-6 m from the next segment's start;
+- `ifc.alignment_kink`: the direction (horizontal, 1e-9 rad) or the gradient (vertical, 1e-9) turns between two
+  consecutive segments;
+- `ifc.alignment_final_segment`: a layout does not end with a zero-length segment;
+- `ifc.alignment_unreferenced`: an alignment is not aggregated by the project, or not referenced by a part;
+- `ifc.alignment_geometry`: a horizontal segment does not start where its curve segment in the 2D composite does
+  (1e-6 m and 1e-9 rad).
+
+The horizontal end point of a segment is evaluated from its parameters alone, by the kernel element of the same type.
+Layer 3 (the alignment round trip) is T-223 Part B, the reader, and is not part of this export.
+
+Validation is offline: it reads the schema ifcopenshell ships and no file from the network.
+
+## Alignments (T-223 Part A)
+
+Every track or carriageway design, authored or derived, and every junction's generated leg, is exported with one
+`IfcAlignment` (ADR 0024 §7). The alignment is aggregated by the project and referenced by the design's part
+(`IfcRelReferencedInSpatialStructure`). Its business logic is in nested layouts: `IfcAlignmentHorizontal`,
+`IfcAlignmentVertical` and, when the design has cant, `IfcAlignmentCant` (its `RailHeadDistance` is the superelevation
+base, in metres). Each layout nests its `IfcAlignmentSegment`s in order, and the last one of every layout is a
+zero-length segment. The stationing referents nest under the alignment. The geometry is an `Axis` representation: a
+`Curve2D` (the `IfcCompositeCurve` of the horizontal curve segments), and a `Curve3D` (an `IfcGradientCurve` on it, and an
+`IfcSegmentedReferenceCurve` on that for the cant when there is cant).
+
+All positions are model coordinates (`E - E0`, `N - N0`), heights are `H - H0`, directions are radians from east,
+counter-clockwise (ADR 0024 §2). Stations are absolute metres; `StartDistAlong` is measured from the alignment's start
+and so is not shifted by a chainage break.
+
+### The ifcopenshell mapping followed
+
+The geometry follows ifcopenshell 0.8.5's public alignment API, `ifcopenshell/api/alignment/`. The module
+`coypu_io_ifc/alignment_export.py` reproduces the mapping functions of that package, with its formulas, and not the
+package's `create` and `create_layout_segment`: those create a stationing referent at every segment start and random
+GlobalIds, and the contract allows one referent at the start and one per chainage break, with GlobalIds from the T-222
+paths. The functions followed, each named in the code next to its formula:
+
+| Layout | ifcopenshell function (`_map_alignment_*_segment.py`) |
+|---|---|
+| horizontal | `_map_line`, `_map_circular_arc`, `_map_clothoid`, `_get_curve_factor`, `_map_cubic`, `_map_bloss_curve` |
+| vertical | `_map_constant_gradient`, `_map_parabolic_arc`, `_polynomial_length` |
+| cant | `_get_axis`, `_map_constant_cant`, `_map_linear_transition`, `_map_bloss_curve` |
+
+Two deliberate differences, both in the code and in Findings: the cubic parabola's coefficient uses the kernel's projected
+length (below), and a clothoid or Bloss curve with equal end radii, which the formulas divide by, is written as an
+`IfcCircle`.
+
+### Horizontal segments
+
+| Kernel element | `PredefinedType` | `StartRadiusOfCurvature`, `EndRadiusOfCurvature` | Parent curve (of the `IfcCurveSegment`) |
+|---|---|---|---|
+| line | `LINE` | 0, 0 | `IfcLine` at the origin; placed at the start with RefDirection (cos h, sin h) |
+| circular arc | `CIRCULARARC` | R, R (signed: positive to the left) | `IfcCircle` at the origin, radius \|R\|; `SegmentLength` = L * sign(R) |
+| clothoid | `CLOTHOID` | 1/k0, 1/k1 (0 when \|k\| < 1e-12) | `IfcClothoid`, ClothoidConstant = (L / sqrt\|f\|) * sign(f), with f = L/Re - L/Rs; `SegmentStart` is the offset of `_map_clothoid` |
+| cubic parabola | `CUBIC` | entry: 0, R; exit: R, 0 (R signed) | `IfcPolynomialCurve` (0,1 ; 0,0,0,A3) with A3 = ±1/(6 R X), X the projected length of the arc L (`projected_length_from_arc`); entry `SegmentStart` 0, exit -L |
+| Bloss curve | `BLOSSCURVE` | 1/k0, 1/k1 | `IfcThirdOrderPolynomialSpiral`: ConstantTerm A0 = L/a0, QuadraticTerm A2 = L·\|a2\|^(-1/3)·sign(a2), CubicTerm A3 = L·\|a3\|^(-1/4)·sign(a3), with a0 = L/Rs, a2 = 3f, a3 = -2f; `SegmentStart` 0 |
+
+`StartPoint` is the segment's start (model coordinates), `StartDirection` its heading, `SegmentLength` its length. The last
+segment of the layout is `LINE` of length 0 at the alignment's end.
+
+The evaluator takes `SegmentLength` as the arc length of a curve segment, not as the parent's abscissa (checked with a
+hand-built `IfcPolynomialCurve`: a segment of length 10 ends at arc length 10, not at x = 10).
+
+### Vertical segments
+
+| Kernel element | `PredefinedType` | Parameters | Geometry |
+|---|---|---|---|
+| straight grade | `CONSTANTGRADIENT` | `StartGradient` = `EndGradient` = g; `HorizontalLength` = the horizontal length; `StartHeight` at its start | `IfcLine` at the angle atan(g); `SegmentLength` = L / cos(atan g), the arc length |
+| parabolic curve | `PARABOLICARC` | `StartGradient` g1, `EndGradient` g2; `HorizontalLength` = 2h; `StartHeight` at the start of the curve (BVC) | `IfcPolynomialCurve` (0,1 ; A,g1,c) with c = (g2 - g1) / (2L), placed at the angle atan(g1); `SegmentLength` = the arc length of the parabola over L (`_polynomial_length`), not L |
+| circular curve | `PARABOLICARC` | as the parabolic curve | the same parabola: the kernel evaluates a circular vertical curve as a parabola with L = R·\|g2 - g1\| |
+
+The kind of a vertical curve is recorded in the `COYPU_Design` property set of its segment, property `VerticalCurveKind`,
+with the value `circular` or `parabolic` (the kernel's `VerticalCurve.kind`), so that the reader can restore the design.
+A circular curve has no `RadiusOfCurvature` in the export: the attribute is kept for `CIRCULARARC` and the kernel's
+radius is the parabola's `R`, which the reader takes from its own `VerticalCurveKind` and the grades. The last grade is
+carried to the horizontal's end, which the kernel extrapolates, and a zero-length constant gradient closes the layout
+there.
+
+### Cant segments
+
+A cant interval is written in metres, with `StartCantLeft`/`StartCantRight` and, for a ramp, `EndCantLeft`/`EndCantRight`.
+The kernel stores the magnitude only; the side is the sign of the curvature of greatest magnitude inside the interval
+(a ramp takes the side of the curve it runs into). A left curve (positive curvature) has its outer rail on the right.
+
+| Kernel shape | `PredefinedType` | Rails | Parent curve |
+|---|---|---|---|
+| constant | `CONSTANTCANT` | low-rail pivot: outer rail = c, inner = 0; centreline pivot: outer +c/2, inner -c/2 | `IfcLine` at (distance, mean cant) with axis `_get_axis` (`_map_constant_cant`) |
+| linear ramp | `LINEARTRANSITION` | the same rule at the start and at the end of the interval | `IfcClothoid`, ClothoidConstant = L^1.5 · \|f\|^(-1/2) · sign(f), f = end mean - start mean (`_map_linear_transition`) |
+| Bloss ramp | `BLOSSCURVE` | the same rule at the start and at the end of the interval | `IfcThirdOrderPolynomialSpiral` with A0, A2, A3 as for the horizontal Bloss, from a0 = start mean, a2 = 3f, a3 = -2f (`_map_bloss_curve`) |
+
+The mean of the two rails is the reference of a cant segment. A degenerate interval (a cant step at one station) is written
+with its length as it is.
+
+### Stationing
+
+`IfcReferent` of type `STATION`, placed by `IfcLinearPlacement` on the alignment's gradient curve at its distance along.
+There is a referent at the start (`Station` = the design's start station, `DistanceAlong` = 0) and one per chainage break,
+in station order (`Station` = the station ahead of the break, `IncomingStation` = the station back, `DistanceAlong` = the
+break's station minus the start station). A referent carries `Pset_Stationing` with `Station`, `HasIncreasingStation`
+(true) and, for a break, `IncomingStation`.
+
+The Kralupy design imported from LandXML has no chainage break (the import clears them), so its export has only the start
+referent. A break exists after an edit that keeps chainage; the break referent is tested in
+`tests/test_ifc_alignment_export.py::test_referents_hold_the_start_and_the_break_stations`.
+
+### Decisions (T-223 Part A)
+
+- Kernel circular vertical curves are written as `PARABOLICARC` (the parabola the kernel evaluates), with their kind in
+  `COYPU_Design.VerticalCurveKind`. No `CIRCULARARC` vertical segment is written.
+- The cubic parabola's coefficient uses the projected length X (the kernel's definition, `y = x³ / (6 R X)`), not the arc
+  length L that ifcopenshell's `_map_cubic` uses.
+- A derived track's `ReferenceTrack` is the GlobalId of its reference design.
+- With no base point the origin is (0, 0, 0). A design that cannot be built (the kernel refuses it) is written without an
+  alignment and its part is still written.
+- A parallel track and a junction's generated leg are each an `IfcAlignment` with its own start referent; the generated leg
+  has `ObjectType` `Generated junction leg`, the parallel `Derived track`.
+
+### Findings (ifcopenshell evaluation, for the architect)
+
+Every exported element's parameters equal the kernel's to 1e-9. The geometry is checked by the vertex tests of
+`tests/test_ifc_alignment_export.py`, each vertex against the kernel curve (a tessellated curve stops short of its segment's
+end by up to a sample step, so an end point is not compared):
+
+1. The 2D composite (horizontal) and the 3D gradient curve (vertical, including the constant grade after a parabola) lie
+   within 1e-6 m of the kernel everywhere. A parabolic vertical curve needs the arc length as `SegmentLength`: with the
+   horizontal length the gradient is up to 1.1e-3 m off (the mutant `test_a_vertical_parabola_is_as_long_as_its_arc...`).
+2. ifcopenshell's `_map_cubic` uses the arc length L in the cubic's coefficient where the kernel's cubic parabola uses the
+   projected length X. On a 60 m cubic (R 300 m) this gives a residual of 3.9 mm; with X it is below 1e-6 m. The residual
+   is ifcopenshell's convention, not the kernel's (the kernel's `y = x³ / (6 R X)` is the railway form), so the export
+   follows the kernel.
+3. The cant `IfcSegmentedReferenceCurve` is evaluated by ifcopenshell, and its points are the kernel's track-plane centre
+   (`coypu_kernel.lrs.frames(...).origin`) for both pivots. Under the low-rail pivot the centre rises above the profile by
+   (b/2) sin(roll) cos(pitch), which is the mean rail cant times cos(pitch); the export's reference rises by the mean rail
+   cant, so the residual is vertical and at most |cant/2| (1 - cos(pitch)) (about 1e-6 m on the test fixture, where the
+   grade is 0.8 %). The test `test_the_cant_curve_is_the_kernels_track_plane_centre` bounds it by this formula plus 1e-6 m
+   for both pivots and checks the sign of the rise. The reference is side-blind (it depends on the mean rail only), so
+   the cant sides are checked on the rails by `test_the_low_rail_cant_is_on_the_outer_rail_of_the_kernels_curve_side`.
