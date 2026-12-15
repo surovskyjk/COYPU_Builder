@@ -49,6 +49,7 @@ MESSAGES: Final[dict[str, str]] = {
     "drawing.glyph_missing": "the character with code point {codepoint} is not in the font",
     "drawing.revisions_dropped": "{count} older revision rows are not shown",
     "drawing.view_unavailable": "no composer is registered for the viewport kind {kind}",
+    "drawing.target_missing": "viewport '{viewport}' names the design '{id}' the variant lacks",
     "drawing.legend_full": "{count} legend entries do not fit in the legend frame",
     "drawing.pen_unknown": "the frame pen {pen} is not declared in the style; the layer's pen is used",
     "drawing.role_unknown": "the text role {role} is not declared in the style; the field role is used",

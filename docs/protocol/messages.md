@@ -34,6 +34,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | --- | --- | --- |
 | `setting.bad_value` | `name`, `expected` | `the project setting '{name}' takes {expected}` |
 | `setting.unknown_key` | `name` | `'{name}' is not a project setting` |
+| `sheet.row_shape` | `what` | `the sheet row is not valid: {what}` |
 
 ## coypu_drafting
 
@@ -65,6 +66,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drawing.pen_unknown` | `pen` | `the frame pen {pen} is not declared in the style; the layer's pen is used` |
 | `drawing.revisions_dropped` | `count` | `{count} older revision rows are not shown` |
 | `drawing.role_unknown` | `role` | `the text role {role} is not declared in the style; the field role is used` |
+| `drawing.target_missing` | `viewport`, `id` | `viewport '{viewport}' names the design '{id}' the variant lacks` |
 | `drawing.text_cut` | `field` | `the text of {field} is cut to fit` |
 | `drawing.view_unavailable` | `kind` | `no composer is registered for the viewport kind {kind}` |
 | `drawing_style.date_format` | `directive` | `the date format may not use the directive {directive}: only %Y, %y, %m, %d and %% are allowed` |
@@ -165,6 +167,13 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `build.output_suffix` | `suffix`, `path` | `the project file must end in {suffix}, got '{path}'` |
 | `build.step_failed` | `index`, `line`, `method`, `message` | `step {index} (line {line}), {method}: {message}` |
 | `build.time` | `text` | `--time must be an ISO 8601 date and time, got '{text}'` |
+| `drawing.definition` | `line`, `column`, `message` | `line {line}, column {column}: {message}` |
+| `drawing.definition_kind` | `ref`, `actual`, `expected` | `the definition '{ref}' is a {actual}, not a {expected}` |
+| `drawing.definition_schema` | `schema` | `the schema '{schema}' is not one this build reads` |
+| `drawing.definition_unknown` | `ref` | `no template or style has the reference '{ref}'` |
+| `drawing.face` | `face` | `the face '{face}' is not regular or bold` |
+| `drawing.set_name` | — | `a drawing set's name is 1 to 200 characters` |
+| `drawing.too_large` | `points`, `limit` | `the drawing has {points} points, more than the {limit} it may hold` |
 | `envelope.alignment_ids_empty` | — | `alignment_ids must not be empty` |
 | `envelope.cannot_write` | `path`, `reason` | `cannot write {path}: {reason}` |
 | `envelope.epsg_required` | — | `the project CRS has no EPSG code; pass epsg` |
@@ -190,6 +199,22 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `recipe.symbol_undefined` | `symbol` | `'{symbol}' is used before a step names it with 'as'` |
 | `recipe.unknown_export` | `kind` | `unknown export '{kind}'` |
 | `recipe.unknown_method` | `method` | `unknown method '{method}'` |
+| `sheet.field_key` | `key` | `the field key '{key}' is not valid: a letter, then letters, digits, '.' or '_'` |
+| `sheet.field_value` | `key` | `the value of the field '{key}' is too long or holds a control character` |
+| `sheet.fields` | `limit` | `a sheet holds at most {limit} user fields` |
+| `sheet.number_range` | `limit` | `a sheet's number is 1 to {limit}` |
+| `sheet.number_taken` | `number` | `the sheet number {number} is already used in the set` |
+| `sheet.position` | `position`, `last` | `the position {position} is outside the set, which holds {last} sheets` |
+| `sheet.reorder_set` | — | `sheet_ids must name every sheet of the set once, in the new order` |
+| `sheet.revision` | — | `a revision is a rev of 1 to 16 characters, a YYYY-MM-DD date and no control characters` |
+| `sheet.revision_count` | `limit` | `a sheet holds at most {limit} revisions` |
+| `sheet.set_name` | — | `a sheet set's name is 1 to 200 characters, without control characters` |
+| `sheet.title` | — | `a sheet's title is 1 to 200 characters, without control characters` |
+| `sheet.unknown_set` | `id` | `unknown sheet_set_id '{id}'` |
+| `sheet.unknown_sheet` | `id` | `unknown sheet_id '{id}'` |
+| `sheet.unknown_variant` | `id` | `unknown variant_id '{id}'` |
+| `sheet.unknown_viewport` | `id` | `unknown viewport_id '{id}'` |
+| `sheet.viewport_limit` | `limit` | `a sheet holds at most {limit} viewports` |
 | `wbs.apply_one_of` | — | `give the template's text or its hash, not both and not neither` |
 | `wbs.bad_code` | — | `a code is 1 to 32 characters: a letter or a digit, then letters, digits, '.', '_' or '-'` |
 | `wbs.bad_name` | — | `a name is 1 to 200 characters` |

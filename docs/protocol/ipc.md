@@ -2177,6 +2177,407 @@ None.
 
 **Errors**: `E_INTERNAL`
 
+### `sheet_set.create`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Make a sheet set in a variant (the active one when `variant` is null): its name and its user fields. One history entry; undoable.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `name` | `str` | required |
+| `variant` | `str | None` | `None` |
+| `fields` | `dict[str, str] | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `sheet_set_id` | `str` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_READ_ONLY`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `sheet_set.set`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Change a sheet set's name or its user fields. One history entry; undoable.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `sheet_set_id` | `str` | required |
+| `name` | `str | None` | `None` |
+| `fields` | `dict[str, str] | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `sheet_set_id` | `str` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_READ_ONLY`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `sheet_set.delete`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Delete a sheet set and its sheets in the same command. One history entry; undoable (the sheets come back with it).
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `sheet_set_id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `sheet_set_id` | `str` | required |
+| `sheets` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_READ_ONLY`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `sheet_set.list`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+List the sheet sets of a variant with their sheets: id, number, title, position, template, viewport count, and `stale` when no composition of the sheet's current content is cached.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `variant` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `sets` | `tuple[SheetSetDTO, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`
+
+### `sheet.create`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Make a sheet in a set. Its template and style are a built-in name or the hash of a definition the project holds; a built-in one is embedded by hash when first used. The number defaults to the next in the set and a taken one is refused with `sheet.number_taken`. One history entry; undoable.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `sheet_set_id` | `str` | required |
+| `title` | `str` | required |
+| `template` | `str` | required |
+| `style` | `str` | required |
+| `number` | `int | None` | `None` |
+| `fields` | `dict[str, str] | None` | `None` |
+| `position` | `int | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `sheet_id` | `str` | required |
+| `number` | `int | None` | `None` |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_READ_ONLY`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `sheet.set`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Change a sheet's title, number, template, style, title-block fields or revision rows. One history entry; undoable.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `sheet_id` | `str` | required |
+| `title` | `str | None` | `None` |
+| `number` | `int | None` | `None` |
+| `template` | `str | None` | `None` |
+| `style` | `str | None` | `None` |
+| `fields` | `dict[str, str] | None` | `None` |
+| `revisions` | `tuple[RevisionDTO, ...] | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `sheet_id` | `str` | required |
+| `number` | `int | None` | `None` |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_READ_ONLY`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `sheet.delete`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Delete a sheet and its viewports. One history entry; undoable.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `sheet_id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `sheet_id` | `str` | required |
+| `number` | `int | None` | `None` |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_READ_ONLY`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `sheet.reorder`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Give a set's sheets a new order: `sheet_ids` must name every sheet of the set. The positions are rewritten. One history entry; undoable.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `sheet_set_id` | `str` | required |
+| `sheet_ids` | `tuple[str, ...]` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `sheet_set_id` | `str` | required |
+| `sheet_ids` | `tuple[str, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_READ_ONLY`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `sheet.get`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+A sheet's record with its viewports.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `sheet_id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `variant_id` | `str` | required |
+| `sheet_set_id` | `str` | required |
+| `position` | `int` | required |
+| `number` | `int` | required |
+| `title` | `str` | required |
+| `template` | `str` | required |
+| `style` | `str` | required |
+| `fields` | `dict[str, str]` | required |
+| `revisions` | `tuple[RevisionDTO, ...]` | required |
+| `viewports` | `tuple[ViewportDTO, ...]` | required |
+| `next_viewport` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`
+
+### `viewport.add`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Add a viewport to a sheet; it takes the next id `v<n>` of the sheet. One history entry; undoable.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `sheet_id` | `str` | required |
+| `viewport` | `ViewportDTO` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `sheet_id` | `str` | required |
+| `viewport_id` | `str` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_READ_ONLY`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `viewport.set`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Change members of a viewport, partially (see `ViewportSetParams`). One history entry; undoable.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `sheet_id` | `str` | required |
+| `viewport_id` | `str` | required |
+| `kind` | `str | None` | `None` |
+| `rect` | `tuple[float, float, float, float] | None` | `None` |
+| `scale_n` | `int | None` | `None` |
+| `vertical_n` | `int | None` | `None` |
+| `clear_vertical` | `bool` | `False` |
+| `target` | `TargetDTO | None` | `None` |
+| `orientation` | `str | float | None` | `None` |
+| `layers` | `tuple[str, ...] | None` | `None` |
+| `statuses` | `tuple[str, ...] | None` | `None` |
+| `stage` | `StageFilterDTO | None` | `None` |
+| `clear_stage` | `bool` | `False` |
+| `dimensions` | `tuple[DimensionDTO, ...] | None` | `None` |
+| `label_overrides` | `dict[str, LabelOverrideDTO] | None` | `None` |
+| `options` | `dict[str, Any] | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `sheet_id` | `str` | required |
+| `viewport_id` | `str` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_READ_ONLY`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `viewport.delete`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Delete a viewport of a sheet. One history entry; undoable.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `sheet_id` | `str` | required |
+| `viewport_id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `sheet_id` | `str` | required |
+| `viewport_id` | `str` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_READ_ONLY`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `drawing.templates`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The built-in and the embedded definitions: each `sheet/1`, `drawing_style/1` and `drawing_set/1` by hash, with its name, whether it is built in, its paper, its user fields (a template) or its layers (a style).
+
+**Params**
+
+None.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `templates` | `tuple[TemplateDTO, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_INTERNAL`
+
+### `drawing.import_definition`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Import one of the three definition kinds, by its `schema`. It is stored by the SHA-256 of its text, so a changed built-in imports under a new hash. A refusal names the key, the line and the column. One history entry, when the hash is new; undoable.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `text` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `hash` | `str` | required |
+| `kind` | `str` | required |
+| `name` | `str` | required |
+| `builtin` | `bool` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_READ_ONLY`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `drawing.compose`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+Compose a sheet into paper millimetres: the frame, the title block, the viewports, the labels and the annotation, with every dash, hatch and symbol already expanded, so a client draws only lines, polygons, texts and images. The answer comes from the cache when the sheet's content is unchanged (`cached`). A newer request for the same sheet cancels this one. A sheet over 2 million points is refused with `drawing.too_large`. A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `sheet_id` | `str` | required |
+| `job_id` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `sheet_id` | `str` | required |
+| `digest` | `str` | required |
+| `content_key` | `str` | required |
+| `cached` | `bool` | required |
+| `paper` | `tuple[float, float]` | required |
+| `layers` | `tuple[LayerDTO, ...]` | required |
+| `pens` | `tuple[PenDTO, ...]` | required |
+| `viewports` | `tuple[ViewportInfoDTO, ...]` | required |
+| `paths` | `tuple[PathDTO, ...]` | required |
+| `texts` | `tuple[TextDTO, ...]` | required |
+| `images` | `tuple[ImageDTO, ...]` | required |
+| `unplaced` | `tuple[UnplacedDTO, ...]` | required |
+| `issues` | `tuple[DrawingIssueDTO, ...]` | required |
+
+**Blobs**
+
+| Name | dtype | Shape | Description |
+|---|---|---|---|
+| `points` | `<f4` | `(n, 2)` | Paper points in millimetres, the points of each path in `paths` in order, `count` rows each. |
+| `image_<i>` | `|u1` | `(bytes,)` | The PNG bytes of image `i` of `images`, one blob per image. |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_BUSY`, `E_CANCELLED`, `E_DEADLINE`, `E_INTERNAL`, `E_CANCELLED`, `E_DEADLINE`
+
+### `drawing.font`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The bundled font's TrueType bytes (blob `font`, as `|u1`) for a face (`regular` or `bold`). The SHA-256 of the bytes is the package file's.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `face` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `family` | `str` | required |
+| `face` | `str` | required |
+
+**Blobs**
+
+| Name | dtype | Shape | Description |
+|---|---|---|---|
+| `font` | `|u1` | `(bytes,)` | The TrueType file of the face, byte for byte. |
+
+**Errors**: `E_BAD_PARAMS`, `E_INTERNAL`
+
 ### `entity.set_status`
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none

@@ -63,6 +63,8 @@ DISPLAY_PAYLOADS: dict[str, str] = {
     "generator.mesh": "tile_origin",
     "junction.mesh": "tile_origin",
     "assembly.preview": "none",
+    "drawing.compose": "none",  # T-215 B: paper millimetres, bounded by the sheet, and PNG bytes
+    "drawing.font": "none",  # the font file's bytes
 }
 
 # The far object of the precision checks: about 15 km from the base point, to the north-east.

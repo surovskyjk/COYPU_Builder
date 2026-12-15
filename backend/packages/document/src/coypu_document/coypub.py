@@ -44,6 +44,7 @@ from coypu_document import (
     junction_rows,
     migrations,
     placement_rows,
+    sheet_rows,
     structure_rows,
 )
 from coypu_document import engine_sources as kept_sources
@@ -247,12 +248,14 @@ DOCUMENT_DEFINITION_KINDS = (
     frozenset({SECTION_DEFINITION_KIND, junction_rows.FAMILY_KIND, placement_rows.MODEL_KIND})
     | placement_rows.DEFINITION_KINDS
     | structure_rows.DEFINITION_KINDS
+    | sheet_rows.DEFINITION_KINDS
     | {WBS_KIND}
 )
 """The kinds of `definition` row the document holds and the commands record (ADR 0014 §4): the sections the
 designs use (T-179), the junction families the junctions name (T-187), the items and assemblies the placed
 objects name (T-191), the layout rules the rule generators name (T-197), the imported models (T-192), the
-structure families (T-195) and the WBS templates the project applied (T-210). A rule pack's row (T-189) is
+structure families (T-195), the WBS templates the project applied (T-210) and the drawing definitions the
+sheets name (T-215 B: `sheet`, `drawing_style`, `drawing_set`). A rule pack's row (T-189) is
 written outside the commands, once by its content, and read from the working copy; the document leaves it in
 the table untouched."""
 MAX_DEFINITIONS = 1024
@@ -2142,6 +2145,7 @@ def _decode_document(conn: sqlite3.Connection, name: str, readers: ReaderCatalog
     definitions = _decode_definitions(conn, name)
     _check_placement_rows(name, design, definitions)
     _check_junction_rows(name, design, definitions)
+    _check_sheet_rows(name, design, definitions)
     return ProjectDocument(
         project_id=project_id,
         name=row_name,
@@ -2224,6 +2228,21 @@ def _check_junction_rows(
             raise _damaged(name, "entity", f"junction '{row_id}': {exc}") from None
         if any(sha not in definitions for sha in junction_rows.named_hashes(record)):
             raise _damaged(name, "entity", f"junction '{row_id}' names a family the file does not hold")
+
+
+def _check_sheet_rows(
+    name: str, design: Mapping[str, DesignRow], definitions: Mapping[str, DefinitionRecord]
+) -> None:
+    """Every sheet row decodes, and the template and style it names are in the file (T-215 B)."""
+    for row_id, row in design.items():
+        if row.kind != sheet_rows.SHEET_KIND:
+            continue
+        try:
+            record = sheet_rows.sheet_of(row.data)
+        except sheet_rows.SheetRowError as exc:
+            raise _damaged(name, "entity", f"sheet '{row_id}': {exc}") from None
+        if any(sha not in definitions for sha in sheet_rows.named_hashes(record)):
+            raise _damaged(name, "entity", f"sheet '{row_id}' names a definition the file does not hold")
 
 
 def _decode_definitions(conn: sqlite3.Connection, name: str) -> dict[str, DefinitionRecord]:

@@ -535,6 +535,11 @@ READ_SCOPE_ALLOWED = frozenset(
         "variant.list",
         "wbs.list",  # T-210: the WBS tree is read, never changed
         "wbs.effective",  # T-210
+        "sheet_set.list",  # T-215 B: the sheet sets of a variant, read only
+        "sheet.get",  # T-215 B: one sheet and its viewports, read only
+        "drawing.templates",  # T-215 B: the built-in and held definitions, read only
+        "drawing.font",  # T-215 B: the bundled font bytes, read only
+        "drawing.compose",  # T-215 B: a composition reads the document and writes nothing
         "variant.compare",
         "entity.props_schema",
         "entity.get",

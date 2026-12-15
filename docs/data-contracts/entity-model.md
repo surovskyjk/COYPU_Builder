@@ -174,6 +174,13 @@ class WbsNode:
     parent_id: EntityId | None = None
 ```
 
+## Sheets: `sheet_set` and `sheet` (T-215 B)
+
+Two design-table kinds, stored as design rows of a variant. A `sheet_set` row is `{name, fields}`. A `sheet` row holds
+its set, its position and number, its title, its template and style (by hash), its fields, its revision rows and its
+viewports. Both are created with the status `new`. A sheet's rows never enter the content key of its drawing's
+cache. The layout is in `docs/data-contracts/drawings.md`.
+
 ## Defined elsewhere
 
 Two ADR 0006 entities live outside this module so that T-110, T-111 and T-113 could proceed in parallel:

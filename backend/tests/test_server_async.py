@@ -434,6 +434,17 @@ def test_the_method_registry_says_what_changes_state_and_what_can_be_busy():
         "wbs.apply_template",
         "entity.set_wbs",
         "project.set_setting",
+        "drawing.import_definition",  # T-215 B: the sheets and their viewports
+        "sheet_set.create",
+        "sheet_set.set",
+        "sheet_set.delete",
+        "sheet.create",
+        "sheet.set",
+        "sheet.reorder",
+        "sheet.delete",
+        "viewport.add",
+        "viewport.set",
+        "viewport.delete",
     }
     for spec in METHODS:
         handler = app_module._handler_of(spec.name)  # the table or the feature module, as the app dispatches

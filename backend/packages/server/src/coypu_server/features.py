@@ -50,6 +50,29 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     "ifc.mapping": FeatureHandler("coypu_server.ifc_views", "handle_ifc_mapping"),
     "ifc.classes": FeatureHandler("coypu_server.ifc_views", "handle_ifc_classes"),
     "entity.set_ifc": FeatureHandler("coypu_server.ifc_commands", "handle_entity_set_ifc", command=True),
+    # T-215 B: sheet sets, sheets, their viewports, the drawing definitions and the composition (ADR 0023)
+    "sheet_set.create": FeatureHandler(
+        "coypu_server.sheet_commands", "handle_sheet_set_create", command=True
+    ),
+    "sheet_set.set": FeatureHandler("coypu_server.sheet_commands", "handle_sheet_set_set", command=True),
+    "sheet_set.delete": FeatureHandler(
+        "coypu_server.sheet_commands", "handle_sheet_set_delete", command=True
+    ),
+    "sheet_set.list": FeatureHandler("coypu_server.drawing_views", "handle_sheet_set_list"),
+    "sheet.create": FeatureHandler("coypu_server.sheet_commands", "handle_sheet_create", command=True),
+    "sheet.set": FeatureHandler("coypu_server.sheet_commands", "handle_sheet_set", command=True),
+    "sheet.delete": FeatureHandler("coypu_server.sheet_commands", "handle_sheet_delete", command=True),
+    "sheet.reorder": FeatureHandler("coypu_server.sheet_commands", "handle_sheet_reorder", command=True),
+    "sheet.get": FeatureHandler("coypu_server.drawing_views", "handle_sheet_get"),
+    "viewport.add": FeatureHandler("coypu_server.sheet_commands", "handle_viewport_add", command=True),
+    "viewport.set": FeatureHandler("coypu_server.sheet_commands", "handle_viewport_set", command=True),
+    "viewport.delete": FeatureHandler("coypu_server.sheet_commands", "handle_viewport_delete", command=True),
+    "drawing.templates": FeatureHandler("coypu_server.drawing_views", "handle_drawing_templates"),
+    "drawing.import_definition": FeatureHandler(
+        "coypu_server.sheet_commands", "handle_drawing_import_definition", command=True
+    ),
+    "drawing.compose": FeatureHandler("coypu_server.drawing_views", "handle_drawing_compose"),
+    "drawing.font": FeatureHandler("coypu_server.drawing_views", "handle_drawing_font"),
 }
 
 

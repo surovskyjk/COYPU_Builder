@@ -37,6 +37,7 @@ from coypu_kinematics.vehicle import CoypuVehicleRows
 from coypu_model.context import CONTEXT_KINDS, ObjectOverride
 from coypu_model.sources import ChangeReport, SourceDataset, SourceKind
 from coypu_server.design_cache import EvaluationCache
+from coypu_server.drawing_cache import DrawingCache
 from coypu_server.junction_cache import JunctionCache
 from coypu_server.placement_cache import PlacementCache
 from coypu_server.track_mesh_cache import TrackMeshCache
@@ -526,6 +527,8 @@ class ProjectState:
     placement: PlacementCache = field(default_factory=PlacementCache, repr=False)  # T-191's placement caches
     # The parsed junction families, the solutions and the derived networks (T-187)
     junctions: JunctionCache = field(default_factory=JunctionCache, repr=False)
+    # The compositions of `drawing.compose` (T-215 B, contract 17): derived, never saved
+    drawings: DrawingCache = field(default_factory=DrawingCache, repr=False)
     structure_preview: StructurePreviewState = field(
         default_factory=StructurePreviewState, repr=False
     )  # T-195

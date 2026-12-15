@@ -12,4 +12,5 @@ from typing import Final
 MESSAGES: Final[dict[str, str]] = {
     "setting.unknown_key": "'{name}' is not a project setting",
     "setting.bad_value": "the project setting '{name}' takes {expected}",
+    "sheet.row_shape": "the sheet row is not valid: {what}",
 }

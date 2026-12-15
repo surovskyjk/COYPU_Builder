@@ -659,7 +659,9 @@ source = { editable = "packages/server" }
 dependencies = [
     { name = "coypu-design" },
     { name = "coypu-document" },
+    { name = "coypu-drafting" },
     { name = "coypu-io-coypu" },
+    { name = "coypu-io-drawings" },
     { name = "coypu-io-gis" },
     { name = "coypu-io-ifc" },
     { name = "coypu-io-landxml" },
@@ -685,7 +687,9 @@ gis = [
 requires-dist = [
     { name = "coypu-design", editable = "packages/design" },
     { name = "coypu-document", editable = "packages/document" },
+    { name = "coypu-drafting", editable = "packages/drafting" },
     { name = "coypu-io-coypu", editable = "packages/io-coypu" },
+    { name = "coypu-io-drawings", editable = "packages/io-drawings" },
     { name = "coypu-io-gis", editable = "packages/io-gis" },
     { name = "coypu-io-ifc", editable = "packages/io-ifc" },
     { name = "coypu-io-landxml", editable = "packages/io-landxml" },

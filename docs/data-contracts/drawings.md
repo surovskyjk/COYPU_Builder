@@ -239,9 +239,52 @@ first and then its images. The helpers live beside it: `report.py` (the report, 
   no region), `drawing.layer_unknown`, `drawing.layer_conflict`, `drawing.linetype_conflict`, `drawing.symbol_unknown`,
   `drawing.image_not_png`, `drawing.cannot_write`, and `drawing.pdf_unavailable` for the PDF writer.
 
+## Sheet sets and sheets (T-215 B, ADR 0023 §1 to §3)
+
+`coypu_document/sheet_rows.py` holds the rows (contract 14). A `sheet_set` row is `{name, fields}`. A `sheet` row is
+`{sheet_set, position, number, title, template, style, fields, revisions, viewports, next_viewport}`. Its viewport ids
+are `v1`, `v2`, ... from `next_viewport`, so an id is not reused within its sheet. The data is canonical JSON (sorted
+keys, no NaN). A template and a style are definitions embedded by hash (ADR 0014 §4): a built-in one is embedded the
+first time a sheet names it. A new row has the status `new`.
+
+A variant copy copies both tables. `copy_sheet_row` remaps `sheet_set`, each target's `alignment_id` and each anchor's
+`track_id` to the copy's designs with `copy_id(variant, id)`, as the structure tables do. A target whose design is gone
+is kept, and the composition reports `drawing.target_missing`.
+
+The commands are `sheet_set.create`, `sheet_set.set`, `sheet_set.delete`, `sheet.create`, `sheet.set`, `sheet.delete`,
+`sheet.reorder`, `viewport.add`, `viewport.set`, `viewport.delete` and `drawing.import_definition`. The reads are
+`sheet_set.list`, `sheet.get`, `drawing.templates` and `drawing.font`. `drawing.compose` is the job. Each method's
+parameters are in `docs/protocol/messages.md`. Readings the implementation makes:
+
+- A sheet's number defaults to one more than the set's largest. A taken number is refused with `sheet.number_taken`.
+- Positions are contiguous from 0. An insert, a delete or a reorder renumbers the sheets whose position moves.
+- `drawing.import_definition` stores a definition by the SHA-256 of its text, and refuses it with the loader's key, its
+  line and its column. A `drawing_set/1` is checked for its schema and its name only; its layout is read by T-220.
+- `viewport.set` takes null as unchanged. `clear_stage` and `clear_vertical` remove those members.
+
+## The composed sheet on the wire (contract 16)
+
+`drawing.compose` answers in paper millimetres as float32. Its paths are in the blob `points`, `count` rows each, and
+its texts carry their origin from `text_origin`. Its images are blobs `image_<i>` with their paper quadrilateral. It
+also gives the layers, the pens, the viewports, the unplaced labels and the issues. Dashed pens are cut into their
+dashes, hatches become `hatch_lines` segments, and symbols become paths and texts. So the client draws only solid
+lines, polygons, texts and images. A composition over 2 000 000 points is refused with `drawing.too_large`. The
+colour and linetype of a row's status are applied by the views (T-216), not on this wire. The font is `drawing.font`'s
+blob `font`. A viewport that names a design its variant does not hold (a target's alignment or an anchor's
+track) is still composed; its issues carry `drawing.target_missing`, with the viewport and the id.
+
+## The composition cache (contract 17)
+
+A composition is cached by the sheet record's hash, the template and style hashes, the set layout digest, and the
+content key. The content key is the SHA-256 of the variant's rows other than sheet sets and sheets, with their names,
+the terrain revision and the context fingerprint. The digest of those rows is memoised per history position. So an edit
+on one sheet recomposes only that sheet, and an undo finds the earlier answer again. The cache keeps 64 compositions,
+least recently used first. A newer request for a sheet cancels the request in flight. `sheet_set.list` marks a sheet
+`stale` when no composition with its current key is cached.
+
 ## What is not here
 
 - The chainage shown on a sheet is the server's function until the design package takes it (ADR 0023 §6); this page
   does not change it.
-- The PDF and SVG writers, the sheet and drawing-set tables and the server commands are later parts of T-215 and
-  T-219; this page describes the model they read and the DXF writer.
+- The PDF and SVG writers (T-219 B) and the drawing-set layout (T-220) are later parts; this page describes the
+  model they read, the DXF writer, and the sheet rows and the commands that hold them.
