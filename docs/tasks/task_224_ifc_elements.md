@@ -75,7 +75,10 @@ track chunk. §6 asks for one backend function that both sides follow.
    - **Earthworks:** `IfcEarthworksFill` (`EMBANKMENT`), `IfcEarthworksCut` (`CUT`) and `IfcEarthworksCut`
      (`TOPSOILREMOVAL`) per piece, path `earthworks/<design id>/<cut|fill|topsoil>/<piece>`.
      - Cut and fill polygons pair across a section interval by the overlap of their lateral ranges.
-     - Each boundary is resampled to 32 points, starting at its lowest left point.
+     - Each boundary keeps its own points, reduced within a relative area of 1e-8 with its corners kept. A
+       strip between two rings zips their chains by position along them, so the rings need no equal counts.
+       (Amended 2026-12-16: resampling to 32 points from the lowest point twisted the strips wherever that point
+       moved between sections, and Kralupy's cut came out 3 % off its record.)
      - A polygon without a partner is capped at its own section.
      - IFC 4.3 requires a cut to void a host. Every `IfcEarthworksCut` (`CUT` and `TOPSOILREMOVAL`) voids one
        bodiless `IfcGeographicElement` (`TERRAIN`), Name "Existing ground", path `ground/existing`, contained
@@ -169,6 +172,7 @@ track chunk. §6 asks for one backend function that both sides follow.
 8. **Budget.** Elements of the Kralupy fixture (both tracks, two junctions, 300 objects, a bridge): at most 60 s
    as a job and 2 GB, ADR 0024 §12's budget; Part A's share at most 45 s and 1.6 GB. (Amended 2026-12-16: 30 s
    and 1.5 GB were set before the element count was known, about 250 000 entities and 160 MB for Kralupy.)
+   Part A landed at about 82 s, every other criterion met; T-247 brings it within its share (amended 2026-12-16).
 9. **Mutants:**
    - A: sleeper stations accumulated (`s += spacing`);
    - A: an excluded range treated as open;

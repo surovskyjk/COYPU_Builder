@@ -144,8 +144,10 @@ scale bar, match lines, and the dimension engine with `drawing.pick`.
     - A range end with no neighbour gets none.
 14. **B — Dimensions** (`annotate/dimensions.py`):
     - Kinds:
-      - `linear_h`, `linear_v`: the distance projected on the viewport's paper axes;
-      - `aligned`: the true distance in the view frame;
+      - `linear_horizontal`, `linear_vertical`: the distance projected on the viewport's paper axes;
+      - `linear_aligned`: the true distance in the view frame;
+      - (Amended 2026-12-16: the names the sheet rows store, `coypu_document.sheet_rows.DIMENSION_KINDS`, and no
+        short forms.)
       - `radius`: the radius of the element at an anchor's s;
       - `angle`: three anchors (the vertex first), in degrees;
       - `offset`: the perpendicular offset of the second anchor from the first anchor's track;
@@ -168,6 +170,8 @@ scale bar, match lines, and the dimension engine with `drawing.pick`.
     - Dimensions are drawn before labels and are obstacles for them. Their keys are `dim:<viewport>:<id>`.
 15. **B — `drawing.pick`** (read): `{sheet_id, viewport_id, x_mm, y_mm, snap, radius_mm = 2}` →
     `{anchor, snapped, paper}`.
+    - It reads the composed sheet from the cache only. A sheet never composed, or edited since, is refused with
+      `E_NOT_FOUND` (`drawing.pick_not_composed`). (Amended 2026-12-16.)
     - It maps the point to the model through the viewport's transform.
     - It snaps within `radius_mm` of paper to the composed items: a `vertex`, a `key_point` or a `line`.
     - When a track axis lies within 20 mm of paper, it answers a `TrackPoint` on the nearest track, projected by the
@@ -219,9 +223,9 @@ scale bar, match lines, and the dimension engine with `drawing.pick`.
 15. **B — Match lines.** Two sheets with abutting ranges each show a match line at the shared station, at the same
     world points (1e-9 m), naming each other's number. An unmatched end shows none.
 16. **B — Dimensions.**
-    - An `aligned` dimension between two world points 123.456 m apart reads "123.456", and is 123.456 mm long on
+    - A `linear_aligned` dimension between two world points 123.456 m apart reads "123.456", and is 123.456 mm long on
       paper at 1:1000 (1e-9 mm).
-    - `linear_h` in a rotated viewport measures the projection; `radius` equals the element's radius.
+    - `linear_horizontal` in a rotated viewport measures the projection; `radius` equals the element's radius.
     - A point 3.5 m off a track gives an `offset` of 3.500 (1e-9 m).
     - After an edit that moves the track 1 m sideways, a dimension on `TrackPoint`s follows it and one on
       `WorldPoint`s does not.

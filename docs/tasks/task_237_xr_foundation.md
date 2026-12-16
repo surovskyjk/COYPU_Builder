@@ -35,7 +35,9 @@ T-238. Markups are T-239. Tuning and the headset sessions are T-240.
   - `xr_mirror.gd`: the left eye shown in the desktop 3D view;
   - `openxr_action_map.tres`: the engine's default OpenXR action map, with the standard interaction profiles the engine
     ships, bound to the names of contract 4. The docs name no device; a device-specific check goes to T-240's private
-    session notes;
+    session notes. (Amended 2026-12-16: the map keeps the Khronos generic controller and the hand-interaction
+    profile; the vendors' profiles were taken out with their names. T-240 adds the reference headset's profile if
+    its runtime needs one.)
   - `testing/mock_xr_interface.gd` (`MockXRInterface`): contract 7. It is registered only by the tests and by
     `--xr-mock`.
 - `client/addons/coypu_viewport/view_looks/view_look.gd`: the `vr` look's values, read from
@@ -47,6 +49,8 @@ T-238. Markups are T-239. Tuning and the headset sessions are T-240.
   - `xr/openxr/default_action_map` set to the action map above.
 - `client/addons/coypu_core/core/cli_args.gd`: the user argument `--xr-mock`.
 - The ribbon: "Enter VR" and "Leave VR" in the `view` group of the Home tab (`Ribbon.add_group`), with keys in `tr()`.
+  They are icon buttons with the name first in the tooltip: with text, the Home tab was 1321 px wide at 1280 px.
+  (Amended 2026-12-16.)
 - `tools/run_dev.ps1`: a `-VR` switch that adds `--xr-mode on`.
 - the manual chapter `30-vr-review.md` in `docs/manual/en/` and `docs/manual/cs/`, new:
   starting in VR mode, the supported OpenXR runtimes in generic words, comfort settings.
@@ -96,7 +100,9 @@ T-238. Markups are T-239. Tuning and the headset sessions are T-240.
    - `start(route_name: String)` and `stop() -> Dictionary`. While running, it records per frame:
      - `gpu_ms` and `cpu_render_ms`, the viewport's measured render times, with measuring switched on for that
        viewport;
-     - `cpu_main_ms`: the process and physics time of the frame;
+     - `cpu_main_ms`: the process and physics time of the frame, measured by the monitor itself between a first and a
+       last processing node. (Amended 2026-12-16: the engine's process-time monitor is the largest frame of the last
+       second and includes drawing.)
      - `frame_ms`: the wall time between frames;
      - `draw_calls` and `primitives` of the frame;
      - `video_mem_mb`.

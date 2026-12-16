@@ -1,4 +1,4 @@
-# T-245 — Presentation follow-ups: context shadows and denser vegetation (backend and client)
+# T-245 — Presentation follow-ups: context shadows, denser vegetation, the model families and the look's background (backend and client)
 
 **Milestone:** P4.M4 Presentation and VR. **Depends on:** T-234 on master.
 **ADRs:** 0025 §3 (the presentation look), 0011 (the x-ray fade and its alpha path), 0009 (context sources).
@@ -42,6 +42,11 @@ T-234 built the presentation look and left two of its items open:
    - Tree rows and single trees have no extra set.
    - The engineering and VR looks draw set 0; presentation draws both. The filter is the client's; a switch
      sends no request.
+3. **The model families** (added 2026-12-16, T-226). The IFC context models draw with the material keys `ifc_wall`,
+   `ifc_slab`, `ifc_railing` and the rest of `coypu_io_mesh.models.FAMILIES`. The presentation look gives each a
+   procedural family of `presentation_materials.json`, as it does for the other context keys.
+4. **The background** (added 2026-12-16, F188). The presentation look owns `background_color`, so entering it from any
+   look gives the same frame, and leaving it restores the colour it found.
 
 ## Acceptance criteria
 
@@ -58,6 +63,9 @@ T-234 built the presentation look and left two of its items open:
 3. **Budget.** The presentation cab shot of `presentation_kralupy` runs at 30 fps or more, with both sets drawn.
 4. **Mutants**, each killed by a named test: the opaque variant used with x-ray on; the extra set placed before
    set 0; the engineering look drawing set 1.
+5. **The model families.** In presentation, every key of `FAMILIES` resolves to a procedural family; a test lists them.
+6. **The background.** Presentation entered from engineering and from VR gives the same `background_color`; each
+   look left restores its own.
 
 ## Out of scope
 

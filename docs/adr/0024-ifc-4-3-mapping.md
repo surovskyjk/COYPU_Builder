@@ -148,6 +148,10 @@ What exists:
   stations come from one backend function that the client's sleeper display also follows, pinned by a golden.
 - Alignments are native 4.3 curves (§7).
 - Parametric swept solids along the alignment are a later option, not the MVP.
+- Courses and earthworks are lofted between consecutive swept sections. An earthwork ring keeps its own
+  points, reduced within a relative area of 1e-8 with its corners kept, and a strip between two rings zips
+  them by position along their chains, so the rings need no equal counts (T-224 A: resampling to a fixed count
+  twisted the strips).
 
 ### 7. Alignments
 
@@ -229,12 +233,15 @@ What exists:
 - **IFC 4.x context models** (IFC4 and IFC 4.3; IFC2X3 on a best-effort basis) are read as a context source
   through the import framework: one context object per product with its GlobalId as its key, its mesh through
   ifcopenshell's geometry, placed by the file's `IfcMapConversion` when it has one, or by an insertion point and
-  rotation the user gives. A re-import matches products by GlobalId (ADR 0009).
+  rotation the user gives. A re-import matches products by GlobalId (ADR 0009). A file over 1 MiB is read in a
+  child process (ADR 0003's addendum, T-226).
 
 ### 12. Budgets
 
 - Exporting scenario 1 (its preferred variant): at most 60 s as a job; validating it: at most 120 s.
 - Memory: at most 2 GB while exporting.
+- T-224 Part A landed at about 82 s for the Kralupy fixture's elements; T-247 brings the export within these
+  budgets.
 
 ## Alternatives rejected
 
