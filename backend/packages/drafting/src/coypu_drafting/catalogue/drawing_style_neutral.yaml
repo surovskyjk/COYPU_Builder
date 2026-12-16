@@ -9,6 +9,12 @@ pens:
   grey: {width_mm: 0.18, colour: "#808080"}
   removal: {width_mm: 0.25, colour: "#c00000"}
   text: {width_mm: 0.13, colour: "#000000"}
+  rail: {width_mm: 0.35, colour: "#000000"}
+  corridor_line: {width_mm: 0.25, colour: "#000000"}
+  bearer: {width_mm: 0.25, colour: "#000000"}
+  object: {width_mm: 0.25, colour: "#000000"}
+  contour_grey: {width_mm: 0.13, colour: "#808080"}
+  contour_index_grey: {width_mm: 0.25, colour: "#808080"}
 linetypes:
   dashed: [4.0, -1.5]
   dotted: [0.5, -1.0]
@@ -21,6 +27,32 @@ layers:
   - {name: structure, pen: normal, protect: true, plot: true}
   - {name: context, pen: grey, protect: false, plot: true, max_n: 2000}
   - {name: ground, pen: grey, protect: false, plot: true}
+  - {name: track.axis, pen: thick, protect: true, plot: true}
+  - {name: track.rail, pen: rail, protect: true, plot: true, max_n: 4000}
+  - {name: corridor.top, pen: corridor_line, protect: false, plot: true}
+  - {name: corridor.formation, pen: corridor_line, protect: false, plot: true}
+  - {name: corridor.ballast_toe, pen: corridor_line, protect: false, plot: true}
+  - {name: corridor.ballast_shoulder, pen: corridor_line, protect: false, plot: true}
+  - {name: corridor.daylight, pen: corridor_line, protect: false, plot: true}
+  - {name: junction.rail.stock, pen: rail, protect: true, plot: true}
+  - {name: junction.rail.switch_blade, pen: rail, protect: true, plot: true}
+  - {name: junction.rail.closure, pen: rail, protect: true, plot: true}
+  - {name: junction.rail.crossing_nose, pen: rail, protect: true, plot: true}
+  - {name: junction.rail.wing, pen: rail, protect: true, plot: true}
+  - {name: junction.rail.check, pen: rail, protect: true, plot: true}
+  - {name: junction.rail.through, pen: rail, protect: true, plot: true}
+  - {name: junction.bearer, pen: bearer, protect: false, plot: true}
+  - {name: object, pen: object, protect: false, plot: true}
+  - {name: structure.deck, pen: normal, protect: true, plot: true}
+  - {name: structure.tunnel, pen: normal, protect: true, plot: true}
+  - {name: structure.wall, pen: normal, protect: true, plot: true}
+  - {name: structure.pier, pen: normal, protect: true, plot: true}
+  - {name: terrain.contour, pen: contour_grey, protect: false, plot: true}
+  - {name: terrain.contour_index, pen: contour_index_grey, protect: false, plot: true}
+  - {name: basemap, pen: grey, protect: false, plot: true}
+  - {name: context.buildings, pen: grey, protect: false, plot: true, max_n: 4000}
+  - {name: context.vegetation, pen: grey, protect: false, plot: true, max_n: 4000}
+  - {name: context.water, pen: grey, protect: false, plot: true, max_n: 4000}
 text_roles:
   title: {height_mm: 7.0, min_height_mm: 5.0, face: bold}
   field: {height_mm: 3.5, min_height_mm: 2.5, face: regular}
@@ -31,6 +63,13 @@ text_roles:
 hatches:
   ground: {angle_deg: 45, spacing_mm: 1.5, cross: false, pen: grey}
 symbols:
+  tick:
+    paths:
+      - {points: [[-1.0, 0], [1.0, 0]], closed: false}
+  cross:
+    paths:
+      - {points: [[-1.0, -1.0], [1.0, 1.0]], closed: false}
+      - {points: [[-1.0, 1.0], [1.0, -1.0]], closed: false}
   north_arrow:
     paths:
       - {points: [[0, 6], [-2.5, -4], [0, -2], [2.5, -4]], closed: true}
@@ -49,6 +88,8 @@ symbols:
   km_post:
     paths:
       - {points: [[-1.5, -1.5], [1.5, -1.5], [1.5, 1.5], [-1.5, 1.5]], closed: true}
+plan:
+  corridor_codes: [top, formation, ballast_toe, ballast_shoulder]
 number_formats:
   decimal_sign: "."
   chainage: {unit: km, decimals: 3, prefix: "km "}

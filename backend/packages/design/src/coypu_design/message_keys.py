@@ -17,6 +17,13 @@ MESSAGES: Final[dict[str, str]] = {
     "design.vpi_outside": "VPI {index} at station {station:.3f} m lies outside the alignment",
     "design.curve_ends_fixed": "the first and last VPI cannot carry a curve",
     "design.vpi_radius_not_positive": "VPI {index} has radius {radius:g} m, which is not a positive radius",
+    "contours.step_not_positive": (
+        "the contour interval {interval:g} m and the grid step {step:g} m must both be positive"
+    ),
+    "feature_lines.frames_shape": (
+        "the section frames have shape {shape}; expected one row of four values per section "
+        "({sections} sections)"
+    ),
     "design.overlap_start": (
         "the vertical curve at VPI 1 runs {over:.1f} m past the start VPI "
         "(their half lengths total {half:.1f} m across a {span:.1f} m gap); "

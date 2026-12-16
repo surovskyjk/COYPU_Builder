@@ -43,6 +43,7 @@ from coypu_server.drawing_context import (
     composition_key,
     content_key,
     parsed_of,
+    plan_on_sheet,
     prepare,
     set_layout,
     sheet_of_row,
@@ -562,7 +563,11 @@ def handle_drawing_font(session: Session, params: dict[str, Any] | None) -> Hand
 async def handle_drawing_compose(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     project = _require_project(session)
     req = _convert(params, wire.DrawingComposeParams)
-    prepared = prepare(project, req.sheet_id)
+    terrain = context = None
+    if plan_on_sheet(project, req.sheet_id):
+        terrain = await handlers._ensure_terrain(session, project)
+        context = await handlers._context_index(session, project, project.context_cache())
+    prepared = prepare(project, req.sheet_id, terrain=terrain, context=context)
     cache: DrawingCache = project.drawings
     held = cache.lookup(prepared.key)
     if held is not None:

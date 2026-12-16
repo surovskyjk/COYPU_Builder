@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import ast
 import math
+from dataclasses import replace
 from pathlib import Path as FilePath
 
 import numpy as np
@@ -26,7 +27,7 @@ from coypu_drafting.model import (
     ViewportFrame,
 )
 from coypu_drafting.transform import ViewTransform
-from coypu_drafting.view import ViewContent, register_view, unregister_view
+from coypu_drafting.view import ViewContent, register_view, unregister_view, view_composer
 from drafting_support import (
     StubView,
     definitions,
@@ -150,11 +151,15 @@ class FakePlan:
 
 @pytest.fixture
 def fake_plan():
+    previous = view_composer("plan")
     register_view("plan", FakePlan())
     try:
         yield
     finally:
-        unregister_view("plan")
+        if previous is None:
+            unregister_view("plan")
+        else:
+            register_view("plan", previous)
 
 
 def _compose(viewports, fields=None, revision_rows=(), view=None):
@@ -181,7 +186,7 @@ def test_model_items_are_sorted_by_layer_then_key(fake_plan) -> None:
 
 
 def test_a_kind_without_a_composer_draws_its_frame_and_says_so() -> None:
-    composed = _compose([plan_viewport()])
+    composed = _compose([replace(plan_viewport(), kind="profile")])
     kinds = [issue.key for issue in composed.issues]
     assert "drawing.view_unavailable" in kinds
     assert composed.viewports[0].model_items == ()

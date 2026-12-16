@@ -63,6 +63,7 @@ MAX_ATTACH_POINTS: Final = 64
 AREA_EPS: Final = 1e-12
 NAME_PATTERN: Final = "^[a-z_][a-z0-9_]{0,63}$"
 SHA256_PATTERN: Final = "^[0-9a-f]{64}$"
+DRAWING_LAYER_PATTERN: Final = "^[a-z0-9_.-]{1,64}$"
 
 LENGTH_ROLE: Final = "length"
 ANGLE_ROLE: Final = "angle"
@@ -192,6 +193,15 @@ ITEM_SCHEMA_1: Final[Mapping[str, Any]] = {
             "maxProperties": MAX_PARAMETERS,
             "propertyNames": {"pattern": NAME_PATTERN},
             "additionalProperties": {"type": "string", "minLength": 1, "maxLength": 400},
+        },
+        "drawing": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "plan_symbol": {"type": "string", "pattern": NAME_PATTERN},
+                "layer": {"type": "string", "pattern": DRAWING_LAYER_PATTERN},
+                "label": {"type": "string", "minLength": 1, "maxLength": 200},
+            },
         },
     },
 }
@@ -603,6 +613,18 @@ class ResolvedItem:
 
 
 @dataclass(frozen=True)
+class DrawingMember:
+    """The optional `drawing` member of an item (T-216 A, contract A7): the paper symbol the item is drawn
+    with
+    in plan (a name of the drawing style's symbol library), its layer (`object` when none), and the label
+    template of Part B. A symbol the style lacks gives `drawing.plan_symbol_unknown` at compose time."""
+
+    plan_symbol: str | None = None
+    layer: str = "object"
+    label: str | None = None
+
+
+@dataclass(frozen=True)
 class Item:
     """A loaded and checked `coypu/item/1`."""
 
@@ -623,6 +645,7 @@ class Item:
     ifc_predefined_type: str | None = None
     quantities: Mapping[str, Expr] = field(default_factory=dict)
     source: str = ""
+    drawing: DrawingMember | None = None
 
     def defaults(self) -> dict[str, float]:
         return {item.name: item.default for item in self.parameters}
@@ -695,6 +718,14 @@ def item_of(definition: Definition, text: str) -> Item:
             raise at(definition, ("quantities", name), errors.EXPRESSION, error.message) from None
         quantities[name] = expression
     ifc = data.get("ifc") or {}
+    drawing = None
+    if "drawing" in data:
+        raw = data["drawing"]
+        drawing = DrawingMember(
+            plan_symbol=raw.get("plan_symbol"),
+            layer=raw.get("layer", "object"),
+            label=raw.get("label"),
+        )
     item = Item(
         name=data["name"],
         kind=data["kind"],
@@ -713,6 +744,7 @@ def item_of(definition: Definition, text: str) -> Item:
         ifc_predefined_type=ifc.get("predefined_type"),
         quantities=quantities,
         source=definition.source,
+        drawing=drawing,
     )
     item.resolve()
     return item

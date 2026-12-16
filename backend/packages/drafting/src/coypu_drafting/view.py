@@ -4,7 +4,12 @@ A view kind is served by one `ViewComposer`, registered by `register_view(kind, 
 reads the `DrawingView` (the document, seen through the server's session) and returns a `ViewContent`. The
 composer of the sheet calls each one with a `ComposeContext`. A sheet annotator
 (`register_sheet_annotator`) runs after the label placement, and draws what spans the sheet (a north arrow,
-a scale bar).
+a scale bar). A view whose frame is not the plain one (a plan oriented along its alignment, which must know
+its range's chord) registers a frame resolver with `register_frame` (T-216 A, contract A2).
+
+The plan members of the `DrawingView` (T-216 A) are values taken on the event loop: a kernel alignment, the
+sections of a corridor, the solved rails of a junction, the placed objects and the structures, the terrain's
+heights. The composer reads them on a worker thread and keeps no reference to the live document.
 """
 
 from __future__ import annotations
@@ -34,8 +39,13 @@ from coypu_drafting.transform import ViewTransform
 from coypu_kernel.cancel import CancelToken
 
 if TYPE_CHECKING:
+    from coypu_design.analysis.contours import Heights
+    from coypu_design.junctions.components import JunctionComponents
+    from coypu_design.placement.item import DrawingMember
+    from coypu_design.sections.evaluate import CrossSection
     from coypu_drafting.definitions import DrawingStyle, SheetTemplate
     from coypu_drafting.text import FontMetrics
+    from coypu_kernel.geometry.alignment import Alignment
 
 PaperItem = Path | Text | Symbol | Image
 
@@ -71,6 +81,86 @@ class SetLayout:
     sheets: tuple[SheetInfo, ...]
 
 
+@dataclass(frozen=True, eq=False)
+class PlanTrack:
+    """A track design as the plan reads it: its kernel alignment, its lineage (the key of its pieces), its
+    gauge, and its status and stage (D51, D52)."""
+
+    id: str
+    lineage: str
+    status: str
+    stage: str | None
+    alignment: Alignment
+    gauge_mm: float
+
+
+@dataclass(frozen=True, eq=False)
+class PlanCorridor:
+    """A corridor of a design: its swept sections in station order, with the design's lineage, status and
+    stage."""
+
+    id: str
+    lineage: str
+    status: str
+    stage: str | None
+    sections: tuple[CrossSection, ...]
+
+
+@dataclass(frozen=True, eq=False)
+class PlanJunction:
+    """A solved junction: its main track as solved, its rails by role and its bearers, in the main track's
+    (s, y) (the solver's frame), with the junction's lineage, status and stage."""
+
+    id: str
+    lineage: str
+    status: str
+    stage: str | None
+    main: Alignment
+    components: JunctionComponents
+
+
+@dataclass(frozen=True, eq=False)
+class PlanObject:
+    """A placed object: its plan position (E, N) in metres, its heading (radians, from +E
+    counter-clockwise), its item's `drawing` member, and the plan points of its mesh (n, 2), empty when it has
+    none."""
+
+    id: str
+    lineage: str
+    status: str
+    stage: str | None
+    position: tuple[float, float]
+    heading: float
+    drawing: DrawingMember
+    outline: np.ndarray
+
+
+@dataclass(frozen=True, eq=False)
+class PlanStructure:
+    """A structure's plan geometry in its track's (s, y): `kind` is `deck`, `tunnel`, `wall` or `pier`;
+    `lines` are polylines along the track (decks, tunnel edges, walls), and `parts` are point sets whose
+    convex
+    hulls are drawn (piers and abutments)."""
+
+    id: str
+    lineage: str
+    status: str
+    stage: str | None
+    kind: str
+    track: Alignment
+    lines: tuple[np.ndarray, ...]
+    parts: tuple[np.ndarray, ...]
+
+
+@dataclass(frozen=True, eq=False)
+class PlanTerrain:
+    """The terrain of the project: its heights (E, N) -> H and the cell size of its finest source, in
+    metres."""
+
+    heights: Heights
+    cell_m: float
+
+
 class DrawingView(Protocol):
     """What a composition reads from the document. Each view task adds the members it reads."""
 
@@ -81,6 +171,24 @@ class DrawingView(Protocol):
     def set_layout(self, sheet_set_id: str) -> SetLayout: ...
 
     def chainage_breaks(self, alignment_id: str) -> tuple[float, ...]: ...
+
+    def stage_order(self) -> tuple[str, ...]: ...
+
+    def plan_tracks(self) -> tuple[PlanTrack, ...]: ...
+
+    def plan_corridors(self) -> tuple[PlanCorridor, ...]: ...
+
+    def plan_junctions(self) -> tuple[PlanJunction, ...]: ...
+
+    def plan_objects(self) -> tuple[PlanObject, ...]: ...
+
+    def plan_structures(self) -> tuple[PlanStructure, ...]: ...
+
+    def plan_terrain(self) -> PlanTerrain | None: ...
+
+    def plan_context(self, kinds: tuple[str, ...], box: Box) -> tuple[tuple[str, np.ndarray], ...]: ...
+
+    def plan_basemap(self, box: Box, width_px: int, height_px: int) -> bytes | None: ...
 
 
 @dataclass(frozen=True, eq=False)
@@ -132,9 +240,11 @@ class ViewComposer(Protocol):
     def compose(self, view: DrawingView, viewport: Viewport, ctx: ComposeContext) -> ViewContent: ...
 
 
+FrameResolver = Callable[[DrawingView, Viewport], tuple[ViewportFrame, tuple[DrawingIssue, ...]]]
 SheetAnnotator = Callable[[SheetContext], tuple[Sequence[PaperItem], Sequence[DrawingIssue]]]
 
 _VIEWS: dict[str, ViewComposer] = {}
+_FRAMES: dict[str, FrameResolver] = {}
 _ANNOTATORS: list[SheetAnnotator] = []
 
 
@@ -153,6 +263,20 @@ def view_composer(kind: str) -> ViewComposer | None:
 
 def registered_kinds() -> tuple[str, ...]:
     return tuple(sorted(_VIEWS))
+
+
+def register_frame(kind: str, resolver: FrameResolver) -> None:
+    """Register how the frame of a view kind is resolved from its viewport (T-216 A). A kind without one has
+    the plain frame of `viewport_placement`."""
+    _FRAMES[kind] = resolver
+
+
+def unregister_frame(kind: str) -> None:
+    _FRAMES.pop(kind, None)
+
+
+def frame_resolver(kind: str) -> FrameResolver | None:
+    return _FRAMES.get(kind)
 
 
 def register_sheet_annotator(annotator: SheetAnnotator) -> None:

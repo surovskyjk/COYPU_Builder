@@ -288,3 +288,19 @@ def test_a_drawing_set_definition_name_is_not_loaded_here() -> None:
     defs = DrawingDefinitions()
     with pytest.raises(DrawingDefinitionError):
         defs.add_style(_sheet_text(), source="wrong.yaml")
+
+
+PLAN_TOE_LAYER = "  - {name: corridor.ballast_toe, pen: corridor_line, protect: false, plot: true}\n"
+
+
+def test_the_neutral_style_declares_the_plan_corridor_codes_in_order() -> None:
+    style = load_drawing_style(_style_text(), source="neutral.yaml")
+    assert style.plan_corridor_codes == ("top", "formation", "ballast_toe", "ballast_shoulder")
+
+
+def test_a_plan_corridor_code_without_its_corridor_layer_is_refused() -> None:
+    text = _style_text()
+    assert text.count(PLAN_TOE_LAYER) == 1
+    error = _refusal(text.replace(PLAN_TOE_LAYER, ""), sheet=False)
+    assert error.key == "drawing_style.layer_unknown"
+    assert error.source == "mutant.yaml"

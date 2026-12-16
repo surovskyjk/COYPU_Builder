@@ -49,6 +49,21 @@ MESSAGES: Final[dict[str, str]] = {
     "drawing.glyph_missing": "the character with code point {codepoint} is not in the font",
     "drawing.revisions_dropped": "{count} older revision rows are not shown",
     "drawing.view_unavailable": "no composer is registered for the viewport kind {kind}",
+    "drawing.viewport_overflow": (
+        "the plan does not fit its viewport at this scale; it is drawn at {fits_to:g} m"
+    ),
+    "drawing.context_unknown": (
+        "the context kind {kind} is not one of buildings, vegetation or water; it is not drawn"
+    ),
+    "drawing.layer_missing": "the layer {layer} is not declared in the style; its items are not drawn",
+    "drawing.plan_symbol_unknown": (
+        "the plan symbol {symbol} is not one of the style symbols; the object is drawn without it"
+    ),
+    "drawing.contours_coarsened": (
+        "the contours are drawn on a {step_m:g} m grid: the finer grid has too many nodes"
+    ),
+    "drawing.basemap_capped": "the base map is drawn at {px} pixels a side, the most it takes",
+    "drawing.basemap_unavailable": "no held imagery covers the plan, so there is no base map",
     "drawing.target_missing": "viewport '{viewport}' names the design '{id}' the variant lacks",
     "drawing.legend_full": "{count} legend entries do not fit in the legend frame",
     "drawing.pen_unknown": "the frame pen {pen} is not declared in the style; the layer's pen is used",

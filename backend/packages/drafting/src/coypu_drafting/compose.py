@@ -10,7 +10,6 @@ depend on insertion order.
 from __future__ import annotations
 
 import dataclasses
-import fnmatch
 import hashlib
 import math
 from collections.abc import Mapping
@@ -20,8 +19,10 @@ from typing import Final
 import numpy as np
 
 from coypu_drafting import legend as _legend  # noqa: F401  (registers the legend view)
+from coypu_drafting import views as _views  # noqa: F401  (registers the plan view and its frame)
 from coypu_drafting.annotate.labels import LabelRequest, apply_overrides, place_labels
 from coypu_drafting.definitions import DrawingDefinitions, DrawingStyle, SheetTemplate
+from coypu_drafting.filters import layer_selected, stage_selected, status_selected
 from coypu_drafting.formats import format_date, render_label
 from coypu_drafting.message_keys import MESSAGES
 from coypu_drafting.model import (
@@ -39,6 +40,7 @@ from coypu_drafting.model import (
     ViewportFrame,
     WorldBox,
 )
+from coypu_drafting.status import apply_status
 from coypu_drafting.text import FontMetrics, missing_codepoints
 from coypu_drafting.titleblock import rectangle, title_block_items
 from coypu_drafting.transform import ViewTransform
@@ -48,6 +50,7 @@ from coypu_drafting.view import (
     SetLayout,
     SheetContext,
     ViewContent,
+    frame_resolver,
     sheet_annotators,
     view_composer,
 )
@@ -146,12 +149,23 @@ def _bounds_meet(points: np.ndarray, rect: tuple[float, float, float, float]) ->
     )
 
 
+def _frame_of(view: DrawingView, viewport: Viewport) -> tuple[ViewportFrame, tuple[DrawingIssue, ...]]:
+    """The frame of a viewport: its kind's resolver when it has one (a plan oriented along its alignment),
+    else
+    the plain frame."""
+    resolver = frame_resolver(viewport.kind)
+    if resolver is None:
+        return viewport_frame(viewport), ()
+    return resolver(view, viewport)
+
+
 def _visible_model(
     content: ViewContent,
     viewport: Viewport,
     frame: ViewportFrame,
     style: DrawingStyle,
     cancel: CancelToken | None,
+    stage_order: tuple[str, ...] = (),
 ) -> tuple[tuple[Path | Image, ...], tuple[float, float, float, float] | None]:
     transform = ViewTransform(frame, frame.scale_n, frame.rotation_rad, frame.model_origin)
     kept: list[Path | Image] = []
@@ -163,12 +177,12 @@ def _visible_model(
         layer = style.layer(item.layer)
         if layer.max_n is not None and frame.scale_n > layer.max_n:
             continue
-        if viewport.layers and not any(
-            fnmatch.fnmatchcase(item.layer, pattern) for pattern in viewport.layers
-        ):
+        if not layer_selected(item.layer, viewport.layers):
             continue
         if isinstance(item, Path):
-            if viewport.statuses and item.status is not None and item.status not in viewport.statuses:
+            if not status_selected(item.status, viewport.statuses):
+                continue
+            if not stage_selected(item.stage, viewport.stage, stage_order):
                 continue
             if not _bounds_meet(transform.to_paper(item.points), frame.rect):
                 continue
@@ -255,6 +269,28 @@ def digest_of(sheet: ComposedSheet) -> str:
     return hashlib.sha256(b"".join(out)).hexdigest()
 
 
+def _styled(
+    items: tuple[Path | Image, ...], frame: ViewportFrame, style: DrawingStyle
+) -> tuple[tuple[Path | Image, ...], tuple[Symbol, ...]]:
+    """The model items with their status pens (contract A6), and the markers of their statuses on paper, kept
+    where they lie in the frame."""
+    transform = ViewTransform(frame, frame.scale_n, frame.rotation_rad, frame.model_origin)
+    x, y, width, height = frame.rect
+    styled: list[Path | Image] = []
+    markers: list[Symbol] = []
+    for item in items:
+        if not isinstance(item, Path) or item.status is None:
+            styled.append(item)
+            continue
+        path, found = apply_status(item, style.layer(item.layer).pen, transform, style)
+        styled.append(path)
+        for symbol in found:
+            ex, ey = symbol.at
+            if x <= ex <= x + width and y <= ey <= y + height:
+                markers.append(symbol)
+    return tuple(styled), tuple(markers)
+
+
 def _label_requests(
     sheet: Sheet, contents: Mapping[str, ViewContent]
 ) -> tuple[tuple[LabelRequest, ...], tuple[np.ndarray, ...]]:
@@ -265,6 +301,13 @@ def _label_requests(
         requests.extend(apply_overrides(content.label_requests, viewport.label_overrides))
         protected.extend(content.protected)
     return tuple(requests), tuple(protected)
+
+
+def _stage_order(view: DrawingView, sheet: Sheet) -> tuple[str, ...]:
+    """The variant's stages, earliest first, when some viewport filters by stage; otherwise none is read."""
+    if not any(viewport.stage is not None for viewport in sheet.viewports):
+        return ()
+    return tuple(view.stage_order())
 
 
 def compose_sheet(
@@ -283,7 +326,12 @@ def compose_sheet(
     issues: list[DrawingIssue] = []
     frame_items, frame_issues = title_block_items(template, style, metrics, values, sheet.revisions)
     issues.extend(frame_issues)
-    frames = {viewport.id: viewport_frame(viewport) for viewport in sheet.viewports}
+    frames: dict[str, ViewportFrame] = {}
+    for viewport in sheet.viewports:
+        frame, frame_issues = _frame_of(view, viewport)
+        frames[viewport.id] = frame
+        issues.extend(frame_issues)
+    stage_order = _stage_order(view, sheet)
     order = [viewport for viewport in sheet.viewports if viewport.kind != "legend"]
     order += [viewport for viewport in sheet.viewports if viewport.kind == "legend"]
     contents: dict[str, ViewContent] = {}
@@ -309,11 +357,12 @@ def compose_sheet(
                 values=values,
             )
             content = composer.compose(view, viewport, context)
-        model_items, model_bounds = _visible_model(content, viewport, frame, style, cancel)
+        model_items, model_bounds = _visible_model(content, viewport, frame, style, cancel, stage_order)
+        model_items, markers = _styled(model_items, frame, style)
         settled = ViewContent(
             model_items=model_items,
             model_bounds=model_bounds,
-            paper_items=content.paper_items,
+            paper_items=(*content.paper_items, *markers),
             label_requests=content.label_requests,
             protected=content.protected,
             issues=content.issues,

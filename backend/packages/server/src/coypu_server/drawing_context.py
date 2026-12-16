@@ -18,7 +18,13 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Final
 
-from coypu_document import sheet_rows
+import numpy as np
+
+from coypu_design.placement.item import DrawingMember, Item
+from coypu_design.structures.layout import Layout
+from coypu_design.structures.mesh import ABUTMENT_THICKNESS_M
+from coypu_design.structures.schema import BRIDGE, TUNNEL, WALL
+from coypu_document import migrations, sheet_rows
 from coypu_document.definitions import DefinitionRecord, record_of
 from coypu_document.design_tables import DesignRow
 from coypu_document.recorder import DEFINITION, RowKey
@@ -34,15 +40,34 @@ from coypu_drafting.definitions import (
     load_drawing_style,
     load_sheet_template,
 )
-from coypu_drafting.view import SetLayout, SheetInfo, ViewportInfo
+from coypu_drafting.view import (
+    PlanCorridor,
+    PlanJunction,
+    PlanObject,
+    PlanStructure,
+    PlanTerrain,
+    PlanTrack,
+    SetLayout,
+    SheetInfo,
+    ViewportInfo,
+)
+from coypu_drafting.views.plan_layers import convex_hull
 from coypu_io_drawings.catalogue import builtin_definitions, read_catalogue
+from coypu_io_gis.imagery.basemap import basemap_png
+from coypu_io_gis.imagery.mesh_tiles import ImageryTile
 from coypu_kernel.messages import keyed
+from coypu_model.context import GeometryType
+from coypu_model.sources import SourceKind
 from coypu_params.errors import DefinitionError
 from coypu_params.loader import load
 from coypu_protocol.spec import ErrorCode
+from coypu_server.context import ContextIndex
 from coypu_server.errors import ProtocolError
 from coypu_server.message_keys import MESSAGES, refusal
+from coypu_server.placement_cache import mesh_arrays
+from coypu_server.placement_scene import Library, alignment_of, instance_matrices, objects_of, scene
 from coypu_server.session import ProjectState
+from coypu_server.structure_views import Placed, layout_of, placed_on
 
 SHEET_KIND: Final = sheet_rows.SHEET_KIND
 SET_KIND: Final = sheet_rows.SHEET_SET_KIND
@@ -381,6 +406,14 @@ def _rows_digest(project: ProjectState, variant_id: str) -> str:
     return digest_of(canonical(rows))
 
 
+def _imagery_identity(project: ProjectState) -> tuple:
+    """The imagery the base map can draw from: the imagery cache's fingerprint and the keys of the tiles it
+    holds
+    (a tile composed later changes the base map, so it changes the key)."""
+    cache = project.imagery_cache()
+    return (cache.fingerprint, tuple(sorted(cache.tiles)))
+
+
 def content_key(project: ProjectState, variant_id: str) -> str:
     """The content key of a variant (contract 17): its rows, its names and the terrain and context revisions.
     The
@@ -400,6 +433,7 @@ def content_key(project: ProjectState, variant_id: str) -> str:
                 "rows": rows,
                 "terrain": project.terrain.revision,
                 "context": repr(project.context.fingerprint),
+                "imagery": repr(_imagery_identity(project)),
             }
         )
     )
@@ -414,7 +448,11 @@ def composition_key(row: DesignRow, record: SheetRecord, layout: SetLayout, cont
 
 
 class SnapshotView:
-    """What a composition reads (`coypu_drafting.view.DrawingView`), as values taken on the event loop."""
+    """What a composition reads (`coypu_drafting.view.DrawingView`), as values taken on the event loop. The
+    plan
+    members are the tracks, corridors and junctions of the variant (T-216 A); the objects, structures,
+    terrain,
+    context and base map are not read yet, so a plan carries no such content."""
 
     def __init__(
         self,
@@ -422,11 +460,30 @@ class SnapshotView:
         variant_name: str,
         layout: SetLayout,
         breaks: Mapping[str, tuple[float, ...]],
+        *,
+        tracks: tuple[PlanTrack, ...] = (),
+        corridors: tuple[PlanCorridor, ...] = (),
+        junctions: tuple[PlanJunction, ...] = (),
+        stages: tuple[str, ...] = (),
+        objects: tuple[PlanObject, ...] = (),
+        structures: tuple[PlanStructure, ...] = (),
+        terrain: PlanTerrain | None = None,
+        context: ContextIndex | None = None,
+        imagery: Mapping[tuple[int, int, int], ImageryTile] | None = None,
     ) -> None:
         self._project_name = project_name
         self._variant_name = variant_name
         self._layout = layout
         self._breaks = dict(breaks)
+        self._tracks = tracks
+        self._corridors = corridors
+        self._junctions = junctions
+        self._stages = stages
+        self._objects = objects
+        self._structures = structures
+        self._terrain = terrain
+        self._context = context
+        self._imagery = dict(imagery or {})
 
     def project_fields(self) -> Mapping[str, str]:
         return {"project.name": self._project_name}
@@ -439,6 +496,264 @@ class SnapshotView:
 
     def chainage_breaks(self, alignment_id: str) -> tuple[float, ...]:
         return self._breaks.get(alignment_id, ())
+
+    def stage_order(self) -> tuple[str, ...]:
+        return self._stages
+
+    def plan_tracks(self) -> tuple[PlanTrack, ...]:
+        return self._tracks
+
+    def plan_corridors(self) -> tuple[PlanCorridor, ...]:
+        return self._corridors
+
+    def plan_junctions(self) -> tuple[PlanJunction, ...]:
+        return self._junctions
+
+    def plan_objects(self) -> tuple[PlanObject, ...]:
+        return self._objects
+
+    def plan_structures(self) -> tuple[PlanStructure, ...]:
+        return self._structures
+
+    def plan_terrain(self) -> PlanTerrain | None:
+        return self._terrain
+
+    def plan_context(self, kinds: tuple[str, ...], box: tuple[float, float, float, float]) -> tuple:
+        return context_rings(self._context, kinds, box)
+
+    def plan_basemap(
+        self, box: tuple[float, float, float, float], width_px: int, height_px: int
+    ) -> bytes | None:
+        return basemap_png(self._imagery, box, width_px, height_px)
+
+
+PLAN_CONTEXT_KINDS: Final = ("buildings", "vegetation", "water")
+FALLBACK_TERRAIN_CELL_M: Final = 2.0
+"""The contour grid's cell when no terrain source declares its resolution (T-133), in metres."""
+
+
+def _item_of_hash(library: Library, item_hash: str) -> Item | None:
+    record = library.record(item_hash)
+    if record is None:
+        return None
+    definition = library.parsed(record)
+    return definition if isinstance(definition, Item) else None
+
+
+def plan_objects_of(project: ProjectState, variant_id: str) -> tuple[PlanObject, ...]:
+    """The objects of a variant, posed by the placement scene: each one's plan position (the placement's
+    origin),
+    its heading (the pose's rotation about the vertical), its item's drawing member, and the convex hull of
+    its
+    instances' meshes in plan. An object with no pose (its track is missing) is left out."""
+    rows = objects_of(project, variant_id)
+    if not rows:
+        return ()
+    posed = scene(project, rows)
+    library = Library(project)
+    row_by_id = {row.id: (row, record) for row, record in rows}
+    out: list[PlanObject] = []
+    for index, row_id in enumerate(posed.ids):
+        row, _record = row_by_id[row_id]
+        flat = posed.flats[index]
+        world = posed.worlds[index]
+        clouds: list[np.ndarray] = []
+        for instance, matrix in zip(flat.instances, instance_matrices(flat, world), strict=True):
+            item = _item_of_hash(library, instance.item_hash)
+            if item is None:
+                continue
+            positions = mesh_arrays(item, instance.parameters).positions.astype(np.float64)
+            homogeneous = np.hstack([positions, np.ones((len(positions), 1))])
+            clouds.append((homogeneous @ matrix.T)[:, :2])
+        points = np.vstack(clouds) if clouds else np.empty((0, 2))
+        hull = convex_hull(points) if len(points) >= 3 else points
+        drawing = flat.root.drawing if flat.root.drawing is not None else DrawingMember()
+        out.append(
+            PlanObject(
+                id=row.id,
+                lineage=row.lineage,
+                status=row.status,
+                stage=row.stage_id,
+                position=(float(world[0, 3]), float(world[1, 3])),
+                heading=float(np.arctan2(world[1, 0], world[0, 0])),
+                drawing=drawing,
+                outline=hull,
+            )
+        )
+    return tuple(out)
+
+
+def _rect_su(station: float, half_s: float, half_y: float) -> np.ndarray:
+    """A rectangle about (station, 0) in the track's (s, y): half_s along the track, half_y across it, as the
+    convex hull of its corners (the composer draws hulls of (s, y) point sets)."""
+    corners = [
+        (station + sa * half_s, sb * half_y)
+        for sa, sb in ((-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0))
+    ]
+    return np.array(corners, dtype=np.float64)
+
+
+def _structure_parts(item: Placed, layout: Layout) -> list[PlanStructure]:
+    """A shown structure's plan geometry in its track's (s, y): the deck edges, the tunnel edges and the wall
+    line as polylines, and the piers and abutments as point sets whose hulls are drawn. Culverts have no plan
+    member (the contract names deck, tunnel, wall and pier only)."""
+    family = item.entry.family
+    base = {
+        "id": item.row.id,
+        "lineage": item.row.lineage,
+        "status": item.row.status,
+        "stage": item.row.stage_id,
+        "track": item.alignment,
+    }
+    out: list[PlanStructure] = []
+    if family.kind == BRIDGE:
+        soffit = np.array([s for s, _h in layout.soffit], dtype=np.float64)
+        if len(soffit) >= 2:
+            ys = [y for y, _z in family.deck]
+            lines = tuple(np.column_stack([soffit, np.full(len(soffit), y)]) for y in (min(ys), max(ys)))
+            out.append(PlanStructure(kind="deck", lines=lines, parts=(), **base))
+        parts: list[np.ndarray] = []
+        for pier in layout.piers:
+            if np.isfinite(pier.bottom_h):
+                parts.append(_rect_su(pier.station, 0.5 * family.pier_width_m, 0.5 * family.pier_length_m))
+        width = max(y for y, _z in family.deck) - min(y for y, _z in family.deck)
+        for face, sign in zip(layout.abutment_faces, (-1.0, 1.0), strict=False):
+            if np.isfinite(face.bottom_h):
+                centre = face.station + sign * 0.5 * ABUTMENT_THICKNESS_M
+                parts.append(_rect_su(centre, 0.5 * ABUTMENT_THICKNESS_M, 0.5 * width))
+        if parts:
+            out.append(PlanStructure(kind="pier", lines=(), parts=tuple(parts), **base))
+    elif family.kind == TUNNEL:
+        crown = np.array([s for s, _h in layout.crown], dtype=np.float64)
+        if len(crown) >= 2:
+            ys = [y for y, _z in family.profile]
+            lines = tuple(np.column_stack([crown, np.full(len(crown), y)]) for y in (min(ys), max(ys)))
+            out.append(PlanStructure(kind="tunnel", lines=lines, parts=(), **base))
+    elif family.kind == WALL:
+        rows = layout.wall
+        if len(rows) >= 2:
+            line = np.array([[row.station, row.offset] for row in rows], dtype=np.float64)
+            out.append(PlanStructure(kind="wall", lines=(line,), parts=(), **base))
+    return out
+
+
+def plan_structures_of(
+    project: ProjectState, variant_id: str, heights: Any | None
+) -> tuple[PlanStructure, ...]:
+    """The shown structures of a variant, from their layouts: a bridge's deck edges (`deck`) and its piers and
+    abutment faces (`pier`, as hulls of their plan rectangles), a tunnel's edges (`tunnel`), a wall's line
+    (`wall`). A culvert has no plan member yet and is left out."""
+    out: list[PlanStructure] = []
+    designs = sorted(
+        (
+            row
+            for row in project.design.values()
+            if row.kind == migrations.ALIGNMENT_DESIGN_KIND and row.variant_id == variant_id
+        ),
+        key=lambda row: row.id,
+    )
+    for design in designs:
+        for item in placed_on(project, design.id, heights):
+            layout = layout_of(item, heights)
+            if layout is not None:
+                out.extend(_structure_parts(item, layout))
+    return tuple(out)
+
+
+def plan_terrain_of(project: ProjectState, terrain: Any) -> PlanTerrain | None:
+    """The terrain of the plan's contours: the stack's heights and the finest declared source resolution (the
+    fallback `FALLBACK_TERRAIN_CELL_M` where no source declares one). None when the project has no terrain."""
+    stack = getattr(terrain, "stack", None)
+    if stack is None:
+        return None
+    declared = [entry.resolution_m for entry in project.sources.values() if entry.resolution_m]
+    cell = min(declared) if declared else FALLBACK_TERRAIN_CELL_M
+    return PlanTerrain(heights=stack.heights, cell_m=float(cell))
+
+
+def context_rings(
+    index: ContextIndex | None, kinds: tuple[str, ...], box: tuple[float, float, float, float]
+) -> tuple[tuple[str, np.ndarray], ...]:
+    """The polygon rings (exterior and holes) of the context features of `kinds` whose extent meets `box`,
+    from the
+    tile index of the project's context (T-150). Lines and points are not drawn as outlines."""
+    if index is None:
+        return ()
+    out: list[tuple[str, np.ndarray]] = []
+    for (kind, _tx, _ty), tile in index.tiles.items():
+        if kind not in kinds:
+            continue
+        for item in tile.items(SourceKind(kind)):
+            feature = item.feature
+            if feature.geometry != GeometryType.POLYGON or len(feature.coords) == 0:
+                continue
+            low, high = feature.coords.min(axis=0), feature.coords.max(axis=0)
+            if high[0] < box[0] or low[0] > box[2] or high[1] < box[1] or low[1] > box[3]:
+                continue
+            starts = [int(s) for s in feature.parts] + [len(feature.coords)]
+            for first, last in zip(starts[:-1], starts[1:], strict=True):
+                ring = feature.coords[first:last]
+                if len(ring) >= 3:
+                    out.append((kind, ring))
+    return tuple(out)
+
+
+def plan_members(
+    project: ProjectState, variant_id: str
+) -> tuple[tuple[PlanTrack, ...], tuple[PlanCorridor, ...], tuple[PlanJunction, ...]]:
+    """The tracks of a variant with their kernel alignments, the corridors built on them, and the solved
+    junctions (T-216 A). A design that cannot be evaluated is left out; a junction that does not solve is
+    too."""
+    from coypu_design.junctions.solve import JunctionInfeasible
+    from coypu_server import junction_core
+
+    tracks: list[PlanTrack] = []
+    corridors: list[PlanCorridor] = []
+    for _row_id, row in sorted(project.design.items()):
+        if row.kind != migrations.ALIGNMENT_DESIGN_KIND or row.variant_id != variant_id:
+            continue
+        entry = project.design_entry(row.id)
+        alignment = alignment_of(project, row.id)
+        if entry is None or alignment is None:
+            continue
+        tracks.append(
+            PlanTrack(
+                id=row.id,
+                lineage=entry.lineage,
+                status=entry.status,
+                stage=row.stage_id,
+                alignment=alignment,
+                gauge_mm=float(entry.design.gauge_mm),
+            )
+        )
+        build = project.corridors.get(row.id)
+        if build is not None:
+            corridors.append(
+                PlanCorridor(
+                    id=row.id,
+                    lineage=entry.lineage,
+                    status=entry.status,
+                    stage=row.stage_id,
+                    sections=tuple(build.corridor.sections),
+                )
+            )
+    junctions: list[PlanJunction] = []
+    for junction_id, (row, record) in sorted(junction_core.rows(project).items()):
+        try:
+            solved = junction_core.solve_record(project, junction_id, record)
+        except (JunctionInfeasible, ProtocolError):
+            continue
+        junctions.append(
+            PlanJunction(
+                id=junction_id,
+                lineage=row.lineage,
+                status=row.status,
+                stage=row.stage_id,
+                main=solved.main,
+                components=solved.solution.components,
+            )
+        )
+    return tuple(tracks), tuple(corridors), tuple(junctions)
 
 
 def _breaks_of(project: ProjectState, alignment_ids: frozenset[str]) -> dict[str, tuple[float, ...]]:
@@ -467,8 +782,26 @@ class Prepared:
     missing: tuple[model.DrawingIssue, ...] = ()
 
 
-def prepare(project: ProjectState, sheet_id: str) -> Prepared:
-    """Reads a sheet and everything it is composed from, on the event loop (ADR 0003)."""
+def plan_on_sheet(project: ProjectState, sheet_id: str) -> bool:
+    """Whether a sheet has a plan viewport, the one kind whose content reads the terrain and the context (the
+    handler awaits both before `prepare` then)."""
+    found = sheet_of_row(project, sheet_id)
+    return found is not None and any(viewport.kind == "plan" for viewport in found[1].viewports)
+
+
+def prepare(
+    project: ProjectState,
+    sheet_id: str,
+    *,
+    terrain: Any | None = None,
+    context: ContextIndex | None = None,
+) -> Prepared:
+    """Reads a sheet and everything it is composed from, on the event loop (ADR 0003). `terrain` is the
+    terrain
+    cache and `context` the context tile index, both awaited by the handler for a sheet with a plan
+    viewport; the
+    plan's objects, structures, terrain, context outlines and base map are read here from the session's
+    values."""
     found = sheet_of_row(project, sheet_id)
     if found is None:
         raise _refuse(ErrorCode.NOT_FOUND, "sheet.unknown_sheet", id=sheet_id)
@@ -483,11 +816,25 @@ def prepare(project: ProjectState, sheet_id: str) -> Prepared:
     for kind, digest in ((TEMPLATE_DEFINITION, record.template), (STYLE_DEFINITION, record.style)):
         if not definitions.has(kind, digest):
             raise _refuse(ErrorCode.NOT_FOUND, "drawing.definition_unknown", ref=digest)
+    tracks, corridors, junctions = plan_members(project, row.variant_id)
+    stages = tuple(stage.id for stage in sorted(project.stages, key=lambda item: item.order))
+    stack = getattr(terrain, "stack", None)
+    ground = None if stack is None else (lambda e, n: stack.heights_and_source(e, n, bare_ground=True))
+    imagery = project.imagery_cache().tiles
     view = SnapshotView(
         project.name,
         _variant_name(project, row.variant_id),
         layout,
         _breaks_of(project, sheet_rows.alignment_ids(record)),
+        tracks=tracks,
+        corridors=corridors,
+        junctions=junctions,
+        stages=stages,
+        objects=plan_objects_of(project, row.variant_id),
+        structures=plan_structures_of(project, row.variant_id, ground),
+        terrain=plan_terrain_of(project, terrain),
+        context=context,
+        imagery=dict(imagery),
     )
     key = composition_key(row, record, layout, content)
     return Prepared(

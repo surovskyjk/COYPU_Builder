@@ -248,3 +248,15 @@ and in total.
 - **The ground profile** (contract 7). `alignment.ground_profile` of a design with sections and a current
   corridor that covers the profile's stations takes its cut and fill from the corridor, and says
   `basis: "corridor"` (`earthworks.md`).
+
+## Feature lines (T-216 A, `coypu_design.sections.lines`)
+
+`feature_lines(sections, frames, codes)` gives, for each point code, the polylines of that code's points in world
+coordinates: each point is its section's centre plus its offset along the section's across vector, at its height
+(within 1e-9 m of the section's own point). `feature_runs` gives the same runs with their stations.
+
+A run breaks where a section lacks the key, and where a section carries a structure flag (`FLAG_NO_GROUND` or
+`FLAG_STRUCTURE`); a key that resumes after a break starts a new run, and a run of fewer than two points is dropped.
+The `DAYLIGHT` code gives the daylight polylines per side (one run per side and unbroken stretch), broken at
+flagged sections and where a side has no daylight point. `frames` is the array of section lines (centre E, centre N, across E, across N) that
+`section_frames` makes from the sections; a shape other than (n, 4) is refused with `feature_lines.frames_shape`.

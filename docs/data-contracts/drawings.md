@@ -236,7 +236,7 @@ first and then its images. The helpers live beside it: `report.py` (the report, 
   write, so a cancelled write raises `Cancelled` and leaves no target, temporary file or image. A failed write raises
   `drawing.cannot_write`.
 - **Refusals** (keys in `coypu_io_drawings/message_keys.py`): `drawing.region_missing` (a viewport with model items has
-  no region), `drawing.layer_unknown`, `drawing.layer_conflict`, `drawing.linetype_conflict`, `drawing.symbol_unknown`,
+  no region), `drawing.layer_unknown`, `drawing.layer_conflict`, `drawing.linetype_conflict`, `drawing.plan_symbol_unknown`,
   `drawing.image_not_png`, `drawing.cannot_write`, and `drawing.pdf_unavailable` for the PDF writer.
 
 ## PDF output (`coypu_io_drawings.pdf`, T-219 B)
@@ -341,6 +341,53 @@ the terrain revision and the context fingerprint. The digest of those rows is me
 on one sheet recomposes only that sheet, and an undo finds the earlier answer again. The cache keeps 64 compositions,
 least recently used first. A newer request for a sheet cancels the request in flight. `sheet_set.list` marks a sheet
 `stale` when no composition with its current key is cached.
+
+## The plan view (T-216 A)
+
+- **Frame** (`views/plan.py`, contract A2): the model frame is the project CRS (E, N) in metres. `north_up` is θ = 0,
+  an `Angle` is θ = that angle, and `along_alignment` is θ = −atan2(ΔN, ΔE) of the chord from P(s_from) to P(s_to), so
+  the range reads left to right. The model origin is the centre, in the rotated frame, of the centreline's bounding
+  box. A range that does not fit its frame gives `drawing.viewport_overflow` with `fits_to`, the largest s_to that
+  fits (bisection to 0.1 m); the content is still drawn, and the frame is not shrunk.
+- **Pieces and keys** (`views/plan_layers.py`, contract A3): each track, corridor and junction line is cut at absolute
+  multiples of 100 m. Piece k holds the vertices with station in [100k, 100(k+1)] and the first vertex beyond. A key
+  is `<layer>:<lineage>:<code>:<100k in mm>`, so two viewports that share a piece share its key and its points, bit
+  for bit. A viewport limits which pieces it shows; it never changes a piece's points.
+- **Content by layer** (contract A4; each item carries its entity's `status`, `stage` and id): `track.axis` and
+  `track.rail` (the rails at ±gauge/2 along the rolled left vector); `corridor.<code>` for the feature lines of each
+  point code (the codes are the viewport's `corridor_codes`, default the style's `plan.corridor_codes`); `junction.rail.<role>`
+  and `junction.bearer` (a closed rectangle of the bearer's length and width); `object` (a paper symbol at the
+  object's position, rotated by its heading plus the frame's θ, or the convex hull of its outline when it has no
+  symbol); `structure.<kind>`; `terrain.contour` and `terrain.contour_index` (every fifth level); `basemap`; and
+  `context.<buildings|vegetation|water>`. A layer the style does not declare gives `drawing.layer_missing`.
+- **Options** (`viewport.options`): `contour_interval_m` (0 or absent: no contours), `base_map`, `context` (a subset of
+  the three context kinds) and `corridor_codes`. The contour grid is at least 0.5 mm of paper at the scale; a grid
+  larger than 10^6 nodes is coarsened by doubling its step and gives `drawing.contours_coarsened`.
+- **Status conventions** (`status.py`, contract A6, applied to every view's model items): each status has a colour,
+  a width factor, a line type and a marker, all given by the style's `statuses` (`drawing_style_neutral.yaml`).
+  `existing` is grey at half the layer's width, never below the thinnest pen of the style. `new` and `modified` keep
+  their own pen (black, the layer's width). `to_be_removed` is red at the layer's width in the `dashed` line type.
+  Markers: `modified` gets a tick every 5 mm and `to_be_removed` a cross every 4 mm, along the path's paper length, the
+  first at half the spacing; a path shorter than the spacing gets one at its middle. A marker's key is the path's key
+  and its index. A path with no status is drawn as it is.
+- **Filters** (`filters.py`, contract A5, for every view kind): `layer_selected` matches layer names by glob (an empty
+  list selects all); `status_selected` keeps the statuses listed; `stage_selected` applies a `StageFilter`. `only` keeps
+  the stage named; `up_to` keeps that stage and every earlier one in the variant's stage order; an entity with no stage
+  passes `up_to` and fails `only`.
+- **Messages** (`DrawingIssue` keys): `drawing.viewport_overflow`, `drawing.plan_symbol_unknown`, `drawing.layer_missing`,
+  `drawing.contours_coarsened`, `drawing.basemap_capped`, `drawing.context_unknown`, and `drawing.view_unavailable`
+  for a kind with no composer.
+- **The server's snapshot** (`coypu_server/drawing_context.py`): every plan member is read from the session's caches.
+  Tracks (their kernel alignments), built corridors (`project.corridors`), solved junctions and the stage order come
+  from the variant. Objects come from the placement scene: each object's item, plan position, heading and mesh hull
+  (convex, in plan). Structures come from `placed_on` and `layout_of`: the deck edges, the tunnel edges, the wall line
+  and the hulls of piers and abutments, in the track's (station, offset). Culverts have no plan member and are left
+  out. Terrain (for contours) is the session's terrain stack, awaited by the compose handler; the contour cell is the
+  finest declared source resolution, or 2 m when no source declares one. Context outlines (buildings, vegetation,
+  water) are the polygon features of the context tiles, awaited the same way. The base map is drawn only from imagery
+  tiles the session already holds (nearest sampling, white where no tile covers); when none covers the plan it is
+  not drawn and `drawing.basemap_unavailable` is reported. Nothing is fetched while composing, and the composition key
+  includes the imagery tiles held, so a tile loaded later refreshes the base map.
 
 ## What is not here
 

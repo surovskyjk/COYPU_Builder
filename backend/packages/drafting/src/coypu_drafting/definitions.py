@@ -396,6 +396,18 @@ STYLE_SCHEMA_1: Final[Mapping[str, Any]] = {
                 },
             },
         },
+        "plan": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "corridor_codes": {
+                    "type": "array",
+                    "uniqueItems": True,
+                    "maxItems": 16,
+                    "items": {"type": "string", "pattern": _NAME},
+                },
+            },
+        },
         "dimension": {
             "type": "object",
             "required": [
@@ -571,6 +583,9 @@ class DrawingStyle:
     dimension: DimensionStyle
     source: str
     digest: str = field(default="")
+    plan_corridor_codes: tuple[str, ...] = ()
+    """The corridor point codes a plan draws by default (`plan.corridor_codes`); each has a `corridor.<code>`
+    layer."""
 
     def layer(self, name: str) -> Layer:
         for layer in self.layers:
@@ -901,6 +916,17 @@ def load_drawing_style(text: str, *, source: str) -> DrawingStyle:
         )
     labels, label_texts = _style_labels(source, document, data)
     statuses = _style_statuses(source, document, data, linetypes, roles)
+    corridor_codes = tuple(data.get("plan", {}).get("corridor_codes", ()))
+    layer_names = {layer.name for layer in layers}
+    for index, code in enumerate(corridor_codes):
+        if f"corridor.{code}" not in layer_names:
+            raise _fail(
+                source,
+                document,
+                ("plan", "corridor_codes", index),
+                "drawing_style.layer_unknown",
+                layer=f"corridor.{code}",
+            )
     dimension = data["dimension"]
     if dimension["text_role"] not in roles:
         raise _fail(
@@ -931,6 +957,7 @@ def load_drawing_style(text: str, *, source: str) -> DrawingStyle:
         ),
         source=source,
         digest=_digest(text),
+        plan_corridor_codes=corridor_codes,
     )
 
 

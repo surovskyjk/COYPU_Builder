@@ -194,3 +194,16 @@ insulator_simple, catenary_mast_assembly, signal_post, platform_edge_block, fenc
 tree_simple, trolleybus_pole and tram_pole_bracket, and, for the example layout rules (T-197, `systems.md`),
 contact_wire, platform_section, crossing_deck and barrier_arm. Each is original and procedural with round
 example values, `CC0-1.0`, attribution "COYPU Builder project".
+
+## The drawing member (T-216 A, contract A7)
+
+An item may carry an optional `drawing` member; an item without one, and every starter catalogue file, keeps its
+text and its hash. The member has three fields, each checked by the schema (`additionalProperties` is false):
+
+- `plan_symbol`: the name of a symbol in the drawing style's symbol library (a name pattern), or absent. A symbol the
+  style lacks gives `drawing.plan_symbol_unknown` when the plan is composed; the object is then drawn as the hull of its
+  outline.
+- `layer`: the layer the object is drawn in, default `object`; it matches `^[a-z0-9_.-]{1,64}$`.
+- `label`: a label template of up to 200 characters, used by the labelling of Part B; absent when there is none.
+
+`DrawingMember` is the loaded form (`coypu_design.placement.item`); `Item.drawing` is `None` when the member is absent.

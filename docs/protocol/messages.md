@@ -8,6 +8,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 
 | Key | Arguments | English template |
 | --- | --- | --- |
+| `contours.step_not_positive` | `interval`, `step` | `the contour interval {interval:g} m and the grid step {step:g} m must both be positive` |
 | `design.curve_ends_fixed` | — | `the first and last VPI cannot carry a curve` |
 | `design.overlap_between` | `index`, `next`, `over`, `half`, `span` | `the vertical curves at VPI {index} and VPI {next} overlap by {over:.1f} m (their half lengths total {half:.1f} m across a {span:.1f} m gap); reduce a radius or move the VPIs {over:.1f} m apart` |
 | `design.overlap_end` | `index`, `over`, `half`, `span` | `the vertical curve at VPI {index} runs {over:.1f} m past the end VPI (their half lengths total {half:.1f} m across a {span:.1f} m gap); reduce a radius or move the VPIs {over:.1f} m apart` |
@@ -20,6 +21,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `design.vpi_not_finite` | `index` | `VPI {index} has a non-finite station or height` |
 | `design.vpi_outside` | `index`, `station` | `VPI {index} at station {station:.3f} m lies outside the alignment` |
 | `design.vpi_radius_not_positive` | `index`, `radius` | `VPI {index} has radius {radius:g} m, which is not a positive radius` |
+| `feature_lines.frames_shape` | `shape`, `sections` | `the section frames have shape {shape}; expected one row of four values per section ({sections} sections)` |
 | `quantities.breakpoint` | `station` | `a breakpoint must be a finite station on the track, not {station}` |
 | `quantities.dimension` | `name`, `owner`, `dimension` | `the quantity '{name}' of '{owner}' has the dimension {dimension}, which is not a length, area, volume, mass or count` |
 | `quantities.key_depth` | `name` | `only the WBS key takes a depth, of at least 1 (the key '{name}' does not)` |
@@ -82,14 +84,21 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drafting.text_role_height` | `name` | `text role {name!r} needs 0 < min_height_mm <= height_mm` |
 | `drafting.viewport_frame` | `viewport_id` | `viewport {viewport_id!r} has an empty frame` |
 | `drafting.viewport_kind` | `kind`, `allowed` | `viewport kind {kind!r} is not one of {allowed}` |
+| `drawing.basemap_capped` | `px` | `the base map is drawn at {px} pixels a side, the most it takes` |
+| `drawing.basemap_unavailable` | — | `no held imagery covers the plan, so there is no base map` |
+| `drawing.context_unknown` | `kind` | `the context kind {kind} is not one of buildings, vegetation or water; it is not drawn` |
+| `drawing.contours_coarsened` | `step_m` | `the contours are drawn on a {step_m:g} m grid: the finer grid has too many nodes` |
 | `drawing.glyph_missing` | `codepoint` | `the character with code point {codepoint} is not in the font` |
+| `drawing.layer_missing` | `layer` | `the layer {layer} is not declared in the style; its items are not drawn` |
 | `drawing.legend_full` | `count` | `{count} legend entries do not fit in the legend frame` |
 | `drawing.pen_unknown` | `pen` | `the frame pen {pen} is not declared in the style; the layer's pen is used` |
+| `drawing.plan_symbol_unknown` | `symbol` | `the plan symbol {symbol} is not one of the style symbols; the object is drawn without it` |
 | `drawing.revisions_dropped` | `count` | `{count} older revision rows are not shown` |
 | `drawing.role_unknown` | `role` | `the text role {role} is not declared in the style; the field role is used` |
 | `drawing.target_missing` | `viewport`, `id` | `viewport '{viewport}' names the design '{id}' the variant lacks` |
 | `drawing.text_cut` | `field` | `the text of {field} is cut to fit` |
 | `drawing.view_unavailable` | `kind` | `no composer is registered for the viewport kind {kind}` |
+| `drawing.viewport_overflow` | `fits_to` | `the plan does not fit its viewport at this scale; it is drawn at {fits_to:g} m` |
 | `drawing_style.date_format` | `directive` | `the date format may not use the directive {directive}: only %Y, %y, %m, %d and %% are allowed` |
 | `drawing_style.label_field` | `label`, `field` | `the label {label} may not use the field {field}` |
 | `drawing_style.label_key` | `label` | `the label key {label} is not a key of this drawing language` |
