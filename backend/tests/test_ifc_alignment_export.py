@@ -77,6 +77,12 @@ class _View:
     def entities(self) -> tuple[EntityInfo, ...]:
         return (self._entity,)
 
+    def stages(self) -> tuple[()]:
+        return ()
+
+    def terrain_tiles(self, buffer_m: float) -> None:
+        return None
+
 
 def _design(
     pivot: RotationPivot = RotationPivot.LOW_RAIL,

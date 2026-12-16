@@ -22,7 +22,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
 
-from coypu_io_ifc import alignment_export, mapping, schema_table, spatial
+from coypu_io_ifc import alignment_export, mapping, schedule, schema_table, spatial
+from coypu_io_ifc import terrain as terrain_module
 from coypu_io_ifc.errors import MESSAGES, refuse
 from coypu_io_ifc.guid import global_id
 from coypu_io_ifc.psets import PropertyWriter
@@ -38,9 +39,11 @@ DESIGN_KIND: Final = "alignment_design"
 class ExportOptions:
     """The options of an export.
 
-    `terrain` (False) exports the terrain inside the corridor (T-225). `sleepers` (`none`) exports the
-    sleepers as instances (T-224). `time` fixes the header's time (ISO 8601) so two exports can be
-    compared byte for byte; None takes the export time. `overwrite` replaces an existing file.
+    `terrain` (False) exports the terrain inside the corridor, widened by `terrain_buffer_m` (T-225).
+    `sleepers`
+    (`none`) exports the sleepers as instances (T-224). `time` fixes the header's time (ISO 8601) so two
+    exports
+    can be compared byte for byte; None takes the export time. `overwrite` replaces an existing file.
     `application` is named in the header.
     """
 
@@ -49,10 +52,13 @@ class ExportOptions:
     time: str | None = None
     overwrite: bool = False
     application: str = DEFAULT_APPLICATION
+    terrain_buffer_m: float = terrain_module.DEFAULT_BUFFER_M
 
     def __post_init__(self) -> None:
         if self.sleepers not in SLEEPER_OPTIONS:
             raise refuse("ifc.bad_option", option="sleepers", value=self.sleepers)
+        if not terrain_module.buffer_ok(self.terrain_buffer_m):
+            raise refuse("ifc.bad_option", option="terrain_buffer_m", value=self.terrain_buffer_m)
         if self.time is not None:
             try:
                 datetime.fromisoformat(self.time)
@@ -135,7 +141,8 @@ def export(
     revision = view.cursor_revision()
     entities = tuple(view.entities())
     token.check()
-    file = spatial.new_file(ifcopenshell, options.application, _time_text(options), path.name)
+    stamp = _time_text(options)
+    file = spatial.new_file(ifcopenshell, options.application, stamp, path.name)
     modes = {entity.mode for entity in entities if entity.kind == DESIGN_KIND and entity.mode}
     skeleton = spatial.build(file, project, modes)
     writer = PropertyWriter(file, skeleton.project_id)
@@ -163,7 +170,19 @@ def export(
             tally.unmapped[entity.kind] += 1
         else:
             tally.deferred[entity.kind] += 1
-    summary_warnings = _warnings(tally)
+    stages = tuple(sorted(view.stages(), key=lambda stage: (stage.order, stage.id)))
+    if stages:
+        token.check()
+        schedule.write(skeleton, schedule.stage_works(file, stages, entities), stamp, variant.name)
+    extra: list[Keyed] = []
+    if options.terrain:
+        token.check()
+        tiles = view.terrain_tiles(options.terrain_buffer_m)
+        if tiles is None:
+            extra.append(Keyed("ifc.no_terrain", {}, MESSAGES["ifc.no_terrain"]))
+        else:
+            terrain_module.write(skeleton, tiles, origin)
+    summary_warnings = (*_warnings(tally), *extra)
     products = len(file.by_type("IfcProduct"))
     written = _write(file, path, token)
     return ExportSummary(

@@ -189,8 +189,10 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `ifc.deferred` | `count`, `kind` | `{count} {kind} entities are not written by this export` |
 | `ifc.duplicate_global_id` | `global_id`, `count` | `the GlobalId {global_id} belongs to {count} objects` |
 | `ifc.no_axis_context` | — | `the IFC file has no Axis subcontext for the alignment` |
+| `ifc.no_body_context` | — | `the file has no Body subcontext for the terrain` |
 | `ifc.no_crs` | — | `the project has no coordinate reference system; an IFC file needs one for its georeferencing` |
 | `ifc.no_facility` | `ifc_class`, `design_id` | `no facility of class {ifc_class} holds the design {design_id}` |
+| `ifc.no_terrain` | — | `the project has no terrain, so the export writes none` |
 | `ifc.not_contained` | `name` | `{name} is neither contained in nor aggregated by the spatial structure` |
 | `ifc.not_product` | `ifc_class` | `{ifc_class} is not a product class of IFC 4.3` |
 | `ifc.overwrite_refused` | `path` | `{path} exists; set overwrite to replace it` |
@@ -198,8 +200,11 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `ifc.path_suffix` | `path` | `the output file {path} must end in .ifc` |
 | `ifc.property_type` | `set`, `property`, `actual`, `expected` | `{set}.{property} holds a {actual} where its template takes {expected}` |
 | `ifc.reserved_prefix` | `set` | `the property set {set} uses a reserved prefix, Pset_ or Qto_` |
+| `ifc.schedule_order` | `name` | `{name}: the nesting order of the stage tasks and their finish-to-start sequence disagree` |
 | `ifc.schema` | `message` | `{message}` |
 | `ifc.table_schema` | `found`, `expected` | `the product table is for {found}, not {expected}` |
+| `ifc.task_dates` | `name` | `{name}: the task finishes before it starts` |
+| `ifc.task_foreign_element` | `name`, `global_id` | `{name}: an assignment names the product {global_id}, which is not in the file's spatial structure` |
 | `ifc.type_without_class` | — | `a predefined type needs a class: give ifc_class with predefined_type` |
 | `ifc.unavailable` | — | `IFC export needs the optional ifcopenshell, which is not installed: run uv sync --extra ifc` |
 | `ifc.unknown_class` | `ifc_class` | `{ifc_class} is not a class of IFC 4.3` |

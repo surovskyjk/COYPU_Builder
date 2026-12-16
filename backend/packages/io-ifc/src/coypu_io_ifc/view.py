@@ -11,6 +11,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
+import numpy as np
+
 from coypu_io_ifc.mapping import Pair
 from coypu_kernel.geometry.alignment import Alignment
 
@@ -44,11 +46,39 @@ class VariantInfo:
 
 
 @dataclass(frozen=True)
+class StageInfo:
+    """A construction stage of the project (D52): its id, name, order, planned dates as ISO `YYYY-MM-DD` (None
+    when not set) and its note. The work schedule (T-225) has one task per stage."""
+
+    id: str
+    name: str
+    order: int
+    planned_start: str | None
+    planned_end: str | None
+    note: str
+
+
+@dataclass(frozen=True)
+class TerrainTileInfo:
+    """One tile of the terrain inside the corridor (ADR 0024 §9, T-225 contract 6): its index on the terrain
+    tile
+    grid, its vertices as (n, 3) float64 in absolute project coordinates (E, N, H), and its triangles as (m,
+    3)
+    indices into the vertices."""
+
+    ix: int
+    iy: int
+    vertices: np.ndarray
+    triangles: np.ndarray
+
+
+@dataclass(frozen=True)
 class EntityInfo:
     """One entity of the exported variant.
 
     `mode` is the mode's name (`heavy_rail`, ...); `status` is one of `existing`, `new`, `to_be_removed` or
-    `modified`; `stage` is the stage's name. `props` holds the entity's property sets, by set name, each a
+    `modified`; `stage` is the stage's name and `stage_id` its id (T-225: the work schedule assigns by id).
+    `props` holds the entity's property sets, by set name, each a
     mapping of key to a text, number or boolean value. `item_ifc` is the class its item declares and
     `override` the class the user set (`ifc_map`), each a pair, or None. `global_id` is the GlobalId of an
     object, taken from its `guid` (ADR 0022 §4); None means the GlobalId of the entity's id.
@@ -76,6 +106,7 @@ class EntityInfo:
     alignment: Alignment | None = None
     breaks: tuple[BreakInfo, ...] = ()
     generated: bool = False
+    stage_id: str | None = None
 
 
 class IfcExportView(Protocol):
@@ -90,3 +121,14 @@ class IfcExportView(Protocol):
         ...
 
     def entities(self) -> Sequence[EntityInfo]: ...
+
+    def stages(self) -> Sequence[StageInfo]:
+        """The project's construction stages, in any order; the work schedule sorts them by `order`
+        (T-225)."""
+        ...
+
+    def terrain_tiles(self, buffer_m: float) -> Sequence[TerrainTileInfo] | None:
+        """The terrain inside the corridor of the variant's track designs, widened by `buffer_m`, cut into
+        tiles
+        (T-225 contract 6). None when the project has no terrain; an empty sequence when no track is there."""
+        ...

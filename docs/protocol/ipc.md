@@ -2077,7 +2077,7 @@ Write the IFC 4.3 file of a variant (default: the preferred one): its georeferen
 |---|---|---|
 | `path` | `str` | required |
 | `variant` | `str | None` | `None` |
-| `options` | `IfcOptionsDTO` | `IfcOptionsDTO(terrain=False, sleepers='none', time=None)` |
+| `options` | `IfcOptionsDTO` | `IfcOptionsDTO(terrain=False, terrain_buffer_m=50.0, sleepers='none', time=None)` |
 | `overwrite` | `bool` | `False` |
 | `job_id` | `str | None` | `None` |
 

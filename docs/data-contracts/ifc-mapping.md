@@ -157,6 +157,31 @@ Layer 3 (the alignment round trip) is T-223 Part B, the reader, and is not part 
 
 Validation is offline: it reads the schema ifcopenshell ships and no file from the network.
 
+## Work schedule (T-225)
+
+When the project has construction stages, the export writes the work schedule (ADR 0024 §8). Without stages it writes none.
+
+- One `IfcWorkPlan` (`work/plan`), declared by the project. Its `StartTime` is the earliest planned start, or the header's date when no stage has one; its `FinishTime` is the latest planned end, when one is set. Its `CreationDate` is the header time.
+- One `IfcWorkSchedule` (`work/schedule`, PLANNED), aggregated by the plan. It controls one summary `IfcTask` (`work/summary`, named after the variant) through `IfcRelAssignsToControl`. The summary nests one `IfcTask` per stage, in stage order, through `IfcRelNests` (`rel/nests/<summary>`).
+- A stage task has the GlobalId of its stage id (`guid.global_id`), so a reordered stage keeps it. Its `Identification` is its order. Its `PredefinedType` is `DEMOLITION` when every element assigned to it is to be removed, and `CONSTRUCTION` otherwise, an empty stage included.
+- A stage with a planned date has an `IfcTaskTime` with `DurationType` `ELAPSEDTIME`: `ScheduleStart` `<start>T00:00:00` and `ScheduleFinish` `<end>T23:59:59`, each when set, and with both set `ScheduleDuration` `P<n>D`, with n the days counted inclusively.
+- Consecutive stage tasks are linked by an `IfcRelSequence` of type `FINISH_START` with no lag, at `rel/sequence/<predecessor GlobalId>`.
+- Assignments (ADR 0024 §8). An element belongs to a stage when its `COYPU_Identity` names an entity of the exported variant whose stage that is, so every element product carries its entity's `COYPU_Identity`. Spatial parts and alignments are not assigned. An element's status decides its relation:
+  - an element built or kept by the stage (status `new`, `existing` or `modified`) is an output of its stage task: one `IfcRelAssignsToProduct` per element (`rel/output/<element GlobalId>`), whose `RelatingProduct` is the element and whose `RelatedObjects` is (its stage task,). An element has one stage, so it has exactly one such relation;
+  - an element the stage removes (status `to_be_removed`) is an input of its stage task: one `IfcRelAssignsToProcess` per task (`rel/process/<task GlobalId>`), whose `RelatingProcess` is the task and whose `RelatedObjects` are its removed elements, in GlobalId order. A removed element is in no output relation.
+
+The validation (layer 2) reports three keys: `ifc.schedule_order` (the nesting order and the sequence chain disagree), `ifc.task_dates` (a task finishes before it starts) and `ifc.task_foreign_element` (an input or an output names a product that is not in the file's spatial structure).
+
+## Terrain (T-225)
+
+The option `terrain` (off by default) exports the terrain inside the corridor of the variant's track designs, widened by `terrain_buffer_m` (50 by default, above 0 and at most 5000). The corridor is the envelope `coypu_io_gis.envelope` computes. The server clips the project's terrain stack to it:
+
+- each surface is triangulated at its own resolution (a TIN keeps its triangles, a grid is cut at its cell corners), and a surface is clipped to the part no higher-precedence surface covers;
+- the clipped triangles are cut on the terrain tile grid at level 0 (512 m a side);
+- every vertex takes its height from the stack at its point.
+
+Each tile is one `IfcGeographicElement` (`TERRAIN`) at path `terrain/<i>/<j>`, and all of them are contained in the site by one `IfcRelContainedInSpatialStructure` (`rel/contains/terrain`). Its body is an `IfcTriangulatedFaceSet` in tile-local float64 coordinates: the placement sits at the least corner of the tile's vertices, in model coordinates. A project with no terrain writes none, with the warning `ifc.no_terrain`. Imagery, buildings and base maps are never written.
+
 ## Alignments (T-223 Part A)
 
 Every track or carriageway design, authored or derived, and every junction's generated leg, is exported with one

@@ -18,10 +18,13 @@ from coypu_design.alignment.alignment_design import Infeasible
 from coypu_document import migrations
 from coypu_io_ifc import spatial
 from coypu_io_ifc.errors import refuse
-from coypu_io_ifc.view import BreakInfo, EntityInfo, ProjectInfo, VariantInfo
+from coypu_io_ifc.view import BreakInfo, EntityInfo, ProjectInfo, StageInfo, TerrainTileInfo, VariantInfo
+from coypu_kernel.geometry.alignment import Alignment
+from coypu_kernel.terrain_surface import TerrainStack
 from coypu_protocol.spec import ErrorCode
 from coypu_server.design_cache import evaluation_of
 from coypu_server.errors import ProtocolError
+from coypu_server.ifc_terrain import terrain_tiles as clip_terrain
 from coypu_server.session import ProjectState
 
 HEIGHT_SYSTEM_BY_EPSG = {5514: "Bpv"}
@@ -36,12 +39,16 @@ NO_ROLE = ""
 
 @dataclass(frozen=True)
 class SnapshotIfcView:
-    """An `IfcExportView` over values copied from the project at the job's start."""
+    """An `IfcExportView` over values copied from the project at the job's start. `stack` is the project's
+    terrain
+    stack, built before the job starts, or None when the project has no terrain (T-225)."""
 
     project_info: ProjectInfo
     variant_info: VariantInfo
     revision: int
     items: tuple[EntityInfo, ...]
+    stage_infos: tuple[StageInfo, ...] = ()
+    stack: TerrainStack | None = None
 
     def project(self) -> ProjectInfo:
         return self.project_info
@@ -54,6 +61,17 @@ class SnapshotIfcView:
 
     def entities(self) -> Sequence[EntityInfo]:
         return self.items
+
+    def stages(self) -> Sequence[StageInfo]:
+        return self.stage_infos
+
+    def terrain_tiles(self, buffer_m: float) -> Sequence[TerrainTileInfo] | None:
+        if self.stack is None:
+            return None
+        alignments: list[Alignment] = [
+            item.alignment for item in self.items if item.role == "track" and item.alignment is not None
+        ]
+        return clip_terrain(self.stack, alignments, buffer_m)
 
 
 def preferred_variant_id(project: ProjectState) -> str:
@@ -163,12 +181,24 @@ def _entity(project: ProjectState, row: Any) -> EntityInfo:
         lineage=row.lineage,
         props={key: dict(value) for key, value in _props(row.props).items() if isinstance(value, dict)},
         override=_override_pair(project, row.id),
+        stage_id=row.stage_id,
         **geometry,
     )
 
 
-def snapshot_of(project: ProjectState, variant_id: str | None) -> SnapshotIfcView:
-    """The export's view of `variant_id`, default the preferred variant.
+def _stage_infos(project: ProjectState) -> tuple[StageInfo, ...]:
+    return tuple(
+        StageInfo(stage.id, stage.name, stage.order, stage.planned_start, stage.planned_end, stage.note)
+        for stage in project.stages
+    )
+
+
+def snapshot_of(
+    project: ProjectState, variant_id: str | None, stack: TerrainStack | None = None
+) -> SnapshotIfcView:
+    """The export's view of `variant_id`, default the preferred variant, with the terrain `stack` the job
+    reads
+    (None when the export takes no terrain).
 
     Refuses a variant the project lacks.
     """
@@ -189,6 +219,8 @@ def snapshot_of(project: ProjectState, variant_id: str | None) -> SnapshotIfcVie
         variant_info=VariantInfo(chosen, name),
         revision=project.cursor_revision,
         items=items,
+        stage_infos=_stage_infos(project),
+        stack=stack,
     )
 
 

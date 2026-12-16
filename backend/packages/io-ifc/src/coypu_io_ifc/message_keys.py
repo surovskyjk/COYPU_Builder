@@ -53,4 +53,13 @@ MESSAGES: Final[dict[str, str]] = {
     "ifc.alignment_geometry": (
         "{name}: horizontal segment {index} does not start where its curve segment does"
     ),
+    "ifc.no_body_context": "the file has no Body subcontext for the terrain",
+    "ifc.no_terrain": "the project has no terrain, so the export writes none",
+    "ifc.schedule_order": (
+        "{name}: the nesting order of the stage tasks and their finish-to-start sequence disagree"
+    ),
+    "ifc.task_dates": "{name}: the task finishes before it starts",
+    "ifc.task_foreign_element": (
+        "{name}: an assignment names the product {global_id}, which is not in the file's spatial structure"
+    ),
 }

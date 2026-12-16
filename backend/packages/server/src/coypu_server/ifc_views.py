@@ -61,6 +61,7 @@ def _options(req: wire.IfcExportParams) -> ExportOptions:
             sleepers=req.options.sleepers,
             time=req.options.time,
             overwrite=req.overwrite,
+            terrain_buffer_m=req.options.terrain_buffer_m,
         )
     except MessageError as exc:
         raise _refusal(exc) from None
@@ -71,7 +72,12 @@ async def handle_ifc_export(session: Session, params: dict[str, Any] | None) -> 
     req = _convert(params, wire.IfcExportParams)
     out_path = handlers._checked_output_path(req.path)
     options = _options(req)
-    view = snapshot_of(project, req.variant)
+    stack = None
+    if options.terrain:
+        stack = (await handlers._ensure_terrain(session, project)).stack
+        if stack is not None and not stack.surfaces:
+            stack = None
+    view = snapshot_of(project, req.variant, stack)
     token = _token()
 
     def work() -> Any:

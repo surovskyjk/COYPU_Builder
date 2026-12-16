@@ -12,6 +12,7 @@ import math
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Final
 
@@ -395,6 +396,91 @@ def alignment_references(file: Any) -> Iterable[Finding]:
                 {"name": _name(alignment), "what": "referenced by a facility part"},
                 alignment.GlobalId,
             )
+
+
+# --- the work schedule (T-225 contract 5) ---------------------------------------------------
+
+
+def _placed_ids(file: Any) -> set[int]:
+    """The objects the spatial structure holds: the products contained in a structure or aggregated by one."""
+    placed: set[int] = set()
+    for relation in file.by_type("IfcRelContainedInSpatialStructure"):
+        placed.update(element.id() for element in relation.RelatedElements or ())
+    for relation in file.by_type("IfcRelAggregates"):
+        placed.update(related.id() for related in relation.RelatedObjects or ())
+    return placed
+
+
+def _chain_of(tasks: list[Any], sequences: list[Any]) -> list[int]:
+    """The ids of `tasks` in the order of their finish-to-start chain. Empty when the sequences do not form
+    one
+    chain through all of them."""
+    ids = {task.id() for task in tasks}
+    successor = {
+        relation.RelatingProcess.id(): relation.RelatedProcess.id()
+        for relation in sequences
+        if relation.RelatingProcess.id() in ids and relation.RelatedProcess.id() in ids
+    }
+    followed = set(successor.values())
+    starts = [task_id for task_id in ids if task_id not in followed]
+    if len(starts) != 1:
+        return []
+    chain = [starts[0]]
+    while chain[-1] in successor and successor[chain[-1]] not in chain:
+        chain.append(successor[chain[-1]])
+    return chain if len(chain) == len(ids) else []
+
+
+@register_rule
+def schedule_order(file: Any) -> Iterable[Finding]:
+    """The stage tasks nested under a summary task are in the order of their finish-to-start chain (ADR 0024
+    §8)."""
+    sequences = list(file.by_type("IfcRelSequence"))
+    for relation in file.by_type("IfcRelNests"):
+        relating = relation.RelatingObject
+        nested = list(relation.RelatedObjects or ())
+        if not relating.is_a("IfcTask") or not nested or not all(task.is_a("IfcTask") for task in nested):
+            continue
+        if _chain_of(nested, sequences) != [task.id() for task in nested]:
+            yield _finding("ifc.schedule_order", {"name": _name(relating)}, relating.GlobalId)
+
+
+@register_rule
+def task_dates(file: Any) -> Iterable[Finding]:
+    """No task finishes before it starts (its `TaskTime`'s `ScheduleFinish` is not before `ScheduleStart`)."""
+    for task in file.by_type("IfcTask"):
+        time = task.TaskTime
+        if time is None or not time.ScheduleStart or not time.ScheduleFinish:
+            continue
+        if datetime.fromisoformat(time.ScheduleFinish) < datetime.fromisoformat(time.ScheduleStart):
+            yield _finding("ifc.task_dates", {"name": _name(task)}, task.GlobalId)
+
+
+@register_rule
+def task_foreign_element(file: Any) -> Iterable[Finding]:
+    """Every product a task is assigned to, as an input (`IfcRelAssignsToProcess`) or as an output
+    (`IfcRelAssignsToProduct`), is a product of the spatial structure of the file."""
+    placed = _placed_ids(file)
+    for relation in file.by_type("IfcRelAssignsToProcess"):
+        task = relation.RelatingProcess
+        for related in relation.RelatedObjects or ():
+            if not (related.is_a("IfcProduct") and related.id() in placed):
+                yield _finding(
+                    "ifc.task_foreign_element",
+                    {"name": _name(task), "global_id": related.GlobalId},
+                    related.GlobalId,
+                )
+    for relation in file.by_type("IfcRelAssignsToProduct"):
+        product = relation.RelatingProduct
+        if not product.is_a("IfcProduct") or product.id() in placed:
+            continue
+        for task in relation.RelatedObjects or ():
+            if task.is_a("IfcTask"):
+                yield _finding(
+                    "ifc.task_foreign_element",
+                    {"name": _name(task), "global_id": product.GlobalId},
+                    product.GlobalId,
+                )
 
 
 SUPERSEDED_BY_STRUCTURE = "Rule IfcRoot.UR1:"

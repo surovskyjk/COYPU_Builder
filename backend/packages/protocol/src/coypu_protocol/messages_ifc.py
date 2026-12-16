@@ -11,6 +11,9 @@ from coypu_protocol.spec import ErrorCode, MessageRef, MethodSpec, Stability
 
 class IfcOptionsDTO(msgspec.Struct, frozen=True):
     terrain: bool = False  # the terrain inside the corridor, as IfcGeographicElement (T-225)
+    terrain_buffer_m: float = (
+        50.0  # the corridor's buffer for the terrain, metres, above 0 and at most 5000 (T-225)
+    )
     sleepers: str = "none"  # "instances" writes each sleeper as an element (T-224); "none" writes none
     time: str | None = None  # an ISO 8601 date-time for the header; null is the export time
 
