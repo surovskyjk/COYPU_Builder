@@ -7,6 +7,7 @@ from __future__ import annotations
 import functools
 from collections.abc import Mapping, Sequence
 
+from coypu_design.alignment.alignment_design import ChainageBreak
 from coypu_drafting.definitions import DrawingDefinitions
 from coypu_drafting.model import (
     AlignmentRange,
@@ -67,7 +68,7 @@ class StubView:
     def set_layout(self, sheet_set_id: str) -> SetLayout:
         return self._layout
 
-    def chainage_breaks(self, alignment_id: str) -> tuple[float, ...]:
+    def chainage_breaks(self, alignment_id: str) -> tuple[ChainageBreak, ...]:
         return ()
 
 

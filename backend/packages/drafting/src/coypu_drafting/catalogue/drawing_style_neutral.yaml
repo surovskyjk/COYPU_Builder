@@ -15,14 +15,18 @@ pens:
   object: {width_mm: 0.25, colour: "#000000"}
   contour_grey: {width_mm: 0.13, colour: "#808080"}
   contour_index_grey: {width_mm: 0.25, colour: "#808080"}
+  match_line: {width_mm: 0.35, colour: "#000000", linetype: dash_dot}
 linetypes:
   dashed: [4.0, -1.5]
   dotted: [0.5, -1.0]
+  dash_dot: [6.0, -1.0, 1.0, -1.0]
 layers:
   - {name: frame, pen: frame, protect: false, plot: true}
   - {name: title_block, pen: thin, protect: false, plot: true}
   - {name: legend, pen: thin, protect: false, plot: true}
   - {name: annotation, pen: text, protect: false, plot: true}
+  - {name: annotation.dimension, pen: text, protect: false, plot: true}
+  - {name: annotation.match_line, pen: match_line, protect: false, plot: true}
   - {name: track, pen: thick, protect: true, plot: true}
   - {name: structure, pen: normal, protect: true, plot: true}
   - {name: context, pen: grey, protect: false, plot: true, max_n: 2000}
@@ -90,6 +94,7 @@ symbols:
       - {points: [[-1.5, -1.5], [1.5, -1.5], [1.5, 1.5], [-1.5, 1.5]], closed: true}
 plan:
   corridor_codes: [top, formation, ballast_toe, ballast_shoulder]
+  chainage: {major_m: 100, minor_m: 20, major_tick_mm: 4.0, minor_tick_mm: 2.0, key_point_tick_mm: 3.0}
 number_formats:
   decimal_sign: "."
   chainage: {unit: km, decimals: 3, prefix: "km "}
@@ -103,11 +108,29 @@ number_formats:
 labels:
   label.scale_mixed: "mixed scales"
   label.datum: "Datum"
-  label.match_line: "Match line {sheet}"
+  label.match_line: "Match line {station}, sheet {sheet}"
   label.detail: "Detail {name}"
   label.radius: "R = {radius:.0f}"
   label.chainage: "{station}"
   label.length: "L = {length}"
+  label.chainage_break: "{back} = {ahead}"
+  label.arc: "R = {radius:.0f}, L = {length}"
+  label.transition: "A = {a:.0f}, L = {length}"
+  label.key_point: "{kind} {station}"
+  label.scale: "1:{n}"
+  label.scale_value: "{value}"
+  label.scale_unit: "{value} m"
+  label.dimension_radius: "R {value}"
+  label.dimension_angle: "{value}°"
+  key_point.ts: "TS"
+  key_point.sc: "SC"
+  key_point.cs: "CS"
+  key_point.st: "ST"
+  key_point.tc: "TC"
+  key_point.ct: "CT"
+  key_point.cc: "CC"
+  key_point.ss: "SS"
+  key_point.tt: "TT"
   revision.rev: "Rev"
   revision.date: "Date"
   revision.description: "Description"
@@ -132,3 +155,4 @@ dimension:
   text_role: dimension
   extension_gap_mm: 1.0
   extension_over_mm: 1.0
+  decimals: 3

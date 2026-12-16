@@ -12,6 +12,10 @@ corridor lines by point code, junction rails and bearers, objects, structures, t
 and
 context outlines. Model items are culled by the composer, not clipped.
 
+**Annotation** (T-216 B, `coypu_drafting.annotate`): the target track's chainage, curve data and match
+lines, the objects' labels and the viewport's dimensions. The north arrow and the scale bar come from a
+sheet annotator.
+
 **Options** (`viewport.options`): `contour_interval_m` (0 or absent: no contours), `base_map` (bool),
 `context`
 (a subset of `buildings`, `vegetation`, `water`) and `corridor_codes` (default: the style's
@@ -28,6 +32,13 @@ import numpy as np
 
 from coypu_design.analysis.contours import Box, contours, node_count
 from coypu_design.corridor import plan_centreline
+from coypu_drafting.annotate.chainage import chainage_annotation
+from coypu_drafting.annotate.common import Annotation, joined
+from coypu_drafting.annotate.curves import curve_annotation
+from coypu_drafting.annotate.dimensions import DimensionEngine, plan_resolver
+from coypu_drafting.annotate.match_lines import match_line_annotation
+from coypu_drafting.annotate.objects import object_annotation
+from coypu_drafting.annotate.sheet_marks import sheet_marks
 from coypu_drafting.definitions import DrawingStyle
 from coypu_drafting.model import (
     AlignmentRange,
@@ -39,6 +50,7 @@ from coypu_drafting.model import (
     Pen,
     Stations,
     Symbol,
+    TrackPoint,
     Viewport,
     ViewportFrame,
     WorldBox,
@@ -50,6 +62,7 @@ from coypu_drafting.view import (
     PlanTerrain,
     ViewContent,
     register_frame,
+    register_sheet_annotator,
     register_view,
 )
 from coypu_drafting.views import plan_layers as layers
@@ -228,7 +241,85 @@ class PlanComposer:
 
         kept, missing = _known_layers(model, style)
         issues.extend(DrawingIssue("drawing.layer_missing", {"layer": name}, viewport.id) for name in missing)
-        return ViewContent(model_items=tuple(kept), paper_items=tuple(paper), issues=tuple(issues))
+        annotation = self._annotation(view, viewport, ctx)
+        issues.extend(annotation.issues)
+        return ViewContent(
+            model_items=tuple(kept),
+            paper_items=(*paper, *annotation.paper_items),
+            label_requests=annotation.label_requests,
+            protected=annotation.protected,
+            obstacles=annotation.obstacles,
+            issues=tuple(issues),
+        )
+
+    def _annotation(self, view: DrawingView, viewport: Viewport, ctx: ComposeContext) -> Annotation:
+        """The annotation of the viewport (T-216 B): the chainage, curve data and match lines of its target
+        track, its objects' labels and its dimensions."""
+        transform = ctx.transform
+        style = ctx.style
+        tracks = {track.id: track for track in view.plan_tracks()}
+        alignments = {track_id: tracks[track_id].alignment for track_id in sorted(tracks)}
+        parts: list[Annotation] = []
+        target = viewport.target
+        if (
+            isinstance(target, AlignmentRange)
+            and target.alignment_id in tracks
+            and target.s_to > target.s_from
+        ):
+            track = tracks[target.alignment_id]
+            breaks = view.chainage_breaks(track.id)
+            span = (target.s_from, target.s_to)
+            parts.append(
+                chainage_annotation(
+                    track.alignment, breaks, *span, transform, style, viewport.id, track.gauge_mm
+                )
+            )
+            parts.append(
+                curve_annotation(
+                    track.alignment,
+                    track.evaluation,
+                    breaks,
+                    *span,
+                    transform,
+                    style,
+                    viewport.id,
+                    track.gauge_mm,
+                )
+            )
+            parts.append(
+                match_line_annotation(
+                    track.alignment,
+                    breaks,
+                    track.id,
+                    *span,
+                    ctx.layout,
+                    ctx.sheet.id,
+                    transform,
+                    style,
+                    viewport.id,
+                )
+            )
+        parts.append(object_annotation(tuple(view.plan_objects()), transform, style, viewport.id))
+        if viewport.dimensions:
+            named = sorted(
+                {
+                    anchor.track_id
+                    for dimension in viewport.dimensions
+                    for anchor in dimension.points
+                    if isinstance(anchor, TrackPoint) and anchor.track_id in alignments
+                }
+            )
+            engine = DimensionEngine(
+                transform,
+                style,
+                ctx.metrics,
+                viewport.id,
+                plan_resolver(alignments),
+                tracks=alignments,
+                breaks={track_id: view.chainage_breaks(track_id) for track_id in named},
+            )
+            parts.append(engine.annotate(viewport.dimensions))
+        return joined(parts)
 
     def _objects(
         self,
@@ -334,3 +425,4 @@ def _known_layers(items: list[Path | Image], style: DrawingStyle) -> tuple[list[
 
 register_view("plan", PlanComposer())
 register_frame("plan", plan_frame)
+register_sheet_annotator(sheet_marks)

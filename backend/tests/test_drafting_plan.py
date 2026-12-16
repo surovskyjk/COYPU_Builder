@@ -12,6 +12,7 @@ from collections.abc import Mapping
 import numpy as np
 import pytest
 
+from coypu_design.alignment.alignment_design import ChainageBreak
 from coypu_design.analysis.contours import Contour
 from coypu_design.corridor import plan_centreline
 from coypu_design.junctions.components import Bearer, JunctionComponents, RailLine
@@ -110,7 +111,7 @@ class PlanView:
     def set_layout(self, sheet_set_id: str) -> SetLayout:
         return SetLayout(sheet_set_id=sheet_set_id, name="Set one", fields={}, sheets=())
 
-    def chainage_breaks(self, alignment_id: str) -> tuple[float, ...]:
+    def chainage_breaks(self, alignment_id: str) -> tuple[ChainageBreak, ...]:
         return ()
 
     def stage_order(self) -> tuple[str, ...]:

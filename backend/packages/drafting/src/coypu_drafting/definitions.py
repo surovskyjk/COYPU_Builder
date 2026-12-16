@@ -406,6 +406,17 @@ STYLE_SCHEMA_1: Final[Mapping[str, Any]] = {
                     "maxItems": 16,
                     "items": {"type": "string", "pattern": _NAME},
                 },
+                "chainage": {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "properties": {
+                        "major_m": {"type": "number", "minimum": 1, "maximum": 100000},
+                        "minor_m": {"type": "number", "minimum": 0.1, "maximum": 100000},
+                        "major_tick_mm": {"type": "number", "exclusiveMinimum": 0, "maximum": 50},
+                        "minor_tick_mm": {"type": "number", "exclusiveMinimum": 0, "maximum": 50},
+                        "key_point_tick_mm": {"type": "number", "exclusiveMinimum": 0, "maximum": 50},
+                    },
+                },
             },
         },
         "dimension": {
@@ -424,6 +435,7 @@ STYLE_SCHEMA_1: Final[Mapping[str, Any]] = {
                 "text_role": {"type": "string", "pattern": _NAME},
                 "extension_gap_mm": _MM,
                 "extension_over_mm": _MM,
+                "decimals": {"type": "integer", "minimum": 0, "maximum": 6},
             },
         },
     },
@@ -557,11 +569,28 @@ class StatusStyle:
 
 @dataclass(frozen=True)
 class DimensionStyle:
+    """How a dimension is drawn (T-216 B, contract B14): the terminator and its size, the text role, the
+    extension lines' gap from the points and their length beyond the dimension line, and the decimals of a
+    measured length (3 when the style does not say)."""
+
     terminator: str
     terminator_size_mm: float
     text_role: str
     extension_gap_mm: float
     extension_over_mm: float
+    decimals: int = 3
+
+
+@dataclass(frozen=True)
+class ChainageStyle:
+    """The plan's chainage (T-216 B, contract B9): major ticks every `major_m` with a label, minor ticks every
+    `minor_m` without, and the tick lengths across the axis in paper millimetres, a key point's included."""
+
+    major_m: float = 100.0
+    minor_m: float = 20.0
+    major_tick_mm: float = 4.0
+    minor_tick_mm: float = 2.0
+    key_point_tick_mm: float = 3.0
 
 
 @dataclass(frozen=True)
@@ -586,12 +615,17 @@ class DrawingStyle:
     plan_corridor_codes: tuple[str, ...] = ()
     """The corridor point codes a plan draws by default (`plan.corridor_codes`); each has a `corridor.<code>`
     layer."""
+    chainage: ChainageStyle = field(default_factory=ChainageStyle)
+    """The plan's chainage ticks (`plan.chainage`); the defaults where the style does not say."""
 
     def layer(self, name: str) -> Layer:
         for layer in self.layers:
             if layer.name == name:
                 return layer
         raise KeyError(name)
+
+    def has_layer(self, name: str) -> bool:
+        return any(layer.name == name for layer in self.layers)
 
 
 def _fail(
@@ -954,10 +988,20 @@ def load_drawing_style(text: str, *, source: str) -> DrawingStyle:
             text_role=dimension["text_role"],
             extension_gap_mm=float(dimension["extension_gap_mm"]),
             extension_over_mm=float(dimension["extension_over_mm"]),
+            decimals=int(dimension.get("decimals", DimensionStyle.decimals)),
         ),
         source=source,
         digest=_digest(text),
         plan_corridor_codes=corridor_codes,
+        chainage=_chainage_style(data.get("plan", {}).get("chainage", {})),
+    )
+
+
+def _chainage_style(raw: Mapping[str, Any]) -> ChainageStyle:
+    """The plan's chainage ticks: each member the style gives, the default for the others."""
+    defaults = ChainageStyle()
+    return ChainageStyle(
+        **{name: float(raw.get(name, getattr(defaults, name))) for name in ChainageStyle.__dataclass_fields__}
     )
 
 

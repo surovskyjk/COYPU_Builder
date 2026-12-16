@@ -129,6 +129,9 @@ labels:
   label.radius: "R = {radius:.0f}"
   label.chainage: "{station}"
   label.length: "L = {length}"
+  label.arc: "R = {radius:.0f}, L = {length}"
+  label.key_point: "{kind} {station}"
+  key_point.ts: "TS"
   legend.status.new: "New"
 statuses:
   new: {colour: "#000000", width_factor: 1.0, linetype: null, marker: none, marker_spacing_mm: 0}
@@ -138,6 +141,10 @@ dimension:
   text_role: dimension
   extension_gap_mm: 1.0
   extension_over_mm: 1.0
+  decimals: 3
+plan:
+  corridor_codes: [top, formation, ballast_toe, ballast_shoulder]
+  chainage: {major_m: 100, minor_m: 20, major_tick_mm: 4.0, minor_tick_mm: 2.0, key_point_tick_mm: 3.0}
 ```
 
 - The Czech style (`drawing_style_neutral_cs.yaml`) has the same keys and layers, a decimal comma and Czech label
@@ -147,15 +154,23 @@ dimension:
   directive such as `%B` or `%-d` is refused as `drawing_style.date_format`, naming it, at the value's position.
   A value that is not a valid ISO date (`YYYY-MM-DD`) is shown as it is.
 - The style must declare the layers `frame`, `title_block`, `legend` and `annotation`, and the pens, linetypes, text
-  roles and symbols that its layers and statuses name.
+  roles and symbols that its layers and statuses name. The built-in styles also declare `annotation.dimension` and
+  `annotation.match_line` (T-216 B); a style without them draws dimensions and match lines on `annotation`.
+- `dimension.decimals` (0 to 6, default 3) are the decimals of a dimension's value, and `plan.chainage` sets the
+  chainage ticks of a plan (T-216 B): the major and minor spacings in metres and the tick lengths in paper mm. Both
+  are optional; the defaults are the values above.
 - Statuses (`new`, `existing`, `modified`, `to_be_removed`) each give a colour, a width factor, an optional linetype
   and an optional marker. The legend lists the statuses the sheet uses.
 
 ### Label templates
 
 A label key is one of a fixed list (`LABEL_FIELDS` in `formats.py`): `label.scale_mixed`, `label.datum`,
-`label.match_line`, `label.detail`, `label.radius`, `label.chainage`, `label.length`, and the `revision.*` and
-`legend.*` keys. Each key allows named fields only: `{radius:.0f}` is a field with a format spec; `{{` and `}}` are
+`label.match_line` (`{station}`, `{sheet}`), `label.detail`, `label.radius`, `label.chainage`, `label.length`, the
+annotation keys of T-216 B (`label.chainage_break` with `{back}` and `{ahead}`, `label.arc`, `label.transition` with
+`{a}` and `{length}`, `label.key_point` with `{kind}` and `{station}`, `label.scale` with `{n}`,
+`label.scale_value`, `label.scale_unit`, `label.dimension_radius`, `label.dimension_angle`, and the key-point kind
+names `key_point.ts`, `sc`, `cs`, `st`, `tc`, `ct`, `cc`, `ss`, `tt`), and the `revision.*` and `legend.*` keys. A
+style that lacks an annotation key uses its English text (`DEFAULT_LABELS`). Each key allows named fields only: `{radius:.0f}` is a field with a format spec; `{{` and `}}` are
 literal braces. A chainage takes no format spec (its decimals come from `number_formats`). Any other brace, an
 unknown field or a bad key is a refusal.
 
@@ -180,11 +195,13 @@ source and the line and column.
 
 ## Labels, hatches and regions
 
-- **Labels** (`annotate/labels.py`, contract A11): a `LabelRequest` has a key, a viewport, a text, a role, an anchor and
-  candidate offsets. `place_labels` takes the first candidate that lies inside the frame, overlaps no placed label and
-  no protected segment (the obstacles). Overlap is the separating-axis test on the rotated boxes. A label that fits
-  nowhere is reported as unplaced. A leader is drawn only when the request asks for one. Requests are placed in
-  priority order, then by key, so the result is deterministic.
+- **Labels** (`annotate/labels.py`, contracts A11 and B8): a `LabelRequest` has a key, a viewport, a text, a role, an
+  anchor and candidate offsets. `place_labels` takes the first candidate that lies inside the frame and overlaps
+  nothing it must avoid: the labels and leaders placed before it, the sheet's obstacles, the protected paths of its
+  own viewport and the frames of the other viewports (see "Plan annotation" below). Overlap is the separating-axis
+  test on the rotated boxes, served by a grid of 10 mm cells. A label that fits nowhere is reported as unplaced. A
+  leader is drawn only when the request asks for one. Requests are placed in priority order, then by key, so the
+  result is deterministic; keys are unique on a sheet.
 - **Hatches** (`hatch.py`, contract A12): `hatch_lines(polygon, hatch, scale)` gives parallel segments at the hatch's
   angle and spacing, phased through the paper origin. Holes follow the even-odd rule. A cross hatch adds the
   perpendicular family. A line that falls exactly on an edge or through a vertex follows one half-open rule in the
@@ -389,9 +406,68 @@ least recently used first. A newer request for a sheet cancels the request in fl
   not drawn and `drawing.basemap_unavailable` is reported. Nothing is fetched while composing, and the composition key
   includes the imagery tiles held, so a tile loaded later refreshes the base map.
 
+## Plan annotation (T-216 B)
+
+The plan composer adds its annotation to the viewport's paper items and label requests; the composer then places
+every label of the sheet. Every geometry is the kernel's or the bands' (T-175), never read back from a drawn line.
+
+- **Candidates** (`annotate/candidates.py`, contract B8): `point_candidates(anchor, gap)` gives the eight positions
+  NE, NW, SE, SW, E, W, N, S, `gap` clear of the anchor. `line_candidates(path, at, side, gap, step)` gives positions
+  parallel to the path at the arc length `at`, turned into (−90°, 90°] so the text reads from the left or from
+  below, the preferred side first, then the other, then shifted by ±1, ±2 and ±3 steps. A request with `leader` and
+  no free candidate tries 3, 6 and 9 mm from its anchor in the eight directions; its leader runs to the box's
+  nearest corner and crosses no protected path and no box, and is drawn on `annotation` keyed `<label>:leader`.
+- **What labels avoid** (`compose.py`): the title block's cells and texts, every symbol and text of the viewports,
+  the north arrow and the scale bar, and the dimensions (the sheet's obstacles); the model paths on `protect` layers
+  of their own viewport, mapped to paper, and its chainage, key-point and match-line ticks; the frames of the other
+  viewports. The sheet annotators run before the placement, so their items are obstacles; they are drawn after the
+  labels.
+- **Chainage** (`annotate/chainage.py`, contract B9): every chainage goes through the design's breaks
+  (`coypu_design.alignment.chainage.displayed_station`, D42). Major ticks every `plan.chainage.major_m` carry
+  `label.chainage`; minor ticks every `minor_m` carry none. Their stations are those of `displayed_grid` whose
+  displayed chainage is a multiple of the spacing, so km 13.100 is where the displayed chainage is 13 100 m. A tick
+  crosses the axis at the kernel's point; its label reads along it, beyond its end and the running rails, on the
+  left first, then the right (priority 10). A break has its own tick with `label.chainage_break`. Only the target
+  track of an `AlignmentRange` viewport is chained; a `WorldBox` plan has none. Keys: `chainage:<viewport>:<mm>`.
+- **Curve data** (`annotate/curves.py`, contract B10): from the bands' horizontal rows over the range. An arc gets
+  `label.arc` and a clothoid `label.transition` (R and A are the rows' numbers); a transition with no A gets
+  `label.length`. Each is laid along the axis at the middle of its part in the range, outside the curve first
+  (priority 20). Each element boundary gets a key-point tick and `label.key_point`, its kind named by the style's
+  `key_point.<kind>` text, read along the tick outside the curve first, with a leader (priority 30). Keys:
+  `element:<viewport>:<mm>` and `key_point:<viewport>:<mm>`.
+- **Objects** (`annotate/objects.py`, contract B11): an object whose item's `drawing.label` is set is labelled at
+  its position (priority 50, point candidates, leader). The template's fields are `{name}`, `{item}` and the
+  object's parameters (`{height:.1f}`); another field gives `drawing.object_label_field` and no label.
+- **North arrow and scale bar** (`annotate/sheet_marks.py`, contract B12): the arrow in the template's
+  `north_arrow` slot turns by the first plan viewport's θ; every other plan viewport with another θ gets a 12 mm
+  arrow in its top-right corner. The scale bar is for the first plan viewport's N, in the `scale_bar` slot: its
+  length L is the largest of {1, 2, 5}·10ᵏ m with L·1000/N within the slot's width, in five segments (four for
+  2·10ᵏ), filled alternately, with values at 0, L/2 and L and `label.scale` below.
+- **Match lines** (`annotate/match_lines.py`, contract B13): a range end that another sheet of the set starts or
+  ends at, on the same alignment within 1e-6 m, gets a line across the frame, perpendicular to the axis, on
+  `annotation.match_line`, with `label.match_line` naming the other sheet's number (priority 5). An end with no
+  neighbour gets none.
+- **Dimensions** (`annotate/dimensions.py`, contract B14): the kinds are the names the sheet rows store,
+  `linear_horizontal`, `linear_vertical`, `linear_aligned`, `radius`, `angle`, `offset` and `station`, one
+  spelling each; any other name gives `drawing.dimension_unmeasurable`. Anchors resolve against the current
+  document: a `TrackPoint` on its track's frames, a `WorldPoint` as itself (`plan_resolver`; `profile_point` and
+  `section_point` serve the profile and section views).
+  Values are model metres, written with `dimension.decimals`; a `text` override replaces the value, `<>` standing
+  for it. The dimension line is `offset_mm` to the left of p1→p2, with extension lines, the style's terminator and
+  the text above the line, or past its end with a short leader when it does not fit. Items are keyed
+  `dim:<viewport>:<id>` on `annotation.dimension` and are obstacles for the labels. A lost anchor gives
+  `drawing.dimension_anchor_lost {dimension}`, a kind that cannot be measured `drawing.dimension_unmeasurable
+  {dimension}`; neither draws anything.
+- **Pick** (`annotate/pick.py`, `drawing.pick`, contract B15): a paper point of a plan viewport maps to the model
+  through the viewport's transform (display coordinates turned by θ, as a DXF twist, F156). With `snap`, the
+  nearest key-point tick within `radius_mm` is taken, else the nearest vertex of a drawn model path, else the
+  nearest point on one. A track axis within 20 mm of paper gives a track anchor on the nearest track, projected by
+  the kernel; otherwise a world anchor. The handler reads the cached composition only, with the plan tracks it
+  was composed from: a sheet whose current composition is not cached (never composed, or edited since) is refused
+  with `E_NOT_FOUND` and `drawing.pick_not_composed`, and the client composes it first. A viewport that is not a
+  plan is refused with `drawing.pick_kind`, an unknown one with `drawing.pick_viewport`.
+
 ## What is not here
 
-- The chainage shown on a sheet is the server's function until the design package takes it (ADR 0023 §6); this page
-  does not change it.
 - The PDF and SVG writers (T-219 B) and the drawing-set layout (T-220) are later parts; this page describes the
   model they read, the DXF writer, and the sheet rows and the commands that hold them.

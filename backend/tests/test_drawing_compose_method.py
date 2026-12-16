@@ -14,7 +14,7 @@ from importlib import resources
 import numpy as np
 
 from coypu_drafting.compose import compose_sheet
-from coypu_drafting.model import Path, Text
+from coypu_drafting.model import Path, Symbol, Text
 from coypu_drafting.text import text_origin
 from coypu_io_drawings.fonts import load_font_metrics
 from coypu_kernel.cancel import CancelToken
@@ -194,19 +194,23 @@ async def test_the_paper_points_of_a_solid_path_are_the_composed_points_within_a
         item
         for item in composed.paper_items
         if isinstance(item, Path)
-        and item.fill is None
+        and (item.fill is None or item.fill.kind == "solid")
         and (item.pen or layers[item.layer].pen).linetype is None
-    ]
+    ]  # a solid fill is sent as a filled path and then its outline, which this list stands for (T-216 B)
     composition = compose_wire(prepared, None)
     result, points = composition.result, composition.blobs["points"]
-    wire_paths = [entry for entry in result["paths"] if entry["viewport"] is None and not entry["filled"]]
+    symbol_keys = {item.key for item in composed.paper_items if isinstance(item, Symbol)}
+    starts = np.cumsum([0] + [entry["count"] for entry in result["paths"]])
+    wire_paths = [
+        (entry, int(start))
+        for entry, start in zip(result["paths"], starts, strict=False)
+        if entry["viewport"] is None and not entry["filled"] and entry["key"] not in symbol_keys
+    ]
     assert len(wire_paths) == len(solid)
-    offset = 0
-    for entry, path in zip(wire_paths, solid, strict=True):
+    for (entry, offset), path in zip(wire_paths, solid, strict=True):
         assert entry["count"] == len(path.points)
         block = points[offset : offset + entry["count"]]
         assert np.max(np.abs(block.astype(np.float64) - path.points)) <= 1e-3
-        offset += entry["count"]
 
 
 def test_a_dashed_polyline_is_cut_into_its_on_runs_and_a_run_passes_a_corner():

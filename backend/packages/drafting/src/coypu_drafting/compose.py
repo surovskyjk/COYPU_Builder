@@ -1,10 +1,19 @@
 """The composer (ADR 0023 §10; contract A10): one sheet, in paper millimetres, with a digest.
 
 The order is: the frame and the title block; each viewport in sheet order through its registered composer
-(the legend last, as it reads the others); the label placement over all viewports; the sheet annotators. A
+(the legend last, as it reads the others); the sheet annotators; the label placement over all viewports. A
 kind with no composer draws its frame and gives `drawing.view_unavailable`. Model items are culled, not
 clipped: each writer clips to the frame. Every mapping is read in sorted order, so the result does not
 depend on insertion order.
+
+The sheet annotators run before the placement so that what they draw (the north arrow, the scale bar) is an
+obstacle for the labels; their items are drawn after the labels (T-216 B). The labels avoid (contract B8):
+- the title block's cells and texts, every symbol and text of the viewports and annotators, and each
+  viewport's dimensions (its `obstacles`);
+- each viewport's protected paths: its model paths on `protect` layers mapped to paper, and its own
+  `protected` segments;
+- the frames of the other viewports.
+A placed label's leader is drawn on `annotation`, keyed `<label key>:leader`.
 """
 
 from __future__ import annotations
@@ -20,7 +29,8 @@ import numpy as np
 
 from coypu_drafting import legend as _legend  # noqa: F401  (registers the legend view)
 from coypu_drafting import views as _views  # noqa: F401  (registers the plan view and its frame)
-from coypu_drafting.annotate.labels import LabelRequest, apply_overrides, place_labels
+from coypu_drafting.annotate.common import outline_of_symbol
+from coypu_drafting.annotate.labels import LABEL_LAYER, LabelRequest, apply_overrides, place_labels
 from coypu_drafting.definitions import DrawingDefinitions, DrawingStyle, SheetTemplate
 from coypu_drafting.filters import layer_selected, stage_selected, status_selected
 from coypu_drafting.formats import format_date, render_label
@@ -41,8 +51,8 @@ from coypu_drafting.model import (
     WorldBox,
 )
 from coypu_drafting.status import apply_status
-from coypu_drafting.text import FontMetrics, missing_codepoints
-from coypu_drafting.titleblock import rectangle, title_block_items
+from coypu_drafting.text import FontMetrics, missing_codepoints, text_box
+from coypu_drafting.titleblock import FRAME_LAYER, rectangle, title_block_items
 from coypu_drafting.transform import ViewTransform
 from coypu_drafting.view import (
     ComposeContext,
@@ -291,16 +301,60 @@ def _styled(
     return tuple(styled), tuple(markers)
 
 
-def _label_requests(
-    sheet: Sheet, contents: Mapping[str, ViewContent]
-) -> tuple[tuple[LabelRequest, ...], tuple[np.ndarray, ...]]:
+def _label_requests(sheet: Sheet, contents: Mapping[str, ViewContent]) -> tuple[LabelRequest, ...]:
     requests: list[LabelRequest] = []
-    protected: list[np.ndarray] = []
     for viewport in sheet.viewports:
         content = contents[viewport.id]
         requests.extend(apply_overrides(content.label_requests, viewport.label_overrides))
-        protected.extend(content.protected)
-    return tuple(requests), tuple(protected)
+    return tuple(requests)
+
+
+def _paper_obstacles(
+    items: list[Path | Text | Symbol | Image], style: DrawingStyle, metrics: FontMetrics
+) -> list[np.ndarray]:
+    """The shapes labels avoid among paper items: texts, symbols, and closed or filled paths (title block
+    cells, scale bar segments); the sheet frame and open paths are left to the protected paths."""
+    shapes: list[np.ndarray] = []
+    for item in items:
+        if isinstance(item, Text):
+            shapes.append(np.array(text_box(item, metrics), dtype=np.float64))
+        elif isinstance(item, Symbol):
+            outline = outline_of_symbol(style, item)
+            if outline is not None:
+                shapes.append(outline)
+        elif isinstance(item, Path) and item.closed and item.layer != FRAME_LAYER and len(item.points) >= 3:
+            low, high = item.points.min(axis=0), item.points.max(axis=0)
+            shapes.append(
+                np.array([[low[0], low[1]], [high[0], low[1]], [high[0], high[1]], [low[0], high[1]]])
+            )
+    return shapes
+
+
+def _protected_paths(content: ViewContent, frame: ViewportFrame, style: DrawingStyle) -> list[np.ndarray]:
+    """A viewport's protected polylines on paper: its model paths on `protect` layers, then the segments
+    its annotation protects."""
+    transform = ViewTransform(frame, frame.scale_n, frame.rotation_rad, frame.model_origin)
+    lines: list[np.ndarray] = []
+    for item in content.model_items:
+        if isinstance(item, Path) and style.layer(item.layer).protect:
+            points = transform.to_paper(item.points)
+            if item.closed and len(points) > 2:
+                points = np.vstack([points, points[:1]])
+            lines.append(points)
+    lines.extend(np.asarray(segment, dtype=np.float64) for segment in content.protected)
+    return lines
+
+
+def _leaders(leaders: tuple[tuple[tuple[float, float], tuple[float, float], str], ...]) -> list[Path]:
+    return [
+        Path(
+            points=np.array([start, end], dtype=np.float64),
+            closed=False,
+            layer=LABEL_LAYER,
+            key=f"{key}:leader",
+        )
+        for start, end, key in leaders
+    ]
 
 
 def _stage_order(view: DrawingView, sheet: Sheet) -> tuple[str, ...]:
@@ -366,6 +420,7 @@ def compose_sheet(
             label_requests=content.label_requests,
             protected=content.protected,
             issues=content.issues,
+            obstacles=content.obstacles,
         )
         contents[viewport.id] = settled
         earlier.append((viewport.id, settled))
@@ -375,11 +430,6 @@ def compose_sheet(
         x, y, width, height = viewport.rect
         viewport_paper.append(Path(rectangle(x, y, width, height), closed=True, layer="frame"))
         viewport_paper.extend(contents[viewport.id].paper_items)
-    requests, protected = _label_requests(sheet, contents)
-    frame_map = {viewport_id: frames[viewport_id] for viewport_id in frames}
-    placement = place_labels(requests, protected, frame_map, metrics, style)
-    label_items: list[Path | Text | Symbol | Image] = list(placement.texts)
-    unplaced: list[UnplacedLabel] = list(placement.unplaced)
     annotator_items: list[Path | Text | Symbol | Image] = []
     for annotator in sheet_annotators():
         _check(cancel)
@@ -396,6 +446,25 @@ def compose_sheet(
         items, found = annotator(annotation)
         annotator_items.extend(items)
         issues.extend(found)
+    _check(cancel)
+    requests = _label_requests(sheet, contents)
+    obstacles = _paper_obstacles([*frame_items, *viewport_paper, *annotator_items], style, metrics)
+    for viewport in sheet.viewports:
+        obstacles.extend(np.asarray(shape, dtype=np.float64) for shape in contents[viewport.id].obstacles)
+    protected = {
+        viewport.id: _protected_paths(contents[viewport.id], frames[viewport.id], style)
+        for viewport in sheet.viewports
+    }
+    blocked = {
+        viewport.id: [rectangle(*other.rect) for other in sheet.viewports if other.id != viewport.id]
+        for viewport in sheet.viewports
+    }
+    frame_map = {viewport_id: frames[viewport_id] for viewport_id in frames}
+    placement = place_labels(
+        requests, obstacles, frame_map, metrics, style, protected=protected, blocked=blocked
+    )
+    label_items: list[Path | Text | Symbol | Image] = [*placement.texts, *_leaders(placement.leaders)]
+    unplaced: list[UnplacedLabel] = list(placement.unplaced)
     paper_items: list[Path | Text | Symbol | Image] = [
         *frame_items,
         *viewport_paper,

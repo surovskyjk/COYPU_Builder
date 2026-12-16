@@ -367,6 +367,21 @@ class DrawingFontResult(msgspec.Struct, frozen=True):
     face: str
 
 
+class DrawingPickParams(msgspec.Struct, frozen=True):
+    sheet_id: str
+    viewport_id: str
+    x_mm: float  # paper millimetres from the paper's bottom-left corner
+    y_mm: float
+    snap: bool = True
+    radius_mm: float = 2.0  # the snap radius on paper, > 0
+
+
+class DrawingPickResult(msgspec.Struct, frozen=True):
+    anchor: AnchorDTO  # a `track` anchor when a track axis lies within 20 mm of paper, else a `world` one
+    snapped: str  # `key_point`, `vertex`, `line` or `none`
+    paper: tuple[float, float]  # the snapped paper point (the click when nothing was snapped)
+
+
 _WRITE_ERRORS = (
     ErrorCode.NO_SESSION,
     ErrorCode.NO_PROJECT,
@@ -592,6 +607,23 @@ DRAWINGS_METHODS: tuple[MethodSpec, ...] = (
         result=DrawingFontResult,
         blobs=(BlobSpec("font", "|u1", "(bytes,)", "The TrueType file of the face, byte for byte."),),
         errors=(ErrorCode.BAD_PARAMS, ErrorCode.INTERNAL),
+    ),
+    MethodSpec(
+        name="drawing.pick",
+        summary=(
+            "The dimension anchor at a paper position of a plan viewport. The point is snapped within "
+            "`radius_mm` to the composed sheet, first to a key point, then to a vertex, then to a line "
+            "(`snapped`), and mapped to the model through the viewport's transform. It answers a track "
+            "anchor on the nearest track whose axis lies within 20 mm of paper, else a world anchor. It "
+            "reads the cached composition only: a sheet whose current composition is not cached (never "
+            "composed, or edited since) is refused with `E_NOT_FOUND` (`drawing.pick_not_composed`), and "
+            "the client composes it first with `drawing.compose`."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=DrawingPickParams,
+        result=DrawingPickResult,
+        errors=(*_READ_ERRORS, ErrorCode.INTERNAL),
     ),
 )
 """The drawings' method table (T-215 B), joined to the registry through `messages.FEATURE_METHODS`."""

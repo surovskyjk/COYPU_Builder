@@ -109,9 +109,12 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drawing.basemap_unavailable` | — | `no held imagery covers the plan, so there is no base map` |
 | `drawing.context_unknown` | `kind` | `the context kind {kind} is not one of buildings, vegetation or water; it is not drawn` |
 | `drawing.contours_coarsened` | `step_m` | `the contours are drawn on a {step_m:g} m grid: the finer grid has too many nodes` |
+| `drawing.dimension_anchor_lost` | `dimension` | `dimension {dimension} names a track that is gone or a station outside it; it is not drawn` |
+| `drawing.dimension_unmeasurable` | `dimension` | `dimension {dimension} cannot be measured: its kind needs more anchors, a track or a curve` |
 | `drawing.glyph_missing` | `codepoint` | `the character with code point {codepoint} is not in the font` |
 | `drawing.layer_missing` | `layer` | `the layer {layer} is not declared in the style; its items are not drawn` |
 | `drawing.legend_full` | `count` | `{count} legend entries do not fit in the legend frame` |
+| `drawing.object_label_field` | `object`, `field` | `the label of object {object} names {field}, which is not its name, its item or one of its parameters` |
 | `drawing.pen_unknown` | `pen` | `the frame pen {pen} is not declared in the style; the layer's pen is used` |
 | `drawing.plan_symbol_unknown` | `symbol` | `the plan symbol {symbol} is not one of the style symbols; the object is drawn without it` |
 | `drawing.revisions_dropped` | `count` | `{count} older revision rows are not shown` |
@@ -287,6 +290,10 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drawing.definition_schema` | `schema` | `the schema '{schema}' is not one this build reads` |
 | `drawing.definition_unknown` | `ref` | `no template or style has the reference '{ref}'` |
 | `drawing.face` | `face` | `the face '{face}' is not regular or bold` |
+| `drawing.pick_kind` | `kind` | `a pick reads a plan viewport, not a {kind} viewport` |
+| `drawing.pick_not_composed` | `id` | `the sheet '{id}' must be composed before a point on it can be picked` |
+| `drawing.pick_point` | — | `a pick needs a finite paper point and a snap radius above zero` |
+| `drawing.pick_viewport` | `id` | `the sheet has no viewport '{id}'` |
 | `drawing.set_name` | — | `a drawing set's name is 1 to 200 characters` |
 | `drawing.too_large` | `points`, `limit` | `the drawing has {points} points, more than the {limit} it may hold` |
 | `envelope.alignment_ids_empty` | — | `alignment_ids must not be empty` |

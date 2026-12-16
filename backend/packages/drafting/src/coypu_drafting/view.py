@@ -3,8 +3,9 @@
 A view kind is served by one `ViewComposer`, registered by `register_view(kind, composer)`. A composer
 reads the `DrawingView` (the document, seen through the server's session) and returns a `ViewContent`. The
 composer of the sheet calls each one with a `ComposeContext`. A sheet annotator
-(`register_sheet_annotator`) runs after the label placement, and draws what spans the sheet (a north arrow,
-a scale bar). A view whose frame is not the plain one (a plan oriented along its alignment, which must know
+(`register_sheet_annotator`) draws what spans the sheet (a north arrow, a scale bar); it runs before the label
+placement, so its items are obstacles for the labels, and they are drawn after the labels (T-216 B). A view
+whose frame is not the plain one (a plan oriented along its alignment, which must know
 its range's chord) registers a frame resolver with `register_frame` (T-216 A, contract A2).
 
 The plan members of the `DrawingView` (T-216 A) are values taken on the event loop: a kernel alignment, the
@@ -39,6 +40,7 @@ from coypu_drafting.transform import ViewTransform
 from coypu_kernel.cancel import CancelToken
 
 if TYPE_CHECKING:
+    from coypu_design.alignment.alignment_design import ChainageBreak, Evaluation
     from coypu_design.analysis.contours import Heights
     from coypu_design.junctions.components import JunctionComponents
     from coypu_design.placement.item import DrawingMember
@@ -92,6 +94,9 @@ class PlanTrack:
     stage: str | None
     alignment: Alignment
     gauge_mm: float
+    evaluation: Evaluation | None = None
+    """The design's evaluation, which the curve data reads (the bands' rows, T-216 B); None for a track with
+    no design behind it, whose rows are read from its elements."""
 
 
 @dataclass(frozen=True, eq=False)
@@ -133,6 +138,10 @@ class PlanObject:
     heading: float
     drawing: DrawingMember
     outline: np.ndarray
+    name: str = ""
+    item: str = ""
+    parameters: Mapping[str, float] = field(default_factory=dict)
+    """The object's name, its item's name and its parameters, which its label template reads (T-216 B)."""
 
 
 @dataclass(frozen=True, eq=False)
@@ -170,7 +179,7 @@ class DrawingView(Protocol):
 
     def set_layout(self, sheet_set_id: str) -> SetLayout: ...
 
-    def chainage_breaks(self, alignment_id: str) -> tuple[float, ...]: ...
+    def chainage_breaks(self, alignment_id: str) -> tuple[ChainageBreak, ...]: ...
 
     def stage_order(self) -> tuple[str, ...]: ...
 
@@ -194,8 +203,9 @@ class DrawingView(Protocol):
 @dataclass(frozen=True, eq=False)
 class ViewContent:
     """What a view composer returns: its model items (paths and images, in model metres), their bounds, its
-    paper items, its label requests, the protected segments (labels may not cross them, each a 2 by 2
-    array) and its issues."""
+    paper items, its label requests, the protected segments (its labels may not cross them, each a 2 by 2
+    array), the shapes every label of the sheet avoids (convex polygons or segments, such as a dimension's
+    lines and text; T-216 B) and its issues."""
 
     model_items: tuple[Path | Image, ...] = ()
     model_bounds: Box | None = None
@@ -203,6 +213,7 @@ class ViewContent:
     label_requests: tuple[LabelRequest, ...] = ()
     protected: tuple[np.ndarray, ...] = ()
     issues: tuple[DrawingIssue, ...] = ()
+    obstacles: tuple[np.ndarray, ...] = ()
 
 
 @dataclass(frozen=True, eq=False)

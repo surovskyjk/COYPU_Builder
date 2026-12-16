@@ -1,40 +1,56 @@
-"""Label placement (ADR 0023 §6; contract A11). Rule based and deterministic.
+"""Label placement, rule based and deterministic (ADR 0023 §6; T-215 A contract A11, completed by T-216 B
+contract B8).
 
 A label has candidate positions in priority order. Requests are taken in `(priority, key)` order, and each
-takes the first candidate whose box lies inside its viewport's frame and overlaps neither a placed box nor
-an obstacle. An obstacle is a convex polygon: a box, or a two-point segment for a protected line. A request
-with no free candidate is reported as unplaced. A hidden request is counted as hidden, and is never placed.
+takes the first candidate whose box lies inside its viewport's frame and overlaps nothing it must avoid:
+- the boxes of the labels placed before it;
+- the sheet's obstacles: symbols (markers, the north arrow, the scale bar), dimensions, the title block and
+  the revision table;
+- the protected paths of its own viewport (paths on `protect` layers, mapped to paper), as segments;
+- the frames of the other viewports.
+
+A request with `leader` and no free candidate then tries 3, 6 and 9 mm from its anchor in the eight
+directions. A leader runs from the anchor to the box's nearest corner, and is drawn whenever that corner is
+more than `LEADER_MIN_MM` from the anchor. The leader crosses no protected path and no box: a path that
+passes through the anchor itself, and an obstacle that holds the anchor (an object's own symbol), are not
+counted as crossed; a box placed later avoids the leaders placed before it. A request with no free
+position is reported as unplaced; a hidden request is counted as hidden and never placed.
+
+Every overlap is the separating-axis test on the rotated shapes, and a uniform grid of `CELL_MM` cells keeps
+the tests local. Keys are unique on a sheet: a duplicate is a programming error and asserts.
 """
 
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Final
 
 import numpy as np
 
+from coypu_drafting.annotate.candidates import Candidate, leader_candidates
 from coypu_drafting.definitions import DrawingStyle
 from coypu_drafting.model import LabelOverride, Text, UnplacedLabel, ViewportFrame
-from coypu_drafting.text import FontMetrics, text_box
+from coypu_drafting.text import LABEL_ALLOWANCE_MM, FontMetrics, text_width
 
 OVERLAP_EPSILON: Final = 1e-9
 INSIDE_EPSILON: Final = 1e-9
 LABEL_LAYER: Final = "annotation"
+CELL_MM: Final = 10.0
+"""The cell of the grid that serves the overlap tests, in paper millimetres."""
+LEADER_DISTANCES_MM: Final = (3.0, 6.0, 9.0)
+LEADER_MIN_MM: Final = 2.5
+"""A leader is drawn when the box's nearest corner is farther than this from the anchor."""
+LEADER_START_MM: Final = 0.05
+"""A leader is tested from this far along it: a protected path through the anchor is not crossed."""
 
-
-@dataclass(frozen=True)
-class Candidate:
-    offset_mm: tuple[float, float]
-    rotation_rad: float
-    justify: str
+Point = tuple[float, float]
 
 
 @dataclass(frozen=True)
 class LabelRequest:
-    """A label to place: its key, its viewport, its text and role, its anchor in paper millimetres and its
-    candidates.
+    """A label to place: its key, viewport, text and role, its anchor in paper millimetres and its candidates.
 
     `hidden` is set by a label override (T-221 B); a hidden request is counted and never placed.
     """
@@ -53,6 +69,8 @@ class LabelRequest:
 
 @dataclass(frozen=True)
 class Placement:
+    """The placed texts, the leaders as (anchor, box corner, key), the unplaced labels and the hidden keys."""
+
     texts: tuple[Text, ...]
     leaders: tuple[tuple[tuple[float, float], tuple[float, float], str], ...]
     unplaced: tuple[UnplacedLabel, ...]
@@ -81,34 +99,68 @@ def apply_overrides(
     return tuple(adjusted)
 
 
-def _axes(polygon: np.ndarray) -> list[np.ndarray]:
-    count = len(polygon)
+# --- shapes and the separating-axis test ---------------------------------------------------------------
+
+
+class Shape:
+    """A convex polygon, or a segment when it has two points: its points, the axes of the separating-axis test
+    (the unit normals of its edges; a segment's normal and direction) and its bounding box."""
+
+    __slots__ = ("axes", "bbox", "points")
+
+    def __init__(self, points: Sequence[Point]) -> None:
+        self.points: tuple[Point, ...] = tuple((float(x), float(y)) for x, y in points)
+        xs = [p[0] for p in self.points]
+        ys = [p[1] for p in self.points]
+        self.bbox = (min(xs), min(ys), max(xs), max(ys))
+        self.axes = _axes_of(self.points)
+
+
+def _axes_of(points: tuple[Point, ...]) -> tuple[Point, ...]:
+    count = len(points)
     if count == 2:
-        edge = polygon[1] - polygon[0]
-        length = math.hypot(edge[0], edge[1])
+        dx, dy = points[1][0] - points[0][0], points[1][1] - points[0][1]
+        length = math.hypot(dx, dy)
         if length == 0.0:
-            return []
-        unit = edge / length
-        return [np.array([-unit[1], unit[0]]), unit]
-    axes: list[np.ndarray] = []
+            return ()
+        ux, uy = dx / length, dy / length
+        return ((-uy, ux), (ux, uy))
+    axes: list[Point] = []
     for index in range(count):
-        edge = polygon[(index + 1) % count] - polygon[index]
-        length = math.hypot(edge[0], edge[1])
+        x0, y0 = points[index]
+        x1, y1 = points[(index + 1) % count]
+        dx, dy = x1 - x0, y1 - y0
+        length = math.hypot(dx, dy)
         if length > 0.0:
-            axes.append(np.array([-edge[1], edge[0]]) / length)
-    return axes
+            axes.append((-dy / length, dx / length))
+    return tuple(axes)
+
+
+def _projection(points: tuple[Point, ...], axis: Point) -> tuple[float, float]:
+    ux, uy = axis
+    values = [x * ux + y * uy for x, y in points]
+    return min(values), max(values)
+
+
+def shapes_overlap(first: Shape, second: Shape, epsilon: float = OVERLAP_EPSILON) -> bool:
+    """True when two convex shapes share an area deeper than `epsilon`. The bounding boxes are tried first
+    (their axes separate too), then every axis of both shapes."""
+    ax0, ay0, ax1, ay1 = first.bbox
+    bx0, by0, bx1, by1 = second.bbox
+    if min(ax1 - bx0, bx1 - ax0) <= epsilon or min(ay1 - by0, by1 - ay0) <= epsilon:
+        return False
+    for axis in first.axes + second.axes:
+        a_low, a_high = _projection(first.points, axis)
+        b_low, b_high = _projection(second.points, axis)
+        if min(a_high - b_low, b_high - a_low) <= epsilon:
+            return False
+    return True
 
 
 def overlaps(first: np.ndarray, second: np.ndarray, epsilon: float = OVERLAP_EPSILON) -> bool:
-    """True when two convex polygons (or segments) share an area deeper than `epsilon`, by the separating axis
-    test."""
-    for axis in _axes(first) + _axes(second):
-        projected_a = first @ axis
-        projected_b = second @ axis
-        depth = min(projected_a.max() - projected_b.min(), projected_b.max() - projected_a.min())
-        if depth <= epsilon:
-            return False
-    return True
+    """True when two convex polygons (or segments) share an area deeper than `epsilon`, by the separating
+    axis test on their own edges."""
+    return shapes_overlap(Shape(np.asarray(first)), Shape(np.asarray(second)), epsilon)
 
 
 def inside(box: np.ndarray, rect: tuple[float, float, float, float], epsilon: float = INSIDE_EPSILON) -> bool:
@@ -121,20 +173,212 @@ def inside(box: np.ndarray, rect: tuple[float, float, float, float], epsilon: fl
     )
 
 
-def _candidate_text(request: LabelRequest, candidate: Candidate, height: float) -> Text:
-    anchor = (request.anchor[0] + candidate.offset_mm[0], request.anchor[1] + candidate.offset_mm[1])
+def _inside_points(points: Sequence[Point], rect: tuple[float, float, float, float]) -> bool:
+    x, y, width, height = rect
+    return all(
+        x - INSIDE_EPSILON <= px <= x + width + INSIDE_EPSILON
+        and y - INSIDE_EPSILON <= py <= y + height + INSIDE_EPSILON
+        for px, py in points
+    )
+
+
+def _contains(shape: Shape, point: Point) -> bool:
+    """Whether a convex polygon holds a point (on its edge counts); a segment holds none."""
+    if len(shape.points) < 3:
+        return False
+    sign = 0.0
+    count = len(shape.points)
+    for index in range(count):
+        x0, y0 = shape.points[index]
+        x1, y1 = shape.points[(index + 1) % count]
+        cross = (x1 - x0) * (point[1] - y0) - (y1 - y0) * (point[0] - x0)
+        if abs(cross) <= OVERLAP_EPSILON:
+            continue
+        if sign == 0.0:
+            sign = cross
+        elif (cross > 0.0) != (sign > 0.0):
+            return False
+    return True
+
+
+class Grid:
+    """A uniform grid of `cell` millimetre cells over shapes: a query gives the shapes whose bounding boxes
+    meet the cells of a box, each once, in the order they were added."""
+
+    def __init__(self, cell: float = CELL_MM) -> None:
+        self.cell = cell
+        self.shapes: list[Shape] = []
+        self._cells: dict[tuple[int, int], list[int]] = {}
+
+    def _span(self, bbox: tuple[float, float, float, float]) -> Iterator[tuple[int, int]]:
+        x0, y0, x1, y1 = bbox
+        for i in range(math.floor(x0 / self.cell), math.floor(x1 / self.cell) + 1):
+            for j in range(math.floor(y0 / self.cell), math.floor(y1 / self.cell) + 1):
+                yield (i, j)
+
+    def add(self, shape: Shape) -> None:
+        index = len(self.shapes)
+        self.shapes.append(shape)
+        for cell in self._span(shape.bbox):
+            self._cells.setdefault(cell, []).append(index)
+
+    def near(self, bbox: tuple[float, float, float, float]) -> list[Shape]:
+        found: set[int] = set()
+        for cell in self._span(bbox):
+            found.update(self._cells.get(cell, ()))
+        return [self.shapes[index] for index in sorted(found)]
+
+    def hits(self, shape: Shape) -> bool:
+        return any(shapes_overlap(shape, other) for other in self.near(shape.bbox))
+
+
+def segments_of(polyline: np.ndarray, closed: bool = False) -> list[Shape]:
+    """The segments of a paper polyline as shapes; a closed one includes its closing segment."""
+    points = np.asarray(polyline, dtype=np.float64)
+    if closed and len(points) > 2:
+        points = np.vstack([points, points[:1]])
+    out: list[Shape] = []
+    for start, end in zip(points[:-1], points[1:], strict=True):
+        if start[0] != end[0] or start[1] != end[1]:
+            out.append(Shape((start, end)))
+    return out
+
+
+# --- placement ---------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class _Measure:
+    width: float
+    height: float
+    depth: float
+    top: float
+
+
+def _measure(request: LabelRequest, metrics: FontMetrics, style: DrawingStyle) -> _Measure:
+    height = style.text_roles[request.role].height_mm
+    face = metrics.faces[request.face]
+    width = text_width(metrics, request.text, height, request.face)
+    depth = height * (-face.descender) / face.cap_height
+    return _Measure(width, height, depth, height + LABEL_ALLOWANCE_MM)
+
+
+def _box_points(measure: _Measure, anchor: Point, rotation: float, justify: str) -> tuple[Point, ...]:
+    """The corners of a text's box, computed as `text_origin` and `text_box` compute them."""
+    fraction_y = {"b": 0.0, "m": 0.5, "t": 1.0}[justify[0]]
+    fraction_x = {"l": 0.0, "c": 0.5, "r": 1.0}[justify[1]]
+    offset_x = fraction_x * measure.width
+    offset_y = fraction_y * measure.height
+    cos, sin = math.cos(rotation), math.sin(rotation)
+    origin_x = anchor[0] - (cos * offset_x - sin * offset_y)
+    origin_y = anchor[1] - (sin * offset_x + cos * offset_y)
+    corners = ((0.0, -measure.depth), (measure.width, -measure.depth), (measure.width, measure.top))
+    corners += ((0.0, measure.top),)
+    return tuple((origin_x + cos * x - sin * y, origin_y + sin * x + cos * y) for x, y in corners)
+
+
+def _text(request: LabelRequest, candidate: Candidate, height: float) -> Text:
+    anchor = (
+        float(request.anchor[0] + candidate.offset_mm[0]),
+        float(request.anchor[1] + candidate.offset_mm[1]),
+    )
     return Text(
         text=request.text,
         anchor=anchor,
         height_mm=height,
-        rotation_rad=candidate.rotation_rad,
+        rotation_rad=float(candidate.rotation_rad),
         justify=candidate.justify,
         role=request.role,
         face=request.face,
         layer=LABEL_LAYER,
         key=request.key,
-        label_anchor=request.anchor,
+        label_anchor=(float(request.anchor[0]), float(request.anchor[1])),
     )
+
+
+def _nearest_corner(points: tuple[Point, ...], anchor: Point) -> Point:
+    return min(points, key=lambda p: (math.hypot(p[0] - anchor[0], p[1] - anchor[1]), p))
+
+
+class _Scene:
+    """What labels avoid: the placed boxes, the sheet's obstacles, each viewport's protected segments and
+    each viewport's blocked areas (the other frames)."""
+
+    def __init__(
+        self,
+        obstacles: Sequence[np.ndarray],
+        protected: Mapping[str, Sequence[np.ndarray]],
+        blocked: Mapping[str, Sequence[np.ndarray]],
+    ) -> None:
+        self.placed = Grid()
+        self.leaders = Grid()
+        self.obstacles = Grid()
+        for polygon in obstacles:
+            points = np.asarray(polygon, dtype=np.float64)
+            if len(points) >= 2:
+                self.obstacles.add(Shape(points))
+        self.protected: dict[str, Grid] = {}
+        for viewport_id in sorted(protected):
+            grid = Grid()
+            for line in protected[viewport_id]:
+                for segment in segments_of(np.asarray(line, dtype=np.float64)):
+                    grid.add(segment)
+            self.protected[viewport_id] = grid
+        self.blocked = {
+            viewport_id: [Shape(np.asarray(polygon, dtype=np.float64)) for polygon in blocked[viewport_id]]
+            for viewport_id in sorted(blocked)
+        }
+
+    def box_free(self, box: Shape, viewport_id: str) -> bool:
+        if self.placed.hits(box) or self.leaders.hits(box) or self.obstacles.hits(box):
+            return False
+        grid = self.protected.get(viewport_id)
+        if grid is not None and grid.hits(box):
+            return False
+        return not any(shapes_overlap(box, area) for area in self.blocked.get(viewport_id, ()))
+
+    def leader_free(self, anchor: Point, corner: Point, own: Shape, viewport_id: str) -> bool:
+        length = math.hypot(corner[0] - anchor[0], corner[1] - anchor[1])
+        if length <= LEADER_START_MM:
+            return True
+        t = LEADER_START_MM / length
+        start = (anchor[0] + t * (corner[0] - anchor[0]), anchor[1] + t * (corner[1] - anchor[1]))
+        leader = Shape((start, corner))
+        for grid in (self.placed, self.obstacles):
+            for other in grid.near(leader.bbox):
+                if other is own or _contains(other, anchor):
+                    continue
+                if shapes_overlap(leader, other):
+                    return False
+        grid = self.protected.get(viewport_id)
+        return grid is None or not grid.hits(leader)
+
+
+def _try(
+    request: LabelRequest,
+    candidate: Candidate,
+    measure: _Measure,
+    rect: tuple[float, float, float, float],
+    scene: _Scene,
+    anchor_inside: bool,
+) -> tuple[Shape, Point | None] | None:
+    """The box of a candidate and its leader's corner (None: no leader); None as a whole when the candidate
+    is not free."""
+    anchor = (request.anchor[0] + candidate.offset_mm[0], request.anchor[1] + candidate.offset_mm[1])
+    points = _box_points(measure, anchor, candidate.rotation_rad, candidate.justify)
+    if not _inside_points(points, rect):
+        return None
+    box = Shape(points)
+    if not scene.box_free(box, request.viewport_id):
+        return None
+    corner: Point | None = None
+    if request.leader:
+        nearest = _nearest_corner(points, request.anchor)
+        if math.hypot(nearest[0] - request.anchor[0], nearest[1] - request.anchor[1]) > LEADER_MIN_MM:
+            if not anchor_inside or not scene.leader_free(request.anchor, nearest, box, request.viewport_id):
+                return None
+            corner = nearest
+    return box, corner
 
 
 def place_labels(
@@ -143,44 +387,49 @@ def place_labels(
     frames: Mapping[str, ViewportFrame],
     metrics: FontMetrics,
     style: DrawingStyle,
+    *,
+    protected: Mapping[str, Sequence[np.ndarray]] | None = None,
+    blocked: Mapping[str, Sequence[np.ndarray]] | None = None,
 ) -> Placement:
-    """Place the labels of a sheet (contract A11). `style` gives each role's cap height."""
-    roles = style.text_roles
-    placed: list[np.ndarray] = []
+    """Place the labels of a sheet (contracts A11 and B8). `obstacles` are convex polygons or segments every
+    label avoids; `protected` gives each viewport's protected polylines and `blocked` the areas its labels
+    avoid (the other viewports' frames), both in paper millimetres. `style` gives each role's cap height."""
+    keys = [request.key for request in requests]
+    assert len(set(keys)) == len(keys), "label keys are unique on a sheet"
+    scene = _Scene(obstacles, protected or {}, blocked or {})
     texts: list[Text] = []
     leaders: list[tuple[tuple[float, float], tuple[float, float], str]] = []
     unplaced: list[UnplacedLabel] = []
     hidden: list[str] = []
-    obstacle_polygons = [np.asarray(polygon, dtype=np.float64) for polygon in obstacles]
     for request in sorted(requests, key=lambda item: (item.priority, item.key)):
         if request.hidden:
             hidden.append(request.key)
             continue
-        height = roles[request.role].height_mm
+        measure = _measure(request, metrics, style)
         rect = frames[request.viewport_id].rect
-        chosen: tuple[Text, np.ndarray] | None = None
-        for candidate in request.candidates:
-            text = _candidate_text(request, candidate, height)
-            box = np.array(text_box(text, metrics), dtype=np.float64)
-            if not inside(box, rect):
-                continue
-            if any(overlaps(box, other) for other in placed):
-                continue
-            if any(overlaps(box, obstacle) for obstacle in obstacle_polygons):
-                continue
-            chosen = (text, box)
-            break
+        anchor_inside = _inside_points((request.anchor,), rect)
+        tried = list(request.candidates)
+        if request.leader and anchor_inside:
+            tried += [
+                candidate for distance in LEADER_DISTANCES_MM for candidate in leader_candidates(distance)
+            ]
+        chosen: tuple[Candidate, Shape, Point | None] | None = None
+        for candidate in tried:
+            found = _try(request, candidate, measure, rect, scene, anchor_inside)
+            if found is not None:
+                chosen = (candidate, *found)
+                break
         if chosen is None:
             unplaced.append(
                 UnplacedLabel(key=request.key, viewport_id=request.viewport_id, text=request.text)
             )
             continue
-        text, box = chosen
-        placed.append(box)
-        texts.append(text)
-        if request.leader and text.anchor != request.anchor:
-            centre = (float(box[:, 0].mean()), float(box[:, 1].mean()))
-            leaders.append((request.anchor, centre, request.key))
+        candidate, box, corner = chosen
+        scene.placed.add(box)
+        texts.append(_text(request, candidate, measure.height))
+        if corner is not None:
+            leaders.append((request.anchor, corner, request.key))
+            scene.leaders.add(Shape((request.anchor, corner)))
     return Placement(
         texts=tuple(texts),
         leaders=tuple(leaders),

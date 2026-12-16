@@ -1,6 +1,6 @@
 """The drawings' reads and jobs (T-215 B, contracts 15 and 16): `sheet_set.list`, `sheet.get`,
-`drawing.templates`,
-`drawing.font` and `drawing.compose`. A read changes nothing: no history entry and no revision.
+`drawing.templates`, `drawing.font`, `drawing.compose` and `drawing.pick` (T-216 B, contract B15). A read
+changes nothing: no history entry and no revision.
 
 `drawing.compose` runs as a job (ADR 0013 §8): the composition runs on a worker thread under the request's job
 token, and the answer is sent in paper millimetres as float32. Dashed pens are cut into their dashes, hatches
@@ -21,10 +21,11 @@ import numpy as np
 from coypu_document import sheet_rows
 from coypu_document.definitions import DefinitionRecord
 from coypu_document.sheet_rows import SheetRecord
+from coypu_drafting.annotate.pick import pick
 from coypu_drafting.compose import compose_sheet
 from coypu_drafting.definitions import BUILTIN_STYLES, BUILTIN_TEMPLATES, DrawingStyle, SheetTemplate
 from coypu_drafting.hatch import hatch_lines
-from coypu_drafting.model import ComposedSheet, Image, Path, Symbol, Text
+from coypu_drafting.model import ComposedSheet, Image, Path, Symbol, Text, TrackPoint
 from coypu_drafting.text import FontMetrics, em_mm, text_origin
 from coypu_drafting.transform import ViewTransform
 from coypu_io_drawings.fonts import FONT_FAMILY, font_bytes, load_font_metrics
@@ -41,6 +42,7 @@ from coypu_server.drawing_context import (
     SheetDefinitions,
     builtin_record,
     composition_key,
+    composition_key_of,
     content_key,
     parsed_of,
     plan_on_sheet,
@@ -385,7 +387,8 @@ def _wire(
             for item in composed.issues
         ),
     )
-    return Composition(msgspec.to_builtins(result), blobs)
+    tracks = {track.id: track.alignment for track in prepared.view.plan_tracks()}
+    return Composition(msgspec.to_builtins(result), blobs, composed, tracks)
 
 
 def _issue_args(args: Mapping[str, Any]) -> dict[str, str | int | float]:
@@ -580,3 +583,45 @@ async def handle_drawing_compose(session: Session, params: dict[str, Any] | None
         cache.end(req.sheet_id, token)
     cache.store(prepared.key, composition)
     return {**composition.result, "cached": False}, composition.blobs
+
+
+def _anchor_dto(anchor: Any) -> wire.AnchorDTO:
+    if isinstance(anchor, TrackPoint):
+        return wire.AnchorDTO(kind="track", track_id=anchor.track_id, s=anchor.s, y=anchor.y, h=anchor.h)
+    return wire.AnchorDTO(kind="world", e=anchor.e, n=anchor.n, h=anchor.h)
+
+
+def handle_drawing_pick(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """`drawing.pick` (contract B15): the anchor at a paper position of a plan viewport, snapped to the
+    sheet's cached composition. It reads the cache only: a sheet whose current composition is not cached
+    (never composed, or composed before an edit) is refused, and the client composes it first."""
+    project = _require_project(session)
+    req = _convert(params, wire.DrawingPickParams)
+    if not all(math.isfinite(value) for value in (req.x_mm, req.y_mm, req.radius_mm)) or req.radius_mm <= 0.0:
+        raise _refuse(ErrorCode.BAD_PARAMS, "drawing.pick_point")
+    found = sheet_of_row(project, req.sheet_id)
+    if found is None:
+        raise _refuse(ErrorCode.NOT_FOUND, "sheet.unknown_sheet", id=req.sheet_id)
+    _row, record = found
+    viewport = next((item for item in record.viewports if item.id == req.viewport_id), None)
+    if viewport is None:
+        raise _refuse(ErrorCode.NOT_FOUND, "drawing.pick_viewport", id=req.viewport_id)
+    if viewport.kind != "plan":
+        raise _refuse(ErrorCode.BAD_PARAMS, "drawing.pick_kind", kind=viewport.kind)
+    cache: DrawingCache = project.drawings
+    composition = cache.lookup(composition_key_of(project, req.sheet_id))
+    if composition is None or composition.sheet is None:
+        raise _refuse(ErrorCode.NOT_FOUND, "drawing.pick_not_composed", id=req.sheet_id)
+    picked = pick(
+        composition.sheet,
+        req.viewport_id,
+        req.x_mm,
+        req.y_mm,
+        composition.tracks,
+        snap=req.snap,
+        radius_mm=req.radius_mm,
+    )
+    result = wire.DrawingPickResult(
+        anchor=_anchor_dto(picked.anchor), snapped=picked.snapped, paper=picked.paper
+    )
+    return msgspec.to_builtins(result), {}

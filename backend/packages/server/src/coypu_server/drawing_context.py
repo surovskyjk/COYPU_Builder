@@ -20,6 +20,7 @@ from typing import Any, Final
 
 import numpy as np
 
+from coypu_design.alignment.alignment_design import ChainageBreak, Infeasible
 from coypu_design.placement.item import DrawingMember, Item
 from coypu_design.structures.layout import Layout
 from coypu_design.structures.mesh import ABUTMENT_THICKNESS_M
@@ -62,10 +63,11 @@ from coypu_params.errors import DefinitionError
 from coypu_params.loader import load
 from coypu_protocol.spec import ErrorCode
 from coypu_server.context import ContextIndex
+from coypu_server.design_cache import evaluation_of
 from coypu_server.errors import ProtocolError
 from coypu_server.message_keys import MESSAGES, refusal
 from coypu_server.placement_cache import mesh_arrays
-from coypu_server.placement_scene import Library, alignment_of, instance_matrices, objects_of, scene
+from coypu_server.placement_scene import Library, instance_matrices, objects_of, scene
 from coypu_server.session import ProjectState
 from coypu_server.structure_views import Placed, layout_of, placed_on
 
@@ -459,7 +461,7 @@ class SnapshotView:
         project_name: str,
         variant_name: str,
         layout: SetLayout,
-        breaks: Mapping[str, tuple[float, ...]],
+        breaks: Mapping[str, tuple[ChainageBreak, ...]],
         *,
         tracks: tuple[PlanTrack, ...] = (),
         corridors: tuple[PlanCorridor, ...] = (),
@@ -494,7 +496,7 @@ class SnapshotView:
     def set_layout(self, sheet_set_id: str) -> SetLayout:
         return self._layout
 
-    def chainage_breaks(self, alignment_id: str) -> tuple[float, ...]:
+    def chainage_breaks(self, alignment_id: str) -> tuple[ChainageBreak, ...]:
         return self._breaks.get(alignment_id, ())
 
     def stage_order(self) -> tuple[str, ...]:
@@ -554,7 +556,7 @@ def plan_objects_of(project: ProjectState, variant_id: str) -> tuple[PlanObject,
     row_by_id = {row.id: (row, record) for row, record in rows}
     out: list[PlanObject] = []
     for index, row_id in enumerate(posed.ids):
-        row, _record = row_by_id[row_id]
+        row, record = row_by_id[row_id]
         flat = posed.flats[index]
         world = posed.worlds[index]
         clouds: list[np.ndarray] = []
@@ -578,6 +580,9 @@ def plan_objects_of(project: ProjectState, variant_id: str) -> tuple[PlanObject,
                 heading=float(np.arctan2(world[1, 0], world[0, 0])),
                 drawing=drawing,
                 outline=hull,
+                name=record.name,
+                item=flat.root.name,
+                parameters={**flat.root.defaults(), **record.parameter_map()},
             )
         )
     return tuple(out)
@@ -713,8 +718,11 @@ def plan_members(
         if row.kind != migrations.ALIGNMENT_DESIGN_KIND or row.variant_id != variant_id:
             continue
         entry = project.design_entry(row.id)
-        alignment = alignment_of(project, row.id)
-        if entry is None or alignment is None:
+        if entry is None:
+            continue
+        try:
+            evaluation = evaluation_of(project.evaluations, row.id, entry.design)
+        except Infeasible:
             continue
         tracks.append(
             PlanTrack(
@@ -722,8 +730,9 @@ def plan_members(
                 lineage=entry.lineage,
                 status=entry.status,
                 stage=row.stage_id,
-                alignment=alignment,
+                alignment=evaluation.alignment,
                 gauge_mm=float(entry.design.gauge_mm),
+                evaluation=evaluation,
             )
         )
         build = project.corridors.get(row.id)
@@ -756,12 +765,12 @@ def plan_members(
     return tuple(tracks), tuple(corridors), tuple(junctions)
 
 
-def _breaks_of(project: ProjectState, alignment_ids: frozenset[str]) -> dict[str, tuple[float, ...]]:
-    found: dict[str, tuple[float, ...]] = {}
+def _breaks_of(project: ProjectState, alignment_ids: frozenset[str]) -> dict[str, tuple[ChainageBreak, ...]]:
+    found: dict[str, tuple[ChainageBreak, ...]] = {}
     for alignment_id in sorted(alignment_ids):
         entry = project.design_entry(alignment_id)
         if entry is not None:
-            found[alignment_id] = tuple(float(item.station) for item in entry.design.chainage_breaks)
+            found[alignment_id] = tuple(entry.design.chainage_breaks)
     return found
 
 
@@ -789,6 +798,25 @@ def plan_on_sheet(project: ProjectState, sheet_id: str) -> bool:
     return found is not None and any(viewport.kind == "plan" for viewport in found[1].viewports)
 
 
+def _sheet_and_layout(project: ProjectState, sheet_id: str) -> tuple[DesignRow, SheetRecord, SetLayout]:
+    found = sheet_of_row(project, sheet_id)
+    if found is None:
+        raise _refuse(ErrorCode.NOT_FOUND, "sheet.unknown_sheet", id=sheet_id)
+    row, record = found
+    set_row = project.design.get(record.sheet_set)
+    if set_row is None or set_row.kind != SET_KIND or set_row.variant_id != row.variant_id:
+        raise _refuse(ErrorCode.NOT_FOUND, "sheet.unknown_set", id=record.sheet_set)
+    set_record = sheet_rows.sheet_set_of(set_row.data)
+    return row, record, set_layout(project, set_row, set_record)
+
+
+def composition_key_of(project: ProjectState, sheet_id: str) -> CompositionKey:
+    """The key a sheet's composition is cached by now, read without preparing its content (`drawing.pick`
+    reads the cache with it)."""
+    row, record, layout = _sheet_and_layout(project, sheet_id)
+    return composition_key(row, record, layout, content_key(project, row.variant_id))
+
+
 def prepare(
     project: ProjectState,
     sheet_id: str,
@@ -802,15 +830,7 @@ def prepare(
     viewport; the
     plan's objects, structures, terrain, context outlines and base map are read here from the session's
     values."""
-    found = sheet_of_row(project, sheet_id)
-    if found is None:
-        raise _refuse(ErrorCode.NOT_FOUND, "sheet.unknown_sheet", id=sheet_id)
-    row, record = found
-    set_row = project.design.get(record.sheet_set)
-    if set_row is None or set_row.kind != SET_KIND or set_row.variant_id != row.variant_id:
-        raise _refuse(ErrorCode.NOT_FOUND, "sheet.unknown_set", id=record.sheet_set)
-    set_record = sheet_rows.sheet_set_of(set_row.data)
-    layout = set_layout(project, set_row, set_record)
+    row, record, layout = _sheet_and_layout(project, sheet_id)
     content = content_key(project, row.variant_id)
     definitions = SheetDefinitions(project.definitions)
     for kind, digest in ((TEMPLATE_DEFINITION, record.template), (STYLE_DEFINITION, record.style)):

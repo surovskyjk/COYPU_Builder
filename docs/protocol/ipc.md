@@ -2591,6 +2591,33 @@ The bundled font's TrueType bytes (blob `font`, as `|u1`) for a face (`regular` 
 
 **Errors**: `E_BAD_PARAMS`, `E_INTERNAL`
 
+### `drawing.pick`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The dimension anchor at a paper position of a plan viewport. The point is snapped within `radius_mm` to the composed sheet, first to a key point, then to a vertex, then to a line (`snapped`), and mapped to the model through the viewport's transform. It answers a track anchor on the nearest track whose axis lies within 20 mm of paper, else a world anchor. It reads the cached composition only: a sheet whose current composition is not cached (never composed, or edited since) is refused with `E_NOT_FOUND` (`drawing.pick_not_composed`), and the client composes it first with `drawing.compose`.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `sheet_id` | `str` | required |
+| `viewport_id` | `str` | required |
+| `x_mm` | `float` | required |
+| `y_mm` | `float` | required |
+| `snap` | `bool` | `True` |
+| `radius_mm` | `float` | `2.0` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `anchor` | `AnchorDTO` | required |
+| `snapped` | `str` | required |
+| `paper` | `tuple[float, float]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`
+
 ### `review.list`
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none

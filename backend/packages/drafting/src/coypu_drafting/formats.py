@@ -27,15 +27,28 @@ DATE_FLAGS: Final = ("-", "_", "0", "^", "#")
 ISO_DATE: Final = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 _SYMBOLS: Final = ("north_arrow", "mast", "signal", "turnout", "km_post")
+KEY_POINT_KINDS: Final = ("ts", "sc", "cs", "st", "tc", "ct", "cc", "ss", "tt")
+"""The kinds of an element boundary (T-216 B): t a straight, s a transition (spiral), c a curve. `ts` is a
+straight into a transition, `sc` a transition into an arc, and so on; `tt` is two straights meeting."""
 
 LABEL_FIELDS: Final[Mapping[str, Mapping[str, str]]] = {
     "label.scale_mixed": {},
     "label.datum": {},
-    "label.match_line": {"sheet": "text"},
+    "label.match_line": {"sheet": "text", "station": "chainage"},
     "label.detail": {"name": "text"},
     "label.radius": {"radius": "radius"},
     "label.chainage": {"station": "chainage"},
     "label.length": {"length": "length"},
+    "label.chainage_break": {"back": "chainage", "ahead": "chainage"},
+    "label.arc": {"radius": "radius", "length": "length"},
+    "label.transition": {"a": "radius", "length": "length"},
+    "label.key_point": {"kind": "text", "station": "chainage"},
+    "label.scale": {"n": "integer"},
+    "label.scale_value": {"value": "text"},
+    "label.scale_unit": {"value": "text"},
+    "label.dimension_radius": {"value": "text"},
+    "label.dimension_angle": {"value": "text"},
+    **{f"key_point.{kind}": {} for kind in KEY_POINT_KINDS},
     "revision.rev": {},
     "revision.date": {},
     "revision.description": {},
@@ -43,6 +56,24 @@ LABEL_FIELDS: Final[Mapping[str, Mapping[str, str]]] = {
     **{f"legend.status.{status}": {} for status in STATUSES},
     **{f"legend.symbol.{name}": {} for name in _SYMBOLS},
 }
+
+DEFAULT_LABELS: Final[Mapping[str, str]] = {
+    "label.match_line": "Match line {station}, sheet {sheet}",
+    "label.chainage": "{station}",
+    "label.length": "L = {length}",
+    "label.chainage_break": "{back} = {ahead}",
+    "label.arc": "R = {radius:.0f}, L = {length}",
+    "label.transition": "A = {a:.0f}, L = {length}",
+    "label.key_point": "{kind} {station}",
+    "label.scale": "1:{n}",
+    "label.scale_value": "{value}",
+    "label.scale_unit": "{value} m",
+    "label.dimension_radius": "R {value}",
+    "label.dimension_angle": "{value}°",
+    **{f"key_point.{kind}": kind.upper() for kind in KEY_POINT_KINDS},
+}
+"""The English text of the annotation's label keys (T-216 B), used where a style does not give the key: a
+style written before Part B still composes, in English for those labels."""
 
 
 @dataclass(frozen=True)
@@ -172,6 +203,31 @@ def render_label(
         else:
             parts.append(_number(value, kind, token.spec, formats))
     return "".join(parts)
+
+
+def style_label(
+    labels: Mapping[str, tuple[LabelToken, ...]],
+    key: str,
+    values: Mapping[str, object],
+    formats: NumberFormats,
+) -> str:
+    """The text of label `key` in a style's labels, with its fields formatted; the key's English default
+    (`DEFAULT_LABELS`) where the style lacks it."""
+    template = labels.get(key)
+    if template is None:
+        template = parse_label(key, DEFAULT_LABELS[key])
+    return render_label(key, template, values, formats)
+
+
+def format_number(value: float, decimals: int, formats: NumberFormats) -> str:
+    """A number with `decimals` decimals and the style's decimal sign."""
+    return f"{value:.{decimals}f}".replace(".", formats.decimal_sign)
+
+
+def format_trimmed(value: float, formats: NumberFormats) -> str:
+    """A number without trailing zeros (25, 2.5, 0.25), with the style's decimal sign."""
+    text = f"{value:.6f}".rstrip("0").rstrip(".")
+    return text.replace(".", formats.decimal_sign)
 
 
 def _directive_at(text: str, position: int) -> str:

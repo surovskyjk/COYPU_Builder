@@ -140,6 +140,10 @@ MESSAGES: Final[dict[str, str]] = {
     "drawing.definition": "line {line}, column {column}: {message}",
     "drawing.too_large": "the drawing has {points} points, more than the {limit} it may hold",
     "drawing.face": "the face '{face}' is not regular or bold",
+    "drawing.pick_point": "a pick needs a finite paper point and a snap radius above zero",
+    "drawing.pick_viewport": "the sheet has no viewport '{id}'",
+    "drawing.pick_kind": "a pick reads a plan viewport, not a {kind} viewport",
+    "drawing.pick_not_composed": "the sheet '{id}' must be composed before a point on it can be picked",
     # the scene's sun (T-234, ADR 0025 §2): the project's place and the time of `scene.sun`
     "scene.sun.no_location": "the project has no CRS or base point, so it has no place for the sun",
     "scene.sun.naive_time": "the time '{time}' has no zone; give it as UTC, such as 2026-06-21T13:00:00Z",

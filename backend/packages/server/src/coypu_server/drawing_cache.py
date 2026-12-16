@@ -15,13 +15,15 @@ composition of that sheet still running, so only the newest one finishes.
 from __future__ import annotations
 
 from collections import OrderedDict
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Final
 
 import numpy as np
 
+from coypu_drafting.model import ComposedSheet
 from coypu_kernel.cancel import CancelToken
+from coypu_kernel.geometry.alignment import Alignment
 
 COMPOSITIONS: Final = 64
 """How many compositions the cache keeps (contract 17)."""
@@ -34,10 +36,13 @@ CompositionKey = tuple[str, str, str, str, str, str]
 
 @dataclass(frozen=True, eq=False)
 class Composition:
-    """A finished composition: its answer (`drawing.compose`'s result, with `cached` false) and its blobs."""
+    """A finished composition: its answer (`drawing.compose`'s result, with `cached` false), its blobs, and
+    the composed sheet that `drawing.pick` snaps to with the plan tracks it was composed from (T-216 B)."""
 
     result: dict[str, Any]
     blobs: dict[str, np.ndarray] = field(default_factory=dict)
+    sheet: ComposedSheet | None = None
+    tracks: Mapping[str, Alignment] = field(default_factory=dict)
 
 
 @dataclass

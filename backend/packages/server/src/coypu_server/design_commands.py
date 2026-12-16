@@ -31,6 +31,7 @@ from coypu_design.alignment.alignment_design import (
     TransitionSpec,
     evaluate_full,
 )
+from coypu_design.alignment.chainage import displayed_station
 from coypu_design.alignment.derive import Derivation, derive
 from coypu_design.alignment.parallel import (
     CantOverride,
@@ -212,16 +213,6 @@ EDIT_LABELS: dict[type, str] = {
 
 def edit_label(edit: Any) -> str:
     return f"Edit design: {EDIT_LABELS.get(type(edit), 'edit')}"
-
-
-def displayed_station(breaks: tuple[ChainageBreak, ...], station: float) -> float:
-    """Displayed chainage at `station`: the last break at or before it sets the offset (ADR 0015 §5). Without
-    break the displayed chainage is the absolute station."""
-    value = station
-    for item in sorted(breaks, key=lambda b: b.station):
-        if item.station <= station:
-            value = item.ahead + (station - item.station)
-    return value
 
 
 def keep_chainage(before: AlignmentDesign, result: EditResult) -> AlignmentDesign:

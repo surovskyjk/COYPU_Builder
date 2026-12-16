@@ -68,4 +68,13 @@ MESSAGES: Final[dict[str, str]] = {
     "drawing.legend_full": "{count} legend entries do not fit in the legend frame",
     "drawing.pen_unknown": "the frame pen {pen} is not declared in the style; the layer's pen is used",
     "drawing.role_unknown": "the text role {role} is not declared in the style; the field role is used",
+    "drawing.object_label_field": (
+        "the label of object {object} names {field}, which is not its name, its item or one of its parameters"
+    ),
+    "drawing.dimension_anchor_lost": (
+        "dimension {dimension} names a track that is gone or a station outside it; it is not drawn"
+    ),
+    "drawing.dimension_unmeasurable": (
+        "dimension {dimension} cannot be measured: its kind needs more anchors, a track or a curve"
+    ),
 }
