@@ -329,3 +329,78 @@ end by up to a sample step, so an end point is not compared):
    grade is 0.8 %). The test `test_the_cant_curve_is_the_kernels_track_plane_centre` bounds it by this formula plus 1e-6 m
    for both pivots and checks the sign of the rise. The reference is side-blind (it depends on the mean rail only), so
    the cant sides are checked on the rails by `test_the_low_rail_cant_is_on_the_outer_rail_of_the_kernels_curve_side`.
+
+## Track elements (T-224 A)
+
+Each track design's elements are written under its `IfcRailwayPart`, one set per piece of the track. A piece is a
+chunk of a gap-free stretch of one section region: a stretch is cut where a junction's extent or a structure's
+cleared range begins, and a chunk is at most 250 m. The piece key is `<region>.<span>.<chunk>` (index of the region
+along the track, of the stretch in it, of the chunk in the stretch). A remainder under 25 m is not a piece of its own:
+the last two chunks of the stretch are cut into equal halves, so no piece is longer than 250 m or shorter than 25 m
+(a stretch shorter than 25 m is one piece).
+
+| Element | Class and type | GlobalId path |
+|---|---|---|
+| Rail, left and right | `IfcRail`, `RAIL` | `rail/<design>/<piece key>/<left\|right>` |
+| Sleepers (instances, when `sleepers=instances`) | `IfcTrackElement`, `SLEEPER`, mapped boxes | `sleepers/<design>/<piece key>` |
+| Ballast and other courses | `IfcCourse`, `BALLASTBED` / `PAVEMENT` / `PROTECTION`, else `USERDEFINED` with the area code | `course/<design>/<area code>/<piece key>` |
+| Cut and fill bodies | `IfcEarthworksCut` (`CUT`), `IfcEarthworksFill` (`EMBANKMENT`) | `earthworks/<design>/<cut\|fill>/<piece key>` |
+| Topsoil removal | `IfcEarthworksCut` (`TOPSOILREMOVAL`) | `earthworks/<design>/topsoil/<piece key>` |
+| Existing ground (one per export, only when a cut or topsoil body exists) | `IfcGeographicElement`, `TERRAIN`, bodiless | `ground/existing` |
+
+A rail, course and earthworks body is a triangulated face set in the piece's local frame: the placement is the
+piece's start on the alignment (model metres, the project base point subtracted), and the vertices are the backend's
+world mesh less that start. The sleepers are mapped items of one representation map per distinct size (to 1 mm),
+each placed at its sleeper's frame. The sleeper stations are the track's own grid, `station_start + k * 0.6 m`
+(a product, not an accumulated sum), with a station inside a closed junction extent left out
+(`shared/golden/sleepers.json`); a chunk `[lo, hi)` takes `lo <= s < hi`, and the chunk that reaches the track's end
+also takes `s = hi`.
+
+Junctions are one `IfcRailwayPart` of predefined type `TURNOUTTRACK` (`part/junction/<id>`), holding one
+`IfcElementAssembly` (GlobalId from the junction's id) of the junction's class. The assembly aggregates one `IfcRail`
+per rail line, typed by its role (`stock` to `STOCKRAIL`, `switch_blade` to `BLADE`, `check` to `CHECKRAIL`,
+`closure` and `through` to `RAIL`, `crossing_nose` and `wing` to `USERDEFINED` with the role as object type), and one
+`IfcTrackElement` `SLEEPER` of the bearers (paths `junction/<id>/rail/<index>` and `junction/<id>/bearers`).
+
+Every element product carries the property set `COYPU_Identity` with the property `EntityId`: the id of the entity
+it was made from (ADR 0024 section 8). A track's rails, courses and earthworks carry their design's id; a junction's
+part, assembly, rails and bearers carry the junction's id. T-225 reads this to assign each element to its stage task.
+
+The products are contained in their design's part by `IfcRelContainedInSpatialStructure`.
+
+### Decisions (T-224 A)
+
+- The piece rule splits the last two chunks of a stretch in halves when the remainder is under 25 m. The literal
+  contract (the remainder joins the chunk before it) would give pieces up to 275 m, against the acceptance criterion of
+  at most 250 m.
+- A stretch shorter than 25 m between two junction extents, or between a junction and a region's end, is a piece on
+  its own. The acceptance criterion's exception covers a track shorter than 25 m only; the Kralupy design has no such
+  stretch.
+- The sleeper pitch and size are the client's constants (`coypu_design.track`), and the client reads the same golden.
+- The client's sleeper placement follows the track's own grid, not the start of each chunk. The total on Kralupy is
+  30 309 sleepers, one per station; the earlier per-chunk grid gave 30 333 by counting the stations on the chunk
+  boundaries twice.
+- The existing ground is the host of the cuts: every `IfcEarthworksCut` (`CUT` and `TOPSOILREMOVAL`) is removed from
+  it by its own `IfcRelVoidsElement` (`rel/voids/<cut GlobalId>`), since IFC 4.3 requires a host for a cut. It is
+  the ground the cuts are removed from. Its GlobalId is its path's, and it is not an entity of the view, so the
+  `COYPU_Identity` rule exempts it by that GlobalId. T-225's optional terrain tiles, when exported, are its drawn
+  surface; this change does not write them.
+- The topsoil strip lies between the ground line and that line lowered by a depth, over the strip's width. The
+  depth is the engine's topsoil area divided by the width (`topsoil_area / width`), so the strip's area is the
+  engine's topsoil area for every section. It is lofted and closed like the cut.
+- The solids take a section's cut and fill lobes from the engine's earthwork datum (`earthwork_datum`, built with
+  the engine's own envelope), not from the finished surface. A lobe's area before resampling therefore equals the
+  engine's `cut_area` or `fill_area` (the test on Kralupy allows `max(1e-6 m2, 1e-8 * area)`: one section of
+  station 16681 differs by 2.0e-6 m2, because the engine keeps one of two datum breaks 1.4e-10 m apart).
+  A structure's clear range has no lobes; a wall is a vertical face at its daylight.
+- A lobe keeps its own points. Visvalingam-Whyatt by area drops the vertices whose triangles are cheapest, for as
+  long as the dropped area stays within 1e-8 of the lobe's area (`LOBE_AREA_RELATIVE`), so corners go last and the
+  lobe's area holds. Rings are never resampled to a common count.
+- A strip between two rings zips their chains by position: each ring is split at its leftmost and rightmost points
+  (least and greatest offset, ties by height) into a lower and an upper chain, each parameterised in [0, 1] by
+  normalised offset (within a vertical face, by normalised arc length). The strip walks both chains by parameter,
+  always advancing the side whose next parameter is smaller, so every vertex of both rings is a corner of the strip
+  and the body has no T-junctions. The topsoil line is zipped the same way over its ground points (open, fixed
+  ends), so the strip's area is its depth times its width exactly.
+- Sections are lofted as built, every section.
+- The split lobes that have no partner on the next section are capped at their own section (unchanged).

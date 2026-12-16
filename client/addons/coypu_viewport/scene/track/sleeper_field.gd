@@ -12,6 +12,7 @@ extends MultiMeshInstance3D
 ## or the float32 instance transforms would shimmer at corridor scale exactly as un-tiled vertices would.
 
 const DEFAULT_SPACING_M := 0.6  # sleeper pitch
+const _EPS := 1e-9
 const SLEEPER_SIZE := Vector3(2.6, 0.16, 0.26)  # length across track, height, width along track
 
 ## Depth of the rail foot below the track plane (`AlignmentTable.sample().position`, which sits at
@@ -85,10 +86,11 @@ static func _fade_code(coverage: bool) -> String:
 	return TerrainMaterial.flavour("shader_type spatial;\nrender_mode depth_draw_opaque;\n" + TerrainMaterial.XRAY_CODE + FADE_BODY, coverage)
 
 
-## Places one instance per sleeper station across `[from_station, to_station]` (inclusive of
-## `from_station`, up to the last multiple of `spacing_m` that does not exceed `to_station`). A station inside one of the
-## `excluded` ranges (`[lo, hi]` pairs: the junctions' extents that `alignment.track_mesh` lists, T-188) gets no sleeper: the
-## junction's own bearers take its place.
+## Places the sleepers of one chunk `[from_station, to_station)` of a track (T-224 A, the rule of `coypu_design.track.sleepers`):
+## the stations are the track's own grid, `table.station_start() + k * spacing_m` (a product, so no rounding builds up along the track),
+## and a station belongs to the chunk when `from_station <= s < to_station`. The chunk that reaches the track's end also takes
+## `s = to_station`, so every station belongs to exactly one chunk. A station inside one of the `excluded` ranges (`[lo, hi]` pairs:
+## the junctions' extents that `alignment.track_mesh` lists, T-188) gets no sleeper: the junction's own bearers take its place.
 func populate(
 	table: AlignmentTable,
 	from_station: float,
@@ -99,19 +101,48 @@ func populate(
 ) -> void:
 	Origin.place(self, anchor)
 
-	var span := to_station - from_station
-	var count := 0
-	if spacing_m > 0.0 and span >= 0.0:
-		count = int(floor(span / spacing_m)) + 1
-
-	var placed := transforms(table, from_station, spacing_m, count, anchor)
+	var grid_start := table.station_start()
+	var span := chunk_range(grid_start, table.station_end(), spacing_m, from_station, to_station)
+	var count := span.y - span.x
+	var placed := transforms(table, grid_start + float(span.x) * spacing_m, spacing_m, count, anchor)
 	var kept: Array[Transform3D] = []
 	for i in count:
-		if not is_excluded(from_station + float(i) * spacing_m, excluded):
+		if not is_excluded(grid_start + float(span.x + i) * spacing_m, excluded):
 			kept.append(placed[i])
 	multimesh.instance_count = kept.size()
 	for i in kept.size():
 		multimesh.set_instance_transform(i, kept[i])
+
+
+## The sleeper stations of a whole track, `station_start + k * spacing_m` up to `station_end`, minus the closed `excluded` ranges.
+## The same stations as `coypu_design.track.sleeper_stations` and `shared/golden/sleepers.json`.
+static func stations(station_start: float, station_end: float, spacing_m: float = DEFAULT_SPACING_M, excluded: Array = []) -> PackedFloat64Array:
+	var out := PackedFloat64Array()
+	var span := chunk_range(station_start, station_end, spacing_m, station_start, station_end + _EPS)
+	for k in range(span.x, span.y):
+		var station := station_start + float(k) * spacing_m
+		if not is_excluded(station, excluded):
+			out.append(station)
+	return out
+
+
+## The index range `[k0, k1)` of the grid stations `station_start + k * spacing_m` that a chunk `[from_station, to_station)` shows:
+## `from <= s < to`, and `s <= to` for the chunk that reaches the track's end (`to_station >= station_end`). A grid that does not
+## exist (a spacing that is not positive, an empty track) gives an empty range.
+static func chunk_range(station_start: float, station_end: float, spacing_m: float, from_station: float, to_station: float) -> Vector2i:
+	if not spacing_m > 0.0 or station_end < station_start:
+		return Vector2i.ZERO
+	var reaches_end := to_station >= station_end - _EPS
+	var k0 := maxi(int(floor((from_station - station_start) / spacing_m)) - 1, 0)
+	while station_start + float(k0) * spacing_m < from_station:
+		k0 += 1
+	var k1 := k0
+	while true:
+		var s := station_start + float(k1) * spacing_m
+		if s > station_end + _EPS or not (s < to_station or (reaches_end and s <= to_station)):
+			break
+		k1 += 1
+	return Vector2i(k0, k1)
 
 
 ## Whether `station` lies inside one of the `excluded` ranges, each a `[lo, hi]` pair (T-188).

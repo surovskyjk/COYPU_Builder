@@ -794,6 +794,78 @@ def bcf_camera() -> dict:
     }
 
 
+def _sleeper_case(name: str, start: float, end: float, spacing: float, excluded, chunks) -> dict:
+    """One sleeper case: the stations, and the members of each chunk `[lo, hi)` (the last also `s = hi`)."""
+    from coypu_design.track import in_chunk, sleeper_grid
+
+    stations = sleeper_grid(start, end, spacing, excluded)
+    members = []
+    for lo, hi, last in chunks:
+        mask = in_chunk(stations, lo, hi, last)
+        members.append({"lo": lo, "hi": hi, "last": last, "indices": [int(i) for i in np.flatnonzero(mask)]})
+    return {
+        "name": name,
+        "station_start": start,
+        "station_end": end,
+        "spacing_m": spacing,
+        "excluded": [list(item) for item in excluded],
+        "stations": [float(s) for s in stations],
+        "chunks": members,
+    }
+
+
+def sleepers() -> dict:
+    """T-224 A: the sleeper stations of a track, one rule for the IFC export and the client. A station is
+    `station_start + k * spacing_m` (a product, not an accumulated sum), a station inside a closed excluded
+    range has no sleeper, and a chunk `[lo, hi)` shows `lo <= s < hi` with the last chunk also `s = hi`. The
+    sleeper size and offsets are the same as `coypu_design.track`'s constants."""
+    from coypu_design.track import (
+        DEFAULT_SPACING_M,
+        RAIL_FOOT_DEPTH_M,
+        SLEEPER_DROP_M,
+        SLEEPER_HEIGHT_M,
+        SLEEPER_LENGTH_M,
+        SLEEPER_TOP_ABOVE_BALLAST_M,
+        SLEEPER_WIDTH_M,
+    )
+
+    boundary = 417 * 0.6
+    cases = [
+        _sleeper_case("plain", 0.0, 100.0, 0.6, (), [(0.0, 100.0, True)]),
+        _sleeper_case("off_grid", 0.25, 62.5, 0.6, (), [(0.25, 30.0, False), (30.0, 62.5, True)]),
+        _sleeper_case(
+            "excluded",
+            0.0,
+            120.0,
+            0.6,
+            ((10.2, 20.4), (60.0, 61.2)),
+            [(0.0, 60.0, False), (60.0, 120.0, True)],
+        ),
+        _sleeper_case(
+            "chunk_boundary",
+            0.0,
+            500.0,
+            0.6,
+            (),
+            [(0.0, boundary, False), (boundary, 500.0, True)],
+        ),
+    ]
+    return {
+        "source_note": "The sleeper stations of a track (T-224 A): station_start + k * spacing_m, closed "
+        "excluded ranges removed, chunks [lo, hi) with the last chunk closed at hi.",
+        "default_spacing_m": DEFAULT_SPACING_M,
+        "sleeper": {
+            "length_m": SLEEPER_LENGTH_M,
+            "width_m": SLEEPER_WIDTH_M,
+            "height_m": SLEEPER_HEIGHT_M,
+            "rail_foot_depth_m": RAIL_FOOT_DEPTH_M,
+            "top_above_ballast_m": SLEEPER_TOP_ABOVE_BALLAST_M,
+            "drop_m": SLEEPER_DROP_M,
+        },
+        "cases": cases,
+    }
+
+
 def main() -> None:
     GOLDEN.mkdir(parents=True, exist_ok=True)
     payloads = (
@@ -807,6 +879,7 @@ def main() -> None:
         ("bands.json", bands()),
         ("ifc_axes.json", ifc_axes()),
         ("bcf_camera.json", bcf_camera()),
+        ("sleepers.json", sleepers()),
     )
     for name, payload in payloads:
         (GOLDEN / name).write_text(json.dumps(payload, indent=2), encoding="utf-8", newline="\n")

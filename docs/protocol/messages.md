@@ -42,6 +42,8 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `section.area_points` | `area`, `count`, `code` | `the area '{area}' has {count} point(s): it needs at least three, and each point code must be one the section holds as often as the area names it (the code '{code}' is not)` |
 | `section.quantity_unit` | `name`, `dimension` | `the quantity '{name}' has the dimension {dimension}, which is not a length, area, volume, mass or count` |
 | `section.quantity_value` | `name`, `section`, `reason` | `the quantity '{name}' of '{section}' has no value: {reason}` |
+| `track.section_point_missing` | `held`, `code` | `the section holds {held} points of code '{code}'` |
+| `track.spacing_not_positive` | `spacing_m` | `spacing_m must be above 0, got {spacing_m}` |
 | `wbs.code_outside_parent` | `code`, `parent` | `the code '{code}' does not start with its parent's code '{parent}' and a dot` |
 | `wbs.duplicate_code` | `code` | `the code '{code}' is already a node of this template` |
 | `wbs.match_quantity` | — | `a WBS rule cannot match a quantity: the 'quantity' key belongs to price items` |
@@ -234,6 +236,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `ifc.no_body_context` | — | `the file has no Body subcontext for the terrain` |
 | `ifc.no_crs` | — | `the project has no coordinate reference system; an IFC file needs one for its georeferencing` |
 | `ifc.no_facility` | `ifc_class`, `design_id` | `no facility of class {ifc_class} holds the design {design_id}` |
+| `ifc.no_ground_host` | `product` | `the cut {product} has no existing ground to void` |
 | `ifc.no_map_conversion` | — | `the IFC model has no map conversion: it needs an insertion point and a rotation, and a CRS` |
 | `ifc.no_terrain` | — | `the project has no terrain, so the export writes none` |
 | `ifc.not_contained` | `name` | `{name} is neither contained in nor aggregated by the spatial structure` |
@@ -243,9 +246,13 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `ifc.path_suffix` | `path` | `the output file {path} must end in .ifc` |
 | `ifc.product_too_large` | `count`, `limit` | `{count} products of the IFC model have more than {limit} triangles each and were skipped` |
 | `ifc.property_type` | `set`, `property`, `actual`, `expected` | `{set}.{property} holds a {actual} where its template takes {expected}` |
+| `ifc.report_malformed` | — | `the IFC export's report is malformed` |
 | `ifc.reserved_prefix` | `set` | `the property set {set} uses a reserved prefix, Pset_ or Qto_` |
 | `ifc.schedule_order` | `name` | `{name}: the nesting order of the stage tasks and their finish-to-start sequence disagree` |
 | `ifc.schema` | `message` | `{message}` |
+| `ifc.snapshot_missing_object` | — | `the snapshot file refers to a missing object` |
+| `ifc.snapshot_not_a_snapshot` | — | `the snapshot file is not a snapshot` |
+| `ifc.snapshot_truncated` | — | `the snapshot file is truncated` |
 | `ifc.source_too_large` | `limit` | `the IFC model has more than {limit} triangles, the most a context source may hold` |
 | `ifc.table_schema` | `found`, `expected` | `the product table is for {found}, not {expected}` |
 | `ifc.task_dates` | `name` | `{name}: the task finishes before it starts` |

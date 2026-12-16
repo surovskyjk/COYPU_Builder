@@ -20,7 +20,7 @@ const _CORRIDOR_SCRIPT_PATH := "res://addons/coypu_viewport/scene/track/track_co
 const _TRUNCATION_PROOF_CHUNK_LENGTH_M := 200.0
 const _KRALUPY_CHUNKS := 73
 const _KRALUPY_VERTICES := 440448
-const _KRALUPY_SLEEPERS := 30333
+const _KRALUPY_SLEEPERS := 30309  # T-224 A: each station once on the track's grid (was 30333, the chunks restarting their grid)
 
 var _alignment_id := ""
 var _table: AlignmentTable

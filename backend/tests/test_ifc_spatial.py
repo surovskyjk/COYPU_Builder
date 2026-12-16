@@ -27,7 +27,19 @@ async def test_the_kralupy_skeleton_has_one_project_site_railway_and_road(tmp_pa
         p for p in file.by_type("IfcProduct") if p.is_a("IfcPositioningElement") or p.is_a("IfcLinearElement")
     ]
     assert file.by_type("IfcAlignment") and positioning
-    assert result["products"] - len(positioning) == 7  # four parts, the site, the railway and the road
+    # the track's rails, courses and earthworks are products too (T-224 A); sleepers are off in this export
+    track = [
+        p
+        for p in file.by_type("IfcProduct")
+        if p.is_a("IfcRail")
+        or p.is_a("IfcCourse")
+        or p.is_a("IfcEarthworksCut")
+        or p.is_a("IfcEarthworksFill")
+    ]
+    assert track
+    assert (
+        result["products"] - len(positioning) - len(track) == 7
+    )  # four parts, the site, the railway, the road
     assert len(file.by_type("IfcProject")) == 1
     assert len(file.by_type("IfcSite")) == 1
     railway = file.by_type("IfcRailway")

@@ -107,4 +107,6 @@ MESSAGES: Final[dict[str, str]] = {
     "quantities.compare_missing": (
         "no quantities are held for the variant '{variant}'; compute its quantities before comparing it"
     ),
+    "track.spacing_not_positive": "spacing_m must be above 0, got {spacing_m}",
+    "track.section_point_missing": "the section holds {held} points of code '{code}'",
 }

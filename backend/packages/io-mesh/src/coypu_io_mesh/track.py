@@ -16,7 +16,7 @@ chunk no range touches is swept exactly as without them.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, fields
 from functools import lru_cache
 
@@ -260,6 +260,38 @@ def _runs(
     )
 
 
+@dataclass(frozen=True, eq=False)
+class WorldSurface:
+    """One surface swept over a range of stations, in float64 project coordinates (E, N, H): the world stage
+    that the wire path (tile-local float32 in Godot axes) and the IFC export (model metres) both read
+    (T-224 A).
+    """
+
+    surface: str
+    vertices: np.ndarray  # (n, 3) float64, (E, N, H)
+    normals: np.ndarray  # (n, 3) float64, unit
+    uvs: np.ndarray  # (n, 2) float64: (offset, station - station_start)
+    indices: np.ndarray  # (m,) int32, triangles, clockwise when seen from outside (Godot's front face)
+
+
+def chunk_world(layout: TrackMeshLayout, chunk_index: int) -> tuple[WorldSurface, ...]:
+    """The world stage of chunk `chunk_index`: one `WorldSurface` per surface, swept through the chunk's
+    stations (`bake_track_chunks` makes the wire meshes of these, bit for bit as before).
+    """
+    chunk_frames = frames(layout.alignment, layout.chunk_stations(chunk_index), layout.pivot)
+    runs = layout.rail_runs(chunk_index)
+    surfaces: list[WorldSurface] = []
+    for surface, profile in layout.surfaces:
+        if surface in RAIL_SURFACES and runs is not None:
+            vertices, normals, uvs, triangles = _runs(profile, chunk_frames, runs)
+            indices = _clockwise(triangles)
+        else:
+            vertices, normals, uvs = sweep_profile(profile, chunk_frames)
+            indices = _clockwise_tube(len(chunk_frames), profile.points.shape[0])
+        surfaces.append(WorldSurface(surface, vertices, normals, uvs, indices))
+    return tuple(surfaces)
+
+
 def bake_track_chunks(layout: TrackMeshLayout, chunk_indices) -> tuple[MeshChunk, ...]:
     """The meshes of the chunks `chunk_indices` of `layout`, three per chunk (one per surface), in the order
     given. Only those chunks are swept. Raises `IndexError` naming any index the layout does not have."""
@@ -274,18 +306,9 @@ def bake_track_chunks(layout: TrackMeshLayout, chunk_indices) -> tuple[MeshChunk
     chunks: list[MeshChunk] = []
     for chunk_index in indices:
         s_lo, s_hi = layout.station_range(chunk_index)
-        chunk_frames = frames(layout.alignment, layout.chunk_stations(chunk_index), layout.pivot)
         tile_origin = layout.tile_origins[chunk_index].copy()
-        runs = layout.rail_runs(chunk_index)
-
-        for surface, profile in layout.surfaces:
-            if surface in RAIL_SURFACES and runs is not None:
-                vertices, normals, uvs, triangles = _runs(profile, chunk_frames, runs)
-                indices = _clockwise(triangles)
-            else:
-                vertices, normals, uvs = sweep_profile(profile, chunk_frames)
-                indices = _clockwise_tube(len(chunk_frames), profile.points.shape[0])
-            local = vertices - tile_origin
+        for world in chunk_world(layout, chunk_index):
+            local = world.vertices - tile_origin
             chunks.append(
                 MeshChunk(
                     chunk_index=chunk_index,
@@ -293,13 +316,53 @@ def bake_track_chunks(layout: TrackMeshLayout, chunk_indices) -> tuple[MeshChunk
                     station_end=s_hi,
                     tile_origin=tile_origin,
                     vertices=vector_to_godot(local, dtype=np.float32),
-                    normals=vector_to_godot(normals, dtype=np.float32),
-                    uvs=uvs.astype(np.float32),
-                    indices=indices,
-                    surface=surface,
+                    normals=vector_to_godot(world.normals, dtype=np.float32),
+                    uvs=world.uvs.astype(np.float32),
+                    indices=world.indices,
+                    surface=world.surface,
                 )
             )
     return tuple(chunks)
+
+
+def piece_stations(base_stations: np.ndarray, s_lo: float, s_hi: float) -> np.ndarray:
+    """The sample stations of a range `[s_lo, s_hi]`: the base stations strictly inside it, with both ends. It
+    is the chunk's own station list when the range is a chunk (`track_mesh_layout`), since the base
+    stations and the boundaries merge the same way.
+    """
+    inner = base_stations[
+        (base_stations > s_lo + _DUPLICATE_STATION_EPS_M) & (base_stations < s_hi - _DUPLICATE_STATION_EPS_M)
+    ]
+    return np.concatenate([[s_lo], inner, [s_hi]]).astype(np.float64)
+
+
+def rail_world(
+    alignment: Alignment,
+    s_lo: float,
+    s_hi: float,
+    *,
+    base_stations: np.ndarray,
+    gauge_mm: float | None = None,
+    pivot: RotationPivot | None = None,
+) -> tuple[WorldSurface, WorldSurface]:
+    """The two rails of the range `[s_lo, s_hi]` (a piece of a track with no excluded range inside it), in
+    float64 project coordinates, the left rail first. `base_stations` are `bake_stations` of the alignment
+    (1 m, the wire's spacing), so a range that is a chunk gives that chunk's rail vertices.
+    """
+    gauge_mm = gauge_mm if gauge_mm is not None else alignment.cant.gauge_mm
+    pivot = pivot or alignment.cant.pivot
+    stations = piece_stations(base_stations, s_lo, s_hi)
+    track_frames = frames(alignment, stations, pivot)
+    left_rail, right_rail = rail_profile(gauge_mm)
+    rails = []
+    for profile in (left_rail, right_rail):
+        vertices, normals, uvs = sweep_profile(profile, track_frames)
+        rails.append(
+            WorldSurface(
+                profile.name, vertices, normals, uvs, _clockwise_tube(len(track_frames), len(profile.points))
+            )
+        )
+    return rails[0], rails[1]
 
 
 def bake_track_mesh(
@@ -322,3 +385,86 @@ def bake_track_mesh(
         excluded=excluded,
     )
     return bake_track_chunks(layout, range(layout.chunk_count))
+
+
+PIECE_CHUNK_M = 250.0
+"""The length of a track piece's chunk (m, T-224 A contract 1)."""
+PIECE_MIN_M = 25.0
+"""A remainder under this (m) is not a piece of its own (T-224 A contract 1)."""
+
+
+@dataclass(frozen=True)
+class TrackPiece:
+    """A piece of a track, keyed `<region>.<span>.<chunk>`: the section region's index along the track (0 when
+    it has none), the gap-free span inside it, and the chunk from the span's start. `lo` and `hi` are its
+    stations.
+    """
+
+    region: int
+    span: int
+    chunk: int
+    lo: float
+    hi: float
+
+    @property
+    def key(self) -> str:
+        return f"{self.region}.{self.span}.{self.chunk}"
+
+
+def gap_free_spans(
+    s0: float, s1: float, blocked: Iterable[tuple[float, float]] = ()
+) -> tuple[tuple[float, float], ...]:
+    """The stretches of `[s0, s1]` that no blocked range covers (a junction's extent, or a structure's), in
+    order. A blocked range is closed, so a span ends where a blocked range starts.
+    """
+    spans: list[tuple[float, float]] = []
+    cursor = s0
+    for lo, hi in merge_ranges(blocked, s0, s1):
+        if lo > cursor:
+            spans.append((cursor, lo))
+        cursor = max(cursor, hi)
+    if cursor < s1:
+        spans.append((cursor, s1))
+    return tuple((a, b) for a, b in spans if b > a)
+
+
+def chunk_span(a: float, b: float) -> tuple[tuple[float, float], ...]:
+    """The pieces of a gap-free span `[a, b]`: chunks of `PIECE_CHUNK_M` from `a`. A remainder under
+    `PIECE_MIN_M` is not its own piece: the last two chunks are then cut into two equal parts, so that no
+    piece is longer than `PIECE_CHUNK_M` and none shorter than `PIECE_MIN_M` (a span shorter than
+    `PIECE_MIN_M` is one piece).
+    """
+    length = b - a
+    if length <= PIECE_CHUNK_M:
+        return ((a, b),)
+    count = int(np.ceil(length / PIECE_CHUNK_M))
+    edges = [a + k * PIECE_CHUNK_M for k in range(count)] + [b]
+    if b - edges[count - 1] < PIECE_MIN_M:
+        start = edges[count - 2]
+        middle = start + (b - start) / 2.0
+        edges = edges[: count - 2] + [start, middle, b]
+    return tuple((edges[k], edges[k + 1]) for k in range(len(edges) - 1))
+
+
+def track_pieces(
+    s0: float,
+    s1: float,
+    *,
+    regions: Sequence[tuple[float, float]] = (),
+    blocked: Iterable[tuple[float, float]] = (),
+) -> tuple[TrackPiece, ...]:
+    """The pieces of a track over `[s0, s1]`. `regions` are the section regions' ranges, in the order of their
+    index (none: one region, 0, over the whole track); `blocked` are the ranges a span ends at (the
+    junctions' extents, and for corridors also the structures' cleared ranges).
+    """
+    ranges = tuple(regions) if regions else ((s0, s1),)
+    pieces: list[TrackPiece] = []
+    for index, (lo, hi) in enumerate(ranges):
+        a0, a1 = max(lo, s0), min(hi, s1)
+        if a1 <= a0:
+            continue
+        spans = gap_free_spans(a0, a1, blocked)
+        for span_index, (sa, sb) in enumerate(spans):
+            for chunk_index, (ca, cb) in enumerate(chunk_span(sa, sb)):
+                pieces.append(TrackPiece(index, span_index, chunk_index, ca, cb))
+    return tuple(pieces)

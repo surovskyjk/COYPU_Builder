@@ -1283,6 +1283,47 @@ def _assemble(where: _Row, fr: _Frames, group: _Group, i: int, frame: np.ndarray
 _EMPTY = np.empty(0)
 
 
+def _daylight_path(section: CrossSection, mark: str) -> list[int]:
+    """The point indices of one side's daylight path, from its start point (index 0) to its daylight point."""
+    prefix = f"{DAYLIGHT_CODE}.{mark}."
+    found = [(int(key[len(prefix) :]), k) for k, key in enumerate(section.key) if key.startswith(prefix)]
+    return [k for _, k in sorted(found)]
+
+
+def earthwork_datum(section: CrossSection) -> tuple[np.ndarray, np.ndarray]:
+    """The earthworks' datum of `section` (the module docstring): the upper envelope of its formation links
+    between its daylight start points (`_envelope`, the engine's own), and each side's daylight path beyond
+    them. Returned as `(offset, height)` from the right daylight to the left one, so a vertical face (a
+    wall's) keeps its two points in order. Empty where the section has no daylight, as in a clear range.
+    """
+    left = _daylight_path(section, "L")
+    right = _daylight_path(section, "R")
+    if not left and not right:
+        return _EMPTY, _EMPTY
+    offset = np.asarray(section.offset, dtype=np.float64)
+    height = np.asarray(section.height, dtype=np.float64)
+    lo = float(offset[right[0]]) if right else -math.inf
+    hi = float(offset[left[0]]) if left else math.inf
+    ids = [j for j, code in enumerate(section.link_code) if code in DATUM_CODES]
+    inner_x = inner_h = _EMPTY
+    if ids:
+        links = np.asarray(section.links, dtype=np.int64).reshape(-1, 2)[ids]
+        ex, eh = _envelope(
+            offset[links[:, 0]][None, :],
+            height[links[:, 0]][None, :],
+            offset[links[:, 1]][None, :],
+            height[links[:, 1]][None, :],
+        )
+        keep = np.isfinite(ex[0]) & (ex[0] > lo) & (ex[0] < hi)
+        inner_x, inner_h = ex[0][keep], eh[0][keep]
+    points = [(offset[k], height[k]) for k in reversed(right)]
+    points += list(zip(inner_x.tolist(), inner_h.tolist(), strict=True))
+    points += [(offset[k], height[k]) for k in left]
+    return np.array([x for x, _ in points], dtype=np.float64), np.array(
+        [h for _, h in points], dtype=np.float64
+    )
+
+
 def section_at(design: CorridorDesign, station: float, region: int | None = None) -> CrossSection:
     """The cross-section at `station` (contract 3). Where one region ends and the next starts, the next one's,
     unless `region` names one. Raises `SectionError` where no region is assigned."""

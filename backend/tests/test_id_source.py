@@ -184,6 +184,10 @@ UUID4_SITES = {
         "temporary, trash and read folders of the store: never part of a document",
     ),
     "packages/document/src/coypu_document/working_copy.py": (1, "a temporary file name of the working copy"),
+    "packages/server/src/coypu_server/ifc_views.py": (
+        1,
+        "the IFC export's temporary file, renamed into place",
+    ),
 }
 
 

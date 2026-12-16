@@ -79,4 +79,9 @@ MESSAGES: Final[dict[str, str]] = {
     ),
     "ifc.ifc2x3_best_effort": "the IFC model is IFC 2X3, which is read on a best-effort basis",
     "ifc.child_reply": "the IFC reader's answer for {name} is malformed",
+    "ifc.no_ground_host": "the cut {product} has no existing ground to void",
+    "ifc.report_malformed": "the IFC export's report is malformed",
+    "ifc.snapshot_not_a_snapshot": "the snapshot file is not a snapshot",
+    "ifc.snapshot_truncated": "the snapshot file is truncated",
+    "ifc.snapshot_missing_object": "the snapshot file refers to a missing object",
 }

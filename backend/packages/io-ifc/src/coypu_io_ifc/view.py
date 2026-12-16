@@ -7,7 +7,7 @@ implements `IfcExportView` over the session's document, on a worker thread at th
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -25,6 +25,68 @@ class BreakInfo:
     station: float
     back: float
     ahead: float
+
+
+@dataclass(frozen=True, eq=False)
+class WorldMesh:
+    """A triangle mesh in absolute project coordinates: `vertices` (n, 3) float64 E, N, H, `triangles` (m, 3)
+    int32 indices into them. The server builds it from the backend's own meshes (ADR 0024 §6); io-ifc never
+    meshes.
+    """
+
+    vertices: np.ndarray
+    triangles: np.ndarray
+
+
+@dataclass(frozen=True, eq=False)
+class BoxPose:
+    """A box placed in the world: its centre `origin` (E, N, H), its unit axes `along` (its width), `across`
+    (its length) and `up` (its height), and its size in metres.
+    """
+
+    origin: np.ndarray
+    along: np.ndarray
+    across: np.ndarray
+    up: np.ndarray
+    width_m: float
+    length_m: float
+    height_m: float
+
+
+@dataclass(frozen=True, eq=False)
+class TrackPiece:
+    """A piece of a track (T-224 A contract 1): its key `<region>.<span>.<chunk>`, its station range, the
+    start point on the alignment (E, N, H) its local placement sits at, and its bodies. `rails` holds
+    `rail_left` and `rail_right`, `courses` each area code, `earthworks` `cut` and `fill`; `sleepers` are
+    the boxes of its sleepers.
+    """
+
+    key: str
+    station_from: float
+    station_to: float
+    start: np.ndarray
+    rails: tuple[tuple[str, WorldMesh], ...] = ()
+    sleepers: tuple[BoxPose, ...] = ()
+    courses: tuple[tuple[str, WorldMesh], ...] = ()
+    earthworks: tuple[tuple[str, WorldMesh], ...] = ()
+
+
+@dataclass(frozen=True, eq=False)
+class JunctionRail:
+    """A rail line of a junction: its role (`stock`, `switch_blade`, ...), its track or leg, and its body."""
+
+    role: str
+    track: str
+    mesh: WorldMesh
+
+
+@dataclass(frozen=True, eq=False)
+class JunctionPart:
+    """A junction's components in absolute project coordinates: one body per rail line, and each bearer as a
+    box."""
+
+    rails: tuple[JunctionRail, ...]
+    bearers: tuple[BoxPose, ...]
 
 
 @dataclass(frozen=True)
@@ -85,7 +147,12 @@ class EntityInfo:
 
     A track design also carries its evaluated `alignment` (the kernel's, in absolute project coordinates; None
     when the design cannot be built), its `breaks`, its `reference_track` (the id of the design it is derived
-    from, or None) and `generated`, which is True for a junction's generated leg."""
+    from, or None) and `generated`, which is True for a junction's generated leg.
+
+    `track_pieces` (a track design's rails and sleepers, cut at its junctions) and `corridor_pieces` (its
+    courses and earthworks, also cut at its structures) and `junction_part` (a junction) are called once, on
+    the export's worker thread, and give the element geometry (T-224 A); None means the entity has none.
+    """
 
     id: str
     kind: str
@@ -107,6 +174,9 @@ class EntityInfo:
     breaks: tuple[BreakInfo, ...] = ()
     generated: bool = False
     stage_id: str | None = None
+    track_pieces: Callable[[], Iterable[TrackPiece]] | None = None
+    corridor_pieces: Callable[[], Iterable[TrackPiece]] | None = None
+    junction_part: Callable[[], JunctionPart] | None = None
 
 
 class IfcExportView(Protocol):

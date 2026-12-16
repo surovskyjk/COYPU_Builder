@@ -89,6 +89,12 @@ def _clockwise(indices: np.ndarray) -> np.ndarray:
     return indices.reshape(-1, 3)[:, [0, 2, 1]].reshape(-1)
 
 
+def _check_sides(sides: Sequence[int], components: JunctionComponents) -> None:
+    """One head side for each rail line of `components`."""
+    if len(sides) != len(components.rails):
+        raise ValueError("give one side per rail line")
+
+
 def _rail(
     alignment: Alignment, pivot: RotationPivot, points: np.ndarray, side: int, profile: Profile
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
@@ -189,8 +195,7 @@ def junction_mesh(
     """The rails and bearers of `components` on `alignment` (the main track), one mesh. `sides` gives each
     rail line's head side (+1 towards the main track's left, -1 towards its right)."""
     pivot = pivot or alignment.cant.pivot
-    if len(sides) != len(components.rails):
-        raise ValueError("give one side per rail line")
+    _check_sides(sides, components)
     profile = rail_head_profile(head_width_m, rail_height_m)
     parts: list[tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, int]] = []
     for rail, side in zip(components.rails, sides, strict=True):
@@ -213,4 +218,90 @@ def junction_mesh(
         uvs=np.concatenate(uvs),
         indices=_clockwise(np.concatenate(indices).astype(np.int32)),
         material=np.concatenate(material),
+    )
+
+
+@dataclass(frozen=True, eq=False)
+class RailBody:
+    """One rail line of a junction: its role and track, and its body in float64 project coordinates
+    (E, N, H)."""
+
+    role: str
+    track: str
+    vertices: np.ndarray  # (n, 3) float64
+    triangles: np.ndarray  # (m, 3) int32, clockwise from outside
+
+
+@dataclass(frozen=True, eq=False)
+class BearerPose:
+    """One bearer of a junction as a box: its centre (E, N, H), its unit axes along the main track (`along`,
+    the bearer's width), across it (`across`, its length) and up, and its size in metres.
+    """
+
+    origin: np.ndarray  # (3,) float64
+    along: np.ndarray  # (3,) float64, unit
+    across: np.ndarray  # (3,) float64, unit
+    up: np.ndarray  # (3,) float64, unit
+    width_m: float
+    length_m: float
+    depth_m: float
+
+
+def rail_bodies(
+    alignment: Alignment,
+    components: JunctionComponents,
+    sides: Sequence[int],
+    *,
+    head_width_m: float,
+    pivot: RotationPivot | None = None,
+    rail_height_m: float = DEFAULT_RAIL_HEIGHT_M,
+) -> tuple[RailBody, ...]:
+    """Each rail line of `components` as its own body, in the order of `components.rails`, with the same rings
+    as `junction_mesh` gives them (the shared `_rail`).
+    """
+    pivot = pivot or alignment.cant.pivot
+    _check_sides(sides, components)
+    profile = rail_head_profile(head_width_m, rail_height_m)
+    bodies = []
+    for rail, side in zip(components.rails, sides, strict=True):
+        if len(rail.points) < 2:
+            continue
+        vertices, _normals, _uvs, triangles = _rail(alignment, pivot, rail.points, int(side), profile)
+        bodies.append(RailBody(rail.role, rail.track, vertices, _clockwise(triangles.astype(np.int32))))
+    return tuple(bodies)
+
+
+def bearer_poses(
+    alignment: Alignment,
+    bearers: Sequence,
+    pivot: RotationPivot | None = None,
+    rail_height_m: float = DEFAULT_RAIL_HEIGHT_M,
+) -> tuple[BearerPose, ...]:
+    """Each bearer's box as a pose: the centre and axes `_bearers` builds its faces from, so a box placed by
+    its pose is the box `junction_mesh` draws.
+    """
+    pivot = pivot or alignment.cant.pivot
+    if not bearers:
+        return ()
+    s = np.array([b.s for b in bearers], dtype=np.float64)
+    fr = frames(alignment, s, pivot)
+    angle = np.array([b.angle_rad for b in bearers], dtype=np.float64)
+    along = np.cos(angle)[:, None] * fr.tangent + np.sin(angle)[:, None] * fr.left
+    across = -np.sin(angle)[:, None] * fr.tangent + np.cos(angle)[:, None] * fr.left
+    centre = (
+        fr.origin
+        + np.array([b.y_centre for b in bearers])[:, None] * fr.left
+        - (rail_height_m + BEARER_DEPTH_M / 2.0) * fr.up
+    )
+    return tuple(
+        BearerPose(
+            origin=centre[i].copy(),
+            along=along[i].copy(),
+            across=across[i].copy(),
+            up=fr.up[i].copy(),
+            width_m=float(bearers[i].width),
+            length_m=float(bearers[i].length),
+            depth_m=BEARER_DEPTH_M,
+        )
+        for i in range(len(bearers))
     )

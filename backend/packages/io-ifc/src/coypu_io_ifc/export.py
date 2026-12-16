@@ -13,6 +13,7 @@ the export does not write yet is counted as deferred (`ifc.deferred`). Neither i
 
 from __future__ import annotations
 
+import json
 import os
 import tempfile
 import uuid
@@ -22,17 +23,30 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
 
-from coypu_io_ifc import alignment_export, mapping, schedule, schema_table, spatial
+import numpy as np
+
+from coypu_io_ifc import (
+    alignment_export,
+    elements_junction,
+    elements_track,
+    mapping,
+    payload,
+    schedule,
+    schema_table,
+    spatial,
+)
 from coypu_io_ifc import terrain as terrain_module
 from coypu_io_ifc.errors import MESSAGES, refuse
 from coypu_io_ifc.guid import global_id
 from coypu_io_ifc.psets import PropertyWriter
 from coypu_io_ifc.view import EntityInfo, IfcExportView
 from coypu_kernel.cancel import Cancelled, CancelToken
+from coypu_kernel.messages import MessageError
 
 DEFAULT_APPLICATION: Final = "COYPU Builder"
 SLEEPER_OPTIONS: Final = ("instances", "none")
 DESIGN_KIND: Final = "alignment_design"
+JUNCTION_KIND: Final = "junction"
 
 
 @dataclass(frozen=True)
@@ -126,10 +140,16 @@ def _design_role(entity: EntityInfo) -> str:
 
 
 def export(
-    view: IfcExportView, path: Path, options: ExportOptions | None = None, token: CancelToken | None = None
+    view: IfcExportView,
+    path: Path,
+    options: ExportOptions | None = None,
+    token: CancelToken | None = None,
+    temporary: Path | None = None,
 ) -> ExportSummary:
     """Writes the variant `view` reads to `path` (absolute, `.ifc`). Returns what it wrote; raises a keyed
-    `MessageError` when the export is refused, and `Cancelled` when the token is cancelled first."""
+    `MessageError` when the export is refused, and `Cancelled` when the token is cancelled first. The file is
+    written to `temporary` (beside `path`; the caller names it and can remove it after a cancel) and renamed
+    to `path` on success. Without one, a temporary name is made beside `path`."""
     options = options or ExportOptions()
     token = token or CancelToken()
     ifcopenshell = _ifcopenshell()
@@ -144,11 +164,16 @@ def export(
     stamp = _time_text(options)
     file = spatial.new_file(ifcopenshell, options.application, stamp, path.name)
     modes = {entity.mode for entity in entities if entity.kind == DESIGN_KIND and entity.mode}
+    if any(entity.kind == JUNCTION_KIND for entity in entities):
+        modes.add("heavy_rail")
     skeleton = spatial.build(file, project, modes)
     writer = PropertyWriter(file, skeleton.project_id)
     tally = _Tally()
     designs = [entity for entity in entities if entity.kind == DESIGN_KIND]
     origin = project.base_point or (0.0, 0.0, 0.0)
+    base = np.array(origin, dtype=np.float64)
+    sleepers = options.sleepers == "instances"
+    ground = elements_track.Ground(skeleton)
     for entity in sorted(designs, key=lambda e: (_design_role(e), _part_gid(skeleton, e))):
         token.check()
         resolved = mapping.effective_class(
@@ -162,12 +187,25 @@ def export(
         part = _write_part(skeleton, writer, design, ifc_class, predefined, variant.name, revision)
         if design.alignment is not None:
             alignment_export.write_alignment(skeleton, design, design.alignment, part, origin)
+        if design.track_pieces is not None:
+            elements_track.write_track(
+                skeleton, design, part, design.track_pieces(), base, sleepers, writer, ground
+            )
+        if design.corridor_pieces is not None:
+            elements_track.write_track(
+                skeleton, design, part, design.corridor_pieces(), base, sleepers, writer, ground
+            )
     for entity in entities:
         if entity.kind == DESIGN_KIND:
             continue
         resolved = mapping.effective_class(entity.kind, entity.role, entity.item_ifc, entity.override)
         if resolved is None:
             tally.unmapped[entity.kind] += 1
+        elif entity.kind == JUNCTION_KIND and entity.junction_part is not None:
+            written, _object = mapping.written_type(resolved[0], resolved[1])
+            elements_junction.write_junction(
+                skeleton, entity, entity.junction_part(), resolved[0], written, base, writer
+            )
         else:
             tally.deferred[entity.kind] += 1
     stages = tuple(sorted(view.stages(), key=lambda stage: (stage.order, stage.id)))
@@ -184,7 +222,7 @@ def export(
             terrain_module.write(skeleton, tiles, origin)
     summary_warnings = (*_warnings(tally), *extra)
     products = len(file.by_type("IfcProduct"))
-    written = _write(file, path, token)
+    written = _write(file, path, token, temporary)
     return ExportSummary(
         path=str(path),
         bytes=written,
@@ -233,25 +271,27 @@ def _warnings(tally: _Tally) -> tuple[Keyed, ...]:
     return tuple(found)
 
 
-def _write(file: Any, path: Path, token: CancelToken) -> int:
-    try:
-        handle, temporary = tempfile.mkstemp(dir=path.parent, prefix=path.stem + "-", suffix=".ifc.tmp")
-    except OSError as exc:
-        raise refuse("ifc.cannot_write", path=str(path), reason=str(exc)) from None
-    os.close(handle)
+def _write(file: Any, path: Path, token: CancelToken, temporary: Path | None = None) -> int:
+    if temporary is None:
+        try:
+            handle, name = tempfile.mkstemp(dir=path.parent, prefix=path.stem + "-", suffix=".ifc.tmp")
+        except OSError as exc:
+            raise refuse("ifc.cannot_write", path=str(path), reason=str(exc)) from None
+        os.close(handle)
+        temporary = Path(name)
     try:
         token.check()
-        file.write(temporary)
+        file.write(str(temporary))
         token.check()
         os.replace(temporary, path)
     except Cancelled:
-        _discard(temporary)
+        _discard(str(temporary))
         raise
     except OSError as exc:
-        _discard(temporary)
+        _discard(str(temporary))
         raise refuse("ifc.cannot_write", path=str(path), reason=str(exc)) from None
     except BaseException:
-        _discard(temporary)
+        _discard(str(temporary))
         raise
     return path.stat().st_size
 
@@ -261,3 +301,71 @@ def _discard(temporary: str) -> None:
         os.remove(temporary)
     except OSError:
         pass
+
+
+EXPORT_JOB_TARGET: Final = "coypu_io_ifc.export:export_job"
+"""The module-level target the server gives `coypu_io_gis.jobs.run_job` for an export (ADR 0003 addendum)."""
+
+
+def _plain(value: Any) -> Any:
+    return value if value is None or isinstance(value, str | int | float | bool) else str(value)
+
+
+def export_job(snapshot: str, path: str, temporary: str, options: ExportOptions) -> str:
+    """The export as a child-process job (T-224 A round 3). It writes `temporary` beside `path` and renames it
+    on success; the caller removes `temporary` after a cancel. Returns a JSON report: the summary, or the
+    keyed refusal, which the parent re-raises (a `MessageError` is a `ValueError`, and a child's `ValueError`
+    would lose its key)."""
+    view = payload.read(Path(snapshot))
+    try:
+        summary = export(view, Path(path), options, CancelToken(), Path(temporary))
+    except MessageError as exc:
+        refusal = {"key": exc.key, "args": {k: _plain(v) for k, v in exc.message_args.items()}}
+        return json.dumps({"refused": {**refusal, "message": exc.message}}, allow_nan=False)
+    report = {
+        "path": summary.path,
+        "bytes": summary.bytes,
+        "products": summary.products,
+        "unmapped": [[k.kind, k.count] for k in summary.unmapped],
+        "deferred": [[k.kind, k.count] for k in summary.deferred],
+        "warnings": [
+            {"key": w.key, "args": {k: _plain(v) for k, v in w.args.items()}, "message": w.message}
+            for w in summary.warnings
+        ],
+        "cursor_revision": summary.cursor_revision,
+    }
+    return json.dumps({"summary": report}, allow_nan=False)
+
+
+def decode_report(text: object) -> ExportSummary:
+    """The summary of an `export_job` report. The parent checks every field it reads, and re-raises a refusal
+    as the keyed `MessageError` it was."""
+    try:
+        data = json.loads(text) if isinstance(text, str) else None
+    except ValueError:
+        data = None
+    if not isinstance(data, dict):
+        raise refuse("ifc.report_malformed")
+    if "refused" in data:
+        refused = data["refused"]
+        if not (isinstance(refused, dict) and isinstance(refused.get("key"), str)):
+            raise refuse("ifc.report_malformed")
+        raise MessageError(refused["key"], dict(refused.get("args", {})), str(refused.get("message", "")))
+    report = data.get("summary")
+    if not isinstance(report, dict):
+        raise refuse("ifc.report_malformed")
+    try:
+        pairs = [KindCount(str(k), int(c)) for k, c in report["unmapped"]]
+        deferred = [KindCount(str(k), int(c)) for k, c in report["deferred"]]
+        warnings = tuple(Keyed(str(w["key"]), dict(w["args"]), str(w["message"])) for w in report["warnings"])
+        return ExportSummary(
+            path=str(report["path"]),
+            bytes=int(report["bytes"]),
+            products=int(report["products"]),
+            unmapped=tuple(pairs),
+            deferred=tuple(deferred),
+            warnings=warnings,
+            cursor_revision=int(report["cursor_revision"]),
+        )
+    except (KeyError, TypeError, ValueError):
+        raise refuse("ifc.report_malformed") from None

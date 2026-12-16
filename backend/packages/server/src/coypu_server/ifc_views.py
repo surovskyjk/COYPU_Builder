@@ -8,14 +8,19 @@ refusal of io-ifc arrives as its keyed `MessageError`, and goes to the client wi
 
 from __future__ import annotations
 
+import shutil
+import tempfile
+import uuid
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 import msgspec
 
+from coypu_design.sections.evaluate import CrossSection
+from coypu_io_ifc import payload as ifc_payload
 from coypu_io_ifc import schema_table
 from coypu_io_ifc.errors import refuse
-from coypu_io_ifc.export import ExportOptions, export
+from coypu_io_ifc.export import EXPORT_JOB_TARGET, ExportOptions, decode_report
 from coypu_io_ifc.guid import global_id
 from coypu_io_ifc.mapping import effective_class
 from coypu_io_ifc.validate import validate
@@ -28,6 +33,13 @@ from coypu_server.errors import ProtocolError
 from coypu_server.ifc_view import canonical_id, entity_of, snapshot_of
 from coypu_server.session import Session, current_job
 
+
+def _is_section(obj: object) -> bool:
+    return isinstance(obj, CrossSection)
+
+
+EXPORT_DEADLINE_S: Final = 300.0
+"""The most an export child may run (ADR 0024 §12 budgets the export at 60 s; the deadline is a backstop)."""
 REFUSAL_CODES = {"ifc.unavailable": ErrorCode.INTERNAL, "ifc.no_crs": ErrorCode.CRS_REQUIRED}
 """The keys whose refusal has its own error code; every other keyed refusal is BAD_PARAMS."""
 
@@ -77,11 +89,32 @@ async def handle_ifc_export(session: Session, params: dict[str, Any] | None) -> 
         stack = (await handlers._ensure_terrain(session, project)).stack
         if stack is not None and not stack.surfaces:
             stack = None
-    view = snapshot_of(project, req.variant, stack)
     token = _token()
 
     def work() -> Any:
-        return export(view, out_path, options, token)
+        # the junction solves run here, on the job's thread, not on the event loop (ADR 0013 §8); the model is
+        # built and written in a child process (ADR 0003 addendum), which a cancel terminates
+        from coypu_io_gis import jobs as parse_jobs  # deferred: numpy costs time at start-up (ADR 0012)
+
+        view = snapshot_of(project, req.variant, stack)
+        directory = Path(tempfile.mkdtemp(prefix="coypu-ifc-"))  # private to this export, removed below
+        temporary = out_path.with_name(f"{out_path.stem}-{uuid.uuid4().hex}.ifc.tmp")
+        try:
+            snapshot_file = directory / "snapshot.bin"
+            ifc_payload.write(view, snapshot_file, _is_section, token)
+            report = parse_jobs.run_job(
+                EXPORT_JOB_TARGET,
+                (str(snapshot_file), str(out_path), str(temporary), options),
+                EXPORT_DEADLINE_S,
+                "the IFC export",
+                token,
+            )
+        except BaseException:
+            temporary.unlink(missing_ok=True)
+            raise
+        finally:
+            shutil.rmtree(directory, ignore_errors=True)
+        return decode_report(report)
 
     try:
         summary = await handlers._offload(session, work)

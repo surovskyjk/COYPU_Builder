@@ -44,8 +44,8 @@ PROCESS_PARSE_BYTES = 8 * 1024 * 1024
 MAX_RESULT_BYTES = 1 << 30
 MAX_HEADER_BYTES = 16 * 1024 * 1024
 # coypu_io_coypu: the shared engines' job (`engine_job:compute_packed`, T-170 B2), which a cancel must kill;
-# coypu_io_model: the model import's job (T-192)
-JOB_PACKAGES = frozenset({"coypu_io_gis", "coypu_io_coypu", "coypu_io_model"})
+# coypu_io_model: the model import's job (T-192); coypu_io_ifc: the IFC export's job (T-224 A, ADR 0003)
+JOB_PACKAGES = frozenset({"coypu_io_gis", "coypu_io_coypu", "coypu_io_model", "coypu_io_ifc"})
 _POLL_S = 0.05  # how often a parent waiting for its child looks at the token (T-163: a cancel within 1 s)
 _EXIT_GRACE_S = 5.0
 _PARENT_GONE_EXIT = 3
