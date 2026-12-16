@@ -2868,6 +2868,44 @@ The grouping of the newest quantity result of `variant` (null: the active varian
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`
 
+### `gltf.export`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: `file_write`
+
+Write one binary glTF (GLB) of a variant's scene: the terrain at the finest level inside the extent (with `terrain`), the track meshes, the junction meshes and the placed objects, one node per entity with its id, IFC GlobalId, kind, status, stage, WBS code and lineage in its extras, shared meshes for repeated items, and optional cameras and a sun. Axes are the client's (x = E - E0, y = H - H0, z = -(N - N0), metres); the asset holds the CRS, the base point, the revision and the exporter. `path` must be absolute, outside the repository, end in .glb, and an existing file is replaced only when `overwrite` is true. The file is written beside its target and renamed on success. It writes nothing to the document. A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `path` | `str` | required |
+| `variant` | `str | None` | `None` |
+| `extent` | `GltfExtentDTO | None` | `None` |
+| `layers` | `tuple[str, ...] | None` | `None` |
+| `terrain` | `bool` | `False` |
+| `cameras` | `tuple[GltfCameraDTO, ...]` | `()` |
+| `sun` | `GltfSunDTO | None` | `None` |
+| `overwrite` | `bool` | `False` |
+| `job_id` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `path` | `str` | required |
+| `bytes` | `int` | required |
+| `nodes` | `int` | required |
+| `meshes` | `int` | required |
+| `primitives` | `int` | required |
+| `triangles` | `int` | required |
+| `materials` | `int` | required |
+| `cameras` | `int` | required |
+| `lights` | `int` | required |
+| `layers` | `tuple[str, ...]` | required |
+| `skipped` | `tuple[GltfCountDTO, ...]` | `()` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`, `E_INTERNAL`, `E_READ_ONLY`, `E_CANCELLED`, `E_DEADLINE`
+
 ### `entity.set_status`
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none

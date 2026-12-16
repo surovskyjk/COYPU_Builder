@@ -27,6 +27,19 @@ MESSAGES: Final[dict[str, str]] = {
     "envelope.cannot_write": "cannot write {path}: {reason}",
     "output.path_not_absolute": "path must be absolute, got '{path}'",
     "output.path_in_repository": "path must be outside the repository ({root}): '{path}'",
+    # T-228: the glTF scene export (ADR 0028 §6)
+    "gltf.path_suffix": "the output file {path} must end in .glb",
+    "gltf.overwrite_refused": "{path} exists; set overwrite to replace it",
+    "gltf.cannot_write": "cannot write {path}: {reason}",
+    "gltf.unknown_variant": "no variant has the id {id}",
+    "gltf.bad_extent": "give the extent as one box or one polygon, with a box of min below max",
+    "gltf.polygon_needs_gis": "a polygon extent needs the backend's gis extra: run uv sync --extra gis",
+    "gltf.no_extent": "the variant has no alignment to take an extent from; give an extent",
+    "gltf.unsupported_layer": (
+        "{layer} is not a layer the glTF export writes; use terrain, tracks, junctions or objects"
+    ),
+    "gltf.bad_sun": "the sun needs a direction that is not zero and an illuminance that is not negative",
+    "gltf.no_materials": "the material table shared/materials.json is not in this checkout",
     "junction.mode_mismatch": (
         "the design '{design}' is in mode '{design_mode}', but the junction family '{family}' takes designs "
         "in mode '{family_mode}'"

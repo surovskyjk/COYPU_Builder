@@ -85,6 +85,8 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     # T-211 B: the quantity records, their grouping and the job that computes them (ADR 0027 §1)
     "quantities.compute": FeatureHandler("coypu_server.quantity_jobs", "handle_quantities_compute"),
     "quantities.get": FeatureHandler("coypu_server.quantity_jobs", "handle_quantities_get"),
+    # T-228: the glTF scene export (ADR 0028 §6)
+    "gltf.export": FeatureHandler("coypu_server.gltf_views", "handle_gltf_export"),
 }
 
 

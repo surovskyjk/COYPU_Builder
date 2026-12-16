@@ -1,0 +1,318 @@
+{
+  "schema": "coypu/materials/1",
+  "note": "The glTF scene export's material table (ADR 0025 section 6, ADR 0028 section 6). Each value is copied from the client's material definition named in its entry's source; backend/tests/test_gltf_scene_export.py fails when the two drift apart. Edit the client first, then this file.",
+  "materials": [
+    {
+      "name": "TrackMaterial_Rail_Placeholder",
+      "source": "client/addons/coypu_viewport/scene/track/track_materials.gd (rail_material)",
+      "base_colour": [
+        0.3,
+        0.31,
+        0.33,
+        1.0
+      ],
+      "metallic": 0.7,
+      "roughness": 0.3
+    },
+    {
+      "name": "TrackMaterial_Sleeper_Placeholder",
+      "source": "client/addons/coypu_viewport/scene/track/track_materials.gd (sleeper_material)",
+      "base_colour": [
+        0.24,
+        0.16,
+        0.09,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.9
+    },
+    {
+      "name": "TrackMaterial_Ballast_Placeholder",
+      "source": "client/addons/coypu_viewport/scene/track/track_materials.gd (ballast_material)",
+      "base_colour": [
+        0.45,
+        0.43,
+        0.39,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 1.0
+    },
+    {
+      "name": "TerrainMaterial_Neutral",
+      "source": "client/addons/coypu_viewport/scene/terrain/terrain_material.gd (NEUTRAL_COLOUR, ROUGHNESS)",
+      "base_colour": [
+        0.46,
+        0.52,
+        0.44,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 1.0
+    },
+    {
+      "name": "ObjectMaterial_steel",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"steel\"], roughness)",
+      "base_colour": [
+        0.55,
+        0.58,
+        0.62,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.85
+    },
+    {
+      "name": "ObjectMaterial_concrete",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"concrete\"], roughness)",
+      "base_colour": [
+        0.72,
+        0.71,
+        0.68,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.85
+    },
+    {
+      "name": "ObjectMaterial_wood",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"wood\"], roughness)",
+      "base_colour": [
+        0.52,
+        0.37,
+        0.22,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.85
+    },
+    {
+      "name": "ObjectMaterial_bark",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"bark\"], roughness)",
+      "base_colour": [
+        0.4,
+        0.28,
+        0.18,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.85
+    },
+    {
+      "name": "ObjectMaterial_foliage",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"foliage\"], roughness)",
+      "base_colour": [
+        0.27,
+        0.48,
+        0.22,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.85
+    },
+    {
+      "name": "ObjectMaterial_insulator",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"insulator\"], roughness)",
+      "base_colour": [
+        0.42,
+        0.24,
+        0.16,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.85
+    },
+    {
+      "name": "ObjectMaterial_mesh",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"mesh\"], roughness)",
+      "base_colour": [
+        0.6,
+        0.64,
+        0.6,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.85
+    },
+    {
+      "name": "ObjectMaterial_signal_head",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"signal_head\"], roughness)",
+      "base_colour": [
+        0.12,
+        0.12,
+        0.13,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.85
+    },
+    {
+      "name": "ObjectMaterial_Default",
+      "source": "client/addons/coypu_library/object_meshes.gd (DEFAULT_COLOUR, roughness)",
+      "base_colour": [
+        0.62,
+        0.63,
+        0.66,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.85
+    },
+    {
+      "name": "CorridorMaterial_top_Current",
+      "source": "client/addons/coypu_viewport/scene/corridor/corridor_surfaces.gd (_COLOURS[\"top\"], roughness 1.0)",
+      "base_colour": [
+        0.5,
+        0.56,
+        0.42,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 1.0
+    },
+    {
+      "name": "CorridorMaterial_slope_Current",
+      "source": "client/addons/coypu_viewport/scene/corridor/corridor_surfaces.gd (_COLOURS[\"slope\"], roughness 1.0)",
+      "base_colour": [
+        0.58,
+        0.48,
+        0.32,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 1.0
+    },
+    {
+      "name": "CorridorMaterial_formation_Current",
+      "source": "client/addons/coypu_viewport/scene/corridor/corridor_surfaces.gd (_COLOURS[\"formation\"], roughness 1.0)",
+      "base_colour": [
+        0.78,
+        0.66,
+        0.42,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 1.0
+    },
+    {
+      "name": "CorridorMaterial_ditch_Current",
+      "source": "client/addons/coypu_viewport/scene/corridor/corridor_surfaces.gd (_COLOURS[\"ditch\"], roughness 1.0)",
+      "base_colour": [
+        0.35,
+        0.45,
+        0.55,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 1.0
+    },
+    {
+      "name": "CorridorMaterial_berm_Current",
+      "source": "client/addons/coypu_viewport/scene/corridor/corridor_surfaces.gd (_COLOURS[\"berm\"], roughness 1.0)",
+      "base_colour": [
+        0.62,
+        0.58,
+        0.4,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 1.0
+    },
+    {
+      "name": "CorridorMaterial_ballast_Current",
+      "source": "client/addons/coypu_viewport/scene/corridor/corridor_surfaces.gd (_COLOURS[\"ballast\"], roughness 1.0)",
+      "base_colour": [
+        0.45,
+        0.43,
+        0.39,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 1.0
+    },
+    {
+      "name": "CorridorMaterial_Default_Current",
+      "source": "client/addons/coypu_viewport/scene/corridor/corridor_surfaces.gd (_DEFAULT_COLOUR, roughness 1.0): a code with no colour",
+      "base_colour": [
+        0.55,
+        0.55,
+        0.55,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 1.0
+    },
+    {
+      "name": "building_wall",
+      "source": "client/addons/coypu_viewport/scene/context/context_materials.gd (WALL_COLOUR, ROUGHNESS)",
+      "base_colour": [
+        0.8,
+        0.77,
+        0.71,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.9
+    },
+    {
+      "name": "building_roof",
+      "source": "client/addons/coypu_viewport/scene/context/context_materials.gd (ROOF_COLOUR, ROUGHNESS)",
+      "base_colour": [
+        0.52,
+        0.5,
+        0.47,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.9
+    },
+    {
+      "name": "canopy",
+      "source": "client/addons/coypu_viewport/scene/context/context_materials.gd (CANOPY_COLOUR, ROUGHNESS)",
+      "base_colour": [
+        0.16,
+        0.34,
+        0.15,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.9
+    },
+    {
+      "name": "canopy_edge",
+      "source": "client/addons/coypu_viewport/scene/context/context_materials.gd (CANOPY_EDGE_COLOUR, ROUGHNESS)",
+      "base_colour": [
+        0.12,
+        0.27,
+        0.12,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.9
+    },
+    {
+      "name": "water",
+      "source": "client/addons/coypu_viewport/scene/context/water_material.gd (WATER_COLOUR, shader ROUGHNESS 0.2): the base colour only; the shader's look (waves, Fresnel) is T-234's",
+      "base_colour": [
+        0.2,
+        0.42,
+        0.55,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.2
+    },
+    {
+      "name": "watercourse",
+      "source": "client/addons/coypu_viewport/scene/context/water_material.gd (WATERCOURSE_COLOUR, shader ROUGHNESS 0.2): the base colour only; the shader's look (waves, Fresnel) is T-234's",
+      "base_colour": [
+        0.14,
+        0.3,
+        0.4,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.2
+    }
+  ]
+}

@@ -30,6 +30,7 @@ TABLE_MODULES: tuple[tuple[str, str], ...] = (
     ("coypu_io_gis", "coypu_io_gis.message_keys"),
     ("coypu_io_drawings", "coypu_io_drawings.message_keys"),
     ("coypu_io_ifc", "coypu_io_ifc.message_keys"),
+    ("coypu_io_mesh", "coypu_io_mesh.message_keys"),
     ("coypu_server", "coypu_server.message_keys"),
 )
 

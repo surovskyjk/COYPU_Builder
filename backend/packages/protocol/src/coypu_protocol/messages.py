@@ -15,6 +15,7 @@ import msgspec
 from coypu_model.vegetation import MAX_TREES_PER_TILE, NEAR_BAND_M, TREE_SPACING_M
 from coypu_protocol.messages_drawings import DRAWINGS_METHODS  # T-215 B: the sheets and the drawings
 from coypu_protocol.messages_ifc import IFC_METHODS  # T-222: the IFC feature's method tuple
+from coypu_protocol.messages_interop import INTEROP_METHODS  # T-228: the glTF scene export
 from coypu_protocol.messages_quantities import QUANTITY_EVENTS, QUANTITY_METHODS  # T-211 B: the quantities
 from coypu_protocol.messages_review import REVIEW_METHODS  # T-229 A: the review topics' wire names
 from coypu_protocol.messages_variants import (  # noqa: F401 (the variant wire names, re-exported)
@@ -4293,6 +4294,8 @@ FEATURE_METHODS: tuple[tuple[MethodSpec, ...], ...] = (
     REVIEW_METHODS,
     # T-211 B: the quantity records, their grouping and the job that computes them (ADR 0027 §1)
     QUANTITY_METHODS,
+    # T-228: the glTF scene export (ADR 0028 §6)
+    INTEROP_METHODS,
 )
 """The feature modules' method tuples (T-208, Part D). Each `messages_<feature>.py` exposes its tuple; add it
 here and its methods join the table at the slot in `_METHODS_AS_DECLARED`. See docs/tasks/README.md, "Adding

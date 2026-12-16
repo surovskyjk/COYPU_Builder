@@ -229,6 +229,26 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `ifc.value_not_finite` | — | `a property number is not finite` |
 | `ifc.value_type` | `value_type` | `a property value is {value_type}, not text, a number or a boolean` |
 
+## coypu_io_mesh
+
+| Key | Arguments | English template |
+| --- | --- | --- |
+| `gltf.bad_frame` | `key`, `frame` | `mesh {key} has the unknown frame {frame}; use local or base` |
+| `gltf.bad_indices` | `key` | `mesh {key} has indices that are not triples of vertices` |
+| `gltf.base_transform` | `node`, `key` | `node {node} holds the base-frame mesh {key} with a rotation or a scale` |
+| `gltf.camera_range` | `camera` | `camera {camera} needs 0 < near < far and a field of view under 180 degrees` |
+| `gltf.index_range` | `key`, `count` | `mesh {key} has an index outside its {count} vertices` |
+| `gltf.material_count` | `key`, `materials`, `triangles` | `mesh {key} gives {materials} materials for {triangles} triangles` |
+| `gltf.material_range` | `key` | `mesh {key} names a material outside the scene's table` |
+| `gltf.negative_lux` | `light` | `light {light} has a negative illuminance` |
+| `gltf.no_triangles` | `key` | `mesh {key} has no triangles` |
+| `gltf.normals_shape` | `key` | `mesh {key} has normals that do not match its positions` |
+| `gltf.not_finite` | `key` | `mesh {key} has a position that is not finite` |
+| `gltf.transform_not_finite` | `node` | `node {node} has a transform that is not finite` |
+| `gltf.unit_rotation` | `node` | `node {node} has a rotation that is not a unit quaternion` |
+| `gltf.uvs_shape` | `key` | `mesh {key} has texture coordinates that do not match its positions` |
+| `gltf.vertex_range` | `key`, `distance`, `limit` | `mesh {key} has a vertex {distance} m from its origin, more than {limit} m` |
+
 ## coypu_server
 
 | Key | Arguments | English template |
@@ -253,6 +273,16 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `envelope.no_project_crs` | — | `project has no CRS; import an alignment first` |
 | `envelope.overwrite_refused` | `path`, `names` | `cannot write {path}: refusing to overwrite existing file(s): {names}; set overwrite (CLI: --force) to replace` |
 | `envelope.unknown_alignment` | `alignment_id` | `unknown alignment_id '{alignment_id}'` |
+| `gltf.bad_extent` | — | `give the extent as one box or one polygon, with a box of min below max` |
+| `gltf.bad_sun` | — | `the sun needs a direction that is not zero and an illuminance that is not negative` |
+| `gltf.cannot_write` | `path`, `reason` | `cannot write {path}: {reason}` |
+| `gltf.no_extent` | — | `the variant has no alignment to take an extent from; give an extent` |
+| `gltf.no_materials` | — | `the material table shared/materials.json is not in this checkout` |
+| `gltf.overwrite_refused` | `path` | `{path} exists; set overwrite to replace it` |
+| `gltf.path_suffix` | `path` | `the output file {path} must end in .glb` |
+| `gltf.polygon_needs_gis` | — | `a polygon extent needs the backend's gis extra: run uv sync --extra gis` |
+| `gltf.unknown_variant` | `id` | `no variant has the id {id}` |
+| `gltf.unsupported_layer` | `layer` | `{layer} is not a layer the glTF export writes; use terrain, tracks, junctions or objects` |
 | `junction.mode_mismatch` | `design`, `design_mode`, `family`, `family_mode` | `the design '{design}' is in mode '{design_mode}', but the junction family '{family}' takes designs in mode '{family_mode}'` |
 | `output.path_in_repository` | `root`, `path` | `path must be outside the repository ({root}): '{path}'` |
 | `output.path_not_absolute` | `path` | `path must be absolute, got '{path}'` |

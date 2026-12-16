@@ -110,9 +110,11 @@ async def _kralupy(client: Client, profile_idealised: bool = False) -> dict[str,
     return imported
 
 
-def _write_las(path: Path, points: np.ndarray) -> Path:
+def _write_las(path: Path, points: np.ndarray, *, scale: float = 1e-6) -> Path:
+    """A LAS file of `points`. The int32 coordinates span about 2 147 m at scale 1e-6 around their offset;
+    a survey wider than that needs a coarser `scale` (1e-3 covers 2 147 km at 1 mm)."""
     header = laspy.LasHeader(point_format=6, version="1.4")
-    header.scales = [1e-6] * 3
+    header.scales = [scale] * 3
     header.offsets = [float(np.round(points[:, 0].mean())), float(np.round(points[:, 1].mean())), 150.0]
     las = laspy.LasData(header)
     las.x, las.y, las.z = points[:, 0], points[:, 1], points[:, 2]
