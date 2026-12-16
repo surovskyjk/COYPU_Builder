@@ -20,7 +20,7 @@ The backend is a uv workspace (ADR 0012). Each package lives in `backend/package
 | `io-mesh` | 4 | no | mesh export, optional `gis` extra (shapely) | kernel, model, design |
 | `io-ifc` | 4 | no | IFC import and export, optional `ifc` extra | none |
 | `io-coypu` | 5 | no | COYPU inputs and kinematics CSV | kernel, kinematics, io-landxml |
-| `io-gis` | 6 | no | the import framework (registry, runner, jobs), rasters, vectors, providers, imagery, caches | kernel, model, kinematics, design, document, protocol, io-landxml, io-mesh |
+| `io-gis` | 6 | no | the import framework (registry, runner, jobs), rasters, vectors, providers, imagery, caches | kernel, model, kinematics, design, document, protocol, io-landxml, io-mesh, io-ifc, io-model |
 | `server` | 7 | no | IPC transport, sessions, handlers | everything above, and document |
 | `cli` | 8 | no | the console entry points | server, io-gis, io-coypu, io-landxml, kernel, protocol |
 | `coypu-builder` | meta | no | docstring only; the console scripts live in `cli` and `mcp` | all members |

@@ -27,6 +27,7 @@ from coypu_kernel.crs import BasePoint, points_to_godot, vector_to_godot
 from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.terrain_surface import TerrainStack
 from coypu_model.context import ContextFeature
+from coypu_model.context_models import ContextProduct
 from coypu_model.sources import ImportSettings, SourceKind
 
 _TRIANGLE_MIN_AREA = 1e-9  # m^2: a triangle smaller than this is a sliver of the triangulation, and dropped
@@ -90,12 +91,12 @@ class ContextMesh:
 @dataclass(frozen=True, eq=False)
 class DrapedFeature:
     """A feature with the bare-ground height under each of its vertices (base height where no terrain
-    covers)."""
+    covers). A model product (T-226) keeps its own heights, and has none here."""
 
     id: str  # the feature's GUID
     source_id: str
-    feature: ContextFeature
-    heights: np.ndarray  # float64 (n,), one per vertex of `feature.coords`
+    feature: ContextFeature | ContextProduct
+    heights: np.ndarray  # float64 (n,), one per vertex of `feature.coords`; empty for a product
     height_override: float | None = None  # the user's building height (T-156); None = the computed one
 
 

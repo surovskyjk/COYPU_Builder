@@ -32,12 +32,14 @@ static func context_headings() -> Dictionary:
 		"buildings": TranslationServer.translate("Building"),
 		"vegetation": TranslationServer.translate("Vegetation"),
 		"water": TranslationServer.translate("Water"),
+		"models": TranslationServer.translate("Model product"),
 	}
 static func context_kind_names() -> Dictionary:
 	return {
 		"buildings": TranslationServer.translate("Buildings"),
 		"vegetation": TranslationServer.translate("Vegetation"),
 		"water": TranslationServer.translate("Water"),
+		"models": TranslationServer.translate("Models"),
 	}
 
 const NO_VALUE := "—"
@@ -343,6 +345,8 @@ func _heading_text() -> String:
 			return headings().get(String(_source_by_id(_subject_id).get("kind", "")), tr("Source"))
 		SUBJECT_CONTEXT:
 			var info := Session.context_object()
+			if String(info.get("kind", "")) == "models":
+				return context_headings()["models"]
 			var subclass := String(info.get("subclass", ""))
 			if not subclass.is_empty():
 				return subclass.capitalize()
@@ -445,10 +449,14 @@ func _build_source(id: String) -> void:
 
 
 ## The card of a context object picked in the 3D view (T-155): its kind, subclass, source, the height in words for a building, its
-## levels and its GUID. A context object has no Details.
+## levels and its GUID. A product of an imported IFC model (T-226) has its own card ([method _build_model_card]). A context object has
+## no Details.
 func _build_context() -> void:
 	var info := Session.context_object()
 	var kind := String(info.get("kind", ""))
+	if kind == "models":
+		_build_model_card(info)
+		return
 	_add_row(&"kind", tr("Kind"), _value_label(context_kind_names().get(kind, kind)))
 	var subclass := String(info.get("subclass", ""))
 	if not subclass.is_empty():
@@ -467,6 +475,35 @@ func _build_context() -> void:
 		_build_water_card(info)
 	_add_override_rows(info, kind)
 	_add_id_row(&"guid", tr("GUID"), String(info.get("id", "")))
+
+
+## The card of a product of an imported IFC model (T-226): its class, name, containers and source, the hide toggle, and its GlobalId,
+## which is its key in the source and the id a BCF topic names. The model's property sets are not shown.
+func _build_model_card(info: Dictionary) -> void:
+	for row: Dictionary in model_rows(info):
+		_add_row(row["key"], row["caption"], _value_label(row["text"]))
+	var source_name := String(info.get("source_name", ""))
+	var source_value := _value_label(source_name if not source_name.is_empty() else tr("Unnamed source"))
+	source_value.tooltip_text = source_name
+	_add_row(&"source", tr("Source"), source_value)
+	_add_override_rows(info, "models")
+	_add_id_row(&"global_id", tr("GlobalId"), String(info.get("global_id", "")))
+
+
+## The rows of a model product's card as `{key, caption, text}`, in order: its IFC class, its name (or a dash when it has none) and its
+## containers, outermost first, joined by " › " (a dash when it has none).
+static func model_rows(info: Dictionary) -> Array[Dictionary]:
+	var name := String(info.get("name", "")).strip_edges()
+	var raw: Variant = info.get("container", [])
+	var containers := PackedStringArray()
+	if raw is Array:
+		for entry: Variant in raw:
+			containers.append(String(entry))
+	return [
+		{"key": &"ifc_class", "caption": TranslationServer.translate("Class"), "text": String(info.get("ifc_class", ""))},
+		{"key": &"name", "caption": TranslationServer.translate("Name"), "text": name if not name.is_empty() else NO_VALUE},
+		{"key": &"containers", "caption": TranslationServer.translate("Containers"), "text": " › ".join(containers) if not containers.is_empty() else NO_VALUE},
+	]
 
 
 ## The override rows of a context object (T-156 B1): "Hidden by you." while it is hidden, the toggle that hides it, and for a building its

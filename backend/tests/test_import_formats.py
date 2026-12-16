@@ -19,6 +19,7 @@ from coypu_protocol import PROTOCOL_VERSION
 from coypu_protocol.codec import decode_frame, encode_frame
 from coypu_protocol.messages import METHODS, Envelope, Stability
 from coypu_server.app import serve
+from coypu_server.context_import import reader_available
 
 KRALUPY_XML = Path(__file__).parent / "fixtures" / "kralupy" / "kralupy_neratovice_092.xml"
 CUZK_DEFAULT = {"clip": {"type": "corridor", "buffer_m": 250.0}, "max_total_mb": 500.0}
@@ -72,6 +73,7 @@ async def test_import_formats_lists_every_reader_and_provider(server_url):
                 "format_id": reader.format_id,
                 "kinds": sorted(kind.value for kind in reader.kinds),
                 "suffixes": list(reader.suffixes),
+                "available": reader_available(reader),
             }
             for reader in sorted(registry.readers(), key=lambda r: r.format_id)
         ]

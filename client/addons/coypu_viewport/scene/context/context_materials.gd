@@ -8,6 +8,7 @@ extends RefCounted
 ## fades ([constant TerrainMaterial.XRAY_CODE]), and diagnostics draws them at [constant DIAGNOSTICS_ALPHA]. Each instance sets
 ## `selected_object` to the object index of its picked object (UV2.x of the vertex), so that object is tinted; -1 tints none.
 ## A canopy's objects vary a little in colour: each object's share of the tint comes from its index (`variation`).
+## The products of an imported IFC model (T-226) take the material of their class family ([constant MODEL_COLOURS]).
 ## The water keys are answered by [WaterMaterial], and a tree model by the tree shader below, which reads the colour variation
 ## each instance carries in its custom data.
 
@@ -27,6 +28,16 @@ const TREE_COLOURS := {
 	"tree_broadleaf": Color(0.22, 0.44, 0.18),
 	"tree_conifer": Color(0.13, 0.30, 0.20),
 	"shrub": Color(0.30, 0.46, 0.22),
+}
+## The class families of an imported IFC model (T-226), one key each: light neutral tones, as the other context, a family a
+## shade apart from the next so a wall stands out from its slab and its column.
+const MODEL_COLOURS := {
+	"ifc_wall": Color(0.82, 0.80, 0.76),
+	"ifc_slab": Color(0.66, 0.65, 0.62),
+	"ifc_column": Color(0.74, 0.74, 0.72),
+	"ifc_railing": Color(0.56, 0.58, 0.60),
+	"ifc_geographic": Color(0.62, 0.60, 0.52),
+	"ifc_other": Color(0.78, 0.76, 0.73),
 }
 const ROUGHNESS := 0.9
 ## The opacity of the surfaces in Diagnostics (T-155 decision 1), as a fraction of the x-ray zone.
@@ -206,4 +217,4 @@ static func _colour_of(key: String) -> Variant:
 			return CANOPY_COLOUR
 		CANOPY_EDGE:
 			return CANOPY_EDGE_COLOUR
-	return null
+	return MODEL_COLOURS.get(key)

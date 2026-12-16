@@ -20,7 +20,7 @@ from datetime import UTC, datetime
 from importlib import import_module
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import numpy as np
 
@@ -56,6 +56,7 @@ from coypu_kernel.messages import render
 from coypu_kernel.terrain import TerrainGrid, TerrainPoints, TerrainTin
 from coypu_kernel.terrain_surface import source_resolution_m
 from coypu_model.context import CONTEXT_KINDS, ContextFeature, check_limits, classify, feature_hash
+from coypu_model.context_models import ContextProduct
 from coypu_model.sources import (
     MAX_REPORTED_CHANGES,
     Anchor,
@@ -380,6 +381,7 @@ def _merge_reports(paths: Sequence[Path], reports: Sequence[InspectReport]) -> I
     if suggested.horizontal_crs != declared_crs:
         suggested = replace(suggested, horizontal_crs=declared_crs)
     dtypes = {r.nodata_dtype for r in reports}
+    schemas = {r.schema for r in reports}
     return InspectReport(
         first.format_id,
         first.kind,
@@ -391,6 +393,7 @@ def _merge_reports(paths: Sequence[Path], reports: Sequence[InspectReport]) -> I
         tuple(merged),
         nodata_dtype=first.nodata_dtype if len(dtypes) == 1 else None,
         warning_refs=tuple(merged_refs),
+        schema=first.schema if len(schemas) == 1 else None,
     )
 
 
@@ -655,6 +658,7 @@ def run_import(
     store: ProjectStore | None = None,
     staged: StagedImport | None = None,
     token: CancelToken | None = None,
+    taken_ids: Iterable[str] = (),
 ) -> ImportOutcome:
     """Import one source, a file or a list of files read by the same reader, with the confirmed `settings`.
 
@@ -674,6 +678,9 @@ def run_import(
     A source that embeds its data (a file import with a store, or a snapshot) gets the reading of this parse
     (T-181): its fingerprint, and its payloads encoded as products, unless they are too large to keep.
     `token` is checked before each file is read; a cancel raises `Cancelled`.
+    A reader with `object_ids(source_id, key)` names the ids an added object may take, in order of preference
+    (T-226: an IFC product's expanded GlobalId); the first that is not in `taken_ids` (the ids the project
+    already uses) nor given to another object is taken, else a fresh one from `make_id`.
     Raises `ValueError` for bad input, `CrsRequired`, `UnknownAlignment`, `NoAlignments`, `GisExtraMissing`,
     `OSError` and `ReaderFailure`."""
     refusal = _origin_refusal(previous, None if provider is None else provider[0])
@@ -717,6 +724,7 @@ def run_import(
             staged=staged,
             store=store,
             token=token,
+            taken_ids=taken_ids,
         )
     except BaseException:
         if staged is not None:
@@ -775,6 +783,7 @@ def _import_read(
     staged: StagedImport | None,
     store: ProjectStore | None,
     token: CancelToken | None = None,
+    taken_ids: Iterable[str] = (),
 ) -> ImportOutcome:
     """The read, reconciliation and record of `run_import`, on the inputs or their working copies."""
     notes: list[str] = []
@@ -864,10 +873,17 @@ def _import_read(
         hashes[item.key] = item.content_hash
         payloads_by_key[item.key] = item.payload
 
-    reconciliation = reconcile(previous.objects if previous is not None else (), hashes, make_id)
+    object_ids = getattr(reader, "object_ids", None)
+    if callable(object_ids):
+        dataset_id = previous.id if previous is not None else make_id()
+        key_id = _key_ids(object_ids, dataset_id, previous, taken_ids, make_id)
+        reconciliation = reconcile(previous.objects if previous is not None else (), hashes, make_id, key_id)
+    else:
+        reconciliation = reconcile(previous.objects if previous is not None else (), hashes, make_id)
+        dataset_id = previous.id if previous is not None else make_id()
     payloads = {record.id: payloads_by_key[record.key] for record in reconciliation.objects}
     dataset = SourceDataset(
-        id=previous.id if previous is not None else make_id(),
+        id=dataset_id,
         kind=kind,
         name=name or (previous.name if previous is not None else _default_name(paths)),
         format_id=reader.format_id,
@@ -921,6 +937,41 @@ def _import_read(
     return ImportOutcome(
         dataset, payloads, reconciliation, tuple(warnings), resolution, files=files, reading=reading
     )
+
+
+def _normal_id(value: str) -> str:
+    """An id as 32 lower-case hex digits when it is a UUID in any spelling, else as given."""
+    try:
+        return UUID(str(value)).hex
+    except ValueError:
+        return str(value)
+
+
+def _key_ids(
+    object_ids: Callable[[str, str], Sequence[str]],
+    source_id: EntityId,
+    previous: SourceDataset | None,
+    taken_ids: Iterable[str],
+    make_id: Callable[[], EntityId],
+) -> Callable[[str], EntityId]:
+    """The id of each added object of a reader with `object_ids` (T-226, contract 4): its first candidate that
+    no project entity, no object of the previous import and no object of this one holds, else `make_id()`."""
+    used = {_normal_id(item) for item in taken_ids}
+    used.add(_normal_id(source_id))
+    if previous is not None:
+        used.update(_normal_id(record.id) for record in previous.objects)
+
+    def key_id(key: str) -> EntityId:
+        for candidate in object_ids(source_id, key):
+            normal = _normal_id(candidate)
+            if normal not in used:
+                used.add(normal)
+                return candidate
+        fresh = make_id()
+        used.add(_normal_id(fresh))
+        return fresh
+
+    return key_id
 
 
 def _attribute_scheme(reader: SourceReader) -> str | None:
@@ -1529,6 +1580,8 @@ def _place_of(payload: object) -> tuple[str | None, tuple[float, float] | None]:
         return None, None
     if isinstance(payload, ContextFeature):
         return payload.subclass, payload.anchor
+    if isinstance(payload, ContextProduct):
+        return payload.ifc_class, payload.anchor
     return "", _centre(payload)
 
 

@@ -28,7 +28,8 @@ from coypu_io_mesh.terrain_tiles import tile_bounds, tile_edge
 from coypu_kernel.crs import BasePoint, points_to_godot
 from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.terrain_surface import TerrainStack
-from coypu_model.context import CONTEXT_KINDS, ContextFeature, GeometryType
+from coypu_model.context import ContextFeature, GeometryType
+from coypu_model.context_models import CONTEXT_OBJECT_KINDS, ContextProduct
 from coypu_model.sources import ImportSettings, SourceKind
 
 MAX_FRAME_BYTES = 15 * 1024 * 1024  # a frame over this is refused: the client's receive buffer is 16 MiB
@@ -49,8 +50,28 @@ MESH_BYTES_PER_FEATURE = 512
 # for FLOORS and 469 for DEFAULT. The constant takes the largest, rounded up.
 OBJECT_SUMMARY_BYTES = 700
 MESH_BAKE_DEADLINE_S = 20  # a tile's mesh bake is refused past this, checked between buildings
-CONTEXT_ORDER = tuple(sorted(kind.value for kind in CONTEXT_KINDS))
+# A model product's share of the frame of `context.mesh` (T-226): each triangle is baked with its own three
+# vertices, for flat shading, at 24 bytes each (a position and a normal), and three 4-byte indices.
+MESH_BYTES_PER_TRIANGLE = 84
+CONTEXT_ORDER = tuple(sorted(kind.value for kind in CONTEXT_OBJECT_KINDS))
 _GEOMETRY_RANK = {GeometryType.POLYGON: 0, GeometryType.LINE: 1, GeometryType.POINT: 2}
+Member = ContextFeature | ContextProduct
+"""What a tile holds: a context feature, or a model product (T-226), which has no parts and is not draped."""
+
+
+def _rank(feature: Member) -> int:
+    return _GEOMETRY_RANK[feature.geometry] if isinstance(feature, ContextFeature) else 0
+
+
+def _plan(feature: Member) -> np.ndarray:
+    return feature.coords if isinstance(feature, ContextFeature) else feature.vertices[:, :2]
+
+
+def _member_of(kind: SourceKind, payload: object) -> Member | None:
+    """The payload as a tile member of a source of `kind`: a model source's products, another context
+    source's features."""
+    wanted = ContextProduct if kind == SourceKind.MODELS else ContextFeature
+    return payload if isinstance(payload, wanted) else None
 
 
 @dataclass(frozen=True, eq=False)
@@ -61,7 +82,7 @@ class ContextItem:
     kind: SourceKind
     id: str
     source_id: str
-    feature: ContextFeature
+    feature: Member
     height_override: float | None = None
 
 
@@ -73,7 +94,7 @@ class TileEntry:
 
     ids: tuple[str, ...]
     source_ids: tuple[str, ...]
-    features: tuple[ContextFeature, ...]
+    features: tuple[Member, ...]
     vertices: int
     estimate: int  # the arrays and the header share of the frame, before the drape
     digest: str  # what `context.tiles` reports for the tile; see `_tile_digest`
@@ -137,22 +158,23 @@ def tile_of(anchor: tuple[float, float]) -> tuple[int, int]:
 def tile_order(items: Sequence) -> list:
     """The features of a tile in the order they are served: polygons, then lines, then points, each group in
     the order it came. `items` are features or `ContextItem`s."""
-    return sorted(items, key=lambda item: _GEOMETRY_RANK[_feature_of(item).geometry])
+    return sorted(items, key=lambda item: _rank(_feature_of(item)))
 
 
-def _feature_of(item) -> ContextFeature:
+def _feature_of(item) -> Member:
     return item.feature if isinstance(item, ContextItem) else item
 
 
-def tile_bytes(features: Sequence[ContextFeature]) -> int:
-    """The size of the tile's arrays, computed before anything is draped."""
+def tile_bytes(features: Sequence[Member]) -> int:
+    """The size of the tile's arrays, computed before anything is draped. A model product counts as one part
+    of its vertices."""
     vertices = sum(feature.vertex_count for feature in features)
-    parts = sum(len(feature.parts) for feature in features)
-    polygons = sum(len(feature.polygons) for feature in features)
+    parts = sum(len(feature.parts) if isinstance(feature, ContextFeature) else 1 for feature in features)
+    polygons = sum(len(feature.polygons) for feature in features if isinstance(feature, ContextFeature))
     return 12 * vertices + 4 * ((parts + 1) + (polygons + 1) + (len(features) + 1))
 
 
-def frame_estimate(features: Sequence[ContextFeature]) -> int:
+def frame_estimate(features: Sequence[Member]) -> int:
     """The size of the tile's frame before the drape: its arrays, and a share of the header per feature."""
     return tile_bytes(features) + FEATURE_HEADER_BYTES * len(features)
 
@@ -166,14 +188,14 @@ def build_index(entries: Sequence[tuple[str, object]], stamp: tuple) -> ContextI
     _terrain_revision, base = stamp
     base = base or BasePoint(0.0, 0.0, 0.0)
     generations = {str(source_id): entry.generation for source_id, entry in entries}
-    buckets: dict[tuple[str, int, int], tuple[list[str], list[str], list[ContextFeature], list]] = {}
+    buckets: dict[tuple[str, int, int], tuple[list[str], list[str], list[Member], list]] = {}
     for source_id, entry in entries:
         source_kind = entry.dataset.kind
-        if source_kind not in CONTEXT_KINDS or not entry.available or not entry.shown:
+        if source_kind not in CONTEXT_OBJECT_KINDS or not entry.available or not entry.shown:
             continue
         for record in entry.dataset.objects:
-            feature = entry.payloads.get(record.id)
-            if not isinstance(feature, ContextFeature):
+            feature = _member_of(source_kind, entry.payloads.get(record.id))
+            if feature is None:
                 continue
             override = _override(entry, str(record.id))
             if override is not None and override.hidden:
@@ -188,7 +210,7 @@ def build_index(entries: Sequence[tuple[str, object]], stamp: tuple) -> ContextI
             found[3].append(None if override is None else override.height_m)
     tiles: dict[tuple[str, int, int], TileEntry] = {}
     for key, (ids, sources, features, heights) in buckets.items():
-        order = sorted(range(len(features)), key=lambda index: _GEOMETRY_RANK[features[index].geometry])
+        order = sorted(range(len(features)), key=lambda index: _rank(features[index]))
         served = tuple(features[index] for index in order)
         vertices = sum(feature.vertex_count for feature in served)
         served_ids = tuple(str(ids[index]) for index in order)
@@ -250,13 +272,13 @@ def tile_origin(base: BasePoint, tx: int, ty: int) -> tuple[float, float, float]
     return (float(origin[0]), float(origin[1]), float(origin[2]))
 
 
-def tile_extent(features: Sequence[ContextFeature], base: BasePoint) -> tuple[float, float, float, float]:
+def tile_extent(features: Sequence[Member], base: BasePoint) -> tuple[float, float, float, float]:
     """The horizontal bounds of a tile's members: the union of their vertices, as (min x, min z, max x, max z)
     in Godot axes relative to the base point, the frame of `origin`. A wood, a row or a lake is baked whole in
     the tile that holds its anchor, so its bounds can reach far past the tile's 512 m square; the client
     measures the camera's distance to these bounds (T-155 Part B). Computed once per index, beside the digest.
     """
-    coords = np.vstack([feature.coords for feature in features])
+    coords = np.vstack([_plan(feature) for feature in features])
     godot = points_to_godot(np.column_stack([coords, np.zeros(len(coords))]), base, dtype=np.float64)
     return (
         float(godot[:, 0].min()),
@@ -339,23 +361,32 @@ class MeshRefusal:
     message: str
 
 
-def mesh_bytes_estimate(features: Sequence[ContextFeature]) -> int:
+def mesh_bytes_estimate(features: Sequence[Member]) -> int:
     """An upper bound of the frame of `context.mesh` for these features, computed before anything is built."""
-    vertices = sum(feature.vertex_count for feature in features)
-    return MESH_BYTES_PER_VERTEX * vertices + MESH_BYTES_PER_FEATURE * len(features)
+    vertices = sum(feature.vertex_count for feature in features if isinstance(feature, ContextFeature))
+    triangles = sum(feature.triangle_count for feature in features if isinstance(feature, ContextProduct))
+    return (
+        MESH_BYTES_PER_VERTEX * vertices
+        + MESH_BYTES_PER_TRIANGLE * triangles
+        + MESH_BYTES_PER_FEATURE * len(features)
+    )
 
 
 def drape_features(items: Sequence[ContextItem], stack: TerrainStack, base: BasePoint) -> list[DrapedFeature]:
-    """The features with the bare-ground height under each vertex, base height where no terrain covers it."""
+    """The features with the bare-ground height under each vertex, base height where no terrain covers it. A
+    model product keeps its own heights (T-226): it is given none."""
     if not items:
         return []
-    xy = np.vstack([item.feature.coords for item in items])
-    found, _source = stack.heights_and_source(xy[:, 0], xy[:, 1], bare_ground=True)
-    heights = np.where(np.isfinite(found), found, base.height)
+    planar = [item.feature.coords for item in items if isinstance(item.feature, ContextFeature)]
+    heights = np.zeros(0, dtype=np.float64)
+    if planar:
+        xy = np.vstack(planar)
+        found, _source = stack.heights_and_source(xy[:, 0], xy[:, 1], bare_ground=True)
+        heights = np.where(np.isfinite(found), found, base.height)
     draped: list[DrapedFeature] = []
     offset = 0
     for item in items:
-        count = item.feature.vertex_count
+        count = item.feature.vertex_count if isinstance(item.feature, ContextFeature) else 0
         draped.append(
             DrapedFeature(
                 item.id,

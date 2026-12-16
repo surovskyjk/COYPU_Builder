@@ -61,7 +61,8 @@ from coypu_kernel.crs import BasePoint, ProjectCRS
 from coypu_kernel.geometry.alignment import Alignment
 from coypu_kinematics.run import KinematicsRun, Stop
 from coypu_kinematics.trainset_def import Trainset
-from coypu_model.context import CONTEXT_KINDS, ObjectOverride, refused_character
+from coypu_model.context import ObjectOverride, refused_character
+from coypu_model.context_models import CONTEXT_OBJECT_KINDS
 from coypu_model.review import ReviewTopic
 from coypu_model.sources import (
     ANCHOR_MAX_M,
@@ -1734,7 +1735,7 @@ def _override_row(object_id: str, parent: str, text: str, sources: dict[str, Sto
     if not isinstance(parent, str) or parent not in sources:
         raise _OverrideRow("its source is not in the project")
     kind = sources[parent].dataset.kind
-    if kind not in CONTEXT_KINDS:
+    if kind not in CONTEXT_OBJECT_KINDS:
         raise _OverrideRow("its source is not a context source")
     height = value["height_m"]
     if height is not None and kind is not SourceKind.BUILDINGS:

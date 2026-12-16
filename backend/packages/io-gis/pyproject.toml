@@ -4,7 +4,7 @@ name = "coypu-io-gis"
 version = "0.1.0"
 description = "Source readers, providers, the import framework (registry, runner, jobs), rasters, vectors, imagery and the .coypub store."
 requires-python = ">=3.13,<3.14"
-dependencies = ["numpy>=2.2", "pyproj>=3.7", "msgspec>=0.19", "coypu-kernel", "coypu-model", "coypu-design", "coypu-kinematics", "coypu-document", "coypu-protocol", "coypu-io-landxml", "coypu-io-mesh"]
+dependencies = ["numpy>=2.2", "pyproj>=3.7", "msgspec>=0.19", "coypu-kernel", "coypu-model", "coypu-design", "coypu-kinematics", "coypu-document", "coypu-protocol", "coypu-io-landxml", "coypu-io-mesh", "coypu-io-ifc", "coypu-io-model"]
 
 [project.optional-dependencies]
 gis = ["rasterio>=1.4", "OWSLib>=0.32", "shapely>=2.1", "pyshp>=3.1", "requests>=2.32", "pillow>=11", "defusedxml>=0.7.1", "laspy[lazrs]>=2.5", "ezdxf>=1.4"]
@@ -25,6 +25,8 @@ coypu-document = { workspace = true }
 coypu-protocol = { workspace = true }
 coypu-io-landxml = { workspace = true }
 coypu-io-mesh = { workspace = true }
+coypu-io-ifc = { workspace = true }
+coypu-io-model = { workspace = true }
 
 [tool.coypu]
 import_name = "coypu_io_gis"

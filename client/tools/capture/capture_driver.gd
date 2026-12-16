@@ -414,6 +414,9 @@ func _capture_shot(shot: Dictionary) -> void:
 		_report_probe(String(shot["name"]), probe_offset)
 	await _wait_for_terrain(shot["name"])
 	await _wait_for_context(String(shot["name"]))
+	var picked := {}
+	if shot.has("pick_context"):
+		picked = await _pick_context(String(shot["pick_context"]), String(shot["name"]))
 	if shot.get("bottom_tab", "timeline") == "profile":
 		await _wait_for_profile(String(shot["name"]))
 	if shot.has("pointer"):
@@ -441,6 +444,8 @@ func _capture_shot(shot: Dictionary) -> void:
 	if shot.get("bottom_tab", "timeline") == "profile":
 		entry["bottom_tab"] = "profile"
 		entry["profile"] = _shell.profile_panel().summary()
+	if shot.has("pick_context"):
+		entry["picked"] = picked
 	entry["memory"] = _memory_stats()
 	# T-144 A, B: the manifest says what the picture shows. `view_mode` is the view's mode, X-ray included (T-144 B review item 5, which
 	# T-146's screenshot tool reads); `drawn_mode` is what the viewport's debug draw shows (wireframe or realistic). The samples come too.
@@ -793,6 +798,26 @@ func _select_target(target: Dictionary, field: ContextField, viewport: SubViewpo
 				"plain": [plain.r, plain.g, plain.b], "selected": [selected.r, selected.g, selected.b],
 			}, true)
 	return result
+
+
+## T-226: picks the context object of `kind` nearest the centre of the 3D view, on the grid of the tint check, and selects it as a click
+## on it does: the Inspector shows its card and its tile is tinted. Returns the picked summary (its id, kind, and for a model product its
+## GlobalId, class, name and containers) for the manifest, or an empty dictionary, with an error, when no point of the grid picks one.
+func _pick_context(kind: String, shot_name: String) -> Dictionary:
+	var field: ContextField = _main.context_field()
+	var hits := _tint_candidates({"kind": kind}, field, _main.world_viewport().size)
+	if hits.is_empty():
+		_errors.append("shot '%s': no %s object under the 3D view to pick" % [shot_name, kind])
+		return {}
+	var info: Dictionary = hits[0]["info"]
+	Session.select_context_object(info)
+	field.set_highlight(hits[0]["key"], String(info.get("id", "")))
+	await _frames(3)
+	var picked := {}
+	for key: String in ["id", "kind", "global_id", "ifc_class", "name", "container", "source_name"]:
+		if info.has(key):
+			picked[key] = info[key]
+	return picked
 
 
 ## The grid points (every TINT_STEP_PX pixels) whose pick is the target's object, nearest the picture's centre first. Each is

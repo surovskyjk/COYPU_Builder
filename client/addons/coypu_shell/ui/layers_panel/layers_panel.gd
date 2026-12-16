@@ -2,7 +2,7 @@ class_name LayersPanel
 extends VBoxContainer
 ## The Layers panel (T-142): the Track, Terrain and Imagery groups, each with a visibility eye; one row per alignment under
 ## Track; one row per imported terrain or imagery source under its group, in precedence order, each with its own eye; and the
-## right-click removal of a source. The context sources (T-150 C) sit under Buildings, Vegetation or Water, with their feature
+## right-click removal of a source. The context sources (T-150 C) sit under Buildings, Vegetation, Water or Models, with their feature
 ## count and their own eye, which hides the source in the 3D view (T-155). It is built in code, as [TimelineBar] is. It keeps no project
 ## state of its own: it reads [Session], toggles a group in [LayerState], writes the selection to [SelectionState], and changes a source's `shown` flag
 ## through [method Session.update_source]. A shown change rebuilds the terrain in the backend, so the eyes of that kind wait
@@ -30,7 +30,7 @@ const ROW_BASEMAP_LAYER := &"basemap_layer"
 ## The group ids, top to bottom. A group whose layer is not defined has no row. A group's id is also the kind of the sources it lists.
 ## The context kinds (T-155): their layers are defined by the context field, and their group has a row when the project holds a source
 ## of that kind.
-const GROUP_ORDER: Array[String] = ["track", "junctions", "objects", "corridor", "terrain", "imagery", "basemap", "buildings", "vegetation", "water"]
+const GROUP_ORDER: Array[String] = ["track", "junctions", "objects", "corridor", "terrain", "imagery", "basemap", "buildings", "vegetation", "water", "models"]
 ## The placed junctions (T-188): the Junctions addon defines the group's layer and hands the panel one row per junction
 ## ([method set_junction_rows]). A flagged junction's row has the warning icon, and its tooltip gives the reason.
 const JUNCTIONS_GROUP := "junctions"
@@ -43,12 +43,13 @@ const OBJECT_KIND_PREFIX := "objects."
 ## under it. While the corridor shown is stale ([method set_corridor_stale]) the group's row has the warning icon, and its tooltip says so.
 const CORRIDOR_GROUP := "corridor"
 const CORRIDOR_CODE_PREFIX := "corridor."
-const CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water"]
+const CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
 static func context_titles() -> Dictionary:
 	return {
 		"buildings": TranslationServer.translate("Buildings"),
 		"vegetation": TranslationServer.translate("Vegetation"),
 		"water": TranslationServer.translate("Water"),
+		"models": TranslationServer.translate("Models"),
 	}
 ## The heading of a layer's group. The layers are defined with their ids (track, terrain, imagery and the context kinds); the
 ## heading is translated here, by id, so a layer defined before a locale change still shows its translated heading. A layer
@@ -67,6 +68,8 @@ static func layer_title(layer_id: String, name: String) -> String:
 			return TranslationServer.translate("Vegetation")
 		"water":
 			return TranslationServer.translate("Water")
+		"models":
+			return TranslationServer.translate("Models")
 		OBJECTS_GROUP:
 			return TranslationServer.translate("Objects")
 		JUNCTIONS_GROUP:
@@ -124,6 +127,7 @@ static func hidden_tooltips() -> Dictionary:
 		"buildings": TranslationServer.translate("Hidden: left out of the 3D view"),
 		"vegetation": TranslationServer.translate("Hidden: left out of the 3D view"),
 		"water": TranslationServer.translate("Hidden: left out of the 3D view"),
+		"models": TranslationServer.translate("Hidden: left out of the 3D view"),
 	}
 const GROUP_FONT_TOKEN := &"group"
 const ICON_OPEN := "eye_open"

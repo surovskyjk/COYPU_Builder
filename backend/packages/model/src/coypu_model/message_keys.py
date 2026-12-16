@@ -1,0 +1,28 @@
+"""The keyed sentences of the model package (ADR 0019, T-226). Each key is a stable dotted name, its template
+holds the English, and its `{name}` fields are the named arguments. A key is never reused for another meaning.
+"""
+
+from __future__ import annotations
+
+from typing import Final
+
+MESSAGES: Final[dict[str, str]] = {
+    "import.insertion_point": (
+        "the insertion point must be three finite numbers, east, north and height, each within {limit} m"
+    ),
+    "import.insertion_rotation": "the insertion rotation must be a finite angle from -360 to 360 degrees",
+    "context.product_key": "a context product's key must be a GlobalId of 1 to {limit} characters",
+    "context.product_text": "a context product's {field} must be text of at most {limit} characters",
+    "context.product_containers": "a context product names at most {limit} containers",
+    "context.product_vertices": (
+        "a context product's vertices must be a non-empty (n, 3) array of finite numbers"
+    ),
+    "context.product_triangles": (
+        "a context product's triangles must be an (m, 3) array of indices of its {count} vertices"
+    ),
+    "context.product_anchor": "a context product's anchor must be a finite (E, N) pair",
+    "context.models_not_draped": (
+        "a model's products are not draped outlines: context.tile serves buildings, vegetation and water, "
+        "and context.mesh serves models"
+    ),
+}

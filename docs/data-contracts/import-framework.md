@@ -1,6 +1,6 @@
 # Import framework
 
-How every context source (terrain, imagery, later buildings, vegetation and water) enters a project. The
+How every context source (terrain, imagery, buildings, vegetation, water and IFC models) enters a project. The
 decisions are in ADR 0009 (explicit settings, identity, provenance) and ADR 0010 decision 4 (plugins). The code
 is `coypu_model/sources.py` (settings and records, pure), `coypu_io_gis/sources/registry.py` (readers, providers, plugins),
 `coypu_io_gis/sources/runner.py` (CRS resolution, clipping, the import itself) and `config.py` (per-user configuration).
@@ -34,6 +34,8 @@ guessed. The project must also have a CRS (open it with one, or import an alignm
 | `point_classes` | Point-cloud classification codes to keep; `null` = all. Used by point-cloud readers. |
 | `display_resolution_m` | Target resolution of display tiles; recorded for T-132. |
 | `nodata` | Value that marks a missing height. Must be finite: NaN and infinity cannot ride the JSON wire and a NaN would make the stored settings unequal to themselves, so a reader handles a NaN marker in a raster natively. |
+| `insertion_point` | `null` by default, else the (E, N, H) in the source CRS where the origin of an IFC model without a map conversion goes (T-226). Each value must be finite and within 1e8 m (`import.insertion_point`). Other readers ignore it. |
+| `insertion_rotation_deg` | `0.0` by default: the model's turn about the vertical axis through its origin, counter-clockwise from east, in degrees within ±360 (`import.insertion_rotation`). Used with `insertion_point`. |
 | `surface_model` | `false` by default. `true` says the source is a surface model (it includes vegetation and buildings), not bare ground. It is recorded with the dataset and round-trips like the other settings. Earthworks sample bare ground only, so a surface model is display terrain (F57). A provider declares its data as a surface model (its class attribute `surface_model`), and the import records `true` whatever the request sent; for example Copernicus GLO-30 is always one, and `inspect` suggests it. |
 
 Invalid values (an unknown `coordinate_order`, a non-positive or non-finite unit, resolution, `nodata`, buffer
@@ -118,6 +120,11 @@ Each `ObjectRecord` is `(key, id, content_hash)`:
   importing the same object do not collide when federated as IFC;
 - `content_hash` is the reader's hash of the imported object, so a change shows up as `changed`.
 
+The products of an IFC model (`models`) are the one exception to the rule above, because their source already
+gives each object a global identity. A product's id is `entity_id_of(GlobalId)`, the UUID its GlobalId expands to
+(T-222), when the project uses no such id yet. Otherwise, for example on a second, separate import of the same
+file, it is `uuid5(source id, GlobalId)`. Its key is the GlobalId. See "IFC models" below.
+
 `reconcile(previous, current, make_id)` matches a re-import on keys: a matched key keeps its GUID whether or not
 its hash changed; a new key gets a fresh GUID; a key missing from the new import is `removed`. Only
 `reimport_of` reconciles. Two separate imports of one file are two sources with disjoint GUIDs. A re-import
@@ -159,6 +166,45 @@ A reader's `ValueError` and `OSError` become `E_BAD_PARAMS`. Everything else is 
 `E_INTERNAL`, never a dropped connection: any other exception from `sniff`, `inspect` or `read`, a malformed
 inspect report, and an object that is not an `ImportedObject` with string `key` and `content_hash`. A raising
 `sniff` is skipped in favour of another reader that matches; it is only reported when nothing else does.
+
+## IFC models
+
+T-226. The built-in reader `ifc` (`coypu_io_gis/models/ifc_reader.py`, kind `models`, suffix `.ifc`) imports another
+party's IFC 4, IFC 4.3 or IFC 2X3 model as context: one object per element product, keyed by its GlobalId. It needs
+the backend's `ifc` extra. Without it `import.formats` lists the reader with `available: false`, and `import.inspect`
+and `import.run` answer `E_BAD_PARAMS` with the key `ifc.unavailable`.
+
+- **Inspect** reports the schema (`schema`, for example `IFC4X3_ADD2`), the counts `{products, <class>: n}` for the
+  ten largest classes, the CRS of the map conversion's `IfcProjectedCRS` when its name is an EPSG code, and the
+  extent of the product placements, placed as `read` places them. A file without a map conversion is reported
+  with `declared_crs: null` and the warning `ifc.no_map_conversion`; an IFC 2X3 file adds `ifc.ifc2x3_best_effort`.
+- **Products** are the `IfcElement`s minus the `IfcFeatureElement`s (openings and other features). An opening is
+  never an object: it is cut from its element's body. Each product carries its class, name and containers (the
+  names of its spatial structure, outermost first). The payload is `ContextProduct` (`coypu_model/context_models.py`):
+  its world triangles, E, N, H in the project CRS, and its anchor, the centre of its bounding box.
+- **Placement.** With a map conversion, a model point (x, y, z) in metres goes to
+  `E = E0 + a·sx·x − b·sy·y`, `N = N0 + b·sx·x + a·sy·y`, `H = H0 + sz·z`. (a, b) is the unit x axis
+  (`XAxisAbscissa`, `XAxisOrdinate`). The scales are the map conversion's `Scale`, and IFC 4.3's `ScaleY` and
+  `ScaleZ` when given, with the map unit's ratio to the metre. Without one, the model is turned by
+  `insertion_rotation_deg` about its vertical axis and moved to `insertion_point`. A file with neither is refused
+  with `ifc.insertion_required` before any geometry is read; it is never placed at the origin. Then the source CRS
+  goes through the framework's `CrsTransform`, as for every source; heights are not transformed. The coordinate
+  order of an IFC model is `EN`.
+- **Caps.** A file over 512 MiB is refused with `ifc.file_too_large`. A product over 2 M triangles is skipped and
+  counted in the warning `ifc.product_too_large`, and a source over 20 M triangles stops with
+  `ifc.source_too_large`.
+- **Work.** A file over 1 MiB is opened and meshed in a child process (`jobs.run_job`), so a cancel ends it within the
+  job poll and the server keeps answering. The child's reply is a checked frame (`ifc.child_reply` when it is
+  malformed). `import.run` reuses the inspection of the request's parse scope.
+- **Re-import** reconciles on GlobalIds, and the change report compares `product_hash`: the class, the name and the
+  vertices rounded to 1 mm. A product whose GlobalId stays keeps its id, whatever its name.
+- **Display.** `context.tiles` and `context.mesh` serve the kind `models`: a tile holds the products whose anchor
+  falls in it, baked flat-shaded on one surface per class family (`coypu_io_mesh/models.py`: walls, slabs and
+  roofs, columns and beams, railings and members, geographic elements, others; materials `ifc_wall` to
+  `ifc_other`). The object summary gives `global_id`, `ifc_class`, `name` and `container`. `context.tile`, the
+  draped outlines, refuses the kind with `context.models_not_draped`.
+- **Never re-exported.** `ifc.export` leaves out every context source, so no product of an IFC context source
+  reaches an export.
 
 ## Plugins
 

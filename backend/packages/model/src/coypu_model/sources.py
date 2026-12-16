@@ -14,6 +14,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from coypu_kernel.ids import EntityId, new_id
+from coypu_kernel.messages import keyed
+from coypu_model.message_keys import MESSAGES as MODEL_MESSAGES
 from coypu_model.vegetation import NEAR_BAND_M, TREE_SPACING_M
 
 
@@ -37,6 +39,7 @@ class SourceKind(StrEnum):
     VEGETATION = "vegetation"
     WATER = "water"
     BASEMAP = "basemap"  # drawn lines, points and texts of a DXF drawing, shown in the 3D and plan views
+    MODELS = "models"  # T-226: the products of another party's IFC model, each keyed by its GlobalId
 
 
 BASEMAP_HEIGHT_MODES = ("file", "drape", "flat")  # T-183: where a base map's vertices sit (ImportSettings)
@@ -44,6 +47,32 @@ MAX_ARC_TOLERANCE_M = 1.0  # the largest chord tolerance an arc may be flattened
 MIN_ARC_TOLERANCE_M = 0.001  # and the smallest (T-183)
 MAX_HIDDEN_LAYERS = 10_000  # the most layers a base map's settings may hide (T-183)
 MAX_DRAWING_UNIT_M = 1000.0  # the largest metres per drawing unit an override may give (T-183)
+MAX_INSERTION_M = 1e8  # T-226: the largest coordinate an insertion point may hold (ANCHOR_MAX_M below)
+MAX_INSERTION_ROTATION_DEG = 360.0
+
+
+def check_insertion(point: object, rotation_deg: object) -> None:
+    """Refuse an insertion point that is not three finite numbers within MAX_INSERTION_M, or a rotation that
+    is not a finite angle within ±MAX_INSERTION_ROTATION_DEG (T-226)."""
+    if point is not None:
+        values = tuple(point) if isinstance(point, (tuple, list)) else ()
+        usable = len(values) == 3 and all(
+            isinstance(value, (int, float))
+            and not isinstance(value, bool)
+            and math.isfinite(value)
+            and abs(value) <= MAX_INSERTION_M
+            for value in values
+        )
+        if not usable:
+            raise keyed(MODEL_MESSAGES, "import.insertion_point", limit=MAX_INSERTION_M)
+    rotation = rotation_deg
+    if (
+        isinstance(rotation, bool)
+        or not isinstance(rotation, (int, float))
+        or not math.isfinite(rotation)
+        or abs(rotation) > MAX_INSERTION_ROTATION_DEG
+    ):
+        raise keyed(MODEL_MESSAGES, "import.insertion_rotation")
 
 
 @dataclass(frozen=True)
@@ -127,8 +156,14 @@ class ImportSettings:
     arc_tolerance_m: float = 0.05
     # DXF base map (T-183): the layers the user hides. source.update changes it, so the change is a command.
     hidden_layers: tuple[str, ...] = ()
+    # IFC models (T-226): where a model with no map conversion is placed. Its origin goes to the insertion
+    # point (E, N, H in the import's CRS), after a turn of `insertion_rotation_deg` counter-clockwise seen
+    # from above about the vertical axis through the origin. A model with a map conversion ignores both.
+    insertion_point: tuple[float, float, float] | None = None
+    insertion_rotation_deg: float = 0.0
 
     def __post_init__(self) -> None:
+        check_insertion(self.insertion_point, self.insertion_rotation_deg)
         names = self.hidden_layers
         if len(names) > MAX_HIDDEN_LAYERS or len(set(names)) != len(names):
             raise ValueError(f"hidden_layers must be unique names, at most {MAX_HIDDEN_LAYERS}")
@@ -336,11 +371,13 @@ def reconcile(
     previous: Sequence[ObjectRecord],
     current: Mapping[str, str],
     make_id: Callable[[], EntityId] = _new_entity_id,
+    key_id: Callable[[str], EntityId] | None = None,
 ) -> Reconciliation:
     """Match a re-import to the previous import on the objects' own keys.
 
     `current` maps key -> content hash. A matched key keeps its GUID whether or not its hash changed; an
-    unmatched current key gets a fresh GUID from `make_id`; a previous key absent from `current` is removed.
+    unmatched current key gets a fresh GUID from `make_id`, or from `key_id(key)` when it is given (T-226: an
+    IFC product's id follows its GlobalId); a previous key absent from `current` is removed.
     `objects` follows the order of `current`.
     """
     known: dict[str, ObjectRecord] = {}
@@ -357,7 +394,7 @@ def reconcile(
         match = known.get(key)
         if match is None:
             added.append(key)
-            objects.append(ObjectRecord(key, make_id(), content_hash))
+            objects.append(ObjectRecord(key, make_id() if key_id is None else key_id(key), content_hash))
             continue
         (unchanged if match.content_hash == content_hash else changed).append(key)
         objects.append(ObjectRecord(key, match.id, content_hash))

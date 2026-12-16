@@ -9,7 +9,8 @@ can name each element. Without ifcopenshell the reader refuses with `model.ifc_u
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import os
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final
@@ -33,6 +34,7 @@ from coypu_kernel.cancel import CancelToken
 DEFAULT_CLASSES: Final = ("IfcElement",)
 LEFT_OUT: Final = ("IfcFeatureElement",)  # openings and other features that cut or add to an element
 SEPARATOR: Final = ":"
+GEOMETRY_THREADS: Final = 8  # the most threads ifcopenshell's geometry iterator takes for one read (T-226)
 
 
 @dataclass(frozen=True, eq=False)
@@ -99,39 +101,82 @@ def _chosen(model: Any, guid: str | None, classes: Sequence[str]) -> list[Any]:
     return [found[key] for key in sorted(found)]
 
 
+def _shapes(
+    geom: Any, settings: Any, model: Any, elements: Sequence[Any], token: CancelToken | None
+) -> Iterator[tuple[Any, np.ndarray, np.ndarray]]:
+    """Each element with its world vertices and triangles, in the order of `elements`. One element is
+    tessellated alone; several go through ifcopenshell's geometry iterator on up to GEOMETRY_THREADS threads,
+    which is about four times faster for thousands of elements (T-226). An element with no body, or one
+    ifcopenshell cannot tessellate, is left out."""
+    bodied = [element for element in elements if getattr(element, "Representation", None) is not None]
+    if len(bodied) <= 1:
+        for element in bodied:
+            if token is not None:
+                token.check()
+            try:
+                shape = geom.create_shape(settings, element)
+            except Exception:  # an element ifcopenshell cannot tessellate is left out
+                continue
+            yield element, _verts(shape), _faces(shape)
+        return
+    threads = max(1, min(GEOMETRY_THREADS, os.cpu_count() or 1))
+    found: dict[int, tuple[np.ndarray, np.ndarray]] = {}
+    iterator = geom.iterator(settings, model, threads, include=bodied)
+    if iterator.initialize():
+        while True:
+            if token is not None:
+                token.check()
+            shape = iterator.get()
+            found[int(shape.id)] = (_verts(shape), _faces(shape))
+            if not iterator.next():
+                break
+    for element in bodied:
+        meshed = found.pop(element.id(), None)
+        if meshed is not None:
+            yield element, meshed[0], meshed[1]
+
+
+def _verts(shape: Any) -> np.ndarray:
+    return np.asarray(shape.geometry.verts, dtype=np.float64).reshape(-1, 3)
+
+
+def _faces(shape: Any) -> np.ndarray:
+    return np.asarray(shape.geometry.faces, dtype=np.int64).reshape(-1, 3)
+
+
 def read_ifc_elements(
     path: Path,
     guid: str | None = None,
     classes: Sequence[str] = DEFAULT_CLASSES,
     token: CancelToken | None = None,
+    *,
+    max_triangles: int = MAX_TRIANGLES,
+    max_element_triangles: int | None = None,
+    skipped: list[str] | None = None,
 ) -> tuple[ElementMesh, ...]:
     """The world triangles of each chosen element, by the file's order. An element with no body geometry is
-    left out; none at all is `model.empty`."""
+    left out; none at all is `model.empty`. The elements together hold at most `max_triangles`, else
+    `model.too_many_triangles`. An element over `max_element_triangles` is left out, and its GUID appended to
+    `skipped` when it is given (T-226)."""
     _ifcopenshell_module, geom = _ifcopenshell()
     model = _open(Path(path))
     settings = geom.settings()
     settings.set("use-world-coords", True)
     meshes: list[ElementMesh] = []
     total = 0
-    for element in _chosen(model, guid, classes):
-        if token is not None:
-            token.check()
-        if getattr(element, "Representation", None) is None:
-            continue
-        try:
-            shape = geom.create_shape(settings, element)
-        except Exception:  # an element ifcopenshell cannot tessellate is left out
-            continue
-        verts = np.asarray(shape.geometry.verts, dtype=np.float64).reshape(-1, 3)
-        faces = np.asarray(shape.geometry.faces, dtype=np.int64).reshape(-1, 3)
+    for element, verts, faces in _shapes(geom, settings, model, _chosen(model, guid, classes), token):
         if len(faces) == 0:
             continue
+        if max_element_triangles is not None and len(faces) > max_element_triangles:
+            if skipped is not None:
+                skipped.append(str(element.GlobalId))
+            continue
         total += len(faces)
-        if total > MAX_TRIANGLES:
+        if total > max_triangles:
             raise ModelError(
                 errors.TOO_MANY_TRIANGLES,
-                f"the elements have more than {MAX_TRIANGLES} triangles",
-                limit=MAX_TRIANGLES,
+                f"the elements have more than {max_triangles} triangles",
+                limit=max_triangles,
             )
         ifc_class = element.is_a()
         material = Material(f"{ifc_class}{SEPARATOR}{element.GlobalId}", DEFAULT_RGBA)

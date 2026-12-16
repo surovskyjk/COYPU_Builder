@@ -99,6 +99,7 @@ from coypu_io_gis.imagery import layer_for_payload, register_imagery_readers
 from coypu_io_gis.imagery.cuzk_wmts import tile_report
 from coypu_io_gis.imagery.mesh_tiles import ImageryTile, compose_tile, height_range
 from coypu_io_gis.message_keys import MESSAGES as GIS_MESSAGES
+from coypu_io_gis.models import register_model_readers
 from coypu_io_gis.providers import is_snapshot, provider_known, provider_reader, register_builtin_providers
 from coypu_io_gis.providers.fetch import HttpError
 from coypu_io_gis.sources.hints import ProductHints, product_hints
@@ -135,6 +136,7 @@ from coypu_io_landxml import design_csv
 from coypu_io_landxml.design_csv import PiRow, VpiRow
 from coypu_io_landxml.reader import LandXmlAlignment, read_landxml, to_alignment
 from coypu_io_mesh import buildings as mesh_buildings  # noqa: F401 (registers the BUILDINGS builder)
+from coypu_io_mesh import models as mesh_models  # noqa: F401 (registers the MODELS builder, T-226)
 from coypu_io_mesh import vegetation as mesh_vegetation  # noqa: F401 (registers the VEGETATION builder)
 from coypu_io_mesh import water as mesh_water  # noqa: F401 (registers the WATER builder)
 from coypu_io_mesh.context_mesh import MESH_BUILDERS, MeshBakeTimeout
@@ -177,7 +179,8 @@ from coypu_kinematics.run import Stop
 from coypu_kinematics.table import StopTime, bake_run_table
 from coypu_kinematics.trainset_def import Trainset
 from coypu_kinematics.vehicle import CarSpec, CoypuVehicleRows, TractionBand, VehicleDynamics, VehicleSpec
-from coypu_model.context import CONTEXT_KINDS, NOTE_MAX, ContextFeature, ObjectOverride, refused_character
+from coypu_model.context import NOTE_MAX, ContextFeature, ObjectOverride, refused_character
+from coypu_model.context_models import CONTEXT_OBJECT_KINDS
 from coypu_model.sources import (
     Anchor,
     BBoxClip,
@@ -433,6 +436,7 @@ from coypu_server.context import (
     mesh_bytes_estimate,
     mesh_context,
 )
+from coypu_server.context_import import reader_available, refuse_draped_models, taken_ids
 from coypu_server.design_cache import evaluation_of
 from coypu_server.errors import ProtocolError
 from coypu_server.message_keys import MESSAGES as SERVER_MESSAGES
@@ -461,6 +465,7 @@ from coypu_server.track_mesh_cache import LayoutKey, design_content_key, layout_
 register_builtin_readers()
 register_vector_readers()
 register_imagery_readers()
+register_model_readers()
 register_builtin_providers()
 
 log = logging.getLogger(__name__)
@@ -1471,7 +1476,7 @@ def _reopen_source(
             raised.append(_FROM_CACHE_WARNING.format(name=name))
         if legacy:
             raised.append(LEGACY_WARNING.format(name=name))
-        context_file = isinstance(origin, FileOrigin) and dataset.kind in CONTEXT_KINDS
+        context_file = isinstance(origin, FileOrigin) and dataset.kind in CONTEXT_OBJECT_KINDS
         if changed and not context_file:  # a context file's change is settled by `_settle_open` (T-156)
             raised.append(REREAD_DIFFERS_WARNING.format(name=name, count=changed))
         raised_now = tuple(w for w in dict.fromkeys(raised) if w not in kept)
@@ -1611,7 +1616,7 @@ def _reads_differently(stored: coypub.StoredSource, outcome: ImportOutcome | Non
     behaviour of T-145, so they are not in this set."""
     if outcome is None or not isinstance(stored.dataset.origin, FileOrigin):
         return False
-    if stored.dataset.kind not in CONTEXT_KINDS:
+    if stored.dataset.kind not in CONTEXT_OBJECT_KINDS:
         return False
     recon = outcome.reconciliation
     return bool(recon.added or recon.changed or recon.removed)
@@ -2637,9 +2642,11 @@ def _settings_from_dto(dto: ImportSettingsDTO) -> ImportSettings:
             label_attribute=dto.label_attribute,
             arc_tolerance_m=dto.arc_tolerance_m,
             hidden_layers=tuple(dto.hidden_layers),
+            insertion_point=None if dto.insertion_point is None else tuple(dto.insertion_point),
+            insertion_rotation_deg=dto.insertion_rotation_deg,
         )
     except ValueError as exc:
-        raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
+        raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc), **_keyed_fields(exc)) from exc
 
 
 def _settings_to_dto(settings: ImportSettings) -> ImportSettingsDTO:
@@ -2664,6 +2671,8 @@ def _settings_to_dto(settings: ImportSettings) -> ImportSettingsDTO:
         label_attribute=settings.label_attribute,
         arc_tolerance_m=settings.arc_tolerance_m,
         hidden_layers=settings.hidden_layers,
+        insertion_point=settings.insertion_point,
+        insertion_rotation_deg=settings.insertion_rotation_deg,
     )
 
 
@@ -2750,6 +2759,7 @@ def _inspect_result(report: InspectReport, hints: ProductHints | None = None) ->
         warnings=tuple(report.warnings),
         warning_refs=warning_refs_of(report),
         attribution_hint=None if hints is None else hints.attribution,
+        schema=report.schema,
     )
 
 
@@ -2863,7 +2873,18 @@ async def handle_import_inspect(session: Session, params: dict[str, Any] | None)
 
 
 def _run_import_with_coverage(
-    paths, kind, settings, project_crs, alignments, name, format_id, previous, licence, attribution, store
+    paths,
+    kind,
+    settings,
+    project_crs,
+    alignments,
+    name,
+    format_id,
+    previous,
+    licence,
+    attribution,
+    store,
+    taken=frozenset(),
 ):
     """Blocking: the import and the clip polygon it used (the source's coverage), from a snapshot of the
     alignments.
@@ -2881,6 +2902,7 @@ def _run_import_with_coverage(
         licence=licence,
         attribution=attribution,
         store=store,
+        taken_ids=taken,
     )
     return outcome, clip_polygon(settings.clip, alignments)
 
@@ -2975,6 +2997,7 @@ async def handle_import_run(session: Session, params: dict[str, Any] | None) -> 
             licence,
             attribution,
             store,
+            taken_ids(project) if kind == SourceKind.MODELS else frozenset(),
         )
     except CrsRequired as exc:
         raise ProtocolError(ErrorCode.CRS_REQUIRED, str(exc)) from exc
@@ -3433,7 +3456,7 @@ def _context_override(session: Session, project: ProjectState, req: ContextOverr
     group is the object's override row (T-166 B1)."""
     source_id, entry = _owner_of(project, req.object_id)
     kind = entry.dataset.kind
-    if kind not in CONTEXT_KINDS:
+    if kind not in CONTEXT_OBJECT_KINDS:
         raise ProtocolError(
             ErrorCode.BAD_PARAMS,
             f"'{req.object_id}' is an object of a {kind.value} source, which takes no override",
@@ -3545,6 +3568,7 @@ def _reader_dto(reader: Any) -> ImportFormatReaderDTO | None:
             format_id=str(reader.format_id),
             kinds=tuple(sorted(str(kind.value) for kind in reader.kinds)),
             suffixes=tuple(str(suffix) for suffix in reader.suffixes),
+            available=reader_available(reader),
         )
     except Exception:  # plugin boundary: a reader with broken attributes is left out, plugin_report says why
         return None
@@ -4580,9 +4604,9 @@ async def handle_terrain_tile(session: Session, params: dict[str, Any] | None) -
 
 def _context_kind(raw: str) -> SourceKind:
     kind = _source_kind(raw)
-    if kind not in CONTEXT_KINDS:
+    if kind not in CONTEXT_OBJECT_KINDS:
         raise ProtocolError(
-            ErrorCode.BAD_PARAMS, f"'{raw}' is not a context kind (buildings, vegetation or water)"
+            ErrorCode.BAD_PARAMS, f"'{raw}' is not a context kind (buildings, vegetation, water or models)"
         )
     return kind
 
@@ -4602,7 +4626,7 @@ async def _context_index(session: Session, project: ProjectState, cache: Context
     if cache.indexing is None:
         entries = list(project.sources.items())
         features = sum(
-            len(entry.dataset.objects) for _, entry in entries if entry.dataset.kind in CONTEXT_KINDS
+            len(entry.dataset.objects) for _, entry in entries if entry.dataset.kind in CONTEXT_OBJECT_KINDS
         )
         if features <= INDEX_OFF_LOOP_FEATURES:
             cache.index = build_index(entries, _index_stamp(cache))
@@ -4695,6 +4719,7 @@ async def handle_context_tile(session: Session, params: dict[str, Any] | None) -
     project = _require_project(session)
     req = _convert(params, ContextTileParams)
     kind = _context_kind(req.kind)
+    refuse_draped_models(kind)
     base = project.base_point or BasePoint(0.0, 0.0, 0.0)  # as of this request's place in the order
     cache = project.context_cache()
     index = await _context_index(session, project, cache)

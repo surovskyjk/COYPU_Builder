@@ -67,3 +67,23 @@ def run_sleep_job(report: str) -> None:
     from coypu_io_gis.jobs import run_job
 
     run_job("coypu_io_gis.job_probes:sleep_and_report", (report,), 120.0)
+
+
+HELD_READ_FOLDER = "COYPU_HELD_READ"  # the environment variable naming the folder of `held_ifc_read` (T-226)
+
+
+def held_ifc_read(path: str, needs_georeference: bool, *, token: object = None) -> bytes:
+    """The IFC context read held at its start (T-226): writes this child's pid to `child.pid` in the folder
+    that HELD_READ_FOLDER names, waits until a `gate` file appears there (at most a minute), then reads as
+    `read_job` does. A cancel test holds the read here, so the cancel never races it."""
+    folder = Path(os.environ[HELD_READ_FOLDER])
+    target = folder / "child.pid"
+    partial = target.with_name(target.name + ".partial")
+    partial.write_text(str(os.getpid()), encoding="ascii")
+    os.replace(partial, target)
+    deadline = time.monotonic() + 60.0
+    while not (folder / "gate").exists() and time.monotonic() < deadline:
+        time.sleep(0.01)
+    from coypu_io_gis.models.ifc_reader import read_job
+
+    return read_job(path, needs_georeference, token=token)

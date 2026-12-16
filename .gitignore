@@ -58,6 +58,7 @@ private/
 *.rspm
 *.rsk
 *.ifc
+!backend/tests/fixtures/ifc/*.ifc
 *.ifczip
 *.tif
 *.tiff

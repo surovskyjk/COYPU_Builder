@@ -129,6 +129,30 @@ it on success, and writes nothing to the document. Two exports of an unchanged p
 byte-identical, and an edit followed by its undo gives the same bytes. Its path is absolute, outside the repository and
 ends in `.ifc`; an existing file is replaced only with `overwrite`. A cancelled export leaves no file.
 
+## Import as context (T-226)
+
+Another party's IFC model enters a project as a context source of kind `models`, never as design. The import is
+described with the other sources in `import-framework.md` ("IFC models"); this section gives its IFC side. The code
+is `context_import.py` here (the georeference, the products and the placement) and `coypu_io_gis/models/ifc_reader.py`
+(the reader).
+
+- **Schemas.** IFC 4 and IFC 4.3 are read fully. IFC 2X3 is read on a best-effort basis, with the warning
+  `ifc.ifc2x3_best_effort`: its map conversion does not exist, so it is placed by an insertion point.
+- **Georeference.** `read_georeference(path)` reads the `IfcMapConversion` of the model's 3D `Model` context:
+  `Eastings`, `Northings`, `OrthogonalHeight`, `XAxisAbscissa`, `XAxisOrdinate` and `Scale` (IFC 4.3 also
+  `ScaleY` and `ScaleZ`), and the name of its `IfcProjectedCRS` with the ratio of its map unit to the metre. Only
+  a name of the form `EPSG:<code>` becomes the source's declared CRS.
+- **Products.** `list_products(path)` gives each element product's GlobalId, class, name and containers, and the
+  origin of its placement. The products are T-192's classes (`IfcElement`) minus `IfcFeatureElement`. A container
+  is a spatial element that holds the product (`IfcRelContainedInSpatialStructure`) or one that aggregates it,
+  then each spatial element above it, outermost first.
+- **Identity.** A product's key is its GlobalId, and its id is the UUID the GlobalId expands to
+  (`guid.entity_id_of`) while the project holds no such id; otherwise it is `uuid5(source id, GlobalId)`.
+- **Geometry.** The body comes from `read_ifc_elements` (T-192) in model coordinates, with each opening cut from its
+  element. A product with no body geometry is left out, as T-192 leaves it out.
+- **Not exported.** The export's view leaves every context source out, so a model imported as context never
+  reaches `ifc.export`, and none of its GlobalIds is written again.
+
 ## Validation
 
 `ifc.validate` is a read. Layer 1 is ifcopenshell's schema validation, each statement one `ifc.schema` finding. The

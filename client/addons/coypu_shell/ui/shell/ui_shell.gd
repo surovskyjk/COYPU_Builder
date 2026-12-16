@@ -145,11 +145,12 @@ const SWATCH_PX := 12
 const SWATCH_GAP_PX := 6
 ## The order of the popover's entries by kind (S4): the terrain's and imagery's first, then the context kinds. Within a kind the entries
 ## sort by name, case-insensitively. Only the popover sorts: `Session.data_sources()` keeps its own order.
-const POPOVER_KIND_ORDER := ["terrain", "imagery", "buildings", "vegetation", "water"]
+const POPOVER_KIND_ORDER := ["terrain", "imagery", "buildings", "vegetation", "water", "models"]
 ## The heading of each entry of the popover, by the kind of source: the terrain's and imagery's, and the context kinds' (T-155 Part C).
 static func kind_titles() -> Dictionary:
 	return {"terrain": TranslationServer.translate("Terrain"), "imagery": TranslationServer.translate("Imagery"), "buildings": TranslationServer.translate("Buildings"),
-		"vegetation": TranslationServer.translate("Vegetation"), "water": TranslationServer.translate("Water")}
+		"vegetation": TranslationServer.translate("Vegetation"), "water": TranslationServer.translate("Water"),
+		"models": TranslationServer.translate("Models")}
 ## The seam of the popover's link buttons (T-155 Part C): a press hands its URL to this Callable when one is set, else to
 ## `OS.shell_open`. A test sets it, so no browser opens. Nothing in the application sets it.
 static var open_url_seam := Callable()

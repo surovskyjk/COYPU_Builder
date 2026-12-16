@@ -428,8 +428,10 @@ source = { editable = "packages/io-gis" }
 dependencies = [
     { name = "coypu-design" },
     { name = "coypu-document" },
+    { name = "coypu-io-ifc" },
     { name = "coypu-io-landxml" },
     { name = "coypu-io-mesh" },
+    { name = "coypu-io-model" },
     { name = "coypu-kernel" },
     { name = "coypu-kinematics" },
     { name = "coypu-model" },
@@ -456,8 +458,10 @@ gis = [
 requires-dist = [
     { name = "coypu-design", editable = "packages/design" },
     { name = "coypu-document", editable = "packages/document" },
+    { name = "coypu-io-ifc", editable = "packages/io-ifc" },
     { name = "coypu-io-landxml", editable = "packages/io-landxml" },
     { name = "coypu-io-mesh", editable = "packages/io-mesh" },
+    { name = "coypu-io-model", editable = "packages/io-model" },
     { name = "coypu-kernel", editable = "packages/kernel" },
     { name = "coypu-kinematics", editable = "packages/kinematics" },
     { name = "coypu-model", editable = "packages/model" },

@@ -305,6 +305,7 @@ class InspectReport:
     nodata_dtype: str | None = None
     # the keyed form of each warning, parallel to `warnings` (ADR 0019); empty until the inspection gives them
     warning_refs: tuple[MessageRef, ...] = ()
+    schema: str | None = None  # the file's schema when its format has one, e.g. "IFC4X3_ADD2" (T-226)
 
 
 @dataclass(frozen=True)

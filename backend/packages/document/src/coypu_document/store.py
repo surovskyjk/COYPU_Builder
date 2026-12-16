@@ -117,6 +117,7 @@ ALLOWED_SUFFIXES = frozenset(
         ".gpkg",
         ".shp",
         ".dxf",
+        ".ifc",
         ".osm",
         ".png",
         ".jpg",

@@ -545,6 +545,7 @@ Read a context-data source cheaply (terrain, imagery, later buildings, vegetatio
 | `warning_refs` | `tuple[MessageRef, ...]` | `()` |
 | `attribution_hint` | `str | None` | `None` |
 | `started_revision` | `int` | `0` |
+| `schema` | `str | None` | `None` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NOT_FOUND`, `E_INTERNAL`, `E_BUSY`, `E_NO_PROJECT`, `E_CRS_REQUIRED`, `E_EMPTY`, `E_CANCELLED`, `E_DEADLINE`
 

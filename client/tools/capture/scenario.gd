@@ -63,6 +63,8 @@ const LUMA_MEAN_MIN := 0.05
 const LUMA_MEAN_MAX := 0.95
 
 const LOCALES: Array[String] = ["pseudo"]
+## The context kinds a shot's `pick_context` may name (T-226).
+const PICK_CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
 const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast"]
 ## The keys of a `round_trip` block (T-145 B).
 const _ROUND_TRIP_KEYS: Array[String] = ["reopen_before"]
@@ -72,7 +74,7 @@ const _SHOT_KEYS: Array[String] = [
 	"scene_fraction_max", "import_dialog", "bottom_tab", "focus", "between_stops", "pointer", "select_source", "hidden_sources",
 	"select_alignment", "inspector_details", "view_mode", "msaa", "terrain_opacity", "diagnostics_quantity", "diagnostics_scale",
 	"context_checks", "frame_s", "tint_poses", "orbit_view", "ribbon_tab", "runs", "run_picker", "look", "overlays", "sun_utc", "mast_at_focus", "mast_offset_e_m",
-	"mast_present",
+	"mast_present", "pick_context",
 ]
 ## The keys of a shot's `pointer` block (T-141): one of them, which places the pointer on the timeline bar or the Profile tab.
 const _POINTER_KEYS: Array[String] = ["scrub_s", "stop_index", "profile_fraction"]
@@ -809,7 +811,7 @@ func _read_ui(label: String, raw: Dictionary, target: Dictionary, allow_dialog: 
 			_errors.append("%s: focus must be one of %s, got %s" % [label, ", ".join(FOCUS_REGIONS), JSON.stringify(raw["focus"])])
 	if target.get("ui", DEFAULT_UI) == "hidden":
 		for key in ["preset", "panel_opacity", "dialog", "bottom_tab", "focus", "pointer", "select_source", "hidden_sources", "select_alignment",
-				"inspector_details"]:
+				"inspector_details", "pick_context"]:
 			if raw.has(key):
 				_errors.append("%s: %s needs \"ui\": \"visible\"" % [label, key])
 
@@ -821,6 +823,8 @@ func _read_ui(label: String, raw: Dictionary, target: Dictionary, allow_dialog: 
 ## T-207 D: it may also be an alignment's name (the first alignment with that name, in the order the project lists them), so a
 ## sample written again (its designs listed by a new id) selects the same design.
 ## `inspector_details: true` opens the Details of the shown subject before the shot and waits for a source's detail reply.
+## T-226: `pick_context` names a context kind; once the context has settled, the driver picks the object of that kind nearest the
+## view's centre, as a click on it does, so the Inspector shows its card.
 func _read_source_keys(label: String, raw: Dictionary, target: Dictionary) -> void:
 	if raw.has("select_alignment"):
 		var value: Variant = raw["select_alignment"]
@@ -848,6 +852,13 @@ func _read_source_keys(label: String, raw: Dictionary, target: Dictionary) -> vo
 			target["select_source"] = raw["select_source"]
 		else:
 			_errors.append("%s: select_source must be a non-empty source name, got %s" % [label, JSON.stringify(raw["select_source"])])
+	if raw.has("pick_context"):
+		if raw["pick_context"] is String and PICK_CONTEXT_KINDS.has(raw["pick_context"]):
+			target["pick_context"] = raw["pick_context"]
+		else:
+			_errors.append("%s: pick_context must be one of %s, got %s" % [label, ", ".join(PICK_CONTEXT_KINDS), JSON.stringify(raw["pick_context"])])
+		if raw.has("select_source") or raw.has("select_alignment"):
+			_errors.append("%s: pick_context selects a context object; give no select_source or select_alignment with it" % label)
 	if raw.has("hidden_sources"):
 		var names: Variant = raw["hidden_sources"]
 		if names is Array and not (names as Array).is_empty() and _are_source_names(names as Array):

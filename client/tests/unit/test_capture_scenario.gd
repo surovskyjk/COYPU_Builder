@@ -807,6 +807,18 @@ func test_the_source_keys_need_the_visible_shell() -> void:
 	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "hidden_sources": ["Synthetic cutting"]}'), "hidden_sources needs \"ui\": \"visible\"")
 
 
+## T-226: `pick_context` names a context kind, needs the visible shell, and selects nothing else.
+func test_pick_context_names_a_context_kind_and_needs_the_visible_shell() -> void:
+	var scenario := _shot('{"name": "a", "camera": "orbit", "ui": "visible", "pick_context": "models"}')
+	assert_bool(scenario.is_valid()).append_failure_message(str(scenario.errors())).is_true()
+	assert_str(String(scenario.shots[0]["pick_context"])).is_equal("models")
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "pick_context": "models"}'), "pick_context needs \"ui\": \"visible\"")
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "ui": "visible", "pick_context": "terrain"}'), "pick_context must be one of")
+	_assert_error_mentions(
+		_shot('{"name": "a", "camera": "orbit", "ui": "visible", "pick_context": "models", "select_source": "Synthetic cutting"}'),
+		"pick_context selects a context object")
+
+
 func test_remove_source_dialog_needs_a_source_to_select() -> void:
 	var scenario := _shot('{"name": "a", "camera": "orbit", "ui": "visible", "dialog": "remove_source"}')
 	_assert_error_mentions(scenario, 'dialog "remove_source" needs select_source')

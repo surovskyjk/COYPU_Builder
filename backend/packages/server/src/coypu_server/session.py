@@ -34,7 +34,8 @@ from coypu_kernel.terrain_surface import TerrainStack
 from coypu_kinematics.run import KinematicsRun, Stop
 from coypu_kinematics.trainset_def import Trainset
 from coypu_kinematics.vehicle import CoypuVehicleRows
-from coypu_model.context import CONTEXT_KINDS, ObjectOverride
+from coypu_model.context import ObjectOverride
+from coypu_model.context_models import CONTEXT_OBJECT_KINDS
 from coypu_model.review import ReviewTopic
 from coypu_model.sources import ChangeReport, SourceDataset, SourceKind
 from coypu_server.design_cache import EvaluationCache
@@ -663,7 +664,7 @@ class ProjectState:
             tuple(
                 (source_id, entry.generation, entry.shown, entry.available)
                 for source_id, entry in self.sources.items()
-                if entry.dataset.kind in CONTEXT_KINDS
+                if entry.dataset.kind in CONTEXT_OBJECT_KINDS
             ),
         )
 

@@ -23,8 +23,8 @@ extends Node3D
 ## Layers: one layer per kind in `Session.layers()` ([constant KINDS]), defined here. A hidden kind's tiles are not drawn and are
 ## not requested.
 
-const KINDS: Array[String] = ["buildings", "vegetation", "water"]
-const CONTEXT_TITLES := {"buildings": "Buildings", "vegetation": "Vegetation", "water": "Water"}
+const KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
+const CONTEXT_TITLES := {"buildings": "Buildings", "vegetation": "Vegetation", "water": "Water", "models": "Models"}
 ## The status-bar sentence while an attached woodland is drawn with fewer trees than it has (T-155 Part B, launch note 4).
 static func thinned_message() -> String:
 	return TranslationServer.translate("Some trees are not drawn: a tile's tree budget is full. A wider tree spacing at import uses fewer trees, so all of them fit.")

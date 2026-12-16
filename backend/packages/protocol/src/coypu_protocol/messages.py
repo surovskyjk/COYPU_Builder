@@ -489,6 +489,10 @@ class ImportSettingsDTO(msgspec.Struct, frozen=True):
     label_attribute: str | None = None  # DXF (T-183): the block attribute that labels a point; None = none
     arc_tolerance_m: float = 0.05  # DXF (T-183): the chord tolerance of flattened arcs, 0.001..1 m
     hidden_layers: tuple[str, ...] = ()  # DXF (T-183): the base-map layers the user hides
+    # IFC models (T-226): where a model with no map conversion is placed, (E, N, H) in the import's CRS, and
+    # its turn in degrees, counter-clockwise seen from above, about the vertical axis through its origin.
+    insertion_point: tuple[float, float, float] | None = None
+    insertion_rotation_deg: float = 0.0
 
 
 class ImportInspectParams(msgspec.Struct, frozen=True):
@@ -517,6 +521,7 @@ class ImportInspectResult(msgspec.Struct, frozen=True):
     # prefilled and editable; nothing is recorded unless `import.run` sends it back as `attribution`.
     attribution_hint: str | None = None
     started_revision: int = 0  # the document revision the job started from (T-163, ADR 0013 §5)
+    schema: str | None = None  # the file's schema when its format has one, e.g. "IFC4X3_ADD2" (T-226)
 
 
 class ImportRunParams(msgspec.Struct, frozen=True, kw_only=True):
@@ -524,7 +529,7 @@ class ImportRunParams(msgspec.Struct, frozen=True, kw_only=True):
     paths: tuple[str, ...] | None = None  # absolute; several files of one format are one source
     provider: str | None = None  # an online provider id; its files are fetched into the provider cache
     query: dict[str, Any] | None = None  # the provider's request: `clip`, limits
-    kind: str  # "terrain" | "imagery" | "buildings" | "vegetation" | "water"
+    kind: str  # "terrain" | "imagery" | "buildings" | "vegetation" | "water" | "basemap" | "models"
     settings: ImportSettingsDTO
     name: str | None = None
     format_id: str | None = None
@@ -786,6 +791,7 @@ class ImportFormatReaderDTO(msgspec.Struct, frozen=True):
     format_id: str
     kinds: tuple[str, ...]  # "terrain" | "imagery" | ...
     suffixes: tuple[str, ...]  # lower case, with the dot: ".las", ".tif"
+    available: bool = True  # False when the reader's optional dependency is not installed (T-226: ifc)
 
 
 class ImportFormatProviderDTO(msgspec.Struct, frozen=True):

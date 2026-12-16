@@ -7,7 +7,8 @@ from typing import Final
 
 MESSAGES: Final[dict[str, str]] = {
     "ifc.unavailable": (
-        "IFC export needs the optional ifcopenshell, which is not installed: run uv sync --extra ifc"
+        "IFC import and export need the optional ifcopenshell, which is not installed: "
+        "run uv sync --extra ifc"
     ),
     "ifc.no_crs": (
         "the project has no coordinate reference system; an IFC file needs one for its georeferencing"
@@ -62,4 +63,20 @@ MESSAGES: Final[dict[str, str]] = {
     "ifc.task_foreign_element": (
         "{name}: an assignment names the product {global_id}, which is not in the file's spatial structure"
     ),
+    "ifc.unreadable": "{name} is not an IFC file that ifcopenshell can read",
+    "ifc.file_too_large": "{name} is {size} bytes, more than the limit of {limit} bytes for an IFC file",
+    "ifc.insertion_required": (
+        "the IFC model has no map conversion: give an insertion point and a rotation to place it"
+    ),
+    "ifc.source_too_large": (
+        "the IFC model has more than {limit} triangles, the most a context source may hold"
+    ),
+    "ifc.product_too_large": (
+        "{count} products of the IFC model have more than {limit} triangles each and were skipped"
+    ),
+    "ifc.no_map_conversion": (
+        "the IFC model has no map conversion: it needs an insertion point and a rotation, and a CRS"
+    ),
+    "ifc.ifc2x3_best_effort": "the IFC model is IFC 2X3, which is read on a best-effort basis",
+    "ifc.child_reply": "the IFC reader's answer for {name} is malformed",
 }

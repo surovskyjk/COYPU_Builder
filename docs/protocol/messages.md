@@ -223,28 +223,35 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `ifc.bad_option` | `option`, `value` | `the option {option} cannot be {value}` |
 | `ifc.cannot_read` | `path`, `reason` | `cannot read {path}: {reason}` |
 | `ifc.cannot_write` | `path`, `reason` | `cannot write {path}: {reason}` |
+| `ifc.child_reply` | `name` | `the IFC reader's answer for {name} is malformed` |
 | `ifc.contained_twice` | `name`, `count` | `{name} is contained or aggregated {count} times, not once` |
 | `ifc.deferred` | `count`, `kind` | `{count} {kind} entities are not written by this export` |
 | `ifc.duplicate_global_id` | `global_id`, `count` | `the GlobalId {global_id} belongs to {count} objects` |
+| `ifc.file_too_large` | `name`, `size`, `limit` | `{name} is {size} bytes, more than the limit of {limit} bytes for an IFC file` |
+| `ifc.ifc2x3_best_effort` | — | `the IFC model is IFC 2X3, which is read on a best-effort basis` |
+| `ifc.insertion_required` | — | `the IFC model has no map conversion: give an insertion point and a rotation to place it` |
 | `ifc.no_axis_context` | — | `the IFC file has no Axis subcontext for the alignment` |
 | `ifc.no_body_context` | — | `the file has no Body subcontext for the terrain` |
 | `ifc.no_crs` | — | `the project has no coordinate reference system; an IFC file needs one for its georeferencing` |
 | `ifc.no_facility` | `ifc_class`, `design_id` | `no facility of class {ifc_class} holds the design {design_id}` |
+| `ifc.no_map_conversion` | — | `the IFC model has no map conversion: it needs an insertion point and a rotation, and a CRS` |
 | `ifc.no_terrain` | — | `the project has no terrain, so the export writes none` |
 | `ifc.not_contained` | `name` | `{name} is neither contained in nor aggregated by the spatial structure` |
 | `ifc.not_product` | `ifc_class` | `{ifc_class} is not a product class of IFC 4.3` |
 | `ifc.overwrite_refused` | `path` | `{path} exists; set overwrite to replace it` |
 | `ifc.path_not_absolute` | `path` | `the output path {path} is not absolute` |
 | `ifc.path_suffix` | `path` | `the output file {path} must end in .ifc` |
+| `ifc.product_too_large` | `count`, `limit` | `{count} products of the IFC model have more than {limit} triangles each and were skipped` |
 | `ifc.property_type` | `set`, `property`, `actual`, `expected` | `{set}.{property} holds a {actual} where its template takes {expected}` |
 | `ifc.reserved_prefix` | `set` | `the property set {set} uses a reserved prefix, Pset_ or Qto_` |
 | `ifc.schedule_order` | `name` | `{name}: the nesting order of the stage tasks and their finish-to-start sequence disagree` |
 | `ifc.schema` | `message` | `{message}` |
+| `ifc.source_too_large` | `limit` | `the IFC model has more than {limit} triangles, the most a context source may hold` |
 | `ifc.table_schema` | `found`, `expected` | `the product table is for {found}, not {expected}` |
 | `ifc.task_dates` | `name` | `{name}: the task finishes before it starts` |
 | `ifc.task_foreign_element` | `name`, `global_id` | `{name}: an assignment names the product {global_id}, which is not in the file's spatial structure` |
 | `ifc.type_without_class` | — | `a predefined type needs a class: give ifc_class with predefined_type` |
-| `ifc.unavailable` | — | `IFC export needs the optional ifcopenshell, which is not installed: run uv sync --extra ifc` |
+| `ifc.unavailable` | — | `IFC import and export need the optional ifcopenshell, which is not installed: run uv sync --extra ifc` |
 | `ifc.unknown_class` | `ifc_class` | `{ifc_class} is not a class of IFC 4.3` |
 | `ifc.unknown_entity` | `id` | `no entity has the id {id}` |
 | `ifc.unknown_kernel_segment` | `kind` | `the alignment has a segment of kind {kind}, which the IFC export does not write` |
@@ -252,6 +259,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `ifc.unknown_type` | `predefined_type`, `ifc_class` | `{predefined_type} is not a predefined type of {ifc_class}` |
 | `ifc.unknown_variant` | `id` | `no variant has the id {id}` |
 | `ifc.unmapped` | `count`, `kind` | `{count} {kind} entities have no IFC mapping and are not exported` |
+| `ifc.unreadable` | `name` | `{name} is not an IFC file that ifcopenshell can read` |
 | `ifc.value_not_finite` | — | `a property number is not finite` |
 | `ifc.value_type` | `value_type` | `a property value is {value_type}, not text, a number or a boolean` |
 
@@ -274,6 +282,20 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `gltf.unit_rotation` | `node` | `node {node} has a rotation that is not a unit quaternion` |
 | `gltf.uvs_shape` | `key` | `mesh {key} has texture coordinates that do not match its positions` |
 | `gltf.vertex_range` | `key`, `distance`, `limit` | `mesh {key} has a vertex {distance} m from its origin, more than {limit} m` |
+
+## coypu_model
+
+| Key | Arguments | English template |
+| --- | --- | --- |
+| `context.models_not_draped` | — | `a model's products are not draped outlines: context.tile serves buildings, vegetation and water, and context.mesh serves models` |
+| `context.product_anchor` | — | `a context product's anchor must be a finite (E, N) pair` |
+| `context.product_containers` | `limit` | `a context product names at most {limit} containers` |
+| `context.product_key` | `limit` | `a context product's key must be a GlobalId of 1 to {limit} characters` |
+| `context.product_text` | `field`, `limit` | `a context product's {field} must be text of at most {limit} characters` |
+| `context.product_triangles` | `count` | `a context product's triangles must be an (m, 3) array of indices of its {count} vertices` |
+| `context.product_vertices` | — | `a context product's vertices must be a non-empty (n, 3) array of finite numbers` |
+| `import.insertion_point` | `limit` | `the insertion point must be three finite numbers, east, north and height, each within {limit} m` |
+| `import.insertion_rotation` | — | `the insertion rotation must be a finite angle from -360 to 360 degrees` |
 
 ## coypu_server
 
