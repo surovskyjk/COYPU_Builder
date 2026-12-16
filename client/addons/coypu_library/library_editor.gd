@@ -428,13 +428,12 @@ func pointer_hit(screen: Vector2) -> PackedFloat64Array:
 	var camera := active_camera()
 	if camera == null:
 		return PackedFloat64Array()
-	var ground: Variant = ray_plane_hit(camera, screen, _pick_y)
+	var ground: Variant = ray_plane_hit(camera, screen, Origin.local_y(_pick_y))
 	var picked := _near_ground(_layer.pick(camera, screen), ground)
 	var at: Variant = picked["point"] if not picked.is_empty() else ground
 	if at == null:
 		return PackedFloat64Array()
-	var plan := Origin.plan_of(float(at.x), float(at.z))
-	return PackedFloat64Array([plan[0], plan[1], float(at.y) + float(Origin.base_point().z)])
+	return Origin.from_render(at)
 
 
 ## The object [method ObjectLayer.pick] found, kept only when its hit lies within [constant PICK_NEAR_M] of the pointer's ground hit (T-199
@@ -564,7 +563,7 @@ func _on_press(screen: Vector2, ctrl: bool) -> bool:
 	var picked := {}
 	if camera != null:
 		var ground_y := _pick_y if _pick_y_known else _focus_height()
-		picked = _near_ground(_layer.pick(camera, screen), ray_plane_hit(camera, screen, ground_y))
+		picked = _near_ground(_layer.pick(camera, screen), ray_plane_hit(camera, screen, Origin.local_y(ground_y)))
 	if not picked.is_empty():
 		Session.selection().select(SelectionState.KIND_OBJECT, String(picked["id"]))
 		return true
@@ -710,24 +709,28 @@ func _update_card() -> void:
 			_card.hide_card()
 
 
+## The scatter's footprint, drawn tile-local: the node is placed at its first corner, and every vertex is a small offset from it (T-233).
 func _draw_corners() -> void:
 	_corner_mesh.clear_surfaces()
 	var corners := _scatter.corners()
 	if corners.size() < 4:
 		return
 	var h := float(Origin.base_point().z) + _pick_y
+	var origin := Origin.to_base64(corners[0], corners[1], h)
+	Origin.place(_corners, origin)
 	_corner_mesh.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
 	for index in corners.size() / 2:
-		_corner_mesh.surface_add_vertex(Origin.to_godot(corners[2 * index], corners[2 * index + 1], h))
-	_corner_mesh.surface_add_vertex(Origin.to_godot(corners[0], corners[1], h))
+		_corner_mesh.surface_add_vertex(Origin.vector_of(Origin.diff64(Origin.to_base64(corners[2 * index], corners[2 * index + 1], h), origin)))
+	_corner_mesh.surface_add_vertex(Origin.vector_of(Origin.diff64(origin, origin)))
 	_corner_mesh.surface_end()
 
 
+## The height of the focus, base-relative (the plane a pointer is read on until a ghost gives one).
 func _focus_height() -> float:
 	if _main != null and _main.has_method("camera_manager"):
 		var manager: Variant = _main.call("camera_manager")
 		if manager != null:
-			return float((manager as CameraManager).focus_point().y)
+			return float((manager as CameraManager).focus_point64()[1])
 	return 0.0
 
 
@@ -759,7 +762,7 @@ func _sync_selection() -> void:
 	if _gizmo.is_dragging():
 		return
 	var transforms := _layer.transforms_of(selection.id())
-	_gizmo.bind(_layer.object(selection.id()), transforms[0] if not transforms.is_empty() else Transform3D.IDENTITY)
+	_gizmo.bind(_layer.object(selection.id()), transforms[0] if not transforms.is_empty() else Transform3D.IDENTITY, _layer.anchor_of(selection.id()))
 	if _section != null and is_instance_valid(_section) and _section.object_id() == selection.id():
 		_show_section()
 

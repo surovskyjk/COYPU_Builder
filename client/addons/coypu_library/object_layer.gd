@@ -31,7 +31,7 @@ var _groups := {}  # group key -> {kind, mesh_key, tile, origin: PackedFloat64Ar
 var _kind_roots := {}  # kind -> Node3D
 var _objects := {}  # object id -> ObjectDTO dictionary
 var _generators := {}  # generator id -> GeneratorDTO dictionary
-var _rows := {}  # object id -> Array of [mesh_key, Transform3D]
+var _rows := {}  # object id -> Array of [mesh_key, row]: row is the 12 floats of the instance, base-relative, in float64 (T-233)
 var _markers := {}  # object id -> MeshInstance3D
 var _marker_mesh := SphereMesh.new()
 var _marker_material := StandardMaterial3D.new()
@@ -123,36 +123,49 @@ func generator_ids() -> Array:
 	return _generators.keys()
 
 
-## The transforms drawn for `object_id`: one [Transform3D] per instance, in the order of its groups.
+## The transforms of `object_id`: one [Transform3D] per instance, base-relative, in the order of its groups. The translations are narrowed
+## to float32 here, for the readouts; picking and placement read [method rows_of] and the float64 rows instead (T-233).
 func transforms_of(object_id: String) -> Array:
 	var found: Array = []
 	for pair: Array in _rows.get(object_id, []):
-		found.append(pair[1])
+		found.append(_transform_of(pair[1]))
 	return found
 
 
-## The centre of `object_id` in the view (T-203: where a check's marker sits and the camera flies): the middle of its first instance's
-## mesh bounds placed by its transform, or the instance's origin while the mesh is not fetched; null when the layer has no instance of it.
+## The base-relative origin of `object_id`'s first instance in float64 (T-233, Part B), or an empty array when the layer holds no instance of it.
+func anchor_of(object_id: String) -> PackedFloat64Array:
+	var rows: Array = _rows.get(object_id, [])
+	if rows.is_empty():
+		return PackedFloat64Array()
+	var row: PackedFloat64Array = rows[0][1]
+	return PackedFloat64Array([row[3], row[7], row[11]])
+
+
+## The centre of `object_id` (T-203: where a check's marker sits and the camera flies), base-relative in float64: the middle of its first
+## instance's mesh bounds placed by its row, or the instance's origin while the mesh is not fetched; null when the layer has no instance of it.
 func centre_of(object_id: String) -> Variant:
 	var rows: Array = _rows.get(object_id, [])
 	if rows.is_empty():
 		return null
-	var transform: Transform3D = rows[0][1]
+	var row: PackedFloat64Array = rows[0][1]
+	var anchor := PackedFloat64Array([row[3], row[7], row[11]])
 	var mesh := _meshes.cached(String(rows[0][0])) if _meshes != null else null
-	return transform * mesh.get_aabb().get_center() if mesh != null else transform.origin
+	if mesh == null:
+		return anchor
+	return Origin.offset64(anchor, _basis_of(row) * mesh.get_aabb().get_center())
 
 
-## The rows drawn for `object_id` in the base point's frame, 12 floats each: the MultiMesh buffer's rows with their group's origin added to
-## the translation, in float64 before the narrowing (T-233).
-func rows_of(object_id: String) -> PackedFloat32Array:
-	var out := PackedFloat32Array()
+## The rows drawn for `object_id` in the base point's frame, 12 floats each, in float64: the MultiMesh buffer's rows with their group's
+## origin added to the translation before any narrowing (T-233, F150).
+func rows_of(object_id: String) -> PackedFloat64Array:
+	var out := PackedFloat64Array()
 	for group: Dictionary in _sorted_groups():
 		var ids: PackedStringArray = group["ids"]
 		var buffer: PackedFloat32Array = group["buffer"]
 		var origin: PackedFloat64Array = group["origin"]
 		for index in ids.size():
 			if ids[index] == object_id:
-				out.append_array(_base_row(buffer.slice(12 * index, 12 * index + 12), origin))
+				out.append_array(_base_row64(buffer.slice(12 * index, 12 * index + 12), origin))
 	return out
 
 
@@ -234,7 +247,7 @@ func apply(listed: Dictionary, instances: IpcEnvelope) -> void:
 			var row := transforms.slice(12 * at, 12 * at + 12)
 			if not _rows.has(object_id):
 				_rows[object_id] = []
-			(_rows[object_id] as Array).append([key, _base_transform(row, origin)])
+			(_rows[object_id] as Array).append([key, _base_row64(row, origin)])
 			if _elsewhere.has(object_id):
 				continue
 			var kind := _kind(object_id)
@@ -269,7 +282,7 @@ func apply(listed: Dictionary, instances: IpcEnvelope) -> void:
 			var held: Dictionary = _groups[group_key]
 			if held["ids"] == next["ids"] and held["buffer"] == next["buffer"] and held["origin"] == next["origin"]:
 				continue
-			(held["node"] as MultiMeshInstance3D).position = Origin.local_of(next["origin"])
+			Origin.place(held["node"] as MultiMeshInstance3D, next["origin"])
 			_fill(held["node"] as MultiMeshInstance3D, next)
 			next["node"] = held["node"]
 		else:
@@ -284,8 +297,9 @@ func apply(listed: Dictionary, instances: IpcEnvelope) -> void:
 	patched.emit(changed)
 
 
-## The object whose instance the ray through `screen` hits first, with the hit point: `{id, point}`, or an empty dictionary. The
-## ray is tested against each instance's mesh bounds, transformed by its row.
+## The object whose instance the ray through `screen` hits first, with the hit point in render space: `{id, point}`, or an empty
+## dictionary. The ray is tested against each instance's mesh bounds, transformed by its row; each row is taken to render space in
+## float64 first (T-233, Part B), so a far instance is tested at its own precision.
 func pick(camera: Camera3D, screen: Vector2) -> Dictionary:
 	if camera == null:
 		return {}
@@ -300,7 +314,7 @@ func pick(camera: Camera3D, screen: Vector2) -> Dictionary:
 			var mesh := _meshes.cached(String(pair[0])) if _meshes != null else null
 			if mesh == null:
 				continue
-			var transform: Transform3D = pair[1]
+			var transform := _render_transform(pair[1])
 			var local_origin := transform.affine_inverse() * origin
 			var local_direction := (transform.affine_inverse().basis * direction)
 			var hit: Variant = mesh.get_aabb().intersects_ray(local_origin, local_direction)
@@ -330,7 +344,7 @@ func _build(group: Dictionary) -> MultiMeshInstance3D:
 	node.name = "%s_%d_%d" % [String(group["mesh_key"]).left(12), tile.x, tile.y]
 	node.multimesh = multimesh
 	var origin: PackedFloat64Array = group["origin"]
-	node.position = Origin.local_of(origin)
+	Origin.place(node, origin)
 	_kind_root(String(group["kind"])).add_child(node)
 	_fill(node, group)
 	return node
@@ -342,18 +356,35 @@ static func _tile_of(group: Dictionary) -> Vector2i:
 	return Vector2i(int(cell[0]), int(cell[1]))
 
 
-## A row of a group's buffer (relative to the group's origin) in the base point's frame: its translation plus the origin, in float64.
-static func _base_row(row: PackedFloat32Array, origin: PackedFloat64Array) -> PackedFloat32Array:
-	var out := row.duplicate()
-	out[3] = row[3] + origin[0]
-	out[7] = row[7] + origin[1]
-	out[11] = row[11] + origin[2]
+## A row of a group's buffer (relative to the group's origin) in the base point's frame, 12 floats in float64: the translation is the
+## origin plus the row's translation, summed before any narrowing (T-233).
+static func _base_row64(row: PackedFloat32Array, origin: PackedFloat64Array) -> PackedFloat64Array:
+	var out := PackedFloat64Array()
+	out.resize(12)
+	for index in 12:
+		out[index] = float(row[index])
+	out[3] = origin[0] + float(row[3])
+	out[7] = origin[1] + float(row[7])
+	out[11] = origin[2] + float(row[11])
 	return out
 
 
-## The transform of one row of a group (relative to its origin), in the base point's frame (T-233).
-static func _base_transform(row: PackedFloat32Array, origin: PackedFloat64Array) -> Transform3D:
-	return ObjectMeshes.transform_of(_base_row(row, origin), 0)
+static func _basis_of(row: PackedFloat64Array) -> Basis:
+	return Basis(
+		Vector3(float(row[0]), float(row[4]), float(row[8])),
+		Vector3(float(row[1]), float(row[5]), float(row[9])),
+		Vector3(float(row[2]), float(row[6]), float(row[10])),
+	)
+
+
+## The base-relative transform of a float64 row, narrowed for the readouts (see [method transforms_of]).
+static func _transform_of(row: PackedFloat64Array) -> Transform3D:
+	return Transform3D(_basis_of(row), Vector3(float(row[3]), float(row[7]), float(row[11])))
+
+
+## The render-space transform of a float64 row: its translation is taken to render space in float64 and only then narrowed (T-233).
+static func _render_transform(row: PackedFloat64Array) -> Transform3D:
+	return Transform3D(_basis_of(row), Origin.local(row[3], row[7], row[11]))
 
 
 func _fill(node: MultiMeshInstance3D, group: Dictionary) -> void:
@@ -436,8 +467,8 @@ func _update_markers() -> void:
 			marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(marker)
 			_markers[object_id] = marker
-		var first: Transform3D = (_rows[object_id] as Array)[0][1]
-		marker.position = Origin.local(first.origin.x, first.origin.y, first.origin.z) + Vector3.UP * MARKER_LIFT_M
+		var first: PackedFloat64Array = (_rows[object_id] as Array)[0][1]
+		Origin.place(marker, Origin.offset64(PackedFloat64Array([first[3], first[7], first[11]]), Vector3.UP * MARKER_LIFT_M))
 
 
 func _sorted_groups() -> Array:

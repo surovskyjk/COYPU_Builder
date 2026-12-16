@@ -17,7 +17,8 @@ const MIN_ALTITUDE_M := 400.0
 const MAX_ALTITUDE_M := 15000.0
 const FALLBACK_VIEW_PX := Vector2(1600.0, 900.0)
 
-var _centre := Vector3.ZERO
+## The ground point at the view's centre, base-relative in float64 (T-233, Part B, contract 4). The camera is drawn at its render position.
+var _centre64 := PackedFloat64Array([0.0, 0.0, 0.0])
 var _size := DEFAULT_SIZE_M
 var _quarter := 0
 var _panning := false
@@ -48,25 +49,31 @@ func update_table(table: AlignmentTable) -> void:
 func focus_station(s: float) -> void:
 	if _table == null or _table.row_count() == 0:
 		return
-	_centre = _framed(_table.position_at(s))
+	_centre64 = _framed(_table.position64_at(s))
 
 
-## The camera manager hands over the focus of the mode it leaves (T-175: plan and 3D keep the same place), as a point in world axes.
-func take_focus(point: Vector3) -> void:
-	_centre = point
+## The camera manager hands over the focus of the mode it leaves (T-175: plan and 3D keep the same place), base-relative and float64.
+func take_focus(point: PackedFloat64Array) -> void:
+	_centre64 = point.duplicate()
 
 
-func focus_point() -> Vector3:
-	return _centre
+## The ground point at the view's centre, base-relative in float64.
+func focus_point64() -> PackedFloat64Array:
+	return _centre64.duplicate()
 
 
-## The ground point at the view's centre.
+## The ground point at the view's centre, in render space.
 func centre() -> Vector3:
-	return _centre
+	return Origin.local_of(_centre64)
 
 
-func set_centre(point: Vector3) -> void:
-	_centre = point
+## The ground point at the view's centre, base-relative in float64.
+func centre64() -> PackedFloat64Array:
+	return _centre64.duplicate()
+
+
+func set_centre(point: PackedFloat64Array) -> void:
+	_centre64 = point.duplicate()
 
 
 ## The height of the view in metres of ground: the orthographic camera's size.
@@ -81,18 +88,18 @@ func set_view_size(metres: float) -> void:
 ## Frames `point` at `size_m` metres of height, as a fly-to frames its target in the 3D view (T-199 item 2): the view's centre moves so that
 ## `point` lands in the centre of the view's free rectangle, which the floating panels leave ([ViewClearance.framing_offset_px]), so a plan
 ## centring is not hidden behind a card.
-func frame_point(point: Vector3, size_m: float) -> void:
+func frame_point(point: PackedFloat64Array, size_m: float) -> void:
 	set_view_size(size_m)
-	_centre = _framed(point)
+	_centre64 = _framed(point)
 
 
 ## The view centre that puts `point` in the centre of the free rectangle (T-199 item 2): the focus of a station and a fly-to both use it,
 ## so the plan's own centring never hides the point under a card.
-func _framed(point: Vector3) -> Vector3:
+func _framed(point: PackedFloat64Array) -> PackedFloat64Array:
 	var offset_px := ViewClearance.framing_offset_px(self)
 	_framed_view = _view_px()
 	_framed_offset = offset_px
-	return point - _clearance_m(_framed_view, offset_px)
+	return Origin.offset64(point, -_clearance_m(_framed_view, offset_px))
 
 
 ## The ground offset from the view's centre to the centre of the free rectangle, at the current height of view, for a view of `view`
@@ -110,7 +117,7 @@ func _reframe_on_layout_change() -> void:
 	var view := _view_px()
 	var offset_px := ViewClearance.framing_offset_px(self)
 	if view != _framed_view or offset_px != _framed_offset:
-		_centre += _clearance_m(_framed_view, _framed_offset) - _clearance_m(view, offset_px)
+		_centre64 = Origin.offset64(_centre64, _clearance_m(_framed_view, _framed_offset) - _clearance_m(view, offset_px))
 		_framed_view = view
 		_framed_offset = offset_px
 
@@ -162,7 +169,7 @@ func update(_delta: float) -> void:
 	var up := screen_up()
 	var right := screen_right()
 	var back := Vector3.UP
-	var origin := Vector3(_centre.x, _centre.y + altitude, _centre.z)
+	var origin := Origin.local_of(Origin.offset64(_centre64, Vector3(0.0, altitude, 0.0)))
 	_camera.size = _size
 	if _camera.is_inside_tree():
 		_camera.global_transform = Transform3D(Basis(right, up, back), origin)
@@ -192,7 +199,7 @@ func handle_input(event: InputEvent) -> void:
 ## Moves the view with the pointer's motion of `pixels`: the ground under the pointer follows it.
 func pan_by(pixels: Vector2) -> void:
 	var mpp := metres_per_pixel()
-	_centre += -screen_right() * pixels.x * mpp + screen_up() * pixels.y * mpp
+	_centre64 = Origin.offset64(_centre64, -screen_right() * pixels.x * mpp + screen_up() * pixels.y * mpp)
 
 
 ## Zooms by `factor` (below 1 zooms in) about the view pixel `at`: the ground point under it stays under it.
@@ -201,7 +208,7 @@ func zoom_about(at: Vector2, factor: float) -> void:
 	var offset := ground_offset(at)
 	set_view_size(_size * factor)
 	var applied := _size / before
-	_centre += offset * (1.0 - applied)
+	_centre64 = Origin.offset64(_centre64, offset * (1.0 - applied))
 
 
 ## The ground offset from the view's centre of the view pixel `at`, at the current size.

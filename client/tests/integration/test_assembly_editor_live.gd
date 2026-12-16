@@ -300,7 +300,7 @@ func _hover(at: Vector3) -> void:
 	await _wait()
 
 
-static func _row_set(rows: PackedFloat32Array) -> Array:
+static func _row_set(rows: PackedFloat64Array) -> Array:
 	var out: Array = []
 	for index in rows.size() / 12:
 		out.append(var_to_str(rows.slice(12 * index, 12 * index + 12)))
@@ -310,7 +310,7 @@ static func _row_set(rows: PackedFloat32Array) -> Array:
 
 func _backend_rows(envelope: IpcEnvelope, object_id: String) -> Array:
 	var rows: PackedFloat32Array = envelope.blobs.get("transforms", PackedFloat32Array())
-	var out := PackedFloat32Array()
+	var out := PackedFloat64Array()
 	for group: Dictionary in envelope.result.get("groups", []):
 		var ids: Array = group.get("object_ids", [])
 		for offset in ids.size():
@@ -321,12 +321,15 @@ func _backend_rows(envelope: IpcEnvelope, object_id: String) -> Array:
 
 
 ## A row of a group (relative to the group's origin, T-233) in the base point's frame, the way the layer adds the origin.
-static func _in_base_frame(row: PackedFloat32Array, group: Dictionary) -> PackedFloat32Array:
+static func _in_base_frame(row: PackedFloat32Array, group: Dictionary) -> PackedFloat64Array:
 	var origin: Array = group.get("origin", [0.0, 0.0, 0.0])
-	row[3] = row[3] + float(origin[0])
-	row[7] = row[7] + float(origin[1])
-	row[11] = row[11] + float(origin[2])
-	return row
+	var out := PackedFloat64Array()
+	for index in row.size():
+		out.append(float(row[index]))
+	out[3] = out[3] + float(origin[0])
+	out[7] = out[7] + float(origin[1])
+	out[11] = out[11] + float(origin[2])
+	return out
 
 
 ## Every object's drawn rows against `object.instances`, bit for bit: the first object whose rows differ, or "".

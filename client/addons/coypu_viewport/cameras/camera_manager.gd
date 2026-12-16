@@ -32,8 +32,13 @@ var _table: AlignmentTable
 var _subject: TrainsetNode
 var _controller: PlaybackController
 
+## Whether the desktop calls [method Origin.follow] once per frame (T-233, contract 5). A VR rig turns it off and calls follow itself.
+var follow_enabled := true
+
 
 func _init() -> void:
+	# The last `_process` of the frame, so a shift of the render origin lands before drawing and after the rigs and the playback (T-233).
+	process_priority = 1000
 	var orbit := OrbitCamera.new()
 	orbit.name = "OrbitCamera"
 	var wayside := WaysideCamera.new()
@@ -71,7 +76,7 @@ func has_mode(mode: Mode) -> bool:
 func set_mode(mode: Mode) -> void:
 	if mode == _mode or not has_mode(mode):
 		return
-	var focus := _rigs[_mode].focus_point()
+	var focus := _rigs[_mode].focus_point64()
 	if _rigs[mode].has_method(&"take_focus"):
 		_rigs[mode].call(&"take_focus", focus)
 	_activate(mode)
@@ -87,9 +92,14 @@ func active_camera() -> Camera3D:
 	return _rigs[_mode].camera()
 
 
-## The focus of the active rig, in world axes (T-144 B): the point the x-ray zone is centred on.
+## The focus of the active rig, in render space (T-144 B): the point the x-ray zone is centred on.
 func focus_point() -> Vector3:
 	return _rigs[_mode].focus_point()
+
+
+## The focus of the active rig, base-relative in float64 (T-233, Part B).
+func focus_point64() -> PackedFloat64Array:
+	return _rigs[_mode].focus_point64()
 
 
 ## Testability accessor beyond the fixed contract above: lets a test confirm that switching modes leaves
@@ -128,15 +138,15 @@ func focus_station(s: float) -> void:
 
 
 ## Flies the orbit camera to `point` and holds it there (T-156 B1): the view switches to the orbit camera, which eases to the point
-## and stays until following resumes. The point is in world axes (the rig's own frame). `offset_px` puts the point that many pixels right of
+## and stays until following resumes. The point is base-relative and float64 (T-233). `offset_px` puts the point that many pixels right of
 ## the view's centre, and down by `offset_px.y` (T-199 item 1, see [method OrbitCamera.hold_at]).
-func fly_to(point: Vector3, offset_px: Vector2 = Vector2.ZERO) -> void:
+func fly_to(point: PackedFloat64Array, offset_px: Vector2 = Vector2.ZERO) -> void:
 	set_mode(Mode.ORBIT)
 	_orbit().hold_at(point, offset_px)
 
 
 ## T-207 A: flies to the span from `first` to `last` and holds its middle, beside the panels: see [method OrbitCamera.hold_span].
-func fly_to_span(first: Vector3, last: Vector3, offset_px: Vector2, free_px: Vector2, view_px: Vector2) -> void:
+func fly_to_span(first: PackedFloat64Array, last: PackedFloat64Array, offset_px: Vector2, free_px: Vector2, view_px: Vector2) -> void:
 	set_mode(Mode.ORBIT)
 	_orbit().hold_span(first, last, offset_px, free_px, view_px)
 
@@ -180,5 +190,8 @@ func forward_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	var rig := _rigs[_mode]
 	rig.update(delta)
+	# A shift moves the render origin, so the rig's camera is derived again in the new frame, before the LOD reads it (T-233, contract 5).
+	if follow_enabled and Origin.follow(rig.camera().global_position):
+		rig.update(0.0)
 	if _corridor != null:
 		_corridor.update_lod(rig.camera().global_position)

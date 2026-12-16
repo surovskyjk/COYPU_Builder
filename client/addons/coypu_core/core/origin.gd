@@ -120,6 +120,11 @@ static func _vector_to_godot(v: Vector3) -> Vector3:
 	return Vector3(v.x, v.z, -v.y)
 
 
+## A base-relative height (Godot Y) as a render-space height: `y - O.y` (T-233, Part B). The plane of a pointer hit is a render-space plane.
+func local_y(y: float) -> float:
+	return y - _render_origin[1]
+
+
 ## The render origin `O` in Godot axes relative to the base point, float64. `[0, 0, 0]` until the first shift (T-233).
 func render_origin() -> PackedFloat64Array:
 	return _render_origin.duplicate()
@@ -151,7 +156,12 @@ func local_of(p: PackedFloat64Array) -> Vector3:
 
 ## A render-space point (a Vector3 drawn under `O`) as its base-relative Godot point in float64: `v + O` (T-233).
 func render_to_base(v: Vector3) -> PackedFloat64Array:
-	return PackedFloat64Array([v.x + _render_origin[0], v.y + _render_origin[1], v.z + _render_origin[2]])
+	return render_to_base64(PackedFloat64Array([float(v.x), float(v.y), float(v.z)]))
+
+
+## [method render_to_base] of a render-space point given in float64 (T-233, Part B): a pick's hit, kept in 64 bits to the request.
+func render_to_base64(render: PackedFloat64Array) -> PackedFloat64Array:
+	return PackedFloat64Array([render[0] + _render_origin[0], render[1] + _render_origin[1], render[2] + _render_origin[2]])
 
 
 ## A render-space point as a base-relative [Vector3], for distances against base-relative data (the LOD choices of the terrain, context
@@ -164,13 +174,58 @@ func render_to_base_vector(v: Vector3) -> Vector3:
 
 ## A render-space point as (E, N, H) in float64, for picking and readouts (T-233). The axis mapping is [method from_godot]'s.
 func from_render(v: Vector3) -> PackedFloat64Array:
-	var base := render_to_base(v)
-	return PackedFloat64Array([base[0] + _base_easting, _base_northing - base[2], base[1] + _base_height])
+	return from_render64(PackedFloat64Array([float(v.x), float(v.y), float(v.z)]))
+
+
+## [method from_render] of a render-space point given in float64 (T-233, Part B): a pick's hit, kept in 64 bits to the request.
+func from_render64(render: PackedFloat64Array) -> PackedFloat64Array:
+	return PackedFloat64Array([
+		render[0] + _render_origin[0] + _base_easting,
+		_base_northing - (render[2] + _render_origin[2]),
+		render[1] + _render_origin[1] + _base_height,
+	])
+
+
+## The base-relative Godot point (float64) of (E, N, H), the inverse of [method from_godot] in 64 bits (T-233, Part B). Subtract the render
+## origin with [method local_of] to draw it.
+func to_base64(easting: float, northing: float, height: float) -> PackedFloat64Array:
+	return PackedFloat64Array([easting - _base_easting, height - _base_height, -(northing - _base_northing)])
 
 
 ## A float64 anchor from a three-number array: a wire origin (`[x, y, z]` in Godot axes relative to the base point) (T-233).
 static func anchor_of(values: Array) -> PackedFloat64Array:
 	return PackedFloat64Array([float(values[0]), float(values[1]), float(values[2])])
+
+
+## `p + v * scale` in float64: `v` is widened, the sum is not narrowed (T-233, Part B). The arithmetic of every per-frame evaluator and
+## pivot is done with these, and only the result of a subtraction from `O` is narrowed.
+static func offset64(p: PackedFloat64Array, v: Vector3, scale: float = 1.0) -> PackedFloat64Array:
+	return PackedFloat64Array([p[0] + float(v.x) * scale, p[1] + float(v.y) * scale, p[2] + float(v.z) * scale])
+
+
+## `a - b` in float64 (T-233, Part B). A difference of two base-relative points is small, so it narrows to a [Vector3] without loss.
+static func diff64(a: PackedFloat64Array, b: PackedFloat64Array) -> PackedFloat64Array:
+	return PackedFloat64Array([a[0] - b[0], a[1] - b[1], a[2] - b[2]])
+
+
+## `a + (b - a) * t` in float64 (T-233, Part B): the linear interpolation the frame tables are read with.
+static func lerp64(a: PackedFloat64Array, b: PackedFloat64Array, t: float) -> PackedFloat64Array:
+	return PackedFloat64Array([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t])
+
+
+## The float64 point halfway between `a` and `b` (T-233, Part B).
+static func mid64(a: PackedFloat64Array, b: PackedFloat64Array) -> PackedFloat64Array:
+	return lerp64(a, b, 0.5)
+
+
+## A float64 point narrowed to a [Vector3]. Only a difference of two points, or a point already subtracted from `O`, may be narrowed (T-233).
+static func vector_of(p: PackedFloat64Array) -> Vector3:
+	return Vector3(p[0], p[1], p[2])
+
+
+## The length of a float64 vector (T-233, Part B): taken in 64-bit scalars.
+static func length64(v: PackedFloat64Array) -> float:
+	return sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
 
 
 ## Places `node` at the float64 `anchor` (Godot axes relative to the base point): its position is `anchor - O`, and it is registered,

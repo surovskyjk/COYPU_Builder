@@ -49,8 +49,10 @@ const MAX_PITCH := 1.45
 var _trainset: TrainsetNode
 var _table: AlignmentTable
 
-var _anchor := Vector3.ZERO
-var _damped_anchor := Vector3.ZERO
+## The pivot, base-relative in float64 (T-233, Part B, contract 4): the chase's anchor, its damped copy and the held point. The pan offset
+## is a difference in world axes, not a position, so it stays a Vector3.
+var _anchor64 := PackedFloat64Array([0.0, 0.0, 0.0])
+var _damped64 := PackedFloat64Array([0.0, 0.0, 0.0])
 var _pan_offset := Vector3.ZERO
 
 var _yaw := -0.6
@@ -62,7 +64,7 @@ var _panning := false
 
 ## The held focus (T-156 B1): while held, the camera eases to this point instead of following the train, until following resumes.
 var _held := false
-var _held_point := Vector3.ZERO
+var _held64 := PackedFloat64Array([0.0, 0.0, 0.0])
 
 ## Whether a focus has been placed on the bound alignment (T-199 item 21): a rebuild of that alignment keeps it.
 var _focused := false
@@ -114,19 +116,19 @@ func focus_station(s: float) -> void:
 	_held = false
 	if _table == null:
 		return
-	_anchor = _table.position_at(s)
+	_anchor64 = _table.position64_at(s)
 	_pan_offset = Vector3.ZERO
-	_damped_anchor = _anchor
+	_damped64 = _anchor64.duplicate()
 	_focused = true
 	_focus_epoch = Session.project_epoch()
 
 
 ## Holds the focus at `point` (T-156 B1): the camera eases there, at its current distance clamped to 80 to 400 m, and stays, until
-## following resumes ([method resume_follow], a focus_station, or a mode change). `point` is in the rig's world axes.
+## following resumes ([method resume_follow], a focus_station, or a mode change). `point` is base-relative and float64 (T-233).
 ## `offset_px` (T-156 B2, T-199 item 1) puts `point` that many pixels right of the view's centre and down by `offset_px.y` (left and up when
 ## negative), so a fly-to frames its target in the part of the view a window leaves free, vertically as well as horizontally. The focus moves
 ## the other way, along the camera's right and up, at the held distance.
-func hold_at(point: Vector3, offset_px: Vector2 = Vector2.ZERO) -> void:
+func hold_at(point: PackedFloat64Array, offset_px: Vector2 = Vector2.ZERO) -> void:
 	_distance = clampf(_distance, HOLD_MIN_DISTANCE_M, HOLD_MAX_DISTANCE_M)
 	_hold(point, offset_px)
 
@@ -134,10 +136,11 @@ func hold_at(point: Vector3, offset_px: Vector2 = Vector2.ZERO) -> void:
 ## Holds the middle of the span from `first` to `last` (T-207 A, the Compare dialog's Go to), at the distance that fits the span in the
 ## part of the view the panels leave: `free_px` is that part and `view_px` the whole view, both in pixels. The span's extent across
 ## and up the view is at most [constant SPAN_FILL] of the free rectangle, so its ends are inside it and it fills it. The distance is
-## the one the camera keeps, clamped to [constant MIN_DISTANCE_M] and [constant MAX_DISTANCE_M], not to the hold's range.
-func hold_span(first: Vector3, last: Vector3, offset_px: Vector2, free_px: Vector2, view_px: Vector2) -> void:
-	_distance = clampf(_span_distance(last - first, free_px, view_px), MIN_DISTANCE_M, MAX_DISTANCE_M)
-	_hold(0.5 * (first + last), offset_px)
+## the one the camera keeps, clamped to [constant MIN_DISTANCE_M] and [constant MAX_DISTANCE_M], not to the hold's range. The points are
+## base-relative and float64 (T-233); only their difference, the extent, is narrowed.
+func hold_span(first: PackedFloat64Array, last: PackedFloat64Array, offset_px: Vector2, free_px: Vector2, view_px: Vector2) -> void:
+	_distance = clampf(_span_distance(Origin.vector_of(Origin.diff64(last, first)), free_px, view_px), MIN_DISTANCE_M, MAX_DISTANCE_M)
+	_hold(Origin.mid64(first, last), offset_px)
 
 
 func _span_distance(extent: Vector3, free_px: Vector2, view_px: Vector2) -> float:
@@ -149,10 +152,11 @@ func _span_distance(extent: Vector3, free_px: Vector2, view_px: Vector2) -> floa
 	return height_m / (2.0 * tan(deg_to_rad(_camera.fov) * 0.5))
 
 
-func _hold(point: Vector3, offset_px: Vector2) -> void:
+func _hold(point: PackedFloat64Array, offset_px: Vector2) -> void:
 	_held = true
 	_pan_offset = Vector3.ZERO
-	_held_point = point - _camera_right() * _shift_m(offset_px.x) + _camera_up() * _shift_m(offset_px.y)
+	var shift := -_camera_right() * _shift_m(offset_px.x) + _camera_up() * _shift_m(offset_px.y)
+	_held64 = Origin.offset64(point, shift)
 
 
 ## The camera's right and up directions in world axes, as [method update] places it.
@@ -186,24 +190,29 @@ func resume_follow() -> void:
 	_held = false
 
 
-## The point the camera looks at: the damped anchor plus the pan offset (T-144 B), as [method update] computes it.
-func focus_point() -> Vector3:
-	return _damped_anchor + _pan_offset
+## The point the camera looks at, base-relative in float64: the damped anchor plus the pan offset (T-144 B, T-233).
+func focus_point64() -> PackedFloat64Array:
+	return Origin.offset64(_damped64, _pan_offset)
 
 
 func activated() -> void:
 	_held = false
-	_damped_anchor = _target_anchor()
+	_damped64 = _target_anchor64()
 
 
 func update(delta: float) -> void:
-	_damped_anchor = CameraRig.damp_vector(_damped_anchor, _target_anchor(), delta, FOLLOW_TAU_SEC)
-	# The look-at point is [method focus_point], so the x-ray zone and the camera cannot disagree about it (T-144 B review item 4).
-	var focus := focus_point()
-
-	var direction := Vector3(cos(_pitch) * sin(_yaw), sin(_pitch), cos(_pitch) * cos(_yaw))
-	_camera.global_position = focus + direction * _distance
-	_camera.look_at(focus, Vector3.UP)
+	_damped64 = CameraRig.damp64(_damped64, _target_anchor64(), delta, FOLLOW_TAU_SEC)
+	# The look-at point is [method focus_point64], so the x-ray zone and the camera cannot disagree about it (T-144 B review item 4). The
+	# camera's place is computed in float64 from the pivot and narrowed only after `O` is subtracted (T-233, Part B).
+	var focus := focus_point64()
+	var cos_pitch := cos(_pitch)
+	var camera := PackedFloat64Array([
+		focus[0] + cos_pitch * sin(_yaw) * _distance,
+		focus[1] + sin(_pitch) * _distance,
+		focus[2] + cos_pitch * cos(_yaw) * _distance,
+	])
+	_camera.global_position = Origin.local_of(camera)
+	_camera.look_at(Origin.local_of(focus), Vector3.UP)
 
 
 ## Actions, not scancodes (`project.godot`'s `[input]` map: `camera_orbit_rotate`/`camera_orbit_pan`/
@@ -241,9 +250,11 @@ func _zoom(factor: float) -> void:
 	_distance = clampf(_distance * factor, MIN_DISTANCE_M, MAX_DISTANCE_M)
 
 
-func _target_anchor() -> Vector3:
+## The point the chase eases towards, base-relative. The lead car's body is read in render space and taken back to the base point, so the
+## pivot is the same point whatever the render origin is (T-233, Part B).
+func _target_anchor64() -> PackedFloat64Array:
 	if _held:
-		return _held_point
+		return _held64
 	if _trainset != null and _trainset.car_count() > 0:
-		return _trainset.car(0).body().global_position
-	return _anchor
+		return Origin.render_to_base(_trainset.car(0).body().global_position)
+	return _anchor64

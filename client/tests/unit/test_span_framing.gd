@@ -3,8 +3,8 @@ extends GdUnitTestSuite
 ## the view, and the span fills at least half of it; a span fly-to that only centred the span's middle fails the fill.
 
 const _SIZES := [Vector2i(1280, 800), Vector2i(1600, 900)]
-const _FIRST := Vector3(-120.0, 0.0, 0.0)
-const _LAST := Vector3(120.0, 0.0, 0.0)
+var _FIRST := PackedFloat64Array([-120.0, 0.0, 0.0])
+var _LAST := PackedFloat64Array([120.0, 0.0, 0.0])
 
 
 func after_test() -> void:
@@ -40,8 +40,8 @@ func test_the_span_ends_are_inside_the_view_and_the_span_fills_half_of_its_width
 		var rig := _level_rig()
 		var view := Vector2(size)
 		var camera := await _settled(rig, Vector2.ZERO, view, view)
-		var a := camera.unproject_position(_FIRST)
-		var b := camera.unproject_position(_LAST)
+		var a := camera.unproject_position(Origin.local_of(_FIRST))
+		var b := camera.unproject_position(Origin.local_of(_LAST))
 		assert_bool(Rect2(Vector2.ZERO, view).has_point(a)).append_failure_message("%s: first end %s" % [str(size), str(a)]).is_true()
 		assert_bool(Rect2(Vector2.ZERO, view).has_point(b)).append_failure_message("%s: last end %s" % [str(size), str(b)]).is_true()
 		assert_float(absf(b.x - a.x)).append_failure_message("%s: span %.1f px" % [str(size), absf(b.x - a.x)]).is_greater_equal(view.x * 0.5)
@@ -55,8 +55,8 @@ func test_beside_a_panel_the_span_fits_the_free_part_and_its_middle_lands_in_its
 	var free := Rect2(Vector2.ZERO, Vector2(640.0, 800.0))
 	var offset := free.get_center() - view * 0.5
 	var camera := await _settled(rig, offset, free.size, view)
-	var a := camera.unproject_position(_FIRST)
-	var b := camera.unproject_position(_LAST)
+	var a := camera.unproject_position(Origin.local_of(_FIRST))
+	var b := camera.unproject_position(Origin.local_of(_LAST))
 	assert_bool(free.has_point(a)).append_failure_message("first end %s outside the free part" % str(a)).is_true()
 	assert_bool(free.has_point(b)).append_failure_message("last end %s outside the free part" % str(b)).is_true()
 	assert_float(absf(b.x - a.x)).is_greater_equal(free.size.x * 0.5)

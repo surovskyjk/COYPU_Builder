@@ -49,7 +49,8 @@ var _tangent_material := StandardMaterial3D.new()
 var _inner_mesh := SphereMesh.new()
 var _end_mesh := BoxMesh.new()
 var _tick_mesh := SphereMesh.new()
-var _positions := PackedVector3Array()
+## Each PI's float64 anchor, base-relative (T-233, Part B): every marker is placed through [Origin] from it.
+var _anchors := []
 var _segment_count := 0
 var _hover := -1
 var _selected := -1
@@ -95,11 +96,11 @@ func camera() -> Camera3D:
 	return found as Camera3D
 
 
-## Rebuilds the markers, the tangents and the ticks from a design's PI positions (Godot axes) and its curve stations. `table`
-## gives the tick positions; without it no ticks are drawn.
+## Rebuilds the markers, the tangents and the ticks from a design's PI positions (base-relative Godot axes) and its curve stations. `table`
+## gives the tick positions; without it no ticks are drawn. Each marker is placed through [Origin] (T-233, Part B).
 func rebuild(session: DesignSession, table: AlignmentTable) -> void:
 	_clear_markers()
-	_positions = session.pi_positions.duplicate()
+	_anchors = []
 	var count := session.pi_count()
 	for index in count:
 		var marker := MeshInstance3D.new()
@@ -109,8 +110,10 @@ func rebuild(session: DesignSession, table: AlignmentTable) -> void:
 		marker.layers = RENDER_LAYER
 		marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		marker.material_override = _marker_material(END_COLOUR if end else INNER_COLOUR)
-		marker.position = _positions[index] if index < _positions.size() else Vector3.ZERO
+		var anchor := session.world_position64(index)
+		_anchors.append(anchor)
 		add_child(marker)
+		Origin.place(marker, anchor)
 		_markers.append(marker)
 		_marker_px.append(END_MARKER_PX if end else INNER_MARKER_PX)
 		if table != null:
@@ -201,16 +204,16 @@ func pick_segment(screen: Vector2) -> int:
 	return best
 
 
-## Moves the marker of PI `index` to `world` while its drag is live: the pointer's hit point, not a backend value.
-func move_marker(index: int, world: Vector3) -> void:
+## Moves the marker of PI `index` to `base` (base-relative, float64) while its drag is live: the pointer's hit point, not a backend value.
+func move_marker(index: int, base: PackedFloat64Array) -> void:
 	if index >= 0 and index < _markers.size():
-		_markers[index].position = world
+		Origin.place(_markers[index], base)
 
 
 ## Puts the marker of PI `index` back where the design has it (a drag cancelled by Esc).
 func reset_marker(index: int) -> void:
-	if index >= 0 and index < _markers.size() and index < _positions.size():
-		_markers[index].position = _positions[index]
+	if index >= 0 and index < _markers.size() and index < _anchors.size():
+		Origin.place(_markers[index], _anchors[index])
 
 
 ## The screen position of a PI's handle, or the zero vector for an unknown index. See [method in_view] for whether the view shows it.
@@ -384,27 +387,31 @@ func _add_ticks(detail: Dictionary, table: AlignmentTable) -> void:
 		tick.layers = RENDER_LAYER
 		tick.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		tick.material_override = _marker_material(TICK_COLOUR)
-		tick.position = table.position_at(station)
 		add_child(tick)
+		Origin.place(tick, table.position64_at(station))
 		_ticks.append(tick)
 
 
+## The tangent lines, tile-local (T-233, Part B): their vertices are relative to the first PI, and that node is placed through [Origin]
+## at the PI's float64 anchor, so each vertex is a small float32 offset however far the design is from the base point.
 func _rebuild_tangents() -> void:
 	_tangent_mesh.clear_surfaces()
 	_tangent_vertices = 0
-	if _positions.size() < 2:
+	if _anchors.size() < 2:
 		return
+	var origin: PackedFloat64Array = _anchors[0]
+	Origin.place(_tangents, origin)
 	_tangent_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
-	for segment in range(_positions.size() - 1):
-		var a := _positions[segment]
-		var b := _positions[segment + 1]
+	for segment in range(_anchors.size() - 1):
+		var a: PackedFloat64Array = _anchors[segment]
+		var b: PackedFloat64Array = _anchors[segment + 1]
 		for dash in DASHES_PER_SEGMENT:
 			var t0 := float(dash) / DASHES_PER_SEGMENT
 			var t1 := (float(dash) + DASH_FILL) / DASHES_PER_SEGMENT
 			_tangent_mesh.surface_set_color(TANGENT_COLOUR)
-			_tangent_mesh.surface_add_vertex(a.lerp(b, t0))
+			_tangent_mesh.surface_add_vertex(Origin.vector_of(Origin.diff64(Origin.lerp64(a, b, t0), origin)))
 			_tangent_mesh.surface_set_color(TANGENT_COLOUR)
-			_tangent_mesh.surface_add_vertex(a.lerp(b, t1))
+			_tangent_mesh.surface_add_vertex(Origin.vector_of(Origin.diff64(Origin.lerp64(a, b, t1), origin)))
 			_tangent_vertices += 2
 	_tangent_mesh.surface_end()
 
@@ -433,6 +440,7 @@ func _clear_markers() -> void:
 	_markers.clear()
 	_marker_px.clear()
 	_ticks.clear()
+	_anchors = []
 	_tangent_mesh.clear_surfaces()
 
 

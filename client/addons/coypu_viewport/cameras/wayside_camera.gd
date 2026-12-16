@@ -36,7 +36,9 @@ var _focused := false
 var _focus_epoch := -1  # the project epoch the focus was taken in (T-199 item 21)
 
 var _station := 0.0
-var _damped_look_at := Vector3.ZERO
+## The eased look-at point, base-relative in float64 (T-233, Part B, contract 4): the observer's place and its target are both derived from it
+## each frame, so a shift of the render origin leaves them where they are.
+var _damped_look64 := PackedFloat64Array([0.0, 0.0, 0.0])
 var _has_look_at := false
 
 var _prev_lead_station := 0.0
@@ -70,13 +72,14 @@ func station() -> float:
 	return _station
 
 
+## The eased look-at point in render space (T-144 B).
 func damped_look_at() -> Vector3:
-	return _damped_look_at
+	return Origin.local_of(_damped_look64)
 
 
-## The point the camera looks at, which is [method damped_look_at] (T-144 B).
-func focus_point() -> Vector3:
-	return damped_look_at()
+## The point the camera looks at, base-relative in float64: the eased look-at point (T-144 B, T-233).
+func focus_point64() -> PackedFloat64Array:
+	return _damped_look64.duplicate()
 
 
 func focus_station(s: float) -> void:
@@ -98,22 +101,23 @@ func update(delta: float) -> void:
 		return
 	_place_observer()
 
-	var target := _lead_position()
+	var target := _lead_position64()
 	if _has_look_at:
-		_damped_look_at = CameraRig.damp_vector(_damped_look_at, target, delta, LOOK_AT_TAU_SEC)
+		_damped_look64 = CameraRig.damp64(_damped_look64, target, delta, LOOK_AT_TAU_SEC)
 	else:
-		_damped_look_at = target
+		_damped_look64 = target
 		_has_look_at = true
-	if not _camera.global_position.is_equal_approx(_damped_look_at):
-		_camera.look_at(_damped_look_at, Vector3.UP)
+	var look := Origin.local_of(_damped_look64)
+	if not _camera.global_position.is_equal_approx(look):
+		_camera.look_at(look, Vector3.UP)
 
 	_maybe_reseat()
 
 
-func _lead_position() -> Vector3:
+func _lead_position64() -> PackedFloat64Array:
 	if _controller != null:
-		return _table.position_at(_controller.lead_station())
-	return _table.position_at(_station)
+		return _table.position64_at(_controller.lead_station())
+	return _table.position64_at(_station)
 
 
 ## `fs.rotation`'s basis columns are (right, up, back) with `right = -left` (`Origin.gd`,
@@ -123,7 +127,8 @@ func _place_observer() -> void:
 	var basis := Basis(fs.rotation)
 	var left := -basis.x
 	var up := basis.y
-	_camera.global_position = fs.position + left * LATERAL_OFFSET_M + up * HEIGHT_OFFSET_M
+	var observer := Origin.offset64(_table.position64_at(_station), left * LATERAL_OFFSET_M + up * HEIGHT_OFFSET_M)
+	_camera.global_position = Origin.local_of(observer)
 
 
 func _maybe_reseat() -> void:

@@ -179,3 +179,13 @@ func test_a_template_name_goes_with_the_request() -> void:
 	tool.place_at(_CENTRE + Vector2(60.0, 0.0))
 	assert_str(String(tool.request_params().get("template", ""))).is_equal("tram")
 	assert_str(String(tool.request_params().get("name", ""))).is_equal("Tram line")
+
+
+func test_the_drawing_plane_is_the_base_height_after_a_vertical_shift() -> void:
+	Origin.shift_to(0.0, 500.0, 0.0)
+	var tool := _tool(Vector3(0.5, 600.0, -0.25))
+	assert_bool(tool.place_at(_CENTRE)).is_true()
+	var anchor: PackedFloat64Array = tool.get("_anchors")[0]
+	# The plane is the base point's height: a render plane at 0 would sit 500 m higher, at base height 500.
+	assert_float(absf(anchor[1])).append_failure_message("the point's base height is %f" % anchor[1]).is_less(_EXACT_M)
+	Origin.shift_to(0.0, 0.0, 0.0)

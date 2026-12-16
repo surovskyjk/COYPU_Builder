@@ -397,8 +397,8 @@ func clear_selection() -> void:
 	clear_highlight()
 
 
-## A removed object's marker: a pin at its anchor for `seconds` (T-156 B1). The anchor is the backend's, in the field's own axes.
-func show_pin(anchor: Vector3, seconds: float) -> void:
+## A removed object's marker: a pin at its anchor for `seconds` (T-156 B1). The anchor is the backend's, base-relative and float64 (T-233).
+func show_pin(anchor: PackedFloat64Array, seconds: float) -> void:
 	add_child(ObjectPin.new(anchor, seconds))
 
 

@@ -29,6 +29,7 @@ func before_test() -> void:
 ## so the next test and the next suite start from the engine's default.
 func after_test() -> void:
 	Origin.auto_shift = false
+	Origin.shift_to(0.0, 0.0, 0.0)
 	var left := Origin.base_point()
 	assert_bool(Origin.has_base_point() and left.is_zero_approx()).append_failure_message(
 		"the test left Origin's base point at %s" % str(left)

@@ -251,13 +251,12 @@ static func item_tooltip_text(item: Dictionary) -> String:
 	return key
 
 
-## The item's anchor as a Vector3, or null when it has none.
+## The item's anchor as a base-relative float64 point (T-233, Part B), or null when it has none.
 static func anchor_of(item: Dictionary) -> Variant:
 	var anchor: Variant = item.get("anchor")
 	if not anchor is Array or (anchor as Array).size() != 3:
 		return null
-	var values: Array = anchor
-	return Vector3(float(values[0]), float(values[1]), float(values[2]))
+	return Origin.anchor_of(anchor as Array)
 
 
 ## What a dropped override was, for its line: "hidden", "height 15.0 m", both joined by a comma, or "a note" when only a note was set,

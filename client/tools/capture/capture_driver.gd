@@ -1392,7 +1392,7 @@ func _drag_in_preset(preset: String, editor: AlignmentEditor, block: Dictionary)
 	# T-174 round 3: the orbit camera is held over the PI, looking down steeply from the south, so east is to the right as `path_m` needs,
 	# and the camera stands still through the drag. The wayside camera did neither: it re-seats every frame towards the paused train,
 	# 300 m at a time, and so stood kilometres away with the PI behind it, where the press met the PI's mirror image.
-	camera_manager.fly_to(editor.session().world_position(index))
+	camera_manager.fly_to(editor.session().world_position64(index))
 	var rig := camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
 	rig.set_view(_DRAG_VIEW_YAW, _DRAG_VIEW_PITCH, _DRAG_VIEW_DISTANCE_M)
 	var handles := editor.handles()
@@ -1424,7 +1424,7 @@ func _drag_in_preset(preset: String, editor: AlignmentEditor, block: Dictionary)
 	var press := rect.position + handles.screen_position(index) * scale
 	print("capture: alignment_drag %s press at %s, container rect %s, world viewport %s, handle at %s"
 		% [preset, str(press), str(rect), str(world_size), str(handles.screen_position(index))])
-	var metres_per_px := handles.metres_per_pixel(camera, editor.session().world_position(index))
+	var metres_per_px := handles.metres_per_pixel(camera, Origin.local_of(editor.session().world_position64(index)))
 	var path: Array = block["path_m"]
 	var duration_ms := int(float(block["duration_s"]) * 1000.0)
 	var ghost_before := editor.ghost_updates()
@@ -1903,7 +1903,7 @@ func _capture_library_placement() -> void:
 	library.show_panel(true)
 	library.choose(_entry_sha(library, "catenary_mast_assembly"))
 	var camera_manager: CameraManager = _main.camera_manager()
-	camera_manager.fly_to(positions[curve])
+	camera_manager.fly_to(_f64(positions[curve]))
 	var rig := camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
 	rig.set_view(_DRAG_VIEW_YAW, 0.6, 35.0)
 	var camera := camera_manager.active_camera()
@@ -2017,7 +2017,7 @@ func _capture_library_placement() -> void:
 			chosen_mast = object_id
 			break
 	var mast_base: Transform3D = library.layer().transforms_of(chosen_mast)[0]
-	camera_manager.fly_to(mast_base.origin)
+	camera_manager.fly_to(_f64(mast_base.origin))
 	rig.set_view(_DRAG_VIEW_YAW, 0.6, 45.0)
 	await _await_still_camera(camera)
 	Session.selection().select(SelectionState.KIND_OBJECT, chosen_mast)
@@ -2168,7 +2168,7 @@ func _capture_model_import(library: LibraryEditor, model: String, positions: Pac
 	var camera_manager: CameraManager = _main.camera_manager()
 	var rig := camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
 	var camera := camera_manager.active_camera()
-	camera_manager.fly_to(positions[curve])
+	camera_manager.fly_to(_f64(positions[curve]))
 	rig.set_view(_DRAG_VIEW_YAW, 0.6, 20.0)
 	if not await _await_still_camera(camera):
 		_errors.append("library_placement: the camera did not come to rest")
@@ -2221,7 +2221,7 @@ func _capture_model_import(library: LibraryEditor, model: String, positions: Pac
 	var drawn: Array = []
 	for object_id: Variant in placed:
 		for transform: Transform3D in library.layer().transforms_of(String(object_id)):
-			drawn.append({"at": var_to_str(transform.origin), "screen": var_to_str(camera.unproject_position(transform.origin))})
+			drawn.append({"at": var_to_str(transform.origin), "screen": var_to_str(camera.unproject_position(Origin.local(transform.origin.x, transform.origin.y, transform.origin.z)))})
 	_record_check("library_imported_placed", "library_imported_placed",
 		placed.size() == 1 and String(library.layer().object(String(placed[0])).get("ref", "")) == library.chosen(),
 		{"placed": placed.size(), "drawn": drawn, "curve": var_to_str(positions[curve])})
@@ -2264,7 +2264,7 @@ func _capture_systems() -> void:
 	_shell.ribbon().set_active_tab(Ribbon.TAB_MODEL)
 	await systems.refresh()
 	var camera_manager: CameraManager = _main.camera_manager()
-	camera_manager.fly_to(positions[curve])
+	camera_manager.fly_to(_f64(positions[curve]))
 	var rig := camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
 	rig.set_view(_DRAG_VIEW_YAW, 0.9, 520.0)
 	var camera := camera_manager.active_camera()
@@ -2292,7 +2292,7 @@ func _capture_systems() -> void:
 	await _frames(2)
 	# The end follows the pointer past the curve, a new position every frame, seen close enough for the masts to show.
 	var from_row := float(_row_near(stations, stations[curve] + 0.5 * half))
-	camera_manager.fly_to(positions[(int(from_row) + end) / 2])
+	camera_manager.fly_to(_f64(positions[(int(from_row) + end) / 2]))
 	rig.set_view(_DRAG_VIEW_YAW, 0.8, 190.0)
 	await _await_still_camera(camera)
 	last = _view_point(camera, positions[int(from_row)])
@@ -2324,7 +2324,7 @@ func _capture_systems() -> void:
 		"instances": systems.ghost().ghost().instance_count(), "pointer_moves": moves, "frame_p50_ms": hover_stats["p50_ms"],
 		"frame_p95_ms": hover_stats["p95_ms"], "previews_sent": systems.ghost().rule_loop().previews_sent() - rule_sent,
 		"refused": refusals[0]})
-	camera_manager.fly_to(positions[curve])
+	camera_manager.fly_to(_f64(positions[curve]))
 	rig.set_view(_DRAG_VIEW_YAW, 0.9, 520.0)
 	await _await_still_camera(camera)
 	var end_point := _view_point(camera, positions[end])
@@ -2339,7 +2339,7 @@ func _capture_systems() -> void:
 	var deadline := Time.get_ticks_msec() + 10000
 	while library.layer().revision() <= revision and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
-	camera_manager.fly_to(positions[curve])
+	camera_manager.fly_to(_f64(positions[curve]))
 	rig.set_view(_DRAG_VIEW_YAW + 0.4, 0.55, 140.0)
 	await _await_still_camera(camera)
 	await _frames(30)
@@ -2372,7 +2372,7 @@ func _capture_systems() -> void:
 	deadline = Time.get_ticks_msec() + 10000
 	while (library.layer().revision() <= revision or systems.swept().chunk_count() == 0) and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
-	camera_manager.fly_to(_beside(positions, curve, 0.0))
+	camera_manager.fly_to(_f64(_beside(positions, curve, 0.0)))
 	rig.set_view(_DRAG_VIEW_YAW + 0.6, 0.45, 70.0)
 	await _await_still_camera(camera)
 	await _frames(30)
@@ -2389,13 +2389,17 @@ func _capture_systems() -> void:
 	while library.layer().revision() <= revision and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
 	var mast := ""
+	var mast_station := INF
+	var design_table := _main.checked_table(design_id) as AlignmentTable
 	for object_id: String in objects:
 		if String(library.layer().object(object_id).get("slot", "")).begins_with("mast@"):
-			mast = object_id
-			break
+			var station := _nearest_station(design_table, library.layer().transforms_of(object_id)[0].origin)
+			if station < mast_station:
+				mast = object_id
+				mast_station = station
 	if not mast.is_empty():
 		var base: Transform3D = library.layer().transforms_of(mast)[0]
-		camera_manager.fly_to(base.origin)
+		camera_manager.fly_to(_f64(base.origin))
 		rig.set_view(_DRAG_VIEW_YAW, 0.6, 45.0)
 		await _await_still_camera(camera)
 		Session.selection().select(SelectionState.KIND_OBJECT, mast)
@@ -2461,7 +2465,7 @@ func _junctions_in_preset(preset: String, junctions: JunctionEditor, design_id: 
 	var station := float(block["station_m"])
 	var undo := 0
 	# The turnout tool's ghost and card, 1 m left of the design at the station.
-	camera_manager.fly_to(table.position_at(station))
+	camera_manager.fly_to(table.position64_at(station))
 	rig.set_view(_DRAG_VIEW_YAW, 0.75, 70.0)
 	var camera := camera_manager.active_camera()
 	if not await _await_still_camera(camera):
@@ -2490,7 +2494,7 @@ func _junctions_in_preset(preset: String, junctions: JunctionEditor, design_id: 
 		{"commit_ms": junctions.last_commit_ms(), "junctions": junctions.layer().junctions().size(), "inspector": junctions.section() != null})
 	# The crossover tool: the first click fixes the design at a station behind the turnout, the pointer then rests on the parallel track.
 	var crossover_station := station - 150.0
-	camera_manager.fly_to(table.position_at(crossover_station))
+	camera_manager.fly_to(table.position64_at(crossover_station))
 	rig.set_view(_DRAG_VIEW_YAW, 0.75, 70.0)
 	await _await_still_camera(camera)
 	junctions.picker().choose(_family_sha(junctions, "heavy_rail_crossover_r300_1in9"))
@@ -2511,11 +2515,11 @@ func _junctions_in_preset(preset: String, junctions: JunctionEditor, design_id: 
 	_send_key(KEY_ESCAPE)
 	await _frames(2)
 	# The plan view: the turnout's symbol, name and station.
-	camera_manager.fly_to(table.position_at(station))
+	camera_manager.fly_to(table.position64_at(station))
 	camera_manager.set_mode(CameraManager.Mode.PLAN)
 	var plan: PlanViewMode = _main.plan_view()
 	plan.set_view_size(250.0)
-	plan.take_focus(table.position_at(station))
+	plan.take_focus(table.position64_at(station))
 	await _frames(_PLAN_SETTLE_FRAMES)
 	await _shot_png("junction_%s_plan" % preset, "junction_place")
 	_record_check("junction_plan", "junction_%s_plan" % preset, not junctions.plan_marks().drawn_symbols().is_empty(),
@@ -2523,7 +2527,7 @@ func _junctions_in_preset(preset: String, junctions: JunctionEditor, design_id: 
 	camera_manager.set_mode(CameraManager.Mode.ORBIT)
 	# A turnout the main track's edit flags: its marker, the Layers warning, the Inspector's reason, then the topology dialog.
 	var flag_station := float(block["flag_station_m"])
-	camera_manager.fly_to(table.position_at(flag_station))
+	camera_manager.fly_to(table.position64_at(flag_station))
 	rig.set_view(_DRAG_VIEW_YAW, 0.75, 90.0)
 	await _await_still_camera(camera)
 	junctions.picker().choose(_family_sha(junctions, "heavy_rail_turnout_r500_1in12"))
@@ -2620,6 +2624,11 @@ static func _row_near(stations: PackedFloat32Array, s: float) -> int:
 
 
 ## The point `offset` metres left of the design's centre at `row`, in Godot axes.
+## A position as the float64 point the camera calls take (T-233, Part B): widened, nothing rounded.
+static func _f64(v: Vector3) -> PackedFloat64Array:
+	return PackedFloat64Array([v.x, v.y, v.z])
+
+
 static func _beside(positions: PackedVector3Array, row: int, offset: float) -> Vector3:
 	var tangent := (positions[mini(row + 1, positions.size() - 1)] - positions[maxi(row - 1, 0)]).normalized()
 	return positions[row] + Vector3(tangent.z, 0.0, -tangent.x) * offset
@@ -2631,12 +2640,24 @@ static func _beside_at(positions: PackedVector3Array, along: float, offset: floa
 	return _beside(positions, row, offset).lerp(_beside(positions, row + 1, offset), clampf(along - float(row), 0.0, 1.0))
 
 
+## The station of the table row nearest to the base-relative point `at`: the object order of `object.list` is not defined, so the
+## driver picks by station instead.
+static func _nearest_station(table: AlignmentTable, at: Vector3) -> float:
+	var positions := table.positions()
+	var stations := table.stations()
+	var best := 0
+	for i in positions.size():
+		if positions[i].distance_squared_to(at) < positions[best].distance_squared_to(at):
+			best = i
+	return float(stations[best])
+
+
 ## The window position of the 3D point `at`: the camera's view position mapped through the view container's rect.
 func _view_point(camera: Camera3D, at: Vector3) -> Vector2:
 	var world_size := Vector2(_main.world_viewport().size)
 	var container := _main.world_viewport().get_parent() as Control
 	var rect := container.get_global_rect() if container != null else Rect2(Vector2.ZERO, world_size)
-	return rect.position + camera.unproject_position(at) * (rect.size / world_size)
+	return rect.position + camera.unproject_position(Origin.local(at.x, at.y, at.z)) * (rect.size / world_size)
 
 
 func _move_pointer_free(at: Vector2, from: Vector2) -> void:
@@ -2699,7 +2720,7 @@ func _capture_design_start() -> void:
 		await _shot_png("design_start_%s_new_project" % preset, "design_start")
 		dialog.dismiss()
 		await _frames(2)
-		camera_manager.fly_to(Vector3.ZERO)
+		camera_manager.fly_to(PackedFloat64Array([0.0, 0.0, 0.0]))
 		var rig := camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
 		rig.set_view(_DRAG_VIEW_YAW, _DRAG_VIEW_PITCH, _DRAG_VIEW_DISTANCE_M)
 		if not await _await_still_camera(camera_manager.active_camera()):
@@ -2829,7 +2850,7 @@ func _parallel_in_preset(preset: String, editor: AlignmentEditor, block: Diction
 	var loads_before := editor.parallel_tracks().load_count()
 	var commit_before := editor.last_commit_ms()
 	var press := _window_point(handles.screen_position(index))
-	var metres_per_px := handles.metres_per_pixel(camera, editor.session().world_position(index))
+	var metres_per_px := handles.metres_per_pixel(camera, Origin.local_of(editor.session().world_position64(index)))
 	var scale := _view_scale()
 	var target := press + Vector2(float(block["drag_east_m"]) / metres_per_px, 0.0) * scale
 	_send_button(MOUSE_BUTTON_LEFT, true, press)
@@ -2954,7 +2975,7 @@ func _structures_in_preset(preset: String, block: Dictionary, design: String, ta
 	var along := table.position_at(s_to) - table.position_at(s_from)
 	var side := Vector3(-along.z, 0.0, along.x).normalized()
 	var camera_manager: CameraManager = _main.camera_manager()
-	camera_manager.fly_to(table.position_at(middle))
+	camera_manager.fly_to(table.position64_at(middle))
 	var rig := camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
 	rig.set_view(atan2(side.x, side.z), _STRUCTURE_VIEW_PITCH, float(block["distance_m"]))
 	if not await _await_still_camera(camera_manager.active_camera()):
@@ -3252,7 +3273,7 @@ func _double_track_in_preset(preset: String, block: Dictionary, corridor: Corrid
 		playback.pause()
 		playback.seek_station(station)
 	camera_manager.set_mode(CameraManager.Mode.ORBIT)
-	camera_manager.fly_to(table.position_at(station))
+	camera_manager.fly_to(table.position64_at(station))
 	var rig := camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
 	rig.set_view(atan2(looking.x, looking.z), _STRUCTURE_VIEW_PITCH, float(block["distance_m"]))
 	if not await _await_still_camera(camera_manager.active_camera()):
@@ -3309,7 +3330,7 @@ func _double_track_in_preset(preset: String, block: Dictionary, corridor: Corrid
 		await _shot_png("cross_section_collapsed_%s" % preset, "cross_section_collapsed")
 	alignment_editor.leave()
 	_shell.select_bottom_tab(UiShell.BOTTOM_TAB_TIMELINE)
-	camera_manager.fly_to(table.position_at(station))
+	camera_manager.fly_to(table.position64_at(station))
 	rig.set_view(atan2(looking.x, looking.z), _STRUCTURE_VIEW_PITCH, float(block["distance_m"]))
 	await _await_still_camera(camera_manager.active_camera())
 	# A design edit makes the corridor stale: grey surfaces and the Layers badge; the undo makes it current again.
@@ -3364,11 +3385,11 @@ func _capture_measure() -> void:
 
 ## The view's pixel of the point `side` metres left of the axis at `station`, at the track's height; the pick plane is put there.
 func _measure_screen(editor: MeasureEditor, table: AlignmentTable, station: float, side: float) -> Vector2:
-	var at := table.position_at(station)
-	var ahead := table.position_at(station + 1.0) - table.position_at(station - 1.0)
-	var left := Vector3.UP.cross(Vector3(ahead.x, 0.0, ahead.z).normalized())
-	editor.set_pick_height(at.y)
-	return editor.active_camera().unproject_position(at + left * side)
+	var at := table.position64_at(station)
+	var ahead := Origin.diff64(table.position64_at(station + 1.0), table.position64_at(station - 1.0))
+	var left := Vector3.UP.cross(Vector3(ahead[0], 0.0, ahead[2]).normalized())
+	editor.set_pick_height(at[1])
+	return editor.active_camera().unproject_position(Origin.local_of(Origin.offset64(at, left, side)))
 
 
 ## Coroutine. The pointer moves to `screen` and, with `click`, presses there; waits until the ghost has a reply for it.
@@ -3408,7 +3429,7 @@ func _measure_in_preset(preset: String, block: Dictionary, design: String, table
 	var side := Vector3(-along.z, 0.0, along.x).normalized()
 	var camera_manager: CameraManager = _main.camera_manager()
 	# The focus a little towards the camera, so the track stands above the middle and the running value's card fits under it.
-	camera_manager.fly_to(table.position_at(middle) + side * 25.0)
+	camera_manager.fly_to(Origin.offset64(table.position64_at(middle), side, 25.0))
 	var rig := camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
 	rig.set_view(atan2(side.x, side.z), _STRUCTURE_VIEW_PITCH, float(block["distance_m"]))
 	if not await _await_still_camera(camera_manager.active_camera()):
@@ -3442,7 +3463,7 @@ func _measure_in_preset(preset: String, block: Dictionary, design: String, table
 	var plan: PlanViewMode = _main.plan_view()
 	plan.set_view_size(float(block["plan_view_size_m"]))
 	# The middle of the measured stretch goes to the middle of the view's part right of the panel, so no click lands on it.
-	var at_middle := table.position_at(middle)
+	var at_middle := table.position64_at(middle)
 	plan.set_centre(at_middle)
 	await _frames(_PLAN_SETTLE_FRAMES)
 	var camera := editor.active_camera()
@@ -3450,12 +3471,13 @@ func _measure_in_preset(preset: String, block: Dictionary, design: String, table
 	var panel_rect := editor.panel().get_global_rect()
 	var target := Vector2((panel_rect.end.x + view_px.x) * 0.5, view_px.y * 0.55)
 	var down := Vector3.UP.cross(plan.screen_right())
-	var at_screen := camera.unproject_position(at_middle)
-	var px_per_m := (camera.unproject_position(at_middle + plan.screen_right()) - at_screen).length()
-	if (camera.unproject_position(at_middle + down) - at_screen).y < 0.0:
+	var at_render := Origin.local_of(at_middle)
+	var at_screen := camera.unproject_position(at_render)
+	var px_per_m := (camera.unproject_position(at_render + plan.screen_right()) - at_screen).length()
+	if (camera.unproject_position(at_render + down) - at_screen).y < 0.0:
 		down = -down
 	var shift := (target - at_screen) / maxf(px_per_m, 1e-6)
-	plan.set_centre(at_middle - plan.screen_right() * shift.x - down * shift.y)
+	plan.set_centre(Origin.offset64(Origin.offset64(at_middle, plan.screen_right(), -shift.x), down, -shift.y))
 	await _frames(_PLAN_SETTLE_FRAMES)
 	tool.snap_axis = false
 	tool.station_step = 0.0
@@ -3524,7 +3546,7 @@ func _corridor_census() -> Array:
 ## until it stands still with the PI in view. False, with the reason recorded, otherwise.
 func _parallel_view(editor: AlignmentEditor, index: int, distance_m: float, preset: String) -> bool:
 	var camera_manager: CameraManager = _main.camera_manager()
-	camera_manager.fly_to(editor.session().world_position(index))
+	camera_manager.fly_to(editor.session().world_position64(index))
 	var rig := camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
 	rig.set_view(_DRAG_VIEW_YAW, _DRAG_VIEW_PITCH, distance_m)
 	if not await _await_still_camera(camera_manager.active_camera()):

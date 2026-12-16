@@ -1487,9 +1487,9 @@ func test_removing_a_context_source_asks_for_it_like_a_terrain_source() -> void:
 
 ## A camera that records the points it is flown to, and does not move (T-162, item 11).
 class SpyCamera extends CameraManager:
-	var flown: Array[Vector3] = []
+	var flown: Array[PackedFloat64Array] = []
 
-	func fly_to(point: Vector3, _offset_px: Vector2 = Vector2.ZERO) -> void:
+	func fly_to(point: PackedFloat64Array, _offset_px: Vector2 = Vector2.ZERO) -> void:
 		flown.append(point)
 
 
@@ -1570,7 +1570,7 @@ func test_enter_on_an_alignment_row_flies_to_its_start_and_a_source_row_does_not
 	_tap(KEY_ENTER)
 	await _settle()
 	assert_int(camera.flown.size()).append_failure_message("Enter on an alignment row did not fly").is_equal(1)
-	assert_bool(camera.flown[0].is_equal_approx(table.position_at(table.station_start()))).append_failure_message("the point is not the alignment's start: %s" % camera.flown[0]).is_true()
+	assert_bool(Origin.length64(Origin.diff64(camera.flown[0], table.position64_at(table.station_start()))) < 1e-6).append_failure_message("the point is not the alignment's start: %s" % str(camera.flown[0])).is_true()
 	panel.tree().set_selected(panel.row(LayersPanel.ROW_SOURCE, "i-ortho"), 0)
 	await _settle()
 	_tap(KEY_ENTER)

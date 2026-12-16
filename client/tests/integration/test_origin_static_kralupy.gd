@@ -32,6 +32,8 @@ func before() -> void:
 func after() -> void:
 	Origin.shift_to(0.0, 0.0, 0.0)
 	Origin.bind_world(null)
+	if is_instance_valid(_world):
+		_world.free()
 	Origin.clear_base_point()
 	Backend.shutdown()
 	for path in [_FILE_TERRAIN, _FILE_BUILDINGS]:
@@ -70,7 +72,7 @@ func test_terrain_context_track_and_sleeper_nodes_keep_their_world_position_acro
 		"path": ProjectSettings.globalize_path(_FILE_TERRAIN), "kind": "terrain",
 		"settings": {"horizontal_crs": "EPSG:5514"}, "name": "Synthetic",
 	})
-	assert_str(terrain.type).is_equal("res")
+	assert_str(terrain.type).append_failure_message("terrain import error: %s" % str(terrain.error)).is_equal("res")
 
 	var camera_station := _station_inside_box(table)
 	var camera_point := table.sample(camera_station).position

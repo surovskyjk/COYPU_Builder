@@ -310,3 +310,16 @@ func test_the_profile_shades_no_earthworks_where_a_structure_clears_them() -> vo
 	for polygon: PackedVector2Array in runs:
 		for point: Vector2 in polygon:
 			assert_bool(point.x <= 10.0 or point.x >= 40.0).append_failure_message("shaded at %s" % point).is_true()
+
+
+func test_the_station_under_the_pointer_is_the_same_after_a_shift_of_the_render_origin() -> void:
+	Origin.shift_to(400.0, 0.0, 0.0)
+	var tool := _tool(300.0 - 400.0)
+	await get_tree().process_frame
+	var centre := Vector2(_SIZE) * 0.5
+	assert_float(tool.station_at(centre)).is_equal(1300.0)
+	Origin.shift_to(0.0, 0.0, 0.0)
+
+
+func after_test() -> void:
+	Origin.shift_to(0.0, 0.0, 0.0)

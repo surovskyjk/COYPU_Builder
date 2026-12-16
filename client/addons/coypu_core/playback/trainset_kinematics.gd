@@ -63,7 +63,7 @@ static func pose(
 		var lead_frame := table.sample(lead_pivot_c)
 		var trail_frame := table.sample(trail_pivot_c)
 		var out: CarPose = out_poses[i]
-		_pose_car(out, lead_frame, trail_frame, d)
+		_pose_car(out, lead_frame, trail_frame, table.position64_at(lead_pivot_c), table.position64_at(trail_pivot_c), d)
 
 		# Next car's front face uses the *unclamped* rear face (trainset-chain.md §1): clamping the chain
 		# arithmetic itself, rather than only the values handed to the frame lookup, would pile every car
@@ -73,12 +73,19 @@ static func pose(
 	return clamped
 
 
-static func _pose_car(out: CarPose, lead_frame: FrameSample, trail_frame: FrameSample, d: float) -> void:
-	out.bogie_front = Transform3D(Basis(lead_frame.rotation), lead_frame.position)
-	out.bogie_rear = Transform3D(Basis(trail_frame.rotation), trail_frame.position)
+## Poses one car from its two pivots. The pivots are read in float64 (`position64_at`, base-relative) and the chord, the midpoint and the
+## frame's tangent are computed in float64 too; only each result, once `O` is subtracted (`Origin.local_of`), is narrowed to a
+## [Transform3D] (ADR 0026 §3, T-233 Part B). The chord's direction is a difference, so it narrows without loss.
+static func _pose_car(
+	out: CarPose, lead_frame: FrameSample, trail_frame: FrameSample, lead64: PackedFloat64Array, trail64: PackedFloat64Array, d: float
+) -> void:
+	var lead_local := Origin.local_of(lead64)
+	var trail_local := Origin.local_of(trail64)
+	out.bogie_front = Transform3D(Basis(lead_frame.rotation), lead_local)
+	out.bogie_rear = Transform3D(Basis(trail_frame.rotation), trail_local)
 
-	var chord := lead_frame.position - trail_frame.position
-	var chord_len := chord.length()
+	var chord64 := Origin.diff64(lead64, trail64)
+	var chord_len := Origin.length64(chord64)
 
 	var origin: Vector3
 	var forward: Vector3
@@ -88,16 +95,16 @@ static func _pose_car(out: CarPose, lead_frame: FrameSample, trail_frame: FrameS
 		# §4: both pivots collapsed onto one station (zero pivot distance, or a clamp-induced collapse).
 		# There is no chord to carry direction's sign, so -- unlike the two-pivot case below -- `forward`
 		# is built from the frame's own tangent multiplied by `d` explicitly.
-		origin = lead_frame.position
+		origin = lead_local
 		var tangent := lead_frame.rotation * Vector3.FORWARD
 		forward = tangent * d
 		up = lead_frame.rotation * Vector3.UP
 	else:
-		origin = (lead_frame.position + trail_frame.position) * 0.5
+		origin = Origin.local_of(Origin.mid64(lead64, trail64))
 		# The chord already carries direction's sign via which pivot is "lead" vs "trail" (F11: do NOT
 		# multiply by `d` again here -- that squares the sign back out and makes `forward` direction-
 		# independent).
-		forward = chord / chord_len
+		forward = Origin.vector_of(chord64) / float(chord_len)
 		var lead_up := lead_frame.rotation * Vector3.UP
 		var trail_up := trail_frame.rotation * Vector3.UP
 		var up_raw := (lead_up + trail_up).normalized()

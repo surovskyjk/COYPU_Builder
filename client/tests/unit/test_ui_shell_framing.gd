@@ -232,13 +232,13 @@ func test_a_plan_centring_lands_in_the_free_rectangle_in_sandbox() -> void:
 		auto_free(rig)
 		rig.bind_corridor(null, table)
 		rig.camera().current = true
-		var target := table.position_at(1000.0)
+		var target := table.position64_at(1000.0)
 		rig.frame_point(target, 2500.0)
 		await get_tree().process_frame
 		await get_tree().process_frame
 		rig.update(0.0)
 		var free := _shell.free_view_rect()
-		var point := rig.camera().unproject_position(target)
+		var point := rig.camera().unproject_position(Origin.local_of(target))
 		assert_vector(point).append_failure_message("%s: plan target %s not at the free centre %s" % [label, str(point), str(free.get_center())]) \
 			.is_equal_approx(free.get_center(), Vector2.ONE)
 		assert_float(point.x - free.position.x).append_failure_message(label + ": plan target too near the left edge").is_greater_equal(_MARGIN_PX)
@@ -296,12 +296,12 @@ func test_a_plan_centring_in_engineering_keeps_the_view_centre() -> void:
 	auto_free(rig)
 	rig.bind_corridor(null, table)
 	rig.camera().current = true
-	var target := table.position_at(1000.0)
+	var target := table.position64_at(1000.0)
 	rig.frame_point(target, 2500.0)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	rig.update(0.0)
-	var point := rig.camera().unproject_position(target)
+	var point := rig.camera().unproject_position(Origin.local_of(target))
 	var centre := Vector2(_shell.view_rect().size) * 0.5
 	assert_vector(point).append_failure_message("engineering plan target %s moved from the view centre %s" % [str(point), str(centre)]) \
 		.is_equal_approx(centre, Vector2.ONE)

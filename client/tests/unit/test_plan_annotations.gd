@@ -66,7 +66,7 @@ func _scene() -> void:
 	_rig.camera().current = true
 	_table = _straight_table(2000.0)
 	_rig.bind_corridor(null, _table)
-	_rig.set_centre(_table.position_at(1000.0))
+	_rig.set_centre(_table.position64_at(1000.0))
 	_rig.set_view_size(2500.0)
 	_rig.update(0.0)
 	_annotations = PlanAnnotations.new()
@@ -267,7 +267,7 @@ func test_a_camera_move_projects_the_line_again_without_sampling_the_table_again
 	_annotations.hover_at(cam.unproject_position(_table.position_at(1234.0)))
 	var sampled := _annotations.world_samplings()
 	var before: Array = _annotations.projected_line()
-	_rig.set_centre(_table.position_at(1100.0))
+	_rig.set_centre(_table.position64_at(1100.0))
 	_rig.update(0.0)
 	_annotations.hover_at(cam.unproject_position(_table.position_at(1234.0)))
 	assert_float(_annotations.hover_station()).is_equal_approx(1234.0, 1.0)
@@ -282,7 +282,7 @@ func test_the_line_and_the_edges_are_projected_as_each_point_alone_would_be() ->
 	_scene()
 	await _settle()
 	var cam := _rig.camera()
-	_rig.set_centre(_table.position_at(300.0))
+	_rig.set_centre(_table.position64_at(300.0))
 	_rig.update(0.0)
 	var line: Array = _annotations.projected_line()
 	var edges: Array = _annotations.projected_edges()
@@ -384,7 +384,7 @@ func test_crowded_labels_are_left_out_rather_than_drawn_over_each_other_or_the_f
 	var font_size := _annotations.get_theme_default_font_size()
 	for shift: float in [0.0, 336.0, -330.0]:
 		for metres: float in [1200.0, 6000.0, 9600.0, 16000.0]:
-			_rig.set_centre(_table.position_at(1000.0))
+			_rig.set_centre(_table.position64_at(1000.0))
 			_rig.set_view_size(metres)
 			_rig.pan_by(Vector2(shift, 0.0))
 			_rig.update(0.0)

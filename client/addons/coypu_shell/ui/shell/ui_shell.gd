@@ -1548,8 +1548,8 @@ func _on_compare_fly_to(object_id: String) -> void:
 	if table == null or _camera_manager == null:
 		return
 	_camera_manager.fly_to_span(
-		table.position_at(float(span["after_start"])),
-		table.position_at(float(span["after_end"])),
+		table.position64_at(float(span["after_start"])),
+		table.position64_at(float(span["after_end"])),
 		framing_offset_px(),
 		free_view_rect().size,
 		view_rect().size,
@@ -1562,11 +1562,12 @@ func _on_layers_fly_to(alignment_id: String) -> void:
 		table = await Session.fetch_alignment_table(alignment_id)
 	if table == null or _camera_manager == null:
 		return
-	_camera_manager.fly_to(table.position_at(table.station_start()), framing_offset_px())
+	_camera_manager.fly_to(table.position64_at(table.station_start()), framing_offset_px())
 
 
-## Flies the orbit camera to `point` and holds it there, framed in the part of the view the chrome leaves free (T-190: going to an issue).
-func frame_point(point: Vector3) -> void:
+## Flies the orbit camera to `point` (base-relative, float64) and holds it there, framed in the part of the view the chrome leaves free
+## (T-190: going to an issue).
+func frame_point(point: PackedFloat64Array) -> void:
 	if _camera_manager != null:
 		_camera_manager.fly_to(point, framing_offset_px())
 
@@ -1574,7 +1575,7 @@ func frame_point(point: Vector3) -> void:
 func _on_fly_to_requested(target: Dictionary) -> void:
 	if _camera_manager == null:
 		return
-	var anchor: Vector3 = target["anchor"]
+	var anchor: PackedFloat64Array = target["anchor"]
 	_camera_manager.fly_to(anchor, framing_offset_px())
 	EventBus.status_message.emit(tr("Camera held at the object. Press %s to follow the train again.") % _follow_key_text())
 	if String(target["mode"]) == "removed":

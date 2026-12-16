@@ -59,10 +59,23 @@ func focus_station(_s: float) -> void:
 	pass
 
 
-## The point this rig looks at or about, in world (Godot) axes (T-144 B): the x-ray zone is centred on it, and [member Node3D.global_position]
-## of the camera is the default, which the cab rig keeps (its eye is its focus). Every value is already in world space, so no geometry is added here.
+## The point this rig looks at or about, in render space (T-144 B, T-233): the x-ray zone is centred on it. It is the base-relative
+## [method focus_point64] less the render origin, so it is the same point as the rig's float64 pivot, narrowed only here.
 func focus_point() -> Vector3:
-	return _camera.global_position
+	return Origin.local_of(focus_point64())
+
+
+## The point this rig looks at or about, base-relative in float64 (T-233, Part B, contract 4): a rig keeps its pivot in this frame, so a
+## shift of the render origin leaves it where it is, and the camera's render position is derived from it each frame. The default is the
+## camera's own position.
+func focus_point64() -> PackedFloat64Array:
+	return Origin.render_to_base(_camera.global_position)
+
+
+## Takes `point` (base-relative, float64) as the focus, as the camera manager hands it over from the mode it leaves (T-175). A rig that
+## has no focus of its own ignores it.
+func take_focus(_point: PackedFloat64Array) -> void:
+	pass
 
 
 ## Recomputes this rig's `Camera3D` transform for one frame. Called explicitly by [CameraManager], not
@@ -92,3 +105,10 @@ static func damp_vector(current: Vector3, target: Vector3, delta: float, tau: fl
 	if tau <= 0.0:
 		return target
 	return current.lerp(target, 1.0 - exp(-delta / tau))
+
+
+## [method damp_vector] for a base-relative float64 point (T-233, Part B): the same smoothing, in 64-bit scalars.
+static func damp64(current: PackedFloat64Array, target: PackedFloat64Array, delta: float, tau: float) -> PackedFloat64Array:
+	if tau <= 0.0:
+		return target.duplicate()
+	return Origin.lerp64(current, target, 1.0 - exp(-delta / tau))

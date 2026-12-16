@@ -36,6 +36,8 @@ var _loop: PlacementPreviewLoop
 var _on_ghost := Callable()
 var _object: Dictionary = {}
 var _frame := Transform3D.IDENTITY
+## The object's origin, base-relative in float64 (T-233, Part B): the handles are placed from it and every pointer is read against it.
+var _origin64 := PackedFloat64Array([0.0, 0.0, 0.0])
 var _handles := {}  # handle -> MeshInstance3D
 var _lines := MeshInstance3D.new()
 var _line_mesh := ImmediateMesh.new()
@@ -93,10 +95,12 @@ func loop() -> PlacementPreviewLoop:
 	return _loop
 
 
-## Shows the handles of `object` (an `object.list` entry) at `frame`, the transform the layer draws its first instance with.
-func bind(object: Dictionary, frame: Transform3D) -> void:
+## Shows the handles of `object` (an `object.list` entry) at `frame`, the transform the layer draws its first instance with. `origin` is
+## that transform's origin in float64, base-relative; without it the frame's own origin is used (T-233, Part B).
+func bind(object: Dictionary, frame: Transform3D, origin := PackedFloat64Array()) -> void:
 	_object = object.duplicate(true)
 	_frame = frame
+	_origin64 = origin.duplicate() if origin.size() == 3 else PackedFloat64Array([frame.origin.x, frame.origin.y, frame.origin.z])
 	_rebuild()
 	visible = true
 
@@ -129,20 +133,30 @@ func handle_names() -> Array[StringName]:
 	return [PLANE, YAW]
 
 
-## The position of a handle in Godot axes.
+## The position of a handle in render space (the view's own axes).
 func handle_position(handle: StringName) -> Vector3:
-	var reach := HANDLE_REACH_PX * _metres_per_pixel(_frame.origin)
+	return Origin.local_of(handle_position64(handle))
+
+
+## The position of a handle, base-relative in float64: the object's origin moved along the handle's axis by its reach on the screen.
+func handle_position64(handle: StringName) -> PackedFloat64Array:
+	var reach := HANDLE_REACH_PX * _metres_per_pixel(_origin_render())
 	var axes := _axes()
 	match handle:
 		STATION:
-			return _frame.origin + axes[0] * reach
+			return Origin.offset64(_origin64, axes[0] * reach)
 		OFFSET:
-			return _frame.origin + axes[1] * reach
+			return Origin.offset64(_origin64, axes[1] * reach)
 		HEIGHT:
-			return _frame.origin + Vector3.UP * reach
+			return Origin.offset64(_origin64, Vector3.UP * reach)
 		YAW:
-			return _frame.origin + axes[0] * reach
-	return _frame.origin
+			return Origin.offset64(_origin64, axes[0] * reach)
+	return _origin64.duplicate()
+
+
+## The object's origin in render space.
+func _origin_render() -> Vector3:
+	return Origin.local_of(_origin64)
 
 
 ## The handle within [constant PICK_RADIUS_PX] of `screen`, the nearest; &"" when none is.
@@ -216,7 +230,7 @@ func drag_params(hit: Vector3) -> Dictionary:
 	}
 	match _dragging:
 		STATION, OFFSET:
-			var moved := _frame.origin + (hit - _start_hit)
+			var moved := Origin.offset64(_origin64, hit - _start_hit)
 			params["pointer"] = _pointer_of(moved, _height_of(placement))
 			params["snap"] = _track_snap()
 			params["heading"] = float(placement.get("heading_offset", 0.0))
@@ -226,15 +240,15 @@ func drag_params(hit: Vector3) -> Dictionary:
 			else:
 				params["keep_s"] = float(placement.get("s", 0.0))
 		HEIGHT:
-			params["pointer"] = _pointer_of(_frame.origin, _height_of(placement))
+			params["pointer"] = _pointer_of(_origin64, _height_of(placement))
 			params["snap"] = _track_snap()
 			params["heading"] = float(placement.get("heading_offset", 0.0))
 			params["keep_s"] = float(placement.get("s", 0.0))
 			params["keep_y"] = float(placement.get("y", 0.0))
 			params["keep_z"] = float(placement.get("z", 0.0)) + float(hit.y - _start_hit.y)
 		PLANE:
-			var moved := _frame.origin + Vector3(hit.x - _start_hit.x, 0.0, hit.z - _start_hit.z)
-			var plan := Origin.plan_of(moved.x, moved.z)
+			var moved := Origin.offset64(_origin64, Vector3(hit.x - _start_hit.x, 0.0, hit.z - _start_hit.z))
+			var plan := Origin.plan_of(moved[0], moved[2])
 			params["pointer"] = {"e": plan[0], "n": plan[1], "h": float(placement.get("h", 0.0))}
 			params["snap"] = _free_snap()
 			params["heading"] = float(placement.get("yaw", 0.0))
@@ -297,14 +311,14 @@ func _free_snap() -> Dictionary:
 	return {"track": false, "station_step": 0.0, "offset_step": 0.0, "height_ref": "absolute", "attach": false}
 
 
-## The pointer (E, N, H) of the Godot point `at`, E and N in 64 bits from the base point.
-func _pointer_of(at: Vector3, h: float) -> Dictionary:
-	var plan := Origin.plan_of(at.x, at.z)
+## The pointer (E, N, H) of the base-relative Godot point `at` (float64): E and N in 64 bits from the base point.
+func _pointer_of(at: PackedFloat64Array, h: float) -> Dictionary:
+	var plan := Origin.plan_of(at[0], at[2])
 	return {"e": plan[0], "n": plan[1], "h": h}
 
 
 func _height_of(placement: Dictionary) -> float:
-	return float(_frame.origin.y) + float(Origin.base_point().z) if not placement.has("h") else float(placement["h"])
+	return float(_origin64[1]) + float(Origin.base_point().z) if not placement.has("h") else float(placement["h"])
 
 
 ## The hit of the ray through `screen` on the handle's drag plane: horizontal through the object for every handle but the height,
@@ -316,19 +330,22 @@ func _plane_hit(handle: StringName, screen: Vector2) -> Variant:
 	var origin := cam.project_ray_origin(screen)
 	var direction := cam.project_ray_normal(screen)
 	var plane: Plane
+	var at := _origin_render()
 	if handle == HEIGHT:
 		var facing := Vector3(cam.global_transform.basis.z.x, 0.0, cam.global_transform.basis.z.z)
 		if facing.length_squared() < SAME_AXIS_EPSILON:
 			return null
-		plane = Plane(facing.normalized(), _frame.origin)
+		plane = Plane(facing.normalized(), at)
 	else:
-		plane = Plane(Vector3.UP, _frame.origin)
+		plane = Plane(Vector3.UP, at)
 	return plane.intersects_ray(origin, direction)
 
 
-## The angle about the object's origin of a point of the horizontal plane, counter-clockwise from east (E = x, N = -z).
+## The angle about the object's origin of a point of the horizontal plane, counter-clockwise from east (E = x, N = -z). Both points are
+## render space, so the difference is taken between nearby values.
 func _angle_about_origin(at: Vector3) -> float:
-	return atan2(-(at.z - _frame.origin.z), at.x - _frame.origin.x)
+	var centre := _origin_render()
+	return atan2(-(at.z - centre.z), at.x - centre.x)
 
 
 func _axes() -> Array[Vector3]:
@@ -383,16 +400,19 @@ func _rebuild() -> void:
 
 
 func _place_handles() -> void:
-	var size := HANDLE_PX * _metres_per_pixel(_frame.origin)
+	var size := HANDLE_PX * _metres_per_pixel(_origin_render())
 	_line_mesh.clear_surfaces()
 	_line_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
+	# The lines are drawn from the object's origin, tile-local: the lines node is placed there and each end is an offset from it (T-233).
+	Origin.place(_lines, _origin64)
 	for handle: StringName in _handles:
 		var marker: MeshInstance3D = _handles[handle]
-		marker.position = handle_position(handle)
+		var at := handle_position64(handle)
+		Origin.place(marker, at)
 		marker.scale = Vector3.ONE * size
 		if handle != PLANE:
 			_line_mesh.surface_set_color(COLOURS[handle])
-			_line_mesh.surface_add_vertex(_frame.origin)
+			_line_mesh.surface_add_vertex(Vector3.ZERO)
 			_line_mesh.surface_set_color(COLOURS[handle])
-			_line_mesh.surface_add_vertex(marker.position)
+			_line_mesh.surface_add_vertex(Origin.vector_of(Origin.diff64(at, _origin64)))
 	_line_mesh.surface_end()

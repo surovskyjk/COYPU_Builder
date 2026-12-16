@@ -177,7 +177,7 @@ func _instances() -> IpcEnvelope:
 ## The rows of `object_id` in an `object.instances` reply, each as its 12 floats' text, sorted: a set to compare with what is drawn.
 func _backend_rows(envelope: IpcEnvelope, object_id: String) -> Array:
 	var rows: PackedFloat32Array = envelope.blobs.get("transforms", PackedFloat32Array())
-	var out := PackedFloat32Array()
+	var out := PackedFloat64Array()
 	for group: Dictionary in envelope.result.get("groups", []):
 		var ids: Array = group.get("object_ids", [])
 		for offset in ids.size():
@@ -188,15 +188,18 @@ func _backend_rows(envelope: IpcEnvelope, object_id: String) -> Array:
 
 
 ## A row of a group (relative to the group's origin, T-233) in the base point's frame, the way the layer adds the origin.
-static func _in_base_frame(row: PackedFloat32Array, group: Dictionary) -> PackedFloat32Array:
+static func _in_base_frame(row: PackedFloat32Array, group: Dictionary) -> PackedFloat64Array:
 	var origin: Array = group.get("origin", [0.0, 0.0, 0.0])
-	row[3] = row[3] + float(origin[0])
-	row[7] = row[7] + float(origin[1])
-	row[11] = row[11] + float(origin[2])
-	return row
+	var out := PackedFloat64Array()
+	for index in row.size():
+		out.append(float(row[index]))
+	out[3] = out[3] + float(origin[0])
+	out[7] = out[7] + float(origin[1])
+	out[11] = out[11] + float(origin[2])
+	return out
 
 
-static func _row_set(rows: PackedFloat32Array) -> Array:
+static func _row_set(rows: PackedFloat64Array) -> Array:
 	var out: Array = []
 	for index in rows.size() / 12:
 		out.append(var_to_str(rows.slice(12 * index, 12 * index + 12)))
@@ -331,7 +334,7 @@ func test_masts_follow_a_pi_drag_the_fence_stays_and_undo_restores_both() -> voi
 			moved += 1
 	assert_int(moved).append_failure_message("no mast followed the PI").is_greater(0)
 	for fence: String in fences:
-		assert_array(Array(_editor.layer().rows_of(fence))).is_equal(Array(fences_before[fence] as PackedFloat32Array))
+		assert_array(Array(_editor.layer().rows_of(fence))).is_equal(Array(fences_before[fence] as PackedFloat64Array))
 	# Undo restores the masts; the fence never moved.
 	revision = _editor.layer().revision()
 	var undone := await Backend.request("history.undo", {})
@@ -339,9 +342,9 @@ func test_masts_follow_a_pi_drag_the_fence_stays_and_undo_restores_both() -> voi
 	await _wait_for_revision(revision + 1)
 	await _wait(0.3)
 	for mast: String in masts:
-		assert_array(Array(_editor.layer().rows_of(mast))).append_failure_message(mast).is_equal(Array(masts_before[mast] as PackedFloat32Array))
+		assert_array(Array(_editor.layer().rows_of(mast))).append_failure_message(mast).is_equal(Array(masts_before[mast] as PackedFloat64Array))
 	for fence: String in fences:
-		assert_array(Array(_editor.layer().rows_of(fence))).is_equal(Array(fences_before[fence] as PackedFloat32Array))
+		assert_array(Array(_editor.layer().rows_of(fence))).is_equal(Array(fences_before[fence] as PackedFloat64Array))
 	assert_str(await _drawn_difference()).is_empty()
 	print("T-193 live: %d masts (%d instances) on the curve, %d fences, %d masts followed the PI" % [masts.size(), placed_instances, fences.size(), moved])
 

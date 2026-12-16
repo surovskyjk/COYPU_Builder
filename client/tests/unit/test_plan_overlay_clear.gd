@@ -125,7 +125,7 @@ func _plan_overlay() -> PlanAnnotations:
 	var table := _table()
 	rig.bind_corridor(null, table)
 	rig.camera().current = true
-	rig.set_centre(table.position_at(1000.0))
+	rig.set_centre(table.position64_at(1000.0))
 	rig.set_view_size(2500.0)
 	rig.update(0.0)
 	var overlay: PlanAnnotations = auto_free(PlanAnnotations.new())

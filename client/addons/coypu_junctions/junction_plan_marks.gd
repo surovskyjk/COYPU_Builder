@@ -92,8 +92,9 @@ func _draw() -> void:
 		var anchor: Variant = _layer.anchor_of(id)
 		if anchor == null:
 			continue
-		var here: Variant = PlanAnnotations.project(cam, anchor)
-		var ahead: Variant = PlanAnnotations.project(cam, (anchor as Vector3) + _layer.heading_of(id))
+		var render_at := Origin.local_of(anchor)
+		var here: Variant = PlanAnnotations.project(cam, render_at)
+		var ahead: Variant = PlanAnnotations.project(cam, render_at + _layer.heading_of(id))
 		if here == null or ahead == null or not Rect2(Vector2.ZERO, size).has_point(here) or not ViewClearance.point_clear(here, _covered):
 			continue
 		var forward: Vector2 = (ahead as Vector2) - (here as Vector2)

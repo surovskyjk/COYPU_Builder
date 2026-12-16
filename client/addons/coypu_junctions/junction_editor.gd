@@ -477,8 +477,8 @@ func _hover_at(at: Vector2, shift: bool = false, alt: bool = false) -> void:
 		JunctionTool.State.HOVER:
 			if JunctionTool.is_crossing(kind):
 				var under := _picks.track_under(camera, view_size, at, _tracks, JunctionPicks.PICK_RADIUS_PX * 4.0)
-				var height := float((under.get("position", Vector3.ZERO) as Vector3).y) if not under.is_empty() else _focus_height()
-				var world: Variant = JunctionPicks.ray_plane_hit(camera, at, height)
+				var height := float((under["position"] as PackedFloat64Array)[1]) if not under.is_empty() else _focus_height()
+				var world: Variant = JunctionPicks.ray_plane_hit(camera, at, Origin.local_y(height))
 				var crossing := {}
 				if world != null:
 					crossing = JunctionPicks.crossing_near(world, _tracks, JunctionTool.INTERSECTION_RADIUS_M, String(under.get("track", "")))
@@ -494,11 +494,12 @@ func _hover_at(at: Vector2, shift: bool = false, alt: bool = false) -> void:
 	_card.follow(at, view_size)
 
 
+## The height of the focus, base-relative: the plane a pointer is read on until a track gives one.
 func _focus_height() -> float:
 	if _main != null and _main.has_method("camera_manager"):
 		var manager: Variant = _main.call("camera_manager")
 		if manager != null:
-			return float((manager as CameraManager).focus_point().y)
+			return float((manager as CameraManager).focus_point64()[1])
 	return 0.0
 
 

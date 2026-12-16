@@ -3,7 +3,7 @@ extends GdUnitTestSuite
 ## held point, the three ways following resumes (the F action, a station focus, a mode change), and the removed object's pin, which stands
 ## at its anchor for its time. No backend is involved.
 
-const _POINT := Vector3(100.0, 5.0, -50.0)
+var _POINT := PackedFloat64Array([100.0, 5.0, -50.0])
 
 
 func _in_tree(node: Node) -> Node:
@@ -28,7 +28,7 @@ func test_the_held_focus_eases_to_the_held_point_and_stays_there() -> void:
 	var rig: OrbitCamera = _in_tree(OrbitCamera.new())
 	rig.hold_at(_POINT)
 	rig.update(10.0)
-	assert_float(rig.focus_point().distance_to(_POINT)).is_less(0.01)
+	assert_float(Origin.length64(Origin.diff64(rig.focus_point64(), _POINT))).is_less(0.01)
 	assert_bool(rig.is_held()).is_true()
 
 
@@ -60,7 +60,7 @@ func test_fly_to_switches_to_the_orbit_camera_and_holds_the_point() -> void:
 
 
 func test_a_pin_stands_at_its_anchor_and_frees_after_its_time() -> void:
-	var pin: ObjectPin = _in_tree(ObjectPin.new(Vector3(1.0, 2.0, 3.0), 5.0))
+	var pin: ObjectPin = _in_tree(ObjectPin.new(PackedFloat64Array([1.0, 2.0, 3.0]), 5.0))
 	assert_vector(pin.position).is_equal(Vector3(1.0, 2.0, 3.0))
 	assert_float(pin.remaining_s()).is_equal_approx(5.0, 0.001)
 	pin._process(3.0)
@@ -98,7 +98,7 @@ func test_a_go_to_made_during_a_rebuild_keeps_its_framing_after_the_rebuild_bind
 	rig.bind_corridor(null, table)
 	rig.update(10.0)
 	assert_bool(rig.is_held()).is_true()
-	assert_float(rig.focus_point().distance_to(_POINT)).is_less(0.01)
+	assert_float(Origin.length64(Origin.diff64(rig.focus_point64(), _POINT))).is_less(0.01)
 
 
 ## A bind of another alignment still starts at that alignment's start: only a rebuild of the focused one keeps the focus.

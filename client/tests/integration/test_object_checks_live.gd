@@ -161,12 +161,16 @@ func _pick(issue: Dictionary) -> void:
 
 
 ## Coroutine. Waits until the 3D view's focus is within reach of `target`, at most [constant _FLY_WAIT_SEC]; returns the distance left.
-func _framed(target: Vector3) -> float:
+func _framed(target: PackedFloat64Array) -> float:
 	var camera_manager: CameraManager = _main.camera_manager()
 	var started := Time.get_ticks_msec()
-	while camera_manager.focus_point().distance_to(target) > _FRAMED_WITHIN_M and Time.get_ticks_msec() - started < _FLY_WAIT_SEC * 1000.0:
+	while _distance_to(camera_manager, target) > _FRAMED_WITHIN_M and Time.get_ticks_msec() - started < _FLY_WAIT_SEC * 1000.0:
 		await get_tree().process_frame
-	return camera_manager.focus_point().distance_to(target)
+	return _distance_to(camera_manager, target)
+
+
+func _distance_to(camera_manager: CameraManager, target: PackedFloat64Array) -> float:
+	return Origin.length64(Origin.diff64(camera_manager.focus_point64(), target))
 
 
 ## Acceptance criterion 9: the pack from the file gives the three issues, each linked to its object or design; picking each in the list
@@ -192,13 +196,13 @@ func test_a_pack_from_a_file_gives_a_radius_a_gauge_and_a_clash_issue_and_each_s
 	assert_str(String(Session.selection().kind())).is_equal(String(SelectionState.KIND_ALIGNMENT))
 	assert_str(Session.selection().id()).is_equal(_design_id)
 	var table: AlignmentTable = _main.checked_table(_design_id)
-	var middle := table.position_at((float(radius["s_from"]) + float(radius["s_to"])) * 0.5)
+	var middle := table.position64_at((float(radius["s_from"]) + float(radius["s_to"])) * 0.5)
 	assert_float(await _framed(middle)).append_failure_message("the 3D view did not frame the curve").is_less_equal(_FRAMED_WITHIN_M)
 
 	await _pick(gauge)
 	assert_str(String(Session.selection().kind())).is_equal(String(SelectionState.KIND_OBJECT))
 	assert_str(Session.selection().id()).is_equal(_gauge_mast)
-	var mast_centre: Vector3 = layer.centre_of(_gauge_mast)
+	var mast_centre: PackedFloat64Array = layer.centre_of(_gauge_mast)
 	assert_float(await _framed(mast_centre)).append_failure_message("the 3D view did not frame the mast").is_less_equal(_FRAMED_WITHIN_M)
 	var overlay: IssueOverlay = _main.issue_overlay()
 	overlay.queue_redraw()
@@ -207,11 +211,11 @@ func test_a_pack_from_a_file_gives_a_radius_a_gauge_and_a_clash_issue_and_each_s
 	assert_int(marker.size()).append_failure_message("the gauge issue has no marker in view").is_equal(1)
 	if marker.size() == 1:
 		assert_str(String(marker[0]["kind"])).is_equal("marker")
-		var pixel: Vector2 = camera_manager.active_camera().unproject_position(mast_centre)
+		var pixel: Vector2 = camera_manager.active_camera().unproject_position(Origin.local_of(mast_centre))
 		assert_vector((marker[0]["points"] as PackedVector2Array)[0]).is_equal_approx(pixel, Vector2.ONE * 0.5)
 
 	await _pick(clash)
 	assert_str(String(Session.selection().kind())).is_equal(String(SelectionState.KIND_OBJECT))
 	assert_array(_clash_masts).contains([Session.selection().id()])
-	var clash_centre: Vector3 = layer.centre_of(Session.selection().id())
+	var clash_centre: PackedFloat64Array = layer.centre_of(Session.selection().id())
 	assert_float(await _framed(clash_centre)).append_failure_message("the 3D view did not frame the clash").is_less_equal(_FRAMED_WITHIN_M)

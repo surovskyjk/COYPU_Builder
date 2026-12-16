@@ -308,3 +308,45 @@ func test_a_sentence_writes_its_stations_in_km_and_keeps_an_unknown_track() -> v
 	assert_str(sentence).not_contains("3423.784223189")
 	assert_str(JunctionMessages.text("junction.bad_station", {"station": "abc"}, "")).contains("abc")
 	assert_str(JunctionMessages.text("junction.outside_track", {"lo": 10.0, "hi": 20.5, "track": "t"}, "")).contains(Fmt.station(20.5))
+
+
+func test_the_crossing_pick_is_the_same_after_a_shift_of_the_render_origin() -> void:
+	# The same tracks as above; the pointer's point is given in render space, so it is the base point less the origin O (T-233).
+	Origin.shift_to(400.0, 0.0, 0.0)
+	var heading := Vector3(9.0, 0.0, -1.0).normalized()
+	var tracks := {
+		"main": _straight("main", Vector3.ZERO, Vector3(1, 0, 0), 301, 1000.0),
+		"crossing": _straight("crossing", Vector3(100, 0, 0) - heading * 100.0, heading, 201, 0.0),
+	}
+	var near := JunctionPicks.crossing_near(Vector3(112.0 - 400.0, 0.0, 6.0), tracks, 20.0, "main")
+	assert_dict(near).is_not_empty()
+	assert_str(String(near["track"])).is_equal("main")
+	assert_str(String(near["second"])).is_equal("crossing")
+	assert_float(float(near["station"])).is_equal_approx(1100.0, 1e-3)
+	Origin.shift_to(0.0, 0.0, 0.0)
+
+
+func after_test() -> void:
+	Origin.shift_to(0.0, 0.0, 0.0)
+
+
+func test_the_track_under_the_pointer_is_the_same_after_a_shift_of_the_render_origin() -> void:
+	# The base point (150, 0, 0) lies on "main" at station 1150; the view is aimed at its render point (T-233, Part B).
+	Origin.shift_to(400.0, 0.0, 0.0)
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(800, 600)
+	add_child(viewport)
+	auto_free(viewport)
+	var camera := Camera3D.new()
+	viewport.add_child(camera)
+	var render := Origin.local_of(PackedFloat64Array([150.0, 0.0, 0.0]))
+	camera.global_position = render + Vector3(0.0, 40.0, 60.0)
+	camera.look_at(render, Vector3.UP)
+	camera.current = true
+	await get_tree().process_frame
+	var screen := camera.unproject_position(render)
+	var tracks := {"main": _straight("main", Vector3.ZERO, Vector3(1, 0, 0), 301, 1000.0)}
+	var pick := JunctionPicks.new().track_under(camera, Vector2(800, 600), screen, tracks)
+	assert_str(String(pick.get("track", ""))).is_equal("main")
+	assert_float(float(pick.get("station", NAN))).is_equal_approx(1150.0, 0.5)
+	Origin.shift_to(0.0, 0.0, 0.0)

@@ -12,7 +12,8 @@ extends RefCounted
 ## `[station_start, station_end]` clamps to the first/last row rather than extrapolating.
 ##
 ## Positions and rotations arrive already base-point-relative and in Godot axes (ADR 0004) — never route
-## them through [Origin]; that would double-apply the mapping.
+## them through the axis mapping of [Origin]; that would double-apply it. What is drawn is `p - O` (ADR 0026 §3): a node is placed
+## from [method position64_at] through [method Origin.place], and a per-frame reader subtracts `O` with [method Origin.local_of].
 ##
 ## Pinned to `shared/golden/frame_eval.json` by `client/tests/unit/test_alignment_table.gd`.
 
@@ -148,6 +149,37 @@ func position_at(station: float) -> Vector3:
 	var s1 := _stations[i + 1]
 	var t := 0.0 if s1 <= s0 else (clamped - s0) / (s1 - s0)
 	return _positions[i].lerp(_positions[i + 1], t)
+
+
+## The same position in 64-bit floats (T-233, Part B, contract 4): the float32 row positions widened, the weight in float64, the
+## result not narrowed. Base-relative, in Godot axes, like [method position_at]. Placement, picking and the per-frame evaluators read
+## this; [method position_at] keeps its float32 result for the readouts that take a Vector3.
+func position64_at(station: float) -> PackedFloat64Array:
+	var n := _positions.size()
+	if n == 0:
+		return PackedFloat64Array([0.0, 0.0, 0.0])
+
+	var clamped := clampf(station, _stations[0], _stations[n - 1])
+	var i := index_of(clamped)
+	if i < 0:
+		i = 0
+	if i >= n - 1:
+		return _row64(n - 1)
+
+	var s0 := _stations[i]
+	var s1 := _stations[i + 1]
+	var t := 0.0 if s1 <= s0 else (clamped - s0) / (s1 - s0)
+	return Origin.lerp64(_row64(i), _row64(i + 1), t)
+
+
+## The position at `station` relative to the render origin, as a [Vector3] for projection and the view (T-233): `position64_at` less `O`.
+func render_at(station: float) -> Vector3:
+	return Origin.local_of(position64_at(station))
+
+
+func _row64(i: int) -> PackedFloat64Array:
+	var p := _positions[i]
+	return PackedFloat64Array([float(p.x), float(p.y), float(p.z)])
 
 
 ## The poses at `count` stations from `from_station`, `spacing_m` apart: each the position and the rotation (as a basis) that

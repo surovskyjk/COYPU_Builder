@@ -29,7 +29,7 @@ func track_under(cam: Camera3D, view_size: Vector2, at: Vector2, tracks: Diction
 		var station := PlanAnnotations.station_under(line, at, radius_px)
 		if is_nan(station):
 			continue
-		var here: Variant = PlanAnnotations.project(cam, table.position_at(station))
+		var here: Variant = PlanAnnotations.project(cam, table.render_at(station))
 		if here == null:
 			continue
 		var d := (here as Vector2).distance_to(at)
@@ -43,7 +43,7 @@ func track_under(cam: Camera3D, view_size: Vector2, at: Vector2, tracks: Diction
 			"distance_px": d,
 			"station_start": table.station_start(),
 			"station_end": table.station_end(),
-			"position": table.position_at(station),
+			"position": table.position64_at(station),
 		}
 	return best
 
@@ -51,9 +51,9 @@ func track_under(cam: Camera3D, view_size: Vector2, at: Vector2, tracks: Diction
 ## The side of `table`'s track at `station` the view pixel `at` lies on: +1 left, -1 right, seen towards increasing stations. The
 ## view's y runs down, so a point left of the line's direction has a negative cross product.
 static func side_of(cam: Camera3D, table: AlignmentTable, station: float, at: Vector2) -> int:
-	var ahead: Variant = PlanAnnotations.project(cam, table.position_at(minf(station + 1.0, table.station_end())))
-	var behind: Variant = PlanAnnotations.project(cam, table.position_at(maxf(station - 1.0, table.station_start())))
-	var here: Variant = PlanAnnotations.project(cam, table.position_at(station))
+	var ahead: Variant = PlanAnnotations.project(cam, table.render_at(minf(station + 1.0, table.station_end())))
+	var behind: Variant = PlanAnnotations.project(cam, table.render_at(maxf(station - 1.0, table.station_start())))
+	var here: Variant = PlanAnnotations.project(cam, table.render_at(station))
 	if ahead == null or behind == null or here == null:
 		return 1
 	return side_on_screen((ahead as Vector2) - (behind as Vector2), at - (here as Vector2))
@@ -64,18 +64,19 @@ static func side_on_screen(tangent: Vector2, offset: Vector2) -> int:
 	return 1 if tangent.cross(offset) < 0.0 else -1
 
 
-## The crossing of two of `tracks` nearest the world point `world` in plan, within `radius_m`: `{track, station, second, position,
-## distance_m}`, where `track` is `prefer` when it is one of the two, else the first of the two by id. Empty when no two tracks cross
-## within the radius.
+## The crossing of two of `tracks` nearest the render-space point `world` in plan, within `radius_m`: `{track, station, second, position,
+## distance_m}`, where `track` is `prefer` when it is one of the two, else the first of the two by id. `position` is base-relative in
+## float64. Empty when no two tracks cross within the radius. The point is taken to the base point in float64 first (T-233, Part B).
 static func crossing_near(world: Vector3, tracks: Dictionary, radius_m: float, prefer: String = "") -> Dictionary:
+	var base := Origin.render_to_base(world)
 	var ids: Array = tracks.keys()
 	ids.sort()
 	var near := {}
 	for track: String in ids:
-		near[track] = _segments_near(tracks[track], world, radius_m)
+		near[track] = _segments_near(tracks[track], Origin.vector_of(base), radius_m)
 	var best := {}
 	var best_d := radius_m
-	var here := Vector2(world.x, world.z)
+	var here := Vector2(base[0], base[2])
 	for i in ids.size():
 		for j in range(i + 1, ids.size()):
 			var a_id: String = ids[i]
@@ -100,7 +101,7 @@ static func crossing_near(world: Vector3, tracks: Dictionary, radius_m: float, p
 					var t := (main_seg[0] as Vector2).distance_to(hit) / length if length > 0.0 else 0.0
 					var station := lerpf(float(main_seg[2]), float(main_seg[3]), t)
 					var table: AlignmentTable = tracks[main_id]
-					best = {"track": main_id, "station": station, "second": second_id, "position": table.position_at(station), "distance_m": d}
+					best = {"track": main_id, "station": station, "second": second_id, "position": table.position64_at(station), "distance_m": d}
 	return best
 
 
@@ -124,7 +125,7 @@ func projected(cam: Camera3D, view_size: Vector2, track: String, table: Alignmen
 		return held["line"]
 	var line: Array = []
 	for station: float in PlanAnnotations.line_stations(table.stations(), MAX_LINE_POINTS):
-		line.append([station, PlanAnnotations.project(cam, table.position_at(station))])
+		line.append([station, PlanAnnotations.project(cam, table.render_at(station))])
 	_lines[track] = {"key": key, "line": line}
 	return line
 

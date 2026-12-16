@@ -221,7 +221,8 @@ func station_at(screen: Vector2) -> float:
 		return NAN
 	var origin := cam.project_ray_origin(screen)
 	var direction := cam.project_ray_normal(screen)
-	var found := nearest_on_track(_table.stations(), _table.positions(), origin, direction)
+	# The table's positions are base-relative, so the ray's origin is taken to the base point first (T-233, Part B).
+	var found := nearest_on_track(_table.stations(), _table.positions(), Origin.render_to_base_vector(origin), direction)
 	var viewport_h := maxf(float(cam.get_viewport().get_visible_rect().size.y), 1.0)
 	var per_pixel := 2.0 * tan(deg_to_rad(cam.fov) * 0.5) / viewport_h
 	if is_nan(found.x) or found.y > PICK_PX * per_pixel:
@@ -313,7 +314,7 @@ func _apply_preview(envelope: IpcEnvelope) -> void:
 		_last_sentence = Messages.of_error(envelope.result)
 	else:
 		_ghost.mesh = mesh
-		_ghost.position = StructureMeshes.origin_of(envelope.result.get("mesh"))
+		Origin.place(_ghost, StructureMeshes.anchor_of(envelope.result.get("mesh")))
 		var layout: Variant = envelope.result.get("layout")
 		var warned := layout is Dictionary and not ((layout as Dictionary).get("warnings", []) as Array).is_empty()
 		_ghost_material.albedo_color = WARNING_COLOUR if warned else GHOST_COLOUR
@@ -325,7 +326,7 @@ func _apply_preview(envelope: IpcEnvelope) -> void:
 func _show_marker(station: float) -> void:
 	if _table == null:
 		return
-	_marker.position = _table.position_at(station)
+	Origin.place(_marker, _table.position64_at(station))
 	_marker.visible = true
 
 

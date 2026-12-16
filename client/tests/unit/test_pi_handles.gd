@@ -178,3 +178,28 @@ func test_the_handles_follow_the_active_camera_and_the_view_size_after_a_preset_
 	var expected_size := PiHandles.INNER_MARKER_PX * handles.metres_per_pixel(second, marker.global_position)
 	assert_float(marker.scale.x).is_equal_approx(expected_size, expected_size * 1e-4)
 	assert_bool(first.current).is_false()
+
+
+func test_the_plane_point_after_a_shift_is_the_base_point_that_was_aimed_at() -> void:
+	# The handles' plane is in render space at a render height: the hit converted with the origin is the base point aimed at (T-233).
+	Origin.shift_to(400.0, 300.0, 0.0)
+	var base_target := PackedFloat64Array([300.0, 10.0, 0.0])
+	var target := Origin.local_of(base_target)
+	var parts := _view(Vector2i(800, 600), target + Vector3(0.0, 50.0, 400.0), target)
+	var camera: Camera3D = parts[1]
+	var handles: PiHandles = parts[2]
+	camera.far = 5000.0
+	await get_tree().process_frame
+	var hit: Variant = handles.plane_point_64(camera.unproject_position(target), target.y)
+	assert_object(hit).is_not_null()
+	if hit == null:
+		Origin.shift_to(0.0, 0.0, 0.0)
+		return
+	var base := Origin.render_to_base64(hit as PackedFloat64Array)
+	for axis in 3:
+		assert_float(base[axis]).is_equal_approx(base_target[axis], 0.001)
+	Origin.shift_to(0.0, 0.0, 0.0)
+
+
+func after_test() -> void:
+	Origin.shift_to(0.0, 0.0, 0.0)

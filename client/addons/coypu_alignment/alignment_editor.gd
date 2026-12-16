@@ -533,14 +533,15 @@ func _on_tool_started(owner: Object) -> void:
 func _on_handle_pressed(index: int, screen: Vector2, _ctrl: bool, _shift: bool) -> void:
 	if not _active or _tool.is_active() or _session == null or _session.is_locked():
 		return
-	var hit: Variant = _handles.plane_point(screen, _session.world_position(index).y)
+	var height := Origin.local_of(_session.world_position64(index)).y
+	var hit: Variant = _handles.plane_point(screen, height)
 	if hit == null:
 		_handles.end_press()
 		return
 	_selected = index
 	_selected_vpi = -1
 	_pointer = screen
-	_drag_height = _session.world_position(index).y
+	_drag_height = height
 	_drag_start_hit = hit
 	EventBus.tool_started.emit(self)
 	_tool.begin(_design_id, index, _session.plan_e(index), _session.plan_n(index), _keep)
@@ -557,7 +558,7 @@ func _on_dragged(screen: Vector2) -> void:
 		return
 	var moved: Vector3 = hit - _drag_start_hit
 	_tool.set_pointer(Vector2(moved.x, -moved.z), _constraint_direction())
-	_handles.move_marker(_selected, _session.world_position(_selected) + Vector3(moved.x, 0.0, moved.z))
+	_handles.move_marker(_selected, Origin.offset64(_session.world_position64(_selected), Vector3(moved.x, 0.0, moved.z)))
 	_card.follow(screen, _world_size())
 	_tool.pump()
 

@@ -5,8 +5,9 @@ extends Node3D
 ## last point. The tool draws the polygon of the clicked points only: no curve, no ghost, no geometry of its own (ADR 0001).
 ##
 ## A point is the hit of the pointer ray on the horizontal drawing plane, taken with [method PiHandles.plane_point_64]: a hit
-## behind the camera or past its far plane is refused, as for a PI drag. The plan position is kept in 64-bit floats from the
-## pick to the request ([method Origin.plan_of]); the polygon is drawn from the narrower Godot position.
+## behind the camera or past its far plane is refused, as for a PI drag. The hit is render space; it is kept in 64-bit floats, as the
+## base-relative point ([method Origin.render_to_base64]) and as the plan position ([method Origin.from_render64]), from the pick to the
+## request. Each marker is placed through [Origin], and the polygon is drawn tile-local from the first point (T-233, Part B).
 ##
 ## A refused design keeps the points and the tool, and [signal refused] gives the backend's sentence, so the user can move on
 ## from where they were.
@@ -28,7 +29,7 @@ const LINE_COLOUR := Color(0.45, 0.95, 0.55)
 const POINT_COLOUR := Color(1.0, 0.84, 0.2)
 
 ## The height of the drawing plane in Godot Y (relative to the base point's height).
-var drawing_height := 0.0
+var drawing_height := 0.0  # the drawing plane's height, base-relative (0 is the base point's height); the hit is taken in render space
 
 var _handles: PiHandles
 var _request := Callable()
@@ -37,7 +38,8 @@ var _sending := false
 var _name := ""
 var _template := ""
 var _plan := PackedFloat64Array()  # E0, N0, E1, N1, … in 64 bits
-var _local := PackedVector3Array()
+var _anchors: Array[PackedFloat64Array] = []  # each point, base-relative in float64: placed through Origin
+var _local := PackedVector3Array()  # the same points, base-relative as Vector3 (for local_points)
 var _line := MeshInstance3D.new()
 var _line_mesh := ImmediateMesh.new()
 var _line_material := StandardMaterial3D.new()
@@ -133,14 +135,16 @@ func request_params() -> Dictionary:
 func place_at(screen: Vector2) -> bool:
 	if not _active or _sending or _handles == null:
 		return false
-	var hit: Variant = _handles.plane_point_64(screen, drawing_height)
+	var hit: Variant = _handles.plane_point_64(screen, Origin.local_y(drawing_height))
 	if hit == null:
 		return false
 	var at := hit as PackedFloat64Array
-	var plan := Origin.plan_of(at[0], at[2])
+	var plan := Origin.from_render64(at)
+	var base := Origin.render_to_base64(at)
 	_plan.append(plan[0])
 	_plan.append(plan[1])
-	_local.append(Vector3(at[0], at[1], at[2]))
+	_anchors.append(base)
+	_local.append(Origin.vector_of(base))
 	_rebuild()
 	points_changed.emit(point_count())
 	return true
@@ -150,6 +154,7 @@ func remove_last() -> void:
 	if not _active or _sending or _local.is_empty():
 		return
 	_plan.resize(_plan.size() - 2)
+	_anchors.pop_back()
 	_local.remove_at(_local.size() - 1)
 	_rebuild()
 	points_changed.emit(point_count())
@@ -239,6 +244,7 @@ func _refuse(sentence: String) -> void:
 
 func _clear_points() -> void:
 	_plan.clear()
+	_anchors.clear()
 	_local.clear()
 	_rebuild()
 
@@ -249,7 +255,7 @@ func _rebuild() -> void:
 		marker.free()
 	_markers.clear()
 	_line_mesh.clear_surfaces()
-	for at in _local:
+	for at in _anchors:
 		var marker := MeshInstance3D.new()
 		marker.mesh = _point_mesh
 		marker.layers = RENDER_LAYER
@@ -260,13 +266,15 @@ func _rebuild() -> void:
 		material.render_priority = RENDER_PRIORITY
 		material.albedo_color = POINT_COLOUR
 		marker.material_override = material
-		marker.position = at
 		add_child(marker)
+		Origin.place(marker, at)
 		_markers.append(marker)
-	if _local.size() < 2:
+	if _anchors.size() < 2:
 		return
+	var origin: PackedFloat64Array = _anchors[0]
+	Origin.place(_line, origin)
 	_line_mesh.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
-	for at in _local:
+	for at in _anchors:
 		_line_mesh.surface_set_color(LINE_COLOUR)
-		_line_mesh.surface_add_vertex(at)
+		_line_mesh.surface_add_vertex(Origin.vector_of(Origin.diff64(at, origin)))
 	_line_mesh.surface_end()

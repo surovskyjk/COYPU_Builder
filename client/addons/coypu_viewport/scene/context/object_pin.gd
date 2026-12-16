@@ -1,7 +1,8 @@
 class_name ObjectPin
 extends Node3D
 ## A pin marking where a removed context object stood (T-156 B1): an unshaded vertical bar built from the anchor alone, freed when its
-## time is up. The client computes no geometry: the anchor is the backend's, and the bar only stands on it.
+## time is up. The client computes no geometry: the anchor is the backend's, and the bar only stands on it. The pin is placed through
+## [Origin] from its float64 anchor (T-233), so a shift of the render origin keeps it where the object stood.
 
 const HEIGHT_M := 30.0
 const RADIUS_M := 0.6
@@ -12,9 +13,9 @@ var _remaining_s := 0.0
 var _mesh: CylinderMesh
 
 
-func _init(anchor: Vector3, seconds: float) -> void:
+func _init(anchor: PackedFloat64Array, seconds: float) -> void:
 	name = "ObjectPin"
-	position = anchor
+	Origin.place(self, anchor)
 	_remaining_s = seconds
 	_mesh = CylinderMesh.new()
 	_mesh.top_radius = RADIUS_M

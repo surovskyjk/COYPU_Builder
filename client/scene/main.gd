@@ -259,6 +259,7 @@ func _ready() -> void:
 
 	_camera_manager = CameraManager.new()
 	_world_node.add_child(_camera_manager)
+	Origin.auto_shift = true
 	_shell.bind_camera_manager(_camera_manager)
 	_drawn_tracks.set_camera_source(Callable(_camera_manager, "active_camera"))
 
@@ -597,7 +598,7 @@ func _go_to_object(issue: Dictionary) -> bool:
 			break
 	var design_id := ChecksSession.issue_design(issue)
 	var position: Variant = issue_position(issue)
-	if chosen.is_empty() and not (position is Vector3):
+	if chosen.is_empty() and not (position is PackedFloat64Array):
 		return false
 	if chosen.is_empty():
 		Session.selection().select(SelectionState.KIND_ALIGNMENT, design_id)
@@ -605,7 +606,7 @@ func _go_to_object(issue: Dictionary) -> bool:
 		Session.selection().select(SelectionState.KIND_OBJECT, chosen)
 	if not design_id.is_empty() and issue.get("s_from") != null:
 		EventBus.station_hovered.emit(design_id, float(issue["s_from"]), ChecksSession.CURSOR_SOURCE)
-	var at: Vector3 = position
+	var at: PackedFloat64Array = position
 	if _camera_manager.mode() == CameraManager.Mode.PLAN and _plan_view != null:
 		_plan_view.frame_point(at, OBJECT_FRAME_M)
 	else:
@@ -622,7 +623,7 @@ func issue_position(issue: Dictionary) -> Variant:
 	var layer := _library_editor.layer() if _library_editor != null else null
 	for object_id: String in ChecksSession.issue_objects(issue):
 		var centre: Variant = layer.centre_of(object_id) if layer != null else null
-		if centre is Vector3:
+		if centre is PackedFloat64Array:
 			return centre
 	var design_id := ChecksSession.issue_design(issue)
 	if design_id.is_empty() or issue.get("s_from") == null or issue.get("s_to") == null:
@@ -630,7 +631,7 @@ func issue_position(issue: Dictionary) -> Variant:
 	var table := checked_table(design_id)
 	if table == null or table.row_count() == 0:
 		return null
-	return table.position_at((float(issue["s_from"]) + float(issue["s_to"])) * 0.5)
+	return table.position64_at((float(issue["s_from"]) + float(issue["s_to"])) * 0.5)
 
 
 ## The name an object check's sentence gives a placed object (T-203): its `object.list` name, "" when the layer does not hold it.
@@ -655,7 +656,7 @@ func frame_station(object_id: String, s: float) -> void:
 ## too while the 3D view is shown, so either view shows the range when the user switches to it.
 func _frame_range(object_id: String, table: AlignmentTable, s_from: float, s_to: float, both_views := false) -> void:
 	EventBus.station_hovered.emit(object_id, s_from, ChecksSession.CURSOR_SOURCE)
-	var middle := table.position_at((s_from + s_to) * 0.5)
+	var middle := table.position64_at((s_from + s_to) * 0.5)
 	var in_plan := _camera_manager.mode() == CameraManager.Mode.PLAN
 	if (in_plan or both_views) and _plan_view != null:
 		_plan_view.frame_point(middle, maxf((s_to - s_from) * ISSUE_FRAME_MARGIN, ISSUE_FRAME_MIN_M))

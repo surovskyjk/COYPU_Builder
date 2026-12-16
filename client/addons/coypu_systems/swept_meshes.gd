@@ -144,10 +144,11 @@ func apply(envelope: IpcEnvelope, drawn: Dictionary = {}) -> void:
 		var vertices: PackedVector3Array = envelope.blobs.get("vertices_%d" % index, PackedVector3Array())
 		var indices: PackedInt32Array = envelope.blobs.get("indices_%d" % index, PackedInt32Array())
 		var origin_values: Array = chunk.get("tile_origin", [0.0, 0.0, 0.0])
-		var origin := Vector3(float(origin_values[0]), float(origin_values[1]), float(origin_values[2]))
+		var origin := Origin.anchor_of(origin_values)
 		drawn[object_id] = true
 		var held: Dictionary = _chunks.get(object_id, {})
-		if not held.is_empty() and held["vertices"] == vertices and held["indices"] == indices and (held["node"] as Node3D).position == origin:
+		if not held.is_empty() and held["vertices"] == vertices and held["indices"] == indices and held.get("origin") == origin:
+			Origin.place(held["node"] as Node3D, origin)
 			continue
 		var blobs := {
 			"positions": vertices,
@@ -165,9 +166,9 @@ func apply(envelope: IpcEnvelope, drawn: Dictionary = {}) -> void:
 			node.name = "Swept_%s" % object_id.left(12)
 			add_child(node)
 		node.mesh = _meshes.build(mesh_envelope)
-		node.position = origin
+		Origin.place(node, origin)
 		_builds += 1
-		_chunks[object_id] = {"node": node, "generator": String(envelope.result.get("generator_id", "")), "vertices": vertices, "indices": indices}
+		_chunks[object_id] = {"node": node, "generator": String(envelope.result.get("generator_id", "")), "vertices": vertices, "indices": indices, "origin": origin}
 
 
 func _on_patched(_changed: int) -> void:

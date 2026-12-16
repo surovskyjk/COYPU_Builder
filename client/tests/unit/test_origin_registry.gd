@@ -7,6 +7,7 @@ const SAMPLES := 15
 const RE_PLACE_BUDGET_MS := 2.0
 
 var _world: Node3D
+var _baseline := 0
 
 
 func before_test() -> void:
@@ -15,6 +16,7 @@ func before_test() -> void:
 	Origin.auto_shift = false
 	Origin.shift_to(0.0, 0.0, 0.0)
 	Origin.bind_world(_world)
+	_baseline = Origin.registered_count()
 
 
 func after_test() -> void:
@@ -45,7 +47,7 @@ func test_placing_again_updates_the_anchor_and_the_position() -> void:
 	Origin.place(node, PackedFloat64Array([10.0, 0.0, 0.0]))
 	Origin.place(node, PackedFloat64Array([30.0, 0.0, -4.0]))
 	assert_vector(node.position).is_equal_approx(Vector3(30.0, 0.0, -4.0), Vector3(1e-6, 1e-6, 1e-6))
-	assert_int(Origin.registered_count()).is_equal(1)
+	assert_int(Origin.registered_count()).is_equal(_baseline + 1)
 
 
 func test_a_shift_re_places_every_registered_node_and_emits_once() -> void:
@@ -70,7 +72,7 @@ func test_a_node_that_leaves_the_tree_is_removed_from_the_registry() -> void:
 	assert_bool(Origin.is_placed(node)).is_true()
 	_world.remove_child(node)
 	assert_bool(Origin.is_placed(node)).is_false()
-	assert_int(Origin.registered_count()).is_equal(0)
+	assert_int(Origin.registered_count()).is_equal(_baseline)
 	node.free()
 
 
@@ -79,10 +81,25 @@ func test_a_freed_node_is_gone_from_the_registry() -> void:
 	var freed := _node_under(_world)
 	Origin.place(kept, PackedFloat64Array([1.0, 0.0, 1.0]))
 	Origin.place(freed, PackedFloat64Array([2.0, 0.0, 2.0]))
-	assert_int(Origin.registered_count()).is_equal(2)
+	assert_int(Origin.registered_count()).is_equal(_baseline + 2)
 	freed.free()
-	assert_int(Origin.registered_count()).is_equal(1)
+	assert_int(Origin.registered_count()).is_equal(_baseline + 1)
 	assert_bool(Origin.is_placed(kept)).is_true()
+
+
+func test_a_queued_node_is_dropped_from_the_registry_once_it_is_freed() -> void:
+	var queued := _node_under(_world)
+	Origin.place(queued, PackedFloat64Array([3.0, 0.0, 3.0]))
+	assert_int(Origin.registered_count()).is_equal(_baseline + 1)
+	queued.queue_free()
+	await get_tree().process_frame
+	assert_int(Origin.registered_count()).is_equal(_baseline)
+
+
+func after() -> void:
+	assert_int(Origin.registered_count()).append_failure_message(
+		"the full run left %d registered nodes behind: a test that places nodes must free them (see the leftovers printed above)" % Origin.registered_count()
+	).is_equal(0)
 
 
 func test_unplace_removes_a_node_and_leaves_its_position() -> void:
@@ -152,7 +169,7 @@ func test_re_placing_two_thousand_nodes_takes_within_two_milliseconds() -> void:
 		var node := _node_under(_world)
 		Origin.place(node, PackedFloat64Array([float(index) * 0.5, 0.0, -float(index) * 0.25]))
 		nodes.append(node)
-	assert_int(Origin.registered_count()).is_equal(NODE_COUNT)
+	assert_int(Origin.registered_count()).is_equal(_baseline + NODE_COUNT)
 	var times: Array = []
 	for sample in SAMPLES:
 		var target := 1000.0 if sample % 2 == 0 else 0.0

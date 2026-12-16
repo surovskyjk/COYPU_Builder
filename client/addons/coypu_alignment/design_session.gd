@@ -98,6 +98,12 @@ func world_position(index: int) -> Vector3:
 	return pi_positions[index] if index >= 0 and index < pi_positions.size() else Vector3.ZERO
 
 
+## The PI's position in Godot axes relative to the base point, in float64 (T-233, Part B): the float32 value widened, the origin of its
+## placed marker and of a drag that starts from it.
+func world_position64(index: int) -> PackedFloat64Array:
+	return Origin.anchor_of([world_position(index).x, world_position(index).y, world_position(index).z])
+
+
 ## Plan position of the PI as (E, N), from the backend's own numbers. A [Vector2] holds 32 bits, which round a Křovák coordinate to
 ## 6 cm: a value sent back to the backend is read from [method plan_e] and [method plan_n] instead.
 func plan_position(index: int) -> Vector2:

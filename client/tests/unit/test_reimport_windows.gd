@@ -24,7 +24,7 @@ class SpyCamera extends CameraManager:
 	func forward_input(event: InputEvent) -> void:
 		forwarded.append(event)
 
-	func fly_to(point: Vector3, _offset_px: Vector2 = Vector2.ZERO) -> void:
+	func fly_to(point: PackedFloat64Array, _offset_px: Vector2 = Vector2.ZERO) -> void:
 		flown.append(point)
 
 
@@ -36,7 +36,7 @@ class SpyField extends ContextField:
 	func request_select(object_id: String, timeout_s: float) -> void:
 		waits.append([object_id, timeout_s])
 
-	func show_pin(anchor: Vector3, seconds: float) -> void:
+	func show_pin(anchor: PackedFloat64Array, seconds: float) -> void:
 		pins.append([anchor, seconds])
 
 
@@ -361,7 +361,7 @@ func test_the_pending_selection_gives_up_after_10_seconds_counted_on_the_injecte
 
 
 func test_a_removed_objects_pin_is_freed_after_5_seconds_counted_on_the_injected_clock() -> void:
-	var pin := ObjectPin.new(Vector3(1.0, 2.0, -3.0), 5.0)
+	var pin := ObjectPin.new(PackedFloat64Array([1.0, 2.0, -3.0]), 5.0)
 	auto_free(pin)
 	pin.advance(4.9)
 	assert_bool(pin.is_queued_for_deletion()).is_false()
@@ -387,8 +387,8 @@ func test_the_shell_gives_a_building_10_s_and_a_removed_object_a_5_s_pin() -> vo
 	auto_free(field)
 	shell.set("_camera_manager", camera)
 	shell.set("_context_field", field)
-	shell._on_fly_to_requested({"id": "g-1", "anchor": Vector3(1.0, 0.0, -1.0), "mode": "added", "key": "b-new"})
-	shell._on_fly_to_requested({"id": "g-2", "anchor": Vector3(2.0, 0.0, -2.0), "mode": "removed", "key": "b-old"})
+	shell._on_fly_to_requested({"id": "g-1", "anchor": PackedFloat64Array([1.0, 0.0, -1.0]), "mode": "added", "key": "b-new"})
+	shell._on_fly_to_requested({"id": "g-2", "anchor": PackedFloat64Array([2.0, 0.0, -2.0]), "mode": "removed", "key": "b-old"})
 	assert_array(field.waits).is_equal([["g-1", 10.0]])
 	assert_int(field.pins.size()).is_equal(1)
 	assert_float(float(field.pins[0][1])).is_equal(5.0)
@@ -409,7 +409,7 @@ func test_a_removed_fly_to_clears_the_selection_its_tint_and_its_wait_and_keeps_
 	field.set_highlight(Vector3i.ZERO, "g-1")
 	field.request_select("g-2", 10.0)
 	assert_str(Session.selection().id()).is_equal("g-1")
-	shell._on_fly_to_requested({"id": "g-3", "anchor": Vector3(2.0, 0.0, -2.0), "mode": "removed", "key": "b-old"})
+	shell._on_fly_to_requested({"id": "g-3", "anchor": PackedFloat64Array([2.0, 0.0, -2.0]), "mode": "removed", "key": "b-old"})
 	assert_bool(Session.selection().kind() == SelectionState.KIND_NONE).is_true()
 	assert_str(Session.selection().id()).is_empty()
 	assert_bool(Session.context_object().is_empty()).is_true()
@@ -669,7 +669,7 @@ func test_a_pin_held_far_from_the_camera_has_its_bar_scaled_to_6_px() -> void:
 	add_child(camera)
 	auto_free(camera)
 	camera.global_position = Vector3(0.0, 0.0, 400.0)
-	var pin := ObjectPin.new(Vector3.ZERO, 5.0)
+	var pin := ObjectPin.new(PackedFloat64Array([0.0, 0.0, 0.0]), 5.0)
 	add_child(pin)
 	auto_free(pin)
 	pin.advance(0.0, camera)

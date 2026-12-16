@@ -145,8 +145,8 @@ func test_an_accepted_issue_is_faint_and_hover_picks_the_band_under_the_pointer(
 ## T-203: an object check's issue is a marker at its object's position, in both view modes, and a clash near no design is drawn there
 ## too; one whose object has no position falls back to its band.
 func test_an_object_check_s_marker_sits_at_its_object() -> void:
-	var mast := Vector3(3.0, 4.0, -250.0)
-	var far := Vector3(-40.0, 2.0, -700.0)
+	var mast := PackedFloat64Array([3.0, 4.0, -250.0])
+	var far := PackedFloat64Array([-40.0, 2.0, -700.0])
 	var unplaced := ChecksFakes.gauge_issue("unplaced", "gone", DESIGN, 500.0, 501.0)
 	var parts := _scene([
 		ChecksFakes.gauge_issue("gauge", "mast", DESIGN, 249.0, 251.0), ChecksFakes.clash_issue("loose", "far", "other", "", 0.0, 0.0), unplaced,
@@ -158,8 +158,8 @@ func test_an_object_check_s_marker_sits_at_its_object() -> void:
 		var items := await _drawn(overlay)
 		var gauge := _by_id(items, "gauge")
 		assert_str(String(gauge["kind"])).is_equal("marker")
-		assert_vector((gauge["points"] as PackedVector2Array)[0]).is_equal_approx(camera.unproject_position(mast), Vector2.ONE * 0.01)
-		assert_vector((_by_id(items, "loose")["points"] as PackedVector2Array)[0]).is_equal_approx(camera.unproject_position(far), Vector2.ONE * 0.01)
+		assert_vector((gauge["points"] as PackedVector2Array)[0]).is_equal_approx(camera.unproject_position(Origin.local_of(mast)), Vector2.ONE * 0.01)
+		assert_vector((_by_id(items, "loose")["points"] as PackedVector2Array)[0]).is_equal_approx(camera.unproject_position(Origin.local_of(far)), Vector2.ONE * 0.01)
 	Session.view().set_mode(ViewState.REALISTIC)
 	assert_str(String(_by_id(await _drawn(overlay), "unplaced")["kind"])).is_equal("band")
 

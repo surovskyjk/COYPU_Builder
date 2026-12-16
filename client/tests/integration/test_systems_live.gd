@@ -302,7 +302,7 @@ func _slots_of(generator_id: String) -> Dictionary:
 	return out
 
 
-static func _row_set(rows: PackedFloat32Array) -> Array:
+static func _row_set(rows: PackedFloat64Array) -> Array:
 	var out: Array = []
 	for index in rows.size() / 12:
 		out.append(var_to_str(rows.slice(12 * index, 12 * index + 12)))
@@ -312,7 +312,7 @@ static func _row_set(rows: PackedFloat32Array) -> Array:
 
 func _backend_rows(envelope: IpcEnvelope, object_id: String) -> Array:
 	var rows: PackedFloat32Array = envelope.blobs.get("transforms", PackedFloat32Array())
-	var out := PackedFloat32Array()
+	var out := PackedFloat64Array()
 	for group: Dictionary in envelope.result.get("groups", []):
 		var ids: Array = group.get("object_ids", [])
 		for offset in ids.size():
@@ -323,12 +323,15 @@ func _backend_rows(envelope: IpcEnvelope, object_id: String) -> Array:
 
 
 ## A row of a group (relative to the group's origin, T-233) in the base point's frame, the way the layer adds the origin.
-static func _in_base_frame(row: PackedFloat32Array, group: Dictionary) -> PackedFloat32Array:
+static func _in_base_frame(row: PackedFloat32Array, group: Dictionary) -> PackedFloat64Array:
 	var origin: Array = group.get("origin", [0.0, 0.0, 0.0])
-	row[3] = row[3] + float(origin[0])
-	row[7] = row[7] + float(origin[1])
-	row[11] = row[11] + float(origin[2])
-	return row
+	var out := PackedFloat64Array()
+	for index in row.size():
+		out.append(float(row[index]))
+	out[3] = out[3] + float(origin[0])
+	out[7] = out[7] + float(origin[1])
+	out[11] = out[11] + float(origin[2])
+	return out
 
 
 ## The objects of `generator_id` drawn against `object.instances`, bit for bit: the first that differs, or "".
@@ -506,7 +509,7 @@ func test_a_catenary_range_picked_with_two_clicks_is_ghosted_committed_followed_
 	await _settle()
 	for object_id: String in rows_before:
 		assert_array(Array(_library.layer().rows_of(object_id))).append_failure_message(object_id) \
-			.is_equal(Array(rows_before[object_id] as PackedFloat32Array))
+			.is_equal(Array(rows_before[object_id] as PackedFloat64Array))
 	assert_str(await _drawn_difference(generator_id)).is_empty()
 	revision = _library.layer().revision()
 	assert_str((await Backend.request("history.undo", {})).type).is_equal("res")
@@ -701,21 +704,21 @@ func test_go_to_in_the_app_moves_the_cursor_and_frames_3d_and_plan() -> void:
 	assert_int(section.go_buttons().size()).is_equal(1)
 	var table: AlignmentTable = await Session.fetch_alignment_table(_road_b)
 	var station := clampf(float(section.not_placed()[0]["args"]["station"]), table.station_start(), table.station_end())
-	var target := table.position_at(station)
+	var target64 := table.position64_at(station)
 	var camera_manager: CameraManager = _main.camera_manager()
 	var plan: PlanViewMode = _main.plan_view()
 	EventBus.station_hovered.connect(_on_hovered)
 	for mode: CameraManager.Mode in [CameraManager.Mode.ORBIT, CameraManager.Mode.PLAN]:
 		camera_manager.set_mode(mode)
 		_hovered.clear()
-		plan.set_centre(target + Vector3(500.0, 0.0, 500.0))
+		plan.set_centre(Origin.offset64(target64, Vector3(500.0, 0.0, 500.0)))
 		section.go_buttons()[0].pressed.emit()
 		waited = 0.0
 		while _hovered.is_empty() and waited < 3.0:
 			await get_tree().process_frame
 			waited += get_process_delta_time()
 		assert_array(_hovered).contains([[_road_b, station, String(ChecksSession.CURSOR_SOURCE)]])
-		assert_vector(plan.centre()).is_equal_approx(target, Vector3.ONE * 1e-3)
+		assert_vector(plan.centre()).is_equal_approx(Origin.local_of(target64), Vector3.ONE * 1e-3)
 		if mode == CameraManager.Mode.ORBIT:
 			# The view holds the place, shifted beside the panels by the shell's framing offset: wait until the flight ends, then the place
 			# shows inside the 3D view.
@@ -730,10 +733,10 @@ func test_go_to_in_the_app_moves_the_cursor_and_frames_3d_and_plan() -> void:
 			assert_bool(camera_manager.is_held()).is_true()
 			var camera := camera_manager.active_camera()
 			var view := camera.get_viewport().get_visible_rect()
-			var shown := camera.unproject_position(target)
+			var shown := camera.unproject_position(Origin.local_of(target64))
 			print("T-198 live: go to holds the 3D view %.1f m from the place, which shows at %s in %s" % [
-				camera_manager.focus_point().distance_to(target), str(shown), str(view.size)])
-			assert_bool(camera.is_position_behind(target)).is_false()
+				camera_manager.focus_point().distance_to(Origin.local_of(target64)), str(shown), str(view.size)])
+			assert_bool(camera.is_position_behind(Origin.local_of(target64))).is_false()
 			assert_bool(view.grow(-0.1 * view.size.y).has_point(shown)).append_failure_message(
 				"the 3D view did not frame the place: it shows at %s" % str(shown)).is_true()
 		else:

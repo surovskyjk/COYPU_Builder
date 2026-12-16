@@ -57,6 +57,13 @@ static func origin_of(mesh_info: Variant) -> Vector3:
 	return Vector3(float(at[0]), float(at[1]), float(at[2]))
 
 
+## The mesh's origin in float64, base-relative (T-233, Part B): the anchor its node is placed at through [Origin].
+static func anchor_of(mesh_info: Variant) -> PackedFloat64Array:
+	if not (mesh_info is Dictionary):
+		return PackedFloat64Array([0.0, 0.0, 0.0])
+	return Origin.anchor_of((mesh_info as Dictionary).get("origin", [0.0, 0.0, 0.0]))
+
+
 ## Coroutine. Shows the structures of `rows` (the `structures` of `structure.list`).
 func show_structures(rows: Array) -> void:
 	_generation += 1
@@ -124,7 +131,7 @@ func _fetch(id: String, row: Dictionary) -> void:
 		add_child(instance)
 		_instances[id] = instance
 	instance.mesh = mesh
-	instance.position = origin_of(envelope.result.get("mesh"))
+	Origin.place(instance, anchor_of(envelope.result.get("mesh")))
 	instance.visible = true
 
 

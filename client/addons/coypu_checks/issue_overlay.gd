@@ -7,7 +7,7 @@ extends Control
 ## markers are drawn, one at the middle of each issue's range, so the places with issues stand out. An object check's issue (T-203) is a
 ## marker at its object's position, as the composition root's position source gives it, in both modes.
 ##
-## It computes no geometry: a point of a band is the frame table's position at a station ([method AlignmentTable.position_at]) of the
+## It computes no geometry: a point of a band is the frame table's position at a station ([method AlignmentTable.render_at]) of the
 ## issue's own range, projected to the view with the behind-camera and far-plane guards T-174's handles keep.
 
 const BAND_WIDTH_PX := 7.0
@@ -141,8 +141,8 @@ func _draw() -> void:
 		if bool(item.get("accepted", false)):
 			colour.a = ACCEPTED_ALPHA
 		var position: Variant = _position_source.call(item) if _position_source.is_valid() and not ChecksSession.issue_objects(item).is_empty() else null
-		if position is Vector3:
-			_draw_marker_at(item, cam, position, colour, severity)
+		if position is PackedFloat64Array:
+			_draw_marker_at(item, cam, Origin.local_of(position), colour, severity)
 			continue
 		var table := _table_of(ChecksSession.issue_design(item))
 		if table == null or table.row_count() == 0:
@@ -163,7 +163,7 @@ func _draw_band(item: Dictionary, table: AlignmentTable, cam: Camera3D, colour: 
 	var points := PackedVector2Array()
 	var all := PackedVector2Array()
 	for station: float in band_stations(s_from, s_to):
-		var pixel: Variant = project(cam, table.position_at(station))
+		var pixel: Variant = project(cam, table.render_at(station))
 		if pixel == null:
 			_flush_band(points, colour)
 			points = PackedVector2Array()
@@ -187,7 +187,7 @@ func _flush_band(points: PackedVector2Array, colour: Color) -> void:
 
 
 func _draw_marker(item: Dictionary, table: AlignmentTable, cam: Camera3D, station: float, colour: Color, severity: String) -> void:
-	_draw_marker_at(item, cam, table.position_at(station), colour, severity)
+	_draw_marker_at(item, cam, table.render_at(station), colour, severity)
 
 
 func _draw_marker_at(item: Dictionary, cam: Camera3D, world: Vector3, colour: Color, severity: String) -> void:

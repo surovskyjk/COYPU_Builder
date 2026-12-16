@@ -63,6 +63,7 @@ func bind(table: AlignmentTable, run: RunTable, trainset_node: TrainsetNode, tim
 	_shown_rate = _timeline.rate()
 	_shown_loop = _timeline.is_looping()
 	_timeline.changed.connect(_on_timeline_changed)
+	Origin.origin_shifted.connect(_on_origin_shifted)
 	_bound = true
 	_refresh_pose()
 
@@ -70,6 +71,8 @@ func bind(table: AlignmentTable, run: RunTable, trainset_node: TrainsetNode, tim
 func unbind() -> void:
 	if _timeline != null and _timeline.changed.is_connected(_on_timeline_changed):
 		_timeline.changed.disconnect(_on_timeline_changed)
+	if Origin.origin_shifted.is_connected(_on_origin_shifted):
+		Origin.origin_shifted.disconnect(_on_origin_shifted)
 
 	_bound = false
 	_table = null
@@ -264,6 +267,13 @@ func _refresh_pose() -> void:
 	for i in _trainset_node.car_count():
 		var car_pose: TrainsetKinematics.CarPose = _poses[i]
 		_trainset_node.car(i).apply_pose(car_pose.body, car_pose.bogie_front, car_pose.bogie_rear)
+
+
+## The render origin moved (T-233, Part B): the cars are placed per frame as `p - O`, and they are not registered nodes, so the consist is
+## posed again at once. The shift is in the same frame as the camera's follow, so nothing is drawn with the old origin.
+func _on_origin_shifted(_delta: Vector3) -> void:
+	if _bound:
+		_refresh_pose()
 
 
 ## `TimelineState.changed` fires on every mutation (time advancing, seek, play/pause, rate, loop) without saying which. The pose is

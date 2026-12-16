@@ -662,7 +662,7 @@ func test_a_plan_view_drag_commits_the_same_edit_as_the_same_drag_in_3d() -> voi
 		if plan:
 			var rig := PlanViewMode.new()
 			world.add_child(rig)
-			rig.set_centre(Vector3(60.0, 0.0, -20.0))
+			rig.set_centre(PackedFloat64Array([60.0, 0.0, -20.0]))
 			rig.set_view_size(240.0)
 			rig.update(0.0)
 			rig.camera().current = true
@@ -736,3 +736,37 @@ func test_a_pi_drag_started_beside_library_placement_leaves_exactly_one_active()
 	editor._on_handle_pressed(1, press, false, false)
 	assert_bool(editor.tool().is_active()).append_failure_message("the press on PI 1 started no drag").is_true()
 	assert_bool(library.active_tool() == &"").append_failure_message("Library placement stayed active beside a PI drag").is_true()
+
+
+## T-233, Part B: the same real pointer drag after a shift of the render origin. The origin moves 400 m east and the camera with it, so
+## the view and the scene's screen layout are unchanged: the press must still find PI 1 at the same pixel, and the PI must move by the
+## same ground distance as at O = 0.
+func test_a_pointer_press_after_a_shift_of_the_render_origin_finds_the_same_pi_and_moves_it_the_same_distance() -> void:
+	var parts: Array = await _view_from_above()
+	var editor: AlignmentEditor = parts[0]
+	var world: SubViewport = parts[1]
+	var camera: Camera3D = parts[2]
+	Origin.shift_to(400.0, 0.0, 0.0)
+	camera.global_position = camera.global_position - Vector3(400.0, 0.0, 0.0)
+	await get_tree().process_frame
+	var press := editor.handles().screen_position(1)
+	assert_vector(press).is_equal_approx(Vector2(400.0, 300.0), Vector2(0.5, 0.5))
+	_push_button(world, press, true)
+	assert_bool(editor.tool().is_active()).append_failure_message("after the shift, the press on PI 1 started no drag").is_true()
+	var to := press + Vector2(100.0, -60.0)
+	_push_motion(world, to, press)
+	for i in 4:
+		await get_tree().process_frame
+	var previews := _sent_edits("design.preview")
+	assert_int(previews.size()).append_failure_message("after the shift, the motion sent no preview").is_greater_equal(1)
+	var metres_per_px := 2.0 * 400.0 * tan(deg_to_rad(camera.fov) * 0.5) / 600.0
+	var edit: Dictionary = previews[previews.size() - 1]["params"]["edit"]
+	assert_int(int(edit["index"])).is_equal(1)
+	assert_float(float(edit["e"]) - (_e0 + 50.0)).append_failure_message("after the shift, the PI moved east by %f m" % (float(edit["e"]) - (_e0 + 50.0))).is_between(
+		100.0 * metres_per_px * 0.99, 100.0 * metres_per_px * 1.01)
+	assert_float(float(edit["n"]) - _n0).append_failure_message("after the shift, the PI moved north by %f m" % (float(edit["n"]) - _n0)).is_between(
+		60.0 * metres_per_px * 0.99, 60.0 * metres_per_px * 1.01)
+	_push_button(world, to, false)
+	for i in 4:
+		await get_tree().process_frame
+	Origin.shift_to(0.0, 0.0, 0.0)

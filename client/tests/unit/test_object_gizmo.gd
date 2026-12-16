@@ -202,3 +202,18 @@ func test_the_plan_view_sends_what_the_3d_view_sends() -> void:
 		gizmo.queue_free()
 	assert_int((sent[0] as Array).size()).is_equal(2)
 	assert_array(sent[1]).is_equal(sent[0])
+
+
+func test_the_plane_handle_after_a_shift_of_the_render_origin_moves_the_object_to_the_same_place() -> void:
+	# The object is at base (20, 0, 0). With O = (400, 0, 0) its render point is (-380, 0, 0) and the view is set from there (T-233).
+	Origin.shift_to(400.0, 0.0, 0.0)
+	_camera.look_at_from_position(Vector3(-380.0, 30.0, 40.0), Vector3(-380.0, 0.0, 0.0))
+	var gizmo := ObjectGizmo.new(Callable(self, "_fake"))
+	_viewport.add_child(gizmo)
+	gizmo.set_camera_source(func() -> Camera3D: return _camera)
+	gizmo.bind(_world_object(), Transform3D(Basis.IDENTITY, Vector3(-380.0, 0.0, 0.0)), PackedFloat64Array([20.0, 0.0, 0.0]))
+	await _drag(gizmo, ObjectGizmo.PLANE, Vector3(-380.0, 0.0, 0.0), Vector3(-376.0, 0.0, -3.0), _camera)
+	var moved: Dictionary = _calls_of("object.move")[0]["params"]["placement"]
+	assert_float(float(moved["e"])).is_equal_approx(24.0, 0.11)
+	assert_float(float(moved["n"])).is_equal_approx(3.0, 0.11)
+	Origin.shift_to(0.0, 0.0, 0.0)

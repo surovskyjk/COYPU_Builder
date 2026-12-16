@@ -250,11 +250,10 @@ func pointer_hit(screen: Vector2) -> PackedFloat64Array:
 	var camera := _library.active_camera() if _library != null else null
 	if camera == null:
 		return PackedFloat64Array()
-	var at: Variant = LibraryEditor.ray_plane_hit(camera, screen, _pick_y)
+	var at: Variant = LibraryEditor.ray_plane_hit(camera, screen, Origin.local_y(_pick_y))
 	if at == null:
 		return PackedFloat64Array()
-	var plan := Origin.plan_of(float(at.x), float(at.z))
-	return PackedFloat64Array([plan[0], plan[1], float(at.y) + float(Origin.base_point().z)])
+	return Origin.from_render(at as Vector3)
 
 
 func _on_motion(screen: Vector2) -> void:
@@ -338,7 +337,7 @@ func _focus_height() -> float:
 	if _main != null and _main.has_method("camera_manager"):
 		var manager: Variant = _main.call("camera_manager")
 		if manager != null:
-			return float((manager as CameraManager).focus_point().y)
+			return float((manager as CameraManager).focus_point64()[1])
 	return 0.0
 
 

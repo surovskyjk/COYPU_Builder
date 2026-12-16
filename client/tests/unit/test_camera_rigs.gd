@@ -324,7 +324,7 @@ func test_update_table_keeps_the_orbit_hold_and_the_wayside_station() -> void:
 	manager.bind_corridor(null, _build_straight_table(2000.0))
 	var orbit := manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
 	var wayside := manager.camera_for(CameraManager.Mode.WAYSIDE).get_parent() as WaysideCamera
-	orbit.hold_at(Vector3(5.0, 0.0, -700.0))
+	orbit.hold_at(PackedFloat64Array([5.0, 0.0, -700.0]))
 	wayside.focus_station(700.0)
 	var patched := _build_straight_table(2000.0)
 	manager.update_table(patched)

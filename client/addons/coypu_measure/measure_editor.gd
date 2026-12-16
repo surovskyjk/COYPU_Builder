@@ -162,12 +162,10 @@ func pointer_hit(screen: Vector2) -> PackedFloat64Array:
 	if camera == null:
 		return PackedFloat64Array()
 	var y := _pick_y if _pick_y_set else _focus_height()
-	var at: Variant = PointerRay.plane_hit(camera, screen, y)
+	var at: Variant = PointerRay.plane_hit(camera, screen, Origin.local_y(y))
 	if at == null:
 		return PackedFloat64Array()
-	var hit := at as Vector3
-	var plan := Origin.plan_of(float(hit.x), float(hit.z))
-	return PackedFloat64Array([plan[0], plan[1], float(hit.y) + float(Origin.base_point().z)])
+	return Origin.from_render(at as Vector3)
 
 
 ## A pointer event of the view. True when the tool used it. An event over the panel or the card is theirs: the view's input comes
@@ -254,7 +252,7 @@ func _on_motion(screen: Vector2) -> void:
 	_pointer_screen = screen
 	var hit := pointer_hit(screen)
 	if hit.size() == 3:
-		_ghost.set_pointer(Origin.to_godot(hit[0], hit[1], hit[2]))
+		_ghost.set_pointer(Origin.local_of(Origin.to_base64(hit[0], hit[1], hit[2])))
 		_tool.set_pointer(hit[0], hit[1], hit[2])
 	_follow_card(screen)
 
@@ -374,11 +372,12 @@ func _refresh_ribbon() -> void:
 	_shell.ribbon().set_checked(Ribbon.CMD_MEASURE, _tool.is_active())
 
 
+## The height of the focus, base-relative: the plane a pointer is read on until a height is set.
 func _focus_height() -> float:
 	if _main != null and _main.has_method("camera_manager"):
 		var manager: Variant = _main.call("camera_manager")
 		if manager != null:
-			return float((manager as CameraManager).focus_point().y)
+			return float((manager as CameraManager).focus_point64()[1])
 	return 0.0
 
 

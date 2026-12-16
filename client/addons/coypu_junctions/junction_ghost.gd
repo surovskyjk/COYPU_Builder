@@ -32,6 +32,9 @@ var _updates := 0
 
 func _init() -> void:
 	name = "JunctionGhost"
+	# The ghost's own points are the backend's and the frame tables', base-relative and static to within ADR 0026 §3's error: the node
+	# is placed at the origin, so it draws at them less the render origin (T-233, Part B).
+	Origin.place(self, PackedFloat64Array([0.0, 0.0, 0.0]))
 	_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_material.vertex_color_use_as_albedo = true

@@ -3,7 +3,7 @@ extends GdUnitTestSuite
 ## a window resize moves its centre. The ground point the view was framed on stays at the free part's centre, at the same height of
 ## view (the scale is the same).
 
-const _POINT := Vector3(400.0, 0.0, -250.0)
+var _POINT := PackedFloat64Array([400.0, 0.0, -250.0])
 const _SIZE_M := 900.0
 
 
@@ -28,7 +28,7 @@ func _screen_of_focus(plan: PlanViewMode) -> Vector2:
 	plan.update(0.0)
 	var camera := plan.camera()
 	camera.make_current()
-	return camera.unproject_position(_POINT)
+	return camera.unproject_position(Origin.local_of(_POINT))
 
 
 func test_a_floating_panel_moves_the_focus_with_the_free_part_and_keeps_the_scale() -> void:

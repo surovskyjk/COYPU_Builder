@@ -171,14 +171,14 @@ func test_activating_an_item_flies_to_its_anchor_with_its_id_and_mode() -> void:
 	assert_str(String(_targets[0]["id"])).is_equal("g-added-0001")
 	assert_str(String(_targets[0]["mode"])).is_equal("added")
 	assert_str(String(_targets[0]["key"])).is_equal("b-new")
-	assert_vector(_targets[0]["anchor"]).is_equal(Vector3(1.0, 2.0, -3.0))
+	assert_array(Array(_targets[0]["anchor"])).is_equal([1.0, 2.0, -3.0])
 
 
 func test_a_removed_item_flies_to_where_it_was_as_removed() -> void:
 	_dialog.show_report("Harbour", _report(), [], true)
 	_dialog.activate_item(2, 0)
 	assert_str(String(_targets[0]["mode"])).is_equal("removed")
-	assert_vector(_targets[0]["anchor"]).is_equal(Vector3(7.0, 8.0, -9.0))
+	assert_array(Array(_targets[0]["anchor"])).is_equal([7.0, 8.0, -9.0])
 
 
 func test_the_list_activation_signal_is_the_double_click_and_enter() -> void:

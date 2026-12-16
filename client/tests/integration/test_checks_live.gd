@@ -103,10 +103,10 @@ func _scene() -> bool:
 		elapsed += _POLL_STEP_SEC
 	shell.show_issue_list(true)
 	var camera_manager: CameraManager = _main.camera_manager()
-	var target := editor.session().world_position(_SHARP_PI)
+	var target := editor.session().world_position64(_SHARP_PI)
 	camera_manager.fly_to(target)
 	var waited := 0
-	while camera_manager.focus_point().distance_to(target) > 1.0 and waited < 600:
+	while Origin.length64(Origin.diff64(camera_manager.focus_point64(), target)) > 1.0 and waited < 600:
 		await get_tree().process_frame
 		waited += 1
 	return true
@@ -228,7 +228,7 @@ func test_enter_on_a_row_selects_moves_the_cursor_and_frames_the_range_in_3d_and
 	for mode: CameraManager.Mode in [CameraManager.Mode.ORBIT, CameraManager.Mode.PLAN]:
 		# The table is read again in each mode: a table that settled after the drag moves the middle (F125).
 		var table: AlignmentTable = await _settled_table(_design_id)
-		var middle := table.position_at((float(issue["s_from"]) + float(issue["s_to"])) * 0.5)
+		var middle64 := table.position64_at((float(issue["s_from"]) + float(issue["s_to"])) * 0.5)
 		camera_manager.set_mode(mode)
 		Session.selection().clear()
 		_hovered.clear()
@@ -244,14 +244,14 @@ func test_enter_on_a_row_selects_moves_the_cursor_and_frames_the_range_in_3d_and
 		assert_array(_hovered).contains([[_design_id, float(issue["s_from"]), String(ChecksSession.CURSOR_SOURCE)]])
 		if mode == CameraManager.Mode.PLAN:
 			var plan: PlanViewMode = _main.plan_view()
-			assert_vector(plan.centre()).is_equal_approx(middle, Vector3.ONE * 1e-3)
+			assert_vector(plan.centre()).is_equal_approx(Origin.local_of(middle64), Vector3.ONE * 1e-3)
 			assert_float(plan.view_size()).is_greater_equal(float(issue["s_to"]) - float(issue["s_from"]))
 		else:
 			var waited := 0
-			while camera_manager.focus_point().distance_to(middle) > 1.0 and waited < 300:
+			while Origin.length64(Origin.diff64(camera_manager.focus_point64(), middle64)) > 1.0 and waited < 300:
 				await get_tree().process_frame
 				waited += 1
-			assert_float(camera_manager.focus_point().distance_to(middle)).append_failure_message(
+			assert_float(Origin.length64(Origin.diff64(camera_manager.focus_point64(), middle64))).append_failure_message(
 				"the 3D view did not frame the issue").is_less_equal(1.0)
 	EventBus.station_hovered.disconnect(_on_hovered)
 	camera_manager.set_mode(CameraManager.Mode.ORBIT)

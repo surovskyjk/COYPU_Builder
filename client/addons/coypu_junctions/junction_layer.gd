@@ -48,6 +48,9 @@ var _tables_override := {}  # test seam: design id -> AlignmentTable, read inste
 
 
 func _init() -> void:
+	# The outline is the frame tables' positions, base-relative and static to within ADR 0026 §3's error, so the node is placed at the
+	# origin and draws at them less the render origin (T-233, Part B).
+	Origin.place(_outline, PackedFloat64Array([0.0, 0.0, 0.0]))
 	name = "JunctionLayer"
 	_outline.name = "Outlines"
 	_outline.mesh = _outline_mesh
@@ -149,14 +152,14 @@ func mesh_roles(id: String) -> PackedStringArray:
 	return out
 
 
-## The world point of a junction's node: its main track's frame-table position at its station. Null before the table is in.
+## The base-relative point of a junction's node in float64: its main track's frame-table position at its station. Null before the table is in.
 func anchor_of(id: String) -> Variant:
 	var record := junction(id)
 	var placement: Dictionary = record.get("placement", {})
 	var table := table_of(String(placement.get("main", "")))
 	if table == null or table.row_count() == 0:
 		return null
-	return table.position_at(float(placement.get("station", 0.0)))
+	return table.position64_at(float(placement.get("station", 0.0)))
 
 
 ## The unit direction of `id`'s main track at its node, in the junction's direction, in world axes. Zero before the table is in.
@@ -180,7 +183,7 @@ func junction_at(cam: Camera3D, at: Vector2, radius_px: float = PICK_RADIUS_PX) 
 		var anchor: Variant = anchor_of(id)
 		if anchor == null:
 			continue
-		var here: Variant = PlanAnnotations.project(cam, anchor)
+		var here: Variant = PlanAnnotations.project(cam, Origin.local_of(anchor))
 		if here == null:
 			continue
 		var d := (here as Vector2).distance_to(at)
@@ -385,8 +388,7 @@ static func build_mesh(envelope: IpcEnvelope, material_of: Callable) -> Node3D:
 		var instance := MeshInstance3D.new()
 		instance.name = "Chunk%d" % index
 		instance.mesh = mesh
-		var origin: Array = info.get("tile_origin", [0.0, 0.0, 0.0])
-		instance.position = Vector3(float(origin[0]), float(origin[1]), float(origin[2]))
+		Origin.place(instance, Origin.anchor_of(info.get("tile_origin", [0.0, 0.0, 0.0])))
 		root.add_child(instance)
 	return root
 
@@ -422,7 +424,7 @@ func _place_marker(id: String) -> void:
 		label.render_priority = 12
 		add_child(label)
 		_markers[id] = label
-	label.position = (anchor as Vector3) + Vector3.UP * MARKER_LIFT_M
+	Origin.place(label, Origin.offset64(anchor, Vector3.UP * MARKER_LIFT_M))
 	label.set_meta(&"reason", JunctionMessages.text_of(junction(id).get("reason", {}) if junction(id).get("reason") is Dictionary else {}))
 
 

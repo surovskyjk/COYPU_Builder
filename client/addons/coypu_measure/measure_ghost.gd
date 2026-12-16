@@ -1,8 +1,9 @@
 class_name MeasureGhost
 extends Node3D
 ## The measure tool's ghost in the 3D and the plan view (T-202): the line through the measured points, closed for an area, a marker
-## on each point, and a cross that follows the pointer every frame. The points are the backend's, in float64, placed in Godot axes
-## through [Origin] relative to the base point; the line, the markers and the cross draw over the scene, a constant size on screen.
+## on each point, and a cross that follows the pointer every frame. The points are the backend's, in float64, and each marker and the
+## cross are placed through [Origin] from their float64 anchors, base-relative (T-233, Part B); the line is tile-local to its first point.
+## The line, the markers and the cross draw over the scene, a constant size on screen.
 
 const LINE_COLOUR := Color(1.0, 0.84, 0.2)
 const CLOSING_COLOUR := Color(1.0, 0.84, 0.2, 0.55)
@@ -21,9 +22,11 @@ var _point_mesh := SphereMesh.new()
 var _committed_material := StandardMaterial3D.new()
 var _next_material := StandardMaterial3D.new()
 var _markers: Array[MeshInstance3D] = []
-var _drawn: Array[Vector3] = []
+var _drawn: Array[Vector3] = []  # the points, base-relative Godot positions (narrowed for the readouts)
+var _anchors: Array[PackedFloat64Array] = []  # the points, base-relative in float64: where the markers are placed
 var _closed := false
-var _pointer := Vector3.ZERO
+var _pointer := Vector3.ZERO  # the pointer, render space
+var _pointer64 := PackedFloat64Array([0.0, 0.0, 0.0])  # the pointer, base-relative in float64: where the cross is placed
 var _pointer_shown := false
 
 
@@ -71,16 +74,20 @@ func set_camera_source(camera_source: Callable) -> void:
 ## back to the first point.
 func show_points(points: Array[PackedFloat64Array], closed: bool) -> void:
 	_drawn.clear()
+	_anchors.clear()
 	for point in points:
-		_drawn.append(Origin.to_godot(point[0], point[1], point[2]))
+		_anchors.append(Origin.to_base64(point[0], point[1], point[2]))
+		_drawn.append(Origin.vector_of(_anchors[-1]))
 	_closed = closed and _drawn.size() > 2
 	_rebuild()
 	visible = true
 
 
-## The cross under the pointer, at the Godot position `at`; it follows every frame.
+## The cross under the pointer, at the render-space position `at`; it follows every frame. It is kept base-relative, so a shift of the
+## render origin leaves it on the point.
 func set_pointer(at: Vector3) -> void:
 	_pointer = at
+	_pointer64 = Origin.render_to_base(at)
 	_pointer_shown = true
 	_cross.visible = true
 	visible = true
@@ -88,6 +95,7 @@ func set_pointer(at: Vector3) -> void:
 
 func hide_ghost() -> void:
 	_drawn.clear()
+	_anchors.clear()
 	_pointer_shown = false
 	_cross.visible = false
 	_rebuild()
@@ -103,6 +111,7 @@ func is_closed() -> bool:
 	return _closed
 
 
+## The pointer's render-space position as it was set.
 func pointer_position() -> Vector3:
 	return _pointer
 
@@ -129,22 +138,30 @@ func _rebuild() -> void:
 		add_child(marker)
 		_markers.append(marker)
 	for index in _drawn.size():
-		_markers[index].position = _drawn[index]
+		Origin.place(_markers[index], _anchors[index])
 		_markers[index].material_override = _next_material if index == _drawn.size() - 1 else _committed_material
 	if _drawn.size() < 2:
 		return
+	# The line is tile-local: it is placed at its first point, and each vertex is an offset from it (T-233, Part B).
+	var origin := _anchors[0]
+	Origin.place(_line, origin)
 	_line_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
 	for index in _drawn.size() - 1:
 		_line_mesh.surface_set_color(LINE_COLOUR)
-		_line_mesh.surface_add_vertex(_drawn[index])
+		_line_mesh.surface_add_vertex(_offset(index, origin))
 		_line_mesh.surface_set_color(LINE_COLOUR)
-		_line_mesh.surface_add_vertex(_drawn[index + 1])
+		_line_mesh.surface_add_vertex(_offset(index + 1, origin))
 	if _closed:
 		_line_mesh.surface_set_color(CLOSING_COLOUR)
-		_line_mesh.surface_add_vertex(_drawn[_drawn.size() - 1])
+		_line_mesh.surface_add_vertex(_offset(_drawn.size() - 1, origin))
 		_line_mesh.surface_set_color(CLOSING_COLOUR)
-		_line_mesh.surface_add_vertex(_drawn[0])
+		_line_mesh.surface_add_vertex(_offset(0, origin))
 	_line_mesh.surface_end()
+
+
+## The vertex of point `index` relative to `origin`, the first point's anchor (T-233, Part B).
+func _offset(index: int, origin: PackedFloat64Array) -> Vector3:
+	return Origin.vector_of(Origin.diff64(_anchors[index], origin))
 
 
 func _process(_delta: float) -> void:
@@ -158,11 +175,12 @@ func _process(_delta: float) -> void:
 	if not _pointer_shown:
 		return
 	var arm := 0.5 * CROSS_PX * metres_per_pixel(camera, _pointer)
+	Origin.place(_cross, _pointer64)
 	_cross_mesh.clear_surfaces()
 	_cross_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
 	for axis: Vector3 in [Vector3.RIGHT, Vector3.BACK]:
 		_cross_mesh.surface_set_color(NEXT_COLOUR)
-		_cross_mesh.surface_add_vertex(_pointer - axis * arm)
+		_cross_mesh.surface_add_vertex(-axis * arm)
 		_cross_mesh.surface_set_color(NEXT_COLOUR)
-		_cross_mesh.surface_add_vertex(_pointer + axis * arm)
+		_cross_mesh.surface_add_vertex(axis * arm)
 	_cross_mesh.surface_end()

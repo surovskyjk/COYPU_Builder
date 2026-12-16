@@ -320,6 +320,19 @@ func test_a_group_node_sits_at_its_origin_less_the_render_origin() -> void:
 		assert_vector(node.position).is_equal_approx(Origin.local_of(origin), Vector3(1e-4, 1e-4, 1e-4))
 
 
+## A group built before a shift is moved by it: the node is registered with Origin, so a later shift re-places it (T-233).
+func test_a_group_node_is_re_placed_by_a_shift_after_it_was_built() -> void:
+	_set_state(_two_masts_and_trees())
+	var layer := _layer()
+	await layer.refresh()
+	assert_int(layer.group_count()).is_greater(0)
+	Origin.shift_to(512.0, 0.0, -512.0)
+	for group: Dictionary in layer.groups():
+		var origin: PackedFloat64Array = group["origin"]
+		var node: Node3D = group["node"]
+		assert_vector(node.position).is_equal_approx(Origin.local_of(origin), Vector3(1e-4, 1e-4, 1e-4))
+
+
 ## A group is moved when a reply gives it another origin, even with the same rows: the layer compares the origin as well as the rows.
 func test_a_group_whose_origin_changes_is_moved_even_when_its_rows_do_not() -> void:
 	var listed := {"objects": [{"id": "mast-1", "ref": MAST, "placement": {"kind": "world", "e": 0.0, "n": 0.0, "h": 0.0},

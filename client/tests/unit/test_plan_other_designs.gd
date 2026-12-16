@@ -45,7 +45,7 @@ func _scene() -> void:
 	_rig.camera().current = true
 	_table = _straight_table(2000.0)
 	_rig.bind_corridor(null, _table)
-	_rig.set_centre(_table.position_at(1000.0))
+	_rig.set_centre(_table.position64_at(1000.0))
 	_rig.set_view_size(2500.0)
 	_rig.update(0.0)
 	_annotations = PlanAnnotations.new()
