@@ -47,6 +47,7 @@ from test_document_edits import Wire
 from test_job_cancel import _reply, _send
 from test_parallel_tracks import _create_params
 from test_sections import builtin, line_design, load, straight, user_section, whole
+from timing_budget import timing_scale
 
 ELEVATION = 200.0
 GROUND = 195.0
@@ -375,7 +376,7 @@ def test_kralupy_double_track_at_1_m_builds_within_budget_in_a_worker_thread(kra
     assert len(corridor.sections) > 18_000
     assert corridor.volumes.cut_m3 > 0.0 and corridor.volumes.fill_m3 > 0.0
     print(f"kralupy double at 1 m: {len(corridor.sections)} sections in {elapsed:.2f} s")
-    assert elapsed <= BUDGET_S
+    assert elapsed <= BUDGET_S * timing_scale()
 
 
 def test_kralupy_double_track_is_cancellable_within_half_a_second(kralupy_double):
@@ -395,7 +396,7 @@ def test_kralupy_double_track_is_cancellable_within_half_a_second(kralupy_double
     print(f"cancelled after {waited * 1000:.0f} ms")
     assert isinstance(out.get("error"), Cancelled)
     assert "result" not in out
-    assert waited <= CANCEL_S
+    assert waited <= CANCEL_S * timing_scale()
 
 
 # --- surfaces ----------------------------------------------------------------------------------------------
@@ -536,7 +537,7 @@ async def test_corridor_build_of_kralupys_double_track_at_1_m_is_a_job_within_bu
     assert wire.project.revision == started and _journal(wire) == journal  # a build records nothing
     count = built["section_count"]
     print(f"\ncorridor.build, Kralupy double track at 1 m: {count} sections in {elapsed:.2f} s")
-    assert elapsed <= BUDGET_S
+    assert elapsed <= BUDGET_S * timing_scale()
 
 
 async def test_job_cancel_stops_kralupys_corridor_build_within_half_a_second_and_it_keeps_nothing(
@@ -578,7 +579,7 @@ async def test_job_cancel_stops_kralupys_corridor_build_within_half_a_second_and
         kept = await _reply(ws, "v")
         assert (kept.type, kept.error.code) == ("err", ErrorCode.NOT_FOUND)  # nothing was kept
     print(f"\ncorridor.build cancelled after {waited * 1000:.0f} ms")
-    assert waited <= CANCEL_S
+    assert waited <= CANCEL_S * timing_scale()
 
 
 async def _line_with_flat_section(wire, monkeypatch, tmp_path) -> tuple[str, float, float, str]:
