@@ -82,6 +82,9 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     "review.comment": FeatureHandler("coypu_server.review_commands", "handle_review_comment", command=True),
     "review.delete": FeatureHandler("coypu_server.review_commands", "handle_review_delete", command=True),
     "review.attach_snapshot": FeatureHandler("coypu_server.review_commands", "handle_review_attach_snapshot"),
+    # T-211 B: the quantity records, their grouping and the job that computes them (ADR 0027 §1)
+    "quantities.compute": FeatureHandler("coypu_server.quantity_jobs", "handle_quantities_compute"),
+    "quantities.get": FeatureHandler("coypu_server.quantity_jobs", "handle_quantities_get"),
 }
 
 

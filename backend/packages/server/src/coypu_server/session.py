@@ -547,6 +547,9 @@ class ProjectState:
     # What the checks keep from one run to the next (T-196): the spacing samples of each pair of tracks, with
     # the geometry they were measured on, so a live run measures only where an edit changed a track.
     check_memo: dict = field(default_factory=dict, repr=False)
+    # The quantity results (T-211 B), newest last, by (variant, history position, WBS template hash): derived
+    # data, never saved. An undo finds the result of the position it reaches again.
+    quantity_results: dict = field(default_factory=dict, repr=False)
     # The variant the session edits in: a session state, never saved. None is the preferred variant (T-167).
     active_variant: str | None = None
     revision: int = 0  # the document revision: every commit, undo and redo counts one (ADR 0013 §5)
@@ -939,5 +942,8 @@ class Session:
     # The full check run the request being answered finished, if any: `checks.updated` is sent to every member
     # of the session after the reply (T-189). Set and cleared on the event loop.
     pending_checks: object | None = field(default=None, repr=False)
+    # The quantity run the request being answered finished, if any: `quantities.updated` is sent to every
+    # member of the session after the reply (T-211 B). Set and cleared on the event loop.
+    pending_quantities: object | None = field(default=None, repr=False)
     # The requests of the session's connections that run under a `job_id` (T-163 Part B).
     jobs: JobRegistry = field(default_factory=JobRegistry, repr=False)

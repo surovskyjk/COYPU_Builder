@@ -1,11 +1,12 @@
-# Quantities (T-211 Part A)
+# Quantities (T-211 Parts A and B)
 
 The quantity engine turns a variant's design into quantity records: one record per measured quantity, with
 its code, dimension, SI value, where it lies along a track, its status, stage and WBS node, and the facts the
 price items of T-212 match on. The code is `coypu_design/quantities/` (pure: no I/O, no protocol). It reads
 the model only through the `QuantityView` protocol (`view.py`). The server implements that protocol in Part B;
-the backend tests implement it over an open project (`backend/tests/quantity_support.py`). The rules follow
-ADR 0027.
+the backend tests implement it over an open project (`backend/tests/quantity_support.py`). The server's
+implementation is `coypu_server/quantity_view.py`, a snapshot taken on the event loop; the methods are in
+`coypu_server/quantity_jobs.py` and `coypu_protocol/messages_quantities.py`. The rules follow ADR 0027.
 
 ## Records
 
@@ -25,16 +26,20 @@ is the count dimension, so a `length / 0.6 m` is a count.
 `QuantityResult` is frozen, with `variant_id`, `history_position`, `records` (sorted by `entity_id`, `code` and
 station), `not_measured`, `wbs_template_hash` and `section_hashes`:
 
-- `not_measured` lists the entities that declare no measure in the run, with their kind. Objects and generators
-  are not listed, and neither is a design that is a track. A generated design (a junction's leg) is listed,
-  because Part A has no measure for it;
+- `not_measured` lists what is not measured in the run, each with its `key`, its `entity_id`, its `kind` and its
+  `reason`. An entity that declares no measure has its id as its key and the reason `no_measure`. Objects and
+  generators are not listed, and neither is a design that is a track. A generated design (a junction's leg) is
+  listed: its junction carries the measures. A bridge pier with no ground under it is listed with the key
+  `<structure id>/pier/<index>`, its structure's id, the kind `structure` and the reason `no_ground`;
 - `section_hashes` are the SHA-256 of the sections the corridors read, sorted;
 - `wbs_template_hash` is the hash of the active WBS template, or `None`.
 
 ## Measures
 
-`compute(view, variant_id, *, measures=ALL)` runs the families `track`, `corridor` and `items`
-(`ALL_MEASURES`). An unknown family is refused with `quantities.unknown_measure`.
+`compute(view, variant_id, *, measures=ALL, progress=None, checkpoint=None)` runs the families `track`, `corridor`,
+`items`, `junctions` and `structures` (`ALL_MEASURES`, in that order). An unknown family is refused with
+`quantities.unknown_measure`. `progress(family, done, total)` is called after each family; `checkpoint()` before
+each family, each track's corridor, each region and the surface areas, and raises to stop a run.
 
 - `track.length`: each track design over its station range.
 - `earthworks.cut`, `earthworks.fill`, `earthworks.topsoil`: the corridor volumes of each section region, with
@@ -50,6 +55,19 @@ station), `not_measured`, `wbs_template_hash` and `section_hashes`:
 - `item.<name>.<quantity>`: the item's `quantities` expressions, with the object's parameters in scope. For an
   assembly, each part is evaluated with its own parameters.
 
+- `junction.count`: one per junction, at its station on its main track.
+- `junction.rail.<role>.length`: the length of the junction's rail lines of each role. A line's length is the
+  chord sum of its (s, y) points put on the plan by the main track, which is the solver's rail length as its
+  components define it. The arc differs from the chord by about 1e-8 m per 0.25 m on a 190 m radius.
+- `junction.bearer.count` and `junction.bearer.length`: the solver's bearers.
+- `structure.<kind>.length`: a bridge, tunnel or wall over its range; a culvert as a point at its crossing.
+- `structure.bridge.deck_area`: the range's length times the deck's width.
+- `structure.bridge.pier.count` (one per pier, at its station) and `structure.bridge.pier.height` (the same
+  pier's height; no record where the layout has no ground under the pier, which is listed in `not_measured`
+  with the reason `no_ground`).
+- `structure.tunnel.portal.count`: one per portal, at the tunnel's end.
+- `structure.wall.face_area`: the face, the height integrated along the wall's range.
+
 A record along a track carries its region's range or the object's station (`s_from == s_to`). A world-anchored
 object has `track_id`, `s_from` and `s_to` all `None`. A design with no current corridor has no earthworks,
 layer, surface or section records; the run lists what it measured.
@@ -57,6 +75,22 @@ layer, surface or section records; the run lists what it measured.
 Each point an area names takes its code in turn: the k-th time a code is named, it takes the k-th point of that
 code in component order (ADR 0027 §3). Fewer points of a code than the area names is refused with
 `section.area_points`.
+
+## Station-range splits
+
+`split(records, track_id, breakpoints)` cuts a track's records at the breakpoints into ranges `[b_k, b_k+1)`, the
+last closed at the track's end (`coypu_design/quantities/split.py`):
+
+- a volume by average end area is split pair by pair, with the area at a breakpoint interpolated linearly in
+  station between the pair's two sections, so the parts of a pair sum to its volume. A volume keeps its per-pair
+  areas in `pairs` (float64 arrays), which are not compared and never sent on the wire;
+- a per-length quantity (`track.length`, `section.*`, `surface.*`, a structure's length or area) is split in
+  proportion to each range's length;
+- a point quantity goes to the range that holds its station, and a station on a breakpoint to the range that
+  starts there;
+- a record on another track, or with no station, is kept whole with no range (the `no station` row).
+
+A breakpoint that is not finite is refused with `quantities.breakpoint`.
 
 ## Grouping
 
@@ -76,14 +110,37 @@ end with `*`, and a range `(from, to)` keeps the records lying within it.
   a track or a range. A range is labelled `lo to hi`.
 - An unknown key is refused with `quantities.unknown_key`; a WBS depth below one with `quantities.key_depth`.
 
+## Methods
+
+- `quantities.compute {job_id, variant?}`: a job. It computes the active variant's records in a worker thread,
+  with progress per family (`job.progress`, phases `track`, `corridor`, `items`, `junctions`, `structures`) and
+  a cancel checked between the steps. A result is held by `(variant, history position, WBS template hash)`; a run
+  for a held key answers `cached: true` at once. A finished run sends `quantities.updated {variant_id,
+  history_position}` after its reply. Only the active variant is computed: another is refused with
+  `quantities.variant_not_active`.
+- `quantities.get {variant?, group_by, filters, breakpoints?, include_records?}`: a read of the named variant
+  (default the active one). It answers the grouping of that variant's held result at the current history
+  position, or else the newest result the variant holds, with `stale: true`. The reply carries the groups, the
+  total, the record count, `not_measured` and, with `include_records`, the records (after the split). A design
+  edit changes the history position, so the read is stale until a new run finishes. An undo to a held position
+  answers that result again, unstale.
+
+A quantity result is derived data: neither method changes the document or the history. The pairs of a volume
+are not on the wire. `quantities.compute` computes the active variant only; a named variant that is not active is
+refused. `quantities.get` reads any variant of the project: a variant that is not active answers the result it
+held, and a non-active variant that holds none is refused with `quantities.no_result`. The active variant with no
+held result is answered empty (`history_position` null, `stale` true).
+
 ## Errors
 
 Every sentence is keyed in `coypu_design/message_keys.py` (ADR 0019):
 
-- `quantities.unknown_measure`, `quantities.unknown_key`, `quantities.key_depth`, `quantities.dimension`;
+- `quantities.unknown_measure`, `quantities.unknown_key`, `quantities.key_depth`, `quantities.dimension`,
+  `quantities.breakpoint`, `quantities.variant_not_active`, `quantities.no_result`;
 - `section.area_points`, `section.quantity_unit`, `section.quantity_value`.
 
-## Not yet in Part A
+## Budgets
 
-Junctions, structures, assembly sub-parts of junctions, station-range splits, and the `quantities.compute` job
-and its cache are Part B. Junction legs are listed in `not_measured` until then.
+Measured on the Kralupy model at scenario-1 size (two tracks, sections, a catenary array, both corridors swept),
+`tests/test_quantities_budget.py`: `quantities.compute` at most 3 s, `quantities.get` with two grouping keys at
+most 100 ms. The surface areas are vectorised (F163); their per-quad reference is in `tests/test_section_areas.py`.

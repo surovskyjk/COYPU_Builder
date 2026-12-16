@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Final
 
 from coypu_design.message_keys import MESSAGES
-from coypu_design.quantities.records import Quantity
+from coypu_design.quantities.records import Pairs, Quantity
 from coypu_design.quantities.view import EntityFact, QuantityView
 from coypu_design.wbs.template import Resolver, Subject
 from coypu_kernel.messages import keyed
@@ -64,6 +64,7 @@ class Context:
         s_from: float | None = None,
         s_to: float | None = None,
         mode: str | None = None,
+        pairs: Pairs | None = None,
     ) -> Quantity:
         """The record of `code` for `entity`, with the entity's lineage, status, stage and effective WBS."""
         return Quantity(
@@ -81,4 +82,5 @@ class Context:
             mode=mode,
             source=source,
             facts=dict(facts),
+            pairs=pairs,
         )

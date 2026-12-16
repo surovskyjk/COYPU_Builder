@@ -4,15 +4,17 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
+import math
 
 import numpy as np
 import pytest
 
+from coypu_design.earthworks import FLAG_STRUCTURE
 from coypu_design.message_keys import MESSAGES
 from coypu_design.quantities.measures_track import slots
 from coypu_design.sections.evaluate import CorridorDesign
 from coypu_design.sections.schema import SectionDefinitionError, quantities_of
-from coypu_design.sections.surfaces import region_surface_areas
+from coypu_design.sections.surfaces import _codes_of, _quads, region_surface_areas, surface_codes
 from coypu_design.sections.sweep import sweep
 from coypu_kernel.messages import MessageError
 from coypu_params.units import DIMENSIONLESS, LENGTH
@@ -216,3 +218,47 @@ def test_slots_refuses_an_area_that_names_a_code_more_often_than_the_section_hol
     with pytest.raises(MessageError) as caught:
         slots(codes, ("shoulder", "shoulder"), "ballast")
     assert caught.value.key == "section.area_points"
+
+
+def per_quad_surface_areas(sections) -> dict:
+    """The per-quad reference of `region_surface_areas` (T-211 A, before F163's vectorisation): every join and
+    every surface cut quad by quad, each join's area summed with `math.fsum`."""
+    parts: dict = {}
+    codes = surface_codes(sections)
+    for i in range(len(sections) - 1):
+        a, b = sections[i], sections[i + 1]
+        if a.region != b.region or not b.station > a.station:
+            continue
+        if (a.flags | b.flags) & FLAG_STRUCTURE:
+            continue
+        for code in codes:
+            quads, _offsets = _quads(a, b, _codes_of(code))
+            if len(quads) == 0:
+                continue
+            first = np.linalg.norm(np.cross(quads[:, 1] - quads[:, 0], quads[:, 2] - quads[:, 0]), axis=1)
+            second = np.linalg.norm(np.cross(quads[:, 2] - quads[:, 0], quads[:, 3] - quads[:, 0]), axis=1)
+            parts.setdefault((a.region, code), []).append(float(math.fsum(0.5 * (first + second))))
+    return {key: math.fsum(values) for key, values in parts.items()}
+
+
+@pytest.mark.parametrize("name", BUILT_IN)
+def test_the_vectorised_surface_areas_match_the_per_quad_reference(name):
+    """F163: the vectorised areas give the same surfaces, and the same values to 1e-9 relative, as the
+    per-quad computation they replace. A surface with no triangle has no key in either."""
+    sections = sweep_builtin(builtin(name), name).sections
+    vectorised = region_surface_areas(sections)
+    reference = per_quad_surface_areas(sections)
+    assert vectorised.keys() == reference.keys()
+    assert reference
+    for key, value in reference.items():
+        assert vectorised[key] == pytest.approx(value, rel=1e-9), key
+
+
+def test_a_surface_with_no_triangle_has_no_key_and_one_section_alone_has_no_surface():
+    section = LOADER.load(SLAB_SECTION, source="slab.yaml")
+    alignment = straight(1000.0, 200.0)
+    design = CorridorDesign(alignment, (whole(alignment, section),), heights=flat_ground)
+    sections = list(sweep(design, spacing_m=10.0).sections)
+    areas = region_surface_areas(sections)
+    assert set(areas) == {(0, "slope"), (0, "top")}
+    assert region_surface_areas(sections[:1]) == {}

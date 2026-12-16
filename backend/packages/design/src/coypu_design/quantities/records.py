@@ -12,13 +12,28 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Final
 
+import numpy as np
+
 DIMENSIONS: Final = ("length", "area", "volume", "mass", "count")
 """The dimensions a record may have (ADR 0027 §1): a count is dimensionless."""
 
 
+@dataclass(frozen=True, eq=False)
+class Pairs:
+    """The per-pair areas of a volume by average end area (T-211 B, contract 6): the stations and the areas of
+    a run of sections of one region, in station order, and which consecutive pairs the volume uses. A split
+    needs them, so the volume's two parts sum to its pair's volume. They are float64 arrays, and never on
+    the wire."""
+
+    stations: np.ndarray  # (n,) float64
+    areas: np.ndarray  # (n,) float64
+    used: np.ndarray  # (n - 1,) bool: the pairs the volume sums
+
+
 @dataclass(frozen=True)
 class Quantity:
-    """One quantity of one entity: its code, dimension and SI value, where it lies, and its facts."""
+    """One quantity of one entity: its code, dimension and SI value, where it lies, and its facts. `pairs`
+    is set on a volume by average end area and is not compared."""
 
     entity_id: str
     lineage: str
@@ -34,14 +49,24 @@ class Quantity:
     mode: str | None = None
     source: str = ""
     facts: Mapping[str, object] = field(default_factory=dict)
+    pairs: Pairs | None = field(default=None, compare=False, repr=False)
+
+
+REASON_NO_MEASURE: Final = "no_measure"
+"""A kind that declares no measure: the entity is not measured at all."""
+REASON_NO_GROUND: Final = "no_ground"
+"""A pier of a bridge with no ground under it: its height is not known, so it is listed and not measured."""
 
 
 @dataclass(frozen=True)
 class NotMeasured:
-    """An entity that declares no measure in this run, with its kind."""
+    """A thing that is not measured in this run: an entity (its key is its id), or a part of one such as a
+    pier (its key names the part). `kind` is the entity's kind, `reason` one of the `REASON_*` codes."""
 
+    key: str
     entity_id: str
     kind: str
+    reason: str
 
 
 @dataclass(frozen=True)

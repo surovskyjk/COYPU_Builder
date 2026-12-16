@@ -18,7 +18,7 @@ layer, surface and section records absent; the run lists what it measured."""
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Final
 
 import numpy as np
@@ -26,7 +26,7 @@ import numpy as np
 from coypu_design.earthworks import FLAG_NO_GROUND, FLAG_STRUCTURE
 from coypu_design.message_keys import MESSAGES
 from coypu_design.quantities.context import Context, dimension_name
-from coypu_design.quantities.records import Quantity
+from coypu_design.quantities.records import Pairs, Quantity
 from coypu_design.quantities.view import KIND_DESIGN, CorridorFact, TrackFact
 from coypu_design.sections.evaluate import CrossSection
 from coypu_design.sections.schema import Section, quantities_of
@@ -91,16 +91,38 @@ def polygon_areas(sections: Sequence[CrossSection], points: Sequence[str], area:
     """The area of the polygon of `points` at each section, by the shoelace formula in the section's plane
     (offset across, height). A section whose polygon is not finite has area 0, and no pair uses it (see
     `layer_volume`)."""
-    result = np.zeros(len(sections), dtype=np.float64)
     if not sections:
-        return result
-    index = slots(sections[0].code, points, area)
-    for k, section in enumerate(sections):
-        x = section.offset[index]
-        y = section.height[index]
-        value = 0.5 * abs(float(np.dot(x, np.roll(y, -1)) - np.dot(np.roll(x, -1), y)))
-        result[k] = value if np.isfinite(value) else 0.0
-    return result
+        return np.zeros(0, dtype=np.float64)
+    index = np.asarray(slots(sections[0].code, points, area), dtype=np.intp)
+    x = np.stack([section.offset[index] for section in sections]).astype(np.float64)
+    y = np.stack([section.height[index] for section in sections]).astype(np.float64)
+    value = 0.5 * np.abs(
+        np.sum(x * np.roll(y, -1, axis=1), axis=1) - np.sum(np.roll(x, -1, axis=1) * y, axis=1)
+    )
+    return np.where(np.isfinite(value), value, 0.0)
+
+
+def area_pairs(sections: Sequence[CrossSection], areas: np.ndarray) -> Pairs:
+    """The pairs of a run of sections with their areas, and the pairs a volume uses: both sections valid, as
+    `average_end_area` and the cut and fill of `corridor_volumes` use them."""
+    stations = np.array([s.station for s in sections], dtype=np.float64)
+    flags = np.array([s.flags for s in sections], dtype=np.int64)
+    valid = (flags & INVALID_FLAGS) == 0
+    return Pairs(stations=stations, areas=np.asarray(areas, dtype=np.float64), used=valid[:-1] & valid[1:])
+
+
+def layer_pairs(sections: Sequence[CrossSection], points: Sequence[str], area: str) -> Pairs:
+    """The pairs of one area over a run of sections (see `area_pairs`)."""
+    return area_pairs(sections, polygon_areas(sections, points, area))
+
+
+def pairs_volume(pairs: Pairs) -> float:
+    """The volume of a run of pairs by average end area: the sum over the used pairs, in the order of
+    `average_end_area`."""
+    s, a = pairs.stations, pairs.areas
+    if len(s) < 2:
+        return 0.0
+    return float(np.sum(((a[:-1] + a[1:]) / 2.0 * np.diff(s))[pairs.used]))
 
 
 def layer_volume(sections: Sequence[CrossSection], points: Sequence[str], area: str) -> float:
@@ -117,17 +139,30 @@ def _region_sections(corridor_sections: Sequence[CrossSection], region: int) -> 
     return [section for section in corridor_sections if section.region == region]
 
 
-def corridor_records(ctx: Context, track: TrackFact, fact: CorridorFact) -> tuple[list[Quantity], set[str]]:
-    """The records of one design's current corridor, and the hashes of the sections it read."""
+def _earthworks_pairs(members: Sequence[CrossSection], area_of: str) -> Pairs:
+    """The pairs of a region's cut, fill or topsoil area, the ones `corridor_volumes` sums."""
+    return area_pairs(members, np.array([getattr(section, area_of) for section in members], dtype=np.float64))
+
+
+def corridor_records(
+    ctx: Context, track: TrackFact, fact: CorridorFact, checkpoint: Callable[[], None] | None = None
+) -> tuple[list[Quantity], set[str]]:
+    """The records of one design's current corridor, and the hashes of the sections it read. `checkpoint` is
+    called
+    before the surface areas and before each region (a job's cancel check)."""
     entity = ctx.entities[track.entity_id]
     corridor = fact.corridor
     design = fact.design
     sections = corridor.sections
     volumes = {volume.region: volume for volume in corridor.volumes.regions}
-    surfaces = region_surface_areas(sections)
+    if checkpoint is not None:
+        checkpoint()
+    surfaces = region_surface_areas(sections, checkpoint)
     records: list[Quantity] = []
     hashes: set[str] = set()
     for index, region in enumerate(design.regions):
+        if checkpoint is not None:
+            checkpoint()
         span = {
             "track_id": track.entity_id,
             "s_from": region.station_from,
@@ -136,30 +171,34 @@ def corridor_records(ctx: Context, track: TrackFact, fact: CorridorFact) -> tupl
         }
         facts = _facts(track, entity.status)
         volume = volumes.get(index)
-        if volume is not None:
-            for code, value in (
-                ("earthworks.cut", volume.cut_m3),
-                ("earthworks.fill", volume.fill_m3),
-                ("earthworks.topsoil", volume.topsoil_m3),
-            ):
-                records.append(
-                    ctx.record(entity, code, "volume", value, facts, source="corridor.volume", **span)
-                )
         members = _region_sections(sections, index)
+        if volume is not None:
+            for code, value, area_of in (
+                ("earthworks.cut", volume.cut_m3, "cut_area"),
+                ("earthworks.fill", volume.fill_m3, "fill_area"),
+                ("earthworks.topsoil", volume.topsoil_m3, "topsoil_area"),
+            ):
+                pairs = _earthworks_pairs(members, area_of) if members else None
+                records.append(
+                    ctx.record(
+                        entity, code, "volume", value, facts, source="corridor.volume", pairs=pairs, **span
+                    )
+                )
         if not members:
             continue
         section: Section = region.section
         hashes.add(section.sha256)
         for area in section.areas:
-            value = layer_volume(members, area.points, area.code)
+            pairs = layer_pairs(members, area.points, area.code)
             records.append(
                 ctx.record(
                     entity,
                     f"layer.{area.code}.volume",
                     "volume",
-                    value,
+                    pairs_volume(pairs),
                     facts,
                     source=f"section:{section.sha256}.area.{area.code}",
+                    pairs=pairs,
                     **span,
                 )
             )

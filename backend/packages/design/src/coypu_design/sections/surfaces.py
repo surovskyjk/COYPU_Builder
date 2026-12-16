@@ -25,7 +25,7 @@ each quad's normal points up where it is not vertical. Pure numpy.
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Final
 
@@ -39,6 +39,10 @@ MIN_CHUNK_FRACTION: Final = 0.5
 """A chunk shorter than this share of its plan's length is merged into a neighbour; the last one is exempt."""
 MAX_CHUNK_FRACTION: Final = 2.0
 """A chunk longer than this share of its plan's length is split into equal parts."""
+
+CHECKPOINT_JOINS: Final = 256
+"""Joins between two calls of a `region_surface_areas` checkpoint (a job's cancel is seen within that
+many)."""
 
 
 @dataclass(frozen=True, eq=False)
@@ -246,26 +250,94 @@ def _joins(sections: Sequence[CrossSection], bounds: np.ndarray) -> list[tuple[i
     return found
 
 
-def region_surface_areas(sections: Sequence[CrossSection]) -> dict[tuple[int, str], float]:
+def _is_join(a: CrossSection, b: CrossSection) -> bool:
+    """Whether two consecutive sections bound a surface piece: one region, increasing stations, and no
+    structure's cleared range between them (the joins of `_joins`)."""
+    return a.region == b.region and b.station > a.station and not (a.flags | b.flags) & FLAG_STRUCTURE
+
+
+def _join_pairs(
+    a: CrossSection, b: CrossSection, surfaces_of: dict[str, list[int]]
+) -> list[tuple[int, int, int]]:
+    """The link pairs of one join, as (surface index, link of `a`, link of `b`). For each surface, a link
+    of `a`
+    pairs with the last link of `b` that has its key under the surface's codes, as `_quads` pairs them."""
+    last: dict[tuple[str, int], int] = {}
+    for j, (key, code) in enumerate(zip(b.link_key, b.link_code, strict=True)):
+        for surface in surfaces_of.get(code, ()):
+            last[(key, surface)] = j
+    found: list[tuple[int, int, int]] = []
+    for i, (key, code) in enumerate(zip(a.link_key, a.link_code, strict=True)):
+        for surface in surfaces_of.get(code, ()):
+            j = last.get((key, surface))
+            if j is not None:
+                found.append((surface, i, j))
+    return found
+
+
+def region_surface_areas(
+    sections: Sequence[CrossSection], checkpoint: Callable[[], None] | None = None
+) -> dict[tuple[int, str], float]:
     """The area of each surface of each region (T-211 A, ADR 0027 §2): the triangles `surface_chunks` cuts
     between consecutive sections of one region, outside a structure's cleared range (the same joins). The
     key is (region, surface code), with the surface codes of `surface_codes`; a surface with no triangle in a
-    region has no key. Each join's area is summed exactly with `math.fsum`."""
-    parts: dict[tuple[int, str], list[float]] = {}
+    region has no key. Each join's area is summed exactly with `math.fsum`.
+
+    Vectorised over every quad of the corridor at once (T-211 Part B, F163): the link pairs are found per join
+    in one pass, the corners are read from the sections' world points, which are computed once per section,
+    and the areas are one numpy expression over all the pairs. A join's area per surface is a weighted count
+    over its pairs, so the per-join sums carry float64 rounding only; `tests/test_section_areas.py` holds them
+    to the per-quad reference within 1e-9 relative. `checkpoint`, when given, is called every
+    `CHECKPOINT_JOINS` joins, so that a job can stop within a fraction of a second."""
     codes = surface_codes(sections)
-    for i in range(len(sections) - 1):
-        a, b = sections[i], sections[i + 1]
-        if a.region != b.region or not b.station > a.station:
-            continue
-        if (a.flags | b.flags) & FLAG_STRUCTURE:
-            continue
-        for code in codes:
-            quads, _offsets = _quads(a, b, _codes_of(code))
-            if len(quads) == 0:
-                continue
-            first = np.linalg.norm(np.cross(quads[:, 1] - quads[:, 0], quads[:, 2] - quads[:, 0]), axis=1)
-            second = np.linalg.norm(np.cross(quads[:, 2] - quads[:, 0], quads[:, 3] - quads[:, 0]), axis=1)
-            parts.setdefault((a.region, code), []).append(float(math.fsum(0.5 * (first + second))))
+    joins = [i for i in range(len(sections) - 1) if _is_join(sections[i], sections[i + 1])]
+    if not codes or not joins:
+        return {}
+    surfaces_of: dict[str, list[int]] = {}
+    for index, code in enumerate(codes):
+        for link_code in _codes_of(code):
+            surfaces_of.setdefault(link_code, []).append(index)
+    used = sorted({k for i in joins for k in (i, i + 1)})
+    first_point: dict[int, int] = {}
+    links: dict[int, list[list[int]]] = {}
+    worlds: list[np.ndarray] = []
+    cursor = 0
+    for k in used:
+        section = sections[k]
+        first_point[k] = cursor
+        worlds.append(_world(section, np.arange(len(section.offset))))
+        links[k] = section.links.tolist()
+        cursor += len(section.offset)
+    world = np.concatenate(worlds)
+    rows: list[tuple[int, int, int, int, int, int]] = []
+    for q, i in enumerate(joins):
+        if checkpoint is not None and q % CHECKPOINT_JOINS == 0:
+            checkpoint()
+        base_a, base_b = first_point[i], first_point[i + 1]
+        la, lb = links[i], links[i + 1]
+        for surface, ia, jb in _join_pairs(sections[i], sections[i + 1], surfaces_of):
+            rows.append(
+                (q, surface, base_a + la[ia][0], base_a + la[ia][1], base_b + lb[jb][1], base_b + lb[jb][0])
+            )
+    if not rows:
+        return {}
+    pairs = np.array(rows, dtype=np.int64)
+    corners = world[pairs[:, 2:6]]
+    keep = np.all(np.isfinite(corners), axis=(1, 2))
+    pairs, corners = pairs[keep], corners[keep]
+    if len(pairs) == 0:
+        return {}
+    first = np.linalg.norm(np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0]), axis=1)
+    second = np.linalg.norm(np.cross(corners[:, 2] - corners[:, 0], corners[:, 3] - corners[:, 0]), axis=1)
+    area = 0.5 * (first + second)
+    cells = pairs[:, 0] * len(codes) + pairs[:, 1]
+    size = len(joins) * len(codes)
+    sums = np.bincount(cells, weights=area, minlength=size)
+    counts = np.bincount(cells, minlength=size)
+    parts: dict[tuple[int, str], list[float]] = {}
+    for cell in np.flatnonzero(counts):
+        q, surface = divmod(int(cell), len(codes))
+        parts.setdefault((sections[joins[q]].region, codes[surface]), []).append(float(sums[cell]))
     return {key: math.fsum(values) for key, values in parts.items()}
 
 

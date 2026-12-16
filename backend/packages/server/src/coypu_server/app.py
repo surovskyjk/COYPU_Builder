@@ -395,6 +395,13 @@ def _announce_checks(session: Session, event: msgspec.Struct) -> None:
         _send(member, frame)
 
 
+def _announce_quantities(session: Session, event: msgspec.Struct) -> None:
+    """Queue `quantities.updated` to every member of the session when a quantity run finishes (T-211 B)."""
+    frame = _named_event_frame("quantities.updated", event)
+    for member in list(session.members):
+        _send(member, frame)
+
+
 UNSAVED_WORK_MESSAGE = "the app's project has unsaved changes; save it in the app, then ask again"
 # a joined connection may not discard unsaved work
 REPLACING_METHODS = frozenset({"project.open", "project.new"})
@@ -534,6 +541,10 @@ async def _reply_as(conn: Connection, session: Session, envelope: Envelope, job:
     session.pending_checks = None
     if checks is not None:
         _announce_checks(session, checks)
+    quantities = session.pending_quantities
+    session.pending_quantities = None
+    if quantities is not None:
+        _announce_quantities(session, quantities)
     if MUTATES.get(envelope.method) and project_state_key(session) != before and session.project is not None:
         _announce_change(session, conn)
 

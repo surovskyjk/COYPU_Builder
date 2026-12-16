@@ -33,6 +33,7 @@ def test_a_quantity_is_frozen_and_holds_the_contract_fields():
         "mode",
         "source",
         "facts",
+        "pairs",  # T-211 B: a volume's per-pair areas, for a split; not compared and never on the wire
     ]
     record = Quantity("e", "base", "track.length", "length", 1.0)
     with pytest.raises(dataclasses.FrozenInstanceError):
@@ -49,7 +50,7 @@ def test_a_quantity_result_is_frozen_and_holds_the_contract_fields():
         "wbs_template_hash",
         "section_hashes",
     ]
-    assert [field.name for field in dataclasses.fields(NotMeasured)] == ["entity_id", "kind"]
+    assert [field.name for field in dataclasses.fields(NotMeasured)] == ["key", "entity_id", "kind", "reason"]
     result = compute(slab_view(), "v1")
     with pytest.raises(dataclasses.FrozenInstanceError):
         result.variant_id = "other"  # type: ignore[misc]
@@ -115,14 +116,14 @@ def test_a_plain_design_and_an_object_and_a_generator_are_not_listed_as_unmeasur
     assert compute(view, "v1").not_measured == ()
 
 
-def test_a_generated_design_and_a_kind_with_no_measure_are_listed_as_not_measured():
+def test_a_generated_design_is_listed_as_not_measured_and_a_junction_is_not_because_it_has_measures():
     view = slab_view()
     view.entity_facts = view.entity_facts + (
         EntityFact("leg-1", "alignment_design", "base", None, None, None, True),
         EntityFact("junction-1", "junction", "base", None, None, None, False),
     )
     listed = compute(view, "v1").not_measured
-    assert listed == (NotMeasured("junction-1", "junction"), NotMeasured("leg-1", "alignment_design"))
+    assert listed == (NotMeasured("leg-1", "leg-1", "alignment_design", "no_measure"),)
 
 
 def test_a_subset_of_the_measures_computes_only_those():
@@ -130,8 +131,8 @@ def test_a_subset_of_the_measures_computes_only_those():
     assert {record.code for record in records} == {"track.length"}
 
 
-def test_all_the_measures_are_the_three_families_of_part_a():
-    assert ALL_MEASURES == frozenset({"track", "corridor", "items"})
+def test_all_the_measures_are_the_five_families_of_parts_a_and_b():
+    assert ALL_MEASURES == frozenset({"track", "corridor", "items", "junctions", "structures"})
 
 
 def test_an_unknown_measure_is_refused_with_its_key():

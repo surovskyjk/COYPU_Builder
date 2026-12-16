@@ -71,4 +71,11 @@ MESSAGES: Final[dict[str, str]] = {
         "the quantity '{name}' of '{owner}' has the dimension {dimension}, which is not a length, area, "
         "volume, mass or count"
     ),
+    "quantities.breakpoint": "a breakpoint must be a finite station on the track, not {station}",
+    "quantities.variant_not_active": (
+        "quantities are computed for the active variant, not '{variant}'; activate it first"
+    ),
+    "quantities.no_result": (
+        "no quantities are held for the variant '{variant}'; activate it and compute its quantities first"
+    ),
 }

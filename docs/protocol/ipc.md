@@ -210,6 +210,19 @@ The progress of a request sent with a `job_id` (T-163), to the connection that s
 | `done` | `int` | required |
 | `total` | `int | None` | `None` |
 
+### `quantities.updated`
+
+**Stability**: `experimental`  ·  **Sent by**: the server, never in reply to a request
+
+Sent to every connection of the session when a `quantities.compute` run finishes: the variant and the history position it computed. `quantities.get` then answers it without `stale`.
+
+**Payload** (the envelope's `result`; the envelope's `id` is empty)
+
+| Field | Type | Default |
+|---|---|---|
+| `variant_id` | `str` | required |
+| `history_position` | `int` | required |
+
 ## Methods
 
 ### `session.hello`
@@ -2796,6 +2809,64 @@ One part of a PNG for a review topic's viewpoint, sent before the command that n
 | `png` | `<u1` | `(n,)` | One part of the PNG, at most 512 KiB. |
 
 **Errors**: `E_NO_SESSION`, `E_BAD_PARAMS`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `quantities.compute`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+Compute the quantity records of the active variant (ADR 0027 §1): the track lengths, the corridor earthworks, layers and surfaces, the sections' quantities, the junctions and structures, and the items with their counts and quantities. The computation runs as a job, with progress per measure family. Its result is cached by the variant, the history position and the WBS template, so a run for a cached key answers from the cache. Derived data: it leaves the project clean. A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `variant` | `str | None` | `None` |
+| `job_id` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `variant_id` | `str` | required |
+| `history_position` | `int` | required |
+| `record_count` | `int` | required |
+| `not_measured_count` | `int` | required |
+| `cached` | `bool` | required |
+| `section_hashes` | `tuple[str, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_BUSY`, `E_CANCELLED`, `E_DEADLINE`
+
+### `quantities.get`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The grouping of the newest quantity result of `variant` (null: the active variant), by the keys in `group_by`, filtered by `filters`, with a `breakpoints` split applied first. `stale` is true unless the result is of the current history position; a result of an earlier position (after an undo, or after an edit) is answered with `stale` set. A variant that is not the active one answers the result it held when it was computed; a variant that holds no result is refused with the key `quantities.no_result`. The active variant with no result is answered empty. Records are sent only with `include_records`. `not_measured` lists the entities whose kind declares no measure, and the piers with no ground under them, each with its key and reason.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `variant` | `str | None` | `None` |
+| `group_by` | `tuple[str, ...]` | `()` |
+| `filters` | `tuple[QuantityFilterDTO, ...]` | `()` |
+| `breakpoints` | `QuantityBreakpointsDTO | None` | `None` |
+| `include_records` | `bool` | `False` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `variant_id` | `str` | required |
+| `history_position` | `int | None` | required |
+| `stale` | `bool` | required |
+| `keys` | `tuple[str, ...]` | required |
+| `groups` | `tuple[QuantityGroupDTO, ...]` | required |
+| `total` | `tuple[QuantityGroupSumDTO, ...]` | required |
+| `count` | `int` | required |
+| `not_measured` | `tuple[QuantityNotMeasuredDTO, ...]` | `()` |
+| `records` | `tuple[QuantityRecordDTO, ...]` | `()` |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`
 
 ### `entity.set_status`
 

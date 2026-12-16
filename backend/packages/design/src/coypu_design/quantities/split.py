@@ -1,0 +1,128 @@
+"""Station-range splits (T-211 B, contract 6, ADR 0027 §4).
+
+`split(records, track_id, breakpoints)` cuts a track's records at the breakpoints (stations on that track)
+into
+ranges `[b_k, b_k+1)`, the last one closed at its end. The ends are the track's own extent: the least and the
+greatest station of its records and breakpoints. A record that is split is replaced by its parts, each
+carrying
+its range in `s_from` and `s_to`; a record that is not split is replaced by itself with the range it lies in.
+
+- A volume by average end area (a record with `pairs`) is split pair by pair. The area at a breakpoint inside
+a
+  pair is interpolated linearly in station between the pair's two sections, so the two parts of a pair sum to
+  its volume.
+- A per-length quantity (a record over a range that is not a volume: `track.length`, `section.*`, `surface.*`,
+  a structure's length or area) is split in proportion to the length of each range.
+- A point quantity (an object, a junction, a pier, a portal) goes to the range that holds its station, a
+station
+  on a breakpoint to the range that starts there.
+- A record on another track, or with no station, is kept whole with no range: it falls into the `no station`
+  row.
+
+A part of a volume is a record without `pairs`: a split is applied once to a set of records.
+"""
+
+from __future__ import annotations
+
+import bisect
+import math
+from collections.abc import Iterable, Sequence
+from dataclasses import replace
+
+from coypu_design.message_keys import MESSAGES
+from coypu_design.quantities.records import Pairs, Quantity
+from coypu_kernel.messages import keyed
+
+
+def _edges(records: Sequence[Quantity], track_id: str, breakpoints: Iterable[float]) -> list[float]:
+    points = sorted({float(b) for b in breakpoints})
+    stations = list(points)
+    for record in records:
+        if record.track_id == track_id and record.s_from is not None and record.s_to is not None:
+            stations.extend((record.s_from, record.s_to))
+    lo, hi = min(stations), max(stations)
+    inner = [point for point in points if lo < point < hi]
+    return sorted({lo, *inner, hi})
+
+
+def _ranges(edges: Sequence[float]) -> list[tuple[float, float]]:
+    return [(edges[k], edges[k + 1]) for k in range(len(edges) - 1)]
+
+
+def _range_of(station: float, edges: Sequence[float]) -> int:
+    index = bisect.bisect_right(edges, station) - 1
+    return min(max(index, 0), len(edges) - 2)
+
+
+def _volume_parts(record: Quantity, pairs: Pairs, ranges: Sequence[tuple[float, float]]) -> list[Quantity]:
+    totals: dict[int, float] = {}
+    stations, areas = pairs.stations, pairs.areas
+    for k in range(len(stations) - 1):
+        if not pairs.used[k]:
+            continue
+        x0, x1 = float(stations[k]), float(stations[k + 1])
+        a0, a1 = float(areas[k]), float(areas[k + 1])
+        if not x1 > x0:
+            continue
+        for index, (lo, hi) in enumerate(ranges):
+            p0, p1 = max(x0, lo), min(x1, hi)
+            if not p1 > p0:
+                continue
+            area0 = a0 + (a1 - a0) * (p0 - x0) / (x1 - x0)
+            area1 = a0 + (a1 - a0) * (p1 - x0) / (x1 - x0)
+            totals[index] = totals.get(index, 0.0) + (area0 + area1) / 2.0 * (p1 - p0)
+    return [_part(record, ranges[index], value) for index, value in sorted(totals.items())]
+
+
+def _part(record: Quantity, bounds: tuple[float, float], value: float) -> Quantity:
+    lo, hi = bounds
+    s_from = lo if record.s_from is None else max(lo, record.s_from)
+    s_to = hi if record.s_to is None else min(hi, record.s_to)
+    return replace(record, value=value, s_from=s_from, s_to=s_to, pairs=None)
+
+
+def _length_parts(record: Quantity, ranges: Sequence[tuple[float, float]]) -> list[Quantity]:
+    assert record.s_from is not None and record.s_to is not None
+    length = record.s_to - record.s_from
+    parts = []
+    for lo, hi in ranges:
+        p0, p1 = max(lo, record.s_from), min(hi, record.s_to)
+        if p1 > p0:
+            parts.append(_part(record, (p0, p1), record.value * (p1 - p0) / length))
+    return parts
+
+
+def _split_one(
+    record: Quantity, edges: Sequence[float], ranges: Sequence[tuple[float, float]]
+) -> list[Quantity]:
+    if record.s_from == record.s_to:
+        index = _range_of(record.s_from, edges)
+        return [replace(record, s_from=ranges[index][0], s_to=ranges[index][1])]
+    if record.pairs is not None:
+        return _volume_parts(record, record.pairs, ranges)
+    return _length_parts(record, ranges)
+
+
+def split(
+    records: Sequence[Quantity],
+    track_id: str,
+    breakpoints: Sequence[float],
+) -> tuple[Quantity, ...]:
+    """The records cut at `breakpoints` on `track_id` (see the module). With no breakpoints the records are
+    returned unchanged. Each part's value, summed, equals the record's value to rounding."""
+    for station in breakpoints:
+        if not math.isfinite(station):
+            raise keyed(MESSAGES, "quantities.breakpoint", station=float(station))
+    if not breakpoints:
+        return tuple(records)
+    edges = _edges(records, track_id, breakpoints)
+    ranges = _ranges(edges) if len(edges) >= 2 else []
+    out: list[Quantity] = []
+    for record in records:
+        if record.track_id != track_id or record.s_from is None or record.s_to is None:
+            out.append(replace(record, s_from=None, s_to=None, pairs=None))
+        elif not ranges:
+            out.append(record)
+        else:
+            out.extend(_split_one(record, edges, ranges))
+    return tuple(out)

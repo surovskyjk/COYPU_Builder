@@ -22,7 +22,14 @@ from coypu_design.corridor import plan_centreline
 from coypu_design.placement import errors as placement_errors
 from coypu_design.placement.assembly import Assembly, is_sha256, load_any
 from coypu_design.placement.item import Item
-from coypu_design.quantities.view import CorridorFact, EntityFact, ObjectFact, TrackFact
+from coypu_design.quantities.view import (
+    CorridorFact,
+    EntityFact,
+    JunctionFact,
+    ObjectFact,
+    StructureFact,
+    TrackFact,
+)
 from coypu_design.sections.evaluate import CorridorDesign
 from coypu_design.sections.sweep import sweep
 from coypu_document import placement_rows
@@ -30,8 +37,8 @@ from coypu_document.design_tables import DesignRow
 from coypu_document.migrations import ALIGNMENT_DESIGN_KIND
 from coypu_document.placement_rows import OBJECT_KIND
 from coypu_model.anchor import LrsAnchor
+from coypu_server import quantity_view, wbs_views
 from coypu_server import sections as corridor_sections
-from coypu_server import wbs_views
 from coypu_server.design_commands import active_entry
 from coypu_server.inproc import InProcessSession
 from coypu_server.placement_catalogue import builtin, builtin_by_name
@@ -81,8 +88,8 @@ class Model:
         assert project is not None
         return project
 
-    def view(self) -> ServerView:
-        return ServerView(self.project)
+    def view(self, heights: Any = None) -> ServerView:
+        return ServerView(self.project, heights)
 
     def call(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
         return self.session.call(method, params)
@@ -214,8 +221,9 @@ class ServerView:
     effective WBS facts of `wbs_views`, the current corridors of `sections.current`, and the object rows of
     `placement_rows`."""
 
-    def __init__(self, project: ProjectState) -> None:
+    def __init__(self, project: ProjectState, heights: Any = None) -> None:
         self._project = project
+        self._heights = heights
         self._variant = project.active_variant_id()
         self._rows = [row for row in project.design.values() if row.variant_id == self._variant]
         self._nodes = {node.id: node.code for node in project.wbs}
@@ -281,6 +289,12 @@ class ServerView:
             return None
         design = corridor_sections.corridor_design(self._project, entry)
         return CorridorFact(entity_id=entity_id, design=design, corridor=build.corridor)
+
+    def junctions(self) -> list[JunctionFact]:
+        return list(quantity_view.junction_facts(self._project))
+
+    def structures(self) -> list[StructureFact]:
+        return list(quantity_view.structure_facts(self._project, self._heights))
 
     def objects(self) -> list[ObjectFact]:
         found: list[ObjectFact] = []
@@ -387,6 +401,8 @@ class SyntheticView:
     track_facts: tuple[TrackFact, ...] = ()
     corridor_facts: dict[str, CorridorFact] = field(default_factory=dict)
     object_facts: tuple[ObjectFact, ...] = ()
+    junction_facts: tuple[JunctionFact, ...] = ()
+    structure_facts: tuple[StructureFact, ...] = ()
     items: dict[str, Item | Assembly] = field(default_factory=dict)
     nodes: dict[str, str] = field(default_factory=dict)
     template: Any = None
@@ -415,6 +431,12 @@ class SyntheticView:
 
     def objects(self) -> list[ObjectFact]:
         return list(self.object_facts)
+
+    def junctions(self) -> list[JunctionFact]:
+        return list(self.junction_facts)
+
+    def structures(self) -> list[StructureFact]:
+        return list(self.structure_facts)
 
     def definition(self, sha256: str) -> Item | Assembly:
         if sha256 not in self.items:

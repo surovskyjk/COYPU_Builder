@@ -1,0 +1,235 @@
+"""The quantity methods (T-211 B, ADR 0027 §1 and §4): `quantities.compute`, a job, and `quantities.get`.
+
+`quantities.compute` takes its facts on the event loop (`quantity_view.snapshot`, with the terrain's bare
+ground
+for the structures), then runs the engine in a worker thread under the request's job: progress per measure
+family, and a cancel stops it at the next checkpoint, with nothing cached. Its result is held in the project
+by
+(variant, history position, WBS template hash), so an undo finds the result of the position it reaches again
+(ADR 0013 §4). A finished run sends `quantities.updated`.
+
+`quantities.get` answers the grouping of the result at the current history position, or else the newest result
+of the variant, marked `stale`. Neither method changes the document.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import msgspec
+
+from coypu_design.message_keys import MESSAGES
+from coypu_design.quantities import engine
+from coypu_design.quantities.group import group
+from coypu_design.quantities.records import NotMeasured, Quantity, QuantityResult
+from coypu_design.quantities.split import split
+from coypu_kernel.messages import MessageError, keyed
+from coypu_protocol import messages_quantities as wire
+from coypu_protocol.messages import ErrorCode
+from coypu_server import handlers, quantity_view, wbs_views
+from coypu_server.errors import ProtocolError
+from coypu_server.session import ProjectState, Session, check_job, report_progress
+
+RESULTS_KEPT = 8
+"""The results a project holds: the newest of its variants and positions, the oldest dropped first."""
+HandlerResult = tuple[dict[str, Any], dict[str, Any]]
+
+
+def _variant(project: ProjectState, requested: str | None) -> str:
+    """The variant a request names: the active one, which the facts are taken from. Another variant is
+    refused:
+    activate it first."""
+    active = project.active_variant_id()
+    if requested is not None and requested != active:
+        exc = keyed(MESSAGES, "quantities.variant_not_active", variant=requested)
+        raise ProtocolError(ErrorCode.BAD_PARAMS, exc.message, key=exc.key, args=dict(exc.message_args))
+    return active
+
+
+def _cache_key(project: ProjectState, variant: str | None = None) -> tuple[str, int, str | None]:
+    """What a result is held by (ADR 0027 §1): the variant, the history position and the WBS template. The
+    variant is the active one unless another is named."""
+    name = project.active_variant_id() if variant is None else variant
+    return (name, project.history_cursor, wbs_views._active_hash(project))
+
+
+def _hold(project: ProjectState, key: tuple[str, int, str | None], result: QuantityResult) -> None:
+    results = project.quantity_results
+    results.pop(key, None)
+    results[key] = result
+    while len(results) > RESULTS_KEPT:
+        results.pop(next(iter(results)))
+
+
+def _compute_reply(result: QuantityResult, *, cached: bool) -> dict[str, Any]:
+    reply = wire.QuantitiesComputeResult(
+        variant_id=result.variant_id,
+        history_position=result.history_position,
+        record_count=len(result.records),
+        not_measured_count=len(result.not_measured),
+        cached=cached,
+        section_hashes=result.section_hashes,
+    )
+    return msgspec.to_builtins(reply)
+
+
+def _run(view: quantity_view.DocumentView, variant: str) -> QuantityResult:
+    """The engine's run, in a worker thread: its progress and its checkpoints go to the request's job."""
+    return engine.compute(view, variant, progress=report_progress, checkpoint=check_job)
+
+
+async def handle_quantities_compute(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """The quantity records of the active variant as a job: a result held for this variant, history position
+    and
+    WBS template answers at once; else the engine runs in a worker thread on facts taken now."""
+    project = handlers._require_project(session)
+    req = handlers._convert(params, wire.QuantitiesComputeParams)
+    variant = _variant(project, req.variant)
+    held = project.quantity_results.get(_cache_key(project))
+    if held is not None:
+        return _compute_reply(held, cached=True), {}
+    heights = await handlers._structure_heights(session, project)
+    key = _cache_key(project)
+    held = project.quantity_results.get(key)  # a command may have run while the terrain was built
+    if held is not None:
+        return _compute_reply(held, cached=True), {}
+    view = quantity_view.snapshot(project, heights)
+    result = await handlers._offload(session, _run, view, variant)
+    check_job()
+    if session.project is project:
+        _hold(project, key, result)
+        session.pending_quantities = wire.QuantitiesUpdatedEvent(
+            variant_id=result.variant_id, history_position=result.history_position
+        )
+    return _compute_reply(result, cached=False), {}
+
+
+def _key(text: str) -> Any:
+    """A grouping key as the engine takes it: `wbs`, `("wbs", depth)` for `wbs:<depth>`, or the name. A text
+    the engine does not know is passed on as it is, and the engine refuses it by name."""
+    if text.startswith("wbs:") and text[4:].lstrip("-").isdigit():
+        return ("wbs", int(text[4:]))
+    return text
+
+
+def _key_texts(keys: tuple[Any, ...]) -> tuple[str, ...]:
+    """The keys as the request names them: `wbs` or `wbs:<depth>`, and the others by name."""
+    return tuple(key if isinstance(key, str) else f"{key[0]}:{key[1]}" for key in keys)
+
+
+def _filters(items: tuple[wire.QuantityFilterDTO, ...]) -> dict[Any, object]:
+    found: dict[Any, object] = {}
+    for item in items:
+        key = _key(item.key)
+        if item.station_range is not None:
+            found[key] = tuple(item.station_range)
+        else:
+            found[key] = list(item.values)
+    return found
+
+
+def _split(records: tuple[Quantity, ...], breakpoints: Any) -> tuple[Quantity, ...]:
+    if breakpoints is None:
+        return records
+    return split(records, breakpoints.track, list(breakpoints.stations))
+
+
+def _record_dto(record: Quantity) -> wire.QuantityRecordDTO:
+    return wire.QuantityRecordDTO(
+        entity_id=record.entity_id,
+        lineage=record.lineage,
+        code=record.code,
+        dimension=record.dimension,
+        value=record.value,
+        track_id=record.track_id,
+        s_from=record.s_from,
+        s_to=record.s_to,
+        status=record.status,
+        stage_id=record.stage_id,
+        wbs_code=record.wbs_code,
+        mode=record.mode,
+        source=record.source,
+    )
+
+
+def _sum_dto(item: Any) -> wire.QuantityGroupSumDTO:
+    return wire.QuantityGroupSumDTO(
+        code=item.code, dimension=item.dimension, value=float(item.value), count=int(item.count)
+    )
+
+
+def _not_measured_dto(item: NotMeasured) -> wire.QuantityNotMeasuredDTO:
+    return wire.QuantityNotMeasuredDTO(
+        key=item.key, entity_id=item.entity_id, kind=item.kind, reason=item.reason
+    )
+
+
+def _newest(project: ProjectState, variant: str) -> tuple[QuantityResult | None, bool]:
+    """The result of the variant at the current position when held (not stale), else the newest the variant
+    holds (stale). A result of an earlier position is answered, marked stale."""
+    current = project.quantity_results.get(_cache_key(project, variant))
+    if current is not None:
+        return current, False
+    for key in reversed(list(project.quantity_results)):
+        if key[0] == variant:
+            return project.quantity_results[key], True
+    return None, True
+
+
+def _read_variant(project: ProjectState, requested: str | None) -> str:
+    """The variant a read names: the active one when null, else any variant of the project (NOT_FOUND
+    otherwise). A variant that is not active may be read: it answers the result it held."""
+    if requested is None:
+        return project.active_variant_id()
+    handlers._variant_of(project, requested)
+    return requested
+
+
+def handle_quantities_get(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """The grouping of the newest quantity result of the named variant (see the module). A variant holding no
+    result is refused with its key when it is not the active one; the active one is answered empty."""
+    project = handlers._require_project(session)
+    req = handlers._convert(params, wire.QuantitiesGetParams)
+    variant = _read_variant(project, req.variant)
+    keys = tuple(_key(text) for text in req.group_by)
+    result, stale = _newest(project, variant)
+    if result is None and variant != project.active_variant_id():
+        exc = keyed(MESSAGES, "quantities.no_result", variant=variant)
+        raise ProtocolError(ErrorCode.BAD_PARAMS, exc.message, key=exc.key, args=dict(exc.message_args))
+    if result is None:
+        empty = wire.QuantitiesGetResult(
+            variant_id=variant,
+            history_position=None,
+            stale=True,
+            keys=_key_texts(keys),
+            groups=(),
+            total=(),
+            count=0,
+        )
+        return msgspec.to_builtins(empty), {}
+    try:
+        records = _split(result.records, req.breakpoints)
+        grouping = group(records, keys, _filters(req.filters), variant_id=variant)
+    except MessageError as exc:
+        raise ProtocolError(
+            ErrorCode.BAD_PARAMS, exc.message, key=exc.key, args=dict(exc.message_args)
+        ) from exc
+    reply = wire.QuantitiesGetResult(
+        variant_id=result.variant_id,
+        history_position=result.history_position,
+        stale=stale,
+        keys=_key_texts(keys),
+        groups=tuple(
+            wire.QuantityGroupDTO(
+                labels=group_.labels,
+                sums=tuple(_sum_dto(item) for item in group_.sums),
+                count=group_.count,
+            )
+            for group_ in grouping.groups
+        ),
+        total=tuple(_sum_dto(item) for item in grouping.total),
+        count=grouping.count,
+        not_measured=tuple(_not_measured_dto(item) for item in result.not_measured),
+        records=tuple(_record_dto(record) for record in records) if req.include_records else (),
+    )
+    return msgspec.to_builtins(reply), {}

@@ -1,0 +1,164 @@
+"""The quantity engine's wire messages (T-211 B, ADR 0027 §1 and §4): `quantities.compute`, a job that
+computes a
+variant's records, and `quantities.get`, which answers the grouping of the newest result, and the
+`quantities.updated` event. `QUANTITY_METHODS` joins the method table through `messages.FEATURE_METHODS`, and
+`QUANTITY_EVENTS` through the event table. This module imports `spec.py` only.
+
+The keys of `group_by` and `filters` are the engine's keys (`wbs`, `track`, `range`, `variant`, `status`,
+`stage`, `mode`, `code`). The WBS key takes its depth as `wbs:<n>`. A breakpoint splits the records of one
+track before they are grouped (ADR 0027 §4).
+"""
+
+from __future__ import annotations
+
+import msgspec
+
+from coypu_protocol.spec import ErrorCode, EventSpec, MethodSpec, Stability
+
+_READ_ERRORS = (
+    ErrorCode.NO_SESSION,
+    ErrorCode.NO_PROJECT,
+    ErrorCode.BAD_PARAMS,
+    ErrorCode.NOT_FOUND,
+    ErrorCode.INTERNAL,
+)
+
+
+class QuantitiesComputeParams(msgspec.Struct, frozen=True):
+    variant: str | None = None  # the variant to compute; null is the active one, which it must be (T-167)
+    job_id: str | None = None  # names the request for `job.cancel` and `job.progress` (T-163)
+
+
+class QuantitiesComputeResult(msgspec.Struct, frozen=True):
+    variant_id: str
+    history_position: int  # the position the records were computed at; an undo finds them again
+    record_count: int
+    not_measured_count: int  # the entries of `not_measured`: the entities and parts not measured
+    cached: bool  # true when a result of this variant and position was already held
+    section_hashes: tuple[str, ...]  # the SHA-256 of each section a corridor read, sorted
+
+
+class QuantityFilterDTO(msgspec.Struct, frozen=True):
+    # a grouping key: `wbs`, `wbs:<n>`, `track`, `range`, `variant`, `status`, `stage`, `mode`, `code`
+    key: str
+    values: tuple[str, ...] = ()  # the values the key takes (a code may end with `*`)
+    station_range: tuple[float, float] | None = None  # for `range`: the records lying within [from, to]
+
+
+class QuantityBreakpointsDTO(msgspec.Struct, frozen=True):
+    track: str  # the design id of the track the stations lie on
+    stations: tuple[float, ...]  # absolute stations, in metres
+
+
+class QuantitiesGetParams(msgspec.Struct, frozen=True):
+    variant: str | None = None  # null is the active variant, as `quantities.compute`
+    group_by: tuple[str, ...] = ()  # the keys in order; empty gives the total alone
+    filters: tuple[QuantityFilterDTO, ...] = ()
+    breakpoints: QuantityBreakpointsDTO | None = None  # applied before grouping (ADR 0027 §4)
+    include_records: bool = False  # True adds the records (after the split, when there is one)
+
+
+class QuantityGroupSumDTO(msgspec.Struct, frozen=True):
+    code: str
+    dimension: str  # length, area, volume, mass or count
+    value: float  # SI units
+    count: int  # how many records were summed
+
+
+class QuantityGroupDTO(msgspec.Struct, frozen=True):
+    labels: tuple[str, ...]  # one per key, `unassigned` or `no station` where a value is missing
+    sums: tuple[QuantityGroupSumDTO, ...]
+    count: int
+
+
+class QuantityRecordDTO(msgspec.Struct, frozen=True):
+    entity_id: str
+    lineage: str
+    code: str
+    dimension: str
+    value: float
+    track_id: str | None
+    s_from: float | None
+    s_to: float | None
+    status: str | None
+    stage_id: str | None
+    wbs_code: str | None
+    mode: str | None
+    source: str
+
+
+class QuantityNotMeasuredDTO(msgspec.Struct, frozen=True):
+    key: str  # the entity's id, or the part's key (a pier: `<structure id>/pier/<index>`)
+    entity_id: str
+    kind: str  # the entity's kind
+    reason: str  # `no_measure` (the kind declares no measure) or `no_ground` (a pier with no ground under it)
+
+
+class QuantitiesGetResult(msgspec.Struct, frozen=True):
+    variant_id: str
+    history_position: int | None  # the position of the result answered; null when no run has finished
+    stale: bool  # true unless the result is of the current history position (a run must finish to clear it)
+    keys: tuple[str, ...]
+    groups: tuple[QuantityGroupDTO, ...]
+    total: tuple[QuantityGroupSumDTO, ...]
+    count: int
+    not_measured: tuple[QuantityNotMeasuredDTO, ...] = ()
+    records: tuple[QuantityRecordDTO, ...] = ()
+
+
+class QuantitiesUpdatedEvent(msgspec.Struct, frozen=True):
+    """Sent to every connection of the session when a `quantities.compute` run finishes."""
+
+    variant_id: str
+    history_position: int
+
+
+QUANTITY_METHODS: tuple[MethodSpec, ...] = (
+    MethodSpec(
+        name="quantities.compute",
+        summary=(
+            "Compute the quantity records of the active variant (ADR 0027 §1): the track lengths, the "
+            "corridor earthworks, layers and surfaces, the sections' quantities, the junctions and "
+            "structures, and the items with their counts and quantities. The computation runs as a job, "
+            "with progress per measure family. Its result is cached by the variant, the history position "
+            "and the WBS template, so a run for a cached key answers from the cache. Derived data: it "
+            "leaves the project clean."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=QuantitiesComputeParams,
+        result=QuantitiesComputeResult,
+        errors=(*_READ_ERRORS, ErrorCode.BUSY),
+    ),
+    MethodSpec(
+        name="quantities.get",
+        summary=(
+            "The grouping of the newest quantity result of `variant` (null: the active variant), by the "
+            "keys in `group_by`, filtered by `filters`, with a `breakpoints` split applied first. `stale` is "
+            "true unless the result is of the current history position; a result of an earlier position "
+            "(after an undo, or after an edit) is answered with `stale` set. A variant that is not the "
+            "active one answers the result it held when it was computed; a variant that holds no result is "
+            "refused with the key "
+            "`quantities.no_result`. The active variant with no result is answered empty. Records are sent "
+            "only with `include_records`. `not_measured` lists the entities whose kind declares no measure, "
+            "and the piers with no ground under them, each with its key and reason."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=QuantitiesGetParams,
+        result=QuantitiesGetResult,
+        errors=_READ_ERRORS,
+    ),
+)
+
+QUANTITY_EVENTS: tuple[EventSpec, ...] = (
+    EventSpec(
+        name="quantities.updated",
+        summary=(
+            "Sent to every connection of the session when a `quantities.compute` run finishes: the variant "
+            "and the history position it computed. `quantities.get` then answers it without `stale`."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        payload=QuantitiesUpdatedEvent,
+    ),
+)
