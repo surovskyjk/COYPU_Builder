@@ -1,24 +1,23 @@
 """The quantity job and its read (T-211 Part B, contract 7, acceptance criteria 7 and 9): progress per measure
 family, a cancel within half a second that gives `E_CANCELLED` and caches nothing, a design edit that makes
-the
-result stale until a new run, an undo that finds the cached result again, and the server's records equal to
-the
-engine's on the same document.
+the result stale until a new run, an undo that finds the cached result again, and the server's records equal
+to the engine's on the same document.
 
 The cancel test drives a real server, so `job.progress` and `job.cancel` travel as a client sees them; the
-others
-drive the dispatcher in process.
+others drive the dispatcher in process.
 """
 
 from __future__ import annotations
 
 import asyncio
+import threading
 import time
 from typing import Any
 
 import pytest
 from websockets.asyncio.client import connect
 
+from coypu_design.quantities import engine
 from coypu_design.quantities.engine import FAMILIES, compute
 from coypu_protocol import PROTOCOL_VERSION
 from coypu_protocol.codec import decode_frame, encode_frame
@@ -27,9 +26,11 @@ from coypu_server.app import serve
 from fixtures.synthetic.project_wire import KRALUPY_COYPU
 from quantity_support import ServerView
 from test_document_edits import Wire
+from timing_budget import timing_scale
 
 HELLO = {"client": "pytest", "client_version": "0"}
 CANCEL_WITHIN_S = 0.5
+GATE_HANG_S = 30.0  # a hang guard, unscaled
 SECTION_NAME = "heavy_rail_ballasted_single"
 
 
@@ -116,7 +117,32 @@ async def test_the_run_reports_progress_per_measure_family_in_order_and_announce
         assert announced[0]["history_position"] == result["history_position"]
 
 
-async def test_a_cancel_within_half_a_second_gives_cancelled_and_caches_nothing(server_url):
+def _held_at_the_second_checkpoint(monkeypatch: pytest.MonkeyPatch) -> threading.Event:
+    """Holds the engine's run at its second checkpoint, after the first family's progress, until the returned
+    gate is set. A fast machine finishes the whole run in less time than a cancel takes to arrive, so without
+    the gate the cancel could find no job (CI run 49741792082)."""
+    gate = threading.Event()
+    original = engine.compute
+
+    def held(*args: Any, checkpoint: Any = None, **kwargs: Any) -> Any:
+        calls = 0
+
+        def gated() -> None:
+            nonlocal calls
+            calls += 1
+            if calls == 2 and not gate.wait(GATE_HANG_S):
+                raise TimeoutError("the test never opened the gate")
+            if checkpoint is not None:
+                checkpoint()
+
+        return original(*args, checkpoint=gated, **kwargs)
+
+    monkeypatch.setattr(engine, "compute", held)
+    return gate
+
+
+async def test_a_cancel_within_half_a_second_gives_cancelled_and_caches_nothing(server_url, monkeypatch):
+    gate = _held_at_the_second_checkpoint(monkeypatch)
     async with connect(server_url) as ws:
         await _kralupy_with_corridor(ws)
         await _send(ws, "run", "quantities.compute", {"job_id": "q-2"})
@@ -124,7 +150,6 @@ async def test_a_cancel_within_half_a_second_gives_cancelled_and_caches_nothing(
             envelope = await _frame(ws)
             if envelope.type == "evt" and envelope.method == "job.progress":
                 break
-        await asyncio.sleep(0.05)
         start = time.perf_counter()
         await _send(ws, "cancel", "job.cancel", {"job_id": "q-2"})
         replies: dict[str, Envelope] = {}
@@ -132,6 +157,7 @@ async def test_a_cancel_within_half_a_second_gives_cancelled_and_caches_nothing(
             envelope = await _frame(ws)
             if envelope.id in ("cancel", "run"):
                 replies[envelope.id] = envelope
+                gate.set()  # the job is cancelled while it is held; its next checkpoint stops it
         latency = time.perf_counter() - start
         got = await _ok(ws, "get", "quantities.get", {"group_by": []})
     print(f"\nquantity run cancel latency: {latency * 1000:.0f} ms")
@@ -139,6 +165,34 @@ async def test_a_cancel_within_half_a_second_gives_cancelled_and_caches_nothing(
     assert (replies["run"].type, replies["run"].error.code) == ("err", ErrorCode.CANCELLED)
     assert latency < CANCEL_WITHIN_S
     assert got["stale"] is True and got["history_position"] is None and got["count"] == 0
+
+
+async def test_a_running_job_reaches_a_checkpoint_at_least_every_half_second(server_url, monkeypatch):
+    """The latency of a cancel is the longest stretch the run spends between two checkpoints, or from the last
+    one to its end, so that stretch is what the half-second bound is held against."""
+    stamps: list[float] = []
+    original = engine.compute
+
+    def timed(*args: Any, checkpoint: Any = None, **kwargs: Any) -> Any:
+        def stamped() -> None:
+            stamps.append(time.perf_counter())
+            if checkpoint is not None:
+                checkpoint()
+
+        stamps.append(time.perf_counter())
+        try:
+            return original(*args, checkpoint=stamped, **kwargs)
+        finally:
+            stamps.append(time.perf_counter())
+
+    monkeypatch.setattr(engine, "compute", timed)
+    async with connect(server_url) as ws:
+        await _kralupy_with_corridor(ws)
+        result = await _ok(ws, "run", "quantities.compute", {"job_id": "q-3"})
+    assert result["record_count"] > 0
+    longest = max(b - a for a, b in zip(stamps, stamps[1:], strict=False))
+    print(f"\nquantity run: {len(stamps) - 2} checkpoints, longest stretch {longest * 1000:.0f} ms")
+    assert longest <= CANCEL_WITHIN_S * timing_scale()
 
 
 def _run_in_process(wire: Wire, job_id: str) -> Any:
