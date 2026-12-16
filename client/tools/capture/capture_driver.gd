@@ -710,18 +710,19 @@ func _check_tint(shot: Dictionary, field: ContextField, viewport: SubViewport) -
 
 
 ## A dedicated check camera for `pose`, placed in the viewport's world with the shot camera's lens. Its transform comes from the
-## frame table alone ([method tint_pose_points]), so it does not follow the train and is not damped.
+## frame table alone ([method tint_pose_points]), so it does not follow the train and is not damped. The points are base-relative, and
+## the camera is drawn under the render origin like every other node (T-233, F172).
 func _check_camera(pose: Dictionary, table: AlignmentTable, viewport: SubViewport) -> Camera3D:
 	var camera := Camera3D.new()
 	camera.fov = _main.context_field().pick_camera().fov
 	viewport.add_child(camera)
 	var points := tint_pose_points(table, pose)
-	camera.global_position = points[0]
-	camera.look_at(points[1], Vector3.UP)
+	camera.global_position = Origin.local(points[0].x, points[0].y, points[0].z)
+	camera.look_at(Origin.local(points[1].x, points[1].y, points[1].z), Vector3.UP)
 	return camera
 
 
-## The eye and the aim point of a check pose, in the project's world coordinates: the eye at the pose's station, `lateral_m` to the
+## The eye and the aim point of a check pose, base-relative in Godot axes (not yet under the render origin): the eye at the pose's station, `lateral_m` to the
 ## left of travel and `height_m` above the track; the aim at the target station, `target_lateral_m` and `target_height_m`. The
 ## track's own frame (position and rotation, from the frame table) gives the left and up directions.
 static func tint_pose_points(table: AlignmentTable, pose: Dictionary) -> Array[Vector3]:
