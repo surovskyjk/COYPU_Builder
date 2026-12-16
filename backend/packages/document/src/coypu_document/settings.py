@@ -27,9 +27,14 @@ SUN_UTC: Final = "sun.utc"
 solstice of 2026 at 14:00 local standard time, computed from the project's longitude
 (`kernel.sun.default_utc`)."""
 
+ACTIVE_PRICELIST: Final = "pricelist.active"
+"""The active price list: the SHA-256 of its `definition` row (ADR 0027 §5, T-212). Unset, no list is active,
+and an estimate is refused."""
+
 SETTINGS: Final[Mapping[str, str]] = {
     ACTIVE_WBS: "sha256",
     SUN_UTC: "utc",
+    ACTIVE_PRICELIST: "sha256",
 }
 """Each settable key and the kind of its value. `sha256` is 64 lower-case hexadecimal digits, or null."""
 

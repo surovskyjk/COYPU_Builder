@@ -36,6 +36,7 @@ import numpy as np
 
 from coypu_design.alignment.alignment_design import AlignmentDesign
 from coypu_design.alignment.parallel import DerivedTrack
+from coypu_design.cost.schema import KIND as PRICELIST_KIND
 from coypu_design.wbs.schema import KIND as WBS_KIND
 from coypu_document import cache as provider_cache
 from coypu_document import (
@@ -253,15 +254,15 @@ DOCUMENT_DEFINITION_KINDS = (
     | placement_rows.DEFINITION_KINDS
     | structure_rows.DEFINITION_KINDS
     | sheet_rows.DEFINITION_KINDS
-    | {WBS_KIND}
+    | {WBS_KIND, PRICELIST_KIND}
 )
 """The kinds of `definition` row the document holds and the commands record (ADR 0014 §4): the sections the
 designs use (T-179), the junction families the junctions name (T-187), the items and assemblies the placed
 objects name (T-191), the layout rules the rule generators name (T-197), the imported models (T-192), the
-structure families (T-195), the WBS templates the project applied (T-210) and the drawing definitions the
-sheets name (T-215 B: `sheet`, `drawing_style`, `drawing_set`). A rule pack's row (T-189) is
-written outside the commands, once by its content, and read from the working copy; the document leaves it in
-the table untouched."""
+structure families (T-195), the WBS templates the project applied (T-210), the drawing definitions the sheets
+name (T-215 B: `sheet`, `drawing_style`, `drawing_set`) and the price lists the project embeds (T-212). A rule
+pack's row (T-189) is written outside the commands, once by its content, and read from the working copy; the
+document leaves it in the table untouched."""
 MAX_DEFINITIONS = 1024
 MAX_DEFINITION_BYTES = 1024 * 1024  # the definition loader's own cap (`coypu_params.loader.MAX_BYTES`)
 

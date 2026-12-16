@@ -102,7 +102,7 @@ class WbsEffectiveResult(msgspec.Struct, frozen=True):
 
 
 class ProjectSetSettingParams(msgspec.Struct, frozen=True):
-    key: str  # one of the settable keys: `wbs.active` (ADR 0027 §6)
+    key: str  # one of the settable keys: `wbs.active` (ADR 0027 §6) or `pricelist.active` (§5)
     value: Any  # the value; null removes the setting, so it takes its default
 
 

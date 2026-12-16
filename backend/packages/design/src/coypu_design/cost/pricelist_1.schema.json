@@ -1,0 +1,263 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "coypu/pricelist/1: a price list",
+  "type": "object",
+  "required": [
+    "schema",
+    "name",
+    "currency",
+    "items"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "coypu/pricelist/1"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 400
+    },
+    "currency": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 16
+    },
+    "decimals": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4
+    },
+    "items": {
+      "type": "array",
+      "maxItems": 4096,
+      "items": {
+        "$ref": "#/$defs/item"
+      }
+    },
+    "adjustments": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "$ref": "#/$defs/adjustment"
+      }
+    },
+    "status_rules": {
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "existing",
+          "new",
+          "modified",
+          "to_be_removed"
+        ]
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "enum": [
+              "price",
+              "skip"
+            ]
+          },
+          {
+            "type": "object",
+            "required": [
+              "item"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "item": {
+                "$ref": "#/$defs/code"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "code": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "decimal": {
+      "type": [
+        "string",
+        "number"
+      ]
+    },
+    "item": {
+      "type": "object",
+      "required": [
+        "code",
+        "name",
+        "unit",
+        "unit_price",
+        "match"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/code"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "unit": {
+          "enum": [
+            "m",
+            "m2",
+            "m3",
+            "t",
+            "pcs"
+          ]
+        },
+        "unit_price": {
+          "$ref": "#/$defs/decimal"
+        },
+        "match": {
+          "$ref": "#/$defs/match"
+        }
+      }
+    },
+    "adjustment": {
+      "type": "object",
+      "required": [
+        "code",
+        "name",
+        "percent",
+        "applies_to"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/code"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "percent": {
+          "$ref": "#/$defs/decimal"
+        },
+        "applies_to": {
+          "enum": [
+            "subtotal",
+            "running"
+          ]
+        }
+      }
+    },
+    "match": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              }
+            }
+          ]
+        },
+        "item": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "ifc_class": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "mode": {
+          "oneOf": [
+            {
+              "enum": [
+                "heavy_rail",
+                "light_rail_tram",
+                "trolleybus",
+                "road_service"
+              ]
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 4,
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "heavy_rail",
+                  "light_rail_tram",
+                  "trolleybus",
+                  "road_service"
+                ]
+              }
+            }
+          ]
+        },
+        "status": {
+          "oneOf": [
+            {
+              "enum": [
+                "existing",
+                "new",
+                "modified",
+                "to_be_removed"
+              ]
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 4,
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "existing",
+                  "new",
+                  "modified",
+                  "to_be_removed"
+                ]
+              }
+            }
+          ]
+        },
+        "structure_kind": {
+          "enum": [
+            "bridge",
+            "tunnel",
+            "culvert",
+            "wall"
+          ]
+        },
+        "quantity": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        }
+      }
+    }
+  }
+}

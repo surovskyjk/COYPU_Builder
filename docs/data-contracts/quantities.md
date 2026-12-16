@@ -131,16 +131,49 @@ refused. `quantities.get` reads any variant of the project: a variant that is no
 held, and a non-active variant that holds none is refused with `quantities.no_result`. The active variant with no
 held result is answered empty (`history_position` null, `stale` true).
 
+## Comparison (T-212 Part B)
+
+`compare(a, b, keys=(), filters=None, *, pricelist=None) -> Comparison` (`coypu_design/quantities/compare.py`,
+ADR 0027 §7) sets two quantity results side by side.
+
+- Each side's selected records are grouped by `keys`, with the keys and filters of the grouping above.
+- Before grouping, each record of `a` along a track whose lineage `b` holds takes `b`'s id for that track. The two
+  sides then share the track's groups, labelled with `b`'s id, and a `track` filter names `b`'s id.
+- Within a group the records pair by `(lineage, code)`, never by entity id, so an object copied into a variant
+  compares with its original (ADR 0014). A pair's records are summed with `math.fsum` on each side. Rows are
+  sorted by code, then lineage.
+- A group's sums per `(code, dimension)` and the total are `math.fsum` over each side's records, as a grouping's
+  are, and the difference is `b − a`. So the total's difference is the difference of the two variants' totals.
+- A pair or a group found on one side only shows zero for the other side: nothing is dropped.
+- With a price list, each side is priced by `estimate` (`pricelist.md`) over the same records and groups. The
+  lines pair by group and item code; a line on one side only shows zero quantity and amount for the other, and
+  an amount's difference is exactly `b`'s amount less `a`'s.
+
+`quantities.compare {variant_a, variant_b, group_by, filters, with_amounts?}` is a read. It compares the newest
+result each variant holds, as `quantities.get` reads it, and computes neither.
+
+- A variant that holds no result is refused with `E_NOT_FOUND` and `quantities.compare_missing {variant}`; an
+  unknown variant with `E_NOT_FOUND`.
+- `stale` is true when either side's result is not of the current history position.
+- With `with_amounts` the active price list prices both sides: the reply adds `amounts` (labels, item code, name,
+  unit, each side's quantity and amount, and the difference, as decimal texts), the list's hash and currency, and
+  each side's estimate total with their difference. With no active list it is refused with
+  `pricelist.none_active`.
+- Grouping by `variant` gives each side its own group, so nothing pairs across them.
+
 ## Errors
 
 Every sentence is keyed in `coypu_design/message_keys.py` (ADR 0019):
 
 - `quantities.unknown_measure`, `quantities.unknown_key`, `quantities.key_depth`, `quantities.dimension`,
-  `quantities.breakpoint`, `quantities.variant_not_active`, `quantities.no_result`;
+  `quantities.breakpoint`, `quantities.variant_not_active`, `quantities.no_result`,
+  `quantities.compare_missing`;
 - `section.area_points`, `section.quantity_unit`, `section.quantity_value`.
 
 ## Budgets
 
 Measured on the Kralupy model at scenario-1 size (two tracks, sections, a catenary array, both corridors swept),
-`tests/test_quantities_budget.py`: `quantities.compute` at most 3 s, `quantities.get` with two grouping keys at
-most 100 ms. The surface areas are vectorised (F163); their per-quad reference is in `tests/test_section_areas.py`.
+`tests/test_quantities_budget.py`: `quantities.compute` at most 3 s, `quantities.get` with two grouping keys at most
+100 ms. `quantities.compare` with two grouping keys at most 1 s; `tests/test_quantities_compare.py` holds it to
+100 ms, so the read runs on the event loop (ADR 0003's addendum). The surface areas are vectorised (F163); their
+per-quad reference is in `tests/test_section_areas.py`.

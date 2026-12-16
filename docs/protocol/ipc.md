@@ -2923,6 +2923,43 @@ The grouping of the newest quantity result of `variant` (null: the active varian
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`
 
+### `quantities.compare`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+Two variants' quantities side by side (ADR 0027 §7): each side's newest held result, grouped by `group_by` and filtered by `filters`, its records paired by `(lineage, code)` within a group, so that an object copied into a variant compares with its original. Per group, the sum of each code in `a` and in `b` and the difference `b − a`, and the pairs; a pair or a group on one side only shows zero for the other. With `with_amounts`, the lines of each side's estimate with the active price list and their exact differences. A variant that holds no result is refused with `E_NOT_FOUND` and the key `quantities.compare_missing`; a stale result sets `stale`.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `variant_a` | `str` | required |
+| `variant_b` | `str` | required |
+| `group_by` | `tuple[str, ...]` | `()` |
+| `filters` | `tuple[QuantityFilterDTO, ...]` | `()` |
+| `with_amounts` | `bool` | `False` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `variant_a` | `str` | required |
+| `variant_b` | `str` | required |
+| `history_position_a` | `int` | required |
+| `history_position_b` | `int` | required |
+| `stale` | `bool` | required |
+| `keys` | `tuple[str, ...]` | required |
+| `groups` | `tuple[QuantityCompareGroupDTO, ...]` | required |
+| `total` | `tuple[QuantityCompareSumDTO, ...]` | required |
+| `amounts` | `tuple[QuantityCompareAmountDTO, ...]` | `()` |
+| `pricelist_hash` | `str | None` | `None` |
+| `currency` | `str | None` | `None` |
+| `amount_total_a` | `str | None` | `None` |
+| `amount_total_b` | `str | None` | `None` |
+| `amount_total_difference` | `str | None` | `None` |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`
+
 ### `gltf.export`
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: `file_write`
@@ -2987,6 +3024,109 @@ The sun over the project's base point at a UTC time: its azimuth and elevation, 
 | `below_horizon` | `bool` | required |
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_CRS_REQUIRED`
+
+### `pricelist.list`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The price lists (ADR 0027 §5): the lists the project embeds, each with its hash, name, currency and counts, the hash of the active one, and the built-in examples. The examples are synthetic, with made-up round prices, not taken from any published price list: your own list governs.
+
+**Params**
+
+None.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `lists` | `tuple[PriceListDTO, ...]` | required |
+| `active` | `str | None` | required |
+| `builtin` | `tuple[PriceListDTO, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_INTERNAL`
+
+### `pricelist.import`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Import a `coypu/pricelist/1` list, from an absolute `path` or as `text`, as one undoable command: it is validated and embedded in the project by its hash. A list that does not load is refused with its key and its line (args `line` and `column`). Importing does not make it active.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `path` | `str | None` | `None` |
+| `text` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `hash` | `str` | required |
+| `name` | `str` | required |
+| `currency` | `str` | required |
+| `items` | `int` | required |
+| `added` | `bool` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `pricelist.set_active`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Make a list the project's active one, the `pricelist.active` setting, as one undoable command. A built-in example is embedded in the project as it becomes active. A null `hash` leaves no list active.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `hash` | `str | None` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `hash` | `str | None` | required |
+| `name` | `str | None` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `estimate.get`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The estimate of `variant` (null: the active variant): its newest quantity result, as `quantities.get` answers it, priced with the active list and grouped by `group_by` (ADR 0027 §5). `stale` passes through from the quantity result. Every amount is a decimal text; a total is the exact sum of the lines it shows. A variant that holds no quantity result is refused with `E_NOT_FOUND` and the key `estimate.no_quantities`, and a project with no active list with `pricelist.none_active`; nothing is computed.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `variant` | `str | None` | `None` |
+| `group_by` | `tuple[str, ...]` | `()` |
+| `filters` | `tuple[QuantityFilterDTO, ...]` | `()` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `variant_id` | `str` | required |
+| `history_position` | `int` | required |
+| `stale` | `bool` | required |
+| `pricelist_hash` | `str` | required |
+| `pricelist_name` | `str` | required |
+| `currency` | `str` | required |
+| `decimals` | `int` | required |
+| `keys` | `tuple[str, ...]` | required |
+| `lines` | `tuple[EstimateLineDTO, ...]` | required |
+| `subtotals` | `tuple[EstimateSubtotalDTO, ...]` | required |
+| `priced_total` | `str` | required |
+| `adjustments` | `tuple[EstimateAdjustmentDTO, ...]` | required |
+| `total` | `str` | required |
+| `unpriced` | `tuple[EstimateUnpricedDTO, ...]` | required |
+| `unpriced_counts` | `tuple[StatusCountDTO, ...]` | required |
+| `skipped` | `tuple[StatusCountDTO, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`
 
 ### `entity.set_status`
 

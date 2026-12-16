@@ -1,15 +1,14 @@
 """The quantity methods (T-211 B, ADR 0027 §1 and §4): `quantities.compute`, a job, and `quantities.get`.
 
 `quantities.compute` takes its facts on the event loop (`quantity_view.snapshot`, with the terrain's bare
-ground
-for the structures), then runs the engine in a worker thread under the request's job: progress per measure
-family, and a cancel stops it at the next checkpoint, with nothing cached. Its result is held in the project
-by
-(variant, history position, WBS template hash), so an undo finds the result of the position it reaches again
-(ADR 0013 §4). A finished run sends `quantities.updated`.
+ground for the structures), then runs the engine in a worker thread under the request's job: progress per
+measure family, and a cancel stops it at the next checkpoint, with nothing cached. Its result is held in the
+project by (variant, history position, WBS template hash), so an undo finds the result of the position it
+reaches again (ADR 0013 §4). A finished run sends `quantities.updated`.
 
 `quantities.get` answers the grouping of the result at the current history position, or else the newest result
-of the variant, marked `stale`. Neither method changes the document.
+of the variant, marked `stale`. `quantities.compare` (T-212 B) sets two variants' held results side by side,
+with the amounts of the active price list when asked. None of the methods changes the document.
 """
 
 from __future__ import annotations
@@ -20,14 +19,16 @@ import msgspec
 
 from coypu_design.message_keys import MESSAGES
 from coypu_design.quantities import engine
+from coypu_design.quantities.compare import AmountRow, CompareSum, compare
 from coypu_design.quantities.group import group
 from coypu_design.quantities.records import NotMeasured, Quantity, QuantityResult
 from coypu_design.quantities.split import split
 from coypu_kernel.messages import MessageError, keyed
 from coypu_protocol import messages_quantities as wire
 from coypu_protocol.messages import ErrorCode
-from coypu_server import handlers, quantity_view, wbs_views
+from coypu_server import cost_views, handlers, quantity_view, wbs_views
 from coypu_server.errors import ProtocolError
+from coypu_server.message_keys import refusal
 from coypu_server.session import ProjectState, Session, check_job, report_progress
 
 RESULTS_KEPT = 8
@@ -231,5 +232,90 @@ def handle_quantities_get(session: Session, params: dict[str, Any] | None) -> Ha
         count=grouping.count,
         not_measured=tuple(_not_measured_dto(item) for item in result.not_measured),
         records=tuple(_record_dto(record) for record in records) if req.include_records else (),
+    )
+    return msgspec.to_builtins(reply), {}
+
+
+def _held(project: ProjectState, variant: str) -> tuple[QuantityResult, bool]:
+    """The newest result a variant holds and whether it is stale; refused with `E_NOT_FOUND` and
+    `quantities.compare_missing` when it holds none, the active variant included."""
+    result, stale = _newest(project, variant)
+    if result is None:
+        raise refusal(ErrorCode.NOT_FOUND, keyed(MESSAGES, "quantities.compare_missing", variant=variant))
+    return result, stale
+
+
+def _compare_sum_dto(item: CompareSum) -> wire.QuantityCompareSumDTO:
+    return wire.QuantityCompareSumDTO(
+        code=item.code, dimension=item.dimension, a=item.a, b=item.b, difference=item.difference
+    )
+
+
+def _amount_dto(item: AmountRow) -> wire.QuantityCompareAmountDTO:
+    text = cost_views.decimal_text
+    return wire.QuantityCompareAmountDTO(
+        labels=item.labels,
+        code=item.code,
+        name=item.name,
+        unit=item.unit,
+        quantity_a=text(item.quantity_a),
+        quantity_b=text(item.quantity_b),
+        amount_a=text(item.amount_a),
+        amount_b=text(item.amount_b),
+        difference=text(item.difference),
+    )
+
+
+def handle_quantities_compare(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """Two variants' newest held results side by side (T-212 B, ADR 0027 §7): grouped, paired by lineage
+    and code, and, with `with_amounts`, priced with the active list. Neither result is computed here."""
+    project = handlers._require_project(session)
+    req = handlers._convert(params, wire.QuantitiesCompareParams)
+    handlers._variant_of(project, req.variant_a)
+    handlers._variant_of(project, req.variant_b)
+    result_a, stale_a = _held(project, req.variant_a)
+    result_b, stale_b = _held(project, req.variant_b)
+    pricelist = cost_views.active_pricelist(project) if req.with_amounts else None
+    keys = tuple(_key(text) for text in req.group_by)
+    try:
+        found = compare(result_a, result_b, keys, _filters(req.filters), pricelist=pricelist)
+    except MessageError as exc:
+        raise refusal(ErrorCode.BAD_PARAMS, exc) from exc
+    total_a = None if found.estimate_a is None else found.estimate_a.total
+    total_b = None if found.estimate_b is None else found.estimate_b.total
+    reply = wire.QuantitiesCompareResult(
+        variant_a=result_a.variant_id,
+        variant_b=result_b.variant_id,
+        history_position_a=result_a.history_position,
+        history_position_b=result_b.history_position,
+        stale=stale_a or stale_b,
+        keys=_key_texts(keys),
+        groups=tuple(
+            wire.QuantityCompareGroupDTO(
+                labels=group_.labels,
+                sums=tuple(_compare_sum_dto(item) for item in group_.sums),
+                rows=tuple(
+                    wire.QuantityCompareRowDTO(
+                        lineage=row.lineage,
+                        code=row.code,
+                        dimension=row.dimension,
+                        a=row.a,
+                        b=row.b,
+                        difference=row.difference,
+                    )
+                    for row in group_.rows
+                ),
+            )
+            for group_ in found.groups
+        ),
+        total=tuple(_compare_sum_dto(item) for item in found.total),
+        amounts=tuple(_amount_dto(item) for item in found.amounts),
+        pricelist_hash=None if pricelist is None else pricelist.hash,
+        currency=None if pricelist is None else pricelist.currency,
+        amount_total_a=None if total_a is None else cost_views.decimal_text(total_a),
+        amount_total_b=None if total_b is None else cost_views.decimal_text(total_b),
+        amount_total_difference=(
+            None if total_a is None or total_b is None else cost_views.decimal_text(total_b - total_a)
+        ),
     )
     return msgspec.to_builtins(reply), {}

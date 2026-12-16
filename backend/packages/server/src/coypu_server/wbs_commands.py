@@ -26,6 +26,7 @@ from typing import Any
 
 import msgspec
 
+from coypu_design.cost.schema import KIND as PRICELIST_KIND
 from coypu_design.message_keys import MESSAGES as DESIGN_MESSAGES
 from coypu_design.wbs.schema import CODE_PATTERN, KIND, MAX_NAME_CHARS
 from coypu_design.wbs.template import WbsDefinitionError, WbsTemplate, load_template
@@ -302,6 +303,10 @@ def _project_set_setting(
         held = project.definitions.get(req.value)
         if held is None or held.kind != KIND:
             raise _refuse(ErrorCode.NOT_FOUND, "wbs.template_unknown", hash=req.value)
+    if req.key == project_settings.ACTIVE_PRICELIST and text is not None:  # T-212: a list the project holds
+        held = project.definitions.get(req.value)
+        if held is None or held.kind != PRICELIST_KIND:
+            raise _refuse(ErrorCode.NOT_FOUND, "pricelist.unknown", hash=req.value)
     result = msgspec.to_builtins(ProjectSetSettingResult(key=req.key, value=req.value))
     if project.settings.get(req.key) == text or (text is None and req.key not in project.settings):
         return result, frozenset()

@@ -570,6 +570,9 @@ READ_SCOPE_ALLOWED = frozenset(
         "checks.issues",
         "quantities.compute",  # T-211 B: a derived result held in the project, the document is not changed
         "quantities.get",  # T-211 B: the grouping of that result, read only
+        "quantities.compare",  # T-212 B: two held results side by side, read only
+        "pricelist.list",  # T-212: the price lists are read, never changed
+        "estimate.get",  # T-212: a held result priced, read only
         "junction.families",  # T-187: the junction reads
         "junction.preview",
         "junction.list",

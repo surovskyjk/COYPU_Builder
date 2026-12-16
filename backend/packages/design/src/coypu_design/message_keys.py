@@ -85,4 +85,26 @@ MESSAGES: Final[dict[str, str]] = {
     "quantities.no_result": (
         "no quantities are held for the variant '{variant}'; activate it and compute its quantities first"
     ),
+    # the price list, the estimate and the variant comparison (T-212, ADR 0027 §5 and §7)
+    "pricelist.not_a_pricelist": "a price list declares schema {schema}, not coypu/pricelist/1",
+    "pricelist.currency": "the currency '{currency}' is not three upper-case letters, such as EUR",
+    "pricelist.price_not_string": (
+        "the unit price of '{code}' is a number: write it as a decimal text in quotes, such as \"125.40\""
+    ),
+    "pricelist.price_value": (
+        "the unit price of '{code}' is '{value}', which is not a decimal of at least zero, such as \"125.40\""
+    ),
+    "pricelist.percent_value": "the percent of '{code}' is '{value}', which is not a decimal, such as 15",
+    "pricelist.duplicate_code": "the code '{code}' is used twice in this price list",
+    "pricelist.match_quantity": "the match of '{code}' names no 'quantity': give the quantity code it prices",
+    "pricelist.unit_dimension": (
+        "the item '{code}' is priced per '{unit}', a unit of {unit_dimension}, but the quantity '{quantity}' "
+        "it matches has the dimension {dimension}"
+    ),
+    "pricelist.unknown_item": (
+        "the status rule for '{status}' names the item '{code}', which this price list does not hold"
+    ),
+    "quantities.compare_missing": (
+        "no quantities are held for the variant '{variant}'; compute its quantities before comparing it"
+    ),
 }

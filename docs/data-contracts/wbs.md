@@ -88,6 +88,7 @@ file that holds no setting opens and saves as it did before T-210.
 | Key | Value |
 |---|---|
 | `wbs.active` | the SHA-256 (64 lowercase hex) of a `wbs` definition the project holds |
+| `pricelist.active` | the SHA-256 (64 lowercase hex) of a `pricelist` definition the project holds (T-212, `pricelist.md`) |
 
 An unknown key is refused (`setting.unknown_key`); a value of the wrong form is refused (`setting.bad_value`).
 

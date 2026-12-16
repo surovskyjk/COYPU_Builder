@@ -1,7 +1,7 @@
 """The quantity engine's wire messages (T-211 B, ADR 0027 §1 and §4): `quantities.compute`, a job that
-computes a
-variant's records, and `quantities.get`, which answers the grouping of the newest result, and the
-`quantities.updated` event. `QUANTITY_METHODS` joins the method table through `messages.FEATURE_METHODS`, and
+computes a variant's records; `quantities.get`, which answers the grouping of the newest result; the
+`quantities.updated` event; and `quantities.compare` (T-212 B, ADR 0027 §7), which sets two variants' results
+side by side. `QUANTITY_METHODS` joins the method table through `messages.FEATURE_METHODS`, and
 `QUANTITY_EVENTS` through the event table. This module imports `spec.py` only.
 
 The keys of `group_by` and `filters` are the engine's keys (`wbs`, `track`, `range`, `variant`, `status`,
@@ -106,6 +106,66 @@ class QuantitiesGetResult(msgspec.Struct, frozen=True):
     records: tuple[QuantityRecordDTO, ...] = ()
 
 
+class QuantitiesCompareParams(msgspec.Struct, frozen=True):
+    variant_a: str  # the variant compared from
+    variant_b: str  # the variant compared to: a difference is `b − a`
+    group_by: tuple[str, ...] = ()  # the keys of `quantities.get`; empty gives one group
+    filters: tuple[QuantityFilterDTO, ...] = ()
+    with_amounts: bool = False  # true prices both sides with the active price list
+
+
+class QuantityCompareSumDTO(msgspec.Struct, frozen=True):
+    code: str
+    dimension: str  # length, area, volume, mass or count
+    a: float  # SI units: the sum of `a`'s records
+    b: float
+    difference: float  # b − a
+
+
+class QuantityCompareRowDTO(msgspec.Struct, frozen=True):
+    lineage: str  # the pair's lineage: an object copied into a variant keeps its original's
+    code: str
+    dimension: str
+    a: float  # 0 when the pair is in `b` only
+    b: float  # 0 when the pair is in `a` only
+    difference: float
+
+
+class QuantityCompareGroupDTO(msgspec.Struct, frozen=True):
+    labels: tuple[str, ...]  # one per key, as `quantities.get` labels a group
+    sums: tuple[QuantityCompareSumDTO, ...]
+    rows: tuple[QuantityCompareRowDTO, ...]  # the pairs `(lineage, code)` of the group
+
+
+class QuantityCompareAmountDTO(msgspec.Struct, frozen=True):
+    labels: tuple[str, ...]
+    code: str  # the price item's code
+    name: str
+    unit: str
+    quantity_a: str  # decimal texts, as `estimate.get` gives them; zero on a side without the line
+    quantity_b: str
+    amount_a: str
+    amount_b: str
+    difference: str  # amount_b − amount_a, exact
+
+
+class QuantitiesCompareResult(msgspec.Struct, frozen=True):
+    variant_a: str
+    variant_b: str
+    history_position_a: int  # the position of each side's result
+    history_position_b: int
+    stale: bool  # true when either side's result is not of the current history position
+    keys: tuple[str, ...]
+    groups: tuple[QuantityCompareGroupDTO, ...]
+    total: tuple[QuantityCompareSumDTO, ...]
+    amounts: tuple[QuantityCompareAmountDTO, ...] = ()  # with `with_amounts` only
+    pricelist_hash: str | None = None  # the active list the amounts come from
+    currency: str | None = None
+    amount_total_a: str | None = None  # each side's estimate total, adjustments included
+    amount_total_b: str | None = None
+    amount_total_difference: str | None = None
+
+
 class QuantitiesUpdatedEvent(msgspec.Struct, frozen=True):
     """Sent to every connection of the session when a `quantities.compute` run finishes."""
 
@@ -147,6 +207,24 @@ QUANTITY_METHODS: tuple[MethodSpec, ...] = (
         mutates=False,
         params=QuantitiesGetParams,
         result=QuantitiesGetResult,
+        errors=_READ_ERRORS,
+    ),
+    MethodSpec(
+        name="quantities.compare",
+        summary=(
+            "Two variants' quantities side by side (ADR 0027 §7): each side's newest held result, grouped "
+            "by `group_by` and filtered by `filters`, its records paired by `(lineage, code)` within a "
+            "group, so that an object copied into a variant compares with its original. Per group, the sum "
+            "of each code in `a` and in `b` and the difference `b − a`, and the pairs; a pair or a group on "
+            "one side only shows zero for the other. With `with_amounts`, the lines of each side's estimate "
+            "with the active price list and their exact differences. A variant that holds no result is "
+            "refused with `E_NOT_FOUND` and the key `quantities.compare_missing`; a stale result sets "
+            "`stale`."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=QuantitiesCompareParams,
+        result=QuantitiesCompareResult,
         errors=_READ_ERRORS,
     ),
 )

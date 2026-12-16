@@ -177,22 +177,58 @@ def group(
     the records belong to, which the `variant` key and filter read. Raises a keyed `MessageError` for a
     key that is not one of `KEYS`."""
     _check_keys(keys)
-    chosen = _selected(records, dict(filters or {}), variant_id)
+    chosen = select(records, filters, variant_id=variant_id)
+    groups = tuple(
+        Group(labels=part.labels, keys=part.keys, sums=_sums(part.records), count=len(part.records))
+        for part in partition(chosen, keys, variant_id=variant_id)
+    )
+    return Grouping(tuple(keys), groups, _sums(chosen), len(chosen))
+
+
+@dataclass(frozen=True)
+class Part:
+    """The records of one group, before they are summed: the group's raw values and labels per key, and its
+    records in the order they were given. The estimate and the comparison (T-212) group records this way."""
+
+    keys: tuple[object, ...]
+    labels: tuple[str, ...]
+    records: tuple[Quantity, ...]
+
+
+def order_of(keys: Sequence[Key], values: Sequence[object]) -> tuple:
+    """The sort key of a group's raw values, in the order of `group`: a missing value last."""
+    return tuple(_order(key, value) for key, value in zip(keys, values, strict=True))
+
+
+def select(
+    records: Sequence[Quantity],
+    filters: Mapping[Key, object] | None = None,
+    *,
+    variant_id: str | None = None,
+) -> list[Quantity]:
+    """The records that pass `filters`, with the rules of `group`."""
+    return _selected(records, dict(filters or {}), variant_id)
+
+
+def partition(
+    records: Sequence[Quantity],
+    keys: Sequence[Key],
+    *,
+    variant_id: str | None = None,
+) -> tuple[Part, ...]:
+    """`records` split by `keys` into the groups of `group`, in its order and with its labels. Raises a keyed
+    `MessageError` for a key that is not one of `KEYS`."""
+    _check_keys(keys)
     buckets: dict[tuple[object, ...], list[Quantity]] = {}
-    for record in chosen:
+    for record in records:
         values = tuple(_value(record, key, variant_id) for key in keys)
         buckets.setdefault(values, []).append(record)
-    ordered = sorted(
-        buckets,
-        key=lambda values: tuple(_order(key, value) for key, value in zip(keys, values, strict=True)),
-    )
-    groups = tuple(
-        Group(
-            labels=tuple(_label(key, value) for key, value in zip(keys, values, strict=True)),
+    ordered = sorted(buckets, key=lambda values: order_of(keys, values))
+    return tuple(
+        Part(
             keys=values,
-            sums=_sums(buckets[values]),
-            count=len(buckets[values]),
+            labels=tuple(_label(key, value) for key, value in zip(keys, values, strict=True)),
+            records=tuple(buckets[values]),
         )
         for values in ordered
     )
-    return Grouping(tuple(keys), groups, _sums(chosen), len(chosen))

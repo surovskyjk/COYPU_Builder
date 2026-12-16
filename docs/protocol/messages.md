@@ -22,7 +22,17 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `design.vpi_outside` | `index`, `station` | `VPI {index} at station {station:.3f} m lies outside the alignment` |
 | `design.vpi_radius_not_positive` | `index`, `radius` | `VPI {index} has radius {radius:g} m, which is not a positive radius` |
 | `feature_lines.frames_shape` | `shape`, `sections` | `the section frames have shape {shape}; expected one row of four values per section ({sections} sections)` |
+| `pricelist.currency` | `currency` | `the currency '{currency}' is not three upper-case letters, such as EUR` |
+| `pricelist.duplicate_code` | `code` | `the code '{code}' is used twice in this price list` |
+| `pricelist.match_quantity` | `code` | `the match of '{code}' names no 'quantity': give the quantity code it prices` |
+| `pricelist.not_a_pricelist` | `schema` | `a price list declares schema {schema}, not coypu/pricelist/1` |
+| `pricelist.percent_value` | `code`, `value` | `the percent of '{code}' is '{value}', which is not a decimal, such as 15` |
+| `pricelist.price_not_string` | `code` | `the unit price of '{code}' is a number: write it as a decimal text in quotes, such as "125.40"` |
+| `pricelist.price_value` | `code`, `value` | `the unit price of '{code}' is '{value}', which is not a decimal of at least zero, such as "125.40"` |
+| `pricelist.unit_dimension` | `code`, `unit`, `unit_dimension`, `quantity`, `dimension` | `the item '{code}' is priced per '{unit}', a unit of {unit_dimension}, but the quantity '{quantity}' it matches has the dimension {dimension}` |
+| `pricelist.unknown_item` | `status`, `code` | `the status rule for '{status}' names the item '{code}', which this price list does not hold` |
 | `quantities.breakpoint` | `station` | `a breakpoint must be a finite station on the track, not {station}` |
+| `quantities.compare_missing` | `variant` | `no quantities are held for the variant '{variant}'; compute its quantities before comparing it` |
 | `quantities.dimension` | `name`, `owner`, `dimension` | `the quantity '{name}' of '{owner}' has the dimension {dimension}, which is not a length, area, volume, mass or count` |
 | `quantities.key_depth` | `name` | `only the WBS key takes a depth, of at least 1 (the key '{name}' does not)` |
 | `quantities.no_result` | `variant` | `no quantities are held for the variant '{variant}'; activate it and compute its quantities first` |
@@ -286,6 +296,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `envelope.no_project_crs` | — | `project has no CRS; import an alignment first` |
 | `envelope.overwrite_refused` | `path`, `names` | `cannot write {path}: refusing to overwrite existing file(s): {names}; set overwrite (CLI: --force) to replace` |
 | `envelope.unknown_alignment` | `alignment_id` | `unknown alignment_id '{alignment_id}'` |
+| `estimate.no_quantities` | `variant` | `no quantities are held for the variant '{variant}'; compute its quantities before an estimate` |
 | `gltf.bad_extent` | — | `give the extent as one box or one polygon, with a box of min below max` |
 | `gltf.bad_sun` | — | `the sun needs a direction that is not zero and an illuminance that is not negative` |
 | `gltf.cannot_write` | `path`, `reason` | `cannot write {path}: {reason}` |
@@ -299,6 +310,15 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `junction.mode_mismatch` | `design`, `design_mode`, `family`, `family_mode` | `the design '{design}' is in mode '{design_mode}', but the junction family '{family}' takes designs in mode '{family_mode}'` |
 | `output.path_in_repository` | `root`, `path` | `path must be outside the repository ({root}): '{path}'` |
 | `output.path_not_absolute` | `path` | `path must be absolute, got '{path}'` |
+| `pricelist.cannot_read` | `name`, `reason` | `cannot read the price list '{name}': {reason}` |
+| `pricelist.definition` | `line`, `column`, `message` | `the price list does not load (line {line}, column {column}): {message}` |
+| `pricelist.import_one_of` | — | `give the price list's path or its text, not both and not neither` |
+| `pricelist.no_file` | `name` | `no such file: '{name}'` |
+| `pricelist.none_active` | — | `the project has no active price list: import one and make it active first` |
+| `pricelist.not_text` | `name` | `the price list '{name}' is not UTF-8 text` |
+| `pricelist.path_not_absolute` | `path` | `the price list's path must be absolute, got '{path}'` |
+| `pricelist.too_large` | `name`, `limit` | `the price list '{name}' holds more than {limit} bytes` |
+| `pricelist.unknown` | `hash` | `no price list has the hash '{hash}': pricelist.list names them` |
 | `recipe.data_unset` | `variable` | `the recipe needs the variable {variable}, which is not set` |
 | `recipe.export_options` | `kind`, `message` | `the options of export '{kind}' are not valid: {message}` |
 | `recipe.export_shape` | `count` | `an export names one kind, with its options; this export names {count} kinds` |

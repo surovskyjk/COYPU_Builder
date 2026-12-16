@@ -92,6 +92,14 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     # T-229 B: the BCF 3.0 exchange of the review topics (ADR 0028 §5)
     "review.import_bcf": FeatureHandler("coypu_server.review_bcf", "handle_review_import_bcf", command=True),
     "review.export_bcf": FeatureHandler("coypu_server.review_bcf", "handle_review_export_bcf"),
+    # T-212: the price lists, the estimate (ADR 0027 §5) and the variant comparison (§7)
+    "pricelist.list": FeatureHandler("coypu_server.cost_views", "handle_pricelist_list"),
+    "pricelist.import": FeatureHandler("coypu_server.cost_commands", "handle_pricelist_import", command=True),
+    "pricelist.set_active": FeatureHandler(
+        "coypu_server.cost_commands", "handle_pricelist_set_active", command=True
+    ),
+    "estimate.get": FeatureHandler("coypu_server.cost_views", "handle_estimate_get"),
+    "quantities.compare": FeatureHandler("coypu_server.quantity_jobs", "handle_quantities_compare"),
 }
 
 

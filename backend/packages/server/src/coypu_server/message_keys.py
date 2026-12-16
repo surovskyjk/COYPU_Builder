@@ -144,6 +144,19 @@ MESSAGES: Final[dict[str, str]] = {
     "scene.sun.no_location": "the project has no CRS or base point, so it has no place for the sun",
     "scene.sun.naive_time": "the time '{time}' has no zone; give it as UTC, such as 2026-06-21T13:00:00Z",
     "scene.sun.bad_time": "the time '{time}' is not an ISO 8601 date and time",
+    # the price lists and the estimate (T-212, ADR 0027 §5)
+    "pricelist.import_one_of": "give the price list's path or its text, not both and not neither",
+    "pricelist.path_not_absolute": "the price list's path must be absolute, got '{path}'",
+    "pricelist.no_file": "no such file: '{name}'",
+    "pricelist.too_large": "the price list '{name}' holds more than {limit} bytes",
+    "pricelist.not_text": "the price list '{name}' is not UTF-8 text",
+    "pricelist.cannot_read": "cannot read the price list '{name}': {reason}",
+    "pricelist.definition": "the price list does not load (line {line}, column {column}): {message}",
+    "pricelist.unknown": "no price list has the hash '{hash}': pricelist.list names them",
+    "pricelist.none_active": "the project has no active price list: import one and make it active first",
+    "estimate.no_quantities": (
+        "no quantities are held for the variant '{variant}'; compute its quantities before an estimate"
+    ),
 }
 
 
