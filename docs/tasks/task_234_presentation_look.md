@@ -37,8 +37,10 @@ backend's `coypu_kernel/crs.py` already converts project coordinates to geograph
       the 3D view's `SubViewport`;
     - `presentation_materials.gd` and the procedural shaders;
     - `sun_light.gd` (`SunLight`): asks `scene.sun` and poses the light;
-  - the `view` group of the Home tab (`Ribbon.add_group`): a Look switch (Engineering, Presentation) and a "Show editing overlays" toggle. The
-    `vr` look is not offered there; T-237 switches to it.
+  - the view-mode menu of the Home tab's `view` group (`CMD_VIEW_MODE`): a "Look" section with Engineering and
+    Presentation as radio items, and a "Show editing overlays" check item. (Amended 2026-12-16: a Look button of its
+    own made the Home row 1334 px wide at 1280 px, over the 1256 px the fit tests allow.) The `vr` look is not
+    offered there; T-237 switches to it.
   - Settings: the sun's date and time, through `Fmt` and `tr()`.
 - **Tests:**
   - `backend/tests/test_sun.py`;
@@ -91,7 +93,8 @@ backend's `coypu_kernel/crs.py` already converts project coordinates to geograph
      - procedural materials (contract 5);
      - the finished-ground layer on;
      - editing overlays off unless "Show editing overlays" is on;
-     - vegetation density raised and the far LOD distances doubled.
+     - the far LOD distances and the context range doubled. Denser vegetation moves to T-245 (amended 2026-12-16:
+       the client can only thin the trees it is sent, and a switch sends no request).
    - With the sun below the horizon, the scene is lit by the sky alone, and the status line says so
      (`look.sun_below_horizon`).
 5. **Procedural materials.**

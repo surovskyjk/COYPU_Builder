@@ -90,6 +90,7 @@ What exists:
   | sleepers of a track or bearers of a junction | `IfcTrackElement` (`SLEEPER`), one element per track link, one mapped item per sleeper | the track part |
   | a section area by code (ballast, sub-ballast, slab, pavement layers) | `IfcCourse` (`BALLASTBED`, `PAVEMENT`, `PROTECTION`, or `USERDEFINED` with the code) | the track part |
   | corridor fill and cut per section region | `IfcEarthworksFill` (`EMBANKMENT`) and `IfcEarthworksCut` (`CUT`); topsoil strip as `IfcEarthworksCut` (`TOPSOILREMOVAL`) | the track part |
+  | the ground the cuts remove (IFC 4.3 requires a cut to void a host) | one bodiless `IfcGeographicElement` (`TERRAIN`), "Existing ground", voided by every cut (T-224) | the site |
   | a junction | `IfcElementAssembly` (`TURNOUTPANEL`) of its rails and bearers | the junction part |
   | a placed item | its item's declared class and predefined type | the part of its track, or the site for a world anchor |
   | an assembly instance | `IfcElementAssembly` (the assembly may declare a predefined type, for example `MAST`), its parts nested | as above |
@@ -188,8 +189,10 @@ What exists:
 - Custom sets never use the reserved `Pset_` and `Qto_` prefixes.
 - **The work schedule (D52, D53)**: one `IfcWorkPlan` and one `IfcWorkSchedule` (`PLANNED`), controlling one
   summary `IfcTask`, which nests one `IfcTask` per stage in stage order. Each task has an `IfcTaskTime` with the
-  stage's planned start and finish when they are set. Each task is assigned to the elements of its stage by the relation that the 4.3 work-schedule templates use for a task's outputs (the
-  worker confirms the name against the schema; `IfcRelAssignsToProcess` carries the inputs). Consecutive stages
+  stage's planned start and finish when they are set. An element the stage builds or keeps (status `new`, `existing` or `modified`) is an output of the stage's task: one
+  `IfcRelAssignsToProduct` per element, with the element as `RelatingProduct` and the task as its one related object. The
+  elements a stage removes (`to_be_removed`) are the task's inputs: one `IfcRelAssignsToProcess` per task (T-225).
+  Consecutive stages
   are linked by `IfcRelSequence` (finish to start).
 
 ### 9. What is exported

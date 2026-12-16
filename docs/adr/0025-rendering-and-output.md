@@ -66,14 +66,25 @@ What exists:
   `presentation`, and `vr` (ADR 0026). The Output mode switches to `presentation`; a user can also pick it for
   the normal view.
 - The presentation look sets:
-  - a physical sky with the sun from §2, and the sun light's direction and intensity from it;
-  - filmic tone mapping (AgX), exposure from the sky;
+  - a physical sky with the sun from §2, and the sun light's direction and intensity from it. The sky's ground
+    colour is a muted green, so the band past the loaded terrain reads as distant ground;
+  - filmic tone mapping (AgX), with the exposure a fixed step table by sun elevation (3.8, 3.2, 2.6 and 2.1
+    below 0°, 10°, 30° and 90°), applied again each time the sun is posed;
+  - an ambient light of a fixed sky-tinted colour: the sky as the ambient source lit no shaded face in the
+    Kralupy captures (T-234);
   - screen-space ambient occlusion and indirect light, screen-space reflections for water;
-  - soft directional shadows with four cascades;
+  - soft directional shadows with four cascades, reaching 600 m (engineering keeps Godot's 100 m);
   - procedural materials for ballast, concrete, steel, asphalt, grass and gravel (noise in the shader, no
-    texture files), on the material names the backend sends;
-  - finished ground on (I6), editing overlays (handles, ghosts, issue markers, labels) off unless chosen;
-  - denser vegetation, and the far LOD distances doubled.
+    texture files), on the material names the backend sends. The terrain takes the grass family where its
+    tiles carry no photo (undraped, or draped with the shaded relief only);
+  - finished ground on (I6), editing overlays (handles, ghosts, issue markers, labels) off unless chosen. An
+    overlay's own `visible` is never written: the 3D overlays draw on a render layer of their own, which a
+    camera leaves out of its cull mask whenever it becomes current, and the issue markers gate their own
+    drawing;
+  - denser vegetation, and the far LOD distances and the context range doubled. The denser vegetation is a
+    second, interleaved set of woodland trees that the engineering look does not draw (T-245).
+- The look is chosen in the view-mode menu of the Home tab's View group, with "Show editing overlays".
+  A button of its own did not fit the ribbon at 1280 px (T-234).
 - It never changes the scene's content, only how it is drawn. It stays stereo-safe where ADR 0011 asks, but
   the VR look (ADR 0026) is a different, cheaper look.
 

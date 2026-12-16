@@ -77,6 +77,10 @@ track chunk. §6 asks for one backend function that both sides follow.
      - Cut and fill polygons pair across a section interval by the overlap of their lateral ranges.
      - Each boundary is resampled to 32 points, starting at its lowest left point.
      - A polygon without a partner is capped at its own section.
+     - IFC 4.3 requires a cut to void a host. Every `IfcEarthworksCut` (`CUT` and `TOPSOILREMOVAL`) voids one
+       bodiless `IfcGeographicElement` (`TERRAIN`), Name "Existing ground", path `ground/existing`, contained
+       in the site and written only when a cut exists. T-225's terrain tiles, when exported, are its drawn
+       surface. (Amended 2026-12-16.)
 4. **A — Junctions.**
    - A `TURNOUTTRACK` railway part (`part/junction/<id>`), holding an `IfcElementAssembly` (`TURNOUTPANEL`) with
      `global_id(junction id)`.
@@ -162,8 +166,9 @@ track chunk. §6 asks for one backend function that both sides follow.
 7. **B — Quantities.** For every entity and code, the sum of the exported values equals the record's value to
    1e-9 relative. Every `QTO_MAP` entry exists in the templates. A code without an entry appears in
    `COYPU_Quantities`.
-8. **Budget.** Elements of the Kralupy fixture (both tracks, two junctions, 300 objects, a bridge): at most 30 s
-   and 1.5 GB.
+8. **Budget.** Elements of the Kralupy fixture (both tracks, two junctions, 300 objects, a bridge): at most 60 s
+   as a job and 2 GB, ADR 0024 §12's budget; Part A's share at most 45 s and 1.6 GB. (Amended 2026-12-16: 30 s
+   and 1.5 GB were set before the element count was known, about 250 000 entities and 160 MB for Kralupy.)
 9. **Mutants:**
    - A: sleeper stations accumulated (`s += spacing`);
    - A: an excluded range treated as open;

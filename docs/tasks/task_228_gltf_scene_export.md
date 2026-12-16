@@ -38,7 +38,7 @@ own.
 
 ## Contract
 
-1. **`gltf.export {path, variant?, extent?, layers?, terrain: bool, cameras?, sun: bool, overwrite}`** (job):
+1. **`gltf.export {path, variant?, extent?, layers?, terrain: bool, cameras?, sun?, overwrite}`** (job):
    - `extent`: a polygon or box in E, N, or by default the variant's designs' bounding box plus 200 m;
    - `layers`: the layer ids to include, by default every visible layer the app has;
    - `terrain`: the terrain tiles touching the extent, at the app's finest baked level of detail, cut to the

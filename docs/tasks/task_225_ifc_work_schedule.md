@@ -51,9 +51,12 @@ milestone, so it is here.
 3. **Sequences.** Consecutive stage tasks, by `order`, are linked by `IfcRelSequence` (`FINISH_START`, no lag),
    path `rel/sequence/<predecessor GlobalId>`.
 4. **Assignments.**
-   - Each stage task with elements has one relation to its elements, the one the 4.3 work-schedule templates name for a
-  task's outputs (ADR 0024 §8; the worker confirms the name against the schema). Its path is `rel/process/<task GlobalId>`.
-   - Its `RelatedObjects` are every `IfcElement` product made from an entity of the exported variant whose
+   - **Outputs** (ADR 0024 §8): every element of the stage with the status `new`, `existing` or `modified` has one
+     `IfcRelAssignsToProduct`, path `rel/output/<element GlobalId>`: `RelatingProduct` = the element, `RelatedObjects` =
+     (the stage task,).
+   - **Inputs**: the stage's `to_be_removed` elements are the `RelatedObjects` of one `IfcRelAssignsToProcess` per task,
+     path `rel/process/<task GlobalId>`, with the task as `RelatingProcess`.
+   - A stage's elements are every `IfcElement` product made from an entity of the exported variant whose
      `stage_id` is that stage:
      - an object's product, and an assembly's parts;
      - a track's rails, sleepers, courses and earthworks pieces;

@@ -101,7 +101,8 @@ scale bar, match lines, and the dimension engine with `drawing.pick`.
    spacing; one at the middle of a shorter path. A marker's key is the path's key plus its index.
 7. **A — The `drawing` member of `item/1`** (optional; existing files and their hashes unchanged):
    `drawing: {plan_symbol, layer, label}`. `label` is a template over `name`, `item` and the object's parameters
-   (used in B). A symbol the style lacks gives `drawing.symbol_unknown` at compose time.
+   (used in B). A symbol the style lacks gives `drawing.plan_symbol_unknown` at compose time (the DXF writer owns
+   `drawing.symbol_unknown`).
 8. **B — Label placement, completed.**
    - Obstacles: placed label boxes; paths on `protect` layers (mapped to paper); dimensions; symbols (markers, the
      north arrow, the scale bar); the title block and revision table; the frames of other viewports.

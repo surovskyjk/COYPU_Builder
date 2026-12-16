@@ -66,7 +66,9 @@ partition of the same records, summed exactly.
      T-212's price items match without another lookup.
 
    **`QuantityResult`** (frozen) holds `variant_id`, `history_position`, `records` (sorted by `entity_id`, `code`,
-   `s_from`), `not_measured` (entities whose kind declares no measure, with the kind), and the hashes of the WBS
+   `s_from`), `not_measured` (`NotMeasured(key, entity_id, kind, reason)`: an entity whose kind declares no measure,
+   reason `no_measure`, or a part that cannot be measured, such as a pier with no ground under it, reason
+   `no_ground`; the reasons are codes the client translates), and the hashes of the WBS
    template and the sections it read.
 2. **A — The measures of tracks, corridors and items**, with the codes of ADR 0027 §2:
    - `track.length` for every track design over its station range;
@@ -118,8 +120,8 @@ partition of the same records, summed exactly.
 
    | Method | Kind | Notes |
    |---|---|---|
-   | `quantities.compute {job_id, variant?}` | job | Computes the variant's records (the active variant by default) in a worker thread, with progress per measure family; cached by `(variant, history position, WBS template hash)`, the history position being the one computed runs key theirs by (T-166 B1). A second run for a cached key answers from the cache. |
-   | `quantities.get {variant?, group_by, filters, breakpoints?, include_records?}` | read | The newest result for that variant: the grouping, the total, `not_measured`, `stale: bool` and the history position. `breakpoints` (track and stations) applies contract 6 before grouping. Records are sent only with `include_records`. |
+   | `quantities.compute {job_id, variant?}` | job | Computes the active variant's records in a worker thread (another variant is refused with `quantities.variant_not_active`: activate it first), with progress per measure family; cached by `(variant, history position, WBS template hash)`, the history position being the one computed runs key theirs by (T-166 B1). A second run for a cached key answers from the cache. |
+   | `quantities.get {variant?, group_by, filters, breakpoints?, include_records?}` | read | The newest result held for that variant, active or not (a variant other than the active one with no held result is refused with `quantities.no_result`; the active one answers empty): the grouping, the total, `not_measured`, `stale: bool` and the history position. `breakpoints` (track and stations) applies contract 6 before grouping. Records are sent only with `include_records`. |
 
    An event `quantities.updated {variant_id, history_position}` is sent when a job finishes. A design command marks the
    cached result stale and starts no job itself; the client asks for it (T-214), as with checks.

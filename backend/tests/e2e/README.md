@@ -42,6 +42,8 @@ series it was between 55 and 62 %, so the machine ran slower than its base clock
 - After T-206 closed both xfails (the same laptop, 2026-12-14): the default selection gave 13 passed and 13
   deselected, in 77.90 s in pytest. The slow selection, without `COYPU_SOURCE` and `COYPU_PYTHON`, gave 12
   passed, 1 skipped (the COYPU reader step) and 13 deselected, in 151.33 s.
+- After batch P4-3 (2026-12-16, the same laptop): the default selection gave 13 passed and 16
+  deselected, in 70.17 s in pytest.
 
 Median wall time per kind of request, from the summary that `conftest.py` prints after a run (not asserted):
 
