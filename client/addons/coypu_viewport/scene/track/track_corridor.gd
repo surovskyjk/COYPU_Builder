@@ -40,6 +40,8 @@ const SLEEPER_SPACING_M := SleeperField.DEFAULT_SPACING_M
 ## Phase 1 does not need a mesh-simplification pipeline on top of it.
 const SLEEPER_LOD_NEAR_M := 400.0
 const CHUNK_LOD_FAR_M := 3000.0
+var _lod_scale := 1.0
+var _last_camera_render := Vector3.ZERO
 ## How many chunk requests a build keeps in flight (T-196).
 const PIPELINE_DEPTH := 4
 ## The most time the track builds spend building chunks in one frame before they wait for the next (T-196, as T-185's tail refresh): a
@@ -500,13 +502,22 @@ func set_visible_layer(should_be_visible: bool) -> void:
 ## arithmetic against already-baked node positions, not an RPC); the loop does not allocate, it only indexes
 ## the packed arrays [method build] already populated.
 func update_lod(camera_position: Vector3) -> void:
+	_last_camera_render = camera_position
 	var camera := Origin.render_to_base_vector(camera_position)
+	var near := SLEEPER_LOD_NEAR_M * _lod_scale
+	var far := CHUNK_LOD_FAR_M * _lod_scale
 	for i in _wrappers.size():
 		var distance := camera.distance_to(_tile_origins[i])
-		var chunk_visible := distance <= CHUNK_LOD_FAR_M
+		var chunk_visible := distance <= far
 		_wrappers[i].visible = chunk_visible
 		if chunk_visible:
-			_sleeper_fields[i].visible = not _diagnostics_on and distance <= SLEEPER_LOD_NEAR_M
+			_sleeper_fields[i].visible = not _diagnostics_on and distance <= near
+
+
+## The far LOD distances' scale (T-234): 1 in engineering, 2 in presentation (the distances doubled). Set by the look.
+func set_lod_scale(scale: float) -> void:
+	_lod_scale = scale
+	update_lod(_last_camera_render)
 
 
 func _on_layers_changed() -> void:

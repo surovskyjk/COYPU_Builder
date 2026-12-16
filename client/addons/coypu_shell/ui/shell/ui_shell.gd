@@ -19,6 +19,8 @@ extends Control
 signal preset_changed(id: StringName)
 ## The user changed the render settings (anti-aliasing or TAA, T-144 A): the scene applies them to its 3D viewport at once.
 signal render_changed()
+## The Settings dialog's sun time was chosen (T-234): the composition root sets the project's sun.utc.
+signal sun_time_chosen(utc: String)
 ## The user changed a Diagnostics limit (T-144 C): the scene reapplies the diagnostics at once.
 signal diagnostics_changed()
 ## The user picked a run on the timeline's run picker (T-146 D): the scene binds the playback to it.
@@ -274,6 +276,8 @@ func _ready() -> void:
 	_ribbon.view_mode_chosen.connect(_on_view_mode_chosen)
 	_ribbon.view_quantity_chosen.connect(_on_view_quantity_chosen)
 	_ribbon.view_scale_chosen.connect(_on_view_scale_chosen)
+	_ribbon.look_chosen.connect(set_look)
+	_ribbon.overlays_chosen.connect(set_show_overlays)
 	_ribbon.variants_requested.connect(open_variants)
 	_ribbon.set_view_mode(Session.view().mode())
 	_ribbon.set_view_diagnostics(Session.view().quantity(), Session.view().scale())
@@ -341,6 +345,7 @@ func _ready() -> void:
 	_settings_dialog.opacity_changed.connect(_on_settings_opacity_changed)
 	_settings_dialog.visibility_changed.connect(_on_settings_visibility_changed)
 	_settings_dialog.msaa_selected.connect(_on_settings_msaa_selected)
+	_settings_dialog.sun_time_chosen.connect(func(utc: String) -> void: sun_time_chosen.emit(utc))
 	_settings_dialog.taa_toggled.connect(_on_settings_taa_toggled)
 	_settings_dialog.diagnostics_limit_changed.connect(_on_settings_diagnostics_limit_changed)
 	_settings_dialog.overpass_endpoint_changed.connect(_on_settings_overpass_endpoint_changed)
@@ -789,6 +794,8 @@ func apply_view_settings() -> void:
 	view.set_mode(mode if Ribbon.VIEW_MODE_ITEMS.has(mode) else ViewState.REALISTIC)
 	view.set_quantity(_settings.view_quantity())
 	view.set_scale(_settings.view_scale())
+	view.set_look(_settings.view_look())
+	view.set_show_overlays(_settings.show_overlays())
 
 
 ## The Layers slider moved to `percent` (T-144 B): the value is kept for the next start. The file is written 0.5 s after the last change
@@ -811,6 +818,20 @@ func _on_opacity_save_due() -> void:
 func _on_view_mode_chosen(mode: StringName) -> void:
 	Session.view().set_mode(mode)
 	_settings.set_view_mode(mode)
+	_settings.save()
+
+
+## The Look switch chose `look` (T-234): the view changes, and the choice is kept for the next start. Sends no request.
+func set_look(look: StringName) -> void:
+	Session.view().set_look(look)
+	_settings.set_view_look(look)
+	_settings.save()
+
+
+## "Show editing overlays" (T-234) was ticked or cleared: the view changes, and the choice is kept for the next start.
+func set_show_overlays(on: bool) -> void:
+	Session.view().set_show_overlays(on)
+	_settings.set_show_overlays(on)
 	_settings.save()
 
 
@@ -2540,6 +2561,15 @@ func _on_settings_msaa_selected(samples: int) -> void:
 	_settings.set_msaa(samples)
 	_settings.save()
 	render_changed.emit()
+
+
+## The sun's answer, or a refusal, for the Sun row of the Settings dialog (T-234).
+func show_sun_answer(answer: Dictionary) -> void:
+	_settings_dialog.show_sun(answer)
+
+
+func show_sun_refusal(message: String) -> void:
+	_settings_dialog.show_sun_refusal(message)
 
 
 func _on_settings_taa_toggled(on: bool) -> void:

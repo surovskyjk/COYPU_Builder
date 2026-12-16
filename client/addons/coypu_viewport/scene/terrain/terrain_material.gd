@@ -60,11 +60,41 @@ float xray_zone(vec3 world) {
 }
 """
 
+## The presentation look's ground (T-234): the grass family's value noise, in linear colour, so no texture file is needed. The global
+## `coypu_presentation_ground` is 1 in the presentation look. The undraped material draws it; the draped one draws it where its only
+## imagery is the shaded relief (see [method relief_only_of]), so a real orthophoto keeps its photo.
+const GROUND_CODE := """
+global uniform float coypu_presentation_ground;
+
+float ground_hash(vec3 p) {
+	p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+	p += dot(p, p.yxz + 33.33);
+	return fract((p.x + p.y) * p.z);
+}
+
+float ground_noise(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(ground_hash(i), ground_hash(i + vec3(1.0, 0.0, 0.0)), f.x),
+			mix(ground_hash(i + vec3(0.0, 1.0, 0.0)), ground_hash(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+		mix(mix(ground_hash(i + vec3(0.0, 0.0, 1.0)), ground_hash(i + vec3(1.0, 0.0, 1.0)), f.x),
+			mix(ground_hash(i + vec3(0.0, 1.0, 1.0)), ground_hash(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
+}
+
+vec3 ground_colour(vec3 world) {
+	float n = 0.65 * ground_noise(world * 2.5) + 0.35 * ground_noise(world * 6.75);
+	float shade = 1.0 + 0.25 * (2.0 * n - 1.0);
+	return pow(vec3(0.30, 0.42, 0.20), vec3(2.2)) * shade;
+}
+"""
+
 const SHADER_CODE := """
 shader_type spatial;
 render_mode depth_draw_opaque;
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
+uniform bool relief_only = false;
 uniform sampler2D alpha_tex : filter_linear, repeat_disable;
 uniform bool has_alpha = false;
 uniform sampler2D source_tex : filter_nearest, repeat_disable;
@@ -74,7 +104,7 @@ uniform vec3 line_colour = vec3(1.0, 1.0, 1.0);
 uniform sampler2D palette_tex : source_color, filter_nearest, repeat_disable;
 global uniform float terrain_opacity;
 global uniform bool diagnostics_on;
-""" + XRAY_CODE + """
+""" + XRAY_CODE + GROUND_CODE + """
 
 float index_at(vec2 uv) {
 	return floor(texture(source_tex, (uv * 128.0 + 0.5) / 129.0).r * 255.0 + 0.5);
@@ -89,6 +119,10 @@ void fragment() {
 		discard;
 	}
 	vec3 colour = texture(albedo_tex, UV).rgb;
+	// The shaded relief is no photo: the presentation look draws the grass family over it (T-234).
+	if (relief_only && coypu_presentation_ground > 0.5 && !diagnostics_on) {
+		colour = ground_colour((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
+	}
 	if (show_boundaries) {
 		float here = index_at(UV);
 		bool edge = index_at(UV + dx) != here || index_at(UV - dx) != here
@@ -121,16 +155,18 @@ render_mode depth_draw_opaque;
 uniform vec3 neutral_colour;
 global uniform float terrain_opacity;
 global uniform bool diagnostics_on;
-""" + XRAY_CODE + """
+""" + XRAY_CODE + GROUND_CODE + """
 
 void fragment() {
+	vec3 world = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 base = neutral_colour;
 	if (diagnostics_on) {
 		base = vec3(dot(base, vec3(0.2126, 0.7152, 0.0722)) * 0.45);
+	} else if (coypu_presentation_ground > 0.5) {
+		base = ground_colour(world);
 	}
 	ALBEDO = base;
 	ROUGHNESS = 1.0;
-	vec3 world = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	ALPHA = terrain_opacity * xray_zone(world);
 	ALPHA_HASH_SCALE = 1.0;
 }
@@ -333,6 +369,21 @@ static func for_boundaries(index_bytes: PackedByteArray) -> TerrainMaterial:
 
 func set_boundaries(on: bool) -> void:
 	set_shader_parameter("show_boundaries", on)
+
+
+## Whether the tile's imagery is the shaded relief alone (T-234): the presentation look then draws the grass family over it. A tile
+## with a real imagery source keeps its photo, so `ids` counts only when every source that won a pixel is the relief.
+static func relief_only_of(ids: PackedStringArray) -> bool:
+	if ids.is_empty():
+		return false
+	for source_id in ids:
+		if source_id != TerrainField.RELIEF_SOURCE:
+			return false
+	return true
+
+
+func set_relief_only(on: bool) -> void:
+	set_shader_parameter("relief_only", on)
 
 
 func boundaries_on() -> bool:

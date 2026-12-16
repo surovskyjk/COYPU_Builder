@@ -1,0 +1,150 @@
+{
+  "project": "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu",
+  "resolution": [
+    1920,
+    1080
+  ],
+  "ready_timeout_s": 300,
+  "imports": [
+    {
+      "kind": "terrain",
+      "path": "client/tests/fixtures/terrain/synthetic_tin_coarse.xml",
+      "name": "Synthetic coarse surface",
+      "settings": {
+        "horizontal_crs": "EPSG:5514"
+      }
+    },
+    {
+      "kind": "terrain",
+      "path": "client/tests/fixtures/terrain/synthetic_tin.xml",
+      "name": "Synthetic cutting",
+      "settings": {
+        "horizontal_crs": "EPSG:5514"
+      }
+    },
+    {
+      "kind": "buildings",
+      "path": "${COYPU_CAPTURE_SAMPLES}/context_buildings.geojson",
+      "name": "Synthetic buildings"
+    },
+    {
+      "kind": "vegetation",
+      "path": "${COYPU_CAPTURE_SAMPLES}/context_woods.geojson",
+      "name": "Synthetic woods"
+    },
+    {
+      "kind": "vegetation",
+      "path": "${COYPU_CAPTURE_SAMPLES}/context_tree_rows.osm",
+      "name": "Synthetic tree rows"
+    },
+    {
+      "kind": "water",
+      "path": "${COYPU_CAPTURE_SAMPLES}/context_water.osm",
+      "name": "Synthetic water"
+    }
+  ],
+  "shots": [
+    {
+      "name": "shadow_morning_top",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 120,
+      "orbit_view": {
+        "yaw": 0.0,
+        "pitch": 1.45,
+        "distance_m": 60.0
+      },
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T05:00:00Z",
+      "mast_at_focus": true,
+      "mast_offset_e_m": -15.0,
+      "mast_present": true
+    },
+    {
+      "name": "shadow_morning_top_nomast",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 120,
+      "orbit_view": {
+        "yaw": 0.0,
+        "pitch": 1.45,
+        "distance_m": 60.0
+      },
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T05:00:00Z",
+      "mast_at_focus": true,
+      "mast_offset_e_m": -15.0,
+      "mast_present": false
+    },
+    {
+      "name": "shadow_noon_top",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 120,
+      "orbit_view": {
+        "yaw": 0.0,
+        "pitch": 1.45,
+        "distance_m": 60.0
+      },
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T11:00:00Z",
+      "mast_at_focus": true,
+      "mast_offset_e_m": -15.0,
+      "mast_present": true
+    },
+    {
+      "name": "shadow_noon_top_nomast",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 120,
+      "orbit_view": {
+        "yaw": 0.0,
+        "pitch": 1.45,
+        "distance_m": 60.0
+      },
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T11:00:00Z",
+      "mast_at_focus": true,
+      "mast_offset_e_m": -15.0,
+      "mast_present": false
+    },
+    {
+      "name": "shadow_evening_top",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 120,
+      "orbit_view": {
+        "yaw": 0.0,
+        "pitch": 1.45,
+        "distance_m": 60.0
+      },
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T17:00:00Z",
+      "mast_at_focus": true,
+      "mast_offset_e_m": -15.0,
+      "mast_present": true
+    },
+    {
+      "name": "shadow_evening_top_nomast",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 120,
+      "orbit_view": {
+        "yaw": 0.0,
+        "pitch": 1.45,
+        "distance_m": 60.0
+      },
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T17:00:00Z",
+      "mast_at_focus": true,
+      "mast_offset_e_m": -15.0,
+      "mast_present": false
+    }
+  ]
+}

@@ -543,6 +543,7 @@ READ_SCOPE_ALLOWED = frozenset(
         "review.list",  # T-229 A: the review topics are read, never changed
         "review.get",  # T-229 A
         "review.snapshot",  # T-229 A
+        "scene.sun",  # T-234: the sun of the project's place, read only
         "variant.compare",
         "entity.props_schema",
         "entity.get",

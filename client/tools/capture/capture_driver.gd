@@ -73,6 +73,11 @@ const _PARALLEL_COMMIT_TIMEOUT_S := 120.0
 var _main: Node
 var _scenario: Scenario
 var _out_dir := ""
+## The scenario's mast, placed once for the run (T-234); null until the first block that needs it.
+var _mast: MeshInstance3D = null
+## The shadow probe's mast: its offset east of the orbit focus, and its height (T-234, criterion 5(a)).
+const PROBE_OFFSET_E_M := 15.0
+const PROBE_MAST_HEIGHT_M := 12.0
 var _scene_is_ready := false
 var _shell: UiShell
 var _background := Color.BLACK
@@ -400,7 +405,13 @@ func _capture_shot(shot: Dictionary) -> void:
 		rig.set_view(float(view["yaw"]), float(view["pitch"]), float(view["distance_m"]))
 	if shot.has("orbit_zoom_notches") or shot.has("orbit_drag_px"):
 		await _drive_orbit(shot.get("orbit_zoom_notches", 0), shot.get("orbit_drag_px", Vector2.ZERO))
+	var probe: bool = shot.get("mast_at_focus", false)
+	var probe_offset := float(shot.get("mast_offset_e_m", PROBE_OFFSET_E_M))
+	if probe:
+		_place_probe_mast(probe_offset, bool(shot.get("mast_present", true)))
 	await _frames(shot["settle_frames"])
+	if probe:
+		_report_probe(String(shot["name"]), probe_offset)
 	await _wait_for_terrain(shot["name"])
 	await _wait_for_context(String(shot["name"]))
 	if shot.get("bottom_tab", "timeline") == "profile":
@@ -1128,6 +1139,67 @@ func _measure_perf(block: Dictionary, playback: PlaybackController, label: Strin
 	return stats
 
 
+## Sets the project's sun time (T-234, the `sun.utc` project setting) and asks the sun for its pose. A refused setting or sun
+## request is an error of the capture.
+func _set_sun_time(utc: String) -> void:
+	var set := await Backend.request("project.set_setting", {"key": "sun.utc", "value": utc})
+	if set.type != "res":
+		_errors.append("sun time %s: project.set_setting failed: %s" % [utc, Messages.of_error(set.error)])
+		return
+	if not await _main.sun_light().refresh():
+		_errors.append("sun time %s: scene.sun was not answered" % utc)
+
+
+## The shadow probe (T-234, criterion 5(a)): a vertical mast PROBE_OFFSET_E_M metres east of the orbit focus, 12 m tall with its foot at
+## the focus height, placed through Origin. It is placed once the shot's pose and time are set, and [method _report_probe] reads the foot
+## once the shot has settled, so the pixel matches the picture. A shot with `mast_present` false hides the mast (the probe, not an
+## overlay), so the picture without it differs from the one with it only by the mast and its shadow.
+func _place_probe_mast(offset_e_m: float, present: bool) -> void:
+	var rig := _main.camera_manager().camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
+	var focus := rig.focus_point64()
+	if _mast == null:
+		_mast = MeshInstance3D.new()
+		_mast.name = "CaptureMast"
+		_mast.mesh = _mast_mesh()
+		_main.world_node().add_child(_mast)
+	Origin.place(_mast, Origin.offset64(focus, Vector3(offset_e_m, PROBE_MAST_HEIGHT_M / 2.0, 0.0)))
+	_mast.visible = present
+
+
+## Prints the probe's line for a settled shot (T-234): the foot's pixel in the picture, and the sun's grid azimuth and elevation.
+func _report_probe(shot_name: String, offset_e_m: float) -> void:
+	var rig := _main.camera_manager().camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
+	var foot := Origin.offset64(rig.focus_point64(), Vector3(offset_e_m, 0.0, 0.0))
+	var pixel: Vector2 = _main.camera_manager().active_camera().unproject_position(Origin.local_of(foot))
+	var answer: Dictionary = _main.sun_light().answer()
+	print("capture: shadow probe %s foot_px=%.2f,%.2f grid_azimuth_deg=%.6f elevation_deg=%.6f" % [shot_name, pixel.x, pixel.y,
+		float(answer.get("grid_azimuth_deg", -1.0)), float(answer.get("elevation_deg", -1.0))])
+
+
+## Places the scenario's mast (T-234): one vertical cylinder, 12 m tall, its foot at the project base point. The Kralupy fixture has no
+## vertical object of known height, so the shadow check measures on this one. It is placed through Origin, so a shift keeps it put.
+func _ensure_mast() -> void:
+	if _mast != null or not _scenario.mast:
+		return
+	_mast = MeshInstance3D.new()
+	_mast.name = "CaptureMast"
+	_mast.mesh = _mast_mesh()
+	_main.world_node().add_child(_mast)
+	Origin.place(_mast, PackedFloat64Array([0.0, 6.0, 0.0]))
+
+
+## The mast's mesh: a red cylinder, 12 m tall, 0.25 m radius (T-234).
+func _mast_mesh() -> CylinderMesh:
+	var cylinder := CylinderMesh.new()
+	cylinder.top_radius = 0.25
+	cylinder.bottom_radius = 0.25
+	cylinder.height = PROBE_MAST_HEIGHT_M
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.85, 0.1, 0.1)
+	cylinder.material = material
+	return cylinder
+
+
 ## Poses the shell for a shot or perf block: `ui` "hidden" hides the chrome; "visible" applies `preset` and
 ## `panel_opacity` (the preset's own default when absent) and opens or closes the named `dialog`. The terrain's
 ## source boundaries are set for every block: off unless its `source_boundaries` is true.
@@ -1142,6 +1214,12 @@ func _pose_ui(block: Dictionary, shot_name := "") -> void:
 	# so a shot never inherits the quantity of the one before it (review item 8).
 	Session.view().set_quantity(StringName(block.get("diagnostics_quantity", ViewState.CURVATURE)))
 	Session.view().set_scale(StringName(block.get("diagnostics_scale", ViewState.RAMP)))
+	# T-234: a block states its look and its editing overlays, and its project sun time when it has one.
+	Session.view().set_look(StringName(block.get("look", ViewState.ENGINEERING)))
+	Session.view().set_show_overlays(bool(block.get("overlays", false)))
+	if block.has("sun_utc"):
+		await _set_sun_time(String(block["sun_utc"]))
+	_ensure_mast()
 	# T-144 B: every block states the terrain's opacity too, so a shot never inherits the transparency of the one before it.
 	Session.layers().set_opacity(TerrainField.LAYER_ID, float(block.get("terrain_opacity", 100)) / 100.0)
 	# T-137 B: every block states its bottom tab, so the Timeline is selected unless the block asks for the Profile.

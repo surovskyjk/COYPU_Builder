@@ -8,6 +8,8 @@ signal preset_selected(id: StringName)
 signal opacity_changed(value: float)
 ## The user chose an anti-aliasing count (0, 2, 4 or 8), or switched temporal anti-aliasing on or off (T-144 A).
 signal msaa_selected(samples: int)
+## The Sun row's time was chosen (T-234): an ISO 8601 UTC time, which the shell sends to the project's sun.utc setting.
+signal sun_time_chosen(utc: String)
 signal taa_toggled(on: bool)
 ## The user changed one Diagnostics limit (T-144 C): the mode, the key (see [constant UserSettings.DIAGNOSTIC_LIMIT_KEYS]) and the value.
 signal diagnostics_limit_changed(mode: String, key: String, value: float)
@@ -25,6 +27,8 @@ var _opacity: HSlider
 var _opacity_value: Label
 var _opacity_note: Label
 var _msaa: OptionButton
+var _sun_time: LineEdit
+var _sun_status: Label
 var _taa: CheckBox
 var _limit_fields := {}  # "<mode>/<key>" -> NumberField (T-144 C)
 var _mode_labels := {}  # mode -> the row's name Label, marked "(in use)" for the drawn alignment (T-144 C)
@@ -49,6 +53,62 @@ func show_values(preset_id: StringName, opacity: float) -> void:
 			_style.select(index)
 	_opacity.set_value_no_signal(UiPreset.clamp_opacity(opacity))
 	_refresh_labels()
+
+
+## The Sun block (T-234): a heading, the sun time in UTC with its Set button, and the sun's answer. The time is saved through the
+## shell (`project.set_setting`, key `sun.utc`); the answer is shown with [method show_sun].
+func _build_sun(grid: GridContainer) -> void:
+	var heading := Label.new()
+	heading.text = tr("Sun")
+	heading.theme_type_variation = &"PanelTitle"
+	grid.add_child(heading)
+	grid.add_child(Control.new())
+
+	var time_label := Label.new()
+	time_label.text = tr("Sun time (UTC)")
+	grid.add_child(time_label)
+	var time_row := HBoxContainer.new()
+	_sun_time = LineEdit.new()
+	_sun_time.placeholder_text = tr("2026-06-21T11:00:00Z")
+	_sun_time.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_sun_time.text_submitted.connect(func(_text: String) -> void: choose_sun_time())
+	time_row.add_child(_sun_time)
+	var set_button := Button.new()
+	set_button.text = tr("Set")
+	set_button.tooltip_text = tr("Sets the project's sun time; the presentation look then shows the sun at that time")
+	set_button.pressed.connect(choose_sun_time)
+	time_row.add_child(set_button)
+	grid.add_child(time_row)
+
+	_sun_status = Label.new()
+	_sun_status.theme_type_variation = &"HintLabel"
+	_sun_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_sun_status.custom_minimum_size = Vector2(520, 0)
+	_sun_status.text = tr("The sun is set from the project's place at the time given here, in UTC. Leave it empty for the default: midsummer at 14:00 local time.")
+	grid.add_child(Control.new())
+	grid.add_child(_sun_status)
+
+
+## Sends the Sun row's time to the shell (T-234). An empty time is not sent: the project keeps its time.
+func choose_sun_time() -> void:
+	var text := _sun_time.text.strip_edges()
+	if not text.is_empty():
+		sun_time_chosen.emit(text)
+
+
+## Shows the sun's answer (T-234): the time in local time, the elevation and the grid azimuth, through Fmt. Emits nothing.
+func show_sun(answer: Dictionary) -> void:
+	_sun_time.text = String(answer.get("utc", ""))
+	_sun_status.text = tr("Sun at %s: elevation %s°, grid azimuth %s°") % [
+		Fmt.local_time(String(answer.get("utc", ""))),
+		Fmt.number(float(answer.get("elevation_deg", 0.0)), 1),
+		Fmt.number(float(answer.get("grid_azimuth_deg", 0.0)), 1),
+	]
+
+
+## Shows a refused sun time or sun (T-234): the message as the backend gave it. Emits nothing.
+func show_sun_refusal(message: String) -> void:
+	_sun_status.text = message
 
 
 ## Shows the render choices without emitting anything (T-144 A).
@@ -195,6 +255,7 @@ func _build() -> void:
 	grid.add_child(_opacity_note)
 
 	_build_rendering(grid)
+	_build_sun(grid)
 	_build_diagnostics(column)
 	_build_overpass(column)
 

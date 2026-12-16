@@ -48,11 +48,18 @@ func setup(checks: ChecksSession, camera_source: Callable, table_source: Callabl
 	_position_source = position_source
 	checks.changed.connect(queue_redraw)
 	EventBus.view_changed.connect(queue_redraw)
+	Session.view().changed.connect(queue_redraw)
 
 
 ## Whether the Checks view mode is on: the scene dimmed under the markers.
 static func dims() -> bool:
 	return Session.view().mode() == ViewState.CHECKS
+
+
+## Whether the markers and bands are drawn: only when the editing overlays are shown (T-234, ADR 0025 §3). The look's presentation
+## hides them unless "Show editing overlays" is on; the overlay's own `visible` is never written.
+static func drawn_when_shown() -> bool:
+	return Session.view().overlays_shown()
 
 
 ## What the last draw drew, each `{id, kind ("band" or "marker"), severity, colour, s_from, s_to, points}`: what the tests compare
@@ -110,7 +117,7 @@ static func pick(drawn: Array[Dictionary], at: Vector2, radius_px: float) -> Str
 
 
 func _process(_delta: float) -> void:
-	if _checks == null or not is_visible_in_tree():
+	if _checks == null or not is_visible_in_tree() or not drawn_when_shown():
 		return
 	if _checks.issues().is_empty() and _drawn.is_empty() and not dims():
 		return
@@ -123,7 +130,7 @@ func _process(_delta: float) -> void:
 
 func _draw() -> void:
 	_drawn.clear()
-	if _checks == null:
+	if _checks == null or not drawn_when_shown():
 		return
 	# Nothing of the overlay is drawn under a floating panel (T-199 item 1): a translucent card would show its markers through.
 	_covered = ViewClearance.blocked(self)

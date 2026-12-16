@@ -134,6 +134,10 @@ MESSAGES: Final[dict[str, str]] = {
     "drawing.definition": "line {line}, column {column}: {message}",
     "drawing.too_large": "the drawing has {points} points, more than the {limit} it may hold",
     "drawing.face": "the face '{face}' is not regular or bold",
+    # the scene's sun (T-234, ADR 0025 §2): the project's place and the time of `scene.sun`
+    "scene.sun.no_location": "the project has no CRS or base point, so it has no place for the sun",
+    "scene.sun.naive_time": "the time '{time}' has no zone; give it as UTC, such as 2026-06-21T13:00:00Z",
+    "scene.sun.bad_time": "the time '{time}' is not an ISO 8601 date and time",
 }
 
 

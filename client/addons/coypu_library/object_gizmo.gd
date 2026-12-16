@@ -49,6 +49,11 @@ var _committing := false
 var _moves := 0
 
 
+## An editing overlay (T-234): drawn on the overlay layer, which the presentation look takes away from the cameras when the overlays are off.
+func _enter_tree() -> void:
+	ViewLook.tag_overlay(self)
+
+
 func _init(request: Callable = Callable(), on_ghost: Callable = Callable()) -> void:
 	name = "ObjectGizmo"
 	_request = request

@@ -19,6 +19,11 @@ var _instances := 0
 var _warning := false
 
 
+## An editing overlay (T-234): drawn on the overlay layer, which the presentation look takes away from the cameras when the overlays are off.
+func _enter_tree() -> void:
+	ViewLook.tag_overlay(self)
+
+
 func _init() -> void:
 	name = "PlacementGhost"
 	_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

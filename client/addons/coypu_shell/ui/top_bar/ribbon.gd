@@ -25,6 +25,10 @@ signal view_mode_chosen(mode: StringName)
 ## The Mode menu chose a Diagnostics quantity or scale (T-144 C).
 signal view_quantity_chosen(quantity: StringName)
 signal view_scale_chosen(scale: StringName)
+## The Look menu chose a look (T-234): the shell sets it and keeps the choice.
+signal look_chosen(look: StringName)
+## The Look menu's "Show editing overlays" was ticked or cleared (T-234).
+signal overlays_chosen(on: bool)
 ## The variant switcher's "Variants…" was pressed (T-182): the shell opens the Variants dialog.
 signal variants_requested()
 
@@ -121,6 +125,9 @@ const CMD_CAMERA_WAYSIDE := &"view.camera_wayside"
 const CMD_CAMERA_CAB := &"view.camera_cab"
 const CMD_CAMERA_PLAN := &"view.camera_plan"
 const CMD_VIEW_MODE := &"view.mode"
+## The Look section of the Mode menu (T-234): its two radio items, and the editing-overlays check item after them.
+const LOOK_ITEMS: Array[StringName] = [ViewState.ENGINEERING, ViewState.PRESENTATION]
+const OVERLAYS_ITEM := &"overlays"
 const CMD_SOURCE_BOUNDARIES := &"view.source_boundaries"
 const CMD_SETTINGS := &"app.settings"
 
@@ -156,6 +163,8 @@ var _active_tab: StringName = TAB_HOME
 var _compact := false
 var _icon_px := 18
 var _view_mode: StringName = ViewState.REALISTIC
+var _look: StringName = ViewState.ENGINEERING
+var _show_overlays := false
 var _view_quantity: StringName = ViewState.CURVATURE
 var _view_scale: StringName = ViewState.RAMP
 var _variant_picker: VariantPicker
@@ -362,9 +371,9 @@ static func default_commands() -> Array[Dictionary]:
 			"tip": TranslationServer.translate("Cab camera: the driver's view from the lead car."),
 		},
 		{
-			"id": CMD_VIEW_MODE, "group": &"view", "label": TranslationServer.translate("Realistic"), "full": TranslationServer.translate("View mode"), "short": TranslationServer.translate("Realistic"),
+			"id": CMD_VIEW_MODE, "group": &"view", "label": TranslationServer.translate("Realistic"), "full": TranslationServer.translate("View mode and look"), "short": TranslationServer.translate("Realistic"),
 			"icon": "view_mode", "menu": true, "action": "shell_view_mode", "route": &"shell",
-			"tip": TranslationServer.translate("How the 3D view draws the scene. The panels and the ribbon do not change."),
+			"tip": TranslationServer.translate("How the 3D view draws the scene, its look (engineering or presentation) and the editing overlays. The panels and the ribbon do not change."),
 		},
 		{
 			"id": CMD_SOURCE_BOUNDARIES, "group": &"view", "label": TranslationServer.translate("Source boundaries"), "short": TranslationServer.translate("Sources"),
@@ -414,6 +423,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	EventBus.view_changed.connect(_sync_look_from_view)
 	if _commands.is_empty():
 		build(default_commands())
 
@@ -977,7 +987,10 @@ func _check_view_items(popup: PopupMenu) -> void:
 		var value: Variant = popup.get_item_metadata(index)
 		if value == null:
 			continue
-		popup.set_item_checked(index, value == _view_mode or value == _view_quantity or value == _view_scale)
+		if value == OVERLAYS_ITEM:
+			popup.set_item_checked(index, _show_overlays)
+		else:
+			popup.set_item_checked(index, value == _view_mode or value == _view_quantity or value == _view_scale or value == _look)
 
 
 ## The Mode menu's popup, for the shell's tests and the capture driver; null before the ribbon is built.
@@ -1028,6 +1041,13 @@ func _fill_view_mode_menu(menu: MenuButton) -> void:
 	popup.add_separator()
 	for scale in SCALE_ITEMS:
 		_add_view_radio(popup, scale_labels()[scale], scale)
+	popup.add_separator(TranslationServer.translate("Look"))
+	for look in LOOK_ITEMS:
+		_add_view_radio(popup, look_label(look), look)
+	popup.add_separator()
+	var index := popup.item_count
+	popup.add_check_item(TranslationServer.translate("Show editing overlays"), index)
+	popup.set_item_metadata(index, OVERLAYS_ITEM)
 	popup.id_pressed.connect(_on_view_menu_pressed)
 	_check_view_items(popup)
 
@@ -1038,9 +1058,36 @@ func _add_view_radio(popup: PopupMenu, label: String, value: StringName) -> void
 	popup.set_item_metadata(index, value)
 
 
+## The name of a look as the Look menu and its button show it (T-234).
+static func look_label(look: StringName) -> String:
+	return TranslationServer.translate("Presentation") if look == ViewState.PRESENTATION else TranslationServer.translate("Engineering")
+
+
+## Shows `look` as the Mode menu's checked Look item, without emitting anything (T-234).
+func set_look(look: StringName) -> void:
+	_look = look
+	_sync_view_checks()
+
+
+## Shows whether the editing overlays are on, as the Mode menu's check item, without emitting anything (T-234).
+func set_show_overlays(on: bool) -> void:
+	_show_overlays = on
+	_sync_view_checks()
+
+
+## The Mode menu follows the view state, so a look chosen elsewhere shows here too (T-234).
+func _sync_look_from_view() -> void:
+	set_look(Session.view().look())
+	set_show_overlays(Session.view().show_overlays())
+
+
 func _on_view_menu_pressed(id: int) -> void:
-	var value: StringName = view_mode_popup().get_item_metadata(view_mode_popup().get_item_index(id))
-	if QUANTITY_ITEMS.has(value):
+	var value: Variant = view_mode_popup().get_item_metadata(view_mode_popup().get_item_index(id))
+	if value == OVERLAYS_ITEM:
+		overlays_chosen.emit(not _show_overlays)
+	elif LOOK_ITEMS.has(value):
+		look_chosen.emit(value)
+	elif QUANTITY_ITEMS.has(value):
 		view_quantity_chosen.emit(value)
 	elif SCALE_ITEMS.has(value):
 		view_scale_chosen.emit(value)

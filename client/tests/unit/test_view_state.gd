@@ -240,7 +240,7 @@ func test_wireframe_generation_is_switched_on_as_the_scene_enters_the_tree() -> 
 func test_the_mode_menu_lists_the_four_modes_then_the_diagnostics_groups() -> void:
 	var shell := await _make_shell()
 	var popup := _menu().get_popup()
-	assert_int(popup.item_count).is_equal(12)
+	assert_int(popup.item_count).is_equal(17)
 	assert_str(popup.get_item_text(0)).is_equal("Realistic")
 	assert_str(popup.get_item_text(1)).is_equal("Wireframe")
 	assert_str(popup.get_item_text(2)).is_equal("X-ray")
@@ -253,6 +253,11 @@ func test_the_mode_menu_lists_the_four_modes_then_the_diagnostics_groups() -> vo
 	assert_bool(popup.is_item_separator(9)).is_true()
 	assert_str(popup.get_item_text(10)).is_equal("Ramp")
 	assert_str(popup.get_item_text(11)).is_equal("Limits")
+	assert_bool(popup.is_item_separator(12)).is_true()
+	assert_str(popup.get_item_text(13)).is_equal("Engineering")
+	assert_str(popup.get_item_text(14)).is_equal("Presentation")
+	assert_bool(popup.is_item_separator(15)).is_true()
+	assert_str(popup.get_item_text(16)).is_equal("Show editing overlays")
 	assert_bool(popup.is_item_radio_checkable(0)).is_true()
 	assert_bool(popup.is_item_checked(0)).is_true()
 	assert_bool(popup.is_item_checked(1)).is_false()
@@ -417,7 +422,7 @@ func test_the_rendering_rows_share_the_grid_of_the_other_rows() -> void:
 	for child in grid.get_children():
 		if child is Label and (child as Label).theme_type_variation == &"PanelTitle":
 			headings.append((child as Label).text)
-	assert_array(headings).is_equal(["Rendering"])
+	assert_array(headings).is_equal(["Rendering", "Sun"])
 	var section := grid.get_parent()
 	var limits_heading := false
 	for child in section.get_children():

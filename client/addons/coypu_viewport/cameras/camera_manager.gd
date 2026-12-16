@@ -61,6 +61,7 @@ func install_rig(mode: Mode, rig: CameraRig) -> void:
 	_rigs.append(rig)
 	add_child(rig)
 	rig.camera().current = false
+	ViewLook.apply_camera_overlays(rig.camera())
 	rig.bind_subject(_subject, _controller)
 	if _corridor != null:
 		rig.bind_corridor(_corridor, _table)
@@ -164,6 +165,7 @@ func _activate(mode: Mode) -> void:
 	_mode = mode
 	for i in _rigs.size():
 		_rigs[i].camera().current = i == mode
+	ViewLook.apply_camera_overlays(_rigs[mode].camera())
 	_rigs[mode].activated()
 
 

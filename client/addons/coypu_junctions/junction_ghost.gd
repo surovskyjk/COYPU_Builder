@@ -30,6 +30,11 @@ var _refused := false
 var _updates := 0
 
 
+## An editing overlay (T-234): drawn on the overlay layer, which the presentation look takes away from the cameras when the overlays are off.
+func _enter_tree() -> void:
+	ViewLook.tag_overlay(self)
+
+
 func _init() -> void:
 	name = "JunctionGhost"
 	# The ghost's own points are the backend's and the frame tables', base-relative and static to within ADR 0026 §3's error: the node

@@ -14,6 +14,11 @@ var _vertex_count := 0
 var _warning := false
 
 
+## An editing overlay (T-234): drawn on the overlay layer, which the presentation look takes away from the cameras when the overlays are off.
+func _enter_tree() -> void:
+	ViewLook.tag_overlay(self)
+
+
 func _ready() -> void:
 	mesh = _mesh
 	layers = RENDER_LAYER

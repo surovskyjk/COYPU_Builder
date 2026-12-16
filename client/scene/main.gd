@@ -101,6 +101,7 @@ var _library_editor: LibraryEditor  # the library and the placement tools of the
 var _systems_editor: SystemsEditor  # the systems by rule of the Systems addon (T-198)
 var _junction_editor: JunctionEditor  # the junctions of the Junctions addon (T-188)
 var _measure_editor: MeasureEditor  # the measure tool of the Measure addon (T-202)
+var _sun_light: SunLight  # the presentation look's sun, posed from scene.sun (T-234)
 
 var _timeline: TimelineState
 var _playback: PlaybackController
@@ -158,6 +159,7 @@ static func register_view_globals() -> void:
 	RenderingServer.global_shader_parameter_add(XRAY_RADIUS_PARAM, RenderingServer.GLOBAL_VAR_TYPE_FLOAT, XRAY_RADIUS_MIN_M)
 	RenderingServer.global_shader_parameter_add(TERRAIN_OPACITY_PARAM, RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0)
 	RenderingServer.global_shader_parameter_add(DIAGNOSTICS_ON_PARAM, RenderingServer.GLOBAL_VAR_TYPE_BOOL, false)
+	ViewLook.register_ground_global()
 
 
 ## Test seam (T-144 B review item 4): what the global shader writes call instead of the renderer, given `(name, value)`, so a test reads what
@@ -307,6 +309,7 @@ func _ready() -> void:
 	add_child(_measure_editor)
 	_measure_editor.setup(self, _world as SubViewport, _shell)
 	_shell.ribbon().command_invoked.connect(_measure_editor.on_command)
+	wire_look()
 
 	# A scene reload (T-145 B) finds the backend up already: it starts nothing, and bootstraps from the backend's project.
 	if Backend.state() == Backend.State.DISCONNECTED:
@@ -324,6 +327,54 @@ func _ready() -> void:
 
 func camera_manager() -> CameraManager:
 	return _camera_manager
+
+
+## The presentation look (T-234, ADR 0025 §2 and §3): the sun, and the look applied to the 3D view on every view change. The look's
+## choice is the Look menu in the ribbon's View group, which the shell wires. The look changes how the scene is drawn, so this only
+## wires them; it never changes the scene's content.
+func wire_look() -> void:
+	_sun_light = SunLight.new()
+	add_child(_sun_light)
+	_sun_light.setup(_world.get_node("DirectionalLight3D") as DirectionalLight3D, Callable(Backend, "request"))
+	_sun_light.posed.connect(_on_sun_posed)
+	_sun_light.answered.connect(_shell.show_sun_answer)
+	_sun_light.refused.connect(_shell.show_sun_refusal)
+	_shell.sun_time_chosen.connect(_sun_light.set_time)
+	EventBus.view_changed.connect(_on_look_changed)
+	EventBus.alignments_changed.connect(_on_sun_place_changed)
+	Origin.base_point_changed.connect(_on_sun_base_point_changed)
+	_on_look_changed()
+
+
+func _on_look_changed() -> void:
+	var view := Session.view()
+	_apply_look()
+	ViewLook.apply_finished_ground(view.look())
+	_corridor.set_lod_scale(ViewLook.lod_scale())
+	_context.range_m = ContextField.CONTEXT_RANGE_M * ViewLook.lod_scale()
+	ViewLook.apply_overlays(_world, view.overlays_shown())
+	_sun_light.pose(view.look())
+
+
+## Applies the look to the 3D view (T-234). Run again when the sun is posed: the presentation exposure reads the sun's elevation, which the
+## look does not have until the backend answers.
+func _apply_look() -> void:
+	ViewLook.apply(Session.view().look(), _world.get_node("WorldEnvironment") as WorldEnvironment,
+			_world.get_node("DirectionalLight3D") as DirectionalLight3D, _world as SubViewport)
+
+
+func _on_sun_posed(below_horizon: bool) -> void:
+	_apply_look()
+	if below_horizon:
+		_shell.show_message(tr("The sun is below the horizon, so the sky alone lights the scene"))
+
+
+func _on_sun_place_changed() -> void:
+	_sun_light.refresh()
+
+
+func _on_sun_base_point_changed(_easting: float, _northing: float, _height: float) -> void:
+	_sun_light.refresh()
 
 
 ## The node the placed layers sit under (T-233): an identity transform, child of the 3D viewport.
@@ -387,6 +438,11 @@ func structure_editor() -> StructureEditor:
 ## The sections and the corridor (T-180): the capture driver builds a corridor through it.
 func corridor_editor() -> CorridorEditor:
 	return _corridor_editor
+
+
+## The presentation look's sun (T-234), for the capture driver to set the sun's time.
+func sun_light() -> SunLight:
+	return _sun_light
 
 
 ## The 3D viewport the view mode and the render settings apply to (T-144 A): the view area's SubViewport, never the window.

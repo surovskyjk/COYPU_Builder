@@ -40,6 +40,13 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `wbs.unknown_code` | `code` | `the rule names the code '{code}', which is not a node of this template` |
 | `wbs.unknown_match_key` | `name` | `'{name}' is not a match key` |
 
+## coypu_kernel
+
+| Key | Arguments | English template |
+| --- | --- | --- |
+| `sun.latitude_range` | `lat_deg` | `the latitude must be between -90 and 90 degrees, got {lat_deg:g}` |
+| `sun.naive_time` | `time` | `the sun's time must name its zone (UTC), got the naive time '{time}'` |
+
 ## coypu_document
 
 | Key | Arguments | English template |
@@ -327,6 +334,9 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `review.snapshot_too_large` | `limit` | `a snapshot holds at most {limit} bytes (15 MiB)` |
 | `review.snapshot_unknown` | `sha256` | `no snapshot has the SHA-256 {sha256}: attach it first, or it has expired` |
 | `review.unknown_topic` | `id` | `no review topic has the id {id}` |
+| `scene.sun.bad_time` | `time` | `the time '{time}' is not an ISO 8601 date and time` |
+| `scene.sun.naive_time` | `time` | `the time '{time}' has no zone; give it as UTC, such as 2026-06-21T13:00:00Z` |
+| `scene.sun.no_location` | — | `the project has no CRS or base point, so it has no place for the sun` |
 | `sheet.field_key` | `key` | `the field key '{key}' is not valid: a letter, then letters, digits, '.' or '_'` |
 | `sheet.field_value` | `key` | `the value of the field '{key}' is too long or holds a control character` |
 | `sheet.fields` | `limit` | `a sheet holds at most {limit} user fields` |

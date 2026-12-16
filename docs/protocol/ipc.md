@@ -2906,6 +2906,33 @@ Write one binary glTF (GLB) of a variant's scene: the terrain at the finest leve
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`, `E_INTERNAL`, `E_READ_ONLY`, `E_CANCELLED`, `E_DEADLINE`
 
+### `scene.sun`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The sun over the project's base point at a UTC time: its azimuth and elevation, its grid azimuth and its direction in Godot axes. Without `utc`, the project setting `sun.utc` is used, whose default is the June solstice of 2026 at 14:00 local standard time. A project with no CRS or base point is refused with `scene.sun.no_location`; a time with no zone with `scene.sun.naive_time`.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `utc` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `utc` | `str` | required |
+| `lat_deg` | `float` | required |
+| `lon_deg` | `float` | required |
+| `azimuth_deg` | `float` | required |
+| `elevation_deg` | `float` | required |
+| `grid_azimuth_deg` | `float` | required |
+| `direction` | `tuple[float, float, float]` | required |
+| `below_horizon` | `bool` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_CRS_REQUIRED`
+
 ### `entity.set_status`
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none

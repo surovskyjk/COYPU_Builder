@@ -13,6 +13,7 @@ which keeps the world right-handed. A frame (tangent, left, up) becomes a Godot 
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import TYPE_CHECKING
@@ -110,6 +111,35 @@ class ProjectCRS:
     def __repr__(self) -> str:
         epsg = self.epsg
         return f"ProjectCRS({'EPSG:' + str(epsg) if epsg else self.name!r})"
+
+
+GRID_CONVERGENCE_STEP_M: float = 100.0
+"""The length of the north step whose grid bearing gives the convergence (T-234): 50 m either side of the
+point."""
+
+
+def grid_convergence_deg(crs: ProjectCRS, e: float, n: float) -> float:
+    """The meridian convergence of `crs` at (e, n), in degrees, as PROJ defines it (pyproj's
+    `meridian_convergence`): the grid azimuth is the true azimuth minus this value.
+
+    Computed numerically on the CRS's own geodetic datum: a 100 m step due north on its ellipsoid, centred on
+    the point, is taken into the CRS, and its grid bearing θ is measured from grid north, clockwise. True
+    north then lies at grid bearing θ, so the convergence is −θ. For EPSG:5514 at Kralupy it is about −7.9°.
+    """
+    from pyproj import Geod  # deferred: pyproj costs about 0.6 s at start-up (ADR 0012)
+
+    geographic = crs.crs.geodetic_crs
+    lon, lat = crs.to_crs(geographic, float(e), float(n))
+    ellipsoid = geographic.ellipsoid
+    geod = Geod(a=ellipsoid.semi_major_metre, rf=ellipsoid.inverse_flattening)
+    half = GRID_CONVERGENCE_STEP_M / 2.0
+    south_lon, south_lat, _ = geod.fwd(float(lon), float(lat), 180.0, half)
+    north_lon, north_lat, _ = geod.fwd(float(lon), float(lat), 0.0, half)
+    e_south, n_south = crs.from_crs(geographic, south_lon, south_lat)
+    e_north, n_north = crs.from_crs(geographic, north_lon, north_lat)
+    d_east = float(e_north) - float(e_south)
+    d_north = float(n_north) - float(n_south)
+    return -math.degrees(math.atan2(d_east, d_north))
 
 
 # --- domain (E, N, H) ⇄ local ⇄ Godot -------------------------------------------------------------------

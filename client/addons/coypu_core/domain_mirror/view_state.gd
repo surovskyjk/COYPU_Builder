@@ -26,9 +26,17 @@ const RAMP := &"ramp"
 const LIMITS := &"limits"
 const SCALES: Array[StringName] = [RAMP, LIMITS]
 
+## The look (T-234, ADR 0025 §3): how the 3D view is rendered, apart from its mode and the UI preset. `vr` is filled in by T-237.
+const ENGINEERING := &"engineering"
+const PRESENTATION := &"presentation"
+const VR := &"vr"
+const LOOKS: Array[StringName] = [ENGINEERING, PRESENTATION, VR]
+
 var _mode: StringName = REALISTIC
 var _quantity: StringName = CURVATURE
 var _scale: StringName = RAMP
+var _look: StringName = ENGINEERING
+var _show_overlays := false
 
 
 func mode() -> StringName:
@@ -64,4 +72,34 @@ func set_scale(scale: StringName) -> void:
 	if not SCALES.has(scale) or scale == _scale:
 		return
 	_scale = scale
+	changed.emit()
+
+
+## The look (T-234). Unknown looks are ignored. Emits [signal changed] only on a real change.
+func look() -> StringName:
+	return _look
+
+
+func set_look(look: StringName) -> void:
+	if not LOOKS.has(look) or look == _look:
+		return
+	_look = look
+	changed.emit()
+
+
+## Whether the editing overlays (handles, ghosts, issue markers, labels) are drawn (T-234). The presentation look hides them
+## unless "Show editing overlays" is on; every other look draws them.
+func overlays_shown() -> bool:
+	return _look != PRESENTATION or _show_overlays
+
+
+## The "Show editing overlays" choice (T-234): it matters in the presentation look only.
+func show_overlays() -> bool:
+	return _show_overlays
+
+
+func set_show_overlays(on: bool) -> void:
+	if on == _show_overlays:
+		return
+	_show_overlays = on
 	changed.emit()

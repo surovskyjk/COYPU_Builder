@@ -326,3 +326,27 @@ func test_shader_reads_the_palette_not_its_own_colours() -> void:
 	assert_object(drawn.get_shader_parameter("palette_tex")).is_same(TerrainMaterial.palette_texture())
 	var outlined := TerrainMaterial.for_boundaries(_zeros(_SAMPLES))
 	assert_object(outlined.get_shader_parameter("palette_tex")).is_same(TerrainMaterial.palette_texture())
+
+
+## The presentation ground replaces the shaded relief alone (T-234, round 4): a tile whose imagery is the relief source is flagged,
+## and one with a real imagery source among its winners keeps its photo, so the grass family never hides an orthophoto.
+func test_only_a_tile_drawn_by_the_relief_alone_takes_the_presentation_ground() -> void:
+	assert_bool(TerrainMaterial.relief_only_of(PackedStringArray([TerrainField.RELIEF_SOURCE]))).is_true()
+	assert_bool(TerrainMaterial.relief_only_of(PackedStringArray([TerrainField.RELIEF_SOURCE, "ortho"]))).is_false()
+	assert_bool(TerrainMaterial.relief_only_of(PackedStringArray(["ortho"]))).is_false()
+	assert_bool(TerrainMaterial.relief_only_of(PackedStringArray())).is_false()
+	var job := {"jpeg": _marked_jpeg(), "alpha": PackedByteArray(), "source_index": _zeros(_SAMPLES)}
+	TerrainMaterial.decode_job(job)
+	var material := TerrainMaterial.for_images(job["albedo"], null, job["source_image"])
+	assert_bool(material.get_shader_parameter("relief_only") == true).is_false()
+	material.set_relief_only(true)
+	assert_bool(material.get_shader_parameter("relief_only") == true).is_true()
+
+
+## Both shaders read the presentation global and carry the grass colour, so an undraped tile and a relief-drawn one agree (T-234).
+func test_both_terrain_shaders_carry_the_presentation_ground() -> void:
+	for code in [TerrainMaterial.SHADER_CODE, TerrainMaterial.NEUTRAL_SHADER_CODE]:
+		assert_bool(code.contains("global uniform float coypu_presentation_ground;")).is_true()
+		assert_bool(code.contains("vec3 ground_colour(vec3 world)")).is_true()
+	assert_bool(TerrainMaterial.SHADER_CODE.contains("if (relief_only && coypu_presentation_ground > 0.5 && !diagnostics_on)")).is_true()
+	assert_bool(TerrainMaterial.NEUTRAL_SHADER_CODE.contains("coypu_presentation_ground > 0.5")).is_true()

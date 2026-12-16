@@ -18,6 +18,7 @@ from coypu_protocol.messages_ifc import IFC_METHODS  # T-222: the IFC feature's 
 from coypu_protocol.messages_interop import INTEROP_METHODS  # T-228: the glTF scene export
 from coypu_protocol.messages_quantities import QUANTITY_EVENTS, QUANTITY_METHODS  # T-211 B: the quantities
 from coypu_protocol.messages_review import REVIEW_METHODS  # T-229 A: the review topics' wire names
+from coypu_protocol.messages_scene import SCENE_METHODS  # T-234: the scene's sun
 from coypu_protocol.messages_variants import (  # noqa: F401 (the variant wire names, re-exported)
     VARIANT_METHODS,
     CompareObjectDTO,
@@ -4296,6 +4297,8 @@ FEATURE_METHODS: tuple[tuple[MethodSpec, ...], ...] = (
     QUANTITY_METHODS,
     # T-228: the glTF scene export (ADR 0028 §6)
     INTEROP_METHODS,
+    # T-234: the scene's sun (ADR 0025 §2)
+    SCENE_METHODS,
 )
 """The feature modules' method tuples (T-208, Part D). Each `messages_<feature>.py` exposes its tuple; add it
 here and its methods join the table at the slot in `_METHODS_AS_DECLARED`. See docs/tasks/README.md, "Adding

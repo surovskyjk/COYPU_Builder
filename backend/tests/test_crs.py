@@ -8,6 +8,7 @@ from coypu_kernel.crs import (
     ProjectCRS,
     basis_to_godot,
     from_local,
+    grid_convergence_deg,
     points_to_godot,
     quaternion_from_matrix,
     to_local,
@@ -87,3 +88,40 @@ def test_quaternion_from_matrix_matches_scipy_up_to_sign():
     dots = np.abs((ours * ref).sum(axis=1))
     assert np.allclose(dots, 1.0, atol=1e-9)
     assert quaternion_from_matrix(np.eye(3)).tolist() == pytest.approx([0.0, 0.0, 0.0, 1.0])
+
+
+# --- T-234: the grid convergence (ADR 0025 §2)
+# ----------------------------------------------------------------
+
+# Three points of the Kralupy fixture's area in EPSG:5514: its first point and two offsets of 2 km.
+KRALUPY_GRID_POINTS = (
+    (-732995.803073, -1024754.350001),
+    (-730995.803073, -1026754.350001),
+    (-734995.803073, -1022754.350001),
+)
+
+
+def test_grid_convergence_agrees_with_pyproj_at_kralupy(krovak):
+    from pyproj import CRS, Proj
+
+    proj = Proj(CRS.from_user_input("EPSG:5514"))
+    for e, n in KRALUPY_GRID_POINTS:
+        lon, lat = krovak.to_wgs84(e, n)
+        reference = proj.get_factors(float(lon), float(lat)).meridian_convergence
+        assert grid_convergence_deg(krovak, e, n) == pytest.approx(reference, abs=1e-3)
+
+
+def test_grid_convergence_is_zero_on_a_utm_central_meridian():
+    utm = ProjectCRS(32633)
+    e, n = utm.from_crs("EPSG:4326", 15.0, 50.0)
+    assert abs(grid_convergence_deg(utm, float(e), float(n))) < 1e-6
+
+
+def test_grid_convergence_has_the_sign_of_pyproj_east_of_the_central_meridian():
+    from pyproj import CRS, Proj
+
+    utm = ProjectCRS(32633)
+    e, n = utm.from_crs("EPSG:4326", 17.0, 50.0)
+    reference = Proj(CRS.from_user_input("EPSG:32633")).get_factors(17.0, 50.0).meridian_convergence
+    assert reference > 1.0
+    assert grid_convergence_deg(utm, float(e), float(n)) == pytest.approx(reference, abs=1e-3)

@@ -1,0 +1,162 @@
+{
+  "families": {
+    "ballast": {
+      "index": 0,
+      "albedo": [
+        0.45,
+        0.43,
+        0.39
+      ],
+      "roughness": 1.0,
+      "metallic": 0.0,
+      "variation": 0.3,
+      "patterns": [
+        "ballast"
+      ]
+    },
+    "concrete": {
+      "index": 1,
+      "albedo": [
+        0.62,
+        0.61,
+        0.58
+      ],
+      "roughness": 0.85,
+      "metallic": 0.0,
+      "variation": 0.1,
+      "patterns": [
+        "concrete",
+        "building_wall"
+      ]
+    },
+    "steel": {
+      "index": 2,
+      "albedo": [
+        0.46,
+        0.48,
+        0.51
+      ],
+      "roughness": 0.45,
+      "metallic": 0.8,
+      "variation": 0.06,
+      "patterns": [
+        "steel",
+        "copper",
+        "barrier",
+        "signal_head",
+        "mesh"
+      ]
+    },
+    "asphalt": {
+      "index": 3,
+      "albedo": [
+        0.18,
+        0.18,
+        0.19
+      ],
+      "roughness": 0.9,
+      "metallic": 0.0,
+      "variation": 0.12,
+      "patterns": [
+        "asphalt",
+        "pavement",
+        "building_roof"
+      ]
+    },
+    "grass": {
+      "index": 4,
+      "albedo": [
+        0.3,
+        0.42,
+        0.2
+      ],
+      "roughness": 0.95,
+      "metallic": 0.0,
+      "variation": 0.25,
+      "patterns": [
+        "grass",
+        "foliage",
+        "shrub",
+        "canopy",
+        "canopy_edge",
+        "canopy_top"
+      ]
+    },
+    "gravel": {
+      "index": 5,
+      "albedo": [
+        0.5,
+        0.48,
+        0.44
+      ],
+      "roughness": 0.95,
+      "metallic": 0.0,
+      "variation": 0.4,
+      "patterns": [
+        "gravel"
+      ]
+    },
+    "water": {
+      "index": 6,
+      "albedo": [
+        0.2,
+        0.42,
+        0.55
+      ],
+      "roughness": 0.08,
+      "metallic": 0.0,
+      "variation": 0.05,
+      "patterns": [
+        "water",
+        "watercourse"
+      ]
+    },
+    "timber": {
+      "index": 7,
+      "albedo": [
+        0.36,
+        0.25,
+        0.14
+      ],
+      "roughness": 0.9,
+      "metallic": 0.0,
+      "variation": 0.2,
+      "patterns": [
+        "wood",
+        "bark",
+        "sleeper",
+        "sleepers",
+        "timber",
+        "bearer"
+      ]
+    },
+    "rail_steel": {
+      "index": 8,
+      "albedo": [
+        0.3,
+        0.31,
+        0.33
+      ],
+      "roughness": 0.35,
+      "metallic": 0.9,
+      "variation": 0.04,
+      "patterns": [
+        "rail",
+        "rail_left",
+        "rail_right",
+        "stock",
+        "switch_blade",
+        "closure",
+        "crossing_nose",
+        "wing",
+        "check",
+        "through"
+      ]
+    }
+  },
+  "fallback": [
+    "rubber",
+    "insulator",
+    "tree_*"
+  ]
+}

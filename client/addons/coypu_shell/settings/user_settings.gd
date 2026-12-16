@@ -63,6 +63,8 @@ var _opacity := -1.0  # < 0: not chosen
 var _view_mode: StringName = ViewState.REALISTIC
 var _view_quantity: StringName = ViewState.CURVATURE
 var _view_scale: StringName = ViewState.RAMP
+var _view_look: StringName = ViewState.ENGINEERING  # T-234: the 3D view's look
+var _show_overlays := false  # T-234: "Show editing overlays", for the presentation look
 var _terrain_opacity := 1.0  # T-144 B: the Layers slider, 0 to 1
 var _msaa := MSAA_DEFAULT
 var _taa := false
@@ -155,6 +157,31 @@ func set_terrain_source_boundaries(on: bool) -> void:
 ## The view's mode, quantity and scale (T-144 A), as [ViewState] keeps them. Realistic, curvature and ramp until chosen.
 func view_mode() -> StringName:
 	return _view_mode
+
+
+## The 3D view's look (T-234), as [ViewState] keeps it. Engineering until chosen.
+func view_look() -> StringName:
+	return _view_look
+
+
+## An unknown look is ignored.
+func set_view_look(look: StringName) -> void:
+	if not ViewState.LOOKS.has(look) or look == _view_look:
+		return
+	_view_look = look
+	changed.emit()
+
+
+## "Show editing overlays" (T-234): kept for the presentation look.
+func show_overlays() -> bool:
+	return _show_overlays
+
+
+func set_show_overlays(on: bool) -> void:
+	if on == _show_overlays:
+		return
+	_show_overlays = on
+	changed.emit()
 
 
 ## An unknown mode is ignored.
@@ -421,6 +448,8 @@ func save() -> bool:
 	config.set_value(VIEW_SECTION, "mode", String(_view_mode))
 	config.set_value(VIEW_SECTION, "quantity", String(_view_quantity))
 	config.set_value(VIEW_SECTION, "scale", String(_view_scale))
+	config.set_value(VIEW_SECTION, "look", String(_view_look))
+	config.set_value(VIEW_SECTION, "show_overlays", _show_overlays)
 	config.set_value(VIEW_SECTION, "terrain_opacity", _terrain_opacity)
 	config.set_value(RENDER_SECTION, "msaa", _msaa)
 	config.set_value(RENDER_SECTION, "taa", _taa)
@@ -511,6 +540,10 @@ func _load_view(key: String, value: String) -> void:
 		_view_scale = StringName(text)
 	elif key == "terrain_opacity" and value.is_valid_float() and is_finite(value.to_float()):
 		_terrain_opacity = clampf(value.to_float(), 0.0, 1.0)
+	elif key == "look" and ViewState.LOOKS.has(StringName(text)):
+		_view_look = StringName(text)
+	elif key == "show_overlays" and (value == "true" or value == "false"):
+		_show_overlays = value == "true"
 
 
 ## One line of the `[render]` section: an MSAA count from [constant MSAA_CHOICES], or `true` or `false` for TAA.

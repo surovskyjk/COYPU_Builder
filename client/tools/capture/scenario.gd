@@ -63,7 +63,7 @@ const LUMA_MEAN_MIN := 0.05
 const LUMA_MEAN_MAX := 0.95
 
 const LOCALES: Array[String] = ["pseudo"]
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast"]
 ## The keys of a `round_trip` block (T-145 B).
 const _ROUND_TRIP_KEYS: Array[String] = ["reopen_before"]
 const _SHOT_KEYS: Array[String] = [
@@ -71,7 +71,8 @@ const _SHOT_KEYS: Array[String] = [
 	"ui", "preset", "panel_opacity", "dialog", "dialog_offset_px", "overlay_text", "source_boundaries",
 	"scene_fraction_max", "import_dialog", "bottom_tab", "focus", "between_stops", "pointer", "select_source", "hidden_sources",
 	"select_alignment", "inspector_details", "view_mode", "msaa", "terrain_opacity", "diagnostics_quantity", "diagnostics_scale",
-	"context_checks", "frame_s", "tint_poses", "orbit_view", "ribbon_tab", "runs", "run_picker",
+	"context_checks", "frame_s", "tint_poses", "orbit_view", "ribbon_tab", "runs", "run_picker", "look", "overlays", "sun_utc", "mast_at_focus", "mast_offset_e_m",
+	"mast_present",
 ]
 ## The keys of a shot's `pointer` block (T-141): one of them, which places the pointer on the timeline bar or the Profile tab.
 const _POINTER_KEYS: Array[String] = ["scrub_s", "stop_index", "profile_fraction"]
@@ -80,7 +81,7 @@ const _POINTER_KEYS: Array[String] = ["scrub_s", "stop_index", "profile_fraction
 ## `first: true` runs the perf block before the shots (T-135 Part B), so it can stream terrain the shots would load.
 const _PERF_KEYS: Array[String] = [
 	"camera", "time_s", "rate", "duration_s", "ui", "preset", "panel_opacity", "bottom_tab", "baseline", "first", "view_mode",
-	"terrain_opacity", "diagnostics_quantity", "diagnostics_scale",
+	"terrain_opacity", "diagnostics_quantity", "diagnostics_scale", "look", "overlays", "sun_utc",
 ]
 
 ## Basename of the scenario file; set by the caller (the text itself carries no name).
@@ -142,6 +143,9 @@ var junction_place: Dictionary = {}
 var double_track_section: Dictionary = {}
 ## T-202: the measure tool's pictures (see [method _read_measure]); empty when the file has none.
 var measure: Dictionary = {}
+
+## Whether the scene gets one vertical mast at the project base point (T-234): the Kralupy fixture has none, so a shadow is measured on it.
+var mast := false
 
 var _errors := PackedStringArray()
 
@@ -402,6 +406,11 @@ func _read(root: Dictionary) -> void:
 		else:
 			_errors.append("locale must be one of %s, got %s" % [", ".join(LOCALES), JSON.stringify(root["locale"])])
 
+	if root.has("mast"):
+		if root["mast"] is bool:
+			mast = root["mast"]
+		else:
+			_errors.append("mast must be true or false, got %s" % JSON.stringify(root["mast"]))
 	if root.has("profile_idealised"):
 		if root["profile_idealised"] is bool:
 			profile_idealised = root["profile_idealised"]
@@ -544,6 +553,41 @@ func _read_diagnostics(label: String, raw: Dictionary, target: Dictionary) -> vo
 			_errors.append("%s: diagnostics_scale must be ramp or limits, got %s" % [label, JSON.stringify(raw["diagnostics_scale"])])
 
 
+## The look of a block (T-234): engineering or presentation, `overlays` true or false (the editing overlays in the
+## presentation look), and `sun_utc`, an ISO 8601 time in UTC that the project's sun is set to before the block.
+func _read_look(label: String, raw: Dictionary, target: Dictionary) -> void:
+	if raw.has("look"):
+		if raw["look"] is String and ViewState.LOOKS.has(StringName(raw["look"])):
+			target["look"] = raw["look"]
+		else:
+			_errors.append("%s: look must be engineering or presentation, got %s" % [label, JSON.stringify(raw["look"])])
+	if raw.has("overlays"):
+		if raw["overlays"] is bool:
+			target["overlays"] = raw["overlays"]
+		else:
+			_errors.append("%s: overlays must be true or false, got %s" % [label, JSON.stringify(raw["overlays"])])
+	if raw.has("mast_offset_e_m"):
+		if raw["mast_offset_e_m"] is float or raw["mast_offset_e_m"] is int:
+			target["mast_offset_e_m"] = float(raw["mast_offset_e_m"])
+		else:
+			_errors.append("%s: mast_offset_e_m must be a number, got %s" % [label, JSON.stringify(raw["mast_offset_e_m"])])
+	if raw.has("mast_present"):
+		if raw["mast_present"] is bool:
+			target["mast_present"] = raw["mast_present"]
+		else:
+			_errors.append("%s: mast_present must be true or false, got %s" % [label, JSON.stringify(raw["mast_present"])])
+	if raw.has("mast_at_focus"):
+		if raw["mast_at_focus"] is bool:
+			target["mast_at_focus"] = raw["mast_at_focus"]
+		else:
+			_errors.append("%s: mast_at_focus must be true or false, got %s" % [label, JSON.stringify(raw["mast_at_focus"])])
+	if raw.has("sun_utc"):
+		if raw["sun_utc"] is String and not String(raw["sun_utc"]).is_empty():
+			target["sun_utc"] = raw["sun_utc"]
+		else:
+			_errors.append("%s: sun_utc must be an ISO 8601 UTC time string, got %s" % [label, JSON.stringify(raw["sun_utc"])])
+
+
 ## The terrain opacity of a block (T-144 B): a whole percentage from 0 to 100 of the Terrain layer's opacity, as the Layers slider sets it.
 func _read_terrain_opacity(label: String, raw: Dictionary, target: Dictionary) -> void:
 	if not raw.has("terrain_opacity"):
@@ -675,6 +719,7 @@ func _read_shots(raw_shots: Array) -> void:
 			else:
 				_read_orbit_view(label, raw["orbit_view"], shot)
 		_read_view_mode(label, raw, shot)
+		_read_look(label, raw, shot)
 		_read_terrain_opacity(label, raw, shot)
 		_read_diagnostics(label, raw, shot)
 		if raw.has("msaa"):
@@ -942,6 +987,7 @@ func _read_perf(raw: Dictionary) -> void:
 	var block := {"time_s": 0.0, "rate": DEFAULT_PERF_RATE, "ui": DEFAULT_UI, "preset": DEFAULT_PRESET, "baseline": false}
 	_read_ui("perf", raw, block, false)
 	_read_view_mode("perf", raw, block)
+	_read_look("perf", raw, block)
 	_read_terrain_opacity("perf", raw, block)
 	_read_diagnostics("perf", raw, block)
 	if raw.has("baseline"):

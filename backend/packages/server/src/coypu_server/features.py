@@ -87,6 +87,8 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     "quantities.get": FeatureHandler("coypu_server.quantity_jobs", "handle_quantities_get"),
     # T-228: the glTF scene export (ADR 0028 §6)
     "gltf.export": FeatureHandler("coypu_server.gltf_views", "handle_gltf_export"),
+    # T-234: the scene's sun (ADR 0025 §2), a read
+    "scene.sun": FeatureHandler("coypu_server.scene_views", "handle_scene_sun"),
 }
 
 

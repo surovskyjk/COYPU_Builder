@@ -149,6 +149,7 @@ func mesh_instance() -> MeshInstance3D:
 func set_imagery(material: TerrainMaterial, imagery_rev: int, ids: PackedStringArray, shown: bool) -> void:
 	_material = material
 	_material.set_boundaries(_boundaries)
+	_material.set_relief_only(TerrainMaterial.relief_only_of(ids))
 	imagery_revision = imagery_rev
 	imagery_source_ids = ids
 	_imagery_shown = shown

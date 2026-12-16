@@ -30,6 +30,11 @@ var _pointer64 := PackedFloat64Array([0.0, 0.0, 0.0])  # the pointer, base-relat
 var _pointer_shown := false
 
 
+## An editing overlay (T-234): drawn on the overlay layer, which the presentation look takes away from the cameras when the overlays are off.
+func _enter_tree() -> void:
+	ViewLook.tag_overlay(self)
+
+
 func _init() -> void:
 	name = "MeasureGhost"
 	visible = false

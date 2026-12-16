@@ -24,6 +24,7 @@ DOCS_PATH = ROOT / "docs" / "protocol" / "messages.md"
 # The packages that hold a message-key table, in the order of the document.
 TABLE_MODULES: tuple[tuple[str, str], ...] = (
     ("coypu_design", "coypu_design.message_keys"),
+    ("coypu_kernel", "coypu_kernel.message_keys"),
     ("coypu_document", "coypu_document.message_keys"),
     ("coypu_drafting", "coypu_drafting.message_keys"),
     ("coypu_io_bcf", "coypu_io_bcf.message_keys"),

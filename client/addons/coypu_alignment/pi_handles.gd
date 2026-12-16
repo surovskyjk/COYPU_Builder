@@ -60,6 +60,11 @@ var _tangent_vertices := 0
 var _lock_reason := ""
 
 
+## An editing overlay (T-234): drawn on the overlay layer, which the presentation look takes away from the cameras when the overlays are off.
+func _enter_tree() -> void:
+	ViewLook.tag_overlay(self)
+
+
 func _ready() -> void:
 	_inner_mesh.radius = 0.5
 	_inner_mesh.height = 1.0

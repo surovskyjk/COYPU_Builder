@@ -12,10 +12,14 @@ var _saved_mode: StringName
 func before_test() -> void:
 	_saved_mode = Session.view().mode()
 	Session.view().set_mode(ViewState.REALISTIC)
+	Session.view().set_look(ViewState.ENGINEERING)
+	Session.view().set_show_overlays(false)
 
 
 func after_test() -> void:
 	Session.view().set_mode(_saved_mode)
+	Session.view().set_look(ViewState.ENGINEERING)
+	Session.view().set_show_overlays(false)
 
 
 static func straight_table() -> AlignmentTable:
@@ -124,6 +128,23 @@ func test_the_checks_view_mode_draws_only_markers_over_a_dimmed_scene() -> void:
 		camera.unproject_position(table.position_at(150.0)), Vector2.ONE * 0.01)
 	Session.view().set_mode(ViewState.REALISTIC)
 	assert_bool(IssueOverlay.dims()).is_false()
+
+
+## The presentation look hides the markers and bands unless the editing overlays are shown: none is drawn with them off, the
+## overlay's own `visible` is not written, and they are drawn again when the overlays are shown.
+func test_the_presentation_look_draws_no_marker_until_the_overlays_are_shown() -> void:
+	var parts := _scene([ChecksFakes.issue("err", DESIGN, 100.0, 200.0), ChecksFakes.issue("warn", DESIGN, 400.0, 450.0, "warning")])
+	var overlay: IssueOverlay = parts[0]
+	assert_int((await _drawn(overlay)).size()).is_equal(2)
+	Session.view().set_look(ViewState.PRESENTATION)
+	assert_bool(IssueOverlay.drawn_when_shown()).is_false()
+	assert_int((await _drawn(overlay)).size()).is_equal(0)
+	assert_bool(overlay.visible).is_true()
+	assert_str(overlay.hovered_id()).is_equal("")
+	Session.view().set_show_overlays(true)
+	assert_bool(IssueOverlay.drawn_when_shown()).is_true()
+	assert_int((await _drawn(overlay)).size()).is_equal(2)
+	assert_bool(overlay.visible).is_true()
 
 
 ## An accepted issue is drawn faint; hovering a band names its issue.
