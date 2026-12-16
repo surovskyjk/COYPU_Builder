@@ -11,6 +11,7 @@ dependencies = ["coypu-kernel", "coypu-kinematics", "coypu-model", "coypu-design
 gis = ["coypu-io-gis[gis]", "coypu-io-mesh[gis]", "coypu-server[gis]"]
 ifc = ["coypu-io-ifc[ifc]", "coypu-io-model[ifc]"]
 mcp = ["coypu-mcp"]
+pdf = ["coypu-io-drawings[pdf]"]
 
 [dependency-groups]
 dev = ["pytest>=8.3", "pytest-asyncio>=0.25", "ruff>=0.9"]

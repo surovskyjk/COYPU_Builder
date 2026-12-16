@@ -207,6 +207,9 @@ ifc = [
 mcp = [
     { name = "coypu-mcp" },
 ]
+pdf = [
+    { name = "coypu-io-drawings", extra = ["pdf"] },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -225,6 +228,7 @@ requires-dist = [
     { name = "coypu-io-bcf", editable = "packages/io-bcf" },
     { name = "coypu-io-coypu", editable = "packages/io-coypu" },
     { name = "coypu-io-drawings", editable = "packages/io-drawings" },
+    { name = "coypu-io-drawings", extras = ["pdf"], marker = "extra == 'pdf'", editable = "packages/io-drawings" },
     { name = "coypu-io-gis", editable = "packages/io-gis" },
     { name = "coypu-io-gis", extras = ["gis"], marker = "extra == 'gis'", editable = "packages/io-gis" },
     { name = "coypu-io-ifc", editable = "packages/io-ifc" },
@@ -243,7 +247,7 @@ requires-dist = [
     { name = "coypu-server", editable = "packages/server" },
     { name = "coypu-server", extras = ["gis"], marker = "extra == 'gis'", editable = "packages/server" },
 ]
-provides-extras = ["gis", "ifc", "mcp"]
+provides-extras = ["gis", "ifc", "mcp", "pdf"]
 
 [package.metadata.requires-dev]
 dev = [

@@ -1,0 +1,269 @@
+"""The PDF writer (ADR 0023 §9 and §10; T-219 B, contract 7).
+
+One file, one page per sheet at its paper size. The page is drawn under a scale of 72/25.4 points per
+millimetre, so the user space is paper millimetres from the bottom-left corner. Each viewport's model items
+are clipped to its frame (saved and restored per viewport). Both faces of the bundled font are embedded as
+subsets, with a text operator per composed text. reportlab is imported inside the function: without the `pdf`
+extra the writer raises `DrawingWriterUnavailable` and the other writers still work.
+
+With `time`, reportlab's invariant mode is on and the dates are `time`, so equal input gives equal bytes."""
+
+from __future__ import annotations
+
+import io
+import math
+import threading
+from collections.abc import Sequence
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any, Final
+
+from coypu_drafting import model
+from coypu_drafting.text import FontMetrics
+from coypu_io_drawings._files import write_all
+from coypu_io_drawings._paper import (
+    CHECK_EVERY,
+    CircleOp,
+    ClipOp,
+    HatchOp,
+    ImageOp,
+    PathOp,
+    SheetScene,
+    TextOp,
+    build_scene,
+    symbol_library,
+)
+from coypu_io_drawings.fonts import FACE_FILES, font_bytes
+from coypu_io_drawings.report import WriteReport, unavailable
+from coypu_kernel.cancel import CancelToken
+
+PT_PER_MM: Final = 72.0 / 25.4
+FONT_NAMES: Final = {"regular": "COYPU-NotoSans-Regular", "bold": "COYPU-NotoSans-Bold"}
+CAP_STYLES: Final = {"butt": 0, "round": 1, "square": 2}
+JOIN_STYLES: Final = {"miter": 0, "round": 1, "bevel": 2}
+CREATOR: Final = "COYPU Builder"
+WRITE_LOCK: Final = threading.Lock()
+
+
+def write_pdf(
+    composed_sheets: Sequence[model.ComposedSheet],
+    path: Path,
+    *,
+    metrics: FontMetrics,
+    time: datetime | None = None,
+    compress: bool = True,
+    cancel: CancelToken | None = None,
+) -> WriteReport:
+    """Writes the sheets to `path`, one page each (contract 7). `time` fixes the dates and the invariant
+    mode, so
+    equal input and `time` give equal bytes. The write raises `Cancelled` with no file left behind when the
+    token is cancelled, and `DrawingWriterUnavailable` when reportlab is not installed."""
+    canvas_module = _reportlab_canvas()
+    sheets = tuple(composed_sheets)
+    token = cancel if cancel is not None else CancelToken()
+    target = Path(path)
+    symbols = symbol_library()
+    with WRITE_LOCK:
+        _register_fonts()
+        buffer = io.BytesIO()
+        first = _page_size(sheets[0]) if sheets else (1.0, 1.0)
+        canvas = canvas_module.Canvas(
+            buffer,
+            pagesize=first,
+            pageCompression=1 if compress else 0,
+            invariant=time is not None,
+            initialFontName=FONT_NAMES["regular"],
+        )
+        canvas.setCreator(CREATOR)
+        canvas.setTitle(_title(sheets))
+        canvas.setSubject(_subject(sheets))
+        if time is not None:
+            stamp = _pdf_date(time)
+            canvas.setDateFormatter(lambda *_: stamp)
+        writer = _Writer(canvas, metrics, token)
+        for index, sheet in enumerate(sheets):
+            token.check()
+            if index > 0:
+                canvas.setPageSize(_page_size(sheet))
+            scene = build_scene(sheet, metrics, symbols, token)
+            writer.page(scene)
+            canvas.showPage()
+        token.check()
+        canvas.save()
+        payload = buffer.getvalue()
+    token.check()
+    files = write_all([(target, payload)], token)
+    return WriteReport(files=files, sheets=len(sheets), entities=writer.entities)
+
+
+def _reportlab_canvas() -> Any:
+    """reportlab's canvas module, imported here and nowhere else (ADR 0012: an optional dependency)."""
+    try:
+        from reportlab.pdfgen import canvas
+    except ImportError as error:
+        raise unavailable("drawing.pdf_unavailable") from error
+    return canvas
+
+
+def _register_fonts() -> None:
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+
+    for face in FACE_FILES:
+        pdfmetrics.registerFont(TTFont(FONT_NAMES[face], io.BytesIO(font_bytes(face))))
+
+
+def _page_size(sheet: model.ComposedSheet) -> tuple[float, float]:
+    width, height = sheet.paper
+    return (width * PT_PER_MM, height * PT_PER_MM)
+
+
+def _title(sheets: Sequence[model.ComposedSheet]) -> str:
+    return sheets[0].sheet_id if sheets else CREATOR
+
+
+def _subject(sheets: Sequence[model.ComposedSheet]) -> str:
+    return "Sheets: " + ", ".join(sheet.sheet_id for sheet in sheets)
+
+
+def _pdf_date(time: datetime) -> str:
+    moment = time.astimezone(UTC) if time.tzinfo is not None else time.replace(tzinfo=UTC)
+    return moment.strftime("D:%Y%m%d%H%M%S") + "+00'00'"
+
+
+def _rgb(colour: str) -> tuple[float, float, float]:
+    return (int(colour[1:3], 16) / 255.0, int(colour[3:5], 16) / 255.0, int(colour[5:7], 16) / 255.0)
+
+
+def _dashes(pen: model.Pen) -> list[float]:
+    if pen.linetype is None:
+        return []
+    return [abs(dash) for dash in pen.linetype.dashes]
+
+
+class _Writer:
+    """Draws scenes onto one reportlab canvas, counting the primitives it draws."""
+
+    def __init__(self, canvas: Any, metrics: FontMetrics, token: CancelToken) -> None:
+        self.canvas = canvas
+        self.metrics = metrics
+        self.token = token
+        self.entities = 0
+
+    def tick(self) -> None:
+        self.entities += 1
+        if self.entities % CHECK_EVERY == 0:
+            self.token.check()
+
+    def page(self, scene: SheetScene) -> None:
+        canvas = self.canvas
+        canvas.scale(PT_PER_MM, PT_PER_MM)
+        clips = {clip.key: clip for clip in scene.clips}
+        ops = scene.ops
+        start = 0
+        while start < len(ops):
+            clip_key = ops[start].clip
+            end = start
+            while end < len(ops) and ops[end].clip == clip_key:
+                end += 1
+            if clip_key is None:
+                for op in ops[start:end]:
+                    self.draw(op)
+            else:
+                self.clipped(clips[clip_key], ops[start:end])
+            start = end
+
+    def clipped(self, clip: ClipOp, ops: Sequence[PathOp | CircleOp | TextOp | ImageOp]) -> None:
+        canvas = self.canvas
+        x, y, width, height = clip.rect
+        canvas.saveState()
+        frame = canvas.beginPath()
+        frame.moveTo(x, y)
+        frame.lineTo(x + width, y)
+        frame.lineTo(x + width, y + height)
+        frame.lineTo(x, y + height)
+        frame.close()
+        canvas.clipPath(frame, stroke=0, fill=0)
+        for op in ops:
+            self.draw(op)
+        canvas.restoreState()
+
+    def draw(self, op: PathOp | CircleOp | TextOp | ImageOp) -> None:
+        if isinstance(op, PathOp):
+            self.path(op)
+        elif isinstance(op, TextOp):
+            self.text(op)
+        elif isinstance(op, CircleOp):
+            self.circle(op)
+        else:
+            self.image(op)
+        self.tick()
+
+    def path(self, op: PathOp) -> None:
+        canvas = self.canvas
+        if len(op.points) == 0:
+            return
+        if op.solid is not None and len(op.points) >= 3:
+            canvas.setFillColorRGB(*_rgb(op.solid))
+            canvas.drawPath(self.polygon(op.points, closed=True), stroke=0, fill=1)
+        if op.hatch is not None:
+            self.hatch(op.hatch, op.points)
+        self.stroke(self.polygon(op.points, closed=op.closed), op.pen)
+
+    def hatch(self, hatch: HatchOp, points: Any) -> None:
+        canvas = self.canvas
+        canvas.saveState()
+        canvas.clipPath(self.polygon(points, closed=True), stroke=0, fill=0)
+        lines = canvas.beginPath()
+        for (start_x, start_y), (end_x, end_y) in hatch.segments:
+            lines.moveTo(start_x, start_y)
+            lines.lineTo(end_x, end_y)
+        self.stroke(lines, hatch.pen)
+        canvas.restoreState()
+
+    def circle(self, op: CircleOp) -> None:
+        self.set_pen(op.pen)
+        self.canvas.circle(op.centre[0], op.centre[1], op.radius, stroke=1, fill=0)
+
+    def text(self, op: TextOp) -> None:
+        canvas = self.canvas
+        canvas.setFillColorRGB(*_rgb(op.colour))
+        cos, sin = math.cos(op.rotation_rad), math.sin(op.rotation_rad)
+        origin_x, origin_y = op.origin
+        text_object = canvas.beginText()
+        text_object.setTextTransform(cos, sin, -sin, cos, origin_x, origin_y)
+        text_object.setFont(FONT_NAMES[op.face], op.em_mm)
+        text_object.textOut(op.text)
+        canvas.drawText(text_object)
+
+    def image(self, op: ImageOp) -> None:
+        from reportlab.lib.utils import ImageReader
+
+        canvas = self.canvas
+        (x0, y0), (x1, y1), (x2, y2) = op.corners
+        canvas.saveState()
+        canvas.transform(x1 - x0, y1 - y0, x2 - x0, y2 - y0, x0, y0)
+        canvas.drawImage(ImageReader(io.BytesIO(op.png)), 0, 0, width=1, height=1, mask=None)
+        canvas.restoreState()
+
+    def polygon(self, points: Sequence[tuple[float, float]], *, closed: bool) -> Any:
+        path = self.canvas.beginPath()
+        first_x, first_y = points[0]
+        path.moveTo(first_x, first_y)
+        for x, y in points[1:]:
+            path.lineTo(x, y)
+        if closed:
+            path.close()
+        return path
+
+    def stroke(self, path: Any, pen: model.Pen) -> None:
+        self.set_pen(pen)
+        self.canvas.drawPath(path, stroke=1, fill=0)
+
+    def set_pen(self, pen: model.Pen) -> None:
+        canvas = self.canvas
+        canvas.setStrokeColorRGB(*_rgb(pen.colour))
+        canvas.setLineWidth(pen.width_mm)
+        canvas.setLineCap(CAP_STYLES[pen.cap])
+        canvas.setLineJoin(JOIN_STYLES[pen.join])
+        canvas.setDash(_dashes(pen), 0)

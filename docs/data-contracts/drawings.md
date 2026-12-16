@@ -3,8 +3,8 @@
 The drawing model turns a sheet of a set into paper: its title block, its viewports (plan, profile, cross-section,
 legend) and its labels, as primitives in millimetres. The code is `backend/packages/drafting/` (tier 3, pure: no I/O,
 numpy its only third-party package) and `backend/packages/io-drawings/` (tier 4: the embedded fonts and the built-in
-catalogue). The writers read the composed sheet and nothing else: the DXF writer is described in "DXF output"
-below; the PDF and SVG writers are a later part.
+catalogue). The writers read the composed sheet and nothing else: the DXF writer is described in "DXF output",
+the PDF writer in "PDF output" and the SVG writer in "SVG output", all below.
 
 ## Units and frames
 
@@ -238,6 +238,66 @@ first and then its images. The helpers live beside it: `report.py` (the report, 
 - **Refusals** (keys in `coypu_io_drawings/message_keys.py`): `drawing.region_missing` (a viewport with model items has
   no region), `drawing.layer_unknown`, `drawing.layer_conflict`, `drawing.linetype_conflict`, `drawing.symbol_unknown`,
   `drawing.image_not_png`, `drawing.cannot_write`, and `drawing.pdf_unavailable` for the PDF writer.
+
+## PDF output (`coypu_io_drawings.pdf`, T-219 B)
+
+`write_pdf(composed_sheets, path, *, metrics, time=None, compress=True, cancel=None)` writes one PDF document with one
+page per sheet, in sheet order, and returns a `WriteReport(files, sheets, entities)`. It draws the shared paper scene of
+`_paper.py`, which both the PDF and the SVG writer read, so they place every primitive alike. The writer uses reportlab
+(the `pdf` extra, `uv sync --extra pdf`); without it the writer raises `drawing.pdf_unavailable`, and the other writers
+still work.
+
+- **Pages.** Each page has the sheet's paper size, and one user unit is one millimetre: the page is scaled by 72/25.4
+  points per millimetre, so a PDF measurement in points divided by that factor is a paper millimetre.
+- **Model clips.** Each viewport with model items is a rectangular clip at its frame, and its items are drawn inside
+  `saveState`/`restoreState`, so a clip does not reach the next viewport or the paper items. Paper items are not
+  clipped.
+- **Hatches.** A hatch is a clip to its polygon, then its lines in one multi-subpath stroke, phased through the paper
+  origin. A solid fill is a filled polygon.
+- **Images.** A model image is drawn as a PNG under a transform: the corners `P0 = (x0, y0)`, `P1 = (x1, y0)` and
+  `P2 = (x0, y1)` are mapped to paper, and the unit square is placed by `transform(P1 − P0, P2 − P0, P0)`.
+- **Text.** Each text is set in the bundled face (`COYPU-NotoSans-Regular` or `COYPU-NotoSans-Bold`), embedded as a
+  subset, at an em size of `height · units_per_em / cap_height` (not the cap height itself), with the composer's origin
+  and the rotation. The width array and the ToUnicode map cover every character set.
+- **Symbols.** `write_pdf` takes no symbols argument, so symbols are expanded from the built-in neutral library
+  (`symbol_library()`), at `at + scale · R · p` in paper millimetres.
+- **Line types.** A dashed line uses its linetype's dashes in paper millimetres (`|dash|` values). The stroke colour and
+  width are the pen's. The `plot` flag of a layer is ignored by this writer.
+- **Metadata.** Creator `COYPU Builder`; Title is the first sheet's id (a composed sheet has no title); Subject lists
+  the sheet ids. With `time`, the dates are `time` and reportlab's invariant mode is on, so equal input and `time` give
+  equal bytes. `compress` turns page compression on or off.
+- **Files.** The file is written atomically (a temporary file, renamed only when complete). The token is checked every
+  1 000 entities, so a cancelled write raises `Cancelled` and leaves no file. A failed write raises `drawing.cannot_write`.
+- **Concurrency.** Writes are serialised by a process-wide lock, because reportlab keeps font state per process.
+
+## SVG output (`coypu_io_drawings.svg`, T-219 B)
+
+`write_svg(composed_sheets, path, *, metrics, cancel=None)` writes one SVG document per sheet and returns a
+`WriteReport(files, sheets, entities)`. `sheet_paths(target, count)` gives the file of each sheet: `target` itself for
+one sheet, otherwise `<stem>-<number><suffix>` beside it, numbered from 1, with characters that are not allowed in a file
+name replaced by `_`.
+
+- **Document.** UTF-8 with an XML declaration and LF line endings. The root is `<svg>` with `width` and `height` in
+  millimetres (the paper size) and `viewBox="0 0 W H"`, so one user unit is one millimetre.
+- **Coordinates.** Paper y grows downwards in SVG, so every point is written as `(x, H − y)`, with `H` the paper height.
+  Numbers have four decimals, and negative zero is written as zero.
+- **Defs.** One `clipPath` per viewport with model items (`id="vp-<key>"`), and one per hatch polygon
+  (`id="hatch-<n>"`). A model image uses its own transform.
+- **Layers.** One `<g id="layer-<name>" data-layer="<name>">` per drawing layer that is used, in the style's order.
+  Within a layer, a run of items with the same viewport clip is wrapped in `<g clip-path="url(#vp-…)">`.
+- **Paths.** Absolute `M`/`L` commands, closed with `Z` when closed. A closed path with a solid colour is filled with it;
+  any other path has `fill="none"`. The stroke attributes are `stroke`, `stroke-width`, `stroke-linecap`,
+  `stroke-linejoin` and `stroke-dasharray` (the linetype's `|dash|` values in millimetres).
+- **Circles** are `<circle>` elements.
+- **Text.** A `<text>` element at the composer's origin, with `font-family="Noto Sans, sans-serif"`,
+  `font-size` as the em size (as for PDF), `font-weight` 400 (regular) or 700 (bold), `style="font-kerning:none"`,
+  `xml:space="preserve"`, its fill colour, and `rotate(−degrees x y)` about its origin for a rotated text (the sign is
+  negative because the y axis is flipped). The content is XML-escaped.
+- **Images.** A model image is an `<image>` at `0 0 1 1` with `preserveAspectRatio="none"` and a `matrix(…)` transform
+  for the corners, and its PNG as a `data:image/png;base64,…` href, so the file is self-contained.
+- **Symbols** are expanded from the built-in neutral library, as for PDF.
+- **Files.** Each file is written atomically. The token is checked as for PDF, so a cancelled write raises `Cancelled`
+  and leaves no files. A failed write raises `drawing.cannot_write`.
 
 ## Sheet sets and sheets (T-215 B, ADR 0023 §1 to §3)
 
