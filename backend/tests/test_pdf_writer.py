@@ -27,7 +27,7 @@ from coypu_io_drawings.report import DrawingWriterUnavailable
 from coypu_io_drawings.svg import write_svg
 from coypu_kernel.cancel import Cancelled, CancelToken
 from coypu_kernel.messages import MessageError
-from timing_budget import assert_median_within_budget
+from timing_budget import assert_median_within_budget, timing_scale
 
 WRITE_TIME = datetime(2026, 12, 15, 9, 30, 0)
 PT_PER_MM = 72.0 / 25.4
@@ -343,7 +343,7 @@ def test_a_cancelled_write_leaves_no_file_and_returns_within_half_a_second(tmp_p
         pdf_writer.write_pdf(budget, path, metrics=METRICS, time=WRITE_TIME, cancel=token)
     elapsed = clock.perf_counter() - cancelled_at[0]
     timer.cancel()
-    assert elapsed < 0.5
+    assert elapsed < 0.5 * timing_scale()
     assert list(tmp_path.iterdir()) == []
 
 

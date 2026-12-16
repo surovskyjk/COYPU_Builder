@@ -19,6 +19,7 @@ import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Final
 
@@ -302,6 +303,7 @@ def write_dxf(
     token = cancel if cancel is not None else CancelToken()
     target = Path(path)
     when = _moment(time)
+    token.check()
     library = symbols if symbols is not None else _builtin_symbols()
     names = dict(layout_names or {})
     regions = {(region.sheet_id, region.viewport_id): region for region in model_regions}
@@ -318,7 +320,7 @@ def write_dxf(
     if sheets:
         doc.layouts.delete(DEFAULT_LAYOUT)
     token.check()
-    payload = _dxf_bytes(doc)
+    payload = _dxf_bytes(doc, token)
     token.check()
     files = write_all([(target, payload), *writer.images], token)
     return WriteReport(files=files, sheets=len(sheets), entities=writer.entities)
@@ -332,6 +334,7 @@ def _moment(time: datetime | None) -> datetime:
     return time.astimezone(UTC).replace(tzinfo=None)
 
 
+@lru_cache(maxsize=1)
 def _builtin_symbols() -> Mapping[str, SymbolShape]:
     definitions = builtin_definitions()
     return definitions.style(definitions.builtin["neutral"]).symbols
@@ -470,7 +473,24 @@ def _png_size(name: str, data: bytes) -> tuple[int, int]:
     return width, height
 
 
-def _dxf_bytes(doc: _PinnedDrawing) -> bytes:
-    stream = io.StringIO()
+class _CheckedStream(io.StringIO):
+    """A text stream that checks the token every `CHECK_EVERY` writes, so a cancel also stops the
+    serialisation: ezdxf writes a 20-sheet drawing in about 100 000 writes and 0.6 s, with no check of its
+    own."""
+
+    def __init__(self, token: CancelToken) -> None:
+        super().__init__()
+        self._token = token
+        self._writes = 0
+
+    def write(self, text: str) -> int:
+        self._writes += 1
+        if self._writes % CHECK_EVERY == 0:
+            self._token.check()
+        return super().write(text)
+
+
+def _dxf_bytes(doc: _PinnedDrawing, token: CancelToken) -> bytes:
+    stream = _CheckedStream(token)
     doc.write(stream)
     return stream.getvalue().encode(doc.output_encoding)
