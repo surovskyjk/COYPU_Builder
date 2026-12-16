@@ -42,8 +42,11 @@ metrics, so text that fits on a composed sheet fits in every file.
 
 ## Contract
 
-1. **A — `write_dxf(composed_sheets, model_regions, path, *, time=None, cancel=None) -> WriteReport`**, where
-   `WriteReport(files, sheets, entities)`.
+1. **A — `write_dxf(composed_sheets, model_regions, path, *, time=None, cancel=None, symbols=None,
+   layout_names=None) -> WriteReport`**, where `WriteReport(files, sheets, entities)`.
+   - `symbols` maps a symbol name to its definition, since a composed sheet names its symbols only.
+   - `layout_names` maps a sheet id to its layout name; T-220 passes `<number> <title>`. A sheet without one is
+     named by its id. (Amended 2026-12-15, T-219 A.)
 2. **A — The file.**
    - DXF release 2018 (AC1032).
    - Header:
@@ -64,7 +67,8 @@ metrics, so text that fits on a composed sheet fits in every file.
    - An image is written beside the file as `<stem>_<n>.png` and placed by an IMAGE entity at its model frame. The
      PNG is listed in `files`. The IMAGE definition holds the PNG's bare file name, never a path.
 4. **A — Paper space.** One layout per sheet, in sheet order.
-   - Name: `<number> <title>`, with characters a layout name may not hold replaced, and kept unique.
+   - Name: the sheet's entry in `layout_names`, with characters a layout name may not hold replaced, and kept
+     unique without regard to case.
    - Page setup: the paper size in millimetres, no margins, plot scale 1:1.
    - Paper items:
      - paths as LWPOLYLINEs;
@@ -73,7 +77,9 @@ metrics, so text that fits on a composed sheet fits in every file.
      - symbols as one BLOCK per symbol name (in symbol millimetres) and INSERTs.
    - **A viewport with model items** becomes a VIEWPORT entity:
      - centre and size: the frame's;
-     - view centre: the model point at the frame's centre (with the region's offset);
+     - view centre: in display coordinates, as AutoCAD stores it: `R(twist) · (the model point at the
+       frame's centre + the region's offset)`, with the view target at the origin. Amended 2026-12-15 (F156): the
+       unrotated model point showed the wrong place in a twisted viewport;
      - view height: `frame height · N / 1000`, so the scale is 1000/N paper millimetres per model metre;
      - twist: the angle that shows the model as the transform does (ADR 0023 §3);
      - locked, on the non-plotting layer `coypu.viewports`.

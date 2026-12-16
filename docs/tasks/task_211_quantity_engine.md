@@ -146,7 +146,9 @@ partition of the same records, summed exactly.
    makes `quantities.get` report `stale` until a new run finishes; undo of the edit finds the cached result again
    (ADR 0013 §4).
 8. **B — Budgets**, measured on the scenario-1-sized Kralupy model and reported: `quantities.compute` at most 3 s
-   with the corridor already swept; `quantities.get` with two grouping keys at most 100 ms.
+   with the corridor already swept; `quantities.get` with two grouping keys at most 100 ms. Part A measured
+   about 10 s on the two-track model, nearly all in `sections.surfaces.region_surface_areas` (F163), so that is
+   the first thing Part B makes fast.
 9. **Mutants:**
    - A: a total summed from subtotals with `+`; a structure span counted in `layer.*` volumes; an assembly
      counted as one item instead of its parts;

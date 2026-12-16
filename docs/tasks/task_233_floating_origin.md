@@ -187,16 +187,18 @@ world. Run it early: every feature that places nodes after it follows the rule f
 5. **The jitter test (Part B).** At about 15 km from the base point, along the line, with `O` following:
    - every vertex of the track and object meshes within 1 km of `O` is within 0.25 mm of its float64 position;
    - a vertex's view-space position, computed with the engine's `Transform3D` maths (float32 in the standard
-     build, the stand-in for the GPU's), moves by less than 0.1 mm between consecutive frames of a smooth
+     build, the stand-in for the GPU's), moves by less than 0.25 mm between consecutive frames of a smooth
      camera move at 30 m/s, after the camera's own motion is removed.
 
-   The same measurement with `auto_shift` off fails both bounds, which shows the test is sensitive.
+   The same measurement with `auto_shift` off fails both bounds, which shows the test is sensitive. (The
+   frame bound was 0.1 mm: one float32 ulp at the shift distance of 1024 m is 0.122 mm. Amended 2026-12-15, F159.)
 6. **Picking (Part B).**
    - A pick on a mast about 15 km out returns its (E, N, H) within 1 mm through `from_render`.
    - A placement request built from a hit sends float64 positions that equal the hit's base-relative position
      within 1 mm, before and after a shift.
 7. **Trainset (Part B).** A trainset about 15 km out matches T-112's golden `shared/golden/trainset_chain.json` poses
-   within 1 mm in render space.
+   within 2 mm in render space, the float32 station table's resolution there (ADR 0026 §3). Its world pose
+   after a shift equals the float64 kinematics' within 0.1 mm. (Amended 2026-12-15, F159.)
 8. **No regressions.** The capture scenarios look the same, since `O` is zero near the base point. The client
    suite and the backend suite pass.
 9. **Mutants**, each killed by a named test:

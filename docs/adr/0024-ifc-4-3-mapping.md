@@ -154,9 +154,14 @@ What exists:
   alignment, each nesting its `IfcAlignmentSegment`s in order, with a final zero-length segment as the
   specification asks.
   - Horizontal types: `LINE`, `CIRCULARARC`, `CLOTHOID`, `CUBIC` (the cubic parabola), `BLOSSCURVE`.
-  - Vertical types: `CONSTANTGRADIENT`, `PARABOLICARC` (the kernel's default vertical curve), `CIRCULARARC`.
+  - Vertical types: `CONSTANTGRADIENT` and `PARABOLICARC` are written. The kernel evaluates its circular
+    vertical curve as the parabola with L = R·|g2 − g1|, so that curve is written as `PARABOLICARC`,
+    exact, with `COYPU_Design.VerticalCurveKind` = `circular`. A `CIRCULARARC` read from a file (T-223 B)
+    becomes a kernel circular curve. (Amended 2026-12-15, F158.)
   - Cant types: `CONSTANTCANT`, `LINEARTRANSITION`, `BLOSSCURVE`, with the rail head distance.
-- **Geometry**: the horizontal `IfcCompositeCurve` of `IfcCurveSegment`s, the `IfcGradientCurve` for the
+- **Geometry**: the parent curves follow the 4.3 mapping as ifcopenshell's `api.alignment` implements it,
+  except that the cubic parabola's coefficient uses the projected length X, the kernel's y = x³/(6RX),
+  where ifcopenshell uses the arc length (F162). The horizontal `IfcCompositeCurve` of `IfcCurveSegment`s, the `IfcGradientCurve` for the
   vertical, and an `IfcSegmentedReferenceCurve` for the cant. The alignment's body is the 3D curve.
 - **Stationing (D42)**: an `IfcReferent` of type `STATION` at the start and at each chainage break, with
   `Pset_Stationing` (the station, and at a break the incoming station). Stations inside the domain stay

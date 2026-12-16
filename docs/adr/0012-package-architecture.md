@@ -31,7 +31,7 @@ should be shareable with the other COYPU tools (I1). Mods are out of the MVP (D3
      | `drafting` | the drawing model of ADR 0023: sheets, viewports, annotation and the composer; pure, tier 3 | `kernel`, `params`, `model`, `design`; numpy |
      | `document` | the `.coypub` repository and store, codec, migrations, history journal, variants, embedded definitions | `kernel`, `model`, `kinematics`, `design`, `protocol` (the user folders only) |
      | `io-<family>` | one package per format family: `landxml`, `coypu`, `gis` (rasters, vectors, providers, imagery, and for now the import framework), `mesh`, `ifc`, and later `dxf`, `bcf`, `drawings`, `reports`, `render` | the layers above, other `io-*` packages below it that the restructure map lists, plus their heavy optional dependencies, imported lazily |
-     | `io-drawings` | the DXF, PDF and SVG writers (ADR 0023); tier 4 | `drafting`, ezdxf, fontTools; reportlab behind a `pdf` extra, imported lazily |
+     | `io-drawings` | the DXF, PDF and SVG writers (ADR 0023); tier 4 | `drafting`, `kernel`, ezdxf, fontTools; reportlab behind a `pdf` extra, imported lazily |
      | `io-reports` | the CSV and XLSX report writers (ADR 0027 §8); tier 4 | `design`; openpyxl behind an `xlsx` extra, imported lazily |
      | `io-bcf` | BCF 3.0 archives (ADR 0028 §5); tier 4, pure of I/O libraries | the standard library and `kernel` |
      | `io-render` | the render bridge's job files and process (ADR 0025 §8); tier 5, above io-mesh | `io-mesh` |

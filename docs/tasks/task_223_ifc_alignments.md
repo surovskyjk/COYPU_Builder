@@ -44,7 +44,9 @@ pivot. Stations are absolute metres, with chainage breaks (`ChainageBreak(statio
 2. **A — Business logic.** Model coordinates (T-222), directions in radians from east, counter-clockwise:
    - horizontal: line → `LINE`; arc → `CIRCULARARC`; clothoid → `CLOTHOID` with both radii (0 for infinite); cubic
      parabola → `CUBIC`; Bloss curve → `BLOSSCURVE`. A radius is positive for a curve to the left;
-   - vertical: grades → `CONSTANTGRADIENT`; parabolic curves → `PARABOLICARC`; circular → `CIRCULARARC`.
+   - vertical: grades → `CONSTANTGRADIENT`; parabolic and circular curves → `PARABOLICARC`, exact, since the
+     kernel evaluates a circular curve as its parabola (L = R·|g2 − g1|). The kind is kept in
+     `COYPU_Design.VerticalCurveKind` (amended 2026-12-15, F158).
      `StartDistAlong` is the distance along the horizontal from its start, never the station, so a chainage
      break does not shift it. Heights are `H − H0`;
    - cant: constant intervals → `CONSTANTCANT`, linear ramps → `LINEARTRANSITION`, Bloss ramps → `BLOSSCURVE`,

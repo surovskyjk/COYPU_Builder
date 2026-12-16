@@ -131,7 +131,7 @@ on wave 12, on master since 2026-12-15: T-208 C (the method map), T-208 D (`coyp
 
 A method's handler is in `handlers.DISPATCH` or in the feature map, `features.FEATURE_HANDLERS`, never in both.
 The features that existed before Phase 4 are in `DISPATCH`, which loads with the server. A new feature uses the
-map, so its modules load on the method's first call (F106). A Phase 4 feature adds a method in five steps:
+map, so its modules load on the method's first call (F106). A Phase 4 feature adds a method in six steps:
 
 1. **The wire.** Put the feature's DTOs and its tuple of `MethodSpec`s (params, result, errors, stability) in
    `coypu_protocol/messages_<feature>.py`. The module imports `coypu_protocol.spec` and the DTOs it shares, never
@@ -148,3 +148,11 @@ map, so its modules load on the method's first call (F106). A Phase 4 feature ad
 5. **The checks.** `tests/test_protocol_contract.py` checks that every method of `METHODS` is in exactly one
    table, and `tests/test_feature_map.py` checks the map. Regenerate the protocol pages with
    `tools/gen_protocol_docs.py`, and run `tools/gen_messages_doc.py --check` when you add keys.
+6. **The exact sets.** Six tests pin a set and fail on a new method or module until it is listed. Run all
+   six (F151, F155, F161, F167):
+   - `test_server_async.py`: the mutating methods, and an async handler declares `E_BUSY`;
+   - `test_job_cancel.py`: the job methods;
+   - `test_session_join.py`: `READ_SCOPE_ALLOWED`, the methods a read-only connection may call;
+   - `test_ipc_security.py`: the internal methods, which only the app may call;
+   - `test_wire_tile_local.py`: `DISPLAY_PAYLOADS`, the class of every method that returns blobs;
+   - `test_message_keys.py`: a new module raises no inline sentence.

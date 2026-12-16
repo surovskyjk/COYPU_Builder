@@ -59,7 +59,8 @@ and a reviewer in the app (or in VR, T-239) work on the same list. ADR 0028 §5 
    - `origin`: `app`, `vr` or `bcf`; `related_issue`: a check issue id or none.
 
    Dates come from the server's clock, which tests replace.
-2. **A — Snapshots.** A PNG of at most 16 MiB, uploaded before it is used, in parts:
+2. **A — Snapshots.** A PNG of at most 15 MiB (so that `review.snapshot`'s answer fits the client's 16 MiB
+   inbound frame; amended 2026-12-15, F160), uploaded before it is used, in parts:
    `review.attach_snapshot {upload_id, part, parts, blob png}` (internal stability): parts from 0 in order, each at
    most 512 KiB, at most 32 parts. The last part checks the PNG signature and size and answers its SHA-256; the bytes
    go into `file_body`. An upload not used by a command within 10 minutes, or by the end of the session, is dropped.
@@ -72,7 +73,7 @@ and a reviewer in the app (or in VR, T-239) work on the same list. ADR 0028 §5 
    | `review.get {id}` | read | One topic, complete; snapshot hashes, not bytes. |
    | `review.snapshot {sha256}` | read | The PNG as a blob. |
    | `review.create {title, …, viewpoint?, components?, origin}` | mutate | Answers the new id. `origin` is `app` or `vr`. |
-   | `review.update {id, fields}` | mutate | `modified` and `modified_author` set by the server. |
+   | `review.update {id, fields}` | mutate | `modified` and `modified_author` set by the server. A field absent from `fields` is unchanged; a null clears `assignee`, `due_date` or `pin`; a null in any other field is refused with `review.field_required` (amended 2026-12-15, F164). |
    | `review.comment {id, text, viewpoint?}` | mutate | Adds a comment (and its viewpoint, if given). |
    | `review.delete {ids}` | mutate | |
    | `review.attach_snapshot` | internal | Contract A2. |
