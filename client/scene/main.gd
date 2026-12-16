@@ -482,6 +482,13 @@ func _close_requested() -> void:
 	get_tree().quit()
 
 
+## The scene that turns `auto_shift` on turns it off when it leaves (T-233, F171): the render origin goes back to zero, so a scene or
+## a test that comes after starts at the base point.
+func _exit_tree() -> void:
+	Origin.auto_shift = false
+	Origin.shift_to(0.0, 0.0, 0.0)
+
+
 ## Test seam (T-145 B, decision 9): what a confirmed close calls instead of quitting.
 func set_quit_seam(seam: Callable) -> void:
 	_quit_seam = seam

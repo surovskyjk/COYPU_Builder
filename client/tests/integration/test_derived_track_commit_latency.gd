@@ -296,7 +296,8 @@ func _assert_track_equals_a_full_fetch(drawn: IpcEnvelope, derived: TrackCorrido
 				var info: Dictionary = page.result["chunks"].filter(func(entry: Dictionary) -> bool:
 					return int(entry["chunk_index"]) == index and entry["surface"] == (child as TrackChunk).surface())[0]
 				var origin: Array = info["tile_origin"]
-				assert_vector((child as TrackChunk).position).is_equal(Vector3(origin[0], origin[1], origin[2]))
+				# The tile origin is base-relative; the chunk is drawn under the render origin (T-233, F171).
+				assert_vector((child as TrackChunk).position).is_equal(Origin.local_of(Origin.anchor_of(origin)))
 				assert_float((child as TrackChunk).station_start()).is_equal(float(info["station_start"]))
 				assert_float((child as TrackChunk).station_end()).is_equal(float(info["station_end"]))
 
