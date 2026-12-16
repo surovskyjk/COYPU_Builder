@@ -479,12 +479,10 @@ def resolve_transform(
 
     The source CRS is `settings.horizontal_crs`, or failing that `declared_crs`; with neither, `CrsRequired`.
     `probe` is a project-CRS point where the project lies; the recorded operation is the one pyproj applies
-    there.
-    `native_order` ("NE" or "EN") is what `coordinate_order="auto"` means for the reader: LandXML is "NE",
-    point-cloud and raster readers declare "EN" (a `native_order` attribute on the reader).
+    there. `native_order` ("NE" or "EN") is what `coordinate_order="auto"` means for the reader: LandXML is
+    "NE", point-cloud and raster readers declare "EN" (a `native_order` attribute on the reader).
     `coordinate_order` is applied through `coypu_io_landxml/dialects.py`, the unit through `linear_unit_m`.
-    The pyproj operation description and accuracy are recorded.
-    Overriding a declared CRS is warned about."""
+    The pyproj operation description and accuracy are recorded. Overriding a declared CRS is warned about."""
     chosen = settings.horizontal_crs or declared_crs
     if chosen is None:
         raise CrsRequired(
@@ -986,8 +984,8 @@ def _attribute_scheme(reader: SourceReader) -> str | None:
 def _classified(objects: list, kind: SourceKind, scheme: str | None) -> tuple[list, int]:
     """Context features (T-150): the reader's attribute scheme gives each feature its subclass, and a feature
     the scheme does not place in `kind` is dropped and counted. The limits of `coypu_model/context.py` are
-    checked
-    on what is left. A reader without a scheme, or an object that is no context feature, is kept as it is."""
+    checked on what is left. A reader without a scheme, or an object that is no context feature, is kept as it
+    is."""
     if scheme is None:
         return objects, 0
     kept: list = []
@@ -1115,15 +1113,13 @@ def run_provider_import(
     """Import what a provider's `query` selects: `fetch` into the provider cache, then the ordinary readers
     and reconciliation of `run_import`.
 
-    The dataset records a `ProviderOrigin` (provider id, canonical JSON of the query with its defaults
-    written out, and the SHA-256 of every fetched file) and the provider's licence and attribution.
-    When `settings.clip` is None the query's own clip is used, so the readers keep only what the query asked
-    for.
+    The dataset records a `ProviderOrigin` (provider id, canonical JSON of the query with its defaults written
+    out, and the SHA-256 of every fetched file) and the provider's licence and attribution. When
+    `settings.clip` is None the query's own clip is used, so the readers keep only what the query asked for.
     Re-importing with `previous` fetches every page again, replacing the cached ones, and reconciles on the
-    objects' keys.
-    The fetched files are pinned in the cache for the life of the source.
-    Raises what `run_import` does, and `ValueError` for an unknown provider, kind or query, and for a
-    `previous` whose origin is not this provider's (refused before anything is fetched)."""
+    objects' keys. The fetched files are pinned in the cache for the life of the source. Raises what
+    `run_import` does, and `ValueError` for an unknown provider, kind or query, and for a `previous` whose
+    origin is not this provider's (refused before anything is fetched)."""
     refusal = _origin_refusal(previous, provider_id)
     if refusal is not None:
         raise ValueError(refusal)

@@ -1,9 +1,7 @@
 """The drawings' wire messages (T-215 B, ADR 0023 §2 and §9, contracts 15 and 16): the sheet sets and sheets
-of a
-variant, their viewports, the definitions (`drawing.templates`, `drawing.import_definition`), the composed
-sheet
-(`drawing.compose`) and the bundled font (`drawing.font`). `DRAWINGS_METHODS` joins the method table through
-`messages.FEATURE_METHODS`. This module imports `spec.py` only.
+of a variant, their viewports, the definitions (`drawing.templates`, `drawing.import_definition`), the
+composed sheet (`drawing.compose`) and the bundled font (`drawing.font`). `DRAWINGS_METHODS` joins the method
+table through `messages.FEATURE_METHODS`. This module imports `spec.py` only.
 
 Paper measures are millimetres from the paper's bottom-left corner; a `drawing.compose` answer sends them as
 float32 (contract 16). A null member of a `*.set` method leaves that member as it is.

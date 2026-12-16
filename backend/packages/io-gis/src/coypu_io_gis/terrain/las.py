@@ -31,9 +31,8 @@ if TYPE_CHECKING:
 FORMAT_ID = "las"
 MEMBER_SUFFIXES = (".las", ".laz")
 # The points of one unit of work between two checks of the parse's token (T-163: a check at least every 50
-# ms).
-# Points are read in file order and every step is element-wise, so the result does not depend on the chunk
-# size.
+# ms). Points are read in file order and every step is element-wise, so the result does not depend on the
+# chunk size.
 CHUNK_POINTS = 250_000
 SAMPLE_POINTS = 5_000_000  # at most this many points are read for the class histogram ...
 SAMPLE_BLOCKS = 50  # ... in this many evenly spaced blocks across the file

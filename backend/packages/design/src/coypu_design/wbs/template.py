@@ -2,15 +2,14 @@
 
 `load_template` reads a template through the definition language (`coypu_params`), so its caps, its banned
 constructs and its schema hold. Then it checks what a schema cannot: the codes are unique, each child's code
-starts
-with its parent's code and a dot, each rule names a node of the template, and no rule matches a quantity. A
-refusal of these is a `WbsDefinitionError`, which names its key (ADR 0019), its line and its column.
+starts with its parent's code and a dot, each rule names a node of the template, and no rule matches a
+quantity. A refusal of these is a `WbsDefinitionError`, which names its key (ADR 0019), its line and its
+column.
 
 `Resolver` gives the effective code of each entity: its own explicit node, else the first rule of the template
 whose match holds and whose code is a node of the project, else none (`unassigned`). The caller passes the
-entity's
-`wbs_id` already resolved to its owner's, when the entity is generated (a mast of a generator, a leg of a
-junction).
+entity's `wbs_id` already resolved to its owner's, when the entity is generated (a mast of a generator, a leg
+of a junction).
 """
 
 from __future__ import annotations
@@ -36,8 +35,7 @@ _REGISTRY: Final = LazySchema(registry)
 
 class WbsDefinitionError(DefinitionError):
     """A template refused for a reason with a key. `key` names the sentence and `message_args` are its raw
-    named
-    values; the message is the English of that key, with the position in front (`source:line:column:
+    named values; the message is the English of that key, with the position in front (`source:line:column:
     message`)."""
 
     def __init__(self, source: str, line: int, column: int, error: MessageError) -> None:
@@ -88,9 +86,8 @@ _DIGITS: Final = re.compile(r"(\d+)")
 
 def natural_key(code: str) -> tuple[tuple[int, int, str], ...]:
     """The sort key of a node code in its natural order: runs of digits compare by value, so `3.2` sorts
-    before
-    `3.10`, and a parent (`3`) before its children (`3.1`). Each part is `(0, number, "")` for digits and
-    `(1, 0, text)` for text, so the parts of two codes always compare alike."""
+    before `3.10`, and a parent (`3`) before its children (`3.1`). Each part is `(0, number, "")` for digits
+    and `(1, 0, text)` for text, so the parts of two codes always compare alike."""
     parts: list[tuple[int, int, str]] = []
     for piece in _DIGITS.split(code):
         if not piece:
@@ -169,8 +166,8 @@ def load_template(text: str, *, source: str = "wbs") -> WbsTemplate:
 @dataclass(frozen=True)
 class Subject:
     """An entity as the WBS sees it: its id, the explicit `wbs_id` (its own, or its owner's when it is
-    generated),
-    and its facts, the keys of `match` (`kind`, `item`, `ifc_class`, `mode`, `status`, `structure_kind`)."""
+    generated), and its facts, the keys of `match` (`kind`, `item`, `ifc_class`, `mode`, `status`,
+    `structure_kind`)."""
 
     id: str
     wbs_id: str | None
@@ -188,8 +185,7 @@ class Assignment:
 
 class Resolver:
     """The effective WBS for one project and one active template. `nodes` maps each node's id to its code.
-    Build
-    it once per request: each `assign` is then a few lookups and the rules' matches."""
+    Build it once per request: each `assign` is then a few lookups and the rules' matches."""
 
     def __init__(self, nodes: Mapping[str, str], template: WbsTemplate | None) -> None:
         self._nodes = dict(nodes)

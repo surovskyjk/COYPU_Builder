@@ -697,10 +697,10 @@ def _cut_track(
     whole: Evaluation, ref: Evaluation, rule: SpacingRule, side: int, extent: ParallelExtent
 ) -> Evaluation | Infeasible:
     """The partial track: the full derived track `whole` cut at the extent's two ends (T-244, contract 2).
-    Each
-    end is the reference point at its station moved by side·d along its straight's normal, and the derived
-    PIs of the reference PIs inside the extent are kept with their curves. Its stations start at the extent's
-    first station; each vertical and each chainage break inside the extent keeps its place along the track."""
+    Each end is the reference point at its station moved by side·d along its straight's normal, and the
+    derived PIs of the reference PIs inside the extent are kept with their curves. Its stations start at the
+    extent's first station; each vertical and each chainage break inside the extent keeps its place along the
+    track."""
     r0, r1 = extent.station_from, extent.station_to
     if not (r0 < r1 and r1 - r0 >= EXTENT_MIN_M):
         return _extent_refusal("design.parallel.extent_order", station_from=r0, station_to=r1)

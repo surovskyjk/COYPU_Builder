@@ -92,8 +92,7 @@ class WorkingCopy:
     @classmethod
     def fresh(cls, folder: Path, document: ProjectDocument, saved_at: str) -> WorkingCopy:
         """A new working copy of `document`, with the schema written and the rows inserted. The copy runs in
-        WAL
-        mode (ADR 0014 §2): a commit appends to the log instead of rewriting the database."""
+        WAL mode (ADR 0014 §2): a commit appends to the log instead of rewriting the database."""
         path = folder / WORKING_FILE
         coypub.write_database(path, document, saved_at)
         _set_journal_mode(path, "WAL")
@@ -149,10 +148,8 @@ class WorkingCopy:
 
     def publish(self, target: Path, name: str, saved_at: str) -> None:
         """Save: copy the working copy to `target` with the backup API, into a temporary file beside it. The
-        copy
-        gets the project's name and the save time, is fsynced, and replaces `target` atomically. A failure
-        removes
-        the temporary file and leaves `target` as it was (ADR 0014 §2)."""
+        copy gets the project's name and the save time, is fsynced, and replaces `target` atomically. A
+        failure removes the temporary file and leaves `target` as it was (ADR 0014 §2)."""
         temporary = target.with_name(f"{target.name}.tmp-{uuid.uuid4().hex[:12]}")
         self.sweep()
         try:

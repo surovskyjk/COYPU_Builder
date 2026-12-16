@@ -1,8 +1,6 @@
 """T-231 A, contract 3 and criteria 2 and 4 (the runner's share): references resolve, a failed step writes
-nothing
-unless `keep_partial`, a `wait` step is awaited before the next and before the exports, the seed is the
-recipe's
-text (not its path), the outputs are guarded, and the landxml export writes its file."""
+nothing unless `keep_partial`, a `wait` step is awaited before the next and before the exports, the seed is
+the recipe's text (not its path), the outputs are guarded, and the landxml export writes its file."""
 
 from __future__ import annotations
 

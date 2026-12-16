@@ -1,6 +1,5 @@
 """T-154 C: the OpenStreetMap provider through Overpass (`coypu_io_gis/providers/osm_overpass.py`). Offline:
-one
-loopback server on 127.0.0.1 plays the Overpass server, with a status read, scripted answers and a request
+one loopback server on 127.0.0.1 plays the Overpass server, with a status read, scripted answers and a request
 log. Each test names the behaviour it proves, and the privacy tests put a marker in the endpoint's key and
 search every output for it.
 """

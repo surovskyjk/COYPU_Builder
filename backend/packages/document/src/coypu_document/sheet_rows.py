@@ -2,8 +2,7 @@
 
 A sheet set and a sheet are design rows of a variant: `entity` rows with a variant, a lineage and the status
 `new`. Their `data` is canonical JSON (sorted keys, no NaN), so the same record always gives the same bytes
-and
-an undo restores a row byte for byte. This module stores and checks that JSON shape. It never imports
+and an undo restores a row byte for byte. This module stores and checks that JSON shape. It never imports
 `coypu_drafting`: the server converts a row to the drafting types (ADR 0012's table).
 
 A sheet names its set (`sheet_set`, the set's id in the same variant), its position (0 for the first sheet of
@@ -199,8 +198,7 @@ class ViewportRecord:
 @dataclass(frozen=True)
 class SheetRecord:
     """A sheet (contract 14). `position` is the sheet's place in its set, from 0. `next_viewport` is the
-    number the
-    next viewport takes, so an id is never reused within the sheet."""
+    number the next viewport takes, so an id is never reused within the sheet."""
 
     sheet_set: str
     position: int

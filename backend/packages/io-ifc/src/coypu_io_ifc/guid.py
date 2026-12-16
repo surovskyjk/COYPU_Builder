@@ -2,10 +2,8 @@
 
 Pure Python, so the module imports without ifcopenshell. `global_id` is the same arithmetic as
 `ifcopenshell.guid.compress(uuid.UUID(entity_id).hex)`: the 128 bits are the 18 bytes of "0000" plus the id,
-in base
-64, minus the two leading characters, in the IFC alphabet. An id is parsed by `uuid.UUID`, so the dashed text
-the
-server keeps and the 32 hex characters `kernel.ids` makes give one GlobalId (resolution R1).
+in base 64, minus the two leading characters, in the IFC alphabet. An id is parsed by `uuid.UUID`, so the
+dashed text the server keeps and the 32 hex characters `kernel.ids` makes give one GlobalId (resolution R1).
 """
 
 from __future__ import annotations

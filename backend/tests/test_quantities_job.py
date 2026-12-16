@@ -208,8 +208,7 @@ async def _kralupy_in_process(wire: Wire) -> str:
 
 async def test_a_design_edit_makes_the_result_stale_and_an_undo_finds_the_cached_result_again():
     """Acceptance 7: after an edit the read says `stale` until a new run finishes; an undo returns to the
-    position
-    the cached result was computed at, and the run finds that result again (ADR 0013 §4)."""
+    position the cached result was computed at, and the run finds that result again (ADR 0013 §4)."""
     wire = Wire()
     design_id = await _kralupy_in_process(wire)
     first, _blobs, _events = await _run_in_process(wire, "q-a")

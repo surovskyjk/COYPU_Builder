@@ -4,15 +4,12 @@ A survey is read from the model space's top-level entities. Its points are POINT
 points of INSERT and MINSERT entities. A block's height is its Z, or the value of the attribute named by the
 `height_attribute` setting (in drawing units, scaled as the coordinates are). Its breaklines are 3D polylines
 (a POLYLINE with the 3D flag, or a LWPOLYLINE with a non-zero elevation, whose elevation is its height),
-densified
-to one metre so that they add vertices along their length.
+densified to one metre so that they add vertices along their length.
 
 Each point or breakline vertex becomes a `TerrainPoints` payload, and the terrain builder triangulates them
-with
-the TIN builder the LAS reader uses (`kernel/terrain_surface.surface_for_source`, with its edge limit).
-Breaklines
-are not enforced as constraints: they only add their vertices, and a warning says so. A survey with fewer than
-three points is refused.
+with the TIN builder the LAS reader uses (`kernel/terrain_surface.surface_for_source`, with its edge limit).
+Breaklines are not enforced as constraints: they only add their vertices, and a warning says so. A survey with
+fewer than three points is refused.
 """
 
 from __future__ import annotations

@@ -458,8 +458,8 @@ async def test_p3_7_three_issues_show_live_then_in_the_list_and_clear_after_thei
     await _activate_example_packs(wire)
     design = await get_design(wire, main)
     # Kralupy's curves are under the speed band's radius limit already, so an issue is new when its (id,
-    # value)
-    # is not in the baseline: the 70 m curve's issue shares its id with the original curve's, not its value
+    # value) is not in the baseline: the 70 m curve's issue shares its id with the original curve's, not its
+    # value
     baseline = {(i["id"], i["value"]) for i in await _checked_issues(wire)}
     original_radius = design["pis"][CURVE_PI]["radius"]
     radius_reply = await commit_edit(

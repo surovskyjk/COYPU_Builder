@@ -1,6 +1,5 @@
 """T-166 B1 review round: the failure paths of the command engine, its event-loop discipline, the memory of an
-undo
-and a redo, the journal's columns, the working copy's journal mode, and the origin of a journal entry.
+undo and a redo, the journal's columns, the working copy's journal mode, and the origin of a journal entry.
 
 The fixtures and helpers are those of test_commands_undo (a saved project with a terrain source and a Kralupy
 alignment) and of test_context_changes (the buildings imports and the context overrides). Pytest injects the
@@ -608,8 +607,7 @@ async def test_every_t157_edit_undoes_back_to_the_opened_state_after_a_save_and_
     server_url, edit_file
 ):
     """T-166 B1, acceptance: each edit kind of a source, an alignment and a trainset is undone after a save
-    and a
-    reopen, and the undo of all of them leads back to the state the project was opened in."""
+    and a reopen, and the undo of all of them leads back to the state the project was opened in."""
     path, ids = edit_file
     edits = [
         ("source.update", {"source_id": ids["source"], "name": "Renamed"}),

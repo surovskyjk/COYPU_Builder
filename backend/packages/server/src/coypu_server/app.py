@@ -701,8 +701,7 @@ async def _route(conn: Connection, envelope: Envelope, handler) -> None:
     """Order one request. A state change waits for the session's last state change, whichever connection sent
     it; any other request waits for this connection's last state change, so a connection still reads its own
     writes (F35). Requests with nothing to wait for run at once, or as tasks when their handler is a
-    coroutine.
-    The session and the scope are those of the connection at arrival."""
+    coroutine. The session and the scope are those of the connection at arrival."""
     session = conn.session
     mutates = MUTATES[envelope.method]
     is_coroutine = inspect.iscoroutinefunction(handler)
@@ -912,11 +911,9 @@ async def serve(
     """Start accepting connections; the returned `Server` is already listening (awaitable, use as a context
     manager or call `.close()` / `.wait_closed()` to stop).
 
-    `token` is required and non-empty.
-    The only way to run without one is the Python test API (`token=None, allow_no_token=True`); the command
-    line cannot.
-    A handshake carrying any `Origin` header (a browser) is refused with HTTP 403 before a single message is
-    read; one without it is accepted."""
+    `token` is required and non-empty. The only way to run without one is the Python test API (`token=None,
+    allow_no_token=True`); the command line cannot. A handshake carrying any `Origin` header (a browser) is
+    refused with HTTP 403 before a single message is read; one without it is accepted."""
     if token is None:
         if not allow_no_token:
             raise ValueError(

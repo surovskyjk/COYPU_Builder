@@ -1,6 +1,5 @@
 """The repair worker (T-163 contract 4, F79): a large invalid footprint is repaired in a child process under a
-hard
-timeout and the caller's token, a dropped batch is never waited for, and a worker that dies is started
+hard timeout and the caller's token, a dropped batch is never waited for, and a worker that dies is started
 again."""
 
 from __future__ import annotations

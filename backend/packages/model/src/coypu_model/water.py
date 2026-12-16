@@ -1,7 +1,6 @@
 """Water bodies (ADR 0009, T-153): the level of a flat water area, the width of a watercourse, and the sample
 placement of its ribbon. Pure: numpy only. The terrain is sampled in `coypu_io_mesh/water.py`, which also
-builds the
-surfaces; this module decides where the samples go and what they mean.
+builds the surfaces; this module decides where the samples go and what they mean.
 
 A water area lies flat at the 10th percentile of the bare-ground heights along its shore, so a dam or a bank
 does not lift it. A watercourse is a ribbon as wide as its width, offset to both sides of the line by half the

@@ -1,12 +1,9 @@
 """The work breakdown structure's read methods (T-210, ADR 0027 §6): `wbs.list` and `wbs.effective`. A read
-changes
-nothing: no history entry and no revision.
+changes nothing: no history entry and no revision.
 
 The facts a rule matches are read from each design row: its kind, its status, its object's item name and the
-IFC
-class of that item, its structure's kind, and its alignment design's mode. An object or a junction's leg takes
-the
-explicit node of its generator or junction when it has none of its own (ADR 0027 §6).
+IFC class of that item, its structure's kind, and its alignment design's mode. An object or a junction's leg
+takes the explicit node of its generator or junction when it has none of its own (ADR 0027 §6).
 """
 
 from __future__ import annotations
@@ -103,8 +100,7 @@ def _stored(row: DesignRow) -> coypub.StoredDesign | None:
 
 def _owner(project: ProjectState, row: DesignRow) -> DesignRow | None:
     """The row whose explicit node a generated row takes when it has none: the generator of an object it made,
-    or
-    the junction of a leg (ADR 0027 §6)."""
+    or the junction of a leg (ADR 0027 §6)."""
     if row.kind == OBJECT_KIND and row.parent is not None:
         return project.design.get(row.parent)
     if row.kind == ALIGNMENT_DESIGN_KIND:

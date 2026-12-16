@@ -1,7 +1,6 @@
 """T-166 Part A review, items 1 to 3: the takeover race, the fallback that writes without a hard link, a
-folder
-that takes no lock file, and host and guard handling. The racing processes are real: four of them release
-together onto one stale lock, round after round."""
+folder that takes no lock file, and host and guard handling. The racing processes are real: four of them
+release together onto one stale lock, round after round."""
 
 from __future__ import annotations
 

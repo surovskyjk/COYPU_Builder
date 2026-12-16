@@ -2,9 +2,8 @@
 
 A polygon feature is one flat surface at its level plus WATER_LIFT_M. The level comes from the bare ground
 along its shore (`coypu_model/water.py`). With too few bare samples there, it comes from the whole terrain
-stack,
-surface models included, which the summary's `inputs` records. Failing both, the anchor's height, and failing
-that the project base height (rule `none`).
+stack, surface models included, which the summary's `inputs` records. Failing both, the anchor's height, and
+failing that the project base height (rule `none`).
 
 A line feature is a ribbon of its width: each sample is offset to both sides, and each ribbon vertex sits on
 the bare ground under it. Where the ground does not cover a sample, the ribbon is cut there: only runs of

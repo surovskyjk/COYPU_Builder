@@ -1,8 +1,6 @@
 """The interoperability wire messages (ADR 0028 §6, T-228): the glTF scene export. `INTEROP_METHODS` joins the
-method
-table through `messages.FEATURE_METHODS`. The export is a job, and its handler lives in `gltf_views.py`. This
-module
-imports `spec.py` only."""
+method table through `messages.FEATURE_METHODS`. The export is a job, and its handler lives in
+`gltf_views.py`. This module imports `spec.py` only."""
 
 from __future__ import annotations
 
@@ -13,8 +11,7 @@ from coypu_protocol.spec import ErrorCode, MethodSpec, Stability
 
 class GltfExtentDTO(msgspec.Struct, frozen=True):
     """The area to export: a box (min E, min N, max E, max N) or a polygon of (E, N) pairs, in the project
-    CRS.
-    Exactly one of the two is given; a polygon needs the backend's `gis` extra."""
+    CRS. Exactly one of the two is given; a polygon needs the backend's `gis` extra."""
 
     box: tuple[float, float, float, float] | None = None
     polygon: tuple[tuple[float, float], ...] | None = None
@@ -22,8 +19,7 @@ class GltfExtentDTO(msgspec.Struct, frozen=True):
 
 class GltfCameraDTO(msgspec.Struct, frozen=True):
     """A camera in the client's axes, metres relative to the base point. `rotation` is a unit quaternion (x,
-    y,
-    z, w); the camera looks down its -Z axis."""
+    y, z, w); the camera looks down its -Z axis."""
 
     name: str
     position: tuple[float, float, float]
@@ -35,8 +31,7 @@ class GltfCameraDTO(msgspec.Struct, frozen=True):
 
 class GltfSunDTO(msgspec.Struct, frozen=True):
     """The sun as a directional light (KHR_lights_punctual). `direction` points from the scene toward the sun,
-    in the
-    client's axes; `colour` is linear RGB."""
+    in the client's axes; `colour` is linear RGB."""
 
     direction: tuple[float, float, float]
     illuminance_lux: float

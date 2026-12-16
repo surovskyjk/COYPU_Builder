@@ -36,8 +36,7 @@ REFERENCE: Final = re.compile(r"\$([a-z][a-z0-9_]*)(?:\.([A-Za-z_][A-Za-z0-9_]*)
 STEP_KEYS: Final = frozenset({"as", "wait"})
 TEXT_PARAMETER: Final = re.compile(r"(?:^|_)text$")
 """A `{file}` reference for a parameter whose name ends in `text` (or is `text`) takes the file's text; any
-other
-takes the file's absolute path (the method's parameter type decides, ADR 0028 §1)."""
+other takes the file's absolute path (the method's parameter type decides, ADR 0028 §1)."""
 
 RECIPE_EXCLUDED: Final[Mapping[str, str]] = {
     "session.hello": "session control: a connection says hello, and a recipe has no connection",
@@ -78,10 +77,8 @@ RECIPE_EXCLUDED: Final[Mapping[str, str]] = {
     "assembly.preview": "a binary display read: a preview of an assembly, which changes nothing",
 }
 """The methods a recipe may not name, each with its reason (ADR 0028 §4 and the T-231 contract A2): the
-session
-control, the file writes (exports go under `exports`), the client's own events, and the binary reads the
-client
-draws."""
+session control, the file writes (exports go under `exports`), the client's own events, and the binary reads
+the client draws."""
 
 _METHOD_NAMES: Final = frozenset(spec.name for spec in METHODS)
 

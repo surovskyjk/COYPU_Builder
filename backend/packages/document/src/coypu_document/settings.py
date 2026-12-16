@@ -2,10 +2,10 @@
 
 A setting is a row of `project_setting`, written and undone through the change-set recorder by the command
 `project.set_setting`. A key may be set only if it is named in `SETTINGS`, and each named key takes one kind
-of value:
-`sha256` is the SHA-256 of a definition the project holds, as 64 lower-case hexadecimal digits. `utc` is an
-ISO 8601 date and time with its zone (T-234), stored in UTC with a trailing Z. A null value removes the row,
-so the setting takes its default. A new setting names its key here, with its kind, and nowhere else.
+of value: `sha256` is the SHA-256 of a definition the project holds, as 64 lower-case hexadecimal digits.
+`utc` is an ISO 8601 date and time with its zone (T-234), stored in UTC with a trailing Z. A null value
+removes the row, so the setting takes its default. A new setting names its key here, with its kind, and
+nowhere else.
 """
 
 from __future__ import annotations

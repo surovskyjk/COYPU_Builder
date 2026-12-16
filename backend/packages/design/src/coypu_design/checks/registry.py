@@ -71,8 +71,7 @@ class DocumentView(Protocol):
 
     def corridor(self, design_id: str) -> Corridor | None:
         """The design's corridor, from its current build (T-179 Part B); None when it has no current build, so
-        the
-        earthworks checks report it not checked."""
+        the earthworks checks report it not checked."""
         ...
 
     def junctions(self) -> Sequence[JunctionExtent]:

@@ -3,8 +3,7 @@
 - `structure.<kind>.length`: a bridge, tunnel or wall over its range; a culvert at its crossing station.
 - `structure.bridge.deck_area`: the range's length times the deck's width (the deck polygon's across extent).
 - `structure.bridge.pier.count` and `structure.bridge.pier.height`: per pier, at its station, a count of one
-and
-  the pier's height (no height where the layout has no ground under the pier).
+  and the pier's height (no height where the layout has no ground under the pier).
 - `structure.tunnel.portal.count`: one per portal, at the tunnel's end.
 - `structure.wall.face_area`: the wall's face, the height integrated along its range.
 

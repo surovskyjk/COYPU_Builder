@@ -359,9 +359,8 @@ def take_lock(root: Path) -> tuple[str, int | None]:
     """Try the lock of the store at `root` without waiting. Returns the outcome and the descriptor to release.
 
     `FREE` means no live backend holds the store, and this call holds it now. `HELD` means another process
-    does.
-    `UNAVAILABLE` means the lock could not be tried, for example on a file system without locks, so the marker
-    decides instead (re-review item 3)."""
+    does. `UNAVAILABLE` means the lock could not be tried, for example on a file system without locks, so the
+    marker decides instead (re-review item 3)."""
     try:
         fd = os.open(root / LOCK_FILE, os.O_RDWR | os.O_CREAT, 0o600)
     except OSError:
@@ -762,11 +761,10 @@ class ProjectStore:
     def prune(self, used: Iterable[Path]) -> None:
         """Delete each group folder that no source uses, so a re-import leaves no earlier copy behind.
 
-        Nothing is pruned while an import of this project runs, since that import's group is not yet used by
-        a source.
-        Each unused group is renamed into `<store>/.trash-<uuid>` before this returns, so a re-import of the
-        same content makes a new group and never reuses one being deleted.
-        Only the deletion runs on a worker thread (re-review item 2)."""
+        Nothing is pruned while an import of this project runs, since that import's group is not yet used by a
+        source. Each unused group is renamed into `<store>/.trash-<uuid>` before this returns, so a re-import
+        of the same content makes a new group and never reuses one being deleted. Only the deletion runs on a
+        worker thread (re-review item 2)."""
         if self.pending or not self.files.is_dir():
             return
         keep = {folder.name for folder in used}

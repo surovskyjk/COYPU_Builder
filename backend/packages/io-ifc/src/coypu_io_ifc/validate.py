@@ -79,8 +79,7 @@ def contained_once(file: Any) -> Iterable[Finding]:
     """Every product is contained in a spatial structure or aggregated by one, exactly once.
 
     The project is the root and is not counted. An object nested in another (an alignment's layouts, a
-    layout's
-    segments and an alignment's referents, T-223) is counted by its `IfcRelNests`.
+    layout's segments and an alignment's referents, T-223) is counted by its `IfcRelNests`.
     """
     count: Counter[int] = Counter()
     for relation in file.by_type("IfcRelContainedInSpatialStructure"):
@@ -319,8 +318,7 @@ def _finding(key: str, args: dict[str, Any], global_id: str) -> Finding:
 def alignment_structure(file: Any) -> Iterable[Finding]:
     """Each alignment's layouts end in a zero-length segment, and consecutive segments of each layout meet: an
     end point within 1e-6 m and a direction within 1e-9 rad (horizontal), a height within 1e-6 m and a
-    gradient
-    within 1e-9 (vertical and cant rails are not joined by a position)."""
+    gradient within 1e-9 (vertical and cant rails are not joined by a position)."""
     children = _nested_by_parent(file)
     for alignment in file.by_type("IfcAlignment"):
         for ifc_class, layout_name in _LAYOUTS:

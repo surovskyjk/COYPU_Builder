@@ -407,10 +407,9 @@ class _Collector:
 def parse_file(path: Path, label: str | None = None, *, token: CancelToken | None = None) -> ParsedFile:
     """The buildings of an INSPIRE BU file, streamed. A module-level function, so a large file is parsed in a
     child process (`coypu_io_gis/jobs.py`). It checks no root: a user's own INSPIRE download is read whatever
-    its root;
-    a WFS answer goes through `parse_answer`, which refuses what is not a feature collection. A refusal for
-    time names `label` when one is given, else the file's name. It checks `token` at each feature close, each
-    building and every `_EVENTS_PER_DEADLINE_CHECK` events (T-163)."""
+    its root; a WFS answer goes through `parse_answer`, which refuses what is not a feature collection. A
+    refusal for time names `label` when one is given, else the file's name. It checks `token` at each feature
+    close, each building and every `_EVENTS_PER_DEADLINE_CHECK` events (T-163)."""
     from coypu_io_gis import jobs  # deferred (ADR 0012)
 
     path = Path(path)

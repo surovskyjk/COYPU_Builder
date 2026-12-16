@@ -90,8 +90,7 @@ def compute(
     """The quantity records of `variant_id`, from `view`, for the measure families in `measures` (all by
     default). Raises a keyed `MessageError` for an unknown family or a quantity of a dimension the records
     cannot hold. `checkpoint` is called before each family and each track's corridor, and `progress` after
-    each
-    family; a job passes its cancel check and its progress sender (T-211 B)."""
+    each family; a job passes its cancel check and its progress sender (T-211 B)."""
     chosen = _check(measures)
     ctx = Context.of(view, variant_id)
     records: list[Quantity] = []

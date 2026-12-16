@@ -1,6 +1,5 @@
 """The base map of a plan (T-216 A): a PNG of a box drawn from the imagery tiles a session already holds.
-Nothing
-is fetched here; Pillow (the `gis` extra) is imported only when a tile must be decoded."""
+Nothing is fetched here; Pillow (the `gis` extra) is imported only when a tile must be decoded."""
 
 from __future__ import annotations
 
@@ -19,10 +18,8 @@ def basemap_png(
     height_px: int,
 ) -> bytes | None:
     """A PNG of the box from the imagery tiles the session already holds (never fetched here): each pixel
-    takes the
-    finest held tile that covers it and has data there; a pixel no tile covers stays white. None when no
-    held tile
-    meets the box, or when Pillow is not installed (the `gis` extra)."""
+    takes the finest held tile that covers it and has data there; a pixel no tile covers stays white. None
+    when no held tile meets the box, or when Pillow is not installed (the `gis` extra)."""
     if not tiles or width_px <= 0 or height_px <= 0:
         return None
     try:

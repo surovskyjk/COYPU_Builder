@@ -1,12 +1,10 @@
 """The project lock (ADR 0014 §3, D33): one editor per `.coypub` file.
 
 Opening a file for editing writes `<file>.lock` beside it, as JSON: the process id, the host, the user, the
-time
-and the app version. The record is written to a staging file first and then linked to the lock's name, so a
-reader that finds the lock finds it whole. A file system without hard links gets an exclusive create and a
-write
-instead: for a moment the new lock is empty, so an unreadable lock written in the last two seconds is treated
-as live, with no holder named (its file is then opened read-only).
+time and the app version. The record is written to a staging file first and then linked to the lock's name, so
+a reader that finds the lock finds it whole. A file system without hard links gets an exclusive create and a
+write instead: for a moment the new lock is empty, so an unreadable lock written in the last two seconds is
+treated as live, with no holder named (its file is then opened read-only).
 
 Every change to the lock's name (creating it, or removing a stale one) is made under a guard file
 `<file>.lock.guard`, created the same way and held for a few milliseconds. Under the guard the stale record is
@@ -16,16 +14,13 @@ and
 two processes held the file.)
 
 A second process that finds a live holder gets the file read-only and the holder's record. A lock whose
-process is
-gone on this host is stale: it is replaced, and the caller gives a warning. A lock from another host is
-treated as
-live, since its process cannot be checked from here. Hosts are compared by their first name label, without
-case.
+process is gone on this host is stale: it is replaced, and the caller gives a warning. A lock from another
+host is treated as live, since its process cannot be checked from here. Hosts are compared by their first name
+label, without case.
 
 A process releases its locks when they are released, and at exit (`atexit`). A killed process leaves its lock
 behind, and the next opener takes it over. A guard left by a killed process is removed when its process is
-gone,
-or after `_GUARD_STALE_S` seconds.
+gone, or after `_GUARD_STALE_S` seconds.
 
 On Windows a file that a process holds open cannot be deleted unless it was opened with delete sharing, which
 Python's `open` does not ask for. Every read of a lock or a guard here asks for it (`_read_bytes`), so another
@@ -110,11 +105,9 @@ class HeldLock:
 class Acquisition:
     """The outcome of `acquire`. `held` is set when this process holds the lock: the file is then editable.
     Otherwise `holder` is the live process that holds it, or `holder` is None and `writing` is set when the
-    lock
-    is unreadable and recent (another process is writing its record now), or `unwritable` is set when the
-    folder
-    cannot take a lock file at all. `previous` is the stale record that was taken over (None when it was
-    unreadable), and `took_over` is true when a stale lock was replaced."""
+    lock is unreadable and recent (another process is writing its record now), or `unwritable` is set when the
+    folder cannot take a lock file at all. `previous` is the stale record that was taken over (None when it
+    was unreadable), and `took_over` is true when a stale lock was replaced."""
 
     held: HeldLock | None
     holder: LockHolder | None = None
@@ -253,8 +246,7 @@ def _parse(data: bytes) -> LockHolder:
 
 def _create(path: Path, holder: LockHolder) -> bool:
     """Create the lock file at `path` with `holder`'s record. False when it already exists. Raises OSError
-    when
-    the folder cannot take the file (a permission, or a read-only medium)."""
+    when the folder cannot take the file (a permission, or a read-only medium)."""
     data = _encode(holder)
     staged = path.with_name(f"{path.name}.{uuid.uuid4().hex}.tmp")
     staged.write_bytes(data)
@@ -391,8 +383,7 @@ def _claim(path: Path, mine: LockHolder) -> Acquisition | None:
 
 def _peek(path: Path) -> Acquisition | None:
     """A live lock found without the guard, or an unreadable one written just now: the answer then holds
-    without
-    a guard, since a live holder does not go away. None otherwise (the guarded rounds decide)."""
+    without a guard, since a live holder does not go away. None otherwise (the guarded rounds decide)."""
     try:
         data = _read_bytes(path)
     except OSError:
@@ -411,9 +402,8 @@ def _peek(path: Path) -> Acquisition | None:
 def acquire(target: Path) -> Acquisition:
     """Take the lock of the project file `target`, or find the live holder that keeps it. Raises
     `LockUnavailable` when the lock keeps changing hands. An unreadable lock written in the last two seconds
-    is
-    live, with no holder named and `writing` set: the file is then open read-only (ADR 0014 §3). A folder that
-    cannot take a lock file gives `unwritable`, with no holder: the file is then open read-only."""
+    is live, with no holder named and `writing` set: the file is then open read-only (ADR 0014 §3). A folder
+    that cannot take a lock file gives `unwritable`, with no holder: the file is then open read-only."""
     path = lock_path(target)
     guard = guard_path(target)
     mine = _this_holder()

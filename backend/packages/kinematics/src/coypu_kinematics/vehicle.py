@@ -2,10 +2,8 @@
 
 `VehicleSpec`/`CarSpec` are the geometry half, loaded from `shared/catalogue/vehicles/*.json`
 (`coypu_io_coypu/catalogue/vehicles.py`). `VehicleDynamics`/`TractionBand` are the optional COYPU half — what
-the run
-was simulated with — imported from a COYPU vehicle CSV or a `.coypu` archive (`coypu_io_coypu/vehicles.py`)
-and
-attached with `merge_dynamics`. Geometry alone is enough for Phase 1; see
+the run was simulated with — imported from a COYPU vehicle CSV or a `.coypu` archive
+(`coypu_io_coypu/vehicles.py`) and attached with `merge_dynamics`. Geometry alone is enough for Phase 1; see
 docs/data-contracts/vehicle-catalogue.md.
 """
 

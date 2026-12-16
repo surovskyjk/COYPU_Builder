@@ -6,12 +6,9 @@ A file that carries a DWG signature is refused by name: the DWG format is suppor
 
 The entities a base map draws are LINE, LWPOLYLINE, POLYLINE (2D and 3D), ARC, CIRCLE, ELLIPSE, SPLINE, POINT,
 TEXT, MTEXT and ATTRIB, with INSERT and MINSERT expanded through their full transform, HATCH (its boundary
-paths
-only) and DIMENSION (through its block). Any other entity is skipped, and the skipped entities are counted by
-type.
-The points of an entity are flattened in the drawing's own plane (an extrusion of +Z); an arc, circle,
-ellipse,
-spline or bulge is flattened to the chord tolerance of the import settings.
+paths only) and DIMENSION (through its block). Any other entity is skipped, and the skipped entities are
+counted by type. The points of an entity are flattened in the drawing's own plane (an extrusion of +Z); an
+arc, circle, ellipse, spline or bulge is flattened to the chord tolerance of the import settings.
 
 Coordinates are drawing units scaled to metres by `$INSUNITS` (or by the setting), and the transform of the
 import (`CrsTransform`) then gives the project CRS. The drawing's `x, y` are read as the token pair of
@@ -182,8 +179,7 @@ def _recover(path: Path, name: str) -> tuple[Any, int]:
 
 def drawing_scale(drawing: Any, override: float | None, messages: list[str], name: str) -> float:
     """Metres per drawing unit: the setting when given, else the drawing's `$INSUNITS`. A drawing with no
-    known
-    unit is read as metres, with a warning."""
+    known unit is read as metres, with a warning."""
     if override is not None:
         return float(override)
     code = drawing.header.get("$INSUNITS", 0)
@@ -342,8 +338,7 @@ class Batch:
     """The primitives of a drawing, sent through the CRS transform in one call at `flush`.
 
     One call matters: a Křovák transform decides its sign rule (`coypu_io_landxml.dialects`) from the values
-    of
-    the call, so every point of a drawing must go through it together. The points are held until then."""
+    of the call, so every point of a drawing must go through it together. The points are held until then."""
 
     def __init__(
         self, transform: CrsTransform, emit: Callable[[Pending, np.ndarray], None], token: CancelToken

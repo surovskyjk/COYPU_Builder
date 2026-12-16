@@ -54,9 +54,8 @@ def write_pdf(
     compress: bool = True,
     cancel: CancelToken | None = None,
 ) -> WriteReport:
-    """Writes the sheets to `path`, one page each (contract 7). `time` fixes the dates and the invariant
-    mode, so
-    equal input and `time` give equal bytes. The write raises `Cancelled` with no file left behind when the
+    """Writes the sheets to `path`, one page each (contract 7). `time` fixes the dates and the invariant mode,
+    so equal input and `time` give equal bytes. The write raises `Cancelled` with no file left behind when the
     token is cancelled, and `DrawingWriterUnavailable` when reportlab is not installed."""
     canvas_module = _reportlab_canvas()
     sheets = tuple(composed_sheets)

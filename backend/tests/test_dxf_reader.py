@@ -1,10 +1,9 @@
 """T-183 Part A, the DXF reader: geometry, units, the Křovák sign, block transforms, robustness and limits.
 
 Every fixture is synthetic and written by `tools/make_dxf_fixtures.py`. The expected values are computed here,
-by
-the arithmetic of the drawings, and never by the reader. The geometry tests use UTM 33N as the project CRS,
-which
-has no sign rule, so a drawing's coordinates are its project coordinates; the Křovák tests use EPSG:5514.
+by the arithmetic of the drawings, and never by the reader. The geometry tests use UTM 33N as the project CRS,
+which has no sign rule, so a drawing's coordinates are its project coordinates; the Křovák tests use
+EPSG:5514.
 """
 
 from __future__ import annotations

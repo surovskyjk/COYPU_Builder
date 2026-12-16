@@ -1,12 +1,11 @@
 """Context tiles: which features lie in which 512 m tile, and their draped geometry (ADR 0009, T-150).
 
 A feature belongs to the one tile that holds its anchor point (`coypu_model/context.py`). The tile index is
-built
-once for each fingerprint of the project's context sources, in a worker thread when it is large. `drape_tile`
-turns the features of one tile into the wire arrays of `context.tile`: vertices in Godot axes relative to the
-tile's south-west corner, float32, with the bare-ground terrain height at each vertex (surface models are
-ignored, F57). A tile's features are ordered polygons first, then lines, then points, so each kind of feature
-is one run of parts: the polygons' parts are contiguous, and `polygon_offsets` names them.
+built once for each fingerprint of the project's context sources, in a worker thread when it is large.
+`drape_tile` turns the features of one tile into the wire arrays of `context.tile`: vertices in Godot axes
+relative to the tile's south-west corner, float32, with the bare-ground terrain height at each vertex (surface
+models are ignored, F57). A tile's features are ordered polygons first, then lines, then points, so each kind
+of feature is one run of parts: the polygons' parts are contiguous, and `polygon_offsets` names them.
 
 The module is pure apart from the terrain stack it samples. Its functions run in worker threads or on the
 event loop as the handlers call them, and never read a project's mutable state except through the snapshot

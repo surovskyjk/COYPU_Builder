@@ -4,9 +4,8 @@ A `CheckObject` is one placed or generated object, one structure, or one platfor
 builds it from the document, and this package never reads a mesh or a blob. Its geometry is one of:
 
 - `boxes`: oriented boxes in project coordinates (E, N, H), float64: a centre, three orthonormal axes and
-three
-  half extents. An object has one box per primitive of each item its assembly flattens to, so a cantilever
-  over the track is not the box of the whole mast;
+  three half extents. An object has one box per primitive of each item its assembly flattens to, so a
+  cantilever over the track is not the box of the whole mast;
 - `profile`: a closed polygon `(y, z)` in a design's track frame, swept between two stations of that design. A
   platform and a structure are profiles, so they follow the track's curve and cant.
 

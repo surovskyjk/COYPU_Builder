@@ -2,11 +2,9 @@
 function over the
 in-process session.
 
-An export reads the project the build made and writes a file the recipe names. Every export that a later
-task adds
-is one row here (`EXPORTS`), so the recipe runner and the CLI's `export` pick it up without code of their
-own. The
-functions call the export's own method on the session, which runs the same code the app runs."""
+An export reads the project the build made and writes a file the recipe names. Every export that a later task
+adds is one row here (`EXPORTS`), so the recipe runner and the CLI's `export` pick it up without code of their
+own. The functions call the export's own method on the session, which runs the same code the app runs."""
 
 from __future__ import annotations
 
@@ -39,8 +37,7 @@ def _landxml(session: Any, options: LandxmlOptions) -> dict[str, Any]:
 @dataclass(frozen=True)
 class ExportSpec:
     """One row of the export table: the option type a recipe's export is checked against, and the function
-    that
-    writes the file over the in-process session."""
+    that writes the file over the in-process session."""
 
     kind: str
     options: type[msgspec.Struct]

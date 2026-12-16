@@ -2,17 +2,13 @@
 
 The project declares one `IfcWorkPlan` (`work/plan`), which aggregates one `IfcWorkSchedule` (`work/schedule`,
 PLANNED). The schedule controls one summary `IfcTask` (`work/summary`, named after the variant), which nests
-one
-`IfcTask` per stage in stage order. Each stage task has its planned dates, and the consecutive tasks are
-linked by
-finish-to-start sequences.
+one `IfcTask` per stage in stage order. Each stage task has its planned dates, and the consecutive tasks are
+linked by finish-to-start sequences.
 
 The elements of a stage are the `IfcElement` products whose `COYPU_Identity` names an entity of the variant
-with
-that stage (`stage_works`). An element the stage builds or keeps is an output of its task: one
+with that stage (`stage_works`). An element the stage builds or keeps is an output of its task: one
 `IfcRelAssignsToProduct` per element (`rel/output/<element>`), whose `RelatedObjects` is its task. An element
-the
-stage removes is an input of its task: one `IfcRelAssignsToProcess` per task (`rel/process/<task>`), whose
+the stage removes is an input of its task: one `IfcRelAssignsToProcess` per task (`rel/process/<task>`), whose
 `RelatedObjects` are the removed elements.
 
 The stage task's GlobalId is the stage's id (`guid.global_id`), so a reordered stage keeps its GlobalId; every
@@ -49,8 +45,7 @@ FINISH_CLOCK: Final = "T23:59:59"
 @dataclass(frozen=True)
 class StageWork:
     """One stage and its elements: `outputs` are built or kept by the stage, `removed` are to be removed by
-    it.
-    `demolition` is True when the stage removes elements and builds none."""
+    it. `demolition` is True when the stage removes elements and builds none."""
 
     stage: StageInfo
     outputs: tuple[Any, ...]
@@ -76,10 +71,8 @@ def stage_works(
     file: Any, stages: Sequence[StageInfo], entities: Sequence[EntityInfo]
 ) -> tuple[StageWork, ...]:
     """The work of each stage, in the order of `stages`: its element products, sorted by GlobalId, split into
-    the
-    outputs and the removed elements by their entity's status. Only products whose entity is in `entities`
-    (the
-    exported variant) are assigned; an entity without a stage assigns to none."""
+    the outputs and the removed elements by their entity's status. Only products whose entity is in `entities`
+    (the exported variant) are assigned; an entity without a stage assigns to none."""
     stage_of = {entity.id: entity.stage_id for entity in entities if entity.stage_id is not None}
     status_of = {entity.id: entity.status for entity in entities}
     members: dict[str, list[tuple[Any, str]]] = {stage.id: [] for stage in stages}

@@ -1,6 +1,5 @@
 """T-154 A, acceptance 2: tiling. A clip along a 20 km line gives only the boxes that touch it, and `halve`
-gives
-four boxes that cover the original."""
+gives four boxes that cover the original."""
 
 from __future__ import annotations
 

@@ -1,14 +1,11 @@
 """The terrain of an IFC export (ADR 0024 §9, T-225 contract 6).
 
-Each tile of the terrain inside the corridor is one `IfcGeographicElement` (`TERRAIN`), contained in the
-site, at
-path `terrain/<i>/<j>`. Its body is a `IfcTriangulatedFaceSet` in tile-local float64 coordinates: the
-placement
-sits at the least corner of the tile's vertices, and the vertices are relative to it. The clipping runs in the
-server, which has the terrain stack and the gis extra; this module receives the tiles as data
-(`TerrainTileInfo`,
-in absolute project coordinates) and writes them. Its coordinates are model coordinates (ADR 0024 §2): metres
-relative to the Project Base Point, z up."""
+Each tile of the terrain inside the corridor is one `IfcGeographicElement` (`TERRAIN`), contained in the site,
+at path `terrain/<i>/<j>`. Its body is a `IfcTriangulatedFaceSet` in tile-local float64 coordinates: the
+placement sits at the least corner of the tile's vertices, and the vertices are relative to it. The clipping
+runs in the server, which has the terrain stack and the gis extra; this module receives the tiles as data
+(`TerrainTileInfo`, in absolute project coordinates) and writes them. Its coordinates are model coordinates
+(ADR 0024 §2): metres relative to the Project Base Point, z up."""
 
 from __future__ import annotations
 
@@ -37,9 +34,8 @@ def buffer_ok(buffer_m: float) -> bool:
 
 def write(skeleton: Any, tiles: Sequence[TerrainTileInfo], origin: tuple[float, float, float]) -> int:
     """Writes one `IfcGeographicElement` per tile, all contained in the site. `origin` is the Project Base
-    Point,
-    subtracted from the absolute coordinates. Returns the number of tiles written; a tile with no triangles is
-    not written."""
+    Point, subtracted from the absolute coordinates. Returns the number of tiles written; a tile with no
+    triangles is not written."""
     tiles = [tile for tile in tiles if len(tile.triangles)]
     if not tiles:
         return 0

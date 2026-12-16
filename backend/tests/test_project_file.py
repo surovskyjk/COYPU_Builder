@@ -262,8 +262,7 @@ async def test_a_failed_save_leaves_the_old_file_intact(server_url, tmp_path, mo
         state_before = await client.ok("g", "project.get")
 
         # A save copies the working copy to a temporary file and syncs it before it replaces the target (T-166
-        # B1):
-        # the failure is injected at the sync, after the copy is written.
+        # B1): the failure is injected at the sync, after the copy is written.
         real_sync = coypub.sync_file
         calls = {"n": 0}
 

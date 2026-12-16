@@ -9,8 +9,8 @@ be larger than `GPKG_CELL_LIMIT` bytes.
 
 Each geometry blob's GeoPackage header is checked (magic, version, flags, envelope) before its WKB is walked
 by `coypu_io_gis/vector/wkb.py` and read by shapely. Coordinates are longitude and latitude in EPSG:4326 when
-the layer
-says so, and the native order is EN, as the coordinate-token rule of `coypu_io_landxml/dialects.py` takes it.
+the layer says so, and the native order is EN, as the coordinate-token rule of `coypu_io_landxml/dialects.py`
+takes it.
 """
 
 from __future__ import annotations

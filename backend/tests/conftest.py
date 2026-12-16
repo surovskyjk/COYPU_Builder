@@ -60,8 +60,7 @@ def no_child_process_outlives_its_test():
     is killed here, and the test fails."""
     yield
     # the repair worker (`coypu_io_mesh/repair.py`, T-163) is one long-lived child by design, not a job: it is
-    # not
-    # a leftover, and it stops at exit
+    # not a leftover, and it stops at exit
     worker = repair.worker_pid()
     leftover = [child for child in multiprocessing.active_children() if child.pid != worker]
     for child in leftover:

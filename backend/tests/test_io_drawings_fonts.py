@@ -1,6 +1,5 @@
 """The embedded Noto Sans faces (T-215 A, contract A5): they load, cover the Czech letters, ship their licence
-and are
-found through importlib.resources. The bytes are pinned by SHA-256 so a changed file fails here."""
+and are found through importlib.resources. The bytes are pinned by SHA-256 so a changed file fails here."""
 
 from __future__ import annotations
 

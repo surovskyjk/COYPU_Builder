@@ -5,11 +5,9 @@ and dimensions, and then evaluated by a whitelist. Python's `eval` is never used
 access, no call outside `FUNCTIONS`, no loop and no string except a table key.
 
 Values come in two kinds. A quantity has a value and a dimension. A condition is a boolean that comparisons
-and
-`and`, `or`, `not` produce. The parser refuses a condition where a quantity is needed, and the static check
-(`Expr.check`) runs before any value is computed: it walks every branch of every `if`, so a name that is not
-in
-scope, or a dimension error, is refused even in a branch that is never taken.
+and `and`, `or`, `not` produce. The parser refuses a condition where a quantity is needed, and the static
+check (`Expr.check`) runs before any value is computed: it walks every branch of every `if`, so a name that is
+not in scope, or a dimension error, is refused even in a branch that is never taken.
 
 Grammar, from the loosest binding to the tightest:
 
@@ -869,12 +867,9 @@ class Expr:
     def check(self, scope: Scope) -> Dimension:
         """Check the expression against `scope` before any value is computed: every name and table entry in
         every branch must be in scope, and the operands of every operator, comparison and function must agree
-        in
-        dimension. The exponent of a dimensioned base is evaluated here, so it must be a number or a name with
-        a
-        value. Returns the dimension of a value (DIMENSIONLESS for a condition). Not cached: the tree has at
-        most
-        1 000 nodes."""
+        in dimension. The exponent of a dimensioned base is evaluated here, so it must be a number or a name
+        with a value. Returns the dimension of a value (DIMENSIONLESS for a condition). Not cached: the tree
+        has at most 1 000 nodes."""
         try:
             return _check(self.root, scope)
         except RecursionError:

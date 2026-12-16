@@ -1,6 +1,6 @@
 """T-153: water as baked meshes (`coypu_io_mesh/water.py`): flat areas at their shore level, watercourse
-ribbons
-on the ground, the fallbacks, the deadline and the crafted bounds. Synthetic terrain and features only.
+ribbons on the ground, the fallbacks, the deadline and the crafted bounds. Synthetic terrain and features
+only.
 
 The tile is (0, 0) with the base point at (0, 0, 100), so a position's x is its easting and its z is minus its
 northing, and y is the height above 100 m.

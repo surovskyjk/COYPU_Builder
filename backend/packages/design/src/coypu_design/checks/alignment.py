@@ -9,9 +9,8 @@ has one. Otherwise:
   speed a straight permits.
 
 Each issue names its PI or VPI in `args`, the design whose stations it is on (`design`), and its station
-range.
-A violation is a value beyond its limit by more than `TOLERANCE`, so a value computed from the limit itself
-(the cant deficiency at the permitted speed) is not one.
+range. A violation is a value beyond its limit by more than `TOLERANCE`, so a value computed from the limit
+itself (the cant deficiency at the permitted speed) is not one.
 """
 
 from __future__ import annotations

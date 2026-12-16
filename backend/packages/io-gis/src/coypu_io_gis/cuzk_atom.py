@@ -165,8 +165,7 @@ def user_agent() -> str:
 
 # --- HTTP ---------------------------------------------------------------------------------------------------
 # The session, the redirects and the retry are the shared layer's (`coypu_io_gis/providers/fetch.py`, F49);
-# this module
-# keeps its own allow-list, timeouts and error types.
+# this module keeps its own allow-list, timeouts and error types.
 
 
 def _session():

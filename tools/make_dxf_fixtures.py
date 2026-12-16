@@ -182,8 +182,7 @@ def write_cp1250(path: Path) -> None:
 def write_damaged(path: Path) -> None:
     """A small drawing whose entities section was never closed, as a CAD export that stopped half-way leaves
     it: the end-of-file marker is there, the section's end is not. Recovery adds the missing end and reports
-    it
-    as one repair, which the reader turns into a warning."""
+    it as one repair, which the reader turns into a warning."""
     text = (
         "  0\nSECTION\n  2\nHEADER\n  9\n$INSUNITS\n 70\n6\n  0\nENDSEC\n"
         "  0\nSECTION\n  2\nENTITIES\n"

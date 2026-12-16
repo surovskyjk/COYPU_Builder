@@ -8,9 +8,8 @@ tile that cannot be fetched or decoded is not valid, so relief shows through the
 
 The service is EPSG:5514 and its tile corners are East-North: the TopLeftCorner of the TileMatrixSet and the
 layer's bounding box agree on that order. The corner goes through `coypu_io_landxml/dialects.py` with native
-order
-"EN", so no sign or order is special-cased here. A TileMatrix pixel is `scale denominator x 0.00028` m (the
-OGC 0.28 mm pixel), and row 0 of a matrix is its northern row.
+order "EN", so no sign or order is special-cased here. A TileMatrix pixel is `scale denominator x 0.00028` m
+(the OGC 0.28 mm pixel), and row 0 of a matrix is its northern row.
 
 Network access is https only, to `ALLOWED_HOSTS` on `ALLOWED_PORTS`, and every URL and every redirect hop is
 checked before it is requested, including the template in the capabilities and the one in a descriptor on

@@ -4,9 +4,8 @@ One GetFeature per box asks `bu:Building` and `bu:BuildingPart` together, in EPS
 probe of 2026-12-07 found both types in one answer, each feature with its `gml:id`. An answer of 30 000
 features is taken as cut off, so its box is halved (`wfs.fetch_gml_leaves`). Each answer is parsed in full by
 the INSPIRE BU reader (`coypu_io_gis/vector/inspire_bu.py`) before it is cached: an answer that the reader
-refuses
-leaves no file, and a cached file that the reader refuses is fetched again. The CRS of an answer that has
-features is checked for every answer, not only the first. A building in two boxes is kept once, the first
+refuses leaves no file, and a cached file that the reader refuses is fetched again. The CRS of an answer that
+has features is checked for every answer, not only the first. A building in two boxes is kept once, the first
 answer's copy. The buildings of a fetch are written as one GeoJSON file, keyed `cuzk-buildings:<gml:id>`,
 which the ordinary GeoJSON reader then reads: the storeys are its `floors` attribute, the FLOORS rule of T-151
 turns them into a height, and a part's `building_id` is its naming Building.

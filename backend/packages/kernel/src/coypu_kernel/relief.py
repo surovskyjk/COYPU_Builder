@@ -1,9 +1,8 @@
 """Shaded relief for places with no imagery: colour by height, modulated by a hillshade (T-134, Part A).
 
 Pure numpy. Heights are a (rows, cols) grid with row 0 the northernmost row, as in `coypu_kernel/imagery.py`.
-Every
-result covers the interior of that grid, so a (rows, cols) input gives (rows - 2, cols - 2) output, and the
-result for an interior cell uses its four neighbours.
+Every result covers the interior of that grid, so a (rows, cols) input gives (rows - 2, cols - 2) output, and
+the result for an interior cell uses its four neighbours.
 """
 
 from __future__ import annotations

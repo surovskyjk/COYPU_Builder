@@ -1,7 +1,6 @@
 """The parse cache (T-163 contract 5, F81): an import reuses the parse its inspect made, a file that changed
-on disk
-is parsed again, and the cache holds at most two parses and 512 MiB by estimate, dropping them after ten
-minutes."""
+on disk is parsed again, and the cache holds at most two parses and 512 MiB by estimate, dropping them after
+ten minutes."""
 
 from __future__ import annotations
 

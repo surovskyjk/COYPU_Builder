@@ -3,13 +3,11 @@
 `sheet.set`, `sheet.delete`, `sheet.reorder`, `viewport.add`, `viewport.set`, `viewport.delete` and
 `drawing.import_definition`.
 
-A sheet set and a sheet are design rows of a variant (`coypu_document.sheet_rows`). Each command changes
-those rows
-and embeds the `definition` rows of the templates and styles it names, and names the row keys it touched, so
-`commands.run` records one history entry and an undo restores every row byte for byte. Every refusal is
-checked
-before the project changes: a definition is resolved and embedded only once the command is sure to go through.
-A set's sheets have contiguous positions from 0; a change of order rewrites the positions that move.
+A sheet set and a sheet are design rows of a variant (`coypu_document.sheet_rows`). Each command changes those
+rows and embeds the `definition` rows of the templates and styles it names, and names the row keys it touched,
+so `commands.run` records one history entry and an undo restores every row byte for byte. Every refusal is
+checked before the project changes: a definition is resolved and embedded only once the command is sure to go
+through. A set's sheets have contiguous positions from 0; a change of order rewrites the positions that move.
 
 Each `handle_*` is the feature map's handler: it wraps `handlers.command_handler`, the shared command path.
 """

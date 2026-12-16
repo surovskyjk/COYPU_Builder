@@ -2,12 +2,10 @@
 (T-151 B, F75).
 
 A parse runs in a child process for a large file (`coypu_io_gis/jobs.py`), and what it returns crosses the
-pipe in
-the fixed binary form that `coypu_io_gis/jobs.py` encodes and decodes. Nothing the child sends is unpickled:
-the
-parent checks the arrays with `check_packed` before it builds anything from them (T-151 B, fix round 3).
-One Python object per feature would stall the event loop again, so a parse returns a `ParsedFile`: a few
-numpy arrays of coordinates and offsets, and one bytes blob holding each feature's key and attributes as
+pipe in the fixed binary form that `coypu_io_gis/jobs.py` encodes and decodes. Nothing the child sends is
+unpickled: the parent checks the arrays with `check_packed` before it builds anything from them (T-151 B, fix
+round 3). One Python object per feature would stall the event loop again, so a parse returns a `ParsedFile`: a
+few numpy arrays of coordinates and offsets, and one bytes blob holding each feature's key and attributes as
 JSON. The parent turns the blob back into `RawFeature`s feature by feature, as it builds them.
 
 `pack_raws` and `unpack_raws` are exact inverses, and every reader goes through them, in a child process or in

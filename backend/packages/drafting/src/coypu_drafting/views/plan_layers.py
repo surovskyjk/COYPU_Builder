@@ -1,19 +1,16 @@
 """The plan's content by layer (ADR 0023 §4; T-216 A, contracts A3 and A4): model paths in metres of the
-project's
-CRS, built from the design's own evaluations and nothing else.
+project's CRS, built from the design's own evaluations and nothing else.
 
 **Pieces.** An along-track line is cut at absolute stations that are multiples of 100 m. Piece `k` holds the
 vertices whose station lies in [100k, 100(k+1)] and the first vertex beyond it, so a segment that crosses a
-cut
-belongs to the piece before. Its key is `<layer>:<lineage>:<code>:<100k in mm>`. The stations of a track come
-from its alignment alone (`bake_stations` at 5 m with a 2 mm chord error), so the same piece has the same
+cut belongs to the piece before. Its key is `<layer>:<lineage>:<code>:<100k in mm>`. The stations of a track
+come from its alignment alone (`bake_stations` at 5 m with a 2 mm chord error), so the same piece has the same
 points in every viewport. A piece is evaluated from its own stations, so no viewport's range can change its
 points.
 
 **Shapes.** The track's axis is the kernel's centreline at those stations; its rails are the running edges at
 y = ±gauge/2 through the kernel frames, with the cant applied as `coypu_kernel.lrs.frames` applies it.
-Junction
-rails and structure lines are the solver's (s, y) mapped by the main track's `to_xyz`.
+Junction rails and structure lines are the solver's (s, y) mapped by the main track's `to_xyz`.
 """
 
 from __future__ import annotations
@@ -68,8 +65,7 @@ def piece_indices(stations: np.ndarray, cell: int) -> np.ndarray:
 
 def cut_pieces(stations: np.ndarray, cells: Iterable[int] | None = None) -> list[tuple[int, np.ndarray]]:
     """The pieces of a monotone station array, as (cell, indices in the array's own order) for each cell with
-    at
-    least two vertices. A descending array is cut as its reverse and keeps its order."""
+    at least two vertices. A descending array is cut as its reverse and keeps its order."""
     count = stations.size
     if count < 2:
         return []
@@ -123,10 +119,8 @@ def _track_path(track: PlanTrack, layer: str, code: str, cell: int, points: np.n
 
 def corridor_items(corridor: PlanCorridor, codes: Sequence[str]) -> list[Path]:
     """The feature lines of a corridor for each code, in `corridor.<code>` layers, cut into pieces. Each
-    code's
-    runs are numbered in the order they start, over the whole corridor, so a piece's key does not depend on
-    the
-    viewport."""
+    code's runs are numbered in the order they start, over the whole corridor, so a piece's key does not
+    depend on the viewport."""
     sections = corridor.sections
     runs = feature_runs(sections, section_frames(sections), codes)
     out: list[Path] = []
@@ -269,8 +263,7 @@ def object_items(
 ) -> tuple[list[Path], list[Symbol], list[str]]:
     """A placed object's plan geometry (contract A4): a paper symbol at its position and heading when its item
     names a plan symbol the style has, else the convex hull of its mesh's plan points as a model path. Returns
-    the
-    model paths, the paper symbols and the names of symbols the style lacks."""
+    the model paths, the paper symbols and the names of symbols the style lacks."""
     drawing = obj.drawing
     layer = drawing.layer
     key = f"{layer}:{obj.lineage}:{obj.id}"

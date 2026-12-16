@@ -2,9 +2,8 @@
 
 Each `<Surface>` is one object: its `<Pnts>/<P>` point list ("northing easting elevation" in the
 specification's order, resolved through `coypu_io_landxml/dialects.py` like every other coordinate token) and
-its
-`<Faces>/<F>` triangles, which refer to the points by `id`. Faces marked invisible (`i="1"`) are dropped and
-every kept face is made counter-clockwise in plan view. The file is parsed as a stream with `defusedxml`
+its `<Faces>/<F>` triangles, which refer to the points by `id`. Faces marked invisible (`i="1"`) are dropped
+and every kept face is made counter-clockwise in plan view. The file is parsed as a stream with `defusedxml`
 (DTDs and entity expansion are refused), and `P`/`F` elements are released as they are read.
 """
 

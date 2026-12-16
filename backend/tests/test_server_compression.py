@@ -3,8 +3,7 @@ extension.
 
 A default websockets client offers permessage-deflate, so the handshake is the proof: the negotiated
 extensions of the connection are empty. Removing `compression=None` from `coypu_server/app.py` makes the
-server
-accept it, and this test then fails.
+server accept it, and this test then fails.
 """
 
 from __future__ import annotations

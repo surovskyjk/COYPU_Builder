@@ -6,17 +6,15 @@
    and a directive other than `%YAML 1.2`. It runs before the YAML parser, which is quadratic on long comment
    runs, so the caps bound the parser's work.
 2. A pass over the parser's events refuses each banned construct (anchors, aliases, merge keys, tags, more
-than
-   one document, non-string keys, YAML 1.1 booleans and numbers, octal-looking, non-finite and over-long
-   numbers)
-   and each cap that needs the structure (25 000 nodes, nesting deeper than 32), with its line.
+   than one document, non-string keys, YAML 1.1 booleans and numbers, octal-looking, non-finite and over-long
+   numbers) and each cap that needs the structure (25 000 nodes, nesting deeper than 32), with its line.
 3. The round-trip document is built. Plain scalars are typed by the YAML 1.2 core schema here, not by ruamel's
    own resolver, which is looser (it accepts `1_000` and dates, for example).
 4. The header is checked: the first key is `schema: coypu/<kind>/<major>`.
 
 The text before the first content (directives, comments and `---`) and the `...` that ends the document are
-kept
-as text, so `dump` writes them back exactly; the body is written with the indentation the file was read with.
+kept as text, so `dump` writes them back exactly; the body is written with the indentation the file was read
+with.
 """
 
 from __future__ import annotations
@@ -130,8 +128,7 @@ class Definition:
     """A loaded definition: its source label, its schema, and the round-trip document for writing it back.
 
     `data` is a plain snapshot of the document. `set` changes the document, after checking that the result
-    dumps
-    and loads back with the same value; `dump` writes it back with the text around it.
+    dumps and loads back with the same value; `dump` writes it back with the text around it.
     """
 
     def __init__(
@@ -163,8 +160,7 @@ class Definition:
 
         The key or index must already exist, except that a new key may be added to an existing mapping. The
         `schema` key is never set. The change is made on a copy, dumped and loaded again, and must read back
-        as
-        the same value; otherwise the document is left unchanged and a `DefinitionError` is raised.
+        as the same value; otherwise the document is left unchanged and a `DefinitionError` is raised.
         """
         from ruamel.yaml.comments import CommentedMap, CommentedSeq  # deferred (ADR 0012)
 

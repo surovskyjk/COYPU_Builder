@@ -5,10 +5,8 @@ one project file.
 The project is created in a temporary file beside the output, so the output appears only when the build has
 succeeded. A step that fails stops the build with its index, its line, its method and the error's code and
 message; nothing is written unless `keep_partial` is set, and then the file holds the project as it stood
-after the
-last step that succeeded. The ids come from the id source of the build (`kernel.ids`): a seeded source
-keyed by the
-recipe's text, so one recipe always makes the same ids (ADR 0028 §3)."""
+after the last step that succeeded. The ids come from the id source of the build (`kernel.ids`): a seeded
+source keyed by the recipe's text, so one recipe always makes the same ids (ADR 0028 §3)."""
 
 from __future__ import annotations
 
@@ -203,13 +201,10 @@ def run_recipe(
 ) -> BuildReport:
     """Builds the recipe at `recipe_path` into the project file `out`.
 
-    `seed` is the id seed: None takes the recipe's text (so one recipe always builds the same ids),
-    "random" turns
-    the seed off, and any other text is the seed itself. `clock` fixes the dates the document holds
-    (`--time`).
-    Raises DefinitionError or RecipeError for a recipe that is not valid, OutputError for an output that
-    cannot be
-    written, BuildError when a step fails, and ExportError when an export does."""
+    `seed` is the id seed: None takes the recipe's text (so one recipe always builds the same ids), "random"
+    turns the seed off, and any other text is the seed itself. `clock` fixes the dates the document holds
+    (`--time`). Raises DefinitionError or RecipeError for a recipe that is not valid, OutputError for an
+    output that cannot be written, BuildError when a step fails, and ExportError when an export does."""
     env = os.environ if environ is None else environ
     recipe_file = Path(recipe_path)
     text = recipe_file.read_bytes().decode("utf-8")

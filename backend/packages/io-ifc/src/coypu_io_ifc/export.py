@@ -1,14 +1,12 @@
-"""The IFC export (ADR 0024 §1, §3, §9; T-222 contract 7): `export(view, path, options, token)` writes one
-IFC 4.3
-file from what an `IfcExportView` gives, and writes nothing to the document.
+"""The IFC export (ADR 0024 §1, §3, §9; T-222 contract 7): `export(view, path, options, token)` writes one IFC
+4.3 file from what an `IfcExportView` gives, and writes nothing to the document.
 
 The products are created in a fixed order, by their container and then by GlobalId, so the STEP ids are the
-same in
-two exports of an unchanged project. The file goes to a temporary file beside the target, which is renamed on
-success: a cancelled or failed export leaves nothing. An entity whose kind has no mapping row, and no item or
-override that names a class, is counted as unmapped (`ifc.unmapped`); one whose class is known but whose
-products
-the export does not write yet is counted as deferred (`ifc.deferred`). Neither is left out without a word.
+same in two exports of an unchanged project. The file goes to a temporary file beside the target, which is
+renamed on success: a cancelled or failed export leaves nothing. An entity whose kind has no mapping row, and
+no item or override that names a class, is counted as unmapped (`ifc.unmapped`); one whose class is known but
+whose products the export does not write yet is counted as deferred (`ifc.deferred`). Neither is left out
+without a word.
 """
 
 from __future__ import annotations
@@ -54,11 +52,9 @@ class ExportOptions:
     """The options of an export.
 
     `terrain` (False) exports the terrain inside the corridor, widened by `terrain_buffer_m` (T-225).
-    `sleepers`
-    (`none`) exports the sleepers as instances (T-224). `time` fixes the header's time (ISO 8601) so two
-    exports
-    can be compared byte for byte; None takes the export time. `overwrite` replaces an existing file.
-    `application` is named in the header.
+    `sleepers` (`none`) exports the sleepers as instances (T-224). `time` fixes the header's time (ISO 8601)
+    so two exports can be compared byte for byte; None takes the export time. `overwrite` replaces an existing
+    file. `application` is named in the header.
     """
 
     terrain: bool = False

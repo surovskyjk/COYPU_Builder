@@ -615,8 +615,7 @@ class ResolvedItem:
 @dataclass(frozen=True)
 class DrawingMember:
     """The optional `drawing` member of an item (T-216 A, contract A7): the paper symbol the item is drawn
-    with
-    in plan (a name of the drawing style's symbol library), its layer (`object` when none), and the label
+    with in plan (a name of the drawing style's symbol library), its layer (`object` when none), and the label
     template of Part B. A symbol the style lacks gives `drawing.plan_symbol_unknown` at compose time."""
 
     plan_symbol: str | None = None

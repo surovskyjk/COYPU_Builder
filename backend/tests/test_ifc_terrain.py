@@ -1,11 +1,9 @@
 """The terrain of the IFC export (ADR 0024 §9, T-225 acceptance 5 and 6): the terrain inside the corridor,
-clipped
-to the envelope buffered by the option, each vertex at the stack's height, one `IfcGeographicElement` per tile
-contained in the site with a tile-local body, and no terrain element when the option is off.
+clipped to the envelope buffered by the option, each vertex at the stack's height, one `IfcGeographicElement`
+per tile contained in the site with a tile-local body, and no terrain element when the option is off.
 
 The clipping is tested on an analytic synthetic terrain (`fixtures.synthetic.terrain.surface`), so every
-height is
-known exactly. The export tests use the repository's Kralupy fixture through the server.
+height is known exactly. The export tests use the repository's Kralupy fixture through the server.
 """
 
 from __future__ import annotations
@@ -100,8 +98,7 @@ def _points_of(corners: np.ndarray) -> np.ndarray:
 
 def test_a_triangle_crossing_the_envelope_is_clipped_not_kept_whole():
     """Mutant: a triangle that crosses the envelope's edge is kept whole. Every vertex of the clipped terrain
-    then
-    lies inside the envelope buffered by 1e-6 m."""
+    then lies inside the envelope buffered by 1e-6 m."""
     alignment = _alignment()
     stack = _grid_stack(alignment)
     envelope = _envelope(alignment)

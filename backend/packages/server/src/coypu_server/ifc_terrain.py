@@ -1,14 +1,11 @@
 """The terrain of an IFC export, clipped to the corridor (ADR 0024 §9, T-225 contract 6).
 
 The corridor is the envelope of every exported track design, widened by the buffer, as `coypu_io_gis.envelope`
-computes it. The terrain stack's surfaces are triangulated at their own resolution: a TIN keeps its
-triangles, a
-grid is cut into its cells at the cell corners. Triangles with a missing height at a corner are dropped. Each
-surface is clipped to the envelope, to the part of the terrain tile grid (level 0) the tile covers, and to
-the part
-that no higher-precedence surface covers. Each clipped piece is triangulated without new points, and every
-vertex
-takes its height from the stack at its point, so it equals the stack's height there.
+computes it. The terrain stack's surfaces are triangulated at their own resolution: a TIN keeps its triangles,
+a grid is cut into its cells at the cell corners. Triangles with a missing height at a corner are dropped.
+Each surface is clipped to the envelope, to the part of the terrain tile grid (level 0) the tile covers, and
+to the part that no higher-precedence surface covers. Each clipped piece is triangulated without new points,
+and every vertex takes its height from the stack at its point, so it equals the stack's height there.
 
 The server runs this with the gis extra, which has shapely. io-ifc receives the tiles as data."""
 
@@ -77,8 +74,7 @@ def _slow_triangles(part: Any) -> np.ndarray:
 
 def _clipped_triangles(polygons: np.ndarray, keep: Any) -> list[np.ndarray]:
     """The triangles of `polygons` inside `keep`: a triangle wholly inside is kept as it is, and the others
-    are
-    clipped to `keep`. A clipped piece that is a triangle is kept, and any other piece is triangulated."""
+    are clipped to `keep`. A clipped piece that is a triangle is kept, and any other piece is triangulated."""
     import shapely
 
     inside = shapely.within(polygons, keep)
@@ -100,8 +96,7 @@ def _clipped_triangles(polygons: np.ndarray, keep: Any) -> list[np.ndarray]:
 
 def _tile_triangles(surfaces: Sequence[Any], envelope: Any, box: Any) -> np.ndarray:
     """The clipped triangles of one tile as (k, 3, 2) E, N, from every surface in precedence order. A
-    surface's
-    triangles are clipped to what no higher-precedence surface covers."""
+    surface's triangles are clipped to what no higher-precedence surface covers."""
     import shapely
 
     region = envelope.intersection(box)
@@ -160,8 +155,7 @@ def terrain_tiles(
     stack: TerrainStack, alignments: Sequence[Alignment], buffer_m: float
 ) -> tuple[TerrainTileInfo, ...]:
     """The terrain tiles inside the corridor of `alignments`, widened by `buffer_m`, sorted by their index.
-    Empty
-    when no alignment is given, or when no triangle of the terrain lies in the corridor."""
+    Empty when no alignment is given, or when no triangle of the terrain lies in the corridor."""
     import shapely
 
     if not alignments:

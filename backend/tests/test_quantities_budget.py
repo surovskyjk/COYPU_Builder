@@ -1,12 +1,10 @@
-"""The budgets of the quantity engine (T-211 Part B, acceptance criterion 8), measured on the Kralupy model
-at the
-size of scenario 1: two tracks, the single- and double-track sections, a catenary array, and both corridors
-swept.
+"""The budgets of the quantity engine (T-211 Part B, acceptance criterion 8), measured on the Kralupy model at
+the size of scenario 1: two tracks, the single- and double-track sections, a catenary array, and both
+corridors swept.
 
 The run is the work of `quantities.compute` without its wire: the facts are taken from the document and the
-engine
-computes the records. `quantities.get` is measured through the dispatcher with two grouping keys. Both use
-`tests/timing_budget.py`, so `COYPU_TIMING_SCALE` scales them. The series is taken under the machine lock.
+engine computes the records. `quantities.get` is measured through the dispatcher with two grouping keys. Both
+use `tests/timing_budget.py`, so `COYPU_TIMING_SCALE` scales them. The series is taken under the machine lock.
 """
 
 from __future__ import annotations

@@ -1,12 +1,10 @@
-"""The server's side of the drawings (T-215 B, ADR 0023 §1 and §2): the sheet rows as drafting types, the
-view a
-composition reads, the definitions by hash, and the keys a composition is cached by (contract 17).
+"""The server's side of the drawings (T-215 B, ADR 0023 §1 and §2): the sheet rows as drafting types, the view
+a composition reads, the definitions by hash, and the keys a composition is cached by (contract 17).
 
 `prepare` reads the document on the event loop and returns everything a composition needs as values, so the
 composition itself runs on a worker thread with no reference to the live project. The rows a composition reads
 are copied into those values (the viewports, the set's sheets, the chainage breaks of the designs its
-viewports
-name), so an edit made meanwhile cannot change a composition half way.
+viewports name), so an edit made meanwhile cannot change a composition half way.
 """
 
 from __future__ import annotations
@@ -121,8 +119,7 @@ def parsed_of(record: DefinitionRecord) -> SheetTemplate | DrawingStyle:
 
 class SheetDefinitions:
     """The sheet templates and drawing styles a composition reads, by SHA-256: the project's held ones, else
-    the
-    built-in ones. It is the `DrawingDefinitions` a composer reads (`template` and `style`)."""
+    the built-in ones. It is the `DrawingDefinitions` a composer reads (`template` and `style`)."""
 
     def __init__(self, held: Mapping[str, DefinitionRecord]) -> None:
         self._held = held
@@ -410,16 +407,14 @@ def _rows_digest(project: ProjectState, variant_id: str) -> str:
 
 def _imagery_identity(project: ProjectState) -> tuple:
     """The imagery the base map can draw from: the imagery cache's fingerprint and the keys of the tiles it
-    holds
-    (a tile composed later changes the base map, so it changes the key)."""
+    holds (a tile composed later changes the base map, so it changes the key)."""
     cache = project.imagery_cache()
     return (cache.fingerprint, tuple(sorted(cache.tiles)))
 
 
 def content_key(project: ProjectState, variant_id: str) -> str:
     """The content key of a variant (contract 17): its rows, its names and the terrain and context revisions.
-    The
-    rows' digest is memoised per history position; the rest is read now."""
+    The rows' digest is memoised per history position; the rest is read now."""
     rows = project.drawings.rows_digest(
         (project.history_cursor, project.cursor_revision),
         variant_id,
@@ -451,10 +446,8 @@ def composition_key(row: DesignRow, record: SheetRecord, layout: SetLayout, cont
 
 class SnapshotView:
     """What a composition reads (`coypu_drafting.view.DrawingView`), as values taken on the event loop. The
-    plan
-    members are the tracks, corridors and junctions of the variant (T-216 A); the objects, structures,
-    terrain,
-    context and base map are not read yet, so a plan carries no such content."""
+    plan members are the tracks, corridors and junctions of the variant (T-216 A); the objects, structures,
+    terrain, context and base map are not read yet, so a plan carries no such content."""
 
     def __init__(
         self,
@@ -544,10 +537,8 @@ def _item_of_hash(library: Library, item_hash: str) -> Item | None:
 
 def plan_objects_of(project: ProjectState, variant_id: str) -> tuple[PlanObject, ...]:
     """The objects of a variant, posed by the placement scene: each one's plan position (the placement's
-    origin),
-    its heading (the pose's rotation about the vertical), its item's drawing member, and the convex hull of
-    its
-    instances' meshes in plan. An object with no pose (its track is missing) is left out."""
+    origin), its heading (the pose's rotation about the vertical), its item's drawing member, and the convex
+    hull of its instances' meshes in plan. An object with no pose (its track is missing) is left out."""
     rows = objects_of(project, variant_id)
     if not rows:
         return ()
@@ -680,8 +671,7 @@ def context_rings(
     index: ContextIndex | None, kinds: tuple[str, ...], box: tuple[float, float, float, float]
 ) -> tuple[tuple[str, np.ndarray], ...]:
     """The polygon rings (exterior and holes) of the context features of `kinds` whose extent meets `box`,
-    from the
-    tile index of the project's context (T-150). Lines and points are not drawn as outlines."""
+    from the tile index of the project's context (T-150). Lines and points are not drawn as outlines."""
     if index is None:
         return ()
     out: list[tuple[str, np.ndarray]] = []
@@ -825,11 +815,9 @@ def prepare(
     context: ContextIndex | None = None,
 ) -> Prepared:
     """Reads a sheet and everything it is composed from, on the event loop (ADR 0003). `terrain` is the
-    terrain
-    cache and `context` the context tile index, both awaited by the handler for a sheet with a plan
-    viewport; the
-    plan's objects, structures, terrain, context outlines and base map are read here from the session's
-    values."""
+    terrain cache and `context` the context tile index, both awaited by the handler for a sheet with a plan
+    viewport; the plan's objects, structures, terrain, context outlines and base map are read here from the
+    session's values."""
     row, record, layout = _sheet_and_layout(project, sheet_id)
     content = content_key(project, row.variant_id)
     definitions = SheetDefinitions(project.definitions)

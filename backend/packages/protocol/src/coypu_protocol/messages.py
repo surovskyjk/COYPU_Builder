@@ -217,8 +217,7 @@ class ProjectStateEvent(msgspec.Struct, frozen=True):
     path: str | None
     dirty: bool
     # the session's revision, raised by each completed change (F70). It is not the document's revision: that
-    # one
-    # is `project.get`'s `revision`, and `document.changed` carries it (T-166 B1)
+    # one is `project.get`'s `revision`, and `document.changed` carries it (T-166 B1)
     session_revision: int
     epoch: int  # the session's project epoch, as ProjectInfoResult carries it (F72)
     by_you: bool  # true in the copy for the connection whose request made the change (F70)
@@ -2134,8 +2133,7 @@ class SectionTargetDTO(msgspec.Struct, frozen=True):
 
 class SectionCutDTO(msgspec.Struct, frozen=True):
     """An object's cut at the station, in the section's plane (T-203 Part B): its id, the polygon of the cut
-    as
-    `(offset, height)` points, and whether it comes within the clearance of the gauge outline there."""
+    as `(offset, height)` points, and whether it comes within the clearance of the gauge outline there."""
 
     id: str
     polygon: tuple[tuple[float, float], ...]

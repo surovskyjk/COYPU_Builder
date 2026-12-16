@@ -646,8 +646,7 @@ def read_only_refusal(
 ) -> ProtocolError | None:
     """The refusal of a change made while the session's project is read-only (`E_READ_ONLY`), or None when the
     call may proceed. Only a mutating method other than the exempt three is refused (ADR 0014 §3). A Save As
-    to
-    another path is allowed: the session then edits that file and holds its lock (T-166 B1)."""
+    to another path is allowed: the session then edits that file and holds its lock (T-166 B1)."""
     project = session.project
     if project is None or not project.read_only or not mutates or method in READ_ONLY_EXEMPT:
         return None
@@ -763,9 +762,8 @@ def release_working(project: ProjectState | None) -> None:
 
 def release_project(project: ProjectState | None) -> None:
     """Everything a closed project keeps outside the session: its provider pins, its working copy (T-166 B1),
-    and
-    its working store of imported files (T-145, A2).
-    Never raises. Its project lock goes too (ADR 0014 §3)."""
+    and its working store of imported files (T-145, A2). Never raises. Its project lock goes too (ADR 0014
+    §3)."""
     release_provider_pins(project)
     release_project_lock(project)
     release_working(project)
@@ -856,11 +854,10 @@ UNMARKED_METHODS = frozenset(
     }
 )
 """Mutating methods that are not recorded as an untracked change: the hello changes only the session, the
-three
-project methods replace or save the project, and the two history steps record their own change in the working
-copy (ADR 0013 §4), so recording them again would drop the redo entries. The variant activation changes only
-the session (T-167), so it has no history entry either. The snapshot upload (T-229 A) changes only the
-session's uploads, for the same reason."""
+three project methods replace or save the project, and the two history steps record their own change in the
+working copy (ADR 0013 §4), so recording them again would drop the redo entries. The variant activation
+changes only the session (T-167), so it has no history entry either. The snapshot upload (T-229 A) changes
+only the session's uploads, for the same reason."""
 
 SOURCE_UNAVAILABLE_WARNING = "'{name}': its files are not in this project file"
 _NO_FILES = "its files are not in this project file"  # the reason a source with no files shows (T-156 A2)
@@ -909,9 +906,8 @@ async def mark_dirty(session: Session, method: str) -> str | None:
 
 async def record_untracked_change(session: Session, project: ProjectState, method: str) -> str | None:
     """Record a change the commands did not make. It never raises: a failed write leaves the counters where
-    they
-    were (no gap), flags the working copy stale, and returns one scrubbed sentence for the reply (T-166 B1,
-    item A1). The next write rewrites the copy from memory, so the change is not lost."""
+    they were (no gap), flags the working copy stale, and returns one scrubbed sentence for the reply (T-166
+    B1, item A1). The next write rewrites the copy from memory, so the change is not lost."""
     if project.working is None:
         return None
     try:
@@ -1713,11 +1709,10 @@ def _open_blocking(
 ]:
     """Blocking: copy the file into the working copy and migrate the copy (T-166 B1), read the copy (its files
     extracted into `store`), re-read each source, and settle what the re-reads changed (T-156). The result is
-    the
-    session state the file holds, built on the worker thread and put in place on the event loop.
-    Under a job (T-163 Part B) the open reports its progress source by source, and a cancel is seen before and
-    after each source: a source the cancel cut short would open unavailable, so the open stops instead. The
-    job's token goes into each source too (T-181), so a cancel is also seen between its files and products."""
+    the session state the file holds, built on the worker thread and put in place on the event loop. Under a
+    job (T-163 Part B) the open reports its progress source by source, and a cancel is seen before and after
+    each source: a source the cancel cut short would open unavailable, so the open stops instead. The job's
+    token goes into each source too (T-181), so a cancel is also seen between its files and products."""
     report_progress("reading", 0)
     from coypu_io_gis import jobs as parse_jobs  # deferred: numpy costs about a second at start-up (ADR 0012)
 
@@ -1781,10 +1776,8 @@ def _reconcile_working(
     unchanged: frozenset[str] = frozenset(),
 ) -> bool:
     """Blocking: after an open, the session holds what the re-reads made of the file. When that differs from
-    the
-    working copy, or the open changed the project, the copy is written in full, so a save writes what the
-    session
-    shows (T-166 B1). Returns whether the copy was written."""
+    the working copy, or the open changed the project, the copy is written in full, so a save writes what the
+    session shows (T-166 B1). Returns whether the copy was written."""
     conn = working.connect()
     try:
         if not changed and not recorder.make_changes(conn, document, _memory_keys(document, unchanged)):
@@ -1801,9 +1794,8 @@ def _opened_warnings(entries: dict[str, SourceEntry]) -> tuple[str, ...]:
 
 def _refuse_oversize(project: ProjectState) -> None:
     """Refuse a save that holds a source too large for a project file, before anything is written (review
-    decision 3).
-    The import warned about it, so the user knows what to change.
-    The count of sources is checked by the writer, which writes nothing when it is over (re-review item 3)."""
+    decision 3). The import warned about it, so the user knows what to change. The count of sources is checked
+    by the writer, which writes nothing when it is over (re-review item 3)."""
     if len(project.sources) > coypub.MAX_SOURCES:
         raise ProtocolError(
             ErrorCode.BAD_PARAMS, f"could not save: a project file holds at most {coypub.MAX_SOURCES} sources"
@@ -1931,12 +1923,11 @@ def _publish_working(working: WorkingCopy, target: Path, saved_at: str, store: P
 
 async def handle_project_open(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     """Reads off the event loop. The lock comes first (ADR 0014 §3): the file is read while no other process
-    can
-    save it, so an editable project holds what the file holds. The new project is built completely, in a new
-    working store, and replaces the session's project only then. A refused file or a failed read deletes that
-    store and releases the lock this open took, and leaves the session as it was. The replaced project's store
-    and pins are released after the replacement. A job (T-163 Part B): a cancel before the replacement leaves
-    the session's project as it was, and a source that misses its deadline opens unavailable."""
+    can save it, so an editable project holds what the file holds. The new project is built completely, in a
+    new working store, and replaces the session's project only then. A refused file or a failed read deletes
+    that store and releases the lock this open took, and leaves the session as it was. The replaced project's
+    store and pins are released after the replacement. A job (T-163 Part B): a cancel before the replacement
+    leaves the session's project as it was, and a source that misses its deadline opens unavailable."""
     _require_hello(session)
     req = _convert(params, ProjectOpenParams)
     path = Path(req.path)
@@ -2004,8 +1995,8 @@ async def handle_project_open(session: Session, params: dict[str, Any] | None) -
             review_snapshots=dict(document.review_snapshots),
             engine_sources=EngineSources.from_stored(document.engine_sources),
             # the file's revision, and one more when the re-reads changed an editable project: it is then
-            # unsaved
-            # (T-156). A read-only session writes nothing, so it keeps the file's revision and is clean.
+            # unsaved (T-156). A read-only session writes nothing, so it keeps the file's revision and is
+            # clean.
             revision=document.revision + (1 if changed and not read_only else 0),
             saved_revision=document.revision,
             history_cursor=document.history_cursor,
@@ -4282,8 +4273,7 @@ MAX_LISTED_TILES = 5000  # about 140-170 bytes each as JSON: keeps a `terrain.ti
 
 def _source_coverage(coverage, bounds: tuple[float, float, float, float]):
     """The area a source is expected to cover: its clip polygon cut to the extent of its data, else that
-    extent.
-    None when the clip and the data do not meet."""
+    extent. None when the clip and the data do not meet."""
     if coverage is None:
         return bounds
     from shapely import box

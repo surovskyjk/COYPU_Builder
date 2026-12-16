@@ -2,26 +2,21 @@
 
 `horizontal_specs`, `vertical_specs`, `cant_specs` and `referent_specs` give, from a kernel alignment, the
 business-logic parameters of every layout segment and of every stationing referent. `horizontal_element`
-rebuilds
-the kernel element of a horizontal spec, which validation reads for its end point. `write_alignment` creates
-the
-IFC objects of one design: the `IfcAlignment` with its layouts and their segments, the 2D and 3D curves the
-segments
-are placed on, the `STATION` referents, and the `COYPU_Design` property that records a vertical curve's kind.
+rebuilds the kernel element of a horizontal spec, which validation reads for its end point. `write_alignment`
+creates the IFC objects of one design: the `IfcAlignment` with its layouts and their segments, the 2D and 3D
+curves the segments are placed on, the `STATION` referents, and the `COYPU_Design` property that records a
+vertical curve's kind.
 
 The geometry is the mapping of ifcopenshell 0.8.5's alignment API: `ifcopenshell/api/alignment/` in its
 `_map_alignment_horizontal_segment.py` (`_map_line`, `_map_circular_arc`, `_map_clothoid`, `_map_cubic`,
 `_map_bloss_curve`), `_map_alignment_vertical_segment.py` (`_map_constant_gradient`, `_map_parabolic_arc`) and
 `_map_alignment_cant_segment.py` (`_map_constant_cant`, `_map_linear_transition`, `_map_bloss_curve`),
-reproduced here
-with our GlobalIds and nesting. The public `create` and `create_layout_segment` are not used: they create a
-stationing
-referent for every segment start and random GlobalIds, which the contract does not allow (ifc-mapping.md,
-Decisions).
+reproduced here with our GlobalIds and nesting. The public `create` and `create_layout_segment` are not used:
+they create a stationing referent for every segment start and random GlobalIds, which the contract does not
+allow (ifc-mapping.md, Decisions).
 
 Everything is in model coordinates (ADR 0024 §2). Stations are absolute metres; `StartDistAlong` is the
-distance
-along the horizontal from the alignment's start, so a chainage break does not move it.
+distance along the horizontal from the alignment's start, so a chainage break does not move it.
 """
 
 from __future__ import annotations
@@ -87,8 +82,7 @@ class HorizontalSpec:
 @dataclass(frozen=True)
 class VerticalSpec:
     """One vertical segment. `kind` is the kernel's curve kind of a curve ("circular" or "parabolic", both
-    written
-    as `PARABOLICARC`), or None for a straight grade."""
+    written as `PARABOLICARC`), or None for a straight grade."""
 
     predefined: str
     dist_along: float
@@ -229,12 +223,9 @@ def vertical_specs(
     vertical: VerticalAlignment, station_start: float, station_end: float, base_height: float
 ) -> tuple[VerticalSpec, ...]:
     """The vertical elements in order: each straight grade between two vertical curves, each curve, the last
-    grade
-    carried on to the horizontal's end (the kernel extrapolates it), and a zero-length constant gradient
-    there. A
-    circular and a parabolic kernel curve are both a parabola in the kernel, so both are `PARABOLICARC`;
-    `kind`
-    records which one the design had."""
+    grade carried on to the horizontal's end (the kernel extrapolates it), and a zero-length constant gradient
+    there. A circular and a parabolic kernel curve are both a parabola in the kernel, so both are
+    `PARABOLICARC`; `kind` records which one the design had."""
     stations = vertical.pvi_stations
     elevations = vertical.pvi_elevations
     grades = vertical.grades
@@ -324,11 +315,10 @@ def cant_specs(
 ) -> tuple[CantSpec, ...]:
     """The cant intervals in order, in metres, and a zero-length constant cant at the end.
 
-    The kernel gives the magnitude only. The outer rail of a left curve (positive curvature) is the right
-    one, so
-    with the low-rail pivot the right rail carries the whole cant and the left rail 0; with the centreline
-    pivot
-    the right rail carries half, up, and the left half, down. A curve to the right swaps the two rails."""
+    The kernel gives the magnitude only. The outer rail of a left curve (positive curvature) is the right one,
+    so with the low-rail pivot the right rail carries the whole cant and the left rail 0; with the centreline
+    pivot the right rail carries half, up, and the left half, down. A curve to the right swaps the two
+    rails."""
     stations = cant.stations
     values = np.asarray(cant.cant_mm, dtype=np.float64) / 1000.0
     shapes = cant.ramp_shapes
@@ -361,9 +351,8 @@ def cant_specs(
 
 def referent_specs(breaks: Iterable[BreakInfo], station_start: float) -> tuple[ReferentSpec, ...]:
     """The stationing referents: the start, then one per chainage break in station order. A break's referent
-    is
-    at the break's position on the horizontal; its station is the one ahead, and its incoming station the one
-    back (ADR 0015)."""
+    is at the break's position on the horizontal; its station is the one ahead, and its incoming station the
+    one back (ADR 0015)."""
     specs = [ReferentSpec("Start", 0.0, float(station_start), None)]
     for k, item in enumerate(sorted(breaks, key=lambda b: b.station), start=1):
         specs.append(ReferentSpec(f"Break {k}", float(item.station) - station_start, item.ahead, item.back))
@@ -459,8 +448,7 @@ def _curve_factor(spec: HorizontalSpec) -> float:
 def _horizontal_curve(file: Any, spec: HorizontalSpec) -> Any:
     """The curve segment of a horizontal spec, over the parent the API maps its type to (`_map_line`,
     `_map_circular_arc`, `_map_clothoid`, `_map_cubic`, `_map_bloss_curve`). A degenerate clothoid or Bloss
-    curve
-    (equal radii) is a circle, which the API's formulas cannot express."""
+    curve (equal radii) is a circle, which the API's formulas cannot express."""
     placement = _placement_2d(file, spec.x, spec.y, spec.direction)
     length = float(spec.length)
     rs, re = spec.start_radius, spec.end_radius
@@ -537,9 +525,8 @@ def _polynomial_length(a0: float, b: float, c: float, length: float) -> float:
 
 def _vertical_curve(file: Any, spec: VerticalSpec) -> Any:
     """The curve segment of a vertical spec (`_map_constant_gradient` and `_map_parabolic_arc` of the API):
-    the
-    straight grade is a line whose length is the horizontal length over cos(atan g); a parabolic curve is a
-    polynomial y = height + g1 x + c x^2 with c = (g2 - g1) / (2 L), over its exact arc length."""
+    the straight grade is a line whose length is the horizontal length over cos(atan g); a parabolic curve is
+    a polynomial y = height + g1 x + c x^2 with c = (g2 - g1) / (2 L), over its exact arc length."""
     angle = math.atan(spec.start_gradient)
     placement = _placement_2d(file, spec.dist_along, spec.height, angle)
     if spec.predefined == VERTICAL_CONSTANT:
@@ -568,9 +555,8 @@ def _rail_axis(file: Any, mean: float, rail_head_distance: float) -> Any:
 
 def _cant_curve(file: Any, spec: CantSpec, rail_head_distance: float) -> Any:
     """The cant segment of a cant spec (`_map_constant_cant`, `_map_linear_transition`, `_map_bloss_curve` of
-    the
-    API). The reference is the mean of the two rails; a linear ramp is a clothoid, a Bloss ramp a third-order
-    polynomial spiral, and a constant cant a line."""
+    the API). The reference is the mean of the two rails; a linear ramp is a clothoid, a Bloss ramp a
+    third-order polynomial spiral, and a constant cant a line."""
     length = float(spec.length)
     ds = 0.5 * (spec.left_start + spec.right_start)
     if spec.left_end is None or spec.predefined == CANT_CONSTANT:
@@ -772,8 +758,7 @@ def write_alignment(
     origin: tuple[float, float, float],
 ) -> Any:
     """Writes the `IfcAlignment` of one track design under the project and referenced by its part (T-223
-    contract 1
-    and 3). `origin` is the project base point (E0, N0, H0). Returns the alignment."""
+    contract 1 and 3). `origin` is the project base point (E0, N0, H0). Returns the alignment."""
     file = skeleton.file
     design = str(uuid.UUID(entity.id))
     horizontal = alignment.horizontal

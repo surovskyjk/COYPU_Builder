@@ -1,6 +1,5 @@
-"""Rail and ballast cross-section profiles: 2-D polylines `(y, z)` in the track plane, exactly the LRS
-offsets of `coypu_kernel/lrs.py` (`y` left-positive, `z` along the plane normal `up`). `z = 0` is the track
-plane
+"""Rail and ballast cross-section profiles: 2-D polylines `(y, z)` in the track plane, exactly the LRS offsets
+of `coypu_kernel/lrs.py` (`y` left-positive, `z` along the plane normal `up`). `z = 0` is the track plane
 itself (rail head top, where `frames().origin` sits). These are simplified silhouettes for rendering, not
 engineering cross-sections -- see `docs/data-contracts/track-mesh.md`.
 """

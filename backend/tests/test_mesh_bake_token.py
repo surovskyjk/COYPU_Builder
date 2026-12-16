@@ -1,6 +1,5 @@
 """The mesh bake runs on a token (T-163 contract 2): an expired deadline stops it as a timeout, a cancel stops
-it
-as `Cancelled`, and a context made with only a `deadline` (as the server makes it) keeps that deadline."""
+it as `Cancelled`, and a context made with only a `deadline` (as the server makes it) keeps that deadline."""
 
 from __future__ import annotations
 

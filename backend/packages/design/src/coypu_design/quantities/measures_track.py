@@ -148,8 +148,7 @@ def corridor_records(
     ctx: Context, track: TrackFact, fact: CorridorFact, checkpoint: Callable[[], None] | None = None
 ) -> tuple[list[Quantity], set[str]]:
     """The records of one design's current corridor, and the hashes of the sections it read. `checkpoint` is
-    called
-    before the surface areas and before each region (a job's cancel check)."""
+    called before the surface areas and before each region (a job's cancel check)."""
     entity = ctx.entities[track.entity_id]
     corridor = fact.corridor
     design = fact.design

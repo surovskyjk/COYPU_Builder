@@ -1,8 +1,6 @@
 """The work breakdown structure's wire messages (T-210, ADR 0027 §6): the WBS tree, its templates, the
-assignment of
-entities to nodes, the effective WBS, and the project settings (`project.set_setting`). `WBS_METHODS` joins
-the method
-table through `messages.FEATURE_METHODS`. This module imports `spec.py` only.
+assignment of entities to nodes, the effective WBS, and the project settings (`project.set_setting`).
+`WBS_METHODS` joins the method table through `messages.FEATURE_METHODS`. This module imports `spec.py` only.
 """
 
 from __future__ import annotations

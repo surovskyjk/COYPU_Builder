@@ -1,6 +1,5 @@
 """Safe expressions: the case table, the static dimension check, caps, tolerant comparisons, property tests
-and the
-no-eval guard (T-171, ADR 0016 section 3).
+and the no-eval guard (T-171, ADR 0016 section 3).
 
 Timing bounds are generous (5 s): they catch a blow-up, not a slow machine.
 """

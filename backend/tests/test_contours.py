@@ -1,7 +1,6 @@
 """Terrain contours by marching squares (T-216 A, contract A6 and acceptance criterion 6): on a plane every
-vertex
-lies at the level within 1e-9 m, the contours are interval / |grad H| apart within 1e-6 m, a cone's contours
-close, and a contour keeps its key and its vertices in two overlapping boxes."""
+vertex lies at the level within 1e-9 m, the contours are interval / |grad H| apart within 1e-6 m, a cone's
+contours close, and a contour keeps its key and its vertices in two overlapping boxes."""
 
 from __future__ import annotations
 
@@ -99,9 +98,8 @@ def test_a_non_positive_interval_or_step_is_refused(interval, step):
 
 # --- the numpy grid pass against the cell loop it replaced
 # -----------------------------------------------------
-# The reference below is the per-cell loop of T-216 A before it was vectorised, copied as it was. The
-# grid pass
-# must give the same segments in the same order, and so the same contours bit for bit, on three grids.
+# The reference below is the per-cell loop of T-216 A before it was vectorised, copied as it was. The grid
+# pass must give the same segments in the same order, and so the same contours bit for bit, on three grids.
 
 from coypu_design.analysis.contours import Contour, _chains, _edge_vertex, _grid_segments  # noqa: E402
 from coypu_kernel.terrain_surface import TerrainStack, tin_from_points  # noqa: E402

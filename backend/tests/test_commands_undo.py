@@ -61,8 +61,7 @@ def server_url(server) -> str:
 @pytest.fixture
 async def edit_file(server_url, tmp_path) -> tuple[Path, dict[str, str]]:
     """A saved project with a terrain source and a Kralupy alignment: what the commands edit. Returns its path
-    and
-    the ids the commands address."""
+    and the ids the commands address."""
     las = _write_las(tmp_path / "terrain.las", sample_irregular(LAS_BOX, 8.0, seed=3))
     path = tmp_path / "edit.coypub"
     async with connect(server_url) as ws:
@@ -110,8 +109,7 @@ def _dump(path: Path) -> dict[str, list]:
 
 async def _memory(client: Client) -> dict[str, Any]:
     """What the session holds in memory, as the methods that read it answer: the sources with their records
-    and
-    shown flags, and the context overrides. `project.get` alone does not show these (T-166 B1, item C)."""
+    and shown flags, and the context overrides. `project.get` alone does not show these (T-166 B1, item C)."""
     listed = await client.ok("ml", "source.list")
     overrides = await client.ok("mo", "context.overrides", {"source_id": None})
     return {

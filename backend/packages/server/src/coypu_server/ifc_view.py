@@ -77,8 +77,7 @@ _STATION_EPS_M = 1e-9
 @dataclass(frozen=True)
 class SnapshotIfcView:
     """An `IfcExportView` over values copied from the project at the job's start. `stack` is the project's
-    terrain
-    stack, built before the job starts, or None when the project has no terrain (T-225)."""
+    terrain stack, built before the job starts, or None when the project has no terrain (T-225)."""
 
     project_info: ProjectInfo
     variant_info: VariantInfo
@@ -474,8 +473,7 @@ def snapshot_of(
     project: ProjectState, variant_id: str | None, stack: TerrainStack | None = None
 ) -> SnapshotIfcView:
     """The export's view of `variant_id`, default the preferred variant, with the terrain `stack` the job
-    reads
-    (None when the export takes no terrain).
+    reads (None when the export takes no terrain).
 
     Refuses a variant the project lacks.
     """

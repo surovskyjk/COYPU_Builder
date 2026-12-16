@@ -1,10 +1,10 @@
 """The model coordinates of an IFC export (ADR 0024 §2, T-222 contract 2).
 
 A position is `(E, N, H)` in the project CRS. Its model coordinates are metres from the Project Base Point, z
-up:
-`(E - E0, N - N0, H - H0)`, in float64. This is the axis order of IFC, not Godot's: `to_godot` gives Godot's
-`(x, y, z) = (E - E0, H - H0, -(N - N0))` for the same point, so BCF viewpoints convert with the same numbers
-(ADR 0004, ADR 0028). Arrays and scalars both work; the result is a float64 array of the input's shape.
+up: `(E - E0, N - N0, H - H0)`, in float64. This is the axis order of IFC, not Godot's: `to_godot` gives
+Godot's `(x, y, z) = (E - E0, H - H0, -(N - N0))` for the same point, so BCF viewpoints convert with the same
+numbers (ADR 0004, ADR 0028). Arrays and scalars both work; the result is a float64 array of the input's
+shape.
 """
 
 from __future__ import annotations

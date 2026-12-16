@@ -81,8 +81,7 @@ def _run(view: quantity_view.DocumentView, variant: str) -> QuantityResult:
 
 async def handle_quantities_compute(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     """The quantity records of the active variant as a job: a result held for this variant, history position
-    and
-    WBS template answers at once; else the engine runs in a worker thread on facts taken now."""
+    and WBS template answers at once; else the engine runs in a worker thread on facts taken now."""
     project = handlers._require_project(session)
     req = handlers._convert(params, wire.QuantitiesComputeParams)
     variant = _variant(project, req.variant)

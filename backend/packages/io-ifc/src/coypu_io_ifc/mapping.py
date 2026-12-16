@@ -120,8 +120,7 @@ COURSE_PREFIXES: Final[tuple[tuple[str, str], ...]] = (
     ("protection", "PROTECTION"),
 )
 """The predefined type of a course by the prefix of its section area's code (T-224 A contract 3). A code with
-no
-prefix here is `USERDEFINED`, with the code as its object type."""
+no prefix here is `USERDEFINED`, with the code as its object type."""
 
 JUNCTION_RAIL_TYPES: Final[Mapping[str, Pair]] = {
     "stock": ("STOCKRAIL", None),
@@ -133,8 +132,7 @@ JUNCTION_RAIL_TYPES: Final[Mapping[str, Pair]] = {
     "wing": (USERDEFINED, "wing"),
 }
 """The class and type of a junction's rail line by its role (T-224 A contract 4): `IfcRail` with the type the
-role
-names, and `USERDEFINED` with the role as its object type where the schema names none."""
+role names, and `USERDEFINED` with the role as its object type where the schema names none."""
 
 
 def course_type(code: str) -> Pair:

@@ -76,9 +76,8 @@ CORNER_EDGES = np.array([[0, 3], [0, 1], [1, 2], [2, 3]], dtype=np.int64)
 def _grid_segments(level: float, values: np.ndarray, origin: tuple[int, int]) -> list[tuple[EdgeId, EdgeId]]:
     """The contour segments of every cell at `level`, in cell order (rows of cells from the south, each row
     from the west; within a cell the segments in corner order), as one numpy pass over the grid. Corners of a
-    cell:
-    a south-west, b south-east, c north-east, d north-west. A cell with a non-finite corner has none. A saddle
-    (two opposite corners above) is resolved by the mean of the four corners."""
+    cell: a south-west, b south-east, c north-east, d north-west. A cell with a non-finite corner has none. A
+    saddle (two opposite corners above) is resolved by the mean of the four corners."""
     i0, j0 = origin
     corners = np.stack([values[:-1, :-1], values[:-1, 1:], values[1:, 1:], values[1:, :-1]])
     rows, cols = corners.shape[1], corners.shape[2]

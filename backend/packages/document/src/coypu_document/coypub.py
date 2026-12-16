@@ -299,8 +299,7 @@ class StageRecord:
 @dataclass(frozen=True)
 class WbsRecord:
     """One row of the `wbs` table (ADR 0027 §6): a node of the work breakdown structure. `parent_id` is None
-    for a
-    top node. The tree is shared by every variant, so its rows are context rows."""
+    for a top node. The tree is shared by every variant, so its rows are context rows."""
 
     id: str
     parent_id: str | None
@@ -380,8 +379,7 @@ class ProjectDocument:
     design: dict[str, DesignRow] = field(default_factory=dict)
     stages: tuple[StageRecord, ...] = ()
     # The work breakdown structure (T-210, ADR 0027 §6): its nodes in the file's order, and the project
-    # settings
-    # by key, as canonical JSON text (`settings.py`). A setting that is not set has no entry.
+    # settings by key, as canonical JSON text (`settings.py`). A setting that is not set has no entry.
     wbs: tuple[WbsRecord, ...] = ()
     settings: dict[str, str] = field(default_factory=dict)
     # The definitions of `DOCUMENT_DEFINITION_KINDS` the file holds, by the SHA-256 of their text: the
@@ -697,8 +695,7 @@ def ensure_setting_table(conn: sqlite3.Connection) -> None:
 
 def drop_setting_table_if_empty(conn: sqlite3.Connection) -> None:
     """Drops `project_setting` when it holds no row, so a project with no setting holds no such table: the
-    state
-    of a project is the same whether its last setting was set or undone (T-210)."""
+    state of a project is the same whether its last setting was set or undone (T-210)."""
     if not has_table(conn, migrations.PROJECT_SETTING_TABLE):
         return
     if conn.execute(f"SELECT COUNT(*) FROM {migrations.PROJECT_SETTING_TABLE}").fetchone()[0] == 0:
@@ -2425,11 +2422,10 @@ def _extract_member(
     target: Path,
     snapshot: bool = False,
 ) -> tuple[str, int, bool]:
-    """Stream one embedded file into `target`, hashing it. It must be the size its row records.
-    Its hash must be the one its row records, or the file is refused. A snapshot body whose hash differs is
-    kept as it was read instead: the caller reports its source as damaged (T-156 A2, fix round 2). Returns
-    the digest,
-    the size and whether the hash matched."""
+    """Stream one embedded file into `target`, hashing it. It must be the size its row records. Its hash must
+    be the one its row records, or the file is refused. A snapshot body whose hash differs is kept as it was
+    read instead: the caller reports its source as damaged (T-156 A2, fix round 2). Returns the digest, the
+    size and whether the hash matched."""
     row = conn.execute("SELECT rowid FROM file_body WHERE sha256 = ?", (member.body_key,)).fetchone()
     if row is None:
         raise _damaged(name, "file_body", f"file {position + 1} has no body in the file")
@@ -2498,11 +2494,10 @@ def _extract_source(
     declared: tuple[str, ...],
     snapshot: bool = False,
 ) -> tuple[tuple[StoredFile, ...], str | None]:
-    """Extract one source's files into the store, one group per input with its companions (A2 decision 2).
-    For a snapshot, a body whose bytes are not its digest is kept in the store as it was read, so the source
-    can be written back as it was read, and the reason of the first such body is returned, naming it by its
-    place and
-    type (T-156 A2, fix round 2). The reader is not run on it: the source opens unavailable."""
+    """Extract one source's files into the store, one group per input with its companions (A2 decision 2). For
+    a snapshot, a body whose bytes are not its digest is kept in the store as it was read, so the source can
+    be written back as it was read, and the reason of the first such body is returned, naming it by its place
+    and type (T-156 A2, fix round 2). The reader is not run on it: the source opens unavailable."""
     placed: list[StoredFile | None] = [None] * len(files)
     damage: str | None = None
     for index, input_file in enumerate(files):
@@ -2566,13 +2561,11 @@ def read_document(
 ) -> ProjectDocument:
     """Read and validate the project file at `path` (absolute, existing).
 
-    Raises `ProjectFileError` with the reason when the file is not a readable COYPU Builder project.
-    The file on disk is never modified. `name` is the file's name for the messages (default: `path`'s own
-    name;
-    a working copy passes the user's file name).
-    With `store`, the files the project embeds are extracted into it.
-    Each file's `path` is then its working copy.
-    Without a store, the files keep only their metadata (`path` None)."""
+    Raises `ProjectFileError` with the reason when the file is not a readable COYPU Builder project. The file
+    on disk is never modified. `name` is the file's name for the messages (default: `path`'s own name; a
+    working copy passes the user's file name). With `store`, the files the project embeds are extracted into
+    it. Each file's `path` is then its working copy. Without a store, the files keep only their metadata
+    (`path` None)."""
     name = path.name if name is None else name
     try:
         source = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)

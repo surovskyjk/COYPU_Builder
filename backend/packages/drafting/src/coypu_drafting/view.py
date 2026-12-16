@@ -148,8 +148,7 @@ class PlanObject:
 class PlanStructure:
     """A structure's plan geometry in its track's (s, y): `kind` is `deck`, `tunnel`, `wall` or `pier`;
     `lines` are polylines along the track (decks, tunnel edges, walls), and `parts` are point sets whose
-    convex
-    hulls are drawn (piers and abutments)."""
+    convex hulls are drawn (piers and abutments)."""
 
     id: str
     lineage: str

@@ -71,8 +71,7 @@ PRETTY = 1e-9
 
 def _straight(length: float = 300.0, elevation: float = 100.0, heading: float = 0.0) -> Alignment:
     """A straight from E = 0, N = 0 along `heading` (radians from +E). With the default, due east: a station
-    is
-    E = s and the left offsets are +N."""
+    is E = s and the left offsets are +N."""
     horizontal = HorizontalAlignment((Line(0.0, 0.0, heading, length),), station_start=0.0)
     return Alignment.flat(horizontal, elevation=elevation)
 
@@ -269,11 +268,9 @@ def test_the_template_is_validated():
 @pytest.mark.parametrize("heading", [0.0, np.pi / 2, np.pi / 4], ids=["east", "north", "45deg"])
 def test_sloping_plane_through_ground_profile(heading):
     """Ground F - 0.2 + 0.1 * (offset to the left) on straights east, north and at 45 degrees. The offset of
-    (E, N)
-    to the left is (E, N) . (-sin heading, cos heading), so every station sees the section of
-    test_sloping_plane_gives_the_exact_mixed_section: cut 1/17 and fill 25/17. Sampled along the track
-    instead of
-    across it, every section would see one constant ground and fail."""
+    (E, N) to the left is (E, N) . (-sin heading, cos heading), so every station sees the section of
+    test_sloping_plane_gives_the_exact_mixed_section: cut 1/17 and fill 25/17. Sampled along the track instead
+    of across it, every section would see one constant ground and fail."""
     alignment = _straight(heading=heading)
     left_e, left_n = -np.sin(heading), np.cos(heading)
 
@@ -291,8 +288,7 @@ def test_sloping_plane_through_ground_profile(heading):
 
 def test_asymmetric_slopes():
     """cut_slope 2 and fill_slope 1. Flat +2 m: the centre gives 12 and each side int_0^4 (2 - u / 2) du = 4,
-    so
-    cut = 20 m2. Flat -2 m: each side int_0^2 (2 - u) du = 2, so fill = 12 + 4 = 16 m2."""
+    so cut = 20 m2. Flat -2 m: each side int_0^2 (2 - u) du = 2, so fill = 12 + 4 = 16 m2."""
     template = FormationTemplate(cut_slope=2.0, fill_slope=1.0)
     offsets = section_offsets(template)
     cut, fill, flags = section_areas(offsets, np.full(offsets.shape, FORMATION + 2.0), FORMATION, template)
@@ -303,11 +299,9 @@ def test_asymmetric_slopes():
 
 def test_edge_tie_daylights_beyond_the_edge():
     """Ground exactly at formation level at the edge, rising 1:1 beyond it, is a cut side: the ground rises
-    faster
-    than the 1:1.5 template, so neither side daylights and both run to the limit, flag 2. Each side gives
-    int_0^57 u / 3 du = 541.5 m2, so the cut is 1083 m2. Ground 1e-9 m higher gives the same cut. Taking the
-    edge
-    sample as a daylight would give zero for the first and a large cut for the second."""
+    faster than the 1:1.5 template, so neither side daylights and both run to the limit, flag 2. Each side
+    gives int_0^57 u / 3 du = 541.5 m2, so the cut is 1083 m2. Ground 1e-9 m higher gives the same cut. Taking
+    the edge sample as a daylight would give zero for the first and a large cut for the second."""
     tie = FORMATION + np.maximum(0.0, np.abs(OFFSETS) - 3.0)
     at_edge = section_areas(OFFSETS, tie, FORMATION, TEMPLATE)
     higher = section_areas(OFFSETS, tie + 1e-9, FORMATION, TEMPLATE)
@@ -319,8 +313,7 @@ def test_edge_tie_daylights_beyond_the_edge():
 
 def test_stations_fall_on_round_chainages():
     """Start, then every multiple of the spacing strictly between, then the end. A multiple within 1e-6 m of
-    an
-    end is that end, not a row of its own, and no multiple drifts."""
+    an end is that end, not a row of its own, and no multiple drifts."""
     np.testing.assert_allclose(
         station_grid(3.7, 47.2, 10.0), [3.7, 10.0, 20.0, 30.0, 40.0, 47.2], rtol=0.0, atol=1e-12
     )
@@ -355,8 +348,8 @@ def test_work_budget_is_refused_before_computing():
 
 def test_section_line_equals_frames_centreline():
     """On a line, into a curve, with a grade change and cant: the centre, the across direction and the rail
-    height
-    from the horizontal and vertical alignments equal those of frames(..., pivot=CENTERLINE) to 1e-9."""
+    height from the horizontal and vertical alignments equal those of frames(..., pivot=CENTERLINE) to
+    1e-9."""
     horizontal = HorizontalAlignment(
         (Line(0.0, 0.0, 0.0, 200.0), CircularArc(200.0, 0.0, 0.0, 300.0, 1 / 400)), station_start=1000.0
     )
@@ -439,8 +432,7 @@ async def _open(ws, import_params: dict[str, Any]) -> dict[str, Any]:
 
 def _use_stack(monkeypatch, stack: TerrainStack, source_ids=("level",), sources=()) -> TerrainCache:
     """Stands in for the terrain build: `stack` is the current revision. `sources` (id, dataset name,
-    attribution)
-    are added to the project as an import would add them."""
+    attribution) are added to the project as an import would add them."""
     cache = TerrainCache(
         stack=stack, source_ids=tuple(source_ids), warnings=(SourceWarning("a test warning", ()),)
     )

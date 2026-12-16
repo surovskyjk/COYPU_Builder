@@ -1,10 +1,8 @@
 """T-151, Part B: the CityJSON and CityGML readers, and the refusals of untrusted input.
 
 Every file is written by the test: the coordinates are invented, and no real building, OpenStreetMap or
-ZABAGED data
-is used. The CRS of each file is declared, and the coordinates land in EPSG:5514 through the CrsTransform,
-checked
-against pyproj.
+ZABAGED data is used. The CRS of each file is declared, and the coordinates land in EPSG:5514 through the
+CrsTransform, checked against pyproj.
 """
 
 from __future__ import annotations
@@ -85,8 +83,7 @@ BOX_SIDES = [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]
 
 def _solid_lod1(offset: int = 0) -> dict[str, Any]:
     """A LOD1 box whose floor and roof are semantic surfaces, GroundSurface and RoofSurface. Its eight
-    vertices are
-    `offset` to `offset + 7` in the file's vertex list."""
+    vertices are `offset` to `offset + 7` in the file's vertex list."""
     sides = [[index + offset for index in side] for side in BOX_SIDES]
     shell = [
         [[offset, offset + 1, offset + 2, offset + 3]],

@@ -1,10 +1,7 @@
 """T-231 A, contract 4 and criteria 3, 5, 6 and 7 (the CLI's share): `build` and `export` exit 0 when they
-succeed,
-1 when a step fails, 2 on a usage or file error and 3 when an export's validation fails; `--json` prints
-the report;
-the smoke recipe builds the same tables twice with a fixed clock and the same seed, and a random seed
-changes only
-ids. Every subprocess has a deadline: a hang fails instead of waiting."""
+succeed, 1 when a step fails, 2 on a usage or file error and 3 when an export's validation fails; `--json`
+prints the report; the smoke recipe builds the same tables twice with a fixed clock and the same seed, and a
+random seed changes only ids. Every subprocess has a deadline: a hang fails instead of waiting."""
 
 from __future__ import annotations
 

@@ -2,19 +2,15 @@
 
 The writer is ours, with no dependency beyond numpy. It takes a tree of frozen `SceneNode`s, each with its
 transform, its mesh, camera or light, and its extras, and writes one GLB: four-byte aligned chunks, one
-buffer,
-one buffer view per attribute, accessors with `min` and `max` for positions, `uint32` indices where a
-primitive
-needs them and `uint16` otherwise, and the output is deterministic for a given tree.
+buffer, one buffer view per attribute, accessors with `min` and `max` for positions, `uint32` indices where a
+primitive needs them and `uint16` otherwise, and the output is deterministic for a given tree.
 
 Precision (ADR 0026 §3). A mesh's `frame` says what its positions are relative to:
 - `"base"`: base-relative Godot axes in float64, as the wire's tile data is once it is placed. The writer
-  subtracts
-  the node's translation (its tile origin) in float64 and only then narrows to float32. The node carries no
-  rotation or scale.
+  subtracts the node's translation (its tile origin) in float64 and only then narrows to float32. The node
+  carries no rotation or scale.
 - `"local"`: already in the node's own frame (an instanced object's item frame). The writer narrows them as
-  they
-  are, and the node's translation, rotation and scale place them.
+  they are, and the node's translation, rotation and scale place them.
 
 Winding. glTF's front faces are counter-clockwise seen from outside. The triangles a mesh gives are counter-
 clockwise from outside; the caller turns the wire's clockwise triangles around before it builds a mesh.

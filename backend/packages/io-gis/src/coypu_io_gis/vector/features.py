@@ -3,11 +3,10 @@
 The readers parse their file into `RawFeature`s in the source's own coordinates. `build_features` transforms
 every coordinate once through the `CrsTransform` the import was resolved with (the coordinate-token rule of
 `coypu_io_landxml/dialects.py` holds here too), keeps the features that meet the clip polygon whole, and
-places each
-one by its anchor point: a point is itself, a line the point at half its length, a polygon its representative
-point. A feature that cannot be used (a zero-area polygon, or coordinates that are not finite after the
-transform) is skipped and counted under the reason it was skipped for. Shapely is imported when first used, so
-a plain import of this module needs no GIS extra.
+places each one by its anchor point: a point is itself, a line the point at half its length, a polygon its
+representative point. A feature that cannot be used (a zero-area polygon, or coordinates that are not finite
+after the transform) is skipped and counted under the reason it was skipped for. Shapely is imported when
+first used, so a plain import of this module needs no GIS extra.
 """
 
 from __future__ import annotations
@@ -74,8 +73,7 @@ def open_ring(ring: np.ndarray) -> tuple[np.ndarray, bool]:
 
 def usable_polygons(polygons: Sequence[Sequence[np.ndarray]]) -> tuple[list[list[np.ndarray]], int]:
     """The polygons shapely can build from, and the number it cannot. A polygon shapely refuses is dropped on
-    its
-    own, so that no shapely or GEOS error escapes a vector reader (T-151 B, S2)."""
+    its own, so that no shapely or GEOS error escapes a vector reader (T-151 B, S2)."""
     shp = shapely()
     kept: list[list[np.ndarray]] = []
     dropped = 0

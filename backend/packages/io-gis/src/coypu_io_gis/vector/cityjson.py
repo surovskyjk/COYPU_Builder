@@ -287,8 +287,7 @@ def _building(
 ) -> RawFeature:
     """One building: its footprint from the geometry of its own object and its parts, and its height. Raises
     `_Skip` for a building with no footprint, a vertex the file lacks, or a footprint over the input cap.
-    Raises
-    the vertex-limit refusal before any footprint is built."""
+    Raises the vertex-limit refusal before any footprint is built."""
     walked: list[tuple[dict[str, Any], int, list[list[list[int]]]]] = []
     for geometry in members:
         kind = geometry.get("type")
@@ -439,8 +438,7 @@ def parse_file(path: Path, *, token: CancelToken | None = None) -> ParsedFile:
 
 class CityJsonReader:
     """Building footprints from a CityJSON file. It reads buildings only, and the user's import settings give
-    the
-    CRS where the file declares none. Its coordinates are read in the order "EN" unless the import chooses
+    the CRS where the file declares none. Its coordinates are read in the order "EN" unless the import chooses
     another, and the reader warns when the file's coordinates fit their CRS only the other way round."""
 
     format_id = FORMAT_ID

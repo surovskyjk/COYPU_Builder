@@ -1,6 +1,5 @@
 """Shared helpers of the drafting tests (T-215 A): the built-in definitions, the font metrics, a stub document
-view and
-small sheet records. Not a test module: the tests import it as `drafting_support`."""
+view and small sheet records. Not a test module: the tests import it as `drafting_support`."""
 
 from __future__ import annotations
 

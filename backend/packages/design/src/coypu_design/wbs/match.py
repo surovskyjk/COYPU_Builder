@@ -1,12 +1,9 @@
 """The `match` of a WBS rule and of a price item (ADR 0027 §2 and §5, contract 2 of T-210).
 
 A match selects entities, and later quantity records, by their facts. Every key is optional, and every key
-that is
-given must hold. `matches` is pure and total: a fact that is missing, or of the wrong type, makes the key that
-names
-it fail, and never raises. `parse_match` reads a match written as a mapping (from a definition file) and
-refuses
-each unknown key and each value of the wrong form, with a key (ADR 0019).
+that is given must hold. `matches` is pure and total: a fact that is missing, or of the wrong type, makes the
+key that names it fail, and never raises. `parse_match` reads a match written as a mapping (from a definition
+file) and refuses each unknown key and each value of the wrong form, with a key (ADR 0019).
 
 A text value may end with `*`, which matches any text that starts with the rest (`catenary_mast*`). A list
 matches when the fact is one of its items.
@@ -30,8 +27,7 @@ WILDCARD: Final = "*"
 @dataclass(frozen=True)
 class Match:
     """A match. A key that is None is not given. `kind`, `mode` and `status` are tuples of the values one of
-    which
-    the fact must be; `item` and `quantity` may end with `*`."""
+    which the fact must be; `item` and `quantity` may end with `*`."""
 
     kind: tuple[str, ...] | None = None
     item: str | None = None
@@ -66,8 +62,7 @@ def _one_of(key: str, value: Any, allowed: tuple[str, ...]) -> str:
 
 def parse_match(data: Mapping[str, Any]) -> Match:
     """The match a mapping names. An unknown key, or a value of the wrong form, raises a `MessageError` with
-    its
-    key and the named values (`key`, `expected`)."""
+    its key and the named values (`key`, `expected`)."""
     if not isinstance(data, Mapping):
         raise keyed(MESSAGES, "wbs.match_value", name="match", expected="a mapping of match keys")
     for key in data:

@@ -1,11 +1,10 @@
 """Buildings as LOD1 blocks (ADR 0009, T-151 Part A): footprints extruded into walls and flat roofs.
 
 Each polygon feature is one object. Its height comes from `coypu_model/buildings.py`'s chain, and its foot and
-roof
-from the draped vertex heights. Walls are one quad per ring edge, holes included, with their own flat normals;
-roofs are the footprint triangulated with holes open. Point and line features are not extruded and count as
-skipped. A footprint whose roof cannot be made keeps its walls and is counted as `roofless`. The builder
-registers itself under `SourceKind.BUILDINGS`.
+roof from the draped vertex heights. Walls are one quad per ring edge, holes included, with their own flat
+normals; roofs are the footprint triangulated with holes open. Point and line features are not extruded and
+count as skipped. A footprint whose roof cannot be made keeps its walls and is counted as `roofless`. The
+builder registers itself under `SourceKind.BUILDINGS`.
 
 Triangles are clockwise seen from outside, which is Godot's front face
 (`client/scene/terrain/heightfield_mesh.gd`). The surface model is sampled inside each footprint only when

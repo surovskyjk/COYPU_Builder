@@ -571,8 +571,7 @@ def _section(station: float, centre: tuple[float, float], across: tuple[float, f
 
 def _a1_scenario() -> tuple[PlanView, Viewport]:
     """1 km of double track at 1:1000 with its corridor (a section every 25 m), two turnouts (synthetic
-    junction
-    components: one stock rail and two bearers each) and 50 objects with a plan symbol."""
+    junction components: one stock rail and two bearers each) and 50 objects with a plan symbol."""
     first = straight(length=1000.0)
     second = Alignment.flat(HorizontalAlignment((Line(1000.0, 2004.5, 0.3, 1000.0),), station_start=0.0))
     across = (-math.sin(0.3), math.cos(0.3))
@@ -646,8 +645,7 @@ def test_the_a1_plan_sheet_has_its_layers_and_counts_and_composes_within_the_bud
         counts[item.layer] = counts.get(item.layer, 0) + 1
     # pieces are 100 m cells: 10 per 1 km track, two tracks; each of the corridor's two `top` runs and two
     # `formation` runs is cut the same way; each turnout bearer is one closed path; a 40 m stock rail spans
-    # one
-    # or two cells, depending on whether it starts on a cell boundary
+    # one or two cells, depending on whether it starts on a cell boundary
     assert counts.get("track.axis") == 20
     assert counts.get("track.rail") == 40
     assert counts.get("corridor.top") == 20 and counts.get("corridor.formation") == 20

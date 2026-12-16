@@ -1,9 +1,7 @@
 """T-151, Part A: the ČÚZK DMP 1G provider (`coypu_io_gis/providers/cuzk_terrain.py`). A surface model by map
-sheet,
-suggested
-as one (`surface_model`), recorded as one whatever the request sent, and skipped by the bare-ground queries.
-The
-service is a loopback fake (no network), and the provider cache is a private folder of the test.
+sheet, suggested as one (`surface_model`), recorded as one whatever the request sent, and skipped by the
+bare-ground queries. The service is a loopback fake (no network), and the provider cache is a private folder
+of the test.
 """
 
 from __future__ import annotations

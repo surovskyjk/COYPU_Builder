@@ -2,19 +2,15 @@
 
 The export adds no geometry of its own. Each layer's meshes come from the builders the wire answers with:
 - terrain: the display tiles of the terrain cache at the finest level (`terrain.tile`), triangulated from
-  their
-  heights, with the samples that have no data left out;
+  their heights, with the samples that have no data left out;
 - tracks: the track-mesh chunks of each alignment design (`alignment.track_mesh`), with the rails inside
-  junctions
-  left out as the wire leaves them;
+  junctions left out as the wire leaves them;
 - junctions: the junction meshes (`junction.mesh`);
 - objects: each placed object's item mesh (`object.mesh`) at its float64 pose (`object.instances`), so objects
-  that
-  share an item and its parameters share one mesh.
+  that share an item and its parameters share one mesh.
 
 Entities carry their identity in `extras`: the entity id, the IFC GlobalId (T-222's function), the kind,
-status,
-stage, WBS code and lineage. Layers outside `LAYERS` (context, corridors, structures, systems) are not
+status, stage, WBS code and lineage. Layers outside `LAYERS` (context, corridors, structures, systems) are not
 written.
 
 Precision (ADR 0026 §3). Terrain tiles and objects are float64 until the writer narrows them, after the node's
@@ -178,10 +174,8 @@ def godot_placement(
     matrix: np.ndarray, base: BasePoint
 ) -> tuple[tuple[float, float, float], tuple[float, float, float, float], tuple[float, float, float]]:
     """A pose in project coordinates as a glTF node's translation (relative to the base point), rotation (x,
-    y, z,
-    w) and scale, all float64. The rotation carries the axis change to Godot's (ADR 0004). A mirror is a
-    negative
-    scale on the first axis, so the rotation stays proper."""
+    y, z, w) and scale, all float64. The rotation carries the axis change to Godot's (ADR 0004). A mirror is a
+    negative scale on the first axis, so the rotation stays proper."""
     pose = np.asarray(matrix, dtype=np.float64)
     translation = (pose[:3, 3] - base.as_array()) @ GODOT_AXES.T
     linear = GODOT_AXES @ pose[:3, :3]
@@ -229,8 +223,7 @@ def terrain_tile_mesh(
     """One terrain display tile as a triangulated mesh in float64 base-relative Godot axes, and its origin.
 
     The lattice is the one the client draws: 129 by 129 samples. A quad is cut in two where its four samples
-    all
-    have a height, and the triangles face up. A vertex's normal is the mean of its triangles' normals.
+    all have a height, and the triangles face up. A vertex's normal is the mean of its triangles' normals.
     """
     east, north = lattice(tile.level, tile.ix, tile.iy)
     height = tile.absolute_heights()
@@ -364,8 +357,7 @@ def _track_surfaces(
     chunks: Sequence[Any], materials: Materials
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """One track chunk's surfaces as one mesh: float32 vertices relative to the chunk's origin, normals, uvs,
-    the
-    counter-clockwise triangles, and each triangle's material index."""
+    the counter-clockwise triangles, and each triangle's material index."""
     vertices, normals, uvs, triangles, material = [], [], [], [], []
     offset = 0
     for chunk in chunks:
@@ -843,8 +835,7 @@ def collect(
     wire: Mapping[str, Sequence[WireReply]] | None = None,
 ) -> tuple[gltf.SceneExport, Counts]:
     """The scene of one plan. `terrain_tiles` are the baked tiles of the terrain layer (the caller bakes them
-    on the
-    event loop); every other layer is built here from the project's caches."""
+    on the event loop); every other layer is built here from the project's caches."""
     base = project.base_point or BasePoint(0.0, 0.0, 0.0)
     table = Materials(materials)
     counts = Counts()

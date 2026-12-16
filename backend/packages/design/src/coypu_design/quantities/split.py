@@ -1,21 +1,18 @@
 """Station-range splits (T-211 B, contract 6, ADR 0027 §4).
 
 `split(records, track_id, breakpoints)` cuts a track's records at the breakpoints (stations on that track)
-into
-ranges `[b_k, b_k+1)`, the last one closed at its end. The ends are the track's own extent: the least and the
-greatest station of its records and breakpoints. A record that is split is replaced by its parts, each
-carrying
-its range in `s_from` and `s_to`; a record that is not split is replaced by itself with the range it lies in.
+into ranges `[b_k, b_k+1)`, the last one closed at its end. The ends are the track's own extent: the least and
+the greatest station of its records and breakpoints. A record that is split is replaced by its parts, each
+carrying its range in `s_from` and `s_to`; a record that is not split is replaced by itself with the range it
+lies in.
 
 - A volume by average end area (a record with `pairs`) is split pair by pair. The area at a breakpoint inside
-a
-  pair is interpolated linearly in station between the pair's two sections, so the two parts of a pair sum to
-  its volume.
+  a pair is interpolated linearly in station between the pair's two sections, so the two parts of a pair sum
+  to its volume.
 - A per-length quantity (a record over a range that is not a volume: `track.length`, `section.*`, `surface.*`,
   a structure's length or area) is split in proportion to the length of each range.
 - A point quantity (an object, a junction, a pier, a portal) goes to the range that holds its station, a
-station
-  on a breakpoint to the range that starts there.
+  station on a breakpoint to the range that starts there.
 - A record on another track, or with no station, is kept whole with no range: it falls into the `no station`
   row.
 

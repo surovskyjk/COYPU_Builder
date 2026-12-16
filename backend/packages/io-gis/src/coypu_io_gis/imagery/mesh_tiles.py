@@ -1,11 +1,10 @@
 """Imagery display tiles: composition onto the terrain tile grid, and the JPEG encoding (T-134, Part A).
 
 An imagery tile shares the grid of `coypu_io_mesh/terrain_tiles.py`: the same level, `ix`, `iy` and edge. It
-is
-`IMAGE_SIZE` x `IMAGE_SIZE` pixels, so level 0 is 1 m per pixel, and row 0 is the north edge. Imagery layers
-are composed first; a pixel neither layer covers is shaded relief from the analysis surface, sampled at the
-pixel centres and at a one-pixel border (so the hillshade is defined at the edge). A pixel that neither covers
-is transparent and black. The format is described in `docs/data-contracts/imagery-tiles.md`.
+is `IMAGE_SIZE` x `IMAGE_SIZE` pixels, so level 0 is 1 m per pixel, and row 0 is the north edge. Imagery
+layers are composed first; a pixel neither layer covers is shaded relief from the analysis surface, sampled at
+the pixel centres and at a one-pixel border (so the hillshade is defined at the edge). A pixel that neither
+covers is transparent and black. The format is described in `docs/data-contracts/imagery-tiles.md`.
 """
 
 from __future__ import annotations

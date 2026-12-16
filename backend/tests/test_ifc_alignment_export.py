@@ -1,10 +1,8 @@
 """The IFC 4.3 alignment export of a track design (ADR 0024 §7, T-223 Part A, contracts 1 to 3 and acceptance
 1
 and 3). A synthetic design uses every horizontal, vertical and cant type, both pivots, a curve of each
-direction and
-a chainage break; its IFC parameters equal the kernel's, its every curve vertex lies within 1e-6 m of the
-kernel's
-curve, and four seeded defects give exactly four validation findings.
+direction and a chainage break; its IFC parameters equal the kernel's, its every curve vertex lies within 1e-6
+m of the kernel's curve, and four seeded defects give exactly four validation findings.
 """
 
 from __future__ import annotations
@@ -92,8 +90,7 @@ def _design(
 ) -> AlignmentDesign:
     """A 1.5 km design: a clothoid into an arc to the left, a cubic parabola, a right-hand arc with a Bloss
     entry, and a clothoid out, with a chainage break at 1000 m. Its vertical profile has a circular curve, or
-    a
-    parabolic one when `parabolic` (set on the kernel alignment, see `_alignment`)."""
+    a parabolic one when `parabolic` (set on the kernel alignment, see `_alignment`)."""
     cants = (
         (CurveCant(1, 80.0, (None, "linear"), (None, "bloss")), CurveCant(3, 60.0, (None, "bloss")))
         if cant
@@ -349,8 +346,7 @@ def _cant_rails(file: Any) -> list[tuple[Any, float, float]]:
 
 def _curvature_sides(alignment, stations: list[float]) -> list[float]:
     """The side of each cant interval: the sign of the curvature of greatest magnitude inside it, so a ramp
-    that
-    runs out of a straight into its curve takes the curve's side."""
+    that runs out of a straight into its curve takes the curve's side."""
     sides = []
     for s0, s1 in zip(stations[:-1], stations[1:], strict=True):
         samples = alignment.horizontal.curvature(np.linspace(s0, s1, 41))
@@ -569,8 +565,7 @@ def _findings(path: Path) -> list[str]:
 
 def _moved_start(file: Any, index: int, shift: float = 5.0) -> None:
     """Moves the start of a straight horizontal segment along its own tangent, and shortens it by as much, so
-    its
-    end stays where it was. Its start and its curve's start move together, so only the gap to the previous
+    its end stays where it was. Its start and its curve's start move together, so only the gap to the previous
     segment shows."""
     segments = _segments(file, _layout(file, "IfcAlignmentHorizontal"))
     parameters = segments[index].DesignParameters

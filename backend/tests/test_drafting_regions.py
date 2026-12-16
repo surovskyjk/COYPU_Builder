@@ -1,6 +1,5 @@
 """Model regions (T-215 A, contract A13): crs regions keep their offset, local regions are placed in a row
-that
-overlaps neither each other nor the CRS bounds."""
+that overlaps neither each other nor the CRS bounds."""
 
 from __future__ import annotations
 

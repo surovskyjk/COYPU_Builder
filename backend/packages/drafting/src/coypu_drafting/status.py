@@ -9,10 +9,8 @@ thinnest
 - `to_be_removed`: the style's colour and line type, the layer's width times the factor, with its marker.
 
 A marker is a paper symbol along the path after the transform: one every `marker_spacing_mm`, the first at
-half
-the spacing, and one at the middle of a path shorter than the spacing. Its key is the path's key and its
-index.
-A tick is turned across the path, a cross along it.
+half the spacing, and one at the middle of a path shorter than the spacing. Its key is the path's key and its
+index. A tick is turned across the path, a cross along it.
 """
 
 from __future__ import annotations

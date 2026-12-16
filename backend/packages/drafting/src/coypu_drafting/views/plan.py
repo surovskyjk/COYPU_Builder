@@ -2,15 +2,13 @@
 
 **Frame.** The model frame is the project CRS (E, N) in metres. `north_up` is θ = 0, `Angle(d)` is θ = d, and
 `along_alignment` is θ = −atan2(ΔN, ΔE) of the chord from P(s_from) to P(s_to), so the range runs left to
-right.
-The model origin is the centre, in the rotated frame, of the centreline's bounding box. A range that does not
-fit its frame gives `drawing.viewport_overflow {fits_to}`, the largest s_to that fits, found by bisection to
-0.1 m; the content is still drawn.
+right. The model origin is the centre, in the rotated frame, of the centreline's bounding box. A range that
+does not fit its frame gives `drawing.viewport_overflow {fits_to}`, the largest s_to that fits, found by
+bisection to 0.1 m; the content is still drawn.
 
 **Content** (style layer names, each item with its entity's status, stage and id): track axes and rails,
 corridor lines by point code, junction rails and bearers, objects, structures, terrain contours, a base map
-and
-context outlines. Model items are culled by the composer, not clipped.
+and context outlines. Model items are culled by the composer, not clipped.
 
 **Annotation** (T-216 B, `coypu_drafting.annotate`): the target track's chainage, curve data and match
 lines, the objects' labels and the viewport's dimensions. The north arrow and the scale bar come from a

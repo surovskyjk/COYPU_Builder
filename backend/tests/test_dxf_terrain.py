@@ -5,8 +5,7 @@ is
 refused.
 
 The surveys are written at test time into the pytest folder, so the repository holds no survey. Each height is
-an
-analytic plane, so the expected value is the plane's and not the reader's.
+an analytic plane, so the expected value is the plane's and not the reader's.
 """
 
 from __future__ import annotations

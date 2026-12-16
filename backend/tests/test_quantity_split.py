@@ -58,8 +58,8 @@ def totals(records) -> dict[str, float]:
 
 def test_seeded_breakpoint_sets_on_kralupy_keep_every_volume_and_every_length_total(kralupy):
     """Criterion 6: for 200 seeded random sets of breakpoints, the parts of each volume sum to the unsplit
-    volume
-    within 1e-9 relative, and the per-length and point quantities keep their totals within 1e-12 relative."""
+    volume within 1e-9 relative, and the per-length and point quantities keep their totals within 1e-12
+    relative."""
     view = kralupy.view()
     variant = kralupy.project.active_variant_id()
     records = compute(view, variant).records

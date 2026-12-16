@@ -141,8 +141,7 @@ class _Wire:
 
 def dash_runs(points: np.ndarray, closed: bool, dashes: Sequence[float]) -> list[np.ndarray]:
     """The on-runs of a polyline cut by a dash pattern: positive lengths are dashes, negative are gaps. A
-    closed
-    polyline takes its closing segment too. A pattern with no dash, or no length, gives no runs."""
+    closed polyline takes its closing segment too. A pattern with no dash, or no length, gives no runs."""
     lengths = [abs(float(value)) for value in dashes]
     period = sum(lengths)
     on_flags = [float(value) > 0.0 for value in dashes]

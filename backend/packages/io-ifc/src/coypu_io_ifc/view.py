@@ -123,8 +123,8 @@ class StageInfo:
 @dataclass(frozen=True)
 class TerrainTileInfo:
     """One tile of the terrain inside the corridor (ADR 0024 §9, T-225 contract 6): its index on the terrain
-    tile
-    grid, its vertices as (n, 3) float64 in absolute project coordinates (E, N, H), and its triangles as (m,
+    tile grid, its vertices as (n, 3) float64 in absolute project coordinates (E, N, H), and its triangles as
+    (m,
     3)
     indices into the vertices."""
 
@@ -199,6 +199,6 @@ class IfcExportView(Protocol):
 
     def terrain_tiles(self, buffer_m: float) -> Sequence[TerrainTileInfo] | None:
         """The terrain inside the corridor of the variant's track designs, widened by `buffer_m`, cut into
-        tiles
-        (T-225 contract 6). None when the project has no terrain; an empty sequence when no track is there."""
+        tiles (T-225 contract 6). None when the project has no terrain; an empty sequence when no track is
+        there."""
         ...

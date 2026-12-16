@@ -1,13 +1,10 @@
 """The schema `coypu/wbs/1` (ADR 0027 §6, ADR 0016 §2): a work breakdown structure template.
 
 A template is a tree of nodes, `{code, name, children}`, and rules, `{match, wbs}`. A rule's `match` uses the
-same
-keys as a price item's (`wbs.match.Match`). The JSON Schema is held here as data, so the package reads no
-file;
-`wbs_1.schema.json` beside this module is the same schema as a document, and a test keeps the two equal. The
-schema checks the shape. `template.load_template` checks the rest: the codes' uniqueness and nesting, each
-rule's
-target, and that no rule names a quantity.
+same keys as a price item's (`wbs.match.Match`). The JSON Schema is held here as data, so the package reads no
+file; `wbs_1.schema.json` beside this module is the same schema as a document, and a test keeps the two equal.
+The schema checks the shape. `template.load_template` checks the rest: the codes' uniqueness and nesting, each
+rule's target, and that no rule names a quantity.
 """
 
 from __future__ import annotations

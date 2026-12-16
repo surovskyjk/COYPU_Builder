@@ -36,8 +36,7 @@ POSITION_TOL_M = 1e-9
 STATION_TOL_M = 1e-12
 PROFILE_STATION_TOL_M = 1e-9
 """A VPI or chainage break keeps its station to this (`parallel.STATION_TOL_M`): the full derivation projects
-it with
-Newton iterations that carry about 1e-11 m of rounding, which a shift by the change in length does not
+it with Newton iterations that carry about 1e-11 m of rounding, which a shift by the change in length does not
 reproduce."""
 RADIUS_REL_TOL = 1e-9
 
@@ -196,8 +195,8 @@ def _random_edit(rng: np.random.Generator, reference: Evaluation):
 @pytest.mark.parametrize("side", [LEFT, RIGHT], ids=["left", "right"])
 def test_200_random_edits_give_the_full_derivation_within_tolerance(kralupy_reference, side):
     """Criterion 2: 200 random edits (fixed seed) of Kralupy that the reference accepts: moves, including the
-    ends,
-    and insertions and deletions. Each derived track equals `derive_parallel_full`'s, or both refuse it."""
+    ends, and insertions and deletions. Each derived track equals `derive_parallel_full`'s, or both refuse
+    it."""
     reference = kralupy_reference
     derived = _derived(reference, side)
     rng = np.random.default_rng(SEED)
@@ -224,10 +223,8 @@ def test_200_random_edits_give_the_full_derivation_within_tolerance(kralupy_refe
 def test_the_span_local_derivation_reads_the_margin_around_each_changed_pi():
     """Mutant: the span-local derivation ignores the margin. The derived PIs that a changed reference PI moves
     are its two neighbours and itself, so a changed PI k dirties k − 1 to k + 1, and a PI added or removed
-    dirties
-    its neighbours on both sides. A derivation that re-derives only the changed PI gives a different track;
-    this
-    checks the dirty set itself."""
+    dirties its neighbours on both sides. A derivation that re-derives only the changed PI gives a different
+    track; this checks the dirty set itself."""
     assert list(_dirty_range(3, 5, 9, 9)) == [2, 3, 4]
     assert list(_dirty_range(0, 8, 9, 9)) == [0, 1]
     assert list(_dirty_range(7, 1, 9, 9)) == [6, 7, 8]
@@ -241,8 +238,7 @@ def test_the_span_local_derivation_reads_the_margin_around_each_changed_pi():
 
 def test_regenerate_with_the_old_reference_gives_the_same_track_as_without_it(kralupy_reference):
     """The commit path: `regenerate` with the old reference derives the track span-locally, and its span and Δ
-    equal
-    those of the whole-reference derivation."""
+    equal those of the whole-reference derivation."""
     reference = kralupy_reference
     derived = _derived(reference, RIGHT)
     pi = reference.design.pis[2]

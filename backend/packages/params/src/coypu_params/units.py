@@ -236,8 +236,7 @@ def ratio(denominator: float) -> Quantity:
 
 def to_unit(value: Quantity, symbol: str) -> float:
     """The number of `symbol` units in `value`, rounded to 15 significant digits so that a value converted
-    back
-    to the unit it came from is exact. The dimensions must match."""
+    back to the unit it came from is exact. The dimensions must match."""
     suffix = unit(symbol)
     if value.dimension != suffix.dimension:
         raise DimensionError(f"cannot express {value.dimension} in '{symbol}' of {suffix.dimension}")

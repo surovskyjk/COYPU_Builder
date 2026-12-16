@@ -1,6 +1,5 @@
 """T-183 Part A and B, the base map as a source: heights (file, drape, flat, and the default rule), the tiles
-that
-`basemap.get` returns, and `source.update` with `hidden_layers` (set, refused, undone).
+that `basemap.get` returns, and `source.update` with `hidden_layers` (set, refused, undone).
 
 The drawings and the survey are written at test time into the pytest folder. Heights are checked against an
 analytic plane, so the expected value never comes from the code under test.
@@ -420,8 +419,7 @@ async def test_a_removed_first_line_leaves_the_other_keys_and_guids_alone(tmp_pa
 
 def test_a_reexport_keeps_the_keys_of_the_entities_it_did_not_change(tmp_path):
     """The key of an object is its entity handle, so a CAD re-export that changes one line keeps every other
-    key
-    and changes only that one's content hash."""
+    key and changes only that one's content hash."""
 
     def export(path: Path, end_of_second: float) -> None:
         doc = ezdxf.new("R2013")

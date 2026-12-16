@@ -407,10 +407,8 @@ def test_an_unlocked_store_is_removed_at_start_up_and_a_store_held_by_a_live_bac
     project_stores_in_tmp, monkeypatch
 ):
     """Re-review item 3: the lock decides. A store nobody holds is handed to the deletion at once, whatever
-    its
-    marker says, and a store this process holds is not. The decision is recorded rather than carried out,
-    so the
-    result does not depend on whether Windows lets a locked file be deleted."""
+    its marker says, and a store this process holds is not. The decision is recorded rather than carried out,
+    so the result does not depend on whether Windows lets a locked file be deleted."""
     now = time.time()
     unlocked = project_stores_in_tmp / ("0" * 32)
     held = project_stores_in_tmp / ("1" * 32)
@@ -1119,8 +1117,7 @@ async def test_a_source_of_1001_files_imports_with_a_warning_and_will_not_save(
     server_url, tmp_path, project_stores_in_tmp, monkeypatch
 ):
     """Review decision 3 on import and save. The cap is patched to 3 files (re-review item 5), so the test
-    takes
-    a moment: 3 files import without a warning and save; 4 import with one, and the save is refused."""
+    takes a moment: 3 files import without a warning and save; 4 import with one, and the save is refused."""
     monkeypatch.setattr(project_store, "MAX_FILES_PER_SOURCE", 3)
     folder = tmp_path / "many"
     folder.mkdir()
@@ -1186,8 +1183,7 @@ async def test_a_file_of_1000_and_of_1001_files_is_read_or_refused_on_open(
 
 async def test_a_file_with_more_than_256_sources_is_refused(server_url, tmp_path, monkeypatch):
     """Re-review item 3: the writer refuses 257 sources, so the file is written with the cap raised, as a
-    crafted
-    file would be, and the open refuses it."""
+    crafted file would be, and the open refuses it."""
     origin = FileOrigin(paths=("a.las",), sha256=("0" * 64,))
     sources = {f"s{n}": coypub.StoredSource(replace(_source_dataset(origin), id=f"s{n}")) for n in range(257)}
     target = tmp_path / "many_sources.coypub"
@@ -1825,8 +1821,7 @@ def _heights(blobs: list[bytes]) -> np.ndarray:
 
 def test_a_companion_in_any_letter_case_is_found_and_stored_under_its_lower_case_type(tmp_path):
     """Re-review item 5: GDAL finds a world file whatever the case of its extension, and the stored type is
-    lower case.
-    On Windows the file system folds case, so only the stored type is asserted here."""
+    lower case. On Windows the file system folds case, so only the stored type is asserted here."""
     picture = _write_tif(tmp_path / "ortho.tif", georeferenced=False)
     (tmp_path / "ortho.TFW").write_text(_world_file(-746900.5, -1024440.5), encoding="ascii")
     names = [path.name.lower() for path in companions_beside(picture)]
@@ -1907,8 +1902,7 @@ async def test_inspect_refuses_a_file_the_project_cannot_hold_at_its_first_step(
     server_url, tmp_path, monkeypatch
 ):
     """Re-review item 5: `import.inspect` applies the type check of `import.run`, so the dialog refuses at
-    once
-    and names the suffixes its reader accepts."""
+    once and names the suffixes its reader accepts."""
     monkeypatch.setattr(registry, "_READERS", {"grid-text": _TextGridReader()})
     monkeypatch.setattr(registry, "entry_points", lambda group: [])
     wrong = tmp_path / "terrain.xyz"
@@ -1962,9 +1956,8 @@ async def test_a_pruned_group_is_renamed_before_a_reimport_can_reuse_it(
 def test_a_discarded_store_is_removed_at_start_up_even_when_its_deletion_never_runs(
     project_stores_in_tmp, monkeypatch
 ):
-    """Re-review item 2: a discarded store is renamed to `.trash-<uuid>` at once. A process that exits
-    before the
-    worker runs leaves only that folder, and start-up deletes it."""
+    """Re-review item 2: a discarded store is renamed to `.trash-<uuid>` at once. A process that exits before
+    the worker runs leaves only that folder, and start-up deletes it."""
     queued: list[tuple] = []
     monkeypatch.setattr(
         project_store, "run_in_background", lambda function, *args: queued.append((function, args))
@@ -2226,9 +2219,8 @@ async def test_a_reopen_warning_quotes_a_crafted_name_in_at_most_80_printable_ch
 # --- third review (re-review decisions T1-T7)
 # -----------------------------------------------------------------
 
-# The sibling files GDAL may list beside each raster, by the input's extension: each is created in turn
-# with valid
-# content in the guard test. The mask of a JPEG is left out, because GDAL wrote none in the probe.
+# The sibling files GDAL may list beside each raster, by the input's extension: each is created in turn with
+# valid content in the guard test. The mask of a JPEG is left out, because GDAL wrote none in the probe.
 GUARD_SIBLINGS: dict[str, tuple[str, ...]] = {
     ".tif": (
         "terrain.tfw",
@@ -2335,9 +2327,8 @@ def _write_sibling(sibling: Path, base: Path) -> None:
 
 @pytest.mark.parametrize("extension", [".tif", ".tiff", ".jpg", ".jpeg", ".png"])
 def test_every_sibling_gdal_lists_for_a_format_is_on_the_table(tmp_path, extension):
-    """Re-review item 1, the guard: each candidate sibling is created in turn with valid content, and
-    GDAL's own
-    list, less the input, must hold only files the companion table admits for that format.
+    """Re-review item 1, the guard: each candidate sibling is created in turn with valid content, and GDAL's
+    own list, less the input, must hold only files the companion table admits for that format.
 
     A GDAL upgrade that reads a new sibling fails this test, rather than changing data silently."""
     listed_for: dict[str, list[str]] = {}
@@ -2351,9 +2342,8 @@ def test_every_sibling_gdal_lists_for_a_format_is_on_the_table(tmp_path, extensi
         listed_for[candidate] = companions
         for name in companions:
             assert project_store.member_suffix(base.name, name, is_input=False) is not None, (candidate, name)
-    # The guard must be able to see a listing at all: GDAL reads the first world file beside a raster
-    # without a
-    # georeference of its own, and a MapInfo table beside every format but PNG.
+    # The guard must be able to see a listing at all: GDAL reads the first world file beside a raster without
+    # a georeference of its own, and a MapInfo table beside every format but PNG.
     first = GUARD_SIBLINGS[extension][0]
     assert listed_for[first] == [first], listed_for
     if extension != ".png":
@@ -2378,8 +2368,7 @@ def test_the_world_files_of_a_geotiff_are_the_ones_gdal_reads(tmp_path, extensio
 
 def test_a_listed_file_off_the_table_refuses_the_import(tmp_path, project_stores_in_tmp, monkeypatch):
     """Re-review item 1: a file GDAL lists that the table does not hold refuses the import, so it is never
-    left out
-    silently. Here GDAL's list is replaced by one that adds a file off the table."""
+    left out silently. Here GDAL's list is replaced by one that adds a file off the table."""
     picture = _plain_raster(tmp_path / "terrain.tif", ".tif")
     off_table = tmp_path / "terrain.xyz"
     off_table.write_text("x", encoding="ascii")
@@ -2603,9 +2592,8 @@ async def test_a_session_open_at_shutdown_has_its_store_deleted_before_the_drain
 def test_a_store_held_by_a_second_process_survives_remove_stale_with_an_old_marker(
     project_stores_in_tmp, monkeypatch
 ):
-    """Re-review item 3: a store whose lock a live subprocess holds is not handed to the deletion, though
-    its marker
-    is 8 days old. When that process ends the lock is free, and the store is handed over at once.
+    """Re-review item 3: a store whose lock a live subprocess holds is not handed to the deletion, though its
+    marker is 8 days old. When that process ends the lock is free, and the store is handed over at once.
 
     The decision is recorded, so the test does not depend on how Windows treats a file another process
     holds."""

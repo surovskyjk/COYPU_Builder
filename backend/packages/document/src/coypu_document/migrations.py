@@ -65,11 +65,9 @@ PROJECT_COLUMNS: tuple[str, ...] = (
 
 PROJECT_SETTING_TABLE = "project_setting"
 """The table of the project settings (T-210, ADR 0027 §5 and §6). It is not part of schema 2: a project holds
-it
-only once a setting is set, so a file written before the table existed opens and saves unchanged, and the
-table is
-dropped again when its last row is undone. Its rows are `(key, value)`, with the value as canonical JSON
-text."""
+it only once a setting is set, so a file written before the table existed opens and saves unchanged, and the
+table is dropped again when its last row is undone. Its rows are `(key, value)`, with the value as canonical
+JSON text."""
 
 PROJECT_SETTING_TABLE_SQL = (
     f"CREATE TABLE IF NOT EXISTS {PROJECT_SETTING_TABLE} (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
@@ -118,8 +116,7 @@ digest. A Phase 1 file fills both on the migration; a new project fills them as 
 
 class MigrationError(RuntimeError):
     """A file cannot be moved up to the current schema: the chain has no step from its version, or a step
-    failed
-    on its data. `step` is the version the step starts from, and `reason` says why."""
+    failed on its data. `step` is the version the step starts from, and `reason` says why."""
 
     def __init__(self, step: int, reason: str) -> None:
         super().__init__(reason)

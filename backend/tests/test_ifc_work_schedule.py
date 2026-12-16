@@ -1,14 +1,10 @@
 """The IFC work schedule (ADR 0024 §8, T-225 acceptance 1 to 4 and contract 5): the plan, the schedule, the
-summary
-and the stage tasks with their times, the finish-to-start sequences, the assignments of the elements of each
-stage,
-the reorder and the variants of an export, and the three schedule rules of the validation.
+summary and the stage tasks with their times, the finish-to-start sequences, the assignments of the elements
+of each stage, the reorder and the variants of an export, and the three schedule rules of the validation.
 
 The unit tests build the file in memory from `StageWork`s, with stand-in `IfcElement` products (the products
-of
-T-224 A are not in this base), so they prove the logic on the products that exist: the spatial structure of
-T-222
-and the alignments of T-223. The full assignment test on the T-224 fixture waits for T-224 A's module.
+of T-224 A are not in this base), so they prove the logic on the products that exist: the spatial structure of
+T-222 and the alignments of T-223. The full assignment test on the T-224 fixture waits for T-224 A's module.
 """
 
 from __future__ import annotations
@@ -92,8 +88,7 @@ def _entity(entity_id: str, status: str, stage_id: str | None) -> EntityInfo:
 
 def _stand_ins(skeleton: Any, rows: list[tuple[str, str | None]]) -> None:
     """One stand-in `IfcBuildingElementProxy` per row (entity id, stage id, unused), contained in the railway
-    with
-    its `COYPU_Identity`, named `Stand-in <row>`."""
+    with its `COYPU_Identity`, named `Stand-in <row>`."""
     file = skeleton.file
     writer = PropertyWriter(file, skeleton.project_id)
     for number, (entity_id, _stage) in enumerate(rows):
@@ -428,10 +423,8 @@ def test_the_export_options_refuse_a_buffer_out_of_range():
 async def test_on_the_t224_fixture_every_element_of_a_staged_entity_is_assigned_once(tmp_path):
     """Acceptance 2 on the T-224 fixture: with stages set on the designs, every element product of a staged
     entity is assigned exactly once. A built or kept element is the output of its task
-    (IfcRelAssignsToProduct);
-    a removed element is an input of its task (IfcRelAssignsToProcess). A stage holding only removed objects
-    is
-    typed DEMOLITION. Waits for T-224 A's element module."""
+    (IfcRelAssignsToProduct); a removed element is an input of its task (IfcRelAssignsToProcess). A stage
+    holding only removed objects is typed DEMOLITION. Waits for T-224 A's element module."""
     pytest.importorskip("coypu_io_ifc.elements_track", reason="T-224 A")
     wire = Wire()
     await _kralupy(wire)

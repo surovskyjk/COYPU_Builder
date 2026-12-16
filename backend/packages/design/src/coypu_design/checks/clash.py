@@ -10,8 +10,7 @@ range.
 
 **The narrow phase** is exact:
 - box against box: the separating-axis test over all 15 axes (`objects.box_penetration`), whose smallest
-overlap
-  is the depth of the penetration; two objects' boxes are first tested by their bounds;
+  overlap is the depth of the penetration; two objects' boxes are first tested by their bounds;
 - a box against a profile, or a profile against a profile: through cross-sections on the profile's design at
   every `CUT_STEP_M` or less over the stations both occupy (and at each box centre), the depth being how far
   either section enters the other (`objects.signed_distance`).

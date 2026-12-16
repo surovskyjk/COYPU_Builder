@@ -1,8 +1,7 @@
 """Errors raised by the definition language (ADR 0016).
 
 Every refusal of a file, of a form's change or of a schema check is a `DefinitionError`; the loader converts
-any
-other exception it meets into one, so no other exception escapes it.
+any other exception it meets into one, so no other exception escapes it.
 """
 
 from __future__ import annotations

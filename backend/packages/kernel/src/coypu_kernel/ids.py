@@ -2,10 +2,9 @@
 
 `new_id()` returns the next id of the active source as a `uuid.UUID`. The default source is random (UUID v4).
 Under a seeded source, the server sets a scope around each method (`method_scope`), and an id is
-`uuid5(namespace, "<history position>:<sha256 of method and canonical params>:<k>")`, so the same command
-at the
-same history position gives the same ids in the app and in the CLI. Outside a method's scope a seeded source
-raises: an id made there is a bug.
+`uuid5(namespace, "<history position>:<sha256 of method and canonical params>:<k>")`, so the same command at
+the same history position gives the same ids in the app and in the CLI. Outside a method's scope a seeded
+source raises: an id made there is a bug.
 
 ADR 0005 maps these to IFC GlobalId via ifcopenshell.guid.compress at export time — that mapping lives in io/,
 never here, since domain/ stays free of optional heavy dependencies.

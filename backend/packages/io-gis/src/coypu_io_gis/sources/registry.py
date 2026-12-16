@@ -258,8 +258,7 @@ class CrsTransform:
     Calling it with `(n, 2)` or `(n, 3)` source tokens (the first two columns in the source's file order, the
     third a height) returns the same shape in the project CRS: tokens are scaled by `linear_unit_m`, read as
     (E, N) through the coordinate-order rule of `coypu_io_landxml/dialects.py`, then reprojected. Heights are
-    only
-    scaled, never transformed (Phase 1).
+    only scaled, never transformed (Phase 1).
     """
 
     source_crs: ProjectCRS

@@ -131,8 +131,8 @@ _LOG = logging.getLogger(__name__)
 
 def check_deadline(context: MeshContext) -> None:
     """Raise MeshBakeTimeout once the context's token has passed its deadline. Builders call it between
-    objects.
-    A cancel is not a timeout: it raises `Cancelled`, which the handler maps to its own code (T-163)."""
+    objects. A cancel is not a timeout: it raises `Cancelled`, which the handler maps to its own code
+    (T-163)."""
     try:
         context.token.check()  # set by MeshContext.__post_init__
     except DeadlineExceeded:

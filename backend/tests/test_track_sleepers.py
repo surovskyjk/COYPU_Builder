@@ -96,8 +96,7 @@ def test_an_accumulated_pitch_would_move_a_sleeper_across_the_boundary():
 
 def test_a_closed_excluded_range_removes_both_end_stations():
     # 61.2 = 102 * 0.6 is the closed end of [60, 61.2]: it has no sleeper. A range treated as open would keep
-    # it:
-    # this kills the open-range mutant.
+    # it: this kills the open-range mutant.
     item = _case("excluded")
     stations = sleeper_grid(0.0, 120.0, 0.6, [(10.2, 20.4), (60.0, 61.2)])
     assert not np.any(np.isclose(stations, 61.2, rtol=0.0, atol=TOL))

@@ -1,7 +1,6 @@
-"""A plan sheet on the Kralupy project, composed through the server's snapshot (T-216 A). The first tests
-use the
-tracks alone; the last composes every layer group of contract 4 through the `drawing.compose` handler, on a
-corridor, two turnouts, objects (one with a drawing symbol), a bridge, a synthetic terrain, three context
+"""A plan sheet on the Kralupy project, composed through the server's snapshot (T-216 A). The first tests use
+the tracks alone; the last composes every layer group of contract 4 through the `drawing.compose` handler, on
+a corridor, two turnouts, objects (one with a drawing symbol), a bridge, a synthetic terrain, three context
 layers, and an imagery tile the session holds. Synthetic data only; nothing is fetched."""
 
 from __future__ import annotations
@@ -283,8 +282,7 @@ async def _full_plan(tmp_path: FsPath) -> tuple[Wire, str]:
 
 def hold_imagery_tile(project, box: tuple[float, float, float, float]) -> None:
     """A composed imagery tile the session holds (the base map reads only these; nothing is fetched). The
-    tile's
-    grid is the imagery's (`tile_bounds`), at level 0, covering the box's centre."""
+    tile's grid is the imagery's (`tile_bounds`), at level 0, covering the box's centre."""
     cache = project.imagery_cache()
     edge = tile_edge(0)
     centre_e, centre_n = (box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0

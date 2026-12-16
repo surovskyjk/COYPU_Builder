@@ -1,12 +1,10 @@
 """The glTF scene export's job (ADR 0028 §6, T-228): `gltf.export`.
 
 The handler reads the project on the event loop, where terrain tiles are baked (their bakes are shared with
-the
-`terrain.tile` method), then runs the collection and the write on a worker thread under the request's job
-token
-(ADR 0013 §8). The collection reads the project's caches; the file is written beside its target and renamed on
-success, so a cancel leaves no file. A keyed refusal of io-mesh goes to the client with its key and arguments
-(ADR 0019)."""
+the `terrain.tile` method), then runs the collection and the write on a worker thread under the request's job
+token (ADR 0013 §8). The collection reads the project's caches; the file is written beside its target and
+renamed on success, so a cancel leaves no file. A keyed refusal of io-mesh goes to the client with its key and
+arguments (ADR 0019)."""
 
 from __future__ import annotations
 

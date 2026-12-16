@@ -14,8 +14,7 @@ from coypu_design.placement.item import DrawingMember, item_of, load_definition,
 CATALOGUE = resources.files("coypu_design.placement") / "catalogue"
 
 # The SHA-256 of each starter item's file bytes at the commit before the `drawing` member (a07a769). A change
-# to a
-# catalogue file would change its identity in every project that holds it, so these must not move.
+# to a catalogue file would change its identity in every project that holds it, so these must not move.
 HASHES_BEFORE_DRAWING = {
     "barrier_arm.yaml": "609a24544f64543d8d5e2c0ea87a9eca8a4baaa4b46deb99a03ba5d5ca92dd4c",
     "bench.yaml": "bd3a7cb48b23066cba11a45606b0ad35ff7b7bcefe911646b0e0fa1ecc46b2c6",

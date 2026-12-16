@@ -618,8 +618,7 @@ class _Stream:
 def _parse_document(path: Path, kind: SourceKind | None, token: CancelToken | None = None) -> _Parsed:
     """The parse of one OSM XML file. It takes `token` (T-163, F91): the deadline is checked every
     `_EVENTS_PER_DEADLINE_CHECK` events and once per feature when the file is finished, so a crafted body
-    inside
-    the caps is refused on time. The default token is `PARSE_DEADLINE_S` from the call."""
+    inside the caps is refused on time. The default token is `PARSE_DEADLINE_S` from the call."""
     from coypu_io_gis.jobs import check_deadline, default_token  # deferred (ADR 0012)
 
     name = path.name

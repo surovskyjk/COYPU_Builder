@@ -2,10 +2,9 @@
 0016).
 
 A kind is registered once per major version, with its JSON Schema, which documents the format. `validate`
-checks
-a definition first against the schema of its own major version, so its errors point at its own lines. An older
-major is then migrated in memory, one registered step at a time, and the result is checked against the newest
-schema. The file on disk is not changed. A file of a newer major is refused.
+checks a definition first against the schema of its own major version, so its errors point at its own lines.
+An older major is then migrated in memory, one registered step at a time, and the result is checked against
+the newest schema. The file on disk is not changed. A file of a newer major is refused.
 """
 
 from __future__ import annotations
@@ -61,8 +60,7 @@ class Schema:
         """Register `coypu/<kind>/<major>`.
 
         `migrate_from` turns the data of major - 1 into the data of `major`. It receives a copy of the plain
-        data,
-        and returns the new mapping; the registry sets the `schema` key itself.
+        data, and returns the new mapping; the registry sets the `schema` key itself.
         """
         if _KIND.fullmatch(kind) is None:
             raise ValueError(f"'{kind}' is not a kind; use lower-case letters, digits and hyphens")

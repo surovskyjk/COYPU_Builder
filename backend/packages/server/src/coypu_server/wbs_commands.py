@@ -2,18 +2,13 @@
 `wbs.delete`, `wbs.apply_template`, `entity.set_wbs` and `project.set_setting`.
 
 Each changes the project's `wbs` rows, the design rows' `wbs_id`, the `definition` and `project_setting` rows,
-and
-names the row groups it touched, so `commands.run` records it as one history entry and an undo restores every
-row
-byte for byte. Every refusal is checked before the project changes, since a refused executor leaves memory as
-it
-is. A node's code is unique in the tree and starts with its parent's code and a dot; a renamed or moved node
-takes
-its descendants' prefixes with it, in the same command.
+and names the row groups it touched, so `commands.run` records it as one history entry and an undo restores
+every row byte for byte. Every refusal is checked before the project changes, since a refused executor leaves
+memory as it is. A node's code is unique in the tree and starts with its parent's code and a dot; a renamed or
+moved node takes its descendants' prefixes with it, in the same command.
 
 The handlers are the feature map's (`features.FEATURE_HANDLERS`); each wraps `handlers.command_handler`, made
-after
-its `@commands.command` has run.
+after its `@commands.command` has run.
 """
 
 from __future__ import annotations
@@ -137,8 +132,7 @@ def _recode(
     project: ProjectState, root: WbsRecord, code: str, parent_id: str | None, name: str
 ) -> frozenset[RowKey]:
     """Gives `root` a new code, parent and name, and its descendants the new prefix. Every new code is checked
-    for
-    a clash before anything changes. Returns the groups of the rows that changed."""
+    for a clash before anything changes. Returns the groups of the rows that changed."""
     subtree = _subtree(project, root.id)
     inside = frozenset(node.id for node in subtree)
     updated: dict[str, WbsRecord] = {}

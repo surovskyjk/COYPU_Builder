@@ -1,10 +1,9 @@
 """Probes that the job tests run in a child process (T-151 B, F75).
 
 These functions exist for the tests of `coypu_io_gis/jobs.py`: they give the tests a child clock, a call that
-holds the
-GIL, a child that ends without a result, a reply sent as given, a result that cannot cross the pipe, and a
-child that stays alive so a test can kill its parent. No reader uses them. Each is a module-level function of
-this package, so `run_job` accepts it as a target.
+holds the GIL, a child that ends without a result, a reply sent as given, a result that cannot cross the pipe,
+and a child that stays alive so a test can kill its parent. No reader uses them. Each is a module-level
+function of this package, so `run_job` accepts it as a target.
 """
 
 from __future__ import annotations

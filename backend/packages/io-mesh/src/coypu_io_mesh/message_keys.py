@@ -1,6 +1,5 @@
 """The keyed sentences of io-mesh's glTF writer (ADR 0019, T-228). Each key is a stable dotted name, its
-template
-holds the English, and its `{name}` fields are the named arguments. A key is never reused for another
+template holds the English, and its `{name}` fields are the named arguments. A key is never reused for another
 meaning."""
 
 from __future__ import annotations

@@ -1,9 +1,7 @@
-"""T-231 A, contract 1 and criteria 1 and 8: the id source of `kernel.ids`. A seeded source gives the same
-ids for the
-same seed, history position, method and params; a different method or position gives new ids; random mode
-keeps
-its form; a worker thread and a process job carry the seed. A grep fixes which sites still call `uuid4` and
-why."""
+"""T-231 A, contract 1 and criteria 1 and 8: the id source of `kernel.ids`. A seeded source gives the same ids
+for the same seed, history position, method and params; a different method or position gives new ids; random
+mode keeps its form; a worker thread and a process job carry the seed. A grep fixes which sites still call
+`uuid4` and why."""
 
 from __future__ import annotations
 

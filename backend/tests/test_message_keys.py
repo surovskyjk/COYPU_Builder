@@ -478,8 +478,7 @@ def test_envelope_dialog_compares_keys_not_english() -> None:
 # --- T-184 Part B: the design's vertical sentences, the import warnings, the keyed refusals ----------------
 #
 # The expected sentences are the base commit's output (recorded from the code before this task changed it), so
-# a
-# template that drifts from its sentence fails here.
+# a template that drifts from its sentence fails here.
 
 BASE_VERTICAL = {
     "not_finite": [(1, "VPI 1 has a non-finite station or height")],

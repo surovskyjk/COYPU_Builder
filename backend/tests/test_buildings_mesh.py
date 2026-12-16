@@ -142,8 +142,7 @@ def test_roof_normals_point_up_and_wall_normals_are_flat_and_unit():
 @pytest.mark.parametrize("surface_index", [0, 1])
 def test_every_triangle_is_a_godot_front_face_clockwise_seen_from_outside(surface_index):
     """The standard cross product of a front face points into the solid, opposite to its outward normal: the
-    same
-    convention as `client/scene/terrain/heightfield_mesh.gd`, whose top faces are front faces with normal
+    same convention as `client/scene/terrain/heightfield_mesh.gd`, whose top faces are front faces with normal
     up."""
     surface = _build([_draped(_square_with_hole())]).surfaces[surface_index]
     tri = _godot_triangles(surface)
