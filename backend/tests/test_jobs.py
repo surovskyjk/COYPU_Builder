@@ -44,6 +44,7 @@ from coypu_model.context import GeometryType
 
 GEOJSON_PARSE = "coypu_io_gis.vector.geojson:parse_file"
 CHILD_CLOCK = "coypu_io_gis.job_probes:child_clock"
+PEAK_BYTES = "coypu_io_gis.models.ifc_reader:peak_bytes"
 HOLD_GIL = "coypu_io_gis.job_probes:hold_gil"
 RAW_REPLY = "coypu_io_gis.job_probes:raw_reply"
 RETURN_LIST = "coypu_io_gis.job_probes:return_list"
@@ -129,6 +130,21 @@ def test_run_job_returns_the_result_of_a_function_in_a_child_process():
     child_time = jobs.run_job(CHILD_CLOCK, (), 60.0)
     assert isinstance(child_time, float)
     assert child_time >= started - 1.0
+
+
+def test_a_spawned_childs_peak_memory_is_its_own_and_not_its_parents():
+    """The child of `run_job` reports its own peak, not the one its parent had when it started it: Linux keeps
+    `ru_maxrss` across fork and exec, which made CI's IFC import budget read the pytest process's peak."""
+    from coypu_io_gis.models.ifc_reader import peak_bytes
+
+    ballast = bytearray(400 * 2**20)
+    for offset in range(0, len(ballast), 4096):
+        ballast[offset] = 1
+    parent = peak_bytes()
+    child = jobs.run_job(PEAK_BYTES, (), 60.0, label="the peak probe")
+    assert parent is not None and parent >= 400 * 2**20
+    assert isinstance(child, int) and child < parent - 200 * 2**20
+    assert ballast[0] == 1
 
 
 def test_a_child_that_runs_past_its_deadline_is_terminated_and_refused_naming_the_limit(tmp_path):

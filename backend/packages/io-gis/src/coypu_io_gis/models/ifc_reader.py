@@ -153,9 +153,18 @@ def _georef_json(georeference: Georeference | None) -> dict[str, Any] | None:
 
 
 def peak_bytes() -> int | None:
-    """This process's peak memory in bytes: the peak working set on Windows, the maximum resident set size
-    elsewhere; None when the system does not say."""
+    """This process's peak memory in bytes: the peak working set on Windows, the high-water resident set
+    (`VmHWM`) on Linux, the maximum resident set size elsewhere; None when the system does not say.
+
+    Linux carries `ru_maxrss` across fork and exec, so a spawned child would report its parent's peak
+    (CI run 49816545867: 2915 MiB for a child that used a few hundred); `VmHWM` belongs to the process image
+    alone."""
     try:
+        if sys.platform.startswith("linux"):
+            with open("/proc/self/status", encoding="ascii") as status:
+                for line in status:
+                    if line.startswith("VmHWM:"):
+                        return int(line.split()[1]) * 1024
         if sys.platform == "win32":
             import ctypes
             from ctypes import wintypes
